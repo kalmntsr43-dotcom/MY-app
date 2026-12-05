@@ -1,32 +1,55 @@
-# React + TypeScript + Vite
+# دفتر المحل الذكي
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+تطبيق ويب عربي RTL لإدارة المحلات الصغيرة على الهاتف والكمبيوتر، مبني بـ React وTypeScript وVite وTailwind وIndexedDB عبر Dexie.
 
-Currently, two official plugins are available:
+## التشغيل
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
-
-## React Compiler
-
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the Oxlint configuration
-
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `tsrs` and editing `.oxlintrc.json`:
-
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
+```bash
+npm install
+npm run dev
 ```
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+افتح عنوان Vite المعروض في المتصفح. عند التشغيل لأول مرة سيظهر معالج إعداد المحل.
+
+## البناء والاختبار
+
+```bash
+npm run build
+npm test
+npm run lint
+```
+
+`npm run build` ينتج نسخة النشر في مجلد `dist`.
+
+## النشر كـ PWA
+
+- انشر مجلد `dist` عبر HTTPS أو localhost.
+- يضيف المشروع manifest وخدمة عمل لتحديث التطبيق ودعم التشغيل المستقل.
+- افتح التطبيق من المتصفح ثم اختر إضافة إلى الشاشة الرئيسية إن كان المتصفح يدعم ذلك.
+
+## البيانات والنسخ الاحتياطي
+
+البيانات محفوظة في IndexedDB داخل المتصفح ولا توجد مزامنة حالياً. افتح الإعدادات:
+
+- صدّر نسخة JSON كاملة دورياً.
+- افحص ملف JSON قبل استيراده.
+- الاستيراد يستبدل البيانات بعد تأكيد المستخدم.
+- اطلب التخزين الدائم من المتصفح لتقليل خطر إزالة بيانات الموقع.
+
+التبديل بين الأدوار محاكاة واجهة وليست حماية أمنية.
+
+## الانتقال إلى Supabase
+
+يجب تنفيذ الانتقال في مراحل آمنة:
+
+1. إنشاء جداول Supabase مطابقة لـ `Store`, `Product`, `Customer`, `Supplier`, `Sale`, `Purchase`, ودفاتر الصندوق والديون والحركات.
+2. إضافة `auth.users` وربط كل مستخدم بالمحل عبر جدول عضوية أدوار.
+3. تفعيل RLS بحيث يمكن للمستخدم قراءة وتعديل صفوف محل يكون عضوًا فيه فقط.
+4. إضافة سياسات دور مالك ومدير وكاشير على العمليات الحساسة.
+5. نقل معاملات Dexie إلى دوال قاعدة وRPC أو Edge Functions تنفذ تحديث المخزون والصندوق والديون كمعاملة واحدة.
+6. جعل المصالح المالية atomic مع قفل أو قيود قاعدة، لا تحديثات متسلسلة من المتصفح.
+7. استيراد النسخ JSON إلى Supabase فقط بعد التحقق من الـ IDs وأسماء المحلات وتعقيدات الأحدث.
+8. إعادة تنفيذ مصادقة البريد أو الهاتف، وتشفير الأسرار خارج الواجهة، وإدارة الجلسات.
+9. إضافة النسخ الاحتياطي الخادمي والسجلات والمراقبة قبل الانتقال الكامل.
+
+لا يحتوي المشروع الحالي على مفاتيح Supabase ولا تنفيذاً له.

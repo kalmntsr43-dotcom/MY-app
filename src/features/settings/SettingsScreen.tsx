@@ -15,13 +15,27 @@ export function SettingsScreen({ store, onStoreChange }: Props) {
   const [success, setSuccess] = useState('')
   const [preview, setPreview] = useState<BackupPayload | null>(null)
   const [newStoreName, setNewStoreName] = useState('')
+  const [persistentStorage, setPersistentStorage] = useState(false)
+  const [backupReminder, setBackupReminder] = useState(false)
   const fileRef = useRef<HTMLInputElement>(null)
 
   async function reload() {
     setStores((await db.stores.toArray()).filter((item) => item.onboardingCompleted === true))
   }
 
-  useEffect(() => { void reload() }, [])
+  useEffect(() => {
+    void reload()
+    if (navigator.storage?.persisted) {
+      void navigator.storage.persisted().then(setPersistentStorage)
+    }
+    const lastBackup = localStorage.getItem('last-backup-date')
+    if (!lastBackup) {
+      setBackupReminder(true)
+    } else {
+      const elapsed = Date.now() - new Date(lastBackup).getTime()
+      setBackupReminder(elapsed > 7 * 24 * 60 * 60 * 1000)
+    }
+  }, [])
 
   async function switchStore(next: Store) {
     setRole(next.role)
@@ -61,6 +75,19 @@ export function SettingsScreen({ store, onStoreChange }: Props) {
     await reload()
   }
 
+  async function requestPersistentStorage() {
+    setError('')
+    setSuccess('')
+    try {
+      if (!navigator.storage?.persist) throw new Error('متصفحك لا يدعم طلب التخزين الدائم')
+      const granted = await navigator.storage.persist()
+      setPersistentStorage(granted)
+      setSuccess(granted ? 'تم تفعيل التخزين الدائم للبيانات' : 'لم يؤكد المتصفح التخزين الدائم')
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'تعذر طلب التخزين الدائم')
+    }
+  }
+
   async function exportBackup() {
     setError('')
     setSuccess('')
@@ -73,6 +100,8 @@ export function SettingsScreen({ store, onStoreChange }: Props) {
       link.download = `daftar-backup-${new Date().toISOString().slice(0, 10)}.json`
       link.click()
       URL.revokeObjectURL(url)
+      localStorage.setItem('last-backup-date', new Date().toISOString())
+      setBackupReminder(false)
       setSuccess('تم تجهيز النسخة الاحتياطية للتنزيل')
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'تعذر تصدير النسخة')
@@ -142,6 +171,11 @@ export function SettingsScreen({ store, onStoreChange }: Props) {
 
       <section className="mt-5 rounded-3xl border border-amber-200/70 bg-white p-5 dark:border-emerald-800 dark:bg-emerald-950">
         <h2 className="font-bold">النسخ الاحتياطي</h2>
+        {backupReminder && (
+          <p className="mt-3 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+            تذكير: يُفضل عمل نسخة احتياطية الآن وحفظها خارج المتصفح.
+          </p>
+        )}
         <p className="mt-2 text-sm text-slate-500">صدّر نسخة JSON دورية، ثم احفظها خارج المتصفح. الاستيراد يمسح البيانات الحالية ويستبدلها بالنسخة بعد تأكيدها.</p>
         <div className="mt-4 flex flex-wrap gap-2">
           <button type="button" className="min-h-12 rounded-xl bg-emerald-900 px-5 font-bold text-white" onClick={exportBackup}>تصدير النسخة الاحتياطية</button>
@@ -159,6 +193,21 @@ export function SettingsScreen({ store, onStoreChange }: Props) {
             <button type="button" className="mt-3 min-h-11 rounded-xl border border-red-300 px-4 text-red-700" onClick={confirmImport}>تأكيد الاستبدال والاستيراد</button>
           </div>
         )}
+      </section>
+
+      <section className="mt-5 rounded-3xl border border-amber-200/70 bg-white p-5 dark:border-emerald-800 dark:bg-emerald-950">
+        <h2 className="font-bold">حماية تخزين البيانات</h2>
+        <p className="mt-2 text-sm text-slate-500">
+          الحالة: {persistentStorage ? 'التخزين الدائم مفعل' : 'التخزين غير مؤكد كدائم'}
+        </p>
+        <button
+          type="button"
+          disabled={persistentStorage}
+          className="mt-3 min-h-12 rounded-xl border border-emerald-300 px-5 disabled:opacity-40"
+          onClick={requestPersistentStorage}
+        >
+          طلب التخزين الدائم
+        </button>
       </section>
 
       {error && <p className="mt-4 rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">{error}</p>}
