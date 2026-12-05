@@ -11,6 +11,7 @@ import { CashScreen } from './features/cash/CashScreen'
 import { ReturnsScreen } from './features/returns/ReturnsScreen'
 import { ReportsScreen } from './features/reports/ReportsScreen'
 import { buildStoreReport } from './domain/reports'
+import { SettingsScreen } from './features/settings/SettingsScreen'
 import type { Store } from './domain/types'
 
 const sections = [
@@ -86,8 +87,11 @@ function App() {
   useEffect(() => {
     db.stores
       .filter((item) => item.onboardingCompleted === true)
-      .first()
-      .then((item) => setStore(item ?? null))
+      .toArray()
+      .then((items) => {
+        const savedId = localStorage.getItem('active-store-id')
+        setStore(items.find((item) => item.id === savedId) ?? items[0] ?? null)
+      })
       .finally(() => setLoadingStore(false))
   }, [])
 
@@ -158,7 +162,11 @@ function App() {
           <Route path="/expenses" element={<CashScreen store={store} />} />
           <Route path="/returns" element={<ReturnsScreen store={store} />} />
           <Route path="/reports" element={<ReportsScreen store={store} />} />
-          {sections.slice(1).filter((section) => !['/products', '/sale', '/purchases', '/inventory', '/customers', '/cash', '/expenses', '/returns', '/reports'].includes(section.to)).map((section) => (
+          <Route path="/settings" element={<SettingsScreen store={store} onStoreChange={(next) => {
+            localStorage.setItem('active-store-id', next.id)
+            setStore(next)
+          }} />} />
+          {sections.slice(1).filter((section) => !['/products', '/sale', '/purchases', '/inventory', '/customers', '/cash', '/expenses', '/returns', '/reports', '/settings'].includes(section.to)).map((section) => (
             <Route key={section.to} path={section.to} element={<Placeholder title={section.label} />} />
           ))}
         </Routes>
