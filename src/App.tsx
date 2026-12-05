@@ -4,6 +4,8 @@ import { db } from './data/db'
 import { FirstRunWizard } from './features/onboarding/FirstRunWizard'
 import { ProductsScreen } from './features/products/ProductsScreen'
 import { QuickSaleScreen } from './features/sale/QuickSaleScreen'
+import { PurchasesScreen } from './features/purchases/PurchasesScreen'
+import { InventoryScreen } from './features/inventory/InventoryScreen'
 import type { Store } from './domain/types'
 
 const sections = [
@@ -128,7 +130,9 @@ function App() {
           <Route path="/" element={<Home />} />
           <Route path="/products" element={<ProductsScreen store={store} />} />
           <Route path="/sale" element={<QuickSaleScreen store={store} />} />
-          {sections.slice(1).filter((section) => section.to !== '/products' && section.to !== '/sale').map((section) => (
+          <Route path="/purchases" element={<PurchasesScreen store={store} />} />
+          <Route path="/inventory" element={<InventoryScreen store={store} />} />
+          {sections.slice(1).filter((section) => !['/products', '/sale', '/purchases', '/inventory'].includes(section.to)).map((section) => (
             <Route key={section.to} path={section.to} element={<Placeholder title={section.label} />} />
           ))}
         </Routes>

@@ -1,0 +1,117 @@
+import { useEffect, useState } from 'react'
+import { db } from '../../data/db'
+import { recordDamage } from '../../domain/operations'
+import { getStockMovements, recordStockCount } from '../../domain/inventory'
+import type { Product, StockMovement, Store } from '../../domain/types'
+
+interface Props { store: Store }
+
+export function InventoryScreen({ store }: Props) {
+  const [products, setProducts] = useState<Product[]>([])
+  const [productId, setProductId] = useState('')
+  const [actualQuantity, setActualQuantity] = useState('0')
+  const [damageQuantity, setDamageQuantity] = useState('1')
+  const [damageNote, setDamageNote] = useState('')
+  const [movements, setMovements] = useState<StockMovement[]>([])
+  const [error, setError] = useState('')
+  const [success, setSuccess] = useState('')
+
+  async function reload() {
+    const items = await db.products.where('storeId').equals(store.id).filter((item) => !item.archived).toArray()
+    setProducts(items)
+    setMovements(await getStockMovements(store.id, productId || undefined))
+  }
+
+  useEffect(() => { void reload() }, [store.id, productId])
+
+  async function count() {
+    setError('')
+    setSuccess('')
+    try {
+      if (!productId) throw new Error('يرجى اختيار الصنف')
+      const count = await recordStockCount(store.id, productId, Number(actualQuantity))
+      setSuccess(`فرق الجرد: ${count.difference}`)
+      await reload()
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'تعذر حفظ الجرد')
+    }
+  }
+
+  async function damage() {
+    setError('')
+    setSuccess('')
+    try {
+      if (!productId) throw new Error('يرجى اختيار الصنف')
+      await recordDamage({
+        storeId: store.id,
+        productId,
+        quantity: Number(damageQuantity),
+        note: damageNote,
+        idempotencyKey: crypto.randomUUID(),
+      })
+      setSuccess('تم تسجيل التلف وتحديث المخزون')
+      await reload()
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'تعذر تسجيل التلف')
+    }
+  }
+
+  return (
+    <main className="mx-auto w-full max-w-5xl px-4 py-6 md:px-8">
+      <h1 className="text-2xl font-bold text-emerald-950 dark:text-amber-100">المخزون والجرد</h1>
+
+      <section className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        {products.map((product) => (
+          <article key={product.id} className={`rounded-2xl border p-4 ${product.quantity <= product.reorderLevel ? 'border-amber-400 bg-amber-50' : 'border-slate-200 bg-white dark:border-emerald-800 dark:bg-emerald-950'}`}>
+            <h2 className="font-bold">{product.name}</h2>
+            <p className="mt-2 text-lg">{product.quantity} {product.unit}</p>
+            {product.quantity <= product.reorderLevel && <p className="mt-1 text-sm font-bold text-amber-700">تنبيه نقص المخزون</p>}
+          </article>
+        ))}
+      </section>
+
+      <section className="mt-6 rounded-3xl border border-amber-200/70 bg-white p-5 dark:border-emerald-800 dark:bg-emerald-950">
+        <h2 className="font-bold">اختيار صنف للجرد أو التلف</h2>
+        <select className="mt-3 min-h-12 w-full rounded-xl border px-3" value={productId} onChange={(event) => {
+          const value = event.target.value
+          setProductId(value)
+          const product = products.find((item) => item.id === value)
+          if (product) setActualQuantity(String(product.quantity))
+        }}>
+          <option value="">اختر الصنف</option>
+          {products.map((product) => <option key={product.id} value={product.id}>{product.name}</option>)}
+        </select>
+        <div className="mt-4 grid gap-3 sm:grid-cols-2">
+          <div className="rounded-2xl border p-4">
+            <h3 className="font-bold">الجرد</h3>
+            <input inputMode="numeric" className="mt-3 min-h-12 w-full rounded-xl border px-3" placeholder="الكمية الفعلية" value={actualQuantity} onChange={(event) => setActualQuantity(event.target.value)} />
+            <button type="button" className="mt-3 min-h-11 rounded-xl border border-emerald-300 px-4" onClick={count}>حفظ الجرد</button>
+          </div>
+          <div className="rounded-2xl border p-4">
+            <h3 className="font-bold">تسجيل تالف</h3>
+            <input inputMode="numeric" className="mt-3 min-h-12 w-full rounded-xl border px-3" placeholder="الكمية التالفة" value={damageQuantity} onChange={(event) => setDamageQuantity(event.target.value)} />
+            <input className="mt-3 min-h-12 w-full rounded-xl border px-3" placeholder="ملاحظة" value={damageNote} onChange={(event) => setDamageNote(event.target.value)} />
+            <button type="button" className="mt-3 min-h-11 rounded-xl border border-red-300 px-4 text-red-700" onClick={damage}>تسجيل التلف</button>
+          </div>
+        </div>
+        {error && <p className="mt-4 rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">{error}</p>}
+        {success && <p className="mt-4 rounded-xl bg-emerald-50 px-3 py-2 text-sm text-emerald-800">{success}</p>}
+      </section>
+
+      <section className="mt-6">
+        <h2 className="mb-3 font-bold">حركة الصنف</h2>
+        {movements.length === 0 ? (
+          <p className="rounded-2xl border border-dashed p-6 text-center text-slate-500">لا توجد حركة مسجلة</p>
+        ) : movements.map((movement) => (
+          <article key={movement.id} className="mb-2 rounded-xl border p-3">
+            <div className="flex justify-between gap-3">
+              <span>{movement.type}</span>
+              <span>{movement.quantityChange > 0 ? '+' : ''}{movement.quantityChange}</span>
+            </div>
+            {movement.note && <p className="mt-1 text-sm text-slate-500">{movement.note}</p>}
+          </article>
+        ))}
+      </section>
+    </main>
+  )
+}

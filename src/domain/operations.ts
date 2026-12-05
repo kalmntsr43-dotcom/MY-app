@@ -132,7 +132,7 @@ export async function createSale(input: SaleInput): Promise<Sale> {
   if (input.lines.length === 0) throw new Error('يجب إضافة صنف واحد على الأقل')
   if (input.cashPaid < 0 || input.creditPaid < 0) throw new Error('قيمة الدفع لا يمكن أن تكون سالبة')
 
-  return db.transaction('rw', [db.operations, db.products, db.stores, db.sales, db.customers, db.debts, db.cashAccounts, db.cashMovements], async () => {
+  return db.transaction('rw', [db.operations, db.products, db.stores, db.sales, db.customers, db.debts, db.cashAccounts, db.cashMovements, db.stockMovements], async () => {
     const existingOperation = await db.operations
       .where('[storeId+idempotencyKey]')
       .equals([input.storeId, input.idempotencyKey])
@@ -220,6 +220,20 @@ export async function createSale(input: SaleInput): Promise<Sale> {
       idempotencyKey: input.idempotencyKey,
     }
     await db.sales.put(sale)
+    for (const line of saleLines) {
+      await db.stockMovements.put({
+        id: crypto.randomUUID(),
+        storeId: input.storeId,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+        dateKey,
+        productId: line.productId,
+        type: 'sale',
+        quantityChange: -line.quantity,
+        costImpact: line.cost,
+        referenceId: sale.id,
+      })
+    }
 
     if (input.cashPaid > 0) {
       const cash = await getOrCreateCash(input.storeId, dateKey)
@@ -274,7 +288,7 @@ export async function createPurchase(input: PurchaseInput): Promise<Purchase> {
   if (input.lines.length === 0) throw new Error('يجب إضافة صنف واحد على الأقل')
   if (input.cashPaid < 0 || input.creditPaid < 0) throw new Error('قيمة الدفع لا يمكن أن تكون سالبة')
 
-  return db.transaction('rw', [db.operations, db.products, db.stores, db.purchases, db.suppliers, db.debts, db.cashAccounts, db.cashMovements], async () => {
+  return db.transaction('rw', [db.operations, db.products, db.stores, db.purchases, db.suppliers, db.debts, db.cashAccounts, db.cashMovements, db.stockMovements], async () => {
     const existingOperation = await db.operations
       .where('[storeId+idempotencyKey]')
       .equals([input.storeId, input.idempotencyKey])
@@ -324,6 +338,20 @@ export async function createPurchase(input: PurchaseInput): Promise<Purchase> {
       idempotencyKey: input.idempotencyKey,
     }
     await db.purchases.put(purchase)
+    for (const line of input.lines) {
+      await db.stockMovements.put({
+        id: crypto.randomUUID(),
+        storeId: input.storeId,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+        dateKey,
+        productId: line.productId,
+        type: 'purchase',
+        quantityChange: line.quantity,
+        costImpact: line.lineTotal,
+        referenceId: purchase.id,
+      })
+    }
 
     if (input.cashPaid > 0) {
       const cash = await getOrCreateCash(input.storeId, dateKey)
@@ -790,7 +818,7 @@ export async function createPurchaseReturn(input: PurchaseReturnInput): Promise<
 }
 
 export async function recordDamage(input: DamageInput): Promise<DamageRecord> {
-  return db.transaction('rw', [db.operations, db.damages, db.products, db.audits], async () => {
+  return db.transaction('rw', [db.operations, db.damages, db.products, db.audits, db.stockMovements], async () => {
     const existing = await db.operations
       .where('[storeId+idempotencyKey]')
       .equals([input.storeId, input.idempotencyKey])
@@ -824,6 +852,19 @@ export async function recordDamage(input: DamageInput): Promise<DamageRecord> {
       idempotencyKey: input.idempotencyKey,
     }
     await db.damages.put(damage)
+    await db.stockMovements.put({
+      id: crypto.randomUUID(),
+      storeId: input.storeId,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+      dateKey,
+      productId: product.id,
+      type: 'damage',
+      quantityChange: -input.quantity,
+      costImpact: cost,
+      referenceId: damage.id,
+      note: input.note,
+    })
     await db.operations.put({
       ...base(input.storeId),
       dateKey,
