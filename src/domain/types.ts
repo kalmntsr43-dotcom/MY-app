@@ -106,7 +106,7 @@ export interface CashAccount extends BaseRecord {
 
 export interface CashMovement extends BaseRecord {
   dateKey: string
-  type: 'sale' | 'purchase' | 'customer_payment' | 'supplier_payment' | 'expense' | 'opening' | 'sale_return' | 'purchase_return' | 'damage' | 'sale_cancel' | 'purchase_cancel'
+  type: 'sale' | 'purchase' | 'customer_payment' | 'supplier_payment' | 'expense' | 'withdrawal' | 'opening' | 'sale_return' | 'purchase_return' | 'damage' | 'sale_cancel' | 'purchase_cancel'
   amount: number
   direction: 'in' | 'out'
   referenceId: EntityId
@@ -159,6 +159,15 @@ export interface AuditRecord extends BaseRecord {
   referenceId: EntityId
   reason?: string
   details: string
+  idempotencyKey: string
+}
+
+export interface DayClose extends BaseRecord {
+  dateKey: string
+  expectedCash: number
+  actualCash: number
+  difference: number
+  note?: string
   idempotencyKey: string
 }
 

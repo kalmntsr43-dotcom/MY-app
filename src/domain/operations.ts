@@ -1,5 +1,6 @@
 import { db } from '../data/db'
 import { adenDateKey } from './ledger'
+import { isDayClosed } from './closing'
 import { proportionalAllocation } from './money'
 import type {
   BaseRecord,
@@ -123,12 +124,20 @@ export async function openCash(input: OpeningInput): Promise<CashAccount> {
   })
 }
 
+async function assertDayOpen(storeId: EntityId, dateKey?: string) {
+  const resolved = dateKey ?? adenDateKey()
+  if (await isDayClosed(storeId, resolved)) {
+    throw new Error('تم إقفال هذا اليوم؛ نفذ التصحيح بقيد بتاريخ اليوم الحالي')
+  }
+}
+
 function roundDivision(numerator: number, denominator: number): number {
   if (denominator === 0) return 0
   return Math.round(numerator / denominator)
 }
 
 export async function createSale(input: SaleInput): Promise<Sale> {
+  await assertDayOpen(input.storeId, input.dateKey)
   if (input.lines.length === 0) throw new Error('يجب إضافة صنف واحد على الأقل')
   if (input.cashPaid < 0 || input.creditPaid < 0) throw new Error('قيمة الدفع لا يمكن أن تكون سالبة')
 
@@ -285,6 +294,7 @@ export async function createSale(input: SaleInput): Promise<Sale> {
 }
 
 export async function createPurchase(input: PurchaseInput): Promise<Purchase> {
+  await assertDayOpen(input.storeId, input.dateKey)
   if (input.lines.length === 0) throw new Error('يجب إضافة صنف واحد على الأقل')
   if (input.cashPaid < 0 || input.creditPaid < 0) throw new Error('قيمة الدفع لا يمكن أن تكون سالبة')
 
@@ -400,7 +410,51 @@ export async function createPurchase(input: PurchaseInput): Promise<Purchase> {
   })
 }
 
+export interface WithdrawalInput {
+  storeId: EntityId
+  amount: number
+  note: string
+  idempotencyKey: string
+  dateKey?: string
+  allowNegativeCash?: boolean
+}
+
+export async function createWithdrawal(input: WithdrawalInput): Promise<void> {
+  await assertDayOpen(input.storeId, input.dateKey)
+  if (!Number.isSafeInteger(input.amount) || input.amount <= 0) throw new Error('مبلغ السحب يجب أن يكون عدداً موجباً')
+  return db.transaction('rw', [db.operations, db.cashAccounts, db.cashMovements], async () => {
+    const existing = await db.operations
+      .where('[storeId+idempotencyKey]')
+      .equals([input.storeId, input.idempotencyKey])
+      .first()
+    if (existing) return
+    const dateKey = input.dateKey ?? adenDateKey()
+    const cash = await getOrCreateCash(input.storeId, dateKey)
+    if (cash.balance - input.amount < 0 && !input.allowNegativeCash) throw new Error('لا يمكن أن يصبح الصندوق سالباً دون تأكيد صريح')
+    cash.balance -= input.amount
+    cash.updatedAt = new Date().toISOString()
+    await db.cashAccounts.put(cash)
+    await db.cashMovements.put({
+      ...base(input.storeId),
+      dateKey,
+      type: 'withdrawal',
+      amount: input.amount,
+      direction: 'out',
+      referenceId: cash.id,
+      description: input.note || 'سحب شخصي',
+    })
+    await db.operations.put({
+      ...base(input.storeId),
+      dateKey,
+      operation: 'expense',
+      idempotencyKey: input.idempotencyKey,
+      referenceId: cash.id,
+    })
+  })
+}
+
 export async function createExpense(input: ExpenseInput): Promise<Expense> {
+  await assertDayOpen(input.storeId, input.dateKey)
   if (!Number.isSafeInteger(input.amount) || input.amount <= 0) throw new Error('المبلغ المصروف يجب أن يكون عدداً موجباً')
   return db.transaction('rw', [db.operations, db.expenses, db.cashAccounts, db.cashMovements], async () => {
     const existingOperation = await db.operations
@@ -447,6 +501,7 @@ export async function createExpense(input: ExpenseInput): Promise<Expense> {
 }
 
 export async function createPayment(input: PaymentInput): Promise<void> {
+  await assertDayOpen(input.storeId, input.dateKey)
   if (!Number.isSafeInteger(input.amount) || input.amount <= 0) throw new Error('مبلغ التسديد يجب أن يكون عدداً موجباً')
   return db.transaction('rw', [db.operations, db.debts, db.customers, db.suppliers, db.cashAccounts, db.cashMovements], async () => {
     const existingOperation = await db.operations
@@ -555,6 +610,7 @@ export interface DamageInput {
 }
 
 export async function createSaleReturn(input: SaleReturnInput): Promise<SaleReturn> {
+  await assertDayOpen(input.storeId, input.dateKey)
   return db.transaction('rw', [db.operations, db.saleReturns, db.sales, db.products, db.debts, db.customers, db.cashAccounts, db.cashMovements, db.audits], async () => {
     const existing = await db.operations
       .where('[storeId+idempotencyKey]')
@@ -695,6 +751,7 @@ export async function createSaleReturn(input: SaleReturnInput): Promise<SaleRetu
 }
 
 export async function createPurchaseReturn(input: PurchaseReturnInput): Promise<PurchaseReturn> {
+  await assertDayOpen(input.storeId, input.dateKey)
   return db.transaction('rw', [db.operations, db.purchaseReturns, db.purchases, db.products, db.debts, db.suppliers, db.cashAccounts, db.cashMovements, db.audits], async () => {
     const existing = await db.operations
       .where('[storeId+idempotencyKey]')
@@ -818,6 +875,7 @@ export async function createPurchaseReturn(input: PurchaseReturnInput): Promise<
 }
 
 export async function recordDamage(input: DamageInput): Promise<DamageRecord> {
+  await assertDayOpen(input.storeId, input.dateKey)
   return db.transaction('rw', [db.operations, db.damages, db.products, db.audits, db.stockMovements], async () => {
     const existing = await db.operations
       .where('[storeId+idempotencyKey]')
@@ -885,6 +943,7 @@ export async function recordDamage(input: DamageInput): Promise<DamageRecord> {
 }
 
 export async function cancelSale(storeId: EntityId, saleId: EntityId, idempotencyKey: string, reason?: string, dateKey?: string): Promise<Sale> {
+  await assertDayOpen(storeId, dateKey)
   return db.transaction('rw', [db.operations, db.sales, db.saleReturns, db.debts, db.products, db.customers, db.cashAccounts, db.cashMovements, db.audits], async () => {
     const existing = await db.operations.where('[storeId+idempotencyKey]').equals([storeId, idempotencyKey]).first()
     if (existing) {
@@ -965,6 +1024,7 @@ function debtHasSettlement(_saleDebtMarker: unknown, debts: Debt[]): boolean {
 }
 
 export async function cancelPurchase(storeId: EntityId, purchaseId: EntityId, idempotencyKey: string, reason?: string, dateKey?: string): Promise<Purchase> {
+  await assertDayOpen(storeId, dateKey)
   return db.transaction('rw', [db.operations, db.purchases, db.purchaseReturns, db.debts, db.products, db.suppliers, db.cashAccounts, db.cashMovements, db.audits], async () => {
     const existing = await db.operations.where('[storeId+idempotencyKey]').equals([storeId, idempotencyKey]).first()
     if (existing) {

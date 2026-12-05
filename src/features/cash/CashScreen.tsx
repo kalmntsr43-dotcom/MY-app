@@ -1,0 +1,130 @@
+import { useEffect, useState } from 'react'
+import { db } from '../../data/db'
+import { closeDay } from '../../domain/closing'
+import { adenDateKey } from '../../domain/ledger'
+import { createExpense, createWithdrawal } from '../../domain/operations'
+import { parseIntegerAmount } from '../../domain/money'
+import type { CashAccount, CashMovement, DayClose, Expense, Store } from '../../domain/types'
+
+interface Props { store: Store }
+
+export function CashScreen({ store }: Props) {
+  const [cash, setCash] = useState<CashAccount | null>(null)
+  const [movements, setMovements] = useState<CashMovement[]>([])
+  const [expenses, setExpenses] = useState<Expense[]>([])
+  const [amount, setAmount] = useState('')
+  const [category, setCategory] = useState('')
+  const [note, setNote] = useState('')
+  const [actual, setActual] = useState('')
+  const [closeNote, setCloseNote] = useState('')
+  const [close, setClose] = useState<DayClose | null>(null)
+  const [error, setError] = useState('')
+  const [success, setSuccess] = useState('')
+
+  async function reload() {
+    setCash(await db.cashAccounts.where('storeId').equals(store.id).first() ?? null)
+    setMovements(await db.cashMovements.where('storeId').equals(store.id).reverse().sortBy('createdAt'))
+    setExpenses(await db.expenses.where('storeId').equals(store.id).reverse().sortBy('createdAt'))
+    setClose(await db.dayCloses.where('storeId').equals(store.id).filter((item) => item.dateKey === adenDateKey()).first() ?? null)
+  }
+
+  useEffect(() => { void reload() }, [store.id])
+
+  async function addExpense(withdrawal = false) {
+    setError('')
+    setSuccess('')
+    try {
+      const value = parseIntegerAmount(amount)
+      if (withdrawal) {
+        await createWithdrawal({ storeId: store.id, amount: value, note: note || 'سحب شخصي', idempotencyKey: crypto.randomUUID() })
+      } else {
+        await createExpense({ storeId: store.id, amount: value, category: category || 'مصروف عام', note, idempotencyKey: crypto.randomUUID() })
+      }
+      setAmount('')
+      setCategory('')
+      setNote('')
+      setSuccess(withdrawal ? 'تم تسجيل السحب الشخصي' : 'تم تسجيل المصروف')
+      await reload()
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'تعذر حفظ العملية')
+    }
+  }
+
+  async function closeToday() {
+    setError('')
+    setSuccess('')
+    try {
+      const result = await closeDay(store.id, parseIntegerAmount(actual || '0'), closeNote)
+      setClose(result)
+      setSuccess(`تم إقفال اليوم؛ الفرق ${result.difference} ريال`)
+      await reload()
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'تعذر إقفال اليوم')
+    }
+  }
+
+  return (
+    <main className="mx-auto w-full max-w-5xl px-4 py-6 md:px-8">
+      <h1 className="text-2xl font-bold text-emerald-950 dark:text-amber-100">الصندوق والمصروفات والسحوبات</h1>
+      <section className="mt-5 grid gap-3 sm:grid-cols-3">
+        <article className="rounded-2xl border border-emerald-200 bg-white p-5 dark:border-emerald-800 dark:bg-emerald-950">
+          <p className="text-sm text-slate-500">رصيد الصندوق</p><p className="mt-2 text-2xl font-bold">{cash?.balance ?? 0} ريال</p>
+        </article>
+        <article className="rounded-2xl border border-emerald-200 bg-white p-5 dark:border-emerald-800 dark:bg-emerald-950">
+          <p className="text-sm text-slate-500">الرصيد الافتتاحي</p><p className="mt-2 text-2xl font-bold">{cash?.openingBalance ?? 0} ريال</p>
+        </article>
+        <article className="rounded-2xl border border-emerald-200 bg-white p-5 dark:border-emerald-800 dark:bg-emerald-950">
+          <p className="text-sm text-slate-500">حالة إقفال اليوم</p><p className="mt-2 text-xl font-bold">{close ? 'مقفل' : 'مفتوح'}</p>
+        </article>
+      </section>
+
+      <section className="mt-5 rounded-3xl border border-amber-200/70 bg-white p-5 dark:border-emerald-800 dark:bg-emerald-950">
+        <h2 className="font-bold">مصروف أو سحب شخصي</h2>
+        <div className="mt-3 grid gap-3 sm:grid-cols-4">
+          <input inputMode="numeric" className="min-h-12 rounded-xl border px-3" placeholder="المبلغ" value={amount} onChange={(event) => setAmount(event.target.value)} />
+          <input className="min-h-12 rounded-xl border px-3" placeholder="تصنيف المصروف" value={category} onChange={(event) => setCategory(event.target.value)} />
+          <input className="min-h-12 rounded-xl border px-3" placeholder="ملاحظة" value={note} onChange={(event) => setNote(event.target.value)} />
+          <div className="grid grid-cols-2 gap-2">
+            <button type="button" className="min-h-12 rounded-xl border border-amber-300" onClick={() => void addExpense(false)}>مصروف</button>
+            <button type="button" className="min-h-12 rounded-xl border border-red-300 text-red-700" onClick={() => void addExpense(true)}>سحب شخصي</button>
+          </div>
+        </div>
+      </section>
+
+      <section className="mt-5 rounded-3xl border border-amber-200/70 bg-white p-5 dark:border-emerald-800 dark:bg-emerald-950">
+        <h2 className="font-bold">إقفال اليوم بمقارنة الرصيد الفعلي</h2>
+        {close ? (
+          <p className="mt-3 rounded-xl bg-emerald-50 px-4 py-3">المتوقع {close.expectedCash} · الفعلي {close.actualCash} · الفرق {close.difference}</p>
+        ) : (
+          <div className="mt-3 grid gap-3 sm:grid-cols-3">
+            <input inputMode="numeric" className="min-h-12 rounded-xl border px-3" placeholder="الرصيد الفعلي العددي" value={actual} onChange={(event) => setActual(event.target.value)} />
+            <input className="min-h-12 rounded-xl border px-3" placeholder="ملاحظة الإقفال" value={closeNote} onChange={(event) => setCloseNote(event.target.value)} />
+            <button type="button" className="min-h-12 rounded-xl bg-emerald-900 font-bold text-white" onClick={closeToday}>إقفال اليوم</button>
+          </div>
+        )}
+      </section>
+
+      {error && <p className="mt-4 rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">{error}</p>}
+      {success && <p className="mt-4 rounded-xl bg-emerald-50 px-3 py-2 text-sm text-emerald-800">{success}</p>}
+
+      <section className="mt-6">
+        <h2 className="mb-3 font-bold">حركات الصندوق</h2>
+        {movements.map((movement) => (
+          <article key={movement.id} className="mb-2 rounded-xl border p-3">
+            <div className="flex justify-between"><span>{movement.description}</span><span>{movement.direction === 'in' ? '+' : '-'}{movement.amount}</span></div>
+            <p className="mt-1 text-xs text-slate-500">{movement.dateKey} · {movement.type}</p>
+          </article>
+        ))}
+      </section>
+
+      {expenses.length > 0 && (
+        <section className="mt-6">
+          <h2 className="mb-3 font-bold">المصروفات المسجلة</h2>
+          {expenses.map((expense) => (
+            <article key={expense.id} className="mb-2 rounded-xl border p-3"><span>{expense.category}</span><strong className="mr-3">{expense.amount} ريال</strong></article>
+          ))}
+        </section>
+      )}
+    </main>
+  )
+}
