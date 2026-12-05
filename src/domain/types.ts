@@ -13,6 +13,7 @@ export interface Store extends BaseRecord {
   activity: 'grocery' | 'electronics' | 'clothing' | 'perfume' | 'household' | 'wholesale' | 'mixed'
   role: Role
   preventNegativeStock: boolean
+  onboardingCompleted?: boolean
 }
 
 export interface Product extends BaseRecord {

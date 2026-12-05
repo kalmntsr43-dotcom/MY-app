@@ -1,0 +1,60 @@
+import 'fake-indexeddb/auto'
+import { beforeEach, describe, expect, it } from 'vitest'
+import { db } from '../data/db'
+import { completeFirstRun } from './setup'
+
+beforeEach(async () => {
+  await db.delete()
+  await db.open()
+})
+
+describe('معالج أول تشغيل', () => {
+  it('يحفظ المحل والأرصدة الافتتاحية من دون مبيعات أو ربح', async () => {
+    const store = await completeFirstRun({
+      storeName: 'محل اليمن',
+      activity: 'grocery',
+      openingCash: '٢٠٠٠',
+      inventory: [
+        { name: 'سكر', quantity: '10', costPerUnit: '100', retailPrice: '150' },
+        { name: 'شاي', quantity: '5', costPerUnit: '200', retailPrice: '250' },
+      ],
+      customerDebts: [{ name: 'أحمد', amount: '300' }],
+      supplierDebts: [{ name: 'المورد العام', amount: '500' }],
+      idempotencyKey: 'setup-test-1',
+      dateKey: '2026-12-06',
+    })
+
+    expect(store.onboardingCompleted).toBe(true)
+    const cash = await db.cashAccounts.where('storeId').equals(store.id).first()
+    expect(cash?.balance).toBe(2000)
+    expect(cash?.openingBalance).toBe(2000)
+
+    const products = await db.products.where('storeId').equals(store.id).toArray()
+    expect(products).toHaveLength(2)
+    expect(products.find((item) => item.name === 'سكر')).toMatchObject({
+      quantity: 10,
+      stockValue: 1000,
+      lastKnownCost: 100,
+    })
+
+    const customer = await db.customers.where('storeId').equals(store.id).first()
+    expect(customer?.balance).toBe(300)
+    const supplier = await db.suppliers.where('storeId').equals(store.id).first()
+    expect(supplier?.balance).toBe(500)
+
+    const sales = await db.sales.where('storeId').equals(store.id).count()
+    expect(sales).toBe(0)
+  })
+
+  it('يرفض رصيدًا افتتاحيًا سالبًا ويدعم الأرقام العربية', async () => {
+    await expect(completeFirstRun({
+      storeName: 'محل اختبار',
+      activity: 'mixed',
+      openingCash: '-100',
+      inventory: [],
+      customerDebts: [],
+      supplierDebts: [],
+      idempotencyKey: 'setup-test-negative',
+    })).rejects.toThrow('رصيد الصندوق الافتتاحي لا يمكن أن يكون سالباً')
+  })
+})

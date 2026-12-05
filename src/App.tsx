@@ -1,5 +1,8 @@
 import { useEffect, useState } from 'react'
 import { NavLink, Route, Routes } from 'react-router-dom'
+import { db } from './data/db'
+import { FirstRunWizard } from './features/onboarding/FirstRunWizard'
+import type { Store } from './domain/types'
 
 const sections = [
   { to: '/', label: 'الرئيسية', short: 'الرئيسية' },
@@ -52,10 +55,28 @@ function Home() {
 
 function App() {
   const [dark, setDark] = useState(false)
+  const [store, setStore] = useState<Store | null>(null)
+  const [loadingStore, setLoadingStore] = useState(true)
+
+  useEffect(() => {
+    db.stores
+      .filter((item) => item.onboardingCompleted === true)
+      .first()
+      .then((item) => setStore(item ?? null))
+      .finally(() => setLoadingStore(false))
+  }, [])
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', dark)
   }, [dark])
+
+  if (loadingStore) {
+    return <main className="grid min-h-screen place-items-center text-emerald-900">جارٍ تحميل المحل...</main>
+  }
+
+  if (!store) {
+    return <FirstRunWizard onComplete={setStore} />
+  }
 
   return (
     <div className="min-h-screen pb-20 md:flex md:pb-0">

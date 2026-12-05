@@ -1,0 +1,235 @@
+import { db } from '../data/db'
+import { adenDateKey } from './ledger'
+import { arabicDigitsToEnglish, parseIntegerAmount } from './money'
+import type {
+  CashAccount,
+  CashMovement,
+  Customer,
+  Debt,
+  OperationLog,
+  Product,
+  Store,
+  Supplier,
+} from './types'
+
+export interface OpeningInventoryItem {
+  name: string
+  quantity: string | number
+  costPerUnit: string | number
+  retailPrice?: string | number
+  barcode?: string
+}
+
+export interface OpeningCustomerDebt {
+  name: string
+  phone?: string
+  amount: string | number
+}
+
+export interface OpeningSupplierDebt {
+  name: string
+  phone?: string
+  amount: string | number
+}
+
+export interface SetupInput {
+  storeName: string
+  activity: Store['activity']
+  openingCash: string | number
+  inventory: OpeningInventoryItem[]
+  customerDebts: OpeningCustomerDebt[]
+  supplierDebts: OpeningSupplierDebt[]
+  preventNegativeStock?: boolean
+  dateKey?: string
+  idempotencyKey: string
+}
+
+const uuid = () => crypto.randomUUID()
+const now = () => new Date().toISOString()
+
+export function normalizeInteger(value: string | number): number {
+  return parseIntegerAmount(arabicDigitsToEnglish(String(value)))
+}
+
+export async function completeFirstRun(input: SetupInput): Promise<Store> {
+  const storeName = input.storeName.trim()
+  if (storeName.length < 2) throw new Error('يرجى إدخال اسم المحل')
+
+  const openingCash = normalizeInteger(input.openingCash)
+  if (openingCash < 0) throw new Error('رصيد الصندوق الافتتاحي لا يمكن أن يكون سالباً')
+
+  return db.transaction(
+    'rw',
+    [
+      db.stores,
+      db.products,
+      db.customers,
+      db.suppliers,
+      db.debts,
+      db.cashAccounts,
+      db.cashMovements,
+      db.operations,
+    ],
+    async () => {
+      const existing = await db.operations
+        .where('[storeId+idempotencyKey]')
+        .equals(['setup', input.idempotencyKey])
+        .first()
+      if (existing) {
+        const existingStore = await db.stores.get(existing.referenceId)
+        if (existingStore) return existingStore
+      }
+
+      const dateKey = input.dateKey ?? adenDateKey()
+      const storeId = uuid()
+      const timestamp = now()
+      const store: Store = {
+        id: storeId,
+        storeId,
+        name: storeName,
+        activity: input.activity,
+        role: 'owner',
+        preventNegativeStock: input.preventNegativeStock ?? true,
+        onboardingCompleted: true,
+        createdAt: timestamp,
+        updatedAt: timestamp,
+      }
+      await db.stores.put(store)
+
+      for (const item of input.inventory) {
+        const name = item.name.trim()
+        if (!name) continue
+        const quantity = normalizeInteger(item.quantity)
+        const costPerUnit = normalizeInteger(item.costPerUnit)
+        const retailPrice = normalizeInteger(item.retailPrice ?? 0)
+        if (quantity < 0 || costPerUnit < 0 || retailPrice < 0) {
+          throw new Error(`بيانات مخزون ${name} غير صحيحة`)
+        }
+        if (quantity === 0 && costPerUnit > 0) {
+          throw new Error(`يرجى إدخال كمية لمخزون ${name}`)
+        }
+        const product: Product = {
+          id: uuid(),
+          storeId,
+          name,
+          barcode: item.barcode?.trim() || undefined,
+          quantity,
+          unit: 'piece',
+          conversionFactor: 1,
+          stockValue: quantity * costPerUnit,
+          lastKnownCost: costPerUnit,
+          retailPrice,
+          wholesalePrice: retailPrice,
+          reorderLevel: 0,
+          archived: false,
+          createdAt: timestamp,
+          updatedAt: timestamp,
+        }
+        await db.products.put(product)
+      }
+
+      for (const item of input.customerDebts) {
+        const name = item.name.trim()
+        if (!name) continue
+        const amount = normalizeInteger(item.amount)
+        if (amount <= 0) throw new Error(`دين العميل ${name} يجب أن يكون موجباً`)
+        const customer: Customer = {
+          id: uuid(),
+          storeId,
+          name,
+          phone: item.phone?.trim() || undefined,
+          creditLimit: 0,
+          balance: amount,
+          createdAt: timestamp,
+          updatedAt: timestamp,
+        }
+        await db.customers.put(customer)
+        const debt: Debt = {
+          id: uuid(),
+          storeId,
+          partyType: 'customer',
+          partyId: customer.id,
+          referenceId: storeId,
+          originalAmount: amount,
+          remainingAmount: amount,
+          dateKey,
+          settled: false,
+          createdAt: timestamp,
+          updatedAt: timestamp,
+        }
+        await db.debts.put(debt)
+      }
+
+      for (const item of input.supplierDebts) {
+        const name = item.name.trim()
+        if (!name) continue
+        const amount = normalizeInteger(item.amount)
+        if (amount <= 0) throw new Error(`دين المورد ${name} يجب أن يكون موجباً`)
+        const supplier: Supplier = {
+          id: uuid(),
+          storeId,
+          name,
+          phone: item.phone?.trim() || undefined,
+          balance: amount,
+          createdAt: timestamp,
+          updatedAt: timestamp,
+        }
+        await db.suppliers.put(supplier)
+        const debt: Debt = {
+          id: uuid(),
+          storeId,
+          partyType: 'supplier',
+          partyId: supplier.id,
+          referenceId: storeId,
+          originalAmount: amount,
+          remainingAmount: amount,
+          dateKey,
+          settled: false,
+          createdAt: timestamp,
+          updatedAt: timestamp,
+        }
+        await db.debts.put(debt)
+      }
+
+      const cash: CashAccount = {
+        id: uuid(),
+        storeId,
+        balance: openingCash,
+        openingBalance: openingCash,
+        openedDateKey: dateKey,
+        createdAt: timestamp,
+        updatedAt: timestamp,
+      }
+      await db.cashAccounts.put(cash)
+
+      if (openingCash > 0) {
+        const movement: CashMovement = {
+          id: uuid(),
+          storeId,
+          dateKey,
+          type: 'opening',
+          amount: openingCash,
+          direction: 'in',
+          referenceId: cash.id,
+          description: 'رصيد افتتاحي',
+          createdAt: timestamp,
+          updatedAt: timestamp,
+        }
+        await db.cashMovements.put(movement)
+      }
+
+      const operation: OperationLog = {
+        id: uuid(),
+        storeId: 'setup',
+        dateKey,
+        operation: 'opening',
+        idempotencyKey: input.idempotencyKey,
+        referenceId: storeId,
+        createdAt: timestamp,
+        updatedAt: timestamp,
+      }
+      await db.operations.put(operation)
+      return store
+    },
+  )
+}
