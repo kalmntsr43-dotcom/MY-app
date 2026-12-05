@@ -6,6 +6,7 @@ import { ProductsScreen } from './features/products/ProductsScreen'
 import { QuickSaleScreen } from './features/sale/QuickSaleScreen'
 import { PurchasesScreen } from './features/purchases/PurchasesScreen'
 import { InventoryScreen } from './features/inventory/InventoryScreen'
+import { DebtScreen } from './features/debt/DebtScreen'
 import type { Store } from './domain/types'
 
 const sections = [
@@ -132,7 +133,8 @@ function App() {
           <Route path="/sale" element={<QuickSaleScreen store={store} />} />
           <Route path="/purchases" element={<PurchasesScreen store={store} />} />
           <Route path="/inventory" element={<InventoryScreen store={store} />} />
-          {sections.slice(1).filter((section) => !['/products', '/sale', '/purchases', '/inventory'].includes(section.to)).map((section) => (
+          <Route path="/customers" element={<DebtScreen store={store} />} />
+          {sections.slice(1).filter((section) => !['/products', '/sale', '/purchases', '/inventory', '/customers'].includes(section.to)).map((section) => (
             <Route key={section.to} path={section.to} element={<Placeholder title={section.label} />} />
           ))}
         </Routes>

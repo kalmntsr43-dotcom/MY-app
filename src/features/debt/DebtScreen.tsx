@@ -1,0 +1,202 @@
+import { useEffect, useMemo, useState } from 'react'
+import { db } from '../../data/db'
+import { createPayment } from '../../domain/operations'
+import { parseIntegerAmount } from '../../domain/money'
+import type { Customer, Debt, Store, Supplier } from '../../domain/types'
+
+interface Props { store: Store }
+
+export function DebtScreen({ store }: Props) {
+  const [customers, setCustomers] = useState<Customer[]>([])
+  const [suppliers, setSuppliers] = useState<Supplier[]>([])
+  const [debts, setDebts] = useState<Debt[]>([])
+  const [partyType, setPartyType] = useState<'customer' | 'supplier'>('customer')
+  const [partyId, setPartyId] = useState('')
+  const [amount, setAmount] = useState('')
+  const [customerName, setCustomerName] = useState('')
+  const [customerPhone, setCustomerPhone] = useState('')
+  const [creditLimit, setCreditLimit] = useState('0')
+  const [error, setError] = useState('')
+  const [success, setSuccess] = useState('')
+
+  async function reload() {
+    setCustomers(await db.customers.where('storeId').equals(store.id).toArray())
+    setSuppliers(await db.suppliers.where('storeId').equals(store.id).toArray())
+    setDebts(await db.debts.where('storeId').equals(store.id).toArray())
+  }
+
+  useEffect(() => { void reload() }, [store.id])
+
+  const parties = partyType === 'customer' ? customers : suppliers
+  const selectedParty = parties.find((party) => party.id === partyId)
+  const selectedDebts = useMemo(
+    () => debts
+      .filter((debt) => debt.partyType === partyType && debt.partyId === partyId)
+      .sort((a, b) => a.dateKey.localeCompare(b.dateKey)),
+    [debts, partyType, partyId],
+  )
+
+  async function addCustomer() {
+    setError('')
+    setSuccess('')
+    try {
+      if (!customerName.trim()) throw new Error('يرجى إدخال اسم العميل')
+      const timestamp = new Date().toISOString()
+      await db.customers.put({
+        id: crypto.randomUUID(),
+        storeId: store.id,
+        createdAt: timestamp,
+        updatedAt: timestamp,
+        name: customerName.trim(),
+        phone: customerPhone.trim() || undefined,
+        creditLimit: parseIntegerAmount(creditLimit || '0'),
+        balance: 0,
+      })
+      setCustomerName('')
+      setCustomerPhone('')
+      setCreditLimit('0')
+      setSuccess('تم إضافة العميل')
+      await reload()
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'تعذر إضافة العميل')
+    }
+  }
+
+  async function pay() {
+    setError('')
+    setSuccess('')
+    try {
+      if (!partyId) throw new Error('يرجى اختيار عميل أو مورد')
+      const payment = parseIntegerAmount(amount)
+      await createPayment({
+        storeId: store.id,
+        partyType,
+        partyId,
+        amount: payment,
+        idempotencyKey: crypto.randomUUID(),
+      })
+      setAmount('')
+      setSuccess(partyType === 'customer' ? 'تم تسديد دين العميل وإدخاله للصندوق' : 'تم تسديد دين المورد')
+      await reload()
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'تعذر التسديد')
+    }
+  }
+
+  function printStatement() {
+    if (!selectedParty) return
+    const win = window.open('', '_blank', 'width=700,height=600')
+    if (!win) {
+      setError('المتصفح منع فتح نافذة الكشف')
+      return
+    }
+    const rows = selectedDebts.map((debt) => (
+      `<tr><td>${debt.dateKey}</td><td>${debt.originalAmount}</td><td>${debt.remainingAmount}</td><td>${debt.settled ? 'مسدد' : 'مفتوح'}</td></tr>`
+    )).join('')
+    win.document.write(`
+      <html dir="rtl"><head><title>كشف حساب</title></head><body>
+      <h2>${store.name}</h2><h3>كشف حساب ${selectedParty.name}</h3>
+      <table border="1" cellpadding="8"><thead><tr><th>التاريخ</th><th>الأصل</th><th>المتبقي</th><th>الحالة</th></tr></thead><tbody>${rows}</tbody></table>
+      <h3>الرصيد الحالي: ${selectedParty.balance} ريال</h3>
+      <button onclick="print();close()">طباعة</button>
+      </body></html>
+    `)
+    win.document.close()
+  }
+
+  function openWhatsApp() {
+    if (partyType !== 'customer' || !selectedParty || !('phone' in selectedParty) || !selectedParty.phone) {
+      setError('لا يوجد رقم هاتف مسجل للعميل')
+      return
+    }
+    const phone = selectedParty.phone.replace(/[^\d]/g, '')
+    const message = encodeURIComponent(`السلام عليكم ${selectedParty.name}، رصيدك الحالي لدى ${store.name}: ${selectedParty.balance} ريال.`)
+    window.open(`https://wa.me/${phone.startsWith('0') ? `967${phone.slice(1)}` : phone}?text=${message}`, '_blank', 'noopener,noreferrer')
+  }
+
+  return (
+    <main className="mx-auto w-full max-w-5xl px-4 py-6 md:px-8">
+      <h1 className="text-2xl font-bold text-emerald-950 dark:text-amber-100">العملاء والديون</h1>
+
+      <section className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        {customers.map((customer) => (
+          <article key={customer.id} className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-emerald-800 dark:bg-emerald-950">
+            <h2 className="font-bold">{customer.name}</h2>
+            <p className="mt-1 text-sm text-slate-500">{customer.phone || 'بدون هاتف'}</p>
+            <p className="mt-3 text-lg font-bold">الرصيد: {customer.balance} ريال</p>
+            <p className="text-sm">حد الدين: {customer.creditLimit ? `${customer.creditLimit} ريال` : 'غير محدود'}</p>
+          </article>
+        ))}
+      </section>
+
+      <section className="mt-5 rounded-3xl border border-amber-200/70 bg-white p-5 dark:border-emerald-800 dark:bg-emerald-950">
+        <h2 className="font-bold">إضافة عميل</h2>
+        <div className="mt-3 grid gap-3 sm:grid-cols-4">
+          <input className="min-h-12 rounded-xl border px-3" placeholder="اسم العميل" value={customerName} onChange={(event) => setCustomerName(event.target.value)} />
+          <input className="min-h-12 rounded-xl border px-3" placeholder="رقم الهاتف" value={customerPhone} onChange={(event) => setCustomerPhone(event.target.value)} />
+          <input inputMode="numeric" className="min-h-12 rounded-xl border px-3" placeholder="حد الدين (0 بلا حد)" value={creditLimit} onChange={(event) => setCreditLimit(event.target.value)} />
+          <button type="button" className="min-h-12 rounded-xl border border-emerald-300" onClick={addCustomer}>إضافة عميل</button>
+        </div>
+      </section>
+
+      <section className="mt-5 rounded-3xl border border-amber-200/70 bg-white p-5 dark:border-emerald-800 dark:bg-emerald-950">
+        <h2 className="font-bold">تسديد دين</h2>
+        <div className="mt-3 grid gap-3 sm:grid-cols-4">
+          <select className="min-h-12 rounded-xl border px-3" value={partyType} onChange={(event) => { setPartyType(event.target.value as 'customer' | 'supplier'); setPartyId('') }}>
+            <option value="customer">عميل</option>
+            <option value="supplier">مورد</option>
+          </select>
+          <select className="min-h-12 rounded-xl border px-3" value={partyId} onChange={(event) => setPartyId(event.target.value)}>
+            <option value="">اختر {partyType === 'customer' ? 'العميل' : 'المورد'}</option>
+            {parties.map((party) => <option key={party.id} value={party.id}>{party.name} · {party.balance} ريال</option>)}
+          </select>
+          <input inputMode="numeric" className="min-h-12 rounded-xl border px-3" placeholder="مبلغ التسديد" value={amount} onChange={(event) => setAmount(event.target.value)} />
+          <button type="button" className="min-h-12 rounded-xl bg-emerald-900 font-bold text-white" onClick={pay}>تسديد</button>
+        </div>
+
+        {selectedParty && (
+          <div className="mt-5 flex flex-wrap gap-2">
+            <button type="button" className="min-h-11 rounded-xl border px-4" onClick={printStatement}>طباعة كشف الحساب</button>
+            {partyType === 'customer' && 'phone' in selectedParty && (
+              <button type="button" className="min-h-11 rounded-xl border border-green-400 px-4 text-green-800" onClick={openWhatsApp}>فتح تذكير واتساب</button>
+            )}
+          </div>
+        )}
+
+        {selectedDebts.length > 0 && (
+          <div className="mt-5 overflow-x-auto">
+            <table className="min-w-full text-right text-sm">
+              <thead><tr className="border-b"><th>التاريخ</th><th>الأصل</th><th>المتبقي</th><th>الحالة</th></tr></thead>
+              <tbody>
+                {selectedDebts.map((debt) => (
+                  <tr key={debt.id} className="border-b">
+                    <td className="p-2">{debt.dateKey}</td>
+                    <td className="p-2">{debt.originalAmount}</td>
+                    <td className="p-2">{debt.remainingAmount}</td>
+                    <td className="p-2">{debt.settled ? 'مسدد' : 'مفتوح'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+        {error && <p className="mt-4 rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">{error}</p>}
+        {success && <p className="mt-4 rounded-xl bg-emerald-50 px-3 py-2 text-sm text-emerald-800">{success}</p>}
+      </section>
+
+      {partyType === 'supplier' && (
+        <section className="mt-5">
+          <h2 className="mb-3 font-bold">ديون الموردين</h2>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {suppliers.map((supplier) => (
+              <article key={supplier.id} className="rounded-2xl border p-4">
+                <h3 className="font-bold">{supplier.name}</h3>
+                <p className="mt-2">الرصيد: {supplier.balance} ريال</p>
+              </article>
+            ))}
+          </div>
+        </section>
+      )}
+    </main>
+  )
+}
