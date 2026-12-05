@@ -161,3 +161,11 @@ export interface AuditRecord extends BaseRecord {
   details: string
   idempotencyKey: string
 }
+
+export interface SuspendedCart extends BaseRecord {
+  name: string
+  lines: Array<{ productId: EntityId; quantity: number; unit: Product['unit']; unitPrice: number }>
+  discount: number
+  customerId?: EntityId
+  suspendedAt: string
+}

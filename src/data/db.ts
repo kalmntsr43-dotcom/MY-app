@@ -15,6 +15,7 @@ import type {
   Supplier,
   SaleReturn,
   PurchaseReturn,
+  SuspendedCart,
 } from '../domain/types'
 
 export class ShopDatabase extends Dexie {
@@ -33,6 +34,7 @@ export class ShopDatabase extends Dexie {
   purchaseReturns!: EntityTable<PurchaseReturn, 'id'>
   damages!: EntityTable<DamageRecord, 'id'>
   audits!: EntityTable<AuditRecord, 'id'>
+  suspendedCarts!: EntityTable<SuspendedCart, 'id'>
 
   constructor(name = 'daftar-al-mahall') {
     super(name)
@@ -52,6 +54,7 @@ export class ShopDatabase extends Dexie {
       purchaseReturns: 'id, storeId, purchaseId, dateKey, idempotencyKey, [storeId+idempotencyKey]',
       damages: 'id, storeId, productId, dateKey, idempotencyKey, [storeId+idempotencyKey]',
       audits: 'id, storeId, referenceId, dateKey, idempotencyKey, [storeId+idempotencyKey]',
+      suspendedCarts: 'id, storeId, suspendedAt',
     })
   }
 }

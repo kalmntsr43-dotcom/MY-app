@@ -3,6 +3,7 @@ import { NavLink, Route, Routes } from 'react-router-dom'
 import { db } from './data/db'
 import { FirstRunWizard } from './features/onboarding/FirstRunWizard'
 import { ProductsScreen } from './features/products/ProductsScreen'
+import { QuickSaleScreen } from './features/sale/QuickSaleScreen'
 import type { Store } from './domain/types'
 
 const sections = [
@@ -126,7 +127,8 @@ function App() {
         <Routes>
           <Route path="/" element={<Home />} />
           <Route path="/products" element={<ProductsScreen store={store} />} />
-          {sections.slice(1).filter((section) => section.to !== '/products').map((section) => (
+          <Route path="/sale" element={<QuickSaleScreen store={store} />} />
+          {sections.slice(1).filter((section) => section.to !== '/products' && section.to !== '/sale').map((section) => (
             <Route key={section.to} path={section.to} element={<Placeholder title={section.label} />} />
           ))}
         </Routes>
