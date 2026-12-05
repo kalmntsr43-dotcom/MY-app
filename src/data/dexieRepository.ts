@@ -47,4 +47,16 @@ export const dexieRepository: Repository = {
       db.operations.where('[storeId+idempotencyKey]').equals([storeId, key]).first(),
     put: (value) => db.operations.put(value),
   },
+  saleReturns: {
+    put: (value) => db.saleReturns.put(value),
+  },
+  purchaseReturns: {
+    put: (value) => db.purchaseReturns.put(value),
+  },
+  damages: {
+    put: (value) => db.damages.put(value),
+  },
+  audits: {
+    put: (value) => db.audits.put(value),
+  },
 }

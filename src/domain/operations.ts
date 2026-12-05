@@ -13,6 +13,9 @@ import type {
   PurchaseLine,
   Sale,
   SaleLine,
+  SaleReturn,
+  PurchaseReturn,
+  DamageRecord,
 } from './types'
 
 export interface SaleInput {
@@ -111,7 +114,7 @@ export async function openCash(input: OpeningInput): Promise<CashAccount> {
     const log: OperationLog = {
       ...base(input.storeId),
       dateKey,
-      operation: 'expense',
+      operation: 'opening',
       idempotencyKey: input.idempotencyKey,
       referenceId: account.id,
     }
@@ -495,13 +498,521 @@ export async function createPayment(input: PaymentInput): Promise<void> {
   })
 }
 
+export interface SaleReturnInput {
+  storeId: EntityId
+  saleId: EntityId
+  lines: Array<{ productId: EntityId; quantity: number }>
+  refundMode: 'cash' | 'credit'
+  idempotencyKey: string
+  dateKey?: string
+  allowNegativeCash?: boolean
+}
+
+export interface PurchaseReturnInput {
+  storeId: EntityId
+  purchaseId: EntityId
+  lines: Array<{ productId: EntityId; quantity: number }>
+  idempotencyKey: string
+  dateKey?: string
+  allowNegativeCash?: boolean
+}
+
+export interface DamageInput {
+  storeId: EntityId
+  productId: EntityId
+  quantity: number
+  note?: string
+  idempotencyKey: string
+  dateKey?: string
+}
+
+export async function createSaleReturn(input: SaleReturnInput): Promise<SaleReturn> {
+  return db.transaction('rw', [db.operations, db.saleReturns, db.sales, db.products, db.debts, db.customers, db.cashAccounts, db.cashMovements, db.audits], async () => {
+    const existing = await db.operations
+      .where('[storeId+idempotencyKey]')
+      .equals([input.storeId, input.idempotencyKey])
+      .first()
+    if (existing) {
+      const restored = await db.saleReturns.get(existing.referenceId)
+      if (!restored) throw new Error('تعذر استعادة مرتجع البيع')
+      return restored
+    }
+
+    const sale = await db.sales.get(input.saleId)
+    if (!sale) throw new Error('الفاتورة غير موجودة')
+    if (sale.storeId !== input.storeId) throw new Error('الفاتورة لا تنتمي لهذا المحل')
+    if (sale.status !== 'confirmed') throw new Error('لا يمكن إرجاع فاتورة ملغاة')
+
+    const previousReturns = await db.saleReturns
+      .where('storeId').equals(input.storeId)
+      .filter((item) => item.saleId === sale.id)
+      .toArray()
+
+    const returnedByProduct = new Map<string, number>()
+    for (const item of previousReturns) {
+      for (const line of item.lines) {
+        returnedByProduct.set(line.productId, (returnedByProduct.get(line.productId) ?? 0) + line.quantity)
+      }
+    }
+
+    const requestedByProduct = new Map<string, number>()
+    for (const item of input.lines) {
+      if (!Number.isSafeInteger(item.quantity) || item.quantity <= 0) throw new Error('كمية المرتجع يجب أن تكون عدداً صحيحاً موجباً')
+      requestedByProduct.set(item.productId, (requestedByProduct.get(item.productId) ?? 0) + item.quantity)
+    }
+
+    const dateKey = input.dateKey ?? adenDateKey()
+    const returnedLines: SaleReturn['lines'] = []
+    let totalAmount = 0
+    let totalCost = 0
+
+    for (const [productId, quantity] of requestedByProduct) {
+      const soldLine = sale.lines.find((line) => line.productId === productId)
+      if (!soldLine) throw new Error('الصنف غير موجود في فاتورة البيع')
+      const alreadyReturned = returnedByProduct.get(productId) ?? 0
+      if (alreadyReturned + quantity > soldLine.quantity) throw new Error('كمية المرتجع تتجاوز الكمية المباعة')
+
+      const amount = Math.round((soldLine.lineTotal * quantity) / soldLine.quantity)
+      const cost = Math.round((soldLine.cost * quantity) / soldLine.quantity)
+      totalAmount += amount
+      totalCost += cost
+      returnedLines.push({ productId, quantity, amount, cost })
+
+      const product = await db.products.get(productId)
+      if (!product) throw new Error('الصنف غير موجود')
+      product.quantity += quantity
+      product.stockValue += cost
+      product.updatedAt = new Date().toISOString()
+      await db.products.put(product)
+    }
+
+    if (returnedLines.length === 0) throw new Error('يجب إضافة صنف مرتجع')
+
+    const saleReturn: SaleReturn = {
+      ...base(input.storeId),
+      dateKey,
+      saleId: sale.id,
+      lines: returnedLines,
+      totalAmount,
+      refundMode: input.refundMode,
+      idempotencyKey: input.idempotencyKey,
+    }
+    await db.saleReturns.put(saleReturn)
+
+    let remaining = totalAmount
+    if (sale.customerId) {
+      const saleDebts = await db.debts
+        .where('storeId').equals(input.storeId)
+        .filter((debt) => debt.partyType === 'customer' && debt.partyId === sale.customerId && debt.referenceId === sale.id)
+        .toArray()
+      for (const debt of saleDebts) {
+        if (remaining === 0) break
+        const applied = Math.min(debt.remainingAmount, remaining)
+        debt.remainingAmount -= applied
+        debt.settled = debt.remainingAmount === 0
+        debt.updatedAt = new Date().toISOString()
+        await db.debts.put(debt)
+        remaining -= applied
+        const customer = await db.customers.get(sale.customerId)
+        if (customer) {
+          customer.balance = Math.max(0, customer.balance - applied)
+          customer.updatedAt = new Date().toISOString()
+          await db.customers.put(customer)
+        }
+      }
+    }
+
+    if (remaining > 0) {
+      if (input.refundMode === 'cash') {
+        const cash = await getOrCreateCash(input.storeId, dateKey)
+        if (cash.balance - remaining < 0 && !input.allowNegativeCash) throw new Error('لا يمكن رد المبلغ نقداً دون تأكيد الصندوق')
+        cash.balance -= remaining
+        cash.updatedAt = new Date().toISOString()
+        await db.cashAccounts.put(cash)
+        await db.cashMovements.put({
+          ...base(input.storeId),
+          dateKey,
+          type: 'sale_return',
+          amount: remaining,
+          direction: 'out',
+          referenceId: saleReturn.id,
+          description: 'رد مرتجع بيع نقداً',
+        })
+      } else if (sale.customerId) {
+        const customer = await db.customers.get(sale.customerId)
+        if (!customer) throw new Error('العميل غير موجود')
+        customer.balance += remaining
+        customer.updatedAt = new Date().toISOString()
+        await db.customers.put(customer)
+      }
+    }
+
+    await db.operations.put({
+      ...base(input.storeId),
+      dateKey,
+      operation: 'sale_return',
+      idempotencyKey: input.idempotencyKey,
+      referenceId: saleReturn.id,
+    })
+    await db.audits.put({
+      ...base(input.storeId),
+      dateKey,
+      action: 'sale_return',
+      referenceId: saleReturn.id,
+      details: `إرجاع فاتورة ${sale.id} بقيمة ${totalAmount} ريال`,
+      idempotencyKey: input.idempotencyKey,
+    })
+    return saleReturn
+  })
+}
+
+export async function createPurchaseReturn(input: PurchaseReturnInput): Promise<PurchaseReturn> {
+  return db.transaction('rw', [db.operations, db.purchaseReturns, db.purchases, db.products, db.debts, db.suppliers, db.cashAccounts, db.cashMovements, db.audits], async () => {
+    const existing = await db.operations
+      .where('[storeId+idempotencyKey]')
+      .equals([input.storeId, input.idempotencyKey])
+      .first()
+    if (existing) {
+      const restored = await db.purchaseReturns.get(existing.referenceId)
+      if (!restored) throw new Error('تعذر استعادة مرتجع الشراء')
+      return restored
+    }
+
+    const purchase = await db.purchases.get(input.purchaseId)
+    if (!purchase) throw new Error('فاتورة الشراء غير موجودة')
+    if (purchase.storeId !== input.storeId) throw new Error('فاتورة الشراء لا تنتمي لهذا المحل')
+    if (purchase.status !== 'confirmed') throw new Error('لا يمكن إرجاع فاتورة شراء ملغاة')
+
+    const previousReturns = await db.purchaseReturns
+      .where('storeId').equals(input.storeId)
+      .filter((item) => item.purchaseId === purchase.id)
+      .toArray()
+    const returnedByProduct = new Map<string, number>()
+    for (const item of previousReturns) {
+      for (const line of item.lines) {
+        returnedByProduct.set(line.productId, (returnedByProduct.get(line.productId) ?? 0) + line.quantity)
+      }
+    }
+
+    const dateKey = input.dateKey ?? adenDateKey()
+    const resultLines: PurchaseReturn['lines'] = []
+    let totalAmount = 0
+    for (const item of input.lines) {
+      if (!Number.isSafeInteger(item.quantity) || item.quantity <= 0) throw new Error('كمية المرتجع يجب أن تكون عدداً صحيحاً موجباً')
+      const purchasedLine = purchase.lines.find((line) => line.productId === item.productId)
+      if (!purchasedLine) throw new Error('الصنف غير موجود في فاتورة الشراء')
+      if ((returnedByProduct.get(item.productId) ?? 0) + item.quantity > purchasedLine.quantity) throw new Error('كمية المرتجع تتجاوز الكمية المشتراه')
+
+      const amount = purchasedLine.unitCost * item.quantity
+      totalAmount += amount
+      resultLines.push({ productId: item.productId, quantity: item.quantity, amount })
+
+      const product = await db.products.get(item.productId)
+      if (!product) throw new Error('الصنف غير موجود')
+      if (product.quantity < item.quantity) throw new Error('كمية المرتجع تتجاوز المخزون الحالي')
+      const costRemoved = product.quantity > 0
+        ? Math.round((product.stockValue * item.quantity) / product.quantity)
+        : amount
+      product.quantity -= item.quantity
+      product.stockValue = Math.max(0, product.stockValue - costRemoved)
+      if (product.quantity === 0) product.stockValue = 0
+      product.updatedAt = new Date().toISOString()
+      await db.products.put(product)
+    }
+    if (resultLines.length === 0) throw new Error('يجب إضافة صنف مرتجع')
+
+    const purchaseReturn: PurchaseReturn = {
+      ...base(input.storeId),
+      dateKey,
+      purchaseId: purchase.id,
+      lines: resultLines,
+      totalAmount,
+      idempotencyKey: input.idempotencyKey,
+    }
+    await db.purchaseReturns.put(purchaseReturn)
+
+    let remaining = totalAmount
+    if (purchase.supplierId) {
+      const supplierDebts = await db.debts
+        .where('storeId').equals(input.storeId)
+        .filter((debt) => debt.partyType === 'supplier' && debt.partyId === purchase.supplierId && debt.referenceId === purchase.id)
+        .toArray()
+      for (const debt of supplierDebts) {
+        if (remaining === 0) break
+        const applied = Math.min(debt.remainingAmount, remaining)
+        debt.remainingAmount -= applied
+        debt.settled = debt.remainingAmount === 0
+        debt.updatedAt = new Date().toISOString()
+        await db.debts.put(debt)
+        remaining -= applied
+        const supplier = await db.suppliers.get(purchase.supplierId!)
+        if (supplier) {
+          supplier.balance = Math.max(0, supplier.balance - applied)
+          supplier.updatedAt = new Date().toISOString()
+          await db.suppliers.put(supplier)
+        }
+      }
+    }
+
+    if (remaining > 0) {
+      const cash = await getOrCreateCash(input.storeId, dateKey)
+      cash.balance += remaining
+      cash.updatedAt = new Date().toISOString()
+      await db.cashAccounts.put(cash)
+      await db.cashMovements.put({
+        ...base(input.storeId),
+        dateKey,
+        type: 'purchase_return',
+        amount: remaining,
+        direction: 'in',
+        referenceId: purchaseReturn.id,
+        description: 'استرداد مرتجع شراء',
+      })
+    }
+
+    await db.operations.put({
+      ...base(input.storeId),
+      dateKey,
+      operation: 'purchase_return',
+      idempotencyKey: input.idempotencyKey,
+      referenceId: purchaseReturn.id,
+    })
+    await db.audits.put({
+      ...base(input.storeId),
+      dateKey,
+      action: 'purchase_return',
+      referenceId: purchaseReturn.id,
+      details: `إرجاع شراء ${purchase.id} بقيمة ${totalAmount} ريال`,
+      idempotencyKey: input.idempotencyKey,
+    })
+    return purchaseReturn
+  })
+}
+
+export async function recordDamage(input: DamageInput): Promise<DamageRecord> {
+  return db.transaction('rw', [db.operations, db.damages, db.products, db.audits], async () => {
+    const existing = await db.operations
+      .where('[storeId+idempotencyKey]')
+      .equals([input.storeId, input.idempotencyKey])
+      .first()
+    if (existing) {
+      const damage = await db.damages.get(existing.referenceId)
+      if (!damage) throw new Error('تعذر استعادة سجل التلف')
+      return damage
+    }
+    if (!Number.isSafeInteger(input.quantity) || input.quantity <= 0) throw new Error('كمية التلف يجب أن تكون عدداً صحيحاً موجباً')
+    const product = await db.products.get(input.productId)
+    if (!product) throw new Error('الصنف غير موجود')
+    if (product.storeId !== input.storeId) throw new Error('الصنف لا ينتمي لهذا المحل')
+
+    const cost = product.quantity >= input.quantity
+      ? Math.round((product.stockValue * input.quantity) / product.quantity)
+      : Math.round(product.lastKnownCost * input.quantity)
+    product.quantity -= input.quantity
+    product.stockValue = product.quantity === 0 ? 0 : Math.max(0, product.stockValue - cost)
+    product.updatedAt = new Date().toISOString()
+    await db.products.put(product)
+
+    const dateKey = input.dateKey ?? adenDateKey()
+    const damage: DamageRecord = {
+      ...base(input.storeId),
+      dateKey,
+      productId: product.id,
+      quantity: input.quantity,
+      cost,
+      note: input.note,
+      idempotencyKey: input.idempotencyKey,
+    }
+    await db.damages.put(damage)
+    await db.operations.put({
+      ...base(input.storeId),
+      dateKey,
+      operation: 'damage',
+      idempotencyKey: input.idempotencyKey,
+      referenceId: damage.id,
+    })
+    await db.audits.put({
+      ...base(input.storeId),
+      dateKey,
+      action: 'damage',
+      referenceId: damage.id,
+      details: `تلف ${input.quantity} من ${product.name} بتكلفة ${cost} ريال`,
+      idempotencyKey: input.idempotencyKey,
+    })
+    return damage
+  })
+}
+
+export async function cancelSale(storeId: EntityId, saleId: EntityId, idempotencyKey: string, reason?: string, dateKey?: string): Promise<Sale> {
+  return db.transaction('rw', [db.operations, db.sales, db.saleReturns, db.debts, db.products, db.customers, db.cashAccounts, db.cashMovements, db.audits], async () => {
+    const existing = await db.operations.where('[storeId+idempotencyKey]').equals([storeId, idempotencyKey]).first()
+    if (existing) {
+      const sale = await db.sales.get(existing.referenceId)
+      if (!sale) throw new Error('تعذر استعادة إلغاء البيع')
+      return sale
+    }
+    const sale = await db.sales.get(saleId)
+    if (!sale || sale.storeId !== storeId) throw new Error('الفاتورة غير موجودة')
+    if (sale.status === 'cancelled') return sale
+    const returns = await db.saleReturns.where('storeId').equals(storeId).filter((item) => item.saleId === sale.id).count()
+    if (returns > 0) throw new Error('لا يمكن إلغاء فاتورة لها مرتجعات')
+    const debts = await db.debts.where('storeId').equals(storeId).filter((debt) => debt.referenceId === sale.id).toArray()
+    if (debtHasSettlement(sale, debts)) throw new Error('لا يمكن إلغاء فاتورة لها تسديدات')
+
+    for (const line of sale.lines) {
+      const product = await db.products.get(line.productId)
+      if (!product) throw new Error('الصنف غير موجود')
+      product.quantity += line.quantity
+      product.stockValue += line.cost
+      product.updatedAt = new Date().toISOString()
+      await db.products.put(product)
+    }
+    const resolvedDate = dateKey ?? adenDateKey()
+    if (sale.cashPaid > 0) {
+      const cash = await getOrCreateCash(storeId, resolvedDate)
+      if (cash.balance - sale.cashPaid < 0) throw new Error('لا يمكن إلغاء الفاتورة لأن رد الصندوق سيجعله سالباً')
+      cash.balance -= sale.cashPaid
+      await db.cashAccounts.put(cash)
+      await db.cashMovements.put({
+        ...base(storeId),
+        dateKey: resolvedDate,
+        type: 'sale_cancel',
+        amount: sale.cashPaid,
+        direction: 'out',
+        referenceId: sale.id,
+        description: 'قيد عكسي لإلغاء فاتورة بيع',
+      })
+    }
+    if (sale.creditPaid > 0 && sale.customerId) {
+      for (const debt of debts) {
+        debt.remainingAmount = 0
+        debt.settled = true
+        debt.updatedAt = new Date().toISOString()
+        await db.debts.put(debt)
+      }
+      const customer = await db.customers.get(sale.customerId)
+      if (customer) {
+        customer.balance = Math.max(0, customer.balance - sale.creditPaid)
+        await db.customers.put(customer)
+      }
+    }
+    sale.status = 'cancelled'
+    sale.updatedAt = new Date().toISOString()
+    await db.sales.put(sale)
+    await db.operations.put({
+      ...base(storeId),
+      dateKey: resolvedDate,
+      operation: 'sale_cancel',
+      idempotencyKey,
+      referenceId: sale.id,
+    })
+    await db.audits.put({
+      ...base(storeId),
+      dateKey: resolvedDate,
+      action: 'sale_cancel',
+      referenceId: sale.id,
+      reason,
+      details: `إلغاء فاتورة بيع ${sale.id} بقيد عكسي`,
+      idempotencyKey,
+    })
+    return sale
+  })
+}
+
+function debtHasSettlement(_saleDebtMarker: unknown, debts: Debt[]): boolean {
+  return debts.some((debt) => debt.remainingAmount !== debt.originalAmount)
+}
+
+export async function cancelPurchase(storeId: EntityId, purchaseId: EntityId, idempotencyKey: string, reason?: string, dateKey?: string): Promise<Purchase> {
+  return db.transaction('rw', [db.operations, db.purchases, db.purchaseReturns, db.debts, db.products, db.suppliers, db.cashAccounts, db.cashMovements, db.audits], async () => {
+    const existing = await db.operations.where('[storeId+idempotencyKey]').equals([storeId, idempotencyKey]).first()
+    if (existing) {
+      const purchase = await db.purchases.get(existing.referenceId)
+      if (!purchase) throw new Error('تعذر استعادة إلغاء الشراء')
+      return purchase
+    }
+    const purchase = await db.purchases.get(purchaseId)
+    if (!purchase || purchase.storeId !== storeId) throw new Error('فاتورة الشراء غير موجودة')
+    if (purchase.status === 'cancelled') return purchase
+    const returns = await db.purchaseReturns.where('storeId').equals(storeId).filter((item) => item.purchaseId === purchase.id).count()
+    if (returns > 0) throw new Error('لا يمكن إلغاء فاتورة لها مرتجعات')
+    const debts = await db.debts.where('storeId').equals(storeId).filter((debt) => debt.referenceId === purchase.id).toArray()
+    if (debtHasSettlement(purchase, debts)) throw new Error('لا يمكن إلغاء فاتورة لها تسديدات')
+
+    for (const line of purchase.lines) {
+      const product = await db.products.get(line.productId)
+      if (!product) throw new Error('الصنف غير موجود')
+      if (product.quantity < line.quantity) throw new Error('لا يمكن إلغاء الشراء دون إعادة كمية سالبة')
+      product.quantity -= line.quantity
+      product.stockValue = Math.max(0, product.stockValue - line.lineTotal)
+      product.updatedAt = new Date().toISOString()
+      await db.products.put(product)
+    }
+    const resolvedDate = dateKey ?? adenDateKey()
+    if (purchase.cashPaid > 0) {
+      const cash = await getOrCreateCash(storeId, resolvedDate)
+      cash.balance += purchase.cashPaid
+      await db.cashAccounts.put(cash)
+      await db.cashMovements.put({
+        ...base(storeId),
+        dateKey: resolvedDate,
+        type: 'purchase_cancel',
+        amount: purchase.cashPaid,
+        direction: 'in',
+        referenceId: purchase.id,
+        description: 'قيد عكسي لإلغاء فاتورة شراء',
+      })
+    }
+    if (purchase.creditPaid > 0 && purchase.supplierId) {
+      for (const debt of debts) {
+        debt.remainingAmount = 0
+        debt.settled = true
+        await db.debts.put(debt)
+      }
+      const supplier = await db.suppliers.get(purchase.supplierId)
+      if (supplier) {
+        supplier.balance = Math.max(0, supplier.balance - purchase.creditPaid)
+        await db.suppliers.put(supplier)
+      }
+    }
+    purchase.status = 'cancelled'
+    purchase.updatedAt = new Date().toISOString()
+    await db.purchases.put(purchase)
+    await db.operations.put({
+      ...base(storeId),
+      dateKey: resolvedDate,
+      operation: 'purchase_cancel',
+      idempotencyKey,
+      referenceId: purchase.id,
+    })
+    await db.audits.put({
+      ...base(storeId),
+      dateKey: resolvedDate,
+      action: 'purchase_cancel',
+      referenceId: purchase.id,
+      reason,
+      details: `إلغاء فاتورة شراء ${purchase.id} بقيد عكسي`,
+      idempotencyKey,
+    })
+    return purchase
+  })
+}
+
 export async function getStoreProfitSnapshot(storeId: EntityId, dateKey?: string) {
-  const sales = await db.sales.where('storeId').equals(storeId).toArray()
+  const sales = await db.sales.where('storeId').equals(storeId).filter((sale) => sale.status === 'confirmed').toArray()
   const expenses = await db.expenses.where('storeId').equals(storeId).toArray()
+  const saleReturns = await db.saleReturns.where('storeId').equals(storeId).toArray()
+  const damages = await db.damages.where('storeId').equals(storeId).toArray()
   const selectedSales = dateKey ? sales.filter((sale) => sale.dateKey === dateKey) : sales
   const selectedExpenses = dateKey ? expenses.filter((expense) => expense.dateKey === dateKey) : expenses
+  const selectedReturns = dateKey ? saleReturns.filter((item) => item.dateKey === dateKey) : saleReturns
+  const selectedDamages = dateKey ? damages.filter((item) => item.dateKey === dateKey) : damages
   const grossSales = selectedSales.reduce((sum, sale) => sum + sale.total, 0)
+  const returnedSales = selectedReturns.reduce((sum, item) => sum + item.totalAmount, 0)
+  const netSales = grossSales - returnedSales
   const cost = selectedSales.flatMap((sale) => sale.lines).reduce((sum, line) => sum + line.cost, 0)
+  const returnedCost = selectedReturns.flatMap((item) => item.lines).reduce((sum, line) => sum + line.cost, 0)
+  const damageCost = selectedDamages.reduce((sum, item) => sum + item.cost, 0)
   const expenseTotal = selectedExpenses.reduce((sum, item) => sum + item.amount, 0)
   const cash = await db.cashAccounts.where('storeId').equals(storeId).first()
   const debt = await db.debts
@@ -510,10 +1021,11 @@ export async function getStoreProfitSnapshot(storeId: EntityId, dateKey?: string
     .filter((item) => item.partyType === 'customer' && !item.settled)
     .toArray()
   return {
-    sales: grossSales,
-    cost,
+    sales: netSales,
+    cost: cost - returnedCost,
     expense: expenseTotal,
-    profit: grossSales - cost - expenseTotal,
+    damage: damageCost,
+    profit: netSales - (cost - returnedCost) - expenseTotal - damageCost,
     cash: cash?.balance ?? 0,
     customerDebt: debt.reduce((sum, item) => sum + item.remainingAmount, 0),
   }

@@ -101,7 +101,7 @@ export interface CashAccount extends BaseRecord {
 
 export interface CashMovement extends BaseRecord {
   dateKey: string
-  type: 'sale' | 'purchase' | 'customer_payment' | 'supplier_payment' | 'expense' | 'opening'
+  type: 'sale' | 'purchase' | 'customer_payment' | 'supplier_payment' | 'expense' | 'opening' | 'sale_return' | 'purchase_return' | 'damage' | 'sale_cancel' | 'purchase_cancel'
   amount: number
   direction: 'in' | 'out'
   referenceId: EntityId
@@ -117,7 +117,42 @@ export interface Expense extends BaseRecord {
 
 export interface OperationLog extends BaseRecord {
   dateKey: string
-  operation: 'sale' | 'purchase' | 'customer_payment' | 'supplier_payment' | 'expense'
+  operation: 'sale' | 'purchase' | 'customer_payment' | 'supplier_payment' | 'expense' | 'opening' | 'sale_return' | 'purchase_return' | 'damage' | 'sale_cancel' | 'purchase_cancel'
   idempotencyKey: string
   referenceId: EntityId
+}
+
+export interface SaleReturn extends BaseRecord {
+  dateKey: string
+  saleId: EntityId
+  lines: Array<{ productId: EntityId; quantity: number; amount: number; cost: number }>
+  totalAmount: number
+  refundMode: 'cash' | 'credit'
+  idempotencyKey: string
+}
+
+export interface PurchaseReturn extends BaseRecord {
+  dateKey: string
+  purchaseId: EntityId
+  lines: Array<{ productId: EntityId; quantity: number; amount: number }>
+  totalAmount: number
+  idempotencyKey: string
+}
+
+export interface DamageRecord extends BaseRecord {
+  dateKey: string
+  productId: EntityId
+  quantity: number
+  cost: number
+  note?: string
+  idempotencyKey: string
+}
+
+export interface AuditRecord extends BaseRecord {
+  dateKey: string
+  action: 'sale_cancel' | 'purchase_cancel' | 'sale_return' | 'purchase_return' | 'damage'
+  referenceId: EntityId
+  reason?: string
+  details: string
+  idempotencyKey: string
 }

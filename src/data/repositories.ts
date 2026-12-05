@@ -6,6 +6,10 @@ import type {
   Expense,
   EntityId,
   OperationLog,
+  SaleReturn,
+  PurchaseReturn,
+  DamageRecord,
+  AuditRecord,
   Product,
   Purchase,
   Sale,
@@ -25,4 +29,8 @@ export interface Repository {
   cashMovements: { put: (value: CashMovement) => Promise<EntityId> }
   expenses: { put: (value: Expense) => Promise<EntityId> }
   operations: { getByKey: (storeId: EntityId, key: string) => Promise<OperationLog | undefined>; put: (value: OperationLog) => Promise<EntityId> }
+  saleReturns: { put: (value: SaleReturn) => Promise<EntityId> }
+  purchaseReturns: { put: (value: PurchaseReturn) => Promise<EntityId> }
+  damages: { put: (value: DamageRecord) => Promise<EntityId> }
+  audits: { put: (value: AuditRecord) => Promise<EntityId> }
 }

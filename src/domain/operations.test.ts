@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { db } from '../data/db'
-import { createExpense, createPayment, createPurchase, createSale, getStoreProfitSnapshot, openCash } from './operations'
+import { cancelSale, createExpense, createPayment, createPurchase, createSale, createSaleReturn, getStoreProfitSnapshot, openCash, recordDamage } from './operations'
 import type { Customer, Product, Store, Supplier } from './types'
 
 const now = new Date().toISOString()
@@ -116,6 +116,23 @@ describe('معاملات المرحلة 2A', () => {
     expect(snapshot.cost).toBe(400)
     expect(snapshot.profit).toBe(150)
     expect(snapshot.cash).toBe(1250)
+
+    await createSaleReturn({
+      storeId: store.id,
+      saleId: (await db.sales.where('storeId').equals(store.id).filter((sale) => sale.creditPaid === 300).first())!.id,
+      lines: [{ productId: product.id, quantity: 1 }],
+      refundMode: 'cash',
+      idempotencyKey: 'sale-return-1',
+      dateKey: '2026-12-06',
+    })
+    const returnedSnapshot = await getStoreProfitSnapshot(store.id, '2026-12-06')
+    const returnedProduct = await db.products.get(product.id)
+    expect(returnedProduct?.quantity).toBe(7)
+    expect(returnedSnapshot.sales).toBe(450)
+    expect(returnedSnapshot.customerDebt).toBe(150)
+    expect(returnedSnapshot.cost).toBe(300)
+    expect(returnedSnapshot.profit).toBe(100)
+    expect(returnedSnapshot.cash).toBe(1250)
   })
 
   it('يمنع تنفيذ البيع مرتين بنفس مفتاح الحفظ', async () => {
@@ -191,5 +208,47 @@ describe('معاملات المرحلة 2A', () => {
     })
     const supplier = await db.suppliers.get('supplier-1')
     expect(supplier?.balance).toBe(1600)
+  })
+
+  it('يحسب خسارة التلف ويحظر إلغاء فاتورة لها مرتجع', async () => {
+    const { store, product } = await seedStore()
+    await openCash({ storeId: store.id, openingBalance: 1000, idempotencyKey: 'opening-damage' })
+    await createPurchase({
+      storeId: store.id,
+      lines: [{ productId: product.id, quantity: 5, unitCost: 100, lineTotal: 500 }],
+      cashPaid: 500,
+      creditPaid: 0,
+      idempotencyKey: 'purchase-damage',
+      dateKey: '2026-12-06',
+    })
+    await recordDamage({
+      storeId: store.id,
+      productId: product.id,
+      quantity: 2,
+      idempotencyKey: 'damage-1',
+      dateKey: '2026-12-06',
+    })
+    const damagedProduct = await db.products.get(product.id)
+    expect(damagedProduct?.quantity).toBe(3)
+    const snapshot = await getStoreProfitSnapshot(store.id, '2026-12-06')
+    expect(snapshot.damage).toBe(200)
+
+    const sale = await createSale({
+      storeId: store.id,
+      lines: [{ productId: product.id, quantity: 1, unitPrice: 150 }],
+      cashPaid: 150,
+      creditPaid: 0,
+      idempotencyKey: 'sale-before-return',
+      dateKey: '2026-12-06',
+    })
+    await createSaleReturn({
+      storeId: store.id,
+      saleId: sale.id,
+      lines: [{ productId: product.id, quantity: 1 }],
+      refundMode: 'cash',
+      idempotencyKey: 'sale-return-before-cancel',
+      dateKey: '2026-12-06',
+    })
+    await expect(cancelSale(store.id, sale.id, 'cancel-with-return')).rejects.toThrow('لا يمكن إلغاء فاتورة لها مرتجعات')
   })
 })

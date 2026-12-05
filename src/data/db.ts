@@ -5,12 +5,16 @@ import type {
   Customer,
   Debt,
   Expense,
+  AuditRecord,
+  DamageRecord,
   OperationLog,
   Product,
   Purchase,
   Sale,
   Store,
   Supplier,
+  SaleReturn,
+  PurchaseReturn,
 } from '../domain/types'
 
 export class ShopDatabase extends Dexie {
@@ -25,6 +29,10 @@ export class ShopDatabase extends Dexie {
   cashMovements!: EntityTable<CashMovement, 'id'>
   expenses!: EntityTable<Expense, 'id'>
   operations!: EntityTable<OperationLog, 'id'>
+  saleReturns!: EntityTable<SaleReturn, 'id'>
+  purchaseReturns!: EntityTable<PurchaseReturn, 'id'>
+  damages!: EntityTable<DamageRecord, 'id'>
+  audits!: EntityTable<AuditRecord, 'id'>
 
   constructor(name = 'daftar-al-mahall') {
     super(name)
@@ -40,6 +48,10 @@ export class ShopDatabase extends Dexie {
       cashMovements: 'id, storeId, dateKey, referenceId',
       expenses: 'id, storeId, dateKey',
       operations: 'id, storeId, idempotencyKey, [storeId+idempotencyKey], referenceId',
+      saleReturns: 'id, storeId, saleId, dateKey, idempotencyKey, [storeId+idempotencyKey]',
+      purchaseReturns: 'id, storeId, purchaseId, dateKey, idempotencyKey, [storeId+idempotencyKey]',
+      damages: 'id, storeId, productId, dateKey, idempotencyKey, [storeId+idempotencyKey]',
+      audits: 'id, storeId, referenceId, dateKey, idempotencyKey, [storeId+idempotencyKey]',
     })
   }
 }
