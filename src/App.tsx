@@ -9,6 +9,8 @@ import { InventoryScreen } from './features/inventory/InventoryScreen'
 import { DebtScreen } from './features/debt/DebtScreen'
 import { CashScreen } from './features/cash/CashScreen'
 import { ReturnsScreen } from './features/returns/ReturnsScreen'
+import { ReportsScreen } from './features/reports/ReportsScreen'
+import { buildStoreReport } from './domain/reports'
 import type { Store } from './domain/types'
 
 const sections = [
@@ -39,16 +41,32 @@ function Placeholder({ title }: { title: string }) {
   )
 }
 
-function Home() {
+function Home({ store }: { store: Store }) {
+  const [summary, setSummary] = useState({
+    sales: 0,
+    cashIn: 0,
+    expenses: 0,
+    profit: 0,
+  })
+
+  useEffect(() => {
+    buildStoreReport(store.id, 'today').then((report) => setSummary({
+      sales: report.sales,
+      cashIn: report.cashIn,
+      expenses: report.expenses,
+      profit: report.profit,
+    }))
+  }, [store.id])
+
   return (
     <main className="mx-auto w-full max-w-5xl px-4 py-6 md:px-8">
       <h1 className="text-2xl font-bold text-emerald-950 dark:text-amber-100">ملخص اليوم</h1>
       <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {[
-          ['المبيعات', '— ريال'],
-          ['الدخل الصافي', '— ريال'],
-          ['المصروفات', '— ريال'],
-          ['صافي الربح', '— ريال'],
+          ['المبيعات', `${summary.sales} ريال`],
+          ['الدخل الصافي', `${summary.cashIn} ريال`],
+          ['المصروفات', `${summary.expenses} ريال`],
+          ['صافي الربح', `${summary.profit} ريال`],
         ].map(([label, value]) => (
           <article key={label} className="rounded-3xl border border-amber-200/70 bg-white p-5 shadow-sm dark:border-emerald-800 dark:bg-emerald-950">
             <p className="text-sm text-slate-600 dark:text-slate-300">{label}</p>
@@ -130,7 +148,7 @@ function App() {
         </header>
 
         <Routes>
-          <Route path="/" element={<Home />} />
+          <Route path="/" element={<Home store={store} />} />
           <Route path="/products" element={<ProductsScreen store={store} />} />
           <Route path="/sale" element={<QuickSaleScreen store={store} />} />
           <Route path="/purchases" element={<PurchasesScreen store={store} />} />
@@ -139,7 +157,8 @@ function App() {
           <Route path="/cash" element={<CashScreen store={store} />} />
           <Route path="/expenses" element={<CashScreen store={store} />} />
           <Route path="/returns" element={<ReturnsScreen store={store} />} />
-          {sections.slice(1).filter((section) => !['/products', '/sale', '/purchases', '/inventory', '/customers', '/cash', '/expenses', '/returns'].includes(section.to)).map((section) => (
+          <Route path="/reports" element={<ReportsScreen store={store} />} />
+          {sections.slice(1).filter((section) => !['/products', '/sale', '/purchases', '/inventory', '/customers', '/cash', '/expenses', '/returns', '/reports'].includes(section.to)).map((section) => (
             <Route key={section.to} path={section.to} element={<Placeholder title={section.label} />} />
           ))}
         </Routes>
