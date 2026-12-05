@@ -29,6 +29,10 @@ export interface Product extends BaseRecord {
   wholesalePrice: number
   reorderLevel: number
   archived: boolean
+  size?: string
+  color?: string
+  serialNumber?: string
+  warranty?: string
 }
 
 export interface Customer extends BaseRecord {
