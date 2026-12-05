@@ -1,0 +1,195 @@
+import 'fake-indexeddb/auto'
+import { beforeEach, describe, expect, it } from 'vitest'
+import { db } from '../data/db'
+import { createExpense, createPayment, createPurchase, createSale, getStoreProfitSnapshot, openCash } from './operations'
+import type { Customer, Product, Store, Supplier } from './types'
+
+const now = new Date().toISOString()
+
+async function seedStore() {
+  const store: Store = {
+    id: 'store-1',
+    storeId: 'store-1',
+    createdAt: now,
+    updatedAt: now,
+    name: 'محل تجريبي',
+    activity: 'grocery',
+    role: 'owner',
+    preventNegativeStock: true,
+  }
+  await db.stores.put(store)
+
+  const product: Product = {
+    id: 'product-1',
+    storeId: store.id,
+    createdAt: now,
+    updatedAt: now,
+    name: 'قلم',
+    quantity: 0,
+    unit: 'piece',
+    conversionFactor: 1,
+    stockValue: 0,
+    lastKnownCost: 0,
+    retailPrice: 150,
+    wholesalePrice: 130,
+    reorderLevel: 2,
+    archived: false,
+  }
+  await db.products.put(product)
+
+  const customer: Customer = {
+    id: 'customer-1',
+    storeId: store.id,
+    createdAt: now,
+    updatedAt: now,
+    name: 'عميل تجريبي',
+    creditLimit: 1000,
+    balance: 0,
+  }
+  await db.customers.put(customer)
+
+  const supplier: Supplier = {
+    id: 'supplier-1',
+    storeId: store.id,
+    createdAt: now,
+    updatedAt: now,
+    name: 'مورد تجريبي',
+    balance: 0,
+  }
+  await db.suppliers.put(supplier)
+  return { store, product, customer, supplier }
+}
+
+beforeEach(async () => {
+  await db.delete()
+  await db.open()
+})
+
+describe('معاملات المرحلة 2A', () => {
+  it('تطبق قبول الصندوق والمخزون والربح المطلوب', async () => {
+    const { store, product, customer } = await seedStore()
+    await openCash({
+      storeId: store.id,
+      openingBalance: 2000,
+      dateKey: '2026-12-06',
+      idempotencyKey: 'opening-1',
+    })
+    await createPurchase({
+      storeId: store.id,
+      supplierId: 'supplier-1',
+      lines: [{ productId: product.id, quantity: 10, unitCost: 100, lineTotal: 1000 }],
+      cashPaid: 1000,
+      creditPaid: 0,
+      idempotencyKey: 'purchase-1',
+      dateKey: '2026-12-06',
+    })
+    await createSale({
+      storeId: store.id,
+      lines: [{ productId: product.id, quantity: 2, unitPrice: 150 }],
+      cashPaid: 300,
+      creditPaid: 0,
+      idempotencyKey: 'sale-cash-1',
+      dateKey: '2026-12-06',
+    })
+    await createSale({
+      storeId: store.id,
+      customerId: customer.id,
+      lines: [{ productId: product.id, quantity: 2, unitPrice: 150 }],
+      cashPaid: 0,
+      creditPaid: 300,
+      idempotencyKey: 'sale-credit-1',
+      dateKey: '2026-12-06',
+    })
+    await createExpense({
+      storeId: store.id,
+      amount: 50,
+      category: 'مصاريف تشغيل',
+      idempotencyKey: 'expense-1',
+      dateKey: '2026-12-06',
+    })
+
+    const snapshot = await getStoreProfitSnapshot(store.id, '2026-12-06')
+    const finalProduct = await db.products.get(product.id)
+    expect(finalProduct?.quantity).toBe(6)
+    expect(snapshot.sales).toBe(600)
+    expect(snapshot.customerDebt).toBe(300)
+    expect(snapshot.cost).toBe(400)
+    expect(snapshot.profit).toBe(150)
+    expect(snapshot.cash).toBe(1250)
+  })
+
+  it('يمنع تنفيذ البيع مرتين بنفس مفتاح الحفظ', async () => {
+    const { store, product } = await seedStore()
+    await openCash({ storeId: store.id, openingBalance: 500, idempotencyKey: 'opening-2' })
+    await createPurchase({
+      storeId: store.id,
+      lines: [{ productId: product.id, quantity: 5, unitCost: 100, lineTotal: 500 }],
+      cashPaid: 500,
+      creditPaid: 0,
+      idempotencyKey: 'purchase-2',
+    })
+    const input = {
+      storeId: store.id,
+      lines: [{ productId: product.id, quantity: 1, unitPrice: 150 }],
+      cashPaid: 150,
+      creditPaid: 0,
+      idempotencyKey: 'sale-double-click',
+    }
+    await createSale(input)
+    await createSale(input)
+    const finalProduct = await db.products.get(product.id)
+    const snapshot = await getStoreProfitSnapshot(store.id)
+    expect(finalProduct?.quantity).toBe(4)
+    expect(snapshot.sales).toBe(150)
+  })
+
+  it('يوزع خصم الفاتورة على الأسطر ويتعقب بقايا الديون', async () => {
+    const { store, product, customer } = await seedStore()
+    await createPurchase({
+      storeId: store.id,
+      lines: [{ productId: product.id, quantity: 10, unitCost: 100, lineTotal: 1000 }],
+      cashPaid: 0,
+      creditPaid: 1000,
+      supplierId: 'supplier-1',
+      idempotencyKey: 'purchase-credit',
+    })
+    await db.products.add({
+      ...product,
+      id: 'product-2',
+      name: 'علبة',
+      retailPrice: 200,
+      wholesalePrice: 180,
+    })
+    await createPurchase({
+      storeId: store.id,
+      lines: [{ productId: 'product-2', quantity: 10, unitCost: 100, lineTotal: 1000 }],
+      cashPaid: 0,
+      creditPaid: 1000,
+      supplierId: 'supplier-1',
+      idempotencyKey: 'purchase-product-2',
+    })
+    const sale = await createSale({
+      storeId: store.id,
+      customerId: customer.id,
+      lines: [
+        { productId: product.id, quantity: 1, unitPrice: 100 },
+        { productId: 'product-2', quantity: 1, unitPrice: 200 },
+      ],
+      discount: 25,
+      cashPaid: 275,
+      creditPaid: 0,
+      idempotencyKey: 'sale-discount',
+    })
+    expect(sale.lines.map((line) => line.lineTotal)).toEqual([92, 183])
+    await createPayment({
+      storeId: store.id,
+      partyType: 'supplier',
+      partyId: 'supplier-1',
+      amount: 400,
+      idempotencyKey: 'supplier-payment-1',
+      allowNegativeCash: true,
+    })
+    const supplier = await db.suppliers.get('supplier-1')
+    expect(supplier?.balance).toBe(1600)
+  })
+})

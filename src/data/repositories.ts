@@ -1,0 +1,28 @@
+import type {
+  CashAccount,
+  CashMovement,
+  Customer,
+  Debt,
+  Expense,
+  EntityId,
+  OperationLog,
+  Product,
+  Purchase,
+  Sale,
+  Store,
+  Supplier,
+} from '../domain/types'
+
+export interface Repository {
+  stores: { get: (id: EntityId) => Promise<Store | undefined>; put: (value: Store) => Promise<EntityId> }
+  products: { get: (id: EntityId) => Promise<Product | undefined>; put: (value: Product) => Promise<EntityId> }
+  customers: { get: (id: EntityId) => Promise<Customer | undefined>; put: (value: Customer) => Promise<EntityId> }
+  suppliers: { get: (id: EntityId) => Promise<Supplier | undefined>; put: (value: Supplier) => Promise<EntityId> }
+  sales: { get: (id: EntityId) => Promise<Sale | undefined>; put: (value: Sale) => Promise<EntityId> }
+  purchases: { get: (id: EntityId) => Promise<Purchase | undefined>; put: (value: Purchase) => Promise<EntityId> }
+  debts: { get: (id: EntityId) => Promise<Debt | undefined>; put: (value: Debt) => Promise<EntityId>; whereStore: (storeId: EntityId) => Promise<Debt[]> }
+  cashAccounts: { getByStore: (storeId: EntityId) => Promise<CashAccount | undefined>; put: (value: CashAccount) => Promise<EntityId> }
+  cashMovements: { put: (value: CashMovement) => Promise<EntityId> }
+  expenses: { put: (value: Expense) => Promise<EntityId> }
+  operations: { getByKey: (storeId: EntityId, key: string) => Promise<OperationLog | undefined>; put: (value: OperationLog) => Promise<EntityId> }
+}

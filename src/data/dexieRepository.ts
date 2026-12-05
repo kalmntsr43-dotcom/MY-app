@@ -1,0 +1,50 @@
+import { db } from './db'
+import type { Repository } from './repositories'
+import type { EntityId } from '../domain/types'
+
+export const dexieRepository: Repository = {
+  stores: {
+    get: (id) => db.stores.get(id),
+    put: (value) => db.stores.put(value),
+  },
+  products: {
+    get: (id) => db.products.get(id),
+    put: (value) => db.products.put(value),
+  },
+  customers: {
+    get: (id) => db.customers.get(id),
+    put: (value) => db.customers.put(value),
+  },
+  suppliers: {
+    get: (id) => db.suppliers.get(id),
+    put: (value) => db.suppliers.put(value),
+  },
+  sales: {
+    get: (id) => db.sales.get(id),
+    put: (value) => db.sales.put(value),
+  },
+  purchases: {
+    get: (id) => db.purchases.get(id),
+    put: (value) => db.purchases.put(value),
+  },
+  debts: {
+    get: (id) => db.debts.get(id),
+    put: (value) => db.debts.put(value),
+    whereStore: (storeId: EntityId) => db.debts.where('storeId').equals(storeId).toArray(),
+  },
+  cashAccounts: {
+    getByStore: (storeId) => db.cashAccounts.where('storeId').equals(storeId).first(),
+    put: (value) => db.cashAccounts.put(value),
+  },
+  cashMovements: {
+    put: (value) => db.cashMovements.put(value),
+  },
+  expenses: {
+    put: (value) => db.expenses.put(value),
+  },
+  operations: {
+    getByKey: async (storeId, key) =>
+      db.operations.where('[storeId+idempotencyKey]').equals([storeId, key]).first(),
+    put: (value) => db.operations.put(value),
+  },
+}
