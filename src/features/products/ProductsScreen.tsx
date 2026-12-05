@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { BarcodeScanner } from '../barcode/BarcodeScanner'
 import {
   archiveProduct,
   importProductCsv,
@@ -86,6 +87,18 @@ export function ProductsScreen({ store }: Props) {
     setError('')
   }
 
+  const handleBarcode = useCallback((barcode: string) => {
+    const existing = products.find((product) => product.barcode === barcode)
+    if (existing) {
+      openEdit(existing)
+      setError('تم العثور على المنتج؛ يمكن تعديل الباركود')
+      return
+    }
+    setEditing(null)
+    setDraft({ ...defaultDraft, barcode })
+    setError('باركود جديد؛ أكمل بيانات المنتج')
+  }, [products])
+
   async function save() {
     setError('')
     try {
@@ -148,6 +161,10 @@ export function ProductsScreen({ store }: Props) {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-bold text-emerald-950 dark:text-amber-100">المنتجات</h1>
         <button type="button" className="min-h-12 rounded-2xl bg-emerald-900 px-5 font-bold text-white" onClick={openNew}>إضافة منتج</button>
+      </div>
+
+      <div className="mt-5">
+        <BarcodeScanner onResult={handleBarcode} onError={(message) => setError(message)} label="مسح باركود المنتج" />
       </div>
 
       <div className="mt-5 grid gap-3 sm:grid-cols-[1fr_auto]">

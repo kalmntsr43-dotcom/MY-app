@@ -1,15 +1,18 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { db } from '../../data/db'
 import { createSale } from '../../domain/operations'
 import { parseIntegerAmount } from '../../domain/money'
 import type { Customer, Product, Sale, Store, SuspendedCart } from '../../domain/types'
 import { cartSubtotal, unitQuantity, type CartLine } from './cart'
+import { BarcodeScanner } from '../barcode/BarcodeScanner'
 
 interface Props {
   store: Store
 }
 
 export function QuickSaleScreen({ store }: Props) {
+  const navigate = useNavigate()
   const [products, setProducts] = useState<Product[]>([])
   const [customers, setCustomers] = useState<Customer[]>([])
   const [carts, setCarts] = useState<SuspendedCart[]>([])
@@ -76,6 +79,16 @@ export function QuickSaleScreen({ store }: Props) {
   function updateLine(index: number, patch: Partial<CartLine>) {
     setLines((current) => current.map((line, lineIndex) => lineIndex === index ? { ...line, ...patch } : line))
   }
+
+  const handleBarcode = useCallback((value: string) => {
+    const product = products.find((item) => item.barcode === value)
+    if (!product) {
+      setError(`الباركود غير معروف: ${value}`)
+      return
+    }
+    addProduct(product)
+    setError('')
+  }, [products])
 
   async function suspendCart() {
     if (lines.length === 0) return
@@ -175,6 +188,14 @@ export function QuickSaleScreen({ store }: Props) {
       <h1 className="text-2xl font-bold text-emerald-950 dark:text-amber-100">البيع السريع</h1>
       <div className="mt-5 grid gap-5 lg:grid-cols-[1fr_380px]">
         <section>
+          <div className="mb-3">
+            <BarcodeScanner onResult={handleBarcode} onError={(message) => setError(message)} />
+            {error.startsWith('الباركود غير معروف') && (
+              <button type="button" className="mt-2 min-h-11 rounded-xl border border-amber-300 px-3 text-amber-900" onClick={() => navigate('/products')}>
+                إضافة هذا الباركود كمنتج
+              </button>
+            )}
+          </div>
           <input className="min-h-12 w-full rounded-2xl border border-slate-300 px-4 dark:border-emerald-700 dark:bg-emerald-900" placeholder="بحث عن منتج أو باركود" value={search} onChange={(event) => setSearch(event.target.value)} />
           <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
             {filtered.map((product) => (
