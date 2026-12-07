@@ -275,7 +275,7 @@ export async function createSale(input: SaleInput): Promise<Sale> {
         if (!Number.isSafeInteger(excessCost)) throw new Error('تكلفة الصنف تتجاوز الحد المسموح')
         totalCost = knownCost + excessCost
         if (!Number.isSafeInteger(totalCost)) throw new Error('تكلفة الصنف تتجاوز الحد المسموح')
-        costKnown = excessQuantity === 0 || product.lastKnownCost > 0
+        costKnown = product.stockValue > 0 || product.lastKnownCost > 0
         product.stockValue = Math.max(0, product.stockValue - knownCost)
       } else {
         totalCost = product.unit === 'gram'
