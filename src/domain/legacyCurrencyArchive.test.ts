@@ -124,6 +124,18 @@ describe("quarantineLegacyCurrencies", () => {
     expect(() => parseLegacyCurrencyArchives({})).toThrow(
       "Invalid legacy currency archives in backup.",
     );
+    expect(() => parseLegacyCurrencyArchives([{
+      ...validArchive,
+      customerBalancesSar: [{ customerId: 7, balanceSar: "75" }],
+    }])).toThrow("Invalid customer or unsupported currency records at archive index 0.");
+    expect(() => parseLegacyCurrencyArchives([{
+      ...validArchive,
+      invoicesSar: [null],
+    }])).toThrow("Invalid records in invoicesSar at archive index 0.");
+    expect(() => parseLegacyCurrencyArchives([{
+      ...validArchive,
+      archivedAt: "not-a-date",
+    }])).toThrow("Invalid legacy currency archive at index 0.");
   });
 
   it("rejects a non-object backup payload", () => {
