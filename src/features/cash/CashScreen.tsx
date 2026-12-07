@@ -137,7 +137,9 @@ export function CashScreen({ store }: Props) {
 
       <section className="mt-6">
         <h2 className="mb-3 font-bold">حركات الصندوق</h2>
-        {movements.map((movement) => (
+        {movements.length === 0 ? (
+          <p className="rounded-2xl border border-dashed p-6 text-center text-sm leading-6 text-slate-500">لم تُسجل حركات بعد. ستظهر هنا المبيعات النقدية والمشتريات والمصروفات والتسديدات والسحوبات.</p>
+        ) : movements.map((movement) => (
           <article key={movement.id} className="mb-2 rounded-xl border p-3">
             <div className="flex justify-between"><span>{movement.description}</span><span>{movement.direction === 'in' ? '+' : '-'}{formatMoney(movement.amount)}</span></div>
             <p className="mt-1 text-xs text-slate-500">{movement.dateKey} · {cashMovementLabel(movement.type)}</p>
