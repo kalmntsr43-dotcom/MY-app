@@ -1,5 +1,4 @@
 import { lazy, Suspense, useEffect, useState } from "react";
-import { BrowserRouter } from "react-router-dom";
 import {
   getAppAccess,
   requestTrialAccess,
@@ -189,9 +188,7 @@ export default function App() {
 
   return (
     <Suspense fallback={<LoadingScreen />}>
-      <BrowserRouter>
-        <ShopWorkspace />
-      </BrowserRouter>
+      <ShopWorkspace />
     </Suspense>
   );
 }
