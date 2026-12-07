@@ -66,6 +66,64 @@ beforeEach(async () => {
 })
 
 describe('معاملات المرحلة 2A', () => {
+  it('يرفض إعادة استخدام مفتاح الرصيد الافتتاحي بمبلغ مختلف', async () => {
+    const { store } = await seedStore()
+    const original = await openCash({
+      storeId: store.id,
+      openingBalance: 700,
+      idempotencyKey: 'opening-idempotency-conflict',
+      dateKey: '2026-12-07',
+    })
+    await expect(openCash({
+      storeId: store.id,
+      openingBalance: 900,
+      idempotencyKey: 'opening-idempotency-conflict',
+      dateKey: '2026-12-07',
+    })).rejects.toThrow('مفتاح الرصيد الافتتاحي مستخدم لطلب مختلف')
+    expect((await db.cashAccounts.get(original.id))?.balance).toBe(700)
+    expect(await db.cashMovements.where('storeId').equals(store.id).count()).toBe(1)
+  })
+
+  it('يرفض إعادة استخدام مفتاح التسديد مع قناة أو ملاحظة مختلفة', async () => {
+    const { store, product, customer } = await seedStore()
+    await openCash({ storeId: store.id, openingBalance: 1000, idempotencyKey: 'payment-idempotency-opening' })
+    await createPurchase({
+      storeId: store.id,
+      lines: [{ productId: product.id, quantity: 2, unitCost: 100 }],
+      cashPaid: 200,
+      creditPaid: 0,
+      idempotencyKey: 'payment-idempotency-purchase',
+    })
+    await createSale({
+      storeId: store.id,
+      customerId: customer.id,
+      lines: [{ productId: product.id, quantity: 1, unitPrice: 150 }],
+      cashPaid: 0,
+      creditPaid: 150,
+      idempotencyKey: 'payment-idempotency-sale',
+    })
+    await createPayment({
+      storeId: store.id,
+      partyType: 'customer',
+      partyId: customer.id,
+      amount: 50,
+      channel: 'cash',
+      note: 'دفعة أولى',
+      idempotencyKey: 'payment-idempotency-conflict',
+    })
+    await expect(createPayment({
+      storeId: store.id,
+      partyType: 'customer',
+      partyId: customer.id,
+      amount: 50,
+      channel: 'wallet',
+      note: 'دفعة أولى',
+      idempotencyKey: 'payment-idempotency-conflict',
+    })).rejects.toThrow('مفتاح التسديد مستخدم لعملية مختلفة')
+    expect(await db.payments.count()).toBe(1)
+    expect((await db.customers.get(customer.id))?.balance).toBe(100)
+  })
+
   it('يرفض إعادة استخدام مفتاح البيع مع بيانات مختلفة دون تكرار الأثر المالي أو المخزني', async () => {
     const { store, product } = await seedStore()
     await openCash({ storeId: store.id, openingBalance: 1000, idempotencyKey: 'sale-idempotency-opening' })
