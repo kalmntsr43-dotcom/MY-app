@@ -18,8 +18,8 @@ describe('التقارير', () => {
     await db.sales.put({
       id: 'sale', storeId: 's1', createdAt: timestamp, updatedAt: timestamp,
       dateKey: '2026-12-06', lines: [
-        { productId: 'p1', quantity: 2, unitPrice: 150, lineTotal: 300, cost: 200, costKnown: true },
-        { productId: 'p2', quantity: 1, unitPrice: 100, lineTotal: 100, cost: 50, costKnown: true },
+        { productId: 'p1', quantity: 2, enteredQuantity: 2, enteredUnit: 'piece', unitPrice: 150, lineTotal: 300, cost: 200, costKnown: true },
+        { productId: 'p2', quantity: 1, enteredQuantity: 1, enteredUnit: 'piece', unitPrice: 100, lineTotal: 100, cost: 50, costKnown: true },
       ],
       subtotal: 400, discount: 0, total: 400, cashPaid: 250, creditPaid: 150,
       status: 'confirmed', idempotencyKey: 'sale-key',
