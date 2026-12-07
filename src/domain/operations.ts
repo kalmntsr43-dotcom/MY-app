@@ -340,7 +340,21 @@ export async function createSale(input: SaleInput): Promise<Sale> {
 export async function createPurchase(input: PurchaseInput): Promise<Purchase> {
   await assertDayOpen(input.storeId, input.dateKey)
   if (input.lines.length === 0) throw new Error('يجب إضافة صنف واحد على الأقل')
-  if (input.cashPaid < 0 || input.creditPaid < 0) throw new Error('قيمة الدفع لا يمكن أن تكون سالبة')
+  if (
+    !Number.isSafeInteger(input.cashPaid) ||
+    !Number.isSafeInteger(input.creditPaid) ||
+    input.cashPaid < 0 ||
+    input.creditPaid < 0
+  ) throw new Error('قيمة الدفع يجب أن تكون أعداداً صحيحة غير سالبة')
+  for (const line of input.lines) {
+    if (!Number.isSafeInteger(line.quantity) || line.quantity <= 0) throw new Error('كمية الشراء يجب أن تكون عدداً صحيحاً موجباً')
+    if (!Number.isSafeInteger(line.unitCost) || line.unitCost < 0) throw new Error('تكلفة الشراء غير صحيحة')
+    if (!Number.isSafeInteger(line.lineTotal) || line.lineTotal < 0) throw new Error('إجمالي سطر الشراء غير صحيح')
+    const expectedLineTotal = line.quantity * line.unitCost
+    if (!Number.isSafeInteger(expectedLineTotal) || line.lineTotal !== expectedLineTotal) {
+      throw new Error('إجمالي سطر الشراء غير صحيح')
+    }
+  }
 
   return db.transaction('rw', [db.operations, db.products, db.stores, db.purchases, db.suppliers, db.debts, db.cashAccounts, db.cashMovements, db.stockMovements], async () => {
     const existingOperation = await db.operations
@@ -355,7 +369,9 @@ export async function createPurchase(input: PurchaseInput): Promise<Purchase> {
 
     const dateKey = input.dateKey ?? adenDateKey()
     const total = input.lines.reduce((sum, line) => sum + line.lineTotal, 0)
-    if (input.cashPaid + input.creditPaid !== total) throw new Error('يجب توزيع قيمة فاتورة الشراء بالكامل')
+    if (!Number.isSafeInteger(total)) throw new Error('إجمالي فاتورة الشراء يتجاوز الحد المالي المسموح')
+    const paidTotal = input.cashPaid + input.creditPaid
+    if (!Number.isSafeInteger(paidTotal) || paidTotal !== total) throw new Error('يجب توزيع قيمة فاتورة الشراء بالكامل')
     if (input.creditPaid > 0 && !input.supplierId) throw new Error('الشراء الآجل يحتاج إلى مورد')
 
     for (const line of input.lines) {
