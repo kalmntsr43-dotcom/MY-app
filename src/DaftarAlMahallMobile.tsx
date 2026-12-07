@@ -530,7 +530,7 @@ function loadInitialAppData(): PersistedStoreData {
     return base;
   }
 }
-function formatMoney(amount: number, _ignoredCurrency?: unknown): string {
+function formatMoney(amount: number): string {
   return `${Math.round(amount).toLocaleString("en-US")} ر.ي`;
 }
 
@@ -943,7 +943,6 @@ export function DaftarAlMahallMobile() {
   );
 
   // All point-of-sale amounts are integer Yemeni rials (YER).
-  const convertYerToDisplay = (amountYer: number): number => Math.round(amountYer);
 
   const cartSummary = useMemo(() => {
     const subtotalYer = currentCart.reduce((sum, item) => {
@@ -957,7 +956,7 @@ export function DaftarAlMahallMobile() {
       return sum + Math.round(item.unitCostYer * unitsCount);
     }, 0);
 
-    const subtotalDisplay = convertYerToDisplay(subtotalYer);
+    const subtotalDisplay = Math.round(subtotalYer);
     const effectiveDiscountRaw =
       !isOwner && !session.cashierPermissions.allowDiscount ? 0 : discountInput;
     const cleanDiscountDisplay = Math.max(
@@ -1425,7 +1424,7 @@ export function DaftarAlMahallMobile() {
     }
     const costYer = Math.round(product.unitCostYer * stockDelta);
     const profitYer = priceYer - costYer;
-    const displayPrice = convertYerToDisplay(priceYer);
+    const displayPrice = Math.round(priceYer);
 
     setProducts((prev) =>
       prev.map((p) =>
@@ -1460,10 +1459,7 @@ export function DaftarAlMahallMobile() {
     }
     showCompletionSignal(
       "تم البيع",
-      `${product.name} (${getSaleOptionLabel(mode)}) • ${formatMoney(
-        displayPrice,
-        "YER"
-      )} • ${selectedWallet}`
+      `${product.name} (${getSaleOptionLabel(mode)}) • ${yer(displayPrice)} • ${selectedWallet}`
     );
   };
 
@@ -1948,16 +1944,10 @@ export function DaftarAlMahallMobile() {
     const paymentLabel =
       settlementType === "نقد"
         ? cartSummary.dueDisplay > 0
-          ? `${activeWalletName} (مدفوع ${formatMoney(
-              cartSummary.paidDisplay,
-              "YER"
-      )} / باقي آجل ${yer(cartSummary.dueDisplay)})`
+          ? `${activeWalletName} (مدفوع ${yer(cartSummary.paidDisplay)} / باقي آجل ${yer(cartSummary.dueDisplay)})`
           : activeWalletName
         : cartSummary.paidDisplay > 0
-          ? `آجل — ${customer ? customer.name : ""} (مدفوع ${activeWalletName}: ${formatMoney(
-              cartSummary.paidDisplay,
-              "YER"
-      )} / متبقي: ${yer(cartSummary.dueDisplay)})`
+          ? `آجل — ${customer ? customer.name : ""} (مدفوع ${activeWalletName}: ${yer(cartSummary.paidDisplay)} / متبقي: ${yer(cartSummary.dueDisplay)})`
           : `آجل — ${customer ? customer.name : ""}`;
 
     const invoice: InvoiceRecord = {
@@ -2915,10 +2905,7 @@ export function DaftarAlMahallMobile() {
                       >
                         <span>بيع سريع</span>
                         <span className="text-[#fef08a]">
-                          {formatMoney(
-                            convertYerToDisplay(item.unitPriceYer),
-                            "YER"
-      )}
+                          {yer(Math.round(item.unitPriceYer))}
                         </span>
                       </button>
                     </div>
@@ -3116,7 +3103,7 @@ export function DaftarAlMahallMobile() {
                     <div className="divide-y divide-[#eef3f0] max-h-60 overflow-y-auto space-y-1">
                       {currentCart.map((line, idx) => {
                         const activePriceYer = getLineUnitPriceYer(line);
-                        const lineDisplay = convertYerToDisplay(
+                        const lineDisplay = Math.round(
                           line.qty * activePriceYer
                         );
                         return (
@@ -3389,19 +3376,13 @@ export function DaftarAlMahallMobile() {
                       <div className="flex justify-between">
                         <span className="text-[#52695d]">المجموع الفرعي:</span>
                         <span className="font-bold">
-                          {formatMoney(
-                            cartSummary.subtotalDisplay,
-                            "YER"
-      )}
+                          {yer(cartSummary.subtotalDisplay)}
                         </span>
                       </div>
                       <div className="flex justify-between">
                         <span className="text-[#52695d]">الخصم:</span>
                         <span className="font-bold text-[#8a6112]">
-                          {formatMoney(
-                            cartSummary.cleanDiscountDisplay,
-                            "YER"
-      )}
+                          {yer(cartSummary.cleanDiscountDisplay)}
                         </span>
                       </div>
                       <div className="flex justify-between text-sm font-extrabold text-[#143d29] pt-1 border-t border-[#e3ece7]">
@@ -3483,30 +3464,21 @@ export function DaftarAlMahallMobile() {
                           <div className="text-xs text-[#52695d] flex flex-wrap gap-2 mt-0.5">
                             <span>
                               حبة:{" "}
-                              {formatMoney(
-                                convertYerToDisplay(prod.unitPriceYer),
-                                "YER"
-      )}
+                              {yer(Math.round(prod.unitPriceYer))}
                             </span>
                             <span>•</span>
                             <span>
                               كرتون ({prod.unitsPerCarton}):{" "}
-                              {formatMoney(
-                                convertYerToDisplay(prod.cartonPriceYer),
-                                "YER"
-      )}
+                              {yer(Math.round(prod.cartonPriceYer))}
                             </span>
                             {prod.weightEnabled && (
                               <>
                                 <span>•</span>
                                 <span>
                                   كيلو:{" "}
-                                  {formatMoney(
-                                    convertYerToDisplay(
+                                  {yer(Math.round(
                                       prod.kgPriceYer || prod.unitPriceYer
-                                    ),
-                                    "YER"
-      )}
+                                    ))}
                                 </span>
                               </>
                             )}
