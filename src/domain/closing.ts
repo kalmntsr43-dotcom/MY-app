@@ -3,7 +3,7 @@ import { adenDateKey } from './ledger'
 import type { DayClose, EntityId } from './types'
 
 function validateDateKey(dateKey: string): void {
-  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(dateKey)) throw new Error('تاريخ الإقفال غير صالح')
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dateKey)) throw new Error('تاريخ الإقفال غير صالح')
   const parsed = new Date(`${dateKey}T00:00:00.000Z`)
   if (Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== dateKey) {
     throw new Error('تاريخ الإقفال غير صالح')
