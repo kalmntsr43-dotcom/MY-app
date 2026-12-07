@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { buildStoreReport, type ReportPeriod } from '../../domain/reports'
+import { buildStoreReport, type ReportPeriod, type ReportRange } from '../../domain/reports'
+import { adenDateKey } from '../../domain/ledger'
 import { formatMoney } from '../../domain/money'
 import type { Store } from '../../domain/types'
 
@@ -7,6 +8,7 @@ interface Props { store: Store }
 
 export function ReportsScreen({ store }: Props) {
   const [period, setPeriod] = useState<ReportPeriod>('today')
+  const [customRange, setCustomRange] = useState<ReportRange>(() => { const today = adenDateKey(); return { start: today, end: today } })
   const [report, setReport] = useState<Awaited<ReturnType<typeof buildStoreReport>> | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -15,14 +17,14 @@ export function ReportsScreen({ store }: Props) {
     let active = true
     setLoading(true)
     setError('')
-    buildStoreReport(store.id, period)
+    buildStoreReport(store.id, period, new Date(), period === 'custom' ? customRange : undefined)
       .then((result) => { if (active) setReport(result) })
       .catch((caught: unknown) => {
-        if (active) setError(caught instanceof Error ? caught.message : 'تعذر إعداد التقرير')
+        if (active) { setReport(null); setError(caught instanceof Error ? caught.message : 'تعذر إعداد التقرير') }
       })
       .finally(() => { if (active) setLoading(false) })
     return () => { active = false }
-  }, [store.id, period])
+  }, [store.id, period, customRange.start, customRange.end])
 
   const cards = report ? [
     ['المبيعات الصافية', formatMoney(report.sales)],
@@ -46,8 +48,19 @@ export function ReportsScreen({ store }: Props) {
           <option value="week">آخر 7 أيام</option>
           <option value="month">الشهر الحالي</option>
           <option value="year">السنة الحالية</option>
+          <option value="custom">فترة مخصصة</option>
         </select>
       </div>
+      {period === 'custom' && (
+        <div className="mt-3 grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 sm:grid-cols-2 dark:border-emerald-800 dark:bg-emerald-950">
+          <label className="text-sm font-semibold">من تاريخ
+            <input type="date" className="mt-1 min-h-11 w-full rounded-xl border px-3" value={customRange.start} onChange={(event) => setCustomRange((current) => ({ ...current, start: event.target.value }))} />
+          </label>
+          <label className="text-sm font-semibold">إلى تاريخ
+            <input type="date" className="mt-1 min-h-11 w-full rounded-xl border px-3" value={customRange.end} onChange={(event) => setCustomRange((current) => ({ ...current, end: event.target.value }))} />
+          </label>
+        </div>
+      )}
 
       {error && <p className="mt-4 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700" role="alert">{error}</p>}
 
