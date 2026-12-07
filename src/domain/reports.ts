@@ -59,8 +59,10 @@ export async function buildStoreReport(storeId: EntityId, period: ReportPeriod, 
   const costOfGoods = soldCost - returnedCost
   const expenseTotal = expenses.reduce((sum, item) => sum + item.amount, 0)
   const damageCost = damages.reduce((sum, item) => sum + item.cost, 0)
-  const cashIn = movements.filter((movement) => movement.direction === 'in').reduce((sum, movement) => sum + movement.amount, 0)
-  const cashOut = movements.filter((movement) => movement.direction === 'out').reduce((sum, movement) => sum + movement.amount, 0)
+  // Opening cash is a starting balance, not revenue or a period receipt.
+  const operatingCashMovements = movements.filter((movement) => movement.type !== 'opening')
+  const cashIn = operatingCashMovements.filter((movement) => movement.direction === 'in').reduce((sum, movement) => sum + movement.amount, 0)
+  const cashOut = operatingCashMovements.filter((movement) => movement.direction === 'out').reduce((sum, movement) => sum + movement.amount, 0)
 
   const customerDebts = (await db.debts.where('storeId').equals(storeId).toArray())
     .filter((debt) => debt.partyType === 'customer' && !debt.settled)
