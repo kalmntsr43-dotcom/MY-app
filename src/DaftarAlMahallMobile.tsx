@@ -223,7 +223,7 @@ interface CompletionBanner {
 }
 
 const SESSION_KEY = "daftar_al_mahall_stage1_v5_session";
-const DATA_KEY = "daftar_al_mahall_stage1_v5_data";
+const DATA_KEY = "daftar_al_mahall_yer_v2_data";
 const THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000;
 const MAX_TOP_SELLING = 10;
 const DEFAULT_WALLETS = ["نقد كاش", "جيب", "جوالي"];
@@ -697,15 +697,6 @@ export function DaftarAlMahallMobile() {
   const [debtCollectionsYer, setDebtCollectionsYer] = useState<number>(
     initialData.debtCollectionsYer
   );
-  const [debtCollectionsSar, setDebtCollectionsSar] = useState<number>(
-    initialData.debtCollectionsSar
-  );
-  const [internalTransfers, setInternalTransfers] = useState<
-    InternalTransferEntry[]
-  >(initialData.internalTransfers);
-  const [sarToYerRate, setSarToYerRate] = useState<number>(
-    initialData.sarToYerRate
-  );
 
   // حالة الدخول
   const [selectedTab, setSelectedTab] = useState<AuthMode>(session.authMode);
@@ -787,15 +778,7 @@ export function DaftarAlMahallMobile() {
   const [debtActionNote, setDebtActionNote] = useState("");
   const [debtNotice, setDebtNotice] = useState<string | null>(null);
 
-  // المرحلة السادسة: التحويل الداخلي ونسخ التقرير المالي
-  const [transferDirection, setTransferDirection] = useState<
-    "SAR_TO_YER" | "YER_TO_SAR"
-  >("SAR_TO_YER");
-  const [transferSourceAmount, setTransferSourceAmount] = useState<number>(100);
-  const [transferRate, setTransferRate] = useState<number>(
-    initialData.sarToYerRate
-  );
-  const [transferNotice, setTransferNotice] = useState<string | null>(null);
+  // التقارير المالية
   const [reportCopied, setReportCopied] = useState(false);
 
   // مسح الباركود عبر الكاميرا تلقائياً + القارئ الخارجي
@@ -922,26 +905,12 @@ export function DaftarAlMahallMobile() {
         invoices,
         wallets,
         debtCollectionsYer,
-        debtCollectionsSar,
-        internalTransfers,
-        sarToYerRate,
       };
       localStorage.setItem(DATA_KEY, JSON.stringify(payload));
     } catch {
       setSettingsNotice("تعذر حفظ بيانات المحل على هذا الجهاز، وقد تكون مساحة التخزين ممتلئة. صدّر نسخة احتياطية فوراً.");
     }
-  }, [
-    products,
-    customers,
-    supplierBills,
-    expenses,
-    invoices,
-    wallets,
-    debtCollectionsYer,
-    debtCollectionsSar,
-    internalTransfers,
-    sarToYerRate,
-  ]);
+  }, [products, customers, supplierBills, expenses, invoices, wallets, debtCollectionsYer]);
 
   const showCompletionSignal = (title: string, detail: string) => {
     const id = Date.now();
@@ -1261,42 +1230,13 @@ export function DaftarAlMahallMobile() {
 
   const handleExportBackupJson = () => {
     try {
-      const activeData = {
-        products,
-        customers,
-        supplierBills,
-        expenses,
-        invoices,
-        wallets,
-        debtCollectionsYer,
-        debtCollectionsSar,
-        internalTransfers,
-        sarToYerRate,
-      };
-      const quarantined = quarantineLegacyCurrencies(activeData);
-      const savedArchives = parseLegacyCurrencyArchives(
-        JSON.parse(localStorage.getItem(LEGACY_CURRENCY_ARCHIVE_KEY) || "[]")
-      );
-      const archiveCandidates = [
-        ...savedArchives,
-        ...(quarantined.hasLegacyCurrencyData ? [quarantined.archive] : []),
-      ];
-      const legacyCurrencyArchives = Array.from(
-        new Map(archiveCandidates.map((archive) => [JSON.stringify(archive), archive])).values()
-      );
+      const data: PersistedStoreData = { products, customers, supplierBills, expenses, invoices, wallets, debtCollectionsYer };
       const bundle = {
         app: "daftar-al-mahall",
-        schemaVersion: 1,
+        schemaVersion: 2,
         exportedAt: new Date().toISOString(),
-        store: {
-          storeName: session.storeName,
-          governorate: session.governorate,
-          district: session.district,
-          activity: session.activity,
-          closeTime: session.closeTime,
-        },
-        data: quarantined.data,
-        legacyCurrencyArchives,
+        store: { storeName: session.storeName, governorate: session.governorate, district: session.district, activity: session.activity, closeTime: session.closeTime },
+        data,
       };
       const jsonStr = JSON.stringify(bundle, null, 2);
       const fileBlob = new Blob([jsonStr], { type: "application/json;charset=utf-8" });
@@ -1309,13 +1249,10 @@ export function DaftarAlMahallMobile() {
       link.click();
       link.remove();
       window.setTimeout(() => URL.revokeObjectURL(fileUrl), 1000);
-
       setBackupImportText(jsonStr);
-      if (navigator.clipboard?.writeText) {
-        navigator.clipboard.writeText(jsonStr).catch(() => {});
-      }
-      setSettingsNotice("تم تنزيل ملف النسخة الاحتياطية JSON. احتفظ به خارج الهاتف ولا تعتمد على وجوده داخل التطبيق فقط.");
-      showCompletionSignal("تم تنزيل النسخة الاحتياطية", "احتفظ بالملف في مكان آمن");
+      if (navigator.clipboard?.writeText) navigator.clipboard.writeText(jsonStr).catch(() => {});
+      setSettingsNotice("تم تنزيل نسخة احتياطية من بيانات المحل بالريال اليمني. احتفظ بها خارج الهاتف.");
+      showCompletionSignal("تم تنزيل النسخة الاحتياطية", "نسخة بيانات الريال اليمني جاهزة");
     } catch {
       setSettingsNotice("تعذر إنشاء ملف النسخة الاحتياطية. تحقق من مساحة الجهاز ثم حاول مجدداً.");
     }
@@ -1328,121 +1265,52 @@ export function DaftarAlMahallMobile() {
       return;
     }
     try {
-      const parsed = JSON.parse(backupImportText) as {
-        app?: string;
-        schemaVersion?: number;
-        data?: Partial<PersistedStoreData>;
+      const parsed = JSON.parse(backupImportText) as { app?: string; schemaVersion?: number; data?: unknown };
+      if (parsed.app !== "daftar-al-mahall" || parsed.schemaVersion !== 2) {
+        setSettingsNotice("هذه النسخة ليست من إصدار بيانات الريال اليمني الحالي. لم يتم تغيير بيانات المحل.");
+        return;
+      }
+      const isRecord = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === "object" && !Array.isArray(value);
+      const containsLegacyCurrency = (value: unknown): boolean => {
+        if (Array.isArray(value)) return value.some(containsLegacyCurrency);
+        if (!isRecord(value)) return false;
+        return Object.entries(value).some(([key, child]) =>
+          ["currency", "balanceSar", "debtCollectionsSar", "internalTransfers", "sarToYerRate"].includes(key) || containsLegacyCurrency(child)
+        );
       };
-      if (parsed.app && parsed.app !== "daftar-al-mahall") {
-        setSettingsNotice("هذا الملف ليس نسخة احتياطية من دفتر المحل الذكي.");
+      if (!isRecord(parsed.data) || containsLegacyCurrency(parsed.data)) {
+        setSettingsNotice("النسخة تحتوي على حقول عملات قديمة أو بنية غير صالحة. لم يتم استبدال البيانات.");
         return;
       }
-      if (parsed.schemaVersion !== undefined && parsed.schemaVersion !== 1) {
-        setSettingsNotice("إصدار ملف النسخة غير مدعوم في هذا الإصدار من التطبيق.");
-        return;
-      }
-      const rawPayload = parsed.data ?? (parsed as Partial<PersistedStoreData>);
-      const quarantined = quarantineLegacyCurrencies(rawPayload);
-      const payload = quarantined.data as Partial<PersistedStoreData>;
-      const incomingArchives = parseLegacyCurrencyArchives(
-        (parsed as { legacyCurrencyArchives?: unknown }).legacyCurrencyArchives
-      );
-      const savedArchives = parseLegacyCurrencyArchives(
-        JSON.parse(localStorage.getItem(LEGACY_CURRENCY_ARCHIVE_KEY) || "[]")
-      );
-      const archiveCandidates = [
-        ...savedArchives,
-        ...incomingArchives,
-        ...(quarantined.hasLegacyCurrencyData ? [quarantined.archive] : []),
-      ];
-      const nextArchives = Array.from(
-        new Map(archiveCandidates.map((archive) => [JSON.stringify(archive), archive])).values()
-      );
-
-      const isRecord = (value: unknown): value is Record<string, unknown> =>
-        value !== null && typeof value === "object" && !Array.isArray(value);
-      const isRecordArray = (value: unknown): value is Array<Record<string, unknown>> =>
-        Array.isArray(value) && value.every(isRecord);
+      const payload = parsed.data as Partial<PersistedStoreData>;
+      const isRecordArray = (value: unknown): value is Array<Record<string, unknown>> => Array.isArray(value) && value.every(isRecord);
       const hasUniqueStringIds = (items: Array<Record<string, unknown>>) => {
         const ids = items.map((item) => item.id);
-        return ids.every((id) => typeof id === "string" && id.trim().length > 0) &&
-          new Set(ids).size === ids.length;
+        return ids.every((id) => typeof id === "string" && id.trim().length > 0) && new Set(ids).size === ids.length;
       };
-      const validNonNegativeMoney = (value: unknown) =>
-        typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
-
-      if (
-        !isRecordArray(payload.products) ||
-        !hasUniqueStringIds(payload.products) ||
-        !payload.products.every((item) =>
-          typeof item.name === "string" &&
-          item.name.trim().length > 0 &&
-          validNonNegativeMoney(item.unitCostYer) &&
-          validNonNegativeMoney(item.unitPriceYer) &&
-          validNonNegativeMoney(item.stockUnits)
-        ) ||
-        !isRecordArray(payload.customers) ||
-        !hasUniqueStringIds(payload.customers) ||
-        !payload.customers.every((item) =>
-          typeof item.name === "string" &&
-          item.name.trim().length > 0 &&
-          validNonNegativeMoney(item.balanceYer)
-        )
-      ) {
-        setSettingsNotice("النسخة غير مكتملة أو تحتوي على أصناف أو عملاء ببيانات غير صالحة أو معرفات مكررة. لم يتم تغيير بيانات المحل.");
+      const validMoney = (value: unknown) => typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
+      if (!isRecordArray(payload.products) || !hasUniqueStringIds(payload.products) || !payload.products.every((item) => typeof item.name === "string" && item.name.trim().length > 0 && validMoney(item.unitCostYer) && validMoney(item.unitPriceYer) && validMoney(item.stockUnits))) {
+        setSettingsNotice("بيانات الأصناف غير صالحة أو تحتوي على معرفات مكررة. لم يتم تغيير بيانات المحل.");
         return;
       }
-
-      const optionalCollections: Array<[unknown, string]> = [
-        [payload.supplierBills, "فواتير الموردين"],
-        [payload.expenses, "المصروفات"],
-        [payload.invoices, "الفواتير"],
-      ];
-      for (const [value, label] of optionalCollections) {
+      if (!isRecordArray(payload.customers) || !hasUniqueStringIds(payload.customers) || !payload.customers.every((item) => typeof item.name === "string" && item.name.trim().length > 0 && validMoney(item.balanceYer))) {
+        setSettingsNotice("بيانات العملاء غير صالحة أو تحتوي على معرفات مكررة. لم يتم تغيير بيانات المحل.");
+        return;
+      }
+      for (const [value, label] of [[payload.supplierBills, "الموردين"], [payload.expenses, "المصروفات"], [payload.invoices, "الفواتير"]] as Array<[unknown, string]>) {
         if (value !== undefined && (!isRecordArray(value) || !hasUniqueStringIds(value))) {
-          setSettingsNotice(`بيانات ${label} غير صالحة أو تحتوي على معرفات مفقودة/مكررة. لم يتم تغيير بيانات المحل.`);
+          setSettingsNotice(`بيانات ${label} غير صالحة أو تحتوي على معرفات مكررة. لم يتم تغيير البيانات.`);
           return;
         }
       }
-
-      if (
-        payload.invoices !== undefined &&
-        !payload.invoices.every((invoice) => {
-          const rawInvoice: unknown = invoice;
-          if (!isRecord(rawInvoice)) return false;
-          return (
-            Array.isArray(rawInvoice.lines) &&
-            rawInvoice.lines.every((line) => isRecord(line)) &&
-            validNonNegativeMoney(rawInvoice.total) &&
-            validNonNegativeMoney(rawInvoice.paid) &&
-            validNonNegativeMoney(rawInvoice.due)
-          );
-        })
-      ) {
-        setSettingsNotice("توجد فاتورة أو تفاصيل أصناف غير صالحة في النسخة. لم يتم تغيير بيانات المحل.");
+      if (payload.wallets !== undefined && (!Array.isArray(payload.wallets) || !payload.wallets.every((item) => typeof item === "string" && item.trim().length > 0) || new Set(payload.wallets).size !== payload.wallets.length)) {
+        setSettingsNotice("قائمة قنوات الدفع غير صالحة. لم يتم تغيير البيانات.");
         return;
       }
-      if (
-        payload.wallets !== undefined &&
-        (!Array.isArray(payload.wallets) ||
-          !payload.wallets.every((item) => typeof item === "string" && item.trim().length > 0) ||
-          new Set(payload.wallets).size !== payload.wallets.length)
-      ) {
-        setSettingsNotice("قائمة قنوات الدفع في النسخة غير صالحة أو تحتوي على أسماء مكررة. لم يتم تغيير البيانات.");
+      if (payload.debtCollectionsYer !== undefined && !validMoney(payload.debtCollectionsYer)) {
+        setSettingsNotice("قيمة تحصيلات الديون غير صالحة. لم يتم تغيير البيانات.");
         return;
       }
-      if (
-        payload.debtCollectionsYer !== undefined &&
-        !validNonNegativeMoney(payload.debtCollectionsYer)
-      ) {
-        setSettingsNotice("قيمة تحصيلات الريال اليمني غير صالحة. لم يتم تغيير البيانات.");
-        return;
-      }
-
-      // Prepare and persist the full replacement before changing React state.
-      // localStorage writes are atomic per key: write the additive archive first,
-      // then the complete active dataset. If the second write fails, the old
-      // active dataset remains intact (the extra archive is harmless and safe).
       const restoredData: PersistedStoreData = {
         products: payload.products as ProductItem[],
         customers: payload.customers as CustomerDebt[],
@@ -1451,19 +1319,13 @@ export function DaftarAlMahallMobile() {
         invoices: (payload.invoices ?? []) as InvoiceRecord[],
         wallets: payload.wallets && payload.wallets.length > 0 ? payload.wallets : DEFAULT_WALLETS,
         debtCollectionsYer: payload.debtCollectionsYer ?? 0,
-        debtCollectionsSar: 0,
-        internalTransfers: [],
-        sarToYerRate: DEFAULT_SAR_TO_YER_RATE,
       };
-      const serializedArchives = JSON.stringify(nextArchives);
       const serializedData = JSON.stringify(restoredData);
-      if (serializedArchives.length > 10_000_000 || serializedData.length > 20_000_000) {
+      if (serializedData.length > 20_000_000) {
         setSettingsNotice("حجم النسخة كبير جداً للاستيراد الآمن. لم يتم تغيير بيانات المحل.");
         return;
       }
-      localStorage.setItem(LEGACY_CURRENCY_ARCHIVE_KEY, serializedArchives);
       localStorage.setItem(DATA_KEY, serializedData);
-
       setProducts(restoredData.products);
       setCustomers(restoredData.customers);
       setSupplierBills(restoredData.supplierBills);
@@ -1471,26 +1333,12 @@ export function DaftarAlMahallMobile() {
       setInvoices(restoredData.invoices);
       setWallets(restoredData.wallets);
       setDebtCollectionsYer(restoredData.debtCollectionsYer);
-      setDebtCollectionsSar(0);
-      setInternalTransfers([]);
-      setSarToYerRate(DEFAULT_SAR_TO_YER_RATE);
-      setTransferRate(DEFAULT_SAR_TO_YER_RATE);
-
-      setSettingsNotice(
-        quarantined.hasLegacyCurrencyData || incomingArchives.length > 0
-          ? "تم استيراد بيانات المحل. حُفظت سجلات العملات القديمة في أرشيف منفصل ولم تُضف إلى أرصدة الريال اليمني."
-          : "تم استيراد البيانات بعد التحقق من بنيتها. راجع الأصناف والعملاء والفواتير للتأكد من سلامتها."
-      );
-      showCompletionSignal("تم استيراد البيانات", "تم تحديث سجلات المحل");
+      setSettingsNotice("تم استيراد النسخة والتحقق منها بنجاح. جميع المبالغ بالريال اليمني.");
+      showCompletionSignal("تم استيراد البيانات", "تم تحديث بيانات المحل");
     } catch (error) {
-      setSettingsNotice(
-        error instanceof SyntaxError
-          ? "تعذر قراءة JSON؛ تأكد من صحة النص المنسوخ. لم يتم استبدال بيانات المحل."
-          : "تعذر حفظ النسخة على الجهاز أو اكتُشفت بيانات غير صالحة. لم يتم استبدال بيانات المحل."
-      );
+      setSettingsNotice(error instanceof SyntaxError ? "تعذر قراءة JSON؛ تأكد من صحة النص المنسوخ. لم يتم استبدال بيانات المحل." : "تعذر استيراد النسخة أو اكتُشفت بيانات غير صالحة. لم يتم استبدال بيانات المحل.");
     }
   };
-
     const resolveModeForProduct = (
     product: ProductItem,
     requested?: ItemUnitOption
