@@ -65,7 +65,9 @@ export async function buildStoreReport(storeId: EntityId, period: ReportPeriod, 
   const grossSales = sales.reduce((sum, sale) => sum + sale.total, 0)
   const returnedSales = returns.reduce((sum, item) => sum + item.totalAmount, 0)
   const netSales = grossSales - returnedSales
-  const soldCost = sales.flatMap((sale) => sale.lines).reduce((sum, line) => sum + line.cost, 0)
+  const saleLines = sales.flatMap((sale) => sale.lines)
+  const soldCost = saleLines.reduce((sum, line) => sum + line.cost, 0)
+  const unknownCostLineCount = saleLines.filter((line) => !line.costKnown).length
   const returnedCost = returns.flatMap((item) => item.lines).reduce((sum, line) => sum + line.cost, 0)
   const costOfGoods = soldCost - returnedCost
   const expenseTotal = expenses.reduce((sum, item) => sum + item.amount, 0)
@@ -98,6 +100,8 @@ export async function buildStoreReport(storeId: EntityId, period: ReportPeriod, 
     grossSales,
     returnedSales,
     costOfGoods,
+    unknownCostLineCount,
+    hasUnknownCosts: unknownCostLineCount > 0,
     expenses: expenseTotal,
     damageCost,
     profit: netSales - costOfGoods - expenseTotal - damageCost,
