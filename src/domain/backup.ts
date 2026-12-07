@@ -1,6 +1,6 @@
 import { db } from '../data/db'
 
-const SCHEMA_VERSION = 1
+const SCHEMA_VERSION = 2
 
 export interface BackupPayload {
   app: 'daftar-al-mahall'
@@ -17,6 +17,8 @@ const tableNames = [
   'sales',
   'purchases',
   'debts',
+  'payments',
+  'paymentAllocations',
   'cashAccounts',
   'cashMovements',
   'expenses',
@@ -33,9 +35,14 @@ const tableNames = [
 
 export async function createBackup(): Promise<BackupPayload> {
   const tables: Record<string, unknown[]> = {}
-  for (const name of tableNames) {
-    tables[name] = await (db as unknown as Record<string, { toArray: () => Promise<unknown[]> }>)[name].toArray()
-  }
+  const databaseTables = tableNames.map((name) =>
+    (db as unknown as Record<string, unknown>)[name],
+  )
+  await db.transaction('r', databaseTables as never, async () => {
+    for (const name of tableNames) {
+      tables[name] = await (db as unknown as Record<string, { toArray: () => Promise<unknown[]> }>)[name].toArray()
+    }
+  })
   return {
     app: 'daftar-al-mahall',
     schemaVersion: SCHEMA_VERSION,
@@ -49,10 +56,221 @@ export function validateBackup(value: unknown): { valid: boolean; message: strin
   const record = value as Partial<BackupPayload>
   if (record.app !== 'daftar-al-mahall') return { valid: false, message: 'الملف ليس نسخة من دفتر المحل الذكي' }
   if (record.schemaVersion !== SCHEMA_VERSION) return { valid: false, message: 'إصدار بنية النسخة غير مدعوم' }
-  if (!record.tables || typeof record.tables !== 'object') return { valid: false, message: 'لا يحتوي الملف على بيانات الجداول' }
-  for (const name of tableNames) {
-    if (!Array.isArray(record.tables[name])) return { valid: false, message: `جدول مفقود في النسخة: ${name}` }
+  if (typeof record.exportedAt !== 'string' || !Number.isFinite(Date.parse(record.exportedAt))) {
+    return { valid: false, message: 'تاريخ إنشاء النسخة غير صالح' }
   }
+  if (!record.tables || typeof record.tables !== 'object' || Array.isArray(record.tables)) {
+    return { valid: false, message: 'لا يحتوي الملف على بيانات الجداول' }
+  }
+  for (const name of tableNames) {
+    const rows = record.tables[name]
+    if (!Array.isArray(rows)) return { valid: false, message: `جدول مفقود في النسخة: ${name}` }
+    const ids = new Set<string>()
+    for (const row of rows) {
+      if (!row || typeof row !== 'object' || Array.isArray(row)) {
+        return { valid: false, message: `يحتوي جدول ${name} على سجل غير صالح` }
+      }
+      const item = row as Record<string, unknown>
+      if (typeof item.id !== 'string' || item.id.trim() === '' ||
+          typeof item.storeId !== 'string' || item.storeId.trim() === '') {
+        return { valid: false, message: `يحتوي جدول ${name} على سجل دون معرّف أو محل صالح` }
+      }
+      if (ids.has(item.id)) return { valid: false, message: `يحتوي جدول ${name} على معرّفات مكررة` }
+      ids.add(item.id)
+    }
+  }
+  // Validate foreign keys and store ownership before the import transaction can clear live data.
+  const rows = record.tables as unknown as Record<string, Array<Record<string, unknown>>>
+  const storeIds = new Set(rows.stores.map((store) => store.id))
+  if (rows.stores.some((store) => store.storeId !== store.id)) {
+    return { valid: false, message: 'معرّف أحد المحلات غير متطابق؛ تعذر التحقق من ملكية البيانات' }
+  }
+  for (const name of tableNames) {
+    if (rows[name].some((item) => !storeIds.has(item.storeId as string))) {
+      return { valid: false, message: `يحتوي جدول ${name} على بيانات تابعة لمحل غير موجود في النسخة` }
+    }
+  }
+  const byId = (table: string, id: unknown) =>
+    typeof id === 'string' ? rows[table].find((item) => item.id === id) : undefined
+  const sameStoreReference = (table: string, id: unknown, storeId: unknown) => {
+    const target = byId(table, id)
+    return Boolean(target && target.storeId === storeId)
+  }
+  const invalidReference = (message: string) => ({ valid: false, message })
+
+  for (const sale of rows.sales) {
+    if (sale.customerId !== undefined && !sameStoreReference('customers', sale.customerId, sale.storeId)) {
+      return invalidReference('تحتوي النسخة على فاتورة بيع مرتبطة بعميل غير موجود أو تابع لمحل آخر')
+    }
+    if (!Array.isArray(sale.lines) || sale.lines.some((line) =>
+      !line || typeof line !== 'object' || !sameStoreReference('products', (line as Record<string, unknown>).productId, sale.storeId)
+    )) return invalidReference('تحتوي النسخة على فاتورة بيع مرتبطة بصنف غير موجود أو تابع لمحل آخر')
+  }
+  for (const purchase of rows.purchases) {
+    if (purchase.supplierId !== undefined && !sameStoreReference('suppliers', purchase.supplierId, purchase.storeId)) {
+      return invalidReference('تحتوي النسخة على فاتورة شراء مرتبطة بمورد غير موجود أو تابع لمحل آخر')
+    }
+    if (!Array.isArray(purchase.lines) || purchase.lines.some((line) =>
+      !line || typeof line !== 'object' || !sameStoreReference('products', (line as Record<string, unknown>).productId, purchase.storeId)
+    )) return invalidReference('تحتوي النسخة على فاتورة شراء مرتبطة بصنف غير موجود أو تابع لمحل آخر')
+  }
+  for (const debt of rows.debts) {
+    const partyTable = debt.partyType === 'customer' ? 'customers' : debt.partyType === 'supplier' ? 'suppliers' : ''
+    const sourceTable = debt.partyType === 'customer' ? 'sales' : debt.partyType === 'supplier' ? 'purchases' : ''
+    if (!partyTable || !sourceTable ||
+        !sameStoreReference(partyTable, debt.partyId, debt.storeId) ||
+        !sameStoreReference(sourceTable, debt.referenceId, debt.storeId)) {
+      return invalidReference('تحتوي النسخة على دين مرتبط بحساب أو فاتورة غير صحيحة')
+    }
+  }
+  for (const payment of rows.payments) {
+    const partyTable = payment.partyType === 'customer' ? 'customers' : payment.partyType === 'supplier' ? 'suppliers' : ''
+    if (!partyTable || !sameStoreReference(partyTable, payment.partyId, payment.storeId) ||
+        !Number.isSafeInteger(payment.amount) || (payment.amount as number) <= 0) {
+      return invalidReference('تحتوي النسخة على تسديد مرتبط بحساب غير موجود أو تابع لمحل آخر أو بمبلغ غير صالح')
+    }
+  }
+  for (const debt of rows.debts) {
+    if (!Number.isSafeInteger(debt.originalAmount) || (debt.originalAmount as number) <= 0 ||
+        !Number.isSafeInteger(debt.remainingAmount) || (debt.remainingAmount as number) < 0 ||
+        (debt.remainingAmount as number) > (debt.originalAmount as number) ||
+        debt.settled !== ((debt.remainingAmount as number) === 0)) {
+      return invalidReference('تحتوي النسخة على رصيد دين غير متطابق أو غير صالح')
+    }
+  }
+  const allocatedByPayment = new Map<string, number>()
+  const allocationPairs = new Set<string>()
+  for (const allocation of rows.paymentAllocations) {
+    const payment = byId('payments', allocation.paymentId)
+    const debt = byId('debts', allocation.debtId)
+    const pair = `${String(allocation.paymentId)}:${String(allocation.debtId)}`
+    if (!payment || !debt || payment.storeId !== allocation.storeId || debt.storeId !== allocation.storeId ||
+        payment.partyType !== debt.partyType || payment.partyId !== debt.partyId ||
+        !Number.isSafeInteger(allocation.amount) || (allocation.amount as number) <= 0 ||
+        !Number.isSafeInteger(allocation.allocationOrder) || (allocation.allocationOrder as number) < 0 ||
+        allocationPairs.has(pair)) {
+      return invalidReference('تحتوي النسخة على توزيع تسديد غير صالح أو مرتبط بدين حساب آخر')
+    }
+    allocationPairs.add(pair)
+    const total = (allocatedByPayment.get(allocation.paymentId as string) ?? 0) + (allocation.amount as number)
+    if (!Number.isSafeInteger(total)) return invalidReference('إجمالي توزيعات التسديد يتجاوز الحد الحسابي الآمن')
+    allocatedByPayment.set(allocation.paymentId as string, total)
+  }
+  for (const payment of rows.payments) {
+    if (allocatedByPayment.get(payment.id as string) !== payment.amount) {
+      return invalidReference('مبلغ إيصال التسديد لا يطابق مجموع توزيعاته على الديون')
+    }
+  }
+  for (const returned of rows.saleReturns) {
+    if (!sameStoreReference('sales', returned.saleId, returned.storeId) ||
+        !Array.isArray(returned.lines) || returned.lines.some((line) =>
+          !line || typeof line !== 'object' || !sameStoreReference('products', (line as Record<string, unknown>).productId, returned.storeId)
+        )) return invalidReference('تحتوي النسخة على مرتجع بيع مرتبط بفاتورة أو صنف غير موجود')
+  }
+  for (const returned of rows.purchaseReturns) {
+    if (!sameStoreReference('purchases', returned.purchaseId, returned.storeId) ||
+        !Array.isArray(returned.lines) || returned.lines.some((line) =>
+          !line || typeof line !== 'object' || !sameStoreReference('products', (line as Record<string, unknown>).productId, returned.storeId)
+        )) return invalidReference('تحتوي النسخة على مرتجع شراء مرتبط بفاتورة أو صنف غير موجود')
+  }
+  for (const table of ['damages', 'stockMovements', 'stockCounts'] as const) {
+    for (const item of rows[table]) {
+      if (!sameStoreReference('products', item.productId, item.storeId)) {
+        return invalidReference(`يحتوي جدول ${table} على حركة مرتبطة بصنف غير موجود أو تابع لمحل آخر`)
+      }
+    }
+  }
+  for (const cart of rows.suspendedCarts) {
+    if (!Array.isArray(cart.lines) || cart.lines.some((line) =>
+      !line || typeof line !== 'object' || !sameStoreReference('products', (line as Record<string, unknown>).productId, cart.storeId)
+    )) return invalidReference('تحتوي النسخة على سلة معلقة مرتبطة بصنف غير موجود')
+  }
+
+  const operationTargets: Record<string, string> = {
+    opening: 'cashAccounts',
+    sale: 'sales',
+    purchase: 'purchases',
+    customer_payment: 'payments',
+    supplier_payment: 'payments',
+    expense: 'expenses',
+    withdrawal: 'cashMovements',
+    sale_return: 'saleReturns',
+    purchase_return: 'purchaseReturns',
+    damage: 'damages',
+    stock_count: 'stockCounts',
+    sale_cancel: 'sales',
+    purchase_cancel: 'purchases',
+  }
+  for (const operation of rows.operations) {
+    const target = operationTargets[String(operation.operation)]
+    if (!target || !sameStoreReference(target, operation.referenceId, operation.storeId)) {
+      return invalidReference('يحتوي سجل العمليات على مرجع غير موجود أو تابع لمحل آخر')
+    }
+  }
+
+  const cashAccountStores = new Set<string>()
+  for (const account of rows.cashAccounts) {
+    if (cashAccountStores.has(account.storeId as string)) {
+      return invalidReference('تحتوي النسخة على أكثر من حساب صندوق للمحل الواحد')
+    }
+    cashAccountStores.add(account.storeId as string)
+  }
+
+  const cashTargets: Record<string, string> = {
+    opening: 'cashAccounts',
+    sale: 'sales',
+    purchase: 'purchases',
+    customer_payment: 'payments',
+    supplier_payment: 'payments',
+    expense: 'expenses',
+    withdrawal: 'cashAccounts',
+    sale_return: 'saleReturns',
+    purchase_return: 'purchaseReturns',
+    sale_cancel: 'sales',
+    purchase_cancel: 'purchases',
+    damage: 'damages',
+    stock_count: 'stockCounts',
+  }
+  for (const movement of rows.cashMovements) {
+    const target = cashTargets[String(movement.type)]
+    if (!target || !sameStoreReference(target, movement.referenceId, movement.storeId)) {
+      return invalidReference('تحتوي حركة الصندوق على مرجع غير موجود أو تابع لمحل آخر')
+    }
+  }
+
+  const stockTargets: Record<string, string> = {
+    opening: 'products',
+    purchase: 'purchases',
+    sale: 'sales',
+    sale_return: 'saleReturns',
+    purchase_return: 'purchaseReturns',
+    damage: 'damages',
+    count: 'stockCounts',
+    sale_cancel: 'sales',
+    purchase_cancel: 'purchases',
+  }
+  for (const movement of rows.stockMovements) {
+    const target = stockTargets[String(movement.type)]
+    if (!target || !sameStoreReference(target, movement.referenceId, movement.storeId)) {
+      return invalidReference('تحتوي حركة المخزون على مرجع غير موجود أو تابع لمحل آخر')
+    }
+  }
+
+  const auditTargets: Record<string, string> = {
+    sale_cancel: 'sales',
+    purchase_cancel: 'purchases',
+    sale_return: 'saleReturns',
+    purchase_return: 'purchaseReturns',
+    damage: 'damages',
+    stock_count: 'stockCounts',
+  }
+  for (const audit of rows.audits) {
+    const target = auditTargets[String(audit.action)]
+    if (!target || !sameStoreReference(target, audit.referenceId, audit.storeId)) {
+      return invalidReference('يحتوي سجل التدقيق على مرجع غير موجود أو تابع لمحل آخر')
+    }
+  }
+
   return { valid: true, message: 'النسخة صالحة للاستيراد', payload: record as BackupPayload }
 }
 
@@ -68,6 +286,8 @@ export async function importBackup(payload: BackupPayload): Promise<number> {
     db.sales,
     db.purchases,
     db.debts,
+    db.payments,
+    db.paymentAllocations,
     db.cashAccounts,
     db.cashMovements,
     db.expenses,

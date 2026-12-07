@@ -2,6 +2,7 @@ import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { db } from '../data/db'
 import { buildStoreReport, getReportRange } from './reports'
+import { getStoreProfitSnapshot } from './operations'
 
 beforeEach(async () => {
   await db.delete()
@@ -18,8 +19,8 @@ describe('التقارير', () => {
     await db.sales.put({
       id: 'sale', storeId: 's1', createdAt: timestamp, updatedAt: timestamp,
       dateKey: '2026-12-06', lines: [
-        { productId: 'p1', quantity: 2, unitPrice: 150, lineTotal: 300, cost: 200, costKnown: true },
-        { productId: 'p2', quantity: 1, unitPrice: 100, lineTotal: 100, cost: 50, costKnown: true },
+        { productId: 'p1', quantity: 2, enteredQuantity: 2, enteredUnit: 'piece', unitPrice: 150, lineTotal: 300, cost: 200, costKnown: true },
+        { productId: 'p2', quantity: 1, enteredQuantity: 1, enteredUnit: 'piece', unitPrice: 100, lineTotal: 100, cost: 50, costKnown: true },
       ],
       subtotal: 400, discount: 0, total: 400, cashPaid: 250, creditPaid: 150,
       status: 'confirmed', idempotencyKey: 'sale-key',
@@ -32,10 +33,19 @@ describe('التقارير', () => {
       id: 'm1', storeId: 's1', createdAt: timestamp, updatedAt: timestamp,
       dateKey: '2026-12-06', type: 'sale', amount: 250, direction: 'in', referenceId: 'sale', description: 'بيع',
     })
+    await db.cashMovements.put({
+      id: 'opening-movement', storeId: 's1', createdAt: timestamp, updatedAt: timestamp,
+      dateKey: '2026-12-06', type: 'opening', amount: 500, direction: 'in', referenceId: 'cash1', description: 'رصيد افتتاحي',
+    })
     await db.debts.put({
       id: 'd1', storeId: 's1', createdAt: timestamp, updatedAt: timestamp,
       partyType: 'customer', partyId: 'c1', referenceId: 'sale', originalAmount: 150,
       remainingAmount: 150, dateKey: '2026-12-06', settled: false,
+    })
+    // A shop has one running cash account; its opening date may be older than today.
+    await db.cashAccounts.put({
+      id: 'cash1', storeId: 's1', createdAt: timestamp, updatedAt: timestamp,
+      openedDateKey: '2026-12-01', openingBalance: 500, balance: 777,
     })
 
     const report = await buildStoreReport('s1', 'today', new Date('2026-12-06T12:00:00+03:00'))
@@ -44,10 +54,136 @@ describe('التقارير', () => {
     expect(report.expenses).toBe(50)
     expect(report.profit).toBe(100)
     expect(report.cashIn).toBe(250)
+    expect(report.cashBalance).toBe(777)
     expect(report.customerDebt).toBe(150)
+    expect(report.currentCustomerDebt).toBe(150)
+    expect(report.currentSupplierDebt).toBe(0)
     expect(report.productQuantities.find((item) => item.productId === 'p1')?.quantity).toBe(2)
   })
 
+  it('يخصم مرتجعات البيع من المبيعات والتكلفة ويحسب التالف وديون الموردين', async () => {
+    const timestamp = new Date().toISOString()
+    await db.sales.put({
+      id: 'sale-2', storeId: 's1', createdAt: timestamp, updatedAt: timestamp,
+      dateKey: '2026-12-06',
+      lines: [{
+        productId: 'p1', quantity: 10, enteredQuantity: 10, enteredUnit: 'piece',
+        unitPrice: 100, lineTotal: 1000, cost: 600, costKnown: true,
+      }],
+      subtotal: 1000, discount: 0, total: 1000, cashPaid: 500, creditPaid: 500,
+      status: 'confirmed', idempotencyKey: 'sale-2-key',
+    })
+    await db.saleReturns.put({
+      id: 'return-1', storeId: 's1', createdAt: timestamp, updatedAt: timestamp,
+      dateKey: '2026-12-06', saleId: 'sale-2',
+      lines: [{ productId: 'p1', quantity: 2, amount: 200, cost: 120 }],
+      totalAmount: 200, refundMode: 'cash', idempotencyKey: 'return-key',
+    })
+    await db.damages.put({
+      id: 'damage-1', storeId: 's1', createdAt: timestamp, updatedAt: timestamp,
+      dateKey: '2026-12-06', productId: 'p1', quantity: 1, cost: 20,
+      idempotencyKey: 'damage-key',
+    })
+    await db.debts.put({
+      id: 'supplier-debt', storeId: 's1', createdAt: timestamp, updatedAt: timestamp,
+      partyType: 'supplier', partyId: 'supplier-1', referenceId: 'purchase-1',
+      originalAmount: 300, remainingAmount: 300, dateKey: '2026-12-06', settled: false,
+    })
+
+    const report = await buildStoreReport('s1', 'today', new Date('2026-12-06T12:00:00+03:00'))
+    expect(report.grossSales).toBe(1000)
+    expect(report.returnedSales).toBe(200)
+    expect(report.sales).toBe(800)
+    expect(report.costOfGoods).toBe(480)
+    expect(report.damageCost).toBe(20)
+    expect(report.profit).toBe(300)
+    expect(report.productQuantities.find((item) => item.productId === 'p1')?.quantity).toBe(8)
+    expect(report.currentSupplierDebt).toBe(300)
+  })
+
+  it('يرفض إعداد التقرير إذا تجاوز مجموع المبيعات حدود الحساب الآمن', async () => {
+    const timestamp = new Date().toISOString()
+    await db.sales.bulkPut([
+      { id: 'large-sale-1', storeId: 's1', createdAt: timestamp, updatedAt: timestamp, dateKey: '2026-12-06', lines: [], subtotal: Number.MAX_SAFE_INTEGER, discount: 0, total: Number.MAX_SAFE_INTEGER, cashPaid: Number.MAX_SAFE_INTEGER, creditPaid: 0, status: 'confirmed', idempotencyKey: 'large-1' },
+      { id: 'large-sale-2', storeId: 's1', createdAt: timestamp, updatedAt: timestamp, dateKey: '2026-12-06', lines: [], subtotal: 1, discount: 0, total: 1, cashPaid: 1, creditPaid: 0, status: 'confirmed', idempotencyKey: 'large-2' },
+    ])
+
+    await expect(buildStoreReport('s1', 'today', new Date('2026-12-06T12:00:00+03:00')))
+      .rejects.toThrow('إجمالي المبيعات يتجاوز الحد الحسابي الآمن')
+  })
+
+  it('يرفض حركة صندوق باتجاه غير معروف بدل إسقاطها من الإجمالي', async () => {
+    const timestamp = new Date().toISOString()
+    await db.cashMovements.put({
+      id: 'invalid-direction', storeId: 's1', createdAt: timestamp, updatedAt: timestamp,
+      dateKey: '2026-12-06', type: 'sale', amount: 100, direction: 'sideways' as 'in', referenceId: 'sale-1', description: 'حركة تالفة',
+    })
+
+    await expect(buildStoreReport('s1', 'today', new Date('2026-12-06T12:00:00+03:00')))
+      .rejects.toThrow('اتجاه إحدى حركات الصندوق غير صالح؛ تعذر إعداد التقرير المالي')
+  })
+
+  it('يوحد ملخص الربح القديم مع مصدر التقرير المالي', async () => {
+    const timestamp = new Date().toISOString()
+    await db.sales.put({
+      id: 'snapshot-sale', storeId: 's1', createdAt: timestamp, updatedAt: timestamp,
+      dateKey: '2026-12-06', lines: [{ productId: 'p1', quantity: 1, enteredQuantity: 1, enteredUnit: 'piece', unitPrice: 200, lineTotal: 200, cost: 120, costKnown: true }],
+      subtotal: 200, discount: 0, total: 200, cashPaid: 200, creditPaid: 0, status: 'confirmed', idempotencyKey: 'snapshot-sale-key',
+    })
+    await db.expenses.put({ id: 'snapshot-expense', storeId: 's1', createdAt: timestamp, updatedAt: timestamp, dateKey: '2026-12-06', amount: 30, category: 'اختبار' })
+    const report = await buildStoreReport('s1', 'today', new Date('2026-12-06T12:00:00+03:00'))
+    const snapshot = await getStoreProfitSnapshot('s1', '2026-12-06')
+    expect(snapshot).toMatchObject({ sales: report.sales, cost: report.costOfGoods, expense: report.expenses, damage: report.damageCost, profit: report.profit, cash: report.cashBalance, customerDebt: report.currentCustomerDebt })
+  })
+
+  it('يعرض الخسارة كقيمة سالبة صحيحة ولا يخفيها', async () => {
+    const timestamp = new Date().toISOString()
+    await db.sales.put({
+      id: 'loss-sale', storeId: 's1', createdAt: timestamp, updatedAt: timestamp,
+      dateKey: '2026-12-06', lines: [{ productId: 'p1', quantity: 1, enteredQuantity: 1, enteredUnit: 'piece', unitPrice: 100, lineTotal: 100, cost: 150, costKnown: true }],
+      subtotal: 100, discount: 0, total: 100, cashPaid: 100, creditPaid: 0, status: 'confirmed', idempotencyKey: 'loss-sale-key',
+    })
+
+    const report = await buildStoreReport('s1', 'today', new Date('2026-12-06T12:00:00+03:00'))
+    expect(report.profit).toBe(-50)
+  })
+
+  it('يرفض المبالغ التالفة بدل عرض تقرير مالي مضلل', async () => {
+    const timestamp = new Date().toISOString()
+    await db.expenses.put({
+      id: 'invalid-expense', storeId: 's1', createdAt: timestamp, updatedAt: timestamp,
+      dateKey: '2026-12-06', amount: Number.NaN, category: 'اختبار',
+    })
+
+    await expect(buildStoreReport('s1', 'today', new Date('2026-12-06T12:00:00+03:00')))
+      .rejects.toThrow('قيمة المصروفات غير صالحة؛ تعذر إعداد التقرير المالي')
+  })
+
+  it('ينبه عندما تكون تكلفة بعض الأصناف المباعة غير معروفة', async () => {
+    const timestamp = new Date().toISOString()
+    await db.sales.put({
+      id: 'sale-unknown-cost', storeId: 's1', createdAt: timestamp, updatedAt: timestamp,
+      dateKey: '2026-12-06',
+      lines: [{
+        productId: 'p-unknown', quantity: 2, enteredQuantity: 2, enteredUnit: 'piece',
+        unitPrice: 100, lineTotal: 200, cost: 0, costKnown: false,
+      }],
+      subtotal: 200, discount: 0, total: 200, cashPaid: 200, creditPaid: 0,
+      status: 'confirmed', idempotencyKey: 'unknown-cost-sale',
+    })
+
+    const report = await buildStoreReport('s1', 'today', new Date('2026-12-06T12:00:00+03:00'))
+    expect(report.unknownCostLineCount).toBe(1)
+    expect(report.hasUnknownCosts).toBe(true)
+  })
+
+  it('يدعم الفترة المخصصة ويرفض التاريخ غير الصحيح أو البداية المتأخرة', () => {
+    const custom = { start: '2026-11-15', end: '2026-12-06' }
+    expect(getReportRange('custom', new Date('2026-12-06T12:00:00Z'), custom)).toEqual(custom)
+    expect(() => getReportRange('custom', new Date(), undefined)).toThrow('حدد بداية الفترة ونهايتها')
+    expect(() => getReportRange('custom', new Date(), { start: '2026-12-07', end: '2026-12-06' })).toThrow('فترة التقرير غير صالحة')
+    expect(() => getReportRange('custom', new Date(), { start: '2026-02-30', end: '2026-03-01' })).toThrow('فترة التقرير غير صالحة')
+  })
   it('يبني نطاق الأسبوع والشهر والسنة', () => {
     const date = new Date('2026-12-06T12:00:00Z')
     expect(getReportRange('week', date)).toEqual({ start: '2026-11-30', end: '2026-12-06' })

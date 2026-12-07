@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { db } from '../../data/db'
+import { formatMoney, parseIntegerAmount } from '../../domain/money'
 import {
   cancelPurchase,
   cancelSale,
@@ -16,12 +17,15 @@ export function ReturnsScreen({ store }: Props) {
   const [products, setProducts] = useState<Product[]>([])
   const [saleId, setSaleId] = useState('')
   const [purchaseId, setPurchaseId] = useState('')
-  const [productId, setProductId] = useState('')
-  const [quantity, setQuantity] = useState('1')
+  const [saleProductId, setSaleProductId] = useState('')
+  const [purchaseProductId, setPurchaseProductId] = useState('')
+  const [saleQuantity, setSaleQuantity] = useState('1')
+  const [purchaseQuantity, setPurchaseQuantity] = useState('1')
   const [refundMode, setRefundMode] = useState<'cash' | 'credit'>('cash')
   const [reason, setReason] = useState('')
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
+  const [savingAction, setSavingAction] = useState<'sale-return' | 'purchase-return' | 'sale-cancel' | 'purchase-cancel' | null>(null)
   const [audits, setAudits] = useState<AuditRecord[]>([])
 
   async function reload() {
@@ -33,15 +37,22 @@ export function ReturnsScreen({ store }: Props) {
 
   useEffect(() => { void reload() }, [store.id])
 
+  const selectedSale = sales.find((sale) => sale.id === saleId)
+  const selectedPurchase = purchases.find((purchase) => purchase.id === purchaseId)
+  const saleProducts = (selectedSale?.lines ?? []).map((line) => products.find((product) => product.id === line.productId)).filter(Boolean) as Product[]
+  const purchaseProducts = (selectedPurchase?.lines ?? []).map((line) => products.find((product) => product.id === line.productId)).filter(Boolean) as Product[]
+
   async function saleReturn() {
     setError('')
     setSuccess('')
+    if (savingAction) return
+    setSavingAction('sale-return')
     try {
-      if (!saleId || !productId) throw new Error('اختر الفاتورة والصنف')
+      if (!saleId || !saleProductId) throw new Error('اختر فاتورة البيع والصنف المرتجع')
       await createSaleReturn({
         storeId: store.id,
         saleId,
-        lines: [{ productId, quantity: Number(quantity) }],
+        lines: [{ productId: saleProductId, quantity: parseIntegerAmount(saleQuantity) }],
         refundMode,
         idempotencyKey: crypto.randomUUID(),
       })
@@ -49,30 +60,40 @@ export function ReturnsScreen({ store }: Props) {
       await reload()
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'تعذر مرتجع البيع')
+    } finally {
+      setSavingAction(null)
     }
   }
 
   async function purchaseReturn() {
     setError('')
     setSuccess('')
+    if (savingAction) return
+    setSavingAction('purchase-return')
     try {
-      if (!purchaseId || !productId) throw new Error('اختر فاتورة الشراء والصنف')
+      if (!purchaseId || !purchaseProductId) throw new Error('اختر فاتورة الشراء والصنف المرتجع')
       await createPurchaseReturn({
         storeId: store.id,
         purchaseId,
-        lines: [{ productId, quantity: Number(quantity) }],
+        lines: [{ productId: purchaseProductId, quantity: parseIntegerAmount(purchaseQuantity) }],
         idempotencyKey: crypto.randomUUID(),
       })
       setSuccess('تم تنفيذ مرتجع الشراء')
       await reload()
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'تعذر مرتجع الشراء')
+    } finally {
+      setSavingAction(null)
     }
   }
 
   async function cancelSelectedSale() {
     setError('')
     setSuccess('')
+    if (savingAction) return
+    if (!saleId) { setError('اختر فاتورة البيع'); return }
+    if (!window.confirm('سيتم إنشاء قيد عكسي لإلغاء فاتورة البيع. هل تريد المتابعة؟')) return
+    setSavingAction('sale-cancel')
     try {
       if (!saleId) throw new Error('اختر فاتورة البيع')
       await cancelSale(store.id, saleId, crypto.randomUUID(), reason)
@@ -80,12 +101,18 @@ export function ReturnsScreen({ store }: Props) {
       await reload()
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'تعذر إلغاء فاتورة البيع')
+    } finally {
+      setSavingAction(null)
     }
   }
 
   async function cancelSelectedPurchase() {
     setError('')
     setSuccess('')
+    if (savingAction) return
+    if (!purchaseId) { setError('اختر فاتورة الشراء'); return }
+    if (!window.confirm('سيتم إنشاء قيد عكسي لإلغاء فاتورة الشراء. هل تريد المتابعة؟')) return
+    setSavingAction('purchase-cancel')
     try {
       if (!purchaseId) throw new Error('اختر فاتورة الشراء')
       await cancelPurchase(store.id, purchaseId, crypto.randomUUID(), reason)
@@ -93,28 +120,40 @@ export function ReturnsScreen({ store }: Props) {
       await reload()
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'تعذر إلغاء فاتورة الشراء')
+    } finally {
+      setSavingAction(null)
     }
   }
 
   return (
     <main className="mx-auto w-full max-w-5xl px-4 py-6 md:px-8">
       <h1 className="text-2xl font-bold text-emerald-950 dark:text-amber-100">المرتجعات والإلغاء</h1>
+      {(sales.length === 0 || purchases.length === 0) && (
+        <div className="mt-4 rounded-2xl border border-blue-100 bg-blue-50/70 p-4 text-sm leading-6 text-blue-950">
+          <strong>قبل تنفيذ المرتجع:</strong> اختر فاتورة مؤكدة أولاً، ثم اختر الصنف الموجود داخلها والكمية المراد إرجاعها. {sales.length === 0 ? 'لا توجد فواتير بيع مؤكدة حالياً. ' : ''}{purchases.length === 0 ? 'لا توجد فواتير شراء مؤكدة حالياً.' : ''}
+        </div>
+      )}
       <section className="mt-5 rounded-3xl border border-amber-200/70 bg-white p-5 dark:border-emerald-800 dark:bg-emerald-950">
         <h2 className="font-bold">مرجع الفاتورة والصنف</h2>
         <div className="mt-3 grid gap-3 sm:grid-cols-2">
-          <select className="min-h-12 rounded-xl border px-3" value={saleId} onChange={(event) => setSaleId(event.target.value)}>
+          <select className="min-h-12 rounded-xl border px-3" value={saleId} onChange={(event) => { setSaleId(event.target.value); setSaleProductId("") }}>
             <option value="">اختر فاتورة بيع</option>
-            {sales.filter((sale) => sale.status === 'confirmed').map((sale) => <option key={sale.id} value={sale.id}>{sale.id.slice(0, 8)} · {sale.total} ريال · {sale.dateKey}</option>)}
+            {sales.filter((sale) => sale.status === 'confirmed').map((sale) => <option key={sale.id} value={sale.id}>{sale.id.slice(0, 8)} · {formatMoney(sale.total)} · {sale.dateKey}</option>)}
           </select>
-          <select className="min-h-12 rounded-xl border px-3" value={purchaseId} onChange={(event) => setPurchaseId(event.target.value)}>
+          <select className="min-h-12 rounded-xl border px-3" value={purchaseId} onChange={(event) => { setPurchaseId(event.target.value); setPurchaseProductId("") }}>
             <option value="">اختر فاتورة شراء</option>
-            {purchases.filter((purchase) => purchase.status === 'confirmed').map((purchase) => <option key={purchase.id} value={purchase.id}>{purchase.id.slice(0, 8)} · {purchase.total} ريال · {purchase.dateKey}</option>)}
+            {purchases.filter((purchase) => purchase.status === 'confirmed').map((purchase) => <option key={purchase.id} value={purchase.id}>{purchase.id.slice(0, 8)} · {formatMoney(purchase.total)} · {purchase.dateKey}</option>)}
           </select>
-          <select className="min-h-12 rounded-xl border px-3" value={productId} onChange={(event) => setProductId(event.target.value)}>
-            <option value="">اختر الصنف</option>
-            {products.map((product) => <option key={product.id} value={product.id}>{product.name}</option>)}
+          <select className="min-h-12 rounded-xl border px-3" value={saleProductId} onChange={(event) => setSaleProductId(event.target.value)} disabled={!selectedSale}>
+            <option value="">صنف من فاتورة البيع</option>
+            {saleProducts.map((product) => <option key={product.id} value={product.id}>{product.name}</option>)}
           </select>
-          <input inputMode="numeric" className="min-h-12 rounded-xl border px-3" placeholder="الكمية" value={quantity} onChange={(event) => setQuantity(event.target.value)} />
+          <input inputMode="numeric" className="min-h-12 rounded-xl border px-3" placeholder="كمية مرتجع البيع" value={saleQuantity} onChange={(event) => setSaleQuantity(event.target.value)} />
+          <select className="min-h-12 rounded-xl border px-3" value={purchaseProductId} onChange={(event) => setPurchaseProductId(event.target.value)} disabled={!selectedPurchase}>
+            <option value="">صنف من فاتورة الشراء</option>
+            {purchaseProducts.map((product) => <option key={product.id} value={product.id}>{product.name}</option>)}
+          </select>
+          <input inputMode="numeric" className="min-h-12 rounded-xl border px-3" placeholder="كمية مرتجع الشراء" value={purchaseQuantity} onChange={(event) => setPurchaseQuantity(event.target.value)} />
         </div>
 
         <div className="mt-4 flex flex-wrap gap-2">
@@ -122,19 +161,19 @@ export function ReturnsScreen({ store }: Props) {
             <option value="cash">رد نقدي بعد خصم الدين</option>
             <option value="credit">رصيد للعميل</option>
           </select>
-          <button type="button" className="min-h-11 rounded-xl border border-emerald-300 px-4" onClick={saleReturn}>مرتجع بيع</button>
-          <button type="button" className="min-h-11 rounded-xl border border-emerald-300 px-4" onClick={purchaseReturn}>مرتجع شراء</button>
+          <button type="button" className="min-h-11 rounded-xl border border-emerald-300 px-4" disabled={savingAction !== null} onClick={saleReturn}>{savingAction === 'sale-return' ? 'جارٍ التنفيذ...' : 'مرتجع بيع'}</button>
+          <button type="button" className="min-h-11 rounded-xl border border-emerald-300 px-4" disabled={savingAction !== null} onClick={purchaseReturn}>{savingAction === 'purchase-return' ? 'جارٍ التنفيذ...' : 'مرتجع شراء'}</button>
         </div>
 
         <div className="mt-5 border-t pt-4">
           <input className="min-h-11 w-full rounded-xl border px-3" placeholder="سبب الإلغاء" value={reason} onChange={(event) => setReason(event.target.value)} />
           <div className="mt-3 flex gap-2">
-            <button type="button" className="min-h-11 rounded-xl border border-red-300 px-4 text-red-700" onClick={cancelSelectedSale}>إلغاء فاتورة بيع</button>
-            <button type="button" className="min-h-11 rounded-xl border border-red-300 px-4 text-red-700" onClick={cancelSelectedPurchase}>إلغاء فاتورة شراء</button>
+            <button type="button" className="min-h-11 rounded-xl border border-red-300 px-4 text-red-700" disabled={savingAction !== null} onClick={cancelSelectedSale}>{savingAction === 'sale-cancel' ? 'جارٍ الإلغاء...' : 'إلغاء فاتورة بيع'}</button>
+            <button type="button" className="min-h-11 rounded-xl border border-red-300 px-4 text-red-700" disabled={savingAction !== null} onClick={cancelSelectedPurchase}>{savingAction === 'purchase-cancel' ? 'جارٍ الإلغاء...' : 'إلغاء فاتورة شراء'}</button>
           </div>
         </div>
         {error && <p className="mt-4 rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">{error}</p>}
-        {success && <p className="mt-4 rounded-xl bg-emerald-50 px-3 py-2 text-sm text-emerald-800">{success}</p>}
+        {success && <p className="mt-4 rounded-xl bg-emerald-50 px-3 py-2 text-sm text-emerald-800" role="status">{success}</p>}
       </section>
 
       <section className="mt-5 rounded-3xl border border-slate-200 p-5">

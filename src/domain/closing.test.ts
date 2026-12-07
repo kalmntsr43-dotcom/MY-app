@@ -24,15 +24,41 @@ describe('الصندوق وإقفال اليوم', () => {
 
   it('يقفل اليوم ويقارن الفعلي بالمتوقع ويمنع الإقفال مرتين', async () => {
     const timestamp = new Date().toISOString()
+    await db.stores.put({
+      id: 's1', storeId: 's1', createdAt: timestamp, updatedAt: timestamp,
+      name: 'محل اختبار', activity: 'grocery', role: 'owner', preventNegativeStock: true,
+    })
     await db.cashAccounts.put({
       id: 'cash', storeId: 's1', createdAt: timestamp, updatedAt: timestamp,
-      balance: 1250, openingBalance: 2000, openedDateKey: '2026-12-06',
+      balance: 1750, openingBalance: 2000, openedDateKey: '2026-12-06',
     })
+    await db.cashMovements.bulkPut([
+      {
+        id: 'opening', storeId: 's1', createdAt: timestamp, updatedAt: timestamp,
+        dateKey: '2026-12-06', type: 'opening', amount: 2000, direction: 'in',
+        referenceId: 'cash', description: 'رصيد افتتاحي',
+      },
+      {
+        id: 'expense', storeId: 's1', createdAt: timestamp, updatedAt: timestamp,
+        dateKey: '2026-12-06', type: 'expense', amount: 750, direction: 'out',
+        referenceId: 'expense-1', description: 'مصروف',
+      },
+      {
+        id: 'future-sale', storeId: 's1', createdAt: timestamp, updatedAt: timestamp,
+        dateKey: '2026-12-07', type: 'sale', amount: 500, direction: 'in',
+        referenceId: 'sale-1', description: 'بيع اليوم التالي',
+      },
+    ])
     const key = '00000000-0000-4000-8000-000000000003'
     const close = await closeDay('s1', 1200, 'فرق عيني', '2026-12-06', key)
+    expect(close.expectedCash).toBe(1250)
     expect(close.difference).toBe(-50)
     expect(await isDayClosed('s1', '2026-12-06')).toBe(true)
-    const closeAgain = await closeDay('s1', 1300, undefined, '2026-12-06', '00000000-0000-4000-8000-000000000004')
-    expect(closeAgain.actualCash).toBe(1200)
+    await expect(closeDay('s1', 1300, undefined, '2026-12-06', '00000000-0000-4000-8000-000000000004'))
+      .rejects.toThrow('تم إقفال هذا اليوم بمبلغ فعلي مختلف')
+    const closeAgain = await closeDay('s1', 1200, 'فرق عيني', '2026-12-06', '00000000-0000-4000-8000-000000000004')
+    expect(closeAgain.id).toBe(close.id)
+    await expect(closeDay('s1', 1200, 'ملاحظة مختلفة', '2026-12-06', key))
+      .rejects.toThrow('مفتاح إقفال اليوم مستخدم لطلب مختلف')
   })
 })

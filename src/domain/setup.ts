@@ -1,4 +1,5 @@
 import { db } from '../data/db'
+import { ensureCloudStore } from '../data/cloudStore'
 import { adenDateKey } from './ledger'
 import { arabicDigitsToEnglish, parseIntegerAmount } from './money'
 import type {
@@ -9,6 +10,7 @@ import type {
   OperationLog,
   Product,
   Store,
+  StockMovement,
   Supplier,
 } from './types'
 
@@ -58,6 +60,12 @@ export async function completeFirstRun(input: SetupInput): Promise<Store> {
   const openingCash = normalizeInteger(input.openingCash)
   if (openingCash < 0) throw new Error('رصيد الصندوق الافتتاحي لا يمكن أن يكون سالباً')
 
+  const cloudStore = await ensureCloudStore({
+    name: storeName,
+    activity: input.activity,
+    preventNegativeStock: input.preventNegativeStock ?? true,
+  })
+
   return db.transaction(
     'rw',
     [
@@ -69,6 +77,7 @@ export async function completeFirstRun(input: SetupInput): Promise<Store> {
       db.cashAccounts,
       db.cashMovements,
       db.operations,
+      db.stockMovements,
     ],
     async () => {
       const existing = await db.operations
@@ -81,7 +90,7 @@ export async function completeFirstRun(input: SetupInput): Promise<Store> {
       }
 
       const dateKey = input.dateKey ?? adenDateKey()
-      const storeId = uuid()
+      const storeId = cloudStore.id
       const timestamp = now()
       const store: Store = {
         id: storeId,
@@ -89,6 +98,7 @@ export async function completeFirstRun(input: SetupInput): Promise<Store> {
         name: storeName,
         activity: input.activity,
         role: 'owner',
+        ownerUserId: cloudStore.ownerUserId,
         preventNegativeStock: input.preventNegativeStock ?? true,
         onboardingCompleted: true,
         createdAt: timestamp,
@@ -108,6 +118,8 @@ export async function completeFirstRun(input: SetupInput): Promise<Store> {
         if (quantity === 0 && costPerUnit > 0) {
           throw new Error(`يرجى إدخال كمية لمخزون ${name}`)
         }
+        const stockValue = quantity * costPerUnit
+        if (!Number.isSafeInteger(stockValue)) throw new Error(`قيمة مخزون ${name} تتجاوز الحد الحسابي الآمن`)
         const product: Product = {
           id: uuid(),
           storeId,
@@ -115,8 +127,8 @@ export async function completeFirstRun(input: SetupInput): Promise<Store> {
           barcode: item.barcode?.trim() || undefined,
           quantity,
           unit: 'piece',
-          conversionFactor: 1,
-          stockValue: quantity * costPerUnit,
+          unitsPerCarton: 1,
+          stockValue,
           lastKnownCost: costPerUnit,
           retailPrice,
           wholesalePrice: retailPrice,
@@ -126,6 +138,22 @@ export async function completeFirstRun(input: SetupInput): Promise<Store> {
           updatedAt: timestamp,
         }
         await db.products.put(product)
+        if (quantity > 0) {
+          const movement: StockMovement = {
+            id: uuid(),
+            storeId,
+            dateKey,
+            productId: product.id,
+            type: 'opening',
+            quantityChange: quantity,
+            costImpact: stockValue,
+            referenceId: product.id,
+            note: 'رصيد مخزون افتتاحي عند إعداد المحل',
+            createdAt: timestamp,
+            updatedAt: timestamp,
+          }
+          await db.stockMovements.put(movement)
+        }
       }
 
       for (const item of input.customerDebts) {

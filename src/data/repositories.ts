@@ -3,6 +3,8 @@ import type {
   CashMovement,
   Customer,
   Debt,
+  Payment,
+  PaymentAllocation,
   Expense,
   EntityId,
   OperationLog,
@@ -25,6 +27,8 @@ export interface Repository {
   sales: { get: (id: EntityId) => Promise<Sale | undefined>; put: (value: Sale) => Promise<EntityId> }
   purchases: { get: (id: EntityId) => Promise<Purchase | undefined>; put: (value: Purchase) => Promise<EntityId> }
   debts: { get: (id: EntityId) => Promise<Debt | undefined>; put: (value: Debt) => Promise<EntityId>; whereStore: (storeId: EntityId) => Promise<Debt[]> }
+  payments: { get: (id: EntityId) => Promise<Payment | undefined>; put: (value: Payment) => Promise<EntityId>; getByKey: (storeId: EntityId, key: string) => Promise<Payment | undefined> }
+  paymentAllocations: { put: (value: PaymentAllocation) => Promise<EntityId>; wherePayment: (paymentId: EntityId) => Promise<PaymentAllocation[]> }
   cashAccounts: { getByStore: (storeId: EntityId) => Promise<CashAccount | undefined>; put: (value: CashAccount) => Promise<EntityId> }
   cashMovements: { put: (value: CashMovement) => Promise<EntityId> }
   expenses: { put: (value: Expense) => Promise<EntityId> }

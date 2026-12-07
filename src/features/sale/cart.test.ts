@@ -10,7 +10,7 @@ const product: Product = {
   name: 'سكر',
   quantity: 100,
   unit: 'piece',
-  conversionFactor: 12,
+  unitsPerCarton: 12,
   stockValue: 1000,
   lastKnownCost: 100,
   retailPrice: 150,

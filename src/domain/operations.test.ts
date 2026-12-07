@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { db } from '../data/db'
-import { cancelSale, createExpense, createPayment, createPurchase, createSale, createSaleReturn, getStoreProfitSnapshot, openCash, recordDamage } from './operations'
+import { cancelPurchase, cancelSale, createExpense, createPayment, createWithdrawal, createPurchase, createPurchaseReturn, createSale, createSaleReturn, getStoreProfitSnapshot, openCash, recordDamage, recordStockCount } from './operations'
 import type { Customer, Product, Store, Supplier } from './types'
 
 const now = new Date().toISOString()
@@ -27,7 +27,7 @@ async function seedStore() {
     name: 'قلم',
     quantity: 0,
     unit: 'piece',
-    conversionFactor: 1,
+    unitsPerCarton: 1,
     stockValue: 0,
     lastKnownCost: 0,
     retailPrice: 150,
@@ -66,6 +66,319 @@ beforeEach(async () => {
 })
 
 describe('معاملات المرحلة 2A', () => {
+  it('يرفض إعادة استخدام مفتاح الرصيد الافتتاحي بمبلغ مختلف', async () => {
+    const { store } = await seedStore()
+    const original = await openCash({
+      storeId: store.id,
+      openingBalance: 700,
+      idempotencyKey: 'opening-idempotency-conflict',
+      dateKey: '2026-12-07',
+    })
+    await expect(openCash({
+      storeId: store.id,
+      openingBalance: 900,
+      idempotencyKey: 'opening-idempotency-conflict',
+      dateKey: '2026-12-07',
+    })).rejects.toThrow('مفتاح الرصيد الافتتاحي مستخدم لطلب مختلف')
+    expect((await db.cashAccounts.get(original.id))?.balance).toBe(700)
+    expect(await db.cashMovements.where('storeId').equals(store.id).count()).toBe(1)
+  })
+
+  it('يرفض إعادة استخدام مفتاح التسديد مع قناة أو ملاحظة مختلفة', async () => {
+    const { store, product, customer } = await seedStore()
+    await openCash({ storeId: store.id, openingBalance: 1000, idempotencyKey: 'payment-idempotency-opening' })
+    await createPurchase({
+      storeId: store.id,
+      lines: [{ productId: product.id, quantity: 2, unitCost: 100 }],
+      cashPaid: 200,
+      creditPaid: 0,
+      idempotencyKey: 'payment-idempotency-purchase',
+    })
+    await createSale({
+      storeId: store.id,
+      customerId: customer.id,
+      lines: [{ productId: product.id, quantity: 1, unitPrice: 150 }],
+      cashPaid: 0,
+      creditPaid: 150,
+      idempotencyKey: 'payment-idempotency-sale',
+    })
+    await createPayment({
+      storeId: store.id,
+      partyType: 'customer',
+      partyId: customer.id,
+      amount: 50,
+      channel: 'cash',
+      note: 'دفعة أولى',
+      idempotencyKey: 'payment-idempotency-conflict',
+    })
+    await expect(createPayment({
+      storeId: store.id,
+      partyType: 'customer',
+      partyId: customer.id,
+      amount: 50,
+      channel: 'wallet',
+      note: 'دفعة أولى',
+      idempotencyKey: 'payment-idempotency-conflict',
+    })).rejects.toThrow('مفتاح التسديد مستخدم لعملية مختلفة')
+    expect(await db.payments.count()).toBe(1)
+    expect((await db.customers.get(customer.id))?.balance).toBe(100)
+  })
+
+  it('يرفض إعادة استخدام مفتاح التلف والجرد لمدخلات مختلفة دون تكرار الأثر', async () => {
+    const { store, product } = await seedStore()
+    await openCash({ storeId: store.id, openingBalance: 2000, idempotencyKey: 'damage-count-opening' })
+    await createPurchase({
+      storeId: store.id,
+      lines: [{ productId: product.id, quantity: 10, unitCost: 100 }],
+      cashPaid: 1000,
+      creditPaid: 0,
+      idempotencyKey: 'damage-count-stock',
+    })
+    await recordDamage({
+      storeId: store.id, productId: product.id, quantity: 2,
+      note: 'تالف', idempotencyKey: 'damage-payload-conflict',
+    })
+    await expect(recordDamage({
+      storeId: store.id, productId: product.id, quantity: 3,
+      note: 'تالف', idempotencyKey: 'damage-payload-conflict',
+    })).rejects.toThrow('مفتاح التلف مستخدم لطلب مختلف')
+    expect((await db.products.get(product.id))?.quantity).toBe(8)
+    expect(await db.damages.count()).toBe(1)
+
+    const count = await recordStockCount({
+      storeId: store.id, productId: product.id, actualQuantity: 7,
+      note: 'جرد أول', idempotencyKey: 'count-payload-conflict',
+    })
+    await expect(recordStockCount({
+      storeId: store.id, productId: product.id, actualQuantity: 6,
+      note: 'جرد أول', idempotencyKey: 'count-payload-conflict',
+    })).rejects.toThrow('مفتاح الجرد مستخدم لطلب مختلف')
+    expect((await db.products.get(product.id))?.quantity).toBe(7)
+    expect(await db.stockCounts.count()).toBe(1)
+    expect((await db.stockCounts.get(count.id))?.actualQuantity).toBe(7)
+  })
+
+  it('يرفض إعادة استخدام مفتاح مرتجع البيع مع فاتورة أو طريقة رد مختلفة', async () => {
+    const { store, product } = await seedStore()
+    await openCash({ storeId: store.id, openingBalance: 2000, idempotencyKey: 'return-idempotency-opening' })
+    await createPurchase({
+      storeId: store.id,
+      lines: [{ productId: product.id, quantity: 4, unitCost: 100 }],
+      cashPaid: 400,
+      creditPaid: 0,
+      idempotencyKey: 'return-idempotency-purchase',
+    })
+    const sale = await createSale({
+      storeId: store.id,
+      lines: [{ productId: product.id, quantity: 2, unitPrice: 150 }],
+      cashPaid: 300,
+      creditPaid: 0,
+      idempotencyKey: 'return-idempotency-sale',
+    })
+    await createSaleReturn({
+      storeId: store.id, saleId: sale.id,
+      lines: [{ productId: product.id, quantity: 1 }],
+      refundMode: 'cash', idempotencyKey: 'return-payload-conflict',
+    })
+    await expect(createSaleReturn({
+      storeId: store.id, saleId: sale.id,
+      lines: [{ productId: product.id, quantity: 1 }],
+      refundMode: 'credit', idempotencyKey: 'return-payload-conflict',
+    })).rejects.toThrow('مفتاح مرتجع البيع مستخدم لطلب مختلف')
+    expect((await db.products.get(product.id))?.quantity).toBe(3)
+    expect(await db.saleReturns.count()).toBe(1)
+  })
+
+  it('يرفض إعادة استخدام مفتاح البيع مع بيانات مختلفة دون تكرار الأثر المالي أو المخزني', async () => {
+    const { store, product } = await seedStore()
+    await openCash({ storeId: store.id, openingBalance: 1000, idempotencyKey: 'sale-idempotency-opening' })
+    await createPurchase({
+      storeId: store.id,
+      lines: [{ productId: product.id, quantity: 5, unitCost: 100, lineTotal: 500 }],
+      cashPaid: 500,
+      creditPaid: 0,
+      idempotencyKey: 'sale-idempotency-stock',
+    })
+    const original = await createSale({
+      storeId: store.id,
+      lines: [{ productId: product.id, quantity: 1, unitPrice: 150 }],
+      cashPaid: 150,
+      creditPaid: 0,
+      idempotencyKey: 'sale-idempotency-conflict',
+    })
+
+    await expect(createSale({
+      storeId: store.id,
+      lines: [{ productId: product.id, quantity: 2, unitPrice: 150 }],
+      cashPaid: 300,
+      creditPaid: 0,
+      idempotencyKey: 'sale-idempotency-conflict',
+    })).rejects.toThrow('مفتاح البيع مستخدم لطلب مختلف')
+
+    expect(await db.sales.count()).toBe(1)
+    expect((await db.sales.toArray())[0].id).toBe(original.id)
+    expect((await db.products.get(product.id))?.quantity).toBe(4)
+    expect((await db.cashAccounts.where('storeId').equals(store.id).first())?.balance).toBe(650)
+  })
+
+  it('يرفض إعادة استخدام مفتاح الشراء مع بيانات مختلفة دون تكرار أثر المخزون', async () => {
+    const { store, product } = await seedStore()
+    await openCash({ storeId: store.id, openingBalance: 500, idempotencyKey: 'purchase-idempotency-opening' })
+    await createPurchase({
+      storeId: store.id,
+      lines: [{ productId: product.id, quantity: 2, unitCost: 100, lineTotal: 200 }],
+      cashPaid: 200,
+      creditPaid: 0,
+      idempotencyKey: 'purchase-idempotency-conflict',
+    })
+
+    await expect(createPurchase({
+      storeId: store.id,
+      lines: [{ productId: product.id, quantity: 3, unitCost: 100, lineTotal: 300 }],
+      cashPaid: 300,
+      creditPaid: 0,
+      idempotencyKey: 'purchase-idempotency-conflict',
+    })).rejects.toThrow('مفتاح الشراء مستخدم لطلب مختلف')
+
+    expect(await db.purchases.count()).toBe(1)
+    expect((await db.products.get(product.id))?.quantity).toBe(2)
+    expect((await db.products.get(product.id))?.stockValue).toBe(200)
+  })
+
+  it('يرفض إعادة استخدام مفتاح المصروف مع مبلغ أو وصف مختلف', async () => {
+    const { store } = await seedStore()
+    await openCash({ storeId: store.id, openingBalance: 1000, idempotencyKey: 'expense-idempotency-opening' })
+    const original = await createExpense({
+      storeId: store.id,
+      amount: 100,
+      category: 'نقل',
+      note: 'مشوار',
+      idempotencyKey: 'expense-idempotency-conflict',
+    })
+
+    await expect(createExpense({
+      storeId: store.id,
+      amount: 200,
+      category: 'نقل',
+      note: 'مشوار',
+      idempotencyKey: 'expense-idempotency-conflict',
+    })).rejects.toThrow('مفتاح المصروف مستخدم لطلب مختلف')
+
+    expect(await db.expenses.count()).toBe(1)
+    expect((await db.expenses.toArray())[0].id).toBe(original.id)
+    expect((await db.cashAccounts.where('storeId').equals(store.id).first())?.balance).toBe(900)
+  })
+
+  it('يرفض إعادة استخدام مفاتيح البيع والشراء والمصروف بتاريخ صريح مختلف', async () => {
+    const { store, product } = await seedStore()
+    await openCash({ storeId: store.id, openingBalance: 5000, idempotencyKey: 'date-replay-opening' })
+
+    await createPurchase({
+      storeId: store.id,
+      lines: [{ productId: product.id, quantity: 5, unitCost: 100 }],
+      cashPaid: 500,
+      creditPaid: 0,
+      idempotencyKey: 'date-replay-purchase',
+      dateKey: '2026-12-06',
+    })
+    await expect(createPurchase({
+      storeId: store.id,
+      lines: [{ productId: product.id, quantity: 5, unitCost: 100 }],
+      cashPaid: 500,
+      creditPaid: 0,
+      idempotencyKey: 'date-replay-purchase',
+      dateKey: '2026-12-07',
+    })).rejects.toThrow('مفتاح الشراء مستخدم لطلب مختلف')
+
+    await createSale({
+      storeId: store.id,
+      lines: [{ productId: product.id, quantity: 1, unitPrice: 150 }],
+      cashPaid: 150,
+      creditPaid: 0,
+      idempotencyKey: 'date-replay-sale',
+      dateKey: '2026-12-06',
+    })
+    await expect(createSale({
+      storeId: store.id,
+      lines: [{ productId: product.id, quantity: 1, unitPrice: 150 }],
+      cashPaid: 150,
+      creditPaid: 0,
+      idempotencyKey: 'date-replay-sale',
+      dateKey: '2026-12-07',
+    })).rejects.toThrow('مفتاح البيع مستخدم لطلب مختلف')
+
+    await createExpense({
+      storeId: store.id, amount: 50, category: 'نقل',
+      idempotencyKey: 'date-replay-expense', dateKey: '2026-12-06',
+    })
+    await expect(createExpense({
+      storeId: store.id, amount: 50, category: 'نقل',
+      idempotencyKey: 'date-replay-expense', dateKey: '2026-12-07',
+    })).rejects.toThrow('مفتاح المصروف مستخدم لطلب مختلف')
+
+    expect(await db.purchases.count()).toBe(1)
+    expect(await db.sales.count()).toBe(1)
+    expect(await db.expenses.count()).toBe(1)
+  })
+
+  it('يرفض اختلاف وحدة البيع أو الشراء عند إعادة استخدام المفتاح', async () => {
+    const { store, product } = await seedStore()
+    await openCash({ storeId: store.id, openingBalance: 3000, idempotencyKey: 'unit-replay-opening' })
+    await createPurchase({
+      storeId: store.id,
+      lines: [{ productId: product.id, quantity: 5, unitCost: 100 }],
+      cashPaid: 500, creditPaid: 0, idempotencyKey: 'unit-replay-stock',
+    })
+
+    await createPurchase({
+      storeId: store.id,
+      lines: [{ productId: product.id, quantity: 1, unit: 'carton', unitCost: 100 }],
+      cashPaid: 100, creditPaid: 0, idempotencyKey: 'unit-replay-purchase',
+    })
+    await expect(createPurchase({
+      storeId: store.id,
+      lines: [{ productId: product.id, quantity: 1, unitCost: 100 }],
+      cashPaid: 100, creditPaid: 0, idempotencyKey: 'unit-replay-purchase',
+    })).rejects.toThrow('مفتاح الشراء مستخدم لطلب مختلف')
+
+    await createSale({
+      storeId: store.id,
+      lines: [{ productId: product.id, quantity: 1, unit: 'carton', unitPrice: 150 }],
+      cashPaid: 150, creditPaid: 0, idempotencyKey: 'unit-replay-sale',
+    })
+    await expect(createSale({
+      storeId: store.id,
+      lines: [{ productId: product.id, quantity: 1, unitPrice: 150 }],
+      cashPaid: 150, creditPaid: 0, idempotencyKey: 'unit-replay-sale',
+    })).rejects.toThrow('مفتاح البيع مستخدم لطلب مختلف')
+
+    expect(await db.purchases.count()).toBe(2)
+    expect(await db.sales.count()).toBe(1)
+  })
+
+  it('يسجل السحب كنوع مستقل ويرفض إعادة استخدام مفتاحه لطلب مختلف', async () => {
+    const { store } = await seedStore()
+    await openCash({ storeId: store.id, openingBalance: 1000, idempotencyKey: 'withdrawal-idempotency-opening' })
+    await createWithdrawal({
+      storeId: store.id,
+      amount: 100,
+      note: 'سحب المالك',
+      idempotencyKey: 'withdrawal-idempotency-conflict',
+    })
+
+    await expect(createWithdrawal({
+      storeId: store.id,
+      amount: 200,
+      note: 'سحب المالك',
+      idempotencyKey: 'withdrawal-idempotency-conflict',
+    })).rejects.toThrow('مفتاح السحب مستخدم لطلب مختلف')
+
+    const operation = await db.operations.where('idempotencyKey').equals('withdrawal-idempotency-conflict').first()
+    expect(operation?.operation).toBe('withdrawal')
+    expect((await db.cashAccounts.where('storeId').equals(store.id).first())?.balance).toBe(900)
+    expect(await db.cashMovements.where('storeId').equals(store.id).filter((movement) => movement.type === 'withdrawal').count()).toBe(1)
+  })
+
   it('تطبق قبول الصندوق والمخزون والربح المطلوب', async () => {
     const { store, product, customer } = await seedStore()
     await openCash({
@@ -133,6 +446,105 @@ describe('معاملات المرحلة 2A', () => {
     expect(returnedSnapshot.cost).toBe(300)
     expect(returnedSnapshot.profit).toBe(100)
     expect(returnedSnapshot.cash).toBe(1250)
+  })
+
+  it('يحول شراء وبيع الوزن إلى جرامات مع حفظ سعر الكيلو ووحدة الفاتورة', async () => {
+    const { store } = await seedStore()
+    await openCash({ storeId: store.id, openingBalance: 5000, idempotencyKey: 'weight-opening-cash' })
+    const weightProduct: Product = {
+      id: 'weight-product',
+      storeId: store.id,
+      createdAt: now,
+      updatedAt: now,
+      name: 'بن',
+      quantity: 0,
+      unit: 'gram',
+      unitsPerCarton: 1,
+      stockValue: 0,
+      lastKnownCost: 0,
+      retailPrice: 1500,
+      wholesalePrice: 1300,
+      reorderLevel: 100,
+      archived: false,
+    }
+    await db.products.put(weightProduct)
+
+    const purchase = await createPurchase({
+      storeId: store.id,
+      lines: [{ productId: weightProduct.id, quantity: 2, unit: 'kilogram', unitCost: 1200, lineTotal: 2400 }],
+      cashPaid: 2400,
+      creditPaid: 0,
+      idempotencyKey: 'weight-purchase',
+    })
+    expect(purchase.lines[0]).toMatchObject({
+      quantity: 2000,
+      enteredQuantity: 2,
+      enteredUnit: 'kilogram',
+      unitCost: 1200,
+      lineTotal: 2400,
+    })
+    expect(await db.products.get(weightProduct.id)).toMatchObject({
+      quantity: 2000,
+      stockValue: 2400,
+      lastKnownCost: 1200,
+    })
+
+    const sale = await createSale({
+      storeId: store.id,
+      lines: [{ productId: weightProduct.id, quantity: 1, unit: 'half_kilogram', unitPrice: 700 }],
+      cashPaid: 700,
+      creditPaid: 0,
+      idempotencyKey: 'weight-half-kilo-sale',
+    })
+    expect(sale.lines[0]).toMatchObject({
+      quantity: 500,
+      enteredQuantity: 1,
+      enteredUnit: 'half_kilogram',
+      lineTotal: 700,
+      cost: 600,
+    })
+    expect(await db.products.get(weightProduct.id)).toMatchObject({
+      quantity: 1500,
+      stockValue: 1800,
+    })
+  })
+
+  it('يحول شراء وبيع الكرتون إلى قطع ويحتفظ بسعر الكرتون', async () => {
+    const { store, product } = await seedStore()
+    await openCash({ storeId: store.id, openingBalance: 5000, idempotencyKey: 'carton-opening-cash' })
+    const cartonProduct = { ...product, id: 'carton-product', unitsPerCarton: 12 }
+    await db.products.put(cartonProduct)
+
+    const purchase = await createPurchase({
+      storeId: store.id,
+      lines: [{ productId: cartonProduct.id, quantity: 2, unit: 'carton', unitCost: 1000, lineTotal: 2000 }],
+      cashPaid: 2000,
+      creditPaid: 0,
+      idempotencyKey: 'carton-purchase',
+    })
+    expect(purchase.lines[0]).toMatchObject({
+      quantity: 24,
+      enteredQuantity: 2,
+      enteredUnit: 'carton',
+      conversionFactorSnapshot: 12,
+      lineTotal: 2000,
+    })
+    const sale = await createSale({
+      storeId: store.id,
+      lines: [{ productId: cartonProduct.id, quantity: 1, unit: 'carton', unitPrice: 1500 }],
+      cashPaid: 1500,
+      creditPaid: 0,
+      idempotencyKey: 'carton-sale',
+    })
+    expect(sale.lines[0]).toMatchObject({
+      quantity: 12,
+      enteredQuantity: 1,
+      enteredUnit: 'carton',
+      conversionFactorSnapshot: 12,
+      lineTotal: 1500,
+      cost: 1000,
+    })
+    expect((await db.products.get(cartonProduct.id))?.quantity).toBe(12)
   })
 
   it('يمنع تنفيذ البيع مرتين بنفس مفتاح الحفظ', async () => {
@@ -251,4 +663,1354 @@ describe('معاملات المرحلة 2A', () => {
     })
     await expect(cancelSale(store.id, sale.id, 'cancel-with-return')).rejects.toThrow('لا يمكن إلغاء فاتورة لها مرتجعات')
   })
+
+  it('يرفض إلغاء بيع إذا أصبح الصنف تابعاً لمحل آخر دون تغيير الفاتورة', async () => {
+    const { store, product } = await seedStore()
+    await openCash({
+      storeId: store.id,
+      openingBalance: 500,
+      dateKey: '2026-12-06',
+      idempotencyKey: 'cancel-sale-cross-store-opening',
+    })
+    await createPurchase({
+      storeId: store.id,
+      lines: [{ productId: product.id, quantity: 2, unitCost: 100, lineTotal: 200 }],
+      cashPaid: 200,
+      creditPaid: 0,
+      idempotencyKey: 'cancel-sale-cross-store-purchase',
+    })
+    const sale = await createSale({
+      storeId: store.id,
+      lines: [{ productId: product.id, quantity: 1, unitPrice: 150 }],
+      cashPaid: 150,
+      creditPaid: 0,
+      idempotencyKey: 'cancel-sale-cross-store-sale',
+    })
+    const storedProduct = await db.products.get(product.id)
+    await db.products.put({ ...storedProduct!, storeId: 'another-store' })
+
+    await expect(cancelSale(store.id, sale.id, 'cancel-sale-cross-store'))
+      .rejects.toThrow('الصنف لا ينتمي لهذا المحل')
+
+    expect((await db.products.get(product.id))?.quantity).toBe(1)
+    expect((await db.sales.get(sale.id))?.status).toBe('confirmed')
+  })
+
+  it('يرفض رد المرتجع كرصيد عندما لا يغطي دين العميل كامل القيمة', async () => {
+    const { store, product, customer } = await seedStore()
+    await createPurchase({
+      storeId: store.id,
+      lines: [{ productId: product.id, quantity: 5, unitCost: 100, lineTotal: 500 }],
+      cashPaid: 0,
+      creditPaid: 500,
+      supplierId: 'supplier-1',
+      idempotencyKey: 'return-credit-stock',
+    })
+    const sale = await createSale({
+      storeId: store.id,
+      customerId: customer.id,
+      lines: [{ productId: product.id, quantity: 1, unitPrice: 150 }],
+      cashPaid: 100,
+      creditPaid: 50,
+      idempotencyKey: 'return-credit-mixed-sale',
+    })
+
+    await expect(createSaleReturn({
+      storeId: store.id,
+      saleId: sale.id,
+      lines: [{ productId: product.id, quantity: 1 }],
+      refundMode: 'credit',
+      idempotencyKey: 'return-credit-too-large',
+    })).rejects.toThrow('لا يمكن رد كامل المبلغ كرصيد')
+
+    expect((await db.products.get(product.id))?.quantity).toBe(4)
+    expect((await db.customers.get(customer.id))?.balance).toBe(50)
+    expect(await db.saleReturns.count()).toBe(0)
+  })
+
+  it('يرفض رد مبلغ كرصيد لعملية بيع نقدية غير مرتبطة بعميل', async () => {
+    const { store, product } = await seedStore()
+    await createPurchase({
+      storeId: store.id,
+      lines: [{ productId: product.id, quantity: 2, unitCost: 100, lineTotal: 200 }],
+      cashPaid: 0,
+      creditPaid: 200,
+      supplierId: 'supplier-1',
+      idempotencyKey: 'return-credit-no-customer-stock',
+    })
+    const sale = await createSale({
+      storeId: store.id,
+      lines: [{ productId: product.id, quantity: 1, unitPrice: 150 }],
+      cashPaid: 150,
+      creditPaid: 0,
+      idempotencyKey: 'return-credit-no-customer-sale',
+    })
+
+    await expect(createSaleReturn({
+      storeId: store.id,
+      saleId: sale.id,
+      lines: [{ productId: product.id, quantity: 1 }],
+      refundMode: 'credit',
+      idempotencyKey: 'return-credit-no-customer',
+    })).rejects.toThrow('لا يمكن رد المبلغ كرصيد دون ربط الفاتورة بعميل')
+
+    expect((await db.products.get(product.id))?.quantity).toBe(1)
+    expect(await db.saleReturns.count()).toBe(0)
+  })
+
+  it('يرفض مرتجع البيع إذا كان رصيد العميل أقل من الدين دون تغيير المخزون', async () => {
+    const { store, product, customer } = await seedStore()
+    await createPurchase({
+      storeId: store.id,
+      supplierId: 'supplier-1',
+      lines: [{ productId: product.id, quantity: 3, unitCost: 100, lineTotal: 300 }],
+      cashPaid: 0,
+      creditPaid: 300,
+      idempotencyKey: 'sale-return-customer-mismatch-stock',
+    })
+    const sale = await createSale({
+      storeId: store.id,
+      customerId: customer.id,
+      lines: [{ productId: product.id, quantity: 1, unitPrice: 150 }],
+      cashPaid: 0,
+      creditPaid: 150,
+      idempotencyKey: 'sale-return-customer-mismatch-sale',
+    })
+    await db.customers.put({ ...customer, balance: 0 })
+
+    await expect(createSaleReturn({
+      storeId: store.id,
+      saleId: sale.id,
+      lines: [{ productId: product.id, quantity: 1 }],
+      refundMode: 'cash',
+      idempotencyKey: 'sale-return-customer-mismatch',
+    })).rejects.toThrow('رصيد العميل لا يطابق الدين المسجل')
+
+    expect((await db.products.get(product.id))?.quantity).toBe(2)
+    expect((await db.debts.where('partyId').equals(customer.id).first())?.remainingAmount).toBe(150)
+    expect(await db.saleReturns.count()).toBe(0)
+  })
+
+  it('يرفض مرتجع الشراء إذا كان رصيد المورد أقل من الدين دون تغيير المخزون', async () => {
+    const { store, product, supplier } = await seedStore()
+    const purchase = await createPurchase({
+      storeId: store.id,
+      supplierId: supplier.id,
+      lines: [{ productId: product.id, quantity: 2, unitCost: 100, lineTotal: 200 }],
+      cashPaid: 0,
+      creditPaid: 200,
+      idempotencyKey: 'purchase-return-supplier-mismatch-purchase',
+    })
+    await db.suppliers.put({ ...supplier, balance: 0 })
+
+    await expect(createPurchaseReturn({
+      storeId: store.id,
+      purchaseId: purchase!.id,
+      lines: [{ productId: product.id, quantity: 1 }],
+      idempotencyKey: 'purchase-return-supplier-mismatch',
+    })).rejects.toThrow('رصيد المورد لا يطابق الدين المسجل')
+
+    expect((await db.products.get(product.id))?.quantity).toBe(2)
+    expect((await db.debts.where('partyId').equals(supplier.id).first())?.remainingAmount).toBe(200)
+    expect(await db.purchaseReturns.count()).toBe(0)
+  })
+
+  it('يرفض مرتجع البيع إذا أصبح الصنف تابعاً لمحل آخر', async () => {
+    const { store, product } = await seedStore()
+    await createPurchase({
+      storeId: store.id,
+      lines: [{ productId: product.id, quantity: 2, unitCost: 100, lineTotal: 200 }],
+      cashPaid: 0,
+      creditPaid: 200,
+      supplierId: 'supplier-1',
+      idempotencyKey: 'return-cross-store-stock',
+    })
+    const sale = await createSale({
+      storeId: store.id,
+      lines: [{ productId: product.id, quantity: 1, unitPrice: 150 }],
+      cashPaid: 150,
+      creditPaid: 0,
+      idempotencyKey: 'return-cross-store-sale',
+    })
+    const storedProduct = await db.products.get(product.id)
+    await db.products.put({ ...storedProduct!, storeId: 'another-store' })
+
+    await expect(createSaleReturn({
+      storeId: store.id,
+      saleId: sale.id,
+      lines: [{ productId: product.id, quantity: 1 }],
+      refundMode: 'cash',
+      idempotencyKey: 'return-cross-store',
+    })).rejects.toThrow('الصنف لا ينتمي لهذا المحل')
+
+    expect((await db.products.get(product.id))?.quantity).toBe(1)
+    expect(await db.saleReturns.count()).toBe(0)
+  })
+
+  it('يرفض تسديد دين العميل إذا كان رصيد الحساب أقل من الدين المسجل', async () => {
+    const { store, product, customer } = await seedStore()
+    await createPurchase({
+      storeId: store.id,
+      lines: [{ productId: product.id, quantity: 2, unitCost: 100, lineTotal: 200 }],
+      cashPaid: 0,
+      creditPaid: 200,
+      supplierId: 'supplier-1',
+      idempotencyKey: 'payment-balance-mismatch-purchase',
+    })
+    await createSale({
+      storeId: store.id,
+      customerId: customer.id,
+      lines: [{ productId: product.id, quantity: 1, unitPrice: 150 }],
+      cashPaid: 0,
+      creditPaid: 150,
+      idempotencyKey: 'payment-balance-mismatch-sale',
+    })
+    await db.customers.put({ ...customer, balance: 50 })
+
+    await expect(createPayment({
+      storeId: store.id,
+      partyType: 'customer',
+      partyId: customer.id,
+      amount: 100,
+      idempotencyKey: 'payment-balance-mismatch',
+    })).rejects.toThrow('رصيد الحساب لا يطابق إجمالي الدين المستحق')
+
+    expect((await db.customers.get(customer.id))?.balance).toBe(50)
+    expect((await db.debts.where('partyId').equals(customer.id).first())?.remainingAmount).toBe(150)
+    expect((await db.cashAccounts.where('storeId').equals(store.id).first())?.balance ?? 0).toBe(0)
+    expect((await db.cashMovements.toArray()).filter((item) => item.type === 'customer_payment')).toHaveLength(0)
+  })
+
+  it('يرفض تسديد دين المورد إذا كان رصيد الحساب أقل من الدين المسجل', async () => {
+    const { store, product, supplier } = await seedStore()
+    await openCash({
+      storeId: store.id,
+      openingBalance: 50,
+      idempotencyKey: 'supplier-balance-mismatch-opening',
+    })
+    await createPurchase({
+      storeId: store.id,
+      supplierId: supplier.id,
+      lines: [{ productId: product.id, quantity: 2, unitCost: 100, lineTotal: 200 }],
+      cashPaid: 50,
+      creditPaid: 150,
+      idempotencyKey: 'supplier-balance-mismatch-purchase',
+    })
+    await db.suppliers.put({ ...supplier, balance: 50 })
+
+    await expect(createPayment({
+      storeId: store.id,
+      partyType: 'supplier',
+      partyId: supplier.id,
+      amount: 100,
+      idempotencyKey: 'supplier-balance-mismatch-payment',
+      allowNegativeCash: true,
+    })).rejects.toThrow('رصيد الحساب لا يطابق إجمالي الدين المستحق')
+
+    expect((await db.suppliers.get(supplier.id))?.balance).toBe(50)
+    expect((await db.debts.where('partyId').equals(supplier.id).first())?.remainingAmount).toBe(150)
+    expect((await db.cashAccounts.where('storeId').equals(store.id).first())?.balance ?? 0).toBe(0)
+    expect((await db.cashMovements.toArray()).filter((item) => item.type === 'supplier_payment')).toHaveLength(0)
+  })
+
+  it('يرفض تحصيل مبلغ أكبر من الدين دون تغيير الأرصدة', async () => {
+    const { store, customer } = await seedStore()
+    await openCash({ storeId: store.id, openingBalance: 100, idempotencyKey: 'payment-opening' })
+    await createPurchase({
+      storeId: store.id,
+      supplierId: 'supplier-1',
+      lines: [{ productId: 'product-1', quantity: 1, unitCost: 100, lineTotal: 100 }],
+      cashPaid: 100,
+      creditPaid: 0,
+      idempotencyKey: 'payment-stock-purchase',
+    })
+    await createSale({
+      storeId: store.id,
+      customerId: customer.id,
+      lines: [{ productId: 'product-1', quantity: 1, unitPrice: 150 }],
+      cashPaid: 0,
+      creditPaid: 150,
+      idempotencyKey: 'payment-credit-sale',
+    })
+
+    await expect(createPayment({
+      storeId: store.id,
+      partyType: 'customer',
+      partyId: customer.id,
+      amount: 200,
+      idempotencyKey: 'payment-overpay',
+    })).rejects.toThrow('مبلغ التسديد أكبر من إجمالي الدين المستحق')
+
+    const unchangedCustomer = await db.customers.get(customer.id)
+    const unchangedDebt = await db.debts.where('partyId').equals(customer.id).first()
+    const unchangedCash = await db.cashAccounts.where('storeId').equals(store.id).first()
+    expect(unchangedCustomer?.balance).toBe(150)
+    expect(unchangedDebt?.remainingAmount).toBe(150)
+    expect(unchangedCash?.balance).toBe(0)
+    expect((await db.cashMovements.toArray()).filter((movement) => movement.type === 'customer_payment')).toHaveLength(0)
+  })
+
+  it('يرفض تسديد حساب تابع لمحل آخر', async () => {
+    const { store } = await seedStore()
+    const foreignStore: Store = {
+      id: 'store-foreign',
+      storeId: 'store-foreign',
+      createdAt: now,
+      updatedAt: now,
+      name: 'محل آخر',
+      activity: 'grocery',
+      role: 'owner',
+      preventNegativeStock: true,
+    }
+    await db.stores.put(foreignStore)
+    const foreignCustomer: Customer = {
+      id: 'customer-foreign',
+      storeId: foreignStore.id,
+      createdAt: now,
+      updatedAt: now,
+      name: 'عميل آخر',
+      creditLimit: 500,
+      balance: 100,
+    }
+    await db.customers.put(foreignCustomer)
+
+    await expect(createPayment({
+      storeId: store.id,
+      partyType: 'customer',
+      partyId: foreignCustomer.id,
+      amount: 50,
+      idempotencyKey: 'payment-cross-store',
+    })).rejects.toThrow('الحساب لا ينتمي لهذا المحل')
+  })
+
+
+  it('يرفض أسعار البيع ومبالغ الدفع غير الصحيحة قبل تسجيل العملية', async () => {
+    const { store } = await seedStore()
+    const invalidPrice = createSale({
+      storeId: store.id,
+      lines: [{ productId: 'product-1', quantity: 1, unitPrice: 10.5 }],
+      cashPaid: 0,
+      creditPaid: 0,
+      idempotencyKey: 'sale-fractional-price',
+    })
+    await expect(invalidPrice).rejects.toThrow('سعر البيع يجب أن يكون عدداً صحيحاً غير سالب')
+
+    const invalidPayment = createSale({
+      storeId: store.id,
+      lines: [{ productId: 'product-1', quantity: 1, unitPrice: 0 }],
+      cashPaid: 0.5,
+      creditPaid: 0,
+      idempotencyKey: 'sale-fractional-payment',
+    })
+    await expect(invalidPayment).rejects.toThrow('قيمة الدفع يجب أن تكون أعداداً صحيحة غير سالبة')
+    expect(await db.sales.count()).toBe(0)
+  })
+
+
+  it('يخصم مخزون الصنف مرة واحدة عند تكراره في عدة أسطر بيع', async () => {
+    const { store, product } = await seedStore()
+    await openCash({ storeId: store.id, openingBalance: 1000, idempotencyKey: 'duplicate-lines-opening' })
+    await createPurchase({
+      storeId: store.id,
+      lines: [{ productId: product.id, quantity: 10, unitCost: 100, lineTotal: 1000 }],
+      cashPaid: 1000,
+      creditPaid: 0,
+      idempotencyKey: 'duplicate-lines-purchase',
+    })
+
+    const sale = await createSale({
+      storeId: store.id,
+      lines: [
+        { productId: product.id, quantity: 2, unitPrice: 150 },
+        { productId: product.id, quantity: 3, unitPrice: 100 },
+      ],
+      discount: 50,
+      cashPaid: 550,
+      creditPaid: 0,
+      idempotencyKey: 'duplicate-lines-sale',
+    })
+
+    const finalProduct = await db.products.get(product.id)
+    expect(finalProduct?.quantity).toBe(5)
+    expect(finalProduct?.stockValue).toBe(500)
+    expect(sale.lines.map((line) => line.quantity)).toEqual([2, 3])
+    expect(sale.lines.map((line) => line.lineTotal)).toEqual([275, 275])
+    expect(sale.lines.reduce((sum, line) => sum + line.cost, 0)).toBe(500)
+  })
+
+
+  it('يرفض كميات ومبالغ شراء غير صحيحة قبل تعديل المخزون', async () => {
+    const { store, product } = await seedStore()
+    await expect(createPurchase({
+      storeId: store.id,
+      lines: [{ productId: product.id, quantity: 1.5, unitCost: 100, lineTotal: 150 }],
+      cashPaid: 150,
+      creditPaid: 0,
+      idempotencyKey: 'purchase-fractional-quantity',
+    })).rejects.toThrow('كمية الشراء يجب أن تكون عدداً صحيحاً موجباً')
+
+    await expect(createPurchase({
+      storeId: store.id,
+      lines: [{ productId: product.id, quantity: 1, unitCost: 100, lineTotal: 100 }],
+      cashPaid: 100.5,
+      creditPaid: 0,
+      idempotencyKey: 'purchase-fractional-cash',
+    })).rejects.toThrow('قيمة الدفع يجب أن تكون أعداداً صحيحة غير سالبة')
+
+    expect((await db.products.get(product.id))?.quantity).toBe(0)
+    expect(await db.purchases.count()).toBe(0)
+  })
+
+
+  it('يوزع مرتجعات البيع والشراء على كل أسطر الصنف المكرر دون فقد قيمة التقريب', async () => {
+    const { store, product } = await seedStore()
+    await openCash({ storeId: store.id, openingBalance: 2000, idempotencyKey: 'returns-opening' })
+
+    const purchase = await createPurchase({
+      storeId: store.id,
+      lines: [
+        { productId: product.id, quantity: 1, unitCost: 100, lineTotal: 100 },
+        { productId: product.id, quantity: 2, unitCost: 200, lineTotal: 400 },
+      ],
+      cashPaid: 500,
+      creditPaid: 0,
+      idempotencyKey: 'returns-purchase',
+    })
+
+    const purchaseReturnOne = await createPurchaseReturn({
+      storeId: store.id,
+      purchaseId: purchase.id,
+      lines: [{ productId: product.id, quantity: 1 }],
+      idempotencyKey: 'purchase-return-one',
+    })
+    const purchaseReturnTwo = await createPurchaseReturn({
+      storeId: store.id,
+      purchaseId: purchase.id,
+      lines: [{ productId: product.id, quantity: 2 }],
+      idempotencyKey: 'purchase-return-two',
+    })
+    expect(purchaseReturnOne.totalAmount + purchaseReturnTwo.totalAmount).toBe(500)
+    expect((await db.products.get(product.id))?.quantity).toBe(0)
+
+    await createPurchase({
+      storeId: store.id,
+      lines: [{ productId: product.id, quantity: 3, unitCost: 100, lineTotal: 300 }],
+      cashPaid: 300,
+      creditPaid: 0,
+      idempotencyKey: 'returns-restock',
+    })
+    const sale = await createSale({
+      storeId: store.id,
+      lines: [
+        { productId: product.id, quantity: 1, unitPrice: 100 },
+        { productId: product.id, quantity: 2, unitPrice: 200 },
+      ],
+      cashPaid: 500,
+      creditPaid: 0,
+      idempotencyKey: 'returns-sale',
+    })
+    const saleReturnOne = await createSaleReturn({
+      storeId: store.id,
+      saleId: sale.id,
+      lines: [{ productId: product.id, quantity: 1 }],
+      refundMode: 'cash',
+      idempotencyKey: 'sale-return-one',
+    })
+    const saleReturnTwo = await createSaleReturn({
+      storeId: store.id,
+      saleId: sale.id,
+      lines: [{ productId: product.id, quantity: 2 }],
+      refundMode: 'cash',
+      idempotencyKey: 'sale-return-two',
+    })
+    expect(saleReturnOne.totalAmount + saleReturnTwo.totalAmount).toBe(500)
+    expect(saleReturnOne.lines[0].cost + saleReturnTwo.lines[0].cost).toBe(300)
+    expect((await db.products.get(product.id))?.quantity).toBe(3)
+  })
+
+
+  it('يرفض مرتجع الشراء عند وجود قيمة مخزون غير صالحة دون تسجيل المرتجع', async () => {
+    const { store, product } = await seedStore()
+    await openCash({
+      storeId: store.id,
+      openingBalance: 500,
+      idempotencyKey: 'purchase-return-invalid-value-opening',
+    })
+    const purchase = await createPurchase({
+      storeId: store.id,
+      lines: [{ productId: product.id, quantity: 3, unitCost: 100, lineTotal: 300 }],
+      cashPaid: 300,
+      creditPaid: 0,
+      idempotencyKey: 'purchase-return-invalid-value-purchase',
+    })
+    await db.products.put({ ...((await db.products.get(product.id))!), stockValue: -1 })
+
+    await expect(createPurchaseReturn({
+      storeId: store.id,
+      purchaseId: purchase.id,
+      lines: [{ productId: product.id, quantity: 1 }],
+      idempotencyKey: 'purchase-return-invalid-value',
+    })).rejects.toThrow('قيمة أو كمية المخزون غير صالحة')
+
+    expect((await db.products.get(product.id))?.quantity).toBe(3)
+    expect((await db.products.get(product.id))?.stockValue).toBe(-1)
+    expect(await db.purchaseReturns.count()).toBe(0)
+  })
+
+  it('يسوي الجرد زيادةً ونقصاً مع حفظ قيمة المخزون ومنع التكرار', async () => {
+    const { store, product } = await seedStore()
+    await createPurchase({
+      storeId: store.id,
+      lines: [{ productId: product.id, quantity: 5, unitCost: 100, lineTotal: 500 }],
+      cashPaid: 0,
+      creditPaid: 500,
+      supplierId: 'supplier-1',
+      idempotencyKey: 'count-opening-purchase',
+    })
+
+    const increased = await recordStockCount({
+      storeId: store.id,
+      productId: product.id,
+      actualQuantity: 8,
+      note: 'زيادة بعد العد',
+      idempotencyKey: 'count-increase',
+    })
+    expect(increased).toMatchObject({ systemQuantity: 5, actualQuantity: 8, difference: 3 })
+    expect(await db.products.get(product.id)).toMatchObject({ quantity: 8, stockValue: 800 })
+
+    const retried = await recordStockCount({
+      storeId: store.id,
+      productId: product.id,
+      actualQuantity: 8,
+      note: 'زيادة بعد العد',
+      idempotencyKey: 'count-increase',
+    })
+    expect(retried.id).toBe(increased.id)
+    expect(await db.stockCounts.count()).toBe(1)
+
+    const decreased = await recordStockCount({
+      storeId: store.id,
+      productId: product.id,
+      actualQuantity: 6,
+      note: 'نقص بعد العد',
+      idempotencyKey: 'count-decrease',
+    })
+    expect(decreased).toMatchObject({ systemQuantity: 8, actualQuantity: 6, difference: -2 })
+    expect(await db.products.get(product.id)).toMatchObject({ quantity: 6, stockValue: 600 })
+    expect(await db.stockMovements.where('type').equals('count').count()).toBe(2)
+  })
+
+  it('يعالج الجرد من رصيد مخزون سالب ويقيّم الكمية الموجودة فعلياً فقط', async () => {
+    const { store, product } = await seedStore()
+    await db.products.put({
+      ...product,
+      quantity: -2,
+      stockValue: 0,
+      lastKnownCost: 100,
+    })
+
+    const count = await recordStockCount({
+      storeId: store.id,
+      productId: product.id,
+      actualQuantity: 3,
+      idempotencyKey: 'count-from-negative-stock',
+    })
+
+    expect(count).toMatchObject({ systemQuantity: -2, actualQuantity: 3, difference: 5 })
+    expect(await db.products.get(product.id)).toMatchObject({
+      quantity: 3,
+      stockValue: 300,
+    })
+  })
+
+  it('يسجل تلف الوزن من المخزون المعروف دون حساب تكلفة صفر جرام', async () => {
+    const { store } = await seedStore()
+    const weightProduct: Product = {
+      id: 'weight-damage-product',
+      storeId: store.id,
+      createdAt: now,
+      updatedAt: now,
+      name: 'بن',
+      quantity: 0,
+      unit: 'gram',
+      unitsPerCarton: 1,
+      stockValue: 0,
+      lastKnownCost: 0,
+      retailPrice: 1500,
+      wholesalePrice: 1300,
+      reorderLevel: 100,
+      archived: false,
+    }
+    await db.products.put(weightProduct)
+    await createPurchase({
+      storeId: store.id,
+      lines: [{ productId: weightProduct.id, quantity: 2, unit: 'kilogram', unitCost: 1200, lineTotal: 2400 }],
+      cashPaid: 0,
+      creditPaid: 2400,
+      supplierId: 'supplier-1',
+      idempotencyKey: 'weight-damage-purchase',
+    })
+
+    const damage = await recordDamage({
+      storeId: store.id,
+      productId: weightProduct.id,
+      quantity: 500,
+      idempotencyKey: 'weight-damage-known-stock',
+    })
+
+    expect(damage.cost).toBe(600)
+    expect(await db.products.get(weightProduct.id)).toMatchObject({
+      quantity: 1500,
+      stockValue: 1800,
+    })
+  })
+
+  it('يرفض تسجيل تلف يتجاوز المخزون عندما يكون منع المخزون السالب مفعلاً', async () => {
+    const { store, product } = await seedStore()
+    await createPurchase({
+      storeId: store.id,
+      lines: [{ productId: product.id, quantity: 5, unitCost: 100, lineTotal: 500 }],
+      cashPaid: 0,
+      creditPaid: 500,
+      supplierId: 'supplier-1',
+      idempotencyKey: 'damage-stock-purchase',
+    })
+
+    await expect(recordDamage({
+      storeId: store.id,
+      productId: product.id,
+      quantity: 6,
+      idempotencyKey: 'damage-over-stock',
+    })).rejects.toThrow('كمية التلف تتجاوز المخزون المتاح')
+
+    expect((await db.products.get(product.id))?.quantity).toBe(5)
+    expect(await db.damages.count()).toBe(0)
+    expect(await db.stockMovements.where('type').equals('damage').count()).toBe(0)
+  })
+
+  it('يسجل تكلفة التلف على المخزون المتاح ثم تكلفة آخر شراء للكمية الزائدة عند السماح بالسالب', async () => {
+    const { store, product } = await seedStore()
+    await createPurchase({
+      storeId: store.id,
+      lines: [{ productId: product.id, quantity: 5, unitCost: 100, lineTotal: 500 }],
+      cashPaid: 0,
+      creditPaid: 500,
+      supplierId: 'supplier-1',
+      idempotencyKey: 'damage-negative-stock-purchase',
+    })
+    await db.stores.put({ ...store, preventNegativeStock: false })
+
+    const damage = await recordDamage({
+      storeId: store.id,
+      productId: product.id,
+      quantity: 7,
+      idempotencyKey: 'damage-negative-stock',
+    })
+
+    expect(damage.cost).toBe(700)
+    expect((await db.products.get(product.id))?.quantity).toBe(-2)
+    expect((await db.products.get(product.id))?.stockValue).toBe(0)
+  })
+
+
+  it('يرفض ربط فاتورة شراء بمورد تابع لمحل آخر قبل تعديل المخزون', async () => {
+    const { store, product, supplier } = await seedStore()
+    await db.suppliers.put({ ...supplier, id: 'foreign-supplier', storeId: 'another-store' })
+
+    await expect(createPurchase({
+      storeId: store.id,
+      supplierId: 'foreign-supplier',
+      lines: [{ productId: product.id, quantity: 2, unitCost: 100, lineTotal: 200 }],
+      cashPaid: 200,
+      creditPaid: 0,
+      idempotencyKey: 'purchase-cross-store-supplier',
+    })).rejects.toThrow('المورد لا ينتمي لهذا المحل')
+
+    expect((await db.products.get(product.id))?.quantity).toBe(0)
+    expect(await db.purchases.count()).toBe(0)
+  })
+
+
+  it('يلغي الشراء باستخدام قيمة المخزون الدفترية الحالية لا تكلفة الفاتورة التاريخية', async () => {
+    const { store, product } = await seedStore()
+    const purchase = await createPurchase({
+      storeId: store.id,
+      lines: [{ productId: product.id, quantity: 5, unitCost: 100, lineTotal: 500 }],
+      cashPaid: 0,
+      creditPaid: 500,
+      supplierId: 'supplier-1',
+      idempotencyKey: 'cancel-purchase-valuation',
+    })
+    await db.products.put({ ...((await db.products.get(product.id))!), quantity: 5, stockValue: 300 })
+
+    await cancelPurchase(store.id, purchase.id, 'cancel-purchase-unsafe')
+
+    expect(await db.products.get(product.id)).toMatchObject({ quantity: 0, stockValue: 0 })
+    expect((await db.purchases.get(purchase.id))?.status).toBe('cancelled')
+    const movement = await db.stockMovements.where('referenceId').equals(purchase.id).filter((item) => item.type === 'purchase_cancel').first()
+    expect(movement).toMatchObject({ quantityChange: -5, costImpact: -300 })
+  })
+
+
+  it('يرفض إلغاء شراء إذا كان رصيد المورد أقل من الدين دون تغيير المخزون', async () => {
+    const { store, product, supplier } = await seedStore()
+    const purchase = await createPurchase({
+      storeId: store.id,
+      supplierId: supplier.id,
+      lines: [{ productId: product.id, quantity: 5, unitCost: 100, lineTotal: 500 }],
+      cashPaid: 0,
+      creditPaid: 500,
+      idempotencyKey: 'purchase-supplier-balance-mismatch-fixture',
+    })
+    await db.suppliers.put({ ...supplier, balance: 100 })
+
+    await expect(cancelPurchase(store.id, purchase.id, 'cancel-purchase-supplier-balance-mismatch-cancel'))
+      .rejects.toThrow('رصيد المورد أو دين الفاتورة لا يطابق')
+
+    expect((await db.products.get(product.id))?.quantity).toBe(5)
+    expect((await db.products.get(product.id))?.stockValue).toBe(500)
+    expect((await db.purchases.get(purchase.id))?.status).toBe('confirmed')
+    expect((await db.suppliers.get(supplier.id))?.balance).toBe(100)
+    expect((await db.debts.where('partyId').equals(supplier.id).first())?.remainingAmount).toBe(500)
+  })
+
+  it('يمنع إعادة تعيين رصيد الصندوق الافتتاحي بمفتاح جديد', async () => {
+    const { store } = await seedStore()
+    await openCash({
+      storeId: store.id,
+      openingBalance: 750,
+      idempotencyKey: 'cash-opening-once',
+    })
+
+    await expect(openCash({
+      storeId: store.id,
+      openingBalance: 5000,
+      idempotencyKey: 'cash-opening-again',
+    })).rejects.toThrow('تم تسجيل حركة في الصندوق مسبقاً')
+
+    await expect(openCash({
+      storeId: store.id,
+      openingBalance: -1,
+      idempotencyKey: 'cash-opening-negative',
+    })).rejects.toThrow('الرصيد الافتتاحي يجب أن يكون عدداً صحيحاً غير سالب')
+
+    const cash = await db.cashAccounts.where('storeId').equals(store.id).first()
+    expect(cash?.balance).toBe(750)
+    expect(await db.cashMovements.where('storeId').equals(store.id).count()).toBe(1)
+  })
+
+  it('يرفض تجاوز الحد الحسابي لرصيد الصندوق والعميل في البيع دون حفظ العملية', async () => {
+    const { store, product, customer } = await seedStore()
+    await openCash({
+      storeId: store.id,
+      openingBalance: Number.MAX_SAFE_INTEGER,
+      idempotencyKey: 'overflow-sale-cash-opening',
+    })
+    await db.products.put({ ...product, quantity: 1, stockValue: 100 })
+
+    await expect(createSale({
+      storeId: store.id,
+      lines: [{ productId: product.id, quantity: 1, unitPrice: 1 }],
+      cashPaid: 1,
+      creditPaid: 0,
+      idempotencyKey: 'overflow-sale-cash',
+    })).rejects.toThrow('رصيد الصندوق يتجاوز الحد الحسابي الآمن')
+
+    const cash = await db.cashAccounts.where('storeId').equals(store.id).first()
+    expect(cash?.balance).toBe(Number.MAX_SAFE_INTEGER)
+    expect((await db.products.get(product.id))?.quantity).toBe(1)
+    expect(await db.sales.count()).toBe(0)
+
+    await db.cashAccounts.put({ ...cash!, balance: 0 })
+    await db.customers.put({ ...customer, balance: Number.MAX_SAFE_INTEGER, creditLimit: 0 })
+
+    await expect(createSale({
+      storeId: store.id,
+      customerId: customer.id,
+      lines: [{ productId: product.id, quantity: 1, unitPrice: 1 }],
+      cashPaid: 0,
+      creditPaid: 1,
+      idempotencyKey: 'overflow-sale-customer',
+    })).rejects.toThrow('رصيد العميل يتجاوز الحد الحسابي الآمن')
+
+    expect((await db.customers.get(customer.id))?.balance).toBe(Number.MAX_SAFE_INTEGER)
+    expect((await db.products.get(product.id))?.quantity).toBe(1)
+    expect(await db.sales.count()).toBe(0)
+    expect(await db.debts.count()).toBe(0)
+  })
+
+  it('يرفض تجاوز الحد الحسابي لرصيد المورد عند تسجيل شراء آجل', async () => {
+    const { store, product, supplier } = await seedStore()
+    await db.suppliers.put({ ...supplier, balance: Number.MAX_SAFE_INTEGER })
+
+    await expect(createPurchase({
+      storeId: store.id,
+      supplierId: supplier.id,
+      lines: [{ productId: product.id, quantity: 1, unitCost: 1, lineTotal: 1 }],
+      cashPaid: 0,
+      creditPaid: 1,
+      idempotencyKey: 'overflow-purchase-supplier',
+    })).rejects.toThrow('رصيد المورد يتجاوز الحد الحسابي الآمن')
+
+    expect((await db.suppliers.get(supplier.id))?.balance).toBe(Number.MAX_SAFE_INTEGER)
+    expect((await db.products.get(product.id))?.quantity).toBe(0)
+    expect((await db.products.get(product.id))?.stockValue).toBe(0)
+    expect(await db.purchases.count()).toBe(0)
+    expect(await db.debts.count()).toBe(0)
+  })
+
+  it('يرفض تسجيل المصروف إذا كان رصيد الصندوق تالفاً', async () => {
+    const { store } = await seedStore()
+    await openCash({ storeId: store.id, openingBalance: 100, idempotencyKey: 'invalid-expense-cash-opening' })
+    const cash = await db.cashAccounts.where('storeId').equals(store.id).first()
+    await db.cashAccounts.put({ ...cash!, balance: Number.NaN })
+
+    await expect(createExpense({
+      storeId: store.id,
+      amount: 10,
+      category: 'اختبار',
+      idempotencyKey: 'invalid-expense-cash',
+      allowNegativeCash: true,
+    })).rejects.toThrow('رصيد الصندوق غير صالح')
+
+    expect(Number.isNaN((await db.cashAccounts.get(cash!.id))?.balance)).toBe(true)
+    expect(await db.expenses.count()).toBe(0)
+    expect((await db.cashMovements.toArray()).filter((movement) => movement.type === 'expense')).toHaveLength(0)
+  })
+
+  it('يحفظ إيصال التسديد وتوزيعه على أقدم الديون دون تكرار', async () => {
+    const { store, product, customer } = await seedStore()
+    await db.products.put({ ...product, quantity: 10, stockValue: 1000 })
+
+    await createSale({
+      storeId: store.id,
+      customerId: customer.id,
+      lines: [{ productId: product.id, quantity: 1, unitPrice: 100 }],
+      cashPaid: 0,
+      creditPaid: 100,
+      idempotencyKey: 'payment-allocation-sale-1',
+      dateKey: '2026-12-01',
+    })
+    await createSale({
+      storeId: store.id,
+      customerId: customer.id,
+      lines: [{ productId: product.id, quantity: 2, unitPrice: 100 }],
+      cashPaid: 0,
+      creditPaid: 200,
+      idempotencyKey: 'payment-allocation-sale-2',
+      dateKey: '2026-12-02',
+    })
+
+    const input = {
+      storeId: store.id,
+      partyType: 'customer' as const,
+      partyId: customer.id,
+      amount: 250,
+      channel: 'جيب',
+      idempotencyKey: 'payment-allocation-1',
+      dateKey: '2026-12-03',
+    }
+    const payment = await createPayment(input)
+    const allocations = (await db.paymentAllocations.where('paymentId').equals(payment.id).toArray()).sort((a, b) => a.allocationOrder - b.allocationOrder)
+    expect(allocations.map((item) => item.amount)).toEqual([100, 150])
+    expect(allocations.reduce((sum, item) => sum + item.amount, 0)).toBe(payment.amount)
+    expect(payment).toMatchObject({ amount: 250, partyType: 'customer', partyId: customer.id, channel: 'جيب' })
+    expect((await db.customers.get(customer.id))?.balance).toBe(50)
+    expect((await db.cashAccounts.where('storeId').equals(store.id).first())?.balance).toBe(250)
+    expect((await db.cashMovements.where('referenceId').equals(payment.id).first())?.type).toBe('customer_payment')
+
+    const repeated = await createPayment(input)
+    expect(repeated.id).toBe(payment.id)
+    expect(await db.payments.where('storeId').equals(store.id).count()).toBe(1)
+    expect(await db.paymentAllocations.where('paymentId').equals(payment.id).count()).toBe(2)
+  })
+
+
+  it('يحوّل شراء الكراتين إلى وحدات مخزون صحيحة ويحافظ على قيمة التكلفة', async () => {
+    const { store, product } = await seedStore()
+    await db.products.put({ ...product, unitsPerCarton: 12 })
+    await openCash({ storeId: store.id, openingBalance: 5000, idempotencyKey: 'carton-purchase-opening' })
+
+    const purchase = await createPurchase({
+      storeId: store.id,
+      lines: [{ productId: product.id, quantity: 2, unit: 'carton', unitCost: 1200 }],
+      cashPaid: 2400,
+      creditPaid: 0,
+      idempotencyKey: 'carton-purchase-stock',
+    })
+
+    const savedProduct = await db.products.get(product.id)
+    expect(purchase.lines[0]).toMatchObject({
+      enteredQuantity: 2,
+      enteredUnit: 'carton',
+      quantity: 24,
+      conversionFactorSnapshot: 12,
+      lineTotal: 2400,
+    })
+    expect(savedProduct).toMatchObject({ quantity: 24, stockValue: 2400, lastKnownCost: 100 })
+    expect((await db.cashAccounts.where('storeId').equals(store.id).first())?.balance).toBe(2600)
+    expect((await db.stockMovements.where('referenceId').equals(purchase.id).first())?.quantityChange).toBe(24)
+  })
+
+  it('يسجل شراء الوزن بالكيلو في مخزون الجرام دون خلط تكلفة الوحدة', async () => {
+    const { store, product } = await seedStore()
+    await db.products.put({ ...product, unit: 'gram', quantity: 0, stockValue: 0, lastKnownCost: 0 })
+    await openCash({ storeId: store.id, openingBalance: 12000, idempotencyKey: 'weight-purchase-opening' })
+
+    const purchase = await createPurchase({
+      storeId: store.id,
+      lines: [{ productId: product.id, quantity: 2, unit: 'kilogram', unitCost: 5000 }],
+      cashPaid: 10000,
+      creditPaid: 0,
+      idempotencyKey: 'weight-purchase-stock',
+    })
+
+    const savedProduct = await db.products.get(product.id)
+    expect(purchase.lines[0]).toMatchObject({
+      enteredQuantity: 2,
+      enteredUnit: 'kilogram',
+      quantity: 2000,
+      lineTotal: 10000,
+    })
+    expect(savedProduct).toMatchObject({ quantity: 2000, stockValue: 10000, lastKnownCost: 5000 })
+    expect((await db.cashAccounts.where('storeId').equals(store.id).first())?.balance).toBe(2000)
+  })
+
+
+  it('يربط البيع الآجل والتحصيل الجزئي والمصروف في رصيد مالي واحد متطابق', async () => {
+    const { store, product, customer } = await seedStore()
+    await openCash({ storeId: store.id, openingBalance: 500, idempotencyKey: 'financial-flow-opening' })
+    await createPurchase({
+      storeId: store.id,
+      lines: [{ productId: product.id, quantity: 2, unitCost: 100, lineTotal: 200 }],
+      cashPaid: 200,
+      creditPaid: 0,
+      idempotencyKey: 'financial-flow-purchase',
+    })
+    await createSale({
+      storeId: store.id,
+      customerId: customer.id,
+      lines: [{ productId: product.id, quantity: 2, unitPrice: 150 }],
+      cashPaid: 100,
+      creditPaid: 200,
+      idempotencyKey: 'financial-flow-sale',
+    })
+    await createPayment({
+      storeId: store.id,
+      partyType: 'customer',
+      partyId: customer.id,
+      amount: 75,
+      idempotencyKey: 'financial-flow-payment',
+    })
+    await createExpense({
+      storeId: store.id,
+      amount: 25,
+      category: 'نقل',
+      idempotencyKey: 'financial-flow-expense',
+    })
+
+    const snapshot = await getStoreProfitSnapshot(store.id)
+    expect(snapshot).toMatchObject({
+      sales: 300,
+      cost: 200,
+      expense: 25,
+      profit: 75,
+      cash: 450,
+      customerDebt: 125,
+    })
+    expect((await db.customers.get(customer.id))?.balance).toBe(125)
+    expect((await db.debts.where('partyId').equals(customer.id).first())?.remainingAmount).toBe(125)
+    expect((await db.cashMovements.where('storeId').equals(store.id).toArray())
+      .filter((movement) => movement.type !== 'opening')
+      .reduce((sum, movement) => sum + (movement.direction === 'in' ? movement.amount : -movement.amount), 0)).toBe(-50)
+  })
+
+  it('يحافظ على تكلفة المخزون المرجحة عند الشراء بأسعار مختلفة والبيع الجزئي', async () => {
+    const { store, product } = await seedStore()
+    await openCash({ storeId: store.id, openingBalance: 10000, idempotencyKey: 'weighted-stock-opening' })
+    await createPurchase({
+      storeId: store.id,
+      lines: [{ productId: product.id, quantity: 10, unitCost: 100, lineTotal: 1000 }],
+      cashPaid: 1000,
+      creditPaid: 0,
+      idempotencyKey: 'weighted-stock-purchase-one',
+    })
+    await createPurchase({
+      storeId: store.id,
+      lines: [{ productId: product.id, quantity: 10, unitCost: 200, lineTotal: 2000 }],
+      cashPaid: 2000,
+      creditPaid: 0,
+      idempotencyKey: 'weighted-stock-purchase-two',
+    })
+
+    const sale = await createSale({
+      storeId: store.id,
+      lines: [{ productId: product.id, quantity: 5, unitPrice: 250 }],
+      cashPaid: 1250,
+      creditPaid: 0,
+      idempotencyKey: 'weighted-stock-sale-partial',
+    })
+    const afterPartialSale = await db.products.get(product.id)
+    expect(sale.lines[0].cost).toBe(750)
+    expect(afterPartialSale).toMatchObject({ quantity: 15, stockValue: 2250 })
+
+    const finalSale = await createSale({
+      storeId: store.id,
+      lines: [{ productId: product.id, quantity: 15, unitPrice: 250 }],
+      cashPaid: 3750,
+      creditPaid: 0,
+      idempotencyKey: 'weighted-stock-sale-final',
+    })
+    expect(finalSale.lines[0].cost).toBe(2250)
+    expect(await db.products.get(product.id)).toMatchObject({ quantity: 0, stockValue: 0 })
+    const movements = await db.stockMovements.where('productId').equals(product.id).toArray()
+    expect(movements.reduce((sum, movement) => sum + movement.quantityChange, 0)).toBe(0)
+    expect(movements.reduce((sum, movement) => sum + movement.costImpact, 0)).toBe(0)
+  })
+
+
+  it('لا يعتبر تكلفة الصنف معلومة إذا كان المخزون بلا قيمة تكلفة أو تكلفة مرجعية', async () => {
+    const { store, product } = await seedStore()
+    await db.products.put({ ...product, quantity: 2, stockValue: 0, lastKnownCost: 0 })
+    const sale = await createSale({
+      storeId: store.id,
+      lines: [{ productId: product.id, quantity: 1, unitPrice: 100 }],
+      cashPaid: 100,
+      creditPaid: 0,
+      idempotencyKey: 'unknown-zero-cost-sale',
+    })
+    expect(sale.lines[0]).toMatchObject({ cost: 0, costKnown: false })
+  })
+
+
+  it('يرفض بيع صنف بكمية أو قيمة مخزون غير متسقة دون تعديل السجلات', async () => {
+    const { store, product } = await seedStore()
+    await db.products.put({ ...product, quantity: 0, stockValue: 50 })
+    await expect(createSale({
+      storeId: store.id,
+      lines: [{ productId: product.id, quantity: 1, unitPrice: 100 }],
+      cashPaid: 100,
+      creditPaid: 0,
+      idempotencyKey: 'sale-inconsistent-stock-value',
+    })).rejects.toThrow('بيانات مخزون الصنف غير صالحة للبيع')
+    expect(await db.sales.count()).toBe(0)
+    expect((await db.products.get(product.id))?.stockValue).toBe(50)
+  })
+
+  it('يرفض إدخال شراء فوق رصيد مخزون غير متسق دون تغيير الكمية', async () => {
+    const { store, product } = await seedStore()
+    await db.products.put({ ...product, quantity: -2, stockValue: 100 })
+    await expect(createPurchase({
+      storeId: store.id,
+      lines: [{ productId: product.id, quantity: 1, unitCost: 100, lineTotal: 100 }],
+      cashPaid: 100,
+      creditPaid: 0,
+      idempotencyKey: 'purchase-inconsistent-stock-value',
+    })).rejects.toThrow('رصيد مخزون الصنف غير صالح')
+    expect(await db.purchases.count()).toBe(0)
+    expect((await db.products.get(product.id))?.quantity).toBe(-2)
+  })
+
+
+  it('يحسب تكلفة البيع من التكلفة المرجعية عندما تكون قيمة المخزون صفرية', async () => {
+    const { store, product } = await seedStore()
+    await db.products.put({ ...product, quantity: 3, stockValue: 0, lastKnownCost: 80 })
+
+    const sale = await createSale({
+      storeId: store.id,
+      lines: [{ productId: product.id, quantity: 2, unitPrice: 120 }],
+      cashPaid: 240,
+      creditPaid: 0,
+      idempotencyKey: 'sale-reference-cost-fallback',
+    })
+
+    expect(sale.lines[0]).toMatchObject({ cost: 160, costKnown: true })
+    const movement = await db.stockMovements.where('referenceId').equals(sale.id).first()
+    expect(movement).toMatchObject({ quantityChange: -2, costImpact: -160 })
+    expect(await db.products.get(product.id)).toMatchObject({ quantity: 1, stockValue: 0 })
+  })
+
+  it('يحسب خسارة التلف من التكلفة المرجعية عند غياب قيمة المخزون', async () => {
+    const { store, product } = await seedStore()
+    await db.products.put({ ...product, quantity: 3, stockValue: 0, lastKnownCost: 80 })
+
+    const damage = await recordDamage({
+      storeId: store.id,
+      productId: product.id,
+      quantity: 2,
+      idempotencyKey: 'damage-reference-cost-fallback',
+    })
+
+    expect(damage.cost).toBe(160)
+    const movement = await db.stockMovements.where('referenceId').equals(damage.id).first()
+    expect(movement).toMatchObject({ quantityChange: -2, costImpact: -160 })
+    expect(await db.products.get(product.id)).toMatchObject({ quantity: 1, stockValue: 0 })
+  })
+
+
+  it('يرفض طريقة رد غير معروفة قبل إنشاء مرتجع البيع أو تعديل المخزون', async () => {
+    const { store, product } = await seedStore()
+    await openCash({ storeId: store.id, openingBalance: 1000, idempotencyKey: 'return-invalid-mode-opening' })
+    await createPurchase({
+      storeId: store.id,
+      lines: [{ productId: product.id, quantity: 2, unitCost: 100 }],
+      cashPaid: 200,
+      creditPaid: 0,
+      idempotencyKey: 'return-invalid-mode-purchase',
+    })
+    const sale = await createSale({
+      storeId: store.id,
+      lines: [{ productId: product.id, quantity: 1, unitPrice: 150 }],
+      cashPaid: 150,
+      creditPaid: 0,
+      idempotencyKey: 'return-invalid-mode-sale',
+    })
+
+    await expect(createSaleReturn({
+      storeId: store.id,
+      saleId: sale.id,
+      lines: [{ productId: product.id, quantity: 1 }],
+      refundMode: 'unknown' as never,
+      idempotencyKey: 'return-invalid-mode',
+    })).rejects.toThrow('طريقة رد مبلغ المرتجع غير صالحة')
+
+    expect((await db.products.get(product.id))?.quantity).toBe(1)
+    expect(await db.saleReturns.count()).toBe(0)
+    expect(await db.stockMovements.where('type').equals('sale_return').count()).toBe(0)
+  })
+
+  it('يرفض مرتجع البيع إذا كانت قيمة المخزون الحالية سالبة دون أي تعديل جزئي', async () => {
+    const { store, product } = await seedStore()
+    await openCash({ storeId: store.id, openingBalance: 1000, idempotencyKey: 'return-invalid-stock-opening' })
+    await createPurchase({
+      storeId: store.id,
+      lines: [{ productId: product.id, quantity: 2, unitCost: 100 }],
+      cashPaid: 200,
+      creditPaid: 0,
+      idempotencyKey: 'return-invalid-stock-purchase',
+    })
+    const sale = await createSale({
+      storeId: store.id,
+      lines: [{ productId: product.id, quantity: 1, unitPrice: 150 }],
+      cashPaid: 150,
+      creditPaid: 0,
+      idempotencyKey: 'return-invalid-stock-sale',
+    })
+    await db.products.put({ ...((await db.products.get(product.id))!), stockValue: -1 })
+
+    await expect(createSaleReturn({
+      storeId: store.id,
+      saleId: sale.id,
+      lines: [{ productId: product.id, quantity: 1 }],
+      refundMode: 'cash',
+      idempotencyKey: 'return-invalid-stock',
+    })).rejects.toThrow('قيمة أو كمية المخزون غير صالحة لتنفيذ مرتجع البيع')
+
+    expect((await db.products.get(product.id))?.quantity).toBe(1)
+    expect((await db.products.get(product.id))?.stockValue).toBe(-1)
+    expect(await db.saleReturns.count()).toBe(0)
+    expect(await db.stockMovements.where('type').equals('sale_return').count()).toBe(0)
+  })
+
+
+  it('يحافظ على وحدات الوزن عبر الشراء والمرتجع والبيع ومرتجع البيع', async () => {
+    const { store } = await seedStore()
+    await openCash({ storeId: store.id, openingBalance: 5000, idempotencyKey: 'weighted-roundtrip-opening' })
+    const weighted: Product = {
+      id: 'weighted-roundtrip',
+      storeId: store.id,
+      createdAt: now,
+      updatedAt: now,
+      name: 'بن',
+      quantity: 0,
+      unit: 'gram',
+      unitsPerCarton: 1,
+      stockValue: 0,
+      lastKnownCost: 0,
+      retailPrice: 1500,
+      wholesalePrice: 1300,
+      reorderLevel: 100,
+      archived: false,
+    }
+    await db.products.put(weighted)
+
+    const purchase = await createPurchase({
+      storeId: store.id,
+      lines: [{ productId: weighted.id, quantity: 2, unit: 'kilogram', unitCost: 1200 }],
+      cashPaid: 2400,
+      creditPaid: 0,
+      idempotencyKey: 'weighted-roundtrip-purchase',
+    })
+    expect(await db.products.get(weighted.id)).toMatchObject({ quantity: 2000, stockValue: 2400 })
+
+    const purchaseReturn = await createPurchaseReturn({
+      storeId: store.id,
+      purchaseId: purchase.id,
+      lines: [{ productId: weighted.id, quantity: 500 }],
+      idempotencyKey: 'weighted-roundtrip-purchase-return',
+    })
+    expect(purchaseReturn.totalAmount).toBe(600)
+    expect(await db.products.get(weighted.id)).toMatchObject({ quantity: 1500, stockValue: 1800 })
+
+    const sale = await createSale({
+      storeId: store.id,
+      lines: [{ productId: weighted.id, quantity: 500, unit: 'gram', unitPrice: 1 }],
+      cashPaid: 500,
+      creditPaid: 0,
+      idempotencyKey: 'weighted-roundtrip-sale',
+    })
+    expect(await db.products.get(weighted.id)).toMatchObject({ quantity: 1000, stockValue: 1200 })
+
+    const saleReturn = await createSaleReturn({
+      storeId: store.id,
+      saleId: sale.id,
+      lines: [{ productId: weighted.id, quantity: 500 }],
+      refundMode: 'cash',
+      idempotencyKey: 'weighted-roundtrip-sale-return',
+    })
+    expect(saleReturn.lines[0]).toMatchObject({ quantity: 500, cost: 600 })
+    expect(await db.products.get(weighted.id)).toMatchObject({ quantity: 1500, stockValue: 1800 })
+
+    const movements = await db.stockMovements.where('productId').equals(weighted.id).toArray()
+    expect(movements.reduce((sum, movement) => sum + movement.quantityChange, 0)).toBe(1500)
+    expect(movements.reduce((sum, movement) => sum + movement.costImpact, 0)).toBe(1800)
+  })
+
+
+  it('يعكس إلغاء شراء جزئي من مخزون متعدد المشتريات بالتكلفة المرجحة الحالية', async () => {
+    const { store, product } = await seedStore()
+    await openCash({ storeId: store.id, openingBalance: 5000, idempotencyKey: 'weighted-cancel-opening' })
+    const firstPurchase = await createPurchase({
+      storeId: store.id,
+      lines: [{ productId: product.id, quantity: 5, unitCost: 100 }],
+      cashPaid: 500,
+      creditPaid: 0,
+      idempotencyKey: 'weighted-cancel-first-purchase',
+    })
+    await createPurchase({
+      storeId: store.id,
+      lines: [{ productId: product.id, quantity: 5, unitCost: 200 }],
+      cashPaid: 1000,
+      creditPaid: 0,
+      idempotencyKey: 'weighted-cancel-second-purchase',
+    })
+    await createSale({
+      storeId: store.id,
+      lines: [{ productId: product.id, quantity: 2, unitPrice: 250 }],
+      cashPaid: 500,
+      creditPaid: 0,
+      idempotencyKey: 'weighted-cancel-sale',
+    })
+
+    expect(await db.products.get(product.id)).toMatchObject({ quantity: 8, stockValue: 1200 })
+    await cancelPurchase(store.id, firstPurchase.id, 'weighted-cancel-first-invoice')
+
+    expect(await db.products.get(product.id)).toMatchObject({ quantity: 3, stockValue: 450 })
+    const movement = await db.stockMovements.where('referenceId').equals(firstPurchase.id).filter((item) => item.type === 'purchase_cancel').first()
+    expect(movement).toMatchObject({ quantityChange: -5, costImpact: -750 })
+  })
+
+
+  it('يعيد نتيجة إلغاء البيع عند إعادة نفس الطلب ويرفض مفتاحاً جديداً للإلغاء نفسه', async () => {
+    const { store, product } = await seedStore()
+    await openCash({ storeId: store.id, openingBalance: 1000, idempotencyKey: 'cancel-sale-idempotency-opening' })
+    await db.products.put({ ...product, quantity: 2, stockValue: 200, lastKnownCost: 100 })
+    const sale = await createSale({
+      storeId: store.id,
+      lines: [{ productId: product.id, quantity: 1, unitPrice: 150 }],
+      cashPaid: 150,
+      creditPaid: 0,
+      idempotencyKey: 'cancel-sale-idempotency-sale',
+    })
+
+    const cancelled = await cancelSale(store.id, sale.id, 'cancel-sale-idempotency-key', 'خطأ في الفاتورة')
+    const retry = await cancelSale(store.id, sale.id, 'cancel-sale-idempotency-key', 'خطأ في الفاتورة')
+    expect(retry.status).toBe('cancelled')
+    expect(retry.id).toBe(cancelled.id)
+    await expect(cancelSale(store.id, sale.id, 'cancel-sale-new-key'))
+      .rejects.toThrow('الفاتورة ملغاة مسبقاً')
+
+    expect((await db.products.get(product.id))?.quantity).toBe(2)
+    expect(await db.stockMovements.where('type').equals('sale_cancel').count()).toBe(1)
+    expect(await db.audits.where('storeId').equals(store.id).filter((item) => item.action === 'sale_cancel').count()).toBe(1)
+  })
+
+  it('يعيد نتيجة إلغاء الشراء عند إعادة نفس الطلب ويرفض مفتاحاً جديداً للإلغاء نفسه', async () => {
+    const { store, product } = await seedStore()
+    await openCash({ storeId: store.id, openingBalance: 1000, idempotencyKey: 'cancel-purchase-idempotency-opening' })
+    const purchase = await createPurchase({
+      storeId: store.id,
+      lines: [{ productId: product.id, quantity: 2, unitCost: 100 }],
+      cashPaid: 200,
+      creditPaid: 0,
+      idempotencyKey: 'cancel-purchase-idempotency-purchase',
+    })
+
+    const cancelled = await cancelPurchase(store.id, purchase.id, 'cancel-purchase-idempotency-key', 'فاتورة مكررة')
+    const retry = await cancelPurchase(store.id, purchase.id, 'cancel-purchase-idempotency-key', 'فاتورة مكررة')
+    expect(retry.status).toBe('cancelled')
+    expect(retry.id).toBe(cancelled.id)
+    await expect(cancelPurchase(store.id, purchase.id, 'cancel-purchase-new-key'))
+      .rejects.toThrow('فاتورة الشراء ملغاة مسبقاً')
+
+    expect((await db.products.get(product.id))?.quantity).toBe(0)
+    expect(await db.stockMovements.where('type').equals('purchase_cancel').count()).toBe(1)
+    expect(await db.audits.where('storeId').equals(store.id).filter((item) => item.action === 'purchase_cancel').count()).toBe(1)
+  })
+
+
+  it('يرفض تسديد العميل إذا كان رصيد الحساب أكبر من مجموع الديون المسجلة', async () => {
+    const { store, product, customer } = await seedStore()
+    await db.products.put({ ...product, quantity: 2, stockValue: 200, lastKnownCost: 100 })
+    await createSale({
+      storeId: store.id,
+      customerId: customer.id,
+      lines: [{ productId: product.id, quantity: 1, unitPrice: 100 }],
+      cashPaid: 0,
+      creditPaid: 100,
+      idempotencyKey: 'customer-debt-reconciliation-sale',
+    })
+    await db.customers.put({ ...customer, balance: 150 })
+
+    await expect(createPayment({
+      storeId: store.id,
+      partyType: 'customer',
+      partyId: customer.id,
+      amount: 50,
+      idempotencyKey: 'customer-debt-reconciliation-payment',
+    })).rejects.toThrow('رصيد الحساب لا يطابق إجمالي الدين المستحق')
+
+    expect((await db.customers.get(customer.id))?.balance).toBe(150)
+    expect((await db.debts.where('partyId').equals(customer.id).first())?.remainingAmount).toBe(100)
+    expect(await db.payments.count()).toBe(0)
+    expect(await db.paymentAllocations.count()).toBe(0)
+  })
+
+  it('يرفض تسديد المورد إذا كان رصيد الحساب لا يطابق مجموع الديون المسجلة', async () => {
+    const { store, product, supplier } = await seedStore()
+    await createPurchase({
+      storeId: store.id,
+      supplierId: supplier.id,
+      lines: [{ productId: product.id, quantity: 2, unitCost: 100 }],
+      cashPaid: 0,
+      creditPaid: 200,
+      idempotencyKey: 'supplier-debt-reconciliation-purchase',
+    })
+    await db.suppliers.put({ ...supplier, balance: 250 })
+
+    await expect(createPayment({
+      storeId: store.id,
+      partyType: 'supplier',
+      partyId: supplier.id,
+      amount: 100,
+      idempotencyKey: 'supplier-debt-reconciliation-payment',
+      allowNegativeCash: true,
+    })).rejects.toThrow('رصيد الحساب لا يطابق إجمالي الدين المستحق')
+
+    expect((await db.suppliers.get(supplier.id))?.balance).toBe(250)
+    expect((await db.debts.where('partyId').equals(supplier.id).first())?.remainingAmount).toBe(200)
+    expect(await db.payments.count()).toBe(0)
+    expect(await db.paymentAllocations.count()).toBe(0)
+  })
+
 })

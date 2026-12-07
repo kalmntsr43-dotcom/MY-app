@@ -16,7 +16,7 @@ describe('إدارة المنتجات', () => {
       category: 'إلكترونيات',
       quantity: 10,
       unit: 'piece',
-      conversionFactor: 1,
+      unitsPerCarton: 1,
       stockValue: 5000,
       lastKnownCost: 500,
       retailPrice: 700,
@@ -44,5 +44,112 @@ describe('إدارة المنتجات', () => {
     expect(count).toBe(1)
     const product = await db.products.where('storeId').equals('store-1').first()
     expect(product).toMatchObject({ name: 'سكر', quantity: 10, lastKnownCost: 100, retailPrice: 150 })
+  })
+  it('يسجل الرصيد الافتتاحي بحركة مخزون عند إنشاء منتج بكمية', async () => {
+    const product = await saveProduct('store-1', {
+      name: 'سكر',
+      quantity: 10,
+      unit: 'piece',
+      unitsPerCarton: 1,
+      stockValue: 0,
+      lastKnownCost: 100,
+      retailPrice: 150,
+      wholesalePrice: 130,
+      reorderLevel: 2,
+      archived: false,
+    })
+
+    const movements = await db.stockMovements.where('productId').equals(product.id).toArray()
+    expect(product.stockValue).toBe(1000)
+    expect(movements).toHaveLength(1)
+    expect(movements[0]).toMatchObject({
+      type: 'opening',
+      quantityChange: 10,
+      costImpact: 1000,
+      referenceId: product.id,
+    })
+  })
+
+  it('يحافظ على تقييم المخزون ويمنع تغيير كميته أو وحدته من شاشة بيانات المنتج', async () => {
+    const product = await saveProduct('store-1', {
+      name: 'بن',
+      quantity: 2000,
+      unit: 'gram',
+      unitsPerCarton: 1,
+      stockValue: 0,
+      lastKnownCost: 1200,
+      retailPrice: 1500,
+      wholesalePrice: 1300,
+      reorderLevel: 100,
+      archived: false,
+    })
+
+    await expect(saveProduct('store-1', {
+      ...product,
+      quantity: 1500,
+    }, product.id)).rejects.toThrow('لا تعدل المخزون')
+
+    await expect(saveProduct('store-1', {
+      ...product,
+      unit: 'piece',
+    }, product.id)).rejects.toThrow('لا يمكن تغيير وحدة تخزين الصنف')
+
+    const updated = await saveProduct('store-1', {
+      ...product,
+      lastKnownCost: 1400,
+      retailPrice: 1600,
+    }, product.id)
+    expect(updated.quantity).toBe(2000)
+    expect(updated.stockValue).toBe(2400)
+    expect(updated.lastKnownCost).toBe(1400)
+  })
+
+  it('يتراجع عن استيراد CSV بالكامل عند تكرار الباركود بين صفوف الملف', async () => {
+    const csv = `الاسم,الكمية,التكلفة,سعر التجزئة,سعر الجملة,الباركود,التصنيف
+سكر,10,100,150,130,111,مواد غذائية
+شاي,5,200,250,220,111,مشروبات`
+    expect(previewProductCsv(csv)).toHaveLength(2)
+    await expect(importProductCsv('store-1', csv)).rejects.toThrow('الباركود مستخدم')
+    expect(await db.products.where('storeId').equals('store-1').count()).toBe(0)
+    expect(await db.stockMovements.where('storeId').equals('store-1').count()).toBe(0)
+  })
+
+
+  it('يحفظ باركود الحبة والكرتون بشكل منفصل ويمنع تكرارهما بين المنتجات', async () => {
+    const base = {
+      name: 'ماء',
+      quantity: 24,
+      unit: 'piece' as const,
+      unitsPerCarton: 12,
+      stockValue: 2400,
+      lastKnownCost: 100,
+      retailPrice: 150,
+      wholesalePrice: 130,
+      reorderLevel: 2,
+      archived: false,
+    }
+    const saved = await saveProduct('store-1', {
+      ...base,
+      barcode: 'UNIT-1',
+      unitBarcode: 'UNIT-1',
+      cartonBarcode: 'CARTON-1',
+    })
+    expect(saved).toMatchObject({ barcode: 'UNIT-1', unitBarcode: 'UNIT-1', cartonBarcode: 'CARTON-1' })
+
+    await expect(saveProduct('store-1', {
+      ...base,
+      name: 'ماء آخر',
+      barcode: 'OTHER-UNIT',
+      unitBarcode: 'OTHER-UNIT',
+      cartonBarcode: 'CARTON-1',
+    })).rejects.toThrow('مستخدم لصنف آخر')
+
+    await expect(saveProduct('store-1', {
+      ...base,
+      name: 'صنف باركوده مكرر داخلياً',
+      barcode: 'SAME',
+      unitBarcode: 'SAME',
+      cartonBarcode: 'SAME',
+    })).rejects.toThrow('يجب أن يكونا مختلفين')
   })
 })

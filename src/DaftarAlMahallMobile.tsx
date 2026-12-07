@@ -1,4 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { BrowserMultiFormatReader } from "@zxing/browser";
+import { calculatePosCheckoutTotals, calculateRequiredStockUnits, createInvoiceId, createSaleSubmissionSignature, filterPosProducts, findInsufficientStockProduct, getCartCheckoutDetails, shouldAcceptCameraBarcode, updateCartCheckoutDetails } from "./features/sale/posSearch";
 import {
   Store,
   KeyRound,
@@ -37,12 +39,9 @@ import {
   CheckCircle2,
   Zap,
   Coins,
-  ArrowLeftRight,
   PackagePlus,
   Scale,
   SlidersHorizontal,
-  ArrowUpRight,
-  ArrowDownLeft,
   Truck,
   Check,
   Settings,
@@ -52,7 +51,13 @@ import {
   Smartphone,
   Download,
   Upload,
+  MoreHorizontal,
 } from "lucide-react";
+import {
+  activeFinancialRecords,
+  isSafeMoneyAmount,
+  voidFinancialRecord,
+} from "./domain/legacyFinancialRecords";
 
 type AuthMode = "trial" | "subscription";
 type AppRole = "cashier" | "owner";
@@ -65,17 +70,27 @@ type ActiveTab =
   | "reports"
   | "settings";
 type SettlementType = "نقد" | "آجل";
-type CurrencyCode = "YER" | "SAR";
 type BarcodeTargetField = "carton" | "unit" | null;
 type ItemUnitOption = "unit" | "carton" | "kg" | "half_kg" | "quarter_kg";
+type CartCheckoutDetails = {
+  discountInput: number;
+  settlementType: SettlementType;
+  paidAmountInput: number;
+  selectedCustomerId: string;
+  selectedWallet: string;
+};
 type ExpenseKind = "مصروف تشغيلي" | "سحب من المحل";
 type ThemePresetId = "emerald_gold" | "royal_navy" | "crimson_gold";
 type StoreActivity =
   | "بقالة وتموينات"
   | "مواد غذائية وجملة"
+  | "جوالات وإلكترونيات"
+  | "ملابس وأحذية"
+  | "عطور ومستحضرات"
   | "أدوات منزلية وكهربائية"
   | "عطارة وبخور"
   | "مستلزمات مكتبية"
+  | "تجارة جملة وتجزئة"
   | "نشاط عام متنوع";
 
 interface ProductItem {
@@ -115,7 +130,6 @@ interface CartLine {
 interface DebtMovement {
   id: string;
   type: "سداد" | "إضافة دين";
-  currency: CurrencyCode;
   amount: number;
   note: string;
   dateLabel: string;
@@ -126,17 +140,17 @@ interface CustomerDebt {
   name: string;
   phone: string;
   balanceYer: number;
-  balanceSar: number;
   lastUpdated: string;
   movements?: DebtMovement[];
 }
 
 interface SupplierBillRecord {
   id: string;
+  isVoided?: boolean;
+  voidedAt?: string;
   merchantName: string;
   supplierName: string;
   supplierPhone: string;
-  currency: CurrencyCode;
   takenAmount: number;
   paidAmount: number;
   debtAmount: number;
@@ -146,21 +160,13 @@ interface SupplierBillRecord {
 
 interface ExpenseEntry {
   id: string;
+  isVoided?: boolean;
+  voidedAt?: string;
   title: string;
   category: ExpenseKind;
-  currency: CurrencyCode;
   amount: number;
   channel: string;
   note?: string;
-  dateLabel: string;
-}
-
-interface InternalTransferEntry {
-  id: string;
-  direction: "SAR_TO_YER" | "YER_TO_SAR";
-  sourceAmount: number;
-  targetAmount: number;
-  rateUsed: number;
   dateLabel: string;
 }
 
@@ -169,7 +175,6 @@ interface InvoiceRecord {
   customerName: string;
   customerPhone: string;
   activity: StoreActivity;
-  currency: CurrencyCode;
   settlementType: SettlementType;
   paymentMethodLabel: string;
   subtotal: number;
@@ -220,9 +225,6 @@ interface PersistedStoreData {
   invoices: InvoiceRecord[];
   wallets: string[];
   debtCollectionsYer: number;
-  debtCollectionsSar: number;
-  internalTransfers: InternalTransferEntry[];
-  sarToYerRate: number;
 }
 
 interface CompletionBanner {
@@ -232,11 +234,10 @@ interface CompletionBanner {
 }
 
 const SESSION_KEY = "daftar_al_mahall_stage1_v5_session";
-const DATA_KEY = "daftar_al_mahall_stage1_v5_data";
+const DATA_KEY = "daftar_al_mahall_yer_v2_data";
 const THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000;
 const MAX_TOP_SELLING = 10;
 const DEFAULT_WALLETS = ["نقد كاش", "جيب", "جوالي"];
-const DEFAULT_SAR_TO_YER_RATE = 1000;
 
 const THEME_PRESETS: Record<
   ThemePresetId,
@@ -278,9 +279,13 @@ const THEME_PRESETS: Record<
 const STORE_ACTIVITIES: StoreActivity[] = [
   "بقالة وتموينات",
   "مواد غذائية وجملة",
+  "جوالات وإلكترونيات",
+  "ملابس وأحذية",
+  "عطور ومستحضرات",
   "أدوات منزلية وكهربائية",
   "عطارة وبخور",
   "مستلزمات مكتبية",
+  "تجارة جملة وتجزئة",
   "نشاط عام متنوع",
 ];
 
@@ -309,212 +314,6 @@ const YEMEN_GOVERNORATES = [
   "سقطرى",
 ];
 
-const INITIAL_PRODUCTS: ProductItem[] = [
-  {
-    id: "p-water",
-    name: "حبة ماء",
-    activity: "بقالة وتموينات",
-    extraField: "ماء بارد / صغير",
-    cartonBarcode: "629100900101",
-    unitBarcode: "629100900102",
-    unitsPerCarton: 24,
-    unitCostYer: 120,
-    unitPriceYer: 200,
-    cartonPriceYer: 4200,
-    stockUnits: 96,
-    minStockUnits: 24,
-    topSelling: true,
-  },
-  {
-    id: "p-smoke",
-    name: "دخان",
-    activity: "بقالة وتموينات",
-    extraField: "باكيت",
-    cartonBarcode: "629100900201",
-    unitBarcode: "629100900202",
-    unitsPerCarton: 10,
-    unitCostYer: 1400,
-    unitPriceYer: 1800,
-    cartonPriceYer: 17000,
-    stockUnits: 60,
-    minStockUnits: 15,
-    topSelling: true,
-  },
-  {
-    id: "p-tea",
-    name: "شاي حبة",
-    activity: "بقالة وتموينات",
-    extraField: "كيس صغير",
-    cartonBarcode: "629100900301",
-    unitBarcode: "629100900302",
-    unitsPerCarton: 100,
-    unitCostYer: 70,
-    unitPriceYer: 100,
-    cartonPriceYer: 8500,
-    stockUnits: 150,
-    minStockUnits: 30,
-    topSelling: true,
-  },
-  {
-    id: "p-biscuit",
-    name: "بسكويت",
-    activity: "بقالة وتموينات",
-    extraField: "قطعة",
-    cartonBarcode: "629100900401",
-    unitBarcode: "629100900402",
-    unitsPerCarton: 36,
-    unitCostYer: 150,
-    unitPriceYer: 250,
-    cartonPriceYer: 7800,
-    stockUnits: 72,
-    minStockUnits: 18,
-    topSelling: true,
-  },
-  {
-    id: "p-1",
-    name: "زيت طعام 1.8 لتر",
-    activity: "بقالة وتموينات",
-    extraField: "تاريخ صلاحية / دفعة 01",
-    cartonBarcode: "629100100101",
-    unitBarcode: "629100100102",
-    unitsPerCarton: 12,
-    unitCostYer: 2400,
-    unitPriceYer: 2800,
-    cartonPriceYer: 32500,
-    stockUnits: 48,
-    minStockUnits: 15,
-    topSelling: true,
-  },
-  {
-    id: "p-2",
-    name: "سكر أبيض سائب",
-    activity: "مواد غذائية وجملة",
-    extraField: "وزن وأكياس",
-    cartonBarcode: "629200200201",
-    unitBarcode: "629200200202",
-    unitsPerCarton: 5,
-    unitCostYer: 11500,
-    unitPriceYer: 13000,
-    cartonPriceYer: 63000,
-    weightEnabled: true,
-    kgPriceYer: 1400,
-    halfKgPriceYer: 750,
-    quarterKgPriceYer: 400,
-    stockUnits: 8,
-    minStockUnits: 12,
-  },
-];
-
-const INITIAL_CUSTOMERS: CustomerDebt[] = [
-  {
-    id: "c-1",
-    name: "أبو محمد الحداد",
-    phone: "777111222",
-    balanceYer: 45000,
-    balanceSar: 150,
-    lastUpdated: "اليوم",
-    movements: [
-      {
-        id: "m-1",
-        type: "إضافة دين",
-        currency: "YER",
-        amount: 45000,
-        note: "رصيد يمني افتتاحي",
-        dateLabel: "اليوم",
-      },
-      {
-        id: "m-1b",
-        type: "إضافة دين",
-        currency: "SAR",
-        amount: 150,
-        note: "رصيد سعودي مستقل",
-        dateLabel: "اليوم",
-      },
-    ],
-  },
-  {
-    id: "c-2",
-    name: "بقالة الفلاح",
-    phone: "733444555",
-    balanceYer: 120000,
-    balanceSar: 0,
-    lastUpdated: "أمس",
-    movements: [
-      {
-        id: "m-2",
-        type: "إضافة دين",
-        currency: "YER",
-        amount: 120000,
-        note: "مشتريات جملة آجلة",
-        dateLabel: "أمس",
-      },
-    ],
-  },
-];
-
-const INITIAL_SUPPLIER_BILLS: SupplierBillRecord[] = [
-  {
-    id: "SUP-501",
-    merchantName: "محل النور التجاري",
-    supplierName: "مؤسسة الأمل للتوريد",
-    supplierPhone: "771223344",
-    currency: "YER",
-    takenAmount: 250000,
-    paidAmount: 150000,
-    debtAmount: 100000,
-    note: "توريد مواد غذائية وزيوت",
-    createdAt: "اليوم 09:15",
-  },
-];
-
-const INITIAL_INVOICES: InvoiceRecord[] = [
-  {
-    id: "INV-1001",
-    customerName: "زبون نقدي",
-    customerPhone: "",
-    activity: "بقالة وتموينات",
-    currency: "YER",
-    settlementType: "نقد",
-    paymentMethodLabel: "نقد كاش",
-    subtotal: 2000,
-    discount: 0,
-    total: 2000,
-    paid: 2000,
-    due: 0,
-    costYer: 1520,
-    profitYer: 480,
-    createdAt: "اليوم 10:30",
-    lines: [
-      {
-        productId: "p-water",
-        name: "حبة ماء",
-        saleMode: "unit",
-        qty: 1,
-        unitPriceYer: 200,
-        cartonPriceYer: 4200,
-        kgPriceYer: 0,
-        halfKgPriceYer: 0,
-        quarterKgPriceYer: 0,
-        unitCostYer: 120,
-        unitsPerCarton: 24,
-      },
-      {
-        productId: "p-smoke",
-        name: "دخان",
-        saleMode: "unit",
-        qty: 1,
-        unitPriceYer: 1800,
-        cartonPriceYer: 17000,
-        kgPriceYer: 0,
-        halfKgPriceYer: 0,
-        quarterKgPriceYer: 0,
-        unitCostYer: 1400,
-        unitsPerCarton: 10,
-      },
-    ],
-  },
-];
-
 const DEFAULT_CASHIER_PERMISSIONS: CashierPermissions = {
   allowDiscount: true,
   allowCreditSale: true,
@@ -524,17 +323,16 @@ const DEFAULT_CASHIER_PERMISSIONS: CashierPermissions = {
 };
 
 function createDefaultData(): PersistedStoreData {
+  // Fresh stores start with genuinely empty commercial records. Sample records
+  // must never appear as real sales, stock, customers, or supplier balances.
   return {
-    products: INITIAL_PRODUCTS,
-    customers: INITIAL_CUSTOMERS,
-    supplierBills: INITIAL_SUPPLIER_BILLS,
+    products: [],
+    customers: [],
+    supplierBills: [],
     expenses: [],
-    invoices: INITIAL_INVOICES,
-    wallets: DEFAULT_WALLETS,
+    invoices: [],
+    wallets: [...DEFAULT_WALLETS],
     debtCollectionsYer: 0,
-    debtCollectionsSar: 0,
-    internalTransfers: [],
-    sarToYerRate: DEFAULT_SAR_TO_YER_RATE,
   };
 }
 
@@ -544,58 +342,31 @@ function loadInitialAppData(): PersistedStoreData {
     const raw = localStorage.getItem(DATA_KEY);
     if (!raw) return base;
     const parsed = JSON.parse(raw) as Partial<PersistedStoreData>;
+    // Remove only the fixed demo records shipped by the old starter dataset.
+    // All other records already saved by the merchant remain untouched.
+    const demoProductIds = new Set(["p-water", "p-smoke", "p-tea", "p-biscuit", "p-1", "p-2"]);
+    const demoCustomerIds = new Set(["c-1", "c-2"]);
+    const demoSupplierIds = new Set(["SUP-501"]);
+    const demoInvoiceIds = new Set(["INV-1001"]);
     return {
-      products:
-        Array.isArray(parsed.products) && parsed.products.length > 0
-          ? parsed.products
-          : base.products,
-      customers: Array.isArray(parsed.customers)
-        ? parsed.customers.map((c) => ({
-            ...c,
-            balanceYer: typeof c.balanceYer === "number" ? c.balanceYer : 0,
-            balanceSar: typeof c.balanceSar === "number" ? c.balanceSar : 0,
-          }))
-        : base.customers,
-      supplierBills: Array.isArray(parsed.supplierBills)
-        ? parsed.supplierBills
-        : base.supplierBills,
+      products: Array.isArray(parsed.products) ? parsed.products.filter((item) => !demoProductIds.has(item.id)) : base.products,
+      customers: Array.isArray(parsed.customers) ? parsed.customers.filter((item) => !demoCustomerIds.has(item.id)) : base.customers,
+      supplierBills: Array.isArray(parsed.supplierBills) ? parsed.supplierBills.filter((item) => !demoSupplierIds.has(item.id)) : base.supplierBills,
       expenses: Array.isArray(parsed.expenses) ? parsed.expenses : base.expenses,
-      invoices:
-        Array.isArray(parsed.invoices) && parsed.invoices.length > 0
-          ? parsed.invoices
-          : base.invoices,
-      wallets:
-        Array.isArray(parsed.wallets) && parsed.wallets.length > 0
-          ? parsed.wallets
-          : base.wallets,
-      debtCollectionsYer:
-        typeof parsed.debtCollectionsYer === "number"
-          ? parsed.debtCollectionsYer
-          : 0,
-      debtCollectionsSar:
-        typeof parsed.debtCollectionsSar === "number"
-          ? parsed.debtCollectionsSar
-          : 0,
-      internalTransfers: Array.isArray(parsed.internalTransfers)
-        ? parsed.internalTransfers
-        : [],
-      sarToYerRate:
-        typeof parsed.sarToYerRate === "number" && parsed.sarToYerRate > 0
-          ? parsed.sarToYerRate
-          : DEFAULT_SAR_TO_YER_RATE,
+      invoices: Array.isArray(parsed.invoices) ? parsed.invoices.filter((item) => !demoInvoiceIds.has(item.id)) : base.invoices,
+      wallets: Array.isArray(parsed.wallets) && parsed.wallets.length > 0 ? parsed.wallets : base.wallets,
+      debtCollectionsYer: typeof parsed.debtCollectionsYer === "number" ? parsed.debtCollectionsYer : 0,
     };
   } catch {
     return base;
   }
 }
-
-function formatMoney(amount: number, currency: CurrencyCode = "YER"): string {
-  const unit = currency === "SAR" ? "ر.س" : "ر.ي";
-  return `${Math.round(amount).toLocaleString("en-US")} ${unit}`;
+function formatMoney(amount: number): string {
+  return `${Math.round(amount).toLocaleString("en-US")} ر.ي`;
 }
 
 function yer(amount: number): string {
-  return formatMoney(amount, "YER");
+  return formatMoney(amount);
 }
 
 function nowLabel(): string {
@@ -674,10 +445,10 @@ function createDefaultSession(): SessionState {
   return {
     isAuthenticated: false,
     authMode: "trial",
-    storeName: "محل النور التجاري",
-    governorate: "صنعاء",
+    storeName: "",
+    governorate: "",
     district: "",
-    activity: "بقالة وتموينات",
+    activity: "نشاط عام متنوع",
     closeTime: "22:00",
     trialStartedAt: now,
     lastSeenAt: now,
@@ -756,15 +527,6 @@ export function DaftarAlMahallMobile() {
   const [debtCollectionsYer, setDebtCollectionsYer] = useState<number>(
     initialData.debtCollectionsYer
   );
-  const [debtCollectionsSar, setDebtCollectionsSar] = useState<number>(
-    initialData.debtCollectionsSar
-  );
-  const [internalTransfers, setInternalTransfers] = useState<
-    InternalTransferEntry[]
-  >(initialData.internalTransfers);
-  const [sarToYerRate, setSarToYerRate] = useState<number>(
-    initialData.sarToYerRate
-  );
 
   // حالة الدخول
   const [selectedTab, setSelectedTab] = useState<AuthMode>(session.authMode);
@@ -805,25 +567,30 @@ export function DaftarAlMahallMobile() {
 
   // التبويبات الرئيسية
   const [activeTab, setActiveTab] = useState<ActiveTab>("pos");
+  const [mobileMoreOpen, setMobileMoreOpen] = useState(false);
 
   // المرحلة الأولى: نقطة البيع + عملة الفاتورة
   const [carts, setCarts] = useState<CartLine[][]>([[], []]);
   const [activeCartIndex, setActiveCartIndex] = useState<number>(0);
-  const [saleCurrency, setSaleCurrency] = useState<CurrencyCode>("YER");
+  const [posProductSearch, setPosProductSearch] = useState("");
   const [barcodeInput, setBarcodeInput] = useState("");
   const [defaultSaleType, setDefaultSaleType] = useState<ItemUnitOption>(
     "unit"
   );
-  const [discountInput, setDiscountInput] = useState(0);
-  const [settlementType, setSettlementType] = useState<SettlementType>("نقد");
-  const [selectedWallet, setSelectedWallet] = useState<string>(
+  const [cartCheckoutDetails, setCartCheckoutDetails] = useState<CartCheckoutDetails[]>(
+    () => Array.from({ length: 2 }, () => ({
+      discountInput: 0,
+      settlementType: "نقد" as SettlementType,
+      paidAmountInput: 0,
+      selectedCustomerId: initialData.customers[0]?.id || "",
+      selectedWallet: initialData.wallets[0] || "نقد كاش",
+    }))
+  );
+  const [defaultSelectedWallet, setDefaultSelectedWallet] = useState<string>(
     initialData.wallets[0] || "نقد كاش"
   );
   const [customWalletInput, setCustomWalletInput] = useState("");
-  const [paidAmountInput, setPaidAmountInput] = useState<number>(0);
-  const [selectedCustomerId, setSelectedCustomerId] = useState<string>(
-    initialData.customers[0]?.id || "c-1"
-  );
+
   const [completionBanner, setCompletionBanner] =
     useState<CompletionBanner | null>(null);
   const [postCompleteInvoice, setPostCompleteInvoice] =
@@ -835,7 +602,6 @@ export function DaftarAlMahallMobile() {
   const [debtSearch, setDebtSearch] = useState("");
   const [debtNewName, setDebtNewName] = useState("");
   const [debtNewPhone, setDebtNewPhone] = useState("");
-  const [debtNewCurrency, setDebtNewCurrency] = useState<CurrencyCode>("YER");
   const [debtNewOpeningAmount, setDebtNewOpeningAmount] = useState(0);
   const [activeDebtCustomerId, setActiveDebtCustomerId] = useState<string | null>(
     null
@@ -843,22 +609,12 @@ export function DaftarAlMahallMobile() {
   const [debtActionMode, setDebtActionMode] = useState<"سداد" | "إضافة دين">(
     "سداد"
   );
-  const [debtActionCurrency, setDebtActionCurrency] =
-    useState<CurrencyCode>("YER");
   const [debtActionAmount, setDebtActionAmount] = useState<number>(0);
   const [debtActionWallet, setDebtActionWallet] = useState<string>("نقد كاش");
   const [debtActionNote, setDebtActionNote] = useState("");
   const [debtNotice, setDebtNotice] = useState<string | null>(null);
 
-  // المرحلة السادسة: التحويل الداخلي ونسخ التقرير المالي
-  const [transferDirection, setTransferDirection] = useState<
-    "SAR_TO_YER" | "YER_TO_SAR"
-  >("SAR_TO_YER");
-  const [transferSourceAmount, setTransferSourceAmount] = useState<number>(100);
-  const [transferRate, setTransferRate] = useState<number>(
-    initialData.sarToYerRate
-  );
-  const [transferNotice, setTransferNotice] = useState<string | null>(null);
+  // التقارير المالية
   const [reportCopied, setReportCopied] = useState(false);
 
   // مسح الباركود عبر الكاميرا تلقائياً + القارئ الخارجي
@@ -870,11 +626,10 @@ export function DaftarAlMahallMobile() {
     "وجّه الكاميرا نحو الباركود ليُضاف تلقائياً..."
   );
   const barcodeInputRef = useRef<HTMLInputElement | null>(null);
+  const saleCompletionSignatureRef = useRef<string | null>(null);
   const stockCartonBarcodeRef = useRef<HTMLInputElement | null>(null);
   const stockUnitBarcodeRef = useRef<HTMLInputElement | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
-  const streamRef = useRef<MediaStream | null>(null);
-  const scannedOnceRef = useRef(false);
   const fastScanBufferRef = useRef<{ code: string; lastTime: number }>({
     code: "",
     lastTime: 0,
@@ -913,7 +668,6 @@ export function DaftarAlMahallMobile() {
   // المرحلة الرابعة: المصاريف والسحب
   const [expTitle, setExpTitle] = useState("");
   const [expCategory, setExpCategory] = useState<ExpenseKind>("مصروف تشغيلي");
-  const [expCurrency, setExpCurrency] = useState<CurrencyCode>("YER");
   const [expChannel, setExpChannel] = useState<string>(
     initialData.wallets[0] || "نقد كاش"
   );
@@ -922,9 +676,6 @@ export function DaftarAlMahallMobile() {
   const [expFilterKind, setExpFilterKind] = useState<"ALL" | ExpenseKind>(
     "ALL"
   );
-  const [expFilterCurrency, setExpFilterCurrency] = useState<
-    "ALL" | CurrencyCode
-  >("ALL");
   const [expSearch, setExpSearch] = useState("");
   const [expNotice, setExpNotice] = useState<string | null>(null);
 
@@ -939,7 +690,6 @@ export function DaftarAlMahallMobile() {
   const [supMerchantName, setSupMerchantName] = useState(session.storeName);
   const [supSupplierName, setSupSupplierName] = useState("");
   const [supSupplierPhone, setSupSupplierPhone] = useState("");
-  const [supCurrency, setSupCurrency] = useState<CurrencyCode>("YER");
   const [supTakenAmount, setSupTakenAmount] = useState<number>(0);
   const [supPaidAmount, setSupPaidAmount] = useState<number>(0);
   const [supNote, setSupNote] = useState("");
@@ -976,7 +726,7 @@ export function DaftarAlMahallMobile() {
     try {
       localStorage.setItem(SESSION_KEY, JSON.stringify(session));
     } catch {
-      // تجاهل خطأ التخزين
+      setSettingsNotice("تعذر حفظ إعدادات الجلسة على هذا الجهاز. لا تغلق التطبيق قبل تصدير نسخة احتياطية.");
     }
   }, [session]);
 
@@ -990,26 +740,12 @@ export function DaftarAlMahallMobile() {
         invoices,
         wallets,
         debtCollectionsYer,
-        debtCollectionsSar,
-        internalTransfers,
-        sarToYerRate,
       };
       localStorage.setItem(DATA_KEY, JSON.stringify(payload));
     } catch {
-      // تجاهل خطأ التخزين
+      setSettingsNotice("تعذر حفظ بيانات المحل على هذا الجهاز، وقد تكون مساحة التخزين ممتلئة. صدّر نسخة احتياطية فوراً.");
     }
-  }, [
-    products,
-    customers,
-    supplierBills,
-    expenses,
-    invoices,
-    wallets,
-    debtCollectionsYer,
-    debtCollectionsSar,
-    internalTransfers,
-    sarToYerRate,
-  ]);
+  }, [products, customers, supplierBills, expenses, invoices, wallets, debtCollectionsYer]);
 
   const showCompletionSignal = (title: string, detail: string) => {
     const id = Date.now();
@@ -1031,6 +767,42 @@ export function DaftarAlMahallMobile() {
   const currentTheme =
     THEME_PRESETS[session.themeId] ?? THEME_PRESETS.emerald_gold;
   const currentCart = carts[activeCartIndex] ?? [];
+  const activeCartCheckout = getCartCheckoutDetails(
+    cartCheckoutDetails,
+    activeCartIndex,
+    initialData.customers[0]?.id || "",
+    defaultSelectedWallet
+  );
+  const discountInput = activeCartCheckout.discountInput;
+  const selectedWallet = activeCartCheckout.selectedWallet;
+  const settlementType = activeCartCheckout.settlementType;
+  const paidAmountInput = activeCartCheckout.paidAmountInput;
+  const selectedCustomerId = activeCartCheckout.selectedCustomerId;
+  const updateActiveCartCheckout = (patch: Partial<CartCheckoutDetails>) => {
+    setCartCheckoutDetails((previous) =>
+      updateCartCheckoutDetails(
+        previous,
+        activeCartIndex,
+        patch,
+        initialData.customers[0]?.id || "",
+        defaultSelectedWallet
+      )
+    );
+  };
+  const setSelectedWallet = (value: string) => updateActiveCartCheckout({ selectedWallet: value });
+  const setDiscountInput = (value: number) => updateActiveCartCheckout({ discountInput: value });
+  const setSettlementType = (value: SettlementType) => updateActiveCartCheckout({ settlementType: value });
+  const setPaidAmountInput = (value: number) => updateActiveCartCheckout({ paidAmountInput: value });
+  const setSelectedCustomerId = (value: string) => updateActiveCartCheckout({ selectedCustomerId: value });
+
+  const visiblePosProducts = useMemo(
+    () => filterPosProducts(products, posProductSearch),
+    [products, posProductSearch]
+  );
+
+  useEffect(() => {
+    if (currentCart.length === 0) saleCompletionSignatureRef.current = null;
+  }, [currentCart.length, activeCartIndex]);
 
   const topSellingProducts = useMemo(
     () => products.filter((p) => p.topSelling).slice(0, MAX_TOP_SELLING),
@@ -1042,16 +814,7 @@ export function DaftarAlMahallMobile() {
     [products]
   );
 
-  const convertYerToDisplay = (amountYer: number): number => {
-    if (saleCurrency === "YER") return Math.round(amountYer);
-    const safeRate = Math.max(1, sarToYerRate);
-    return Math.round(amountYer / safeRate);
-  };
-
-  const convertDisplayToYer = (amountDisplay: number): number => {
-    if (saleCurrency === "YER") return Math.round(amountDisplay);
-    return Math.round(amountDisplay * Math.max(1, sarToYerRate));
-  };
+  // All point-of-sale amounts are integer Yemeni rials (YER).
 
   const cartSummary = useMemo(() => {
     const subtotalYer = currentCart.reduce((sum, item) => {
@@ -1065,49 +828,24 @@ export function DaftarAlMahallMobile() {
       return sum + Math.round(item.unitCostYer * unitsCount);
     }, 0);
 
-    const subtotalDisplay = convertYerToDisplay(subtotalYer);
-    const effectiveDiscountRaw =
-      !isOwner && !session.cashierPermissions.allowDiscount ? 0 : discountInput;
-    const cleanDiscountDisplay = Math.max(
-      0,
-      Math.min(subtotalDisplay, Math.round(effectiveDiscountRaw))
-    );
-    const totalDisplay = Math.max(0, subtotalDisplay - cleanDiscountDisplay);
-
-    const totalYerForProfit =
-      saleCurrency === "YER"
-        ? Math.max(0, subtotalYer - convertDisplayToYer(cleanDiscountDisplay))
-        : convertDisplayToYer(totalDisplay);
-    const profitYer = totalYerForProfit - totalCostYer;
-
-    const effectivePaidDisplay =
-      settlementType === "نقد"
-        ? paidAmountInput > 0
-          ? Math.min(totalDisplay, Math.round(paidAmountInput))
-          : totalDisplay
-        : Math.max(0, Math.min(totalDisplay, Math.round(paidAmountInput)));
-
-    const dueDisplay = Math.max(0, totalDisplay - effectivePaidDisplay);
-
-    return {
-      subtotalDisplay,
-      cleanDiscountDisplay,
-      totalDisplay,
-      paidDisplay: effectivePaidDisplay,
-      dueDisplay,
-      totalCostYer,
-      profitYer,
-    };
+    return calculatePosCheckoutTotals({
+      subtotal: subtotalYer,
+      cost: totalCostYer,
+      discount: discountInput,
+      paid: paidAmountInput,
+      settlementType,
+      allowDiscount: isOwner || session.cashierPermissions.allowDiscount,
+    });
   }, [
     currentCart,
     discountInput,
     settlementType,
     paidAmountInput,
-    saleCurrency,
-    sarToYerRate,
     isOwner,
     session.cashierPermissions.allowDiscount,
   ]);
+
+
 
   useEffect(() => {
     if (
@@ -1153,6 +891,16 @@ export function DaftarAlMahallMobile() {
       setActiveCartIndex(next.length - 1);
       return next;
     });
+    setCartCheckoutDetails((prev) => [
+      ...prev,
+      {
+        discountInput: 0,
+        settlementType: "نقد",
+        paidAmountInput: 0,
+        selectedCustomerId: initialData.customers[0]?.id || "",
+        selectedWallet: defaultSelectedWallet,
+      },
+    ]);
   };
 
   const completeAuthentication = (
@@ -1199,10 +947,14 @@ export function DaftarAlMahallMobile() {
       );
       return;
     }
+    if (!storeName.trim()) {
+      setErrorMsg("اكتب اسم المحل أولاً حتى نجهز حسابك بشكل صحيح.");
+      return;
+    }
     completeAuthentication(
       "trial",
       "",
-      storeName.trim() || "محل النور التجاري",
+      storeName.trim(),
       district.trim()
     );
   };
@@ -1214,10 +966,14 @@ export function DaftarAlMahallMobile() {
       setErrorMsg("أدخل اسم المستخدم ورمز الاشتراك (4 خانات على الأقل).");
       return;
     }
+    if (!storeName.trim()) {
+      setErrorMsg("اكتب اسم المحل أولاً حتى نجهز حسابك بشكل صحيح.");
+      return;
+    }
     completeAuthentication(
       "subscription",
       username.trim(),
-      storeName.trim() || "محل النور التجاري",
+      storeName.trim(),
       district.trim()
     );
     setAccessCode("");
@@ -1244,7 +1000,7 @@ export function DaftarAlMahallMobile() {
         setPinError(null);
       } else {
         setPinError(
-          `رمز المالك غير صحيح (الرمز الحالي: ${session.ownerPin}).`
+          "رمز المالك غير صحيح. حاول مرة أخرى."
         );
       }
     } else {
@@ -1323,7 +1079,14 @@ export function DaftarAlMahallMobile() {
     }
     const next = wallets.filter((w) => w !== walletName);
     setWallets(next);
-    if (selectedWallet === walletName) setSelectedWallet(next[0]);
+    setDefaultSelectedWallet((current) => current === walletName ? next[0] : current);
+    setCartCheckoutDetails((previous) =>
+      previous.map((details) =>
+        details.selectedWallet === walletName
+          ? { ...details, selectedWallet: next[0] }
+          : details
+      )
+    );
     if (expChannel === walletName) setExpChannel(next[0]);
     if (debtActionWallet === walletName) setDebtActionWallet(next[0]);
     setSettingsNotice(`تمت إزالة المحفظة "${walletName}".`);
@@ -1342,37 +1105,33 @@ export function DaftarAlMahallMobile() {
   };
 
   const handleExportBackupJson = () => {
-    const bundle = {
-      exportedAt: new Date().toISOString(),
-      store: {
-        storeName: session.storeName,
-        governorate: session.governorate,
-        district: session.district,
-        activity: session.activity,
-        closeTime: session.closeTime,
-      },
-      data: {
-        products,
-        customers,
-        supplierBills,
-        expenses,
-        invoices,
-        wallets,
-        debtCollectionsYer,
-        debtCollectionsSar,
-        internalTransfers,
-        sarToYerRate,
-      },
-    };
-    const jsonStr = JSON.stringify(bundle, null, 2);
-    setBackupImportText(jsonStr);
-    if (navigator.clipboard?.writeText) {
-      navigator.clipboard.writeText(jsonStr).catch(() => {});
+    try {
+      const data: PersistedStoreData = { products, customers, supplierBills, expenses, invoices, wallets, debtCollectionsYer };
+      const bundle = {
+        app: "daftar-al-mahall",
+        schemaVersion: 2,
+        exportedAt: new Date().toISOString(),
+        store: { storeName: session.storeName, governorate: session.governorate, district: session.district, activity: session.activity, closeTime: session.closeTime },
+        data,
+      };
+      const jsonStr = JSON.stringify(bundle, null, 2);
+      const fileBlob = new Blob([jsonStr], { type: "application/json;charset=utf-8" });
+      const fileUrl = URL.createObjectURL(fileBlob);
+      const link = document.createElement("a");
+      const dateStamp = new Date().toISOString().replace(/[:.]/g, "-");
+      link.href = fileUrl;
+      link.download = `daftar-al-mahall-backup-${dateStamp}.json`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(fileUrl), 1000);
+      setBackupImportText(jsonStr);
+      if (navigator.clipboard?.writeText) navigator.clipboard.writeText(jsonStr).catch(() => {});
+      setSettingsNotice("تم تنزيل نسخة احتياطية من بيانات المحل بالريال اليمني. احتفظ بها خارج الهاتف.");
+      showCompletionSignal("تم تنزيل النسخة الاحتياطية", "نسخة بيانات الريال اليمني جاهزة");
+    } catch {
+      setSettingsNotice("تعذر إنشاء ملف النسخة الاحتياطية. تحقق من مساحة الجهاز ثم حاول مجدداً.");
     }
-    setSettingsNotice(
-      "تم تجهيز النسخة الاحتياطية (JSON) ونسخها إلى الحافظة لربطها أو حفظها."
-    );
-    showCompletionSignal("تم تصدير النسخة", "جاهزة للحفظ أو الاستيراد");
   };
 
   const handleImportBackupJson = (e: React.FormEvent) => {
@@ -1382,46 +1141,74 @@ export function DaftarAlMahallMobile() {
       return;
     }
     try {
-      const parsed = JSON.parse(backupImportText) as {
-        data?: Partial<PersistedStoreData>;
-      };
-      const payload = parsed.data ?? (parsed as Partial<PersistedStoreData>);
-      if (
-        !Array.isArray(payload.products) ||
-        !Array.isArray(payload.customers)
-      ) {
-        setSettingsNotice("صيغة النسخة الاحتياطية غير مكتملة.");
+      const parsed = JSON.parse(backupImportText) as { app?: string; schemaVersion?: number; data?: unknown };
+      if (parsed.app !== "daftar-al-mahall" || parsed.schemaVersion !== 2) {
+        setSettingsNotice("هذه النسخة ليست من إصدار بيانات الريال اليمني الحالي. لم يتم تغيير بيانات المحل.");
         return;
       }
-      setProducts(payload.products as ProductItem[]);
-      setCustomers(payload.customers as CustomerDebt[]);
-      if (Array.isArray(payload.supplierBills))
-        setSupplierBills(payload.supplierBills as SupplierBillRecord[]);
-      if (Array.isArray(payload.expenses))
-        setExpenses(payload.expenses as ExpenseEntry[]);
-      if (Array.isArray(payload.invoices))
-        setInvoices(payload.invoices as InvoiceRecord[]);
-      if (Array.isArray(payload.wallets) && payload.wallets.length > 0)
-        setWallets(payload.wallets);
-      if (typeof payload.debtCollectionsYer === "number")
-        setDebtCollectionsYer(payload.debtCollectionsYer);
-      if (typeof payload.debtCollectionsSar === "number")
-        setDebtCollectionsSar(payload.debtCollectionsSar);
-      if (Array.isArray(payload.internalTransfers))
-        setInternalTransfers(payload.internalTransfers as InternalTransferEntry[]);
-      if (typeof payload.sarToYerRate === "number" && payload.sarToYerRate > 0) {
-        setSarToYerRate(payload.sarToYerRate);
-        setTransferRate(payload.sarToYerRate);
+      const isRecord = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === "object" && !Array.isArray(value);
+      if (!isRecord(parsed.data)) {
+        setSettingsNotice("بنية النسخة الاحتياطية غير صالحة. لم يتم استبدال البيانات.");
+        return;
       }
-
-      setSettingsNotice("تم استيراد البيانات وتحديث النظام بنجاح.");
-      showCompletionSignal("تم استيراد البيانات", "تمت مزامنة السجلات");
-    } catch {
-      setSettingsNotice("تعذر قراءة JSON؛ تأكد من صحة النص المنسوخ.");
+      const payload = parsed.data as Partial<PersistedStoreData>;
+      const isRecordArray = (value: unknown): value is Array<Record<string, unknown>> => Array.isArray(value) && value.every(isRecord);
+      const hasUniqueStringIds = (items: Array<Record<string, unknown>>) => {
+        const ids = items.map((item) => item.id);
+        return ids.every((id) => typeof id === "string" && id.trim().length > 0) && new Set(ids).size === ids.length;
+      };
+      const validMoney = (value: unknown) => typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
+      if (!isRecordArray(payload.products) || !hasUniqueStringIds(payload.products) || !payload.products.every((item) => typeof item.name === "string" && item.name.trim().length > 0 && validMoney(item.unitCostYer) && validMoney(item.unitPriceYer) && validMoney(item.stockUnits))) {
+        setSettingsNotice("بيانات الأصناف غير صالحة أو تحتوي على معرفات مكررة. لم يتم تغيير بيانات المحل.");
+        return;
+      }
+      if (!isRecordArray(payload.customers) || !hasUniqueStringIds(payload.customers) || !payload.customers.every((item) => typeof item.name === "string" && item.name.trim().length > 0 && validMoney(item.balanceYer))) {
+        setSettingsNotice("بيانات العملاء غير صالحة أو تحتوي على معرفات مكررة. لم يتم تغيير بيانات المحل.");
+        return;
+      }
+      for (const [value, label] of [[payload.supplierBills, "الموردين"], [payload.expenses, "المصروفات"], [payload.invoices, "الفواتير"]] as Array<[unknown, string]>) {
+        if (value !== undefined && (!isRecordArray(value) || !hasUniqueStringIds(value))) {
+          setSettingsNotice(`بيانات ${label} غير صالحة أو تحتوي على معرفات مكررة. لم يتم تغيير البيانات.`);
+          return;
+        }
+      }
+      if (payload.wallets !== undefined && (!Array.isArray(payload.wallets) || !payload.wallets.every((item) => typeof item === "string" && item.trim().length > 0) || new Set(payload.wallets).size !== payload.wallets.length)) {
+        setSettingsNotice("قائمة قنوات الدفع غير صالحة. لم يتم تغيير البيانات.");
+        return;
+      }
+      if (payload.debtCollectionsYer !== undefined && !validMoney(payload.debtCollectionsYer)) {
+        setSettingsNotice("قيمة تحصيلات الديون غير صالحة. لم يتم تغيير البيانات.");
+        return;
+      }
+      const restoredData: PersistedStoreData = {
+        products: payload.products as ProductItem[],
+        customers: payload.customers as CustomerDebt[],
+        supplierBills: (payload.supplierBills ?? []) as SupplierBillRecord[],
+        expenses: (payload.expenses ?? []) as ExpenseEntry[],
+        invoices: (payload.invoices ?? []) as InvoiceRecord[],
+        wallets: payload.wallets && payload.wallets.length > 0 ? payload.wallets : DEFAULT_WALLETS,
+        debtCollectionsYer: payload.debtCollectionsYer ?? 0,
+      };
+      const serializedData = JSON.stringify(restoredData);
+      if (serializedData.length > 20_000_000) {
+        setSettingsNotice("حجم النسخة كبير جداً للاستيراد الآمن. لم يتم تغيير بيانات المحل.");
+        return;
+      }
+      localStorage.setItem(DATA_KEY, serializedData);
+      setProducts(restoredData.products);
+      setCustomers(restoredData.customers);
+      setSupplierBills(restoredData.supplierBills);
+      setExpenses(restoredData.expenses);
+      setInvoices(restoredData.invoices);
+      setWallets(restoredData.wallets);
+      setDebtCollectionsYer(restoredData.debtCollectionsYer);
+      setSettingsNotice("تم استيراد النسخة والتحقق منها بنجاح. جميع المبالغ بالريال اليمني.");
+      showCompletionSignal("تم استيراد البيانات", "تم تحديث بيانات المحل");
+    } catch (error) {
+      setSettingsNotice(error instanceof SyntaxError ? "تعذر قراءة JSON؛ تأكد من صحة النص المنسوخ. لم يتم استبدال بيانات المحل." : "تعذر استيراد النسخة أو اكتُشفت بيانات غير صالحة. لم يتم استبدال بيانات المحل.");
     }
   };
-
-  const resolveModeForProduct = (
+    const resolveModeForProduct = (
     product: ProductItem,
     requested?: ItemUnitOption
   ): ItemUnitOption => {
@@ -1509,9 +1296,13 @@ export function DaftarAlMahallMobile() {
       mode,
       Math.max(1, product.unitsPerCarton)
     );
+    if (product.stockUnits < stockDelta) {
+      setPosNotice(`المخزون غير كافٍ للصنف "${product.name}". حدّث المخزون قبل البيع.`);
+      return;
+    }
     const costYer = Math.round(product.unitCostYer * stockDelta);
     const profitYer = priceYer - costYer;
-    const displayPrice = convertYerToDisplay(priceYer);
+    const displayPrice = Math.round(priceYer);
 
     setProducts((prev) =>
       prev.map((p) =>
@@ -1522,11 +1313,10 @@ export function DaftarAlMahallMobile() {
     );
 
     const invoice: InvoiceRecord = {
-      id: `INV-${Math.floor(1000 + Math.random() * 9000)}`,
+      id: createInvoiceId(),
       customerName: "زبون نقدي",
       customerPhone: "",
       activity: session.activity,
-      currency: saleCurrency,
       settlementType: "نقد",
       paymentMethodLabel: selectedWallet,
       subtotal: displayPrice,
@@ -1547,10 +1337,7 @@ export function DaftarAlMahallMobile() {
     }
     showCompletionSignal(
       "تم البيع",
-      `${product.name} (${getSaleOptionLabel(mode)}) • ${formatMoney(
-        displayPrice,
-        saleCurrency
-      )} • ${selectedWallet}`
+      `${product.name} (${getSaleOptionLabel(mode)}) • ${yer(displayPrice)} • ${selectedWallet}`
     );
   };
 
@@ -1698,7 +1485,7 @@ export function DaftarAlMahallMobile() {
 
       const now = Date.now();
       const elapsed = now - fastScanBufferRef.current.lastTime;
-      if (elapsed > 140) {
+      if (elapsed > 250) {
         fastScanBufferRef.current.code = "";
       }
       fastScanBufferRef.current.lastTime = now;
@@ -1719,6 +1506,7 @@ export function DaftarAlMahallMobile() {
             e.preventDefault();
             processBarcodeValue(scanned);
             setBarcodeInput("");
+            window.setTimeout(() => barcodeInputRef.current?.focus(), 0);
           }
         }
         return;
@@ -1733,104 +1521,91 @@ export function DaftarAlMahallMobile() {
     return () => window.removeEventListener("keydown", handleGlobalKeyDown);
   });
 
+  // Keep the HID scanner's input target ready whenever the cashier returns to POS.
+  useEffect(() => {
+    if (!session.isAuthenticated || !scannerModeEnabled || activeTab !== "pos" || cameraModalOpen) {
+      return;
+    }
+    const focusId = window.setTimeout(() => barcodeInputRef.current?.focus(), 50);
+    return () => window.clearTimeout(focusId);
+  }, [activeTab, cameraModalOpen, scannerModeEnabled, session.isAuthenticated]);
+
   useEffect(() => {
     let cancelled = false;
-    let rafId: number | null = null;
-    scannedOnceRef.current = false;
+    let controls: { stop: () => void } | null = null;
+    let cameraBarcodeGate = { lastCode: "", emptyFrames: 0 };
 
-    const startAutoCameraScan = async () => {
+    const startContinuousCameraScan = async () => {
       if (!cameraModalOpen) return;
-      setCameraStatusText("جاري تشغيل الكاميرا للمسح التلقائي...");
+      setCameraStatusText("جاري تشغيل الكاميرا للمسح المستمر...");
 
-      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      if (!navigator.mediaDevices?.getUserMedia) {
         setCameraStatusText(
-          "الكاميرا غير مدعومة في هذا المتصفح. يمكنك كتابة الباركود يدوياً أو استخدام القارئ الخارجي."
+          "الكاميرا غير مدعومة في هذا المتصفح. يمكنك كتابة الباركود أو استخدام القارئ الخارجي."
         );
         return;
       }
 
+      const videoElement = videoRef.current;
+      if (!videoElement) return;
+
       try {
-        const stream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: { ideal: "environment" } },
-          audio: false,
-        });
+        const reader = new BrowserMultiFormatReader();
+        const activeControls = await reader.decodeFromConstraints(
+          {
+            video: { facingMode: { ideal: "environment" } },
+            audio: false,
+          },
+          videoElement,
+          (result) => {
+            if (cancelled) return;
 
-        if (cancelled) {
-          stream.getTracks().forEach((t) => t.stop());
-          return;
-        }
+            const decision = shouldAcceptCameraBarcode(
+              result?.getText() ?? null,
+              cameraBarcodeGate,
+            );
+            cameraBarcodeGate = decision.next;
+            if (!decision.accepted || !result) return;
 
-        streamRef.current = stream;
-        if (videoRef.current) {
-          videoRef.current.srcObject = stream;
-          await videoRef.current.play().catch(() => {});
-        }
+            const code = result.getText().trim();
 
-        setCameraStatusText(
-          "الكاميرا جاهزة — وجّهها نحو الباركود ليُلتقط تلقائياً."
+            if (cameraTargetField) {
+              applyScannedCodeToStockForm(code);
+              setCameraStatusText(`تم التقاط الباركود: ${code}`);
+              setCameraModalOpen(false);
+              setCameraTargetField(null);
+              return;
+            }
+
+            const added = processBarcodeValue(code);
+            setCameraStatusText(
+              added
+                ? `تمت إضافة ${code} — وجّه الكاميرا إلى المنتج التالي دون إغلاقها.`
+                : `لم يُعثر على ${code} — وجّه الكاميرا إلى باركود آخر، والمسح مستمر.`
+            );
+          },
         );
 
-        const DetectorCtor = (
-          window as unknown as {
-            BarcodeDetector?: new () => {
-              detect: (
-                source: HTMLVideoElement
-              ) => Promise<Array<{ rawValue?: string }>>;
-            };
-          }
-        ).BarcodeDetector;
-
-        if (DetectorCtor && videoRef.current) {
-          const detector = new DetectorCtor();
-
-          const scanLoop = async () => {
-            if (cancelled || scannedOnceRef.current) return;
-            const videoEl = videoRef.current;
-            if (videoEl && videoEl.readyState >= 2) {
-              try {
-                const codes = await detector.detect(videoEl);
-                const found = codes.find(
-                  (c) => c.rawValue && c.rawValue.trim()
-                );
-                if (found?.rawValue && !scannedOnceRef.current) {
-                  scannedOnceRef.current = true;
-                  const detectedCode = found.rawValue.trim();
-                  if (cameraTargetField) {
-                    applyScannedCodeToStockForm(detectedCode);
-                  } else {
-                    processBarcodeValue(detectedCode);
-                  }
-                  setCameraModalOpen(false);
-                  setCameraTargetField(null);
-                  return;
-                }
-              } catch {
-                // استمرار المحاولة التلقائية
-              }
-            }
-            rafId = requestAnimationFrame(scanLoop);
-          };
-
-          rafId = requestAnimationFrame(scanLoop);
+        controls = activeControls;
+        if (cancelled) {
+          activeControls.stop();
+          return;
         }
+        setCameraStatusText("الكاميرا جاهزة — امسح المنتجات واحداً بعد الآخر دون إعادة فتحها.");
       } catch {
         if (!cancelled) {
           setCameraStatusText(
-            "تعذر فتح الكاميرا أو لم يُمنح الإذن. تأكد من صلاحية الكاميرا في المتصفح."
+            "تعذر تشغيل قارئ الكاميرا. تحقق من إذن الكاميرا واتصال آمن HTTPS، أو استخدم القارئ الخارجي."
           );
         }
       }
     };
 
-    startAutoCameraScan();
+    startContinuousCameraScan();
 
     return () => {
       cancelled = true;
-      if (rafId !== null) cancelAnimationFrame(rafId);
-      if (streamRef.current) {
-        streamRef.current.getTracks().forEach((t) => t.stop());
-        streamRef.current = null;
-      }
+      controls?.stop();
     };
   }, [cameraModalOpen, cameraTargetField]);
 
@@ -1842,7 +1617,6 @@ export function DaftarAlMahallMobile() {
       name: newCustName.trim(),
       phone: newCustPhone.trim() || "770000000",
       balanceYer: 0,
-      balanceSar: 0,
       lastUpdated: nowLabel(),
       movements: [],
     };
@@ -1859,30 +1633,20 @@ export function DaftarAlMahallMobile() {
       setDebtNotice("يرجى إدخال اسم العميل.");
       return;
     }
-    const cleanOpening = Math.max(
-      0,
-      Math.round(Number(debtNewOpeningAmount) || 0)
-    );
+    const cleanOpening = Math.max(0, Math.round(Number(debtNewOpeningAmount) || 0));
     const created: CustomerDebt = {
       id: `c-${Date.now()}`,
       name: debtNewName.trim(),
       phone: debtNewPhone.trim() || "770000000",
-      balanceYer: debtNewCurrency === "YER" ? cleanOpening : 0,
-      balanceSar: debtNewCurrency === "SAR" ? cleanOpening : 0,
+      balanceYer: cleanOpening,
       lastUpdated: `اليوم ${nowLabel()}`,
-      movements:
-        cleanOpening > 0
-          ? [
-              {
-                id: `m-${Date.now()}`,
-                type: "إضافة دين",
-                currency: debtNewCurrency,
-                amount: cleanOpening,
-                note: "رصيد افتتاحي مستقل",
-                dateLabel: `اليوم ${nowLabel()}`,
-              },
-            ]
-          : [],
+      movements: cleanOpening > 0 ? [{
+        id: `m-${Date.now()}`,
+        type: "إضافة دين",
+        amount: cleanOpening,
+        note: "رصيد افتتاحي",
+        dateLabel: `اليوم ${nowLabel()}`,
+      }] : [],
     };
     setCustomers((prev) => [created, ...prev]);
     setSelectedCustomerId(created.id);
@@ -1895,7 +1659,7 @@ export function DaftarAlMahallMobile() {
   const handleSubmitDebtMovement = (e: React.FormEvent) => {
     e.preventDefault();
     if (!activeDebtCustomerId) return;
-    const target = customers.find((c) => c.id === activeDebtCustomerId);
+    const target = customers.find((customer) => customer.id === activeDebtCustomerId);
     if (!target) return;
 
     const cleanAmount = Math.max(0, Math.round(Number(debtActionAmount) || 0));
@@ -1904,107 +1668,47 @@ export function DaftarAlMahallMobile() {
       return;
     }
 
-    const currentCurrencyBalance =
-      debtActionCurrency === "SAR" ? target.balanceSar : target.balanceYer;
-
     if (debtActionMode === "سداد") {
-      if (cleanAmount > currentCurrencyBalance) {
-        setDebtNotice(
-          `مبلغ السداد أكبر من الرصيد المستحق بهذه العملة (${formatMoney(
-            currentCurrencyBalance,
-            debtActionCurrency
-          )}).`
-        );
+      if (cleanAmount > target.balanceYer) {
+        setDebtNotice(`مبلغ السداد أكبر من الرصيد المستحق (${yer(target.balanceYer)}).`);
         return;
       }
-
-      const nextBalance = Math.max(0, currentCurrencyBalance - cleanAmount);
-      setCustomers((prev) =>
-        prev.map((c) =>
-          c.id === target.id
-            ? {
-                ...c,
-                balanceYer:
-                  debtActionCurrency === "YER" ? nextBalance : c.balanceYer,
-                balanceSar:
-                  debtActionCurrency === "SAR" ? nextBalance : c.balanceSar,
-                lastUpdated: `اليوم ${nowLabel()}`,
-                movements: [
-                  {
-                    id: `m-${Date.now()}`,
-                    type: "سداد",
-                    currency: debtActionCurrency,
-                    amount: cleanAmount,
-                    note:
-                      debtActionNote.trim() ||
-                      `تحصيل سداد عبر ${debtActionWallet}`,
-                    dateLabel: `اليوم ${nowLabel()}`,
-                  },
-                  ...(c.movements ?? []),
-                ],
-              }
-            : c
-        )
-      );
-
-      if (debtActionCurrency === "SAR") {
-        setDebtCollectionsSar((prev) => prev + cleanAmount);
-      } else {
-        setDebtCollectionsYer((prev) => prev + cleanAmount);
-      }
-
-      showCompletionSignal(
-        "تم تسجيل السداد",
-        `${target.name} • ${formatMoney(cleanAmount, debtActionCurrency)} • ${debtActionWallet}`
-      );
-      setDebtNotice(
-        `تم تسجيل سداد ${formatMoney(cleanAmount, debtActionCurrency)} من "${
-          target.name
-        }" والرصيد المتبقي بهذه العملة ${formatMoney(
-          nextBalance,
-          debtActionCurrency
-        )}.`
-      );
+      const nextBalance = target.balanceYer - cleanAmount;
+      setCustomers((prev) => prev.map((customer) => customer.id === target.id ? {
+        ...customer,
+        balanceYer: nextBalance,
+        lastUpdated: `اليوم ${nowLabel()}`,
+        movements: [{
+          id: `m-${Date.now()}`,
+          type: "سداد",
+          amount: cleanAmount,
+          note: debtActionNote.trim() || `تحصيل سداد عبر ${debtActionWallet}`,
+          dateLabel: `اليوم ${nowLabel()}`,
+        }, ...(customer.movements ?? [])],
+      } : customer));
+      setDebtCollectionsYer((previous) => previous + cleanAmount);
+      showCompletionSignal("تم تسجيل السداد", `${target.name} • ${yer(cleanAmount)} • ${debtActionWallet}`);
+      setDebtNotice(`تم تسجيل سداد ${yer(cleanAmount)} من "${target.name}" والرصيد المتبقي ${yer(nextBalance)}.`);
     } else {
-      const nextBalance = currentCurrencyBalance + cleanAmount;
-      setCustomers((prev) =>
-        prev.map((c) =>
-          c.id === target.id
-            ? {
-                ...c,
-                balanceYer:
-                  debtActionCurrency === "YER" ? nextBalance : c.balanceYer,
-                balanceSar:
-                  debtActionCurrency === "SAR" ? nextBalance : c.balanceSar,
-                lastUpdated: `اليوم ${nowLabel()}`,
-                movements: [
-                  {
-                    id: `m-${Date.now()}`,
-                    type: "إضافة دين",
-                    currency: debtActionCurrency,
-                    amount: cleanAmount,
-                    note: debtActionNote.trim() || "قيد ذمة إضافية",
-                    dateLabel: `اليوم ${nowLabel()}`,
-                  },
-                  ...(c.movements ?? []),
-                ],
-              }
-            : c
-        )
-      );
-
-      showCompletionSignal(
-        "تمت إضافة الدين",
-        `${target.name} • +${formatMoney(cleanAmount, debtActionCurrency)}`
-      );
-      setDebtNotice(
-        `تمت إضافة ${formatMoney(cleanAmount, debtActionCurrency)} على حساب "${
-          target.name
-        }" ليصبح الرصيد بهذه العملة ${formatMoney(
-          nextBalance,
-          debtActionCurrency
-        )}.`
-      );
+      const nextBalance = target.balanceYer + cleanAmount;
+      if (!Number.isSafeInteger(nextBalance)) {
+        setDebtNotice("الرصيد الناتج يتجاوز الحد المسموح.");
+        return;
+      }
+      setCustomers((prev) => prev.map((customer) => customer.id === target.id ? {
+        ...customer,
+        balanceYer: nextBalance,
+        lastUpdated: `اليوم ${nowLabel()}`,
+        movements: [{
+          id: `m-${Date.now()}`,
+          type: "إضافة دين",
+          amount: cleanAmount,
+          note: debtActionNote.trim() || "قيد ذمة إضافية",
+          dateLabel: `اليوم ${nowLabel()}`,
+        }, ...(customer.movements ?? [])],
+      } : customer));
+      showCompletionSignal("تمت إضافة الدين", `${target.name} • +${yer(cleanAmount)}`);
+      setDebtNotice(`تمت إضافة ${yer(cleanAmount)} على حساب "${target.name}" ليصبح الرصيد ${yer(nextBalance)}.`);
     }
 
     setDebtActionAmount(0);
@@ -2026,24 +1730,53 @@ export function DaftarAlMahallMobile() {
     }
 
     const customer = customers.find((c) => c.id === selectedCustomerId);
-    if (settlementType === "آجل" && !customer) {
+    const hasOutstandingDebt = cartSummary.dueDisplay > 0;
+    if (hasOutstandingDebt && !customer) {
       setPosNotice(
-        "يرجى اختيار عميل من القائمة أو إضافة عميل عبر الاسم والرقم."
+        "يوجد مبلغ متبقٍ على الفاتورة. اختر العميل حتى يُسجّل الدين على حسابه."
+      );
+      return;
+    }
+    if (
+      hasOutstandingDebt &&
+      !isOwner &&
+      !session.cashierPermissions.allowCreditSale
+    ) {
+      setPosNotice("صلاحية البيع الآجل غير مفعّلة لهذا الكاشير.");
+      return;
+    }
+
+    const requiredStock = calculateRequiredStockUnits(currentCart);
+    const insufficientProduct = findInsufficientStockProduct(products, requiredStock);
+    if (insufficientProduct) {
+      setPosNotice(
+        `المخزون غير كافٍ للصنف "${insufficientProduct.name}". حدّث المخزون قبل إتمام البيع.`
       );
       return;
     }
 
+    const saleSignature = createSaleSubmissionSignature({
+      cart: currentCart.map((line) => ({
+        productId: line.productId,
+        saleMode: line.saleMode,
+        qty: line.qty,
+        unitPriceYer: getLineUnitPriceYer(line),
+      })),
+      discount: cartSummary.cleanDiscountDisplay,
+      paid: cartSummary.paidDisplay,
+      due: cartSummary.dueDisplay,
+      customerId: customer?.id,
+      wallet: activeWalletName,
+    });
+    if (saleCompletionSignatureRef.current === saleSignature) {
+      setPosNotice("تم إرسال هذه الفاتورة بالفعل؛ انتظر تحديث السلة قبل إعادة المحاولة.");
+      return;
+    }
+    saleCompletionSignatureRef.current = saleSignature;
+
     setProducts((prev) =>
       prev.map((prod) => {
-        const usedUnits = currentCart
-          .filter((l) => l.productId === prod.id)
-          .reduce((s, l) => {
-            const mult = getStockUnitsMultiplier(
-              l.saleMode,
-              l.unitsPerCarton
-            );
-            return s + l.qty * mult;
-          }, 0);
+        const usedUnits = requiredStock.get(prod.id) ?? 0;
         if (usedUnits <= 0) return prod;
         return {
           ...prod,
@@ -2052,26 +1785,18 @@ export function DaftarAlMahallMobile() {
       })
     );
 
-    if (settlementType === "آجل" && customer && cartSummary.dueDisplay > 0) {
+    if (customer && cartSummary.dueDisplay > 0) {
       setCustomers((prev) =>
         prev.map((c) =>
           c.id === customer.id
             ? {
                 ...c,
-                balanceYer:
-                  saleCurrency === "YER"
-                    ? Math.round(c.balanceYer + cartSummary.dueDisplay)
-                    : c.balanceYer,
-                balanceSar:
-                  saleCurrency === "SAR"
-                    ? Math.round(c.balanceSar + cartSummary.dueDisplay)
-                    : c.balanceSar,
+                balanceYer: Math.round(c.balanceYer + cartSummary.dueDisplay),
                 lastUpdated: `اليوم ${nowLabel()}`,
                 movements: [
                   {
                     id: `m-${Date.now()}`,
                     type: "إضافة دين",
-                    currency: saleCurrency,
                     amount: cartSummary.dueDisplay,
                     note: "متبقي فاتورة آجلة",
                     dateLabel: `اليوم ${nowLabel()}`,
@@ -2087,29 +1812,20 @@ export function DaftarAlMahallMobile() {
     const paymentLabel =
       settlementType === "نقد"
         ? cartSummary.dueDisplay > 0
-          ? `${activeWalletName} (مدفوع ${formatMoney(
-              cartSummary.paidDisplay,
-              saleCurrency
-            )} / باقي آجل ${formatMoney(cartSummary.dueDisplay, saleCurrency)})`
+          ? `${activeWalletName} (مدفوع ${yer(cartSummary.paidDisplay)} / باقي آجل ${yer(cartSummary.dueDisplay)})`
           : activeWalletName
         : cartSummary.paidDisplay > 0
-          ? `آجل — ${customer ? customer.name : ""} (مدفوع ${activeWalletName}: ${formatMoney(
-              cartSummary.paidDisplay,
-              saleCurrency
-            )} / متبقي: ${formatMoney(cartSummary.dueDisplay, saleCurrency)})`
+          ? `آجل — ${customer ? customer.name : ""} (مدفوع ${activeWalletName}: ${yer(cartSummary.paidDisplay)} / متبقي: ${yer(cartSummary.dueDisplay)})`
           : `آجل — ${customer ? customer.name : ""}`;
 
     const invoice: InvoiceRecord = {
-      id: `INV-${Math.floor(1000 + Math.random() * 9000)}`,
+      id: createInvoiceId(),
       customerName:
-        settlementType === "آجل" && customer
+        cartSummary.dueDisplay > 0 && customer
           ? customer.name
-          : cartSummary.dueDisplay > 0
-            ? "زبون (دفع جزئي)"
-            : "زبون نقدي",
-      customerPhone: settlementType === "آجل" && customer ? customer.phone : "",
+          : "زبون نقدي",
+      customerPhone: cartSummary.dueDisplay > 0 && customer ? customer.phone : "",
       activity: session.activity,
-      currency: saleCurrency,
       settlementType,
       paymentMethodLabel: paymentLabel,
       subtotal: cartSummary.subtotalDisplay,
@@ -2140,10 +1856,7 @@ export function DaftarAlMahallMobile() {
       cartSummary.dueDisplay === 0
         ? "تم السداد / تم البيع"
         : "تم البيع / قُيّد المتبقي آجل",
-      `${invoice.id} • الصافي ${formatMoney(
-        invoice.total,
-        invoice.currency
-      )} • المدفوع ${formatMoney(invoice.paid, invoice.currency)}`
+      `${invoice.id} • الصافي ${yer(invoice.total)} • المدفوع ${yer(invoice.paid)}`
     );
   };
 
@@ -2162,24 +1875,11 @@ export function DaftarAlMahallMobile() {
 
   const handleQuickRestock = (
     prod: ProductItem,
-    mode: "unit" | "carton" | "kg"
+    _mode: "unit" | "carton" | "kg"
   ) => {
-    const mult = mode === "carton" ? Math.max(1, prod.unitsPerCarton) : 1;
-    setProducts((prev) =>
-      prev.map((p) =>
-        p.id === prod.id ? { ...p, stockUnits: p.stockUnits + mult } : p
-      )
-    );
     setStockNotice(
-      `تم توريد ${
-        mode === "carton"
-          ? `كرتون (+${mult})`
-          : mode === "kg"
-            ? "+1 كيلو"
-            : "+1 حبة"
-      } إلى "${prod.name}".`
+      `تم إيقاف الزيادة السريعة لمخزون "${prod.name}" مؤقتاً؛ لأنها لا تسجل تكلفة الشراء أو حركة الصندوق. سنعيدها ضمن شاشة توريد مرتبطة بالفاتورة والتكلفة حتى لا تتأثر دقة الأرباح.`
     );
-    showCompletionSignal("تم تحديث المخزون", `${prod.name} • +${mult}`);
   };
 
   const handleAddProduct = (e: React.FormEvent) => {
@@ -2266,8 +1966,8 @@ export function DaftarAlMahallMobile() {
   const handleAddExpense = (e: React.FormEvent) => {
     e.preventDefault();
     const cleanTitle = expTitle.trim();
-    const cleanAmt = Math.max(0, Math.round(Number(expAmount) || 0));
-    if (!cleanTitle || cleanAmt <= 0) {
+    const cleanAmt = Number(expAmount);
+    if (!cleanTitle || !isSafeMoneyAmount(cleanAmt)) {
       setExpNotice("أدخل بيان القيد ومبلغاً صحيحاً أكبر من صفر.");
       return;
     }
@@ -2276,7 +1976,6 @@ export function DaftarAlMahallMobile() {
       id: `exp-${Date.now()}`,
       title: cleanTitle,
       category: expCategory,
-      currency: expCurrency,
       amount: cleanAmt,
       channel: expChannel,
       note: expNote.trim() || undefined,
@@ -2288,51 +1987,45 @@ export function DaftarAlMahallMobile() {
     setExpAmount(0);
     setExpNote("");
     setExpNotice(
-      `تم تسجيل "${entry.title}" (${entry.category}) بمبلغ ${formatMoney(
-        entry.amount,
-        entry.currency
-      )} عبر ${entry.channel}.`
+      `تم تسجيل "${entry.title}" (${entry.category}) بمبلغ ${yer(entry.amount)} عبر ${entry.channel}.`
     );
     showCompletionSignal(
       entry.category === "سحب من المحل"
         ? "تم تسجيل السحب"
         : "تم تسجيل المصروف",
-      `${entry.title} • ${formatMoney(entry.amount, entry.currency)} • ${
+      `${entry.title} • ${yer(entry.amount)} • ${
         entry.channel
       }`
     );
   };
 
   const handleDeleteExpense = (id: string) => {
-    const removed = expenses.find((e) => e.id === id);
-    setExpenses((prev) => prev.filter((e) => e.id !== id));
-    if (removed) {
-      setExpNotice(
-        `تم حذف القيد "${removed.title}" (${formatMoney(
-          removed.amount,
-          removed.currency
-        )}).`
-      );
-    }
+    const removed = expenses.find((e) => e.id === id && !e.isVoided);
+    if (!removed) return;
+    const voidedAt = `اليوم ${nowLabel()}`;
+    setExpenses((prev) => voidFinancialRecord(prev, id, voidedAt));
+    setExpNotice(
+      `تم إلغاء القيد "${removed.title}" مع الاحتفاظ به في السجل.`
+    );
   };
 
   const handleAddSupplierBill = (e: React.FormEvent) => {
     e.preventDefault();
     const cleanSupplier = supSupplierName.trim();
     const cleanMerchant = supMerchantName.trim() || session.storeName;
-    const cleanTaken = Math.max(0, Math.round(Number(supTakenAmount) || 0));
-    const cleanPaid = Math.max(0, Math.round(Number(supPaidAmount) || 0));
+    const cleanTaken = Number(supTakenAmount);
+    const cleanPaid = Number(supPaidAmount);
 
     if (!cleanSupplier) {
       setSupNotice("يرجى إدخال اسم المورد.");
       return;
     }
-    if (cleanTaken <= 0) {
-      setSupNotice("أدخل المبلغ الذي أخذته من المورد (إجمالي الفاتورة).");
+    if (!isSafeMoneyAmount(cleanTaken)) {
+      setSupNotice("أدخل إجمالي فاتورة صحيحاً كعدد صحيح موجب.");
       return;
     }
-    if (cleanPaid > cleanTaken) {
-      setSupNotice("المبلغ المدفوع لا يمكن أن يتجاوز المبلغ المأخوذ من المورد.");
+    if (!isSafeMoneyAmount(cleanPaid, true) || cleanPaid > cleanTaken) {
+      setSupNotice("المبلغ المدفوع يجب أن يكون عدداً صحيحاً من صفر إلى إجمالي الفاتورة.");
       return;
     }
 
@@ -2342,7 +2035,6 @@ export function DaftarAlMahallMobile() {
       merchantName: cleanMerchant,
       supplierName: cleanSupplier,
       supplierPhone: supSupplierPhone.trim(),
-      currency: supCurrency,
       takenAmount: cleanTaken,
       paidAmount: cleanPaid,
       debtAmount: remainingDebt,
@@ -2359,17 +2051,11 @@ export function DaftarAlMahallMobile() {
     setSupNotice(
       `تم تسجيل سجل المورد "${record.supplierName}" للتاجر "${
         record.merchantName
-      }" — أخذ منه: ${formatMoney(
-        record.takenAmount,
-        record.currency
-      )} | دين متبقي له: ${formatMoney(record.debtAmount, record.currency)}.`
+      }" — أخذ منه: ${yer(record.takenAmount)} | دين متبقي له: ${yer(record.debtAmount)}.`
     );
     showCompletionSignal(
       "تم حفظ فاتورة المورد",
-      `${record.supplierName} • أخذ منه ${formatMoney(
-        record.takenAmount,
-        record.currency
-      )} • دين ${formatMoney(record.debtAmount, record.currency)}`
+      `${record.supplierName} • أخذ منه ${yer(record.takenAmount)} • دين ${yer(record.debtAmount)}`
     );
   };
 
@@ -2378,10 +2064,26 @@ export function DaftarAlMahallMobile() {
     extraTaken: number,
     extraPaid: number
   ) => {
-    const cleanTakenAdd = Math.max(0, Math.round(Number(extraTaken) || 0));
-    const cleanPaidAdd = Math.max(0, Math.round(Number(extraPaid) || 0));
+    const existingRecord = supplierBills.find((item) => item.id === id);
+    if (!existingRecord || existingRecord.isVoided) {
+      setSupNotice("هذا السجل ملغي ولا يمكن تعديله.");
+      return;
+    }
+    const cleanTakenAdd = Number(extraTaken);
+    const cleanPaidAdd = Number(extraPaid);
+    if (
+      !isSafeMoneyAmount(cleanTakenAdd, true) ||
+      !isSafeMoneyAmount(cleanPaidAdd, true)
+    ) {
+      setSupNotice("المبالغ يجب أن تكون أعداداً صحيحة غير سالبة.");
+      return;
+    }
     if (cleanTakenAdd <= 0 && cleanPaidAdd <= 0) {
       setSupNotice("أدخل مبلغ توريد جديد أو مبلغ سداد للمورد.");
+      return;
+    }
+    if (cleanPaidAdd > existingRecord.debtAmount + cleanTakenAdd) {
+      setSupNotice("مبلغ السداد أكبر من الدين المتاح بعد احتساب التوريد الجديد.");
       return;
     }
 
@@ -2409,30 +2111,24 @@ export function DaftarAlMahallMobile() {
   };
 
   const handleDeleteSupplierBill = (id: string) => {
-    const removed = supplierBills.find((s) => s.id === id);
-    setSupplierBills((prev) => prev.filter((s) => s.id !== id));
-    if (removed) {
-      setSupNotice(`تم حذف سجل المورد "${removed.supplierName}".`);
-    }
+    const removed = supplierBills.find((s) => s.id === id && !s.isVoided);
+    if (!removed) return;
+    const voidedAt = `اليوم ${nowLabel()}`;
+    setSupplierBills((prev) => voidFinancialRecord(prev, id, voidedAt));
+    setActiveSupplierPayId((current) => (current === id ? null : current));
+    setSupNotice(
+      `تم إلغاء سجل المورد "${removed.supplierName}" مع الاحتفاظ به في السجل.`
+    );
   };
 
   const supplierSummary = useMemo(() => {
-    const takenYer = supplierBills
-      .filter((s) => s.currency === "YER")
-      .reduce((sum, s) => sum + s.takenAmount, 0);
-    const takenSar = supplierBills
-      .filter((s) => s.currency === "SAR")
-      .reduce((sum, s) => sum + s.takenAmount, 0);
-    const debtYer = supplierBills
-      .filter((s) => s.currency === "YER")
-      .reduce((sum, s) => sum + s.debtAmount, 0);
-    const debtSar = supplierBills
-      .filter((s) => s.currency === "SAR")
-      .reduce((sum, s) => sum + s.debtAmount, 0);
-
-    return { takenYer, takenSar, debtYer, debtSar };
+    const active = activeFinancialRecords(supplierBills);
+    return {
+      takenYer: active.reduce((sum, bill) => sum + bill.takenAmount, 0),
+      debtYer: active.reduce((sum, bill) => sum + bill.debtAmount, 0),
+      paidYer: active.reduce((sum, bill) => sum + bill.paidAmount, 0),
+    };
   }, [supplierBills]);
-
   const filteredSupplierBills = useMemo(() => {
     const q = supSearch.trim().toLowerCase();
     if (!q) return supplierBills;
@@ -2446,43 +2142,21 @@ export function DaftarAlMahallMobile() {
   }, [supplierBills, supSearch]);
 
   const expenseSummary = useMemo(() => {
-    const operatingYer = expenses
-      .filter((e) => e.category === "مصروف تشغيلي" && e.currency === "YER")
-      .reduce((s, e) => s + e.amount, 0);
-    const operatingSar = expenses
-      .filter((e) => e.category === "مصروف تشغيلي" && e.currency === "SAR")
-      .reduce((s, e) => s + e.amount, 0);
-
-    const withdrawalsYer = expenses
-      .filter((e) => e.category === "سحب من المحل" && e.currency === "YER")
-      .reduce((s, e) => s + e.amount, 0);
-    const withdrawalsSar = expenses
-      .filter((e) => e.category === "سحب من المحل" && e.currency === "SAR")
-      .reduce((s, e) => s + e.amount, 0);
-
+    const active = activeFinancialRecords(expenses);
     return {
-      operatingYer,
-      operatingSar,
-      withdrawalsYer,
-      withdrawalsSar,
+      operatingYer: active.filter((expense) => expense.category === "مصروف تشغيلي").reduce((sum, expense) => sum + expense.amount, 0),
+      withdrawalsYer: active.filter((expense) => expense.category === "سحب من المحل").reduce((sum, expense) => sum + expense.amount, 0),
     };
   }, [expenses]);
 
   const filteredExpenses = useMemo(() => {
     const q = expSearch.trim().toLowerCase();
-    return expenses.filter((ex) => {
-      if (expFilterKind !== "ALL" && ex.category !== expFilterKind) return false;
-      if (expFilterCurrency !== "ALL" && ex.currency !== expFilterCurrency)
-        return false;
+    return expenses.filter((expense) => {
+      if (expFilterKind !== "ALL" && expense.category !== expFilterKind) return false;
       if (!q) return true;
-      return (
-        ex.title.toLowerCase().includes(q) ||
-        ex.channel.toLowerCase().includes(q) ||
-        (ex.note ?? "").toLowerCase().includes(q)
-      );
+      return expense.title.toLowerCase().includes(q) || expense.channel.toLowerCase().includes(q) || (expense.note ?? "").toLowerCase().includes(q);
     });
-  }, [expenses, expFilterKind, expFilterCurrency, expSearch]);
-
+  }, [expenses, expFilterKind, expSearch]);
   const normalizePhoneForLink = (phone: string) => {
     const digits = phone.replace(/\D/g, "");
     if (!digits) return "";
@@ -2490,13 +2164,7 @@ export function DaftarAlMahallMobile() {
     return `967${digits.replace(/^0+/, "")}`;
   };
 
-  const formatCustomerBalancesText = (cust: CustomerDebt) => {
-    const parts: string[] = [];
-    if (cust.balanceYer > 0) parts.push(formatMoney(cust.balanceYer, "YER"));
-    if (cust.balanceSar > 0) parts.push(formatMoney(cust.balanceSar, "SAR"));
-    if (parts.length === 0) return formatMoney(0, "YER");
-    return parts.join(" و ");
-  };
+  const formatCustomerBalancesText = (cust: CustomerDebt) => yer(cust.balanceYer);
 
   const buildDebtMessageText = (cust: CustomerDebt) => {
     return `مرحباً ${cust.name}، نود تذكيركم بأن الرصيد المستحق عليكم لدى ${
@@ -2551,235 +2219,65 @@ export function DaftarAlMahallMobile() {
   }, [products, stockFilter, stockSearch]);
 
   const financialTotals = useMemo(() => {
-    const yerSalesFromInvoices = invoices
-      .filter((inv) => inv.currency === "YER")
-      .reduce((s, inv) => s + inv.paid, 0);
-    const sarSalesFromInvoices = invoices
-      .filter((inv) => inv.currency === "SAR")
-      .reduce((s, inv) => s + inv.paid, 0);
-
-    const yerExpenses = expenses
-      .filter((ex) => ex.currency === "YER")
-      .reduce((s, ex) => s + ex.amount, 0);
-    const sarExpenses = expenses
-      .filter((ex) => ex.currency === "SAR")
-      .reduce((s, ex) => s + ex.amount, 0);
-
-    let transferNetYer = 0;
-    let transferNetSar = 0;
-    for (const tr of internalTransfers) {
-      if (tr.direction === "SAR_TO_YER") {
-        transferNetSar -= tr.sourceAmount;
-        transferNetYer += tr.targetAmount;
-      } else {
-        transferNetYer -= tr.sourceAmount;
-        transferNetSar += tr.targetAmount;
-      }
-    }
-
-    const yerVault = Math.max(
-      0,
-      yerSalesFromInvoices + debtCollectionsYer - yerExpenses + transferNetYer
-    );
-    const sarVault = Math.max(
-      0,
-      sarSalesFromInvoices + debtCollectionsSar - sarExpenses + transferNetSar
-    );
-
-    const totalSalesYerAll = invoices.reduce((s, inv) => {
-      const valYer =
-        inv.currency === "SAR"
-          ? inv.total * Math.max(1, sarToYerRate)
-          : inv.total;
-      return s + valYer;
-    }, 0);
-
-    const totalPaidSalesYerAll = invoices.reduce((s, inv) => {
-      const valYer =
-        inv.currency === "SAR"
-          ? inv.paid * Math.max(1, sarToYerRate)
-          : inv.paid;
-      return s + valYer;
-    }, 0);
-
-    const collectionRatePct =
-      totalSalesYerAll > 0
-        ? Math.min(
-            100,
-            Math.round((totalPaidSalesYerAll / totalSalesYerAll) * 100)
-          )
-        : 100;
-
-    const totalCostYer = invoices.reduce((s, inv) => s + inv.costYer, 0);
+    const yerSalesFromInvoices = invoices.reduce((sum, invoice) => sum + invoice.paid, 0);
+    const yerExpenses = activeFinancialRecords(expenses).reduce((sum, expense) => sum + expense.amount, 0);
+    const yerVault = Math.max(0, yerSalesFromInvoices + debtCollectionsYer - yerExpenses - supplierSummary.paidYer);
+    const totalSalesYerAll = invoices.reduce((sum, invoice) => sum + invoice.total, 0);
+    const totalPaidSalesYerAll = invoices.reduce((sum, invoice) => sum + invoice.paid, 0);
+    const collectionRatePct = totalSalesYerAll > 0
+      ? Math.min(100, Math.round((totalPaidSalesYerAll / totalSalesYerAll) * 100))
+      : 100;
+    const totalCostYer = invoices.reduce((sum, invoice) => sum + invoice.costYer, 0);
     const grossProfitYer = totalSalesYerAll - totalCostYer;
-    const totalExpensesYerAll =
-      yerExpenses + sarExpenses * Math.max(1, sarToYerRate);
-    const netProfitYer = grossProfitYer - totalExpensesYerAll;
-
-    const totalReceivablesYer = customers.reduce((s, c) => s + c.balanceYer, 0);
-    const totalReceivablesSar = customers.reduce((s, c) => s + c.balanceSar, 0);
-
-    const productSalesMap = new Map<
-      string,
-      { name: string; qty: number; revenueYer: number }
-    >();
-    for (const inv of invoices) {
-      for (const l of inv.lines) {
-        const lineRevYer = getLineUnitPriceYer(l) * l.qty;
-        const existing = productSalesMap.get(l.productId);
+    const totalOperatingExpensesYerAll = expenseSummary.operatingYer;
+    const netProfitYer = grossProfitYer - totalOperatingExpensesYerAll;
+    const totalReceivablesYer = customers.reduce((sum, customer) => sum + customer.balanceYer, 0);
+    const productSalesMap = new Map<string, { name: string; qty: number; revenueYer: number }>();
+    for (const invoice of invoices) {
+      for (const line of invoice.lines) {
+        const lineRevenue = getLineUnitPriceYer(line) * line.qty;
+        const existing = productSalesMap.get(line.productId);
         if (existing) {
-          existing.qty += l.qty;
-          existing.revenueYer += lineRevYer;
+          existing.qty += line.qty;
+          existing.revenueYer += lineRevenue;
         } else {
-          productSalesMap.set(l.productId, {
-            name: l.name,
-            qty: l.qty,
-            revenueYer: lineRevYer,
-          });
+          productSalesMap.set(line.productId, { name: line.name, qty: line.qty, revenueYer: lineRevenue });
         }
       }
     }
-
     const topProductsByRevenue = Array.from(productSalesMap.values())
       .sort((a, b) => b.revenueYer - a.revenueYer)
       .slice(0, 5);
-
     return {
       yerVault,
-      sarVault,
       yerSalesFromInvoices,
-      sarSalesFromInvoices,
       yerExpenses,
-      sarExpenses,
-      transferNetYer,
-      transferNetSar,
       totalSalesYerAll,
       collectionRatePct,
       totalCostYer,
       grossProfitYer,
-      totalExpensesYerAll,
+      totalExpensesYerAll: yerExpenses,
+      totalOperatingExpensesYerAll,
       netProfitYer,
       totalReceivablesYer,
-      totalReceivablesSar,
       topProductsByRevenue,
     };
-  }, [
-    invoices,
-    expenses,
-    customers,
-    debtCollectionsYer,
-    debtCollectionsSar,
-    internalTransfers,
-    sarToYerRate,
-  ]);
-
-  const previewTargetAmount = useMemo(() => {
-    const amt = Math.max(0, Math.round(Number(transferSourceAmount) || 0));
-    const rate = Math.max(1, Number(transferRate) || 1);
-    if (transferDirection === "SAR_TO_YER") {
-      return Math.round(amt * rate);
-    }
-    return Math.round(amt / rate);
-  }, [transferDirection, transferSourceAmount, transferRate]);
-
-  const handleExecuteInternalTransfer = (e: React.FormEvent) => {
-    e.preventDefault();
-    const srcAmt = Math.max(0, Math.round(Number(transferSourceAmount) || 0));
-    const rate = Math.max(1, Number(transferRate) || 1);
-    if (srcAmt <= 0) {
-      setTransferNotice("أدخل مبلغ التحويل بشكل صحيح.");
-      return;
-    }
-
-    const tgtAmt =
-      transferDirection === "SAR_TO_YER"
-        ? Math.round(srcAmt * rate)
-        : Math.round(srcAmt / rate);
-
-    if (tgtAmt <= 0) {
-      setTransferNotice("المبلغ المحوّل صغير جداً مقارنة بسعر الصرف.");
-      return;
-    }
-
-    if (
-      transferDirection === "SAR_TO_YER" &&
-      srcAmt > financialTotals.sarVault
-    ) {
-      setTransferNotice(
-        `الرصيد السعودي المتاح (${formatMoney(
-          financialTotals.sarVault,
-          "SAR"
-        )}) أقل من مبلغ التحويل.`
-      );
-      return;
-    }
-
-    if (
-      transferDirection === "YER_TO_SAR" &&
-      srcAmt > financialTotals.yerVault
-    ) {
-      setTransferNotice(
-        `الرصيد اليمني المتاح (${formatMoney(
-          financialTotals.yerVault,
-          "YER"
-        )}) أقل من مبلغ التحويل.`
-      );
-      return;
-    }
-
-    const entry: InternalTransferEntry = {
-      id: `TR-${Date.now()}`,
-      direction: transferDirection,
-      sourceAmount: srcAmt,
-      targetAmount: tgtAmt,
-      rateUsed: rate,
-      dateLabel: `اليوم ${nowLabel()}`,
-    };
-
-    setInternalTransfers((prev) => [entry, ...prev]);
-    setTransferNotice(
-      transferDirection === "SAR_TO_YER"
-        ? `تم تحويل ${formatMoney(srcAmt, "SAR")} إلى ${formatMoney(
-            tgtAmt,
-            "YER"
-          )} بسعر ${rate.toLocaleString("en-US")}.`
-        : `تم تحويل ${formatMoney(srcAmt, "YER")} إلى ${formatMoney(
-            tgtAmt,
-            "SAR"
-          )} بسعر ${rate.toLocaleString("en-US")}.`
-    );
-    showCompletionSignal(
-      "تم التحويل الداخلي",
-      transferDirection === "SAR_TO_YER"
-        ? `${formatMoney(srcAmt, "SAR")} ← ${formatMoney(tgtAmt, "YER")}`
-        : `${formatMoney(srcAmt, "YER")} ← ${formatMoney(tgtAmt, "SAR")}`
-    );
-  };
-
+  }, [invoices, expenses, expenseSummary, supplierSummary, customers, debtCollectionsYer]);
   const handleCopyFinancialSummary = () => {
     const summaryText = [
       `📊 التقرير المالي — ${session.storeName} (${session.governorate})`,
-      `• الرصيد اليمني الفعلي: ${yer(financialTotals.yerVault)}`,
-      `• الرصيد السعودي الفعلي: ${formatMoney(financialTotals.sarVault, "SAR")}`,
-      `• إجمالي المبيعات (مكافئ ر.ي): ${yer(financialTotals.totalSalesYerAll)}`,
-      `• صافي الربح التقديري: ${yer(financialTotals.netProfitYer)}`,
-      `• ديون العملاء لنا: ${yer(
-        financialTotals.totalReceivablesYer
-      )} | ${formatMoney(financialTotals.totalReceivablesSar, "SAR")}`,
-      `• ديون الموردين علينا: ${yer(
-        supplierSummary.debtYer
-      )} | ${formatMoney(supplierSummary.debtSar, "SAR")}`,
-      `• نسبة التحصيل: ${financialTotals.collectionRatePct}% • نواقص المخزون: ${lowStockItems.length}`,
+      `• السيولة التقديرية: ${yer(financialTotals.yerVault)}` ,
+      `• إجمالي المبيعات: ${yer(financialTotals.totalSalesYerAll)}` ,
+      `• صافي الربح التقديري: ${yer(financialTotals.netProfitYer)}` ,
+      `• ديون العملاء لنا: ${yer(financialTotals.totalReceivablesYer)}` ,
+      `• ديون الموردين علينا: ${yer(supplierSummary.debtYer)}` ,
+      `• نسبة التحصيل: ${financialTotals.collectionRatePct}% • نواقص المخزون: ${lowStockItems.length}` ,
     ].join("\n");
-
-    if (navigator.clipboard?.writeText) {
-      navigator.clipboard.writeText(summaryText).catch(() => {});
-    }
+    if (navigator.clipboard?.writeText) navigator.clipboard.writeText(summaryText).catch(() => {});
     setReportCopied(true);
     showCompletionSignal("تم نسخ التقرير", "جاهز للصق أو الإرسال");
     setTimeout(() => setReportCopied(false), 2500);
   };
-
   if (!session.isAuthenticated) {
     return (
       <div
@@ -2795,7 +2293,7 @@ export function DaftarAlMahallMobile() {
             className={`${currentTheme.primaryBg} text-[#fdfaf0] px-6 py-6 border-b border-[#c99b3b]/60`}
           >
             <div className="flex items-center justify-between gap-3">
-              <div className="flex items-center gap-3">
+              <div className="min-w-0 flex items-center gap-3">
                 <div
                   className={`w-12 h-12 rounded-2xl ${currentTheme.badgeBg} border border-[#c99b3b]/70 flex items-center justify-center ${currentTheme.accentText}`}
                 >
@@ -2806,7 +2304,7 @@ export function DaftarAlMahallMobile() {
                     دفتر المحل
                   </h1>
                   <p className="text-xs text-[#d5e5dc] mt-0.5">
-                    إدارة حسابات التجار والمحلات (ريال يمني وسعودي)
+                    إدارة حسابات التجار والمحلات بالريال اليمني
                   </p>
                 </div>
               </div>
@@ -3014,13 +2512,11 @@ export function DaftarAlMahallMobile() {
   return (
     <div
       dir="rtl"
-      className="min-h-screen bg-[#f3f7f4] text-[#132a1e] flex flex-col overflow-x-auto"
+      className="min-h-screen bg-[#f3f7f4] text-[#132a1e] flex flex-col overflow-x-hidden"
     >
       <div
         className={
-          session.desktopViewMode
-            ? "min-w-[980px] flex-1 flex flex-col"
-            : "flex-1 flex flex-col"
+          "w-full min-w-0 flex-1 flex flex-col"
         }
       >
         <div
@@ -3028,20 +2524,20 @@ export function DaftarAlMahallMobile() {
         />
 
         <header
-          className={`${currentTheme.primaryBg} text-[#fdfaf0] border-b border-[#c99b3b]/60 px-4 py-3 shadow-sm`}
+          className={`${currentTheme.primaryBg} text-[#fdfaf0] border-b border-[#c99b3b]/60 px-3 sm:px-4 py-3 shadow-sm`}
         >
-          <div className="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-3">
+          <div className="mx-auto w-full max-w-[1600px] px-1 sm:px-2 xl:px-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="min-w-0 flex items-center gap-3">
               <div
                 className={`w-10 h-10 rounded-xl ${currentTheme.badgeBg} border border-[#c99b3b]/60 flex items-center justify-center ${currentTheme.accentText}`}
               >
                 <Store className="w-5 h-5" />
               </div>
-              <div>
-                <h1 className="font-bold text-base sm:text-lg leading-tight">
+              <div className="min-w-0 flex-1">
+                <h1 className="font-bold text-base sm:text-lg leading-tight truncate">
                   {session.storeName}
                 </h1>
-                <p className="text-xs text-[#d6e5dc] flex flex-wrap items-center gap-1.5 mt-0.5">
+                <p className="text-[11px] sm:text-xs text-[#d6e5dc] flex flex-wrap items-center gap-x-1.5 gap-y-1 mt-1 leading-relaxed">
                   <MapPin
                     className={`w-3.5 h-3.5 ${currentTheme.accentText}`}
                   />
@@ -3060,16 +2556,17 @@ export function DaftarAlMahallMobile() {
               </div>
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="w-full sm:w-auto grid grid-cols-3 sm:flex items-stretch gap-2">
               <button
                 type="button"
+                aria-label={session.desktopViewMode ? "العودة إلى عرض الهاتف" : "تفعيل عرض الكمبيوتر"}
                 onClick={() =>
                   setSession((prev) => ({
                     ...prev,
                     desktopViewMode: !prev.desktopViewMode,
                   }))
                 }
-                className={`px-3 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 border transition ${
+                className={`min-h-11 min-w-0 justify-center px-2 sm:px-3 py-2 rounded-xl text-[11px] sm:text-xs font-bold flex items-center gap-1.5 border transition ${
                   session.desktopViewMode
                     ? "bg-[#fef08a] text-[#132a1e] border-[#eab308]"
                     : `${currentTheme.badgeBg} text-[#fdfaf0] border-[#c99b3b]/40 hover:opacity-90`
@@ -3079,22 +2576,23 @@ export function DaftarAlMahallMobile() {
                 {session.desktopViewMode ? (
                   <>
                     <Smartphone className="w-4 h-4" />
-                    <span>عرض هاتف</span>
+                    <span className="hidden sm:inline">عرض هاتف</span>
                   </>
                 ) : (
                   <>
                     <Monitor
                       className={`w-4 h-4 ${currentTheme.accentText}`}
                     />
-                    <span>عرض كمبيوتر</span>
+                    <span className="hidden sm:inline">عرض كمبيوتر</span>
                   </>
                 )}
               </button>
 
               <button
                 type="button"
+                aria-label={isOwner ? "قفل وضع المالك" : "فتح وضع المالك"}
                 onClick={handleRoleToggle}
-                className={`px-3 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 border transition ${
+                className={`min-h-11 min-w-0 justify-center px-2 sm:px-3 py-2 rounded-xl text-[11px] sm:text-xs font-bold flex items-center gap-1.5 border transition ${
                   isOwner
                     ? "bg-[#eab308] text-[#132a1e] border-[#fef08a]"
                     : `${currentTheme.badgeBg} text-[#fdfaf0] border-[#c99b3b]/50 hover:opacity-90`
@@ -3103,18 +2601,19 @@ export function DaftarAlMahallMobile() {
                 {isOwner ? (
                   <>
                     <Unlock className="w-4 h-4" />
-                    <span>وضع المالك (قفل)</span>
+                    <span className="hidden sm:inline">وضع المالك (قفل)</span>
                   </>
                 ) : (
                   <>
                     <Lock className={`w-4 h-4 ${currentTheme.accentText}`} />
-                    <span>كاشير — فتح المالك</span>
+                    <span className="hidden sm:inline">كاشير — فتح المالك</span>
                   </>
                 )}
               </button>
 
               <button
                 type="button"
+                aria-label="تسجيل الخروج"
                 onClick={() =>
                   setSession((prev) => ({
                     ...prev,
@@ -3122,17 +2621,17 @@ export function DaftarAlMahallMobile() {
                     role: "cashier",
                   }))
                 }
-                className="px-3 py-2 rounded-xl text-xs font-semibold bg-black/25 text-[#f3e8c8] border border-[#c99b3b]/30 hover:bg-black/35 flex items-center gap-1"
+                className="min-h-11 min-w-0 justify-center px-2 sm:px-3 py-2 rounded-xl text-[11px] sm:text-xs font-semibold bg-black/25 text-[#f3e8c8] border border-[#c99b3b]/30 hover:bg-black/35 flex items-center gap-1"
               >
                 <LogOut className="w-4 h-4" />
-                <span>خروج</span>
+                <span className="hidden sm:inline">خروج</span>
               </button>
             </div>
           </div>
         </header>
 
-        <nav className="bg-white border-b border-[#dce6e0] px-3 py-2 sticky top-0 z-20">
-          <div className="max-w-6xl mx-auto flex items-center gap-1.5 overflow-x-auto">
+        <nav className="hidden md:block bg-white border-b border-[#dce6e0] px-3 py-2 sticky top-0 z-20">
+          <div className="mx-auto w-full max-w-[1600px] px-1 xl:px-6 flex items-center gap-1.5 overflow-x-auto">
             {[
               { id: "pos", label: "نقطة البيع", icon: ShoppingCart },
               { id: "debts", label: "الديون والواتساب", icon: Users },
@@ -3143,38 +2642,73 @@ export function DaftarAlMahallMobile() {
               { id: "settings", label: "الإعدادات", icon: Settings },
             ].map(({ id, label, icon: Icon }) => {
               const active = activeTab === id;
-              const showLowBadge =
-                id === "stock" &&
-                lowStockItems.length > 0 &&
+              const showLowBadge = id === "stock" && lowStockItems.length > 0 &&
                 (isOwner || session.cashierPermissions.showLowStockBadge);
               return (
-                <button
-                  key={id}
-                  type="button"
-                  onClick={() => setActiveTab(id as ActiveTab)}
-                  className={`min-h-[42px] px-3.5 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 whitespace-nowrap transition ${
-                    active
-                      ? `${currentTheme.primaryBg} text-[#fdfaf0] border border-[#c99b3b]`
-                      : "bg-[#f4f7f5] text-[#3a5246] hover:bg-[#e7efe9]"
-                  }`}
-                >
+                <button key={id} type="button" onClick={() => setActiveTab(id as ActiveTab)}
+                  className={`min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 whitespace-nowrap transition ${active ? `${currentTheme.primaryBg} text-[#fdfaf0] border border-[#c99b3b]` : "bg-[#f4f7f5] text-[#3a5246] hover:bg-[#e7efe9]"}`}>
                   <Icon className={`w-4 h-4 ${currentTheme.accentText}`} />
                   <span>{label}</span>
-                  {showLowBadge && (
-                    <span className="px-1.5 py-0.5 text-[10px] rounded-full bg-amber-100 text-amber-900 border border-amber-300">
-                      {lowStockItems.length}
-                    </span>
-                  )}
+                  {showLowBadge && <span className="px-1.5 py-0.5 text-[10px] rounded-full bg-amber-100 text-amber-900 border border-amber-300">{lowStockItems.length}</span>}
                 </button>
               );
             })}
           </div>
         </nav>
 
+        <nav aria-label="التنقل الرئيسي" className="md:hidden fixed inset-x-0 bottom-0 z-40 border-t border-[#dce6e0] bg-white/95 backdrop-blur-md shadow-[0_-8px_24px_rgba(19,42,30,0.08)] pb-[env(safe-area-inset-bottom)]">
+          {mobileMoreOpen && (
+            <>
+              <button type="button" aria-label="إغلاق قائمة المزيد" className="fixed inset-0 z-40 bg-black/20" onClick={() => setMobileMoreOpen(false)} />
+              <div className="absolute z-50 bottom-full inset-x-3 mb-2 rounded-2xl border border-[#dce6e0] bg-white p-2 shadow-xl">
+                <div className="grid grid-cols-2 gap-2">
+                  {[
+                    { id: "expenses", label: "المصاريف والسحب", icon: Wallet },
+                    { id: "invoices", label: "الموردون والفواتير", icon: Receipt },
+                    { id: "reports", label: "التقارير المالية", icon: BarChart3 },
+                    { id: "settings", label: "الإعدادات", icon: Settings },
+                  ].map(({id,label,icon:Icon}) => (
+                    <button key={id} type="button" onClick={() => { setActiveTab(id as ActiveTab); setMobileMoreOpen(false); }}
+                      className={`min-h-12 rounded-xl border px-3 py-2 text-xs font-bold flex items-center gap-2 ${activeTab === id ? "border-[#c99b3b] bg-[#143d29] text-white" : "border-[#e2eae5] bg-[#f7faf8] text-[#274636]"}`}>
+                      <Icon className="h-4 w-4 shrink-0" /><span>{label}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </>
+          )}
+          <div className="mx-auto grid max-w-xl grid-cols-4 gap-1 px-2 pt-2 pb-1">
+            {[
+              { id: "pos", label: "البيع", icon: ShoppingCart },
+              { id: "stock", label: "المخزون", icon: Layers },
+              { id: "debts", label: "الديون", icon: Users },
+            ].map(({id,label,icon:Icon}) => {
+              const active = activeTab === id;
+              const showLowBadge = id === "stock" && lowStockItems.length > 0 &&
+                (isOwner || session.cashierPermissions.showLowStockBadge);
+              return (
+                <button key={id} type="button" aria-current={active ? "page" : undefined}
+                  onClick={() => { setActiveTab(id as ActiveTab); setMobileMoreOpen(false); }}
+                  className={`relative min-h-[54px] min-w-0 rounded-xl px-1 py-1 flex flex-col items-center justify-center gap-1 text-[11px] font-extrabold transition ${active ? "bg-[#edf4ef] text-[#143d29]" : "text-[#64776c]"}`}>
+                  <span className="relative"><Icon className="h-5 w-5" />{showLowBadge && <span className="absolute -top-1.5 -left-2 min-w-4 rounded-full bg-amber-500 px-1 text-[9px] leading-4 text-white">{lowStockItems.length}</span>}</span>
+                  <span>{label}</span>
+                </button>
+              );
+            })}
+            <button type="button" aria-label="فتح الأقسام الإضافية" aria-expanded={mobileMoreOpen} aria-haspopup="true"
+              onClick={() => setMobileMoreOpen((open) => !open)}
+              className={`min-h-[54px] min-w-0 rounded-xl px-1 py-1 flex flex-col items-center justify-center gap-1 text-[11px] font-extrabold transition ${mobileMoreOpen || ["expenses","invoices","reports","settings"].includes(activeTab) ? "bg-[#edf4ef] text-[#143d29]" : "text-[#64776c]"}`}>
+              <MoreHorizontal className="h-5 w-5" /><span>المزيد</span>
+            </button>
+          </div>
+        </nav>
+
         <main
           className={`flex-1 ${
-            session.desktopViewMode ? "max-w-none px-6" : "max-w-6xl"
-          } w-full mx-auto p-4 space-y-4`}
+            session.desktopViewMode
+              ? "max-w-[1600px] md:px-6 xl:px-8"
+              : "max-w-6xl"
+          } w-full min-w-0 mx-auto px-3 sm:px-4 lg:px-6 py-4 !pb-24 md:!pb-4 space-y-4`}
         >
           {completionBanner && (
             <div
@@ -3205,6 +2739,22 @@ export function DaftarAlMahallMobile() {
 
           {activeTab === "pos" && (
             <div className="space-y-4">
+              {products.length === 0 && (
+                <section className="rounded-2xl border border-[#c99b3b]/60 bg-white p-4 sm:p-5 shadow-sm space-y-3" aria-labelledby="first-run-title">
+                  <div className="flex items-start gap-3">
+                    <div className="h-11 w-11 shrink-0 rounded-xl bg-[#edf4ef] text-[#143d29] flex items-center justify-center"><Store className="h-5 w-5" /></div>
+                    <div className="min-w-0">
+                      <h2 id="first-run-title" className="text-base sm:text-lg font-extrabold text-[#143d29]">أهلاً بك في دفتر المحل الذكي</h2>
+                      <p className="mt-1 text-sm leading-6 text-[#52695d]">حسابك جاهز للبدء. لا توجد بيانات تجارية بعد؛ أضف أول صنف أو راجع بيانات المحل، وستظهر أرقامك وتقاريرك من عملياتك الفعلية فقط.</p>
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <button type="button" onClick={() => setActiveTab("stock")} className="min-h-12 rounded-xl bg-[#143d29] px-4 py-3 text-sm font-extrabold text-white flex items-center justify-center gap-2"><PackagePlus className="h-4 w-4" /> إضافة أول صنف للمخزون</button>
+                    <button type="button" onClick={() => setActiveTab("settings")} className="min-h-12 rounded-xl border border-[#c7d6cd] bg-[#f7faf8] px-4 py-3 text-sm font-bold text-[#274636] flex items-center justify-center gap-2"><Settings className="h-4 w-4" /> مراجعة بيانات المحل</button>
+                  </div>
+                  <p className="text-[11px] text-[#647a6e]">يمكنك استخدام التطبيق لأي نشاط: بقالة، جوالات، ملابس، عطور، أدوات منزلية أو جملة وتجزئة.</p>
+                </section>
+              )}
               <div
                 className={`w-full ${currentTheme.primaryBg} text-[#fdfaf0] rounded-2xl border border-[#c99b3b]/70 p-3.5 shadow-sm space-y-3`}
               >
@@ -3275,10 +2825,7 @@ export function DaftarAlMahallMobile() {
                       >
                         <span>بيع سريع</span>
                         <span className="text-[#fef08a]">
-                          {formatMoney(
-                            convertYerToDisplay(item.unitPriceYer),
-                            saleCurrency
-                          )}
+                          {yer(Math.round(item.unitPriceYer))}
                         </span>
                       </button>
                     </div>
@@ -3314,51 +2861,6 @@ export function DaftarAlMahallMobile() {
                   </div>
 
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <div className="flex items-center gap-1 bg-[#fdf6e4] p-1 rounded-xl border border-[#e3c67d]">
-                      <button
-                        type="button"
-                        onClick={() => setSaleCurrency("YER")}
-                        className={`px-2.5 py-1 rounded-lg text-xs font-bold ${
-                          saleCurrency === "YER"
-                            ? `${currentTheme.primaryBg} text-[#fdfaf0]`
-                            : "text-[#7a540e]"
-                        }`}
-                      >
-                        يمني (ر.ي)
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setSaleCurrency("SAR")}
-                        className={`px-2.5 py-1 rounded-lg text-xs font-bold ${
-                          saleCurrency === "SAR"
-                            ? `${currentTheme.primaryBg} text-[#fdfaf0]`
-                            : "text-[#7a540e]"
-                        }`}
-                      >
-                        سعودي (ر.س)
-                      </button>
-                    </div>
-
-                    {saleCurrency === "SAR" && (
-                      <div className="flex items-center gap-1 bg-[#f4f7f5] px-2 py-1 rounded-xl border border-[#dce6e0] text-xs">
-                        <span className="font-bold text-[#274636]">
-                          سعر الصرف:
-                        </span>
-                        <input
-                          type="number"
-                          min={1}
-                          step={1}
-                          value={sarToYerRate}
-                          onChange={(e) => {
-                            const r = Math.max(1, Number(e.target.value) || 1);
-                            setSarToYerRate(r);
-                            setTransferRate(r);
-                          }}
-                          className="w-16 rounded-lg border border-[#c7d6cd] bg-white px-1.5 py-0.5 text-center font-bold"
-                        />
-                      </div>
-                    )}
-
                     <div className="flex flex-wrap items-center gap-1 bg-[#f4f7f5] p-1 rounded-xl border border-[#dce6e0]">
                       {(
                         [
@@ -3407,8 +2909,8 @@ export function DaftarAlMahallMobile() {
                       <Usb className="w-3.5 h-3.5 text-[#b7892b]" />
                       <span>
                         {scannerModeEnabled
-                          ? "قارئ خارجي: جاهز"
-                          : "قارئ خارجي: متوقف"}
+                          ? "قارئ USB / Bluetooth: مفعّل"
+                          : "قارئ USB / Bluetooth: معطّل"}
                       </span>
                     </button>
 
@@ -3427,6 +2929,10 @@ export function DaftarAlMahallMobile() {
                     </button>
                   </div>
                 </div>
+
+                <p className="text-[11px] leading-5 text-[#52695d]">
+                  القارئ السلكي أو Bluetooth يعمل عند توصيله أو إقرانه بوضع لوحة المفاتيح (HID)، مع ضبطه لإرسال Enter بعد قراءة الباركود.
+                </p>
 
                 <form onSubmit={handleBarcodeScan} className="flex gap-2">
                   <div className="relative flex-1">
@@ -3457,14 +2963,14 @@ export function DaftarAlMahallMobile() {
 
               <div
                 className={`grid grid-cols-1 ${
-                  session.desktopViewMode ? "grid-cols-3" : "lg:grid-cols-3"
+                  "md:grid-cols-3"
                 } gap-4 items-start`}
               >
                 <div className="bg-white rounded-2xl border border-[#dce6e0] p-4 shadow-sm space-y-3">
                   <div className="flex items-center justify-between">
                     <h2 className="font-bold text-sm text-[#143d29]">
                       فاتورة السلة {activeCartIndex + 1} (
-                      {saleCurrency === "SAR" ? "سعودي ر.س" : "يمني ر.ي"})
+                      يمني ر.ي)
                     </h2>
                     {completionBanner && (
                       <span className="px-2.5 py-0.5 rounded-full bg-[#1f7a4d] text-white text-[11px] font-bold flex items-center gap-1">
@@ -3481,10 +2987,7 @@ export function DaftarAlMahallMobile() {
                           ✓ إشعار الفاتورة {postCompleteInvoice.id}
                         </span>
                         <span className="text-xs font-extrabold text-[#7a540e]">
-                          {formatMoney(
-                            postCompleteInvoice.total,
-                            postCompleteInvoice.currency
-                          )}
+                          {yer(postCompleteInvoice.total)}
                         </span>
                       </div>
                       <p className="text-[11px] text-[#5d420f]">
@@ -3524,7 +3027,7 @@ export function DaftarAlMahallMobile() {
                     <div className="divide-y divide-[#eef3f0] max-h-60 overflow-y-auto space-y-1">
                       {currentCart.map((line, idx) => {
                         const activePriceYer = getLineUnitPriceYer(line);
-                        const lineDisplay = convertYerToDisplay(
+                        const lineDisplay = Math.round(
                           line.qty * activePriceYer
                         );
                         return (
@@ -3544,7 +3047,7 @@ export function DaftarAlMahallMobile() {
                               </div>
                               <div className="flex items-center gap-1.5">
                                 <span className="font-extrabold text-[#143d29]">
-                                  {formatMoney(lineDisplay, saleCurrency)}
+                                  {yer(lineDisplay)}
                                 </span>
                                 <button
                                   type="button"
@@ -3684,7 +3187,7 @@ export function DaftarAlMahallMobile() {
                       <div className="space-y-2 bg-[#fafcfb] p-2.5 rounded-xl border border-[#dce6e0]">
                         <div>
                           <label className="block font-bold text-[#274636] mb-1">
-                            العملاء (أرصدة يمني وسعودي مستقلة)
+                            العملاء (الأرصدة بالريال اليمني)
                           </label>
                           <select
                             value={selectedCustomerId}
@@ -3702,9 +3205,6 @@ export function DaftarAlMahallMobile() {
                                   {canSeeBalances
                                     ? `${c.name} — يمني: ${yer(
                                         c.balanceYer
-                                      )} | سعودي: ${formatMoney(
-                                        c.balanceSar,
-                                        "SAR"
                                       )}`
                                     : `${c.name} (${c.phone})`}
                                 </option>
@@ -3752,7 +3252,7 @@ export function DaftarAlMahallMobile() {
                         <span className="font-bold text-[#274636] flex items-center gap-1">
                           <Percent className="w-3.5 h-3.5 text-[#c99b3b]" />
                           <span>
-                            الخصم ({saleCurrency === "SAR" ? "ر.س" : "ر.ي"})
+                            الخصم (ر.ي)
                           </span>
                         </span>
                         <input
@@ -3773,7 +3273,7 @@ export function DaftarAlMahallMobile() {
                     <div className="flex items-center justify-between gap-2">
                       <span className="font-bold text-[#274636]">
                         المدفوع الآن (
-                        {saleCurrency === "SAR" ? "ر.س" : "ر.ي"})
+                        ر.ي)
                       </span>
                       <input
                         type="number"
@@ -3800,37 +3300,31 @@ export function DaftarAlMahallMobile() {
                       <div className="flex justify-between">
                         <span className="text-[#52695d]">المجموع الفرعي:</span>
                         <span className="font-bold">
-                          {formatMoney(
-                            cartSummary.subtotalDisplay,
-                            saleCurrency
-                          )}
+                          {yer(cartSummary.subtotalDisplay)}
                         </span>
                       </div>
                       <div className="flex justify-between">
                         <span className="text-[#52695d]">الخصم:</span>
                         <span className="font-bold text-[#8a6112]">
-                          {formatMoney(
-                            cartSummary.cleanDiscountDisplay,
-                            saleCurrency
-                          )}
+                          {yer(cartSummary.cleanDiscountDisplay)}
                         </span>
                       </div>
                       <div className="flex justify-between text-sm font-extrabold text-[#143d29] pt-1 border-t border-[#e3ece7]">
                         <span>الصافي:</span>
                         <span>
-                          {formatMoney(cartSummary.totalDisplay, saleCurrency)}
+                          {yer(cartSummary.totalDisplay)}
                         </span>
                       </div>
                       <div className="flex justify-between font-bold text-[#1b6b43]">
                         <span>المدفوع الآن:</span>
                         <span>
-                          {formatMoney(cartSummary.paidDisplay, saleCurrency)}
+                          {yer(cartSummary.paidDisplay)}
                         </span>
                       </div>
                       <div className="flex justify-between font-bold text-[#7a540e]">
                         <span>الباقي آجل (على الدين):</span>
                         <span>
-                          {formatMoney(cartSummary.dueDisplay, saleCurrency)}
+                          {yer(cartSummary.dueDisplay)}
                         </span>
                       </div>
 
@@ -3845,7 +3339,8 @@ export function DaftarAlMahallMobile() {
                     <button
                       type="button"
                       onClick={handleCompleteSale}
-                      className={`w-full py-2.5 px-4 rounded-2xl ${currentTheme.primaryBg} ${currentTheme.primaryHover} text-[#fdfaf0] font-extrabold text-sm border border-[#c99b3b]/60 transition`}
+                      disabled={currentCart.length === 0}
+                      className={`w-full py-2.5 px-4 rounded-2xl ${currentTheme.primaryBg} ${currentTheme.primaryHover} text-[#fdfaf0] font-extrabold text-sm border border-[#c99b3b]/60 transition disabled:opacity-45 disabled:cursor-not-allowed`}
                     >
                       إتمام الفاتورة
                     </button>
@@ -3854,33 +3349,37 @@ export function DaftarAlMahallMobile() {
 
                 <div
                   className={`${
-                    session.desktopViewMode ? "col-span-2" : "lg:col-span-2"
+                    "md:col-span-2"
                   } bg-white rounded-2xl border border-[#dce6e0] p-4 shadow-sm space-y-3`}
                 >
                   <div className="flex items-center justify-between">
                     <h2 className="font-bold text-sm text-[#143d29]">
-                      الأصناف ({products.length})
+                      الأصناف ({visiblePosProducts.length})
                     </h2>
                     <span className="text-[11px] text-[#5c7367]">
                       نشاط المحل الأساسي: {session.activity}
                     </span>
                   </div>
 
-                  <div
-                    className={
-                      session.desktopViewMode
-                        ? "grid grid-cols-2 gap-3"
-                        : "divide-y divide-[#eef3f0]"
-                    }
-                  >
-                    {products.map((prod) => (
+                  <div className="mb-3">
+                    <input
+                      type="search"
+                      value={posProductSearch}
+                      onChange={(e) => setPosProductSearch(e.target.value)}
+                      placeholder="ابحث عن اسم الصنف أو الباركود..."
+                      aria-label="البحث في أصناف البيع"
+                      className="w-full min-h-11 rounded-xl border border-[#c7d6cd] bg-[#fafcfb] px-3 text-sm focus:outline-none focus:border-[#143d29]"
+                    />
+                  </div>
+                  <div className="grid grid-cols-2 sm:grid-cols-2 xl:grid-cols-3 gap-2.5">
+                    {visiblePosProducts.length === 0 ? (
+                      <p className="col-span-full rounded-xl border border-dashed border-[#d6e2da] bg-[#fafcfb] p-4 text-center text-xs text-[#647a6e]">
+                        لا توجد أصناف تطابق البحث.
+                      </p>
+                    ) : visiblePosProducts.map((prod) => (
                       <div
                         key={prod.id}
-                        className={`py-2.5 flex flex-wrap items-center justify-between gap-2 ${
-                          session.desktopViewMode
-                            ? "border border-[#eef3f0] rounded-xl px-3 bg-[#fafcfb]"
-                            : ""
-                        }`}
+                        className="min-w-0 rounded-xl border border-[#eef3f0] bg-[#fafcfb] p-2.5 flex flex-col justify-between gap-2"
                       >
                         <div>
                           <div className="font-bold text-sm text-[#132a1e] flex flex-wrap items-center gap-1.5">
@@ -3894,30 +3393,21 @@ export function DaftarAlMahallMobile() {
                           <div className="text-xs text-[#52695d] flex flex-wrap gap-2 mt-0.5">
                             <span>
                               حبة:{" "}
-                              {formatMoney(
-                                convertYerToDisplay(prod.unitPriceYer),
-                                saleCurrency
-                              )}
+                              {yer(Math.round(prod.unitPriceYer))}
                             </span>
                             <span>•</span>
                             <span>
                               كرتون ({prod.unitsPerCarton}):{" "}
-                              {formatMoney(
-                                convertYerToDisplay(prod.cartonPriceYer),
-                                saleCurrency
-                              )}
+                              {yer(Math.round(prod.cartonPriceYer))}
                             </span>
                             {prod.weightEnabled && (
                               <>
                                 <span>•</span>
                                 <span>
                                   كيلو:{" "}
-                                  {formatMoney(
-                                    convertYerToDisplay(
+                                  {yer(Math.round(
                                       prod.kgPriceYer || prod.unitPriceYer
-                                    ),
-                                    saleCurrency
-                                  )}
+                                    ))}
                                 </span>
                               </>
                             )}
@@ -3932,7 +3422,7 @@ export function DaftarAlMahallMobile() {
                               <button
                                 type="button"
                                 onClick={() => addProductToCart(prod, "kg")}
-                                className="px-2 py-1.5 rounded-xl bg-[#fdf6e4] text-[#7a540e] border border-[#e3c67d] text-[11px] font-bold"
+                                className="min-h-11 px-2 py-2 rounded-xl bg-[#fdf6e4] text-[#7a540e] border border-[#e3c67d] text-[11px] font-bold"
                               >
                                 + كيلو
                               </button>
@@ -3941,7 +3431,7 @@ export function DaftarAlMahallMobile() {
                                 onClick={() =>
                                   addProductToCart(prod, "half_kg")
                                 }
-                                className="px-2 py-1.5 rounded-xl bg-[#fdf6e4] text-[#7a540e] border border-[#e3c67d] text-[11px] font-bold"
+                                className="min-h-11 px-2 py-2 rounded-xl bg-[#fdf6e4] text-[#7a540e] border border-[#e3c67d] text-[11px] font-bold"
                               >
                                 + نص
                               </button>
@@ -3950,7 +3440,7 @@ export function DaftarAlMahallMobile() {
                                 onClick={() =>
                                   addProductToCart(prod, "quarter_kg")
                                 }
-                                className="px-2 py-1.5 rounded-xl bg-[#fdf6e4] text-[#7a540e] border border-[#e3c67d] text-[11px] font-bold"
+                                className="min-h-11 px-2 py-2 rounded-xl bg-[#fdf6e4] text-[#7a540e] border border-[#e3c67d] text-[11px] font-bold"
                               >
                                 + ربع
                               </button>
@@ -3961,7 +3451,7 @@ export function DaftarAlMahallMobile() {
                             onClick={() =>
                               addProductToCart(prod, defaultSaleType)
                             }
-                            className={`px-3 py-1.5 rounded-xl ${currentTheme.primaryBg} text-[#fdfaf0] text-xs font-bold`}
+                            className={`min-h-11 px-3 py-2 rounded-xl ${currentTheme.primaryBg} text-[#fdfaf0] text-xs font-bold`}
                           >
                             + إضافة للسلة
                           </button>
@@ -3976,12 +3466,16 @@ export function DaftarAlMahallMobile() {
 
           {activeTab === "debts" && (
             <div className="space-y-4">
+              <div className="rounded-2xl bg-[#143d29] text-white px-4 py-4 sm:px-5 sm:py-5 shadow-sm">
+                <div className="flex items-center justify-between gap-3"><div className="min-w-0"><p className="text-[11px] font-bold text-[#d9e8df]">إدارة حسابات العملاء</p><h1 className="mt-1 text-lg sm:text-xl font-extrabold">الديون والتحصيل</h1><p className="mt-1 text-xs leading-5 text-[#e2eee7]">تابع المبالغ الآجلة وسجّل السداد بوضوح.</p></div><div className="h-11 w-11 shrink-0 rounded-xl bg-white/10 flex items-center justify-center"><Users className="h-5 w-5 text-[#f1cd73]" /></div></div>
+                <div className="mt-3 grid grid-cols-2 gap-2 text-xs"><div className="rounded-xl bg-white/10 p-2.5"><span className="block text-[#d9e8df]">عدد العملاء</span><strong className="mt-1 block text-base">{customers.length}</strong></div><div className="rounded-xl bg-white/10 p-2.5"><span className="block text-[#d9e8df]">إجمالي المستحق</span><strong className="mt-1 block text-sm">{isOwner ? yer(financialTotals.totalReceivablesYer) : "محجوب"}</strong></div></div>
+              </div>
               <div className="bg-white rounded-2xl border border-[#dce6e0] p-4 shadow-sm space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h2 className="font-bold text-sm text-[#143d29] flex items-center gap-1.5">
                     <Users className="w-4 h-4 text-[#c99b3b]" />
                     <span>
-                      الديون المستقلة (يمني / سعودي) والواتساب والرسائل النصية
+                      الديون المستقلة بالريال اليمني والواتساب والرسائل النصية
                     </span>
                   </h2>
                   {!isOwner ? (
@@ -3994,20 +3488,13 @@ export function DaftarAlMahallMobile() {
                       <span className="px-3 py-1 rounded-xl bg-[#fdfaf0] text-[#143d29] border border-[#e5c982]">
                         ديون يمني: {yer(financialTotals.totalReceivablesYer)}
                       </span>
-                      <span className="px-3 py-1 rounded-xl bg-[#f3f7f4] text-[#143d29] border border-[#c8d8ce]">
-                        ديون سعودي:{" "}
-                        {formatMoney(
-                          financialTotals.totalReceivablesSar,
-                          "SAR"
-                        )}
-                      </span>
                     </div>
                   )}
                 </div>
 
                 <form
                   onSubmit={handleCreateDebtCustomer}
-                  className="grid grid-cols-1 sm:grid-cols-5 gap-2.5 pt-2 border-t border-[#eef3f0] text-xs"
+                  className="grid grid-cols-1 sm:grid-cols-4 gap-2.5 pt-2 border-t border-[#eef3f0] text-xs"
                 >
                   <input
                     type="text"
@@ -4023,16 +3510,6 @@ export function DaftarAlMahallMobile() {
                     placeholder="رقم الهاتف / واتساب"
                     className="rounded-xl border border-[#c7d6cd] bg-[#fafcfb] px-3 py-2"
                   />
-                  <select
-                    value={debtNewCurrency}
-                    onChange={(e) =>
-                      setDebtNewCurrency(e.target.value as CurrencyCode)
-                    }
-                    className="rounded-xl border border-[#c7d6cd] bg-[#fafcfb] px-3 py-2 font-bold"
-                  >
-                    <option value="YER">رصيد افتتاحي: يمني (ر.ي)</option>
-                    <option value="SAR">رصيد افتتاحي: سعودي (ر.س)</option>
-                  </select>
                   <input
                     type="number"
                     min={0}
@@ -4097,11 +3574,6 @@ export function DaftarAlMahallMobile() {
                               ? `يمني: ${yer(cust.balanceYer)}`
                               : "يمني: محجوب"}
                           </span>
-                          <span className="text-xs font-extrabold px-2.5 py-1.5 rounded-xl bg-[#fdfaf0] border border-[#e5c982] text-[#7a540e]">
-                            {canViewBalance
-                              ? `سعودي: ${formatMoney(cust.balanceSar, "SAR")}`
-                              : "سعودي: محجوب"}
-                          </span>
 
                           <button
                             type="button"
@@ -4110,11 +3582,6 @@ export function DaftarAlMahallMobile() {
                                 isEditingThis ? null : cust.id
                               );
                               setDebtActionMode("سداد");
-                              setDebtActionCurrency(
-                                cust.balanceSar > 0 && cust.balanceYer === 0
-                                  ? "SAR"
-                                  : "YER"
-                              );
                               setDebtActionAmount(0);
                               setDebtActionNote("");
                             }}
@@ -4149,7 +3616,7 @@ export function DaftarAlMahallMobile() {
                       {isEditingThis && (
                         <form
                           onSubmit={handleSubmitDebtMovement}
-                          className="rounded-xl bg-[#fafcfb] border border-[#dce6e0] p-3 grid grid-cols-1 sm:grid-cols-6 gap-2 items-center"
+                          className="rounded-xl bg-[#fafcfb] border border-[#dce6e0] p-3 grid grid-cols-1 sm:grid-cols-5 gap-2 items-center"
                         >
                           <select
                             value={debtActionMode}
@@ -4164,18 +3631,6 @@ export function DaftarAlMahallMobile() {
                             <option value="إضافة دين">إضافة دين للعميل</option>
                           </select>
 
-                          <select
-                            value={debtActionCurrency}
-                            onChange={(e) =>
-                              setDebtActionCurrency(
-                                e.target.value as CurrencyCode
-                              )
-                            }
-                            className="rounded-lg border border-[#c7d6cd] bg-white px-2.5 py-1.5 font-bold"
-                          >
-                            <option value="YER">يمني (ر.ي)</option>
-                            <option value="SAR">سعودي (ر.س)</option>
-                          </select>
 
                           {debtActionMode === "سداد" && (
                             <select
@@ -4232,10 +3687,7 @@ export function DaftarAlMahallMobile() {
                           <span>
                             آخر حركة: <strong>{cust.movements[0].type}</strong>{" "}
                             (
-                            {formatMoney(
-                              cust.movements[0].amount,
-                              cust.movements[0].currency
-                            )}
+                            {yer(cust.movements[0].amount)}
                             ) — {cust.movements[0].note}
                           </span>
                           <span>{cust.movements[0].dateLabel}</span>
@@ -4250,6 +3702,10 @@ export function DaftarAlMahallMobile() {
 
           {activeTab === "stock" && (
             <div className="space-y-4">
+              <div className="rounded-2xl bg-[#143d29] text-white px-4 py-4 sm:px-5 sm:py-5 shadow-sm"><div className="flex items-center justify-between gap-3"><div className="min-w-0"><p className="text-[11px] font-bold text-[#d9e8df]">إدارة الأصناف والكميات</p><h1 className="mt-1 text-lg sm:text-xl font-extrabold">المخزون</h1><p className="mt-1 text-xs text-[#e2eee7]">أضف الأصناف، راجع الكميات، وتابع النواقص.</p></div><div className="h-11 w-11 shrink-0 rounded-xl bg-white/10 flex items-center justify-center"><PackagePlus className="h-5 w-5 text-[#f1cd73]" /></div></div><div className="mt-3 grid grid-cols-2 gap-2 text-xs"><div className="rounded-xl bg-white/10 p-2.5"><span className="block text-[#d9e8df]">إجمالي الأصناف</span><strong className="mt-1 block text-base">{products.length}</strong></div><div className="rounded-xl bg-white/10 p-2.5"><span className="block text-[#d9e8df]">أصناف منخفضة</span><strong className="mt-1 block text-base">{lowStockItems.length}</strong></div></div></div>
+              <div className="rounded-2xl bg-amber-50 border border-amber-200 p-3 text-xs text-[#704b08]">
+                <strong>تنبيه محاسبي:</strong> أوقفنا التوريد السريع مؤقتاً لأنه كان يزيد الكمية دون تسجيل تكلفة الشراء أو حركة الصندوق. لن نسمح بتغيير المخزون بهذه الطريقة حتى تكتمل شاشة التوريد المحاسبية.
+              </div>
               {lowStockItems.length > 0 && (
                 <div className="rounded-2xl bg-amber-50 border border-amber-300 p-3.5 text-xs text-[#6f4b08] flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2 font-bold">
@@ -4775,14 +4231,14 @@ export function DaftarAlMahallMobile() {
                               <PackagePlus
                                 className={`w-3.5 h-3.5 ${currentTheme.accentText}`}
                               />
-                              <span>+1 حبة</span>
+                              <span>توريد حبة (موقوف مؤقتاً)</span>
                             </button>
                             <button
                               type="button"
                               onClick={() => handleQuickRestock(p, "carton")}
                               className="px-2.5 py-1.5 rounded-xl bg-[#fdf6e4] hover:bg-[#faecc8] text-[#7a540e] border border-[#e3c67d] font-bold"
                             >
-                              + كرتون ({p.unitsPerCarton})
+                              توريد كرتون ({p.unitsPerCarton}) — موقوف
                             </button>
                             <button
                               type="button"
@@ -4804,48 +4260,17 @@ export function DaftarAlMahallMobile() {
 
           {activeTab === "expenses" && (
             <div className="space-y-4">
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              <div className="rounded-2xl bg-[#143d29] text-white px-4 py-4 sm:px-5 sm:py-5 shadow-sm"><div className="flex items-center justify-between gap-3"><div className="min-w-0"><p className="text-[11px] font-bold text-[#d9e8df]">حركة النقد خارج المبيعات</p><h1 className="mt-1 text-lg sm:text-xl font-extrabold">المصاريف والسحب</h1><p className="mt-1 text-xs text-[#e2eee7]">ميّز بين مصروف المحل والسحب الشخصي.</p></div><div className="h-11 w-11 shrink-0 rounded-xl bg-white/10 flex items-center justify-center"><Wallet className="h-5 w-5 text-[#f1cd73]" /></div></div></div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="bg-white rounded-2xl border border-[#dce6e0] p-3.5 shadow-sm">
-                  <div className="text-xs text-[#52695d] flex items-center justify-between font-bold">
-                    <span>مصاريف تشغيلية (ر.ي)</span>
-                    <ArrowUpRight className="w-4 h-4 text-[#143d29]" />
-                  </div>
-                  <div className="text-base font-extrabold text-[#143d29] mt-1">
-                    {yer(expenseSummary.operatingYer)}
-                  </div>
+                  <div className="text-xs text-[#52695d] font-bold">مصاريف تشغيلية (ر.ي)</div>
+                  <div className="text-base font-extrabold text-[#143d29] mt-1">{yer(expenseSummary.operatingYer)}</div>
                 </div>
-
-                <div className="bg-white rounded-2xl border border-[#e5c982] p-3.5 shadow-sm">
-                  <div className="text-xs text-[#5d420f] flex items-center justify-between font-bold">
-                    <span>مصاريف تشغيلية (ر.س)</span>
-                    <ArrowUpRight className="w-4 h-4 text-[#b7892b]" />
-                  </div>
-                  <div className="text-base font-extrabold text-[#7a540e] mt-1">
-                    {formatMoney(expenseSummary.operatingSar, "SAR")}
-                  </div>
-                </div>
-
                 <div className="bg-white rounded-2xl border border-[#dce6e0] p-3.5 shadow-sm">
-                  <div className="text-xs text-[#52695d] flex items-center justify-between font-bold">
-                    <span>سحب من المحل (ر.ي)</span>
-                    <ArrowDownLeft className="w-4 h-4 text-[#1b6b43]" />
-                  </div>
-                  <div className="text-base font-extrabold text-[#143d29] mt-1">
-                    {yer(expenseSummary.withdrawalsYer)}
-                  </div>
-                </div>
-
-                <div className="bg-white rounded-2xl border border-[#e5c982] p-3.5 shadow-sm">
-                  <div className="text-xs text-[#5d420f] flex items-center justify-between font-bold">
-                    <span>سحب من المحل (ر.س)</span>
-                    <ArrowDownLeft className="w-4 h-4 text-[#b7892b]" />
-                  </div>
-                  <div className="text-base font-extrabold text-[#7a540e] mt-1">
-                    {formatMoney(expenseSummary.withdrawalsSar, "SAR")}
-                  </div>
+                  <div className="text-xs text-[#52695d] font-bold">سحب من المحل (ر.ي)</div>
+                  <div className="text-base font-extrabold text-[#143d29] mt-1">{yer(expenseSummary.withdrawalsYer)}</div>
                 </div>
               </div>
-
               <div className="bg-white rounded-2xl border border-[#dce6e0] p-4 shadow-sm space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#eef3f0] pb-2.5">
                   <h2 className="font-bold text-sm text-[#143d29] flex items-center gap-1.5">
@@ -4888,16 +4313,7 @@ export function DaftarAlMahallMobile() {
                     className="lg:col-span-2 rounded-xl border border-[#c7d6cd] bg-[#fafcfb] px-3 py-2"
                   />
 
-                  <select
-                    value={expCurrency}
-                    onChange={(e) =>
-                      setExpCurrency(e.target.value as CurrencyCode)
-                    }
-                    className="rounded-xl border border-[#c7d6cd] bg-[#fafcfb] px-3 py-2 font-bold"
-                  >
-                    <option value="YER">يمني (ر.ي)</option>
-                    <option value="SAR">سعودي (ر.س)</option>
-                  </select>
+                  
 
                   <select
                     value={expChannel}
@@ -4917,7 +4333,7 @@ export function DaftarAlMahallMobile() {
                     step={1}
                     value={expAmount || ""}
                     onChange={(e) =>
-                      setExpAmount(Math.round(Number(e.target.value) || 0))
+                      setExpAmount(Number(e.target.value) || 0)
                     }
                     placeholder="المبلغ"
                     className="rounded-xl border border-[#c7d6cd] bg-[#fafcfb] px-3 py-2 font-bold"
@@ -4969,19 +4385,7 @@ export function DaftarAlMahallMobile() {
                         </button>
                       ))}
 
-                      <select
-                        value={expFilterCurrency}
-                        onChange={(e) =>
-                          setExpFilterCurrency(
-                            e.target.value as "ALL" | CurrencyCode
-                          )
-                        }
-                        className="rounded-xl border border-[#c7d6cd] bg-[#fafcfb] px-2.5 py-1 font-bold"
-                      >
-                        <option value="ALL">كل العملات</option>
-                        <option value="YER">ر.ي فقط</option>
-                        <option value="SAR">ر.س فقط</option>
-                      </select>
+                      
                     </div>
 
                     <input
@@ -5009,6 +4413,11 @@ export function DaftarAlMahallMobile() {
                               <span className="font-bold text-sm text-[#132a1e]">
                                 {ex.title}
                               </span>
+                              {ex.isVoided && (
+                                <span className="text-[10px] px-2 py-0.5 rounded-full font-bold border bg-red-50 text-red-700 border-red-200">
+                                  ملغي
+                                </span>
+                              )}
                               <span
                                 className={`text-[10px] px-2 py-0.5 rounded-full font-bold border ${
                                   ex.category === "سحب من المحل"
@@ -5027,16 +4436,18 @@ export function DaftarAlMahallMobile() {
 
                           <div className="flex items-center gap-2">
                             <span className="font-extrabold text-sm text-[#143d29]">
-                              {formatMoney(ex.amount, ex.currency)}
+                              {yer(ex.amount)}
                             </span>
-                            <button
-                              type="button"
-                              onClick={() => handleDeleteExpense(ex.id)}
-                              className="p-1.5 rounded-lg text-red-700 hover:bg-red-50"
-                              title="حذف القيد"
-                            >
-                              <Trash2 className="w-4 h-4" />
-                            </button>
+                            {!ex.isVoided && (
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteExpense(ex.id)}
+                                className="p-1.5 rounded-lg text-red-700 hover:bg-red-50"
+                                title="إلغاء القيد"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                            )}
                           </div>
                         </div>
                       ))
@@ -5049,12 +4460,13 @@ export function DaftarAlMahallMobile() {
 
           {activeTab === "invoices" && (
             <div className="space-y-4">
+              <div className="rounded-2xl bg-[#143d29] text-white px-4 py-4 sm:px-5 sm:py-5 shadow-sm"><div className="flex items-center justify-between gap-3"><div className="min-w-0"><p className="text-[11px] font-bold text-[#d9e8df]">المستندات التجارية</p><h1 className="mt-1 text-lg sm:text-xl font-extrabold">الفواتير والموردون</h1><p className="mt-1 text-xs text-[#e2eee7]">انتقل بين فواتير البيع وسجلات التوريد.</p></div><div className="h-11 w-11 shrink-0 rounded-xl bg-white/10 flex items-center justify-center"><Receipt className="h-5 w-5 text-[#f1cd73]" /></div></div></div>
               <div className="bg-white rounded-2xl border border-[#dce6e0] p-3 shadow-sm flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
+                <div className="flex w-full flex-wrap items-center gap-2">
                   <button
                     type="button"
                     onClick={() => setInvoicesSubTab("suppliers")}
-                    className={`px-3.5 py-2 rounded-xl text-xs font-extrabold border flex items-center gap-1.5 transition ${
+                    className={`min-h-11 flex-1 justify-center px-3 py-2 rounded-xl text-xs font-extrabold border flex items-center gap-1.5 transition ${
                       invoicesSubTab === "suppliers"
                         ? `${currentTheme.primaryBg} text-[#fdfaf0] border-[#c99b3b]`
                         : "bg-[#f4f7f5] text-[#3a5246] border-[#d6e2da]"
@@ -5064,7 +4476,7 @@ export function DaftarAlMahallMobile() {
                       className={`w-4 h-4 ${currentTheme.accentText}`}
                     />
                     <span>
-                      الموردين وفواتير التوريد ({supplierBills.length})
+                      الموردين وفواتير التوريد ({supplierBills.filter((item) => !item.isVoided).length})
                     </span>
                   </button>
 
@@ -5087,44 +4499,16 @@ export function DaftarAlMahallMobile() {
 
               {invoicesSubTab === "suppliers" ? (
                 <div className="space-y-4">
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div className="bg-white rounded-2xl border border-[#dce6e0] p-3.5 shadow-sm">
-                      <div className="text-xs text-[#52695d] font-bold">
-                        إجمالي ما أُخذ من الموردين (ر.ي)
-                      </div>
-                      <div className="text-base font-extrabold text-[#143d29] mt-1">
-                        {yer(supplierSummary.takenYer)}
-                      </div>
+                      <div className="text-xs text-[#52695d] font-bold">إجمالي ما أُخذ من الموردين (ر.ي)</div>
+                      <div className="text-base font-extrabold text-[#143d29] mt-1">{yer(supplierSummary.takenYer)}</div>
                     </div>
-
                     <div className="bg-white rounded-2xl border border-[#e5c982] p-3.5 shadow-sm">
-                      <div className="text-xs text-[#5d420f] font-bold">
-                        دين متبقي للموردين (ر.ي)
-                      </div>
-                      <div className="text-base font-extrabold text-[#7a540e] mt-1">
-                        {yer(supplierSummary.debtYer)}
-                      </div>
-                    </div>
-
-                    <div className="bg-white rounded-2xl border border-[#dce6e0] p-3.5 shadow-sm">
-                      <div className="text-xs text-[#52695d] font-bold">
-                        إجمالي ما أُخذ من الموردين (ر.س)
-                      </div>
-                      <div className="text-base font-extrabold text-[#143d29] mt-1">
-                        {formatMoney(supplierSummary.takenSar, "SAR")}
-                      </div>
-                    </div>
-
-                    <div className="bg-white rounded-2xl border border-[#e5c982] p-3.5 shadow-sm">
-                      <div className="text-xs text-[#5d420f] font-bold">
-                        دين متبقي للموردين (ر.س)
-                      </div>
-                      <div className="text-base font-extrabold text-[#7a540e] mt-1">
-                        {formatMoney(supplierSummary.debtSar, "SAR")}
-                      </div>
+                      <div className="text-xs text-[#5d420f] font-bold">دين متبقي للموردين (ر.ي)</div>
+                      <div className="text-base font-extrabold text-[#7a540e] mt-1">{yer(supplierSummary.debtYer)}</div>
                     </div>
                   </div>
-
                   <form
                     onSubmit={handleAddSupplierBill}
                     className="bg-white rounded-2xl border border-[#dce6e0] p-4 shadow-sm space-y-3 text-xs"
@@ -5138,14 +4522,7 @@ export function DaftarAlMahallMobile() {
                       </h2>
                       <span className="text-[11px] font-bold text-[#1b6b43]">
                         الدين المتبقي له:{" "}
-                        {formatMoney(
-                          Math.max(
-                            0,
-                            (Number(supTakenAmount) || 0) -
-                              (Number(supPaidAmount) || 0)
-                          ),
-                          supCurrency
-                        )}
+                        {yer(Math.max(0, (Number(supTakenAmount) || 0) - (Number(supPaidAmount) || 0)))}
                       </span>
                     </div>
 
@@ -5189,21 +4566,6 @@ export function DaftarAlMahallMobile() {
                         />
                       </div>
 
-                      <div>
-                        <label className="block font-bold text-[#274636] mb-1">
-                          العملة
-                        </label>
-                        <select
-                          value={supCurrency}
-                          onChange={(e) =>
-                            setSupCurrency(e.target.value as CurrencyCode)
-                          }
-                          className="w-full rounded-xl border border-[#c7d6cd] bg-[#fafcfb] px-3 py-2 font-bold"
-                        >
-                          <option value="YER">ريال يمني (ر.ي)</option>
-                          <option value="SAR">ريال سعودي (ر.س)</option>
-                        </select>
-                      </div>
                     </div>
 
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -5217,12 +4579,7 @@ export function DaftarAlMahallMobile() {
                           step={1}
                           value={supTakenAmount || ""}
                           onChange={(e) =>
-                            setSupTakenAmount(
-                              Math.max(
-                                0,
-                                Math.round(Number(e.target.value) || 0)
-                              )
-                            )
+                            setSupTakenAmount(Number(e.target.value) || 0)
                           }
                           placeholder="مثال: 150000"
                           className="w-full rounded-xl border border-[#c7d6cd] bg-[#fafcfb] px-3 py-2 font-bold"
@@ -5239,12 +4596,7 @@ export function DaftarAlMahallMobile() {
                           step={1}
                           value={supPaidAmount || ""}
                           onChange={(e) =>
-                            setSupPaidAmount(
-                              Math.max(
-                                0,
-                                Math.round(Number(e.target.value) || 0)
-                              )
-                            )
+                            setSupPaidAmount(Number(e.target.value) || 0)
                           }
                           placeholder="0 إذا كامل الفاتورة دين"
                           className="w-full rounded-xl border border-[#c7d6cd] bg-[#fafcfb] px-3 py-2 font-bold"
@@ -5319,6 +4671,7 @@ export function DaftarAlMahallMobile() {
                                   </div>
                                   <div className="text-[#52695d]">
                                     {sb.id} • {sb.note} • {sb.createdAt}
+                                    {sb.isVoided ? " • ملغي" : ""}
                                     {sb.supplierPhone
                                       ? ` • هاتف: ${sb.supplierPhone}`
                                       : ""}
@@ -5328,35 +4681,37 @@ export function DaftarAlMahallMobile() {
                                 <div className="flex flex-wrap items-center gap-2">
                                   <span className="px-2.5 py-1.5 rounded-xl bg-[#f4f7f5] border border-[#dce6e0] font-extrabold text-[#143d29]">
                                     أخذ منه:{" "}
-                                    {formatMoney(sb.takenAmount, sb.currency)}
+                                    {yer(sb.takenAmount)}
                                   </span>
                                   <span className="px-2.5 py-1.5 rounded-xl bg-[#fdfaf0] border border-[#e5c982] font-extrabold text-[#7a540e]">
                                     دين له:{" "}
-                                    {formatMoney(sb.debtAmount, sb.currency)}
+                                    {yer(sb.debtAmount)}
                                   </span>
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      setActiveSupplierPayId(
-                                        isEditingRow ? null : sb.id
-                                      );
-                                      setSupplierExtraTakenAmount(0);
-                                      setSupplierExtraPayAmount(0);
-                                    }}
-                                    className={`px-2.5 py-1.5 rounded-xl ${currentTheme.primaryBg} ${currentTheme.primaryHover} text-[#fdfaf0] font-bold`}
-                                  >
-                                    سداد / توريد إضافي
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      handleDeleteSupplierBill(sb.id)
-                                    }
-                                    className="p-1.5 rounded-lg text-red-700 hover:bg-red-50"
-                                    title="حذف سجل المورد"
-                                  >
-                                    <Trash2 className="w-4 h-4" />
-                                  </button>
+                                  {!sb.isVoided && (
+                                    <>
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          setActiveSupplierPayId(
+                                            isEditingRow ? null : sb.id
+                                          );
+                                          setSupplierExtraTakenAmount(0);
+                                          setSupplierExtraPayAmount(0);
+                                        }}
+                                        className={`px-2.5 py-1.5 rounded-xl ${currentTheme.primaryBg} ${currentTheme.primaryHover} text-[#fdfaf0] font-bold`}
+                                      >
+                                        سداد / توريد إضافي
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() => handleDeleteSupplierBill(sb.id)}
+                                        className="p-1.5 rounded-lg text-red-700 hover:bg-red-50"
+                                        title="إلغاء سجل المورد"
+                                      >
+                                        <Trash2 className="w-4 h-4" />
+                                      </button>
+                                    </>
+                                  )}
                                 </div>
                               </div>
 
@@ -5365,7 +4720,7 @@ export function DaftarAlMahallMobile() {
                                   <div>
                                     <label className="block font-bold text-[#274636] mb-1">
                                       أخذ منه إضافي (
-                                      {sb.currency === "SAR" ? "ر.س" : "ر.ي"})
+                                      ر.ي)
                                     </label>
                                     <input
                                       type="number"
@@ -5374,12 +4729,7 @@ export function DaftarAlMahallMobile() {
                                       value={supplierExtraTakenAmount || ""}
                                       onChange={(e) =>
                                         setSupplierExtraTakenAmount(
-                                          Math.max(
-                                            0,
-                                            Math.round(
-                                              Number(e.target.value) || 0
-                                            )
-                                          )
+                                          Number(e.target.value) || 0
                                         )
                                       }
                                       className="w-full rounded-lg border border-[#c7d6cd] bg-white px-2.5 py-1.5 font-bold"
@@ -5389,7 +4739,7 @@ export function DaftarAlMahallMobile() {
                                   <div>
                                     <label className="block font-bold text-[#274636] mb-1">
                                       سداد للمورد الآن (
-                                      {sb.currency === "SAR" ? "ر.س" : "ر.ي"})
+                                      ر.ي)
                                     </label>
                                     <input
                                       type="number"
@@ -5398,12 +4748,7 @@ export function DaftarAlMahallMobile() {
                                       value={supplierExtraPayAmount || ""}
                                       onChange={(e) =>
                                         setSupplierExtraPayAmount(
-                                          Math.max(
-                                            0,
-                                            Math.round(
-                                              Number(e.target.value) || 0
-                                            )
-                                          )
+                                          Number(e.target.value) || 0
                                         )
                                       }
                                       className="w-full rounded-lg border border-[#c7d6cd] bg-white px-2.5 py-1.5 font-bold"
@@ -5463,7 +4808,7 @@ export function DaftarAlMahallMobile() {
                             </div>
                           </div>
                           <span className="font-extrabold text-[#143d29]">
-                            {formatMoney(inv.total, inv.currency)}
+                            {yer(inv.total)}
                           </span>
                         </button>
                       ))}
@@ -5524,13 +4869,7 @@ export function DaftarAlMahallMobile() {
                         <div className="divide-y divide-[#eef3f0] border-y border-[#eef3f0] py-1">
                           {selectedInvoice.lines.map((l, i) => {
                             const linePriceYer = getLineUnitPriceYer(l);
-                            const lineDisplay =
-                              selectedInvoice.currency === "SAR"
-                                ? Math.round(
-                                    (l.qty * linePriceYer) /
-                                      Math.max(1, sarToYerRate)
-                                  )
-                                : l.qty * linePriceYer;
+                            const lineDisplay = l.qty * linePriceYer;
                             return (
                               <div
                                 key={i}
@@ -5541,10 +4880,7 @@ export function DaftarAlMahallMobile() {
                                   {getSaleOptionLabel(l.saleMode)})
                                 </span>
                                 <span className="font-bold">
-                                  {formatMoney(
-                                    lineDisplay,
-                                    selectedInvoice.currency
-                                  )}
+                                  {yer(lineDisplay)}
                                 </span>
                               </div>
                             );
@@ -5555,38 +4891,26 @@ export function DaftarAlMahallMobile() {
                           <div className="flex justify-between">
                             <span>الخصم:</span>
                             <span>
-                              {formatMoney(
-                                selectedInvoice.discount,
-                                selectedInvoice.currency
-                              )}
+                              {yer(selectedInvoice.discount)}
                             </span>
                           </div>
                           <div className="flex justify-between font-extrabold text-sm text-[#143d29]">
                             <span>الإجمالي:</span>
                             <span>
-                              {formatMoney(
-                                selectedInvoice.total,
-                                selectedInvoice.currency
-                              )}
+                              {yer(selectedInvoice.total)}
                             </span>
                           </div>
                           <div className="flex justify-between font-semibold text-[#1b6b43]">
                             <span>المدفوع:</span>
                             <span>
-                              {formatMoney(
-                                selectedInvoice.paid,
-                                selectedInvoice.currency
-                              )}
+                              {yer(selectedInvoice.paid)}
                             </span>
                           </div>
                           {selectedInvoice.due > 0 && (
                             <div className="flex justify-between font-bold text-[#7a540e]">
                               <span>المتبقي آجل:</span>
                               <span>
-                                {formatMoney(
-                                  selectedInvoice.due,
-                                  selectedInvoice.currency
-                                )}
+                                {yer(selectedInvoice.due)}
                               </span>
                             </div>
                           )}
@@ -5602,6 +4926,7 @@ export function DaftarAlMahallMobile() {
           {/* التقرير المالي المطور والمفصل */}
           {activeTab === "reports" && (
             <div className="space-y-4">
+              <div className="rounded-2xl bg-[#143d29] text-white px-4 py-4 sm:px-5 sm:py-5 shadow-sm"><div className="flex items-center justify-between gap-3"><div className="min-w-0"><p className="text-[11px] font-bold text-[#d9e8df]">متابعة أداء المحل</p><h1 className="mt-1 text-lg sm:text-xl font-extrabold">التقارير المالية</h1><p className="mt-1 text-xs text-[#e2eee7]">الأرقام المعروضة مبنية على العمليات المسجلة.</p></div><div className="h-11 w-11 shrink-0 rounded-xl bg-white/10 flex items-center justify-center"><BarChart3 className="h-5 w-5 text-[#f1cd73]" /></div></div></div>
               <div className="bg-white rounded-3xl border border-[#dce6e0] shadow-sm overflow-hidden">
                 <div
                   className={`${currentTheme.primaryBg} text-[#fdfaf0] px-5 py-4 border-b border-[#c99b3b]/60 flex flex-wrap items-center justify-between gap-3`}
@@ -5617,8 +4942,7 @@ export function DaftarAlMahallMobile() {
                     <p className="text-xs text-[#dcebe3]">
                       {session.governorate}
                       {session.district ? ` — ${session.district}` : ""} •{" "}
-                      {session.activity} • سعر الصرف المعتمد:{" "}
-                      {sarToYerRate.toLocaleString("en-US")} ر.ي / ر.س
+                      {session.activity} • العملة المعتمدة: الريال اليمني (ر.ي)
                     </p>
                   </div>
 
@@ -5671,7 +4995,7 @@ export function DaftarAlMahallMobile() {
                       التقارير المالية والأرباح والتكاليف والأرصدة محمية برمز المالك
                     </p>
                     <p className="text-xs text-[#5c7367] max-w-md mx-auto">
-                      يمكنك الانتقال إلى وضع المالك لإظهار كشف السيولة، صافي الربح، ديون العملاء والموردين، والتحويلات الداخلية.
+                      يمكنك الانتقال إلى وضع المالك لإظهار كشف السيولة، صافي الربح، وديون العملاء والموردين.
                     </p>
                     <button
                       type="button"
@@ -5775,188 +5099,36 @@ export function DaftarAlMahallMobile() {
                       </div>
                     </div>
 
-                    {/* كشف السيولة التفصيلي لكل عملة */}
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
-                      <div className="rounded-2xl border border-[#d6e3db] bg-[#f9fcfa] p-4 space-y-3">
-                        <div className="flex items-center justify-between border-b border-[#e3ece7] pb-2">
-                          <div className="flex items-center gap-2">
-                            <span className="w-8 h-8 rounded-xl bg-[#143d29] text-[#fef08a] flex items-center justify-center font-extrabold">
-                              ر.ي
-                            </span>
-                            <div>
-                              <div className="font-extrabold text-sm text-[#143d29]">
-                                السيولة الفعلية — الريال اليمني
-                              </div>
-                              <div className="text-[11px] text-[#5c7367]">
-                                الصندوق والمحافظ بالعملة اليمنية
-                              </div>
-                            </div>
-                          </div>
-                          <div className="text-base font-black text-[#143d29]">
-                            {yer(financialTotals.yerVault)}
+                    {/* كشف السيولة بالريال اليمني */}
+                    <div className="rounded-2xl border border-[#d6e3db] bg-[#f9fcfa] p-4 space-y-3 text-xs">
+                      <div className="flex items-center justify-between border-b border-[#e3ece7] pb-2">
+                        <div className="flex items-center gap-2">
+                          <span className="w-8 h-8 rounded-xl bg-[#143d29] text-[#fef08a] flex items-center justify-center font-extrabold">ر.ي</span>
+                          <div>
+                            <div className="font-extrabold text-sm text-[#143d29]">السيولة التقديرية — الريال اليمني</div>
+                            <div className="text-[11px] text-[#5c7367]">الصندوق والمحافظ بالريال اليمني</div>
                           </div>
                         </div>
-
-                        <div className="grid grid-cols-2 gap-2">
-                          <div className="bg-white rounded-xl p-2.5 border border-[#e3ece7]">
-                            <span className="text-[#5c7367] block">
-                              مبيعات محصلة
-                            </span>
-                            <strong className="text-[#1b6b43]">
-                              +{yer(financialTotals.yerSalesFromInvoices)}
-                            </strong>
-                          </div>
-                          <div className="bg-white rounded-xl p-2.5 border border-[#e3ece7]">
-                            <span className="text-[#5c7367] block">
-                              تحصيلات ديون
-                            </span>
-                            <strong className="text-[#1b6b43]">
-                              +{yer(debtCollectionsYer)}
-                            </strong>
-                          </div>
-                          <div className="bg-white rounded-xl p-2.5 border border-[#e3ece7]">
-                            <span className="text-[#5c7367] block">
-                              مصاريف وسحب
-                            </span>
-                            <strong className="text-red-700">
-                              -{yer(financialTotals.yerExpenses)}
-                            </strong>
-                          </div>
-                          <div className="bg-white rounded-xl p-2.5 border border-[#e3ece7]">
-                            <span className="text-[#5c7367] block">
-                              صافي التحويل الداخلي
-                            </span>
-                            <strong className="text-[#143d29]">
-                              {financialTotals.transferNetYer >= 0 ? "+" : ""}
-                              {yer(financialTotals.transferNetYer)}
-                            </strong>
-                          </div>
-                        </div>
+                        <div className="text-base font-black text-[#143d29]">{yer(financialTotals.yerVault)}</div>
                       </div>
-
-                      <div className="rounded-2xl border border-[#e5c982] bg-[#fdfaf2] p-4 space-y-3">
-                        <div className="flex items-center justify-between border-b border-[#f0dfb0] pb-2">
-                          <div className="flex items-center gap-2">
-                            <span className="w-8 h-8 rounded-xl bg-[#7a540e] text-[#fef08a] flex items-center justify-center font-extrabold">
-                              ر.س
-                            </span>
-                            <div>
-                              <div className="font-extrabold text-sm text-[#7a540e]">
-                                السيولة الفعلية — الريال السعودي
-                              </div>
-                              <div className="text-[11px] text-[#7a540e]/80">
-                                الصندوق والمحافظ بالعملة السعودية
-                              </div>
-                            </div>
-                          </div>
-                          <div className="text-base font-black text-[#7a540e]">
-                            {formatMoney(financialTotals.sarVault, "SAR")}
-                          </div>
-                        </div>
-
-                        <div className="grid grid-cols-2 gap-2">
-                          <div className="bg-white rounded-xl p-2.5 border border-[#efe0b5]">
-                            <span className="text-[#7a540e]/80 block">
-                              مبيعات محصلة
-                            </span>
-                            <strong className="text-[#1b6b43]">
-                              +
-                              {formatMoney(
-                                financialTotals.sarSalesFromInvoices,
-                                "SAR"
-                              )}
-                            </strong>
-                          </div>
-                          <div className="bg-white rounded-xl p-2.5 border border-[#efe0b5]">
-                            <span className="text-[#7a540e]/80 block">
-                              تحصيلات ديون
-                            </span>
-                            <strong className="text-[#1b6b43]">
-                              +{formatMoney(debtCollectionsSar, "SAR")}
-                            </strong>
-                          </div>
-                          <div className="bg-white rounded-xl p-2.5 border border-[#efe0b5]">
-                            <span className="text-[#7a540e]/80 block">
-                              مصاريف وسحب
-                            </span>
-                            <strong className="text-red-700">
-                              -{formatMoney(financialTotals.sarExpenses, "SAR")}
-                            </strong>
-                          </div>
-                          <div className="bg-white rounded-xl p-2.5 border border-[#efe0b5]">
-                            <span className="text-[#7a540e]/80 block">
-                              صافي التحويل الداخلي
-                            </span>
-                            <strong className="text-[#7a540e]">
-                              {financialTotals.transferNetSar >= 0 ? "+" : ""}
-                              {formatMoney(
-                                financialTotals.transferNetSar,
-                                "SAR"
-                              )}
-                            </strong>
-                          </div>
-                        </div>
+                      <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
+                        <div className="bg-white rounded-xl p-2.5 border border-[#e3ece7]"><span className="text-[#5c7367] block">مبيعات محصلة</span><strong className="text-[#1b6b43]">+{yer(financialTotals.yerSalesFromInvoices)}</strong></div>
+                        <div className="bg-white rounded-xl p-2.5 border border-[#e3ece7]"><span className="text-[#5c7367] block">تحصيلات ديون</span><strong className="text-[#1b6b43]">+{yer(debtCollectionsYer)}</strong></div>
+                        <div className="bg-white rounded-xl p-2.5 border border-[#e3ece7]"><span className="text-[#5c7367] block">مصاريف وسحب</span><strong className="text-red-700">-{yer(financialTotals.yerExpenses)}</strong></div>
+                        <div className="bg-white rounded-xl p-2.5 border border-[#e3ece7]"><span className="text-[#5c7367] block">مدفوع للموردين</span><strong className="text-red-700">-{yer(supplierSummary.paidYer)}</strong></div>
                       </div>
                     </div>
-
-                    {/* الذمم: لنا عند العملاء vs علينا للموردين */}
+                    {/* الذمم بالريال اليمني */}
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
                       <div className="rounded-2xl bg-[#fafcfb] border border-[#dce6e0] p-4 space-y-2.5">
-                        <div className="font-extrabold text-sm text-[#143d29] flex items-center justify-between">
-                          <span className="flex items-center gap-1.5">
-                            <Users className="w-4 h-4 text-[#1b6b43]" />
-                            <span>لنا عند العملاء (ديون مستحقة لنا)</span>
-                          </span>
-                          <span className="text-[11px] px-2 py-0.5 rounded-full bg-[#e9f3ed] text-[#143d29] font-bold">
-                            {customers.length} عميل
-                          </span>
-                        </div>
-                        <div className="grid grid-cols-2 gap-2 pt-1 font-extrabold">
-                          <div className="px-3 py-2 rounded-xl bg-white border border-[#dce6e0] text-[#143d29]">
-                            <span className="block text-[11px] text-[#5c7367] font-semibold">
-                              بالريال اليمني
-                            </span>
-                            {yer(financialTotals.totalReceivablesYer)}
-                          </div>
-                          <div className="px-3 py-2 rounded-xl bg-[#fdfaf0] border border-[#e5c982] text-[#7a540e]">
-                            <span className="block text-[11px] text-[#7a540e]/80 font-semibold">
-                              بالريال السعودي
-                            </span>
-                            {formatMoney(
-                              financialTotals.totalReceivablesSar,
-                              "SAR"
-                            )}
-                          </div>
-                        </div>
+                        <div className="font-extrabold text-sm text-[#143d29] flex items-center justify-between"><span className="flex items-center gap-1.5"><Users className="w-4 h-4 text-[#1b6b43]" /><span>ديون العملاء المستحقة لنا</span></span><span className="text-[11px] px-2 py-0.5 rounded-full bg-[#e9f3ed] text-[#143d29] font-bold">{customers.length} عميل</span></div>
+                        <div className="text-lg font-extrabold text-[#143d29]">{yer(financialTotals.totalReceivablesYer)}</div>
                       </div>
-
                       <div className="rounded-2xl bg-[#fdfaf0] border border-[#e5c982] p-4 space-y-2.5">
-                        <div className="font-extrabold text-sm text-[#7a540e] flex items-center justify-between">
-                          <span className="flex items-center gap-1.5">
-                            <Truck className="w-4 h-4 text-[#b7892b]" />
-                            <span>علينا للموردين (ديون مستحقة عليهم)</span>
-                          </span>
-                          <span className="text-[11px] px-2 py-0.5 rounded-full bg-[#faecc8] text-[#7a540e] font-bold">
-                            {supplierBills.length} سجل
-                          </span>
-                        </div>
-                        <div className="grid grid-cols-2 gap-2 pt-1 font-extrabold">
-                          <div className="px-3 py-2 rounded-xl bg-white border border-[#e5c982] text-[#143d29]">
-                            <span className="block text-[11px] text-[#5c7367] font-semibold">
-                              بالريال اليمني
-                            </span>
-                            {yer(supplierSummary.debtYer)}
-                          </div>
-                          <div className="px-3 py-2 rounded-xl bg-white border border-[#e5c982] text-[#7a540e]">
-                            <span className="block text-[11px] text-[#7a540e]/80 font-semibold">
-                              بالريال السعودي
-                            </span>
-                            {formatMoney(supplierSummary.debtSar, "SAR")}
-                          </div>
-                        </div>
+                        <div className="font-extrabold text-sm text-[#7a540e] flex items-center justify-between"><span className="flex items-center gap-1.5"><Truck className="w-4 h-4 text-[#b7892b]" /><span>ديون الموردين المستحقة علينا</span></span><span className="text-[11px] px-2 py-0.5 rounded-full bg-[#faecc8] text-[#7a540e] font-bold">{supplierBills.length} سجل</span></div>
+                        <div className="text-lg font-extrabold text-[#7a540e]">{yer(supplierSummary.debtYer)}</div>
                       </div>
                     </div>
-
                     {/* أفضل الأصناف مبيعاً وتنبيهات النواقص */}
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
                       <div className="rounded-2xl bg-[#fafcfb] border border-[#dce6e0] p-4 space-y-2.5">
@@ -6026,136 +5198,6 @@ export function DaftarAlMahallMobile() {
                       </div>
                     </div>
 
-                    {/* التحويل الداخلي بين العملتين */}
-                    <form
-                      onSubmit={handleExecuteInternalTransfer}
-                      className="rounded-2xl bg-[#fafcfb] border border-[#dce6e0] p-4 space-y-3 text-xs"
-                    >
-                      <div className="font-extrabold text-sm text-[#143d29] flex items-center gap-1.5">
-                        <ArrowLeftRight className="w-4 h-4 text-[#c99b3b]" />
-                        <span>تحويل داخلي بين الريال اليمني والسعودي</span>
-                      </div>
-
-                      <div className="grid grid-cols-1 sm:grid-cols-4 gap-2.5 items-end">
-                        <div>
-                          <label className="block font-bold text-[#274636] mb-1">
-                            اتجاه التحويل
-                          </label>
-                          <select
-                            value={transferDirection}
-                            onChange={(e) =>
-                              setTransferDirection(
-                                e.target.value as "SAR_TO_YER" | "YER_TO_SAR"
-                              )
-                            }
-                            className="w-full rounded-xl border border-[#c7d6cd] bg-white px-2.5 py-2 font-bold"
-                          >
-                            <option value="SAR_TO_YER">
-                              من سعودي (ر.س) إلى يمني (ر.ي)
-                            </option>
-                            <option value="YER_TO_SAR">
-                              من يمني (ر.ي) إلى سعودي (ر.س)
-                            </option>
-                          </select>
-                        </div>
-
-                        <div>
-                          <label className="block font-bold text-[#274636] mb-1">
-                            المبلغ المحوَّل (
-                            {transferDirection === "SAR_TO_YER"
-                              ? "ر.س"
-                              : "ر.ي"}
-                            )
-                          </label>
-                          <input
-                            type="number"
-                            min={1}
-                            step={1}
-                            value={transferSourceAmount || ""}
-                            onChange={(e) =>
-                              setTransferSourceAmount(
-                                Math.max(
-                                  0,
-                                  Math.round(Number(e.target.value) || 0)
-                                )
-                              )
-                            }
-                            className="w-full rounded-xl border border-[#c7d6cd] bg-white px-2.5 py-2 font-bold"
-                          />
-                        </div>
-
-                        <div>
-                          <label className="block font-bold text-[#274636] mb-1">
-                            سعر التحويل (ر.ي مقابل 1 ر.س)
-                          </label>
-                          <input
-                            type="number"
-                            min={1}
-                            step={1}
-                            value={transferRate || ""}
-                            onChange={(e) =>
-                              setTransferRate(
-                                Math.max(1, Number(e.target.value) || 1)
-                              )
-                            }
-                            className="w-full rounded-xl border border-[#c7d6cd] bg-white px-2.5 py-2 font-bold"
-                          />
-                        </div>
-
-                        <button
-                          type="submit"
-                          className={`py-2 px-3.5 rounded-xl ${currentTheme.primaryBg} ${currentTheme.primaryHover} text-[#fdfaf0] font-extrabold`}
-                        >
-                          تنفيذ التحويل الداخلي
-                        </button>
-                      </div>
-
-                      <div className="text-[11px] font-bold text-[#274636]">
-                        الناتج المتوقع:{" "}
-                        {transferDirection === "SAR_TO_YER"
-                          ? formatMoney(previewTargetAmount, "YER")
-                          : formatMoney(previewTargetAmount, "SAR")}
-                      </div>
-
-                      {transferNotice && (
-                        <div className="rounded-xl bg-[#fdfaf0] border border-[#e5c982] px-3 py-2 font-semibold text-[#5d420f]">
-                          {transferNotice}
-                        </div>
-                      )}
-
-                      {internalTransfers.length > 0 && (
-                        <div className="divide-y divide-[#eef3f0] pt-2 border-t border-[#e5ede8]">
-                          {internalTransfers.map((tr) => (
-                            <div
-                              key={tr.id}
-                              className="py-1.5 flex flex-wrap items-center justify-between gap-2 text-[11px]"
-                            >
-                              <span className="font-bold text-[#132a1e]">
-                                {tr.direction === "SAR_TO_YER"
-                                  ? `تحويل ${formatMoney(
-                                      tr.sourceAmount,
-                                      "SAR"
-                                    )} إلى ${formatMoney(
-                                      tr.targetAmount,
-                                      "YER"
-                                    )}`
-                                  : `تحويل ${formatMoney(
-                                      tr.sourceAmount,
-                                      "YER"
-                                    )} إلى ${formatMoney(
-                                      tr.targetAmount,
-                                      "SAR"
-                                    )}`}
-                              </span>
-                              <span className="text-[#5c7367]">
-                                سعر: {tr.rateUsed.toLocaleString("en-US")} •{" "}
-                                {tr.dateLabel}
-                              </span>
-                            </div>
-                          ))}
-                        </div>
-                      )}
-                    </form>
                   </div>
                 )}
               </div>
@@ -6164,6 +5206,7 @@ export function DaftarAlMahallMobile() {
 
           {activeTab === "settings" && (
             <div className="space-y-4">
+              <div className="rounded-2xl bg-[#143d29] text-white px-4 py-4 sm:px-5 sm:py-5 shadow-sm"><div className="flex items-center justify-between gap-3"><div className="min-w-0"><p className="text-[11px] font-bold text-[#d9e8df]">إدارة التطبيق والمحل</p><h1 className="mt-1 text-lg sm:text-xl font-extrabold">الإعدادات</h1><p className="mt-1 text-xs text-[#e2eee7]">خصص هوية المحل والصلاحيات والنسخ الاحتياطي.</p></div><div className="h-11 w-11 shrink-0 rounded-xl bg-white/10 flex items-center justify-center"><Settings className="h-5 w-5 text-[#f1cd73]" /></div></div></div>
               <div className="bg-white rounded-2xl border border-[#dce6e0] p-4 shadow-sm space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#eef3f0] pb-3">
                   <div>

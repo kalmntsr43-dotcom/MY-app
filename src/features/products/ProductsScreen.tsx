@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { NavLink } from 'react-router-dom'
 import { BarcodeScanner } from '../barcode/BarcodeScanner'
 import {
   archiveProduct,
@@ -9,6 +10,8 @@ import {
   type CsvPreviewRow,
 } from '../../domain/products'
 import type { Product, Store } from '../../domain/types'
+import { calculatePerKilogramLineTotal } from '../../domain/quantity'
+import { formatMoney, parseIntegerAmount } from '../../domain/money'
 
 interface Props {
   store: Store
@@ -17,11 +20,15 @@ interface Props {
 const defaultDraft = {
   name: '',
   barcode: '',
+  unitBarcode: '',
+  cartonBarcode: '',
   category: '',
   quantity: '0',
   unit: 'piece' as Product['unit'],
-  conversionFactor: '1',
+  unitsPerCarton: '1',
   cost: '0',
+  halfKgPrice: '',
+  quarterKgPrice: '',
   retailPrice: '0',
   wholesalePrice: '0',
   reorderLevel: '0',
@@ -36,15 +43,25 @@ export function ProductsScreen({ store }: Props) {
   const [search, setSearch] = useState('')
   const [showArchived, setShowArchived] = useState(false)
   const [editing, setEditing] = useState<Product | null>(null)
+  const [formOpen, setFormOpen] = useState(false)
   const [draft, setDraft] = useState(defaultDraft)
   const [error, setError] = useState('')
+  const [busy, setBusy] = useState<'save' | 'archive' | 'import' | null>(null)
+  const [loading, setLoading] = useState(true)
   const [csvPreview, setCsvPreview] = useState<CsvPreviewRow[]>([])
   const [csvName, setCsvName] = useState('')
   const [csvText, setCsvText] = useState('')
   const fileRef = useRef<HTMLInputElement>(null)
 
   async function reload() {
-    setProducts(await listProducts(store.id, showArchived))
+    setLoading(true)
+    try {
+      setProducts(await listProducts(store.id, showArchived))
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'تعذر تحميل المنتجات')
+    } finally {
+      setLoading(false)
+    }
   }
 
   useEffect(() => {
@@ -55,27 +72,33 @@ export function ProductsScreen({ store }: Props) {
     const needle = search.trim().toLowerCase()
     if (!needle) return products
     return products.filter((product) =>
-      [product.name, product.barcode, product.category]
+      [product.name, product.barcode, product.unitBarcode, product.cartonBarcode, product.category]
         .some((value) => value?.toLowerCase().includes(needle)),
     )
   }, [products, search])
 
   function openNew() {
     setEditing(null)
+    setFormOpen(true)
     setDraft(defaultDraft)
     setError('')
   }
 
   function openEdit(product: Product) {
     setEditing(product)
+    setFormOpen(true)
     setDraft({
       name: product.name,
       barcode: product.barcode ?? '',
+      unitBarcode: product.unitBarcode ?? product.barcode ?? '',
+      cartonBarcode: product.cartonBarcode ?? '',
       category: product.category ?? '',
       quantity: String(product.quantity),
       unit: product.unit,
-      conversionFactor: String(product.conversionFactor),
+      unitsPerCarton: String(product.unitsPerCarton),
       cost: String(product.lastKnownCost),
+      halfKgPrice: product.retailPriceHalfKg ? String(product.retailPriceHalfKg) : '',
+      quarterKgPrice: product.retailPriceQuarterKg ? String(product.retailPriceQuarterKg) : '',
       retailPrice: String(product.retailPrice),
       wholesalePrice: String(product.wholesalePrice),
       reorderLevel: String(product.reorderLevel),
@@ -88,34 +111,55 @@ export function ProductsScreen({ store }: Props) {
   }
 
   const handleBarcode = useCallback((barcode: string) => {
-    const existing = products.find((product) => product.barcode === barcode)
+    const existing = products.find((product) => [product.barcode, product.unitBarcode, product.cartonBarcode].includes(barcode))
     if (existing) {
       openEdit(existing)
       setError('تم العثور على المنتج؛ يمكن تعديل الباركود')
       return
     }
     setEditing(null)
-    setDraft({ ...defaultDraft, barcode })
+    setFormOpen(true)
+    setDraft({ ...defaultDraft, barcode, unitBarcode: barcode })
     setError('باركود جديد؛ أكمل بيانات المنتج')
   }, [products])
 
   async function save() {
     setError('')
+    if (busy) return
+    setBusy('save')
     try {
-      const quantity = Number(draft.quantity)
-      const cost = Number(draft.cost)
+      const quantity = parseIntegerAmount(draft.quantity)
+      const cost = parseIntegerAmount(draft.cost)
+      const unitsPerCarton = parseIntegerAmount(draft.unitsPerCarton)
+      const retailPrice = parseIntegerAmount(draft.retailPrice)
+      const wholesalePrice = parseIntegerAmount(draft.wholesalePrice)
+      const reorderLevel = parseIntegerAmount(draft.reorderLevel)
+      const halfKgPrice = draft.halfKgPrice.trim() ? parseIntegerAmount(draft.halfKgPrice) : undefined
+      const quarterKgPrice = draft.quarterKgPrice.trim() ? parseIntegerAmount(draft.quarterKgPrice) : undefined
+      const stockValue = quantity === 0 ? 0 : draft.unit === 'gram'
+        ? calculatePerKilogramLineTotal(quantity, cost)
+        : quantity * cost
+      if (![quantity, cost, unitsPerCarton, retailPrice, wholesalePrice, reorderLevel, stockValue].every(Number.isSafeInteger) ||
+          (halfKgPrice !== undefined && !Number.isSafeInteger(halfKgPrice)) ||
+          (quarterKgPrice !== undefined && !Number.isSafeInteger(quarterKgPrice))) {
+        throw new Error('تحقق من الكميات والأسعار؛ يجب أن تكون أعداداً صحيحة ضمن النطاق المسموح')
+      }
       await saveProduct(store.id, {
         name: draft.name,
-        barcode: draft.barcode,
+        barcode: draft.unitBarcode || draft.barcode,
+        unitBarcode: draft.unitBarcode || draft.barcode,
+        cartonBarcode: draft.cartonBarcode,
         category: draft.category,
         quantity,
         unit: draft.unit,
-        conversionFactor: Number(draft.conversionFactor),
-        stockValue: quantity * cost,
+        unitsPerCarton,
+        stockValue,
         lastKnownCost: cost,
-        retailPrice: Number(draft.retailPrice),
-        wholesalePrice: Number(draft.wholesalePrice),
-        reorderLevel: Number(draft.reorderLevel),
+        retailPriceHalfKg: draft.unit === 'gram' && (halfKgPrice ?? 0) > 0 ? halfKgPrice : undefined,
+        retailPriceQuarterKg: draft.unit === 'gram' && (quarterKgPrice ?? 0) > 0 ? quarterKgPrice : undefined,
+        retailPrice,
+        wholesalePrice,
+        reorderLevel,
         archived: false,
         size: draft.size || undefined,
         color: draft.color || undefined,
@@ -123,16 +167,28 @@ export function ProductsScreen({ store }: Props) {
         warranty: draft.warranty || undefined,
       }, editing?.id)
       setEditing(null)
+      setFormOpen(false)
       setDraft(defaultDraft)
       await reload()
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'تعذر حفظ المنتج')
+    } finally {
+      setBusy(null)
     }
   }
 
   async function archive(product: Product) {
-    await archiveProduct(store.id, product.id)
-    await reload()
+    if (busy || !window.confirm(`هل تريد أرشفة «${product.name}»؟ لن يظهر ضمن المنتجات النشطة، ولن تُحذف حركاته السابقة.`)) return
+    setError('')
+    setBusy('archive')
+    try {
+      await archiveProduct(store.id, product.id)
+      await reload()
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'تعذرت أرشفة المنتج')
+    } finally {
+      setBusy(null)
+    }
   }
 
   async function readCsv(file: File) {
@@ -144,6 +200,8 @@ export function ProductsScreen({ store }: Props) {
 
   async function confirmCsvImport() {
     setError('')
+    if (busy) return
+    setBusy('import')
     try {
       const count = await importProductCsv(store.id, csvText)
       setCsvPreview([])
@@ -153,6 +211,8 @@ export function ProductsScreen({ store }: Props) {
       setError(`تم استيراد ${count} منتجاً`)
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'تعذر استيراد الملف')
+    } finally {
+      setBusy(null)
     }
   }
 
@@ -167,6 +227,10 @@ export function ProductsScreen({ store }: Props) {
         <BarcodeScanner onResult={handleBarcode} onError={(message) => setError(message)} label="مسح باركود المنتج" />
       </div>
 
+      {loading && <p className="mt-4 rounded-xl bg-slate-100 px-4 py-3 text-sm text-slate-600" role="status">جارٍ تحميل المنتجات...</p>}
+      <div className="mt-3 rounded-2xl border border-blue-100 bg-blue-50/70 px-4 py-3 text-sm leading-6 text-blue-950">
+        <strong>معلومة:</strong> تعديل الكمية بعد إنشاء الصنف يكون عبر الشراء أو الجرد، حتى تبقى حركة المخزون واضحة.
+      </div>
       <div className="mt-5 grid gap-3 sm:grid-cols-[1fr_auto]">
         <input className="min-h-12 rounded-2xl border border-slate-300 px-4 dark:border-emerald-700 dark:bg-emerald-900" placeholder="بحث بالاسم أو الباركود أو التصنيف" value={search} onChange={(event) => setSearch(event.target.value)} />
         <label className="flex min-h-12 items-center gap-2 rounded-2xl border border-slate-300 px-4">
@@ -175,24 +239,38 @@ export function ProductsScreen({ store }: Props) {
         </label>
       </div>
 
-      {editing !== null || draft.name ? (
+      {formOpen ? (
         <section className="mt-5 rounded-3xl border border-amber-200/70 bg-white p-5 dark:border-emerald-800 dark:bg-emerald-950">
-          <h2 className="mb-4 font-bold">{editing ? 'تعديل المنتج' : 'منتج جديد'}</h2>
+          <div className="mb-4 flex items-center justify-between gap-3">
+            <h2 className="font-bold">{editing ? 'تعديل المنتج' : 'منتج جديد'}</h2>
+            <button type="button" className="min-h-10 rounded-lg px-3 text-sm font-bold text-slate-500 hover:bg-slate-100" onClick={() => {
+              setFormOpen(false)
+              setEditing(null)
+              setDraft(defaultDraft)
+              setError('')
+            }}>إغلاق</button>
+          </div>
+          {editing && <p className="mb-3 rounded-xl bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-100">تعديل بيانات الصنف لا يغيّر رصيد المخزون أو وحدة التخزين. استخدم فاتورة شراء أو تسوية الجرد لتعديل الكمية.</p>}
           <div className="grid gap-3 sm:grid-cols-2">
             <input className="min-h-12 rounded-xl border px-3 dark:border-emerald-700 dark:bg-emerald-900" placeholder="اسم المنتج" value={draft.name} onChange={(event) => setDraft({ ...draft, name: event.target.value })} />
-            <input className="min-h-12 rounded-xl border px-3 dark:border-emerald-700 dark:bg-emerald-900" placeholder="الباركود" value={draft.barcode} onChange={(event) => setDraft({ ...draft, barcode: event.target.value })} />
+            <input className="min-h-12 rounded-xl border px-3 dark:border-emerald-700 dark:bg-emerald-900" placeholder="باركود الحبة / الوحدة الأساسية" value={draft.unitBarcode} onChange={(event) => setDraft({ ...draft, unitBarcode: event.target.value, barcode: event.target.value })} />
+            {draft.unit === 'piece' && <input className="min-h-12 rounded-xl border px-3 dark:border-emerald-700 dark:bg-emerald-900" placeholder="باركود الكرتون (اختياري)" value={draft.cartonBarcode} onChange={(event) => setDraft({ ...draft, cartonBarcode: event.target.value })} />}
             <input className="min-h-12 rounded-xl border px-3 dark:border-emerald-700 dark:bg-emerald-900" placeholder="التصنيف" value={draft.category} onChange={(event) => setDraft({ ...draft, category: event.target.value })} />
-            <select className="min-h-12 rounded-xl border px-3 dark:border-emerald-700 dark:bg-emerald-900" value={draft.unit} onChange={(event) => setDraft({ ...draft, unit: event.target.value as Product['unit'] })}>
-              <option value="piece">حبة</option>
-              <option value="gram">غرام</option>
-              <option value="kilogram">كيلو</option>
-              <option value="carton">كرتون</option>
+            <select disabled={Boolean(editing)} className="min-h-12 rounded-xl border px-3 dark:border-emerald-700 dark:bg-emerald-900 disabled:opacity-60" value={draft.unit} onChange={(event) => setDraft({ ...draft, unit: event.target.value as Product['unit'] })}>
+              <option value="piece">مخزون بالقطعة</option>
+              <option value="gram">مخزون بالجرام (الأسعار والتكلفة للكيلو)</option>
             </select>
-            <input inputMode="numeric" className="min-h-12 rounded-xl border px-3 dark:border-emerald-700 dark:bg-emerald-900" placeholder="الكمية" value={draft.quantity} onChange={(event) => setDraft({ ...draft, quantity: event.target.value })} />
-            <input inputMode="numeric" className="min-h-12 rounded-xl border px-3 dark:border-emerald-700 dark:bg-emerald-900" placeholder="معامل التحويل" value={draft.conversionFactor} onChange={(event) => setDraft({ ...draft, conversionFactor: event.target.value })} />
-            <input inputMode="numeric" className="min-h-12 rounded-xl border px-3 dark:border-emerald-700 dark:bg-emerald-900" placeholder="التكلفة للواحد" value={draft.cost} onChange={(event) => setDraft({ ...draft, cost: event.target.value })} />
-            <input inputMode="numeric" className="min-h-12 rounded-xl border px-3 dark:border-emerald-700 dark:bg-emerald-900" placeholder="سعر التجزئة" value={draft.retailPrice} onChange={(event) => setDraft({ ...draft, retailPrice: event.target.value })} />
-            <input inputMode="numeric" className="min-h-12 rounded-xl border px-3 dark:border-emerald-700 dark:bg-emerald-900" placeholder="سعر الجملة" value={draft.wholesalePrice} onChange={(event) => setDraft({ ...draft, wholesalePrice: event.target.value })} />
+            <input disabled={Boolean(editing)} inputMode="numeric" className="min-h-12 rounded-xl border px-3 dark:border-emerald-700 dark:bg-emerald-900 disabled:opacity-60" placeholder={editing ? "المخزون الحالي (يُعدّل عبر الشراء أو الجرد)" : "الكمية الافتتاحية"} value={draft.quantity} onChange={(event) => setDraft({ ...draft, quantity: event.target.value })} />
+            {draft.unit === 'piece' && <input inputMode="numeric" className="min-h-12 rounded-xl border px-3 dark:border-emerald-700 dark:bg-emerald-900" placeholder="عدد الحبات في الكرتون" value={draft.unitsPerCarton} onChange={(event) => setDraft({ ...draft, unitsPerCarton: event.target.value })} />}
+            <input inputMode="numeric" className="min-h-12 rounded-xl border px-3 dark:border-emerald-700 dark:bg-emerald-900" placeholder={draft.unit === "gram" ? "تكلفة الكيلو (ر.ي)" : "تكلفة الحبة (ر.ي)"} value={draft.cost} onChange={(event) => setDraft({ ...draft, cost: event.target.value })} />
+            <input inputMode="numeric" className="min-h-12 rounded-xl border px-3 dark:border-emerald-700 dark:bg-emerald-900" placeholder={draft.unit === "gram" ? "سعر بيع الكيلو (ر.ي)" : "سعر بيع الحبة (ر.ي)"} value={draft.retailPrice} onChange={(event) => setDraft({ ...draft, retailPrice: event.target.value })} />
+            {draft.unit === 'gram' && (
+              <>
+                <input inputMode="numeric" className="min-h-12 rounded-xl border px-3 dark:border-emerald-700 dark:bg-emerald-900" placeholder="سعر بيع نصف كيلو (اختياري)" value={draft.halfKgPrice} onChange={(event) => setDraft({ ...draft, halfKgPrice: event.target.value })} />
+                <input inputMode="numeric" className="min-h-12 rounded-xl border px-3 dark:border-emerald-700 dark:bg-emerald-900" placeholder="سعر بيع ربع كيلو (اختياري)" value={draft.quarterKgPrice} onChange={(event) => setDraft({ ...draft, quarterKgPrice: event.target.value })} />
+              </>
+            )}
+            <input inputMode="numeric" className="min-h-12 rounded-xl border px-3 dark:border-emerald-700 dark:bg-emerald-900" placeholder={draft.unit === "gram" ? "سعر جملة الكيلو (ر.ي)" : "سعر جملة الحبة (ر.ي)"} value={draft.wholesalePrice} onChange={(event) => setDraft({ ...draft, wholesalePrice: event.target.value })} />
             <input inputMode="numeric" className="min-h-12 rounded-xl border px-3 dark:border-emerald-700 dark:bg-emerald-900" placeholder="حد تنبيه النقص" value={draft.reorderLevel} onChange={(event) => setDraft({ ...draft, reorderLevel: event.target.value })} />
             {(store.activity === 'clothing' || store.activity === 'mixed') && (
               <>
@@ -209,15 +287,28 @@ export function ProductsScreen({ store }: Props) {
           </div>
           {error && <p className="mt-4 rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">{error}</p>}
           <div className="mt-5 flex gap-3">
-            <button type="button" className="min-h-12 rounded-2xl bg-emerald-900 px-5 text-white" onClick={save}>حفظ</button>
-            <button type="button" className="min-h-12 rounded-2xl border px-5" onClick={() => { setEditing(null); setDraft(defaultDraft); setError('') }}>إلغاء</button>
+            <button type="button" disabled={busy !== null} className="min-h-12 rounded-2xl bg-emerald-900 px-5 text-white disabled:cursor-not-allowed disabled:opacity-50" onClick={save}>{busy === 'save' ? 'جارٍ الحفظ...' : 'حفظ'}</button>
+            <button type="button" disabled={busy !== null} className="min-h-12 rounded-2xl border px-5 disabled:opacity-50" onClick={() => { setEditing(null); setFormOpen(false); setDraft(defaultDraft); setError('') }}>إلغاء</button>
           </div>
         </section>
       ) : null}
 
       <section className="mt-5">
         {filtered.length === 0 ? (
-          <div className="rounded-3xl border border-dashed border-slate-300 p-8 text-center text-slate-500">لا توجد منتجات مطابقة</div>
+          products.length === 0 && !search && !showArchived ? (
+            <div className="rounded-3xl border border-dashed border-slate-300 bg-white p-7 text-center">
+              <p className="text-base font-extrabold text-slate-900">ابدأ بتسجيل أول صنف في محلك</p>
+              <p className="mt-2 text-sm leading-6 text-slate-500">أضف الاسم وسعر البيع والتكلفة والكمية الافتتاحية. ويمكنك مسح الباركود بالكاميرا بدلاً من كتابته.</p>
+              <button type="button" onClick={openNew} className="mt-4 min-h-11 rounded-xl bg-emerald-900 px-5 font-bold text-white">إضافة أول منتج</button>
+              <NavLink to="/purchases" className="mr-2 inline-flex min-h-11 items-center rounded-xl border px-4 text-sm font-bold text-slate-700">تسجيل مشتريات</NavLink>
+            </div>
+          ) : (
+            <div className="rounded-3xl border border-dashed border-slate-300 p-8 text-center">
+              <p className="font-bold text-slate-700">لا توجد منتجات مطابقة للبحث</p>
+              <p className="mt-1 text-sm text-slate-500">جرّب اسماً أقصر أو ابحث بالباركود أو التصنيف.</p>
+              <button type="button" onClick={() => setSearch('')} className="mt-3 min-h-10 rounded-xl border px-4 text-sm font-bold">مسح البحث</button>
+            </div>
+          )
         ) : (
           <div className="grid gap-3">
             {filtered.map((product) => (
@@ -225,12 +316,18 @@ export function ProductsScreen({ store }: Props) {
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
                     <h2 className="font-bold">{product.name}</h2>
-                    <p className="mt-1 text-sm text-slate-500">{product.category || 'بدون تصنيف'} · المخزون {product.quantity} · التجزئة {product.retailPrice} · الجملة {product.wholesalePrice}</p>
+                    <p className="mt-1 text-sm text-slate-500">{product.category || 'بدون تصنيف'} · المخزون {product.quantity} · التجزئة {formatMoney(product.retailPrice)} · الجملة {formatMoney(product.wholesalePrice)}</p>
+                    {(product.unitBarcode || product.barcode || product.cartonBarcode) && (
+                      <p className="mt-1 text-xs text-slate-500">
+                        {product.unitBarcode || product.barcode ? `باركود الحبة: ${product.unitBarcode || product.barcode}` : ''}
+                        {product.cartonBarcode ? ` · باركود الكرتون: ${product.cartonBarcode}` : ''}
+                      </p>
+                    )}
                     {product.quantity <= product.reorderLevel && <p className="mt-1 text-sm font-bold text-amber-700">تنبيه نقص المخزون</p>}
                   </div>
                   <div className="flex gap-2">
                     <button type="button" className="min-h-11 rounded-xl border px-3" onClick={() => openEdit(product)}>تعديل</button>
-                    {!product.archived && <button type="button" className="min-h-11 rounded-xl border border-red-300 px-3 text-red-700" onClick={() => void archive(product)}>أرشفة</button>}
+                    {!product.archived && <button type="button" disabled={busy !== null} className="min-h-11 rounded-xl border border-red-300 px-3 text-red-700 disabled:opacity-50" onClick={() => void archive(product)}>أرشفة</button>}
                   </div>
                 </div>
               </article>
@@ -256,7 +353,7 @@ export function ProductsScreen({ store }: Props) {
                 ))}</tbody>
               </table>
             </div>
-            <button type="button" disabled={csvPreview.some((row) => row.error)} className="mt-4 min-h-12 rounded-2xl bg-emerald-900 px-5 text-white disabled:opacity-40" onClick={confirmCsvImport}>حفظ الاستيراد</button>
+            <button type="button" disabled={busy !== null || csvPreview.some((row) => row.error)} className="mt-4 min-h-12 rounded-2xl bg-emerald-900 px-5 text-white disabled:opacity-40" onClick={confirmCsvImport}>{busy === 'import' ? 'جارٍ استيراد المنتجات...' : 'حفظ الاستيراد'}</button>
           </>
         )}
       </section>

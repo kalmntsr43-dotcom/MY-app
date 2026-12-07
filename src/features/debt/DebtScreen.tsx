@@ -1,8 +1,19 @@
 import { useEffect, useMemo, useState } from 'react'
 import { db } from '../../data/db'
 import { createPayment } from '../../domain/operations'
-import { parseIntegerAmount } from '../../domain/money'
+import { formatMoney, parseIntegerAmount } from '../../domain/money'
 import type { Customer, Debt, Store, Supplier } from '../../domain/types'
+
+function escapeHtml(value: string): string {
+  const replacements: Record<string, string> = {
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;',
+    "'": '&#39;',
+  }
+  return value.replace(/[&<>"']/g, (character) => replacements[character] ?? character)
+}
 
 interface Props { store: Store }
 
@@ -13,11 +24,13 @@ export function DebtScreen({ store }: Props) {
   const [partyType, setPartyType] = useState<'customer' | 'supplier'>('customer')
   const [partyId, setPartyId] = useState('')
   const [amount, setAmount] = useState('')
+  const [paymentChannel, setPaymentChannel] = useState('نقد كاش')
   const [customerName, setCustomerName] = useState('')
   const [customerPhone, setCustomerPhone] = useState('')
   const [creditLimit, setCreditLimit] = useState('0')
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
+  const [savingAction, setSavingAction] = useState<'customer' | 'payment' | null>(null)
 
   async function reload() {
     setCustomers(await db.customers.where('storeId').equals(store.id).toArray())
@@ -39,6 +52,8 @@ export function DebtScreen({ store }: Props) {
   async function addCustomer() {
     setError('')
     setSuccess('')
+    if (savingAction) return
+    setSavingAction('customer')
     try {
       if (!customerName.trim()) throw new Error('يرجى إدخال اسم العميل')
       const timestamp = new Date().toISOString()
@@ -59,27 +74,34 @@ export function DebtScreen({ store }: Props) {
       await reload()
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'تعذر إضافة العميل')
+    } finally {
+      setSavingAction(null)
     }
   }
 
   async function pay() {
     setError('')
     setSuccess('')
+    if (savingAction) return
+    setSavingAction('payment')
     try {
       if (!partyId) throw new Error('يرجى اختيار عميل أو مورد')
-      const payment = parseIntegerAmount(amount)
-      await createPayment({
+      const paymentAmount = parseIntegerAmount(amount)
+      const receipt = await createPayment({
         storeId: store.id,
         partyType,
         partyId,
-        amount: payment,
+        amount: paymentAmount,
+        channel: paymentChannel,
         idempotencyKey: crypto.randomUUID(),
       })
       setAmount('')
-      setSuccess(partyType === 'customer' ? 'تم تسديد دين العميل وإدخاله للصندوق' : 'تم تسديد دين المورد')
+      setSuccess(`${partyType === 'customer' ? 'تم تسديد دين العميل وإدخاله للصندوق' : 'تم تسديد دين المورد'} · إيصال ${receipt.id.slice(0, 8)} · ${formatMoney(receipt.amount)}`)
       await reload()
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'تعذر التسديد')
+    } finally {
+      setSavingAction(null)
     }
   }
 
@@ -91,13 +113,13 @@ export function DebtScreen({ store }: Props) {
       return
     }
     const rows = selectedDebts.map((debt) => (
-      `<tr><td>${debt.dateKey}</td><td>${debt.originalAmount}</td><td>${debt.remainingAmount}</td><td>${debt.settled ? 'مسدد' : 'مفتوح'}</td></tr>`
+      `<tr><td>${escapeHtml(debt.dateKey)}</td><td>${formatMoney(debt.originalAmount)}</td><td>${formatMoney(debt.remainingAmount)}</td><td>${debt.settled ? 'مسدد' : 'مفتوح'}</td></tr>`
     )).join('')
     win.document.write(`
       <html dir="rtl"><head><title>كشف حساب</title></head><body>
-      <h2>${store.name}</h2><h3>كشف حساب ${selectedParty.name}</h3>
+      <h2>${escapeHtml(store.name)}</h2><h3>كشف حساب ${escapeHtml(selectedParty.name)}</h3>
       <table border="1" cellpadding="8"><thead><tr><th>التاريخ</th><th>الأصل</th><th>المتبقي</th><th>الحالة</th></tr></thead><tbody>${rows}</tbody></table>
-      <h3>الرصيد الحالي: ${selectedParty.balance} ريال</h3>
+      <h3>الرصيد الحالي: ${formatMoney(selectedParty.balance)}</h3>
       <button onclick="print();close()">طباعة</button>
       </body></html>
     `)
@@ -110,7 +132,7 @@ export function DebtScreen({ store }: Props) {
       return
     }
     const phone = selectedParty.phone.replace(/[^\d]/g, '')
-    const message = encodeURIComponent(`السلام عليكم ${selectedParty.name}، رصيدك الحالي لدى ${store.name}: ${selectedParty.balance} ريال.`)
+    const message = encodeURIComponent(`السلام عليكم ${selectedParty.name}، رصيدك الحالي لدى ${store.name}: ${formatMoney(selectedParty.balance)}.`)
     window.open(`https://wa.me/${phone.startsWith('0') ? `967${phone.slice(1)}` : phone}?text=${message}`, '_blank', 'noopener,noreferrer')
   }
 
@@ -118,13 +140,19 @@ export function DebtScreen({ store }: Props) {
     <main className="mx-auto w-full max-w-5xl px-4 py-6 md:px-8">
       <h1 className="text-2xl font-bold text-emerald-950 dark:text-amber-100">العملاء والديون</h1>
 
+      {customers.length === 0 && (
+        <div className="mt-5 rounded-2xl border border-dashed border-slate-300 bg-white p-5">
+          <p className="font-bold text-slate-800">لا يوجد عملاء مسجلون بعد</p>
+          <p className="mt-1 text-sm leading-6 text-slate-500">يمكنك إضافة العميل هنا عند الحاجة للبيع الآجل. البيع النقدي لا يحتاج إلى تسجيل عميل.</p>
+        </div>
+      )}
       <section className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {customers.map((customer) => (
           <article key={customer.id} className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-emerald-800 dark:bg-emerald-950">
             <h2 className="font-bold">{customer.name}</h2>
             <p className="mt-1 text-sm text-slate-500">{customer.phone || 'بدون هاتف'}</p>
-            <p className="mt-3 text-lg font-bold">الرصيد: {customer.balance} ريال</p>
-            <p className="text-sm">حد الدين: {customer.creditLimit ? `${customer.creditLimit} ريال` : 'غير محدود'}</p>
+            <p className="mt-3 text-lg font-bold">الرصيد: {formatMoney(customer.balance)}</p>
+            <p className="text-sm">حد الدين: {customer.creditLimit ? `${formatMoney(customer.creditLimit)}` : 'غير محدود'}</p>
           </article>
         ))}
       </section>
@@ -135,23 +163,29 @@ export function DebtScreen({ store }: Props) {
           <input className="min-h-12 rounded-xl border px-3" placeholder="اسم العميل" value={customerName} onChange={(event) => setCustomerName(event.target.value)} />
           <input className="min-h-12 rounded-xl border px-3" placeholder="رقم الهاتف" value={customerPhone} onChange={(event) => setCustomerPhone(event.target.value)} />
           <input inputMode="numeric" className="min-h-12 rounded-xl border px-3" placeholder="حد الدين (0 بلا حد)" value={creditLimit} onChange={(event) => setCreditLimit(event.target.value)} />
-          <button type="button" className="min-h-12 rounded-xl border border-emerald-300" onClick={addCustomer}>إضافة عميل</button>
+          <button type="button" disabled={savingAction !== null} className="min-h-12 rounded-xl border border-emerald-300 disabled:cursor-not-allowed disabled:opacity-50" onClick={addCustomer}>{savingAction === 'customer' ? 'جارٍ إضافة العميل...' : 'إضافة عميل'}</button>
         </div>
       </section>
 
       <section className="mt-5 rounded-3xl border border-amber-200/70 bg-white p-5 dark:border-emerald-800 dark:bg-emerald-950">
         <h2 className="font-bold">تسديد دين</h2>
-        <div className="mt-3 grid gap-3 sm:grid-cols-4">
+        <div className="mt-3 grid gap-3 sm:grid-cols-5">
           <select className="min-h-12 rounded-xl border px-3" value={partyType} onChange={(event) => { setPartyType(event.target.value as 'customer' | 'supplier'); setPartyId('') }}>
             <option value="customer">عميل</option>
             <option value="supplier">مورد</option>
           </select>
           <select className="min-h-12 rounded-xl border px-3" value={partyId} onChange={(event) => setPartyId(event.target.value)}>
             <option value="">اختر {partyType === 'customer' ? 'العميل' : 'المورد'}</option>
-            {parties.map((party) => <option key={party.id} value={party.id}>{party.name} · {party.balance} ريال</option>)}
+            {parties.map((party) => <option key={party.id} value={party.id}>{party.name} · {formatMoney(party.balance)}</option>)}
           </select>
-          <input inputMode="numeric" className="min-h-12 rounded-xl border px-3" placeholder="مبلغ التسديد" value={amount} onChange={(event) => setAmount(event.target.value)} />
-          <button type="button" className="min-h-12 rounded-xl bg-emerald-900 font-bold text-white" onClick={pay}>تسديد</button>
+          <input inputMode="numeric" className="min-h-12 rounded-xl border px-3" placeholder="مبلغ التسديد (ر.ي)" value={amount} onChange={(event) => setAmount(event.target.value)} />
+          <select className="min-h-12 rounded-xl border px-3" value={paymentChannel} onChange={(event) => setPaymentChannel(event.target.value)}>
+            <option>نقد كاش</option>
+            <option>جيب</option>
+            <option>جوالي</option>
+            <option>تحويل بنكي</option>
+          </select>
+          <button type="button" disabled={savingAction !== null} className="min-h-12 rounded-xl bg-emerald-900 font-bold text-white disabled:cursor-not-allowed disabled:opacity-50" onClick={pay}>{savingAction === 'payment' ? 'جارٍ تسجيل التسديد...' : 'تسديد'}</button>
         </div>
 
         {selectedParty && (
@@ -171,8 +205,8 @@ export function DebtScreen({ store }: Props) {
                 {selectedDebts.map((debt) => (
                   <tr key={debt.id} className="border-b">
                     <td className="p-2">{debt.dateKey}</td>
-                    <td className="p-2">{debt.originalAmount}</td>
-                    <td className="p-2">{debt.remainingAmount}</td>
+                    <td className="p-2">{formatMoney(debt.originalAmount)}</td>
+                    <td className="p-2">{formatMoney(debt.remainingAmount)}</td>
                     <td className="p-2">{debt.settled ? 'مسدد' : 'مفتوح'}</td>
                   </tr>
                 ))}
@@ -181,20 +215,24 @@ export function DebtScreen({ store }: Props) {
           </div>
         )}
         {error && <p className="mt-4 rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">{error}</p>}
-        {success && <p className="mt-4 rounded-xl bg-emerald-50 px-3 py-2 text-sm text-emerald-800">{success}</p>}
+        {success && <p className="mt-4 rounded-xl bg-emerald-50 px-3 py-2 text-sm text-emerald-800" role="status">{success}</p>}
       </section>
 
       {partyType === 'supplier' && (
         <section className="mt-5">
           <h2 className="mb-3 font-bold">ديون الموردين</h2>
+          {suppliers.length === 0 ? (
+            <p className="rounded-2xl border border-dashed p-5 text-sm text-slate-500">سيظهر الموردون هنا بعد تسجيل فاتورة شراء باسم المورد.</p>
+          ) : (
           <div className="grid gap-3 sm:grid-cols-2">
             {suppliers.map((supplier) => (
               <article key={supplier.id} className="rounded-2xl border p-4">
                 <h3 className="font-bold">{supplier.name}</h3>
-                <p className="mt-2">الرصيد: {supplier.balance} ريال</p>
+                <p className="mt-2">الرصيد: {formatMoney(supplier.balance)}</p>
               </article>
             ))}
           </div>
+          )}
         </section>
       )}
     </main>

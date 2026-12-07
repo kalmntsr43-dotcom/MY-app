@@ -12,21 +12,30 @@ export interface Store extends BaseRecord {
   name: string
   activity: 'grocery' | 'electronics' | 'clothing' | 'perfume' | 'household' | 'wholesale' | 'mixed'
   role: Role
+  ownerUserId?: string
   preventNegativeStock: boolean
   onboardingCompleted?: boolean
 }
 
 export interface Product extends BaseRecord {
   name: string
+  /** Legacy/general barcode retained for imported and older product records. */
   barcode?: string
+  /** Barcode for one base sale unit (piece or kilogram). */
+  unitBarcode?: string
+  /** Optional separate barcode for a full carton/package. */
+  cartonBarcode?: string
   category?: string
   quantity: number
-  unit: 'piece' | 'gram' | 'kilogram' | 'carton'
-  conversionFactor: number
+  unit: 'piece' | 'gram'
+  unitsPerCarton: number
   stockValue: number
   lastKnownCost: number
+  /** Price per piece for piece stock, or per kilogram for gram stock. */
   retailPrice: number
   wholesalePrice: number
+  retailPriceHalfKg?: number
+  retailPriceQuarterKg?: number
   reorderLevel: number
   archived: boolean
   size?: string
@@ -48,9 +57,22 @@ export interface Supplier extends BaseRecord {
   balance: number
 }
 
-export interface SaleLine {
+export type SaleQuantityUnit = 'piece' | 'carton' | 'gram' | 'kilogram' | 'half_kilogram' | 'quarter_kilogram'
+
+export interface SaleLineInput {
   productId: EntityId
   quantity: number
+  unit?: SaleQuantityUnit
+  unitPrice: number
+}
+
+export interface SaleLine {
+  productId: EntityId
+  /** Canonical stock quantity: pieces for piece products, grams for weight products. */
+  quantity: number
+  enteredQuantity: number
+  enteredUnit: SaleQuantityUnit
+  conversionFactorSnapshot?: number
   unitPrice: number
   lineTotal: number
   cost: number
@@ -70,9 +92,21 @@ export interface Sale extends BaseRecord {
   idempotencyKey: string
 }
 
-export interface PurchaseLine {
+export interface PurchaseLineInput {
   productId: EntityId
   quantity: number
+  unit?: SaleQuantityUnit
+  unitCost: number
+  lineTotal?: number
+}
+
+export interface PurchaseLine {
+  productId: EntityId
+  /** Canonical stock quantity: pieces for piece products, grams for weight products. */
+  quantity: number
+  enteredQuantity: number
+  enteredUnit: SaleQuantityUnit
+  conversionFactorSnapshot?: number
   unitCost: number
   lineTotal: number
 }
@@ -98,6 +132,23 @@ export interface Debt extends BaseRecord {
   settled: boolean
 }
 
+export interface Payment extends BaseRecord {
+  dateKey: string
+  partyType: 'customer' | 'supplier'
+  partyId: EntityId
+  amount: number
+  channel?: string
+  note?: string
+  idempotencyKey: string
+}
+
+export interface PaymentAllocation extends BaseRecord {
+  paymentId: EntityId
+  debtId: EntityId
+  allocationOrder: number
+  amount: number
+}
+
 export interface CashAccount extends BaseRecord {
   balance: number
   openingBalance: number
@@ -106,7 +157,7 @@ export interface CashAccount extends BaseRecord {
 
 export interface CashMovement extends BaseRecord {
   dateKey: string
-  type: 'sale' | 'purchase' | 'customer_payment' | 'supplier_payment' | 'expense' | 'withdrawal' | 'opening' | 'sale_return' | 'purchase_return' | 'damage' | 'sale_cancel' | 'purchase_cancel'
+  type: 'sale' | 'purchase' | 'customer_payment' | 'supplier_payment' | 'expense' | 'withdrawal' | 'opening' | 'sale_return' | 'purchase_return' | 'damage' | 'stock_count' | 'sale_cancel' | 'purchase_cancel'
   amount: number
   direction: 'in' | 'out'
   referenceId: EntityId
@@ -122,7 +173,7 @@ export interface Expense extends BaseRecord {
 
 export interface OperationLog extends BaseRecord {
   dateKey: string
-  operation: 'sale' | 'purchase' | 'customer_payment' | 'supplier_payment' | 'expense' | 'opening' | 'sale_return' | 'purchase_return' | 'damage' | 'sale_cancel' | 'purchase_cancel'
+  operation: 'sale' | 'purchase' | 'customer_payment' | 'supplier_payment' | 'expense' | 'withdrawal' | 'opening' | 'sale_return' | 'purchase_return' | 'damage' | 'stock_count' | 'sale_cancel' | 'purchase_cancel'
   idempotencyKey: string
   referenceId: EntityId
 }
@@ -155,7 +206,7 @@ export interface DamageRecord extends BaseRecord {
 
 export interface AuditRecord extends BaseRecord {
   dateKey: string
-  action: 'sale_cancel' | 'purchase_cancel' | 'sale_return' | 'purchase_return' | 'damage'
+  action: 'sale_cancel' | 'purchase_cancel' | 'sale_return' | 'purchase_return' | 'damage' | 'stock_count'
   referenceId: EntityId
   reason?: string
   details: string
@@ -173,7 +224,7 @@ export interface DayClose extends BaseRecord {
 
 export interface SuspendedCart extends BaseRecord {
   name: string
-  lines: Array<{ productId: EntityId; quantity: number; unit: Product['unit']; unitPrice: number }>
+  lines: Array<{ productId: EntityId; quantity: number; unit: SaleQuantityUnit; unitPrice: number }>
   discount: number
   customerId?: EntityId
   suspendedAt: string
@@ -182,8 +233,9 @@ export interface SuspendedCart extends BaseRecord {
 export interface StockMovement extends BaseRecord {
   dateKey: string
   productId: EntityId
-  type: 'opening' | 'purchase' | 'sale' | 'sale_return' | 'purchase_return' | 'damage' | 'count'
+  type: 'opening' | 'purchase' | 'sale' | 'sale_return' | 'purchase_return' | 'damage' | 'count' | 'sale_cancel' | 'purchase_cancel'
   quantityChange: number
+  /** Signed change in stock value: positive adds value, negative removes it. */
   costImpact: number
   referenceId: EntityId
   note?: string

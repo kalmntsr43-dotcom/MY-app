@@ -2,13 +2,36 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { db } from '../../data/db'
 import { createSale } from '../../domain/operations'
-import { parseIntegerAmount } from '../../domain/money'
-import type { Customer, Product, Sale, Store, SuspendedCart } from '../../domain/types'
-import { cartSubtotal, unitQuantity, type CartLine } from './cart'
+import { formatMoney, parseIntegerAmount } from '../../domain/money'
+import type { Customer, Product, Sale, SaleQuantityUnit, Store, SuspendedCart } from '../../domain/types'
+import { cartSubtotal, type CartLine } from './cart'
 import { BarcodeScanner } from '../barcode/BarcodeScanner'
+import { findProductBarcodeMatch } from './barcodeLookup'
+
+function escapeHtml(value: string): string {
+  const replacements: Record<string, string> = {
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;',
+    "'": '&#39;',
+  }
+  return value.replace(/[&<>"']/g, (character) => replacements[character] ?? character)
+}
 
 interface Props {
   store: Store
+}
+
+function saleUnitLabel(unit: SaleQuantityUnit): string {
+  switch (unit) {
+    case 'carton': return 'كرتون'
+    case 'kilogram': return 'كيلو'
+    case 'half_kilogram': return 'نصف كيلو'
+    case 'quarter_kilogram': return 'ربع كيلو'
+    case 'gram': return 'جرام'
+    default: return 'حبة'
+  }
 }
 
 export function QuickSaleScreen({ store }: Props) {
@@ -44,14 +67,15 @@ export function QuickSaleScreen({ store }: Props) {
     const needle = search.trim().toLowerCase()
     if (!needle) return products.filter((product) => favorites.includes(product.id)).slice(0, 12)
     return products.filter((product) =>
-      [product.name, product.barcode, product.category]
+      [product.name, product.barcode, product.unitBarcode, product.cartonBarcode, product.category]
         .some((value) => value?.toLowerCase().includes(needle)),
     ).slice(0, 20)
   }, [products, search, favorites])
 
-  const discountValue = (() => {
-    try { return parseIntegerAmount(discount || '0') } catch { return 0 }
+  const parsedDiscount = (() => {
+    try { return parseIntegerAmount(discount || '0') } catch { return null }
   })()
+  const discountValue = parsedDiscount ?? 0
   const total = cartSubtotal(lines, discountValue)
 
   function toggleFavorite(productId: string) {
@@ -64,31 +88,36 @@ export function QuickSaleScreen({ store }: Props) {
     })
   }
 
-  function addProduct(product: Product) {
+  const addProduct = useCallback((product: Product, unit: SaleQuantityUnit = product.unit === 'gram' ? 'kilogram' : 'piece') => {
+    const unitPrice = unit === 'carton'
+      ? product.retailPrice * product.unitsPerCarton
+      : product.retailPrice
     setLines((current) => {
-      const existing = current.find((line) => line.product.id === product.id)
+      const existing = current.find((line) => line.product.id === product.id && line.unit === unit)
       if (existing) {
         return current.map((line) =>
-          line.product.id === product.id ? { ...line, quantity: line.quantity + 1 } : line,
+          line.product.id === product.id && line.unit === unit
+            ? { ...line, quantity: line.quantity + 1 }
+            : line,
         )
       }
-      return [...current, { product, quantity: 1, unit: product.unit, unitPrice: product.retailPrice }]
+      return [...current, { product, quantity: 1, unit, unitPrice }]
     })
-  }
+  }, [])
 
   function updateLine(index: number, patch: Partial<CartLine>) {
     setLines((current) => current.map((line, lineIndex) => lineIndex === index ? { ...line, ...patch } : line))
   }
 
   const handleBarcode = useCallback((value: string) => {
-    const product = products.find((item) => item.barcode === value)
-    if (!product) {
+    const match = findProductBarcodeMatch(products, value)
+    if (!match) {
       setError(`الباركود غير معروف: ${value}`)
       return
     }
-    addProduct(product)
+    addProduct(match.product, match.unit)
     setError('')
-  }, [products])
+  }, [products, addProduct])
 
   async function suspendCart() {
     if (lines.length === 0) return
@@ -134,6 +163,7 @@ export function QuickSaleScreen({ store }: Props) {
     }
     try {
       setSaving(true)
+      if (parsedDiscount === null) throw new Error('قيمة الخصم يجب أن تكون عدداً صحيحاً')
       const hasExplicitSplit = cashPaid !== '' || creditPaid !== ''
       const cash = hasExplicitSplit
         ? (cashPaid ? parseIntegerAmount(cashPaid) : 0)
@@ -148,7 +178,8 @@ export function QuickSaleScreen({ store }: Props) {
         customerId: customerId || undefined,
         lines: lines.map((line) => ({
           productId: line.product.id,
-          quantity: unitQuantity(line.quantity, line.product, line.unit),
+          quantity: line.quantity,
+          unit: line.unit,
           unitPrice: line.unitPrice,
         })),
         discount: discountValue,
@@ -157,6 +188,12 @@ export function QuickSaleScreen({ store }: Props) {
         idempotencyKey: crypto.randomUUID(),
       })
       setSuccess(sale)
+      const [updatedProducts, updatedCustomers] = await Promise.all([
+        db.products.where('storeId').equals(store.id).filter((product) => !product.archived).toArray(),
+        db.customers.where('storeId').equals(store.id).toArray(),
+      ])
+      setProducts(updatedProducts)
+      setCustomers(updatedCustomers)
       setLines([])
       setDiscount('0')
       setCustomerId('')
@@ -177,9 +214,9 @@ export function QuickSaleScreen({ store }: Props) {
     }
     const rows = sale.lines.map((line) => {
       const product = products.find((item) => item.id === line.productId)
-      return `<tr><td>${product?.name ?? line.productId}</td><td>${line.quantity}</td><td>${line.lineTotal} ريال</td></tr>`
+      return `<tr><td>${escapeHtml(product?.name ?? line.productId)}</td><td>${line.enteredQuantity} ${saleUnitLabel(line.enteredUnit)}</td><td>${formatMoney(line.lineTotal)}</td></tr>`
     }).join('')
-    win.document.write(`<html dir="rtl"><body><h2>${store.name}</h2><p>فاتورة بيع</p><table>${rows}</table><h3>الإجمالي: ${sale.total} ريال</h3><button onclick="print();close()">طباعة</button></body></html>`)
+    win.document.write(`<html dir="rtl"><body><h2>${escapeHtml(store.name)}</h2><p>فاتورة بيع</p><table>${rows}</table><h3>الإجمالي: ${formatMoney(sale.total)}</h3><button onclick="print();close()">طباعة</button></body></html>`)
     win.document.close()
   }
 
@@ -196,14 +233,14 @@ export function QuickSaleScreen({ store }: Props) {
               </button>
             )}
           </div>
-          <input className="min-h-12 w-full rounded-2xl border border-slate-300 px-4 dark:border-emerald-700 dark:bg-emerald-900" placeholder="بحث عن منتج أو باركود" value={search} onChange={(event) => setSearch(event.target.value)} />
+          <input className="min-h-12 w-full rounded-2xl border border-slate-300 px-4 dark:border-emerald-700 dark:bg-emerald-900" placeholder="بحث عن منتج أو باركود" aria-label="بحث المنتجات بالاسم أو الباركود" value={search} onChange={(event) => setSearch(event.target.value)} />
           <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
             {filtered.map((product) => (
               <article key={product.id} className="relative rounded-2xl border border-slate-200 bg-white p-3 dark:border-emerald-800 dark:bg-emerald-950">
                 <button type="button" className="absolute left-2 top-2 text-lg" aria-label="مفضل" onClick={() => toggleFavorite(product.id)}>{favorites.includes(product.id) ? '★' : '☆'}</button>
                 <button type="button" className="min-h-20 w-full text-right" onClick={() => addProduct(product)}>
                   <span className="block font-bold">{product.name}</span>
-                  <span className="mt-1 block text-sm text-slate-500">{product.retailPrice} ريال</span>
+                  <span className="mt-1 block text-sm text-slate-500">{formatMoney(product.retailPrice)}</span>
                   {product.quantity <= product.reorderLevel && <span className="mt-1 block text-xs text-amber-700">مخزون منخفض</span>}
                 </button>
               </article>
@@ -225,15 +262,35 @@ export function QuickSaleScreen({ store }: Props) {
                   </div>
                   <div className="mt-3 grid grid-cols-3 gap-2">
                     <input type="number" min="1" className="min-h-11 rounded-xl border px-2" value={line.quantity} onChange={(event) => updateLine(index, { quantity: Math.max(1, Number(event.target.value) || 1) })} />
-                    <select className="min-h-11 rounded-xl border px-1" value={line.unit} onChange={(event) => updateLine(index, { unit: event.target.value as Product['unit'] })}>
-                      <option value="piece">حبة</option>
-                      <option value="gram">غرام</option>
-                      <option value="kilogram">كيلو</option>
-                      <option value="carton">كرتون</option>
+                    <select className="min-h-11 rounded-xl border px-1" value={line.unit} onChange={(event) => {
+                      const unit = event.target.value as SaleQuantityUnit
+                      const price = line.product.unit === 'gram'
+                        ? unit === 'half_kilogram'
+                          ? line.product.retailPriceHalfKg ?? Math.round(line.product.retailPrice / 2)
+                          : unit === 'quarter_kilogram'
+                            ? line.product.retailPriceQuarterKg ?? Math.round(line.product.retailPrice / 4)
+                            : line.product.retailPrice
+                        : unit === 'carton'
+                          ? line.product.retailPrice * line.product.unitsPerCarton
+                          : line.product.retailPrice
+                      updateLine(index, { unit, unitPrice: price })
+                    }}>
+                      {line.product.unit === 'gram' ? (
+                        <>
+                          <option value="kilogram">كيلو</option>
+                          <option value="half_kilogram">نصف كيلو</option>
+                          <option value="quarter_kilogram">ربع كيلو</option>
+                        </>
+                      ) : (
+                        <>
+                          <option value="piece">حبة</option>
+                          <option value="carton">كرتون</option>
+                        </>
+                      )}
                     </select>
-                    <input inputMode="numeric" className="min-h-11 rounded-xl border px-2" value={line.unitPrice} onChange={(event) => updateLine(index, { unitPrice: Number(event.target.value) || 0 })} />
+                    <input inputMode="numeric" className="min-h-11 rounded-xl border px-2" value={line.unitPrice} onChange={(event) => updateLine(index, { unitPrice: (() => { try { return parseIntegerAmount(event.target.value) } catch { return 0 } })() })} />
                   </div>
-                  {line.unitPrice < line.product.lastKnownCost && (
+                  {line.unit === (line.product.unit === 'gram' ? 'kilogram' : 'piece') && line.unitPrice < line.product.lastKnownCost && (
                     <p className="mt-2 text-xs font-bold text-red-700">تحذير: سعر البيع أقل من التكلفة المعروفة</p>
                   )}
                   {line.quantity * line.unitPrice === 0 && <p className="mt-1 text-xs text-amber-700">يجب التأكد من السعر والكمية</p>}
@@ -253,7 +310,7 @@ export function QuickSaleScreen({ store }: Props) {
                 <input inputMode="numeric" className="min-h-11 rounded-xl border px-3" placeholder="نقداً" value={cashPaid} onChange={(event) => setCashPaid(event.target.value)} />
                 <input inputMode="numeric" className="min-h-11 rounded-xl border px-3" placeholder="آجل" value={creditPaid} onChange={(event) => setCreditPaid(event.target.value)} />
               </div>
-              <p className="text-lg font-bold">الإجمالي: {total} ريال</p>
+              <p className="text-lg font-bold">الإجمالي: {formatMoney(total)}</p>
               {error && <p className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">{error}</p>}
               {success && (
                 <div className="rounded-xl bg-emerald-50 px-3 py-2 text-sm">

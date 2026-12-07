@@ -32,6 +32,16 @@ export const dexieRepository: Repository = {
     put: (value) => db.debts.put(value),
     whereStore: (storeId: EntityId) => db.debts.where('storeId').equals(storeId).toArray(),
   },
+  payments: {
+    get: (id) => db.payments.get(id),
+    put: (value) => db.payments.put(value),
+    getByKey: (storeId: EntityId, key: string) =>
+      db.payments.where('[storeId+idempotencyKey]').equals([storeId, key]).first(),
+  },
+  paymentAllocations: {
+    put: (value) => db.paymentAllocations.put(value),
+    wherePayment: (paymentId: EntityId) => db.paymentAllocations.where('paymentId').equals(paymentId).sortBy('allocationOrder'),
+  },
   cashAccounts: {
     getByStore: (storeId) => db.cashAccounts.where('storeId').equals(storeId).first(),
     put: (value) => db.cashAccounts.put(value),

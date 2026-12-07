@@ -4,6 +4,8 @@ import type {
   CashMovement,
   Customer,
   Debt,
+  Payment,
+  PaymentAllocation,
   Expense,
   AuditRecord,
   DamageRecord,
@@ -29,6 +31,8 @@ export class ShopDatabase extends Dexie {
   sales!: EntityTable<Sale, 'id'>
   purchases!: EntityTable<Purchase, 'id'>
   debts!: EntityTable<Debt, 'id'>
+  payments!: EntityTable<Payment, 'id'>
+  paymentAllocations!: EntityTable<PaymentAllocation, 'id'>
   cashAccounts!: EntityTable<CashAccount, 'id'>
   cashMovements!: EntityTable<CashMovement, 'id'>
   expenses!: EntityTable<Expense, 'id'>
@@ -42,9 +46,9 @@ export class ShopDatabase extends Dexie {
   stockCounts!: EntityTable<StockCount, 'id'>
   dayCloses!: EntityTable<DayClose, 'id'>
 
-  constructor(name = 'daftar-al-mahall') {
+  constructor(name = 'daftar-al-mahall-v2') {
     super(name)
-    this.version(1).stores({
+    this.version(2).stores({
       stores: 'id, createdAt',
       products: 'id, storeId, barcode, category, archived',
       customers: 'id, storeId, name',
@@ -52,8 +56,10 @@ export class ShopDatabase extends Dexie {
       sales: 'id, storeId, dateKey, customerId, idempotencyKey',
       purchases: 'id, storeId, dateKey, supplierId, idempotencyKey',
       debts: 'id, storeId, partyType, partyId, settled, dateKey',
+      payments: 'id, storeId, dateKey, partyType, partyId, idempotencyKey, [storeId+idempotencyKey]',
+      paymentAllocations: 'id, storeId, paymentId, debtId, [paymentId+allocationOrder]',
       cashAccounts: 'id, storeId, openedDateKey',
-      cashMovements: 'id, storeId, dateKey, referenceId',
+      cashMovements: 'id, storeId, dateKey, referenceId, type, [storeId+dateKey]',
       expenses: 'id, storeId, dateKey',
       operations: 'id, storeId, idempotencyKey, [storeId+idempotencyKey], referenceId',
       saleReturns: 'id, storeId, saleId, dateKey, idempotencyKey, [storeId+idempotencyKey]',
@@ -63,7 +69,7 @@ export class ShopDatabase extends Dexie {
       suspendedCarts: 'id, storeId, suspendedAt',
       stockMovements: 'id, storeId, productId, dateKey, type, referenceId',
       stockCounts: 'id, storeId, productId, dateKey, idempotencyKey',
-      dayCloses: 'id, storeId, dateKey, idempotencyKey, [storeId+idempotencyKey]',
+      dayCloses: 'id, storeId, dateKey, idempotencyKey, [storeId+idempotencyKey], [storeId+dateKey]',
     })
   }
 }

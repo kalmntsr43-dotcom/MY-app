@@ -42,6 +42,17 @@ describe('معالج أول تشغيل', () => {
     const supplier = await db.suppliers.where('storeId').equals(store.id).first()
     expect(supplier?.balance).toBe(500)
 
+    const stockMovements = await db.stockMovements.where('storeId').equals(store.id).toArray()
+    expect(stockMovements).toHaveLength(2)
+    expect(stockMovements.reduce((sum, movement) => sum + movement.quantityChange, 0)).toBe(15)
+    expect(stockMovements.reduce((sum, movement) => sum + movement.costImpact, 0)).toBe(2_000)
+
+    const cashMovements = await db.cashMovements.where('storeId').equals(store.id).toArray()
+    expect(cashMovements.reduce(
+      (sum, movement) => sum + (movement.direction === 'in' ? movement.amount : -movement.amount),
+      0,
+    )).toBe(cash?.balance)
+
     const sales = await db.sales.where('storeId').equals(store.id).count()
     expect(sales).toBe(0)
   })

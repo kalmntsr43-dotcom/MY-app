@@ -1,0 +1,322 @@
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
+import { Navigate, NavLink, Route, Routes, useLocation } from 'react-router-dom'
+import {
+  BarChart3, Boxes, ChevronLeft, HandCoins, Home,
+  LogOut, Menu, Package, RotateCcw, Settings, ShoppingCart, Store, Truck, Wallet, X,
+} from 'lucide-react'
+import { db } from './data/db'
+import { getSupabaseClient } from './supabaseClient'
+import type { Store as StoreType } from './domain/types'
+
+const FirstRunWizard = lazy(() => import('./features/onboarding/FirstRunWizard').then((module) => ({ default: module.FirstRunWizard })))
+const HomeDashboard = lazy(() => import('./features/home/HomeDashboard').then((module) => ({ default: module.HomeDashboard })))
+const QuickSaleScreen = lazy(() => import('./features/sale/QuickSaleScreen').then((module) => ({ default: module.QuickSaleScreen })))
+const ProductsScreen = lazy(() => import('./features/products/ProductsScreen').then((module) => ({ default: module.ProductsScreen })))
+const PurchasesScreen = lazy(() => import('./features/purchases/PurchasesScreen').then((module) => ({ default: module.PurchasesScreen })))
+const InventoryScreen = lazy(() => import('./features/inventory/InventoryScreen').then((module) => ({ default: module.InventoryScreen })))
+const DebtScreen = lazy(() => import('./features/debt/DebtScreen').then((module) => ({ default: module.DebtScreen })))
+const CashScreen = lazy(() => import('./features/cash/CashScreen').then((module) => ({ default: module.CashScreen })))
+const ReturnsScreen = lazy(() => import('./features/returns/ReturnsScreen').then((module) => ({ default: module.ReturnsScreen })))
+const ReportsScreen = lazy(() => import('./features/reports/ReportsScreen').then((module) => ({ default: module.ReportsScreen })))
+const SettingsScreen = lazy(() => import('./features/settings/SettingsScreen').then((module) => ({ default: module.SettingsScreen })))
+
+const ACTIVE_STORE_KEY = 'daftar-al-mahall-active-store-v1'
+
+const navigationGroups = [
+  {
+    title: 'الرئيسية والبيع',
+    items: [
+      { to: '/', label: 'الرئيسية', mobile: 'الرئيسية', icon: Home },
+      { to: '/pos', label: 'البيع السريع', mobile: 'البيع', icon: ShoppingCart, primary: true },
+    ],
+  },
+  {
+    title: 'إدارة البضاعة',
+    items: [
+      { to: '/products', label: 'المنتجات', mobile: 'المنتجات', icon: Package },
+      { to: '/purchases', label: 'المشتريات', mobile: 'المشتريات', icon: Truck },
+      { to: '/inventory', label: 'المخزون والجرد', mobile: 'المخزون', icon: Boxes },
+      { to: '/returns', label: 'المرتجعات', mobile: 'المرتجعات', icon: RotateCcw },
+    ],
+  },
+  {
+    title: 'الحسابات والتقارير',
+    items: [
+      { to: '/debts', label: 'الديون والعملاء', mobile: 'الديون', icon: HandCoins },
+      { to: '/cash', label: 'الصندوق والمصاريف', mobile: 'الصندوق', icon: Wallet },
+      { to: '/reports', label: 'التقارير', mobile: 'التقارير', icon: BarChart3 },
+      { to: '/settings', label: 'إعدادات المحل', mobile: 'الإعدادات', icon: Settings },
+    ],
+  },
+]
+const allNavigation = navigationGroups.flatMap((group) => group.items)
+const mobilePrimary = ['/', '/pos', '/products']
+
+function LoadingWorkspace() {
+  return (
+    <div dir="rtl" className="flex min-h-[55vh] items-center justify-center p-6">
+      <div className="w-full max-w-sm rounded-3xl border border-slate-200 bg-white p-6 text-center shadow-sm">
+        <div className="mx-auto mb-4 h-9 w-9 animate-spin rounded-full border-4 border-slate-200 border-t-[#e8590c]" />
+        <p className="font-bold text-slate-800">نجهّز مساحة المحل...</p>
+        <p className="mt-1 text-sm text-slate-500">لحظات ونفتح لك بيانات محلك</p>
+      </div>
+    </div>
+  )
+}
+
+function WorkspaceError({ message, retry }: { message: string; retry: () => void }) {
+  return (
+    <div dir="rtl" className="flex min-h-screen items-center justify-center bg-slate-50 p-6">
+      <div className="w-full max-w-md rounded-3xl border border-red-100 bg-white p-6 text-center shadow-sm">
+        <h1 className="text-lg font-extrabold text-red-800">تعذّر فتح بيانات المحل</h1>
+        <p className="mt-3 text-sm leading-7 text-slate-600">{message}</p>
+        <button type="button" onClick={retry} className="mt-5 min-h-12 rounded-xl bg-[#12334d] px-6 font-bold text-white">إعادة المحاولة</button>
+      </div>
+    </div>
+  )
+}
+
+export default function ShopWorkspace() {
+  const [store, setStore] = useState<StoreType | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+  const [moreOpen, setMoreOpen] = useState(false)
+  const moreTriggerRef = useRef<HTMLButtonElement>(null)
+  const moreDialogRef = useRef<HTMLElement>(null)
+  const moreCloseRef = useRef<HTMLButtonElement>(null)
+  const location = useLocation()
+
+  async function handleSignOut() {
+    const { error: signOutError } = await getSupabaseClient().auth.signOut()
+    if (signOutError) setError('تعذر تسجيل الخروج. تحقق من الاتصال وحاول مجدداً.')
+  }
+
+  async function loadStore() {
+    setLoading(true)
+    setError('')
+    try {
+      const client = getSupabaseClient()
+      const { data: userResult, error: userError } = await client.auth.getUser()
+      if (userError) throw userError
+      if (!userResult.user) throw new Error('انتهت جلسة الدخول. سجّل الدخول مجدداً.')
+      const { data: memberships, error: membershipError } = await client
+        .from('store_memberships')
+        .select('store_id')
+        .eq('user_id', userResult.user.id)
+        .eq('status', 'active')
+      if (membershipError) throw membershipError
+      const allowedStoreIds = new Set((memberships ?? []).map((membership) => membership.store_id))
+      const stores = (await db.stores.toArray()).filter((item) =>
+        item.onboardingCompleted === true && allowedStoreIds.has(item.id),
+      )
+      const preferredId = localStorage.getItem(ACTIVE_STORE_KEY)
+      const active = stores.find((item) => item.id === preferredId) ?? stores[0] ?? null
+      setStore(active)
+      if (active) localStorage.setItem(ACTIVE_STORE_KEY, active.id)
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'تعذّر قراءة بيانات المحل المحفوظة')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  useEffect(() => { void loadStore() }, [])
+  useEffect(() => { setMoreOpen(false) }, [location.pathname])
+  useEffect(() => {
+    if (!moreOpen) return
+
+    const previousOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    moreCloseRef.current?.focus()
+
+    const keepFocusInsideDialog = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault()
+        setMoreOpen(false)
+        return
+      }
+
+      if (event.key !== 'Tab') return
+      const focusable = moreDialogRef.current?.querySelectorAll<HTMLElement>(
+        'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])',
+      )
+      if (!focusable?.length) {
+        event.preventDefault()
+        return
+      }
+
+      const first = focusable[0]
+      const last = focusable[focusable.length - 1]
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault()
+        last.focus()
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault()
+        first.focus()
+      }
+    }
+
+    window.addEventListener('keydown', keepFocusInsideDialog)
+    return () => {
+      window.removeEventListener('keydown', keepFocusInsideDialog)
+      document.body.style.overflow = previousOverflow
+      moreTriggerRef.current?.focus()
+    }
+  }, [moreOpen])
+
+  const activeNavigation = useMemo(
+    () => allNavigation.find((item) => item.to === location.pathname) ?? allNavigation[0],
+    [location.pathname],
+  )
+  const hasMoreActive = allNavigation.some((item) => !mobilePrimary.includes(item.to) && item.to === location.pathname)
+
+  if (loading) return <LoadingWorkspace />
+  if (error) return <WorkspaceError message={error} retry={() => void loadStore()} />
+  if (!store) {
+    return (
+      <div dir="rtl" className="min-h-screen bg-[#f3f6f9]">
+        <div className="mx-auto max-w-3xl px-4 pt-8 text-center">
+          <div className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-4 py-2 text-sm font-bold text-[#12334d] shadow-sm">
+            <Store size={17} /> دفتر المحل الذكي
+          </div>
+          <h1 className="mt-5 text-2xl font-black text-slate-900">لنجهّز محلك بطريقة صحيحة</h1>
+          <p className="mt-2 text-sm leading-7 text-slate-600">خطوات بسيطة لإضافة بيانات المحل ورصيد الصندوق والمخزون والديون الافتتاحية.</p>
+          <button type="button" onClick={() => void handleSignOut()} className="mt-4 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-bold text-slate-600">
+            تسجيل الخروج
+          </button>
+        </div>
+        <Suspense fallback={<LoadingWorkspace />}>
+          <FirstRunWizard onComplete={(created) => {
+            setStore(created)
+            localStorage.setItem(ACTIVE_STORE_KEY, created.id)
+          }} />
+        </Suspense>
+      </div>
+    )
+  }
+
+  return (
+    <div dir="rtl" className="min-h-screen bg-[#f3f6f9] text-[#0f2238]">
+      <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 shadow-sm backdrop-blur">
+        <div className="mx-auto flex min-h-[68px] max-w-[1600px] items-center justify-between gap-3 px-3 sm:px-5 lg:px-7">
+          <div className="flex min-w-0 items-center gap-3">
+            <NavLink to="/" aria-label="العودة إلى الرئيسية" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#12334d] text-white shadow-sm">
+              <Store size={21} />
+            </NavLink>
+            <div className="min-w-0">
+              <p className="truncate text-sm font-black text-[#12334d] sm:text-base">دفتر المحل الذكي</p>
+              <p className="truncate text-xs text-slate-500">{store.name} <span className="mx-1 text-slate-300">/</span> {activeNavigation.label}</p>
+            </div>
+          </div>
+          <div className="hidden items-center gap-2 rounded-full bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-500 sm:flex">
+            <span className="h-2 w-2 rounded-full bg-emerald-500" />
+            مساحة عمل المحل
+          </div>
+          <div className="flex shrink-0 items-center gap-2">
+            <NavLink to="/settings" aria-label="إعدادات المحل" className="flex min-h-10 items-center gap-2 rounded-xl border border-slate-200 px-3 text-xs font-bold text-slate-700 transition hover:bg-slate-50">
+              <Settings size={16} /><span className="hidden sm:inline">الإعدادات</span>
+            </NavLink>
+            <button type="button" onClick={() => void handleSignOut()} aria-label="تسجيل الخروج" className="flex min-h-10 items-center gap-2 rounded-xl border border-slate-200 px-3 text-xs font-bold text-slate-700 transition hover:bg-slate-50">
+              <LogOut size={16} /><span className="hidden sm:inline">خروج</span>
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <div className="mx-auto flex max-w-[1600px]">
+        <aside className="sticky top-[68px] hidden h-[calc(100vh-68px)] w-[258px] shrink-0 flex-col overflow-y-auto border-l border-slate-200 bg-white px-3 py-4 lg:flex">
+          <div className="mb-4 rounded-2xl bg-[#f3f6f9] p-3">
+            <p className="text-[11px] font-bold text-slate-500">المحل الحالي</p>
+            <p className="mt-1 truncate text-sm font-black text-[#12334d]">{store.name}</p>
+          </div>
+          <nav aria-label="القائمة الرئيسية" className="space-y-5">
+            {navigationGroups.map((group) => (
+              <div key={group.title}>
+                <p className="mb-2 px-3 text-[11px] font-extrabold text-slate-400">{group.title}</p>
+                <div className="space-y-1">
+                  {group.items.map((item) => {
+                    const Icon = item.icon
+                    return (
+                      <NavLink key={item.to} to={item.to} end={item.to === '/'} className={({ isActive }) => `flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-bold transition ${isActive ? 'bg-[#12334d] text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100 hover:text-[#12334d]'}`}>
+                        <Icon size={18} strokeWidth={2.1} />
+                        <span>{item.label}</span>
+                        {'primary' in item && item.primary && <span className="mr-auto rounded-full bg-[#e8590c] px-2 py-0.5 text-[10px] font-extrabold text-white">ابدأ</span>}
+                      </NavLink>
+                    )
+                  })}
+                </div>
+              </div>
+            ))}
+          </nav>
+          <div className="mt-auto rounded-2xl border border-slate-100 bg-slate-50 p-3">
+            <p className="text-xs font-bold text-[#12334d]">العملة المعتمدة</p>
+            <p className="mt-1 text-xs text-slate-500">الريال اليمني · ر.ي</p>
+          </div>
+        </aside>
+
+        <main className="min-w-0 flex-1 pb-24 lg:pb-8">
+          <Suspense fallback={<LoadingWorkspace />}>
+            <Routes>
+              <Route path="/" element={<HomeDashboard store={store} />} />
+              <Route path="/pos" element={<QuickSaleScreen store={store} />} />
+              <Route path="/products" element={<ProductsScreen store={store} />} />
+              <Route path="/purchases" element={<PurchasesScreen store={store} />} />
+              <Route path="/inventory" element={<InventoryScreen store={store} />} />
+              <Route path="/debts" element={<DebtScreen store={store} />} />
+              <Route path="/cash" element={<CashScreen store={store} />} />
+              <Route path="/returns" element={<ReturnsScreen store={store} />} />
+              <Route path="/reports" element={<ReportsScreen store={store} />} />
+              <Route path="/settings" element={<SettingsScreen store={store} onStoreChange={(next) => {
+                setStore(next)
+                localStorage.setItem(ACTIVE_STORE_KEY, next.id)
+              }} />} />
+              <Route path="*" element={<Navigate to="/" replace />} />
+            </Routes>
+          </Suspense>
+        </main>
+      </div>
+
+      <nav aria-label="التنقل السريع" className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-200 bg-white/95 px-2 pb-[max(env(safe-area-inset-bottom),8px)] pt-2 shadow-[0_-8px_24px_rgba(15,34,56,0.06)] backdrop-blur lg:hidden">
+        <div className="mx-auto grid max-w-xl grid-cols-4 gap-1">
+          {allNavigation.filter((item) => mobilePrimary.includes(item.to)).map((item) => {
+            const Icon = item.icon
+            return (
+              <NavLink key={item.to} to={item.to} end={item.to === '/'} className={({ isActive }) => `flex min-h-14 flex-col items-center justify-center gap-1 rounded-xl text-[10px] font-extrabold transition ${isActive ? 'bg-[#12334d] text-white' : 'text-slate-500 hover:bg-slate-50'}`}>
+                <Icon size={19} strokeWidth={2.2} />
+                {item.mobile}
+              </NavLink>
+            )
+          })}
+          <button ref={moreTriggerRef} type="button" onClick={() => setMoreOpen((value) => !value)} aria-haspopup="dialog" aria-expanded={moreOpen} aria-controls="mobile-more-menu" className={`flex min-h-14 flex-col items-center justify-center gap-1 rounded-xl text-[10px] font-extrabold transition ${moreOpen || hasMoreActive ? 'bg-[#12334d] text-white' : 'text-slate-500 hover:bg-slate-50'}`}>
+            {moreOpen ? <X size={19} /> : <Menu size={19} />}
+            المزيد
+          </button>
+        </div>
+      </nav>
+
+      {moreOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-950/35 lg:hidden" onClick={() => setMoreOpen(false)}>
+          <section ref={moreDialogRef} id="mobile-more-menu" role="dialog" aria-modal="true" aria-labelledby="mobile-more-title" className="absolute inset-x-3 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] max-h-[72vh] overflow-y-auto rounded-3xl border border-slate-200 bg-white p-4 shadow-2xl" onClick={(event) => event.stopPropagation()}>
+            <div className="mb-3 flex items-center justify-between">
+              <div>
+                <h2 id="mobile-more-title" className="font-black text-slate-900">كل أقسام المحل</h2>
+                <p className="mt-1 text-xs text-slate-500">اختر القسم الذي تريد العمل فيه</p>
+              </div>
+              <button ref={moreCloseRef} type="button" onClick={() => setMoreOpen(false)} aria-label="إغلاق قائمة الأقسام" className="flex h-10 w-10 items-center justify-center rounded-xl bg-slate-100 text-slate-600"><X size={18} /></button>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              {allNavigation.filter((item) => !mobilePrimary.includes(item.to)).map((item) => {
+                const Icon = item.icon
+                return (
+                  <NavLink key={item.to} to={item.to} className={({ isActive }) => `flex min-h-14 items-center gap-2 rounded-xl border px-3 text-sm font-bold transition ${isActive ? 'border-[#12334d] bg-[#12334d] text-white' : 'border-slate-200 text-slate-700 hover:bg-slate-50'}`}>
+                    <Icon size={18} /><span>{item.mobile}</span><ChevronLeft size={15} className="mr-auto opacity-50" />
+                  </NavLink>
+                )
+              })}
+            </div>
+          </section>
+        </div>
+      )}
+    </div>
+  )
+}

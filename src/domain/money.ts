@@ -17,19 +17,53 @@ export function parseIntegerAmount(value: string | number): number {
   return amount
 }
 
+/** Sum integer ledger values without allowing JavaScript precision loss. */
+export function sumSafeIntegers(values: readonly number[], errorMessage = 'إجمالي المبالغ يتجاوز الحد الحسابي الآمن'): number {
+  let total = 0n
+  for (const value of values) {
+    if (!Number.isSafeInteger(value)) throw new Error('توجد قيمة حسابية غير صحيحة')
+    total += BigInt(value)
+  }
+  if (total > BigInt(Number.MAX_SAFE_INTEGER) || total < BigInt(Number.MIN_SAFE_INTEGER)) {
+    throw new Error(errorMessage)
+  }
+  return Number(total)
+}
+
+/** Subtract integer ledger values using exact arithmetic. */
+export function subtractSafeIntegers(left: number, right: number, errorMessage = 'نتيجة الحساب تتجاوز الحد الحسابي الآمن'): number {
+  if (!Number.isSafeInteger(left) || !Number.isSafeInteger(right)) throw new Error('توجد قيمة حسابية غير صحيحة')
+  const result = BigInt(left) - BigInt(right)
+  if (result > BigInt(Number.MAX_SAFE_INTEGER) || result < BigInt(Number.MIN_SAFE_INTEGER)) throw new Error(errorMessage)
+  return Number(result)
+}
+
 export function proportionalAllocation(total: number, weights: number[]): number[] {
-  if (total < 0 || weights.length === 0 || weights.some((weight) => weight < 0)) {
+  if (
+    !Number.isSafeInteger(total) ||
+    total < 0 ||
+    weights.length === 0 ||
+    weights.some((weight) => !Number.isSafeInteger(weight) || weight < 0)
+  ) {
     throw new Error('تعذر توزيع المبلغ')
   }
-  const weightTotal = weights.reduce((sum, weight) => sum + weight, 0)
-  if (weightTotal === 0) return weights.map(() => 0)
+
+  const weightTotal = weights.reduce((sum, weight) => sum + BigInt(weight), 0n)
+  if (weightTotal === 0n) return weights.map(() => 0)
 
   const allocations = weights.map((weight, index) =>
     index === weights.length - 1
       ? 0
-      : Math.floor((total * weight) / weightTotal),
+      : Number((BigInt(total) * BigInt(weight)) / weightTotal),
   )
-  const allocated = allocations.reduce((sum, amount) => sum + amount, 0)
-  allocations[allocations.length - 1] = total - allocated
+  const allocated = allocations.reduce((sum, amount) => sum + BigInt(amount), 0n)
+  allocations[allocations.length - 1] = Number(BigInt(total) - allocated)
   return allocations
+}
+
+
+/** Format Yemen rial amounts consistently without fractional units. */
+export function formatMoney(value: number): string {
+  if (!Number.isSafeInteger(value)) return '— ر.ي'
+  return `${value.toLocaleString('en-US')} ر.ي`
 }

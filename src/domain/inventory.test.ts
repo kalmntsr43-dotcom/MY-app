@@ -11,6 +11,10 @@ beforeEach(async () => {
 describe('الجرد وحركة المخزون', () => {
   it('يسجل فرق الجرد ويطبق الكمية الفعلية مرة واحدة', async () => {
     const timestamp = new Date().toISOString()
+    await db.stores.put({
+      id: 's1', storeId: 's1', createdAt: timestamp, updatedAt: timestamp,
+      name: 'محل اختبار', activity: 'grocery', role: 'owner', preventNegativeStock: true,
+    })
     await db.products.put({
       id: 'p1',
       storeId: 's1',
@@ -19,7 +23,7 @@ describe('الجرد وحركة المخزون', () => {
       name: 'سكر',
       quantity: 10,
       unit: 'piece',
-      conversionFactor: 1,
+      unitsPerCarton: 1,
       stockValue: 1000,
       lastKnownCost: 100,
       retailPrice: 150,
@@ -33,7 +37,7 @@ describe('الجرد وحركة المخزون', () => {
     const product = await db.products.get('p1')
     expect(product?.quantity).toBe(7)
 
-    await recordStockCount('s1', 'p1', 7, 'تكرار', '00000000-0000-4000-8000-000000000001', '2026-12-06')
+    await recordStockCount('s1', 'p1', 7, 'تغير فعلي', '00000000-0000-4000-8000-000000000001', '2026-12-06')
     expect((await db.products.get('p1'))?.quantity).toBe(7)
   })
 })
