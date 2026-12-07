@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { NotFoundException } from '@zxing/library'
 import { BrowserMultiFormatReader as BrowserReader } from '@zxing/browser'
+import { shouldAcceptCameraBarcode, type CameraBarcodeGate } from '../sale/posSearch'
 
 interface Props {
   onResult: (value: string) => void
@@ -11,72 +12,104 @@ interface Props {
 export function BarcodeScanner({ onResult, onError, label = 'مسح بالكاميرا' }: Props) {
   const videoRef = useRef<HTMLVideoElement>(null)
   const controlsRef = useRef<{ stop: () => void } | null>(null)
-  const lastRef = useRef<{ value: string; time: number } | null>(null)
+  const onResultRef = useRef(onResult)
+  const onErrorRef = useRef(onError)
+  const gateRef = useRef<CameraBarcodeGate>({ lastCode: '', emptyFrames: 0 })
   const [open, setOpen] = useState(false)
   const [manual, setManual] = useState('')
   const [message, setMessage] = useState('')
+
+  // Keep the latest handlers without restarting an active camera session
+  // whenever the parent renders (for example, after adding a scanned item).
+  useEffect(() => {
+    onResultRef.current = onResult
+    onErrorRef.current = onError
+  }, [onResult, onError])
 
   useEffect(() => {
     if (!open) return
     if (!navigator.mediaDevices?.getUserMedia) {
       const text = 'مسح الكاميرا غير مدعوم في هذا المتصفح'
       setMessage(text)
-      onError?.(text)
+      onErrorRef.current?.(text)
       return
     }
 
+    let active = true
     const reader = new BrowserReader()
     const video = videoRef.current
     if (!video) return
 
+    gateRef.current = { lastCode: '', emptyFrames: 0 }
+    setMessage('وجّه الكاميرا نحو الباركود؛ ستبقى مفتوحة لمسح المنتجات بالتتابع.')
+
     void reader
-      .decodeFromConstraints({ video: { facingMode: { ideal: 'environment' } } }, video, (result, error) => {
-        if (result) {
-          const value = result.getText().trim()
-          if (!value) return
-          const now = Date.now()
-          if (lastRef.current?.value === value && now - lastRef.current.time < 2000) return
-          lastRef.current = { value, time: now }
-          onResult(value)
-        } else if (error && !(error instanceof NotFoundException)) {
-          const text = error instanceof DOMException && error.name === 'NotAllowedError'
-            ? 'تم رفض إذن الكاميرا'
-            : 'تعذر تشغيل الكاميرا'
-          setMessage(text)
-          onError?.(text)
-        }
+      .decodeFromConstraints(
+        { video: { facingMode: { ideal: 'environment' } } },
+        video,
+        (result, error) => {
+          if (!active) return
+          if (result) {
+            const value = result.getText().trim()
+            const decision = shouldAcceptCameraBarcode(value, gateRef.current)
+            gateRef.current = decision.next
+            if (decision.accepted && value) onResultRef.current(value)
+            return
+          }
+
+          if (error instanceof NotFoundException) {
+            const decision = shouldAcceptCameraBarcode(null, gateRef.current)
+            gateRef.current = decision.next
+            return
+          }
+
+          if (error) {
+            const text = error instanceof DOMException && error.name === 'NotAllowedError'
+              ? 'تم رفض إذن الكاميرا'
+              : 'تعذر قراءة الصورة من الكاميرا'
+            setMessage(text)
+            onErrorRef.current?.(text)
+          }
+        },
+      )
+      .then((controls) => {
+        if (active) controlsRef.current = controls
+        else controls.stop()
       })
-      .then((controls) => { controlsRef.current = controls })
-      .catch((caught) => {
+      .catch((caught: unknown) => {
+        if (!active) return
         const text = caught instanceof DOMException && caught.name === 'NotAllowedError'
           ? 'تم رفض إذن الكاميرا'
           : 'تعذر تشغيل الكاميرا'
         setMessage(text)
-        onError?.(text)
+        onErrorRef.current?.(text)
       })
 
     return () => {
+      active = false
       controlsRef.current?.stop()
       controlsRef.current = null
     }
-  }, [open, onResult, onError])
+  }, [open])
 
   useEffect(() => {
     let buffer = ''
     let timer: number | undefined
     const handleKeyDown = (event: KeyboardEvent) => {
       const target = event.target
-      if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) return
+      if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement || target instanceof HTMLSelectElement || (target instanceof HTMLElement && target.isContentEditable)) return
+
       if (event.key === 'Enter') {
-        if (buffer.trim()) onResult(buffer.trim())
+        const value = buffer.trim()
+        if (value.length >= 3) onResultRef.current(value)
         buffer = ''
         if (timer) window.clearTimeout(timer)
         return
       }
-      if (event.key.length === 1) {
+      if (event.key.length === 1 && !event.ctrlKey && !event.altKey && !event.metaKey) {
         buffer += event.key
         if (timer) window.clearTimeout(timer)
-        timer = window.setTimeout(() => { buffer = '' }, 80)
+        timer = window.setTimeout(() => { buffer = '' }, 120)
       }
     }
     window.addEventListener('keydown', handleKeyDown)
@@ -84,37 +117,48 @@ export function BarcodeScanner({ onResult, onError, label = 'مسح بالكام
       window.removeEventListener('keydown', handleKeyDown)
       if (timer) window.clearTimeout(timer)
     }
-  }, [onResult])
+  }, [])
 
   function submitManual() {
     const value = manual.trim()
     if (!value) return
-    onResult(value)
+    onResultRef.current(value)
     setManual('')
   }
 
   return (
     <div className="space-y-2">
-      <div className="flex gap-2">
-        <button type="button" className="min-h-11 flex-1 rounded-xl border border-emerald-300 px-3" onClick={() => setOpen((value) => !value)}>
+      <div className="flex flex-col gap-2 sm:flex-row">
+        <button type="button" aria-pressed={open} className="min-h-12 flex-1 rounded-xl border border-emerald-300 px-3 font-bold" onClick={() => {
+          setMessage('')
+          setOpen((value) => !value)
+        }}>
           {open ? 'إغلاق الكاميرا' : label}
         </button>
-        <input
-          className="min-h-11 min-w-0 flex-1 rounded-xl border px-3"
-          placeholder="باركود يدوي"
-          value={manual}
-          onChange={(event) => setManual(event.target.value)}
-          onKeyDown={(event) => {
-            if (event.key === 'Enter') submitManual()
-          }}
-        />
+        <div className="flex min-w-0 flex-1 gap-2">
+          <input
+            className="min-h-12 min-w-0 flex-1 rounded-xl border px-3"
+            placeholder="امسح بالقارئ أو أدخل الباركود"
+            aria-label="الباركود اليدوي أو قارئ USB وBluetooth"
+            value={manual}
+            onChange={(event) => setManual(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter') {
+                event.preventDefault()
+                submitManual()
+              }
+            }}
+          />
+          <button type="button" className="min-h-12 rounded-xl bg-emerald-800 px-4 font-bold text-white" onClick={submitManual}>إضافة</button>
+        </div>
       </div>
       {open && (
         <div className="overflow-hidden rounded-2xl border border-emerald-200 bg-black">
           <video ref={videoRef} className="h-64 w-full object-cover" muted playsInline />
+          <p className="bg-slate-950/90 px-3 py-2 text-center text-xs text-white">المسح مستمر — لا تغلق الكاميرا بين المنتجات</p>
         </div>
       )}
-      {message && <p className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">{message}</p>}
+      {message && <p className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700" role="status">{message}</p>}
     </div>
   )
 }
