@@ -51,6 +51,7 @@ describe('الصندوق وإقفال اليوم', () => {
     ])
     const key = '00000000-0000-4000-8000-000000000003'
     const close = await closeDay('s1', 1200, 'فرق عيني', '2026-12-06', key)
+    expect(close.expectedCash).toBe(1250)
     expect(close.difference).toBe(-50)
     expect(await isDayClosed('s1', '2026-12-06')).toBe(true)
     const closeAgain = await closeDay('s1', 1300, undefined, '2026-12-06', '00000000-0000-4000-8000-000000000004')
