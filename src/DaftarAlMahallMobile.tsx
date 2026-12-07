@@ -333,12 +333,18 @@ function loadInitialAppData(): PersistedStoreData {
     const raw = localStorage.getItem(DATA_KEY);
     if (!raw) return base;
     const parsed = JSON.parse(raw) as Partial<PersistedStoreData>;
+    // Remove only the fixed demo records shipped by the old starter dataset.
+    // All other records already saved by the merchant remain untouched.
+    const demoProductIds = new Set(["p-water", "p-smoke", "p-tea", "p-biscuit", "p-1", "p-2"]);
+    const demoCustomerIds = new Set(["c-1", "c-2"]);
+    const demoSupplierIds = new Set(["SUP-501"]);
+    const demoInvoiceIds = new Set(["INV-1001"]);
     return {
-      products: Array.isArray(parsed.products) ? parsed.products : base.products,
-      customers: Array.isArray(parsed.customers) ? parsed.customers : base.customers,
-      supplierBills: Array.isArray(parsed.supplierBills) ? parsed.supplierBills : base.supplierBills,
+      products: Array.isArray(parsed.products) ? parsed.products.filter((item) => !demoProductIds.has(item.id)) : base.products,
+      customers: Array.isArray(parsed.customers) ? parsed.customers.filter((item) => !demoCustomerIds.has(item.id)) : base.customers,
+      supplierBills: Array.isArray(parsed.supplierBills) ? parsed.supplierBills.filter((item) => !demoSupplierIds.has(item.id)) : base.supplierBills,
       expenses: Array.isArray(parsed.expenses) ? parsed.expenses : base.expenses,
-      invoices: Array.isArray(parsed.invoices) ? parsed.invoices : base.invoices,
+      invoices: Array.isArray(parsed.invoices) ? parsed.invoices.filter((item) => !demoInvoiceIds.has(item.id)) : base.invoices,
       wallets: Array.isArray(parsed.wallets) && parsed.wallets.length > 0 ? parsed.wallets : base.wallets,
       debtCollectionsYer: typeof parsed.debtCollectionsYer === "number" ? parsed.debtCollectionsYer : 0,
     };
