@@ -22,13 +22,37 @@ describe('النسخ الاحتياطي', () => {
       preventNegativeStock: true,
       onboardingCompleted: true,
     })
+    await db.payments.put({
+      id: 'payment-1',
+      storeId: 's1',
+      createdAt: timestamp,
+      updatedAt: timestamp,
+      dateKey: '2026-12-07',
+      partyType: 'customer',
+      partyId: 'customer-1',
+      amount: 100,
+      idempotencyKey: 'payment-backup-1',
+    })
+    await db.paymentAllocations.put({
+      id: 'allocation-1',
+      storeId: 's1',
+      createdAt: timestamp,
+      updatedAt: timestamp,
+      paymentId: 'payment-1',
+      debtId: 'debt-1',
+      amount: 100,
+    })
     const backup = await createBackup()
     expect(validateBackup(backup).valid).toBe(true)
+    expect(backup.tables.payments).toHaveLength(1)
+    expect(backup.tables.paymentAllocations).toHaveLength(1)
     expect(validateBackup({ app: 'other', schemaVersion: 1, tables: {} }).valid).toBe(false)
 
     await db.stores.clear()
     const count = await importBackup(backup)
     expect(count).toBeGreaterThan(0)
     expect(await db.stores.count()).toBe(1)
+    expect(await db.payments.count()).toBe(1)
+    expect(await db.paymentAllocations.count()).toBe(1)
   })
 })
