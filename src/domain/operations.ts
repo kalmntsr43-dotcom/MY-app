@@ -1224,9 +1224,19 @@ export async function cancelPurchase(storeId: EntityId, purchaseId: EntityId, id
     for (const line of purchase.lines) {
       const product = await db.products.get(line.productId)
       if (!product) throw new Error('الصنف غير موجود')
+      if (product.storeId !== storeId) throw new Error('الصنف لا ينتمي لهذا المحل')
+      if (!Number.isSafeInteger(line.quantity) || line.quantity <= 0 ||
+          !Number.isSafeInteger(line.lineTotal) || line.lineTotal < 0 ||
+          !Number.isSafeInteger(product.quantity) ||
+          !Number.isSafeInteger(product.stockValue) || product.stockValue < 0) {
+        throw new Error('بيانات إلغاء الشراء غير صالحة')
+      }
       if (product.quantity < line.quantity) throw new Error('لا يمكن إلغاء الشراء دون إعادة كمية سالبة')
+      if (product.stockValue < line.lineTotal) {
+        throw new Error('لا يمكن عكس تكلفة فاتورة الشراء بأمان؛ قيمة المخزون المتبقية أقل من تكلفة الفاتورة')
+      }
       product.quantity -= line.quantity
-      product.stockValue = Math.max(0, product.stockValue - line.lineTotal)
+      product.stockValue -= line.lineTotal
       product.updatedAt = new Date().toISOString()
       await db.products.put(product)
     }
