@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { createInvoiceId, createSaleSubmissionSignature, filterPosProducts } from './posSearch'
+import { calculateRequiredStockUnits, createInvoiceId, createSaleSubmissionSignature, filterPosProducts } from './posSearch'
 
 const products = [
   { id: '1', name: 'سكر ناعم', unitBarcode: '62810001', cartonBarcode: 'C-100', extraField: 'مواد غذائية' },
@@ -58,5 +58,31 @@ describe('منع تكرار إرسال الفاتورة', () => {
       ...request,
       cart: [{ ...request.cart[0], qty: 3 }],
     })).not.toBe(original)
+  })
+})
+
+describe('احتساب المخزون المطلوب للبيع', () => {
+  it('يجمع الحبة والكرتون للصنف نفسه مع تحويل الكرتون إلى وحدات', () => {
+    const required = calculateRequiredStockUnits([
+      { productId: 'p1', saleMode: 'unit', qty: 2, unitsPerCarton: 12 },
+      { productId: 'p1', saleMode: 'carton', qty: 1, unitsPerCarton: 12 },
+    ])
+    expect(required.get('p1')).toBe(14)
+  })
+
+  it('يحسب أوزان نصف وربع الكيلو بوحدات مخزون كسرية', () => {
+    const required = calculateRequiredStockUnits([
+      { productId: 'p2', saleMode: 'half_kg', qty: 1, unitsPerCarton: 1 },
+      { productId: 'p2', saleMode: 'quarter_kg', qty: 2, unitsPerCarton: 1 },
+    ])
+    expect(required.get('p2')).toBe(1)
+  })
+
+  it('يفصل احتياج المخزون بين الأصناف المختلفة', () => {
+    const required = calculateRequiredStockUnits([
+      { productId: 'p1', saleMode: 'unit', qty: 3, unitsPerCarton: 10 },
+      { productId: 'p2', saleMode: 'carton', qty: 2, unitsPerCarton: 6 },
+    ])
+    expect([...required.entries()]).toEqual([['p1', 3], ['p2', 12]])
   })
 })
