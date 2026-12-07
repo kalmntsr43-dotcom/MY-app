@@ -346,6 +346,64 @@ describe('معاملات المرحلة 2A', () => {
     expect(await db.saleReturns.count()).toBe(0)
   })
 
+  it('يرفض مرتجع البيع إذا كان رصيد العميل أقل من الدين دون تغيير المخزون', async () => {
+    const { store, product, customer } = await seedStore()
+    await createPurchase({
+      storeId: store.id,
+      supplierId: 'supplier-1',
+      lines: [{ productId: product.id, quantity: 3, unitCost: 100, lineTotal: 300 }],
+      cashPaid: 0,
+      creditPaid: 300,
+      idempotencyKey: 'sale-return-customer-mismatch-stock',
+    })
+    const sale = await createSale({
+      storeId: store.id,
+      customerId: customer.id,
+      lines: [{ productId: product.id, quantity: 1, unitPrice: 150 }],
+      cashPaid: 0,
+      creditPaid: 150,
+      idempotencyKey: 'sale-return-customer-mismatch-sale',
+    })
+    await db.customers.put({ ...customer, balance: 0 })
+
+    await expect(createSaleReturn({
+      storeId: store.id,
+      saleId: sale.id,
+      lines: [{ productId: product.id, quantity: 1 }],
+      refundMode: 'cash',
+      idempotencyKey: 'sale-return-customer-mismatch',
+    })).rejects.toThrow('رصيد العميل لا يطابق الدين المسجل')
+
+    expect((await db.products.get(product.id))?.quantity).toBe(2)
+    expect((await db.debts.where('partyId').equals(customer.id).first())?.remainingAmount).toBe(150)
+    expect(await db.saleReturns.count()).toBe(0)
+  })
+
+  it('يرفض مرتجع الشراء إذا كان رصيد المورد أقل من الدين دون تغيير المخزون', async () => {
+    const { store, product, supplier } = await seedStore()
+    await createPurchase({
+      storeId: store.id,
+      supplierId: supplier.id,
+      lines: [{ productId: product.id, quantity: 2, unitCost: 100, lineTotal: 200 }],
+      cashPaid: 0,
+      creditPaid: 200,
+      idempotencyKey: 'purchase-return-supplier-mismatch-purchase',
+    })
+    await db.suppliers.put({ ...supplier, balance: 0 })
+    const purchase = await db.purchases.orderBy('createdAt').last()
+
+    await expect(createPurchaseReturn({
+      storeId: store.id,
+      purchaseId: purchase!.id,
+      lines: [{ productId: product.id, quantity: 1 }],
+      idempotencyKey: 'purchase-return-supplier-mismatch',
+    })).rejects.toThrow('رصيد المورد لا يطابق الدين المسجل')
+
+    expect((await db.products.get(product.id))?.quantity).toBe(2)
+    expect((await db.debts.where('partyId').equals(supplier.id).first())?.remainingAmount).toBe(200)
+    expect(await db.purchaseReturns.count()).toBe(0)
+  })
+
   it('يرفض مرتجع البيع إذا أصبح الصنف تابعاً لمحل آخر', async () => {
     const { store, product } = await seedStore()
     await createPurchase({
