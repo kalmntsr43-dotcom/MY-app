@@ -842,11 +842,11 @@ describe('معاملات المرحلة 2A', () => {
       lines: [{ productId: product.id, quantity: 5, unitCost: 100, lineTotal: 500 }],
       cashPaid: 0,
       creditPaid: 500,
-      idempotencyKey: 'cancel-purchase-supplier-balance-mismatch',
+      idempotencyKey: 'purchase-supplier-balance-mismatch-fixture',
     })
     await db.suppliers.put({ ...supplier, balance: 100 })
 
-    await expect(cancelPurchase(store.id, purchase.id, 'cancel-purchase-supplier-balance-mismatch'))
+    await expect(cancelPurchase(store.id, purchase.id, 'cancel-purchase-supplier-balance-mismatch-cancel'))
       .rejects.toThrow('رصيد المورد أو دين الفاتورة لا يطابق')
 
     expect((await db.products.get(product.id))?.quantity).toBe(5)
