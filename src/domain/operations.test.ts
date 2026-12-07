@@ -834,6 +834,28 @@ describe('معاملات المرحلة 2A', () => {
   })
 
 
+  it('يرفض إلغاء شراء إذا كان رصيد المورد أقل من الدين دون تغيير المخزون', async () => {
+    const { store, product, supplier } = await seedStore()
+    const purchase = await createPurchase({
+      storeId: store.id,
+      supplierId: supplier.id,
+      lines: [{ productId: product.id, quantity: 5, unitCost: 100, lineTotal: 500 }],
+      cashPaid: 0,
+      creditPaid: 500,
+      idempotencyKey: 'cancel-purchase-supplier-balance-mismatch',
+    })
+    await db.suppliers.put({ ...supplier, balance: 100 })
+
+    await expect(cancelPurchase(store.id, purchase.id, 'cancel-purchase-supplier-balance-mismatch'))
+      .rejects.toThrow('رصيد المورد أو دين الفاتورة لا يطابق')
+
+    expect((await db.products.get(product.id))?.quantity).toBe(5)
+    expect((await db.products.get(product.id))?.stockValue).toBe(500)
+    expect((await db.purchases.get(purchase.id))?.status).toBe('confirmed')
+    expect((await db.suppliers.get(supplier.id))?.balance).toBe(100)
+    expect((await db.debts.where('partyId').equals(supplier.id).first())?.remainingAmount).toBe(500)
+  })
+
   it('يمنع إعادة تعيين رصيد الصندوق الافتتاحي بمفتاح جديد', async () => {
     const { store } = await seedStore()
     await openCash({
