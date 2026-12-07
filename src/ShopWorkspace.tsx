@@ -3,6 +3,7 @@ import { Navigate, NavLink, Route, Routes, useLocation } from 'react-router-dom'
 import { db } from './data/db'
 import type { Store } from './domain/types'
 const FirstRunWizard = lazy(() => import('./features/onboarding/FirstRunWizard').then((module) => ({ default: module.FirstRunWizard })))
+const HomeDashboard = lazy(() => import('./features/home/HomeDashboard').then((module) => ({ default: module.HomeDashboard })))
 const QuickSaleScreen = lazy(() => import('./features/sale/QuickSaleScreen').then((module) => ({ default: module.QuickSaleScreen })))
 const ProductsScreen = lazy(() => import('./features/products/ProductsScreen').then((module) => ({ default: module.ProductsScreen })))
 const PurchasesScreen = lazy(() => import('./features/purchases/PurchasesScreen').then((module) => ({ default: module.PurchasesScreen })))
