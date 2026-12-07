@@ -183,7 +183,7 @@ export async function createSale(input: SaleInput): Promise<Sale> {
     const existingOperation = await db.operations.where('[storeId+idempotencyKey]').equals([input.storeId, input.idempotencyKey]).first()
     if (existingOperation) {
       const existing = await db.sales.get(existingOperation.referenceId)
-      if (!existing) throw new Error('مفتاح العملية مستخدم لنوع عملية مختلف أو تعذر استعادة البيع')
+      if (existingOperation.operation !== 'sale' || !existing) throw new Error('مفتاح العملية مستخدم لنوع عملية مختلف أو تعذر استعادة البيع')
       const sameLines = existing.lines.length === input.lines.length && existing.lines.every((stored, index) => {
         const requested = input.lines[index]
         return stored.productId === requested.productId &&
@@ -198,7 +198,8 @@ export async function createSale(input: SaleInput): Promise<Sale> {
           existing.subtotal !== requestedSubtotal ||
           existing.discount !== requestedDiscount ||
           existing.cashPaid !== input.cashPaid ||
-          existing.creditPaid !== input.creditPaid) {
+          existing.creditPaid !== input.creditPaid ||
+          (input.dateKey !== undefined && existing.dateKey !== input.dateKey)) {
         throw new Error('مفتاح البيع مستخدم لطلب مختلف؛ أنشئ مفتاحاً جديداً')
       }
       return existing
@@ -379,7 +380,7 @@ export async function createPurchase(input: PurchaseInput): Promise<Purchase> {
     const existingOperation = await db.operations.where('[storeId+idempotencyKey]').equals([input.storeId, input.idempotencyKey]).first()
     if (existingOperation) {
       const existing = await db.purchases.get(existingOperation.referenceId)
-      if (!existing) throw new Error('مفتاح العملية مستخدم لنوع عملية مختلف أو تعذر استعادة الشراء')
+      if (existingOperation.operation !== 'purchase' || !existing) throw new Error('مفتاح العملية مستخدم لنوع عملية مختلف أو تعذر استعادة الشراء')
       const sameLines = existing.lines.length === input.lines.length && existing.lines.every((stored, index) => {
         const requested = input.lines[index]
         const requestedLineTotal = requested.lineTotal ?? requested.quantity * requested.unitCost
@@ -544,10 +545,11 @@ export async function createExpense(input: ExpenseInput): Promise<Expense> {
       .first()
     if (existingOperation) {
       const existing = await db.expenses.get(existingOperation.referenceId)
-      if (!existing) throw new Error('مفتاح العملية مستخدم لنوع عملية مختلف أو تعذر استعادة المصروف')
+      if (existingOperation.operation !== 'expense' || !existing) throw new Error('مفتاح العملية مستخدم لنوع عملية مختلف أو تعذر استعادة المصروف')
       if (existing.amount !== input.amount ||
           existing.category !== input.category ||
-          (existing.note ?? '') !== (input.note ?? '')) {
+          (existing.note ?? '') !== (input.note ?? '') ||
+          (input.dateKey !== undefined && existing.dateKey !== input.dateKey)) {
         throw new Error('مفتاح المصروف مستخدم لطلب مختلف؛ أنشئ مفتاحاً جديداً')
       }
       return existing
