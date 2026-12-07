@@ -29,13 +29,24 @@ async function saveProductInTransaction(
   if (!Number.isSafeInteger(input.reorderLevel) || input.reorderLevel < 0) throw new Error('حد التنبيه غير صحيح')
   if (!Number.isSafeInteger(input.unitsPerCarton) || input.unitsPerCarton <= 0) throw new Error('عدد الحبات في الكرتون يجب أن يكون عدداً صحيحاً موجباً')
 
-  const normalizedBarcode = input.barcode?.trim() || undefined
-  if (normalizedBarcode) {
+  const normalizedUnitBarcode = input.unitBarcode?.trim() || input.barcode?.trim() || undefined
+  const normalizedCartonBarcode = input.cartonBarcode?.trim() || undefined
+  const normalizedBarcode = input.barcode?.trim() || normalizedUnitBarcode
+  if (normalizedUnitBarcode && normalizedCartonBarcode && normalizedUnitBarcode === normalizedCartonBarcode) {
+    throw new Error('باركود الحبة والكرتون يجب أن يكونا مختلفين')
+  }
+  const submittedBarcodes = [...new Set([normalizedBarcode, normalizedUnitBarcode, normalizedCartonBarcode].filter((value): value is string => Boolean(value)))]
+  if (submittedBarcodes.length > 0) {
     const duplicate = await db.products
       .where('storeId').equals(storeId)
-      .filter((product) => product.barcode === normalizedBarcode && product.id !== id)
+      .filter((product) =>
+        product.id !== id &&
+        submittedBarcodes.some((code) =>
+          code === product.barcode || code === product.unitBarcode || code === product.cartonBarcode
+        )
+      )
       .first()
-    if (duplicate) throw new Error('الباركود مستخدم لصنف آخر')
+    if (duplicate) throw new Error('أحد الباركودات مستخدم لصنف آخر')
   }
 
   const existing = id ? await db.products.get(id) : undefined
@@ -59,6 +70,8 @@ async function saveProductInTransaction(
     storeId,
     name: input.name.trim(),
     barcode: normalizedBarcode,
+    unitBarcode: normalizedUnitBarcode,
+    cartonBarcode: normalizedCartonBarcode,
     stockValue,
     createdAt: existing?.createdAt ?? timestamp,
     updatedAt: timestamp,
