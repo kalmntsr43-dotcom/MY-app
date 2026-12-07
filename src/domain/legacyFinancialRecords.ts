@@ -21,3 +21,7 @@ export function activeFinancialRecords<T extends { isVoided?: boolean }>(
 ): T[] {
   return records.filter((record) => !record.isVoided)
 }
+
+export function isSafeMoneyAmount(value: number, allowZero = false): boolean {
+  return Number.isSafeInteger(value) && (allowZero ? value >= 0 : value > 0)
+}
