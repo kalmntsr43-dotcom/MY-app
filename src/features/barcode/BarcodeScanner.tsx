@@ -109,7 +109,7 @@ export function BarcodeScanner({ onResult, onError, label = 'مسح بالكام
       if (event.key.length === 1 && !event.ctrlKey && !event.altKey && !event.metaKey) {
         buffer += event.key
         if (timer) window.clearTimeout(timer)
-        timer = window.setTimeout(() => { buffer = '' }, 120)
+        timer = window.setTimeout(() => { buffer = '' }, 300)
       }
     }
     window.addEventListener('keydown', handleKeyDown)
