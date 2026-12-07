@@ -2,6 +2,7 @@ import { db } from '../data/db'
 import { adenDateKey } from './ledger'
 import { isDayClosed } from './closing'
 import { proportionalAllocation } from './money'
+import { allocateStockCost } from './quantity'
 import type {
   BaseRecord,
   CashAccount,
@@ -142,6 +143,9 @@ export async function createSale(input: SaleInput): Promise<Sale> {
   if (!Number.isSafeInteger(input.cashPaid) || !Number.isSafeInteger(input.creditPaid) || input.cashPaid < 0 || input.creditPaid < 0) {
     throw new Error('قيمة الدفع يجب أن تكون أعداداً صحيحة غير سالبة')
   }
+  if (input.lines.some((line) => !Number.isSafeInteger(line.quantity) || line.quantity <= 0)) {
+    throw new Error('كمية البيع يجب أن تكون عدداً صحيحاً موجباً')
+  }
   if (input.lines.some((line) => !Number.isSafeInteger(line.unitPrice) || line.unitPrice < 0)) {
     throw new Error('سعر البيع يجب أن يكون عدداً صحيحاً غير سالب')
   }
@@ -167,58 +171,90 @@ export async function createSale(input: SaleInput): Promise<Sale> {
       if (customer.storeId !== input.storeId) throw new Error('العميل لا ينتمي لهذا المحل')
     }
 
-    const grossLines = await Promise.all(input.lines.map(async (line) => {
-      const product = await db.products.get(line.productId)
-      if (!product) throw new Error('صنف غير موجود')
-      if (product.storeId !== input.storeId) throw new Error('الصنف لا ينتمي لهذا المحل')
-      return { line, product }
-    }))
-    const subtotal = grossLines.reduce((sum, entry) => sum + entry.line.unitPrice * entry.line.quantity, 0)
+    const productLines = new Map<EntityId, typeof input.lines>()
+    for (const line of input.lines) {
+      const current = productLines.get(line.productId) ?? []
+      current.push(line)
+      productLines.set(line.productId, current)
+    }
+
+    const grossLines = await Promise.all(
+      [...productLines.entries()].map(async ([productId, lines]) => {
+        const product = await db.products.get(productId)
+        if (!product) throw new Error('صنف غير موجود')
+        if (product.storeId !== input.storeId) throw new Error('الصنف لا ينتمي لهذا المحل')
+        const quantity = lines.reduce((sum, line) => sum + line.quantity, 0)
+        if (!Number.isSafeInteger(quantity)) throw new Error('إجمالي كمية الصنف يتجاوز الحد المسموح')
+        return { product, lines, quantity }
+      }),
+    )
+
+    const lineGrossAmounts = input.lines.map((line) => line.unitPrice * line.quantity)
+    if (lineGrossAmounts.some((amount) => !Number.isSafeInteger(amount))) {
+      throw new Error('إجمالي أحد أصناف البيع يتجاوز الحد المالي المسموح')
+    }
+    const subtotal = lineGrossAmounts.reduce((sum, amount) => sum + amount, 0)
     if (!Number.isSafeInteger(subtotal)) throw new Error('إجمالي البيع يتجاوز الحد المالي المسموح')
     const discount = input.discount ?? 0
     if (!Number.isSafeInteger(discount) || discount < 0 || discount > subtotal) throw new Error('الخصم غير صحيح')
     const total = subtotal - discount
-    if (input.cashPaid + input.creditPaid !== total) throw new Error('يجب توزيع قيمة الفاتورة بالكامل على النقد والآجل')
+    const paidTotal = input.cashPaid + input.creditPaid
+    if (!Number.isSafeInteger(paidTotal) || paidTotal !== total) throw new Error('يجب توزيع قيمة الفاتورة بالكامل على النقد والآجل')
     if (input.creditPaid > 0 && !input.customerId) throw new Error('البيع الآجل يحتاج إلى عميل')
 
-    const allocations = proportionalAllocation(discount, grossLines.map((entry) => entry.line.unitPrice * entry.line.quantity))
+    const allocations = proportionalAllocation(discount, lineGrossAmounts)
+    const lineDiscounts = new Map<number, number>()
+    allocations.forEach((amount, index) => lineDiscounts.set(index, amount))
     const saleLines: SaleLine[] = []
+    let inputLineIndex = 0
 
-    for (let index = 0; index < grossLines.length; index += 1) {
-      const { line, product } = grossLines[index]
-      if (!Number.isSafeInteger(line.quantity) || line.quantity <= 0) throw new Error('كمية البيع يجب أن تكون عدداً صحيحاً موجباً')
-      const resultingQuantity = product.quantity - line.quantity
-      if (store.preventNegativeStock && resultingQuantity < 0) throw new Error(`لا يمكن بيع ${product.name} بكمية تتجاوز المخزون`)
+    for (const entry of grossLines) {
+      const { product, lines, quantity } = entry
+      const resultingQuantity = product.quantity - quantity
+      if (store.preventNegativeStock && resultingQuantity < 0) {
+        throw new Error(`لا يمكن بيع ${product.name} بكمية تتجاوز المخزون`)
+      }
 
-      let cost: number
+      let totalCost: number
       let costKnown: boolean
       if (product.quantity > 0) {
-        const knownQuantity = Math.min(product.quantity, line.quantity)
-        const knownCost = roundDivision(product.stockValue * knownQuantity, product.quantity)
-        const excessQuantity = line.quantity - knownQuantity
+        const knownQuantity = Math.min(product.quantity, quantity)
+        const knownCost = allocateStockCost(product.stockValue, product.quantity, knownQuantity)
+        const excessQuantity = quantity - knownQuantity
         const excessCost = excessQuantity * product.lastKnownCost
-        cost = knownCost + excessCost
-        costKnown = excessQuantity === 0 || product.lastKnownCost >= 0
+        if (!Number.isSafeInteger(excessCost)) throw new Error('تكلفة الصنف تتجاوز الحد المسموح')
+        totalCost = knownCost + excessCost
+        if (!Number.isSafeInteger(totalCost)) throw new Error('تكلفة الصنف تتجاوز الحد المسموح')
+        costKnown = excessQuantity === 0 || product.lastKnownCost > 0
         product.stockValue = Math.max(0, product.stockValue - knownCost)
       } else {
-        cost = line.quantity * product.lastKnownCost
+        totalCost = quantity * product.lastKnownCost
+        if (!Number.isSafeInteger(totalCost)) throw new Error('تكلفة الصنف تتجاوز الحد المسموح')
         costKnown = product.lastKnownCost > 0
       }
+
       product.quantity = resultingQuantity
       if (product.quantity === 0) product.stockValue = 0
       product.updatedAt = new Date().toISOString()
       await db.products.put(product)
 
-      const gross = line.unitPrice * line.quantity
-      const lineDiscount = allocations[index]
-      saleLines.push({
-        productId: line.productId,
-        quantity: line.quantity,
-        unitPrice: line.unitPrice,
-        lineTotal: gross - lineDiscount,
-        cost,
-        costKnown,
-      })
+      let remainingCost = totalCost
+      let remainingQuantity = quantity
+      for (const line of lines) {
+        const lineCost = allocateStockCost(remainingCost, remainingQuantity, line.quantity)
+        const gross = line.unitPrice * line.quantity
+        saleLines.push({
+          productId: line.productId,
+          quantity: line.quantity,
+          unitPrice: line.unitPrice,
+          lineTotal: gross - (lineDiscounts.get(inputLineIndex) ?? 0),
+          cost: lineCost,
+          costKnown,
+        })
+        remainingCost -= lineCost
+        remainingQuantity -= line.quantity
+        inputLineIndex += 1
+      }
     }
 
     const sale: Sale = {
