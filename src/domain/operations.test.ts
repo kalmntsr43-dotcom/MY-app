@@ -439,4 +439,35 @@ describe('معاملات المرحلة 2A', () => {
     expect(await db.sales.count()).toBe(0)
   })
 
+
+  it('يخصم مخزون الصنف مرة واحدة عند تكراره في عدة أسطر بيع', async () => {
+    const { store, product } = await seedStore()
+    await createPurchase({
+      storeId: store.id,
+      lines: [{ productId: product.id, quantity: 10, unitCost: 100, lineTotal: 1000 }],
+      cashPaid: 1000,
+      creditPaid: 0,
+      idempotencyKey: 'duplicate-lines-purchase',
+    })
+
+    const sale = await createSale({
+      storeId: store.id,
+      lines: [
+        { productId: product.id, quantity: 2, unitPrice: 150 },
+        { productId: product.id, quantity: 3, unitPrice: 100 },
+      ],
+      discount: 50,
+      cashPaid: 550,
+      creditPaid: 0,
+      idempotencyKey: 'duplicate-lines-sale',
+    })
+
+    const finalProduct = await db.products.get(product.id)
+    expect(finalProduct?.quantity).toBe(5)
+    expect(finalProduct?.stockValue).toBe(500)
+    expect(sale.lines.map((line) => line.quantity)).toEqual([2, 3])
+    expect(sale.lines.map((line) => line.lineTotal)).toEqual([275, 275])
+    expect(sale.lines.reduce((sum, line) => sum + line.cost, 0)).toBe(500)
+  })
+
 })
