@@ -4057,16 +4057,345 @@ export function DaftarAlMahallMobile() {
                       </div>
                     )}
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div className="bg-white rounded-2xl border border-[#dce6e0] p-3.5 shadow-sm">
-                  <div className="text-xs text-[#52695d] font-bold">مصاريف تشغيلية (ر.ي)</div>
-                  <div className="text-base font-extrabold text-[#143d29] mt-1">{yer(expenseSummary.operatingYer)}</div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                      <div>
+                        <label className="block font-bold text-[#274636] mb-1">
+                          حبات الكرتون (اختياري)
+                        </label>
+                        <input
+                          type="number"
+                          min={1}
+                          step={1}
+                          value={newProdUnitsPerCarton}
+                          onChange={(e) =>
+                            setNewProdUnitsPerCarton(
+                              Math.max(
+                                1,
+                                Math.round(Number(e.target.value) || 1)
+                              )
+                            )
+                          }
+                          className="w-full rounded-xl border border-[#c7d6cd] bg-white px-3 py-2 font-bold"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block font-bold text-[#274636] mb-1">
+                          سعر الكرتون (اختياري — ر.ي)
+                        </label>
+                        <input
+                          type="number"
+                          min={0}
+                          step={1}
+                          value={newProdCartonPrice}
+                          onChange={(e) =>
+                            setNewProdCartonPrice(
+                              Math.max(
+                                0,
+                                Math.round(Number(e.target.value) || 0)
+                              )
+                            )
+                          }
+                          className="w-full rounded-xl border border-[#c7d6cd] bg-white px-3 py-2 font-bold"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block font-bold text-[#274636] mb-1">
+                          باركود الكرتون (اختياري)
+                        </label>
+                        <div className="flex gap-1.5">
+                          <input
+                            ref={stockCartonBarcodeRef}
+                            type="text"
+                            value={newProdCartonBc}
+                            onChange={(e) => setNewProdCartonBc(e.target.value)}
+                            placeholder="كتابة أو كاميرا"
+                            className="flex-1 min-w-0 rounded-xl border border-[#c7d6cd] bg-white px-3 py-2"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setCameraTargetField("carton");
+                              setCameraModalOpen(true);
+                            }}
+                            className={`px-2.5 rounded-xl ${currentTheme.primaryBg} text-[#fdfaf0] flex items-center justify-center`}
+                            title="مسح باركود الكرتون بالكاميرا"
+                          >
+                            <Camera
+                              className={`w-4 h-4 ${currentTheme.accentText}`}
+                            />
+                          </button>
+                        </div>
+                      </div>
+
+                      <div>
+                        <label className="block font-bold text-[#274636] mb-1">
+                          باركود الحبة (اختياري)
+                        </label>
+                        <div className="flex gap-1.5">
+                          <input
+                            ref={stockUnitBarcodeRef}
+                            type="text"
+                            value={newProdUnitBc}
+                            onChange={(e) => setNewProdUnitBc(e.target.value)}
+                            placeholder="كتابة أو كاميرا"
+                            className="flex-1 min-w-0 rounded-xl border border-[#c7d6cd] bg-white px-3 py-2"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setCameraTargetField("unit");
+                              setCameraModalOpen(true);
+                            }}
+                            className={`px-2.5 rounded-xl ${currentTheme.primaryBg} text-[#fdfaf0] flex items-center justify-center`}
+                            title="مسح باركود الحبة بالكاميرا"
+                          >
+                            <Camera
+                              className={`w-4 h-4 ${currentTheme.accentText}`}
+                            />
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                      <div>
+                        <label className="block font-bold text-[#274636] mb-1">
+                          قسم / نوع حر (اختياري)
+                        </label>
+                        <input
+                          type="text"
+                          value={newProdCategoryTag}
+                          onChange={(e) =>
+                            setNewProdCategoryTag(e.target.value)
+                          }
+                          placeholder="مثال: عطارة / تموينات / عام"
+                          className="w-full rounded-xl border border-[#c7d6cd] bg-white px-3 py-2"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block font-bold text-[#274636] mb-1">
+                          وصف أو ملاحظة (اختياري)
+                        </label>
+                        <input
+                          type="text"
+                          value={newProdExtra}
+                          onChange={(e) => setNewProdExtra(e.target.value)}
+                          placeholder="مثال: وزن / مقاس / رائحة"
+                          className="w-full rounded-xl border border-[#c7d6cd] bg-white px-3 py-2"
+                        />
+                      </div>
+
+                      {isOwner && (
+                        <div>
+                          <label className="block font-bold text-[#274636] mb-1">
+                            التكلفة (للمالك فقط — ر.ي)
+                          </label>
+                          <input
+                            type="number"
+                            min={0}
+                            step={1}
+                            value={newProdCost}
+                            onChange={(e) =>
+                              setNewProdCost(
+                                Math.max(
+                                  0,
+                                  Math.round(Number(e.target.value) || 0)
+                                )
+                              )
+                            }
+                            className="w-full rounded-xl border border-[#c7d6cd] bg-white px-3 py-2 font-bold"
+                          />
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                )}
+
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <button
+                    type="submit"
+                    className={`px-5 py-2.5 rounded-xl ${currentTheme.primaryBg} ${currentTheme.primaryHover} text-[#fdfaf0] text-xs font-extrabold`}
+                  >
+                    حفظ الصنف في المخزون
+                  </button>
+                  <span className="text-[11px] text-[#5c7367]">
+                    يدعم الكتابة المباشرة، أو الكاميرا، أو قارئ الباركود الخارجي.
+                  </span>
                 </div>
-                <div className="bg-white rounded-2xl border border-[#dce6e0] p-3.5 shadow-sm">
-                  <div className="text-xs text-[#52695d] font-bold">سحب من المحل (ر.ي)</div>
-                  <div className="text-base font-extrabold text-[#143d29] mt-1">{yer(expenseSummary.withdrawalsYer)}</div>
+
+                {stockNotice && (
+                  <div className="rounded-xl bg-[#fdfaf0] border border-[#e5c982] px-3 py-2 text-xs font-semibold text-[#5d420f]">
+                    {stockNotice}
+                  </div>
+                )}
+              </form>
+
+              <div className="bg-white rounded-2xl border border-[#dce6e0] p-4 shadow-sm space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setStockFilter("all")}
+                      className={`px-3 py-1.5 rounded-xl text-xs font-bold border ${
+                        stockFilter === "all"
+                          ? `${currentTheme.primaryBg} text-[#fdfaf0] border-[#c99b3b]`
+                          : "bg-[#f4f7f5] text-[#3a5246] border-[#d6e2da]"
+                      }`}
+                    >
+                      كل المخزون ({products.length})
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setStockFilter("low")}
+                      className={`px-3 py-1.5 rounded-xl text-xs font-bold border ${
+                        stockFilter === "low"
+                          ? `${currentTheme.primaryBg} text-[#fdfaf0] border-[#c99b3b]`
+                          : "bg-[#f4f7f5] text-[#3a5246] border-[#d6e2da]"
+                      }`}
+                    >
+                      النواقص ({lowStockItems.length})
+                    </button>
+                  </div>
+
+                  <input
+                    type="text"
+                    value={stockSearch}
+                    onChange={(e) => setStockSearch(e.target.value)}
+                    placeholder="بحث باسم الصنف أو باركود الكرتون أو الحبة..."
+                    className="w-full sm:w-72 rounded-xl border border-[#c7d6cd] bg-[#fafcfb] px-3 py-1.5 text-xs"
+                  />
+                </div>
+
+                <div className="divide-y divide-[#eef3f0]">
+                  {visibleStockProducts.length === 0 ? (
+                    <p className="text-xs text-[#5c7367] py-6 text-center">
+                      لا توجد أصناف مطابقة للبحث أو الفلتر الحالي.
+                    </p>
+                  ) : (
+                    visibleStockProducts.map((p) => {
+                      const isLow = p.stockUnits <= p.minStockUnits;
+                      return (
+                        <div
+                          key={p.id}
+                          className="py-3 flex flex-wrap items-center justify-between gap-3 text-xs"
+                        >
+                          <div className="space-y-0.5">
+                            <div className="font-bold text-sm text-[#132a1e] flex flex-wrap items-center gap-2">
+                              <span>{p.name}</span>
+                              <span className="text-[11px] px-2 py-0.5 rounded-full bg-[#f3f7f4] text-[#274636] border border-[#dce6e0]">
+                                {p.extraField}
+                              </span>
+                              {p.weightEnabled && (
+                                <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#fdf6e4] text-[#7a540e] border border-[#e3c67d] font-bold">
+                                  أوزان: كيلو {yer(p.kgPriceYer || 0)} • نص{" "}
+                                  {yer(p.halfKgPriceYer || 0)} • ربع{" "}
+                                  {yer(p.quarterKgPriceYer || 0)}
+                                </span>
+                              )}
+                              {isLow && (
+                                <span className="text-[10px] px-2 py-0.5 rounded-full bg-red-50 text-red-700 border border-red-200 font-bold">
+                                  ناقص
+                                </span>
+                              )}
+                            </div>
+                            <div className="text-[#52695d]">
+                              المخزون: <strong>{p.stockUnits}</strong> (حد النواقص:{" "}
+                              {p.minStockUnits}) • البيع: {yer(p.unitPriceYer)} •
+                              كرتون ({p.unitsPerCarton}):{" "}
+                              {yer(p.cartonPriceYer)}
+                              {isOwner
+                                ? ` • التكلفة: ${yer(p.unitCostYer)}`
+                                : ""}
+                            </div>
+                            <div className="text-[11px] text-[#6d8277]">
+                              باركود حبة: {p.unitBarcode} • باركود كرتون:{" "}
+                              {p.cartonBarcode}
+                            </div>
+                          </div>
+
+                          <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => handleQuickRestock(p, "unit")}
+                              className={`px-2.5 py-1.5 rounded-xl ${currentTheme.primaryBg} ${currentTheme.primaryHover} text-[#fdfaf0] font-bold flex items-center gap-1`}
+                            >
+                              <PackagePlus
+                                className={`w-3.5 h-3.5 ${currentTheme.accentText}`}
+                              />
+                              <span>توريد حبة (موقوف مؤقتاً)</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleQuickRestock(p, "carton")}
+                              className="px-2.5 py-1.5 rounded-xl bg-[#fdf6e4] hover:bg-[#faecc8] text-[#7a540e] border border-[#e3c67d] font-bold"
+                            >
+                              توريد كرتون ({p.unitsPerCarton}) — موقوف
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDuplicateProduct(p)}
+                              className="px-2.5 py-1.5 rounded-xl bg-[#f4f7f5] hover:bg-[#e7efe9] text-[#143d29] border border-[#c8d8ce] font-bold flex items-center gap-1"
+                            >
+                              <Copy className="w-3.5 h-3.5 text-[#c99b3b]" />
+                              <span>نسخ</span>
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })
+                  )}
                 </div>
               </div>
+            </div>
+          )}
+
+          {activeTab === "expenses" && (
+            <div className="space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                <div className="bg-white rounded-2xl border border-[#dce6e0] p-3.5 shadow-sm">
+                  <div className="text-xs text-[#52695d] flex items-center justify-between font-bold">
+                    <span>مصاريف تشغيلية (ر.ي)</span>
+                    <ArrowUpRight className="w-4 h-4 text-[#143d29]" />
+                  </div>
+                  <div className="text-base font-extrabold text-[#143d29] mt-1">
+                    {yer(expenseSummary.operatingYer)}
+                  </div>
+                </div>
+
+                <div className="bg-white rounded-2xl border border-[#e5c982] p-3.5 shadow-sm">
+                  <div className="text-xs text-[#5d420f] flex items-center justify-between font-bold">
+                    <span>مصاريف تشغيلية (ر.س)</span>
+                    <ArrowUpRight className="w-4 h-4 text-[#b7892b]" />
+                  </div>
+                  <div className="text-base font-extrabold text-[#7a540e] mt-1">
+                    {formatMoney(expenseSummary.operatingSar, "SAR")}
+                  </div>
+                </div>
+
+                <div className="bg-white rounded-2xl border border-[#dce6e0] p-3.5 shadow-sm">
+                  <div className="text-xs text-[#52695d] flex items-center justify-between font-bold">
+                    <span>سحب من المحل (ر.ي)</span>
+                    <ArrowDownLeft className="w-4 h-4 text-[#1b6b43]" />
+                  </div>
+                  <div className="text-base font-extrabold text-[#143d29] mt-1">
+                    {yer(expenseSummary.withdrawalsYer)}
+                  </div>
+                </div>
+
+                <div className="bg-white rounded-2xl border border-[#e5c982] p-3.5 shadow-sm">
+                  <div className="text-xs text-[#5d420f] flex items-center justify-between font-bold">
+                    <span>سحب من المحل (ر.س)</span>
+                    <ArrowDownLeft className="w-4 h-4 text-[#b7892b]" />
+                  </div>
+                  <div className="text-base font-extrabold text-[#7a540e] mt-1">
+                    {formatMoney(expenseSummary.withdrawalsSar, "SAR")}
+                  </div>
+                </div>
+              </div>
+
               <div className="bg-white rounded-2xl border border-[#dce6e0] p-4 shadow-sm space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#eef3f0] pb-2.5">
                   <h2 className="font-bold text-sm text-[#143d29] flex items-center gap-1.5">
@@ -4109,7 +4438,16 @@ export function DaftarAlMahallMobile() {
                     className="lg:col-span-2 rounded-xl border border-[#c7d6cd] bg-[#fafcfb] px-3 py-2"
                   />
 
-                  
+                  <select
+                    value={expCurrency}
+                    onChange={(e) =>
+                      setExpCurrency(e.target.value as CurrencyCode)
+                    }
+                    className="rounded-xl border border-[#c7d6cd] bg-[#fafcfb] px-3 py-2 font-bold"
+                  >
+                    <option value="YER">يمني (ر.ي)</option>
+                    <option value="SAR">سعودي (ر.س)</option>
+                  </select>
 
                   <select
                     value={expChannel}
@@ -4181,7 +4519,19 @@ export function DaftarAlMahallMobile() {
                         </button>
                       ))}
 
-                      
+                      <select
+                        value={expFilterCurrency}
+                        onChange={(e) =>
+                          setExpFilterCurrency(
+                            e.target.value as "ALL" | CurrencyCode
+                          )
+                        }
+                        className="rounded-xl border border-[#c7d6cd] bg-[#fafcfb] px-2.5 py-1 font-bold"
+                      >
+                        <option value="ALL">كل العملات</option>
+                        <option value="YER">ر.ي فقط</option>
+                        <option value="SAR">ر.س فقط</option>
+                      </select>
                     </div>
 
                     <input
@@ -4232,7 +4582,7 @@ export function DaftarAlMahallMobile() {
 
                           <div className="flex items-center gap-2">
                             <span className="font-extrabold text-sm text-[#143d29]">
-                              {yer(ex.amount)}
+                              {formatMoney(ex.amount, ex.currency)}
                             </span>
                             {!ex.isVoided && (
                               <button
