@@ -54,3 +54,28 @@ export function createSaleSubmissionSignature(input: PosSaleSignatureInput): str
     wallet: input.wallet,
   })
 }
+
+export interface PosStockLine {
+  productId: string
+  saleMode: 'unit' | 'carton' | 'kg' | 'half_kg' | 'quarter_kg'
+  qty: number
+  unitsPerCarton: number
+}
+
+export function calculateRequiredStockUnits(lines: readonly PosStockLine[]): Map<string, number> {
+  const required = new Map<string, number>()
+  for (const line of lines) {
+    const multiplier = line.saleMode === 'carton'
+      ? Math.max(1, line.unitsPerCarton)
+      : line.saleMode === 'half_kg'
+        ? 0.5
+        : line.saleMode === 'quarter_kg'
+          ? 0.25
+          : 1
+    required.set(
+      line.productId,
+      (required.get(line.productId) ?? 0) + line.qty * multiplier,
+    )
+  }
+  return required
+}
