@@ -15,7 +15,9 @@ The active shop interface is `src/DaftarAlMahallMobile.tsx`. The separate `src/f
 2. Changed the active POS catalog to a responsive two-column touch grid on narrow screens, expanding to three columns on wide screens; enlarged the product actions to 44px minimum height for easier touch use.
 3. Replaced short random four-digit invoice references with timestamp + UUID-based references to avoid routine collisions.
 4. Added a sale-request signature guard. If the same cart and payment payload is submitted twice before the cart clears, the second submission is rejected instead of creating a duplicate invoice.
-5. Added unit tests for product search, invoice-reference uniqueness and sale-request signature stability.
+5. Added unit tests for product search, invoice-reference uniqueness, sale-request signature stability, and combined stock requirements across piece/carton/weight sale modes.
+6. Corrected the active checkout path to use the collision-resistant invoice reference. The earlier helper change had covered the top-selling one-tap path but had left the main cart checkout on a short random four-digit ID; this audit found and fixed that gap.
+7. Centralized required-stock calculation so validation and stock deduction use the same per-product totals, including mixed piece/carton lines and fractional weight units.
 
 ## Explicit non-changes
 
@@ -26,8 +28,8 @@ The active shop interface is `src/DaftarAlMahallMobile.tsx`. The separate `src/f
 
 ## Verification
 
-- GitHub Actions quality run 394 passed on the latest POS UI commit: 17 test files and 103 tests passed; TypeScript and production Vite build passed.
-- Earlier quality runs 391–393 also passed.
+- GitHub Actions quality run 398 passed on the active cashier logic commit: 17 test files and 106 tests passed; TypeScript and production Vite build passed.
+- Earlier quality runs 391–397 passed as well.
 
 ## Verification still required
 
