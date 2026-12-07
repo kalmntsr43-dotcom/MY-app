@@ -8,6 +8,25 @@ import type { CashAccount, CashMovement, DayClose, Expense, Store } from '../../
 
 interface Props { store: Store }
 
+function cashMovementLabel(type: CashMovement['type']): string {
+  const labels: Record<CashMovement['type'], string> = {
+    sale: 'مبيعات نقدية',
+    purchase: 'شراء بضاعة',
+    customer_payment: 'تسديد عميل',
+    supplier_payment: 'تسديد مورد',
+    expense: 'مصروف',
+    withdrawal: 'سحب شخصي',
+    opening: 'رصيد افتتاحي',
+    sale_return: 'مرتجع بيع',
+    purchase_return: 'مرتجع شراء',
+    damage: 'تالف',
+    stock_count: 'تسوية جرد',
+    sale_cancel: 'إلغاء بيع',
+    purchase_cancel: 'إلغاء شراء',
+  }
+  return labels[type]
+}
+
 export function CashScreen({ store }: Props) {
   const [cash, setCash] = useState<CashAccount | null>(null)
   const [movements, setMovements] = useState<CashMovement[]>([])
@@ -112,7 +131,7 @@ export function CashScreen({ store }: Props) {
         {movements.map((movement) => (
           <article key={movement.id} className="mb-2 rounded-xl border p-3">
             <div className="flex justify-between"><span>{movement.description}</span><span>{movement.direction === 'in' ? '+' : '-'}{formatMoney(movement.amount)}</span></div>
-            <p className="mt-1 text-xs text-slate-500">{movement.dateKey} · {movement.type}</p>
+            <p className="mt-1 text-xs text-slate-500">{movement.dateKey} · {cashMovementLabel(movement.type)}</p>
           </article>
         ))}
       </section>
