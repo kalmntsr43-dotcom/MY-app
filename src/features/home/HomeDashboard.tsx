@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { NavLink } from 'react-router-dom'
 import { db } from '../../data/db'
 import { buildStoreReport } from '../../domain/reports'
+import { formatMoney } from '../../domain/money'
 import type { Store } from '../../domain/types'
 
 interface Props { store: Store }
@@ -22,7 +23,7 @@ const emptyData: DashboardData = {
 }
 
 function money(value: number) {
-  return `${Math.round(value).toLocaleString('en-US')} ر.ي`
+  return formatMoney(value)
 }
 
 const shortcuts = [
