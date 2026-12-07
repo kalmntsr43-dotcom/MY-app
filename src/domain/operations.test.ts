@@ -844,6 +844,48 @@ describe('معاملات المرحلة 2A', () => {
     expect(await db.purchaseReturns.count()).toBe(0)
   })
 
+  it('يسجل تلف الوزن من المخزون المعروف دون حساب تكلفة صفر جرام', async () => {
+    const { store } = await seedStore()
+    const weightProduct: Product = {
+      id: 'weight-damage-product',
+      storeId: store.id,
+      createdAt: now,
+      updatedAt: now,
+      name: 'بن',
+      quantity: 0,
+      unit: 'gram',
+      unitsPerCarton: 1,
+      stockValue: 0,
+      lastKnownCost: 0,
+      retailPrice: 1500,
+      wholesalePrice: 1300,
+      reorderLevel: 100,
+      archived: false,
+    }
+    await db.products.put(weightProduct)
+    await createPurchase({
+      storeId: store.id,
+      lines: [{ productId: weightProduct.id, quantity: 2, unit: 'kilogram', unitCost: 1200, lineTotal: 2400 }],
+      cashPaid: 0,
+      creditPaid: 2400,
+      supplierId: 'supplier-1',
+      idempotencyKey: 'weight-damage-purchase',
+    })
+
+    const damage = await recordDamage({
+      storeId: store.id,
+      productId: weightProduct.id,
+      quantity: 500,
+      idempotencyKey: 'weight-damage-known-stock',
+    })
+
+    expect(damage.cost).toBe(600)
+    expect(await db.products.get(weightProduct.id)).toMatchObject({
+      quantity: 1500,
+      stockValue: 1800,
+    })
+  })
+
   it('يرفض تسجيل تلف يتجاوز المخزون عندما يكون منع المخزون السالب مفعلاً', async () => {
     const { store, product } = await seedStore()
     await createPurchase({
