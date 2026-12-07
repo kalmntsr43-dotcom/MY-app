@@ -113,4 +113,93 @@ describe('النسخ الاحتياطي', () => {
     expect(await db.payments.count()).toBe(1)
     expect(await db.paymentAllocations.count()).toBe(1)
   })
+
+  it('يرفض أي سجل تابع لمحل غير موجود حتى لو لم يكن له مرجع مباشر', async () => {
+    const timestamp = new Date().toISOString()
+    await db.stores.put({
+      id: 's1', storeId: 's1', createdAt: timestamp, updatedAt: timestamp,
+      name: 'محل أول', activity: 'grocery', role: 'owner', preventNegativeStock: true,
+    })
+    const backup = await createBackup()
+    const invalid = {
+      ...backup,
+      tables: {
+        ...backup.tables,
+        expenses: [{
+          id: 'expense-orphan-store', storeId: 's2', createdAt: timestamp, updatedAt: timestamp,
+          dateKey: '2026-12-07', amount: 100, category: 'كهرباء',
+        }],
+      },
+    }
+    expect(validateBackup(invalid).valid).toBe(false)
+  })
+
+  it('يرفض حركات الصندوق وسجلات العمليات ذات المراجع المفقودة', async () => {
+    const timestamp = new Date().toISOString()
+    await db.stores.put({
+      id: 's1', storeId: 's1', createdAt: timestamp, updatedAt: timestamp,
+      name: 'محل', activity: 'grocery', role: 'owner', preventNegativeStock: true,
+    })
+    const backup = await createBackup()
+    const invalidCash = {
+      ...backup,
+      tables: {
+        ...backup.tables,
+        cashMovements: [{
+          id: 'cash-movement-orphan', storeId: 's1', createdAt: timestamp, updatedAt: timestamp,
+          dateKey: '2026-12-07', type: 'sale', amount: 100, direction: 'in',
+          referenceId: 'missing-sale', description: 'بيع',
+        }],
+      },
+    }
+    expect(validateBackup(invalidCash).valid).toBe(false)
+
+    const invalidOperation = {
+      ...backup,
+      tables: {
+        ...backup.tables,
+        operations: [{
+          id: 'operation-orphan', storeId: 's1', createdAt: timestamp, updatedAt: timestamp,
+          dateKey: '2026-12-07', operation: 'sale', idempotencyKey: 'orphan-sale',
+          referenceId: 'missing-sale',
+        }],
+      },
+    }
+    expect(validateBackup(invalidOperation).valid).toBe(false)
+  })
+
+  it('يرفض حركات المخزون وسجلات التدقيق ذات المراجع المفقودة', async () => {
+    const timestamp = new Date().toISOString()
+    await db.stores.put({
+      id: 's1', storeId: 's1', createdAt: timestamp, updatedAt: timestamp,
+      name: 'محل', activity: 'grocery', role: 'owner', preventNegativeStock: true,
+    })
+    const backup = await createBackup()
+    const invalidStock = {
+      ...backup,
+      tables: {
+        ...backup.tables,
+        stockMovements: [{
+          id: 'stock-movement-orphan', storeId: 's1', createdAt: timestamp, updatedAt: timestamp,
+          dateKey: '2026-12-07', productId: 'missing-product', type: 'sale',
+          quantityChange: -1, costImpact: -50, referenceId: 'missing-sale',
+        }],
+      },
+    }
+    expect(validateBackup(invalidStock).valid).toBe(false)
+
+    const invalidAudit = {
+      ...backup,
+      tables: {
+        ...backup.tables,
+        audits: [{
+          id: 'audit-orphan', storeId: 's1', createdAt: timestamp, updatedAt: timestamp,
+          dateKey: '2026-12-07', action: 'sale_cancel', referenceId: 'missing-sale',
+          details: 'اختبار', idempotencyKey: 'audit-orphan',
+        }],
+      },
+    }
+    expect(validateBackup(invalidAudit).valid).toBe(false)
+  })
+
 })
