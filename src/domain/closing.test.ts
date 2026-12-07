@@ -55,7 +55,7 @@ describe('الصندوق وإقفال اليوم', () => {
     expect(close.difference).toBe(-50)
     expect(await isDayClosed('s1', '2026-12-06')).toBe(true)
     await expect(closeDay('s1', 1300, undefined, '2026-12-06', '00000000-0000-4000-8000-000000000004'))
-      .rejects.toThrow('تم إقفال هذا اليوم بقيم مختلفة')
+      .rejects.toThrow('تم إقفال هذا اليوم بمبلغ فعلي مختلف')
     const closeAgain = await closeDay('s1', 1200, 'فرق عيني', '2026-12-06', '00000000-0000-4000-8000-000000000004')
     expect(closeAgain.id).toBe(close.id)
     await expect(closeDay('s1', 1200, 'ملاحظة مختلفة', '2026-12-06', key))
