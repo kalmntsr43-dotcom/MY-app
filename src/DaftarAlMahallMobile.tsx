@@ -58,7 +58,7 @@ import {
   isSafeMoneyAmount,
   voidFinancialRecord,
 } from "./domain/legacyFinancialRecords";
-import { quarantineLegacyCurrencies } from "./domain/legacyCurrencyArchive";
+import { parseLegacyCurrencyArchives, quarantineLegacyCurrencies } from "./domain/legacyCurrencyArchive";
 
 type AuthMode = "trial" | "subscription";
 type AppRole = "cashier" | "owner";
@@ -1432,9 +1432,9 @@ export function DaftarAlMahallMobile() {
       const rawPayload = parsed.data ?? (parsed as Partial<PersistedStoreData>);
       const quarantined = quarantineLegacyCurrencies(rawPayload);
       const payload = quarantined.data as Partial<PersistedStoreData>;
-      const incomingArchives = Array.isArray((parsed as { legacyCurrencyArchives?: unknown }).legacyCurrencyArchives)
-        ? (parsed as { legacyCurrencyArchives: unknown[] }).legacyCurrencyArchives
-        : [];
+      const incomingArchives = parseLegacyCurrencyArchives(
+        (parsed as { legacyCurrencyArchives?: unknown }).legacyCurrencyArchives
+      );
       const savedArchives = JSON.parse(
         localStorage.getItem(LEGACY_CURRENCY_ARCHIVE_KEY) || "[]"
       ) as unknown[];
