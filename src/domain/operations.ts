@@ -139,7 +139,12 @@ function roundDivision(numerator: number, denominator: number): number {
 export async function createSale(input: SaleInput): Promise<Sale> {
   await assertDayOpen(input.storeId, input.dateKey)
   if (input.lines.length === 0) throw new Error('يجب إضافة صنف واحد على الأقل')
-  if (input.cashPaid < 0 || input.creditPaid < 0) throw new Error('قيمة الدفع لا يمكن أن تكون سالبة')
+  if (!Number.isSafeInteger(input.cashPaid) || !Number.isSafeInteger(input.creditPaid) || input.cashPaid < 0 || input.creditPaid < 0) {
+    throw new Error('قيمة الدفع يجب أن تكون أعداداً صحيحة غير سالبة')
+  }
+  if (input.lines.some((line) => !Number.isSafeInteger(line.unitPrice) || line.unitPrice < 0)) {
+    throw new Error('سعر البيع يجب أن يكون عدداً صحيحاً غير سالب')
+  }
 
   return db.transaction('rw', [db.operations, db.products, db.stores, db.sales, db.customers, db.debts, db.cashAccounts, db.cashMovements, db.stockMovements], async () => {
     const existingOperation = await db.operations
@@ -169,6 +174,7 @@ export async function createSale(input: SaleInput): Promise<Sale> {
       return { line, product }
     }))
     const subtotal = grossLines.reduce((sum, entry) => sum + entry.line.unitPrice * entry.line.quantity, 0)
+    if (!Number.isSafeInteger(subtotal)) throw new Error('إجمالي البيع يتجاوز الحد المالي المسموح')
     const discount = input.discount ?? 0
     if (!Number.isSafeInteger(discount) || discount < 0 || discount > subtotal) throw new Error('الخصم غير صحيح')
     const total = subtotal - discount
