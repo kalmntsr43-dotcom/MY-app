@@ -97,7 +97,11 @@ The normalized base quantity is authoritative for stock movement. The entered qu
 
 - Added `src/domain/quantity.ts` with pure helpers for piece/carton conversion, gram/kg/half-kg/quarter-kg normalization, integer YER line totals, per-kilogram rounding and proportional stock-cost allocation.
 - Added `src/domain/quantity.test.ts` covering the conversion and arithmetic boundaries.
-- These helpers are intentionally not wired into the live sale/purchase/return operations yet. Existing records and operation contracts still need a versioned migration and line-level unit fields before integration is safe.
+- Integrated proportional integer stock-cost allocation into the local domain sale operation.
+- Fixed duplicate product lines in one sale: stock is deducted once per product, individual sale-line prices/discounts/costs are preserved, and receipt line order is retained.
+- Tightened purchase validation for safe-integer quantities, unit costs, line totals, invoice totals and payment amounts.
+- Added regression tests for duplicate sale lines and invalid purchase inputs.
+- Unit normalization (including kg/half-kg/quarter-kg to grams) is not yet wired into active sale/purchase/return flows. Existing records and operation contracts still need a versioned migration and explicit line-level unit fields before that integration is safe.
 
 ## 10. Explicitly not done
 
