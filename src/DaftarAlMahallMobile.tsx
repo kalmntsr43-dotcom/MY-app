@@ -2836,7 +2836,7 @@ export function DaftarAlMahallMobile() {
 
         <main
           className={`flex-1 ${
-            session.desktopViewMode ? "max-w-none px-6" : "max-w-6xl"
+            session.desktopViewMode ? "max-w-none md:px-6" : "max-w-6xl"
           } w-full mx-auto p-4 !pb-24 md:!pb-4 space-y-4`}
         >
           {completionBanner && (
