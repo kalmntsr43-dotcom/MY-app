@@ -2005,10 +2005,7 @@ export function DaftarAlMahallMobile() {
       cartSummary.dueDisplay === 0
         ? "تم السداد / تم البيع"
         : "تم البيع / قُيّد المتبقي آجل",
-      `${invoice.id} • الصافي ${formatMoney(
-        invoice.total,
-        invoice.currency
-      )} • المدفوع ${formatMoney(invoice.paid, invoice.currency)}`
+      `${invoice.id} • الصافي ${yer(invoice.total)} • المدفوع ${yer(invoice.paid)}`
     );
   };
 
@@ -2207,7 +2204,7 @@ export function DaftarAlMahallMobile() {
     );
     showCompletionSignal(
       "تم حفظ فاتورة المورد",
-      `${record.supplierName} • أخذ منه ${yer(record.takenAmount)} • دين ${formatMoney(record.debtAmount, record.currency)}`
+      `${record.supplierName} • أخذ منه ${yer(record.takenAmount)} • دين ${yer(record.debtAmount)}`
     );
   };
 
@@ -3086,10 +3083,7 @@ export function DaftarAlMahallMobile() {
                           ✓ إشعار الفاتورة {postCompleteInvoice.id}
                         </span>
                         <span className="text-xs font-extrabold text-[#7a540e]">
-                          {formatMoney(
-                            postCompleteInvoice.total,
-                            postCompleteInvoice.currency
-                          )}
+                          {yer(postCompleteInvoice.total)}
                         </span>
                       </div>
                       <p className="text-[11px] text-[#5d420f]">
@@ -3307,9 +3301,6 @@ export function DaftarAlMahallMobile() {
                                   {canSeeBalances
                                     ? `${c.name} — يمني: ${yer(
                                         c.balanceYer
-                                      )} | سعودي: ${formatMoney(
-                                        c.balanceSar,
-                                        "SAR"
                                       )}`
                                     : `${c.name} (${c.phone})`}
                                 </option>
@@ -4715,38 +4706,26 @@ export function DaftarAlMahallMobile() {
                           <div className="flex justify-between">
                             <span>الخصم:</span>
                             <span>
-                              {formatMoney(
-                                selectedInvoice.discount,
-                                selectedInvoice.currency
-                              )}
+                              {yer(selectedInvoice.discount)}
                             </span>
                           </div>
                           <div className="flex justify-between font-extrabold text-sm text-[#143d29]">
                             <span>الإجمالي:</span>
                             <span>
-                              {formatMoney(
-                                selectedInvoice.total,
-                                selectedInvoice.currency
-                              )}
+                              {yer(selectedInvoice.total)}
                             </span>
                           </div>
                           <div className="flex justify-between font-semibold text-[#1b6b43]">
                             <span>المدفوع:</span>
                             <span>
-                              {formatMoney(
-                                selectedInvoice.paid,
-                                selectedInvoice.currency
-                              )}
+                              {yer(selectedInvoice.paid)}
                             </span>
                           </div>
                           {selectedInvoice.due > 0 && (
                             <div className="flex justify-between font-bold text-[#7a540e]">
                               <span>المتبقي آجل:</span>
                               <span>
-                                {formatMoney(
-                                  selectedInvoice.due,
-                                  selectedInvoice.currency
-                                )}
+                                {yer(selectedInvoice.due)}
                               </span>
                             </div>
                           )}
