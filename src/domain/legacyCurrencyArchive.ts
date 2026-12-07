@@ -75,21 +75,40 @@ export function quarantineLegacyCurrencies(
     unsupportedCurrencyRecords: [],
   };
 
-  if (Array.isArray(data.customers)) {
+  if (data.customers !== undefined && data.customers !== null) {
+    if (!Array.isArray(data.customers)) {
+      throw new Error("Invalid customers collection in backup.");
+    }
     data.customers = data.customers.map((customer) => {
-      if (!isRecord(customer)) return customer;
+      if (!isRecord(customer)) {
+        throw new Error("Invalid customer record in backup.");
+      }
       const customerId = typeof customer.id === "string" ? customer.id : "unknown";
       const next = { ...customer };
-      if (typeof customer.balanceSar === "number" && customer.balanceSar !== 0) {
-        archive.customerBalancesSar.push({ customerId, balanceSar: customer.balanceSar });
+      if (customer.balanceSar !== undefined && customer.balanceSar !== null) {
+        if (typeof customer.balanceSar === "number" && Number.isFinite(customer.balanceSar)) {
+          if (customer.balanceSar !== 0) {
+            archive.customerBalancesSar.push({ customerId, balanceSar: customer.balanceSar });
+          }
+        } else {
+          archive.unsupportedCurrencyRecords.push({
+            collection: "customers.balanceSar",
+            record: { customerId, balanceSar: customer.balanceSar },
+          });
+        }
       }
-      if (Array.isArray(customer.movements)) {
+      if (customer.movements !== undefined && customer.movements !== null) {
+        if (!Array.isArray(customer.movements)) {
+          throw new Error(`Invalid customer movements for ${customerId} in backup.`);
+        }
         const keptMovements: unknown[] = [];
         for (const movement of customer.movements) {
-          if (isRecord(movement) && movement.currency === "SAR") {
+          if (!isRecord(movement)) {
+            throw new Error(`Invalid customer movement for ${customerId} in backup.`);
+          }
+          if (movement.currency === "SAR") {
             archive.customerMovementsSar.push({ customerId, movement });
           } else if (
-            isRecord(movement) &&
             movement.currency !== undefined &&
             movement.currency !== "YER"
           ) {
