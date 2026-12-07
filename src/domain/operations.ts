@@ -132,11 +132,6 @@ async function assertDayOpen(storeId: EntityId, dateKey?: string) {
   }
 }
 
-function roundDivision(numerator: number, denominator: number): number {
-  if (denominator === 0) return 0
-  return Math.round(numerator / denominator)
-}
-
 export async function createSale(input: SaleInput): Promise<Sale> {
   await assertDayOpen(input.storeId, input.dateKey)
   if (input.lines.length === 0) throw new Error('يجب إضافة صنف واحد على الأقل')
