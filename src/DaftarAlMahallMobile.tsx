@@ -630,7 +630,6 @@ export function DaftarAlMahallMobile() {
   const stockCartonBarcodeRef = useRef<HTMLInputElement | null>(null);
   const stockUnitBarcodeRef = useRef<HTMLInputElement | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
-  const streamRef = useRef<MediaStream | null>(null);
   const fastScanBufferRef = useRef<{ code: string; lastTime: number }>({
     code: "",
     lastTime: 0,
@@ -1542,38 +1541,11 @@ export function DaftarAlMahallMobile() {
 
   useEffect(() => {
     let cancelled = false;
-    let rafId: number | null = null;
-    let zxingControls: { stop: () => void } | null = null;
-    let detectionInProgress = false;
+    let controls: { stop: () => void } | null = null;
     let lastAcceptedCode = "";
     let emptyFrameCount = 0;
 
-    const handleDetectedCode = (rawCode: string) => {
-      const code = rawCode.trim();
-      if (!code) return;
-      // لا نكرر إضافة الرمز ما دام ظاهرًا أمام العدسة؛ يُعاد تفعيله
-      // فقط بعد اختفائه فعليًا من عدة محاولات متتالية.
-      emptyFrameCount = 0;
-      if (code === lastAcceptedCode) return;
-      lastAcceptedCode = code;
-
-      if (cameraTargetField) {
-        applyScannedCodeToStockForm(code);
-        setCameraStatusText(`تم التقاط الباركود: ${code}`);
-        setCameraModalOpen(false);
-        setCameraTargetField(null);
-        return;
-      }
-
-      const added = processBarcodeValue(code);
-      setCameraStatusText(
-        added
-          ? `تمت إضافة ${code} — وجّه الكاميرا إلى المنتج التالي.`
-          : `لم يُعثر على ${code} — وجّه الكاميرا إلى باركود آخر.`
-      );
-    };
-
-    const startAutoCameraScan = async () => {
+    const startContinuousCameraScan = async () => {
       if (!cameraModalOpen) return;
       setCameraStatusText("جاري تشغيل الكاميرا للمسح المستمر...");
 
@@ -1584,119 +1556,69 @@ export function DaftarAlMahallMobile() {
         return;
       }
 
+      const videoElement = videoRef.current;
+      if (!videoElement) return;
+
       try {
-        const stream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: { ideal: "environment" } },
-          audio: false,
-        });
-
-        if (cancelled) {
-          stream.getTracks().forEach((track) => track.stop());
-          return;
-        }
-
-        streamRef.current = stream;
-        const videoEl = videoRef.current;
-        if (!videoEl) {
-          stream.getTracks().forEach((track) => track.stop());
-          streamRef.current = null;
-          return;
-        }
-
-        videoEl.srcObject = stream;
-        await videoEl.play().catch(() => {});
-        setCameraStatusText(
-          "الكاميرا جاهزة — امسح المنتجات واحداً بعد الآخر دون إغلاقها."
-        );
-
-        const DetectorCtor = (
-          window as unknown as {
-            BarcodeDetector?: new () => {
-              detect: (
-                source: HTMLVideoElement
-              ) => Promise<Array<{ rawValue?: string }>>;
-            };
-          }
-        ).BarcodeDetector;
-
-        if (DetectorCtor) {
-          const detector = new DetectorCtor();
-          const scanLoop = async () => {
-            if (cancelled) return;
-            if (detectionInProgress) {
-              rafId = requestAnimationFrame(scanLoop);
-              return;
-            }
-            if (videoEl.readyState >= 2) {
-              detectionInProgress = true;
-              try {
-                const codes = await detector.detect(videoEl);
-                const found = codes.find(
-                  (item) => item.rawValue && item.rawValue.trim()
-                );
-                if (found?.rawValue) {
-                  handleDetectedCode(found.rawValue);
-                } else {
-                  emptyFrameCount += 1;
-                  if (emptyFrameCount >= 3) lastAcceptedCode = "";
-                }
-              } catch {
-                // أخطاء الإطار الواحد لا توقف جلسة المسح.
-              } finally {
-                detectionInProgress = false;
-              }
-            }
-            if (!cancelled) rafId = requestAnimationFrame(scanLoop);
-          };
-          rafId = requestAnimationFrame(scanLoop);
-          return;
-        }
-
-        // دعم المتصفحات التي لا توفر BarcodeDetector باستخدام ZXing.
         const reader = new BrowserMultiFormatReader();
-        reader.decodeFromVideoElementContinuously(
-          videoEl,
+        const activeControls = await reader.decodeFromVideoDevice(
+          undefined,
+          videoElement,
           (result) => {
             if (cancelled) return;
-            if (result) {
-              handleDetectedCode(result.getText());
-            } else {
+
+            if (!result) {
               emptyFrameCount += 1;
               if (emptyFrameCount >= 3) lastAcceptedCode = "";
+              return;
             }
-          }
-        ).then((controls) => {
-          if (cancelled) {
-            controls.stop();
-          } else {
-            zxingControls = controls;
-          }
-        }).catch(() => {
-          if (!cancelled) {
+
+            const code = result.getText().trim();
+            if (!code) return;
+            emptyFrameCount = 0;
+
+            // لا نضيف الرمز مرة أخرى ما دام الباركود نفسه أمام الكاميرا.
+            // يُسمح بإعادة بيع الصنف نفسه بعد إبعاده ثم توجيه الكاميرا إليه مجدداً.
+            if (code === lastAcceptedCode) return;
+            lastAcceptedCode = code;
+
+            if (cameraTargetField) {
+              applyScannedCodeToStockForm(code);
+              setCameraStatusText(`تم التقاط الباركود: ${code}`);
+              setCameraModalOpen(false);
+              setCameraTargetField(null);
+              return;
+            }
+
+            const added = processBarcodeValue(code);
             setCameraStatusText(
-              "تعذر بدء قارئ الكاميرا. استخدم قارئ الباركود الخارجي أو الإدخال اليدوي."
+              added
+                ? `تمت إضافة ${code} — وجّه الكاميرا إلى المنتج التالي دون إغلاقها.`
+                : `لم يُعثر على ${code} — وجّه الكاميرا إلى باركود آخر، والمسح مستمر.`
             );
-          }
-        });
+          },
+        );
+
+        controls = activeControls;
+        if (cancelled) {
+          activeControls.stop();
+          return;
+        }
+        setCameraStatusText("الكاميرا جاهزة — امسح المنتجات واحداً بعد الآخر دون إعادة فتحها.");
       } catch {
         if (!cancelled) {
           setCameraStatusText(
-            "تعذر فتح الكاميرا أو لم يُمنح الإذن. تحقق من صلاحية الكاميرا في المتصفح."
+            "تعذر تشغيل قارئ الكاميرا. تحقق من إذن الكاميرا واتصال آمن HTTPS، أو استخدم القارئ الخارجي."
           );
         }
       }
     };
 
-    startAutoCameraScan();
+    startContinuousCameraScan();
 
     return () => {
       cancelled = true;
-      if (rafId !== null) cancelAnimationFrame(rafId);
-      zxingControls?.stop();
-      if (streamRef.current) {
-        streamRef.current.getTracks().forEach((track) => track.stop());
-        streamRef.current = null;
-      }
+      controls?.stop();
     };
   }, [cameraModalOpen, cameraTargetField]);
 
