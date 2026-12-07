@@ -126,6 +126,7 @@ describe('معاملات المرحلة 2A', () => {
 
   it('يرفض إعادة استخدام مفتاح التلف والجرد لمدخلات مختلفة دون تكرار الأثر', async () => {
     const { store, product } = await seedStore()
+    await openCash({ storeId: store.id, openingBalance: 2000, idempotencyKey: 'damage-count-opening' })
     await createPurchase({
       storeId: store.id,
       lines: [{ productId: product.id, quantity: 10, unitCost: 100 }],
@@ -159,6 +160,7 @@ describe('معاملات المرحلة 2A', () => {
 
   it('يرفض إعادة استخدام مفتاح مرتجع البيع مع فاتورة أو طريقة رد مختلفة', async () => {
     const { store, product } = await seedStore()
+    await openCash({ storeId: store.id, openingBalance: 2000, idempotencyKey: 'return-idempotency-opening' })
     await createPurchase({
       storeId: store.id,
       lines: [{ productId: product.id, quantity: 4, unitCost: 100 }],
@@ -1093,6 +1095,7 @@ describe('معاملات المرحلة 2A', () => {
       storeId: store.id,
       productId: product.id,
       actualQuantity: 8,
+      note: 'زيادة بعد العد',
       idempotencyKey: 'count-increase',
     })
     expect(retried.id).toBe(increased.id)
