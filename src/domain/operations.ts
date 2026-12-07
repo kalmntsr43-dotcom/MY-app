@@ -669,8 +669,8 @@ export async function createPayment(input: PaymentInput): Promise<Payment> {
     const partyBalance = input.partyType === 'customer'
       ? (await db.customers.get(input.partyId))?.balance
       : (await db.suppliers.get(input.partyId))?.balance
-    if (!Number.isSafeInteger(partyBalance) || (partyBalance as number) < input.amount) {
-      throw new Error('رصيد الحساب لا يطابق الدين المستحق؛ أوقفنا التسديد لحماية الحسابات')
+    if (!Number.isSafeInteger(partyBalance) || (partyBalance as number) !== outstanding) {
+      throw new Error('رصيد الحساب لا يطابق إجمالي الدين المستحق؛ أوقفنا التسديد لحماية الحسابات')
     }
 
     const cash = await getOrCreateCash(input.storeId, dateKey)
