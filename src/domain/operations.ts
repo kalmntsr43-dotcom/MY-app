@@ -1054,7 +1054,14 @@ export async function recordDamage(input: DamageInput): Promise<DamageRecord> {
       ? allocateStockCost(product.stockValue, product.quantity, knownQuantity)
       : 0
     const excessQuantity = input.quantity - knownQuantity
-    const excessCost = excessQuantity === 0 ? 0 : product.unit === 'gram' ? calculatePerKilogramLineTotal(excessQuantity, product.lastKnownCost) : excessQuantity * product.lastKnownCost
+    if (!Number.isSafeInteger(excessQuantity) || excessQuantity < 0) {
+      throw new Error('كمية التلف الزائدة غير صالحة')
+    }
+    const excessCost = excessQuantity > 0
+      ? product.unit === 'gram'
+        ? calculatePerKilogramLineTotal(excessQuantity, product.lastKnownCost)
+        : excessQuantity * product.lastKnownCost
+      : 0
     if (!Number.isSafeInteger(excessCost)) throw new Error('تكلفة التلف تتجاوز الحد المسموح')
     const cost = knownCost + excessCost
     if (!Number.isSafeInteger(cost)) throw new Error('تكلفة التلف تتجاوز الحد المسموح')
