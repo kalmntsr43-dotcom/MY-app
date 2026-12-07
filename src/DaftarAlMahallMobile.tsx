@@ -49,6 +49,7 @@ import {
   Smartphone,
   Download,
   Upload,
+  MoreHorizontal,
 } from "lucide-react";
 import {
   activeFinancialRecords,
@@ -733,6 +734,7 @@ export function DaftarAlMahallMobile() {
 
   // التبويبات الرئيسية
   const [activeTab, setActiveTab] = useState<ActiveTab>("pos");
+  const [mobileMoreOpen, setMobileMoreOpen] = useState(false);
 
   // المرحلة الأولى: نقطة البيع + عملة الفاتورة
   const [carts, setCarts] = useState<CartLine[][]>([[], []]);
@@ -2641,7 +2643,7 @@ export function DaftarAlMahallMobile() {
   return (
     <div
       dir="rtl"
-      className="min-h-screen bg-[#f3f7f4] text-[#132a1e] flex flex-col overflow-x-auto"
+      className="min-h-screen bg-[#f3f7f4] text-[#132a1e] flex flex-col overflow-x-hidden"
     >
       <div
         className={
@@ -2758,7 +2760,7 @@ export function DaftarAlMahallMobile() {
           </div>
         </header>
 
-        <nav className="bg-white border-b border-[#dce6e0] px-3 py-2 sticky top-0 z-20">
+        <nav className="hidden md:block bg-white border-b border-[#dce6e0] px-3 py-2 sticky top-0 z-20">
           <div className="max-w-6xl mx-auto flex items-center gap-1.5 overflow-x-auto">
             {[
               { id: "pos", label: "نقطة البيع", icon: ShoppingCart },
@@ -2770,38 +2772,71 @@ export function DaftarAlMahallMobile() {
               { id: "settings", label: "الإعدادات", icon: Settings },
             ].map(({ id, label, icon: Icon }) => {
               const active = activeTab === id;
-              const showLowBadge =
-                id === "stock" &&
-                lowStockItems.length > 0 &&
+              const showLowBadge = id === "stock" && lowStockItems.length > 0 &&
                 (isOwner || session.cashierPermissions.showLowStockBadge);
               return (
-                <button
-                  key={id}
-                  type="button"
-                  onClick={() => setActiveTab(id as ActiveTab)}
-                  className={`min-h-[42px] px-3.5 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 whitespace-nowrap transition ${
-                    active
-                      ? `${currentTheme.primaryBg} text-[#fdfaf0] border border-[#c99b3b]`
-                      : "bg-[#f4f7f5] text-[#3a5246] hover:bg-[#e7efe9]"
-                  }`}
-                >
+                <button key={id} type="button" onClick={() => setActiveTab(id as ActiveTab)}
+                  className={`min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 whitespace-nowrap transition ${active ? `${currentTheme.primaryBg} text-[#fdfaf0] border border-[#c99b3b]` : "bg-[#f4f7f5] text-[#3a5246] hover:bg-[#e7efe9]"}`}>
                   <Icon className={`w-4 h-4 ${currentTheme.accentText}`} />
                   <span>{label}</span>
-                  {showLowBadge && (
-                    <span className="px-1.5 py-0.5 text-[10px] rounded-full bg-amber-100 text-amber-900 border border-amber-300">
-                      {lowStockItems.length}
-                    </span>
-                  )}
+                  {showLowBadge && <span className="px-1.5 py-0.5 text-[10px] rounded-full bg-amber-100 text-amber-900 border border-amber-300">{lowStockItems.length}</span>}
                 </button>
               );
             })}
           </div>
         </nav>
 
+        <nav aria-label="التنقل الرئيسي" className="md:hidden fixed inset-x-0 bottom-0 z-40 border-t border-[#dce6e0] bg-white/95 backdrop-blur-md shadow-[0_-8px_24px_rgba(19,42,30,0.08)] pb-[env(safe-area-inset-bottom)]">
+          {mobileMoreOpen && (
+            <>
+              <button type="button" aria-label="إغلاق قائمة المزيد" className="fixed inset-0 z-[-1] bg-black/10" onClick={() => setMobileMoreOpen(false)} />
+              <div className="absolute bottom-full inset-x-3 mb-2 rounded-2xl border border-[#dce6e0] bg-white p-2 shadow-xl">
+                <div className="grid grid-cols-2 gap-2">
+                  {[
+                    { id: "expenses", label: "المصاريف والسحب", icon: Wallet },
+                    { id: "invoices", label: "الموردون والفواتير", icon: Receipt },
+                    { id: "reports", label: "التقارير المالية", icon: BarChart3 },
+                    { id: "settings", label: "الإعدادات", icon: Settings },
+                  ].map(({id,label,icon:Icon}) => (
+                    <button key={id} type="button" onClick={() => { setActiveTab(id as ActiveTab); setMobileMoreOpen(false); }}
+                      className={`min-h-12 rounded-xl border px-3 py-2 text-xs font-bold flex items-center gap-2 ${activeTab === id ? "border-[#c99b3b] bg-[#143d29] text-white" : "border-[#e2eae5] bg-[#f7faf8] text-[#274636]"}`}>
+                      <Icon className="h-4 w-4 shrink-0" /><span>{label}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </>
+          )}
+          <div className="mx-auto grid max-w-xl grid-cols-4 gap-1 px-2 pt-2 pb-1">
+            {[
+              { id: "pos", label: "البيع", icon: ShoppingCart },
+              { id: "stock", label: "المخزون", icon: Layers },
+              { id: "debts", label: "الديون", icon: Users },
+            ].map(({id,label,icon:Icon}) => {
+              const active = activeTab === id;
+              const showLowBadge = id === "stock" && lowStockItems.length > 0 &&
+                (isOwner || session.cashierPermissions.showLowStockBadge);
+              return (
+                <button key={id} type="button" aria-current={active ? "page" : undefined}
+                  onClick={() => { setActiveTab(id as ActiveTab); setMobileMoreOpen(false); }}
+                  className={`relative min-h-[54px] rounded-xl px-1 py-1 flex flex-col items-center justify-center gap-1 text-[11px] font-extrabold transition ${active ? "bg-[#edf4ef] text-[#143d29]" : "text-[#64776c]"}`}>
+                  <span className="relative"><Icon className="h-5 w-5" />{showLowBadge && <span className="absolute -top-1.5 -left-2 min-w-4 rounded-full bg-amber-500 px-1 text-[9px] leading-4 text-white">{lowStockItems.length}</span>}</span>
+                  <span>{label}</span>
+                </button>
+              );
+            })}
+            <button type="button" aria-expanded={mobileMoreOpen} aria-haspopup="true"
+              onClick={() => setMobileMoreOpen((open) => !open)}
+              className={`min-h-[54px] rounded-xl px-1 py-1 flex flex-col items-center justify-center gap-1 text-[11px] font-extrabold transition ${mobileMoreOpen || ["expenses","invoices","reports","settings"].includes(activeTab) ? "bg-[#edf4ef] text-[#143d29]" : "text-[#64776c]"}`}>
+              <MoreHorizontal className="h-5 w-5" /><span>المزيد</span>
+            </button>
+          </div>
+        </nav>
+
         <main
           className={`flex-1 ${
             session.desktopViewMode ? "max-w-none px-6" : "max-w-6xl"
-          } w-full mx-auto p-4 space-y-4`}
+          } w-full mx-auto p-4 !pb-24 md:!pb-4 space-y-4`}
         >
           {completionBanner && (
             <div
