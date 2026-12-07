@@ -1752,6 +1752,7 @@ describe('معاملات المرحلة 2A', () => {
 
   it('يرفض طريقة رد غير معروفة قبل إنشاء مرتجع البيع أو تعديل المخزون', async () => {
     const { store, product } = await seedStore()
+    await openCash({ storeId: store.id, openingBalance: 1000, idempotencyKey: 'return-invalid-mode-opening' })
     await createPurchase({
       storeId: store.id,
       lines: [{ productId: product.id, quantity: 2, unitCost: 100 }],
@@ -1782,6 +1783,7 @@ describe('معاملات المرحلة 2A', () => {
 
   it('يرفض مرتجع البيع إذا كانت قيمة المخزون الحالية سالبة دون أي تعديل جزئي', async () => {
     const { store, product } = await seedStore()
+    await openCash({ storeId: store.id, openingBalance: 1000, idempotencyKey: 'return-invalid-stock-opening' })
     await createPurchase({
       storeId: store.id,
       lines: [{ productId: product.id, quantity: 2, unitCost: 100 }],
@@ -1815,6 +1817,7 @@ describe('معاملات المرحلة 2A', () => {
 
   it('يحافظ على وحدات الوزن عبر الشراء والمرتجع والبيع ومرتجع البيع', async () => {
     const { store } = await seedStore()
+    await openCash({ storeId: store.id, openingBalance: 5000, idempotencyKey: 'weighted-roundtrip-opening' })
     const weighted: Product = {
       id: 'weighted-roundtrip',
       storeId: store.id,
