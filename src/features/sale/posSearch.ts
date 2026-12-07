@@ -193,3 +193,17 @@ export function calculatePosCheckoutTotals(input: PosCheckoutTotalsInput) {
     profitYer: totalDisplay - totalCostYer,
   }
 }
+
+export interface PosStockAvailability {
+  id: string
+  stockUnits: number
+}
+
+export function findInsufficientStockProduct<T extends PosStockAvailability>(
+  products: readonly T[],
+  requiredStock: ReadonlyMap<string, number>,
+): T | undefined {
+  return products.find(
+    (product) => (requiredStock.get(product.id) ?? 0) > product.stockUnits,
+  )
+}
