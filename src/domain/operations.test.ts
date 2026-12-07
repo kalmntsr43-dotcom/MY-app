@@ -1684,4 +1684,33 @@ describe('معاملات المرحلة 2A', () => {
     expect(sale.lines[0]).toMatchObject({ cost: 0, costKnown: false })
   })
 
+
+  it('يرفض بيع صنف بكمية أو قيمة مخزون غير متسقة دون تعديل السجلات', async () => {
+    const { store, product } = await seedStore()
+    await db.products.put({ ...product, quantity: 0, stockValue: 50 })
+    await expect(createSale({
+      storeId: store.id,
+      lines: [{ productId: product.id, quantity: 1, unitPrice: 100 }],
+      cashPaid: 100,
+      creditPaid: 0,
+      idempotencyKey: 'sale-inconsistent-stock-value',
+    })).rejects.toThrow('بيانات مخزون الصنف غير صالحة للبيع')
+    expect(await db.sales.count()).toBe(0)
+    expect((await db.products.get(product.id))?.stockValue).toBe(50)
+  })
+
+  it('يرفض إدخال شراء فوق رصيد مخزون غير متسق دون تغيير الكمية', async () => {
+    const { store, product } = await seedStore()
+    await db.products.put({ ...product, quantity: -2, stockValue: 100 })
+    await expect(createPurchase({
+      storeId: store.id,
+      lines: [{ productId: product.id, quantity: 1, unitCost: 100, lineTotal: 100 }],
+      cashPaid: 100,
+      creditPaid: 0,
+      idempotencyKey: 'purchase-inconsistent-stock-value',
+    })).rejects.toThrow('رصيد مخزون الصنف غير صالح')
+    expect(await db.purchases.count()).toBe(0)
+    expect((await db.products.get(product.id))?.quantity).toBe(-2)
+  })
+
 })
