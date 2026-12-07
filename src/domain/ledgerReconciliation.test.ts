@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { db } from '../data/db'
 import {
   createPurchase,
+  createPurchaseReturn,
   createSale,
   createSaleReturn,
   openCash,
@@ -58,13 +59,21 @@ describe('تطابق سجل الحركات مع الأرصدة', () => {
       idempotencyKey: 'ledger-opening',
     })
 
-    await createPurchase({
+    const purchase = await createPurchase({
       storeId: store.id,
       lines: [{ productId: product.id, quantity: 5, unitCost: 100, lineTotal: 500 }],
       cashPaid: 500,
       creditPaid: 0,
       dateKey,
       idempotencyKey: 'ledger-purchase',
+    })
+
+    await createPurchaseReturn({
+      storeId: store.id,
+      purchaseId: purchase.id,
+      lines: [{ productId: product.id, quantity: 1 }],
+      dateKey,
+      idempotencyKey: 'ledger-purchase-return',
     })
 
     const sale = await createSale({
@@ -116,16 +125,19 @@ describe('تطابق سجل الحركات مع الأرصدة', () => {
       (sum, movement) => sum + (movement.direction === 'in' ? movement.amount : -movement.amount),
       0,
     )
+    const ledgerStockValue = stockMovements.reduce((sum, movement) => sum + movement.costImpact, 0)
 
     expect(finalProduct?.quantity).toBe(11)
     expect(ledgerStock).toBe(finalProduct?.quantity)
-    expect(cashAccount?.balance).toBe(9_800)
+    expect(finalProduct?.stockValue).toBe(1_100)
+    expect(ledgerStockValue).toBe(finalProduct?.stockValue)
+    expect(cashAccount?.balance).toBe(9_900)
     expect(ledgerCash).toBe(cashAccount?.balance)
     expect(stockMovements.map((movement) => movement.type)).toEqual(
-      expect.arrayContaining(['opening', 'purchase', 'sale', 'damage', 'count']),
+      expect.arrayContaining(['opening', 'purchase', 'purchase_return', 'sale', 'sale_return', 'damage', 'count']),
     )
     expect(cashMovements.map((movement) => movement.type)).toEqual(
-      expect.arrayContaining(['opening', 'purchase', 'sale', 'sale_return']),
+      expect.arrayContaining(['opening', 'purchase', 'purchase_return', 'sale', 'sale_return']),
     )
   })
 })
