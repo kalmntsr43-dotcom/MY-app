@@ -511,11 +511,15 @@ export async function createPayment(input: PaymentInput): Promise<void> {
       .first()
     if (existingOperation) return
 
-    const party = input.partyType === 'customer'
-      ? await db.customers.get(input.partyId)
-      : await db.suppliers.get(input.partyId)
-    if (!party) throw new Error(input.partyType === 'customer' ? 'العميل غير موجود' : 'المورد غير موجود')
-    if (party.storeId !== input.storeId) throw new Error('الحساب لا ينتمي لهذا المحل')
+    if (input.partyType === 'customer') {
+      const customer = await db.customers.get(input.partyId)
+      if (!customer) throw new Error('العميل غير موجود')
+      if (customer.storeId !== input.storeId) throw new Error('الحساب لا ينتمي لهذا المحل')
+    } else {
+      const supplier = await db.suppliers.get(input.partyId)
+      if (!supplier) throw new Error('المورد غير موجود')
+      if (supplier.storeId !== input.storeId) throw new Error('الحساب لا ينتمي لهذا المحل')
+    }
 
     const dateKey = input.dateKey ?? adenDateKey()
     const debts = await db.debts
@@ -543,10 +547,12 @@ export async function createPayment(input: PaymentInput): Promise<void> {
       await db.debts.put(debt)
     }
 
-    party.balance = Math.max(0, party.balance - input.amount)
-    party.updatedAt = new Date().toISOString()
     if (input.partyType === 'customer') {
-      await db.customers.put(party)
+      const customer = await db.customers.get(input.partyId)
+      if (!customer) throw new Error('العميل غير موجود')
+      customer.balance = Math.max(0, customer.balance - input.amount)
+      customer.updatedAt = new Date().toISOString()
+      await db.customers.put(customer)
       cash.balance += input.amount
       await db.cashMovements.put({
         ...base(input.storeId),
@@ -558,7 +564,11 @@ export async function createPayment(input: PaymentInput): Promise<void> {
         description: 'تسديد دين عميل',
       })
     } else {
-      await db.suppliers.put(party)
+      const supplier = await db.suppliers.get(input.partyId)
+      if (!supplier) throw new Error('المورد غير موجود')
+      supplier.balance = Math.max(0, supplier.balance - input.amount)
+      supplier.updatedAt = new Date().toISOString()
+      await db.suppliers.put(supplier)
       cash.balance -= input.amount
       await db.cashMovements.put({
         ...base(input.storeId),
