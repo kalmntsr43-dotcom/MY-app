@@ -58,6 +58,7 @@ import {
   isSafeMoneyAmount,
   voidFinancialRecord,
 } from "./domain/legacyFinancialRecords";
+import { quarantineLegacyCurrencies } from "./domain/legacyCurrencyArchive";
 
 type AuthMode = "trial" | "subscription";
 type AppRole = "cashier" | "owner";
@@ -242,6 +243,7 @@ interface CompletionBanner {
 
 const SESSION_KEY = "daftar_al_mahall_stage1_v5_session";
 const DATA_KEY = "daftar_al_mahall_stage1_v5_data";
+const LEGACY_CURRENCY_ARCHIVE_KEY = "daftar_al_mahall_legacy_currency_archives_v1";
 const THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000;
 const MAX_TOP_SELLING = 10;
 const DEFAULT_WALLETS = ["نقد كاش", "جيب", "جوالي"];
@@ -1350,6 +1352,26 @@ export function DaftarAlMahallMobile() {
 
   const handleExportBackupJson = () => {
     try {
+      const activeData = {
+        products,
+        customers,
+        supplierBills,
+        expenses,
+        invoices,
+        wallets,
+        debtCollectionsYer,
+        debtCollectionsSar,
+        internalTransfers,
+        sarToYerRate,
+      };
+      const quarantined = quarantineLegacyCurrencies(activeData);
+      const savedArchives = JSON.parse(
+        localStorage.getItem(LEGACY_CURRENCY_ARCHIVE_KEY) || "[]"
+      ) as unknown[];
+      const legacyCurrencyArchives = [
+        ...savedArchives,
+        ...(quarantined.hasLegacyCurrencyData ? [quarantined.archive] : []),
+      ];
       const bundle = {
         app: "daftar-al-mahall",
         schemaVersion: 1,
@@ -1361,18 +1383,8 @@ export function DaftarAlMahallMobile() {
           activity: session.activity,
           closeTime: session.closeTime,
         },
-        data: {
-          products,
-          customers,
-          supplierBills,
-          expenses,
-          invoices,
-          wallets,
-          debtCollectionsYer,
-          debtCollectionsSar,
-          internalTransfers,
-          sarToYerRate,
-        },
+        data: quarantined.data,
+        legacyCurrencyArchives,
       };
       const jsonStr = JSON.stringify(bundle, null, 2);
       const fileBlob = new Blob([jsonStr], { type: "application/json;charset=utf-8" });
@@ -1417,7 +1429,21 @@ export function DaftarAlMahallMobile() {
         setSettingsNotice("إصدار ملف النسخة غير مدعوم في هذا الإصدار من التطبيق.");
         return;
       }
-      const payload = parsed.data ?? (parsed as Partial<PersistedStoreData>);
+      const rawPayload = parsed.data ?? (parsed as Partial<PersistedStoreData>);
+      const quarantined = quarantineLegacyCurrencies(rawPayload);
+      const payload = quarantined.data as Partial<PersistedStoreData>;
+      const incomingArchives = Array.isArray((parsed as { legacyCurrencyArchives?: unknown }).legacyCurrencyArchives)
+        ? (parsed as { legacyCurrencyArchives: unknown[] }).legacyCurrencyArchives
+        : [];
+      const savedArchives = JSON.parse(
+        localStorage.getItem(LEGACY_CURRENCY_ARCHIVE_KEY) || "[]"
+      ) as unknown[];
+      const nextArchives = [
+        ...savedArchives,
+        ...incomingArchives,
+        ...(quarantined.hasLegacyCurrencyData ? [quarantined.archive] : []),
+      ];
+      localStorage.setItem(LEGACY_CURRENCY_ARCHIVE_KEY, JSON.stringify(nextArchives));
       const isRecordArray = (value: unknown): value is Array<Record<string, unknown>> =>
         Array.isArray(value) && value.every((item) =>
           item !== null && typeof item === "object" && !Array.isArray(item)
@@ -1435,7 +1461,6 @@ export function DaftarAlMahallMobile() {
         [payload.supplierBills, "فواتير الموردين"],
         [payload.expenses, "المصروفات"],
         [payload.invoices, "الفواتير"],
-        [payload.internalTransfers, "التحويلات الداخلية"],
       ];
       const invalidArray = optionalArrays.find(([value]) => value !== undefined && !isRecordArray(value));
       if (invalidArray) {
@@ -1448,7 +1473,6 @@ export function DaftarAlMahallMobile() {
       }
       for (const [value, label] of [
         [payload.debtCollectionsYer, "تحصيلات الريال اليمني"],
-        [payload.debtCollectionsSar, "تحصيلات الريال السعودي"],
       ] as const) {
         if (value !== undefined && (typeof value !== "number" || !Number.isFinite(value) || value < 0)) {
           setSettingsNotice(`قيمة ${label} غير صالحة. لم يتم تغيير البيانات.`);
@@ -1472,16 +1496,16 @@ export function DaftarAlMahallMobile() {
         setWallets(payload.wallets);
       if (typeof payload.debtCollectionsYer === "number")
         setDebtCollectionsYer(payload.debtCollectionsYer);
-      if (typeof payload.debtCollectionsSar === "number")
-        setDebtCollectionsSar(payload.debtCollectionsSar);
-      if (Array.isArray(payload.internalTransfers))
-        setInternalTransfers(payload.internalTransfers as InternalTransferEntry[]);
-      if (typeof payload.sarToYerRate === "number") {
-        setSarToYerRate(payload.sarToYerRate);
-        setTransferRate(payload.sarToYerRate);
-      }
+      setDebtCollectionsSar(0);
+      setInternalTransfers([]);
+      setSarToYerRate(DEFAULT_SAR_TO_YER_RATE);
+      setTransferRate(DEFAULT_SAR_TO_YER_RATE);
 
-      setSettingsNotice("تم استيراد البيانات بعد التحقق من بنية النسخة. راجع الأصناف والعملاء والفواتير للتأكد من سلامتها.");
+      setSettingsNotice(
+        quarantined.hasLegacyCurrencyData || incomingArchives.length > 0
+          ? "تم استيراد بيانات المحل. حُفظت سجلات العملات القديمة في أرشيف منفصل ولم تُضف إلى أرصدة الريال اليمني."
+          : "تم استيراد البيانات بعد التحقق من بنيتها. راجع الأصناف والعملاء والفواتير للتأكد من سلامتها."
+      );
       showCompletionSignal("تم استيراد البيانات", "تم تحديث سجلات المحل");
     } catch {
       setSettingsNotice("تعذر قراءة JSON؛ تأكد من صحة النص المنسوخ. لم يتم تغيير بيانات المحل.");
