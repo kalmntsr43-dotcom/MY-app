@@ -397,7 +397,8 @@ export async function createPurchase(input: PurchaseInput): Promise<Purchase> {
       if (!sameLines ||
           existing.supplierId !== input.supplierId ||
           existing.cashPaid !== input.cashPaid ||
-          existing.creditPaid !== input.creditPaid) {
+          existing.creditPaid !== input.creditPaid ||
+          (input.dateKey !== undefined && existing.dateKey !== input.dateKey)) {
         throw new Error('مفتاح الشراء مستخدم لطلب مختلف؛ أنشئ مفتاحاً جديداً')
       }
       return existing
