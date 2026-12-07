@@ -36,8 +36,8 @@ The active shop interface is `src/DaftarAlMahallMobile.tsx`. The separate `src/f
 
 ## Verification
 
-- GitHub Actions quality run 406 passed on the cart-isolation test commit: 17 test files and 108 tests passed; TypeScript and production Vite build passed.
-- Earlier quality runs 391–405 included the related active cashier changes; the initial wallet-isolation attempts exposed and corrected a test expectation before run 406 passed.
+- GitHub Actions quality run 423 passed after continuous camera-scanner and checkout-total work: 17 test files and 118 tests passed; TypeScript and the production Vite build passed.
+- The follow-up checkout guard adds direct tests for discount clamping, partial payment, default cash settlement, duplicate camera-frame suppression/re-arming, and insufficient stock. A new run is required for the latest stock-guard extraction.
 
 ## Verification still required
 
