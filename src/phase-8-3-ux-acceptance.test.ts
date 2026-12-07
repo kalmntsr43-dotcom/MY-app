@@ -36,7 +36,7 @@ describe('phase 8.3 active application UX acceptance', () => {
   })
 
   it('provides a direct sale path and a persistent product search field', () => {
-    expect(sale).toContain('بحث باسم المنتج أو الباركود')
+    expect(sale).toContain('بحث عن منتج أو باركود')
     expect(sale).toContain('<BarcodeScanner')
     expect(workspace).toContain("{ to: '/pos', label: 'البيع السريع'")
   })
