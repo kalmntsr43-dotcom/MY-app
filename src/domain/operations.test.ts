@@ -579,4 +579,30 @@ describe('معاملات المرحلة 2A', () => {
     expect(await db.purchases.count()).toBe(0)
   })
 
+
+  it('يمنع إعادة تعيين رصيد الصندوق الافتتاحي بمفتاح جديد', async () => {
+    const { store } = await seedStore()
+    await openCash({
+      storeId: store.id,
+      openingBalance: 750,
+      idempotencyKey: 'cash-opening-once',
+    })
+
+    await expect(openCash({
+      storeId: store.id,
+      openingBalance: 5000,
+      idempotencyKey: 'cash-opening-again',
+    })).rejects.toThrow('تم تسجيل حركة في الصندوق مسبقاً')
+
+    await expect(openCash({
+      storeId: store.id,
+      openingBalance: -1,
+      idempotencyKey: 'cash-opening-negative',
+    })).rejects.toThrow('الرصيد الافتتاحي يجب أن يكون عدداً صحيحاً غير سالب')
+
+    const cash = await db.cashAccounts.where('storeId').equals(store.id).first()
+    expect(cash?.balance).toBe(750)
+    expect(await db.cashMovements.where('storeId').equals(store.id).count()).toBe(1)
+  })
+
 })
