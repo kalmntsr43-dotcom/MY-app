@@ -2898,8 +2898,8 @@ export function DaftarAlMahallMobile() {
                       <Usb className="w-3.5 h-3.5 text-[#b7892b]" />
                       <span>
                         {scannerModeEnabled
-                          ? "قارئ USB / Bluetooth: جاهز"
-                          : "قارئ USB / Bluetooth: متوقف"}
+                          ? "قارئ USB / Bluetooth: مفعّل"
+                          : "قارئ USB / Bluetooth: معطّل"}
                       </span>
                     </button>
 
@@ -2918,6 +2918,10 @@ export function DaftarAlMahallMobile() {
                     </button>
                   </div>
                 </div>
+
+                <p className="text-[11px] leading-5 text-[#52695d]">
+                  القارئ السلكي أو Bluetooth يعمل عند توصيله أو إقرانه بوضع لوحة المفاتيح (HID)، مع ضبطه لإرسال Enter بعد قراءة الباركود.
+                </p>
 
                 <form onSubmit={handleBarcodeScan} className="flex gap-2">
                   <div className="relative flex-1">
