@@ -2424,7 +2424,7 @@ export function DaftarAlMahallMobile() {
             className={`${currentTheme.primaryBg} text-[#fdfaf0] px-6 py-6 border-b border-[#c99b3b]/60`}
           >
             <div className="flex items-center justify-between gap-3">
-              <div className="flex items-center gap-3">
+              <div className="min-w-0 flex items-center gap-3">
                 <div
                   className={`w-12 h-12 rounded-2xl ${currentTheme.badgeBg} border border-[#c99b3b]/70 flex items-center justify-center ${currentTheme.accentText}`}
                 >
@@ -2647,9 +2647,7 @@ export function DaftarAlMahallMobile() {
     >
       <div
         className={
-          session.desktopViewMode
-            ? "min-w-[980px] flex-1 flex flex-col"
-            : "flex-1 flex flex-col"
+          "w-full min-w-0 flex-1 flex flex-col"
         }
       >
         <div
@@ -2657,20 +2655,20 @@ export function DaftarAlMahallMobile() {
         />
 
         <header
-          className={`${currentTheme.primaryBg} text-[#fdfaf0] border-b border-[#c99b3b]/60 px-4 py-3 shadow-sm`}
+          className={`${currentTheme.primaryBg} text-[#fdfaf0] border-b border-[#c99b3b]/60 px-3 sm:px-4 py-3 shadow-sm`}
         >
-          <div className="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-3">
+          <div className="max-w-6xl mx-auto w-full flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="flex items-center gap-3">
               <div
                 className={`w-10 h-10 rounded-xl ${currentTheme.badgeBg} border border-[#c99b3b]/60 flex items-center justify-center ${currentTheme.accentText}`}
               >
                 <Store className="w-5 h-5" />
               </div>
-              <div>
-                <h1 className="font-bold text-base sm:text-lg leading-tight">
+              <div className="min-w-0 flex-1">
+                <h1 className="font-bold text-base sm:text-lg leading-tight truncate">
                   {session.storeName}
                 </h1>
-                <p className="text-xs text-[#d6e5dc] flex flex-wrap items-center gap-1.5 mt-0.5">
+                <p className="text-[11px] sm:text-xs text-[#d6e5dc] flex flex-wrap items-center gap-x-1.5 gap-y-1 mt-1 leading-relaxed">
                   <MapPin
                     className={`w-3.5 h-3.5 ${currentTheme.accentText}`}
                   />
@@ -2689,16 +2687,17 @@ export function DaftarAlMahallMobile() {
               </div>
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="w-full sm:w-auto grid grid-cols-3 sm:flex items-stretch gap-2">
               <button
                 type="button"
+                aria-label={session.desktopViewMode ? "العودة إلى عرض الهاتف" : "تفعيل عرض الكمبيوتر"}
                 onClick={() =>
                   setSession((prev) => ({
                     ...prev,
                     desktopViewMode: !prev.desktopViewMode,
                   }))
                 }
-                className={`px-3 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 border transition ${
+                className={`min-h-11 min-w-0 justify-center px-2 sm:px-3 py-2 rounded-xl text-[11px] sm:text-xs font-bold flex items-center gap-1.5 border transition ${
                   session.desktopViewMode
                     ? "bg-[#fef08a] text-[#132a1e] border-[#eab308]"
                     : `${currentTheme.badgeBg} text-[#fdfaf0] border-[#c99b3b]/40 hover:opacity-90`
@@ -2708,22 +2707,23 @@ export function DaftarAlMahallMobile() {
                 {session.desktopViewMode ? (
                   <>
                     <Smartphone className="w-4 h-4" />
-                    <span>عرض هاتف</span>
+                    <span className="hidden sm:inline">عرض هاتف</span>
                   </>
                 ) : (
                   <>
                     <Monitor
                       className={`w-4 h-4 ${currentTheme.accentText}`}
                     />
-                    <span>عرض كمبيوتر</span>
+                    <span className="hidden sm:inline">عرض كمبيوتر</span>
                   </>
                 )}
               </button>
 
               <button
                 type="button"
+                aria-label={isOwner ? "قفل وضع المالك" : "فتح وضع المالك"}
                 onClick={handleRoleToggle}
-                className={`px-3 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 border transition ${
+                className={`min-h-11 min-w-0 justify-center px-2 sm:px-3 py-2 rounded-xl text-[11px] sm:text-xs font-bold flex items-center gap-1.5 border transition ${
                   isOwner
                     ? "bg-[#eab308] text-[#132a1e] border-[#fef08a]"
                     : `${currentTheme.badgeBg} text-[#fdfaf0] border-[#c99b3b]/50 hover:opacity-90`
@@ -2732,18 +2732,19 @@ export function DaftarAlMahallMobile() {
                 {isOwner ? (
                   <>
                     <Unlock className="w-4 h-4" />
-                    <span>وضع المالك (قفل)</span>
+                    <span className="hidden sm:inline">وضع المالك (قفل)</span>
                   </>
                 ) : (
                   <>
                     <Lock className={`w-4 h-4 ${currentTheme.accentText}`} />
-                    <span>كاشير — فتح المالك</span>
+                    <span className="hidden sm:inline">كاشير — فتح المالك</span>
                   </>
                 )}
               </button>
 
               <button
                 type="button"
+                aria-label="تسجيل الخروج"
                 onClick={() =>
                   setSession((prev) => ({
                     ...prev,
@@ -2751,10 +2752,10 @@ export function DaftarAlMahallMobile() {
                     role: "cashier",
                   }))
                 }
-                className="px-3 py-2 rounded-xl text-xs font-semibold bg-black/25 text-[#f3e8c8] border border-[#c99b3b]/30 hover:bg-black/35 flex items-center gap-1"
+                className="min-h-11 min-w-0 justify-center px-2 sm:px-3 py-2 rounded-xl text-[11px] sm:text-xs font-semibold bg-black/25 text-[#f3e8c8] border border-[#c99b3b]/30 hover:bg-black/35 flex items-center gap-1"
               >
                 <LogOut className="w-4 h-4" />
-                <span>خروج</span>
+                <span className="hidden sm:inline">خروج</span>
               </button>
             </div>
           </div>
@@ -2789,8 +2790,8 @@ export function DaftarAlMahallMobile() {
         <nav aria-label="التنقل الرئيسي" className="md:hidden fixed inset-x-0 bottom-0 z-40 border-t border-[#dce6e0] bg-white/95 backdrop-blur-md shadow-[0_-8px_24px_rgba(19,42,30,0.08)] pb-[env(safe-area-inset-bottom)]">
           {mobileMoreOpen && (
             <>
-              <button type="button" aria-label="إغلاق قائمة المزيد" className="fixed inset-0 z-[-1] bg-black/10" onClick={() => setMobileMoreOpen(false)} />
-              <div className="absolute bottom-full inset-x-3 mb-2 rounded-2xl border border-[#dce6e0] bg-white p-2 shadow-xl">
+              <button type="button" aria-label="إغلاق قائمة المزيد" className="fixed inset-0 z-40 bg-black/20" onClick={() => setMobileMoreOpen(false)} />
+              <div className="absolute z-50 bottom-full inset-x-3 mb-2 rounded-2xl border border-[#dce6e0] bg-white p-2 shadow-xl">
                 <div className="grid grid-cols-2 gap-2">
                   {[
                     { id: "expenses", label: "المصاريف والسحب", icon: Wallet },
@@ -3071,7 +3072,7 @@ export function DaftarAlMahallMobile() {
 
               <div
                 className={`grid grid-cols-1 ${
-                  session.desktopViewMode ? "grid-cols-3" : "lg:grid-cols-3"
+                  "md:grid-cols-3"
                 } gap-4 items-start`}
               >
                 <div className="bg-white rounded-2xl border border-[#dce6e0] p-4 shadow-sm space-y-3">
@@ -3456,7 +3457,7 @@ export function DaftarAlMahallMobile() {
 
                 <div
                   className={`${
-                    session.desktopViewMode ? "col-span-2" : "lg:col-span-2"
+                    "md:col-span-2"
                   } bg-white rounded-2xl border border-[#dce6e0] p-4 shadow-sm space-y-3`}
                 >
                   <div className="flex items-center justify-between">
@@ -3471,7 +3472,7 @@ export function DaftarAlMahallMobile() {
                   <div
                     className={
                       session.desktopViewMode
-                        ? "grid grid-cols-2 gap-3"
+                        ? "grid grid-cols-1 sm:grid-cols-2 gap-3"
                         : "divide-y divide-[#eef3f0]"
                     }
                   >
