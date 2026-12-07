@@ -231,7 +231,7 @@ export function PurchasesScreen({ store }: Props) {
         </div>
         <div className="rounded-2xl border border-emerald-100 bg-emerald-50 px-4 py-3 text-left">
           <p className="text-xs text-emerald-800">إجمالي الفاتورة الحالية</p>
-          <p className="mt-1 text-xl font-black tabular-nums text-emerald-950">{draftTotal.toLocaleString('en-US')} <span className="text-xs">ر.ي</span></p>
+          <p className="mt-1 text-xl font-black tabular-nums text-emerald-950">{formatMoney(draftTotal)}</p>
         </div>
       </div>
 
