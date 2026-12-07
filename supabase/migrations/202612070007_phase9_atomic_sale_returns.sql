@@ -47,7 +47,7 @@ begin
     raise exception 'sale_return_role_not_allowed';
   end if;
   if p_date_key is null or p_sale_id is null
-     or p_refund_mode <> 'cash'
+     or p_refund_mode is distinct from 'cash'
      or length(trim(coalesce(p_idempotency_key,''))) < 8
      or length(p_idempotency_key) > 160
      or length(coalesce(p_reason,'')) > 500 then
