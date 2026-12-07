@@ -252,6 +252,68 @@ describe('معاملات المرحلة 2A', () => {
     await expect(cancelSale(store.id, sale.id, 'cancel-with-return')).rejects.toThrow('لا يمكن إلغاء فاتورة لها مرتجعات')
   })
 
+  it('يرفض رد المرتجع كرصيد عندما لا يغطي دين العميل كامل القيمة', async () => {
+    const { store, product, customer } = await seedStore()
+    await createPurchase({
+      storeId: store.id,
+      lines: [{ productId: product.id, quantity: 5, unitCost: 100, lineTotal: 500 }],
+      cashPaid: 0,
+      creditPaid: 500,
+      supplierId: 'supplier-1',
+      idempotencyKey: 'return-credit-stock',
+    })
+    const sale = await createSale({
+      storeId: store.id,
+      customerId: customer.id,
+      lines: [{ productId: product.id, quantity: 1, unitPrice: 150 }],
+      cashPaid: 100,
+      creditPaid: 50,
+      idempotencyKey: 'return-credit-mixed-sale',
+    })
+
+    await expect(createSaleReturn({
+      storeId: store.id,
+      saleId: sale.id,
+      lines: [{ productId: product.id, quantity: 1 }],
+      refundMode: 'credit',
+      idempotencyKey: 'return-credit-too-large',
+    })).rejects.toThrow('لا يمكن رد كامل المبلغ كرصيد')
+
+    expect((await db.products.get(product.id))?.quantity).toBe(4)
+    expect((await db.customers.get(customer.id))?.balance).toBe(50)
+    expect(await db.saleReturns.count()).toBe(0)
+  })
+
+  it('يرفض رد مبلغ كرصيد لعملية بيع نقدية غير مرتبطة بعميل', async () => {
+    const { store, product } = await seedStore()
+    await createPurchase({
+      storeId: store.id,
+      lines: [{ productId: product.id, quantity: 2, unitCost: 100, lineTotal: 200 }],
+      cashPaid: 0,
+      creditPaid: 200,
+      supplierId: 'supplier-1',
+      idempotencyKey: 'return-credit-no-customer-stock',
+    })
+    const sale = await createSale({
+      storeId: store.id,
+      lines: [{ productId: product.id, quantity: 1, unitPrice: 150 }],
+      cashPaid: 150,
+      creditPaid: 0,
+      idempotencyKey: 'return-credit-no-customer-sale',
+    })
+
+    await expect(createSaleReturn({
+      storeId: store.id,
+      saleId: sale.id,
+      lines: [{ productId: product.id, quantity: 1 }],
+      refundMode: 'credit',
+      idempotencyKey: 'return-credit-no-customer',
+    })).rejects.toThrow('لا يمكن رد المبلغ كرصيد دون ربط الفاتورة بعميل')
+
+    expect((await db.products.get(product.id))?.quantity).toBe(1)
+    expect(await db.saleReturns.count()).toBe(0)
+  })
+
   it('يرفض تحصيل مبلغ أكبر من الدين دون تغيير الأرصدة', async () => {
     const { store, customer } = await seedStore()
     await openCash({ storeId: store.id, openingBalance: 100, idempotencyKey: 'payment-opening' })
