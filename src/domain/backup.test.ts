@@ -9,6 +9,26 @@ beforeEach(async () => {
 })
 
 describe('النسخ الاحتياطي', () => {
+  it('يرفض السجلات المشوهة قبل مسح البيانات الحالية', async () => {
+    const timestamp = new Date().toISOString()
+    await db.stores.put({
+      id: 'keep-store', storeId: 'keep-store', createdAt: timestamp, updatedAt: timestamp,
+      name: 'بيانات قائمة', activity: 'grocery', role: 'owner', preventNegativeStock: true,
+    })
+    const backup = await createBackup()
+    const malformed = {
+      ...backup,
+      tables: {
+        ...backup.tables,
+        stores: [{ id: '', storeId: 'store-2' }],
+      },
+    }
+    expect(validateBackup(malformed).valid).toBe(false)
+    await expect(importBackup(malformed as typeof backup)).rejects.toThrow()
+    expect(await db.stores.count()).toBe(1)
+    expect(await db.stores.get('keep-store')).toBeDefined()
+  })
+
   it('يصدر وينفذ النسخة ويرفض ملفات التطبيق الأخرى', async () => {
     const timestamp = new Date().toISOString()
     await db.stores.put({
