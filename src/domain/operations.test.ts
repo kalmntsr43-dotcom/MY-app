@@ -562,6 +562,54 @@ describe('معاملات المرحلة 2A', () => {
   })
 
 
+  it('يرفض تسجيل تلف يتجاوز المخزون عندما يكون منع المخزون السالب مفعلاً', async () => {
+    const { store, product } = await seedStore()
+    await createPurchase({
+      storeId: store.id,
+      lines: [{ productId: product.id, quantity: 5, unitCost: 100, lineTotal: 500 }],
+      cashPaid: 0,
+      creditPaid: 500,
+      supplierId: 'supplier-1',
+      idempotencyKey: 'damage-stock-purchase',
+    })
+
+    await expect(recordDamage({
+      storeId: store.id,
+      productId: product.id,
+      quantity: 6,
+      idempotencyKey: 'damage-over-stock',
+    })).rejects.toThrow('كمية التلف تتجاوز المخزون المتاح')
+
+    expect((await db.products.get(product.id))?.quantity).toBe(5)
+    expect(await db.damages.count()).toBe(0)
+    expect(await db.stockMovements.where('type').equals('damage').count()).toBe(0)
+  })
+
+  it('يسجل تكلفة التلف على المخزون المتاح ثم تكلفة آخر شراء للكمية الزائدة عند السماح بالسالب', async () => {
+    const { store, product } = await seedStore()
+    await createPurchase({
+      storeId: store.id,
+      lines: [{ productId: product.id, quantity: 5, unitCost: 100, lineTotal: 500 }],
+      cashPaid: 0,
+      creditPaid: 500,
+      supplierId: 'supplier-1',
+      idempotencyKey: 'damage-negative-stock-purchase',
+    })
+    await db.stores.put({ ...store, preventNegativeStock: false })
+
+    const damage = await recordDamage({
+      storeId: store.id,
+      productId: product.id,
+      quantity: 7,
+      idempotencyKey: 'damage-negative-stock',
+    })
+
+    expect(damage.cost).toBe(700)
+    expect((await db.products.get(product.id))?.quantity).toBe(-2)
+    expect((await db.products.get(product.id))?.stockValue).toBe(0)
+  })
+
+
   it('يرفض ربط فاتورة شراء بمورد تابع لمحل آخر قبل تعديل المخزون', async () => {
     const { store, product, supplier } = await seedStore()
     await db.suppliers.put({ ...supplier, id: 'foreign-supplier', storeId: 'another-store' })
