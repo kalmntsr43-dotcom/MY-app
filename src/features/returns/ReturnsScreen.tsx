@@ -25,6 +25,7 @@ export function ReturnsScreen({ store }: Props) {
   const [reason, setReason] = useState('')
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
+  const [savingAction, setSavingAction] = useState<'sale-return' | 'purchase-return' | 'sale-cancel' | 'purchase-cancel' | null>(null)
   const [audits, setAudits] = useState<AuditRecord[]>([])
 
   async function reload() {
@@ -44,6 +45,8 @@ export function ReturnsScreen({ store }: Props) {
   async function saleReturn() {
     setError('')
     setSuccess('')
+    if (savingAction) return
+    setSavingAction('sale-return')
     try {
       if (!saleId || !saleProductId) throw new Error('اختر فاتورة البيع والصنف المرتجع')
       await createSaleReturn({
@@ -57,12 +60,16 @@ export function ReturnsScreen({ store }: Props) {
       await reload()
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'تعذر مرتجع البيع')
+    } finally {
+      setSavingAction(null)
     }
   }
 
   async function purchaseReturn() {
     setError('')
     setSuccess('')
+    if (savingAction) return
+    setSavingAction('purchase-return')
     try {
       if (!purchaseId || !purchaseProductId) throw new Error('اختر فاتورة الشراء والصنف المرتجع')
       await createPurchaseReturn({
@@ -75,12 +82,18 @@ export function ReturnsScreen({ store }: Props) {
       await reload()
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'تعذر مرتجع الشراء')
+    } finally {
+      setSavingAction(null)
     }
   }
 
   async function cancelSelectedSale() {
     setError('')
     setSuccess('')
+    if (savingAction) return
+    if (!saleId) { setError('اختر فاتورة البيع'); return }
+    if (!window.confirm('سيتم إنشاء قيد عكسي لإلغاء فاتورة البيع. هل تريد المتابعة؟')) return
+    setSavingAction('sale-cancel')
     try {
       if (!saleId) throw new Error('اختر فاتورة البيع')
       await cancelSale(store.id, saleId, crypto.randomUUID(), reason)
@@ -88,12 +101,18 @@ export function ReturnsScreen({ store }: Props) {
       await reload()
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'تعذر إلغاء فاتورة البيع')
+    } finally {
+      setSavingAction(null)
     }
   }
 
   async function cancelSelectedPurchase() {
     setError('')
     setSuccess('')
+    if (savingAction) return
+    if (!purchaseId) { setError('اختر فاتورة الشراء'); return }
+    if (!window.confirm('سيتم إنشاء قيد عكسي لإلغاء فاتورة الشراء. هل تريد المتابعة؟')) return
+    setSavingAction('purchase-cancel')
     try {
       if (!purchaseId) throw new Error('اختر فاتورة الشراء')
       await cancelPurchase(store.id, purchaseId, crypto.randomUUID(), reason)
@@ -101,6 +120,8 @@ export function ReturnsScreen({ store }: Props) {
       await reload()
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'تعذر إلغاء فاتورة الشراء')
+    } finally {
+      setSavingAction(null)
     }
   }
 
@@ -135,19 +156,19 @@ export function ReturnsScreen({ store }: Props) {
             <option value="cash">رد نقدي بعد خصم الدين</option>
             <option value="credit">رصيد للعميل</option>
           </select>
-          <button type="button" className="min-h-11 rounded-xl border border-emerald-300 px-4" onClick={saleReturn}>مرتجع بيع</button>
-          <button type="button" className="min-h-11 rounded-xl border border-emerald-300 px-4" onClick={purchaseReturn}>مرتجع شراء</button>
+          <button type="button" className="min-h-11 rounded-xl border border-emerald-300 px-4" disabled={savingAction !== null} onClick={saleReturn}>{savingAction === 'sale-return' ? 'جارٍ التنفيذ...' : 'مرتجع بيع'}</button>
+          <button type="button" className="min-h-11 rounded-xl border border-emerald-300 px-4" disabled={savingAction !== null} onClick={purchaseReturn}>{savingAction === 'purchase-return' ? 'جارٍ التنفيذ...' : 'مرتجع شراء'}</button>
         </div>
 
         <div className="mt-5 border-t pt-4">
           <input className="min-h-11 w-full rounded-xl border px-3" placeholder="سبب الإلغاء" value={reason} onChange={(event) => setReason(event.target.value)} />
           <div className="mt-3 flex gap-2">
-            <button type="button" className="min-h-11 rounded-xl border border-red-300 px-4 text-red-700" onClick={cancelSelectedSale}>إلغاء فاتورة بيع</button>
-            <button type="button" className="min-h-11 rounded-xl border border-red-300 px-4 text-red-700" onClick={cancelSelectedPurchase}>إلغاء فاتورة شراء</button>
+            <button type="button" className="min-h-11 rounded-xl border border-red-300 px-4 text-red-700" disabled={savingAction !== null} onClick={cancelSelectedSale}>{savingAction === 'sale-cancel' ? 'جارٍ الإلغاء...' : 'إلغاء فاتورة بيع'}</button>
+            <button type="button" className="min-h-11 rounded-xl border border-red-300 px-4 text-red-700" disabled={savingAction !== null} onClick={cancelSelectedPurchase}>{savingAction === 'purchase-cancel' ? 'جارٍ الإلغاء...' : 'إلغاء فاتورة شراء'}</button>
           </div>
         </div>
         {error && <p className="mt-4 rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">{error}</p>}
-        {success && <p className="mt-4 rounded-xl bg-emerald-50 px-3 py-2 text-sm text-emerald-800">{success}</p>}
+        {success && <p className="mt-4 rounded-xl bg-emerald-50 px-3 py-2 text-sm text-emerald-800" role="status">{success}</p>}
       </section>
 
       <section className="mt-5 rounded-3xl border border-slate-200 p-5">
