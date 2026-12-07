@@ -251,4 +251,67 @@ describe('معاملات المرحلة 2A', () => {
     })
     await expect(cancelSale(store.id, sale.id, 'cancel-with-return')).rejects.toThrow('لا يمكن إلغاء فاتورة لها مرتجعات')
   })
+
+  it('يرفض تحصيل مبلغ أكبر من الدين دون تغيير الأرصدة', async () => {
+    const { store, customer } = await seedStore()
+    await openCash({ storeId: store.id, openingBalance: 100, idempotencyKey: 'payment-opening' })
+    await createSale({
+      storeId: store.id,
+      customerId: customer.id,
+      lines: [{ productId: 'product-1', quantity: 1, unitPrice: 150 }],
+      cashPaid: 0,
+      creditPaid: 150,
+      idempotencyKey: 'payment-credit-sale',
+    })
+
+    await expect(createPayment({
+      storeId: store.id,
+      partyType: 'customer',
+      partyId: customer.id,
+      amount: 200,
+      idempotencyKey: 'payment-overpay',
+    })).rejects.toThrow('مبلغ التسديد أكبر من إجمالي الدين المستحق')
+
+    const unchangedCustomer = await db.customers.get(customer.id)
+    const unchangedDebt = await db.debts.where('partyId').equals(customer.id).first()
+    const unchangedCash = await db.cashAccounts.where('storeId').equals(store.id).first()
+    expect(unchangedCustomer?.balance).toBe(150)
+    expect(unchangedDebt?.remainingAmount).toBe(150)
+    expect(unchangedCash?.balance).toBe(100)
+    expect(await db.cashMovements.where('type').equals('customer_payment').count()).toBe(0)
+  })
+
+  it('يرفض تسديد حساب تابع لمحل آخر', async () => {
+    const { store } = await seedStore()
+    const foreignStore: Store = {
+      id: 'store-foreign',
+      storeId: 'store-foreign',
+      createdAt: now,
+      updatedAt: now,
+      name: 'محل آخر',
+      activity: 'grocery',
+      role: 'owner',
+      preventNegativeStock: true,
+    }
+    await db.stores.put(foreignStore)
+    const foreignCustomer: Customer = {
+      id: 'customer-foreign',
+      storeId: foreignStore.id,
+      createdAt: now,
+      updatedAt: now,
+      name: 'عميل آخر',
+      creditLimit: 500,
+      balance: 100,
+    }
+    await db.customers.put(foreignCustomer)
+
+    await expect(createPayment({
+      storeId: store.id,
+      partyType: 'customer',
+      partyId: foreignCustomer.id,
+      amount: 50,
+      idempotencyKey: 'payment-cross-store',
+    })).rejects.toThrow('الحساب لا ينتمي لهذا المحل')
+  })
+
 })
