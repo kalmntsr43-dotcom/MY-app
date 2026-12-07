@@ -976,7 +976,7 @@ export function DaftarAlMahallMobile() {
     try {
       localStorage.setItem(SESSION_KEY, JSON.stringify(session));
     } catch {
-      // تجاهل خطأ التخزين
+      setSettingsNotice("تعذر حفظ إعدادات الجلسة على هذا الجهاز. لا تغلق التطبيق قبل تصدير نسخة احتياطية.");
     }
   }, [session]);
 
@@ -996,7 +996,7 @@ export function DaftarAlMahallMobile() {
       };
       localStorage.setItem(DATA_KEY, JSON.stringify(payload));
     } catch {
-      // تجاهل خطأ التخزين
+      setSettingsNotice("تعذر حفظ بيانات المحل على هذا الجهاز، وقد تكون مساحة التخزين ممتلئة. صدّر نسخة احتياطية فوراً.");
     }
   }, [
     products,
@@ -1342,37 +1342,52 @@ export function DaftarAlMahallMobile() {
   };
 
   const handleExportBackupJson = () => {
-    const bundle = {
-      exportedAt: new Date().toISOString(),
-      store: {
-        storeName: session.storeName,
-        governorate: session.governorate,
-        district: session.district,
-        activity: session.activity,
-        closeTime: session.closeTime,
-      },
-      data: {
-        products,
-        customers,
-        supplierBills,
-        expenses,
-        invoices,
-        wallets,
-        debtCollectionsYer,
-        debtCollectionsSar,
-        internalTransfers,
-        sarToYerRate,
-      },
-    };
-    const jsonStr = JSON.stringify(bundle, null, 2);
-    setBackupImportText(jsonStr);
-    if (navigator.clipboard?.writeText) {
-      navigator.clipboard.writeText(jsonStr).catch(() => {});
+    try {
+      const bundle = {
+        app: "daftar-al-mahall",
+        schemaVersion: 1,
+        exportedAt: new Date().toISOString(),
+        store: {
+          storeName: session.storeName,
+          governorate: session.governorate,
+          district: session.district,
+          activity: session.activity,
+          closeTime: session.closeTime,
+        },
+        data: {
+          products,
+          customers,
+          supplierBills,
+          expenses,
+          invoices,
+          wallets,
+          debtCollectionsYer,
+          debtCollectionsSar,
+          internalTransfers,
+          sarToYerRate,
+        },
+      };
+      const jsonStr = JSON.stringify(bundle, null, 2);
+      const fileBlob = new Blob([jsonStr], { type: "application/json;charset=utf-8" });
+      const fileUrl = URL.createObjectURL(fileBlob);
+      const link = document.createElement("a");
+      const dateStamp = new Date().toISOString().replace(/[:.]/g, "-");
+      link.href = fileUrl;
+      link.download = `daftar-al-mahall-backup-${dateStamp}.json`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(fileUrl), 1000);
+
+      setBackupImportText(jsonStr);
+      if (navigator.clipboard?.writeText) {
+        navigator.clipboard.writeText(jsonStr).catch(() => {});
+      }
+      setSettingsNotice("تم تنزيل ملف النسخة الاحتياطية JSON. احتفظ به خارج الهاتف ولا تعتمد على وجوده داخل التطبيق فقط.");
+      showCompletionSignal("تم تنزيل النسخة الاحتياطية", "احتفظ بالملف في مكان آمن");
+    } catch {
+      setSettingsNotice("تعذر إنشاء ملف النسخة الاحتياطية. تحقق من مساحة الجهاز ثم حاول مجدداً.");
     }
-    setSettingsNotice(
-      "تم تجهيز النسخة الاحتياطية (JSON) ونسخها إلى الحافظة لربطها أو حفظها."
-    );
-    showCompletionSignal("تم تصدير النسخة", "جاهزة للحفظ أو الاستيراد");
   };
 
   const handleImportBackupJson = (e: React.FormEvent) => {
@@ -1383,16 +1398,61 @@ export function DaftarAlMahallMobile() {
     }
     try {
       const parsed = JSON.parse(backupImportText) as {
+        app?: string;
+        schemaVersion?: number;
         data?: Partial<PersistedStoreData>;
       };
-      const payload = parsed.data ?? (parsed as Partial<PersistedStoreData>);
-      if (
-        !Array.isArray(payload.products) ||
-        !Array.isArray(payload.customers)
-      ) {
-        setSettingsNotice("صيغة النسخة الاحتياطية غير مكتملة.");
+      if (parsed.app && parsed.app !== "daftar-al-mahall") {
+        setSettingsNotice("هذا الملف ليس نسخة احتياطية من دفتر المحل الذكي.");
         return;
       }
+      if (parsed.schemaVersion !== undefined && parsed.schemaVersion !== 1) {
+        setSettingsNotice("إصدار ملف النسخة غير مدعوم في هذا الإصدار من التطبيق.");
+        return;
+      }
+      const payload = parsed.data ?? (parsed as Partial<PersistedStoreData>);
+      const isRecordArray = (value: unknown): value is Array<Record<string, unknown>> =>
+        Array.isArray(value) && value.every((item) =>
+          item !== null && typeof item === "object" && !Array.isArray(item)
+        );
+      if (
+        !isRecordArray(payload.products) ||
+        !payload.products.every((item) => typeof item.id === "string" && typeof item.name === "string") ||
+        !isRecordArray(payload.customers) ||
+        !payload.customers.every((item) => typeof item.id === "string" && typeof item.name === "string")
+      ) {
+        setSettingsNotice("النسخة غير مكتملة أو تحتوي على أصناف أو عملاء ببيانات غير صالحة. لم يتم تغيير بيانات المحل.");
+        return;
+      }
+      const optionalArrays: Array<[unknown, string]> = [
+        [payload.supplierBills, "فواتير الموردين"],
+        [payload.expenses, "المصروفات"],
+        [payload.invoices, "الفواتير"],
+        [payload.internalTransfers, "التحويلات الداخلية"],
+      ];
+      const invalidArray = optionalArrays.find(([value]) => value !== undefined && !isRecordArray(value));
+      if (invalidArray) {
+        setSettingsNotice(`بيانات ${invalidArray[1]} غير صالحة. لم يتم تغيير بيانات المحل.`);
+        return;
+      }
+      if (payload.wallets !== undefined && (!Array.isArray(payload.wallets) || !payload.wallets.every((item) => typeof item === "string"))) {
+        setSettingsNotice("قائمة قنوات الدفع في النسخة غير صالحة. لم يتم تغيير البيانات.");
+        return;
+      }
+      for (const [value, label] of [
+        [payload.debtCollectionsYer, "تحصيلات الريال اليمني"],
+        [payload.debtCollectionsSar, "تحصيلات الريال السعودي"],
+      ] as const) {
+        if (value !== undefined && (typeof value !== "number" || !Number.isFinite(value) || value < 0)) {
+          setSettingsNotice(`قيمة ${label} غير صالحة. لم يتم تغيير البيانات.`);
+          return;
+        }
+      }
+      if (payload.sarToYerRate !== undefined && (typeof payload.sarToYerRate !== "number" || !Number.isFinite(payload.sarToYerRate) || payload.sarToYerRate <= 0)) {
+        setSettingsNotice("سعر الصرف في النسخة غير صالح. لم يتم تغيير البيانات.");
+        return;
+      }
+
       setProducts(payload.products as ProductItem[]);
       setCustomers(payload.customers as CustomerDebt[]);
       if (Array.isArray(payload.supplierBills))
@@ -1409,19 +1469,19 @@ export function DaftarAlMahallMobile() {
         setDebtCollectionsSar(payload.debtCollectionsSar);
       if (Array.isArray(payload.internalTransfers))
         setInternalTransfers(payload.internalTransfers as InternalTransferEntry[]);
-      if (typeof payload.sarToYerRate === "number" && payload.sarToYerRate > 0) {
+      if (typeof payload.sarToYerRate === "number") {
         setSarToYerRate(payload.sarToYerRate);
         setTransferRate(payload.sarToYerRate);
       }
 
-      setSettingsNotice("تم استيراد البيانات وتحديث النظام بنجاح.");
-      showCompletionSignal("تم استيراد البيانات", "تمت مزامنة السجلات");
+      setSettingsNotice("تم استيراد البيانات بعد التحقق من بنية النسخة. راجع الأصناف والعملاء والفواتير للتأكد من سلامتها.");
+      showCompletionSignal("تم استيراد البيانات", "تم تحديث سجلات المحل");
     } catch {
-      setSettingsNotice("تعذر قراءة JSON؛ تأكد من صحة النص المنسوخ.");
+      setSettingsNotice("تعذر قراءة JSON؛ تأكد من صحة النص المنسوخ. لم يتم تغيير بيانات المحل.");
     }
   };
 
-  const resolveModeForProduct = (
+    const resolveModeForProduct = (
     product: ProductItem,
     requested?: ItemUnitOption
   ): ItemUnitOption => {
