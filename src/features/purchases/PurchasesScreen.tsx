@@ -1,32 +1,131 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { db } from '../../data/db'
 import { createPurchase } from '../../domain/operations'
 import { parseIntegerAmount } from '../../domain/money'
-import type { Product, SaleQuantityUnit, Store, Supplier } from '../../domain/types'
+import type { Product, Purchase, SaleQuantityUnit, Store, Supplier } from '../../domain/types'
+import { BarcodeScanner } from '../barcode/BarcodeScanner'
 
 interface Props { store: Store }
+interface DraftLine {
+  productId: string
+  quantity: string
+  unit: SaleQuantityUnit
+  unitCost: string
+}
+
+function defaultPurchaseUnit(product: Product): SaleQuantityUnit {
+  return product.unit === 'gram' ? 'kilogram' : 'piece'
+}
+
+function defaultUnitCost(product: Product, unit: SaleQuantityUnit): number {
+  if (product.unit === 'piece') {
+    return unit === 'carton'
+      ? product.lastKnownCost * product.unitsPerCarton
+      : product.lastKnownCost
+  }
+  if (unit === 'half_kilogram') return Math.round(product.lastKnownCost / 2)
+  if (unit === 'quarter_kilogram') return Math.round(product.lastKnownCost / 4)
+  if (unit === 'gram') return Math.round(product.lastKnownCost / 1000)
+  return product.lastKnownCost
+}
+
+function unitLabel(unit: SaleQuantityUnit): string {
+  switch (unit) {
+    case 'carton': return 'كرتون'
+    case 'kilogram': return 'كيلو'
+    case 'half_kilogram': return 'نصف كيلو'
+    case 'quarter_kilogram': return 'ربع كيلو'
+    case 'gram': return 'جرام'
+    default: return 'حبة'
+  }
+}
 
 export function PurchasesScreen({ store }: Props) {
+  const navigate = useNavigate()
   const [products, setProducts] = useState<Product[]>([])
   const [suppliers, setSuppliers] = useState<Supplier[]>([])
+  const [purchases, setPurchases] = useState<Purchase[]>([])
   const [supplierId, setSupplierId] = useState('')
   const [supplierName, setSupplierName] = useState('')
   const [supplierPhone, setSupplierPhone] = useState('')
   const [selectedId, setSelectedId] = useState('')
+  const [draftLines, setDraftLines] = useState<DraftLine[]>([])
   const [quantity, setQuantity] = useState('1')
-  const [unitCost, setUnitCost] = useState('0')
   const [unit, setUnit] = useState<SaleQuantityUnit>('piece')
+  const [unitCost, setUnitCost] = useState('0')
   const [cashPaid, setCashPaid] = useState('')
-  const [creditPaid, setCreditPaid] = useState('')
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
+  const [saving, setSaving] = useState(false)
 
   async function reload() {
-    setProducts(await db.products.where('storeId').equals(store.id).filter((item) => !item.archived).toArray())
-    setSuppliers(await db.suppliers.where('storeId').equals(store.id).toArray())
+    const [nextProducts, nextSuppliers, nextPurchases] = await Promise.all([
+      db.products.where('storeId').equals(store.id).filter((item) => !item.archived).toArray(),
+      db.suppliers.where('storeId').equals(store.id).toArray(),
+      db.purchases.where('storeId').equals(store.id).reverse().sortBy('createdAt'),
+    ])
+    setProducts(nextProducts)
+    setSuppliers(nextSuppliers)
+    setPurchases(nextPurchases)
   }
 
   useEffect(() => { void reload() }, [store.id])
+
+  const selectedProduct = products.find((item) => item.id === selectedId) ?? null
+  const draftTotal = useMemo(() => draftLines.reduce((sum, line) => {
+    const count = Number(line.quantity)
+    const cost = Number(line.unitCost)
+    if (!Number.isSafeInteger(count) || !Number.isSafeInteger(cost)) return sum
+    const lineTotal = count * cost
+    return Number.isSafeInteger(lineTotal) ? sum + lineTotal : sum
+  }, 0), [draftLines])
+  const impliedCredit = Math.max(0, draftTotal - (cashPaid.trim() === '' ? draftTotal : Math.max(0, Number(cashPaid) || 0)))
+  const supplierNames = useMemo(() => new Map(suppliers.map((supplier) => [supplier.id, supplier.name])), [suppliers])
+
+  function addProductToDraft(product: Product, chosenUnit = defaultPurchaseUnit(product), chosenQuantity = '1', chosenCost = defaultUnitCost(product, chosenUnit)) {
+    setDraftLines((current) => {
+      const existing = current.find((line) => line.productId === product.id && line.unit === chosenUnit && line.unitCost === String(chosenCost))
+      if (existing) {
+        return current.map((line) => line === existing
+          ? { ...line, quantity: String((Number(line.quantity) || 0) + (Number(chosenQuantity) || 1)) }
+          : line)
+      }
+      return [...current, {
+        productId: product.id,
+        quantity: chosenQuantity,
+        unit: chosenUnit,
+        unitCost: String(chosenCost),
+      }]
+    })
+    setError('')
+    setSuccess('')
+  }
+
+  function addSelectedProduct() {
+    if (!selectedProduct) {
+      setError('اختر الصنف أولاً')
+      return
+    }
+    try {
+      const count = parseIntegerAmount(quantity)
+      const cost = parseIntegerAmount(unitCost)
+      addProductToDraft(selectedProduct, unit, String(count), cost)
+      setQuantity('1')
+      setUnitCost(String(defaultUnitCost(selectedProduct, unit)))
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'تحقق من الكمية والتكلفة')
+    }
+  }
+
+  const handleBarcode = useCallback((value: string) => {
+    const product = products.find((item) => item.barcode?.trim() === value.trim())
+    if (!product) {
+      setError(`الباركود غير مرتبط بصنف: ${value}`)
+      return
+    }
+    addProductToDraft(product)
+  }, [products])
 
   async function addSupplier() {
     setError('')
@@ -34,87 +133,119 @@ export function PurchasesScreen({ store }: Props) {
       setError('يرجى إدخال اسم المورد')
       return
     }
-    const timestamp = new Date().toISOString()
-    await db.suppliers.put({
-      id: crypto.randomUUID(),
-      storeId: store.id,
-      createdAt: timestamp,
-      updatedAt: timestamp,
-      name: supplierName.trim(),
-      phone: supplierPhone.trim() || undefined,
-      balance: 0,
-    })
-    setSupplierName('')
-    setSupplierPhone('')
-    await reload()
+    try {
+      const timestamp = new Date().toISOString()
+      const supplier: Supplier = {
+        id: crypto.randomUUID(),
+        storeId: store.id,
+        createdAt: timestamp,
+        updatedAt: timestamp,
+        name: supplierName.trim(),
+        phone: supplierPhone.trim() || undefined,
+        balance: 0,
+      }
+      await db.suppliers.put(supplier)
+      setSupplierId(supplier.id)
+      setSupplierName('')
+      setSupplierPhone('')
+      await reload()
+      setSuccess('تمت إضافة المورد وربطه بفاتورة الشراء')
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'تعذرت إضافة المورد')
+    }
   }
 
   async function savePurchase() {
     setError('')
     setSuccess('')
+    if (draftLines.length === 0) {
+      setError('أضف صنفاً واحداً على الأقل إلى فاتورة الشراء')
+      return
+    }
     try {
-      if (!selectedId) throw new Error('يرجى اختيار الصنف')
-      const count = parseIntegerAmount(quantity)
-      const cost = parseIntegerAmount(unitCost)
-      const total = count * cost
-      const hasSplit = cashPaid !== '' || creditPaid !== ''
-      const cash = hasSplit ? (cashPaid ? parseIntegerAmount(cashPaid) : 0) : total
-      const credit = hasSplit ? (creditPaid ? parseIntegerAmount(creditPaid) : 0) : 0
+      setSaving(true)
+      const lines = draftLines.map((line) => {
+        const count = parseIntegerAmount(line.quantity)
+        const cost = parseIntegerAmount(line.unitCost)
+        const lineTotal = count * cost
+        if (!Number.isSafeInteger(lineTotal)) throw new Error('إجمالي أحد الأصناف يتجاوز الحد المالي المسموح')
+        return { productId: line.productId, quantity: count, unit: line.unit, unitCost: cost, lineTotal }
+      })
+      const total = lines.reduce((sum, line) => sum + line.lineTotal, 0)
+      if (!Number.isSafeInteger(total)) throw new Error('إجمالي فاتورة الشراء كبير جداً')
+      const cash = cashPaid.trim() === '' ? total : parseIntegerAmount(cashPaid)
+      if (cash > total) throw new Error('المبلغ النقدي أكبر من إجمالي الفاتورة')
+      const credit = total - cash
+      if (credit > 0 && !supplierId) throw new Error('اختر المورد لتسجيل المبلغ الآجل في حسابه')
+
       await createPurchase({
         storeId: store.id,
         supplierId: supplierId || undefined,
-        lines: [{ productId: selectedId, quantity: count, unit, unitCost: cost, lineTotal: total }],
+        lines,
         cashPaid: cash,
         creditPaid: credit,
         idempotencyKey: crypto.randomUUID(),
       })
-      setSuccess('تم حفظ فاتورة الشراء وتحديث المخزون')
+      setSuccess(`تم حفظ فاتورة الشراء بقيمة ${total.toLocaleString('en-US')} ر.ي وتحديث المخزون`)
+      setDraftLines([])
+      setCashPaid('')
+      setSelectedId('')
       setQuantity('1')
       setUnitCost('0')
-      setUnit('piece')
-      setCashPaid('')
-      setCreditPaid('')
       await reload()
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'تعذر حفظ الشراء')
+      setError(caught instanceof Error ? caught.message : 'تعذر حفظ فاتورة الشراء')
+    } finally {
+      setSaving(false)
     }
   }
 
+  function updateLine(index: number, patch: Partial<DraftLine>) {
+    setDraftLines((current) => current.map((line, lineIndex) => lineIndex === index ? { ...line, ...patch } : line))
+  }
+
   return (
-    <main className="mx-auto w-full max-w-5xl px-4 py-6 md:px-8">
-      <h1 className="text-2xl font-bold text-emerald-950 dark:text-amber-100">المشتريات والموردون</h1>
-
-      <section className="mt-5 rounded-3xl border border-amber-200/70 bg-white p-5 dark:border-emerald-800 dark:bg-emerald-950">
-        <h2 className="font-bold">إضافة مورد</h2>
-        <div className="mt-3 grid gap-3 sm:grid-cols-3">
-          <input className="min-h-12 rounded-xl border px-3" placeholder="اسم المورد" value={supplierName} onChange={(event) => setSupplierName(event.target.value)} />
-          <input className="min-h-12 rounded-xl border px-3" placeholder="رقم الهاتف" value={supplierPhone} onChange={(event) => setSupplierPhone(event.target.value)} />
-          <button type="button" className="min-h-12 rounded-xl border border-emerald-300" onClick={addSupplier}>إضافة</button>
+    <main className="mx-auto w-full max-w-6xl px-3 py-5 md:px-8">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <p className="text-xs font-bold text-emerald-700">المخزون يبدأ من فاتورة شراء صحيحة</p>
+          <h1 className="mt-1 text-2xl font-black text-slate-900 dark:text-amber-100">المشتريات والموردون</h1>
+          <p className="mt-1 text-sm text-slate-500">سجّل الأصناف والتكلفة والمدفوع، وسيُحدّث التطبيق المخزون وحساب المورد والصندوق معاً.</p>
         </div>
-      </section>
+        <div className="rounded-2xl border border-emerald-100 bg-emerald-50 px-4 py-3 text-left">
+          <p className="text-xs text-emerald-800">إجمالي الفاتورة الحالية</p>
+          <p className="mt-1 text-xl font-black tabular-nums text-emerald-950">{draftTotal.toLocaleString('en-US')} <span className="text-xs">ر.ي</span></p>
+        </div>
+      </div>
 
-      <section className="mt-5 rounded-3xl border border-amber-200/70 bg-white p-5 dark:border-emerald-800 dark:bg-emerald-950">
-        <h2 className="font-bold">فاتورة شراء</h2>
-        <div className="mt-4 grid gap-3 sm:grid-cols-2">
-          <select className="min-h-12 rounded-xl border px-3" value={supplierId} onChange={(event) => setSupplierId(event.target.value)}>
-            <option value="">شراء نقدي من مورد غير مسجل</option>
-            {suppliers.map((supplier) => <option key={supplier.id} value={supplier.id}>{supplier.name} — دين {supplier.balance}</option>)}
-          </select>
-          <select className="min-h-12 rounded-xl border px-3" value={selectedId} onChange={(event) => {
+      <section className="mt-5 rounded-3xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="font-extrabold text-slate-900">إضافة أصناف للفاتورة</h2>
+          <span className="text-xs text-slate-500">يمكنك جمع أكثر من صنف في فاتورة واحدة</span>
+        </div>
+        <div className="mt-3">
+          <BarcodeScanner onResult={handleBarcode} onError={setError} label="مسح باركود الصنف" />
+        </div>
+        <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,1.5fr)_minmax(120px,.7fr)_minmax(130px,.8fr)_minmax(140px,.9fr)_auto]">
+          <select className="min-h-12 min-w-0 rounded-xl border border-slate-200 bg-white px-3" value={selectedId} onChange={(event) => {
             const product = products.find((item) => item.id === event.target.value)
             setSelectedId(event.target.value)
             if (product) {
-              const defaultUnit: SaleQuantityUnit = product.unit === 'gram' ? 'kilogram' : 'piece'
-              setUnit(defaultUnit)
-              setUnitCost(String(product.lastKnownCost))
+              const nextUnit = defaultPurchaseUnit(product)
+              setUnit(nextUnit)
+              setUnitCost(String(defaultUnitCost(product, nextUnit)))
             }
           }}>
             <option value="">اختر الصنف</option>
-            {products.map((product) => <option key={product.id} value={product.id}>{product.name} · المخزون {product.quantity}</option>)}
+            {products.map((product) => <option key={product.id} value={product.id}>{product.name} · المتوفر {product.quantity}</option>)}
           </select>
-          <input inputMode="numeric" className="min-h-12 rounded-xl border px-3" placeholder="الكمية" value={quantity} onChange={(event) => setQuantity(event.target.value)} />
-          <select className="min-h-12 rounded-xl border px-3" value={unit} onChange={(event) => setUnit(event.target.value as SaleQuantityUnit)}>
-            {products.find((item) => item.id === selectedId)?.unit === 'gram' ? (
+          <input inputMode="numeric" className="min-h-12 min-w-0 rounded-xl border border-slate-200 px-3" aria-label="الكمية" placeholder="الكمية" value={quantity} onChange={(event) => setQuantity(event.target.value)} />
+          <select className="min-h-12 min-w-0 rounded-xl border border-slate-200 bg-white px-3" aria-label="وحدة الشراء" value={unit} onChange={(event) => {
+            const nextUnit = event.target.value as SaleQuantityUnit
+            setUnit(nextUnit)
+            if (selectedProduct) setUnitCost(String(defaultUnitCost(selectedProduct, nextUnit)))
+          }}>
+            {selectedProduct?.unit === 'gram' ? (
               <>
                 <option value="kilogram">كيلو</option>
                 <option value="half_kilogram">نصف كيلو</option>
@@ -128,13 +259,131 @@ export function PurchasesScreen({ store }: Props) {
               </>
             )}
           </select>
-          <input inputMode="numeric" className="min-h-12 rounded-xl border px-3" placeholder="تكلفة الوحدة (ر.ي)" value={unitCost} onChange={(event) => setUnitCost(event.target.value)} />
-          <input inputMode="numeric" className="min-h-12 rounded-xl border px-3" placeholder="المدفوع نقداً" value={cashPaid} onChange={(event) => setCashPaid(event.target.value)} />
-          <input inputMode="numeric" className="min-h-12 rounded-xl border px-3" placeholder="الآجل للمورد" value={creditPaid} onChange={(event) => setCreditPaid(event.target.value)} />
+          <input inputMode="numeric" className="min-h-12 min-w-0 rounded-xl border border-slate-200 px-3" aria-label="تكلفة وحدة الشراء" placeholder="تكلفة الوحدة ر.ي" value={unitCost} onChange={(event) => setUnitCost(event.target.value)} />
+          <button type="button" onClick={addSelectedProduct} className="min-h-12 rounded-xl bg-[#12334d] px-5 font-bold text-white">إضافة الصنف</button>
         </div>
-        {error && <p className="mt-4 rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">{error}</p>}
-        {success && <p className="mt-4 rounded-xl bg-emerald-50 px-3 py-2 text-sm text-emerald-800">{success}</p>}
-        <button type="button" className="mt-5 min-h-12 rounded-2xl bg-emerald-900 px-6 font-bold text-white" onClick={savePurchase}>حفظ الشراء</button>
+        {draftLines.length > 0 ? (
+          <div className="mt-5 space-y-2">
+            {draftLines.map((line, index) => {
+              const product = products.find((item) => item.id === line.productId)
+              const lineTotal = (Number(line.quantity) || 0) * (Number(line.unitCost) || 0)
+              return (
+                <article key={`${line.productId}-${line.unit}-${index}`} className="rounded-2xl border border-slate-200 bg-slate-50 p-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="truncate font-bold text-slate-900">{product?.name ?? 'صنف غير موجود'}</p>
+                      <p className="mt-1 text-xs text-slate-500">المخزون الحالي: {product?.quantity ?? '—'}</p>
+                    </div>
+                    <button type="button" onClick={() => setDraftLines((current) => current.filter((_, lineIndex) => lineIndex !== index))} className="min-h-9 rounded-lg px-3 text-xs font-bold text-red-700 hover:bg-red-50">إزالة</button>
+                  </div>
+                  <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+                    <label className="text-xs text-slate-500">الكمية
+                      <input inputMode="numeric" className="mt-1 min-h-11 w-full rounded-lg border border-slate-200 bg-white px-2 text-sm text-slate-900" value={line.quantity} onChange={(event) => updateLine(index, { quantity: event.target.value })} />
+                    </label>
+                    <label className="text-xs text-slate-500">الوحدة
+                      <select className="mt-1 min-h-11 w-full rounded-lg border border-slate-200 bg-white px-2 text-sm text-slate-900" value={line.unit} onChange={(event) => updateLine(index, { unit: event.target.value as SaleQuantityUnit })}>
+                        {product?.unit === 'gram' ? (
+                          <>
+                            <option value="kilogram">كيلو</option>
+                            <option value="half_kilogram">نصف كيلو</option>
+                            <option value="quarter_kilogram">ربع كيلو</option>
+                            <option value="gram">جرام</option>
+                          </>
+                        ) : (
+                          <>
+                            <option value="piece">حبة</option>
+                            <option value="carton">كرتون</option>
+                          </>
+                        )}
+                      </select>
+                    </label>
+                    <label className="text-xs text-slate-500">تكلفة الوحدة
+                      <input inputMode="numeric" className="mt-1 min-h-11 w-full rounded-lg border border-slate-200 bg-white px-2 text-sm text-slate-900" value={line.unitCost} onChange={(event) => updateLine(index, { unitCost: event.target.value })} />
+                    </label>
+                    <div className="flex flex-col justify-center rounded-lg bg-white px-3">
+                      <span className="text-[11px] text-slate-500">إجمالي السطر</span>
+                      <strong className="mt-1 text-sm tabular-nums text-slate-900">{Number.isSafeInteger(lineTotal) ? lineTotal.toLocaleString('en-US') : '—'} ر.ي</strong>
+                    </div>
+                  </div>
+                </article>
+              )
+            })}
+          </div>
+        ) : (
+          <div className="mt-5 rounded-2xl border border-dashed border-slate-300 p-7 text-center">
+            <p className="font-bold text-slate-700">فاتورة الشراء فارغة</p>
+            <p className="mt-1 text-sm text-slate-500">اختر صنفاً أو امسح باركوده لإضافته هنا</p>
+          </div>
+        )}
+      </section>
+
+      <section className="mt-5 grid gap-4 lg:grid-cols-[1fr_1fr]">
+        <div className="rounded-3xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+          <h2 className="font-extrabold text-slate-900">بيانات المورد</h2>
+          <select className="mt-3 min-h-12 w-full rounded-xl border border-slate-200 bg-white px-3" value={supplierId} onChange={(event) => setSupplierId(event.target.value)}>
+            <option value="">مورد غير مسجل / شراء نقدي</option>
+            {suppliers.map((supplier) => <option key={supplier.id} value={supplier.id}>{supplier.name} · رصيده {supplier.balance.toLocaleString('en-US')} ر.ي</option>)}
+          </select>
+          <details className="mt-3 rounded-xl border border-slate-200 p-3">
+            <summary className="cursor-pointer text-sm font-bold text-slate-700">إضافة مورد جديد</summary>
+            <div className="mt-3 grid gap-2 sm:grid-cols-2">
+              <input className="min-h-11 rounded-lg border border-slate-200 px-3" placeholder="اسم المورد" value={supplierName} onChange={(event) => setSupplierName(event.target.value)} />
+              <input className="min-h-11 rounded-lg border border-slate-200 px-3" placeholder="رقم الهاتف (اختياري)" value={supplierPhone} onChange={(event) => setSupplierPhone(event.target.value)} />
+            </div>
+            <button type="button" className="mt-2 min-h-10 rounded-lg border border-emerald-300 px-4 text-sm font-bold text-emerald-800" onClick={() => void addSupplier()}>حفظ المورد</button>
+          </details>
+        </div>
+
+        <div className="rounded-3xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+          <h2 className="font-extrabold text-slate-900">تسوية فاتورة الشراء</h2>
+          <label className="mt-3 block text-sm text-slate-600">المدفوع نقداً
+            <input inputMode="numeric" className="mt-1 min-h-12 w-full rounded-xl border border-slate-200 px-3 text-base" placeholder="اتركه فارغاً إذا دفعت كامل الفاتورة" value={cashPaid} onChange={(event) => setCashPaid(event.target.value)} />
+          </label>
+          <div className="mt-3 grid grid-cols-2 gap-2">
+            <div className="rounded-xl bg-slate-50 p-3">
+              <p className="text-xs text-slate-500">نقداً</p>
+              <p className="mt-1 font-black tabular-nums">{(cashPaid.trim() === '' ? draftTotal : Math.max(0, Number(cashPaid) || 0)).toLocaleString('en-US')} ر.ي</p>
+            </div>
+            <div className="rounded-xl bg-amber-50 p-3">
+              <p className="text-xs text-amber-800">آجل للمورد</p>
+              <p className="mt-1 font-black tabular-nums text-amber-950">{impliedCredit.toLocaleString('en-US')} ر.ي</p>
+            </div>
+          </div>
+          {impliedCredit > 0 && !supplierId && <p className="mt-2 text-xs font-bold text-red-700">اختر المورد لتسجيل الدين عليه.</p>}
+          <button type="button" disabled={saving || draftLines.length === 0} onClick={() => void savePurchase()} className="mt-4 min-h-12 w-full rounded-xl bg-emerald-800 px-5 font-extrabold text-white disabled:cursor-not-allowed disabled:opacity-40">{saving ? 'جارٍ حفظ الفاتورة...' : 'حفظ فاتورة الشراء وتحديث المخزون'}</button>
+        </div>
+      </section>
+
+      {error && <p className="mt-4 rounded-xl border border-red-100 bg-red-50 px-4 py-3 text-sm font-bold text-red-700" role="alert">{error}</p>}
+      {success && <p className="mt-4 rounded-xl border border-emerald-100 bg-emerald-50 px-4 py-3 text-sm font-bold text-emerald-800" role="status">{success}</p>}
+
+      <section className="mt-7">
+        <div className="mb-3 flex items-center justify-between gap-3">
+          <h2 className="font-extrabold text-slate-900">سجل فواتير الشراء</h2>
+          <span className="text-xs text-slate-500">{purchases.length} فاتورة</span>
+        </div>
+        {purchases.length === 0 ? (
+          <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-6 text-center text-sm text-slate-500">لا توجد فواتير شراء حتى الآن.</div>
+        ) : (
+          <div className="space-y-2">
+            {purchases.slice(0, 20).map((purchase) => (
+              <article key={purchase.id} className="rounded-2xl border border-slate-200 bg-white p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <p className="font-bold text-slate-900">{supplierNames.get(purchase.supplierId ?? '') ?? 'مورد غير مسجل'}</p>
+                    <p className="mt-1 text-xs text-slate-500">{purchase.dateKey} · {purchase.lines.length} سطر · {purchase.status === 'confirmed' ? 'مؤكدة' : 'ملغاة'}</p>
+                  </div>
+                  <strong className="text-lg tabular-nums text-slate-900">{purchase.total.toLocaleString('en-US')} ر.ي</strong>
+                </div>
+                <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-500">
+                  <span>مدفوع: {purchase.cashPaid.toLocaleString('en-US')} ر.ي</span>
+                  <span>آجل: {purchase.creditPaid.toLocaleString('en-US')} ر.ي</span>
+                  <span>{purchase.lines.map((line) => `${line.enteredQuantity} ${unitLabel(line.enteredUnit)}`).join(' · ')}</span>
+                </div>
+              </article>
+            ))}
+          </div>
+        )}
       </section>
     </main>
   )
