@@ -1036,7 +1036,7 @@ export async function createPurchaseReturn(input: PurchaseReturnInput): Promise<
 
 export async function recordDamage(input: DamageInput): Promise<DamageRecord> {
   await assertDayOpen(input.storeId, input.dateKey)
-  return db.transaction('rw', [db.operations, db.damages, db.products, db.audits, db.stockMovements], async () => {
+  return db.transaction('rw', [db.operations, db.damages, db.products, db.stores, db.audits, db.stockMovements], async () => {
     const existing = await db.operations
       .where('[storeId+idempotencyKey]')
       .equals([input.storeId, input.idempotencyKey])
@@ -1047,15 +1047,36 @@ export async function recordDamage(input: DamageInput): Promise<DamageRecord> {
       return damage
     }
     if (!Number.isSafeInteger(input.quantity) || input.quantity <= 0) throw new Error('كمية التلف يجب أن تكون عدداً صحيحاً موجباً')
+
+    const store = await db.stores.get(input.storeId)
+    if (!store) throw new Error('المحل غير موجود')
     const product = await db.products.get(input.productId)
     if (!product) throw new Error('الصنف غير موجود')
     if (product.storeId !== input.storeId) throw new Error('الصنف لا ينتمي لهذا المحل')
+    if (!Number.isSafeInteger(product.quantity) ||
+        !Number.isSafeInteger(product.stockValue) || product.stockValue < 0 ||
+        !Number.isSafeInteger(product.lastKnownCost) || product.lastKnownCost < 0) {
+      throw new Error('بيانات مخزون الصنف غير صالحة')
+    }
+    if (store.preventNegativeStock && input.quantity > product.quantity) {
+      throw new Error('كمية التلف تتجاوز المخزون المتاح')
+    }
 
-    const cost = product.quantity >= input.quantity
-      ? Math.round((product.stockValue * input.quantity) / product.quantity)
-      : Math.round(product.lastKnownCost * input.quantity)
-    product.quantity -= input.quantity
-    product.stockValue = product.quantity === 0 ? 0 : Math.max(0, product.stockValue - cost)
+    const knownQuantity = Math.max(0, Math.min(product.quantity, input.quantity))
+    const knownCost = product.quantity > 0
+      ? allocateStockCost(product.stockValue, product.quantity, knownQuantity)
+      : 0
+    const excessQuantity = input.quantity - knownQuantity
+    const excessCost = excessQuantity * product.lastKnownCost
+    if (!Number.isSafeInteger(excessCost)) throw new Error('تكلفة التلف تتجاوز الحد المسموح')
+    const cost = knownCost + excessCost
+    if (!Number.isSafeInteger(cost)) throw new Error('تكلفة التلف تتجاوز الحد المسموح')
+
+    const resultingQuantity = product.quantity - input.quantity
+    if (!Number.isSafeInteger(resultingQuantity)) throw new Error('كمية المخزون تتجاوز الحد المسموح')
+    product.quantity = resultingQuantity
+    product.stockValue = Math.max(0, product.stockValue - knownCost)
+    if (product.quantity === 0) product.stockValue = 0
     product.updatedAt = new Date().toISOString()
     await db.products.put(product)
 
