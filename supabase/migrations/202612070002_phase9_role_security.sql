@@ -131,7 +131,44 @@ grant select, insert, update on public.profiles to authenticated;
 -- Store creation and owner-controlled updates.
 grant select, insert, update on public.stores to authenticated;
 
--- Membership administration is owner-only through the existing RLS policies.
+-- Membership administration: only an existing owner can invite/manage other users.
+-- The store owner's own membership is created by the stores trigger and cannot be
+-- inserted, reassigned, demoted, or deleted through the client.
+drop policy if exists memberships_read_self_or_owner on public.store_memberships;
+create policy memberships_read_self_or_owner on public.store_memberships
+for select to authenticated
+using (user_id = auth.uid() or public.current_store_role(store_id) = 'owner');
+
+drop policy if exists memberships_owner_manage on public.store_memberships;
+create policy memberships_owner_insert_others on public.store_memberships
+for insert to authenticated
+with check (
+  public.current_store_role(store_id) = 'owner'
+  and user_id <> auth.uid()
+  and role in ('manager','cashier')
+);
+
+create policy memberships_owner_update_others on public.store_memberships
+for update to authenticated
+using (
+  public.current_store_role(store_id) = 'owner'
+  and user_id <> auth.uid()
+  and role <> 'owner'
+)
+with check (
+  public.current_store_role(store_id) = 'owner'
+  and user_id <> auth.uid()
+  and role in ('manager','cashier')
+);
+
+create policy memberships_owner_delete_others on public.store_memberships
+for delete to authenticated
+using (
+  public.current_store_role(store_id) = 'owner'
+  and user_id <> auth.uid()
+  and role <> 'owner'
+);
+
 grant select, insert, update, delete on public.store_memberships to authenticated;
 
 -- Catalog: managers/owners can add and edit; no direct hard-delete.
