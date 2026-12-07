@@ -43,14 +43,27 @@ export async function closeDay(
     // from changing a prior day's close.
     const movements = await db.cashMovements.where('storeId').equals(storeId).toArray()
     let expectedCash = 0
+    let ledgerBalance = 0
     for (const movement of movements) {
-      if (movement.dateKey > dateKey) continue
-      if (!Number.isSafeInteger(movement.amount) || movement.amount < 0) {
-        throw new Error('توجد حركة صندوق بمبلغ غير صالح؛ تعذر إقفال اليوم')
+      if (!Number.isSafeInteger(movement.amount) || movement.amount < 0 ||
+          (movement.direction !== 'in' && movement.direction !== 'out')) {
+        throw new Error('توجد حركة صندوق بمبلغ أو اتجاه غير صالح؛ تعذر إقفال اليوم')
       }
-      const next = expectedCash + (movement.direction === 'in' ? movement.amount : -movement.amount)
-      if (!Number.isSafeInteger(next)) throw new Error('إجمالي حركات الصندوق يتجاوز الحد الحسابي الآمن')
-      expectedCash = next
+      const signedAmount = movement.direction === 'in' ? movement.amount : -movement.amount
+      const nextLedgerBalance = ledgerBalance + signedAmount
+      if (!Number.isSafeInteger(nextLedgerBalance)) throw new Error('إجمالي حركات الصندوق يتجاوز الحد الحسابي الآمن')
+      ledgerBalance = nextLedgerBalance
+      if (movement.dateKey <= dateKey) {
+        const nextExpectedCash = expectedCash + signedAmount
+        if (!Number.isSafeInteger(nextExpectedCash)) throw new Error('رصيد الصندوق المتوقع يتجاوز الحد الحسابي الآمن')
+        expectedCash = nextExpectedCash
+      }
+    }
+    if (cash && cash.balance !== ledgerBalance) {
+      throw new Error('رصيد الصندوق لا يطابق سجل الحركات؛ يلزم مراجعة الحركات قبل الإقفال')
+    }
+    if (!cash && movements.length > 0) {
+      throw new Error('توجد حركات صندوق دون حساب صندوق؛ تعذر إقفال اليوم')
     }
 
     const timestamp = new Date().toISOString()
