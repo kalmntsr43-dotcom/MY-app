@@ -23,7 +23,7 @@ function LoadingScreen() {
   );
 }
 
-function TrialEntryScreen({ onStart }: { onStart: () => void }) {
+function TrialEntryScreen({ onStart, onSignOut }: { onStart: () => void; onSignOut: () => void }) {
   return (
     <div dir="rtl" className="flex min-h-screen items-center justify-center bg-[#f3f6f9] p-6 text-center">
       <div className="w-full max-w-sm overflow-hidden rounded-2xl bg-white shadow">
@@ -37,6 +37,9 @@ function TrialEntryScreen({ onStart }: { onStart: () => void }) {
           </p>
           <button type="button" onClick={onStart} className="w-full rounded-xl bg-[#e8590c] px-4 py-3 text-sm font-bold text-white">
             طلب تفعيل الجهاز
+          </button>
+          <button type="button" onClick={onSignOut} className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm font-bold text-slate-600">
+            تسجيل الخروج
           </button>
         </div>
       </div>
@@ -107,6 +110,10 @@ export default function App() {
     return () => { active = false; };
   }, [authenticated]);
 
+  function signOut() {
+    void getSupabaseClient().auth.signOut();
+  }
+
   function refreshAccessStatus() {
     setLoading(true);
     setErrorMessage(null);
@@ -158,7 +165,7 @@ export default function App() {
     );
   }
 
-  if (access === null) return <TrialEntryScreen onStart={startTrial} />;
+  if (access === null) return <TrialEntryScreen onStart={startTrial} onSignOut={signOut} />;
 
   if (!access.isAllowed) {
     const isBlocked = access.status === "blocked";
@@ -184,6 +191,9 @@ export default function App() {
           </div>
           <button type="button" onClick={refreshAccessStatus} className="w-full rounded-xl bg-[#0f2a47] px-4 py-3 text-sm font-bold text-white">
             تحديث حالة الموافقة
+          </button>
+          <button type="button" onClick={signOut} className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm font-bold text-slate-600">
+            تسجيل الخروج
           </button>
         </div>
       </div>
