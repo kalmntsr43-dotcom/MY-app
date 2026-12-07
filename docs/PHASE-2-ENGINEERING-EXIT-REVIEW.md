@@ -49,8 +49,16 @@ The current first-run loader returns populated sample products, customers, suppl
 
 These are explicit findings, not claims that the active UI workflows have already been repaired.
 
-## Verification gate
+## Verification and phase exit
 
-The last previously completed Quality checks run was run 352 on commit `460771cc4de94722d168528a7556ebe8a151a1f9`. A new Quality checks run (run 359) was started for the current backup-validation changes. Phase 2 must not be marked closed until that run completes successfully and any failures are fixed and re-run.
+Quality checks run 361 completed successfully on commit `8506841eb871bdecade76c300e998d4cece210a8`:
+
+- 14/14 test files passed.
+- 83/83 tests passed.
+- Production build succeeded.
+
+Run 359 exposed one missing purchase-date replay check; that defect was fixed in commit `8506841` and verified by run 361. A Node URL deprecation warning remains non-blocking.
+
+**Phase 2 audit exit: complete.** The active UI gaps above are not being misrepresented as fixed; they are explicitly assigned to their corresponding approved implementation stages (3–9). The phase exit means the engineering audit, domain hardening in this phase, and regression/build gate are complete. It does not mean the later-stage workflows have already been implemented.
 
 No merge to `master` and no production deployment are part of this phase.
