@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { db } from '../data/db'
-import { cancelSale, createExpense, createPayment, createPurchase, createSale, createSaleReturn, getStoreProfitSnapshot, openCash, recordDamage } from './operations'
+import { cancelSale, createExpense, createPayment, createPurchase, createPurchaseReturn, createSale, createSaleReturn, getStoreProfitSnapshot, openCash, recordDamage } from './operations'
 import type { Customer, Product, Store, Supplier } from './types'
 
 const now = new Date().toISOString()
@@ -492,6 +492,73 @@ describe('معاملات المرحلة 2A', () => {
 
     expect((await db.products.get(product.id))?.quantity).toBe(0)
     expect(await db.purchases.count()).toBe(0)
+  })
+
+
+  it('يوزع مرتجعات البيع والشراء على كل أسطر الصنف المكرر دون فقد قيمة التقريب', async () => {
+    const { store, product } = await seedStore()
+    await openCash({ storeId: store.id, openingBalance: 2000, idempotencyKey: 'returns-opening' })
+
+    const purchase = await createPurchase({
+      storeId: store.id,
+      lines: [
+        { productId: product.id, quantity: 1, unitCost: 100, lineTotal: 100 },
+        { productId: product.id, quantity: 2, unitCost: 200, lineTotal: 400 },
+      ],
+      cashPaid: 500,
+      creditPaid: 0,
+      idempotencyKey: 'returns-purchase',
+    })
+
+    const purchaseReturnOne = await createPurchaseReturn({
+      storeId: store.id,
+      purchaseId: purchase.id,
+      lines: [{ productId: product.id, quantity: 1 }],
+      idempotencyKey: 'purchase-return-one',
+    })
+    const purchaseReturnTwo = await createPurchaseReturn({
+      storeId: store.id,
+      purchaseId: purchase.id,
+      lines: [{ productId: product.id, quantity: 2 }],
+      idempotencyKey: 'purchase-return-two',
+    })
+    expect(purchaseReturnOne.totalAmount + purchaseReturnTwo.totalAmount).toBe(500)
+    expect((await db.products.get(product.id))?.quantity).toBe(0)
+
+    await createPurchase({
+      storeId: store.id,
+      lines: [{ productId: product.id, quantity: 3, unitCost: 100, lineTotal: 300 }],
+      cashPaid: 300,
+      creditPaid: 0,
+      idempotencyKey: 'returns-restock',
+    })
+    const sale = await createSale({
+      storeId: store.id,
+      lines: [
+        { productId: product.id, quantity: 1, unitPrice: 100 },
+        { productId: product.id, quantity: 2, unitPrice: 200 },
+      ],
+      cashPaid: 500,
+      creditPaid: 0,
+      idempotencyKey: 'returns-sale',
+    })
+    const saleReturnOne = await createSaleReturn({
+      storeId: store.id,
+      saleId: sale.id,
+      lines: [{ productId: product.id, quantity: 1 }],
+      refundMode: 'cash',
+      idempotencyKey: 'sale-return-one',
+    })
+    const saleReturnTwo = await createSaleReturn({
+      storeId: store.id,
+      saleId: sale.id,
+      lines: [{ productId: product.id, quantity: 2 }],
+      refundMode: 'cash',
+      idempotencyKey: 'sale-return-two',
+    })
+    expect(saleReturnOne.totalAmount + saleReturnTwo.totalAmount).toBe(500)
+    expect(saleReturnOne.lines[0].cost + saleReturnTwo.lines[0].cost).toBe(300)
+    expect((await db.products.get(product.id))?.quantity).toBe(3)
   })
 
 })
