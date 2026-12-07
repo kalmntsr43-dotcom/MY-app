@@ -3621,7 +3621,7 @@ export function DaftarAlMahallMobile() {
                   <div className="flex items-center justify-between">
                     <h2 className="font-bold text-sm text-[#143d29]">
                       فاتورة السلة {activeCartIndex + 1} (
-                      {false ? "سعودي ر.س" : "يمني ر.ي"})
+                      يمني ر.ي)
                     </h2>
                     {completionBanner && (
                       <span className="px-2.5 py-0.5 rounded-full bg-[#1f7a4d] text-white text-[11px] font-bold flex items-center gap-1">
@@ -3909,7 +3909,7 @@ export function DaftarAlMahallMobile() {
                         <span className="font-bold text-[#274636] flex items-center gap-1">
                           <Percent className="w-3.5 h-3.5 text-[#c99b3b]" />
                           <span>
-                            الخصم ({false ? "ر.س" : "ر.ي"})
+                            الخصم (ر.ي)
                           </span>
                         </span>
                         <input
@@ -3930,7 +3930,7 @@ export function DaftarAlMahallMobile() {
                     <div className="flex items-center justify-between gap-2">
                       <span className="font-bold text-[#274636]">
                         المدفوع الآن (
-                        {false ? "ر.س" : "ر.ي"})
+                        ر.ي)
                       </span>
                       <input
                         type="number"
