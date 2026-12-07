@@ -545,10 +545,9 @@ function loadInitialAppData(): PersistedStoreData {
     if (!raw) return base;
     const parsed = JSON.parse(raw) as Partial<PersistedStoreData>;
     return {
-      products:
-        Array.isArray(parsed.products) && parsed.products.length > 0
-          ? parsed.products
-          : base.products,
+      products: Array.isArray(parsed.products)
+        ? parsed.products
+        : base.products,
       customers: Array.isArray(parsed.customers)
         ? parsed.customers.map((c) => ({
             ...c,
@@ -560,10 +559,9 @@ function loadInitialAppData(): PersistedStoreData {
         ? parsed.supplierBills
         : base.supplierBills,
       expenses: Array.isArray(parsed.expenses) ? parsed.expenses : base.expenses,
-      invoices:
-        Array.isArray(parsed.invoices) && parsed.invoices.length > 0
-          ? parsed.invoices
-          : base.invoices,
+      invoices: Array.isArray(parsed.invoices)
+        ? parsed.invoices
+        : base.invoices,
       wallets:
         Array.isArray(parsed.wallets) && parsed.wallets.length > 0
           ? parsed.wallets
