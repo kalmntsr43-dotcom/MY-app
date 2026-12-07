@@ -125,18 +125,33 @@ describe('بيانات الدفع المستقلة لكل سلة', () => {
 
 describe('المسح المستمر بالكاميرا', () => {
   it('يقبل باركوداً جديداً فوراً', () => {
-    expect(shouldAcceptCameraBarcode('62810001', '62810000', 1000, 1100)).toBe(true)
+    const result = shouldAcceptCameraBarcode('62810001', { lastCode: '', emptyFrames: 0 })
+    expect(result.accepted).toBe(true)
+    expect(result.next.lastCode).toBe('62810001')
   })
 
   it('لا يعيد إضافة الباركود نفسه ما دام ظاهراً أمام الكاميرا', () => {
-    expect(shouldAcceptCameraBarcode('62810001', '62810001', 1000, 1500)).toBe(false)
+    const first = shouldAcceptCameraBarcode('62810001', { lastCode: '', emptyFrames: 0 })
+    expect(shouldAcceptCameraBarcode('62810001', first.next).accepted).toBe(false)
   })
 
   it('يسمح بقراءة المنتج نفسه مجدداً بعد اختفائه من مجال الرؤية', () => {
-    expect(shouldAcceptCameraBarcode('62810001', '62810001', 1000, 1900)).toBe(true)
+    let gate = shouldAcceptCameraBarcode('62810001', { lastCode: '', emptyFrames: 0 }).next
+    gate = shouldAcceptCameraBarcode(null, gate).next
+    gate = shouldAcceptCameraBarcode(null, gate).next
+    gate = shouldAcceptCameraBarcode(null, gate).next
+    expect(shouldAcceptCameraBarcode('62810001', gate).accepted).toBe(true)
   })
 
-  it('يرفض نتيجة فارغة', () => {
-    expect(shouldAcceptCameraBarcode('  ', '', 0, 1000)).toBe(false)
+  it('يقبل باركود منتج مختلف مباشرة', () => {
+    const first = shouldAcceptCameraBarcode('62810001', { lastCode: '', emptyFrames: 0 })
+    expect(shouldAcceptCameraBarcode('62810002', first.next).accepted).toBe(true)
+  })
+
+  it('يرفض نتيجة فارغة ولا يعيد التسليح قبل ثلاث إطارات فارغة', () => {
+    const first = shouldAcceptCameraBarcode('62810001', { lastCode: '', emptyFrames: 0 })
+    const empty = shouldAcceptCameraBarcode('  ', first.next)
+    expect(empty.accepted).toBe(false)
+    expect(shouldAcceptCameraBarcode('62810001', empty.next).accepted).toBe(false)
   })
 })
