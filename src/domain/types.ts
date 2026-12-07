@@ -227,7 +227,7 @@ export interface SuspendedCart extends BaseRecord {
 export interface StockMovement extends BaseRecord {
   dateKey: string
   productId: EntityId
-  type: 'opening' | 'purchase' | 'sale' | 'sale_return' | 'purchase_return' | 'damage' | 'count'
+  type: 'opening' | 'purchase' | 'sale' | 'sale_return' | 'purchase_return' | 'damage' | 'count' | 'sale_cancel' | 'purchase_cancel'
   quantityChange: number
   costImpact: number
   referenceId: EntityId
