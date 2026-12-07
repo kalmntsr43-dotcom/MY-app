@@ -87,6 +87,10 @@ export async function buildStoreReport(storeId: EntityId, period: ReportPeriod, 
     profit: netSales - costOfGoods - expenseTotal - damageCost,
     cashIn,
     cashOut,
+    // These are current outstanding balances, not balances reconstructed at range.end.
+    currentCustomerDebt: customerDebts.reduce((sum, debt) => sum + debt.remainingAmount, 0),
+    currentSupplierDebt: supplierDebts.reduce((sum, debt) => sum + debt.remainingAmount, 0),
+    // Keep the legacy names for existing screens until the UI migration is completed.
     customerDebt: customerDebts.reduce((sum, debt) => sum + debt.remainingAmount, 0),
     supplierDebt: supplierDebts.reduce((sum, debt) => sum + debt.remainingAmount, 0),
     productQuantities,
