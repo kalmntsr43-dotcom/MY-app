@@ -102,7 +102,7 @@ The normalized base quantity is authoritative for stock movement. The entered qu
 - Sale and purchase returns aggregate repeated source invoice lines and allocate cumulative amounts/costs across partial returns.
 - Damage uses canonical stock units and allocates cost from known stock; a regression test covers weight-product damage.
 - Regression tests cover piece/carton/weight conversion, partial returns, integer pricing, duplicate operations, and stock/cost validation.
-- The domain layer remains separate from the active legacy UI. The UI-to-domain repository connection, stock-count unit contract, and server-side PostgreSQL implementation remain to be completed and tested.
+- A domain-level `recordStockCount` operation now reconciles actual counts in canonical base units and records stock movement, valuation impact, idempotency and audit history. The active UI connection and server-side PostgreSQL equivalent remain to be completed and tested.
 
 ## 10. Explicitly not done
 
