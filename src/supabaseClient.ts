@@ -41,14 +41,14 @@ export function getSupabaseClient(): SupabaseClient {
   }
 
   const supabaseUrl = import.meta.env.VITE_SUPABASE_URL?.trim();
-  const supabaseKey = import.meta.env.VITE_SUPABASE_KEY?.trim();
+  const supabaseKey = (import.meta.env.VITE_SUPABASE_ANON_KEY ?? import.meta.env.VITE_SUPABASE_KEY)?.trim();
 
   if (!supabaseUrl) {
     throw new Error("إعداد VITE_SUPABASE_URL غير موجود.");
   }
 
   if (!supabaseKey) {
-    throw new Error("إعداد VITE_SUPABASE_KEY غير موجود.");
+    throw new Error("إعداد VITE_SUPABASE_ANON_KEY غير موجود.");
   }
 
   try {
