@@ -96,7 +96,7 @@ The legacy UI's local owner/cashier PIN and role are not server authentication. 
 - Sale, purchase, expense, and return paths now reject unsafe cash/customer/supplier balance arithmetic before commit.
 - Weight stock uses integer grams with explicit entered-unit snapshots and per-kilogram cost basis in the Dexie domain.
 - New product opening stock creates a stock movement; product edits cannot silently change stock quantity or storage unit; CSV import runs in one transaction.
-- Latest verified CI before this documentation update: 13 test files, 68 tests passed, production build passed.
+- Latest verified CI before this documentation update: 13 test files, 69 tests passed, production build passed.
 
 ### Critical remaining architecture gaps
 
@@ -104,7 +104,7 @@ The legacy UI's local owner/cashier PIN and role are not server authentication. 
 - Domain operations still import and transact directly against the Dexie singleton. The current Repository interface is not yet the actual storage adapter boundary.
 - Supabase still serves the device-access gate through `app_access`; it is not the authoritative store for sales, purchases, inventory, customer/supplier balances, cash, or reports.
 - The current device gate is not a substitute for authenticated user identity, store membership, and tenant-scoped authorization.
-- Payment and payment-allocation records are not yet first-class domain entities; current payment logic updates debt balances and cash movements but does not preserve a complete allocation/receipt record.
+- Payment and payment-allocation entities are now implemented in the local Dexie domain. Payments persist a receipt record, allocate against debts oldest-first with a stable allocation order, and link the cash movement to the payment receipt. Backup schema version 2 includes both tables. Payment reversal/correction workflow and active-screen integration remain pending.
 - Product creation, stock count, purchases, returns, damages and sale paths need a complete cross-operation ledger reconciliation test suite.
 - Backup schema validation and export/import have unit checks but not yet a complete browser-level round-trip test.
 - Offline outbox, retry, idempotent server posting, and multi-device conflict handling are not implemented.
