@@ -954,13 +954,18 @@ export async function createPurchaseReturn(input: PurchaseReturnInput): Promise<
       const product = await db.products.get(productId)
       if (!product) throw new Error('الصنف غير موجود')
       if (product.storeId !== input.storeId) throw new Error('الصنف لا ينتمي لهذا المحل')
+      if (!Number.isSafeInteger(product.quantity) || product.quantity <= 0 ||
+          !Number.isSafeInteger(product.stockValue) || product.stockValue < 0) {
+        throw new Error('قيمة أو كمية المخزون غير صالحة لتنفيذ مرتجع الشراء')
+      }
       if (product.quantity < quantity) throw new Error('كمية المرتجع تتجاوز المخزون الحالي')
-      const costRemoved = product.quantity > 0
-        ? Math.round((product.stockValue * quantity) / product.quantity)
-        : amount
+      const costRemoved = roundedProportionalAmount(product.stockValue, quantity, product.quantity)
+      const remainingStockValue = product.stockValue - costRemoved
+      if (!Number.isSafeInteger(remainingStockValue) || remainingStockValue < 0) {
+        throw new Error('تعذر حساب قيمة المخزون المتبقية بأمان')
+      }
       product.quantity -= quantity
-      product.stockValue = Math.max(0, product.stockValue - costRemoved)
-      if (product.quantity === 0) product.stockValue = 0
+      product.stockValue = product.quantity === 0 ? 0 : remainingStockValue
       product.updatedAt = new Date().toISOString()
       await db.products.put(product)
     }
