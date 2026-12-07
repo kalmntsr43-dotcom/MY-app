@@ -138,6 +138,26 @@ describe("quarantineLegacyCurrencies", () => {
     }])).toThrow("Invalid legacy currency archive at index 0.");
   });
 
+  it("rejects malformed legacy transfer, debt collection and exchange-rate fields instead of dropping them", () => {
+    expect(() => quarantineLegacyCurrencies({ internalTransfers: {} })).toThrow(
+      "Invalid legacy internal transfers collection in backup.",
+    );
+    expect(() => quarantineLegacyCurrencies({ internalTransfers: [null] })).toThrow(
+      "Invalid legacy internal transfers collection in backup.",
+    );
+    expect(() => quarantineLegacyCurrencies({ debtCollectionsSar: "40" })).toThrow(
+      "Invalid legacy SAR debt collection value in backup.",
+    );
+    expect(() => quarantineLegacyCurrencies({ sarToYerRate: "900" })).toThrow(
+      "Invalid legacy SAR exchange rate in backup.",
+    );
+  });
+
+  it("rejects legacy customer currency data without a stable customer id", () => {
+    expect(() => quarantineLegacyCurrencies({
+      customers: [{ balanceSar: 25 }],
+    })).toThrow("Cannot archive legacy customer currency data without a valid customer id.");
+  });
   it("rejects a non-object backup payload", () => {
     expect(() => quarantineLegacyCurrencies(null)).toThrow("Backup data must be an object.");
   });
