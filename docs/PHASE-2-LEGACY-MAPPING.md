@@ -47,11 +47,11 @@ When no saved payload exists, `loadInitialAppData()` returns the built-in initia
 
 ### Currency
 
-The active UI defines `CurrencyCode = "YER" | "SAR"`, stores SAR debt/expense/supplier/invoice values, performs exchange-rate conversions and includes internal transfers. The approved product target says YER only.
+The active UI defines `CurrencyCode = "YER" | "SAR"`, stores SAR debt/expense/supplier/invoice values, performs exchange-rate conversions and includes internal transfers. The approved product decision is YER only (`ر.ي`); SAR is not supported in the target application.
 
-Before implementing the YER-only migration:
-- prevent new SAR transactions in the target application;
-- define a clear archive/export policy for any pre-existing SAR records;
+The YER-only decision is final for all new product behavior. Before implementing the migration:
+- remove SAR transaction entry points, conversion controls, exchange-rate settings and SAR report totals from the target application;
+- preserve any legacy SAR values in a separately labeled archive/export for audit; do not import them into YER balances;
 - never convert old SAR values using an assumed or current exchange rate;
 - do not mix historic SAR amounts into YER reports;
 - verify that no real shop data exists before removing old SAR-only UI flows.
@@ -87,7 +87,7 @@ Legacy `ownerPin`, `cashierPin`, `role` and local session state are browser-mana
 
 ## 5. Next implementation order
 
-1. Define and test the YER-only domain boundary and quantity precision.
+1. Implement and test the YER-only domain boundary, including rejection of SAR in legacy import paths, and define quantity precision separately from money precision.
 2. Complete domain types for payment allocations, opening events, cash accounts, stock adjustments and reversal links.
 3. Implement server migration SQL and atomic commands in an isolated Supabase project.
 4. Implement a typed server repository/service adapter.
@@ -96,6 +96,10 @@ Legacy `ownerPin`, `cashierPin`, `role` and local session state are browser-mana
 7. Add Dexie cache/outbox and offline conflict handling.
 8. Run migration rehearsal, accounting reconciliation, tenant-isolation tests, backup/restore and end-to-end acceptance.
 
-## 6. Explicit non-changes
+## 6. Approved currency decision
+
+The product is YER-only. This is not a configurable currency preference. New sales, purchases, debts, payments, expenses, cash movements, reports, invoices and exports must use Yemeni rials only. Old SAR fields are legacy data requiring a separate archive/export decision; they must never be auto-converted or silently discarded. The UI cleanup must be performed as a controlled migration after inventorying all SAR references and their effects on totals.
+
+## 7. Explicit non-changes
 
 This audit has not changed the active UI, localStorage data, Supabase schema/policies, production deployment or PR merge state. It is a mapping document only.
