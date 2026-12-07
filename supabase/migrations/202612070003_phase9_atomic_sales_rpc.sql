@@ -208,7 +208,7 @@ begin
 
     if v_product.unit = 'gram' and v_line.entered_unit in ('kilogram','half_kilogram','quarter_kilogram')
        and v_line.quantity <> v_line.entered_quantity *
-         case v_line.entered_unit when 'kilogram' then 1000 when 'half_kilogram' then 500 else 250 end then
+         (case v_line.entered_unit when 'kilogram' then 1000 when 'half_kilogram' then 500 else 250 end) then
       raise exception 'invalid_weight_conversion';
     end if;
 
