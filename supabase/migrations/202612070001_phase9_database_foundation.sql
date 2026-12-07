@@ -293,6 +293,7 @@ create table if not exists public.debts (
   settled boolean not null default false,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
+  unique (store_id, id),
   check (
     (party_type = 'customer' and customer_id is not null and supplier_id is null) or
     (party_type = 'supplier' and supplier_id is not null and customer_id is null)
@@ -567,7 +568,18 @@ using (public.current_store_role(store_id) = 'owner')
 with check (public.current_store_role(store_id) = 'owner');
 
 -- No anonymous access to the new commercial schema.
-revoke all on all tables in schema public from anon;
+revoke all on
+  public.profiles, public.stores, public.store_memberships,
+  public.products, public.customers, public.suppliers,
+  public.sales, public.sale_lines, public.purchases, public.purchase_lines,
+  public.stock_movements, public.stock_counts, public.damages,
+  public.debts, public.payments, public.payment_allocations,
+  public.cash_accounts, public.cash_movements, public.expenses, public.day_closes,
+  public.sale_returns, public.sale_return_lines, public.purchase_returns,
+  public.purchase_return_lines, public.operation_requests, public.audit_logs,
+  public.suspended_carts
+from anon;
+
 grant select, insert, update, delete on
   public.profiles, public.stores, public.store_memberships,
   public.products, public.customers, public.suppliers,
