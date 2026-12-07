@@ -269,6 +269,58 @@ describe('معاملات المرحلة 2A', () => {
     expect((await db.cashAccounts.where('storeId').equals(store.id).first())?.balance).toBe(900)
   })
 
+  it('يرفض إعادة استخدام مفاتيح البيع والشراء والمصروف بتاريخ صريح مختلف', async () => {
+    const { store, product } = await seedStore()
+    await openCash({ storeId: store.id, openingBalance: 5000, idempotencyKey: 'date-replay-opening' })
+
+    await createPurchase({
+      storeId: store.id,
+      lines: [{ productId: product.id, quantity: 5, unitCost: 100 }],
+      cashPaid: 500,
+      creditPaid: 0,
+      idempotencyKey: 'date-replay-purchase',
+      dateKey: '2026-12-06',
+    })
+    await expect(createPurchase({
+      storeId: store.id,
+      lines: [{ productId: product.id, quantity: 5, unitCost: 100 }],
+      cashPaid: 500,
+      creditPaid: 0,
+      idempotencyKey: 'date-replay-purchase',
+      dateKey: '2026-12-07',
+    })).rejects.toThrow('مفتاح الشراء مستخدم لطلب مختلف')
+
+    await createSale({
+      storeId: store.id,
+      lines: [{ productId: product.id, quantity: 1, unitPrice: 150 }],
+      cashPaid: 150,
+      creditPaid: 0,
+      idempotencyKey: 'date-replay-sale',
+      dateKey: '2026-12-06',
+    })
+    await expect(createSale({
+      storeId: store.id,
+      lines: [{ productId: product.id, quantity: 1, unitPrice: 150 }],
+      cashPaid: 150,
+      creditPaid: 0,
+      idempotencyKey: 'date-replay-sale',
+      dateKey: '2026-12-07',
+    })).rejects.toThrow('مفتاح البيع مستخدم لطلب مختلف')
+
+    await createExpense({
+      storeId: store.id, amount: 50, category: 'نقل',
+      idempotencyKey: 'date-replay-expense', dateKey: '2026-12-06',
+    })
+    await expect(createExpense({
+      storeId: store.id, amount: 50, category: 'نقل',
+      idempotencyKey: 'date-replay-expense', dateKey: '2026-12-07',
+    })).rejects.toThrow('مفتاح المصروف مستخدم لطلب مختلف')
+
+    expect(await db.purchases.count()).toBe(1)
+    expect(await db.sales.count()).toBe(1)
+    expect(await db.expenses.count()).toBe(1)
+  })
+
   it('يسجل السحب كنوع مستقل ويرفض إعادة استخدام مفتاحه لطلب مختلف', async () => {
     const { store } = await seedStore()
     await openCash({ storeId: store.id, openingBalance: 1000, idempotencyKey: 'withdrawal-idempotency-opening' })
