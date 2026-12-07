@@ -35,8 +35,11 @@ export function InventoryScreen({ store }: Props) {
   const [movements, setMovements] = useState<StockMovement[]>([])
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
+  const [loading, setLoading] = useState(true)
+  const [savingAction, setSavingAction] = useState<'count' | 'damage' | null>(null)
 
   async function reload() {
+    setLoading(true)
     try {
       const items = await db.products.where('storeId').equals(store.id).filter((item) => !item.archived).toArray()
       const stockMovements = await getStockMovements(store.id, productId || undefined)
@@ -45,6 +48,8 @@ export function InventoryScreen({ store }: Props) {
       setError('')
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'تعذر تحميل بيانات المخزون')
+    } finally {
+      setLoading(false)
     }
   }
 
@@ -58,6 +63,8 @@ export function InventoryScreen({ store }: Props) {
   async function count() {
     setError('')
     setSuccess('')
+    if (savingAction) return
+    setSavingAction('count')
     try {
       if (!productId) throw new Error('يرجى اختيار الصنف')
       const count = await recordStockCount(store.id, productId, parseIntegerAmount(actualQuantity))
@@ -65,12 +72,16 @@ export function InventoryScreen({ store }: Props) {
       await reload()
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'تعذر حفظ الجرد')
+    } finally {
+      setSavingAction(null)
     }
   }
 
   async function damage() {
     setError('')
     setSuccess('')
+    if (savingAction) return
+    setSavingAction('damage')
     try {
       if (!productId) throw new Error('يرجى اختيار الصنف')
       await recordDamage({
@@ -84,6 +95,8 @@ export function InventoryScreen({ store }: Props) {
       await reload()
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'تعذر تسجيل التلف')
+    } finally {
+      setSavingAction(null)
     }
   }
 
@@ -91,6 +104,7 @@ export function InventoryScreen({ store }: Props) {
     <main className="mx-auto w-full max-w-5xl px-4 py-6 md:px-8">
       <h1 className="text-2xl font-bold text-emerald-950 dark:text-amber-100">المخزون والجرد</h1>
 
+      {loading && <p className="mt-4 rounded-xl bg-slate-100 px-4 py-3 text-sm text-slate-600" role="status">جارٍ تحميل بيانات المخزون...</p>}
       <section className="mt-5 grid gap-3 sm:grid-cols-3">
         <article className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-emerald-800 dark:bg-emerald-950">
           <p className="text-sm text-slate-500">عدد الأصناف النشطة</p>
@@ -131,17 +145,17 @@ export function InventoryScreen({ store }: Props) {
           <div className="rounded-2xl border p-4">
             <h3 className="font-bold">الجرد</h3>
             <input inputMode="numeric" className="mt-3 min-h-12 w-full rounded-xl border px-3" placeholder="الكمية الفعلية" value={actualQuantity} onChange={(event) => setActualQuantity(event.target.value)} />
-            <button type="button" className="mt-3 min-h-11 rounded-xl border border-emerald-300 px-4" onClick={count}>حفظ الجرد</button>
+            <button type="button" disabled={savingAction !== null || loading} className="mt-3 min-h-11 rounded-xl border border-emerald-300 px-4 disabled:cursor-not-allowed disabled:opacity-50" onClick={count}>{savingAction === 'count' ? 'جارٍ حفظ الجرد...' : 'حفظ الجرد'}</button>
           </div>
           <div className="rounded-2xl border p-4">
             <h3 className="font-bold">تسجيل تالف</h3>
             <input inputMode="numeric" className="mt-3 min-h-12 w-full rounded-xl border px-3" placeholder="الكمية التالفة" value={damageQuantity} onChange={(event) => setDamageQuantity(event.target.value)} />
             <input className="mt-3 min-h-12 w-full rounded-xl border px-3" placeholder="ملاحظة" value={damageNote} onChange={(event) => setDamageNote(event.target.value)} />
-            <button type="button" className="mt-3 min-h-11 rounded-xl border border-red-300 px-4 text-red-700" onClick={damage}>تسجيل التلف</button>
+            <button type="button" disabled={savingAction !== null || loading} className="mt-3 min-h-11 rounded-xl border border-red-300 px-4 text-red-700 disabled:cursor-not-allowed disabled:opacity-50" onClick={damage}>{savingAction === 'damage' ? 'جارٍ تسجيل التلف...' : 'تسجيل التلف'}</button>
           </div>
         </div>
         {error && <p className="mt-4 rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">{error}</p>}
-        {success && <p className="mt-4 rounded-xl bg-emerald-50 px-3 py-2 text-sm text-emerald-800">{success}</p>}
+        {success && <p className="mt-4 rounded-xl bg-emerald-50 px-3 py-2 text-sm text-emerald-800" role="status">{success}</p>}
       </section>
 
       <section className="mt-6">
