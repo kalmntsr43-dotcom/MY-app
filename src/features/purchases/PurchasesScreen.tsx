@@ -120,7 +120,13 @@ export function PurchasesScreen({ store }: Props) {
   }
 
   const handleBarcode = useCallback((value: string) => {
-    const product = products.find((item) => item.barcode?.trim() === value.trim())
+    const code = value.trim()
+    const cartonProduct = products.find((item) => item.unit === 'piece' && item.cartonBarcode?.trim() === code)
+    if (cartonProduct) {
+      addProductToDraft(cartonProduct, 'carton', '1', defaultUnitCost(cartonProduct, 'carton'))
+      return
+    }
+    const product = products.find((item) => item.unitBarcode?.trim() === code || item.barcode?.trim() === code)
     if (!product) {
       setError(`الباركود غير مرتبط بصنف: ${value}`)
       return
