@@ -18,6 +18,8 @@ interface Props {
 const defaultDraft = {
   name: '',
   barcode: '',
+  unitBarcode: '',
+  cartonBarcode: '',
   category: '',
   quantity: '0',
   unit: 'piece' as Product['unit'],
@@ -58,7 +60,7 @@ export function ProductsScreen({ store }: Props) {
     const needle = search.trim().toLowerCase()
     if (!needle) return products
     return products.filter((product) =>
-      [product.name, product.barcode, product.category]
+      [product.name, product.barcode, product.unitBarcode, product.cartonBarcode, product.category]
         .some((value) => value?.toLowerCase().includes(needle)),
     )
   }, [products, search])
@@ -74,6 +76,8 @@ export function ProductsScreen({ store }: Props) {
     setDraft({
       name: product.name,
       barcode: product.barcode ?? '',
+      unitBarcode: product.unitBarcode ?? product.barcode ?? '',
+      cartonBarcode: product.cartonBarcode ?? '',
       category: product.category ?? '',
       quantity: String(product.quantity),
       unit: product.unit,
@@ -93,14 +97,14 @@ export function ProductsScreen({ store }: Props) {
   }
 
   const handleBarcode = useCallback((barcode: string) => {
-    const existing = products.find((product) => product.barcode === barcode)
+    const existing = products.find((product) => [product.barcode, product.unitBarcode, product.cartonBarcode].includes(barcode))
     if (existing) {
       openEdit(existing)
       setError('تم العثور على المنتج؛ يمكن تعديل الباركود')
       return
     }
     setEditing(null)
-    setDraft({ ...defaultDraft, barcode })
+    setDraft({ ...defaultDraft, barcode, unitBarcode: barcode })
     setError('باركود جديد؛ أكمل بيانات المنتج')
   }, [products])
 
@@ -111,7 +115,9 @@ export function ProductsScreen({ store }: Props) {
       const cost = Number(draft.cost)
       await saveProduct(store.id, {
         name: draft.name,
-        barcode: draft.barcode,
+        barcode: draft.unitBarcode || draft.barcode,
+        unitBarcode: draft.unitBarcode || draft.barcode,
+        cartonBarcode: draft.cartonBarcode,
         category: draft.category,
         quantity,
         unit: draft.unit,
@@ -188,7 +194,8 @@ export function ProductsScreen({ store }: Props) {
           {editing && <p className="mb-3 rounded-xl bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-100">تعديل بيانات الصنف لا يغيّر رصيد المخزون أو وحدة التخزين. استخدم فاتورة شراء أو تسوية الجرد لتعديل الكمية.</p>}
           <div className="grid gap-3 sm:grid-cols-2">
             <input className="min-h-12 rounded-xl border px-3 dark:border-emerald-700 dark:bg-emerald-900" placeholder="اسم المنتج" value={draft.name} onChange={(event) => setDraft({ ...draft, name: event.target.value })} />
-            <input className="min-h-12 rounded-xl border px-3 dark:border-emerald-700 dark:bg-emerald-900" placeholder="الباركود" value={draft.barcode} onChange={(event) => setDraft({ ...draft, barcode: event.target.value })} />
+            <input className="min-h-12 rounded-xl border px-3 dark:border-emerald-700 dark:bg-emerald-900" placeholder="باركود الحبة / الوحدة الأساسية" value={draft.unitBarcode} onChange={(event) => setDraft({ ...draft, unitBarcode: event.target.value, barcode: event.target.value })} />
+            {draft.unit === 'piece' && <input className="min-h-12 rounded-xl border px-3 dark:border-emerald-700 dark:bg-emerald-900" placeholder="باركود الكرتون (اختياري)" value={draft.cartonBarcode} onChange={(event) => setDraft({ ...draft, cartonBarcode: event.target.value })} />}
             <input className="min-h-12 rounded-xl border px-3 dark:border-emerald-700 dark:bg-emerald-900" placeholder="التصنيف" value={draft.category} onChange={(event) => setDraft({ ...draft, category: event.target.value })} />
             <select disabled={Boolean(editing)} className="min-h-12 rounded-xl border px-3 dark:border-emerald-700 dark:bg-emerald-900 disabled:opacity-60" value={draft.unit} onChange={(event) => setDraft({ ...draft, unit: event.target.value as Product['unit'] })}>
               <option value="piece">مخزون بالقطعة</option>
