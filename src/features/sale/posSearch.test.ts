@@ -115,6 +115,7 @@ describe('بيانات الدفع المستقلة لكل سلة', () => {
       settlementType: 'نقد',
       paidAmountInput: 0,
       selectedCustomerId: 'customer-default',
+      selectedWallet: 'نقد كاش',
     })
     expect(getCartCheckoutDetails(updated, 0)).toEqual(firstCart)
   })
