@@ -16,6 +16,7 @@ const SettingsScreen = lazy(() => import('./features/settings/SettingsScreen').t
 const ACTIVE_STORE_KEY = 'daftar-al-mahall-active-store-v1'
 
 const navigation = [
+  { to: '/', label: 'الرئيسية', short: 'الرئيسية', icon: '⌂' },
   { to: '/pos', label: 'البيع السريع', short: 'بيع', icon: '▣' },
   { to: '/products', label: 'المنتجات', short: 'منتجات', icon: '▤' },
   { to: '/purchases', label: 'المشتريات', short: 'شراء', icon: '＋' },
@@ -109,7 +110,7 @@ export default function ShopWorkspace() {
       <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-white/95 shadow-sm backdrop-blur">
         <div className="mx-auto flex min-h-[68px] max-w-[1600px] items-center justify-between gap-3 px-3 sm:px-5 lg:px-7">
           <div className="flex min-w-0 items-center gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#12334d] text-lg font-black text-white">د</div>
+            <NavLink to="/" aria-label="الصفحة الرئيسية" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#12334d] text-lg font-black text-white">د</NavLink>
             <div className="min-w-0">
               <p className="truncate text-sm font-black text-[#12334d] sm:text-base">دفتر المحل الذكي</p>
               <p className="truncate text-xs text-slate-500">{store.name} · {activeNavigation.label}</p>
@@ -143,6 +144,7 @@ export default function ShopWorkspace() {
         <main className="min-w-0 flex-1 pb-24 lg:pb-8">
           <Suspense fallback={<LoadingWorkspace />}>
           <Routes>
+            <Route path="/" element={<HomeDashboard store={store} />} />
             <Route path="/pos" element={<QuickSaleScreen store={store} />} />
             <Route path="/products" element={<ProductsScreen store={store} />} />
             <Route path="/purchases" element={<PurchasesScreen store={store} />} />
@@ -155,7 +157,7 @@ export default function ShopWorkspace() {
               setStore(next)
               localStorage.setItem(ACTIVE_STORE_KEY, next.id)
             }} />} />
-            <Route path="*" element={<Navigate to="/pos" replace />} />
+            <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
           </Suspense>
         </main>
