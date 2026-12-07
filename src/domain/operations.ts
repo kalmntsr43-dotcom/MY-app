@@ -2,6 +2,7 @@ import { db } from '../data/db'
 import { adenDateKey } from './ledger'
 import { isDayClosed } from './closing'
 import { proportionalAllocation } from './money'
+import { allocateStockCost } from './quantity'
 import type {
   BaseRecord,
   CashAccount,
@@ -88,6 +89,9 @@ async function getOrCreateCash(storeId: EntityId, dateKey: string): Promise<Cash
 }
 
 export async function openCash(input: OpeningInput): Promise<CashAccount> {
+  if (!Number.isSafeInteger(input.openingBalance) || input.openingBalance < 0) {
+    throw new Error('الرصيد الافتتاحي يجب أن يكون عدداً صحيحاً غير سالب')
+  }
   return db.transaction('rw', [db.cashAccounts, db.cashMovements, db.operations], async () => {
     const dateKey = input.dateKey ?? adenDateKey()
     const existingOperation = await db.operations
@@ -99,6 +103,8 @@ export async function openCash(input: OpeningInput): Promise<CashAccount> {
       if (!account) throw new Error('تعذر استعادة رصيد الصندوق')
       return account
     }
+    const priorCashMovement = await db.cashMovements.where('storeId').equals(input.storeId).first()
+    if (priorCashMovement) throw new Error('تم تسجيل حركة في الصندوق مسبقاً؛ لا يمكن إعادة تعيين الرصيد الافتتاحي')
     let account = await getOrCreateCash(input.storeId, dateKey)
     account = { ...account, balance: input.openingBalance, openingBalance: input.openingBalance, openedDateKey: dateKey, updatedAt: new Date().toISOString() }
     await db.cashAccounts.put(account)
@@ -124,6 +130,19 @@ export async function openCash(input: OpeningInput): Promise<CashAccount> {
   })
 }
 
+function roundedProportionalAmount(total: number, part: number, whole: number): number {
+  if (!Number.isSafeInteger(total) || total < 0 ||
+      !Number.isSafeInteger(part) || part < 0 ||
+      !Number.isSafeInteger(whole) || whole <= 0 ||
+      part > whole) {
+    throw new Error('بيانات توزيع المبلغ غير صالحة')
+  }
+  if (part === whole) return total
+  const result = (BigInt(total) * BigInt(part) * 2n + BigInt(whole)) / (2n * BigInt(whole))
+  if (result > BigInt(Number.MAX_SAFE_INTEGER)) throw new Error('المبلغ يتجاوز الحد المسموح')
+  return Number(result)
+}
+
 async function assertDayOpen(storeId: EntityId, dateKey?: string) {
   const resolved = dateKey ?? adenDateKey()
   if (await isDayClosed(storeId, resolved)) {
@@ -131,15 +150,18 @@ async function assertDayOpen(storeId: EntityId, dateKey?: string) {
   }
 }
 
-function roundDivision(numerator: number, denominator: number): number {
-  if (denominator === 0) return 0
-  return Math.round(numerator / denominator)
-}
-
 export async function createSale(input: SaleInput): Promise<Sale> {
   await assertDayOpen(input.storeId, input.dateKey)
   if (input.lines.length === 0) throw new Error('يجب إضافة صنف واحد على الأقل')
-  if (input.cashPaid < 0 || input.creditPaid < 0) throw new Error('قيمة الدفع لا يمكن أن تكون سالبة')
+  if (!Number.isSafeInteger(input.cashPaid) || !Number.isSafeInteger(input.creditPaid) || input.cashPaid < 0 || input.creditPaid < 0) {
+    throw new Error('قيمة الدفع يجب أن تكون أعداداً صحيحة غير سالبة')
+  }
+  if (input.lines.some((line) => !Number.isSafeInteger(line.quantity) || line.quantity <= 0)) {
+    throw new Error('كمية البيع يجب أن تكون عدداً صحيحاً موجباً')
+  }
+  if (input.lines.some((line) => !Number.isSafeInteger(line.unitPrice) || line.unitPrice < 0)) {
+    throw new Error('سعر البيع يجب أن يكون عدداً صحيحاً غير سالب')
+  }
 
   return db.transaction('rw', [db.operations, db.products, db.stores, db.sales, db.customers, db.debts, db.cashAccounts, db.cashMovements, db.stockMovements], async () => {
     const existingOperation = await db.operations
@@ -162,58 +184,93 @@ export async function createSale(input: SaleInput): Promise<Sale> {
       if (customer.storeId !== input.storeId) throw new Error('العميل لا ينتمي لهذا المحل')
     }
 
-    const grossLines = await Promise.all(input.lines.map(async (line) => {
-      const product = await db.products.get(line.productId)
-      if (!product) throw new Error('صنف غير موجود')
-      if (product.storeId !== input.storeId) throw new Error('الصنف لا ينتمي لهذا المحل')
-      return { line, product }
-    }))
-    const subtotal = grossLines.reduce((sum, entry) => sum + entry.line.unitPrice * entry.line.quantity, 0)
+    const productLines = new Map<EntityId, Array<{ line: (typeof input.lines)[number]; index: number }>>()
+    input.lines.forEach((line, index) => {
+      const current = productLines.get(line.productId) ?? []
+      current.push({ line, index })
+      productLines.set(line.productId, current)
+    })
+
+    const grossLines = await Promise.all(
+      [...productLines.entries()].map(async ([productId, lines]) => {
+        const product = await db.products.get(productId)
+        if (!product) throw new Error('صنف غير موجود')
+        if (product.storeId !== input.storeId) throw new Error('الصنف لا ينتمي لهذا المحل')
+        const quantity = lines.reduce((sum, entry) => sum + entry.line.quantity, 0)
+        if (!Number.isSafeInteger(quantity)) throw new Error('إجمالي كمية الصنف يتجاوز الحد المسموح')
+        return { product, lines, quantity }
+      }),
+    )
+
+    const lineGrossAmounts = input.lines.map((line) => line.unitPrice * line.quantity)
+    if (lineGrossAmounts.some((amount) => !Number.isSafeInteger(amount))) {
+      throw new Error('إجمالي أحد أصناف البيع يتجاوز الحد المالي المسموح')
+    }
+    const subtotal = lineGrossAmounts.reduce((sum, amount) => sum + amount, 0)
+    if (!Number.isSafeInteger(subtotal)) throw new Error('إجمالي البيع يتجاوز الحد المالي المسموح')
     const discount = input.discount ?? 0
     if (!Number.isSafeInteger(discount) || discount < 0 || discount > subtotal) throw new Error('الخصم غير صحيح')
     const total = subtotal - discount
-    if (input.cashPaid + input.creditPaid !== total) throw new Error('يجب توزيع قيمة الفاتورة بالكامل على النقد والآجل')
+    const paidTotal = input.cashPaid + input.creditPaid
+    if (!Number.isSafeInteger(paidTotal) || paidTotal !== total) throw new Error('يجب توزيع قيمة الفاتورة بالكامل على النقد والآجل')
     if (input.creditPaid > 0 && !input.customerId) throw new Error('البيع الآجل يحتاج إلى عميل')
 
-    const allocations = proportionalAllocation(discount, grossLines.map((entry) => entry.line.unitPrice * entry.line.quantity))
-    const saleLines: SaleLine[] = []
+    const allocations = proportionalAllocation(discount, lineGrossAmounts)
+    const lineDiscounts = new Map<number, number>()
+    allocations.forEach((amount, index) => lineDiscounts.set(index, amount))
+    const saleLineResults: Array<{ index: number; line: SaleLine }> = []
+    for (const entry of grossLines) {
+      const { product, lines, quantity } = entry
+      const resultingQuantity = product.quantity - quantity
+      if (store.preventNegativeStock && resultingQuantity < 0) {
+        throw new Error(`لا يمكن بيع ${product.name} بكمية تتجاوز المخزون`)
+      }
 
-    for (let index = 0; index < grossLines.length; index += 1) {
-      const { line, product } = grossLines[index]
-      if (!Number.isSafeInteger(line.quantity) || line.quantity <= 0) throw new Error('كمية البيع يجب أن تكون عدداً صحيحاً موجباً')
-      const resultingQuantity = product.quantity - line.quantity
-      if (store.preventNegativeStock && resultingQuantity < 0) throw new Error(`لا يمكن بيع ${product.name} بكمية تتجاوز المخزون`)
-
-      let cost: number
+      let totalCost: number
       let costKnown: boolean
       if (product.quantity > 0) {
-        const knownQuantity = Math.min(product.quantity, line.quantity)
-        const knownCost = roundDivision(product.stockValue * knownQuantity, product.quantity)
-        const excessQuantity = line.quantity - knownQuantity
+        const knownQuantity = Math.min(product.quantity, quantity)
+        const knownCost = allocateStockCost(product.stockValue, product.quantity, knownQuantity)
+        const excessQuantity = quantity - knownQuantity
         const excessCost = excessQuantity * product.lastKnownCost
-        cost = knownCost + excessCost
-        costKnown = excessQuantity === 0 || product.lastKnownCost >= 0
+        if (!Number.isSafeInteger(excessCost)) throw new Error('تكلفة الصنف تتجاوز الحد المسموح')
+        totalCost = knownCost + excessCost
+        if (!Number.isSafeInteger(totalCost)) throw new Error('تكلفة الصنف تتجاوز الحد المسموح')
+        costKnown = excessQuantity === 0 || product.lastKnownCost > 0
         product.stockValue = Math.max(0, product.stockValue - knownCost)
       } else {
-        cost = line.quantity * product.lastKnownCost
+        totalCost = quantity * product.lastKnownCost
+        if (!Number.isSafeInteger(totalCost)) throw new Error('تكلفة الصنف تتجاوز الحد المسموح')
         costKnown = product.lastKnownCost > 0
       }
+
       product.quantity = resultingQuantity
       if (product.quantity === 0) product.stockValue = 0
       product.updatedAt = new Date().toISOString()
       await db.products.put(product)
 
-      const gross = line.unitPrice * line.quantity
-      const lineDiscount = allocations[index]
-      saleLines.push({
-        productId: line.productId,
-        quantity: line.quantity,
-        unitPrice: line.unitPrice,
-        lineTotal: gross - lineDiscount,
-        cost,
-        costKnown,
-      })
+      let remainingCost = totalCost
+      let remainingQuantity = quantity
+      for (const lineEntry of lines) {
+        const { line, index } = lineEntry
+        const lineCost = allocateStockCost(remainingCost, remainingQuantity, line.quantity)
+        const gross = line.unitPrice * line.quantity
+        saleLineResults.push({
+          index,
+          line: {
+            productId: line.productId,
+            quantity: line.quantity,
+            unitPrice: line.unitPrice,
+            lineTotal: gross - (lineDiscounts.get(index) ?? 0),
+            cost: lineCost,
+            costKnown,
+          },
+        })
+        remainingCost -= lineCost
+        remainingQuantity -= line.quantity
+      }
     }
+    const saleLines = saleLineResults.sort((a, b) => a.index - b.index).map((entry) => entry.line)
 
     const sale: Sale = {
       ...base(input.storeId),
@@ -296,7 +353,21 @@ export async function createSale(input: SaleInput): Promise<Sale> {
 export async function createPurchase(input: PurchaseInput): Promise<Purchase> {
   await assertDayOpen(input.storeId, input.dateKey)
   if (input.lines.length === 0) throw new Error('يجب إضافة صنف واحد على الأقل')
-  if (input.cashPaid < 0 || input.creditPaid < 0) throw new Error('قيمة الدفع لا يمكن أن تكون سالبة')
+  if (
+    !Number.isSafeInteger(input.cashPaid) ||
+    !Number.isSafeInteger(input.creditPaid) ||
+    input.cashPaid < 0 ||
+    input.creditPaid < 0
+  ) throw new Error('قيمة الدفع يجب أن تكون أعداداً صحيحة غير سالبة')
+  for (const line of input.lines) {
+    if (!Number.isSafeInteger(line.quantity) || line.quantity <= 0) throw new Error('كمية الشراء يجب أن تكون عدداً صحيحاً موجباً')
+    if (!Number.isSafeInteger(line.unitCost) || line.unitCost < 0) throw new Error('تكلفة الشراء غير صحيحة')
+    if (!Number.isSafeInteger(line.lineTotal) || line.lineTotal < 0) throw new Error('إجمالي سطر الشراء غير صحيح')
+    const expectedLineTotal = line.quantity * line.unitCost
+    if (!Number.isSafeInteger(expectedLineTotal) || line.lineTotal !== expectedLineTotal) {
+      throw new Error('إجمالي سطر الشراء غير صحيح')
+    }
+  }
 
   return db.transaction('rw', [db.operations, db.products, db.stores, db.purchases, db.suppliers, db.debts, db.cashAccounts, db.cashMovements, db.stockMovements], async () => {
     const existingOperation = await db.operations
@@ -311,8 +382,15 @@ export async function createPurchase(input: PurchaseInput): Promise<Purchase> {
 
     const dateKey = input.dateKey ?? adenDateKey()
     const total = input.lines.reduce((sum, line) => sum + line.lineTotal, 0)
-    if (input.cashPaid + input.creditPaid !== total) throw new Error('يجب توزيع قيمة فاتورة الشراء بالكامل')
+    if (!Number.isSafeInteger(total)) throw new Error('إجمالي فاتورة الشراء يتجاوز الحد المالي المسموح')
+    const paidTotal = input.cashPaid + input.creditPaid
+    if (!Number.isSafeInteger(paidTotal) || paidTotal !== total) throw new Error('يجب توزيع قيمة فاتورة الشراء بالكامل')
     if (input.creditPaid > 0 && !input.supplierId) throw new Error('الشراء الآجل يحتاج إلى مورد')
+    if (input.supplierId) {
+      const supplier = await db.suppliers.get(input.supplierId)
+      if (!supplier) throw new Error('المورد غير موجود')
+      if (supplier.storeId !== input.storeId) throw new Error('المورد لا ينتمي لهذا المحل')
+    }
 
     for (const line of input.lines) {
       if (!Number.isSafeInteger(line.quantity) || line.quantity <= 0) throw new Error('كمية الشراء يجب أن تكون عدداً صحيحاً موجباً')
@@ -323,13 +401,22 @@ export async function createPurchase(input: PurchaseInput): Promise<Purchase> {
       if (!product) throw new Error('صنف غير موجود')
       if (product.storeId !== input.storeId) throw new Error('الصنف لا ينتمي لهذا المحل')
 
+      if (!Number.isSafeInteger(product.quantity) || !Number.isSafeInteger(product.stockValue) || product.stockValue < 0) {
+        throw new Error('رصيد مخزون الصنف غير صالح')
+      }
+      const nextQuantity = product.quantity + line.quantity
+      if (!Number.isSafeInteger(nextQuantity)) throw new Error('كمية المخزون تتجاوز الحد المسموح')
       if (product.quantity < 0) {
-        const coveredQuantity = Math.min(line.quantity, -product.quantity)
-        product.quantity += line.quantity
-        product.stockValue = product.quantity > 0 ? (product.quantity - coveredQuantity) * line.unitCost : 0
+        const remainingQuantity = nextQuantity > 0 ? nextQuantity : 0
+        const nextStockValue = remainingQuantity * line.unitCost
+        if (!Number.isSafeInteger(nextStockValue)) throw new Error('قيمة المخزون تتجاوز الحد المسموح')
+        product.quantity = nextQuantity
+        product.stockValue = nextStockValue
       } else {
-        product.stockValue += line.lineTotal
-        product.quantity += line.quantity
+        const nextStockValue = product.stockValue + line.lineTotal
+        if (!Number.isSafeInteger(nextStockValue)) throw new Error('قيمة المخزون تتجاوز الحد المسموح')
+        product.stockValue = nextStockValue
+        product.quantity = nextQuantity
       }
       product.lastKnownCost = line.unitCost
       product.updatedAt = new Date().toISOString()
@@ -430,8 +517,11 @@ export async function createWithdrawal(input: WithdrawalInput): Promise<void> {
     if (existing) return
     const dateKey = input.dateKey ?? adenDateKey()
     const cash = await getOrCreateCash(input.storeId, dateKey)
-    if (cash.balance - input.amount < 0 && !input.allowNegativeCash) throw new Error('لا يمكن أن يصبح الصندوق سالباً دون تأكيد صريح')
-    cash.balance -= input.amount
+    if (!Number.isSafeInteger(cash.balance)) throw new Error('رصيد الصندوق غير صالح')
+    const nextCashBalance = cash.balance - input.amount
+    if (!Number.isSafeInteger(nextCashBalance)) throw new Error('رصيد الصندوق يتجاوز الحد الحسابي الآمن')
+    if (nextCashBalance < 0 && !input.allowNegativeCash) throw new Error('لا يمكن أن يصبح الصندوق سالباً دون تأكيد صريح')
+    cash.balance = nextCashBalance
     cash.updatedAt = new Date().toISOString()
     await db.cashAccounts.put(cash)
     await db.cashMovements.put({
@@ -503,6 +593,7 @@ export async function createExpense(input: ExpenseInput): Promise<Expense> {
 export async function createPayment(input: PaymentInput): Promise<void> {
   await assertDayOpen(input.storeId, input.dateKey)
   if (!Number.isSafeInteger(input.amount) || input.amount <= 0) throw new Error('مبلغ التسديد يجب أن يكون عدداً موجباً')
+
   return db.transaction('rw', [db.operations, db.debts, db.customers, db.suppliers, db.cashAccounts, db.cashMovements], async () => {
     const existingOperation = await db.operations
       .where('[storeId+idempotencyKey]')
@@ -510,14 +601,51 @@ export async function createPayment(input: PaymentInput): Promise<void> {
       .first()
     if (existingOperation) return
 
+    if (input.partyType === 'customer') {
+      const customer = await db.customers.get(input.partyId)
+      if (!customer) throw new Error('العميل غير موجود')
+      if (customer.storeId !== input.storeId) throw new Error('الحساب لا ينتمي لهذا المحل')
+    } else {
+      const supplier = await db.suppliers.get(input.partyId)
+      if (!supplier) throw new Error('المورد غير موجود')
+      if (supplier.storeId !== input.storeId) throw new Error('الحساب لا ينتمي لهذا المحل')
+    }
+
     const dateKey = input.dateKey ?? adenDateKey()
-    let remaining = input.amount
     const debts = await db.debts
       .where('storeId')
       .equals(input.storeId)
       .filter((debt) => debt.partyType === input.partyType && debt.partyId === input.partyId && !debt.settled)
       .sortBy('dateKey')
+    let outstanding = 0
+    for (const debt of debts) {
+      if (!Number.isSafeInteger(debt.remainingAmount) || debt.remainingAmount <= 0 ||
+          !Number.isSafeInteger(outstanding + debt.remainingAmount)) {
+        throw new Error('سجلات الدين غير صالحة للتسديد؛ راجع حساب العميل أو المورد')
+      }
+      outstanding += debt.remainingAmount
+    }
+    if (outstanding <= 0) throw new Error('لا توجد ديون مستحقة لهذا الحساب')
+    if (input.amount > outstanding) throw new Error('مبلغ التسديد أكبر من إجمالي الدين المستحق')
 
+    const partyBalance = input.partyType === 'customer'
+      ? (await db.customers.get(input.partyId))?.balance
+      : (await db.suppliers.get(input.partyId))?.balance
+    if (!Number.isSafeInteger(partyBalance) || (partyBalance as number) < input.amount) {
+      throw new Error('رصيد الحساب لا يطابق الدين المستحق؛ أوقفنا التسديد لحماية الحسابات')
+    }
+
+    const cash = await getOrCreateCash(input.storeId, dateKey)
+    if (!Number.isSafeInteger(cash.balance)) throw new Error('رصيد الصندوق غير صالح')
+    const nextCashBalance = input.partyType === 'customer'
+      ? cash.balance + input.amount
+      : cash.balance - input.amount
+    if (!Number.isSafeInteger(nextCashBalance)) throw new Error('رصيد الصندوق يتجاوز الحد الحسابي الآمن')
+    if (input.partyType === 'supplier' && nextCashBalance < 0 && !input.allowNegativeCash) {
+      throw new Error('لا يمكن أن يصبح الصندوق سالباً دون تأكيد صريح')
+    }
+
+    let remaining = input.amount
     for (const debt of debts) {
       if (remaining === 0) break
       const applied = Math.min(debt.remainingAmount, remaining)
@@ -531,22 +659,10 @@ export async function createPayment(input: PaymentInput): Promise<void> {
     if (input.partyType === 'customer') {
       const customer = await db.customers.get(input.partyId)
       if (!customer) throw new Error('العميل غير موجود')
-      const paidToOldDebts = input.amount - remaining
-      customer.balance = Math.max(0, customer.balance - paidToOldDebts)
+      customer.balance -= input.amount
       customer.updatedAt = new Date().toISOString()
       await db.customers.put(customer)
-    } else {
-      const supplier = await db.suppliers.get(input.partyId)
-      if (!supplier) throw new Error('المورد غير موجود')
-      const paidToOldDebts = input.amount - remaining
-      supplier.balance = Math.max(0, supplier.balance - paidToOldDebts)
-      supplier.updatedAt = new Date().toISOString()
-      await db.suppliers.put(supplier)
-    }
-
-    const cash = await getOrCreateCash(input.storeId, dateKey)
-    if (input.partyType === 'customer') {
-      cash.balance += input.amount
+      cash.balance = nextCashBalance
       await db.cashMovements.put({
         ...base(input.storeId),
         dateKey,
@@ -557,8 +673,12 @@ export async function createPayment(input: PaymentInput): Promise<void> {
         description: 'تسديد دين عميل',
       })
     } else {
-      if (cash.balance - input.amount < 0 && !input.allowNegativeCash) throw new Error('لا يمكن أن يصبح الصندوق سالباً دون تأكيد صريح')
-      cash.balance -= input.amount
+      const supplier = await db.suppliers.get(input.partyId)
+      if (!supplier) throw new Error('المورد غير موجود')
+      supplier.balance -= input.amount
+      supplier.updatedAt = new Date().toISOString()
+      await db.suppliers.put(supplier)
+      cash.balance = nextCashBalance
       await db.cashMovements.put({
         ...base(input.storeId),
         dateKey,
@@ -569,6 +689,7 @@ export async function createPayment(input: PaymentInput): Promise<void> {
         description: 'تسديد دين مورد',
       })
     }
+
     cash.updatedAt = new Date().toISOString()
     await db.cashAccounts.put(cash)
     await db.operations.put({
@@ -632,17 +753,26 @@ export async function createSaleReturn(input: SaleReturnInput): Promise<SaleRetu
       .filter((item) => item.saleId === sale.id)
       .toArray()
 
-    const returnedByProduct = new Map<string, number>()
+    const returnedByProduct = new Map<string, { quantity: number; amount: number; cost: number }>()
     for (const item of previousReturns) {
       for (const line of item.lines) {
-        returnedByProduct.set(line.productId, (returnedByProduct.get(line.productId) ?? 0) + line.quantity)
+        const previous = returnedByProduct.get(line.productId) ?? { quantity: 0, amount: 0, cost: 0 }
+        previous.quantity += line.quantity
+        previous.amount += line.amount
+        previous.cost += line.cost
+        if (![previous.quantity, previous.amount, previous.cost].every(Number.isSafeInteger)) {
+          throw new Error('سجلات المرتجعات السابقة غير صالحة')
+        }
+        returnedByProduct.set(line.productId, previous)
       }
     }
 
     const requestedByProduct = new Map<string, number>()
     for (const item of input.lines) {
       if (!Number.isSafeInteger(item.quantity) || item.quantity <= 0) throw new Error('كمية المرتجع يجب أن تكون عدداً صحيحاً موجباً')
-      requestedByProduct.set(item.productId, (requestedByProduct.get(item.productId) ?? 0) + item.quantity)
+      const combinedQuantity = (requestedByProduct.get(item.productId) ?? 0) + item.quantity
+      if (!Number.isSafeInteger(combinedQuantity)) throw new Error('إجمالي كمية المرتجع أكبر من الحد المسموح')
+      requestedByProduct.set(item.productId, combinedQuantity)
     }
 
     const dateKey = input.dateKey ?? adenDateKey()
@@ -651,19 +781,34 @@ export async function createSaleReturn(input: SaleReturnInput): Promise<SaleRetu
     let totalCost = 0
 
     for (const [productId, quantity] of requestedByProduct) {
-      const soldLine = sale.lines.find((line) => line.productId === productId)
-      if (!soldLine) throw new Error('الصنف غير موجود في فاتورة البيع')
-      const alreadyReturned = returnedByProduct.get(productId) ?? 0
-      if (alreadyReturned + quantity > soldLine.quantity) throw new Error('كمية المرتجع تتجاوز الكمية المباعة')
-
-      const amount = Math.round((soldLine.lineTotal * quantity) / soldLine.quantity)
-      const cost = Math.round((soldLine.cost * quantity) / soldLine.quantity)
+      const soldLines = sale.lines.filter((line) => line.productId === productId)
+      if (soldLines.length === 0) throw new Error('الصنف غير موجود في فاتورة البيع')
+      const soldQuantity = soldLines.reduce((sum, line) => sum + line.quantity, 0)
+      const soldAmount = soldLines.reduce((sum, line) => sum + line.lineTotal, 0)
+      const soldCost = soldLines.reduce((sum, line) => sum + line.cost, 0)
+      if (![soldQuantity, soldAmount, soldCost].every(Number.isSafeInteger) ||
+          soldQuantity <= 0 || soldAmount < 0 || soldCost < 0) {
+        throw new Error('بيانات الصنف في الفاتورة غير صالحة للمرتجع')
+      }
+      const previous = returnedByProduct.get(productId) ?? { quantity: 0, amount: 0, cost: 0 }
+      const cumulativeQuantity = previous.quantity + quantity
+      if (!Number.isSafeInteger(cumulativeQuantity) || cumulativeQuantity > soldQuantity) {
+        throw new Error('كمية المرتجع تتجاوز الكمية المباعة')
+      }
+      const cumulativeAmount = roundedProportionalAmount(soldAmount, cumulativeQuantity, soldQuantity)
+      const cumulativeCost = roundedProportionalAmount(soldCost, cumulativeQuantity, soldQuantity)
+      const amount = cumulativeAmount - previous.amount
+      const cost = cumulativeCost - previous.cost
+      if (amount < 0 || cost < 0) throw new Error('توزيع قيمة المرتجع غير صالح')
       totalAmount += amount
       totalCost += cost
+      if (!Number.isSafeInteger(totalAmount) || !Number.isSafeInteger(totalCost)) throw new Error('إجمالي المرتجع أكبر من الحد المسموح')
       returnedLines.push({ productId, quantity, amount, cost })
 
       const product = await db.products.get(productId)
       if (!product) throw new Error('الصنف غير موجود')
+      if (product.storeId !== input.storeId) throw new Error('الصنف لا ينتمي لهذا المحل')
+      if (!Number.isSafeInteger(product.quantity + quantity) || !Number.isSafeInteger(product.stockValue + cost)) throw new Error('تحديث المخزون يتجاوز الحد المسموح')
       product.quantity += quantity
       product.stockValue += cost
       product.updatedAt = new Date().toISOString()
@@ -684,6 +829,17 @@ export async function createSaleReturn(input: SaleReturnInput): Promise<SaleRetu
     await db.saleReturns.put(saleReturn)
 
     let remaining = totalAmount
+    if (input.refundMode === 'credit') {
+      if (!sale.customerId) throw new Error('لا يمكن رد المبلغ كرصيد دون ربط الفاتورة بعميل')
+      const availableCustomerDebt = await db.debts
+        .where('storeId').equals(input.storeId)
+        .filter((debt) => debt.partyType === 'customer' && debt.partyId === sale.customerId && debt.referenceId === sale.id && !debt.settled)
+        .toArray()
+      const outstandingForSale = availableCustomerDebt.reduce((sum, debt) => sum + debt.remainingAmount, 0)
+      if (outstandingForSale < totalAmount) {
+        throw new Error('لا يمكن رد كامل المبلغ كرصيد؛ رصيد دين العميل المتبقي أقل من قيمة المرتجع. اختر الرد النقدي')
+      }
+    }
     if (sale.customerId) {
       const saleDebts = await db.debts
         .where('storeId').equals(input.storeId)
@@ -691,15 +847,22 @@ export async function createSaleReturn(input: SaleReturnInput): Promise<SaleRetu
         .toArray()
       for (const debt of saleDebts) {
         if (remaining === 0) break
+        if (!Number.isSafeInteger(debt.remainingAmount) || debt.remainingAmount < 0) {
+          throw new Error('سجل دين العميل غير صالح لمعالجة المرتجع')
+        }
         const applied = Math.min(debt.remainingAmount, remaining)
+        const customer = await db.customers.get(sale.customerId)
+        if (applied > 0 && (!customer || customer.storeId !== input.storeId ||
+            !Number.isSafeInteger(customer.balance) || customer.balance < applied)) {
+          throw new Error('رصيد العميل لا يطابق الدين المسجل؛ تعذر معالجة المرتجع بأمان')
+        }
         debt.remainingAmount -= applied
         debt.settled = debt.remainingAmount === 0
         debt.updatedAt = new Date().toISOString()
         await db.debts.put(debt)
         remaining -= applied
-        const customer = await db.customers.get(sale.customerId)
-        if (customer) {
-          customer.balance = Math.max(0, customer.balance - applied)
+        if (customer && applied > 0) {
+          customer.balance -= applied
           customer.updatedAt = new Date().toISOString()
           await db.customers.put(customer)
         }
@@ -772,35 +935,66 @@ export async function createPurchaseReturn(input: PurchaseReturnInput): Promise<
       .where('storeId').equals(input.storeId)
       .filter((item) => item.purchaseId === purchase.id)
       .toArray()
-    const returnedByProduct = new Map<string, number>()
+    const returnedByProduct = new Map<string, { quantity: number; amount: number }>()
     for (const item of previousReturns) {
       for (const line of item.lines) {
-        returnedByProduct.set(line.productId, (returnedByProduct.get(line.productId) ?? 0) + line.quantity)
+        const previous = returnedByProduct.get(line.productId) ?? { quantity: 0, amount: 0 }
+        previous.quantity += line.quantity
+        previous.amount += line.amount
+        if (![previous.quantity, previous.amount].every(Number.isSafeInteger)) {
+          throw new Error('سجلات المرتجعات السابقة غير صالحة')
+        }
+        returnedByProduct.set(line.productId, previous)
       }
+    }
+
+    const requestedByProduct = new Map<string, number>()
+    for (const item of input.lines) {
+      if (!Number.isSafeInteger(item.quantity) || item.quantity <= 0) throw new Error('كمية المرتجع يجب أن تكون عدداً صحيحاً موجباً')
+      const combinedQuantity = (requestedByProduct.get(item.productId) ?? 0) + item.quantity
+      if (!Number.isSafeInteger(combinedQuantity)) throw new Error('إجمالي كمية المرتجع أكبر من الحد المسموح')
+      requestedByProduct.set(item.productId, combinedQuantity)
     }
 
     const dateKey = input.dateKey ?? adenDateKey()
     const resultLines: PurchaseReturn['lines'] = []
     let totalAmount = 0
-    for (const item of input.lines) {
-      if (!Number.isSafeInteger(item.quantity) || item.quantity <= 0) throw new Error('كمية المرتجع يجب أن تكون عدداً صحيحاً موجباً')
-      const purchasedLine = purchase.lines.find((line) => line.productId === item.productId)
-      if (!purchasedLine) throw new Error('الصنف غير موجود في فاتورة الشراء')
-      if ((returnedByProduct.get(item.productId) ?? 0) + item.quantity > purchasedLine.quantity) throw new Error('كمية المرتجع تتجاوز الكمية المشتراه')
-
-      const amount = purchasedLine.unitCost * item.quantity
+    for (const [productId, quantity] of requestedByProduct) {
+      const purchasedLines = purchase.lines.filter((line) => line.productId === productId)
+      if (purchasedLines.length === 0) throw new Error('الصنف غير موجود في فاتورة الشراء')
+      const purchasedQuantity = purchasedLines.reduce((sum, line) => sum + line.quantity, 0)
+      const purchasedAmount = purchasedLines.reduce((sum, line) => sum + line.lineTotal, 0)
+      if (![purchasedQuantity, purchasedAmount].every(Number.isSafeInteger) ||
+          purchasedQuantity <= 0 || purchasedAmount < 0) {
+        throw new Error('بيانات الصنف في فاتورة الشراء غير صالحة للمرتجع')
+      }
+      const previous = returnedByProduct.get(productId) ?? { quantity: 0, amount: 0 }
+      const cumulativeQuantity = previous.quantity + quantity
+      if (!Number.isSafeInteger(cumulativeQuantity) || cumulativeQuantity > purchasedQuantity) {
+        throw new Error('كمية المرتجع تتجاوز الكمية المشتراه')
+      }
+      const cumulativeAmount = roundedProportionalAmount(purchasedAmount, cumulativeQuantity, purchasedQuantity)
+      const amount = cumulativeAmount - previous.amount
+      if (amount < 0) throw new Error('توزيع قيمة مرتجع الشراء غير صالح')
       totalAmount += amount
-      resultLines.push({ productId: item.productId, quantity: item.quantity, amount })
+      if (!Number.isSafeInteger(totalAmount)) throw new Error('إجمالي المرتجع أكبر من الحد المسموح')
+      resultLines.push({ productId, quantity, amount })
 
-      const product = await db.products.get(item.productId)
+      const product = await db.products.get(productId)
       if (!product) throw new Error('الصنف غير موجود')
-      if (product.quantity < item.quantity) throw new Error('كمية المرتجع تتجاوز المخزون الحالي')
-      const costRemoved = product.quantity > 0
-        ? Math.round((product.stockValue * item.quantity) / product.quantity)
-        : amount
-      product.quantity -= item.quantity
-      product.stockValue = Math.max(0, product.stockValue - costRemoved)
-      if (product.quantity === 0) product.stockValue = 0
+      if (product.storeId !== input.storeId) throw new Error('الصنف لا ينتمي لهذا المحل')
+      if (!Number.isSafeInteger(product.quantity) || product.quantity <= 0 ||
+          !Number.isSafeInteger(product.stockValue) || product.stockValue < 0) {
+        throw new Error('قيمة أو كمية المخزون غير صالحة لتنفيذ مرتجع الشراء')
+      }
+      if (product.quantity < quantity) throw new Error('كمية المرتجع تتجاوز المخزون الحالي')
+      const costRemoved = roundedProportionalAmount(product.stockValue, quantity, product.quantity)
+      const remainingStockValue = product.stockValue - costRemoved
+      if (!Number.isSafeInteger(remainingStockValue) || remainingStockValue < 0) {
+        throw new Error('تعذر حساب قيمة المخزون المتبقية بأمان')
+      }
+      product.quantity -= quantity
+      product.stockValue = product.quantity === 0 ? 0 : remainingStockValue
       product.updatedAt = new Date().toISOString()
       await db.products.put(product)
     }
@@ -824,15 +1018,22 @@ export async function createPurchaseReturn(input: PurchaseReturnInput): Promise<
         .toArray()
       for (const debt of supplierDebts) {
         if (remaining === 0) break
+        if (!Number.isSafeInteger(debt.remainingAmount) || debt.remainingAmount < 0) {
+          throw new Error('سجل دين المورد غير صالح لمعالجة المرتجع')
+        }
         const applied = Math.min(debt.remainingAmount, remaining)
+        const supplier = await db.suppliers.get(purchase.supplierId)
+        if (applied > 0 && (!supplier || supplier.storeId !== input.storeId ||
+            !Number.isSafeInteger(supplier.balance) || supplier.balance < applied)) {
+          throw new Error('رصيد المورد لا يطابق الدين المسجل؛ تعذر معالجة المرتجع بأمان')
+        }
         debt.remainingAmount -= applied
         debt.settled = debt.remainingAmount === 0
         debt.updatedAt = new Date().toISOString()
         await db.debts.put(debt)
         remaining -= applied
-        const supplier = await db.suppliers.get(purchase.supplierId!)
-        if (supplier) {
-          supplier.balance = Math.max(0, supplier.balance - applied)
+        if (supplier && applied > 0) {
+          supplier.balance -= applied
           supplier.updatedAt = new Date().toISOString()
           await db.suppliers.put(supplier)
         }
@@ -876,7 +1077,7 @@ export async function createPurchaseReturn(input: PurchaseReturnInput): Promise<
 
 export async function recordDamage(input: DamageInput): Promise<DamageRecord> {
   await assertDayOpen(input.storeId, input.dateKey)
-  return db.transaction('rw', [db.operations, db.damages, db.products, db.audits, db.stockMovements], async () => {
+  return db.transaction('rw', [db.operations, db.damages, db.products, db.stores, db.audits, db.stockMovements], async () => {
     const existing = await db.operations
       .where('[storeId+idempotencyKey]')
       .equals([input.storeId, input.idempotencyKey])
@@ -887,15 +1088,36 @@ export async function recordDamage(input: DamageInput): Promise<DamageRecord> {
       return damage
     }
     if (!Number.isSafeInteger(input.quantity) || input.quantity <= 0) throw new Error('كمية التلف يجب أن تكون عدداً صحيحاً موجباً')
+
+    const store = await db.stores.get(input.storeId)
+    if (!store) throw new Error('المحل غير موجود')
     const product = await db.products.get(input.productId)
     if (!product) throw new Error('الصنف غير موجود')
     if (product.storeId !== input.storeId) throw new Error('الصنف لا ينتمي لهذا المحل')
+    if (!Number.isSafeInteger(product.quantity) ||
+        !Number.isSafeInteger(product.stockValue) || product.stockValue < 0 ||
+        !Number.isSafeInteger(product.lastKnownCost) || product.lastKnownCost < 0) {
+      throw new Error('بيانات مخزون الصنف غير صالحة')
+    }
+    if (store.preventNegativeStock && input.quantity > product.quantity) {
+      throw new Error('كمية التلف تتجاوز المخزون المتاح')
+    }
 
-    const cost = product.quantity >= input.quantity
-      ? Math.round((product.stockValue * input.quantity) / product.quantity)
-      : Math.round(product.lastKnownCost * input.quantity)
-    product.quantity -= input.quantity
-    product.stockValue = product.quantity === 0 ? 0 : Math.max(0, product.stockValue - cost)
+    const knownQuantity = Math.max(0, Math.min(product.quantity, input.quantity))
+    const knownCost = product.quantity > 0
+      ? allocateStockCost(product.stockValue, product.quantity, knownQuantity)
+      : 0
+    const excessQuantity = input.quantity - knownQuantity
+    const excessCost = excessQuantity * product.lastKnownCost
+    if (!Number.isSafeInteger(excessCost)) throw new Error('تكلفة التلف تتجاوز الحد المسموح')
+    const cost = knownCost + excessCost
+    if (!Number.isSafeInteger(cost)) throw new Error('تكلفة التلف تتجاوز الحد المسموح')
+
+    const resultingQuantity = product.quantity - input.quantity
+    if (!Number.isSafeInteger(resultingQuantity)) throw new Error('كمية المخزون تتجاوز الحد المسموح')
+    product.quantity = resultingQuantity
+    product.stockValue = Math.max(0, product.stockValue - knownCost)
+    if (product.quantity === 0) product.stockValue = 0
     product.updatedAt = new Date().toISOString()
     await db.products.put(product)
 
@@ -956,12 +1178,46 @@ export async function cancelSale(storeId: EntityId, saleId: EntityId, idempotenc
     if (sale.status === 'cancelled') return sale
     const returns = await db.saleReturns.where('storeId').equals(storeId).filter((item) => item.saleId === sale.id).count()
     if (returns > 0) throw new Error('لا يمكن إلغاء فاتورة لها مرتجعات')
-    const debts = await db.debts.where('storeId').equals(storeId).filter((debt) => debt.referenceId === sale.id).toArray()
+    const debts = await db.debts.where('storeId').equals(storeId).filter((debt) => debt.partyType === 'customer' && debt.referenceId === sale.id).toArray()
     if (debtHasSettlement(sale, debts)) throw new Error('لا يمكن إلغاء فاتورة لها تسديدات')
+
+    if (!Number.isSafeInteger(sale.cashPaid) || sale.cashPaid < 0 ||
+        !Number.isSafeInteger(sale.creditPaid) || sale.creditPaid < 0) {
+      throw new Error('بيانات مبالغ فاتورة البيع غير صالحة')
+    }
+    const originalDebtTotal = debts.reduce((sum, debt) => sum + debt.originalAmount, 0)
+    const remainingDebtTotal = debts.reduce((sum, debt) => sum + debt.remainingAmount, 0)
+    if (sale.creditPaid > 0 && (!Number.isSafeInteger(originalDebtTotal) ||
+        !Number.isSafeInteger(remainingDebtTotal) || originalDebtTotal !== sale.creditPaid ||
+        remainingDebtTotal !== sale.creditPaid)) {
+      throw new Error('دين الفاتورة لا يطابق قيمتها الآجلة؛ تعذر الإلغاء بأمان')
+    }
+    if (sale.creditPaid === 0 && debts.length > 0) {
+      throw new Error('توجد ديون مرتبطة بفاتورة نقدية؛ يلزم مراجعتها قبل الإلغاء')
+    }
+    if (sale.creditPaid > 0 && !sale.customerId) {
+      throw new Error('فاتورة البيع الآجل غير مرتبطة بعميل')
+    }
+    if (sale.customerId && sale.creditPaid > 0) {
+      const customer = await db.customers.get(sale.customerId)
+      if (!customer || customer.storeId !== storeId) throw new Error('العميل لا ينتمي لهذا المحل')
+      if (!Number.isSafeInteger(customer.balance) || customer.balance < sale.creditPaid) {
+        throw new Error('رصيد العميل لا يسمح بعكس الفاتورة بأمان')
+      }
+    }
 
     for (const line of sale.lines) {
       const product = await db.products.get(line.productId)
       if (!product) throw new Error('الصنف غير موجود')
+      if (product.storeId !== storeId) throw new Error('الصنف لا ينتمي لهذا المحل')
+      if (!Number.isSafeInteger(line.quantity) || line.quantity <= 0 ||
+          !Number.isSafeInteger(line.cost) || line.cost < 0 ||
+          !Number.isSafeInteger(product.quantity) ||
+          !Number.isSafeInteger(product.stockValue) || product.stockValue < 0 ||
+          !Number.isSafeInteger(product.quantity + line.quantity) ||
+          !Number.isSafeInteger(product.stockValue + line.cost)) {
+        throw new Error('بيانات إلغاء البيع غير صالحة')
+      }
       product.quantity += line.quantity
       product.stockValue += line.cost
       product.updatedAt = new Date().toISOString()
@@ -970,8 +1226,11 @@ export async function cancelSale(storeId: EntityId, saleId: EntityId, idempotenc
     const resolvedDate = dateKey ?? adenDateKey()
     if (sale.cashPaid > 0) {
       const cash = await getOrCreateCash(storeId, resolvedDate)
-      if (cash.balance - sale.cashPaid < 0) throw new Error('لا يمكن إلغاء الفاتورة لأن رد الصندوق سيجعله سالباً')
-      cash.balance -= sale.cashPaid
+      if (!Number.isSafeInteger(cash.balance)) throw new Error('رصيد الصندوق غير صالح')
+      const nextCashBalance = cash.balance - sale.cashPaid
+      if (!Number.isSafeInteger(nextCashBalance)) throw new Error('رصيد الصندوق يتجاوز الحد الحسابي الآمن')
+      if (nextCashBalance < 0) throw new Error('لا يمكن إلغاء الفاتورة لأن رد الصندوق سيجعله سالباً')
+      cash.balance = nextCashBalance
       await db.cashAccounts.put(cash)
       await db.cashMovements.put({
         ...base(storeId),
@@ -1037,21 +1296,51 @@ export async function cancelPurchase(storeId: EntityId, purchaseId: EntityId, id
     if (purchase.status === 'cancelled') return purchase
     const returns = await db.purchaseReturns.where('storeId').equals(storeId).filter((item) => item.purchaseId === purchase.id).count()
     if (returns > 0) throw new Error('لا يمكن إلغاء فاتورة لها مرتجعات')
-    const debts = await db.debts.where('storeId').equals(storeId).filter((debt) => debt.referenceId === purchase.id).toArray()
+    const debts = await db.debts.where('storeId').equals(storeId).filter((debt) => debt.partyType === 'supplier' && debt.referenceId === purchase.id).toArray()
     if (debtHasSettlement(purchase, debts)) throw new Error('لا يمكن إلغاء فاتورة لها تسديدات')
+    if (!Number.isSafeInteger(purchase.cashPaid) || purchase.cashPaid < 0 ||
+        !Number.isSafeInteger(purchase.creditPaid) || purchase.creditPaid < 0) {
+      throw new Error('بيانات مبالغ فاتورة الشراء غير صالحة')
+    }
+    const originalDebtTotal = debts.reduce((sum, debt) => sum + debt.originalAmount, 0)
+    const remainingDebtTotal = debts.reduce((sum, debt) => sum + debt.remainingAmount, 0)
+    if (purchase.creditPaid > 0) {
+      const supplier = purchase.supplierId ? await db.suppliers.get(purchase.supplierId) : undefined
+      if (!supplier || supplier.storeId !== storeId || !Number.isSafeInteger(supplier.balance) ||
+          supplier.balance < purchase.creditPaid || !Number.isSafeInteger(originalDebtTotal) ||
+          !Number.isSafeInteger(remainingDebtTotal) || originalDebtTotal !== purchase.creditPaid ||
+          remainingDebtTotal !== purchase.creditPaid) {
+        throw new Error('رصيد المورد أو دين الفاتورة لا يطابق قيمة الشراء الآجل؛ تعذر الإلغاء بأمان')
+      }
+    } else if (debts.length > 0) {
+      throw new Error('توجد ديون مرتبطة بفاتورة نقدية؛ يلزم مراجعتها قبل الإلغاء')
+    }
 
     for (const line of purchase.lines) {
       const product = await db.products.get(line.productId)
       if (!product) throw new Error('الصنف غير موجود')
+      if (product.storeId !== storeId) throw new Error('الصنف لا ينتمي لهذا المحل')
+      if (!Number.isSafeInteger(line.quantity) || line.quantity <= 0 ||
+          !Number.isSafeInteger(line.lineTotal) || line.lineTotal < 0 ||
+          !Number.isSafeInteger(product.quantity) ||
+          !Number.isSafeInteger(product.stockValue) || product.stockValue < 0) {
+        throw new Error('بيانات إلغاء الشراء غير صالحة')
+      }
       if (product.quantity < line.quantity) throw new Error('لا يمكن إلغاء الشراء دون إعادة كمية سالبة')
+      if (product.stockValue < line.lineTotal) {
+        throw new Error('لا يمكن عكس تكلفة فاتورة الشراء بأمان؛ قيمة المخزون المتبقية أقل من تكلفة الفاتورة')
+      }
       product.quantity -= line.quantity
-      product.stockValue = Math.max(0, product.stockValue - line.lineTotal)
+      product.stockValue -= line.lineTotal
       product.updatedAt = new Date().toISOString()
       await db.products.put(product)
     }
     const resolvedDate = dateKey ?? adenDateKey()
     if (purchase.cashPaid > 0) {
       const cash = await getOrCreateCash(storeId, resolvedDate)
+      if (!Number.isSafeInteger(cash.balance) || !Number.isSafeInteger(cash.balance + purchase.cashPaid)) {
+        throw new Error('رصيد الصندوق غير صالح لعكس فاتورة الشراء')
+      }
       cash.balance += purchase.cashPaid
       await db.cashAccounts.put(cash)
       await db.cashMovements.put({
@@ -1071,10 +1360,12 @@ export async function cancelPurchase(storeId: EntityId, purchaseId: EntityId, id
         await db.debts.put(debt)
       }
       const supplier = await db.suppliers.get(purchase.supplierId)
-      if (supplier) {
-        supplier.balance = Math.max(0, supplier.balance - purchase.creditPaid)
-        await db.suppliers.put(supplier)
+      if (!supplier || supplier.storeId !== storeId ||
+          !Number.isSafeInteger(supplier.balance) || supplier.balance < purchase.creditPaid) {
+        throw new Error('رصيد المورد لا يسمح بعكس الفاتورة بأمان')
       }
+      supplier.balance -= purchase.creditPaid
+      await db.suppliers.put(supplier)
     }
     purchase.status = 'cancelled'
     purchase.updatedAt = new Date().toISOString()

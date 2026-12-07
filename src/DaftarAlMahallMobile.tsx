@@ -53,6 +53,12 @@ import {
   Download,
   Upload,
 } from "lucide-react";
+import {
+  activeFinancialRecords,
+  isSafeMoneyAmount,
+  voidFinancialRecord,
+} from "./domain/legacyFinancialRecords";
+import { parseLegacyCurrencyArchives, quarantineLegacyCurrencies } from "./domain/legacyCurrencyArchive";
 
 type AuthMode = "trial" | "subscription";
 type AppRole = "cashier" | "owner";
@@ -133,6 +139,8 @@ interface CustomerDebt {
 
 interface SupplierBillRecord {
   id: string;
+  isVoided?: boolean;
+  voidedAt?: string;
   merchantName: string;
   supplierName: string;
   supplierPhone: string;
@@ -146,6 +154,8 @@ interface SupplierBillRecord {
 
 interface ExpenseEntry {
   id: string;
+  isVoided?: boolean;
+  voidedAt?: string;
   title: string;
   category: ExpenseKind;
   currency: CurrencyCode;
@@ -233,6 +243,7 @@ interface CompletionBanner {
 
 const SESSION_KEY = "daftar_al_mahall_stage1_v5_session";
 const DATA_KEY = "daftar_al_mahall_stage1_v5_data";
+const LEGACY_CURRENCY_ARCHIVE_KEY = "daftar_al_mahall_legacy_currency_archives_v1";
 const THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000;
 const MAX_TOP_SELLING = 10;
 const DEFAULT_WALLETS = ["نقد كاش", "جيب", "جوالي"];
@@ -545,10 +556,9 @@ function loadInitialAppData(): PersistedStoreData {
     if (!raw) return base;
     const parsed = JSON.parse(raw) as Partial<PersistedStoreData>;
     return {
-      products:
-        Array.isArray(parsed.products) && parsed.products.length > 0
-          ? parsed.products
-          : base.products,
+      products: Array.isArray(parsed.products)
+        ? parsed.products
+        : base.products,
       customers: Array.isArray(parsed.customers)
         ? parsed.customers.map((c) => ({
             ...c,
@@ -560,10 +570,9 @@ function loadInitialAppData(): PersistedStoreData {
         ? parsed.supplierBills
         : base.supplierBills,
       expenses: Array.isArray(parsed.expenses) ? parsed.expenses : base.expenses,
-      invoices:
-        Array.isArray(parsed.invoices) && parsed.invoices.length > 0
-          ? parsed.invoices
-          : base.invoices,
+      invoices: Array.isArray(parsed.invoices)
+        ? parsed.invoices
+        : base.invoices,
       wallets:
         Array.isArray(parsed.wallets) && parsed.wallets.length > 0
           ? parsed.wallets
@@ -976,7 +985,7 @@ export function DaftarAlMahallMobile() {
     try {
       localStorage.setItem(SESSION_KEY, JSON.stringify(session));
     } catch {
-      // تجاهل خطأ التخزين
+      setSettingsNotice("تعذر حفظ إعدادات الجلسة على هذا الجهاز. لا تغلق التطبيق قبل تصدير نسخة احتياطية.");
     }
   }, [session]);
 
@@ -996,7 +1005,7 @@ export function DaftarAlMahallMobile() {
       };
       localStorage.setItem(DATA_KEY, JSON.stringify(payload));
     } catch {
-      // تجاهل خطأ التخزين
+      setSettingsNotice("تعذر حفظ بيانات المحل على هذا الجهاز، وقد تكون مساحة التخزين ممتلئة. صدّر نسخة احتياطية فوراً.");
     }
   }, [
     products,
@@ -1244,7 +1253,7 @@ export function DaftarAlMahallMobile() {
         setPinError(null);
       } else {
         setPinError(
-          `رمز المالك غير صحيح (الرمز الحالي: ${session.ownerPin}).`
+          "رمز المالك غير صحيح. حاول مرة أخرى."
         );
       }
     } else {
@@ -1342,16 +1351,8 @@ export function DaftarAlMahallMobile() {
   };
 
   const handleExportBackupJson = () => {
-    const bundle = {
-      exportedAt: new Date().toISOString(),
-      store: {
-        storeName: session.storeName,
-        governorate: session.governorate,
-        district: session.district,
-        activity: session.activity,
-        closeTime: session.closeTime,
-      },
-      data: {
+    try {
+      const activeData = {
         products,
         customers,
         supplierBills,
@@ -1362,17 +1363,53 @@ export function DaftarAlMahallMobile() {
         debtCollectionsSar,
         internalTransfers,
         sarToYerRate,
-      },
-    };
-    const jsonStr = JSON.stringify(bundle, null, 2);
-    setBackupImportText(jsonStr);
-    if (navigator.clipboard?.writeText) {
-      navigator.clipboard.writeText(jsonStr).catch(() => {});
+      };
+      const quarantined = quarantineLegacyCurrencies(activeData);
+      const savedArchives = parseLegacyCurrencyArchives(
+        JSON.parse(localStorage.getItem(LEGACY_CURRENCY_ARCHIVE_KEY) || "[]")
+      );
+      const archiveCandidates = [
+        ...savedArchives,
+        ...(quarantined.hasLegacyCurrencyData ? [quarantined.archive] : []),
+      ];
+      const legacyCurrencyArchives = Array.from(
+        new Map(archiveCandidates.map((archive) => [JSON.stringify(archive), archive])).values()
+      );
+      const bundle = {
+        app: "daftar-al-mahall",
+        schemaVersion: 1,
+        exportedAt: new Date().toISOString(),
+        store: {
+          storeName: session.storeName,
+          governorate: session.governorate,
+          district: session.district,
+          activity: session.activity,
+          closeTime: session.closeTime,
+        },
+        data: quarantined.data,
+        legacyCurrencyArchives,
+      };
+      const jsonStr = JSON.stringify(bundle, null, 2);
+      const fileBlob = new Blob([jsonStr], { type: "application/json;charset=utf-8" });
+      const fileUrl = URL.createObjectURL(fileBlob);
+      const link = document.createElement("a");
+      const dateStamp = new Date().toISOString().replace(/[:.]/g, "-");
+      link.href = fileUrl;
+      link.download = `daftar-al-mahall-backup-${dateStamp}.json`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(fileUrl), 1000);
+
+      setBackupImportText(jsonStr);
+      if (navigator.clipboard?.writeText) {
+        navigator.clipboard.writeText(jsonStr).catch(() => {});
+      }
+      setSettingsNotice("تم تنزيل ملف النسخة الاحتياطية JSON. احتفظ به خارج الهاتف ولا تعتمد على وجوده داخل التطبيق فقط.");
+      showCompletionSignal("تم تنزيل النسخة الاحتياطية", "احتفظ بالملف في مكان آمن");
+    } catch {
+      setSettingsNotice("تعذر إنشاء ملف النسخة الاحتياطية. تحقق من مساحة الجهاز ثم حاول مجدداً.");
     }
-    setSettingsNotice(
-      "تم تجهيز النسخة الاحتياطية (JSON) ونسخها إلى الحافظة لربطها أو حفظها."
-    );
-    showCompletionSignal("تم تصدير النسخة", "جاهزة للحفظ أو الاستيراد");
   };
 
   const handleImportBackupJson = (e: React.FormEvent) => {
@@ -1383,45 +1420,169 @@ export function DaftarAlMahallMobile() {
     }
     try {
       const parsed = JSON.parse(backupImportText) as {
+        app?: string;
+        schemaVersion?: number;
         data?: Partial<PersistedStoreData>;
       };
-      const payload = parsed.data ?? (parsed as Partial<PersistedStoreData>);
-      if (
-        !Array.isArray(payload.products) ||
-        !Array.isArray(payload.customers)
-      ) {
-        setSettingsNotice("صيغة النسخة الاحتياطية غير مكتملة.");
+      if (parsed.app && parsed.app !== "daftar-al-mahall") {
+        setSettingsNotice("هذا الملف ليس نسخة احتياطية من دفتر المحل الذكي.");
         return;
       }
-      setProducts(payload.products as ProductItem[]);
-      setCustomers(payload.customers as CustomerDebt[]);
-      if (Array.isArray(payload.supplierBills))
-        setSupplierBills(payload.supplierBills as SupplierBillRecord[]);
-      if (Array.isArray(payload.expenses))
-        setExpenses(payload.expenses as ExpenseEntry[]);
-      if (Array.isArray(payload.invoices))
-        setInvoices(payload.invoices as InvoiceRecord[]);
-      if (Array.isArray(payload.wallets) && payload.wallets.length > 0)
-        setWallets(payload.wallets);
-      if (typeof payload.debtCollectionsYer === "number")
-        setDebtCollectionsYer(payload.debtCollectionsYer);
-      if (typeof payload.debtCollectionsSar === "number")
-        setDebtCollectionsSar(payload.debtCollectionsSar);
-      if (Array.isArray(payload.internalTransfers))
-        setInternalTransfers(payload.internalTransfers as InternalTransferEntry[]);
-      if (typeof payload.sarToYerRate === "number" && payload.sarToYerRate > 0) {
-        setSarToYerRate(payload.sarToYerRate);
-        setTransferRate(payload.sarToYerRate);
+      if (parsed.schemaVersion !== undefined && parsed.schemaVersion !== 1) {
+        setSettingsNotice("إصدار ملف النسخة غير مدعوم في هذا الإصدار من التطبيق.");
+        return;
+      }
+      const rawPayload = parsed.data ?? (parsed as Partial<PersistedStoreData>);
+      const quarantined = quarantineLegacyCurrencies(rawPayload);
+      const payload = quarantined.data as Partial<PersistedStoreData>;
+      const incomingArchives = parseLegacyCurrencyArchives(
+        (parsed as { legacyCurrencyArchives?: unknown }).legacyCurrencyArchives
+      );
+      const savedArchives = parseLegacyCurrencyArchives(
+        JSON.parse(localStorage.getItem(LEGACY_CURRENCY_ARCHIVE_KEY) || "[]")
+      );
+      const archiveCandidates = [
+        ...savedArchives,
+        ...incomingArchives,
+        ...(quarantined.hasLegacyCurrencyData ? [quarantined.archive] : []),
+      ];
+      const nextArchives = Array.from(
+        new Map(archiveCandidates.map((archive) => [JSON.stringify(archive), archive])).values()
+      );
+
+      const isRecord = (value: unknown): value is Record<string, unknown> =>
+        value !== null && typeof value === "object" && !Array.isArray(value);
+      const isRecordArray = (value: unknown): value is Array<Record<string, unknown>> =>
+        Array.isArray(value) && value.every(isRecord);
+      const hasUniqueStringIds = (items: Array<Record<string, unknown>>) => {
+        const ids = items.map((item) => item.id);
+        return ids.every((id) => typeof id === "string" && id.trim().length > 0) &&
+          new Set(ids).size === ids.length;
+      };
+      const validNonNegativeMoney = (value: unknown) =>
+        typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
+
+      if (
+        !isRecordArray(payload.products) ||
+        !hasUniqueStringIds(payload.products) ||
+        !payload.products.every((item) =>
+          typeof item.name === "string" &&
+          item.name.trim().length > 0 &&
+          validNonNegativeMoney(item.unitCostYer) &&
+          validNonNegativeMoney(item.unitPriceYer) &&
+          validNonNegativeMoney(item.stockUnits)
+        ) ||
+        !isRecordArray(payload.customers) ||
+        !hasUniqueStringIds(payload.customers) ||
+        !payload.customers.every((item) =>
+          typeof item.name === "string" &&
+          item.name.trim().length > 0 &&
+          validNonNegativeMoney(item.balanceYer)
+        )
+      ) {
+        setSettingsNotice("النسخة غير مكتملة أو تحتوي على أصناف أو عملاء ببيانات غير صالحة أو معرفات مكررة. لم يتم تغيير بيانات المحل.");
+        return;
       }
 
-      setSettingsNotice("تم استيراد البيانات وتحديث النظام بنجاح.");
-      showCompletionSignal("تم استيراد البيانات", "تمت مزامنة السجلات");
-    } catch {
-      setSettingsNotice("تعذر قراءة JSON؛ تأكد من صحة النص المنسوخ.");
+      const optionalCollections: Array<[unknown, string]> = [
+        [payload.supplierBills, "فواتير الموردين"],
+        [payload.expenses, "المصروفات"],
+        [payload.invoices, "الفواتير"],
+      ];
+      for (const [value, label] of optionalCollections) {
+        if (value !== undefined && (!isRecordArray(value) || !hasUniqueStringIds(value))) {
+          setSettingsNotice(`بيانات ${label} غير صالحة أو تحتوي على معرفات مفقودة/مكررة. لم يتم تغيير بيانات المحل.`);
+          return;
+        }
+      }
+
+      if (
+        payload.invoices !== undefined &&
+        !payload.invoices.every((invoice) => {
+          const rawInvoice: unknown = invoice;
+          if (!isRecord(rawInvoice)) return false;
+          return (
+            Array.isArray(rawInvoice.lines) &&
+            rawInvoice.lines.every((line) => isRecord(line)) &&
+            validNonNegativeMoney(rawInvoice.total) &&
+            validNonNegativeMoney(rawInvoice.paid) &&
+            validNonNegativeMoney(rawInvoice.due)
+          );
+        })
+      ) {
+        setSettingsNotice("توجد فاتورة أو تفاصيل أصناف غير صالحة في النسخة. لم يتم تغيير بيانات المحل.");
+        return;
+      }
+      if (
+        payload.wallets !== undefined &&
+        (!Array.isArray(payload.wallets) ||
+          !payload.wallets.every((item) => typeof item === "string" && item.trim().length > 0) ||
+          new Set(payload.wallets).size !== payload.wallets.length)
+      ) {
+        setSettingsNotice("قائمة قنوات الدفع في النسخة غير صالحة أو تحتوي على أسماء مكررة. لم يتم تغيير البيانات.");
+        return;
+      }
+      if (
+        payload.debtCollectionsYer !== undefined &&
+        !validNonNegativeMoney(payload.debtCollectionsYer)
+      ) {
+        setSettingsNotice("قيمة تحصيلات الريال اليمني غير صالحة. لم يتم تغيير البيانات.");
+        return;
+      }
+
+      // Prepare and persist the full replacement before changing React state.
+      // localStorage writes are atomic per key: write the additive archive first,
+      // then the complete active dataset. If the second write fails, the old
+      // active dataset remains intact (the extra archive is harmless and safe).
+      const restoredData: PersistedStoreData = {
+        products: payload.products as ProductItem[],
+        customers: payload.customers as CustomerDebt[],
+        supplierBills: (payload.supplierBills ?? []) as SupplierBillRecord[],
+        expenses: (payload.expenses ?? []) as ExpenseEntry[],
+        invoices: (payload.invoices ?? []) as InvoiceRecord[],
+        wallets: payload.wallets && payload.wallets.length > 0 ? payload.wallets : DEFAULT_WALLETS,
+        debtCollectionsYer: payload.debtCollectionsYer ?? 0,
+        debtCollectionsSar: 0,
+        internalTransfers: [],
+        sarToYerRate: DEFAULT_SAR_TO_YER_RATE,
+      };
+      const serializedArchives = JSON.stringify(nextArchives);
+      const serializedData = JSON.stringify(restoredData);
+      if (serializedArchives.length > 10_000_000 || serializedData.length > 20_000_000) {
+        setSettingsNotice("حجم النسخة كبير جداً للاستيراد الآمن. لم يتم تغيير بيانات المحل.");
+        return;
+      }
+      localStorage.setItem(LEGACY_CURRENCY_ARCHIVE_KEY, serializedArchives);
+      localStorage.setItem(DATA_KEY, serializedData);
+
+      setProducts(restoredData.products);
+      setCustomers(restoredData.customers);
+      setSupplierBills(restoredData.supplierBills);
+      setExpenses(restoredData.expenses);
+      setInvoices(restoredData.invoices);
+      setWallets(restoredData.wallets);
+      setDebtCollectionsYer(restoredData.debtCollectionsYer);
+      setDebtCollectionsSar(0);
+      setInternalTransfers([]);
+      setSarToYerRate(DEFAULT_SAR_TO_YER_RATE);
+      setTransferRate(DEFAULT_SAR_TO_YER_RATE);
+
+      setSettingsNotice(
+        quarantined.hasLegacyCurrencyData || incomingArchives.length > 0
+          ? "تم استيراد بيانات المحل. حُفظت سجلات العملات القديمة في أرشيف منفصل ولم تُضف إلى أرصدة الريال اليمني."
+          : "تم استيراد البيانات بعد التحقق من بنيتها. راجع الأصناف والعملاء والفواتير للتأكد من سلامتها."
+      );
+      showCompletionSignal("تم استيراد البيانات", "تم تحديث سجلات المحل");
+    } catch (error) {
+      setSettingsNotice(
+        error instanceof SyntaxError
+          ? "تعذر قراءة JSON؛ تأكد من صحة النص المنسوخ. لم يتم استبدال بيانات المحل."
+          : "تعذر حفظ النسخة على الجهاز أو اكتُشفت بيانات غير صالحة. لم يتم استبدال بيانات المحل."
+      );
     }
   };
 
-  const resolveModeForProduct = (
+    const resolveModeForProduct = (
     product: ProductItem,
     requested?: ItemUnitOption
   ): ItemUnitOption => {
@@ -1509,6 +1670,10 @@ export function DaftarAlMahallMobile() {
       mode,
       Math.max(1, product.unitsPerCarton)
     );
+    if (product.stockUnits < stockDelta) {
+      setPosNotice(`المخزون غير كافٍ للصنف "${product.name}". حدّث المخزون قبل البيع.`);
+      return;
+    }
     const costYer = Math.round(product.unitCostYer * stockDelta);
     const profitYer = priceYer - costYer;
     const displayPrice = convertYerToDisplay(priceYer);
@@ -2026,9 +2191,36 @@ export function DaftarAlMahallMobile() {
     }
 
     const customer = customers.find((c) => c.id === selectedCustomerId);
-    if (settlementType === "آجل" && !customer) {
+    const hasOutstandingDebt = cartSummary.dueDisplay > 0;
+    if (hasOutstandingDebt && !customer) {
       setPosNotice(
-        "يرجى اختيار عميل من القائمة أو إضافة عميل عبر الاسم والرقم."
+        "يوجد مبلغ متبقٍ على الفاتورة. اختر العميل حتى يُسجّل الدين على حسابه."
+      );
+      return;
+    }
+    if (
+      hasOutstandingDebt &&
+      !isOwner &&
+      !session.cashierPermissions.allowCreditSale
+    ) {
+      setPosNotice("صلاحية البيع الآجل غير مفعّلة لهذا الكاشير.");
+      return;
+    }
+
+    const requiredStock = new Map<string, number>();
+    for (const line of currentCart) {
+      const multiplier = getStockUnitsMultiplier(line.saleMode, line.unitsPerCarton);
+      requiredStock.set(
+        line.productId,
+        (requiredStock.get(line.productId) ?? 0) + line.qty * multiplier
+      );
+    }
+    const insufficientProduct = products.find(
+      (product) => (requiredStock.get(product.id) ?? 0) > product.stockUnits
+    );
+    if (insufficientProduct) {
+      setPosNotice(
+        `المخزون غير كافٍ للصنف "${insufficientProduct.name}". حدّث المخزون قبل إتمام البيع.`
       );
       return;
     }
@@ -2052,7 +2244,7 @@ export function DaftarAlMahallMobile() {
       })
     );
 
-    if (settlementType === "آجل" && customer && cartSummary.dueDisplay > 0) {
+    if (customer && cartSummary.dueDisplay > 0) {
       setCustomers((prev) =>
         prev.map((c) =>
           c.id === customer.id
@@ -2102,12 +2294,10 @@ export function DaftarAlMahallMobile() {
     const invoice: InvoiceRecord = {
       id: `INV-${Math.floor(1000 + Math.random() * 9000)}`,
       customerName:
-        settlementType === "آجل" && customer
+        cartSummary.dueDisplay > 0 && customer
           ? customer.name
-          : cartSummary.dueDisplay > 0
-            ? "زبون (دفع جزئي)"
-            : "زبون نقدي",
-      customerPhone: settlementType === "آجل" && customer ? customer.phone : "",
+          : "زبون نقدي",
+      customerPhone: cartSummary.dueDisplay > 0 && customer ? customer.phone : "",
       activity: session.activity,
       currency: saleCurrency,
       settlementType,
@@ -2162,24 +2352,11 @@ export function DaftarAlMahallMobile() {
 
   const handleQuickRestock = (
     prod: ProductItem,
-    mode: "unit" | "carton" | "kg"
+    _mode: "unit" | "carton" | "kg"
   ) => {
-    const mult = mode === "carton" ? Math.max(1, prod.unitsPerCarton) : 1;
-    setProducts((prev) =>
-      prev.map((p) =>
-        p.id === prod.id ? { ...p, stockUnits: p.stockUnits + mult } : p
-      )
-    );
     setStockNotice(
-      `تم توريد ${
-        mode === "carton"
-          ? `كرتون (+${mult})`
-          : mode === "kg"
-            ? "+1 كيلو"
-            : "+1 حبة"
-      } إلى "${prod.name}".`
+      `تم إيقاف الزيادة السريعة لمخزون "${prod.name}" مؤقتاً؛ لأنها لا تسجل تكلفة الشراء أو حركة الصندوق. سنعيدها ضمن شاشة توريد مرتبطة بالفاتورة والتكلفة حتى لا تتأثر دقة الأرباح.`
     );
-    showCompletionSignal("تم تحديث المخزون", `${prod.name} • +${mult}`);
   };
 
   const handleAddProduct = (e: React.FormEvent) => {
@@ -2266,8 +2443,8 @@ export function DaftarAlMahallMobile() {
   const handleAddExpense = (e: React.FormEvent) => {
     e.preventDefault();
     const cleanTitle = expTitle.trim();
-    const cleanAmt = Math.max(0, Math.round(Number(expAmount) || 0));
-    if (!cleanTitle || cleanAmt <= 0) {
+    const cleanAmt = Number(expAmount);
+    if (!cleanTitle || !isSafeMoneyAmount(cleanAmt)) {
       setExpNotice("أدخل بيان القيد ومبلغاً صحيحاً أكبر من صفر.");
       return;
     }
@@ -2304,35 +2481,32 @@ export function DaftarAlMahallMobile() {
   };
 
   const handleDeleteExpense = (id: string) => {
-    const removed = expenses.find((e) => e.id === id);
-    setExpenses((prev) => prev.filter((e) => e.id !== id));
-    if (removed) {
-      setExpNotice(
-        `تم حذف القيد "${removed.title}" (${formatMoney(
-          removed.amount,
-          removed.currency
-        )}).`
-      );
-    }
+    const removed = expenses.find((e) => e.id === id && !e.isVoided);
+    if (!removed) return;
+    const voidedAt = `اليوم ${nowLabel()}`;
+    setExpenses((prev) => voidFinancialRecord(prev, id, voidedAt));
+    setExpNotice(
+      `تم إلغاء القيد "${removed.title}" مع الاحتفاظ به في السجل.`
+    );
   };
 
   const handleAddSupplierBill = (e: React.FormEvent) => {
     e.preventDefault();
     const cleanSupplier = supSupplierName.trim();
     const cleanMerchant = supMerchantName.trim() || session.storeName;
-    const cleanTaken = Math.max(0, Math.round(Number(supTakenAmount) || 0));
-    const cleanPaid = Math.max(0, Math.round(Number(supPaidAmount) || 0));
+    const cleanTaken = Number(supTakenAmount);
+    const cleanPaid = Number(supPaidAmount);
 
     if (!cleanSupplier) {
       setSupNotice("يرجى إدخال اسم المورد.");
       return;
     }
-    if (cleanTaken <= 0) {
-      setSupNotice("أدخل المبلغ الذي أخذته من المورد (إجمالي الفاتورة).");
+    if (!isSafeMoneyAmount(cleanTaken)) {
+      setSupNotice("أدخل إجمالي فاتورة صحيحاً كعدد صحيح موجب.");
       return;
     }
-    if (cleanPaid > cleanTaken) {
-      setSupNotice("المبلغ المدفوع لا يمكن أن يتجاوز المبلغ المأخوذ من المورد.");
+    if (!isSafeMoneyAmount(cleanPaid, true) || cleanPaid > cleanTaken) {
+      setSupNotice("المبلغ المدفوع يجب أن يكون عدداً صحيحاً من صفر إلى إجمالي الفاتورة.");
       return;
     }
 
@@ -2378,10 +2552,26 @@ export function DaftarAlMahallMobile() {
     extraTaken: number,
     extraPaid: number
   ) => {
-    const cleanTakenAdd = Math.max(0, Math.round(Number(extraTaken) || 0));
-    const cleanPaidAdd = Math.max(0, Math.round(Number(extraPaid) || 0));
+    const existingRecord = supplierBills.find((item) => item.id === id);
+    if (!existingRecord || existingRecord.isVoided) {
+      setSupNotice("هذا السجل ملغي ولا يمكن تعديله.");
+      return;
+    }
+    const cleanTakenAdd = Number(extraTaken);
+    const cleanPaidAdd = Number(extraPaid);
+    if (
+      !isSafeMoneyAmount(cleanTakenAdd, true) ||
+      !isSafeMoneyAmount(cleanPaidAdd, true)
+    ) {
+      setSupNotice("المبالغ يجب أن تكون أعداداً صحيحة غير سالبة.");
+      return;
+    }
     if (cleanTakenAdd <= 0 && cleanPaidAdd <= 0) {
       setSupNotice("أدخل مبلغ توريد جديد أو مبلغ سداد للمورد.");
+      return;
+    }
+    if (cleanPaidAdd > existingRecord.debtAmount + cleanTakenAdd) {
+      setSupNotice("مبلغ السداد أكبر من الدين المتاح بعد احتساب التوريد الجديد.");
       return;
     }
 
@@ -2409,28 +2599,38 @@ export function DaftarAlMahallMobile() {
   };
 
   const handleDeleteSupplierBill = (id: string) => {
-    const removed = supplierBills.find((s) => s.id === id);
-    setSupplierBills((prev) => prev.filter((s) => s.id !== id));
-    if (removed) {
-      setSupNotice(`تم حذف سجل المورد "${removed.supplierName}".`);
-    }
+    const removed = supplierBills.find((s) => s.id === id && !s.isVoided);
+    if (!removed) return;
+    const voidedAt = `اليوم ${nowLabel()}`;
+    setSupplierBills((prev) => voidFinancialRecord(prev, id, voidedAt));
+    setActiveSupplierPayId((current) => (current === id ? null : current));
+    setSupNotice(
+      `تم إلغاء سجل المورد "${removed.supplierName}" مع الاحتفاظ به في السجل.`
+    );
   };
 
   const supplierSummary = useMemo(() => {
-    const takenYer = supplierBills
+    const activeSupplierBills = activeFinancialRecords(supplierBills);
+    const takenYer = activeSupplierBills
       .filter((s) => s.currency === "YER")
       .reduce((sum, s) => sum + s.takenAmount, 0);
-    const takenSar = supplierBills
+    const takenSar = activeSupplierBills
       .filter((s) => s.currency === "SAR")
       .reduce((sum, s) => sum + s.takenAmount, 0);
-    const debtYer = supplierBills
+    const debtYer = activeSupplierBills
       .filter((s) => s.currency === "YER")
       .reduce((sum, s) => sum + s.debtAmount, 0);
-    const debtSar = supplierBills
+    const debtSar = activeSupplierBills
       .filter((s) => s.currency === "SAR")
       .reduce((sum, s) => sum + s.debtAmount, 0);
+    const paidYer = activeSupplierBills
+      .filter((s) => s.currency === "YER")
+      .reduce((sum, s) => sum + s.paidAmount, 0);
+    const paidSar = activeSupplierBills
+      .filter((s) => s.currency === "SAR")
+      .reduce((sum, s) => sum + s.paidAmount, 0);
 
-    return { takenYer, takenSar, debtYer, debtSar };
+    return { takenYer, takenSar, debtYer, debtSar, paidYer, paidSar };
   }, [supplierBills]);
 
   const filteredSupplierBills = useMemo(() => {
@@ -2446,17 +2646,18 @@ export function DaftarAlMahallMobile() {
   }, [supplierBills, supSearch]);
 
   const expenseSummary = useMemo(() => {
-    const operatingYer = expenses
+    const activeExpenses = activeFinancialRecords(expenses);
+    const operatingYer = activeExpenses
       .filter((e) => e.category === "مصروف تشغيلي" && e.currency === "YER")
       .reduce((s, e) => s + e.amount, 0);
-    const operatingSar = expenses
+    const operatingSar = activeExpenses
       .filter((e) => e.category === "مصروف تشغيلي" && e.currency === "SAR")
       .reduce((s, e) => s + e.amount, 0);
 
-    const withdrawalsYer = expenses
+    const withdrawalsYer = activeExpenses
       .filter((e) => e.category === "سحب من المحل" && e.currency === "YER")
       .reduce((s, e) => s + e.amount, 0);
-    const withdrawalsSar = expenses
+    const withdrawalsSar = activeExpenses
       .filter((e) => e.category === "سحب من المحل" && e.currency === "SAR")
       .reduce((s, e) => s + e.amount, 0);
 
@@ -2558,10 +2759,11 @@ export function DaftarAlMahallMobile() {
       .filter((inv) => inv.currency === "SAR")
       .reduce((s, inv) => s + inv.paid, 0);
 
-    const yerExpenses = expenses
+    const activeExpenses = activeFinancialRecords(expenses);
+    const yerExpenses = activeExpenses
       .filter((ex) => ex.currency === "YER")
       .reduce((s, ex) => s + ex.amount, 0);
-    const sarExpenses = expenses
+    const sarExpenses = activeExpenses
       .filter((ex) => ex.currency === "SAR")
       .reduce((s, ex) => s + ex.amount, 0);
 
@@ -2579,11 +2781,19 @@ export function DaftarAlMahallMobile() {
 
     const yerVault = Math.max(
       0,
-      yerSalesFromInvoices + debtCollectionsYer - yerExpenses + transferNetYer
+      yerSalesFromInvoices +
+        debtCollectionsYer -
+        yerExpenses -
+        supplierSummary.paidYer +
+        transferNetYer
     );
     const sarVault = Math.max(
       0,
-      sarSalesFromInvoices + debtCollectionsSar - sarExpenses + transferNetSar
+      sarSalesFromInvoices +
+        debtCollectionsSar -
+        sarExpenses -
+        supplierSummary.paidSar +
+        transferNetSar
     );
 
     const totalSalesYerAll = invoices.reduce((s, inv) => {
@@ -2614,7 +2824,10 @@ export function DaftarAlMahallMobile() {
     const grossProfitYer = totalSalesYerAll - totalCostYer;
     const totalExpensesYerAll =
       yerExpenses + sarExpenses * Math.max(1, sarToYerRate);
-    const netProfitYer = grossProfitYer - totalExpensesYerAll;
+    const totalOperatingExpensesYerAll =
+      expenseSummary.operatingYer +
+      expenseSummary.operatingSar * Math.max(1, sarToYerRate);
+    const netProfitYer = grossProfitYer - totalOperatingExpensesYerAll;
 
     const totalReceivablesYer = customers.reduce((s, c) => s + c.balanceYer, 0);
     const totalReceivablesSar = customers.reduce((s, c) => s + c.balanceSar, 0);
@@ -2658,6 +2871,7 @@ export function DaftarAlMahallMobile() {
       totalCostYer,
       grossProfitYer,
       totalExpensesYerAll,
+      totalOperatingExpensesYerAll,
       netProfitYer,
       totalReceivablesYer,
       totalReceivablesSar,
@@ -2666,6 +2880,8 @@ export function DaftarAlMahallMobile() {
   }, [
     invoices,
     expenses,
+    expenseSummary,
+    supplierSummary,
     customers,
     debtCollectionsYer,
     debtCollectionsSar,
@@ -4250,6 +4466,9 @@ export function DaftarAlMahallMobile() {
 
           {activeTab === "stock" && (
             <div className="space-y-4">
+              <div className="rounded-2xl bg-amber-50 border border-amber-200 p-3 text-xs text-[#704b08]">
+                <strong>تنبيه محاسبي:</strong> أوقفنا التوريد السريع مؤقتاً لأنه كان يزيد الكمية دون تسجيل تكلفة الشراء أو حركة الصندوق. لن نسمح بتغيير المخزون بهذه الطريقة حتى تكتمل شاشة التوريد المحاسبية.
+              </div>
               {lowStockItems.length > 0 && (
                 <div className="rounded-2xl bg-amber-50 border border-amber-300 p-3.5 text-xs text-[#6f4b08] flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2 font-bold">
@@ -4775,14 +4994,14 @@ export function DaftarAlMahallMobile() {
                               <PackagePlus
                                 className={`w-3.5 h-3.5 ${currentTheme.accentText}`}
                               />
-                              <span>+1 حبة</span>
+                              <span>توريد حبة (موقوف مؤقتاً)</span>
                             </button>
                             <button
                               type="button"
                               onClick={() => handleQuickRestock(p, "carton")}
                               className="px-2.5 py-1.5 rounded-xl bg-[#fdf6e4] hover:bg-[#faecc8] text-[#7a540e] border border-[#e3c67d] font-bold"
                             >
-                              + كرتون ({p.unitsPerCarton})
+                              توريد كرتون ({p.unitsPerCarton}) — موقوف
                             </button>
                             <button
                               type="button"
@@ -4917,7 +5136,7 @@ export function DaftarAlMahallMobile() {
                     step={1}
                     value={expAmount || ""}
                     onChange={(e) =>
-                      setExpAmount(Math.round(Number(e.target.value) || 0))
+                      setExpAmount(Number(e.target.value) || 0)
                     }
                     placeholder="المبلغ"
                     className="rounded-xl border border-[#c7d6cd] bg-[#fafcfb] px-3 py-2 font-bold"
@@ -5009,6 +5228,11 @@ export function DaftarAlMahallMobile() {
                               <span className="font-bold text-sm text-[#132a1e]">
                                 {ex.title}
                               </span>
+                              {ex.isVoided && (
+                                <span className="text-[10px] px-2 py-0.5 rounded-full font-bold border bg-red-50 text-red-700 border-red-200">
+                                  ملغي
+                                </span>
+                              )}
                               <span
                                 className={`text-[10px] px-2 py-0.5 rounded-full font-bold border ${
                                   ex.category === "سحب من المحل"
@@ -5029,14 +5253,16 @@ export function DaftarAlMahallMobile() {
                             <span className="font-extrabold text-sm text-[#143d29]">
                               {formatMoney(ex.amount, ex.currency)}
                             </span>
-                            <button
-                              type="button"
-                              onClick={() => handleDeleteExpense(ex.id)}
-                              className="p-1.5 rounded-lg text-red-700 hover:bg-red-50"
-                              title="حذف القيد"
-                            >
-                              <Trash2 className="w-4 h-4" />
-                            </button>
+                            {!ex.isVoided && (
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteExpense(ex.id)}
+                                className="p-1.5 rounded-lg text-red-700 hover:bg-red-50"
+                                title="إلغاء القيد"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                            )}
                           </div>
                         </div>
                       ))
@@ -5064,7 +5290,7 @@ export function DaftarAlMahallMobile() {
                       className={`w-4 h-4 ${currentTheme.accentText}`}
                     />
                     <span>
-                      الموردين وفواتير التوريد ({supplierBills.length})
+                      الموردين وفواتير التوريد ({supplierBills.filter((item) => !item.isVoided).length})
                     </span>
                   </button>
 
@@ -5217,12 +5443,7 @@ export function DaftarAlMahallMobile() {
                           step={1}
                           value={supTakenAmount || ""}
                           onChange={(e) =>
-                            setSupTakenAmount(
-                              Math.max(
-                                0,
-                                Math.round(Number(e.target.value) || 0)
-                              )
-                            )
+                            setSupTakenAmount(Number(e.target.value) || 0)
                           }
                           placeholder="مثال: 150000"
                           className="w-full rounded-xl border border-[#c7d6cd] bg-[#fafcfb] px-3 py-2 font-bold"
@@ -5239,12 +5460,7 @@ export function DaftarAlMahallMobile() {
                           step={1}
                           value={supPaidAmount || ""}
                           onChange={(e) =>
-                            setSupPaidAmount(
-                              Math.max(
-                                0,
-                                Math.round(Number(e.target.value) || 0)
-                              )
-                            )
+                            setSupPaidAmount(Number(e.target.value) || 0)
                           }
                           placeholder="0 إذا كامل الفاتورة دين"
                           className="w-full rounded-xl border border-[#c7d6cd] bg-[#fafcfb] px-3 py-2 font-bold"
@@ -5319,6 +5535,7 @@ export function DaftarAlMahallMobile() {
                                   </div>
                                   <div className="text-[#52695d]">
                                     {sb.id} • {sb.note} • {sb.createdAt}
+                                    {sb.isVoided ? " • ملغي" : ""}
                                     {sb.supplierPhone
                                       ? ` • هاتف: ${sb.supplierPhone}`
                                       : ""}
@@ -5334,29 +5551,31 @@ export function DaftarAlMahallMobile() {
                                     دين له:{" "}
                                     {formatMoney(sb.debtAmount, sb.currency)}
                                   </span>
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      setActiveSupplierPayId(
-                                        isEditingRow ? null : sb.id
-                                      );
-                                      setSupplierExtraTakenAmount(0);
-                                      setSupplierExtraPayAmount(0);
-                                    }}
-                                    className={`px-2.5 py-1.5 rounded-xl ${currentTheme.primaryBg} ${currentTheme.primaryHover} text-[#fdfaf0] font-bold`}
-                                  >
-                                    سداد / توريد إضافي
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      handleDeleteSupplierBill(sb.id)
-                                    }
-                                    className="p-1.5 rounded-lg text-red-700 hover:bg-red-50"
-                                    title="حذف سجل المورد"
-                                  >
-                                    <Trash2 className="w-4 h-4" />
-                                  </button>
+                                  {!sb.isVoided && (
+                                    <>
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          setActiveSupplierPayId(
+                                            isEditingRow ? null : sb.id
+                                          );
+                                          setSupplierExtraTakenAmount(0);
+                                          setSupplierExtraPayAmount(0);
+                                        }}
+                                        className={`px-2.5 py-1.5 rounded-xl ${currentTheme.primaryBg} ${currentTheme.primaryHover} text-[#fdfaf0] font-bold`}
+                                      >
+                                        سداد / توريد إضافي
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() => handleDeleteSupplierBill(sb.id)}
+                                        className="p-1.5 rounded-lg text-red-700 hover:bg-red-50"
+                                        title="إلغاء سجل المورد"
+                                      >
+                                        <Trash2 className="w-4 h-4" />
+                                      </button>
+                                    </>
+                                  )}
                                 </div>
                               </div>
 
@@ -5374,12 +5593,7 @@ export function DaftarAlMahallMobile() {
                                       value={supplierExtraTakenAmount || ""}
                                       onChange={(e) =>
                                         setSupplierExtraTakenAmount(
-                                          Math.max(
-                                            0,
-                                            Math.round(
-                                              Number(e.target.value) || 0
-                                            )
-                                          )
+                                          Number(e.target.value) || 0
                                         )
                                       }
                                       className="w-full rounded-lg border border-[#c7d6cd] bg-white px-2.5 py-1.5 font-bold"
@@ -5398,12 +5612,7 @@ export function DaftarAlMahallMobile() {
                                       value={supplierExtraPayAmount || ""}
                                       onChange={(e) =>
                                         setSupplierExtraPayAmount(
-                                          Math.max(
-                                            0,
-                                            Math.round(
-                                              Number(e.target.value) || 0
-                                            )
-                                          )
+                                          Number(e.target.value) || 0
                                         )
                                       }
                                       className="w-full rounded-lg border border-[#c7d6cd] bg-white px-2.5 py-1.5 font-bold"
