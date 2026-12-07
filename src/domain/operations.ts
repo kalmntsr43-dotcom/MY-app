@@ -809,8 +809,11 @@ export async function createSaleReturn(input: SaleReturnInput): Promise<SaleRetu
     if (remaining > 0) {
       if (input.refundMode === 'cash') {
         const cash = await getOrCreateCash(input.storeId, dateKey)
-        if (cash.balance - remaining < 0 && !input.allowNegativeCash) throw new Error('لا يمكن رد المبلغ نقداً دون تأكيد الصندوق')
-        cash.balance -= remaining
+        if (!Number.isSafeInteger(cash.balance)) throw new Error('رصيد الصندوق غير صالح')
+        const nextCashBalance = cash.balance - remaining
+        if (!Number.isSafeInteger(nextCashBalance)) throw new Error('رصيد الصندوق يتجاوز الحد الحسابي الآمن')
+        if (nextCashBalance < 0 && !input.allowNegativeCash) throw new Error('لا يمكن رد المبلغ نقداً دون تأكيد الصندوق')
+        cash.balance = nextCashBalance
         cash.updatedAt = new Date().toISOString()
         await db.cashAccounts.put(cash)
         await db.cashMovements.put({
@@ -825,7 +828,10 @@ export async function createSaleReturn(input: SaleReturnInput): Promise<SaleRetu
       } else if (sale.customerId) {
         const customer = await db.customers.get(sale.customerId)
         if (!customer) throw new Error('العميل غير موجود')
-        customer.balance += remaining
+        if (!Number.isSafeInteger(customer.balance) || customer.balance < 0) throw new Error('رصيد العميل غير صالح')
+        const nextCustomerBalance = customer.balance + remaining
+        if (!Number.isSafeInteger(nextCustomerBalance)) throw new Error('رصيد العميل يتجاوز الحد الحسابي الآمن')
+        customer.balance = nextCustomerBalance
         customer.updatedAt = new Date().toISOString()
         await db.customers.put(customer)
       }
@@ -979,7 +985,10 @@ export async function createPurchaseReturn(input: PurchaseReturnInput): Promise<
 
     if (remaining > 0) {
       const cash = await getOrCreateCash(input.storeId, dateKey)
-      cash.balance += remaining
+      if (!Number.isSafeInteger(cash.balance)) throw new Error('رصيد الصندوق غير صالح')
+      const nextCashBalance = cash.balance + remaining
+      if (!Number.isSafeInteger(nextCashBalance)) throw new Error('رصيد الصندوق يتجاوز الحد الحسابي الآمن')
+      cash.balance = nextCashBalance
       cash.updatedAt = new Date().toISOString()
       await db.cashAccounts.put(cash)
       await db.cashMovements.put({
