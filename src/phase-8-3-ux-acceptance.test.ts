@@ -40,6 +40,7 @@ describe('phase 8.3 active application UX acceptance', () => {
 
   it('provides a direct sale path and a persistent product search field', () => {
     expect(sale).toContain('بحث عن منتج أو باركود')
+    expect(sale).toContain('aria-label="بحث المنتجات بالاسم أو الباركود"')
     expect(sale).toContain('<BarcodeScanner')
     expect(workspace).toContain("{ to: '/pos', label: 'البيع السريع'")
   })
@@ -48,6 +49,7 @@ describe('phase 8.3 active application UX acceptance', () => {
     expect(scanner).toContain('ستبقى مفتوحة لمسح المنتجات بالتتابع.')
     expect(scanner).toContain('امسح بالقارئ أو أدخل الباركود')
     expect(scanner).toContain('controlsRef.current?.stop()')
+    expect(scanner).toContain('aria-label="معاينة الكاميرا لمسح الباركود"')
   })
 
   it('uses fluid content sizing and minimum-height touch controls in the workspace shell', () => {
