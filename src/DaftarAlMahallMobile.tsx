@@ -4354,48 +4354,16 @@ export function DaftarAlMahallMobile() {
 
           {activeTab === "expenses" && (
             <div className="space-y-4">
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="bg-white rounded-2xl border border-[#dce6e0] p-3.5 shadow-sm">
-                  <div className="text-xs text-[#52695d] flex items-center justify-between font-bold">
-                    <span>مصاريف تشغيلية (ر.ي)</span>
-                    <ArrowUpRight className="w-4 h-4 text-[#143d29]" />
-                  </div>
-                  <div className="text-base font-extrabold text-[#143d29] mt-1">
-                    {yer(expenseSummary.operatingYer)}
-                  </div>
+                  <div className="text-xs text-[#52695d] font-bold">مصاريف تشغيلية (ر.ي)</div>
+                  <div className="text-base font-extrabold text-[#143d29] mt-1">{yer(expenseSummary.operatingYer)}</div>
                 </div>
-
-                <div className="bg-white rounded-2xl border border-[#e5c982] p-3.5 shadow-sm">
-                  <div className="text-xs text-[#5d420f] flex items-center justify-between font-bold">
-                    <span>مصاريف تشغيلية (ر.س)</span>
-                    <ArrowUpRight className="w-4 h-4 text-[#b7892b]" />
-                  </div>
-                  <div className="text-base font-extrabold text-[#7a540e] mt-1">
-                    {formatMoney(expenseSummary.operatingSar, "SAR")}
-                  </div>
-                </div>
-
                 <div className="bg-white rounded-2xl border border-[#dce6e0] p-3.5 shadow-sm">
-                  <div className="text-xs text-[#52695d] flex items-center justify-between font-bold">
-                    <span>سحب من المحل (ر.ي)</span>
-                    <ArrowDownLeft className="w-4 h-4 text-[#1b6b43]" />
-                  </div>
-                  <div className="text-base font-extrabold text-[#143d29] mt-1">
-                    {yer(expenseSummary.withdrawalsYer)}
-                  </div>
-                </div>
-
-                <div className="bg-white rounded-2xl border border-[#e5c982] p-3.5 shadow-sm">
-                  <div className="text-xs text-[#5d420f] flex items-center justify-between font-bold">
-                    <span>سحب من المحل (ر.س)</span>
-                    <ArrowDownLeft className="w-4 h-4 text-[#b7892b]" />
-                  </div>
-                  <div className="text-base font-extrabold text-[#7a540e] mt-1">
-                    {formatMoney(expenseSummary.withdrawalsSar, "SAR")}
-                  </div>
+                  <div className="text-xs text-[#52695d] font-bold">سحب من المحل (ر.ي)</div>
+                  <div className="text-base font-extrabold text-[#143d29] mt-1">{yer(expenseSummary.withdrawalsYer)}</div>
                 </div>
               </div>
-
               <div className="bg-white rounded-2xl border border-[#dce6e0] p-4 shadow-sm space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#eef3f0] pb-2.5">
                   <h2 className="font-bold text-sm text-[#143d29] flex items-center gap-1.5">
@@ -4438,16 +4406,7 @@ export function DaftarAlMahallMobile() {
                     className="lg:col-span-2 rounded-xl border border-[#c7d6cd] bg-[#fafcfb] px-3 py-2"
                   />
 
-                  <select
-                    value={expCurrency}
-                    onChange={(e) =>
-                      setExpCurrency(e.target.value as CurrencyCode)
-                    }
-                    className="rounded-xl border border-[#c7d6cd] bg-[#fafcfb] px-3 py-2 font-bold"
-                  >
-                    <option value="YER">يمني (ر.ي)</option>
-                    <option value="SAR">سعودي (ر.س)</option>
-                  </select>
+                  
 
                   <select
                     value={expChannel}
@@ -4519,19 +4478,7 @@ export function DaftarAlMahallMobile() {
                         </button>
                       ))}
 
-                      <select
-                        value={expFilterCurrency}
-                        onChange={(e) =>
-                          setExpFilterCurrency(
-                            e.target.value as "ALL" | CurrencyCode
-                          )
-                        }
-                        className="rounded-xl border border-[#c7d6cd] bg-[#fafcfb] px-2.5 py-1 font-bold"
-                      >
-                        <option value="ALL">كل العملات</option>
-                        <option value="YER">ر.ي فقط</option>
-                        <option value="SAR">ر.س فقط</option>
-                      </select>
+                      
                     </div>
 
                     <input
@@ -4582,7 +4529,7 @@ export function DaftarAlMahallMobile() {
 
                           <div className="flex items-center gap-2">
                             <span className="font-extrabold text-sm text-[#143d29]">
-                              {formatMoney(ex.amount, ex.currency)}
+                              {yer(ex.amount)}
                             </span>
                             {!ex.isVoided && (
                               <button
@@ -4667,14 +4614,7 @@ export function DaftarAlMahallMobile() {
                       </h2>
                       <span className="text-[11px] font-bold text-[#1b6b43]">
                         الدين المتبقي له:{" "}
-                        {formatMoney(
-                          Math.max(
-                            0,
-                            (Number(supTakenAmount) || 0) -
-                              (Number(supPaidAmount) || 0)
-                          ),
-                          supCurrency
-                        )}
+                        {yer(Math.max(0, (Number(supTakenAmount) || 0) - (Number(supPaidAmount) || 0)))}
                       </span>
                     </div>
 
@@ -4718,12 +4658,6 @@ export function DaftarAlMahallMobile() {
                         />
                       </div>
 
-                      <div>
-                        <label className="block font-bold text-[#274636] mb-1">
-                          العملة
-                        </label>
-                        
-                      </div>
                     </div>
 
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
