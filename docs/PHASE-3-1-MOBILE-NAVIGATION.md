@@ -44,4 +44,9 @@ Verify at viewport widths 320, 360, 375, 390, 412, and 430 CSS pixels, plus tabl
 
 ## Verification status
 
-The changed source was reviewed through its Git diff and the updated branch content was re-fetched. The existing CI workflow was not triggered for these commits and no local build/test runner was available through the connected GitHub session. Therefore, this document does not claim that TypeScript, production build, automated tests, or real-device viewport checks have passed. Those checks remain required before Phase 3.1 can be formally closed.
+- Quality checks run 366 passed on source commit `27e5c1e374bfbd1bf22c86b3d013a71494bcb91b`: dependency installation, all automated tests, and production build succeeded.
+- Quality checks run 367 passed on documentation commit `cd7faa666d9ec297b37b20a9fe87e31e4d39691f`; this includes the same application source plus the phase record.
+- GitHub Actions run 366: https://github.com/kalmntsr43-dotcom/MY-app/actions/runs/47851429913
+- GitHub Actions run 367: https://github.com/kalmntsr43-dotcom/MY-app/actions/runs/47851471965
+
+The automated quality/build gate is green. Real-device visual checks at the listed viewport widths have not been performed in this session; keep those as explicit usability verification in Phase 3.5 rather than claiming they have already passed.
