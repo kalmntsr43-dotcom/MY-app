@@ -631,7 +631,6 @@ export function DaftarAlMahallMobile() {
   const stockUnitBarcodeRef = useRef<HTMLInputElement | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
-  const scannedOnceRef = useRef(false);
   const fastScanBufferRef = useRef<{ code: string; lastTime: number }>({
     code: "",
     lastTime: 0,
@@ -1557,6 +1556,7 @@ export function DaftarAlMahallMobile() {
       // لا نكرر إضافة الرمز ما دام ظاهراً أمام العدسة. نسمح بقراءته
       // مرة أخرى بعد اختفائه من مجال الرؤية لفترة قصيرة.
       if (code === lastAcceptedCode && now - lastAcceptedAt < 900) {
+        lastAcceptedAt = now;
         return;
       }
       lastAcceptedCode = code;
