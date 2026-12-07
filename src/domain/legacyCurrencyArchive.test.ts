@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { quarantineLegacyCurrencies } from "./legacyCurrencyArchive";
+import { parseLegacyCurrencyArchives, quarantineLegacyCurrencies } from "./legacyCurrencyArchive";
 
 describe("quarantineLegacyCurrencies", () => {
   it("keeps YER balances active and moves SAR customer balances and movements to archive", () => {
@@ -103,6 +103,27 @@ describe("quarantineLegacyCurrencies", () => {
       { collection: "customers.balanceSar", record: { customerId: "c1", balanceSar: "75" } },
     ]);
     expect(result.hasLegacyCurrencyData).toBe(true);
+  });
+
+  it("validates archive bundles imported from backups", () => {
+    const validArchive = {
+      version: 1,
+      archivedAt: "2026-12-07T12:00:00.000Z",
+      customerBalancesSar: [],
+      customerMovementsSar: [],
+      supplierBillsSar: [],
+      expensesSar: [],
+      invoicesSar: [],
+      internalTransfers: [],
+      unsupportedCurrencyRecords: [],
+    };
+    expect(parseLegacyCurrencyArchives([validArchive])).toEqual([validArchive]);
+    expect(() => parseLegacyCurrencyArchives([{}])).toThrow(
+      "Invalid legacy currency archive at index 0.",
+    );
+    expect(() => parseLegacyCurrencyArchives({})).toThrow(
+      "Invalid legacy currency archives in backup.",
+    );
   });
 
   it("rejects a non-object backup payload", () => {
