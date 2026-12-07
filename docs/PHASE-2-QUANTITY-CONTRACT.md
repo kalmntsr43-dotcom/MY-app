@@ -101,6 +101,7 @@ The normalized base quantity is authoritative for stock movement. The entered qu
 - Fixed duplicate product lines in one sale: stock is deducted once per product, individual sale-line prices/discounts/costs are preserved, and receipt line order is retained.
 - Tightened purchase validation for safe-integer quantities, unit costs, line totals, invoice totals and payment amounts.
 - Added regression tests for duplicate sale lines and invalid purchase inputs.
+- Sale and purchase returns now aggregate duplicate product lines from the source invoice and allocate cumulative integer amounts/costs across partial returns, preserving the original total through rounding.
 - Unit normalization (including kg/half-kg/quarter-kg to grams) is not yet wired into active sale/purchase/return flows. Existing records and operation contracts still need a versioned migration and explicit line-level unit fields before that integration is safe.
 
 ## 10. Explicitly not done
