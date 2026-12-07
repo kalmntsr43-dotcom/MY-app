@@ -30,3 +30,35 @@ The active React entry still renders the legacy `src/DaftarAlMahallMobile.tsx` w
 ## Safety rule
 
 Do not merge this branch into `master`, publish a production deployment, or run a destructive migration without a separate explicit approval and a verified data backup.
+
+## Phase 1 closeout — 2026-12-07
+
+**Phase status: CLOSED as an audit and code-foundation phase.** This does not mean the product is production-ready or that the remaining architecture work is complete.
+
+### Verified CI evidence
+
+- Branch: `development/yer-only-greenfield`
+- Verified code commit: `44ca60e94245e37adf212dc0cd8aac139ff15c27`
+- GitHub Actions workflow: `Quality checks`, run `47839341702`
+- Result: success; all workflow steps completed.
+- Tests: 14 test files passed, 71 tests passed, including `ledgerReconciliation.test.ts` (2) and `setup.test.ts` (2).
+- Production build: `npm run build` succeeded, including TypeScript build and Vite production bundle.
+
+The CI dependency installation reported 4 moderate severity npm audit vulnerabilities. They are recorded for the security/dependency review; the workflow did not run `npm audit` as a failing gate.
+
+### Explicitly transferred to later phases
+
+These are not silently marked complete:
+
+1. **Phase 2 — database design:** finalize canonical quantity/unit and costing rules, tenant-aware schema, payment allocations, cash accounts and business-date/timezone rules.
+2. **Phase 3 — database implementation:** inspect the actual hosted Supabase schema and RLS read-only first; version approved migrations; implement server-authoritative atomic operations and tenant-isolation tests in an isolated development project.
+3. **Phase 4 — engineering integration:** extract domain operations from direct Dexie coupling and connect the active UI through typed services/repositories. The active legacy screen still uses localStorage; Dexie domain code is not yet the active persistence path.
+4. **Phases 5–7 — product workflows:** integrate and end-to-end test the redesigned UX, POS, purchases, inventory, debts, expenses, returns, cash and reports.
+5. **Phases 8–9 — security and acceptance:** authentication/membership, RLS, dependency review, backup/restore, offline synchronization, concurrency and real-device testing.
+
+### Release boundary
+
+- No live Supabase schema or RLS inspection is claimed.
+- No production database, access policy or deployment was changed by this closeout.
+- Do not merge this branch into `master` or publish it as production until the later-phase acceptance criteria are met and a separate release decision is made.
+- Vercel checks previously reported a `build-rate-limit` restriction. This is separate from the successful GitHub Actions test/build workflow and is not evidence of a source-code test failure.
