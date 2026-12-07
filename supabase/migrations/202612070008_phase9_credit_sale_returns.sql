@@ -1,5 +1,5 @@
 -- Phase 9.7.2: atomic credit sales returns.
--- Returns are limited to quantities and cash actually sold; all changes are transactional.
+-- Credit returns reduce only the outstanding debt from the original sale.
 
 begin;
 
@@ -31,7 +31,6 @@ declare
   v_cost bigint;
   v_total bigint := 0;
   v_total_prior_credit_refunds bigint := 0;
-  v_cash_balance bigint;
   v_request_hash text;
   v_existing_hash text;
   v_existing_status text;
