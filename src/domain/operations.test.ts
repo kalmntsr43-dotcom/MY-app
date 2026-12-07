@@ -254,6 +254,12 @@ describe('معاملات المرحلة 2A', () => {
 
   it('يرفض إلغاء بيع إذا أصبح الصنف تابعاً لمحل آخر دون تغيير الفاتورة', async () => {
     const { store, product } = await seedStore()
+    await openCash({
+      storeId: store.id,
+      openingBalance: 500,
+      dateKey: '2026-12-06',
+      idempotencyKey: 'cancel-sale-cross-store-opening',
+    })
     await createPurchase({
       storeId: store.id,
       lines: [{ productId: product.id, quantity: 2, unitCost: 100, lineTotal: 200 }],
