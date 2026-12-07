@@ -843,7 +843,6 @@ export function DaftarAlMahallMobile() {
   const [debtSearch, setDebtSearch] = useState("");
   const [debtNewName, setDebtNewName] = useState("");
   const [debtNewPhone, setDebtNewPhone] = useState("");
-  const [debtNewCurrency, setDebtNewCurrency] = useState<CurrencyCode>("YER");
   const [debtNewOpeningAmount, setDebtNewOpeningAmount] = useState(0);
   const [activeDebtCustomerId, setActiveDebtCustomerId] = useState<string | null>(
     null
@@ -851,8 +850,6 @@ export function DaftarAlMahallMobile() {
   const [debtActionMode, setDebtActionMode] = useState<"سداد" | "إضافة دين">(
     "سداد"
   );
-  const [debtActionCurrency, setDebtActionCurrency] =
-    useState<CurrencyCode>("YER");
   const [debtActionAmount, setDebtActionAmount] = useState<number>(0);
   const [debtActionWallet, setDebtActionWallet] = useState<string>("نقد كاش");
   const [debtActionNote, setDebtActionNote] = useState("");
@@ -2009,30 +2006,22 @@ export function DaftarAlMahallMobile() {
       setDebtNotice("يرجى إدخال اسم العميل.");
       return;
     }
-    const cleanOpening = Math.max(
-      0,
-      Math.round(Number(debtNewOpeningAmount) || 0)
-    );
+    const cleanOpening = Math.max(0, Math.round(Number(debtNewOpeningAmount) || 0));
     const created: CustomerDebt = {
       id: `c-${Date.now()}`,
       name: debtNewName.trim(),
       phone: debtNewPhone.trim() || "770000000",
-      balanceYer: debtNewCurrency === "YER" ? cleanOpening : 0,
-      balanceSar: debtNewCurrency === "SAR" ? cleanOpening : 0,
+      balanceYer: cleanOpening,
+      balanceSar: 0,
       lastUpdated: `اليوم ${nowLabel()}`,
-      movements:
-        cleanOpening > 0
-          ? [
-              {
-                id: `m-${Date.now()}`,
-                type: "إضافة دين",
-                currency: debtNewCurrency,
-                amount: cleanOpening,
-                note: "رصيد افتتاحي مستقل",
-                dateLabel: `اليوم ${nowLabel()}`,
-              },
-            ]
-          : [],
+      movements: cleanOpening > 0 ? [{
+        id: `m-${Date.now()}`,
+        type: "إضافة دين",
+        currency: "YER",
+        amount: cleanOpening,
+        note: "رصيد افتتاحي",
+        dateLabel: `اليوم ${nowLabel()}`,
+      }] : [],
     };
     setCustomers((prev) => [created, ...prev]);
     setSelectedCustomerId(created.id);
@@ -2045,7 +2034,7 @@ export function DaftarAlMahallMobile() {
   const handleSubmitDebtMovement = (e: React.FormEvent) => {
     e.preventDefault();
     if (!activeDebtCustomerId) return;
-    const target = customers.find((c) => c.id === activeDebtCustomerId);
+    const target = customers.find((customer) => customer.id === activeDebtCustomerId);
     if (!target) return;
 
     const cleanAmount = Math.max(0, Math.round(Number(debtActionAmount) || 0));
@@ -2054,107 +2043,49 @@ export function DaftarAlMahallMobile() {
       return;
     }
 
-    const currentCurrencyBalance =
-      debtActionCurrency === "SAR" ? target.balanceSar : target.balanceYer;
-
     if (debtActionMode === "سداد") {
-      if (cleanAmount > currentCurrencyBalance) {
-        setDebtNotice(
-          `مبلغ السداد أكبر من الرصيد المستحق بهذه العملة (${formatMoney(
-            currentCurrencyBalance,
-            debtActionCurrency
-          )}).`
-        );
+      if (cleanAmount > target.balanceYer) {
+        setDebtNotice(`مبلغ السداد أكبر من الرصيد المستحق (${yer(target.balanceYer)}).`);
         return;
       }
-
-      const nextBalance = Math.max(0, currentCurrencyBalance - cleanAmount);
-      setCustomers((prev) =>
-        prev.map((c) =>
-          c.id === target.id
-            ? {
-                ...c,
-                balanceYer:
-                  debtActionCurrency === "YER" ? nextBalance : c.balanceYer,
-                balanceSar:
-                  debtActionCurrency === "SAR" ? nextBalance : c.balanceSar,
-                lastUpdated: `اليوم ${nowLabel()}`,
-                movements: [
-                  {
-                    id: `m-${Date.now()}`,
-                    type: "سداد",
-                    currency: debtActionCurrency,
-                    amount: cleanAmount,
-                    note:
-                      debtActionNote.trim() ||
-                      `تحصيل سداد عبر ${debtActionWallet}`,
-                    dateLabel: `اليوم ${nowLabel()}`,
-                  },
-                  ...(c.movements ?? []),
-                ],
-              }
-            : c
-        )
-      );
-
-      if (debtActionCurrency === "SAR") {
-        setDebtCollectionsSar((prev) => prev + cleanAmount);
-      } else {
-        setDebtCollectionsYer((prev) => prev + cleanAmount);
-      }
-
-      showCompletionSignal(
-        "تم تسجيل السداد",
-        `${target.name} • ${formatMoney(cleanAmount, debtActionCurrency)} • ${debtActionWallet}`
-      );
-      setDebtNotice(
-        `تم تسجيل سداد ${formatMoney(cleanAmount, debtActionCurrency)} من "${
-          target.name
-        }" والرصيد المتبقي بهذه العملة ${formatMoney(
-          nextBalance,
-          debtActionCurrency
-        )}.`
-      );
+      const nextBalance = target.balanceYer - cleanAmount;
+      setCustomers((prev) => prev.map((customer) => customer.id === target.id ? {
+        ...customer,
+        balanceYer: nextBalance,
+        lastUpdated: `اليوم ${nowLabel()}`,
+        movements: [{
+          id: `m-${Date.now()}`,
+          type: "سداد",
+          currency: "YER",
+          amount: cleanAmount,
+          note: debtActionNote.trim() || `تحصيل سداد عبر ${debtActionWallet}`,
+          dateLabel: `اليوم ${nowLabel()}`,
+        }, ...(customer.movements ?? [])],
+      } : customer));
+      setDebtCollectionsYer((previous) => previous + cleanAmount);
+      showCompletionSignal("تم تسجيل السداد", `${target.name} • ${yer(cleanAmount)} • ${debtActionWallet}`);
+      setDebtNotice(`تم تسجيل سداد ${yer(cleanAmount)} من "${target.name}" والرصيد المتبقي ${yer(nextBalance)}.`);
     } else {
-      const nextBalance = currentCurrencyBalance + cleanAmount;
-      setCustomers((prev) =>
-        prev.map((c) =>
-          c.id === target.id
-            ? {
-                ...c,
-                balanceYer:
-                  debtActionCurrency === "YER" ? nextBalance : c.balanceYer,
-                balanceSar:
-                  debtActionCurrency === "SAR" ? nextBalance : c.balanceSar,
-                lastUpdated: `اليوم ${nowLabel()}`,
-                movements: [
-                  {
-                    id: `m-${Date.now()}`,
-                    type: "إضافة دين",
-                    currency: debtActionCurrency,
-                    amount: cleanAmount,
-                    note: debtActionNote.trim() || "قيد ذمة إضافية",
-                    dateLabel: `اليوم ${nowLabel()}`,
-                  },
-                  ...(c.movements ?? []),
-                ],
-              }
-            : c
-        )
-      );
-
-      showCompletionSignal(
-        "تمت إضافة الدين",
-        `${target.name} • +${formatMoney(cleanAmount, debtActionCurrency)}`
-      );
-      setDebtNotice(
-        `تمت إضافة ${formatMoney(cleanAmount, debtActionCurrency)} على حساب "${
-          target.name
-        }" ليصبح الرصيد بهذه العملة ${formatMoney(
-          nextBalance,
-          debtActionCurrency
-        )}.`
-      );
+      const nextBalance = target.balanceYer + cleanAmount;
+      if (!Number.isSafeInteger(nextBalance)) {
+        setDebtNotice("الرصيد الناتج يتجاوز الحد المسموح.");
+        return;
+      }
+      setCustomers((prev) => prev.map((customer) => customer.id === target.id ? {
+        ...customer,
+        balanceYer: nextBalance,
+        lastUpdated: `اليوم ${nowLabel()}`,
+        movements: [{
+          id: `m-${Date.now()}`,
+          type: "إضافة دين",
+          currency: "YER",
+          amount: cleanAmount,
+          note: debtActionNote.trim() || "قيد ذمة إضافية",
+          dateLabel: `اليوم ${nowLabel()}`,
+        }, ...(customer.movements ?? [])],
+      } : customer));
+      showCompletionSignal("تمت إضافة الدين", `${target.name} • +${yer(cleanAmount)}`);
+      setDebtNotice(`تمت إضافة ${yer(cleanAmount)} على حساب "${target.name}" ليصبح الرصيد ${yer(nextBalance)}.`);
     }
 
     setDebtActionAmount(0);
@@ -2676,13 +2607,7 @@ export function DaftarAlMahallMobile() {
     return `967${digits.replace(/^0+/, "")}`;
   };
 
-  const formatCustomerBalancesText = (cust: CustomerDebt) => {
-    const parts: string[] = [];
-    if (cust.balanceYer > 0) parts.push(formatMoney(cust.balanceYer, "YER"));
-    if (cust.balanceSar > 0) parts.push(formatMoney(cust.balanceSar, "SAR"));
-    if (parts.length === 0) return formatMoney(0, "YER");
-    return parts.join(" و ");
-  };
+  const formatCustomerBalancesText = (cust: CustomerDebt) => yer(cust.balanceYer);
 
   const buildDebtMessageText = (cust: CustomerDebt) => {
     return `مرحباً ${cust.name}، نود تذكيركم بأن الرصيد المستحق عليكم لدى ${
