@@ -21,6 +21,7 @@ import type {
   SaleReturn,
   PurchaseReturn,
   DamageRecord,
+  StockCount,
 } from './types'
 
 export interface SaleInput {
@@ -1082,6 +1083,131 @@ export async function recordDamage(input: DamageInput): Promise<DamageRecord> {
       idempotencyKey: input.idempotencyKey,
     })
     return damage
+  })
+}
+
+export interface StockCountInput {
+  storeId: EntityId
+  productId: EntityId
+  actualQuantity: number
+  note?: string
+  idempotencyKey: string
+  dateKey?: string
+}
+
+/**
+ * Reconciles a physical count against canonical stock units (pieces or grams).
+ * The adjustment and its audit/ledger records are committed in one local
+ * transaction; the server implementation must repeat these checks atomically.
+ */
+export async function recordStockCount(input: StockCountInput): Promise<StockCount> {
+  await assertDayOpen(input.storeId, input.dateKey)
+  if (!Number.isSafeInteger(input.actualQuantity) || input.actualQuantity < 0) {
+    throw new Error('الكمية الفعلية يجب أن تكون عدداً صحيحاً غير سالب')
+  }
+
+  return db.transaction('rw', [
+    db.operations, db.stockCounts, db.products, db.stores, db.audits, db.stockMovements,
+  ], async () => {
+    const existing = await db.operations
+      .where('[storeId+idempotencyKey]')
+      .equals([input.storeId, input.idempotencyKey])
+      .first()
+    if (existing) {
+      const restored = await db.stockCounts.get(existing.referenceId)
+      if (!restored) throw new Error('تعذر استعادة تسوية الجرد')
+      return restored
+    }
+
+    const store = await db.stores.get(input.storeId)
+    if (!store) throw new Error('المحل غير موجود')
+    const product = await db.products.get(input.productId)
+    if (!product) throw new Error('الصنف غير موجود')
+    if (product.storeId !== input.storeId) throw new Error('الصنف لا ينتمي لهذا المحل')
+    if (!Number.isSafeInteger(product.quantity) ||
+        !Number.isSafeInteger(product.stockValue) || product.stockValue < 0 ||
+        !Number.isSafeInteger(product.lastKnownCost) || product.lastKnownCost < 0) {
+      throw new Error('بيانات مخزون الصنف غير صالحة للجرد')
+    }
+    if (product.quantity <= 0 && product.stockValue !== 0) {
+      throw new Error('قيمة المخزون لا تتطابق مع الكمية الحالية؛ يلزم تصحيحها قبل الجرد')
+    }
+
+    const systemQuantity = product.quantity
+    const difference = input.actualQuantity - systemQuantity
+    let costImpact = 0
+
+    if (difference > 0) {
+      let addedCost: number
+      if (systemQuantity > 0) {
+        const numerator = BigInt(product.stockValue) * BigInt(difference) * 2n + BigInt(systemQuantity)
+        const rounded = numerator / (2n * BigInt(systemQuantity))
+        if (rounded > BigInt(Number.MAX_SAFE_INTEGER)) throw new Error('تكلفة زيادة المخزون تتجاوز الحد المسموح')
+        addedCost = Number(rounded)
+      } else {
+        addedCost = product.unit === 'gram'
+          ? calculatePerKilogramLineTotal(difference, product.lastKnownCost)
+          : difference * product.lastKnownCost
+      }
+      if (!Number.isSafeInteger(addedCost) || !Number.isSafeInteger(product.stockValue + addedCost)) {
+        throw new Error('قيمة المخزون بعد الجرد تتجاوز الحد المسموح')
+      }
+      product.stockValue += addedCost
+      costImpact = addedCost
+    } else if (difference < 0) {
+      const removedQuantity = -difference
+      const removedCost = allocateStockCost(product.stockValue, systemQuantity, removedQuantity)
+      if (!Number.isSafeInteger(removedCost) || removedCost > product.stockValue) {
+        throw new Error('تعذر حساب تكلفة نقص المخزون بأمان')
+      }
+      product.stockValue -= removedCost
+      costImpact = -removedCost
+    }
+
+    product.quantity = input.actualQuantity
+    if (input.actualQuantity === 0) product.stockValue = 0
+    product.updatedAt = new Date().toISOString()
+    await db.products.put(product)
+
+    const dateKey = input.dateKey ?? adenDateKey()
+    const count: StockCount = {
+      ...base(input.storeId),
+      dateKey,
+      productId: product.id,
+      systemQuantity,
+      actualQuantity: input.actualQuantity,
+      difference,
+      note: input.note,
+      idempotencyKey: input.idempotencyKey,
+    }
+    await db.stockCounts.put(count)
+    await db.stockMovements.put({
+      ...base(input.storeId),
+      dateKey,
+      productId: product.id,
+      type: 'count',
+      quantityChange: difference,
+      costImpact,
+      referenceId: count.id,
+      note: input.note,
+    })
+    await db.operations.put({
+      ...base(input.storeId),
+      dateKey,
+      operation: 'stock_count',
+      idempotencyKey: input.idempotencyKey,
+      referenceId: count.id,
+    })
+    await db.audits.put({
+      ...base(input.storeId),
+      dateKey,
+      action: 'stock_count',
+      referenceId: count.id,
+      details: `تسوية جرد ${product.name}: ${systemQuantity} ← ${input.actualQuantity}`,
+      reason: input.note,
+      idempotencyKey: input.idempotencyKey,
+    })
+    return count
   })
 }
 
