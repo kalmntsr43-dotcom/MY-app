@@ -1578,4 +1578,96 @@ describe('معاملات المرحلة 2A', () => {
     expect((await db.cashAccounts.where('storeId').equals(store.id).first())?.balance).toBe(2000)
   })
 
+
+  it('يربط البيع الآجل والتحصيل الجزئي والمصروف في رصيد مالي واحد متطابق', async () => {
+    const { store, product, customer } = await seedStore()
+    await openCash({ storeId: store.id, openingBalance: 500, idempotencyKey: 'financial-flow-opening' })
+    await createPurchase({
+      storeId: store.id,
+      lines: [{ productId: product.id, quantity: 2, unitCost: 100, lineTotal: 200 }],
+      cashPaid: 200,
+      creditPaid: 0,
+      idempotencyKey: 'financial-flow-purchase',
+    })
+    await createSale({
+      storeId: store.id,
+      customerId: customer.id,
+      lines: [{ productId: product.id, quantity: 2, unitPrice: 150 }],
+      cashPaid: 100,
+      creditPaid: 200,
+      idempotencyKey: 'financial-flow-sale',
+    })
+    await createPayment({
+      storeId: store.id,
+      partyType: 'customer',
+      partyId: customer.id,
+      amount: 75,
+      idempotencyKey: 'financial-flow-payment',
+    })
+    await createExpense({
+      storeId: store.id,
+      amount: 25,
+      category: 'نقل',
+      idempotencyKey: 'financial-flow-expense',
+    })
+
+    const snapshot = await getStoreProfitSnapshot(store.id)
+    expect(snapshot).toMatchObject({
+      sales: 300,
+      cost: 200,
+      expense: 25,
+      profit: 75,
+      cash: 450,
+      customerDebt: 125,
+    })
+    expect((await db.customers.get(customer.id))?.balance).toBe(125)
+    expect((await db.debts.where('partyId').equals(customer.id).first())?.remainingAmount).toBe(125)
+    expect((await db.cashMovements.where('storeId').equals(store.id).toArray())
+      .filter((movement) => movement.type !== 'opening')
+      .reduce((sum, movement) => sum + (movement.direction === 'in' ? movement.amount : -movement.amount), 0)).toBe(-50)
+  })
+
+  it('يحافظ على تكلفة المخزون المرجحة عند الشراء بأسعار مختلفة والبيع الجزئي', async () => {
+    const { store, product } = await seedStore()
+    await openCash({ storeId: store.id, openingBalance: 10000, idempotencyKey: 'weighted-stock-opening' })
+    await createPurchase({
+      storeId: store.id,
+      lines: [{ productId: product.id, quantity: 10, unitCost: 100, lineTotal: 1000 }],
+      cashPaid: 1000,
+      creditPaid: 0,
+      idempotencyKey: 'weighted-stock-purchase-one',
+    })
+    await createPurchase({
+      storeId: store.id,
+      lines: [{ productId: product.id, quantity: 10, unitCost: 200, lineTotal: 2000 }],
+      cashPaid: 2000,
+      creditPaid: 0,
+      idempotencyKey: 'weighted-stock-purchase-two',
+    })
+
+    const sale = await createSale({
+      storeId: store.id,
+      lines: [{ productId: product.id, quantity: 5, unitPrice: 250 }],
+      cashPaid: 1250,
+      creditPaid: 0,
+      idempotencyKey: 'weighted-stock-sale-partial',
+    })
+    const afterPartialSale = await db.products.get(product.id)
+    expect(sale.lines[0].cost).toBe(750)
+    expect(afterPartialSale).toMatchObject({ quantity: 15, stockValue: 2250 })
+
+    const finalSale = await createSale({
+      storeId: store.id,
+      lines: [{ productId: product.id, quantity: 15, unitPrice: 250 }],
+      cashPaid: 3750,
+      creditPaid: 0,
+      idempotencyKey: 'weighted-stock-sale-final',
+    })
+    expect(finalSale.lines[0].cost).toBe(2250)
+    expect(await db.products.get(product.id)).toMatchObject({ quantity: 0, stockValue: 0 })
+    const movements = await db.stockMovements.where('productId').equals(product.id).toArray()
+    expect(movements.reduce((sum, movement) => sum + movement.quantityChange, 0)).toBe(0)
+    expect(movements.reduce((sum, movement) => sum + movement.costImpact, 0)).toBe(0)
+  })
+
 })
