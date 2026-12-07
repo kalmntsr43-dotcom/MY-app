@@ -175,7 +175,24 @@ export async function createSale(input: SaleInput): Promise<Sale> {
     const existingOperation = await db.operations.where('[storeId+idempotencyKey]').equals([input.storeId, input.idempotencyKey]).first()
     if (existingOperation) {
       const existing = await db.sales.get(existingOperation.referenceId)
-      if (!existing) throw new Error('تعذر استعادة عملية البيع')
+      if (!existing) throw new Error('مفتاح العملية مستخدم لنوع عملية مختلف أو تعذر استعادة البيع')
+      const sameLines = existing.lines.length === input.lines.length && existing.lines.every((stored, index) => {
+        const requested = input.lines[index]
+        return stored.productId === requested.productId &&
+          stored.enteredQuantity === requested.quantity &&
+          stored.enteredUnit === (requested.unit ?? stored.enteredUnit) &&
+          stored.unitPrice === requested.unitPrice
+      })
+      const requestedSubtotal = input.lines.reduce((sum, line) => sum + line.quantity * line.unitPrice, 0)
+      const requestedDiscount = input.discount ?? 0
+      if (!sameLines ||
+          existing.customerId !== input.customerId ||
+          existing.subtotal !== requestedSubtotal ||
+          existing.discount !== requestedDiscount ||
+          existing.cashPaid !== input.cashPaid ||
+          existing.creditPaid !== input.creditPaid) {
+        throw new Error('مفتاح البيع مستخدم لطلب مختلف؛ أنشئ مفتاحاً جديداً')
+      }
       return existing
     }
 
@@ -354,7 +371,22 @@ export async function createPurchase(input: PurchaseInput): Promise<Purchase> {
     const existingOperation = await db.operations.where('[storeId+idempotencyKey]').equals([input.storeId, input.idempotencyKey]).first()
     if (existingOperation) {
       const existing = await db.purchases.get(existingOperation.referenceId)
-      if (!existing) throw new Error('تعذر استعادة عملية الشراء')
+      if (!existing) throw new Error('مفتاح العملية مستخدم لنوع عملية مختلف أو تعذر استعادة الشراء')
+      const sameLines = existing.lines.length === input.lines.length && existing.lines.every((stored, index) => {
+        const requested = input.lines[index]
+        const requestedLineTotal = requested.lineTotal ?? requested.quantity * requested.unitCost
+        return stored.productId === requested.productId &&
+          stored.enteredQuantity === requested.quantity &&
+          stored.enteredUnit === (requested.unit ?? stored.enteredUnit) &&
+          stored.unitCost === requested.unitCost &&
+          stored.lineTotal === requestedLineTotal
+      })
+      if (!sameLines ||
+          existing.supplierId !== input.supplierId ||
+          existing.cashPaid !== input.cashPaid ||
+          existing.creditPaid !== input.creditPaid) {
+        throw new Error('مفتاح الشراء مستخدم لطلب مختلف؛ أنشئ مفتاحاً جديداً')
+      }
       return existing
     }
 
