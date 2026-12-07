@@ -1365,13 +1365,16 @@ export function DaftarAlMahallMobile() {
         sarToYerRate,
       };
       const quarantined = quarantineLegacyCurrencies(activeData);
-      const savedArchives = JSON.parse(
-        localStorage.getItem(LEGACY_CURRENCY_ARCHIVE_KEY) || "[]"
-      ) as unknown[];
-      const legacyCurrencyArchives = [
+      const savedArchives = parseLegacyCurrencyArchives(
+        JSON.parse(localStorage.getItem(LEGACY_CURRENCY_ARCHIVE_KEY) || "[]")
+      );
+      const archiveCandidates = [
         ...savedArchives,
         ...(quarantined.hasLegacyCurrencyData ? [quarantined.archive] : []),
       ];
+      const legacyCurrencyArchives = Array.from(
+        new Map(archiveCandidates.map((archive) => [JSON.stringify(archive), archive])).values()
+      );
       const bundle = {
         app: "daftar-al-mahall",
         schemaVersion: 1,
@@ -1438,11 +1441,14 @@ export function DaftarAlMahallMobile() {
       const savedArchives = parseLegacyCurrencyArchives(
         JSON.parse(localStorage.getItem(LEGACY_CURRENCY_ARCHIVE_KEY) || "[]")
       );
-      const nextArchives = [
+      const archiveCandidates = [
         ...savedArchives,
         ...incomingArchives,
         ...(quarantined.hasLegacyCurrencyData ? [quarantined.archive] : []),
       ];
+      const nextArchives = Array.from(
+        new Map(archiveCandidates.map((archive) => [JSON.stringify(archive), archive])).values()
+      );
 
       const isRecord = (value: unknown): value is Record<string, unknown> =>
         value !== null && typeof value === "object" && !Array.isArray(value);
