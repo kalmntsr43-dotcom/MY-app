@@ -158,7 +158,15 @@ export function quarantineLegacyCurrencies(
       if (!isRecord(customer)) {
         throw new Error("Invalid customer record in backup.");
       }
-      const customerId = typeof customer.id === "string" ? customer.id : "unknown";
+      const customerId = typeof customer.id === "string" ? customer.id.trim() : "";
+      if (
+        !customerId &&
+        ((typeof customer.balanceSar === "number" && customer.balanceSar !== 0) ||
+          (Array.isArray(customer.movements) &&
+            customer.movements.some((movement) => isRecord(movement) && movement.currency === "SAR")))
+      ) {
+        throw new Error("Cannot archive legacy customer currency data without a valid customer id.");
+      }
       const next = { ...customer };
       if (customer.balanceSar !== undefined && customer.balanceSar !== null) {
         if (typeof customer.balanceSar === "number" && Number.isFinite(customer.balanceSar)) {
@@ -206,17 +214,31 @@ export function quarantineLegacyCurrencies(
   data.expenses = splitCurrencyRecords("expenses", data.expenses, archive);
   data.invoices = splitCurrencyRecords("invoices", data.invoices, archive);
 
-  if (typeof data.debtCollectionsSar === "number" && data.debtCollectionsSar !== 0) {
-    archive.debtCollectionsSar = data.debtCollectionsSar;
+  if (data.debtCollectionsSar !== undefined && data.debtCollectionsSar !== null) {
+    if (typeof data.debtCollectionsSar !== "number" || !Number.isFinite(data.debtCollectionsSar)) {
+      throw new Error("Invalid legacy SAR debt collection value in backup.");
+    }
+    if (data.debtCollectionsSar !== 0) archive.debtCollectionsSar = data.debtCollectionsSar;
   }
   delete data.debtCollectionsSar;
 
-  if (Array.isArray(data.internalTransfers) && data.internalTransfers.length > 0) {
+  if (data.internalTransfers !== undefined && data.internalTransfers !== null) {
+    if (
+      !Array.isArray(data.internalTransfers) ||
+      !data.internalTransfers.every(isRecord)
+    ) {
+      throw new Error("Invalid legacy internal transfers collection in backup.");
+    }
     archive.internalTransfers = data.internalTransfers;
   }
   delete data.internalTransfers;
 
-  if (typeof data.sarToYerRate === "number") archive.sarToYerRate = data.sarToYerRate;
+  if (data.sarToYerRate !== undefined && data.sarToYerRate !== null) {
+    if (typeof data.sarToYerRate !== "number" || !Number.isFinite(data.sarToYerRate)) {
+      throw new Error("Invalid legacy SAR exchange rate in backup.");
+    }
+    archive.sarToYerRate = data.sarToYerRate;
+  }
   delete data.sarToYerRate;
 
   const hasLegacyCurrencyData =
