@@ -24,7 +24,7 @@ The active shop interface is `src/DaftarAlMahallMobile.tsx`. The separate `src/f
 
 - POS camera scanning no longer closes the camera after the first product. It stays active until the cashier closes it.
 - Repeated video frames for the same visible barcode are ignored. The same product can be scanned again after the camera reports several consecutive empty frames.
-- The active camera path uses ZXing continuous video-device decoding, avoiding dependence on the uneven browser support of the native BarcodeDetector API.
+- The active camera path uses ZXing continuous video-device decoding and requests the rear-facing camera on phones, avoiding dependence on the uneven browser support of the native BarcodeDetector API.
 - USB wired and Bluetooth scanners are supported when paired/connected in keyboard (HID / keyboard-wedge) mode and configured to send Enter after the code. Serial-only or proprietary scanner protocols require device-specific integration and are not claimed as supported.
 
 ## Explicit non-changes
@@ -36,7 +36,7 @@ The active shop interface is `src/DaftarAlMahallMobile.tsx`. The separate `src/f
 
 ## Verification
 
-- GitHub Actions quality run 431 passed after the continuous camera, HID scanner timing/focus, checkout-total, and stock-guard changes: 17 test files and 121 tests passed; TypeScript and the production Vite build passed.
+- GitHub Actions quality run 433 passed after the rear-camera preference, continuous camera, HID scanner timing/focus, checkout-total, and stock-guard changes: 17 test files and 121 tests passed; TypeScript and the production Vite build passed.
 - Automated tests cover discount boundaries, partial credit payment, default cash settlement, required-stock aggregation, insufficient-stock guard behavior, duplicate camera-frame suppression/re-arming, and scanner/cart helper logic. These tests do not replace exercising the complete checkout UI or physical scanners.
 
 ## Verification still required
