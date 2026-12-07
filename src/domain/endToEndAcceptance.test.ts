@@ -216,7 +216,7 @@ describe('قبول الرحلات التجارية المتكاملة - المر
     expect(report.cashBalance).toBe(4550)
     expect(report.currentCustomerDebt).toBe(50)
     expect(report.currentSupplierDebt).toBe(200)
-    expect(report.productQuantities.find((item) => item.productId === product.id)?.quantity).toBe(4)
+    expect(report.productQuantities.find((item) => item.productId === product.id)?.quantity).toBe(3) // Net units sold after the one-unit return, not stock on hand.
 
     const close = await closeDay(store.id, 4550, 'مطابق للصندوق الفعلي', dateKey, 'acceptance-close')
     expect(close.expectedCash).toBe(4550)
