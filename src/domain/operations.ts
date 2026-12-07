@@ -242,18 +242,22 @@ export async function createSale(input: SaleInput): Promise<Sale> {
         const { line, index } = lineEntry
         const lineCost = allocateStockCost(remainingCost, remainingQuantity, line.quantity)
         const gross = line.unitPrice * line.quantity
-        saleLines.push({
-          productId: line.productId,
-          quantity: line.quantity,
-          unitPrice: line.unitPrice,
-          lineTotal: gross - (lineDiscounts.get(index) ?? 0),
-          cost: lineCost,
-          costKnown,
+        saleLineResults.push({
+          index,
+          line: {
+            productId: line.productId,
+            quantity: line.quantity,
+            unitPrice: line.unitPrice,
+            lineTotal: gross - (lineDiscounts.get(index) ?? 0),
+            cost: lineCost,
+            costKnown,
+          },
         })
         remainingCost -= lineCost
         remainingQuantity -= line.quantity
       }
     }
+    const saleLines = saleLineResults.sort((a, b) => a.index - b.index).map((entry) => entry.line)
 
     const sale: Sale = {
       ...base(input.storeId),
