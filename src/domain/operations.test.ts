@@ -596,6 +596,11 @@ describe('معاملات المرحلة 2A', () => {
 
   it('يرفض مرتجع الشراء عند وجود قيمة مخزون غير صالحة دون تسجيل المرتجع', async () => {
     const { store, product } = await seedStore()
+    await openCash({
+      storeId: store.id,
+      openingBalance: 500,
+      idempotencyKey: 'purchase-return-invalid-value-opening',
+    })
     const purchase = await createPurchase({
       storeId: store.id,
       lines: [{ productId: product.id, quantity: 3, unitCost: 100, lineTotal: 300 }],
