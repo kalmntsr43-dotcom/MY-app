@@ -135,6 +135,101 @@ describe('معاملات المرحلة 2A', () => {
     expect(returnedSnapshot.cash).toBe(1250)
   })
 
+  it('يحول شراء وبيع الوزن إلى جرامات مع حفظ سعر الكيلو ووحدة الفاتورة', async () => {
+    const { store } = await seedStore()
+    const weightProduct: Product = {
+      id: 'weight-product',
+      storeId: store.id,
+      createdAt: now,
+      updatedAt: now,
+      name: 'بن',
+      quantity: 0,
+      unit: 'gram',
+      unitsPerCarton: 1,
+      stockValue: 0,
+      lastKnownCost: 0,
+      retailPrice: 1500,
+      wholesalePrice: 1300,
+      reorderLevel: 100,
+      archived: false,
+    }
+    await db.products.put(weightProduct)
+
+    const purchase = await createPurchase({
+      storeId: store.id,
+      lines: [{ productId: weightProduct.id, quantity: 2, unit: 'kilogram', unitCost: 1200, lineTotal: 2400 }],
+      cashPaid: 2400,
+      creditPaid: 0,
+      idempotencyKey: 'weight-purchase',
+    })
+    expect(purchase.lines[0]).toMatchObject({
+      quantity: 2000,
+      enteredQuantity: 2,
+      enteredUnit: 'kilogram',
+      unitCost: 1200,
+      lineTotal: 2400,
+    })
+    expect(await db.products.get(weightProduct.id)).toMatchObject({
+      quantity: 2000,
+      stockValue: 2400,
+      lastKnownCost: 1200,
+    })
+
+    const sale = await createSale({
+      storeId: store.id,
+      lines: [{ productId: weightProduct.id, quantity: 1, unit: 'half_kilogram', unitPrice: 700 }],
+      cashPaid: 700,
+      creditPaid: 0,
+      idempotencyKey: 'weight-half-kilo-sale',
+    })
+    expect(sale.lines[0]).toMatchObject({
+      quantity: 500,
+      enteredQuantity: 1,
+      enteredUnit: 'half_kilogram',
+      lineTotal: 700,
+      cost: 600,
+    })
+    expect(await db.products.get(weightProduct.id)).toMatchObject({
+      quantity: 1500,
+      stockValue: 1800,
+    })
+  })
+
+  it('يحول شراء وبيع الكرتون إلى قطع ويحتفظ بسعر الكرتون', async () => {
+    const { store, product } = await seedStore()
+    const cartonProduct = { ...product, id: 'carton-product', unitsPerCarton: 12 }
+    await db.products.put(cartonProduct)
+
+    const purchase = await createPurchase({
+      storeId: store.id,
+      lines: [{ productId: cartonProduct.id, quantity: 2, unit: 'carton', unitCost: 1000, lineTotal: 2000 }],
+      cashPaid: 2000,
+      creditPaid: 0,
+      idempotencyKey: 'carton-purchase',
+    })
+    expect(purchase.lines[0]).toMatchObject({
+      quantity: 24,
+      enteredQuantity: 2,
+      enteredUnit: 'carton',
+      lineTotal: 2000,
+    })
+    const sale = await createSale({
+      storeId: store.id,
+      lines: [{ productId: cartonProduct.id, quantity: 1, unit: 'carton', unitPrice: 1500 }],
+      cashPaid: 1500,
+      creditPaid: 0,
+      idempotencyKey: 'carton-sale',
+    })
+    expect(sale.lines[0]).toMatchObject({
+      quantity: 12,
+      enteredQuantity: 1,
+      enteredUnit: 'carton',
+      lineTotal: 1500,
+      cost: 1000,
+    })
+    expect((await db.products.get(cartonProduct.id))?.quantity).toBe(12)
+  })
+
   it('يمنع تنفيذ البيع مرتين بنفس مفتاح الحفظ', async () => {
     const { store, product } = await seedStore()
     await openCash({ storeId: store.id, openingBalance: 500, idempotencyKey: 'opening-2' })
