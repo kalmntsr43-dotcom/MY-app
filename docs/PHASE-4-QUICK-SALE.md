@@ -18,6 +18,7 @@ The active shop interface is `src/DaftarAlMahallMobile.tsx`. The separate `src/f
 5. Added unit tests for product search, invoice-reference uniqueness, sale-request signature stability, and combined stock requirements across piece/carton/weight sale modes.
 6. Corrected the active checkout path to use the collision-resistant invoice reference. The earlier helper change had covered the top-selling one-tap path but had left the main cart checkout on a short random four-digit ID; this audit found and fixed that gap.
 7. Centralized required-stock calculation so validation and stock deduction use the same per-product totals, including mixed piece/carton lines and fractional weight units.
+8. Isolated checkout details per cart: customer, discount, settlement type, amount paid, and payment wallet now remain attached to their own cart. Removing a payment wallet updates every cart that referenced it.
 
 ## Explicit non-changes
 
@@ -28,8 +29,8 @@ The active shop interface is `src/DaftarAlMahallMobile.tsx`. The separate `src/f
 
 ## Verification
 
-- GitHub Actions quality run 398 passed on the active cashier logic commit: 17 test files and 106 tests passed; TypeScript and production Vite build passed.
-- Earlier quality runs 391–397 passed as well.
+- GitHub Actions quality run 406 passed on the cart-isolation test commit: 17 test files and 108 tests passed; TypeScript and production Vite build passed.
+- Earlier quality runs 391–405 included the related active cashier changes; the initial wallet-isolation attempts exposed and corrected a test expectation before run 406 passed.
 
 ## Verification still required
 
