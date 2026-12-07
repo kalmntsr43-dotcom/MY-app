@@ -1,7 +1,7 @@
 # Phase 2 — Domain and transaction gap audit
 
-- Status: Findings for implementation planning; no runtime behavior changed.
-- Branch: development/phase-1-data-integrity
+- Status: Living engineering audit; updated for the YER-only greenfield branch.
+- Branch: development/yer-only-greenfield
 - Reviewed: active legacy UI, src/domain/types.ts, src/domain/operations.ts, Dexie schema and repository.
 - Safety boundary: this audit does not execute SQL, alter Supabase, change production deployment or migrate user data.
 
@@ -60,11 +60,10 @@ Do not simply remove the integer checks or switch to JavaScript floating-point a
 The owner has confirmed that the app is pre-launch and has no subscribing shops or customer-owned production records. Therefore the target is a clean YER-only rebuild, not a legacy currency migration.
 
 - All new amounts are integer Yemeni rials (YER), displayed as ر.ي.
-- Remove SAR sale/debt/expense/cash modes, exchange-rate fields, conversion helpers, internal currency transfers, SAR report totals and Saudi labels.
-- Remove the SAR quarantine/archive subsystem and its localStorage key; it is not required for this greenfield product.
-- Use a new versioned local development data key so old demo/test payloads are not loaded into the new YER-only contract.
-- Backups support only the current explicit YER-only schema version. Reject unsupported currency metadata rather than reinterpret it as YER.
-- The normalized domain has no currency discriminator on commercial amounts, consistent with the single-currency product. Enforce safe integer amounts in the domain and database.
+- Implemented on the active screen: SAR sale/debt/expense/cash modes, exchange-rate fields, conversion helpers, internal currency transfers, SAR report totals and Saudi labels have been removed.
+- Implemented: the active screen uses the new versioned YER-only localStorage key; prior demo/test data is not loaded through that key.
+- Implemented: backup export/import accepts only the current explicit YER-only schema version.
+- The normalized domain has no currency discriminator on commercial amounts. Enforce safe integer amounts in the domain and future database.
 - Source-control backup branches remain useful for engineering rollback, but they are not a customer-data migration or archive requirement.
 
 See `docs/PHASE-2-YER-ONLY-REBUILD-DECISION.md` and `docs/PHASE-2-YER-ONLY-UI-INVENTORY.md` for the accepted decision and removal checklist.
@@ -88,8 +87,8 @@ The legacy UI's local owner/cashier PIN and role are not server authentication. 
 
 ## 8. Explicitly not done
 
-- No fractional quantity checks have been weakened.
-- No active UI currency behavior has been changed yet.
+- Quantity conversion and line-level unit snapshots are implemented in the local Dexie domain and covered by tests; full active UI integration and database equivalents remain pending.
+- Active legacy UI has been changed to YER-only on the greenfield development branch.
 - No production or Supabase SQL has been changed or executed.
-- No data has been migrated or deleted.
+- No production data migration is required; old local demo data is intentionally bypassed by the new key.
 - No changes have been merged to master or deployed.
