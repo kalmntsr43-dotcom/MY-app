@@ -1,7 +1,8 @@
 import { db } from '../data/db'
 import { arabicDigitsToEnglish, parseIntegerAmount } from './money'
 import type { EntityId, Product } from './types'
-import { calculatePerKilogramLineTotal } from './quantity'
+import { calculatePackageLineTotal, calculatePerKilogramLineTotal } from './quantity'
+import { adenDateKey } from './ledger'
 
 export type ProductInput = Omit<Product, 'id' | 'storeId' | 'createdAt' | 'updatedAt'>
 
@@ -12,25 +13,44 @@ export async function listProducts(storeId: EntityId, includeArchived = false): 
     .sort((a, b) => a.name.localeCompare(b.name, 'ar'))
 }
 
-export async function saveProduct(storeId: EntityId, input: ProductInput, id?: EntityId): Promise<Product> {
+async function saveProductInTransaction(
+  storeId: EntityId,
+  input: ProductInput,
+  id?: EntityId,
+): Promise<Product> {
   const timestamp = new Date().toISOString()
   if (!input.name.trim()) throw new Error('يرجى إدخال اسم المنتج')
-  if (!Number.isSafeInteger(input.quantity) || input.quantity < 0) throw new Error('الكمية يجب أن تكون عدداً صحيحاً موجباً')
+  if (!Number.isSafeInteger(input.quantity) || input.quantity < 0) throw new Error('الكمية يجب أن تكون عدداً صحيحاً غير سالب')
+  if (!Number.isSafeInteger(input.lastKnownCost) || input.lastKnownCost < 0) throw new Error('تكلفة الوحدة غير صحيحة')
   if (!Number.isSafeInteger(input.retailPrice) || input.retailPrice < 0) throw new Error('سعر التجزئة غير صحيح')
   if (!Number.isSafeInteger(input.wholesalePrice) || input.wholesalePrice < 0) throw new Error('سعر الجملة غير صحيح')
+  if (input.retailPriceHalfKg !== undefined && (!Number.isSafeInteger(input.retailPriceHalfKg) || input.retailPriceHalfKg < 0)) throw new Error('سعر نصف الكيلو غير صحيح')
+  if (input.retailPriceQuarterKg !== undefined && (!Number.isSafeInteger(input.retailPriceQuarterKg) || input.retailPriceQuarterKg < 0)) throw new Error('سعر ربع الكيلو غير صحيح')
   if (!Number.isSafeInteger(input.reorderLevel) || input.reorderLevel < 0) throw new Error('حد التنبيه غير صحيح')
   if (!Number.isSafeInteger(input.unitsPerCarton) || input.unitsPerCarton <= 0) throw new Error('عدد الحبات في الكرتون يجب أن يكون عدداً صحيحاً موجباً')
 
-  if (input.barcode) {
+  const normalizedBarcode = input.barcode?.trim() || undefined
+  if (normalizedBarcode) {
     const duplicate = await db.products
       .where('storeId').equals(storeId)
-      .filter((product) => product.barcode === input.barcode && product.id !== id)
+      .filter((product) => product.barcode === normalizedBarcode && product.id !== id)
       .first()
     if (duplicate) throw new Error('الباركود مستخدم لصنف آخر')
   }
 
   const existing = id ? await db.products.get(id) : undefined
+  if (id && !existing) throw new Error('الصنف المراد تعديله غير موجود')
   if (existing && existing.storeId !== storeId) throw new Error('الصنف لا ينتمي لهذا المحل')
+  if (existing && existing.unit !== input.unit) throw new Error('لا يمكن تغيير وحدة تخزين الصنف بعد إنشائه؛ أنشئ صنفاً جديداً بالوحدة الصحيحة')
+  if (existing && existing.quantity !== input.quantity) throw new Error('لا تعدل المخزون من بيانات الصنف؛ استخدم فاتورة شراء أو تسوية الجرد')
+
+  const stockValue = existing
+    ? existing.stockValue
+    : input.quantity === 0
+      ? 0
+      : input.unit === 'gram'
+        ? calculatePerKilogramLineTotal(input.quantity, input.lastKnownCost)
+        : calculatePackageLineTotal(input.quantity, input.lastKnownCost)
 
   const product: Product = {
     ...existing,
@@ -38,13 +58,37 @@ export async function saveProduct(storeId: EntityId, input: ProductInput, id?: E
     id: id ?? crypto.randomUUID(),
     storeId,
     name: input.name.trim(),
-    barcode: input.barcode?.trim() || undefined,
-    stockValue: input.quantity === 0 ? 0 : input.unit === 'gram' ? calculatePerKilogramLineTotal(input.quantity, input.lastKnownCost) : input.quantity * input.lastKnownCost,
+    barcode: normalizedBarcode,
+    stockValue,
     createdAt: existing?.createdAt ?? timestamp,
     updatedAt: timestamp,
   }
   await db.products.put(product)
+
+  if (!existing && product.quantity > 0) {
+    const dateKey = adenDateKey()
+    await db.stockMovements.put({
+      id: crypto.randomUUID(),
+      storeId,
+      createdAt: timestamp,
+      updatedAt: timestamp,
+      dateKey,
+      productId: product.id,
+      type: 'opening',
+      quantityChange: product.quantity,
+      costImpact: stockValue,
+      referenceId: product.id,
+      note: 'رصيد مخزون افتتاحي عند إنشاء الصنف',
+    })
+  }
+
   return product
+}
+
+export async function saveProduct(storeId: EntityId, input: ProductInput, id?: EntityId): Promise<Product> {
+  return db.transaction('rw', [db.products, db.stockMovements], () =>
+    saveProductInTransaction(storeId, input, id),
+  )
 }
 
 export async function archiveProduct(storeId: EntityId, id: EntityId): Promise<void> {
@@ -156,21 +200,23 @@ export function previewProductCsv(text: string): CsvPreviewRow[] {
 export async function importProductCsv(storeId: EntityId, text: string): Promise<number> {
   const preview = previewProductCsv(text)
   if (preview.some((row) => row.error)) throw new Error('يوجد أخطاء في ملف CSV؛ لم يتم حفظ أي صف')
-  for (const row of preview) {
-    await saveProduct(storeId, {
-      name: row.name,
-      barcode: row.barcode || undefined,
-      category: row.category || undefined,
-      quantity: row.quantity,
-      unit: 'piece',
-      unitsPerCarton: 1,
-      stockValue: row.quantity * row.cost,
-      lastKnownCost: row.cost,
-      retailPrice: row.retailPrice,
-      wholesalePrice: row.wholesalePrice,
-      reorderLevel: 0,
-      archived: false,
-    })
-  }
-  return preview.length
+  return db.transaction('rw', [db.products, db.stockMovements], async () => {
+    for (const row of preview) {
+      await saveProductInTransaction(storeId, {
+        name: row.name,
+        barcode: row.barcode || undefined,
+        category: row.category || undefined,
+        quantity: row.quantity,
+        unit: 'piece',
+        unitsPerCarton: 1,
+        stockValue: row.quantity * row.cost,
+        lastKnownCost: row.cost,
+        retailPrice: row.retailPrice,
+        wholesalePrice: row.wholesalePrice,
+        reorderLevel: 0,
+        archived: false,
+      })
+    }
+    return preview.length
+  })
 }
