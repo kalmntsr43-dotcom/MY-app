@@ -140,6 +140,12 @@ export function DebtScreen({ store }: Props) {
     <main className="mx-auto w-full max-w-5xl px-4 py-6 md:px-8">
       <h1 className="text-2xl font-bold text-emerald-950 dark:text-amber-100">العملاء والديون</h1>
 
+      {customers.length === 0 && (
+        <div className="mt-5 rounded-2xl border border-dashed border-slate-300 bg-white p-5">
+          <p className="font-bold text-slate-800">لا يوجد عملاء مسجلون بعد</p>
+          <p className="mt-1 text-sm leading-6 text-slate-500">يمكنك إضافة العميل هنا عند الحاجة للبيع الآجل. البيع النقدي لا يحتاج إلى تسجيل عميل.</p>
+        </div>
+      )}
       <section className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {customers.map((customer) => (
           <article key={customer.id} className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-emerald-800 dark:bg-emerald-950">
@@ -215,6 +221,9 @@ export function DebtScreen({ store }: Props) {
       {partyType === 'supplier' && (
         <section className="mt-5">
           <h2 className="mb-3 font-bold">ديون الموردين</h2>
+          {suppliers.length === 0 ? (
+            <p className="rounded-2xl border border-dashed p-5 text-sm text-slate-500">سيظهر الموردون هنا بعد تسجيل فاتورة شراء باسم المورد.</p>
+          ) : (
           <div className="grid gap-3 sm:grid-cols-2">
             {suppliers.map((supplier) => (
               <article key={supplier.id} className="rounded-2xl border p-4">
@@ -223,6 +232,7 @@ export function DebtScreen({ store }: Props) {
               </article>
             ))}
           </div>
+          )}
         </section>
       )}
     </main>
