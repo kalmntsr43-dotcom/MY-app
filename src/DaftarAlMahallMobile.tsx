@@ -2258,24 +2258,11 @@ export function DaftarAlMahallMobile() {
 
   const handleQuickRestock = (
     prod: ProductItem,
-    mode: "unit" | "carton" | "kg"
+    _mode: "unit" | "carton" | "kg"
   ) => {
-    const mult = mode === "carton" ? Math.max(1, prod.unitsPerCarton) : 1;
-    setProducts((prev) =>
-      prev.map((p) =>
-        p.id === prod.id ? { ...p, stockUnits: p.stockUnits + mult } : p
-      )
-    );
     setStockNotice(
-      `تم توريد ${
-        mode === "carton"
-          ? `كرتون (+${mult})`
-          : mode === "kg"
-            ? "+1 كيلو"
-            : "+1 حبة"
-      } إلى "${prod.name}".`
+      `تم إيقاف الزيادة السريعة لمخزون "${prod.name}" مؤقتاً؛ لأنها لا تسجل تكلفة الشراء أو حركة الصندوق. سنعيدها ضمن شاشة توريد مرتبطة بالفاتورة والتكلفة حتى لا تتأثر دقة الأرباح.`
     );
-    showCompletionSignal("تم تحديث المخزون", `${prod.name} • +${mult}`);
   };
 
   const handleAddProduct = (e: React.FormEvent) => {
@@ -4385,6 +4372,9 @@ export function DaftarAlMahallMobile() {
 
           {activeTab === "stock" && (
             <div className="space-y-4">
+              <div className="rounded-2xl bg-amber-50 border border-amber-200 p-3 text-xs text-[#704b08]">
+                <strong>تنبيه محاسبي:</strong> أوقفنا التوريد السريع مؤقتاً لأنه كان يزيد الكمية دون تسجيل تكلفة الشراء أو حركة الصندوق. لن نسمح بتغيير المخزون بهذه الطريقة حتى تكتمل شاشة التوريد المحاسبية.
+              </div>
               {lowStockItems.length > 0 && (
                 <div className="rounded-2xl bg-amber-50 border border-amber-300 p-3.5 text-xs text-[#6f4b08] flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2 font-bold">
@@ -4910,14 +4900,14 @@ export function DaftarAlMahallMobile() {
                               <PackagePlus
                                 className={`w-3.5 h-3.5 ${currentTheme.accentText}`}
                               />
-                              <span>+1 حبة</span>
+                              <span>توريد حبة (موقوف مؤقتاً)</span>
                             </button>
                             <button
                               type="button"
                               onClick={() => handleQuickRestock(p, "carton")}
                               className="px-2.5 py-1.5 rounded-xl bg-[#fdf6e4] hover:bg-[#faecc8] text-[#7a540e] border border-[#e3c67d] font-bold"
                             >
-                              + كرتون ({p.unitsPerCarton})
+                              توريد كرتون ({p.unitsPerCarton}) — موقوف
                             </button>
                             <button
                               type="button"
