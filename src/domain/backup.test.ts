@@ -40,6 +40,7 @@ describe('النسخ الاحتياطي', () => {
       updatedAt: timestamp,
       paymentId: 'payment-1',
       debtId: 'debt-1',
+      allocationOrder: 0,
       amount: 100,
     })
     const backup = await createBackup()
