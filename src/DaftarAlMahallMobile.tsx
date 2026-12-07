@@ -4414,11 +4414,11 @@ export function DaftarAlMahallMobile() {
             <div className="space-y-4">
               <div className="rounded-2xl bg-[#143d29] text-white px-4 py-4 sm:px-5 sm:py-5 shadow-sm"><div className="flex items-center justify-between gap-3"><div className="min-w-0"><p className="text-[11px] font-bold text-[#d9e8df]">المستندات التجارية</p><h1 className="mt-1 text-lg sm:text-xl font-extrabold">الفواتير والموردون</h1><p className="mt-1 text-xs text-[#e2eee7]">انتقل بين فواتير البيع وسجلات التوريد.</p></div><div className="h-11 w-11 shrink-0 rounded-xl bg-white/10 flex items-center justify-center"><Receipt className="h-5 w-5 text-[#f1cd73]" /></div></div></div>
               <div className="bg-white rounded-2xl border border-[#dce6e0] p-3 shadow-sm flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
+                <div className="flex w-full flex-wrap items-center gap-2">
                   <button
                     type="button"
                     onClick={() => setInvoicesSubTab("suppliers")}
-                    className={`px-3.5 py-2 rounded-xl text-xs font-extrabold border flex items-center gap-1.5 transition ${
+                    className={`min-h-11 flex-1 justify-center px-3 py-2 rounded-xl text-xs font-extrabold border flex items-center gap-1.5 transition ${
                       invoicesSubTab === "suppliers"
                         ? `${currentTheme.primaryBg} text-[#fdfaf0] border-[#c99b3b]`
                         : "bg-[#f4f7f5] text-[#3a5246] border-[#d6e2da]"
