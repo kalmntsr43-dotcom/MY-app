@@ -120,19 +120,39 @@ export function updateCartCheckoutDetails(
   return next
 }
 
+export interface CameraBarcodeGate {
+  lastCode: string
+  emptyFrames: number
+}
+
+export interface CameraBarcodeDecision {
+  accepted: boolean
+  next: CameraBarcodeGate
+}
+
 /**
- * Prevents a camera scanner from adding the same visible barcode on every
- * video frame. The same code becomes eligible again after it has disappeared
- * from the camera view for the configured quiet period.
+ * Accept each visible barcode once. Re-arm it only after several empty
+ * camera frames, so a barcode held in view cannot add repeated quantities.
  */
 export function shouldAcceptCameraBarcode(
-  code: string,
-  previousCode: string,
-  lastSeenAt: number,
-  now: number,
-  quietPeriodMs = 900,
-): boolean {
-  const cleanCode = code.trim()
-  if (!cleanCode) return false
-  return cleanCode !== previousCode || now - lastSeenAt >= quietPeriodMs
+  code: string | null | undefined,
+  gate: CameraBarcodeGate,
+  requiredEmptyFrames = 3,
+): CameraBarcodeDecision {
+  const cleanCode = code?.trim() ?? ''
+  if (!cleanCode) {
+    const emptyFrames = gate.emptyFrames + 1
+    return {
+      accepted: false,
+      next: emptyFrames >= Math.max(1, requiredEmptyFrames)
+        ? { lastCode: '', emptyFrames: 0 }
+        : { ...gate, emptyFrames },
+    }
+  }
+
+  if (cleanCode === gate.lastCode) {
+    return { accepted: false, next: { ...gate, emptyFrames: 0 } }
+  }
+
+  return { accepted: true, next: { lastCode: cleanCode, emptyFrames: 0 } }
 }
