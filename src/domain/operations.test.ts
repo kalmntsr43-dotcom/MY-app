@@ -442,6 +442,7 @@ describe('معاملات المرحلة 2A', () => {
 
   it('يخصم مخزون الصنف مرة واحدة عند تكراره في عدة أسطر بيع', async () => {
     const { store, product } = await seedStore()
+    await openCash({ storeId: store.id, openingBalance: 1000, idempotencyKey: 'duplicate-lines-opening' })
     await createPurchase({
       storeId: store.id,
       lines: [{ productId: product.id, quantity: 10, unitCost: 100, lineTotal: 1000 }],
