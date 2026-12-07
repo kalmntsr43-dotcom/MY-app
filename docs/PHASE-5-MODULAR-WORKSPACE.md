@@ -56,6 +56,7 @@ The owner has explicitly allowed replacing the old interface when doing so produ
 - The modular workspace and route-split build passed CI run 464: 19 test files and 133 tests, TypeScript and production build. The resulting workspace shell is about 110 KB (35 KB gzip); the camera decoder is deferred to an on-demand chunk.
 - Purchase draft helpers add tests for multi-line totals, safe-integer boundaries, default full-cash settlement, partial supplier credit and invalid payment amounts.
 - The camera gate helper has tests for sequential products, duplicate-frame suppression and re-reading the same item after it leaves view.
+- Product-domain tests cover separate unit/carton barcode storage and duplicate prevention. POS barcode lookup tests confirm carton codes select carton sales and unit codes select the base unit.
 - Physical scanner, browser and complete purchase UI acceptance remain open; CI is not a substitute for device testing.
 
 ## Next engineering work
@@ -64,5 +65,5 @@ The owner has explicitly allowed replacing the old interface when doing so produ
 2. Exercise onboarding and store restoration.
 3. Verify multi-line purchases end-to-end so every purchase line updates stock, weighted stock value, last-known cost, supplier balance and cash/debt consistently.
 4. Review inventory and returns as a linked ledger, not isolated forms.
-5. Improve mobile navigation, hierarchy, spacing and empty states based on real screenshots/device checks.
+5. Improve mobile navigation, hierarchy, spacing and empty states based on real screenshots/device checks; verify the dashboard figures against known sample transactions.
 6. Add route-level and workflow-level automated tests where the existing test environment permits.
