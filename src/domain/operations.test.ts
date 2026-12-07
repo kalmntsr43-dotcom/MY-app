@@ -27,7 +27,7 @@ async function seedStore() {
     name: 'قلم',
     quantity: 0,
     unit: 'piece',
-    conversionFactor: 1,
+    unitsPerCarton: 1,
     stockValue: 0,
     lastKnownCost: 0,
     retailPrice: 150,
