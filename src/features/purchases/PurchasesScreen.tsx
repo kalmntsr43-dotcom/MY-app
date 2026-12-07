@@ -396,8 +396,21 @@ export function PurchasesScreen({ store }: Props) {
                 <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-500">
                   <span>مدفوع: {purchase.cashPaid.toLocaleString('en-US')} ر.ي</span>
                   <span>آجل: {purchase.creditPaid.toLocaleString('en-US')} ر.ي</span>
-                  <span>{purchase.lines.map((line) => `${line.enteredQuantity} ${unitLabel(line.enteredUnit)}`).join(' · ')}</span>
                 </div>
+                <details className="mt-3 rounded-xl bg-slate-50 px-3 py-2">
+                  <summary className="cursor-pointer text-xs font-bold text-slate-700">تفاصيل الأصناف</summary>
+                  <div className="mt-2 space-y-2">
+                    {purchase.lines.map((line, lineIndex) => {
+                      const product = products.find((item) => item.id === line.productId)
+                      return (
+                        <div key={`${line.productId}-${lineIndex}`} className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-2 text-xs last:border-0">
+                          <span className="font-semibold text-slate-700">{product?.name ?? 'صنف غير موجود'} · {line.enteredQuantity} {unitLabel(line.enteredUnit)}</span>
+                          <span className="tabular-nums text-slate-600">{line.lineTotal.toLocaleString('en-US')} ر.ي</span>
+                        </div>
+                      )
+                    })}
+                  </div>
+                </details>
               </article>
             ))}
           </div>
