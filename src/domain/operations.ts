@@ -171,19 +171,19 @@ export async function createSale(input: SaleInput): Promise<Sale> {
       if (customer.storeId !== input.storeId) throw new Error('العميل لا ينتمي لهذا المحل')
     }
 
-    const productLines = new Map<EntityId, typeof input.lines>()
-    for (const line of input.lines) {
+    const productLines = new Map<EntityId, Array<{ line: (typeof input.lines)[number]; index: number }>>()
+    input.lines.forEach((line, index) => {
       const current = productLines.get(line.productId) ?? []
-      current.push(line)
+      current.push({ line, index })
       productLines.set(line.productId, current)
-    }
+    })
 
     const grossLines = await Promise.all(
       [...productLines.entries()].map(async ([productId, lines]) => {
         const product = await db.products.get(productId)
         if (!product) throw new Error('صنف غير موجود')
         if (product.storeId !== input.storeId) throw new Error('الصنف لا ينتمي لهذا المحل')
-        const quantity = lines.reduce((sum, line) => sum + line.quantity, 0)
+        const quantity = lines.reduce((sum, entry) => sum + entry.line.quantity, 0)
         if (!Number.isSafeInteger(quantity)) throw new Error('إجمالي كمية الصنف يتجاوز الحد المسموح')
         return { product, lines, quantity }
       }),
@@ -206,8 +206,6 @@ export async function createSale(input: SaleInput): Promise<Sale> {
     const lineDiscounts = new Map<number, number>()
     allocations.forEach((amount, index) => lineDiscounts.set(index, amount))
     const saleLines: SaleLine[] = []
-    let inputLineIndex = 0
-
     for (const entry of grossLines) {
       const { product, lines, quantity } = entry
       const resultingQuantity = product.quantity - quantity
@@ -240,20 +238,20 @@ export async function createSale(input: SaleInput): Promise<Sale> {
 
       let remainingCost = totalCost
       let remainingQuantity = quantity
-      for (const line of lines) {
+      for (const lineEntry of lines) {
+        const { line, index } = lineEntry
         const lineCost = allocateStockCost(remainingCost, remainingQuantity, line.quantity)
         const gross = line.unitPrice * line.quantity
         saleLines.push({
           productId: line.productId,
           quantity: line.quantity,
           unitPrice: line.unitPrice,
-          lineTotal: gross - (lineDiscounts.get(inputLineIndex) ?? 0),
+          lineTotal: gross - (lineDiscounts.get(index) ?? 0),
           cost: lineCost,
           costKnown,
         })
         remainingCost -= lineCost
         remainingQuantity -= line.quantity
-        inputLineIndex += 1
       }
     }
 
