@@ -1270,15 +1270,8 @@ export function DaftarAlMahallMobile() {
         return;
       }
       const isRecord = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === "object" && !Array.isArray(value);
-      const containsLegacyCurrency = (value: unknown): boolean => {
-        if (Array.isArray(value)) return value.some(containsLegacyCurrency);
-        if (!isRecord(value)) return false;
-        return Object.entries(value).some(([key, child]) =>
-          ["currency", "balanceSar", "debtCollectionsSar", "internalTransfers", "sarToYerRate"].includes(key) || containsLegacyCurrency(child)
-        );
-      };
-      if (!isRecord(parsed.data) || containsLegacyCurrency(parsed.data)) {
-        setSettingsNotice("النسخة تحتوي على حقول عملات قديمة أو بنية غير صالحة. لم يتم استبدال البيانات.");
+      if (!isRecord(parsed.data)) {
+        setSettingsNotice("بنية النسخة الاحتياطية غير صالحة. لم يتم استبدال البيانات.");
         return;
       }
       const payload = parsed.data as Partial<PersistedStoreData>;
