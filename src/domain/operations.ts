@@ -434,7 +434,7 @@ export async function createPurchase(input: PurchaseInput): Promise<Purchase> {
       if (product.storeId !== input.storeId) throw new Error('الصنف لا ينتمي لهذا المحل')
       const enteredUnit: SaleQuantityUnit = line.unit ?? product.unit
       const stockQuantity = normalizeStockQuantity(line.quantity, enteredUnit, product.unit, product.unitsPerCarton)
-      if (!Number.isSafeInteger(product.quantity) || !Number.isSafeInteger(product.stockValue) || product.stockValue < 0) throw new Error('رصيد مخزون الصنف غير صالح')
+      if (!Number.isSafeInteger(product.quantity) || !Number.isSafeInteger(product.stockValue) || product.stockValue < 0 || (product.quantity <= 0 && product.stockValue !== 0)) throw new Error('رصيد مخزون الصنف غير صالح أو لا تتطابق كميته مع قيمته')
       const nextQuantity = product.quantity + stockQuantity
       if (!Number.isSafeInteger(nextQuantity)) throw new Error('كمية المخزون تتجاوز الحد المسموح')
       if (product.quantity < 0) {
