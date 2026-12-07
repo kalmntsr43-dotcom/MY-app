@@ -5,6 +5,7 @@ import { createPurchase } from '../../domain/operations'
 import { parseIntegerAmount } from '../../domain/money'
 import type { Product, Purchase, SaleQuantityUnit, Store, Supplier } from '../../domain/types'
 import { BarcodeScanner } from '../barcode/BarcodeScanner'
+import { calculatePurchaseDraftTotal, calculatePurchaseSettlement } from './purchaseDraft'
 
 interface Props { store: Store }
 interface DraftLine {
@@ -171,19 +172,19 @@ export function PurchasesScreen({ store }: Props) {
         if (!Number.isSafeInteger(lineTotal)) throw new Error('إجمالي أحد الأصناف يتجاوز الحد المالي المسموح')
         return { productId: line.productId, quantity: count, unit: line.unit, unitCost: cost, lineTotal }
       })
-      const total = lines.reduce((sum, line) => sum + line.lineTotal, 0)
-      if (!Number.isSafeInteger(total)) throw new Error('إجمالي فاتورة الشراء كبير جداً')
-      const cash = cashPaid.trim() === '' ? total : parseIntegerAmount(cashPaid)
-      if (cash > total) throw new Error('المبلغ النقدي أكبر من إجمالي الفاتورة')
-      const credit = total - cash
-      if (credit > 0 && !supplierId) throw new Error('اختر المورد لتسجيل المبلغ الآجل في حسابه')
+      const total = calculatePurchaseDraftTotal(lines)
+      const settlement = calculatePurchaseSettlement(
+        total,
+        cashPaid.trim() === '' ? null : parseIntegerAmount(cashPaid),
+        Boolean(supplierId),
+      )
 
       await createPurchase({
         storeId: store.id,
         supplierId: supplierId || undefined,
         lines,
-        cashPaid: cash,
-        creditPaid: credit,
+        cashPaid: settlement.cashPaid,
+        creditPaid: settlement.creditPaid,
         idempotencyKey: crypto.randomUUID(),
       })
       setSuccess(`تم حفظ فاتورة الشراء بقيمة ${total.toLocaleString('en-US')} ر.ي وتحديث المخزون`)
@@ -281,7 +282,13 @@ export function PurchasesScreen({ store }: Props) {
                       <input inputMode="numeric" className="mt-1 min-h-11 w-full rounded-lg border border-slate-200 bg-white px-2 text-sm text-slate-900" value={line.quantity} onChange={(event) => updateLine(index, { quantity: event.target.value })} />
                     </label>
                     <label className="text-xs text-slate-500">الوحدة
-                      <select className="mt-1 min-h-11 w-full rounded-lg border border-slate-200 bg-white px-2 text-sm text-slate-900" value={line.unit} onChange={(event) => updateLine(index, { unit: event.target.value as SaleQuantityUnit })}>
+                      <select className="mt-1 min-h-11 w-full rounded-lg border border-slate-200 bg-white px-2 text-sm text-slate-900" value={line.unit} onChange={(event) => {
+                        const nextUnit = event.target.value as SaleQuantityUnit
+                        updateLine(index, {
+                          unit: nextUnit,
+                          unitCost: product ? String(defaultUnitCost(product, nextUnit)) : line.unitCost,
+                        })
+                      }}>
                         {product?.unit === 'gram' ? (
                           <>
                             <option value="kilogram">كيلو</option>
