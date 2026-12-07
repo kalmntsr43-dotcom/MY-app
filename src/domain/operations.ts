@@ -8,6 +8,8 @@ import type {
   CashAccount,
   CashMovement,
   Debt,
+  Payment,
+  PaymentAllocation,
   Expense,
   EntityId,
   OperationLog,
@@ -53,6 +55,8 @@ export interface PaymentInput {
   idempotencyKey: string
   dateKey?: string
   allowNegativeCash?: boolean
+  channel?: string
+  note?: string
 }
 
 export interface ExpenseInput {
@@ -527,16 +531,28 @@ export async function createExpense(input: ExpenseInput): Promise<Expense> {
   })
 }
 
-export async function createPayment(input: PaymentInput): Promise<void> {
+export async function createPayment(input: PaymentInput): Promise<Payment> {
   await assertDayOpen(input.storeId, input.dateKey)
   if (!Number.isSafeInteger(input.amount) || input.amount <= 0) throw new Error('مبلغ التسديد يجب أن يكون عدداً موجباً')
 
-  return db.transaction('rw', [db.operations, db.debts, db.customers, db.suppliers, db.cashAccounts, db.cashMovements], async () => {
+  return db.transaction('rw', [
+    db.operations, db.debts, db.customers, db.suppliers,
+    db.cashAccounts, db.cashMovements, db.payments, db.paymentAllocations,
+  ], async () => {
     const existingOperation = await db.operations
       .where('[storeId+idempotencyKey]')
       .equals([input.storeId, input.idempotencyKey])
       .first()
-    if (existingOperation) return
+    if (existingOperation) {
+      const existingPayment = await db.payments.get(existingOperation.referenceId)
+      if (!existingPayment) throw new Error('تعذر استعادة سجل التسديد')
+      if (existingPayment.partyType !== input.partyType ||
+          existingPayment.partyId !== input.partyId ||
+          existingPayment.amount !== input.amount) {
+        throw new Error('مفتاح التسديد مستخدم لعملية مختلفة')
+      }
+      return existingPayment
+    }
 
     if (input.partyType === 'customer') {
       const customer = await db.customers.get(input.partyId)
@@ -582,6 +598,18 @@ export async function createPayment(input: PaymentInput): Promise<void> {
       throw new Error('لا يمكن أن يصبح الصندوق سالباً دون تأكيد صريح')
     }
 
+    const payment: Payment = {
+      ...base(input.storeId),
+      dateKey,
+      partyType: input.partyType,
+      partyId: input.partyId,
+      amount: input.amount,
+      channel: input.channel?.trim() || undefined,
+      note: input.note?.trim() || undefined,
+      idempotencyKey: input.idempotencyKey,
+    }
+    await db.payments.put(payment)
+
     let remaining = input.amount
     for (const debt of debts) {
       if (remaining === 0) break
@@ -591,7 +619,16 @@ export async function createPayment(input: PaymentInput): Promise<void> {
       debt.updatedAt = new Date().toISOString()
       remaining -= applied
       await db.debts.put(debt)
+
+      const allocation: PaymentAllocation = {
+        ...base(input.storeId),
+        paymentId: payment.id,
+        debtId: debt.id,
+        amount: applied,
+      }
+      await db.paymentAllocations.put(allocation)
     }
+    if (remaining !== 0) throw new Error('تعذر توزيع مبلغ التسديد بالكامل على الديون')
 
     if (input.partyType === 'customer') {
       const customer = await db.customers.get(input.partyId)
@@ -606,7 +643,7 @@ export async function createPayment(input: PaymentInput): Promise<void> {
         type: 'customer_payment',
         amount: input.amount,
         direction: 'in',
-        referenceId: input.partyId,
+        referenceId: payment.id,
         description: 'تسديد دين عميل',
       })
     } else {
@@ -622,7 +659,7 @@ export async function createPayment(input: PaymentInput): Promise<void> {
         type: 'supplier_payment',
         amount: input.amount,
         direction: 'out',
-        referenceId: input.partyId,
+        referenceId: payment.id,
         description: 'تسديد دين مورد',
       })
     }
@@ -634,8 +671,9 @@ export async function createPayment(input: PaymentInput): Promise<void> {
       dateKey,
       operation: input.partyType === 'customer' ? 'customer_payment' : 'supplier_payment',
       idempotencyKey: input.idempotencyKey,
-      referenceId: input.partyId,
+      referenceId: payment.id,
     })
+    return payment
   })
 }
 
