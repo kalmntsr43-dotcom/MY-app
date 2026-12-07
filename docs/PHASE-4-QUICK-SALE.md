@@ -2,7 +2,7 @@
 
 - Date: 2026-12-07
 - Branch: development/yer-only-greenfield
-- Status: IN PROGRESS — first implementation slice committed; end-to-end acceptance remains open.
+- Status: IN PROGRESS — first implementation slice committed and CI passed; end-to-end acceptance remains open.
 - Database work remains deferred to Phase 9 by the owner's decision.
 
 ## Active implementation boundary
@@ -24,9 +24,13 @@ The active shop interface is `src/DaftarAlMahallMobile.tsx`. The separate `src/f
 - No production deployment or merge to the default branch was performed.
 - Existing cash/credit rules, stock checks, multi-cart behavior, scanner implementation and receipt flow were not rewritten in this slice.
 
+## Verification
+
+- GitHub Actions quality run 391 passed on the code commit: 17 test files and 103 tests passed; TypeScript and production Vite build passed.
+- GitHub Actions run 392 for the documentation-updated branch head also completed its test and production-build steps successfully.
+
 ## Verification still required
 
-- CI must pass on the final phase-4 commit.
 - Exercise cash sale with no customer, partial cash + credit sale with a customer, discount boundaries, and insufficient-stock rejection.
 - Verify piece/carton and weight sale modes update price and stock quantities correctly.
 - Verify USB/Bluetooth keyboard-wedge scanner, manual barcode entry, and camera scan behavior.
