@@ -75,9 +75,13 @@ type ThemePresetId = "emerald_gold" | "royal_navy" | "crimson_gold";
 type StoreActivity =
   | "بقالة وتموينات"
   | "مواد غذائية وجملة"
+  | "جوالات وإلكترونيات"
+  | "ملابس وأحذية"
+  | "عطور ومستحضرات"
   | "أدوات منزلية وكهربائية"
   | "عطارة وبخور"
   | "مستلزمات مكتبية"
+  | "تجارة جملة وتجزئة"
   | "نشاط عام متنوع";
 
 interface ProductItem {
@@ -266,9 +270,13 @@ const THEME_PRESETS: Record<
 const STORE_ACTIVITIES: StoreActivity[] = [
   "بقالة وتموينات",
   "مواد غذائية وجملة",
+  "جوالات وإلكترونيات",
+  "ملابس وأحذية",
+  "عطور ومستحضرات",
   "أدوات منزلية وكهربائية",
   "عطارة وبخور",
   "مستلزمات مكتبية",
+  "تجارة جملة وتجزئة",
   "نشاط عام متنوع",
 ];
 
@@ -498,13 +506,15 @@ const DEFAULT_CASHIER_PERMISSIONS: CashierPermissions = {
 };
 
 function createDefaultData(): PersistedStoreData {
+  // Fresh stores start with genuinely empty commercial records. Sample records
+  // must never appear as real sales, stock, customers, or supplier balances.
   return {
-    products: INITIAL_PRODUCTS,
-    customers: INITIAL_CUSTOMERS,
-    supplierBills: INITIAL_SUPPLIER_BILLS,
+    products: [],
+    customers: [],
+    supplierBills: [],
     expenses: [],
-    invoices: INITIAL_INVOICES,
-    wallets: DEFAULT_WALLETS,
+    invoices: [],
+    wallets: [...DEFAULT_WALLETS],
     debtCollectionsYer: 0,
   };
 }
@@ -612,10 +622,10 @@ function createDefaultSession(): SessionState {
   return {
     isAuthenticated: false,
     authMode: "trial",
-    storeName: "محل النور التجاري",
-    governorate: "صنعاء",
+    storeName: "",
+    governorate: "",
     district: "",
-    activity: "بقالة وتموينات",
+    activity: "نشاط عام متنوع",
     closeTime: "22:00",
     trialStartedAt: now,
     lastSeenAt: now,
@@ -751,7 +761,7 @@ export function DaftarAlMahallMobile() {
   const [customWalletInput, setCustomWalletInput] = useState("");
   const [paidAmountInput, setPaidAmountInput] = useState<number>(0);
   const [selectedCustomerId, setSelectedCustomerId] = useState<string>(
-    initialData.customers[0]?.id || "c-1"
+    initialData.customers[0]?.id || ""
   );
   const [completionBanner, setCompletionBanner] =
     useState<CompletionBanner | null>(null);
@@ -1083,10 +1093,14 @@ export function DaftarAlMahallMobile() {
       );
       return;
     }
+    if (!storeName.trim()) {
+      setErrorMsg("اكتب اسم المحل أولاً حتى نجهز حسابك بشكل صحيح.");
+      return;
+    }
     completeAuthentication(
       "trial",
       "",
-      storeName.trim() || "محل النور التجاري",
+      storeName.trim(),
       district.trim()
     );
   };
@@ -1098,10 +1112,14 @@ export function DaftarAlMahallMobile() {
       setErrorMsg("أدخل اسم المستخدم ورمز الاشتراك (4 خانات على الأقل).");
       return;
     }
+    if (!storeName.trim()) {
+      setErrorMsg("اكتب اسم المحل أولاً حتى نجهز حسابك بشكل صحيح.");
+      return;
+    }
     completeAuthentication(
       "subscription",
       username.trim(),
-      storeName.trim() || "محل النور التجاري",
+      storeName.trim(),
       district.trim()
     );
     setAccessCode("");
@@ -2868,6 +2886,22 @@ export function DaftarAlMahallMobile() {
 
           {activeTab === "pos" && (
             <div className="space-y-4">
+              {products.length === 0 && (
+                <section className="rounded-2xl border border-[#c99b3b]/60 bg-white p-4 sm:p-5 shadow-sm space-y-3" aria-labelledby="first-run-title">
+                  <div className="flex items-start gap-3">
+                    <div className="h-11 w-11 shrink-0 rounded-xl bg-[#edf4ef] text-[#143d29] flex items-center justify-center"><Store className="h-5 w-5" /></div>
+                    <div className="min-w-0">
+                      <h2 id="first-run-title" className="text-base sm:text-lg font-extrabold text-[#143d29]">أهلاً بك في دفتر المحل الذكي</h2>
+                      <p className="mt-1 text-sm leading-6 text-[#52695d]">حسابك جاهز للبدء. لا توجد بيانات تجارية بعد؛ أضف أول صنف أو راجع بيانات المحل، وستظهر أرقامك وتقاريرك من عملياتك الفعلية فقط.</p>
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <button type="button" onClick={() => setActiveTab("stock")} className="min-h-12 rounded-xl bg-[#143d29] px-4 py-3 text-sm font-extrabold text-white flex items-center justify-center gap-2"><PackagePlus className="h-4 w-4" /> إضافة أول صنف للمخزون</button>
+                    <button type="button" onClick={() => setActiveTab("settings")} className="min-h-12 rounded-xl border border-[#c7d6cd] bg-[#f7faf8] px-4 py-3 text-sm font-bold text-[#274636] flex items-center justify-center gap-2"><Settings className="h-4 w-4" /> مراجعة بيانات المحل</button>
+                  </div>
+                  <p className="text-[11px] text-[#647a6e]">يمكنك استخدام التطبيق لأي نشاط: بقالة، جوالات، ملابس، عطور، أدوات منزلية أو جملة وتجزئة.</p>
+                </section>
+              )}
               <div
                 className={`w-full ${currentTheme.primaryBg} text-[#fdfaf0] rounded-2xl border border-[#c99b3b]/70 p-3.5 shadow-sm space-y-3`}
               >
