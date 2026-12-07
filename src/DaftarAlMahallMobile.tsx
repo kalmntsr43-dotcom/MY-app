@@ -1546,21 +1546,16 @@ export function DaftarAlMahallMobile() {
     let zxingControls: { stop: () => void } | null = null;
     let detectionInProgress = false;
     let lastAcceptedCode = "";
-    let lastAcceptedAt = 0;
+    let emptyFrameCount = 0;
 
     const handleDetectedCode = (rawCode: string) => {
       const code = rawCode.trim();
       if (!code) return;
-      const now = Date.now();
-
-      // لا نكرر إضافة الرمز ما دام ظاهراً أمام العدسة. نسمح بقراءته
-      // مرة أخرى بعد اختفائه من مجال الرؤية لفترة قصيرة.
-      if (code === lastAcceptedCode && now - lastAcceptedAt < 900) {
-        lastAcceptedAt = now;
-        return;
-      }
+      // لا نكرر إضافة الرمز ما دام ظاهرًا أمام العدسة؛ يُعاد تفعيله
+      // فقط بعد اختفائه فعليًا من عدة محاولات متتالية.
+      emptyFrameCount = 0;
+      if (code === lastAcceptedCode) return;
       lastAcceptedCode = code;
-      lastAcceptedAt = now;
 
       if (cameraTargetField) {
         applyScannedCodeToStockForm(code);
@@ -1641,8 +1636,9 @@ export function DaftarAlMahallMobile() {
                 );
                 if (found?.rawValue) {
                   handleDetectedCode(found.rawValue);
-                } else if (Date.now() - lastAcceptedAt >= 900) {
-                  lastAcceptedCode = "";
+                } else {
+                  emptyFrameCount += 1;
+                  if (emptyFrameCount >= 3) lastAcceptedCode = "";
                 }
               } catch {
                 // أخطاء الإطار الواحد لا توقف جلسة المسح.
@@ -1664,8 +1660,9 @@ export function DaftarAlMahallMobile() {
             if (cancelled) return;
             if (result) {
               handleDetectedCode(result.getText());
-            } else if (Date.now() - lastAcceptedAt >= 900) {
-              lastAcceptedCode = "";
+            } else {
+              emptyFrameCount += 1;
+              if (emptyFrameCount >= 3) lastAcceptedCode = "";
             }
           }
         ).then((controls) => {
