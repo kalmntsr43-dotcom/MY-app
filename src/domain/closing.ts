@@ -41,8 +41,8 @@ export async function closeDay(
       .where('[storeId+dateKey]').equals([storeId, dateKey])
       .first()
     if (previous) {
-      if (previous.actualCash !== actualCash || (previous.note ?? '') !== (note ?? '')) {
-        throw new Error('تم إقفال هذا اليوم بقيم مختلفة؛ لا يمكن استبدال الإقفال بصمت')
+      if (previous.actualCash !== actualCash) {
+        throw new Error('تم إقفال هذا اليوم بمبلغ فعلي مختلف؛ لا يمكن استبدال الإقفال بصمت')
       }
       return previous
     }
