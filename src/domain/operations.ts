@@ -486,15 +486,15 @@ export async function createWithdrawal(input: WithdrawalInput): Promise<void> {
       .first()
     if (existing) {
       if (existing.operation !== 'withdrawal') throw new Error('مفتاح العملية مستخدم لنوع عملية مختلف')
-      const previous = await db.cashMovements
-        .where('storeId').equals(input.storeId)
-        .filter((movement) =>
-          movement.type === 'withdrawal' &&
-          movement.amount === input.amount &&
-          movement.description === (input.note || 'سحب شخصي') &&
-          movement.dateKey === (input.dateKey ?? existing.dateKey)
-        ).first()
-      if (!previous) throw new Error('مفتاح السحب مستخدم لطلب مختلف؛ أنشئ مفتاحاً جديداً')
+      const previous = await db.cashMovements.get(existing.referenceId)
+      if (!previous ||
+          previous.storeId !== input.storeId ||
+          previous.type !== 'withdrawal' ||
+          previous.amount !== input.amount ||
+          previous.description !== (input.note || 'سحب شخصي') ||
+          previous.dateKey !== (input.dateKey ?? existing.dateKey)) {
+        throw new Error('مفتاح السحب مستخدم لطلب مختلف؛ أنشئ مفتاحاً جديداً')
+      }
       return
     }
     const dateKey = input.dateKey ?? adenDateKey()
@@ -506,7 +506,7 @@ export async function createWithdrawal(input: WithdrawalInput): Promise<void> {
     cash.balance = nextCashBalance
     cash.updatedAt = new Date().toISOString()
     await db.cashAccounts.put(cash)
-    await db.cashMovements.put({
+    const movement: CashMovement = {
       ...base(input.storeId),
       dateKey,
       type: 'withdrawal',
@@ -514,13 +514,14 @@ export async function createWithdrawal(input: WithdrawalInput): Promise<void> {
       direction: 'out',
       referenceId: cash.id,
       description: input.note || 'سحب شخصي',
-    })
+    }
+    await db.cashMovements.put(movement)
     await db.operations.put({
       ...base(input.storeId),
       dateKey,
       operation: 'withdrawal',
       idempotencyKey: input.idempotencyKey,
-      referenceId: cash.id,
+      referenceId: movement.id,
     })
   })
 }
