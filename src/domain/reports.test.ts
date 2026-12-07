@@ -100,6 +100,40 @@ describe('التقارير', () => {
     expect(report.currentSupplierDebt).toBe(300)
   })
 
+  it('يرفض إعداد التقرير إذا تجاوز مجموع المبيعات حدود الحساب الآمن', async () => {
+    const timestamp = new Date().toISOString()
+    await db.sales.bulkPut([
+      { id: 'large-sale-1', storeId: 's1', createdAt: timestamp, updatedAt: timestamp, dateKey: '2026-12-06', lines: [], subtotal: Number.MAX_SAFE_INTEGER, discount: 0, total: Number.MAX_SAFE_INTEGER, cashPaid: Number.MAX_SAFE_INTEGER, creditPaid: 0, status: 'confirmed', idempotencyKey: 'large-1' },
+      { id: 'large-sale-2', storeId: 's1', createdAt: timestamp, updatedAt: timestamp, dateKey: '2026-12-06', lines: [], subtotal: 1, discount: 0, total: 1, cashPaid: 1, creditPaid: 0, status: 'confirmed', idempotencyKey: 'large-2' },
+    ])
+
+    await expect(buildStoreReport('s1', 'today', new Date('2026-12-06T12:00:00+03:00')))
+      .rejects.toThrow('إجمالي المبيعات يتجاوز الحد الحسابي الآمن')
+  })
+
+  it('يعرض الخسارة كقيمة سالبة صحيحة ولا يخفيها', async () => {
+    const timestamp = new Date().toISOString()
+    await db.sales.put({
+      id: 'loss-sale', storeId: 's1', createdAt: timestamp, updatedAt: timestamp,
+      dateKey: '2026-12-06', lines: [{ productId: 'p1', quantity: 1, enteredQuantity: 1, enteredUnit: 'piece', unitPrice: 100, lineTotal: 100, cost: 150, costKnown: true }],
+      subtotal: 100, discount: 0, total: 100, cashPaid: 100, creditPaid: 0, status: 'confirmed', idempotencyKey: 'loss-sale-key',
+    })
+
+    const report = await buildStoreReport('s1', 'today', new Date('2026-12-06T12:00:00+03:00'))
+    expect(report.profit).toBe(-50)
+  })
+
+  it('يرفض المبالغ التالفة بدل عرض تقرير مالي مضلل', async () => {
+    const timestamp = new Date().toISOString()
+    await db.expenses.put({
+      id: 'invalid-expense', storeId: 's1', createdAt: timestamp, updatedAt: timestamp,
+      dateKey: '2026-12-06', amount: Number.NaN, category: 'اختبار',
+    })
+
+    await expect(buildStoreReport('s1', 'today', new Date('2026-12-06T12:00:00+03:00')))
+      .rejects.toThrow('قيمة المصروفات غير صالحة؛ تعذر إعداد التقرير المالي')
+  })
+
   it('ينبه عندما تكون تكلفة بعض الأصناف المباعة غير معروفة', async () => {
     const timestamp = new Date().toISOString()
     await db.sales.put({
