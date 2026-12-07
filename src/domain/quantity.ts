@@ -105,3 +105,40 @@ export function allocateStockCost(
   const allocated = (BigInt(stockValueYer) * BigInt(allocatedQuantity)) / BigInt(stockQuantity);
   return Number(allocated);
 }
+
+
+/**
+ * Converts a purchase unit cost into the product's fallback cost basis:
+ * per piece for piece stock, or per kilogram for gram stock.
+ * The actual purchase line total remains authoritative for stock value.
+ */
+export function calculateLastKnownCost(
+  unitCostYer: number,
+  enteredUnit: SaleQuantityUnit,
+  stockUnit: StockBaseUnit,
+  unitsPerCarton = 1,
+): number {
+  assertNonNegativeSafeInteger(unitCostYer, "Unit cost");
+
+  let result: bigint;
+  if (stockUnit === "piece") {
+    if (enteredUnit === "piece") result = BigInt(unitCostYer);
+    else if (enteredUnit === "carton") {
+      assertPositiveSafeInteger(unitsPerCarton, "Units per carton");
+      result = (BigInt(unitCostYer) * 2n + BigInt(unitsPerCarton)) / (2n * BigInt(unitsPerCarton));
+    } else {
+      throw new Error("Weight units cannot be used for piece-based purchase costs");
+    }
+  } else {
+    if (enteredUnit === "gram") result = BigInt(unitCostYer) * 1000n;
+    else if (enteredUnit === "kilogram") result = BigInt(unitCostYer);
+    else if (enteredUnit === "half_kilogram") result = BigInt(unitCostYer) * 2n;
+    else if (enteredUnit === "quarter_kilogram") result = BigInt(unitCostYer) * 4n;
+    else throw new Error("Piece and carton units cannot be used for weight-based purchase costs");
+  }
+
+  if (result > BigInt(Number.MAX_SAFE_INTEGER)) {
+    throw new Error("Last known cost exceeds the supported range");
+  }
+  return Number(result);
+}
