@@ -51,9 +51,28 @@ export function validateBackup(value: unknown): { valid: boolean; message: strin
   const record = value as Partial<BackupPayload>
   if (record.app !== 'daftar-al-mahall') return { valid: false, message: 'الملف ليس نسخة من دفتر المحل الذكي' }
   if (record.schemaVersion !== SCHEMA_VERSION) return { valid: false, message: 'إصدار بنية النسخة غير مدعوم' }
-  if (!record.tables || typeof record.tables !== 'object') return { valid: false, message: 'لا يحتوي الملف على بيانات الجداول' }
+  if (typeof record.exportedAt !== 'string' || !Number.isFinite(Date.parse(record.exportedAt))) {
+    return { valid: false, message: 'تاريخ إنشاء النسخة غير صالح' }
+  }
+  if (!record.tables || typeof record.tables !== 'object' || Array.isArray(record.tables)) {
+    return { valid: false, message: 'لا يحتوي الملف على بيانات الجداول' }
+  }
   for (const name of tableNames) {
-    if (!Array.isArray(record.tables[name])) return { valid: false, message: `جدول مفقود في النسخة: ${name}` }
+    const rows = record.tables[name]
+    if (!Array.isArray(rows)) return { valid: false, message: `جدول مفقود في النسخة: ${name}` }
+    const ids = new Set<string>()
+    for (const row of rows) {
+      if (!row || typeof row !== 'object' || Array.isArray(row)) {
+        return { valid: false, message: `يحتوي جدول ${name} على سجل غير صالح` }
+      }
+      const item = row as Record<string, unknown>
+      if (typeof item.id !== 'string' || item.id.trim() === '' ||
+          typeof item.storeId !== 'string' || item.storeId.trim() === '') {
+        return { valid: false, message: `يحتوي جدول ${name} على سجل دون معرّف أو محل صالح` }
+      }
+      if (ids.has(item.id)) return { valid: false, message: `يحتوي جدول ${name} على معرّفات مكررة` }
+      ids.add(item.id)
+    }
   }
   return { valid: true, message: 'النسخة صالحة للاستيراد', payload: record as BackupPayload }
 }
