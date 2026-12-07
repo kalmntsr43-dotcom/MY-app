@@ -9,6 +9,7 @@ The active React entry still renders the legacy `src/DaftarAlMahallMobile.tsx` w
 - Financial expense and supplier records are now voided instead of physically removed. The original records remain in local app data with a void marker and timestamp.
 - Voided expenses no longer contribute to expense summaries or cash/profit calculations.
 - Voided supplier records no longer contribute to supplier totals and cannot be edited or receive further payments.
+- Paid supplier amounts are now deducted from the combined available-cash estimate. Owner withdrawals remain cash outflows but are excluded from operating profit.
 - Expense and supplier money inputs now require safe, positive integer amounts; optional payment additions may be zero but cannot be negative, fractional, or exceed the safe integer range.
 - Supplier payment updates reject overpayment instead of silently capping the paid amount.
 - Added unit tests for record retention, active-record filtering, and safe money validation.
