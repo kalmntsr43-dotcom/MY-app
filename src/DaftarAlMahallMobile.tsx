@@ -818,7 +818,6 @@ export function DaftarAlMahallMobile() {
   // المرحلة الأولى: نقطة البيع + عملة الفاتورة
   const [carts, setCarts] = useState<CartLine[][]>([[], []]);
   const [activeCartIndex, setActiveCartIndex] = useState<number>(0);
-  const [saleCurrency, setSaleCurrency] = useState<CurrencyCode>("YER");
   const [barcodeInput, setBarcodeInput] = useState("");
   const [defaultSaleType, setDefaultSaleType] = useState<ItemUnitOption>(
     "unit"
@@ -1051,16 +1050,9 @@ export function DaftarAlMahallMobile() {
     [products]
   );
 
-  const convertYerToDisplay = (amountYer: number): number => {
-    if (saleCurrency === "YER") return Math.round(amountYer);
-    const safeRate = Math.max(1, sarToYerRate);
-    return Math.round(amountYer / safeRate);
-  };
-
-  const convertDisplayToYer = (amountDisplay: number): number => {
-    if (saleCurrency === "YER") return Math.round(amountDisplay);
-    return Math.round(amountDisplay * Math.max(1, sarToYerRate));
-  };
+  // All point-of-sale amounts are integer Yemeni rials (YER).
+  const convertYerToDisplay = (amountYer: number): number => Math.round(amountYer);
+  const convertDisplayToYer = (amountDisplay: number): number => Math.round(amountDisplay);
 
   const cartSummary = useMemo(() => {
     const subtotalYer = currentCart.reduce((sum, item) => {
@@ -1083,11 +1075,7 @@ export function DaftarAlMahallMobile() {
     );
     const totalDisplay = Math.max(0, subtotalDisplay - cleanDiscountDisplay);
 
-    const totalYerForProfit =
-      saleCurrency === "YER"
-        ? Math.max(0, subtotalYer - convertDisplayToYer(cleanDiscountDisplay))
-        : convertDisplayToYer(totalDisplay);
-    const profitYer = totalYerForProfit - totalCostYer;
+    const profitYer = totalDisplay - totalCostYer;
 
     const effectivePaidDisplay =
       settlementType === "نقد"
@@ -1112,8 +1100,6 @@ export function DaftarAlMahallMobile() {
     discountInput,
     settlementType,
     paidAmountInput,
-    saleCurrency,
-    sarToYerRate,
     isOwner,
     session.cashierPermissions.allowDiscount,
   ]);
@@ -1691,7 +1677,7 @@ export function DaftarAlMahallMobile() {
       customerName: "زبون نقدي",
       customerPhone: "",
       activity: session.activity,
-      currency: saleCurrency,
+      currency: "YER",
       settlementType: "نقد",
       paymentMethodLabel: selectedWallet,
       subtotal: displayPrice,
@@ -1714,7 +1700,7 @@ export function DaftarAlMahallMobile() {
       "تم البيع",
       `${product.name} (${getSaleOptionLabel(mode)}) • ${formatMoney(
         displayPrice,
-        saleCurrency
+        "YER"
       )} • ${selectedWallet}`
     );
   };
@@ -2251,11 +2237,11 @@ export function DaftarAlMahallMobile() {
             ? {
                 ...c,
                 balanceYer:
-                  saleCurrency === "YER"
+                  true
                     ? Math.round(c.balanceYer + cartSummary.dueDisplay)
                     : c.balanceYer,
                 balanceSar:
-                  saleCurrency === "SAR"
+                  false
                     ? Math.round(c.balanceSar + cartSummary.dueDisplay)
                     : c.balanceSar,
                 lastUpdated: `اليوم ${nowLabel()}`,
@@ -2263,7 +2249,7 @@ export function DaftarAlMahallMobile() {
                   {
                     id: `m-${Date.now()}`,
                     type: "إضافة دين",
-                    currency: saleCurrency,
+                    currency: "YER",
                     amount: cartSummary.dueDisplay,
                     note: "متبقي فاتورة آجلة",
                     dateLabel: `اليوم ${nowLabel()}`,
@@ -2281,14 +2267,14 @@ export function DaftarAlMahallMobile() {
         ? cartSummary.dueDisplay > 0
           ? `${activeWalletName} (مدفوع ${formatMoney(
               cartSummary.paidDisplay,
-              saleCurrency
-            )} / باقي آجل ${formatMoney(cartSummary.dueDisplay, saleCurrency)})`
+              "YER"
+      )} / باقي آجل ${yer(cartSummary.dueDisplay)})`
           : activeWalletName
         : cartSummary.paidDisplay > 0
           ? `آجل — ${customer ? customer.name : ""} (مدفوع ${activeWalletName}: ${formatMoney(
               cartSummary.paidDisplay,
-              saleCurrency
-            )} / متبقي: ${formatMoney(cartSummary.dueDisplay, saleCurrency)})`
+              "YER"
+      )} / متبقي: ${yer(cartSummary.dueDisplay)})`
           : `آجل — ${customer ? customer.name : ""}`;
 
     const invoice: InvoiceRecord = {
@@ -2299,7 +2285,7 @@ export function DaftarAlMahallMobile() {
           : "زبون نقدي",
       customerPhone: cartSummary.dueDisplay > 0 && customer ? customer.phone : "",
       activity: session.activity,
-      currency: saleCurrency,
+      currency: "YER",
       settlementType,
       paymentMethodLabel: paymentLabel,
       subtotal: cartSummary.subtotalDisplay,
@@ -3493,8 +3479,8 @@ export function DaftarAlMahallMobile() {
                         <span className="text-[#fef08a]">
                           {formatMoney(
                             convertYerToDisplay(item.unitPriceYer),
-                            saleCurrency
-                          )}
+                            "YER"
+      )}
                         </span>
                       </button>
                     </div>
@@ -3530,51 +3516,6 @@ export function DaftarAlMahallMobile() {
                   </div>
 
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <div className="flex items-center gap-1 bg-[#fdf6e4] p-1 rounded-xl border border-[#e3c67d]">
-                      <button
-                        type="button"
-                        onClick={() => setSaleCurrency("YER")}
-                        className={`px-2.5 py-1 rounded-lg text-xs font-bold ${
-                          saleCurrency === "YER"
-                            ? `${currentTheme.primaryBg} text-[#fdfaf0]`
-                            : "text-[#7a540e]"
-                        }`}
-                      >
-                        يمني (ر.ي)
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setSaleCurrency("SAR")}
-                        className={`px-2.5 py-1 rounded-lg text-xs font-bold ${
-                          saleCurrency === "SAR"
-                            ? `${currentTheme.primaryBg} text-[#fdfaf0]`
-                            : "text-[#7a540e]"
-                        }`}
-                      >
-                        سعودي (ر.س)
-                      </button>
-                    </div>
-
-                    {saleCurrency === "SAR" && (
-                      <div className="flex items-center gap-1 bg-[#f4f7f5] px-2 py-1 rounded-xl border border-[#dce6e0] text-xs">
-                        <span className="font-bold text-[#274636]">
-                          سعر الصرف:
-                        </span>
-                        <input
-                          type="number"
-                          min={1}
-                          step={1}
-                          value={sarToYerRate}
-                          onChange={(e) => {
-                            const r = Math.max(1, Number(e.target.value) || 1);
-                            setSarToYerRate(r);
-                            setTransferRate(r);
-                          }}
-                          className="w-16 rounded-lg border border-[#c7d6cd] bg-white px-1.5 py-0.5 text-center font-bold"
-                        />
-                      </div>
-                    )}
-
                     <div className="flex flex-wrap items-center gap-1 bg-[#f4f7f5] p-1 rounded-xl border border-[#dce6e0]">
                       {(
                         [
@@ -3680,7 +3621,7 @@ export function DaftarAlMahallMobile() {
                   <div className="flex items-center justify-between">
                     <h2 className="font-bold text-sm text-[#143d29]">
                       فاتورة السلة {activeCartIndex + 1} (
-                      {saleCurrency === "SAR" ? "سعودي ر.س" : "يمني ر.ي"})
+                      {false ? "سعودي ر.س" : "يمني ر.ي"})
                     </h2>
                     {completionBanner && (
                       <span className="px-2.5 py-0.5 rounded-full bg-[#1f7a4d] text-white text-[11px] font-bold flex items-center gap-1">
@@ -3760,7 +3701,7 @@ export function DaftarAlMahallMobile() {
                               </div>
                               <div className="flex items-center gap-1.5">
                                 <span className="font-extrabold text-[#143d29]">
-                                  {formatMoney(lineDisplay, saleCurrency)}
+                                  {yer(lineDisplay)}
                                 </span>
                                 <button
                                   type="button"
@@ -3900,7 +3841,7 @@ export function DaftarAlMahallMobile() {
                       <div className="space-y-2 bg-[#fafcfb] p-2.5 rounded-xl border border-[#dce6e0]">
                         <div>
                           <label className="block font-bold text-[#274636] mb-1">
-                            العملاء (أرصدة يمني وسعودي مستقلة)
+                            العملاء (الأرصدة بالريال اليمني)
                           </label>
                           <select
                             value={selectedCustomerId}
@@ -3968,7 +3909,7 @@ export function DaftarAlMahallMobile() {
                         <span className="font-bold text-[#274636] flex items-center gap-1">
                           <Percent className="w-3.5 h-3.5 text-[#c99b3b]" />
                           <span>
-                            الخصم ({saleCurrency === "SAR" ? "ر.س" : "ر.ي"})
+                            الخصم ({false ? "ر.س" : "ر.ي"})
                           </span>
                         </span>
                         <input
@@ -3989,7 +3930,7 @@ export function DaftarAlMahallMobile() {
                     <div className="flex items-center justify-between gap-2">
                       <span className="font-bold text-[#274636]">
                         المدفوع الآن (
-                        {saleCurrency === "SAR" ? "ر.س" : "ر.ي"})
+                        {false ? "ر.س" : "ر.ي"})
                       </span>
                       <input
                         type="number"
@@ -4018,8 +3959,8 @@ export function DaftarAlMahallMobile() {
                         <span className="font-bold">
                           {formatMoney(
                             cartSummary.subtotalDisplay,
-                            saleCurrency
-                          )}
+                            "YER"
+      )}
                         </span>
                       </div>
                       <div className="flex justify-between">
@@ -4027,26 +3968,26 @@ export function DaftarAlMahallMobile() {
                         <span className="font-bold text-[#8a6112]">
                           {formatMoney(
                             cartSummary.cleanDiscountDisplay,
-                            saleCurrency
-                          )}
+                            "YER"
+      )}
                         </span>
                       </div>
                       <div className="flex justify-between text-sm font-extrabold text-[#143d29] pt-1 border-t border-[#e3ece7]">
                         <span>الصافي:</span>
                         <span>
-                          {formatMoney(cartSummary.totalDisplay, saleCurrency)}
+                          {yer(cartSummary.totalDisplay)}
                         </span>
                       </div>
                       <div className="flex justify-between font-bold text-[#1b6b43]">
                         <span>المدفوع الآن:</span>
                         <span>
-                          {formatMoney(cartSummary.paidDisplay, saleCurrency)}
+                          {yer(cartSummary.paidDisplay)}
                         </span>
                       </div>
                       <div className="flex justify-between font-bold text-[#7a540e]">
                         <span>الباقي آجل (على الدين):</span>
                         <span>
-                          {formatMoney(cartSummary.dueDisplay, saleCurrency)}
+                          {yer(cartSummary.dueDisplay)}
                         </span>
                       </div>
 
@@ -4112,16 +4053,16 @@ export function DaftarAlMahallMobile() {
                               حبة:{" "}
                               {formatMoney(
                                 convertYerToDisplay(prod.unitPriceYer),
-                                saleCurrency
-                              )}
+                                "YER"
+      )}
                             </span>
                             <span>•</span>
                             <span>
                               كرتون ({prod.unitsPerCarton}):{" "}
                               {formatMoney(
                                 convertYerToDisplay(prod.cartonPriceYer),
-                                saleCurrency
-                              )}
+                                "YER"
+      )}
                             </span>
                             {prod.weightEnabled && (
                               <>
@@ -4132,8 +4073,8 @@ export function DaftarAlMahallMobile() {
                                     convertYerToDisplay(
                                       prod.kgPriceYer || prod.unitPriceYer
                                     ),
-                                    saleCurrency
-                                  )}
+                                    "YER"
+      )}
                                 </span>
                               </>
                             )}
@@ -5733,13 +5674,7 @@ export function DaftarAlMahallMobile() {
                         <div className="divide-y divide-[#eef3f0] border-y border-[#eef3f0] py-1">
                           {selectedInvoice.lines.map((l, i) => {
                             const linePriceYer = getLineUnitPriceYer(l);
-                            const lineDisplay =
-                              selectedInvoice.currency === "SAR"
-                                ? Math.round(
-                                    (l.qty * linePriceYer) /
-                                      Math.max(1, sarToYerRate)
-                                  )
-                                : l.qty * linePriceYer;
+                            const lineDisplay = l.qty * linePriceYer;
                             return (
                               <div
                                 key={i}
@@ -5750,10 +5685,7 @@ export function DaftarAlMahallMobile() {
                                   {getSaleOptionLabel(l.saleMode)})
                                 </span>
                                 <span className="font-bold">
-                                  {formatMoney(
-                                    lineDisplay,
-                                    selectedInvoice.currency
-                                  )}
+                                  {yer(lineDisplay)}
                                 </span>
                               </div>
                             );
