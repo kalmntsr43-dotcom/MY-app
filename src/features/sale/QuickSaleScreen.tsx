@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { db } from '../../data/db'
 import { createSale } from '../../domain/operations'
-import { parseIntegerAmount } from '../../domain/money'
+import { formatMoney, parseIntegerAmount } from '../../domain/money'
 import type { Customer, Product, Sale, SaleQuantityUnit, Store, SuspendedCart } from '../../domain/types'
 import { cartSubtotal, type CartLine } from './cart'
 import { BarcodeScanner } from '../barcode/BarcodeScanner'
@@ -72,9 +72,10 @@ export function QuickSaleScreen({ store }: Props) {
     ).slice(0, 20)
   }, [products, search, favorites])
 
-  const discountValue = (() => {
-    try { return parseIntegerAmount(discount || '0') } catch { return 0 }
+  const parsedDiscount = (() => {
+    try { return parseIntegerAmount(discount || '0') } catch { return null }
   })()
+  const discountValue = parsedDiscount ?? 0
   const total = cartSubtotal(lines, discountValue)
 
   function toggleFavorite(productId: string) {
@@ -162,6 +163,7 @@ export function QuickSaleScreen({ store }: Props) {
     }
     try {
       setSaving(true)
+      if (parsedDiscount === null) throw new Error('قيمة الخصم يجب أن تكون عدداً صحيحاً')
       const hasExplicitSplit = cashPaid !== '' || creditPaid !== ''
       const cash = hasExplicitSplit
         ? (cashPaid ? parseIntegerAmount(cashPaid) : 0)
@@ -212,9 +214,9 @@ export function QuickSaleScreen({ store }: Props) {
     }
     const rows = sale.lines.map((line) => {
       const product = products.find((item) => item.id === line.productId)
-      return `<tr><td>${escapeHtml(product?.name ?? line.productId)}</td><td>${line.enteredQuantity} ${saleUnitLabel(line.enteredUnit)}</td><td>${line.lineTotal} ر.ي</td></tr>`
+      return `<tr><td>${escapeHtml(product?.name ?? line.productId)}</td><td>${line.enteredQuantity} ${saleUnitLabel(line.enteredUnit)}</td><td>${formatMoney(line.lineTotal)}</td></tr>`
     }).join('')
-    win.document.write(`<html dir="rtl"><body><h2>${escapeHtml(store.name)}</h2><p>فاتورة بيع</p><table>${rows}</table><h3>الإجمالي: ${sale.total} ر.ي</h3><button onclick="print();close()">طباعة</button></body></html>`)
+    win.document.write(`<html dir="rtl"><body><h2>${escapeHtml(store.name)}</h2><p>فاتورة بيع</p><table>${rows}</table><h3>الإجمالي: ${formatMoney(sale.total)}</h3><button onclick="print();close()">طباعة</button></body></html>`)
     win.document.close()
   }
 
@@ -238,7 +240,7 @@ export function QuickSaleScreen({ store }: Props) {
                 <button type="button" className="absolute left-2 top-2 text-lg" aria-label="مفضل" onClick={() => toggleFavorite(product.id)}>{favorites.includes(product.id) ? '★' : '☆'}</button>
                 <button type="button" className="min-h-20 w-full text-right" onClick={() => addProduct(product)}>
                   <span className="block font-bold">{product.name}</span>
-                  <span className="mt-1 block text-sm text-slate-500">{product.retailPrice} ريال</span>
+                  <span className="mt-1 block text-sm text-slate-500">{formatMoney(product.retailPrice)}</span>
                   {product.quantity <= product.reorderLevel && <span className="mt-1 block text-xs text-amber-700">مخزون منخفض</span>}
                 </button>
               </article>
@@ -286,7 +288,7 @@ export function QuickSaleScreen({ store }: Props) {
                         </>
                       )}
                     </select>
-                    <input inputMode="numeric" className="min-h-11 rounded-xl border px-2" value={line.unitPrice} onChange={(event) => updateLine(index, { unitPrice: Number(event.target.value) || 0 })} />
+                    <input inputMode="numeric" className="min-h-11 rounded-xl border px-2" value={line.unitPrice} onChange={(event) => updateLine(index, { unitPrice: (() => { try { return parseIntegerAmount(event.target.value) } catch { return 0 } })() })} />
                   </div>
                   {line.unit === (line.product.unit === 'gram' ? 'kilogram' : 'piece') && line.unitPrice < line.product.lastKnownCost && (
                     <p className="mt-2 text-xs font-bold text-red-700">تحذير: سعر البيع أقل من التكلفة المعروفة</p>
@@ -308,7 +310,7 @@ export function QuickSaleScreen({ store }: Props) {
                 <input inputMode="numeric" className="min-h-11 rounded-xl border px-3" placeholder="نقداً" value={cashPaid} onChange={(event) => setCashPaid(event.target.value)} />
                 <input inputMode="numeric" className="min-h-11 rounded-xl border px-3" placeholder="آجل" value={creditPaid} onChange={(event) => setCreditPaid(event.target.value)} />
               </div>
-              <p className="text-lg font-bold">الإجمالي: {total} ريال</p>
+              <p className="text-lg font-bold">الإجمالي: {formatMoney(total)}</p>
               {error && <p className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">{error}</p>}
               {success && (
                 <div className="rounded-xl bg-emerald-50 px-3 py-2 text-sm">
