@@ -57,7 +57,7 @@ export class ShopDatabase extends Dexie {
       purchases: 'id, storeId, dateKey, supplierId, idempotencyKey',
       debts: 'id, storeId, partyType, partyId, settled, dateKey',
       payments: 'id, storeId, dateKey, partyType, partyId, idempotencyKey, [storeId+idempotencyKey]',
-      paymentAllocations: 'id, storeId, paymentId, debtId',
+      paymentAllocations: 'id, storeId, paymentId, debtId, [paymentId+allocationOrder]',
       cashAccounts: 'id, storeId, openedDateKey',
       cashMovements: 'id, storeId, dateKey, referenceId, type, [storeId+dateKey]',
       expenses: 'id, storeId, dateKey',
