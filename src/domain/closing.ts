@@ -28,12 +28,24 @@ export async function closeDay(
       .where('[storeId+idempotencyKey]')
       .equals([storeId, idempotencyKey])
       .first()
-    if (existing) return existing
+    if (existing) {
+      if (existing.dateKey !== dateKey ||
+          existing.actualCash !== actualCash ||
+          (existing.note ?? '') !== (note ?? '')) {
+        throw new Error('مفتاح إقفال اليوم مستخدم لطلب مختلف؛ راجع الإقفال السابق')
+      }
+      return existing
+    }
 
     const previous = await db.dayCloses
       .where('[storeId+dateKey]').equals([storeId, dateKey])
       .first()
-    if (previous) return previous
+    if (previous) {
+      if (previous.actualCash !== actualCash || (previous.note ?? '') !== (note ?? '')) {
+        throw new Error('تم إقفال هذا اليوم بقيم مختلفة؛ لا يمكن استبدال الإقفال بصمت')
+      }
+      return previous
+    }
 
     const cash = await db.cashAccounts.where('storeId').equals(storeId).first()
     if (cash && !Number.isSafeInteger(cash.balance)) throw new Error('رصيد الصندوق المسجل غير صالح؛ تعذر إقفال اليوم')
