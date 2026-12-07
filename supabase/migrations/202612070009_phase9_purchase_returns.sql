@@ -164,18 +164,6 @@ begin
     v_total := v_total + v_line_amount;
   end loop;
 
-  select coalesce(sum(total_amount) filter (where pr.idempotency_key is not null),0)
-    into v_prior_cash_returns
-  from public.purchase_returns pr
-  where pr.store_id = p_store_id
-    and pr.purchase_id = p_purchase_id
-    and exists (
-      select 1 from public.operation_requests o
-      where o.store_id = pr.store_id
-        and o.idempotency_key = pr.idempotency_key
-        and o.request_hash like '%' -- preserve prior return record
-    );
-
   -- The return table has no settlement column. The operation request hash
   -- is therefore not used to classify older rows; this migration records
   -- settlement mode in audit details. Enforce each mode against its original paid amount.
