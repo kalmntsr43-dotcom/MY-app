@@ -303,7 +303,7 @@ export async function createSale(input: SaleInput): Promise<Sale> {
     for (const line of saleLines) {
       await db.stockMovements.put({
         id: crypto.randomUUID(), storeId: input.storeId, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(),
-        dateKey, productId: line.productId, type: 'sale', quantityChange: -line.quantity, costImpact: line.cost, referenceId: sale.id,
+        dateKey, productId: line.productId, type: 'sale', quantityChange: -line.quantity, costImpact: -line.cost, referenceId: sale.id,
       })
     }
 
@@ -710,7 +710,7 @@ export interface DamageInput {
 
 export async function createSaleReturn(input: SaleReturnInput): Promise<SaleReturn> {
   await assertDayOpen(input.storeId, input.dateKey)
-  return db.transaction('rw', [db.operations, db.saleReturns, db.sales, db.products, db.debts, db.customers, db.cashAccounts, db.cashMovements, db.audits], async () => {
+  return db.transaction('rw', [db.operations, db.saleReturns, db.sales, db.products, db.debts, db.customers, db.cashAccounts, db.cashMovements, db.audits, db.stockMovements], async () => {
     const existing = await db.operations
       .where('[storeId+idempotencyKey]')
       .equals([input.storeId, input.idempotencyKey])
@@ -805,6 +805,17 @@ export async function createSaleReturn(input: SaleReturnInput): Promise<SaleRetu
       idempotencyKey: input.idempotencyKey,
     }
     await db.saleReturns.put(saleReturn)
+    for (const line of returnedLines) {
+      await db.stockMovements.put({
+        ...base(input.storeId),
+        dateKey,
+        productId: line.productId,
+        type: 'sale_return',
+        quantityChange: line.quantity,
+        costImpact: line.cost,
+        referenceId: saleReturn.id,
+      })
+    }
 
     let remaining = totalAmount
     if (input.refundMode === 'credit') {
@@ -899,7 +910,7 @@ export async function createSaleReturn(input: SaleReturnInput): Promise<SaleRetu
 
 export async function createPurchaseReturn(input: PurchaseReturnInput): Promise<PurchaseReturn> {
   await assertDayOpen(input.storeId, input.dateKey)
-  return db.transaction('rw', [db.operations, db.purchaseReturns, db.purchases, db.products, db.debts, db.suppliers, db.cashAccounts, db.cashMovements, db.audits], async () => {
+  return db.transaction('rw', [db.operations, db.purchaseReturns, db.purchases, db.products, db.debts, db.suppliers, db.cashAccounts, db.cashMovements, db.audits, db.stockMovements], async () => {
     const existing = await db.operations
       .where('[storeId+idempotencyKey]')
       .equals([input.storeId, input.idempotencyKey])
@@ -942,6 +953,7 @@ export async function createPurchaseReturn(input: PurchaseReturnInput): Promise<
 
     const dateKey = input.dateKey ?? adenDateKey()
     const resultLines: PurchaseReturn['lines'] = []
+    const stockCostRemoved = new Map<string, number>()
     let totalAmount = 0
     for (const [productId, quantity] of requestedByProduct) {
       const purchasedLines = purchase.lines.filter((line) => line.productId === productId)
@@ -981,6 +993,7 @@ export async function createPurchaseReturn(input: PurchaseReturnInput): Promise<
       product.stockValue = product.quantity === 0 ? 0 : remainingStockValue
       product.updatedAt = new Date().toISOString()
       await db.products.put(product)
+      stockCostRemoved.set(productId, costRemoved)
     }
     if (resultLines.length === 0) throw new Error('يجب إضافة صنف مرتجع')
 
@@ -993,6 +1006,19 @@ export async function createPurchaseReturn(input: PurchaseReturnInput): Promise<
       idempotencyKey: input.idempotencyKey,
     }
     await db.purchaseReturns.put(purchaseReturn)
+    for (const line of resultLines) {
+      const removedCost = stockCostRemoved.get(line.productId)
+      if (removedCost === undefined) throw new Error('تعذر استعادة تكلفة مرتجع الشراء')
+      await db.stockMovements.put({
+        ...base(input.storeId),
+        dateKey,
+        productId: line.productId,
+        type: 'purchase_return',
+        quantityChange: -line.quantity,
+        costImpact: -removedCost,
+        referenceId: purchaseReturn.id,
+      })
+    }
 
     let remaining = totalAmount
     if (purchase.supplierId) {
@@ -1135,7 +1161,7 @@ export async function recordDamage(input: DamageInput): Promise<DamageRecord> {
       productId: product.id,
       type: 'damage',
       quantityChange: -input.quantity,
-      costImpact: cost,
+      costImpact: -cost,
       referenceId: damage.id,
       note: input.note,
     })
@@ -1291,7 +1317,7 @@ export async function recordStockCount(input: StockCountInput): Promise<StockCou
 
 export async function cancelSale(storeId: EntityId, saleId: EntityId, idempotencyKey: string, reason?: string, dateKey?: string): Promise<Sale> {
   await assertDayOpen(storeId, dateKey)
-  return db.transaction('rw', [db.operations, db.sales, db.saleReturns, db.debts, db.products, db.customers, db.cashAccounts, db.cashMovements, db.audits], async () => {
+  return db.transaction('rw', [db.operations, db.sales, db.saleReturns, db.debts, db.products, db.customers, db.cashAccounts, db.cashMovements, db.audits, db.stockMovements], async () => {
     const existing = await db.operations.where('[storeId+idempotencyKey]').equals([storeId, idempotencyKey]).first()
     if (existing) {
       const sale = await db.sales.get(existing.referenceId)
@@ -1347,6 +1373,15 @@ export async function cancelSale(storeId: EntityId, saleId: EntityId, idempotenc
       product.stockValue += line.cost
       product.updatedAt = new Date().toISOString()
       await db.products.put(product)
+      await db.stockMovements.put({
+        ...base(storeId),
+        dateKey: dateKey ?? adenDateKey(),
+        productId: line.productId,
+        type: 'sale_cancel',
+        quantityChange: line.quantity,
+        costImpact: line.cost,
+        referenceId: sale.id,
+      })
     }
     const resolvedDate = dateKey ?? adenDateKey()
     if (sale.cashPaid > 0) {
@@ -1409,7 +1444,7 @@ function debtHasSettlement(_saleDebtMarker: unknown, debts: Debt[]): boolean {
 
 export async function cancelPurchase(storeId: EntityId, purchaseId: EntityId, idempotencyKey: string, reason?: string, dateKey?: string): Promise<Purchase> {
   await assertDayOpen(storeId, dateKey)
-  return db.transaction('rw', [db.operations, db.purchases, db.purchaseReturns, db.debts, db.products, db.suppliers, db.cashAccounts, db.cashMovements, db.audits], async () => {
+  return db.transaction('rw', [db.operations, db.purchases, db.purchaseReturns, db.debts, db.products, db.suppliers, db.cashAccounts, db.cashMovements, db.audits, db.stockMovements], async () => {
     const existing = await db.operations.where('[storeId+idempotencyKey]').equals([storeId, idempotencyKey]).first()
     if (existing) {
       const purchase = await db.purchases.get(existing.referenceId)
@@ -1459,6 +1494,15 @@ export async function cancelPurchase(storeId: EntityId, purchaseId: EntityId, id
       product.stockValue -= line.lineTotal
       product.updatedAt = new Date().toISOString()
       await db.products.put(product)
+      await db.stockMovements.put({
+        ...base(storeId),
+        dateKey: dateKey ?? adenDateKey(),
+        productId: line.productId,
+        type: 'purchase_cancel',
+        quantityChange: -line.quantity,
+        costImpact: -line.lineTotal,
+        referenceId: purchase.id,
+      })
     }
     const resolvedDate = dateKey ?? adenDateKey()
     if (purchase.cashPaid > 0) {
