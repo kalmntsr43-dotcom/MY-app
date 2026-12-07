@@ -2658,7 +2658,7 @@ export function DaftarAlMahallMobile() {
           className={`${currentTheme.primaryBg} text-[#fdfaf0] border-b border-[#c99b3b]/60 px-3 sm:px-4 py-3 shadow-sm`}
         >
           <div className="max-w-6xl mx-auto w-full flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="flex items-center gap-3">
+            <div className="min-w-0 flex items-center gap-3">
               <div
                 className={`w-10 h-10 rounded-xl ${currentTheme.badgeBg} border border-[#c99b3b]/60 flex items-center justify-center ${currentTheme.accentText}`}
               >
@@ -2820,15 +2820,15 @@ export function DaftarAlMahallMobile() {
               return (
                 <button key={id} type="button" aria-current={active ? "page" : undefined}
                   onClick={() => { setActiveTab(id as ActiveTab); setMobileMoreOpen(false); }}
-                  className={`relative min-h-[54px] rounded-xl px-1 py-1 flex flex-col items-center justify-center gap-1 text-[11px] font-extrabold transition ${active ? "bg-[#edf4ef] text-[#143d29]" : "text-[#64776c]"}`}>
+                  className={`relative min-h-[54px] min-w-0 rounded-xl px-1 py-1 flex flex-col items-center justify-center gap-1 text-[11px] font-extrabold transition ${active ? "bg-[#edf4ef] text-[#143d29]" : "text-[#64776c]"}`}>
                   <span className="relative"><Icon className="h-5 w-5" />{showLowBadge && <span className="absolute -top-1.5 -left-2 min-w-4 rounded-full bg-amber-500 px-1 text-[9px] leading-4 text-white">{lowStockItems.length}</span>}</span>
                   <span>{label}</span>
                 </button>
               );
             })}
-            <button type="button" aria-expanded={mobileMoreOpen} aria-haspopup="true"
+            <button type="button" aria-label="فتح الأقسام الإضافية" aria-expanded={mobileMoreOpen} aria-haspopup="true"
               onClick={() => setMobileMoreOpen((open) => !open)}
-              className={`min-h-[54px] rounded-xl px-1 py-1 flex flex-col items-center justify-center gap-1 text-[11px] font-extrabold transition ${mobileMoreOpen || ["expenses","invoices","reports","settings"].includes(activeTab) ? "bg-[#edf4ef] text-[#143d29]" : "text-[#64776c]"}`}>
+              className={`min-h-[54px] min-w-0 rounded-xl px-1 py-1 flex flex-col items-center justify-center gap-1 text-[11px] font-extrabold transition ${mobileMoreOpen || ["expenses","invoices","reports","settings"].includes(activeTab) ? "bg-[#edf4ef] text-[#143d29]" : "text-[#64776c]"}`}>
               <MoreHorizontal className="h-5 w-5" /><span>المزيد</span>
             </button>
           </div>
