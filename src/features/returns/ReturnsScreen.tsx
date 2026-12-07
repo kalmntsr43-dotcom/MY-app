@@ -110,19 +110,24 @@ export function ReturnsScreen({ store }: Props) {
       <section className="mt-5 rounded-3xl border border-amber-200/70 bg-white p-5 dark:border-emerald-800 dark:bg-emerald-950">
         <h2 className="font-bold">مرجع الفاتورة والصنف</h2>
         <div className="mt-3 grid gap-3 sm:grid-cols-2">
-          <select className="min-h-12 rounded-xl border px-3" value={saleId} onChange={(event) => setSaleId(event.target.value)}>
+          <select className="min-h-12 rounded-xl border px-3" value={saleId} onChange={(event) => { setSaleId(event.target.value); setSaleProductId("") }}>
             <option value="">اختر فاتورة بيع</option>
             {sales.filter((sale) => sale.status === 'confirmed').map((sale) => <option key={sale.id} value={sale.id}>{sale.id.slice(0, 8)} · {formatMoney(sale.total)} · {sale.dateKey}</option>)}
           </select>
-          <select className="min-h-12 rounded-xl border px-3" value={purchaseId} onChange={(event) => setPurchaseId(event.target.value)}>
+          <select className="min-h-12 rounded-xl border px-3" value={purchaseId} onChange={(event) => { setPurchaseId(event.target.value); setPurchaseProductId("") }}>
             <option value="">اختر فاتورة شراء</option>
             {purchases.filter((purchase) => purchase.status === 'confirmed').map((purchase) => <option key={purchase.id} value={purchase.id}>{purchase.id.slice(0, 8)} · {formatMoney(purchase.total)} · {purchase.dateKey}</option>)}
           </select>
-          <select className="min-h-12 rounded-xl border px-3" value={productId} onChange={(event) => setProductId(event.target.value)}>
-            <option value="">اختر الصنف</option>
-            {products.map((product) => <option key={product.id} value={product.id}>{product.name}</option>)}
+          <select className="min-h-12 rounded-xl border px-3" value={saleProductId} onChange={(event) => setSaleProductId(event.target.value)} disabled={!selectedSale}>
+            <option value="">صنف من فاتورة البيع</option>
+            {saleProducts.map((product) => <option key={product.id} value={product.id}>{product.name}</option>)}
           </select>
-          <input inputMode="numeric" className="min-h-12 rounded-xl border px-3" placeholder="الكمية" value={quantity} onChange={(event) => setQuantity(event.target.value)} />
+          <input inputMode="numeric" className="min-h-12 rounded-xl border px-3" placeholder="كمية مرتجع البيع" value={saleQuantity} onChange={(event) => setSaleQuantity(event.target.value)} />
+          <select className="min-h-12 rounded-xl border px-3" value={purchaseProductId} onChange={(event) => setPurchaseProductId(event.target.value)} disabled={!selectedPurchase}>
+            <option value="">صنف من فاتورة الشراء</option>
+            {purchaseProducts.map((product) => <option key={product.id} value={product.id}>{product.name}</option>)}
+          </select>
+          <input inputMode="numeric" className="min-h-12 rounded-xl border px-3" placeholder="كمية مرتجع الشراء" value={purchaseQuantity} onChange={(event) => setPurchaseQuantity(event.target.value)} />
         </div>
 
         <div className="mt-4 flex flex-wrap gap-2">
