@@ -14,6 +14,8 @@ The active React entry still renders the legacy `src/DaftarAlMahallMobile.tsx` w
 - Sale and purchase return operations now validate aggregated quantities and safe monetary totals, reject product references crossing store boundaries, and reject credit refunds that would otherwise create an incorrect customer debt. Credit refunds are accepted only when the original sale has enough outstanding customer debt to absorb the full return.
 - The active legacy UI's untracked quick-restock controls were disabled with an explanatory warning. Existing-product restocking must be rebuilt as a proper purchase/stock transaction that records product cost and payment source.
 - Supplier payment updates reject overpayment instead of silently capping the paid amount.
+- Purchase posting now verifies that any selected supplier belongs to the same store before changing stock or balances, and rejects unsafe resulting stock quantities/values.
+- Cash opening now requires a non-negative safe integer and cannot reset an existing cash balance after any cash movement has been recorded; replaying the same idempotency key remains safe.
 - Added unit tests for record retention, active-record filtering, and safe money validation.
 
 ## Still unverified / not yet solved
