@@ -76,6 +76,7 @@ type CartCheckoutDetails = {
   settlementType: SettlementType;
   paidAmountInput: number;
   selectedCustomerId: string;
+  selectedWallet: string;
 };
 type ExpenseKind = "مصروف تشغيلي" | "سحب من المحل";
 type ThemePresetId = "emerald_gold" | "royal_navy" | "crimson_gold";
@@ -581,9 +582,10 @@ export function DaftarAlMahallMobile() {
       settlementType: "نقد" as SettlementType,
       paidAmountInput: 0,
       selectedCustomerId: initialData.customers[0]?.id || "",
+      selectedWallet: initialData.wallets[0] || "نقد كاش",
     }))
   );
-  const [selectedWallet, setSelectedWallet] = useState<string>(
+  const [defaultSelectedWallet, setDefaultSelectedWallet] = useState<string>(
     initialData.wallets[0] || "نقد كاش"
   );
   const [customWalletInput, setCustomWalletInput] = useState("");
@@ -769,9 +771,11 @@ export function DaftarAlMahallMobile() {
   const activeCartCheckout = getCartCheckoutDetails(
     cartCheckoutDetails,
     activeCartIndex,
-    initialData.customers[0]?.id || ""
+    initialData.customers[0]?.id || "",
+    defaultSelectedWallet
   );
   const discountInput = activeCartCheckout.discountInput;
+  const selectedWallet = activeCartCheckout.selectedWallet;
   const settlementType = activeCartCheckout.settlementType;
   const paidAmountInput = activeCartCheckout.paidAmountInput;
   const selectedCustomerId = activeCartCheckout.selectedCustomerId;
@@ -781,10 +785,12 @@ export function DaftarAlMahallMobile() {
         previous,
         activeCartIndex,
         patch,
-        initialData.customers[0]?.id || ""
+        initialData.customers[0]?.id || "",
+        defaultSelectedWallet
       )
     );
   };
+  const setSelectedWallet = (value: string) => updateActiveCartCheckout({ selectedWallet: value });
   const setDiscountInput = (value: number) => updateActiveCartCheckout({ discountInput: value });
   const setSettlementType = (value: SettlementType) => updateActiveCartCheckout({ settlementType: value });
   const setPaidAmountInput = (value: number) => updateActiveCartCheckout({ paidAmountInput: value });
@@ -912,6 +918,7 @@ export function DaftarAlMahallMobile() {
         settlementType: "نقد",
         paidAmountInput: 0,
         selectedCustomerId: initialData.customers[0]?.id || "",
+        selectedWallet: defaultSelectedWallet,
       },
     ]);
   };
@@ -1092,7 +1099,14 @@ export function DaftarAlMahallMobile() {
     }
     const next = wallets.filter((w) => w !== walletName);
     setWallets(next);
-    if (selectedWallet === walletName) setSelectedWallet(next[0]);
+    setDefaultSelectedWallet((current) => current === walletName ? next[0] : current);
+    setCartCheckoutDetails((previous) =>
+      previous.map((details) =>
+        details.selectedWallet === walletName
+          ? { ...details, selectedWallet: next[0] }
+          : details
+      )
+    );
     if (expChannel === walletName) setExpChannel(next[0]);
     if (debtActionWallet === walletName) setDebtActionWallet(next[0]);
     setSettingsNotice(`تمت إزالة المحفظة "${walletName}".`);
