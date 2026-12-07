@@ -2,14 +2,14 @@
 
 ## Corrected project assumption
 
-The owner has clarified that the application was completed recently and has not yet onboarded subscribing shops or meaningful production shop data. Therefore, this is a pre-launch architecture correction, not a migration of an established customer base.
+The owner has explicitly confirmed that the application is still under construction and has no subscribers or customer-owned production records. Therefore, this is a greenfield rebuild, not a migration of an established customer base.
 
 We may replace the active persistence architecture decisively when evidence supports doing so. We do not need to preserve the legacy localStorage model as a permanent compatibility requirement. However, retain a source-code rollback point and test fixtures until the replacement passes acceptance. Do not delete the legacy implementation or change production deployment until the new path is verified.
 
 ## Verified current architecture
 
 1. The active application is loaded from `src/App.tsx` into `src/DaftarAlMahallMobile.tsx`.
-2. The active legacy UI persists shop data mainly in localStorage under `daftar_al_mahall_stage1_v5_data`; session state uses `daftar_al_mahall_stage1_v5_session`.
+2. The active UI currently persists shop data in localStorage under the clean YER-only key `daftar_al_mahall_yer_v2_data`; session state uses `daftar_al_mahall_stage1_v5_session`.
 3. A separate Dexie database named `daftar-al-mahall` is defined in `src/data/db.ts`, with normalized stores for business entities and transaction records.
 4. The Dexie repository and domain operations are not yet the persistence path used by the active legacy screen.
 5. Supabase is currently used by the access gate through `app_access`. Repository inspection does not prove that shop transactions are stored in Supabase or that RLS policies are secure.
@@ -37,10 +37,10 @@ Dexie is useful for fast local interaction and offline operation, but a browser-
 ## Implementation sequence
 
 ### 1. Establish a clean baseline
-- Keep the current development branch and backup branch.
-- Record existing localStorage and Dexie schemas as legacy/reference inputs.
+- Keep the current development branch and source-control rollback branch.
+- Treat previous localStorage demo data as disposable; the active UI now uses a new versioned YER-only data key.
+- The owner has confirmed there are no subscribers or customer-owned records, so no customer-data migration or legacy-currency archive is required.
 - Create realistic synthetic test fixtures for products, customers, sales, partial payments, purchases, returns, expenses and cash movements.
-- No real customer data is expected at this stage; confirm that assumption before any production reset or destructive action.
 
 ### 2. Inspect and design the canonical database
 - Inspect current Supabase tables, constraints, indexes, triggers, functions and RLS policies.
@@ -90,4 +90,9 @@ Dexie is useful for fast local interaction and offline operation, but a browser-
 
 ## Current status
 
-This document records the corrected target architecture and implementation plan. No production database has been reset or migrated. No production deployment or access-policy change has been made. The existing localStorage/Dexie split remains in the current code until the new server-backed repository is implemented and tested.
+- The active legacy screen has been changed to YER-only: SAR balances, currency selectors, exchange rates, internal currency transfers and currency-dependent report totals were removed.
+- The active local data contract now uses a new versioned YER-only storage key; previous local demo data is not loaded by the new key.
+- Backup export/import now uses explicit YER-only schema version 2. Old backup formats are intentionally unsupported; no customer-data migration is needed.
+- The unused legacy SAR archive module and its tests were deleted.
+- The active screen still persists to localStorage. Dexie is not yet the active repository, and shop transactions are not yet proven to be server-backed in Supabase.
+- No production database has been reset or migrated. No production deployment or access-policy change has been made.
