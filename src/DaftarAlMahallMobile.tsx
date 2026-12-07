@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { BrowserMultiFormatReader } from "@zxing/browser";
-import { calculateRequiredStockUnits, createInvoiceId, createSaleSubmissionSignature, filterPosProducts, getCartCheckoutDetails, updateCartCheckoutDetails } from "./features/sale/posSearch";
+import { calculateRequiredStockUnits, createInvoiceId, createSaleSubmissionSignature, filterPosProducts, getCartCheckoutDetails, shouldAcceptCameraBarcode, updateCartCheckoutDetails } from "./features/sale/posSearch";
 import {
   Store,
   KeyRound,
@@ -3002,8 +3002,8 @@ export function DaftarAlMahallMobile() {
                       <Usb className="w-3.5 h-3.5 text-[#b7892b]" />
                       <span>
                         {scannerModeEnabled
-                          ? "قارئ خارجي: جاهز"
-                          : "قارئ خارجي: متوقف"}
+                          ? "قارئ USB / Bluetooth: جاهز"
+                          : "قارئ USB / Bluetooth: متوقف"}
                       </span>
                     </button>
 
