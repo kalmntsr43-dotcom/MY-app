@@ -22,6 +22,17 @@ interface Props {
   store: Store
 }
 
+function saleUnitLabel(unit: SaleQuantityUnit): string {
+  switch (unit) {
+    case 'carton': return 'كرتون'
+    case 'kilogram': return 'كيلو'
+    case 'half_kilogram': return 'نصف كيلو'
+    case 'quarter_kilogram': return 'ربع كيلو'
+    case 'gram': return 'جرام'
+    default: return 'حبة'
+  }
+}
+
 export function QuickSaleScreen({ store }: Props) {
   const navigate = useNavigate()
   const [products, setProducts] = useState<Product[]>([])
@@ -189,9 +200,9 @@ export function QuickSaleScreen({ store }: Props) {
     }
     const rows = sale.lines.map((line) => {
       const product = products.find((item) => item.id === line.productId)
-      return `<tr><td>${escapeHtml(product?.name ?? line.productId)}</td><td>${line.quantity}</td><td>${line.lineTotal} ريال</td></tr>`
+      return `<tr><td>${escapeHtml(product?.name ?? line.productId)}</td><td>${line.enteredQuantity} ${saleUnitLabel(line.enteredUnit)}</td><td>${line.lineTotal} ر.ي</td></tr>`
     }).join('')
-    win.document.write(`<html dir="rtl"><body><h2>${escapeHtml(store.name)}</h2><p>فاتورة بيع</p><table>${rows}</table><h3>الإجمالي: ${sale.total} ريال</h3><button onclick="print();close()">طباعة</button></body></html>`)
+    win.document.write(`<html dir="rtl"><body><h2>${escapeHtml(store.name)}</h2><p>فاتورة بيع</p><table>${rows}</table><h3>الإجمالي: ${sale.total} ر.ي</h3><button onclick="print();close()">طباعة</button></body></html>`)
     win.document.close()
   }
 
@@ -240,8 +251,14 @@ export function QuickSaleScreen({ store }: Props) {
                     <select className="min-h-11 rounded-xl border px-1" value={line.unit} onChange={(event) => {
                       const unit = event.target.value as SaleQuantityUnit
                       const price = line.product.unit === 'gram'
-                        ? unit === 'half_kilogram' ? Math.round(line.product.retailPrice / 2) : unit === 'quarter_kilogram' ? Math.round(line.product.retailPrice / 4) : line.product.retailPrice
-                        : unit === 'carton' ? line.product.retailPrice * line.product.unitsPerCarton : line.product.retailPrice
+                        ? unit === 'half_kilogram'
+                          ? line.product.retailPriceHalfKg ?? Math.round(line.product.retailPrice / 2)
+                          : unit === 'quarter_kilogram'
+                            ? line.product.retailPriceQuarterKg ?? Math.round(line.product.retailPrice / 4)
+                            : line.product.retailPrice
+                        : unit === 'carton'
+                          ? line.product.retailPrice * line.product.unitsPerCarton
+                          : line.product.retailPrice
                       updateLine(index, { unit, unitPrice: price })
                     }}>
                       {line.product.unit === 'gram' ? (
