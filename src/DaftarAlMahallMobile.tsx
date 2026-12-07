@@ -2489,7 +2489,7 @@ export function DaftarAlMahallMobile() {
         <header
           className={`${currentTheme.primaryBg} text-[#fdfaf0] border-b border-[#c99b3b]/60 px-3 sm:px-4 py-3 shadow-sm`}
         >
-          <div className="max-w-6xl mx-auto w-full flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="mx-auto w-full max-w-[1600px] px-1 sm:px-2 xl:px-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="min-w-0 flex items-center gap-3">
               <div
                 className={`w-10 h-10 rounded-xl ${currentTheme.badgeBg} border border-[#c99b3b]/60 flex items-center justify-center ${currentTheme.accentText}`}
@@ -2594,7 +2594,7 @@ export function DaftarAlMahallMobile() {
         </header>
 
         <nav className="hidden md:block bg-white border-b border-[#dce6e0] px-3 py-2 sticky top-0 z-20">
-          <div className="max-w-6xl mx-auto flex items-center gap-1.5 overflow-x-auto">
+          <div className="mx-auto w-full max-w-[1600px] px-1 xl:px-6 flex items-center gap-1.5 overflow-x-auto">
             {[
               { id: "pos", label: "نقطة البيع", icon: ShoppingCart },
               { id: "debts", label: "الديون والواتساب", icon: Users },
@@ -2668,8 +2668,10 @@ export function DaftarAlMahallMobile() {
 
         <main
           className={`flex-1 ${
-            session.desktopViewMode ? "max-w-none md:px-6" : "max-w-6xl"
-          } w-full mx-auto p-4 !pb-24 md:!pb-4 space-y-4`}
+            session.desktopViewMode
+              ? "max-w-[1600px] md:px-6 xl:px-8"
+              : "max-w-6xl"
+          } w-full min-w-0 mx-auto px-3 sm:px-4 lg:px-6 py-4 !pb-24 md:!pb-4 space-y-4`}
         >
           {completionBanner && (
             <div
