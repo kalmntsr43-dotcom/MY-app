@@ -594,6 +594,29 @@ describe('معاملات المرحلة 2A', () => {
   })
 
 
+  it('يرفض مرتجع الشراء عند وجود قيمة مخزون غير صالحة دون تسجيل المرتجع', async () => {
+    const { store, product } = await seedStore()
+    const purchase = await createPurchase({
+      storeId: store.id,
+      lines: [{ productId: product.id, quantity: 3, unitCost: 100, lineTotal: 300 }],
+      cashPaid: 300,
+      creditPaid: 0,
+      idempotencyKey: 'purchase-return-invalid-value-purchase',
+    })
+    await db.products.put({ ...((await db.products.get(product.id))!), stockValue: -1 })
+
+    await expect(createPurchaseReturn({
+      storeId: store.id,
+      purchaseId: purchase.id,
+      lines: [{ productId: product.id, quantity: 1 }],
+      idempotencyKey: 'purchase-return-invalid-value',
+    })).rejects.toThrow('قيمة أو كمية المخزون غير صالحة')
+
+    expect((await db.products.get(product.id))?.quantity).toBe(3)
+    expect((await db.products.get(product.id))?.stockValue).toBe(-1)
+    expect(await db.purchaseReturns.count()).toBe(0)
+  })
+
   it('يرفض تسجيل تلف يتجاوز المخزون عندما يكون منع المخزون السالب مفعلاً', async () => {
     const { store, product } = await seedStore()
     await createPurchase({
