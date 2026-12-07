@@ -3,6 +3,7 @@ import {
   allocateStockCost,
   calculatePackageLineTotal,
   calculatePerKilogramLineTotal,
+  calculateLastKnownCost,
   normalizeStockQuantity,
 } from "./quantity";
 
@@ -44,6 +45,17 @@ describe("integer-safe stock quantity contract", () => {
   it("rejects unsafe money arithmetic", () => {
     expect(() => calculatePackageLineTotal(Number.MAX_SAFE_INTEGER, 2)).toThrow();
     expect(() => calculatePerKilogramLineTotal(Number.MAX_SAFE_INTEGER, Number.MAX_SAFE_INTEGER)).toThrow();
+  });
+
+  it("converts purchase costs to the correct per-piece or per-kilogram basis", () => {
+    expect(calculateLastKnownCost(1200, "kilogram", "gram")).toBe(1200);
+    expect(calculateLastKnownCost(600, "half_kilogram", "gram")).toBe(1200);
+    expect(calculateLastKnownCost(300, "quarter_kilogram", "gram")).toBe(1200);
+    expect(calculateLastKnownCost(2, "gram", "gram")).toBe(2000);
+    expect(calculateLastKnownCost(100, "piece", "piece")).toBe(100);
+    expect(calculateLastKnownCost(1000, "carton", "piece", 12)).toBe(83);
+    expect(() => calculateLastKnownCost(100, "kilogram", "piece", 12)).toThrow();
+    expect(() => calculateLastKnownCost(100, "carton", "gram", 12)).toThrow();
   });
 
   it("allocates weighted stock cost without losing the remainder", () => {
