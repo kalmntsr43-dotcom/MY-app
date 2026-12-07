@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { calculateRequiredStockUnits, createInvoiceId, createSaleSubmissionSignature, filterPosProducts, getCartCheckoutDetails, updateCartCheckoutDetails } from './posSearch'
+import { calculateRequiredStockUnits, createInvoiceId, createSaleSubmissionSignature, filterPosProducts, getCartCheckoutDetails, shouldAcceptCameraBarcode, updateCartCheckoutDetails } from './posSearch'
 
 const products = [
   { id: '1', name: 'سكر ناعم', unitBarcode: '62810001', cartonBarcode: 'C-100', extraField: 'مواد غذائية' },
@@ -120,5 +120,23 @@ describe('بيانات الدفع المستقلة لكل سلة', () => {
       selectedWallet: 'نقد كاش',
     })
     expect(getCartCheckoutDetails(updated, 0)).toEqual(firstCart)
+  })
+})
+
+describe('المسح المستمر بالكاميرا', () => {
+  it('يقبل باركوداً جديداً فوراً', () => {
+    expect(shouldAcceptCameraBarcode('62810001', '62810000', 1000, 1100)).toBe(true)
+  })
+
+  it('لا يعيد إضافة الباركود نفسه ما دام ظاهراً أمام الكاميرا', () => {
+    expect(shouldAcceptCameraBarcode('62810001', '62810001', 1000, 1500)).toBe(false)
+  })
+
+  it('يسمح بقراءة المنتج نفسه مجدداً بعد اختفائه من مجال الرؤية', () => {
+    expect(shouldAcceptCameraBarcode('62810001', '62810001', 1000, 1900)).toBe(true)
+  })
+
+  it('يرفض نتيجة فارغة', () => {
+    expect(shouldAcceptCameraBarcode('  ', '', 0, 1000)).toBe(false)
   })
 })
