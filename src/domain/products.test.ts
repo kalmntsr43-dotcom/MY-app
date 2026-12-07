@@ -105,7 +105,7 @@ describe('إدارة المنتجات', () => {
   })
 
   it('يتراجع عن استيراد CSV بالكامل عند تكرار الباركود بين صفوف الملف', async () => {
-    const csv = 'الاسم,الكمية,التكلفة,سعر التجزئة,سعر الجملة,الباركود,التصنيف\\nسكر,10,100,150,130,111,مواد غذائية\\nشاي,5,200,250,220,111,مشروبات'
+    const csv = 'الاسم,الكمية,التكلفة,سعر التجزئة,سعر الجملة,الباركود,التصنيف\nسكر,10,100,150,130,111,مواد غذائية\nشاي,5,200,250,220,111,مشروبات'
     await expect(importProductCsv('store-1', csv)).rejects.toThrow('الباركود مستخدم')
     expect(await db.products.where('storeId').equals('store-1').count()).toBe(0)
     expect(await db.stockMovements.where('storeId').equals('store-1').count()).toBe(0)
