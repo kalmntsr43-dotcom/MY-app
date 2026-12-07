@@ -87,18 +87,21 @@ export interface CartCheckoutDetails {
   settlementType: PosSettlementType
   paidAmountInput: number
   selectedCustomerId: string
+  selectedWallet: string
 }
 
 export function getCartCheckoutDetails(
   details: readonly CartCheckoutDetails[],
   index: number,
   defaultCustomerId = '',
+  defaultWallet = 'نقد كاش',
 ): CartCheckoutDetails {
   return details[index] ?? {
     discountInput: 0,
     settlementType: 'نقد',
     paidAmountInput: 0,
     selectedCustomerId: defaultCustomerId,
+    selectedWallet: defaultWallet,
   }
 }
 
@@ -107,10 +110,11 @@ export function updateCartCheckoutDetails(
   index: number,
   patch: Partial<CartCheckoutDetails>,
   defaultCustomerId = '',
+  defaultWallet = 'نقد كاش',
 ): CartCheckoutDetails[] {
   const next = [...details]
   next[index] = {
-    ...getCartCheckoutDetails(details, index, defaultCustomerId),
+    ...getCartCheckoutDetails(details, index, defaultCustomerId, defaultWallet),
     ...patch,
   }
   return next
