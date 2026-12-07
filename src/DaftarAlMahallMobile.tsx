@@ -1506,6 +1506,7 @@ export function DaftarAlMahallMobile() {
             e.preventDefault();
             processBarcodeValue(scanned);
             setBarcodeInput("");
+            window.setTimeout(() => barcodeInputRef.current?.focus(), 0);
           }
         }
         return;
@@ -1519,6 +1520,15 @@ export function DaftarAlMahallMobile() {
     window.addEventListener("keydown", handleGlobalKeyDown);
     return () => window.removeEventListener("keydown", handleGlobalKeyDown);
   });
+
+  // Keep the HID scanner's input target ready whenever the cashier returns to POS.
+  useEffect(() => {
+    if (!session.isAuthenticated || !scannerModeEnabled || activeTab !== "pos" || cameraModalOpen) {
+      return;
+    }
+    const focusId = window.setTimeout(() => barcodeInputRef.current?.focus(), 50);
+    return () => window.clearTimeout(focusId);
+  }, [activeTab, cameraModalOpen, scannerModeEnabled, session.isAuthenticated]);
 
   useEffect(() => {
     let cancelled = false;
