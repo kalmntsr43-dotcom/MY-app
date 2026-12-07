@@ -2362,7 +2362,7 @@ export function DaftarAlMahallMobile() {
       id: `exp-${Date.now()}`,
       title: cleanTitle,
       category: expCategory,
-      currency: expCurrency,
+      currency: "YER",
       amount: cleanAmt,
       channel: expChannel,
       note: expNote.trim() || undefined,
@@ -2374,16 +2374,13 @@ export function DaftarAlMahallMobile() {
     setExpAmount(0);
     setExpNote("");
     setExpNotice(
-      `تم تسجيل "${entry.title}" (${entry.category}) بمبلغ ${formatMoney(
-        entry.amount,
-        entry.currency
-      )} عبر ${entry.channel}.`
+      `تم تسجيل "${entry.title}" (${entry.category}) بمبلغ ${yer(entry.amount)} عبر ${entry.channel}.`
     );
     showCompletionSignal(
       entry.category === "سحب من المحل"
         ? "تم تسجيل السحب"
         : "تم تسجيل المصروف",
-      `${entry.title} • ${formatMoney(entry.amount, entry.currency)} • ${
+      `${entry.title} • ${yer(entry.amount)} • ${
         entry.channel
       }`
     );
@@ -2425,7 +2422,7 @@ export function DaftarAlMahallMobile() {
       merchantName: cleanMerchant,
       supplierName: cleanSupplier,
       supplierPhone: supSupplierPhone.trim(),
-      currency: supCurrency,
+      currency: "YER",
       takenAmount: cleanTaken,
       paidAmount: cleanPaid,
       debtAmount: remainingDebt,
@@ -2442,17 +2439,11 @@ export function DaftarAlMahallMobile() {
     setSupNotice(
       `تم تسجيل سجل المورد "${record.supplierName}" للتاجر "${
         record.merchantName
-      }" — أخذ منه: ${formatMoney(
-        record.takenAmount,
-        record.currency
-      )} | دين متبقي له: ${formatMoney(record.debtAmount, record.currency)}.`
+      }" — أخذ منه: ${yer(record.takenAmount)} | دين متبقي له: ${yer(record.debtAmount)}.`
     );
     showCompletionSignal(
       "تم حفظ فاتورة المورد",
-      `${record.supplierName} • أخذ منه ${formatMoney(
-        record.takenAmount,
-        record.currency
-      )} • دين ${formatMoney(record.debtAmount, record.currency)}`
+      `${record.supplierName} • أخذ منه ${yer(record.takenAmount)} • دين ${formatMoney(record.debtAmount, record.currency)}`
     );
   };
 
@@ -2519,29 +2510,13 @@ export function DaftarAlMahallMobile() {
   };
 
   const supplierSummary = useMemo(() => {
-    const activeSupplierBills = activeFinancialRecords(supplierBills);
-    const takenYer = activeSupplierBills
-      .filter((s) => s.currency === "YER")
-      .reduce((sum, s) => sum + s.takenAmount, 0);
-    const takenSar = activeSupplierBills
-      .filter((s) => s.currency === "SAR")
-      .reduce((sum, s) => sum + s.takenAmount, 0);
-    const debtYer = activeSupplierBills
-      .filter((s) => s.currency === "YER")
-      .reduce((sum, s) => sum + s.debtAmount, 0);
-    const debtSar = activeSupplierBills
-      .filter((s) => s.currency === "SAR")
-      .reduce((sum, s) => sum + s.debtAmount, 0);
-    const paidYer = activeSupplierBills
-      .filter((s) => s.currency === "YER")
-      .reduce((sum, s) => sum + s.paidAmount, 0);
-    const paidSar = activeSupplierBills
-      .filter((s) => s.currency === "SAR")
-      .reduce((sum, s) => sum + s.paidAmount, 0);
-
-    return { takenYer, takenSar, debtYer, debtSar, paidYer, paidSar };
+    const active = activeFinancialRecords(supplierBills);
+    return {
+      takenYer: active.reduce((sum, bill) => sum + bill.takenAmount, 0),
+      debtYer: active.reduce((sum, bill) => sum + bill.debtAmount, 0),
+      paidYer: active.reduce((sum, bill) => sum + bill.paidAmount, 0),
+    };
   }, [supplierBills]);
-
   const filteredSupplierBills = useMemo(() => {
     const q = supSearch.trim().toLowerCase();
     if (!q) return supplierBills;
@@ -2555,44 +2530,21 @@ export function DaftarAlMahallMobile() {
   }, [supplierBills, supSearch]);
 
   const expenseSummary = useMemo(() => {
-    const activeExpenses = activeFinancialRecords(expenses);
-    const operatingYer = activeExpenses
-      .filter((e) => e.category === "مصروف تشغيلي" && e.currency === "YER")
-      .reduce((s, e) => s + e.amount, 0);
-    const operatingSar = activeExpenses
-      .filter((e) => e.category === "مصروف تشغيلي" && e.currency === "SAR")
-      .reduce((s, e) => s + e.amount, 0);
-
-    const withdrawalsYer = activeExpenses
-      .filter((e) => e.category === "سحب من المحل" && e.currency === "YER")
-      .reduce((s, e) => s + e.amount, 0);
-    const withdrawalsSar = activeExpenses
-      .filter((e) => e.category === "سحب من المحل" && e.currency === "SAR")
-      .reduce((s, e) => s + e.amount, 0);
-
+    const active = activeFinancialRecords(expenses);
     return {
-      operatingYer,
-      operatingSar,
-      withdrawalsYer,
-      withdrawalsSar,
+      operatingYer: active.filter((expense) => expense.category === "مصروف تشغيلي").reduce((sum, expense) => sum + expense.amount, 0),
+      withdrawalsYer: active.filter((expense) => expense.category === "سحب من المحل").reduce((sum, expense) => sum + expense.amount, 0),
     };
   }, [expenses]);
 
   const filteredExpenses = useMemo(() => {
     const q = expSearch.trim().toLowerCase();
-    return expenses.filter((ex) => {
-      if (expFilterKind !== "ALL" && ex.category !== expFilterKind) return false;
-      if (expFilterCurrency !== "ALL" && ex.currency !== expFilterCurrency)
-        return false;
+    return expenses.filter((expense) => {
+      if (expFilterKind !== "ALL" && expense.category !== expFilterKind) return false;
       if (!q) return true;
-      return (
-        ex.title.toLowerCase().includes(q) ||
-        ex.channel.toLowerCase().includes(q) ||
-        (ex.note ?? "").toLowerCase().includes(q)
-      );
+      return expense.title.toLowerCase().includes(q) || expense.channel.toLowerCase().includes(q) || (expense.note ?? "").toLowerCase().includes(q);
     });
-  }, [expenses, expFilterKind, expFilterCurrency, expSearch]);
-
+  }, [expenses, expFilterKind, expSearch]);
   const normalizePhoneForLink = (phone: string) => {
     const digits = phone.replace(/\D/g, "");
     if (!digits) return "";
