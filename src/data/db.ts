@@ -53,7 +53,7 @@ export class ShopDatabase extends Dexie {
       purchases: 'id, storeId, dateKey, supplierId, idempotencyKey',
       debts: 'id, storeId, partyType, partyId, settled, dateKey',
       cashAccounts: 'id, storeId, openedDateKey',
-      cashMovements: 'id, storeId, dateKey, referenceId, type',
+      cashMovements: 'id, storeId, dateKey, referenceId, type, [storeId+dateKey]',
       expenses: 'id, storeId, dateKey',
       operations: 'id, storeId, idempotencyKey, [storeId+idempotencyKey], referenceId',
       saleReturns: 'id, storeId, saleId, dateKey, idempotencyKey, [storeId+idempotencyKey]',
@@ -63,7 +63,7 @@ export class ShopDatabase extends Dexie {
       suspendedCarts: 'id, storeId, suspendedAt',
       stockMovements: 'id, storeId, productId, dateKey, type, referenceId',
       stockCounts: 'id, storeId, productId, dateKey, idempotencyKey',
-      dayCloses: 'id, storeId, dateKey, idempotencyKey, [storeId+idempotencyKey]',
+      dayCloses: 'id, storeId, dateKey, idempotencyKey, [storeId+idempotencyKey], [storeId+dateKey]',
     })
   }
 }
