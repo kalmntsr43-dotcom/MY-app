@@ -886,6 +886,29 @@ describe('معاملات المرحلة 2A', () => {
     expect(await db.stockMovements.where('type').equals('count').count()).toBe(2)
   })
 
+  it('يعالج الجرد من رصيد مخزون سالب ويقيّم الكمية الموجودة فعلياً فقط', async () => {
+    const { store, product } = await seedStore()
+    await db.products.put({
+      ...product,
+      quantity: -2,
+      stockValue: 0,
+      lastKnownCost: 100,
+    })
+
+    const count = await recordStockCount({
+      storeId: store.id,
+      productId: product.id,
+      actualQuantity: 3,
+      idempotencyKey: 'count-from-negative-stock',
+    })
+
+    expect(count).toMatchObject({ systemQuantity: -2, actualQuantity: 3, difference: 5 })
+    expect(await db.products.get(product.id)).toMatchObject({
+      quantity: 3,
+      stockValue: 300,
+    })
+  })
+
   it('يسجل تلف الوزن من المخزون المعروف دون حساب تكلفة صفر جرام', async () => {
     const { store } = await seedStore()
     const weightProduct: Product = {
