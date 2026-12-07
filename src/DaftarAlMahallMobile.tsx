@@ -2166,14 +2166,7 @@ export function DaftarAlMahallMobile() {
           c.id === customer.id
             ? {
                 ...c,
-                balanceYer:
-                  true
-                    ? Math.round(c.balanceYer + cartSummary.dueDisplay)
-                    : c.balanceYer,
-                balanceSar:
-                  false
-                    ? Math.round(c.balanceSar + cartSummary.dueDisplay)
-                    : c.balanceSar,
+                balanceYer: Math.round(c.balanceYer + cartSummary.dueDisplay),
                 lastUpdated: `اليوم ${nowLabel()}`,
                 movements: [
                   {
@@ -4062,7 +4055,7 @@ export function DaftarAlMahallMobile() {
                   <h2 className="font-bold text-sm text-[#143d29] flex items-center gap-1.5">
                     <Users className="w-4 h-4 text-[#c99b3b]" />
                     <span>
-                      الديون المستقلة (يمني / سعودي) والواتساب والرسائل النصية
+                      الديون المستقلة بالريال اليمني والواتساب والرسائل النصية
                     </span>
                   </h2>
                   {!isOwner ? (
@@ -4075,20 +4068,13 @@ export function DaftarAlMahallMobile() {
                       <span className="px-3 py-1 rounded-xl bg-[#fdfaf0] text-[#143d29] border border-[#e5c982]">
                         ديون يمني: {yer(financialTotals.totalReceivablesYer)}
                       </span>
-                      <span className="px-3 py-1 rounded-xl bg-[#f3f7f4] text-[#143d29] border border-[#c8d8ce]">
-                        ديون سعودي:{" "}
-                        {formatMoney(
-                          financialTotals.totalReceivablesSar,
-                          "SAR"
-                        )}
-                      </span>
                     </div>
                   )}
                 </div>
 
                 <form
                   onSubmit={handleCreateDebtCustomer}
-                  className="grid grid-cols-1 sm:grid-cols-5 gap-2.5 pt-2 border-t border-[#eef3f0] text-xs"
+                  className="grid grid-cols-1 sm:grid-cols-4 gap-2.5 pt-2 border-t border-[#eef3f0] text-xs"
                 >
                   <input
                     type="text"
@@ -4104,16 +4090,6 @@ export function DaftarAlMahallMobile() {
                     placeholder="رقم الهاتف / واتساب"
                     className="rounded-xl border border-[#c7d6cd] bg-[#fafcfb] px-3 py-2"
                   />
-                  <select
-                    value={debtNewCurrency}
-                    onChange={(e) =>
-                      setDebtNewCurrency(e.target.value as CurrencyCode)
-                    }
-                    className="rounded-xl border border-[#c7d6cd] bg-[#fafcfb] px-3 py-2 font-bold"
-                  >
-                    <option value="YER">رصيد افتتاحي: يمني (ر.ي)</option>
-                    <option value="SAR">رصيد افتتاحي: سعودي (ر.س)</option>
-                  </select>
                   <input
                     type="number"
                     min={0}
@@ -4178,11 +4154,6 @@ export function DaftarAlMahallMobile() {
                               ? `يمني: ${yer(cust.balanceYer)}`
                               : "يمني: محجوب"}
                           </span>
-                          <span className="text-xs font-extrabold px-2.5 py-1.5 rounded-xl bg-[#fdfaf0] border border-[#e5c982] text-[#7a540e]">
-                            {canViewBalance
-                              ? `سعودي: ${formatMoney(cust.balanceSar, "SAR")}`
-                              : "سعودي: محجوب"}
-                          </span>
 
                           <button
                             type="button"
@@ -4191,11 +4162,6 @@ export function DaftarAlMahallMobile() {
                                 isEditingThis ? null : cust.id
                               );
                               setDebtActionMode("سداد");
-                              setDebtActionCurrency(
-                                cust.balanceSar > 0 && cust.balanceYer === 0
-                                  ? "SAR"
-                                  : "YER"
-                              );
                               setDebtActionAmount(0);
                               setDebtActionNote("");
                             }}
@@ -4230,7 +4196,7 @@ export function DaftarAlMahallMobile() {
                       {isEditingThis && (
                         <form
                           onSubmit={handleSubmitDebtMovement}
-                          className="rounded-xl bg-[#fafcfb] border border-[#dce6e0] p-3 grid grid-cols-1 sm:grid-cols-6 gap-2 items-center"
+                          className="rounded-xl bg-[#fafcfb] border border-[#dce6e0] p-3 grid grid-cols-1 sm:grid-cols-5 gap-2 items-center"
                         >
                           <select
                             value={debtActionMode}
@@ -4245,18 +4211,6 @@ export function DaftarAlMahallMobile() {
                             <option value="إضافة دين">إضافة دين للعميل</option>
                           </select>
 
-                          <select
-                            value={debtActionCurrency}
-                            onChange={(e) =>
-                              setDebtActionCurrency(
-                                e.target.value as CurrencyCode
-                              )
-                            }
-                            className="rounded-lg border border-[#c7d6cd] bg-white px-2.5 py-1.5 font-bold"
-                          >
-                            <option value="YER">يمني (ر.ي)</option>
-                            <option value="SAR">سعودي (ر.س)</option>
-                          </select>
 
                           {debtActionMode === "سداد" && (
                             <select
@@ -4313,10 +4267,7 @@ export function DaftarAlMahallMobile() {
                           <span>
                             آخر حركة: <strong>{cust.movements[0].type}</strong>{" "}
                             (
-                            {formatMoney(
-                              cust.movements[0].amount,
-                              cust.movements[0].currency
-                            )}
+                            {yer(cust.movements[0].amount)}
                             ) — {cust.movements[0].note}
                           </span>
                           <span>{cust.movements[0].dateLabel}</span>
