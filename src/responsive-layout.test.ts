@@ -1,11 +1,11 @@
-import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
-const appSource = readFileSync(
-  new URL("./DaftarAlMahallMobile.tsx", import.meta.url),
-  "utf8",
+const sourceFiles = import.meta.glob(
+  ["./DaftarAlMahallMobile.tsx", "./index.css"],
+  { eager: true, query: "?raw", import: "default" },
 );
-const globalStyles = readFileSync(new URL("./index.css", import.meta.url), "utf8");
+const appSource = sourceFiles["./DaftarAlMahallMobile.tsx"] as string;
+const globalStyles = sourceFiles["./index.css"] as string;
 
 describe("responsive layout regression contracts", () => {
   it("keeps desktop navigation hidden below the medium breakpoint", () => {
