@@ -1,29 +1,37 @@
 # YER-Only UI and Data Removal Inventory
 
-- Status: Replacement decision accepted for a pre-launch application; no customer-data migration is required.
+- Status: Implementation pass 1 completed on the isolated greenfield branch; broader domain/UI integration review remains open.
 - Governing decision: `docs/PHASE-2-YER-ONLY-REBUILD-DECISION.md`.
 - Product rule: all commercial amounts are integer Yemeni rials (YER), displayed as ر.ي.
 
-## Remove from the active application
+## Completed in implementation pass 1
 
-1. SAR as a currency type and all currency fields used only to distinguish YER/SAR.
-2. Customer SAR balances and SAR debt movements.
-3. SAR invoice, supplier bill, and expense selectors/records.
-4. Sale currency selector and YER/SAR conversion helpers.
-5. Debt opening-balance and debt-action currency selectors.
-6. Expense and supplier currency selectors and currency filters.
-7. Exchange-rate settings, internal currency transfer state, forms, and report rows.
-8. SAR totals, SAR labels, and exchange-rate conversions in reports and invoice previews.
-9. Legacy currency quarantine/archive code, archive localStorage key, and archive import/export behavior.
-10. Currency compatibility logic that only exists to preserve the abandoned SAR model.
+1. Removed the legacy SAR currency archive/quarantine implementation and its tests.
+2. Replaced the legacy app data key with `daftar_al_mahall_yer_v2_data`, intentionally isolating the new development data contract from prior local demo/test data.
+3. Reduced the active legacy app persistence model to YER-only fields: products, customers, supplier bills, expenses, invoices, wallets, and YER debt collections.
+4. Removed currency selection/conversion from the active point-of-sale flow.
+5. Removed SAR balances, selectors, and currency-dependent handling from the active customer-debt flow.
+6. Removed SAR fields and currency discriminators from the new domain type model.
+7. Updated backup export/import to require the explicit YER-only schema version 2.
+8. Removed SAR references from the reviewed active screens and new domain feature screens (POS, debt, cash, purchases, reports, products).
+9. Updated the greenfield rebuild and domain audit documents to reflect that customer-data migration is not required.
 
-## New development storage contract
+## Still required before calling YER-only complete
 
-- Use a new versioned local development data key so old demo/test payloads are not loaded into the new contract.
-- Start from clearly labeled demo fixtures or an empty store; never mix the two silently.
-- Backup export/import supports only the current YER-only schema version.
-- Reject unsupported currency metadata; never reinterpret an unknown amount as YER.
-- Do not implement migration of old local demo data or SAR records.
+1. Scan all remaining application screens, dialogs, print views, reports, sample data, and backup paths for old currency concepts.
+2. Add dedicated tests for backup schema v2, invalid/unsupported currency metadata, and a complete export/import round trip.
+3. Verify all UI inputs reject negative, fractional, unsafe, and overflowing monetary values before state changes.
+4. Review every weight-product sale, purchase, return, stock count, damage, and cost calculation against the gram-stock / per-kilogram-cost contract.
+5. Confirm all amounts use one shared YER formatter and never apply an exchange rate.
+6. Review current localStorage persistence and demo-data behavior; the legacy screen remains the active screen.
+7. Decide and implement the migration from the active legacy screen/localStorage to the typed domain services before creating the final database schema.
+
+## Architecture finding
+
+- `src/App.tsx` still loads `DaftarAlMahallMobile` as the active application.
+- The newer `src/features/*` screens and `src/domain/operations.ts` use the Dexie domain model, but the current active legacy screen still persists its main business data in localStorage.
+- Therefore the new database must not be generated merely by copying the Dexie model or the legacy UI model. First settle the canonical domain contract and connect the active user workflows to domain services/repositories.
+- Supabase currently serves the device access gate through `app_access`; it is not yet the authoritative store for active sales, purchases, inventory, debts, cash, or reports.
 
 ## Acceptance checks
 
@@ -35,8 +43,8 @@
 
 ## Sequencing
 
-1. Remove legacy currency behavior from the active UI and data model.
-2. Align local persistence and backup contracts with the YER-only schema.
-3. Complete entity relationships, quantity/cost bases, and accounting invariants.
+1. Finish the YER-only scan and acceptance tests.
+2. Complete entity relationships, quantity/cost bases, and accounting invariants.
+3. Connect active workflows to typed domain services/repositories and remove duplicate localStorage business logic.
 4. Design and review PostgreSQL schema, RLS, and atomic server commands.
 5. Create a clean Supabase schema only after the domain contract is approved.
