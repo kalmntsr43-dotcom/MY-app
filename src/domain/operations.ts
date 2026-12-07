@@ -89,6 +89,9 @@ async function getOrCreateCash(storeId: EntityId, dateKey: string): Promise<Cash
 }
 
 export async function openCash(input: OpeningInput): Promise<CashAccount> {
+  if (!Number.isSafeInteger(input.openingBalance) || input.openingBalance < 0) {
+    throw new Error('الرصيد الافتتاحي يجب أن يكون عدداً صحيحاً غير سالب')
+  }
   return db.transaction('rw', [db.cashAccounts, db.cashMovements, db.operations], async () => {
     const dateKey = input.dateKey ?? adenDateKey()
     const existingOperation = await db.operations
@@ -100,6 +103,8 @@ export async function openCash(input: OpeningInput): Promise<CashAccount> {
       if (!account) throw new Error('تعذر استعادة رصيد الصندوق')
       return account
     }
+    const priorCashMovement = await db.cashMovements.where('storeId').equals(input.storeId).first()
+    if (priorCashMovement) throw new Error('تم تسجيل حركة في الصندوق مسبقاً؛ لا يمكن إعادة تعيين الرصيد الافتتاحي')
     let account = await getOrCreateCash(input.storeId, dateKey)
     account = { ...account, balance: input.openingBalance, openingBalance: input.openingBalance, openedDateKey: dateKey, updatedAt: new Date().toISOString() }
     await db.cashAccounts.put(account)
