@@ -54,11 +54,13 @@ export async function buildStoreReport(storeId: EntityId, period: ReportPeriod, 
   const quantityByProduct = new Map<string, number>()
   for (const sale of sales) {
     for (const line of sale.lines) {
+      if (!Number.isSafeInteger(line.quantity) || line.quantity <= 0) throw new Error('توجد كمية مبيعات غير صالحة في سجل التقرير')
       quantityByProduct.set(line.productId, sumSafeIntegers([quantityByProduct.get(line.productId) ?? 0, line.quantity], 'كمية المبيعات تتجاوز الحد الحسابي الآمن'))
     }
   }
   for (const returned of returns) {
     for (const line of returned.lines) {
+      if (!Number.isSafeInteger(line.quantity) || line.quantity <= 0) throw new Error('توجد كمية مرتجعات غير صالحة في سجل التقرير')
       quantityByProduct.set(line.productId, subtractSafeIntegers(quantityByProduct.get(line.productId) ?? 0, line.quantity, 'كمية المرتجعات تتجاوز الحد الحسابي الآمن'))
     }
   }
@@ -69,6 +71,13 @@ export async function buildStoreReport(storeId: EntityId, period: ReportPeriod, 
   }
   const sumMoney = (values: number[], label: string) =>
     sumSafeIntegers(values.map((value) => requireMoney(value, label)), `إجمالي ${label} يتجاوز الحد الحسابي الآمن`)
+
+  for (const movement of movements) {
+    requireMoney(movement.amount, 'حركات الصندوق')
+    if (movement.direction !== 'in' && movement.direction !== 'out') {
+      throw new Error('اتجاه إحدى حركات الصندوق غير صالح؛ تعذر إعداد التقرير المالي')
+    }
+  }
 
   const grossSales = sumMoney(sales.map((sale) => sale.total), 'المبيعات')
   const returnedSales = sumMoney(returns.map((item) => item.totalAmount), 'المرتجعات')
