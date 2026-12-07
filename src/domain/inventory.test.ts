@@ -37,7 +37,7 @@ describe('الجرد وحركة المخزون', () => {
     const product = await db.products.get('p1')
     expect(product?.quantity).toBe(7)
 
-    await recordStockCount('s1', 'p1', 7, 'تكرار', '00000000-0000-4000-8000-000000000001', '2026-12-06')
+    await recordStockCount('s1', 'p1', 7, 'تغير فعلي', '00000000-0000-4000-8000-000000000001', '2026-12-06')
     expect((await db.products.get('p1'))?.quantity).toBe(7)
   })
 })
