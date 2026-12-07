@@ -2090,10 +2090,19 @@ export function DaftarAlMahallMobile() {
     }
 
     const customer = customers.find((c) => c.id === selectedCustomerId);
-    if (settlementType === "آجل" && !customer) {
+    const hasOutstandingDebt = cartSummary.dueDisplay > 0;
+    if (hasOutstandingDebt && !customer) {
       setPosNotice(
-        "يرجى اختيار عميل من القائمة أو إضافة عميل عبر الاسم والرقم."
+        "يوجد مبلغ متبقٍ على الفاتورة. اختر العميل حتى يُسجّل الدين على حسابه."
       );
+      return;
+    }
+    if (
+      hasOutstandingDebt &&
+      !isOwner &&
+      !session.cashierPermissions.allowCreditSale
+    ) {
+      setPosNotice("صلاحية البيع الآجل غير مفعّلة لهذا الكاشير.");
       return;
     }
 
@@ -2134,7 +2143,7 @@ export function DaftarAlMahallMobile() {
       })
     );
 
-    if (settlementType === "آجل" && customer && cartSummary.dueDisplay > 0) {
+    if (customer && cartSummary.dueDisplay > 0) {
       setCustomers((prev) =>
         prev.map((c) =>
           c.id === customer.id
@@ -2184,12 +2193,10 @@ export function DaftarAlMahallMobile() {
     const invoice: InvoiceRecord = {
       id: `INV-${Math.floor(1000 + Math.random() * 9000)}`,
       customerName:
-        settlementType === "آجل" && customer
+        cartSummary.dueDisplay > 0 && customer
           ? customer.name
-          : cartSummary.dueDisplay > 0
-            ? "زبون (دفع جزئي)"
-            : "زبون نقدي",
-      customerPhone: settlementType === "آجل" && customer ? customer.phone : "",
+          : "زبون نقدي",
+      customerPhone: cartSummary.dueDisplay > 0 && customer ? customer.phone : "",
       activity: session.activity,
       currency: saleCurrency,
       settlementType,
