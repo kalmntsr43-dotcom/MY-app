@@ -20,6 +20,10 @@ All financial and inventory mutations must be performed atomically by trusted se
 
 The shared domain layer supplies consistent validation and invariants, but server-side enforcement is authoritative.
 
+## Additional product decision — currency
+
+The application supports Yemeni rials only (`YER`, displayed as `ر.ي`). All new commercial operations, stored monetary values, invoices, reports and exports use integer YER amounts. There is no SAR mode, exchange-rate conversion or multi-currency accounting in the target product. Legacy SAR data, if present, must be preserved separately for review/export and must never be silently converted into YER or included in YER totals.
+
 ## Consequences
 
 Positive:
