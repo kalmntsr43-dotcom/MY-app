@@ -286,7 +286,7 @@ describe('معاملات المرحلة 2A', () => {
     expect(unchangedCustomer?.balance).toBe(150)
     expect(unchangedDebt?.remainingAmount).toBe(150)
     expect(unchangedCash?.balance).toBe(0)
-    expect(await db.cashMovements.where('type').equals('customer_payment').count()).toBe(0)
+    expect((await db.cashMovements.toArray()).filter((movement) => movement.type === 'customer_payment')).toHaveLength(0)
   })
 
   it('يرفض تسديد حساب تابع لمحل آخر', async () => {
