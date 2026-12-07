@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { createInvoiceId, createSaleSubmissionSignature, filterPosProducts } from "./features/sale/posSearch";
+import { calculateRequiredStockUnits, createInvoiceId, createSaleSubmissionSignature, filterPosProducts } from "./features/sale/posSearch";
 import {
   Store,
   KeyRound,
@@ -1722,14 +1722,7 @@ export function DaftarAlMahallMobile() {
       return;
     }
 
-    const requiredStock = new Map<string, number>();
-    for (const line of currentCart) {
-      const multiplier = getStockUnitsMultiplier(line.saleMode, line.unitsPerCarton);
-      requiredStock.set(
-        line.productId,
-        (requiredStock.get(line.productId) ?? 0) + line.qty * multiplier
-      );
-    }
+    const requiredStock = calculateRequiredStockUnits(currentCart);
     const insufficientProduct = products.find(
       (product) => (requiredStock.get(product.id) ?? 0) > product.stockUnits
     );
@@ -1761,15 +1754,7 @@ export function DaftarAlMahallMobile() {
 
     setProducts((prev) =>
       prev.map((prod) => {
-        const usedUnits = currentCart
-          .filter((l) => l.productId === prod.id)
-          .reduce((s, l) => {
-            const mult = getStockUnitsMultiplier(
-              l.saleMode,
-              l.unitsPerCarton
-            );
-            return s + l.qty * mult;
-          }, 0);
+        const usedUnits = requiredStock.get(prod.id) ?? 0;
         if (usedUnits <= 0) return prod;
         return {
           ...prod,
@@ -1812,7 +1797,7 @@ export function DaftarAlMahallMobile() {
           : `آجل — ${customer ? customer.name : ""}`;
 
     const invoice: InvoiceRecord = {
-      id: `INV-${Math.floor(1000 + Math.random() * 9000)}`,
+      id: createInvoiceId(),
       customerName:
         cartSummary.dueDisplay > 0 && customer
           ? customer.name
