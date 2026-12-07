@@ -20,7 +20,7 @@ export function FirstRunWizard({ onComplete }: Props) {
       setError('يرجى كتابة اسم المحل بشكل صحيح.')
       return
     }
-    if (!/^\\d+$/.test(openingCash.trim())) {
+    if (!/^[0-9٠-٩۰-۹]+$/.test(openingCash.trim())) {
       setError('رصيد الصندوق يجب أن يكون رقمًا صحيحًا موجبًا أو صفرًا.')
       return
     }
@@ -105,7 +105,7 @@ export function FirstRunWizard({ onComplete }: Props) {
 
           <button
             type="button"
-            disabled={saving || storeName.trim().length < 2 || !/^\\d+$/.test(openingCash.trim())}
+            disabled={saving || storeName.trim().length < 2 || !/^[0-9٠-٩۰-۹]+$/.test(openingCash.trim())}
             className="min-h-13 w-full rounded-xl bg-[#e8590c] px-5 py-3 font-extrabold text-white transition hover:bg-orange-700 disabled:cursor-not-allowed disabled:opacity-50"
             onClick={save}
           >
