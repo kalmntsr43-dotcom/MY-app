@@ -49,11 +49,18 @@ The owner has explicitly allowed replacing the old interface when doing so produ
 - Keyboard accessibility, visible focus, readable Arabic labels, touch target sizes and loading/error/empty states are verified.
 - A full end-to-end smoke test is completed on mobile and desktop before this phase is marked complete.
 
+## Verification so far
+
+- The workspace activation and modular shell passed CI: 121 tests, TypeScript and production build.
+- Purchase draft helpers add tests for multi-line totals, safe-integer boundaries, default full-cash settlement, partial supplier credit and invalid payment amounts.
+- The camera gate helper has tests for sequential products, duplicate-frame suppression and re-reading the same item after it leaves view.
+- Physical scanner, browser and complete purchase UI acceptance remain open; CI is not a substitute for device testing.
+
 ## Next engineering work
 
 1. Run CI on the newly activated workspace and fix every compile/build/test regression.
 2. Exercise onboarding and store restoration.
-3. Audit and refine purchases so every purchase line updates stock, cost, supplier balance and cash/debt consistently.
+3. Verify multi-line purchases end-to-end so every purchase line updates stock, weighted stock value, last-known cost, supplier balance and cash/debt consistently.
 4. Review inventory and returns as a linked ledger, not isolated forms.
 5. Improve mobile navigation, hierarchy, spacing and empty states based on real screenshots/device checks.
 6. Add route-level and workflow-level automated tests where the existing test environment permits.
