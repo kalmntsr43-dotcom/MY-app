@@ -263,6 +263,7 @@ export async function createSale(input: SaleInput): Promise<Sale> {
             quantity: entryLine.stockQuantity,
             enteredQuantity: entryLine.line.quantity,
             enteredUnit: entryLine.enteredUnit,
+            conversionFactorSnapshot: entryLine.enteredUnit === 'carton' ? product.unitsPerCarton : undefined,
             unitPrice: entryLine.line.unitPrice,
             lineTotal: gross - (lineDiscounts.get(entryLine.index) ?? 0),
             cost: lineCost,
@@ -379,7 +380,7 @@ export async function createPurchase(input: PurchaseInput): Promise<Purchase> {
       product.lastKnownCost = calculateLastKnownCost(line.unitCost, enteredUnit, product.unit, product.unitsPerCarton)
       product.updatedAt = new Date().toISOString()
       await db.products.put(product)
-      persistedLines.push({ productId: line.productId, quantity: stockQuantity, enteredQuantity: line.quantity, enteredUnit, unitCost: line.unitCost, lineTotal })
+      persistedLines.push({ productId: line.productId, quantity: stockQuantity, enteredQuantity: line.quantity, enteredUnit, conversionFactorSnapshot: enteredUnit === 'carton' ? product.unitsPerCarton : undefined, unitCost: line.unitCost, lineTotal })
     }
 
     const purchase: Purchase = { ...base(input.storeId), dateKey, supplierId: input.supplierId, lines: persistedLines, total, cashPaid: input.cashPaid, creditPaid: input.creditPaid, status: 'confirmed', idempotencyKey: input.idempotencyKey }
