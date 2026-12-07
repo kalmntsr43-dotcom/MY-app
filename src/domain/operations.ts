@@ -675,7 +675,7 @@ export async function createPayment(input: PaymentInput): Promise<void> {
       supplier.balance -= input.amount
       supplier.updatedAt = new Date().toISOString()
       await db.suppliers.put(supplier)
-      cash.balance -= input.amount
+      cash.balance = nextCashBalance
       await db.cashMovements.put({
         ...base(input.storeId),
         dateKey,
