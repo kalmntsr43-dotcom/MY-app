@@ -450,7 +450,6 @@ const INITIAL_INVOICES: InvoiceRecord[] = [
     customerName: "زبون نقدي",
     customerPhone: "",
     activity: "بقالة وتموينات",
-    currency: "YER",
     settlementType: "نقد",
     paymentMethodLabel: "نقد كاش",
     subtotal: 2000,
@@ -531,12 +530,12 @@ function loadInitialAppData(): PersistedStoreData {
     return base;
   }
 }
-function formatMoney(amount: number): string {
+function formatMoney(amount: number, _ignoredCurrency?: unknown): string {
   return `${Math.round(amount).toLocaleString("en-US")} ر.ي`;
 }
 
 function yer(amount: number): string {
-  return formatMoney(amount, "YER");
+  return formatMoney(amount);
 }
 
 function nowLabel(): string {
@@ -1448,7 +1447,6 @@ export function DaftarAlMahallMobile() {
       customerName: "زبون نقدي",
       customerPhone: "",
       activity: session.activity,
-      currency: "YER",
       settlementType: "نقد",
       paymentMethodLabel: selectedWallet,
       subtotal: displayPrice,
@@ -1764,7 +1762,6 @@ export function DaftarAlMahallMobile() {
       name: newCustName.trim(),
       phone: newCustPhone.trim() || "770000000",
       balanceYer: 0,
-      balanceSar: 0,
       lastUpdated: nowLabel(),
       movements: [],
     };
@@ -1787,12 +1784,10 @@ export function DaftarAlMahallMobile() {
       name: debtNewName.trim(),
       phone: debtNewPhone.trim() || "770000000",
       balanceYer: cleanOpening,
-      balanceSar: 0,
       lastUpdated: `اليوم ${nowLabel()}`,
       movements: cleanOpening > 0 ? [{
         id: `m-${Date.now()}`,
         type: "إضافة دين",
-        currency: "YER",
         amount: cleanOpening,
         note: "رصيد افتتاحي",
         dateLabel: `اليوم ${nowLabel()}`,
@@ -1831,7 +1826,6 @@ export function DaftarAlMahallMobile() {
         movements: [{
           id: `m-${Date.now()}`,
           type: "سداد",
-          currency: "YER",
           amount: cleanAmount,
           note: debtActionNote.trim() || `تحصيل سداد عبر ${debtActionWallet}`,
           dateLabel: `اليوم ${nowLabel()}`,
@@ -1853,7 +1847,6 @@ export function DaftarAlMahallMobile() {
         movements: [{
           id: `m-${Date.now()}`,
           type: "إضافة دين",
-          currency: "YER",
           amount: cleanAmount,
           note: debtActionNote.trim() || "قيد ذمة إضافية",
           dateLabel: `اليوم ${nowLabel()}`,
@@ -1947,7 +1940,6 @@ export function DaftarAlMahallMobile() {
                   {
                     id: `m-${Date.now()}`,
                     type: "إضافة دين",
-                    currency: "YER",
                     amount: cartSummary.dueDisplay,
                     note: "متبقي فاتورة آجلة",
                     dateLabel: `اليوم ${nowLabel()}`,
@@ -1983,7 +1975,6 @@ export function DaftarAlMahallMobile() {
           : "زبون نقدي",
       customerPhone: cartSummary.dueDisplay > 0 && customer ? customer.phone : "",
       activity: session.activity,
-      currency: "YER",
       settlementType,
       paymentMethodLabel: paymentLabel,
       subtotal: cartSummary.subtotalDisplay,
@@ -2137,7 +2128,6 @@ export function DaftarAlMahallMobile() {
       id: `exp-${Date.now()}`,
       title: cleanTitle,
       category: expCategory,
-      currency: "YER",
       amount: cleanAmt,
       channel: expChannel,
       note: expNote.trim() || undefined,
@@ -2197,7 +2187,6 @@ export function DaftarAlMahallMobile() {
       merchantName: cleanMerchant,
       supplierName: cleanSupplier,
       supplierPhone: supSupplierPhone.trim(),
-      currency: "YER",
       takenAmount: cleanTaken,
       paidAmount: cleanPaid,
       debtAmount: remainingDebt,
