@@ -381,7 +381,7 @@ describe('معاملات المرحلة 2A', () => {
 
   it('يرفض مرتجع الشراء إذا كان رصيد المورد أقل من الدين دون تغيير المخزون', async () => {
     const { store, product, supplier } = await seedStore()
-    await createPurchase({
+    const purchase = await createPurchase({
       storeId: store.id,
       supplierId: supplier.id,
       lines: [{ productId: product.id, quantity: 2, unitCost: 100, lineTotal: 200 }],
@@ -390,7 +390,6 @@ describe('معاملات المرحلة 2A', () => {
       idempotencyKey: 'purchase-return-supplier-mismatch-purchase',
     })
     await db.suppliers.put({ ...supplier, balance: 0 })
-    const purchase = await db.purchases.orderBy('createdAt').last()
 
     await expect(createPurchaseReturn({
       storeId: store.id,
