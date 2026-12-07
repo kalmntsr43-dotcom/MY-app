@@ -255,6 +255,14 @@ describe('معاملات المرحلة 2A', () => {
   it('يرفض تحصيل مبلغ أكبر من الدين دون تغيير الأرصدة', async () => {
     const { store, customer } = await seedStore()
     await openCash({ storeId: store.id, openingBalance: 100, idempotencyKey: 'payment-opening' })
+    await createPurchase({
+      storeId: store.id,
+      supplierId: 'supplier-1',
+      lines: [{ productId: 'product-1', quantity: 1, unitCost: 100, lineTotal: 100 }],
+      cashPaid: 100,
+      creditPaid: 0,
+      idempotencyKey: 'payment-stock-purchase',
+    })
     await createSale({
       storeId: store.id,
       customerId: customer.id,
