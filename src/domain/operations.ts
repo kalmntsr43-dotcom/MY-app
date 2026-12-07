@@ -1140,9 +1140,33 @@ export async function cancelSale(storeId: EntityId, saleId: EntityId, idempotenc
     const debts = await db.debts.where('storeId').equals(storeId).filter((debt) => debt.referenceId === sale.id).toArray()
     if (debtHasSettlement(sale, debts)) throw new Error('لا يمكن إلغاء فاتورة لها تسديدات')
 
+    if (!Number.isSafeInteger(sale.cashPaid) || sale.cashPaid < 0 ||
+        !Number.isSafeInteger(sale.creditPaid) || sale.creditPaid < 0) {
+      throw new Error('بيانات مبالغ فاتورة البيع غير صالحة')
+    }
+    if (sale.creditPaid > 0 && !sale.customerId) {
+      throw new Error('فاتورة البيع الآجل غير مرتبطة بعميل')
+    }
+    if (sale.customerId && sale.creditPaid > 0) {
+      const customer = await db.customers.get(sale.customerId)
+      if (!customer || customer.storeId !== storeId) throw new Error('العميل لا ينتمي لهذا المحل')
+      if (!Number.isSafeInteger(customer.balance) || customer.balance < sale.creditPaid) {
+        throw new Error('رصيد العميل لا يسمح بعكس الفاتورة بأمان')
+      }
+    }
+
     for (const line of sale.lines) {
       const product = await db.products.get(line.productId)
       if (!product) throw new Error('الصنف غير موجود')
+      if (product.storeId !== storeId) throw new Error('الصنف لا ينتمي لهذا المحل')
+      if (!Number.isSafeInteger(line.quantity) || line.quantity <= 0 ||
+          !Number.isSafeInteger(line.cost) || line.cost < 0 ||
+          !Number.isSafeInteger(product.quantity) ||
+          !Number.isSafeInteger(product.stockValue) || product.stockValue < 0 ||
+          !Number.isSafeInteger(product.quantity + line.quantity) ||
+          !Number.isSafeInteger(product.stockValue + line.cost)) {
+        throw new Error('بيانات إلغاء البيع غير صالحة')
+      }
       product.quantity += line.quantity
       product.stockValue += line.cost
       product.updatedAt = new Date().toISOString()
