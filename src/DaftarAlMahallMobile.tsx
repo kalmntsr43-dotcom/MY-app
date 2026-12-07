@@ -1509,6 +1509,10 @@ export function DaftarAlMahallMobile() {
       mode,
       Math.max(1, product.unitsPerCarton)
     );
+    if (product.stockUnits < stockDelta) {
+      setPosNotice(`المخزون غير كافٍ للصنف "${product.name}". حدّث المخزون قبل البيع.`);
+      return;
+    }
     const costYer = Math.round(product.unitCostYer * stockDelta);
     const profitYer = priceYer - costYer;
     const displayPrice = convertYerToDisplay(priceYer);
@@ -2029,6 +2033,24 @@ export function DaftarAlMahallMobile() {
     if (settlementType === "آجل" && !customer) {
       setPosNotice(
         "يرجى اختيار عميل من القائمة أو إضافة عميل عبر الاسم والرقم."
+      );
+      return;
+    }
+
+    const requiredStock = new Map<string, number>();
+    for (const line of currentCart) {
+      const multiplier = getStockUnitsMultiplier(line.saleMode, line.unitsPerCarton);
+      requiredStock.set(
+        line.productId,
+        (requiredStock.get(line.productId) ?? 0) + line.qty * multiplier
+      );
+    }
+    const insufficientProduct = products.find(
+      (product) => (requiredStock.get(product.id) ?? 0) > product.stockUnits
+    );
+    if (insufficientProduct) {
+      setPosNotice(
+        `المخزون غير كافٍ للصنف "${insufficientProduct.name}". حدّث المخزون قبل إتمام البيع.`
       );
       return;
     }
