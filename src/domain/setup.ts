@@ -115,7 +115,7 @@ export async function completeFirstRun(input: SetupInput): Promise<Store> {
           barcode: item.barcode?.trim() || undefined,
           quantity,
           unit: 'piece',
-          conversionFactor: 1,
+          unitsPerCarton: 1,
           stockValue: quantity * costPerUnit,
           lastKnownCost: costPerUnit,
           retailPrice,
