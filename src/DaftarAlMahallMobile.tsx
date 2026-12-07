@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { calculateRequiredStockUnits, createInvoiceId, createSaleSubmissionSignature, filterPosProducts } from "./features/sale/posSearch";
+import { calculateRequiredStockUnits, createInvoiceId, createSaleSubmissionSignature, filterPosProducts, getCartCheckoutDetails, updateCartCheckoutDetails } from "./features/sale/posSearch";
 import {
   Store,
   KeyRound,
@@ -71,6 +71,12 @@ type ActiveTab =
 type SettlementType = "نقد" | "آجل";
 type BarcodeTargetField = "carton" | "unit" | null;
 type ItemUnitOption = "unit" | "carton" | "kg" | "half_kg" | "quarter_kg";
+type CartCheckoutDetails = {
+  discountInput: number;
+  settlementType: SettlementType;
+  paidAmountInput: number;
+  selectedCustomerId: string;
+};
 type ExpenseKind = "مصروف تشغيلي" | "سحب من المحل";
 type ThemePresetId = "emerald_gold" | "royal_navy" | "crimson_gold";
 type StoreActivity =
@@ -569,16 +575,19 @@ export function DaftarAlMahallMobile() {
   const [defaultSaleType, setDefaultSaleType] = useState<ItemUnitOption>(
     "unit"
   );
-  const [discountInput, setDiscountInput] = useState(0);
-  const [settlementType, setSettlementType] = useState<SettlementType>("نقد");
+  const [cartCheckoutDetails, setCartCheckoutDetails] = useState<CartCheckoutDetails[]>(
+    () => Array.from({ length: 2 }, () => ({
+      discountInput: 0,
+      settlementType: "نقد" as SettlementType,
+      paidAmountInput: 0,
+      selectedCustomerId: initialData.customers[0]?.id || "",
+    }))
+  );
   const [selectedWallet, setSelectedWallet] = useState<string>(
     initialData.wallets[0] || "نقد كاش"
   );
   const [customWalletInput, setCustomWalletInput] = useState("");
-  const [paidAmountInput, setPaidAmountInput] = useState<number>(0);
-  const [selectedCustomerId, setSelectedCustomerId] = useState<string>(
-    initialData.customers[0]?.id || ""
-  );
+
   const [completionBanner, setCompletionBanner] =
     useState<CompletionBanner | null>(null);
   const [postCompleteInvoice, setPostCompleteInvoice] =
@@ -757,6 +766,30 @@ export function DaftarAlMahallMobile() {
   const currentTheme =
     THEME_PRESETS[session.themeId] ?? THEME_PRESETS.emerald_gold;
   const currentCart = carts[activeCartIndex] ?? [];
+  const activeCartCheckout = getCartCheckoutDetails(
+    cartCheckoutDetails,
+    activeCartIndex,
+    initialData.customers[0]?.id || ""
+  );
+  const discountInput = activeCartCheckout.discountInput;
+  const settlementType = activeCartCheckout.settlementType;
+  const paidAmountInput = activeCartCheckout.paidAmountInput;
+  const selectedCustomerId = activeCartCheckout.selectedCustomerId;
+  const updateActiveCartCheckout = (patch: Partial<CartCheckoutDetails>) => {
+    setCartCheckoutDetails((previous) =>
+      updateCartCheckoutDetails(
+        previous,
+        activeCartIndex,
+        patch,
+        initialData.customers[0]?.id || ""
+      )
+    );
+  };
+  const setDiscountInput = (value: number) => updateActiveCartCheckout({ discountInput: value });
+  const setSettlementType = (value: SettlementType) => updateActiveCartCheckout({ settlementType: value });
+  const setPaidAmountInput = (value: number) => updateActiveCartCheckout({ paidAmountInput: value });
+  const setSelectedCustomerId = (value: string) => updateActiveCartCheckout({ selectedCustomerId: value });
+
   const visiblePosProducts = useMemo(
     () => filterPosProducts(products, posProductSearch),
     [products, posProductSearch]
@@ -872,6 +905,15 @@ export function DaftarAlMahallMobile() {
       setActiveCartIndex(next.length - 1);
       return next;
     });
+    setCartCheckoutDetails((prev) => [
+      ...prev,
+      {
+        discountInput: 0,
+        settlementType: "نقد",
+        paidAmountInput: 0,
+        selectedCustomerId: initialData.customers[0]?.id || "",
+      },
+    ]);
   };
 
   const completeAuthentication = (
