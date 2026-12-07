@@ -161,7 +161,7 @@ export function BarcodeScanner({ onResult, onError, label = 'مسح بالكام
       </div>
       {open && (
         <div className="overflow-hidden rounded-2xl border border-emerald-200 bg-black">
-          <video ref={videoRef} className="h-64 w-full object-cover" muted playsInline />
+          <video ref={videoRef} aria-label="معاينة الكاميرا لمسح الباركود" className="h-64 w-full object-cover" muted playsInline />
           <p className="bg-slate-950/90 px-3 py-2 text-center text-xs text-white">المسح مستمر — لا تغلق الكاميرا بين المنتجات</p>
         </div>
       )}
