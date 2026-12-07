@@ -74,6 +74,78 @@ export function validateBackup(value: unknown): { valid: boolean; message: strin
       ids.add(item.id)
     }
   }
+  // Validate foreign keys and store ownership before the import transaction can clear live data.
+  const rows = record.tables as Record<string, Array<Record<string, unknown>>>
+  const byId = (table: string, id: unknown) =>
+    typeof id === 'string' ? rows[table].find((item) => item.id === id) : undefined
+  const sameStoreReference = (table: string, id: unknown, storeId: unknown) => {
+    const target = byId(table, id)
+    return Boolean(target && target.storeId === storeId)
+  }
+  const invalidReference = (message: string) => ({ valid: false, message })
+
+  for (const sale of rows.sales) {
+    if (sale.customerId !== undefined && !sameStoreReference('customers', sale.customerId, sale.storeId)) {
+      return invalidReference('تحتوي النسخة على فاتورة بيع مرتبطة بعميل غير موجود أو تابع لمحل آخر')
+    }
+    if (!Array.isArray(sale.lines) || sale.lines.some((line) =>
+      !line || typeof line !== 'object' || !sameStoreReference('products', (line as Record<string, unknown>).productId, sale.storeId)
+    )) return invalidReference('تحتوي النسخة على فاتورة بيع مرتبطة بصنف غير موجود أو تابع لمحل آخر')
+  }
+  for (const purchase of rows.purchases) {
+    if (purchase.supplierId !== undefined && !sameStoreReference('suppliers', purchase.supplierId, purchase.storeId)) {
+      return invalidReference('تحتوي النسخة على فاتورة شراء مرتبطة بمورد غير موجود أو تابع لمحل آخر')
+    }
+    if (!Array.isArray(purchase.lines) || purchase.lines.some((line) =>
+      !line || typeof line !== 'object' || !sameStoreReference('products', (line as Record<string, unknown>).productId, purchase.storeId)
+    )) return invalidReference('تحتوي النسخة على فاتورة شراء مرتبطة بصنف غير موجود أو تابع لمحل آخر')
+  }
+  for (const debt of rows.debts) {
+    const partyTable = debt.partyType === 'customer' ? 'customers' : debt.partyType === 'supplier' ? 'suppliers' : ''
+    const sourceTable = debt.partyType === 'customer' ? 'sales' : debt.partyType === 'supplier' ? 'purchases' : ''
+    if (!partyTable || !sourceTable ||
+        !sameStoreReference(partyTable, debt.partyId, debt.storeId) ||
+        !sameStoreReference(sourceTable, debt.referenceId, debt.storeId)) {
+      return invalidReference('تحتوي النسخة على دين مرتبط بحساب أو فاتورة غير صحيحة')
+    }
+  }
+  for (const payment of rows.payments) {
+    const partyTable = payment.partyType === 'customer' ? 'customers' : payment.partyType === 'supplier' ? 'suppliers' : ''
+    if (!partyTable || !sameStoreReference(partyTable, payment.partyId, payment.storeId)) {
+      return invalidReference('تحتوي النسخة على تسديد مرتبط بحساب غير موجود أو تابع لمحل آخر')
+    }
+  }
+  for (const allocation of rows.paymentAllocations) {
+    if (!sameStoreReference('payments', allocation.paymentId, allocation.storeId) ||
+        !sameStoreReference('debts', allocation.debtId, allocation.storeId)) {
+      return invalidReference('تحتوي النسخة على توزيع تسديد مرتبط بدين أو إيصال غير موجود')
+    }
+  }
+  for (const returned of rows.saleReturns) {
+    if (!sameStoreReference('sales', returned.saleId, returned.storeId) ||
+        !Array.isArray(returned.lines) || returned.lines.some((line) =>
+          !line || typeof line !== 'object' || !sameStoreReference('products', (line as Record<string, unknown>).productId, returned.storeId)
+        )) return invalidReference('تحتوي النسخة على مرتجع بيع مرتبط بفاتورة أو صنف غير موجود')
+  }
+  for (const returned of rows.purchaseReturns) {
+    if (!sameStoreReference('purchases', returned.purchaseId, returned.storeId) ||
+        !Array.isArray(returned.lines) || returned.lines.some((line) =>
+          !line || typeof line !== 'object' || !sameStoreReference('products', (line as Record<string, unknown>).productId, returned.storeId)
+        )) return invalidReference('تحتوي النسخة على مرتجع شراء مرتبط بفاتورة أو صنف غير موجود')
+  }
+  for (const table of ['damages', 'stockMovements', 'stockCounts'] as const) {
+    for (const item of rows[table]) {
+      if (!sameStoreReference('products', item.productId, item.storeId)) {
+        return invalidReference(`يحتوي جدول ${table} على حركة مرتبطة بصنف غير موجود أو تابع لمحل آخر`)
+      }
+    }
+  }
+  for (const cart of rows.suspendedCarts) {
+    if (!Array.isArray(cart.lines) || cart.lines.some((line) =>
+      !line || typeof line !== 'object' || !sameStoreReference('products', (line as Record<string, unknown>).productId, cart.storeId)
+    )) return invalidReference('تحتوي النسخة على سلة معلقة مرتبطة بصنف غير موجود')
+  }
+
   return { valid: true, message: 'النسخة صالحة للاستيراد', payload: record as BackupPayload }
 }
 
