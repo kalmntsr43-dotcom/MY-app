@@ -2,9 +2,10 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { Navigate, NavLink, Route, Routes, useLocation } from 'react-router-dom'
 import {
   BarChart3, Boxes, ChevronLeft, HandCoins, Home,
-  Menu, Package, RotateCcw, Settings, ShoppingCart, Store, Truck, Wallet, X,
+  LogOut, Menu, Package, RotateCcw, Settings, ShoppingCart, Store, Truck, Wallet, X,
 } from 'lucide-react'
 import { db } from './data/db'
+import { getSupabaseClient } from './supabaseClient'
 import type { Store as StoreType } from './domain/types'
 
 const FirstRunWizard = lazy(() => import('./features/onboarding/FirstRunWizard').then((module) => ({ default: module.FirstRunWizard })))
@@ -84,6 +85,11 @@ export default function ShopWorkspace() {
   const moreDialogRef = useRef<HTMLElement>(null)
   const moreCloseRef = useRef<HTMLButtonElement>(null)
   const location = useLocation()
+
+  async function handleSignOut() {
+    const { error: signOutError } = await getSupabaseClient().auth.signOut()
+    if (signOutError) setError('تعذر تسجيل الخروج. تحقق من الاتصال وحاول مجدداً.')
+  }
 
   async function loadStore() {
     setLoading(true)
@@ -190,9 +196,14 @@ export default function ShopWorkspace() {
             <span className="h-2 w-2 rounded-full bg-emerald-500" />
             مساحة عمل المحل
           </div>
-          <NavLink to="/settings" aria-label="إعدادات المحل" className="flex min-h-10 shrink-0 items-center gap-2 rounded-xl border border-slate-200 px-3 text-xs font-bold text-slate-700 transition hover:bg-slate-50">
-            <Settings size={16} /><span className="hidden sm:inline">الإعدادات</span>
-          </NavLink>
+          <div className="flex shrink-0 items-center gap-2">
+            <NavLink to="/settings" aria-label="إعدادات المحل" className="flex min-h-10 items-center gap-2 rounded-xl border border-slate-200 px-3 text-xs font-bold text-slate-700 transition hover:bg-slate-50">
+              <Settings size={16} /><span className="hidden sm:inline">الإعدادات</span>
+            </NavLink>
+            <button type="button" onClick={() => void handleSignOut()} aria-label="تسجيل الخروج" className="flex min-h-10 items-center gap-2 rounded-xl border border-slate-200 px-3 text-xs font-bold text-slate-700 transition hover:bg-slate-50">
+              <LogOut size={16} /><span className="hidden sm:inline">خروج</span>
+            </button>
+          </div>
         </div>
       </header>
 
