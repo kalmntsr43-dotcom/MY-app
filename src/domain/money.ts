@@ -17,6 +17,27 @@ export function parseIntegerAmount(value: string | number): number {
   return amount
 }
 
+/** Sum integer ledger values without allowing JavaScript precision loss. */
+export function sumSafeIntegers(values: readonly number[], errorMessage = 'إجمالي المبالغ يتجاوز الحد الحسابي الآمن'): number {
+  let total = 0n
+  for (const value of values) {
+    if (!Number.isSafeInteger(value)) throw new Error('توجد قيمة حسابية غير صحيحة')
+    total += BigInt(value)
+  }
+  if (total > BigInt(Number.MAX_SAFE_INTEGER) || total < BigInt(Number.MIN_SAFE_INTEGER)) {
+    throw new Error(errorMessage)
+  }
+  return Number(total)
+}
+
+/** Subtract integer ledger values using exact arithmetic. */
+export function subtractSafeIntegers(left: number, right: number, errorMessage = 'نتيجة الحساب تتجاوز الحد الحسابي الآمن'): number {
+  if (!Number.isSafeInteger(left) || !Number.isSafeInteger(right)) throw new Error('توجد قيمة حسابية غير صحيحة')
+  const result = BigInt(left) - BigInt(right)
+  if (result > BigInt(Number.MAX_SAFE_INTEGER) || result < BigInt(Number.MIN_SAFE_INTEGER)) throw new Error(errorMessage)
+  return Number(result)
+}
+
 export function proportionalAllocation(total: number, weights: number[]): number[] {
   if (
     !Number.isSafeInteger(total) ||
