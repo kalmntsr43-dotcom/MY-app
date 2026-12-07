@@ -32,6 +32,10 @@ describe('التقارير', () => {
       id: 'm1', storeId: 's1', createdAt: timestamp, updatedAt: timestamp,
       dateKey: '2026-12-06', type: 'sale', amount: 250, direction: 'in', referenceId: 'sale', description: 'بيع',
     })
+    await db.cashMovements.put({
+      id: 'opening-movement', storeId: 's1', createdAt: timestamp, updatedAt: timestamp,
+      dateKey: '2026-12-06', type: 'opening', amount: 500, direction: 'in', referenceId: 'cash1', description: 'رصيد افتتاحي',
+    })
     await db.debts.put({
       id: 'd1', storeId: 's1', createdAt: timestamp, updatedAt: timestamp,
       partyType: 'customer', partyId: 'c1', referenceId: 'sale', originalAmount: 150,
