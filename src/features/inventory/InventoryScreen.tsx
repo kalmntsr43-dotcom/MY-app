@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { db } from '../../data/db'
 import { recordDamage } from '../../domain/operations'
 import { getStockMovements, recordStockCount } from '../../domain/inventory'
-import { parseIntegerAmount } from '../../domain/money'
+import { formatMoney, parseIntegerAmount } from '../../domain/money'
 import type { Product, StockMovement, Store } from '../../domain/types'
 
 interface Props { store: Store }
@@ -37,12 +37,23 @@ export function InventoryScreen({ store }: Props) {
   const [success, setSuccess] = useState('')
 
   async function reload() {
-    const items = await db.products.where('storeId').equals(store.id).filter((item) => !item.archived).toArray()
-    setProducts(items)
-    setMovements(await getStockMovements(store.id, productId || undefined))
+    try {
+      const items = await db.products.where('storeId').equals(store.id).filter((item) => !item.archived).toArray()
+      const stockMovements = await getStockMovements(store.id, productId || undefined)
+      setProducts(items)
+      setMovements(stockMovements)
+      setError('')
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'تعذر تحميل بيانات المخزون')
+    }
   }
 
-  useEffect(() => { void reload() }, [store.id, productId])
+  useEffect(() => {
+    void reload()
+  }, [store.id, productId])
+
+  const totalStockValue = products.reduce((sum, product) => sum + product.stockValue, 0)
+  const lowStockCount = products.filter((product) => product.quantity <= product.reorderLevel).length
 
   async function count() {
     setError('')
@@ -80,7 +91,22 @@ export function InventoryScreen({ store }: Props) {
     <main className="mx-auto w-full max-w-5xl px-4 py-6 md:px-8">
       <h1 className="text-2xl font-bold text-emerald-950 dark:text-amber-100">المخزون والجرد</h1>
 
-      <section className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <section className="mt-5 grid gap-3 sm:grid-cols-3">
+        <article className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-emerald-800 dark:bg-emerald-950">
+          <p className="text-sm text-slate-500">عدد الأصناف النشطة</p>
+          <p className="mt-1 text-2xl font-bold">{products.length.toLocaleString('en-US')}</p>
+        </article>
+        <article className="rounded-2xl border border-amber-300 bg-amber-50 p-4 dark:bg-amber-950">
+          <p className="text-sm text-amber-800">أصناف تحتاج إعادة طلب</p>
+          <p className="mt-1 text-2xl font-bold text-amber-800">{lowStockCount.toLocaleString('en-US')}</p>
+        </article>
+        <article className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-emerald-800 dark:bg-emerald-950">
+          <p className="text-sm text-slate-500">قيمة المخزون بالتكلفة</p>
+          <p className="mt-1 text-xl font-bold">{formatMoney(totalStockValue)}</p>
+        </article>
+      </section>
+
+      <section className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {products.map((product) => (
           <article key={product.id} className={`rounded-2xl border p-4 ${product.quantity <= product.reorderLevel ? 'border-amber-400 bg-amber-50' : 'border-slate-200 bg-white dark:border-emerald-800 dark:bg-emerald-950'}`}>
             <h2 className="font-bold">{product.name}</h2>
