@@ -27,6 +27,9 @@ describe('phase 8.3 active application UX acceptance', () => {
     expect(workspace).toContain('aria-label="القائمة الرئيسية"')
     expect(workspace).toContain('aria-label="التنقل السريع"')
     expect(workspace).toContain('كل أقسام المحل')
+    expect(workspace).toContain('aria-haspopup="dialog"')
+    expect(workspace).toContain('keepFocusInsideDialog')
+    expect(workspace).toContain("document.body.style.overflow = 'hidden'")
   })
 
   it('keeps mobile navigation clear of the device safe area and page content', () => {
@@ -42,7 +45,7 @@ describe('phase 8.3 active application UX acceptance', () => {
   })
 
   it('keeps camera scanning open for consecutive products and offers manual entry', () => {
-    expect(scanner).toContain('ستبقى مفتوحة لمسح المنتجات بالتتابع')
+    expect(scanner).toContain('ستبقى مفتوحة لمسح المنتجات بالتتابع.')
     expect(scanner).toContain('امسح بالقارئ أو أدخل الباركود')
     expect(scanner).toContain('controlsRef.current?.stop()')
   })
