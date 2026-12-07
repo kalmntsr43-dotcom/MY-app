@@ -2,6 +2,7 @@ import { db } from '../data/db'
 import { adenDateKey } from './ledger'
 import { isDayClosed } from './closing'
 import { proportionalAllocation } from './money'
+import { buildStoreReport } from './reports'
 import { allocateStockCost, calculateLastKnownCost, calculatePerKilogramLineTotal, normalizeStockQuantity } from './quantity'
 import type {
   BaseRecord,
@@ -1663,34 +1664,19 @@ export async function cancelPurchase(storeId: EntityId, purchaseId: EntityId, id
 }
 
 export async function getStoreProfitSnapshot(storeId: EntityId, dateKey?: string) {
-  const sales = await db.sales.where('storeId').equals(storeId).filter((sale) => sale.status === 'confirmed').toArray()
-  const expenses = await db.expenses.where('storeId').equals(storeId).toArray()
-  const saleReturns = await db.saleReturns.where('storeId').equals(storeId).toArray()
-  const damages = await db.damages.where('storeId').equals(storeId).toArray()
-  const selectedSales = dateKey ? sales.filter((sale) => sale.dateKey === dateKey) : sales
-  const selectedExpenses = dateKey ? expenses.filter((expense) => expense.dateKey === dateKey) : expenses
-  const selectedReturns = dateKey ? saleReturns.filter((item) => item.dateKey === dateKey) : saleReturns
-  const selectedDamages = dateKey ? damages.filter((item) => item.dateKey === dateKey) : damages
-  const grossSales = selectedSales.reduce((sum, sale) => sum + sale.total, 0)
-  const returnedSales = selectedReturns.reduce((sum, item) => sum + item.totalAmount, 0)
-  const netSales = grossSales - returnedSales
-  const cost = selectedSales.flatMap((sale) => sale.lines).reduce((sum, line) => sum + line.cost, 0)
-  const returnedCost = selectedReturns.flatMap((item) => item.lines).reduce((sum, line) => sum + line.cost, 0)
-  const damageCost = selectedDamages.reduce((sum, item) => sum + item.cost, 0)
-  const expenseTotal = selectedExpenses.reduce((sum, item) => sum + item.amount, 0)
-  const cash = await db.cashAccounts.where('storeId').equals(storeId).first()
-  const debt = await db.debts
-    .where('storeId')
-    .equals(storeId)
-    .filter((item) => item.partyType === 'customer' && !item.settled)
-    .toArray()
+  const report = await buildStoreReport(
+    storeId,
+    'custom',
+    new Date(),
+    dateKey ? { start: dateKey, end: dateKey } : { start: '0001-01-01', end: '9999-12-31' },
+  )
   return {
-    sales: netSales,
-    cost: cost - returnedCost,
-    expense: expenseTotal,
-    damage: damageCost,
-    profit: netSales - (cost - returnedCost) - expenseTotal - damageCost,
-    cash: cash?.balance ?? 0,
-    customerDebt: debt.reduce((sum, item) => sum + item.remainingAmount, 0),
+    sales: report.sales,
+    cost: report.costOfGoods,
+    expense: report.expenses,
+    damage: report.damageCost,
+    profit: report.profit,
+    cash: report.cashBalance,
+    customerDebt: report.currentCustomerDebt,
   }
 }
