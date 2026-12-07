@@ -1178,12 +1178,22 @@ export async function cancelSale(storeId: EntityId, saleId: EntityId, idempotenc
     if (sale.status === 'cancelled') return sale
     const returns = await db.saleReturns.where('storeId').equals(storeId).filter((item) => item.saleId === sale.id).count()
     if (returns > 0) throw new Error('لا يمكن إلغاء فاتورة لها مرتجعات')
-    const debts = await db.debts.where('storeId').equals(storeId).filter((debt) => debt.referenceId === sale.id).toArray()
+    const debts = await db.debts.where('storeId').equals(storeId).filter((debt) => debt.partyType === 'customer' && debt.referenceId === sale.id).toArray()
     if (debtHasSettlement(sale, debts)) throw new Error('لا يمكن إلغاء فاتورة لها تسديدات')
 
     if (!Number.isSafeInteger(sale.cashPaid) || sale.cashPaid < 0 ||
         !Number.isSafeInteger(sale.creditPaid) || sale.creditPaid < 0) {
       throw new Error('بيانات مبالغ فاتورة البيع غير صالحة')
+    }
+    const originalDebtTotal = debts.reduce((sum, debt) => sum + debt.originalAmount, 0)
+    const remainingDebtTotal = debts.reduce((sum, debt) => sum + debt.remainingAmount, 0)
+    if (sale.creditPaid > 0 && (!Number.isSafeInteger(originalDebtTotal) ||
+        !Number.isSafeInteger(remainingDebtTotal) || originalDebtTotal !== sale.creditPaid ||
+        remainingDebtTotal !== sale.creditPaid)) {
+      throw new Error('دين الفاتورة لا يطابق قيمتها الآجلة؛ تعذر الإلغاء بأمان')
+    }
+    if (sale.creditPaid === 0 && debts.length > 0) {
+      throw new Error('توجد ديون مرتبطة بفاتورة نقدية؛ يلزم مراجعتها قبل الإلغاء')
     }
     if (sale.creditPaid > 0 && !sale.customerId) {
       throw new Error('فاتورة البيع الآجل غير مرتبطة بعميل')
@@ -1216,8 +1226,11 @@ export async function cancelSale(storeId: EntityId, saleId: EntityId, idempotenc
     const resolvedDate = dateKey ?? adenDateKey()
     if (sale.cashPaid > 0) {
       const cash = await getOrCreateCash(storeId, resolvedDate)
-      if (cash.balance - sale.cashPaid < 0) throw new Error('لا يمكن إلغاء الفاتورة لأن رد الصندوق سيجعله سالباً')
-      cash.balance -= sale.cashPaid
+      if (!Number.isSafeInteger(cash.balance)) throw new Error('رصيد الصندوق غير صالح')
+      const nextCashBalance = cash.balance - sale.cashPaid
+      if (!Number.isSafeInteger(nextCashBalance)) throw new Error('رصيد الصندوق يتجاوز الحد الحسابي الآمن')
+      if (nextCashBalance < 0) throw new Error('لا يمكن إلغاء الفاتورة لأن رد الصندوق سيجعله سالباً')
+      cash.balance = nextCashBalance
       await db.cashAccounts.put(cash)
       await db.cashMovements.put({
         ...base(storeId),
@@ -1283,8 +1296,25 @@ export async function cancelPurchase(storeId: EntityId, purchaseId: EntityId, id
     if (purchase.status === 'cancelled') return purchase
     const returns = await db.purchaseReturns.where('storeId').equals(storeId).filter((item) => item.purchaseId === purchase.id).count()
     if (returns > 0) throw new Error('لا يمكن إلغاء فاتورة لها مرتجعات')
-    const debts = await db.debts.where('storeId').equals(storeId).filter((debt) => debt.referenceId === purchase.id).toArray()
+    const debts = await db.debts.where('storeId').equals(storeId).filter((debt) => debt.partyType === 'supplier' && debt.referenceId === purchase.id).toArray()
     if (debtHasSettlement(purchase, debts)) throw new Error('لا يمكن إلغاء فاتورة لها تسديدات')
+    if (!Number.isSafeInteger(purchase.cashPaid) || purchase.cashPaid < 0 ||
+        !Number.isSafeInteger(purchase.creditPaid) || purchase.creditPaid < 0) {
+      throw new Error('بيانات مبالغ فاتورة الشراء غير صالحة')
+    }
+    const originalDebtTotal = debts.reduce((sum, debt) => sum + debt.originalAmount, 0)
+    const remainingDebtTotal = debts.reduce((sum, debt) => sum + debt.remainingAmount, 0)
+    if (purchase.creditPaid > 0) {
+      const supplier = purchase.supplierId ? await db.suppliers.get(purchase.supplierId) : undefined
+      if (!supplier || supplier.storeId !== storeId || !Number.isSafeInteger(supplier.balance) ||
+          supplier.balance < purchase.creditPaid || !Number.isSafeInteger(originalDebtTotal) ||
+          !Number.isSafeInteger(remainingDebtTotal) || originalDebtTotal !== purchase.creditPaid ||
+          remainingDebtTotal !== purchase.creditPaid) {
+        throw new Error('رصيد المورد أو دين الفاتورة لا يطابق قيمة الشراء الآجل؛ تعذر الإلغاء بأمان')
+      }
+    } else if (debts.length > 0) {
+      throw new Error('توجد ديون مرتبطة بفاتورة نقدية؛ يلزم مراجعتها قبل الإلغاء')
+    }
 
     for (const line of purchase.lines) {
       const product = await db.products.get(line.productId)
@@ -1308,6 +1338,9 @@ export async function cancelPurchase(storeId: EntityId, purchaseId: EntityId, id
     const resolvedDate = dateKey ?? adenDateKey()
     if (purchase.cashPaid > 0) {
       const cash = await getOrCreateCash(storeId, resolvedDate)
+      if (!Number.isSafeInteger(cash.balance) || !Number.isSafeInteger(cash.balance + purchase.cashPaid)) {
+        throw new Error('رصيد الصندوق غير صالح لعكس فاتورة الشراء')
+      }
       cash.balance += purchase.cashPaid
       await db.cashAccounts.put(cash)
       await db.cashMovements.put({
@@ -1327,10 +1360,12 @@ export async function cancelPurchase(storeId: EntityId, purchaseId: EntityId, id
         await db.debts.put(debt)
       }
       const supplier = await db.suppliers.get(purchase.supplierId)
-      if (supplier) {
-        supplier.balance = Math.max(0, supplier.balance - purchase.creditPaid)
-        await db.suppliers.put(supplier)
+      if (!supplier || supplier.storeId !== storeId ||
+          !Number.isSafeInteger(supplier.balance) || supplier.balance < purchase.creditPaid) {
+        throw new Error('رصيد المورد لا يسمح بعكس الفاتورة بأمان')
       }
+      supplier.balance -= purchase.creditPaid
+      await db.suppliers.put(supplier)
     }
     purchase.status = 'cancelled'
     purchase.updatedAt = new Date().toISOString()
