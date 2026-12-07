@@ -45,13 +45,22 @@ export function ProductsScreen({ store }: Props) {
   const [formOpen, setFormOpen] = useState(false)
   const [draft, setDraft] = useState(defaultDraft)
   const [error, setError] = useState('')
+  const [busy, setBusy] = useState<'save' | 'archive' | 'import' | null>(null)
+  const [loading, setLoading] = useState(true)
   const [csvPreview, setCsvPreview] = useState<CsvPreviewRow[]>([])
   const [csvName, setCsvName] = useState('')
   const [csvText, setCsvText] = useState('')
   const fileRef = useRef<HTMLInputElement>(null)
 
   async function reload() {
-    setProducts(await listProducts(store.id, showArchived))
+    setLoading(true)
+    try {
+      setProducts(await listProducts(store.id, showArchived))
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'تعذر تحميل المنتجات')
+    } finally {
+      setLoading(false)
+    }
   }
 
   useEffect(() => {
@@ -115,6 +124,8 @@ export function ProductsScreen({ store }: Props) {
 
   async function save() {
     setError('')
+    if (busy) return
+    setBusy('save')
     try {
       const quantity = parseIntegerAmount(draft.quantity)
       const cost = parseIntegerAmount(draft.cost)
@@ -160,12 +171,23 @@ export function ProductsScreen({ store }: Props) {
       await reload()
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'تعذر حفظ المنتج')
+    } finally {
+      setBusy(null)
     }
   }
 
   async function archive(product: Product) {
-    await archiveProduct(store.id, product.id)
-    await reload()
+    if (busy || !window.confirm(`هل تريد أرشفة «${product.name}»؟ لن يظهر ضمن المنتجات النشطة، ولن تُحذف حركاته السابقة.`)) return
+    setError('')
+    setBusy('archive')
+    try {
+      await archiveProduct(store.id, product.id)
+      await reload()
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'تعذرت أرشفة المنتج')
+    } finally {
+      setBusy(null)
+    }
   }
 
   async function readCsv(file: File) {
@@ -177,6 +199,8 @@ export function ProductsScreen({ store }: Props) {
 
   async function confirmCsvImport() {
     setError('')
+    if (busy) return
+    setBusy('import')
     try {
       const count = await importProductCsv(store.id, csvText)
       setCsvPreview([])
@@ -186,6 +210,8 @@ export function ProductsScreen({ store }: Props) {
       setError(`تم استيراد ${count} منتجاً`)
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'تعذر استيراد الملف')
+    } finally {
+      setBusy(null)
     }
   }
 
@@ -200,6 +226,7 @@ export function ProductsScreen({ store }: Props) {
         <BarcodeScanner onResult={handleBarcode} onError={(message) => setError(message)} label="مسح باركود المنتج" />
       </div>
 
+      {loading && <p className="mt-4 rounded-xl bg-slate-100 px-4 py-3 text-sm text-slate-600" role="status">جارٍ تحميل المنتجات...</p>}
       <div className="mt-5 grid gap-3 sm:grid-cols-[1fr_auto]">
         <input className="min-h-12 rounded-2xl border border-slate-300 px-4 dark:border-emerald-700 dark:bg-emerald-900" placeholder="بحث بالاسم أو الباركود أو التصنيف" value={search} onChange={(event) => setSearch(event.target.value)} />
         <label className="flex min-h-12 items-center gap-2 rounded-2xl border border-slate-300 px-4">
@@ -256,8 +283,8 @@ export function ProductsScreen({ store }: Props) {
           </div>
           {error && <p className="mt-4 rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">{error}</p>}
           <div className="mt-5 flex gap-3">
-            <button type="button" className="min-h-12 rounded-2xl bg-emerald-900 px-5 text-white" onClick={save}>حفظ</button>
-            <button type="button" className="min-h-12 rounded-2xl border px-5" onClick={() => { setEditing(null); setDraft(defaultDraft); setError('') }}>إلغاء</button>
+            <button type="button" disabled={busy !== null} className="min-h-12 rounded-2xl bg-emerald-900 px-5 text-white disabled:cursor-not-allowed disabled:opacity-50" onClick={save}>{busy === 'save' ? 'جارٍ الحفظ...' : 'حفظ'}</button>
+            <button type="button" disabled={busy !== null} className="min-h-12 rounded-2xl border px-5 disabled:opacity-50" onClick={() => { setEditing(null); setFormOpen(false); setDraft(defaultDraft); setError('') }}>إلغاء</button>
           </div>
         </section>
       ) : null}
@@ -283,7 +310,7 @@ export function ProductsScreen({ store }: Props) {
                   </div>
                   <div className="flex gap-2">
                     <button type="button" className="min-h-11 rounded-xl border px-3" onClick={() => openEdit(product)}>تعديل</button>
-                    {!product.archived && <button type="button" className="min-h-11 rounded-xl border border-red-300 px-3 text-red-700" onClick={() => void archive(product)}>أرشفة</button>}
+                    {!product.archived && <button type="button" disabled={busy !== null} className="min-h-11 rounded-xl border border-red-300 px-3 text-red-700 disabled:opacity-50" onClick={() => void archive(product)}>أرشفة</button>}
                   </div>
                 </div>
               </article>
@@ -309,7 +336,7 @@ export function ProductsScreen({ store }: Props) {
                 ))}</tbody>
               </table>
             </div>
-            <button type="button" disabled={csvPreview.some((row) => row.error)} className="mt-4 min-h-12 rounded-2xl bg-emerald-900 px-5 text-white disabled:opacity-40" onClick={confirmCsvImport}>حفظ الاستيراد</button>
+            <button type="button" disabled={busy !== null || csvPreview.some((row) => row.error)} className="mt-4 min-h-12 rounded-2xl bg-emerald-900 px-5 text-white disabled:opacity-40" onClick={confirmCsvImport}>{busy === 'import' ? 'جارٍ استيراد المنتجات...' : 'حفظ الاستيراد'}</button>
           </>
         )}
       </section>
