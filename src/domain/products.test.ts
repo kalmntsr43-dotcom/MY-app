@@ -16,7 +16,7 @@ describe('إدارة المنتجات', () => {
       category: 'إلكترونيات',
       quantity: 10,
       unit: 'piece',
-      conversionFactor: 1,
+      unitsPerCarton: 1,
       stockValue: 5000,
       lastKnownCost: 500,
       retailPrice: 700,
