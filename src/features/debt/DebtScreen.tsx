@@ -4,6 +4,16 @@ import { createPayment } from '../../domain/operations'
 import { parseIntegerAmount } from '../../domain/money'
 import type { Customer, Debt, Store, Supplier } from '../../domain/types'
 
+function escapeHtml(value: string): string {
+  return value.replace(/[&<>"']/g, (character) => ({
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;',
+    "'": '&#39;',
+  })[character] ?? character)
+}
+
 interface Props { store: Store }
 
 export function DebtScreen({ store }: Props) {
@@ -93,11 +103,11 @@ export function DebtScreen({ store }: Props) {
       return
     }
     const rows = selectedDebts.map((debt) => (
-      `<tr><td>${debt.dateKey}</td><td>${debt.originalAmount}</td><td>${debt.remainingAmount}</td><td>${debt.settled ? 'مسدد' : 'مفتوح'}</td></tr>`
+      `<tr><td>${escapeHtml(debt.dateKey)}</td><td>${debt.originalAmount}</td><td>${debt.remainingAmount}</td><td>${debt.settled ? 'مسدد' : 'مفتوح'}</td></tr>`
     )).join('')
     win.document.write(`
       <html dir="rtl"><head><title>كشف حساب</title></head><body>
-      <h2>${store.name}</h2><h3>كشف حساب ${selectedParty.name}</h3>
+      <h2>${escapeHtml(store.name)}</h2><h3>كشف حساب ${escapeHtml(selectedParty.name)}</h3>
       <table border="1" cellpadding="8"><thead><tr><th>التاريخ</th><th>الأصل</th><th>المتبقي</th><th>الحالة</th></tr></thead><tbody>${rows}</tbody></table>
       <h3>الرصيد الحالي: ${selectedParty.balance} ريال</h3>
       <button onclick="print();close()">طباعة</button>
