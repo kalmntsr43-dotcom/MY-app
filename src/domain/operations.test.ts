@@ -213,6 +213,7 @@ describe('معاملات المرحلة 2A', () => {
       quantity: 24,
       enteredQuantity: 2,
       enteredUnit: 'carton',
+      conversionFactorSnapshot: 12,
       lineTotal: 2000,
     })
     const sale = await createSale({
@@ -226,6 +227,7 @@ describe('معاملات المرحلة 2A', () => {
       quantity: 12,
       enteredQuantity: 1,
       enteredUnit: 'carton',
+      conversionFactorSnapshot: 12,
       lineTotal: 1500,
       cost: 1000,
     })
