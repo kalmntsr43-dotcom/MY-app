@@ -2,6 +2,8 @@ import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { db } from '../data/db'
 import {
+  cancelPurchase,
+  cancelSale,
   createPurchase,
   createPurchaseReturn,
   createSale,
@@ -140,4 +142,70 @@ describe('تطابق سجل الحركات مع الأرصدة', () => {
       expect.arrayContaining(['opening', 'purchase', 'purchase_return', 'sale', 'sale_return']),
     )
   })
+
+  it('يسجل قيوداً عكسية عند إلغاء فاتورة البيع والشراء', async () => {
+    const store = await seedStore()
+    const product = await saveProduct(store.id, {
+      name: 'دفتر',
+      quantity: 10,
+      unit: 'piece',
+      unitsPerCarton: 1,
+      stockValue: 0,
+      lastKnownCost: 100,
+      retailPrice: 150,
+      wholesalePrice: 130,
+      reorderLevel: 1,
+      archived: false,
+    })
+    await openCash({
+      storeId: store.id,
+      openingBalance: 5_000,
+      dateKey,
+      idempotencyKey: 'cancel-ledger-opening',
+    })
+    const purchase = await createPurchase({
+      storeId: store.id,
+      lines: [{ productId: product.id, quantity: 2, unitCost: 100, lineTotal: 200 }],
+      cashPaid: 200,
+      creditPaid: 0,
+      dateKey,
+      idempotencyKey: 'cancel-ledger-purchase',
+    })
+    const sale = await createSale({
+      storeId: store.id,
+      lines: [{ productId: product.id, quantity: 1, unitPrice: 150 }],
+      cashPaid: 150,
+      creditPaid: 0,
+      dateKey,
+      idempotencyKey: 'cancel-ledger-sale',
+    })
+
+    await cancelSale(store.id, sale.id, 'cancel-ledger-sale-reversal', 'اختبار القيد العكسي', dateKey)
+    await cancelPurchase(store.id, purchase.id, 'cancel-ledger-purchase-reversal', 'اختبار القيد العكسي', dateKey)
+
+    const finalProduct = await db.products.get(product.id)
+    const stockMovements = await db.stockMovements
+      .where('storeId').equals(store.id)
+      .filter((movement) => movement.productId === product.id)
+      .toArray()
+    const cashMovements = await db.cashMovements.where('storeId').equals(store.id).toArray()
+    const cashAccount = await db.cashAccounts.where('storeId').equals(store.id).first()
+    const ledgerStock = stockMovements.reduce((sum, movement) => sum + movement.quantityChange, 0)
+    const ledgerStockValue = stockMovements.reduce((sum, movement) => sum + movement.costImpact, 0)
+    const ledgerCash = cashMovements.reduce(
+      (sum, movement) => sum + (movement.direction === 'in' ? movement.amount : -movement.amount),
+      0,
+    )
+
+    expect(finalProduct?.quantity).toBe(10)
+    expect(ledgerStock).toBe(finalProduct?.quantity)
+    expect(finalProduct?.stockValue).toBe(1_000)
+    expect(ledgerStockValue).toBe(finalProduct?.stockValue)
+    expect(cashAccount?.balance).toBe(5_000)
+    expect(ledgerCash).toBe(cashAccount?.balance)
+    expect(stockMovements.map((movement) => movement.type)).toEqual(
+      expect.arrayContaining(['sale_cancel', 'purchase_cancel']),
+    )
+  })
+
 })
