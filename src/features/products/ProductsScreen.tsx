@@ -41,6 +41,7 @@ export function ProductsScreen({ store }: Props) {
   const [search, setSearch] = useState('')
   const [showArchived, setShowArchived] = useState(false)
   const [editing, setEditing] = useState<Product | null>(null)
+  const [formOpen, setFormOpen] = useState(false)
   const [draft, setDraft] = useState(defaultDraft)
   const [error, setError] = useState('')
   const [csvPreview, setCsvPreview] = useState<CsvPreviewRow[]>([])
@@ -67,12 +68,14 @@ export function ProductsScreen({ store }: Props) {
 
   function openNew() {
     setEditing(null)
+    setFormOpen(true)
     setDraft(defaultDraft)
     setError('')
   }
 
   function openEdit(product: Product) {
     setEditing(product)
+    setFormOpen(true)
     setDraft({
       name: product.name,
       barcode: product.barcode ?? '',
@@ -104,6 +107,7 @@ export function ProductsScreen({ store }: Props) {
       return
     }
     setEditing(null)
+    setFormOpen(true)
     setDraft({ ...defaultDraft, barcode, unitBarcode: barcode })
     setError('باركود جديد؛ أكمل بيانات المنتج')
   }, [products])
@@ -136,6 +140,7 @@ export function ProductsScreen({ store }: Props) {
         warranty: draft.warranty || undefined,
       }, editing?.id)
       setEditing(null)
+      setFormOpen(false)
       setDraft(defaultDraft)
       await reload()
     } catch (caught) {
@@ -188,9 +193,17 @@ export function ProductsScreen({ store }: Props) {
         </label>
       </div>
 
-      {editing !== null || draft.name ? (
+      {formOpen ? (
         <section className="mt-5 rounded-3xl border border-amber-200/70 bg-white p-5 dark:border-emerald-800 dark:bg-emerald-950">
-          <h2 className="mb-4 font-bold">{editing ? 'تعديل المنتج' : 'منتج جديد'}</h2>
+          <div className="mb-4 flex items-center justify-between gap-3">
+            <h2 className="font-bold">{editing ? 'تعديل المنتج' : 'منتج جديد'}</h2>
+            <button type="button" className="min-h-10 rounded-lg px-3 text-sm font-bold text-slate-500 hover:bg-slate-100" onClick={() => {
+              setFormOpen(false)
+              setEditing(null)
+              setDraft(defaultDraft)
+              setError('')
+            }}>إغلاق</button>
+          </div>
           {editing && <p className="mb-3 rounded-xl bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-100">تعديل بيانات الصنف لا يغيّر رصيد المخزون أو وحدة التخزين. استخدم فاتورة شراء أو تسوية الجرد لتعديل الكمية.</p>}
           <div className="grid gap-3 sm:grid-cols-2">
             <input className="min-h-12 rounded-xl border px-3 dark:border-emerald-700 dark:bg-emerald-900" placeholder="اسم المنتج" value={draft.name} onChange={(event) => setDraft({ ...draft, name: event.target.value })} />
