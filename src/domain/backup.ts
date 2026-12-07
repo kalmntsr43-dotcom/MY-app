@@ -35,9 +35,14 @@ const tableNames = [
 
 export async function createBackup(): Promise<BackupPayload> {
   const tables: Record<string, unknown[]> = {}
-  for (const name of tableNames) {
-    tables[name] = await (db as unknown as Record<string, { toArray: () => Promise<unknown[]> }>)[name].toArray()
-  }
+  const databaseTables = tableNames.map((name) =>
+    (db as unknown as Record<string, unknown>)[name],
+  )
+  await db.transaction('r', databaseTables as never, async () => {
+    for (const name of tableNames) {
+      tables[name] = await (db as unknown as Record<string, { toArray: () => Promise<unknown[]> }>)[name].toArray()
+    }
+  })
   return {
     app: 'daftar-al-mahall',
     schemaVersion: SCHEMA_VERSION,
@@ -76,6 +81,15 @@ export function validateBackup(value: unknown): { valid: boolean; message: strin
   }
   // Validate foreign keys and store ownership before the import transaction can clear live data.
   const rows = record.tables as unknown as Record<string, Array<Record<string, unknown>>>
+  const storeIds = new Set(rows.stores.map((store) => store.id))
+  if (rows.stores.some((store) => store.storeId !== store.id)) {
+    return { valid: false, message: 'معرّف أحد المحلات غير متطابق؛ تعذر التحقق من ملكية البيانات' }
+  }
+  for (const name of tableNames) {
+    if (rows[name].some((item) => !storeIds.has(item.storeId as string))) {
+      return { valid: false, message: `يحتوي جدول ${name} على بيانات تابعة لمحل غير موجود في النسخة` }
+    }
+  }
   const byId = (table: string, id: unknown) =>
     typeof id === 'string' ? rows[table].find((item) => item.id === id) : undefined
   const sameStoreReference = (table: string, id: unknown, storeId: unknown) => {
@@ -144,6 +158,81 @@ export function validateBackup(value: unknown): { valid: boolean; message: strin
     if (!Array.isArray(cart.lines) || cart.lines.some((line) =>
       !line || typeof line !== 'object' || !sameStoreReference('products', (line as Record<string, unknown>).productId, cart.storeId)
     )) return invalidReference('تحتوي النسخة على سلة معلقة مرتبطة بصنف غير موجود')
+  }
+
+  const operationTargets: Record<string, string> = {
+    opening: 'cashAccounts',
+    sale: 'sales',
+    purchase: 'purchases',
+    customer_payment: 'payments',
+    supplier_payment: 'payments',
+    expense: 'expenses',
+    withdrawal: 'cashMovements',
+    sale_return: 'saleReturns',
+    purchase_return: 'purchaseReturns',
+    damage: 'damages',
+    stock_count: 'stockCounts',
+    sale_cancel: 'sales',
+    purchase_cancel: 'purchases',
+  }
+  for (const operation of rows.operations) {
+    const target = operationTargets[String(operation.operation)]
+    if (!target || !sameStoreReference(target, operation.referenceId, operation.storeId)) {
+      return invalidReference('يحتوي سجل العمليات على مرجع غير موجود أو تابع لمحل آخر')
+    }
+  }
+
+  const cashTargets: Record<string, string> = {
+    opening: 'cashAccounts',
+    sale: 'sales',
+    purchase: 'purchases',
+    customer_payment: 'payments',
+    supplier_payment: 'payments',
+    expense: 'expenses',
+    withdrawal: 'cashAccounts',
+    sale_return: 'saleReturns',
+    purchase_return: 'purchaseReturns',
+    sale_cancel: 'sales',
+    purchase_cancel: 'purchases',
+  }
+  for (const movement of rows.cashMovements) {
+    const target = cashTargets[String(movement.type)]
+    if (!target || !sameStoreReference(target, movement.referenceId, movement.storeId)) {
+      return invalidReference('تحتوي حركة الصندوق على مرجع غير موجود أو تابع لمحل آخر')
+    }
+  }
+
+  const stockTargets: Record<string, string> = {
+    opening: 'products',
+    purchase: 'purchases',
+    sale: 'sales',
+    sale_return: 'saleReturns',
+    purchase_return: 'purchaseReturns',
+    damage: 'damages',
+    count: 'stockCounts',
+    sale_cancel: 'sales',
+    purchase_cancel: 'purchases',
+  }
+  for (const movement of rows.stockMovements) {
+    const target = stockTargets[String(movement.type)]
+    if (!target || !sameStoreReference(target, movement.referenceId, movement.storeId)) {
+      return invalidReference('تحتوي حركة المخزون على مرجع غير موجود أو تابع لمحل آخر')
+    }
+  }
+
+  const auditTargets: Record<string, string> = {
+    sale_cancel: 'sales',
+    purchase_cancel: 'purchases',
+    sale_return: 'saleReturns',
+    purchase_return: 'purchaseReturns',
+    damage: 'damages',
+    stock_count: 'stockCounts',
+  }
+  for (const audit of rows.audits) {
+    const target = auditTargets[String(audit.action)]
+    if (!target || !sameStoreReference(target, audit.referenceId, audit.storeId)) {
+      return invalidReference('يحتوي سجل التدقيق على مرجع غير موجود أو تابع لمحل آخر')
+    }
   }
 
   return { valid: true, message: 'النسخة صالحة للاستيراد', payload: record as BackupPayload }
