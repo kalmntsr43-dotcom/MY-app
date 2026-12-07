@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatMoney, parseIntegerAmount, proportionalAllocation } from './money'
+import { formatMoney, parseIntegerAmount, proportionalAllocation, subtractSafeIntegers, sumSafeIntegers } from './money'
 
 describe('مبالغ الريال اليمني', () => {
   it('يقبل الأعداد الصحيحة الآمنة فقط', () => {
@@ -13,6 +13,14 @@ describe('مبالغ الريال اليمني', () => {
     expect(formatMoney(1234567)).toBe('1,234,567 ر.ي')
     expect(formatMoney(0)).toBe('0 ر.ي')
     expect(formatMoney(1.5)).toBe('— ر.ي')
+  })
+
+  it('يجمع ويطرح الأعداد المالية بدقة دون تجاوز حدود الأعداد الآمنة', () => {
+    expect(sumSafeIntegers([Number.MAX_SAFE_INTEGER - 1, 1])).toBe(Number.MAX_SAFE_INTEGER)
+    expect(subtractSafeIntegers(100, 150)).toBe(-50)
+    expect(() => sumSafeIntegers([Number.MAX_SAFE_INTEGER, 1])).toThrow('إجمالي المبالغ يتجاوز الحد الحسابي الآمن')
+    expect(() => sumSafeIntegers([Number.NaN])).toThrow('توجد قيمة حسابية غير صحيحة')
+    expect(() => subtractSafeIntegers(Number.MAX_SAFE_INTEGER, -1)).toThrow('نتيجة الحساب تتجاوز الحد الحسابي الآمن')
   })
 
   it('يوزع الخصم دون فقد أو زيادة في المبلغ', () => {
