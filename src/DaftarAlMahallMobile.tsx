@@ -5052,7 +5052,7 @@ export function DaftarAlMahallMobile() {
                     step={1}
                     value={expAmount || ""}
                     onChange={(e) =>
-                      setExpAmount(Math.round(Number(e.target.value) || 0))
+                      setExpAmount(Number(e.target.value) || 0)
                     }
                     placeholder="المبلغ"
                     className="rounded-xl border border-[#c7d6cd] bg-[#fafcfb] px-3 py-2 font-bold"
@@ -5359,12 +5359,7 @@ export function DaftarAlMahallMobile() {
                           step={1}
                           value={supTakenAmount || ""}
                           onChange={(e) =>
-                            setSupTakenAmount(
-                              Math.max(
-                                0,
-                                Math.round(Number(e.target.value) || 0)
-                              )
-                            )
+                            setSupTakenAmount(Number(e.target.value) || 0)
                           }
                           placeholder="مثال: 150000"
                           className="w-full rounded-xl border border-[#c7d6cd] bg-[#fafcfb] px-3 py-2 font-bold"
@@ -5381,12 +5376,7 @@ export function DaftarAlMahallMobile() {
                           step={1}
                           value={supPaidAmount || ""}
                           onChange={(e) =>
-                            setSupPaidAmount(
-                              Math.max(
-                                0,
-                                Math.round(Number(e.target.value) || 0)
-                              )
-                            )
+                            setSupPaidAmount(Number(e.target.value) || 0)
                           }
                           placeholder="0 إذا كامل الفاتورة دين"
                           className="w-full rounded-xl border border-[#c7d6cd] bg-[#fafcfb] px-3 py-2 font-bold"
@@ -5519,12 +5509,7 @@ export function DaftarAlMahallMobile() {
                                       value={supplierExtraTakenAmount || ""}
                                       onChange={(e) =>
                                         setSupplierExtraTakenAmount(
-                                          Math.max(
-                                            0,
-                                            Math.round(
-                                              Number(e.target.value) || 0
-                                            )
-                                          )
+                                          Number(e.target.value) || 0
                                         )
                                       }
                                       className="w-full rounded-lg border border-[#c7d6cd] bg-white px-2.5 py-1.5 font-bold"
@@ -5543,12 +5528,7 @@ export function DaftarAlMahallMobile() {
                                       value={supplierExtraPayAmount || ""}
                                       onChange={(e) =>
                                         setSupplierExtraPayAmount(
-                                          Math.max(
-                                            0,
-                                            Math.round(
-                                              Number(e.target.value) || 0
-                                            )
-                                          )
+                                          Number(e.target.value) || 0
                                         )
                                       }
                                       className="w-full rounded-lg border border-[#c7d6cd] bg-white px-2.5 py-1.5 font-bold"
