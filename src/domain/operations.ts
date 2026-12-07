@@ -107,8 +107,16 @@ export async function openCash(input: OpeningInput): Promise<CashAccount> {
       .equals([input.storeId, input.idempotencyKey])
       .first()
     if (existingOperation) {
-      const account = await db.cashAccounts.where('storeId').equals(input.storeId).first()
-      if (!account) throw new Error('تعذر استعادة رصيد الصندوق')
+      if (existingOperation.operation !== 'opening') throw new Error('مفتاح العملية مستخدم لنوع عملية مختلف')
+      const account = await db.cashAccounts.get(existingOperation.referenceId)
+      const movement = await db.cashMovements
+        .where('referenceId').equals(existingOperation.referenceId)
+        .filter((item) => item.type === 'opening')
+        .first()
+      if (!account || !movement) throw new Error('تعذر استعادة الرصيد الافتتاحي')
+      if (movement.amount !== input.openingBalance || movement.dateKey !== dateKey) {
+        throw new Error('مفتاح الرصيد الافتتاحي مستخدم لطلب مختلف؛ أنشئ مفتاحاً جديداً')
+      }
       return account
     }
     const priorCashMovement = await db.cashMovements.where('storeId').equals(input.storeId).first()
@@ -596,9 +604,13 @@ export async function createPayment(input: PaymentInput): Promise<Payment> {
     if (existingOperation) {
       const existingPayment = await db.payments.get(existingOperation.referenceId)
       if (!existingPayment) throw new Error('تعذر استعادة سجل التسديد')
-      if (existingPayment.partyType !== input.partyType ||
+      if (existingOperation.operation !== (input.partyType === 'customer' ? 'customer_payment' : 'supplier_payment') ||
+          existingPayment.partyType !== input.partyType ||
           existingPayment.partyId !== input.partyId ||
-          existingPayment.amount !== input.amount) {
+          existingPayment.amount !== input.amount ||
+          existingPayment.dateKey !== (input.dateKey ?? adenDateKey()) ||
+          (existingPayment.channel ?? '') !== (input.channel ?? '') ||
+          (existingPayment.note ?? '') !== (input.note ?? '')) {
         throw new Error('مفتاح التسديد مستخدم لعملية مختلفة')
       }
       return existingPayment
