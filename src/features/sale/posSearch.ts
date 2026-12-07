@@ -20,7 +20,7 @@ export function filterPosProducts<T extends PosSearchableProduct>(
 
 export function createInvoiceId(
   timestamp = Date.now(),
-  uniquePart = crypto.randomUUID(),
+  uniquePart: string = crypto.randomUUID(),
 ): string {
   return `INV-${timestamp}-${uniquePart.slice(0, 8).toUpperCase()}`
 }
