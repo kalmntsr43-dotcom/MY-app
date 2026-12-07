@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { parseIntegerAmount, proportionalAllocation } from './money'
+import { formatMoney, parseIntegerAmount, proportionalAllocation } from './money'
 
 describe('مبالغ الريال اليمني', () => {
   it('يقبل الأعداد الصحيحة الآمنة فقط', () => {
@@ -7,6 +7,12 @@ describe('مبالغ الريال اليمني', () => {
     expect(parseIntegerAmount('۱۲۳')).toBe(123)
     expect(() => parseIntegerAmount('12.5')).toThrow()
     expect(() => parseIntegerAmount('9007199254740992')).toThrow()
+  })
+
+  it('يعرض الريال اليمني بصيغة موحدة دون كسور', () => {
+    expect(formatMoney(1234567)).toBe('1,234,567 ر.ي')
+    expect(formatMoney(0)).toBe('0 ر.ي')
+    expect(formatMoney(1.5)).toBe('— ر.ي')
   })
 
   it('يوزع الخصم دون فقد أو زيادة في المبلغ', () => {
