@@ -2,9 +2,29 @@ import { useEffect, useState } from 'react'
 import { db } from '../../data/db'
 import { recordDamage } from '../../domain/operations'
 import { getStockMovements, recordStockCount } from '../../domain/inventory'
+import { parseIntegerAmount } from '../../domain/money'
 import type { Product, StockMovement, Store } from '../../domain/types'
 
 interface Props { store: Store }
+
+function unitLabel(unit: Product['unit']): string {
+  return unit === 'gram' ? 'جرام' : 'حبة'
+}
+
+function movementLabel(type: StockMovement['type']): string {
+  const labels: Record<StockMovement['type'], string> = {
+    opening: 'رصيد افتتاحي',
+    purchase: 'شراء',
+    sale: 'بيع',
+    sale_return: 'مرتجع بيع',
+    purchase_return: 'مرتجع شراء',
+    damage: 'تالف',
+    count: 'تسوية جرد',
+    sale_cancel: 'إلغاء بيع',
+    purchase_cancel: 'إلغاء شراء',
+  }
+  return labels[type]
+}
 
 export function InventoryScreen({ store }: Props) {
   const [products, setProducts] = useState<Product[]>([])
@@ -29,7 +49,7 @@ export function InventoryScreen({ store }: Props) {
     setSuccess('')
     try {
       if (!productId) throw new Error('يرجى اختيار الصنف')
-      const count = await recordStockCount(store.id, productId, Number(actualQuantity))
+      const count = await recordStockCount(store.id, productId, parseIntegerAmount(actualQuantity))
       setSuccess(`فرق الجرد: ${count.difference}`)
       await reload()
     } catch (caught) {
@@ -45,7 +65,7 @@ export function InventoryScreen({ store }: Props) {
       await recordDamage({
         storeId: store.id,
         productId,
-        quantity: Number(damageQuantity),
+        quantity: parseIntegerAmount(damageQuantity),
         note: damageNote,
         idempotencyKey: crypto.randomUUID(),
       })
@@ -64,7 +84,7 @@ export function InventoryScreen({ store }: Props) {
         {products.map((product) => (
           <article key={product.id} className={`rounded-2xl border p-4 ${product.quantity <= product.reorderLevel ? 'border-amber-400 bg-amber-50' : 'border-slate-200 bg-white dark:border-emerald-800 dark:bg-emerald-950'}`}>
             <h2 className="font-bold">{product.name}</h2>
-            <p className="mt-2 text-lg">{product.quantity} {product.unit}</p>
+            <p className="mt-2 text-lg">{product.quantity.toLocaleString('en-US')} {unitLabel(product.unit)}</p>
             {product.quantity <= product.reorderLevel && <p className="mt-1 text-sm font-bold text-amber-700">تنبيه نقص المخزون</p>}
           </article>
         ))}
@@ -105,8 +125,8 @@ export function InventoryScreen({ store }: Props) {
         ) : movements.map((movement) => (
           <article key={movement.id} className="mb-2 rounded-xl border p-3">
             <div className="flex justify-between gap-3">
-              <span>{movement.type}</span>
-              <span>{movement.quantityChange > 0 ? '+' : ''}{movement.quantityChange}</span>
+              <span>{movementLabel(movement.type)}</span>
+              <span>{movement.quantityChange > 0 ? '+' : ''}{movement.quantityChange.toLocaleString('en-US')} {products.find((product) => product.id === movement.productId) ? unitLabel(products.find((product) => product.id === movement.productId)!.unit) : ''}</span>
             </div>
             {movement.note && <p className="mt-1 text-sm text-slate-500">{movement.note}</p>}
           </article>
