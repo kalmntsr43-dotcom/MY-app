@@ -1,4 +1,5 @@
 import { db } from '../data/db'
+import { ensureCloudStore } from '../data/cloudStore'
 import { adenDateKey } from './ledger'
 import { arabicDigitsToEnglish, parseIntegerAmount } from './money'
 import type {
@@ -59,6 +60,12 @@ export async function completeFirstRun(input: SetupInput): Promise<Store> {
   const openingCash = normalizeInteger(input.openingCash)
   if (openingCash < 0) throw new Error('رصيد الصندوق الافتتاحي لا يمكن أن يكون سالباً')
 
+  const cloudStore = await ensureCloudStore({
+    name: storeName,
+    activity: input.activity,
+    preventNegativeStock: input.preventNegativeStock ?? true,
+  })
+
   return db.transaction(
     'rw',
     [
@@ -83,7 +90,7 @@ export async function completeFirstRun(input: SetupInput): Promise<Store> {
       }
 
       const dateKey = input.dateKey ?? adenDateKey()
-      const storeId = uuid()
+      const storeId = cloudStore.id
       const timestamp = now()
       const store: Store = {
         id: storeId,
@@ -91,6 +98,7 @@ export async function completeFirstRun(input: SetupInput): Promise<Store> {
         name: storeName,
         activity: input.activity,
         role: 'owner',
+        ownerUserId: cloudStore.ownerUserId,
         preventNegativeStock: input.preventNegativeStock ?? true,
         onboardingCompleted: true,
         createdAt: timestamp,
