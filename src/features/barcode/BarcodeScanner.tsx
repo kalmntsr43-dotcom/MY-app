@@ -1,6 +1,4 @@
 import { useEffect, useRef, useState } from 'react'
-import { NotFoundException } from '@zxing/library'
-import { BrowserMultiFormatReader as BrowserReader } from '@zxing/browser'
 import { shouldAcceptCameraBarcode, type CameraBarcodeGate } from '../sale/posSearch'
 
 interface Props {
@@ -36,54 +34,63 @@ export function BarcodeScanner({ onResult, onError, label = 'مسح بالكام
     }
 
     let active = true
-    const reader = new BrowserReader()
     const video = videoRef.current
     if (!video) return
 
     gateRef.current = { lastCode: '', emptyFrames: 0 }
     setMessage('وجّه الكاميرا نحو الباركود؛ ستبقى مفتوحة لمسح المنتجات بالتتابع.')
 
-    void reader
-      .decodeFromConstraints(
-        { video: { facingMode: { ideal: 'environment' } } },
-        video,
-        (result, error) => {
-          if (!active) return
-          if (result) {
-            const value = result.getText().trim()
-            const decision = shouldAcceptCameraBarcode(value, gateRef.current)
-            gateRef.current = decision.next
-            if (decision.accepted && value) onResultRef.current(value)
-            return
-          }
+    const startCamera = async () => {
+      try {
+        // Keep the large camera decoder out of the initial POS bundle.
+        const [{ BrowserMultiFormatReader: BrowserReader }, { NotFoundException }] = await Promise.all([
+          import('@zxing/browser'),
+          import('@zxing/library'),
+        ])
+        if (!active) return
 
-          if (error instanceof NotFoundException) {
-            const decision = shouldAcceptCameraBarcode(null, gateRef.current)
-            gateRef.current = decision.next
-            return
-          }
+        const reader = new BrowserReader()
+        const controls = await reader.decodeFromConstraints(
+          { video: { facingMode: { ideal: 'environment' } } },
+          video,
+          (result, error) => {
+            if (!active) return
+            if (result) {
+              const value = result.getText().trim()
+              const decision = shouldAcceptCameraBarcode(value, gateRef.current)
+              gateRef.current = decision.next
+              if (decision.accepted && value) onResultRef.current(value)
+              return
+            }
 
-          if (error) {
-            const text = error instanceof DOMException && error.name === 'NotAllowedError'
-              ? 'تم رفض إذن الكاميرا'
-              : 'تعذر قراءة الصورة من الكاميرا'
-            setMessage(text)
-            onErrorRef.current?.(text)
-          }
-        },
-      )
-      .then((controls) => {
+            if (error instanceof NotFoundException) {
+              const decision = shouldAcceptCameraBarcode(null, gateRef.current)
+              gateRef.current = decision.next
+              return
+            }
+
+            if (error) {
+              const text = error instanceof DOMException && error.name === 'NotAllowedError'
+                ? 'تم رفض إذن الكاميرا'
+                : 'تعذر قراءة الصورة من الكاميرا'
+              setMessage(text)
+              onErrorRef.current?.(text)
+            }
+          },
+        )
         if (active) controlsRef.current = controls
         else controls.stop()
-      })
-      .catch((caught: unknown) => {
+      } catch (caught) {
         if (!active) return
         const text = caught instanceof DOMException && caught.name === 'NotAllowedError'
           ? 'تم رفض إذن الكاميرا'
           : 'تعذر تشغيل الكاميرا'
         setMessage(text)
         onErrorRef.current?.(text)
-      })
+      }
+    }
+
+    void startCamera()
 
     return () => {
       active = false
