@@ -2687,7 +2687,7 @@ export function DaftarAlMahallMobile() {
                     دفتر المحل
                   </h1>
                   <p className="text-xs text-[#d5e5dc] mt-0.5">
-                    إدارة حسابات التجار والمحلات (ريال يمني وسعودي)
+                    إدارة حسابات التجار والمحلات بالريال اليمني
                   </p>
                 </div>
               </div>
@@ -4863,7 +4863,7 @@ export function DaftarAlMahallMobile() {
                             </div>
                           </div>
                           <span className="font-extrabold text-[#143d29]">
-                            {formatMoney(inv.total, inv.currency)}
+                            {yer(inv.total)}
                           </span>
                         </button>
                       ))}
@@ -5008,8 +5008,7 @@ export function DaftarAlMahallMobile() {
                     <p className="text-xs text-[#dcebe3]">
                       {session.governorate}
                       {session.district ? ` — ${session.district}` : ""} •{" "}
-                      {session.activity} • سعر الصرف المعتمد:{" "}
-                      {sarToYerRate.toLocaleString("en-US")} ر.ي / ر.س
+                      {session.activity} • العملة المعتمدة: الريال اليمني (ر.ي)
                     </p>
                   </div>
 
@@ -5062,7 +5061,7 @@ export function DaftarAlMahallMobile() {
                       التقارير المالية والأرباح والتكاليف والأرصدة محمية برمز المالك
                     </p>
                     <p className="text-xs text-[#5c7367] max-w-md mx-auto">
-                      يمكنك الانتقال إلى وضع المالك لإظهار كشف السيولة، صافي الربح، ديون العملاء والموردين، والتحويلات الداخلية.
+                      يمكنك الانتقال إلى وضع المالك لإظهار كشف السيولة، صافي الربح، وديون العملاء والموردين.
                     </p>
                     <button
                       type="button"
@@ -5166,188 +5165,36 @@ export function DaftarAlMahallMobile() {
                       </div>
                     </div>
 
-                    {/* كشف السيولة التفصيلي لكل عملة */}
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
-                      <div className="rounded-2xl border border-[#d6e3db] bg-[#f9fcfa] p-4 space-y-3">
-                        <div className="flex items-center justify-between border-b border-[#e3ece7] pb-2">
-                          <div className="flex items-center gap-2">
-                            <span className="w-8 h-8 rounded-xl bg-[#143d29] text-[#fef08a] flex items-center justify-center font-extrabold">
-                              ر.ي
-                            </span>
-                            <div>
-                              <div className="font-extrabold text-sm text-[#143d29]">
-                                السيولة الفعلية — الريال اليمني
-                              </div>
-                              <div className="text-[11px] text-[#5c7367]">
-                                الصندوق والمحافظ بالعملة اليمنية
-                              </div>
-                            </div>
-                          </div>
-                          <div className="text-base font-black text-[#143d29]">
-                            {yer(financialTotals.yerVault)}
+                    {/* كشف السيولة بالريال اليمني */}
+                    <div className="rounded-2xl border border-[#d6e3db] bg-[#f9fcfa] p-4 space-y-3 text-xs">
+                      <div className="flex items-center justify-between border-b border-[#e3ece7] pb-2">
+                        <div className="flex items-center gap-2">
+                          <span className="w-8 h-8 rounded-xl bg-[#143d29] text-[#fef08a] flex items-center justify-center font-extrabold">ر.ي</span>
+                          <div>
+                            <div className="font-extrabold text-sm text-[#143d29]">السيولة التقديرية — الريال اليمني</div>
+                            <div className="text-[11px] text-[#5c7367]">الصندوق والمحافظ بالريال اليمني</div>
                           </div>
                         </div>
-
-                        <div className="grid grid-cols-2 gap-2">
-                          <div className="bg-white rounded-xl p-2.5 border border-[#e3ece7]">
-                            <span className="text-[#5c7367] block">
-                              مبيعات محصلة
-                            </span>
-                            <strong className="text-[#1b6b43]">
-                              +{yer(financialTotals.yerSalesFromInvoices)}
-                            </strong>
-                          </div>
-                          <div className="bg-white rounded-xl p-2.5 border border-[#e3ece7]">
-                            <span className="text-[#5c7367] block">
-                              تحصيلات ديون
-                            </span>
-                            <strong className="text-[#1b6b43]">
-                              +{yer(debtCollectionsYer)}
-                            </strong>
-                          </div>
-                          <div className="bg-white rounded-xl p-2.5 border border-[#e3ece7]">
-                            <span className="text-[#5c7367] block">
-                              مصاريف وسحب
-                            </span>
-                            <strong className="text-red-700">
-                              -{yer(financialTotals.yerExpenses)}
-                            </strong>
-                          </div>
-                          <div className="bg-white rounded-xl p-2.5 border border-[#e3ece7]">
-                            <span className="text-[#5c7367] block">
-                              صافي التحويل الداخلي
-                            </span>
-                            <strong className="text-[#143d29]">
-                              {financialTotals.transferNetYer >= 0 ? "+" : ""}
-                              {yer(financialTotals.transferNetYer)}
-                            </strong>
-                          </div>
-                        </div>
+                        <div className="text-base font-black text-[#143d29]">{yer(financialTotals.yerVault)}</div>
                       </div>
-
-                      <div className="rounded-2xl border border-[#e5c982] bg-[#fdfaf2] p-4 space-y-3">
-                        <div className="flex items-center justify-between border-b border-[#f0dfb0] pb-2">
-                          <div className="flex items-center gap-2">
-                            <span className="w-8 h-8 rounded-xl bg-[#7a540e] text-[#fef08a] flex items-center justify-center font-extrabold">
-                              ر.س
-                            </span>
-                            <div>
-                              <div className="font-extrabold text-sm text-[#7a540e]">
-                                السيولة الفعلية — الريال السعودي
-                              </div>
-                              <div className="text-[11px] text-[#7a540e]/80">
-                                الصندوق والمحافظ بالعملة السعودية
-                              </div>
-                            </div>
-                          </div>
-                          <div className="text-base font-black text-[#7a540e]">
-                            {formatMoney(financialTotals.sarVault, "SAR")}
-                          </div>
-                        </div>
-
-                        <div className="grid grid-cols-2 gap-2">
-                          <div className="bg-white rounded-xl p-2.5 border border-[#efe0b5]">
-                            <span className="text-[#7a540e]/80 block">
-                              مبيعات محصلة
-                            </span>
-                            <strong className="text-[#1b6b43]">
-                              +
-                              {formatMoney(
-                                financialTotals.sarSalesFromInvoices,
-                                "SAR"
-                              )}
-                            </strong>
-                          </div>
-                          <div className="bg-white rounded-xl p-2.5 border border-[#efe0b5]">
-                            <span className="text-[#7a540e]/80 block">
-                              تحصيلات ديون
-                            </span>
-                            <strong className="text-[#1b6b43]">
-                              +{formatMoney(debtCollectionsSar, "SAR")}
-                            </strong>
-                          </div>
-                          <div className="bg-white rounded-xl p-2.5 border border-[#efe0b5]">
-                            <span className="text-[#7a540e]/80 block">
-                              مصاريف وسحب
-                            </span>
-                            <strong className="text-red-700">
-                              -{formatMoney(financialTotals.sarExpenses, "SAR")}
-                            </strong>
-                          </div>
-                          <div className="bg-white rounded-xl p-2.5 border border-[#efe0b5]">
-                            <span className="text-[#7a540e]/80 block">
-                              صافي التحويل الداخلي
-                            </span>
-                            <strong className="text-[#7a540e]">
-                              {financialTotals.transferNetSar >= 0 ? "+" : ""}
-                              {formatMoney(
-                                financialTotals.transferNetSar,
-                                "SAR"
-                              )}
-                            </strong>
-                          </div>
-                        </div>
+                      <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
+                        <div className="bg-white rounded-xl p-2.5 border border-[#e3ece7]"><span className="text-[#5c7367] block">مبيعات محصلة</span><strong className="text-[#1b6b43]">+{yer(financialTotals.yerSalesFromInvoices)}</strong></div>
+                        <div className="bg-white rounded-xl p-2.5 border border-[#e3ece7]"><span className="text-[#5c7367] block">تحصيلات ديون</span><strong className="text-[#1b6b43]">+{yer(debtCollectionsYer)}</strong></div>
+                        <div className="bg-white rounded-xl p-2.5 border border-[#e3ece7]"><span className="text-[#5c7367] block">مصاريف وسحب</span><strong className="text-red-700">-{yer(financialTotals.yerExpenses)}</strong></div>
+                        <div className="bg-white rounded-xl p-2.5 border border-[#e3ece7]"><span className="text-[#5c7367] block">مدفوع للموردين</span><strong className="text-red-700">-{yer(supplierSummary.paidYer)}</strong></div>
                       </div>
                     </div>
-
-                    {/* الذمم: لنا عند العملاء vs علينا للموردين */}
+                    {/* الذمم بالريال اليمني */}
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
                       <div className="rounded-2xl bg-[#fafcfb] border border-[#dce6e0] p-4 space-y-2.5">
-                        <div className="font-extrabold text-sm text-[#143d29] flex items-center justify-between">
-                          <span className="flex items-center gap-1.5">
-                            <Users className="w-4 h-4 text-[#1b6b43]" />
-                            <span>لنا عند العملاء (ديون مستحقة لنا)</span>
-                          </span>
-                          <span className="text-[11px] px-2 py-0.5 rounded-full bg-[#e9f3ed] text-[#143d29] font-bold">
-                            {customers.length} عميل
-                          </span>
-                        </div>
-                        <div className="grid grid-cols-2 gap-2 pt-1 font-extrabold">
-                          <div className="px-3 py-2 rounded-xl bg-white border border-[#dce6e0] text-[#143d29]">
-                            <span className="block text-[11px] text-[#5c7367] font-semibold">
-                              بالريال اليمني
-                            </span>
-                            {yer(financialTotals.totalReceivablesYer)}
-                          </div>
-                          <div className="px-3 py-2 rounded-xl bg-[#fdfaf0] border border-[#e5c982] text-[#7a540e]">
-                            <span className="block text-[11px] text-[#7a540e]/80 font-semibold">
-                              بالريال السعودي
-                            </span>
-                            {formatMoney(
-                              financialTotals.totalReceivablesSar,
-                              "SAR"
-                            )}
-                          </div>
-                        </div>
+                        <div className="font-extrabold text-sm text-[#143d29] flex items-center justify-between"><span className="flex items-center gap-1.5"><Users className="w-4 h-4 text-[#1b6b43]" /><span>ديون العملاء المستحقة لنا</span></span><span className="text-[11px] px-2 py-0.5 rounded-full bg-[#e9f3ed] text-[#143d29] font-bold">{customers.length} عميل</span></div>
+                        <div className="text-lg font-extrabold text-[#143d29]">{yer(financialTotals.totalReceivablesYer)}</div>
                       </div>
-
                       <div className="rounded-2xl bg-[#fdfaf0] border border-[#e5c982] p-4 space-y-2.5">
-                        <div className="font-extrabold text-sm text-[#7a540e] flex items-center justify-between">
-                          <span className="flex items-center gap-1.5">
-                            <Truck className="w-4 h-4 text-[#b7892b]" />
-                            <span>علينا للموردين (ديون مستحقة عليهم)</span>
-                          </span>
-                          <span className="text-[11px] px-2 py-0.5 rounded-full bg-[#faecc8] text-[#7a540e] font-bold">
-                            {supplierBills.length} سجل
-                          </span>
-                        </div>
-                        <div className="grid grid-cols-2 gap-2 pt-1 font-extrabold">
-                          <div className="px-3 py-2 rounded-xl bg-white border border-[#e5c982] text-[#143d29]">
-                            <span className="block text-[11px] text-[#5c7367] font-semibold">
-                              بالريال اليمني
-                            </span>
-                            {yer(supplierSummary.debtYer)}
-                          </div>
-                          <div className="px-3 py-2 rounded-xl bg-white border border-[#e5c982] text-[#7a540e]">
-                            <span className="block text-[11px] text-[#7a540e]/80 font-semibold">
-                              بالريال السعودي
-                            </span>
-                            {formatMoney(supplierSummary.debtSar, "SAR")}
-                          </div>
-                        </div>
+                        <div className="font-extrabold text-sm text-[#7a540e] flex items-center justify-between"><span className="flex items-center gap-1.5"><Truck className="w-4 h-4 text-[#b7892b]" /><span>ديون الموردين المستحقة علينا</span></span><span className="text-[11px] px-2 py-0.5 rounded-full bg-[#faecc8] text-[#7a540e] font-bold">{supplierBills.length} سجل</span></div>
+                        <div className="text-lg font-extrabold text-[#7a540e]">{yer(supplierSummary.debtYer)}</div>
                       </div>
                     </div>
-
                     {/* أفضل الأصناف مبيعاً وتنبيهات النواقص */}
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
                       <div className="rounded-2xl bg-[#fafcfb] border border-[#dce6e0] p-4 space-y-2.5">
@@ -5417,136 +5264,6 @@ export function DaftarAlMahallMobile() {
                       </div>
                     </div>
 
-                    {/* التحويل الداخلي بين العملتين */}
-                    <form
-                      onSubmit={handleExecuteInternalTransfer}
-                      className="rounded-2xl bg-[#fafcfb] border border-[#dce6e0] p-4 space-y-3 text-xs"
-                    >
-                      <div className="font-extrabold text-sm text-[#143d29] flex items-center gap-1.5">
-                        <ArrowLeftRight className="w-4 h-4 text-[#c99b3b]" />
-                        <span>تحويل داخلي بين الريال اليمني والسعودي</span>
-                      </div>
-
-                      <div className="grid grid-cols-1 sm:grid-cols-4 gap-2.5 items-end">
-                        <div>
-                          <label className="block font-bold text-[#274636] mb-1">
-                            اتجاه التحويل
-                          </label>
-                          <select
-                            value={transferDirection}
-                            onChange={(e) =>
-                              setTransferDirection(
-                                e.target.value as "SAR_TO_YER" | "YER_TO_SAR"
-                              )
-                            }
-                            className="w-full rounded-xl border border-[#c7d6cd] bg-white px-2.5 py-2 font-bold"
-                          >
-                            <option value="SAR_TO_YER">
-                              من سعودي (ر.س) إلى يمني (ر.ي)
-                            </option>
-                            <option value="YER_TO_SAR">
-                              من يمني (ر.ي) إلى سعودي (ر.س)
-                            </option>
-                          </select>
-                        </div>
-
-                        <div>
-                          <label className="block font-bold text-[#274636] mb-1">
-                            المبلغ المحوَّل (
-                            {transferDirection === "SAR_TO_YER"
-                              ? "ر.س"
-                              : "ر.ي"}
-                            )
-                          </label>
-                          <input
-                            type="number"
-                            min={1}
-                            step={1}
-                            value={transferSourceAmount || ""}
-                            onChange={(e) =>
-                              setTransferSourceAmount(
-                                Math.max(
-                                  0,
-                                  Math.round(Number(e.target.value) || 0)
-                                )
-                              )
-                            }
-                            className="w-full rounded-xl border border-[#c7d6cd] bg-white px-2.5 py-2 font-bold"
-                          />
-                        </div>
-
-                        <div>
-                          <label className="block font-bold text-[#274636] mb-1">
-                            سعر التحويل (ر.ي مقابل 1 ر.س)
-                          </label>
-                          <input
-                            type="number"
-                            min={1}
-                            step={1}
-                            value={transferRate || ""}
-                            onChange={(e) =>
-                              setTransferRate(
-                                Math.max(1, Number(e.target.value) || 1)
-                              )
-                            }
-                            className="w-full rounded-xl border border-[#c7d6cd] bg-white px-2.5 py-2 font-bold"
-                          />
-                        </div>
-
-                        <button
-                          type="submit"
-                          className={`py-2 px-3.5 rounded-xl ${currentTheme.primaryBg} ${currentTheme.primaryHover} text-[#fdfaf0] font-extrabold`}
-                        >
-                          تنفيذ التحويل الداخلي
-                        </button>
-                      </div>
-
-                      <div className="text-[11px] font-bold text-[#274636]">
-                        الناتج المتوقع:{" "}
-                        {transferDirection === "SAR_TO_YER"
-                          ? formatMoney(previewTargetAmount, "YER")
-                          : formatMoney(previewTargetAmount, "SAR")}
-                      </div>
-
-                      {transferNotice && (
-                        <div className="rounded-xl bg-[#fdfaf0] border border-[#e5c982] px-3 py-2 font-semibold text-[#5d420f]">
-                          {transferNotice}
-                        </div>
-                      )}
-
-                      {internalTransfers.length > 0 && (
-                        <div className="divide-y divide-[#eef3f0] pt-2 border-t border-[#e5ede8]">
-                          {internalTransfers.map((tr) => (
-                            <div
-                              key={tr.id}
-                              className="py-1.5 flex flex-wrap items-center justify-between gap-2 text-[11px]"
-                            >
-                              <span className="font-bold text-[#132a1e]">
-                                {tr.direction === "SAR_TO_YER"
-                                  ? `تحويل ${formatMoney(
-                                      tr.sourceAmount,
-                                      "SAR"
-                                    )} إلى ${formatMoney(
-                                      tr.targetAmount,
-                                      "YER"
-                                    )}`
-                                  : `تحويل ${formatMoney(
-                                      tr.sourceAmount,
-                                      "YER"
-                                    )} إلى ${formatMoney(
-                                      tr.targetAmount,
-                                      "SAR"
-                                    )}`}
-                              </span>
-                              <span className="text-[#5c7367]">
-                                سعر: {tr.rateUsed.toLocaleString("en-US")} •{" "}
-                                {tr.dateLabel}
-                              </span>
-                            </div>
-                          ))}
-                        </div>
-                      )}
-                    </form>
                   </div>
                 )}
               </div>
