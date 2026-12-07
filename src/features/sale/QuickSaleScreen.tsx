@@ -3,8 +3,8 @@ import { useNavigate } from 'react-router-dom'
 import { db } from '../../data/db'
 import { createSale } from '../../domain/operations'
 import { parseIntegerAmount } from '../../domain/money'
-import type { Customer, Product, Sale, Store, SuspendedCart } from '../../domain/types'
-import { cartSubtotal, unitQuantity, type CartLine } from './cart'
+import type { Customer, Product, Sale, SaleQuantityUnit, Store, SuspendedCart } from '../../domain/types'
+import { cartSubtotal, type CartLine } from './cart'
 import { BarcodeScanner } from '../barcode/BarcodeScanner'
 
 interface Props {
@@ -69,10 +69,10 @@ export function QuickSaleScreen({ store }: Props) {
       const existing = current.find((line) => line.product.id === product.id)
       if (existing) {
         return current.map((line) =>
-          line.product.id === product.id ? { ...line, quantity: line.quantity + 1 } : line,
+          line.product.id === product.id && line.unit === (product.unit === 'gram' ? 'kilogram' : 'piece') ? { ...line, quantity: line.quantity + 1 } : line,
         )
       }
-      return [...current, { product, quantity: 1, unit: product.unit, unitPrice: product.retailPrice }]
+      return [...current, { product, quantity: 1, unit: product.unit === 'gram' ? 'kilogram' : 'piece', unitPrice: product.retailPrice }]
     })
   }
 
@@ -148,7 +148,8 @@ export function QuickSaleScreen({ store }: Props) {
         customerId: customerId || undefined,
         lines: lines.map((line) => ({
           productId: line.product.id,
-          quantity: unitQuantity(line.quantity, line.product, line.unit),
+          quantity: line.quantity,
+          unit: line.unit,
           unitPrice: line.unitPrice,
         })),
         discount: discountValue,
@@ -225,15 +226,29 @@ export function QuickSaleScreen({ store }: Props) {
                   </div>
                   <div className="mt-3 grid grid-cols-3 gap-2">
                     <input type="number" min="1" className="min-h-11 rounded-xl border px-2" value={line.quantity} onChange={(event) => updateLine(index, { quantity: Math.max(1, Number(event.target.value) || 1) })} />
-                    <select className="min-h-11 rounded-xl border px-1" value={line.unit} onChange={(event) => updateLine(index, { unit: event.target.value as Product['unit'] })}>
-                      <option value="piece">حبة</option>
-                      <option value="gram">غرام</option>
-                      <option value="kilogram">كيلو</option>
-                      <option value="carton">كرتون</option>
+                    <select className="min-h-11 rounded-xl border px-1" value={line.unit} onChange={(event) => {
+                      const unit = event.target.value as SaleQuantityUnit
+                      const price = line.product.unit === 'gram'
+                        ? unit === 'half_kilogram' ? Math.round(line.product.retailPrice / 2) : unit === 'quarter_kilogram' ? Math.round(line.product.retailPrice / 4) : line.product.retailPrice
+                        : unit === 'carton' ? line.product.retailPrice * line.product.unitsPerCarton : line.product.retailPrice
+                      updateLine(index, { unit, unitPrice: price })
+                    }}>
+                      {line.product.unit === 'gram' ? (
+                        <>
+                          <option value="kilogram">كيلو</option>
+                          <option value="half_kilogram">نصف كيلو</option>
+                          <option value="quarter_kilogram">ربع كيلو</option>
+                        </>
+                      ) : (
+                        <>
+                          <option value="piece">حبة</option>
+                          <option value="carton">كرتون</option>
+                        </>
+                      )}
                     </select>
                     <input inputMode="numeric" className="min-h-11 rounded-xl border px-2" value={line.unitPrice} onChange={(event) => updateLine(index, { unitPrice: Number(event.target.value) || 0 })} />
                   </div>
-                  {line.unitPrice < line.product.lastKnownCost && (
+                  {line.unit === (line.product.unit === 'gram' ? 'kilogram' : 'piece') && line.unitPrice < line.product.lastKnownCost && (
                     <p className="mt-2 text-xs font-bold text-red-700">تحذير: سعر البيع أقل من التكلفة المعروفة</p>
                   )}
                   {line.quantity * line.unitPrice === 0 && <p className="mt-1 text-xs text-amber-700">يجب التأكد من السعر والكمية</p>}
