@@ -157,7 +157,7 @@ export function validateBackup(value: unknown): { valid: boolean; message: strin
     allocatedByPayment.set(allocation.paymentId as string, total)
   }
   for (const payment of rows.payments) {
-    if (allocatedByPayment.get(payment.id) !== payment.amount) {
+    if (allocatedByPayment.get(payment.id as string) !== payment.amount) {
       return invalidReference('مبلغ إيصال التسديد لا يطابق مجموع توزيعاته على الديون')
     }
   }
@@ -210,7 +210,7 @@ export function validateBackup(value: unknown): { valid: boolean; message: strin
 
   const cashAccountStores = new Set<string>()
   for (const account of rows.cashAccounts) {
-    if (cashAccountStores.has(account.storeId)) {
+    if (cashAccountStores.has(account.storeId as string)) {
       return invalidReference('تحتوي النسخة على أكثر من حساب صندوق للمحل الواحد')
     }
     cashAccountStores.add(account.storeId as string)
