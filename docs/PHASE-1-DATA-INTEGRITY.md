@@ -15,7 +15,8 @@ The active React entry still renders the legacy `src/DaftarAlMahallMobile.tsx` w
 
 ## Still unverified / not yet solved
 
-- Supplier bills remain a separate supplier-balance register; they are not yet connected to stock purchases, product quantities, or the cash ledger.
+- Supplier bills remain a separate supplier-balance register; they are not yet connected to stock purchases or product quantities. The form does not identify the payment account, so paid supplier amounts are not safely reflected in cash balances yet; this must be designed with an explicit payment source rather than guessed.
+- The active legacy UI does not yet provide a fully audited return/cancellation workflow for sales and purchases. Domain-layer return and cancellation operations are not evidence that the live screens use them.
 - Expenses and most active UI records are still stored in browser localStorage. The newer IndexedDB/Dexie architecture is not yet the active persistence path.
 - The live Supabase schema, Row Level Security policies, and backend authorization have not been audited because no authenticated database inspection has been performed.
 - Real-device backup/restore, offline behavior, and data migration have not been field-tested.
