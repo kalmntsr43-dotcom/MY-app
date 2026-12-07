@@ -53,6 +53,10 @@ import {
   Download,
   Upload,
 } from "lucide-react";
+import {
+  activeFinancialRecords,
+  voidFinancialRecord,
+} from "./domain/legacyFinancialRecords";
 
 type AuthMode = "trial" | "subscription";
 type AppRole = "cashier" | "owner";
@@ -2398,11 +2402,7 @@ export function DaftarAlMahallMobile() {
     const removed = expenses.find((e) => e.id === id && !e.isVoided);
     if (!removed) return;
     const voidedAt = `اليوم ${nowLabel()}`;
-    setExpenses((prev) =>
-      prev.map((entry) =>
-        entry.id === id ? { ...entry, isVoided: true, voidedAt } : entry
-      )
-    );
+    setExpenses((prev) => voidFinancialRecord(prev, id, voidedAt));
     setExpNotice(
       `تم إلغاء القيد "${removed.title}" مع الاحتفاظ به في السجل.`
     );
@@ -2509,11 +2509,7 @@ export function DaftarAlMahallMobile() {
     const removed = supplierBills.find((s) => s.id === id && !s.isVoided);
     if (!removed) return;
     const voidedAt = `اليوم ${nowLabel()}`;
-    setSupplierBills((prev) =>
-      prev.map((item) =>
-        item.id === id ? { ...item, isVoided: true, voidedAt } : item
-      )
-    );
+    setSupplierBills((prev) => voidFinancialRecord(prev, id, voidedAt));
     setActiveSupplierPayId((current) => (current === id ? null : current));
     setSupNotice(
       `تم إلغاء سجل المورد "${removed.supplierName}" مع الاحتفاظ به في السجل.`
@@ -2521,7 +2517,7 @@ export function DaftarAlMahallMobile() {
   };
 
   const supplierSummary = useMemo(() => {
-    const activeSupplierBills = supplierBills.filter((s) => !s.isVoided);
+    const activeSupplierBills = activeFinancialRecords(supplierBills);
     const takenYer = activeSupplierBills
       .filter((s) => s.currency === "YER")
       .reduce((sum, s) => sum + s.takenAmount, 0);
@@ -2551,7 +2547,7 @@ export function DaftarAlMahallMobile() {
   }, [supplierBills, supSearch]);
 
   const expenseSummary = useMemo(() => {
-    const activeExpenses = expenses.filter((e) => !e.isVoided);
+    const activeExpenses = activeFinancialRecords(expenses);
     const operatingYer = activeExpenses
       .filter((e) => e.category === "مصروف تشغيلي" && e.currency === "YER")
       .reduce((s, e) => s + e.amount, 0);
@@ -2664,7 +2660,7 @@ export function DaftarAlMahallMobile() {
       .filter((inv) => inv.currency === "SAR")
       .reduce((s, inv) => s + inv.paid, 0);
 
-    const activeExpenses = expenses.filter((ex) => !ex.isVoided);
+    const activeExpenses = activeFinancialRecords(expenses);
     const yerExpenses = activeExpenses
       .filter((ex) => ex.currency === "YER")
       .reduce((s, ex) => s + ex.amount, 0);
