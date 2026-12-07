@@ -1435,56 +1435,99 @@ export function DaftarAlMahallMobile() {
       const incomingArchives = parseLegacyCurrencyArchives(
         (parsed as { legacyCurrencyArchives?: unknown }).legacyCurrencyArchives
       );
-      const savedArchives = JSON.parse(
-        localStorage.getItem(LEGACY_CURRENCY_ARCHIVE_KEY) || "[]"
-      ) as unknown[];
+      const savedArchives = parseLegacyCurrencyArchives(
+        JSON.parse(localStorage.getItem(LEGACY_CURRENCY_ARCHIVE_KEY) || "[]")
+      );
       const nextArchives = [
         ...savedArchives,
         ...incomingArchives,
         ...(quarantined.hasLegacyCurrencyData ? [quarantined.archive] : []),
       ];
 
+      const isRecord = (value: unknown): value is Record<string, unknown> =>
+        value !== null && typeof value === "object" && !Array.isArray(value);
       const isRecordArray = (value: unknown): value is Array<Record<string, unknown>> =>
-        Array.isArray(value) && value.every((item) =>
-          item !== null && typeof item === "object" && !Array.isArray(item)
-        );
+        Array.isArray(value) && value.every(isRecord);
+      const hasUniqueStringIds = (items: Array<Record<string, unknown>>) => {
+        const ids = items.map((item) => item.id);
+        return ids.every((id) => typeof id === "string" && id.trim().length > 0) &&
+          new Set(ids).size === ids.length;
+      };
+      const validNonNegativeMoney = (value: unknown) =>
+        typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
+
       if (
         !isRecordArray(payload.products) ||
-        !payload.products.every((item) => typeof item.id === "string" && typeof item.name === "string") ||
+        !hasUniqueStringIds(payload.products) ||
+        !payload.products.every((item) =>
+          typeof item.name === "string" &&
+          item.name.trim().length > 0 &&
+          validNonNegativeMoney(item.unitCostYer) &&
+          validNonNegativeMoney(item.unitPriceYer) &&
+          validNonNegativeMoney(item.stockUnits)
+        ) ||
         !isRecordArray(payload.customers) ||
-        !payload.customers.every((item) => typeof item.id === "string" && typeof item.name === "string")
+        !hasUniqueStringIds(payload.customers) ||
+        !payload.customers.every((item) =>
+          typeof item.name === "string" &&
+          item.name.trim().length > 0 &&
+          validNonNegativeMoney(item.balanceYer)
+        )
       ) {
-        setSettingsNotice("النسخة غير مكتملة أو تحتوي على أصناف أو عملاء ببيانات غير صالحة. لم يتم تغيير بيانات المحل.");
+        setSettingsNotice("النسخة غير مكتملة أو تحتوي على أصناف أو عملاء ببيانات غير صالحة أو معرفات مكررة. لم يتم تغيير بيانات المحل.");
         return;
       }
-      const optionalArrays: Array<[unknown, string]> = [
+
+      const optionalCollections: Array<[unknown, string]> = [
         [payload.supplierBills, "فواتير الموردين"],
         [payload.expenses, "المصروفات"],
         [payload.invoices, "الفواتير"],
       ];
-      const invalidArray = optionalArrays.find(([value]) => value !== undefined && !isRecordArray(value));
-      if (invalidArray) {
-        setSettingsNotice(`بيانات ${invalidArray[1]} غير صالحة. لم يتم تغيير بيانات المحل.`);
-        return;
-      }
-      if (payload.wallets !== undefined && (!Array.isArray(payload.wallets) || !payload.wallets.every((item) => typeof item === "string"))) {
-        setSettingsNotice("قائمة قنوات الدفع في النسخة غير صالحة. لم يتم تغيير البيانات.");
-        return;
-      }
-      for (const [value, label] of [
-        [payload.debtCollectionsYer, "تحصيلات الريال اليمني"],
-      ] as const) {
-        if (value !== undefined && (typeof value !== "number" || !Number.isFinite(value) || value < 0)) {
-          setSettingsNotice(`قيمة ${label} غير صالحة. لم يتم تغيير البيانات.`);
+      for (const [value, label] of optionalCollections) {
+        if (value !== undefined && (!isRecordArray(value) || !hasUniqueStringIds(value))) {
+          setSettingsNotice(`بيانات ${label} غير صالحة أو تحتوي على معرفات مفقودة/مكررة. لم يتم تغيير بيانات المحل.`);
           return;
         }
       }
-      if (payload.sarToYerRate !== undefined && (typeof payload.sarToYerRate !== "number" || !Number.isFinite(payload.sarToYerRate) || payload.sarToYerRate <= 0)) {
-        setSettingsNotice("سعر الصرف في النسخة غير صالح. لم يتم تغيير البيانات.");
+
+      if (
+        payload.invoices !== undefined &&
+        !(payload.invoices as Array<Record<string, unknown>>).every((invoice) =>
+          Array.isArray(invoice.lines) &&
+          invoice.lines.every((line) => isRecord(line)) &&
+          validNonNegativeMoney(invoice.total) &&
+          validNonNegativeMoney(invoice.paid) &&
+          validNonNegativeMoney(invoice.due)
+        )
+      ) {
+        setSettingsNotice("توجد فاتورة أو تفاصيل أصناف غير صالحة في النسخة. لم يتم تغيير بيانات المحل.");
+        return;
+      }
+      if (
+        payload.wallets !== undefined &&
+        (!Array.isArray(payload.wallets) ||
+          !payload.wallets.every((item) => typeof item === "string" && item.trim().length > 0) ||
+          new Set(payload.wallets).size !== payload.wallets.length)
+      ) {
+        setSettingsNotice("قائمة قنوات الدفع في النسخة غير صالحة أو تحتوي على أسماء مكررة. لم يتم تغيير البيانات.");
+        return;
+      }
+      if (
+        payload.debtCollectionsYer !== undefined &&
+        !validNonNegativeMoney(payload.debtCollectionsYer)
+      ) {
+        setSettingsNotice("قيمة تحصيلات الريال اليمني غير صالحة. لم يتم تغيير البيانات.");
         return;
       }
 
-      localStorage.setItem(LEGACY_CURRENCY_ARCHIVE_KEY, JSON.stringify(nextArchives));
+      // Prepare every serialized value before changing React state. If storage rejects
+      // the archive write, the live in-memory store remains untouched.
+      const serializedArchives = JSON.stringify(nextArchives);
+      if (serializedArchives.length > 10_000_000) {
+        setSettingsNotice("حجم أرشيف العملات القديمة كبير جداً للاستيراد الآمن. لم يتم تغيير البيانات.");
+        return;
+      }
+      localStorage.setItem(LEGACY_CURRENCY_ARCHIVE_KEY, serializedArchives);
       setProducts(payload.products as ProductItem[]);
       setCustomers(payload.customers as CustomerDebt[]);
       if (Array.isArray(payload.supplierBills))
