@@ -15,7 +15,8 @@ describe("quarantineLegacyCurrencies", () => {
       }],
     }, "2026-12-07T12:00:00.000Z");
 
-    const customers = result.data.customers as Array<Record<string, unknown>>;\n    expect(customers[0]).toMatchObject({
+    const customers = result.data.customers as Array<Record<string, unknown>>;
+    expect(customers[0]).toMatchObject({
       id: "c1",
       balanceYer: 12500,
       balanceSar: 0,
@@ -66,7 +67,8 @@ describe("quarantineLegacyCurrencies", () => {
 
     expect(result.data.debtCollectionsYer).toBe(123456);
     expect(result.data.invoices as unknown[]).toEqual(source.invoices);
-    const customers = result.data.customers as Array<Record<string, unknown>>;\n    expect(customers[0].balanceYer).toBe(654321);
+    const customers = result.data.customers as Array<Record<string, unknown>>;
+    expect(customers[0].balanceYer).toBe(654321);
     expect(result.hasLegacyCurrencyData).toBe(false);
   });
 
