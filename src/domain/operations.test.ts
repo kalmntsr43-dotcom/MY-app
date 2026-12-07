@@ -314,6 +314,38 @@ describe('معاملات المرحلة 2A', () => {
     expect(await db.saleReturns.count()).toBe(0)
   })
 
+  it('يرفض مرتجع البيع إذا أصبح الصنف تابعاً لمحل آخر', async () => {
+    const { store, product } = await seedStore()
+    await createPurchase({
+      storeId: store.id,
+      lines: [{ productId: product.id, quantity: 2, unitCost: 100, lineTotal: 200 }],
+      cashPaid: 0,
+      creditPaid: 200,
+      supplierId: 'supplier-1',
+      idempotencyKey: 'return-cross-store-stock',
+    })
+    const sale = await createSale({
+      storeId: store.id,
+      lines: [{ productId: product.id, quantity: 1, unitPrice: 150 }],
+      cashPaid: 150,
+      creditPaid: 0,
+      idempotencyKey: 'return-cross-store-sale',
+    })
+    const storedProduct = await db.products.get(product.id)
+    await db.products.put({ ...storedProduct!, storeId: 'another-store' })
+
+    await expect(createSaleReturn({
+      storeId: store.id,
+      saleId: sale.id,
+      lines: [{ productId: product.id, quantity: 1 }],
+      refundMode: 'cash',
+      idempotencyKey: 'return-cross-store',
+    })).rejects.toThrow('الصنف لا ينتمي لهذا المحل')
+
+    expect((await db.products.get(product.id))?.quantity).toBe(1)
+    expect(await db.saleReturns.count()).toBe(0)
+  })
+
   it('يرفض تحصيل مبلغ أكبر من الدين دون تغيير الأرصدة', async () => {
     const { store, customer } = await seedStore()
     await openCash({ storeId: store.id, openingBalance: 100, idempotencyKey: 'payment-opening' })
