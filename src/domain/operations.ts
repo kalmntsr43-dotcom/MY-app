@@ -228,6 +228,12 @@ export async function createSale(input: SaleInput): Promise<Sale> {
       const product = await db.products.get(productId)
       if (!product) throw new Error('صنف غير موجود')
       if (product.storeId !== input.storeId) throw new Error('الصنف لا ينتمي لهذا المحل')
+      if (!Number.isSafeInteger(product.quantity) ||
+          !Number.isSafeInteger(product.stockValue) || product.stockValue < 0 ||
+          !Number.isSafeInteger(product.lastKnownCost) || product.lastKnownCost < 0 ||
+          (product.quantity <= 0 && product.stockValue !== 0)) {
+        throw new Error('بيانات مخزون الصنف غير صالحة للبيع؛ راجع الكمية وقيمة المخزون والتكلفة')
+      }
       const lines = entries.map(({ line, index }) => {
         const enteredUnit: SaleQuantityUnit = line.unit ?? product.unit
         const stockQuantity = normalizeStockQuantity(line.quantity, enteredUnit, product.unit, product.unitsPerCarton)
@@ -256,6 +262,7 @@ export async function createSale(input: SaleInput): Promise<Sale> {
     for (const entry of grossLines) {
       const { product, lines, quantity } = entry
       const resultingQuantity = product.quantity - quantity
+      if (!Number.isSafeInteger(resultingQuantity)) throw new Error('كمية المخزون بعد البيع تتجاوز الحد المسموح')
       if (store.preventNegativeStock && resultingQuantity < 0) throw new Error(`لا يمكن بيع ${product.name} بكمية تتجاوز المخزون`)
 
       let totalCost: number
