@@ -183,7 +183,6 @@ describe('قبول الرحلات التجارية المتكاملة - المر
     const finalCustomer = await db.customers.get(customer.id)
     const finalSupplier = await db.suppliers.get(supplier.id)
     const cash = await db.cashAccounts.where('storeId').equals(store.id).first()
-    const cashMovements = await db.cashMovements.where('storeId').equals(store.id).toArray()
     const stockMovements = await db.stockMovements.where('storeId').equals(store.id).toArray()
     const debts = await db.debts.where('storeId').equals(store.id).toArray()
 
@@ -218,7 +217,7 @@ describe('قبول الرحلات التجارية المتكاملة - المر
     expect(report.currentSupplierDebt).toBe(200)
     expect(report.productQuantities.find((item) => item.productId === product.id)?.quantity).toBe(3) // Net units sold after the one-unit return, not stock on hand.
 
-    const close = await closeDay(store.id, 4550, 'مطابق للصندوق الفعلي', dateKey, 'acceptance-close')
+    const close = await closeDay(store.id, 4550, 'مطابق للصندوق الفعلي', dateKey, '00000000-0000-4000-8000-000000000082')
     expect(close.expectedCash).toBe(4550)
     expect(close.actualCash).toBe(4550)
     expect(close.difference).toBe(0)
