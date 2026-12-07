@@ -4,6 +4,7 @@ import { db } from '../../data/db'
 import { createPurchase } from '../../domain/operations'
 import { formatMoney, parseIntegerAmount } from '../../domain/money'
 import type { Product, Purchase, SaleQuantityUnit, Store, Supplier } from '../../domain/types'
+import { NavLink } from 'react-router-dom'
 import { BarcodeScanner } from '../barcode/BarcodeScanner'
 import { calculatePurchaseDraftTotal, calculatePurchaseSettlement } from './purchaseDraft'
 
@@ -241,6 +242,13 @@ export function PurchasesScreen({ store }: Props) {
         </div>
       </div>
 
+      {products.length === 0 && (
+        <div className="mt-5 rounded-2xl border border-amber-200 bg-amber-50 p-4">
+          <p className="font-bold text-amber-950">لا توجد أصناف لإضافتها إلى فاتورة الشراء</p>
+          <p className="mt-1 text-sm leading-6 text-amber-900">أنشئ الصنف أولاً من قسم المنتجات، ثم ارجع لتسجيل الكمية وتكلفة الشراء.</p>
+          <NavLink to="/products" className="mt-3 inline-flex min-h-10 items-center rounded-xl bg-amber-900 px-4 text-sm font-bold text-white">إضافة المنتجات</NavLink>
+        </div>
+      )}
       <section className="mt-5 rounded-3xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="font-extrabold text-slate-900">إضافة أصناف للفاتورة</h2>
@@ -399,7 +407,10 @@ export function PurchasesScreen({ store }: Props) {
           <span className="text-xs text-slate-500">{purchases.length} فاتورة</span>
         </div>
         {purchases.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-6 text-center text-sm text-slate-500">لا توجد فواتير شراء حتى الآن.</div>
+          <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-6 text-center">
+            <p className="font-bold text-slate-700">لم تسجل أي فاتورة شراء بعد</p>
+            <p className="mt-1 text-sm text-slate-500">بعد إضافة الأصناف أعلاه، اجمعها في فاتورة واحدة لتحديث المخزون وحساب المورد والصندوق.</p>
+          </div>
         ) : (
           <div className="space-y-2">
             {purchases.slice(0, 20).map((purchase) => (
