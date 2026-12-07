@@ -1910,4 +1910,52 @@ describe('معاملات المرحلة 2A', () => {
     expect(movement).toMatchObject({ quantityChange: -5, costImpact: -750 })
   })
 
+
+  it('يعيد نتيجة إلغاء البيع عند إعادة نفس الطلب ويرفض مفتاحاً جديداً للإلغاء نفسه', async () => {
+    const { store, product } = await seedStore()
+    await openCash({ storeId: store.id, openingBalance: 1000, idempotencyKey: 'cancel-sale-idempotency-opening' })
+    await db.products.put({ ...product, quantity: 2, stockValue: 200, lastKnownCost: 100 })
+    const sale = await createSale({
+      storeId: store.id,
+      lines: [{ productId: product.id, quantity: 1, unitPrice: 150 }],
+      cashPaid: 150,
+      creditPaid: 0,
+      idempotencyKey: 'cancel-sale-idempotency-sale',
+    })
+
+    const cancelled = await cancelSale(store.id, sale.id, 'cancel-sale-idempotency-key', 'خطأ في الفاتورة')
+    const retry = await cancelSale(store.id, sale.id, 'cancel-sale-idempotency-key', 'خطأ في الفاتورة')
+    expect(retry.status).toBe('cancelled')
+    expect(retry.id).toBe(cancelled.id)
+    await expect(cancelSale(store.id, sale.id, 'cancel-sale-new-key'))
+      .rejects.toThrow('الفاتورة ملغاة مسبقاً')
+
+    expect((await db.products.get(product.id))?.quantity).toBe(2)
+    expect(await db.stockMovements.where('type').equals('sale_cancel').count()).toBe(1)
+    expect(await db.audits.where('action').equals('sale_cancel').count()).toBe(1)
+  })
+
+  it('يعيد نتيجة إلغاء الشراء عند إعادة نفس الطلب ويرفض مفتاحاً جديداً للإلغاء نفسه', async () => {
+    const { store, product } = await seedStore()
+    await openCash({ storeId: store.id, openingBalance: 1000, idempotencyKey: 'cancel-purchase-idempotency-opening' })
+    const purchase = await createPurchase({
+      storeId: store.id,
+      lines: [{ productId: product.id, quantity: 2, unitCost: 100 }],
+      cashPaid: 200,
+      creditPaid: 0,
+      idempotencyKey: 'cancel-purchase-idempotency-purchase',
+    })
+
+    const cancelled = await cancelPurchase(store.id, purchase.id, 'cancel-purchase-idempotency-key', 'فاتورة مكررة')
+    const retry = await cancelPurchase(store.id, purchase.id, 'cancel-purchase-idempotency-key', 'فاتورة مكررة')
+    expect(retry.status).toBe('cancelled')
+    expect(retry.id).toBe(cancelled.id)
+    await expect(cancelPurchase(store.id, purchase.id, 'cancel-purchase-new-key'))
+      .rejects.toThrow('فاتورة الشراء ملغاة مسبقاً')
+
+    expect((await db.products.get(product.id))?.quantity).toBe(0)
+    expect(await db.stockMovements.where('type').equals('purchase_cancel').count()).toBe(1)
+    expect(await db.audits.where('action').equals('purchase_cancel').count()).toBe(1)
+  })
+
 })
