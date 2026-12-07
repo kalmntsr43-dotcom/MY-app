@@ -39,3 +39,10 @@ export function proportionalAllocation(total: number, weights: number[]): number
   allocations[allocations.length - 1] = Number(BigInt(total) - allocated)
   return allocations
 }
+
+
+/** Format Yemen rial amounts consistently without fractional units. */
+export function formatMoney(value: number): string {
+  if (!Number.isSafeInteger(value)) return '— ر.ي'
+  return `${value.toLocaleString('en-US')} ر.ي`
+}
