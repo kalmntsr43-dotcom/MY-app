@@ -45,6 +45,8 @@ describe('التقارير', () => {
     expect(report.profit).toBe(100)
     expect(report.cashIn).toBe(250)
     expect(report.customerDebt).toBe(150)
+    expect(report.currentCustomerDebt).toBe(150)
+    expect(report.currentSupplierDebt).toBe(0)
     expect(report.productQuantities.find((item) => item.productId === 'p1')?.quantity).toBe(2)
   })
 
