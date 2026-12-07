@@ -1,5 +1,6 @@
 import { db } from '../data/db'
 import { adenDateKey } from './ledger'
+import { allocateStockCost, calculatePerKilogramLineTotal } from './quantity'
 import type { EntityId, StockCount, StockMovement } from './types'
 
 export async function getStockMovements(storeId: EntityId, productId?: EntityId): Promise<StockMovement[]> {
@@ -51,14 +52,21 @@ export async function recordStockCount(
     await db.stockCounts.put(count)
 
     if (difference !== 0) {
-      const unitCost = product.quantity > 0 ? Math.round(product.stockValue / product.quantity) : product.lastKnownCost
+      let costImpact = 0
       if (difference > 0) {
-        product.stockValue += difference * unitCost
+        const costAdded = product.unit === 'gram'
+          ? calculatePerKilogramLineTotal(difference, product.lastKnownCost)
+          : difference * (product.quantity > 0 ? Math.round(product.stockValue / product.quantity) : product.lastKnownCost)
+        if (!Number.isSafeInteger(costAdded)) throw new Error('قيمة الجرد تتجاوز الحد المسموح')
+        product.stockValue += costAdded
+        costImpact = costAdded
       } else {
-        const removal = Math.min(product.quantity, -difference)
-        product.stockValue = product.quantity > 0
-          ? Math.max(0, product.stockValue - Math.round((product.stockValue * removal) / product.quantity))
+        const removal = Math.min(Math.max(0, product.quantity), -difference)
+        const costRemoved = product.quantity > 0
+          ? allocateStockCost(product.stockValue, product.quantity, removal)
           : 0
+        product.stockValue = Math.max(0, product.stockValue - costRemoved)
+        costImpact = costRemoved
       }
       product.quantity = actualQuantity
       if (product.quantity === 0) product.stockValue = 0
@@ -73,7 +81,7 @@ export async function recordStockCount(
         productId,
         type: 'count',
         quantityChange: difference,
-        costImpact: difference > 0 ? difference * unitCost : -difference * unitCost,
+        costImpact,
         referenceId: count.id,
         note,
       })
