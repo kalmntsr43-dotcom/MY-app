@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { createInvoiceId, filterPosProducts } from "./features/sale/posSearch";
+import { createInvoiceId, createSaleSubmissionSignature, filterPosProducts } from "./features/sale/posSearch";
 import {
   Store,
   KeyRound,
@@ -1739,6 +1739,25 @@ export function DaftarAlMahallMobile() {
       );
       return;
     }
+
+    const saleSignature = createSaleSubmissionSignature({
+      cart: currentCart.map((line) => ({
+        productId: line.productId,
+        saleMode: line.saleMode,
+        qty: line.qty,
+        unitPriceYer: getLineUnitPriceYer(line),
+      })),
+      discount: cartSummary.cleanDiscountDisplay,
+      paid: cartSummary.paidDisplay,
+      due: cartSummary.dueDisplay,
+      customerId: customer?.id,
+      wallet: activeWalletName,
+    });
+    if (saleCompletionSignatureRef.current === saleSignature) {
+      setPosNotice("تم إرسال هذه الفاتورة بالفعل؛ انتظر تحديث السلة قبل إعادة المحاولة.");
+      return;
+    }
+    saleCompletionSignatureRef.current = saleSignature;
 
     setProducts((prev) =>
       prev.map((prod) => {
