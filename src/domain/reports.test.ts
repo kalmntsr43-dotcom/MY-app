@@ -2,6 +2,7 @@ import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { db } from '../data/db'
 import { buildStoreReport, getReportRange } from './reports'
+import { getStoreProfitSnapshot } from './operations'
 
 beforeEach(async () => {
   await db.delete()
@@ -109,6 +110,30 @@ describe('التقارير', () => {
 
     await expect(buildStoreReport('s1', 'today', new Date('2026-12-06T12:00:00+03:00')))
       .rejects.toThrow('إجمالي المبيعات يتجاوز الحد الحسابي الآمن')
+  })
+
+  it('يرفض حركة صندوق باتجاه غير معروف بدل إسقاطها من الإجمالي', async () => {
+    const timestamp = new Date().toISOString()
+    await db.cashMovements.put({
+      id: 'invalid-direction', storeId: 's1', createdAt: timestamp, updatedAt: timestamp,
+      dateKey: '2026-12-06', type: 'sale', amount: 100, direction: 'sideways' as 'in', referenceId: 'sale-1', description: 'حركة تالفة',
+    })
+
+    await expect(buildStoreReport('s1', 'today', new Date('2026-12-06T12:00:00+03:00')))
+      .rejects.toThrow('اتجاه إحدى حركات الصندوق غير صالح؛ تعذر إعداد التقرير المالي')
+  })
+
+  it('يوحد ملخص الربح القديم مع مصدر التقرير المالي', async () => {
+    const timestamp = new Date().toISOString()
+    await db.sales.put({
+      id: 'snapshot-sale', storeId: 's1', createdAt: timestamp, updatedAt: timestamp,
+      dateKey: '2026-12-06', lines: [{ productId: 'p1', quantity: 1, enteredQuantity: 1, enteredUnit: 'piece', unitPrice: 200, lineTotal: 200, cost: 120, costKnown: true }],
+      subtotal: 200, discount: 0, total: 200, cashPaid: 200, creditPaid: 0, status: 'confirmed', idempotencyKey: 'snapshot-sale-key',
+    })
+    await db.expenses.put({ id: 'snapshot-expense', storeId: 's1', createdAt: timestamp, updatedAt: timestamp, dateKey: '2026-12-06', amount: 30, category: 'اختبار' })
+    const report = await buildStoreReport('s1', 'today', new Date('2026-12-06T12:00:00+03:00'))
+    const snapshot = await getStoreProfitSnapshot('s1', '2026-12-06')
+    expect(snapshot).toMatchObject({ sales: report.sales, cost: report.costOfGoods, expense: report.expenses, damage: report.damageCost, profit: report.profit, cash: report.cashBalance, customerDebt: report.currentCustomerDebt })
   })
 
   it('يعرض الخسارة كقيمة سالبة صحيحة ولا يخفيها', async () => {
