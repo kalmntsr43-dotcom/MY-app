@@ -43,18 +43,22 @@ export async function ensureCloudStore(input: CloudStoreInput): Promise<{ id: st
     return { id: data.id, ownerUserId: user.id }
   }
 
-  const { data, error } = await client
-    .from('stores')
-    .insert({
-      owner_user_id: user.id,
-      name: input.name,
-      activity: input.activity,
-      prevent_negative_stock: input.preventNegativeStock,
-      onboarding_completed: true,
-      currency_code: 'YER',
-    })
-    .select('id')
-    .single()
-  if (error) throw error
-  return { id: data.id, ownerUserId: user.id }
+  // First-store creation goes through a narrowly scoped RPC. This avoids
+  // depending on an INSERT ... RETURNING policy interaction with the
+  // AFTER INSERT membership trigger while keeping RLS enabled.
+  const { data: storeId, error: createError } = await client.rpc(
+    'create_store_for_current_user',
+    {
+      p_name: input.name,
+      p_activity: input.activity,
+      p_prevent_negative_stock: input.preventNegativeStock,
+    },
+  )
+
+  if (createError) throw createError
+  if (typeof storeId !== 'string' || !storeId) {
+    throw new Error('لم تُرجع قاعدة البيانات معرّف المحل بعد إنشائه.')
+  }
+
+  return { id: storeId, ownerUserId: user.id }
 }
