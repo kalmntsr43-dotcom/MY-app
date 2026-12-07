@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { NavLink } from 'react-router-dom'
 import { db } from '../../data/db'
 import { recordDamage } from '../../domain/operations'
 import { getStockMovements, recordStockCount } from '../../domain/inventory'
@@ -120,6 +121,13 @@ export function InventoryScreen({ store }: Props) {
         </article>
       </section>
 
+      {products.length === 0 && !loading && (
+        <div className="mt-5 rounded-3xl border border-dashed border-slate-300 bg-white p-7 text-center">
+          <p className="font-extrabold text-slate-900">المخزون فارغ حالياً</p>
+          <p className="mt-2 text-sm leading-6 text-slate-500">ابدأ بإضافة الأصناف، ثم سجّل فاتورة الشراء لتظهر الكميات وقيمة المخزون هنا.</p>
+          <NavLink to="/products" className="mt-4 inline-flex min-h-11 items-center rounded-xl bg-emerald-900 px-5 font-bold text-white">إضافة صنف</NavLink>
+        </div>
+      )}
       <section className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {products.map((product) => (
           <article key={product.id} className={`rounded-2xl border p-4 ${product.quantity <= product.reorderLevel ? 'border-amber-400 bg-amber-50' : 'border-slate-200 bg-white dark:border-emerald-800 dark:bg-emerald-950'}`}>
@@ -161,7 +169,7 @@ export function InventoryScreen({ store }: Props) {
       <section className="mt-6">
         <h2 className="mb-3 font-bold">حركة الصنف</h2>
         {movements.length === 0 ? (
-          <p className="rounded-2xl border border-dashed p-6 text-center text-slate-500">لا توجد حركة مسجلة</p>
+          <p className="rounded-2xl border border-dashed p-6 text-center text-sm leading-6 text-slate-500">ستظهر هنا حركات الشراء والبيع والجرد والتالف بعد تسجيل أول عملية على الصنف.</p>
         ) : movements.map((movement) => (
           <article key={movement.id} className="mb-2 rounded-xl border p-3">
             <div className="flex justify-between gap-3">
