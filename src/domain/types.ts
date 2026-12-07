@@ -18,7 +18,12 @@ export interface Store extends BaseRecord {
 
 export interface Product extends BaseRecord {
   name: string
+  /** Legacy/general barcode retained for imported and older product records. */
   barcode?: string
+  /** Barcode for one base sale unit (piece or kilogram). */
+  unitBarcode?: string
+  /** Optional separate barcode for a full carton/package. */
+  cartonBarcode?: string
   category?: string
   quantity: number
   unit: 'piece' | 'gram'
