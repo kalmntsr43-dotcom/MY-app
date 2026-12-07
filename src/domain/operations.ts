@@ -660,7 +660,9 @@ export async function createSaleReturn(input: SaleReturnInput): Promise<SaleRetu
     const requestedByProduct = new Map<string, number>()
     for (const item of input.lines) {
       if (!Number.isSafeInteger(item.quantity) || item.quantity <= 0) throw new Error('كمية المرتجع يجب أن تكون عدداً صحيحاً موجباً')
-      requestedByProduct.set(item.productId, (requestedByProduct.get(item.productId) ?? 0) + item.quantity)
+      const combinedQuantity = (requestedByProduct.get(item.productId) ?? 0) + item.quantity
+      if (!Number.isSafeInteger(combinedQuantity)) throw new Error('إجمالي كمية المرتجع أكبر من الحد المسموح')
+      requestedByProduct.set(item.productId, combinedQuantity)
     }
 
     const dateKey = input.dateKey ?? adenDateKey()
@@ -674,14 +676,23 @@ export async function createSaleReturn(input: SaleReturnInput): Promise<SaleRetu
       const alreadyReturned = returnedByProduct.get(productId) ?? 0
       if (alreadyReturned + quantity > soldLine.quantity) throw new Error('كمية المرتجع تتجاوز الكمية المباعة')
 
+      if (!Number.isSafeInteger(soldLine.quantity) || soldLine.quantity <= 0 ||
+        !Number.isSafeInteger(soldLine.lineTotal) || soldLine.lineTotal < 0 ||
+        !Number.isSafeInteger(soldLine.cost) || soldLine.cost < 0) {
+        throw new Error('بيانات الصنف في الفاتورة غير صالحة للمرتجع')
+      }
       const amount = Math.round((soldLine.lineTotal * quantity) / soldLine.quantity)
       const cost = Math.round((soldLine.cost * quantity) / soldLine.quantity)
+      if (!Number.isSafeInteger(amount) || !Number.isSafeInteger(cost)) throw new Error('قيمة المرتجع أكبر من الحد المسموح')
       totalAmount += amount
       totalCost += cost
+      if (!Number.isSafeInteger(totalAmount) || !Number.isSafeInteger(totalCost)) throw new Error('إجمالي المرتجع أكبر من الحد المسموح')
       returnedLines.push({ productId, quantity, amount, cost })
 
       const product = await db.products.get(productId)
       if (!product) throw new Error('الصنف غير موجود')
+      if (product.storeId !== input.storeId) throw new Error('الصنف لا ينتمي لهذا المحل')
+      if (!Number.isSafeInteger(product.quantity + quantity) || !Number.isSafeInteger(product.stockValue + cost)) throw new Error('تحديث المخزون يتجاوز الحد المسموح')
       product.quantity += quantity
       product.stockValue += cost
       product.updatedAt = new Date().toISOString()
@@ -702,6 +713,17 @@ export async function createSaleReturn(input: SaleReturnInput): Promise<SaleRetu
     await db.saleReturns.put(saleReturn)
 
     let remaining = totalAmount
+    if (input.refundMode === 'credit') {
+      if (!sale.customerId) throw new Error('لا يمكن رد المبلغ كرصيد دون ربط الفاتورة بعميل')
+      const availableCustomerDebt = await db.debts
+        .where('storeId').equals(input.storeId)
+        .filter((debt) => debt.partyType === 'customer' && debt.partyId === sale.customerId && debt.referenceId === sale.id && !debt.settled)
+        .toArray()
+      const outstandingForSale = availableCustomerDebt.reduce((sum, debt) => sum + debt.remainingAmount, 0)
+      if (outstandingForSale < totalAmount) {
+        throw new Error('لا يمكن رد كامل المبلغ كرصيد؛ رصيد دين العميل المتبقي أقل من قيمة المرتجع. اختر الرد النقدي')
+      }
+    }
     if (sale.customerId) {
       const saleDebts = await db.debts
         .where('storeId').equals(input.storeId)
@@ -797,26 +819,37 @@ export async function createPurchaseReturn(input: PurchaseReturnInput): Promise<
       }
     }
 
+    const requestedByProduct = new Map<string, number>()
+    for (const item of input.lines) {
+      if (!Number.isSafeInteger(item.quantity) || item.quantity <= 0) throw new Error('كمية المرتجع يجب أن تكون عدداً صحيحاً موجباً')
+      const combinedQuantity = (requestedByProduct.get(item.productId) ?? 0) + item.quantity
+      if (!Number.isSafeInteger(combinedQuantity)) throw new Error('إجمالي كمية المرتجع أكبر من الحد المسموح')
+      requestedByProduct.set(item.productId, combinedQuantity)
+    }
+
     const dateKey = input.dateKey ?? adenDateKey()
     const resultLines: PurchaseReturn['lines'] = []
     let totalAmount = 0
-    for (const item of input.lines) {
-      if (!Number.isSafeInteger(item.quantity) || item.quantity <= 0) throw new Error('كمية المرتجع يجب أن تكون عدداً صحيحاً موجباً')
-      const purchasedLine = purchase.lines.find((line) => line.productId === item.productId)
+    for (const [productId, quantity] of requestedByProduct) {
+      const purchasedLine = purchase.lines.find((line) => line.productId === productId)
       if (!purchasedLine) throw new Error('الصنف غير موجود في فاتورة الشراء')
-      if ((returnedByProduct.get(item.productId) ?? 0) + item.quantity > purchasedLine.quantity) throw new Error('كمية المرتجع تتجاوز الكمية المشتراه')
+      if ((returnedByProduct.get(productId) ?? 0) + quantity > purchasedLine.quantity) throw new Error('كمية المرتجع تتجاوز الكمية المشتراه')
+      if (!Number.isSafeInteger(purchasedLine.unitCost) || purchasedLine.unitCost < 0) throw new Error('تكلفة الصنف في فاتورة الشراء غير صالحة')
 
-      const amount = purchasedLine.unitCost * item.quantity
+      const amount = purchasedLine.unitCost * quantity
+      if (!Number.isSafeInteger(amount)) throw new Error('قيمة المرتجع أكبر من الحد المسموح')
       totalAmount += amount
-      resultLines.push({ productId: item.productId, quantity: item.quantity, amount })
+      if (!Number.isSafeInteger(totalAmount)) throw new Error('إجمالي المرتجع أكبر من الحد المسموح')
+      resultLines.push({ productId, quantity, amount })
 
-      const product = await db.products.get(item.productId)
+      const product = await db.products.get(productId)
       if (!product) throw new Error('الصنف غير موجود')
-      if (product.quantity < item.quantity) throw new Error('كمية المرتجع تتجاوز المخزون الحالي')
+      if (product.storeId !== input.storeId) throw new Error('الصنف لا ينتمي لهذا المحل')
+      if (product.quantity < quantity) throw new Error('كمية المرتجع تتجاوز المخزون الحالي')
       const costRemoved = product.quantity > 0
-        ? Math.round((product.stockValue * item.quantity) / product.quantity)
+        ? Math.round((product.stockValue * quantity) / product.quantity)
         : amount
-      product.quantity -= item.quantity
+      product.quantity -= quantity
       product.stockValue = Math.max(0, product.stockValue - costRemoved)
       if (product.quantity === 0) product.stockValue = 0
       product.updatedAt = new Date().toISOString()
