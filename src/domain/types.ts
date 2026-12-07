@@ -25,8 +25,11 @@ export interface Product extends BaseRecord {
   unitsPerCarton: number
   stockValue: number
   lastKnownCost: number
+  /** Price per piece for piece stock, or per kilogram for gram stock. */
   retailPrice: number
   wholesalePrice: number
+  retailPriceHalfKg?: number
+  retailPriceQuarterKg?: number
   reorderLevel: number
   archived: boolean
   size?: string
