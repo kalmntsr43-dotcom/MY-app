@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { db } from '../data/db'
-import { cancelPurchase, cancelSale, createExpense, createPayment, createPurchase, createPurchaseReturn, createSale, createSaleReturn, getStoreProfitSnapshot, openCash, recordDamage } from './operations'
+import { cancelPurchase, cancelSale, createExpense, createPayment, createPurchase, createPurchaseReturn, createSale, createSaleReturn, getStoreProfitSnapshot, openCash, recordDamage, recordStockCount } from './operations'
 import type { Customer, Product, Store, Supplier } from './types'
 
 const now = new Date().toISOString()
@@ -842,6 +842,48 @@ describe('معاملات المرحلة 2A', () => {
     expect((await db.products.get(product.id))?.quantity).toBe(3)
     expect((await db.products.get(product.id))?.stockValue).toBe(-1)
     expect(await db.purchaseReturns.count()).toBe(0)
+  })
+
+  it('يسوي الجرد زيادةً ونقصاً مع حفظ قيمة المخزون ومنع التكرار', async () => {
+    const { store, product } = await seedStore()
+    await createPurchase({
+      storeId: store.id,
+      lines: [{ productId: product.id, quantity: 5, unitCost: 100, lineTotal: 500 }],
+      cashPaid: 0,
+      creditPaid: 500,
+      supplierId: 'supplier-1',
+      idempotencyKey: 'count-opening-purchase',
+    })
+
+    const increased = await recordStockCount({
+      storeId: store.id,
+      productId: product.id,
+      actualQuantity: 8,
+      note: 'زيادة بعد العد',
+      idempotencyKey: 'count-increase',
+    })
+    expect(increased).toMatchObject({ systemQuantity: 5, actualQuantity: 8, difference: 3 })
+    expect(await db.products.get(product.id)).toMatchObject({ quantity: 8, stockValue: 800 })
+
+    const retried = await recordStockCount({
+      storeId: store.id,
+      productId: product.id,
+      actualQuantity: 8,
+      idempotencyKey: 'count-increase',
+    })
+    expect(retried.id).toBe(increased.id)
+    expect(await db.stockCounts.count()).toBe(1)
+
+    const decreased = await recordStockCount({
+      storeId: store.id,
+      productId: product.id,
+      actualQuantity: 6,
+      note: 'نقص بعد العد',
+      idempotencyKey: 'count-decrease',
+    })
+    expect(decreased).toMatchObject({ systemQuantity: 8, actualQuantity: 6, difference: -2 })
+    expect(await db.products.get(product.id)).toMatchObject({ quantity: 6, stockValue: 600 })
+    expect(await db.stockMovements.where('type').equals('count').count()).toBe(2)
   })
 
   it('يسجل تلف الوزن من المخزون المعروف دون حساب تكلفة صفر جرام', async () => {
