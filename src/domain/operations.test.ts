@@ -322,4 +322,27 @@ describe('معاملات المرحلة 2A', () => {
     })).rejects.toThrow('الحساب لا ينتمي لهذا المحل')
   })
 
+
+  it('يرفض أسعار البيع ومبالغ الدفع غير الصحيحة قبل تسجيل العملية', async () => {
+    const { store } = await seedStore()
+    const invalidPrice = createSale({
+      storeId: store.id,
+      lines: [{ productId: 'product-1', quantity: 1, unitPrice: 10.5 }],
+      cashPaid: 0,
+      creditPaid: 0,
+      idempotencyKey: 'sale-fractional-price',
+    })
+    await expect(invalidPrice).rejects.toThrow('سعر البيع يجب أن يكون عدداً صحيحاً غير سالب')
+
+    const invalidPayment = createSale({
+      storeId: store.id,
+      lines: [{ productId: 'product-1', quantity: 1, unitPrice: 0 }],
+      cashPaid: 0.5,
+      creditPaid: 0,
+      idempotencyKey: 'sale-fractional-payment',
+    })
+    await expect(invalidPayment).rejects.toThrow('قيمة الدفع يجب أن تكون أعداداً صحيحة غير سالبة')
+    expect(await db.sales.count()).toBe(0)
+  })
+
 })
