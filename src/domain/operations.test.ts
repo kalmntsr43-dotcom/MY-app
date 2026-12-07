@@ -628,6 +628,29 @@ describe('معاملات المرحلة 2A', () => {
   })
 
 
+  it('يرفض إلغاء شراء عندما لا تكفي قيمة المخزون لعكس تكلفة الفاتورة', async () => {
+    const { store, product } = await seedStore()
+    const purchase = await createPurchase({
+      storeId: store.id,
+      lines: [{ productId: product.id, quantity: 5, unitCost: 100, lineTotal: 500 }],
+      cashPaid: 0,
+      creditPaid: 500,
+      supplierId: 'supplier-1',
+      idempotencyKey: 'cancel-purchase-valuation',
+    })
+    await db.products.put({ ...((await db.products.get(product.id))!), quantity: 5, stockValue: 300 })
+
+    await expect(cancelPurchase(store.id, purchase.id, 'cancel-purchase-unsafe'))
+      .rejects.toThrow('لا يمكن عكس تكلفة فاتورة الشراء بأمان')
+
+    const unchanged = await db.products.get(product.id)
+    const unchangedPurchase = await db.purchases.get(purchase.id)
+    expect(unchanged?.quantity).toBe(5)
+    expect(unchanged?.stockValue).toBe(300)
+    expect(unchangedPurchase?.status).toBe('confirmed')
+  })
+
+
   it('يمنع إعادة تعيين رصيد الصندوق الافتتاحي بمفتاح جديد', async () => {
     const { store } = await seedStore()
     await openCash({
