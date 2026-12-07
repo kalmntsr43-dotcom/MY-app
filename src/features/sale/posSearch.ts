@@ -24,3 +24,33 @@ export function createInvoiceId(
 ): string {
   return `INV-${timestamp}-${uniquePart.slice(0, 8).toUpperCase()}`
 }
+
+export interface PosSaleSignatureInput {
+  cart: readonly {
+    productId: string
+    saleMode: string
+    qty: number
+    unitPriceYer: number
+  }[]
+  discount: number
+  paid: number
+  due: number
+  customerId?: string
+  wallet: string
+}
+
+export function createSaleSubmissionSignature(input: PosSaleSignatureInput): string {
+  return JSON.stringify({
+    cart: input.cart.map((line) => ({
+      productId: line.productId,
+      saleMode: line.saleMode,
+      qty: line.qty,
+      unitPriceYer: line.unitPriceYer,
+    })),
+    discount: input.discount,
+    paid: input.paid,
+    due: input.due,
+    customerId: input.customerId ?? null,
+    wallet: input.wallet,
+  })
+}
