@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { buildStoreReport, type ReportPeriod } from '../../domain/reports'
+import { formatMoney } from '../../domain/money'
 import type { Store } from '../../domain/types'
 
 interface Props { store: Store }
@@ -8,23 +9,32 @@ export function ReportsScreen({ store }: Props) {
   const [period, setPeriod] = useState<ReportPeriod>('today')
   const [report, setReport] = useState<Awaited<ReturnType<typeof buildStoreReport>> | null>(null)
   const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
 
   useEffect(() => {
+    let active = true
     setLoading(true)
+    setError('')
     buildStoreReport(store.id, period)
-      .then(setReport)
-      .finally(() => setLoading(false))
+      .then((result) => { if (active) setReport(result) })
+      .catch((caught: unknown) => {
+        if (active) setError(caught instanceof Error ? caught.message : 'تعذر إعداد التقرير')
+      })
+      .finally(() => { if (active) setLoading(false) })
+    return () => { active = false }
   }, [store.id, period])
 
   const cards = report ? [
-    ['المبيعات الصافية', `${report.sales} ريال`],
-    ['الداخل للصندوق', `${report.cashIn} ريال`],
-    ['المصروفات', `${report.expenses} ريال`],
-    ['تكلفة البضاعة', `${report.costOfGoods} ريال`],
-    ['خسارة التالف', `${report.damageCost} ريال`],
-    ['صافي الربح', `${report.profit} ريال`],
-    ['ديون العملاء', `${report.customerDebt} ريال`],
-    ['ديون الموردين', `${report.supplierDebt} ريال`],
+    ['المبيعات الصافية', formatMoney(report.sales)],
+    ['رصيد الصندوق الحالي', formatMoney(report.cashBalance)],
+    ['الداخل للصندوق خلال الفترة', formatMoney(report.cashIn)],
+    ['الخارج من الصندوق خلال الفترة', formatMoney(report.cashOut)],
+    ['المصروفات', formatMoney(report.expenses)],
+    ['تكلفة البضاعة المباعة', formatMoney(report.costOfGoods)],
+    ['خسارة التالف', formatMoney(report.damageCost)],
+    ['صافي الربح التقديري', formatMoney(report.profit)],
+    ['ديون العملاء الحالية', formatMoney(report.currentCustomerDebt)],
+    ['ديون الموردين الحالية', formatMoney(report.currentSupplierDebt)],
   ] : []
 
   return (
@@ -38,6 +48,8 @@ export function ReportsScreen({ store }: Props) {
           <option value="year">السنة الحالية</option>
         </select>
       </div>
+
+      {error && <p className="mt-4 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700" role="alert">{error}</p>}
 
       {loading ? (
         <p className="mt-6 rounded-2xl border p-6 text-center">جارٍ حساب التقرير...</p>
@@ -72,9 +84,9 @@ export function ReportsScreen({ store }: Props) {
           </section>
 
           <section className="mt-4 grid gap-3 sm:grid-cols-3">
-            <article className="rounded-2xl border p-4"><p className="text-sm text-slate-500">مبيعات قبل المرتجعات</p><p className="mt-2 font-bold">{report.grossSales} ريال</p></article>
-            <article className="rounded-2xl border p-4"><p className="text-sm text-slate-500">المرتجعات</p><p className="mt-2 font-bold">{report.returnedSales} ريال</p></article>
-            <article className="rounded-2xl border p-4"><p className="text-sm text-slate-500">الخارج من الصندوق</p><p className="mt-2 font-bold">{report.cashOut} ريال</p></article>
+            <article className="rounded-2xl border p-4"><p className="text-sm text-slate-500">مبيعات قبل المرتجعات</p><p className="mt-2 font-bold">{formatMoney(report.grossSales)}</p></article>
+            <article className="rounded-2xl border p-4"><p className="text-sm text-slate-500">المرتجعات</p><p className="mt-2 font-bold">{formatMoney(report.returnedSales)}</p></article>
+            <article className="rounded-2xl border p-4"><p className="text-sm text-slate-500">الخارج من الصندوق</p><p className="mt-2 font-bold">{formatMoney(report.cashOut)}</p></article>
           </section>
         </>
       ) : null}
