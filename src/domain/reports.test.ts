@@ -100,6 +100,24 @@ describe('التقارير', () => {
     expect(report.currentSupplierDebt).toBe(300)
   })
 
+  it('ينبه عندما تكون تكلفة بعض الأصناف المباعة غير معروفة', async () => {
+    const timestamp = new Date().toISOString()
+    await db.sales.put({
+      id: 'sale-unknown-cost', storeId: 's1', createdAt: timestamp, updatedAt: timestamp,
+      dateKey: '2026-12-06',
+      lines: [{
+        productId: 'p-unknown', quantity: 2, enteredQuantity: 2, enteredUnit: 'piece',
+        unitPrice: 100, lineTotal: 200, cost: 0, costKnown: false,
+      }],
+      subtotal: 200, discount: 0, total: 200, cashPaid: 200, creditPaid: 0,
+      status: 'confirmed', idempotencyKey: 'unknown-cost-sale',
+    })
+
+    const report = await buildStoreReport('s1', 'today', new Date('2026-12-06T12:00:00+03:00'))
+    expect(report.unknownCostLineCount).toBe(1)
+    expect(report.hasUnknownCosts).toBe(true)
+  })
+
   it('يدعم الفترة المخصصة ويرفض التاريخ غير الصحيح أو البداية المتأخرة', () => {
     const custom = { start: '2026-11-15', end: '2026-12-06' }
     expect(getReportRange('custom', new Date('2026-12-06T12:00:00Z'), custom)).toEqual(custom)
