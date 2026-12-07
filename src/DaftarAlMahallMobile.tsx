@@ -2602,250 +2602,65 @@ export function DaftarAlMahallMobile() {
   }, [products, stockFilter, stockSearch]);
 
   const financialTotals = useMemo(() => {
-    const yerSalesFromInvoices = invoices
-      .filter((inv) => inv.currency === "YER")
-      .reduce((s, inv) => s + inv.paid, 0);
-    const sarSalesFromInvoices = invoices
-      .filter((inv) => inv.currency === "SAR")
-      .reduce((s, inv) => s + inv.paid, 0);
-
-    const activeExpenses = activeFinancialRecords(expenses);
-    const yerExpenses = activeExpenses
-      .filter((ex) => ex.currency === "YER")
-      .reduce((s, ex) => s + ex.amount, 0);
-    const sarExpenses = activeExpenses
-      .filter((ex) => ex.currency === "SAR")
-      .reduce((s, ex) => s + ex.amount, 0);
-
-    let transferNetYer = 0;
-    let transferNetSar = 0;
-    for (const tr of internalTransfers) {
-      if (tr.direction === "SAR_TO_YER") {
-        transferNetSar -= tr.sourceAmount;
-        transferNetYer += tr.targetAmount;
-      } else {
-        transferNetYer -= tr.sourceAmount;
-        transferNetSar += tr.targetAmount;
-      }
-    }
-
-    const yerVault = Math.max(
-      0,
-      yerSalesFromInvoices +
-        debtCollectionsYer -
-        yerExpenses -
-        supplierSummary.paidYer +
-        transferNetYer
-    );
-    const sarVault = Math.max(
-      0,
-      sarSalesFromInvoices +
-        debtCollectionsSar -
-        sarExpenses -
-        supplierSummary.paidSar +
-        transferNetSar
-    );
-
-    const totalSalesYerAll = invoices.reduce((s, inv) => {
-      const valYer =
-        inv.currency === "SAR"
-          ? inv.total * Math.max(1, sarToYerRate)
-          : inv.total;
-      return s + valYer;
-    }, 0);
-
-    const totalPaidSalesYerAll = invoices.reduce((s, inv) => {
-      const valYer =
-        inv.currency === "SAR"
-          ? inv.paid * Math.max(1, sarToYerRate)
-          : inv.paid;
-      return s + valYer;
-    }, 0);
-
-    const collectionRatePct =
-      totalSalesYerAll > 0
-        ? Math.min(
-            100,
-            Math.round((totalPaidSalesYerAll / totalSalesYerAll) * 100)
-          )
-        : 100;
-
-    const totalCostYer = invoices.reduce((s, inv) => s + inv.costYer, 0);
+    const yerSalesFromInvoices = invoices.reduce((sum, invoice) => sum + invoice.paid, 0);
+    const yerExpenses = activeFinancialRecords(expenses).reduce((sum, expense) => sum + expense.amount, 0);
+    const yerVault = Math.max(0, yerSalesFromInvoices + debtCollectionsYer - yerExpenses - supplierSummary.paidYer);
+    const totalSalesYerAll = invoices.reduce((sum, invoice) => sum + invoice.total, 0);
+    const totalPaidSalesYerAll = invoices.reduce((sum, invoice) => sum + invoice.paid, 0);
+    const collectionRatePct = totalSalesYerAll > 0
+      ? Math.min(100, Math.round((totalPaidSalesYerAll / totalSalesYerAll) * 100))
+      : 100;
+    const totalCostYer = invoices.reduce((sum, invoice) => sum + invoice.costYer, 0);
     const grossProfitYer = totalSalesYerAll - totalCostYer;
-    const totalExpensesYerAll =
-      yerExpenses + sarExpenses * Math.max(1, sarToYerRate);
-    const totalOperatingExpensesYerAll =
-      expenseSummary.operatingYer +
-      expenseSummary.operatingSar * Math.max(1, sarToYerRate);
+    const totalOperatingExpensesYerAll = expenseSummary.operatingYer;
     const netProfitYer = grossProfitYer - totalOperatingExpensesYerAll;
-
-    const totalReceivablesYer = customers.reduce((s, c) => s + c.balanceYer, 0);
-    const totalReceivablesSar = customers.reduce((s, c) => s + c.balanceSar, 0);
-
-    const productSalesMap = new Map<
-      string,
-      { name: string; qty: number; revenueYer: number }
-    >();
-    for (const inv of invoices) {
-      for (const l of inv.lines) {
-        const lineRevYer = getLineUnitPriceYer(l) * l.qty;
-        const existing = productSalesMap.get(l.productId);
+    const totalReceivablesYer = customers.reduce((sum, customer) => sum + customer.balanceYer, 0);
+    const productSalesMap = new Map<string, { name: string; qty: number; revenueYer: number }>();
+    for (const invoice of invoices) {
+      for (const line of invoice.lines) {
+        const lineRevenue = getLineUnitPriceYer(line) * line.qty;
+        const existing = productSalesMap.get(line.productId);
         if (existing) {
-          existing.qty += l.qty;
-          existing.revenueYer += lineRevYer;
+          existing.qty += line.qty;
+          existing.revenueYer += lineRevenue;
         } else {
-          productSalesMap.set(l.productId, {
-            name: l.name,
-            qty: l.qty,
-            revenueYer: lineRevYer,
-          });
+          productSalesMap.set(line.productId, { name: line.name, qty: line.qty, revenueYer: lineRevenue });
         }
       }
     }
-
     const topProductsByRevenue = Array.from(productSalesMap.values())
       .sort((a, b) => b.revenueYer - a.revenueYer)
       .slice(0, 5);
-
     return {
       yerVault,
-      sarVault,
       yerSalesFromInvoices,
-      sarSalesFromInvoices,
       yerExpenses,
-      sarExpenses,
-      transferNetYer,
-      transferNetSar,
       totalSalesYerAll,
       collectionRatePct,
       totalCostYer,
       grossProfitYer,
-      totalExpensesYerAll,
+      totalExpensesYerAll: yerExpenses,
       totalOperatingExpensesYerAll,
       netProfitYer,
       totalReceivablesYer,
-      totalReceivablesSar,
       topProductsByRevenue,
     };
-  }, [
-    invoices,
-    expenses,
-    expenseSummary,
-    supplierSummary,
-    customers,
-    debtCollectionsYer,
-    debtCollectionsSar,
-    internalTransfers,
-    sarToYerRate,
-  ]);
-
-  const previewTargetAmount = useMemo(() => {
-    const amt = Math.max(0, Math.round(Number(transferSourceAmount) || 0));
-    const rate = Math.max(1, Number(transferRate) || 1);
-    if (transferDirection === "SAR_TO_YER") {
-      return Math.round(amt * rate);
-    }
-    return Math.round(amt / rate);
-  }, [transferDirection, transferSourceAmount, transferRate]);
-
-  const handleExecuteInternalTransfer = (e: React.FormEvent) => {
-    e.preventDefault();
-    const srcAmt = Math.max(0, Math.round(Number(transferSourceAmount) || 0));
-    const rate = Math.max(1, Number(transferRate) || 1);
-    if (srcAmt <= 0) {
-      setTransferNotice("أدخل مبلغ التحويل بشكل صحيح.");
-      return;
-    }
-
-    const tgtAmt =
-      transferDirection === "SAR_TO_YER"
-        ? Math.round(srcAmt * rate)
-        : Math.round(srcAmt / rate);
-
-    if (tgtAmt <= 0) {
-      setTransferNotice("المبلغ المحوّل صغير جداً مقارنة بسعر الصرف.");
-      return;
-    }
-
-    if (
-      transferDirection === "SAR_TO_YER" &&
-      srcAmt > financialTotals.sarVault
-    ) {
-      setTransferNotice(
-        `الرصيد السعودي المتاح (${formatMoney(
-          financialTotals.sarVault,
-          "SAR"
-        )}) أقل من مبلغ التحويل.`
-      );
-      return;
-    }
-
-    if (
-      transferDirection === "YER_TO_SAR" &&
-      srcAmt > financialTotals.yerVault
-    ) {
-      setTransferNotice(
-        `الرصيد اليمني المتاح (${formatMoney(
-          financialTotals.yerVault,
-          "YER"
-        )}) أقل من مبلغ التحويل.`
-      );
-      return;
-    }
-
-    const entry: InternalTransferEntry = {
-      id: `TR-${Date.now()}`,
-      direction: transferDirection,
-      sourceAmount: srcAmt,
-      targetAmount: tgtAmt,
-      rateUsed: rate,
-      dateLabel: `اليوم ${nowLabel()}`,
-    };
-
-    setInternalTransfers((prev) => [entry, ...prev]);
-    setTransferNotice(
-      transferDirection === "SAR_TO_YER"
-        ? `تم تحويل ${formatMoney(srcAmt, "SAR")} إلى ${formatMoney(
-            tgtAmt,
-            "YER"
-          )} بسعر ${rate.toLocaleString("en-US")}.`
-        : `تم تحويل ${formatMoney(srcAmt, "YER")} إلى ${formatMoney(
-            tgtAmt,
-            "SAR"
-          )} بسعر ${rate.toLocaleString("en-US")}.`
-    );
-    showCompletionSignal(
-      "تم التحويل الداخلي",
-      transferDirection === "SAR_TO_YER"
-        ? `${formatMoney(srcAmt, "SAR")} ← ${formatMoney(tgtAmt, "YER")}`
-        : `${formatMoney(srcAmt, "YER")} ← ${formatMoney(tgtAmt, "SAR")}`
-    );
-  };
-
+  }, [invoices, expenses, expenseSummary, supplierSummary, customers, debtCollectionsYer]);
   const handleCopyFinancialSummary = () => {
     const summaryText = [
       `📊 التقرير المالي — ${session.storeName} (${session.governorate})`,
-      `• الرصيد اليمني الفعلي: ${yer(financialTotals.yerVault)}`,
-      `• الرصيد السعودي الفعلي: ${formatMoney(financialTotals.sarVault, "SAR")}`,
-      `• إجمالي المبيعات (مكافئ ر.ي): ${yer(financialTotals.totalSalesYerAll)}`,
-      `• صافي الربح التقديري: ${yer(financialTotals.netProfitYer)}`,
-      `• ديون العملاء لنا: ${yer(
-        financialTotals.totalReceivablesYer
-      )} | ${formatMoney(financialTotals.totalReceivablesSar, "SAR")}`,
-      `• ديون الموردين علينا: ${yer(
-        supplierSummary.debtYer
-      )} | ${formatMoney(supplierSummary.debtSar, "SAR")}`,
-      `• نسبة التحصيل: ${financialTotals.collectionRatePct}% • نواقص المخزون: ${lowStockItems.length}`,
+      `• السيولة التقديرية: ${yer(financialTotals.yerVault)}` ,
+      `• إجمالي المبيعات: ${yer(financialTotals.totalSalesYerAll)}` ,
+      `• صافي الربح التقديري: ${yer(financialTotals.netProfitYer)}` ,
+      `• ديون العملاء لنا: ${yer(financialTotals.totalReceivablesYer)}` ,
+      `• ديون الموردين علينا: ${yer(supplierSummary.debtYer)}` ,
+      `• نسبة التحصيل: ${financialTotals.collectionRatePct}% • نواقص المخزون: ${lowStockItems.length}` ,
     ].join("\n");
-
-    if (navigator.clipboard?.writeText) {
-      navigator.clipboard.writeText(summaryText).catch(() => {});
-    }
+    if (navigator.clipboard?.writeText) navigator.clipboard.writeText(summaryText).catch(() => {});
     setReportCopied(true);
     showCompletionSignal("تم نسخ التقرير", "جاهز للصق أو الإرسال");
     setTimeout(() => setReportCopied(false), 2500);
   };
-
   if (!session.isAuthenticated) {
     return (
       <div
