@@ -67,7 +67,7 @@ export function QuickSaleScreen({ store }: Props) {
     const needle = search.trim().toLowerCase()
     if (!needle) return products.filter((product) => favorites.includes(product.id)).slice(0, 12)
     return products.filter((product) =>
-      [product.name, product.barcode, product.category]
+      [product.name, product.barcode, product.unitBarcode, product.cartonBarcode, product.category]
         .some((value) => value?.toLowerCase().includes(needle)),
     ).slice(0, 20)
   }, [products, search, favorites])
