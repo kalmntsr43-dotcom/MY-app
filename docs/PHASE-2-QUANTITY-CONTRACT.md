@@ -1,14 +1,14 @@
 # Phase 2 — Quantity and weight-pricing contract
 
-- Status: Engineering contract proposal; not yet applied to runtime data or database schema.
-- Branch: development/phase-1-data-integrity
+- Status: Implemented in the local Dexie domain; active legacy UI integration and PostgreSQL implementation remain pending.
+- Branch: development/yer-only-greenfield
 - Purpose: prevent fractional stock errors and incorrect financial totals for piece, carton, kg, half-kg and quarter-kg sales.
 
 ## 1. Confirmed current gaps
 
 - The active legacy UI supports piece, carton, kg, half-kg and quarter-kg sale modes.
 - Its product model stores separate YER prices for piece/carton/kg/half-kg/quarter-kg and a units-per-carton conversion factor.
-- The newer domain model permits product units `piece | gram | kilogram | carton`, but sale and purchase lines store only a numeric quantity and do not record the entered unit.
+- The domain model now uses base stock units `piece | gram`; sale and purchase lines store entered quantity/unit and normalized base quantity, with carton conversion snapshots.
 - Domain stock-changing operations currently require safe-integer quantities. Removing that check or passing fractional kg values would create inconsistent stock and costing behavior.
 - The newer QuickSaleScreen can select piece, gram, kilogram or carton, but its conversion helper does not yet cover half-kg and quarter-kg or all cross-unit cases. It is not safe to treat that helper as the final quantity contract.
 
@@ -102,12 +102,12 @@ The normalized base quantity is authoritative for stock movement. The entered qu
 - Tightened purchase validation for safe-integer quantities, unit costs, line totals, invoice totals and payment amounts.
 - Added regression tests for duplicate sale lines and invalid purchase inputs.
 - Sale and purchase returns now aggregate duplicate product lines from the source invoice and allocate cumulative integer amounts/costs across partial returns, preserving the original total through rounding.
-- Unit normalization (including kg/half-kg/quarter-kg to grams) is not yet wired into active sale/purchase/return flows. Existing records and operation contracts still need a versioned migration and explicit line-level unit fields before that integration is safe.
+- Unit normalization (including kg/half-kg/quarter-kg to grams) is integrated into the local Dexie sale and purchase operations, with line-level unit snapshots. Returns, damage and stock-count paths still require a complete end-to-end audit to confirm every path consistently uses normalized base units.
 
 ## 10. Explicitly not done
 
 - No stock quantity values have been changed.
 - No existing data has been converted.
 - No database migration or SQL has been run.
-- No live app currency or unit controls have been removed.
+- The active legacy screen is YER-only; its separate product/stock flows are still being audited for full integration with the normalized Dexie quantity model.
 - This document is a design contract, not evidence that the feature is already implemented.
