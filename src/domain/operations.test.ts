@@ -1166,4 +1166,51 @@ describe('معاملات المرحلة 2A', () => {
     expect((await db.cashMovements.toArray()).filter((movement) => movement.type === 'expense')).toHaveLength(0)
   })
 
+  it('يحفظ إيصال التسديد وتوزيعه على أقدم الديون دون تكرار', async () => {
+    const { store, product, customer } = await seedStore()
+    await db.products.put({ ...product, quantity: 10, stockValue: 1000 })
+
+    await createSale({
+      storeId: store.id,
+      customerId: customer.id,
+      lines: [{ productId: product.id, quantity: 1, unitPrice: 100 }],
+      cashPaid: 0,
+      creditPaid: 100,
+      idempotencyKey: 'payment-allocation-sale-1',
+      dateKey: '2026-12-01',
+    })
+    await createSale({
+      storeId: store.id,
+      customerId: customer.id,
+      lines: [{ productId: product.id, quantity: 2, unitPrice: 100 }],
+      cashPaid: 0,
+      creditPaid: 200,
+      idempotencyKey: 'payment-allocation-sale-2',
+      dateKey: '2026-12-02',
+    })
+
+    const input = {
+      storeId: store.id,
+      partyType: 'customer' as const,
+      partyId: customer.id,
+      amount: 250,
+      channel: 'جيب',
+      idempotencyKey: 'payment-allocation-1',
+      dateKey: '2026-12-03',
+    }
+    const payment = await createPayment(input)
+    const allocations = await db.paymentAllocations.where('paymentId').equals(payment.id).toArray()
+    expect(allocations.map((item) => item.amount)).toEqual([100, 150])
+    expect(allocations.reduce((sum, item) => sum + item.amount, 0)).toBe(payment.amount)
+    expect(payment).toMatchObject({ amount: 250, partyType: 'customer', partyId: customer.id, channel: 'جيب' })
+    expect((await db.customers.get(customer.id))?.balance).toBe(50)
+    expect((await db.cashAccounts.where('storeId').equals(store.id).first())?.balance).toBe(250)
+    expect((await db.cashMovements.where('referenceId').equals(payment.id).first())?.type).toBe('customer_payment')
+
+    const repeated = await createPayment(input)
+    expect(repeated.id).toBe(payment.id)
+    expect(await db.payments.where('storeId').equals(store.id).count()).toBe(1)
+    expect(await db.paymentAllocations.where('paymentId').equals(payment.id).count()).toBe(2)
+  })
+
 })
