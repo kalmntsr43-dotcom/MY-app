@@ -124,6 +124,69 @@ describe('معاملات المرحلة 2A', () => {
     expect((await db.customers.get(customer.id))?.balance).toBe(100)
   })
 
+  it('يرفض إعادة استخدام مفتاح التلف والجرد لمدخلات مختلفة دون تكرار الأثر', async () => {
+    const { store, product } = await seedStore()
+    await createPurchase({
+      storeId: store.id,
+      lines: [{ productId: product.id, quantity: 10, unitCost: 100 }],
+      cashPaid: 1000,
+      creditPaid: 0,
+      idempotencyKey: 'damage-count-stock',
+    })
+    await recordDamage({
+      storeId: store.id, productId: product.id, quantity: 2,
+      note: 'تالف', idempotencyKey: 'damage-payload-conflict',
+    })
+    await expect(recordDamage({
+      storeId: store.id, productId: product.id, quantity: 3,
+      note: 'تالف', idempotencyKey: 'damage-payload-conflict',
+    })).rejects.toThrow('مفتاح التلف مستخدم لطلب مختلف')
+    expect((await db.products.get(product.id))?.quantity).toBe(8)
+    expect(await db.damages.count()).toBe(1)
+
+    const count = await recordStockCount({
+      storeId: store.id, productId: product.id, actualQuantity: 7,
+      note: 'جرد أول', idempotencyKey: 'count-payload-conflict',
+    })
+    await expect(recordStockCount({
+      storeId: store.id, productId: product.id, actualQuantity: 6,
+      note: 'جرد أول', idempotencyKey: 'count-payload-conflict',
+    })).rejects.toThrow('مفتاح الجرد مستخدم لطلب مختلف')
+    expect((await db.products.get(product.id))?.quantity).toBe(7)
+    expect(await db.stockCounts.count()).toBe(1)
+    expect((await db.stockCounts.get(count.id))?.actualQuantity).toBe(7)
+  })
+
+  it('يرفض إعادة استخدام مفتاح مرتجع البيع مع فاتورة أو طريقة رد مختلفة', async () => {
+    const { store, product } = await seedStore()
+    await createPurchase({
+      storeId: store.id,
+      lines: [{ productId: product.id, quantity: 4, unitCost: 100 }],
+      cashPaid: 400,
+      creditPaid: 0,
+      idempotencyKey: 'return-idempotency-purchase',
+    })
+    const sale = await createSale({
+      storeId: store.id,
+      lines: [{ productId: product.id, quantity: 2, unitPrice: 150 }],
+      cashPaid: 300,
+      creditPaid: 0,
+      idempotencyKey: 'return-idempotency-sale',
+    })
+    await createSaleReturn({
+      storeId: store.id, saleId: sale.id,
+      lines: [{ productId: product.id, quantity: 1 }],
+      refundMode: 'cash', idempotencyKey: 'return-payload-conflict',
+    })
+    await expect(createSaleReturn({
+      storeId: store.id, saleId: sale.id,
+      lines: [{ productId: product.id, quantity: 1 }],
+      refundMode: 'credit', idempotencyKey: 'return-payload-conflict',
+    })).rejects.toThrow('مفتاح مرتجع البيع مستخدم لطلب مختلف')
+    expect((await db.products.get(product.id))?.quantity).toBe(3)
+    expect(await db.saleReturns.count()).toBe(1)
+  })
+
   it('يرفض إعادة استخدام مفتاح البيع مع بيانات مختلفة دون تكرار الأثر المالي أو المخزني', async () => {
     const { store, product } = await seedStore()
     await openCash({ storeId: store.id, openingBalance: 1000, idempotencyKey: 'sale-idempotency-opening' })
