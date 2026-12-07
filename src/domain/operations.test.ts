@@ -1064,4 +1064,83 @@ describe('معاملات المرحلة 2A', () => {
     expect(await db.cashMovements.where('storeId').equals(store.id).count()).toBe(1)
   })
 
+  it('يرفض تجاوز الحد الحسابي لرصيد الصندوق والعميل في البيع دون حفظ العملية', async () => {
+    const { store, product, customer } = await seedStore()
+    await openCash({
+      storeId: store.id,
+      openingBalance: Number.MAX_SAFE_INTEGER,
+      idempotencyKey: 'overflow-sale-cash-opening',
+    })
+    await db.products.put({ ...product, quantity: 1, stockValue: 100 })
+
+    await expect(createSale({
+      storeId: store.id,
+      lines: [{ productId: product.id, quantity: 1, unitPrice: 1 }],
+      cashPaid: 1,
+      creditPaid: 0,
+      idempotencyKey: 'overflow-sale-cash',
+    })).rejects.toThrow('رصيد الصندوق يتجاوز الحد الحسابي الآمن')
+
+    const cash = await db.cashAccounts.where('storeId').equals(store.id).first()
+    expect(cash?.balance).toBe(Number.MAX_SAFE_INTEGER)
+    expect((await db.products.get(product.id))?.quantity).toBe(1)
+    expect(await db.sales.count()).toBe(0)
+
+    await db.cashAccounts.put({ ...cash!, balance: 0 })
+    await db.customers.put({ ...customer, balance: Number.MAX_SAFE_INTEGER, creditLimit: 0 })
+
+    await expect(createSale({
+      storeId: store.id,
+      customerId: customer.id,
+      lines: [{ productId: product.id, quantity: 1, unitPrice: 1 }],
+      cashPaid: 0,
+      creditPaid: 1,
+      idempotencyKey: 'overflow-sale-customer',
+    })).rejects.toThrow('رصيد العميل يتجاوز الحد الحسابي الآمن')
+
+    expect((await db.customers.get(customer.id))?.balance).toBe(Number.MAX_SAFE_INTEGER)
+    expect((await db.products.get(product.id))?.quantity).toBe(1)
+    expect(await db.sales.count()).toBe(0)
+    expect(await db.debts.count()).toBe(0)
+  })
+
+  it('يرفض تجاوز الحد الحسابي لرصيد المورد عند تسجيل شراء آجل', async () => {
+    const { store, product, supplier } = await seedStore()
+    await db.suppliers.put({ ...supplier, balance: Number.MAX_SAFE_INTEGER })
+
+    await expect(createPurchase({
+      storeId: store.id,
+      supplierId: supplier.id,
+      lines: [{ productId: product.id, quantity: 1, unitCost: 1, lineTotal: 1 }],
+      cashPaid: 0,
+      creditPaid: 1,
+      idempotencyKey: 'overflow-purchase-supplier',
+    })).rejects.toThrow('رصيد المورد يتجاوز الحد الحسابي الآمن')
+
+    expect((await db.suppliers.get(supplier.id))?.balance).toBe(Number.MAX_SAFE_INTEGER)
+    expect((await db.products.get(product.id))?.quantity).toBe(0)
+    expect((await db.products.get(product.id))?.stockValue).toBe(0)
+    expect(await db.purchases.count()).toBe(0)
+    expect(await db.debts.count()).toBe(0)
+  })
+
+  it('يرفض تسجيل المصروف إذا كان رصيد الصندوق تالفاً', async () => {
+    const { store } = await seedStore()
+    await openCash({ storeId: store.id, openingBalance: 100, idempotencyKey: 'invalid-expense-cash-opening' })
+    const cash = await db.cashAccounts.where('storeId').equals(store.id).first()
+    await db.cashAccounts.put({ ...cash!, balance: Number.NaN })
+
+    await expect(createExpense({
+      storeId: store.id,
+      amount: 10,
+      category: 'اختبار',
+      idempotencyKey: 'invalid-expense-cash',
+      allowNegativeCash: true,
+    })).rejects.toThrow('رصيد الصندوق غير صالح')
+
+    expect(Number.isNaN((await db.cashAccounts.get(cash!.id))?.balance)).toBe(true)
+    expect(await db.expenses.count()).toBe(0)
+    expect(await db.cashMovements.where('type').equals('expense').count()).toBe(0)
+  })
+
 })
