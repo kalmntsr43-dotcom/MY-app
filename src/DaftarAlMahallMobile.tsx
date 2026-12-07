@@ -1538,18 +1538,16 @@ export function DaftarAlMahallMobile() {
         return;
       }
       localStorage.setItem(LEGACY_CURRENCY_ARCHIVE_KEY, serializedArchives);
+      // Replace the complete persisted dataset. Missing optional collections in
+      // older backups become empty/default values rather than leaking records
+      // from the shop that happened to be open before this restore.
       setProducts(payload.products as ProductItem[]);
       setCustomers(payload.customers as CustomerDebt[]);
-      if (Array.isArray(payload.supplierBills))
-        setSupplierBills(payload.supplierBills as SupplierBillRecord[]);
-      if (Array.isArray(payload.expenses))
-        setExpenses(payload.expenses as ExpenseEntry[]);
-      if (Array.isArray(payload.invoices))
-        setInvoices(payload.invoices as InvoiceRecord[]);
-      if (Array.isArray(payload.wallets) && payload.wallets.length > 0)
-        setWallets(payload.wallets);
-      if (typeof payload.debtCollectionsYer === "number")
-        setDebtCollectionsYer(payload.debtCollectionsYer);
+      setSupplierBills((payload.supplierBills ?? []) as SupplierBillRecord[]);
+      setExpenses((payload.expenses ?? []) as ExpenseEntry[]);
+      setInvoices((payload.invoices ?? []) as InvoiceRecord[]);
+      setWallets(payload.wallets && payload.wallets.length > 0 ? payload.wallets : DEFAULT_WALLETS);
+      setDebtCollectionsYer(payload.debtCollectionsYer ?? 0);
       setDebtCollectionsSar(0);
       setInternalTransfers([]);
       setSarToYerRate(DEFAULT_SAR_TO_YER_RATE);
