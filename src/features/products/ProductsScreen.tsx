@@ -10,6 +10,7 @@ import {
 } from '../../domain/products'
 import type { Product, Store } from '../../domain/types'
 import { calculatePerKilogramLineTotal } from '../../domain/quantity'
+import { formatMoney, parseIntegerAmount } from '../../domain/money'
 
 interface Props {
   store: Store
@@ -115,8 +116,22 @@ export function ProductsScreen({ store }: Props) {
   async function save() {
     setError('')
     try {
-      const quantity = Number(draft.quantity)
-      const cost = Number(draft.cost)
+      const quantity = parseIntegerAmount(draft.quantity)
+      const cost = parseIntegerAmount(draft.cost)
+      const unitsPerCarton = parseIntegerAmount(draft.unitsPerCarton)
+      const retailPrice = parseIntegerAmount(draft.retailPrice)
+      const wholesalePrice = parseIntegerAmount(draft.wholesalePrice)
+      const reorderLevel = parseIntegerAmount(draft.reorderLevel)
+      const halfKgPrice = draft.halfKgPrice.trim() ? parseIntegerAmount(draft.halfKgPrice) : undefined
+      const quarterKgPrice = draft.quarterKgPrice.trim() ? parseIntegerAmount(draft.quarterKgPrice) : undefined
+      const stockValue = quantity === 0 ? 0 : draft.unit === 'gram'
+        ? calculatePerKilogramLineTotal(quantity, cost)
+        : quantity * cost
+      if (![quantity, cost, unitsPerCarton, retailPrice, wholesalePrice, reorderLevel, stockValue].every(Number.isSafeInteger) ||
+          (halfKgPrice !== undefined && !Number.isSafeInteger(halfKgPrice)) ||
+          (quarterKgPrice !== undefined && !Number.isSafeInteger(quarterKgPrice))) {
+        throw new Error('تحقق من الكميات والأسعار؛ يجب أن تكون أعداداً صحيحة ضمن النطاق المسموح')
+      }
       await saveProduct(store.id, {
         name: draft.name,
         barcode: draft.unitBarcode || draft.barcode,
@@ -125,14 +140,14 @@ export function ProductsScreen({ store }: Props) {
         category: draft.category,
         quantity,
         unit: draft.unit,
-        unitsPerCarton: Number(draft.unitsPerCarton),
-        stockValue: quantity === 0 ? 0 : draft.unit === 'gram' ? calculatePerKilogramLineTotal(quantity, cost) : quantity * cost,
+        unitsPerCarton,
+        stockValue,
         lastKnownCost: cost,
-        retailPriceHalfKg: draft.unit === 'gram' && Number(draft.halfKgPrice) > 0 ? Number(draft.halfKgPrice) : undefined,
-        retailPriceQuarterKg: draft.unit === 'gram' && Number(draft.quarterKgPrice) > 0 ? Number(draft.quarterKgPrice) : undefined,
-        retailPrice: Number(draft.retailPrice),
-        wholesalePrice: Number(draft.wholesalePrice),
-        reorderLevel: Number(draft.reorderLevel),
+        retailPriceHalfKg: draft.unit === 'gram' && (halfKgPrice ?? 0) > 0 ? halfKgPrice : undefined,
+        retailPriceQuarterKg: draft.unit === 'gram' && (quarterKgPrice ?? 0) > 0 ? quarterKgPrice : undefined,
+        retailPrice,
+        wholesalePrice,
+        reorderLevel,
         archived: false,
         size: draft.size || undefined,
         color: draft.color || undefined,
@@ -257,7 +272,7 @@ export function ProductsScreen({ store }: Props) {
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
                     <h2 className="font-bold">{product.name}</h2>
-                    <p className="mt-1 text-sm text-slate-500">{product.category || 'بدون تصنيف'} · المخزون {product.quantity} · التجزئة {product.retailPrice} · الجملة {product.wholesalePrice}</p>
+                    <p className="mt-1 text-sm text-slate-500">{product.category || 'بدون تصنيف'} · المخزون {product.quantity} · التجزئة {formatMoney(product.retailPrice)} · الجملة {formatMoney(product.wholesalePrice)}</p>
                     {(product.unitBarcode || product.barcode || product.cartonBarcode) && (
                       <p className="mt-1 text-xs text-slate-500">
                         {product.unitBarcode || product.barcode ? `باركود الحبة: ${product.unitBarcode || product.barcode}` : ''}
