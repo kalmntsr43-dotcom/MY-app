@@ -321,6 +321,41 @@ describe('معاملات المرحلة 2A', () => {
     expect(await db.expenses.count()).toBe(1)
   })
 
+  it('يرفض اختلاف وحدة البيع أو الشراء عند إعادة استخدام المفتاح', async () => {
+    const { store, product } = await seedStore()
+    await openCash({ storeId: store.id, openingBalance: 3000, idempotencyKey: 'unit-replay-opening' })
+    await createPurchase({
+      storeId: store.id,
+      lines: [{ productId: product.id, quantity: 5, unitCost: 100 }],
+      cashPaid: 500, creditPaid: 0, idempotencyKey: 'unit-replay-stock',
+    })
+
+    await createPurchase({
+      storeId: store.id,
+      lines: [{ productId: product.id, quantity: 1, unit: 'carton', unitCost: 100 }],
+      cashPaid: 100, creditPaid: 0, idempotencyKey: 'unit-replay-purchase',
+    })
+    await expect(createPurchase({
+      storeId: store.id,
+      lines: [{ productId: product.id, quantity: 1, unitCost: 100 }],
+      cashPaid: 100, creditPaid: 0, idempotencyKey: 'unit-replay-purchase',
+    })).rejects.toThrow('مفتاح الشراء مستخدم لطلب مختلف')
+
+    await createSale({
+      storeId: store.id,
+      lines: [{ productId: product.id, quantity: 1, unit: 'carton', unitPrice: 150 }],
+      cashPaid: 150, creditPaid: 0, idempotencyKey: 'unit-replay-sale',
+    })
+    await expect(createSale({
+      storeId: store.id,
+      lines: [{ productId: product.id, quantity: 1, unitPrice: 150 }],
+      cashPaid: 150, creditPaid: 0, idempotencyKey: 'unit-replay-sale',
+    })).rejects.toThrow('مفتاح البيع مستخدم لطلب مختلف')
+
+    expect(await db.purchases.count()).toBe(2)
+    expect(await db.sales.count()).toBe(1)
+  })
+
   it('يسجل السحب كنوع مستقل ويرفض إعادة استخدام مفتاحه لطلب مختلف', async () => {
     const { store } = await seedStore()
     await openCash({ storeId: store.id, openingBalance: 1000, idempotencyKey: 'withdrawal-idempotency-opening' })
