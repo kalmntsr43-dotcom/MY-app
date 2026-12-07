@@ -61,3 +61,6 @@ revoke all on function public.create_store_for_current_user(text, text, boolean)
 grant execute on function public.create_store_for_current_user(text, text, boolean) to authenticated;
 
 commit;
+
+-- Refresh PostgREST's function schema cache so the new RPC is immediately discoverable.
+notify pgrst, 'reload schema';
