@@ -30,6 +30,7 @@ export function DebtScreen({ store }: Props) {
   const [creditLimit, setCreditLimit] = useState('0')
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
+  const [savingAction, setSavingAction] = useState<'customer' | 'payment' | null>(null)
 
   async function reload() {
     setCustomers(await db.customers.where('storeId').equals(store.id).toArray())
@@ -51,6 +52,8 @@ export function DebtScreen({ store }: Props) {
   async function addCustomer() {
     setError('')
     setSuccess('')
+    if (savingAction) return
+    setSavingAction('customer')
     try {
       if (!customerName.trim()) throw new Error('يرجى إدخال اسم العميل')
       const timestamp = new Date().toISOString()
@@ -71,12 +74,16 @@ export function DebtScreen({ store }: Props) {
       await reload()
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'تعذر إضافة العميل')
+    } finally {
+      setSavingAction(null)
     }
   }
 
   async function pay() {
     setError('')
     setSuccess('')
+    if (savingAction) return
+    setSavingAction('payment')
     try {
       if (!partyId) throw new Error('يرجى اختيار عميل أو مورد')
       const paymentAmount = parseIntegerAmount(amount)
@@ -93,6 +100,8 @@ export function DebtScreen({ store }: Props) {
       await reload()
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'تعذر التسديد')
+    } finally {
+      setSavingAction(null)
     }
   }
 
@@ -148,7 +157,7 @@ export function DebtScreen({ store }: Props) {
           <input className="min-h-12 rounded-xl border px-3" placeholder="اسم العميل" value={customerName} onChange={(event) => setCustomerName(event.target.value)} />
           <input className="min-h-12 rounded-xl border px-3" placeholder="رقم الهاتف" value={customerPhone} onChange={(event) => setCustomerPhone(event.target.value)} />
           <input inputMode="numeric" className="min-h-12 rounded-xl border px-3" placeholder="حد الدين (0 بلا حد)" value={creditLimit} onChange={(event) => setCreditLimit(event.target.value)} />
-          <button type="button" className="min-h-12 rounded-xl border border-emerald-300" onClick={addCustomer}>إضافة عميل</button>
+          <button type="button" disabled={savingAction !== null} className="min-h-12 rounded-xl border border-emerald-300 disabled:cursor-not-allowed disabled:opacity-50" onClick={addCustomer}>{savingAction === 'customer' ? 'جارٍ إضافة العميل...' : 'إضافة عميل'}</button>
         </div>
       </section>
 
@@ -170,7 +179,7 @@ export function DebtScreen({ store }: Props) {
             <option>جوالي</option>
             <option>تحويل بنكي</option>
           </select>
-          <button type="button" className="min-h-12 rounded-xl bg-emerald-900 font-bold text-white" onClick={pay}>تسديد</button>
+          <button type="button" disabled={savingAction !== null} className="min-h-12 rounded-xl bg-emerald-900 font-bold text-white disabled:cursor-not-allowed disabled:opacity-50" onClick={pay}>{savingAction === 'payment' ? 'جارٍ تسجيل التسديد...' : 'تسديد'}</button>
         </div>
 
         {selectedParty && (
@@ -190,8 +199,8 @@ export function DebtScreen({ store }: Props) {
                 {selectedDebts.map((debt) => (
                   <tr key={debt.id} className="border-b">
                     <td className="p-2">{debt.dateKey}</td>
-                    <td className="p-2">{debt.originalAmount}</td>
-                    <td className="p-2">{debt.remainingAmount}</td>
+                    <td className="p-2">{formatMoney(debt.originalAmount)}</td>
+                    <td className="p-2">{formatMoney(debt.remainingAmount)}</td>
                     <td className="p-2">{debt.settled ? 'مسدد' : 'مفتوح'}</td>
                   </tr>
                 ))}
@@ -200,7 +209,7 @@ export function DebtScreen({ store }: Props) {
           </div>
         )}
         {error && <p className="mt-4 rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">{error}</p>}
-        {success && <p className="mt-4 rounded-xl bg-emerald-50 px-3 py-2 text-sm text-emerald-800">{success}</p>}
+        {success && <p className="mt-4 rounded-xl bg-emerald-50 px-3 py-2 text-sm text-emerald-800" role="status">{success}</p>}
       </section>
 
       {partyType === 'supplier' && (
