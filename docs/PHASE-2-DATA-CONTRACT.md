@@ -137,7 +137,7 @@ Every command must accept an idempotency key. A repeated key with the same reque
 
 ## 9. Gaps to resolve before writing SQL migrations
 
-1. Confirm whether every shop is strictly YER-only in the active product specification and remove legacy SAR behavior from commercial workflows without losing any required historical display.
+1. YER-only is an approved product decision: all new commercial records, screens, reports, exports and database monetary columns use Yemeni rials only. Legacy SAR records, if any, are quarantined for review/export and are never silently converted or mixed into YER totals.
 2. Decide the exact quantity precision and supported units/conversions.
 3. Confirm whether multiple cash drawers/accounts per shop are required or one default drawer is sufficient initially.
 4. Define opening stock, opening customer debt and opening supplier balances as explicit opening events.
@@ -145,6 +145,13 @@ Every command must accept an idempotency key. A repeated key with the same reque
 6. Map legacy localStorage records and Dexie domain records into the canonical entities; identify fields that have no reliable equivalent.
 7. Decide whether device approval/trial subscription remains in scope and how it relates to authenticated accounts.
 8. Inspect the live Supabase schema, functions, triggers, grants and RLS in read-only mode before any migration is executed.
+
+## 9A. Approved product decisions
+
+- Currency: YER only (`ر.ي`). No SAR transaction mode, exchange-rate field, currency conversion or multi-currency ledger is part of the target product.
+- Money: integer Yemeni rials; no fractional currency values.
+- Weight-based stock quantities remain fractional-capable and must not be confused with money precision.
+- Existing legacy SAR fields are migration exceptions only. They must be inventoried and archived/exported separately; never reinterpret an SAR amount as YER or convert it using a guessed rate.
 
 ## 10. Current implementation boundary
 
