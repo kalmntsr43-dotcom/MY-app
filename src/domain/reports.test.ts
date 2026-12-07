@@ -100,6 +100,13 @@ describe('التقارير', () => {
     expect(report.currentSupplierDebt).toBe(300)
   })
 
+  it('يدعم الفترة المخصصة ويرفض التاريخ غير الصحيح أو البداية المتأخرة', () => {
+    const custom = { start: '2026-11-15', end: '2026-12-06' }
+    expect(getReportRange('custom', new Date('2026-12-06T12:00:00Z'), custom)).toEqual(custom)
+    expect(() => getReportRange('custom', new Date(), undefined)).toThrow('حدد بداية الفترة ونهايتها')
+    expect(() => getReportRange('custom', new Date(), { start: '2026-12-07', end: '2026-12-06' })).toThrow('فترة التقرير غير صالحة')
+    expect(() => getReportRange('custom', new Date(), { start: '2026-02-30', end: '2026-03-01' })).toThrow('فترة التقرير غير صالحة')
+  })
   it('يبني نطاق الأسبوع والشهر والسنة', () => {
     const date = new Date('2026-12-06T12:00:00Z')
     expect(getReportRange('week', date)).toEqual({ start: '2026-11-30', end: '2026-12-06' })
