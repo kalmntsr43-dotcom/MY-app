@@ -1140,7 +1140,7 @@ describe('معاملات المرحلة 2A', () => {
 
     expect(Number.isNaN((await db.cashAccounts.get(cash!.id))?.balance)).toBe(true)
     expect(await db.expenses.count()).toBe(0)
-    expect(await db.cashMovements.where('type').equals('expense').count()).toBe(0)
+    expect((await db.cashMovements.toArray()).filter((movement) => movement.type === 'expense')).toHaveLength(0)
   })
 
 })
