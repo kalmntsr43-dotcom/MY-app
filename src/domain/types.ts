@@ -126,6 +126,22 @@ export interface Debt extends BaseRecord {
   settled: boolean
 }
 
+export interface Payment extends BaseRecord {
+  dateKey: string
+  partyType: 'customer' | 'supplier'
+  partyId: EntityId
+  amount: number
+  channel?: string
+  note?: string
+  idempotencyKey: string
+}
+
+export interface PaymentAllocation extends BaseRecord {
+  paymentId: EntityId
+  debtId: EntityId
+  amount: number
+}
+
 export interface CashAccount extends BaseRecord {
   balance: number
   openingBalance: number
