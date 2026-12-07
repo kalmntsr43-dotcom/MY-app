@@ -43,13 +43,16 @@ export function HomeDashboard({ store }: Props) {
     Promise.all([
       buildStoreReport(store.id, 'today'),
       db.products.where('storeId').equals(store.id).filter((item) => !item.archived).toArray(),
-      db.cashAccounts.where('storeId').equals(store.id).first(),
-    ]).then(([report, products, cash]) => {
+      db.cashAccounts.where('storeId').equals(store.id).toArray(),
+    ]).then(([report, products, cashAccounts]) => {
+      // Cash accounts are date-scoped. Never show an arbitrary older day's
+      // account as the current drawer balance on the home dashboard.
+      const todayCash = cashAccounts.find((account) => account.openedDateKey === report.range.end)
       if (!active) return
       setData({
         sales: report.sales,
         profit: report.profit,
-        cash: cash?.balance ?? 0,
+        cash: todayCash?.balance ?? 0,
         customerDebt: report.currentCustomerDebt,
         supplierDebt: report.currentSupplierDebt,
         productCount: products.length,
