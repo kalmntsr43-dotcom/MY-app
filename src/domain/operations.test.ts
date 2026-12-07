@@ -1527,4 +1527,55 @@ describe('معاملات المرحلة 2A', () => {
     expect(await db.paymentAllocations.where('paymentId').equals(payment.id).count()).toBe(2)
   })
 
+
+  it('يحوّل شراء الكراتين إلى وحدات مخزون صحيحة ويحافظ على قيمة التكلفة', async () => {
+    const { store, product } = await seedStore()
+    await db.products.put({ ...product, unitsPerCarton: 12 })
+    await openCash({ storeId: store.id, openingBalance: 5000, idempotencyKey: 'carton-purchase-opening' })
+
+    const purchase = await createPurchase({
+      storeId: store.id,
+      lines: [{ productId: product.id, quantity: 2, unit: 'carton', unitCost: 1200 }],
+      cashPaid: 2400,
+      creditPaid: 0,
+      idempotencyKey: 'carton-purchase-stock',
+    })
+
+    const savedProduct = await db.products.get(product.id)
+    expect(purchase.lines[0]).toMatchObject({
+      enteredQuantity: 2,
+      enteredUnit: 'carton',
+      quantity: 24,
+      conversionFactorSnapshot: 12,
+      lineTotal: 2400,
+    })
+    expect(savedProduct).toMatchObject({ quantity: 24, stockValue: 2400, lastKnownCost: 100 })
+    expect((await db.cashAccounts.where('storeId').equals(store.id).first())?.balance).toBe(2600)
+    expect((await db.stockMovements.where('referenceId').equals(purchase.id).first())?.quantityChange).toBe(24)
+  })
+
+  it('يسجل شراء الوزن بالكيلو في مخزون الجرام دون خلط تكلفة الوحدة', async () => {
+    const { store, product } = await seedStore()
+    await db.products.put({ ...product, unit: 'gram', quantity: 0, stockValue: 0, lastKnownCost: 0 })
+    await openCash({ storeId: store.id, openingBalance: 12000, idempotencyKey: 'weight-purchase-opening' })
+
+    const purchase = await createPurchase({
+      storeId: store.id,
+      lines: [{ productId: product.id, quantity: 2, unit: 'kilogram', unitCost: 5000 }],
+      cashPaid: 10000,
+      creditPaid: 0,
+      idempotencyKey: 'weight-purchase-stock',
+    })
+
+    const savedProduct = await db.products.get(product.id)
+    expect(purchase.lines[0]).toMatchObject({
+      enteredQuantity: 2,
+      enteredUnit: 'kilogram',
+      quantity: 2000,
+      lineTotal: 10000,
+    })
+    expect(savedProduct).toMatchObject({ quantity: 2000, stockValue: 10000, lastKnownCost: 5000 })
+    expect((await db.cashAccounts.where('storeId').equals(store.id).first())?.balance).toBe(2000)
+  })
+
 })
