@@ -484,7 +484,19 @@ export async function createWithdrawal(input: WithdrawalInput): Promise<void> {
       .where('[storeId+idempotencyKey]')
       .equals([input.storeId, input.idempotencyKey])
       .first()
-    if (existing) return
+    if (existing) {
+      if (existing.operation !== 'withdrawal') throw new Error('مفتاح العملية مستخدم لنوع عملية مختلف')
+      const previous = await db.cashMovements
+        .where('storeId').equals(input.storeId)
+        .filter((movement) =>
+          movement.type === 'withdrawal' &&
+          movement.amount === input.amount &&
+          movement.description === (input.note || 'سحب شخصي') &&
+          movement.dateKey === (input.dateKey ?? existing.dateKey)
+        ).first()
+      if (!previous) throw new Error('مفتاح السحب مستخدم لطلب مختلف؛ أنشئ مفتاحاً جديداً')
+      return
+    }
     const dateKey = input.dateKey ?? adenDateKey()
     const cash = await getOrCreateCash(input.storeId, dateKey)
     if (!Number.isSafeInteger(cash.balance)) throw new Error('رصيد الصندوق غير صالح')
@@ -506,7 +518,7 @@ export async function createWithdrawal(input: WithdrawalInput): Promise<void> {
     await db.operations.put({
       ...base(input.storeId),
       dateKey,
-      operation: 'expense',
+      operation: 'withdrawal',
       idempotencyKey: input.idempotencyKey,
       referenceId: cash.id,
     })
@@ -523,7 +535,12 @@ export async function createExpense(input: ExpenseInput): Promise<Expense> {
       .first()
     if (existingOperation) {
       const existing = await db.expenses.get(existingOperation.referenceId)
-      if (!existing) throw new Error('تعذر استعادة المصروف')
+      if (!existing) throw new Error('مفتاح العملية مستخدم لنوع عملية مختلف أو تعذر استعادة المصروف')
+      if (existing.amount !== input.amount ||
+          existing.category !== input.category ||
+          (existing.note ?? '') !== (input.note ?? '')) {
+        throw new Error('مفتاح المصروف مستخدم لطلب مختلف؛ أنشئ مفتاحاً جديداً')
+      }
       return existing
     }
     const dateKey = input.dateKey ?? adenDateKey()
