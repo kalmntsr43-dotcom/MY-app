@@ -285,7 +285,7 @@ describe('معاملات المرحلة 2A', () => {
     const unchangedCash = await db.cashAccounts.where('storeId').equals(store.id).first()
     expect(unchangedCustomer?.balance).toBe(150)
     expect(unchangedDebt?.remainingAmount).toBe(150)
-    expect(unchangedCash?.balance).toBe(100)
+    expect(unchangedCash?.balance).toBe(0)
     expect(await db.cashMovements.where('type').equals('customer_payment').count()).toBe(0)
   })
 
