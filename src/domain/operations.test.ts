@@ -137,6 +137,7 @@ describe('معاملات المرحلة 2A', () => {
 
   it('يحول شراء وبيع الوزن إلى جرامات مع حفظ سعر الكيلو ووحدة الفاتورة', async () => {
     const { store } = await seedStore()
+    await openCash({ storeId: store.id, openingBalance: 5000, idempotencyKey: 'weight-opening-cash' })
     const weightProduct: Product = {
       id: 'weight-product',
       storeId: store.id,
@@ -197,6 +198,7 @@ describe('معاملات المرحلة 2A', () => {
 
   it('يحول شراء وبيع الكرتون إلى قطع ويحتفظ بسعر الكرتون', async () => {
     const { store, product } = await seedStore()
+    await openCash({ storeId: store.id, openingBalance: 5000, idempotencyKey: 'carton-opening-cash' })
     const cartonProduct = { ...product, id: 'carton-product', unitsPerCarton: 12 }
     await db.products.put(cartonProduct)
 
