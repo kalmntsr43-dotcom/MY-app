@@ -1932,7 +1932,7 @@ describe('معاملات المرحلة 2A', () => {
 
     expect((await db.products.get(product.id))?.quantity).toBe(2)
     expect(await db.stockMovements.where('type').equals('sale_cancel').count()).toBe(1)
-    expect(await db.audits.where('action').equals('sale_cancel').count()).toBe(1)
+    expect(await db.audits.where('storeId').equals(store.id).filter((item) => item.action === 'sale_cancel').count()).toBe(1)
   })
 
   it('يعيد نتيجة إلغاء الشراء عند إعادة نفس الطلب ويرفض مفتاحاً جديداً للإلغاء نفسه', async () => {
@@ -1955,7 +1955,7 @@ describe('معاملات المرحلة 2A', () => {
 
     expect((await db.products.get(product.id))?.quantity).toBe(0)
     expect(await db.stockMovements.where('type').equals('purchase_cancel').count()).toBe(1)
-    expect(await db.audits.where('action').equals('purchase_cancel').count()).toBe(1)
+    expect(await db.audits.where('storeId').equals(store.id).filter((item) => item.action === 'purchase_cancel').count()).toBe(1)
   })
 
 })
