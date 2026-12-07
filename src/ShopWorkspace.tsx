@@ -95,7 +95,20 @@ export default function ShopWorkspace() {
     setLoading(true)
     setError('')
     try {
-      const stores = (await db.stores.toArray()).filter((item) => item.onboardingCompleted === true)
+      const client = getSupabaseClient()
+      const { data: userResult, error: userError } = await client.auth.getUser()
+      if (userError) throw userError
+      if (!userResult.user) throw new Error('انتهت جلسة الدخول. سجّل الدخول مجدداً.')
+      const { data: memberships, error: membershipError } = await client
+        .from('store_memberships')
+        .select('store_id')
+        .eq('user_id', userResult.user.id)
+        .eq('status', 'active')
+      if (membershipError) throw membershipError
+      const allowedStoreIds = new Set((memberships ?? []).map((membership) => membership.store_id))
+      const stores = (await db.stores.toArray()).filter((item) =>
+        item.onboardingCompleted === true && allowedStoreIds.has(item.id),
+      )
       const preferredId = localStorage.getItem(ACTIVE_STORE_KEY)
       const active = stores.find((item) => item.id === preferredId) ?? stores[0] ?? null
       setStore(active)
