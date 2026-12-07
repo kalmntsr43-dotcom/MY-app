@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { createInvoiceId, filterPosProducts } from "./features/sale/posSearch";
 import {
   Store,
   KeyRound,
@@ -563,6 +564,7 @@ export function DaftarAlMahallMobile() {
   // المرحلة الأولى: نقطة البيع + عملة الفاتورة
   const [carts, setCarts] = useState<CartLine[][]>([[], []]);
   const [activeCartIndex, setActiveCartIndex] = useState<number>(0);
+  const [posProductSearch, setPosProductSearch] = useState("");
   const [barcodeInput, setBarcodeInput] = useState("");
   const [defaultSaleType, setDefaultSaleType] = useState<ItemUnitOption>(
     "unit"
@@ -612,6 +614,7 @@ export function DaftarAlMahallMobile() {
     "وجّه الكاميرا نحو الباركود ليُضاف تلقائياً..."
   );
   const barcodeInputRef = useRef<HTMLInputElement | null>(null);
+  const saleCompletionSignatureRef = useRef<string | null>(null);
   const stockCartonBarcodeRef = useRef<HTMLInputElement | null>(null);
   const stockUnitBarcodeRef = useRef<HTMLInputElement | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
@@ -754,6 +757,14 @@ export function DaftarAlMahallMobile() {
   const currentTheme =
     THEME_PRESETS[session.themeId] ?? THEME_PRESETS.emerald_gold;
   const currentCart = carts[activeCartIndex] ?? [];
+  const visiblePosProducts = useMemo(
+    () => filterPosProducts(products, posProductSearch),
+    [products, posProductSearch]
+  );
+
+  useEffect(() => {
+    if (currentCart.length === 0) saleCompletionSignatureRef.current = null;
+  }, [currentCart.length, activeCartIndex]);
 
   const topSellingProducts = useMemo(
     () => products.filter((p) => p.topSelling).slice(0, MAX_TOP_SELLING),
@@ -1266,7 +1277,7 @@ export function DaftarAlMahallMobile() {
     );
 
     const invoice: InvoiceRecord = {
-      id: `INV-${Math.floor(1000 + Math.random() * 9000)}`,
+      id: createInvoiceId(),
       customerName: "زبون نقدي",
       customerPhone: "",
       activity: session.activity,
@@ -3298,7 +3309,8 @@ export function DaftarAlMahallMobile() {
                     <button
                       type="button"
                       onClick={handleCompleteSale}
-                      className={`w-full py-2.5 px-4 rounded-2xl ${currentTheme.primaryBg} ${currentTheme.primaryHover} text-[#fdfaf0] font-extrabold text-sm border border-[#c99b3b]/60 transition`}
+                      disabled={currentCart.length === 0}
+                      className={`w-full py-2.5 px-4 rounded-2xl ${currentTheme.primaryBg} ${currentTheme.primaryHover} text-[#fdfaf0] font-extrabold text-sm border border-[#c99b3b]/60 transition disabled:opacity-45 disabled:cursor-not-allowed`}
                     >
                       إتمام الفاتورة
                     </button>
@@ -3312,28 +3324,32 @@ export function DaftarAlMahallMobile() {
                 >
                   <div className="flex items-center justify-between">
                     <h2 className="font-bold text-sm text-[#143d29]">
-                      الأصناف ({products.length})
+                      الأصناف ({visiblePosProducts.length})
                     </h2>
                     <span className="text-[11px] text-[#5c7367]">
                       نشاط المحل الأساسي: {session.activity}
                     </span>
                   </div>
 
-                  <div
-                    className={
-                      session.desktopViewMode
-                        ? "grid grid-cols-1 sm:grid-cols-2 gap-3"
-                        : "divide-y divide-[#eef3f0]"
-                    }
-                  >
-                    {products.map((prod) => (
+                  <div className="mb-3">
+                    <input
+                      type="search"
+                      value={posProductSearch}
+                      onChange={(e) => setPosProductSearch(e.target.value)}
+                      placeholder="ابحث عن اسم الصنف أو الباركود..."
+                      aria-label="البحث في أصناف البيع"
+                      className="w-full min-h-11 rounded-xl border border-[#c7d6cd] bg-[#fafcfb] px-3 text-sm focus:outline-none focus:border-[#143d29]"
+                    />
+                  </div>
+                  <div className="grid grid-cols-2 sm:grid-cols-2 xl:grid-cols-3 gap-2.5">
+                    {visiblePosProducts.length === 0 ? (
+                      <p className="col-span-full rounded-xl border border-dashed border-[#d6e2da] bg-[#fafcfb] p-4 text-center text-xs text-[#647a6e]">
+                        لا توجد أصناف تطابق البحث.
+                      </p>
+                    ) : visiblePosProducts.map((prod) => (
                       <div
                         key={prod.id}
-                        className={`py-2.5 flex flex-wrap items-center justify-between gap-2 ${
-                          session.desktopViewMode
-                            ? "border border-[#eef3f0] rounded-xl px-3 bg-[#fafcfb]"
-                            : ""
-                        }`}
+                        className="min-w-0 rounded-xl border border-[#eef3f0] bg-[#fafcfb] p-2.5 flex flex-col justify-between gap-2"
                       >
                         <div>
                           <div className="font-bold text-sm text-[#132a1e] flex flex-wrap items-center gap-1.5">
