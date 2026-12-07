@@ -84,6 +84,27 @@ describe("quarantineLegacyCurrencies", () => {
     expect(result.hasLegacyCurrencyData).toBe(true);
   });
 
+  it("rejects malformed customer collections and movement lists", () => {
+    expect(() => quarantineLegacyCurrencies({ customers: {} })).toThrow(
+      "Invalid customers collection in backup.",
+    );
+    expect(() => quarantineLegacyCurrencies({
+      customers: [{ id: "c1", movements: {} }],
+    })).toThrow("Invalid customer movements for c1 in backup.");
+  });
+
+  it("quarantines malformed legacy SAR balances instead of silently treating them as zero", () => {
+    const result = quarantineLegacyCurrencies({
+      customers: [{ id: "c1", balanceYer: 500, balanceSar: "75" }],
+    });
+    const customers = result.data.customers as Array<Record<string, unknown>>;
+    expect(customers[0].balanceSar).toBe(0);
+    expect(result.archive.unsupportedCurrencyRecords).toEqual([
+      { collection: "customers.balanceSar", record: { customerId: "c1", balanceSar: "75" } },
+    ]);
+    expect(result.hasLegacyCurrencyData).toBe(true);
+  });
+
   it("rejects a non-object backup payload", () => {
     expect(() => quarantineLegacyCurrencies(null)).toThrow("Backup data must be an object.");
   });
