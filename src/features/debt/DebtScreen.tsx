@@ -13,6 +13,7 @@ export function DebtScreen({ store }: Props) {
   const [partyType, setPartyType] = useState<'customer' | 'supplier'>('customer')
   const [partyId, setPartyId] = useState('')
   const [amount, setAmount] = useState('')
+  const [paymentChannel, setPaymentChannel] = useState('نقد كاش')
   const [customerName, setCustomerName] = useState('')
   const [customerPhone, setCustomerPhone] = useState('')
   const [creditLimit, setCreditLimit] = useState('0')
@@ -67,16 +68,17 @@ export function DebtScreen({ store }: Props) {
     setSuccess('')
     try {
       if (!partyId) throw new Error('يرجى اختيار عميل أو مورد')
-      const payment = parseIntegerAmount(amount)
-      await createPayment({
+      const paymentAmount = parseIntegerAmount(amount)
+      const receipt = await createPayment({
         storeId: store.id,
         partyType,
         partyId,
-        amount: payment,
+        amount: paymentAmount,
+        channel: paymentChannel,
         idempotencyKey: crypto.randomUUID(),
       })
       setAmount('')
-      setSuccess(partyType === 'customer' ? 'تم تسديد دين العميل وإدخاله للصندوق' : 'تم تسديد دين المورد')
+      setSuccess(`${partyType === 'customer' ? 'تم تسديد دين العميل وإدخاله للصندوق' : 'تم تسديد دين المورد'} · إيصال ${receipt.id.slice(0, 8)} · ${receipt.amount} ر.ي`)
       await reload()
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'تعذر التسديد')
@@ -141,7 +143,7 @@ export function DebtScreen({ store }: Props) {
 
       <section className="mt-5 rounded-3xl border border-amber-200/70 bg-white p-5 dark:border-emerald-800 dark:bg-emerald-950">
         <h2 className="font-bold">تسديد دين</h2>
-        <div className="mt-3 grid gap-3 sm:grid-cols-4">
+        <div className="mt-3 grid gap-3 sm:grid-cols-5">
           <select className="min-h-12 rounded-xl border px-3" value={partyType} onChange={(event) => { setPartyType(event.target.value as 'customer' | 'supplier'); setPartyId('') }}>
             <option value="customer">عميل</option>
             <option value="supplier">مورد</option>
@@ -150,7 +152,13 @@ export function DebtScreen({ store }: Props) {
             <option value="">اختر {partyType === 'customer' ? 'العميل' : 'المورد'}</option>
             {parties.map((party) => <option key={party.id} value={party.id}>{party.name} · {party.balance} ريال</option>)}
           </select>
-          <input inputMode="numeric" className="min-h-12 rounded-xl border px-3" placeholder="مبلغ التسديد" value={amount} onChange={(event) => setAmount(event.target.value)} />
+          <input inputMode="numeric" className="min-h-12 rounded-xl border px-3" placeholder="مبلغ التسديد (ر.ي)" value={amount} onChange={(event) => setAmount(event.target.value)} />
+          <select className="min-h-12 rounded-xl border px-3" value={paymentChannel} onChange={(event) => setPaymentChannel(event.target.value)}>
+            <option>نقد كاش</option>
+            <option>جيب</option>
+            <option>جوالي</option>
+            <option>تحويل بنكي</option>
+          </select>
           <button type="button" className="min-h-12 rounded-xl bg-emerald-900 font-bold text-white" onClick={pay}>تسديد</button>
         </div>
 
