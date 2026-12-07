@@ -229,6 +229,7 @@ export interface StockMovement extends BaseRecord {
   productId: EntityId
   type: 'opening' | 'purchase' | 'sale' | 'sale_return' | 'purchase_return' | 'damage' | 'count' | 'sale_cancel' | 'purchase_cancel'
   quantityChange: number
+  /** Signed change in stock value: positive adds value, negative removes it. */
   costImpact: number
   referenceId: EntityId
   note?: string
