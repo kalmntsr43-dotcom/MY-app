@@ -847,15 +847,22 @@ export async function createSaleReturn(input: SaleReturnInput): Promise<SaleRetu
         .toArray()
       for (const debt of saleDebts) {
         if (remaining === 0) break
+        if (!Number.isSafeInteger(debt.remainingAmount) || debt.remainingAmount < 0) {
+          throw new Error('سجل دين العميل غير صالح لمعالجة المرتجع')
+        }
         const applied = Math.min(debt.remainingAmount, remaining)
+        const customer = await db.customers.get(sale.customerId)
+        if (applied > 0 && (!customer || customer.storeId !== input.storeId ||
+            !Number.isSafeInteger(customer.balance) || customer.balance < applied)) {
+          throw new Error('رصيد العميل لا يطابق الدين المسجل؛ تعذر معالجة المرتجع بأمان')
+        }
         debt.remainingAmount -= applied
         debt.settled = debt.remainingAmount === 0
         debt.updatedAt = new Date().toISOString()
         await db.debts.put(debt)
         remaining -= applied
-        const customer = await db.customers.get(sale.customerId)
-        if (customer) {
-          customer.balance = Math.max(0, customer.balance - applied)
+        if (customer && applied > 0) {
+          customer.balance -= applied
           customer.updatedAt = new Date().toISOString()
           await db.customers.put(customer)
         }
@@ -1011,15 +1018,22 @@ export async function createPurchaseReturn(input: PurchaseReturnInput): Promise<
         .toArray()
       for (const debt of supplierDebts) {
         if (remaining === 0) break
+        if (!Number.isSafeInteger(debt.remainingAmount) || debt.remainingAmount < 0) {
+          throw new Error('سجل دين المورد غير صالح لمعالجة المرتجع')
+        }
         const applied = Math.min(debt.remainingAmount, remaining)
+        const supplier = await db.suppliers.get(purchase.supplierId)
+        if (applied > 0 && (!supplier || supplier.storeId !== input.storeId ||
+            !Number.isSafeInteger(supplier.balance) || supplier.balance < applied)) {
+          throw new Error('رصيد المورد لا يطابق الدين المسجل؛ تعذر معالجة المرتجع بأمان')
+        }
         debt.remainingAmount -= applied
         debt.settled = debt.remainingAmount === 0
         debt.updatedAt = new Date().toISOString()
         await db.debts.put(debt)
         remaining -= applied
-        const supplier = await db.suppliers.get(purchase.supplierId!)
-        if (supplier) {
-          supplier.balance = Math.max(0, supplier.balance - applied)
+        if (supplier && applied > 0) {
+          supplier.balance -= applied
           supplier.updatedAt = new Date().toISOString()
           await db.suppliers.put(supplier)
         }
