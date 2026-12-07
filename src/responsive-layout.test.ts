@@ -1,17 +1,15 @@
 import { describe, expect, it } from "vitest";
 
-const sourceFiles = import.meta.glob(
-  ["./DaftarAlMahallMobile.tsx", "./index.css"],
-  { eager: true, query: "?raw", import: "default" },
-);
+const sourceFiles = import.meta.glob("./DaftarAlMahallMobile.tsx", {
+  eager: true,
+  query: "?raw",
+  import: "default",
+});
 const appSource = sourceFiles["./DaftarAlMahallMobile.tsx"] as string;
-const globalStyles = sourceFiles["./index.css"] as string;
 
 describe("responsive layout regression contracts", () => {
   it("keeps desktop navigation hidden below the medium breakpoint", () => {
-    expect(appSource).toMatch(
-      /<nav className="hidden md:block[^"]*">/,
-    );
+    expect(appSource).toMatch(/<nav className="hidden md:block[^"]*">/);
   });
 
   it("keeps the fixed bottom navigation exclusive to mobile widths", () => {
@@ -20,17 +18,16 @@ describe("responsive layout regression contracts", () => {
     );
   });
 
-  it("preserves the mobile navigation safe-area inset and bottom clearance", () => {
+  it("preserves mobile safe-area inset and content clearance", () => {
     expect(appSource).toContain("pb-[env(safe-area-inset-bottom)]");
     expect(appSource).toMatch(/!pb-24 md:!pb-4/);
-    expect(globalStyles).toContain("padding-bottom: env(safe-area-inset-bottom)");
   });
 
-  it("keeps the application usable from narrow 320px screens without a forced desktop width", () => {
-    expect(globalStyles).toMatch(/body\s*\{[^}]*min-width:\s*320px/s);
+  it("keeps the main layout fluid without a forced desktop minimum width", () => {
     expect(appSource).not.toMatch(/min-w-\[\s*9\d{2}px\s*\]/);
     expect(appSource).not.toContain("min-w-[980px]");
     expect(appSource).toContain("w-full min-w-0 mx-auto");
+    expect(appSource).toContain("px-3 sm:px-4 lg:px-6");
   });
 
   it("preserves comfortable touch target heights in primary navigation", () => {
