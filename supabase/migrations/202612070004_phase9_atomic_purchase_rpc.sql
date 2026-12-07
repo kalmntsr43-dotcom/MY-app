@@ -30,7 +30,6 @@ declare
   v_product public.products%rowtype;
   v_line_count integer := 0;
   v_line_total bigint := 0;
-  v_unit_cost bigint;
   v_now timestamptz := now();
 begin
   if v_user_id is null then
@@ -58,7 +57,7 @@ begin
     raise exception 'invalid_idempotency_key';
   end if;
 
-  if jsonb_typeof(p_lines) <> 'array' or jsonb_array_length(p_lines) = 0 then
+  if coalesce(jsonb_typeof(p_lines),'') <> 'array' or jsonb_array_length(p_lines) = 0 then
     raise exception 'purchase_requires_lines';
   end if;
 
@@ -217,10 +216,7 @@ begin
     update public.products
     set quantity = quantity + v_line.quantity,
         stock_value = stock_value + v_line.line_total,
-        last_known_cost = case
-          when v_line.quantity > 0 then floor(v_line.line_total::numeric / v_line.quantity)::bigint
-          else last_known_cost
-        end,
+        last_known_cost = floor(v_line.line_total::numeric / v_line.quantity)::bigint,
         updated_at = v_now
     where id = v_product.id and store_id = p_store_id;
 
@@ -260,7 +256,7 @@ begin
     insert into public.cash_accounts(store_id,balance,opening_balance,opened_date_key)
     values (p_store_id,-p_cash_paid,0,p_date_key)
     on conflict (store_id) do update
-      set balance = public.cash_accounts.balance - excluded.balance * -1,
+      set balance = public.cash_accounts.balance + excluded.balance,
           updated_at = v_now;
 
     insert into public.cash_movements(
