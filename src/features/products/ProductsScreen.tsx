@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { NavLink } from 'react-router-dom'
 import { BarcodeScanner } from '../barcode/BarcodeScanner'
 import {
   archiveProduct,
@@ -227,6 +228,9 @@ export function ProductsScreen({ store }: Props) {
       </div>
 
       {loading && <p className="mt-4 rounded-xl bg-slate-100 px-4 py-3 text-sm text-slate-600" role="status">جارٍ تحميل المنتجات...</p>}
+      <div className="mt-3 rounded-2xl border border-blue-100 bg-blue-50/70 px-4 py-3 text-sm leading-6 text-blue-950">
+        <strong>معلومة:</strong> تعديل الكمية بعد إنشاء الصنف يكون عبر الشراء أو الجرد، حتى تبقى حركة المخزون واضحة.
+      </div>
       <div className="mt-5 grid gap-3 sm:grid-cols-[1fr_auto]">
         <input className="min-h-12 rounded-2xl border border-slate-300 px-4 dark:border-emerald-700 dark:bg-emerald-900" placeholder="بحث بالاسم أو الباركود أو التصنيف" value={search} onChange={(event) => setSearch(event.target.value)} />
         <label className="flex min-h-12 items-center gap-2 rounded-2xl border border-slate-300 px-4">
@@ -291,7 +295,20 @@ export function ProductsScreen({ store }: Props) {
 
       <section className="mt-5">
         {filtered.length === 0 ? (
-          <div className="rounded-3xl border border-dashed border-slate-300 p-8 text-center text-slate-500">لا توجد منتجات مطابقة</div>
+          products.length === 0 && !search && !showArchived ? (
+            <div className="rounded-3xl border border-dashed border-slate-300 bg-white p-7 text-center">
+              <p className="text-base font-extrabold text-slate-900">ابدأ بتسجيل أول صنف في محلك</p>
+              <p className="mt-2 text-sm leading-6 text-slate-500">أضف الاسم وسعر البيع والتكلفة والكمية الافتتاحية. ويمكنك مسح الباركود بالكاميرا بدلاً من كتابته.</p>
+              <button type="button" onClick={openNew} className="mt-4 min-h-11 rounded-xl bg-emerald-900 px-5 font-bold text-white">إضافة أول منتج</button>
+              <NavLink to="/purchases" className="mr-2 inline-flex min-h-11 items-center rounded-xl border px-4 text-sm font-bold text-slate-700">تسجيل مشتريات</NavLink>
+            </div>
+          ) : (
+            <div className="rounded-3xl border border-dashed border-slate-300 p-8 text-center">
+              <p className="font-bold text-slate-700">لا توجد منتجات مطابقة للبحث</p>
+              <p className="mt-1 text-sm text-slate-500">جرّب اسماً أقصر أو ابحث بالباركود أو التصنيف.</p>
+              <button type="button" onClick={() => setSearch('')} className="mt-3 min-h-10 rounded-xl border px-4 text-sm font-bold">مسح البحث</button>
+            </div>
+          )
         ) : (
           <div className="grid gap-3">
             {filtered.map((product) => (
