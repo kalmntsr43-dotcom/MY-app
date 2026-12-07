@@ -518,7 +518,7 @@ export async function createWithdrawal(input: WithdrawalInput): Promise<void> {
     const dateKey = input.dateKey ?? adenDateKey()
     const cash = await getOrCreateCash(input.storeId, dateKey)
     if (cash.balance - input.amount < 0 && !input.allowNegativeCash) throw new Error('لا يمكن أن يصبح الصندوق سالباً دون تأكيد صريح')
-    cash.balance -= input.amount
+    cash.balance = nextCashBalance
     cash.updatedAt = new Date().toISOString()
     await db.cashAccounts.put(cash)
     await db.cashMovements.put({
@@ -614,12 +614,31 @@ export async function createPayment(input: PaymentInput): Promise<void> {
       .equals(input.storeId)
       .filter((debt) => debt.partyType === input.partyType && debt.partyId === input.partyId && !debt.settled)
       .sortBy('dateKey')
-    const outstanding = debts.reduce((sum, debt) => sum + debt.remainingAmount, 0)
+    let outstanding = 0
+    for (const debt of debts) {
+      if (!Number.isSafeInteger(debt.remainingAmount) || debt.remainingAmount <= 0 ||
+          !Number.isSafeInteger(outstanding + debt.remainingAmount)) {
+        throw new Error('سجلات الدين غير صالحة للتسديد؛ راجع حساب العميل أو المورد')
+      }
+      outstanding += debt.remainingAmount
+    }
     if (outstanding <= 0) throw new Error('لا توجد ديون مستحقة لهذا الحساب')
     if (input.amount > outstanding) throw new Error('مبلغ التسديد أكبر من إجمالي الدين المستحق')
 
+    const partyBalance = input.partyType === 'customer'
+      ? (await db.customers.get(input.partyId))?.balance
+      : (await db.suppliers.get(input.partyId))?.balance
+    if (!Number.isSafeInteger(partyBalance) || (partyBalance as number) < input.amount) {
+      throw new Error('رصيد الحساب لا يطابق الدين المستحق؛ أوقفنا التسديد لحماية الحسابات')
+    }
+
     const cash = await getOrCreateCash(input.storeId, dateKey)
-    if (input.partyType === 'supplier' && cash.balance - input.amount < 0 && !input.allowNegativeCash) {
+    if (!Number.isSafeInteger(cash.balance)) throw new Error('رصيد الصندوق غير صالح')
+    const nextCashBalance = input.partyType === 'customer'
+      ? cash.balance + input.amount
+      : cash.balance - input.amount
+    if (!Number.isSafeInteger(nextCashBalance)) throw new Error('رصيد الصندوق يتجاوز الحد الحسابي الآمن')
+    if (input.partyType === 'supplier' && nextCashBalance < 0 && !input.allowNegativeCash) {
       throw new Error('لا يمكن أن يصبح الصندوق سالباً دون تأكيد صريح')
     }
 
@@ -637,10 +656,10 @@ export async function createPayment(input: PaymentInput): Promise<void> {
     if (input.partyType === 'customer') {
       const customer = await db.customers.get(input.partyId)
       if (!customer) throw new Error('العميل غير موجود')
-      customer.balance = Math.max(0, customer.balance - input.amount)
+      customer.balance -= input.amount
       customer.updatedAt = new Date().toISOString()
       await db.customers.put(customer)
-      cash.balance += input.amount
+      cash.balance = nextCashBalance
       await db.cashMovements.put({
         ...base(input.storeId),
         dateKey,
@@ -653,7 +672,7 @@ export async function createPayment(input: PaymentInput): Promise<void> {
     } else {
       const supplier = await db.suppliers.get(input.partyId)
       if (!supplier) throw new Error('المورد غير موجود')
-      supplier.balance = Math.max(0, supplier.balance - input.amount)
+      supplier.balance -= input.amount
       supplier.updatedAt = new Date().toISOString()
       await db.suppliers.put(supplier)
       cash.balance -= input.amount
