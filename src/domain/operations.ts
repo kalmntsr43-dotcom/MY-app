@@ -611,6 +611,7 @@ export async function createPayment(input: PaymentInput): Promise<Payment> {
     await db.payments.put(payment)
 
     let remaining = input.amount
+    let allocationOrder = 0
     for (const debt of debts) {
       if (remaining === 0) break
       const applied = Math.min(debt.remainingAmount, remaining)
@@ -624,9 +625,11 @@ export async function createPayment(input: PaymentInput): Promise<Payment> {
         ...base(input.storeId),
         paymentId: payment.id,
         debtId: debt.id,
+        allocationOrder,
         amount: applied,
       }
       await db.paymentAllocations.put(allocation)
+      allocationOrder += 1
     }
     if (remaining !== 0) throw new Error('تعذر توزيع مبلغ التسديد بالكامل على الديون')
 
