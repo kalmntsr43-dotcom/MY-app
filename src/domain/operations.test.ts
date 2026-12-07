@@ -470,4 +470,27 @@ describe('معاملات المرحلة 2A', () => {
     expect(sale.lines.reduce((sum, line) => sum + line.cost, 0)).toBe(500)
   })
 
+
+  it('يرفض كميات ومبالغ شراء غير صحيحة قبل تعديل المخزون', async () => {
+    const { store, product } = await seedStore()
+    await expect(createPurchase({
+      storeId: store.id,
+      lines: [{ productId: product.id, quantity: 1.5, unitCost: 100, lineTotal: 150 }],
+      cashPaid: 150,
+      creditPaid: 0,
+      idempotencyKey: 'purchase-fractional-quantity',
+    })).rejects.toThrow('كمية الشراء يجب أن تكون عدداً صحيحاً موجباً')
+
+    await expect(createPurchase({
+      storeId: store.id,
+      lines: [{ productId: product.id, quantity: 1, unitCost: 100, lineTotal: 100 }],
+      cashPaid: 100.5,
+      creditPaid: 0,
+      idempotencyKey: 'purchase-fractional-cash',
+    })).rejects.toThrow('قيمة الدفع يجب أن تكون أعداداً صحيحة غير سالبة')
+
+    expect((await db.products.get(product.id))?.quantity).toBe(0)
+    expect(await db.purchases.count()).toBe(0)
+  })
+
 })
