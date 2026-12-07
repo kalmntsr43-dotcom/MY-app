@@ -252,6 +252,32 @@ describe('معاملات المرحلة 2A', () => {
     await expect(cancelSale(store.id, sale.id, 'cancel-with-return')).rejects.toThrow('لا يمكن إلغاء فاتورة لها مرتجعات')
   })
 
+  it('يرفض إلغاء بيع إذا أصبح الصنف تابعاً لمحل آخر دون تغيير الفاتورة', async () => {
+    const { store, product } = await seedStore()
+    await createPurchase({
+      storeId: store.id,
+      lines: [{ productId: product.id, quantity: 2, unitCost: 100, lineTotal: 200 }],
+      cashPaid: 200,
+      creditPaid: 0,
+      idempotencyKey: 'cancel-sale-cross-store-purchase',
+    })
+    const sale = await createSale({
+      storeId: store.id,
+      lines: [{ productId: product.id, quantity: 1, unitPrice: 150 }],
+      cashPaid: 150,
+      creditPaid: 0,
+      idempotencyKey: 'cancel-sale-cross-store-sale',
+    })
+    const storedProduct = await db.products.get(product.id)
+    await db.products.put({ ...storedProduct!, storeId: 'another-store' })
+
+    await expect(cancelSale(store.id, sale.id, 'cancel-sale-cross-store'))
+      .rejects.toThrow('الصنف لا ينتمي لهذا المحل')
+
+    expect((await db.products.get(product.id))?.quantity).toBe(1)
+    expect((await db.sales.get(sale.id))?.status).toBe('confirmed')
+  })
+
   it('يرفض رد المرتجع كرصيد عندما لا يغطي دين العميل كامل القيمة', async () => {
     const { store, product, customer } = await seedStore()
     await createPurchase({
