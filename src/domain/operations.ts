@@ -795,6 +795,9 @@ export interface DamageInput {
 
 export async function createSaleReturn(input: SaleReturnInput): Promise<SaleReturn> {
   await assertDayOpen(input.storeId, input.dateKey)
+  if (input.refundMode !== 'cash' && input.refundMode !== 'credit') {
+    throw new Error('طريقة رد مبلغ المرتجع غير صالحة')
+  }
   return db.transaction('rw', [db.operations, db.saleReturns, db.sales, db.products, db.debts, db.customers, db.cashAccounts, db.cashMovements, db.audits, db.stockMovements], async () => {
     const existing = await db.operations
       .where('[storeId+idempotencyKey]')
@@ -879,7 +882,15 @@ export async function createSaleReturn(input: SaleReturnInput): Promise<SaleRetu
       const product = await db.products.get(productId)
       if (!product) throw new Error('الصنف غير موجود')
       if (product.storeId !== input.storeId) throw new Error('الصنف لا ينتمي لهذا المحل')
-      if (!Number.isSafeInteger(product.quantity + quantity) || !Number.isSafeInteger(product.stockValue + cost)) throw new Error('تحديث المخزون يتجاوز الحد المسموح')
+      if (!Number.isSafeInteger(product.quantity) ||
+          !Number.isSafeInteger(product.stockValue) || product.stockValue < 0 ||
+          (product.quantity <= 0 && product.stockValue !== 0)) {
+        throw new Error('قيمة أو كمية المخزون غير صالحة لتنفيذ مرتجع البيع')
+      }
+      if (!Number.isSafeInteger(product.quantity + quantity) ||
+          !Number.isSafeInteger(product.stockValue + cost)) {
+        throw new Error('تحديث المخزون يتجاوز الحد المسموح')
+      }
       product.quantity += quantity
       product.stockValue += cost
       product.updatedAt = new Date().toISOString()
