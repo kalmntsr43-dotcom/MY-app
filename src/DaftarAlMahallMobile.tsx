@@ -58,7 +58,6 @@ import {
   isSafeMoneyAmount,
   voidFinancialRecord,
 } from "./domain/legacyFinancialRecords";
-import { parseLegacyCurrencyArchives, quarantineLegacyCurrencies } from "./domain/legacyCurrencyArchive";
 
 type AuthMode = "trial" | "subscription";
 type AppRole = "cashier" | "owner";
@@ -71,7 +70,6 @@ type ActiveTab =
   | "reports"
   | "settings";
 type SettlementType = "نقد" | "آجل";
-type CurrencyCode = "YER" | "SAR";
 type BarcodeTargetField = "carton" | "unit" | null;
 type ItemUnitOption = "unit" | "carton" | "kg" | "half_kg" | "quarter_kg";
 type ExpenseKind = "مصروف تشغيلي" | "سحب من المحل";
@@ -121,7 +119,6 @@ interface CartLine {
 interface DebtMovement {
   id: string;
   type: "سداد" | "إضافة دين";
-  currency: CurrencyCode;
   amount: number;
   note: string;
   dateLabel: string;
@@ -132,7 +129,6 @@ interface CustomerDebt {
   name: string;
   phone: string;
   balanceYer: number;
-  balanceSar: number;
   lastUpdated: string;
   movements?: DebtMovement[];
 }
@@ -144,7 +140,6 @@ interface SupplierBillRecord {
   merchantName: string;
   supplierName: string;
   supplierPhone: string;
-  currency: CurrencyCode;
   takenAmount: number;
   paidAmount: number;
   debtAmount: number;
@@ -158,19 +153,9 @@ interface ExpenseEntry {
   voidedAt?: string;
   title: string;
   category: ExpenseKind;
-  currency: CurrencyCode;
   amount: number;
   channel: string;
   note?: string;
-  dateLabel: string;
-}
-
-interface InternalTransferEntry {
-  id: string;
-  direction: "SAR_TO_YER" | "YER_TO_SAR";
-  sourceAmount: number;
-  targetAmount: number;
-  rateUsed: number;
   dateLabel: string;
 }
 
@@ -179,7 +164,6 @@ interface InvoiceRecord {
   customerName: string;
   customerPhone: string;
   activity: StoreActivity;
-  currency: CurrencyCode;
   settlementType: SettlementType;
   paymentMethodLabel: string;
   subtotal: number;
@@ -230,9 +214,6 @@ interface PersistedStoreData {
   invoices: InvoiceRecord[];
   wallets: string[];
   debtCollectionsYer: number;
-  debtCollectionsSar: number;
-  internalTransfers: InternalTransferEntry[];
-  sarToYerRate: number;
 }
 
 interface CompletionBanner {
@@ -243,11 +224,9 @@ interface CompletionBanner {
 
 const SESSION_KEY = "daftar_al_mahall_stage1_v5_session";
 const DATA_KEY = "daftar_al_mahall_stage1_v5_data";
-const LEGACY_CURRENCY_ARCHIVE_KEY = "daftar_al_mahall_legacy_currency_archives_v1";
 const THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000;
 const MAX_TOP_SELLING = 10;
 const DEFAULT_WALLETS = ["نقد كاش", "جيب", "جوالي"];
-const DEFAULT_SAR_TO_YER_RATE = 1000;
 
 const THEME_PRESETS: Record<
   ThemePresetId,
@@ -422,23 +401,13 @@ const INITIAL_CUSTOMERS: CustomerDebt[] = [
     name: "أبو محمد الحداد",
     phone: "777111222",
     balanceYer: 45000,
-    balanceSar: 150,
     lastUpdated: "اليوم",
     movements: [
       {
         id: "m-1",
         type: "إضافة دين",
-        currency: "YER",
         amount: 45000,
         note: "رصيد يمني افتتاحي",
-        dateLabel: "اليوم",
-      },
-      {
-        id: "m-1b",
-        type: "إضافة دين",
-        currency: "SAR",
-        amount: 150,
-        note: "رصيد سعودي مستقل",
         dateLabel: "اليوم",
       },
     ],
@@ -448,14 +417,12 @@ const INITIAL_CUSTOMERS: CustomerDebt[] = [
     name: "بقالة الفلاح",
     phone: "733444555",
     balanceYer: 120000,
-    balanceSar: 0,
     lastUpdated: "أمس",
     movements: [
       {
         id: "m-2",
         type: "إضافة دين",
-        currency: "YER",
-        amount: 120000,
+            amount: 120000,
         note: "مشتريات جملة آجلة",
         dateLabel: "أمس",
       },
@@ -469,7 +436,6 @@ const INITIAL_SUPPLIER_BILLS: SupplierBillRecord[] = [
     merchantName: "محل النور التجاري",
     supplierName: "مؤسسة الأمل للتوريد",
     supplierPhone: "771223344",
-    currency: "YER",
     takenAmount: 250000,
     paidAmount: 150000,
     debtAmount: 100000,
@@ -543,9 +509,6 @@ function createDefaultData(): PersistedStoreData {
     invoices: INITIAL_INVOICES,
     wallets: DEFAULT_WALLETS,
     debtCollectionsYer: 0,
-    debtCollectionsSar: 0,
-    internalTransfers: [],
-    sarToYerRate: DEFAULT_SAR_TO_YER_RATE,
   };
 }
 
@@ -556,51 +519,20 @@ function loadInitialAppData(): PersistedStoreData {
     if (!raw) return base;
     const parsed = JSON.parse(raw) as Partial<PersistedStoreData>;
     return {
-      products: Array.isArray(parsed.products)
-        ? parsed.products
-        : base.products,
-      customers: Array.isArray(parsed.customers)
-        ? parsed.customers.map((c) => ({
-            ...c,
-            balanceYer: typeof c.balanceYer === "number" ? c.balanceYer : 0,
-            balanceSar: typeof c.balanceSar === "number" ? c.balanceSar : 0,
-          }))
-        : base.customers,
-      supplierBills: Array.isArray(parsed.supplierBills)
-        ? parsed.supplierBills
-        : base.supplierBills,
+      products: Array.isArray(parsed.products) ? parsed.products : base.products,
+      customers: Array.isArray(parsed.customers) ? parsed.customers : base.customers,
+      supplierBills: Array.isArray(parsed.supplierBills) ? parsed.supplierBills : base.supplierBills,
       expenses: Array.isArray(parsed.expenses) ? parsed.expenses : base.expenses,
-      invoices: Array.isArray(parsed.invoices)
-        ? parsed.invoices
-        : base.invoices,
-      wallets:
-        Array.isArray(parsed.wallets) && parsed.wallets.length > 0
-          ? parsed.wallets
-          : base.wallets,
-      debtCollectionsYer:
-        typeof parsed.debtCollectionsYer === "number"
-          ? parsed.debtCollectionsYer
-          : 0,
-      debtCollectionsSar:
-        typeof parsed.debtCollectionsSar === "number"
-          ? parsed.debtCollectionsSar
-          : 0,
-      internalTransfers: Array.isArray(parsed.internalTransfers)
-        ? parsed.internalTransfers
-        : [],
-      sarToYerRate:
-        typeof parsed.sarToYerRate === "number" && parsed.sarToYerRate > 0
-          ? parsed.sarToYerRate
-          : DEFAULT_SAR_TO_YER_RATE,
+      invoices: Array.isArray(parsed.invoices) ? parsed.invoices : base.invoices,
+      wallets: Array.isArray(parsed.wallets) && parsed.wallets.length > 0 ? parsed.wallets : base.wallets,
+      debtCollectionsYer: typeof parsed.debtCollectionsYer === "number" ? parsed.debtCollectionsYer : 0,
     };
   } catch {
     return base;
   }
 }
-
-function formatMoney(amount: number, currency: CurrencyCode = "YER"): string {
-  const unit = currency === "SAR" ? "ر.س" : "ر.ي";
-  return `${Math.round(amount).toLocaleString("en-US")} ${unit}`;
+function formatMoney(amount: number): string {
+  return `${Math.round(amount).toLocaleString("en-US")} ر.ي`;
 }
 
 function yer(amount: number): string {
