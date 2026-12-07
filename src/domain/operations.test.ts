@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { db } from '../data/db'
-import { cancelPurchase, cancelSale, createExpense, createPayment, createPurchase, createPurchaseReturn, createSale, createSaleReturn, getStoreProfitSnapshot, openCash, recordDamage, recordStockCount } from './operations'
+import { cancelPurchase, cancelSale, createExpense, createPayment, createWithdrawal, createPurchase, createPurchaseReturn, createSale, createSaleReturn, getStoreProfitSnapshot, openCash, recordDamage, recordStockCount } from './operations'
 import type { Customer, Product, Store, Supplier } from './types'
 
 const now = new Date().toISOString()
@@ -120,6 +120,53 @@ describe('معاملات المرحلة 2A', () => {
     expect(await db.purchases.count()).toBe(1)
     expect((await db.products.get(product.id))?.quantity).toBe(2)
     expect((await db.products.get(product.id))?.stockValue).toBe(200)
+  })
+
+  it('يرفض إعادة استخدام مفتاح المصروف مع مبلغ أو وصف مختلف', async () => {
+    const { store } = await seedStore()
+    await openCash({ storeId: store.id, openingBalance: 1000, idempotencyKey: 'expense-idempotency-opening' })
+    const original = await createExpense({
+      storeId: store.id,
+      amount: 100,
+      category: 'نقل',
+      note: 'مشوار',
+      idempotencyKey: 'expense-idempotency-conflict',
+    })
+
+    await expect(createExpense({
+      storeId: store.id,
+      amount: 200,
+      category: 'نقل',
+      note: 'مشوار',
+      idempotencyKey: 'expense-idempotency-conflict',
+    })).rejects.toThrow('مفتاح المصروف مستخدم لطلب مختلف')
+
+    expect(await db.expenses.count()).toBe(1)
+    expect((await db.expenses.toArray())[0].id).toBe(original.id)
+    expect((await db.cashAccounts.where('storeId').equals(store.id).first())?.balance).toBe(900)
+  })
+
+  it('يسجل السحب كنوع مستقل ويرفض إعادة استخدام مفتاحه لطلب مختلف', async () => {
+    const { store } = await seedStore()
+    await openCash({ storeId: store.id, openingBalance: 1000, idempotencyKey: 'withdrawal-idempotency-opening' })
+    await createWithdrawal({
+      storeId: store.id,
+      amount: 100,
+      note: 'سحب المالك',
+      idempotencyKey: 'withdrawal-idempotency-conflict',
+    })
+
+    await expect(createWithdrawal({
+      storeId: store.id,
+      amount: 200,
+      note: 'سحب المالك',
+      idempotencyKey: 'withdrawal-idempotency-conflict',
+    })).rejects.toThrow('مفتاح السحب مستخدم لطلب مختلف')
+
+    const operation = await db.operations.where('idempotencyKey').equals('withdrawal-idempotency-conflict').first()
+    expect(operation?.operation).toBe('withdrawal')
+    expect((await db.cashAccounts.where('storeId').equals(store.id).first())?.balance).toBe(900)
+    expect(await db.cashMovements.where('storeId').equals(store.id).filter((movement) => movement.type === 'withdrawal').count()).toBe(1)
   })
 
   it('تطبق قبول الصندوق والمخزون والربح المطلوب', async () => {
