@@ -1,11 +1,12 @@
 import { lazy, Suspense, useEffect, useState } from "react";
+import { BrowserRouter } from "react-router-dom";
 import {
   getAppAccess,
   requestTrialAccess,
   type AccessState,
 } from "./accessGuard";
 
-const DaftarAlMahallMobile = lazy(() => import("./DaftarAlMahallMobile"));
+const ShopWorkspace = lazy(() => import("./ShopWorkspace"));
 
 function getErrorMessage(error: unknown): string {
   return error instanceof Error
@@ -188,7 +189,9 @@ export default function App() {
 
   return (
     <Suspense fallback={<LoadingScreen />}>
-      <DaftarAlMahallMobile />
+      <BrowserRouter>
+        <ShopWorkspace />
+      </BrowserRouter>
     </Suspense>
   );
 }
