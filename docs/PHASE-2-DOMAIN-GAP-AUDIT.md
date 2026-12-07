@@ -55,14 +55,19 @@ Do not simply remove the integer checks or switch to JavaScript floating-point a
 - Unknown cost must remain unknown; avoid marking cost as known merely because a numeric default is zero.
 - Return allocation must reconcile to original invoice line quantities and the remaining refundable amount.
 
-## 5. Currency decision and migration boundary
+## 5. Currency decision and greenfield rebuild boundary
 
-YER only is approved for the target product:
-- All new amounts are integer Yemeni rials (ر.ي).
-- No SAR sale/debt/expense/cash mode, exchange-rate field or conversion is allowed in the target application.
-- Legacy SAR values must be isolated for archive/export and never silently converted or merged into YER balances.
-- The active legacy UI still has SAR branches. Removing them is a separate controlled code change after every affected UI state, calculation, report, import/export and test has been mapped.
-- The normalized domain currently has no currency discriminator on commercial amounts, which is consistent with a single-currency design, but this must be made explicit in validation, API contracts, SQL constraints and tests.
+The owner has confirmed that the app is pre-launch and has no subscribing shops or customer-owned production records. Therefore the target is a clean YER-only rebuild, not a legacy currency migration.
+
+- All new amounts are integer Yemeni rials (YER), displayed as ر.ي.
+- Remove SAR sale/debt/expense/cash modes, exchange-rate fields, conversion helpers, internal currency transfers, SAR report totals and Saudi labels.
+- Remove the SAR quarantine/archive subsystem and its localStorage key; it is not required for this greenfield product.
+- Use a new versioned local development data key so old demo/test payloads are not loaded into the new YER-only contract.
+- Backups support only the current explicit YER-only schema version. Reject unsupported currency metadata rather than reinterpret it as YER.
+- The normalized domain has no currency discriminator on commercial amounts, consistent with the single-currency product. Enforce safe integer amounts in the domain and database.
+- Source-control backup branches remain useful for engineering rollback, but they are not a customer-data migration or archive requirement.
+
+See `docs/PHASE-2-YER-ONLY-REBUILD-DECISION.md` and `docs/PHASE-2-YER-ONLY-UI-INVENTORY.md` for the accepted decision and removal checklist.
 
 ## 6. Identity and authorization boundary
 
@@ -78,7 +83,7 @@ The legacy UI's local owner/cashier PIN and role are not server authentication. 
 6. Connect the active POS sale flow through the service contract.
 7. Connect purchases, payments/debts, expenses/cash, returns, inventory adjustments and day close.
 8. Add Dexie cache/outbox and idempotent synchronization.
-9. Remove legacy SAR behavior with migration-safe archive handling.
+9. Remove all legacy SAR behavior and currency-archive compatibility code; no customer-data migration is required.
 10. Run full accounting, tenant-isolation, offline, restore and end-to-end acceptance tests.
 
 ## 8. Explicitly not done
