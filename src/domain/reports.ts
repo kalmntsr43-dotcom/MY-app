@@ -66,6 +66,9 @@ export async function buildStoreReport(storeId: EntityId, period: ReportPeriod, 
     .filter((debt) => debt.partyType === 'customer' && !debt.settled)
   const supplierDebts = (await db.debts.where('storeId').equals(storeId).toArray())
     .filter((debt) => debt.partyType === 'supplier' && !debt.settled)
+  // The cash account is a store-wide running balance, not a daily account.
+  const cashAccounts = await db.cashAccounts.where('storeId').equals(storeId).toArray()
+  const cashBalance = cashAccounts[0]?.balance ?? 0
 
   const products = await db.products.where('storeId').equals(storeId).toArray()
   const productQuantities = Array.from(quantityByProduct.entries())
@@ -87,6 +90,7 @@ export async function buildStoreReport(storeId: EntityId, period: ReportPeriod, 
     profit: netSales - costOfGoods - expenseTotal - damageCost,
     cashIn,
     cashOut,
+    cashBalance,
     // These are current outstanding balances, not balances reconstructed at range.end.
     currentCustomerDebt: customerDebts.reduce((sum, debt) => sum + debt.remainingAmount, 0),
     currentSupplierDebt: supplierDebts.reduce((sum, debt) => sum + debt.remainingAmount, 0),
