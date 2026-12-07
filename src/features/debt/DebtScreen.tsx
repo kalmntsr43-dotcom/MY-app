@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { db } from '../../data/db'
 import { createPayment } from '../../domain/operations'
-import { parseIntegerAmount } from '../../domain/money'
+import { formatMoney, parseIntegerAmount } from '../../domain/money'
 import type { Customer, Debt, Store, Supplier } from '../../domain/types'
 
 function escapeHtml(value: string): string {
@@ -89,7 +89,7 @@ export function DebtScreen({ store }: Props) {
         idempotencyKey: crypto.randomUUID(),
       })
       setAmount('')
-      setSuccess(`${partyType === 'customer' ? 'تم تسديد دين العميل وإدخاله للصندوق' : 'تم تسديد دين المورد'} · إيصال ${receipt.id.slice(0, 8)} · ${receipt.amount} ر.ي`)
+      setSuccess(`${partyType === 'customer' ? 'تم تسديد دين العميل وإدخاله للصندوق' : 'تم تسديد دين المورد'} · إيصال ${receipt.id.slice(0, 8)} · ${formatMoney(receipt.amount)}`)
       await reload()
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'تعذر التسديد')
@@ -104,13 +104,13 @@ export function DebtScreen({ store }: Props) {
       return
     }
     const rows = selectedDebts.map((debt) => (
-      `<tr><td>${escapeHtml(debt.dateKey)}</td><td>${debt.originalAmount}</td><td>${debt.remainingAmount}</td><td>${debt.settled ? 'مسدد' : 'مفتوح'}</td></tr>`
+      `<tr><td>${escapeHtml(debt.dateKey)}</td><td>${formatMoney(debt.originalAmount)}</td><td>${formatMoney(debt.remainingAmount)}</td><td>${debt.settled ? 'مسدد' : 'مفتوح'}</td></tr>`
     )).join('')
     win.document.write(`
       <html dir="rtl"><head><title>كشف حساب</title></head><body>
       <h2>${escapeHtml(store.name)}</h2><h3>كشف حساب ${escapeHtml(selectedParty.name)}</h3>
       <table border="1" cellpadding="8"><thead><tr><th>التاريخ</th><th>الأصل</th><th>المتبقي</th><th>الحالة</th></tr></thead><tbody>${rows}</tbody></table>
-      <h3>الرصيد الحالي: ${selectedParty.balance} ريال</h3>
+      <h3>الرصيد الحالي: ${formatMoney(selectedParty.balance)}</h3>
       <button onclick="print();close()">طباعة</button>
       </body></html>
     `)
@@ -136,8 +136,8 @@ export function DebtScreen({ store }: Props) {
           <article key={customer.id} className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-emerald-800 dark:bg-emerald-950">
             <h2 className="font-bold">{customer.name}</h2>
             <p className="mt-1 text-sm text-slate-500">{customer.phone || 'بدون هاتف'}</p>
-            <p className="mt-3 text-lg font-bold">الرصيد: {customer.balance} ريال</p>
-            <p className="text-sm">حد الدين: {customer.creditLimit ? `${customer.creditLimit} ريال` : 'غير محدود'}</p>
+            <p className="mt-3 text-lg font-bold">الرصيد: {formatMoney(customer.balance)}</p>
+            <p className="text-sm">حد الدين: {customer.creditLimit ? `${formatMoney(customer.creditLimit)}` : 'غير محدود'}</p>
           </article>
         ))}
       </section>
@@ -161,7 +161,7 @@ export function DebtScreen({ store }: Props) {
           </select>
           <select className="min-h-12 rounded-xl border px-3" value={partyId} onChange={(event) => setPartyId(event.target.value)}>
             <option value="">اختر {partyType === 'customer' ? 'العميل' : 'المورد'}</option>
-            {parties.map((party) => <option key={party.id} value={party.id}>{party.name} · {party.balance} ريال</option>)}
+            {parties.map((party) => <option key={party.id} value={party.id}>{party.name} · {formatMoney(party.balance)}</option>)}
           </select>
           <input inputMode="numeric" className="min-h-12 rounded-xl border px-3" placeholder="مبلغ التسديد (ر.ي)" value={amount} onChange={(event) => setAmount(event.target.value)} />
           <select className="min-h-12 rounded-xl border px-3" value={paymentChannel} onChange={(event) => setPaymentChannel(event.target.value)}>
@@ -210,7 +210,7 @@ export function DebtScreen({ store }: Props) {
             {suppliers.map((supplier) => (
               <article key={supplier.id} className="rounded-2xl border p-4">
                 <h3 className="font-bold">{supplier.name}</h3>
-                <p className="mt-2">الرصيد: {supplier.balance} ريال</p>
+                <p className="mt-2">الرصيد: {formatMoney(supplier.balance)}</p>
               </article>
             ))}
           </div>
