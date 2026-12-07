@@ -233,7 +233,7 @@ export function QuickSaleScreen({ store }: Props) {
               </button>
             )}
           </div>
-          <input className="min-h-12 w-full rounded-2xl border border-slate-300 px-4 dark:border-emerald-700 dark:bg-emerald-900" placeholder="بحث عن منتج أو باركود" value={search} onChange={(event) => setSearch(event.target.value)} />
+          <input className="min-h-12 w-full rounded-2xl border border-slate-300 px-4 dark:border-emerald-700 dark:bg-emerald-900" placeholder="بحث عن منتج أو باركود" aria-label="بحث المنتجات بالاسم أو الباركود" value={search} onChange={(event) => setSearch(event.target.value)} />
           <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
             {filtered.map((product) => (
               <article key={product.id} className="relative rounded-2xl border border-slate-200 bg-white p-3 dark:border-emerald-800 dark:bg-emerald-950">
