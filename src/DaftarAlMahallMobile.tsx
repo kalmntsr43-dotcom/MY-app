@@ -1052,7 +1052,6 @@ export function DaftarAlMahallMobile() {
 
   // All point-of-sale amounts are integer Yemeni rials (YER).
   const convertYerToDisplay = (amountYer: number): number => Math.round(amountYer);
-  const convertDisplayToYer = (amountDisplay: number): number => Math.round(amountDisplay);
 
   const cartSummary = useMemo(() => {
     const subtotalYer = currentCart.reduce((sum, item) => {
