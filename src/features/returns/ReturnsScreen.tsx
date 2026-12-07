@@ -17,8 +17,10 @@ export function ReturnsScreen({ store }: Props) {
   const [products, setProducts] = useState<Product[]>([])
   const [saleId, setSaleId] = useState('')
   const [purchaseId, setPurchaseId] = useState('')
-  const [productId, setProductId] = useState('')
-  const [quantity, setQuantity] = useState('1')
+  const [saleProductId, setSaleProductId] = useState('')
+  const [purchaseProductId, setPurchaseProductId] = useState('')
+  const [saleQuantity, setSaleQuantity] = useState('1')
+  const [purchaseQuantity, setPurchaseQuantity] = useState('1')
   const [refundMode, setRefundMode] = useState<'cash' | 'credit'>('cash')
   const [reason, setReason] = useState('')
   const [error, setError] = useState('')
@@ -34,15 +36,20 @@ export function ReturnsScreen({ store }: Props) {
 
   useEffect(() => { void reload() }, [store.id])
 
+  const selectedSale = sales.find((sale) => sale.id === saleId)
+  const selectedPurchase = purchases.find((purchase) => purchase.id === purchaseId)
+  const saleProducts = (selectedSale?.lines ?? []).map((line) => products.find((product) => product.id === line.productId)).filter(Boolean) as Product[]
+  const purchaseProducts = (selectedPurchase?.lines ?? []).map((line) => products.find((product) => product.id === line.productId)).filter(Boolean) as Product[]
+
   async function saleReturn() {
     setError('')
     setSuccess('')
     try {
-      if (!saleId || !productId) throw new Error('اختر الفاتورة والصنف')
+      if (!saleId || !saleProductId) throw new Error('اختر فاتورة البيع والصنف المرتجع')
       await createSaleReturn({
         storeId: store.id,
         saleId,
-        lines: [{ productId, quantity: parseIntegerAmount(quantity) }],
+        lines: [{ productId: saleProductId, quantity: parseIntegerAmount(saleQuantity) }],
         refundMode,
         idempotencyKey: crypto.randomUUID(),
       })
@@ -57,11 +64,11 @@ export function ReturnsScreen({ store }: Props) {
     setError('')
     setSuccess('')
     try {
-      if (!purchaseId || !productId) throw new Error('اختر فاتورة الشراء والصنف')
+      if (!purchaseId || !purchaseProductId) throw new Error('اختر فاتورة الشراء والصنف المرتجع')
       await createPurchaseReturn({
         storeId: store.id,
         purchaseId,
-        lines: [{ productId, quantity: Number(quantity) }],
+        lines: [{ productId: purchaseProductId, quantity: parseIntegerAmount(purchaseQuantity) }],
         idempotencyKey: crypto.randomUUID(),
       })
       setSuccess('تم تنفيذ مرتجع الشراء')
