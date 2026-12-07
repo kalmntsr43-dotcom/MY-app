@@ -57,12 +57,12 @@ begin
     and reference_id = p_sale_id and customer_id = v_sale.customer_id
   for update;
 
-  if found and exists (
+  if v_debt.id is not null and exists (
     select 1 from public.payment_allocations pa
     where pa.store_id = p_store_id and pa.debt_id = v_debt.id
   ) then raise exception 'sale_debt_has_payments_cannot_cancel'; end if;
 
-  if found and v_debt.remaining_amount <> v_debt.original_amount then
+  if v_debt.id is not null and v_debt.remaining_amount <> v_debt.original_amount then
     raise exception 'sale_debt_changed_cannot_cancel';
   end if;
 
@@ -113,7 +113,7 @@ begin
     );
   end loop;
 
-  if found and v_debt.id is not null then
+  if v_debt.id is not null then
     update public.debts set remaining_amount=0,settled=true,updated_at=v_now
     where id=v_debt.id and store_id=p_store_id;
     update public.customers set balance=balance-v_debt.remaining_amount,updated_at=v_now
