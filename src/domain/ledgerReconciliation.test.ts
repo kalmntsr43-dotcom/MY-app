@@ -4,15 +4,19 @@ import { db } from '../data/db'
 import {
   cancelPurchase,
   cancelSale,
+  createExpense,
+  createPayment,
   createPurchase,
   createPurchaseReturn,
   createSale,
   createSaleReturn,
+  createWithdrawal,
   openCash,
   recordDamage,
   recordStockCount,
 } from './operations'
 import { saveProduct } from './products'
+import { buildStoreReport } from './reports'
 import type { Store } from './types'
 
 const dateKey = '2026-12-07'
@@ -206,6 +210,113 @@ describe('تطابق سجل الحركات مع الأرصدة', () => {
     expect(stockMovements.map((movement) => movement.type)).toEqual(
       expect.arrayContaining(['sale_cancel', 'purchase_cancel']),
     )
+  })
+
+
+  it('يطابق رحلة التاجر الكاملة من الرصيد الافتتاحي حتى التقرير وإقفال الدفاتر', async () => {
+    const store = await seedStore()
+    const product = await saveProduct(store.id, {
+      name: 'أرز',
+      quantity: 0,
+      unit: 'piece',
+      unitsPerCarton: 1,
+      stockValue: 0,
+      lastKnownCost: 0,
+      retailPrice: 200,
+      wholesalePrice: 180,
+      reorderLevel: 2,
+      archived: false,
+    })
+    const timestamp = new Date().toISOString()
+    await db.customers.put({
+      id: 'journey-customer', storeId: store.id, createdAt: timestamp, updatedAt: timestamp,
+      name: 'عميل الرحلة', creditLimit: 2_000, balance: 0,
+    })
+    await db.suppliers.put({
+      id: 'journey-supplier', storeId: store.id, createdAt: timestamp, updatedAt: timestamp,
+      name: 'مورد الرحلة', balance: 0,
+    })
+
+    await openCash({ storeId: store.id, openingBalance: 10_000, dateKey, idempotencyKey: 'journey-opening' })
+    const purchase = await createPurchase({
+      storeId: store.id, supplierId: 'journey-supplier',
+      lines: [{ productId: product.id, quantity: 10, unitCost: 100 }],
+      cashPaid: 600, creditPaid: 400, dateKey, idempotencyKey: 'journey-purchase',
+    })
+    const sale = await createSale({
+      storeId: store.id, customerId: 'journey-customer',
+      lines: [{ productId: product.id, quantity: 4, unitPrice: 200 }],
+      cashPaid: 300, creditPaid: 500, dateKey, idempotencyKey: 'journey-sale',
+    })
+
+    await createPayment({
+      storeId: store.id, partyType: 'customer', partyId: 'journey-customer',
+      amount: 200, dateKey, idempotencyKey: 'journey-customer-payment',
+    })
+    await createPayment({
+      storeId: store.id, partyType: 'supplier', partyId: 'journey-supplier',
+      amount: 100, dateKey, idempotencyKey: 'journey-supplier-payment',
+    })
+
+    await createPurchaseReturn({
+      storeId: store.id, purchaseId: purchase.id,
+      lines: [{ productId: product.id, quantity: 1 }],
+      dateKey, idempotencyKey: 'journey-purchase-return',
+    })
+    await createSaleReturn({
+      storeId: store.id, saleId: sale.id,
+      lines: [{ productId: product.id, quantity: 1 }],
+      refundMode: 'cash', dateKey, idempotencyKey: 'journey-sale-return',
+    })
+    await recordDamage({
+      storeId: store.id, productId: product.id, quantity: 1,
+      dateKey, idempotencyKey: 'journey-damage',
+    })
+    await createExpense({
+      storeId: store.id, amount: 50, category: 'كهرباء',
+      dateKey, idempotencyKey: 'journey-expense',
+    })
+    await createWithdrawal({
+      storeId: store.id, amount: 25, note: 'سحب شخصي',
+      dateKey, idempotencyKey: 'journey-withdrawal',
+    })
+
+    const finalProduct = await db.products.get(product.id)
+    const cash = await db.cashAccounts.where('storeId').equals(store.id).first()
+    const customer = await db.customers.get('journey-customer')
+    const supplier = await db.suppliers.get('journey-supplier')
+    const customerDebt = await db.debts.where('storeId').equals(store.id)
+      .filter((debt) => debt.partyType === 'customer').first()
+    const supplierDebt = await db.debts.where('storeId').equals(store.id)
+      .filter((debt) => debt.partyType === 'supplier').first()
+    const stockMovements = await db.stockMovements.where('storeId').equals(store.id).toArray()
+    const cashMovements = await db.cashMovements.where('storeId').equals(store.id).toArray()
+    const report = await buildStoreReport(store.id, 'today', new Date('2026-12-07T12:00:00+03:00'))
+
+    expect(finalProduct).toMatchObject({ quantity: 5, stockValue: 500 })
+    expect(stockMovements.reduce((sum, item) => sum + item.quantityChange, 0)).toBe(5)
+    expect(stockMovements.reduce((sum, item) => sum + item.costImpact, 0)).toBe(500)
+    expect(cash?.balance).toBe(9_725)
+    expect(cashMovements.reduce((sum, item) => sum + (item.direction === 'in' ? item.amount : -item.amount), 0)).toBe(9_725)
+    expect(customer?.balance).toBe(100)
+    expect(customerDebt).toMatchObject({ originalAmount: 500, remainingAmount: 100, settled: false })
+    expect(supplier?.balance).toBe(200)
+    expect(supplierDebt).toMatchObject({ originalAmount: 400, remainingAmount: 200, settled: false })
+
+    expect(report).toMatchObject({
+      grossSales: 800,
+      returnedSales: 200,
+      sales: 600,
+      costOfGoods: 300,
+      expenses: 50,
+      damageCost: 100,
+      profit: 150,
+      cashIn: 500,
+      cashOut: 775,
+      cashBalance: 9_725,
+      currentCustomerDebt: 100,
+      currentSupplierDebt: 200,
+    })
   })
 
 })
