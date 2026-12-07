@@ -20,6 +20,13 @@ The active shop interface is `src/DaftarAlMahallMobile.tsx`. The separate `src/f
 7. Centralized required-stock calculation so validation and stock deduction use the same per-product totals, including mixed piece/carton lines and fractional weight units.
 8. Isolated checkout details per cart: customer, discount, settlement type, amount paid, and payment wallet now remain attached to their own cart. Removing a payment wallet updates every cart that referenced it.
 
+## Barcode scanning implementation
+
+- POS camera scanning no longer closes the camera after the first product. It stays active until the cashier closes it.
+- Repeated video frames for the same visible barcode are ignored; the same product can be scanned again after it leaves the camera view for the quiet period.
+- ZXing provides a fallback when the browser does not expose the native BarcodeDetector API.
+- USB and Bluetooth scanners are supported when configured as keyboard/HID scanners (they enter the digits and typically send Enter). Serial-only/proprietary scanner modes require device-specific integration and are not claimed as supported.
+
 ## Explicit non-changes
 
 - No database schema, Supabase policy, or hosted data was changed.
@@ -36,7 +43,9 @@ The active shop interface is `src/DaftarAlMahallMobile.tsx`. The separate `src/f
 
 - Exercise cash sale with no customer, partial cash + credit sale with a customer, discount boundaries, and insufficient-stock rejection.
 - Verify piece/carton and weight sale modes update price and stock quantities correctly.
-- Verify USB/Bluetooth keyboard-wedge scanner, manual barcode entry, and camera scan behavior.
+- Implemented continuous camera scanning in the active POS: one camera session stays open while successive products are scanned; duplicate frames are suppressed, and the same barcode can be read again after it leaves the camera view. Uses the native BarcodeDetector where available and ZXing as a browser fallback.
+- Existing external scanner input uses keyboard-wedge/HID behavior, so common USB wired and Bluetooth scanners that type the code and send Enter are supported. Manual barcode entry remains available.
+- Still verify USB/Bluetooth hardware models, manual barcode entry, continuous camera scanning, and camera permissions on real Android/iOS devices and desktop browsers.
 - Verify multiple carts remain isolated when switching between them.
 - Verify receipt print flow and cashier permission restrictions.
 - Perform real mobile and desktop browser checks. Source-level tests do not replace visual or real-device verification.
