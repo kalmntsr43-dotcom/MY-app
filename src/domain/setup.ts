@@ -9,6 +9,7 @@ import type {
   OperationLog,
   Product,
   Store,
+  StockMovement,
   Supplier,
 } from './types'
 
@@ -69,6 +70,7 @@ export async function completeFirstRun(input: SetupInput): Promise<Store> {
       db.cashAccounts,
       db.cashMovements,
       db.operations,
+      db.stockMovements,
     ],
     async () => {
       const existing = await db.operations
@@ -108,6 +110,8 @@ export async function completeFirstRun(input: SetupInput): Promise<Store> {
         if (quantity === 0 && costPerUnit > 0) {
           throw new Error(`يرجى إدخال كمية لمخزون ${name}`)
         }
+        const stockValue = quantity * costPerUnit
+        if (!Number.isSafeInteger(stockValue)) throw new Error(`قيمة مخزون ${name} تتجاوز الحد الحسابي الآمن`)
         const product: Product = {
           id: uuid(),
           storeId,
@@ -116,7 +120,7 @@ export async function completeFirstRun(input: SetupInput): Promise<Store> {
           quantity,
           unit: 'piece',
           unitsPerCarton: 1,
-          stockValue: quantity * costPerUnit,
+          stockValue,
           lastKnownCost: costPerUnit,
           retailPrice,
           wholesalePrice: retailPrice,
@@ -126,6 +130,22 @@ export async function completeFirstRun(input: SetupInput): Promise<Store> {
           updatedAt: timestamp,
         }
         await db.products.put(product)
+        if (quantity > 0) {
+          const movement: StockMovement = {
+            id: uuid(),
+            storeId,
+            dateKey,
+            productId: product.id,
+            type: 'opening',
+            quantityChange: quantity,
+            costImpact: stockValue,
+            referenceId: product.id,
+            note: 'رصيد مخزون افتتاحي عند إعداد المحل',
+            createdAt: timestamp,
+            updatedAt: timestamp,
+          }
+          await db.stockMovements.put(movement)
+        }
       }
 
       for (const item of input.customerDebts) {
