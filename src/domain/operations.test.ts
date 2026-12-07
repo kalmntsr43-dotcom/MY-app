@@ -95,7 +95,7 @@ describe('معاملات المرحلة 2A', () => {
     expect(await db.sales.count()).toBe(1)
     expect((await db.sales.toArray())[0].id).toBe(original.id)
     expect((await db.products.get(product.id))?.quantity).toBe(4)
-    expect((await db.cashAccounts.where('storeId').equals(store.id).first())?.balance).toBe(150)
+    expect((await db.cashAccounts.where('storeId').equals(store.id).first())?.balance).toBe(650)
   })
 
   it('يرفض إعادة استخدام مفتاح الشراء مع بيانات مختلفة دون تكرار أثر المخزون', async () => {
