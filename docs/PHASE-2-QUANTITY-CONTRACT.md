@@ -23,7 +23,25 @@ Use integer base quantities:
 - Never store fractional stock quantities or use floating-point kg values in stock ledgers.
 - A product must have one declared stock kind/base unit. Do not silently reinterpret existing kilogram stock as grams.
 
-## 3. Line-level quantity data
+## 3. Legacy quantity and cost mapping findings
+
+The active legacy UI currently uses a different representation:
+
+- For ordinary products, `stockUnits` is a piece count and `unitCostYer` is cost per piece.
+- For products with `weightEnabled`, `stockUnits` behaves as kilograms: kg sale removes 1, half-kg removes 0.5 and quarter-kg removes 0.25.
+- For weight-enabled products, `unitCostYer` is used as a per-kilogram cost, not a per-gram cost.
+- Sale prices may be configured separately for kg, half-kg and quarter-kg, so the half/quarter prices are not always mathematically equal to a fraction of the kg price.
+
+Therefore, the migration mapping must be explicit:
+
+- ordinary product: legacy stock quantity remains piece count; legacy unit cost remains per piece;
+- weight-enabled product: legacy kg quantity × 1000 becomes integer grams; preserve the old per-kg cost basis as per-kg metadata;
+- preserve configured kg/half-kg/quarter-kg selling prices exactly; do not recalculate them from the kg price;
+- preserve original legacy quantity, unit, cost basis and price fields in migration metadata.
+
+A weight product's cost cannot be represented safely as an integer cost-per-gram when the per-kg cost is not divisible by 1000. The domain contract must retain an explicit cost basis (for example `lastKnownCostPerKg` for weight products and `lastKnownCostPerPiece` for countable products), or rely on stock-value allocation while stock is positive. Do not reuse the existing generic `lastKnownCost` as a per-gram amount without changing its type/meaning and every consuming operation.
+
+## 4. Line-level quantity data
 
 Each posted sale/purchase/return/damage/count line must preserve:
 
@@ -36,7 +54,7 @@ Each posted sale/purchase/return/damage/count line must preserve:
 
 The normalized base quantity is authoritative for stock movement. The entered quantity/unit are retained for receipt display and audit.
 
-## 4. Integer-safe pricing and costing
+## 5. Integer-safe pricing and costing
 
 - All money values remain integer Yemeni rials (ر.ي).
 - For package modes with an explicit configured price (piece/carton/kg/half-kg/quarter-kg), use that exact price for the selected mode.
@@ -45,7 +63,7 @@ The normalized base quantity is authoritative for stock movement. The entered qu
 - For weighted-average cost, allocate integer stock value to the normalized base quantity with deterministic remainder handling. Historical sale lines keep their cost snapshot; never recompute old profit from today's average cost.
 - Discount allocation must sum exactly to the invoice discount; line totals must sum exactly to the invoice total.
 
-## 5. Required regression tests before enabling the model
+## 6. Required regression tests before enabling the model
 
 1. 1 piece and multiple pieces.
 2. 1 carton and 2 cartons using a validated conversion factor.
@@ -57,7 +75,7 @@ The normalized base quantity is authoritative for stock movement. The entered qu
 8. Zero/negative conversion factors, unsupported unit combinations, unsafe integer overflow and malformed legacy values are rejected.
 9. Reconciliation: opening stock + purchases + returns - sales - purchase returns - damage +/- count adjustments = closing stock.
 
-## 6. Migration rules
+## 7. Migration rules
 
 - Do not rewrite existing product quantities until each product's current unit and conversion factor have been classified.
 - Do not assume a stored quantity is grams just because the item is sold by weight.
@@ -66,7 +84,7 @@ The normalized base quantity is authoritative for stock movement. The entered qu
 - Run a dry-run reconciliation per store before applying any migration.
 - Keep this contract separate from the live Supabase schema until the user-approved database migration phase.
 
-## 7. Implementation order
+## 8. Implementation order
 
 1. Add pure unit conversion and integer pricing helpers with tests.
 2. Add explicit unit/base-quantity fields to domain line types and update every stock-changing operation.
@@ -75,13 +93,13 @@ The normalized base quantity is authoritative for stock movement. The entered qu
 5. Connect the active legacy UI only after the new model passes tests and a safe mapping exists.
 6. Implement equivalent PostgreSQL constraints and atomic server commands during the later database phase.
 
-## 8. Current implementation status
+## 9. Current implementation status
 
 - Added `src/domain/quantity.ts` with pure helpers for piece/carton conversion, gram/kg/half-kg/quarter-kg normalization, integer YER line totals, per-kilogram rounding and proportional stock-cost allocation.
 - Added `src/domain/quantity.test.ts` covering the conversion and arithmetic boundaries.
 - These helpers are intentionally not wired into the live sale/purchase/return operations yet. Existing records and operation contracts still need a versioned migration and line-level unit fields before integration is safe.
 
-## 9. Explicitly not done
+## 10. Explicitly not done
 
 - No stock quantity values have been changed.
 - No existing data has been converted.
