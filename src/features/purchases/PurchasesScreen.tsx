@@ -67,6 +67,7 @@ export function PurchasesScreen({ store }: Props) {
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
   const [saving, setSaving] = useState(false)
+  const [savingSupplier, setSavingSupplier] = useState(false)
 
   async function reload() {
     const [nextProducts, nextSuppliers, nextPurchases] = await Promise.all([
@@ -146,11 +147,13 @@ export function PurchasesScreen({ store }: Props) {
 
   async function addSupplier() {
     setError('')
+    if (savingSupplier || saving) return
     if (!supplierName.trim()) {
       setError('يرجى إدخال اسم المورد')
       return
     }
     try {
+      setSavingSupplier(true)
       const timestamp = new Date().toISOString()
       const supplier: Supplier = {
         id: crypto.randomUUID(),
@@ -169,12 +172,15 @@ export function PurchasesScreen({ store }: Props) {
       setSuccess('تمت إضافة المورد وربطه بفاتورة الشراء')
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'تعذرت إضافة المورد')
+    } finally {
+      setSavingSupplier(false)
     }
   }
 
   async function savePurchase() {
     setError('')
     setSuccess('')
+    if (saving || savingSupplier) return
     if (draftLines.length === 0) {
       setError('أضف صنفاً واحداً على الأقل إلى فاتورة الشراء')
       return
@@ -355,7 +361,7 @@ export function PurchasesScreen({ store }: Props) {
               <input className="min-h-11 rounded-lg border border-slate-200 px-3" placeholder="اسم المورد" value={supplierName} onChange={(event) => setSupplierName(event.target.value)} />
               <input className="min-h-11 rounded-lg border border-slate-200 px-3" placeholder="رقم الهاتف (اختياري)" value={supplierPhone} onChange={(event) => setSupplierPhone(event.target.value)} />
             </div>
-            <button type="button" className="mt-2 min-h-10 rounded-lg border border-emerald-300 px-4 text-sm font-bold text-emerald-800" onClick={() => void addSupplier()}>حفظ المورد</button>
+            <button type="button" disabled={savingSupplier || saving} className="mt-2 min-h-10 rounded-lg border border-emerald-300 px-4 text-sm font-bold text-emerald-800 disabled:opacity-50" onClick={() => void addSupplier()}>{savingSupplier ? 'جارٍ حفظ المورد...' : 'حفظ المورد'}</button>
           </details>
         </div>
 
