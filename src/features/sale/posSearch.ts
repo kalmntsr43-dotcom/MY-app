@@ -119,3 +119,20 @@ export function updateCartCheckoutDetails(
   }
   return next
 }
+
+/**
+ * Prevents a camera scanner from adding the same visible barcode on every
+ * video frame. The same code becomes eligible again after it has disappeared
+ * from the camera view for the configured quiet period.
+ */
+export function shouldAcceptCameraBarcode(
+  code: string,
+  previousCode: string,
+  lastSeenAt: number,
+  now: number,
+  quietPeriodMs = 900,
+): boolean {
+  const cleanCode = code.trim()
+  if (!cleanCode) return false
+  return cleanCode !== previousCode || now - lastSeenAt >= quietPeriodMs
+}
