@@ -12,6 +12,7 @@ export interface Store extends BaseRecord {
   name: string
   activity: 'grocery' | 'electronics' | 'clothing' | 'perfume' | 'household' | 'wholesale' | 'mixed'
   role: Role
+  ownerUserId?: string
   preventNegativeStock: boolean
   onboardingCompleted?: boolean
 }
