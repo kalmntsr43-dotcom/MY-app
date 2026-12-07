@@ -230,9 +230,11 @@ export async function createSale(input: SaleInput): Promise<Sale> {
         const knownQuantity = Math.min(product.quantity, quantity)
         const knownCost = allocateStockCost(product.stockValue, product.quantity, knownQuantity)
         const excessQuantity = quantity - knownQuantity
-        const excessCost = product.unit === 'gram'
-          ? calculatePerKilogramLineTotal(excessQuantity, product.lastKnownCost)
-          : excessQuantity * product.lastKnownCost
+        const excessCost = excessQuantity === 0
+          ? 0
+          : product.unit === 'gram'
+            ? calculatePerKilogramLineTotal(excessQuantity, product.lastKnownCost)
+            : excessQuantity * product.lastKnownCost
         if (!Number.isSafeInteger(excessCost)) throw new Error('تكلفة الصنف تتجاوز الحد المسموح')
         totalCost = knownCost + excessCost
         if (!Number.isSafeInteger(totalCost)) throw new Error('تكلفة الصنف تتجاوز الحد المسموح')
