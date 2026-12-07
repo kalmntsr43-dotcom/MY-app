@@ -102,6 +102,17 @@ describe('النسخ الاحتياطي', () => {
     })
     const backup = await createBackup()
     expect(validateBackup(backup).valid).toBe(true)
+    const invalidAllocation = {
+      ...backup,
+      tables: {
+        ...backup.tables,
+        paymentAllocations: [{
+          ...(backup.tables.paymentAllocations[0] as Record<string, unknown>),
+          amount: 99,
+        }],
+      },
+    }
+    expect(validateBackup(invalidAllocation).valid).toBe(false)
     expect(backup.tables.payments).toHaveLength(1)
     expect(backup.tables.paymentAllocations).toHaveLength(1)
     expect(validateBackup({ app: 'other', schemaVersion: 1, tables: {} }).valid).toBe(false)
