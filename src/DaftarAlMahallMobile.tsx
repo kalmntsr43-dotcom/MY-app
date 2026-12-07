@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { BrowserMultiFormatReader } from "@zxing/browser";
-import { calculatePosCheckoutTotals, calculateRequiredStockUnits, createInvoiceId, createSaleSubmissionSignature, filterPosProducts, getCartCheckoutDetails, shouldAcceptCameraBarcode, updateCartCheckoutDetails } from "./features/sale/posSearch";
+import { calculatePosCheckoutTotals, calculateRequiredStockUnits, createInvoiceId, createSaleSubmissionSignature, filterPosProducts, findInsufficientStockProduct, getCartCheckoutDetails, shouldAcceptCameraBarcode, updateCartCheckoutDetails } from "./features/sale/posSearch";
 import {
   Store,
   KeyRound,
@@ -1734,9 +1734,7 @@ export function DaftarAlMahallMobile() {
     }
 
     const requiredStock = calculateRequiredStockUnits(currentCart);
-    const insufficientProduct = products.find(
-      (product) => (requiredStock.get(product.id) ?? 0) > product.stockUnits
-    );
+    const insufficientProduct = findInsufficientStockProduct(products, requiredStock);
     if (insufficientProduct) {
       setPosNotice(
         `المخزون غير كافٍ للصنف "${insufficientProduct.name}". حدّث المخزون قبل إتمام البيع.`
