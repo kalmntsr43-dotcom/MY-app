@@ -79,3 +79,39 @@ export function calculateRequiredStockUnits(lines: readonly PosStockLine[]): Map
   }
   return required
 }
+
+export type PosSettlementType = 'نقد' | 'آجل'
+
+export interface CartCheckoutDetails {
+  discountInput: number
+  settlementType: PosSettlementType
+  paidAmountInput: number
+  selectedCustomerId: string
+}
+
+export function getCartCheckoutDetails(
+  details: readonly CartCheckoutDetails[],
+  index: number,
+  defaultCustomerId = '',
+): CartCheckoutDetails {
+  return details[index] ?? {
+    discountInput: 0,
+    settlementType: 'نقد',
+    paidAmountInput: 0,
+    selectedCustomerId: defaultCustomerId,
+  }
+}
+
+export function updateCartCheckoutDetails(
+  details: readonly CartCheckoutDetails[],
+  index: number,
+  patch: Partial<CartCheckoutDetails>,
+  defaultCustomerId = '',
+): CartCheckoutDetails[] {
+  const next = [...details]
+  next[index] = {
+    ...getCartCheckoutDetails(details, index, defaultCustomerId),
+    ...patch,
+  }
+  return next
+}
