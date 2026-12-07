@@ -873,7 +873,7 @@ describe('معاملات المرحلة 2A', () => {
       partyId: customer.id,
       amount: 100,
       idempotencyKey: 'payment-balance-mismatch',
-    })).rejects.toThrow('رصيد الحساب لا يطابق الدين المستحق')
+    })).rejects.toThrow('رصيد الحساب لا يطابق إجمالي الدين المستحق')
 
     expect((await db.customers.get(customer.id))?.balance).toBe(50)
     expect((await db.debts.where('partyId').equals(customer.id).first())?.remainingAmount).toBe(150)
@@ -905,7 +905,7 @@ describe('معاملات المرحلة 2A', () => {
       amount: 100,
       idempotencyKey: 'supplier-balance-mismatch-payment',
       allowNegativeCash: true,
-    })).rejects.toThrow('رصيد الحساب لا يطابق الدين المستحق')
+    })).rejects.toThrow('رصيد الحساب لا يطابق إجمالي الدين المستحق')
 
     expect((await db.suppliers.get(supplier.id))?.balance).toBe(50)
     expect((await db.debts.where('partyId').equals(supplier.id).first())?.remainingAmount).toBe(150)
