@@ -55,6 +55,7 @@ import {
 } from "lucide-react";
 import {
   activeFinancialRecords,
+  isSafeMoneyAmount,
   voidFinancialRecord,
 } from "./domain/legacyFinancialRecords";
 
@@ -2362,7 +2363,7 @@ export function DaftarAlMahallMobile() {
     e.preventDefault();
     const cleanTitle = expTitle.trim();
     const cleanAmt = Number(expAmount);
-    if (!cleanTitle || !Number.isSafeInteger(cleanAmt) || cleanAmt <= 0) {
+    if (!cleanTitle || !isSafeMoneyAmount(cleanAmt)) {
       setExpNotice("أدخل بيان القيد ومبلغاً صحيحاً أكبر من صفر.");
       return;
     }
@@ -2419,11 +2420,11 @@ export function DaftarAlMahallMobile() {
       setSupNotice("يرجى إدخال اسم المورد.");
       return;
     }
-    if (!Number.isSafeInteger(cleanTaken) || cleanTaken <= 0) {
+    if (!isSafeMoneyAmount(cleanTaken)) {
       setSupNotice("أدخل إجمالي فاتورة صحيحاً كعدد صحيح موجب.");
       return;
     }
-    if (!Number.isSafeInteger(cleanPaid) || cleanPaid < 0 || cleanPaid > cleanTaken) {
+    if (!isSafeMoneyAmount(cleanPaid, true) || cleanPaid > cleanTaken) {
       setSupNotice("المبلغ المدفوع يجب أن يكون عدداً صحيحاً من صفر إلى إجمالي الفاتورة.");
       return;
     }
@@ -2478,10 +2479,8 @@ export function DaftarAlMahallMobile() {
     const cleanTakenAdd = Number(extraTaken);
     const cleanPaidAdd = Number(extraPaid);
     if (
-      !Number.isSafeInteger(cleanTakenAdd) ||
-      !Number.isSafeInteger(cleanPaidAdd) ||
-      cleanTakenAdd < 0 ||
-      cleanPaidAdd < 0
+      !isSafeMoneyAmount(cleanTakenAdd, true) ||
+      !isSafeMoneyAmount(cleanPaidAdd, true)
     ) {
       setSupNotice("المبالغ يجب أن تكون أعداداً صحيحة غير سالبة.");
       return;
