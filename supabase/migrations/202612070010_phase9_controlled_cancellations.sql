@@ -203,12 +203,12 @@ begin
     and reference_id=p_purchase_id and supplier_id=v_purchase.supplier_id
   for update;
 
-  if found and exists (
+  if v_debt.id is not null and exists (
     select 1 from public.payment_allocations pa
     where pa.store_id=p_store_id and pa.debt_id=v_debt.id
   ) then raise exception 'purchase_debt_has_payments_cannot_cancel'; end if;
 
-  if found and v_debt.remaining_amount <> v_debt.original_amount then
+  if v_debt.id is not null and v_debt.remaining_amount <> v_debt.original_amount then
     raise exception 'purchase_debt_changed_cannot_cancel';
   end if;
 
