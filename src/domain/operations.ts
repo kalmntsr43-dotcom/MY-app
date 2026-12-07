@@ -125,6 +125,19 @@ export async function openCash(input: OpeningInput): Promise<CashAccount> {
   })
 }
 
+function roundedProportionalAmount(total: number, part: number, whole: number): number {
+  if (!Number.isSafeInteger(total) || total < 0 ||
+      !Number.isSafeInteger(part) || part < 0 ||
+      !Number.isSafeInteger(whole) || whole <= 0 ||
+      part > whole) {
+    throw new Error('بيانات توزيع المبلغ غير صالحة')
+  }
+  if (part === whole) return total
+  const result = (BigInt(total) * BigInt(part) * 2n + BigInt(whole)) / (2n * BigInt(whole))
+  if (result > BigInt(Number.MAX_SAFE_INTEGER)) throw new Error('المبلغ يتجاوز الحد المسموح')
+  return Number(result)
+}
+
 async function assertDayOpen(storeId: EntityId, dateKey?: string) {
   const resolved = dateKey ?? adenDateKey()
   if (await isDayClosed(storeId, resolved)) {
@@ -699,10 +712,17 @@ export async function createSaleReturn(input: SaleReturnInput): Promise<SaleRetu
       .filter((item) => item.saleId === sale.id)
       .toArray()
 
-    const returnedByProduct = new Map<string, number>()
+    const returnedByProduct = new Map<string, { quantity: number; amount: number; cost: number }>()
     for (const item of previousReturns) {
       for (const line of item.lines) {
-        returnedByProduct.set(line.productId, (returnedByProduct.get(line.productId) ?? 0) + line.quantity)
+        const previous = returnedByProduct.get(line.productId) ?? { quantity: 0, amount: 0, cost: 0 }
+        previous.quantity += line.quantity
+        previous.amount += line.amount
+        previous.cost += line.cost
+        if (![previous.quantity, previous.amount, previous.cost].every(Number.isSafeInteger)) {
+          throw new Error('سجلات المرتجعات السابقة غير صالحة')
+        }
+        returnedByProduct.set(line.productId, previous)
       }
     }
 
@@ -720,19 +740,25 @@ export async function createSaleReturn(input: SaleReturnInput): Promise<SaleRetu
     let totalCost = 0
 
     for (const [productId, quantity] of requestedByProduct) {
-      const soldLine = sale.lines.find((line) => line.productId === productId)
-      if (!soldLine) throw new Error('الصنف غير موجود في فاتورة البيع')
-      const alreadyReturned = returnedByProduct.get(productId) ?? 0
-      if (alreadyReturned + quantity > soldLine.quantity) throw new Error('كمية المرتجع تتجاوز الكمية المباعة')
-
-      if (!Number.isSafeInteger(soldLine.quantity) || soldLine.quantity <= 0 ||
-        !Number.isSafeInteger(soldLine.lineTotal) || soldLine.lineTotal < 0 ||
-        !Number.isSafeInteger(soldLine.cost) || soldLine.cost < 0) {
+      const soldLines = sale.lines.filter((line) => line.productId === productId)
+      if (soldLines.length === 0) throw new Error('الصنف غير موجود في فاتورة البيع')
+      const soldQuantity = soldLines.reduce((sum, line) => sum + line.quantity, 0)
+      const soldAmount = soldLines.reduce((sum, line) => sum + line.lineTotal, 0)
+      const soldCost = soldLines.reduce((sum, line) => sum + line.cost, 0)
+      if (![soldQuantity, soldAmount, soldCost].every(Number.isSafeInteger) ||
+          soldQuantity <= 0 || soldAmount < 0 || soldCost < 0) {
         throw new Error('بيانات الصنف في الفاتورة غير صالحة للمرتجع')
       }
-      const amount = Math.round((soldLine.lineTotal * quantity) / soldLine.quantity)
-      const cost = Math.round((soldLine.cost * quantity) / soldLine.quantity)
-      if (!Number.isSafeInteger(amount) || !Number.isSafeInteger(cost)) throw new Error('قيمة المرتجع أكبر من الحد المسموح')
+      const previous = returnedByProduct.get(productId) ?? { quantity: 0, amount: 0, cost: 0 }
+      const cumulativeQuantity = previous.quantity + quantity
+      if (!Number.isSafeInteger(cumulativeQuantity) || cumulativeQuantity > soldQuantity) {
+        throw new Error('كمية المرتجع تتجاوز الكمية المباعة')
+      }
+      const cumulativeAmount = roundedProportionalAmount(soldAmount, cumulativeQuantity, soldQuantity)
+      const cumulativeCost = roundedProportionalAmount(soldCost, cumulativeQuantity, soldQuantity)
+      const amount = cumulativeAmount - previous.amount
+      const cost = cumulativeCost - previous.cost
+      if (amount < 0 || cost < 0) throw new Error('توزيع قيمة المرتجع غير صالح')
       totalAmount += amount
       totalCost += cost
       if (!Number.isSafeInteger(totalAmount) || !Number.isSafeInteger(totalCost)) throw new Error('إجمالي المرتجع أكبر من الحد المسموح')
@@ -861,10 +887,16 @@ export async function createPurchaseReturn(input: PurchaseReturnInput): Promise<
       .where('storeId').equals(input.storeId)
       .filter((item) => item.purchaseId === purchase.id)
       .toArray()
-    const returnedByProduct = new Map<string, number>()
+    const returnedByProduct = new Map<string, { quantity: number; amount: number }>()
     for (const item of previousReturns) {
       for (const line of item.lines) {
-        returnedByProduct.set(line.productId, (returnedByProduct.get(line.productId) ?? 0) + line.quantity)
+        const previous = returnedByProduct.get(line.productId) ?? { quantity: 0, amount: 0 }
+        previous.quantity += line.quantity
+        previous.amount += line.amount
+        if (![previous.quantity, previous.amount].every(Number.isSafeInteger)) {
+          throw new Error('سجلات المرتجعات السابقة غير صالحة')
+        }
+        returnedByProduct.set(line.productId, previous)
       }
     }
 
@@ -880,13 +912,22 @@ export async function createPurchaseReturn(input: PurchaseReturnInput): Promise<
     const resultLines: PurchaseReturn['lines'] = []
     let totalAmount = 0
     for (const [productId, quantity] of requestedByProduct) {
-      const purchasedLine = purchase.lines.find((line) => line.productId === productId)
-      if (!purchasedLine) throw new Error('الصنف غير موجود في فاتورة الشراء')
-      if ((returnedByProduct.get(productId) ?? 0) + quantity > purchasedLine.quantity) throw new Error('كمية المرتجع تتجاوز الكمية المشتراه')
-      if (!Number.isSafeInteger(purchasedLine.unitCost) || purchasedLine.unitCost < 0) throw new Error('تكلفة الصنف في فاتورة الشراء غير صالحة')
-
-      const amount = purchasedLine.unitCost * quantity
-      if (!Number.isSafeInteger(amount)) throw new Error('قيمة المرتجع أكبر من الحد المسموح')
+      const purchasedLines = purchase.lines.filter((line) => line.productId === productId)
+      if (purchasedLines.length === 0) throw new Error('الصنف غير موجود في فاتورة الشراء')
+      const purchasedQuantity = purchasedLines.reduce((sum, line) => sum + line.quantity, 0)
+      const purchasedAmount = purchasedLines.reduce((sum, line) => sum + line.lineTotal, 0)
+      if (![purchasedQuantity, purchasedAmount].every(Number.isSafeInteger) ||
+          purchasedQuantity <= 0 || purchasedAmount < 0) {
+        throw new Error('بيانات الصنف في فاتورة الشراء غير صالحة للمرتجع')
+      }
+      const previous = returnedByProduct.get(productId) ?? { quantity: 0, amount: 0 }
+      const cumulativeQuantity = previous.quantity + quantity
+      if (!Number.isSafeInteger(cumulativeQuantity) || cumulativeQuantity > purchasedQuantity) {
+        throw new Error('كمية المرتجع تتجاوز الكمية المشتراه')
+      }
+      const cumulativeAmount = roundedProportionalAmount(purchasedAmount, cumulativeQuantity, purchasedQuantity)
+      const amount = cumulativeAmount - previous.amount
+      if (amount < 0) throw new Error('توزيع قيمة مرتجع الشراء غير صالح')
       totalAmount += amount
       if (!Number.isSafeInteger(totalAmount)) throw new Error('إجمالي المرتجع أكبر من الحد المسموح')
       resultLines.push({ productId, quantity, amount })
