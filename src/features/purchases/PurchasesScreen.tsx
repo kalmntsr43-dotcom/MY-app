@@ -362,6 +362,11 @@ export function PurchasesScreen({ store }: Props) {
       </section>
 
       {error && <p className="mt-4 rounded-xl border border-red-100 bg-red-50 px-4 py-3 text-sm font-bold text-red-700" role="alert">{error}</p>}
+      {error.startsWith('الباركود غير مرتبط') && (
+        <button type="button" onClick={() => navigate('/products')} className="mt-2 min-h-11 rounded-xl border border-amber-300 bg-white px-4 text-sm font-bold text-amber-900">
+          إضافة الصنف والباركود إلى المنتجات
+        </button>
+      )}
       {success && <p className="mt-4 rounded-xl border border-emerald-100 bg-emerald-50 px-4 py-3 text-sm font-bold text-emerald-800" role="status">{success}</p>}
 
       <section className="mt-7">
