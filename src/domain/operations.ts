@@ -269,7 +269,15 @@ export async function createSale(input: SaleInput): Promise<Sale> {
       let costKnown: boolean
       if (product.quantity > 0) {
         const knownQuantity = Math.min(product.quantity, quantity)
-        const knownCost = allocateStockCost(product.stockValue, product.quantity, knownQuantity)
+        // Older/imported stock may have no carrying value while retaining a
+        // valid reference cost. Use that cost for COGS instead of silently
+        // recording zero cost for otherwise cost-known stock.
+        const knownCost = product.stockValue > 0
+          ? allocateStockCost(product.stockValue, product.quantity, knownQuantity)
+          : product.unit === 'gram'
+            ? calculatePerKilogramLineTotal(knownQuantity, product.lastKnownCost)
+            : knownQuantity * product.lastKnownCost
+        if (!Number.isSafeInteger(knownCost)) throw new Error('تكلفة الصنف تتجاوز الحد المسموح')
         const excessQuantity = quantity - knownQuantity
         if (!Number.isSafeInteger(excessQuantity) || excessQuantity < 0) {
           throw new Error('كمية المخزون الزائدة غير صالحة')
@@ -1216,8 +1224,13 @@ export async function recordDamage(input: DamageInput): Promise<DamageRecord> {
 
     const knownQuantity = Math.max(0, Math.min(product.quantity, input.quantity))
     const knownCost = product.quantity > 0
-      ? allocateStockCost(product.stockValue, product.quantity, knownQuantity)
+      ? product.stockValue > 0
+        ? allocateStockCost(product.stockValue, product.quantity, knownQuantity)
+        : product.unit === 'gram'
+          ? calculatePerKilogramLineTotal(knownQuantity, product.lastKnownCost)
+          : knownQuantity * product.lastKnownCost
       : 0
+    if (!Number.isSafeInteger(knownCost)) throw new Error('تكلفة التلف تتجاوز الحد المسموح')
     const excessQuantity = input.quantity - knownQuantity
     if (!Number.isSafeInteger(excessQuantity) || excessQuantity < 0) {
       throw new Error('كمية التلف الزائدة غير صالحة')
