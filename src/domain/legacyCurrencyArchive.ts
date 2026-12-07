@@ -20,22 +20,58 @@ export function parseLegacyCurrencyArchives(value: unknown): LegacyCurrencyArchi
     throw new Error("Invalid legacy currency archives in backup.");
   }
   return value.map((item, index) => {
-    if (!isRecord(item) || item.version !== 1 || typeof item.archivedAt !== "string") {
+    if (
+      !isRecord(item) ||
+      item.version !== 1 ||
+      typeof item.archivedAt !== "string" ||
+      !Number.isFinite(Date.parse(item.archivedAt))
+    ) {
       throw new Error(`Invalid legacy currency archive at index ${index}.`);
     }
-    const arrayFields = [
-      "customerBalancesSar",
-      "customerMovementsSar",
+
+    const recordArrayFields = [
       "supplierBillsSar",
       "expensesSar",
       "invoicesSar",
+    ] as const;
+    const arrayFields = [
+      "customerBalancesSar",
+      "customerMovementsSar",
       "internalTransfers",
       "unsupportedCurrencyRecords",
     ] as const;
-    for (const field of arrayFields) {
+    for (const field of [...recordArrayFields, ...arrayFields]) {
       if (!Array.isArray(item[field])) {
         throw new Error(`Invalid ${field} in legacy currency archive at index ${index}.`);
       }
+    }
+    for (const field of recordArrayFields) {
+      if (!(item[field] as unknown[]).every(isRecord)) {
+        throw new Error(`Invalid records in ${field} at archive index ${index}.`);
+      }
+    }
+    if (!(item.internalTransfers as unknown[]).every(isRecord)) {
+      throw new Error(`Invalid internal transfers at archive index ${index}.`);
+    }
+    if (
+      !(item.customerBalancesSar as unknown[]).every((entry) =>
+        isRecord(entry) &&
+        typeof entry.customerId === "string" &&
+        typeof entry.balanceSar === "number" &&
+        Number.isFinite(entry.balanceSar)
+      ) ||
+      !(item.customerMovementsSar as unknown[]).every((entry) =>
+        isRecord(entry) &&
+        typeof entry.customerId === "string" &&
+        isRecord(entry.movement)
+      ) ||
+      !(item.unsupportedCurrencyRecords as unknown[]).every((entry) =>
+        isRecord(entry) &&
+        typeof entry.collection === "string" &&
+        isRecord(entry.record)
+      )
+    ) {
+      throw new Error(`Invalid customer or unsupported currency records at archive index ${index}.`);
     }
     if (
       item.debtCollectionsSar !== undefined &&
