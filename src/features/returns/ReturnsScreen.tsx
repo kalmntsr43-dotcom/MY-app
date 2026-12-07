@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { db } from '../../data/db'
+import { formatMoney, parseIntegerAmount } from '../../domain/money'
 import {
   cancelPurchase,
   cancelSale,
@@ -41,7 +42,7 @@ export function ReturnsScreen({ store }: Props) {
       await createSaleReturn({
         storeId: store.id,
         saleId,
-        lines: [{ productId, quantity: Number(quantity) }],
+        lines: [{ productId, quantity: parseIntegerAmount(quantity) }],
         refundMode,
         idempotencyKey: crypto.randomUUID(),
       })
@@ -104,11 +105,11 @@ export function ReturnsScreen({ store }: Props) {
         <div className="mt-3 grid gap-3 sm:grid-cols-2">
           <select className="min-h-12 rounded-xl border px-3" value={saleId} onChange={(event) => setSaleId(event.target.value)}>
             <option value="">اختر فاتورة بيع</option>
-            {sales.filter((sale) => sale.status === 'confirmed').map((sale) => <option key={sale.id} value={sale.id}>{sale.id.slice(0, 8)} · {sale.total} ريال · {sale.dateKey}</option>)}
+            {sales.filter((sale) => sale.status === 'confirmed').map((sale) => <option key={sale.id} value={sale.id}>{sale.id.slice(0, 8)} · {formatMoney(sale.total)} · {sale.dateKey}</option>)}
           </select>
           <select className="min-h-12 rounded-xl border px-3" value={purchaseId} onChange={(event) => setPurchaseId(event.target.value)}>
             <option value="">اختر فاتورة شراء</option>
-            {purchases.filter((purchase) => purchase.status === 'confirmed').map((purchase) => <option key={purchase.id} value={purchase.id}>{purchase.id.slice(0, 8)} · {purchase.total} ريال · {purchase.dateKey}</option>)}
+            {purchases.filter((purchase) => purchase.status === 'confirmed').map((purchase) => <option key={purchase.id} value={purchase.id}>{purchase.id.slice(0, 8)} · {formatMoney(purchase.total)} · {purchase.dateKey}</option>)}
           </select>
           <select className="min-h-12 rounded-xl border px-3" value={productId} onChange={(event) => setProductId(event.target.value)}>
             <option value="">اختر الصنف</option>
