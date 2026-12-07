@@ -6,6 +6,7 @@ import { parseIntegerAmount } from '../../domain/money'
 import type { Customer, Product, Sale, SaleQuantityUnit, Store, SuspendedCart } from '../../domain/types'
 import { cartSubtotal, type CartLine } from './cart'
 import { BarcodeScanner } from '../barcode/BarcodeScanner'
+import { findProductBarcodeMatch } from './barcodeLookup'
 
 function escapeHtml(value: string): string {
   const replacements: Record<string, string> = {
@@ -86,31 +87,36 @@ export function QuickSaleScreen({ store }: Props) {
     })
   }
 
-  function addProduct(product: Product) {
+  const addProduct = useCallback((product: Product, unit: SaleQuantityUnit = product.unit === 'gram' ? 'kilogram' : 'piece') => {
+    const unitPrice = unit === 'carton'
+      ? product.retailPrice * product.unitsPerCarton
+      : product.retailPrice
     setLines((current) => {
-      const existing = current.find((line) => line.product.id === product.id)
+      const existing = current.find((line) => line.product.id === product.id && line.unit === unit)
       if (existing) {
         return current.map((line) =>
-          line.product.id === product.id && line.unit === (product.unit === 'gram' ? 'kilogram' : 'piece') ? { ...line, quantity: line.quantity + 1 } : line,
+          line.product.id === product.id && line.unit === unit
+            ? { ...line, quantity: line.quantity + 1 }
+            : line,
         )
       }
-      return [...current, { product, quantity: 1, unit: product.unit === 'gram' ? 'kilogram' : 'piece', unitPrice: product.retailPrice }]
+      return [...current, { product, quantity: 1, unit, unitPrice }]
     })
-  }
+  }, [])
 
   function updateLine(index: number, patch: Partial<CartLine>) {
     setLines((current) => current.map((line, lineIndex) => lineIndex === index ? { ...line, ...patch } : line))
   }
 
   const handleBarcode = useCallback((value: string) => {
-    const product = products.find((item) => item.barcode === value)
-    if (!product) {
+    const match = findProductBarcodeMatch(products, value)
+    if (!match) {
       setError(`الباركود غير معروف: ${value}`)
       return
     }
-    addProduct(product)
+    addProduct(match.product, match.unit)
     setError('')
-  }, [products])
+  }, [products, addProduct])
 
   async function suspendCart() {
     if (lines.length === 0) return
