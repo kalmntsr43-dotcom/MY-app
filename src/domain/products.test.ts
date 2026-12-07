@@ -6,6 +6,7 @@ import { archiveProduct, importProductCsv, listProducts, previewProductCsv, save
 beforeEach(async () => {
   await db.delete()
   await db.open()
+})
 
 describe('إدارة المنتجات', () => {
   it('يحفظ ويبحث ويؤرشف منتجًا معزولًا للمحل', async () => {
