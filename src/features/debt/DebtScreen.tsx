@@ -123,7 +123,7 @@ export function DebtScreen({ store }: Props) {
       return
     }
     const phone = selectedParty.phone.replace(/[^\d]/g, '')
-    const message = encodeURIComponent(`السلام عليكم ${selectedParty.name}، رصيدك الحالي لدى ${store.name}: ${selectedParty.balance} ريال.`)
+    const message = encodeURIComponent(`السلام عليكم ${selectedParty.name}، رصيدك الحالي لدى ${store.name}: ${formatMoney(selectedParty.balance)}.`)
     window.open(`https://wa.me/${phone.startsWith('0') ? `967${phone.slice(1)}` : phone}?text=${message}`, '_blank', 'noopener,noreferrer')
   }
 
