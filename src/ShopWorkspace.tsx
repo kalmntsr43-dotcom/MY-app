@@ -168,6 +168,9 @@ export default function ShopWorkspace() {
           </div>
           <h1 className="mt-5 text-2xl font-black text-slate-900">لنجهّز محلك بطريقة صحيحة</h1>
           <p className="mt-2 text-sm leading-7 text-slate-600">خطوات بسيطة لإضافة بيانات المحل ورصيد الصندوق والمخزون والديون الافتتاحية.</p>
+          <button type="button" onClick={() => void handleSignOut()} className="mt-4 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-bold text-slate-600">
+            تسجيل الخروج
+          </button>
         </div>
         <Suspense fallback={<LoadingWorkspace />}>
           <FirstRunWizard onComplete={(created) => {
