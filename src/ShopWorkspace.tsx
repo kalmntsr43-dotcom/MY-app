@@ -1,17 +1,17 @@
-import { useEffect, useMemo, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
 import { Navigate, NavLink, Route, Routes, useLocation } from 'react-router-dom'
 import { db } from './data/db'
 import type { Store } from './domain/types'
-import { FirstRunWizard } from './features/onboarding/FirstRunWizard'
-import { QuickSaleScreen } from './features/sale/QuickSaleScreen'
-import { ProductsScreen } from './features/products/ProductsScreen'
-import { PurchasesScreen } from './features/purchases/PurchasesScreen'
-import { InventoryScreen } from './features/inventory/InventoryScreen'
-import { DebtScreen } from './features/debt/DebtScreen'
-import { CashScreen } from './features/cash/CashScreen'
-import { ReturnsScreen } from './features/returns/ReturnsScreen'
-import { ReportsScreen } from './features/reports/ReportsScreen'
-import { SettingsScreen } from './features/settings/SettingsScreen'
+const FirstRunWizard = lazy(() => import('./features/onboarding/FirstRunWizard').then((module) => ({ default: module.FirstRunWizard })))
+const QuickSaleScreen = lazy(() => import('./features/sale/QuickSaleScreen').then((module) => ({ default: module.QuickSaleScreen })))
+const ProductsScreen = lazy(() => import('./features/products/ProductsScreen').then((module) => ({ default: module.ProductsScreen })))
+const PurchasesScreen = lazy(() => import('./features/purchases/PurchasesScreen').then((module) => ({ default: module.PurchasesScreen })))
+const InventoryScreen = lazy(() => import('./features/inventory/InventoryScreen').then((module) => ({ default: module.InventoryScreen })))
+const DebtScreen = lazy(() => import('./features/debt/DebtScreen').then((module) => ({ default: module.DebtScreen })))
+const CashScreen = lazy(() => import('./features/cash/CashScreen').then((module) => ({ default: module.CashScreen })))
+const ReturnsScreen = lazy(() => import('./features/returns/ReturnsScreen').then((module) => ({ default: module.ReturnsScreen })))
+const ReportsScreen = lazy(() => import('./features/reports/ReportsScreen').then((module) => ({ default: module.ReportsScreen })))
+const SettingsScreen = lazy(() => import('./features/settings/SettingsScreen').then((module) => ({ default: module.SettingsScreen })))
 
 const ACTIVE_STORE_KEY = 'daftar-al-mahall-active-store-v1'
 
@@ -96,10 +96,10 @@ export default function ShopWorkspace() {
           <h1 className="mt-5 text-2xl font-black text-slate-900">لنجهّز محلك بطريقة صحيحة</h1>
           <p className="mt-2 text-sm leading-7 text-slate-600">خطوات بسيطة لإضافة بيانات المحل ورصيد الصندوق والمخزون والديون الافتتاحية.</p>
         </div>
-        <FirstRunWizard onComplete={(created) => {
+        <Suspense fallback={<LoadingWorkspace />}><FirstRunWizard onComplete={(created) => {
           setStore(created)
           localStorage.setItem(ACTIVE_STORE_KEY, created.id)
-        }} />
+        }} /></Suspense>
       </div>
     )
   }
@@ -141,6 +141,7 @@ export default function ShopWorkspace() {
         </aside>
 
         <main className="min-w-0 flex-1 pb-24 lg:pb-8">
+          <Suspense fallback={<LoadingWorkspace />}>
           <Routes>
             <Route path="/pos" element={<QuickSaleScreen store={store} />} />
             <Route path="/products" element={<ProductsScreen store={store} />} />
@@ -156,6 +157,7 @@ export default function ShopWorkspace() {
             }} />} />
             <Route path="*" element={<Navigate to="/pos" replace />} />
           </Routes>
+          </Suspense>
         </main>
       </div>
 
