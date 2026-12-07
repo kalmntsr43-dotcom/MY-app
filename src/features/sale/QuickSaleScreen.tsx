@@ -7,6 +7,16 @@ import type { Customer, Product, Sale, SaleQuantityUnit, Store, SuspendedCart } 
 import { cartSubtotal, type CartLine } from './cart'
 import { BarcodeScanner } from '../barcode/BarcodeScanner'
 
+function escapeHtml(value: string): string {
+  return value.replace(/[&<>"']/g, (character) => ({
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;',
+    "'": '&#39;',
+  })[character] ?? character)
+}
+
 interface Props {
   store: Store
 }
@@ -178,9 +188,9 @@ export function QuickSaleScreen({ store }: Props) {
     }
     const rows = sale.lines.map((line) => {
       const product = products.find((item) => item.id === line.productId)
-      return `<tr><td>${product?.name ?? line.productId}</td><td>${line.quantity}</td><td>${line.lineTotal} ريال</td></tr>`
+      return `<tr><td>${escapeHtml(product?.name ?? line.productId)}</td><td>${line.quantity}</td><td>${line.lineTotal} ريال</td></tr>`
     }).join('')
-    win.document.write(`<html dir="rtl"><body><h2>${store.name}</h2><p>فاتورة بيع</p><table>${rows}</table><h3>الإجمالي: ${sale.total} ريال</h3><button onclick="print();close()">طباعة</button></body></html>`)
+    win.document.write(`<html dir="rtl"><body><h2>${escapeHtml(store.name)}</h2><p>فاتورة بيع</p><table>${rows}</table><h3>الإجمالي: ${sale.total} ريال</h3><button onclick="print();close()">طباعة</button></body></html>`)
     win.document.close()
   }
 
