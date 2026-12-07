@@ -1958,4 +1958,59 @@ describe('معاملات المرحلة 2A', () => {
     expect(await db.audits.where('storeId').equals(store.id).filter((item) => item.action === 'purchase_cancel').count()).toBe(1)
   })
 
+
+  it('يرفض تسديد العميل إذا كان رصيد الحساب أكبر من مجموع الديون المسجلة', async () => {
+    const { store, product, customer } = await seedStore()
+    await db.products.put({ ...product, quantity: 2, stockValue: 200, lastKnownCost: 100 })
+    await createSale({
+      storeId: store.id,
+      customerId: customer.id,
+      lines: [{ productId: product.id, quantity: 1, unitPrice: 100 }],
+      cashPaid: 0,
+      creditPaid: 100,
+      idempotencyKey: 'customer-debt-reconciliation-sale',
+    })
+    await db.customers.put({ ...customer, balance: 150 })
+
+    await expect(createPayment({
+      storeId: store.id,
+      partyType: 'customer',
+      partyId: customer.id,
+      amount: 50,
+      idempotencyKey: 'customer-debt-reconciliation-payment',
+    })).rejects.toThrow('رصيد الحساب لا يطابق إجمالي الدين المستحق')
+
+    expect((await db.customers.get(customer.id))?.balance).toBe(150)
+    expect((await db.debts.where('partyId').equals(customer.id).first())?.remainingAmount).toBe(100)
+    expect(await db.payments.count()).toBe(0)
+    expect(await db.paymentAllocations.count()).toBe(0)
+  })
+
+  it('يرفض تسديد المورد إذا كان رصيد الحساب لا يطابق مجموع الديون المسجلة', async () => {
+    const { store, product, supplier } = await seedStore()
+    await createPurchase({
+      storeId: store.id,
+      supplierId: supplier.id,
+      lines: [{ productId: product.id, quantity: 2, unitCost: 100 }],
+      cashPaid: 0,
+      creditPaid: 200,
+      idempotencyKey: 'supplier-debt-reconciliation-purchase',
+    })
+    await db.suppliers.put({ ...supplier, balance: 250 })
+
+    await expect(createPayment({
+      storeId: store.id,
+      partyType: 'supplier',
+      partyId: supplier.id,
+      amount: 100,
+      idempotencyKey: 'supplier-debt-reconciliation-payment',
+      allowNegativeCash: true,
+    })).rejects.toThrow('رصيد الحساب لا يطابق إجمالي الدين المستحق')
+
+    expect((await db.suppliers.get(supplier.id))?.balance).toBe(250)
+    expect((await db.debts.where('partyId').equals(supplier.id).first())?.remainingAmount).toBe(200)
+    expect(await db.payments.count()).toBe(0)
+    expect(await db.paymentAllocations.count()).toBe(0)
+  })
+
 })
