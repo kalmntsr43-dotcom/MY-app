@@ -28,7 +28,10 @@ const splitCurrencyRecords = (
   value: unknown,
   archive: LegacyCurrencyArchive,
 ): unknown[] => {
-  if (!Array.isArray(value)) return value === undefined ? [] : value;
+  if (value === undefined || value === null) return [];
+  if (!Array.isArray(value)) {
+    throw new Error(`Invalid ${collection} collection in backup.`);
+  }
   const kept: unknown[] = [];
   for (const item of value) {
     if (!isRecord(item)) {
