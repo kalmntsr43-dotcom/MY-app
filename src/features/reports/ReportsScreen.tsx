@@ -69,6 +69,11 @@ export function ReportsScreen({ store }: Props) {
       ) : report ? (
         <>
           <p className="mt-4 text-sm text-slate-500">الفترة: {report.range.start} إلى {report.range.end}</p>
+          {report.hasUnknownCosts && (
+            <p className="mt-3 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900" role="status">
+              تنبيه: تكلفة شراء بعض الأصناف المباعة غير معروفة ({report.unknownCostLineCount} سطر). صافي الربح المعروض تقديري وقد لا يعكس الربح الفعلي حتى تُستكمل تكاليف هذه الأصناف.
+            </p>
+          )}
           <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {cards.map(([label, value]) => (
               <article key={label} className="rounded-2xl border border-amber-200/70 bg-white p-4 dark:border-emerald-800 dark:bg-emerald-950">
