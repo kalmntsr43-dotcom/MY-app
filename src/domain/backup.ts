@@ -75,7 +75,7 @@ export function validateBackup(value: unknown): { valid: boolean; message: strin
     }
   }
   // Validate foreign keys and store ownership before the import transaction can clear live data.
-  const rows = record.tables as Record<string, Array<Record<string, unknown>>>
+  const rows = record.tables as unknown as Record<string, Array<Record<string, unknown>>>
   const byId = (table: string, id: unknown) =>
     typeof id === 'string' ? rows[table].find((item) => item.id === id) : undefined
   const sameStoreReference = (table: string, id: unknown, storeId: unknown) => {
