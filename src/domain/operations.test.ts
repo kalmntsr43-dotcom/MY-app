@@ -1331,7 +1331,7 @@ describe('معاملات المرحلة 2A', () => {
   })
 
 
-  it('يرفض إلغاء شراء عندما لا تكفي قيمة المخزون لعكس تكلفة الفاتورة', async () => {
+  it('يلغي الشراء باستخدام قيمة المخزون الدفترية الحالية لا تكلفة الفاتورة التاريخية', async () => {
     const { store, product } = await seedStore()
     const purchase = await createPurchase({
       storeId: store.id,
@@ -1343,14 +1343,12 @@ describe('معاملات المرحلة 2A', () => {
     })
     await db.products.put({ ...((await db.products.get(product.id))!), quantity: 5, stockValue: 300 })
 
-    await expect(cancelPurchase(store.id, purchase.id, 'cancel-purchase-unsafe'))
-      .rejects.toThrow('لا يمكن عكس تكلفة فاتورة الشراء بأمان')
+    await cancelPurchase(store.id, purchase.id, 'cancel-purchase-unsafe')
 
-    const unchanged = await db.products.get(product.id)
-    const unchangedPurchase = await db.purchases.get(purchase.id)
-    expect(unchanged?.quantity).toBe(5)
-    expect(unchanged?.stockValue).toBe(300)
-    expect(unchangedPurchase?.status).toBe('confirmed')
+    expect(await db.products.get(product.id)).toMatchObject({ quantity: 0, stockValue: 0 })
+    expect((await db.purchases.get(purchase.id))?.status).toBe('cancelled')
+    const movement = await db.stockMovements.where('referenceId').equals(purchase.id).filter((item) => item.type === 'purchase_cancel').first()
+    expect(movement).toMatchObject({ quantityChange: -5, costImpact: -300 })
   })
 
 
@@ -1876,6 +1874,40 @@ describe('معاملات المرحلة 2A', () => {
     const movements = await db.stockMovements.where('productId').equals(weighted.id).toArray()
     expect(movements.reduce((sum, movement) => sum + movement.quantityChange, 0)).toBe(1500)
     expect(movements.reduce((sum, movement) => sum + movement.costImpact, 0)).toBe(1800)
+  })
+
+
+  it('يعكس إلغاء شراء جزئي من مخزون متعدد المشتريات بالتكلفة المرجحة الحالية', async () => {
+    const { store, product } = await seedStore()
+    await openCash({ storeId: store.id, openingBalance: 5000, idempotencyKey: 'weighted-cancel-opening' })
+    const firstPurchase = await createPurchase({
+      storeId: store.id,
+      lines: [{ productId: product.id, quantity: 5, unitCost: 100 }],
+      cashPaid: 500,
+      creditPaid: 0,
+      idempotencyKey: 'weighted-cancel-first-purchase',
+    })
+    await createPurchase({
+      storeId: store.id,
+      lines: [{ productId: product.id, quantity: 5, unitCost: 200 }],
+      cashPaid: 1000,
+      creditPaid: 0,
+      idempotencyKey: 'weighted-cancel-second-purchase',
+    })
+    await createSale({
+      storeId: store.id,
+      lines: [{ productId: product.id, quantity: 2, unitPrice: 250 }],
+      cashPaid: 500,
+      creditPaid: 0,
+      idempotencyKey: 'weighted-cancel-sale',
+    })
+
+    expect(await db.products.get(product.id)).toMatchObject({ quantity: 8, stockValue: 1200 })
+    await cancelPurchase(store.id, firstPurchase.id, 'weighted-cancel-first-invoice')
+
+    expect(await db.products.get(product.id)).toMatchObject({ quantity: 3, stockValue: 450 })
+    const movement = await db.stockMovements.where('referenceId').equals(firstPurchase.id).filter((item) => item.type === 'purchase_cancel').first()
+    expect(movement).toMatchObject({ quantityChange: -5, costImpact: -750 })
   })
 
 })
