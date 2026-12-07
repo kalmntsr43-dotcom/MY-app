@@ -2,7 +2,7 @@
 
 - Date: 2026-12-07
 - Branch: development/yer-only-greenfield
-- Status: IN PROGRESS — first implementation slice committed and CI passed; end-to-end acceptance remains open.
+- Status: IN PROGRESS — core POS, continuous camera scanning, HID scanner handling, checkout totals and stock guards are implemented and CI-verified; real-device and end-to-end acceptance remains open.
 - Database work remains deferred to Phase 9 by the owner's decision.
 
 ## Active implementation boundary
@@ -32,20 +32,20 @@ The active shop interface is `src/DaftarAlMahallMobile.tsx`. The separate `src/f
 - No database schema, Supabase policy, or hosted data was changed.
 - No migration from localStorage to Dexie was attempted.
 - No production deployment or merge to the default branch was performed.
-- Existing cash/credit rules, stock checks, multi-cart behavior, scanner implementation and receipt flow were not rewritten in this slice.
+- No hosted database, authentication policy, or production data was changed.
 
 ## Verification
 
-- GitHub Actions quality run 423 passed after continuous camera-scanner and checkout-total work: 17 test files and 118 tests passed; TypeScript and the production Vite build passed.
-- The follow-up checkout guard adds direct tests for discount clamping, partial payment, default cash settlement, duplicate camera-frame suppression/re-arming, and insufficient stock. A new run is required for the latest stock-guard extraction.
+- GitHub Actions quality run 425 passed after the stock-guard extraction: 17 test files and 118 tests passed; TypeScript and the production Vite build passed.
+- Automated tests cover discount boundaries, partial credit payment, default cash settlement, required-stock aggregation, insufficient-stock guard behavior, duplicate camera-frame suppression/re-arming, and scanner/cart helper logic. These tests do not replace exercising the complete checkout UI or physical scanners.
 
 ## Verification still required
 
-- Exercise cash sale with no customer, partial cash + credit sale with a customer, discount boundaries, and insufficient-stock rejection.
-- Verify piece/carton and weight sale modes update price and stock quantities correctly.
-- Implemented continuous camera scanning in the active POS: one camera session stays open while successive products are scanned; duplicate frames are suppressed, and the same barcode can be read again after three consecutive empty decode results.
-- Existing external scanner input uses keyboard-wedge/HID behavior, so common USB wired and Bluetooth scanners that type the code and send Enter are supported. Manual barcode entry remains available.
-- Still verify USB/Bluetooth hardware models, manual barcode entry, continuous camera scanning, and camera permissions on real Android/iOS devices and desktop browsers.
+- Exercise the complete UI flow for cash sales without a customer, credit sales with a customer and partial payment, discount limits, and insufficient-stock rejection.
+- Verify piece/carton and weight sale modes update both displayed price and stock quantities correctly in the real checkout UI.
+- Continuous camera scanning is implemented in the active POS: one camera session remains open while successive products are scanned; repeated frames are suppressed, and the same barcode can be read again after three consecutive empty decode results.
+- USB wired and Bluetooth scanners are supported in keyboard/HID mode when configured to send Enter after the barcode. Manual barcode entry remains available; serial-only or proprietary scanner protocols are not included.
+- Still verify camera permissions and scanning performance on real Android/iOS devices and desktop browsers, plus at least one actual USB scanner and one Bluetooth HID scanner.
 - Verify multiple carts remain isolated when switching between them.
 - Verify receipt print flow and cashier permission restrictions.
 - Perform real mobile and desktop browser checks. Source-level tests do not replace visual or real-device verification.
