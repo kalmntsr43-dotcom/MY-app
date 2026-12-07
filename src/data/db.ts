@@ -42,7 +42,7 @@ export class ShopDatabase extends Dexie {
   stockCounts!: EntityTable<StockCount, 'id'>
   dayCloses!: EntityTable<DayClose, 'id'>
 
-  constructor(name = 'daftar-al-mahall') {
+  constructor(name = 'daftar-al-mahall-v2') {
     super(name)
     this.version(1).stores({
       stores: 'id, createdAt',
@@ -53,7 +53,7 @@ export class ShopDatabase extends Dexie {
       purchases: 'id, storeId, dateKey, supplierId, idempotencyKey',
       debts: 'id, storeId, partyType, partyId, settled, dateKey',
       cashAccounts: 'id, storeId, openedDateKey',
-      cashMovements: 'id, storeId, dateKey, referenceId',
+      cashMovements: 'id, storeId, dateKey, referenceId, type',
       expenses: 'id, storeId, dateKey',
       operations: 'id, storeId, idempotencyKey, [storeId+idempotencyKey], referenceId',
       saleReturns: 'id, storeId, saleId, dateKey, idempotencyKey, [storeId+idempotencyKey]',
