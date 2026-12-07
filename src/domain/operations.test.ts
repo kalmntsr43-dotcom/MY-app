@@ -1199,7 +1199,7 @@ describe('معاملات المرحلة 2A', () => {
       dateKey: '2026-12-03',
     }
     const payment = await createPayment(input)
-    const allocations = await db.paymentAllocations.where('paymentId').equals(payment.id).toArray()
+    const allocations = (await db.paymentAllocations.where('paymentId').equals(payment.id).toArray()).sort((a, b) => a.allocationOrder - b.allocationOrder)
     expect(allocations.map((item) => item.amount)).toEqual([100, 150])
     expect(allocations.reduce((sum, item) => sum + item.amount, 0)).toBe(payment.amount)
     expect(payment).toMatchObject({ amount: 250, partyType: 'customer', partyId: customer.id, channel: 'جيب' })
