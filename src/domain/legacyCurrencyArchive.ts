@@ -14,6 +14,45 @@ export interface LegacyCurrencyArchive {
   unsupportedCurrencyRecords: Array<{ collection: string; record: LegacyRecord }>;
 }
 
+export function parseLegacyCurrencyArchives(value: unknown): LegacyCurrencyArchive[] {
+  if (value === undefined || value === null) return [];
+  if (!Array.isArray(value)) {
+    throw new Error("Invalid legacy currency archives in backup.");
+  }
+  return value.map((item, index) => {
+    if (!isRecord(item) || item.version !== 1 || typeof item.archivedAt !== "string") {
+      throw new Error(`Invalid legacy currency archive at index ${index}.`);
+    }
+    const arrayFields = [
+      "customerBalancesSar",
+      "customerMovementsSar",
+      "supplierBillsSar",
+      "expensesSar",
+      "invoicesSar",
+      "internalTransfers",
+      "unsupportedCurrencyRecords",
+    ] as const;
+    for (const field of arrayFields) {
+      if (!Array.isArray(item[field])) {
+        throw new Error(`Invalid ${field} in legacy currency archive at index ${index}.`);
+      }
+    }
+    if (
+      item.debtCollectionsSar !== undefined &&
+      (typeof item.debtCollectionsSar !== "number" || !Number.isFinite(item.debtCollectionsSar))
+    ) {
+      throw new Error(`Invalid archived debt collection at index ${index}.`);
+    }
+    if (
+      item.sarToYerRate !== undefined &&
+      (typeof item.sarToYerRate !== "number" || !Number.isFinite(item.sarToYerRate))
+    ) {
+      throw new Error(`Invalid archived exchange rate at index ${index}.`);
+    }
+    return item as unknown as LegacyCurrencyArchive;
+  });
+}
+
 export interface LegacyCurrencyQuarantineResult {
   data: LegacyRecord;
   archive: LegacyCurrencyArchive;
