@@ -6,6 +6,45 @@ import { archiveProduct, importProductCsv, listProducts, previewProductCsv, save
 beforeEach(async () => {
   await db.delete()
   await db.open()
+
+  it('يحفظ باركود الحبة والكرتون بشكل منفصل ويمنع تكرارهما بين المنتجات', async () => {
+    const base = {
+      name: 'ماء',
+      quantity: 24,
+      unit: 'piece' as const,
+      unitsPerCarton: 12,
+      stockValue: 2400,
+      lastKnownCost: 100,
+      retailPrice: 150,
+      wholesalePrice: 130,
+      reorderLevel: 2,
+      archived: false,
+    }
+    const saved = await saveProduct('store-1', {
+      ...base,
+      barcode: 'UNIT-1',
+      unitBarcode: 'UNIT-1',
+      cartonBarcode: 'CARTON-1',
+    })
+    expect(saved).toMatchObject({ barcode: 'UNIT-1', unitBarcode: 'UNIT-1', cartonBarcode: 'CARTON-1' })
+
+    await expect(saveProduct('store-1', {
+      ...base,
+      name: 'ماء آخر',
+      barcode: 'OTHER-UNIT',
+      unitBarcode: 'OTHER-UNIT',
+      cartonBarcode: 'CARTON-1',
+    })).rejects.toThrow('مستخدم لصنف آخر')
+
+    await expect(saveProduct('store-1', {
+      ...base,
+      name: 'صنف باركوده مكرر داخلياً',
+      barcode: 'SAME',
+      unitBarcode: 'SAME',
+      cartonBarcode: 'SAME',
+    })).rejects.toThrow('يجب أن يكونا مختلفين')
+  })
+
 })
 
 describe('إدارة المنتجات', () => {
