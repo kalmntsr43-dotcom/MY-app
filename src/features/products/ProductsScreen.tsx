@@ -245,6 +245,12 @@ export function ProductsScreen({ store }: Props) {
                   <div>
                     <h2 className="font-bold">{product.name}</h2>
                     <p className="mt-1 text-sm text-slate-500">{product.category || 'بدون تصنيف'} · المخزون {product.quantity} · التجزئة {product.retailPrice} · الجملة {product.wholesalePrice}</p>
+                    {(product.unitBarcode || product.barcode || product.cartonBarcode) && (
+                      <p className="mt-1 text-xs text-slate-500">
+                        {product.unitBarcode || product.barcode ? `باركود الحبة: ${product.unitBarcode || product.barcode}` : ''}
+                        {product.cartonBarcode ? ` · باركود الكرتون: ${product.cartonBarcode}` : ''}
+                      </p>
+                    )}
                     {product.quantity <= product.reorderLevel && <p className="mt-1 text-sm font-bold text-amber-700">تنبيه نقص المخزون</p>}
                   </div>
                   <div className="flex gap-2">
