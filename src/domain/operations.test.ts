@@ -414,6 +414,11 @@ describe('معاملات المرحلة 2A', () => {
 
   it('يرفض تسديد دين المورد إذا كان رصيد الحساب أقل من الدين المسجل', async () => {
     const { store, product, supplier } = await seedStore()
+    await openCash({
+      storeId: store.id,
+      openingBalance: 50,
+      idempotencyKey: 'supplier-balance-mismatch-opening',
+    })
     await createPurchase({
       storeId: store.id,
       supplierId: supplier.id,
