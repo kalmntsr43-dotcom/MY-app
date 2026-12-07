@@ -1530,24 +1530,38 @@ export function DaftarAlMahallMobile() {
         return;
       }
 
-      // Prepare every serialized value before changing React state. If storage rejects
-      // the archive write, the live in-memory store remains untouched.
+      // Prepare and persist the full replacement before changing React state.
+      // localStorage writes are atomic per key: write the additive archive first,
+      // then the complete active dataset. If the second write fails, the old
+      // active dataset remains intact (the extra archive is harmless and safe).
+      const restoredData: PersistedStoreData = {
+        products: payload.products as ProductItem[],
+        customers: payload.customers as CustomerDebt[],
+        supplierBills: (payload.supplierBills ?? []) as SupplierBillRecord[],
+        expenses: (payload.expenses ?? []) as ExpenseEntry[],
+        invoices: (payload.invoices ?? []) as InvoiceRecord[],
+        wallets: payload.wallets && payload.wallets.length > 0 ? payload.wallets : DEFAULT_WALLETS,
+        debtCollectionsYer: payload.debtCollectionsYer ?? 0,
+        debtCollectionsSar: 0,
+        internalTransfers: [],
+        sarToYerRate: DEFAULT_SAR_TO_YER_RATE,
+      };
       const serializedArchives = JSON.stringify(nextArchives);
-      if (serializedArchives.length > 10_000_000) {
-        setSettingsNotice("حجم أرشيف العملات القديمة كبير جداً للاستيراد الآمن. لم يتم تغيير البيانات.");
+      const serializedData = JSON.stringify(restoredData);
+      if (serializedArchives.length > 10_000_000 || serializedData.length > 20_000_000) {
+        setSettingsNotice("حجم النسخة كبير جداً للاستيراد الآمن. لم يتم تغيير بيانات المحل.");
         return;
       }
       localStorage.setItem(LEGACY_CURRENCY_ARCHIVE_KEY, serializedArchives);
-      // Replace the complete persisted dataset. Missing optional collections in
-      // older backups become empty/default values rather than leaking records
-      // from the shop that happened to be open before this restore.
-      setProducts(payload.products as ProductItem[]);
-      setCustomers(payload.customers as CustomerDebt[]);
-      setSupplierBills((payload.supplierBills ?? []) as SupplierBillRecord[]);
-      setExpenses((payload.expenses ?? []) as ExpenseEntry[]);
-      setInvoices((payload.invoices ?? []) as InvoiceRecord[]);
-      setWallets(payload.wallets && payload.wallets.length > 0 ? payload.wallets : DEFAULT_WALLETS);
-      setDebtCollectionsYer(payload.debtCollectionsYer ?? 0);
+      localStorage.setItem(DATA_KEY, serializedData);
+
+      setProducts(restoredData.products);
+      setCustomers(restoredData.customers);
+      setSupplierBills(restoredData.supplierBills);
+      setExpenses(restoredData.expenses);
+      setInvoices(restoredData.invoices);
+      setWallets(restoredData.wallets);
+      setDebtCollectionsYer(restoredData.debtCollectionsYer);
       setDebtCollectionsSar(0);
       setInternalTransfers([]);
       setSarToYerRate(DEFAULT_SAR_TO_YER_RATE);
