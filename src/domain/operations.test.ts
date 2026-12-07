@@ -68,6 +68,7 @@ beforeEach(async () => {
 describe('معاملات المرحلة 2A', () => {
   it('يرفض إعادة استخدام مفتاح البيع مع بيانات مختلفة دون تكرار الأثر المالي أو المخزني', async () => {
     const { store, product } = await seedStore()
+    await openCash({ storeId: store.id, openingBalance: 1000, idempotencyKey: 'sale-idempotency-opening' })
     await createPurchase({
       storeId: store.id,
       lines: [{ productId: product.id, quantity: 5, unitCost: 100, lineTotal: 500 }],
@@ -99,6 +100,7 @@ describe('معاملات المرحلة 2A', () => {
 
   it('يرفض إعادة استخدام مفتاح الشراء مع بيانات مختلفة دون تكرار أثر المخزون', async () => {
     const { store, product } = await seedStore()
+    await openCash({ storeId: store.id, openingBalance: 500, idempotencyKey: 'purchase-idempotency-opening' })
     await createPurchase({
       storeId: store.id,
       lines: [{ productId: product.id, quantity: 2, unitCost: 100, lineTotal: 200 }],
