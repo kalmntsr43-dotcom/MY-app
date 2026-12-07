@@ -156,3 +156,40 @@ export function shouldAcceptCameraBarcode(
 
   return { accepted: true, next: { lastCode: cleanCode, emptyFrames: 0 } }
 }
+
+export interface PosCheckoutTotalsInput {
+  subtotal: number
+  cost: number
+  discount: number
+  paid: number
+  settlementType: PosSettlementType
+  allowDiscount: boolean
+}
+
+export function calculatePosCheckoutTotals(input: PosCheckoutTotalsInput) {
+  const subtotalDisplay = Math.round(input.subtotal)
+  const totalCostYer = Math.round(input.cost)
+  const effectiveDiscountRaw = input.allowDiscount ? input.discount : 0
+  const cleanDiscountDisplay = Math.max(
+    0,
+    Math.min(subtotalDisplay, Math.round(effectiveDiscountRaw)),
+  )
+  const totalDisplay = Math.max(0, subtotalDisplay - cleanDiscountDisplay)
+  const effectivePaidDisplay =
+    input.settlementType === 'نقد'
+      ? input.paid > 0
+        ? Math.min(totalDisplay, Math.round(input.paid))
+        : totalDisplay
+      : Math.max(0, Math.min(totalDisplay, Math.round(input.paid)))
+  const dueDisplay = Math.max(0, totalDisplay - effectivePaidDisplay)
+
+  return {
+    subtotalDisplay,
+    cleanDiscountDisplay,
+    totalDisplay,
+    paidDisplay: effectivePaidDisplay,
+    dueDisplay,
+    totalCostYer,
+    profitYer: totalDisplay - totalCostYer,
+  }
+}
