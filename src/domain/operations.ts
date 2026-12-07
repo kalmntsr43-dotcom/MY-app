@@ -1622,11 +1622,16 @@ export async function cancelPurchase(storeId: EntityId, purchaseId: EntityId, id
         throw new Error('بيانات إلغاء الشراء غير صالحة')
       }
       if (product.quantity < line.quantity) throw new Error('لا يمكن إلغاء الشراء دون إعادة كمية سالبة')
-      if (product.stockValue < line.lineTotal) {
-        throw new Error('لا يمكن عكس تكلفة فاتورة الشراء بأمان؛ قيمة المخزون المتبقية أقل من تكلفة الفاتورة')
+      // Inventory is carried at weighted-average cost. Once other purchases
+      // or sales have occurred, the original invoice line total is no longer
+      // the carrying value of the units being removed. Reverse the current
+      // proportional carrying cost, not the historical purchase price.
+      const costToRemove = allocateStockCost(product.stockValue, product.quantity, line.quantity)
+      if (!Number.isSafeInteger(costToRemove) || costToRemove > product.stockValue) {
+        throw new Error('تعذر عكس تكلفة المخزون الحالية بأمان')
       }
       product.quantity -= line.quantity
-      product.stockValue -= line.lineTotal
+      product.stockValue = product.quantity === 0 ? 0 : product.stockValue - costToRemove
       product.updatedAt = new Date().toISOString()
       await db.products.put(product)
       await db.stockMovements.put({
@@ -1635,7 +1640,7 @@ export async function cancelPurchase(storeId: EntityId, purchaseId: EntityId, id
         productId: line.productId,
         type: 'purchase_cancel',
         quantityChange: -line.quantity,
-        costImpact: -line.lineTotal,
+        costImpact: -costToRemove,
         referenceId: purchase.id,
       })
     }
