@@ -21,8 +21,8 @@ export interface Product extends BaseRecord {
   barcode?: string
   category?: string
   quantity: number
-  unit: 'piece' | 'gram' | 'kilogram' | 'carton'
-  conversionFactor: number
+  unit: 'piece' | 'gram'
+  unitsPerCarton: number
   stockValue: number
   lastKnownCost: number
   retailPrice: number
@@ -48,9 +48,21 @@ export interface Supplier extends BaseRecord {
   balance: number
 }
 
-export interface SaleLine {
+export type SaleQuantityUnit = 'piece' | 'carton' | 'gram' | 'kilogram' | 'half_kilogram' | 'quarter_kilogram'
+
+export interface SaleLineInput {
   productId: EntityId
   quantity: number
+  unit?: SaleQuantityUnit
+  unitPrice: number
+}
+
+export interface SaleLine {
+  productId: EntityId
+  /** Canonical stock quantity: pieces for piece products, grams for weight products. */
+  quantity: number
+  enteredQuantity: number
+  enteredUnit: SaleQuantityUnit
   unitPrice: number
   lineTotal: number
   cost: number
@@ -70,9 +82,20 @@ export interface Sale extends BaseRecord {
   idempotencyKey: string
 }
 
-export interface PurchaseLine {
+export interface PurchaseLineInput {
   productId: EntityId
   quantity: number
+  unit?: SaleQuantityUnit
+  unitCost: number
+  lineTotal?: number
+}
+
+export interface PurchaseLine {
+  productId: EntityId
+  /** Canonical stock quantity: pieces for piece products, grams for weight products. */
+  quantity: number
+  enteredQuantity: number
+  enteredUnit: SaleQuantityUnit
   unitCost: number
   lineTotal: number
 }
@@ -173,7 +196,7 @@ export interface DayClose extends BaseRecord {
 
 export interface SuspendedCart extends BaseRecord {
   name: string
-  lines: Array<{ productId: EntityId; quantity: number; unit: Product['unit']; unitPrice: number }>
+  lines: Array<{ productId: EntityId; quantity: number; unit: SaleQuantityUnit; unitPrice: number }>
   discount: number
   customerId?: EntityId
   suspendedAt: string
