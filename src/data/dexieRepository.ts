@@ -40,7 +40,7 @@ export const dexieRepository: Repository = {
   },
   paymentAllocations: {
     put: (value) => db.paymentAllocations.put(value),
-    wherePayment: (paymentId: EntityId) => db.paymentAllocations.where('paymentId').equals(paymentId).toArray(),
+    wherePayment: (paymentId: EntityId) => db.paymentAllocations.where('paymentId').equals(paymentId).sortBy('allocationOrder'),
   },
   cashAccounts: {
     getByStore: (storeId) => db.cashAccounts.where('storeId').equals(storeId).first(),
