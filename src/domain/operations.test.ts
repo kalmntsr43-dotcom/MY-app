@@ -1670,4 +1670,18 @@ describe('معاملات المرحلة 2A', () => {
     expect(movements.reduce((sum, movement) => sum + movement.costImpact, 0)).toBe(0)
   })
 
+
+  it('لا يعتبر تكلفة الصنف معلومة إذا كان المخزون بلا قيمة تكلفة أو تكلفة مرجعية', async () => {
+    const { store, product } = await seedStore()
+    await db.products.put({ ...product, quantity: 2, stockValue: 0, lastKnownCost: 0 })
+    const sale = await createSale({
+      storeId: store.id,
+      lines: [{ productId: product.id, quantity: 1, unitPrice: 100 }],
+      cashPaid: 100,
+      creditPaid: 0,
+      idempotencyKey: 'unknown-zero-cost-sale',
+    })
+    expect(sale.lines[0]).toMatchObject({ cost: 0, costKnown: false })
+  })
+
 })
