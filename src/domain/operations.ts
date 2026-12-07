@@ -402,7 +402,6 @@ export async function createPurchase(input: PurchaseInput): Promise<Purchase> {
       const nextQuantity = product.quantity + line.quantity
       if (!Number.isSafeInteger(nextQuantity)) throw new Error('كمية المخزون تتجاوز الحد المسموح')
       if (product.quantity < 0) {
-        const coveredQuantity = Math.min(line.quantity, -product.quantity)
         const remainingQuantity = nextQuantity > 0 ? nextQuantity : 0
         const nextStockValue = remainingQuantity * line.unitCost
         if (!Number.isSafeInteger(nextStockValue)) throw new Error('قيمة المخزون تتجاوز الحد المسموح')
