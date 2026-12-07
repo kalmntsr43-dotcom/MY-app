@@ -29,7 +29,7 @@ begin
       using errcode = '22023';
   end if;
 
-  if p_activity not in ('grocery','electronics','clothing','perfume','household','wholesale','mixed') then
+  if p_activity is null or p_activity not in ('grocery','electronics','clothing','perfume','household','wholesale','mixed') then
     raise exception 'نوع النشاط غير صالح.'
       using errcode = '22023';
   end if;
