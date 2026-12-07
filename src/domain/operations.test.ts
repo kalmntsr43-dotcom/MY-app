@@ -412,6 +412,33 @@ describe('معاملات المرحلة 2A', () => {
     expect((await db.cashMovements.toArray()).filter((item) => item.type === 'customer_payment')).toHaveLength(0)
   })
 
+  it('يرفض تسديد دين المورد إذا كان رصيد الحساب أقل من الدين المسجل', async () => {
+    const { store, product, supplier } = await seedStore()
+    await createPurchase({
+      storeId: store.id,
+      supplierId: supplier.id,
+      lines: [{ productId: product.id, quantity: 2, unitCost: 100, lineTotal: 200 }],
+      cashPaid: 50,
+      creditPaid: 150,
+      idempotencyKey: 'supplier-balance-mismatch-purchase',
+    })
+    await db.suppliers.put({ ...supplier, balance: 50 })
+
+    await expect(createPayment({
+      storeId: store.id,
+      partyType: 'supplier',
+      partyId: supplier.id,
+      amount: 100,
+      idempotencyKey: 'supplier-balance-mismatch-payment',
+      allowNegativeCash: true,
+    })).rejects.toThrow('رصيد الحساب لا يطابق الدين المستحق')
+
+    expect((await db.suppliers.get(supplier.id))?.balance).toBe(50)
+    expect((await db.debts.where('partyId').equals(supplier.id).first())?.remainingAmount).toBe(150)
+    expect((await db.cashAccounts.where('storeId').equals(store.id).first())?.balance ?? 0).toBe(0)
+    expect((await db.cashMovements.toArray()).filter((item) => item.type === 'supplier_payment')).toHaveLength(0)
+  })
+
   it('يرفض تحصيل مبلغ أكبر من الدين دون تغيير الأرصدة', async () => {
     const { store, customer } = await seedStore()
     await openCash({ storeId: store.id, openingBalance: 100, idempotencyKey: 'payment-opening' })
