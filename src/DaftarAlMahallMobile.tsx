@@ -1485,7 +1485,7 @@ export function DaftarAlMahallMobile() {
 
       const now = Date.now();
       const elapsed = now - fastScanBufferRef.current.lastTime;
-      if (elapsed > 140) {
+      if (elapsed > 250) {
         fastScanBufferRef.current.code = "";
       }
       fastScanBufferRef.current.lastTime = now;
