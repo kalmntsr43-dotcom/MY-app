@@ -1170,20 +1170,21 @@ export async function recordStockCount(input: StockCountInput): Promise<StockCou
 
     if (difference > 0) {
       let addedCost: number
-      if (systemQuantity > 0) {
+      if (systemQuantity > 0 && product.stockValue > 0) {
         const numerator = BigInt(product.stockValue) * BigInt(difference) * 2n + BigInt(systemQuantity)
         const rounded = numerator / (2n * BigInt(systemQuantity))
         if (rounded > BigInt(Number.MAX_SAFE_INTEGER)) throw new Error('تكلفة زيادة المخزون تتجاوز الحد المسموح')
         addedCost = Number(rounded)
       } else {
-        // Negative stock has no carrying value. The count difference first
-        // clears the negative balance; only physically present units receive
-        // inventory value.
-        addedCost = input.actualQuantity === 0
+        // Negative or zero-valued stock has no reliable carrying value.
+        // Clear any negative quantity first, then value only physical units
+        // using the last known per-piece or per-kilogram cost.
+        const unitsToValue = systemQuantity < 0 ? input.actualQuantity : difference
+        addedCost = unitsToValue === 0 || product.lastKnownCost === 0
           ? 0
           : product.unit === 'gram'
-            ? calculatePerKilogramLineTotal(input.actualQuantity, product.lastKnownCost)
-            : input.actualQuantity * product.lastKnownCost
+            ? calculatePerKilogramLineTotal(unitsToValue, product.lastKnownCost)
+            : unitsToValue * product.lastKnownCost
       }
       if (!Number.isSafeInteger(addedCost) || !Number.isSafeInteger(product.stockValue + addedCost)) {
         throw new Error('قيمة المخزون بعد الجرد تتجاوز الحد المسموح')
