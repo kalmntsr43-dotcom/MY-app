@@ -75,7 +75,13 @@ The normalized base quantity is authoritative for stock movement. The entered qu
 5. Connect the active legacy UI only after the new model passes tests and a safe mapping exists.
 6. Implement equivalent PostgreSQL constraints and atomic server commands during the later database phase.
 
-## 8. Explicitly not done
+## 8. Current implementation status
+
+- Added `src/domain/quantity.ts` with pure helpers for piece/carton conversion, gram/kg/half-kg/quarter-kg normalization, integer YER line totals, per-kilogram rounding and proportional stock-cost allocation.
+- Added `src/domain/quantity.test.ts` covering the conversion and arithmetic boundaries.
+- These helpers are intentionally not wired into the live sale/purchase/return operations yet. Existing records and operation contracts still need a versioned migration and line-level unit fields before integration is safe.
+
+## 9. Explicitly not done
 
 - No stock quantity values have been changed.
 - No existing data has been converted.
