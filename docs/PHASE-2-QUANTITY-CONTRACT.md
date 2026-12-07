@@ -75,14 +75,13 @@ The normalized base quantity is authoritative for stock movement. The entered qu
 8. Zero/negative conversion factors, unsupported unit combinations, unsafe integer overflow and malformed legacy values are rejected.
 9. Reconciliation: opening stock + purchases + returns - sales - purchase returns - damage +/- count adjustments = closing stock.
 
-## 7. Migration rules
+## 7. Greenfield implementation rules
 
-- Do not rewrite existing product quantities until each product's current unit and conversion factor have been classified.
-- Do not assume a stored quantity is grams just because the item is sold by weight.
-- Snapshot the old data before conversion and retain the original value/unit in migration metadata.
-- If a product's old unit cannot be identified confidently, mark it for manual review instead of guessing.
-- Run a dry-run reconciliation per store before applying any migration.
-- Keep this contract separate from the live Supabase schema until the user-approved database migration phase.
+- The owner confirmed there are no subscribers or customer-owned production records. No legacy stock migration is required for the new domain model.
+- Use clean, clearly identified development fixtures; do not reinterpret legacy demo quantities as grams or pieces.
+- Start the new domain database with a new versioned schema. Unsupported or ambiguous unit metadata must be rejected, not guessed.
+- Before enabling the new domain model in the active application, reconcile all opening stock and values from deliberately created test fixtures.
+- Preserve source-control rollback until the replacement is accepted; this is engineering rollback, not customer-data migration.
 
 ## 8. Implementation order
 
@@ -95,19 +94,19 @@ The normalized base quantity is authoritative for stock movement. The entered qu
 
 ## 9. Current implementation status
 
-- Added `src/domain/quantity.ts` with pure helpers for piece/carton conversion, gram/kg/half-kg/quarter-kg normalization, integer YER line totals, per-kilogram rounding and proportional stock-cost allocation.
-- Added `src/domain/quantity.test.ts` covering the conversion and arithmetic boundaries.
-- Integrated proportional integer stock-cost allocation into the local domain sale operation.
-- Fixed duplicate product lines in one sale: stock is deducted once per product, individual sale-line prices/discounts/costs are preserved, and receipt line order is retained.
-- Tightened purchase validation for safe-integer quantities, unit costs, line totals, invoice totals and payment amounts.
-- Added regression tests for duplicate sale lines and invalid purchase inputs.
-- Sale and purchase returns now aggregate duplicate product lines from the source invoice and allocate cumulative integer amounts/costs across partial returns, preserving the original total through rounding.
-- Unit normalization (including kg/half-kg/quarter-kg to grams) is integrated into the local Dexie sale and purchase operations, with line-level unit snapshots. Returns, damage and stock-count paths still require a complete end-to-end audit to confirm every path consistently uses normalized base units.
+- `src/domain/quantity.ts` provides pure helpers for piece/carton conversion, gram/kg/half-kg/quarter-kg normalization, integer YER line totals, per-kilogram rounding and proportional stock-cost allocation.
+- Sale and purchase line types now retain entered quantity/unit and normalized base quantity; carton conversion snapshots are stored on the transaction line.
+- Domain sale and purchase operations use normalized integer stock quantities, preserve the selected unit and validate integer YER totals.
+- Sale stock cost is allocated proportionally from known stock value; any quantity beyond known stock uses the explicit per-kilogram fallback basis for weight products.
+- Duplicate product lines in a sale are aggregated for stock deduction while preserving each line's entered unit, price, discount, cost and receipt order.
+- Sale and purchase returns aggregate repeated source invoice lines and allocate cumulative amounts/costs across partial returns.
+- Damage uses canonical stock units and allocates cost from known stock; a regression test covers weight-product damage.
+- Regression tests cover piece/carton/weight conversion, partial returns, integer pricing, duplicate operations, and stock/cost validation.
+- The domain layer remains separate from the active legacy UI. The UI-to-domain repository connection, stock-count unit contract, and server-side PostgreSQL implementation remain to be completed and tested.
 
 ## 10. Explicitly not done
 
-- No stock quantity values have been changed.
-- No existing data has been converted.
-- No database migration or SQL has been run.
-- The active legacy screen is YER-only; its separate product/stock flows are still being audited for full integration with the normalized Dexie quantity model.
-- This document is a design contract, not evidence that the feature is already implemented.
+- The active legacy screen is not yet wired to these domain operations.
+- No Supabase/PostgreSQL schema or migration has been created or applied.
+- No real multi-device, server concurrency, tenant-isolation or offline-sync test has been run.
+- The proposed cost basis and all return/count/damage behavior still require integration-level acceptance against the final database model.
