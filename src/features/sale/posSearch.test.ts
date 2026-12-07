@@ -93,12 +93,14 @@ describe('بيانات الدفع المستقلة لكل سلة', () => {
     settlementType: 'آجل' as const,
     paidAmountInput: 50,
     selectedCustomerId: 'customer-a',
+    selectedWallet: 'نقد كاش',
   }
   const secondCart = {
     discountInput: 0,
     settlementType: 'نقد' as const,
     paidAmountInput: 0,
     selectedCustomerId: '',
+    selectedWallet: 'محفظة ثانية',
   }
 
   it('يحتفظ بعميل وخصم وطريقة سداد كل سلة دون تسريبها للأخرى', () => {
