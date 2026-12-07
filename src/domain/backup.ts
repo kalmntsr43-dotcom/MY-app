@@ -125,14 +125,40 @@ export function validateBackup(value: unknown): { valid: boolean; message: strin
   }
   for (const payment of rows.payments) {
     const partyTable = payment.partyType === 'customer' ? 'customers' : payment.partyType === 'supplier' ? 'suppliers' : ''
-    if (!partyTable || !sameStoreReference(partyTable, payment.partyId, payment.storeId)) {
-      return invalidReference('تحتوي النسخة على تسديد مرتبط بحساب غير موجود أو تابع لمحل آخر')
+    if (!partyTable || !sameStoreReference(partyTable, payment.partyId, payment.storeId) ||
+        !Number.isSafeInteger(payment.amount) || (payment.amount as number) <= 0) {
+      return invalidReference('تحتوي النسخة على تسديد مرتبط بحساب غير موجود أو تابع لمحل آخر أو بمبلغ غير صالح')
     }
   }
+  for (const debt of rows.debts) {
+    if (!Number.isSafeInteger(debt.originalAmount) || (debt.originalAmount as number) <= 0 ||
+        !Number.isSafeInteger(debt.remainingAmount) || (debt.remainingAmount as number) < 0 ||
+        (debt.remainingAmount as number) > (debt.originalAmount as number) ||
+        debt.settled !== ((debt.remainingAmount as number) === 0)) {
+      return invalidReference('تحتوي النسخة على رصيد دين غير متطابق أو غير صالح')
+    }
+  }
+  const allocatedByPayment = new Map<string, number>()
+  const allocationPairs = new Set<string>()
   for (const allocation of rows.paymentAllocations) {
-    if (!sameStoreReference('payments', allocation.paymentId, allocation.storeId) ||
-        !sameStoreReference('debts', allocation.debtId, allocation.storeId)) {
-      return invalidReference('تحتوي النسخة على توزيع تسديد مرتبط بدين أو إيصال غير موجود')
+    const payment = byId('payments', allocation.paymentId)
+    const debt = byId('debts', allocation.debtId)
+    const pair = `${String(allocation.paymentId)}:${String(allocation.debtId)}`
+    if (!payment || !debt || payment.storeId !== allocation.storeId || debt.storeId !== allocation.storeId ||
+        payment.partyType !== debt.partyType || payment.partyId !== debt.partyId ||
+        !Number.isSafeInteger(allocation.amount) || (allocation.amount as number) <= 0 ||
+        !Number.isSafeInteger(allocation.allocationOrder) || (allocation.allocationOrder as number) < 0 ||
+        allocationPairs.has(pair)) {
+      return invalidReference('تحتوي النسخة على توزيع تسديد غير صالح أو مرتبط بدين حساب آخر')
+    }
+    allocationPairs.add(pair)
+    const total = (allocatedByPayment.get(allocation.paymentId as string) ?? 0) + (allocation.amount as number)
+    if (!Number.isSafeInteger(total)) return invalidReference('إجمالي توزيعات التسديد يتجاوز الحد الحسابي الآمن')
+    allocatedByPayment.set(allocation.paymentId as string, total)
+  }
+  for (const payment of rows.payments) {
+    if (allocatedByPayment.get(payment.id) !== payment.amount) {
+      return invalidReference('مبلغ إيصال التسديد لا يطابق مجموع توزيعاته على الديون')
     }
   }
   for (const returned of rows.saleReturns) {
@@ -182,6 +208,14 @@ export function validateBackup(value: unknown): { valid: boolean; message: strin
     }
   }
 
+  const cashAccountStores = new Set<string>()
+  for (const account of rows.cashAccounts) {
+    if (cashAccountStores.has(account.storeId)) {
+      return invalidReference('تحتوي النسخة على أكثر من حساب صندوق للمحل الواحد')
+    }
+    cashAccountStores.add(account.storeId as string)
+  }
+
   const cashTargets: Record<string, string> = {
     opening: 'cashAccounts',
     sale: 'sales',
@@ -194,6 +228,8 @@ export function validateBackup(value: unknown): { valid: boolean; message: strin
     purchase_return: 'purchaseReturns',
     sale_cancel: 'sales',
     purchase_cancel: 'purchases',
+    damage: 'damages',
+    stock_count: 'stockCounts',
   }
   for (const movement of rows.cashMovements) {
     const target = cashTargets[String(movement.type)]
