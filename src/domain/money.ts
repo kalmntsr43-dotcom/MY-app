@@ -18,18 +18,24 @@ export function parseIntegerAmount(value: string | number): number {
 }
 
 export function proportionalAllocation(total: number, weights: number[]): number[] {
-  if (total < 0 || weights.length === 0 || weights.some((weight) => weight < 0)) {
+  if (
+    !Number.isSafeInteger(total) ||
+    total < 0 ||
+    weights.length === 0 ||
+    weights.some((weight) => !Number.isSafeInteger(weight) || weight < 0)
+  ) {
     throw new Error('تعذر توزيع المبلغ')
   }
-  const weightTotal = weights.reduce((sum, weight) => sum + weight, 0)
-  if (weightTotal === 0) return weights.map(() => 0)
+
+  const weightTotal = weights.reduce((sum, weight) => sum + BigInt(weight), 0n)
+  if (weightTotal === 0n) return weights.map(() => 0)
 
   const allocations = weights.map((weight, index) =>
     index === weights.length - 1
       ? 0
-      : Math.floor((total * weight) / weightTotal),
+      : Number((BigInt(total) * BigInt(weight)) / weightTotal),
   )
-  const allocated = allocations.reduce((sum, amount) => sum + amount, 0)
-  allocations[allocations.length - 1] = total - allocated
+  const allocated = allocations.reduce((sum, amount) => sum + BigInt(amount), 0n)
+  allocations[allocations.length - 1] = Number(BigInt(total) - allocated)
   return allocations
 }
