@@ -1443,7 +1443,7 @@ export function DaftarAlMahallMobile() {
         ...incomingArchives,
         ...(quarantined.hasLegacyCurrencyData ? [quarantined.archive] : []),
       ];
-      localStorage.setItem(LEGACY_CURRENCY_ARCHIVE_KEY, JSON.stringify(nextArchives));
+
       const isRecordArray = (value: unknown): value is Array<Record<string, unknown>> =>
         Array.isArray(value) && value.every((item) =>
           item !== null && typeof item === "object" && !Array.isArray(item)
@@ -1484,6 +1484,7 @@ export function DaftarAlMahallMobile() {
         return;
       }
 
+      localStorage.setItem(LEGACY_CURRENCY_ARCHIVE_KEY, JSON.stringify(nextArchives));
       setProducts(payload.products as ProductItem[]);
       setCustomers(payload.customers as CustomerDebt[]);
       if (Array.isArray(payload.supplierBills))
