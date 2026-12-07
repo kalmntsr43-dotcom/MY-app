@@ -82,13 +82,35 @@ The legacy UI's local owner/cashier PIN and role are not server authentication. 
 6. Connect the active POS sale flow through the service contract.
 7. Connect purchases, payments/debts, expenses/cash, returns, inventory adjustments and day close.
 8. Add Dexie cache/outbox and idempotent synchronization.
-9. Remove all legacy SAR behavior and currency-archive compatibility code; no customer-data migration is required.
+9. Remove all legacy SAR behavior and currency-archive compatibility code; no customer-data migration is required. (Completed on the isolated greenfield branch.)
 10. Run full accounting, tenant-isolation, offline, restore and end-to-end acceptance tests.
 
-## 8. Explicitly not done
+## 8. Current implementation evidence and remaining gaps
 
-- Quantity conversion and line-level unit snapshots are implemented in the local Dexie domain and covered by tests; full active UI integration and database equivalents remain pending.
-- Active legacy UI has been changed to YER-only on the greenfield development branch.
+### Implemented on the isolated greenfield branch
+
+- YER-only UI and persistence contract: no SAR selectors, balances, conversion rates, currency transfers, or archive subsystem remain in the reviewed active UI/domain model.
+- New local data key intentionally separates the YER-only development data from previous demo/test data.
+- Backup import/export requires schema version 2.
+- Money parsing rejects fractional and unsafe integer amounts; proportional allocation uses BigInt arithmetic to avoid precision loss.
+- Sale, purchase, expense, and return paths now reject unsafe cash/customer/supplier balance arithmetic before commit.
+- Weight stock uses integer grams with explicit entered-unit snapshots and per-kilogram cost basis in the Dexie domain.
+- New product opening stock creates a stock movement; product edits cannot silently change stock quantity or storage unit; CSV import runs in one transaction.
+- Latest verified CI before this documentation update: 13 test files, 68 tests passed, production build passed.
+
+### Critical remaining architecture gaps
+
+- The active application still renders `DaftarAlMahallMobile`; its business data is persisted in localStorage. The new `src/features/*` screens and Dexie domain services are not yet the active user workflows.
+- Domain operations still import and transact directly against the Dexie singleton. The current Repository interface is not yet the actual storage adapter boundary.
+- Supabase still serves the device-access gate through `app_access`; it is not the authoritative store for sales, purchases, inventory, customer/supplier balances, cash, or reports.
+- The current device gate is not a substitute for authenticated user identity, store membership, and tenant-scoped authorization.
+- Payment and payment-allocation records are not yet first-class domain entities; current payment logic updates debt balances and cash movements but does not preserve a complete allocation/receipt record.
+- Product creation, stock count, purchases, returns, damages and sale paths need a complete cross-operation ledger reconciliation test suite.
+- Backup schema validation and export/import have unit checks but not yet a complete browser-level round-trip test.
+- Offline outbox, retry, idempotent server posting, and multi-device conflict handling are not implemented.
+
+### Safety boundary
+
 - No production or Supabase SQL has been changed or executed.
 - No production data migration is required; old local demo data is intentionally bypassed by the new key.
 - No changes have been merged to master or deployed.
