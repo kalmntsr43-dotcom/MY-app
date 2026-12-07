@@ -54,11 +54,15 @@ export async function recordStockCount(
     if (difference !== 0) {
       let costImpact = 0
       if (difference > 0) {
-        const costAdded = product.unit === 'gram'
-          ? calculatePerKilogramLineTotal(difference, product.lastKnownCost)
-          : difference * (product.quantity > 0 ? Math.round(product.stockValue / product.quantity) : product.lastKnownCost)
+        const costAdded = product.quantity < 0
+          ? (product.unit === 'gram'
+              ? calculatePerKilogramLineTotal(actualQuantity, product.lastKnownCost)
+              : actualQuantity * product.lastKnownCost)
+          : (product.unit === 'gram'
+              ? calculatePerKilogramLineTotal(difference, product.lastKnownCost)
+              : difference * (product.quantity > 0 ? Math.round(product.stockValue / product.quantity) : product.lastKnownCost))
         if (!Number.isSafeInteger(costAdded)) throw new Error('قيمة الجرد تتجاوز الحد المسموح')
-        product.stockValue += costAdded
+        product.stockValue = product.quantity < 0 ? costAdded : product.stockValue + costAdded
         costImpact = costAdded
       } else {
         const removal = Math.min(Math.max(0, product.quantity), -difference)
