@@ -779,7 +779,15 @@ export async function createSaleReturn(input: SaleReturnInput): Promise<SaleRetu
       .first()
     if (existing) {
       const restored = await db.saleReturns.get(existing.referenceId)
-      if (!restored) throw new Error('تعذر استعادة مرتجع البيع')
+      if (existing.operation !== 'sale_return' || !restored) throw new Error('مفتاح العملية مستخدم لنوع عملية مختلف أو تعذر استعادة مرتجع البيع')
+      const requested = new Map<string, number>()
+      for (const line of input.lines) requested.set(line.productId, (requested.get(line.productId) ?? 0) + line.quantity)
+      const stored = new Map(restored.lines.map((line) => [line.productId, line.quantity]))
+      const sameLines = requested.size === stored.size && [...requested].every(([id, quantity]) => stored.get(id) === quantity)
+      if (restored.saleId !== input.saleId || restored.refundMode !== input.refundMode || !sameLines ||
+          (input.dateKey !== undefined && restored.dateKey !== input.dateKey)) {
+        throw new Error('مفتاح مرتجع البيع مستخدم لطلب مختلف؛ أنشئ مفتاحاً جديداً')
+      }
       return restored
     }
 
@@ -979,7 +987,15 @@ export async function createPurchaseReturn(input: PurchaseReturnInput): Promise<
       .first()
     if (existing) {
       const restored = await db.purchaseReturns.get(existing.referenceId)
-      if (!restored) throw new Error('تعذر استعادة مرتجع الشراء')
+      if (existing.operation !== 'purchase_return' || !restored) throw new Error('مفتاح العملية مستخدم لنوع عملية مختلف أو تعذر استعادة مرتجع الشراء')
+      const requested = new Map<string, number>()
+      for (const line of input.lines) requested.set(line.productId, (requested.get(line.productId) ?? 0) + line.quantity)
+      const stored = new Map(restored.lines.map((line) => [line.productId, line.quantity]))
+      const sameLines = requested.size === stored.size && [...requested].every(([id, quantity]) => stored.get(id) === quantity)
+      if (restored.purchaseId !== input.purchaseId || !sameLines ||
+          (input.dateKey !== undefined && restored.dateKey !== input.dateKey)) {
+        throw new Error('مفتاح مرتجع الشراء مستخدم لطلب مختلف؛ أنشئ مفتاحاً جديداً')
+      }
       return restored
     }
 
@@ -1159,7 +1175,12 @@ export async function recordDamage(input: DamageInput): Promise<DamageRecord> {
       .first()
     if (existing) {
       const damage = await db.damages.get(existing.referenceId)
-      if (!damage) throw new Error('تعذر استعادة سجل التلف')
+      if (existing.operation !== 'damage' || !damage) throw new Error('مفتاح العملية مستخدم لنوع عملية مختلف أو تعذر استعادة سجل التلف')
+      if (damage.productId !== input.productId || damage.quantity !== input.quantity ||
+          (damage.note ?? '') !== (input.note ?? '') ||
+          (input.dateKey !== undefined && damage.dateKey !== input.dateKey)) {
+        throw new Error('مفتاح التلف مستخدم لطلب مختلف؛ أنشئ مفتاحاً جديداً')
+      }
       return damage
     }
     if (!Number.isSafeInteger(input.quantity) || input.quantity <= 0) throw new Error('كمية التلف يجب أن تكون عدداً صحيحاً موجباً')
@@ -1275,7 +1296,12 @@ export async function recordStockCount(input: StockCountInput): Promise<StockCou
       .first()
     if (existing) {
       const restored = await db.stockCounts.get(existing.referenceId)
-      if (!restored) throw new Error('تعذر استعادة تسوية الجرد')
+      if (existing.operation !== 'stock_count' || !restored) throw new Error('مفتاح العملية مستخدم لنوع عملية مختلف أو تعذر استعادة تسوية الجرد')
+      if (restored.productId !== input.productId || restored.actualQuantity !== input.actualQuantity ||
+          (restored.note ?? '') !== (input.note ?? '') ||
+          (input.dateKey !== undefined && restored.dateKey !== input.dateKey)) {
+        throw new Error('مفتاح الجرد مستخدم لطلب مختلف؛ أنشئ مفتاحاً جديداً')
+      }
       return restored
     }
 
@@ -1383,7 +1409,11 @@ export async function cancelSale(storeId: EntityId, saleId: EntityId, idempotenc
     const existing = await db.operations.where('[storeId+idempotencyKey]').equals([storeId, idempotencyKey]).first()
     if (existing) {
       const sale = await db.sales.get(existing.referenceId)
-      if (!sale) throw new Error('تعذر استعادة إلغاء البيع')
+      if (existing.operation !== 'sale_cancel' || !sale || sale.id !== saleId) throw new Error('مفتاح العملية مستخدم لنوع عملية مختلف أو فاتورة مختلفة')
+      const audit = await db.audits.where('storeId').equals(storeId).filter((item) => item.idempotencyKey === idempotencyKey).first()
+      if ((audit?.reason ?? '') !== (reason ?? '') || (dateKey !== undefined && audit?.dateKey !== dateKey)) {
+        throw new Error('مفتاح إلغاء البيع مستخدم لطلب مختلف؛ أنشئ مفتاحاً جديداً')
+      }
       return sale
     }
     const sale = await db.sales.get(saleId)
@@ -1510,7 +1540,11 @@ export async function cancelPurchase(storeId: EntityId, purchaseId: EntityId, id
     const existing = await db.operations.where('[storeId+idempotencyKey]').equals([storeId, idempotencyKey]).first()
     if (existing) {
       const purchase = await db.purchases.get(existing.referenceId)
-      if (!purchase) throw new Error('تعذر استعادة إلغاء الشراء')
+      if (existing.operation !== 'purchase_cancel' || !purchase || purchase.id !== purchaseId) throw new Error('مفتاح العملية مستخدم لنوع عملية مختلف أو فاتورة مختلفة')
+      const audit = await db.audits.where('storeId').equals(storeId).filter((item) => item.idempotencyKey === idempotencyKey).first()
+      if ((audit?.reason ?? '') !== (reason ?? '') || (dateKey !== undefined && audit?.dateKey !== dateKey)) {
+        throw new Error('مفتاح إلغاء الشراء مستخدم لطلب مختلف؛ أنشئ مفتاحاً جديداً')
+      }
       return purchase
     }
     const purchase = await db.purchases.get(purchaseId)
