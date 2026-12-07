@@ -2542,8 +2542,14 @@ export function DaftarAlMahallMobile() {
     const debtSar = activeSupplierBills
       .filter((s) => s.currency === "SAR")
       .reduce((sum, s) => sum + s.debtAmount, 0);
+    const paidYer = activeSupplierBills
+      .filter((s) => s.currency === "YER")
+      .reduce((sum, s) => sum + s.paidAmount, 0);
+    const paidSar = activeSupplierBills
+      .filter((s) => s.currency === "SAR")
+      .reduce((sum, s) => sum + s.paidAmount, 0);
 
-    return { takenYer, takenSar, debtYer, debtSar };
+    return { takenYer, takenSar, debtYer, debtSar, paidYer, paidSar };
   }, [supplierBills]);
 
   const filteredSupplierBills = useMemo(() => {
@@ -2694,11 +2700,19 @@ export function DaftarAlMahallMobile() {
 
     const yerVault = Math.max(
       0,
-      yerSalesFromInvoices + debtCollectionsYer - yerExpenses + transferNetYer
+      yerSalesFromInvoices +
+        debtCollectionsYer -
+        yerExpenses -
+        supplierSummary.paidYer +
+        transferNetYer
     );
     const sarVault = Math.max(
       0,
-      sarSalesFromInvoices + debtCollectionsSar - sarExpenses + transferNetSar
+      sarSalesFromInvoices +
+        debtCollectionsSar -
+        sarExpenses -
+        supplierSummary.paidSar +
+        transferNetSar
     );
 
     const totalSalesYerAll = invoices.reduce((s, inv) => {
@@ -2729,7 +2743,10 @@ export function DaftarAlMahallMobile() {
     const grossProfitYer = totalSalesYerAll - totalCostYer;
     const totalExpensesYerAll =
       yerExpenses + sarExpenses * Math.max(1, sarToYerRate);
-    const netProfitYer = grossProfitYer - totalExpensesYerAll;
+    const totalOperatingExpensesYerAll =
+      expenseSummary.operatingYer +
+      expenseSummary.operatingSar * Math.max(1, sarToYerRate);
+    const netProfitYer = grossProfitYer - totalOperatingExpensesYerAll;
 
     const totalReceivablesYer = customers.reduce((s, c) => s + c.balanceYer, 0);
     const totalReceivablesSar = customers.reduce((s, c) => s + c.balanceSar, 0);
@@ -2773,6 +2790,7 @@ export function DaftarAlMahallMobile() {
       totalCostYer,
       grossProfitYer,
       totalExpensesYerAll,
+      totalOperatingExpensesYerAll,
       netProfitYer,
       totalReceivablesYer,
       totalReceivablesSar,
@@ -2781,6 +2799,8 @@ export function DaftarAlMahallMobile() {
   }, [
     invoices,
     expenses,
+    expenseSummary,
+    supplierSummary,
     customers,
     debtCollectionsYer,
     debtCollectionsSar,
