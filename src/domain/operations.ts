@@ -184,13 +184,15 @@ export async function createSale(input: SaleInput): Promise<Sale> {
     if (existingOperation) {
       const existing = await db.sales.get(existingOperation.referenceId)
       if (existingOperation.operation !== 'sale' || !existing) throw new Error('مفتاح العملية مستخدم لنوع عملية مختلف أو تعذر استعادة البيع')
-      const sameLines = existing.lines.length === input.lines.length && existing.lines.every((stored, index) => {
+      const sameLines = existing.lines.length === input.lines.length && await Promise.all(existing.lines.map(async (stored, index) => {
         const requested = input.lines[index]
-        return stored.productId === requested.productId &&
+        const product = await db.products.get(requested.productId)
+        return Boolean(product) &&
+          stored.productId === requested.productId &&
           stored.enteredQuantity === requested.quantity &&
-          stored.enteredUnit === (requested.unit ?? stored.enteredUnit) &&
+          stored.enteredUnit === (requested.unit ?? product!.unit) &&
           stored.unitPrice === requested.unitPrice
-      })
+      })).then((matches) => matches.every(Boolean))
       const requestedSubtotal = input.lines.reduce((sum, line) => sum + line.quantity * line.unitPrice, 0)
       const requestedDiscount = input.discount ?? 0
       if (!sameLines ||
@@ -381,15 +383,17 @@ export async function createPurchase(input: PurchaseInput): Promise<Purchase> {
     if (existingOperation) {
       const existing = await db.purchases.get(existingOperation.referenceId)
       if (existingOperation.operation !== 'purchase' || !existing) throw new Error('مفتاح العملية مستخدم لنوع عملية مختلف أو تعذر استعادة الشراء')
-      const sameLines = existing.lines.length === input.lines.length && existing.lines.every((stored, index) => {
+      const sameLines = existing.lines.length === input.lines.length && await Promise.all(existing.lines.map(async (stored, index) => {
         const requested = input.lines[index]
+        const product = await db.products.get(requested.productId)
         const requestedLineTotal = requested.lineTotal ?? requested.quantity * requested.unitCost
-        return stored.productId === requested.productId &&
+        return Boolean(product) &&
+          stored.productId === requested.productId &&
           stored.enteredQuantity === requested.quantity &&
-          stored.enteredUnit === (requested.unit ?? stored.enteredUnit) &&
+          stored.enteredUnit === (requested.unit ?? product!.unit) &&
           stored.unitCost === requested.unitCost &&
           stored.lineTotal === requestedLineTotal
-      })
+      })).then((matches) => matches.every(Boolean))
       if (!sameLines ||
           existing.supplierId !== input.supplierId ||
           existing.cashPaid !== input.cashPaid ||
