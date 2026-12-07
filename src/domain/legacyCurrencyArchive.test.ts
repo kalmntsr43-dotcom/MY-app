@@ -15,7 +15,7 @@ describe("quarantineLegacyCurrencies", () => {
       }],
     }, "2026-12-07T12:00:00.000Z");
 
-    expect(result.data.customers[0]).toMatchObject({
+    const customers = result.data.customers as Array<Record<string, unknown>>;\n    expect(customers[0]).toMatchObject({
       id: "c1",
       balanceYer: 12500,
       balanceSar: 0,
@@ -41,9 +41,9 @@ describe("quarantineLegacyCurrencies", () => {
       sarToYerRate: 900,
     });
 
-    expect(result.data.invoices).toEqual([{ id: "i-yer", currency: "YER", total: 1000 }]);
-    expect(result.data.supplierBills).toEqual([]);
-    expect(result.data.expenses).toEqual([]);
+    expect(result.data.invoices as unknown[]).toEqual([{ id: "i-yer", currency: "YER", total: 1000 }]);
+    expect(result.data.supplierBills as unknown[]).toEqual([]);
+    expect(result.data.expenses as unknown[]).toEqual([]);
     expect(result.data).not.toHaveProperty("debtCollectionsSar");
     expect(result.data).not.toHaveProperty("internalTransfers");
     expect(result.data).not.toHaveProperty("sarToYerRate");
@@ -65,8 +65,8 @@ describe("quarantineLegacyCurrencies", () => {
     const result = quarantineLegacyCurrencies(source);
 
     expect(result.data.debtCollectionsYer).toBe(123456);
-    expect(result.data.invoices).toEqual(source.invoices);
-    expect(result.data.customers[0].balanceYer).toBe(654321);
+    expect(result.data.invoices as unknown[]).toEqual(source.invoices);
+    const customers = result.data.customers as Array<Record<string, unknown>>;\n    expect(customers[0].balanceYer).toBe(654321);
     expect(result.hasLegacyCurrencyData).toBe(false);
   });
 
@@ -75,7 +75,7 @@ describe("quarantineLegacyCurrencies", () => {
       expenses: [{ id: "e1", currency: "USD", amount: 10 }],
     });
 
-    expect(result.data.expenses).toEqual([]);
+    expect(result.data.expenses as unknown[]).toEqual([]);
     expect(result.archive.unsupportedCurrencyRecords).toEqual([
       { collection: "expenses", record: { id: "e1", currency: "USD", amount: 10 } },
     ]);
