@@ -1713,4 +1713,40 @@ describe('معاملات المرحلة 2A', () => {
     expect((await db.products.get(product.id))?.quantity).toBe(-2)
   })
 
+
+  it('يحسب تكلفة البيع من التكلفة المرجعية عندما تكون قيمة المخزون صفرية', async () => {
+    const { store, product } = await seedStore()
+    await db.products.put({ ...product, quantity: 3, stockValue: 0, lastKnownCost: 80 })
+
+    const sale = await createSale({
+      storeId: store.id,
+      lines: [{ productId: product.id, quantity: 2, unitPrice: 120 }],
+      cashPaid: 240,
+      creditPaid: 0,
+      idempotencyKey: 'sale-reference-cost-fallback',
+    })
+
+    expect(sale.lines[0]).toMatchObject({ cost: 160, costKnown: true })
+    const movement = await db.stockMovements.where('referenceId').equals(sale.id).first()
+    expect(movement).toMatchObject({ quantityChange: -2, costImpact: -160 })
+    expect(await db.products.get(product.id)).toMatchObject({ quantity: 1, stockValue: 0 })
+  })
+
+  it('يحسب خسارة التلف من التكلفة المرجعية عند غياب قيمة المخزون', async () => {
+    const { store, product } = await seedStore()
+    await db.products.put({ ...product, quantity: 3, stockValue: 0, lastKnownCost: 80 })
+
+    const damage = await recordDamage({
+      storeId: store.id,
+      productId: product.id,
+      quantity: 2,
+      idempotencyKey: 'damage-reference-cost-fallback',
+    })
+
+    expect(damage.cost).toBe(160)
+    const movement = await db.stockMovements.where('referenceId').equals(damage.id).first()
+    expect(movement).toMatchObject({ quantityChange: -2, costImpact: -160 })
+    expect(await db.products.get(product.id)).toMatchObject({ quantity: 1, stockValue: 0 })
+  })
+
 })
