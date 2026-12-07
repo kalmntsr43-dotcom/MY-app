@@ -150,7 +150,7 @@ export interface Expense extends BaseRecord {
 
 export interface OperationLog extends BaseRecord {
   dateKey: string
-  operation: 'sale' | 'purchase' | 'customer_payment' | 'supplier_payment' | 'expense' | 'opening' | 'sale_return' | 'purchase_return' | 'damage' | 'sale_cancel' | 'purchase_cancel'
+  operation: 'sale' | 'purchase' | 'customer_payment' | 'supplier_payment' | 'expense' | 'opening' | 'sale_return' | 'purchase_return' | 'damage' | 'stock_count' | 'sale_cancel' | 'purchase_cancel'
   idempotencyKey: string
   referenceId: EntityId
 }
