@@ -48,7 +48,7 @@ begin
     raise exception 'payment_role_not_allowed';
   end if;
 
-  if p_party_type not in ('customer','supplier') then
+  if p_party_type is null or p_party_type not in ('customer','supplier') then
     raise exception 'invalid_party_type';
   end if;
 
@@ -234,8 +234,7 @@ begin
     0,p_date_key
   )
   on conflict (store_id) do update
-    set balance = public.cash_accounts.balance
-      + case when p_party_type = 'customer' then excluded.balance else excluded.balance end,
+    set balance = public.cash_accounts.balance + excluded.balance,
         updated_at = v_now;
 
   insert into public.cash_movements(
