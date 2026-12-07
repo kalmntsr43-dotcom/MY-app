@@ -1543,6 +1543,7 @@ export function DaftarAlMahallMobile() {
     let cancelled = false;
     let controls: { stop: () => void } | null = null;
     let lastAcceptedCode = "";
+    let lastAcceptedAt = 0;
     let emptyFrameCount = 0;
 
     const startContinuousCameraScan = async () => {
@@ -1579,8 +1580,13 @@ export function DaftarAlMahallMobile() {
 
             // لا نضيف الرمز مرة أخرى ما دام الباركود نفسه أمام الكاميرا.
             // يُسمح بإعادة بيع الصنف نفسه بعد إبعاده ثم توجيه الكاميرا إليه مجدداً.
-            if (code === lastAcceptedCode) return;
+            const now = Date.now();
+            if (!shouldAcceptCameraBarcode(code, lastAcceptedCode, lastAcceptedAt, now)) {
+              lastAcceptedAt = now;
+              return;
+            }
             lastAcceptedCode = code;
+            lastAcceptedAt = now;
 
             if (cameraTargetField) {
               applyScannedCodeToStockForm(code);
