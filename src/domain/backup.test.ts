@@ -29,6 +29,29 @@ describe('النسخ الاحتياطي', () => {
     expect(await db.stores.get('keep-store')).toBeDefined()
   })
 
+  it('يرفض النسخ التي تحتوي مراجع بين الجداول غير موجودة أو من محل آخر', async () => {
+    const timestamp = new Date().toISOString()
+    await db.stores.put({
+      id: 's1', storeId: 's1', createdAt: timestamp, updatedAt: timestamp,
+      name: 'محل', activity: 'grocery', role: 'owner', preventNegativeStock: true,
+    })
+    const backup = await createBackup()
+    const invalid = {
+      ...backup,
+      tables: {
+        ...backup.tables,
+        sales: [{
+          id: 'sale-bad', storeId: 's1', createdAt: timestamp, updatedAt: timestamp,
+          dateKey: '2026-12-07', lines: [{ productId: 'missing-product' }],
+          subtotal: 100, discount: 0, total: 100, cashPaid: 100, creditPaid: 0,
+          status: 'confirmed', idempotencyKey: 'bad',
+        }],
+      },
+    }
+    expect(validateBackup(invalid).valid).toBe(false)
+    expect(await db.stores.count()).toBe(1)
+  })
+
   it('يصدر وينفذ النسخة ويرفض ملفات التطبيق الأخرى', async () => {
     const timestamp = new Date().toISOString()
     await db.stores.put({
@@ -41,6 +64,20 @@ describe('النسخ الاحتياطي', () => {
       role: 'owner',
       preventNegativeStock: true,
       onboardingCompleted: true,
+    })
+    await db.customers.put({
+      id: 'customer-1', storeId: 's1', createdAt: timestamp, updatedAt: timestamp,
+      name: 'عميل النسخة', creditLimit: 1000, balance: 100,
+    })
+    await db.sales.put({
+      id: 'sale-1', storeId: 's1', createdAt: timestamp, updatedAt: timestamp,
+      dateKey: '2026-12-07', lines: [], subtotal: 100, discount: 0, total: 100,
+      cashPaid: 0, creditPaid: 100, status: 'confirmed', idempotencyKey: 'backup-sale',
+    })
+    await db.debts.put({
+      id: 'debt-1', storeId: 's1', createdAt: timestamp, updatedAt: timestamp,
+      partyType: 'customer', partyId: 'customer-1', referenceId: 'sale-1',
+      originalAmount: 100, remainingAmount: 100, dateKey: '2026-12-07', settled: false,
     })
     await db.payments.put({
       id: 'payment-1',
