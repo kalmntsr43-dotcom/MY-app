@@ -1551,8 +1551,11 @@ export function DaftarAlMahallMobile() {
 
       try {
         const reader = new BrowserMultiFormatReader();
-        const activeControls = await reader.decodeFromVideoDevice(
-          undefined,
+        const activeControls = await reader.decodeFromConstraints(
+          {
+            video: { facingMode: { ideal: "environment" } },
+            audio: false,
+          },
           videoElement,
           (result) => {
             if (cancelled) return;
