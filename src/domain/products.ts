@@ -46,7 +46,7 @@ async function saveProductInTransaction(
         )
       )
       .first()
-    if (duplicate) throw new Error('أحد الباركودات مستخدم لصنف آخر')
+    if (duplicate) throw new Error('الباركود مستخدم لصنف آخر')
   }
 
   const existing = id ? await db.products.get(id) : undefined
