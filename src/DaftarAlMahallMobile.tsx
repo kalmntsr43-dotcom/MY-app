@@ -133,6 +133,8 @@ interface CustomerDebt {
 
 interface SupplierBillRecord {
   id: string;
+  isVoided?: boolean;
+  voidedAt?: string;
   merchantName: string;
   supplierName: string;
   supplierPhone: string;
@@ -146,6 +148,8 @@ interface SupplierBillRecord {
 
 interface ExpenseEntry {
   id: string;
+  isVoided?: boolean;
+  voidedAt?: string;
   title: string;
   category: ExpenseKind;
   currency: CurrencyCode;
@@ -2391,16 +2395,17 @@ export function DaftarAlMahallMobile() {
   };
 
   const handleDeleteExpense = (id: string) => {
-    const removed = expenses.find((e) => e.id === id);
-    setExpenses((prev) => prev.filter((e) => e.id !== id));
-    if (removed) {
-      setExpNotice(
-        `تم حذف القيد "${removed.title}" (${formatMoney(
-          removed.amount,
-          removed.currency
-        )}).`
-      );
-    }
+    const removed = expenses.find((e) => e.id === id && !e.isVoided);
+    if (!removed) return;
+    const voidedAt = `اليوم ${nowLabel()}`;
+    setExpenses((prev) =>
+      prev.map((entry) =>
+        entry.id === id ? { ...entry, isVoided: true, voidedAt } : entry
+      )
+    );
+    setExpNotice(
+      `تم إلغاء القيد "${removed.title}" مع الاحتفاظ به في السجل.`
+    );
   };
 
   const handleAddSupplierBill = (e: React.FormEvent) => {
@@ -2465,6 +2470,11 @@ export function DaftarAlMahallMobile() {
     extraTaken: number,
     extraPaid: number
   ) => {
+    const existingRecord = supplierBills.find((item) => item.id === id);
+    if (!existingRecord || existingRecord.isVoided) {
+      setSupNotice("هذا السجل ملغي ولا يمكن تعديله.");
+      return;
+    }
     const cleanTakenAdd = Math.max(0, Math.round(Number(extraTaken) || 0));
     const cleanPaidAdd = Math.max(0, Math.round(Number(extraPaid) || 0));
     if (cleanTakenAdd <= 0 && cleanPaidAdd <= 0) {
@@ -2496,24 +2506,32 @@ export function DaftarAlMahallMobile() {
   };
 
   const handleDeleteSupplierBill = (id: string) => {
-    const removed = supplierBills.find((s) => s.id === id);
-    setSupplierBills((prev) => prev.filter((s) => s.id !== id));
-    if (removed) {
-      setSupNotice(`تم حذف سجل المورد "${removed.supplierName}".`);
-    }
+    const removed = supplierBills.find((s) => s.id === id && !s.isVoided);
+    if (!removed) return;
+    const voidedAt = `اليوم ${nowLabel()}`;
+    setSupplierBills((prev) =>
+      prev.map((item) =>
+        item.id === id ? { ...item, isVoided: true, voidedAt } : item
+      )
+    );
+    setActiveSupplierPayId((current) => (current === id ? null : current));
+    setSupNotice(
+      `تم إلغاء سجل المورد "${removed.supplierName}" مع الاحتفاظ به في السجل.`
+    );
   };
 
   const supplierSummary = useMemo(() => {
-    const takenYer = supplierBills
+    const activeSupplierBills = supplierBills.filter((s) => !s.isVoided);
+    const takenYer = activeSupplierBills
       .filter((s) => s.currency === "YER")
       .reduce((sum, s) => sum + s.takenAmount, 0);
-    const takenSar = supplierBills
+    const takenSar = activeSupplierBills
       .filter((s) => s.currency === "SAR")
       .reduce((sum, s) => sum + s.takenAmount, 0);
-    const debtYer = supplierBills
+    const debtYer = activeSupplierBills
       .filter((s) => s.currency === "YER")
       .reduce((sum, s) => sum + s.debtAmount, 0);
-    const debtSar = supplierBills
+    const debtSar = activeSupplierBills
       .filter((s) => s.currency === "SAR")
       .reduce((sum, s) => sum + s.debtAmount, 0);
 
@@ -2533,17 +2551,18 @@ export function DaftarAlMahallMobile() {
   }, [supplierBills, supSearch]);
 
   const expenseSummary = useMemo(() => {
-    const operatingYer = expenses
+    const activeExpenses = expenses.filter((e) => !e.isVoided);
+    const operatingYer = activeExpenses
       .filter((e) => e.category === "مصروف تشغيلي" && e.currency === "YER")
       .reduce((s, e) => s + e.amount, 0);
-    const operatingSar = expenses
+    const operatingSar = activeExpenses
       .filter((e) => e.category === "مصروف تشغيلي" && e.currency === "SAR")
       .reduce((s, e) => s + e.amount, 0);
 
-    const withdrawalsYer = expenses
+    const withdrawalsYer = activeExpenses
       .filter((e) => e.category === "سحب من المحل" && e.currency === "YER")
       .reduce((s, e) => s + e.amount, 0);
-    const withdrawalsSar = expenses
+    const withdrawalsSar = activeExpenses
       .filter((e) => e.category === "سحب من المحل" && e.currency === "SAR")
       .reduce((s, e) => s + e.amount, 0);
 
@@ -2645,10 +2664,11 @@ export function DaftarAlMahallMobile() {
       .filter((inv) => inv.currency === "SAR")
       .reduce((s, inv) => s + inv.paid, 0);
 
-    const yerExpenses = expenses
+    const activeExpenses = expenses.filter((ex) => !ex.isVoided);
+    const yerExpenses = activeExpenses
       .filter((ex) => ex.currency === "YER")
       .reduce((s, ex) => s + ex.amount, 0);
-    const sarExpenses = expenses
+    const sarExpenses = activeExpenses
       .filter((ex) => ex.currency === "SAR")
       .reduce((s, ex) => s + ex.amount, 0);
 
@@ -5096,6 +5116,11 @@ export function DaftarAlMahallMobile() {
                               <span className="font-bold text-sm text-[#132a1e]">
                                 {ex.title}
                               </span>
+                              {ex.isVoided && (
+                                <span className="text-[10px] px-2 py-0.5 rounded-full font-bold border bg-red-50 text-red-700 border-red-200">
+                                  ملغي
+                                </span>
+                              )}
                               <span
                                 className={`text-[10px] px-2 py-0.5 rounded-full font-bold border ${
                                   ex.category === "سحب من المحل"
@@ -5116,14 +5141,16 @@ export function DaftarAlMahallMobile() {
                             <span className="font-extrabold text-sm text-[#143d29]">
                               {formatMoney(ex.amount, ex.currency)}
                             </span>
-                            <button
-                              type="button"
-                              onClick={() => handleDeleteExpense(ex.id)}
-                              className="p-1.5 rounded-lg text-red-700 hover:bg-red-50"
-                              title="حذف القيد"
-                            >
-                              <Trash2 className="w-4 h-4" />
-                            </button>
+                            {!ex.isVoided && (
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteExpense(ex.id)}
+                                className="p-1.5 rounded-lg text-red-700 hover:bg-red-50"
+                                title="إلغاء القيد"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                            )}
                           </div>
                         </div>
                       ))
@@ -5151,7 +5178,7 @@ export function DaftarAlMahallMobile() {
                       className={`w-4 h-4 ${currentTheme.accentText}`}
                     />
                     <span>
-                      الموردين وفواتير التوريد ({supplierBills.length})
+                      الموردين وفواتير التوريد ({supplierBills.filter((item) => !item.isVoided).length})
                     </span>
                   </button>
 
@@ -5406,6 +5433,7 @@ export function DaftarAlMahallMobile() {
                                   </div>
                                   <div className="text-[#52695d]">
                                     {sb.id} • {sb.note} • {sb.createdAt}
+                                    {sb.isVoided ? " • ملغي" : ""}
                                     {sb.supplierPhone
                                       ? ` • هاتف: ${sb.supplierPhone}`
                                       : ""}
@@ -5421,29 +5449,31 @@ export function DaftarAlMahallMobile() {
                                     دين له:{" "}
                                     {formatMoney(sb.debtAmount, sb.currency)}
                                   </span>
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      setActiveSupplierPayId(
-                                        isEditingRow ? null : sb.id
-                                      );
-                                      setSupplierExtraTakenAmount(0);
-                                      setSupplierExtraPayAmount(0);
-                                    }}
-                                    className={`px-2.5 py-1.5 rounded-xl ${currentTheme.primaryBg} ${currentTheme.primaryHover} text-[#fdfaf0] font-bold`}
-                                  >
-                                    سداد / توريد إضافي
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      handleDeleteSupplierBill(sb.id)
-                                    }
-                                    className="p-1.5 rounded-lg text-red-700 hover:bg-red-50"
-                                    title="حذف سجل المورد"
-                                  >
-                                    <Trash2 className="w-4 h-4" />
-                                  </button>
+                                  {!sb.isVoided && (
+                                    <>
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          setActiveSupplierPayId(
+                                            isEditingRow ? null : sb.id
+                                          );
+                                          setSupplierExtraTakenAmount(0);
+                                          setSupplierExtraPayAmount(0);
+                                        }}
+                                        className={`px-2.5 py-1.5 rounded-xl ${currentTheme.primaryBg} ${currentTheme.primaryHover} text-[#fdfaf0] font-bold`}
+                                      >
+                                        سداد / توريد إضافي
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() => handleDeleteSupplierBill(sb.id)}
+                                        className="p-1.5 rounded-lg text-red-700 hover:bg-red-50"
+                                        title="إلغاء سجل المورد"
+                                      >
+                                        <Trash2 className="w-4 h-4" />
+                                      </button>
+                                    </>
+                                  )}
                                 </div>
                               </div>
 
