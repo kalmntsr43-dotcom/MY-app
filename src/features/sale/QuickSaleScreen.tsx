@@ -180,6 +180,12 @@ export function QuickSaleScreen({ store }: Props) {
         idempotencyKey: crypto.randomUUID(),
       })
       setSuccess(sale)
+      const [updatedProducts, updatedCustomers] = await Promise.all([
+        db.products.where('storeId').equals(store.id).filter((product) => !product.archived).toArray(),
+        db.customers.where('storeId').equals(store.id).toArray(),
+      ])
+      setProducts(updatedProducts)
+      setCustomers(updatedCustomers)
       setLines([])
       setDiscount('0')
       setCustomerId('')
