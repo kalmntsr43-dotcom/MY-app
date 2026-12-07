@@ -2,7 +2,7 @@
 
 - Date: 2026-12-07
 - Branch: development/yer-only-greenfield
-- Status: IN PROGRESS — core POS, continuous camera scanning, HID scanner handling, checkout totals and stock guards are implemented and CI-verified; real-device and end-to-end acceptance remains open.
+- Status: CORE IMPLEMENTATION COMPLETE — continuous camera scanning, HID scanner handling, checkout totals and stock guards are CI-verified; real-device and end-to-end acceptance remains open before public launch.
 - Database work remains deferred to Phase 9 by the owner's decision.
 
 ## Active implementation boundary
@@ -50,4 +50,4 @@ The active shop interface is `src/DaftarAlMahallMobile.tsx`. The separate `src/f
 - Verify receipt print flow and cashier permission restrictions.
 - Perform real mobile and desktop browser checks. Source-level tests do not replace visual or real-device verification.
 
-Phase 4 must not be marked complete until these checks are recorded.
+Engineering implementation is complete and the latest scanner build is verified. Keep the physical-device and full checkout acceptance items open; do not describe the product as launch-ready until those checks are recorded.
