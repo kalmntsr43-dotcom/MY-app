@@ -517,7 +517,10 @@ export async function createWithdrawal(input: WithdrawalInput): Promise<void> {
     if (existing) return
     const dateKey = input.dateKey ?? adenDateKey()
     const cash = await getOrCreateCash(input.storeId, dateKey)
-    if (cash.balance - input.amount < 0 && !input.allowNegativeCash) throw new Error('لا يمكن أن يصبح الصندوق سالباً دون تأكيد صريح')
+    if (!Number.isSafeInteger(cash.balance)) throw new Error('رصيد الصندوق غير صالح')
+    const nextCashBalance = cash.balance - input.amount
+    if (!Number.isSafeInteger(nextCashBalance)) throw new Error('رصيد الصندوق يتجاوز الحد الحسابي الآمن')
+    if (nextCashBalance < 0 && !input.allowNegativeCash) throw new Error('لا يمكن أن يصبح الصندوق سالباً دون تأكيد صريح')
     cash.balance = nextCashBalance
     cash.updatedAt = new Date().toISOString()
     await db.cashAccounts.put(cash)
