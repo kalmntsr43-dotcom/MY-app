@@ -1749,4 +1749,67 @@ describe('معاملات المرحلة 2A', () => {
     expect(await db.products.get(product.id)).toMatchObject({ quantity: 1, stockValue: 0 })
   })
 
+
+  it('يرفض طريقة رد غير معروفة قبل إنشاء مرتجع البيع أو تعديل المخزون', async () => {
+    const { store, product } = await seedStore()
+    await createPurchase({
+      storeId: store.id,
+      lines: [{ productId: product.id, quantity: 2, unitCost: 100 }],
+      cashPaid: 200,
+      creditPaid: 0,
+      idempotencyKey: 'return-invalid-mode-purchase',
+    })
+    const sale = await createSale({
+      storeId: store.id,
+      lines: [{ productId: product.id, quantity: 1, unitPrice: 150 }],
+      cashPaid: 150,
+      creditPaid: 0,
+      idempotencyKey: 'return-invalid-mode-sale',
+    })
+
+    await expect(createSaleReturn({
+      storeId: store.id,
+      saleId: sale.id,
+      lines: [{ productId: product.id, quantity: 1 }],
+      refundMode: 'unknown' as never,
+      idempotencyKey: 'return-invalid-mode',
+    })).rejects.toThrow('طريقة رد مبلغ المرتجع غير صالحة')
+
+    expect((await db.products.get(product.id))?.quantity).toBe(1)
+    expect(await db.saleReturns.count()).toBe(0)
+    expect(await db.stockMovements.where('type').equals('sale_return').count()).toBe(0)
+  })
+
+  it('يرفض مرتجع البيع إذا كانت قيمة المخزون الحالية سالبة دون أي تعديل جزئي', async () => {
+    const { store, product } = await seedStore()
+    await createPurchase({
+      storeId: store.id,
+      lines: [{ productId: product.id, quantity: 2, unitCost: 100 }],
+      cashPaid: 200,
+      creditPaid: 0,
+      idempotencyKey: 'return-invalid-stock-purchase',
+    })
+    const sale = await createSale({
+      storeId: store.id,
+      lines: [{ productId: product.id, quantity: 1, unitPrice: 150 }],
+      cashPaid: 150,
+      creditPaid: 0,
+      idempotencyKey: 'return-invalid-stock-sale',
+    })
+    await db.products.put({ ...((await db.products.get(product.id))!), stockValue: -1 })
+
+    await expect(createSaleReturn({
+      storeId: store.id,
+      saleId: sale.id,
+      lines: [{ productId: product.id, quantity: 1 }],
+      refundMode: 'cash',
+      idempotencyKey: 'return-invalid-stock',
+    })).rejects.toThrow('قيمة أو كمية المخزون غير صالحة لتنفيذ مرتجع البيع')
+
+    expect((await db.products.get(product.id))?.quantity).toBe(1)
+    expect((await db.products.get(product.id))?.stockValue).toBe(-1)
+    expect(await db.saleReturns.count()).toBe(0)
+    expect(await db.stockMovements.where('type').equals('sale_return').count()).toBe(0)
+  })
+
 })
