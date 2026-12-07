@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { db } from '../../data/db'
 import { createPurchase } from '../../domain/operations'
 import { parseIntegerAmount } from '../../domain/money'
-import type { Product, Store, Supplier } from '../../domain/types'
+import type { Product, SaleQuantityUnit, Store, Supplier } from '../../domain/types'
 
 interface Props { store: Store }
 
@@ -15,6 +15,7 @@ export function PurchasesScreen({ store }: Props) {
   const [selectedId, setSelectedId] = useState('')
   const [quantity, setQuantity] = useState('1')
   const [unitCost, setUnitCost] = useState('0')
+  const [unit, setUnit] = useState<SaleQuantityUnit>('piece')
   const [cashPaid, setCashPaid] = useState('')
   const [creditPaid, setCreditPaid] = useState('')
   const [error, setError] = useState('')
@@ -62,7 +63,7 @@ export function PurchasesScreen({ store }: Props) {
       await createPurchase({
         storeId: store.id,
         supplierId: supplierId || undefined,
-        lines: [{ productId: selectedId, quantity: count, unitCost: cost, lineTotal: total }],
+        lines: [{ productId: selectedId, quantity: count, unit, unitCost: cost, lineTotal: total }],
         cashPaid: cash,
         creditPaid: credit,
         idempotencyKey: crypto.randomUUID(),
@@ -70,6 +71,7 @@ export function PurchasesScreen({ store }: Props) {
       setSuccess('تم حفظ فاتورة الشراء وتحديث المخزون')
       setQuantity('1')
       setUnitCost('0')
+      setUnit('piece')
       setCashPaid('')
       setCreditPaid('')
       await reload()
@@ -101,13 +103,32 @@ export function PurchasesScreen({ store }: Props) {
           <select className="min-h-12 rounded-xl border px-3" value={selectedId} onChange={(event) => {
             const product = products.find((item) => item.id === event.target.value)
             setSelectedId(event.target.value)
-            if (product) setUnitCost(String(product.lastKnownCost))
+            if (product) {
+              const defaultUnit: SaleQuantityUnit = product.unit === 'gram' ? 'kilogram' : 'piece'
+              setUnit(defaultUnit)
+              setUnitCost(String(product.lastKnownCost))
+            }
           }}>
             <option value="">اختر الصنف</option>
             {products.map((product) => <option key={product.id} value={product.id}>{product.name} · المخزون {product.quantity}</option>)}
           </select>
           <input inputMode="numeric" className="min-h-12 rounded-xl border px-3" placeholder="الكمية" value={quantity} onChange={(event) => setQuantity(event.target.value)} />
-          <input inputMode="numeric" className="min-h-12 rounded-xl border px-3" placeholder="تكلفة الوحدة" value={unitCost} onChange={(event) => setUnitCost(event.target.value)} />
+          <select className="min-h-12 rounded-xl border px-3" value={unit} onChange={(event) => setUnit(event.target.value as SaleQuantityUnit)}>
+            {products.find((item) => item.id === selectedId)?.unit === 'gram' ? (
+              <>
+                <option value="kilogram">كيلو</option>
+                <option value="half_kilogram">نصف كيلو</option>
+                <option value="quarter_kilogram">ربع كيلو</option>
+                <option value="gram">جرام</option>
+              </>
+            ) : (
+              <>
+                <option value="piece">حبة</option>
+                <option value="carton">كرتون</option>
+              </>
+            )}
+          </select>
+          <input inputMode="numeric" className="min-h-12 rounded-xl border px-3" placeholder="تكلفة الوحدة (ر.ي)" value={unitCost} onChange={(event) => setUnitCost(event.target.value)} />
           <input inputMode="numeric" className="min-h-12 rounded-xl border px-3" placeholder="المدفوع نقداً" value={cashPaid} onChange={(event) => setCashPaid(event.target.value)} />
           <input inputMode="numeric" className="min-h-12 rounded-xl border px-3" placeholder="الآجل للمورد" value={creditPaid} onChange={(event) => setCreditPaid(event.target.value)} />
         </div>
