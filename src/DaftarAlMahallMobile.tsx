@@ -3418,6 +3418,10 @@ export function DaftarAlMahallMobile() {
 
           {activeTab === "debts" && (
             <div className="space-y-4">
+              <div className="rounded-2xl bg-[#143d29] text-white px-4 py-4 sm:px-5 sm:py-5 shadow-sm">
+                <div className="flex items-center justify-between gap-3"><div className="min-w-0"><p className="text-[11px] font-bold text-[#d9e8df]">إدارة حسابات العملاء</p><h1 className="mt-1 text-lg sm:text-xl font-extrabold">الديون والتحصيل</h1><p className="mt-1 text-xs leading-5 text-[#e2eee7]">تابع المبالغ الآجلة وسجّل السداد بوضوح.</p></div><div className="h-11 w-11 shrink-0 rounded-xl bg-white/10 flex items-center justify-center"><Users className="h-5 w-5 text-[#f1cd73]" /></div></div>
+                <div className="mt-3 grid grid-cols-2 gap-2 text-xs"><div className="rounded-xl bg-white/10 p-2.5"><span className="block text-[#d9e8df]">عدد العملاء</span><strong className="mt-1 block text-base">{customers.length}</strong></div><div className="rounded-xl bg-white/10 p-2.5"><span className="block text-[#d9e8df]">إجمالي المستحق</span><strong className="mt-1 block text-sm">{isOwner ? yer(financialTotals.totalReceivablesYer) : "محجوب"}</strong></div></div>
+              </div>
               <div className="bg-white rounded-2xl border border-[#dce6e0] p-4 shadow-sm space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h2 className="font-bold text-sm text-[#143d29] flex items-center gap-1.5">
@@ -3650,6 +3654,7 @@ export function DaftarAlMahallMobile() {
 
           {activeTab === "stock" && (
             <div className="space-y-4">
+              <div className="rounded-2xl bg-[#143d29] text-white px-4 py-4 sm:px-5 sm:py-5 shadow-sm"><div className="flex items-center justify-between gap-3"><div className="min-w-0"><p className="text-[11px] font-bold text-[#d9e8df]">إدارة الأصناف والكميات</p><h1 className="mt-1 text-lg sm:text-xl font-extrabold">المخزون</h1><p className="mt-1 text-xs text-[#e2eee7]">أضف الأصناف، راجع الكميات، وتابع النواقص.</p></div><div className="h-11 w-11 shrink-0 rounded-xl bg-white/10 flex items-center justify-center"><PackagePlus className="h-5 w-5 text-[#f1cd73]" /></div></div><div className="mt-3 grid grid-cols-2 gap-2 text-xs"><div className="rounded-xl bg-white/10 p-2.5"><span className="block text-[#d9e8df]">إجمالي الأصناف</span><strong className="mt-1 block text-base">{products.length}</strong></div><div className="rounded-xl bg-white/10 p-2.5"><span className="block text-[#d9e8df]">أصناف منخفضة</span><strong className="mt-1 block text-base">{lowStockItems.length}</strong></div></div></div>
               <div className="rounded-2xl bg-amber-50 border border-amber-200 p-3 text-xs text-[#704b08]">
                 <strong>تنبيه محاسبي:</strong> أوقفنا التوريد السريع مؤقتاً لأنه كان يزيد الكمية دون تسجيل تكلفة الشراء أو حركة الصندوق. لن نسمح بتغيير المخزون بهذه الطريقة حتى تكتمل شاشة التوريد المحاسبية.
               </div>
@@ -4207,6 +4212,7 @@ export function DaftarAlMahallMobile() {
 
           {activeTab === "expenses" && (
             <div className="space-y-4">
+              <div className="rounded-2xl bg-[#143d29] text-white px-4 py-4 sm:px-5 sm:py-5 shadow-sm"><div className="flex items-center justify-between gap-3"><div className="min-w-0"><p className="text-[11px] font-bold text-[#d9e8df]">حركة النقد خارج المبيعات</p><h1 className="mt-1 text-lg sm:text-xl font-extrabold">المصاريف والسحب</h1><p className="mt-1 text-xs text-[#e2eee7]">ميّز بين مصروف المحل والسحب الشخصي.</p></div><div className="h-11 w-11 shrink-0 rounded-xl bg-white/10 flex items-center justify-center"><Wallet className="h-5 w-5 text-[#f1cd73]" /></div></div></div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="bg-white rounded-2xl border border-[#dce6e0] p-3.5 shadow-sm">
                   <div className="text-xs text-[#52695d] font-bold">مصاريف تشغيلية (ر.ي)</div>
@@ -4406,6 +4412,7 @@ export function DaftarAlMahallMobile() {
 
           {activeTab === "invoices" && (
             <div className="space-y-4">
+              <div className="rounded-2xl bg-[#143d29] text-white px-4 py-4 sm:px-5 sm:py-5 shadow-sm"><div className="flex items-center justify-between gap-3"><div className="min-w-0"><p className="text-[11px] font-bold text-[#d9e8df]">المستندات التجارية</p><h1 className="mt-1 text-lg sm:text-xl font-extrabold">الفواتير والموردون</h1><p className="mt-1 text-xs text-[#e2eee7]">انتقل بين فواتير البيع وسجلات التوريد.</p></div><div className="h-11 w-11 shrink-0 rounded-xl bg-white/10 flex items-center justify-center"><Receipt className="h-5 w-5 text-[#f1cd73]" /></div></div></div>
               <div className="bg-white rounded-2xl border border-[#dce6e0] p-3 shadow-sm flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <button
@@ -4871,6 +4878,7 @@ export function DaftarAlMahallMobile() {
           {/* التقرير المالي المطور والمفصل */}
           {activeTab === "reports" && (
             <div className="space-y-4">
+              <div className="rounded-2xl bg-[#143d29] text-white px-4 py-4 sm:px-5 sm:py-5 shadow-sm"><div className="flex items-center justify-between gap-3"><div className="min-w-0"><p className="text-[11px] font-bold text-[#d9e8df]">متابعة أداء المحل</p><h1 className="mt-1 text-lg sm:text-xl font-extrabold">التقارير المالية</h1><p className="mt-1 text-xs text-[#e2eee7]">الأرقام المعروضة مبنية على العمليات المسجلة.</p></div><div className="h-11 w-11 shrink-0 rounded-xl bg-white/10 flex items-center justify-center"><BarChart3 className="h-5 w-5 text-[#f1cd73]" /></div></div></div>
               <div className="bg-white rounded-3xl border border-[#dce6e0] shadow-sm overflow-hidden">
                 <div
                   className={`${currentTheme.primaryBg} text-[#fdfaf0] px-5 py-4 border-b border-[#c99b3b]/60 flex flex-wrap items-center justify-between gap-3`}
@@ -5150,6 +5158,7 @@ export function DaftarAlMahallMobile() {
 
           {activeTab === "settings" && (
             <div className="space-y-4">
+              <div className="rounded-2xl bg-[#143d29] text-white px-4 py-4 sm:px-5 sm:py-5 shadow-sm"><div className="flex items-center justify-between gap-3"><div className="min-w-0"><p className="text-[11px] font-bold text-[#d9e8df]">إدارة التطبيق والمحل</p><h1 className="mt-1 text-lg sm:text-xl font-extrabold">الإعدادات</h1><p className="mt-1 text-xs text-[#e2eee7]">خصص هوية المحل والصلاحيات والنسخ الاحتياطي.</p></div><div className="h-11 w-11 shrink-0 rounded-xl bg-white/10 flex items-center justify-center"><Settings className="h-5 w-5 text-[#f1cd73]" /></div></div></div>
               <div className="bg-white rounded-2xl border border-[#dce6e0] p-4 shadow-sm space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#eef3f0] pb-3">
                   <div>
