@@ -66,6 +66,60 @@ beforeEach(async () => {
 })
 
 describe('معاملات المرحلة 2A', () => {
+  it('يرفض إعادة استخدام مفتاح البيع مع بيانات مختلفة دون تكرار الأثر المالي أو المخزني', async () => {
+    const { store, product } = await seedStore()
+    await createPurchase({
+      storeId: store.id,
+      lines: [{ productId: product.id, quantity: 5, unitCost: 100, lineTotal: 500 }],
+      cashPaid: 500,
+      creditPaid: 0,
+      idempotencyKey: 'sale-idempotency-stock',
+    })
+    const original = await createSale({
+      storeId: store.id,
+      lines: [{ productId: product.id, quantity: 1, unitPrice: 150 }],
+      cashPaid: 150,
+      creditPaid: 0,
+      idempotencyKey: 'sale-idempotency-conflict',
+    })
+
+    await expect(createSale({
+      storeId: store.id,
+      lines: [{ productId: product.id, quantity: 2, unitPrice: 150 }],
+      cashPaid: 300,
+      creditPaid: 0,
+      idempotencyKey: 'sale-idempotency-conflict',
+    })).rejects.toThrow('مفتاح البيع مستخدم لطلب مختلف')
+
+    expect(await db.sales.count()).toBe(1)
+    expect((await db.sales.toArray())[0].id).toBe(original.id)
+    expect((await db.products.get(product.id))?.quantity).toBe(4)
+    expect((await db.cashAccounts.where('storeId').equals(store.id).first())?.balance).toBe(150)
+  })
+
+  it('يرفض إعادة استخدام مفتاح الشراء مع بيانات مختلفة دون تكرار أثر المخزون', async () => {
+    const { store, product } = await seedStore()
+    await createPurchase({
+      storeId: store.id,
+      lines: [{ productId: product.id, quantity: 2, unitCost: 100, lineTotal: 200 }],
+      cashPaid: 200,
+      creditPaid: 0,
+      idempotencyKey: 'purchase-idempotency-conflict',
+    })
+
+    await expect(createPurchase({
+      storeId: store.id,
+      lines: [{ productId: product.id, quantity: 3, unitCost: 100, lineTotal: 300 }],
+      cashPaid: 300,
+      creditPaid: 0,
+      idempotencyKey: 'purchase-idempotency-conflict',
+    })).rejects.toThrow('مفتاح الشراء مستخدم لطلب مختلف')
+
+    expect(await db.purchases.count()).toBe(1)
+    expect((await db.products.get(product.id))?.quantity).toBe(2)
+    expect((await db.products.get(product.id))?.stockValue).toBe(200)
+  })
+
   it('تطبق قبول الصندوق والمخزون والربح المطلوب', async () => {
     const { store, product, customer } = await seedStore()
     await openCash({
