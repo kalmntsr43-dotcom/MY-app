@@ -205,7 +205,7 @@ export async function createSale(input: SaleInput): Promise<Sale> {
     const allocations = proportionalAllocation(discount, lineGrossAmounts)
     const lineDiscounts = new Map<number, number>()
     allocations.forEach((amount, index) => lineDiscounts.set(index, amount))
-    const saleLines: SaleLine[] = []
+    const saleLineResults: Array<{ index: number; line: SaleLine }> = []
     for (const entry of grossLines) {
       const { product, lines, quantity } = entry
       const resultingQuantity = product.quantity - quantity
