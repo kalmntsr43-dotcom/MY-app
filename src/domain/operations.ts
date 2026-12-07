@@ -503,6 +503,7 @@ export async function createExpense(input: ExpenseInput): Promise<Expense> {
 export async function createPayment(input: PaymentInput): Promise<void> {
   await assertDayOpen(input.storeId, input.dateKey)
   if (!Number.isSafeInteger(input.amount) || input.amount <= 0) throw new Error('مبلغ التسديد يجب أن يكون عدداً موجباً')
+
   return db.transaction('rw', [db.operations, db.debts, db.customers, db.suppliers, db.cashAccounts, db.cashMovements], async () => {
     const existingOperation = await db.operations
       .where('[storeId+idempotencyKey]')
@@ -510,14 +511,28 @@ export async function createPayment(input: PaymentInput): Promise<void> {
       .first()
     if (existingOperation) return
 
+    const party = input.partyType === 'customer'
+      ? await db.customers.get(input.partyId)
+      : await db.suppliers.get(input.partyId)
+    if (!party) throw new Error(input.partyType === 'customer' ? 'العميل غير موجود' : 'المورد غير موجود')
+    if (party.storeId !== input.storeId) throw new Error('الحساب لا ينتمي لهذا المحل')
+
     const dateKey = input.dateKey ?? adenDateKey()
-    let remaining = input.amount
     const debts = await db.debts
       .where('storeId')
       .equals(input.storeId)
       .filter((debt) => debt.partyType === input.partyType && debt.partyId === input.partyId && !debt.settled)
       .sortBy('dateKey')
+    const outstanding = debts.reduce((sum, debt) => sum + debt.remainingAmount, 0)
+    if (outstanding <= 0) throw new Error('لا توجد ديون مستحقة لهذا الحساب')
+    if (input.amount > outstanding) throw new Error('مبلغ التسديد أكبر من إجمالي الدين المستحق')
 
+    const cash = await getOrCreateCash(input.storeId, dateKey)
+    if (input.partyType === 'supplier' && cash.balance - input.amount < 0 && !input.allowNegativeCash) {
+      throw new Error('لا يمكن أن يصبح الصندوق سالباً دون تأكيد صريح')
+    }
+
+    let remaining = input.amount
     for (const debt of debts) {
       if (remaining === 0) break
       const applied = Math.min(debt.remainingAmount, remaining)
@@ -528,24 +543,10 @@ export async function createPayment(input: PaymentInput): Promise<void> {
       await db.debts.put(debt)
     }
 
+    party.balance = Math.max(0, party.balance - input.amount)
+    party.updatedAt = new Date().toISOString()
     if (input.partyType === 'customer') {
-      const customer = await db.customers.get(input.partyId)
-      if (!customer) throw new Error('العميل غير موجود')
-      const paidToOldDebts = input.amount - remaining
-      customer.balance = Math.max(0, customer.balance - paidToOldDebts)
-      customer.updatedAt = new Date().toISOString()
-      await db.customers.put(customer)
-    } else {
-      const supplier = await db.suppliers.get(input.partyId)
-      if (!supplier) throw new Error('المورد غير موجود')
-      const paidToOldDebts = input.amount - remaining
-      supplier.balance = Math.max(0, supplier.balance - paidToOldDebts)
-      supplier.updatedAt = new Date().toISOString()
-      await db.suppliers.put(supplier)
-    }
-
-    const cash = await getOrCreateCash(input.storeId, dateKey)
-    if (input.partyType === 'customer') {
+      await db.customers.put(party)
       cash.balance += input.amount
       await db.cashMovements.put({
         ...base(input.storeId),
@@ -557,7 +558,7 @@ export async function createPayment(input: PaymentInput): Promise<void> {
         description: 'تسديد دين عميل',
       })
     } else {
-      if (cash.balance - input.amount < 0 && !input.allowNegativeCash) throw new Error('لا يمكن أن يصبح الصندوق سالباً دون تأكيد صريح')
+      await db.suppliers.put(party)
       cash.balance -= input.amount
       await db.cashMovements.put({
         ...base(input.storeId),
@@ -569,6 +570,7 @@ export async function createPayment(input: PaymentInput): Promise<void> {
         description: 'تسديد دين مورد',
       })
     }
+
     cash.updatedAt = new Date().toISOString()
     await db.cashAccounts.put(cash)
     await db.operations.put({
