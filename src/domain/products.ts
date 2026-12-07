@@ -1,6 +1,7 @@
 import { db } from '../data/db'
 import { arabicDigitsToEnglish, parseIntegerAmount } from './money'
 import type { EntityId, Product } from './types'
+import { calculatePerKilogramLineTotal } from './quantity'
 
 export type ProductInput = Omit<Product, 'id' | 'storeId' | 'createdAt' | 'updatedAt'>
 
@@ -18,7 +19,7 @@ export async function saveProduct(storeId: EntityId, input: ProductInput, id?: E
   if (!Number.isSafeInteger(input.retailPrice) || input.retailPrice < 0) throw new Error('سعر التجزئة غير صحيح')
   if (!Number.isSafeInteger(input.wholesalePrice) || input.wholesalePrice < 0) throw new Error('سعر الجملة غير صحيح')
   if (!Number.isSafeInteger(input.reorderLevel) || input.reorderLevel < 0) throw new Error('حد التنبيه غير صحيح')
-  if (input.conversionFactor <= 0) throw new Error('معامل التحويل يجب أن يكون موجباً')
+  if (!Number.isSafeInteger(input.unitsPerCarton) || input.unitsPerCarton <= 0) throw new Error('عدد الحبات في الكرتون يجب أن يكون عدداً صحيحاً موجباً')
 
   if (input.barcode) {
     const duplicate = await db.products
@@ -38,7 +39,7 @@ export async function saveProduct(storeId: EntityId, input: ProductInput, id?: E
     storeId,
     name: input.name.trim(),
     barcode: input.barcode?.trim() || undefined,
-    stockValue: input.quantity * input.lastKnownCost,
+    stockValue: input.quantity === 0 ? 0 : input.unit === 'gram' ? calculatePerKilogramLineTotal(input.quantity, input.lastKnownCost) : input.quantity * input.lastKnownCost,
     createdAt: existing?.createdAt ?? timestamp,
     updatedAt: timestamp,
   }
@@ -162,7 +163,7 @@ export async function importProductCsv(storeId: EntityId, text: string): Promise
       category: row.category || undefined,
       quantity: row.quantity,
       unit: 'piece',
-      conversionFactor: 1,
+      unitsPerCarton: 1,
       stockValue: row.quantity * row.cost,
       lastKnownCost: row.cost,
       retailPrice: row.retailPrice,
