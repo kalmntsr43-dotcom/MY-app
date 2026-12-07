@@ -2361,8 +2361,8 @@ export function DaftarAlMahallMobile() {
   const handleAddExpense = (e: React.FormEvent) => {
     e.preventDefault();
     const cleanTitle = expTitle.trim();
-    const cleanAmt = Math.max(0, Math.round(Number(expAmount) || 0));
-    if (!cleanTitle || cleanAmt <= 0) {
+    const cleanAmt = Number(expAmount);
+    if (!cleanTitle || !Number.isSafeInteger(cleanAmt) || cleanAmt <= 0) {
       setExpNotice("أدخل بيان القيد ومبلغاً صحيحاً أكبر من صفر.");
       return;
     }
@@ -2412,19 +2412,19 @@ export function DaftarAlMahallMobile() {
     e.preventDefault();
     const cleanSupplier = supSupplierName.trim();
     const cleanMerchant = supMerchantName.trim() || session.storeName;
-    const cleanTaken = Math.max(0, Math.round(Number(supTakenAmount) || 0));
-    const cleanPaid = Math.max(0, Math.round(Number(supPaidAmount) || 0));
+    const cleanTaken = Number(supTakenAmount);
+    const cleanPaid = Number(supPaidAmount);
 
     if (!cleanSupplier) {
       setSupNotice("يرجى إدخال اسم المورد.");
       return;
     }
-    if (cleanTaken <= 0) {
-      setSupNotice("أدخل المبلغ الذي أخذته من المورد (إجمالي الفاتورة).");
+    if (!Number.isSafeInteger(cleanTaken) || cleanTaken <= 0) {
+      setSupNotice("أدخل إجمالي فاتورة صحيحاً كعدد صحيح موجب.");
       return;
     }
-    if (cleanPaid > cleanTaken) {
-      setSupNotice("المبلغ المدفوع لا يمكن أن يتجاوز المبلغ المأخوذ من المورد.");
+    if (!Number.isSafeInteger(cleanPaid) || cleanPaid < 0 || cleanPaid > cleanTaken) {
+      setSupNotice("المبلغ المدفوع يجب أن يكون عدداً صحيحاً من صفر إلى إجمالي الفاتورة.");
       return;
     }
 
@@ -2475,10 +2475,23 @@ export function DaftarAlMahallMobile() {
       setSupNotice("هذا السجل ملغي ولا يمكن تعديله.");
       return;
     }
-    const cleanTakenAdd = Math.max(0, Math.round(Number(extraTaken) || 0));
-    const cleanPaidAdd = Math.max(0, Math.round(Number(extraPaid) || 0));
+    const cleanTakenAdd = Number(extraTaken);
+    const cleanPaidAdd = Number(extraPaid);
+    if (
+      !Number.isSafeInteger(cleanTakenAdd) ||
+      !Number.isSafeInteger(cleanPaidAdd) ||
+      cleanTakenAdd < 0 ||
+      cleanPaidAdd < 0
+    ) {
+      setSupNotice("المبالغ يجب أن تكون أعداداً صحيحة غير سالبة.");
+      return;
+    }
     if (cleanTakenAdd <= 0 && cleanPaidAdd <= 0) {
       setSupNotice("أدخل مبلغ توريد جديد أو مبلغ سداد للمورد.");
+      return;
+    }
+    if (cleanPaidAdd > existingRecord.debtAmount + cleanTakenAdd) {
+      setSupNotice("مبلغ السداد أكبر من الدين المتاح بعد احتساب التوريد الجديد.");
       return;
     }
 
