@@ -1457,7 +1457,7 @@ export async function cancelSale(storeId: EntityId, saleId: EntityId, idempotenc
     }
     const sale = await db.sales.get(saleId)
     if (!sale || sale.storeId !== storeId) throw new Error('الفاتورة غير موجودة')
-    if (sale.status === 'cancelled') return sale
+    if (sale.status === 'cancelled') throw new Error('الفاتورة ملغاة مسبقاً؛ استخدم مفتاح العملية الأصلي لاستعادة نتيجة الإلغاء')
     const returns = await db.saleReturns.where('storeId').equals(storeId).filter((item) => item.saleId === sale.id).count()
     if (returns > 0) throw new Error('لا يمكن إلغاء فاتورة لها مرتجعات')
     const debts = await db.debts.where('storeId').equals(storeId).filter((debt) => debt.partyType === 'customer' && debt.referenceId === sale.id).toArray()
@@ -1588,7 +1588,7 @@ export async function cancelPurchase(storeId: EntityId, purchaseId: EntityId, id
     }
     const purchase = await db.purchases.get(purchaseId)
     if (!purchase || purchase.storeId !== storeId) throw new Error('فاتورة الشراء غير موجودة')
-    if (purchase.status === 'cancelled') return purchase
+    if (purchase.status === 'cancelled') throw new Error('فاتورة الشراء ملغاة مسبقاً؛ استخدم مفتاح العملية الأصلي لاستعادة نتيجة الإلغاء')
     const returns = await db.purchaseReturns.where('storeId').equals(storeId).filter((item) => item.purchaseId === purchase.id).count()
     if (returns > 0) throw new Error('لا يمكن إلغاء فاتورة لها مرتجعات')
     const debts = await db.debts.where('storeId').equals(storeId).filter((debt) => debt.partyType === 'supplier' && debt.referenceId === purchase.id).toArray()
