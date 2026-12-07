@@ -19,7 +19,7 @@ describe('الجرد وحركة المخزون', () => {
       name: 'سكر',
       quantity: 10,
       unit: 'piece',
-      conversionFactor: 1,
+      unitsPerCarton: 1,
       stockValue: 1000,
       lastKnownCost: 100,
       retailPrice: 150,
