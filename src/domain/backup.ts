@@ -1,6 +1,6 @@
 import { db } from '../data/db'
 
-const SCHEMA_VERSION = 1
+const SCHEMA_VERSION = 2
 
 export interface BackupPayload {
   app: 'daftar-al-mahall'
@@ -17,6 +17,8 @@ const tableNames = [
   'sales',
   'purchases',
   'debts',
+  'payments',
+  'paymentAllocations',
   'cashAccounts',
   'cashMovements',
   'expenses',
@@ -68,6 +70,8 @@ export async function importBackup(payload: BackupPayload): Promise<number> {
     db.sales,
     db.purchases,
     db.debts,
+    db.payments,
+    db.paymentAllocations,
     db.cashAccounts,
     db.cashMovements,
     db.expenses,
