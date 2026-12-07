@@ -39,7 +39,16 @@ export function FirstRunWizard({ onComplete }: Props) {
       })
       onComplete(store)
     } catch (caught) {
-      const message = caught instanceof Error ? caught.message : ''
+      const errorObject = caught && typeof caught === 'object'
+        ? caught as { message?: unknown; details?: unknown; hint?: unknown; code?: unknown }
+        : null
+      const message = caught instanceof Error
+        ? caught.message
+        : errorObject
+          ? [errorObject.message, errorObject.details, errorObject.hint, errorObject.code]
+              .filter((part): part is string => typeof part === 'string' && part.length > 0)
+              .join(' — ')
+          : typeof caught === 'string' ? caught : ''
       setError(message || 'تعذر حفظ بيانات المحل. تحقق من الاتصال ثم أعد المحاولة.')
     } finally {
       setSaving(false)
