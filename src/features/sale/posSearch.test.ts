@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { calculatePosCheckoutTotals, calculateRequiredStockUnits, createInvoiceId, createSaleSubmissionSignature, filterPosProducts, getCartCheckoutDetails, shouldAcceptCameraBarcode, updateCartCheckoutDetails } from './posSearch'
+import { calculatePosCheckoutTotals, calculateRequiredStockUnits, createInvoiceId, createSaleSubmissionSignature, filterPosProducts, findInsufficientStockProduct, getCartCheckoutDetails, shouldAcceptCameraBarcode, updateCartCheckoutDetails } from './posSearch'
 
 const products = [
   { id: '1', name: 'سكر ناعم', unitBarcode: '62810001', cartonBarcode: 'C-100', extraField: 'مواد غذائية' },
@@ -198,5 +198,26 @@ describe('حساب إجماليات البيع والتحصيل', () => {
     expect(unpaidCash.dueDisplay).toBe(0)
     expect(overpaidCredit.paidDisplay).toBe(1000)
     expect(overpaidCredit.dueDisplay).toBe(0)
+  })
+})
+
+describe('منع البيع عند عدم كفاية المخزون', () => {
+  const stock = [
+    { id: 'p1', stockUnits: 10, name: 'سكر' },
+    { id: 'p2', stockUnits: 4, name: 'زيت' },
+  ]
+
+  it('يرفض أول صنف تتجاوز كميته المطلوبة الرصيد المتاح', () => {
+    const required = new Map([['p1', 2], ['p2', 5]])
+    expect(findInsufficientStockProduct(stock, required)?.id).toBe('p2')
+  })
+
+  it('يسمح بالبيع عندما تساوي الكمية المطلوبة المخزون المتاح', () => {
+    const required = new Map([['p1', 10], ['p2', 4]])
+    expect(findInsufficientStockProduct(stock, required)).toBeUndefined()
+  })
+
+  it('لا يتأثر الأصناف التي لا توجد في خريطة الكميات المطلوبة', () => {
+    expect(findInsufficientStockProduct(stock, new Map())).toBeUndefined()
   })
 })
