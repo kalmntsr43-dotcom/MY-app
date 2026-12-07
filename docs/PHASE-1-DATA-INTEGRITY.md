@@ -1,0 +1,26 @@
+# Phase 1 — Data integrity notes
+
+## Active application path
+
+The active React entry still renders the legacy `src/DaftarAlMahallMobile.tsx` workflow. The newer Dexie domain operations are not yet wired into the live cashier and ledger screens. Passing tests for the domain layer must not be interpreted as proof that the active UI uses those operations.
+
+## Changes made in the development branch
+
+- Financial expense and supplier records are now voided instead of physically removed. The original records remain in local app data with a void marker and timestamp.
+- Voided expenses no longer contribute to expense summaries or cash/profit calculations.
+- Voided supplier records no longer contribute to supplier totals and cannot be edited or receive further payments.
+- Expense and supplier money inputs now require safe, positive integer amounts; optional payment additions may be zero but cannot be negative, fractional, or exceed the safe integer range.
+- Supplier payment updates reject overpayment instead of silently capping the paid amount.
+- Added unit tests for record retention, active-record filtering, and safe money validation.
+
+## Still unverified / not yet solved
+
+- Supplier bills remain a separate supplier-balance register; they are not yet connected to stock purchases, product quantities, or the cash ledger.
+- Expenses and most active UI records are still stored in browser localStorage. The newer IndexedDB/Dexie architecture is not yet the active persistence path.
+- The live Supabase schema, Row Level Security policies, and backend authorization have not been audited because no authenticated database inspection has been performed.
+- Real-device backup/restore, offline behavior, and data migration have not been field-tested.
+- Production has not been changed; these changes exist only on the development branch.
+
+## Safety rule
+
+Do not merge this branch into `master`, publish a production deployment, or run a destructive migration without a separate explicit approval and a verified data backup.
