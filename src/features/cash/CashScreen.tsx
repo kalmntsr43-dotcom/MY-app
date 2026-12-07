@@ -39,6 +39,7 @@ export function CashScreen({ store }: Props) {
   const [close, setClose] = useState<DayClose | null>(null)
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
+  const [savingAction, setSavingAction] = useState<'expense' | 'withdrawal' | 'close' | null>(null)
 
   async function reload() {
     setCash(await db.cashAccounts.where('storeId').equals(store.id).first() ?? null)
@@ -52,6 +53,8 @@ export function CashScreen({ store }: Props) {
   async function addExpense(withdrawal = false) {
     setError('')
     setSuccess('')
+    if (savingAction) return
+    setSavingAction(withdrawal ? 'withdrawal' : 'expense')
     try {
       const value = parseIntegerAmount(amount)
       if (withdrawal) {
@@ -66,12 +69,16 @@ export function CashScreen({ store }: Props) {
       await reload()
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'تعذر حفظ العملية')
+    } finally {
+      setSavingAction(null)
     }
   }
 
   async function closeToday() {
     setError('')
     setSuccess('')
+    if (savingAction) return
+    setSavingAction('close')
     try {
       const result = await closeDay(store.id, parseIntegerAmount(actual || '0'), closeNote)
       setClose(result)
@@ -79,6 +86,8 @@ export function CashScreen({ store }: Props) {
       await reload()
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'تعذر إقفال اليوم')
+    } finally {
+      setSavingAction(null)
     }
   }
 
@@ -104,8 +113,8 @@ export function CashScreen({ store }: Props) {
           <input className="min-h-12 rounded-xl border px-3" placeholder="تصنيف المصروف" value={category} onChange={(event) => setCategory(event.target.value)} />
           <input className="min-h-12 rounded-xl border px-3" placeholder="ملاحظة" value={note} onChange={(event) => setNote(event.target.value)} />
           <div className="grid grid-cols-2 gap-2">
-            <button type="button" className="min-h-12 rounded-xl border border-amber-300" onClick={() => void addExpense(false)}>مصروف</button>
-            <button type="button" className="min-h-12 rounded-xl border border-red-300 text-red-700" onClick={() => void addExpense(true)}>سحب شخصي</button>
+            <button type="button" disabled={savingAction !== null} className="min-h-12 rounded-xl border border-amber-300 disabled:cursor-not-allowed disabled:opacity-50" onClick={() => void addExpense(false)}>{savingAction === 'expense' ? 'جارٍ الحفظ...' : 'مصروف'}</button>
+            <button type="button" disabled={savingAction !== null} className="min-h-12 rounded-xl border border-red-300 text-red-700 disabled:cursor-not-allowed disabled:opacity-50" onClick={() => void addExpense(true)}>{savingAction === 'withdrawal' ? 'جارٍ الحفظ...' : 'سحب شخصي'}</button>
           </div>
         </div>
       </section>
@@ -118,13 +127,13 @@ export function CashScreen({ store }: Props) {
           <div className="mt-3 grid gap-3 sm:grid-cols-3">
             <input inputMode="numeric" className="min-h-12 rounded-xl border px-3" placeholder="الرصيد الفعلي العددي" value={actual} onChange={(event) => setActual(event.target.value)} />
             <input className="min-h-12 rounded-xl border px-3" placeholder="ملاحظة الإقفال" value={closeNote} onChange={(event) => setCloseNote(event.target.value)} />
-            <button type="button" className="min-h-12 rounded-xl bg-emerald-900 font-bold text-white" onClick={closeToday}>إقفال اليوم</button>
+            <button type="button" disabled={savingAction !== null} className="min-h-12 rounded-xl bg-emerald-900 font-bold text-white disabled:cursor-not-allowed disabled:opacity-50" onClick={closeToday}>{savingAction === 'close' ? 'جارٍ إقفال اليوم...' : 'إقفال اليوم'}</button>
           </div>
         )}
       </section>
 
       {error && <p className="mt-4 rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">{error}</p>}
-      {success && <p className="mt-4 rounded-xl bg-emerald-50 px-3 py-2 text-sm text-emerald-800">{success}</p>}
+      {success && <p className="mt-4 rounded-xl bg-emerald-50 px-3 py-2 text-sm text-emerald-800" role="status">{success}</p>}
 
       <section className="mt-6">
         <h2 className="mb-3 font-bold">حركات الصندوق</h2>
