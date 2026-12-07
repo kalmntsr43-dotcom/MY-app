@@ -51,7 +51,7 @@ Dexie is useful for fast local interaction and offline operation, but a browser-
 
 ### 3. Build and test server transaction operations
 - Implement migrations for the approved schema in a dedicated development Supabase project or isolated schema.
-- Add atomic operations for sale, purchase, payment, expense, return, damage, stock adjustment and day close.
+- Add atomic operations for sale, purchase, payment, expense, return, damage, stock count, stock adjustment and day close.
 - Add authorization tests proving users cannot read or mutate another shop's records.
 - Add duplicate-request, concurrent-sale, insufficient-stock, partial-payment, refund and rollback tests.
 - Test exact accounting invariants, not just successful HTTP responses.
@@ -94,5 +94,5 @@ Dexie is useful for fast local interaction and offline operation, but a browser-
 - The active local data contract now uses a new versioned YER-only storage key; previous local demo data is not loaded by the new key.
 - Backup export/import now uses explicit YER-only schema version 2. Old backup formats are intentionally unsupported; no customer-data migration is needed.
 - The unused legacy SAR archive module and its tests were deleted.
-- The active screen still persists to localStorage. Dexie is not yet the active repository, and shop transactions are not yet proven to be server-backed in Supabase.
+- The active screen still persists to localStorage. Dexie is not yet the active repository, and shop transactions are not yet proven to be server-backed in Supabase. The Dexie domain layer now includes an idempotent stock-count reconciliation operation; its UI adapter and server-side equivalent remain pending.
 - No production database has been reset or migrated. No production deployment or access-policy change has been made.
