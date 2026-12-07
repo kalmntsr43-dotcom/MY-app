@@ -63,6 +63,7 @@ export interface SaleLine {
   quantity: number
   enteredQuantity: number
   enteredUnit: SaleQuantityUnit
+  conversionFactorSnapshot?: number
   unitPrice: number
   lineTotal: number
   cost: number
@@ -96,6 +97,7 @@ export interface PurchaseLine {
   quantity: number
   enteredQuantity: number
   enteredUnit: SaleQuantityUnit
+  conversionFactorSnapshot?: number
   unitCost: number
   lineTotal: number
 }
