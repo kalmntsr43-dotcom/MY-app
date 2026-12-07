@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { calculateRequiredStockUnits, createInvoiceId, createSaleSubmissionSignature, filterPosProducts, getCartCheckoutDetails, shouldAcceptCameraBarcode, updateCartCheckoutDetails } from './posSearch'
+import { calculatePosCheckoutTotals, calculateRequiredStockUnits, createInvoiceId, createSaleSubmissionSignature, filterPosProducts, getCartCheckoutDetails, shouldAcceptCameraBarcode, updateCartCheckoutDetails } from './posSearch'
 
 const products = [
   { id: '1', name: 'سكر ناعم', unitBarcode: '62810001', cartonBarcode: 'C-100', extraField: 'مواد غذائية' },
@@ -153,5 +153,50 @@ describe('المسح المستمر بالكاميرا', () => {
     const empty = shouldAcceptCameraBarcode('  ', first.next)
     expect(empty.accepted).toBe(false)
     expect(shouldAcceptCameraBarcode('62810001', empty.next).accepted).toBe(false)
+  })
+})
+
+describe('حساب إجماليات البيع والتحصيل', () => {
+  const base = {
+    subtotal: 1000,
+    cost: 650,
+    discount: 0,
+    paid: 0,
+    settlementType: 'آجل' as const,
+    allowDiscount: true,
+  }
+
+  it('يمنع الخصم السالب', () => {
+    const totals = calculatePosCheckoutTotals({ ...base, discount: -100 })
+    expect(totals.cleanDiscountDisplay).toBe(0)
+    expect(totals.totalDisplay).toBe(1000)
+  })
+
+  it('لا يسمح بأن يتجاوز الخصم قيمة الفاتورة', () => {
+    const totals = calculatePosCheckoutTotals({ ...base, discount: 1500 })
+    expect(totals.cleanDiscountDisplay).toBe(1000)
+    expect(totals.totalDisplay).toBe(0)
+  })
+
+  it('يلغي خصم الكاشير عندما لا يملك الصلاحية', () => {
+    const totals = calculatePosCheckoutTotals({ ...base, discount: 200, allowDiscount: false })
+    expect(totals.cleanDiscountDisplay).toBe(0)
+    expect(totals.totalDisplay).toBe(1000)
+  })
+
+  it('يحسب البيع الآجل مع دفعة جزئية وباقٍ مستحق', () => {
+    const totals = calculatePosCheckoutTotals({ ...base, paid: 300 })
+    expect(totals.paidDisplay).toBe(300)
+    expect(totals.dueDisplay).toBe(700)
+    expect(totals.profitYer).toBe(350)
+  })
+
+  it('يجعل البيع النقدي كاملاً مدفوعاً افتراضياً ويحد المبلغ الزائد', () => {
+    const unpaidCash = calculatePosCheckoutTotals({ ...base, settlementType: 'نقد' })
+    const overpaidCredit = calculatePosCheckoutTotals({ ...base, paid: 1500 })
+    expect(unpaidCash.paidDisplay).toBe(1000)
+    expect(unpaidCash.dueDisplay).toBe(0)
+    expect(overpaidCredit.paidDisplay).toBe(1000)
+    expect(overpaidCredit.dueDisplay).toBe(0)
   })
 })
