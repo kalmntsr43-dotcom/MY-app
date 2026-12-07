@@ -37,6 +37,11 @@ describe('التقارير', () => {
       partyType: 'customer', partyId: 'c1', referenceId: 'sale', originalAmount: 150,
       remainingAmount: 150, dateKey: '2026-12-06', settled: false,
     })
+    // A shop has one running cash account; its opening date may be older than today.
+    await db.cashAccounts.put({
+      id: 'cash1', storeId: 's1', createdAt: timestamp, updatedAt: timestamp,
+      openedDateKey: '2026-12-01', openingBalance: 500, balance: 777,
+    })
 
     const report = await buildStoreReport('s1', 'today', new Date('2026-12-06T12:00:00+03:00'))
     expect(report.sales).toBe(400)
@@ -44,6 +49,7 @@ describe('التقارير', () => {
     expect(report.expenses).toBe(50)
     expect(report.profit).toBe(100)
     expect(report.cashIn).toBe(250)
+    expect(report.cashBalance).toBe(777)
     expect(report.customerDebt).toBe(150)
     expect(report.currentCustomerDebt).toBe(150)
     expect(report.currentSupplierDebt).toBe(0)
