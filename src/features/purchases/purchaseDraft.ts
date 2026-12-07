@@ -1,0 +1,45 @@
+export interface PurchaseDraftAmountLine {
+  quantity: number
+  unitCost: number
+}
+
+export interface PurchaseSettlement {
+  cashPaid: number
+  creditPaid: number
+  total: number
+}
+
+export function calculatePurchaseDraftTotal(lines: readonly PurchaseDraftAmountLine[]): number {
+  if (lines.length === 0) throw new Error('يجب إضافة صنف واحد على الأقل')
+  let total = 0
+  for (const line of lines) {
+    if (!Number.isSafeInteger(line.quantity) || line.quantity <= 0) {
+      throw new Error('كمية الشراء يجب أن تكون عدداً صحيحاً موجباً')
+    }
+    if (!Number.isSafeInteger(line.unitCost) || line.unitCost < 0) {
+      throw new Error('تكلفة الشراء يجب أن تكون عدداً صحيحاً غير سالب')
+    }
+    const lineTotal = line.quantity * line.unitCost
+    if (!Number.isSafeInteger(lineTotal)) throw new Error('إجمالي سطر الشراء يتجاوز الحد المالي المسموح')
+    total += lineTotal
+    if (!Number.isSafeInteger(total)) throw new Error('إجمالي فاتورة الشراء يتجاوز الحد المالي المسموح')
+  }
+  return total
+}
+
+export function calculatePurchaseSettlement(
+  total: number,
+  enteredCashPaid: number | null,
+  hasSupplier: boolean,
+): PurchaseSettlement {
+  if (!Number.isSafeInteger(total) || total < 0) throw new Error('إجمالي فاتورة الشراء غير صالح')
+  const cashPaid = enteredCashPaid === null ? total : enteredCashPaid
+  if (!Number.isSafeInteger(cashPaid) || cashPaid < 0 || cashPaid > total) {
+    throw new Error('المبلغ النقدي يجب أن يكون عدداً صحيحاً من صفر إلى إجمالي الفاتورة')
+  }
+  const creditPaid = total - cashPaid
+  if (creditPaid > 0 && !hasSupplier) {
+    throw new Error('الشراء الآجل يحتاج إلى مورد')
+  }
+  return { cashPaid, creditPaid, total }
+}
