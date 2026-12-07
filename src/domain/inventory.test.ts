@@ -11,6 +11,10 @@ beforeEach(async () => {
 describe('الجرد وحركة المخزون', () => {
   it('يسجل فرق الجرد ويطبق الكمية الفعلية مرة واحدة', async () => {
     const timestamp = new Date().toISOString()
+    await db.stores.put({
+      id: 's1', storeId: 's1', createdAt: timestamp, updatedAt: timestamp,
+      name: 'محل اختبار', activity: 'grocery', role: 'owner', preventNegativeStock: true,
+    })
     await db.products.put({
       id: 'p1',
       storeId: 's1',
