@@ -248,11 +248,22 @@ describe('تطابق سجل الحركات مع الأرصدة', () => {
       lines: [{ productId: product.id, quantity: 4, unitPrice: 200 }],
       cashPaid: 300, creditPaid: 500, dateKey, idempotencyKey: 'journey-sale',
     })
+    const saleRetry = await createSale({
+      storeId: store.id, customerId: 'journey-customer',
+      lines: [{ productId: product.id, quantity: 4, unitPrice: 200 }],
+      cashPaid: 300, creditPaid: 500, dateKey, idempotencyKey: 'journey-sale',
+    })
+    expect(saleRetry.id).toBe(sale.id)
 
-    await createPayment({
+    const customerPayment = await createPayment({
       storeId: store.id, partyType: 'customer', partyId: 'journey-customer',
       amount: 200, dateKey, idempotencyKey: 'journey-customer-payment',
     })
+    const customerPaymentRetry = await createPayment({
+      storeId: store.id, partyType: 'customer', partyId: 'journey-customer',
+      amount: 200, dateKey, idempotencyKey: 'journey-customer-payment',
+    })
+    expect(customerPaymentRetry.id).toBe(customerPayment.id)
     await createPayment({
       storeId: store.id, partyType: 'supplier', partyId: 'journey-supplier',
       amount: 100, dateKey, idempotencyKey: 'journey-supplier-payment',
@@ -302,6 +313,36 @@ describe('تطابق سجل الحركات مع الأرصدة', () => {
     expect(customerDebt).toMatchObject({ originalAmount: 500, remainingAmount: 100, settled: false })
     expect(supplier?.balance).toBe(200)
     expect(supplierDebt).toMatchObject({ originalAmount: 400, remainingAmount: 200, settled: false })
+    expect(await db.sales.where('storeId').equals(store.id).count()).toBe(1)
+    expect(await db.payments.where('storeId').equals(store.id).count()).toBe(2)
+    expect(await db.saleReturns.where('storeId').equals(store.id).count()).toBe(1)
+    expect(await db.purchaseReturns.where('storeId').equals(store.id).count()).toBe(1)
+
+    const cashReferences = await Promise.all(cashMovements.map(async (movement) => {
+      if (movement.type === 'opening' || movement.type === 'withdrawal') return db.cashAccounts.get(movement.referenceId)
+      if (movement.type === 'purchase') return db.purchases.get(movement.referenceId)
+      if (movement.type === 'sale') return db.sales.get(movement.referenceId)
+      if (movement.type === 'customer_payment' || movement.type === 'supplier_payment') return db.payments.get(movement.referenceId)
+      if (movement.type === 'expense') return db.expenses.get(movement.referenceId)
+      if (movement.type === 'sale_return') return db.saleReturns.get(movement.referenceId)
+      if (movement.type === 'purchase_return') return db.purchaseReturns.get(movement.referenceId)
+      if (movement.type === 'damage') return db.damages.get(movement.referenceId)
+      if (movement.type === 'stock_count') return db.stockCounts.get(movement.referenceId)
+      if (movement.type === 'sale_cancel') return db.sales.get(movement.referenceId)
+      return db.purchases.get(movement.referenceId)
+    }))
+    expect(cashReferences.every((reference) => reference?.storeId === store.id)).toBe(true)
+
+    const stockReferences = await Promise.all(stockMovements.map(async (movement) => {
+      if (movement.type === 'opening') return db.products.get(movement.referenceId)
+      if (movement.type === 'purchase' || movement.type === 'purchase_cancel') return db.purchases.get(movement.referenceId)
+      if (movement.type === 'sale' || movement.type === 'sale_cancel') return db.sales.get(movement.referenceId)
+      if (movement.type === 'purchase_return') return db.purchaseReturns.get(movement.referenceId)
+      if (movement.type === 'sale_return') return db.saleReturns.get(movement.referenceId)
+      if (movement.type === 'damage') return db.damages.get(movement.referenceId)
+      return db.stockCounts.get(movement.referenceId)
+    }))
+    expect(stockReferences.every((reference) => reference?.storeId === store.id)).toBe(true)
 
     expect(report).toMatchObject({
       grossSales: 800,
