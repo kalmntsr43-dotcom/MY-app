@@ -56,6 +56,46 @@ describe('التقارير', () => {
     expect(report.productQuantities.find((item) => item.productId === 'p1')?.quantity).toBe(2)
   })
 
+  it('يخصم مرتجعات البيع من المبيعات والتكلفة ويحسب التالف وديون الموردين', async () => {
+    const timestamp = new Date().toISOString()
+    await db.sales.put({
+      id: 'sale-2', storeId: 's1', createdAt: timestamp, updatedAt: timestamp,
+      dateKey: '2026-12-06',
+      lines: [{
+        productId: 'p1', quantity: 10, enteredQuantity: 10, enteredUnit: 'piece',
+        unitPrice: 100, lineTotal: 1000, cost: 600, costKnown: true,
+      }],
+      subtotal: 1000, discount: 0, total: 1000, cashPaid: 500, creditPaid: 500,
+      status: 'confirmed', idempotencyKey: 'sale-2-key',
+    })
+    await db.saleReturns.put({
+      id: 'return-1', storeId: 's1', createdAt: timestamp, updatedAt: timestamp,
+      dateKey: '2026-12-06', saleId: 'sale-2',
+      lines: [{ productId: 'p1', quantity: 2, amount: 200, cost: 120 }],
+      totalAmount: 200, refundMode: 'cash', idempotencyKey: 'return-key',
+    })
+    await db.damages.put({
+      id: 'damage-1', storeId: 's1', createdAt: timestamp, updatedAt: timestamp,
+      dateKey: '2026-12-06', productId: 'p1', quantity: 1, cost: 20,
+      idempotencyKey: 'damage-key',
+    })
+    await db.debts.put({
+      id: 'supplier-debt', storeId: 's1', createdAt: timestamp, updatedAt: timestamp,
+      partyType: 'supplier', partyId: 'supplier-1', referenceId: 'purchase-1',
+      originalAmount: 300, remainingAmount: 300, dateKey: '2026-12-06', settled: false,
+    })
+
+    const report = await buildStoreReport('s1', 'today', new Date('2026-12-06T12:00:00+03:00'))
+    expect(report.grossSales).toBe(1000)
+    expect(report.returnedSales).toBe(200)
+    expect(report.sales).toBe(800)
+    expect(report.costOfGoods).toBe(480)
+    expect(report.damageCost).toBe(20)
+    expect(report.profit).toBe(300)
+    expect(report.productQuantities.find((item) => item.productId === 'p1')?.quantity).toBe(8)
+    expect(report.currentSupplierDebt).toBe(300)
+  })
+
   it('يبني نطاق الأسبوع والشهر والسنة', () => {
     const date = new Date('2026-12-06T12:00:00Z')
     expect(getReportRange('week', date)).toEqual({ start: '2026-11-30', end: '2026-12-06' })
