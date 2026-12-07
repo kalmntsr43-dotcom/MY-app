@@ -206,9 +206,11 @@ begin
       raise exception 'invalid_carton_conversion';
     end if;
 
-    if v_product.unit = 'gram' and v_line.entered_unit in ('kilogram','half_kilogram','quarter_kilogram')
-       and v_line.quantity <> v_line.entered_quantity *
-         (case v_line.entered_unit when 'kilogram' then 1000 when 'half_kilogram' then 500 else 250 end) then
+    if v_product.unit = 'gram' and (
+         (v_line.entered_unit = 'kilogram' and v_line.quantity <> v_line.entered_quantity * 1000)
+         or (v_line.entered_unit = 'half_kilogram' and v_line.quantity <> v_line.entered_quantity * 500)
+         or (v_line.entered_unit = 'quarter_kilogram' and v_line.quantity <> v_line.entered_quantity * 250)
+       ) then
       raise exception 'invalid_weight_conversion';
     end if;
 
