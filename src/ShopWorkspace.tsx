@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
 import { Navigate, NavLink, Route, Routes, useLocation } from 'react-router-dom'
 import {
-  BarChart3, Boxes, ChevronLeft, ClipboardList, HandCoins, Home,
+  BarChart3, Boxes, ChevronLeft, HandCoins, Home,
   Menu, Package, RotateCcw, Settings, ShoppingCart, Store, Truck, Wallet, X,
 } from 'lucide-react'
 import { db } from './data/db'
@@ -177,7 +177,7 @@ export default function ShopWorkspace() {
                       <NavLink key={item.to} to={item.to} end={item.to === '/'} className={({ isActive }) => `flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-bold transition ${isActive ? 'bg-[#12334d] text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100 hover:text-[#12334d]'}`}>
                         <Icon size={18} strokeWidth={2.1} />
                         <span>{item.label}</span>
-                        {item.primary && <span className="mr-auto rounded-full bg-[#e8590c] px-2 py-0.5 text-[10px] font-extrabold text-white">ابدأ</span>}
+                        {'primary' in item && item.primary && <span className="mr-auto rounded-full bg-[#e8590c] px-2 py-0.5 text-[10px] font-extrabold text-white">ابدأ</span>}
                       </NavLink>
                     )
                   })}
