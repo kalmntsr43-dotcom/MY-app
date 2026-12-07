@@ -23,6 +23,8 @@ const defaultDraft = {
   unit: 'piece' as Product['unit'],
   unitsPerCarton: '1',
   cost: '0',
+  halfKgPrice: '',
+  quarterKgPrice: '',
   retailPrice: '0',
   wholesalePrice: '0',
   reorderLevel: '0',
@@ -77,6 +79,8 @@ export function ProductsScreen({ store }: Props) {
       unit: product.unit,
       unitsPerCarton: String(product.unitsPerCarton),
       cost: String(product.lastKnownCost),
+      halfKgPrice: product.retailPriceHalfKg ? String(product.retailPriceHalfKg) : '',
+      quarterKgPrice: product.retailPriceQuarterKg ? String(product.retailPriceQuarterKg) : '',
       retailPrice: String(product.retailPrice),
       wholesalePrice: String(product.wholesalePrice),
       reorderLevel: String(product.reorderLevel),
@@ -114,6 +118,8 @@ export function ProductsScreen({ store }: Props) {
         unitsPerCarton: Number(draft.unitsPerCarton),
         stockValue: quantity === 0 ? 0 : draft.unit === 'gram' ? calculatePerKilogramLineTotal(quantity, cost) : quantity * cost,
         lastKnownCost: cost,
+        retailPriceHalfKg: draft.unit === 'gram' && Number(draft.halfKgPrice) > 0 ? Number(draft.halfKgPrice) : undefined,
+        retailPriceQuarterKg: draft.unit === 'gram' && Number(draft.quarterKgPrice) > 0 ? Number(draft.quarterKgPrice) : undefined,
         retailPrice: Number(draft.retailPrice),
         wholesalePrice: Number(draft.wholesalePrice),
         reorderLevel: Number(draft.reorderLevel),
@@ -191,6 +197,12 @@ export function ProductsScreen({ store }: Props) {
             {draft.unit === 'piece' && <input inputMode="numeric" className="min-h-12 rounded-xl border px-3 dark:border-emerald-700 dark:bg-emerald-900" placeholder="عدد الحبات في الكرتون" value={draft.unitsPerCarton} onChange={(event) => setDraft({ ...draft, unitsPerCarton: event.target.value })} />}
             <input inputMode="numeric" className="min-h-12 rounded-xl border px-3 dark:border-emerald-700 dark:bg-emerald-900" placeholder={draft.unit === "gram" ? "تكلفة الكيلو (ر.ي)" : "تكلفة الحبة (ر.ي)"} value={draft.cost} onChange={(event) => setDraft({ ...draft, cost: event.target.value })} />
             <input inputMode="numeric" className="min-h-12 rounded-xl border px-3 dark:border-emerald-700 dark:bg-emerald-900" placeholder={draft.unit === "gram" ? "سعر بيع الكيلو (ر.ي)" : "سعر بيع الحبة (ر.ي)"} value={draft.retailPrice} onChange={(event) => setDraft({ ...draft, retailPrice: event.target.value })} />
+            {draft.unit === 'gram' && (
+              <>
+                <input inputMode="numeric" className="min-h-12 rounded-xl border px-3 dark:border-emerald-700 dark:bg-emerald-900" placeholder="سعر بيع نصف كيلو (اختياري)" value={draft.halfKgPrice} onChange={(event) => setDraft({ ...draft, halfKgPrice: event.target.value })} />
+                <input inputMode="numeric" className="min-h-12 rounded-xl border px-3 dark:border-emerald-700 dark:bg-emerald-900" placeholder="سعر بيع ربع كيلو (اختياري)" value={draft.quarterKgPrice} onChange={(event) => setDraft({ ...draft, quarterKgPrice: event.target.value })} />
+              </>
+            )}
             <input inputMode="numeric" className="min-h-12 rounded-xl border px-3 dark:border-emerald-700 dark:bg-emerald-900" placeholder={draft.unit === "gram" ? "سعر جملة الكيلو (ر.ي)" : "سعر جملة الحبة (ر.ي)"} value={draft.wholesalePrice} onChange={(event) => setDraft({ ...draft, wholesalePrice: event.target.value })} />
             <input inputMode="numeric" className="min-h-12 rounded-xl border px-3 dark:border-emerald-700 dark:bg-emerald-900" placeholder="حد تنبيه النقص" value={draft.reorderLevel} onChange={(event) => setDraft({ ...draft, reorderLevel: event.target.value })} />
             {(store.activity === 'clothing' || store.activity === 'mixed') && (
