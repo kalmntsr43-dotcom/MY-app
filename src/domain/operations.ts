@@ -381,6 +381,11 @@ export async function createPurchase(input: PurchaseInput): Promise<Purchase> {
     const paidTotal = input.cashPaid + input.creditPaid
     if (!Number.isSafeInteger(paidTotal) || paidTotal !== total) throw new Error('يجب توزيع قيمة فاتورة الشراء بالكامل')
     if (input.creditPaid > 0 && !input.supplierId) throw new Error('الشراء الآجل يحتاج إلى مورد')
+    if (input.supplierId) {
+      const supplier = await db.suppliers.get(input.supplierId)
+      if (!supplier) throw new Error('المورد غير موجود')
+      if (supplier.storeId !== input.storeId) throw new Error('المورد لا ينتمي لهذا المحل')
+    }
 
     for (const line of input.lines) {
       if (!Number.isSafeInteger(line.quantity) || line.quantity <= 0) throw new Error('كمية الشراء يجب أن تكون عدداً صحيحاً موجباً')
@@ -391,13 +396,23 @@ export async function createPurchase(input: PurchaseInput): Promise<Purchase> {
       if (!product) throw new Error('صنف غير موجود')
       if (product.storeId !== input.storeId) throw new Error('الصنف لا ينتمي لهذا المحل')
 
+      if (!Number.isSafeInteger(product.quantity) || !Number.isSafeInteger(product.stockValue) || product.stockValue < 0) {
+        throw new Error('رصيد مخزون الصنف غير صالح')
+      }
+      const nextQuantity = product.quantity + line.quantity
+      if (!Number.isSafeInteger(nextQuantity)) throw new Error('كمية المخزون تتجاوز الحد المسموح')
       if (product.quantity < 0) {
         const coveredQuantity = Math.min(line.quantity, -product.quantity)
-        product.quantity += line.quantity
-        product.stockValue = product.quantity > 0 ? (product.quantity - coveredQuantity) * line.unitCost : 0
+        const remainingQuantity = nextQuantity > 0 ? nextQuantity : 0
+        const nextStockValue = remainingQuantity * line.unitCost
+        if (!Number.isSafeInteger(nextStockValue)) throw new Error('قيمة المخزون تتجاوز الحد المسموح')
+        product.quantity = nextQuantity
+        product.stockValue = nextStockValue
       } else {
-        product.stockValue += line.lineTotal
-        product.quantity += line.quantity
+        const nextStockValue = product.stockValue + line.lineTotal
+        if (!Number.isSafeInteger(nextStockValue)) throw new Error('قيمة المخزون تتجاوز الحد المسموح')
+        product.stockValue = nextStockValue
+        product.quantity = nextQuantity
       }
       product.lastKnownCost = line.unitCost
       product.updatedAt = new Date().toISOString()
