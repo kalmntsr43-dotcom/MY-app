@@ -1812,4 +1812,67 @@ describe('معاملات المرحلة 2A', () => {
     expect(await db.stockMovements.where('type').equals('sale_return').count()).toBe(0)
   })
 
+
+  it('يحافظ على وحدات الوزن عبر الشراء والمرتجع والبيع ومرتجع البيع', async () => {
+    const { store } = await seedStore()
+    const weighted: Product = {
+      id: 'weighted-roundtrip',
+      storeId: store.id,
+      createdAt: now,
+      updatedAt: now,
+      name: 'بن',
+      quantity: 0,
+      unit: 'gram',
+      unitsPerCarton: 1,
+      stockValue: 0,
+      lastKnownCost: 0,
+      retailPrice: 1500,
+      wholesalePrice: 1300,
+      reorderLevel: 100,
+      archived: false,
+    }
+    await db.products.put(weighted)
+
+    const purchase = await createPurchase({
+      storeId: store.id,
+      lines: [{ productId: weighted.id, quantity: 2, unit: 'kilogram', unitCost: 1200 }],
+      cashPaid: 2400,
+      creditPaid: 0,
+      idempotencyKey: 'weighted-roundtrip-purchase',
+    })
+    expect(await db.products.get(weighted.id)).toMatchObject({ quantity: 2000, stockValue: 2400 })
+
+    const purchaseReturn = await createPurchaseReturn({
+      storeId: store.id,
+      purchaseId: purchase.id,
+      lines: [{ productId: weighted.id, quantity: 500 }],
+      idempotencyKey: 'weighted-roundtrip-purchase-return',
+    })
+    expect(purchaseReturn.totalAmount).toBe(600)
+    expect(await db.products.get(weighted.id)).toMatchObject({ quantity: 1500, stockValue: 1800 })
+
+    const sale = await createSale({
+      storeId: store.id,
+      lines: [{ productId: weighted.id, quantity: 500, unit: 'gram', unitPrice: 1 }],
+      cashPaid: 500,
+      creditPaid: 0,
+      idempotencyKey: 'weighted-roundtrip-sale',
+    })
+    expect(await db.products.get(weighted.id)).toMatchObject({ quantity: 1000, stockValue: 1200 })
+
+    const saleReturn = await createSaleReturn({
+      storeId: store.id,
+      saleId: sale.id,
+      lines: [{ productId: weighted.id, quantity: 500 }],
+      refundMode: 'cash',
+      idempotencyKey: 'weighted-roundtrip-sale-return',
+    })
+    expect(saleReturn.lines[0]).toMatchObject({ quantity: 500, cost: 600 })
+    expect(await db.products.get(weighted.id)).toMatchObject({ quantity: 1500, stockValue: 1800 })
+
+    const movements = await db.stockMovements.where('productId').equals(weighted.id).toArray()
+    expect(movements.reduce((sum, movement) => sum + movement.quantityChange, 0)).toBe(1500)
+    expect(movements.reduce((sum, movement) => sum + movement.costImpact, 0)).toBe(1800)
+  })
+
 })
