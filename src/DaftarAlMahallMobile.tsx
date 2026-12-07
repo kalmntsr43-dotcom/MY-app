@@ -1244,7 +1244,7 @@ export function DaftarAlMahallMobile() {
         setPinError(null);
       } else {
         setPinError(
-          `رمز المالك غير صحيح (الرمز الحالي: ${session.ownerPin}).`
+          "رمز المالك غير صحيح. حاول مرة أخرى."
         );
       }
     } else {
