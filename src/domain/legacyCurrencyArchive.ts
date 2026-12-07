@@ -1,0 +1,137 @@
+export type LegacyRecord = Record<string, unknown>;
+
+export interface LegacyCurrencyArchive {
+  version: 1;
+  archivedAt: string;
+  customerBalancesSar: Array<{ customerId: string; balanceSar: number }>;
+  customerMovementsSar: Array<{ customerId: string; movement: LegacyRecord }>;
+  supplierBillsSar: LegacyRecord[];
+  expensesSar: LegacyRecord[];
+  invoicesSar: LegacyRecord[];
+  debtCollectionsSar?: number;
+  internalTransfers: unknown[];
+  sarToYerRate?: number;
+  unsupportedCurrencyRecords: Array<{ collection: string; record: LegacyRecord }>;
+}
+
+export interface LegacyCurrencyQuarantineResult {
+  data: LegacyRecord;
+  archive: LegacyCurrencyArchive;
+  hasLegacyCurrencyData: boolean;
+}
+
+const isRecord = (value: unknown): value is LegacyRecord =>
+  value !== null && typeof value === "object" && !Array.isArray(value);
+
+const splitCurrencyRecords = (
+  collection: string,
+  value: unknown,
+  archive: LegacyCurrencyArchive,
+): unknown[] => {
+  if (!Array.isArray(value)) return value === undefined ? [] : value;
+  const kept: unknown[] = [];
+  for (const item of value) {
+    if (!isRecord(item)) {
+      kept.push(item);
+      continue;
+    }
+    if (item.currency === "SAR") {
+      if (collection === "supplierBills") archive.supplierBillsSar.push(item);
+      else if (collection === "expenses") archive.expensesSar.push(item);
+      else if (collection === "invoices") archive.invoicesSar.push(item);
+      else archive.unsupportedCurrencyRecords.push({ collection, record: item });
+    } else if (item.currency !== undefined && item.currency !== "YER") {
+      archive.unsupportedCurrencyRecords.push({ collection, record: item });
+    } else {
+      kept.push(item);
+    }
+  }
+  return kept;
+};
+
+/**
+ * Keeps legacy SAR values out of the active YER-only payload while preserving
+ * them in a separate archive. It never converts currencies or changes YER amounts.
+ */
+export function quarantineLegacyCurrencies(
+  input: unknown,
+  archivedAt = new Date().toISOString(),
+): LegacyCurrencyQuarantineResult {
+  if (!isRecord(input)) throw new Error("Backup data must be an object.");
+
+  const data: LegacyRecord = { ...input };
+  const archive: LegacyCurrencyArchive = {
+    version: 1,
+    archivedAt,
+    customerBalancesSar: [],
+    customerMovementsSar: [],
+    supplierBillsSar: [],
+    expensesSar: [],
+    invoicesSar: [],
+    internalTransfers: [],
+    unsupportedCurrencyRecords: [],
+  };
+
+  if (Array.isArray(data.customers)) {
+    data.customers = data.customers.map((customer) => {
+      if (!isRecord(customer)) return customer;
+      const customerId = typeof customer.id === "string" ? customer.id : "unknown";
+      const next = { ...customer };
+      if (typeof customer.balanceSar === "number" && customer.balanceSar !== 0) {
+        archive.customerBalancesSar.push({ customerId, balanceSar: customer.balanceSar });
+      }
+      if (Array.isArray(customer.movements)) {
+        const keptMovements: unknown[] = [];
+        for (const movement of customer.movements) {
+          if (isRecord(movement) && movement.currency === "SAR") {
+            archive.customerMovementsSar.push({ customerId, movement });
+          } else if (
+            isRecord(movement) &&
+            movement.currency !== undefined &&
+            movement.currency !== "YER"
+          ) {
+            archive.unsupportedCurrencyRecords.push({
+              collection: "customer.movements",
+              record: { customerId, ...movement },
+            });
+          } else {
+            keptMovements.push(movement);
+          }
+        }
+        next.movements = keptMovements;
+      }
+      next.balanceSar = 0;
+      return next;
+    });
+  }
+
+  data.supplierBills = splitCurrencyRecords("supplierBills", data.supplierBills, archive);
+  data.expenses = splitCurrencyRecords("expenses", data.expenses, archive);
+  data.invoices = splitCurrencyRecords("invoices", data.invoices, archive);
+
+  if (typeof data.debtCollectionsSar === "number" && data.debtCollectionsSar !== 0) {
+    archive.debtCollectionsSar = data.debtCollectionsSar;
+  }
+  delete data.debtCollectionsSar;
+
+  if (Array.isArray(data.internalTransfers) && data.internalTransfers.length > 0) {
+    archive.internalTransfers = data.internalTransfers;
+  }
+  delete data.internalTransfers;
+
+  if (typeof data.sarToYerRate === "number") archive.sarToYerRate = data.sarToYerRate;
+  delete data.sarToYerRate;
+
+  const hasLegacyCurrencyData =
+    archive.customerBalancesSar.length > 0 ||
+    archive.customerMovementsSar.length > 0 ||
+    archive.supplierBillsSar.length > 0 ||
+    archive.expensesSar.length > 0 ||
+    archive.invoicesSar.length > 0 ||
+    archive.debtCollectionsSar !== undefined ||
+    archive.internalTransfers.length > 0 ||
+    archive.sarToYerRate !== undefined ||
+    archive.unsupportedCurrencyRecords.length > 0;
+
+  return { data, archive, hasLegacyCurrencyData };
+}
