@@ -139,6 +139,7 @@ export interface Payment extends BaseRecord {
 export interface PaymentAllocation extends BaseRecord {
   paymentId: EntityId
   debtId: EntityId
+  allocationOrder: number
   amount: number
 }
 
