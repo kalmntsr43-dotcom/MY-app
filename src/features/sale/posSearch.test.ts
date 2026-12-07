@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { calculateRequiredStockUnits, createInvoiceId, createSaleSubmissionSignature, filterPosProducts } from './posSearch'
+import { calculateRequiredStockUnits, createInvoiceId, createSaleSubmissionSignature, filterPosProducts, getCartCheckoutDetails, updateCartCheckoutDetails } from './posSearch'
 
 const products = [
   { id: '1', name: 'سكر ناعم', unitBarcode: '62810001', cartonBarcode: 'C-100', extraField: 'مواد غذائية' },
@@ -84,5 +84,38 @@ describe('احتساب المخزون المطلوب للبيع', () => {
       { productId: 'p2', saleMode: 'carton', qty: 2, unitsPerCarton: 6 },
     ])
     expect([...required.entries()]).toEqual([['p1', 3], ['p2', 12]])
+  })
+})
+
+describe('بيانات الدفع المستقلة لكل سلة', () => {
+  const firstCart = {
+    discountInput: 100,
+    settlementType: 'آجل' as const,
+    paidAmountInput: 50,
+    selectedCustomerId: 'customer-a',
+  }
+  const secondCart = {
+    discountInput: 0,
+    settlementType: 'نقد' as const,
+    paidAmountInput: 0,
+    selectedCustomerId: '',
+  }
+
+  it('يحتفظ بعميل وخصم وطريقة سداد كل سلة دون تسريبها للأخرى', () => {
+    const details = [firstCart, secondCart]
+    const updated = updateCartCheckoutDetails(details, 1, { selectedCustomerId: 'customer-b' })
+    expect(getCartCheckoutDetails(updated, 0)).toEqual(firstCart)
+    expect(getCartCheckoutDetails(updated, 1)).toEqual({ ...secondCart, selectedCustomerId: 'customer-b' })
+  })
+
+  it('ينشئ إعدادات افتراضية مستقلة للسلة الجديدة', () => {
+    const updated = updateCartCheckoutDetails([firstCart], 1, { settlementType: 'نقد' }, 'customer-default')
+    expect(getCartCheckoutDetails(updated, 1)).toEqual({
+      discountInput: 0,
+      settlementType: 'نقد',
+      paidAmountInput: 0,
+      selectedCustomerId: 'customer-default',
+    })
+    expect(getCartCheckoutDetails(updated, 0)).toEqual(firstCart)
   })
 })
