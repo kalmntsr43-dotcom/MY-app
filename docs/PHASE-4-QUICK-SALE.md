@@ -36,7 +36,7 @@ The active shop interface is `src/DaftarAlMahallMobile.tsx`. The separate `src/f
 
 ## Verification
 
-- GitHub Actions quality run 425 passed after the stock-guard extraction: 17 test files and 118 tests passed; TypeScript and the production Vite build passed.
+- GitHub Actions quality run 431 passed after the continuous camera, HID scanner timing/focus, checkout-total, and stock-guard changes: 17 test files and 121 tests passed; TypeScript and the production Vite build passed.
 - Automated tests cover discount boundaries, partial credit payment, default cash settlement, required-stock aggregation, insufficient-stock guard behavior, duplicate camera-frame suppression/re-arming, and scanner/cart helper logic. These tests do not replace exercising the complete checkout UI or physical scanners.
 
 ## Verification still required
