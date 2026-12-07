@@ -1492,13 +1492,17 @@ export function DaftarAlMahallMobile() {
 
       if (
         payload.invoices !== undefined &&
-        !(payload.invoices as Array<Record<string, unknown>>).every((invoice) =>
-          Array.isArray(invoice.lines) &&
-          invoice.lines.every((line) => isRecord(line)) &&
-          validNonNegativeMoney(invoice.total) &&
-          validNonNegativeMoney(invoice.paid) &&
-          validNonNegativeMoney(invoice.due)
-        )
+        !payload.invoices.every((invoice) => {
+          const rawInvoice: unknown = invoice;
+          if (!isRecord(rawInvoice)) return false;
+          return (
+            Array.isArray(rawInvoice.lines) &&
+            rawInvoice.lines.every((line) => isRecord(line)) &&
+            validNonNegativeMoney(rawInvoice.total) &&
+            validNonNegativeMoney(rawInvoice.paid) &&
+            validNonNegativeMoney(rawInvoice.due)
+          );
+        })
       ) {
         setSettingsNotice("توجد فاتورة أو تفاصيل أصناف غير صالحة في النسخة. لم يتم تغيير بيانات المحل.");
         return;
