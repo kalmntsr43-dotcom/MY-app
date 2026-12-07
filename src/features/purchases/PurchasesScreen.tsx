@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { db } from '../../data/db'
 import { createPurchase } from '../../domain/operations'
-import { parseIntegerAmount } from '../../domain/money'
+import { formatMoney, parseIntegerAmount } from '../../domain/money'
 import type { Product, Purchase, SaleQuantityUnit, Store, Supplier } from '../../domain/types'
 import { BarcodeScanner } from '../barcode/BarcodeScanner'
 import { calculatePurchaseDraftTotal, calculatePurchaseSettlement } from './purchaseDraft'
@@ -13,6 +13,14 @@ interface DraftLine {
   quantity: string
   unit: SaleQuantityUnit
   unitCost: string
+}
+
+function tryParseAmount(value: string): number | null {
+  try {
+    return parseIntegerAmount(value)
+  } catch {
+    return null
+  }
 }
 
 function defaultPurchaseUnit(product: Product): SaleQuantityUnit {
@@ -75,13 +83,15 @@ export function PurchasesScreen({ store }: Props) {
 
   const selectedProduct = products.find((item) => item.id === selectedId) ?? null
   const draftTotal = useMemo(() => draftLines.reduce((sum, line) => {
-    const count = Number(line.quantity)
-    const cost = Number(line.unitCost)
-    if (!Number.isSafeInteger(count) || !Number.isSafeInteger(cost)) return sum
+    const count = tryParseAmount(line.quantity)
+    const cost = tryParseAmount(line.unitCost)
+    if (count === null || cost === null || count <= 0 || cost < 0) return sum
     const lineTotal = count * cost
-    return Number.isSafeInteger(lineTotal) ? sum + lineTotal : sum
+    const nextTotal = sum + lineTotal
+    return Number.isSafeInteger(lineTotal) && Number.isSafeInteger(nextTotal) ? nextTotal : sum
   }, 0), [draftLines])
-  const impliedCredit = Math.max(0, draftTotal - (cashPaid.trim() === '' ? draftTotal : Math.max(0, Number(cashPaid) || 0)))
+  const enteredCash = cashPaid.trim() === '' ? draftTotal : tryParseAmount(cashPaid)
+  const impliedCredit = Math.max(0, draftTotal - (enteredCash ?? 0))
   const supplierNames = useMemo(() => new Map(suppliers.map((supplier) => [supplier.id, supplier.name])), [suppliers])
 
   function addProductToDraft(product: Product, chosenUnit = defaultPurchaseUnit(product), chosenQuantity = '1', chosenCost = defaultUnitCost(product, chosenUnit)) {
@@ -193,7 +203,7 @@ export function PurchasesScreen({ store }: Props) {
         creditPaid: settlement.creditPaid,
         idempotencyKey: crypto.randomUUID(),
       })
-      setSuccess(`تم حفظ فاتورة الشراء بقيمة ${total.toLocaleString('en-US')} ر.ي وتحديث المخزون`)
+      setSuccess(`تم حفظ فاتورة الشراء بقيمة ${formatMoney(total)} وتحديث المخزون`)
       setDraftLines([])
       setCashPaid('')
       setSelectedId('')
@@ -273,7 +283,9 @@ export function PurchasesScreen({ store }: Props) {
           <div className="mt-5 space-y-2">
             {draftLines.map((line, index) => {
               const product = products.find((item) => item.id === line.productId)
-              const lineTotal = (Number(line.quantity) || 0) * (Number(line.unitCost) || 0)
+              const count = tryParseAmount(line.quantity)
+              const cost = tryParseAmount(line.unitCost)
+              const lineTotal = count !== null && cost !== null ? count * cost : Number.NaN
               return (
                 <article key={`${line.productId}-${line.unit}-${index}`} className="rounded-2xl border border-slate-200 bg-slate-50 p-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
@@ -315,7 +327,7 @@ export function PurchasesScreen({ store }: Props) {
                     </label>
                     <div className="flex flex-col justify-center rounded-lg bg-white px-3">
                       <span className="text-[11px] text-slate-500">إجمالي السطر</span>
-                      <strong className="mt-1 text-sm tabular-nums text-slate-900">{Number.isSafeInteger(lineTotal) ? lineTotal.toLocaleString('en-US') : '—'} ر.ي</strong>
+                      <strong className="mt-1 text-sm tabular-nums text-slate-900">{Number.isSafeInteger(lineTotal) ? formatMoney(lineTotal) : '—'}</strong>
                     </div>
                   </div>
                 </article>
@@ -335,7 +347,7 @@ export function PurchasesScreen({ store }: Props) {
           <h2 className="font-extrabold text-slate-900">بيانات المورد</h2>
           <select className="mt-3 min-h-12 w-full rounded-xl border border-slate-200 bg-white px-3" value={supplierId} onChange={(event) => setSupplierId(event.target.value)}>
             <option value="">مورد غير مسجل / شراء نقدي</option>
-            {suppliers.map((supplier) => <option key={supplier.id} value={supplier.id}>{supplier.name} · رصيده {supplier.balance.toLocaleString('en-US')} ر.ي</option>)}
+            {suppliers.map((supplier) => <option key={supplier.id} value={supplier.id}>{supplier.name} · رصيده {formatMoney(supplier.balance)}</option>)}
           </select>
           <details className="mt-3 rounded-xl border border-slate-200 p-3">
             <summary className="cursor-pointer text-sm font-bold text-slate-700">إضافة مورد جديد</summary>
@@ -355,11 +367,11 @@ export function PurchasesScreen({ store }: Props) {
           <div className="mt-3 grid grid-cols-2 gap-2">
             <div className="rounded-xl bg-slate-50 p-3">
               <p className="text-xs text-slate-500">نقداً</p>
-              <p className="mt-1 font-black tabular-nums">{(cashPaid.trim() === '' ? draftTotal : Math.max(0, Number(cashPaid) || 0)).toLocaleString('en-US')} ر.ي</p>
+              <p className="mt-1 font-black tabular-nums">{formatMoney(enteredCash ?? 0)}</p>
             </div>
             <div className="rounded-xl bg-amber-50 p-3">
               <p className="text-xs text-amber-800">آجل للمورد</p>
-              <p className="mt-1 font-black tabular-nums text-amber-950">{impliedCredit.toLocaleString('en-US')} ر.ي</p>
+              <p className="mt-1 font-black tabular-nums text-amber-950">{formatMoney(impliedCredit)}</p>
             </div>
           </div>
           {impliedCredit > 0 && !supplierId && <p className="mt-2 text-xs font-bold text-red-700">اختر المورد لتسجيل الدين عليه.</p>}
@@ -391,11 +403,11 @@ export function PurchasesScreen({ store }: Props) {
                     <p className="font-bold text-slate-900">{supplierNames.get(purchase.supplierId ?? '') ?? 'مورد غير مسجل'}</p>
                     <p className="mt-1 text-xs text-slate-500">{purchase.dateKey} · {purchase.lines.length} سطر · {purchase.status === 'confirmed' ? 'مؤكدة' : 'ملغاة'}</p>
                   </div>
-                  <strong className="text-lg tabular-nums text-slate-900">{purchase.total.toLocaleString('en-US')} ر.ي</strong>
+                  <strong className="text-lg tabular-nums text-slate-900">{formatMoney(purchase.total)}</strong>
                 </div>
                 <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-500">
-                  <span>مدفوع: {purchase.cashPaid.toLocaleString('en-US')} ر.ي</span>
-                  <span>آجل: {purchase.creditPaid.toLocaleString('en-US')} ر.ي</span>
+                  <span>مدفوع: {formatMoney(purchase.cashPaid)}</span>
+                  <span>آجل: {formatMoney(purchase.creditPaid)}</span>
                 </div>
                 <details className="mt-3 rounded-xl bg-slate-50 px-3 py-2">
                   <summary className="cursor-pointer text-xs font-bold text-slate-700">تفاصيل الأصناف</summary>
@@ -405,7 +417,7 @@ export function PurchasesScreen({ store }: Props) {
                       return (
                         <div key={`${line.productId}-${lineIndex}`} className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-2 text-xs last:border-0">
                           <span className="font-semibold text-slate-700">{product?.name ?? 'صنف غير موجود'} · {line.enteredQuantity} {unitLabel(line.enteredUnit)}</span>
-                          <span className="tabular-nums text-slate-600">{line.lineTotal.toLocaleString('en-US')} ر.ي</span>
+                          <span className="tabular-nums text-slate-600">{formatMoney(line.lineTotal)}</span>
                         </div>
                       )
                     })}
