@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { BrowserMultiFormatReader } from "@zxing/browser";
-import { calculateRequiredStockUnits, createInvoiceId, createSaleSubmissionSignature, filterPosProducts, getCartCheckoutDetails, shouldAcceptCameraBarcode, updateCartCheckoutDetails } from "./features/sale/posSearch";
+import { calculatePosCheckoutTotals, calculateRequiredStockUnits, createInvoiceId, createSaleSubmissionSignature, filterPosProducts, getCartCheckoutDetails, shouldAcceptCameraBarcode, updateCartCheckoutDetails } from "./features/sale/posSearch";
 import {
   Store,
   KeyRound,
@@ -828,35 +828,14 @@ export function DaftarAlMahallMobile() {
       return sum + Math.round(item.unitCostYer * unitsCount);
     }, 0);
 
-    const subtotalDisplay = Math.round(subtotalYer);
-    const effectiveDiscountRaw =
-      !isOwner && !session.cashierPermissions.allowDiscount ? 0 : discountInput;
-    const cleanDiscountDisplay = Math.max(
-      0,
-      Math.min(subtotalDisplay, Math.round(effectiveDiscountRaw))
-    );
-    const totalDisplay = Math.max(0, subtotalDisplay - cleanDiscountDisplay);
-
-    const profitYer = totalDisplay - totalCostYer;
-
-    const effectivePaidDisplay =
-      settlementType === "نقد"
-        ? paidAmountInput > 0
-          ? Math.min(totalDisplay, Math.round(paidAmountInput))
-          : totalDisplay
-        : Math.max(0, Math.min(totalDisplay, Math.round(paidAmountInput)));
-
-    const dueDisplay = Math.max(0, totalDisplay - effectivePaidDisplay);
-
-    return {
-      subtotalDisplay,
-      cleanDiscountDisplay,
-      totalDisplay,
-      paidDisplay: effectivePaidDisplay,
-      dueDisplay,
-      totalCostYer,
-      profitYer,
-    };
+    return calculatePosCheckoutTotals({
+      subtotal: subtotalYer,
+      cost: totalCostYer,
+      discount: discountInput,
+      paid: paidAmountInput,
+      settlementType,
+      allowDiscount: isOwner || session.cashierPermissions.allowDiscount,
+    });
   }, [
     currentCart,
     discountInput,
@@ -865,6 +844,8 @@ export function DaftarAlMahallMobile() {
     isOwner,
     session.cashierPermissions.allowDiscount,
   ]);
+
+
 
   useEffect(() => {
     if (
