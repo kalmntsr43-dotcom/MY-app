@@ -561,4 +561,22 @@ describe('معاملات المرحلة 2A', () => {
     expect((await db.products.get(product.id))?.quantity).toBe(3)
   })
 
+
+  it('يرفض ربط فاتورة شراء بمورد تابع لمحل آخر قبل تعديل المخزون', async () => {
+    const { store, product, supplier } = await seedStore()
+    await db.suppliers.put({ ...supplier, id: 'foreign-supplier', storeId: 'another-store' })
+
+    await expect(createPurchase({
+      storeId: store.id,
+      supplierId: 'foreign-supplier',
+      lines: [{ productId: product.id, quantity: 2, unitCost: 100, lineTotal: 200 }],
+      cashPaid: 200,
+      creditPaid: 0,
+      idempotencyKey: 'purchase-cross-store-supplier',
+    })).rejects.toThrow('المورد لا ينتمي لهذا المحل')
+
+    expect((await db.products.get(product.id))?.quantity).toBe(0)
+    expect(await db.purchases.count()).toBe(0)
+  })
+
 })
