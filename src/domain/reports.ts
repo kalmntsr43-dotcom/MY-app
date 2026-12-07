@@ -1,5 +1,6 @@
 import { db } from '../data/db'
 import { adenDateKey } from './ledger'
+import { subtractSafeIntegers, sumSafeIntegers } from './money'
 import type { EntityId } from './types'
 
 export type ReportPeriod = 'today' | 'week' | 'month' | 'year' | 'custom'
@@ -53,29 +54,36 @@ export async function buildStoreReport(storeId: EntityId, period: ReportPeriod, 
   const quantityByProduct = new Map<string, number>()
   for (const sale of sales) {
     for (const line of sale.lines) {
-      quantityByProduct.set(line.productId, (quantityByProduct.get(line.productId) ?? 0) + line.quantity)
+      quantityByProduct.set(line.productId, sumSafeIntegers([quantityByProduct.get(line.productId) ?? 0, line.quantity], 'كمية المبيعات تتجاوز الحد الحسابي الآمن'))
     }
   }
   for (const returned of returns) {
     for (const line of returned.lines) {
-      quantityByProduct.set(line.productId, (quantityByProduct.get(line.productId) ?? 0) - line.quantity)
+      quantityByProduct.set(line.productId, subtractSafeIntegers(quantityByProduct.get(line.productId) ?? 0, line.quantity, 'كمية المرتجعات تتجاوز الحد الحسابي الآمن'))
     }
   }
 
-  const grossSales = sales.reduce((sum, sale) => sum + sale.total, 0)
-  const returnedSales = returns.reduce((sum, item) => sum + item.totalAmount, 0)
-  const netSales = grossSales - returnedSales
+  const requireMoney = (value: number, label: string) => {
+    if (!Number.isSafeInteger(value) || value < 0) throw new Error(`قيمة ${label} غير صالحة؛ تعذر إعداد التقرير المالي`)
+    return value
+  }
+  const sumMoney = (values: number[], label: string) =>
+    sumSafeIntegers(values.map((value) => requireMoney(value, label)), `إجمالي ${label} يتجاوز الحد الحسابي الآمن`)
+
+  const grossSales = sumMoney(sales.map((sale) => sale.total), 'المبيعات')
+  const returnedSales = sumMoney(returns.map((item) => item.totalAmount), 'المرتجعات')
+  const netSales = subtractSafeIntegers(grossSales, returnedSales, 'صافي المبيعات يتجاوز الحد الحسابي الآمن')
   const saleLines = sales.flatMap((sale) => sale.lines)
-  const soldCost = saleLines.reduce((sum, line) => sum + line.cost, 0)
+  const soldCost = sumMoney(saleLines.map((line) => line.cost), 'تكلفة البضاعة المباعة')
   const unknownCostLineCount = saleLines.filter((line) => !line.costKnown).length
-  const returnedCost = returns.flatMap((item) => item.lines).reduce((sum, line) => sum + line.cost, 0)
-  const costOfGoods = soldCost - returnedCost
-  const expenseTotal = expenses.reduce((sum, item) => sum + item.amount, 0)
-  const damageCost = damages.reduce((sum, item) => sum + item.cost, 0)
+  const returnedCost = sumMoney(returns.flatMap((item) => item.lines).map((line) => line.cost), 'تكلفة المرتجعات')
+  const costOfGoods = subtractSafeIntegers(soldCost, returnedCost, 'صافي تكلفة البضاعة يتجاوز الحد الحسابي الآمن')
+  const expenseTotal = sumMoney(expenses.map((item) => item.amount), 'المصروفات')
+  const damageCost = sumMoney(damages.map((item) => item.cost), 'تكلفة التالف')
   // Opening cash is a starting balance, not revenue or a period receipt.
   const operatingCashMovements = movements.filter((movement) => movement.type !== 'opening')
-  const cashIn = operatingCashMovements.filter((movement) => movement.direction === 'in').reduce((sum, movement) => sum + movement.amount, 0)
-  const cashOut = operatingCashMovements.filter((movement) => movement.direction === 'out').reduce((sum, movement) => sum + movement.amount, 0)
+  const cashIn = sumMoney(operatingCashMovements.filter((movement) => movement.direction === 'in').map((movement) => movement.amount), 'المقبوضات')
+  const cashOut = sumMoney(operatingCashMovements.filter((movement) => movement.direction === 'out').map((movement) => movement.amount), 'المدفوعات')
 
   const customerDebts = (await db.debts.where('storeId').equals(storeId).toArray())
     .filter((debt) => debt.partyType === 'customer' && !debt.settled)
@@ -84,6 +92,12 @@ export async function buildStoreReport(storeId: EntityId, period: ReportPeriod, 
   // The cash account is a store-wide running balance, not a daily account.
   const cashAccounts = await db.cashAccounts.where('storeId').equals(storeId).toArray()
   const cashBalance = cashAccounts[0]?.balance ?? 0
+  requireMoney(cashBalance, 'رصيد الصندوق')
+  const currentCustomerDebt = sumMoney(customerDebts.map((debt) => debt.remainingAmount), 'ديون العملاء')
+  const currentSupplierDebt = sumMoney(supplierDebts.map((debt) => debt.remainingAmount), 'ديون الموردين')
+  const profitBeforeExpenses = subtractSafeIntegers(netSales, costOfGoods, 'الربح يتجاوز الحد الحسابي الآمن')
+  const profitAfterExpenses = subtractSafeIntegers(profitBeforeExpenses, expenseTotal, 'الربح يتجاوز الحد الحسابي الآمن')
+  const profit = subtractSafeIntegers(profitAfterExpenses, damageCost, 'الربح يتجاوز الحد الحسابي الآمن')
 
   const products = await db.products.where('storeId').equals(storeId).toArray()
   const productQuantities = Array.from(quantityByProduct.entries())
@@ -104,16 +118,16 @@ export async function buildStoreReport(storeId: EntityId, period: ReportPeriod, 
     hasUnknownCosts: unknownCostLineCount > 0,
     expenses: expenseTotal,
     damageCost,
-    profit: netSales - costOfGoods - expenseTotal - damageCost,
+    profit,
     cashIn,
     cashOut,
     cashBalance,
     // These are current outstanding balances, not balances reconstructed at range.end.
-    currentCustomerDebt: customerDebts.reduce((sum, debt) => sum + debt.remainingAmount, 0),
-    currentSupplierDebt: supplierDebts.reduce((sum, debt) => sum + debt.remainingAmount, 0),
+    currentCustomerDebt,
+    currentSupplierDebt,
     // Keep the legacy names for existing screens until the UI migration is completed.
-    customerDebt: customerDebts.reduce((sum, debt) => sum + debt.remainingAmount, 0),
-    supplierDebt: supplierDebts.reduce((sum, debt) => sum + debt.remainingAmount, 0),
+    customerDebt: currentCustomerDebt,
+    supplierDebt: currentSupplierDebt,
     productQuantities,
   }
 }
