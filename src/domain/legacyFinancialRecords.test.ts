@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { activeFinancialRecords, voidFinancialRecord } from './legacyFinancialRecords'
+import { activeFinancialRecords, isSafeMoneyAmount, voidFinancialRecord } from './legacyFinancialRecords'
 
 describe('legacy financial record voiding', () => {
   it('keeps the original record and marks it voided instead of deleting it', () => {
@@ -40,5 +40,17 @@ describe('legacy financial record voiding', () => {
 
     expect(updated[0].voidedAt).toBe('first-date')
     expect(updated[1]).toEqual(records[1])
+  })
+})
+
+describe('legacy money validation', () => {
+  it('accepts only safe integer amounts and optionally allows zero', () => {
+    expect(isSafeMoneyAmount(100)).toBe(true)
+    expect(isSafeMoneyAmount(0)).toBe(false)
+    expect(isSafeMoneyAmount(0, true)).toBe(true)
+    expect(isSafeMoneyAmount(-1, true)).toBe(false)
+    expect(isSafeMoneyAmount(1.5)).toBe(false)
+    expect(isSafeMoneyAmount(Number.MAX_SAFE_INTEGER + 1)).toBe(false)
+    expect(isSafeMoneyAmount(Number.POSITIVE_INFINITY)).toBe(false)
   })
 })
