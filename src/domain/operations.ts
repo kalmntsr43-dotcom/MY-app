@@ -114,7 +114,7 @@ export async function openCash(input: OpeningInput): Promise<CashAccount> {
         .filter((item) => item.type === 'opening')
         .first()
       if (!account || !movement) throw new Error('تعذر استعادة الرصيد الافتتاحي')
-      if (movement.amount !== input.openingBalance || movement.dateKey !== dateKey) {
+      if (movement.amount !== input.openingBalance || (input.dateKey !== undefined && movement.dateKey !== input.dateKey)) {
         throw new Error('مفتاح الرصيد الافتتاحي مستخدم لطلب مختلف؛ أنشئ مفتاحاً جديداً')
       }
       return account
@@ -608,7 +608,7 @@ export async function createPayment(input: PaymentInput): Promise<Payment> {
           existingPayment.partyType !== input.partyType ||
           existingPayment.partyId !== input.partyId ||
           existingPayment.amount !== input.amount ||
-          existingPayment.dateKey !== (input.dateKey ?? adenDateKey()) ||
+          (input.dateKey !== undefined && existingPayment.dateKey !== input.dateKey) ||
           (existingPayment.channel ?? '') !== (input.channel ?? '') ||
           (existingPayment.note ?? '') !== (input.note ?? '')) {
         throw new Error('مفتاح التسديد مستخدم لعملية مختلفة')
