@@ -12,6 +12,7 @@ export interface QueueSyncEventInput {
 export interface SyncQueueSummary {
   pending: number
   processing: number
+  conflict: number
   total: number
 }
 
@@ -151,12 +152,13 @@ export async function releaseSyncEvent(
     const event = await db.syncOutbox.get(id)
     if (!event || event.status !== 'processing' || event.leaseToken !== leaseToken) return undefined
     const attempts = event.attempts + 1
+    const isConflict = message.includes('catalog_conflict_product_changed_on_another_device')
     const delayMs = Math.min(15 * 60_000, 2 ** Math.min(attempts, 10) * 1_000)
     const updated: SyncOutboxRecord = {
       ...event,
-      status: 'pending',
+      status: isConflict ? 'conflict' : 'pending',
       attempts,
-      nextAttemptAt: new Date(now.getTime() + delayMs).toISOString(),
+      nextAttemptAt: isConflict ? now.toISOString() : new Date(now.getTime() + delayMs).toISOString(),
       leaseExpiresAt: undefined,
       leaseToken: undefined,
       lastError: message,
@@ -173,6 +175,7 @@ export async function getSyncQueueSummary(storeId: string): Promise<SyncQueueSum
   return {
     pending: events.filter((event) => event.status === 'pending').length,
     processing: events.filter((event) => event.status === 'processing').length,
+    conflict: events.filter((event) => event.status === 'conflict').length,
     total: events.length,
   }
 }
