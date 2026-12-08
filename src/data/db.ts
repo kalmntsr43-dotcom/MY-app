@@ -48,6 +48,7 @@ export interface SyncOutboxRecord {
   attempts: number
   nextAttemptAt: string
   leaseExpiresAt?: string
+  leaseToken?: string
   lastError?: string
   createdAt: string
   updatedAt: string
