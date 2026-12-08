@@ -151,7 +151,7 @@ export function DebtScreen({ store }: Props) {
       date: new Date().toLocaleDateString('ar-YE'),
       rows,
       totals: [{ label: 'الرصيد الحالي المستحق', value: formatMoney(selectedParty.balance), emphasis: true }],
-    }, `كشف-حساب-${selectedParty.name.replace(/[^\\p{L}\\p{N}-]/gu, '-')}.pdf`)
+    }, `كشف-حساب-${selectedParty.name.replace(/[^\p{L}\p{N}-]/gu, '-')}.pdf`)
     const message = `السلام عليكم ${selectedParty.name}، نرسل لكم كشف حسابكم من ${store.name}. الرصيد الحالي: ${formatMoney(selectedParty.balance)}.`
     try {
       const result = await sharePdfViaWhatsApp(file, phone, message)
