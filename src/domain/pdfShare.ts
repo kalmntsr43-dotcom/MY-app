@@ -106,12 +106,12 @@ function joinBytes(parts: Uint8Array[]): Uint8Array {
 }
 
 export function createArabicPdf(input: PdfDocumentInput, filename: string): File {
-  const rowsPerPage = 20
+  const rowsPerPage = 15
   const pageCount = Math.max(1, Math.ceil(input.rows.length / rowsPerPage))
   const encoder = new TextEncoder()
   const objects: Uint8Array[] = []
   const offsets: number[] = [0]
-  let currentOffset = 0
+  let currentOffset = encoder.encode('%PDF-1.4\n').length
   const addObject = (id: number, body: Uint8Array) => {
     const object = joinBytes([encoder.encode(`${id} 0 obj\n`), body, encoder.encode('\nendobj\n')])
     offsets[id] = currentOffset
