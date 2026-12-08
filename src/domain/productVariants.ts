@@ -30,7 +30,7 @@ export async function createProductVariant(storeId: EntityId, input: ProductVari
     }
     const sku = input.sku?.trim() || undefined
     const barcode = input.barcode?.trim() || undefined
-    if (sku && await db.productVariants.where('[storeId+productId]').equals([storeId, product.id]).filter((v) => v.sku?.toLowerCase() === sku.toLowerCase()).first()) {
+    if (sku && await db.productVariants.where('storeId').equals(storeId).filter((v) => v.sku?.toLowerCase() === sku.toLowerCase()).first()) {
       throw new Error('رمز الخيار مستخدم لهذا المنتج')
     }
     if (barcode && await db.productVariants.where('storeId').equals(storeId).filter((v) => v.barcode === barcode).first()) {
