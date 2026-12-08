@@ -18,7 +18,7 @@ describe('تنزيل لقطة المحل المقسمة إلى صفحات', () =
     const { client, rpc } = createClient([
       { data: { snapshot_id: 'snapshot-1', store_id: 'store-1', total_rows: 3, base_revision: 12, created_at: '2026-12-08T10:00:00Z', expires_at: '2026-12-09T10:00:00Z' }, error: null },
       { data: { snapshot_id: 'snapshot-1', store_id: 'store-1', total_rows: 3, base_revision: 12, rows: [row(1,'customer','c1'),row(2,'product','p1')], next_ordinal: 2, done: false }, error: null },
-      { data: { snapshot_id: 'snapshot-1', store_id: 'store-1', total_rows: 3, rows: [row(3,'store','s1')], next_ordinal: 3, done: true }, error: null },
+      { data: { snapshot_id: 'snapshot-1', store_id: 'store-1', total_rows: 3, base_revision: 12, rows: [row(3,'store','s1')], next_ordinal: 3, done: true }, error: null },
       { data: true, error: null },
     ])
 
