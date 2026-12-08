@@ -147,13 +147,6 @@ export async function hydrateEmptyStoreFromSnapshot(
   const customers = get('customer').map((row) => base(row, snapshot.storeId) as unknown as Customer)
   const suppliers = get('supplier').map((row) => base(row, snapshot.storeId) as unknown as Supplier)
   const productIds = new Set(products.map((item) => item.id))
-  for (const variant of productVariants) {
-    variant.productId = text(variant.productId, 'المنتج الأساسي للمتغير')
-    requireReference(productIds.has(variant.productId), 'المنتج الأساسي لمتغير المنتج')
-    if (!variant.attributes || typeof variant.attributes !== 'object' || Array.isArray(variant.attributes)) {
-      throw new Error('خصائص متغير المنتج غير صالحة في النسخة السحابية.')
-    }
-  }
   const customerIds = new Set(customers.map((item) => item.id))
   const supplierIds = new Set(suppliers.map((item) => item.id))
 
@@ -237,6 +230,13 @@ export async function hydrateEmptyStoreFromSnapshot(
     if (!condition) throw new Error(`تحتوي النسخة السحابية على مرجع مفقود: ${label}.`)
   }
 
+  for (const variant of productVariants) {
+    variant.productId = text(variant.productId, 'المنتج الأساسي للمتغير')
+    requireReference(productIds.has(variant.productId), 'المنتج الأساسي لمتغير المنتج')
+    if (!variant.attributes || typeof variant.attributes !== 'object' || Array.isArray(variant.attributes)) {
+      throw new Error('خصائص متغير المنتج غير صالحة في النسخة السحابية.')
+    }
+  }
   for (const item of products) requireReference(item.storeId === snapshot.storeId, 'المحل والمنتج')
   for (const item of sales) {
     if (item.customerId) requireReference(customerIds.has(item.customerId), 'عميل فاتورة البيع')
