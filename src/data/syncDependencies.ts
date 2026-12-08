@@ -1,0 +1,137 @@
+import type { SyncEntityType, SyncOutboxRecord } from './db'
+import { getSyncEntityMapping } from './syncEntityMap'
+
+export interface SyncDependency {
+  entityType: SyncEntityType
+  localId: string
+}
+
+function asRecord(value: unknown): Record<string, unknown> | undefined {
+  return value && typeof value === 'object' && !Array.isArray(value)
+    ? value as Record<string, unknown>
+    : undefined
+}
+
+function requiredId(value: unknown, label: string): string {
+  if (typeof value !== 'string' || !value.trim()) throw new Error(`حمولة حدث المزامنة تفتقد معرّف ${label}.`)
+  return value
+}
+
+function addUnique(target: SyncDependency[], entityType: SyncEntityType, localId: unknown, label: string) {
+  const id = requiredId(localId, label)
+  if (!target.some((item) => item.entityType === entityType && item.localId === id)) {
+    target.push({ entityType, localId: id })
+  }
+}
+
+function lineProductDependencies(target: SyncDependency[], lines: unknown) {
+  if (!Array.isArray(lines)) throw new Error('حمولة حدث المزامنة تفتقد قائمة الأصناف.')
+  for (const line of lines) {
+    const item = asRecord(line)
+    if (!item) throw new Error('أحد أسطر حدث المزامنة غير صالح.')
+    addUnique(target, 'product', item.productId, 'المنتج')
+  }
+}
+
+export function getSyncEventDependencies(event: Pick<SyncOutboxRecord, 'eventType' | 'payload'>): SyncDependency[] {
+  const payload = asRecord(event.payload)
+  if (!payload || payload.schemaVersion !== 1) throw new Error('إصدار حمولة المزامنة غير مدعوم.')
+  const dependencies: SyncDependency[] = []
+
+  switch (event.eventType) {
+    case 'product.updated':
+    case 'product.archived': {
+      const product = asRecord(payload.product)
+      addUnique(dependencies, 'product', product?.id, 'المنتج')
+      break
+    }
+    case 'sale.created': {
+      const sale = asRecord(payload.sale)
+      if (!sale) throw new Error('حمولة البيع غير صالحة.')
+      lineProductDependencies(dependencies, sale.lines)
+      if (sale.customerId) addUnique(dependencies, 'customer', sale.customerId, 'العميل')
+      break
+    }
+    case 'purchase.created': {
+      const purchase = asRecord(payload.purchase)
+      if (!purchase) throw new Error('حمولة الشراء غير صالحة.')
+      lineProductDependencies(dependencies, purchase.lines)
+      if (purchase.supplierId) addUnique(dependencies, 'supplier', purchase.supplierId, 'المورد')
+      break
+    }
+    case 'payment.created': {
+      const payment = asRecord(payload.payment)
+      if (!payment) throw new Error('حمولة التسديد غير صالحة.')
+      addUnique(dependencies, payment.partyType === 'customer' ? 'customer' : 'supplier', payment.partyId, 'الطرف')
+      if (!Array.isArray(payload.allocations)) throw new Error('حمولة التسديد تفتقد توزيع الديون.')
+      for (const allocation of payload.allocations) {
+        const item = asRecord(allocation)
+        if (!item) throw new Error('أحد توزيعات التسديد غير صالح.')
+        addUnique(dependencies, 'debt', item.debtId, 'الدين')
+      }
+      break
+    }
+    case 'sale_return.created': {
+      const saleReturn = asRecord(payload.saleReturn)
+      const sale = asRecord(payload.sale)
+      if (!saleReturn || !sale) throw new Error('حمولة مرتجع البيع غير صالحة.')
+      addUnique(dependencies, 'sale', sale.id, 'فاتورة البيع')
+      lineProductDependencies(dependencies, saleReturn.lines)
+      break
+    }
+    case 'purchase_return.created': {
+      const purchaseReturn = asRecord(payload.purchaseReturn)
+      const purchase = asRecord(payload.purchase)
+      if (!purchaseReturn || !purchase) throw new Error('حمولة مرتجع الشراء غير صالحة.')
+      addUnique(dependencies, 'purchase', purchase.id, 'فاتورة الشراء')
+      lineProductDependencies(dependencies, purchaseReturn.lines)
+      break
+    }
+    case 'inventory.damage_created': {
+      const damage = asRecord(payload.damage)
+      addUnique(dependencies, 'product', damage?.productId, 'المنتج')
+      break
+    }
+    case 'inventory.stock_count_created': {
+      const count = asRecord(payload.count)
+      addUnique(dependencies, 'product', count?.productId, 'المنتج')
+      break
+    }
+    case 'sale.cancelled': {
+      const sale = asRecord(payload.sale)
+      addUnique(dependencies, 'sale', sale?.id, 'فاتورة البيع')
+      break
+    }
+    case 'purchase.cancelled': {
+      const purchase = asRecord(payload.purchase)
+      addUnique(dependencies, 'purchase', purchase?.id, 'فاتورة الشراء')
+      break
+    }
+    case 'debt.opening_created': {
+      const debt = asRecord(payload.debt)
+      const party = asRecord(payload.party)
+      const partyType = debt?.partyType
+      if (partyType !== 'customer' && partyType !== 'supplier') throw new Error('نوع طرف الدين الافتتاحي غير صالح.')
+      addUnique(dependencies, partyType, party?.id, 'طرف الدين')
+      break
+    }
+    default:
+      break
+  }
+
+  return dependencies
+}
+
+export async function getMissingSyncDependencies(
+  storeId: string,
+  event: Pick<SyncOutboxRecord, 'eventType' | 'payload'>,
+): Promise<SyncDependency[]> {
+  const dependencies = getSyncEventDependencies(event)
+  const missing: SyncDependency[] = []
+  for (const dependency of dependencies) {
+    if (!await getSyncEntityMapping(storeId, dependency.entityType, dependency.localId)) {
+      missing.push(dependency)
+    }
+  }
+  return missing
+}
