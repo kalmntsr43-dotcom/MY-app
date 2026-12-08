@@ -26,12 +26,13 @@ declare
   v_mapping public.sync_entity_mappings%rowtype;
 begin
   if v_user_id is null then raise exception 'authentication_required'; end if;
+  if p_store_id is null or not public.is_store_member(p_store_id) then raise exception 'store_access_denied'; end if;
   if p_store_id is null or p_local_return_id is null or p_local_sale_id is null
      or p_event_key is null or length(trim(p_event_key)) < 8
      or length(p_event_key) > 160 then
     raise exception 'invalid_sale_return_sync_request';
   end if;
-  if p_refund_mode not in ('cash','credit') then raise exception 'invalid_sale_return_mode'; end if;
+  if p_refund_mode is null or p_refund_mode not in ('cash','credit') then raise exception 'invalid_sale_return_mode'; end if;
   if (p_refund_mode='credit' and p_local_debt_id is null)
      or (p_refund_mode='cash' and p_local_debt_id is not null) then
     raise exception 'sale_return_debt_identity_mismatch';
@@ -47,6 +48,11 @@ begin
     from public.sync_entity_mappings
     where store_id=p_store_id and entity_type='debt' and local_entity_id=p_local_debt_id;
     if not found then raise exception 'sale_debt_not_synced_before_credit_return'; end if;
+    if not exists (
+      select 1 from public.debts
+      where store_id=p_store_id and id=v_remote_debt_id
+        and party_type='customer' and reference_id=v_remote_sale_id
+    ) then raise exception 'sale_return_debt_does_not_match_sale'; end if;
     v_remote_return_id := public.post_sale_credit_return(
       p_store_id,v_remote_sale_id,p_date_key,'credit',p_lines,p_event_key,p_reason
     );
@@ -101,17 +107,33 @@ declare
   v_mapping public.sync_entity_mappings%rowtype;
 begin
   if v_user_id is null then raise exception 'authentication_required'; end if;
+  if p_store_id is null or not public.is_store_member(p_store_id) then raise exception 'store_access_denied'; end if;
   if p_store_id is null or p_local_return_id is null or p_local_purchase_id is null
      or p_event_key is null or length(trim(p_event_key)) < 8
      or length(p_event_key) > 160 then
     raise exception 'invalid_purchase_return_sync_request';
   end if;
-  if p_settlement_mode not in ('cash','mixed') then raise exception 'invalid_purchase_return_mode'; end if;
+  if p_settlement_mode is null or p_settlement_mode not in ('cash','mixed') then raise exception 'invalid_purchase_return_mode'; end if;
 
   select remote_entity_id into v_remote_purchase_id
   from public.sync_entity_mappings
   where store_id=p_store_id and entity_type='purchase' and local_entity_id=p_local_purchase_id;
   if not found then raise exception 'purchase_not_synced_before_return'; end if;
+
+  if exists (
+    select 1 from public.debts
+    where store_id=p_store_id and party_type='supplier'
+      and reference_id=v_remote_purchase_id
+  ) and p_settlement_mode <> 'mixed' then
+    raise exception 'purchase_return_must_apply_supplier_debt_first';
+  end if;
+  if not exists (
+    select 1 from public.debts
+    where store_id=p_store_id and party_type='supplier'
+      and reference_id=v_remote_purchase_id
+  ) and p_settlement_mode <> 'cash' then
+    raise exception 'purchase_return_has_no_supplier_debt';
+  end if;
 
   v_remote_return_id := public.post_purchase_return(
     p_store_id,v_remote_purchase_id,p_date_key,p_settlement_mode,
