@@ -251,10 +251,10 @@ export async function hydrateEmptyStoreFromSnapshot(snapshot: StoreSnapshot): Pr
     db.stores, db.products, db.customers, db.suppliers, db.sales, db.purchases,
     db.debts, db.payments, db.paymentAllocations, db.cashAccounts, db.cashMovements,
     db.expenses, db.saleReturns, db.purchaseReturns, db.damages, db.stockMovements,
-    db.stockCounts, db.dayCloses, db.suspendedCarts, db.syncEntityMappings, db.syncOutbox,
+    db.stockCounts, db.dayCloses, db.suspendedCarts, db.syncEntityMappings, db.syncOutbox, db.operations, db.audits,
   ]
 
-  await db.transaction('rw', tables, async () => {
+  await db.transaction('rw', ...tables, async () => {
     const existingStore = await db.stores.get(snapshot.storeId)
     if (existingStore) throw new Error('هذا المحل موجود على الجهاز؛ لن نستبدل بياناته أثناء الاستعادة.')
     const pending = await db.syncOutbox.where('storeId').equals(snapshot.storeId).count()
@@ -269,6 +269,18 @@ export async function hydrateEmptyStoreFromSnapshot(snapshot: StoreSnapshot): Pr
       db.debts.where('storeId').equals(snapshot.storeId).count(),
       db.payments.where('storeId').equals(snapshot.storeId).count(),
       db.expenses.where('storeId').equals(snapshot.storeId).count(),
+      db.cashAccounts.where('storeId').equals(snapshot.storeId).count(),
+      db.cashMovements.where('storeId').equals(snapshot.storeId).count(),
+      db.saleReturns.where('storeId').equals(snapshot.storeId).count(),
+      db.purchaseReturns.where('storeId').equals(snapshot.storeId).count(),
+      db.damages.where('storeId').equals(snapshot.storeId).count(),
+      db.stockMovements.where('storeId').equals(snapshot.storeId).count(),
+      db.stockCounts.where('storeId').equals(snapshot.storeId).count(),
+      db.dayCloses.where('storeId').equals(snapshot.storeId).count(),
+      db.suspendedCarts.where('storeId').equals(snapshot.storeId).count(),
+      db.syncEntityMappings.where('storeId').equals(snapshot.storeId).count(),
+      db.operations.where('storeId').equals(snapshot.storeId).count(),
+      db.audits.where('storeId').equals(snapshot.storeId).count(),
     ])
     if (existingRows.some((count) => count > 0)) {
       throw new Error('توجد بيانات محلية لهذا المحل؛ لن نستبدلها بالنسخة السحابية.')
