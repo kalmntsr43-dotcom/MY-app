@@ -244,7 +244,6 @@ export function DebtScreen({ store }: Props) {
             <option value="customer">عميل</option>
             <option value="supplier">مورد</option>
           </select>
-          </select>
           </label>
           <label className="text-xs font-bold text-slate-600 dark:text-slate-300">العميل أو المورد
           <select className="mt-1 min-h-12 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm dark:border-slate-600 dark:bg-[#102a40] dark:text-slate-100" value={partyId} onChange={(event) => setPartyId(event.target.value)}>
