@@ -66,6 +66,77 @@ beforeEach(async () => {
 })
 
 describe('معاملات المرحلة 2A', () => {
+  it('يربط البيع والشراء بطابور المزامنة داخل المعاملة المحلية نفسها', async () => {
+    const { store, product } = await seedStore()
+    const purchaseInput = {
+      storeId: store.id,
+      lines: [{ productId: product.id, quantity: 5, unitCost: 100 }],
+      cashPaid: 0,
+      creditPaid: 0,
+      idempotencyKey: 'outbox-purchase-atomic-001',
+    }
+    const purchase = await createPurchase(purchaseInput)
+    const saleInput = {
+      storeId: store.id,
+      lines: [{ productId: product.id, quantity: 1, unitPrice: 150 }],
+      cashPaid: 150,
+      creditPaid: 0,
+      idempotencyKey: 'outbox-sale-atomic-001',
+    }
+    const sale = await createSale(saleInput)
+
+    const queued = await db.syncOutbox.where('storeId').equals(store.id).sortBy('createdAt')
+    expect(queued).toHaveLength(2)
+    expect(queued.map((event) => event.eventType)).toEqual(['purchase.created', 'sale.created'])
+    expect(queued[0].payload).toMatchObject({
+      schemaVersion: 1,
+      purchase: { id: purchase.id, total: 500 },
+      lines: [{ productId: product.id, quantity: 5, unitCost: 100 }],
+    })
+    expect(queued[1].payload).toMatchObject({
+      schemaVersion: 1,
+      sale: { id: sale.id, total: 150 },
+      lines: [{ productId: product.id, quantity: 1, unitPrice: 150 }],
+    })
+
+    await createSale(saleInput)
+    expect(await db.syncOutbox.where('storeId').equals(store.id).count()).toBe(2)
+  })
+
+  it('يرفض إتمام البيع محلياً إذا تعذر تسجيل حدثه في طابور المزامنة', async () => {
+    const { store, product } = await seedStore()
+    await createPurchase({
+      storeId: store.id,
+      lines: [{ productId: product.id, quantity: 2, unitCost: 100 }],
+      cashPaid: 0,
+      creditPaid: 0,
+      idempotencyKey: 'outbox-rollback-purchase',
+    })
+    await db.syncOutbox.add({
+      id: 'existing-outbox-event',
+      storeId: store.id,
+      eventType: 'purchase.created',
+      idempotencyKey: 'outbox-rollback-sale',
+      payload: { schemaVersion: 1 },
+      status: 'pending',
+      attempts: 0,
+      nextAttemptAt: now,
+      createdAt: now,
+      updatedAt: now,
+    })
+
+    await expect(createSale({
+      storeId: store.id,
+      lines: [{ productId: product.id, quantity: 1, unitPrice: 150 }],
+      cashPaid: 150,
+      creditPaid: 0,
+      idempotencyKey: 'outbox-rollback-sale',
+    })).rejects.toThrow('مفتاح المزامنة مستخدم لعملية مختلفة.')
+
+    expect(await db.sales.count()).toBe(0)
+    expect((await db.products.get(product.id))?.quantity).toBe(2)
+    expect((await db.cashAccounts.where('storeId').equals(store.id).first())?.balance ?? 0).toBe(0)
+  })
   it('يرفض إعادة استخدام مفتاح الرصيد الافتتاحي بمبلغ مختلف', async () => {
     const { store } = await seedStore()
     const original = await openCash({
