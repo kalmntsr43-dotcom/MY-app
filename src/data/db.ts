@@ -11,6 +11,7 @@ import type {
   DamageRecord,
   OperationLog,
   Product,
+  ProductVariant,
   Purchase,
   Sale,
   Store,
@@ -101,6 +102,7 @@ export interface SyncOutboxRecord {
 export class ShopDatabase extends Dexie {
   stores!: EntityTable<Store, 'id'>
   products!: EntityTable<Product, 'id'>
+  productVariants!: EntityTable<ProductVariant, 'id'>
   customers!: EntityTable<Customer, 'id'>
   suppliers!: EntityTable<Supplier, 'id'>
   sales!: EntityTable<Sale, 'id'>
@@ -160,6 +162,9 @@ export class ShopDatabase extends Dexie {
     })
     this.version(6).stores({
       syncCursors: 'storeId, revision, updatedAt',
+    })
+    this.version(7).stores({
+      productVariants: 'id, storeId, productId, sku, barcode, archived, [storeId+productId]',
     })
   }
 }
