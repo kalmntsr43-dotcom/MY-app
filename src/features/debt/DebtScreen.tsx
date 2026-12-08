@@ -3,6 +3,7 @@ import { db } from '../../data/db'
 import { createPayment } from '../../domain/operations'
 import { formatMoney, parseIntegerAmount } from '../../domain/money'
 import type { Customer, Debt, Store, Supplier } from '../../domain/types'
+import { normalizeYemenPhone } from '../../domain/phone'
 
 function escapeHtml(value: string): string {
   const replacements: Record<string, string> = {
@@ -126,14 +127,31 @@ export function DebtScreen({ store }: Props) {
     win.document.close()
   }
 
-  function openWhatsApp() {
+  function getReminderDetails() {
     if (partyType !== 'customer' || !selectedParty || !('phone' in selectedParty) || !selectedParty.phone) {
-      setError('لا يوجد رقم هاتف مسجل للعميل')
-      return
+      setError('أضف رقم هاتف العميل أولاً.')
+      return null
     }
-    const phone = selectedParty.phone.replace(/[^\d]/g, '')
-    const message = encodeURIComponent(`السلام عليكم ${selectedParty.name}، رصيدك الحالي لدى ${store.name}: ${formatMoney(selectedParty.balance)}.`)
-    window.open(`https://wa.me/${phone.startsWith('0') ? `967${phone.slice(1)}` : phone}?text=${message}`, '_blank', 'noopener,noreferrer')
+    const phone = normalizeYemenPhone(selectedParty.phone)
+    if (!phone) {
+      setError('رقم الهاتف غير مكتمل أو غير صالح. راجعه في بيانات العميل.')
+      return null
+    }
+    const message = `السلام عليكم ${selectedParty.name}، نذكّرك بأن الرصيد المستحق لدى ${store.name} هو ${formatMoney(selectedParty.balance)}. إذا كنت قد سددت مؤخراً فتجاهل هذه الرسالة، وشكراً لك.`
+    setError('')
+    return { phone, message }
+  }
+
+  function openWhatsApp() {
+    const details = getReminderDetails()
+    if (!details) return
+    window.open(`https://wa.me/${details.phone}?text=${encodeURIComponent(details.message)}`, '_blank', 'noopener,noreferrer')
+  }
+
+  function openSms() {
+    const details = getReminderDetails()
+    if (!details) return
+    window.location.href = `sms:${details.phone}?body=${encodeURIComponent(details.message)}`
   }
 
   return (
@@ -192,7 +210,10 @@ export function DebtScreen({ store }: Props) {
           <div className="mt-5 flex flex-wrap gap-2">
             <button type="button" className="min-h-11 rounded-xl border px-4" onClick={printStatement}>طباعة كشف الحساب</button>
             {partyType === 'customer' && 'phone' in selectedParty && (
-              <button type="button" className="min-h-11 rounded-xl border border-green-400 px-4 text-green-800" onClick={openWhatsApp}>فتح تذكير واتساب</button>
+              <>
+                <button type="button" className="min-h-11 rounded-xl border border-green-400 px-4 text-green-800" onClick={openWhatsApp}>تجهيز رسالة واتساب</button>
+                <button type="button" className="min-h-11 rounded-xl border border-slate-300 px-4 text-slate-700" onClick={openSms}>تجهيز رسالة SMS</button>
+              </>
             )}
           </div>
         )}
