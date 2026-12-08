@@ -224,7 +224,7 @@ export function PurchasesScreen({ store }: Props) {
   }
 
   return (
-    <main className="mx-auto w-full max-w-6xl px-3 py-5 sm:px-5 md:px-8">
+    <main className="page-purchases mx-auto w-full max-w-6xl px-3 py-5 sm:px-5 md:px-8">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <p className="text-xs font-bold text-emerald-700">المخزون يبدأ من فاتورة شراء صحيحة</p>
