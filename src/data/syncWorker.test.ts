@@ -352,7 +352,8 @@ describe('ordered sync worker', () => {
 
   it('lets the owner accept the server version of a conflicted product', async () => {
     const productId = '52000000-0000-4000-8000-000000000001'
-    await saveSyncEntityMapping({ storeId: STORE_ID, entityType: 'product', localId: productId, remoteId: productId })
+    const remoteProductId = '52000000-0000-4000-8000-000000000099'
+    await saveSyncEntityMapping({ storeId: STORE_ID, entityType: 'product', localId: productId, remoteId: remoteProductId })
     await db.products.add({
       id: productId, storeId: STORE_ID, name: 'تعديل محلي', quantity: 5,
       unit: 'piece', unitsPerCarton: 1, stockValue: 500, lastKnownCost: 100,
@@ -363,7 +364,7 @@ describe('ordered sync worker', () => {
       eq: vi.fn(),
       single: vi.fn().mockResolvedValue({
         data: {
-          id: productId, store_id: STORE_ID, name: 'نسخة الجهاز الآخر',
+          id: remoteProductId, store_id: STORE_ID, name: 'نسخة الجهاز الآخر',
           quantity: 7, unit: 'piece', units_per_carton: 1, stock_value: 700,
           last_known_cost: 100, retail_price: 160, wholesale_price: 130,
           reorder_level: 0, archived: false,
@@ -393,6 +394,7 @@ describe('ordered sync worker', () => {
 
     expect(await getProductSyncConflict(STORE_ID)).toMatchObject({ id: event.id, status: 'conflict' })
     await resolveProductSyncConflict(STORE_ID, event.id, 'keep_remote')
+    expect(query.eq).toHaveBeenCalledWith('id', remoteProductId)
     expect(await getProductSyncConflict(STORE_ID)).toBeUndefined()
     expect(await db.syncOutbox.get(event.id)).toBeUndefined()
     expect(await db.products.get(productId)).toMatchObject({
