@@ -614,9 +614,9 @@ describe('ordered sync worker', () => {
     mockRpc()
     await enqueueSyncEvent({
       storeId: STORE_ID,
-      eventType: 'expense.created',
-      idempotencyKey: 'expense-not-yet-supported-001',
-      payload: { schemaVersion: 1, expense: { id: 'expense-1' } },
+      eventType: 'sale_return.created',
+      idempotencyKey: 'sale-return-not-yet-supported-001',
+      payload: { schemaVersion: 1, saleReturn: { id: 'return-1' } },
     })
     await enqueueSyncEvent({
       storeId: STORE_ID,
