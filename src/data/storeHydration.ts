@@ -1,0 +1,314 @@
+import { db, type SyncEntityType } from './db'
+import type {
+  CashAccount, CashMovement, Customer, DamageRecord, DayClose, Debt, Expense,
+  Payment, PaymentAllocation, Product, Purchase, PurchaseReturn, Sale, SaleReturn,
+  StockCount, StockMovement, Store, Supplier, SuspendedCart,
+} from '../domain/types'
+import type { SnapshotRow, StoreSnapshot } from './storeSnapshot'
+
+type Row = Record<string, unknown>
+
+export interface HydrationSummary {
+  storeId: string
+  counts: Record<string, number>
+}
+
+function record(value: unknown, label: string): Row {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    throw new Error(`بيانات ${label} في النسخة السحابية غير صالحة.`)
+  }
+  return value as Row
+}
+
+function text(value: unknown, label: string): string {
+  if (typeof value !== 'string' || !value.trim()) throw new Error(`بيانات ${label} مفقودة.`)
+  return value
+}
+
+function number(value: unknown, label: string): number {
+  const result = typeof value === 'number' ? value : Number(value)
+  if (!Number.isSafeInteger(result)) throw new Error(`قيمة ${label} غير صالحة.`)
+  return result
+}
+
+function camelKey(key: string): string {
+  return key.replace(/_([a-z])/g, (_, letter: string) => letter.toUpperCase())
+}
+
+function camelize(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(camelize)
+  if (!value || typeof value !== 'object') return value
+  return Object.fromEntries(Object.entries(value).map(([key, item]) => [camelKey(key), camelize(item)]))
+}
+
+function base(row: Row, storeId: string): Row {
+  const createdAt = text(row.createdAt, 'تاريخ إنشاء السجل')
+  return {
+    ...row,
+    id: text(row.id, 'معرّف السجل'),
+    storeId,
+    createdAt,
+    updatedAt: typeof row.updatedAt === 'string' ? row.updatedAt : createdAt,
+  }
+}
+
+function mapSaleLine(raw: Row): Sale['lines'][number] {
+  return {
+    lineId: text(raw.id, 'معرّف سطر البيع'),
+    productId: text(raw.productId, 'منتج سطر البيع'),
+    quantity: number(raw.quantity, 'كمية سطر البيع'),
+    enteredQuantity: number(raw.enteredQuantity, 'الكمية المدخلة للبيع'),
+    enteredUnit: text(raw.enteredUnit, 'وحدة البيع') as Sale['lines'][number]['enteredUnit'],
+    conversionFactorSnapshot: raw.conversionFactorSnapshot == null ? undefined : number(raw.conversionFactorSnapshot, 'معامل التحويل'),
+    unitPrice: number(raw.unitPrice, 'سعر البيع'),
+    lineTotal: number(raw.lineTotal, 'إجمالي سطر البيع'),
+    cost: number(raw.cost, 'تكلفة السطر'),
+    costKnown: raw.costKnown === true,
+  }
+}
+
+function mapPurchaseLine(raw: Row): Purchase['lines'][number] {
+  return {
+    lineId: text(raw.id, 'معرّف سطر الشراء'),
+    productId: text(raw.productId, 'منتج سطر الشراء'),
+    quantity: number(raw.quantity, 'كمية سطر الشراء'),
+    enteredQuantity: number(raw.enteredQuantity, 'الكمية المدخلة للشراء'),
+    enteredUnit: text(raw.enteredUnit, 'وحدة الشراء') as Purchase['lines'][number]['enteredUnit'],
+    conversionFactorSnapshot: raw.conversionFactorSnapshot == null ? undefined : number(raw.conversionFactorSnapshot, 'معامل التحويل'),
+    unitCost: number(raw.unitCost, 'تكلفة الشراء'),
+    lineTotal: number(raw.lineTotal, 'إجمالي سطر الشراء'),
+  }
+}
+
+function mapReturnLines(rows: Row[], type: 'sale' | 'purchase') {
+  return rows.map((row) => type === 'sale'
+    ? ({
+        saleLineId: text(row.saleLineId, 'سطر فاتورة البيع'),
+        productId: text(row.productId, 'منتج المرتجع'),
+        quantity: number(row.quantity, 'كمية المرتجع'),
+        amount: number(row.amount, 'قيمة المرتجع'),
+        cost: number(row.cost, 'تكلفة المرتجع'),
+      })
+    : ({
+        purchaseLineId: text(row.purchaseLineId, 'سطر فاتورة الشراء'),
+        productId: text(row.productId, 'منتج المرتجع'),
+        quantity: number(row.quantity, 'كمية المرتجع'),
+        amount: number(row.amount, 'قيمة المرتجع'),
+      }))
+}
+
+function assertStoreRow(row: SnapshotRow, storeId: string): Row {
+  const data = record(camelize(row.row_data), row.entity_type)
+  if (row.entity_id !== data.id) throw new Error('معرّف صف النسخة السحابية لا يطابق محتواه.')
+  if (row.entity_type === 'store') {
+    if (data.id !== storeId) throw new Error('النسخة السحابية تخص محلاً آخر.')
+  } else if (data.storeId !== storeId) {
+    throw new Error('تحتوي النسخة السحابية على سجل من محل آخر؛ أوقفنا الاستعادة.')
+  }
+  return data
+}
+
+export async function hydrateEmptyStoreFromSnapshot(snapshot: StoreSnapshot): Promise<HydrationSummary> {
+  if (!snapshot.storeId || snapshot.rows.length !== snapshot.totalRows) {
+    throw new Error('النسخة السحابية غير مكتملة ولا يمكن استعادتها.')
+  }
+
+  const grouped = new Map<string, Row[]>()
+  let storeRow: Row | undefined
+  for (const snapshotRow of snapshot.rows) {
+    const row = assertStoreRow(snapshotRow, snapshot.storeId)
+    if (snapshotRow.entity_type === 'store') {
+      if (storeRow) throw new Error('النسخة السحابية تحتوي على تعريف محل مكرر.')
+      storeRow = row
+      continue
+    }
+    const group = grouped.get(snapshotRow.entity_type) ?? []
+    group.push(row)
+    grouped.set(snapshotRow.entity_type, group)
+  }
+  if (!storeRow) throw new Error('النسخة السحابية لا تحتوي على تعريف المحل.')
+
+  const get = (type: string) => grouped.get(type) ?? []
+  const products = get('product').map((row) => base(row, snapshot.storeId) as unknown as Product)
+  const customers = get('customer').map((row) => base(row, snapshot.storeId) as unknown as Customer)
+  const suppliers = get('supplier').map((row) => base(row, snapshot.storeId) as unknown as Supplier)
+  const productIds = new Set(products.map((item) => item.id))
+  const customerIds = new Set(customers.map((item) => item.id))
+  const supplierIds = new Set(suppliers.map((item) => item.id))
+
+  const saleLineRows = get('saleLine')
+  const purchaseLineRows = get('purchaseLine')
+  const sales = get('sale').map((row) => ({
+    ...base(row, snapshot.storeId),
+    lines: saleLineRows.filter((line) => line.saleId === row.id).map(mapSaleLine),
+  }) as unknown as Sale)
+  const purchases = get('purchase').map((row) => ({
+    ...base(row, snapshot.storeId),
+    lines: purchaseLineRows.filter((line) => line.purchaseId === row.id).map(mapPurchaseLine),
+  }) as unknown as Purchase)
+
+  const debts = get('debt').map((row) => ({
+    ...base(row, snapshot.storeId),
+    partyId: row.partyType === 'customer' ? row.customerId : row.supplierId,
+  }) as unknown as Debt)
+  const payments = get('payment').map((row) => ({
+    ...base(row, snapshot.storeId),
+    partyId: row.partyType === 'customer' ? row.customerId : row.supplierId,
+  }) as unknown as Payment)
+  const paymentAllocations = get('paymentAllocation').map((row) => base(row, snapshot.storeId) as unknown as PaymentAllocation)
+  const cashAccounts = get('cashAccount').map((row) => base(row, snapshot.storeId) as unknown as CashAccount)
+  const cashMovements = get('cashMovement').map((row) => ({
+    ...base(row, snapshot.storeId), type: row.movementType,
+  }) as unknown as CashMovement)
+  const expenses = get('expense').map((row) => base(row, snapshot.storeId) as unknown as Expense)
+  const stockMovements = get('stockMovement').map((row) => ({
+    ...base(row, snapshot.storeId), type: row.movementType,
+  }) as unknown as StockMovement)
+  const stockCounts = get('stockCount').map((row) => base(row, snapshot.storeId) as unknown as StockCount)
+  const damages = get('damage').map((row) => base(row, snapshot.storeId) as unknown as DamageRecord)
+  const saleReturns = get('saleReturn').map((row) => ({
+    ...base(row, snapshot.storeId),
+    lines: mapReturnLines(get('saleReturnLine').filter((line) => line.saleReturnId === row.id), 'sale'),
+  }) as unknown as SaleReturn)
+  const purchaseReturns = get('purchaseReturn').map((row) => ({
+    ...base(row, snapshot.storeId),
+    lines: mapReturnLines(get('purchaseReturnLine').filter((line) => line.purchaseReturnId === row.id), 'purchase'),
+  }) as unknown as PurchaseReturn)
+  const dayCloses = get('dayClose').map((row) => base(row, snapshot.storeId) as unknown as DayClose)
+  const suspendedCarts = get('suspendedCart').map((row) => base(row, snapshot.storeId) as unknown as SuspendedCart)
+
+  const store: Store = {
+    id: snapshot.storeId,
+    storeId: snapshot.storeId,
+    name: text(storeRow.name, 'اسم المحل'),
+    activity: text(storeRow.activity, 'نوع النشاط') as Store['activity'],
+    role: text(storeRow.role, 'صلاحية العضوية') as Store['role'],
+    ownerUserId: typeof storeRow.ownerUserId === 'string' ? storeRow.ownerUserId : undefined,
+    preventNegativeStock: storeRow.preventNegativeStock === true,
+    onboardingCompleted: storeRow.onboardingCompleted === true,
+    createdAt: text(storeRow.createdAt, 'تاريخ إنشاء المحل'),
+    updatedAt: text(storeRow.updatedAt, 'تاريخ تحديث المحل'),
+  }
+
+  const saleIds = new Set(sales.map((item) => item.id))
+  const purchaseIds = new Set(purchases.map((item) => item.id))
+  const debtIds = new Set(debts.map((item) => item.id))
+  const paymentIds = new Set(payments.map((item) => item.id))
+  const saleLineIds = new Set(saleLineRows.map((item) => String(item.id)))
+  const purchaseLineIds = new Set(purchaseLineRows.map((item) => String(item.id)))
+  const requireReference = (condition: boolean, label: string) => {
+    if (!condition) throw new Error(`تحتوي النسخة السحابية على مرجع مفقود: ${label}.`)
+  }
+
+  for (const item of products) requireReference(item.storeId === snapshot.storeId, 'المحل والمنتج')
+  for (const item of sales) {
+    if (item.customerId) requireReference(customerIds.has(item.customerId), 'عميل فاتورة البيع')
+    for (const line of item.lines) requireReference(productIds.has(line.productId), 'منتج فاتورة البيع')
+  }
+  for (const item of purchases) {
+    if (item.supplierId) requireReference(supplierIds.has(item.supplierId), 'مورد فاتورة الشراء')
+    for (const line of item.lines) requireReference(productIds.has(line.productId), 'منتج فاتورة الشراء')
+  }
+  for (const item of debts) requireReference(
+    item.partyType === 'customer' ? customerIds.has(item.partyId) : supplierIds.has(item.partyId),
+    'طرف الدين',
+  )
+  for (const item of payments) requireReference(
+    item.partyType === 'customer' ? customerIds.has(item.partyId) : supplierIds.has(item.partyId),
+    'طرف الدفعة',
+  )
+  for (const item of paymentAllocations) requireReference(paymentIds.has(item.paymentId) && debtIds.has(item.debtId), 'توزيع الدفعة')
+  for (const item of stockMovements) requireReference(productIds.has(item.productId), 'منتج حركة المخزون')
+  for (const item of stockCounts) requireReference(productIds.has(item.productId), 'منتج الجرد')
+  for (const item of damages) requireReference(productIds.has(item.productId), 'منتج التلف')
+  for (const item of saleReturns) {
+    requireReference(saleIds.has(item.saleId), 'فاتورة المرتجع')
+    for (const line of item.lines) requireReference(productIds.has(line.productId) && saleLineIds.has(String(line.saleLineId)), 'سطر مرتجع البيع')
+  }
+  for (const item of purchaseReturns) {
+    requireReference(purchaseIds.has(item.purchaseId), 'فاتورة مرتجع الشراء')
+    for (const line of item.lines) requireReference(productIds.has(line.productId) && purchaseLineIds.has(String(line.purchaseLineId)), 'سطر مرتجع الشراء')
+  }
+  for (const cart of suspendedCarts) {
+    if (cart.customerId) requireReference(customerIds.has(cart.customerId), 'عميل السلة المعلقة')
+    for (const line of cart.lines) requireReference(productIds.has(line.productId), 'منتج السلة المعلقة')
+  }
+
+  const mappingRows = get('syncEntityMapping').map((row) => {
+    const remoteId = text(row.remoteEntityId, 'المعرّف السحابي')
+    return {
+      id: crypto.randomUUID(),
+      storeId: snapshot.storeId,
+      entityType: text(row.entityType, 'نوع ربط المعرّف') as SyncEntityType,
+      localId: remoteId,
+      remoteId,
+      createdAt: text(row.createdAt, 'تاريخ إنشاء ربط المعرّف'),
+      updatedAt: typeof row.updatedAt === 'string' ? row.updatedAt : text(row.createdAt, 'تاريخ ربط المعرّف'),
+    }
+  })
+
+  const tables = [
+    db.stores, db.products, db.customers, db.suppliers, db.sales, db.purchases,
+    db.debts, db.payments, db.paymentAllocations, db.cashAccounts, db.cashMovements,
+    db.expenses, db.saleReturns, db.purchaseReturns, db.damages, db.stockMovements,
+    db.stockCounts, db.dayCloses, db.suspendedCarts, db.syncEntityMappings, db.syncOutbox,
+  ]
+
+  await db.transaction('rw', tables, async () => {
+    const existingStore = await db.stores.get(snapshot.storeId)
+    if (existingStore) throw new Error('هذا المحل موجود على الجهاز؛ لن نستبدل بياناته أثناء الاستعادة.')
+    const pending = await db.syncOutbox.where('storeId').equals(snapshot.storeId).count()
+    if (pending > 0) throw new Error('توجد عمليات محلية تنتظر المزامنة؛ لن نمسحها أو نستبدلها.')
+
+    const existingRows = await Promise.all([
+      db.products.where('storeId').equals(snapshot.storeId).count(),
+      db.customers.where('storeId').equals(snapshot.storeId).count(),
+      db.suppliers.where('storeId').equals(snapshot.storeId).count(),
+      db.sales.where('storeId').equals(snapshot.storeId).count(),
+      db.purchases.where('storeId').equals(snapshot.storeId).count(),
+      db.debts.where('storeId').equals(snapshot.storeId).count(),
+      db.payments.where('storeId').equals(snapshot.storeId).count(),
+      db.expenses.where('storeId').equals(snapshot.storeId).count(),
+    ])
+    if (existingRows.some((count) => count > 0)) {
+      throw new Error('توجد بيانات محلية لهذا المحل؛ لن نستبدلها بالنسخة السحابية.')
+    }
+
+    await db.stores.add(store)
+    if (products.length) await db.products.bulkAdd(products)
+    if (customers.length) await db.customers.bulkAdd(customers)
+    if (suppliers.length) await db.suppliers.bulkAdd(suppliers)
+    if (sales.length) await db.sales.bulkAdd(sales)
+    if (purchases.length) await db.purchases.bulkAdd(purchases)
+    if (debts.length) await db.debts.bulkAdd(debts)
+    if (payments.length) await db.payments.bulkAdd(payments)
+    if (paymentAllocations.length) await db.paymentAllocations.bulkAdd(paymentAllocations)
+    if (cashAccounts.length) await db.cashAccounts.bulkAdd(cashAccounts)
+    if (cashMovements.length) await db.cashMovements.bulkAdd(cashMovements)
+    if (expenses.length) await db.expenses.bulkAdd(expenses)
+    if (saleReturns.length) await db.saleReturns.bulkAdd(saleReturns)
+    if (purchaseReturns.length) await db.purchaseReturns.bulkAdd(purchaseReturns)
+    if (damages.length) await db.damages.bulkAdd(damages)
+    if (stockMovements.length) await db.stockMovements.bulkAdd(stockMovements)
+    if (stockCounts.length) await db.stockCounts.bulkAdd(stockCounts)
+    if (dayCloses.length) await db.dayCloses.bulkAdd(dayCloses)
+    if (suspendedCarts.length) await db.suspendedCarts.bulkAdd(suspendedCarts)
+    if (mappingRows.length) await db.syncEntityMappings.bulkAdd(mappingRows)
+  })
+
+  return {
+    storeId: snapshot.storeId,
+    counts: {
+      products: products.length,
+      customers: customers.length,
+      suppliers: suppliers.length,
+      sales: sales.length,
+      purchases: purchases.length,
+      debts: debts.length,
+      payments: payments.length,
+      expenses: expenses.length,
+      stockMovements: stockMovements.length,
+      syncMappings: mappingRows.length,
+    },
+  }
+}
