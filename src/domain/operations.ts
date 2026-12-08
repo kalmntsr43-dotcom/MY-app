@@ -379,12 +379,18 @@ export async function createSale(input: SaleInput): Promise<Sale> {
       await db.customers.put(customer)
     }
 
-    await db.operations.put({ ...base(input.storeId), dateKey, operation: 'sale', idempotencyKey: input.idempotencyKey, referenceId: sale.id })
+    const saleOperation: OperationLog = { ...base(input.storeId), dateKey, operation: 'sale', idempotencyKey: input.idempotencyKey, referenceId: sale.id }
+    await db.operations.put(saleOperation)
+    const saleProducts = await db.products.bulkGet([...new Set(saleLines.map((line) => line.productId))])
+    const saleDebts = await db.debts.where('storeId').equals(input.storeId).filter((debt) => debt.referenceId === sale.id).toArray()
+    const saleCashMovements = await db.cashMovements.where('referenceId').equals(sale.id).toArray()
+    const saleStockMovements = await db.stockMovements.where('referenceId').equals(sale.id).toArray()
+    const saleCustomer = input.customerId ? await db.customers.get(input.customerId) : undefined
     await enqueueSyncEvent({
       storeId: input.storeId,
       eventType: 'sale.created',
       idempotencyKey: input.idempotencyKey,
-      payload: { schemaVersion: 1, sale, lines: saleLines },
+      payload: { schemaVersion: 1, sale, lines: saleLines, products: saleProducts.filter(Boolean), customer: saleCustomer, debts: saleDebts, cashMovements: saleCashMovements, stockMovements: saleStockMovements, operation: saleOperation },
     })
     return sale
   })
@@ -501,12 +507,18 @@ export async function createPurchase(input: PurchaseInput): Promise<Purchase> {
       await db.suppliers.put(supplier)
     }
 
-    await db.operations.put({ ...base(input.storeId), dateKey, operation: 'purchase', idempotencyKey: input.idempotencyKey, referenceId: purchase.id })
+    const purchaseOperation: OperationLog = { ...base(input.storeId), dateKey, operation: 'purchase', idempotencyKey: input.idempotencyKey, referenceId: purchase.id }
+    await db.operations.put(purchaseOperation)
+    const purchaseProducts = await db.products.bulkGet([...new Set(persistedLines.map((line) => line.productId))])
+    const purchaseDebts = await db.debts.where('storeId').equals(input.storeId).filter((debt) => debt.referenceId === purchase.id).toArray()
+    const purchaseCashMovements = await db.cashMovements.where('referenceId').equals(purchase.id).toArray()
+    const purchaseStockMovements = await db.stockMovements.where('referenceId').equals(purchase.id).toArray()
+    const purchaseSupplier = input.supplierId ? await db.suppliers.get(input.supplierId) : undefined
     await enqueueSyncEvent({
       storeId: input.storeId,
       eventType: 'purchase.created',
       idempotencyKey: input.idempotencyKey,
-      payload: { schemaVersion: 1, purchase, lines: persistedLines },
+      payload: { schemaVersion: 1, purchase, lines: persistedLines, products: purchaseProducts.filter(Boolean), supplier: purchaseSupplier, debts: purchaseDebts, cashMovements: purchaseCashMovements, stockMovements: purchaseStockMovements, operation: purchaseOperation },
     })
     return purchase
   })
@@ -767,7 +779,9 @@ export async function createPayment(input: PaymentInput): Promise<Payment> {
     const allocations = await db.paymentAllocations.where('paymentId').equals(payment.id).toArray()
     const relatedDebts = await db.debts.where('storeId').equals(input.storeId).filter((debt) => allocations.some((allocation) => allocation.debtId === debt.id)).toArray()
     const cashMovements = await db.cashMovements.where('referenceId').equals(payment.id).toArray()
-    await enqueueSyncEvent({ storeId: input.storeId, eventType: 'payment.created', idempotencyKey: input.idempotencyKey, payload: { schemaVersion: 1, payment, allocations, debts: relatedDebts, cashMovements, operation: operationLog } })
+    const party = input.partyType === 'customer' ? await db.customers.get(input.partyId) : await db.suppliers.get(input.partyId)
+    const cashAccount = await db.cashAccounts.where('storeId').equals(input.storeId).first()
+    await enqueueSyncEvent({ storeId: input.storeId, eventType: 'payment.created', idempotencyKey: input.idempotencyKey, payload: { schemaVersion: 1, payment, party, allocations, debts: relatedDebts, cashMovements, cashAccount, operation: operationLog } })
     return payment
   })
 }
