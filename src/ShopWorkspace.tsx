@@ -70,7 +70,7 @@ function WorkspaceError({ message, retry }: { message: string; retry: () => void
       <div className="w-full max-w-md rounded-3xl border border-red-100 bg-white p-6 text-center shadow-sm">
         <h1 className="text-lg font-extrabold text-red-800">تعذّر فتح بيانات المحل</h1>
         <p className="mt-3 text-sm leading-7 text-slate-600">{message}</p>
-        <button type="button" onClick={retry} className="mt-5 min-h-12 rounded-xl bg-[#12334d] px-6 font-bold text-white">إعادة المحاولة</button>
+        <button type="button" onClick={retry} className="mt-5 min-h-12 rounded-xl bg-[#0f2a47] px-6 font-bold text-white">إعادة المحاولة</button>
       </div>
     </div>
   )
@@ -176,7 +176,7 @@ export default function ShopWorkspace() {
     return (
       <div dir="rtl" className="min-h-screen bg-[#f3f6f9]">
         <div className="mx-auto max-w-3xl px-4 pt-8 text-center">
-          <div className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-4 py-2 text-sm font-bold text-[#12334d] shadow-sm">
+          <div className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-4 py-2 text-sm font-bold text-[#0f2a47] shadow-sm">
             <Store size={17} /> دفتر المحل الذكي
           </div>
           <h1 className="mt-5 text-2xl font-black text-slate-900">لنجهّز محلك بطريقة صحيحة</h1>
@@ -200,17 +200,17 @@ export default function ShopWorkspace() {
       <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 shadow-sm backdrop-blur">
         <div className="mx-auto flex min-h-[68px] max-w-[1600px] items-center justify-between gap-3 px-3 sm:px-5 lg:px-7">
           <div className="flex min-w-0 items-center gap-3">
-            <NavLink to="/" aria-label="العودة إلى الرئيسية" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#12334d] text-white shadow-sm">
+            <NavLink to="/" aria-label="العودة إلى الرئيسية" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#0f2a47] text-white shadow-sm">
               <Store size={21} />
             </NavLink>
             <div className="min-w-0">
-              <p className="truncate text-sm font-black text-[#12334d] sm:text-base">دفتر المحل الذكي</p>
+              <p className="truncate text-sm font-black text-[#0f2a47] sm:text-base">دفتر المحل الذكي</p>
               <p className="truncate text-xs text-slate-500">{store.name} <span className="mx-1 text-slate-300">/</span> {activeNavigation.label}</p>
             </div>
           </div>
           <div className="hidden items-center gap-2 rounded-full bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-500 sm:flex">
-            <span className="h-2 w-2 rounded-full bg-emerald-500" />
-            مساحة عمل المحل
+            <span className="h-2 w-2 rounded-full bg-slate-400" />
+            إدارة المحل
           </div>
           <div className="flex shrink-0 items-center gap-2">
             <NavLink to="/settings" aria-label="إعدادات المحل" className="flex min-h-10 items-center gap-2 rounded-xl border border-slate-200 px-3 text-xs font-bold text-slate-700 transition hover:bg-slate-50">
@@ -227,7 +227,7 @@ export default function ShopWorkspace() {
         <aside className="sticky top-[68px] hidden h-[calc(100vh-68px)] w-[258px] shrink-0 flex-col overflow-y-auto border-l border-slate-200 bg-white px-3 py-4 lg:flex">
           <div className="mb-4 rounded-2xl bg-[#f3f6f9] p-3">
             <p className="text-[11px] font-bold text-slate-500">المحل الحالي</p>
-            <p className="mt-1 truncate text-sm font-black text-[#12334d]">{store.name}</p>
+            <p className="mt-1 truncate text-sm font-black text-[#0f2a47]">{store.name}</p>
           </div>
           <nav aria-label="القائمة الرئيسية" className="space-y-5">
             {navigationGroups.map((group) => (
@@ -237,7 +237,7 @@ export default function ShopWorkspace() {
                   {group.items.map((item) => {
                     const Icon = item.icon
                     return (
-                      <NavLink key={item.to} to={item.to} end={item.to === '/'} className={({ isActive }) => `flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-bold transition ${isActive ? 'bg-[#12334d] text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100 hover:text-[#12334d]'}`}>
+                      <NavLink key={item.to} to={item.to} end={item.to === '/'} className={({ isActive }) => `flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-bold transition ${isActive ? 'bg-[#0f2a47] text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100 hover:text-[#0f2a47]'}`}>
                         <Icon size={18} strokeWidth={2.1} />
                         <span>{item.label}</span>
                         {'primary' in item && item.primary && <span className="mr-auto rounded-full bg-[#e8590c] px-2 py-0.5 text-[10px] font-extrabold text-white">ابدأ</span>}
@@ -249,7 +249,7 @@ export default function ShopWorkspace() {
             ))}
           </nav>
           <div className="mt-auto rounded-2xl border border-slate-100 bg-slate-50 p-3">
-            <p className="text-xs font-bold text-[#12334d]">العملة المعتمدة</p>
+            <p className="text-xs font-bold text-[#0f2a47]">العملة المعتمدة</p>
             <p className="mt-1 text-xs text-slate-500">الريال اليمني · ر.ي</p>
           </div>
         </aside>
@@ -281,13 +281,13 @@ export default function ShopWorkspace() {
           {allNavigation.filter((item) => mobilePrimary.includes(item.to)).map((item) => {
             const Icon = item.icon
             return (
-              <NavLink key={item.to} to={item.to} end={item.to === '/'} className={({ isActive }) => `flex min-h-14 flex-col items-center justify-center gap-1 rounded-xl text-[10px] font-extrabold transition ${isActive ? 'bg-[#12334d] text-white' : 'text-slate-500 hover:bg-slate-50'}`}>
+              <NavLink key={item.to} to={item.to} end={item.to === '/'} className={({ isActive }) => `flex min-h-14 flex-col items-center justify-center gap-1 rounded-xl text-[10px] font-extrabold transition ${isActive ? 'bg-[#0f2a47] text-white' : 'text-slate-500 hover:bg-slate-50'}`}>
                 <Icon size={19} strokeWidth={2.2} />
                 {item.mobile}
               </NavLink>
             )
           })}
-          <button ref={moreTriggerRef} type="button" onClick={() => setMoreOpen((value) => !value)} aria-haspopup="dialog" aria-expanded={moreOpen} aria-controls="mobile-more-menu" className={`flex min-h-14 flex-col items-center justify-center gap-1 rounded-xl text-[10px] font-extrabold transition ${moreOpen || hasMoreActive ? 'bg-[#12334d] text-white' : 'text-slate-500 hover:bg-slate-50'}`}>
+          <button ref={moreTriggerRef} type="button" onClick={() => setMoreOpen((value) => !value)} aria-haspopup="dialog" aria-expanded={moreOpen} aria-controls="mobile-more-menu" className={`flex min-h-14 flex-col items-center justify-center gap-1 rounded-xl text-[10px] font-extrabold transition ${moreOpen || hasMoreActive ? 'bg-[#0f2a47] text-white' : 'text-slate-500 hover:bg-slate-50'}`}>
             {moreOpen ? <X size={19} /> : <Menu size={19} />}
             المزيد
           </button>
@@ -308,7 +308,7 @@ export default function ShopWorkspace() {
               {allNavigation.filter((item) => !mobilePrimary.includes(item.to)).map((item) => {
                 const Icon = item.icon
                 return (
-                  <NavLink key={item.to} to={item.to} className={({ isActive }) => `flex min-h-14 items-center gap-2 rounded-xl border px-3 text-sm font-bold transition ${isActive ? 'border-[#12334d] bg-[#12334d] text-white' : 'border-slate-200 text-slate-700 hover:bg-slate-50'}`}>
+                  <NavLink key={item.to} to={item.to} className={({ isActive }) => `flex min-h-14 items-center gap-2 rounded-xl border px-3 text-sm font-bold transition ${isActive ? 'border-[#0f2a47] bg-[#0f2a47] text-white' : 'border-slate-200 text-slate-700 hover:bg-slate-50'}`}>
                     <Icon size={18} /><span>{item.mobile}</span><ChevronLeft size={15} className="mr-auto opacity-50" />
                   </NavLink>
                 )
