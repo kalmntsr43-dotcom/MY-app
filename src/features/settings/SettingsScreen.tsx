@@ -120,8 +120,12 @@ export function SettingsScreen({ store, onStoreChange }: Props) {
       const link = document.createElement('a')
       link.href = url
       link.download = `daftar-backup-${new Date().toISOString().slice(0, 10)}.json`
+      link.style.display = 'none'
+      document.body.appendChild(link)
       link.click()
-      URL.revokeObjectURL(url)
+      link.remove()
+      // Keep the object URL alive long enough for mobile browsers to begin the download.
+      window.setTimeout(() => URL.revokeObjectURL(url), 60_000)
       localStorage.setItem('last-backup-date', new Date().toISOString())
       setBackupReminder(false)
       setSuccess('تم تجهيز النسخة الاحتياطية للتنزيل')
