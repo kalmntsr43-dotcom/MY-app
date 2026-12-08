@@ -85,6 +85,14 @@ function expectedEntityType(eventType: SyncEventType): SyncEntityType {
       return 'saleReturn'
     case 'purchase_return.created':
       return 'purchaseReturn'
+    case 'sale.cancelled':
+      return 'sale'
+    case 'purchase.cancelled':
+      return 'purchase'
+    case 'inventory.damage_created':
+      return 'damage'
+    case 'inventory.stock_count_created':
+      return 'stockCount'
     case 'debt.opening_created':
       return 'debt'
     case 'cash.opening_created':
