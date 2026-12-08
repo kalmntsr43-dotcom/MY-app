@@ -14,6 +14,30 @@ const STORE_ID = '10000000-0000-4000-8000-000000000001'
 
 function mockRpc() {
   const rpc = vi.fn(async (name: string, args: Record<string, unknown>) => {
+    if (name === 'apply_inventory_damage_sync_event') {
+      return {
+        data: {
+          ok: true,
+          entityType: 'damage',
+          localId: args.p_local_damage_id,
+          remoteId: '86880000-0000-4000-8000-000000000001',
+          stockMovementRemoteId: '86880000-0000-4000-8000-000000000002',
+        },
+        error: null,
+      }
+    }
+    if (name === 'apply_stock_count_sync_event') {
+      return {
+        data: {
+          ok: true,
+          entityType: 'stockCount',
+          localId: args.p_local_count_id,
+          remoteId: '86890000-0000-4000-8000-000000000001',
+          stockMovementRemoteId: '86890000-0000-4000-8000-000000000002',
+        },
+        error: null,
+      }
+    }
     if (name === 'apply_sale_cancel_sync_event') {
       return {
         data: {
@@ -270,6 +294,83 @@ describe('ordered sync worker', () => {
     }))
     expect(await getSyncEntityMapping(STORE_ID, 'product', productId)).toMatchObject({ remoteId: productId })
     expect(await getSyncEntityMapping(STORE_ID, 'stockMovement', movementId)).toMatchObject({ remoteId: movementId })
+  })
+
+  it('syncs inventory damage and its stock movement', async () => {
+    const rpc = mockRpc()
+    const productId = '86870000-0000-4000-8000-000000000001'
+    const damageId = '86870000-0000-4000-8000-000000000002'
+    const movementId = '86870000-0000-4000-8000-000000000003'
+    await saveSyncEntityMapping({ storeId: STORE_ID, entityType: 'product', localId: productId, remoteId: productId })
+    const product = { id: productId, storeId: STORE_ID, name: 'منتج اختبار' }
+    const damage = {
+      id: damageId, storeId: STORE_ID, dateKey: '2026-12-08',
+      productId, quantity: 2, cost: 50, note: 'تالف',
+      idempotencyKey: 'damage-worker-event-001',
+    }
+    const movement = {
+      id: movementId, storeId: STORE_ID, dateKey: '2026-12-08',
+      productId, type: 'damage', quantityChange: -2,
+      costImpact: -50, referenceId: damageId,
+    }
+    await enqueueSyncEvent({
+      storeId: STORE_ID,
+      eventType: 'inventory.damage_created',
+      idempotencyKey: damage.idempotencyKey,
+      payload: { schemaVersion: 1, damage, product, stockMovements: [movement] },
+    })
+    const result = await processSyncQueue(STORE_ID)
+    expect(result).toMatchObject({ synced: 1, failed: 0, remaining: 0 })
+    expect(rpc).toHaveBeenCalledWith('apply_inventory_damage_sync_event', expect.objectContaining({
+      p_local_damage_id: damageId,
+      p_product_id: productId,
+      p_quantity: 2,
+    }))
+    expect(await getSyncEntityMapping(STORE_ID, 'damage', damageId)).toMatchObject({
+      remoteId: '86880000-0000-4000-8000-000000000001',
+    })
+    expect(await getSyncEntityMapping(STORE_ID, 'stockMovement', movementId)).toMatchObject({
+      remoteId: '86880000-0000-4000-8000-000000000002',
+    })
+  })
+
+  it('syncs a stock count with a negative stock adjustment', async () => {
+    const rpc = mockRpc()
+    const productId = '86871000-0000-4000-8000-000000000001'
+    const countId = '86871000-0000-4000-8000-000000000002'
+    const movementId = '86871000-0000-4000-8000-000000000003'
+    await saveSyncEntityMapping({ storeId: STORE_ID, entityType: 'product', localId: productId, remoteId: productId })
+    const product = { id: productId, storeId: STORE_ID, name: 'منتج جرد' }
+    const count = {
+      id: countId, storeId: STORE_ID, dateKey: '2026-12-08',
+      productId, systemQuantity: 10, actualQuantity: 8,
+      difference: -2, costImpact: -100, note: 'جرد فعلي',
+      idempotencyKey: 'count-worker-event-001',
+    }
+    const movement = {
+      id: movementId, storeId: STORE_ID, dateKey: '2026-12-08',
+      productId, type: 'count', quantityChange: -2,
+      costImpact: -100, referenceId: countId,
+    }
+    await enqueueSyncEvent({
+      storeId: STORE_ID,
+      eventType: 'inventory.stock_count_created',
+      idempotencyKey: count.idempotencyKey,
+      payload: { schemaVersion: 1, count, product, stockMovements: [movement] },
+    })
+    const result = await processSyncQueue(STORE_ID)
+    expect(result).toMatchObject({ synced: 1, failed: 0, remaining: 0 })
+    expect(rpc).toHaveBeenCalledWith('apply_stock_count_sync_event', expect.objectContaining({
+      p_local_count_id: countId,
+      p_product_id: productId,
+      p_actual_quantity: 8,
+    }))
+    expect(await getSyncEntityMapping(STORE_ID, 'stockCount', countId)).toMatchObject({
+      remoteId: '86890000-0000-4000-8000-000000000001',
+    })
+    expect(await getSyncEntityMapping(STORE_ID, 'stockMovement', movementId)).toMatchObject({
+      remoteId: '86890000-0000-4000-8000-000000000002',
+    })
   })
 
   it('syncs a cancelled sale using the existing server invoice mapping', async () => {
