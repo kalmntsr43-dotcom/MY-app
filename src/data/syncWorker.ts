@@ -233,6 +233,9 @@ async function applyEvent(event: SyncOutboxRecord): Promise<void> {
     const product = asRecord(payload.product, 'المنتج المتلف')
     localId = requiredString(damage.id, 'معرّف سجل التلف')
     const productId = requiredString(damage.productId, 'معرّف المنتج')
+    if (damage.variantId) {
+      throw new Error('تلف متغيرات المنتجات محلياً يحتاج إلى مسار مزامنة خادمي مخصص؛ تم إيقاف الرفع لحماية المخزون السحابي.')
+    }
     const damageQuantity = requiredInteger(damage.quantity, 'كمية التلف')
     const damageCost = requiredInteger(damage.cost, 'تكلفة التلف')
     if (damage.storeId !== event.storeId || product.storeId !== event.storeId ||
@@ -266,6 +269,9 @@ async function applyEvent(event: SyncOutboxRecord): Promise<void> {
     const product = asRecord(payload.product, 'منتج الجرد')
     localId = requiredString(count.id, 'معرّف تسوية الجرد')
     const productId = requiredString(count.productId, 'معرّف منتج الجرد')
+    if (count.variantId) {
+      throw new Error('جرد متغيرات المنتجات يحتاج إلى مسار مزامنة خادمي مخصص؛ تم إيقاف الرفع لحماية المخزون السحابي.')
+    }
     if (count.storeId !== event.storeId || product.storeId !== event.storeId ||
         product.id !== productId || count.idempotencyKey !== event.idempotencyKey) {
       throw new Error('تسوية الجرد لا تطابق المنتج أو المحل.')
