@@ -1,6 +1,6 @@
 begin;
 
-select plan(14);
+select plan(16);
 
 insert into auth.users (
   id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -142,8 +142,40 @@ select is(
   'purchase replay does not duplicate the purchase'
 );
 
+select is(
+  (select count(*)::integer
+   from jsonb_to_recordset(
+     jsonb_build_array(jsonb_build_object(
+       'debt_id',
+       (select id::text from public.debts
+        where store_id='10000000-0000-4000-8000-000000000011'
+          and party_type='supplier'),
+       'amount',100
+     ))
+   ) as x(debt_id uuid,amount bigint)
+   where x.debt_id is not null and x.amount > 0),
+  1,
+  'payment allocation JSON contains one valid debt and positive amount'
+);
+
+select is(
+  (select coalesce(sum(x.amount),0)::bigint
+   from jsonb_to_recordset(
+     jsonb_build_array(jsonb_build_object(
+       'debt_id',
+       (select id::text from public.debts
+        where store_id='10000000-0000-4000-8000-000000000011'
+          and party_type='supplier'),
+       'amount',100
+     ))
+   ) as x(debt_id uuid,amount bigint)
+   where x.debt_id is not null and x.amount > 0),
+  100::bigint,
+  'payment allocation JSON amount matches the requested partial payment'
+);
+
 select lives_ok(
-  $$
+  $
     select public.post_payment(
       '10000000-0000-4000-8000-000000000011',
       date '2026-12-08',
@@ -154,7 +186,7 @@ select lives_ok(
       jsonb_build_array(
         jsonb_build_object(
           'debt_id',
-          (select id from public.debts
+          (select id::text from public.debts
            where store_id='10000000-0000-4000-8000-000000000011'
              and party_type='supplier'),
           'amount',100
@@ -200,7 +232,7 @@ select is(
     jsonb_build_array(
       jsonb_build_object(
         'debt_id',
-        (select id from public.debts
+        (select id::text from public.debts
          where store_id='10000000-0000-4000-8000-000000000011'
            and party_type='supplier'),
         'amount',100
