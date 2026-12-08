@@ -39,8 +39,8 @@ export function ReturnsScreen({ store }: Props) {
 
   const selectedSale = sales.find((sale) => sale.id === saleId)
   const selectedPurchase = purchases.find((purchase) => purchase.id === purchaseId)
-  const saleProducts = (selectedSale?.lines ?? []).map((line) => products.find((product) => product.id === line.productId)).filter(Boolean) as Product[]
-  const purchaseProducts = (selectedPurchase?.lines ?? []).map((line) => products.find((product) => product.id === line.productId)).filter(Boolean) as Product[]
+  const selectedSaleLine = selectedSale?.lines[Number(saleProductId)]
+  const selectedPurchaseLine = selectedPurchase?.lines[Number(purchaseProductId)]
 
   async function saleReturn() {
     setError('')
@@ -48,11 +48,11 @@ export function ReturnsScreen({ store }: Props) {
     if (savingAction) return
     setSavingAction('sale-return')
     try {
-      if (!saleId || !saleProductId) throw new Error('اختر فاتورة البيع والصنف المرتجع')
+      if (!saleId || saleProductId === '' || !selectedSaleLine) throw new Error('اختر فاتورة البيع وسطر الصنف المرتجع')
       await createSaleReturn({
         storeId: store.id,
         saleId,
-        lines: [{ productId: saleProductId, quantity: parseIntegerAmount(saleQuantity) }],
+        lines: [{ productId: selectedSaleLine.productId, saleLineId: selectedSaleLine.lineId, quantity: parseIntegerAmount(saleQuantity) }],
         refundMode,
         idempotencyKey: crypto.randomUUID(),
       })
@@ -71,11 +71,11 @@ export function ReturnsScreen({ store }: Props) {
     if (savingAction) return
     setSavingAction('purchase-return')
     try {
-      if (!purchaseId || !purchaseProductId) throw new Error('اختر فاتورة الشراء والصنف المرتجع')
+      if (!purchaseId || purchaseProductId === '' || !selectedPurchaseLine) throw new Error('اختر فاتورة الشراء وسطر الصنف المرتجع')
       await createPurchaseReturn({
         storeId: store.id,
         purchaseId,
-        lines: [{ productId: purchaseProductId, quantity: parseIntegerAmount(purchaseQuantity) }],
+        lines: [{ productId: selectedPurchaseLine.productId, purchaseLineId: selectedPurchaseLine.lineId, quantity: parseIntegerAmount(purchaseQuantity) }],
         idempotencyKey: crypto.randomUUID(),
       })
       setSuccess('تم تنفيذ مرتجع الشراء')
@@ -145,13 +145,19 @@ export function ReturnsScreen({ store }: Props) {
             {purchases.filter((purchase) => purchase.status === 'confirmed').map((purchase) => <option key={purchase.id} value={purchase.id}>{purchase.id.slice(0, 8)} · {formatMoney(purchase.total)} · {purchase.dateKey}</option>)}
           </select>
           <select className="min-h-12 rounded-xl border px-3" value={saleProductId} onChange={(event) => setSaleProductId(event.target.value)} disabled={!selectedSale}>
-            <option value="">صنف من فاتورة البيع</option>
-            {saleProducts.map((product) => <option key={product.id} value={product.id}>{product.name}</option>)}
+            <option value="">اختر سطر البيع المرتجع</option>
+            {(selectedSale?.lines ?? []).map((line, index) => {
+              const product = products.find((item) => item.id === line.productId)
+              return <option key={line.lineId ?? `sale-line-${index}`} value={String(index)}>{product?.name ?? 'صنف محذوف'} · {line.enteredQuantity} {line.enteredUnit} · {formatMoney(line.unitPrice)}</option>
+            })}
           </select>
           <input inputMode="numeric" className="min-h-12 rounded-xl border px-3" placeholder="كمية مرتجع البيع" value={saleQuantity} onChange={(event) => setSaleQuantity(event.target.value)} />
           <select className="min-h-12 rounded-xl border px-3" value={purchaseProductId} onChange={(event) => setPurchaseProductId(event.target.value)} disabled={!selectedPurchase}>
-            <option value="">صنف من فاتورة الشراء</option>
-            {purchaseProducts.map((product) => <option key={product.id} value={product.id}>{product.name}</option>)}
+            <option value="">اختر سطر الشراء المرتجع</option>
+            {(selectedPurchase?.lines ?? []).map((line, index) => {
+              const product = products.find((item) => item.id === line.productId)
+              return <option key={line.lineId ?? `purchase-line-${index}`} value={String(index)}>{product?.name ?? 'صنف محذوف'} · {line.enteredQuantity} {line.enteredUnit} · {formatMoney(line.unitCost)}</option>
+            })}
           </select>
           <input inputMode="numeric" className="min-h-12 rounded-xl border px-3" placeholder="كمية مرتجع الشراء" value={purchaseQuantity} onChange={(event) => setPurchaseQuantity(event.target.value)} />
         </div>
