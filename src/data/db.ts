@@ -148,6 +148,9 @@ export class ShopDatabase extends Dexie {
     this.version(4).stores({
       syncEntityMappings: 'id, storeId, entityType, &[storeId+entityType+localId], &[storeId+entityType+remoteId]',
     })
+    this.version(5).stores({
+      syncEntityMappings: 'id, storeId, entityType, localId, remoteId, &[storeId+entityType+localId], &[storeId+entityType+remoteId]',
+    })
   }
 }
 
