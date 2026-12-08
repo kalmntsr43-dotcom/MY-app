@@ -64,6 +64,12 @@ describe('معالج أول تشغيل', () => {
     expect(events.filter((event) => event.eventType === 'supplier.created')).toHaveLength(1)
     expect(events.filter((event) => event.eventType === 'debt.opening_created')).toHaveLength(2)
     expect(events.filter((event) => event.eventType === 'cash.opening_created')).toHaveLength(1)
+    const customerEvent = events.find((event) => event.eventType === 'customer.created')
+    const supplierEvent = events.find((event) => event.eventType === 'supplier.created')
+    const openingDebtEvents = events.filter((event) => event.eventType === 'debt.opening_created')
+    expect(customerEvent?.payload).not.toHaveProperty('openingDebt')
+    expect(supplierEvent?.payload).not.toHaveProperty('openingDebt')
+    expect(openingDebtEvents.map((event) => (event.payload.debt as { originalAmount: number }).originalAmount).sort()).toEqual([300, 500])
     expect(events.every((event) => event.payload.schemaVersion === 1)).toBe(true)
 
     const sales = await db.sales.where('storeId').equals(store.id).count()
