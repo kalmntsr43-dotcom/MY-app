@@ -830,14 +830,15 @@ export async function createSaleReturn(input: SaleReturnInput): Promise<SaleRetu
     if (existing) {
       const restored = await db.saleReturns.get(existing.referenceId)
       if (existing.operation !== 'sale_return' || !restored) throw new Error('مفتاح العملية مستخدم لنوع عملية مختلف أو تعذر استعادة مرتجع البيع')
+      const hasSourceLineIds = restored.lines.some((line) => Boolean(line.saleLineId))
       const requested = new Map<string, number>()
       for (const line of input.lines) {
-        const key = line.saleLineId ?? ('product:' + line.productId)
+        const key = hasSourceLineIds ? (line.saleLineId ?? ('product:' + line.productId)) : line.productId
         requested.set(key, (requested.get(key) ?? 0) + line.quantity)
       }
       const stored = new Map<string, number>()
       for (const line of restored.lines) {
-        const key = line.saleLineId ?? ('product:' + line.productId)
+        const key = hasSourceLineIds ? (line.saleLineId ?? ('product:' + line.productId)) : line.productId
         stored.set(key, (stored.get(key) ?? 0) + line.quantity)
       }
       const sameLines = requested.size === stored.size && [...requested].every(([id, quantity]) => stored.get(id) === quantity)
@@ -1058,14 +1059,15 @@ export async function createPurchaseReturn(input: PurchaseReturnInput): Promise<
     if (existing) {
       const restored = await db.purchaseReturns.get(existing.referenceId)
       if (existing.operation !== 'purchase_return' || !restored) throw new Error('مفتاح العملية مستخدم لنوع عملية مختلف أو تعذر استعادة مرتجع الشراء')
+      const hasSourceLineIds = restored.lines.some((line) => Boolean(line.purchaseLineId))
       const requested = new Map<string, number>()
       for (const line of input.lines) {
-        const key = line.purchaseLineId ?? ('product:' + line.productId)
+        const key = hasSourceLineIds ? (line.purchaseLineId ?? ('product:' + line.productId)) : line.productId
         requested.set(key, (requested.get(key) ?? 0) + line.quantity)
       }
       const stored = new Map<string, number>()
       for (const line of restored.lines) {
-        const key = line.purchaseLineId ?? ('product:' + line.productId)
+        const key = hasSourceLineIds ? (line.purchaseLineId ?? ('product:' + line.productId)) : line.productId
         stored.set(key, (stored.get(key) ?? 0) + line.quantity)
       }
       const sameLines = requested.size === stored.size && [...requested].every(([id, quantity]) => stored.get(id) === quantity)
