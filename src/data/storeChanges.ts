@@ -1,5 +1,5 @@
 export type StoreChangeEntityType =
-  | 'store' | 'product' | 'customer' | 'supplier' | 'cashAccount' | 'cashMovement'
+  | 'store' | 'product' | 'productVariant' | 'customer' | 'supplier' | 'cashAccount' | 'cashMovement'
   | 'expense' | 'sale' | 'saleLine' | 'purchase' | 'purchaseLine' | 'debt'
   | 'payment' | 'paymentAllocation' | 'stockMovement' | 'stockCount' | 'damage'
   | 'saleReturn' | 'saleReturnLine' | 'purchaseReturn' | 'purchaseReturnLine'
@@ -39,7 +39,7 @@ export interface StoreChangesRpcClient {
 }
 
 const ENTITY_TYPES = new Set<StoreChangeEntityType>([
-  'store','product','customer','supplier','cashAccount','cashMovement','expense',
+  'store','product','productVariant','customer','supplier','cashAccount','cashMovement','expense',
   'sale','saleLine','purchase','purchaseLine','debt','payment','paymentAllocation',
   'stockMovement','stockCount','damage','saleReturn','saleReturnLine',
   'purchaseReturn','purchaseReturnLine','dayClose','suspendedCart',
