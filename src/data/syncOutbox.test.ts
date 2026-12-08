@@ -85,9 +85,8 @@ describe('durable sync outbox queue', () => {
       storeId: 'store-a', eventType: 'payment.created',
       idempotencyKey: 'payment-outbox-key-006', payload: { amount: 75 }, now: NOW,
     })
-    await claimSyncEvents('store-a', 1, 30_000, NOW)
-    const claimed = await claimSyncEvents('store-a', 1, 30_000, NOW)
-    const released = await releaseSyncEvent(event.id, claimed[0].leaseToken!, new Error('network unavailable'), NOW)
+    const [claimed] = await claimSyncEvents('store-a', 1, 30_000, NOW)
+    const released = await releaseSyncEvent(event.id, claimed.leaseToken!, new Error('network unavailable'), NOW)
 
     expect(released).toMatchObject({
       status: 'pending',
