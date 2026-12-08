@@ -1,131 +1,130 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const supabaseMocks = vi.hoisted(() => ({
   getSupabaseClient: vi.fn(),
-}));
+  rpc: vi.fn(),
+}))
 
-vi.mock("./supabaseClient", () => ({
+vi.mock('./supabaseClient', () => ({
   getSupabaseClient: supabaseMocks.getSupabaseClient,
-}));
+}))
 
-import { getAppAccess, requestTrialAccess } from "./accessGuard";
+import { getAppAccess, redeemActivationCode } from './accessGuard'
 
-const NOW = new Date("2026-12-07T12:00:00.000Z");
+const NOW = '2026-12-08T12:00:00.000Z'
 
-function installSupabaseRecord(
-  record: Record<string, unknown> | null,
-) {
-  const maybeSingle = vi.fn().mockResolvedValue({
-    data: record,
-    error: null,
-  });
-  const insert = vi.fn().mockResolvedValue({ error: null });
-  const eq = vi.fn().mockReturnValue({ maybeSingle });
-  const select = vi.fn().mockReturnValue({ eq });
-  const from = vi.fn().mockReturnValue({ select, insert });
-
-  supabaseMocks.getSupabaseClient.mockReturnValue({ from });
-
-  return { from, select, eq, maybeSingle, insert };
+function installRpc(data: unknown, error: unknown = null) {
+  supabaseMocks.rpc.mockResolvedValue({ data, error })
+  supabaseMocks.getSupabaseClient.mockReturnValue({ rpc: supabaseMocks.rpc })
 }
 
-function installLocalStorage() {
-  const values = new Map<string, string>();
-  const storage = {
-    getItem: vi.fn((key: string) => values.get(key) ?? null),
-    setItem: vi.fn((key: string, value: string) => values.set(key, value)),
-    removeItem: vi.fn((key: string) => values.delete(key)),
-    clear: vi.fn(() => values.clear()),
-  };
-  vi.stubGlobal("localStorage", storage);
-  return { storage, values };
-}
-
-describe("device access gate", () => {
+describe('account-bound access gate', () => {
   beforeEach(() => {
-    vi.useFakeTimers();
-    vi.setSystemTime(NOW);
-    vi.clearAllMocks();
-    installLocalStorage();
-  });
-
-  it("returns null when the device has no access record yet", async () => {
-    installSupabaseRecord(null);
-
-    await expect(getAppAccess()).resolves.toBeNull();
-  });
-
-  it("allows an approved device while its trial is still active", async () => {
-    installSupabaseRecord({
-      status: "approved",
+    vi.clearAllMocks()
+    installRpc([{
+      status: 'active',
+      access_mode: 'trial',
+      trial_started_at: NOW,
       trial_days: 30,
-      started_at: NOW.toISOString(),
-    });
+      remaining_days: 30,
+      subscription_until: null,
+      is_allowed: true,
+    }])
+  })
 
+  it('reads the 30-day trial from the authenticated account RPC', async () => {
     await expect(getAppAccess()).resolves.toMatchObject({
-      status: "approved",
+      status: 'active',
+      accessMode: 'trial',
       trialDays: 30,
       remainingDays: 30,
       isAllowed: true,
-    });
-  });
+    })
+    expect(supabaseMocks.rpc).toHaveBeenCalledWith('get_my_account_access')
+  })
 
-  it("does not allow a device that is still awaiting approval", async () => {
-    installSupabaseRecord({
-      status: "pending",
+  it('recognizes an active paid subscription', async () => {
+    installRpc([{
+      status: 'active',
+      access_mode: 'subscription',
+      trial_started_at: NOW,
       trial_days: 30,
-      started_at: NOW.toISOString(),
-    });
-
+      remaining_days: 365,
+      subscription_until: '2027-12-08T12:00:00.000Z',
+      is_allowed: true,
+    }])
     await expect(getAppAccess()).resolves.toMatchObject({
-      status: "pending",
-      isAllowed: false,
-    });
-  });
+      accessMode: 'subscription',
+      isAllowed: true,
+    })
+  })
 
-  it("does not allow an approved device after the trial has expired", async () => {
-    installSupabaseRecord({
-      status: "approved",
+  it('blocks an expired account without deleting its local data', async () => {
+    installRpc([{
+      status: 'active',
+      access_mode: 'expired',
+      trial_started_at: NOW,
       trial_days: 30,
-      started_at: "2026-11-01T12:00:00.000Z",
-    });
-
+      remaining_days: 0,
+      subscription_until: null,
+      is_allowed: false,
+    }])
     await expect(getAppAccess()).resolves.toMatchObject({
-      status: "approved",
+      accessMode: 'expired',
       remainingDays: 0,
       isAllowed: false,
-    });
-  });
+    })
+  })
 
-  it("rejects unknown access statuses instead of silently granting access", async () => {
-    installSupabaseRecord({
-      status: "unknown",
+  it('honors a server-side account block', async () => {
+    installRpc([{
+      status: 'blocked',
+      access_mode: 'blocked',
+      trial_started_at: NOW,
       trial_days: 30,
-      started_at: NOW.toISOString(),
-    });
-
-    await expect(getAppAccess()).rejects.toThrow(
-      "حالة الجهاز في جدول app_access غير معروفة.",
-    );
-  });
-
-  it("creates a pending 30-day trial request without granting access", async () => {
-    const { insert } = installSupabaseRecord(null);
-    vi.stubGlobal("navigator", { platform: "Test Device" });
-
-    await expect(requestTrialAccess()).resolves.toMatchObject({
-      status: "pending",
-      trialDays: 30,
-      remainingDays: 30,
+      remaining_days: 30,
+      subscription_until: null,
+      is_allowed: false,
+    }])
+    await expect(getAppAccess()).resolves.toMatchObject({
+      status: 'blocked',
+      accessMode: 'blocked',
       isAllowed: false,
-    });
+    })
+  })
 
-    expect(insert).toHaveBeenCalledWith(
-      expect.objectContaining({
-        status: "pending",
-        trial_days: 30,
-        device_label: "Test Device",
-      }),
-    );
-  });
-});
+  it('fails closed when the server does not return a valid entitlement', async () => {
+    installRpc([])
+    await expect(getAppAccess()).rejects.toThrow('لم تُرجع قاعدة البيانات حالة اشتراك الحساب.')
+  })
+
+  it('redeems an activation code through the server and refreshes the entitlement', async () => {
+    supabaseMocks.rpc
+      .mockResolvedValueOnce({ data: '2027-12-08T12:00:00.000Z', error: null })
+      .mockResolvedValueOnce({
+        data: [{
+          status: 'active',
+          access_mode: 'subscription',
+          trial_started_at: NOW,
+          trial_days: 30,
+          remaining_days: 365,
+          subscription_until: '2027-12-08T12:00:00.000Z',
+          is_allowed: true,
+        }],
+        error: null,
+      })
+    await expect(redeemActivationCode('  ABCD1234  ')).resolves.toMatchObject({
+      accessMode: 'subscription',
+      isAllowed: true,
+    })
+    expect(supabaseMocks.rpc).toHaveBeenNthCalledWith(1, 'redeem_activation_code', {
+      p_code: 'ABCD1234',
+    })
+    expect(supabaseMocks.rpc).toHaveBeenNthCalledWith(2, 'get_my_account_access')
+  })
+
+  it('rejects an empty activation code before calling the server', async () => {
+    await expect(redeemActivationCode('   ')).rejects.toThrow('أدخل كود التفعيل أولاً.')
+    expect(supabaseMocks.rpc).not.toHaveBeenCalled()
+  })
+})
