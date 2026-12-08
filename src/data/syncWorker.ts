@@ -93,6 +93,9 @@ async function applyEvent(event: SyncOutboxRecord): Promise<void> {
     if (openingMovement !== undefined && openingMovement !== null) {
       const movement = asRecord(openingMovement, 'حركة المخزون الافتتاحية')
       openingMovementId = requiredString(movement.id, 'معرّف حركة المخزون')
+      if (movement.storeId !== event.storeId || movement.productId !== localId || movement.type !== 'opening') {
+        throw new Error('حركة المخزون الافتتاحية لا تطابق المنتج أو المحل.')
+      }
     }
     functionName = 'apply_catalog_sync_event'
     args = {
