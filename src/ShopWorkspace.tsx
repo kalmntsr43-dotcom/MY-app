@@ -7,6 +7,7 @@ import {
 import { db } from './data/db'
 import { getSupabaseClient } from './supabaseClient'
 import type { Store as StoreType } from './domain/types'
+import { processSyncQueue } from './data/syncWorker'
 
 const FirstRunWizard = lazy(() => import('./features/onboarding/FirstRunWizard').then((module) => ({ default: module.FirstRunWizard })))
 const HomeDashboard = lazy(() => import('./features/home/HomeDashboard').then((module) => ({ default: module.HomeDashboard })))
@@ -125,6 +126,43 @@ export default function ShopWorkspace() {
   }
 
   useEffect(() => { void loadStore() }, [])
+
+  useEffect(() => {
+    if (!store?.id) return
+
+    let active = true
+    let running = false
+
+    const syncSupportedEvents = async () => {
+      if (!active || running || !navigator.onLine) return
+      running = true
+      try {
+        // Unsupported event families remain queued; this worker only acknowledges
+        // events whose server RPC and identity mapping are implemented.
+        await processSyncQueue(store.id)
+      } catch {
+        // Local data and the durable outbox remain intact for a later retry.
+      } finally {
+        running = false
+      }
+    }
+
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') void syncSupportedEvents()
+    }
+
+    void syncSupportedEvents()
+    const intervalId = window.setInterval(() => void syncSupportedEvents(), 30_000)
+    window.addEventListener('online', syncSupportedEvents)
+    document.addEventListener('visibilitychange', handleVisibility)
+
+    return () => {
+      active = false
+      window.clearInterval(intervalId)
+      window.removeEventListener('online', syncSupportedEvents)
+      document.removeEventListener('visibilitychange', handleVisibility)
+    }
+  }, [store?.id])
   useEffect(() => { setMoreOpen(false) }, [location.pathname])
   useEffect(() => {
     if (!moreOpen) return
