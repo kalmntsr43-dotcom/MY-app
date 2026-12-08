@@ -49,6 +49,7 @@ describe('إدارة المنتجات', () => {
       eventType: 'product.created',
       payload: {
         schemaVersion: 1,
+        baseProduct: null,
         product: { id: product.id, name: 'شاحن', quantity: 4 },
         openingMovement: { productId: product.id, quantityChange: 4, type: 'opening' },
       },
@@ -61,8 +62,14 @@ describe('إدارة المنتجات', () => {
     expect([...eventByType.keys()].sort()).toEqual([
       'product.archived', 'product.created', 'product.updated',
     ])
-    expect(eventByType.get('product.updated')?.payload).toMatchObject({ product: { id: updated.id, retailPrice: 175 } })
-    expect(eventByType.get('product.archived')?.payload).toMatchObject({ product: { id: product.id, archived: true } })
+    expect(eventByType.get('product.updated')?.payload).toMatchObject({
+      product: { id: updated.id, retailPrice: 175 },
+      baseProduct: { id: product.id, retailPrice: 150, archived: false },
+    })
+    expect(eventByType.get('product.archived')?.payload).toMatchObject({
+      product: { id: product.id, archived: true },
+      baseProduct: { id: product.id, retailPrice: 175, archived: false },
+    })
   })
 
   it('يتراجع عن إنشاء المنتج وحركة المخزون إذا تعذر تسجيل حدث المزامنة', async () => {
