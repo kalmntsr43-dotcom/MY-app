@@ -16,6 +16,7 @@ const SUPPORTED_EVENTS: SyncEventType[] = [
   'purchase.created',
   'payment.created',
   'expense.created',
+  'cash.withdrawal_created',
   'product.updated',
   'product.archived',
   'customer.created',
@@ -72,6 +73,8 @@ function expectedEntityType(eventType: SyncEventType): SyncEntityType {
       return 'payment'
     case 'expense.created':
       return 'expense'
+    case 'cash.withdrawal_created':
+      return 'cashMovement'
     case 'debt.opening_created':
       return 'debt'
     case 'cash.opening_created':
@@ -182,7 +185,33 @@ async function applyEvent(event: SyncOutboxRecord): Promise<void> {
   let entityType = expectedEntityType(event.eventType)
   let openingMovementId: string | undefined
 
-  if (event.eventType === 'expense.created') {
+  if (event.eventType === 'cash.withdrawal_created') {
+    const movement = asRecord(payload.movement, 'حركة السحب')
+    const account = asRecord(payload.cashAccount, 'حساب الصندوق')
+    const operation = asRecord(payload.operation, 'سجل عملية السحب')
+    localId = requiredString(movement.id, 'معرّف حركة السحب')
+    if (movement.storeId !== event.storeId || account.storeId !== event.storeId ||
+        movement.referenceId !== account.id || movement.type !== 'withdrawal' ||
+        movement.direction !== 'out') {
+      throw new Error('حركة السحب لا تطابق حساب الصندوق أو المحل.')
+    }
+    if (operation.referenceId !== localId || operation.idempotencyKey !== event.idempotencyKey) {
+      throw new Error('سجل عملية السحب لا يطابق حدث المزامنة.')
+    }
+    if (typeof payload.allowNegativeCash !== 'boolean') {
+      throw new Error('لم يتم تحديد سياسة الرصيد السالب للسحب.')
+    }
+    functionName = 'apply_cash_withdrawal_sync_event'
+    args = {
+      p_store_id: event.storeId,
+      p_local_cash_movement_id: localId,
+      p_event_key: event.idempotencyKey,
+      p_date_key: requiredString(movement.dateKey, 'تاريخ السحب'),
+      p_amount: requiredInteger(movement.amount, 'مبلغ السحب'),
+      p_description: requiredString(movement.description, 'وصف السحب'),
+      p_allow_negative: payload.allowNegativeCash,
+    }
+  } else if (event.eventType === 'expense.created') {
     const expense = asRecord(payload.expense, 'المصروف')
     localId = requiredString(expense.id, 'معرّف المصروف')
     if (expense.storeId !== event.storeId) throw new Error('المصروف لا ينتمي إلى المحل الحالي.')
@@ -397,6 +426,10 @@ async function applyEvent(event: SyncOutboxRecord): Promise<void> {
     localId,
     remoteId,
   })
+
+  if (event.eventType === 'cash.withdrawal_created') {
+    if (result.entityType !== 'cashMovement') throw new Error('نوع حركة السحب السحابية غير مطابق.')
+  }
 
   if (event.eventType === 'expense.created') {
     const cashMovementRemoteId = requiredString(result.cashMovementRemoteId, 'معرّف حركة المصروف السحابية')
