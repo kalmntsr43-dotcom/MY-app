@@ -67,12 +67,12 @@ export function HomeDashboard({ store }: Props) {
   }, [store.id, reloadKey])
 
   const cards = [
-    { label: 'مبيعات اليوم', value: formatMoney(data.sales), hint: 'صافي المبيعات بعد المرتجعات', icon: ShoppingCart, accent: 'border-r-[#e8590c]' },
-    { label: 'الربح التقديري اليوم', value: formatMoney(data.profit), hint: 'تقدير حسب التكاليف المسجلة', icon: TrendingUp, accent: 'border-r-emerald-600' },
-    { label: 'رصيد الصندوق الحالي', value: formatMoney(data.cash), hint: 'الرصيد المسجل في الصندوق', icon: Wallet, accent: 'border-r-[#0f2a47]' },
-    { label: 'ديون العملاء', value: formatMoney(data.customerDebt), hint: 'مبالغ لم تُحصّل بعد', icon: HandCoins, accent: 'border-r-amber-500' },
-    { label: 'مستحقات الموردين', value: formatMoney(data.supplierDebt), hint: 'مبالغ متبقية للموردين', icon: CircleDollarSign, accent: 'border-r-slate-400' },
-    { label: 'أصناف تحتاج متابعة', value: String(data.lowStock), hint: `من أصل ${data.productCount} صنف نشط`, icon: Package, accent: data.lowStock > 0 ? 'border-r-amber-500' : 'border-r-emerald-600' },
+    { label: 'مبيعات اليوم', value: formatMoney(data.sales), hint: 'صافي المبيعات بعد المرتجعات', icon: ShoppingCart, accent: 'border-r-[#e8590c]', iconTone: 'bg-orange-50 text-[#c94b0b]' },
+    { label: 'الربح التقديري اليوم', value: formatMoney(data.profit), hint: 'تقدير حسب التكاليف المسجلة', icon: TrendingUp, accent: 'border-r-emerald-600', iconTone: 'bg-emerald-50 text-emerald-700' },
+    { label: 'رصيد الصندوق الحالي', value: formatMoney(data.cash), hint: 'الرصيد المسجل في الصندوق', icon: Wallet, accent: 'border-r-[#0f2a47]', iconTone: 'bg-slate-100 text-[#0f2a47]' },
+    { label: 'ديون العملاء', value: formatMoney(data.customerDebt), hint: 'مبالغ لم تُحصّل بعد', icon: HandCoins, accent: 'border-r-amber-500', iconTone: 'bg-amber-50 text-amber-700' },
+    { label: 'مستحقات الموردين', value: formatMoney(data.supplierDebt), hint: 'مبالغ متبقية للموردين', icon: CircleDollarSign, accent: 'border-r-slate-400', iconTone: 'bg-slate-100 text-slate-600' },
+    { label: 'أصناف تحتاج متابعة', value: String(data.lowStock), hint: `من أصل ${data.productCount} صنف نشط`, icon: Package, accent: data.lowStock > 0 ? 'border-r-amber-500' : 'border-r-emerald-600', iconTone: data.lowStock > 0 ? 'bg-amber-50 text-amber-700' : 'bg-emerald-50 text-emerald-700' },
   ]
 
   return (
@@ -135,12 +135,12 @@ export function HomeDashboard({ store }: Props) {
             {cards.map((card) => {
               const Icon = card.icon
               return (
-                <article key={card.label} className={`min-w-0 rounded-2xl border border-slate-200 border-r-4 ${card.accent} bg-white p-4 shadow-[0_2px_10px_rgba(15,34,56,0.03)] sm:p-5`}>
+                <article key={card.label} className={`min-w-0 rounded-[22px] border border-slate-200 border-r-4 ${card.accent} bg-white p-4 shadow-[0_3px_14px_rgba(15,34,56,0.04)] transition duration-200 hover:-translate-y-0.5 hover:shadow-md sm:p-5`}>
                   <div className="flex items-center justify-between gap-3">
                     <p className="text-xs font-bold text-slate-500">{card.label}</p>
-                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-slate-50 text-[#0f2a47]"><Icon size={18} /></span>
+                    <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl ${card.iconTone}`}><Icon size={19} strokeWidth={2.2} /></span>
                   </div>
-                  <p className="mt-3 break-words text-xl font-black tabular-nums text-[#0f2238] sm:text-2xl">{card.value}</p>
+                  <p className="mt-3 break-words text-[1.35rem] font-black tabular-nums tracking-tight text-[#0f2238] sm:text-[1.55rem]">{card.value}</p>
                   <p className="mt-1 text-[11px] leading-5 text-slate-500">{card.hint}</p>
                 </article>
               )
