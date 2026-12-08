@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { downloadStoreSnapshot, type SnapshotRpcClient } from './storeSnapshot'
 
 function createClient(responses: Array<{ data: unknown; error: unknown }>) {
-  const rpc = vi.fn(async () => responses.shift() ?? { data: null, error: new Error('unexpected_rpc') })
+  const rpc = vi.fn(async (_name: string, _args: Record<string, unknown>) => responses.shift() ?? { data: null, error: new Error('unexpected_rpc') })
   return { client: { rpc } as unknown as SnapshotRpcClient, rpc }
 }
 
