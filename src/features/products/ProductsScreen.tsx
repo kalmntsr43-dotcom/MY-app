@@ -262,8 +262,8 @@ export function ProductsScreen({ store }: Props) {
   return (
     <main className="mx-auto w-full max-w-5xl px-4 py-6 md:px-8">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-bold text-[#0f2a47] dark:text-slate-100">المنتجات</h1>
-        <button type="button" className="min-h-12 rounded-2xl bg-[#0f2a47] px-5 font-bold text-white" onClick={openNew}>إضافة منتج</button>
+        <div><h1 className="text-2xl font-black tracking-tight text-[#0f2a47] dark:text-slate-100">المنتجات</h1><p className="mt-1 text-sm text-slate-500 dark:text-slate-400">إدارة الأصناف والأسعار والباركود والمخزون من مكان واحد.</p></div>
+        <button type="button" className="min-h-12 rounded-2xl bg-[#0f2a47] px-5 font-extrabold text-white shadow-[0_8px_18px_rgba(15,42,71,0.16)] transition hover:bg-[#173b60] active:scale-[0.98]" onClick={openNew}>＋ إضافة منتج</button>
       </div>
 
       {(error || notice) && <p className={`mt-4 rounded-xl px-4 py-3 text-sm ${error ? 'border border-red-200 bg-red-50 text-red-800' : 'border border-emerald-200 bg-emerald-50 text-emerald-800'}`} role={error ? 'alert' : 'status'}>{error || notice}</p>}
@@ -283,7 +283,7 @@ export function ProductsScreen({ store }: Props) {
         <strong>مثال:</strong> إذا كان الكرتون يحتوي 24 حبة، سجّل عدد الحبات 24 وباركود الكرتون في خانته. المخزون يُحسب بالحبات؛ شراء كرتون يضيف 24 حبة وبيعه يخصم 24 حبة.
       </div>
       <div className="mt-5 grid gap-3 sm:grid-cols-[1fr_auto]">
-        <input aria-label="البحث في المنتجات بالاسم أو الباركود أو التصنيف" className="min-h-12 rounded-2xl border border-slate-300 px-4 dark:border-slate-700 dark:bg-[#0f2a47]" placeholder="بحث بالاسم أو الباركود أو التصنيف" value={search} onChange={(event) => setSearch(event.target.value)} />
+        <input aria-label="البحث في المنتجات بالاسم أو الباركود أو التصنيف" className="min-h-12 rounded-2xl border border-slate-300 bg-white px-4 shadow-sm transition placeholder:text-slate-400 focus:border-[#e8590c] focus:ring-2 focus:ring-orange-100 dark:border-slate-700 dark:bg-[#0f2a47]" placeholder="بحث بالاسم أو الباركود أو التصنيف" value={search} onChange={(event) => setSearch(event.target.value)} />
         <label className="flex min-h-12 items-center gap-2 rounded-2xl border border-slate-300 px-4">
           <input type="checkbox" checked={showArchived} onChange={(event) => setShowArchived(event.target.checked)} />
           إظهار المؤرشفة
@@ -370,10 +370,10 @@ export function ProductsScreen({ store }: Props) {
         ) : (
           <div className="grid gap-3">
             {filtered.map((product) => (
-              <article key={product.id} className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-[#0b2035]">
+              <article key={product.id} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-[0_3px_12px_rgba(15,42,71,0.04)] transition hover:border-orange-200 hover:shadow-[0_8px_22px_rgba(15,42,71,0.07)] dark:border-slate-700 dark:bg-[#0b2035]">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
-                    <h2 className="font-bold">{product.name}</h2>
+                    <h2 className="text-base font-extrabold text-[#0f2a47] dark:text-slate-100">{product.name}</h2>
                     <p className="mt-1 text-sm text-slate-500">{product.category || 'بدون تصنيف'} · المخزون {product.quantity} · التجزئة {formatMoney(product.retailPrice)} · الجملة {formatMoney(product.wholesalePrice)}</p>
                     {(product.unitBarcode || product.barcode || product.cartonBarcode) && (
                       <p className="mt-1 text-xs text-slate-500">
