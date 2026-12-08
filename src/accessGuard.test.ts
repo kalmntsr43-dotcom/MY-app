@@ -98,6 +98,30 @@ describe('account-bound access gate', () => {
     await expect(getAppAccess()).rejects.toThrow('لم تُرجع قاعدة البيانات حالة اشتراك الحساب.')
   })
 
+  it('rejects an invalid subscription date returned by the server', async () => {
+    installRpc([{
+      status: 'active', access_mode: 'subscription', trial_started_at: NOW,
+      trial_days: 30, remaining_days: 5, subscription_until: 'not-a-date', is_allowed: true,
+    }])
+    await expect(getAppAccess()).rejects.toThrow('تاريخ الاشتراك في الحساب غير صالح.')
+  })
+
+  it('fails closed when access mode contradicts the account status', async () => {
+    installRpc([{
+      status: 'blocked', access_mode: 'trial', trial_started_at: NOW,
+      trial_days: 30, remaining_days: 5, subscription_until: null, is_allowed: true,
+    }])
+    await expect(getAppAccess()).rejects.toThrow('بيانات صلاحية الحساب متعارضة.')
+  })
+
+  it('rejects trial durations outside the server contract', async () => {
+    installRpc([{
+      status: 'active', access_mode: 'trial', trial_started_at: NOW,
+      trial_days: 999, remaining_days: 5, subscription_until: null, is_allowed: true,
+    }])
+    await expect(getAppAccess()).rejects.toThrow('مدة التجربة المتبقية في الحساب غير صالحة.')
+  })
+
   it('redeems an activation code through the server and refreshes the entitlement', async () => {
     supabaseMocks.rpc
       .mockResolvedValueOnce({ data: '2027-12-08T12:00:00.000Z', error: null })
