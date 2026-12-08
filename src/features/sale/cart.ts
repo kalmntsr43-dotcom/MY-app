@@ -3,6 +3,8 @@ import { normalizeStockQuantity } from '../../domain/quantity'
 
 export interface CartLine {
   product: Product
+  variantId?: string
+  variantLabel?: string
   quantity: number
   unit: SaleQuantityUnit
   unitPrice: number
