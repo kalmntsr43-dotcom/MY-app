@@ -578,7 +578,7 @@ export async function createWithdrawal(input: WithdrawalInput): Promise<void> {
     await db.cashMovements.put(movement)
     const operationLog: OperationLog = { ...base(input.storeId), dateKey, operation: 'withdrawal', idempotencyKey: input.idempotencyKey, referenceId: movement.id }
     await db.operations.put(operationLog)
-    await enqueueSyncEvent({ storeId: input.storeId, eventType: 'cash.withdrawal_created', idempotencyKey: input.idempotencyKey, payload: { schemaVersion: 1, movement, cashAccount: cash, operation: operationLog } })
+    await enqueueSyncEvent({ storeId: input.storeId, eventType: 'cash.withdrawal_created', idempotencyKey: input.idempotencyKey, payload: { schemaVersion: 1, movement, cashAccount: cash, allowNegativeCash: input.allowNegativeCash ?? false, operation: operationLog } })
   })
 }
 
