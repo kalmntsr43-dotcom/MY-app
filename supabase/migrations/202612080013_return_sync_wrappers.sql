@@ -110,6 +110,7 @@ declare
   v_user_id uuid := auth.uid();
   v_remote_purchase_id uuid;
   v_remote_return_id uuid;
+  v_total_amount bigint;
   v_mapping public.sync_entity_mappings%rowtype;
 begin
   if v_user_id is null then raise exception 'authentication_required'; end if;
