@@ -1154,7 +1154,7 @@ export async function createPurchaseReturn(input: PurchaseReturnInput): Promise<
       product.stockValue = product.quantity === 0 ? 0 : remainingStockValue
       product.updatedAt = new Date().toISOString()
       await db.products.put(product)
-      stockCostRemoved.set(request.productId, (stockCostRemoved.get(request.productId) ?? 0) + costRemoved)
+      stockCostRemoved.set(lineKey, costRemoved)
     }
     if (resultLines.length === 0) throw new Error('يجب إضافة صنف مرتجع')
 
@@ -1168,7 +1168,7 @@ export async function createPurchaseReturn(input: PurchaseReturnInput): Promise<
     }
     await db.purchaseReturns.put(purchaseReturn)
     for (const line of resultLines) {
-      const removedCost = stockCostRemoved.get(line.productId)
+      const removedCost = stockCostRemoved.get(line.purchaseLineId ?? ('product:' + line.productId))
       if (removedCost === undefined) throw new Error('تعذر استعادة تكلفة مرتجع الشراء')
       await db.stockMovements.put({
         ...base(input.storeId),
