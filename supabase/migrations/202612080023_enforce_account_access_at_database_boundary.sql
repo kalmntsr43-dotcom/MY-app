@@ -113,6 +113,28 @@ grant execute on function public.is_store_member(uuid) to authenticated;
 grant execute on function public.current_store_role(uuid) to authenticated;
 grant execute on function public.create_store_for_current_user(text,text,boolean) to authenticated;
 
+
+-- Direct table writes must honor the same gate as the store-creation RPC.
+drop policy if exists stores_owner_insert on public.stores;
+create policy stores_owner_insert on public.stores
+  for insert to authenticated
+  with check (
+    owner_user_id = auth.uid()
+    and public.is_current_user_account_allowed()
+  );
+
+drop policy if exists stores_owner_update on public.stores;
+create policy stores_owner_update on public.stores
+  for update to authenticated
+  using (
+    owner_user_id = auth.uid()
+    and public.is_current_user_account_allowed()
+  )
+  with check (
+    owner_user_id = auth.uid()
+    and public.is_current_user_account_allowed()
+  );
+
 commit;
 
 notify pgrst, 'reload schema';
