@@ -21,6 +21,7 @@ function mockRpc() {
           entityType: 'saleReturn',
           localId: args.p_local_return_id,
           remoteId: '86600000-0000-4000-8000-000000000001',
+          totalAmount: 100,
         },
         error: null,
       }
@@ -32,6 +33,7 @@ function mockRpc() {
           entityType: 'purchaseReturn',
           localId: args.p_local_return_id,
           remoteId: '86700000-0000-4000-8000-000000000001',
+          totalAmount: 100,
         },
         error: null,
       }
@@ -301,6 +303,38 @@ describe('ordered sync worker', () => {
     expect(await getSyncEntityMapping(STORE_ID, 'saleReturn', saleReturnId)).toMatchObject({
       remoteId: '86600000-0000-4000-8000-000000000001',
     })
+  })
+
+  it('keeps a cash sale return queued when local negative-cash approval has no server policy', async () => {
+    const rpc = mockRpc()
+    const saleId = '86820000-0000-4000-8000-000000000001'
+    const saleReturnId = '86820000-0000-4000-8000-000000000002'
+    const saleLineId = '86820000-0000-4000-8000-000000000003'
+    const productId = '86820000-0000-4000-8000-000000000004'
+    await saveSyncEntityMapping({ storeId: STORE_ID, entityType: 'sale', localId: saleId, remoteId: saleId })
+    await saveSyncEntityMapping({ storeId: STORE_ID, entityType: 'product', localId: productId, remoteId: productId })
+    const sale = { id: saleId, storeId: STORE_ID, customerId: null }
+    const saleReturn = {
+      id: saleReturnId,
+      storeId: STORE_ID,
+      dateKey: '2026-12-08',
+      saleId,
+      lines: [{ saleLineId, productId, quantity: 1, amount: 100, cost: 40 }],
+      totalAmount: 100,
+      refundMode: 'cash',
+      idempotencyKey: 'sale-return-negative-cash-001',
+    }
+    await enqueueSyncEvent({
+      storeId: STORE_ID,
+      eventType: 'sale_return.created',
+      idempotencyKey: saleReturn.idempotencyKey,
+      payload: { schemaVersion: 1, saleReturn, sale, allowNegativeCash: true, debts: [], cashMovements: [] },
+    })
+
+    const result = await processSyncQueue(STORE_ID)
+
+    expect(result).toMatchObject({ synced: 0, failed: 1, remaining: 1 })
+    expect(rpc).not.toHaveBeenCalled()
   })
 
   it('syncs a purchase return using mixed debt-first settlement', async () => {
