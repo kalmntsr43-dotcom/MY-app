@@ -85,6 +85,8 @@ export default function ShopWorkspace() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [moreOpen, setMoreOpen] = useState(false)
+  const [showSignOutConfirm, setShowSignOutConfirm] = useState(false)
+  const [signOutBusy, setSignOutBusy] = useState(false)
   const [isAdmin, setIsAdmin] = useState(false)
   const [syncNotice, setSyncNotice] = useState('')
   const [productSyncConflict, setProductSyncConflict] = useState<{ id: string; name: string } | null>(null)
@@ -94,8 +96,17 @@ export default function ShopWorkspace() {
   const location = useLocation()
 
   async function handleSignOut() {
-    const { error: signOutError } = await getSupabaseClient().auth.signOut()
-    if (signOutError) setError('تعذر تسجيل الخروج. تحقق من الاتصال وحاول مجدداً.')
+    if (signOutBusy) return
+    setSignOutBusy(true)
+    try {
+      const { error: signOutError } = await getSupabaseClient().auth.signOut()
+      if (signOutError) throw signOutError
+      setShowSignOutConfirm(false)
+    } catch {
+      setError('تعذر تسجيل الخروج. تحقق من الاتصال وحاول مجدداً.')
+    } finally {
+      setSignOutBusy(false)
+    }
   }
 
   async function handleResolveProductConflict(resolution: ProductConflictResolution) {
@@ -320,7 +331,7 @@ export default function ShopWorkspace() {
             <NavLink to="/settings" aria-label="إعدادات المحل" className="flex min-h-10 items-center gap-2 rounded-xl border border-slate-200 px-3 text-xs font-bold text-slate-700 transition hover:bg-slate-50">
               <Settings size={16} /><span className="hidden sm:inline">الإعدادات</span>
             </NavLink>
-            <button type="button" onClick={() => void handleSignOut()} aria-label="تسجيل الخروج" className="flex min-h-10 items-center gap-2 rounded-xl border border-slate-200 px-3 text-xs font-bold text-slate-700 transition hover:bg-slate-50">
+            <button type="button" onClick={() => setShowSignOutConfirm(true)} aria-label="تسجيل الخروج" className="flex min-h-10 items-center gap-2 rounded-xl border border-slate-200 px-3 text-xs font-bold text-slate-700 transition hover:bg-slate-50">
               <LogOut size={16} /><span className="hidden sm:inline">خروج</span>
             </button>
           </div>
@@ -382,9 +393,14 @@ export default function ShopWorkspace() {
               </div>
             ))}
           </nav>
-          <div className="mt-auto rounded-2xl border border-slate-100 bg-slate-50 p-3">
-            <p className="text-xs font-bold text-[#0f2a47]">العملة المعتمدة</p>
-            <p className="mt-1 text-xs text-slate-500">الريال اليمني · ر.ي</p>
+          <div className="mt-auto space-y-3 rounded-2xl border border-slate-100 bg-slate-50 p-3">
+            <div>
+              <p className="text-xs font-bold text-[#0f2a47]">العملة المعتمدة</p>
+              <p className="mt-1 text-xs text-slate-500">الريال اليمني · ر.ي</p>
+            </div>
+            <button type="button" onClick={() => setShowSignOutConfirm(true)} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-red-200 bg-white px-3 text-sm font-extrabold text-red-700 transition hover:border-red-300 hover:bg-red-50">
+              <LogOut size={17} /> تسجيل الخروج
+            </button>
           </div>
         </aside>
 
@@ -448,6 +464,23 @@ export default function ShopWorkspace() {
                   </NavLink>
                 )
               })}
+            </div>
+            <button type="button" onClick={() => { setMoreOpen(false); setShowSignOutConfirm(true) }} className="mt-3 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-red-200 bg-red-50 px-3 text-sm font-extrabold text-red-700 transition hover:bg-red-100">
+              <LogOut size={17} /> تسجيل الخروج
+            </button>
+          </section>
+        </div>
+      )}
+
+      {showSignOutConfirm && (
+        <div className="fixed inset-0 z-[70] flex items-end justify-center bg-slate-950/45 p-3 backdrop-blur-[2px] sm:items-center" onClick={() => !signOutBusy && setShowSignOutConfirm(false)}>
+          <section role="alertdialog" aria-modal="true" aria-labelledby="sign-out-title" aria-describedby="sign-out-description" className="w-full max-w-md rounded-[28px] border border-slate-200 bg-white p-5 shadow-2xl sm:p-6" onClick={(event) => event.stopPropagation()}>
+            <div className="mx-auto mb-4 grid size-14 place-items-center rounded-2xl bg-red-50 text-red-700 sm:mx-0"><LogOut size={25} /></div>
+            <h2 id="sign-out-title" className="text-lg font-black text-[#0f2a47]">هل تريد تسجيل الخروج؟</h2>
+            <p id="sign-out-description" className="mt-2 text-sm leading-7 text-slate-600">ستنتهي جلسة الدخول على هذا الجهاز. تسجيل الخروج لا يحذف بيانات محلك المحفوظة.</p>
+            <div className="mt-5 grid grid-cols-2 gap-2">
+              <button type="button" disabled={signOutBusy} onClick={() => void handleSignOut()} className="flex min-h-12 items-center justify-center rounded-xl bg-red-600 px-4 text-sm font-extrabold text-white transition hover:bg-red-700 disabled:cursor-wait disabled:opacity-60">{signOutBusy ? 'جارٍ الخروج...' : 'نعم، تسجيل الخروج'}</button>
+              <button type="button" disabled={signOutBusy} onClick={() => setShowSignOutConfirm(false)} className="min-h-12 rounded-xl border border-slate-200 bg-slate-50 px-4 text-sm font-extrabold text-[#0f2a47] transition hover:bg-slate-100 disabled:opacity-60">إلغاء</button>
             </div>
           </section>
         </div>
