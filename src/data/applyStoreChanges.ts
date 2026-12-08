@@ -352,10 +352,14 @@ export async function applyStoreChangeTransaction(
       const split = key.indexOf(':')
       const parentType = key.slice(0, split) as 'sale' | 'purchase'
       const parentId = key.slice(split + 1)
-      const parentTable = parentType === 'sale' ? db.sales : db.purchases
+      const parentTable = (parentType === 'sale' ? db.sales : db.purchases) as unknown as {
+        get(id: string): Promise<Row | undefined>
+        put(value: Row): Promise<unknown>
+      }
       const parent = await parentTable.get(parentId)
       if (!parent) throw new Error('تعذر تطبيق سطر فاتورة دون وجود الفاتورة.')
-      const byId = new Map(parent.lines.map((item) => [item.lineId ?? '', item]))
+      const existingLines = Array.isArray(parent.lines) ? parent.lines as Row[] : []
+      const byId = new Map<string, Row>(existingLines.map((item) => [String(item.lineId ?? ''), item]))
       for (const [lineId, patch] of patches) {
         if (patch) {
           const line = patch as Row
@@ -380,11 +384,18 @@ export async function applyStoreChangeTransaction(
       const split = key.indexOf(':')
       const parentType = key.slice(0, split) as 'saleReturn' | 'purchaseReturn'
       const parentId = key.slice(split + 1)
-      const parentTable = parentType === 'saleReturn' ? db.saleReturns : db.purchaseReturns
+      const parentTable = (parentType === 'saleReturn' ? db.saleReturns : db.purchaseReturns) as unknown as {
+        get(id: string): Promise<Row | undefined>
+        put(value: Row): Promise<unknown>
+      }
       const parent = await parentTable.get(parentId)
       if (!parent) throw new Error('تعذر تطبيق سطر مرتجع دون وجود سجل المرتجع.')
       const byId = new Map<string, Row>()
-      for (const line of parent.lines) byId.set(String(line.saleLineId ?? line.purchaseLineId), line as unknown as Row)
+      const existingReturnLines = Array.isArray(parent.lines) ? parent.lines as Row[] : []
+      for (const line of existingReturnLines) {
+        const reference = parentType === 'saleReturn' ? line.saleLineId : line.purchaseLineId
+        byId.set(String(reference ?? ''), line)
+      }
       for (const [lineId, patch] of patches) {
         if (!patch) byId.delete(lineId)
         else {
