@@ -38,7 +38,7 @@ declare
 begin
   if v_user_id is null then raise exception 'authentication_required'; end if;
   if p_store_id is null or p_local_payment_id is null
-     or p_party_type not in ('customer','supplier')
+     or p_party_type is null or p_party_type not in ('customer','supplier')
      or p_party_local_id is null or p_date_key is null
      or p_amount is null or p_amount <= 0
      or p_event_key is null or length(trim(p_event_key)) < 8
@@ -146,7 +146,6 @@ begin
     where pa.store_id = p_store_id
       and pa.payment_id = v_remote_payment_id
       and pa.debt_id = v_remote_debt_id
-      and pa.allocation_order = v_local_allocation.allocation_order
       and pa.amount = v_local_allocation.amount;
 
     if v_remote_allocation_id is null then
