@@ -14,6 +14,28 @@ const STORE_ID = '10000000-0000-4000-8000-000000000001'
 
 function mockRpc() {
   const rpc = vi.fn(async (name: string, args: Record<string, unknown>) => {
+    if (name === 'apply_sale_cancel_sync_event') {
+      return {
+        data: {
+          ok: true,
+          entityType: 'sale',
+          localId: args.p_local_sale_id,
+          remoteId: '86920000-0000-4000-8000-000000000001',
+        },
+        error: null,
+      }
+    }
+    if (name === 'apply_purchase_cancel_sync_event') {
+      return {
+        data: {
+          ok: true,
+          entityType: 'purchase',
+          localId: args.p_local_purchase_id,
+          remoteId: '86930000-0000-4000-8000-000000000001',
+        },
+        error: null,
+      }
+    }
     if (name === 'apply_sale_return_sync_event') {
       return {
         data: {
@@ -248,6 +270,62 @@ describe('ordered sync worker', () => {
     }))
     expect(await getSyncEntityMapping(STORE_ID, 'product', productId)).toMatchObject({ remoteId: productId })
     expect(await getSyncEntityMapping(STORE_ID, 'stockMovement', movementId)).toMatchObject({ remoteId: movementId })
+  })
+
+  it('syncs a cancelled sale using the existing server invoice mapping', async () => {
+    const rpc = mockRpc()
+    const saleId = '86920000-0000-4000-8000-000000000002'
+    await saveSyncEntityMapping({ storeId: STORE_ID, entityType: 'sale', localId: saleId, remoteId: '86920000-0000-4000-8000-000000000001' })
+    const sale = { id: saleId, storeId: STORE_ID, status: 'cancelled' }
+    const audit = {
+      id: '86920000-0000-4000-8000-000000000003',
+      storeId: STORE_ID,
+      dateKey: '2026-12-08',
+      action: 'sale_cancel',
+      referenceId: saleId,
+      reason: 'إدخال خاطئ',
+      idempotencyKey: 'sale-cancel-worker-event-001',
+    }
+    await enqueueSyncEvent({
+      storeId: STORE_ID,
+      eventType: 'sale.cancelled',
+      idempotencyKey: audit.idempotencyKey,
+      payload: { schemaVersion: 1, sale, audit, cashMovements: [] },
+    })
+    const result = await processSyncQueue(STORE_ID)
+    expect(result).toMatchObject({ synced: 1, failed: 0, remaining: 0 })
+    expect(rpc).toHaveBeenCalledWith('apply_sale_cancel_sync_event', expect.objectContaining({
+      p_local_sale_id: saleId,
+      p_reason: 'إدخال خاطئ',
+    }))
+  })
+
+  it('syncs a cancelled purchase using the existing server invoice mapping', async () => {
+    const rpc = mockRpc()
+    const purchaseId = '86930000-0000-4000-8000-000000000002'
+    await saveSyncEntityMapping({ storeId: STORE_ID, entityType: 'purchase', localId: purchaseId, remoteId: '86930000-0000-4000-8000-000000000001' })
+    const purchase = { id: purchaseId, storeId: STORE_ID, status: 'cancelled' }
+    const audit = {
+      id: '86930000-0000-4000-8000-000000000003',
+      storeId: STORE_ID,
+      dateKey: '2026-12-08',
+      action: 'purchase_cancel',
+      referenceId: purchaseId,
+      reason: 'شراء مكرر',
+      idempotencyKey: 'purchase-cancel-worker-event-001',
+    }
+    await enqueueSyncEvent({
+      storeId: STORE_ID,
+      eventType: 'purchase.cancelled',
+      idempotencyKey: audit.idempotencyKey,
+      payload: { schemaVersion: 1, purchase, audit, cashMovements: [] },
+    })
+    const result = await processSyncQueue(STORE_ID)
+    expect(result).toMatchObject({ synced: 1, failed: 0, remaining: 0 })
+    expect(rpc).toHaveBeenCalledWith('apply_purchase_cancel_sync_event', expect.objectContaining({
+      p_local_purchase_id: purchaseId,
+      p_reason: 'شراء مكرر',
+    }))
   })
 
   it('syncs a credit sale return against its exact source invoice line and debt', async () => {
