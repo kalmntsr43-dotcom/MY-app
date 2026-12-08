@@ -16,7 +16,7 @@ function getErrorMessage(error: unknown): string {
 function LoadingScreen() {
   return (
     <div dir="rtl" className="flex min-h-screen items-center justify-center bg-[#f3f6f9] p-6 text-center">
-      <div className="w-full max-w-sm rounded-2xl bg-white p-6 shadow">
+      <div className="w-full max-w-sm rounded-2xl border border-slate-200/80 bg-white p-6 shadow-[0_18px_48px_rgba(15,34,56,0.08)]">
         <p className="text-base font-bold text-gray-800">جاري تجهيز حسابك...</p>
       </div>
     </div>
@@ -124,7 +124,7 @@ export default function App() {
         <div className="w-full max-w-sm space-y-4 rounded-2xl bg-white p-6 shadow">
           <h2 className="text-lg font-bold text-red-700">تعذر التحقق من الحساب</h2>
           <p className="text-sm text-gray-700">{authError}</p>
-          <button type="button" onClick={() => window.location.reload()} className="w-full rounded-xl bg-[#0f2a47] px-4 py-3 text-sm font-bold text-white">
+          <button type="button" onClick={() => window.location.reload()} className="min-h-12 w-full rounded-xl bg-[#0f2a47] px-4 py-3 text-sm font-bold text-white transition hover:bg-[#173b60]">
             إعادة المحاولة
           </button>
         </div>
@@ -184,9 +184,9 @@ export default function App() {
           {access.accessMode === "expired" && (
             <div className="space-y-2 text-right">
               <label className="block text-sm font-bold text-slate-700" htmlFor="activation-code">كود التفعيل</label>
-              <input id="activation-code" value={activationCode} onChange={(event) => { setActivationCode(event.target.value); setActivationError(""); }} dir="ltr" autoComplete="off" className="min-h-12 w-full rounded-xl border border-slate-300 px-3 text-left font-mono" placeholder="أدخل كود التفعيل" />
+              <input id="activation-code" value={activationCode} onChange={(event) => { setActivationCode(event.target.value); setActivationError(""); }} dir="ltr" autoComplete="off" className="min-h-12 w-full rounded-xl border border-slate-300 bg-slate-50 px-3 text-left font-mono focus:border-[#e8590c] focus:ring-4 focus:ring-orange-500/10" placeholder="أدخل كود التفعيل" />
               {activationError && <p role="alert" className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">{activationError}</p>}
-              <button type="button" disabled={activationBusy || !activationCode.trim()} onClick={activateSubscription} className="w-full rounded-xl bg-[#e8590c] px-4 py-3 text-sm font-bold text-white disabled:opacity-50">{activationBusy ? "جارٍ تفعيل الاشتراك..." : "تفعيل الاشتراك"}</button>
+              <button type="button" disabled={activationBusy || !activationCode.trim()} onClick={activateSubscription} className="min-h-12 w-full rounded-xl bg-[#e8590c] px-4 py-3 text-sm font-bold text-white transition hover:bg-[#cf4e0b] disabled:opacity-50">{activationBusy ? "جارٍ تفعيل الاشتراك..." : "تفعيل الاشتراك"}</button>
             </div>
           )}
           <button type="button" onClick={refreshAccessStatus} className="w-full rounded-xl bg-[#0f2a47] px-4 py-3 text-sm font-bold text-white">
@@ -203,16 +203,16 @@ export default function App() {
   return (
     <>
       {access.accessMode === "trial" && (
-        <div dir="rtl" className="border-b border-emerald-200 bg-emerald-50 px-4 py-2 text-center text-sm font-bold text-emerald-900">
+        <div dir="rtl" className="border-b border-emerald-200/80 bg-emerald-50/90 px-4 py-2.5 text-center text-sm font-bold text-emerald-900">
           تجربتك المجانية فعّالة · متبقي {access.remainingDays} يوماً
         </div>
       )}
       {access.accessMode === "subscription" && access.subscriptionUntil && (
-        <div dir="rtl" className="border-b border-slate-200 bg-slate-50 px-4 py-2 text-center text-sm text-slate-700">
+        <div dir="rtl" className="border-b border-slate-200 bg-white px-4 py-2.5 text-center text-sm text-slate-700">
           الاشتراك فعّال حتى {new Date(access.subscriptionUntil).toLocaleDateString("ar-YE")}
         </div>
       )}
-      <div dir="rtl" className="border-b border-slate-200 bg-white px-4 py-2 text-center">
+      <div dir="rtl" className="border-b border-slate-200 bg-white px-4 py-3 text-center shadow-[0_2px_8px_rgba(15,34,56,0.025)]">
         <button type="button" onClick={() => { setShowActivation((value) => !value); setActivationError(""); }} className="text-sm font-bold text-[#0f2a47] underline underline-offset-4">
           {showActivation ? "إخفاء حقل كود التفعيل" : "لدي كود تفعيل أو أريد تمديد الاشتراك"}
         </button>
