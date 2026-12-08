@@ -260,15 +260,15 @@ export function ProductsScreen({ store }: Props) {
   }
 
   return (
-    <main className="mx-auto w-full max-w-5xl px-4 py-6 md:px-8">
+    <main className="mx-auto w-full max-w-6xl px-3 py-5 sm:px-5 md:px-8">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div><h1 className="text-2xl font-black tracking-tight text-[#0f2a47] dark:text-slate-100">المنتجات</h1><p className="mt-1 text-sm text-slate-500 dark:text-slate-400">إدارة الأصناف والأسعار والباركود والمخزون من مكان واحد.</p></div>
-        <button type="button" className="min-h-12 rounded-2xl bg-[#0f2a47] px-5 font-extrabold text-white shadow-[0_8px_18px_rgba(15,42,71,0.16)] transition hover:bg-[#173b60] active:scale-[0.98]" onClick={openNew}>＋ إضافة منتج</button>
+        <button type="button" className="min-h-12 rounded-xl bg-[#0f2a47] px-5 font-extrabold text-white shadow-[0_6px_16px_rgba(15,42,71,0.13)] transition hover:bg-[#173b60] active:scale-[0.98]" onClick={openNew}>＋ إضافة منتج</button>
       </div>
 
       {(error || notice) && <p className={`mt-4 rounded-xl px-4 py-3 text-sm ${error ? 'border border-red-200 bg-red-50 text-red-800' : 'border border-emerald-200 bg-emerald-50 text-emerald-800'}`} role={error ? 'alert' : 'status'}>{error || notice}</p>}
 
-      <div className="mt-5 rounded-2xl border border-slate-200 bg-white p-3 dark:border-slate-700 dark:bg-[#0b2035]">
+      <div className="mt-5 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_3px_14px_rgba(15,34,56,0.035)] dark:border-slate-700 dark:bg-[#0b2035]">
         <p className="mb-2 text-sm font-extrabold text-[#0f2a47] dark:text-slate-100">ما نوع الباركود الذي تريد تسجيله؟</p>
         <div className="mb-3 grid grid-cols-2 gap-2 rounded-xl bg-slate-100 p-1 dark:bg-slate-800">
           <button type="button" aria-pressed={barcodeTarget === 'unit'} onClick={() => setBarcodeTarget('unit')} className={`min-h-10 rounded-lg px-2 text-xs font-extrabold transition sm:text-sm ${barcodeTarget === 'unit' ? 'bg-white text-[#0f2a47] shadow-sm dark:bg-slate-700 dark:text-white' : 'text-slate-500'}`}>باركود الحبة</button>
@@ -283,15 +283,15 @@ export function ProductsScreen({ store }: Props) {
         <strong>مثال:</strong> إذا كان الكرتون يحتوي 24 حبة، سجّل عدد الحبات 24 وباركود الكرتون في خانته. المخزون يُحسب بالحبات؛ شراء كرتون يضيف 24 حبة وبيعه يخصم 24 حبة.
       </div>
       <div className="mt-5 grid gap-3 sm:grid-cols-[1fr_auto]">
-        <input aria-label="البحث في المنتجات بالاسم أو الباركود أو التصنيف" className="min-h-12 rounded-2xl border border-slate-300 bg-white px-4 shadow-sm transition placeholder:text-slate-400 focus:border-[#e8590c] focus:ring-2 focus:ring-orange-100 dark:border-slate-700 dark:bg-[#0f2a47]" placeholder="بحث بالاسم أو الباركود أو التصنيف" value={search} onChange={(event) => setSearch(event.target.value)} />
-        <label className="flex min-h-12 items-center gap-2 rounded-2xl border border-slate-300 px-4">
+        <input aria-label="البحث في المنتجات بالاسم أو الباركود أو التصنيف" className="min-h-12 rounded-xl border border-slate-300 bg-white px-4 shadow-sm transition placeholder:text-slate-400 focus:border-[#e8590c] focus:ring-2 focus:ring-orange-100 dark:border-slate-700 dark:bg-[#0f2a47]" placeholder="بحث بالاسم أو الباركود أو التصنيف" value={search} onChange={(event) => setSearch(event.target.value)} />
+        <label className="flex min-h-12 items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 text-sm font-semibold">
           <input type="checkbox" checked={showArchived} onChange={(event) => setShowArchived(event.target.checked)} />
           إظهار المؤرشفة
         </label>
       </div>
 
       {formOpen ? (
-        <section className="mt-5 rounded-3xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-[#0b2035]">
+        <section className="mt-5 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_4px_18px_rgba(15,34,56,0.035)] sm:p-5 dark:border-slate-700 dark:bg-[#0b2035]">
           <div className="mb-4 flex items-center justify-between gap-3">
             <h2 className="font-bold">{editing ? 'تعديل المنتج' : 'منتج جديد'}</h2>
             <button type="button" className="min-h-10 rounded-lg px-3 text-sm font-bold text-slate-500 hover:bg-slate-100" onClick={() => {
@@ -345,7 +345,7 @@ export function ProductsScreen({ store }: Props) {
             )}
           </div>
           <div className="mt-5 flex gap-3">
-            <button type="button" disabled={busy !== null} className="min-h-12 rounded-2xl bg-[#0f2a47] px-5 text-white disabled:cursor-not-allowed disabled:opacity-50" onClick={save}>{busy === 'save' ? 'جارٍ الحفظ...' : 'حفظ'}</button>
+            <button type="button" disabled={busy !== null} className="min-h-12 rounded-xl bg-[#0f2a47] px-5 text-white disabled:cursor-not-allowed disabled:opacity-50" onClick={save}>{busy === 'save' ? 'جارٍ الحفظ...' : 'حفظ'}</button>
             <button type="button" disabled={busy !== null} className="min-h-12 rounded-2xl border px-5 disabled:opacity-50" onClick={() => { setEditing(null); setFormOpen(false); setDraft(defaultDraft); setError('') }}>إلغاء</button>
           </div>
         </section>
@@ -370,7 +370,7 @@ export function ProductsScreen({ store }: Props) {
         ) : (
           <div className="grid gap-3">
             {filtered.map((product) => (
-              <article key={product.id} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-[0_3px_12px_rgba(15,42,71,0.04)] transition hover:border-orange-200 hover:shadow-[0_8px_22px_rgba(15,42,71,0.07)] dark:border-slate-700 dark:bg-[#0b2035]">
+              <article key={product.id} className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_3px_14px_rgba(15,34,56,0.035)] transition hover:border-orange-200 hover:shadow-[0_8px_22px_rgba(15,42,71,0.065)] dark:border-slate-700 dark:bg-[#0b2035]">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
                     <h2 className="text-base font-extrabold text-[#0f2a47] dark:text-slate-100">{product.name}</h2>
