@@ -77,7 +77,7 @@ export function HomeDashboard({ store }: Props) {
 
   return (
     <div className="mx-auto w-full max-w-6xl px-3 py-5 sm:px-5 md:px-8 md:py-7">
-      <section className="relative overflow-hidden rounded-[24px] bg-[#0f2a47] p-5 text-white shadow-[0_12px_32px_rgba(15,42,71,0.12)] sm:p-7 lg:p-8">
+      <section className="dashboard-hero relative overflow-hidden rounded-[24px] bg-[#0f2a47] p-5 text-white shadow-[0_12px_32px_rgba(15,42,71,0.12)] sm:p-7 lg:p-8">
         <div className="pointer-events-none absolute -left-12 -top-16 h-56 w-56 rounded-full border-[28px] border-white/5" />
         <div className="relative flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
           <div className="min-w-0">
@@ -142,7 +142,7 @@ export function HomeDashboard({ store }: Props) {
                 {cards.slice(0, 2).map((card) => {
                   const Icon = card.icon
                   return (
-                    <article key={card.label} className="min-w-0 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_3px_14px_rgba(15,34,56,0.035)] sm:p-5">
+                    <article key={card.label} className="dashboard-metric min-w-0 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_3px_14px_rgba(15,34,56,0.035)] sm:p-5">
                       <div className="flex items-center justify-between gap-3">
                         <p className="text-sm font-bold text-slate-600">{card.label}</p>
                         <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-orange-50 text-[#c94d0b]"><Icon size={19} /></span>
@@ -164,7 +164,7 @@ export function HomeDashboard({ store }: Props) {
                 {cards.slice(2).map((card) => {
                   const Icon = card.icon
                   return (
-                    <article key={card.label} className="min-w-0 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_3px_14px_rgba(15,34,56,0.035)]">
+                    <article key={card.label} className="dashboard-metric min-w-0 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_3px_14px_rgba(15,34,56,0.035)]">
                       <div className="flex items-center justify-between gap-2">
                         <p className="text-xs font-bold leading-5 text-slate-600">{card.label}</p>
                         <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-slate-50 text-[#0f2a47]"><Icon size={18} /></span>
