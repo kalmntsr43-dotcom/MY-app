@@ -99,6 +99,8 @@ begin
        or v_stock_value < 0 then raise exception 'invalid_product_stock'; end if;
 
     if p_event_type = 'product.created' then
+      -- Serialize barcode checks within one store to avoid concurrent duplicate inserts.
+      perform pg_advisory_xact_lock(hashtextextended(p_store_id::text, 0));
       if exists(select 1 from public.products where id = v_entity_id or (store_id = p_store_id and (
         (nullif(p_entity->>'barcode','') is not null and barcode = p_entity->>'barcode') or
         (nullif(p_entity->>'unitBarcode','') is not null and (barcode = p_entity->>'unitBarcode' or unit_barcode = p_entity->>'unitBarcode' or carton_barcode = p_entity->>'unitBarcode')) or
@@ -260,7 +262,7 @@ begin
   if not public.is_store_manager_or_owner(p_store_id) then
     raise exception 'opening_debt_role_not_allowed';
   end if;
-  if p_party_type not in ('customer','supplier') then raise exception 'invalid_debt_party_type'; end if;
+  if p_party_type is null or p_party_type not in ('customer','supplier') then raise exception 'invalid_debt_party_type'; end if;
   if jsonb_typeof(p_debt) <> 'object' then raise exception 'invalid_opening_debt'; end if;
   if (p_debt->>'storeId')::uuid is distinct from p_store_id then raise exception 'debt_store_mismatch'; end if;
 
