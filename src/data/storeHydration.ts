@@ -246,13 +246,25 @@ export async function hydrateEmptyStoreFromSnapshot(
     }
   }
   for (const item of products) requireReference(item.storeId === snapshot.storeId, 'المحل والمنتج')
+  const variantById = new Map(productVariants.map((item) => [item.id, item]))
+  const validateVariantReference = (productId: string, variantId?: string) => {
+    if (!variantId) return
+    const variant = variantById.get(variantId)
+    requireReference(Boolean(variant) && variant?.productId === productId, 'متغير المنتج المرتبط بالسجل')
+  }
   for (const item of sales) {
     if (item.customerId) requireReference(customerIds.has(item.customerId), 'عميل فاتورة البيع')
-    for (const line of item.lines) requireReference(productIds.has(line.productId), 'منتج فاتورة البيع')
+    for (const line of item.lines) {
+      requireReference(productIds.has(line.productId), 'منتج فاتورة البيع')
+      validateVariantReference(line.productId, line.variantId)
+    }
   }
   for (const item of purchases) {
     if (item.supplierId) requireReference(supplierIds.has(item.supplierId), 'مورد فاتورة الشراء')
-    for (const line of item.lines) requireReference(productIds.has(line.productId), 'منتج فاتورة الشراء')
+    for (const line of item.lines) {
+      requireReference(productIds.has(line.productId), 'منتج فاتورة الشراء')
+      validateVariantReference(line.productId, line.variantId)
+    }
   }
   for (const item of debts) requireReference(
     item.partyType === 'customer' ? customerIds.has(item.partyId) : supplierIds.has(item.partyId),
@@ -268,11 +280,17 @@ export async function hydrateEmptyStoreFromSnapshot(
   for (const item of damages) requireReference(productIds.has(item.productId), 'منتج التلف')
   for (const item of saleReturns) {
     requireReference(saleIds.has(item.saleId), 'فاتورة المرتجع')
-    for (const line of item.lines) requireReference(productIds.has(line.productId) && saleLineIds.has(String(line.saleLineId)), 'سطر مرتجع البيع')
+    for (const line of item.lines) {
+      requireReference(productIds.has(line.productId) && saleLineIds.has(String(line.saleLineId)), 'سطر مرتجع البيع')
+      validateVariantReference(line.productId, line.variantId)
+    }
   }
   for (const item of purchaseReturns) {
     requireReference(purchaseIds.has(item.purchaseId), 'فاتورة مرتجع الشراء')
-    for (const line of item.lines) requireReference(productIds.has(line.productId) && purchaseLineIds.has(String(line.purchaseLineId)), 'سطر مرتجع الشراء')
+    for (const line of item.lines) {
+      requireReference(productIds.has(line.productId) && purchaseLineIds.has(String(line.purchaseLineId)), 'سطر مرتجع الشراء')
+      validateVariantReference(line.productId, line.variantId)
+    }
   }
   for (const cart of suspendedCarts) {
     if (cart.customerId) requireReference(customerIds.has(cart.customerId), 'عميل السلة المعلقة')
