@@ -177,13 +177,13 @@ select is(
 select lives_ok(
   $$
     select public.post_payment(
-      '10000000-0000-4000-8000-000000000011',
-      date '2026-12-08',
-      'supplier',
-      '40000000-0000-4000-8000-000000000011',
-      100,
-      'supplier-payment-001',
-      jsonb_build_array(
+      p_store_id => '10000000-0000-4000-8000-000000000011',
+      p_date_key => date '2026-12-08',
+      p_party_type => 'supplier',
+      p_party_id => '40000000-0000-4000-8000-000000000011',
+      p_amount => 100,
+      p_idempotency_key => 'supplier-payment-001',
+      p_allocations => jsonb_build_array(
         jsonb_build_object(
           'debt_id',
           (select id::text from public.debts
@@ -192,8 +192,8 @@ select lives_ok(
           'amount',100
         )
       ),
-      'cash',
-      'اختبار سداد جزئي'
+      p_channel => 'cash',
+      p_note => 'اختبار سداد جزئي'
     )
   $$,
   'supplier payment applies a partial allocation'
@@ -223,13 +223,13 @@ select is(
 
 select is(
   public.post_payment(
-    '10000000-0000-4000-8000-000000000011',
-    date '2026-12-08',
-    'supplier',
-    '40000000-0000-4000-8000-000000000011',
-    100,
-    'supplier-payment-001',
-    jsonb_build_array(
+      p_store_id => '10000000-0000-4000-8000-000000000011',
+      p_date_key => date '2026-12-08',
+      p_party_type => 'supplier',
+      p_party_id => '40000000-0000-4000-8000-000000000011',
+      p_amount => 100,
+      p_idempotency_key => 'supplier-payment-001',
+      p_allocations => jsonb_build_array(
       jsonb_build_object(
         'debt_id',
         (select id::text from public.debts
