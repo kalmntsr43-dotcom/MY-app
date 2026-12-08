@@ -7,7 +7,7 @@ import {
 import { db } from './data/db'
 import { getSupabaseClient } from './supabaseClient'
 import type { Store as StoreType } from './domain/types'
-import { processSyncQueue } from './data/syncWorker'
+import { processStoreSync } from './data/syncWorker'
 import { downloadStoreSnapshot } from './data/storeSnapshot'
 import { hydrateEmptyStoreFromSnapshot } from './data/storeHydration'
 
@@ -154,9 +154,9 @@ export default function ShopWorkspace() {
       if (!active || running || !navigator.onLine) return
       running = true
       try {
-        // Unsupported event families remain queued; this worker only acknowledges
-        // events whose server RPC and identity mapping are implemented.
-        await processSyncQueue(store.id)
+        // Push this device's durable outbox before pulling remote transactions.
+        // The pull cursor advances only after each complete local transaction commits.
+        await processStoreSync(store.id)
       } catch {
         // Local data and the durable outbox remain intact for a later retry.
       } finally {
