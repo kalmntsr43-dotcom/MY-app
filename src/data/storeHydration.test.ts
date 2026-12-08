@@ -16,6 +16,7 @@ function snapshot(rows: SnapshotRow[]): StoreSnapshot {
     snapshotId: 'snapshot-restore-141',
     storeId,
     totalRows: rows.length,
+    baseRevision: 23,
     rows,
     createdAt: '2026-12-08T10:00:00.000Z',
     expiresAt: '2026-12-09T10:00:00.000Z',
@@ -71,6 +72,7 @@ describe('استعادة محل إلى جهاز فارغ', () => {
     expect(await db.products.get(productId)).toMatchObject({ name: 'منتج مستعاد', quantity: 7, storeId })
     expect(await db.customers.where('storeId').equals(storeId).count()).toBe(1)
     expect(await db.syncEntityMappings.count()).toBe(2)
+    expect(await db.syncCursors.get(storeId)).toMatchObject({ revision: 23 })
     expect(await db.syncEntityMappings.where('remoteId').equals(productId).first())
       .toMatchObject({ localId: productId, remoteId: productId, entityType: 'product' })
     const restoredCart = await db.suspendedCarts.where('storeId').equals(storeId).first()
