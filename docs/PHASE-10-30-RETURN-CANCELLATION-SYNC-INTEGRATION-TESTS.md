@@ -18,7 +18,14 @@ It exercises all four server wrappers used by return and cancellation outbox eve
 
 ## Validation status
 
-The new test file is awaiting GitHub Actions validation against a fresh local Supabase database. The result will be recorded after the complete suite passes.
+Verified by GitHub Actions on commit `90cbd22c4161344497409e2e5b672e97eca3db91`:
+
+- All migrations applied from an empty local Supabase database.
+- Application tests and production bundle build passed.
+- Eleven database test files passed with 268 assertions total.
+- Local Supabase stopped successfully.
+
+The first test attempt exposed a test-fixture mistake: the assertions assumed local invoice/debt IDs were the server IDs. The corrected test now resolves remote IDs through `sync_entity_mappings`, preserving the intended local/remote identity boundary.
 
 ## Limits
 
