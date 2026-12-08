@@ -107,7 +107,7 @@ export function AdminScreen() {
   }
 
   return (
-    <main className="mx-auto w-full max-w-6xl px-3 py-5 md:px-8">
+    <main className="mx-auto w-full max-w-6xl px-3 py-5 sm:px-5 md:px-8">
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <p className="text-xs font-extrabold text-[#e8590c]">إدارة الاشتراكات والصلاحيات</p>
@@ -119,7 +119,7 @@ export function AdminScreen() {
         </div>
       </header>
 
-      <section className="mt-5 rounded-3xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5 dark:border-slate-700 dark:bg-[#0b2035]">
+      <section className="mt-5 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_4px_18px_rgba(15,34,56,0.035)] sm:p-5 dark:border-slate-700 dark:bg-[#0b2035]">
         <div className="mb-4">
           <h2 className="font-extrabold text-slate-900 dark:text-slate-100">إنشاء كود تفعيل</h2>
           <p className="mt-1 text-xs leading-5 text-slate-500 dark:text-slate-400">حدد مدة الاشتراك وعدد مرات استخدام الكود. يظهر الكود كاملاً مرة واحدة فقط.</p>
