@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { Navigate, NavLink, Route, Routes, useLocation } from 'react-router-dom'
 import {
   BarChart3, Boxes, ChevronLeft, HandCoins, Home,
-  LogOut, Menu, Package, RotateCcw, Settings, ShoppingCart, Store, Truck, Wallet, X,
+  LogOut, Menu, Package, RotateCcw, Settings, ShoppingCart, Store, Truck, Wallet, X, ShieldCheck,
 } from 'lucide-react'
 import { db } from './data/db'
 import { getSupabaseClient } from './supabaseClient'
@@ -19,6 +19,7 @@ const CashScreen = lazy(() => import('./features/cash/CashScreen').then((module)
 const ReturnsScreen = lazy(() => import('./features/returns/ReturnsScreen').then((module) => ({ default: module.ReturnsScreen })))
 const ReportsScreen = lazy(() => import('./features/reports/ReportsScreen').then((module) => ({ default: module.ReportsScreen })))
 const SettingsScreen = lazy(() => import('./features/settings/SettingsScreen').then((module) => ({ default: module.SettingsScreen })))
+const AdminScreen = lazy(() => import('./features/admin/AdminScreen').then((module) => ({ default: module.AdminScreen })))
 
 const ACTIVE_STORE_KEY = 'daftar-al-mahall-active-store-v1'
 
@@ -81,6 +82,7 @@ export default function ShopWorkspace() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [moreOpen, setMoreOpen] = useState(false)
+  const [isAdmin, setIsAdmin] = useState(false)
   const moreTriggerRef = useRef<HTMLButtonElement>(null)
   const moreDialogRef = useRef<HTMLElement>(null)
   const moreCloseRef = useRef<HTMLButtonElement>(null)
@@ -99,6 +101,8 @@ export default function ShopWorkspace() {
       const { data: userResult, error: userError } = await client.auth.getUser()
       if (userError) throw userError
       if (!userResult.user) throw new Error('انتهت جلسة الدخول. سجّل الدخول مجدداً.')
+      const { data: adminFlag, error: adminCheckError } = await client.rpc('is_current_user_app_admin')
+      setIsAdmin(!adminCheckError && adminFlag === true)
       const { data: memberships, error: membershipError } = await client
         .from('store_memberships')
         .select('store_id')
@@ -164,11 +168,18 @@ export default function ShopWorkspace() {
     }
   }, [moreOpen])
 
-  const activeNavigation = useMemo(
-    () => allNavigation.find((item) => item.to === location.pathname) ?? allNavigation[0],
-    [location.pathname],
+  const visibleNavigationGroups = useMemo(
+    () => isAdmin
+      ? [...navigationGroups, { title: 'إدارة التطبيق', items: [{ to: '/admin', label: 'إدارة النظام', mobile: 'الإدارة', icon: ShieldCheck }] }]
+      : navigationGroups,
+    [isAdmin],
   )
-  const hasMoreActive = allNavigation.some((item) => !mobilePrimary.includes(item.to) && item.to === location.pathname)
+  const visibleNavigation = useMemo(() => visibleNavigationGroups.flatMap((group) => group.items), [visibleNavigationGroups])
+  const activeNavigation = useMemo(
+    () => visibleNavigation.find((item) => item.to === location.pathname) ?? visibleNavigation[0],
+    [location.pathname, visibleNavigation],
+  )
+  const hasMoreActive = visibleNavigation.some((item) => !mobilePrimary.includes(item.to) && item.to === location.pathname)
 
   if (loading) return <LoadingWorkspace />
   if (error) return <WorkspaceError message={error} retry={() => void loadStore()} />
@@ -230,7 +241,7 @@ export default function ShopWorkspace() {
             <p className="mt-1 truncate text-sm font-black text-[#0f2a47]">{store.name}</p>
           </div>
           <nav aria-label="القائمة الرئيسية" className="space-y-5">
-            {navigationGroups.map((group) => (
+            {visibleNavigationGroups.map((group) => (
               <div key={group.title}>
                 <p className="mb-2 px-3 text-[11px] font-extrabold text-slate-400">{group.title}</p>
                 <div className="space-y-1">
@@ -266,6 +277,7 @@ export default function ShopWorkspace() {
               <Route path="/cash" element={<CashScreen store={store} />} />
               <Route path="/returns" element={<ReturnsScreen store={store} />} />
               <Route path="/reports" element={<ReportsScreen store={store} />} />
+              <Route path="/admin" element={isAdmin ? <AdminScreen /> : <Navigate to="/" replace />} />
               <Route path="/settings" element={<SettingsScreen store={store} onStoreChange={(next) => {
                 setStore(next)
                 localStorage.setItem(ACTIVE_STORE_KEY, next.id)
