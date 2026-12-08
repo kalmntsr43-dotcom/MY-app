@@ -183,10 +183,10 @@ export function SettingsScreen({ store, onStoreChange }: Props) {
   }
 
   return (
-    <main className="mx-auto w-full max-w-5xl px-4 py-6 md:px-8">
+    <main className="mx-auto w-full max-w-6xl px-3 py-5 sm:px-5 md:px-8">
       <h1 className="text-2xl font-black tracking-tight text-[#0f2a47] dark:text-slate-100">الإعدادات</h1><p className="mt-1 text-sm text-slate-500 dark:text-slate-400">إدارة المحلات، رسائل التذكير، النسخ الاحتياطي وحماية بياناتك.</p>
 
-      <section className="mt-5 rounded-3xl border border-slate-200 bg-white p-5 shadow-[0_4px_16px_rgba(15,42,71,0.045)] dark:border-slate-700 dark:bg-[#0b2035]">
+      <section className="mt-5 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_4px_18px_rgba(15,34,56,0.035)] sm:p-5 dark:border-slate-700 dark:bg-[#0b2035]">
         <h2 className="font-bold">المحل الحالي</h2>
         <p className="mt-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm leading-6 text-amber-900">تنبيه: تبديل الدور وإنشاء محل من هذه الشاشة يُحفظان محلياً على هذا الجهاز فقط حالياً. لا يمثل ذلك صلاحيات حساب آمنة أو إنشاء محل سحابي.</p>
         <p className="mt-2 text-lg">{store.name}</p>
@@ -214,7 +214,7 @@ export function SettingsScreen({ store, onStoreChange }: Props) {
       <section className="mt-5 rounded-3xl border border-slate-200 bg-white p-5 shadow-[0_4px_16px_rgba(15,42,71,0.045)] dark:border-slate-700 dark:bg-[#0b2035]">
         <h2 className="font-bold">رسائل تذكير الديون</h2>
         <p className="mt-2 text-sm leading-6 text-slate-500">اكتب أسلوب الرسالة الذي يناسبك. سيستخدم النص نفسه عند تجهيز تذكير واتساب أو SMS، مع إدراج بيانات العميل والمحل والمبلغ تلقائياً.</p>
-        <div className="mt-3 rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm leading-7 text-slate-700">
+        <div className="mt-3 rounded-xl border border-slate-200/80 bg-slate-50/80 p-3 text-sm leading-7 text-slate-700">
           <p className="font-bold">قواعد ثابتة لا تحذفها من النص:</p>
           <ul className="mt-1 list-inside list-disc">
             <li><code>{'{customerName}'}</code> اسم العميل</li>
@@ -231,7 +231,7 @@ export function SettingsScreen({ store, onStoreChange }: Props) {
           placeholder={DEBT_REMINDER_DEFAULT_TEMPLATE}
         />
         {templateError && <p className="mt-2 text-sm text-red-700" role="alert">{templateError}</p>}
-        <div className="mt-3 rounded-xl border border-slate-200 bg-slate-50 p-3">
+        <div className="mt-3 rounded-xl border border-slate-200/80 bg-slate-50/80 p-3">
           <p className="text-xs font-bold text-slate-500">معاينة شكل الرسالة</p>
           <p className="mt-2 whitespace-pre-wrap text-sm leading-7 text-slate-800">{buildDebtReminderMessage(debtReminderTemplate || DEBT_REMINDER_DEFAULT_TEMPLATE, { customerName: 'أحمد', storeName: store.name, balance: '5,000 ر.ي' })}</p>
         </div>
