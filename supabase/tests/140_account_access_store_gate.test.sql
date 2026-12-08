@@ -116,12 +116,7 @@ select throws_ok(
 
 
 select throws_ok(
-  $ insert into public.stores(id,owner_user_id,name,activity)
-     values (
-       '10000000-0000-4000-8000-000000000159',
-       '00000000-0000-4000-8000-000000000151',
-       'محل ممنوع','mixed'
-     ) $,
+  'insert into public.stores(id,owner_user_id,name,activity) values (''10000000-0000-4000-8000-000000000159'',''00000000-0000-4000-8000-000000000151'',''محل ممنوع'',''mixed'')',
   '42501',
   'new row violates row-level security policy for table "stores"',
   'expired account cannot bypass the store-creation RPC with a direct insert'
