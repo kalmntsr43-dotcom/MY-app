@@ -202,6 +202,9 @@ async function applyEvent(event: SyncOutboxRecord): Promise<void> {
     }
     const refundMode = requiredString(saleReturn.refundMode, 'طريقة رد مبلغ المرتجع')
     if (refundMode !== 'cash' && refundMode !== 'credit') throw new Error('طريقة رد مبلغ المرتجع غير مدعومة.')
+    if (refundMode === 'cash' && payload.allowNegativeCash === true) {
+      throw new Error('هذا المرتجع يسمح محلياً برصيد صندوق سالب، لكن RPC الخادمية الحالية لا تدعم هذه السياسة؛ بقي الحدث محلياً بأمان.')
+    }
     if (!Array.isArray(saleReturn.lines) || saleReturn.lines.length === 0) {
       throw new Error('مرتجع البيع لا يحتوي على أسطر.')
     }
@@ -517,6 +520,18 @@ async function applyEvent(event: SyncOutboxRecord): Promise<void> {
   if (result.ok !== true) throw new Error('لم يؤكد الخادم حفظ حدث المزامنة.')
   const remoteId = requiredString(result.remoteId, 'معرّف السجل السحابي')
   if (result.entityType !== entityType) throw new Error('نوع السجل الذي أعاده الخادم غير مطابق للحدث.')
+
+  if (event.eventType === 'sale_return.created' || event.eventType === 'purchase_return.created') {
+    const returnRecord = asRecord(
+      payload[event.eventType === 'sale_return.created' ? 'saleReturn' : 'purchaseReturn'],
+      'المرتجع',
+    )
+    const localTotal = requiredInteger(returnRecord.totalAmount, 'قيمة المرتجع المحلية')
+    const remoteTotal = requiredInteger(result.totalAmount, 'قيمة المرتجع الخادمية')
+    if (localTotal !== remoteTotal) {
+      throw new Error('قيمة المرتجع في الخادم لا تطابق الدفتر المحلي؛ تم إيقاف تأكيد الحدث للمراجعة.')
+    }
+  }
 
   await saveSyncEntityMapping({
     storeId: event.storeId,
