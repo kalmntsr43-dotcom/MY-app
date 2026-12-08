@@ -39,6 +39,10 @@ begin
     raise exception 'cash_adjustment_role_not_allowed';
   end if;
 
+  if p_allow_negative is null or (p_direction <> 'out' and p_allow_negative) then
+    raise exception 'invalid_negative_cash_policy';
+  end if;
+
   if p_direction is null or p_direction not in ('in','out')
      or p_date_key is null or p_amount is null or p_amount <= 0
      or length(trim(coalesce(p_description,''))) = 0
