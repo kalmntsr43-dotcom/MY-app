@@ -1,6 +1,6 @@
 begin;
 
-select plan(9);
+select plan(10);
 
 insert into auth.users (
   id,aud,role,email,encrypted_password,email_confirmed_at,
@@ -42,6 +42,13 @@ values (
   '30000000-0000-4000-8000-000000000171',
   '10000000-0000-4000-8000-000000000171',
   'عميل قبل التعديل'
+);
+
+select is(
+  (select count(*)::integer from public.store_sync_change_log
+   where store_id='10000000-0000-4000-8000-000000000171'),
+  3,
+  'store, product, and customer inserts are captured before the authenticated pull'
 );
 
 create temporary table pull_test_state (
