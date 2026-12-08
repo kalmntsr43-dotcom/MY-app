@@ -179,7 +179,6 @@ begin
     union all select 'expense',t.id,to_jsonb(t) from public.expenses t where t.store_id=p_store_id
     union all select 'sale',t.id,to_jsonb(t) from public.sales t where t.store_id=p_store_id
     union all select 'saleLine',t.id,to_jsonb(t) from public.sale_lines t where t.store_id=p_store_id
-    union all select 'purchase',t.id,to_jsonb(t) from public.purchase_lines t where t.store_id=p_store_id
     union all select 'purchase',t.id,to_jsonb(t) from public.purchases t where t.store_id=p_store_id
     union all select 'purchaseLine',t.id,to_jsonb(t) from public.purchase_lines t where t.store_id=p_store_id
     union all select 'debt',t.id,to_jsonb(t) from public.debts t where t.store_id=p_store_id
