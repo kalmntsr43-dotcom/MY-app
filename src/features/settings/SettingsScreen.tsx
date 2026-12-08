@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { db } from '../../data/db'
 import { createBackup, importBackup, validateBackup, type BackupPayload } from '../../domain/backup'
 import type { Role, Store } from '../../domain/types'
-import { DEBT_REMINDER_DEFAULT_TEMPLATE, saveDebtReminderTemplate, getDebtReminderTemplate, validateDebtReminderTemplate } from '../../domain/debtReminderTemplate'
+import { DEBT_REMINDER_DEFAULT_TEMPLATE, buildDebtReminderMessage, saveDebtReminderTemplate, getDebtReminderTemplate, validateDebtReminderTemplate } from '../../domain/debtReminderTemplate'
 
 interface Props {
   store: Store
@@ -214,6 +214,11 @@ export function SettingsScreen({ store, onStoreChange }: Props) {
           placeholder={DEBT_REMINDER_DEFAULT_TEMPLATE}
         />
         {templateError && <p className="mt-2 text-sm text-red-700" role="alert">{templateError}</p>}
+        <div className="mt-3 rounded-xl border border-slate-200 bg-slate-50 p-3">
+          <p className="text-xs font-bold text-slate-500">معاينة شكل الرسالة</p>
+          <p className="mt-2 whitespace-pre-wrap text-sm leading-7 text-slate-800">{buildDebtReminderMessage(debtReminderTemplate || DEBT_REMINDER_DEFAULT_TEMPLATE, { customerName: 'أحمد', storeName: store.name, balance: '5,000 ر.ي' })}</p>
+        </div>
+
         <div className="mt-3 flex flex-wrap gap-2">
           <button type="button" className="min-h-11 rounded-xl bg-[#0f2a47] px-5 font-bold text-white" onClick={saveReminderTemplate}>حفظ نص التذكير</button>
           <button type="button" className="min-h-11 rounded-xl border border-slate-300 px-4" onClick={() => { setDebtReminderTemplate(DEBT_REMINDER_DEFAULT_TEMPLATE); setTemplateError('') }}>استعادة النص الافتراضي</button>
