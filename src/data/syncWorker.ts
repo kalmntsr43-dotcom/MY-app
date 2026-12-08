@@ -606,14 +606,31 @@ async function applyEvent(event: SyncOutboxRecord): Promise<void> {
         throw new Error('حركة المخزون الافتتاحية لا تطابق المنتج أو المحل.')
       }
     }
-    functionName = 'apply_catalog_sync_event'
-    args = {
-      p_store_id: event.storeId,
-      p_event_type: event.eventType,
-      p_local_id: localId,
-      p_event_key: event.idempotencyKey,
-      p_entity: entity,
-      p_opening_movement: openingMovement ?? null,
+    if (event.eventType === 'product.updated' || event.eventType === 'product.archived') {
+      const baseEntity = asRecord(payload.baseProduct, 'نسخة المنتج السابقة')
+      if (baseEntity.id !== localId || baseEntity.storeId !== event.storeId) {
+        throw new Error('نسخة المنتج السابقة لا تطابق السجل المراد تعديله؛ أوقفنا الرفع لتجنب تعارض الأجهزة.')
+      }
+      functionName = 'apply_catalog_sync_event_with_conflict_guard'
+      args = {
+        p_store_id: event.storeId,
+        p_event_type: event.eventType,
+        p_local_id: localId,
+        p_event_key: event.idempotencyKey,
+        p_entity: entity,
+        p_opening_movement: openingMovement ?? null,
+        p_base_entity: baseEntity,
+      }
+    } else {
+      functionName = 'apply_catalog_sync_event'
+      args = {
+        p_store_id: event.storeId,
+        p_event_type: event.eventType,
+        p_local_id: localId,
+        p_event_key: event.idempotencyKey,
+        p_entity: entity,
+        p_opening_movement: openingMovement ?? null,
+      }
     }
   } else if (event.eventType === 'debt.opening_created') {
     const debt = asRecord(payload.debt, 'الدين الافتتاحي')
