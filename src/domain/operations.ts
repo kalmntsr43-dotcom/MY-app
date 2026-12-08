@@ -922,6 +922,7 @@ export interface PurchaseReturnInput {
 export interface DamageInput {
   storeId: EntityId
   productId: EntityId
+  variantId?: EntityId
   quantity: number
   note?: string
   idempotencyKey: string
@@ -1406,7 +1407,7 @@ export async function createPurchaseReturn(input: PurchaseReturnInput): Promise<
 
 export async function recordDamage(input: DamageInput): Promise<DamageRecord> {
   await assertDayOpen(input.storeId, input.dateKey)
-  return db.transaction('rw', [db.operations, db.damages, db.products, db.stores, db.audits, db.stockMovements, db.syncOutbox], async () => {
+  return db.transaction('rw', [db.operations, db.damages, db.products, db.productVariants, db.stores, db.audits, db.stockMovements, db.syncOutbox], async () => {
     const existing = await db.operations
       .where('[storeId+idempotencyKey]')
       .equals([input.storeId, input.idempotencyKey])
@@ -1414,7 +1415,7 @@ export async function recordDamage(input: DamageInput): Promise<DamageRecord> {
     if (existing) {
       const damage = await db.damages.get(existing.referenceId)
       if (existing.operation !== 'damage' || !damage) throw new Error('مفتاح العملية مستخدم لنوع عملية مختلف أو تعذر استعادة سجل التلف')
-      if (damage.productId !== input.productId || damage.quantity !== input.quantity ||
+      if (damage.productId !== input.productId || damage.variantId !== input.variantId || damage.quantity !== input.quantity ||
           (damage.note ?? '') !== (input.note ?? '') ||
           (input.dateKey !== undefined && damage.dateKey !== input.dateKey)) {
         throw new Error('مفتاح التلف مستخدم لطلب مختلف؛ أنشئ مفتاحاً جديداً')
@@ -1428,22 +1429,23 @@ export async function recordDamage(input: DamageInput): Promise<DamageRecord> {
     const product = await db.products.get(input.productId)
     if (!product) throw new Error('الصنف غير موجود')
     if (product.storeId !== input.storeId) throw new Error('الصنف لا ينتمي لهذا المحل')
-    if (!Number.isSafeInteger(product.quantity) ||
-        !Number.isSafeInteger(product.stockValue) || product.stockValue < 0 ||
-        !Number.isSafeInteger(product.lastKnownCost) || product.lastKnownCost < 0) {
-      throw new Error('بيانات مخزون الصنف غير صالحة')
+    const variants = await db.productVariants.where('productId').equals(product.id).toArray()
+    if (variants.length > 0 && !input.variantId) throw new Error('هذا الصنف له خيارات؛ حدد المقاس أو اللون قبل تسجيل التلف')
+    const variant = input.variantId ? await db.productVariants.get(input.variantId) : undefined
+    if (input.variantId && (!variant || variant.storeId !== input.storeId || variant.productId !== product.id || variant.archived)) {
+      throw new Error('متغير المنتج غير موجود أو غير نشط')
     }
-    if (store.preventNegativeStock && input.quantity > product.quantity) {
-      throw new Error('كمية التلف تتجاوز المخزون المتاح')
-    }
-
-    const knownQuantity = Math.max(0, Math.min(product.quantity, input.quantity))
-    const knownCost = product.quantity > 0
-      ? product.stockValue > 0
-        ? allocateStockCost(product.stockValue, product.quantity, knownQuantity)
-        : product.unit === 'gram'
-          ? calculatePerKilogramLineTotal(knownQuantity, product.lastKnownCost)
-          : knownQuantity * product.lastKnownCost
+    const stockQuantity = variant ? variant.quantity : product.quantity
+    const stockValue = variant ? variant.stockValue : product.stockValue
+    const unitCost = variant ? variant.unitCost : product.lastKnownCost
+    if (!Number.isSafeInteger(stockQuantity) || !Number.isSafeInteger(stockValue) || stockValue < 0 ||
+        !Number.isSafeInteger(unitCost) || unitCost < 0) throw new Error('بيانات مخزون الصنف أو الخيار غير صالحة')
+    if (store.preventNegativeStock && input.quantity > stockQuantity) throw new Error('كمية التلف تتجاوز المخزون المتاح للخيار')
+    const knownQuantity = Math.max(0, Math.min(stockQuantity, input.quantity))
+    const knownCost = stockQuantity > 0
+      ? stockValue > 0 ? allocateStockCost(stockValue, stockQuantity, knownQuantity)
+        : product.unit === 'gram' ? calculatePerKilogramLineTotal(knownQuantity, unitCost)
+          : knownQuantity * unitCost
       : 0
     if (!Number.isSafeInteger(knownCost)) throw new Error('تكلفة التلف تتجاوز الحد المسموح')
     const excessQuantity = input.quantity - knownQuantity
@@ -1452,8 +1454,8 @@ export async function recordDamage(input: DamageInput): Promise<DamageRecord> {
     }
     const excessCost = excessQuantity > 0
       ? product.unit === 'gram'
-        ? calculatePerKilogramLineTotal(excessQuantity, product.lastKnownCost)
-        : excessQuantity * product.lastKnownCost
+        ? calculatePerKilogramLineTotal(excessQuantity, unitCost)
+        : excessQuantity * unitCost
       : 0
     if (!Number.isSafeInteger(excessCost)) throw new Error('تكلفة التلف تتجاوز الحد المسموح')
     const cost = knownCost + excessCost
@@ -1461,6 +1463,13 @@ export async function recordDamage(input: DamageInput): Promise<DamageRecord> {
 
     const resultingQuantity = product.quantity - input.quantity
     if (!Number.isSafeInteger(resultingQuantity)) throw new Error('كمية المخزون تتجاوز الحد المسموح')
+    if (variant) {
+      variant.quantity -= input.quantity
+      variant.stockValue = Math.max(0, variant.stockValue - knownCost)
+      if (variant.quantity === 0) variant.stockValue = 0
+      variant.updatedAt = new Date().toISOString()
+      await db.productVariants.put(variant)
+    }
     product.quantity = resultingQuantity
     product.stockValue = Math.max(0, product.stockValue - knownCost)
     if (product.quantity === 0) product.stockValue = 0
@@ -1472,6 +1481,7 @@ export async function recordDamage(input: DamageInput): Promise<DamageRecord> {
       ...base(input.storeId),
       dateKey,
       productId: product.id,
+      variantId: variant?.id,
       quantity: input.quantity,
       cost,
       note: input.note,
@@ -1485,6 +1495,7 @@ export async function recordDamage(input: DamageInput): Promise<DamageRecord> {
       updatedAt: new Date().toISOString(),
       dateKey,
       productId: product.id,
+      variantId: variant?.id,
       type: 'damage',
       quantityChange: -input.quantity,
       costImpact: -cost,
@@ -1501,7 +1512,7 @@ export async function recordDamage(input: DamageInput): Promise<DamageRecord> {
     const audit: AuditRecord = { ...base(input.storeId), dateKey, action: 'damage', referenceId: damage.id, details: `تلف ${input.quantity} من ${product.name} بتكلفة ${cost} ريال`, idempotencyKey: input.idempotencyKey }
     await db.audits.put(audit)
     const stockMovements = await db.stockMovements.where('referenceId').equals(damage.id).toArray()
-    await enqueueSyncEvent({ storeId: input.storeId, eventType: 'inventory.damage_created', idempotencyKey: input.idempotencyKey, payload: { schemaVersion: 1, damage, product, stockMovements, audit } })
+    await enqueueSyncEvent({ storeId: input.storeId, eventType: 'inventory.damage_created', idempotencyKey: input.idempotencyKey, payload: { schemaVersion: 1, damage, product, variant, stockMovements, audit } })
     return damage
   })
 }
@@ -1509,6 +1520,7 @@ export async function recordDamage(input: DamageInput): Promise<DamageRecord> {
 export interface StockCountInput {
   storeId: EntityId
   productId: EntityId
+  variantId?: EntityId
   actualQuantity: number
   note?: string
   idempotencyKey: string
@@ -1527,7 +1539,7 @@ export async function recordStockCount(input: StockCountInput): Promise<StockCou
   }
 
   return db.transaction('rw', [
-    db.operations, db.stockCounts, db.products, db.stores, db.audits, db.stockMovements, db.syncOutbox,
+    db.operations, db.stockCounts, db.products, db.productVariants, db.stores, db.audits, db.stockMovements, db.syncOutbox,
   ], async () => {
     const existing = await db.operations
       .where('[storeId+idempotencyKey]')
@@ -1536,7 +1548,7 @@ export async function recordStockCount(input: StockCountInput): Promise<StockCou
     if (existing) {
       const restored = await db.stockCounts.get(existing.referenceId)
       if (existing.operation !== 'stock_count' || !restored) throw new Error('مفتاح العملية مستخدم لنوع عملية مختلف أو تعذر استعادة تسوية الجرد')
-      if (restored.productId !== input.productId || restored.actualQuantity !== input.actualQuantity ||
+      if (restored.productId !== input.productId || restored.variantId !== input.variantId || restored.actualQuantity !== input.actualQuantity ||
           (restored.note ?? '') !== (input.note ?? '') ||
           (input.dateKey !== undefined && restored.dateKey !== input.dateKey)) {
         throw new Error('مفتاح الجرد مستخدم لطلب مختلف؛ أنشئ مفتاحاً جديداً')
@@ -1549,54 +1561,56 @@ export async function recordStockCount(input: StockCountInput): Promise<StockCou
     const product = await db.products.get(input.productId)
     if (!product) throw new Error('الصنف غير موجود')
     if (product.storeId !== input.storeId) throw new Error('الصنف لا ينتمي لهذا المحل')
-    if (!Number.isSafeInteger(product.quantity) ||
-        !Number.isSafeInteger(product.stockValue) || product.stockValue < 0 ||
-        !Number.isSafeInteger(product.lastKnownCost) || product.lastKnownCost < 0) {
-      throw new Error('بيانات مخزون الصنف غير صالحة للجرد')
+    const variants = await db.productVariants.where('productId').equals(product.id).toArray()
+    if (variants.length > 0 && !input.variantId) throw new Error('هذا الصنف له خيارات؛ حدد المقاس أو اللون قبل تسوية الجرد')
+    const variant = input.variantId ? await db.productVariants.get(input.variantId) : undefined
+    if (input.variantId && (!variant || variant.storeId !== input.storeId || variant.productId !== product.id || variant.archived)) {
+      throw new Error('متغير المنتج غير موجود أو غير نشط')
     }
-    if (product.quantity <= 0 && product.stockValue !== 0) {
-      throw new Error('قيمة المخزون لا تتطابق مع الكمية الحالية؛ يلزم تصحيحها قبل الجرد')
+    const systemQuantity = variant ? variant.quantity : product.quantity
+    const currentStockValue = variant ? variant.stockValue : product.stockValue
+    const lastCost = variant ? variant.unitCost : product.lastKnownCost
+    if (!Number.isSafeInteger(systemQuantity) || !Number.isSafeInteger(currentStockValue) || currentStockValue < 0 ||
+        !Number.isSafeInteger(lastCost) || lastCost < 0 || (systemQuantity <= 0 && currentStockValue !== 0)) {
+      throw new Error('بيانات مخزون الصنف أو الخيار غير صالحة للجرد')
     }
-
-    const systemQuantity = product.quantity
     const difference = input.actualQuantity - systemQuantity
     let costImpact = 0
-
+    let nextStockValue = currentStockValue
     if (difference > 0) {
       let addedCost: number
-      if (systemQuantity > 0 && product.stockValue > 0) {
-        const numerator = BigInt(product.stockValue) * BigInt(difference) * 2n + BigInt(systemQuantity)
+      if (systemQuantity > 0 && currentStockValue > 0) {
+        const numerator = BigInt(currentStockValue) * BigInt(difference) * 2n + BigInt(systemQuantity)
         const rounded = numerator / (2n * BigInt(systemQuantity))
         if (rounded > BigInt(Number.MAX_SAFE_INTEGER)) throw new Error('تكلفة زيادة المخزون تتجاوز الحد المسموح')
         addedCost = Number(rounded)
       } else {
-        // Negative or zero-valued stock has no reliable carrying value.
-        // Clear any negative quantity first, then value only physical units
-        // using the last known per-piece or per-kilogram cost.
         const unitsToValue = systemQuantity < 0 ? input.actualQuantity : difference
-        addedCost = unitsToValue === 0 || product.lastKnownCost === 0
-          ? 0
-          : product.unit === 'gram'
-            ? calculatePerKilogramLineTotal(unitsToValue, product.lastKnownCost)
-            : unitsToValue * product.lastKnownCost
+        addedCost = unitsToValue === 0 || lastCost === 0 ? 0
+          : product.unit === 'gram' ? calculatePerKilogramLineTotal(unitsToValue, lastCost) : unitsToValue * lastCost
       }
-      if (!Number.isSafeInteger(addedCost) || !Number.isSafeInteger(product.stockValue + addedCost)) {
-        throw new Error('قيمة المخزون بعد الجرد تتجاوز الحد المسموح')
-      }
-      product.stockValue += addedCost
+      if (!Number.isSafeInteger(addedCost) || !Number.isSafeInteger(currentStockValue + addedCost)) throw new Error('قيمة المخزون بعد الجرد تتجاوز الحد المسموح')
+      nextStockValue = currentStockValue + addedCost
       costImpact = addedCost
     } else if (difference < 0) {
-      const removedQuantity = -difference
-      const removedCost = allocateStockCost(product.stockValue, systemQuantity, removedQuantity)
-      if (!Number.isSafeInteger(removedCost) || removedCost > product.stockValue) {
-        throw new Error('تعذر حساب تكلفة نقص المخزون بأمان')
-      }
-      product.stockValue -= removedCost
+      const removedCost = allocateStockCost(currentStockValue, systemQuantity, -difference)
+      if (!Number.isSafeInteger(removedCost) || removedCost > currentStockValue) throw new Error('تعذر حساب تكلفة نقص المخزون بأمان')
+      nextStockValue = currentStockValue - removedCost
       costImpact = -removedCost
     }
-
-    product.quantity = input.actualQuantity
-    if (input.actualQuantity === 0) product.stockValue = 0
+    if (input.actualQuantity === 0) nextStockValue = 0
+    if (variant) {
+      variant.quantity = input.actualQuantity
+      variant.stockValue = nextStockValue
+      variant.unitCost = input.actualQuantity > 0 && nextStockValue > 0 ? Math.floor(nextStockValue / input.actualQuantity) : variant.unitCost
+      variant.updatedAt = new Date().toISOString()
+      await db.productVariants.put(variant)
+      product.quantity += difference
+      product.stockValue = Math.max(0, product.stockValue + costImpact)
+    } else {
+      product.quantity = input.actualQuantity
+      product.stockValue = nextStockValue
+    }
     product.updatedAt = new Date().toISOString()
     await db.products.put(product)
 
@@ -1605,6 +1619,7 @@ export async function recordStockCount(input: StockCountInput): Promise<StockCou
       ...base(input.storeId),
       dateKey,
       productId: product.id,
+      variantId: variant?.id,
       systemQuantity,
       actualQuantity: input.actualQuantity,
       difference,
@@ -1616,6 +1631,7 @@ export async function recordStockCount(input: StockCountInput): Promise<StockCou
       ...base(input.storeId),
       dateKey,
       productId: product.id,
+      variantId: variant?.id,
       type: 'count',
       quantityChange: difference,
       costImpact,
@@ -1632,7 +1648,7 @@ export async function recordStockCount(input: StockCountInput): Promise<StockCou
     const audit: AuditRecord = { ...base(input.storeId), dateKey, action: 'stock_count', referenceId: count.id, details: `تسوية جرد ${product.name}: ${systemQuantity} ← ${input.actualQuantity}`, reason: input.note, idempotencyKey: input.idempotencyKey }
     await db.audits.put(audit)
     const stockMovements = await db.stockMovements.where('referenceId').equals(count.id).toArray()
-    await enqueueSyncEvent({ storeId: input.storeId, eventType: 'inventory.stock_count_created', idempotencyKey: input.idempotencyKey, payload: { schemaVersion: 1, count, product, stockMovements, audit } })
+    await enqueueSyncEvent({ storeId: input.storeId, eventType: 'inventory.stock_count_created', idempotencyKey: input.idempotencyKey, payload: { schemaVersion: 1, count, product, variant, stockMovements, audit } })
     return count
   })
 }
