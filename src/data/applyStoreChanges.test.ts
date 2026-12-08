@@ -60,6 +60,58 @@ describe('تطبيق سجل التغييرات على قاعدة الجهاز', 
     expect(await db.syncCursors.get(storeId)).toMatchObject({ revision: 1 })
   })
 
+  it('يركب أسطر البيع على الفاتورة حتى لو وصل سطرها قبل رأس الفاتورة', async () => {
+    const saleId = '40000000-0000-4000-8000-000000000191'
+    const saleLineId = '50000000-0000-4000-8000-000000000191'
+    await db.syncEntityMappings.add({
+      id: 'mapping-product-line-191', storeId, entityType: 'product',
+      localId: localProductId, remoteId: remoteProductId, createdAt: at, updatedAt: at,
+    })
+    await db.products.add({
+      id: localProductId, storeId, name: 'منتج', quantity: 5, unit: 'piece',
+      unitsPerCarton: 1, stockValue: 500, lastKnownCost: 100,
+      retailPrice: 150, wholesalePrice: 130, reorderLevel: 0, archived: false,
+      createdAt: at, updatedAt: at,
+    })
+    const transaction: StoreChangeTransaction = {
+      revision: 1, transactionId: 101, committedAt: at,
+      changes: [
+        {
+          sequenceNo: 1, entityType: 'saleLine', entityId: saleLineId,
+          operation: 'upsert',
+          rowData: {
+            id: saleLineId, store_id: storeId, sale_id: saleId,
+            product_id: remoteProductId, quantity: 2, entered_quantity: 2,
+            entered_unit: 'piece', unit_price: 150, line_total: 300,
+            cost: 200, cost_known: true, created_at: at,
+          },
+        },
+        {
+          sequenceNo: 2, entityType: 'sale', entityId: saleId,
+          operation: 'upsert',
+          rowData: {
+            id: saleId, store_id: storeId, date_key: '2026-12-08',
+            subtotal: 300, discount: 0, total: 300, cash_paid: 300,
+            credit_paid: 0, status: 'confirmed', idempotency_key: 'sale-191',
+            created_at: at, updated_at: at,
+          },
+        },
+      ],
+    }
+
+    await applyStoreChangeTransaction(storeId, transaction)
+
+    expect(await db.sales.get(saleId)).toMatchObject({
+      total: 300,
+      lines: [{
+        lineId: saleLineId, productId: localProductId, quantity: 2,
+        unitPrice: 150, lineTotal: 300, cost: 200, costKnown: true,
+      }],
+    })
+    expect(await db.syncEntityMappings.where('entityType').equals('saleLine').count()).toBe(1)
+    expect(await db.syncCursors.get(storeId)).toMatchObject({ revision: 1 })
+  })
+
   it('يوقف السحب إذا كانت هناك عملية محلية تنتظر الرفع ولا يحرك المؤشر', async () => {
     await db.syncOutbox.add({
       id: 'outbox-pending-191', storeId, eventType: 'product.updated',
