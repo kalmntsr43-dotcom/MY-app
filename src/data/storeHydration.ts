@@ -1,7 +1,7 @@
 import { db, type SyncEntityType } from './db'
 import type {
   CashAccount, CashMovement, Customer, DamageRecord, DayClose, Debt, Expense,
-  Payment, PaymentAllocation, Product, Purchase, PurchaseReturn, Sale, SaleReturn,
+  Payment, PaymentAllocation, Product, ProductVariant, Purchase, PurchaseReturn, Sale, SaleReturn,
   StockCount, StockMovement, Store, Supplier, SuspendedCart,
 } from '../domain/types'
 import type { SnapshotRow, StoreSnapshot } from './storeSnapshot'
@@ -118,7 +118,7 @@ export async function hydrateEmptyStoreFromSnapshot(
   }
 
   const supportedEntityTypes = new Set([
-    'store','product','customer','supplier','cashAccount','cashMovement','expense',
+    'store','product','productVariant','customer','supplier','cashAccount','cashMovement','expense',
     'sale','saleLine','purchase','purchaseLine','debt','payment','paymentAllocation',
     'stockMovement','stockCount','damage','saleReturn','saleReturnLine',
     'purchaseReturn','purchaseReturnLine','dayClose','suspendedCart','syncEntityMapping',
@@ -143,9 +143,17 @@ export async function hydrateEmptyStoreFromSnapshot(
 
   const get = (type: string) => grouped.get(type) ?? []
   const products = get('product').map((row) => base(row, snapshot.storeId) as unknown as Product)
+  const productVariants = get('productVariant').map((row) => base(row, snapshot.storeId) as unknown as ProductVariant)
   const customers = get('customer').map((row) => base(row, snapshot.storeId) as unknown as Customer)
   const suppliers = get('supplier').map((row) => base(row, snapshot.storeId) as unknown as Supplier)
   const productIds = new Set(products.map((item) => item.id))
+  for (const variant of productVariants) {
+    variant.productId = text(variant.productId, 'المنتج الأساسي للمتغير')
+    requireReference(productIds.has(variant.productId), 'المنتج الأساسي لمتغير المنتج')
+    if (!variant.attributes || typeof variant.attributes !== 'object' || Array.isArray(variant.attributes)) {
+      throw new Error('خصائص متغير المنتج غير صالحة في النسخة السحابية.')
+    }
+  }
   const customerIds = new Set(customers.map((item) => item.id))
   const supplierIds = new Set(suppliers.map((item) => item.id))
 
@@ -294,6 +302,7 @@ export async function hydrateEmptyStoreFromSnapshot(
   // mappings for every syncable entity, including older server rows that predate
   // the mapping table, so future edits can resolve remote IDs safely.
   products.forEach((row) => addIdentityMapping('product', row as unknown as Row))
+  productVariants.forEach((row) => addIdentityMapping('productVariant', row as unknown as Row))
   customers.forEach((row) => addIdentityMapping('customer', row as unknown as Row))
   suppliers.forEach((row) => addIdentityMapping('supplier', row as unknown as Row))
   sales.forEach((row) => addIdentityMapping('sale', row as unknown as Row))
@@ -333,7 +342,7 @@ export async function hydrateEmptyStoreFromSnapshot(
   }
 
   const tables = [
-    db.stores, db.products, db.customers, db.suppliers, db.sales, db.purchases,
+    db.stores, db.products, db.productVariants, db.customers, db.suppliers, db.sales, db.purchases,
     db.debts, db.payments, db.paymentAllocations, db.cashAccounts, db.cashMovements,
     db.expenses, db.saleReturns, db.purchaseReturns, db.damages, db.stockMovements,
     db.stockCounts, db.dayCloses, db.suspendedCarts, db.syncEntityMappings, db.syncOutbox, db.syncCursors, db.operations, db.audits,
@@ -349,6 +358,7 @@ export async function hydrateEmptyStoreFromSnapshot(
 
     const existingRows = await Promise.all([
       db.products.where('storeId').equals(snapshot.storeId).count(),
+      db.productVariants.where('storeId').equals(snapshot.storeId).count(),
       db.customers.where('storeId').equals(snapshot.storeId).count(),
       db.suppliers.where('storeId').equals(snapshot.storeId).count(),
       db.sales.where('storeId').equals(snapshot.storeId).count(),
@@ -377,6 +387,7 @@ export async function hydrateEmptyStoreFromSnapshot(
     if (existingStore) await db.stores.put({ ...store, role: existingStore.role })
     else await db.stores.add(store)
     if (products.length) await db.products.bulkAdd(products)
+    if (productVariants.length) await db.productVariants.bulkAdd(productVariants)
     if (customers.length) await db.customers.bulkAdd(customers)
     if (suppliers.length) await db.suppliers.bulkAdd(suppliers)
     if (sales.length) await db.sales.bulkAdd(sales)
@@ -406,6 +417,7 @@ export async function hydrateEmptyStoreFromSnapshot(
     storeId: snapshot.storeId,
     counts: {
       products: products.length,
+      productVariants: productVariants.length,
       customers: customers.length,
       suppliers: suppliers.length,
       sales: sales.length,
