@@ -33,6 +33,7 @@ export default function App() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [activationCode, setActivationCode] = useState("");
   const [activationBusy, setActivationBusy] = useState(false);
+  const [activationError, setActivationError] = useState("");
 
   useEffect(() => {
     let active = true;
@@ -104,13 +105,13 @@ export default function App() {
 
   function activateSubscription() {
     setActivationBusy(true);
-    setErrorMessage(null);
+    setActivationError("");
     redeemActivationCode(activationCode)
       .then((state) => {
         setAccess(state);
         setActivationCode("");
       })
-      .catch((error: unknown) => setErrorMessage(getErrorMessage(error)))
+      .catch((error: unknown) => setActivationError(getErrorMessage(error)))
       .finally(() => setActivationBusy(false));
   }
 
@@ -137,7 +138,7 @@ export default function App() {
     return (
       <div dir="rtl" className="flex min-h-screen items-center justify-center bg-[#f3f6f9] p-6 text-center">
         <div className="w-full max-w-sm space-y-4 rounded-2xl bg-white p-6 shadow">
-          <h2 className="text-lg font-bold text-red-700">تعذر التحقق من صلاحية الجهاز</h2>
+          <h2 className="text-lg font-bold text-red-700">تعذر التحقق من صلاحية الحساب</h2>
           <p className="text-sm text-gray-700">{errorMessage}</p>
           <button type="button" onClick={refreshAccessStatus} className="w-full rounded-xl bg-[#0f2a47] px-4 py-3 text-sm font-bold text-white">
             إعادة المحاولة
@@ -164,7 +165,7 @@ export default function App() {
     const isBlocked = access.status === "blocked";
     const isExpired = access.accessMode === "expired";
     const title = isBlocked
-      ? "تم إيقاف الوصول لهذا الجهاز"
+      ? "تم إيقاف الحساب"
       : isExpired
         ? "انتهت فترة التجربة أو الاشتراك"
         : "الحساب غير نشط";
@@ -179,11 +180,11 @@ export default function App() {
         <div className="w-full max-w-sm space-y-4 rounded-2xl bg-white p-6 shadow">
           <h2 className="text-lg font-bold text-gray-900">{title}</h2>
           <p className="text-sm leading-relaxed text-gray-600">{message}</p>
-          {access.accessMode === "trial" && <p className="rounded-xl bg-emerald-50 p-3 text-sm font-bold text-emerald-800">متبقي على تجربتك المجانية: {access.remainingDays} يوماً</p>}
           {access.accessMode === "expired" && (
             <div className="space-y-2 text-right">
               <label className="block text-sm font-bold text-slate-700" htmlFor="activation-code">كود التفعيل</label>
-              <input id="activation-code" value={activationCode} onChange={(event) => setActivationCode(event.target.value)} dir="ltr" autoComplete="off" className="min-h-12 w-full rounded-xl border border-slate-300 px-3 text-left font-mono" placeholder="أدخل كود التفعيل" />
+              <input id="activation-code" value={activationCode} onChange={(event) => { setActivationCode(event.target.value); setActivationError(""); }} dir="ltr" autoComplete="off" className="min-h-12 w-full rounded-xl border border-slate-300 px-3 text-left font-mono" placeholder="أدخل كود التفعيل" />
+              {activationError && <p role="alert" className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">{activationError}</p>}
               <button type="button" disabled={activationBusy || !activationCode.trim()} onClick={activateSubscription} className="w-full rounded-xl bg-[#e8590c] px-4 py-3 text-sm font-bold text-white disabled:opacity-50">{activationBusy ? "جارٍ تفعيل الاشتراك..." : "تفعيل الاشتراك"}</button>
             </div>
           )}
@@ -198,5 +199,19 @@ export default function App() {
     );
   }
 
-  return <Suspense fallback={<LoadingScreen />}><ShopWorkspace /></Suspense>;
+  return (
+    <>
+      {access.accessMode === "trial" && (
+        <div dir="rtl" className="border-b border-emerald-200 bg-emerald-50 px-4 py-2 text-center text-sm font-bold text-emerald-900">
+          تجربتك المجانية فعّالة · متبقي {access.remainingDays} يوماً
+        </div>
+      )}
+      {access.accessMode === "subscription" && access.subscriptionUntil && (
+        <div dir="rtl" className="border-b border-slate-200 bg-slate-50 px-4 py-2 text-center text-sm text-slate-700">
+          الاشتراك فعّال حتى {new Date(access.subscriptionUntil).toLocaleDateString("ar-YE")}
+        </div>
+      )}
+      <Suspense fallback={<LoadingScreen />}><ShopWorkspace /></Suspense>
+    </>
+  );
 }
