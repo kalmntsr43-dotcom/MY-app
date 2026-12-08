@@ -24,10 +24,24 @@ import type {
 } from '../domain/types'
 
 
+export type SyncEventType =
+  | 'cash.opening_created'
+  | 'sale.created'
+  | 'purchase.created'
+  | 'payment.created'
+  | 'expense.created'
+  | 'cash.withdrawal_created'
+  | 'sale_return.created'
+  | 'purchase_return.created'
+  | 'inventory.damage_created'
+  | 'inventory.stock_count_created'
+  | 'sale.cancelled'
+  | 'purchase.cancelled'
+
 export interface SyncOutboxRecord {
   id: string
   storeId: string
-  eventType: string
+  eventType: SyncEventType
   idempotencyKey: string
   payload: Record<string, unknown>
   status: 'pending' | 'processing'
