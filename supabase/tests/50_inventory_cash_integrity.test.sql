@@ -209,7 +209,7 @@ select is(
   (select difference from public.stock_counts
    where store_id='10000000-0000-4000-8000-000000000051'
      and idempotency_key='stock-count-001'),
-  -3::bigint,
+  -3::numeric,
   'stock count stores the exact quantity difference'
 );
 
