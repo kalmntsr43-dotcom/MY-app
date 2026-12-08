@@ -66,6 +66,44 @@ beforeEach(async () => {
 })
 
 describe('معاملات المرحلة 2A', () => {
+  it('يحفظ سطرين للمنتج نفسه بمعرفين مستقلين ويخصم إجمالي الكمية مرة واحدة', async () => {
+    const { store, product } = await seedStore()
+    await createPurchase({
+      storeId: store.id,
+      lines: [{ productId: product.id, quantity: 5, unitCost: 100 }],
+      cashPaid: 0,
+      creditPaid: 0,
+      idempotencyKey: 'duplicate-product-lines-stock-in',
+    })
+
+    const sale = await createSale({
+      storeId: store.id,
+      lines: [
+        { productId: product.id, quantity: 1, unitPrice: 150 },
+        { productId: product.id, quantity: 2, unitPrice: 140 },
+      ],
+      cashPaid: 430,
+      creditPaid: 0,
+      idempotencyKey: 'duplicate-product-lines-sale',
+    })
+
+    expect(sale.lines).toHaveLength(2)
+    expect(sale.lines.map((line) => line.productId)).toEqual([product.id, product.id])
+    expect(sale.lines[0].lineId).toBeTruthy()
+    expect(sale.lines[1].lineId).toBeTruthy()
+    expect(sale.lines[0].lineId).not.toBe(sale.lines[1].lineId)
+    expect((await db.products.get(product.id))?.quantity).toBe(2)
+    expect(await db.stockMovements.where('referenceId').equals(sale.id).count()).toBe(2)
+
+    const event = await db.syncOutbox.where('idempotencyKey').equals('sale:duplicate-product-lines-sale').first()
+    expect(event?.payload).toMatchObject({
+      lines: [
+        { productId: product.id, quantity: 1, unitPrice: 150 },
+        { productId: product.id, quantity: 2, unitPrice: 140 },
+      ],
+    })
+  })
+
   it('يربط البيع والشراء بطابور المزامنة داخل المعاملة المحلية نفسها', async () => {
     const { store, product } = await seedStore()
     await openCash({ storeId: store.id, openingBalance: 5000, idempotencyKey: 'outbox-purchase-opening' })
