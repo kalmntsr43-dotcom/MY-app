@@ -4,7 +4,7 @@ import { getSupabaseClient } from '../supabaseClient'
 import { db } from './db'
 import { claimSyncEvents, enqueueSyncEvent, getSyncQueueSummary, releaseSyncEvent } from './syncOutbox'
 import { getSyncEntityMapping, saveSyncEntityMapping } from './syncEntityMap'
-import { getProductSyncConflict, processSyncQueue, resolveProductSyncConflict } from './syncWorker'
+import { getProductSyncConflict, processStoreSync, processSyncQueue, resolveProductSyncConflict } from './syncWorker'
 
 vi.mock('../supabaseClient', () => ({
   getSupabaseClient: vi.fn(),
@@ -1198,4 +1198,43 @@ describe('ordered sync worker', () => {
     expect(result).toMatchObject({ claimed: 1, synced: 1, failed: 0, remaining: 1 })
     expect(await getSyncQueueSummary(STORE_ID)).toMatchObject({ total: 1, pending: 1, processing: 0 })
   })
+
+  it('blocks a legacy device with local business data before any remote sync call', async () => {
+    const productId = '99000000-0000-4000-8000-000000000001'
+    await db.stores.add({
+      id: STORE_ID, storeId: STORE_ID, name: 'محل قديم', activity: 'mixed',
+      role: 'owner', preventNegativeStock: true,
+      createdAt: '2026-12-08T08:00:00.000Z', updatedAt: '2026-12-08T08:00:00.000Z',
+    })
+    await db.products.add({
+      id: productId, storeId: STORE_ID, name: 'بيانات محلية قديمة', quantity: 4,
+      unit: 'piece', unitsPerCarton: 1, stockValue: 400, lastKnownCost: 100,
+      retailPrice: 150, wholesalePrice: 130, reorderLevel: 0, archived: false,
+      createdAt: '2026-12-08T08:01:00.000Z', updatedAt: '2026-12-08T08:01:00.000Z',
+    })
+
+    await expect(processStoreSync(STORE_ID))
+      .rejects.toThrow('بلا مؤشر مزامنة')
+
+    expect(getSupabaseClient).not.toHaveBeenCalled()
+    expect(await db.products.get(productId)).toMatchObject({ name: 'بيانات محلية قديمة', quantity: 4 })
+    expect(await db.syncCursors.get(STORE_ID)).toBeUndefined()
+  })
+
+  it('blocks a legacy device with pending outbox events before uploading them', async () => {
+    await enqueueSyncEvent({
+      storeId: STORE_ID,
+      eventType: 'product.created',
+      idempotencyKey: 'legacy-device-pending-event-001',
+      payload: { schemaVersion: 1, product: { id: '99000000-0000-4000-8000-000000000002' } },
+    })
+
+    await expect(processStoreSync(STORE_ID))
+      .rejects.toThrow('بلا مؤشر مزامنة')
+
+    expect(getSupabaseClient).not.toHaveBeenCalled()
+    expect(await db.syncOutbox.count()).toBe(1)
+    expect(await db.syncOutbox.toArray()).toMatchObject([{ status: 'pending', attempts: 0 }])
+  })
+
 })
