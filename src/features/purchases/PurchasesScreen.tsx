@@ -224,14 +224,14 @@ export function PurchasesScreen({ store }: Props) {
   }
 
   return (
-    <main className="mx-auto w-full max-w-6xl px-3 py-5 md:px-8">
+    <main className="mx-auto w-full max-w-6xl px-3 py-5 sm:px-5 md:px-8">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <p className="text-xs font-bold text-emerald-700">المخزون يبدأ من فاتورة شراء صحيحة</p>
           <h1 className="mt-1 text-2xl font-black text-slate-900 dark:text-slate-100">المشتريات والموردون</h1>
           <p className="mt-1 text-sm text-slate-500">سجّل الأصناف والتكلفة والمدفوع، وسيُحدّث التطبيق المخزون وحساب المورد والصندوق معاً.</p>
         </div>
-        <div className="rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-left shadow-sm">
+        <div className="rounded-2xl border border-emerald-200/80 bg-emerald-50/80 px-4 py-3 text-left">
           <p className="text-xs text-emerald-800">إجمالي الفاتورة الحالية</p>
           <p className="mt-1 text-xl font-black tabular-nums text-[#0f2a47]">{formatMoney(draftTotal)}</p>
         </div>
@@ -244,7 +244,7 @@ export function PurchasesScreen({ store }: Props) {
           <NavLink to="/products" className="mt-3 inline-flex min-h-10 items-center rounded-xl bg-amber-900 px-4 text-sm font-bold text-white">إضافة المنتجات</NavLink>
         </div>
       )}
-      <section className="mt-5 rounded-3xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+      <section className="mt-5 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_4px_18px_rgba(15,34,56,0.035)] sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="font-extrabold text-slate-900">إضافة أصناف للفاتورة</h2>
           <span className="text-xs text-slate-500">يمكنك جمع أكثر من صنف في فاتورة واحدة</span>
@@ -304,7 +304,7 @@ export function PurchasesScreen({ store }: Props) {
               const cost = tryParseAmount(line.unitCost)
               const lineTotal = count !== null && cost !== null ? count * cost : Number.NaN
               return (
-                <article key={`${line.productId}-${line.unit}-${index}`} className="rounded-2xl border border-slate-200 bg-slate-50 p-3">
+                <article key={`${line.productId}-${line.unit}-${index}`} className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="min-w-0">
                       <p className="truncate font-bold text-slate-900">{product?.name ?? 'صنف غير موجود'}</p>
@@ -360,7 +360,7 @@ export function PurchasesScreen({ store }: Props) {
       </section>
 
       <section className="mt-5 grid gap-4 lg:grid-cols-[1fr_1fr]">
-        <div className="rounded-3xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+        <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_4px_18px_rgba(15,34,56,0.035)] sm:p-5">
           <h2 className="font-extrabold text-slate-900">بيانات المورد</h2>
           <select className="mt-3 min-h-12 w-full rounded-xl border border-slate-200 bg-white px-3" value={supplierId} onChange={(event) => setSupplierId(event.target.value)}>
             <option value="">مورد غير مسجل / شراء نقدي</option>
