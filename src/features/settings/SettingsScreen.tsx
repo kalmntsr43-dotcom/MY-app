@@ -238,7 +238,13 @@ export function SettingsScreen({ store, onStoreChange }: Props) {
 
         <div className="mt-3 flex flex-wrap gap-2">
           <button type="button" className="min-h-11 rounded-xl bg-[#0f2a47] px-5 font-bold text-white" onClick={saveReminderTemplate}>حفظ نص التذكير</button>
-          <button type="button" className="min-h-11 rounded-xl border border-slate-300 px-4" onClick={() => { setDebtReminderTemplate(DEBT_REMINDER_DEFAULT_TEMPLATE); setTemplateError('') }}>استعادة النص الافتراضي</button>
+          <button type="button" className="min-h-11 rounded-xl border border-slate-300 px-4 font-bold text-[#0f2a47] transition hover:border-[#e8590c] hover:bg-orange-50" onClick={() => {
+            setDebtReminderTemplate(DEBT_REMINDER_DEFAULT_TEMPLATE)
+            saveDebtReminderTemplate(store.id, DEBT_REMINDER_DEFAULT_TEMPLATE)
+            setTemplateError('')
+            setSuccess('تمت استعادة رسالة التذكير الافتراضية وحفظها لهذا المحل')
+            setError('')
+          }}>استعادة رسالة «السلام عليكم» الافتراضية</button>
         </div>
       </section>
 
