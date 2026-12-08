@@ -34,14 +34,17 @@ function parseAccessState(value: unknown): AccessState {
   if (typeof trialStartedAt !== 'string' || !Number.isFinite(Date.parse(trialStartedAt))) {
     throw new Error('تاريخ بدء التجربة في الحساب غير صالح.')
   }
-  if (!Number.isInteger(trialDays) || trialDays < 0 || !Number.isInteger(remainingDays) || remainingDays < 0) {
+  if (!Number.isInteger(trialDays) || trialDays < 0 || trialDays > 365 || !Number.isInteger(remainingDays) || remainingDays < 0) {
     throw new Error('مدة التجربة المتبقية في الحساب غير صالحة.')
   }
-  if (subscriptionUntil !== null && subscriptionUntil !== undefined && typeof subscriptionUntil !== 'string') {
+  if (subscriptionUntil !== null && subscriptionUntil !== undefined && (typeof subscriptionUntil !== 'string' || !Number.isFinite(Date.parse(subscriptionUntil)))) {
     throw new Error('تاريخ الاشتراك في الحساب غير صالح.')
   }
   if (typeof record.is_allowed !== 'boolean') {
     throw new Error('تعذر التحقق من صلاحية الحساب.')
+  }
+  if ((status === 'blocked') !== (accessMode === 'blocked') || (record.is_allowed && (status !== 'active' || !['trial', 'subscription'].includes(String(accessMode)))) || (accessMode === 'expired' && record.is_allowed)) {
+    throw new Error('بيانات صلاحية الحساب متعارضة. أعد المحاولة أو تواصل مع الدعم.')
   }
   return {
     status,
