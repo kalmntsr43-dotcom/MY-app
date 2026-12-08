@@ -93,15 +93,15 @@ export function CashScreen({ store }: Props) {
 
   return (
     <main className="mx-auto w-full max-w-5xl px-4 py-6 md:px-8">
-      <h1 className="text-2xl font-bold text-[#0f2a47] dark:text-slate-100">الصندوق والمصروفات والسحوبات</h1>
+      <h1 className="text-2xl font-black tracking-tight text-[#0f2a47] dark:text-slate-100">الصندوق والمصروفات والسحوبات</h1><p className="mt-1 text-sm text-slate-500 dark:text-slate-400">راقب الرصيد، سجّل المصروفات، وأقفل يومك بمطابقة النقد الفعلي.</p>
       <section className="mt-5 grid gap-3 sm:grid-cols-3">
-        <article className="rounded-2xl border border-emerald-200 bg-white p-5 dark:border-slate-700 dark:bg-[#0b2035]">
-          <p className="text-sm text-slate-500">رصيد الصندوق</p><p className="mt-2 text-2xl font-bold">{formatMoney(cash?.balance ?? 0)}</p>
+        <article className="rounded-2xl border border-emerald-200 bg-white p-5 shadow-[0_4px_16px_rgba(15,42,71,0.045)] dark:border-slate-700 dark:bg-[#0b2035]">
+          <p className="text-sm text-slate-500">رصيد الصندوق</p><p className="mt-2 text-2xl font-black tabular-nums text-[#0f2a47] dark:text-slate-100">{formatMoney(cash?.balance ?? 0)}</p>
         </article>
-        <article className="rounded-2xl border border-emerald-200 bg-white p-5 dark:border-slate-700 dark:bg-[#0b2035]">
-          <p className="text-sm text-slate-500">الرصيد الافتتاحي</p><p className="mt-2 text-2xl font-bold">{formatMoney(cash?.openingBalance ?? 0)}</p>
+        <article className="rounded-2xl border border-emerald-200 bg-white p-5 shadow-[0_4px_16px_rgba(15,42,71,0.045)] dark:border-slate-700 dark:bg-[#0b2035]">
+          <p className="text-sm text-slate-500">الرصيد الافتتاحي</p><p className="mt-2 text-2xl font-black tabular-nums text-[#0f2a47] dark:text-slate-100">{formatMoney(cash?.openingBalance ?? 0)}</p>
         </article>
-        <article className="rounded-2xl border border-emerald-200 bg-white p-5 dark:border-slate-700 dark:bg-[#0b2035]">
+        <article className="rounded-2xl border border-emerald-200 bg-white p-5 shadow-[0_4px_16px_rgba(15,42,71,0.045)] dark:border-slate-700 dark:bg-[#0b2035]">
           <p className="text-sm text-slate-500">حالة إقفال اليوم</p><p className="mt-2 text-xl font-bold">{close ? 'مقفل' : 'مفتوح'}</p>
         </article>
       </section>
