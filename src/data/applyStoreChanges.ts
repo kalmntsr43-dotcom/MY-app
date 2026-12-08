@@ -279,18 +279,17 @@ export async function applyStoreChangeTransaction(
     const linePatches = new Map<string, Map<string, Row | null>>()
     const returnLinePatches = new Map<string, Map<string, Row | null>>()
 
+    // Resolve every identity before applying rows so foreign keys are independent
+    // of trigger order inside the remote transaction.
+    const resolvedIds = new Map<string, string>()
     for (const change of transaction.changes) {
       if (change.operation === 'delete') {
         throw new Error('وصل حذف لسجل محلي؛ أوقفنا المزامنة لحماية السجلات المالية والمراجع.')
       }
-
       const type = change.entityType
       const remoteId = requiredText(change.entityId, 'معرّف السجل')
-      const tableName = ENTITY_TO_TABLE[type]
-      const localId = await chooseLocalId(storeId, type, remoteId, tableName)
-      const raw = row(camelize(change.rowData), type)
-      const at = typeof raw.createdAt === 'string' ? raw.createdAt : String(change.rowData.created_at ?? transaction.committedAt)
-
+      const localId = await chooseLocalId(storeId, type, remoteId, ENTITY_TO_TABLE[type])
+      resolvedIds.set(mapKey(type, remoteId), localId)
       if (MAPPABLE_TYPES.has(type)) {
         const existing = await db.syncEntityMappings
           .where('[storeId+entityType+localId]')
@@ -300,13 +299,25 @@ export async function applyStoreChangeTransaction(
           throw new Error('تعارض في ربط معرّفات السجل؛ لم نكتب أي تغيير.')
         }
         if (!existing) {
+          const raw = row(camelize(change.rowData), type)
+          const at = typeof raw.createdAt === 'string' ? raw.createdAt : String(change.rowData.created_at ?? transaction.committedAt)
           const mapping = makeMapping(storeId, type, remoteId, localId, at)
           if (mapping) {
             mappingRows.push(mapping)
             mappings.set(mapKey(type, remoteId), localId)
           }
+        } else {
+          mappings.set(mapKey(type, remoteId), localId)
         }
       }
+    }
+
+    for (const change of transaction.changes) {
+      const type = change.entityType
+      const remoteId = requiredText(change.entityId, 'معرّف السجل')
+      const localId = resolvedIds.get(mapKey(type, remoteId))
+      if (!localId) throw new Error('تعذر حل المعرّف المحلي للتغيير السحابي.')
+      const raw = row(camelize(change.rowData), type)
 
       if (type === 'saleLine' || type === 'purchaseLine' ||
           type === 'saleReturnLine' || type === 'purchaseReturnLine') {
