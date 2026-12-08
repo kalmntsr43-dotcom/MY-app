@@ -232,7 +232,7 @@ export function ProductsScreen({ store }: Props) {
         <strong>معلومة:</strong> تعديل الكمية بعد إنشاء الصنف يكون عبر الشراء أو الجرد، حتى تبقى حركة المخزون واضحة.
       </div>
       <div className="mt-5 grid gap-3 sm:grid-cols-[1fr_auto]">
-        <input className="min-h-12 rounded-2xl border border-slate-300 px-4 dark:border-emerald-700 dark:bg-[#0f2a47]" placeholder="بحث بالاسم أو الباركود أو التصنيف" value={search} onChange={(event) => setSearch(event.target.value)} />
+        <input className="min-h-12 rounded-2xl border border-slate-300 px-4 dark:border-slate-700 dark:bg-[#0f2a47]" placeholder="بحث بالاسم أو الباركود أو التصنيف" value={search} onChange={(event) => setSearch(event.target.value)} />
         <label className="flex min-h-12 items-center gap-2 rounded-2xl border border-slate-300 px-4">
           <input type="checkbox" checked={showArchived} onChange={(event) => setShowArchived(event.target.checked)} />
           إظهار المؤرشفة
@@ -252,36 +252,36 @@ export function ProductsScreen({ store }: Props) {
           </div>
           {editing && <p className="mb-3 rounded-xl bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-950 dark:text-slate-100">تعديل بيانات الصنف لا يغيّر رصيد المخزون أو وحدة التخزين. استخدم فاتورة شراء أو تسوية الجرد لتعديل الكمية.</p>}
           <div className="grid gap-3 sm:grid-cols-2">
-            <input className="min-h-12 rounded-xl border px-3 dark:border-emerald-700 dark:bg-[#0f2a47]" placeholder="اسم المنتج" value={draft.name} onChange={(event) => setDraft({ ...draft, name: event.target.value })} />
-            <input className="min-h-12 rounded-xl border px-3 dark:border-emerald-700 dark:bg-[#0f2a47]" placeholder="باركود الحبة / الوحدة الأساسية" value={draft.unitBarcode} onChange={(event) => setDraft({ ...draft, unitBarcode: event.target.value, barcode: event.target.value })} />
-            {draft.unit === 'piece' && <input className="min-h-12 rounded-xl border px-3 dark:border-emerald-700 dark:bg-[#0f2a47]" placeholder="باركود الكرتون (اختياري)" value={draft.cartonBarcode} onChange={(event) => setDraft({ ...draft, cartonBarcode: event.target.value })} />}
-            <input className="min-h-12 rounded-xl border px-3 dark:border-emerald-700 dark:bg-[#0f2a47]" placeholder="التصنيف" value={draft.category} onChange={(event) => setDraft({ ...draft, category: event.target.value })} />
-            <select disabled={Boolean(editing)} className="min-h-12 rounded-xl border px-3 dark:border-emerald-700 dark:bg-[#0f2a47] disabled:opacity-60" value={draft.unit} onChange={(event) => setDraft({ ...draft, unit: event.target.value as Product['unit'] })}>
+            <input className="min-h-12 rounded-xl border px-3 dark:border-slate-700 dark:bg-[#0f2a47]" placeholder="اسم المنتج" value={draft.name} onChange={(event) => setDraft({ ...draft, name: event.target.value })} />
+            <input className="min-h-12 rounded-xl border px-3 dark:border-slate-700 dark:bg-[#0f2a47]" placeholder="باركود الحبة / الوحدة الأساسية" value={draft.unitBarcode} onChange={(event) => setDraft({ ...draft, unitBarcode: event.target.value, barcode: event.target.value })} />
+            {draft.unit === 'piece' && <input className="min-h-12 rounded-xl border px-3 dark:border-slate-700 dark:bg-[#0f2a47]" placeholder="باركود الكرتون (اختياري)" value={draft.cartonBarcode} onChange={(event) => setDraft({ ...draft, cartonBarcode: event.target.value })} />}
+            <input className="min-h-12 rounded-xl border px-3 dark:border-slate-700 dark:bg-[#0f2a47]" placeholder="التصنيف" value={draft.category} onChange={(event) => setDraft({ ...draft, category: event.target.value })} />
+            <select disabled={Boolean(editing)} className="min-h-12 rounded-xl border px-3 dark:border-slate-700 dark:bg-[#0f2a47] disabled:opacity-60" value={draft.unit} onChange={(event) => setDraft({ ...draft, unit: event.target.value as Product['unit'] })}>
               <option value="piece">مخزون بالقطعة</option>
               <option value="gram">مخزون بالجرام (الأسعار والتكلفة للكيلو)</option>
             </select>
-            <input disabled={Boolean(editing)} inputMode="numeric" className="min-h-12 rounded-xl border px-3 dark:border-emerald-700 dark:bg-[#0f2a47] disabled:opacity-60" placeholder={editing ? "المخزون الحالي (يُعدّل عبر الشراء أو الجرد)" : "الكمية الافتتاحية"} value={draft.quantity} onChange={(event) => setDraft({ ...draft, quantity: event.target.value })} />
-            {draft.unit === 'piece' && <input inputMode="numeric" className="min-h-12 rounded-xl border px-3 dark:border-emerald-700 dark:bg-[#0f2a47]" placeholder="عدد الحبات في الكرتون" value={draft.unitsPerCarton} onChange={(event) => setDraft({ ...draft, unitsPerCarton: event.target.value })} />}
-            <input inputMode="numeric" className="min-h-12 rounded-xl border px-3 dark:border-emerald-700 dark:bg-[#0f2a47]" placeholder={draft.unit === "gram" ? "تكلفة الكيلو (ر.ي)" : "تكلفة الحبة (ر.ي)"} value={draft.cost} onChange={(event) => setDraft({ ...draft, cost: event.target.value })} />
-            <input inputMode="numeric" className="min-h-12 rounded-xl border px-3 dark:border-emerald-700 dark:bg-[#0f2a47]" placeholder={draft.unit === "gram" ? "سعر بيع الكيلو (ر.ي)" : "سعر بيع الحبة (ر.ي)"} value={draft.retailPrice} onChange={(event) => setDraft({ ...draft, retailPrice: event.target.value })} />
+            <input disabled={Boolean(editing)} inputMode="numeric" className="min-h-12 rounded-xl border px-3 dark:border-slate-700 dark:bg-[#0f2a47] disabled:opacity-60" placeholder={editing ? "المخزون الحالي (يُعدّل عبر الشراء أو الجرد)" : "الكمية الافتتاحية"} value={draft.quantity} onChange={(event) => setDraft({ ...draft, quantity: event.target.value })} />
+            {draft.unit === 'piece' && <input inputMode="numeric" className="min-h-12 rounded-xl border px-3 dark:border-slate-700 dark:bg-[#0f2a47]" placeholder="عدد الحبات في الكرتون" value={draft.unitsPerCarton} onChange={(event) => setDraft({ ...draft, unitsPerCarton: event.target.value })} />}
+            <input inputMode="numeric" className="min-h-12 rounded-xl border px-3 dark:border-slate-700 dark:bg-[#0f2a47]" placeholder={draft.unit === "gram" ? "تكلفة الكيلو (ر.ي)" : "تكلفة الحبة (ر.ي)"} value={draft.cost} onChange={(event) => setDraft({ ...draft, cost: event.target.value })} />
+            <input inputMode="numeric" className="min-h-12 rounded-xl border px-3 dark:border-slate-700 dark:bg-[#0f2a47]" placeholder={draft.unit === "gram" ? "سعر بيع الكيلو (ر.ي)" : "سعر بيع الحبة (ر.ي)"} value={draft.retailPrice} onChange={(event) => setDraft({ ...draft, retailPrice: event.target.value })} />
             {draft.unit === 'gram' && (
               <>
-                <input inputMode="numeric" className="min-h-12 rounded-xl border px-3 dark:border-emerald-700 dark:bg-[#0f2a47]" placeholder="سعر بيع نصف كيلو (اختياري)" value={draft.halfKgPrice} onChange={(event) => setDraft({ ...draft, halfKgPrice: event.target.value })} />
-                <input inputMode="numeric" className="min-h-12 rounded-xl border px-3 dark:border-emerald-700 dark:bg-[#0f2a47]" placeholder="سعر بيع ربع كيلو (اختياري)" value={draft.quarterKgPrice} onChange={(event) => setDraft({ ...draft, quarterKgPrice: event.target.value })} />
+                <input inputMode="numeric" className="min-h-12 rounded-xl border px-3 dark:border-slate-700 dark:bg-[#0f2a47]" placeholder="سعر بيع نصف كيلو (اختياري)" value={draft.halfKgPrice} onChange={(event) => setDraft({ ...draft, halfKgPrice: event.target.value })} />
+                <input inputMode="numeric" className="min-h-12 rounded-xl border px-3 dark:border-slate-700 dark:bg-[#0f2a47]" placeholder="سعر بيع ربع كيلو (اختياري)" value={draft.quarterKgPrice} onChange={(event) => setDraft({ ...draft, quarterKgPrice: event.target.value })} />
               </>
             )}
-            <input inputMode="numeric" className="min-h-12 rounded-xl border px-3 dark:border-emerald-700 dark:bg-[#0f2a47]" placeholder={draft.unit === "gram" ? "سعر جملة الكيلو (ر.ي)" : "سعر جملة الحبة (ر.ي)"} value={draft.wholesalePrice} onChange={(event) => setDraft({ ...draft, wholesalePrice: event.target.value })} />
-            <input inputMode="numeric" className="min-h-12 rounded-xl border px-3 dark:border-emerald-700 dark:bg-[#0f2a47]" placeholder="حد تنبيه النقص" value={draft.reorderLevel} onChange={(event) => setDraft({ ...draft, reorderLevel: event.target.value })} />
+            <input inputMode="numeric" className="min-h-12 rounded-xl border px-3 dark:border-slate-700 dark:bg-[#0f2a47]" placeholder={draft.unit === "gram" ? "سعر جملة الكيلو (ر.ي)" : "سعر جملة الحبة (ر.ي)"} value={draft.wholesalePrice} onChange={(event) => setDraft({ ...draft, wholesalePrice: event.target.value })} />
+            <input inputMode="numeric" className="min-h-12 rounded-xl border px-3 dark:border-slate-700 dark:bg-[#0f2a47]" placeholder="حد تنبيه النقص" value={draft.reorderLevel} onChange={(event) => setDraft({ ...draft, reorderLevel: event.target.value })} />
             {(store.activity === 'clothing' || store.activity === 'mixed') && (
               <>
-                <input className="min-h-12 rounded-xl border px-3 dark:border-emerald-700 dark:bg-[#0f2a47]" placeholder="المقاس" value={draft.size} onChange={(event) => setDraft({ ...draft, size: event.target.value })} />
-                <input className="min-h-12 rounded-xl border px-3 dark:border-emerald-700 dark:bg-[#0f2a47]" placeholder="اللون" value={draft.color} onChange={(event) => setDraft({ ...draft, color: event.target.value })} />
+                <input className="min-h-12 rounded-xl border px-3 dark:border-slate-700 dark:bg-[#0f2a47]" placeholder="المقاس" value={draft.size} onChange={(event) => setDraft({ ...draft, size: event.target.value })} />
+                <input className="min-h-12 rounded-xl border px-3 dark:border-slate-700 dark:bg-[#0f2a47]" placeholder="اللون" value={draft.color} onChange={(event) => setDraft({ ...draft, color: event.target.value })} />
               </>
             )}
             {(store.activity === 'electronics' || store.activity === 'mixed') && (
               <>
-                <input className="min-h-12 rounded-xl border px-3 dark:border-emerald-700 dark:bg-[#0f2a47]" placeholder="الرقم التسلسلي" value={draft.serialNumber} onChange={(event) => setDraft({ ...draft, serialNumber: event.target.value })} />
-                <input className="min-h-12 rounded-xl border px-3 dark:border-emerald-700 dark:bg-[#0f2a47]" placeholder="الضمان" value={draft.warranty} onChange={(event) => setDraft({ ...draft, warranty: event.target.value })} />
+                <input className="min-h-12 rounded-xl border px-3 dark:border-slate-700 dark:bg-[#0f2a47]" placeholder="الرقم التسلسلي" value={draft.serialNumber} onChange={(event) => setDraft({ ...draft, serialNumber: event.target.value })} />
+                <input className="min-h-12 rounded-xl border px-3 dark:border-slate-700 dark:bg-[#0f2a47]" placeholder="الضمان" value={draft.warranty} onChange={(event) => setDraft({ ...draft, warranty: event.target.value })} />
               </>
             )}
           </div>
