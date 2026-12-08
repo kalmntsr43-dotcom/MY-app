@@ -66,12 +66,36 @@ On commit `3b7289c6003324f2ca8d0648717c15fc8b458713`:
 - Retrying purchase cancellation with the same key returns the original result without duplicate ledger or audit rows.
 - A changed purchase cancellation payload under the same key is rejected.
 
+## Subsequent expansion — 2026-12-08
+
+The database behavior suite was expanded after the original 29-assertion run:
+
+### `supabase/tests/30_cancellation_integrity.test.sql` — 30 assertions
+
+- Cashier cancellation denial and no mutation on rejection.
+- Sale cancellation reverses stock, stock value, customer debt, customer balance, and cash.
+- Sale cancellation replay returns the original result without duplicate ledger or audit rows.
+- Purchase cancellation reverses stock, stock value, supplier debt, supplier balance, and cash.
+- Purchase cancellation replay returns the original result without duplicate ledger or audit rows.
+- Reusing either cancellation key with a changed payload is rejected.
+
+### `supabase/tests/40_return_integrity.test.sql` — 34 assertions
+
+- Credit return offsets the outstanding customer debt and restores stock.
+- Cash-mode sale return refunds cash only after the outstanding debt has been offset.
+- Sale return replay does not duplicate return, cash, stock, or audit records.
+- Mixed purchase return offsets supplier debt first and refunds the remaining amount in cash.
+- Purchase return replay does not duplicate records.
+- Sale and purchase return quantities cannot exceed their remaining original line quantities.
+
+On commit `e826f50c23f5384770b80b1ab3af48d9399d7270`, CI passed all four database test files with **93 assertions**. The migration reset, application tests, and production build also passed.
+
 ## Coverage limits — not yet proven
 
 These tests are a first behavioral gate, not a complete database certification. Still required:
 
-- Sale and purchase return settlement, including mixed cash/credit behavior.
-- Cancellation after returns, after partial debt payments, and with insufficient cash/stock; basic cancellation and replay behavior are now covered.
+- More exhaustive return settlement permutations, partial-payment-before-return cases, concurrent return requests, and fractional allocation rounding remain to be tested.
+- Cancellation after returns, after partial debt payments, and with insufficient cash/stock remains to be tested; basic cancellation and replay behavior are covered.
 - Damage and stock-count adjustment RPCs, including rollback.
 - Catalog sync wrappers and entity mapping conflict cases.
 - Trial/activation-code authorization and expiry rules.
