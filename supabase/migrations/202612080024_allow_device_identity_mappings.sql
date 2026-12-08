@@ -1,14 +1,8 @@
--- Allow multiple devices to map different local UUIDs to the same remote row.
--- A restored device uses the remote UUID locally; existing devices retain their
--- own local UUID mapping. Snapshot creation seeds the identity mapping atomically.
+-- Seed server-side identity mappings for records included in a device snapshot.
+-- Each device keeps its own local-to-remote map in Dexie; server RPCs receive
+-- remote UUIDs, so the server mapping table remains one identity row per entity.
 
 begin;
-
-alter table public.sync_entity_mappings
-  drop constraint if exists sync_entity_mappings_store_id_entity_type_remote_entity_id_key;
-
-create index if not exists sync_entity_mappings_remote_lookup_idx
-  on public.sync_entity_mappings(store_id,entity_type,remote_entity_id);
 
 create or replace function public.seed_snapshot_identity_mappings()
 returns trigger
