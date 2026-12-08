@@ -40,6 +40,14 @@ describe('debt reminder templates', () => {
     expect(validateDebtReminderTemplate('مرحباً {customerName}')).toContain('المتغيرات الثابتة')
   })
 
+  it('rejects unsupported placeholders so no raw token reaches a customer', () => {
+    expect(validateDebtReminderTemplate('مرحباً {customerName} {storeName} {balance} {unknown}')).toContain('غير مدعوم')
+  })
+
+  it('rejects excessively long reminder text', () => {
+    expect(validateDebtReminderTemplate(`{customerName} {storeName} {balance} ${'كلمة '.repeat(110)}`)).toContain('500 حرف')
+  })
+
   it('fills the fixed tokens without changing the merchant wording', () => {
     expect(buildDebtReminderMessage('أهلاً {customerName}، من {storeName}: {balance}', {
       customerName: 'أحمد', storeName: 'متجر النور', balance: '5,000 ر.ي',
