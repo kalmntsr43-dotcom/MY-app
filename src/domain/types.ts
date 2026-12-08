@@ -257,7 +257,7 @@ export interface DayClose extends BaseRecord {
 
 export interface SuspendedCart extends BaseRecord {
   name: string
-  lines: Array<{ productId: EntityId; quantity: number; unit: SaleQuantityUnit; unitPrice: number }>
+  lines: Array<{ productId: EntityId; variantId?: EntityId; quantity: number; unit: SaleQuantityUnit; unitPrice: number }>
   discount: number
   customerId?: EntityId
   suspendedAt: string
