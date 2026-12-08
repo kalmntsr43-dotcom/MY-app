@@ -127,13 +127,13 @@ export function ReturnsScreen({ store }: Props) {
 
   return (
     <main className="mx-auto w-full max-w-5xl px-4 py-6 md:px-8">
-      <h1 className="text-2xl font-bold text-emerald-950 dark:text-amber-100">المرتجعات والإلغاء</h1>
+      <h1 className="text-2xl font-bold text-[#0f2a47] dark:text-slate-100">المرتجعات والإلغاء</h1>
       {(sales.length === 0 || purchases.length === 0) && (
         <div className="mt-4 rounded-2xl border border-blue-100 bg-blue-50/70 p-4 text-sm leading-6 text-blue-950">
           <strong>قبل تنفيذ المرتجع:</strong> اختر فاتورة مؤكدة أولاً، ثم اختر الصنف الموجود داخلها والكمية المراد إرجاعها. {sales.length === 0 ? 'لا توجد فواتير بيع مؤكدة حالياً. ' : ''}{purchases.length === 0 ? 'لا توجد فواتير شراء مؤكدة حالياً.' : ''}
         </div>
       )}
-      <section className="mt-5 rounded-3xl border border-amber-200/70 bg-white p-5 dark:border-emerald-800 dark:bg-emerald-950">
+      <section className="mt-5 rounded-3xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-[#0b2035]">
         <h2 className="font-bold">مرجع الفاتورة والصنف</h2>
         <div className="mt-3 grid gap-3 sm:grid-cols-2">
           <select className="min-h-12 rounded-xl border px-3" value={saleId} onChange={(event) => { setSaleId(event.target.value); setSaleProductId("") }}>
@@ -161,8 +161,8 @@ export function ReturnsScreen({ store }: Props) {
             <option value="cash">رد نقدي بعد خصم الدين</option>
             <option value="credit">رصيد للعميل</option>
           </select>
-          <button type="button" className="min-h-11 rounded-xl border border-emerald-300 px-4" disabled={savingAction !== null} onClick={saleReturn}>{savingAction === 'sale-return' ? 'جارٍ التنفيذ...' : 'مرتجع بيع'}</button>
-          <button type="button" className="min-h-11 rounded-xl border border-emerald-300 px-4" disabled={savingAction !== null} onClick={purchaseReturn}>{savingAction === 'purchase-return' ? 'جارٍ التنفيذ...' : 'مرتجع شراء'}</button>
+          <button type="button" className="min-h-11 rounded-xl border border-[#e8590c] px-4" disabled={savingAction !== null} onClick={saleReturn}>{savingAction === 'sale-return' ? 'جارٍ التنفيذ...' : 'مرتجع بيع'}</button>
+          <button type="button" className="min-h-11 rounded-xl border border-[#e8590c] px-4" disabled={savingAction !== null} onClick={purchaseReturn}>{savingAction === 'purchase-return' ? 'جارٍ التنفيذ...' : 'مرتجع شراء'}</button>
         </div>
 
         <div className="mt-5 border-t pt-4">
