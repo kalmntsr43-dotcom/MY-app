@@ -20,7 +20,12 @@ It exercises the RPCs used by the catalog, opening-debt, and opening-cash events
 
 ## Validation status
 
-The test file has been added to the database suite. Its CI run is pending; results will be recorded only after GitHub Actions finishes applying migrations and executing the full pgTAP suite.
+Verified by GitHub Actions on commit `7d110f2285f37b8db25c908f2a2779cfdc973517`:
+
+- All migrations applied from an empty local Supabase database.
+- Application tests and production bundle build passed.
+- Ten database test files passed with 248 assertions total.
+- Local Supabase stopped successfully.
 
 ## Limits
 
