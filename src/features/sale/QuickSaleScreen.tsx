@@ -9,6 +9,7 @@ import { BarcodeScanner } from '../barcode/BarcodeScanner'
 import { findProductBarcodeMatch } from './barcodeLookup'
 import { filterPosProducts } from './posSearch'
 import { normalizeYemenPhone } from '../../domain/phone'
+import { createArabicPdf, sharePdfViaWhatsApp } from '../../domain/pdfShare'
 
 function escapeHtml(value: string): string {
   const replacements: Record<string, string> = {
@@ -260,6 +261,49 @@ export function QuickSaleScreen({ store }: Props) {
     win.document.close()
   }
 
+  async function shareReceiptPdfWhatsApp(sale: Sale) {
+    const customer = customers.find((item) => item.id === sale.customerId)
+    const phone = customer?.phone ? normalizeYemenPhone(customer.phone) : null
+    if (!customer || !phone) {
+      setError('لإرسال الفاتورة PDF عبر واتساب، اربط الفاتورة بعميل لديه رقم هاتف صحيح.')
+      return
+    }
+    const rows = sale.lines.map((line) => {
+      const product = products.find((item) => item.id === line.productId)
+      return {
+        label: product?.name ?? 'صنف',
+        detail: `${line.enteredQuantity} ${saleUnitLabel(line.enteredUnit)}`,
+        amount: formatMoney(line.lineTotal),
+      }
+    })
+    const file = createArabicPdf({
+      storeName: store.name,
+      title: 'فاتورة بيع',
+      reference: sale.id.slice(0, 8),
+      date: sale.dateKey,
+      rows,
+      totals: [
+        { label: 'الإجمالي قبل الخصم', value: formatMoney(sale.subtotal) },
+        { label: 'الخصم', value: formatMoney(sale.discount) },
+        { label: 'الصافي', value: formatMoney(sale.total), emphasis: true },
+        { label: 'المدفوع نقداً', value: formatMoney(sale.cashPaid) },
+        { label: 'المتبقي على الحساب', value: formatMoney(sale.creditPaid), emphasis: true },
+      ],
+    }, `فاتورة-${sale.id.slice(0, 8)}.pdf`)
+    const message = `السلام عليكم ${customer.name}، نرسل لكم فاتورة الشراء من ${store.name}. شكراً لتعاملكم معنا.`
+    try {
+      const result = await sharePdfViaWhatsApp(file, phone, message)
+      setError('')
+      setSuccess(sale)
+      if (result === 'downloaded') {
+        setError('تم تنزيل ملف PDF وفتح محادثة واتساب. أرفق الملف الذي تم تنزيله لإكمال الإرسال.')
+      }
+    } catch (caught) {
+      if (caught instanceof Error && caught.name === 'AbortError') return
+      setError(caught instanceof Error ? caught.message : 'تعذر تجهيز مشاركة PDF عبر واتساب')
+    }
+  }
+
   function shareReceiptWhatsApp(sale: Sale) {
     const customer = customers.find((item) => item.id === sale.customerId)
     const phone = customer?.phone ? normalizeYemenPhone(customer.phone) : null
@@ -399,6 +443,7 @@ export function QuickSaleScreen({ store }: Props) {
                   <div className="mt-2 flex flex-wrap gap-3">
                     <button type="button" className="underline" onClick={() => printReceipt(success)}>طباعة / حفظ PDF</button>
                     <button type="button" className="underline" onClick={() => shareReceiptWhatsApp(success)}>إرسال ملخص واتساب</button>
+                    <button type="button" className="underline" onClick={() => void shareReceiptPdfWhatsApp(success)}>إرسال PDF عبر واتساب</button>
                   </div>
                 </div>
               )}
