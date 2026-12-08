@@ -14,6 +14,17 @@ const STORE_ID = '10000000-0000-4000-8000-000000000001'
 
 function mockRpc() {
   const rpc = vi.fn(async (name: string, args: Record<string, unknown>) => {
+    if (name === 'apply_cash_withdrawal_sync_event') {
+      return {
+        data: {
+          ok: true,
+          entityType: 'cashMovement',
+          localId: args.p_local_cash_movement_id,
+          remoteId: '86500000-0000-4000-8000-000000000001',
+        },
+        error: null,
+      }
+    }
     if (name === 'apply_expense_sync_event') {
       return {
         data: {
@@ -213,6 +224,41 @@ describe('ordered sync worker', () => {
     }))
     expect(await getSyncEntityMapping(STORE_ID, 'product', productId)).toMatchObject({ remoteId: productId })
     expect(await getSyncEntityMapping(STORE_ID, 'stockMovement', movementId)).toMatchObject({ remoteId: movementId })
+  })
+
+  it('syncs an explicitly approved negative-cash withdrawal', async () => {
+    const rpc = mockRpc()
+    const cashId = '87500000-0000-4000-8000-000000000001'
+    const movementId = '87500000-0000-4000-8000-000000000002'
+    await saveSyncEntityMapping({ storeId: STORE_ID, entityType: 'cashAccount', localId: cashId, remoteId: cashId })
+    const movement = {
+      id: movementId, storeId: STORE_ID, dateKey: '2026-12-08',
+      type: 'withdrawal', amount: 50, direction: 'out',
+      referenceId: cashId, description: 'سحب معتمد',
+    }
+    const operation = {
+      id: '87500000-0000-4000-8000-000000000003',
+      storeId: STORE_ID, operation: 'withdrawal',
+      idempotencyKey: 'withdrawal-worker-event-001', referenceId: movementId,
+    }
+    await enqueueSyncEvent({
+      storeId: STORE_ID,
+      eventType: 'cash.withdrawal_created',
+      idempotencyKey: operation.idempotencyKey,
+      payload: {
+        schemaVersion: 1, movement,
+        cashAccount: { id: cashId, storeId: STORE_ID, balance: -50 },
+        allowNegativeCash: true, operation,
+      },
+    })
+    const result = await processSyncQueue(STORE_ID)
+    expect(result).toMatchObject({ synced: 1, failed: 0, remaining: 0 })
+    expect(rpc).toHaveBeenCalledWith('apply_cash_withdrawal_sync_event', expect.objectContaining({
+      p_local_cash_movement_id: movementId, p_amount: 50, p_allow_negative: true,
+    }))
+    expect(await getSyncEntityMapping(STORE_ID, 'cashMovement', movementId)).toMatchObject({
+      remoteId: '86500000-0000-4000-8000-000000000001',
+    })
   })
 
   it('syncs an expense and maps its cash movement', async () => {
