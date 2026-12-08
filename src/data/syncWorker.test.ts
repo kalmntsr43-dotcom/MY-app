@@ -1003,9 +1003,9 @@ describe('ordered sync worker', () => {
     mockRpc()
     await enqueueSyncEvent({
       storeId: STORE_ID,
-      eventType: 'inventory.damage_created',
-      idempotencyKey: 'damage-not-yet-supported-001',
-      payload: { schemaVersion: 1, damage: { id: 'damage-1' } },
+      eventType: 'future.unknown' as never,
+      idempotencyKey: 'future-unknown-worker-001',
+      payload: { schemaVersion: 1, future: { id: 'future-1' } },
     })
     await enqueueSyncEvent({
       storeId: STORE_ID,
