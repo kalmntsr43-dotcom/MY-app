@@ -136,18 +136,59 @@ Migration `202612080019_stock_count_sync_replay_guard.sql` fixes the replay orde
 
 On commit `4a457802d6a947e222d9f87d9c685c81ce16940e`, CI passed **seven database test files with 175 assertions**. All migrations, application tests, and the production build passed.
 
-## Coverage limits — not yet proven
+## Latest verified suite — 2026-12-08
 
-These tests are a first behavioral gate, not a complete database certification. Still required:
+On commit `90cbd22c4161344497409e2e5b672e97eca3db91`, CI passed:
 
-- More exhaustive return settlement permutations, partial-payment-before-return cases, concurrent return requests, and fractional allocation rounding remain to be tested.
-- Cancellation after returns, after partial debt payments, and with insufficient cash/stock remains to be tested; basic cancellation and replay behavior are covered.
-- Damage and stock-count base RPC behavior is covered; sync wrapper mapping conflicts, rollback, and concurrent requests remain untested.
-- Catalog sync wrappers and entity mapping conflict cases.
-- Trial/activation-code authorization and expiry rules.
-- RLS role matrix for owner, manager, cashier, suspended member, anonymous user, and cross-tenant access across every sensitive table.
-- Concurrent sales against the same stock and concurrent debt payments.
-- Direct local Supabase tests for sale, purchase, and payment sync wrappers with their line/debt/allocation mappings, followed by end-to-end outbox worker tests.
-- Pull/snapshot and two-device hydration tests.
+- All migrations applied from an empty local Supabase database.
+- Application tests and production build passed.
+- Eleven SQL test files passed with **268 assertions**.
+- Local Supabase stopped successfully.
 
-Do not infer that cross-device synchronization, full tenant isolation for every table, or subscription enforcement is complete from this test suite alone.
+Additional wrapper coverage now includes:
+
+### `supabase/tests/80_sale_purchase_sync_wrappers.test.sql`
+
+- Sale and purchase wrappers resolve mapped product, customer, and supplier identities.
+- Repeated product lines preserve stable invoice-line IDs.
+- Credit sale and purchase debts are mapped.
+- Missing debt identity and conflicting invoice mappings are rejected with rollback.
+
+### `supabase/tests/90_payment_sync_wrapper.test.sql` — 20 assertions
+
+- Partial customer payment resolves the remote debt identity.
+- Stable payment-allocation IDs are preserved and mapped.
+- Debt remainder, customer balance, and cash are checked.
+- Replay is idempotent; changed payloads and conflicting payment/allocation mappings roll back.
+
+### `supabase/tests/100_catalog_opening_sync.test.sql` — 25 assertions
+
+- Product create with opening stock movement, product update, and archive.
+- Customer/supplier creation with client-generated identities.
+- Catalog identity conflicts roll back.
+- Opening customer debt replay does not double the balance.
+- Cash opening maps the account and conflicting mapping rolls back account creation.
+
+### `supabase/tests/110_return_cancellation_sync.test.sql` — 20 assertions
+
+- Credit sale return resolves sale and debt mappings.
+- Mixed purchase return applies supplier debt before any cash refund.
+- Return replay preserves remote return identity.
+- Sale and purchase cancellation wrappers resolve remote invoice IDs.
+- Cancellation replay returns the same remote invoice identity.
+- Final stock and cash balances are verified.
+
+## Remaining coverage limits
+
+The 268 assertions are a meaningful behavior gate, not a complete database certification. Still required:
+
+- Full RLS matrix for owner, manager, cashier, suspended member, non-member, and anonymous access across every sensitive table.
+- Concurrent sales against the same stock and concurrent payments against the same debt.
+- Return permutations after prior partial payments, multiple partial returns, and rounding edge cases.
+- Cancellation after prior returns or partial debt settlement.
+- End-to-end outbox delivery tests with network interruption, retry, app restart, and server acknowledgement.
+- Pull/snapshot, hydration, interrupted restore, and two-device consistency tests.
+- Trial/activation-code authorization, expiry, and owner administration tests against Supabase.
+- Full backup/restore and ledger reconciliation tests.
+
+Do not infer that cross-device synchronization, every RLS combination, or subscription enforcement is complete from this suite alone.
