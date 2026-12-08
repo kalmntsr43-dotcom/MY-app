@@ -277,6 +277,68 @@ describe('ordered sync worker', () => {
     })
   })
 
+  it('rejects a sale debt that references a different customer before RPC', async () => {
+    const rpc = mockRpc()
+    const productId = '92000000-0000-4000-8000-000000000001'
+    const customerId = '92000000-0000-4000-8000-000000000002'
+    const wrongCustomerId = '92000000-0000-4000-8000-000000000003'
+    const saleId = '92000000-0000-4000-8000-000000000004'
+    await saveSyncEntityMapping({ storeId: STORE_ID, entityType: 'product', localId: productId, remoteId: productId })
+    await saveSyncEntityMapping({ storeId: STORE_ID, entityType: 'customer', localId: customerId, remoteId: customerId })
+
+    const sale = {
+      id: saleId,
+      storeId: STORE_ID,
+      dateKey: '2026-12-08',
+      customerId,
+      subtotal: 100,
+      discount: 0,
+      total: 100,
+      cashPaid: 0,
+      creditPaid: 100,
+      status: 'confirmed',
+      idempotencyKey: 'sale-worker-invalid-debt-001',
+      lines: [{
+        lineId: '92000000-0000-4000-8000-000000000005',
+        productId,
+        quantity: 1,
+        enteredQuantity: 1,
+        enteredUnit: 'piece',
+        unitPrice: 100,
+        lineTotal: 100,
+        cost: 40,
+        costKnown: true,
+      }],
+    }
+    await enqueueSyncEvent({
+      storeId: STORE_ID,
+      eventType: 'sale.created',
+      idempotencyKey: sale.idempotencyKey,
+      payload: {
+        schemaVersion: 1,
+        sale,
+        debts: [{
+          id: '92000000-0000-4000-8000-000000000006',
+          storeId: STORE_ID,
+          partyType: 'customer',
+          partyId: wrongCustomerId,
+          referenceId: saleId,
+          originalAmount: 100,
+          remainingAmount: 100,
+          settled: false,
+        }],
+        cashMovements: [],
+      },
+    })
+
+    const result = await processSyncQueue(STORE_ID)
+
+    expect(result).toMatchObject({ synced: 0, failed: 1, remaining: 1 })
+    expect(rpc).not.toHaveBeenCalled()
+    const [queued] = await db.syncOutbox.toArray()
+    expect(queued.lastError).toContain('لا يطابق الطرف')
+  })
+
   it('syncs a credit purchase with supplier, invoice-line and debt mappings', async () => {
     const rpc = mockRpc()
     const productId = '91000000-0000-4000-8000-000000000001'
