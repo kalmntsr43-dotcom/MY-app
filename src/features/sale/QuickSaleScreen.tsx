@@ -8,6 +8,7 @@ import { cartSubtotal, type CartLine } from './cart'
 import { BarcodeScanner } from '../barcode/BarcodeScanner'
 import { findProductBarcodeMatch } from './barcodeLookup'
 import { filterPosProducts } from './posSearch'
+import { normalizeYemenPhone } from '../../domain/phone'
 
 function escapeHtml(value: string): string {
   const replacements: Record<string, string> = {
@@ -225,7 +226,7 @@ export function QuickSaleScreen({ store }: Props) {
   }
 
   function printReceipt(sale: Sale) {
-    const win = window.open('', '_blank', 'width=400,height=600')
+    const win = window.open('', '_blank', 'width=420,height=720')
     if (!win) {
       setError('المتصفح منع فتح نافذة الطباعة')
       return
@@ -234,8 +235,52 @@ export function QuickSaleScreen({ store }: Props) {
       const product = products.find((item) => item.id === line.productId)
       return `<tr><td>${escapeHtml(product?.name ?? line.productId)}</td><td>${line.enteredQuantity} ${saleUnitLabel(line.enteredUnit)}</td><td>${formatMoney(line.lineTotal)}</td></tr>`
     }).join('')
-    win.document.write(`<html dir="rtl"><body><h2>${escapeHtml(store.name)}</h2><p>فاتورة بيع</p><table>${rows}</table><h3>الإجمالي: ${formatMoney(sale.total)}</h3><button onclick="print();close()">طباعة</button></body></html>`)
+    win.document.write(`<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>فاتورة بيع</title><style>
+      *{box-sizing:border-box}body{font-family:Tahoma,Arial,sans-serif;color:#0f2238;margin:0;padding:20px;max-width:520px;margin-inline:auto}
+      h1{font-size:20px;margin:0 0 8px;color:#0f2a47}.muted{color:#64748b;font-size:12px}
+      table{width:100%;border-collapse:collapse;margin:18px 0;font-size:13px}th,td{padding:9px 5px;border-bottom:1px solid #e2e8f0;text-align:right}
+      .totals{border-top:2px solid #0f2a47;padding-top:10px}.line{display:flex;justify-content:space-between;gap:12px;padding:5px 0;font-size:13px}
+      .grand{font-size:18px;font-weight:bold;color:#0f2a47}.actions{margin-top:20px;display:flex;gap:8px}
+      button{border:0;border-radius:8px;background:#0f2a47;color:white;padding:10px 18px;font-weight:bold}
+      @media print{body{padding:0}.actions{display:none}}
+    </style></head><body>
+      <h1>${escapeHtml(store.name)}</h1><p class="muted">فاتورة بيع · رقم ${escapeHtml(sale.id.slice(0, 8))}</p>
+      <p class="muted">التاريخ: ${escapeHtml(sale.dateKey)}</p>
+      <table><thead><tr><th>الصنف</th><th>الكمية</th><th>الإجمالي</th></tr></thead><tbody>${rows}</tbody></table>
+      <div class="totals">
+        <div class="line"><span>الإجمالي قبل الخصم</span><strong>${formatMoney(sale.subtotal)}</strong></div>
+        <div class="line"><span>الخصم</span><strong>${formatMoney(sale.discount)}</strong></div>
+        <div class="line grand"><span>الصافي</span><strong>${formatMoney(sale.total)}</strong></div>
+        <div class="line"><span>المدفوع نقداً</span><strong>${formatMoney(sale.cashPaid)}</strong></div>
+        <div class="line"><span>المتبقي على الحساب</span><strong>${formatMoney(sale.creditPaid)}</strong></div>
+      </div>
+      <p class="muted" style="text-align:center;margin-top:22px">شكراً لتعاملكم معنا</p>
+      <div class="actions"><button onclick="window.print()">طباعة / حفظ PDF</button><button onclick="window.close()">إغلاق</button></div>
+    </body></html>`)
     win.document.close()
+  }
+
+  function shareReceiptWhatsApp(sale: Sale) {
+    const customer = customers.find((item) => item.id === sale.customerId)
+    const phone = customer?.phone ? normalizeYemenPhone(customer.phone) : null
+    if (!customer || !phone) {
+      setError('لإرسال ملخص الفاتورة، اختر عميلاً لديه رقم هاتف صحيح.')
+      return
+    }
+    const itemLines = sale.lines.map((line) => {
+      const product = products.find((item) => item.id === line.productId)
+      return `• ${product?.name ?? 'صنف'} — ${line.enteredQuantity} ${saleUnitLabel(line.enteredUnit)} — ${formatMoney(line.lineTotal)}`
+    })
+    const message = [
+      `فاتورة بيع من ${store.name}`,
+      `رقم الفاتورة: ${sale.id.slice(0, 8)}`,
+      ...itemLines,
+      `الإجمالي: ${formatMoney(sale.total)}`,
+      `المدفوع نقداً: ${formatMoney(sale.cashPaid)}`,
+      `المتبقي: ${formatMoney(sale.creditPaid)}`,
+      'شكراً لتعاملكم معنا.',
+    ].join('\\n')
+    window.open(`https://wa.me/${phone}?text=${encodeURIComponent(message)}`, '_blank', 'noopener,noreferrer')
   }
 
   return (
@@ -245,6 +290,7 @@ export function QuickSaleScreen({ store }: Props) {
         <section>
           <div className="mb-3">
             <BarcodeScanner onResult={handleBarcode} onError={(message) => setError(message)} />
+            {error && <p className="mt-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800" role="alert">{error}</p>}
             {error.startsWith('الباركود غير معروف') && (
               <button type="button" className="mt-2 min-h-11 rounded-xl border border-amber-300 px-3 text-amber-900" onClick={() => navigate('/products')}>
                 إضافة هذا الباركود كمنتج
@@ -347,11 +393,13 @@ export function QuickSaleScreen({ store }: Props) {
                 <input inputMode="numeric" className="min-h-11 rounded-xl border px-3" placeholder="آجل" value={creditPaid} onChange={(event) => setCreditPaid(event.target.value)} />
               </div>
               <p className="text-lg font-bold">الإجمالي: {formatMoney(total)}</p>
-              {error && <p className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">{error}</p>}
               {success && (
                 <div className="rounded-xl bg-emerald-50 px-3 py-2 text-sm">
                   تم حفظ الفاتورة
-                  <button type="button" className="mr-3 underline" onClick={() => printReceipt(success)}>طباعة الإيصال</button>
+                  <div className="mt-2 flex flex-wrap gap-3">
+                    <button type="button" className="underline" onClick={() => printReceipt(success)}>طباعة / حفظ PDF</button>
+                    <button type="button" className="underline" onClick={() => shareReceiptWhatsApp(success)}>إرسال ملخص واتساب</button>
+                  </div>
                 </div>
               )}
               <button type="button" disabled={saving} className="min-h-12 w-full rounded-2xl bg-emerald-900 font-bold text-white disabled:opacity-40" onClick={checkout}>{saving ? 'جارٍ الحفظ...' : 'حفظ البيع'}</button>
