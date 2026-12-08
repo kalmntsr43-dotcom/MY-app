@@ -132,6 +132,10 @@ export function DebtScreen({ store }: Props) {
       setError('أضف رقم هاتف العميل أولاً.')
       return null
     }
+    if (selectedParty.balance <= 0) {
+      setError('لا يوجد رصيد مستحق على هذا العميل حالياً.')
+      return null
+    }
     const phone = normalizeYemenPhone(selectedParty.phone)
     if (!phone) {
       setError('رقم الهاتف غير مكتمل أو غير صالح. راجعه في بيانات العميل.')
@@ -209,7 +213,7 @@ export function DebtScreen({ store }: Props) {
         {selectedParty && (
           <div className="mt-5 flex flex-wrap gap-2">
             <button type="button" className="min-h-11 rounded-xl border px-4" onClick={printStatement}>طباعة كشف الحساب</button>
-            {partyType === 'customer' && 'phone' in selectedParty && (
+            {partyType === 'customer' && (
               <>
                 <button type="button" className="min-h-11 rounded-xl border border-green-400 px-4 text-green-800" onClick={openWhatsApp}>تجهيز رسالة واتساب</button>
                 <button type="button" className="min-h-11 rounded-xl border border-slate-300 px-4 text-slate-700" onClick={openSms}>تجهيز رسالة SMS</button>
