@@ -86,7 +86,8 @@ describe('durable sync outbox queue', () => {
       idempotencyKey: 'payment-outbox-key-006', payload: { amount: 75 }, now: NOW,
     })
     await claimSyncEvents('store-a', 1, 30_000, NOW)
-    const released = await releaseSyncEvent(event.id, new Error('network unavailable'), NOW)
+    const claimed = await claimSyncEvents('store-a', 1, 30_000, NOW)
+    const released = await releaseSyncEvent(event.id, claimed[0].leaseToken!, new Error('network unavailable'), NOW)
 
     expect(released).toMatchObject({
       status: 'pending',
@@ -103,10 +104,10 @@ describe('durable sync outbox queue', () => {
       storeId: 'store-a', eventType: 'purchase.created',
       idempotencyKey: 'purchase-outbox-key-007', payload: { total: 300 }, now: NOW,
     })
-    expect(await acknowledgeSyncEvent(event.id)).toBe(false)
-    await claimSyncEvents('store-a', 1, 30_000, NOW)
-    expect(await acknowledgeSyncEvent(event.id)).toBe(true)
-    expect(await acknowledgeSyncEvent(event.id)).toBe(false)
+    expect(await acknowledgeSyncEvent(event.id, 'not-a-lease')).toBe(false)
+    const [claimed] = await claimSyncEvents('store-a', 1, 30_000, NOW)
+    expect(await acknowledgeSyncEvent(event.id, claimed.leaseToken!)).toBe(true)
+    expect(await acknowledgeSyncEvent(event.id, claimed.leaseToken!)).toBe(false)
     expect(await getSyncQueueSummary('store-a')).toEqual({ pending: 0, processing: 0, total: 0 })
   })
 
