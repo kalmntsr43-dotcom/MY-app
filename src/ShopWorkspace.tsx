@@ -7,7 +7,7 @@ import {
 import { db } from './data/db'
 import { getSupabaseClient } from './supabaseClient'
 import type { Store as StoreType } from './domain/types'
-import { processStoreSync } from './data/syncWorker'
+import { getProductSyncConflict, processStoreSync, resolveProductSyncConflict, type ProductConflictResolution } from './data/syncWorker'
 import { downloadStoreSnapshot } from './data/storeSnapshot'
 import { hydrateEmptyStoreFromSnapshot } from './data/storeHydration'
 
@@ -87,6 +87,7 @@ export default function ShopWorkspace() {
   const [moreOpen, setMoreOpen] = useState(false)
   const [isAdmin, setIsAdmin] = useState(false)
   const [syncNotice, setSyncNotice] = useState('')
+  const [productSyncConflict, setProductSyncConflict] = useState<{ id: string; name: string } | null>(null)
   const moreTriggerRef = useRef<HTMLButtonElement>(null)
   const moreDialogRef = useRef<HTMLElement>(null)
   const moreCloseRef = useRef<HTMLButtonElement>(null)
@@ -95,6 +96,28 @@ export default function ShopWorkspace() {
   async function handleSignOut() {
     const { error: signOutError } = await getSupabaseClient().auth.signOut()
     if (signOutError) setError('تعذر تسجيل الخروج. تحقق من الاتصال وحاول مجدداً.')
+  }
+
+  async function handleResolveProductConflict(resolution: ProductConflictResolution) {
+    if (!store || !productSyncConflict) return
+    try {
+      await resolveProductSyncConflict(store.id, productSyncConflict.id, resolution)
+      await processStoreSync(store.id)
+      setProductSyncConflict(null)
+      setSyncNotice('')
+    } catch (caught) {
+      setSyncNotice(caught instanceof Error ? caught.message : 'تعذر حل تعارض المنتج.')
+      const nextConflict = await getProductSyncConflict(store.id)
+      if (nextConflict) {
+        const product = nextConflict.payload.product as Record<string, unknown> | undefined
+        setProductSyncConflict({
+          id: nextConflict.id,
+          name: typeof product?.name === 'string' ? product.name : 'منتج',
+        })
+      } else {
+        setProductSyncConflict(null)
+      }
+    }
   }
 
   async function loadStore() {
@@ -159,10 +182,21 @@ export default function ShopWorkspace() {
         // The pull cursor advances only after each complete local transaction commits.
         await processStoreSync(store.id)
         setSyncNotice('')
+        setProductSyncConflict(null)
       } catch (caught) {
         // Keep local data and the durable outbox intact, but surface blocked sync
         // states so the owner knows the device is not yet synchronized.
         setSyncNotice(caught instanceof Error ? caught.message : 'تعذرت مزامنة بيانات المحل؛ ستتم إعادة المحاولة لاحقاً.')
+        const conflict = await getProductSyncConflict(store.id)
+        if (conflict) {
+          const product = conflict.payload.product as Record<string, unknown> | undefined
+          setProductSyncConflict({
+            id: conflict.id,
+            name: typeof product?.name === 'string' ? product.name : 'منتج',
+          })
+        } else {
+          setProductSyncConflict(null)
+        }
       } finally {
         running = false
       }
@@ -293,10 +327,32 @@ export default function ShopWorkspace() {
         </div>
       </header>
 
-      {syncNotice && (
+      {(syncNotice || productSyncConflict) && (
         <div role="status" aria-live="polite" className="mx-auto mt-3 max-w-[1600px] px-3 sm:px-5 lg:px-7">
           <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-semibold leading-6 text-amber-900">
-            تعذرت المزامنة: {syncNotice}
+            {syncNotice && <p>حالة المزامنة: {syncNotice}</p>}
+            {productSyncConflict && (
+              <div className="mt-2 border-t border-amber-200 pt-3">
+                <p className="font-extrabold">تعارض في المنتج: {productSyncConflict.name}</p>
+                <p className="mt-1">تم تعديل بيانات هذا المنتج من جهاز آخر. اختر النسخة التي تريد الاحتفاظ بها.</p>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => void handleResolveProductConflict('keep_remote')}
+                    className="min-h-10 rounded-lg border border-amber-300 bg-white px-3 font-bold text-amber-900 hover:bg-amber-100"
+                  >
+                    اعتماد نسخة الجهاز الآخر
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void handleResolveProductConflict('keep_local')}
+                    className="min-h-10 rounded-lg bg-[#0f2a47] px-3 font-bold text-white hover:bg-[#183a5c]"
+                  >
+                    الاحتفاظ بتعديلي
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         </div>
       )}
