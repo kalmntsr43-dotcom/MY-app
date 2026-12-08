@@ -315,6 +315,9 @@ begin
   if v_admin_id is null or not exists (select 1 from public.app_admins a where a.user_id = v_admin_id) then
     raise exception 'هذه العملية متاحة لمسؤول النظام فقط.' using errcode = '42501';
   end if;
+  if p_user_id = v_admin_id and p_status = 'blocked' then
+    raise exception 'لا يمكن لمسؤول النظام إيقاف حسابه بنفسه.' using errcode = '42501';
+  end if;
   if p_status not in ('active', 'blocked') then
     raise exception 'حالة الحساب غير صالحة.' using errcode = '22023';
   end if;
