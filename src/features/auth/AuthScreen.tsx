@@ -1,15 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import {
-  ArrowLeft,
-  BarChart3,
-  Eye,
-  EyeOff,
-  LockKeyhole,
-  Mail,
-  Package,
-  ShieldCheck,
-  ShoppingCart,
-  Wallet,
+  ArrowLeft, BarChart3, Eye, EyeOff, LockKeyhole, Mail,
+  Package, ShieldCheck, ShoppingCart, Wallet,
 } from 'lucide-react'
 import { getSupabaseClient } from '../../supabaseClient'
 
@@ -27,10 +19,10 @@ function friendlyAuthError(message: string): string {
 }
 
 const benefits = [
-  { icon: ShoppingCart, title: 'بيع أسرع', detail: 'واجهة مباشرة للعمليات اليومية' },
-  { icon: Package, title: 'مخزون أوضح', detail: 'تابع الأصناف والكميات والنواقص' },
+  { icon: ShoppingCart, title: 'بيع أسرع', detail: 'عمليات يومية مباشرة' },
+  { icon: Package, title: 'مخزون أوضح', detail: 'الأصناف والكميات والنواقص' },
   { icon: Wallet, title: 'حسابات مرتبة', detail: 'الديون والصندوق والمصروفات' },
-  { icon: BarChart3, title: 'صورة أشمل', detail: 'تقارير تساعدك على فهم أداء محلك' },
+  { icon: BarChart3, title: 'تقارير مفهومة', detail: 'صورة أوضح عن أداء المحل' },
 ]
 
 export function AuthScreen() {
@@ -48,7 +40,7 @@ export function AuthScreen() {
     setNotice('')
 
     const normalizedEmail = email.trim().toLowerCase()
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
+    if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(normalizedEmail)) {
       setError('أدخل بريدًا إلكترونيًا صحيحًا.')
       return
     }
@@ -95,75 +87,22 @@ export function AuthScreen() {
   }
 
   return (
-    <main dir="rtl" className="relative flex min-h-screen items-center justify-center overflow-hidden bg-[#f3f6f9] px-3 py-6 sm:px-6 sm:py-10">
-      <div aria-hidden="true" className="pointer-events-none absolute -right-32 -top-40 h-96 w-96 rounded-full bg-[#e8590c]/[0.07] blur-3xl" />
-      <div aria-hidden="true" className="pointer-events-none absolute -bottom-48 -left-32 h-[30rem] w-[30rem] rounded-full bg-[#0f2a47]/[0.07] blur-3xl" />
-
-      <section className="relative grid w-full max-w-6xl overflow-hidden rounded-[24px] border border-slate-200/80 bg-white shadow-[0_20px_64px_rgba(15,42,71,0.10)] sm:rounded-[30px] lg:min-h-[660px] lg:grid-cols-2">
-        <aside className="relative hidden flex-col justify-between overflow-hidden bg-[#0f2a47] p-10 text-white lg:flex xl:p-12">
-          <div aria-hidden="true" className="pointer-events-none absolute -left-28 -top-20 h-80 w-80 rounded-full border-[48px] border-white/[0.045]" />
-          <div aria-hidden="true" className="pointer-events-none absolute -bottom-36 -right-24 h-96 w-96 rounded-full border-[54px] border-[#e8590c]/[0.12]" />
-
-          <div className="relative">
-            <div className="flex items-center gap-3">
-              <div className="grid size-12 place-items-center rounded-2xl bg-[#e8590c] text-2xl font-black text-white shadow-lg shadow-black/20">د</div>
-              <div>
-                <p className="text-base font-black">دفتر المحل الذكي</p>
-                <p className="mt-0.5 text-xs font-medium text-slate-300">إدارة محلك بوضوح وثقة</p>
-              </div>
-            </div>
-
-            <div className="mt-16 max-w-md">
-              <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.07] px-3 py-1.5 text-xs font-bold text-orange-200">
-                <span className="size-1.5 rounded-full bg-[#e8590c]" />
-                كل أعمال محلك في مكان واحد
+    <main dir="rtl" className="auth-page">
+      <section className="auth-layout">
+        <div className="auth-form-panel">
+          <div className="auth-form-card">
+            <div className="auth-mobile-brand">
+              <span className="auth-brand-mark">د</span>
+              <span>
+                <span className="auth-brand-title block">دفتر المحل الذكي</span>
+                <span className="auth-brand-subtitle block">إدارة محلك بوضوح وثقة</span>
               </span>
-              <h2 className="mt-6 text-4xl font-black leading-[1.45] xl:text-[2.7rem]">
-                يومك التجاري،<br />
-                <span className="text-orange-300">أصبح أوضح.</span>
-              </h2>
-              <p className="mt-5 max-w-sm text-sm leading-8 text-slate-300">
-                سجّل مبيعاتك، تابع مخزونك، راجع ديونك، واعرف ما يحدث في محلك من شاشة واحدة سهلة.
-              </p>
             </div>
-          </div>
 
-          <div className="relative grid grid-cols-2 gap-3">
-            {benefits.map(({ icon: Icon, title, detail }) => (
-              <div key={title} className="flex min-h-[92px] items-start gap-3 rounded-2xl border border-white/10 bg-white/[0.055] p-3.5 backdrop-blur-sm">
-                <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-white/10 text-orange-200">
-                  <Icon size={18} strokeWidth={2.2} />
-                </span>
-                <span className="min-w-0">
-                  <strong className="block text-sm font-extrabold">{title}</strong>
-                  <span className="mt-1 block text-[11px] leading-5 text-slate-300">{detail}</span>
-                </span>
-              </div>
-            ))}
-          </div>
-
-          <div className="relative mt-7 flex items-center gap-2 text-xs text-slate-400">
-            <ShieldCheck size={16} className="text-orange-300" />
-            <span>مساحة عمل مخصصة لإدارة نشاطك التجاري</span>
-          </div>
-        </aside>
-
-        <div className="flex min-w-0 flex-col justify-center px-5 py-7 sm:px-10 sm:py-9 lg:px-12 xl:px-14">
-          <div className="mb-8 flex items-center gap-3 lg:hidden">
-            <div className="grid size-11 place-items-center rounded-2xl bg-[#0f2a47] text-xl font-black text-orange-300">د</div>
             <div>
-              <p className="text-sm font-black text-[#0f2a47]">دفتر المحل الذكي</p>
-              <p className="mt-0.5 text-xs text-slate-500">إدارة محلك بوضوح وثقة</p>
-            </div>
-          </div>
-
-          <div className="mx-auto w-full max-w-md">
-            <div className="mb-6">
-              <p className="text-sm font-bold text-[#e8590c]">{mode === 'signin' ? 'مرحباً بعودتك' : 'خطوة جديدة لتنظيم محلك'}</p>
-              <h1 className="mt-2 text-[1.85rem] font-black tracking-tight text-[#0f2238] sm:text-3xl">
-                {mode === 'signin' ? 'تسجيل الدخول' : 'إنشاء حساب المالك'}
-              </h1>
-              <p className="mt-3 text-sm leading-7 text-slate-500">
+              <p className="auth-kicker">{mode === 'signin' ? 'مرحباً بعودتك' : 'بداية أكثر تنظيماً لمتجرك'}</p>
+              <h1 className="auth-title">{mode === 'signin' ? 'تسجيل الدخول' : 'إنشاء حساب المالك'}</h1>
+              <p className="auth-description">
                 {mode === 'signin'
                   ? 'أدخل بيانات حسابك للمتابعة إلى مساحة عمل محلك.'
                   : 'أنشئ حسابك وابدأ تجربة مجانية لمدة 30 يوماً تلقائياً، دون انتظار موافقة إدارية.'}
@@ -171,30 +110,22 @@ export function AuthScreen() {
             </div>
 
             {mode === 'signin' && (
-              <section className="mb-6 flex flex-col gap-3 rounded-2xl border border-orange-200/80 bg-orange-50/70 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-4">
-                <div className="flex min-w-0 items-center gap-3">
-                  <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-white text-[#e8590c] shadow-sm">
-                    <ShoppingCart size={19} />
-                  </span>
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <h2 className="text-sm font-black text-[#0f2a47]">جديد على دفتر المحل؟</h2>
-                      <span className="rounded-full bg-emerald-100 px-2.5 py-1 text-[10px] font-extrabold text-emerald-800">30 يوماً مجاناً</span>
-                    </div>
-                    <p className="mt-1 text-xs leading-5 text-slate-600">أنشئ حسابك وابدأ التجربة مباشرة.</p>
-                  </div>
+              <section className="auth-trial-card">
+                <div>
+                  <p className="auth-trial-title">جرّب دفتر المحل مجاناً</p>
+                  <p className="auth-trial-copy">ابدأ بتنظيم البيع والمخزون والحسابات في مساحة واحدة.</p>
                 </div>
-                <button type="button" onClick={() => changeMode('signup')} className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-[#e8590c] px-4 text-sm font-extrabold text-white shadow-sm transition hover:bg-[#cf4e0b] focus-visible:outline focus-visible:outline-4 focus-visible:outline-orange-200">
-                  ابدأ مجاناً <ArrowLeft size={16} />
+                <button type="button" onClick={() => changeMode('signup')} className="auth-trial-button">
+                  ابدأ مجاناً <ArrowLeft size={15} />
                 </button>
               </section>
             )}
 
-            <form onSubmit={submit} className="space-y-5">
-              <label className="block">
-                <span className="mb-2.5 block text-sm font-bold text-slate-700">البريد الإلكتروني</span>
-                <span className="relative block">
-                  <Mail size={18} className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-slate-400" />
+            <form onSubmit={submit}>
+              <label className="auth-field">
+                <span className="auth-field-label">البريد الإلكتروني</span>
+                <span className="auth-input-wrap">
+                  <Mail size={18} className="auth-input-icon" />
                   <input
                     type="email"
                     autoComplete="email"
@@ -202,16 +133,16 @@ export function AuthScreen() {
                     value={email}
                     onChange={(event) => setEmail(event.target.value)}
                     placeholder="name@example.com"
-                    className="min-h-[52px] w-full rounded-xl border border-slate-200 bg-slate-50/70 py-3 pl-4 pr-12 text-left text-[15px] text-slate-900 outline-none transition placeholder:text-slate-400 hover:border-slate-300 focus:border-[#e8590c] focus:bg-white focus:ring-4 focus:ring-orange-500/10"
+                    className="auth-input"
                     dir="ltr"
                   />
                 </span>
               </label>
 
-              <label className="block">
-                <span className="mb-2.5 block text-sm font-bold text-slate-700">كلمة المرور</span>
-                <span className="relative block">
-                  <LockKeyhole size={18} className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-slate-400" />
+              <label className="auth-field">
+                <span className="auth-field-label">كلمة المرور</span>
+                <span className="auth-input-wrap">
+                  <LockKeyhole size={18} className="auth-input-icon" />
                   <input
                     type={showPassword ? 'text' : 'password'}
                     autoComplete={mode === 'signin' ? 'current-password' : 'new-password'}
@@ -220,52 +151,81 @@ export function AuthScreen() {
                     value={password}
                     onChange={(event) => setPassword(event.target.value)}
                     placeholder="8 أحرف على الأقل"
-                    className="min-h-[52px] w-full rounded-xl border border-slate-200 bg-slate-50/70 py-3 pl-12 pr-12 text-[15px] text-slate-900 outline-none transition placeholder:text-slate-400 hover:border-slate-300 focus:border-[#e8590c] focus:bg-white focus:ring-4 focus:ring-orange-500/10"
+                    className="auth-input"
                     dir="ltr"
                   />
                   <button
                     type="button"
                     onClick={() => setShowPassword((value) => !value)}
-                    className="absolute left-3 top-1/2 grid size-9 -translate-y-1/2 place-items-center rounded-xl text-slate-400 transition hover:bg-slate-100 hover:text-[#0f2a47]"
+                    className="auth-password-toggle"
                     aria-label={showPassword ? 'إخفاء كلمة المرور' : 'إظهار كلمة المرور'}
                     title={showPassword ? 'إخفاء كلمة المرور' : 'إظهار كلمة المرور'}
                   >
                     {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
                   </button>
                 </span>
-                {mode === 'signup' && <span className="mt-2 block text-xs text-slate-400">استخدم 8 أحرف على الأقل.</span>}
+                {mode === 'signup' && <span className="mt-2 block text-xs text-slate-500">استخدم 8 أحرف على الأقل.</span>}
               </label>
 
-              {error && <p role="alert" className="rounded-2xl border border-red-100 bg-red-50 px-4 py-3 text-sm font-semibold leading-6 text-red-700">{error}</p>}
-              {notice && <p role="status" className="rounded-2xl border border-emerald-100 bg-emerald-50 px-4 py-3 text-sm font-semibold leading-6 text-emerald-800">{notice}</p>}
+              {error && <p role="alert" className="auth-message auth-message-error">{error}</p>}
+              {notice && <p role="status" className="auth-message auth-message-success">{notice}</p>}
 
-              <button
-                type="submit"
-                disabled={busy}
-                className="group flex min-h-[54px] w-full items-center justify-center gap-2 rounded-xl bg-[#e8590c] px-5 text-base font-black text-white shadow-[0_10px_24px_rgba(232,89,12,0.20)] transition hover:-translate-y-0.5 hover:bg-[#d34f0a] hover:shadow-[0_14px_28px_rgba(232,89,12,0.25)] focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-orange-200 disabled:cursor-not-allowed disabled:opacity-60"
-              >
+              <button type="submit" disabled={busy} className="auth-primary-button">
                 {busy ? 'جارٍ التنفيذ...' : mode === 'signin' ? 'دخول إلى حسابي' : 'إنشاء الحساب وبدء التجربة'}
-                {!busy && <ArrowLeft size={19} className="transition group-hover:-translate-x-1" />}
+                {!busy && <ArrowLeft size={18} />}
               </button>
             </form>
 
-            <div className="mt-7 border-t border-slate-100 pt-5 text-center">
-              {mode === 'signup' && (
-                <p className="text-xs leading-6 text-slate-500">
+            <div className="auth-form-footer">
+              {mode === 'signup' ? (
+                <p>
                   لديك حساب بالفعل؟
-                  <button
-                    type="button"
-                    onClick={() => changeMode('signin')}
-                    className="mr-2 font-extrabold text-[#0f2a47] underline decoration-[#e8590c]/50 decoration-2 underline-offset-4 hover:text-[#e8590c]"
-                  >
-                    سجّل الدخول
-                  </button>
+                  <button type="button" onClick={() => changeMode('signin')} className="auth-text-link mr-2">سجّل الدخول</button>
                 </p>
+              ) : (
+                <p>دفتر المحل الذكي · إدارة يومية أسهل</p>
               )}
-              <p className="mt-4 text-[11px] text-slate-400">دفتر المحل الذكي · إدارة يومية أسهل</p>
             </div>
           </div>
         </div>
+
+        <aside className="auth-story-panel">
+          <div className="auth-brand">
+            <span className="auth-brand-mark">د</span>
+            <span>
+              <span className="auth-brand-title block">دفتر المحل الذكي</span>
+              <span className="auth-brand-subtitle block">إدارة محلك بوضوح وثقة</span>
+            </span>
+          </div>
+
+          <div className="auth-story-content">
+            <p className="auth-eyebrow">إدارة يومية أبسط لصاحب المحل</p>
+            <h2 className="auth-story-title">كل تفاصيل محلك،<span>في صورة واحدة.</span></h2>
+            <p className="auth-story-copy">
+              سجّل مبيعاتك، تابع مخزونك، راجع الديون والمصروفات، واعرف وضع محلك دون تعقيد أو دفاتر متفرقة.
+            </p>
+
+            <div className="auth-preview" aria-label="عرض توضيحي لأقسام التطبيق">
+              <div className="auth-preview-head">
+                <span>مساحة عمل المحل</span>
+                <span className="auth-preview-dots"><i /><i /><i /></span>
+              </div>
+              <div className="auth-preview-grid">
+                {benefits.slice(0, 2).map(({ icon: Icon, title, detail }) => (
+                  <div className="auth-preview-tile" key={title}>
+                    <span className="auth-preview-icon"><Icon size={17} /></span>
+                    <span><span className="auth-preview-label block">{title}</span><span className="auth-preview-hint block">{detail}</span></span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          <div className="auth-story-foot">
+            <ShieldCheck size={15} />
+            <span>تجربة منظمة وواضحة لإدارة نشاطك التجاري</span>
+          </div>
+        </aside>
       </section>
     </main>
   )
