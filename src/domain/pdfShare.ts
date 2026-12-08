@@ -148,18 +148,12 @@ export function createArabicPdf(input: PdfDocumentInput, filename: string): File
   return new File([pdfBuffer], filename, { type: 'application/pdf' })
 }
 
-export type PdfWhatsAppShareResult = 'shared' | 'downloaded' | 'downloaded-popup-blocked'
+export type PdfWhatsAppShareResult = 'downloaded' | 'downloaded-popup-blocked'
 
 export async function sharePdfViaWhatsApp(file: File, phone: string, message: string): Promise<PdfWhatsAppShareResult> {
-  const shareData = { files: [file], title: file.name, text: message }
-  if (typeof navigator.share === 'function' && typeof navigator.canShare === 'function' && navigator.canShare(shareData)) {
-    // The operating system displays its share sheet; the user must explicitly choose WhatsApp.
-    await navigator.share(shareData)
-    return 'shared'
-  }
-
-  // WhatsApp's wa.me URL cannot attach a local PDF. Download it and open the chat;
-  // the user must attach the downloaded document manually.
+  // Do not use the generic system share sheet: it offers destinations other than WhatsApp.
+  // wa.me cannot attach a local PDF, so download it and open only the customer's WhatsApp chat;
+  // the user attaches the downloaded document manually.
   const url = URL.createObjectURL(file)
   const link = document.createElement('a')
   link.href = url
