@@ -260,7 +260,7 @@ export function ProductsScreen({ store }: Props) {
   }
 
   return (
-    <main className="mx-auto w-full max-w-6xl px-3 py-5 sm:px-5 md:px-8">
+    <main className="page-products mx-auto w-full max-w-6xl px-3 py-5 sm:px-5 md:px-8">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div><h1 className="text-2xl font-black tracking-tight text-[#0f2a47] dark:text-slate-100">المنتجات</h1><p className="mt-1 text-sm text-slate-500 dark:text-slate-400">إدارة الأصناف والأسعار والباركود والمخزون من مكان واحد.</p></div>
         <button type="button" className="min-h-12 rounded-xl bg-[#0f2a47] px-5 font-extrabold text-white shadow-[0_6px_16px_rgba(15,42,71,0.13)] transition hover:bg-[#173b60] active:scale-[0.98]" onClick={openNew}>＋ إضافة منتج</button>
