@@ -195,7 +195,7 @@ select throws_ok(
       '22000000-0000-4000-8000-000000000084',
       null,
       date '2026-12-08',
-      100,0,100,100,0,
+      100,0,100,0,100,
       'sale-debt-identity-invalid',
       jsonb_build_array(jsonb_build_object(
         'line_id','30000000-0000-4000-8000-000000000084',
@@ -348,7 +348,7 @@ select throws_ok(
       '22000000-0000-4000-8000-000000000092',
       null,
       date '2026-12-08',
-      100,100,0,
+      100,0,100,
       'purchase-debt-identity-invalid',
       jsonb_build_array(jsonb_build_object(
         'line_id','30000000-0000-4000-8000-000000000092',
