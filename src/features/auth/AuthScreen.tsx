@@ -250,16 +250,18 @@ export function AuthScreen() {
             </form>
 
             <div className="mt-7 border-t border-slate-100 pt-5 text-center">
-              <p className="text-xs leading-6 text-slate-500">
-                {mode === 'signin' ? 'ليس لديك حساب بعد؟' : 'لديك حساب بالفعل؟'}
-                <button
-                  type="button"
-                  onClick={() => changeMode(mode === 'signin' ? 'signup' : 'signin')}
-                  className="mr-2 font-extrabold text-[#0f2a47] underline decoration-[#e8590c]/50 decoration-2 underline-offset-4 hover:text-[#e8590c]"
-                >
-                  {mode === 'signin' ? 'ابدأ تجربتك المجانية' : 'سجّل الدخول'}
-                </button>
-              </p>
+              {mode === 'signup' && (
+                <p className="text-xs leading-6 text-slate-500">
+                  لديك حساب بالفعل؟
+                  <button
+                    type="button"
+                    onClick={() => changeMode('signin')}
+                    className="mr-2 font-extrabold text-[#0f2a47] underline decoration-[#e8590c]/50 decoration-2 underline-offset-4 hover:text-[#e8590c]"
+                  >
+                    سجّل الدخول
+                  </button>
+                </p>
+              )}
               <p className="mt-4 text-[11px] text-slate-400">دفتر المحل الذكي · إدارة يومية أسهل</p>
             </div>
           </div>
