@@ -5,7 +5,7 @@
 ## ما أضيف
 - `src/data/syncWorker.ts` عامل محدود يستدعي فقط أحداث:
   - cash.opening_created
-  - sale.created / purchase.created / payment.created / expense.created / cash.withdrawal_created / sale_return.created / purchase_return.created
+  - sale.created / purchase.created / payment.created / expense.created / cash.withdrawal_created / sale_return.created / purchase_return.created / sale.cancelled / purchase.cancelled
   - product.created / product.updated / product.archived
   - customer.created / supplier.created
   - debt.opening_created
@@ -18,6 +18,7 @@
 - يرسل المصروف مع حركة الصندوق، ويربط المعرفين المحليين بالمعرفات السحابية بعد نجاح RPC.
 - يرسل السحب النقدي مع حفظ موافقة الرصيد السالب الصريحة، ويربط حركة السحب بمعرفها السحابي.
 - يرسل مرتجعات البيع والشراء بمعرف سطر الفاتورة الأصلي، ويطبق تسوية الدين قبل النقد وفق قواعد الدفتر.
+- يرسل إلغاء البيع والشراء بعد ربط الفاتورة الأصلية، مع سبب الإلغاء ومفتاح العملية.
 - يؤكد حذف الحدث من outbox بعد نجاح RPC وحفظ mapping فقط.
 - عند الفشل يعيد الحدث للطابور مع retry متدرج؛ الأحداث غير المدعومة لا تُحجز ولا تُحذف.
 
