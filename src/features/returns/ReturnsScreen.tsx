@@ -126,64 +126,103 @@ export function ReturnsScreen({ store }: Props) {
   }
 
   return (
-    <main className="mx-auto w-full max-w-5xl px-4 py-6 md:px-8">
-      <h1 className="text-2xl font-bold text-[#0f2a47] dark:text-slate-100">المرتجعات والإلغاء</h1>
+    <main className="mx-auto w-full max-w-5xl px-3 py-5 md:px-8">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <p className="text-xs font-bold text-orange-700 dark:text-orange-300">تسوية العمليات مع الحفاظ على سجلها</p>
+          <h1 className="mt-1 text-2xl font-black tracking-tight text-[#0f2a47] dark:text-slate-100">المرتجعات والإلغاء</h1>
+          <p className="mt-1 text-sm leading-6 text-slate-500 dark:text-slate-400">اختر الفاتورة والصنف بدقة. ينشئ التطبيق قيوداً عكسية بدلاً من حذف العمليات السابقة.</p>
+        </div>
+        <div className="flex gap-2 text-xs font-bold">
+          <span className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-slate-600 dark:border-slate-700 dark:bg-[#0b2035] dark:text-slate-300">{sales.filter((sale) => sale.status === 'confirmed').length} فواتير بيع</span>
+          <span className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-slate-600 dark:border-slate-700 dark:bg-[#0b2035] dark:text-slate-300">{purchases.filter((purchase) => purchase.status === 'confirmed').length} فواتير شراء</span>
+        </div>
+      </div>
       {(sales.length === 0 || purchases.length === 0) && (
         <div className="mt-4 rounded-2xl border border-blue-100 bg-blue-50/70 p-4 text-sm leading-6 text-blue-950">
           <strong>قبل تنفيذ المرتجع:</strong> اختر فاتورة مؤكدة أولاً، ثم اختر الصنف الموجود داخلها والكمية المراد إرجاعها. {sales.length === 0 ? 'لا توجد فواتير بيع مؤكدة حالياً. ' : ''}{purchases.length === 0 ? 'لا توجد فواتير شراء مؤكدة حالياً.' : ''}
         </div>
       )}
-      <section className="mt-5 rounded-3xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-[#0b2035]">
-        <h2 className="font-bold">مرجع الفاتورة والصنف</h2>
+      <section className="mt-5 rounded-3xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5 dark:border-slate-700 dark:bg-[#0b2035]">
+        <div className="mb-4">
+          <h2 className="font-extrabold text-slate-900 dark:text-slate-100">اختيار الفواتير والأصناف</h2>
+          <p className="mt-1 text-xs leading-5 text-slate-500 dark:text-slate-400">كل مرتجع مرتبط بسطر محدد من فاتورته الأصلية، ولا يمكن اختيار صنف من خارج الفاتورة.</p>
+        </div>
         <div className="mt-3 grid gap-3 sm:grid-cols-2">
-          <select className="min-h-12 rounded-xl border px-3" value={saleId} onChange={(event) => { setSaleId(event.target.value); setSaleProductId("") }}>
+          <label className="block text-xs font-bold text-slate-600 dark:text-slate-300">فاتورة البيع
+          <select className="mt-1 min-h-12 w-full rounded-xl border border-slate-200 bg-white px-3 dark:border-slate-600 dark:bg-[#102a40]" value={saleId} onChange={(event) => { setSaleId(event.target.value); setSaleProductId("") }}>
             <option value="">اختر فاتورة بيع</option>
             {sales.filter((sale) => sale.status === 'confirmed').map((sale) => <option key={sale.id} value={sale.id}>{sale.id.slice(0, 8)} · {formatMoney(sale.total)} · {sale.dateKey}</option>)}
           </select>
-          <select className="min-h-12 rounded-xl border px-3" value={purchaseId} onChange={(event) => { setPurchaseId(event.target.value); setPurchaseProductId("") }}>
+          </label>
+          <label className="block text-xs font-bold text-slate-600 dark:text-slate-300">فاتورة الشراء
+          <select className="mt-1 min-h-12 w-full rounded-xl border border-slate-200 bg-white px-3 dark:border-slate-600 dark:bg-[#102a40]" value={purchaseId} onChange={(event) => { setPurchaseId(event.target.value); setPurchaseProductId("") }}>
             <option value="">اختر فاتورة شراء</option>
             {purchases.filter((purchase) => purchase.status === 'confirmed').map((purchase) => <option key={purchase.id} value={purchase.id}>{purchase.id.slice(0, 8)} · {formatMoney(purchase.total)} · {purchase.dateKey}</option>)}
           </select>
-          <select className="min-h-12 rounded-xl border px-3" value={saleProductId} onChange={(event) => setSaleProductId(event.target.value)} disabled={!selectedSale}>
+          </label>
+          <label className="block text-xs font-bold text-slate-600 dark:text-slate-300">الصنف المرتجع من البيع
+          <select className="mt-1 min-h-12 w-full rounded-xl border border-slate-200 bg-white px-3 dark:border-slate-600 dark:bg-[#102a40]" value={saleProductId} onChange={(event) => setSaleProductId(event.target.value)} disabled={!selectedSale}>
             <option value="">اختر سطر البيع المرتجع</option>
             {(selectedSale?.lines ?? []).map((line, index) => {
               const product = products.find((item) => item.id === line.productId)
               return <option key={line.lineId ?? `sale-line-${index}`} value={String(index)}>{product?.name ?? 'صنف محذوف'} · {line.enteredQuantity} {line.enteredUnit} · {formatMoney(line.unitPrice)}</option>
             })}
           </select>
-          <input inputMode="numeric" className="min-h-12 rounded-xl border px-3" placeholder="كمية مرتجع البيع" value={saleQuantity} onChange={(event) => setSaleQuantity(event.target.value)} />
-          <select className="min-h-12 rounded-xl border px-3" value={purchaseProductId} onChange={(event) => setPurchaseProductId(event.target.value)} disabled={!selectedPurchase}>
+          </label>
+          <label className="block text-xs font-bold text-slate-600 dark:text-slate-300">كمية مرتجع البيع
+          <input inputMode="numeric" className="mt-1 min-h-12 w-full rounded-xl border border-slate-200 bg-white px-3 dark:border-slate-600 dark:bg-[#102a40]" placeholder="أدخل الكمية" value={saleQuantity} onChange={(event) => setSaleQuantity(event.target.value)} />
+          </label>
+          <label className="block text-xs font-bold text-slate-600 dark:text-slate-300">الصنف المرتجع من الشراء
+          <select className="mt-1 min-h-12 w-full rounded-xl border border-slate-200 bg-white px-3 dark:border-slate-600 dark:bg-[#102a40]" value={purchaseProductId} onChange={(event) => setPurchaseProductId(event.target.value)} disabled={!selectedPurchase}>
             <option value="">اختر سطر الشراء المرتجع</option>
             {(selectedPurchase?.lines ?? []).map((line, index) => {
               const product = products.find((item) => item.id === line.productId)
               return <option key={line.lineId ?? `purchase-line-${index}`} value={String(index)}>{product?.name ?? 'صنف محذوف'} · {line.enteredQuantity} {line.enteredUnit} · {formatMoney(line.unitCost)}</option>
             })}
           </select>
-          <input inputMode="numeric" className="min-h-12 rounded-xl border px-3" placeholder="كمية مرتجع الشراء" value={purchaseQuantity} onChange={(event) => setPurchaseQuantity(event.target.value)} />
+          </label>
+          <label className="block text-xs font-bold text-slate-600 dark:text-slate-300">كمية مرتجع الشراء
+          <input inputMode="numeric" className="mt-1 min-h-12 w-full rounded-xl border border-slate-200 bg-white px-3 dark:border-slate-600 dark:bg-[#102a40]" placeholder="أدخل الكمية" value={purchaseQuantity} onChange={(event) => setPurchaseQuantity(event.target.value)} />
+          </label>
         </div>
 
-        <div className="mt-4 flex flex-wrap gap-2">
-          <select className="min-h-11 rounded-xl border px-3" value={refundMode} onChange={(event) => setRefundMode(event.target.value as 'cash' | 'credit')}>
+        <div className="mt-5 rounded-2xl border border-slate-200 bg-slate-50 p-3 dark:border-slate-700 dark:bg-white/[0.03]">
+          <p className="text-xs font-extrabold text-slate-700 dark:text-slate-200">طريقة تسوية مرتجع البيع</p>
+          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">حدد كيف تتم إعادة قيمة المرتجع للعميل.</p>
+          <div className="mt-2 flex flex-wrap gap-2">
+          <select className="min-h-11 rounded-xl border border-slate-200 bg-white px-3 dark:border-slate-600 dark:bg-[#102a40]" value={refundMode} onChange={(event) => setRefundMode(event.target.value as 'cash' | 'credit')}>
             <option value="cash">رد نقدي بعد خصم الدين</option>
             <option value="credit">رصيد للعميل</option>
           </select>
           <button type="button" className="min-h-11 rounded-xl border border-[#e8590c] px-4" disabled={savingAction !== null} onClick={saleReturn}>{savingAction === 'sale-return' ? 'جارٍ التنفيذ...' : 'مرتجع بيع'}</button>
-          <button type="button" className="min-h-11 rounded-xl border border-[#e8590c] px-4" disabled={savingAction !== null} onClick={purchaseReturn}>{savingAction === 'purchase-return' ? 'جارٍ التنفيذ...' : 'مرتجع شراء'}</button>
+          <button type="button" className="min-h-11 rounded-xl border border-[#e8590c] px-4 font-bold text-[#9a4a0b] disabled:opacity-50" disabled={savingAction !== null || !selectedPurchaseLine} onClick={purchaseReturn}>{savingAction === 'purchase-return' ? 'جارٍ التنفيذ...' : 'مرتجع شراء'}</button>
+          </div>
         </div>
 
-        <div className="mt-5 border-t pt-4">
-          <input className="min-h-11 w-full rounded-xl border px-3" placeholder="سبب الإلغاء" value={reason} onChange={(event) => setReason(event.target.value)} />
+        <div className="mt-5 rounded-2xl border border-red-100 bg-red-50/60 p-3 dark:border-red-300/10 dark:bg-red-300/[0.04]">
+          <p className="text-sm font-extrabold text-red-800 dark:text-red-200">إلغاء فاتورة بالكامل</p>
+          <p className="mt-1 text-xs leading-5 text-red-700/80 dark:text-red-200/70">استخدم الإلغاء عند الحاجة لإبطال الفاتورة كاملة. سيُسجل التطبيق قيداً عكسياً مع الاحتفاظ بأثر العملية.</p>
+          <label className="mt-3 block text-xs font-bold text-slate-600 dark:text-slate-300">سبب الإلغاء
+          <input className="mt-1 min-h-11 w-full rounded-xl border border-red-200 bg-white px-3 dark:border-red-300/20 dark:bg-[#102a40]" placeholder="اكتب سبب الإلغاء" value={reason} onChange={(event) => setReason(event.target.value)} />
+          </label>
           <div className="mt-3 flex gap-2">
             <button type="button" className="min-h-11 rounded-xl border border-red-300 px-4 text-red-700" disabled={savingAction !== null} onClick={cancelSelectedSale}>{savingAction === 'sale-cancel' ? 'جارٍ الإلغاء...' : 'إلغاء فاتورة بيع'}</button>
-            <button type="button" className="min-h-11 rounded-xl border border-red-300 px-4 text-red-700" disabled={savingAction !== null} onClick={cancelSelectedPurchase}>{savingAction === 'purchase-cancel' ? 'جارٍ الإلغاء...' : 'إلغاء فاتورة شراء'}</button>
+            <button type="button" className="min-h-11 rounded-xl border border-red-300 bg-white px-4 font-bold text-red-700 disabled:opacity-50" disabled={savingAction !== null || !purchaseId} onClick={cancelSelectedPurchase}>{savingAction === 'purchase-cancel' ? 'جارٍ الإلغاء...' : 'إلغاء فاتورة شراء'}</button>
           </div>
         </div>
         {error && <p className="mt-4 rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">{error}</p>}
         {success && <p className="mt-4 rounded-xl bg-emerald-50 px-3 py-2 text-sm text-emerald-800" role="status">{success}</p>}
       </section>
 
-      <section className="mt-5 rounded-3xl border border-slate-200 p-5">
-        <h2 className="font-bold">سجل التدقيق</h2>
+      <section className="mt-5 rounded-3xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5 dark:border-slate-700 dark:bg-[#0b2035]">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="font-extrabold text-slate-900 dark:text-slate-100">سجل التدقيق</h2>
+            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">سجل محفوظ للمرتجعات والإلغاءات وأسبابها.</p>
+          </div>
+          <span className="rounded-lg bg-slate-100 px-3 py-1 text-xs font-bold text-slate-600 dark:bg-white/[0.06] dark:text-slate-300">{audits.length} عملية</span>
+        </div>
         {audits.length === 0 ? (
           <p className="mt-2 text-sm text-slate-500">لا توجد عمليات تدقيق مسجلة بعد.</p>
         ) : audits.map((audit) => (
