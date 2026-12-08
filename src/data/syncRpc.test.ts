@@ -2,6 +2,7 @@ import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { SyncEventType } from './db'
 import { db } from './db'
+import { getSyncEntityMapping } from './syncEntityMap'
 import { dispatchCatalogSyncEvent } from './syncRpc'
 
 const { rpc } = vi.hoisted(() => ({ rpc: vi.fn() }))
@@ -46,7 +47,7 @@ describe('محول RPC للكتالوج والديون الافتتاحية', ()
       p_opening_movement: movement,
       p_idempotency_key: 'sync-event-key-0001',
     }))
-    expect(await db.syncEntityMappings.where('localId').equals('product-1').first()).toMatchObject({
+    expect(await getSyncEntityMapping('store-1', 'product', 'product-1')).toMatchObject({
       remoteId: 'remote-entity-1',
       entityType: 'product',
     })
@@ -66,7 +67,7 @@ describe('محول RPC للكتالوج والديون الافتتاحية', ()
       p_party_id: 'customer-1',
       p_idempotency_key: 'sync-event-key-0001',
     }))
-    expect(await db.syncEntityMappings.where('localId').equals('debt-1').first()).toMatchObject({
+    expect(await getSyncEntityMapping('store-1', 'debt', 'debt-1')).toMatchObject({
       entityType: 'debt',
       remoteId: 'remote-entity-1',
     })
