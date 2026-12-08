@@ -149,6 +149,7 @@ function csvRows(text: string): string[][] {
       value += char
     }
   }
+  if (quoted) throw new Error('علامات الاقتباس في ملف CSV غير مكتملة')
   if (value.length > 0 || row.length > 0) {
     row.push(value.trim())
     if (row.some((cell) => cell.length > 0)) rows.push(row)
