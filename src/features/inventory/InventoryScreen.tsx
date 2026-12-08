@@ -102,7 +102,7 @@ export function InventoryScreen({ store }: Props) {
   }
 
   return (
-    <main className="mx-auto w-full max-w-6xl px-3 py-5 sm:px-5 md:px-8">
+    <main className="page-inventory mx-auto w-full max-w-6xl px-3 py-5 sm:px-5 md:px-8">
       <h1 className="text-2xl font-black tracking-tight text-[#0f2a47] dark:text-slate-100">المخزون والجرد</h1><p className="mt-1 text-sm text-slate-500 dark:text-slate-400">تابع الكميات، راقب النواقص، وسجّل الجرد والتالف بسهولة.</p>
 
       {loading && <p className="mt-4 rounded-xl bg-slate-100 px-4 py-3 text-sm text-slate-600" role="status">جارٍ تحميل بيانات المخزون...</p>}
