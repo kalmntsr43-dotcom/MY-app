@@ -53,6 +53,7 @@ export function ProductsScreen({ store }: Props) {
   const [csvPreview, setCsvPreview] = useState<CsvPreviewRow[]>([])
   const [csvName, setCsvName] = useState('')
   const [csvText, setCsvText] = useState('')
+  const [barcodeTarget, setBarcodeTarget] = useState<'unit' | 'carton'>('unit')
   const fileRef = useRef<HTMLInputElement>(null)
 
   const reload = useCallback(async () => {
@@ -124,14 +125,21 @@ export function ProductsScreen({ store }: Props) {
     const existing = products.find((product) => [product.barcode, product.unitBarcode, product.cartonBarcode].includes(barcode))
     if (existing) {
       openEdit(existing)
-      setError('تم العثور على المنتج؛ يمكن تعديل الباركود')
+      setError('تم العثور على المنتج؛ راجع حقول الباركود ثم احفظ التعديل عند الحاجة')
       return
     }
     setEditing(null)
     setFormOpen(true)
-    setDraft({ ...defaultDraft, barcode, unitBarcode: barcode })
-    setError('باركود جديد؛ أكمل بيانات المنتج')
-  }, [products])
+    setDraft({
+      ...defaultDraft,
+      ...(barcodeTarget === 'carton'
+        ? { cartonBarcode: barcode }
+        : { barcode, unitBarcode: barcode }),
+    })
+    setError(barcodeTarget === 'carton'
+      ? 'تم وضع الباركود في خانة الكرتون؛ أدخل عدد الحبات داخل الكرتون'
+      : 'تم وضع الباركود في خانة الحبة؛ أكمل بيانات المنتج')
+  }, [products, barcodeTarget])
 
   async function save() {
     setError('')
@@ -260,13 +268,19 @@ export function ProductsScreen({ store }: Props) {
 
       {(error || notice) && <p className={`mt-4 rounded-xl px-4 py-3 text-sm ${error ? 'border border-red-200 bg-red-50 text-red-800' : 'border border-emerald-200 bg-emerald-50 text-emerald-800'}`} role={error ? 'alert' : 'status'}>{error || notice}</p>}
 
-      <div className="mt-5">
-        <BarcodeScanner onResult={handleBarcode} onError={(message) => setError(message)} label="مسح باركود المنتج" />
+      <div className="mt-5 rounded-2xl border border-slate-200 bg-white p-3 dark:border-slate-700 dark:bg-[#0b2035]">
+        <p className="mb-2 text-sm font-extrabold text-[#0f2a47] dark:text-slate-100">ما نوع الباركود الذي تريد تسجيله؟</p>
+        <div className="mb-3 grid grid-cols-2 gap-2 rounded-xl bg-slate-100 p-1 dark:bg-slate-800">
+          <button type="button" aria-pressed={barcodeTarget === 'unit'} onClick={() => setBarcodeTarget('unit')} className={`min-h-10 rounded-lg px-2 text-xs font-extrabold transition sm:text-sm ${barcodeTarget === 'unit' ? 'bg-white text-[#0f2a47] shadow-sm dark:bg-slate-700 dark:text-white' : 'text-slate-500'}`}>باركود الحبة</button>
+          <button type="button" aria-pressed={barcodeTarget === 'carton'} onClick={() => setBarcodeTarget('carton')} className={`min-h-10 rounded-lg px-2 text-xs font-extrabold transition sm:text-sm ${barcodeTarget === 'carton' ? 'bg-white text-[#0f2a47] shadow-sm dark:bg-slate-700 dark:text-white' : 'text-slate-500'}`}>باركود الكرتون</button>
+        </div>
+        <p className="mb-3 text-xs leading-5 text-slate-500">{barcodeTarget === 'carton' ? 'اختر هذا الخيار عند مسح ملصق الكرتون. لن يُسجَّل هذا الرقم كأنه باركود الحبة.' : 'اختر هذا الخيار لمسح باركود الوحدة التي تبيعها بالحبة.'}</p>
+        <BarcodeScanner onResult={handleBarcode} onError={(message) => setError(message)} label={barcodeTarget === 'carton' ? 'مسح باركود الكرتون' : 'مسح باركود الحبة'} />
       </div>
 
       {loading && <p className="mt-4 rounded-xl bg-slate-100 px-4 py-3 text-sm text-slate-600" role="status">جارٍ تحميل المنتجات...</p>}
       <div className="mt-3 rounded-2xl border border-blue-100 bg-blue-50/70 px-4 py-3 text-sm leading-6 text-blue-950">
-        <strong>معلومة:</strong> تعديل الكمية بعد إنشاء الصنف يكون عبر الشراء أو الجرد، حتى تبقى حركة المخزون واضحة.
+        <strong>مثال:</strong> إذا كان الكرتون يحتوي 24 حبة، سجّل عدد الحبات 24 وباركود الكرتون في خانته. المخزون يُحسب بالحبات؛ شراء كرتون يضيف 24 حبة وبيعه يخصم 24 حبة.
       </div>
       <div className="mt-5 grid gap-3 sm:grid-cols-[1fr_auto]">
         <input aria-label="البحث في المنتجات بالاسم أو الباركود أو التصنيف" className="min-h-12 rounded-2xl border border-slate-300 px-4 dark:border-slate-700 dark:bg-[#0f2a47]" placeholder="بحث بالاسم أو الباركود أو التصنيف" value={search} onChange={(event) => setSearch(event.target.value)} />
@@ -290,8 +304,16 @@ export function ProductsScreen({ store }: Props) {
           {editing && <p className="mb-3 rounded-xl bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-950 dark:text-slate-100">تعديل بيانات الصنف لا يغيّر رصيد المخزون أو وحدة التخزين. استخدم فاتورة شراء أو تسوية الجرد لتعديل الكمية.</p>}
           <div className="grid gap-3 sm:grid-cols-2">
             <input className="min-h-12 rounded-xl border px-3 dark:border-slate-700 dark:bg-[#0f2a47]" placeholder="اسم المنتج" value={draft.name} onChange={(event) => setDraft({ ...draft, name: event.target.value })} />
-            <input className="min-h-12 rounded-xl border px-3 dark:border-slate-700 dark:bg-[#0f2a47]" placeholder="باركود الحبة / الوحدة الأساسية" value={draft.unitBarcode} onChange={(event) => setDraft({ ...draft, unitBarcode: event.target.value, barcode: event.target.value })} />
-            {draft.unit === 'piece' && <input className="min-h-12 rounded-xl border px-3 dark:border-slate-700 dark:bg-[#0f2a47]" placeholder="باركود الكرتون (اختياري)" value={draft.cartonBarcode} onChange={(event) => setDraft({ ...draft, cartonBarcode: event.target.value })} />}
+            <label className="block">
+              <span className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-300">باركود الحبة (اختياري إذا لم يكن لها باركود)</span>
+              <input className="min-h-12 w-full rounded-xl border px-3 dark:border-slate-700 dark:bg-[#0f2a47]" placeholder="امسح أو أدخل باركود الحبة" value={draft.unitBarcode} onChange={(event) => setDraft({ ...draft, unitBarcode: event.target.value, barcode: event.target.value })} />
+            </label>
+            {draft.unit === 'piece' && (
+              <label className="block">
+                <span className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-300">باركود الكرتون (اختياري)</span>
+                <input className="min-h-12 w-full rounded-xl border px-3 dark:border-slate-700 dark:bg-[#0f2a47]" placeholder="امسح أو أدخل باركود الكرتون" value={draft.cartonBarcode} onChange={(event) => setDraft({ ...draft, cartonBarcode: event.target.value })} />
+              </label>
+            )}
             <input className="min-h-12 rounded-xl border px-3 dark:border-slate-700 dark:bg-[#0f2a47]" placeholder="التصنيف" value={draft.category} onChange={(event) => setDraft({ ...draft, category: event.target.value })} />
             <select disabled={Boolean(editing)} className="min-h-12 rounded-xl border px-3 dark:border-slate-700 dark:bg-[#0f2a47] disabled:opacity-60" value={draft.unit} onChange={(event) => setDraft({ ...draft, unit: event.target.value as Product['unit'] })}>
               <option value="piece">مخزون بالقطعة</option>
