@@ -279,7 +279,7 @@ export function QuickSaleScreen({ store }: Props) {
       `المدفوع نقداً: ${formatMoney(sale.cashPaid)}`,
       `المتبقي: ${formatMoney(sale.creditPaid)}`,
       'شكراً لتعاملكم معنا.',
-    ].join('\\n')
+    ].join('\n')
     window.open(`https://wa.me/${phone}?text=${encodeURIComponent(message)}`, '_blank', 'noopener,noreferrer')
   }
 
