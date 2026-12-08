@@ -102,7 +102,7 @@ export async function openCash(input: OpeningInput): Promise<CashAccount> {
   if (!Number.isSafeInteger(input.openingBalance) || input.openingBalance < 0) {
     throw new Error('الرصيد الافتتاحي يجب أن يكون عدداً صحيحاً غير سالب')
   }
-  return db.transaction('rw', [db.cashAccounts, db.cashMovements, db.operations], async () => {
+  return db.transaction('rw', [db.cashAccounts, db.cashMovements, db.operations, db.syncOutbox], async () => {
     const dateKey = input.dateKey ?? adenDateKey()
     const existingOperation = await db.operations
       .where('[storeId+idempotencyKey]')
@@ -144,6 +144,7 @@ export async function openCash(input: OpeningInput): Promise<CashAccount> {
       referenceId: account.id,
     }
     await db.operations.put(log)
+    await enqueueSyncEvent({ storeId: input.storeId, eventType: 'cash.opening_created', idempotencyKey: input.idempotencyKey, payload: { schemaVersion: 1, account, movement, operation: log } })
     return account
   })
 }
@@ -522,7 +523,7 @@ export interface WithdrawalInput {
 export async function createWithdrawal(input: WithdrawalInput): Promise<void> {
   await assertDayOpen(input.storeId, input.dateKey)
   if (!Number.isSafeInteger(input.amount) || input.amount <= 0) throw new Error('مبلغ السحب يجب أن يكون عدداً موجباً')
-  return db.transaction('rw', [db.operations, db.cashAccounts, db.cashMovements], async () => {
+  return db.transaction('rw', [db.operations, db.cashAccounts, db.cashMovements, db.syncOutbox], async () => {
     const existing = await db.operations
       .where('[storeId+idempotencyKey]')
       .equals([input.storeId, input.idempotencyKey])
@@ -559,20 +560,16 @@ export async function createWithdrawal(input: WithdrawalInput): Promise<void> {
       description: input.note || 'سحب شخصي',
     }
     await db.cashMovements.put(movement)
-    await db.operations.put({
-      ...base(input.storeId),
-      dateKey,
-      operation: 'withdrawal',
-      idempotencyKey: input.idempotencyKey,
-      referenceId: movement.id,
-    })
+    const operationLog: OperationLog = { ...base(input.storeId), dateKey, operation: 'withdrawal', idempotencyKey: input.idempotencyKey, referenceId: movement.id }
+    await db.operations.put(operationLog)
+    await enqueueSyncEvent({ storeId: input.storeId, eventType: 'cash.withdrawal_created', idempotencyKey: input.idempotencyKey, payload: { schemaVersion: 1, movement, cashAccount: cash, operation: operationLog } })
   })
 }
 
 export async function createExpense(input: ExpenseInput): Promise<Expense> {
   await assertDayOpen(input.storeId, input.dateKey)
   if (!Number.isSafeInteger(input.amount) || input.amount <= 0) throw new Error('المبلغ المصروف يجب أن يكون عدداً موجباً')
-  return db.transaction('rw', [db.operations, db.expenses, db.cashAccounts, db.cashMovements], async () => {
+  return db.transaction('rw', [db.operations, db.expenses, db.cashAccounts, db.cashMovements, db.syncOutbox], async () => {
     const existingOperation = await db.operations
       .where('[storeId+idempotencyKey]')
       .equals([input.storeId, input.idempotencyKey])
@@ -614,13 +611,10 @@ export async function createExpense(input: ExpenseInput): Promise<Expense> {
       referenceId: expense.id,
       description: input.category,
     })
-    await db.operations.put({
-      ...base(input.storeId),
-      dateKey,
-      operation: 'expense',
-      idempotencyKey: input.idempotencyKey,
-      referenceId: expense.id,
-    })
+    const operationLog: OperationLog = { ...base(input.storeId), dateKey, operation: 'expense', idempotencyKey: input.idempotencyKey, referenceId: expense.id }
+    await db.operations.put(operationLog)
+    const cashMovements = await db.cashMovements.where('referenceId').equals(expense.id).toArray()
+    await enqueueSyncEvent({ storeId: input.storeId, eventType: 'expense.created', idempotencyKey: input.idempotencyKey, payload: { schemaVersion: 1, expense, cashMovements, cashAccount: await db.cashAccounts.where('storeId').equals(input.storeId).first(), operation: operationLog } })
     return expense
   })
 }
@@ -631,7 +625,7 @@ export async function createPayment(input: PaymentInput): Promise<Payment> {
 
   return db.transaction('rw', [
     db.operations, db.debts, db.customers, db.suppliers,
-    db.cashAccounts, db.cashMovements, db.payments, db.paymentAllocations,
+    db.cashAccounts, db.cashMovements, db.payments, db.paymentAllocations, db.syncOutbox,
   ], async () => {
     const existingOperation = await db.operations
       .where('[storeId+idempotencyKey]')
@@ -767,13 +761,12 @@ export async function createPayment(input: PaymentInput): Promise<Payment> {
 
     cash.updatedAt = new Date().toISOString()
     await db.cashAccounts.put(cash)
-    await db.operations.put({
-      ...base(input.storeId),
-      dateKey,
-      operation: input.partyType === 'customer' ? 'customer_payment' : 'supplier_payment',
-      idempotencyKey: input.idempotencyKey,
-      referenceId: payment.id,
-    })
+    const operationLog: OperationLog = { ...base(input.storeId), dateKey, operation: input.partyType === 'customer' ? 'customer_payment' : 'supplier_payment', idempotencyKey: input.idempotencyKey, referenceId: payment.id }
+    await db.operations.put(operationLog)
+    const allocations = await db.paymentAllocations.where('paymentId').equals(payment.id).toArray()
+    const relatedDebts = await db.debts.where('storeId').equals(input.storeId).filter((debt) => allocations.some((allocation) => allocation.debtId === debt.id)).toArray()
+    const cashMovements = await db.cashMovements.where('referenceId').equals(payment.id).toArray()
+    await enqueueSyncEvent({ storeId: input.storeId, eventType: 'payment.created', idempotencyKey: input.idempotencyKey, payload: { schemaVersion: 1, payment, allocations, debts: relatedDebts, cashMovements, operation: operationLog } })
     return payment
   })
 }
