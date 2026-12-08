@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { getSupabaseClient } from '../supabaseClient'
 import { db } from './db'
 import { enqueueSyncEvent, getSyncQueueSummary } from './syncOutbox'
-import { getSyncEntityMapping } from './syncEntityMap'
+import { getSyncEntityMapping, saveSyncEntityMapping } from './syncEntityMap'
 import { processSyncQueue } from './syncWorker'
 
 vi.mock('../supabaseClient', () => ({
@@ -390,9 +390,9 @@ describe('ordered sync worker', () => {
     mockRpc()
     await enqueueSyncEvent({
       storeId: STORE_ID,
-      eventType: 'sale.created',
-      idempotencyKey: 'sale-not-yet-supported-001',
-      payload: { schemaVersion: 1, sale: { id: 'sale-1' } },
+      eventType: 'expense.created',
+      idempotencyKey: 'expense-not-yet-supported-001',
+      payload: { schemaVersion: 1, expense: { id: 'expense-1' } },
     })
     await enqueueSyncEvent({
       storeId: STORE_ID,
