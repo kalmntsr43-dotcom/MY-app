@@ -220,7 +220,7 @@ export function AuthScreen() {
                     value={password}
                     onChange={(event) => setPassword(event.target.value)}
                     placeholder="8 أحرف على الأقل"
-                    className="min-h-[54px] w-full rounded-2xl border border-slate-200 bg-slate-50/70 py-3 pl-12 pr-12 text-[15px] text-slate-900 outline-none transition placeholder:text-slate-400 hover:border-slate-300 focus:border-[#e8590c] focus:bg-white focus:ring-4 focus:ring-orange-500/10"
+                    className="min-h-[52px] w-full rounded-xl border border-slate-200 bg-slate-50/70 py-3 pl-12 pr-12 text-[15px] text-slate-900 outline-none transition placeholder:text-slate-400 hover:border-slate-300 focus:border-[#e8590c] focus:bg-white focus:ring-4 focus:ring-orange-500/10"
                     dir="ltr"
                   />
                   <button
