@@ -145,10 +145,11 @@ export function SettingsScreen({ store, onStoreChange }: Props) {
 
   return (
     <main className="mx-auto w-full max-w-5xl px-4 py-6 md:px-8">
-      <h1 className="text-2xl font-bold text-emerald-950 dark:text-amber-100">الإعدادات والمحلات والأدوار</h1>
+      <h1 className="text-2xl font-bold text-[#0f2a47] dark:text-slate-100">الإعدادات والمحلات والأدوار</h1>
 
-      <section className="mt-5 rounded-3xl border border-amber-200/70 bg-white p-5 dark:border-emerald-800 dark:bg-emerald-950">
+      <section className="mt-5 rounded-3xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-[#0b2035]">
         <h2 className="font-bold">المحل الحالي</h2>
+        <p className="mt-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm leading-6 text-amber-900">تنبيه: تبديل الدور وإنشاء محل من هذه الشاشة يُحفظان محلياً على هذا الجهاز فقط حالياً. لا يمثل ذلك صلاحيات حساب آمنة أو إنشاء محل سحابي.</p>
         <p className="mt-2 text-lg">{store.name}</p>
         <div className="mt-4 grid gap-3 sm:grid-cols-2">
           <select className="min-h-12 rounded-xl border px-3" value={store.id} onChange={(event) => {
@@ -157,19 +158,21 @@ export function SettingsScreen({ store, onStoreChange }: Props) {
           }}>
             {stores.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
           </select>
-          <select className="min-h-12 rounded-xl border px-3" value={role} onChange={(event) => void setRoleForStore(event.target.value as Role)}>
+          <label className="block text-sm font-semibold text-slate-700">الدور المحلي الحالي (للمعاينة فقط)
+          <select className="mt-1 min-h-12 w-full rounded-xl border px-3" value={role} onChange={(event) => void setRoleForStore(event.target.value as Role)}>
             <option value="owner">مالك</option>
             <option value="manager">مدير</option>
             <option value="cashier">كاشير</option>
           </select>
+          </label>
         </div>
         <div className="mt-4 flex gap-2">
-          <input className="min-h-12 flex-1 rounded-xl border px-3" placeholder="اسم محل جديد" value={newStoreName} onChange={(event) => setNewStoreName(event.target.value)} />
-          <button type="button" className="min-h-12 rounded-xl border border-emerald-300 px-4" onClick={addStore}>إنشاء محل</button>
+          <input className="min-h-12 flex-1 rounded-xl border px-3" placeholder="اسم محل محلي جديد" value={newStoreName} onChange={(event) => setNewStoreName(event.target.value)} />
+          <button type="button" className="min-h-12 rounded-xl border border-[#e8590c] px-4" onClick={addStore}>إنشاء محل محلي</button>
         </div>
       </section>
 
-      <section className="mt-5 rounded-3xl border border-amber-200/70 bg-white p-5 dark:border-emerald-800 dark:bg-emerald-950">
+      <section className="mt-5 rounded-3xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-[#0b2035]">
         <h2 className="font-bold">النسخ الاحتياطي</h2>
         {backupReminder && (
           <p className="mt-3 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">
@@ -178,7 +181,7 @@ export function SettingsScreen({ store, onStoreChange }: Props) {
         )}
         <p className="mt-2 text-sm text-slate-500">صدّر نسخة JSON دورية، ثم احفظها خارج المتصفح. الاستيراد يمسح البيانات الحالية ويستبدلها بالنسخة بعد تأكيدها.</p>
         <div className="mt-4 flex flex-wrap gap-2">
-          <button type="button" className="min-h-12 rounded-xl bg-emerald-900 px-5 font-bold text-white" onClick={exportBackup}>تصدير النسخة الاحتياطية</button>
+          <button type="button" className="min-h-12 rounded-xl bg-[#0f2a47] px-5 font-bold text-white" onClick={exportBackup}>تصدير النسخة الاحتياطية</button>
           <input ref={fileRef} type="file" accept=".json,application/json" onChange={(event) => {
             const file = event.target.files?.[0]
             if (file) void readBackup(file)
@@ -195,7 +198,7 @@ export function SettingsScreen({ store, onStoreChange }: Props) {
         )}
       </section>
 
-      <section className="mt-5 rounded-3xl border border-amber-200/70 bg-white p-5 dark:border-emerald-800 dark:bg-emerald-950">
+      <section className="mt-5 rounded-3xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-[#0b2035]">
         <h2 className="font-bold">حماية تخزين البيانات</h2>
         <p className="mt-2 text-sm text-slate-500">
           الحالة: {persistentStorage ? 'التخزين الدائم مفعل' : 'التخزين غير مؤكد كدائم'}
@@ -203,7 +206,7 @@ export function SettingsScreen({ store, onStoreChange }: Props) {
         <button
           type="button"
           disabled={persistentStorage}
-          className="mt-3 min-h-12 rounded-xl border border-emerald-300 px-5 disabled:opacity-40"
+          className="mt-3 min-h-12 rounded-xl border border-[#e8590c] px-5 disabled:opacity-40"
           onClick={requestPersistentStorage}
         >
           طلب التخزين الدائم
