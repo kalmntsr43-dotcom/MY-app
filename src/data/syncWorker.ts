@@ -249,7 +249,7 @@ async function applyEvent(event: SyncOutboxRecord): Promise<void> {
     }
     const movement = asRecord(movements[0], 'حركة مخزون التلف')
     if (movement.storeId !== event.storeId || movement.referenceId !== localId ||
-        movement.productId !== productId || movement.type !== 'damage' ||
+        movement.productId !== productId || movement.variantId !== damage.variantId || movement.type !== 'damage' ||
         movement.quantityChange !== -damageQuantity || movement.costImpact !== -damageCost) {
       throw new Error('حركة المخزون لا تطابق سجل التلف.')
     }
@@ -297,7 +297,7 @@ async function applyEvent(event: SyncOutboxRecord): Promise<void> {
     const difference = requiredInteger(count.actualQuantity, 'الكمية الفعلية') -
       requiredSignedInteger(count.systemQuantity, 'الكمية الدفترية')
     if (movement.storeId !== event.storeId || movement.referenceId !== localId ||
-        movement.productId !== productId || movement.type !== 'count' ||
+        movement.productId !== productId || movement.variantId !== count.variantId || movement.type !== 'count' ||
         movement.quantityChange !== difference || movement.costImpact !== count.costImpact) {
       throw new Error('حركة المخزون لا تطابق تسوية الجرد.')
     }
