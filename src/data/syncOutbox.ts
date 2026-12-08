@@ -30,7 +30,9 @@ function serializePayload(payload: Record<string, unknown>): string {
   }
   let serialized: string
   try {
-    serialized = JSON.stringify(payload)
+    const value = JSON.stringify(payload)
+    if (typeof value !== 'string') throw new Error('invalid_json_payload')
+    serialized = value
   } catch {
     throw new Error('تعذر تجهيز بيانات العملية للمزامنة.')
   }
