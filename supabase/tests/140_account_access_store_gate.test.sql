@@ -122,18 +122,20 @@ select throws_ok(
   'expired account cannot bypass the store-creation RPC with a direct insert'
 );
 
+update public.stores
+set name='اسم معدل'
+where id='10000000-0000-4000-8000-000000000151';
+
+reset role;
+
 select is(
-  (
-    with changed as (
-      update public.stores set name='اسم معدل'
-      where id='10000000-0000-4000-8000-000000000151'
-      returning id
-    )
-    select count(*)::integer from changed
-  ),
-  0,
+  (select name from public.stores
+   where id='10000000-0000-4000-8000-000000000151'),
+  'متجر التجربة المنتهية',
   'expired account cannot update its store directly'
 );
+
+set local role authenticated;
 
 select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000152',true);
 
