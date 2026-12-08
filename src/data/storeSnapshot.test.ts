@@ -1,0 +1,66 @@
+import { describe, expect, it, vi } from 'vitest'
+import { downloadStoreSnapshot, type SnapshotRpcClient } from './storeSnapshot'
+
+function createClient(responses: Array<{ data: unknown; error: unknown }>) {
+  const rpc = vi.fn(async () => responses.shift() ?? { data: null, error: new Error('unexpected_rpc') })
+  return { client: { rpc } as unknown as SnapshotRpcClient, rpc }
+}
+
+const row = (ordinal: number, entityType: string, id: string) => ({
+  ordinal,
+  entity_type: entityType,
+  entity_id: id,
+  row_data: { id, name: `row-${ordinal}` },
+})
+
+describe('تنزيل لقطة المحل المقسمة إلى صفحات', () => {
+  it('يجمع الصفحات بالترتيب ويتحقق من الاكتمال ثم يغلق اللقطة', async () => {
+    const { client, rpc } = createClient([
+      { data: { snapshot_id: 'snapshot-1', store_id: 'store-1', total_rows: 3, created_at: '2026-12-08T10:00:00Z', expires_at: '2026-12-09T10:00:00Z' }, error: null },
+      { data: { snapshot_id: 'snapshot-1', store_id: 'store-1', total_rows: 3, rows: [row(1,'customer','c1'),row(2,'product','p1')], next_ordinal: 2, done: false }, error: null },
+      { data: { snapshot_id: 'snapshot-1', store_id: 'store-1', total_rows: 3, rows: [row(3,'store','s1')], next_ordinal: 3, done: true }, error: null },
+      { data: true, error: null },
+    ])
+
+    const snapshot = await downloadStoreSnapshot(client, 'store-1', 'restore-request-1', 2)
+
+    expect(snapshot.rows.map((item) => item.ordinal)).toEqual([1, 2, 3])
+    expect(snapshot.totalRows).toBe(3)
+    expect(snapshot.rows[1].row_data.name).toBe('row-2')
+    expect(rpc.mock.calls.map(([name]) => name)).toEqual([
+      'begin_store_snapshot',
+      'read_store_snapshot',
+      'read_store_snapshot',
+      'finish_store_snapshot',
+    ])
+  })
+
+  it('يرفض فجوة في تسلسل الصفحات ولا يغلق لقطة غير مكتملة', async () => {
+    const { client, rpc } = createClient([
+      { data: { snapshot_id: 'snapshot-2', store_id: 'store-1', total_rows: 2, created_at: '2026-12-08T10:00:00Z', expires_at: '2026-12-09T10:00:00Z' }, error: null },
+      { data: { snapshot_id: 'snapshot-2', store_id: 'store-1', total_rows: 2, rows: [row(2,'product','p2')], next_ordinal: 2, done: true }, error: null },
+    ])
+
+    await expect(downloadStoreSnapshot(client, 'store-1', 'restore-request-2', 2))
+      .rejects.toThrow('تسلسل صفحات الاستعادة غير مكتمل')
+    expect(rpc).toHaveBeenCalledTimes(2)
+  })
+
+  it('يرفض استجابة تتغير فيها هوية اللقطة أو عدد سجلاتها', async () => {
+    const { client } = createClient([
+      { data: { snapshot_id: 'snapshot-3', store_id: 'store-1', total_rows: 1, created_at: '2026-12-08T10:00:00Z', expires_at: '2026-12-09T10:00:00Z' }, error: null },
+      { data: { snapshot_id: 'another-snapshot', store_id: 'store-1', total_rows: 1, rows: [row(1,'store','s1')], next_ordinal: 1, done: true }, error: null },
+    ])
+
+    await expect(downloadStoreSnapshot(client, 'store-1', 'restore-request-3'))
+      .rejects.toThrow('تغيرت هوية اللقطة')
+  })
+
+  it('يرفض حجم صفحة غير صالح قبل الاتصال بالخادم', async () => {
+    const { client, rpc } = createClient([])
+
+    await expect(downloadStoreSnapshot(client, 'store-1', 'restore-request-4', 501))
+      .rejects.toThrow('حجم صفحة استعادة البيانات غير صالح')
+    expect(rpc).not.toHaveBeenCalled()
+  })
+})
