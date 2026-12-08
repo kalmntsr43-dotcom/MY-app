@@ -455,6 +455,7 @@ describe('ordered sync worker', () => {
     await saveSyncEntityMapping({ storeId: STORE_ID, entityType: 'sale', localId: saleId, remoteId: '86900000-0000-4000-8000-000000000001' })
     await saveSyncEntityMapping({ storeId: STORE_ID, entityType: 'product', localId: productId, remoteId: productId })
     await saveSyncEntityMapping({ storeId: STORE_ID, entityType: 'debt', localId: debtId, remoteId: '86900000-0000-4000-8000-000000000002' })
+    await saveSyncEntityMapping({ storeId: STORE_ID, entityType: 'saleLine', localId: saleLineId, remoteId: '86900000-0000-4000-8000-000000000003' })
 
     const sale = { id: saleId, storeId: STORE_ID, customerId }
     const saleReturn = {
@@ -492,7 +493,7 @@ describe('ordered sync worker', () => {
       p_local_sale_id: saleId,
       p_local_debt_id: debtId,
       p_refund_mode: 'credit',
-      p_lines: [{ sale_line_id: saleLineId, quantity: 1 }],
+      p_lines: [{ sale_line_id: '86900000-0000-4000-8000-000000000003', quantity: 1 }],
     }))
     expect(await getSyncEntityMapping(STORE_ID, 'saleReturn', saleReturnId)).toMatchObject({
       remoteId: '86600000-0000-4000-8000-000000000001',
@@ -507,6 +508,7 @@ describe('ordered sync worker', () => {
     const productId = '86820000-0000-4000-8000-000000000004'
     await saveSyncEntityMapping({ storeId: STORE_ID, entityType: 'sale', localId: saleId, remoteId: saleId })
     await saveSyncEntityMapping({ storeId: STORE_ID, entityType: 'product', localId: productId, remoteId: productId })
+    await saveSyncEntityMapping({ storeId: STORE_ID, entityType: 'saleLine', localId: saleLineId, remoteId: saleLineId })
     const sale = { id: saleId, storeId: STORE_ID, customerId: null }
     const saleReturn = {
       id: saleReturnId,
@@ -542,6 +544,7 @@ describe('ordered sync worker', () => {
     await saveSyncEntityMapping({ storeId: STORE_ID, entityType: 'purchase', localId: purchaseId, remoteId: '86910000-0000-4000-8000-000000000001' })
     await saveSyncEntityMapping({ storeId: STORE_ID, entityType: 'product', localId: productId, remoteId: productId })
     await saveSyncEntityMapping({ storeId: STORE_ID, entityType: 'debt', localId: debtId, remoteId: '86910000-0000-4000-8000-000000000002' })
+    await saveSyncEntityMapping({ storeId: STORE_ID, entityType: 'purchaseLine', localId: lineId, remoteId: '86910000-0000-4000-8000-000000000003' })
 
     const purchase = { id: purchaseId, storeId: STORE_ID, supplierId }
     const purchaseReturn = {
@@ -577,7 +580,7 @@ describe('ordered sync worker', () => {
       p_local_return_id: returnId,
       p_local_purchase_id: purchaseId,
       p_settlement_mode: 'mixed',
-      p_lines: [{ purchase_line_id: lineId, quantity: 1 }],
+      p_lines: [{ purchase_line_id: '86910000-0000-4000-8000-000000000003', quantity: 1 }],
     }))
     expect(await getSyncEntityMapping(STORE_ID, 'purchaseReturn', returnId)).toMatchObject({
       remoteId: '86700000-0000-4000-8000-000000000001',
@@ -764,8 +767,8 @@ describe('ordered sync worker', () => {
     const lineId = '90000000-0000-4000-8000-000000000004'
     const debtId = '90000000-0000-4000-8000-000000000005'
     const cashId = '90000000-0000-4000-8000-000000000006'
-    await saveSyncEntityMapping({ storeId: STORE_ID, entityType: 'product', localId: productId, remoteId: productId })
-    await saveSyncEntityMapping({ storeId: STORE_ID, entityType: 'customer', localId: customerId, remoteId: customerId })
+    await saveSyncEntityMapping({ storeId: STORE_ID, entityType: 'product', localId: productId, remoteId: '90010000-0000-4000-8000-000000000001' })
+    await saveSyncEntityMapping({ storeId: STORE_ID, entityType: 'customer', localId: customerId, remoteId: '90010000-0000-4000-8000-000000000002' })
     await saveSyncEntityMapping({ storeId: STORE_ID, entityType: 'cashAccount', localId: cashId, remoteId: cashId })
 
     const sale = {
@@ -822,10 +825,10 @@ describe('ordered sync worker', () => {
     expect(rpc).toHaveBeenCalledWith('apply_sale_sync_event', expect.objectContaining({
       p_local_sale_id: saleId,
       p_local_debt_id: debtId,
-      p_customer_id: customerId,
+      p_customer_id: '90010000-0000-4000-8000-000000000002',
       p_lines: [{
         line_id: lineId,
-        product_id: productId,
+        product_id: '90010000-0000-4000-8000-000000000001',
         quantity: 1,
         entered_quantity: 1,
         entered_unit: 'piece',
@@ -912,8 +915,8 @@ describe('ordered sync worker', () => {
     const purchaseId = '91000000-0000-4000-8000-000000000003'
     const lineId = '91000000-0000-4000-8000-000000000004'
     const debtId = '91000000-0000-4000-8000-000000000005'
-    await saveSyncEntityMapping({ storeId: STORE_ID, entityType: 'product', localId: productId, remoteId: productId })
-    await saveSyncEntityMapping({ storeId: STORE_ID, entityType: 'supplier', localId: supplierId, remoteId: supplierId })
+    await saveSyncEntityMapping({ storeId: STORE_ID, entityType: 'product', localId: productId, remoteId: '91010000-0000-4000-8000-000000000001' })
+    await saveSyncEntityMapping({ storeId: STORE_ID, entityType: 'supplier', localId: supplierId, remoteId: '91010000-0000-4000-8000-000000000002' })
 
     const purchase = {
       id: purchaseId,
@@ -959,10 +962,10 @@ describe('ordered sync worker', () => {
     expect(rpc).toHaveBeenCalledWith('apply_purchase_sync_event', expect.objectContaining({
       p_local_purchase_id: purchaseId,
       p_local_debt_id: debtId,
-      p_supplier_id: supplierId,
+      p_supplier_id: '91010000-0000-4000-8000-000000000002',
       p_lines: [{
         line_id: lineId,
-        product_id: productId,
+        product_id: '91010000-0000-4000-8000-000000000001',
         quantity: 2,
         entered_quantity: 2,
         entered_unit: 'piece',
