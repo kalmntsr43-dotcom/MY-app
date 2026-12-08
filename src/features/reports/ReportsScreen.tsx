@@ -42,8 +42,8 @@ export function ReportsScreen({ store }: Props) {
   return (
     <main className="mx-auto w-full max-w-6xl px-4 py-6 md:px-8">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-bold text-emerald-950 dark:text-amber-100">التقارير</h1>
-        <select className="min-h-12 rounded-2xl border border-slate-300 px-4 dark:border-emerald-700 dark:bg-emerald-900" value={period} onChange={(event) => setPeriod(event.target.value as ReportPeriod)}>
+        <h1 className="text-2xl font-bold text-[#0f2a47] dark:text-slate-100">التقارير</h1>
+        <select className="min-h-12 rounded-2xl border border-slate-300 px-4 dark:border-slate-700 dark:bg-[#0f2a47]" value={period} onChange={(event) => setPeriod(event.target.value as ReportPeriod)}>
           <option value="today">اليوم</option>
           <option value="week">آخر 7 أيام</option>
           <option value="month">الشهر الحالي</option>
@@ -52,7 +52,7 @@ export function ReportsScreen({ store }: Props) {
         </select>
       </div>
       {period === 'custom' && (
-        <div className="mt-3 grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 sm:grid-cols-2 dark:border-emerald-800 dark:bg-emerald-950">
+        <div className="mt-3 grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 sm:grid-cols-2 dark:border-slate-700 dark:bg-[#0b2035]">
           <label className="text-sm font-semibold">من تاريخ
             <input type="date" className="mt-1 min-h-11 w-full rounded-xl border px-3" value={customRange.start} onChange={(event) => setCustomRange((current) => ({ ...current, start: event.target.value }))} />
           </label>
@@ -76,14 +76,14 @@ export function ReportsScreen({ store }: Props) {
           )}
           <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {cards.map(([label, value]) => (
-              <article key={label} className="rounded-2xl border border-amber-200/70 bg-white p-4 dark:border-emerald-800 dark:bg-emerald-950">
+              <article key={label} className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-[#0b2035]">
                 <p className="text-sm text-slate-500">{label}</p>
-                <p className="mt-2 text-xl font-bold text-emerald-900 dark:text-amber-100">{value}</p>
+                <p className="mt-2 text-xl font-bold text-[#0f2a47] dark:text-slate-100">{value}</p>
               </article>
             ))}
           </div>
 
-          <section className="mt-6 rounded-3xl border border-slate-200 bg-white p-5 dark:border-emerald-800 dark:bg-emerald-950">
+          <section className="mt-6 rounded-3xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-[#0b2035]">
             <h2 className="font-bold">الكمية المباعة لكل منتج</h2>
             {report.productQuantities.length === 0 ? (
               <p className="mt-4 rounded-xl border border-dashed p-5 text-center text-slate-500">لا توجد مبيعات في هذه الفترة</p>
