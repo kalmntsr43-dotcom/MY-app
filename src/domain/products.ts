@@ -1,6 +1,7 @@
 import { db } from '../data/db'
+import { enqueueSyncEvent } from '../data/syncOutbox'
 import { arabicDigitsToEnglish, parseIntegerAmount } from './money'
-import type { EntityId, Product } from './types'
+import type { EntityId, Product, StockMovement } from './types'
 import { calculatePackageLineTotal, calculatePerKilogramLineTotal } from './quantity'
 import { adenDateKey } from './ledger'
 
@@ -78,9 +79,10 @@ async function saveProductInTransaction(
   }
   await db.products.put(product)
 
+  let openingMovement: StockMovement | undefined
   if (!existing && product.quantity > 0) {
     const dateKey = adenDateKey()
-    await db.stockMovements.put({
+    openingMovement = {
       id: crypto.randomUUID(),
       storeId,
       createdAt: timestamp,
@@ -92,22 +94,42 @@ async function saveProductInTransaction(
       costImpact: stockValue,
       referenceId: product.id,
       note: 'رصيد مخزون افتتاحي عند إنشاء الصنف',
-    })
+      createdAt: timestamp,
+      updatedAt: timestamp,
+    }
+    await db.stockMovements.put(openingMovement)
   }
+
+  await enqueueSyncEvent({
+    storeId,
+    eventType: existing ? 'product.updated' : 'product.created',
+    idempotencyKey: `product:${product.id}:${timestamp}`,
+    payload: { schemaVersion: 1, product, openingMovement },
+  })
 
   return product
 }
 
 export async function saveProduct(storeId: EntityId, input: ProductInput, id?: EntityId): Promise<Product> {
-  return db.transaction('rw', [db.products, db.stockMovements], () =>
+  return db.transaction('rw', [db.products, db.stockMovements, db.syncOutbox], () =>
     saveProductInTransaction(storeId, input, id),
   )
 }
 
 export async function archiveProduct(storeId: EntityId, id: EntityId): Promise<void> {
-  const product = await db.products.get(id)
-  if (!product || product.storeId !== storeId) throw new Error('الصنف غير موجود')
-  await db.products.put({ ...product, archived: true, updatedAt: new Date().toISOString() })
+  await db.transaction('rw', [db.products, db.syncOutbox], async () => {
+    const product = await db.products.get(id)
+    if (!product || product.storeId !== storeId) throw new Error('الصنف غير موجود')
+    const updatedAt = new Date().toISOString()
+    const archived = { ...product, archived: true, updatedAt }
+    await db.products.put(archived)
+    await enqueueSyncEvent({
+      storeId,
+      eventType: 'product.archived',
+      idempotencyKey: `product:archive:${id}:${updatedAt}`,
+      payload: { schemaVersion: 1, product: archived },
+    })
+  })
 }
 
 export interface CsvPreviewRow {
@@ -220,7 +242,7 @@ export async function importProductCsv(storeId: EntityId, text: string): Promise
   const preview = previewProductCsv(text)
   if (preview.length === 0) throw new Error('ملف CSV لا يحتوي على منتجات')
   if (preview.some((row) => row.error)) throw new Error('يوجد أخطاء في ملف CSV؛ لم يتم حفظ أي صف')
-  return db.transaction('rw', [db.products, db.stockMovements], async () => {
+  return db.transaction('rw', [db.products, db.stockMovements, db.syncOutbox], async () => {
     for (const row of preview) {
       await saveProductInTransaction(storeId, {
         name: row.name,
