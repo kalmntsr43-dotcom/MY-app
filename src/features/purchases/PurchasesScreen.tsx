@@ -4,7 +4,7 @@ import { db } from '../../data/db'
 import { createSupplier } from '../../domain/contacts'
 import { createPurchase } from '../../domain/operations'
 import { formatMoney, parseIntegerAmount } from '../../domain/money'
-import type { Product, Purchase, SaleQuantityUnit, Store, Supplier } from '../../domain/types'
+import type { Product, ProductVariant, Purchase, SaleQuantityUnit, Store, Supplier } from '../../domain/types'
 import { NavLink } from 'react-router-dom'
 import { BarcodeScanner } from '../barcode/BarcodeScanner'
 import { calculatePurchaseDraftTotal, calculatePurchaseSettlement } from './purchaseDraft'
@@ -12,6 +12,7 @@ import { calculatePurchaseDraftTotal, calculatePurchaseSettlement } from './purc
 interface Props { store: Store }
 interface DraftLine {
   productId: string
+  variantId?: string
   quantity: string
   unit: SaleQuantityUnit
   unitCost: string
@@ -61,6 +62,8 @@ export function PurchasesScreen({ store }: Props) {
   const [supplierName, setSupplierName] = useState('')
   const [supplierPhone, setSupplierPhone] = useState('')
   const [selectedId, setSelectedId] = useState('')
+  const [selectedVariantId, setSelectedVariantId] = useState('')
+  const [selectedVariants, setSelectedVariants] = useState<ProductVariant[]>([])
   const [draftLines, setDraftLines] = useState<DraftLine[]>([])
   const [quantity, setQuantity] = useState('1')
   const [unit, setUnit] = useState<SaleQuantityUnit>('piece')
@@ -85,6 +88,20 @@ export function PurchasesScreen({ store }: Props) {
   useEffect(() => { void reload() }, [store.id])
 
   const selectedProduct = products.find((item) => item.id === selectedId) ?? null
+  useEffect(() => {
+    let active = true
+    setSelectedVariantId('')
+    if (!selectedId) {
+      setSelectedVariants([])
+      return () => { active = false }
+    }
+    db.productVariants.where('[storeId+productId]').equals([store.id, selectedId])
+      .filter((variant) => !variant.archived)
+      .toArray()
+      .then((items) => { if (active) setSelectedVariants(items) })
+      .catch(() => { if (active) setSelectedVariants([]) })
+    return () => { active = false }
+  }, [store.id, selectedId])
   const draftTotal = useMemo(() => draftLines.reduce((sum, line) => {
     const count = tryParseAmount(line.quantity)
     const cost = tryParseAmount(line.unitCost)
@@ -97,9 +114,9 @@ export function PurchasesScreen({ store }: Props) {
   const impliedCredit = Math.max(0, draftTotal - (enteredCash ?? 0))
   const supplierNames = useMemo(() => new Map(suppliers.map((supplier) => [supplier.id, supplier.name])), [suppliers])
 
-  function addProductToDraft(product: Product, chosenUnit = defaultPurchaseUnit(product), chosenQuantity = '1', chosenCost = defaultUnitCost(product, chosenUnit)) {
+  function addProductToDraft(product: Product, chosenUnit = defaultPurchaseUnit(product), chosenQuantity = '1', chosenCost = defaultUnitCost(product, chosenUnit), variantId?: string) {
     setDraftLines((current) => {
-      const existing = current.find((line) => line.productId === product.id && line.unit === chosenUnit && line.unitCost === String(chosenCost))
+      const existing = current.find((line) => line.productId === product.id && line.variantId === variantId && line.unit === chosenUnit && line.unitCost === String(chosenCost))
       if (existing) {
         return current.map((line) => line === existing
           ? { ...line, quantity: String((Number(line.quantity) || 0) + (Number(chosenQuantity) || 1)) }
@@ -107,6 +124,7 @@ export function PurchasesScreen({ store }: Props) {
       }
       return [...current, {
         productId: product.id,
+        variantId,
         quantity: chosenQuantity,
         unit: chosenUnit,
         unitCost: String(chosenCost),
@@ -122,9 +140,10 @@ export function PurchasesScreen({ store }: Props) {
       return
     }
     try {
+      if (selectedVariants.length > 0 && !selectedVariantId) throw new Error('اختر المقاس أو اللون أولاً')
       const count = parseIntegerAmount(quantity)
       const cost = parseIntegerAmount(unitCost)
-      addProductToDraft(selectedProduct, unit, String(count), cost)
+      addProductToDraft(selectedProduct, unit, String(count), cost, selectedVariantId || undefined)
       setQuantity('1')
       setUnitCost(String(defaultUnitCost(selectedProduct, unit)))
     } catch (caught) {
@@ -132,8 +151,15 @@ export function PurchasesScreen({ store }: Props) {
     }
   }
 
-  const handleBarcode = useCallback((value: string) => {
+  const handleBarcode = useCallback(async (value: string) => {
     const code = value.trim()
+    const variant = await db.productVariants.where('storeId').equals(store.id).filter((item) => !item.archived && item.barcode === code).first()
+    if (variant) {
+      const product = products.find((item) => item.id === variant.productId)
+      if (!product) { setError('المنتج المرتبط بباركود الخيار غير موجود'); return }
+      addProductToDraft(product, defaultPurchaseUnit(product), '1', variant.unitCost || defaultUnitCost(product, defaultPurchaseUnit(product)), variant.id)
+      return
+    }
     const cartonProduct = products.find((item) => item.unit === 'piece' && item.cartonBarcode?.trim() === code)
     if (cartonProduct) {
       addProductToDraft(cartonProduct, 'carton', '1', defaultUnitCost(cartonProduct, 'carton'))
@@ -145,7 +171,7 @@ export function PurchasesScreen({ store }: Props) {
       return
     }
     addProductToDraft(product)
-  }, [products])
+  }, [products, store.id])
 
   async function addSupplier() {
     setError('')
@@ -188,7 +214,7 @@ export function PurchasesScreen({ store }: Props) {
         const cost = parseIntegerAmount(line.unitCost)
         const lineTotal = count * cost
         if (!Number.isSafeInteger(lineTotal)) throw new Error('إجمالي أحد الأصناف يتجاوز الحد المالي المسموح')
-        return { productId: line.productId, quantity: count, unit: line.unit, unitCost: cost, lineTotal }
+        return { productId: line.productId, variantId: line.variantId, quantity: count, unit: line.unit, unitCost: cost, lineTotal }
       })
       const total = calculatePurchaseDraftTotal(lines)
       const settlement = calculatePurchaseSettlement(
@@ -267,6 +293,19 @@ export function PurchasesScreen({ store }: Props) {
             {products.map((product) => <option key={product.id} value={product.id}>{product.name} · المتوفر {product.quantity}</option>)}
           </select>
           </label>
+          {selectedVariants.length > 0 && (
+            <label className="block min-w-0 text-xs font-bold text-slate-600">المقاس / اللون
+              <select className="mt-2 min-h-12 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm dark:border-slate-600 dark:bg-[#0B1D30] dark:text-slate-100" value={selectedVariantId} onChange={(event) => {
+                const id = event.target.value
+                setSelectedVariantId(id)
+                const variant = selectedVariants.find((item) => item.id === id)
+                if (variant) setUnitCost(String(variant.unitCost || 0))
+              }}>
+                <option value="">اختر الخيار</option>
+                {selectedVariants.map((variant) => <option key={variant.id} value={variant.id}>{[variant.size, variant.color, variant.model].filter(Boolean).join(' / ')} · المخزون {variant.quantity}</option>)}
+              </select>
+            </label>
+          )}
           <label className="block text-xs font-bold text-slate-600">الكمية
           <input inputMode="numeric" className="mt-2 min-h-12 w-full min-w-0 rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm transition focus:border-[#0B6B65] focus:outline-none focus:ring-2 focus:ring-[#0B6B65]/10 dark:border-slate-600 dark:bg-[#0B1D30] dark:text-slate-100" aria-label="الكمية" placeholder="أدخل الكمية" value={quantity} onChange={(event) => setQuantity(event.target.value)} />
           </label>
@@ -308,6 +347,7 @@ export function PurchasesScreen({ store }: Props) {
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="min-w-0">
                       <p className="truncate font-bold text-slate-900">{product?.name ?? 'صنف غير موجود'}</p>
+                      {line.variantId && <p className="mt-1 text-xs font-semibold text-teal-700">{selectedVariants.find((item) => item.id === line.variantId) ? [selectedVariants.find((item) => item.id === line.variantId)?.size, selectedVariants.find((item) => item.id === line.variantId)?.color, selectedVariants.find((item) => item.id === line.variantId)?.model].filter(Boolean).join(' / ') : 'متغير'}</p>}
                       <p className="mt-1 text-xs text-slate-500">المخزون الحالي: {product?.quantity ?? '—'}</p>
                     </div>
                     <button type="button" onClick={() => setDraftLines((current) => current.filter((_, lineIndex) => lineIndex !== index))} className="min-h-9 rounded-lg px-3 text-xs font-bold text-red-700 hover:bg-red-50">إزالة</button>
