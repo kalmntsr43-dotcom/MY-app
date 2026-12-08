@@ -92,10 +92,10 @@ export function CashScreen({ store }: Props) {
   }
 
   return (
-    <main className="mx-auto w-full max-w-5xl px-4 py-6 md:px-8">
+    <main className="mx-auto w-full max-w-6xl px-3 py-5 sm:px-5 md:px-8">
       <h1 className="text-2xl font-black tracking-tight text-[#0f2a47] dark:text-slate-100">الصندوق والمصروفات والسحوبات</h1><p className="mt-1 text-sm text-slate-500 dark:text-slate-400">راقب الرصيد، سجّل المصروفات، وأقفل يومك بمطابقة النقد الفعلي.</p>
       <section className="mt-5 grid gap-3 sm:grid-cols-3">
-        <article className="rounded-2xl border border-emerald-200 bg-white p-5 shadow-[0_4px_16px_rgba(15,42,71,0.045)] dark:border-slate-700 dark:bg-[#0b2035]">
+        <article className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_3px_14px_rgba(15,34,56,0.035)] sm:p-5 dark:border-slate-700 dark:bg-[#0b2035]">
           <p className="text-sm text-slate-500">رصيد الصندوق</p><p className="mt-2 text-2xl font-black tabular-nums text-[#0f2a47] dark:text-slate-100">{formatMoney(cash?.balance ?? 0)}</p>
         </article>
         <article className="rounded-2xl border border-emerald-200 bg-white p-5 shadow-[0_4px_16px_rgba(15,42,71,0.045)] dark:border-slate-700 dark:bg-[#0b2035]">
@@ -106,7 +106,7 @@ export function CashScreen({ store }: Props) {
         </article>
       </section>
 
-      <section className="mt-5 rounded-3xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-[#0b2035]">
+      <section className="mt-5 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_4px_18px_rgba(15,34,56,0.035)] sm:p-5 dark:border-slate-700 dark:bg-[#0b2035]">
         <h2 className="font-bold">مصروف أو سحب شخصي</h2>
         <div className="mt-3 grid gap-3 sm:grid-cols-4">
           <input inputMode="numeric" className="min-h-12 rounded-xl border px-3" placeholder="المبلغ" value={amount} onChange={(event) => setAmount(event.target.value)} />
@@ -140,7 +140,7 @@ export function CashScreen({ store }: Props) {
         {movements.length === 0 ? (
           <p className="rounded-2xl border border-dashed p-6 text-center text-sm leading-6 text-slate-500">لم تُسجل حركات بعد. ستظهر هنا المبيعات النقدية والمشتريات والمصروفات والتسديدات والسحوبات.</p>
         ) : movements.map((movement) => (
-          <article key={movement.id} className="mb-2 rounded-xl border p-3">
+          <article key={movement.id} className="mb-2 rounded-xl border border-slate-200/80 bg-white p-3 dark:border-slate-700 dark:bg-[#0b2035]">
             <div className="flex justify-between"><span>{movement.description}</span><span>{movement.direction === 'in' ? '+' : '-'}{formatMoney(movement.amount)}</span></div>
             <p className="mt-1 text-xs text-slate-500">{movement.dateKey} · {cashMovementLabel(movement.type)}</p>
           </article>
@@ -151,7 +151,7 @@ export function CashScreen({ store }: Props) {
         <section className="mt-6">
           <h2 className="mb-3 font-bold">المصروفات المسجلة</h2>
           {expenses.map((expense) => (
-            <article key={expense.id} className="mb-2 rounded-xl border p-3"><span>{expense.category}</span><strong className="mr-3">{formatMoney(expense.amount)}</strong></article>
+            <article key={expense.id} className="mb-2 rounded-xl border border-slate-200/80 bg-white p-3 dark:border-slate-700 dark:bg-[#0b2035]"><span>{expense.category}</span><strong className="mr-3">{formatMoney(expense.amount)}</strong></article>
           ))}
         </section>
       )}
