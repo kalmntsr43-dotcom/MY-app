@@ -1,0 +1,111 @@
+import 'fake-indexeddb/auto'
+import { beforeEach, describe, expect, it } from 'vitest'
+import { db } from './db'
+import { hydrateEmptyStoreFromSnapshot } from './storeHydration'
+import type { StoreSnapshot, SnapshotRow } from './storeSnapshot'
+
+const storeId = '10000000-0000-4000-8000-000000000141'
+const productId = '20000000-0000-4000-8000-000000000141'
+
+function row(ordinal: number, entity_type: string, row_data: Record<string, unknown>): SnapshotRow {
+  return { ordinal, entity_type, entity_id: String(row_data.id), row_data }
+}
+
+function snapshot(rows: SnapshotRow[]): StoreSnapshot {
+  return {
+    snapshotId: 'snapshot-restore-141',
+    storeId,
+    totalRows: rows.length,
+    rows,
+    createdAt: '2026-12-08T10:00:00.000Z',
+    expiresAt: '2026-12-09T10:00:00.000Z',
+  }
+}
+
+function minimalSnapshot() {
+  return snapshot([
+    row(1,'store',{
+      id:storeId,name:'محل الاستعادة',activity:'mixed',role:'owner',
+      owner_user_id:'owner-141',prevent_negative_stock:true,
+      onboarding_completed:true,created_at:'2026-12-08T09:00:00.000Z',
+      updated_at:'2026-12-08T09:00:00.000Z',
+    }),
+    row(2,'product',{
+      id:productId,store_id:storeId,name:'منتج مستعاد',quantity:7,unit:'piece',
+      units_per_carton:12,stock_value:700,last_known_cost:100,
+      retail_price:150,wholesale_price:130,reorder_level:1,archived:false,
+      created_at:'2026-12-08T09:01:00.000Z',updated_at:'2026-12-08T09:01:00.000Z',
+    }),
+    row(3,'customer',{
+      id:'30000000-0000-4000-8000-000000000141',store_id:storeId,
+      name:'عميل مستعاد',credit_limit:0,balance:0,
+      created_at:'2026-12-08T09:02:00.000Z',updated_at:'2026-12-08T09:02:00.000Z',
+    }),
+  ])
+}
+
+beforeEach(async () => {
+  await db.delete()
+  await db.open()
+})
+
+describe('استعادة محل إلى جهاز فارغ', () => {
+  it('يستعيد تعريف المحل والكتالوج داخل معاملة محلية واحدة', async () => {
+    const result = await hydrateEmptyStoreFromSnapshot(minimalSnapshot())
+
+    expect(result.counts).toMatchObject({ products: 1, customers: 1 })
+    expect(await db.stores.get(storeId)).toMatchObject({ id: storeId, storeId, role: 'owner' })
+    expect(await db.products.get(productId)).toMatchObject({ name: 'منتج مستعاد', quantity: 7, storeId })
+    expect(await db.customers.where('storeId').equals(storeId).count()).toBe(1)
+  })
+
+  it('يرفض استبدال محل موجود ولا يغير بياناته', async () => {
+    await db.stores.add({
+      id: storeId, storeId, name: 'النسخة المحلية', activity: 'mixed',
+      role: 'owner', preventNegativeStock: true,
+      createdAt: '2026-12-08T08:00:00.000Z', updatedAt: '2026-12-08T08:00:00.000Z',
+    })
+
+    await expect(hydrateEmptyStoreFromSnapshot(minimalSnapshot()))
+      .rejects.toThrow('لن نستبدل بياناته')
+    expect((await db.stores.get(storeId))?.name).toBe('النسخة المحلية')
+    expect(await db.products.count()).toBe(0)
+  })
+
+  it('يرفض مرجع منتج مفقود قبل أي كتابة محلية', async () => {
+    const broken = minimalSnapshot()
+    broken.rows.push(row(4,'sale',{
+      id:'40000000-0000-4000-8000-000000000141',store_id:storeId,
+      date_key:'2026-12-08',subtotal:100,discount:0,total:100,
+      cash_paid:100,credit_paid:0,status:'confirmed',idempotency_key:'sale-restore-141',
+      created_at:'2026-12-08T09:03:00.000Z',updated_at:'2026-12-08T09:03:00.000Z',
+    }))
+    broken.rows.push(row(5,'saleLine',{
+      id:'50000000-0000-4000-8000-000000000141',store_id:storeId,
+      sale_id:'40000000-0000-4000-8000-000000000141',
+      product_id:'20000000-0000-4000-8000-000000000199',
+      product_name_snapshot:'منتج غير موجود',quantity:1,entered_quantity:1,
+      entered_unit:'piece',unit_price:100,line_total:100,cost:0,cost_known:false,
+      created_at:'2026-12-08T09:03:00.000Z',
+    }))
+    broken.totalRows = broken.rows.length
+
+    await expect(hydrateEmptyStoreFromSnapshot(broken))
+      .rejects.toThrow('مرجع مفقود: منتج فاتورة البيع')
+    expect(await db.stores.count()).toBe(0)
+    expect(await db.products.count()).toBe(0)
+  })
+
+  it('يرفض الاستعادة إذا كان هناك حدث محلي ينتظر الرفع', async () => {
+    await db.syncOutbox.add({
+      id:'outbox-restore-141',storeId,eventType:'product.created',
+      idempotencyKey:'restore-pending-141',payload:{},status:'pending',
+      attempts:0,nextAttemptAt:'2026-12-08T10:00:00.000Z',
+      createdAt:'2026-12-08T10:00:00.000Z',updatedAt:'2026-12-08T10:00:00.000Z',
+    })
+
+    await expect(hydrateEmptyStoreFromSnapshot(minimalSnapshot()))
+      .rejects.toThrow('توجد عمليات محلية تنتظر المزامنة')
+    expect(await db.stores.count()).toBe(0)
+  })
+})
