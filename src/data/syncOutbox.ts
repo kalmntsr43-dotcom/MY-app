@@ -1,9 +1,9 @@
-import { db, type SyncOutboxRecord } from './db'
+import { db, type SyncEventType, type SyncOutboxRecord } from './db'
 
 export interface QueueSyncEventInput {
   id?: string
   storeId: string
-  eventType: string
+  eventType: SyncEventType
   idempotencyKey: string
   payload: Record<string, unknown>
   now?: Date
