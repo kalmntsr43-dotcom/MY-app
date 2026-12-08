@@ -42,6 +42,7 @@ export type SyncEventType =
   | 'product.archived'
   | 'customer.created'
   | 'supplier.created'
+  | 'debt.opening_created'
 
 export interface SyncOutboxRecord {
   id: string
