@@ -183,7 +183,7 @@ export function SettingsScreen({ store, onStoreChange }: Props) {
   }
 
   return (
-    <main className="mx-auto w-full max-w-6xl px-3 py-5 sm:px-5 md:px-8">
+    <main className="page-settings mx-auto w-full max-w-6xl px-3 py-5 sm:px-5 md:px-8">
       <h1 className="text-2xl font-black tracking-tight text-[#0f2a47] dark:text-slate-100">الإعدادات</h1><p className="mt-1 text-sm text-slate-500 dark:text-slate-400">إدارة المحلات، رسائل التذكير، النسخ الاحتياطي وحماية بياناتك.</p>
 
       <section className="mt-5 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_4px_18px_rgba(15,34,56,0.035)] sm:p-5 dark:border-slate-700 dark:bg-[#0b2035]">
