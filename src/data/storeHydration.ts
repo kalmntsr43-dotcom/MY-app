@@ -113,9 +113,18 @@ export async function hydrateEmptyStoreFromSnapshot(snapshot: StoreSnapshot): Pr
     throw new Error('النسخة السحابية غير مكتملة ولا يمكن استعادتها.')
   }
 
+  const supportedEntityTypes = new Set([
+    'store','product','customer','supplier','cashAccount','cashMovement','expense',
+    'sale','saleLine','purchase','purchaseLine','debt','payment','paymentAllocation',
+    'stockMovement','stockCount','damage','saleReturn','saleReturnLine',
+    'purchaseReturn','purchaseReturnLine','dayClose','suspendedCart','syncEntityMapping',
+  ])
   const grouped = new Map<string, Row[]>()
   let storeRow: Row | undefined
   for (const snapshotRow of snapshot.rows) {
+    if (!supportedEntityTypes.has(snapshotRow.entity_type)) {
+      throw new Error(`نوع سجل غير مدعوم في الاستعادة: ${snapshotRow.entity_type}.`)
+    }
     const row = assertStoreRow(snapshotRow, snapshot.storeId)
     if (snapshotRow.entity_type === 'store') {
       if (storeRow) throw new Error('النسخة السحابية تحتوي على تعريف محل مكرر.')
