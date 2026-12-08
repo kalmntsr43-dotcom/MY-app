@@ -303,7 +303,7 @@ export default function ShopWorkspace() {
       <header className="workspace-header sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur">
         <div className="mx-auto flex min-h-[68px] max-w-[1600px] items-center justify-between gap-3 px-3 sm:px-5 lg:px-7">
           <div className="flex min-w-0 items-center gap-3">
-            <NavLink to="/" aria-label="العودة إلى الرئيسية" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#0f2a47] text-white shadow-sm">
+            <NavLink to="/" aria-label="العودة إلى الرئيسية" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-[#214668] to-[#0B6B65] text-white shadow-[0_7px_18px_rgba(11,107,101,.2)] ring-1 ring-white/20">
               <Store size={21} />
             </NavLink>
             <div className="min-w-0">
@@ -311,7 +311,7 @@ export default function ShopWorkspace() {
               <p className="truncate text-xs text-slate-500">{store.name} <span className="mx-1 text-slate-300">/</span> {activeNavigation.label}</p>
             </div>
           </div>
-          <div className="hidden items-center gap-2 rounded-full bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-500 sm:flex">
+          <div className="hidden items-center gap-2 rounded-full border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-600 sm:flex">
             <span className="h-2 w-2 rounded-full bg-slate-400" />
             إدارة المحل
           </div>
@@ -357,15 +357,15 @@ export default function ShopWorkspace() {
       )}
 
       <div className="mx-auto flex max-w-[1600px]">
-        <aside className="workspace-sidebar sticky top-[68px] hidden h-[calc(100vh-68px)] w-[258px] shrink-0 flex-col overflow-y-auto border-l border-slate-200 bg-white px-3 py-4 lg:flex">
-          <div className="mb-4 rounded-2xl bg-[#f3f6f9] p-3">
+        <aside className="workspace-sidebar sticky top-[68px] hidden h-[calc(100vh-68px)] w-[272px] shrink-0 flex-col overflow-y-auto border-l border-slate-200 bg-white px-3 py-4 lg:flex">
+          <div className="mb-5 rounded-2xl border border-slate-100 bg-gradient-to-br from-[#F5F8FA] to-[#EAF2F4] p-3.5">
             <p className="text-[11px] font-bold text-slate-500">المحل الحالي</p>
             <p className="mt-1 truncate text-sm font-black text-[#0f2a47]">{store.name}</p>
           </div>
-          <nav aria-label="القائمة الرئيسية" className="space-y-5">
+          <nav aria-label="القائمة الرئيسية" className="space-y-6">
             {visibleNavigationGroups.map((group) => (
               <div key={group.title}>
-                <p className="mb-2 px-3 text-[11px] font-extrabold text-slate-400">{group.title}</p>
+                <p className="mb-2.5 px-3 text-[10px] font-black tracking-[.08em] text-slate-400">{group.title}</p>
                 <div className="space-y-1">
                   {group.items.map((item) => {
                     const Icon = item.icon
@@ -381,7 +381,7 @@ export default function ShopWorkspace() {
               </div>
             ))}
           </nav>
-          <div className="mt-auto rounded-2xl border border-slate-100 bg-slate-50 p-3">
+          <div className="mt-auto rounded-2xl border border-slate-200/80 bg-gradient-to-br from-white to-slate-50 p-3.5 shadow-[0_4px_16px_rgba(16,36,58,.035)]">
             <p className="text-xs font-bold text-[#0f2a47]">العملة المعتمدة</p>
             <p className="mt-1 text-xs text-slate-500">الريال اليمني · ر.ي</p>
           </div>
@@ -430,7 +430,7 @@ export default function ShopWorkspace() {
 
       {moreOpen && (
         <div className="fixed inset-0 z-50 bg-slate-950/35 lg:hidden" onClick={() => setMoreOpen(false)}>
-          <section ref={moreDialogRef} id="mobile-more-menu" role="dialog" aria-modal="true" aria-labelledby="mobile-more-title" className="mobile-menu-sheet absolute inset-x-3 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] max-h-[72vh] overflow-y-auto rounded-2xl border border-slate-200 bg-white p-4 shadow-[0_18px_55px_rgba(15,34,56,0.18)]" onClick={(event) => event.stopPropagation()}>
+          <section ref={moreDialogRef} id="mobile-more-menu" role="dialog" aria-modal="true" aria-labelledby="mobile-more-title" className="mobile-menu-sheet absolute inset-x-3 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] max-h-[72vh] overflow-y-auto rounded-[24px] border border-slate-200 bg-white p-4 shadow-[0_18px_55px_rgba(15,34,56,0.18)]" onClick={(event) => event.stopPropagation()}>
             <div className="mb-3 flex items-center justify-between">
               <div>
                 <h2 id="mobile-more-title" className="font-black text-slate-900">كل أقسام المحل</h2>
