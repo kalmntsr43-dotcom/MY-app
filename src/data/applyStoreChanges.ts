@@ -334,7 +334,13 @@ export async function applyStoreChangeTransaction(
         const patches = type === 'saleLine' || type === 'purchaseLine' ? linePatches : returnLinePatches
         const key = `${parentType}:${parentId}`
         const group = patches.get(key) ?? new Map<string, Row | null>()
-        group.set(localId, line)
+        const patchId = type === 'saleReturnLine'
+          ? localReference(mappings, 'saleLine', line.saleLineId)
+          : type === 'purchaseReturnLine'
+            ? localReference(mappings, 'purchaseLine', line.purchaseLineId)
+            : localId
+        if (!patchId) throw new Error('سطر المرتجع لا يشير إلى سطر فاتورة معروف.')
+        group.set(patchId, line)
         patches.set(key, group)
         continue
       }
@@ -363,18 +369,26 @@ export async function applyStoreChangeTransaction(
       for (const [lineId, patch] of patches) {
         if (patch) {
           const line = patch as Row
-          byId.set(lineId, {
+          const common = {
             lineId,
             productId: String(line.productId),
             quantity: Number(line.quantity),
             enteredQuantity: Number(line.enteredQuantity),
             enteredUnit: String(line.enteredUnit) as never,
             conversionFactorSnapshot: line.conversionFactorSnapshot == null ? undefined : Number(line.conversionFactorSnapshot),
-            unitPrice: Number(parentType === 'sale' ? line.unitPrice : line.unitCost),
             lineTotal: Number(line.lineTotal),
-            cost: Number(line.cost ?? 0),
-            costKnown: line.costKnown === true,
-          })
+          }
+          byId.set(lineId, parentType === 'sale'
+            ? {
+                ...common,
+                unitPrice: Number(line.unitPrice),
+                cost: Number(line.cost ?? 0),
+                costKnown: line.costKnown === true,
+              }
+            : {
+                ...common,
+                unitCost: Number(line.unitCost),
+              })
         } else byId.delete(lineId)
       }
       await parentTable.put({ ...parent, lines: [...byId.values()] })
