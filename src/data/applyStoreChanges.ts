@@ -293,8 +293,8 @@ export async function applyStoreChangeTransaction(
     // of trigger order inside the remote transaction.
     const resolvedIds = new Map<string, string>()
     for (const change of transaction.changes) {
-      if (change.operation === 'delete') {
-        throw new Error('وصل حذف لسجل محلي؛ أوقفنا المزامنة لحماية السجلات المالية والمراجع.')
+      if (change.operation === 'delete' && change.entityType !== 'suspendedCart') {
+        throw new Error('وصل حذف لسجل مالي أو مرجعي؛ أوقفنا المزامنة لحماية البيانات.')
       }
       const type = change.entityType
       const remoteId = requiredText(change.entityId, 'معرّف السجل')
@@ -327,6 +327,13 @@ export async function applyStoreChangeTransaction(
       const remoteId = requiredText(change.entityId, 'معرّف السجل')
       const localId = resolvedIds.get(mapKey(type, remoteId))
       if (!localId) throw new Error('تعذر حل المعرّف المحلي للتغيير السحابي.')
+      if (change.operation === 'delete') {
+        if (type !== 'suspendedCart') {
+          throw new Error('نوع الحذف غير مدعوم؛ لم نحرك مؤشر المزامنة.')
+        }
+        await db.suspendedCarts.delete(localId)
+        continue
+      }
       const raw = row(camelize(change.rowData), type)
 
       if (type === 'saleLine' || type === 'purchaseLine' ||
