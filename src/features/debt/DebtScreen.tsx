@@ -5,6 +5,7 @@ import { formatMoney, parseIntegerAmount } from '../../domain/money'
 import type { Customer, Debt, Store, Supplier } from '../../domain/types'
 import { normalizeYemenPhone } from '../../domain/phone'
 import { buildDebtReminderMessage, getDebtReminderTemplate } from '../../domain/debtReminderTemplate'
+import { createArabicPdf, sharePdfViaWhatsApp } from '../../domain/pdfShare'
 
 function escapeHtml(value: string): string {
   const replacements: Record<string, string> = {
@@ -128,6 +129,39 @@ export function DebtScreen({ store }: Props) {
     win.document.close()
   }
 
+  async function shareStatementPdfWhatsApp() {
+    if (partyType !== 'customer' || !selectedParty || !('phone' in selectedParty) || !selectedParty.phone) {
+      setError('إرسال كشف الحساب PDF عبر واتساب متاح للعميل الذي لديه رقم هاتف.')
+      return
+    }
+    const phone = normalizeYemenPhone(selectedParty.phone)
+    if (!phone) {
+      setError('رقم هاتف العميل غير صالح. راجعه في بيانات العميل.')
+      return
+    }
+    const rows = selectedDebts.map((debt) => ({
+      label: debt.dateKey,
+      detail: debt.settled ? 'مسدد' : 'مفتوح',
+      amount: formatMoney(debt.remainingAmount),
+    }))
+    const file = createArabicPdf({
+      storeName: store.name,
+      title: `كشف حساب ${selectedParty.name}`,
+      reference: selectedParty.id.slice(0, 8),
+      date: new Date().toLocaleDateString('ar-YE'),
+      rows,
+      totals: [{ label: 'الرصيد الحالي المستحق', value: formatMoney(selectedParty.balance), emphasis: true }],
+    }, `كشف-حساب-${selectedParty.name.replace(/[^\\p{L}\\p{N}-]/gu, '-')}.pdf`)
+    const message = `السلام عليكم ${selectedParty.name}، نرسل لكم كشف حسابكم من ${store.name}. الرصيد الحالي: ${formatMoney(selectedParty.balance)}.`
+    try {
+      const result = await sharePdfViaWhatsApp(file, phone, message)
+      setError(result === 'downloaded' ? 'تم تنزيل كشف الحساب وفتح محادثة واتساب. أرفق ملف PDF الذي تم تنزيله لإكمال الإرسال.' : '')
+    } catch (caught) {
+      if (caught instanceof Error && caught.name === 'AbortError') return
+      setError(caught instanceof Error ? caught.message : 'تعذر تجهيز كشف الحساب PDF')
+    }
+  }
+
   function getReminderDetails() {
     if (partyType !== 'customer' || !selectedParty || !('phone' in selectedParty) || !selectedParty.phone) {
       setError('أضف رقم هاتف العميل أولاً.')
@@ -218,6 +252,7 @@ export function DebtScreen({ store }: Props) {
         {selectedParty && (
           <div className="mt-5 flex flex-wrap gap-2">
             <button type="button" className="min-h-11 rounded-xl border px-4" onClick={printStatement}>طباعة كشف الحساب</button>
+            {partyType === 'customer' && <button type="button" className="min-h-11 rounded-xl border border-green-400 px-4 text-green-800" onClick={() => void shareStatementPdfWhatsApp()}>إرسال كشف PDF عبر واتساب</button>}
             {partyType === 'customer' && (
               <>
                 <button type="button" className="min-h-11 rounded-xl border border-green-400 px-4 text-green-800" onClick={openWhatsApp}>تجهيز رسالة واتساب</button>
