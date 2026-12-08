@@ -27,6 +27,7 @@ declare
   v_mapping public.sync_entity_mappings%rowtype;
   v_remote_cash_account_id uuid;
   v_result jsonb;
+  v_request_hash text;
 begin
   if v_user_id is null then raise exception 'authentication_required'; end if;
   if p_store_id is null or p_local_cash_account_id is null
@@ -40,13 +41,19 @@ begin
     raise exception 'store_manager_required';
   end if;
 
+  v_request_hash := md5(jsonb_build_object(
+    'store_id',p_store_id,'local_cash_account_id',p_local_cash_account_id,
+    'opening_balance',p_opening_balance,'date_key',p_date_key
+  )::text);
+
   select * into v_receipt
   from public.sync_event_receipts
   where store_id = p_store_id and event_key = p_event_key;
   if found then
     if v_receipt.event_type <> 'cash.opening_created'
        or v_receipt.entity_type <> 'cashAccount'
-       or v_receipt.local_entity_id <> p_local_cash_account_id then
+       or v_receipt.local_entity_id <> p_local_cash_account_id
+       or v_receipt.request_hash <> v_request_hash then
       raise exception 'idempotency_key_reused_for_different_cash_opening';
     end if;
     return v_receipt.result;
@@ -84,10 +91,10 @@ begin
 
   insert into public.sync_event_receipts(
     store_id,event_key,event_type,entity_type,local_entity_id,
-    remote_entity_id,result,created_by
+    remote_entity_id,result,request_hash,created_by
   ) values (
     p_store_id,p_event_key,'cash.opening_created','cashAccount',
-    p_local_cash_account_id,v_remote_cash_account_id,v_result,v_user_id
+    p_local_cash_account_id,v_remote_cash_account_id,v_result,v_request_hash,v_user_id
   );
 
   insert into public.audit_logs(
