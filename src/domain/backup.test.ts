@@ -9,6 +9,22 @@ beforeEach(async () => {
 })
 
 describe('النسخ الاحتياطي', () => {
+  it('يرفض استيراد نسخة فارغة من المحلات حتى لا تمسح بيانات الجهاز', async () => {
+    const timestamp = new Date().toISOString()
+    await db.stores.put({
+      id: 'keep-store', storeId: 'keep-store', createdAt: timestamp, updatedAt: timestamp,
+      name: 'محل محفوظ', activity: 'grocery', role: 'owner', preventNegativeStock: true,
+    })
+    const backup = await createBackup()
+    const emptyStores = {
+      ...backup,
+      tables: { ...backup.tables, stores: [] },
+    }
+    expect(validateBackup(emptyStores).valid).toBe(false)
+    await expect(importBackup(emptyStores as typeof backup)).rejects.toThrow('لا تحتوي على أي محل')
+    expect(await db.stores.get('keep-store')).toBeDefined()
+  })
+
   it('يرفض السجلات المشوهة قبل مسح البيانات الحالية', async () => {
     const timestamp = new Date().toISOString()
     await db.stores.put({
