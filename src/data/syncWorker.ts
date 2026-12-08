@@ -947,3 +947,87 @@ export async function processStoreSync(storeId: string): Promise<StoreSyncSummar
     bootstrapped,
   }
 }
+
+
+export type ProductConflictResolution = 'keep_remote' | 'keep_local'
+
+export async function getProductSyncConflict(storeId: string): Promise<SyncOutboxRecord | undefined> {
+  const events = await db.syncOutbox.where('storeId').equals(storeId).toArray()
+  return events.find((event) =>
+    event.status === 'conflict' &&
+    (event.eventType === 'product.updated' || event.eventType === 'product.archived'),
+  )
+}
+
+/**
+ * Explicitly resolves a catalog conflict. "keep_remote" discards only the
+ * conflicting local edit so the next pull can apply the server row. "keep_local"
+ * refreshes the base catalog snapshot and retries the user's chosen edit.
+ */
+export async function resolveProductSyncConflict(
+  storeId: string,
+  eventId: string,
+  resolution: ProductConflictResolution,
+): Promise<void> {
+  const event = await db.syncOutbox.get(eventId)
+  if (!event || event.storeId !== storeId || event.status !== 'conflict' ||
+      (event.eventType !== 'product.updated' && event.eventType !== 'product.archived')) {
+    throw new Error('لم يعد تعارض المنتج المحدد موجوداً؛ حدّث حالة المزامنة وحاول مجدداً.')
+  }
+
+  if (resolution === 'keep_remote') {
+    await db.transaction('rw', db.syncOutbox, async () => {
+      const current = await db.syncOutbox.get(eventId)
+      if (!current || current.storeId !== storeId || current.status !== 'conflict') {
+        throw new Error('تغيرت حالة التعارض قبل تأكيد اختيارك.')
+      }
+      await db.syncOutbox.delete(eventId)
+    })
+    return
+  }
+
+  const product = asRecord(event.payload.product, 'المنتج المحلي المتعارض')
+  const localId = requiredString(product.id, 'معرّف المنتج المحلي')
+  if (product.storeId !== storeId) throw new Error('المنتج المتعارض لا ينتمي للمحل الحالي.')
+  const mapping = await getSyncEntityMapping(storeId, 'product', localId)
+  if (!mapping || mapping.remoteId !== localId) {
+    throw new Error('تعذر ربط المنتج المحلي بنسخته السحابية؛ لم نعد محاولة الرفع.')
+  }
+
+  const { data, error } = await getSupabaseClient()
+    .from('products')
+    .select('*')
+    .eq('id', mapping.remoteId)
+    .eq('store_id', storeId)
+    .single()
+  if (error) throw error
+  if (!data) throw new Error('لم نعثر على النسخة الحالية للمنتج في الخادم.')
+
+  const baseProduct = Object.fromEntries(
+    Object.entries(data as Record<string, unknown>).map(([key, value]) => [
+      key.replace(/_([a-z])/g, (_, letter: string) => letter.toUpperCase()),
+      value,
+    ]),
+  )
+  baseProduct.id = localId
+  baseProduct.storeId = storeId
+
+  await db.transaction('rw', db.syncOutbox, async () => {
+    const current = await db.syncOutbox.get(eventId)
+    if (!current || current.storeId !== storeId || current.status !== 'conflict') {
+      throw new Error('تغيرت حالة التعارض قبل إعادة المحاولة.')
+    }
+    const now = new Date().toISOString()
+    await db.syncOutbox.put({
+      ...current,
+      payload: { ...current.payload, baseProduct },
+      status: 'pending',
+      attempts: 0,
+      nextAttemptAt: now,
+      leaseExpiresAt: undefined,
+      leaseToken: undefined,
+      lastError: undefined,
+      updatedAt: now,
+    })
+  })
+}
