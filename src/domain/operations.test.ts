@@ -68,10 +68,11 @@ beforeEach(async () => {
 describe('معاملات المرحلة 2A', () => {
   it('يحفظ سطرين للمنتج نفسه بمعرفين مستقلين ويخصم إجمالي الكمية مرة واحدة', async () => {
     const { store, product } = await seedStore()
+    await openCash({ storeId: store.id, openingBalance: 1000, idempotencyKey: 'duplicate-product-lines-opening' })
     await createPurchase({
       storeId: store.id,
       lines: [{ productId: product.id, quantity: 5, unitCost: 100 }],
-      cashPaid: 0,
+      cashPaid: 500,
       creditPaid: 0,
       idempotencyKey: 'duplicate-product-lines-stock-in',
     })
