@@ -254,7 +254,7 @@ export async function hydrateEmptyStoreFromSnapshot(snapshot: StoreSnapshot): Pr
     db.stockCounts, db.dayCloses, db.suspendedCarts, db.syncEntityMappings, db.syncOutbox, db.operations, db.audits,
   ]
 
-  await db.transaction('rw', ...tables, async () => {
+  await db.transaction('rw', tables, async () => {
     const existingStore = await db.stores.get(snapshot.storeId)
     if (existingStore) throw new Error('هذا المحل موجود على الجهاز؛ لن نستبدل بياناته أثناء الاستعادة.')
     const pending = await db.syncOutbox.where('storeId').equals(snapshot.storeId).count()
