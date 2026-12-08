@@ -173,12 +173,10 @@ select lives_ok(
 );
 
 select is(
-  (select redeemed_count from public.activation_codes
-   where code_hash=(
-     select crypt(code,code_hash) from public.activation_codes
-     cross join generated_activation_codes
-     where generated_activation_codes.label='shared'
-     limit 1
+  (select redeemed_count from public.activation_codes ac
+   where exists (
+     select 1 from generated_activation_codes g
+     where g.label='shared' and ac.code_hash=crypt(g.code,ac.code_hash)
    )),
   2,
   'activation code redemption counter reaches its configured maximum'
@@ -209,14 +207,11 @@ select lives_ok(
 
 reset role;
 
-update public.activation_codes
+update public.activation_codes ac
 set expires_at=now()-interval '1 day'
-where code_hash=(
-  select crypt(g.code,ac.code_hash)
-  from public.activation_codes ac
-  cross join generated_activation_codes g
-  where g.label='expired'
-  limit 1
+where exists (
+  select 1 from generated_activation_codes g
+  where g.label='expired' and ac.code_hash=crypt(g.code,ac.code_hash)
 );
 
 set local role authenticated;
