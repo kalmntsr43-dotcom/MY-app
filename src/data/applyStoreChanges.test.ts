@@ -112,6 +112,46 @@ describe('تطبيق سجل التغييرات على قاعدة الجهاز', 
     expect(await db.syncCursors.get(storeId)).toMatchObject({ revision: 1 })
   })
 
+  it('يركب سطر الشراء باستخدام تكلفة الوحدة الصحيحة', async () => {
+    const purchaseId = '41000000-0000-4000-8000-000000000191'
+    const lineId = '51000000-0000-4000-8000-000000000191'
+    await db.syncEntityMappings.add({
+      id: 'mapping-product-purchase-191', storeId, entityType: 'product',
+      localId: localProductId, remoteId: remoteProductId, createdAt: at, updatedAt: at,
+    })
+    const transaction: StoreChangeTransaction = {
+      revision: 1, transactionId: 101, committedAt: at,
+      changes: [
+        {
+          sequenceNo: 1, entityType: 'purchase', entityId: purchaseId, operation: 'upsert',
+          rowData: {
+            id: purchaseId, store_id: storeId, date_key: '2026-12-08',
+            total: 200, cash_paid: 200, credit_paid: 0,
+            status: 'confirmed', idempotency_key: 'purchase-191',
+            created_at: at, updated_at: at,
+          },
+        },
+        {
+          sequenceNo: 2, entityType: 'purchaseLine', entityId: lineId, operation: 'upsert',
+          rowData: {
+            id: lineId, store_id: storeId, purchase_id: purchaseId,
+            product_id: remoteProductId, quantity: 2, entered_quantity: 2,
+            entered_unit: 'piece', unit_cost: 100, line_total: 200, created_at: at,
+          },
+        },
+      ],
+    }
+
+    await applyStoreChangeTransaction(storeId, transaction)
+
+    expect(await db.purchases.get(purchaseId)).toMatchObject({
+      total: 200,
+      lines: [{
+        lineId, productId: localProductId, quantity: 2, unitCost: 100, lineTotal: 200,
+      }],
+    })
+  })
+
   it('يربط الدين بعميل وفاتورة محليين حتى لو اختلف ترتيب وصول الصفوف', async () => {
     const remoteCustomerId = '30000000-0000-4000-8000-000000000191'
     const localCustomerId = 'local-customer-191'
