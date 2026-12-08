@@ -139,6 +139,31 @@ function localDebtId(payload: JsonRecord, creditPaid: number, label: string): st
   return requiredString(asRecord(debts[0], 'الدين').id, 'معرّف الدين المحلي')
 }
 
+function validateDocumentDebt(
+  payload: JsonRecord,
+  creditPaid: number,
+  partyType: 'customer' | 'supplier',
+  partyId: unknown,
+  referenceId: string,
+  label: string,
+): string | null {
+  const localId = localDebtId(payload, creditPaid, label)
+  if (creditPaid === 0) return null
+  const debts = payload.debts as unknown[]
+  const debt = asRecord(debts[0], 'الدين المرتبط بالفاتورة')
+  if (
+    debt.partyType !== partyType ||
+    debt.partyId !== partyId ||
+    debt.referenceId !== referenceId ||
+    debt.originalAmount !== creditPaid ||
+    debt.remainingAmount !== creditPaid ||
+    debt.settled !== false
+  ) {
+    throw new Error(`الدين المرتبط بفاتورة ${label} لا يطابق الطرف أو المبلغ أو مرجع الفاتورة.`)
+  }
+  return localId
+}
+
 async function applyEvent(event: SyncOutboxRecord): Promise<void> {
   const client = getSupabaseClient()
   const payload = asRecord(event.payload, 'الحدث')
@@ -156,7 +181,7 @@ async function applyEvent(event: SyncOutboxRecord): Promise<void> {
     }
     const lines = mapSaleLines(sale.lines)
     const creditPaid = requiredInteger(sale.creditPaid, 'الدفع الآجل')
-    const localDebt = localDebtId(payload, creditPaid, 'البيع')
+    const localDebt = validateDocumentDebt(payload, creditPaid, 'customer', sale.customerId, localId, 'البيع')
     entityType = 'sale'
     functionName = 'apply_sale_sync_event'
     args = {
@@ -181,7 +206,7 @@ async function applyEvent(event: SyncOutboxRecord): Promise<void> {
     }
     const lines = mapPurchaseLines(purchase.lines)
     const creditPaid = requiredInteger(purchase.creditPaid, 'الدفع الآجل للشراء')
-    const localDebt = localDebtId(payload, creditPaid, 'الشراء')
+    const localDebt = validateDocumentDebt(payload, creditPaid, 'supplier', purchase.supplierId, localId, 'الشراء')
     entityType = 'purchase'
     functionName = 'apply_purchase_sync_event'
     args = {
