@@ -57,6 +57,9 @@ describe('استعادة محل إلى جهاز فارغ', () => {
     expect(await db.stores.get(storeId)).toMatchObject({ id: storeId, storeId, role: 'owner' })
     expect(await db.products.get(productId)).toMatchObject({ name: 'منتج مستعاد', quantity: 7, storeId })
     expect(await db.customers.where('storeId').equals(storeId).count()).toBe(1)
+    expect(await db.syncEntityMappings.count()).toBe(2)
+    expect(await db.syncEntityMappings.where('remoteId').equals(productId).first())
+      .toMatchObject({ localId: productId, remoteId: productId, entityType: 'product' })
   })
 
   it('يرفض استبدال محل موجود ولا يغير بياناته', async () => {
