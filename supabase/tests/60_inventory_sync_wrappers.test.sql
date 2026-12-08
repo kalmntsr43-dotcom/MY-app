@@ -95,7 +95,10 @@ select is(
 select is(
   (select count(*)::integer from public.sync_entity_mappings
    where store_id='10000000-0000-4000-8000-000000000061'
-     and entity_type in ('damage','stockMovement')),
+     and (
+       (entity_type='damage' and local_entity_id='22000000-0000-4000-8000-000000000061')
+       or (entity_type='stockMovement' and local_entity_id='23000000-0000-4000-8000-000000000061')
+     )),
   2,
   'damage and stock movement receive local-to-remote mappings'
 );
