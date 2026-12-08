@@ -3,13 +3,13 @@ import type { StoreChange, StoreChangeTransaction, StoreChangeEntityType } from 
 
 type Row = Record<string, unknown>
 type TableName =
-  | 'stores' | 'products' | 'customers' | 'suppliers' | 'sales' | 'purchases'
+  | 'stores' | 'products' | 'productVariants' | 'customers' | 'suppliers' | 'sales' | 'purchases'
   | 'debts' | 'payments' | 'paymentAllocations' | 'cashAccounts' | 'cashMovements'
   | 'expenses' | 'saleReturns' | 'purchaseReturns' | 'damages' | 'stockMovements'
   | 'stockCounts' | 'dayCloses' | 'suspendedCarts'
 
 const TABLES = [
-  db.stores, db.products, db.customers, db.suppliers, db.sales, db.purchases,
+  db.stores, db.products, db.productVariants, db.customers, db.suppliers, db.sales, db.purchases,
   db.debts, db.payments, db.paymentAllocations, db.cashAccounts, db.cashMovements,
   db.expenses, db.saleReturns, db.purchaseReturns, db.damages, db.stockMovements,
   db.stockCounts, db.dayCloses, db.suspendedCarts, db.syncEntityMappings,
@@ -19,6 +19,7 @@ const TABLES = [
 const ENTITY_TO_TABLE: Partial<Record<StoreChangeEntityType, TableName>> = {
   store: 'stores',
   product: 'products',
+  productVariant: 'productVariants',
   customer: 'customers',
   supplier: 'suppliers',
   cashAccount: 'cashAccounts',
@@ -39,7 +40,7 @@ const ENTITY_TO_TABLE: Partial<Record<StoreChangeEntityType, TableName>> = {
 }
 
 const MAPPABLE_TYPES = new Set<StoreChangeEntityType>([
-  'product','customer','supplier','sale','purchase','debt','payment',
+  'product','productVariant','customer','supplier','sale','purchase','debt','payment',
   'paymentAllocation','cashAccount','cashMovement','expense','saleReturn',
   'purchaseReturn','saleLine','purchaseLine','saleReturnLine','purchaseReturnLine',
   'damage','stockCount','stockMovement',
@@ -163,6 +164,10 @@ function normalizeRecord(
   if (change.entityType === 'stockMovement') {
     result.productId = localReference(mappings, 'product', raw.productId)
     result.referenceId = mapStockReference(raw, mappings)
+  }
+  if (change.entityType === 'productVariant') {
+    result.productId = localReference(mappings, 'product', raw.productId)
+    if (!result.productId) throw new Error('متغير المنتج وصل قبل تعريف المنتج الأساسي.')
   }
   if (change.entityType === 'damage' || change.entityType === 'stockCount') {
     result.productId = localReference(mappings, 'product', raw.productId)
