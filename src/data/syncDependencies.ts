@@ -94,6 +94,12 @@ export function getSyncEventDependencies(event: Pick<SyncOutboxRecord, 'eventTyp
       if (!saleReturn || !sale) throw new Error('حمولة مرتجع البيع غير صالحة.')
       addUnique(dependencies, 'sale', sale.id, 'فاتورة البيع')
       lineProductDependencies(dependencies, saleReturn.lines)
+      if (saleReturn.refundMode === 'credit' && Array.isArray(payload.debts)) {
+        for (const debt of payload.debts) {
+          const item = asRecord(debt)
+          addUnique(dependencies, 'debt', item?.id, 'دين العميل')
+        }
+      }
       cashAccountDependency(dependencies, payload)
       break
     }
@@ -103,6 +109,12 @@ export function getSyncEventDependencies(event: Pick<SyncOutboxRecord, 'eventTyp
       if (!purchaseReturn || !purchase) throw new Error('حمولة مرتجع الشراء غير صالحة.')
       addUnique(dependencies, 'purchase', purchase.id, 'فاتورة الشراء')
       lineProductDependencies(dependencies, purchaseReturn.lines)
+      if (Array.isArray(payload.debts)) {
+        for (const debt of payload.debts) {
+          const item = asRecord(debt)
+          addUnique(dependencies, 'debt', item?.id, 'دين المورد')
+        }
+      }
       cashAccountDependency(dependencies, payload)
       break
     }
