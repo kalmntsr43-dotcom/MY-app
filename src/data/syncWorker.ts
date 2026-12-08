@@ -72,6 +72,8 @@ function expectedEntityType(eventType: SyncEventType): SyncEntityType {
     case 'product.updated':
     case 'product.archived':
       return 'product'
+    case 'productVariant.created':
+      return 'productVariant'
     case 'customer.created':
       return 'customer'
     case 'supplier.created':
@@ -590,6 +592,32 @@ async function applyEvent(event: SyncOutboxRecord): Promise<void> {
       p_event_key: event.idempotencyKey,
       p_lines: lines,
       p_supplier_id: remoteSupplierId,
+    }
+  } else if (event.eventType === 'productVariant.created') {
+    const variant = asRecord(payload.variant, 'متغير المنتج')
+    const product = asRecord(payload.product, 'المنتج المرتبط بالمتغير')
+    localId = requiredString(variant.id, 'معرّف متغير المنتج')
+    const productId = requiredString(variant.productId, 'معرّف المنتج')
+    if (variant.storeId !== event.storeId || product.storeId !== event.storeId ||
+        product.id !== productId || variant.quantity !== 0 || variant.stockValue !== 0) {
+      throw new Error('متغير المنتج يجب أن يكون صفراً عند الإنشاء وأن يرتبط بمنتج من المحل نفسه.')
+    }
+    const parentRemoteId = await requireRemoteId(event.storeId, 'product', productId, 'المنتج الأب')
+    functionName = 'apply_product_variant_sync_event'
+    args = {
+      p_store_id: event.storeId,
+      p_local_variant_id: localId,
+      p_remote_product_id: parentRemoteId,
+      p_event_key: event.idempotencyKey,
+      p_sku: variant.sku ?? null,
+      p_barcode: variant.barcode ?? null,
+      p_size: variant.size ?? null,
+      p_color: variant.color ?? null,
+      p_model: variant.model ?? null,
+      p_attributes: variant.attributes ?? {},
+      p_retail_price: requiredInteger(variant.retailPrice, 'سعر التجزئة للخيار'),
+      p_wholesale_price: requiredInteger(variant.wholesalePrice, 'سعر الجملة للخيار'),
+      p_reorder_level: requiredInteger(variant.reorderLevel, 'حد التنبيه للخيار'),
     }
   } else if (
     event.eventType === 'product.created' ||
