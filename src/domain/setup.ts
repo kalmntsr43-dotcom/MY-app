@@ -198,7 +198,7 @@ export async function completeFirstRun(input: SetupInput): Promise<Store> {
           storeId,
           eventType: 'customer.created',
           idempotencyKey: `setup:${input.idempotencyKey}:customer:${customer.id}`,
-          payload: { schemaVersion: 1, customer, openingDebt: debt },
+          payload: { schemaVersion: 1, customer },
         })
         await enqueueSyncEvent({
           storeId,
@@ -241,7 +241,7 @@ export async function completeFirstRun(input: SetupInput): Promise<Store> {
           storeId,
           eventType: 'supplier.created',
           idempotencyKey: `setup:${input.idempotencyKey}:supplier:${supplier.id}`,
-          payload: { schemaVersion: 1, supplier, openingDebt: debt },
+          payload: { schemaVersion: 1, supplier },
         })
         await enqueueSyncEvent({
           storeId,
