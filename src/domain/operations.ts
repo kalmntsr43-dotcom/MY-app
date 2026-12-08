@@ -6,6 +6,7 @@ import { proportionalAllocation } from './money'
 import { buildStoreReport } from './reports'
 import { allocateStockCost, calculateLastKnownCost, calculatePerKilogramLineTotal, normalizeStockQuantity } from './quantity'
 import type {
+  AuditRecord,
   BaseRecord,
   CashAccount,
   CashMovement,
@@ -1439,7 +1440,7 @@ export async function recordStockCount(input: StockCountInput): Promise<StockCou
 
 export async function cancelSale(storeId: EntityId, saleId: EntityId, idempotencyKey: string, reason?: string, dateKey?: string): Promise<Sale> {
   await assertDayOpen(storeId, dateKey)
-  return db.transaction('rw', [db.operations, db.sales, db.saleReturns, db.debts, db.products, db.customers, db.cashAccounts, db.cashMovements, db.audits, db.stockMovements], async () => {
+  return db.transaction('rw', [db.operations, db.sales, db.saleReturns, db.debts, db.products, db.customers, db.cashAccounts, db.cashMovements, db.audits, db.stockMovements, db.syncOutbox], async () => {
     const existing = await db.operations.where('[storeId+idempotencyKey]').equals([storeId, idempotencyKey]).first()
     if (existing) {
       const sale = await db.sales.get(existing.referenceId)
@@ -1551,15 +1552,12 @@ export async function cancelSale(storeId: EntityId, saleId: EntityId, idempotenc
       idempotencyKey,
       referenceId: sale.id,
     })
-    await db.audits.put({
-      ...base(storeId),
-      dateKey: resolvedDate,
-      action: 'sale_cancel',
-      referenceId: sale.id,
-      reason,
-      details: `إلغاء فاتورة بيع ${sale.id} بقيد عكسي`,
-      idempotencyKey,
-    })
+    const audit: AuditRecord = { ...base(storeId), dateKey: resolvedDate, action: 'sale_cancel', referenceId: sale.id, reason, details: `إلغاء فاتورة بيع ${sale.id} بقيد عكسي`, idempotencyKey }
+    await db.audits.put(audit)
+    const products = await db.products.bulkGet([...new Set(sale.lines.map((line) => line.productId))])
+    const cashMovements = await db.cashMovements.where('storeId').equals(storeId).filter((movement) => movement.referenceId === sale.id).toArray()
+    const stockMovements = await db.stockMovements.where('storeId').equals(storeId).filter((movement) => movement.referenceId === sale.id).toArray()
+    await enqueueSyncEvent({ storeId, eventType: 'sale.cancelled', idempotencyKey, payload: { schemaVersion: 1, sale, products: products.filter(Boolean), debts, cashMovements, stockMovements, audit } })
     return sale
   })
 }
@@ -1570,7 +1568,7 @@ function debtHasSettlement(_saleDebtMarker: unknown, debts: Debt[]): boolean {
 
 export async function cancelPurchase(storeId: EntityId, purchaseId: EntityId, idempotencyKey: string, reason?: string, dateKey?: string): Promise<Purchase> {
   await assertDayOpen(storeId, dateKey)
-  return db.transaction('rw', [db.operations, db.purchases, db.purchaseReturns, db.debts, db.products, db.suppliers, db.cashAccounts, db.cashMovements, db.audits, db.stockMovements], async () => {
+  return db.transaction('rw', [db.operations, db.purchases, db.purchaseReturns, db.debts, db.products, db.suppliers, db.cashAccounts, db.cashMovements, db.audits, db.stockMovements, db.syncOutbox], async () => {
     const existing = await db.operations.where('[storeId+idempotencyKey]').equals([storeId, idempotencyKey]).first()
     if (existing) {
       const purchase = await db.purchases.get(existing.referenceId)
@@ -1681,15 +1679,12 @@ export async function cancelPurchase(storeId: EntityId, purchaseId: EntityId, id
       idempotencyKey,
       referenceId: purchase.id,
     })
-    await db.audits.put({
-      ...base(storeId),
-      dateKey: resolvedDate,
-      action: 'purchase_cancel',
-      referenceId: purchase.id,
-      reason,
-      details: `إلغاء فاتورة شراء ${purchase.id} بقيد عكسي`,
-      idempotencyKey,
-    })
+    const audit: AuditRecord = { ...base(storeId), dateKey: resolvedDate, action: 'purchase_cancel', referenceId: purchase.id, reason, details: `إلغاء فاتورة شراء ${purchase.id} بقيد عكسي`, idempotencyKey }
+    await db.audits.put(audit)
+    const products = await db.products.bulkGet([...new Set(purchase.lines.map((line) => line.productId))])
+    const cashMovements = await db.cashMovements.where('storeId').equals(storeId).filter((movement) => movement.referenceId === purchase.id).toArray()
+    const stockMovements = await db.stockMovements.where('storeId').equals(storeId).filter((movement) => movement.referenceId === purchase.id).toArray()
+    await enqueueSyncEvent({ storeId, eventType: 'purchase.cancelled', idempotencyKey, payload: { schemaVersion: 1, purchase, products: products.filter(Boolean), debts, cashMovements, stockMovements, audit } })
     return purchase
   })
 }
