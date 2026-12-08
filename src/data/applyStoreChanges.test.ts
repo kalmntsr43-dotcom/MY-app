@@ -60,6 +60,39 @@ describe('تطبيق سجل التغييرات على قاعدة الجهاز', 
     expect(await db.syncCursors.get(storeId)).toMatchObject({ revision: 1 })
   })
 
+  it('deduplicates identity mappings when one remote row changes twice in one transaction', async () => {
+    const transaction: StoreChangeTransaction = {
+      revision: 1, transactionId: 101, committedAt: at,
+      changes: [
+        {
+          sequenceNo: 1, entityType: 'product', entityId: remoteProductId, operation: 'upsert',
+          rowData: {
+            id: remoteProductId, store_id: storeId, name: 'اسم وسيط',
+            quantity: 5, unit: 'piece', units_per_carton: 1, stock_value: 500,
+            last_known_cost: 100, retail_price: 150, wholesale_price: 130,
+            reorder_level: 0, archived: false, created_at: at, updated_at: at,
+          },
+        },
+        {
+          sequenceNo: 2, entityType: 'product', entityId: remoteProductId, operation: 'upsert',
+          rowData: {
+            id: remoteProductId, store_id: storeId, name: 'الاسم النهائي',
+            quantity: 4, unit: 'piece', units_per_carton: 1, stock_value: 400,
+            last_known_cost: 100, retail_price: 150, wholesale_price: 130,
+            reorder_level: 0, archived: false, created_at: at, updated_at: at,
+          },
+        },
+      ],
+    }
+
+    await applyStoreChangeTransaction(storeId, transaction)
+
+    expect(await db.products.get(remoteProductId)).toMatchObject({ name: 'الاسم النهائي', quantity: 4 })
+    expect(await db.syncEntityMappings.where('[storeId+entityType+localId]')
+      .equals([storeId, 'product', remoteProductId]).count()).toBe(1)
+    expect(await db.syncCursors.get(storeId)).toMatchObject({ revision: 1 })
+  })
+
   it('يركب أسطر البيع على الفاتورة حتى لو وصل سطرها قبل رأس الفاتورة', async () => {
     const saleId = '40000000-0000-4000-8000-000000000191'
     const saleLineId = '50000000-0000-4000-8000-000000000191'
