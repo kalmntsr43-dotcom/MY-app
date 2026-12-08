@@ -7,6 +7,7 @@ import type { Customer, Product, Sale, SaleQuantityUnit, Store, SuspendedCart } 
 import { cartSubtotal, type CartLine } from './cart'
 import { BarcodeScanner } from '../barcode/BarcodeScanner'
 import { findProductBarcodeMatch } from './barcodeLookup'
+import { filterPosProducts } from './posSearch'
 
 function escapeHtml(value: string): string {
   const replacements: Record<string, string> = {
@@ -87,14 +88,7 @@ export function QuickSaleScreen({ store }: Props) {
     return () => { active = false }
   }, [store.id])
 
-  const filtered = useMemo(() => {
-    const needle = search.trim().toLowerCase()
-    if (!needle) return products
-    return products.filter((product) =>
-      [product.name, product.barcode, product.unitBarcode, product.cartonBarcode, product.category]
-        .some((value) => value?.toLowerCase().includes(needle)),
-    )
-  }, [products, search])
+  const filtered = useMemo(() => filterPosProducts(products, search), [products, search])
 
   const parsedDiscount = (() => {
     try { return parseIntegerAmount(discount || '0') } catch { return null }
