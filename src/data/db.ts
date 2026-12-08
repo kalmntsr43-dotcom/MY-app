@@ -37,6 +37,11 @@ export type SyncEventType =
   | 'inventory.stock_count_created'
   | 'sale.cancelled'
   | 'purchase.cancelled'
+  | 'product.created'
+  | 'product.updated'
+  | 'product.archived'
+  | 'customer.created'
+  | 'supplier.created'
 
 export interface SyncOutboxRecord {
   id: string
