@@ -1,0 +1,193 @@
+begin;
+
+select plan(14);
+
+insert into auth.users (
+  id,aud,role,email,encrypted_password,email_confirmed_at,
+  raw_app_meta_data,raw_user_meta_data,created_at,updated_at
+) values
+(
+  '00000000-0000-4000-8000-000000000131',
+  'authenticated','authenticated','snapshot-owner@example.test','',
+  now(),'{}'::jsonb,'{}'::jsonb,now(),now()
+),
+(
+  '00000000-0000-4000-8000-000000000132',
+  'authenticated','authenticated','snapshot-other@example.test','',
+  now(),'{}'::jsonb,'{}'::jsonb,now(),now()
+);
+
+insert into public.stores(id,owner_user_id,name,activity)
+values
+(
+  '10000000-0000-4000-8000-000000000131',
+  '00000000-0000-4000-8000-000000000131',
+  'متجر لقطة البيانات','mixed'
+),
+(
+  '10000000-0000-4000-8000-000000000132',
+  '00000000-0000-4000-8000-000000000132',
+  'متجر مستخدم آخر','mixed'
+);
+
+insert into public.products(id,store_id,name,quantity,unit)
+values (
+  '20000000-0000-4000-8000-000000000131',
+  '10000000-0000-4000-8000-000000000131',
+  'اسم المنتج قبل اللقطة',4,'piece'
+);
+
+insert into public.customers(id,store_id,name)
+values (
+  '30000000-0000-4000-8000-000000000131',
+  '10000000-0000-4000-8000-000000000131',
+  'عميل اللقطة'
+);
+
+create temporary table snapshot_test_state (
+  snapshot_id uuid primary key,
+  first_page jsonb
+);
+grant select,insert,update on snapshot_test_state to authenticated;
+
+set local role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000131',true);
+select set_config('request.jwt.claim.role','authenticated',true);
+
+insert into snapshot_test_state(snapshot_id)
+select (public.begin_store_snapshot(
+  '10000000-0000-4000-8000-000000000131',
+  'snapshot-test-request-131'
+)->>'snapshot_id')::uuid;
+
+select is(
+  (select total_rows::integer from public.store_sync_snapshots
+   where id=(select snapshot_id from snapshot_test_state)),
+  3,
+  'snapshot contains only the store and its two business rows'
+);
+
+select is(
+  (public.begin_store_snapshot(
+    '10000000-0000-4000-8000-000000000131',
+    'snapshot-test-request-131'
+  )->>'snapshot_id')::uuid,
+  (select snapshot_id from snapshot_test_state),
+  'repeating the same request key returns the same snapshot'
+);
+
+update public.products
+set name='اسم المنتج بعد اللقطة'
+where id='20000000-0000-4000-8000-000000000131';
+
+update snapshot_test_state
+set first_page=public.read_store_snapshot(
+  (select snapshot_id from snapshot_test_state),0,2
+);
+
+select is(
+  jsonb_array_length((select first_page->'rows' from snapshot_test_state)),
+  2,
+  'snapshot page respects the requested page size'
+);
+
+select ok(
+  exists (
+    select 1
+    from jsonb_array_elements((select first_page->'rows' from snapshot_test_state)) row_item
+    where row_item->>'entity_type'='product'
+      and row_item->'row_data'->>'name'='اسم المنتج قبل اللقطة'
+  ),
+  'materialized snapshot remains unchanged after the live product is updated'
+);
+
+select is(
+  (select (first_page->>'next_ordinal')::integer from snapshot_test_state),
+  2,
+  'snapshot cursor advances to the last returned ordinal'
+);
+
+select is(
+  jsonb_array_length((
+    public.read_store_snapshot(
+      (select snapshot_id from snapshot_test_state),2,2
+    )->'rows'
+  )),
+  1,
+  'second page returns the remaining row without duplication'
+);
+
+select is(
+  (public.read_store_snapshot(
+    (select snapshot_id from snapshot_test_state),2,2
+  )->>'done')::boolean,
+  true,
+  'last page explicitly marks the snapshot complete'
+);
+
+select throws_ok(
+  $$ select public.read_store_snapshot(
+       (select snapshot_id from snapshot_test_state),0,501
+     ) $$,
+  '22023',
+  'invalid_snapshot_page_request',
+  'snapshot page size above the maximum is rejected'
+);
+
+select throws_ok(
+  $$ select public.begin_store_snapshot(
+       '10000000-0000-4000-8000-000000000132',
+       'snapshot-cross-tenant-131'
+     ) $$,
+  '42501',
+  'store_access_denied',
+  'a member cannot start a snapshot for another store'
+);
+
+select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000132',true);
+
+select throws_ok(
+  $$ select public.read_store_snapshot(
+       (select snapshot_id from snapshot_test_state),0,10
+     ) $$,
+  'P0002',
+  'snapshot_not_found_or_expired',
+  'another user cannot read a snapshot they do not own'
+);
+
+select is(
+  public.finish_store_snapshot(
+    (select snapshot_id from snapshot_test_state)
+  ),
+  false,
+  'another user cannot finish or delete the snapshot'
+);
+
+select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000131',true);
+
+select is(
+  public.finish_store_snapshot(
+    (select snapshot_id from snapshot_test_state)
+  ),
+  true,
+  'snapshot owner can finish and release the materialized snapshot'
+);
+
+select throws_ok(
+  $$ select public.read_store_snapshot(
+       (select snapshot_id from snapshot_test_state),0,10
+     ) $$,
+  'P0002',
+  'snapshot_not_found_or_expired',
+  'finished snapshot can no longer be read'
+);
+
+select ok(
+  not has_function_privilege(
+    'anon','public.begin_store_snapshot(uuid,text)','execute'
+  ),
+  'anonymous users cannot execute the snapshot RPC'
+);
+
+select * from finish();
+rollback;
