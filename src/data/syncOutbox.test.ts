@@ -20,7 +20,7 @@ describe('durable sync outbox queue', () => {
   it('stores an event and treats an identical idempotency replay as the same event', async () => {
     const input = {
       storeId: 'store-a',
-      eventType: 'sale.created',
+      eventType: 'sale.created' as const,
       idempotencyKey: 'sale-outbox-key-001',
       payload: { total: 450, lines: [{ productId: 'p-1', quantity: 3 }] },
       now: NOW,
