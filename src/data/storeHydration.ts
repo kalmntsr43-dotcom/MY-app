@@ -355,6 +355,7 @@ export async function hydrateEmptyStoreFromSnapshot(
       db.purchases.where('storeId').equals(snapshot.storeId).count(),
       db.debts.where('storeId').equals(snapshot.storeId).count(),
       db.payments.where('storeId').equals(snapshot.storeId).count(),
+      db.paymentAllocations.where('storeId').equals(snapshot.storeId).count(),
       db.expenses.where('storeId').equals(snapshot.storeId).count(),
       db.cashAccounts.where('storeId').equals(snapshot.storeId).count(),
       db.cashMovements.where('storeId').equals(snapshot.storeId).count(),
