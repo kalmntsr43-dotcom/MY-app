@@ -126,7 +126,7 @@ export function ReturnsScreen({ store }: Props) {
   }
 
   return (
-    <main className="mx-auto w-full max-w-6xl px-3 py-5 sm:px-5 md:px-8">
+    <main className="page-returns mx-auto w-full max-w-6xl px-3 py-5 sm:px-5 md:px-8">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <p className="text-xs font-bold text-orange-700 dark:text-orange-300">تسوية العمليات مع الحفاظ على سجلها</p>
