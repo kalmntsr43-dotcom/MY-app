@@ -122,6 +122,20 @@ On commit `0a3e2a1a0dc7403abf42e00b3df99e4418b39a55`, CI passed **five database 
 
 Migration `202612080019_stock_count_sync_replay_guard.sql` fixes the replay ordering for the stock-count wrapper. On commit `cf698793525c38977d18e8b7f4fd2fb8887ad58f`, CI passed **six database test files with 150 assertions**. All migrations, application tests, and the production build passed.
 
+## Cash and expense sync expansion — 2026-12-08
+
+### `supabase/tests/70_cash_expense_sync_wrappers.test.sql` — 25 assertions
+
+- Cash withdrawal sync records a movement and local-to-remote mapping.
+- Withdrawal replay returns the same movement and does not duplicate it.
+- Changed-payload replay and insufficient-cash withdrawals are rejected.
+- Expense sync creates the expense and linked cash movement with both identity mappings.
+- Expense replay returns the same remote expense without duplication.
+- Insufficient-cash expenses are rejected.
+- Conflicting expense or cash-movement mappings roll back the cash debit and underlying record.
+
+On commit `4a457802d6a947e222d9f87d9c685c81ce16940e`, CI passed **seven database test files with 175 assertions**. All migrations, application tests, and the production build passed.
+
 ## Coverage limits — not yet proven
 
 These tests are a first behavioral gate, not a complete database certification. Still required:
@@ -133,7 +147,7 @@ These tests are a first behavioral gate, not a complete database certification. 
 - Trial/activation-code authorization and expiry rules.
 - RLS role matrix for owner, manager, cashier, suspended member, anonymous user, and cross-tenant access across every sensitive table.
 - Concurrent sales against the same stock and concurrent debt payments.
-- Equivalent local Supabase integration tests for all other sync wrappers, followed by end-to-end outbox worker tests.
+- Direct local Supabase tests for sale, purchase, and payment sync wrappers with their line/debt/allocation mappings, followed by end-to-end outbox worker tests.
 - Pull/snapshot and two-device hydration tests.
 
 Do not infer that cross-device synchronization, full tenant isolation for every table, or subscription enforcement is complete from this test suite alone.
