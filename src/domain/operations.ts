@@ -866,7 +866,8 @@ export async function createSaleReturn(input: SaleReturnInput): Promise<SaleRetu
         if (!line.saleLineId && sourceLines.length > 1) {
           throw new Error('توجد مرتجعات قديمة لصنف مكرر في الفاتورة دون مرجع سطر؛ يلزم مراجعتها قبل متابعة المرتجع')
         }
-        const key = line.saleLineId ?? ('product:' + line.productId)
+        const legacySourceLine = sourceLines[0]
+        const key = line.saleLineId ?? legacySourceLine?.lineId ?? ('product:' + line.productId)
         const previous = returnedByLine.get(key) ?? { quantity: 0, amount: 0, cost: 0 }
         previous.quantity += line.quantity
         previous.amount += line.amount
@@ -1094,7 +1095,8 @@ export async function createPurchaseReturn(input: PurchaseReturnInput): Promise<
         if (!line.purchaseLineId && sourceLines.length > 1) {
           throw new Error('توجد مرتجعات شراء قديمة لصنف مكرر دون مرجع سطر؛ يلزم مراجعتها قبل المتابعة')
         }
-        const key = line.purchaseLineId ?? ('product:' + line.productId)
+        const legacySourceLine = sourceLines[0]
+        const key = line.purchaseLineId ?? legacySourceLine?.lineId ?? ('product:' + line.productId)
         const previous = returnedByLine.get(key) ?? { quantity: 0, amount: 0 }
         previous.quantity += line.quantity
         previous.amount += line.amount
