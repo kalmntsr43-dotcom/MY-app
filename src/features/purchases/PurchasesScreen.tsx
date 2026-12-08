@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { db } from '../../data/db'
+import { enqueueSyncEvent } from '../../data/syncOutbox'
 import { createPurchase } from '../../domain/operations'
 import { formatMoney, parseIntegerAmount } from '../../domain/money'
 import type { Product, Purchase, SaleQuantityUnit, Store, Supplier } from '../../domain/types'
@@ -165,7 +166,15 @@ export function PurchasesScreen({ store }: Props) {
         phone: supplierPhone.trim() || undefined,
         balance: 0,
       }
-      await db.suppliers.put(supplier)
+      await db.transaction('rw', [db.suppliers, db.syncOutbox], async () => {
+        await db.suppliers.put(supplier)
+        await enqueueSyncEvent({
+          storeId: store.id,
+          eventType: 'supplier.created',
+          idempotencyKey: `supplier:create:${supplier.id}`,
+          payload: { schemaVersion: 1, supplier },
+        })
+      })
       setSupplierId(supplier.id)
       setSupplierName('')
       setSupplierPhone('')
