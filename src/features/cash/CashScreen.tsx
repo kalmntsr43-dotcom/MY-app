@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { ArrowDownLeft, ArrowUpLeft, Banknote, CheckCircle2, Clock3, Wallet } from 'lucide-react'
 import { db } from '../../data/db'
 import { closeDay } from '../../domain/closing'
 import { adenDateKey } from '../../domain/ledger'
@@ -93,66 +94,123 @@ export function CashScreen({ store }: Props) {
 
   return (
     <main className="page-cash mx-auto w-full max-w-6xl px-3 py-5 sm:px-5 md:px-8">
-      <h1 className="text-2xl font-black tracking-tight text-[#0f2a47] dark:text-slate-100">الصندوق والمصروفات والسحوبات</h1><p className="mt-1 text-sm text-slate-500 dark:text-slate-400">راقب الرصيد، سجّل المصروفات، وأقفل يومك بمطابقة النقد الفعلي.</p>
-      <section className="mt-5 grid gap-3 sm:grid-cols-3">
-        <article className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_3px_14px_rgba(15,34,56,0.035)] sm:p-5 dark:border-slate-700 dark:bg-[#0b2035]">
-          <p className="text-sm text-slate-500">رصيد الصندوق</p><p className="mt-2 text-2xl font-black tabular-nums text-[#0f2a47] dark:text-slate-100">{formatMoney(cash?.balance ?? 0)}</p>
+      <header className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <p className="text-xs font-bold text-[#0B6B65]">إدارة النقد اليومي</p>
+          <h1 className="mt-1 text-3xl font-bold tracking-tight text-[#16324F] dark:text-slate-100">الصندوق</h1>
+          <p className="mt-2 text-sm leading-7 text-slate-500 dark:text-slate-400">تابع الرصيد، سجّل المصروفات والسحوبات، وطابق النقد قبل نهاية اليوم.</p>
+        </div>
+        <span className={close ? 'inline-flex w-fit items-center gap-2 rounded-full bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-700 dark:bg-emerald-400/10 dark:text-emerald-300' : 'inline-flex w-fit items-center gap-2 rounded-full bg-amber-50 px-3 py-2 text-xs font-bold text-amber-800 dark:bg-amber-400/10 dark:text-amber-300'}>
+          {close ? <CheckCircle2 size={15}/> : <Clock3 size={15}/>}
+          {close ? 'تم إقفال اليوم' : 'اليوم مفتوح'}
+        </span>
+      </header>
+
+      <section className="mt-6 grid gap-3 md:grid-cols-[1.35fr_1fr_1fr]">
+        <article className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#16324F] to-[#0B6B65] p-5 text-white shadow-[0_16px_38px_rgba(22,50,79,.14)] sm:p-6">
+          <div className="absolute -left-10 -top-16 h-44 w-44 rounded-full border border-white/10"/>
+          <div className="relative">
+            <div className="flex items-center gap-2 text-sm font-semibold text-white/75"><Wallet size={17}/> الرصيد الحالي في الصندوق</div>
+            <p className="mt-5 text-3xl font-bold tracking-tight tabular-nums">{formatMoney(cash?.balance ?? 0)}</p>
+            <p className="mt-2 text-xs text-white/65">الرصيد المتاح وفق الحركات المسجلة</p>
+          </div>
         </article>
-        <article className="rounded-2xl border border-emerald-200 bg-white p-5 shadow-[0_4px_16px_rgba(15,42,71,0.045)] dark:border-slate-700 dark:bg-[#0b2035]">
-          <p className="text-sm text-slate-500">الرصيد الافتتاحي</p><p className="mt-2 text-2xl font-black tabular-nums text-[#0f2a47] dark:text-slate-100">{formatMoney(cash?.openingBalance ?? 0)}</p>
+        <article className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-[#10243A]">
+          <div className="grid h-10 w-10 place-items-center rounded-xl bg-[#EAF0F5] text-[#16324F] dark:bg-white/5 dark:text-slate-200"><Banknote size={19}/></div>
+          <p className="mt-4 text-xs font-semibold text-slate-500 dark:text-slate-400">الرصيد الافتتاحي</p>
+          <p className="mt-2 text-xl font-bold tabular-nums text-[#16324F] dark:text-slate-100">{formatMoney(cash?.openingBalance ?? 0)}</p>
         </article>
-        <article className="rounded-2xl border border-emerald-200 bg-white p-5 shadow-[0_4px_16px_rgba(15,42,71,0.045)] dark:border-slate-700 dark:bg-[#0b2035]">
-          <p className="text-sm text-slate-500">حالة إقفال اليوم</p><p className="mt-2 text-xl font-bold">{close ? 'مقفل' : 'مفتوح'}</p>
+        <article className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-[#10243A]">
+          <div className={close ? 'grid h-10 w-10 place-items-center rounded-xl bg-emerald-50 text-emerald-700 dark:bg-emerald-400/10 dark:text-emerald-300' : 'grid h-10 w-10 place-items-center rounded-xl bg-amber-50 text-amber-700 dark:bg-amber-400/10 dark:text-amber-300'}>
+            {close ? <CheckCircle2 size={19}/> : <Clock3 size={19}/>}
+          </div>
+          <p className="mt-4 text-xs font-semibold text-slate-500 dark:text-slate-400">إقفال اليوم</p>
+          <p className="mt-2 text-xl font-bold text-[#16324F] dark:text-slate-100">{close ? 'مكتمل' : 'بانتظار المطابقة'}</p>
         </article>
       </section>
 
-      <section className="mt-5 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_4px_18px_rgba(15,34,56,0.035)] sm:p-5 dark:border-slate-700 dark:bg-[#0b2035]">
-        <h2 className="font-bold">مصروف أو سحب شخصي</h2>
-        <div className="mt-3 grid gap-3 sm:grid-cols-4">
-          <input inputMode="numeric" className="min-h-12 rounded-xl border px-3" placeholder="المبلغ" value={amount} onChange={(event) => setAmount(event.target.value)} />
-          <input className="min-h-12 rounded-xl border px-3" placeholder="تصنيف المصروف" value={category} onChange={(event) => setCategory(event.target.value)} />
-          <input className="min-h-12 rounded-xl border px-3" placeholder="ملاحظة" value={note} onChange={(event) => setNote(event.target.value)} />
-          <div className="grid grid-cols-2 gap-2">
-            <button type="button" disabled={savingAction !== null} className="min-h-12 rounded-xl border border-amber-300 disabled:cursor-not-allowed disabled:opacity-50" onClick={() => void addExpense(false)}>{savingAction === 'expense' ? 'جارٍ الحفظ...' : 'مصروف'}</button>
-            <button type="button" disabled={savingAction !== null} className="min-h-12 rounded-xl border border-red-300 text-red-700 disabled:cursor-not-allowed disabled:opacity-50" onClick={() => void addExpense(true)}>{savingAction === 'withdrawal' ? 'جارٍ الحفظ...' : 'سحب شخصي'}</button>
+      <section className="mt-6 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-[#10243A] sm:p-6">
+        <div className="mb-5">
+          <p className="text-xs font-bold text-[#0B6B65]">إدخال حركة جديدة</p>
+          <h2 className="mt-1 text-lg font-bold text-[#16324F] dark:text-slate-100">مصروف أو سحب شخصي</h2>
+          <p className="mt-1 text-xs leading-6 text-slate-500 dark:text-slate-400">أدخل المبلغ والتفاصيل، ثم اختر نوع الحركة.</p>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-[1fr_1fr_1.2fr_auto]">
+          <label className="text-xs font-semibold text-slate-600 dark:text-slate-300">المبلغ · ر.ي
+            <input inputMode="numeric" className="mt-2 min-h-12 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm dark:border-slate-600 dark:bg-[#0B1D30]" placeholder="أدخل المبلغ" value={amount} onChange={(event) => setAmount(event.target.value)} />
+          </label>
+          <label className="text-xs font-semibold text-slate-600 dark:text-slate-300">تصنيف المصروف
+            <input className="mt-2 min-h-12 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm dark:border-slate-600 dark:bg-[#0B1D30]" placeholder="مثلاً: كهرباء أو نقل" value={category} onChange={(event) => setCategory(event.target.value)} />
+          </label>
+          <label className="text-xs font-semibold text-slate-600 dark:text-slate-300">ملاحظة (اختياري)
+            <input className="mt-2 min-h-12 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm dark:border-slate-600 dark:bg-[#0B1D30]" placeholder="تفاصيل إضافية" value={note} onChange={(event) => setNote(event.target.value)} />
+          </label>
+          <div className="grid grid-cols-2 gap-2 self-end">
+            <button type="button" disabled={savingAction !== null} className="min-h-12 rounded-xl bg-[#16324F] px-4 text-sm font-bold text-white shadow-sm transition hover:bg-[#214668] disabled:cursor-not-allowed disabled:opacity-50" onClick={() => void addExpense(false)}>{savingAction === 'expense' ? 'جارٍ الحفظ...' : 'تسجيل مصروف'}</button>
+            <button type="button" disabled={savingAction !== null} className="min-h-12 rounded-xl border border-red-200 bg-red-50 px-4 text-sm font-bold text-red-700 transition hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-50 dark:border-red-900/50 dark:bg-red-950/30 dark:text-red-200" onClick={() => void addExpense(true)}>{savingAction === 'withdrawal' ? 'جارٍ الحفظ...' : 'سحب شخصي'}</button>
           </div>
         </div>
       </section>
 
-      <section className="mt-5 rounded-3xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-[#0b2035]">
-        <h2 className="font-bold">إقفال اليوم بمقارنة الرصيد الفعلي</h2>
+      <section className="mt-5 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-[#10243A] sm:p-6">
+        <div className="flex items-start gap-3">
+          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#E8F4F2] text-[#0B6B65] dark:bg-emerald-400/10"><CheckCircle2 size={19}/></span>
+          <div><h2 className="font-bold text-[#16324F] dark:text-slate-100">مطابقة وإقفال اليوم</h2><p className="mt-1 text-xs leading-6 text-slate-500 dark:text-slate-400">قارن الرصيد المتوقع بالنقد الموجود فعلياً في الصندوق.</p></div>
+        </div>
         {close ? (
-          <p className="mt-3 rounded-xl bg-emerald-50 px-4 py-3">المتوقع {formatMoney(close.expectedCash)} · الفعلي {formatMoney(close.actualCash)} · الفرق {formatMoney(close.difference)}</p>
+          <div className="mt-5 grid gap-3 sm:grid-cols-3">
+            {[['الرصيد المتوقع', close.expectedCash], ['الرصيد الفعلي', close.actualCash], ['الفرق', close.difference]].map(([label, value]) => (
+              <div key={String(label)} className="rounded-2xl bg-slate-50 p-4 dark:bg-white/5"><p className="text-xs text-slate-500 dark:text-slate-400">{label}</p><p className="mt-2 font-bold tabular-nums text-[#16324F] dark:text-slate-100">{formatMoney(Number(value))}</p></div>
+            ))}
+          </div>
         ) : (
-          <div className="mt-3 grid gap-3 sm:grid-cols-3">
-            <input inputMode="numeric" className="min-h-12 rounded-xl border px-3" placeholder="الرصيد الفعلي العددي" value={actual} onChange={(event) => setActual(event.target.value)} />
-            <input className="min-h-12 rounded-xl border px-3" placeholder="ملاحظة الإقفال" value={closeNote} onChange={(event) => setCloseNote(event.target.value)} />
-            <button type="button" disabled={savingAction !== null} className="min-h-12 rounded-xl bg-[#0f2a47] font-bold text-white disabled:cursor-not-allowed disabled:opacity-50" onClick={closeToday}>{savingAction === 'close' ? 'جارٍ إقفال اليوم...' : 'إقفال اليوم'}</button>
+          <div className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-[1fr_1.3fr_auto]">
+            <label className="text-xs font-semibold text-slate-600 dark:text-slate-300">النقد الفعلي الموجود · ر.ي
+              <input inputMode="numeric" className="mt-2 min-h-12 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm dark:border-slate-600 dark:bg-[#0B1D30]" placeholder="عدّ النقد وأدخل المبلغ" value={actual} onChange={(event) => setActual(event.target.value)} />
+            </label>
+            <label className="text-xs font-semibold text-slate-600 dark:text-slate-300">ملاحظة الإقفال
+              <input className="mt-2 min-h-12 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm dark:border-slate-600 dark:bg-[#0B1D30]" placeholder="ملاحظة اختيارية" value={closeNote} onChange={(event) => setCloseNote(event.target.value)} />
+            </label>
+            <button type="button" disabled={savingAction !== null} className="min-h-12 self-end rounded-xl bg-[#0B6B65] px-6 text-sm font-bold text-white shadow-sm transition hover:bg-[#075B56] disabled:cursor-not-allowed disabled:opacity-50" onClick={closeToday}>{savingAction === 'close' ? 'جارٍ إقفال اليوم...' : 'مطابقة وإقفال اليوم'}</button>
           </div>
         )}
       </section>
 
-      {error && <p className="mt-4 rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">{error}</p>}
-      {success && <p className="mt-4 rounded-xl bg-emerald-50 px-3 py-2 text-sm text-emerald-800" role="status">{success}</p>}
+      {error && <p className="mt-4 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm leading-7 text-red-700 dark:border-red-900/50 dark:bg-red-950/30 dark:text-red-200" role="alert">{error}</p>}
+      {success && <p className="mt-4 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm leading-7 text-emerald-800 dark:border-emerald-900/50 dark:bg-emerald-950/30 dark:text-emerald-200" role="status">{success}</p>}
 
-      <section className="mt-6">
-        <h2 className="mb-3 font-bold">حركات الصندوق</h2>
+      <section className="mt-7">
+        <div className="mb-3 flex items-center justify-between gap-3">
+          <div><h2 className="font-bold text-[#16324F] dark:text-slate-100">حركات الصندوق</h2><p className="mt-1 text-xs text-slate-500 dark:text-slate-400">سجل واضح لكل مبلغ دخل أو خرج</p></div>
+          <span className="rounded-full bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-600 dark:bg-white/5 dark:text-slate-300">{movements.length} حركة</span>
+        </div>
         {movements.length === 0 ? (
-          <p className="rounded-2xl border border-dashed p-6 text-center text-sm leading-6 text-slate-500">لم تُسجل حركات بعد. ستظهر هنا المبيعات النقدية والمشتريات والمصروفات والتسديدات والسحوبات.</p>
-        ) : movements.map((movement) => (
-          <article key={movement.id} className="mb-2 rounded-xl border border-slate-200/80 bg-white p-3 dark:border-slate-700 dark:bg-[#0b2035]">
-            <div className="flex justify-between"><span>{movement.description}</span><span>{movement.direction === 'in' ? '+' : '-'}{formatMoney(movement.amount)}</span></div>
-            <p className="mt-1 text-xs text-slate-500">{movement.dateKey} · {cashMovementLabel(movement.type)}</p>
-          </article>
-        ))}
+          <p className="rounded-2xl border border-dashed border-slate-300 bg-white p-7 text-center text-sm leading-7 text-slate-500 dark:border-slate-700 dark:bg-[#10243A]">لم تُسجل حركات بعد. ستظهر هنا المبيعات النقدية والمشتريات والمصروفات والتسديدات والسحوبات.</p>
+        ) : (
+          <div className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-[#10243A]">
+            {movements.map((movement, index) => (
+              <article key={movement.id} className={`flex items-center justify-between gap-3 px-4 py-4 sm:px-5 ${index ? 'border-t border-slate-100 dark:border-slate-700' : ''}`}>
+                <div className="flex min-w-0 items-center gap-3">
+                  <span className={movement.direction === 'in' ? 'grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-emerald-50 text-emerald-700 dark:bg-emerald-400/10 dark:text-emerald-300' : 'grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-rose-50 text-rose-700 dark:bg-rose-400/10 dark:text-rose-300'}>
+                    {movement.direction === 'in' ? <ArrowDownLeft size={18}/> : <ArrowUpLeft size={18}/>}
+                  </span>
+                  <div className="min-w-0"><p className="truncate text-sm font-semibold text-slate-800 dark:text-slate-100">{movement.description}</p><p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{movement.dateKey} · {cashMovementLabel(movement.type)}</p></div>
+                </div>
+                <p className={movement.direction === 'in' ? 'shrink-0 text-sm font-bold tabular-nums text-emerald-700 dark:text-emerald-300' : 'shrink-0 text-sm font-bold tabular-nums text-rose-700 dark:text-rose-300'}>{movement.direction === 'in' ? '+' : '−'}{formatMoney(movement.amount)}</p>
+              </article>
+            ))}
+          </div>
+        )}
       </section>
 
       {expenses.length > 0 && (
-        <section className="mt-6">
-          <h2 className="mb-3 font-bold">المصروفات المسجلة</h2>
-          {expenses.map((expense) => (
-            <article key={expense.id} className="mb-2 rounded-xl border border-slate-200/80 bg-white p-3 dark:border-slate-700 dark:bg-[#0b2035]"><span>{expense.category}</span><strong className="mr-3">{formatMoney(expense.amount)}</strong></article>
-          ))}
+        <section className="mt-7">
+          <div className="mb-3"><h2 className="font-bold text-[#16324F] dark:text-slate-100">المصروفات المسجلة</h2><p className="mt-1 text-xs text-slate-500 dark:text-slate-400">تفاصيل المصروفات التي أُدخلت للمحل</p></div>
+          <div className="grid gap-2 sm:grid-cols-2">
+            {expenses.map((expense) => (
+              <article key={expense.id} className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-[#10243A]"><span className="text-sm font-semibold text-slate-700 dark:text-slate-200">{expense.category}</span><strong className="shrink-0 tabular-nums text-slate-900 dark:text-slate-100">{formatMoney(expense.amount)}</strong></article>
+            ))}
+          </div>
         </section>
       )}
     </main>
