@@ -247,11 +247,11 @@ language sql
 stable
 security definer
 set search_path = pg_catalog, public, extensions
-as $
+as $$
   select exists (
     select 1 from public.app_admins a where a.user_id = auth.uid()
   );
-$;
+$$;
 
 create or replace function public.admin_list_account_access()
 returns table (
@@ -267,7 +267,7 @@ returns table (
 language plpgsql
 security definer
 set search_path = pg_catalog, public, extensions
-as $
+as $$
 declare
   v_admin_id uuid := auth.uid();
 begin
@@ -298,7 +298,7 @@ begin
   join auth.users u on u.id = aa.user_id
   order by aa.created_at desc;
 end;
-$;
+$$;
 
 create or replace function public.set_account_access_status(
   p_user_id uuid,
