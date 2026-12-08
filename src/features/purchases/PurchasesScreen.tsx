@@ -231,7 +231,7 @@ export function PurchasesScreen({ store }: Props) {
           <h1 className="mt-1 text-2xl font-black text-slate-900 dark:text-slate-100">المشتريات والموردون</h1>
           <p className="mt-1 text-sm text-slate-500">سجّل الأصناف والتكلفة والمدفوع، وسيُحدّث التطبيق المخزون وحساب المورد والصندوق معاً.</p>
         </div>
-        <div className="rounded-2xl border border-slate-200 bg-emerald-50 px-4 py-3 text-left">
+        <div className="rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-left shadow-sm">
           <p className="text-xs text-emerald-800">إجمالي الفاتورة الحالية</p>
           <p className="mt-1 text-xl font-black tabular-nums text-[#0f2a47]">{formatMoney(draftTotal)}</p>
         </div>
@@ -253,7 +253,8 @@ export function PurchasesScreen({ store }: Props) {
           <BarcodeScanner onResult={handleBarcode} onError={setError} label="مسح باركود الصنف" />
         </div>
         <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,1.5fr)_minmax(120px,.7fr)_minmax(130px,.8fr)_minmax(140px,.9fr)_auto]">
-          <select className="min-h-12 min-w-0 rounded-xl border border-slate-200 bg-white px-3" value={selectedId} onChange={(event) => {
+          <label className="block min-w-0 text-xs font-bold text-slate-600">الصنف
+          <select className="mt-1 min-h-12 w-full min-w-0 rounded-xl border border-slate-200 bg-white px-3 text-sm" value={selectedId} onChange={(event) => {
             const product = products.find((item) => item.id === event.target.value)
             setSelectedId(event.target.value)
             if (product) {
@@ -265,8 +266,12 @@ export function PurchasesScreen({ store }: Props) {
             <option value="">اختر الصنف</option>
             {products.map((product) => <option key={product.id} value={product.id}>{product.name} · المتوفر {product.quantity}</option>)}
           </select>
-          <input inputMode="numeric" className="min-h-12 min-w-0 rounded-xl border border-slate-200 px-3" aria-label="الكمية" placeholder="الكمية" value={quantity} onChange={(event) => setQuantity(event.target.value)} />
-          <select className="min-h-12 min-w-0 rounded-xl border border-slate-200 bg-white px-3" aria-label="وحدة الشراء" value={unit} onChange={(event) => {
+          </label>
+          <label className="block text-xs font-bold text-slate-600">الكمية
+          <input inputMode="numeric" className="mt-1 min-h-12 w-full min-w-0 rounded-xl border border-slate-200 px-3 text-sm" aria-label="الكمية" placeholder="أدخل الكمية" value={quantity} onChange={(event) => setQuantity(event.target.value)} />
+          </label>
+          <label className="block min-w-0 text-xs font-bold text-slate-600">وحدة الشراء
+          <select className="mt-1 min-h-12 w-full min-w-0 rounded-xl border border-slate-200 bg-white px-3 text-sm" aria-label="وحدة الشراء" value={unit} onChange={(event) => {
             const nextUnit = event.target.value as SaleQuantityUnit
             setUnit(nextUnit)
             if (selectedProduct) setUnitCost(String(defaultUnitCost(selectedProduct, nextUnit)))
@@ -285,7 +290,10 @@ export function PurchasesScreen({ store }: Props) {
               </>
             )}
           </select>
-          <input inputMode="numeric" className="min-h-12 min-w-0 rounded-xl border border-slate-200 px-3" aria-label="تكلفة وحدة الشراء" placeholder="تكلفة الوحدة ر.ي" value={unitCost} onChange={(event) => setUnitCost(event.target.value)} />
+          </label>
+          <label className="block min-w-0 text-xs font-bold text-slate-600">تكلفة الوحدة · ر.ي
+          <input inputMode="numeric" className="mt-1 min-h-12 w-full min-w-0 rounded-xl border border-slate-200 px-3 text-sm" aria-label="تكلفة وحدة الشراء" placeholder="أدخل التكلفة" value={unitCost} onChange={(event) => setUnitCost(event.target.value)} />
+          </label>
           <button type="button" onClick={addSelectedProduct} className="min-h-12 rounded-xl bg-[#12334d] px-5 font-bold text-white">إضافة الصنف</button>
         </div>
         {draftLines.length > 0 ? (
