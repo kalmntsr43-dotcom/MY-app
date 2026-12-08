@@ -23,6 +23,22 @@ import type {
   DayClose,
 } from '../domain/types'
 
+
+export interface SyncOutboxRecord {
+  id: string
+  storeId: string
+  eventType: string
+  idempotencyKey: string
+  payload: Record<string, unknown>
+  status: 'pending' | 'processing'
+  attempts: number
+  nextAttemptAt: string
+  leaseExpiresAt?: string
+  lastError?: string
+  createdAt: string
+  updatedAt: string
+}
+
 export class ShopDatabase extends Dexie {
   stores!: EntityTable<Store, 'id'>
   products!: EntityTable<Product, 'id'>
@@ -45,6 +61,7 @@ export class ShopDatabase extends Dexie {
   stockMovements!: EntityTable<StockMovement, 'id'>
   stockCounts!: EntityTable<StockCount, 'id'>
   dayCloses!: EntityTable<DayClose, 'id'>
+  syncOutbox!: EntityTable<SyncOutboxRecord, 'id'>
 
   constructor(name = 'daftar-al-mahall-v2') {
     super(name)
@@ -70,6 +87,9 @@ export class ShopDatabase extends Dexie {
       stockMovements: 'id, storeId, productId, dateKey, type, referenceId',
       stockCounts: 'id, storeId, productId, dateKey, idempotencyKey',
       dayCloses: 'id, storeId, dateKey, idempotencyKey, [storeId+idempotencyKey], [storeId+dateKey]',
+    })
+    this.version(3).stores({
+      syncOutbox: 'id, storeId, status, nextAttemptAt, createdAt, [storeId+status+nextAttemptAt], [storeId+createdAt], [storeId+idempotencyKey]',
     })
   }
 }
