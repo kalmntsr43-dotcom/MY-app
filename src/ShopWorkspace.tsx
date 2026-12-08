@@ -299,8 +299,8 @@ export default function ShopWorkspace() {
   }
 
   return (
-    <div dir="rtl" className="min-h-screen bg-[#f3f6f9] text-[#0f2238]">
-      <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 shadow-sm backdrop-blur">
+    <div dir="rtl" className="workspace-shell min-h-screen bg-[#f3f6f9] text-[#0f2238]">
+      <header className="workspace-header sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur">
         <div className="mx-auto flex min-h-[68px] max-w-[1600px] items-center justify-between gap-3 px-3 sm:px-5 lg:px-7">
           <div className="flex min-w-0 items-center gap-3">
             <NavLink to="/" aria-label="العودة إلى الرئيسية" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#0f2a47] text-white shadow-sm">
@@ -357,7 +357,7 @@ export default function ShopWorkspace() {
       )}
 
       <div className="mx-auto flex max-w-[1600px]">
-        <aside className="sticky top-[68px] hidden h-[calc(100vh-68px)] w-[258px] shrink-0 flex-col overflow-y-auto border-l border-slate-200 bg-white px-3 py-4 lg:flex">
+        <aside className="workspace-sidebar sticky top-[68px] hidden h-[calc(100vh-68px)] w-[258px] shrink-0 flex-col overflow-y-auto border-l border-slate-200 bg-white px-3 py-4 lg:flex">
           <div className="mb-4 rounded-2xl bg-[#f3f6f9] p-3">
             <p className="text-[11px] font-bold text-slate-500">المحل الحالي</p>
             <p className="mt-1 truncate text-sm font-black text-[#0f2a47]">{store.name}</p>
@@ -370,7 +370,7 @@ export default function ShopWorkspace() {
                   {group.items.map((item) => {
                     const Icon = item.icon
                     return (
-                      <NavLink key={item.to} to={item.to} end={item.to === '/'} className={({ isActive }) => `flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-bold transition ${isActive ? 'bg-[#0f2a47] text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100 hover:text-[#0f2a47]'}`}>
+                      <NavLink key={item.to} to={item.to} end={item.to === '/'} className={({ isActive }) => `flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-bold transition ${isActive ? 'workspace-nav-link bg-[#0f2a47] text-white shadow-sm' : 'workspace-nav-link text-slate-600 hover:bg-slate-100 hover:text-[#0f2a47]'}`}>
                         <Icon size={18} strokeWidth={2.1} />
                         <span>{item.label}</span>
                         {'primary' in item && item.primary && <span className="mr-auto rounded-full bg-[#e8590c] px-2 py-0.5 text-[10px] font-extrabold text-white">ابدأ</span>}
@@ -410,12 +410,12 @@ export default function ShopWorkspace() {
         </main>
       </div>
 
-      <nav aria-label="التنقل السريع" className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-200/90 bg-white/95 px-2 pb-[max(env(safe-area-inset-bottom),8px)] pt-2 shadow-[0_-8px_24px_rgba(15,34,56,0.055)] backdrop-blur lg:hidden">
+      <nav aria-label="التنقل السريع" className="mobile-bottom-nav fixed inset-x-0 bottom-0 z-40 border-t border-slate-200/90 bg-white/95 px-2 pb-[max(env(safe-area-inset-bottom),8px)] pt-2 backdrop-blur lg:hidden">
         <div className="mx-auto grid max-w-xl grid-cols-4 gap-1">
           {visibleNavigation.filter((item) => mobilePrimary.includes(item.to)).map((item) => {
             const Icon = item.icon
             return (
-              <NavLink key={item.to} to={item.to} end={item.to === '/'} className={({ isActive }) => `flex min-h-14 flex-col items-center justify-center gap-1 rounded-xl text-[10px] font-extrabold transition ${isActive ? 'bg-[#0f2a47] text-white' : 'text-slate-500 hover:bg-slate-50'}`}>
+              <NavLink key={item.to} to={item.to} end={item.to === '/'} className={({ isActive }) => `flex min-h-14 flex-col items-center justify-center gap-1 rounded-xl text-[10px] font-extrabold transition ${isActive ? 'mobile-nav-link bg-[#0f2a47] text-white' : 'mobile-nav-link text-slate-500 hover:bg-slate-50'}`}>
                 <Icon size={19} strokeWidth={2.2} />
                 {item.mobile}
               </NavLink>
@@ -430,7 +430,7 @@ export default function ShopWorkspace() {
 
       {moreOpen && (
         <div className="fixed inset-0 z-50 bg-slate-950/35 lg:hidden" onClick={() => setMoreOpen(false)}>
-          <section ref={moreDialogRef} id="mobile-more-menu" role="dialog" aria-modal="true" aria-labelledby="mobile-more-title" className="absolute inset-x-3 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] max-h-[72vh] overflow-y-auto rounded-2xl border border-slate-200 bg-white p-4 shadow-[0_18px_55px_rgba(15,34,56,0.18)]" onClick={(event) => event.stopPropagation()}>
+          <section ref={moreDialogRef} id="mobile-more-menu" role="dialog" aria-modal="true" aria-labelledby="mobile-more-title" className="mobile-menu-sheet absolute inset-x-3 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] max-h-[72vh] overflow-y-auto rounded-2xl border border-slate-200 bg-white p-4 shadow-[0_18px_55px_rgba(15,34,56,0.18)]" onClick={(event) => event.stopPropagation()}>
             <div className="mb-3 flex items-center justify-between">
               <div>
                 <h2 id="mobile-more-title" className="font-black text-slate-900">كل أقسام المحل</h2>
