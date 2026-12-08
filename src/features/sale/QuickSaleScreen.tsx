@@ -257,7 +257,7 @@ export function QuickSaleScreen({ store }: Props) {
     }
     const rows = sale.lines.map((line) => {
       const product = products.find((item) => item.id === line.productId)
-      return `<tr><td>${escapeHtml(product?.name ?? line.productId)}</td><td>${line.enteredQuantity} ${saleUnitLabel(line.enteredUnit)}</td><td>${formatMoney(line.lineTotal)}</td></tr>`
+      return `<tr><td>${escapeHtml(product?.name ?? line.productId)}${line.variantLabelSnapshot ? ` · ${escapeHtml(line.variantLabelSnapshot)}` : ''}</td><td>${line.enteredQuantity} ${saleUnitLabel(line.enteredUnit)}</td><td>${formatMoney(line.lineTotal)}</td></tr>`
     }).join('')
     win.document.write(`<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>فاتورة بيع</title><style>
       *{box-sizing:border-box}body{font-family:Tahoma,Arial,sans-serif;color:#0f2238;margin:0;padding:20px;max-width:520px;margin-inline:auto}
@@ -452,7 +452,7 @@ export function QuickSaleScreen({ store }: Props) {
                     <input type="number" min="1" aria-label={`كمية ${line.product.name}`} className="mt-1 min-h-11 w-full rounded-xl border border-slate-200 bg-white px-2 text-sm text-slate-900 dark:border-slate-600 dark:bg-[#102a40] dark:text-slate-100" value={line.quantity} onChange={(event) => updateLine(index, { quantity: Math.max(1, Number(event.target.value) || 1) })} />
                     </label>
                     <label className="min-w-0 text-[10px] font-bold text-slate-500 dark:text-slate-400">الوحدة
-                    <select className="mt-1 min-h-11 w-full rounded-xl border border-slate-200 bg-white px-1 text-xs text-slate-900 dark:border-slate-600 dark:bg-[#102a40] dark:text-slate-100" value={line.unit} onChange={(event) => {
+                    <select disabled={Boolean(line.variantId)} className="mt-1 min-h-11 w-full rounded-xl border border-slate-200 bg-white px-1 text-xs text-slate-900 disabled:opacity-60 dark:border-slate-600 dark:bg-[#102a40] dark:text-slate-100" value={line.unit} onChange={(event) => {
                       const unit = event.target.value as SaleQuantityUnit
                       const price = line.product.unit === 'gram'
                         ? unit === 'half_kilogram'
