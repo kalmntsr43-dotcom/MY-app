@@ -142,7 +142,7 @@ export class ShopDatabase extends Dexie {
       syncOutbox: 'id, storeId, status, nextAttemptAt, createdAt, [storeId+status+nextAttemptAt], [storeId+createdAt], [storeId+idempotencyKey]',
     })
     this.version(4).stores({
-      syncEntityMappings: 'id, storeId, entityType, [storeId+entityType+localId], [storeId+entityType+remoteId]',
+      syncEntityMappings: 'id, storeId, entityType, &[storeId+entityType+localId], &[storeId+entityType+remoteId]',
     })
   }
 }
