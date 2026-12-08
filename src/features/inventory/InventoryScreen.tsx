@@ -103,11 +103,11 @@ export function InventoryScreen({ store }: Props) {
 
   return (
     <main className="mx-auto w-full max-w-5xl px-4 py-6 md:px-8">
-      <h1 className="text-2xl font-bold text-[#0f2a47] dark:text-slate-100">المخزون والجرد</h1>
+      <h1 className="text-2xl font-black tracking-tight text-[#0f2a47] dark:text-slate-100">المخزون والجرد</h1><p className="mt-1 text-sm text-slate-500 dark:text-slate-400">تابع الكميات، راقب النواقص، وسجّل الجرد والتالف بسهولة.</p>
 
       {loading && <p className="mt-4 rounded-xl bg-slate-100 px-4 py-3 text-sm text-slate-600" role="status">جارٍ تحميل بيانات المخزون...</p>}
       <section className="mt-5 grid gap-3 sm:grid-cols-3">
-        <article className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-[#0b2035]">
+        <article className="rounded-2xl border border-slate-200 bg-white p-4 shadow-[0_3px_12px_rgba(15,42,71,0.04)] dark:border-slate-700 dark:bg-[#0b2035]">
           <p className="text-sm text-slate-500">عدد الأصناف النشطة</p>
           <p className="mt-1 text-2xl font-bold">{products.length.toLocaleString('en-US')}</p>
         </article>
@@ -115,7 +115,7 @@ export function InventoryScreen({ store }: Props) {
           <p className="text-sm text-amber-800">أصناف تحتاج إعادة طلب</p>
           <p className="mt-1 text-2xl font-bold text-amber-800">{lowStockCount.toLocaleString('en-US')}</p>
         </article>
-        <article className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-[#0b2035]">
+        <article className="rounded-2xl border border-slate-200 bg-white p-4 shadow-[0_3px_12px_rgba(15,42,71,0.04)] dark:border-slate-700 dark:bg-[#0b2035]">
           <p className="text-sm text-slate-500">قيمة المخزون بالتكلفة</p>
           <p className="mt-1 text-xl font-bold">{formatMoney(totalStockValue)}</p>
         </article>
@@ -130,7 +130,7 @@ export function InventoryScreen({ store }: Props) {
       )}
       <section className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {products.map((product) => (
-          <article key={product.id} className={`rounded-2xl border p-4 ${product.quantity <= product.reorderLevel ? 'border-amber-400 bg-amber-50' : 'border-slate-200 bg-white dark:border-slate-700 dark:bg-[#0b2035]'}`}>
+          <article key={product.id} className={`rounded-2xl border border-slate-200 p-4 shadow-sm dark:border-slate-700 ${product.quantity <= product.reorderLevel ? 'border-amber-400 bg-amber-50' : 'border-slate-200 bg-white dark:border-slate-700 dark:bg-[#0b2035]'}`}>
             <h2 className="font-bold">{product.name}</h2>
             <p className="mt-2 text-lg">{product.quantity.toLocaleString('en-US')} {unitLabel(product.unit)}</p>
             {product.quantity <= product.reorderLevel && <p className="mt-1 text-sm font-bold text-amber-700">تنبيه نقص المخزون</p>}
@@ -150,12 +150,12 @@ export function InventoryScreen({ store }: Props) {
           {products.map((product) => <option key={product.id} value={product.id}>{product.name}</option>)}
         </select>
         <div className="mt-4 grid gap-3 sm:grid-cols-2">
-          <div className="rounded-2xl border p-4">
+          <div className="rounded-2xl border border-slate-200 p-4 shadow-sm dark:border-slate-700">
             <h3 className="font-bold">الجرد</h3>
             <input inputMode="numeric" className="mt-3 min-h-12 w-full rounded-xl border px-3" placeholder="الكمية الفعلية" value={actualQuantity} onChange={(event) => setActualQuantity(event.target.value)} />
             <button type="button" disabled={savingAction !== null || loading} className="mt-3 min-h-11 rounded-xl border border-[#e8590c] px-4 disabled:cursor-not-allowed disabled:opacity-50" onClick={count}>{savingAction === 'count' ? 'جارٍ حفظ الجرد...' : 'حفظ الجرد'}</button>
           </div>
-          <div className="rounded-2xl border p-4">
+          <div className="rounded-2xl border border-slate-200 p-4 shadow-sm dark:border-slate-700">
             <h3 className="font-bold">تسجيل تالف</h3>
             <input inputMode="numeric" className="mt-3 min-h-12 w-full rounded-xl border px-3" placeholder="الكمية التالفة" value={damageQuantity} onChange={(event) => setDamageQuantity(event.target.value)} />
             <input className="mt-3 min-h-12 w-full rounded-xl border px-3" placeholder="ملاحظة" value={damageNote} onChange={(event) => setDamageNote(event.target.value)} />
