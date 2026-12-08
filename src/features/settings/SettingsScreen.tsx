@@ -184,14 +184,14 @@ export function SettingsScreen({ store, onStoreChange }: Props) {
 
   return (
     <main className="mx-auto w-full max-w-5xl px-4 py-6 md:px-8">
-      <h1 className="text-2xl font-bold text-[#0f2a47] dark:text-slate-100">الإعدادات والمحلات والأدوار</h1>
+      <h1 className="text-2xl font-black tracking-tight text-[#0f2a47] dark:text-slate-100">الإعدادات</h1><p className="mt-1 text-sm text-slate-500 dark:text-slate-400">إدارة المحلات، رسائل التذكير، النسخ الاحتياطي وحماية بياناتك.</p>
 
-      <section className="mt-5 rounded-3xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-[#0b2035]">
+      <section className="mt-5 rounded-3xl border border-slate-200 bg-white p-5 shadow-[0_4px_16px_rgba(15,42,71,0.045)] dark:border-slate-700 dark:bg-[#0b2035]">
         <h2 className="font-bold">المحل الحالي</h2>
         <p className="mt-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm leading-6 text-amber-900">تنبيه: تبديل الدور وإنشاء محل من هذه الشاشة يُحفظان محلياً على هذا الجهاز فقط حالياً. لا يمثل ذلك صلاحيات حساب آمنة أو إنشاء محل سحابي.</p>
         <p className="mt-2 text-lg">{store.name}</p>
         <div className="mt-4 grid gap-3 sm:grid-cols-2">
-          <select className="min-h-12 rounded-xl border px-3" value={store.id} onChange={(event) => {
+          <select className="min-h-12 rounded-xl border border-slate-300 bg-white px-3 transition focus:border-[#e8590c] focus:ring-2 focus:ring-orange-100 dark:border-slate-700 dark:bg-[#102b45]" value={store.id} onChange={(event) => {
             const next = stores.find((item) => item.id === event.target.value)
             if (next) void switchStore(next)
           }}>
@@ -211,7 +211,7 @@ export function SettingsScreen({ store, onStoreChange }: Props) {
         </div>
       </section>
 
-      <section className="mt-5 rounded-3xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-[#0b2035]">
+      <section className="mt-5 rounded-3xl border border-slate-200 bg-white p-5 shadow-[0_4px_16px_rgba(15,42,71,0.045)] dark:border-slate-700 dark:bg-[#0b2035]">
         <h2 className="font-bold">رسائل تذكير الديون</h2>
         <p className="mt-2 text-sm leading-6 text-slate-500">اكتب أسلوب الرسالة الذي يناسبك. سيستخدم النص نفسه عند تجهيز تذكير واتساب أو SMS، مع إدراج بيانات العميل والمحل والمبلغ تلقائياً.</p>
         <div className="mt-3 rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm leading-7 text-slate-700">
@@ -248,7 +248,7 @@ export function SettingsScreen({ store, onStoreChange }: Props) {
         </div>
       </section>
 
-      <section className="mt-5 rounded-3xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-[#0b2035]">
+      <section className="mt-5 rounded-3xl border border-slate-200 bg-white p-5 shadow-[0_4px_16px_rgba(15,42,71,0.045)] dark:border-slate-700 dark:bg-[#0b2035]">
         <h2 className="font-bold">النسخ الاحتياطي</h2>
         {backupReminder && (
           <p className="mt-3 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">
@@ -276,7 +276,7 @@ export function SettingsScreen({ store, onStoreChange }: Props) {
         )}
       </section>
 
-      <section className="mt-5 rounded-3xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-[#0b2035]">
+      <section className="mt-5 rounded-3xl border border-slate-200 bg-white p-5 shadow-[0_4px_16px_rgba(15,42,71,0.045)] dark:border-slate-700 dark:bg-[#0b2035]">
         <h2 className="font-bold">حماية تخزين البيانات</h2>
         <p className="mt-2 text-sm text-slate-500">
           الحالة: {persistentStorage ? 'التخزين الدائم مفعل' : 'التخزين غير مؤكد كدائم'}
