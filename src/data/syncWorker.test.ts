@@ -27,21 +27,14 @@ function mockRpc() {
       }
     }
     if (name === 'apply_payment_sync_event') {
-      const allocations = Array.isArray(args.p_allocations)
-        ? args.p_allocations as Array<Record<string, unknown>>
-        : []
+      const allocations = Array.isArray(args.p_allocations) ? args.p_allocations : []
       return {
         data: {
           ok: true,
           entityType: 'payment',
           localId: args.p_local_payment_id,
           remoteId: '84000000-0000-4000-8000-000000000001',
-          allocationMappings: allocations.map((allocation, index) => ({
-            localId: allocation.allocation_id,
-            remoteId: index === 0
-              ? '85000000-0000-4000-8000-000000000001'
-              : '85000000-0000-4000-8000-000000000002',
-          })),
+          allocationCount: allocations.length,
         },
         error: null,
       }
@@ -285,7 +278,7 @@ describe('ordered sync worker', () => {
     })
   })
 
-  it('syncs a payment using local debt identity and saves server allocation mappings', async () => {
+  it('syncs a payment using mapped debt IDs and preserves allocation order', async () => {
     const rpc = mockRpc()
     const customerId = '88000000-0000-4000-8000-000000000001'
     const paymentId = '88000000-0000-4000-8000-000000000002'
@@ -335,19 +328,19 @@ describe('ordered sync worker', () => {
     expect(result).toMatchObject({ synced: 1, failed: 0, remaining: 0 })
     expect(rpc).toHaveBeenCalledWith('apply_payment_sync_event', expect.objectContaining({
       p_local_payment_id: paymentId,
-      p_party_local_id: customerId,
+      p_party_id: customerId,
       p_amount: 150,
       p_allocations: [
         {
           allocation_id: allocationOne,
           allocation_order: 1,
-          debt_id: debtOne,
+          debt_id: '89000000-0000-4000-8000-000000000001',
           amount: 100,
         },
         {
           allocation_id: allocationTwo,
           allocation_order: 2,
-          debt_id: debtTwo,
+          debt_id: '89000000-0000-4000-8000-000000000002',
           amount: 50,
         },
       ],
@@ -355,8 +348,8 @@ describe('ordered sync worker', () => {
     expect(await getSyncEntityMapping(STORE_ID, 'payment', paymentId)).toMatchObject({
       remoteId: '84000000-0000-4000-8000-000000000001',
     })
-    expect(await getSyncEntityMapping(STORE_ID, 'paymentAllocation', allocationOne)).toMatchObject({ remoteId: '85000000-0000-4000-8000-000000000001' })
-    expect(await getSyncEntityMapping(STORE_ID, 'paymentAllocation', allocationTwo)).toMatchObject({ remoteId: '85000000-0000-4000-8000-000000000002' })
+    expect(await getSyncEntityMapping(STORE_ID, 'paymentAllocation', allocationOne)).toMatchObject({ remoteId: allocationOne })
+    expect(await getSyncEntityMapping(STORE_ID, 'paymentAllocation', allocationTwo)).toMatchObject({ remoteId: allocationTwo })
   })
 
   it('syncs a mixed cash and credit sale with source-line and debt mappings', async () => {
