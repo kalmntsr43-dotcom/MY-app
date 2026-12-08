@@ -170,6 +170,28 @@ export function AuthScreen() {
               </p>
             </div>
 
+            {mode === 'signin' && (
+              <section className="mb-5 rounded-2xl border border-orange-200 bg-gradient-to-l from-orange-50 to-white p-4 shadow-sm sm:p-5">
+                <div className="flex items-start gap-3">
+                  <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-[#e8590c] text-white">
+                    <ShoppingCart size={19} />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h2 className="text-sm font-black text-[#0f2a47]">أول مرة تستخدم دفتر المحل؟</h2>
+                      <span className="rounded-full bg-emerald-100 px-2.5 py-1 text-[10px] font-extrabold text-emerald-800">30 يوماً مجاناً</span>
+                    </div>
+                    <p className="mt-1 text-xs leading-6 text-slate-600">أنشئ حساب المالك وجرّب البيع والمخزون والديون والتقارير قبل الاشتراك.</p>
+                    <button type="button" onClick={() => changeMode('signup')} className="mt-3 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#e8590c] px-4 text-sm font-black text-white shadow-sm transition hover:bg-[#cf4e0b] focus-visible:outline focus-visible:outline-4 focus-visible:outline-orange-200 sm:w-auto">
+                      ابدأ التجربة المجانية
+                      <ArrowLeft size={17} />
+                    </button>
+                  </div>
+                </div>
+                <p className="mt-3 border-t border-orange-100 pt-2 text-[11px] leading-5 text-slate-500">التجربة مرتبطة بحسابك وتبدأ عند إنشاء الحساب، ولا تعود من جديد عند تغيير الجهاز.</p>
+              </section>
+            )}
+
             <div className="mb-6 grid grid-cols-2 rounded-2xl bg-slate-100 p-1.5" role="tablist" aria-label="نوع الحساب">
               <button
                 type="button"
