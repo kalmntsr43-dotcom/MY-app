@@ -22,6 +22,7 @@ function mockRpc() {
           localId: args.p_local_damage_id,
           remoteId: '86880000-0000-4000-8000-000000000001',
           stockMovementRemoteId: '86880000-0000-4000-8000-000000000002',
+          cost: 50,
         },
         error: null,
       }
@@ -34,6 +35,10 @@ function mockRpc() {
           localId: args.p_local_count_id,
           remoteId: '86890000-0000-4000-8000-000000000001',
           stockMovementRemoteId: '86890000-0000-4000-8000-000000000002',
+          systemQuantity: 10,
+          actualQuantity: 8,
+          difference: -2,
+          costImpact: -100,
         },
         error: null,
       }
@@ -323,8 +328,9 @@ describe('ordered sync worker', () => {
     expect(result).toMatchObject({ synced: 1, failed: 0, remaining: 0 })
     expect(rpc).toHaveBeenCalledWith('apply_inventory_damage_sync_event', expect.objectContaining({
       p_local_damage_id: damageId,
-      p_product_id: productId,
+      p_local_product_id: productId,
       p_quantity: 2,
+      p_expected_cost: 50,
     }))
     expect(await getSyncEntityMapping(STORE_ID, 'damage', damageId)).toMatchObject({
       remoteId: '86880000-0000-4000-8000-000000000001',
@@ -362,8 +368,11 @@ describe('ordered sync worker', () => {
     expect(result).toMatchObject({ synced: 1, failed: 0, remaining: 0 })
     expect(rpc).toHaveBeenCalledWith('apply_stock_count_sync_event', expect.objectContaining({
       p_local_count_id: countId,
-      p_product_id: productId,
+      p_local_product_id: productId,
       p_actual_quantity: 8,
+      p_expected_system_quantity: 10,
+      p_expected_difference: -2,
+      p_expected_cost_impact: -100,
     }))
     expect(await getSyncEntityMapping(STORE_ID, 'stockCount', countId)).toMatchObject({
       remoteId: '86890000-0000-4000-8000-000000000001',
