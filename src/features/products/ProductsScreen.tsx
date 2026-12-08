@@ -9,7 +9,8 @@ import {
   saveProduct,
   type CsvPreviewRow,
 } from '../../domain/products'
-import type { Product, Store } from '../../domain/types'
+import type { Product, ProductVariant, Store } from '../../domain/types'
+import { createProductVariant, listProductVariants } from '../../domain/productVariants'
 import { calculatePerKilogramLineTotal } from '../../domain/quantity'
 import { formatMoney, parseIntegerAmount } from '../../domain/money'
 
@@ -44,6 +45,10 @@ export function ProductsScreen({ store }: Props) {
   const [showArchived, setShowArchived] = useState(false)
   const [editing, setEditing] = useState<Product | null>(null)
   const [formOpen, setFormOpen] = useState(false)
+  const [variantProduct, setVariantProduct] = useState<Product | null>(null)
+  const [productVariants, setProductVariants] = useState<ProductVariant[]>([])
+  const [variantDraft, setVariantDraft] = useState({ size: '', color: '', model: '', sku: '', barcode: '', retailPrice: '', wholesalePrice: '' })
+  const [variantBusy, setVariantBusy] = useState(false)
   const [draft, setDraft] = useState(defaultDraft)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
@@ -194,6 +199,46 @@ export function ProductsScreen({ store }: Props) {
       setError(caught instanceof Error ? caught.message : 'تعذر حفظ المنتج')
     } finally {
       setBusy(null)
+    }
+  }
+
+  async function openVariants(product: Product) {
+    setError('')
+    setNotice('')
+    setVariantProduct(product)
+    setVariantDraft({ size: '', color: '', model: '', sku: '', barcode: '', retailPrice: '', wholesalePrice: '' })
+    try {
+      setProductVariants(await listProductVariants(store.id, product.id))
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'تعذر تحميل خيارات المنتج')
+    }
+  }
+
+  async function saveVariant() {
+    if (!variantProduct || variantBusy) return
+    setError('')
+    setNotice('')
+    try {
+      setVariantBusy(true)
+      const retailPrice = variantDraft.retailPrice.trim() ? parseIntegerAmount(variantDraft.retailPrice) : undefined
+      const wholesalePrice = variantDraft.wholesalePrice.trim() ? parseIntegerAmount(variantDraft.wholesalePrice) : undefined
+      const variant = await createProductVariant(store.id, {
+        productId: variantProduct.id,
+        size: variantDraft.size,
+        color: variantDraft.color,
+        model: variantDraft.model,
+        sku: variantDraft.sku,
+        barcode: variantDraft.barcode,
+        retailPrice,
+        wholesalePrice,
+      })
+      setProductVariants((current) => [...current, variant])
+      setVariantDraft({ size: '', color: '', model: '', sku: '', barcode: '', retailPrice: '', wholesalePrice: '' })
+      setNotice('تم إنشاء الخيار. سجّل كميته وتكلفته عبر فاتورة شراء.')
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'تعذر إنشاء الخيار')
+    } finally {
+      setVariantBusy(false)
     }
   }
 
@@ -402,6 +447,7 @@ export function ProductsScreen({ store }: Props) {
                   </div>
                   <div className="flex gap-2">
                     <button type="button" className="min-h-11 rounded-xl border px-3" onClick={() => openEdit(product)}>تعديل</button>
+                    <button type="button" className="min-h-11 rounded-xl border border-teal-200 px-3 font-bold text-teal-800" onClick={() => void openVariants(product)}>المقاسات والخيارات</button>
                     {!product.archived && <button type="button" disabled={busy !== null} className="min-h-11 rounded-xl border border-red-300 px-3 text-red-700 disabled:opacity-50" onClick={() => void archive(product)}>أرشفة</button>}
                   </div>
                 </div>
@@ -410,6 +456,33 @@ export function ProductsScreen({ store }: Props) {
           </div>
         )}
       </section>
+
+      {variantProduct && (
+        <section className="mt-5 rounded-2xl border border-teal-200 bg-white p-5 shadow-lg dark:border-teal-900 dark:bg-[#0b2035]" aria-label="إدارة خيارات المنتج">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div><p className="text-xs font-bold text-teal-700">إدارة المتغيرات</p><h2 className="text-lg font-black text-[#16324F] dark:text-white">{variantProduct.name}</h2><p className="mt-1 text-xs text-slate-500">أضف المقاس أو اللون أو الموديل، ثم أدخل الكمية والتكلفة من فاتورة الشراء.</p></div>
+            <button type="button" className="min-h-10 rounded-lg border px-3 text-sm font-bold" onClick={() => setVariantProduct(null)}>إغلاق</button>
+          </div>
+          <div className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+            <input className="min-h-11 rounded-xl border px-3 dark:border-slate-700 dark:bg-[#0f2a47]" placeholder="المقاس مثل S أو 42" value={variantDraft.size} onChange={(e) => setVariantDraft({ ...variantDraft, size: e.target.value })} />
+            <input className="min-h-11 rounded-xl border px-3 dark:border-slate-700 dark:bg-[#0f2a47]" placeholder="اللون" value={variantDraft.color} onChange={(e) => setVariantDraft({ ...variantDraft, color: e.target.value })} />
+            <input className="min-h-11 rounded-xl border px-3 dark:border-slate-700 dark:bg-[#0f2a47]" placeholder="الموديل / السعة" value={variantDraft.model} onChange={(e) => setVariantDraft({ ...variantDraft, model: e.target.value })} />
+            <input className="min-h-11 rounded-xl border px-3 dark:border-slate-700 dark:bg-[#0f2a47]" placeholder="رمز داخلي (اختياري)" value={variantDraft.sku} onChange={(e) => setVariantDraft({ ...variantDraft, sku: e.target.value })} />
+            <input className="min-h-11 rounded-xl border px-3 dark:border-slate-700 dark:bg-[#0f2a47]" placeholder="باركود الخيار (اختياري)" value={variantDraft.barcode} onChange={(e) => setVariantDraft({ ...variantDraft, barcode: e.target.value })} />
+            <input inputMode="numeric" className="min-h-11 rounded-xl border px-3 dark:border-slate-700 dark:bg-[#0f2a47]" placeholder="سعر التجزئة" value={variantDraft.retailPrice} onChange={(e) => setVariantDraft({ ...variantDraft, retailPrice: e.target.value })} />
+            <input inputMode="numeric" className="min-h-11 rounded-xl border px-3 dark:border-slate-700 dark:bg-[#0f2a47]" placeholder="سعر الجملة" value={variantDraft.wholesalePrice} onChange={(e) => setVariantDraft({ ...variantDraft, wholesalePrice: e.target.value })} />
+          </div>
+          <button type="button" disabled={variantBusy} onClick={() => void saveVariant()} className="mt-3 min-h-11 rounded-xl bg-[#0B6B65] px-5 font-bold text-white disabled:opacity-50">{variantBusy ? 'جارٍ الحفظ...' : 'إضافة الخيار'}</button>
+          <div className="mt-4 space-y-2">
+            {productVariants.length === 0 ? <p className="rounded-xl bg-slate-50 p-3 text-sm text-slate-500">لم تُضف خيارات لهذا المنتج بعد.</p> : productVariants.map((variant) => (
+              <div key={variant.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 p-3 dark:border-slate-700">
+                <div><p className="font-bold">{[variant.size, variant.color, variant.model].filter(Boolean).join(' / ')}</p><p className="text-xs text-slate-500">{variant.sku || variant.barcode || 'بدون رمز'}</p></div>
+                <div className="text-sm font-bold tabular-nums">المخزون: {variant.quantity} · {formatMoney(variant.retailPrice)}</div>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
 
       <section className="mt-6 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_8px_24px_rgba(16,36,58,0.035)] sm:p-6 dark:border-slate-700 dark:bg-[#0b2035]">
         <div className="flex items-start gap-3"><span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-slate-100 text-lg text-[#16324F] dark:bg-white/[0.06] dark:text-slate-200" aria-hidden="true">⇧</span><div><h2 className="font-extrabold text-[#16324F] dark:text-slate-100">استيراد المنتجات من ملف CSV</h2><p className="mt-1 text-xs leading-5 text-slate-500 dark:text-slate-400">أضف مجموعة أصناف دفعة واحدة بعد مراجعة البيانات قبل الحفظ.</p></div></div>
