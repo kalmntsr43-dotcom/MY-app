@@ -1046,7 +1046,7 @@ export async function createSaleReturn(input: SaleReturnInput): Promise<SaleRetu
     const cashMovements = await db.cashMovements.where('referenceId').equals(saleReturn.id).toArray()
     const cashAccount = await db.cashAccounts.where('storeId').equals(input.storeId).first()
     const stockMovements = await db.stockMovements.where('referenceId').equals(saleReturn.id).toArray()
-    await enqueueSyncEvent({ storeId: input.storeId, eventType: 'sale_return.created', idempotencyKey: input.idempotencyKey, payload: { schemaVersion: 1, saleReturn, sale, products: affectedProducts.filter(Boolean), debts: relatedDebts, cashMovements, cashAccount, stockMovements, audit } })
+    await enqueueSyncEvent({ storeId: input.storeId, eventType: 'sale_return.created', idempotencyKey: input.idempotencyKey, payload: { schemaVersion: 1, saleReturn, sale, products: affectedProducts.filter(Boolean), debts: relatedDebts, cashMovements, cashAccount, stockMovements, allowNegativeCash: input.allowNegativeCash ?? false, audit } })
     return saleReturn
   })
 }
