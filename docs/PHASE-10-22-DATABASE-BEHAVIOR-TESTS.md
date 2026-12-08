@@ -138,11 +138,11 @@ On commit `4a457802d6a947e222d9f87d9c685c81ce16940e`, CI passed **seven database
 
 ## Latest verified suite — 2026-12-08
 
-On commit `90cbd22c4161344497409e2e5b672e97eca3db91`, CI passed:
+On commit `1febb3813096a218be7542e18819f8934cf9090e`, CI passed:
 
-- All migrations applied from an empty local Supabase database.
+- All migrations, including migration 020, applied from an empty local Supabase database.
 - Application tests and production build passed.
-- Eleven SQL test files passed with **268 assertions**.
+- Twelve SQL test files passed with **293 assertions**.
 - Local Supabase stopped successfully.
 
 Additional wrapper coverage now includes:
