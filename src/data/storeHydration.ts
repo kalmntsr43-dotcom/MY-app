@@ -184,7 +184,23 @@ export async function hydrateEmptyStoreFromSnapshot(snapshot: StoreSnapshot): Pr
     lines: mapReturnLines(get('purchaseReturnLine').filter((line) => line.purchaseReturnId === row.id), 'purchase'),
   }) as unknown as PurchaseReturn)
   const dayCloses = get('dayClose').map((row) => base(row, snapshot.storeId) as unknown as DayClose)
-  const suspendedCarts = get('suspendedCart').map((row) => base(row, snapshot.storeId) as unknown as SuspendedCart)
+  const remoteProductIdByLocal = new Map(
+    get('syncEntityMapping')
+      .filter((row) => row.entityType === 'product')
+      .map((row) => [String(row.localEntityId), String(row.remoteEntityId)]),
+  )
+  const suspendedCarts = get('suspendedCart').map((row) => {
+    const cart = base(row, snapshot.storeId)
+    const lines = Array.isArray(cart.lines) ? cart.lines.map((rawLine) => {
+      const line = record(rawLine, 'سطر السلة المعلقة')
+      const localProductId = text(line.productId, 'منتج السلة المعلقة')
+      return {
+        ...line,
+        productId: remoteProductIdByLocal.get(localProductId) ?? localProductId,
+      }
+    }) : []
+    return { ...cart, lines } as unknown as SuspendedCart
+  })
 
   const store: Store = {
     id: snapshot.storeId,
