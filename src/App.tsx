@@ -33,6 +33,7 @@ export default function App() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [activationCode, setActivationCode] = useState("");
   const [activationBusy, setActivationBusy] = useState(false);
+  const [showActivation, setShowActivation] = useState(false);
   const [activationError, setActivationError] = useState("");
 
   useEffect(() => {
@@ -211,6 +212,28 @@ export default function App() {
           الاشتراك فعّال حتى {new Date(access.subscriptionUntil).toLocaleDateString("ar-YE")}
         </div>
       )}
+      <div dir="rtl" className="border-b border-slate-200 bg-white px-4 py-2 text-center">
+        <button type="button" onClick={() => { setShowActivation((value) => !value); setActivationError(""); }} className="text-sm font-bold text-[#0f2a47] underline underline-offset-4">
+          {showActivation ? "إخفاء حقل كود التفعيل" : "لدي كود تفعيل أو أريد تمديد الاشتراك"}
+        </button>
+        {showActivation && (
+          <form onSubmit={(event) => { event.preventDefault(); activateSubscription(); }} className="mx-auto mt-3 flex w-full max-w-xl flex-col gap-2 sm:flex-row">
+            <input
+              value={activationCode}
+              onChange={(event) => { setActivationCode(event.target.value); setActivationError(""); }}
+              dir="ltr"
+              autoComplete="off"
+              className="min-h-11 min-w-0 flex-1 rounded-xl border border-slate-300 px-3 text-left font-mono"
+              placeholder="أدخل كود التفعيل"
+              aria-label="كود التفعيل"
+            />
+            <button type="submit" disabled={activationBusy || !activationCode.trim()} className="min-h-11 rounded-xl bg-[#e8590c] px-5 text-sm font-bold text-white disabled:opacity-50">
+              {activationBusy ? "جارٍ تفعيل الاشتراك..." : "تفعيل / تمديد"}
+            </button>
+          </form>
+        )}
+        {showActivation && activationError && <p role="alert" className="mx-auto mt-2 max-w-xl rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">{activationError}</p>}
+      </div>
       <Suspense fallback={<LoadingScreen />}><ShopWorkspace /></Suspense>
     </>
   );
