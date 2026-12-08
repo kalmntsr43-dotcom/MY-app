@@ -2,6 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createArabicPdf, sharePdfViaWhatsApp, type PdfDocumentInput } from './pdfShare'
 
 const originalDocument = globalThis.document
+const originalWindow = globalThis.window
+const originalNavigator = globalThis.navigator
 const input: PdfDocumentInput = {
   storeName: 'متجر النور',
   title: 'فاتورة بيع',
@@ -39,7 +41,10 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  vi.unstubAllGlobals()
   Object.defineProperty(globalThis, 'document', { configurable: true, value: originalDocument })
+  Object.defineProperty(globalThis, 'window', { configurable: true, value: originalWindow })
+  Object.defineProperty(globalThis, 'navigator', { configurable: true, value: originalNavigator })
 })
 
 describe('Arabic PDF generation', () => {
@@ -100,7 +105,6 @@ describe('WhatsApp PDF sharing fallback', () => {
     expect(remove).toHaveBeenCalledOnce()
     expect(open).toHaveBeenCalledWith(expect.stringContaining('https://wa.me/967777777777'), '_blank', 'noopener,noreferrer')
     expect(timeout).toHaveBeenCalledOnce()
-    vi.unstubAllGlobals()
   })
 
   it('reports when the browser blocks opening WhatsApp', async () => {
