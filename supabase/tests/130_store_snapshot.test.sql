@@ -61,8 +61,9 @@ select (public.begin_store_snapshot(
 )->>'snapshot_id')::uuid;
 
 select is(
-  (select total_rows::integer from public.store_sync_snapshots
-   where id=(select snapshot_id from snapshot_test_state)),
+  (public.read_store_snapshot(
+     (select snapshot_id from snapshot_test_state),0,10
+   )->>'total_rows')::integer,
   3,
   'snapshot contains only the store and its two business rows'
 );
