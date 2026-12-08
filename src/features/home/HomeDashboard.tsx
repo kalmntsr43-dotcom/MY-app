@@ -69,7 +69,7 @@ export function HomeDashboard({ store }: Props) {
   const cards = [
     { label: 'مبيعات اليوم', value: formatMoney(data.sales), hint: 'صافي المبيعات بعد المرتجعات', icon: ShoppingCart, accent: 'border-r-[#e8590c]' },
     { label: 'الربح التقديري اليوم', value: formatMoney(data.profit), hint: 'تقدير حسب التكاليف المسجلة', icon: TrendingUp, accent: 'border-r-emerald-600' },
-    { label: 'رصيد الصندوق الحالي', value: formatMoney(data.cash), hint: 'الرصيد المسجل في الصندوق', icon: Wallet, accent: 'border-r-[#12334d]' },
+    { label: 'رصيد الصندوق الحالي', value: formatMoney(data.cash), hint: 'الرصيد المسجل في الصندوق', icon: Wallet, accent: 'border-r-[#0f2a47]' },
     { label: 'ديون العملاء', value: formatMoney(data.customerDebt), hint: 'مبالغ لم تُحصّل بعد', icon: HandCoins, accent: 'border-r-amber-500' },
     { label: 'مستحقات الموردين', value: formatMoney(data.supplierDebt), hint: 'مبالغ متبقية للموردين', icon: CircleDollarSign, accent: 'border-r-slate-400' },
     { label: 'أصناف تحتاج متابعة', value: String(data.lowStock), hint: `من أصل ${data.productCount} صنف نشط`, icon: Package, accent: data.lowStock > 0 ? 'border-r-amber-500' : 'border-r-emerald-600' },
@@ -77,12 +77,12 @@ export function HomeDashboard({ store }: Props) {
 
   return (
     <div className="mx-auto w-full max-w-6xl px-3 py-5 sm:px-5 md:px-8 md:py-7">
-      <section className="relative overflow-hidden rounded-[28px] bg-[#12334d] p-5 text-white shadow-sm sm:p-7 lg:p-8">
+      <section className="relative overflow-hidden rounded-[28px] bg-[#0f2a47] p-5 text-white shadow-sm sm:p-7 lg:p-8">
         <div className="pointer-events-none absolute -left-12 -top-16 h-56 w-56 rounded-full border-[28px] border-white/5" />
         <div className="relative flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
           <div className="min-w-0">
             <p className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1.5 text-xs font-bold text-slate-100">
-              <span className="h-2 w-2 rounded-full bg-emerald-400" /> مساحة عمل المحل
+              <span className="h-2 w-2 rounded-full bg-slate-300" /> إدارة المحل
             </p>
             <h1 className="mt-3 text-2xl font-black leading-tight sm:text-3xl">{store.name}</h1>
             <p className="mt-2 max-w-xl text-sm leading-7 text-slate-200">أهلاً بك. من هنا تتابع محلك وتصل بسرعة إلى أهم أعمالك اليومية.</p>
@@ -98,7 +98,7 @@ export function HomeDashboard({ store }: Props) {
           <h2 id="first-steps-title" className="font-extrabold text-amber-950">لنبدأ بتجهيز محلك</h2>
           <p className="mt-1 text-sm leading-6 text-amber-900">اتبع هذه الخطوات بالترتيب حتى تصبح بيانات البيع والمخزون والتقارير صحيحة.</p>
           <ol className="mt-4 grid gap-2 sm:grid-cols-3">
-            <li className="rounded-xl bg-white/80 p-3"><strong className="block text-sm text-slate-900">١. أضف الأصناف</strong><span className="mt-1 block text-xs leading-5 text-slate-600">أدخل أسماء المنتجات وأسعارها وكمياتها.</span><NavLink to="/products" className="mt-3 inline-flex min-h-9 items-center rounded-lg bg-[#12334d] px-3 text-xs font-bold text-white">إضافة الأصناف</NavLink></li>
+            <li className="rounded-xl bg-white/80 p-3"><strong className="block text-sm text-slate-900">١. أضف الأصناف</strong><span className="mt-1 block text-xs leading-5 text-slate-600">أدخل أسماء المنتجات وأسعارها وكمياتها.</span><NavLink to="/products" className="mt-3 inline-flex min-h-9 items-center rounded-lg bg-[#0f2a47] px-3 text-xs font-bold text-white">إضافة الأصناف</NavLink></li>
             <li className="rounded-xl bg-white/80 p-3"><strong className="block text-sm text-slate-900">٢. سجّل المشتريات</strong><span className="mt-1 block text-xs leading-5 text-slate-600">أدخل فواتير التوريد لتحديث المخزون والتكلفة.</span><NavLink to="/purchases" className="mt-3 inline-flex min-h-9 items-center rounded-lg border px-3 text-xs font-bold text-slate-700">تسجيل شراء</NavLink></li>
             <li className="rounded-xl bg-white/80 p-3"><strong className="block text-sm text-slate-900">٣. ابدأ البيع</strong><span className="mt-1 block text-xs leading-5 text-slate-600">بعد تجهيز الأصناف، ابدأ تسجيل مبيعاتك.</span><NavLink to="/pos" className="mt-3 inline-flex min-h-9 items-center rounded-lg border px-3 text-xs font-bold text-slate-700">فتح البيع</NavLink></li>
           </ol>
@@ -110,7 +110,7 @@ export function HomeDashboard({ store }: Props) {
             <h2 id="today-summary-title" className="text-lg font-black text-[#0f2238]">نظرة سريعة على المحل</h2>
             <p className="mt-1 text-xs leading-5 text-slate-500">ملخص اليوم والأرصدة الحالية من عملياتك المسجلة</p>
           </div>
-          <NavLink to="/reports" className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-xs font-bold text-slate-700 transition hover:border-[#12334d] hover:text-[#12334d]">
+          <NavLink to="/reports" className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-xs font-bold text-slate-700 transition hover:border-[#0f2a47] hover:text-[#0f2a47]">
             التقرير التفصيلي <ArrowLeft size={15} />
           </NavLink>
         </div>
@@ -126,7 +126,7 @@ export function HomeDashboard({ store }: Props) {
               <div className="min-w-0">
                 <p className="font-bold text-red-800">لم نتمكن من تحميل ملخص المحل</p>
                 <p className="mt-1 text-sm leading-6 text-slate-600">{error}</p>
-                <button type="button" onClick={() => setReloadKey((value) => value + 1)} className="mt-3 min-h-10 rounded-xl bg-[#12334d] px-4 text-sm font-bold text-white">إعادة تحميل الملخص</button>
+                <button type="button" onClick={() => setReloadKey((value) => value + 1)} className="mt-3 min-h-10 rounded-xl bg-[#0f2a47] px-4 text-sm font-bold text-white">إعادة تحميل الملخص</button>
               </div>
             </div>
           </div>
@@ -138,7 +138,7 @@ export function HomeDashboard({ store }: Props) {
                 <article key={card.label} className={`min-w-0 rounded-2xl border border-slate-200 border-r-4 ${card.accent} bg-white p-4 shadow-[0_2px_10px_rgba(15,34,56,0.03)] sm:p-5`}>
                   <div className="flex items-center justify-between gap-3">
                     <p className="text-xs font-bold text-slate-500">{card.label}</p>
-                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-slate-50 text-[#12334d]"><Icon size={18} /></span>
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-slate-50 text-[#0f2a47]"><Icon size={18} /></span>
                   </div>
                   <p className="mt-3 break-words text-xl font-black tabular-nums text-[#0f2238] sm:text-2xl">{card.value}</p>
                   <p className="mt-1 text-[11px] leading-5 text-slate-500">{card.hint}</p>
@@ -161,15 +161,15 @@ export function HomeDashboard({ store }: Props) {
               </NavLink>
             )}
             {data.customerDebt > 0 && (
-              <NavLink to="/debts" className="flex min-h-16 items-center gap-3 rounded-2xl border border-slate-200 bg-white p-3 transition hover:border-[#12334d]">
-                <HandCoins className="shrink-0 text-[#12334d]" size={20} />
+              <NavLink to="/debts" className="flex min-h-16 items-center gap-3 rounded-2xl border border-slate-200 bg-white p-3 transition hover:border-[#0f2a47]">
+                <HandCoins className="shrink-0 text-[#0f2a47]" size={20} />
                 <span className="min-w-0"><strong className="block text-sm text-slate-900">ديون عملاء تحتاج متابعة</strong><span className="text-xs text-slate-500">{formatMoney(data.customerDebt)} مستحقات العملاء</span></span>
                 <ArrowLeft className="mr-auto shrink-0 text-slate-400" size={16} />
               </NavLink>
             )}
             {data.supplierDebt > 0 && (
-              <NavLink to="/debts" className="flex min-h-16 items-center gap-3 rounded-2xl border border-slate-200 bg-white p-3 transition hover:border-[#12334d]">
-                <CircleDollarSign className="shrink-0 text-[#12334d]" size={20} />
+              <NavLink to="/debts" className="flex min-h-16 items-center gap-3 rounded-2xl border border-slate-200 bg-white p-3 transition hover:border-[#0f2a47]">
+                <CircleDollarSign className="shrink-0 text-[#0f2a47]" size={20} />
                 <span className="min-w-0"><strong className="block text-sm text-slate-900">مستحقات الموردين</strong><span className="text-xs text-slate-500">{formatMoney(data.supplierDebt)} متبقية للموردين</span></span>
                 <ArrowLeft className="mr-auto shrink-0 text-slate-400" size={16} />
               </NavLink>
@@ -187,10 +187,10 @@ export function HomeDashboard({ store }: Props) {
           {shortcuts.map((item) => {
             const Icon = item.icon
             return (
-              <NavLink key={item.to} to={item.to} className="group flex min-h-24 items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-[0_2px_10px_rgba(15,34,56,0.03)] transition hover:-translate-y-0.5 hover:border-[#12334d]/30 hover:shadow-md">
-                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#f3f6f9] text-[#12334d] transition group-hover:bg-[#12334d] group-hover:text-white"><Icon size={20} /></span>
+              <NavLink key={item.to} to={item.to} className="group flex min-h-24 items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-[0_2px_10px_rgba(15,34,56,0.03)] transition hover:-translate-y-0.5 hover:border-[#0f2a47]/30 hover:shadow-md">
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#f3f6f9] text-[#0f2a47] transition group-hover:bg-[#0f2a47] group-hover:text-white"><Icon size={20} /></span>
                 <span className="min-w-0"><strong className="block text-sm text-slate-900">{item.title}</strong><span className="mt-1 block text-xs leading-5 text-slate-500">{item.detail}</span></span>
-                <ArrowLeft className="mr-auto shrink-0 text-slate-300 transition group-hover:text-[#12334d]" size={17} />
+                <ArrowLeft className="mr-auto shrink-0 text-slate-300 transition group-hover:text-[#0f2a47]" size={17} />
               </NavLink>
             )
           })}

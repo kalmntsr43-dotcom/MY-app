@@ -103,11 +103,11 @@ export function InventoryScreen({ store }: Props) {
 
   return (
     <main className="mx-auto w-full max-w-5xl px-4 py-6 md:px-8">
-      <h1 className="text-2xl font-bold text-emerald-950 dark:text-amber-100">المخزون والجرد</h1>
+      <h1 className="text-2xl font-bold text-[#0f2a47] dark:text-slate-100">المخزون والجرد</h1>
 
       {loading && <p className="mt-4 rounded-xl bg-slate-100 px-4 py-3 text-sm text-slate-600" role="status">جارٍ تحميل بيانات المخزون...</p>}
       <section className="mt-5 grid gap-3 sm:grid-cols-3">
-        <article className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-emerald-800 dark:bg-emerald-950">
+        <article className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-[#0b2035]">
           <p className="text-sm text-slate-500">عدد الأصناف النشطة</p>
           <p className="mt-1 text-2xl font-bold">{products.length.toLocaleString('en-US')}</p>
         </article>
@@ -115,7 +115,7 @@ export function InventoryScreen({ store }: Props) {
           <p className="text-sm text-amber-800">أصناف تحتاج إعادة طلب</p>
           <p className="mt-1 text-2xl font-bold text-amber-800">{lowStockCount.toLocaleString('en-US')}</p>
         </article>
-        <article className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-emerald-800 dark:bg-emerald-950">
+        <article className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-[#0b2035]">
           <p className="text-sm text-slate-500">قيمة المخزون بالتكلفة</p>
           <p className="mt-1 text-xl font-bold">{formatMoney(totalStockValue)}</p>
         </article>
@@ -125,12 +125,12 @@ export function InventoryScreen({ store }: Props) {
         <div className="mt-5 rounded-3xl border border-dashed border-slate-300 bg-white p-7 text-center">
           <p className="font-extrabold text-slate-900">المخزون فارغ حالياً</p>
           <p className="mt-2 text-sm leading-6 text-slate-500">ابدأ بإضافة الأصناف، ثم سجّل فاتورة الشراء لتظهر الكميات وقيمة المخزون هنا.</p>
-          <NavLink to="/products" className="mt-4 inline-flex min-h-11 items-center rounded-xl bg-emerald-900 px-5 font-bold text-white">إضافة صنف</NavLink>
+          <NavLink to="/products" className="mt-4 inline-flex min-h-11 items-center rounded-xl bg-[#0f2a47] px-5 font-bold text-white">إضافة صنف</NavLink>
         </div>
       )}
       <section className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {products.map((product) => (
-          <article key={product.id} className={`rounded-2xl border p-4 ${product.quantity <= product.reorderLevel ? 'border-amber-400 bg-amber-50' : 'border-slate-200 bg-white dark:border-emerald-800 dark:bg-emerald-950'}`}>
+          <article key={product.id} className={`rounded-2xl border p-4 ${product.quantity <= product.reorderLevel ? 'border-amber-400 bg-amber-50' : 'border-slate-200 bg-white dark:border-slate-700 dark:bg-[#0b2035]'}`}>
             <h2 className="font-bold">{product.name}</h2>
             <p className="mt-2 text-lg">{product.quantity.toLocaleString('en-US')} {unitLabel(product.unit)}</p>
             {product.quantity <= product.reorderLevel && <p className="mt-1 text-sm font-bold text-amber-700">تنبيه نقص المخزون</p>}
@@ -138,7 +138,7 @@ export function InventoryScreen({ store }: Props) {
         ))}
       </section>
 
-      <section className="mt-6 rounded-3xl border border-amber-200/70 bg-white p-5 dark:border-emerald-800 dark:bg-emerald-950">
+      <section className="mt-6 rounded-3xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-[#0b2035]">
         <h2 className="font-bold">اختيار صنف للجرد أو التلف</h2>
         <select className="mt-3 min-h-12 w-full rounded-xl border px-3" value={productId} onChange={(event) => {
           const value = event.target.value
@@ -153,7 +153,7 @@ export function InventoryScreen({ store }: Props) {
           <div className="rounded-2xl border p-4">
             <h3 className="font-bold">الجرد</h3>
             <input inputMode="numeric" className="mt-3 min-h-12 w-full rounded-xl border px-3" placeholder="الكمية الفعلية" value={actualQuantity} onChange={(event) => setActualQuantity(event.target.value)} />
-            <button type="button" disabled={savingAction !== null || loading} className="mt-3 min-h-11 rounded-xl border border-emerald-300 px-4 disabled:cursor-not-allowed disabled:opacity-50" onClick={count}>{savingAction === 'count' ? 'جارٍ حفظ الجرد...' : 'حفظ الجرد'}</button>
+            <button type="button" disabled={savingAction !== null || loading} className="mt-3 min-h-11 rounded-xl border border-[#e8590c] px-4 disabled:cursor-not-allowed disabled:opacity-50" onClick={count}>{savingAction === 'count' ? 'جارٍ حفظ الجرد...' : 'حفظ الجرد'}</button>
           </div>
           <div className="rounded-2xl border p-4">
             <h3 className="font-bold">تسجيل تالف</h3>

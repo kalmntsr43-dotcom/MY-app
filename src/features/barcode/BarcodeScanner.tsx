@@ -136,7 +136,7 @@ export function BarcodeScanner({ onResult, onError, label = 'مسح بالكام
   return (
     <div className="space-y-2">
       <div className="flex flex-col gap-2 sm:flex-row">
-        <button type="button" aria-pressed={open} className="min-h-12 flex-1 rounded-xl border border-emerald-300 px-3 font-bold" onClick={() => {
+        <button type="button" aria-pressed={open} className="min-h-12 flex-1 rounded-xl border border-[#e8590c] px-3 font-bold" onClick={() => {
           setMessage('')
           setOpen((value) => !value)
         }}>
@@ -156,16 +156,16 @@ export function BarcodeScanner({ onResult, onError, label = 'مسح بالكام
               }
             }}
           />
-          <button type="button" className="min-h-12 rounded-xl bg-emerald-800 px-4 font-bold text-white" onClick={submitManual}>إضافة</button>
+          <button type="button" className="min-h-12 rounded-xl bg-[#0f2a47] px-4 font-bold text-white" onClick={submitManual}>إضافة</button>
         </div>
       </div>
       {open && (
-        <div className="overflow-hidden rounded-2xl border border-emerald-200 bg-black">
+        <div className="overflow-hidden rounded-2xl border border-slate-300 bg-black">
           <video ref={videoRef} aria-label="معاينة الكاميرا لمسح الباركود" className="h-64 w-full object-cover" muted playsInline />
           <p className="bg-slate-950/90 px-3 py-2 text-center text-xs text-white">المسح مستمر — لا تغلق الكاميرا بين المنتجات</p>
         </div>
       )}
-      {message && <p className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700" role="status">{message}</p>}
+      {message && <p className="rounded-xl bg-slate-100 px-3 py-2 text-sm text-slate-700" role="status">{message}</p>}
     </div>
   )
 }

@@ -1,8 +1,12 @@
 import { useEffect, useMemo, useState } from 'react'
 import { db } from '../../data/db'
+import { createCustomer } from '../../domain/contacts'
 import { createPayment } from '../../domain/operations'
 import { formatMoney, parseIntegerAmount } from '../../domain/money'
 import type { Customer, Debt, Store, Supplier } from '../../domain/types'
+import { normalizeYemenPhone } from '../../domain/phone'
+import { buildDebtReminderMessage, getDebtReminderTemplate } from '../../domain/debtReminderTemplate'
+import { createArabicPdf, sharePdfViaWhatsApp } from '../../domain/pdfShare'
 
 function escapeHtml(value: string): string {
   const replacements: Record<string, string> = {
@@ -56,16 +60,11 @@ export function DebtScreen({ store }: Props) {
     setSavingAction('customer')
     try {
       if (!customerName.trim()) throw new Error('يرجى إدخال اسم العميل')
-      const timestamp = new Date().toISOString()
-      await db.customers.put({
-        id: crypto.randomUUID(),
+      await createCustomer({
         storeId: store.id,
-        createdAt: timestamp,
-        updatedAt: timestamp,
-        name: customerName.trim(),
-        phone: customerPhone.trim() || undefined,
+        name: customerName,
+        phone: customerPhone,
         creditLimit: parseIntegerAmount(creditLimit || '0'),
-        balance: 0,
       })
       setCustomerName('')
       setCustomerPhone('')
@@ -126,19 +125,77 @@ export function DebtScreen({ store }: Props) {
     win.document.close()
   }
 
-  function openWhatsApp() {
+  async function shareStatementPdfWhatsApp() {
     if (partyType !== 'customer' || !selectedParty || !('phone' in selectedParty) || !selectedParty.phone) {
-      setError('لا يوجد رقم هاتف مسجل للعميل')
+      setError('إرسال كشف الحساب PDF عبر واتساب متاح للعميل الذي لديه رقم هاتف.')
       return
     }
-    const phone = selectedParty.phone.replace(/[^\d]/g, '')
-    const message = encodeURIComponent(`السلام عليكم ${selectedParty.name}، رصيدك الحالي لدى ${store.name}: ${formatMoney(selectedParty.balance)}.`)
-    window.open(`https://wa.me/${phone.startsWith('0') ? `967${phone.slice(1)}` : phone}?text=${message}`, '_blank', 'noopener,noreferrer')
+    const phone = normalizeYemenPhone(selectedParty.phone)
+    if (!phone) {
+      setError('رقم هاتف العميل غير صالح. راجعه في بيانات العميل.')
+      return
+    }
+    const rows = selectedDebts.map((debt) => ({
+      label: debt.dateKey,
+      detail: debt.settled ? 'مسدد' : 'مفتوح',
+      amount: formatMoney(debt.remainingAmount),
+    }))
+    const file = createArabicPdf({
+      storeName: store.name,
+      title: `كشف حساب ${selectedParty.name}`,
+      reference: selectedParty.id.slice(0, 8),
+      date: new Date().toLocaleDateString('ar-YE'),
+      rows,
+      totals: [{ label: 'الرصيد الحالي المستحق', value: formatMoney(selectedParty.balance), emphasis: true }],
+    }, `كشف-حساب-${selectedParty.name.replace(/[^\p{L}\p{N}-]/gu, '-')}.pdf`)
+    const message = `السلام عليكم ${selectedParty.name}، نرسل لكم كشف حسابكم من ${store.name}. الرصيد الحالي: ${formatMoney(selectedParty.balance)}.`
+    try {
+      const result = await sharePdfViaWhatsApp(file, phone, message)
+      setError(result === 'downloaded' ? 'تم تنزيل كشف الحساب وفتح محادثة واتساب. أرفق ملف PDF الذي تم تنزيله لإكمال الإرسال.' : result === 'downloaded-popup-blocked' ? 'تم تنزيل كشف الحساب، لكن المتصفح منع فتح واتساب. افتح محادثة العميل وأرفق ملف PDF يدوياً.' : '')
+    } catch (caught) {
+      if (caught instanceof Error && caught.name === 'AbortError') return
+      setError(caught instanceof Error ? caught.message : 'تعذر تجهيز كشف الحساب PDF')
+    }
+  }
+
+  function getReminderDetails() {
+    if (partyType !== 'customer' || !selectedParty || !('phone' in selectedParty) || !selectedParty.phone) {
+      setError('أضف رقم هاتف العميل أولاً.')
+      return null
+    }
+    if (selectedParty.balance <= 0) {
+      setError('لا يوجد رصيد مستحق على هذا العميل حالياً.')
+      return null
+    }
+    const phone = normalizeYemenPhone(selectedParty.phone)
+    if (!phone) {
+      setError('رقم الهاتف غير مكتمل أو غير صالح. راجعه في بيانات العميل.')
+      return null
+    }
+    const message = buildDebtReminderMessage(getDebtReminderTemplate(store.id), {
+      customerName: selectedParty.name,
+      storeName: store.name,
+      balance: formatMoney(selectedParty.balance),
+    })
+    setError('')
+    return { phone, message }
+  }
+
+  function openWhatsApp() {
+    const details = getReminderDetails()
+    if (!details) return
+    window.open(`https://wa.me/${details.phone}?text=${encodeURIComponent(details.message)}`, '_blank', 'noopener,noreferrer')
+  }
+
+  function openSms() {
+    const details = getReminderDetails()
+    if (!details) return
+    window.location.href = `sms:${details.phone}?body=${encodeURIComponent(details.message)}`
   }
 
   return (
     <main className="mx-auto w-full max-w-5xl px-4 py-6 md:px-8">
-      <h1 className="text-2xl font-bold text-emerald-950 dark:text-amber-100">العملاء والديون</h1>
+      <h1 className="text-2xl font-bold text-[#0f2a47] dark:text-slate-100">العملاء والديون</h1>
 
       {customers.length === 0 && (
         <div className="mt-5 rounded-2xl border border-dashed border-slate-300 bg-white p-5">
@@ -148,7 +205,7 @@ export function DebtScreen({ store }: Props) {
       )}
       <section className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {customers.map((customer) => (
-          <article key={customer.id} className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-emerald-800 dark:bg-emerald-950">
+          <article key={customer.id} className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-[#0b2035]">
             <h2 className="font-bold">{customer.name}</h2>
             <p className="mt-1 text-sm text-slate-500">{customer.phone || 'بدون هاتف'}</p>
             <p className="mt-3 text-lg font-bold">الرصيد: {formatMoney(customer.balance)}</p>
@@ -157,17 +214,17 @@ export function DebtScreen({ store }: Props) {
         ))}
       </section>
 
-      <section className="mt-5 rounded-3xl border border-amber-200/70 bg-white p-5 dark:border-emerald-800 dark:bg-emerald-950">
+      <section className="mt-5 rounded-3xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-[#0b2035]">
         <h2 className="font-bold">إضافة عميل</h2>
         <div className="mt-3 grid gap-3 sm:grid-cols-4">
           <input className="min-h-12 rounded-xl border px-3" placeholder="اسم العميل" value={customerName} onChange={(event) => setCustomerName(event.target.value)} />
           <input className="min-h-12 rounded-xl border px-3" placeholder="رقم الهاتف" value={customerPhone} onChange={(event) => setCustomerPhone(event.target.value)} />
           <input inputMode="numeric" className="min-h-12 rounded-xl border px-3" placeholder="حد الدين (0 بلا حد)" value={creditLimit} onChange={(event) => setCreditLimit(event.target.value)} />
-          <button type="button" disabled={savingAction !== null} className="min-h-12 rounded-xl border border-emerald-300 disabled:cursor-not-allowed disabled:opacity-50" onClick={addCustomer}>{savingAction === 'customer' ? 'جارٍ إضافة العميل...' : 'إضافة عميل'}</button>
+          <button type="button" disabled={savingAction !== null} className="min-h-12 rounded-xl border border-[#e8590c] disabled:cursor-not-allowed disabled:opacity-50" onClick={addCustomer}>{savingAction === 'customer' ? 'جارٍ إضافة العميل...' : 'إضافة عميل'}</button>
         </div>
       </section>
 
-      <section className="mt-5 rounded-3xl border border-amber-200/70 bg-white p-5 dark:border-emerald-800 dark:bg-emerald-950">
+      <section className="mt-5 rounded-3xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-[#0b2035]">
         <h2 className="font-bold">تسديد دين</h2>
         <div className="mt-3 grid gap-3 sm:grid-cols-5">
           <select className="min-h-12 rounded-xl border px-3" value={partyType} onChange={(event) => { setPartyType(event.target.value as 'customer' | 'supplier'); setPartyId('') }}>
@@ -185,14 +242,18 @@ export function DebtScreen({ store }: Props) {
             <option>جوالي</option>
             <option>تحويل بنكي</option>
           </select>
-          <button type="button" disabled={savingAction !== null} className="min-h-12 rounded-xl bg-emerald-900 font-bold text-white disabled:cursor-not-allowed disabled:opacity-50" onClick={pay}>{savingAction === 'payment' ? 'جارٍ تسجيل التسديد...' : 'تسديد'}</button>
+          <button type="button" disabled={savingAction !== null} className="min-h-12 rounded-xl bg-[#0f2a47] font-bold text-white disabled:cursor-not-allowed disabled:opacity-50" onClick={pay}>{savingAction === 'payment' ? 'جارٍ تسجيل التسديد...' : 'تسديد'}</button>
         </div>
 
         {selectedParty && (
           <div className="mt-5 flex flex-wrap gap-2">
             <button type="button" className="min-h-11 rounded-xl border px-4" onClick={printStatement}>طباعة كشف الحساب</button>
-            {partyType === 'customer' && 'phone' in selectedParty && (
-              <button type="button" className="min-h-11 rounded-xl border border-green-400 px-4 text-green-800" onClick={openWhatsApp}>فتح تذكير واتساب</button>
+            {partyType === 'customer' && <button type="button" className="min-h-11 rounded-xl border border-green-400 px-4 text-green-800" onClick={() => void shareStatementPdfWhatsApp()}>إرسال كشف PDF عبر واتساب</button>}
+            {partyType === 'customer' && (
+              <>
+                <button type="button" className="min-h-11 rounded-xl border border-green-400 px-4 text-green-800" onClick={openWhatsApp}>تجهيز رسالة واتساب</button>
+                <button type="button" className="min-h-11 rounded-xl border border-slate-300 px-4 text-slate-700" onClick={openSms}>تجهيز رسالة SMS</button>
+              </>
             )}
           </div>
         )}

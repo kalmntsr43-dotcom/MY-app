@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { db } from '../../data/db'
+import { createSupplier } from '../../domain/contacts'
 import { createPurchase } from '../../domain/operations'
 import { formatMoney, parseIntegerAmount } from '../../domain/money'
 import type { Product, Purchase, SaleQuantityUnit, Store, Supplier } from '../../domain/types'
@@ -155,17 +156,11 @@ export function PurchasesScreen({ store }: Props) {
     }
     try {
       setSavingSupplier(true)
-      const timestamp = new Date().toISOString()
-      const supplier: Supplier = {
-        id: crypto.randomUUID(),
+      const supplier = await createSupplier({
         storeId: store.id,
-        createdAt: timestamp,
-        updatedAt: timestamp,
-        name: supplierName.trim(),
-        phone: supplierPhone.trim() || undefined,
-        balance: 0,
-      }
-      await db.suppliers.put(supplier)
+        name: supplierName,
+        phone: supplierPhone,
+      })
       setSupplierId(supplier.id)
       setSupplierName('')
       setSupplierPhone('')
@@ -233,12 +228,12 @@ export function PurchasesScreen({ store }: Props) {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <p className="text-xs font-bold text-emerald-700">المخزون يبدأ من فاتورة شراء صحيحة</p>
-          <h1 className="mt-1 text-2xl font-black text-slate-900 dark:text-amber-100">المشتريات والموردون</h1>
+          <h1 className="mt-1 text-2xl font-black text-slate-900 dark:text-slate-100">المشتريات والموردون</h1>
           <p className="mt-1 text-sm text-slate-500">سجّل الأصناف والتكلفة والمدفوع، وسيُحدّث التطبيق المخزون وحساب المورد والصندوق معاً.</p>
         </div>
-        <div className="rounded-2xl border border-emerald-100 bg-emerald-50 px-4 py-3 text-left">
+        <div className="rounded-2xl border border-slate-200 bg-emerald-50 px-4 py-3 text-left">
           <p className="text-xs text-emerald-800">إجمالي الفاتورة الحالية</p>
-          <p className="mt-1 text-xl font-black tabular-nums text-emerald-950">{formatMoney(draftTotal)}</p>
+          <p className="mt-1 text-xl font-black tabular-nums text-[#0f2a47]">{formatMoney(draftTotal)}</p>
         </div>
       </div>
 
@@ -369,7 +364,7 @@ export function PurchasesScreen({ store }: Props) {
               <input className="min-h-11 rounded-lg border border-slate-200 px-3" placeholder="اسم المورد" value={supplierName} onChange={(event) => setSupplierName(event.target.value)} />
               <input className="min-h-11 rounded-lg border border-slate-200 px-3" placeholder="رقم الهاتف (اختياري)" value={supplierPhone} onChange={(event) => setSupplierPhone(event.target.value)} />
             </div>
-            <button type="button" disabled={savingSupplier || saving} className="mt-2 min-h-10 rounded-lg border border-emerald-300 px-4 text-sm font-bold text-emerald-800 disabled:opacity-50" onClick={() => void addSupplier()}>{savingSupplier ? 'جارٍ حفظ المورد...' : 'حفظ المورد'}</button>
+            <button type="button" disabled={savingSupplier || saving} className="mt-2 min-h-10 rounded-lg border border-[#e8590c] px-4 text-sm font-bold text-emerald-800 disabled:opacity-50" onClick={() => void addSupplier()}>{savingSupplier ? 'جارٍ حفظ المورد...' : 'حفظ المورد'}</button>
           </details>
         </div>
 
@@ -389,7 +384,7 @@ export function PurchasesScreen({ store }: Props) {
             </div>
           </div>
           {impliedCredit > 0 && !supplierId && <p className="mt-2 text-xs font-bold text-red-700">اختر المورد لتسجيل الدين عليه.</p>}
-          <button type="button" disabled={saving || draftLines.length === 0} onClick={() => void savePurchase()} className="mt-4 min-h-12 w-full rounded-xl bg-emerald-800 px-5 font-extrabold text-white disabled:cursor-not-allowed disabled:opacity-40">{saving ? 'جارٍ حفظ الفاتورة...' : 'حفظ فاتورة الشراء وتحديث المخزون'}</button>
+          <button type="button" disabled={saving || draftLines.length === 0} onClick={() => void savePurchase()} className="mt-4 min-h-12 w-full rounded-xl bg-[#0f2a47] px-5 font-extrabold text-white disabled:cursor-not-allowed disabled:opacity-40">{saving ? 'جارٍ حفظ الفاتورة...' : 'حفظ فاتورة الشراء وتحديث المخزون'}</button>
         </div>
       </section>
 
@@ -399,7 +394,7 @@ export function PurchasesScreen({ store }: Props) {
           إضافة الصنف والباركود إلى المنتجات
         </button>
       )}
-      {success && <p className="mt-4 rounded-xl border border-emerald-100 bg-emerald-50 px-4 py-3 text-sm font-bold text-emerald-800" role="status">{success}</p>}
+      {success && <p className="mt-4 rounded-xl border border-slate-200 bg-emerald-50 px-4 py-3 text-sm font-bold text-emerald-800" role="status">{success}</p>}
 
       <section className="mt-7">
         <div className="mb-3 flex items-center justify-between gap-3">

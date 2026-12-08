@@ -1,4 +1,5 @@
 import { db } from '../data/db'
+import { enqueueSyncEvent } from '../data/syncOutbox'
 import { ensureCloudStore } from '../data/cloudStore'
 import { adenDateKey } from './ledger'
 import { arabicDigitsToEnglish, parseIntegerAmount } from './money'
@@ -78,6 +79,7 @@ export async function completeFirstRun(input: SetupInput): Promise<Store> {
       db.cashMovements,
       db.operations,
       db.stockMovements,
+      db.syncOutbox,
     ],
     async () => {
       const existing = await db.operations
@@ -154,6 +156,12 @@ export async function completeFirstRun(input: SetupInput): Promise<Store> {
           }
           await db.stockMovements.put(movement)
         }
+        await enqueueSyncEvent({
+          storeId,
+          eventType: 'product.created',
+          idempotencyKey: `setup:${input.idempotencyKey}:product:${product.id}`,
+          payload: { schemaVersion: 1, product, openingMovement: quantity > 0 ? await db.stockMovements.where('productId').equals(product.id).first() : undefined },
+        })
       }
 
       for (const item of input.customerDebts) {
@@ -186,6 +194,18 @@ export async function completeFirstRun(input: SetupInput): Promise<Store> {
           updatedAt: timestamp,
         }
         await db.debts.put(debt)
+        await enqueueSyncEvent({
+          storeId,
+          eventType: 'customer.created',
+          idempotencyKey: `setup:${input.idempotencyKey}:customer:${customer.id}`,
+          payload: { schemaVersion: 1, customer },
+        })
+        await enqueueSyncEvent({
+          storeId,
+          eventType: 'debt.opening_created',
+          idempotencyKey: `setup:${input.idempotencyKey}:customer-debt:${debt.id}`,
+          payload: { schemaVersion: 1, party: customer, debt },
+        })
       }
 
       for (const item of input.supplierDebts) {
@@ -217,6 +237,18 @@ export async function completeFirstRun(input: SetupInput): Promise<Store> {
           updatedAt: timestamp,
         }
         await db.debts.put(debt)
+        await enqueueSyncEvent({
+          storeId,
+          eventType: 'supplier.created',
+          idempotencyKey: `setup:${input.idempotencyKey}:supplier:${supplier.id}`,
+          payload: { schemaVersion: 1, supplier },
+        })
+        await enqueueSyncEvent({
+          storeId,
+          eventType: 'debt.opening_created',
+          idempotencyKey: `setup:${input.idempotencyKey}:supplier-debt:${debt.id}`,
+          payload: { schemaVersion: 1, party: supplier, debt },
+        })
       }
 
       const cash: CashAccount = {
@@ -230,8 +262,9 @@ export async function completeFirstRun(input: SetupInput): Promise<Store> {
       }
       await db.cashAccounts.put(cash)
 
+      let openingCashMovement: CashMovement | undefined
       if (openingCash > 0) {
-        const movement: CashMovement = {
+        openingCashMovement = {
           id: uuid(),
           storeId,
           dateKey,
@@ -243,8 +276,14 @@ export async function completeFirstRun(input: SetupInput): Promise<Store> {
           createdAt: timestamp,
           updatedAt: timestamp,
         }
-        await db.cashMovements.put(movement)
+        await db.cashMovements.put(openingCashMovement)
       }
+      await enqueueSyncEvent({
+        storeId,
+        eventType: 'cash.opening_created',
+        idempotencyKey: `setup:${input.idempotencyKey}:cash-opening`,
+        payload: { schemaVersion: 1, account: cash, movement: openingCashMovement },
+      })
 
       const operation: OperationLog = {
         id: uuid(),

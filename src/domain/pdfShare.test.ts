@@ -1,0 +1,126 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { createArabicPdf, sharePdfViaWhatsApp, type PdfDocumentInput } from './pdfShare'
+
+const originalDocument = globalThis.document
+const originalWindow = globalThis.window
+const originalNavigator = globalThis.navigator
+const input: PdfDocumentInput = {
+  storeName: 'متجر النور',
+  title: 'فاتورة بيع',
+  reference: 'INV-001',
+  date: '2026-12-08',
+  rows: [{ label: 'سكر', detail: '2 حبة', amount: '1,000 ر.ي' }],
+  totals: [{ label: 'الصافي', value: '1,000 ر.ي', emphasis: true }],
+}
+
+beforeEach(() => {
+  const context = {
+    fillStyle: '',
+    font: '',
+    textAlign: 'right',
+    direction: 'rtl',
+    fillRect: () => undefined,
+    fillText: () => undefined,
+    beginPath: () => undefined,
+    moveTo: () => undefined,
+    lineTo: () => undefined,
+    stroke: () => undefined,
+    strokeStyle: '',
+  } as unknown as CanvasRenderingContext2D
+  Object.defineProperty(globalThis, 'document', {
+    configurable: true,
+    value: {
+      createElement: () => ({
+        width: 0,
+        height: 0,
+        getContext: () => context,
+        toDataURL: () => 'data:image/jpeg;base64,/9j/2Q==',
+      }),
+    },
+  })
+})
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+  Object.defineProperty(globalThis, 'document', { configurable: true, value: originalDocument })
+  Object.defineProperty(globalThis, 'window', { configurable: true, value: originalWindow })
+  Object.defineProperty(globalThis, 'navigator', { configurable: true, value: originalNavigator })
+})
+
+describe('Arabic PDF generation', () => {
+  it('creates a validly typed PDF file with a PDF header and xref table', async () => {
+    const file = createArabicPdf(input, 'invoice.pdf')
+    expect(file.type).toBe('application/pdf')
+    expect(file.name).toBe('invoice.pdf')
+    const content = await file.text()
+    expect(content.startsWith('%PDF-1.4')).toBe(true)
+    expect(content).toContain('xref\n0 6\n')
+    expect(content).toContain('/Subtype /Image')
+    expect(content).toContain('%%EOF')
+  })
+
+  it('splits long statements into multiple PDF pages', async () => {
+    const rows = Array.from({ length: 16 }, (_, index) => ({
+      label: `صنف ${index + 1}`,
+      detail: '1 حبة',
+      amount: '100 ر.ي',
+    }))
+    const file = createArabicPdf({ ...input, rows }, 'statement.pdf')
+    const content = await file.text()
+    expect(content).toContain('/Count 2')
+    expect(content).toContain('xref\n0 9\n')
+  })
+})
+
+
+describe('WhatsApp PDF sharing fallback', () => {
+  it('downloads the PDF and opens the customer WhatsApp chat when file sharing is unavailable', async () => {
+    const click = vi.fn()
+    const remove = vi.fn()
+    const appendChild = vi.fn()
+    const open = vi.fn(() => ({}))
+    const revoke = vi.fn()
+    const timeout = vi.fn()
+    Object.defineProperty(globalThis, 'navigator', {
+      configurable: true,
+      value: {},
+    })
+    Object.defineProperty(globalThis, 'document', {
+      configurable: true,
+      value: {
+        createElement: () => ({ style: {}, click, remove, href: '', download: '' }),
+        body: { appendChild },
+      },
+    })
+    Object.defineProperty(globalThis, 'window', {
+      configurable: true,
+      value: { open, setTimeout: timeout },
+    })
+    vi.stubGlobal('URL', { createObjectURL: () => 'blob:invoice', revokeObjectURL: revoke })
+
+    const result = await sharePdfViaWhatsApp(new File(['pdf'], 'invoice.pdf', { type: 'application/pdf' }), '967777777777', 'فاتورتك')
+    expect(result).toBe('downloaded')
+    expect(appendChild).toHaveBeenCalledOnce()
+    expect(click).toHaveBeenCalledOnce()
+    expect(remove).toHaveBeenCalledOnce()
+    expect(open).toHaveBeenCalledWith(expect.stringContaining('https://wa.me/967777777777'), '_blank', 'noopener,noreferrer')
+    expect(timeout).toHaveBeenCalledOnce()
+  })
+
+  it('reports when the browser blocks opening WhatsApp', async () => {
+    Object.defineProperty(globalThis, 'navigator', { configurable: true, value: {} })
+    Object.defineProperty(globalThis, 'document', {
+      configurable: true,
+      value: {
+        createElement: () => ({ style: {}, click: () => undefined, remove: () => undefined }),
+        body: { appendChild: () => undefined },
+      },
+    })
+    Object.defineProperty(globalThis, 'window', { configurable: true, value: { open: () => null, setTimeout: () => 0 } })
+    vi.stubGlobal('URL', { createObjectURL: () => 'blob:invoice', revokeObjectURL: () => undefined })
+
+    const result = await sharePdfViaWhatsApp(new File(['pdf'], 'invoice.pdf', { type: 'application/pdf' }), '967777777777', 'فاتورتك')
+    expect(result).toBe('downloaded-popup-blocked')
+    vi.unstubAllGlobals()
+  })
+})

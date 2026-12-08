@@ -1,10 +1,12 @@
 import { db } from '../data/db'
+import { enqueueSyncEvent } from '../data/syncOutbox'
 import { adenDateKey } from './ledger'
 import { isDayClosed } from './closing'
 import { proportionalAllocation } from './money'
 import { buildStoreReport } from './reports'
 import { allocateStockCost, calculateLastKnownCost, calculatePerKilogramLineTotal, normalizeStockQuantity } from './quantity'
 import type {
+  AuditRecord,
   BaseRecord,
   CashAccount,
   CashMovement,
@@ -101,7 +103,7 @@ export async function openCash(input: OpeningInput): Promise<CashAccount> {
   if (!Number.isSafeInteger(input.openingBalance) || input.openingBalance < 0) {
     throw new Error('الرصيد الافتتاحي يجب أن يكون عدداً صحيحاً غير سالب')
   }
-  return db.transaction('rw', [db.cashAccounts, db.cashMovements, db.operations], async () => {
+  return db.transaction('rw', [db.cashAccounts, db.cashMovements, db.operations, db.syncOutbox], async () => {
     const dateKey = input.dateKey ?? adenDateKey()
     const existingOperation = await db.operations
       .where('[storeId+idempotencyKey]')
@@ -143,6 +145,7 @@ export async function openCash(input: OpeningInput): Promise<CashAccount> {
       referenceId: account.id,
     }
     await db.operations.put(log)
+    await enqueueSyncEvent({ storeId: input.storeId, eventType: 'cash.opening_created', idempotencyKey: input.idempotencyKey, payload: { schemaVersion: 1, account, movement, operation: log } })
     return account
   })
 }
@@ -180,7 +183,7 @@ export async function createSale(input: SaleInput): Promise<Sale> {
     throw new Error('سعر البيع يجب أن يكون عدداً صحيحاً غير سالب')
   }
 
-  return db.transaction('rw', [db.operations, db.products, db.stores, db.sales, db.customers, db.debts, db.cashAccounts, db.cashMovements, db.stockMovements], async () => {
+  return db.transaction('rw', [db.operations, db.products, db.stores, db.sales, db.customers, db.debts, db.cashAccounts, db.cashMovements, db.stockMovements, db.syncOutbox], async () => {
     const existingOperation = await db.operations.where('[storeId+idempotencyKey]').equals([input.storeId, input.idempotencyKey]).first()
     if (existingOperation) {
       const existing = await db.sales.get(existingOperation.referenceId)
@@ -313,6 +316,7 @@ export async function createSale(input: SaleInput): Promise<Sale> {
         saleLineResults.push({
           index: entryLine.index,
           line: {
+            lineId: uuid(),
             productId: entryLine.line.productId,
             quantity: entryLine.stockQuantity,
             enteredQuantity: entryLine.line.quantity,
@@ -376,7 +380,20 @@ export async function createSale(input: SaleInput): Promise<Sale> {
       await db.customers.put(customer)
     }
 
-    await db.operations.put({ ...base(input.storeId), dateKey, operation: 'sale', idempotencyKey: input.idempotencyKey, referenceId: sale.id })
+    const saleOperation: OperationLog = { ...base(input.storeId), dateKey, operation: 'sale', idempotencyKey: input.idempotencyKey, referenceId: sale.id }
+    await db.operations.put(saleOperation)
+    const saleProducts = await db.products.bulkGet([...new Set(saleLines.map((line) => line.productId))])
+    const saleDebts = await db.debts.where('storeId').equals(input.storeId).filter((debt) => debt.referenceId === sale.id).toArray()
+    const saleCashMovements = await db.cashMovements.where('referenceId').equals(sale.id).toArray()
+    const saleCashAccount = await db.cashAccounts.where('storeId').equals(input.storeId).first()
+    const saleStockMovements = await db.stockMovements.where('referenceId').equals(sale.id).toArray()
+    const saleCustomer = input.customerId ? await db.customers.get(input.customerId) : undefined
+    await enqueueSyncEvent({
+      storeId: input.storeId,
+      eventType: 'sale.created',
+      idempotencyKey: input.idempotencyKey,
+      payload: { schemaVersion: 1, sale, lines: saleLines, products: saleProducts.filter(Boolean), customer: saleCustomer, debts: saleDebts, cashMovements: saleCashMovements, cashAccount: saleCashAccount, stockMovements: saleStockMovements, operation: saleOperation },
+    })
     return sale
   })
 }
@@ -394,7 +411,7 @@ export async function createPurchase(input: PurchaseInput): Promise<Purchase> {
     if (!Number.isSafeInteger(expectedLineTotal) || (line.lineTotal !== undefined && line.lineTotal !== expectedLineTotal)) throw new Error('إجمالي سطر الشراء غير صحيح')
   }
 
-  return db.transaction('rw', [db.operations, db.products, db.stores, db.purchases, db.suppliers, db.debts, db.cashAccounts, db.cashMovements, db.stockMovements], async () => {
+  return db.transaction('rw', [db.operations, db.products, db.stores, db.purchases, db.suppliers, db.debts, db.cashAccounts, db.cashMovements, db.stockMovements, db.syncOutbox], async () => {
     const existingOperation = await db.operations.where('[storeId+idempotencyKey]').equals([input.storeId, input.idempotencyKey]).first()
     if (existingOperation) {
       const existing = await db.purchases.get(existingOperation.referenceId)
@@ -458,7 +475,7 @@ export async function createPurchase(input: PurchaseInput): Promise<Purchase> {
       product.lastKnownCost = calculateLastKnownCost(line.unitCost, enteredUnit, product.unit, product.unitsPerCarton)
       product.updatedAt = new Date().toISOString()
       await db.products.put(product)
-      persistedLines.push({ productId: line.productId, quantity: stockQuantity, enteredQuantity: line.quantity, enteredUnit, conversionFactorSnapshot: enteredUnit === 'carton' ? product.unitsPerCarton : undefined, unitCost: line.unitCost, lineTotal })
+      persistedLines.push({ lineId: uuid(), productId: line.productId, quantity: stockQuantity, enteredQuantity: line.quantity, enteredUnit, conversionFactorSnapshot: enteredUnit === 'carton' ? product.unitsPerCarton : undefined, unitCost: line.unitCost, lineTotal })
     }
 
     const purchase: Purchase = { ...base(input.storeId), dateKey, supplierId: input.supplierId, lines: persistedLines, total, cashPaid: input.cashPaid, creditPaid: input.creditPaid, status: 'confirmed', idempotencyKey: input.idempotencyKey }
@@ -492,7 +509,20 @@ export async function createPurchase(input: PurchaseInput): Promise<Purchase> {
       await db.suppliers.put(supplier)
     }
 
-    await db.operations.put({ ...base(input.storeId), dateKey, operation: 'purchase', idempotencyKey: input.idempotencyKey, referenceId: purchase.id })
+    const purchaseOperation: OperationLog = { ...base(input.storeId), dateKey, operation: 'purchase', idempotencyKey: input.idempotencyKey, referenceId: purchase.id }
+    await db.operations.put(purchaseOperation)
+    const purchaseProducts = await db.products.bulkGet([...new Set(persistedLines.map((line) => line.productId))])
+    const purchaseDebts = await db.debts.where('storeId').equals(input.storeId).filter((debt) => debt.referenceId === purchase.id).toArray()
+    const purchaseCashMovements = await db.cashMovements.where('referenceId').equals(purchase.id).toArray()
+    const purchaseCashAccount = await db.cashAccounts.where('storeId').equals(input.storeId).first()
+    const purchaseStockMovements = await db.stockMovements.where('referenceId').equals(purchase.id).toArray()
+    const purchaseSupplier = input.supplierId ? await db.suppliers.get(input.supplierId) : undefined
+    await enqueueSyncEvent({
+      storeId: input.storeId,
+      eventType: 'purchase.created',
+      idempotencyKey: input.idempotencyKey,
+      payload: { schemaVersion: 1, purchase, lines: persistedLines, products: purchaseProducts.filter(Boolean), supplier: purchaseSupplier, debts: purchaseDebts, cashMovements: purchaseCashMovements, cashAccount: purchaseCashAccount, stockMovements: purchaseStockMovements, operation: purchaseOperation },
+    })
     return purchase
   })
 }
@@ -509,7 +539,7 @@ export interface WithdrawalInput {
 export async function createWithdrawal(input: WithdrawalInput): Promise<void> {
   await assertDayOpen(input.storeId, input.dateKey)
   if (!Number.isSafeInteger(input.amount) || input.amount <= 0) throw new Error('مبلغ السحب يجب أن يكون عدداً موجباً')
-  return db.transaction('rw', [db.operations, db.cashAccounts, db.cashMovements], async () => {
+  return db.transaction('rw', [db.operations, db.cashAccounts, db.cashMovements, db.syncOutbox], async () => {
     const existing = await db.operations
       .where('[storeId+idempotencyKey]')
       .equals([input.storeId, input.idempotencyKey])
@@ -546,20 +576,16 @@ export async function createWithdrawal(input: WithdrawalInput): Promise<void> {
       description: input.note || 'سحب شخصي',
     }
     await db.cashMovements.put(movement)
-    await db.operations.put({
-      ...base(input.storeId),
-      dateKey,
-      operation: 'withdrawal',
-      idempotencyKey: input.idempotencyKey,
-      referenceId: movement.id,
-    })
+    const operationLog: OperationLog = { ...base(input.storeId), dateKey, operation: 'withdrawal', idempotencyKey: input.idempotencyKey, referenceId: movement.id }
+    await db.operations.put(operationLog)
+    await enqueueSyncEvent({ storeId: input.storeId, eventType: 'cash.withdrawal_created', idempotencyKey: input.idempotencyKey, payload: { schemaVersion: 1, movement, cashAccount: cash, allowNegativeCash: input.allowNegativeCash ?? false, operation: operationLog } })
   })
 }
 
 export async function createExpense(input: ExpenseInput): Promise<Expense> {
   await assertDayOpen(input.storeId, input.dateKey)
   if (!Number.isSafeInteger(input.amount) || input.amount <= 0) throw new Error('المبلغ المصروف يجب أن يكون عدداً موجباً')
-  return db.transaction('rw', [db.operations, db.expenses, db.cashAccounts, db.cashMovements], async () => {
+  return db.transaction('rw', [db.operations, db.expenses, db.cashAccounts, db.cashMovements, db.syncOutbox], async () => {
     const existingOperation = await db.operations
       .where('[storeId+idempotencyKey]')
       .equals([input.storeId, input.idempotencyKey])
@@ -601,13 +627,10 @@ export async function createExpense(input: ExpenseInput): Promise<Expense> {
       referenceId: expense.id,
       description: input.category,
     })
-    await db.operations.put({
-      ...base(input.storeId),
-      dateKey,
-      operation: 'expense',
-      idempotencyKey: input.idempotencyKey,
-      referenceId: expense.id,
-    })
+    const operationLog: OperationLog = { ...base(input.storeId), dateKey, operation: 'expense', idempotencyKey: input.idempotencyKey, referenceId: expense.id }
+    await db.operations.put(operationLog)
+    const cashMovements = await db.cashMovements.where('referenceId').equals(expense.id).toArray()
+    await enqueueSyncEvent({ storeId: input.storeId, eventType: 'expense.created', idempotencyKey: input.idempotencyKey, payload: { schemaVersion: 1, expense, cashMovements, cashAccount: await db.cashAccounts.where('storeId').equals(input.storeId).first(), operation: operationLog } })
     return expense
   })
 }
@@ -618,7 +641,7 @@ export async function createPayment(input: PaymentInput): Promise<Payment> {
 
   return db.transaction('rw', [
     db.operations, db.debts, db.customers, db.suppliers,
-    db.cashAccounts, db.cashMovements, db.payments, db.paymentAllocations,
+    db.cashAccounts, db.cashMovements, db.payments, db.paymentAllocations, db.syncOutbox,
   ], async () => {
     const existingOperation = await db.operations
       .where('[storeId+idempotencyKey]')
@@ -754,13 +777,14 @@ export async function createPayment(input: PaymentInput): Promise<Payment> {
 
     cash.updatedAt = new Date().toISOString()
     await db.cashAccounts.put(cash)
-    await db.operations.put({
-      ...base(input.storeId),
-      dateKey,
-      operation: input.partyType === 'customer' ? 'customer_payment' : 'supplier_payment',
-      idempotencyKey: input.idempotencyKey,
-      referenceId: payment.id,
-    })
+    const operationLog: OperationLog = { ...base(input.storeId), dateKey, operation: input.partyType === 'customer' ? 'customer_payment' : 'supplier_payment', idempotencyKey: input.idempotencyKey, referenceId: payment.id }
+    await db.operations.put(operationLog)
+    const allocations = await db.paymentAllocations.where('paymentId').equals(payment.id).toArray()
+    const relatedDebts = await db.debts.where('storeId').equals(input.storeId).filter((debt) => allocations.some((allocation) => allocation.debtId === debt.id)).toArray()
+    const cashMovements = await db.cashMovements.where('referenceId').equals(payment.id).toArray()
+    const party = input.partyType === 'customer' ? await db.customers.get(input.partyId) : await db.suppliers.get(input.partyId)
+    const cashAccount = await db.cashAccounts.where('storeId').equals(input.storeId).first()
+    await enqueueSyncEvent({ storeId: input.storeId, eventType: 'payment.created', idempotencyKey: input.idempotencyKey, payload: { schemaVersion: 1, payment, party, allocations, debts: relatedDebts, cashMovements, cashAccount, operation: operationLog } })
     return payment
   })
 }
@@ -768,7 +792,7 @@ export async function createPayment(input: PaymentInput): Promise<Payment> {
 export interface SaleReturnInput {
   storeId: EntityId
   saleId: EntityId
-  lines: Array<{ productId: EntityId; quantity: number }>
+  lines: Array<{ productId: EntityId; quantity: number; saleLineId?: EntityId }>
   refundMode: 'cash' | 'credit'
   idempotencyKey: string
   dateKey?: string
@@ -778,7 +802,7 @@ export interface SaleReturnInput {
 export interface PurchaseReturnInput {
   storeId: EntityId
   purchaseId: EntityId
-  lines: Array<{ productId: EntityId; quantity: number }>
+  lines: Array<{ productId: EntityId; quantity: number; purchaseLineId?: EntityId }>
   idempotencyKey: string
   dateKey?: string
   allowNegativeCash?: boolean
@@ -798,7 +822,7 @@ export async function createSaleReturn(input: SaleReturnInput): Promise<SaleRetu
   if (input.refundMode !== 'cash' && input.refundMode !== 'credit') {
     throw new Error('طريقة رد مبلغ المرتجع غير صالحة')
   }
-  return db.transaction('rw', [db.operations, db.saleReturns, db.sales, db.products, db.debts, db.customers, db.cashAccounts, db.cashMovements, db.audits, db.stockMovements], async () => {
+  return db.transaction('rw', [db.operations, db.saleReturns, db.sales, db.products, db.debts, db.customers, db.cashAccounts, db.cashMovements, db.audits, db.stockMovements, db.syncOutbox], async () => {
     const existing = await db.operations
       .where('[storeId+idempotencyKey]')
       .equals([input.storeId, input.idempotencyKey])
@@ -806,9 +830,17 @@ export async function createSaleReturn(input: SaleReturnInput): Promise<SaleRetu
     if (existing) {
       const restored = await db.saleReturns.get(existing.referenceId)
       if (existing.operation !== 'sale_return' || !restored) throw new Error('مفتاح العملية مستخدم لنوع عملية مختلف أو تعذر استعادة مرتجع البيع')
+      const hasSourceLineIds = input.lines.every((line) => Boolean(line.saleLineId)) && restored.lines.some((line) => Boolean(line.saleLineId))
       const requested = new Map<string, number>()
-      for (const line of input.lines) requested.set(line.productId, (requested.get(line.productId) ?? 0) + line.quantity)
-      const stored = new Map(restored.lines.map((line) => [line.productId, line.quantity]))
+      for (const line of input.lines) {
+        const key = hasSourceLineIds ? (line.saleLineId ?? ('product:' + line.productId)) : line.productId
+        requested.set(key, (requested.get(key) ?? 0) + line.quantity)
+      }
+      const stored = new Map<string, number>()
+      for (const line of restored.lines) {
+        const key = hasSourceLineIds ? (line.saleLineId ?? ('product:' + line.productId)) : line.productId
+        stored.set(key, (stored.get(key) ?? 0) + line.quantity)
+      }
       const sameLines = requested.size === stored.size && [...requested].every(([id, quantity]) => stored.get(id) === quantity)
       if (restored.saleId !== input.saleId || restored.refundMode !== input.refundMode || !sameLines ||
           (input.dateKey !== undefined && restored.dateKey !== input.dateKey)) {
@@ -827,26 +859,34 @@ export async function createSaleReturn(input: SaleReturnInput): Promise<SaleRetu
       .filter((item) => item.saleId === sale.id)
       .toArray()
 
-    const returnedByProduct = new Map<string, { quantity: number; amount: number; cost: number }>()
+    const returnedByLine = new Map<string, { quantity: number; amount: number; cost: number }>()
     for (const item of previousReturns) {
       for (const line of item.lines) {
-        const previous = returnedByProduct.get(line.productId) ?? { quantity: 0, amount: 0, cost: 0 }
+        const sourceLines = sale.lines.filter((source) => source.productId === line.productId)
+        if (!line.saleLineId && sourceLines.length > 1) {
+          throw new Error('توجد مرتجعات قديمة لصنف مكرر في الفاتورة دون مرجع سطر؛ يلزم مراجعتها قبل متابعة المرتجع')
+        }
+        const legacySourceLine = sourceLines[0]
+        const key = line.saleLineId ?? legacySourceLine?.lineId ?? ('product:' + line.productId)
+        const previous = returnedByLine.get(key) ?? { quantity: 0, amount: 0, cost: 0 }
         previous.quantity += line.quantity
         previous.amount += line.amount
         previous.cost += line.cost
         if (![previous.quantity, previous.amount, previous.cost].every(Number.isSafeInteger)) {
           throw new Error('سجلات المرتجعات السابقة غير صالحة')
         }
-        returnedByProduct.set(line.productId, previous)
+        returnedByLine.set(key, previous)
       }
     }
 
-    const requestedByProduct = new Map<string, number>()
+    const requestedByLine = new Map<string, { productId: string; saleLineId?: string; quantity: number }>()
     for (const item of input.lines) {
       if (!Number.isSafeInteger(item.quantity) || item.quantity <= 0) throw new Error('كمية المرتجع يجب أن تكون عدداً صحيحاً موجباً')
-      const combinedQuantity = (requestedByProduct.get(item.productId) ?? 0) + item.quantity
+      const key = item.saleLineId ?? ('product:' + item.productId)
+      const previous = requestedByLine.get(key)
+      const combinedQuantity = (previous?.quantity ?? 0) + item.quantity
       if (!Number.isSafeInteger(combinedQuantity)) throw new Error('إجمالي كمية المرتجع أكبر من الحد المسموح')
-      requestedByProduct.set(item.productId, combinedQuantity)
+      requestedByLine.set(key, { productId: item.productId, saleLineId: item.saleLineId, quantity: combinedQuantity })
     }
 
     const dateKey = input.dateKey ?? adenDateKey()
@@ -854,32 +894,31 @@ export async function createSaleReturn(input: SaleReturnInput): Promise<SaleRetu
     let totalAmount = 0
     let totalCost = 0
 
-    for (const [productId, quantity] of requestedByProduct) {
-      const soldLines = sale.lines.filter((line) => line.productId === productId)
-      if (soldLines.length === 0) throw new Error('الصنف غير موجود في فاتورة البيع')
-      const soldQuantity = soldLines.reduce((sum, line) => sum + line.quantity, 0)
-      const soldAmount = soldLines.reduce((sum, line) => sum + line.lineTotal, 0)
-      const soldCost = soldLines.reduce((sum, line) => sum + line.cost, 0)
-      if (![soldQuantity, soldAmount, soldCost].every(Number.isSafeInteger) ||
-          soldQuantity <= 0 || soldAmount < 0 || soldCost < 0) {
-        throw new Error('بيانات الصنف في الفاتورة غير صالحة للمرتجع')
-      }
-      const previous = returnedByProduct.get(productId) ?? { quantity: 0, amount: 0, cost: 0 }
+    for (const [lineKey, request] of requestedByLine) {
+      const candidates = sale.lines.filter((line) => line.productId === request.productId &&
+        (request.saleLineId ? line.lineId === request.saleLineId : true))
+      if (candidates.length === 0) throw new Error('سطر الصنف غير موجود في فاتورة البيع')
+      if (candidates.length > 1) throw new Error('الصنف مكرر في الفاتورة؛ اختر سطر الفاتورة المحدد قبل تنفيذ المرتجع')
+      const sourceLine = candidates[0]
+      if (request.saleLineId && sourceLine.lineId !== request.saleLineId) throw new Error('مرجع سطر فاتورة البيع غير مطابق')
+      const quantity = request.quantity
+      const sourceLineKey = sourceLine.lineId ?? lineKey
+      const previous = returnedByLine.get(sourceLineKey) ?? { quantity: 0, amount: 0, cost: 0 }
       const cumulativeQuantity = previous.quantity + quantity
-      if (!Number.isSafeInteger(cumulativeQuantity) || cumulativeQuantity > soldQuantity) {
-        throw new Error('كمية المرتجع تتجاوز الكمية المباعة')
+      if (!Number.isSafeInteger(cumulativeQuantity) || cumulativeQuantity > sourceLine.quantity) {
+        throw new Error('كمية المرتجع تتجاوز الكمية المباعة في هذا السطر')
       }
-      const cumulativeAmount = roundedProportionalAmount(soldAmount, cumulativeQuantity, soldQuantity)
-      const cumulativeCost = roundedProportionalAmount(soldCost, cumulativeQuantity, soldQuantity)
+      const cumulativeAmount = roundedProportionalAmount(sourceLine.lineTotal, cumulativeQuantity, sourceLine.quantity)
+      const cumulativeCost = roundedProportionalAmount(sourceLine.cost, cumulativeQuantity, sourceLine.quantity)
       const amount = cumulativeAmount - previous.amount
       const cost = cumulativeCost - previous.cost
       if (amount < 0 || cost < 0) throw new Error('توزيع قيمة المرتجع غير صالح')
       totalAmount += amount
       totalCost += cost
       if (!Number.isSafeInteger(totalAmount) || !Number.isSafeInteger(totalCost)) throw new Error('إجمالي المرتجع أكبر من الحد المسموح')
-      returnedLines.push({ productId, quantity, amount, cost })
+      returnedLines.push({ saleLineId: sourceLine.lineId, productId: request.productId, quantity, amount, cost })
 
-      const product = await db.products.get(productId)
+      const product = await db.products.get(request.productId)
       if (!product) throw new Error('الصنف غير موجود')
       if (product.storeId !== input.storeId) throw new Error('الصنف لا ينتمي لهذا المحل')
       if (!Number.isSafeInteger(product.quantity) ||
@@ -1000,21 +1039,21 @@ export async function createSaleReturn(input: SaleReturnInput): Promise<SaleRetu
       idempotencyKey: input.idempotencyKey,
       referenceId: saleReturn.id,
     })
-    await db.audits.put({
-      ...base(input.storeId),
-      dateKey,
-      action: 'sale_return',
-      referenceId: saleReturn.id,
-      details: `إرجاع فاتورة ${sale.id} بقيمة ${totalAmount} ريال`,
-      idempotencyKey: input.idempotencyKey,
-    })
+    const audit: AuditRecord = { ...base(input.storeId), dateKey, action: 'sale_return', referenceId: saleReturn.id, details: `إرجاع فاتورة ${sale.id} بقيمة ${totalAmount} ريال`, idempotencyKey: input.idempotencyKey }
+    await db.audits.put(audit)
+    const affectedProducts = await db.products.bulkGet([...new Set(saleReturn.lines.map((line) => line.productId))])
+    const relatedDebts = await db.debts.where('storeId').equals(input.storeId).filter((debt) => debt.referenceId === sale.id).toArray()
+    const cashMovements = await db.cashMovements.where('referenceId').equals(saleReturn.id).toArray()
+    const cashAccount = await db.cashAccounts.where('storeId').equals(input.storeId).first()
+    const stockMovements = await db.stockMovements.where('referenceId').equals(saleReturn.id).toArray()
+    await enqueueSyncEvent({ storeId: input.storeId, eventType: 'sale_return.created', idempotencyKey: input.idempotencyKey, payload: { schemaVersion: 1, saleReturn, sale, products: affectedProducts.filter(Boolean), debts: relatedDebts, cashMovements, cashAccount, stockMovements, allowNegativeCash: input.allowNegativeCash ?? false, audit } })
     return saleReturn
   })
 }
 
 export async function createPurchaseReturn(input: PurchaseReturnInput): Promise<PurchaseReturn> {
   await assertDayOpen(input.storeId, input.dateKey)
-  return db.transaction('rw', [db.operations, db.purchaseReturns, db.purchases, db.products, db.debts, db.suppliers, db.cashAccounts, db.cashMovements, db.audits, db.stockMovements], async () => {
+  return db.transaction('rw', [db.operations, db.purchaseReturns, db.purchases, db.products, db.debts, db.suppliers, db.cashAccounts, db.cashMovements, db.audits, db.stockMovements, db.syncOutbox], async () => {
     const existing = await db.operations
       .where('[storeId+idempotencyKey]')
       .equals([input.storeId, input.idempotencyKey])
@@ -1022,9 +1061,17 @@ export async function createPurchaseReturn(input: PurchaseReturnInput): Promise<
     if (existing) {
       const restored = await db.purchaseReturns.get(existing.referenceId)
       if (existing.operation !== 'purchase_return' || !restored) throw new Error('مفتاح العملية مستخدم لنوع عملية مختلف أو تعذر استعادة مرتجع الشراء')
+      const hasSourceLineIds = input.lines.every((line) => Boolean(line.purchaseLineId)) && restored.lines.some((line) => Boolean(line.purchaseLineId))
       const requested = new Map<string, number>()
-      for (const line of input.lines) requested.set(line.productId, (requested.get(line.productId) ?? 0) + line.quantity)
-      const stored = new Map(restored.lines.map((line) => [line.productId, line.quantity]))
+      for (const line of input.lines) {
+        const key = hasSourceLineIds ? (line.purchaseLineId ?? ('product:' + line.productId)) : line.productId
+        requested.set(key, (requested.get(key) ?? 0) + line.quantity)
+      }
+      const stored = new Map<string, number>()
+      for (const line of restored.lines) {
+        const key = hasSourceLineIds ? (line.purchaseLineId ?? ('product:' + line.productId)) : line.productId
+        stored.set(key, (stored.get(key) ?? 0) + line.quantity)
+      }
       const sameLines = requested.size === stored.size && [...requested].every(([id, quantity]) => stored.get(id) === quantity)
       if (restored.purchaseId !== input.purchaseId || !sameLines ||
           (input.dateKey !== undefined && restored.dateKey !== input.dateKey)) {
@@ -1042,53 +1089,61 @@ export async function createPurchaseReturn(input: PurchaseReturnInput): Promise<
       .where('storeId').equals(input.storeId)
       .filter((item) => item.purchaseId === purchase.id)
       .toArray()
-    const returnedByProduct = new Map<string, { quantity: number; amount: number }>()
+    const returnedByLine = new Map<string, { quantity: number; amount: number }>()
     for (const item of previousReturns) {
       for (const line of item.lines) {
-        const previous = returnedByProduct.get(line.productId) ?? { quantity: 0, amount: 0 }
+        const sourceLines = purchase.lines.filter((source) => source.productId === line.productId)
+        if (!line.purchaseLineId && sourceLines.length > 1) {
+          throw new Error('توجد مرتجعات شراء قديمة لصنف مكرر دون مرجع سطر؛ يلزم مراجعتها قبل المتابعة')
+        }
+        const legacySourceLine = sourceLines[0]
+        const key = line.purchaseLineId ?? legacySourceLine?.lineId ?? ('product:' + line.productId)
+        const previous = returnedByLine.get(key) ?? { quantity: 0, amount: 0 }
         previous.quantity += line.quantity
         previous.amount += line.amount
         if (![previous.quantity, previous.amount].every(Number.isSafeInteger)) {
           throw new Error('سجلات المرتجعات السابقة غير صالحة')
         }
-        returnedByProduct.set(line.productId, previous)
+        returnedByLine.set(key, previous)
       }
     }
 
-    const requestedByProduct = new Map<string, number>()
+    const requestedByLine = new Map<string, { productId: string; purchaseLineId?: string; quantity: number }>()
     for (const item of input.lines) {
       if (!Number.isSafeInteger(item.quantity) || item.quantity <= 0) throw new Error('كمية المرتجع يجب أن تكون عدداً صحيحاً موجباً')
-      const combinedQuantity = (requestedByProduct.get(item.productId) ?? 0) + item.quantity
+      const key = item.purchaseLineId ?? ('product:' + item.productId)
+      const previous = requestedByLine.get(key)
+      const combinedQuantity = (previous?.quantity ?? 0) + item.quantity
       if (!Number.isSafeInteger(combinedQuantity)) throw new Error('إجمالي كمية المرتجع أكبر من الحد المسموح')
-      requestedByProduct.set(item.productId, combinedQuantity)
+      requestedByLine.set(key, { productId: item.productId, purchaseLineId: item.purchaseLineId, quantity: combinedQuantity })
     }
 
     const dateKey = input.dateKey ?? adenDateKey()
     const resultLines: PurchaseReturn['lines'] = []
     const stockCostRemoved = new Map<string, number>()
     let totalAmount = 0
-    for (const [productId, quantity] of requestedByProduct) {
-      const purchasedLines = purchase.lines.filter((line) => line.productId === productId)
-      if (purchasedLines.length === 0) throw new Error('الصنف غير موجود في فاتورة الشراء')
-      const purchasedQuantity = purchasedLines.reduce((sum, line) => sum + line.quantity, 0)
-      const purchasedAmount = purchasedLines.reduce((sum, line) => sum + line.lineTotal, 0)
-      if (![purchasedQuantity, purchasedAmount].every(Number.isSafeInteger) ||
-          purchasedQuantity <= 0 || purchasedAmount < 0) {
-        throw new Error('بيانات الصنف في فاتورة الشراء غير صالحة للمرتجع')
-      }
-      const previous = returnedByProduct.get(productId) ?? { quantity: 0, amount: 0 }
+    for (const [lineKey, request] of requestedByLine) {
+      const candidates = purchase.lines.filter((line) => line.productId === request.productId &&
+        (request.purchaseLineId ? line.lineId === request.purchaseLineId : true))
+      if (candidates.length === 0) throw new Error('سطر الصنف غير موجود في فاتورة الشراء')
+      if (candidates.length > 1) throw new Error('الصنف مكرر في فاتورة الشراء؛ اختر سطر الفاتورة المحدد')
+      const sourceLine = candidates[0]
+      if (request.purchaseLineId && sourceLine.lineId !== request.purchaseLineId) throw new Error('مرجع سطر فاتورة الشراء غير مطابق')
+      const quantity = request.quantity
+      const sourceLineKey = sourceLine.lineId ?? lineKey
+      const previous = returnedByLine.get(sourceLineKey) ?? { quantity: 0, amount: 0 }
       const cumulativeQuantity = previous.quantity + quantity
-      if (!Number.isSafeInteger(cumulativeQuantity) || cumulativeQuantity > purchasedQuantity) {
-        throw new Error('كمية المرتجع تتجاوز الكمية المشتراه')
+      if (!Number.isSafeInteger(cumulativeQuantity) || cumulativeQuantity > sourceLine.quantity) {
+        throw new Error('كمية المرتجع تتجاوز الكمية المشتراة في هذا السطر')
       }
-      const cumulativeAmount = roundedProportionalAmount(purchasedAmount, cumulativeQuantity, purchasedQuantity)
+      const cumulativeAmount = roundedProportionalAmount(sourceLine.lineTotal, cumulativeQuantity, sourceLine.quantity)
       const amount = cumulativeAmount - previous.amount
       if (amount < 0) throw new Error('توزيع قيمة مرتجع الشراء غير صالح')
       totalAmount += amount
       if (!Number.isSafeInteger(totalAmount)) throw new Error('إجمالي المرتجع أكبر من الحد المسموح')
-      resultLines.push({ productId, quantity, amount })
+      resultLines.push({ purchaseLineId: sourceLine.lineId, productId: request.productId, quantity, amount })
 
-      const product = await db.products.get(productId)
+      const product = await db.products.get(request.productId)
       if (!product) throw new Error('الصنف غير موجود')
       if (product.storeId !== input.storeId) throw new Error('الصنف لا ينتمي لهذا المحل')
       if (!Number.isSafeInteger(product.quantity) || product.quantity <= 0 ||
@@ -1105,7 +1160,7 @@ export async function createPurchaseReturn(input: PurchaseReturnInput): Promise<
       product.stockValue = product.quantity === 0 ? 0 : remainingStockValue
       product.updatedAt = new Date().toISOString()
       await db.products.put(product)
-      stockCostRemoved.set(productId, costRemoved)
+      stockCostRemoved.set(sourceLineKey, costRemoved)
     }
     if (resultLines.length === 0) throw new Error('يجب إضافة صنف مرتجع')
 
@@ -1119,7 +1174,7 @@ export async function createPurchaseReturn(input: PurchaseReturnInput): Promise<
     }
     await db.purchaseReturns.put(purchaseReturn)
     for (const line of resultLines) {
-      const removedCost = stockCostRemoved.get(line.productId)
+      const removedCost = stockCostRemoved.get(line.purchaseLineId ?? ('product:' + line.productId))
       if (removedCost === undefined) throw new Error('تعذر استعادة تكلفة مرتجع الشراء')
       await db.stockMovements.put({
         ...base(input.storeId),
@@ -1188,21 +1243,21 @@ export async function createPurchaseReturn(input: PurchaseReturnInput): Promise<
       idempotencyKey: input.idempotencyKey,
       referenceId: purchaseReturn.id,
     })
-    await db.audits.put({
-      ...base(input.storeId),
-      dateKey,
-      action: 'purchase_return',
-      referenceId: purchaseReturn.id,
-      details: `إرجاع شراء ${purchase.id} بقيمة ${totalAmount} ريال`,
-      idempotencyKey: input.idempotencyKey,
-    })
+    const audit: AuditRecord = { ...base(input.storeId), dateKey, action: 'purchase_return', referenceId: purchaseReturn.id, details: `إرجاع شراء ${purchase.id} بقيمة ${totalAmount} ريال`, idempotencyKey: input.idempotencyKey }
+    await db.audits.put(audit)
+    const affectedProducts = await db.products.bulkGet([...new Set(purchaseReturn.lines.map((line) => line.productId))])
+    const relatedDebts = await db.debts.where('storeId').equals(input.storeId).filter((debt) => debt.referenceId === purchase.id).toArray()
+    const cashMovements = await db.cashMovements.where('referenceId').equals(purchaseReturn.id).toArray()
+    const cashAccount = await db.cashAccounts.where('storeId').equals(input.storeId).first()
+    const stockMovements = await db.stockMovements.where('referenceId').equals(purchaseReturn.id).toArray()
+    await enqueueSyncEvent({ storeId: input.storeId, eventType: 'purchase_return.created', idempotencyKey: input.idempotencyKey, payload: { schemaVersion: 1, purchaseReturn, purchase, products: affectedProducts.filter(Boolean), debts: relatedDebts, cashMovements, cashAccount, stockMovements, audit } })
     return purchaseReturn
   })
 }
 
 export async function recordDamage(input: DamageInput): Promise<DamageRecord> {
   await assertDayOpen(input.storeId, input.dateKey)
-  return db.transaction('rw', [db.operations, db.damages, db.products, db.stores, db.audits, db.stockMovements], async () => {
+  return db.transaction('rw', [db.operations, db.damages, db.products, db.stores, db.audits, db.stockMovements, db.syncOutbox], async () => {
     const existing = await db.operations
       .where('[storeId+idempotencyKey]')
       .equals([input.storeId, input.idempotencyKey])
@@ -1294,14 +1349,10 @@ export async function recordDamage(input: DamageInput): Promise<DamageRecord> {
       idempotencyKey: input.idempotencyKey,
       referenceId: damage.id,
     })
-    await db.audits.put({
-      ...base(input.storeId),
-      dateKey,
-      action: 'damage',
-      referenceId: damage.id,
-      details: `تلف ${input.quantity} من ${product.name} بتكلفة ${cost} ريال`,
-      idempotencyKey: input.idempotencyKey,
-    })
+    const audit: AuditRecord = { ...base(input.storeId), dateKey, action: 'damage', referenceId: damage.id, details: `تلف ${input.quantity} من ${product.name} بتكلفة ${cost} ريال`, idempotencyKey: input.idempotencyKey }
+    await db.audits.put(audit)
+    const stockMovements = await db.stockMovements.where('referenceId').equals(damage.id).toArray()
+    await enqueueSyncEvent({ storeId: input.storeId, eventType: 'inventory.damage_created', idempotencyKey: input.idempotencyKey, payload: { schemaVersion: 1, damage, product, stockMovements, audit } })
     return damage
   })
 }
@@ -1327,7 +1378,7 @@ export async function recordStockCount(input: StockCountInput): Promise<StockCou
   }
 
   return db.transaction('rw', [
-    db.operations, db.stockCounts, db.products, db.stores, db.audits, db.stockMovements,
+    db.operations, db.stockCounts, db.products, db.stores, db.audits, db.stockMovements, db.syncOutbox,
   ], async () => {
     const existing = await db.operations
       .where('[storeId+idempotencyKey]')
@@ -1429,22 +1480,17 @@ export async function recordStockCount(input: StockCountInput): Promise<StockCou
       idempotencyKey: input.idempotencyKey,
       referenceId: count.id,
     })
-    await db.audits.put({
-      ...base(input.storeId),
-      dateKey,
-      action: 'stock_count',
-      referenceId: count.id,
-      details: `تسوية جرد ${product.name}: ${systemQuantity} ← ${input.actualQuantity}`,
-      reason: input.note,
-      idempotencyKey: input.idempotencyKey,
-    })
+    const audit: AuditRecord = { ...base(input.storeId), dateKey, action: 'stock_count', referenceId: count.id, details: `تسوية جرد ${product.name}: ${systemQuantity} ← ${input.actualQuantity}`, reason: input.note, idempotencyKey: input.idempotencyKey }
+    await db.audits.put(audit)
+    const stockMovements = await db.stockMovements.where('referenceId').equals(count.id).toArray()
+    await enqueueSyncEvent({ storeId: input.storeId, eventType: 'inventory.stock_count_created', idempotencyKey: input.idempotencyKey, payload: { schemaVersion: 1, count, product, stockMovements, audit } })
     return count
   })
 }
 
 export async function cancelSale(storeId: EntityId, saleId: EntityId, idempotencyKey: string, reason?: string, dateKey?: string): Promise<Sale> {
   await assertDayOpen(storeId, dateKey)
-  return db.transaction('rw', [db.operations, db.sales, db.saleReturns, db.debts, db.products, db.customers, db.cashAccounts, db.cashMovements, db.audits, db.stockMovements], async () => {
+  return db.transaction('rw', [db.operations, db.sales, db.saleReturns, db.debts, db.products, db.customers, db.cashAccounts, db.cashMovements, db.audits, db.stockMovements, db.syncOutbox], async () => {
     const existing = await db.operations.where('[storeId+idempotencyKey]').equals([storeId, idempotencyKey]).first()
     if (existing) {
       const sale = await db.sales.get(existing.referenceId)
@@ -1556,15 +1602,13 @@ export async function cancelSale(storeId: EntityId, saleId: EntityId, idempotenc
       idempotencyKey,
       referenceId: sale.id,
     })
-    await db.audits.put({
-      ...base(storeId),
-      dateKey: resolvedDate,
-      action: 'sale_cancel',
-      referenceId: sale.id,
-      reason,
-      details: `إلغاء فاتورة بيع ${sale.id} بقيد عكسي`,
-      idempotencyKey,
-    })
+    const audit: AuditRecord = { ...base(storeId), dateKey: resolvedDate, action: 'sale_cancel', referenceId: sale.id, reason, details: `إلغاء فاتورة بيع ${sale.id} بقيد عكسي`, idempotencyKey }
+    await db.audits.put(audit)
+    const products = await db.products.bulkGet([...new Set(sale.lines.map((line) => line.productId))])
+    const cashMovements = await db.cashMovements.where('storeId').equals(storeId).filter((movement) => movement.referenceId === sale.id).toArray()
+    const cashAccount = await db.cashAccounts.where('storeId').equals(storeId).first()
+    const stockMovements = await db.stockMovements.where('storeId').equals(storeId).filter((movement) => movement.referenceId === sale.id).toArray()
+    await enqueueSyncEvent({ storeId, eventType: 'sale.cancelled', idempotencyKey, payload: { schemaVersion: 1, sale, products: products.filter(Boolean), debts, cashMovements, cashAccount, stockMovements, audit } })
     return sale
   })
 }
@@ -1575,7 +1619,7 @@ function debtHasSettlement(_saleDebtMarker: unknown, debts: Debt[]): boolean {
 
 export async function cancelPurchase(storeId: EntityId, purchaseId: EntityId, idempotencyKey: string, reason?: string, dateKey?: string): Promise<Purchase> {
   await assertDayOpen(storeId, dateKey)
-  return db.transaction('rw', [db.operations, db.purchases, db.purchaseReturns, db.debts, db.products, db.suppliers, db.cashAccounts, db.cashMovements, db.audits, db.stockMovements], async () => {
+  return db.transaction('rw', [db.operations, db.purchases, db.purchaseReturns, db.debts, db.products, db.suppliers, db.cashAccounts, db.cashMovements, db.audits, db.stockMovements, db.syncOutbox], async () => {
     const existing = await db.operations.where('[storeId+idempotencyKey]').equals([storeId, idempotencyKey]).first()
     if (existing) {
       const purchase = await db.purchases.get(existing.referenceId)
@@ -1686,15 +1730,13 @@ export async function cancelPurchase(storeId: EntityId, purchaseId: EntityId, id
       idempotencyKey,
       referenceId: purchase.id,
     })
-    await db.audits.put({
-      ...base(storeId),
-      dateKey: resolvedDate,
-      action: 'purchase_cancel',
-      referenceId: purchase.id,
-      reason,
-      details: `إلغاء فاتورة شراء ${purchase.id} بقيد عكسي`,
-      idempotencyKey,
-    })
+    const audit: AuditRecord = { ...base(storeId), dateKey: resolvedDate, action: 'purchase_cancel', referenceId: purchase.id, reason, details: `إلغاء فاتورة شراء ${purchase.id} بقيد عكسي`, idempotencyKey }
+    await db.audits.put(audit)
+    const products = await db.products.bulkGet([...new Set(purchase.lines.map((line) => line.productId))])
+    const cashMovements = await db.cashMovements.where('storeId').equals(storeId).filter((movement) => movement.referenceId === purchase.id).toArray()
+    const cashAccount = await db.cashAccounts.where('storeId').equals(storeId).first()
+    const stockMovements = await db.stockMovements.where('storeId').equals(storeId).filter((movement) => movement.referenceId === purchase.id).toArray()
+    await enqueueSyncEvent({ storeId, eventType: 'purchase.cancelled', idempotencyKey, payload: { schemaVersion: 1, purchase, products: products.filter(Boolean), debts, cashMovements, cashAccount, stockMovements, audit } })
     return purchase
   })
 }

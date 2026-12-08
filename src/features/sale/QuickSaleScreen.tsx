@@ -7,6 +7,9 @@ import type { Customer, Product, Sale, SaleQuantityUnit, Store, SuspendedCart } 
 import { cartSubtotal, type CartLine } from './cart'
 import { BarcodeScanner } from '../barcode/BarcodeScanner'
 import { findProductBarcodeMatch } from './barcodeLookup'
+import { filterPosProducts } from './posSearch'
+import { normalizeYemenPhone } from '../../domain/phone'
+import { createArabicPdf, sharePdfViaWhatsApp } from '../../domain/pdfShare'
 
 function escapeHtml(value: string): string {
   const replacements: Record<string, string> = {
@@ -37,6 +40,9 @@ function saleUnitLabel(unit: SaleQuantityUnit): string {
 export function QuickSaleScreen({ store }: Props) {
   const navigate = useNavigate()
   const [products, setProducts] = useState<Product[]>([])
+  const [productsLoading, setProductsLoading] = useState(true)
+  const [productsLoadError, setProductsLoadError] = useState('')
+  const [visibleProductCount, setVisibleProductCount] = useState(24)
   const [customers, setCustomers] = useState<Customer[]>([])
   const [carts, setCarts] = useState<SuspendedCart[]>([])
   const [search, setSearch] = useState('')
@@ -58,19 +64,33 @@ export function QuickSaleScreen({ store }: Props) {
   })
 
   useEffect(() => {
-    db.products.where('storeId').equals(store.id).filter((product) => !product.archived).toArray().then(setProducts)
-    db.customers.where('storeId').equals(store.id).toArray().then(setCustomers)
-    db.suspendedCarts.where('storeId').equals(store.id).reverse().sortBy('suspendedAt').then(setCarts)
+    let active = true
+    setProductsLoading(true)
+    setProductsLoadError('')
+    setError('')
+    Promise.all([
+      db.products.where('storeId').equals(store.id).filter((product) => !product.archived).toArray(),
+      db.customers.where('storeId').equals(store.id).toArray(),
+      db.suspendedCarts.where('storeId').equals(store.id).reverse().sortBy('suspendedAt'),
+    ]).then(([nextProducts, nextCustomers, nextCarts]) => {
+      if (!active) return
+      setProducts(nextProducts)
+      setCustomers(nextCustomers)
+      setCarts(nextCarts)
+    }).catch((caught: unknown) => {
+      if (active) setProductsLoadError(caught instanceof Error ? caught.message : 'تعذر تحميل بيانات البيع')
+    }).finally(() => {
+      if (active) setProductsLoading(false)
+    })
+    try {
+      setFavorites(JSON.parse(localStorage.getItem(`favorites-${store.id}`) ?? '[]') as string[])
+    } catch {
+      setFavorites([])
+    }
+    return () => { active = false }
   }, [store.id])
 
-  const filtered = useMemo(() => {
-    const needle = search.trim().toLowerCase()
-    if (!needle) return products.filter((product) => favorites.includes(product.id)).slice(0, 12)
-    return products.filter((product) =>
-      [product.name, product.barcode, product.unitBarcode, product.cartonBarcode, product.category]
-        .some((value) => value?.toLowerCase().includes(needle)),
-    ).slice(0, 20)
-  }, [products, search, favorites])
+  const filtered = useMemo(() => filterPosProducts(products, search), [products, search])
 
   const parsedDiscount = (() => {
     try { return parseIntegerAmount(discount || '0') } catch { return null }
@@ -207,7 +227,7 @@ export function QuickSaleScreen({ store }: Props) {
   }
 
   function printReceipt(sale: Sale) {
-    const win = window.open('', '_blank', 'width=400,height=600')
+    const win = window.open('', '_blank', 'width=420,height=720')
     if (!win) {
       setError('المتصفح منع فتح نافذة الطباعة')
       return
@@ -216,29 +236,134 @@ export function QuickSaleScreen({ store }: Props) {
       const product = products.find((item) => item.id === line.productId)
       return `<tr><td>${escapeHtml(product?.name ?? line.productId)}</td><td>${line.enteredQuantity} ${saleUnitLabel(line.enteredUnit)}</td><td>${formatMoney(line.lineTotal)}</td></tr>`
     }).join('')
-    win.document.write(`<html dir="rtl"><body><h2>${escapeHtml(store.name)}</h2><p>فاتورة بيع</p><table>${rows}</table><h3>الإجمالي: ${formatMoney(sale.total)}</h3><button onclick="print();close()">طباعة</button></body></html>`)
+    win.document.write(`<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>فاتورة بيع</title><style>
+      *{box-sizing:border-box}body{font-family:Tahoma,Arial,sans-serif;color:#0f2238;margin:0;padding:20px;max-width:520px;margin-inline:auto}
+      h1{font-size:20px;margin:0 0 8px;color:#0f2a47}.muted{color:#64748b;font-size:12px}
+      table{width:100%;border-collapse:collapse;margin:18px 0;font-size:13px}th,td{padding:9px 5px;border-bottom:1px solid #e2e8f0;text-align:right}
+      .totals{border-top:2px solid #0f2a47;padding-top:10px}.line{display:flex;justify-content:space-between;gap:12px;padding:5px 0;font-size:13px}
+      .grand{font-size:18px;font-weight:bold;color:#0f2a47}.actions{margin-top:20px;display:flex;gap:8px}
+      button{border:0;border-radius:8px;background:#0f2a47;color:white;padding:10px 18px;font-weight:bold}
+      @media print{body{padding:0}.actions{display:none}}
+    </style></head><body>
+      <h1>${escapeHtml(store.name)}</h1><p class="muted">فاتورة بيع · رقم ${escapeHtml(sale.id.slice(0, 8))}</p>
+      <p class="muted">التاريخ: ${escapeHtml(sale.dateKey)}</p>
+      <table><thead><tr><th>الصنف</th><th>الكمية</th><th>الإجمالي</th></tr></thead><tbody>${rows}</tbody></table>
+      <div class="totals">
+        <div class="line"><span>الإجمالي قبل الخصم</span><strong>${formatMoney(sale.subtotal)}</strong></div>
+        <div class="line"><span>الخصم</span><strong>${formatMoney(sale.discount)}</strong></div>
+        <div class="line grand"><span>الصافي</span><strong>${formatMoney(sale.total)}</strong></div>
+        <div class="line"><span>المدفوع نقداً</span><strong>${formatMoney(sale.cashPaid)}</strong></div>
+        <div class="line"><span>المتبقي على الحساب</span><strong>${formatMoney(sale.creditPaid)}</strong></div>
+      </div>
+      <p class="muted" style="text-align:center;margin-top:22px">شكراً لتعاملكم معنا</p>
+      <div class="actions"><button onclick="window.print()">طباعة / حفظ PDF</button><button onclick="window.close()">إغلاق</button></div>
+    </body></html>`)
     win.document.close()
+  }
+
+  async function shareReceiptPdfWhatsApp(sale: Sale) {
+    const customer = customers.find((item) => item.id === sale.customerId)
+    const phone = customer?.phone ? normalizeYemenPhone(customer.phone) : null
+    if (!customer || !phone) {
+      setError('لإرسال الفاتورة PDF عبر واتساب، اربط الفاتورة بعميل لديه رقم هاتف صحيح.')
+      return
+    }
+    const rows = sale.lines.map((line) => {
+      const product = products.find((item) => item.id === line.productId)
+      return {
+        label: product?.name ?? 'صنف',
+        detail: `${line.enteredQuantity} ${saleUnitLabel(line.enteredUnit)}`,
+        amount: formatMoney(line.lineTotal),
+      }
+    })
+    const file = createArabicPdf({
+      storeName: store.name,
+      title: 'فاتورة بيع',
+      reference: sale.id.slice(0, 8),
+      date: sale.dateKey,
+      rows,
+      totals: [
+        { label: 'الإجمالي قبل الخصم', value: formatMoney(sale.subtotal) },
+        { label: 'الخصم', value: formatMoney(sale.discount) },
+        { label: 'الصافي', value: formatMoney(sale.total), emphasis: true },
+        { label: 'المدفوع نقداً', value: formatMoney(sale.cashPaid) },
+        { label: 'المتبقي على الحساب', value: formatMoney(sale.creditPaid), emphasis: true },
+      ],
+    }, `فاتورة-${sale.id.slice(0, 8)}.pdf`)
+    const message = `السلام عليكم ${customer.name}، نرسل لكم فاتورة الشراء من ${store.name}. شكراً لتعاملكم معنا.`
+    try {
+      const result = await sharePdfViaWhatsApp(file, phone, message)
+      setError('')
+      setSuccess(sale)
+      if (result === 'downloaded') {
+        setError('تم تنزيل ملف PDF وفتح محادثة واتساب. أرفق الملف الذي تم تنزيله لإكمال الإرسال.')
+      } else if (result === 'downloaded-popup-blocked') {
+        setError('تم تنزيل ملف PDF، لكن المتصفح منع فتح واتساب. افتح محادثة العميل وأرفق الملف يدوياً.')
+      }
+    } catch (caught) {
+      if (caught instanceof Error && caught.name === 'AbortError') return
+      setError(caught instanceof Error ? caught.message : 'تعذر تجهيز مشاركة PDF عبر واتساب')
+    }
+  }
+
+  function shareReceiptWhatsApp(sale: Sale) {
+    const customer = customers.find((item) => item.id === sale.customerId)
+    const phone = customer?.phone ? normalizeYemenPhone(customer.phone) : null
+    if (!customer || !phone) {
+      setError('لإرسال ملخص الفاتورة، اختر عميلاً لديه رقم هاتف صحيح.')
+      return
+    }
+    const itemLines = sale.lines.map((line) => {
+      const product = products.find((item) => item.id === line.productId)
+      return `• ${product?.name ?? 'صنف'} — ${line.enteredQuantity} ${saleUnitLabel(line.enteredUnit)} — ${formatMoney(line.lineTotal)}`
+    })
+    const message = [
+      `فاتورة بيع من ${store.name}`,
+      `رقم الفاتورة: ${sale.id.slice(0, 8)}`,
+      ...itemLines,
+      `الإجمالي: ${formatMoney(sale.total)}`,
+      `المدفوع نقداً: ${formatMoney(sale.cashPaid)}`,
+      `المتبقي: ${formatMoney(sale.creditPaid)}`,
+      'شكراً لتعاملكم معنا.',
+    ].join('\n')
+    window.open(`https://wa.me/${phone}?text=${encodeURIComponent(message)}`, '_blank', 'noopener,noreferrer')
   }
 
   return (
     <main className="mx-auto w-full max-w-6xl px-3 py-5 md:px-8">
-      <h1 className="text-2xl font-bold text-emerald-950 dark:text-amber-100">البيع السريع</h1>
+      <h1 className="text-2xl font-bold text-[#0f2a47] dark:text-slate-100">البيع السريع</h1>
       <div className="mt-5 grid gap-5 lg:grid-cols-[1fr_380px]">
         <section>
           <div className="mb-3">
             <BarcodeScanner onResult={handleBarcode} onError={(message) => setError(message)} />
+            {error && <p className="mt-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800" role="alert">{error}</p>}
             {error.startsWith('الباركود غير معروف') && (
               <button type="button" className="mt-2 min-h-11 rounded-xl border border-amber-300 px-3 text-amber-900" onClick={() => navigate('/products')}>
                 إضافة هذا الباركود كمنتج
               </button>
             )}
           </div>
-          <input className="min-h-12 w-full rounded-2xl border border-slate-300 px-4 dark:border-emerald-700 dark:bg-emerald-900" placeholder="بحث عن منتج أو باركود" aria-label="بحث المنتجات بالاسم أو الباركود" value={search} onChange={(event) => setSearch(event.target.value)} />
+          <input className="min-h-12 w-full rounded-2xl border border-slate-300 px-4 dark:border-emerald-700 dark:bg-[#0f2a47]" placeholder="بحث عن منتج أو باركود" aria-label="بحث المنتجات بالاسم أو الباركود" value={search} onChange={(event) => { setSearch(event.target.value); setVisibleProductCount(24) }} />
+          <div className="mb-3 flex items-center justify-between gap-2">
+            <p className="text-sm font-bold text-slate-700">{search.trim() ? 'نتائج البحث' : 'منتجات المحل'} <span className="font-normal text-slate-500">({filtered.length})</span></p>
+          </div>
+          {productsLoading ? (
+            <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500" role="status">جارٍ تحميل المنتجات...</div>
+          ) : productsLoadError ? (
+            <div className="rounded-2xl border border-red-200 bg-red-50 p-5 text-sm text-red-800" role="alert">{productsLoadError}</div>
+          ) : filtered.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center">
+              <p className="font-bold text-slate-800">{search.trim() ? 'لا توجد منتجات مطابقة' : 'لا توجد منتجات في هذا المحل بعد'}</p>
+              <p className="mt-2 text-sm text-slate-500">{search.trim() ? 'جرّب اسماً آخر أو امسح البحث.' : 'أضف منتجاتك أولاً لتظهر هنا وتبدأ البيع.'}</p>
+              {!search.trim() && <button type="button" className="mt-3 min-h-11 rounded-xl bg-[#0f2a47] px-4 text-sm font-bold text-white" onClick={() => navigate('/products')}>إضافة منتج</button>}
+            </div>
+          ) : (
+          <>
           <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
-            {filtered.map((product) => (
-              <article key={product.id} className="relative rounded-2xl border border-slate-200 bg-white p-3 dark:border-emerald-800 dark:bg-emerald-950">
+            {filtered.slice(0, visibleProductCount).map((product) => (
+              <article key={product.id} className="relative rounded-2xl border border-slate-200 bg-white p-3 shadow-sm transition hover:border-[#e8590c]/50 hover:shadow-md dark:border-slate-700 dark:bg-[#0b2035]">
                 <button type="button" className="absolute left-2 top-2 text-lg" aria-label="مفضل" onClick={() => toggleFavorite(product.id)}>{favorites.includes(product.id) ? '★' : '☆'}</button>
-                <button type="button" className="min-h-20 w-full text-right" onClick={() => addProduct(product)}>
+                <button type="button" aria-label={`إضافة ${product.name} إلى السلة`} className="min-h-20 w-full rounded-xl text-right focus-visible:outline-offset-4" onClick={() => addProduct(product)}>
                   <span className="block font-bold">{product.name}</span>
                   <span className="mt-1 block text-sm text-slate-500">{formatMoney(product.retailPrice)}</span>
                   {product.quantity <= product.reorderLevel && <span className="mt-1 block text-xs text-amber-700">مخزون منخفض</span>}
@@ -246,16 +371,19 @@ export function QuickSaleScreen({ store }: Props) {
               </article>
             ))}
           </div>
+          {filtered.length > visibleProductCount && <button type="button" className="mt-3 min-h-11 w-full rounded-xl border border-slate-300 bg-white text-sm font-bold text-[#0f2a47]" onClick={() => setVisibleProductCount((count) => count + 24)}>عرض المزيد من المنتجات ({filtered.length - visibleProductCount} متبقية)</button>}
+          </>
+          )}
         </section>
 
-        <aside className="rounded-3xl border border-amber-200/70 bg-white p-4 dark:border-emerald-800 dark:bg-emerald-950">
+        <aside className="rounded-3xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-700 dark:bg-[#0b2035]">
           <h2 className="font-bold">السلة</h2>
           {lines.length === 0 ? (
             <p className="py-8 text-center text-sm text-slate-500">السلة فارغة</p>
           ) : (
             <div className="mt-3 space-y-3">
               {lines.map((line, index) => (
-                <div key={line.product.id} className="rounded-2xl border border-slate-200 p-3 dark:border-emerald-800">
+                <div key={`${line.product.id}:${line.unit}`} className="rounded-2xl border border-slate-200 p-3 dark:border-slate-700">
                   <div className="flex items-start justify-between gap-2">
                     <span className="font-bold">{line.product.name}</span>
                     <button type="button" className="text-red-600" onClick={() => setLines((current) => current.filter((_, lineIndex) => lineIndex !== index))}>حذف</button>
@@ -311,11 +439,14 @@ export function QuickSaleScreen({ store }: Props) {
                 <input inputMode="numeric" className="min-h-11 rounded-xl border px-3" placeholder="آجل" value={creditPaid} onChange={(event) => setCreditPaid(event.target.value)} />
               </div>
               <p className="text-lg font-bold">الإجمالي: {formatMoney(total)}</p>
-              {error && <p className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">{error}</p>}
               {success && (
                 <div className="rounded-xl bg-emerald-50 px-3 py-2 text-sm">
                   تم حفظ الفاتورة
-                  <button type="button" className="mr-3 underline" onClick={() => printReceipt(success)}>طباعة الإيصال</button>
+                  <div className="mt-2 flex flex-wrap gap-3">
+                    <button type="button" className="underline" onClick={() => printReceipt(success)}>طباعة / حفظ PDF</button>
+                    <button type="button" className="underline" onClick={() => shareReceiptWhatsApp(success)}>إرسال ملخص واتساب</button>
+                    <button type="button" className="underline" onClick={() => void shareReceiptPdfWhatsApp(success)}>إرسال PDF عبر واتساب</button>
+                  </div>
                 </div>
               )}
               <button type="button" disabled={saving} className="min-h-12 w-full rounded-2xl bg-emerald-900 font-bold text-white disabled:opacity-40" onClick={checkout}>{saving ? 'جارٍ الحفظ...' : 'حفظ البيع'}</button>
@@ -324,7 +455,7 @@ export function QuickSaleScreen({ store }: Props) {
 
           <div className="mt-5 border-t pt-4">
             <input className="min-h-11 w-full rounded-xl border px-3" placeholder="اسم السلة المعلقة" value={suspendedName} onChange={(event) => setSuspendedName(event.target.value)} />
-            <button type="button" disabled={lines.length === 0} className="mt-2 min-h-11 w-full rounded-xl border border-emerald-300 disabled:opacity-40" onClick={suspendCart}>تعليق السلة</button>
+            <button type="button" disabled={lines.length === 0} className="mt-2 min-h-11 w-full rounded-xl border border-[#e8590c] disabled:opacity-40" onClick={suspendCart}>تعليق السلة</button>
             {carts.map((cart) => (
               <button type="button" key={cart.id} className="mt-2 block min-h-11 w-full rounded-xl border px-3 text-right" onClick={() => void restoreCart(cart)}>
                 {cart.name} · {cart.lines.length} أصناف

@@ -1,7 +1,11 @@
 import 'fake-indexeddb/auto'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '../data/db'
 import { completeFirstRun } from './setup'
+
+vi.mock('../data/cloudStore', () => ({
+  ensureCloudStore: vi.fn(async () => ({ id: 'test-store-id', ownerUserId: 'test-user-id' })),
+}))
 
 beforeEach(async () => {
   await db.delete()
@@ -53,8 +57,41 @@ describe('معالج أول تشغيل', () => {
       0,
     )).toBe(cash?.balance)
 
+    const events = await db.syncOutbox.where('storeId').equals(store.id).toArray()
+    expect(events).toHaveLength(7)
+    expect(events.filter((event) => event.eventType === 'product.created')).toHaveLength(2)
+    expect(events.filter((event) => event.eventType === 'customer.created')).toHaveLength(1)
+    expect(events.filter((event) => event.eventType === 'supplier.created')).toHaveLength(1)
+    expect(events.filter((event) => event.eventType === 'debt.opening_created')).toHaveLength(2)
+    expect(events.filter((event) => event.eventType === 'cash.opening_created')).toHaveLength(1)
+    const customerEvent = events.find((event) => event.eventType === 'customer.created')
+    const supplierEvent = events.find((event) => event.eventType === 'supplier.created')
+    const openingDebtEvents = events.filter((event) => event.eventType === 'debt.opening_created')
+    expect(customerEvent?.payload).not.toHaveProperty('openingDebt')
+    expect(supplierEvent?.payload).not.toHaveProperty('openingDebt')
+    expect(openingDebtEvents.map((event) => (event.payload.debt as { originalAmount: number }).originalAmount).sort()).toEqual([300, 500])
+    expect(events.every((event) => event.payload.schemaVersion === 1)).toBe(true)
+
     const sales = await db.sales.where('storeId').equals(store.id).count()
     expect(sales).toBe(0)
+  })
+
+  it('يتراجع عن تهيئة المحل محلياً إذا تعذر تسجيل حدث المزامنة', async () => {
+    const add = vi.spyOn(db.syncOutbox, 'add').mockRejectedValueOnce(new Error('queue_failed'))
+    await expect(completeFirstRun({
+      storeName: 'محل اختبار',
+      activity: 'mixed',
+      openingCash: 1000,
+      inventory: [{ name: 'سكر', quantity: 2, costPerUnit: 100 }],
+      customerDebts: [],
+      supplierDebts: [],
+      idempotencyKey: 'setup-test-rollback',
+    })).rejects.toThrow('queue_failed')
+    expect(await db.stores.count()).toBe(0)
+    expect(await db.products.count()).toBe(0)
+    expect(await db.cashAccounts.count()).toBe(0)
+    expect(await db.syncOutbox.count()).toBe(0)
+    add.mockRestore()
   })
 
   it('يرفض رصيدًا افتتاحيًا سالبًا ويدعم الأرقام العربية', async () => {

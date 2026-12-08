@@ -67,6 +67,8 @@ export interface SaleLineInput {
 }
 
 export interface SaleLine {
+  /** Stable client UUID used to identify this exact invoice line across devices. */
+  lineId?: EntityId
   productId: EntityId
   /** Canonical stock quantity: pieces for piece products, grams for weight products. */
   quantity: number
@@ -101,6 +103,8 @@ export interface PurchaseLineInput {
 }
 
 export interface PurchaseLine {
+  /** Stable client UUID used to identify this exact invoice line across devices. */
+  lineId?: EntityId
   productId: EntityId
   /** Canonical stock quantity: pieces for piece products, grams for weight products. */
   quantity: number
@@ -181,7 +185,7 @@ export interface OperationLog extends BaseRecord {
 export interface SaleReturn extends BaseRecord {
   dateKey: string
   saleId: EntityId
-  lines: Array<{ productId: EntityId; quantity: number; amount: number; cost: number }>
+  lines: Array<{ saleLineId?: EntityId; productId: EntityId; quantity: number; amount: number; cost: number }>
   totalAmount: number
   refundMode: 'cash' | 'credit'
   idempotencyKey: string
@@ -190,7 +194,7 @@ export interface SaleReturn extends BaseRecord {
 export interface PurchaseReturn extends BaseRecord {
   dateKey: string
   purchaseId: EntityId
-  lines: Array<{ productId: EntityId; quantity: number; amount: number }>
+  lines: Array<{ purchaseLineId?: EntityId; productId: EntityId; quantity: number; amount: number }>
   totalAmount: number
   idempotencyKey: string
 }

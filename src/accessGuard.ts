@@ -1,152 +1,74 @@
-import { getSupabaseClient } from "./supabaseClient";
-
-const DEVICE_ID_KEY = "daftar_device_id_v1";
+import { getSupabaseClient } from './supabaseClient'
 
 export interface AccessState {
-  deviceId: string;
-  status: "pending" | "approved" | "blocked";
-  trialDays: number;
-  remainingDays: number;
-  isAllowed: boolean;
+  status: 'active' | 'blocked'
+  accessMode: 'trial' | 'subscription' | 'expired' | 'blocked'
+  trialStartedAt: string
+  trialDays: number
+  remainingDays: number
+  subscriptionUntil: string | null
+  isAllowed: boolean
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
-function getAccessStatus(value: unknown): AccessState["status"] {
-  if (value === "pending" || value === "approved" || value === "blocked") {
-    return value;
+function parseAccessState(value: unknown): AccessState {
+  const record = Array.isArray(value) ? value[0] : value
+  if (!isRecord(record)) {
+    throw new Error('لم تُرجع قاعدة البيانات حالة اشتراك الحساب.')
   }
-  throw new Error("حالة الجهاز في جدول app_access غير معروفة.");
-}
-
-function getTrialDays(value: unknown): number {
-  if (value === null || value === undefined) {
-    return 30;
+  const status = record.status
+  const accessMode = record.access_mode
+  const trialStartedAt = record.trial_started_at
+  const trialDays = Number(record.trial_days)
+  const remainingDays = Number(record.remaining_days)
+  const subscriptionUntil = record.subscription_until
+  if (status !== 'active' && status !== 'blocked') {
+    throw new Error('حالة اشتراك الحساب غير معروفة.')
   }
-
-  const trialDays = Number(value);
-  if (!Number.isInteger(trialDays) || trialDays < 0) {
-    throw new Error("قيمة trial_days في جدول app_access غير صالحة.");
+  if (!['trial', 'subscription', 'expired', 'blocked'].includes(String(accessMode))) {
+    throw new Error('نوع صلاحية الحساب غير معروف.')
   }
-  return trialDays;
-}
-
-function buildAccessState(
-  deviceId: string,
-  record: Record<string, unknown>
-): AccessState {
-  const status = getAccessStatus(record.status);
-  const trialDays = getTrialDays(record.trial_days);
-  const startedAt = record.started_at;
-  const startedTime =
-    startedAt === null || startedAt === undefined
-      ? Date.now()
-      : typeof startedAt === "number"
-        ? startedAt
-        : typeof startedAt === "string"
-          ? Date.parse(startedAt)
-          : Number.NaN;
-
-  if (!Number.isFinite(startedTime)) {
-    throw new Error("تاريخ بدء التجربة في جدول app_access غير صالح.");
+  if (typeof trialStartedAt !== 'string' || !Number.isFinite(Date.parse(trialStartedAt))) {
+    throw new Error('تاريخ بدء التجربة في الحساب غير صالح.')
   }
-
-  const elapsedDays = Math.max(
-    0,
-    Math.floor((Date.now() - startedTime) / (1000 * 60 * 60 * 24))
-  );
-  const remainingDays = Math.max(0, trialDays - elapsedDays);
-
+  if (!Number.isInteger(trialDays) || trialDays < 0 || trialDays > 365 || !Number.isInteger(remainingDays) || remainingDays < 0) {
+    throw new Error('مدة التجربة المتبقية في الحساب غير صالحة.')
+  }
+  if (subscriptionUntil !== null && subscriptionUntil !== undefined && (typeof subscriptionUntil !== 'string' || !Number.isFinite(Date.parse(subscriptionUntil)))) {
+    throw new Error('تاريخ الاشتراك في الحساب غير صالح.')
+  }
+  if (typeof record.is_allowed !== 'boolean') {
+    throw new Error('تعذر التحقق من صلاحية الحساب.')
+  }
+  if ((status === 'blocked') !== (accessMode === 'blocked') || (record.is_allowed && (status !== 'active' || !['trial', 'subscription'].includes(String(accessMode)))) || (accessMode === 'expired' && record.is_allowed)) {
+    throw new Error('بيانات صلاحية الحساب متعارضة. أعد المحاولة أو تواصل مع الدعم.')
+  }
   return {
-    deviceId,
     status,
+    accessMode: accessMode as AccessState['accessMode'],
+    trialStartedAt,
     trialDays,
     remainingDays,
-    isAllowed: status === "approved" && remainingDays > 0,
-  };
+    subscriptionUntil: typeof subscriptionUntil === 'string' ? subscriptionUntil : null,
+    isAllowed: record.is_allowed,
+  }
 }
 
-async function getAccessRecord(
-  deviceId: string
-): Promise<Record<string, unknown> | null> {
-  const { data, error } = await getSupabaseClient()
-    .from("app_access")
-    .select("status,trial_days,started_at")
-    .eq("id", deviceId)
-    .maybeSingle();
-
-  if (error) {
-    throw error;
-  }
-  if (data === null) {
-    return null;
-  }
-  if (!isRecord(data)) {
-    throw new Error("تعذر قراءة سجل الجهاز من جدول app_access.");
-  }
-  return data;
+export async function getAppAccess(): Promise<AccessState> {
+  const { data, error } = await getSupabaseClient().rpc('get_my_account_access')
+  if (error) throw error
+  return parseAccessState(data)
 }
 
-export function getOrCreateDeviceId(): string {
-  let id = localStorage.getItem(DEVICE_ID_KEY);
-  if (!id) {
-    id =
-      "dev_" +
-      Math.random().toString(36).slice(2, 10) +
-      "_" +
-      Date.now().toString(36);
-    localStorage.setItem(DEVICE_ID_KEY, id);
-  }
-  return id;
-}
-
-export async function getAppAccess(): Promise<AccessState | null> {
-  const deviceId = getOrCreateDeviceId();
-  const record = await getAccessRecord(deviceId);
-
-  if (record === null) {
-    return null;
-  }
-
-  return buildAccessState(deviceId, record);
-}
-
-export async function requestTrialAccess(): Promise<AccessState> {
-  const deviceId = getOrCreateDeviceId();
-  const record = await getAccessRecord(deviceId);
-
-  if (record === null) {
-    const nowIso = new Date().toISOString();
-    const { error: insertError } = await getSupabaseClient()
-      .from("app_access")
-      .insert({
-        id: deviceId,
-        device_label: navigator.platform || "جهاز مستخدم",
-        status: "pending",
-        trial_days: 30,
-        started_at: nowIso,
-      });
-
-    if (insertError) {
-      if (insertError.code === "23505") {
-        const existingRecord = await getAccessRecord(deviceId);
-        if (existingRecord !== null) {
-          return buildAccessState(deviceId, existingRecord);
-        }
-      }
-      throw insertError;
-    }
-
-    return {
-      deviceId,
-      status: "pending",
-      trialDays: 30,
-      remainingDays: 30,
-      isAllowed: false,
-    };
-  }
-
-  return buildAccessState(deviceId, record);
+export async function redeemActivationCode(code: string): Promise<AccessState> {
+  const normalizedCode = code.trim()
+  if (!normalizedCode) throw new Error('أدخل كود التفعيل أولاً.')
+  const { error } = await getSupabaseClient().rpc('redeem_activation_code', {
+    p_code: normalizedCode,
+  })
+  if (error) throw error
+  return getAppAccess()
 }

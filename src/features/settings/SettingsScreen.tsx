@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { db } from '../../data/db'
 import { createBackup, importBackup, validateBackup, type BackupPayload } from '../../domain/backup'
 import type { Role, Store } from '../../domain/types'
+import { DEBT_REMINDER_DEFAULT_TEMPLATE, buildDebtReminderMessage, saveDebtReminderTemplate, getDebtReminderTemplate, validateDebtReminderTemplate } from '../../domain/debtReminderTemplate'
 
 interface Props {
   store: Store
@@ -17,6 +18,8 @@ export function SettingsScreen({ store, onStoreChange }: Props) {
   const [newStoreName, setNewStoreName] = useState('')
   const [persistentStorage, setPersistentStorage] = useState(false)
   const [backupReminder, setBackupReminder] = useState(false)
+  const [debtReminderTemplate, setDebtReminderTemplate] = useState('')
+  const [templateError, setTemplateError] = useState('')
   const fileRef = useRef<HTMLInputElement>(null)
 
   async function reload() {
@@ -25,6 +28,7 @@ export function SettingsScreen({ store, onStoreChange }: Props) {
 
   useEffect(() => {
     void reload()
+    setDebtReminderTemplate(getDebtReminderTemplate(store.id))
     if (navigator.storage?.persisted) {
       void navigator.storage.persisted().then(setPersistentStorage)
     }
@@ -35,11 +39,29 @@ export function SettingsScreen({ store, onStoreChange }: Props) {
       const elapsed = Date.now() - new Date(lastBackup).getTime()
       setBackupReminder(elapsed > 7 * 24 * 60 * 60 * 1000)
     }
-  }, [])
+  }, [store.id])
 
   async function switchStore(next: Store) {
     setRole(next.role)
+    setDebtReminderTemplate(getDebtReminderTemplate(next.id))
+    setTemplateError('')
     onStoreChange(next)
+  }
+
+  function saveReminderTemplate() {
+    const validationError = validateDebtReminderTemplate(debtReminderTemplate)
+    if (validationError) {
+      setTemplateError(validationError)
+      return
+    }
+    try {
+      saveDebtReminderTemplate(store.id, debtReminderTemplate)
+      setTemplateError('')
+      setSuccess('تم حفظ نص تذكير الديون لهذا المحل على هذا الجهاز')
+      setError('')
+    } catch (caught) {
+      setTemplateError(caught instanceof Error ? caught.message : 'تعذر حفظ نص التذكير')
+    }
   }
 
   async function setRoleForStore(nextRole: Role) {
@@ -98,8 +120,12 @@ export function SettingsScreen({ store, onStoreChange }: Props) {
       const link = document.createElement('a')
       link.href = url
       link.download = `daftar-backup-${new Date().toISOString().slice(0, 10)}.json`
+      link.style.display = 'none'
+      document.body.appendChild(link)
       link.click()
-      URL.revokeObjectURL(url)
+      link.remove()
+      // Keep the object URL alive long enough for mobile browsers to begin the download.
+      window.setTimeout(() => URL.revokeObjectURL(url), 60_000)
       localStorage.setItem('last-backup-date', new Date().toISOString())
       setBackupReminder(false)
       setSuccess('تم تجهيز النسخة الاحتياطية للتنزيل')
@@ -112,6 +138,18 @@ export function SettingsScreen({ store, onStoreChange }: Props) {
     setError('')
     setSuccess('')
     setPreview(null)
+    if (file.size === 0) {
+      setError('ملف النسخة فارغ.')
+      return
+    }
+    if (file.size > 25 * 1024 * 1024) {
+      setError('حجم ملف النسخة يتجاوز 25 ميجابايت. اختر ملفاً أصغر أو اطلب المساعدة لتقسيم النسخة.')
+      return
+    }
+    if (!file.name.toLowerCase().endsWith('.json') && file.type !== 'application/json') {
+      setError('اختر ملف نسخة احتياطية بصيغة JSON.')
+      return
+    }
     try {
       const text = await file.text()
       const parsed: unknown = JSON.parse(text)
@@ -135,7 +173,8 @@ export function SettingsScreen({ store, onStoreChange }: Props) {
       setPreview(null)
       if (fileRef.current) fileRef.current.value = ''
       setSuccess(`تم استيراد النسخة، وعدد السجلات: ${count}`)
-      const active = (await db.stores.toArray()).find((item) => item.onboardingCompleted === true)
+      const restoredStores = (await db.stores.toArray()).filter((item) => item.onboardingCompleted === true)
+      const active = restoredStores.find((item) => item.id === store.id) ?? restoredStores[0]
       if (active) onStoreChange(active)
       await reload()
     } catch (caught) {
@@ -145,10 +184,11 @@ export function SettingsScreen({ store, onStoreChange }: Props) {
 
   return (
     <main className="mx-auto w-full max-w-5xl px-4 py-6 md:px-8">
-      <h1 className="text-2xl font-bold text-emerald-950 dark:text-amber-100">الإعدادات والمحلات والأدوار</h1>
+      <h1 className="text-2xl font-bold text-[#0f2a47] dark:text-slate-100">الإعدادات والمحلات والأدوار</h1>
 
-      <section className="mt-5 rounded-3xl border border-amber-200/70 bg-white p-5 dark:border-emerald-800 dark:bg-emerald-950">
+      <section className="mt-5 rounded-3xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-[#0b2035]">
         <h2 className="font-bold">المحل الحالي</h2>
+        <p className="mt-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm leading-6 text-amber-900">تنبيه: تبديل الدور وإنشاء محل من هذه الشاشة يُحفظان محلياً على هذا الجهاز فقط حالياً. لا يمثل ذلك صلاحيات حساب آمنة أو إنشاء محل سحابي.</p>
         <p className="mt-2 text-lg">{store.name}</p>
         <div className="mt-4 grid gap-3 sm:grid-cols-2">
           <select className="min-h-12 rounded-xl border px-3" value={store.id} onChange={(event) => {
@@ -157,28 +197,61 @@ export function SettingsScreen({ store, onStoreChange }: Props) {
           }}>
             {stores.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
           </select>
-          <select className="min-h-12 rounded-xl border px-3" value={role} onChange={(event) => void setRoleForStore(event.target.value as Role)}>
+          <label className="block text-sm font-semibold text-slate-700">الدور المحلي الحالي (للمعاينة فقط)
+          <select className="mt-1 min-h-12 w-full rounded-xl border px-3" value={role} onChange={(event) => void setRoleForStore(event.target.value as Role)}>
             <option value="owner">مالك</option>
             <option value="manager">مدير</option>
             <option value="cashier">كاشير</option>
           </select>
+          </label>
         </div>
         <div className="mt-4 flex gap-2">
-          <input className="min-h-12 flex-1 rounded-xl border px-3" placeholder="اسم محل جديد" value={newStoreName} onChange={(event) => setNewStoreName(event.target.value)} />
-          <button type="button" className="min-h-12 rounded-xl border border-emerald-300 px-4" onClick={addStore}>إنشاء محل</button>
+          <input className="min-h-12 flex-1 rounded-xl border px-3" placeholder="اسم محل محلي جديد" value={newStoreName} onChange={(event) => setNewStoreName(event.target.value)} />
+          <button type="button" className="min-h-12 rounded-xl border border-[#e8590c] px-4" onClick={addStore}>إنشاء محل محلي</button>
         </div>
       </section>
 
-      <section className="mt-5 rounded-3xl border border-amber-200/70 bg-white p-5 dark:border-emerald-800 dark:bg-emerald-950">
+      <section className="mt-5 rounded-3xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-[#0b2035]">
+        <h2 className="font-bold">رسائل تذكير الديون</h2>
+        <p className="mt-2 text-sm leading-6 text-slate-500">اكتب أسلوب الرسالة الذي يناسبك. سيستخدم النص نفسه عند تجهيز تذكير واتساب أو SMS، مع إدراج بيانات العميل والمحل والمبلغ تلقائياً.</p>
+        <div className="mt-3 rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm leading-7 text-slate-700">
+          <p className="font-bold">قواعد ثابتة لا تحذفها من النص:</p>
+          <ul className="mt-1 list-inside list-disc">
+            <li><code>{'{customerName}'}</code> اسم العميل</li>
+            <li><code>{'{storeName}'}</code> اسم المحل</li>
+            <li><code>{'{balance}'}</code> المبلغ المستحق</li>
+          </ul>
+          <p className="mt-1 text-xs text-slate-500">يمكنك تغيير التحية وطريقة الكلام، لكن هذه المتغيرات تبقى ضرورية حتى لا تُرسل رسالة ناقصة.</p>
+        </div>
+        <textarea
+          className="mt-3 min-h-32 w-full rounded-xl border border-slate-300 p-3 text-sm leading-7 dark:border-slate-600 dark:bg-[#102b45]"
+          value={debtReminderTemplate}
+          onChange={(event) => { setDebtReminderTemplate(event.target.value); setTemplateError('') }}
+          aria-label="نص تذكير الديون"
+          placeholder={DEBT_REMINDER_DEFAULT_TEMPLATE}
+        />
+        {templateError && <p className="mt-2 text-sm text-red-700" role="alert">{templateError}</p>}
+        <div className="mt-3 rounded-xl border border-slate-200 bg-slate-50 p-3">
+          <p className="text-xs font-bold text-slate-500">معاينة شكل الرسالة</p>
+          <p className="mt-2 whitespace-pre-wrap text-sm leading-7 text-slate-800">{buildDebtReminderMessage(debtReminderTemplate || DEBT_REMINDER_DEFAULT_TEMPLATE, { customerName: 'أحمد', storeName: store.name, balance: '5,000 ر.ي' })}</p>
+        </div>
+
+        <div className="mt-3 flex flex-wrap gap-2">
+          <button type="button" className="min-h-11 rounded-xl bg-[#0f2a47] px-5 font-bold text-white" onClick={saveReminderTemplate}>حفظ نص التذكير</button>
+          <button type="button" className="min-h-11 rounded-xl border border-slate-300 px-4" onClick={() => { setDebtReminderTemplate(DEBT_REMINDER_DEFAULT_TEMPLATE); setTemplateError('') }}>استعادة النص الافتراضي</button>
+        </div>
+      </section>
+
+      <section className="mt-5 rounded-3xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-[#0b2035]">
         <h2 className="font-bold">النسخ الاحتياطي</h2>
         {backupReminder && (
           <p className="mt-3 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">
             تذكير: يُفضل عمل نسخة احتياطية الآن وحفظها خارج المتصفح.
           </p>
         )}
-        <p className="mt-2 text-sm text-slate-500">صدّر نسخة JSON دورية، ثم احفظها خارج المتصفح. الاستيراد يمسح البيانات الحالية ويستبدلها بالنسخة بعد تأكيدها.</p>
+        <p className="mt-2 text-sm text-slate-500">صدّر نسخة JSON دورية، ثم احفظها خارج المتصفح. الاستيراد يستبدل جميع بيانات المحلات المحفوظة على هذا الجهاز بالنسخة المختارة، وليس المحل الحالي فقط.</p>
         <div className="mt-4 flex flex-wrap gap-2">
-          <button type="button" className="min-h-12 rounded-xl bg-emerald-900 px-5 font-bold text-white" onClick={exportBackup}>تصدير النسخة الاحتياطية</button>
+          <button type="button" className="min-h-12 rounded-xl bg-[#0f2a47] px-5 font-bold text-white" onClick={exportBackup}>تصدير النسخة الاحتياطية</button>
           <input ref={fileRef} type="file" accept=".json,application/json" onChange={(event) => {
             const file = event.target.files?.[0]
             if (file) void readBackup(file)
@@ -189,13 +262,15 @@ export function SettingsScreen({ store, onStoreChange }: Props) {
           <div className="mt-4 rounded-2xl border border-amber-300 bg-amber-50 p-4">
             <p className="font-bold">معاينة النسخة</p>
             <p className="mt-1 text-sm">الإصدار: {preview.schemaVersion} · تاريخ التصدير: {preview.exportedAt}</p>
-            <p className="mt-1 text-sm">عدد جداول النسخة: {Object.keys(preview.tables).length}</p>
-            <button type="button" className="mt-3 min-h-11 rounded-xl border border-red-300 px-4 text-red-700" onClick={confirmImport}>تأكيد الاستبدال والاستيراد</button>
+            <p className="mt-1 text-sm">المحلات داخل النسخة: {preview.tables.stores.map((item) => String((item as { name?: unknown }).name ?? 'محل دون اسم')).join('، ') || 'لا توجد محلات'}</p>
+            <p className="mt-1 text-sm">عدد السجلات: {Object.values(preview.tables).reduce((total, rows) => total + rows.length, 0)} · عدد الجداول: {Object.keys(preview.tables).length}</p>
+            <p className="mt-2 text-sm font-semibold text-red-800">تنبيه نهائي: سيؤدي التأكيد إلى استبدال بيانات جميع المحلات الحالية على هذا الجهاز. صدّر نسخة من بياناتك الحالية أولاً إذا كنت تحتاج الاحتفاظ بها.</p>
+            <button type="button" className="mt-3 min-h-11 rounded-xl border border-red-300 px-4 text-red-700" onClick={confirmImport}>أؤكد استبدال جميع البيانات واستيراد النسخة</button>
           </div>
         )}
       </section>
 
-      <section className="mt-5 rounded-3xl border border-amber-200/70 bg-white p-5 dark:border-emerald-800 dark:bg-emerald-950">
+      <section className="mt-5 rounded-3xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-[#0b2035]">
         <h2 className="font-bold">حماية تخزين البيانات</h2>
         <p className="mt-2 text-sm text-slate-500">
           الحالة: {persistentStorage ? 'التخزين الدائم مفعل' : 'التخزين غير مؤكد كدائم'}
@@ -203,7 +278,7 @@ export function SettingsScreen({ store, onStoreChange }: Props) {
         <button
           type="button"
           disabled={persistentStorage}
-          className="mt-3 min-h-12 rounded-xl border border-emerald-300 px-5 disabled:opacity-40"
+          className="mt-3 min-h-12 rounded-xl border border-[#e8590c] px-5 disabled:opacity-40"
           onClick={requestPersistentStorage}
         >
           طلب التخزين الدائم

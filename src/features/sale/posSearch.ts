@@ -1,5 +1,7 @@
 export interface PosSearchableProduct {
   name: string
+  barcode?: string
+  category?: string
   unitBarcode?: string
   cartonBarcode?: string
   extraField?: string
@@ -13,7 +15,7 @@ export function filterPosProducts<T extends PosSearchableProduct>(
   if (!needle) return [...products]
 
   return products.filter((product) =>
-    [product.name, product.unitBarcode, product.cartonBarcode, product.extraField]
+    [product.name, product.barcode, product.unitBarcode, product.cartonBarcode, product.category, product.extraField]
       .some((value) => value?.toLocaleLowerCase().includes(needle)),
   )
 }

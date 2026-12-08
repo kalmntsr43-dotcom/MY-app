@@ -1,6 +1,6 @@
 # Phase 8.1 — Backup and restore integrity
 
-Status: implementation completed and verified on the development branch.
+Status: implementation completed; latest UI safeguards are awaiting CI verification on the development branch.
 
 ## Findings addressed
 
@@ -16,6 +16,9 @@ The previous backup validator checked several invoice and party references, but 
 - Validate payment allocations: same party and store as the payment/debt, positive safe integer amounts, non-negative allocation order, no duplicate payment/debt pair, and exact reconciliation of each payment total.
 - Existing validation of invoices, customers, suppliers, products, returns, and suspended carts remains in place.
 - All validation runs before import clears or writes any live table; import remains a single read-write transaction.
+- Restore UI rejects empty, non-JSON and files larger than 25 MB before parsing.
+- Restore preview displays the included shop names and total record count, and explicitly warns that confirmation replaces data for every local shop on this device.
+- After restore, the previously selected shop is reselected when it exists in the backup; otherwise the first completed shop is selected.
 
 ## Automated coverage
 

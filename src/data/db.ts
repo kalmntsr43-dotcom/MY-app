@@ -23,6 +23,75 @@ import type {
   DayClose,
 } from '../domain/types'
 
+
+export type SyncEventType =
+  | 'cash.opening_created'
+  | 'sale.created'
+  | 'purchase.created'
+  | 'payment.created'
+  | 'expense.created'
+  | 'cash.withdrawal_created'
+  | 'sale_return.created'
+  | 'purchase_return.created'
+  | 'inventory.damage_created'
+  | 'inventory.stock_count_created'
+  | 'sale.cancelled'
+  | 'purchase.cancelled'
+  | 'product.created'
+  | 'product.updated'
+  | 'product.archived'
+  | 'customer.created'
+  | 'supplier.created'
+  | 'debt.opening_created'
+
+export type SyncEntityType =
+  | 'product'
+  | 'customer'
+  | 'supplier'
+  | 'sale'
+  | 'purchase'
+  | 'debt'
+  | 'payment'
+  | 'paymentAllocation'
+  | 'cashAccount'
+  | 'cashMovement'
+  | 'expense'
+  | 'saleReturn'
+  | 'purchaseReturn'
+  | 'saleLine'
+  | 'purchaseLine'
+  | 'saleReturnLine'
+  | 'purchaseReturnLine'
+  | 'damage'
+  | 'stockCount'
+  | 'stockMovement'
+
+export interface SyncEntityMapping {
+  id: string
+  storeId: string
+  entityType: SyncEntityType
+  localId: string
+  remoteId: string
+  createdAt: string
+  updatedAt: string
+}
+
+export interface SyncOutboxRecord {
+  id: string
+  storeId: string
+  eventType: SyncEventType
+  idempotencyKey: string
+  payload: Record<string, unknown>
+  status: 'pending' | 'processing'
+  attempts: number
+  nextAttemptAt: string
+  leaseExpiresAt?: string
+  leaseToken?: string
+  lastError?: string
+  createdAt: string
+  updatedAt: string
+}
+
 export class ShopDatabase extends Dexie {
   stores!: EntityTable<Store, 'id'>
   products!: EntityTable<Product, 'id'>
@@ -45,6 +114,8 @@ export class ShopDatabase extends Dexie {
   stockMovements!: EntityTable<StockMovement, 'id'>
   stockCounts!: EntityTable<StockCount, 'id'>
   dayCloses!: EntityTable<DayClose, 'id'>
+  syncOutbox!: EntityTable<SyncOutboxRecord, 'id'>
+  syncEntityMappings!: EntityTable<SyncEntityMapping, 'id'>
 
   constructor(name = 'daftar-al-mahall-v2') {
     super(name)
@@ -70,6 +141,15 @@ export class ShopDatabase extends Dexie {
       stockMovements: 'id, storeId, productId, dateKey, type, referenceId',
       stockCounts: 'id, storeId, productId, dateKey, idempotencyKey',
       dayCloses: 'id, storeId, dateKey, idempotencyKey, [storeId+idempotencyKey], [storeId+dateKey]',
+    })
+    this.version(3).stores({
+      syncOutbox: 'id, storeId, idempotencyKey, status, nextAttemptAt, createdAt, [storeId+status+nextAttemptAt], [storeId+createdAt], [storeId+idempotencyKey]',
+    })
+    this.version(4).stores({
+      syncEntityMappings: 'id, storeId, entityType, &[storeId+entityType+localId], &[storeId+entityType+remoteId]',
+    })
+    this.version(5).stores({
+      syncEntityMappings: 'id, storeId, entityType, localId, remoteId, &[storeId+entityType+localId], &[storeId+entityType+remoteId]',
     })
   }
 }

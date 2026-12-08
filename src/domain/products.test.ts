@@ -1,5 +1,5 @@
 import 'fake-indexeddb/auto'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '../data/db'
 import { archiveProduct, importProductCsv, listProducts, previewProductCsv, saveProduct } from './products'
 
@@ -30,12 +30,87 @@ describe('إدارة المنتجات', () => {
     expect(await listProducts('store-1', true)).toHaveLength(1)
   })
 
+  it('يسجل إنشاء المنتج وتعديله وأرشفته في الطابور المحلي', async () => {
+    const product = await saveProduct('store-1', {
+      name: 'شاحن',
+      quantity: 4,
+      unit: 'piece',
+      unitsPerCarton: 1,
+      stockValue: 0,
+      lastKnownCost: 100,
+      retailPrice: 150,
+      wholesalePrice: 130,
+      reorderLevel: 1,
+      archived: false,
+    })
+    let events = await db.syncOutbox.where('storeId').equals('store-1').toArray()
+    expect(events).toHaveLength(1)
+    expect(events[0]).toMatchObject({
+      eventType: 'product.created',
+      payload: {
+        schemaVersion: 1,
+        product: { id: product.id, name: 'شاحن', quantity: 4 },
+        openingMovement: { productId: product.id, quantityChange: 4, type: 'opening' },
+      },
+    })
+
+    const updated = await saveProduct('store-1', { ...product, retailPrice: 175 }, product.id)
+    await archiveProduct('store-1', product.id)
+    events = await db.syncOutbox.where('storeId').equals('store-1').toArray()
+    const eventByType = new Map(events.map((event) => [event.eventType, event]))
+    expect([...eventByType.keys()].sort()).toEqual([
+      'product.archived', 'product.created', 'product.updated',
+    ])
+    expect(eventByType.get('product.updated')?.payload).toMatchObject({ product: { id: updated.id, retailPrice: 175 } })
+    expect(eventByType.get('product.archived')?.payload).toMatchObject({ product: { id: product.id, archived: true } })
+  })
+
+  it('يتراجع عن إنشاء المنتج وحركة المخزون إذا تعذر تسجيل حدث المزامنة', async () => {
+    const add = vi.spyOn(db.syncOutbox, 'add').mockRejectedValueOnce(new Error('queue_failed'))
+    await expect(saveProduct('store-1', {
+      name: 'صنف تجريبي',
+      quantity: 5,
+      unit: 'piece',
+      unitsPerCarton: 1,
+      stockValue: 0,
+      lastKnownCost: 100,
+      retailPrice: 150,
+      wholesalePrice: 130,
+      reorderLevel: 0,
+      archived: false,
+    })).rejects.toThrow('queue_failed')
+    expect(await db.products.where('storeId').equals('store-1').count()).toBe(0)
+    expect(await db.stockMovements.where('storeId').equals('store-1').count()).toBe(0)
+    add.mockRestore()
+  })
+
   it('يعرض أخطاء CSV ولا يحفظ شيئًا عند وجود خطأ', async () => {
     const preview = previewProductCsv('الاسم,الكمية,التكلفة,سعر التجزئة,سعر الجملة,الباركود,التصنيف\nسكر,10,100,150,130,111,مواد غذائية\nشاي,خطأ,200,250,220,112,مشروبات')
     expect(preview).toHaveLength(2)
     expect(preview[1].error).toBe('تنسيق رقم غير صحيح')
     await expect(importProductCsv('store-1', 'الاسم,الكمية,التكلفة,سعر التجزئة,سعر الجملة,الباركود,التصنيف\nسكر,خطأ,100,150,130,111,مواد غذائية'))
       .rejects.toThrow('يوجد أخطاء')
+  })
+
+  it('يقرأ الفواصل وعلامات الاقتباس داخل حقول CSV', () => {
+    const preview = previewProductCsv(
+      'الاسم,الكمية,التكلفة,سعر التجزئة,سعر الجملة,الباركود,التصنيف\n"شاي ""فاخر"", كبير",١,١٠٠,١٥٠,١٣٠,111,"مشروبات، ساخنة"',
+    )
+    expect(preview).toHaveLength(1)
+    expect(preview[0]).toMatchObject({
+      name: 'شاي "فاخر", كبير',
+      category: 'مشروبات، ساخنة',
+      quantity: 1,
+    })
+  })
+
+  it('يرفض ملف CSV بعلامات اقتباس غير مكتملة', () => {
+    expect(() => previewProductCsv('"اسم غير مكتمل,10,100')).toThrow('علامات الاقتباس')
+  })
+
+  it('يرفض استيراد ملف CSV فارغ', async () => {
+    await expect(importProductCsv('store-1', '  \n , , \n')).rejects.toThrow('لا يحتوي على منتجات')
+    expect(await db.products.where('storeId').equals('store-1').count()).toBe(0)
   })
 
   it('يستورد الصفوف الصحيحة ويحافظ على الأرقام العربية', async () => {

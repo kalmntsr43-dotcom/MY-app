@@ -1,0 +1,1047 @@
+import 'fake-indexeddb/auto'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { getSupabaseClient } from '../supabaseClient'
+import { db } from './db'
+import { enqueueSyncEvent, getSyncQueueSummary } from './syncOutbox'
+import { getSyncEntityMapping, saveSyncEntityMapping } from './syncEntityMap'
+import { processSyncQueue } from './syncWorker'
+
+vi.mock('../supabaseClient', () => ({
+  getSupabaseClient: vi.fn(),
+}))
+
+const STORE_ID = '10000000-0000-4000-8000-000000000001'
+
+function mockRpc() {
+  const rpc = vi.fn(async (name: string, args: Record<string, unknown>) => {
+    if (name === 'apply_inventory_damage_sync_event') {
+      return {
+        data: {
+          ok: true,
+          entityType: 'damage',
+          localId: args.p_local_damage_id,
+          remoteId: '86880000-0000-4000-8000-000000000001',
+          stockMovementRemoteId: '86880000-0000-4000-8000-000000000002',
+          cost: 50,
+        },
+        error: null,
+      }
+    }
+    if (name === 'apply_stock_count_sync_event') {
+      return {
+        data: {
+          ok: true,
+          entityType: 'stockCount',
+          localId: args.p_local_count_id,
+          remoteId: '86890000-0000-4000-8000-000000000001',
+          stockMovementRemoteId: '86890000-0000-4000-8000-000000000002',
+          systemQuantity: 10,
+          actualQuantity: 8,
+          difference: -2,
+          costImpact: -100,
+        },
+        error: null,
+      }
+    }
+    if (name === 'apply_sale_cancel_sync_event') {
+      return {
+        data: {
+          ok: true,
+          entityType: 'sale',
+          localId: args.p_local_sale_id,
+          remoteId: '86920000-0000-4000-8000-000000000001',
+        },
+        error: null,
+      }
+    }
+    if (name === 'apply_purchase_cancel_sync_event') {
+      return {
+        data: {
+          ok: true,
+          entityType: 'purchase',
+          localId: args.p_local_purchase_id,
+          remoteId: '86930000-0000-4000-8000-000000000001',
+        },
+        error: null,
+      }
+    }
+    if (name === 'apply_sale_return_sync_event') {
+      return {
+        data: {
+          ok: true,
+          entityType: 'saleReturn',
+          localId: args.p_local_return_id,
+          remoteId: '86600000-0000-4000-8000-000000000001',
+          totalAmount: 100,
+        },
+        error: null,
+      }
+    }
+    if (name === 'apply_purchase_return_sync_event') {
+      return {
+        data: {
+          ok: true,
+          entityType: 'purchaseReturn',
+          localId: args.p_local_return_id,
+          remoteId: '86700000-0000-4000-8000-000000000001',
+          totalAmount: 100,
+        },
+        error: null,
+      }
+    }
+    if (name === 'apply_cash_withdrawal_sync_event') {
+      return {
+        data: {
+          ok: true,
+          entityType: 'cashMovement',
+          localId: args.p_local_cash_movement_id,
+          remoteId: '86500000-0000-4000-8000-000000000001',
+        },
+        error: null,
+      }
+    }
+    if (name === 'apply_expense_sync_event') {
+      return {
+        data: {
+          ok: true,
+          entityType: 'expense',
+          localId: args.p_local_expense_id,
+          remoteId: '85000000-0000-4000-8000-000000000001',
+          cashMovementRemoteId: '86000000-0000-4000-8000-000000000001',
+        },
+        error: null,
+      }
+    }
+    if (name === 'apply_payment_sync_event') {
+      const allocations = Array.isArray(args.p_allocations) ? args.p_allocations : []
+      return {
+        data: {
+          ok: true,
+          entityType: 'payment',
+          localId: args.p_local_payment_id,
+          remoteId: '84000000-0000-4000-8000-000000000001',
+          allocationCount: allocations.length,
+        },
+        error: null,
+      }
+    }
+    if (name === 'apply_sale_sync_event') {
+      return {
+        data: {
+          ok: true,
+          entityType: 'sale',
+          localId: args.p_local_sale_id,
+          remoteId: '80000000-0000-4000-8000-000000000001',
+          debtRemoteId: '81000000-0000-4000-8000-000000000001',
+        },
+        error: null,
+      }
+    }
+    if (name === 'apply_purchase_sync_event') {
+      return {
+        data: {
+          ok: true,
+          entityType: 'purchase',
+          localId: args.p_local_purchase_id,
+          remoteId: '82000000-0000-4000-8000-000000000001',
+          debtRemoteId: '83000000-0000-4000-8000-000000000001',
+        },
+        error: null,
+      }
+    }
+    if (name === 'apply_catalog_sync_event') {
+      const entity = args.p_entity as Record<string, unknown>
+      const eventType = String(args.p_event_type)
+      const entityType = eventType.startsWith('product.')
+        ? 'product'
+        : eventType === 'customer.created' ? 'customer' : 'supplier'
+      const opening = args.p_opening_movement as Record<string, unknown> | null
+      return {
+        data: {
+          ok: true,
+          entityType,
+          localId: args.p_local_id,
+          remoteId: args.p_local_id,
+          openingMovementId: opening?.id ?? null,
+          name: entity.name,
+        },
+        error: null,
+      }
+    }
+    if (name === 'apply_opening_debt_sync_event') {
+      const debt = args.p_debt as Record<string, unknown>
+      return {
+        data: { ok: true, entityType: 'debt', localId: debt.id, remoteId: debt.id },
+        error: null,
+      }
+    }
+    if (name === 'apply_cash_opening_sync_event') {
+      return {
+        data: {
+          ok: true,
+          entityType: 'cashAccount',
+          localId: args.p_local_cash_account_id,
+          remoteId: '20000000-0000-4000-8000-000000000001',
+        },
+        error: null,
+      }
+    }
+    throw new Error(`Unexpected RPC: ${name}`)
+  })
+  vi.mocked(getSupabaseClient).mockReturnValue({ rpc } as never)
+  return rpc
+}
+
+beforeEach(async () => {
+  await db.delete()
+  await db.open()
+  vi.clearAllMocks()
+})
+
+describe('ordered sync worker', () => {
+  it('syncs a party before its opening debt and records both mappings', async () => {
+    const rpc = mockRpc()
+    const customerId = '30000000-0000-4000-8000-000000000001'
+    const debtId = '40000000-0000-4000-8000-000000000001'
+    const customer = {
+      id: customerId,
+      storeId: STORE_ID,
+      name: 'عميل اختبار',
+      phone: undefined,
+      creditLimit: 0,
+      balance: 250,
+      createdAt: '2026-12-08T10:00:00.000Z',
+      updatedAt: '2026-12-08T10:00:00.000Z',
+    }
+    const debt = {
+      id: debtId,
+      storeId: STORE_ID,
+      partyType: 'customer',
+      partyId: customerId,
+      referenceId: STORE_ID,
+      originalAmount: 250,
+      remainingAmount: 250,
+      dateKey: '2026-12-08',
+      settled: false,
+      createdAt: '2026-12-08T10:00:00.000Z',
+      updatedAt: '2026-12-08T10:00:00.000Z',
+    }
+
+    await enqueueSyncEvent({
+      storeId: STORE_ID,
+      eventType: 'customer.created',
+      idempotencyKey: 'customer-created-worker-001',
+      payload: { schemaVersion: 1, customer },
+      now: new Date('2026-12-08T10:00:00.000Z'),
+    })
+    await enqueueSyncEvent({
+      storeId: STORE_ID,
+      eventType: 'debt.opening_created',
+      idempotencyKey: 'opening-debt-worker-001',
+      payload: { schemaVersion: 1, party: customer, debt },
+      now: new Date('2026-12-08T10:00:01.000Z'),
+    })
+
+    const result = await processSyncQueue(STORE_ID)
+
+    expect(result).toMatchObject({ claimed: 2, synced: 2, failed: 0, blockedByDependencies: 0, remaining: 0 })
+    expect(rpc.mock.calls.map(([name]) => name)).toEqual([
+      'apply_catalog_sync_event',
+      'apply_opening_debt_sync_event',
+    ])
+    expect(await getSyncEntityMapping(STORE_ID, 'customer', customerId)).toMatchObject({ remoteId: customerId })
+    expect(await getSyncEntityMapping(STORE_ID, 'debt', debtId)).toMatchObject({ remoteId: debtId })
+    expect(await getSyncQueueSummary(STORE_ID)).toEqual({ pending: 0, processing: 0, total: 0 })
+  })
+
+  it('stores the product and its opening stock movement mapping together after server confirmation', async () => {
+    const rpc = mockRpc()
+    const productId = '50000000-0000-4000-8000-000000000001'
+    const movementId = '60000000-0000-4000-8000-000000000001'
+    const product = {
+      id: productId,
+      storeId: STORE_ID,
+      name: 'منتج افتتاحي',
+      quantity: 3,
+      stockValue: 300,
+      lastKnownCost: 100,
+      retailPrice: 150,
+      wholesalePrice: 130,
+      unit: 'piece',
+      unitsPerCarton: 1,
+      reorderLevel: 0,
+      archived: false,
+    }
+    const openingMovement = {
+      id: movementId,
+      storeId: STORE_ID,
+      productId,
+      dateKey: '2026-12-08',
+      type: 'opening',
+      quantityChange: 3,
+      costImpact: 300,
+      referenceId: productId,
+      note: 'رصيد افتتاحي',
+    }
+    await enqueueSyncEvent({
+      storeId: STORE_ID,
+      eventType: 'product.created',
+      idempotencyKey: 'product-created-worker-001',
+      payload: { schemaVersion: 1, product, openingMovement },
+    })
+
+    const result = await processSyncQueue(STORE_ID)
+
+    expect(result.synced).toBe(1)
+    expect(rpc).toHaveBeenCalledWith('apply_catalog_sync_event', expect.objectContaining({
+      p_local_id: productId,
+      p_opening_movement: openingMovement,
+    }))
+    expect(await getSyncEntityMapping(STORE_ID, 'product', productId)).toMatchObject({ remoteId: productId })
+    expect(await getSyncEntityMapping(STORE_ID, 'stockMovement', movementId)).toMatchObject({ remoteId: movementId })
+  })
+
+  it('syncs inventory damage and its stock movement', async () => {
+    const rpc = mockRpc()
+    const productId = '86870000-0000-4000-8000-000000000001'
+    const damageId = '86870000-0000-4000-8000-000000000002'
+    const movementId = '86870000-0000-4000-8000-000000000003'
+    await saveSyncEntityMapping({ storeId: STORE_ID, entityType: 'product', localId: productId, remoteId: productId })
+    const product = { id: productId, storeId: STORE_ID, name: 'منتج اختبار' }
+    const damage = {
+      id: damageId, storeId: STORE_ID, dateKey: '2026-12-08',
+      productId, quantity: 2, cost: 50, note: 'تالف',
+      idempotencyKey: 'damage-worker-event-001',
+    }
+    const movement = {
+      id: movementId, storeId: STORE_ID, dateKey: '2026-12-08',
+      productId, type: 'damage', quantityChange: -2,
+      costImpact: -50, referenceId: damageId,
+    }
+    await enqueueSyncEvent({
+      storeId: STORE_ID,
+      eventType: 'inventory.damage_created',
+      idempotencyKey: damage.idempotencyKey,
+      payload: { schemaVersion: 1, damage, product, stockMovements: [movement] },
+    })
+    const result = await processSyncQueue(STORE_ID)
+    expect(await db.syncOutbox.toArray()).toHaveLength(0)
+    expect(result).toMatchObject({ synced: 1, failed: 0, remaining: 0 })
+    expect(rpc).toHaveBeenCalledWith('apply_inventory_damage_sync_event', expect.objectContaining({
+      p_local_damage_id: damageId,
+      p_local_stock_movement_id: movementId,
+      p_local_product_id: productId,
+      p_quantity: 2,
+      p_expected_cost: 50,
+      p_event_key: damage.idempotencyKey,
+    }))
+    expect(await getSyncEntityMapping(STORE_ID, 'damage', damageId)).toMatchObject({
+      remoteId: '86880000-0000-4000-8000-000000000001',
+    })
+    expect(await getSyncEntityMapping(STORE_ID, 'stockMovement', movementId)).toMatchObject({
+      remoteId: '86880000-0000-4000-8000-000000000002',
+    })
+  })
+
+  it('syncs a stock count with a negative stock adjustment', async () => {
+    const rpc = mockRpc()
+    const productId = '86871000-0000-4000-8000-000000000001'
+    const countId = '86871000-0000-4000-8000-000000000002'
+    const movementId = '86871000-0000-4000-8000-000000000003'
+    await saveSyncEntityMapping({ storeId: STORE_ID, entityType: 'product', localId: productId, remoteId: productId })
+    const product = { id: productId, storeId: STORE_ID, name: 'منتج جرد' }
+    const count = {
+      id: countId, storeId: STORE_ID, dateKey: '2026-12-08',
+      productId, systemQuantity: 10, actualQuantity: 8,
+      difference: -2, costImpact: -100, note: 'جرد فعلي',
+      idempotencyKey: 'count-worker-event-001',
+    }
+    const movement = {
+      id: movementId, storeId: STORE_ID, dateKey: '2026-12-08',
+      productId, type: 'count', quantityChange: -2,
+      costImpact: -100, referenceId: countId,
+    }
+    await enqueueSyncEvent({
+      storeId: STORE_ID,
+      eventType: 'inventory.stock_count_created',
+      idempotencyKey: count.idempotencyKey,
+      payload: { schemaVersion: 1, count, product, stockMovements: [movement] },
+    })
+    const result = await processSyncQueue(STORE_ID)
+    expect(await db.syncOutbox.toArray()).toHaveLength(0)
+    expect(result).toMatchObject({ synced: 1, failed: 0, remaining: 0 })
+    expect(rpc).toHaveBeenCalledWith('apply_stock_count_sync_event', expect.objectContaining({
+      p_local_count_id: countId,
+      p_local_stock_movement_id: movementId,
+      p_local_product_id: productId,
+      p_actual_quantity: 8,
+      p_expected_system_quantity: 10,
+      p_expected_difference: -2,
+      p_expected_cost_impact: -100,
+      p_event_key: count.idempotencyKey,
+    }))
+    expect(await getSyncEntityMapping(STORE_ID, 'stockCount', countId)).toMatchObject({
+      remoteId: '86890000-0000-4000-8000-000000000001',
+    })
+    expect(await getSyncEntityMapping(STORE_ID, 'stockMovement', movementId)).toMatchObject({
+      remoteId: '86890000-0000-4000-8000-000000000002',
+    })
+  })
+
+  it('syncs a cancelled sale using the existing server invoice mapping', async () => {
+    const rpc = mockRpc()
+    const saleId = '86920000-0000-4000-8000-000000000002'
+    await saveSyncEntityMapping({ storeId: STORE_ID, entityType: 'sale', localId: saleId, remoteId: '86920000-0000-4000-8000-000000000001' })
+    const sale = { id: saleId, storeId: STORE_ID, status: 'cancelled' }
+    const audit = {
+      id: '86920000-0000-4000-8000-000000000003',
+      storeId: STORE_ID,
+      dateKey: '2026-12-08',
+      action: 'sale_cancel',
+      referenceId: saleId,
+      reason: 'إدخال خاطئ',
+      idempotencyKey: 'sale-cancel-worker-event-001',
+    }
+    await enqueueSyncEvent({
+      storeId: STORE_ID,
+      eventType: 'sale.cancelled',
+      idempotencyKey: audit.idempotencyKey,
+      payload: { schemaVersion: 1, sale, audit, cashMovements: [] },
+    })
+    const result = await processSyncQueue(STORE_ID)
+    expect(result).toMatchObject({ synced: 1, failed: 0, remaining: 0 })
+    expect(rpc).toHaveBeenCalledWith('apply_sale_cancel_sync_event', expect.objectContaining({
+      p_local_sale_id: saleId,
+      p_reason: 'إدخال خاطئ',
+    }))
+  })
+
+  it('syncs a cancelled purchase using the existing server invoice mapping', async () => {
+    const rpc = mockRpc()
+    const purchaseId = '86930000-0000-4000-8000-000000000002'
+    await saveSyncEntityMapping({ storeId: STORE_ID, entityType: 'purchase', localId: purchaseId, remoteId: '86930000-0000-4000-8000-000000000001' })
+    const purchase = { id: purchaseId, storeId: STORE_ID, status: 'cancelled' }
+    const audit = {
+      id: '86930000-0000-4000-8000-000000000003',
+      storeId: STORE_ID,
+      dateKey: '2026-12-08',
+      action: 'purchase_cancel',
+      referenceId: purchaseId,
+      reason: 'شراء مكرر',
+      idempotencyKey: 'purchase-cancel-worker-event-001',
+    }
+    await enqueueSyncEvent({
+      storeId: STORE_ID,
+      eventType: 'purchase.cancelled',
+      idempotencyKey: audit.idempotencyKey,
+      payload: { schemaVersion: 1, purchase, audit, cashMovements: [] },
+    })
+    const result = await processSyncQueue(STORE_ID)
+    expect(result).toMatchObject({ synced: 1, failed: 0, remaining: 0 })
+    expect(rpc).toHaveBeenCalledWith('apply_purchase_cancel_sync_event', expect.objectContaining({
+      p_local_purchase_id: purchaseId,
+      p_reason: 'شراء مكرر',
+    }))
+  })
+
+  it('syncs a credit sale return against its exact source invoice line and debt', async () => {
+    const rpc = mockRpc()
+    const saleId = '86800000-0000-4000-8000-000000000001'
+    const saleReturnId = '86800000-0000-4000-8000-000000000002'
+    const saleLineId = '86800000-0000-4000-8000-000000000003'
+    const productId = '86800000-0000-4000-8000-000000000004'
+    const customerId = '86800000-0000-4000-8000-000000000005'
+    const debtId = '86800000-0000-4000-8000-000000000006'
+    await saveSyncEntityMapping({ storeId: STORE_ID, entityType: 'sale', localId: saleId, remoteId: '86900000-0000-4000-8000-000000000001' })
+    await saveSyncEntityMapping({ storeId: STORE_ID, entityType: 'product', localId: productId, remoteId: productId })
+    await saveSyncEntityMapping({ storeId: STORE_ID, entityType: 'debt', localId: debtId, remoteId: '86900000-0000-4000-8000-000000000002' })
+    await saveSyncEntityMapping({ storeId: STORE_ID, entityType: 'saleLine', localId: saleLineId, remoteId: '86900000-0000-4000-8000-000000000003' })
+
+    const sale = { id: saleId, storeId: STORE_ID, customerId }
+    const saleReturn = {
+      id: saleReturnId,
+      storeId: STORE_ID,
+      dateKey: '2026-12-08',
+      saleId,
+      lines: [{ saleLineId, productId, quantity: 1, amount: 100, cost: 40 }],
+      totalAmount: 100,
+      refundMode: 'credit',
+      idempotencyKey: 'sale-return-worker-event-001',
+    }
+    const debt = {
+      id: debtId,
+      storeId: STORE_ID,
+      partyType: 'customer',
+      partyId: customerId,
+      referenceId: saleId,
+      originalAmount: 500,
+      remainingAmount: 400,
+      settled: false,
+    }
+    await enqueueSyncEvent({
+      storeId: STORE_ID,
+      eventType: 'sale_return.created',
+      idempotencyKey: saleReturn.idempotencyKey,
+      payload: { schemaVersion: 1, saleReturn, sale, debts: [debt], cashMovements: [] },
+    })
+
+    const result = await processSyncQueue(STORE_ID)
+
+    expect(result).toMatchObject({ synced: 1, failed: 0, remaining: 0 })
+    expect(rpc).toHaveBeenCalledWith('apply_sale_return_sync_event', expect.objectContaining({
+      p_local_return_id: saleReturnId,
+      p_local_sale_id: saleId,
+      p_local_debt_id: debtId,
+      p_refund_mode: 'credit',
+      p_lines: [{ sale_line_id: '86900000-0000-4000-8000-000000000003', quantity: 1 }],
+    }))
+    expect(await getSyncEntityMapping(STORE_ID, 'saleReturn', saleReturnId)).toMatchObject({
+      remoteId: '86600000-0000-4000-8000-000000000001',
+    })
+  })
+
+  it('keeps a cash sale return queued when local negative-cash approval has no server policy', async () => {
+    const rpc = mockRpc()
+    const saleId = '86820000-0000-4000-8000-000000000001'
+    const saleReturnId = '86820000-0000-4000-8000-000000000002'
+    const saleLineId = '86820000-0000-4000-8000-000000000003'
+    const productId = '86820000-0000-4000-8000-000000000004'
+    await saveSyncEntityMapping({ storeId: STORE_ID, entityType: 'sale', localId: saleId, remoteId: saleId })
+    await saveSyncEntityMapping({ storeId: STORE_ID, entityType: 'product', localId: productId, remoteId: productId })
+    await saveSyncEntityMapping({ storeId: STORE_ID, entityType: 'saleLine', localId: saleLineId, remoteId: saleLineId })
+    const sale = { id: saleId, storeId: STORE_ID, customerId: null }
+    const saleReturn = {
+      id: saleReturnId,
+      storeId: STORE_ID,
+      dateKey: '2026-12-08',
+      saleId,
+      lines: [{ saleLineId, productId, quantity: 1, amount: 100, cost: 40 }],
+      totalAmount: 100,
+      refundMode: 'cash',
+      idempotencyKey: 'sale-return-negative-cash-001',
+    }
+    await enqueueSyncEvent({
+      storeId: STORE_ID,
+      eventType: 'sale_return.created',
+      idempotencyKey: saleReturn.idempotencyKey,
+      payload: { schemaVersion: 1, saleReturn, sale, allowNegativeCash: true, debts: [], cashMovements: [] },
+    })
+
+    const result = await processSyncQueue(STORE_ID)
+
+    expect(result).toMatchObject({ synced: 0, failed: 1, remaining: 1 })
+    expect(rpc).not.toHaveBeenCalled()
+  })
+
+  it('syncs a purchase return using mixed debt-first settlement', async () => {
+    const rpc = mockRpc()
+    const purchaseId = '86810000-0000-4000-8000-000000000001'
+    const returnId = '86810000-0000-4000-8000-000000000002'
+    const lineId = '86810000-0000-4000-8000-000000000003'
+    const productId = '86810000-0000-4000-8000-000000000004'
+    const supplierId = '86810000-0000-4000-8000-000000000005'
+    const debtId = '86810000-0000-4000-8000-000000000006'
+    await saveSyncEntityMapping({ storeId: STORE_ID, entityType: 'purchase', localId: purchaseId, remoteId: '86910000-0000-4000-8000-000000000001' })
+    await saveSyncEntityMapping({ storeId: STORE_ID, entityType: 'product', localId: productId, remoteId: productId })
+    await saveSyncEntityMapping({ storeId: STORE_ID, entityType: 'debt', localId: debtId, remoteId: '86910000-0000-4000-8000-000000000002' })
+    await saveSyncEntityMapping({ storeId: STORE_ID, entityType: 'purchaseLine', localId: lineId, remoteId: '86910000-0000-4000-8000-000000000003' })
+
+    const purchase = { id: purchaseId, storeId: STORE_ID, supplierId }
+    const purchaseReturn = {
+      id: returnId,
+      storeId: STORE_ID,
+      dateKey: '2026-12-08',
+      purchaseId,
+      lines: [{ purchaseLineId: lineId, productId, quantity: 1, amount: 100 }],
+      totalAmount: 100,
+      idempotencyKey: 'purchase-return-worker-event-001',
+    }
+    const debt = {
+      id: debtId,
+      storeId: STORE_ID,
+      partyType: 'supplier',
+      partyId: supplierId,
+      referenceId: purchaseId,
+      originalAmount: 200,
+      remainingAmount: 0,
+      settled: true,
+    }
+    await enqueueSyncEvent({
+      storeId: STORE_ID,
+      eventType: 'purchase_return.created',
+      idempotencyKey: purchaseReturn.idempotencyKey,
+      payload: { schemaVersion: 1, purchaseReturn, purchase, debts: [debt], cashMovements: [] },
+    })
+
+    const result = await processSyncQueue(STORE_ID)
+
+    expect(result).toMatchObject({ synced: 1, failed: 0, remaining: 0 })
+    expect(rpc).toHaveBeenCalledWith('apply_purchase_return_sync_event', expect.objectContaining({
+      p_local_return_id: returnId,
+      p_local_purchase_id: purchaseId,
+      p_settlement_mode: 'mixed',
+      p_lines: [{ purchase_line_id: '86910000-0000-4000-8000-000000000003', quantity: 1 }],
+    }))
+    expect(await getSyncEntityMapping(STORE_ID, 'purchaseReturn', returnId)).toMatchObject({
+      remoteId: '86700000-0000-4000-8000-000000000001',
+    })
+  })
+
+  it('syncs an explicitly approved negative-cash withdrawal', async () => {
+    const rpc = mockRpc()
+    const cashId = '87500000-0000-4000-8000-000000000001'
+    const movementId = '87500000-0000-4000-8000-000000000002'
+    await saveSyncEntityMapping({ storeId: STORE_ID, entityType: 'cashAccount', localId: cashId, remoteId: cashId })
+    const movement = {
+      id: movementId, storeId: STORE_ID, dateKey: '2026-12-08',
+      type: 'withdrawal', amount: 50, direction: 'out',
+      referenceId: cashId, description: 'سحب معتمد',
+    }
+    const operation = {
+      id: '87500000-0000-4000-8000-000000000003',
+      storeId: STORE_ID, operation: 'withdrawal',
+      idempotencyKey: 'withdrawal-worker-event-001', referenceId: movementId,
+    }
+    await enqueueSyncEvent({
+      storeId: STORE_ID,
+      eventType: 'cash.withdrawal_created',
+      idempotencyKey: operation.idempotencyKey,
+      payload: {
+        schemaVersion: 1, movement,
+        cashAccount: { id: cashId, storeId: STORE_ID, balance: -50 },
+        allowNegativeCash: true, operation,
+      },
+    })
+    const result = await processSyncQueue(STORE_ID)
+    expect(result).toMatchObject({ synced: 1, failed: 0, remaining: 0 })
+    expect(rpc).toHaveBeenCalledWith('apply_cash_withdrawal_sync_event', expect.objectContaining({
+      p_local_cash_movement_id: movementId, p_amount: 50, p_allow_negative: true,
+    }))
+    expect(await getSyncEntityMapping(STORE_ID, 'cashMovement', movementId)).toMatchObject({
+      remoteId: '86500000-0000-4000-8000-000000000001',
+    })
+  })
+
+  it('syncs an expense and maps its cash movement', async () => {
+    const rpc = mockRpc()
+    const cashId = '87000000-0000-4000-8000-000000000001'
+    const expenseId = '87000000-0000-4000-8000-000000000002'
+    const movementId = '87000000-0000-4000-8000-000000000003'
+    await saveSyncEntityMapping({ storeId: STORE_ID, entityType: 'cashAccount', localId: cashId, remoteId: cashId })
+
+    const expense = {
+      id: expenseId,
+      storeId: STORE_ID,
+      dateKey: '2026-12-08',
+      amount: 75,
+      category: 'نقل',
+      note: 'أجرة نقل',
+    }
+    const movement = {
+      id: movementId,
+      storeId: STORE_ID,
+      dateKey: '2026-12-08',
+      type: 'expense',
+      amount: 75,
+      direction: 'out',
+      referenceId: expenseId,
+      description: 'نقل',
+    }
+    const operation = {
+      id: '87000000-0000-4000-8000-000000000004',
+      storeId: STORE_ID,
+      operation: 'expense',
+      idempotencyKey: 'expense-worker-event-001',
+      referenceId: expenseId,
+    }
+    await enqueueSyncEvent({
+      storeId: STORE_ID,
+      eventType: 'expense.created',
+      idempotencyKey: operation.idempotencyKey,
+      payload: {
+        schemaVersion: 1,
+        expense,
+        cashMovements: [movement],
+        cashAccount: { id: cashId },
+        operation,
+      },
+    })
+
+    const result = await processSyncQueue(STORE_ID)
+
+    expect(result).toMatchObject({ synced: 1, failed: 0, remaining: 0 })
+    expect(rpc).toHaveBeenCalledWith('apply_expense_sync_event', expect.objectContaining({
+      p_local_expense_id: expenseId,
+      p_local_cash_movement_id: movementId,
+      p_amount: 75,
+      p_category: 'نقل',
+      p_note: 'أجرة نقل',
+    }))
+    expect(await getSyncEntityMapping(STORE_ID, 'expense', expenseId)).toMatchObject({
+      remoteId: '85000000-0000-4000-8000-000000000001',
+    })
+    expect(await getSyncEntityMapping(STORE_ID, 'cashMovement', movementId)).toMatchObject({
+      remoteId: '86000000-0000-4000-8000-000000000001',
+    })
+  })
+
+  it('syncs a payment using mapped debt IDs and preserves allocation order', async () => {
+    const rpc = mockRpc()
+    const customerId = '88000000-0000-4000-8000-000000000001'
+    const paymentId = '88000000-0000-4000-8000-000000000002'
+    const debtOne = '88000000-0000-4000-8000-000000000003'
+    const debtTwo = '88000000-0000-4000-8000-000000000004'
+    const allocationOne = '88000000-0000-4000-8000-000000000005'
+    const allocationTwo = '88000000-0000-4000-8000-000000000006'
+    const cashId = '88000000-0000-4000-8000-000000000007'
+    await saveSyncEntityMapping({ storeId: STORE_ID, entityType: 'customer', localId: customerId, remoteId: customerId })
+    await saveSyncEntityMapping({ storeId: STORE_ID, entityType: 'debt', localId: debtOne, remoteId: '89000000-0000-4000-8000-000000000001' })
+    await saveSyncEntityMapping({ storeId: STORE_ID, entityType: 'debt', localId: debtTwo, remoteId: '89000000-0000-4000-8000-000000000002' })
+    await saveSyncEntityMapping({ storeId: STORE_ID, entityType: 'cashAccount', localId: cashId, remoteId: cashId })
+
+    const payment = {
+      id: paymentId,
+      storeId: STORE_ID,
+      dateKey: '2026-12-08',
+      partyType: 'customer',
+      partyId: customerId,
+      amount: 150,
+      channel: 'cash',
+      note: 'دفعة اختبار',
+      idempotencyKey: 'payment-worker-event-001',
+    }
+    const party = { id: customerId, storeId: STORE_ID, name: 'عميل' }
+    const allocations = [
+      { id: allocationOne, storeId: STORE_ID, paymentId, debtId: debtOne, allocationOrder: 0, amount: 100 },
+      { id: allocationTwo, storeId: STORE_ID, paymentId, debtId: debtTwo, allocationOrder: 1, amount: 50 },
+    ]
+    await enqueueSyncEvent({
+      storeId: STORE_ID,
+      eventType: 'payment.created',
+      idempotencyKey: payment.idempotencyKey,
+      payload: {
+        schemaVersion: 1,
+        payment,
+        party,
+        allocations,
+        debts: [],
+        cashMovements: [{ id: 'payment-cash-movement' }],
+        cashAccount: { id: cashId },
+      },
+    })
+
+    const result = await processSyncQueue(STORE_ID)
+
+    expect(result).toMatchObject({ synced: 1, failed: 0, remaining: 0 })
+    expect(rpc).toHaveBeenCalledWith('apply_payment_sync_event', expect.objectContaining({
+      p_local_payment_id: paymentId,
+      p_party_id: customerId,
+      p_amount: 150,
+      p_allocations: [
+        {
+          allocation_id: allocationOne,
+          allocation_order: 1,
+          debt_id: '89000000-0000-4000-8000-000000000001',
+          amount: 100,
+        },
+        {
+          allocation_id: allocationTwo,
+          allocation_order: 2,
+          debt_id: '89000000-0000-4000-8000-000000000002',
+          amount: 50,
+        },
+      ],
+    }))
+    expect(await getSyncEntityMapping(STORE_ID, 'payment', paymentId)).toMatchObject({
+      remoteId: '84000000-0000-4000-8000-000000000001',
+    })
+    expect(await getSyncEntityMapping(STORE_ID, 'paymentAllocation', allocationOne)).toMatchObject({ remoteId: allocationOne })
+    expect(await getSyncEntityMapping(STORE_ID, 'paymentAllocation', allocationTwo)).toMatchObject({ remoteId: allocationTwo })
+  })
+
+  it('syncs a mixed cash and credit sale with source-line and debt mappings', async () => {
+    const rpc = mockRpc()
+    const productId = '90000000-0000-4000-8000-000000000001'
+    const customerId = '90000000-0000-4000-8000-000000000002'
+    const saleId = '90000000-0000-4000-8000-000000000003'
+    const lineId = '90000000-0000-4000-8000-000000000004'
+    const debtId = '90000000-0000-4000-8000-000000000005'
+    const cashId = '90000000-0000-4000-8000-000000000006'
+    await saveSyncEntityMapping({ storeId: STORE_ID, entityType: 'product', localId: productId, remoteId: '90010000-0000-4000-8000-000000000001' })
+    await saveSyncEntityMapping({ storeId: STORE_ID, entityType: 'customer', localId: customerId, remoteId: '90010000-0000-4000-8000-000000000002' })
+    await saveSyncEntityMapping({ storeId: STORE_ID, entityType: 'cashAccount', localId: cashId, remoteId: cashId })
+
+    const sale = {
+      id: saleId,
+      storeId: STORE_ID,
+      dateKey: '2026-12-08',
+      customerId,
+      subtotal: 100,
+      discount: 0,
+      total: 100,
+      cashPaid: 50,
+      creditPaid: 50,
+      status: 'confirmed',
+      idempotencyKey: 'sale-worker-event-001',
+      lines: [{
+        lineId,
+        productId,
+        quantity: 1,
+        enteredQuantity: 1,
+        enteredUnit: 'piece',
+        unitPrice: 100,
+        lineTotal: 100,
+        cost: 40,
+        costKnown: true,
+      }],
+    }
+    const debt = {
+      id: debtId,
+      storeId: STORE_ID,
+      partyType: 'customer',
+      partyId: customerId,
+      referenceId: saleId,
+      originalAmount: 50,
+      remainingAmount: 50,
+      dateKey: '2026-12-08',
+      settled: false,
+    }
+    await enqueueSyncEvent({
+      storeId: STORE_ID,
+      eventType: 'sale.created',
+      idempotencyKey: sale.idempotencyKey,
+      payload: {
+        schemaVersion: 1,
+        sale,
+        debts: [debt],
+        cashMovements: [{ id: 'cash-movement-1' }],
+        cashAccount: { id: cashId },
+      },
+    })
+
+    const result = await processSyncQueue(STORE_ID)
+
+    expect(result).toMatchObject({ synced: 1, failed: 0, remaining: 0 })
+    expect(rpc).toHaveBeenCalledWith('apply_sale_sync_event', expect.objectContaining({
+      p_local_sale_id: saleId,
+      p_local_debt_id: debtId,
+      p_customer_id: '90010000-0000-4000-8000-000000000002',
+      p_lines: [{
+        line_id: lineId,
+        product_id: '90010000-0000-4000-8000-000000000001',
+        quantity: 1,
+        entered_quantity: 1,
+        entered_unit: 'piece',
+        conversion_factor_snapshot: null,
+        unit_price: 100,
+        line_total: 100,
+      }],
+    }))
+    expect(await getSyncEntityMapping(STORE_ID, 'sale', saleId)).toMatchObject({
+      remoteId: '80000000-0000-4000-8000-000000000001',
+    })
+    expect(await getSyncEntityMapping(STORE_ID, 'saleLine', lineId)).toMatchObject({ remoteId: lineId })
+    expect(await getSyncEntityMapping(STORE_ID, 'debt', debtId)).toMatchObject({
+      remoteId: '81000000-0000-4000-8000-000000000001',
+    })
+  })
+
+  it('rejects a sale debt that references a different customer before RPC', async () => {
+    const rpc = mockRpc()
+    const productId = '92000000-0000-4000-8000-000000000001'
+    const customerId = '92000000-0000-4000-8000-000000000002'
+    const wrongCustomerId = '92000000-0000-4000-8000-000000000003'
+    const saleId = '92000000-0000-4000-8000-000000000004'
+    await saveSyncEntityMapping({ storeId: STORE_ID, entityType: 'product', localId: productId, remoteId: productId })
+    await saveSyncEntityMapping({ storeId: STORE_ID, entityType: 'customer', localId: customerId, remoteId: customerId })
+
+    const sale = {
+      id: saleId,
+      storeId: STORE_ID,
+      dateKey: '2026-12-08',
+      customerId,
+      subtotal: 100,
+      discount: 0,
+      total: 100,
+      cashPaid: 0,
+      creditPaid: 100,
+      status: 'confirmed',
+      idempotencyKey: 'sale-worker-invalid-debt-001',
+      lines: [{
+        lineId: '92000000-0000-4000-8000-000000000005',
+        productId,
+        quantity: 1,
+        enteredQuantity: 1,
+        enteredUnit: 'piece',
+        unitPrice: 100,
+        lineTotal: 100,
+        cost: 40,
+        costKnown: true,
+      }],
+    }
+    await enqueueSyncEvent({
+      storeId: STORE_ID,
+      eventType: 'sale.created',
+      idempotencyKey: sale.idempotencyKey,
+      payload: {
+        schemaVersion: 1,
+        sale,
+        debts: [{
+          id: '92000000-0000-4000-8000-000000000006',
+          storeId: STORE_ID,
+          partyType: 'customer',
+          partyId: wrongCustomerId,
+          referenceId: saleId,
+          originalAmount: 100,
+          remainingAmount: 100,
+          settled: false,
+        }],
+        cashMovements: [],
+      },
+    })
+
+    const result = await processSyncQueue(STORE_ID)
+
+    expect(result).toMatchObject({ synced: 0, failed: 1, remaining: 1 })
+    expect(rpc).not.toHaveBeenCalled()
+    const [queued] = await db.syncOutbox.toArray()
+    expect(queued.lastError).toContain('لا يطابق الطرف')
+  })
+
+  it('syncs a credit purchase with supplier, invoice-line and debt mappings', async () => {
+    const rpc = mockRpc()
+    const productId = '91000000-0000-4000-8000-000000000001'
+    const supplierId = '91000000-0000-4000-8000-000000000002'
+    const purchaseId = '91000000-0000-4000-8000-000000000003'
+    const lineId = '91000000-0000-4000-8000-000000000004'
+    const debtId = '91000000-0000-4000-8000-000000000005'
+    await saveSyncEntityMapping({ storeId: STORE_ID, entityType: 'product', localId: productId, remoteId: '91010000-0000-4000-8000-000000000001' })
+    await saveSyncEntityMapping({ storeId: STORE_ID, entityType: 'supplier', localId: supplierId, remoteId: '91010000-0000-4000-8000-000000000002' })
+
+    const purchase = {
+      id: purchaseId,
+      storeId: STORE_ID,
+      dateKey: '2026-12-08',
+      supplierId,
+      total: 200,
+      cashPaid: 0,
+      creditPaid: 200,
+      status: 'confirmed',
+      idempotencyKey: 'purchase-worker-event-001',
+      lines: [{
+        lineId,
+        productId,
+        quantity: 2,
+        enteredQuantity: 2,
+        enteredUnit: 'piece',
+        unitCost: 100,
+        lineTotal: 200,
+      }],
+    }
+    const debt = {
+      id: debtId,
+      storeId: STORE_ID,
+      partyType: 'supplier',
+      partyId: supplierId,
+      referenceId: purchaseId,
+      originalAmount: 200,
+      remainingAmount: 200,
+      dateKey: '2026-12-08',
+      settled: false,
+    }
+    await enqueueSyncEvent({
+      storeId: STORE_ID,
+      eventType: 'purchase.created',
+      idempotencyKey: purchase.idempotencyKey,
+      payload: { schemaVersion: 1, purchase, debts: [debt], cashMovements: [] },
+    })
+
+    const result = await processSyncQueue(STORE_ID)
+
+    expect(result).toMatchObject({ synced: 1, failed: 0, remaining: 0 })
+    expect(rpc).toHaveBeenCalledWith('apply_purchase_sync_event', expect.objectContaining({
+      p_local_purchase_id: purchaseId,
+      p_local_debt_id: debtId,
+      p_supplier_id: '91010000-0000-4000-8000-000000000002',
+      p_lines: [{
+        line_id: lineId,
+        product_id: '91010000-0000-4000-8000-000000000001',
+        quantity: 2,
+        entered_quantity: 2,
+        entered_unit: 'piece',
+        conversion_factor_snapshot: null,
+        unit_cost: 100,
+        line_total: 200,
+      }],
+    }))
+    expect(await getSyncEntityMapping(STORE_ID, 'purchase', purchaseId)).toMatchObject({
+      remoteId: '82000000-0000-4000-8000-000000000001',
+    })
+    expect(await getSyncEntityMapping(STORE_ID, 'purchaseLine', lineId)).toMatchObject({ remoteId: lineId })
+    expect(await getSyncEntityMapping(STORE_ID, 'debt', debtId)).toMatchObject({
+      remoteId: '83000000-0000-4000-8000-000000000001',
+    })
+  })
+
+  it('rejects an opening stock movement that belongs to another product before RPC', async () => {
+    const rpc = mockRpc()
+    const productId = '51000000-0000-4000-8000-000000000001'
+    await enqueueSyncEvent({
+      storeId: STORE_ID,
+      eventType: 'product.created',
+      idempotencyKey: 'product-opening-mismatch-001',
+      payload: {
+        schemaVersion: 1,
+        product: {
+          id: productId,
+          storeId: STORE_ID,
+          name: 'منتج',
+          quantity: 2,
+          stockValue: 200,
+          unit: 'piece',
+        },
+        openingMovement: {
+          id: '61000000-0000-4000-8000-000000000001',
+          storeId: STORE_ID,
+          productId: 'another-product-id',
+          type: 'opening',
+          quantityChange: 2,
+          costImpact: 200,
+        },
+      },
+    })
+
+    const result = await processSyncQueue(STORE_ID)
+
+    expect(result).toMatchObject({ synced: 0, failed: 1, remaining: 1 })
+    expect(rpc).not.toHaveBeenCalled()
+  })
+
+  it('leaves event types without a completed adapter untouched', async () => {
+    mockRpc()
+    await enqueueSyncEvent({
+      storeId: STORE_ID,
+      eventType: 'future.unknown' as never,
+      idempotencyKey: 'future-unknown-worker-001',
+      payload: { schemaVersion: 1, future: { id: 'future-1' } },
+    })
+    await enqueueSyncEvent({
+      storeId: STORE_ID,
+      eventType: 'supplier.created',
+      idempotencyKey: 'supplier-supported-001',
+      payload: {
+        schemaVersion: 1,
+        supplier: {
+          id: '70000000-0000-4000-8000-000000000001',
+          storeId: STORE_ID,
+          name: 'مورد',
+        },
+      },
+    })
+
+    const result = await processSyncQueue(STORE_ID)
+
+    expect(result).toMatchObject({ claimed: 1, synced: 1, failed: 0, remaining: 1 })
+    expect(await getSyncQueueSummary(STORE_ID)).toMatchObject({ total: 1, pending: 1, processing: 0 })
+  })
+})
