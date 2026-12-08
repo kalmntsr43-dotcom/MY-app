@@ -40,3 +40,7 @@ Return RPCs still require exact original server invoice-line IDs. A return must 
 ## Safety boundary
 
 This migration exists in Git only. It has not been applied to Supabase. No live database, production deployment, or PR merge was performed.
+
+## Follow-up test correction
+
+The first CI run after introducing the repeated-product regression test ran 227 tests: 226 passed and the new test failed during its purchase fixture because it attempted to create a 500-unit purchase with zero cash and zero credit paid. The failure was in test setup, before the sale assertions. The fixture was corrected to open a cash balance and pay the purchase in full. A new CI run for the corrected HEAD has not appeared yet, so the corrected test is not yet verified by CI.
