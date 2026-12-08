@@ -215,6 +215,8 @@ async function applyEvent(event: SyncOutboxRecord): Promise<void> {
     const product = asRecord(payload.product, 'المنتج المتلف')
     localId = requiredString(damage.id, 'معرّف سجل التلف')
     const productId = requiredString(damage.productId, 'معرّف المنتج')
+    const damageQuantity = requiredInteger(damage.quantity, 'كمية التلف')
+    const damageCost = requiredInteger(damage.cost, 'تكلفة التلف')
     if (damage.storeId !== event.storeId || product.storeId !== event.storeId ||
         product.id !== productId || damage.idempotencyKey !== event.idempotencyKey) {
       throw new Error('سجل التلف لا يطابق المنتج أو المحل.')
@@ -226,7 +228,7 @@ async function applyEvent(event: SyncOutboxRecord): Promise<void> {
     const movement = asRecord(movements[0], 'حركة مخزون التلف')
     if (movement.storeId !== event.storeId || movement.referenceId !== localId ||
         movement.productId !== productId || movement.type !== 'damage' ||
-        movement.quantityChange !== -damage.quantity || movement.costImpact !== -damage.cost) {
+        movement.quantityChange !== -damageQuantity || movement.costImpact !== -damageCost) {
       throw new Error('حركة المخزون لا تطابق سجل التلف.')
     }
     functionName = 'apply_inventory_damage_sync_event'
@@ -236,8 +238,8 @@ async function applyEvent(event: SyncOutboxRecord): Promise<void> {
       p_local_stock_movement_id: requiredString(movement.id, 'معرّف حركة المخزون'),
       p_local_product_id: productId,
       p_date_key: requiredString(damage.dateKey, 'تاريخ التلف'),
-      p_quantity: requiredInteger(damage.quantity, 'كمية التلف'),
-      p_expected_cost: requiredInteger(damage.cost, 'تكلفة التلف'),
+      p_quantity: damageQuantity,
+      p_expected_cost: damageCost,
       p_note: damage.note ?? null,
       p_event_key: event.idempotencyKey,
     }
