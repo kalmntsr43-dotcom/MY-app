@@ -175,7 +175,7 @@ select is(
 );
 
 select lives_ok(
-  $
+  $$
     select public.post_payment(
       '10000000-0000-4000-8000-000000000011',
       date '2026-12-08',
