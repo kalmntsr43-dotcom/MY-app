@@ -1,6 +1,6 @@
 begin;
 
-select plan(17);
+select plan(19);
 
 insert into auth.users (
   id,aud,role,email,encrypted_password,email_confirmed_at,
@@ -15,6 +15,11 @@ insert into auth.users (
   '00000000-0000-4000-8000-000000000132',
   'authenticated','authenticated','snapshot-other@example.test','',
   now(),'{}'::jsonb,'{}'::jsonb,now(),now()
+),
+(
+  '00000000-0000-4000-8000-000000000133',
+  'authenticated','authenticated','snapshot-cashier@example.test','',
+  now(),'{}'::jsonb,'{}'::jsonb,now(),now()
 );
 
 insert into public.stores(id,owner_user_id,name,activity)
@@ -28,6 +33,14 @@ values
   '10000000-0000-4000-8000-000000000132',
   '00000000-0000-4000-8000-000000000132',
   'متجر مستخدم آخر','mixed'
+);
+
+insert into public.store_memberships(store_id,user_id,role,status)
+values (
+  '10000000-0000-4000-8000-000000000131',
+  '00000000-0000-4000-8000-000000000133',
+  'cashier',
+  'active'
 );
 
 insert into public.products(id,store_id,name,quantity,unit)
@@ -160,6 +173,38 @@ select throws_ok(
   'invalid_snapshot_page_request',
   'snapshot page size above the maximum is rejected'
 );
+
+create temporary table cashier_snapshot_test_state (snapshot_id uuid primary key);
+grant select,insert on cashier_snapshot_test_state to authenticated;
+
+select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000133',true);
+
+insert into cashier_snapshot_test_state(snapshot_id)
+select (public.begin_store_snapshot(
+  '10000000-0000-4000-8000-000000000131',
+  'snapshot-cashier-request-133'
+)->>'snapshot_id')::uuid;
+
+select is(
+  (
+    select item->'row_data'->>'role'
+    from jsonb_array_elements(public.read_store_snapshot(
+      (select snapshot_id from cashier_snapshot_test_state),0,10
+    )->'rows') item
+    where item->>'entity_type'='store'
+  ),
+  'cashier',
+  'snapshot stores the requesting member role, not the store owner's role'
+);
+
+select ok(
+  public.read_store_snapshot(
+    (select snapshot_id from cashier_snapshot_test_state),0,10
+  ) ? 'base_revision',
+  'snapshot pages expose the exact base revision for gap-free incremental pull'
+);
+
+select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000131',true);
 
 select throws_ok(
   $$ select public.begin_store_snapshot(
