@@ -850,6 +850,37 @@ export interface StoreSyncSummary {
  * store has no unsynced business rows; hydration enforces that condition.
  */
 export async function processStoreSync(storeId: string): Promise<StoreSyncSummary> {
+  const initialCursor = await db.syncCursors.get(storeId)
+  if (!initialCursor) {
+    const [pendingOutbox, ...localCounts] = await Promise.all([
+      db.syncOutbox.where('storeId').equals(storeId).count(),
+      db.products.where('storeId').equals(storeId).count(),
+      db.customers.where('storeId').equals(storeId).count(),
+      db.suppliers.where('storeId').equals(storeId).count(),
+      db.sales.where('storeId').equals(storeId).count(),
+      db.purchases.where('storeId').equals(storeId).count(),
+      db.debts.where('storeId').equals(storeId).count(),
+      db.payments.where('storeId').equals(storeId).count(),
+      db.paymentAllocations.where('storeId').equals(storeId).count(),
+      db.cashAccounts.where('storeId').equals(storeId).count(),
+      db.cashMovements.where('storeId').equals(storeId).count(),
+      db.expenses.where('storeId').equals(storeId).count(),
+      db.saleReturns.where('storeId').equals(storeId).count(),
+      db.purchaseReturns.where('storeId').equals(storeId).count(),
+      db.damages.where('storeId').equals(storeId).count(),
+      db.stockMovements.where('storeId').equals(storeId).count(),
+      db.stockCounts.where('storeId').equals(storeId).count(),
+      db.dayCloses.where('storeId').equals(storeId).count(),
+      db.suspendedCarts.where('storeId').equals(storeId).count(),
+      db.syncEntityMappings.where('storeId').equals(storeId).count(),
+      db.operations.where('storeId').equals(storeId).count(),
+      db.audits.where('storeId').equals(storeId).count(),
+    ])
+    if (pendingOutbox > 0 || localCounts.some((count) => count > 0)) {
+      throw new Error('هذا الجهاز يحتوي على عمليات أو بيانات محلية بلا مؤشر مزامنة؛ أوقفنا الرفع والسحب حتى نجهز دمجاً آمناً للبيانات القديمة.')
+    }
+  }
+
   const push = await processSyncQueue(storeId)
   if (push.remaining > 0) {
     return {
