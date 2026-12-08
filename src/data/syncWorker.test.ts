@@ -824,9 +824,9 @@ describe('ordered sync worker', () => {
     mockRpc()
     await enqueueSyncEvent({
       storeId: STORE_ID,
-      eventType: 'sale_return.created',
-      idempotencyKey: 'sale-return-not-yet-supported-001',
-      payload: { schemaVersion: 1, saleReturn: { id: 'return-1' } },
+      eventType: 'inventory.damage_created',
+      idempotencyKey: 'damage-not-yet-supported-001',
+      payload: { schemaVersion: 1, damage: { id: 'damage-1' } },
     })
     await enqueueSyncEvent({
       storeId: STORE_ID,
