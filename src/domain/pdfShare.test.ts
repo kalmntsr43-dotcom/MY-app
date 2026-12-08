@@ -1,0 +1,68 @@
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { createArabicPdf, type PdfDocumentInput } from './pdfShare'
+
+const originalDocument = globalThis.document
+const input: PdfDocumentInput = {
+  storeName: 'متجر النور',
+  title: 'فاتورة بيع',
+  reference: 'INV-001',
+  date: '2026-12-08',
+  rows: [{ label: 'سكر', detail: '2 حبة', amount: '1,000 ر.ي' }],
+  totals: [{ label: 'الصافي', value: '1,000 ر.ي', emphasis: true }],
+}
+
+beforeEach(() => {
+  const context = {
+    fillStyle: '',
+    font: '',
+    textAlign: 'right',
+    direction: 'rtl',
+    fillRect: () => undefined,
+    fillText: () => undefined,
+    beginPath: () => undefined,
+    moveTo: () => undefined,
+    lineTo: () => undefined,
+    stroke: () => undefined,
+    strokeStyle: '',
+  } as unknown as CanvasRenderingContext2D
+  Object.defineProperty(globalThis, 'document', {
+    configurable: true,
+    value: {
+      createElement: () => ({
+        width: 0,
+        height: 0,
+        getContext: () => context,
+        toDataURL: () => 'data:image/jpeg;base64,/9j/2Q==',
+      }),
+    },
+  })
+})
+
+afterEach(() => {
+  Object.defineProperty(globalThis, 'document', { configurable: true, value: originalDocument })
+})
+
+describe('Arabic PDF generation', () => {
+  it('creates a validly typed PDF file with a PDF header and xref table', async () => {
+    const file = createArabicPdf(input, 'invoice.pdf')
+    expect(file.type).toBe('application/pdf')
+    expect(file.name).toBe('invoice.pdf')
+    const content = await file.text()
+    expect(content.startsWith('%PDF-1.4')).toBe(true)
+    expect(content).toContain('xref\n0 6\n')
+    expect(content).toContain('/Subtype /Image')
+    expect(content).toContain('%%EOF')
+  })
+
+  it('splits long statements into multiple PDF pages', async () => {
+    const rows = Array.from({ length: 16 }, (_, index) => ({
+      label: `صنف ${index + 1}`,
+      detail: '1 حبة',
+      amount: '100 ر.ي',
+    }))
+    const file = createArabicPdf({ ...input, rows }, 'statement.pdf')
+    const content = await file.text()
+    expect(content).toContain('/Count 2')
+    expect(content).toContain('xref\n0 9\n')
+  })
+})
