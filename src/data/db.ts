@@ -47,6 +47,7 @@ export type SyncEventType =
 
 export type SyncEntityType =
   | 'product'
+  | 'productVariant'
   | 'customer'
   | 'supplier'
   | 'sale'
