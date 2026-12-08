@@ -1,0 +1,163 @@
+import { db, type SyncOutboxRecord } from './db'
+
+export interface QueueSyncEventInput {
+  id?: string
+  storeId: string
+  eventType: string
+  idempotencyKey: string
+  payload: Record<string, unknown>
+  now?: Date
+}
+
+export interface SyncQueueSummary {
+  pending: number
+  processing: number
+  total: number
+}
+
+const MAX_PAYLOAD_BYTES = 512 * 1024
+const MAX_BATCH_SIZE = 100
+
+function assertText(value: string, label: string, maxLength: number) {
+  if (typeof value !== 'string' || !value.trim() || value.length > maxLength) {
+    throw new Error(`قيمة ${label} غير صالحة.`)
+  }
+}
+
+function serializePayload(payload: Record<string, unknown>): string {
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+    throw new Error('حمولة المزامنة يجب أن تكون كائناً صالحاً.')
+  }
+  let serialized: string
+  try {
+    serialized = JSON.stringify(payload)
+  } catch {
+    throw new Error('تعذر تجهيز بيانات العملية للمزامنة.')
+  }
+  if (new TextEncoder().encode(serialized).byteLength > MAX_PAYLOAD_BYTES) {
+    throw new Error('بيانات العملية أكبر من الحد المسموح للمزامنة.')
+  }
+  return serialized
+}
+
+export async function enqueueSyncEvent(input: QueueSyncEventInput): Promise<SyncOutboxRecord> {
+  assertText(input.storeId, 'المحل', 128)
+  assertText(input.eventType, 'نوع العملية', 64)
+  assertText(input.idempotencyKey, 'مفتاح العملية', 160)
+  const payloadJson = serializePayload(input.payload)
+  const now = input.now ?? new Date()
+  if (!Number.isFinite(now.getTime())) throw new Error('تاريخ إنشاء حدث المزامنة غير صالح.')
+
+  return db.transaction('rw', db.syncOutbox, async () => {
+    const existing = await db.syncOutbox
+      .where('[storeId+idempotencyKey]')
+      .equals([input.storeId, input.idempotencyKey])
+      .first()
+    if (existing) {
+      if (existing.eventType !== input.eventType || JSON.stringify(existing.payload) !== payloadJson) {
+        throw new Error('مفتاح المزامنة مستخدم لعملية مختلفة.')
+      }
+      return existing
+    }
+
+    const timestamp = now.toISOString()
+    const record: SyncOutboxRecord = {
+      id: input.id ?? crypto.randomUUID(),
+      storeId: input.storeId,
+      eventType: input.eventType,
+      idempotencyKey: input.idempotencyKey,
+      payload: JSON.parse(payloadJson) as Record<string, unknown>,
+      status: 'pending',
+      attempts: 0,
+      nextAttemptAt: timestamp,
+      createdAt: timestamp,
+      updatedAt: timestamp,
+    }
+    await db.syncOutbox.add(record)
+    return record
+  })
+}
+
+export async function claimSyncEvents(
+  storeId: string,
+  limit = 20,
+  leaseMs = 30_000,
+  now = new Date(),
+): Promise<SyncOutboxRecord[]> {
+  assertText(storeId, 'المحل', 128)
+  if (!Number.isInteger(limit) || limit < 1 || limit > MAX_BATCH_SIZE) {
+    throw new Error('حجم دفعة المزامنة غير صالح.')
+  }
+  if (!Number.isInteger(leaseMs) || leaseMs < 5_000 || leaseMs > 5 * 60_000) {
+    throw new Error('مدة حجز دفعة المزامنة غير صالحة.')
+  }
+  if (!Number.isFinite(now.getTime())) throw new Error('وقت المزامنة غير صالح.')
+
+  return db.transaction('rw', db.syncOutbox, async () => {
+    const nowIso = now.toISOString()
+    const candidates = (await db.syncOutbox.where('storeId').equals(storeId).toArray())
+      .filter((event) => {
+        if (event.status === 'pending') return event.nextAttemptAt <= nowIso
+        return Boolean(event.leaseExpiresAt && event.leaseExpiresAt <= nowIso)
+      })
+      .sort((left, right) => left.createdAt.localeCompare(right.createdAt) || left.id.localeCompare(right.id))
+      .slice(0, limit)
+
+    const claimed = candidates.map((event) => ({
+      ...event,
+      status: 'processing' as const,
+      leaseExpiresAt: new Date(now.getTime() + leaseMs).toISOString(),
+      updatedAt: nowIso,
+    }))
+    await db.syncOutbox.bulkPut(claimed)
+    return claimed
+  })
+}
+
+export async function acknowledgeSyncEvent(id: string): Promise<boolean> {
+  assertText(id, 'معرّف حدث المزامنة', 128)
+  return db.transaction('rw', db.syncOutbox, async () => {
+    const event = await db.syncOutbox.get(id)
+    if (!event || event.status !== 'processing') return false
+    await db.syncOutbox.delete(id)
+    return true
+  })
+}
+
+export async function releaseSyncEvent(
+  id: string,
+  error: unknown,
+  now = new Date(),
+): Promise<SyncOutboxRecord | undefined> {
+  assertText(id, 'معرّف حدث المزامنة', 128)
+  if (!Number.isFinite(now.getTime())) throw new Error('وقت إعادة المحاولة غير صالح.')
+  const message = (error instanceof Error ? error.message : String(error || 'sync_failed')).slice(0, 500)
+
+  return db.transaction('rw', db.syncOutbox, async () => {
+    const event = await db.syncOutbox.get(id)
+    if (!event || event.status !== 'processing') return undefined
+    const attempts = event.attempts + 1
+    const delayMs = Math.min(15 * 60_000, 2 ** Math.min(attempts, 10) * 1_000)
+    const updated: SyncOutboxRecord = {
+      ...event,
+      status: 'pending',
+      attempts,
+      nextAttemptAt: new Date(now.getTime() + delayMs).toISOString(),
+      leaseExpiresAt: undefined,
+      lastError: message,
+      updatedAt: now.toISOString(),
+    }
+    await db.syncOutbox.put(updated)
+    return updated
+  })
+}
+
+export async function getSyncQueueSummary(storeId: string): Promise<SyncQueueSummary> {
+  assertText(storeId, 'المحل', 128)
+  const events = await db.syncOutbox.where('storeId').equals(storeId).toArray()
+  return {
+    pending: events.filter((event) => event.status === 'pending').length,
+    processing: events.filter((event) => event.status === 'processing').length,
+    total: events.length,
+  }
+}
