@@ -575,3 +575,38 @@ input:focus, select:focus, textarea:focus {
   border-color: #29425C;
   background: linear-gradient(135deg, #142C45, #10243A) !important;
 }
+
+
+/* Dark-theme contrast correction for shared page typography and muted labels. */
+.dark .page-products h1, .dark .page-inventory h1,
+.dark .page-purchases h1, .dark .page-debt h1,
+.dark .page-cash h1, .dark .page-reports h1,
+.dark .page-returns h1, .dark .page-settings h1,
+.dark .page-admin h1 {
+  color: #E8EEF5 !important;
+}
+.dark .page-products .text-slate-900, .dark .page-inventory .text-slate-900,
+.dark .page-purchases .text-slate-900, .dark .page-debt .text-slate-900,
+.dark .page-cash .text-slate-900, .dark .page-reports .text-slate-900,
+.dark .page-returns .text-slate-900, .dark .page-settings .text-slate-900,
+.dark .page-admin .text-slate-900 { color: #E8EEF5 !important; }
+.dark .page-products .text-slate-800, .dark .page-inventory .text-slate-800,
+.dark .page-purchases .text-slate-800, .dark .page-debt .text-slate-800,
+.dark .page-cash .text-slate-800, .dark .page-reports .text-slate-800,
+.dark .page-returns .text-slate-800, .dark .page-settings .text-slate-800,
+.dark .page-admin .text-slate-800 { color: #D7E0EA !important; }
+.dark .page-products .text-slate-700, .dark .page-inventory .text-slate-700,
+.dark .page-purchases .text-slate-700, .dark .page-debt .text-slate-700,
+.dark .page-cash .text-slate-700, .dark .page-reports .text-slate-700,
+.dark .page-returns .text-slate-700, .dark .page-settings .text-slate-700,
+.dark .page-admin .text-slate-700 { color: #C4D0DD !important; }
+.dark .page-products .text-slate-600, .dark .page-inventory .text-slate-600,
+.dark .page-purchases .text-slate-600, .dark .page-debt .text-slate-600,
+.dark .page-cash .text-slate-600, .dark .page-reports .text-slate-600,
+.dark .page-returns .text-slate-600, .dark .page-settings .text-slate-600,
+.dark .page-admin .text-slate-600 { color: #AEBCCC !important; }
+.dark .page-products .text-slate-500, .dark .page-inventory .text-slate-500,
+.dark .page-purchases .text-slate-500, .dark .page-debt .text-slate-500,
+.dark .page-cash .text-slate-500, .dark .page-reports .text-slate-500,
+.dark .page-returns .text-slate-500, .dark .page-settings .text-slate-500,
+.dark .page-admin .text-slate-500 { color: #9AAABD !important; }
