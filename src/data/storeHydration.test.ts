@@ -41,6 +41,19 @@ function minimalSnapshot() {
       name:'عميل مستعاد',credit_limit:0,balance:0,
       created_at:'2026-12-08T09:02:00.000Z',updated_at:'2026-12-08T09:02:00.000Z',
     }),
+    row(4,'syncEntityMapping',{
+      id:'60000000-0000-4000-8000-000000000141',store_id:storeId,
+      entity_type:'product',local_entity_id:'local-product-141',
+      remote_entity_id:productId,source_event_key:'catalog-product-create-141',
+      created_by:'owner-141',created_at:'2026-12-08T09:02:30.000Z',
+      updated_at:'2026-12-08T09:02:30.000Z',
+    }),
+    row(5,'suspendedCart',{
+      id:'70000000-0000-4000-8000-000000000141',store_id:storeId,
+      name:'سلة معلقة',lines:[{productId:'local-product-141',quantity:2,unit:'piece',unitPrice:150}],
+      discount:0,customer_id:null,suspended_at:'2026-12-08T09:03:00.000Z',
+      created_at:'2026-12-08T09:03:00.000Z',updated_at:'2026-12-08T09:03:00.000Z',
+    }),
   ])
 }
 
@@ -60,6 +73,8 @@ describe('استعادة محل إلى جهاز فارغ', () => {
     expect(await db.syncEntityMappings.count()).toBe(2)
     expect(await db.syncEntityMappings.where('remoteId').equals(productId).first())
       .toMatchObject({ localId: productId, remoteId: productId, entityType: 'product' })
+    const restoredCart = await db.suspendedCarts.where('storeId').equals(storeId).first()
+    expect(restoredCart?.lines[0].productId).toBe(productId)
   })
 
   it('يرفض استبدال محل موجود ولا يغير بياناته', async () => {
