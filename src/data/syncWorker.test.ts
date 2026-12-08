@@ -2,9 +2,9 @@ import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { getSupabaseClient } from '../supabaseClient'
 import { db } from './db'
-import { enqueueSyncEvent, getSyncQueueSummary } from './syncOutbox'
+import { claimSyncEvents, enqueueSyncEvent, getSyncQueueSummary, releaseSyncEvent } from './syncOutbox'
 import { getSyncEntityMapping, saveSyncEntityMapping } from './syncEntityMap'
-import { processSyncQueue } from './syncWorker'
+import { getProductSyncConflict, processSyncQueue, resolveProductSyncConflict } from './syncWorker'
 
 vi.mock('../supabaseClient', () => ({
   getSupabaseClient: vi.fn(),
@@ -348,6 +348,85 @@ describe('ordered sync worker', () => {
       }),
     )
     expect(await getSyncEntityMapping(STORE_ID, 'product', productId)).toMatchObject({ remoteId: productId })
+  })
+
+  it('lets the owner accept the server version of a conflicted product', async () => {
+    const productId = '52000000-0000-4000-8000-000000000001'
+    await saveSyncEntityMapping({ storeId: STORE_ID, entityType: 'product', localId: productId, remoteId: productId })
+    const event = await enqueueSyncEvent({
+      storeId: STORE_ID,
+      eventType: 'product.updated',
+      idempotencyKey: 'product-conflict-keep-remote-001',
+      payload: {
+        schemaVersion: 1,
+        product: { id: productId, storeId: STORE_ID, name: 'تعديل محلي' },
+        baseProduct: { id: productId, storeId: STORE_ID, name: 'نسخة قديمة' },
+      },
+    })
+    const [claimed] = await claimSyncEvents(STORE_ID, 1)
+    await releaseSyncEvent(event.id, claimed.leaseToken!, {
+      message: 'catalog_conflict_product_changed_on_another_device',
+    })
+
+    expect(await getProductSyncConflict(STORE_ID)).toMatchObject({ id: event.id, status: 'conflict' })
+    await resolveProductSyncConflict(STORE_ID, event.id, 'keep_remote')
+    expect(await getProductSyncConflict(STORE_ID)).toBeUndefined()
+    expect(await db.syncOutbox.get(event.id)).toBeUndefined()
+  })
+
+  it('refreshes the server base before retrying a product edit the owner chooses to keep', async () => {
+    const productId = '53000000-0000-4000-8000-000000000001'
+    await saveSyncEntityMapping({ storeId: STORE_ID, entityType: 'product', localId: productId, remoteId: productId })
+    const event = await enqueueSyncEvent({
+      storeId: STORE_ID,
+      eventType: 'product.updated',
+      idempotencyKey: 'product-conflict-keep-local-001',
+      payload: {
+        schemaVersion: 1,
+        product: { id: productId, storeId: STORE_ID, name: 'تعديل محلي' },
+        baseProduct: { id: productId, storeId: STORE_ID, name: 'نسخة قديمة' },
+      },
+    })
+    const [claimed] = await claimSyncEvents(STORE_ID, 1)
+    await releaseSyncEvent(event.id, claimed.leaseToken!, {
+      message: 'catalog_conflict_product_changed_on_another_device',
+    })
+
+    const query = {
+      eq: vi.fn(),
+      single: vi.fn().mockResolvedValue({
+        data: {
+          id: productId, store_id: STORE_ID, name: 'نسخة الخادم',
+          unit: 'piece', units_per_carton: 1, quantity: 8, stock_value: 800,
+          last_known_cost: 100, retail_price: 160, wholesale_price: 140,
+          reorder_level: 1, archived: false,
+        },
+        error: null,
+      }),
+    }
+    query.eq.mockReturnValue(query)
+    const client = {
+      from: vi.fn().mockReturnValue({
+        select: vi.fn().mockReturnValue(query),
+      }),
+    }
+    vi.mocked(getSupabaseClient).mockReturnValue(client as never)
+
+    await resolveProductSyncConflict(STORE_ID, event.id, 'keep_local')
+
+    const retried = await db.syncOutbox.get(event.id)
+    expect(retried).toMatchObject({
+      status: 'pending',
+      attempts: 0,
+      payload: {
+        product: { name: 'تعديل محلي' },
+        baseProduct: {
+          id: productId, storeId: STORE_ID, name: 'نسخة الخادم',
+          quantity: 8, retailPrice: 160, wholesalePrice: 140,
+        },
+      },
+    })
+    expect(await getProductSyncConflict(STORE_ID)).toBeUndefined()
   })
 
   it('syncs inventory damage and its stock movement', async () => {
