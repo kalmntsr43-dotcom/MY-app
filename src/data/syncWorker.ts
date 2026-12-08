@@ -7,7 +7,12 @@ import {
 } from './syncOutbox'
 import { getMissingSyncDependencies } from './syncDependencies'
 import { getSyncEntityMapping, saveSyncEntityMapping } from './syncEntityMap'
+import { db } from './db'
 import type { SyncEntityType, SyncEventType, SyncOutboxRecord } from './db'
+import { downloadStoreChanges } from './storeChanges'
+import { applyStoreChangeTransaction } from './applyStoreChanges'
+import { downloadStoreSnapshot } from './storeSnapshot'
+import { hydrateEmptyStoreFromSnapshot } from './storeHydration'
 
 const SUPPORTED_EVENTS: SyncEventType[] = [
   'cash.opening_created',
@@ -827,5 +832,69 @@ export async function processSyncQueue(
     failed,
     blockedByDependencies,
     remaining: queue.total,
+  }
+}
+
+
+export interface StoreSyncSummary {
+  push: SyncWorkerSummary
+  pulledTransactions: number
+  pulledChanges: number
+  revision: number | null
+  bootstrapped: boolean
+}
+
+/**
+ * Pushes this device's durable outbox first, then pulls committed remote
+ * transactions. A device without a cursor may bootstrap only when its local
+ * store has no unsynced business rows; hydration enforces that condition.
+ */
+export async function processStoreSync(storeId: string): Promise<StoreSyncSummary> {
+  const push = await processSyncQueue(storeId)
+  if (push.remaining > 0) {
+    return {
+      push,
+      pulledTransactions: 0,
+      pulledChanges: 0,
+      revision: (await db.syncCursors.get(storeId))?.revision ?? null,
+      bootstrapped: false,
+    }
+  }
+
+  const client = getSupabaseClient()
+  let cursor = await db.syncCursors.get(storeId)
+  let bootstrapped = false
+
+  if (!cursor) {
+    const localStore = await db.stores.get(storeId)
+    if (!localStore) throw new Error('المحل غير موجود محلياً؛ لا يمكن بدء المزامنة.')
+    const snapshot = await downloadStoreSnapshot(
+      client,
+      storeId,
+      `device-bootstrap-${crypto.randomUUID()}`,
+    )
+    await hydrateEmptyStoreFromSnapshot(snapshot, { allowExistingEmptyStore: true })
+    cursor = await db.syncCursors.get(storeId)
+    if (!cursor) throw new Error('لم يتم حفظ مؤشر الاستعادة الأولية؛ أوقفنا السحب لحماية البيانات.')
+    bootstrapped = true
+  }
+
+  const downloaded = await downloadStoreChanges(client, storeId, cursor.revision)
+  let pulledTransactions = 0
+  let pulledChanges = 0
+  for (const transaction of downloaded.transactions) {
+    const result = await applyStoreChangeTransaction(storeId, transaction)
+    if (result === 'applied') {
+      pulledTransactions += 1
+      pulledChanges += transaction.changes.length
+    }
+  }
+
+  return {
+    push,
+    pulledTransactions,
+    pulledChanges,
+    revision: (await db.syncCursors.get(storeId))?.revision ?? null,
+    bootstrapped,
   }
 }
