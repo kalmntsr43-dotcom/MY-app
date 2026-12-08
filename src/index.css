@@ -370,3 +370,139 @@ input:focus, select:focus, textarea:focus {
 @media (max-width: 1023px) {
   .quick-sale-cart { position: relative; top: auto; }
 }
+
+
+/* Dedicated page styling: products, inventory, purchasing and financial workspaces */
+.page-products, .page-inventory, .page-purchases, .page-debt,
+.page-cash, .page-reports, .page-returns, .page-settings, .page-admin {
+  padding-top: 30px !important;
+  padding-bottom: 44px !important;
+  animation: page-enter 180ms cubic-bezier(.2,.75,.25,1) both;
+}
+.page-products h1, .page-inventory h1, .page-purchases h1,
+.page-debt h1, .page-cash h1, .page-reports h1, .page-returns h1,
+.page-settings h1, .page-admin h1 {
+  color: var(--brand-900) !important;
+  font-size: clamp(24px, 2.3vw, 29px) !important;
+  font-weight: 700 !important;
+  letter-spacing: -.035em !important;
+  line-height: 1.45 !important;
+}
+.page-products h2, .page-inventory h2, .page-purchases h2,
+.page-debt h2, .page-cash h2, .page-reports h2, .page-returns h2,
+.page-settings h2, .page-admin h2 {
+  color: #243247;
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: -.015em;
+}
+.page-products section[class*="bg-white"],
+.page-inventory section[class*="bg-white"],
+.page-purchases section[class*="bg-white"],
+.page-debt section[class*="bg-white"],
+.page-cash section[class*="bg-white"],
+.page-reports section[class*="bg-white"],
+.page-returns section[class*="bg-white"],
+.page-settings section[class*="bg-white"],
+.page-admin section[class*="bg-white"] {
+  border-color: #E3E8EF !important;
+  border-radius: 20px !important;
+  box-shadow: 0 6px 22px rgba(22,50,79,.045) !important;
+}
+.page-products article, .page-inventory article, .page-purchases article,
+.page-debt article, .page-cash article, .page-reports article,
+.page-returns article, .page-settings article, .page-admin article {
+  border-radius: 16px;
+  transition: border-color 150ms ease, box-shadow 150ms ease, transform 150ms ease;
+}
+.page-products input:not([type="checkbox"]),
+.page-products select, .page-products textarea,
+.page-inventory input:not([type="checkbox"]),
+.page-inventory select, .page-inventory textarea,
+.page-purchases input:not([type="checkbox"]),
+.page-purchases select, .page-purchases textarea,
+.page-debt input:not([type="checkbox"]),
+.page-debt select, .page-debt textarea,
+.page-cash input:not([type="checkbox"]),
+.page-cash select, .page-cash textarea,
+.page-reports input:not([type="checkbox"]),
+.page-reports select, .page-reports textarea,
+.page-returns input:not([type="checkbox"]),
+.page-returns select, .page-returns textarea,
+.page-settings input:not([type="checkbox"]),
+.page-settings select, .page-settings textarea,
+.page-admin input:not([type="checkbox"]),
+.page-admin select, .page-admin textarea {
+  min-height: 48px;
+  border-radius: 12px;
+  border-color: #D8E0E9;
+  background-color: #FFFFFF;
+  color: #172033;
+}
+.page-products button, .page-inventory button, .page-purchases button,
+.page-debt button, .page-cash button, .page-reports button,
+.page-returns button, .page-settings button, .page-admin button {
+  border-radius: 12px;
+  font-weight: 600;
+  transition: transform 130ms ease, box-shadow 150ms ease, background-color 150ms ease, border-color 150ms ease;
+}
+.page-products button:active, .page-inventory button:active,
+.page-purchases button:active, .page-debt button:active,
+.page-cash button:active, .page-reports button:active,
+.page-returns button:active, .page-settings button:active,
+.page-admin button:active { transform: scale(.985); }
+.page-products table, .page-inventory table, .page-purchases table,
+.page-debt table, .page-cash table, .page-reports table,
+.page-returns table, .page-settings table, .page-admin table {
+  border-collapse: separate;
+  border-spacing: 0;
+  overflow: hidden;
+  border-radius: 14px;
+}
+.page-products thead, .page-inventory thead, .page-purchases thead,
+.page-debt thead, .page-cash thead, .page-reports thead,
+.page-returns thead, .page-settings thead, .page-admin thead {
+  background: #F1F5F8;
+  color: #344054;
+}
+.page-products td, .page-products th, .page-inventory td, .page-inventory th,
+.page-purchases td, .page-purchases th, .page-debt td, .page-debt th,
+.page-cash td, .page-cash th, .page-reports td, .page-reports th,
+.page-returns td, .page-returns th, .page-settings td, .page-settings th,
+.page-admin td, .page-admin th {
+  font-variant-numeric: tabular-nums;
+}
+.page-onboarding {
+  background:
+    radial-gradient(circle at 8% 8%, rgba(11,107,101,.10), transparent 26rem),
+    radial-gradient(circle at 92% 92%, rgba(22,50,79,.08), transparent 30rem),
+    #F5F7FA !important;
+}
+.page-onboarding > div:last-child > section {
+  border-color: #E3E8EF !important;
+  border-radius: 24px !important;
+  box-shadow: 0 22px 60px rgba(22,50,79,.085) !important;
+}
+.page-onboarding h1 { color: var(--brand-900) !important; font-weight: 700 !important; }
+.page-onboarding input, .page-onboarding select {
+  min-height: 52px !important;
+  border-radius: 13px !important;
+  background: #FBFCFD !important;
+}
+.page-onboarding button[type="button"] {
+  background: var(--accent-700) !important;
+  border-radius: 14px !important;
+  box-shadow: 0 10px 24px rgba(11,107,101,.17) !important;
+}
+.page-onboarding button[type="button"]:hover { background: #075B56 !important; transform: translateY(-1px); }
+@keyframes page-enter {
+  from { opacity: .0; transform: translateY(5px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@media (max-width: 640px) {
+  .page-products, .page-inventory, .page-purchases, .page-debt,
+  .page-cash, .page-reports, .page-returns, .page-settings, .page-admin {
+    padding-top: 20px !important;
+    padding-bottom: 30px !important;
+  }
+}
