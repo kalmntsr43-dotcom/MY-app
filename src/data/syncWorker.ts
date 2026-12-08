@@ -17,6 +17,7 @@ import { hydrateEmptyStoreFromSnapshot } from './storeHydration'
 const SUPPORTED_EVENTS: SyncEventType[] = [
   'cash.opening_created',
   'product.created',
+  'productVariant.created',
   'sale.created',
   'purchase.created',
   'payment.created',
