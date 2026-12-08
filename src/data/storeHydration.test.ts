@@ -157,4 +157,28 @@ describe('استعادة محل إلى جهاز فارغ', () => {
       .rejects.toThrow('توجد عمليات محلية تنتظر المزامنة')
     expect(await db.stores.count()).toBe(0)
   })
+
+  it('يستعيد صلاحية الكاشير من اللقطة على جهاز جديد ولا يحولها إلى مالك', async () => {
+    const cashierSnapshot = minimalSnapshot()
+    const storeRow = cashierSnapshot.rows.find((item) => item.entity_type === 'store')
+    if (!storeRow) throw new Error('missing store fixture')
+    storeRow.row_data.role = 'cashier'
+
+    await hydrateEmptyStoreFromSnapshot(cashierSnapshot)
+
+    expect(await db.stores.get(storeId)).toMatchObject({ role: 'cashier' })
+  })
+
+  it('يحافظ على صلاحية الكاشير المحلية حتى لو حملت اللقطة صلاحية مالك', async () => {
+    await db.stores.add({
+      id: storeId, storeId, name: 'محل الكاشير', activity: 'mixed',
+      role: 'cashier', preventNegativeStock: true,
+      createdAt: '2026-12-08T08:00:00.000Z', updatedAt: '2026-12-08T08:00:00.000Z',
+    })
+
+    await hydrateEmptyStoreFromSnapshot(minimalSnapshot(), { allowExistingEmptyStore: true })
+
+    expect(await db.stores.get(storeId)).toMatchObject({ role: 'cashier', name: 'محل الاستعادة' })
+  })
+
 })
