@@ -19,6 +19,8 @@ const SUPPORTED_EVENTS: SyncEventType[] = [
   'cash.withdrawal_created',
   'sale_return.created',
   'purchase_return.created',
+  'sale.cancelled',
+  'purchase.cancelled',
   'product.updated',
   'product.archived',
   'customer.created',
@@ -191,7 +193,41 @@ async function applyEvent(event: SyncOutboxRecord): Promise<void> {
   let entityType = expectedEntityType(event.eventType)
   let openingMovementId: string | undefined
 
-  if (event.eventType === 'sale_return.created') {
+  if (event.eventType === 'sale.cancelled') {
+    const sale = asRecord(payload.sale, 'فاتورة البيع الملغاة')
+    const audit = asRecord(payload.audit, 'سجل إلغاء البيع')
+    localId = requiredString(sale.id, 'معرّف فاتورة البيع')
+    if (sale.storeId !== event.storeId || sale.status !== 'cancelled' ||
+        audit.storeId !== event.storeId || audit.action !== 'sale_cancel' ||
+        audit.referenceId !== localId || audit.idempotencyKey !== event.idempotencyKey) {
+      throw new Error('بيانات إلغاء البيع لا تطابق الفاتورة أو سجل التدقيق.')
+    }
+    functionName = 'apply_sale_cancel_sync_event'
+    args = {
+      p_store_id: event.storeId,
+      p_local_sale_id: localId,
+      p_date_key: requiredString(audit.dateKey, 'تاريخ إلغاء البيع'),
+      p_reason: requiredString(audit.reason, 'سبب إلغاء البيع'),
+      p_event_key: event.idempotencyKey,
+    }
+  } else if (event.eventType === 'purchase.cancelled') {
+    const purchase = asRecord(payload.purchase, 'فاتورة الشراء الملغاة')
+    const audit = asRecord(payload.audit, 'سجل إلغاء الشراء')
+    localId = requiredString(purchase.id, 'معرّف فاتورة الشراء')
+    if (purchase.storeId !== event.storeId || purchase.status !== 'cancelled' ||
+        audit.storeId !== event.storeId || audit.action !== 'purchase_cancel' ||
+        audit.referenceId !== localId || audit.idempotencyKey !== event.idempotencyKey) {
+      throw new Error('بيانات إلغاء الشراء لا تطابق الفاتورة أو سجل التدقيق.')
+    }
+    functionName = 'apply_purchase_cancel_sync_event'
+    args = {
+      p_store_id: event.storeId,
+      p_local_purchase_id: localId,
+      p_date_key: requiredString(audit.dateKey, 'تاريخ إلغاء الشراء'),
+      p_reason: requiredString(audit.reason, 'سبب إلغاء الشراء'),
+      p_event_key: event.idempotencyKey,
+    }
+  } else if (event.eventType === 'sale_return.created') {
     const saleReturn = asRecord(payload.saleReturn, 'مرتجع البيع')
     const sale = asRecord(payload.sale, 'فاتورة البيع الأصلية')
     localId = requiredString(saleReturn.id, 'معرّف مرتجع البيع')
