@@ -3,7 +3,7 @@
 التاريخ: 8 ديسمبر 2026
 
 ## الهجرة
-`supabase/migrations/202612080015_inventory_adjustment_sync_wrappers.sql`
+`supabase/migrations/202612080015_inventory_adjustment_sync_wrappers.sql` ثم التحسين الملحق `supabase/migrations/202612080016_inventory_adjustment_sync_guards.sql`.
 
 أضيفت دالتان:
 - `apply_inventory_damage_sync_event`
@@ -29,6 +29,6 @@
 - الهجرة في Git فقط ولم تطبق على Supabase.
 - لا توجد PostgreSQL integration tests بعد.
 - لا تزال هناك أحداث أخرى غير مدعومة، ولا يوجد pull/hydration إلى جهاز جديد.
-- لا يزال العامل غير مربوط تلقائياً بالواجهة.
+- أصبح العامل يعمل تلقائياً عند فتح مساحة المحل وعودة الاتصال والرجوع إلى التبويب، مع فحص دوري كل 30 ثانية.
 
 لا دمج ولا نشر ولا تعديل لقاعدة Supabase الحية.
