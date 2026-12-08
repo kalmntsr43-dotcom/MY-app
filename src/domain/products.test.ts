@@ -57,11 +57,12 @@ describe('إدارة المنتجات', () => {
     const updated = await saveProduct('store-1', { ...product, retailPrice: 175 }, product.id)
     await archiveProduct('store-1', product.id)
     events = await db.syncOutbox.where('storeId').equals('store-1').toArray()
-    expect(events.map((event) => event.eventType).sort()).toEqual([
+    const eventByType = new Map(events.map((event) => [event.eventType, event]))
+    expect([...eventByType.keys()].sort()).toEqual([
       'product.archived', 'product.created', 'product.updated',
     ])
-    expect(events[1].payload).toMatchObject({ product: { id: updated.id, retailPrice: 175 } })
-    expect(events[2].payload).toMatchObject({ product: { id: product.id, archived: true } })
+    expect(eventByType.get('product.updated')?.payload).toMatchObject({ product: { id: updated.id, retailPrice: 175 } })
+    expect(eventByType.get('product.archived')?.payload).toMatchObject({ product: { id: product.id, archived: true } })
   })
 
   it('يعرض أخطاء CSV ولا يحفظ شيئًا عند وجود خطأ', async () => {
