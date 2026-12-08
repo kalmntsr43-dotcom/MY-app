@@ -4,7 +4,7 @@ import { db } from '../../data/db'
 import { recordDamage } from '../../domain/operations'
 import { getStockMovements, recordStockCount } from '../../domain/inventory'
 import { formatMoney, parseIntegerAmount } from '../../domain/money'
-import type { Product, StockMovement, Store } from '../../domain/types'
+import type { Product, ProductVariant, StockMovement, Store } from '../../domain/types'
 
 interface Props { store: Store }
 
@@ -30,6 +30,8 @@ function movementLabel(type: StockMovement['type']): string {
 export function InventoryScreen({ store }: Props) {
   const [products, setProducts] = useState<Product[]>([])
   const [productId, setProductId] = useState('')
+  const [variants, setVariants] = useState<ProductVariant[]>([])
+  const [variantId, setVariantId] = useState('')
   const [actualQuantity, setActualQuantity] = useState('0')
   const [damageQuantity, setDamageQuantity] = useState('1')
   const [damageNote, setDamageNote] = useState('')
@@ -55,6 +57,17 @@ export function InventoryScreen({ store }: Props) {
   }
 
   useEffect(() => {
+    let active = true
+    setVariantId('')
+    if (!productId) { setVariants([]); return () => { active = false } }
+    db.productVariants.where('[storeId+productId]').equals([store.id, productId])
+      .filter((variant) => !variant.archived).toArray()
+      .then((items) => { if (active) setVariants(items) })
+      .catch(() => { if (active) setVariants([]) })
+    return () => { active = false }
+  }, [store.id, productId])
+
+  useEffect(() => {
     void reload()
   }, [store.id, productId])
 
@@ -68,7 +81,7 @@ export function InventoryScreen({ store }: Props) {
     setSavingAction('count')
     try {
       if (!productId) throw new Error('يرجى اختيار الصنف')
-      const count = await recordStockCount(store.id, productId, parseIntegerAmount(actualQuantity))
+      const count = await recordStockCount(store.id, productId, parseIntegerAmount(actualQuantity), undefined, undefined, undefined, variantId || undefined)
       setSuccess(`فرق الجرد: ${count.difference}`)
       await reload()
     } catch (caught) {
@@ -88,6 +101,7 @@ export function InventoryScreen({ store }: Props) {
       await recordDamage({
         storeId: store.id,
         productId,
+        variantId: variantId || undefined,
         quantity: parseIntegerAmount(damageQuantity),
         note: damageNote,
         idempotencyKey: crypto.randomUUID(),
@@ -147,8 +161,21 @@ export function InventoryScreen({ store }: Props) {
           if (product) setActualQuantity(String(product.quantity))
         }}>
           <option value="">اختر الصنف</option>
-          {products.map((product) => <option key={product.id} value={product.id}>{product.name}</option>)}
+          {products.map((product) => <option key={product.id} value={product.id}>{product.name}{product.quantity > 0 ? ` · ${product.quantity}` : ''}</option>)}
         </select>
+        {variants.length > 0 && (
+          <label className="mt-3 block text-sm font-bold text-slate-700 dark:text-slate-200">المقاس / اللون / الموديل
+            <select className="mt-2 min-h-12 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 dark:border-slate-600 dark:bg-[#0B1D30] dark:text-slate-100" value={variantId} onChange={(event) => {
+              const id = event.target.value
+              setVariantId(id)
+              const variant = variants.find((item) => item.id === id)
+              if (variant) setActualQuantity(String(variant.quantity))
+            }}>
+              <option value="">اختر الخيار</option>
+              {variants.map((variant) => <option key={variant.id} value={variant.id}>{[variant.size, variant.color, variant.model].filter(Boolean).join(' / ')} · المتاح {variant.quantity}</option>)}
+            </select>
+          </label>
+        )}
         <div className="mt-4 grid gap-3 sm:grid-cols-2">
           <div className="rounded-2xl border border-slate-200 bg-[#F5F7FA] p-4 shadow-sm dark:border-slate-700 dark:bg-[#0B1D30]">
             <h3 className="font-bold">الجرد</h3>
