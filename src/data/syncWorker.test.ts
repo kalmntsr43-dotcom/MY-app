@@ -353,6 +353,29 @@ describe('ordered sync worker', () => {
   it('lets the owner accept the server version of a conflicted product', async () => {
     const productId = '52000000-0000-4000-8000-000000000001'
     await saveSyncEntityMapping({ storeId: STORE_ID, entityType: 'product', localId: productId, remoteId: productId })
+    await db.products.add({
+      id: productId, storeId: STORE_ID, name: 'تعديل محلي', quantity: 5,
+      unit: 'piece', unitsPerCarton: 1, stockValue: 500, lastKnownCost: 100,
+      retailPrice: 175, wholesalePrice: 130, reorderLevel: 0, archived: false,
+      createdAt: '2026-12-08T10:00:00.000Z', updatedAt: '2026-12-08T10:01:00.000Z',
+    })
+    const query = {
+      eq: vi.fn(),
+      single: vi.fn().mockResolvedValue({
+        data: {
+          id: productId, store_id: STORE_ID, name: 'نسخة الجهاز الآخر',
+          quantity: 7, unit: 'piece', units_per_carton: 1, stock_value: 700,
+          last_known_cost: 100, retail_price: 160, wholesale_price: 130,
+          reorder_level: 0, archived: false,
+          created_at: '2026-12-08T10:00:00.000Z', updated_at: '2026-12-08T10:02:00.000Z',
+        },
+        error: null,
+      }),
+    }
+    query.eq.mockReturnValue(query)
+    vi.mocked(getSupabaseClient).mockReturnValue({
+      from: vi.fn().mockReturnValue({ select: vi.fn().mockReturnValue(query) }),
+    } as never)
     const event = await enqueueSyncEvent({
       storeId: STORE_ID,
       eventType: 'product.updated',
@@ -372,6 +395,9 @@ describe('ordered sync worker', () => {
     await resolveProductSyncConflict(STORE_ID, event.id, 'keep_remote')
     expect(await getProductSyncConflict(STORE_ID)).toBeUndefined()
     expect(await db.syncOutbox.get(event.id)).toBeUndefined()
+    expect(await db.products.get(productId)).toMatchObject({
+      name: 'نسخة الجهاز الآخر', quantity: 7, retailPrice: 160,
+    })
   })
 
   it('refreshes the server base before retrying a product edit the owner chooses to keep', async () => {
