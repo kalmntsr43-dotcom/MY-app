@@ -1,5 +1,5 @@
 import 'fake-indexeddb/auto'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '../data/db'
 import { archiveProduct, importProductCsv, listProducts, previewProductCsv, saveProduct } from './products'
 
@@ -63,6 +63,25 @@ describe('إدارة المنتجات', () => {
     ])
     expect(eventByType.get('product.updated')?.payload).toMatchObject({ product: { id: updated.id, retailPrice: 175 } })
     expect(eventByType.get('product.archived')?.payload).toMatchObject({ product: { id: product.id, archived: true } })
+  })
+
+  it('يتراجع عن إنشاء المنتج وحركة المخزون إذا تعذر تسجيل حدث المزامنة', async () => {
+    const add = vi.spyOn(db.syncOutbox, 'add').mockRejectedValueOnce(new Error('queue_failed'))
+    await expect(saveProduct('store-1', {
+      name: 'صنف تجريبي',
+      quantity: 5,
+      unit: 'piece',
+      unitsPerCarton: 1,
+      stockValue: 0,
+      lastKnownCost: 100,
+      retailPrice: 150,
+      wholesalePrice: 130,
+      reorderLevel: 0,
+      archived: false,
+    })).rejects.toThrow('queue_failed')
+    expect(await db.products.where('storeId').equals('store-1').count()).toBe(0)
+    expect(await db.stockMovements.where('storeId').equals('store-1').count()).toBe(0)
+    add.mockRestore()
   })
 
   it('يعرض أخطاء CSV ولا يحفظ شيئًا عند وجود خطأ', async () => {
