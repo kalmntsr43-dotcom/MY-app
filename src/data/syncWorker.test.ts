@@ -325,8 +325,7 @@ describe('ordered sync worker', () => {
       payload: { schemaVersion: 1, damage, product, stockMovements: [movement] },
     })
     const result = await processSyncQueue(STORE_ID)
-    const queuedDamage = await db.syncOutbox.toArray()
-    expect(queuedDamage[0]?.lastError).toBeNull()
+    expect(await db.syncOutbox.toArray()).toHaveLength(0)
     expect(result).toMatchObject({ synced: 1, failed: 0, remaining: 0 })
     expect(rpc).toHaveBeenCalledWith('apply_inventory_damage_sync_event', expect.objectContaining({
       p_local_damage_id: damageId,
@@ -367,8 +366,7 @@ describe('ordered sync worker', () => {
       payload: { schemaVersion: 1, count, product, stockMovements: [movement] },
     })
     const result = await processSyncQueue(STORE_ID)
-    const queuedCount = await db.syncOutbox.toArray()
-    expect(queuedCount[0]?.lastError).toBeNull()
+    expect(await db.syncOutbox.toArray()).toHaveLength(0)
     expect(result).toMatchObject({ synced: 1, failed: 0, remaining: 0 })
     expect(rpc).toHaveBeenCalledWith('apply_stock_count_sync_event', expect.objectContaining({
       p_local_count_id: countId,
