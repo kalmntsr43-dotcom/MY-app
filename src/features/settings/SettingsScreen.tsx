@@ -138,6 +138,18 @@ export function SettingsScreen({ store, onStoreChange }: Props) {
     setError('')
     setSuccess('')
     setPreview(null)
+    if (file.size === 0) {
+      setError('ملف النسخة فارغ.')
+      return
+    }
+    if (file.size > 25 * 1024 * 1024) {
+      setError('حجم ملف النسخة يتجاوز 25 ميجابايت. اختر ملفاً أصغر أو اطلب المساعدة لتقسيم النسخة.')
+      return
+    }
+    if (!file.name.toLowerCase().endsWith('.json') && file.type !== 'application/json') {
+      setError('اختر ملف نسخة احتياطية بصيغة JSON.')
+      return
+    }
     try {
       const text = await file.text()
       const parsed: unknown = JSON.parse(text)
@@ -161,7 +173,8 @@ export function SettingsScreen({ store, onStoreChange }: Props) {
       setPreview(null)
       if (fileRef.current) fileRef.current.value = ''
       setSuccess(`تم استيراد النسخة، وعدد السجلات: ${count}`)
-      const active = (await db.stores.toArray()).find((item) => item.onboardingCompleted === true)
+      const restoredStores = (await db.stores.toArray()).filter((item) => item.onboardingCompleted === true)
+      const active = restoredStores.find((item) => item.id === store.id) ?? restoredStores[0]
       if (active) onStoreChange(active)
       await reload()
     } catch (caught) {
@@ -236,7 +249,7 @@ export function SettingsScreen({ store, onStoreChange }: Props) {
             تذكير: يُفضل عمل نسخة احتياطية الآن وحفظها خارج المتصفح.
           </p>
         )}
-        <p className="mt-2 text-sm text-slate-500">صدّر نسخة JSON دورية، ثم احفظها خارج المتصفح. الاستيراد يمسح البيانات الحالية ويستبدلها بالنسخة بعد تأكيدها.</p>
+        <p className="mt-2 text-sm text-slate-500">صدّر نسخة JSON دورية، ثم احفظها خارج المتصفح. الاستيراد يستبدل جميع بيانات المحلات المحفوظة على هذا الجهاز بالنسخة المختارة، وليس المحل الحالي فقط.</p>
         <div className="mt-4 flex flex-wrap gap-2">
           <button type="button" className="min-h-12 rounded-xl bg-[#0f2a47] px-5 font-bold text-white" onClick={exportBackup}>تصدير النسخة الاحتياطية</button>
           <input ref={fileRef} type="file" accept=".json,application/json" onChange={(event) => {
@@ -249,8 +262,10 @@ export function SettingsScreen({ store, onStoreChange }: Props) {
           <div className="mt-4 rounded-2xl border border-amber-300 bg-amber-50 p-4">
             <p className="font-bold">معاينة النسخة</p>
             <p className="mt-1 text-sm">الإصدار: {preview.schemaVersion} · تاريخ التصدير: {preview.exportedAt}</p>
-            <p className="mt-1 text-sm">عدد جداول النسخة: {Object.keys(preview.tables).length}</p>
-            <button type="button" className="mt-3 min-h-11 rounded-xl border border-red-300 px-4 text-red-700" onClick={confirmImport}>تأكيد الاستبدال والاستيراد</button>
+            <p className="mt-1 text-sm">المحلات داخل النسخة: {preview.tables.stores.map((item) => String((item as { name?: unknown }).name ?? 'محل دون اسم')).join('، ') || 'لا توجد محلات'}</p>
+            <p className="mt-1 text-sm">عدد السجلات: {Object.values(preview.tables).reduce((total, rows) => total + rows.length, 0)} · عدد الجداول: {Object.keys(preview.tables).length}</p>
+            <p className="mt-2 text-sm font-semibold text-red-800">تنبيه نهائي: سيؤدي التأكيد إلى استبدال بيانات جميع المحلات الحالية على هذا الجهاز. صدّر نسخة من بياناتك الحالية أولاً إذا كنت تحتاج الاحتفاظ بها.</p>
+            <button type="button" className="mt-3 min-h-11 rounded-xl border border-red-300 px-4 text-red-700" onClick={confirmImport}>أؤكد استبدال جميع البيانات واستيراد النسخة</button>
           </div>
         )}
       </section>
