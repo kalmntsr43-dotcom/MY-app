@@ -39,7 +39,7 @@ export function SettingsScreen({ store, onStoreChange }: Props) {
       const elapsed = Date.now() - new Date(lastBackup).getTime()
       setBackupReminder(elapsed > 7 * 24 * 60 * 60 * 1000)
     }
-  }, [])
+  }, [store.id])
 
   async function switchStore(next: Store) {
     setRole(next.role)
@@ -195,7 +195,6 @@ export function SettingsScreen({ store, onStoreChange }: Props) {
       </section>
 
       <section className="mt-5 rounded-3xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-[#0b2035]">
-      <section className="mt-5 rounded-3xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-[#0b2035]">
         <h2 className="font-bold">رسائل تذكير الديون</h2>
         <p className="mt-2 text-sm leading-6 text-slate-500">اكتب أسلوب الرسالة الذي يناسبك. سيستخدم النص نفسه عند تجهيز تذكير واتساب أو SMS، مع إدراج بيانات العميل والمحل والمبلغ تلقائياً.</p>
         <div className="mt-3 rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm leading-7 text-slate-700">
@@ -221,6 +220,7 @@ export function SettingsScreen({ store, onStoreChange }: Props) {
         </div>
       </section>
 
+      <section className="mt-5 rounded-3xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-[#0b2035]">
         <h2 className="font-bold">النسخ الاحتياطي</h2>
         {backupReminder && (
           <p className="mt-3 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">
