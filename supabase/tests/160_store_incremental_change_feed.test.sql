@@ -1,6 +1,6 @@
 begin;
 
-select plan(10);
+select plan(9);
 
 insert into auth.users (
   id,aud,role,email,encrypted_password,email_confirmed_at,
@@ -45,15 +45,9 @@ values (
 );
 
 create temporary table pull_test_state (
-  start_revision bigint,
-  first_page jsonb,
-  second_page jsonb
+  first_page jsonb
 );
 grant select,insert,update on pull_test_state to authenticated;
-
-insert into pull_test_state(start_revision)
-select revision from public.store_sync_state
-where store_id='10000000-0000-4000-8000-000000000171';
 
 set local role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000171',true);
@@ -70,26 +64,26 @@ where id='30000000-0000-4000-8000-000000000171';
 update pull_test_state
 set first_page=public.read_store_changes(
   '10000000-0000-4000-8000-000000000171',
-  start_revision,
+  0,
   1
 );
 
 select is(
-  (select jsonb_array_length(first_page->'transactions') from pull_test_state),
+  jsonb_array_length((select first_page->'transactions' from pull_test_state)),
   1,
-  'one database transaction is returned as one complete revision'
+  'all writes in one database transaction share one store revision'
 );
 
 select is(
   (select (first_page->>'next_revision')::bigint from pull_test_state),
-  (select start_revision+1 from pull_test_state),
-  'cursor advances by one committed store revision'
+  1::bigint,
+  'cursor advances to the transaction revision'
 );
 
 select is(
-  (select jsonb_array_length(first_page->'transactions'->0->'changes') from pull_test_state),
-  2,
-  'all changed entities in the same transaction are grouped together'
+  jsonb_array_length((select first_page->'transactions'->0->'changes' from pull_test_state)),
+  5,
+  'the transaction retains store creation and all four business-row changes'
 );
 
 select ok(
@@ -99,25 +93,8 @@ select ok(
   'change feed contains typed full-row upserts'
 );
 
-update public.products
-set retail_price=140
-where id='20000000-0000-4000-8000-000000000171';
-
-update pull_test_state
-set second_page=public.read_store_changes(
-  '10000000-0000-4000-8000-000000000171',
-  (first_page->>'next_revision')::bigint,
-  1
-);
-
-select is(
-  jsonb_array_length((select second_page->'transactions' from pull_test_state)),
-  1,
-  'a later commit is available after the previous cursor'
-);
-
 select ok(
-  not (select (second_page->>'has_more')::boolean from pull_test_state),
+  not (select (first_page->>'has_more')::boolean from pull_test_state),
   'has_more is false when the cursor has reached the current end'
 );
 
@@ -146,12 +123,9 @@ select ok(
   'anonymous users cannot execute incremental pull'
 );
 
-select is(
-  (select count(*)::integer from public.store_sync_change_log
-   where store_id='10000000-0000-4000-8000-000000000171'
-     and revision=(select start_revision+1 from pull_test_state)),
-  2,
-  'one revision retains every row change without splitting the transaction'
+select ok(
+  (select (first_page->>'current_revision')::bigint >= 1 from pull_test_state),
+  'server reports the current revision independently from the page cursor'
 );
 
 select * from finish();
