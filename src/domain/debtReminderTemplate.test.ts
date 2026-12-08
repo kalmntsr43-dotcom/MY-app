@@ -1,0 +1,36 @@
+import { afterEach, describe, expect, it } from 'vitest'
+import {
+  DEBT_REMINDER_DEFAULT_TEMPLATE,
+  buildDebtReminderMessage,
+  getDebtReminderTemplate,
+  saveDebtReminderTemplate,
+  validateDebtReminderTemplate,
+} from './debtReminderTemplate'
+
+const originalStorage = globalThis.localStorage
+
+afterEach(() => {
+  if (originalStorage) globalThis.localStorage = originalStorage
+})
+
+describe('debt reminder templates', () => {
+  it('uses the default template when no custom text is saved', () => {
+    expect(getDebtReminderTemplate('store-1')).toBe(DEBT_REMINDER_DEFAULT_TEMPLATE)
+  })
+
+  it('saves a customized template per store', () => {
+    saveDebtReminderTemplate('store-1', 'مرحباً {customerName} من {storeName}، المتبقي {balance}')
+    expect(getDebtReminderTemplate('store-1')).toBe('مرحباً {customerName} من {storeName}، المتبقي {balance}')
+    expect(getDebtReminderTemplate('store-2')).toBe(DEBT_REMINDER_DEFAULT_TEMPLATE)
+  })
+
+  it('requires all fixed data tokens', () => {
+    expect(validateDebtReminderTemplate('مرحباً {customerName}')).toContain('المتغيرات الثابتة')
+  })
+
+  it('fills the fixed tokens without changing the merchant wording', () => {
+    expect(buildDebtReminderMessage('أهلاً {customerName}، من {storeName}: {balance}', {
+      customerName: 'أحمد', storeName: 'متجر النور', balance: '5,000 ر.ي',
+    })).toBe('أهلاً أحمد، من متجر النور: 5,000 ر.ي')
+  })
+})
