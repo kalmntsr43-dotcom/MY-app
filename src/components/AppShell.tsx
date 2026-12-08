@@ -94,7 +94,7 @@ export function AppShell({
                 {store.name}
               </p>
               <p className="mt-0.5 text-[11px] font-bold text-slate-500 dark:text-slate-400">
-                مساحة عمل المحل
+                دفتر المحل الذكي · مساحة العمل
               </p>
             </div>
             <div className="hidden items-center gap-3 md:flex">
@@ -121,7 +121,7 @@ export function AppShell({
       </div>
 
       <nav
-        className="fixed inset-x-3 bottom-3 z-50 grid h-[68px] grid-cols-5 rounded-[24px] border border-slate-200 bg-white/95 p-1.5 shadow-[0_14px_36px_rgba(15,42,71,0.16)] backdrop-blur-xl md:hidden dark:border-white/10 dark:bg-[#102a40]/95"
+        className="fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-50 grid h-[72px] grid-cols-5 rounded-[24px] border border-slate-200 bg-white/95 p-1.5 shadow-[0_16px_40px_rgba(15,42,71,0.18)] backdrop-blur-xl md:hidden dark:border-white/10 dark:bg-[#102a40]/95"
         aria-label="التنقل السريع"
       >
         {primarySections.map((section) => (
