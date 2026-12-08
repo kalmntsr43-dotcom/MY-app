@@ -109,7 +109,8 @@ function assertStoreRow(row: SnapshotRow, storeId: string): Row {
 }
 
 export async function hydrateEmptyStoreFromSnapshot(snapshot: StoreSnapshot): Promise<HydrationSummary> {
-  if (!snapshot.storeId || snapshot.rows.length !== snapshot.totalRows) {
+  if (!snapshot.storeId || snapshot.rows.length !== snapshot.totalRows ||
+      !Number.isSafeInteger(snapshot.baseRevision) || snapshot.baseRevision < 0) {
     throw new Error('النسخة السحابية غير مكتملة ولا يمكن استعادتها.')
   }
 
@@ -332,7 +333,7 @@ export async function hydrateEmptyStoreFromSnapshot(snapshot: StoreSnapshot): Pr
     db.stores, db.products, db.customers, db.suppliers, db.sales, db.purchases,
     db.debts, db.payments, db.paymentAllocations, db.cashAccounts, db.cashMovements,
     db.expenses, db.saleReturns, db.purchaseReturns, db.damages, db.stockMovements,
-    db.stockCounts, db.dayCloses, db.suspendedCarts, db.syncEntityMappings, db.syncOutbox, db.operations, db.audits,
+    db.stockCounts, db.dayCloses, db.suspendedCarts, db.syncEntityMappings, db.syncOutbox, db.syncCursors, db.operations, db.audits,
   ]
 
   await db.transaction('rw', tables, async () => {
@@ -387,6 +388,11 @@ export async function hydrateEmptyStoreFromSnapshot(snapshot: StoreSnapshot): Pr
     if (dayCloses.length) await db.dayCloses.bulkAdd(dayCloses)
     if (suspendedCarts.length) await db.suspendedCarts.bulkAdd(suspendedCarts)
     if (mappingRows.length) await db.syncEntityMappings.bulkAdd(mappingRows)
+    await db.syncCursors.put({
+      storeId: snapshot.storeId,
+      revision: snapshot.baseRevision,
+      updatedAt: new Date().toISOString(),
+    })
   })
 
   return {
