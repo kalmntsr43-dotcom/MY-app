@@ -772,14 +772,19 @@ begin
   -- The return table has no settlement column. The operation request hash
   -- is therefore not used to classify older rows; this migration records
   -- settlement mode in audit details. Enforce each mode against its original paid amount.
-  select coalesce(sum((details->>'total_amount')::bigint),0)
+  select coalesce(sum(
+      coalesce(
+        (details->>'cash_refunded')::bigint,
+        case when details->>'settlement_mode' = 'cash'
+          then (details->>'total_amount')::bigint else 0 end
+      )
+    ),0)
     into v_prior_cash_returns
   from public.audit_logs
   where store_id = p_store_id
     and action = 'purchase.returned'
     and entity_type = 'purchase_return'
-    and details->>'purchase_id' = p_purchase_id::text
-    and details->>'settlement_mode' = 'cash';
+    and details->>'purchase_id' = p_purchase_id::text;
 
   select coalesce(sum((details->>'total_amount')::bigint),0)
     into v_prior_credit_returns
