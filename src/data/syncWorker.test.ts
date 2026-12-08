@@ -14,6 +14,18 @@ const STORE_ID = '10000000-0000-4000-8000-000000000001'
 
 function mockRpc() {
   const rpc = vi.fn(async (name: string, args: Record<string, unknown>) => {
+    if (name === 'apply_expense_sync_event') {
+      return {
+        data: {
+          ok: true,
+          entityType: 'expense',
+          localId: args.p_local_expense_id,
+          remoteId: '85000000-0000-4000-8000-000000000001',
+          cashMovementRemoteId: '86000000-0000-4000-8000-000000000001',
+        },
+        error: null,
+      }
+    }
     if (name === 'apply_payment_sync_event') {
       return {
         data: {
@@ -200,6 +212,69 @@ describe('ordered sync worker', () => {
     }))
     expect(await getSyncEntityMapping(STORE_ID, 'product', productId)).toMatchObject({ remoteId: productId })
     expect(await getSyncEntityMapping(STORE_ID, 'stockMovement', movementId)).toMatchObject({ remoteId: movementId })
+  })
+
+  it('syncs an expense and maps its cash movement', async () => {
+    const rpc = mockRpc()
+    const cashId = '87000000-0000-4000-8000-000000000001'
+    const expenseId = '87000000-0000-4000-8000-000000000002'
+    const movementId = '87000000-0000-4000-8000-000000000003'
+    await saveSyncEntityMapping({ storeId: STORE_ID, entityType: 'cashAccount', localId: cashId, remoteId: cashId })
+
+    const expense = {
+      id: expenseId,
+      storeId: STORE_ID,
+      dateKey: '2026-12-08',
+      amount: 75,
+      category: 'نقل',
+      note: 'أجرة نقل',
+    }
+    const movement = {
+      id: movementId,
+      storeId: STORE_ID,
+      dateKey: '2026-12-08',
+      type: 'expense',
+      amount: 75,
+      direction: 'out',
+      referenceId: expenseId,
+      description: 'نقل',
+    }
+    const operation = {
+      id: '87000000-0000-4000-8000-000000000004',
+      storeId: STORE_ID,
+      operation: 'expense',
+      idempotencyKey: 'expense-worker-event-001',
+      referenceId: expenseId,
+    }
+    await enqueueSyncEvent({
+      storeId: STORE_ID,
+      eventType: 'expense.created',
+      idempotencyKey: operation.idempotencyKey,
+      payload: {
+        schemaVersion: 1,
+        expense,
+        cashMovements: [movement],
+        cashAccount: { id: cashId },
+        operation,
+      },
+    })
+
+    const result = await processSyncQueue(STORE_ID)
+
+    expect(result).toMatchObject({ synced: 1, failed: 0, remaining: 0 })
+    expect(rpc).toHaveBeenCalledWith('apply_expense_sync_event', expect.objectContaining({
+      p_local_expense_id: expenseId,
+      p_local_cash_movement_id: movementId,
+      p_amount: 75,
+      p_category: 'نقل',
+      p_note: 'أجرة نقل',
+    }))
+    expect(await getSyncEntityMapping(STORE_ID, 'expense', expenseId)).toMatchObject({
+      remoteId: '85000000-0000-4000-8000-000000000001',
+    })
+    expect(await getSyncEntityMapping(STORE_ID, 'cashMovement', movementId)).toMatchObject({
+      remoteId: '86000000-0000-4000-8000-000000000001',
+    })
   })
 
   it('syncs a payment using mapped debt IDs and preserves allocation order', async () => {
