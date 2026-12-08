@@ -109,6 +109,13 @@ function requiredInteger(value: unknown, label: string): number {
   return value
 }
 
+function requiredSignedInteger(value: unknown, label: string): number {
+  if (typeof value !== 'number' || !Number.isSafeInteger(value)) {
+    throw new Error(`قيمة ${label} غير صالحة.`)
+  }
+  return value
+}
+
 function mapSaleLines(value: unknown): Array<Record<string, unknown>> {
   if (!Array.isArray(value) || value.length === 0) throw new Error('فاتورة البيع لا تحتوي على أسطر.')
   return value.map((raw) => {
@@ -248,7 +255,7 @@ async function applyEvent(event: SyncOutboxRecord): Promise<void> {
     }
     const movement = asRecord(movements[0], 'حركة مخزون الجرد')
     const difference = requiredInteger(count.actualQuantity, 'الكمية الفعلية') -
-      requiredInteger(count.systemQuantity, 'الكمية الدفترية')
+      requiredSignedInteger(count.systemQuantity, 'الكمية الدفترية')
     if (movement.storeId !== event.storeId || movement.referenceId !== localId ||
         movement.productId !== productId || movement.type !== 'count' ||
         movement.quantityChange !== difference || movement.costImpact !== count.costImpact) {
@@ -640,10 +647,10 @@ async function applyEvent(event: SyncOutboxRecord): Promise<void> {
   if (event.eventType === 'inventory.stock_count_created') {
     const count = asRecord(payload.count, 'تسوية الجرد')
     if (
-      requiredInteger(result.systemQuantity, 'كمية النظام الخادمية') !== requiredInteger(count.systemQuantity, 'كمية النظام المحلية') ||
+      requiredSignedInteger(result.systemQuantity, 'كمية النظام الخادمية') !== requiredSignedInteger(count.systemQuantity, 'كمية النظام المحلية') ||
       requiredInteger(result.actualQuantity, 'الكمية الفعلية الخادمية') !== requiredInteger(count.actualQuantity, 'الكمية الفعلية المحلية') ||
-      requiredInteger(result.difference, 'فرق الجرد الخادمي') !== requiredInteger(count.difference, 'فرق الجرد المحلي') ||
-      requiredInteger(result.costImpact, 'أثر التكلفة الخادمي') !== requiredInteger(count.costImpact, 'أثر التكلفة المحلي')
+      requiredSignedInteger(result.difference, 'فرق الجرد الخادمي') !== requiredSignedInteger(count.difference, 'فرق الجرد المحلي') ||
+      requiredSignedInteger(result.costImpact, 'أثر التكلفة الخادمي') !== requiredSignedInteger(count.costImpact, 'أثر التكلفة المحلي')
     ) {
       throw new Error('نتيجة الجرد الخادمية لا تطابق الدفتر المحلي.')
     }
