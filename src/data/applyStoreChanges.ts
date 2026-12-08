@@ -369,6 +369,15 @@ export async function applyStoreChangeTransaction(
 
       const normalized = normalizeRecord(change, storeId, localId, mappings)
       const table = tableFor(type) as unknown as { get(id: string): Promise<Row | undefined>; put(value: Row): Promise<unknown> }
+      if (type === 'store') {
+        // Store role is user-specific, not a shared store attribute. Change-feed
+        // rows must never promote a member to owner or overwrite their local role.
+        const existingStore = await table.get(localId)
+        if (!existingStore || typeof existingStore.role !== 'string') {
+          throw new Error('تعذر الحفاظ على صلاحية العضو الحالية أثناء تحديث بيانات المحل.')
+        }
+        normalized.role = existingStore.role
+      }
       if (type === 'sale' || type === 'purchase') {
         const previous = await table.get(localId)
         normalized.lines = previous && Array.isArray(previous.lines) ? previous.lines : []
