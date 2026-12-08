@@ -62,7 +62,10 @@ export function getSyncEventDependencies(event: Pick<SyncOutboxRecord, 'eventTyp
     case 'payment.created': {
       const payment = asRecord(payload.payment)
       if (!payment) throw new Error('حمولة التسديد غير صالحة.')
-      addUnique(dependencies, payment.partyType === 'customer' ? 'customer' : 'supplier', payment.partyId, 'الطرف')
+      if (payment.partyType !== 'customer' && payment.partyType !== 'supplier') {
+        throw new Error('نوع طرف التسديد غير صالح.')
+      }
+      addUnique(dependencies, payment.partyType, payment.partyId, 'الطرف')
       if (!Array.isArray(payload.allocations)) throw new Error('حمولة التسديد تفتقد توزيع الديون.')
       for (const allocation of payload.allocations) {
         const item = asRecord(allocation)
