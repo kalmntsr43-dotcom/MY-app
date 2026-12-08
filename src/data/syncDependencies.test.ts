@@ -33,6 +33,7 @@ describe('اعتماديات أحداث المزامنة', () => {
     await saveSyncEntityMapping({ storeId: 'store-1', entityType: 'product', localId: 'product-local', remoteId: 'product-remote' })
     expect(await getMissingSyncDependencies('store-1', event)).toEqual([
       { entityType: 'customer', localId: 'customer-local' },
+      { entityType: 'cashAccount', localId: 'cash-local' },
     ])
     await saveSyncEntityMapping({ storeId: 'store-1', entityType: 'customer', localId: 'customer-local', remoteId: 'customer-remote' })
     expect(await getMissingSyncDependencies('store-1', event)).toEqual([
