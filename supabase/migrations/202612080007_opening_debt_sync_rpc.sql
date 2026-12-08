@@ -32,6 +32,7 @@ declare
   v_date_key date;
   v_reference_id uuid;
   v_result jsonb;
+  v_request_hash text;
 begin
   if v_user_id is null then raise exception 'authentication_required'; end if;
   if p_store_id is null or p_party_local_id is null
@@ -59,13 +60,19 @@ begin
     raise exception 'opening_debt_payload_mismatch';
   end if;
 
+  v_request_hash := md5(jsonb_build_object(
+    'store_id',p_store_id,'party_type',p_party_type,
+    'party_local_id',p_party_local_id,'debt',p_debt
+  )::text);
+
   select * into v_receipt
   from public.sync_event_receipts
   where store_id = p_store_id and event_key = p_event_key;
   if found then
     if v_receipt.event_type <> 'debt.opening_created'
        or v_receipt.entity_type <> 'debt'
-       or v_receipt.local_entity_id <> v_debt_id then
+       or v_receipt.local_entity_id <> v_debt_id
+       or v_receipt.request_hash <> v_request_hash then
       raise exception 'idempotency_key_reused_for_different_opening_debt';
     end if;
     return v_receipt.result;
@@ -130,10 +137,10 @@ begin
 
   insert into public.sync_event_receipts(
     store_id,event_key,event_type,entity_type,local_entity_id,
-    remote_entity_id,result,created_by
+    remote_entity_id,result,request_hash,created_by
   ) values (
     p_store_id,p_event_key,'debt.opening_created','debt',
-    v_debt_id,v_debt_id,v_result,v_user_id
+    v_debt_id,v_debt_id,v_result,v_request_hash,v_user_id
   );
 
   insert into public.audit_logs(
