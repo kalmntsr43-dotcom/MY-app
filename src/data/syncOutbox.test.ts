@@ -1,0 +1,123 @@
+import 'fake-indexeddb/auto'
+import { beforeEach, describe, expect, it } from 'vitest'
+import { db } from './db'
+import {
+  acknowledgeSyncEvent,
+  claimSyncEvents,
+  enqueueSyncEvent,
+  getSyncQueueSummary,
+  releaseSyncEvent,
+} from './syncOutbox'
+
+const NOW = new Date('2026-12-08T12:00:00.000Z')
+
+beforeEach(async () => {
+  await db.delete()
+  await db.open()
+})
+
+describe('durable sync outbox queue', () => {
+  it('stores an event and treats an identical idempotency replay as the same event', async () => {
+    const input = {
+      storeId: 'store-a',
+      eventType: 'sale.created',
+      idempotencyKey: 'sale-outbox-key-001',
+      payload: { total: 450, lines: [{ productId: 'p-1', quantity: 3 }] },
+      now: NOW,
+    }
+    const first = await enqueueSyncEvent(input)
+    const replay = await enqueueSyncEvent(input)
+
+    expect(replay.id).toBe(first.id)
+    expect(await db.syncOutbox.count()).toBe(1)
+    expect(await getSyncQueueSummary('store-a')).toEqual({ pending: 1, processing: 0, total: 1 })
+  })
+
+  it('rejects reusing an event key with a different payload or type', async () => {
+    await enqueueSyncEvent({
+      storeId: 'store-a', eventType: 'sale.created',
+      idempotencyKey: 'sale-outbox-key-002', payload: { total: 450 }, now: NOW,
+    })
+    await expect(enqueueSyncEvent({
+      storeId: 'store-a', eventType: 'sale.created',
+      idempotencyKey: 'sale-outbox-key-002', payload: { total: 500 }, now: NOW,
+    })).rejects.toThrow('مفتاح المزامنة مستخدم لعملية مختلفة.')
+    await expect(enqueueSyncEvent({
+      storeId: 'store-a', eventType: 'purchase.created',
+      idempotencyKey: 'sale-outbox-key-002', payload: { total: 450 }, now: NOW,
+    })).rejects.toThrow('مفتاح المزامنة مستخدم لعملية مختلفة.')
+    expect(await db.syncOutbox.count()).toBe(1)
+  })
+
+  it('claims due events in creation order and isolates each shop', async () => {
+    await enqueueSyncEvent({
+      storeId: 'store-a', eventType: 'sale.created',
+      idempotencyKey: 'sale-outbox-key-003', payload: { total: 100 }, now: NOW,
+    })
+    await enqueueSyncEvent({
+      storeId: 'store-b', eventType: 'sale.created',
+      idempotencyKey: 'sale-outbox-key-004', payload: { total: 200 }, now: NOW,
+    })
+    const claimed = await claimSyncEvents('store-a', 10, 30_000, NOW)
+
+    expect(claimed).toHaveLength(1)
+    expect(claimed[0].storeId).toBe('store-a')
+    expect(claimed[0].status).toBe('processing')
+    expect(claimed[0].leaseExpiresAt).toBe('2026-12-08T12:00:30.000Z')
+    expect(await getSyncQueueSummary('store-b')).toEqual({ pending: 1, processing: 0, total: 1 })
+  })
+
+  it('recovers a processing event after its lease expires', async () => {
+    const event = await enqueueSyncEvent({
+      storeId: 'store-a', eventType: 'expense.created',
+      idempotencyKey: 'expense-outbox-key-005', payload: { amount: 50 }, now: NOW,
+    })
+    await claimSyncEvents('store-a', 1, 5_000, NOW)
+    expect(await claimSyncEvents('store-a', 1, 5_000, new Date(NOW.getTime() + 4_999))).toHaveLength(0)
+
+    const recovered = await claimSyncEvents('store-a', 1, 5_000, new Date(NOW.getTime() + 5_000))
+    expect(recovered).toHaveLength(1)
+    expect(recovered[0].id).toBe(event.id)
+  })
+
+  it('releases failed events with bounded exponential retry and preserves the error', async () => {
+    const event = await enqueueSyncEvent({
+      storeId: 'store-a', eventType: 'payment.created',
+      idempotencyKey: 'payment-outbox-key-006', payload: { amount: 75 }, now: NOW,
+    })
+    await claimSyncEvents('store-a', 1, 30_000, NOW)
+    const released = await releaseSyncEvent(event.id, new Error('network unavailable'), NOW)
+
+    expect(released).toMatchObject({
+      status: 'pending',
+      attempts: 1,
+      lastError: 'network unavailable',
+      nextAttemptAt: '2026-12-08T12:00:02.000Z',
+    })
+    expect(await claimSyncEvents('store-a', 1, 30_000, new Date(NOW.getTime() + 1_999))).toHaveLength(0)
+    expect(await claimSyncEvents('store-a', 1, 30_000, new Date(NOW.getTime() + 2_000))).toHaveLength(1)
+  })
+
+  it('acknowledges only claimed events after successful remote confirmation', async () => {
+    const event = await enqueueSyncEvent({
+      storeId: 'store-a', eventType: 'purchase.created',
+      idempotencyKey: 'purchase-outbox-key-007', payload: { total: 300 }, now: NOW,
+    })
+    expect(await acknowledgeSyncEvent(event.id)).toBe(false)
+    await claimSyncEvents('store-a', 1, 30_000, NOW)
+    expect(await acknowledgeSyncEvent(event.id)).toBe(true)
+    expect(await acknowledgeSyncEvent(event.id)).toBe(false)
+    expect(await getSyncQueueSummary('store-a')).toEqual({ pending: 0, processing: 0, total: 0 })
+  })
+
+  it('rejects malformed and oversized event payloads', async () => {
+    await expect(enqueueSyncEvent({
+      storeId: 'store-a', eventType: 'sale.created',
+      idempotencyKey: 'invalid-payload-key', payload: [] as unknown as Record<string, unknown>, now: NOW,
+    })).rejects.toThrow('حمولة المزامنة يجب أن تكون كائناً صالحاً.')
+    await expect(enqueueSyncEvent({
+      storeId: 'store-a', eventType: 'sale.created',
+      idempotencyKey: 'oversized-payload-key', payload: { data: 'x'.repeat(512 * 1024) }, now: NOW,
+    })).rejects.toThrow('بيانات العملية أكبر من الحد المسموح للمزامنة.')
+  })
+})
