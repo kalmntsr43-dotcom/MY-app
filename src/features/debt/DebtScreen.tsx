@@ -195,7 +195,7 @@ export function DebtScreen({ store }: Props) {
 
   return (
     <main className="mx-auto w-full max-w-5xl px-4 py-6 md:px-8">
-      <h1 className="text-2xl font-bold text-[#0f2a47] dark:text-slate-100">العملاء والديون</h1>
+      <div><h1 className="text-2xl font-black tracking-tight text-[#0f2a47] dark:text-slate-100">العملاء والديون</h1><p className="mt-1 text-sm text-slate-500 dark:text-slate-400">تابع أرصدة العملاء والموردين، وسجّل التسديد وأرسل التذكيرات.</p></div>
 
       {customers.length === 0 && (
         <div className="mt-5 rounded-2xl border border-dashed border-slate-300 bg-white p-5">
@@ -205,10 +205,10 @@ export function DebtScreen({ store }: Props) {
       )}
       <section className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {customers.map((customer) => (
-          <article key={customer.id} className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-[#0b2035]">
+          <article key={customer.id} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-[0_4px_16px_rgba(15,42,71,0.045)] transition hover:border-orange-200 dark:border-slate-700 dark:bg-[#0b2035]">
             <h2 className="font-bold">{customer.name}</h2>
             <p className="mt-1 text-sm text-slate-500">{customer.phone || 'بدون هاتف'}</p>
-            <p className="mt-3 text-lg font-bold">الرصيد: {formatMoney(customer.balance)}</p>
+            <p className="mt-3 text-lg font-black tabular-nums text-[#0f2a47] dark:text-slate-100">الرصيد: {formatMoney(customer.balance)}</p>
             <p className="text-sm">حد الدين: {customer.creditLimit ? `${formatMoney(customer.creditLimit)}` : 'غير محدود'}</p>
           </article>
         ))}
