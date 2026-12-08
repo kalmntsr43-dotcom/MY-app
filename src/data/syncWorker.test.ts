@@ -168,6 +168,19 @@ function mockRpc() {
         error: null,
       }
     }
+    if (name === 'apply_catalog_sync_event_with_conflict_guard') {
+      const entity = args.p_entity as Record<string, unknown>
+      return {
+        data: {
+          ok: true,
+          entityType: 'product',
+          localId: args.p_local_id,
+          remoteId: args.p_local_id,
+          name: entity.name,
+        },
+        error: null,
+      }
+    }
     if (name === 'apply_opening_debt_sync_event') {
       const debt = args.p_debt as Record<string, unknown>
       return {
@@ -299,6 +312,41 @@ describe('ordered sync worker', () => {
     }))
     expect(await getSyncEntityMapping(STORE_ID, 'product', productId)).toMatchObject({ remoteId: productId })
     expect(await getSyncEntityMapping(STORE_ID, 'stockMovement', movementId)).toMatchObject({ remoteId: movementId })
+  })
+
+  it('uses the optimistic conflict RPC for product edits and sends the prior catalog state', async () => {
+    const rpc = mockRpc()
+    const productId = '51000000-0000-4000-8000-000000000001'
+    const baseProduct = {
+      id: productId, storeId: STORE_ID, name: 'اسم سابق',
+      barcode: 'BASE', unitBarcode: 'UNIT', cartonBarcode: 'CARTON',
+      category: 'عام', quantity: 5, unit: 'piece', unitsPerCarton: 12,
+      stockValue: 500, lastKnownCost: 100, retailPrice: 150,
+      wholesalePrice: 130, reorderLevel: 1, archived: false,
+      createdAt: '2026-12-08T10:00:00.000Z',
+      updatedAt: '2026-12-08T10:00:00.000Z',
+    }
+    const product = { ...baseProduct, name: 'اسم جديد', retailPrice: 175, updatedAt: '2026-12-08T10:01:00.000Z' }
+    await enqueueSyncEvent({
+      storeId: STORE_ID,
+      eventType: 'product.updated',
+      idempotencyKey: 'product-updated-conflict-worker-001',
+      payload: { schemaVersion: 1, product, baseProduct },
+    })
+
+    const result = await processSyncQueue(STORE_ID)
+
+    expect(result).toMatchObject({ synced: 1, failed: 0, remaining: 0 })
+    expect(rpc).toHaveBeenCalledWith(
+      'apply_catalog_sync_event_with_conflict_guard',
+      expect.objectContaining({
+        p_event_type: 'product.updated',
+        p_local_id: productId,
+        p_entity: product,
+        p_base_entity: baseProduct,
+      }),
+    )
+    expect(await getSyncEntityMapping(STORE_ID, 'product', productId)).toMatchObject({ remoteId: productId })
   })
 
   it('syncs inventory damage and its stock movement', async () => {
