@@ -155,7 +155,7 @@ export function DebtScreen({ store }: Props) {
     const message = `السلام عليكم ${selectedParty.name}، نرسل لكم كشف حسابكم من ${store.name}. الرصيد الحالي: ${formatMoney(selectedParty.balance)}.`
     try {
       const result = await sharePdfViaWhatsApp(file, phone, message)
-      setError(result === 'downloaded' ? 'تم تنزيل كشف الحساب وفتح محادثة واتساب. أرفق ملف PDF الذي تم تنزيله لإكمال الإرسال.' : '')
+      setError(result === 'downloaded' ? 'تم تنزيل كشف الحساب وفتح محادثة واتساب. أرفق ملف PDF الذي تم تنزيله لإكمال الإرسال.' : result === 'downloaded-popup-blocked' ? 'تم تنزيل كشف الحساب، لكن المتصفح منع فتح واتساب. افتح محادثة العميل وأرفق ملف PDF يدوياً.' : '')
     } catch (caught) {
       if (caught instanceof Error && caught.name === 'AbortError') return
       setError(caught instanceof Error ? caught.message : 'تعذر تجهيز كشف الحساب PDF')
