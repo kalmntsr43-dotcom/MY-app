@@ -61,12 +61,14 @@ describe('اعتماديات أحداث المزامنة', () => {
       payload: {
         schemaVersion: 1,
         sale: { id: 'sale-1' },
-        saleReturn: { lines: [{ productId: 'product-1' }] },
+        saleReturn: { refundMode: 'credit', lines: [{ productId: 'product-1' }] },
+        debts: [{ id: 'sale-debt-1' }],
       },
     }
     expect(getSyncEventDependencies(returned)).toEqual([
       { entityType: 'sale', localId: 'sale-1' },
       { entityType: 'product', localId: 'product-1' },
+      { entityType: 'debt', localId: 'sale-debt-1' },
     ])
   })
 
