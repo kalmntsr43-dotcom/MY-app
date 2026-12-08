@@ -60,7 +60,7 @@ create or replace function public.initialize_account_trial()
 returns trigger
 language plpgsql
 security definer
-set search_path = pg_catalog, public
+set search_path = pg_catalog, public, extensions
 as $$
 begin
   insert into public.account_access(user_id, status, trial_started_at, trial_days)
@@ -96,7 +96,7 @@ returns table (
 )
 language plpgsql
 security definer
-set search_path = pg_catalog, public
+set search_path = pg_catalog, public, extensions
 as $$
 declare
   v_user_id uuid := auth.uid();
@@ -146,7 +146,7 @@ create or replace function public.create_activation_code(
 returns text
 language plpgsql
 security definer
-set search_path = pg_catalog, public
+set search_path = pg_catalog, public, extensions
 as $$
 declare
   v_user_id uuid := auth.uid();
@@ -176,7 +176,7 @@ create or replace function public.redeem_activation_code(p_code text)
 returns timestamptz
 language plpgsql
 security definer
-set search_path = pg_catalog, public
+set search_path = pg_catalog, public, extensions
 as $$
 declare
   v_user_id uuid := auth.uid();
@@ -246,7 +246,7 @@ returns boolean
 language sql
 stable
 security definer
-set search_path = pg_catalog, public
+set search_path = pg_catalog, public, extensions
 as $
   select exists (
     select 1 from public.app_admins a where a.user_id = auth.uid()
@@ -266,7 +266,7 @@ returns table (
 )
 language plpgsql
 security definer
-set search_path = pg_catalog, public
+set search_path = pg_catalog, public, extensions
 as $
 declare
   v_admin_id uuid := auth.uid();
@@ -307,7 +307,7 @@ create or replace function public.set_account_access_status(
 returns void
 language plpgsql
 security definer
-set search_path = pg_catalog, public
+set search_path = pg_catalog, public, extensions
 as $$
 declare
   v_admin_id uuid := auth.uid();
