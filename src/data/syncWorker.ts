@@ -979,7 +979,7 @@ export async function resolveProductSyncConflict(
   const localId = requiredString(product.id, 'معرّف المنتج المحلي')
   if (product.storeId !== storeId) throw new Error('المنتج المتعارض لا ينتمي للمحل الحالي.')
   const mapping = await getSyncEntityMapping(storeId, 'product', localId)
-  if (!mapping || mapping.remoteId !== localId) {
+  if (!mapping) {
     throw new Error('تعذر ربط المنتج المحلي بنسخته السحابية؛ لم نعد محاولة الرفع.')
   }
 
