@@ -37,6 +37,8 @@ function saleUnitLabel(unit: SaleQuantityUnit): string {
 export function QuickSaleScreen({ store }: Props) {
   const navigate = useNavigate()
   const [products, setProducts] = useState<Product[]>([])
+  const [productsLoading, setProductsLoading] = useState(true)
+  const [visibleProductCount, setVisibleProductCount] = useState(24)
   const [customers, setCustomers] = useState<Customer[]>([])
   const [carts, setCarts] = useState<SuspendedCart[]>([])
   const [search, setSearch] = useState('')
@@ -58,19 +60,39 @@ export function QuickSaleScreen({ store }: Props) {
   })
 
   useEffect(() => {
-    db.products.where('storeId').equals(store.id).filter((product) => !product.archived).toArray().then(setProducts)
-    db.customers.where('storeId').equals(store.id).toArray().then(setCustomers)
-    db.suspendedCarts.where('storeId').equals(store.id).reverse().sortBy('suspendedAt').then(setCarts)
+    let active = true
+    setProductsLoading(true)
+    setError('')
+    Promise.all([
+      db.products.where('storeId').equals(store.id).filter((product) => !product.archived).toArray(),
+      db.customers.where('storeId').equals(store.id).toArray(),
+      db.suspendedCarts.where('storeId').equals(store.id).reverse().sortBy('suspendedAt'),
+    ]).then(([nextProducts, nextCustomers, nextCarts]) => {
+      if (!active) return
+      setProducts(nextProducts)
+      setCustomers(nextCustomers)
+      setCarts(nextCarts)
+    }).catch((caught: unknown) => {
+      if (active) setError(caught instanceof Error ? caught.message : 'تعذر تحميل بيانات البيع')
+    }).finally(() => {
+      if (active) setProductsLoading(false)
+    })
+    try {
+      setFavorites(JSON.parse(localStorage.getItem(`favorites-${store.id}`) ?? '[]') as string[])
+    } catch {
+      setFavorites([])
+    }
+    return () => { active = false }
   }, [store.id])
 
   const filtered = useMemo(() => {
     const needle = search.trim().toLowerCase()
-    if (!needle) return products.filter((product) => favorites.includes(product.id)).slice(0, 12)
+    if (!needle) return products
     return products.filter((product) =>
       [product.name, product.barcode, product.unitBarcode, product.cartonBarcode, product.category]
         .some((value) => value?.toLowerCase().includes(needle)),
     ).slice(0, 20)
-  }, [products, search, favorites])
+  }, [products, search])
 
   const parsedDiscount = (() => {
     try { return parseIntegerAmount(discount || '0') } catch { return null }
@@ -222,7 +244,7 @@ export function QuickSaleScreen({ store }: Props) {
 
   return (
     <main className="mx-auto w-full max-w-6xl px-3 py-5 md:px-8">
-      <h1 className="text-2xl font-bold text-emerald-950 dark:text-amber-100">البيع السريع</h1>
+      <h1 className="text-2xl font-bold text-[#0f2a47] dark:text-slate-100">البيع السريع</h1>
       <div className="mt-5 grid gap-5 lg:grid-cols-[1fr_380px]">
         <section>
           <div className="mb-3">
@@ -233,12 +255,26 @@ export function QuickSaleScreen({ store }: Props) {
               </button>
             )}
           </div>
-          <input className="min-h-12 w-full rounded-2xl border border-slate-300 px-4 dark:border-emerald-700 dark:bg-emerald-900" placeholder="بحث عن منتج أو باركود" aria-label="بحث المنتجات بالاسم أو الباركود" value={search} onChange={(event) => setSearch(event.target.value)} />
+          <input className="min-h-12 w-full rounded-2xl border border-slate-300 px-4 dark:border-emerald-700 dark:bg-[#0f2a47]" placeholder="بحث عن منتج أو باركود" aria-label="بحث المنتجات بالاسم أو الباركود" value={search} onChange={(event) => setSearch(event.target.value)} />
+          <div className="mb-3 flex items-center justify-between gap-2">
+            <p className="text-sm font-bold text-slate-700">{search.trim() ? 'نتائج البحث' : 'منتجات المحل'} <span className="font-normal text-slate-500">({filtered.length})</span></p>
+            {!search.trim() && favorites.length > 0 && <button type="button" className="text-xs font-bold text-[#0f2a47] underline underline-offset-4" onClick={() => setSearch('')}>عرض كل المنتجات</button>}
+          </div>
+          {productsLoading ? (
+            <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500" role="status">جارٍ تحميل المنتجات...</div>
+          ) : filtered.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center">
+              <p className="font-bold text-slate-800">{search.trim() ? 'لا توجد منتجات مطابقة' : 'لا توجد منتجات في هذا المحل بعد'}</p>
+              <p className="mt-2 text-sm text-slate-500">{search.trim() ? 'جرّب اسماً آخر أو امسح البحث.' : 'أضف منتجاتك أولاً لتظهر هنا وتبدأ البيع.'}</p>
+              {!search.trim() && <button type="button" className="mt-3 min-h-11 rounded-xl bg-[#0f2a47] px-4 text-sm font-bold text-white" onClick={() => navigate('/products')}>إضافة منتج</button>}
+            </div>
+          ) : (
+          <>
           <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
-            {filtered.map((product) => (
-              <article key={product.id} className="relative rounded-2xl border border-slate-200 bg-white p-3 dark:border-emerald-800 dark:bg-emerald-950">
+            {filtered.slice(0, visibleProductCount).map((product) => (
+              <article key={product.id} className="relative rounded-2xl border border-slate-200 bg-white p-3 shadow-sm transition hover:border-[#e8590c]/50 hover:shadow-md dark:border-slate-700 dark:bg-[#0b2035]">
                 <button type="button" className="absolute left-2 top-2 text-lg" aria-label="مفضل" onClick={() => toggleFavorite(product.id)}>{favorites.includes(product.id) ? '★' : '☆'}</button>
-                <button type="button" className="min-h-20 w-full text-right" onClick={() => addProduct(product)}>
+                <button type="button" aria-label={`إضافة ${product.name} إلى السلة`} className="min-h-20 w-full rounded-xl text-right focus-visible:outline-offset-4" onClick={() => addProduct(product)}>
                   <span className="block font-bold">{product.name}</span>
                   <span className="mt-1 block text-sm text-slate-500">{formatMoney(product.retailPrice)}</span>
                   {product.quantity <= product.reorderLevel && <span className="mt-1 block text-xs text-amber-700">مخزون منخفض</span>}
@@ -246,16 +282,19 @@ export function QuickSaleScreen({ store }: Props) {
               </article>
             ))}
           </div>
+          {filtered.length > visibleProductCount && <button type="button" className="mt-3 min-h-11 w-full rounded-xl border border-slate-300 bg-white text-sm font-bold text-[#0f2a47]" onClick={() => setVisibleProductCount((count) => count + 24)}>عرض المزيد من المنتجات ({filtered.length - visibleProductCount} متبقية)</button>}
+          </>
+          )}
         </section>
 
-        <aside className="rounded-3xl border border-amber-200/70 bg-white p-4 dark:border-emerald-800 dark:bg-emerald-950">
+        <aside className="rounded-3xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-700 dark:bg-[#0b2035]">
           <h2 className="font-bold">السلة</h2>
           {lines.length === 0 ? (
             <p className="py-8 text-center text-sm text-slate-500">السلة فارغة</p>
           ) : (
             <div className="mt-3 space-y-3">
               {lines.map((line, index) => (
-                <div key={line.product.id} className="rounded-2xl border border-slate-200 p-3 dark:border-emerald-800">
+                <div key={`${line.product.id}:${line.unit}`} className="rounded-2xl border border-slate-200 p-3 dark:border-slate-700">
                   <div className="flex items-start justify-between gap-2">
                     <span className="font-bold">{line.product.name}</span>
                     <button type="button" className="text-red-600" onClick={() => setLines((current) => current.filter((_, lineIndex) => lineIndex !== index))}>حذف</button>
@@ -324,7 +363,7 @@ export function QuickSaleScreen({ store }: Props) {
 
           <div className="mt-5 border-t pt-4">
             <input className="min-h-11 w-full rounded-xl border px-3" placeholder="اسم السلة المعلقة" value={suspendedName} onChange={(event) => setSuspendedName(event.target.value)} />
-            <button type="button" disabled={lines.length === 0} className="mt-2 min-h-11 w-full rounded-xl border border-emerald-300 disabled:opacity-40" onClick={suspendCart}>تعليق السلة</button>
+            <button type="button" disabled={lines.length === 0} className="mt-2 min-h-11 w-full rounded-xl border border-[#e8590c] disabled:opacity-40" onClick={suspendCart}>تعليق السلة</button>
             {carts.map((cart) => (
               <button type="button" key={cart.id} className="mt-2 block min-h-11 w-full rounded-xl border px-3 text-right" onClick={() => void restoreCart(cart)}>
                 {cart.name} · {cart.lines.length} أصناف
