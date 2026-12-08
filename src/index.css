@@ -691,9 +691,9 @@ input:focus, select:focus, textarea:focus {
   border-color: #2B776D !important;
   color: #A8E6DA !important;
 }
-.dark .workspace-shell .text-\\[\\#0f2a47\\],
-.dark .workspace-shell .text-\\[\\#16324F\\] { color: #E5EAF1 !important; }
-.dark .workspace-shell .text-\\[\\#e8590c\\] { color: #69C6B7 !important; }
+.dark .workspace-shell .text-\[\#0f2a47\],
+.dark .workspace-shell .text-\[\#16324F\] { color: #E5EAF1 !important; }
+.dark .workspace-shell .text-\[\#e8590c\] { color: #69C6B7 !important; }
 .dark .workspace-shell .bg-slate-50 { background-color: #172B41 !important; }
 .dark .workspace-shell .bg-slate-100 { background-color: #20364D !important; }
 .dark .workspace-shell .text-slate-900 { color: #E5EAF1 !important; }
@@ -704,4 +704,24 @@ input:focus, select:focus, textarea:focus {
 .dark .workspace-shell .border-slate-200 { border-color: #29425C !important; }
 .dark .workspace-shell .border-slate-100 { border-color: #233B53 !important; }
 .dark .workspace-shell .bg-white { background-color: #142438 !important; }
-.dark .workspace-shell .hover\\:bg-slate-50:hover { background-color: #1B344D !important; }
+.dark .workspace-shell .hover\:bg-slate-50:hover { background-color: #1B344D !important; }
+
+
+/* Mobile priority: make the primary point-of-sale destination easy to spot. */
+.mobile-bottom-nav .mobile-nav-link,
+.mobile-bottom-nav button { font-size: 11px !important; }
+.mobile-bottom-nav a[href="/pos"] {
+  background: #0B6B65 !important;
+  color: #FFFFFF !important;
+  box-shadow: 0 6px 16px rgba(11,107,101,.20);
+}
+.mobile-bottom-nav a[href="/pos"]:hover {
+  background: #075B56 !important;
+  color: #FFFFFF !important;
+}
+.dark .mobile-bottom-nav a[href="/pos"],
+.dark .mobile-bottom-nav a[href="/pos"][aria-current="page"] {
+  background: #0B6B65 !important;
+  color: #FFFFFF !important;
+  box-shadow: 0 6px 16px rgba(0,0,0,.22);
+}
