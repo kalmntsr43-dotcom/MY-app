@@ -68,10 +68,11 @@ beforeEach(async () => {
 describe('معاملات المرحلة 2A', () => {
   it('يربط البيع والشراء بطابور المزامنة داخل المعاملة المحلية نفسها', async () => {
     const { store, product } = await seedStore()
+    await openCash({ storeId: store.id, openingBalance: 5000, idempotencyKey: 'outbox-purchase-opening' })
     const purchaseInput = {
       storeId: store.id,
       lines: [{ productId: product.id, quantity: 5, unitCost: 100 }],
-      cashPaid: 0,
+      cashPaid: 500,
       creditPaid: 0,
       idempotencyKey: 'outbox-purchase-atomic-001',
     }
@@ -105,10 +106,11 @@ describe('معاملات المرحلة 2A', () => {
 
   it('يرفض إتمام البيع محلياً إذا تعذر تسجيل حدثه في طابور المزامنة', async () => {
     const { store, product } = await seedStore()
+    await openCash({ storeId: store.id, openingBalance: 500, idempotencyKey: 'outbox-rollback-opening' })
     await createPurchase({
       storeId: store.id,
       lines: [{ productId: product.id, quantity: 2, unitCost: 100 }],
-      cashPaid: 0,
+      cashPaid: 200,
       creditPaid: 0,
       idempotencyKey: 'outbox-rollback-purchase',
     })
@@ -135,7 +137,7 @@ describe('معاملات المرحلة 2A', () => {
 
     expect(await db.sales.count()).toBe(0)
     expect((await db.products.get(product.id))?.quantity).toBe(2)
-    expect((await db.cashAccounts.where('storeId').equals(store.id).first())?.balance ?? 0).toBe(0)
+    expect((await db.cashAccounts.where('storeId').equals(store.id).first())?.balance).toBe(300)
   })
   it('يرفض إعادة استخدام مفتاح الرصيد الافتتاحي بمبلغ مختلف', async () => {
     const { store } = await seedStore()
