@@ -39,8 +39,8 @@ export function ReturnsScreen({ store }: Props) {
 
   const selectedSale = sales.find((sale) => sale.id === saleId)
   const selectedPurchase = purchases.find((purchase) => purchase.id === purchaseId)
-  const selectedSaleLine = selectedSale?.lines[Number(saleProductId)]
-  const selectedPurchaseLine = selectedPurchase?.lines[Number(purchaseProductId)]
+  const selectedSaleLine = saleProductId === '' ? undefined : selectedSale?.lines[Number(saleProductId)]
+  const selectedPurchaseLine = purchaseProductId === '' ? undefined : selectedPurchase?.lines[Number(purchaseProductId)]
 
   async function saleReturn() {
     setError('')
@@ -195,7 +195,7 @@ export function ReturnsScreen({ store }: Props) {
             <option value="cash">رد نقدي بعد خصم الدين</option>
             <option value="credit">رصيد للعميل</option>
           </select>
-          <button type="button" className="min-h-11 rounded-xl border border-[#e8590c] px-4" disabled={savingAction !== null} onClick={saleReturn}>{savingAction === 'sale-return' ? 'جارٍ التنفيذ...' : 'مرتجع بيع'}</button>
+          <button type="button" className="min-h-11 rounded-xl border border-[#e8590c] px-4 font-bold text-[#9a4a0b] disabled:opacity-50" disabled={savingAction !== null || !selectedSaleLine} onClick={saleReturn}>{savingAction === 'sale-return' ? 'جارٍ التنفيذ...' : 'مرتجع بيع'}</button>
           <button type="button" className="min-h-11 rounded-xl border border-[#e8590c] px-4 font-bold text-[#9a4a0b] disabled:opacity-50" disabled={savingAction !== null || !selectedPurchaseLine} onClick={purchaseReturn}>{savingAction === 'purchase-return' ? 'جارٍ التنفيذ...' : 'مرتجع شراء'}</button>
           </div>
         </div>
@@ -207,7 +207,7 @@ export function ReturnsScreen({ store }: Props) {
           <input className="mt-1 min-h-11 w-full rounded-xl border border-red-200 bg-white px-3 dark:border-red-300/20 dark:bg-[#102a40]" placeholder="اكتب سبب الإلغاء" value={reason} onChange={(event) => setReason(event.target.value)} />
           </label>
           <div className="mt-3 flex gap-2">
-            <button type="button" className="min-h-11 rounded-xl border border-red-300 px-4 text-red-700" disabled={savingAction !== null} onClick={cancelSelectedSale}>{savingAction === 'sale-cancel' ? 'جارٍ الإلغاء...' : 'إلغاء فاتورة بيع'}</button>
+            <button type="button" className="min-h-11 rounded-xl border border-red-300 bg-white px-4 font-bold text-red-700 disabled:opacity-50" disabled={savingAction !== null || !saleId} onClick={cancelSelectedSale}>{savingAction === 'sale-cancel' ? 'جارٍ الإلغاء...' : 'إلغاء فاتورة بيع'}</button>
             <button type="button" className="min-h-11 rounded-xl border border-red-300 bg-white px-4 font-bold text-red-700 disabled:opacity-50" disabled={savingAction !== null || !purchaseId} onClick={cancelSelectedPurchase}>{savingAction === 'purchase-cancel' ? 'جارٍ الإلغاء...' : 'إلغاء فاتورة شراء'}</button>
           </div>
         </div>
