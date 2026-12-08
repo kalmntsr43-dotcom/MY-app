@@ -1223,6 +1223,82 @@ describe('ordered sync worker', () => {
     expect(await db.syncCursors.get(STORE_ID)).toBeUndefined()
   })
 
+  it('pulls committed server changes onto an already bootstrapped device', async () => {
+    const rpc = mockRpc()
+    const remoteProductId = '99000000-0000-4000-8000-000000000181'
+    const at = '2026-12-08T12:00:00.000Z'
+    await db.stores.add({
+      id: STORE_ID, storeId: STORE_ID, name: 'محل قائم', activity: 'mixed',
+      role: 'owner', preventNegativeStock: true,
+      createdAt: at, updatedAt: at,
+    })
+    await db.syncCursors.add({ storeId: STORE_ID, revision: 0, updatedAt: at })
+    rpc.mockImplementation(async (name, args) => {
+      if (name !== 'read_store_changes') {
+        return { data: null, error: new Error(`Unexpected RPC: ${name}`) }
+      }
+      return {
+        data: {
+          store_id: STORE_ID,
+          after_revision: args.p_after_revision,
+          next_revision: 1,
+          current_revision: 1,
+          has_more: false,
+          transactions: [{
+            revision: 1,
+            transaction_id: 181,
+            committed_at: at,
+            changes: [{
+              sequence_no: 1,
+              entity_type: 'product',
+              entity_id: remoteProductId,
+              operation: 'upsert',
+              row_data: {
+                id: remoteProductId,
+                store_id: STORE_ID,
+                name: 'منتج من جهاز آخر',
+                quantity: 3,
+                stock_value: 300,
+                last_known_cost: 100,
+                unit: 'piece',
+                units_per_carton: 1,
+                retail_price: 150,
+                wholesale_price: 130,
+                reorder_level: 0,
+                archived: false,
+                created_at: at,
+                updated_at: at,
+              },
+            }],
+          }],
+        },
+        error: null,
+      }
+    })
+
+    const result = await processStoreSync(STORE_ID)
+
+    expect(result).toMatchObject({
+      pulledTransactions: 1,
+      pulledChanges: 1,
+      revision: 1,
+      bootstrapped: false,
+      push: { claimed: 0, synced: 0, failed: 0, blockedByDependencies: 0, remaining: 0 },
+    })
+    expect(await db.products.get(remoteProductId)).toMatchObject({
+      name: 'منتج من جهاز آخر',
+      quantity: 3,
+      stockValue: 300,
+    })
+    expect(await db.syncCursors.get(STORE_ID)).toMatchObject({ revision: 1 })
+    expect(await getSyncEntityMapping(STORE_ID, 'product', remoteProductId))
+      .toMatchObject({ localId: remoteProductId, remoteId: remoteProductId })
+    expect(rpc).toHaveBeenCalledWith('read_store_changes', expect.objectContaining({
+      p_store_id: STORE_ID,
+      p_after_revision: 0,
+    }))
+  })
+
   it('blocks a legacy device with pending outbox events before uploading them', async () => {
     await enqueueSyncEvent({
       storeId: STORE_ID,
