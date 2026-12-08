@@ -38,6 +38,23 @@ describe('إدارة المنتجات', () => {
       .rejects.toThrow('يوجد أخطاء')
   })
 
+  it('يقرأ الفواصل وعلامات الاقتباس داخل حقول CSV', () => {
+    const preview = previewProductCsv(
+      'الاسم,الكمية,التكلفة,سعر التجزئة,سعر الجملة,الباركود,التصنيف\n"شاي ""فاخر"", كبير",١,١٠٠,١٥٠,١٣٠,111,"مشروبات، ساخنة"',
+    )
+    expect(preview).toHaveLength(1)
+    expect(preview[0]).toMatchObject({
+      name: 'شاي "فاخر", كبير',
+      category: 'مشروبات، ساخنة',
+      quantity: 1,
+    })
+  })
+
+  it('يرفض استيراد ملف CSV فارغ', async () => {
+    await expect(importProductCsv('store-1', '  \n , , \n')).rejects.toThrow('لا يحتوي على منتجات')
+    expect(await db.products.where('storeId').equals('store-1').count()).toBe(0)
+  })
+
   it('يستورد الصفوف الصحيحة ويحافظ على الأرقام العربية', async () => {
     const count = await importProductCsv('store-1',
       'الاسم,الكمية,التكلفة,سعر التجزئة,سعر الجملة,الباركود,التصنيف\nسكر,١٠,١٠٠,١٥٠,١٣٠,111,مواد غذائية')
