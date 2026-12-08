@@ -6,7 +6,7 @@
 
 ## Context
 
-The active UI currently writes shop data mainly to localStorage. A normalized Dexie database and repository exist but are not wired into the active UI. Supabase is used for device/app access checks, but no inspected evidence proves it is the canonical store for shop transactions or that tenant RLS is complete.
+The active operational workflows currently persist their records in Dexie/IndexedDB through the local database and domain operations. Supabase is used for authentication, account access, store metadata and membership; the inspected code does not yet prove that sales, purchases, stock, debts, payments, expenses and cash movements are synchronized to Supabase. The local database is therefore the operational write location in the current branch, not yet a synchronized cache of a server-authoritative ledger.
 
 The product is intended to serve multiple shops, support owner administration, and work reliably on mobile devices with intermittent connectivity. Local-only storage cannot meet central multi-device SaaS requirements. A server-only design would be fragile in weak-connectivity areas.
 
@@ -14,7 +14,7 @@ The owner clarified that the app has only just been completed and has not yet on
 
 ## Decision
 
-Use Supabase/Postgres as the canonical server-side source of truth and Dexie/IndexedDB as the local cache and offline operation queue.
+Target architecture: use Supabase/Postgres as the canonical server-side source of truth and Dexie/IndexedDB as the local cache and offline operation queue. This target is not yet implemented; until the sync and atomic server workflows pass acceptance, Dexie remains the current operational persistence layer.
 
 All financial and inventory mutations must be performed atomically by trusted server-side operations. RLS and server authorization must enforce tenant boundaries. Client-provided store IDs, totals, balances, roles or access flags are not trusted authorization facts.
 
@@ -36,7 +36,7 @@ Costs and risks:
 - Requires reviewed schema, policies, migrations and server transaction functions.
 - Requires explicit offline queue, idempotency and conflict semantics.
 - Requires robust connectivity/error states and backup/restore operations.
-- Existing localStorage UI must be migrated workflow by workflow.
+- Current Dexie workflows must be migrated to a server-authoritative repository plus transactional outbox workflow by workflow; do not describe Dexie as cloud-synchronized before verification.
 
 ## Non-goals
 
