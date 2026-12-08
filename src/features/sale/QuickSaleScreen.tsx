@@ -360,7 +360,7 @@ export function QuickSaleScreen({ store }: Props) {
               </button>
             )}
           </div>
-          <input className="min-h-[54px] w-full rounded-2xl border border-slate-200 bg-white px-4 text-sm shadow-sm outline-none transition placeholder:text-slate-400 focus:border-[#e8590c] focus:ring-4 focus:ring-orange-500/10 dark:border-slate-700 dark:bg-[#0b2035]" placeholder="ابحث باسم المنتج أو الباركود..." aria-label="بحث المنتجات بالاسم أو الباركود" value={search} onChange={(event) => { setSearch(event.target.value); setVisibleProductCount(24) }} />
+          <input className="min-h-[54px] w-full rounded-2xl border border-slate-200 bg-white px-4 text-sm shadow-sm outline-none transition placeholder:text-slate-400 focus:border-[#e8590c] focus:ring-4 focus:ring-orange-500/10 dark:border-slate-700 dark:bg-[#0b2035]" placeholder="بحث عن منتج أو باركود" aria-label="بحث المنتجات بالاسم أو الباركود" value={search} onChange={(event) => { setSearch(event.target.value); setVisibleProductCount(24) }} />
           <div className="mb-3 flex items-center justify-between gap-2">
             <p className="text-sm font-bold text-slate-700">{search.trim() ? 'نتائج البحث' : 'منتجات المحل'} <span className="font-normal text-slate-500">({filtered.length})</span></p>
           </div>
