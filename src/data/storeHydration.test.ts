@@ -96,6 +96,20 @@ describe('استعادة محل إلى جهاز فارغ', () => {
     expect(await db.products.count()).toBe(0)
   })
 
+
+  it('يرفض نوع سجل غير معروف بدلاً من استعادة نسخة ناقصة بصمت', async () => {
+    const unsupported = minimalSnapshot()
+    unsupported.rows.push(row(4,'unknownEntity',{
+      id:'90000000-0000-4000-8000-000000000141',
+      store_id:storeId,created_at:'2026-12-08T09:04:00.000Z',
+    }))
+    unsupported.totalRows = unsupported.rows.length
+
+    await expect(hydrateEmptyStoreFromSnapshot(unsupported))
+      .rejects.toThrow('نوع سجل غير مدعوم في الاستعادة')
+    expect(await db.stores.count()).toBe(0)
+  })
+
   it('يرفض الاستعادة إذا كان هناك حدث محلي ينتظر الرفع', async () => {
     await db.syncOutbox.add({
       id:'outbox-restore-141',storeId,eventType:'product.created',
