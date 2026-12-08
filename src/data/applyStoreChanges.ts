@@ -139,6 +139,13 @@ function normalizeRecord(
     const mapped = localReference(mappings, partyType === 'customer' ? 'customer' : 'supplier', remoteParty)
     if (!mapped) throw new Error('تعذر ربط طرف الدين أو الدفعة بالجهاز الحالي.')
     result.partyId = mapped
+    if (change.entityType === 'debt') {
+      result.referenceId = localReference(
+        mappings,
+        partyType === 'customer' ? 'sale' : 'purchase',
+        raw.referenceId,
+      )
+    }
   }
   if (change.entityType === 'sale') {
     result.customerId = localReference(mappings, 'customer', raw.customerId)
@@ -165,6 +172,9 @@ function normalizeRecord(
   }
   if (change.entityType === 'purchaseReturn') {
     result.purchaseId = localReference(mappings, 'purchase', raw.purchaseId)
+  }
+  if (change.entityType === 'suspendedCart') {
+    result.customerId = localReference(mappings, 'customer', raw.customerId)
   }
   if (change.entityType === 'suspendedCart' && Array.isArray(raw.lines)) {
     result.lines = raw.lines.map((line) => {
