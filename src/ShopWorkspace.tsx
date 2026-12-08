@@ -411,9 +411,9 @@ export default function ShopWorkspace() {
         </main>
       </div>
 
-      <nav aria-label="التنقل السريع" className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-200 bg-white/95 px-2 pb-[max(env(safe-area-inset-bottom),8px)] pt-2 shadow-[0_-8px_24px_rgba(15,34,56,0.06)] backdrop-blur lg:hidden">
+      <nav aria-label="التنقل السريع" className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-200/90 bg-white/95 px-2 pb-[max(env(safe-area-inset-bottom),8px)] pt-2 shadow-[0_-8px_24px_rgba(15,34,56,0.055)] backdrop-blur lg:hidden">
         <div className="mx-auto grid max-w-xl grid-cols-4 gap-1">
-          {allNavigation.filter((item) => mobilePrimary.includes(item.to)).map((item) => {
+          {visibleNavigation.filter((item) => mobilePrimary.includes(item.to)).map((item) => {
             const Icon = item.icon
             return (
               <NavLink key={item.to} to={item.to} end={item.to === '/'} className={({ isActive }) => `flex min-h-14 flex-col items-center justify-center gap-1 rounded-xl text-[10px] font-extrabold transition ${isActive ? 'bg-[#0f2a47] text-white' : 'text-slate-500 hover:bg-slate-50'}`}>
@@ -431,7 +431,7 @@ export default function ShopWorkspace() {
 
       {moreOpen && (
         <div className="fixed inset-0 z-50 bg-slate-950/35 lg:hidden" onClick={() => setMoreOpen(false)}>
-          <section ref={moreDialogRef} id="mobile-more-menu" role="dialog" aria-modal="true" aria-labelledby="mobile-more-title" className="absolute inset-x-3 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] max-h-[72vh] overflow-y-auto rounded-3xl border border-slate-200 bg-white p-4 shadow-2xl" onClick={(event) => event.stopPropagation()}>
+          <section ref={moreDialogRef} id="mobile-more-menu" role="dialog" aria-modal="true" aria-labelledby="mobile-more-title" className="absolute inset-x-3 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] max-h-[72vh] overflow-y-auto rounded-2xl border border-slate-200 bg-white p-4 shadow-[0_18px_55px_rgba(15,34,56,0.18)]" onClick={(event) => event.stopPropagation()}>
             <div className="mb-3 flex items-center justify-between">
               <div>
                 <h2 id="mobile-more-title" className="font-black text-slate-900">كل أقسام المحل</h2>
@@ -440,7 +440,7 @@ export default function ShopWorkspace() {
               <button ref={moreCloseRef} type="button" onClick={() => setMoreOpen(false)} aria-label="إغلاق قائمة الأقسام" className="flex h-10 w-10 items-center justify-center rounded-xl bg-slate-100 text-slate-600"><X size={18} /></button>
             </div>
             <div className="grid grid-cols-2 gap-2">
-              {allNavigation.filter((item) => !mobilePrimary.includes(item.to)).map((item) => {
+              {visibleNavigation.filter((item) => !mobilePrimary.includes(item.to)).map((item) => {
                 const Icon = item.icon
                 return (
                   <NavLink key={item.to} to={item.to} className={({ isActive }) => `flex min-h-14 items-center gap-2 rounded-xl border px-3 text-sm font-bold transition ${isActive ? 'border-[#0f2a47] bg-[#0f2a47] text-white' : 'border-slate-200 text-slate-700 hover:bg-slate-50'}`}>
