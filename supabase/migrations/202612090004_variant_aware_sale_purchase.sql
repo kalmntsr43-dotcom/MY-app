@@ -347,6 +347,7 @@ end;
 $function$
 
 
+;
 CREATE OR REPLACE FUNCTION public.post_purchase(p_store_id uuid, p_date_key date, p_total bigint, p_cash_paid bigint, p_credit_paid bigint, p_idempotency_key text, p_lines jsonb, p_supplier_id uuid DEFAULT NULL::uuid)
  RETURNS uuid
  LANGUAGE plpgsql
@@ -659,5 +660,4 @@ begin
 
   return v_purchase_id;
 end;
-$function$
-
+$function$;
