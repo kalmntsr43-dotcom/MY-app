@@ -264,7 +264,7 @@ describe('ordered sync worker', () => {
     ])
     expect(await getSyncEntityMapping(STORE_ID, 'customer', customerId)).toMatchObject({ remoteId: customerId })
     expect(await getSyncEntityMapping(STORE_ID, 'debt', debtId)).toMatchObject({ remoteId: debtId })
-    expect(await getSyncQueueSummary(STORE_ID)).toEqual({ pending: 0, processing: 0, total: 0 })
+    expect(await getSyncQueueSummary(STORE_ID)).toEqual({ pending: 0, processing: 0, conflict: 0, total: 0 })
   })
 
   it('stores the product and its opening stock movement mapping together after server confirmation', async () => {
