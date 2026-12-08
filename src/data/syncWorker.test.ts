@@ -14,6 +14,18 @@ const STORE_ID = '10000000-0000-4000-8000-000000000001'
 
 function mockRpc() {
   const rpc = vi.fn(async (name: string, args: Record<string, unknown>) => {
+    if (name === 'apply_payment_sync_event') {
+      return {
+        data: {
+          ok: true,
+          entityType: 'payment',
+          localId: args.p_local_payment_id,
+          remoteId: '84000000-0000-4000-8000-000000000001',
+          allocationCount: Array.isArray(args.p_allocations) ? args.p_allocations.length : 0,
+        },
+        error: null,
+      }
+    }
     if (name === 'apply_sale_sync_event') {
       return {
         data: {
@@ -188,6 +200,80 @@ describe('ordered sync worker', () => {
     }))
     expect(await getSyncEntityMapping(STORE_ID, 'product', productId)).toMatchObject({ remoteId: productId })
     expect(await getSyncEntityMapping(STORE_ID, 'stockMovement', movementId)).toMatchObject({ remoteId: movementId })
+  })
+
+  it('syncs a payment using mapped debt IDs and preserves allocation order', async () => {
+    const rpc = mockRpc()
+    const customerId = '88000000-0000-4000-8000-000000000001'
+    const paymentId = '88000000-0000-4000-8000-000000000002'
+    const debtOne = '88000000-0000-4000-8000-000000000003'
+    const debtTwo = '88000000-0000-4000-8000-000000000004'
+    const allocationOne = '88000000-0000-4000-8000-000000000005'
+    const allocationTwo = '88000000-0000-4000-8000-000000000006'
+    const cashId = '88000000-0000-4000-8000-000000000007'
+    await saveSyncEntityMapping({ storeId: STORE_ID, entityType: 'customer', localId: customerId, remoteId: customerId })
+    await saveSyncEntityMapping({ storeId: STORE_ID, entityType: 'debt', localId: debtOne, remoteId: '89000000-0000-4000-8000-000000000001' })
+    await saveSyncEntityMapping({ storeId: STORE_ID, entityType: 'debt', localId: debtTwo, remoteId: '89000000-0000-4000-8000-000000000002' })
+    await saveSyncEntityMapping({ storeId: STORE_ID, entityType: 'cashAccount', localId: cashId, remoteId: cashId })
+
+    const payment = {
+      id: paymentId,
+      storeId: STORE_ID,
+      dateKey: '2026-12-08',
+      partyType: 'customer',
+      partyId: customerId,
+      amount: 150,
+      channel: 'cash',
+      note: 'دفعة اختبار',
+      idempotencyKey: 'payment-worker-event-001',
+    }
+    const party = { id: customerId, storeId: STORE_ID, name: 'عميل' }
+    const allocations = [
+      { id: allocationOne, storeId: STORE_ID, paymentId, debtId: debtOne, allocationOrder: 0, amount: 100 },
+      { id: allocationTwo, storeId: STORE_ID, paymentId, debtId: debtTwo, allocationOrder: 1, amount: 50 },
+    ]
+    await enqueueSyncEvent({
+      storeId: STORE_ID,
+      eventType: 'payment.created',
+      idempotencyKey: payment.idempotencyKey,
+      payload: {
+        schemaVersion: 1,
+        payment,
+        party,
+        allocations,
+        debts: [],
+        cashMovements: [{ id: 'payment-cash-movement' }],
+        cashAccount: { id: cashId },
+      },
+    })
+
+    const result = await processSyncQueue(STORE_ID)
+
+    expect(result).toMatchObject({ synced: 1, failed: 0, remaining: 0 })
+    expect(rpc).toHaveBeenCalledWith('apply_payment_sync_event', expect.objectContaining({
+      p_local_payment_id: paymentId,
+      p_party_id: customerId,
+      p_amount: 150,
+      p_allocations: [
+        {
+          allocation_id: allocationOne,
+          allocation_order: 1,
+          debt_id: '89000000-0000-4000-8000-000000000001',
+          amount: 100,
+        },
+        {
+          allocation_id: allocationTwo,
+          allocation_order: 2,
+          debt_id: '89000000-0000-4000-8000-000000000002',
+          amount: 50,
+        },
+      ],
+    }))
+    expect(await getSyncEntityMapping(STORE_ID, 'payment', paymentId)).toMatchObject({
+      remoteId: '84000000-0000-4000-8000-000000000001',
+    })
+    expect(await getSyncEntityMapping(STORE_ID, 'paymentAllocation', allocationOne)).toMatchObject({ remoteId: allocationOne })
+    expect(await getSyncEntityMapping(STORE_ID, 'paymentAllocation', allocationTwo)).toMatchObject({ remoteId: allocationTwo })
   })
 
   it('syncs a mixed cash and credit sale with source-line and debt mappings', async () => {
