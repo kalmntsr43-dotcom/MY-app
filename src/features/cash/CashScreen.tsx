@@ -93,20 +93,20 @@ export function CashScreen({ store }: Props) {
 
   return (
     <main className="mx-auto w-full max-w-5xl px-4 py-6 md:px-8">
-      <h1 className="text-2xl font-bold text-emerald-950 dark:text-amber-100">الصندوق والمصروفات والسحوبات</h1>
+      <h1 className="text-2xl font-bold text-[#0f2a47] dark:text-slate-100">الصندوق والمصروفات والسحوبات</h1>
       <section className="mt-5 grid gap-3 sm:grid-cols-3">
-        <article className="rounded-2xl border border-emerald-200 bg-white p-5 dark:border-emerald-800 dark:bg-emerald-950">
+        <article className="rounded-2xl border border-emerald-200 bg-white p-5 dark:border-slate-700 dark:bg-[#0b2035]">
           <p className="text-sm text-slate-500">رصيد الصندوق</p><p className="mt-2 text-2xl font-bold">{formatMoney(cash?.balance ?? 0)}</p>
         </article>
-        <article className="rounded-2xl border border-emerald-200 bg-white p-5 dark:border-emerald-800 dark:bg-emerald-950">
+        <article className="rounded-2xl border border-emerald-200 bg-white p-5 dark:border-slate-700 dark:bg-[#0b2035]">
           <p className="text-sm text-slate-500">الرصيد الافتتاحي</p><p className="mt-2 text-2xl font-bold">{formatMoney(cash?.openingBalance ?? 0)}</p>
         </article>
-        <article className="rounded-2xl border border-emerald-200 bg-white p-5 dark:border-emerald-800 dark:bg-emerald-950">
+        <article className="rounded-2xl border border-emerald-200 bg-white p-5 dark:border-slate-700 dark:bg-[#0b2035]">
           <p className="text-sm text-slate-500">حالة إقفال اليوم</p><p className="mt-2 text-xl font-bold">{close ? 'مقفل' : 'مفتوح'}</p>
         </article>
       </section>
 
-      <section className="mt-5 rounded-3xl border border-amber-200/70 bg-white p-5 dark:border-emerald-800 dark:bg-emerald-950">
+      <section className="mt-5 rounded-3xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-[#0b2035]">
         <h2 className="font-bold">مصروف أو سحب شخصي</h2>
         <div className="mt-3 grid gap-3 sm:grid-cols-4">
           <input inputMode="numeric" className="min-h-12 rounded-xl border px-3" placeholder="المبلغ" value={amount} onChange={(event) => setAmount(event.target.value)} />
@@ -119,7 +119,7 @@ export function CashScreen({ store }: Props) {
         </div>
       </section>
 
-      <section className="mt-5 rounded-3xl border border-amber-200/70 bg-white p-5 dark:border-emerald-800 dark:bg-emerald-950">
+      <section className="mt-5 rounded-3xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-[#0b2035]">
         <h2 className="font-bold">إقفال اليوم بمقارنة الرصيد الفعلي</h2>
         {close ? (
           <p className="mt-3 rounded-xl bg-emerald-50 px-4 py-3">المتوقع {formatMoney(close.expectedCash)} · الفعلي {formatMoney(close.actualCash)} · الفرق {formatMoney(close.difference)}</p>
@@ -127,7 +127,7 @@ export function CashScreen({ store }: Props) {
           <div className="mt-3 grid gap-3 sm:grid-cols-3">
             <input inputMode="numeric" className="min-h-12 rounded-xl border px-3" placeholder="الرصيد الفعلي العددي" value={actual} onChange={(event) => setActual(event.target.value)} />
             <input className="min-h-12 rounded-xl border px-3" placeholder="ملاحظة الإقفال" value={closeNote} onChange={(event) => setCloseNote(event.target.value)} />
-            <button type="button" disabled={savingAction !== null} className="min-h-12 rounded-xl bg-emerald-900 font-bold text-white disabled:cursor-not-allowed disabled:opacity-50" onClick={closeToday}>{savingAction === 'close' ? 'جارٍ إقفال اليوم...' : 'إقفال اليوم'}</button>
+            <button type="button" disabled={savingAction !== null} className="min-h-12 rounded-xl bg-[#0f2a47] font-bold text-white disabled:cursor-not-allowed disabled:opacity-50" onClick={closeToday}>{savingAction === 'close' ? 'جارٍ إقفال اليوم...' : 'إقفال اليوم'}</button>
           </div>
         )}
       </section>
