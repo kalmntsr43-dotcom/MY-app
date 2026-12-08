@@ -1,4 +1,5 @@
 import { db } from '../data/db'
+import { enqueueSyncEvent } from '../data/syncOutbox'
 import { adenDateKey } from './ledger'
 import { isDayClosed } from './closing'
 import { proportionalAllocation } from './money'
@@ -180,7 +181,7 @@ export async function createSale(input: SaleInput): Promise<Sale> {
     throw new Error('سعر البيع يجب أن يكون عدداً صحيحاً غير سالب')
   }
 
-  return db.transaction('rw', [db.operations, db.products, db.stores, db.sales, db.customers, db.debts, db.cashAccounts, db.cashMovements, db.stockMovements], async () => {
+  return db.transaction('rw', [db.operations, db.products, db.stores, db.sales, db.customers, db.debts, db.cashAccounts, db.cashMovements, db.stockMovements, db.syncOutbox], async () => {
     const existingOperation = await db.operations.where('[storeId+idempotencyKey]').equals([input.storeId, input.idempotencyKey]).first()
     if (existingOperation) {
       const existing = await db.sales.get(existingOperation.referenceId)
@@ -377,6 +378,12 @@ export async function createSale(input: SaleInput): Promise<Sale> {
     }
 
     await db.operations.put({ ...base(input.storeId), dateKey, operation: 'sale', idempotencyKey: input.idempotencyKey, referenceId: sale.id })
+    await enqueueSyncEvent({
+      storeId: input.storeId,
+      eventType: 'sale.created',
+      idempotencyKey: input.idempotencyKey,
+      payload: { schemaVersion: 1, sale, lines: saleLines },
+    })
     return sale
   })
 }
@@ -394,7 +401,7 @@ export async function createPurchase(input: PurchaseInput): Promise<Purchase> {
     if (!Number.isSafeInteger(expectedLineTotal) || (line.lineTotal !== undefined && line.lineTotal !== expectedLineTotal)) throw new Error('إجمالي سطر الشراء غير صحيح')
   }
 
-  return db.transaction('rw', [db.operations, db.products, db.stores, db.purchases, db.suppliers, db.debts, db.cashAccounts, db.cashMovements, db.stockMovements], async () => {
+  return db.transaction('rw', [db.operations, db.products, db.stores, db.purchases, db.suppliers, db.debts, db.cashAccounts, db.cashMovements, db.stockMovements, db.syncOutbox], async () => {
     const existingOperation = await db.operations.where('[storeId+idempotencyKey]').equals([input.storeId, input.idempotencyKey]).first()
     if (existingOperation) {
       const existing = await db.purchases.get(existingOperation.referenceId)
@@ -493,6 +500,12 @@ export async function createPurchase(input: PurchaseInput): Promise<Purchase> {
     }
 
     await db.operations.put({ ...base(input.storeId), dateKey, operation: 'purchase', idempotencyKey: input.idempotencyKey, referenceId: purchase.id })
+    await enqueueSyncEvent({
+      storeId: input.storeId,
+      eventType: 'purchase.created',
+      idempotencyKey: input.idempotencyKey,
+      payload: { schemaVersion: 1, purchase, lines: persistedLines },
+    })
     return purchase
   })
 }
