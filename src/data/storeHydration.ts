@@ -243,18 +243,74 @@ export async function hydrateEmptyStoreFromSnapshot(snapshot: StoreSnapshot): Pr
     for (const line of cart.lines) requireReference(productIds.has(line.productId), 'منتج السلة المعلقة')
   }
 
-  const mappingRows = get('syncEntityMapping').map((row) => {
-    const remoteId = text(row.remoteEntityId, 'المعرّف السحابي')
-    return {
+  const mappingRows: Array<{
+    id: string
+    storeId: string
+    entityType: SyncEntityType
+    localId: string
+    remoteId: string
+    createdAt: string
+    updatedAt: string
+  }> = []
+  const seenMappings = new Set<string>()
+  const addIdentityMapping = (entityType: SyncEntityType, row: Row) => {
+    const remoteId = text(row.id, 'معرّف السجل المراد ربطه')
+    const key = `${entityType}:${remoteId}`
+    if (seenMappings.has(key)) return
+    const createdAt = typeof row.createdAt === 'string' ? row.createdAt : store.createdAt
+    mappingRows.push({
       id: crypto.randomUUID(),
       storeId: snapshot.storeId,
-      entityType: text(row.entityType, 'نوع ربط المعرّف') as SyncEntityType,
+      entityType,
       localId: remoteId,
       remoteId,
-      createdAt: text(row.createdAt, 'تاريخ إنشاء ربط المعرّف'),
-      updatedAt: typeof row.updatedAt === 'string' ? row.updatedAt : text(row.createdAt, 'تاريخ ربط المعرّف'),
-    }
-  })
+      createdAt,
+      updatedAt: typeof row.updatedAt === 'string' ? row.updatedAt : createdAt,
+    })
+    seenMappings.add(key)
+  }
+
+  // New-device rows use their server UUID as their local UUID. Create identity
+  // mappings for every syncable entity, including older server rows that predate
+  // the mapping table, so future edits can resolve remote IDs safely.
+  products.forEach((row) => addIdentityMapping('product', row as unknown as Row))
+  customers.forEach((row) => addIdentityMapping('customer', row as unknown as Row))
+  suppliers.forEach((row) => addIdentityMapping('supplier', row as unknown as Row))
+  sales.forEach((row) => addIdentityMapping('sale', row as unknown as Row))
+  purchases.forEach((row) => addIdentityMapping('purchase', row as unknown as Row))
+  debts.forEach((row) => addIdentityMapping('debt', row as unknown as Row))
+  payments.forEach((row) => addIdentityMapping('payment', row as unknown as Row))
+  paymentAllocations.forEach((row) => addIdentityMapping('paymentAllocation', row as unknown as Row))
+  cashAccounts.forEach((row) => addIdentityMapping('cashAccount', row as unknown as Row))
+  cashMovements.forEach((row) => addIdentityMapping('cashMovement', row as unknown as Row))
+  expenses.forEach((row) => addIdentityMapping('expense', row as unknown as Row))
+  saleReturns.forEach((row) => addIdentityMapping('saleReturn', row as unknown as Row))
+  purchaseReturns.forEach((row) => addIdentityMapping('purchaseReturn', row as unknown as Row))
+  saleLineRows.forEach((row) => addIdentityMapping('saleLine', row))
+  purchaseLineRows.forEach((row) => addIdentityMapping('purchaseLine', row))
+  get('saleReturnLine').forEach((row) => addIdentityMapping('saleReturnLine', row))
+  get('purchaseReturnLine').forEach((row) => addIdentityMapping('purchaseReturnLine', row))
+  damages.forEach((row) => addIdentityMapping('damage', row as unknown as Row))
+  stockCounts.forEach((row) => addIdentityMapping('stockCount', row as unknown as Row))
+  stockMovements.forEach((row) => addIdentityMapping('stockMovement', row as unknown as Row))
+
+  for (const row of get('syncEntityMapping')) {
+    const entityType = text(row.entityType, 'نوع ربط المعرّف') as SyncEntityType
+    const remoteId = text(row.remoteEntityId, 'المعرّف السحابي')
+    const key = `${entityType}:${remoteId}`
+    if (seenMappings.has(key)) continue
+    const createdAt = text(row.createdAt, 'تاريخ إنشاء ربط المعرّف')
+    mappingRows.push({
+      id: crypto.randomUUID(),
+      storeId: snapshot.storeId,
+      entityType,
+      localId: remoteId,
+      remoteId,
+      createdAt,
+      updatedAt: typeof row.updatedAt === 'string' ? row.updatedAt : createdAt,
+    })
+    seenMappings.add(key)
+  }
 
   const tables = [
     db.stores, db.products, db.customers, db.suppliers, db.sales, db.purchases,
