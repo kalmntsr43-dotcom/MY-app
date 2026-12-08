@@ -1,6 +1,8 @@
 export const DEBT_REMINDER_DEFAULT_TEMPLATE = 'السلام عليكم {customerName}، نذكّرك بأن الرصيد المستحق لدى {storeName} هو {balance}. إذا كنت قد سددت مؤخراً فتجاهل هذه الرسالة، وشكراً لك.'
 
 export const DEBT_REMINDER_REQUIRED_TOKENS = ['{customerName}', '{storeName}', '{balance}'] as const
+const DEBT_REMINDER_MAX_LENGTH = 500
+const TOKEN_PATTERN = /\{([^{}]+)\}/g
 
 function storageKey(storeId: string): string {
   return `daftar-debt-reminder-template:${storeId}`
@@ -16,8 +18,14 @@ export function getDebtReminderTemplate(storeId: string): string {
 
 export function validateDebtReminderTemplate(template: string): string | null {
   if (!template.trim()) return 'اكتب نص التذكير أولاً.'
+  if (template.length > DEBT_REMINDER_MAX_LENGTH) return 'نص التذكير طويل جداً؛ الحد الأقصى 500 حرف.'
   const missing = DEBT_REMINDER_REQUIRED_TOKENS.filter((token) => !template.includes(token))
   if (missing.length) return 'لا تحذف المتغيرات الثابتة: اسم العميل، اسم المحل، والمبلغ المستحق.'
+  const allowed = new Set<string>(DEBT_REMINDER_REQUIRED_TOKENS)
+  const unsupported = [...template.matchAll(TOKEN_PATTERN)]
+    .map((match) => match[0])
+    .find((token) => !allowed.has(token))
+  if (unsupported) return `المتغير ${unsupported} غير مدعوم. استخدم المتغيرات الثلاثة الموضحة فقط.`
   return null
 }
 
