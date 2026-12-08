@@ -1,0 +1,115 @@
+import { describe, expect, it, vi } from 'vitest'
+import { downloadStoreChanges, type StoreChangesRpcClient } from './storeChanges'
+
+const storeId = '10000000-0000-4000-8000-000000000181'
+
+function transaction(revision: number, sequenceNo = 1) {
+  return {
+    revision,
+    transaction_id: revision + 100,
+    committed_at: '2026-12-08T10:00:00.000Z',
+    changes: [{
+      sequence_no: sequenceNo,
+      entity_type: 'product',
+      entity_id: '20000000-0000-4000-8000-000000000181',
+      operation: 'upsert',
+      row_data: {
+        id: '20000000-0000-4000-8000-000000000181',
+        store_id: storeId,
+        name: `منتج ${revision}`,
+      },
+    }],
+  }
+}
+
+function createClient(responses: Array<{ data: unknown; error: unknown }>) {
+  const rpc = vi.fn(async (_name: string, _args: Record<string, unknown>) =>
+    responses.shift() ?? { data: null, error: new Error('unexpected_rpc') },
+  )
+  return { client: { rpc } as unknown as StoreChangesRpcClient, rpc }
+}
+
+describe('تنزيل سجل التغييرات التزايدية للمحل', () => {
+  it('يجمع صفحات متعددة دون تقسيم المعاملة ويحرك المؤشر بالتتابع', async () => {
+    const { client, rpc } = createClient([
+      { data: {
+        store_id: storeId, after_revision: 0, next_revision: 1, current_revision: 2,
+        transactions: [transaction(1)], has_more: true,
+      }, error: null },
+      { data: {
+        store_id: storeId, after_revision: 1, next_revision: 2, current_revision: 2,
+        transactions: [transaction(2)], has_more: false,
+      }, error: null },
+    ])
+
+    const result = await downloadStoreChanges(client, storeId, 0, 1)
+
+    expect(result.transactions.map((item) => item.revision)).toEqual([1, 2])
+    expect(result.nextRevision).toBe(2)
+    expect(result.currentRevision).toBe(2)
+    expect(result.transactions[1].changes[0].rowData.name).toBe('منتج 2')
+    expect(rpc.mock.calls.map(([, args]) => args.p_after_revision)).toEqual([0, 1])
+  })
+
+  it('يعيد المؤشر كما هو عندما لا توجد تغييرات جديدة', async () => {
+    const { client } = createClient([{
+      data: {
+        store_id: storeId, after_revision: 8, next_revision: 8, current_revision: 8,
+        transactions: [], has_more: false,
+      },
+      error: null,
+    }])
+
+    const result = await downloadStoreChanges(client, storeId, 8)
+    expect(result.transactions).toEqual([])
+    expect(result.nextRevision).toBe(8)
+  })
+
+  it('يرفض معاملة لا تحتوي على تغييرات', async () => {
+    const { client } = createClient([{
+      data: {
+        store_id: storeId, after_revision: 0, next_revision: 1, current_revision: 1,
+        transactions: [{ ...transaction(1), changes: [] }], has_more: false,
+      },
+      error: null,
+    }])
+
+    await expect(downloadStoreChanges(client, storeId, 0))
+      .rejects.toThrow('بلا تغييرات')
+  })
+
+  it('يرفض تغييرات من محل آخر', async () => {
+    const other = transaction(1)
+    other.changes[0].row_data.store_id = '10000000-0000-4000-8000-000000000182'
+    const { client } = createClient([{
+      data: {
+        store_id: storeId, after_revision: 0, next_revision: 1, current_revision: 1,
+        transactions: [other], has_more: false,
+      },
+      error: null,
+    }])
+
+    await expect(downloadStoreChanges(client, storeId, 0))
+      .rejects.toThrow('من محل آخر')
+  })
+
+  it('يرفض تكرار رقم المراجعة أو تراجع المؤشر', async () => {
+    const { client } = createClient([{
+      data: {
+        store_id: storeId, after_revision: 4, next_revision: 4, current_revision: 4,
+        transactions: [transaction(4)], has_more: false,
+      },
+      error: null,
+    }])
+
+    await expect(downloadStoreChanges(client, storeId, 4))
+      .rejects.toThrow('تراجع أو تكرر')
+  })
+
+  it('يرفض تجاوز حجم الصفحة المسموح قبل الاتصال بالخادم', async () => {
+    const { client, rpc } = createClient([])
+    await expect(downloadStoreChanges(client, storeId, 0, 101))
+      .rejects.toThrow('حجم صفحة تغييرات المزامنة غير صالح')
+    expect(rpc).not.toHaveBeenCalled()
+  })
+})
