@@ -98,6 +98,20 @@ describe('durable sync outbox queue', () => {
     expect(await claimSyncEvents('store-a', 1, 30_000, new Date(NOW.getTime() + 2_000))).toHaveLength(1)
   })
 
+  it('preserves structured Supabase conflict messages for owner-facing recovery', async () => {
+    const event = await enqueueSyncEvent({
+      storeId: 'store-a', eventType: 'product.updated',
+      idempotencyKey: 'product-conflict-outbox-key-008', payload: { id: 'product-1' }, now: NOW,
+    })
+    const [claimed] = await claimSyncEvents('store-a', 1, 30_000, NOW)
+    const released = await releaseSyncEvent(event.id, claimed.leaseToken!, {
+      message: 'catalog_conflict_product_changed_on_another_device',
+      code: '40001',
+    }, NOW)
+
+    expect(released?.lastError).toBe('catalog_conflict_product_changed_on_another_device')
+  })
+
   it('acknowledges only claimed events after successful remote confirmation', async () => {
     const event = await enqueueSyncEvent({
       storeId: 'store-a', eventType: 'purchase.created',
