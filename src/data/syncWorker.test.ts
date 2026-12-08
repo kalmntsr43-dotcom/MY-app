@@ -330,8 +330,9 @@ describe('ordered sync worker', () => {
     expect(rpc).toHaveBeenCalledWith('apply_inventory_damage_sync_event', expect.objectContaining({
       p_local_damage_id: damageId,
       p_local_stock_movement_id: movementId,
-      p_product_id: productId,
+      p_local_product_id: productId,
       p_quantity: 2,
+      p_expected_cost: 50,
       p_event_key: damage.idempotencyKey,
     }))
     expect(await getSyncEntityMapping(STORE_ID, 'damage', damageId)).toMatchObject({
@@ -372,8 +373,11 @@ describe('ordered sync worker', () => {
     expect(rpc).toHaveBeenCalledWith('apply_stock_count_sync_event', expect.objectContaining({
       p_local_count_id: countId,
       p_local_stock_movement_id: movementId,
-      p_product_id: productId,
+      p_local_product_id: productId,
       p_actual_quantity: 8,
+      p_expected_system_quantity: 10,
+      p_expected_difference: -2,
+      p_expected_cost_impact: -100,
       p_event_key: count.idempotencyKey,
     }))
     expect(await getSyncEntityMapping(STORE_ID, 'stockCount', countId)).toMatchObject({
