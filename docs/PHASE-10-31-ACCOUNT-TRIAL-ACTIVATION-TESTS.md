@@ -22,7 +22,14 @@ It checks:
 
 ## Validation status
 
-The SQL test has been added to the local Supabase pgTAP suite. GitHub Actions validation is pending; the result will be recorded only after the fresh-database migration and full test run complete.
+Verified by GitHub Actions on commit `1febb3813096a218be7542e18819f8934cf9090e`:
+
+- All migrations, including the append-only correction `202612080020_admin_account_access_email_cast.sql`, applied from an empty local Supabase database.
+- Application tests and production build passed.
+- Twelve database test files passed with 293 assertions total.
+- Local Supabase stopped successfully.
+
+The integration test exposed a real `admin_list_account_access` return-type mismatch (`auth.users.email` is varchar while the function promises text). Migration 020 now casts the email to text. The test also verifies that ordinary users cannot directly update account access and that code-table internals remain inaccessible to them.
 
 ## Limits
 
