@@ -73,6 +73,17 @@ describe('اعتماديات أحداث المزامنة', () => {
     ])
   })
 
+  it('يرفض المرتجعات الآجلة إذا غابت بيانات الدين المرتبط', () => {
+    expect(() => getSyncEventDependencies({
+      eventType: 'sale_return.created',
+      payload: { schemaVersion: 1, sale: { id: 'sale-1' }, saleReturn: { refundMode: 'credit', lines: [] } },
+    })).toThrow('تفتقد الدين المرتبط')
+    expect(() => getSyncEventDependencies({
+      eventType: 'purchase_return.created',
+      payload: { schemaVersion: 1, purchase: { id: 'purchase-1' }, purchaseReturn: { lines: [] } },
+    })).toThrow('تفتقد ديون المورد')
+  })
+
   it('يرفض الحمولات الناقصة بدلاً من تجاوز الاعتماديات بصمت', () => {
     expect(() => getSyncEventDependencies({
       eventType: 'sale.created',
