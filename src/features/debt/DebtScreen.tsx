@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { db } from '../../data/db'
-import { enqueueSyncEvent } from '../../data/syncOutbox'
+import { createCustomer } from '../../domain/contacts'
 import { createPayment } from '../../domain/operations'
 import { formatMoney, parseIntegerAmount } from '../../domain/money'
 import type { Customer, Debt, Store, Supplier } from '../../domain/types'
@@ -60,25 +60,11 @@ export function DebtScreen({ store }: Props) {
     setSavingAction('customer')
     try {
       if (!customerName.trim()) throw new Error('يرجى إدخال اسم العميل')
-      const timestamp = new Date().toISOString()
-      const customer: Customer = {
-        id: crypto.randomUUID(),
+      await createCustomer({
         storeId: store.id,
-        createdAt: timestamp,
-        updatedAt: timestamp,
-        name: customerName.trim(),
-        phone: customerPhone.trim() || undefined,
+        name: customerName,
+        phone: customerPhone,
         creditLimit: parseIntegerAmount(creditLimit || '0'),
-        balance: 0,
-      }
-      await db.transaction('rw', [db.customers, db.syncOutbox], async () => {
-        await db.customers.put(customer)
-        await enqueueSyncEvent({
-          storeId: store.id,
-          eventType: 'customer.created',
-          idempotencyKey: `customer:create:${customer.id}`,
-          payload: { schemaVersion: 1, customer },
-        })
       })
       setCustomerName('')
       setCustomerPhone('')
