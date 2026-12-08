@@ -610,3 +610,94 @@ input:focus, select:focus, textarea:focus {
 .dark .page-cash .text-slate-500, .dark .page-reports .text-slate-500,
 .dark .page-returns .text-slate-500, .dark .page-settings .text-slate-500,
 .dark .page-admin .text-slate-500 { color: #9AAABD !important; }
+
+
+/* Workspace dark theme: keep the application frame coherent with dark feature pages. */
+:root.dark {
+  --brand-900: #DCE7F2;
+  --brand-800: #B9CCDE;
+  --accent-700: #69C6B7;
+  --accent-100: #173B43;
+  --canvas: #101B2A;
+  --surface: #142438;
+  --ink: #E5EAF1;
+  --muted: #A7B4C4;
+  --line: #29425C;
+  --success: #4ADE80;
+  --warning: #FBBF24;
+  --danger: #F87171;
+}
+.dark body { background: var(--canvas); color: var(--ink); }
+.dark .workspace-shell { background: var(--canvas) !important; color: var(--ink) !important; }
+.dark .workspace-header {
+  background: rgba(16, 27, 42, .94) !important;
+  border-color: #29425C !important;
+  box-shadow: 0 4px 22px rgba(0,0,0,.16);
+}
+.dark .workspace-header .text-\[\#0f2a47\],
+.dark .workspace-header .text-\[\#16324F\] { color: #E5EAF1 !important; }
+.dark .workspace-header .text-slate-500 { color: #A7B4C4 !important; }
+.dark .workspace-header .border-slate-200 {
+  border-color: #38516B !important;
+  color: #D2DCE7 !important;
+}
+.dark .workspace-header .bg-slate-50 { background: #172B41 !important; }
+.dark .workspace-sidebar {
+  background: #142438 !important;
+  border-color: #29425C !important;
+  box-shadow: -8px 0 28px rgba(0,0,0,.12);
+}
+.dark .workspace-sidebar .text-slate-400 { color: #91A2B6 !important; }
+.dark .workspace-sidebar .text-slate-500 { color: #A7B4C4 !important; }
+.dark .workspace-sidebar .text-slate-600 { color: #C0CBD8 !important; }
+.dark .workspace-sidebar .text-\[\#0f2a47\] { color: #E5EAF1 !important; }
+.dark .workspace-sidebar .bg-slate-50 { background: #172B41 !important; }
+.dark .workspace-sidebar .border-slate-100 { border-color: #29425C !important; }
+.dark .workspace-nav-link:not([aria-current="page"]):hover {
+  background: #1B344D !important;
+  color: #F1F5F9 !important;
+}
+.dark .workspace-nav-link[aria-current="page"] {
+  background: #173B43 !important;
+  color: #8DDED0 !important;
+  box-shadow: inset -3px 0 0 #69C6B7;
+}
+.dark .mobile-bottom-nav {
+  background: rgba(16, 27, 42, .96) !important;
+  border-color: #29425C !important;
+  box-shadow: 0 -8px 26px rgba(0,0,0,.22);
+}
+.dark .mobile-nav-link:not([aria-current="page"]),
+.dark .mobile-bottom-nav button:not([aria-expanded="true"]) { color: #A7B4C4 !important; }
+.dark .mobile-nav-link[aria-current="page"],
+.dark .mobile-bottom-nav button[aria-expanded="true"] {
+  background: #173B43 !important;
+  color: #8DDED0 !important;
+}
+.dark .mobile-menu-sheet {
+  background: #142438 !important;
+  border-color: #38516B !important;
+  box-shadow: 0 18px 55px rgba(0,0,0,.38);
+}
+.dark .mobile-menu-sheet h2 { color: #E5EAF1 !important; }
+.dark .mobile-menu-sheet p { color: #A7B4C4 !important; }
+.dark .mobile-menu-sheet .border-slate-200 { border-color: #38516B !important; }
+.dark .mobile-menu-sheet .text-slate-700 { color: #D2DCE7 !important; }
+.dark .mobile-menu-sheet .bg-slate-100 { background: #20364D !important; }
+.dark .mobile-menu-sheet a:not([aria-current="page"]):hover { background: #1B344D !important; }
+.dark .mobile-menu-sheet a[aria-current="page"] {
+  background: #173B43 !important;
+  border-color: #2B776D !important;
+  color: #A8E6DA !important;
+}
+.dark .workspace-shell .bg-slate-50 { background-color: #172B41 !important; }
+.dark .workspace-shell .bg-slate-100 { background-color: #20364D !important; }
+.dark .workspace-shell .text-slate-900 { color: #E5EAF1 !important; }
+.dark .workspace-shell .text-slate-800 { color: #D7E0EA !important; }
+.dark .workspace-shell .text-slate-700 { color: #C4D0DD !important; }
+.dark .workspace-shell .text-slate-600 { color: #B5C2D0 !important; }
+.dark .workspace-shell .text-slate-500 { color: #A7B4C4 !important; }
+.dark .workspace-shell .border-slate-200 { border-color: #29425C !important; }
+.dark .workspace-shell .border-slate-100 { border-color: #233B53 !important; }
+.dark .workspace-shell .bg-white { background-color: #142438 !important; }
+.dark .workspace-shell .hover\\:bg-slate-50:hover { background-color: #1B344D !important; }
