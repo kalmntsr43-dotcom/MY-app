@@ -40,7 +40,7 @@ export function AuthScreen() {
     setNotice('')
 
     const normalizedEmail = email.trim().toLowerCase()
-    if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(normalizedEmail)) {
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
       setError('أدخل بريدًا إلكترونيًا صحيحًا.')
       return
     }
