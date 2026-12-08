@@ -1,5 +1,5 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { createArabicPdf, type PdfDocumentInput } from './pdfShare'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { createArabicPdf, sharePdfViaWhatsApp, type PdfDocumentInput } from './pdfShare'
 
 const originalDocument = globalThis.document
 const input: PdfDocumentInput = {
@@ -64,5 +64,59 @@ describe('Arabic PDF generation', () => {
     const content = await file.text()
     expect(content).toContain('/Count 2')
     expect(content).toContain('xref\n0 9\n')
+  })
+})
+
+
+describe('WhatsApp PDF sharing fallback', () => {
+  it('downloads the PDF and opens the customer WhatsApp chat when file sharing is unavailable', async () => {
+    const click = vi.fn()
+    const remove = vi.fn()
+    const appendChild = vi.fn()
+    const open = vi.fn(() => ({}))
+    const revoke = vi.fn()
+    const timeout = vi.fn()
+    Object.defineProperty(globalThis, 'navigator', {
+      configurable: true,
+      value: {},
+    })
+    Object.defineProperty(globalThis, 'document', {
+      configurable: true,
+      value: {
+        createElement: () => ({ style: {}, click, remove, href: '', download: '' }),
+        body: { appendChild },
+      },
+    })
+    Object.defineProperty(globalThis, 'window', {
+      configurable: true,
+      value: { open, setTimeout: timeout },
+    })
+    vi.stubGlobal('URL', { createObjectURL: () => 'blob:invoice', revokeObjectURL: revoke })
+
+    const result = await sharePdfViaWhatsApp(new File(['pdf'], 'invoice.pdf', { type: 'application/pdf' }), '967777777777', 'فاتورتك')
+    expect(result).toBe('downloaded')
+    expect(appendChild).toHaveBeenCalledOnce()
+    expect(click).toHaveBeenCalledOnce()
+    expect(remove).toHaveBeenCalledOnce()
+    expect(open).toHaveBeenCalledWith(expect.stringContaining('https://wa.me/967777777777'), '_blank', 'noopener,noreferrer')
+    expect(timeout).toHaveBeenCalledOnce()
+    vi.unstubAllGlobals()
+  })
+
+  it('reports when the browser blocks opening WhatsApp', async () => {
+    Object.defineProperty(globalThis, 'navigator', { configurable: true, value: {} })
+    Object.defineProperty(globalThis, 'document', {
+      configurable: true,
+      value: {
+        createElement: () => ({ style: {}, click: () => undefined, remove: () => undefined }),
+        body: { appendChild: () => undefined },
+      },
+    })
+    Object.defineProperty(globalThis, 'window', { configurable: true, value: { open: () => null, setTimeout: () => 0 } })
+    vi.stubGlobal('URL', { createObjectURL: () => 'blob:invoice', revokeObjectURL: () => undefined })
+
+    const result = await sharePdfViaWhatsApp(new File(['pdf'], 'invoice.pdf', { type: 'application/pdf' }), '967777777777', 'فاتورتك')
+    expect(result).toBe('downloaded-popup-blocked')
+    vi.unstubAllGlobals()
   })
 })
