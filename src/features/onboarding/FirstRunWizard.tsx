@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Boxes, House, Shirt, ShoppingBasket, Smartphone, Sparkles, Store } from 'lucide-react'
+import { Boxes, House, Shirt, ShoppingBasket, Smartphone, Sparkles, Store as StoreIcon } from 'lucide-react'
 import { completeFirstRun } from '../../domain/setup'
 import type { Store } from '../../domain/types'
 
@@ -93,7 +93,7 @@ export function FirstRunWizard({ onComplete }: Props) {
                 { value: 'perfume', label: 'عطور وتجميل', hint: 'عطور وعناية شخصية', Icon: Sparkles },
                 { value: 'household', label: 'أدوات منزلية', hint: 'مستلزمات البيت', Icon: House },
                 { value: 'wholesale', label: 'جملة وتجزئة', hint: 'بيع كميات ومفرق', Icon: Boxes },
-                { value: 'mixed', label: 'نشاط متنوع', hint: 'أكثر من مجال', Icon: Store },
+                { value: 'mixed', label: 'نشاط متنوع', hint: 'أكثر من مجال', Icon: StoreIcon },
               ] as const).map(({ value, label, hint, Icon }) => {
                 const selected = activity === value
                 return (
