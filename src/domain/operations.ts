@@ -384,13 +384,14 @@ export async function createSale(input: SaleInput): Promise<Sale> {
     const saleProducts = await db.products.bulkGet([...new Set(saleLines.map((line) => line.productId))])
     const saleDebts = await db.debts.where('storeId').equals(input.storeId).filter((debt) => debt.referenceId === sale.id).toArray()
     const saleCashMovements = await db.cashMovements.where('referenceId').equals(sale.id).toArray()
+    const saleCashAccount = await db.cashAccounts.where('storeId').equals(input.storeId).first()
     const saleStockMovements = await db.stockMovements.where('referenceId').equals(sale.id).toArray()
     const saleCustomer = input.customerId ? await db.customers.get(input.customerId) : undefined
     await enqueueSyncEvent({
       storeId: input.storeId,
       eventType: 'sale.created',
       idempotencyKey: input.idempotencyKey,
-      payload: { schemaVersion: 1, sale, lines: saleLines, products: saleProducts.filter(Boolean), customer: saleCustomer, debts: saleDebts, cashMovements: saleCashMovements, stockMovements: saleStockMovements, operation: saleOperation },
+      payload: { schemaVersion: 1, sale, lines: saleLines, products: saleProducts.filter(Boolean), customer: saleCustomer, debts: saleDebts, cashMovements: saleCashMovements, cashAccount: saleCashAccount, stockMovements: saleStockMovements, operation: saleOperation },
     })
     return sale
   })
@@ -512,13 +513,14 @@ export async function createPurchase(input: PurchaseInput): Promise<Purchase> {
     const purchaseProducts = await db.products.bulkGet([...new Set(persistedLines.map((line) => line.productId))])
     const purchaseDebts = await db.debts.where('storeId').equals(input.storeId).filter((debt) => debt.referenceId === purchase.id).toArray()
     const purchaseCashMovements = await db.cashMovements.where('referenceId').equals(purchase.id).toArray()
+    const purchaseCashAccount = await db.cashAccounts.where('storeId').equals(input.storeId).first()
     const purchaseStockMovements = await db.stockMovements.where('referenceId').equals(purchase.id).toArray()
     const purchaseSupplier = input.supplierId ? await db.suppliers.get(input.supplierId) : undefined
     await enqueueSyncEvent({
       storeId: input.storeId,
       eventType: 'purchase.created',
       idempotencyKey: input.idempotencyKey,
-      payload: { schemaVersion: 1, purchase, lines: persistedLines, products: purchaseProducts.filter(Boolean), supplier: purchaseSupplier, debts: purchaseDebts, cashMovements: purchaseCashMovements, stockMovements: purchaseStockMovements, operation: purchaseOperation },
+      payload: { schemaVersion: 1, purchase, lines: persistedLines, products: purchaseProducts.filter(Boolean), supplier: purchaseSupplier, debts: purchaseDebts, cashMovements: purchaseCashMovements, cashAccount: purchaseCashAccount, stockMovements: purchaseStockMovements, operation: purchaseOperation },
     })
     return purchase
   })
@@ -1026,8 +1028,9 @@ export async function createSaleReturn(input: SaleReturnInput): Promise<SaleRetu
     const affectedProducts = await db.products.bulkGet([...new Set(saleReturn.lines.map((line) => line.productId))])
     const relatedDebts = await db.debts.where('storeId').equals(input.storeId).filter((debt) => debt.referenceId === sale.id).toArray()
     const cashMovements = await db.cashMovements.where('referenceId').equals(saleReturn.id).toArray()
+    const cashAccount = await db.cashAccounts.where('storeId').equals(input.storeId).first()
     const stockMovements = await db.stockMovements.where('referenceId').equals(saleReturn.id).toArray()
-    await enqueueSyncEvent({ storeId: input.storeId, eventType: 'sale_return.created', idempotencyKey: input.idempotencyKey, payload: { schemaVersion: 1, saleReturn, sale, products: affectedProducts.filter(Boolean), debts: relatedDebts, cashMovements, stockMovements, audit } })
+    await enqueueSyncEvent({ storeId: input.storeId, eventType: 'sale_return.created', idempotencyKey: input.idempotencyKey, payload: { schemaVersion: 1, saleReturn, sale, products: affectedProducts.filter(Boolean), debts: relatedDebts, cashMovements, cashAccount, stockMovements, audit } })
     return saleReturn
   })
 }
@@ -1213,8 +1216,9 @@ export async function createPurchaseReturn(input: PurchaseReturnInput): Promise<
     const affectedProducts = await db.products.bulkGet([...new Set(purchaseReturn.lines.map((line) => line.productId))])
     const relatedDebts = await db.debts.where('storeId').equals(input.storeId).filter((debt) => debt.referenceId === purchase.id).toArray()
     const cashMovements = await db.cashMovements.where('referenceId').equals(purchaseReturn.id).toArray()
+    const cashAccount = await db.cashAccounts.where('storeId').equals(input.storeId).first()
     const stockMovements = await db.stockMovements.where('referenceId').equals(purchaseReturn.id).toArray()
-    await enqueueSyncEvent({ storeId: input.storeId, eventType: 'purchase_return.created', idempotencyKey: input.idempotencyKey, payload: { schemaVersion: 1, purchaseReturn, purchase, products: affectedProducts.filter(Boolean), debts: relatedDebts, cashMovements, stockMovements, audit } })
+    await enqueueSyncEvent({ storeId: input.storeId, eventType: 'purchase_return.created', idempotencyKey: input.idempotencyKey, payload: { schemaVersion: 1, purchaseReturn, purchase, products: affectedProducts.filter(Boolean), debts: relatedDebts, cashMovements, cashAccount, stockMovements, audit } })
     return purchaseReturn
   })
 }
@@ -1570,8 +1574,9 @@ export async function cancelSale(storeId: EntityId, saleId: EntityId, idempotenc
     await db.audits.put(audit)
     const products = await db.products.bulkGet([...new Set(sale.lines.map((line) => line.productId))])
     const cashMovements = await db.cashMovements.where('storeId').equals(storeId).filter((movement) => movement.referenceId === sale.id).toArray()
+    const cashAccount = await db.cashAccounts.where('storeId').equals(storeId).first()
     const stockMovements = await db.stockMovements.where('storeId').equals(storeId).filter((movement) => movement.referenceId === sale.id).toArray()
-    await enqueueSyncEvent({ storeId, eventType: 'sale.cancelled', idempotencyKey, payload: { schemaVersion: 1, sale, products: products.filter(Boolean), debts, cashMovements, stockMovements, audit } })
+    await enqueueSyncEvent({ storeId, eventType: 'sale.cancelled', idempotencyKey, payload: { schemaVersion: 1, sale, products: products.filter(Boolean), debts, cashMovements, cashAccount, stockMovements, audit } })
     return sale
   })
 }
@@ -1697,8 +1702,9 @@ export async function cancelPurchase(storeId: EntityId, purchaseId: EntityId, id
     await db.audits.put(audit)
     const products = await db.products.bulkGet([...new Set(purchase.lines.map((line) => line.productId))])
     const cashMovements = await db.cashMovements.where('storeId').equals(storeId).filter((movement) => movement.referenceId === purchase.id).toArray()
+    const cashAccount = await db.cashAccounts.where('storeId').equals(storeId).first()
     const stockMovements = await db.stockMovements.where('storeId').equals(storeId).filter((movement) => movement.referenceId === purchase.id).toArray()
-    await enqueueSyncEvent({ storeId, eventType: 'purchase.cancelled', idempotencyKey, payload: { schemaVersion: 1, purchase, products: products.filter(Boolean), debts, cashMovements, stockMovements, audit } })
+    await enqueueSyncEvent({ storeId, eventType: 'purchase.cancelled', idempotencyKey, payload: { schemaVersion: 1, purchase, products: products.filter(Boolean), debts, cashMovements, cashAccount, stockMovements, audit } })
     return purchase
   })
 }
