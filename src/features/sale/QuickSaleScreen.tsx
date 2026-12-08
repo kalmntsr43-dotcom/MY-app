@@ -165,7 +165,7 @@ export function QuickSaleScreen({ store }: Props) {
       createdAt: timestamp,
       updatedAt: timestamp,
       name: suspendedName.trim() || `سلة ${carts.length + 1}`,
-      lines: lines.map((line) => ({ productId: line.product.id, quantity: line.quantity, unit: line.unit, unitPrice: line.unitPrice })),
+      lines: lines.map((line) => ({ productId: line.product.id, variantId: line.variantId, quantity: line.quantity, unit: line.unit, unitPrice: line.unitPrice })),
       discount: discountValue,
       customerId: customerId || undefined,
       suspendedAt: timestamp,
@@ -182,7 +182,10 @@ export function QuickSaleScreen({ store }: Props) {
     const restored: CartLine[] = []
     for (const line of cart.lines) {
       const product = await db.products.get(line.productId)
-      if (product) restored.push({ product, quantity: line.quantity, unit: line.unit, unitPrice: line.unitPrice })
+      if (product) {
+        const variant = line.variantId ? await db.productVariants.get(line.variantId) : undefined
+        restored.push({ product, variantId: variant?.id, variantLabel: variant ? [variant.size, variant.color, variant.model].filter(Boolean).join(' / ') : undefined, quantity: line.quantity, unit: line.unit, unitPrice: line.unitPrice })
+      }
     }
     setLines(restored)
     setDiscount(String(cart.discount))
@@ -230,8 +233,10 @@ export function QuickSaleScreen({ store }: Props) {
         db.products.where('storeId').equals(store.id).filter((product) => !product.archived).toArray(),
         db.customers.where('storeId').equals(store.id).toArray(),
       ])
+      const updatedVariants = await db.productVariants.where('storeId').equals(store.id).filter((variant) => !variant.archived).toArray()
       setProducts(updatedProducts)
       setCustomers(updatedCustomers)
+      setProductVariants(updatedVariants)
       setLines([])
       setDiscount('0')
       setCustomerId('')
