@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Boxes, House, Shirt, ShoppingBasket, Smartphone, Sparkles, Store } from 'lucide-react'
 import { completeFirstRun } from '../../domain/setup'
 import type { Store } from '../../domain/types'
 
@@ -81,22 +82,38 @@ export function FirstRunWizard({ onComplete }: Props) {
             />
           </label>
 
-          <label className="block">
-            <span className="mb-2 block text-sm font-bold text-[#0f2238]">نوع النشاط</span>
-            <select
-              className="min-h-[52px] w-full rounded-xl border border-slate-200 bg-slate-50/70 px-4 text-sm outline-none transition hover:border-slate-300 focus:border-[#e8590c] focus:bg-white focus:ring-4 focus:ring-orange-500/10"
-              value={activity}
-              onChange={(event) => setActivity(event.target.value as Store['activity'])}
-            >
-              <option value="grocery">بقالة وسوبرماركت</option>
-              <option value="electronics">إلكترونيات وجوالات</option>
-              <option value="clothing">ملابس وأحذية</option>
-              <option value="perfume">عطور وتجميل</option>
-              <option value="household">أدوات منزلية</option>
-              <option value="wholesale">جملة وتجزئة</option>
-              <option value="mixed">نشاط متنوع</option>
-            </select>
-          </label>
+          <fieldset className="min-w-0">
+            <legend className="mb-2 block text-sm font-bold text-[#0f2238]">اختر نوع النشاط التجاري</legend>
+            <p className="mb-3 text-xs leading-6 text-slate-500">اختر الفئة الأقرب لطبيعة محلك. هذا الاختيار يحدد تصنيف النشاط فقط.</p>
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+              {([
+                { value: 'grocery', label: 'بقالة وسوبرماركت', hint: 'مواد غذائية واستهلاكية', Icon: ShoppingBasket },
+                { value: 'electronics', label: 'إلكترونيات وجوالات', hint: 'أجهزة وملحقات', Icon: Smartphone },
+                { value: 'clothing', label: 'ملابس وأحذية', hint: 'ملابس ومقاسات', Icon: Shirt },
+                { value: 'perfume', label: 'عطور وتجميل', hint: 'عطور وعناية شخصية', Icon: Sparkles },
+                { value: 'household', label: 'أدوات منزلية', hint: 'مستلزمات البيت', Icon: House },
+                { value: 'wholesale', label: 'جملة وتجزئة', hint: 'بيع كميات ومفرق', Icon: Boxes },
+                { value: 'mixed', label: 'نشاط متنوع', hint: 'أكثر من مجال', Icon: Store },
+              ] as const).map(({ value, label, hint, Icon }) => {
+                const selected = activity === value
+                return (
+                  <button
+                    key={value}
+                    type="button"
+                    aria-pressed={selected}
+                    onClick={() => setActivity(value)}
+                    className={`flex min-h-[104px] flex-col items-start rounded-2xl border p-3 text-right transition focus-visible:outline focus-visible:outline-4 focus-visible:outline-orange-200 ${selected ? 'border-[#0f2a47] bg-[#eef4f7] shadow-[inset_0_0_0_1px_#0f2a47]' : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50'}`}
+                  >
+                    <span className={`mb-2 flex size-9 items-center justify-center rounded-xl ${selected ? 'bg-[#0f2a47] text-white' : 'bg-slate-100 text-slate-600'}`}>
+                      <Icon size={18} strokeWidth={2.1} />
+                    </span>
+                    <span className="text-xs font-extrabold leading-5 text-[#0f2238]">{label}</span>
+                    <span className="mt-0.5 text-[10px] leading-4 text-slate-500">{hint}</span>
+                  </button>
+                )
+              })}
+            </div>
+          </fieldset>
 
           <label className="block">
             <span className="mb-2 block text-sm font-bold text-[#0f2238]">رصيد الصندوق عند البداية (ر.ي)</span>
