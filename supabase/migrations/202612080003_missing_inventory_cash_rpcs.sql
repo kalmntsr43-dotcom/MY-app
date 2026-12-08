@@ -76,8 +76,12 @@ begin
     select 1 from public.cash_movements where store_id = p_store_id
   ) into v_has_movements;
 
-  if v_has_movements then
-    raise exception 'cash_opening_not_allowed_after_cash_movements';
+  if v_has_movements or exists (
+    select 1 from public.cash_accounts
+    where id = v_cash_account_id
+      and (balance <> 0 or opening_balance <> 0)
+  ) then
+    raise exception 'cash_opening_not_allowed_after_cash_activity';
   end if;
 
   update public.cash_accounts
