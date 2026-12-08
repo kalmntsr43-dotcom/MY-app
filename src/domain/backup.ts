@@ -79,6 +79,9 @@ export function validateBackup(value: unknown): { valid: boolean; message: strin
       ids.add(item.id)
     }
   }
+  if (record.tables.stores.length === 0) {
+    return { valid: false, message: 'النسخة لا تحتوي على أي محل؛ رُفض الاستيراد لحماية البيانات الحالية' }
+  }
   // Validate foreign keys and store ownership before the import transaction can clear live data.
   const rows = record.tables as unknown as Record<string, Array<Record<string, unknown>>>
   const storeIds = new Set(rows.stores.map((store) => store.id))
