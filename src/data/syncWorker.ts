@@ -141,6 +141,7 @@ function localDebtId(payload: JsonRecord, creditPaid: number, label: string): st
 
 function validateDocumentDebt(
   payload: JsonRecord,
+  storeId: string,
   creditPaid: number,
   partyType: 'customer' | 'supplier',
   partyId: unknown,
@@ -151,9 +152,11 @@ function validateDocumentDebt(
   if (creditPaid === 0) return null
   const debts = payload.debts as unknown[]
   const debt = asRecord(debts[0], 'الدين المرتبط بالفاتورة')
+  const expectedPartyId = requiredString(partyId, partyType === 'customer' ? 'معرّف العميل' : 'معرّف المورد')
   if (
+    debt.storeId !== storeId ||
     debt.partyType !== partyType ||
-    debt.partyId !== partyId ||
+    debt.partyId !== expectedPartyId ||
     debt.referenceId !== referenceId ||
     debt.originalAmount !== creditPaid ||
     debt.remainingAmount !== creditPaid ||
@@ -181,7 +184,7 @@ async function applyEvent(event: SyncOutboxRecord): Promise<void> {
     }
     const lines = mapSaleLines(sale.lines)
     const creditPaid = requiredInteger(sale.creditPaid, 'الدفع الآجل')
-    const localDebt = validateDocumentDebt(payload, creditPaid, 'customer', sale.customerId, localId, 'البيع')
+    const localDebt = validateDocumentDebt(payload, event.storeId, creditPaid, 'customer', sale.customerId, localId, 'البيع')
     entityType = 'sale'
     functionName = 'apply_sale_sync_event'
     args = {
@@ -206,7 +209,7 @@ async function applyEvent(event: SyncOutboxRecord): Promise<void> {
     }
     const lines = mapPurchaseLines(purchase.lines)
     const creditPaid = requiredInteger(purchase.creditPaid, 'الدفع الآجل للشراء')
-    const localDebt = validateDocumentDebt(payload, creditPaid, 'supplier', purchase.supplierId, localId, 'الشراء')
+    const localDebt = validateDocumentDebt(payload, event.storeId, creditPaid, 'supplier', purchase.supplierId, localId, 'الشراء')
     entityType = 'purchase'
     functionName = 'apply_purchase_sync_event'
     args = {
