@@ -53,7 +53,6 @@ const navigationGroups = [
     ],
   },
 ]
-const allNavigation = navigationGroups.flatMap((group) => group.items)
 const mobilePrimary = ['/', '/pos', '/products']
 
 function LoadingWorkspace() {
