@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { AlertTriangle, ArrowDownLeft, ArrowUpLeft, Banknote, Package, TrendingUp, Wallet } from 'lucide-react'
 import { buildStoreReport, type ReportPeriod, type ReportRange } from '../../domain/reports'
 import { adenDateKey } from '../../domain/ledger'
 import { formatMoney } from '../../domain/money'
@@ -27,84 +28,145 @@ export function ReportsScreen({ store }: Props) {
   }, [store.id, period, customRange.start, customRange.end])
 
   const cards = report ? [
-    ['المبيعات الصافية', formatMoney(report.sales)],
-    ['رصيد الصندوق الحالي', formatMoney(report.cashBalance)],
-    ['الداخل للصندوق خلال الفترة', formatMoney(report.cashIn)],
-    ['الخارج من الصندوق خلال الفترة', formatMoney(report.cashOut)],
-    ['المصروفات', formatMoney(report.expenses)],
-    ['تكلفة البضاعة المباعة', formatMoney(report.costOfGoods)],
-    ['خسارة التالف', formatMoney(report.damageCost)],
-    ['صافي الربح التقديري', formatMoney(report.profit)],
-    ['ديون العملاء الحالية', formatMoney(report.currentCustomerDebt)],
-    ['ديون الموردين الحالية', formatMoney(report.currentSupplierDebt)],
+    { label: 'رصيد الصندوق الحالي', value: formatMoney(report.cashBalance), icon: Wallet, tone: 'navy' },
+    { label: 'الداخل للصندوق', value: formatMoney(report.cashIn), icon: ArrowDownLeft, tone: 'green' },
+    { label: 'الخارج من الصندوق', value: formatMoney(report.cashOut), icon: ArrowUpLeft, tone: 'amber' },
+    { label: 'المصروفات', value: formatMoney(report.expenses), icon: Banknote, tone: 'neutral' },
+    { label: 'تكلفة البضاعة المباعة', value: formatMoney(report.costOfGoods), icon: Package, tone: 'neutral' },
+    { label: 'خسارة التالف', value: formatMoney(report.damageCost), icon: AlertTriangle, tone: 'red' },
+    { label: 'ديون العملاء الحالية', value: formatMoney(report.currentCustomerDebt), icon: Wallet, tone: 'amber' },
+    { label: 'ديون الموردين الحالية', value: formatMoney(report.currentSupplierDebt), icon: Wallet, tone: 'neutral' },
   ] : []
+
+  const periodOptions: { value: ReportPeriod; label: string }[] = [
+    { value: 'today', label: 'اليوم' },
+    { value: 'week', label: '7 أيام' },
+    { value: 'month', label: 'هذا الشهر' },
+    { value: 'year', label: 'هذه السنة' },
+    { value: 'custom', label: 'مخصص' },
+  ]
 
   return (
     <main className="page-reports mx-auto w-full max-w-6xl px-3 py-5 sm:px-5 md:px-8">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div><h1 className="text-2xl font-black tracking-tight text-[#0f2a47] dark:text-slate-100">التقارير</h1><p className="mt-1 text-sm text-slate-500 dark:text-slate-400">صورة واضحة عن المبيعات والصندوق والمصروفات والربح والديون.</p></div>
-        <select className="min-h-12 rounded-xl border border-slate-300 bg-white px-4 text-sm font-semibold shadow-sm dark:border-slate-700 dark:bg-[#0f2a47]" value={period} onChange={(event) => setPeriod(event.target.value as ReportPeriod)}>
-          <option value="today">اليوم</option>
-          <option value="week">آخر 7 أيام</option>
-          <option value="month">الشهر الحالي</option>
-          <option value="year">السنة الحالية</option>
-          <option value="custom">فترة مخصصة</option>
-        </select>
-      </div>
-      {period === 'custom' && (
-        <div className="mt-3 grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 sm:grid-cols-2 dark:border-slate-700 dark:bg-[#0b2035]">
-          <label className="text-sm font-semibold">من تاريخ
-            <input type="date" className="mt-1 min-h-11 w-full rounded-xl border px-3" value={customRange.start} onChange={(event) => setCustomRange((current) => ({ ...current, start: event.target.value }))} />
-          </label>
-          <label className="text-sm font-semibold">إلى تاريخ
-            <input type="date" className="mt-1 min-h-11 w-full rounded-xl border px-3" value={customRange.end} onChange={(event) => setCustomRange((current) => ({ ...current, end: event.target.value }))} />
-          </label>
+      <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <p className="text-xs font-bold tracking-wide text-[#0B6B65]">الصورة المالية للمحل</p>
+          <h1 className="mt-1 text-3xl font-bold tracking-tight text-[#16324F] dark:text-slate-100">التقارير</h1>
+          <p className="mt-2 max-w-xl text-sm leading-7 text-slate-500 dark:text-slate-400">افهم حركة البيع والنقد والربح من ملخص واحد، ثم راجع التفاصيل عند الحاجة.</p>
         </div>
+        <div className="flex flex-wrap gap-1 rounded-2xl border border-slate-200 bg-white p-1.5 shadow-sm dark:border-slate-700 dark:bg-[#10243A]" role="group" aria-label="الفترة الزمنية">
+          {periodOptions.map((option) => (
+            <button key={option.value} type="button" aria-pressed={period === option.value} onClick={() => setPeriod(option.value)}
+              className={period === option.value
+                ? 'min-h-10 rounded-xl bg-[#16324F] px-3.5 text-xs font-bold text-white shadow-sm'
+                : 'min-h-10 rounded-xl px-3.5 text-xs font-semibold text-slate-600 transition hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-white/10'}>
+              {option.label}
+            </button>
+          ))}
+        </div>
+      </header>
+
+      {period === 'custom' && (
+        <section className="mt-5 grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:grid-cols-2 dark:border-slate-700 dark:bg-[#10243A]">
+          <label className="text-sm font-semibold text-slate-700 dark:text-slate-200">من تاريخ
+            <input type="date" className="mt-2 min-h-12 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 dark:border-slate-600 dark:bg-[#0B1D30]" value={customRange.start} onChange={(event) => setCustomRange((current) => ({ ...current, start: event.target.value }))} />
+          </label>
+          <label className="text-sm font-semibold text-slate-700 dark:text-slate-200">إلى تاريخ
+            <input type="date" className="mt-2 min-h-12 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 dark:border-slate-600 dark:bg-[#0B1D30]" value={customRange.end} onChange={(event) => setCustomRange((current) => ({ ...current, end: event.target.value }))} />
+          </label>
+        </section>
       )}
 
-      {error && <p className="mt-4 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700" role="alert">{error}</p>}
+      {error && <p className="mt-5 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm leading-7 text-red-700 dark:border-red-900/50 dark:bg-red-950/30 dark:text-red-200" role="alert">{error}</p>}
 
       {loading ? (
-        <p className="mt-6 rounded-2xl border p-6 text-center">جارٍ حساب التقرير...</p>
+        <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4" aria-label="جارٍ تحميل التقرير">
+          {[1, 2, 3, 4].map((item) => <div key={item} className="h-28 animate-pulse rounded-2xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-[#10243A]"/> )}
+        </div>
       ) : report ? (
         <>
-          <p className="mt-4 text-sm text-slate-500">الفترة: {report.range.start} إلى {report.range.end}</p>
-          {report.hasUnknownCosts && (
-            <p className="mt-3 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900" role="status">
-              تنبيه: تكلفة شراء بعض الأصناف المباعة غير معروفة ({report.unknownCostLineCount} سطر). صافي الربح المعروض تقديري وقد لا يعكس الربح الفعلي حتى تُستكمل تكاليف هذه الأصناف.
-            </p>
-          )}
-          <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            {cards.map(([label, value]) => (
-              <article key={label} className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_3px_14px_rgba(15,34,56,0.035)] transition hover:border-orange-200 dark:border-slate-700 dark:bg-[#0b2035]">
-                <p className="text-sm text-slate-500">{label}</p>
-                <p className="mt-2 text-xl font-black tabular-nums text-[#0f2a47] dark:text-slate-100">{value}</p>
-              </article>
-            ))}
+          <div className="mt-6 flex items-center gap-2 text-xs font-medium text-slate-500 dark:text-slate-400">
+            <span className="h-1.5 w-1.5 rounded-full bg-[#0B6B65]"/>
+            الفترة من {report.range.start} إلى {report.range.end}
           </div>
 
-          <section className="mt-6 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_4px_18px_rgba(15,34,56,0.035)] sm:p-5 dark:border-slate-700 dark:bg-[#0b2035]">
-            <h2 className="font-bold">الكمية المباعة لكل منتج</h2>
+          <section className="mt-3 grid gap-3 lg:grid-cols-[1.35fr_1fr]">
+            <article className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#16324F] via-[#1D4564] to-[#0B6B65] p-5 text-white shadow-[0_18px_42px_rgba(22,50,79,.16)] sm:p-7">
+              <div className="absolute -left-12 -top-16 h-48 w-48 rounded-full border border-white/10"/>
+              <div className="absolute -bottom-24 right-1/3 h-56 w-56 rounded-full border border-white/10"/>
+              <div className="relative">
+                <div className="flex items-center gap-2 text-sm font-semibold text-white/75"><TrendingUp size={17}/> صافي الربح التقديري</div>
+                <p className="mt-4 text-3xl font-bold tracking-tight tabular-nums sm:text-4xl">{formatMoney(report.profit)}</p>
+                <p className="mt-3 max-w-sm text-xs leading-6 text-white/70">قيمة تقديرية للفترة المحددة، تعتمد على تكاليف الأصناف المسجلة.</p>
+                <div className="mt-6 flex flex-wrap gap-x-6 gap-y-2 border-t border-white/15 pt-4">
+                  <div><p className="text-[11px] text-white/65">المبيعات الصافية</p><p className="mt-1 text-lg font-bold tabular-nums">{formatMoney(report.sales)}</p></div>
+                  <div><p className="text-[11px] text-white/65">قبل المرتجعات</p><p className="mt-1 text-lg font-bold tabular-nums">{formatMoney(report.grossSales)}</p></div>
+                </div>
+              </div>
+            </article>
+            <article className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-[#10243A] sm:p-6">
+              <div className="flex items-center justify-between gap-3">
+                <div><p className="text-sm font-semibold text-slate-500 dark:text-slate-400">حركة المبيعات</p><p className="mt-2 text-2xl font-bold tabular-nums text-[#16324F] dark:text-slate-100">{formatMoney(report.sales)}</p></div>
+                <span className="grid h-12 w-12 place-items-center rounded-2xl bg-[#E8F4F2] text-[#0B6B65] dark:bg-emerald-400/10"><Banknote size={22}/></span>
+              </div>
+              <div className="mt-6 grid grid-cols-2 gap-3 border-t border-slate-100 pt-4 dark:border-slate-700">
+                <div><p className="text-xs text-slate-500">المرتجعات</p><p className="mt-1 font-bold tabular-nums text-slate-800 dark:text-slate-100">{formatMoney(report.returnedSales)}</p></div>
+                <div><p className="text-xs text-slate-500">رصيد الصندوق</p><p className="mt-1 font-bold tabular-nums text-slate-800 dark:text-slate-100">{formatMoney(report.cashBalance)}</p></div>
+              </div>
+            </article>
+          </section>
+
+          {report.hasUnknownCosts && (
+            <div className="mt-4 flex items-start gap-3 rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm leading-7 text-amber-950 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-100" role="status">
+              <AlertTriangle className="mt-1 shrink-0" size={18}/>
+              <p>بعض تكاليف الشراء غير معروفة ({report.unknownCostLineCount} سطر). الربح المعروض تقديري وقد لا يعكس الربح الفعلي حتى تُستكمل التكاليف.</p>
+            </div>
+          )}
+
+          <section className="mt-6">
+            <div className="mb-3 flex items-center justify-between gap-3">
+              <h2 className="text-base font-bold text-[#16324F] dark:text-slate-100">تفاصيل الحركة المالية</h2>
+              <span className="text-xs text-slate-400">حسب الفترة المحددة</span>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+              {cards.map(({ label, value, icon: Icon, tone }) => {
+                const toneClasses = tone === 'green' ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-400/10 dark:text-emerald-300'
+                  : tone === 'amber' ? 'bg-amber-50 text-amber-700 dark:bg-amber-400/10 dark:text-amber-300'
+                    : tone === 'red' ? 'bg-red-50 text-red-700 dark:bg-red-400/10 dark:text-red-300'
+                      : tone === 'navy' ? 'bg-[#EAF0F5] text-[#16324F] dark:bg-slate-400/10 dark:text-slate-200'
+                        : 'bg-slate-100 text-slate-600 dark:bg-white/5 dark:text-slate-300'
+                return (
+                  <article key={label} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-[0_3px_14px_rgba(22,50,79,.035)] transition duration-150 hover:-translate-y-0.5 hover:shadow-md dark:border-slate-700 dark:bg-[#10243A]">
+                    <div className="flex items-center justify-between gap-3">
+                      <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">{label}</p>
+                      <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-xl ${toneClasses}`}><Icon size={17}/></span>
+                    </div>
+                    <p className="mt-4 text-lg font-bold tabular-nums tracking-tight text-[#172033] dark:text-slate-100">{value}</p>
+                  </article>
+                )
+              })}
+            </div>
+          </section>
+
+          <section className="mt-7 overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-[#10243A]">
+            <div className="flex items-center justify-between gap-3 border-b border-slate-100 px-5 py-4 dark:border-slate-700">
+              <div><h2 className="font-bold text-[#16324F] dark:text-slate-100">الكمية المباعة لكل منتج</h2><p className="mt-1 text-xs text-slate-500">الأصناف مرتبة في قائمة سهلة للمراجعة</p></div>
+              <span className="grid h-10 w-10 place-items-center rounded-xl bg-[#EAF0F5] text-[#16324F] dark:bg-white/5 dark:text-slate-200"><Package size={19}/></span>
+            </div>
             {report.productQuantities.length === 0 ? (
-              <p className="mt-4 rounded-xl border border-dashed p-5 text-center text-slate-500">لا توجد مبيعات في هذه الفترة</p>
+              <p className="m-4 rounded-2xl border border-dashed border-slate-300 p-8 text-center text-sm text-slate-500 dark:border-slate-600">لا توجد مبيعات في هذه الفترة</p>
             ) : (
-              <div className="mt-4 overflow-x-auto">
+              <div className="overflow-x-auto">
                 <table className="min-w-full text-right text-sm">
-                  <thead><tr className="border-b"><th className="p-2">المنتج</th><th className="p-2">الكمية الصافية</th></tr></thead>
+                  <thead><tr className="bg-slate-50 text-xs text-slate-500 dark:bg-white/5 dark:text-slate-300"><th className="px-5 py-3 font-semibold">المنتج</th><th className="px-5 py-3 font-semibold">الكمية الصافية</th></tr></thead>
                   <tbody>
                     {report.productQuantities.map((item) => (
-                      <tr key={item.productId} className="border-b"><td className="p-2">{item.name}</td><td className="p-2">{item.quantity}</td></tr>
+                      <tr key={item.productId} className="border-t border-slate-100 dark:border-slate-700"><td className="px-5 py-3.5 font-medium text-slate-700 dark:text-slate-200">{item.name}</td><td className="px-5 py-3.5 font-bold tabular-nums text-[#16324F] dark:text-slate-100">{item.quantity}</td></tr>
                     ))}
                   </tbody>
                 </table>
               </div>
             )}
-          </section>
-
-          <section className="mt-4 grid gap-3 sm:grid-cols-3">
-            <article className="rounded-2xl border p-4"><p className="text-sm text-slate-500">مبيعات قبل المرتجعات</p><p className="mt-2 font-bold">{formatMoney(report.grossSales)}</p></article>
-            <article className="rounded-2xl border p-4"><p className="text-sm text-slate-500">المرتجعات</p><p className="mt-2 font-bold">{formatMoney(report.returnedSales)}</p></article>
-            <article className="rounded-2xl border p-4"><p className="text-sm text-slate-500">الخارج من الصندوق</p><p className="mt-2 font-bold">{formatMoney(report.cashOut)}</p></article>
           </section>
         </>
       ) : null}
