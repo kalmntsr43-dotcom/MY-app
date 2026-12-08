@@ -194,7 +194,7 @@ export function DebtScreen({ store }: Props) {
   }
 
   return (
-    <main className="mx-auto w-full max-w-5xl px-3 py-5 md:px-8">
+    <main className="mx-auto w-full max-w-6xl px-3 py-5 sm:px-5 md:px-8">
       <header>
         <p className="text-xs font-extrabold text-[#e8590c]">متابعة المستحقات والتحصيل</p>
         <h1 className="mt-1 text-2xl font-black tracking-tight text-[#0f2a47] dark:text-slate-100">العملاء والديون</h1>
@@ -209,7 +209,7 @@ export function DebtScreen({ store }: Props) {
       )}
       <section className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {customers.map((customer) => (
-          <article key={customer.id} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition hover:border-orange-200 dark:border-slate-700 dark:bg-[#0b2035]">
+          <article key={customer.id} className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_3px_14px_rgba(15,34,56,0.035)] transition hover:border-orange-200 dark:border-slate-700 dark:bg-[#0b2035]">
             <h2 className="break-words font-extrabold text-slate-900 dark:text-slate-100">{customer.name}</h2>
             <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{customer.phone || 'بدون هاتف'}</p>
             <p className="mt-3 text-lg font-black tabular-nums text-[#0f2a47] dark:text-slate-100">الرصيد: {formatMoney(customer.balance)}</p>
@@ -218,7 +218,7 @@ export function DebtScreen({ store }: Props) {
         ))}
       </section>
 
-      <section className="mt-5 rounded-3xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5 dark:border-slate-700 dark:bg-[#0b2035]">
+      <section className="mt-5 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_4px_18px_rgba(15,34,56,0.035)] sm:p-5 dark:border-slate-700 dark:bg-[#0b2035]">
         <h2 className="font-extrabold text-slate-900 dark:text-slate-100">إضافة عميل</h2>
         <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">أدخل بيانات العميل عند البيع الآجل أو متابعة رصيده.</p>
         <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
