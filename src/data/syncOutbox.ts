@@ -85,6 +85,7 @@ export async function claimSyncEvents(
   limit = 20,
   leaseMs = 30_000,
   now = new Date(),
+  eventTypes?: SyncEventType[],
 ): Promise<SyncOutboxRecord[]> {
   assertText(storeId, 'المحل', 128)
   if (!Number.isInteger(limit) || limit < 1 || limit > MAX_BATCH_SIZE) {
@@ -98,6 +99,7 @@ export async function claimSyncEvents(
   return db.transaction('rw', db.syncOutbox, async () => {
     const nowIso = now.toISOString()
     const candidates = (await db.syncOutbox.where('storeId').equals(storeId).toArray())
+      .filter((event) => !eventTypes || eventTypes.includes(event.eventType))
       .filter((event) => {
         if (event.status === 'pending') return event.nextAttemptAt <= nowIso
         return Boolean(event.leaseExpiresAt && event.leaseExpiresAt <= nowIso)
