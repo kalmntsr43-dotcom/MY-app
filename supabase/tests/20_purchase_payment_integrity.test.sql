@@ -1,6 +1,6 @@
 begin;
 
-select plan(17);
+select plan(18);
 
 insert into auth.users (
   id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -253,6 +253,18 @@ select is(
    where store_id='10000000-0000-4000-8000-000000000011'
      and idempotency_key='supplier-payment-001'),
   'payment replay returns the original payment'
+);
+
+select is(
+  (select id from public.payment_allocations
+   where payment_id=(
+     select id from public.payments
+     where store_id='10000000-0000-4000-8000-000000000011'
+       and idempotency_key='supplier-payment-001'
+   )
+   and allocation_order=1),
+  '50000000-0000-4000-8000-000000000011'::uuid,
+  'payment allocation preserves its stable client identity and order'
 );
 
 select is(
