@@ -1,6 +1,6 @@
 begin;
 
-select plan(12);
+select plan(14);
 
 insert into auth.users (
   id,aud,role,email,encrypted_password,email_confirmed_at,
@@ -112,6 +112,32 @@ select throws_ok(
   '42501',
   'account_access_denied',
   'expired account cannot create another store'
+);
+
+
+select throws_ok(
+  $ insert into public.stores(id,owner_user_id,name,activity)
+     values (
+       '10000000-0000-4000-8000-000000000159',
+       '00000000-0000-4000-8000-000000000151',
+       'محل ممنوع','mixed'
+     ) $,
+  '42501',
+  'new row violates row-level security policy for table "stores"',
+  'expired account cannot bypass the store-creation RPC with a direct insert'
+);
+
+select is(
+  (
+    with changed as (
+      update public.stores set name='اسم معدل'
+      where id='10000000-0000-4000-8000-000000000151'
+      returning id
+    )
+    select count(*)::integer from changed
+  ),
+  0,
+  'expired account cannot update its store directly'
 );
 
 select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000152',true);
