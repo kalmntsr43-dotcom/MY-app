@@ -30,7 +30,7 @@ describe('durable sync outbox queue', () => {
 
     expect(replay.id).toBe(first.id)
     expect(await db.syncOutbox.count()).toBe(1)
-    expect(await getSyncQueueSummary('store-a')).toEqual({ pending: 1, processing: 0, total: 1 })
+    expect(await getSyncQueueSummary('store-a')).toEqual({ pending: 1, processing: 0, conflict: 0, total: 1 })
   })
 
   it('rejects reusing an event key with a different payload or type', async () => {
@@ -64,7 +64,7 @@ describe('durable sync outbox queue', () => {
     expect(claimed[0].storeId).toBe('store-a')
     expect(claimed[0].status).toBe('processing')
     expect(claimed[0].leaseExpiresAt).toBe('2026-12-08T12:00:30.000Z')
-    expect(await getSyncQueueSummary('store-b')).toEqual({ pending: 1, processing: 0, total: 1 })
+    expect(await getSyncQueueSummary('store-b')).toEqual({ pending: 1, processing: 0, conflict: 0, total: 1 })
   })
 
   it('recovers a processing event after its lease expires', async () => {
@@ -109,7 +109,14 @@ describe('durable sync outbox queue', () => {
       code: '40001',
     }, NOW)
 
-    expect(released?.lastError).toBe('catalog_conflict_product_changed_on_another_device')
+    expect(released).toMatchObject({
+      status: 'conflict',
+      lastError: 'catalog_conflict_product_changed_on_another_device',
+    })
+    expect(await claimSyncEvents('store-a', 1, 30_000, NOW)).toHaveLength(0)
+    expect(await getSyncQueueSummary('store-a')).toEqual({
+      pending: 0, processing: 0, conflict: 1, total: 1,
+    })
   })
 
   it('acknowledges only claimed events after successful remote confirmation', async () => {
@@ -121,7 +128,7 @@ describe('durable sync outbox queue', () => {
     const [claimed] = await claimSyncEvents('store-a', 1, 30_000, NOW)
     expect(await acknowledgeSyncEvent(event.id, claimed.leaseToken!)).toBe(true)
     expect(await acknowledgeSyncEvent(event.id, claimed.leaseToken!)).toBe(false)
-    expect(await getSyncQueueSummary('store-a')).toEqual({ pending: 0, processing: 0, total: 0 })
+    expect(await getSyncQueueSummary('store-a')).toEqual({ pending: 0, processing: 0, conflict: 0, total: 0 })
   })
 
   it('rejects malformed and oversized event payloads', async () => {
