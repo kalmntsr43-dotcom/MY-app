@@ -90,13 +90,30 @@ The database behavior suite was expanded after the original 29-assertion run:
 
 On commit `e826f50c23f5384770b80b1ab3af48d9399d7270`, CI passed all four database test files with **93 assertions**. The migration reset, application tests, and production build also passed.
 
+## Further expansion — 2026-12-08
+
+### `supabase/tests/50_inventory_cash_integrity.test.sql` — 30 assertions
+
+- Opening cash balance is recorded separately and creates one cash movement.
+- Opening cash replay is idempotent and changed-payload reuse is rejected.
+- Opening cash cannot overwrite an account after cash activity.
+- Inventory damage reduces quantity and stock value at known average cost.
+- Damage replay does not duplicate records.
+- Negative-stock prevention rejects damage beyond available quantity.
+- Stock count reconciles lower, zero, and newly discovered positive quantities.
+- Stock count values adjustments using proportional stock cost or last-known unit cost.
+- Stock count replay is idempotent; negative actual quantities are rejected.
+- Inventory adjustments create stock movement and audit records without changing cash.
+
+On commit `0a3e2a1a0dc7403abf42e00b3df99e4418b39a55`, CI passed **five database test files with 123 assertions**. All migrations applied from an empty local database, application tests passed, and the production build passed.
+
 ## Coverage limits — not yet proven
 
 These tests are a first behavioral gate, not a complete database certification. Still required:
 
 - More exhaustive return settlement permutations, partial-payment-before-return cases, concurrent return requests, and fractional allocation rounding remain to be tested.
 - Cancellation after returns, after partial debt payments, and with insufficient cash/stock remains to be tested; basic cancellation and replay behavior are covered.
-- Damage and stock-count adjustment RPCs, including rollback.
+- Damage and stock-count base RPC behavior is covered; sync wrapper mapping conflicts, rollback, and concurrent requests remain untested.
 - Catalog sync wrappers and entity mapping conflict cases.
 - Trial/activation-code authorization and expiry rules.
 - RLS role matrix for owner, manager, cashier, suspended member, anonymous user, and cross-tenant access across every sensitive table.
