@@ -185,7 +185,7 @@ returns jsonb
 language plpgsql
 security definer
 set search_path = pg_catalog, public
-as $
+as $snapshot$
 declare
   v_user_id uuid := auth.uid();
   v_snapshot_id uuid;
@@ -299,7 +299,7 @@ begin
     'expires_at',v_expires_at
   );
 end;
-$;
+$snapshot$;
 
 alter function public.begin_store_snapshot(uuid,text) owner to postgres;
 revoke all on function public.begin_store_snapshot(uuid,text) from public,anon;
@@ -314,7 +314,7 @@ returns jsonb
 language plpgsql
 security definer
 set search_path = pg_catalog, public
-as $
+as $snapshot$
 declare
   v_user_id uuid := auth.uid();
   v_session public.store_sync_snapshots%rowtype;
@@ -372,7 +372,7 @@ begin
     'expires_at',v_session.expires_at
   );
 end;
-$;
+$snapshot$;
 
 alter function public.read_store_snapshot(uuid,bigint,integer) owner to postgres;
 revoke all on function public.read_store_snapshot(uuid,bigint,integer) from public,anon;
