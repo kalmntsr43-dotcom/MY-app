@@ -227,13 +227,13 @@ export function PurchasesScreen({ store }: Props) {
     <main className="page-purchases mx-auto w-full max-w-6xl px-3 py-5 sm:px-5 md:px-8">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <p className="text-xs font-bold text-emerald-700">المخزون يبدأ من فاتورة شراء صحيحة</p>
-          <h1 className="mt-1 text-2xl font-black text-slate-900 dark:text-slate-100">المشتريات والموردون</h1>
-          <p className="mt-1 text-sm text-slate-500">سجّل الأصناف والتكلفة والمدفوع، وسيُحدّث التطبيق المخزون وحساب المورد والصندوق معاً.</p>
+          <p className="text-xs font-bold text-[#0B6B65]">التوريد وإدارة تكلفة البضاعة</p>
+          <h1 className="mt-1 text-3xl font-bold tracking-tight text-[#16324F] dark:text-slate-100">المشتريات والموردون</h1>
+          <p className="mt-2 max-w-xl text-sm leading-7 text-slate-500 dark:text-slate-400">أنشئ فاتورة واضحة، راجع تكاليف الأصناف، ثم طابق المدفوع والمتبقي للمورد.</p>
         </div>
-        <div className="rounded-2xl border border-emerald-200/80 bg-emerald-50/80 px-4 py-3 text-left">
-          <p className="text-xs text-emerald-800">إجمالي الفاتورة الحالية</p>
-          <p className="mt-1 text-xl font-black tabular-nums text-[#0f2a47]">{formatMoney(draftTotal)}</p>
+        <div className="rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-sm dark:border-slate-700 dark:bg-[#10243A]">
+          <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">إجمالي الفاتورة الحالية</p>
+          <p className="mt-1 text-xl font-bold tabular-nums text-[#16324F] dark:text-slate-100">{formatMoney(draftTotal)}</p>
         </div>
       </div>
 
@@ -244,9 +244,9 @@ export function PurchasesScreen({ store }: Props) {
           <NavLink to="/products" className="mt-3 inline-flex min-h-10 items-center rounded-xl bg-amber-900 px-4 text-sm font-bold text-white">إضافة المنتجات</NavLink>
         </div>
       )}
-      <section className="mt-5 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_4px_18px_rgba(15,34,56,0.035)] sm:p-5">
+      <section className="mt-5 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6 dark:border-slate-700 dark:bg-[#10243A]">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="font-extrabold text-slate-900">إضافة أصناف للفاتورة</h2>
+          <div><p className="text-xs font-bold text-[#0B6B65]">بنود الفاتورة</p><h2 className="mt-1 font-bold text-[#16324F] dark:text-slate-100">إضافة أصناف للفاتورة</h2></div>
           <span className="text-xs text-slate-500">يمكنك جمع أكثر من صنف في فاتورة واحدة</span>
         </div>
         <div className="mt-3">
@@ -254,7 +254,7 @@ export function PurchasesScreen({ store }: Props) {
         </div>
         <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,1.5fr)_minmax(120px,.7fr)_minmax(130px,.8fr)_minmax(140px,.9fr)_auto]">
           <label className="block min-w-0 text-xs font-bold text-slate-600">الصنف
-          <select className="mt-1 min-h-12 w-full min-w-0 rounded-xl border border-slate-200 bg-white px-3 text-sm" value={selectedId} onChange={(event) => {
+          <select className="mt-2 min-h-12 w-full min-w-0 rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm transition focus:border-[#0B6B65] focus:outline-none focus:ring-2 focus:ring-[#0B6B65]/10 dark:border-slate-600 dark:bg-[#0B1D30] dark:text-slate-100" value={selectedId} onChange={(event) => {
             const product = products.find((item) => item.id === event.target.value)
             setSelectedId(event.target.value)
             if (product) {
@@ -268,10 +268,10 @@ export function PurchasesScreen({ store }: Props) {
           </select>
           </label>
           <label className="block text-xs font-bold text-slate-600">الكمية
-          <input inputMode="numeric" className="mt-1 min-h-12 w-full min-w-0 rounded-xl border border-slate-200 px-3 text-sm" aria-label="الكمية" placeholder="أدخل الكمية" value={quantity} onChange={(event) => setQuantity(event.target.value)} />
+          <input inputMode="numeric" className="mt-2 min-h-12 w-full min-w-0 rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm transition focus:border-[#0B6B65] focus:outline-none focus:ring-2 focus:ring-[#0B6B65]/10 dark:border-slate-600 dark:bg-[#0B1D30] dark:text-slate-100" aria-label="الكمية" placeholder="أدخل الكمية" value={quantity} onChange={(event) => setQuantity(event.target.value)} />
           </label>
           <label className="block min-w-0 text-xs font-bold text-slate-600">وحدة الشراء
-          <select className="mt-1 min-h-12 w-full min-w-0 rounded-xl border border-slate-200 bg-white px-3 text-sm" aria-label="وحدة الشراء" value={unit} onChange={(event) => {
+          <select className="mt-2 min-h-12 w-full min-w-0 rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm transition focus:border-[#0B6B65] focus:outline-none focus:ring-2 focus:ring-[#0B6B65]/10 dark:border-slate-600 dark:bg-[#0B1D30] dark:text-slate-100" aria-label="وحدة الشراء" value={unit} onChange={(event) => {
             const nextUnit = event.target.value as SaleQuantityUnit
             setUnit(nextUnit)
             if (selectedProduct) setUnitCost(String(defaultUnitCost(selectedProduct, nextUnit)))
@@ -292,9 +292,9 @@ export function PurchasesScreen({ store }: Props) {
           </select>
           </label>
           <label className="block min-w-0 text-xs font-bold text-slate-600">تكلفة الوحدة · ر.ي
-          <input inputMode="numeric" className="mt-1 min-h-12 w-full min-w-0 rounded-xl border border-slate-200 px-3 text-sm" aria-label="تكلفة وحدة الشراء" placeholder="أدخل التكلفة" value={unitCost} onChange={(event) => setUnitCost(event.target.value)} />
+          <input inputMode="numeric" className="mt-2 min-h-12 w-full min-w-0 rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm transition focus:border-[#0B6B65] focus:outline-none focus:ring-2 focus:ring-[#0B6B65]/10 dark:border-slate-600 dark:bg-[#0B1D30] dark:text-slate-100" aria-label="تكلفة وحدة الشراء" placeholder="أدخل التكلفة" value={unitCost} onChange={(event) => setUnitCost(event.target.value)} />
           </label>
-          <button type="button" onClick={addSelectedProduct} className="min-h-12 rounded-xl bg-[#12334d] px-5 font-bold text-white">إضافة الصنف</button>
+          <button type="button" onClick={addSelectedProduct} className="min-h-12 rounded-xl bg-[#0B6B65] px-5 font-bold text-white shadow-sm transition hover:bg-[#075B56] active:scale-[.99]">إضافة الصنف</button>
         </div>
         {draftLines.length > 0 ? (
           <div className="mt-5 space-y-2">
@@ -304,7 +304,7 @@ export function PurchasesScreen({ store }: Props) {
               const cost = tryParseAmount(line.unitCost)
               const lineTotal = count !== null && cost !== null ? count * cost : Number.NaN
               return (
-                <article key={`${line.productId}-${line.unit}-${index}`} className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-3">
+                <article key={`${line.productId}-${line.unit}-${index}`} className="rounded-2xl border border-slate-200 bg-[#F5F7FA] p-4 dark:border-slate-700 dark:bg-[#0B1D30]">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="min-w-0">
                       <p className="truncate font-bold text-slate-900">{product?.name ?? 'صنف غير موجود'}</p>
@@ -360,8 +360,8 @@ export function PurchasesScreen({ store }: Props) {
       </section>
 
       <section className="mt-5 grid gap-4 lg:grid-cols-[1fr_1fr]">
-        <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_4px_18px_rgba(15,34,56,0.035)] sm:p-5">
-          <h2 className="font-extrabold text-slate-900">بيانات المورد</h2>
+        <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6 dark:border-slate-700 dark:bg-[#10243A]">
+          <p className="text-xs font-bold text-[#0B6B65]">جهة التوريد</p><h2 className="mt-1 font-bold text-[#16324F] dark:text-slate-100">بيانات المورد</h2>
           <select className="mt-3 min-h-12 w-full rounded-xl border border-slate-200 bg-white px-3" value={supplierId} onChange={(event) => setSupplierId(event.target.value)}>
             <option value="">مورد غير مسجل / شراء نقدي</option>
             {suppliers.map((supplier) => <option key={supplier.id} value={supplier.id}>{supplier.name} · رصيده {formatMoney(supplier.balance)}</option>)}
@@ -377,9 +377,9 @@ export function PurchasesScreen({ store }: Props) {
         </div>
 
         <div className="rounded-3xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
-          <h2 className="font-extrabold text-slate-900">تسوية فاتورة الشراء</h2>
+          <p className="text-xs font-bold text-[#0B6B65]">مراجعة المبلغ</p><h2 className="mt-1 font-bold text-[#16324F] dark:text-slate-100">تسوية فاتورة الشراء</h2>
           <label className="mt-3 block text-sm text-slate-600">المدفوع نقداً
-            <input inputMode="numeric" className="mt-1 min-h-12 w-full rounded-xl border border-slate-200 px-3 text-base" placeholder="اتركه فارغاً إذا دفعت كامل الفاتورة" value={cashPaid} onChange={(event) => setCashPaid(event.target.value)} />
+            <input inputMode="numeric" className="mt-2 min-h-12 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-base transition focus:border-[#0B6B65] focus:outline-none focus:ring-2 focus:ring-[#0B6B65]/10 dark:border-slate-600 dark:bg-[#0B1D30] dark:text-slate-100" placeholder="اتركه فارغاً إذا دفعت كامل الفاتورة" value={cashPaid} onChange={(event) => setCashPaid(event.target.value)} />
           </label>
           <div className="mt-3 grid grid-cols-2 gap-2">
             <div className="rounded-xl bg-slate-50 p-3">
@@ -392,7 +392,7 @@ export function PurchasesScreen({ store }: Props) {
             </div>
           </div>
           {impliedCredit > 0 && !supplierId && <p className="mt-2 text-xs font-bold text-red-700">اختر المورد لتسجيل الدين عليه.</p>}
-          <button type="button" disabled={saving || draftLines.length === 0} onClick={() => void savePurchase()} className="mt-4 min-h-12 w-full rounded-xl bg-[#0f2a47] px-5 font-extrabold text-white disabled:cursor-not-allowed disabled:opacity-40">{saving ? 'جارٍ حفظ الفاتورة...' : 'حفظ فاتورة الشراء وتحديث المخزون'}</button>
+          <button type="button" disabled={saving || draftLines.length === 0} onClick={() => void savePurchase()} className="mt-4 min-h-12 w-full rounded-xl bg-[#0B6B65] px-5 font-bold text-white shadow-sm transition hover:bg-[#075B56] disabled:cursor-not-allowed disabled:opacity-40">{saving ? 'جارٍ حفظ الفاتورة...' : 'حفظ فاتورة الشراء وتحديث المخزون'}</button>
         </div>
       </section>
 
@@ -406,7 +406,7 @@ export function PurchasesScreen({ store }: Props) {
 
       <section className="mt-7">
         <div className="mb-3 flex items-center justify-between gap-3">
-          <h2 className="font-extrabold text-slate-900">سجل فواتير الشراء</h2>
+          <h2 className="font-bold text-[#16324F] dark:text-slate-100">سجل فواتير الشراء</h2>
           <span className="text-xs text-slate-500">{purchases.length} فاتورة</span>
         </div>
         {purchases.length === 0 ? (
@@ -417,7 +417,7 @@ export function PurchasesScreen({ store }: Props) {
         ) : (
           <div className="space-y-2">
             {purchases.slice(0, 20).map((purchase) => (
-              <article key={purchase.id} className="rounded-2xl border border-slate-200 bg-white p-4">
+              <article key={purchase.id} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-[#10243A]">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <p className="font-bold text-slate-900">{supplierNames.get(purchase.supplierId ?? '') ?? 'مورد غير مسجل'}</p>
