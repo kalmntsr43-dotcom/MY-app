@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { db } from '../../data/db'
 import { createSale } from '../../domain/operations'
 import { formatMoney, parseIntegerAmount } from '../../domain/money'
-import type { Customer, Product, Sale, SaleQuantityUnit, Store, SuspendedCart } from '../../domain/types'
+import type { Customer, Product, ProductVariant, Sale, SaleQuantityUnit, Store, SuspendedCart } from '../../domain/types'
 import { cartSubtotal, type CartLine } from './cart'
 import { BarcodeScanner } from '../barcode/BarcodeScanner'
 import { findProductBarcodeMatch } from './barcodeLookup'
@@ -40,6 +40,8 @@ function saleUnitLabel(unit: SaleQuantityUnit): string {
 export function QuickSaleScreen({ store }: Props) {
   const navigate = useNavigate()
   const [products, setProducts] = useState<Product[]>([])
+  const [productVariants, setProductVariants] = useState<ProductVariant[]>([])
+  const [variantPickerProduct, setVariantPickerProduct] = useState<Product | null>(null)
   const [productsLoading, setProductsLoading] = useState(true)
   const [productsLoadError, setProductsLoadError] = useState('')
   const [visibleProductCount, setVisibleProductCount] = useState(24)
@@ -72,11 +74,13 @@ export function QuickSaleScreen({ store }: Props) {
       db.products.where('storeId').equals(store.id).filter((product) => !product.archived).toArray(),
       db.customers.where('storeId').equals(store.id).toArray(),
       db.suspendedCarts.where('storeId').equals(store.id).reverse().sortBy('suspendedAt'),
-    ]).then(([nextProducts, nextCustomers, nextCarts]) => {
+      db.productVariants.where('storeId').equals(store.id).filter((variant) => !variant.archived).toArray(),
+    ]).then(([nextProducts, nextCustomers, nextCarts, nextVariants]) => {
       if (!active) return
       setProducts(nextProducts)
       setCustomers(nextCustomers)
       setCarts(nextCarts)
+      setProductVariants(nextVariants)
     }).catch((caught: unknown) => {
       if (active) setProductsLoadError(caught instanceof Error ? caught.message : 'تعذر تحميل بيانات البيع')
     }).finally(() => {
@@ -108,28 +112,41 @@ export function QuickSaleScreen({ store }: Props) {
     })
   }
 
-  const addProduct = useCallback((product: Product, unit: SaleQuantityUnit = product.unit === 'gram' ? 'kilogram' : 'piece') => {
-    const unitPrice = unit === 'carton'
-      ? product.retailPrice * product.unitsPerCarton
-      : product.retailPrice
+  const addVariant = useCallback((product: Product, variant: ProductVariant, unit: SaleQuantityUnit = product.unit === 'gram' ? 'kilogram' : 'piece') => {
+    const unitPrice = unit === 'carton' ? variant.retailPrice * product.unitsPerCarton : variant.retailPrice
+    const variantLabel = [variant.size, variant.color, variant.model].filter(Boolean).join(' / ')
     setLines((current) => {
-      const existing = current.find((line) => line.product.id === product.id && line.unit === unit)
-      if (existing) {
-        return current.map((line) =>
-          line.product.id === product.id && line.unit === unit
-            ? { ...line, quantity: line.quantity + 1 }
-            : line,
-        )
-      }
+      const existing = current.find((line) => line.product.id === product.id && line.variantId === variant.id && line.unit === unit)
+      if (existing) return current.map((line) => line.product.id === product.id && line.variantId === variant.id && line.unit === unit ? { ...line, quantity: line.quantity + 1 } : line)
+      return [...current, { product, variantId: variant.id, variantLabel, quantity: 1, unit, unitPrice }]
+    })
+    setVariantPickerProduct(null)
+  }, [])
+
+  const addProduct = useCallback((product: Product, unit: SaleQuantityUnit = product.unit === 'gram' ? 'kilogram' : 'piece') => {
+    const variants = productVariants.filter((variant) => variant.productId === product.id && !variant.archived)
+    if (variants.length > 0) {
+      setVariantPickerProduct(product)
+      return
+    }
+    const unitPrice = unit === 'carton' ? product.retailPrice * product.unitsPerCarton : product.retailPrice
+    setLines((current) => {
+      const existing = current.find((line) => line.product.id === product.id && !line.variantId && line.unit === unit)
+      if (existing) return current.map((line) => line.product.id === product.id && !line.variantId && line.unit === unit ? { ...line, quantity: line.quantity + 1 } : line)
       return [...current, { product, quantity: 1, unit, unitPrice }]
     })
-  }, [])
+  }, [productVariants])
 
   function updateLine(index: number, patch: Partial<CartLine>) {
     setLines((current) => current.map((line, lineIndex) => lineIndex === index ? { ...line, ...patch } : line))
   }
 
   const handleBarcode = useCallback((value: string) => {
+    const variant = productVariants.find((item) => item.barcode?.trim() === value.trim())
+    if (variant) {
+      const product = products.find((item) => item.id === variant.productId)
+      if (product) { addVariant(product, variant); setError(''); return }
+    }
     const match = findProductBarcodeMatch(products, value)
     if (!match) {
       setError(`الباركود غير معروف: ${value}`)
@@ -137,7 +154,7 @@ export function QuickSaleScreen({ store }: Props) {
     }
     addProduct(match.product, match.unit)
     setError('')
-  }, [products, addProduct])
+  }, [products, productVariants, addProduct, addVariant])
 
   async function suspendCart() {
     if (lines.length === 0) return
@@ -198,6 +215,7 @@ export function QuickSaleScreen({ store }: Props) {
         customerId: customerId || undefined,
         lines: lines.map((line) => ({
           productId: line.product.id,
+          variantId: line.variantId,
           quantity: line.quantity,
           unit: line.unit,
           unitPrice: line.unitPrice,
@@ -330,6 +348,21 @@ export function QuickSaleScreen({ store }: Props) {
   }
 
   return (
+    {variantPickerProduct && (
+      <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4" role="dialog" aria-modal="true" aria-label="اختيار مقاس أو لون المنتج">
+        <section className="w-full max-w-lg rounded-2xl bg-white p-5 shadow-2xl dark:bg-[#0b2035]">
+          <div className="flex items-center justify-between gap-3"><div><p className="text-xs font-bold text-teal-700">اختر الخيار المطلوب</p><h2 className="text-lg font-black text-[#0f2a47] dark:text-white">{variantPickerProduct.name}</h2></div><button type="button" className="min-h-10 rounded-lg border px-3 text-sm" onClick={() => setVariantPickerProduct(null)}>إغلاق</button></div>
+          <div className="mt-4 grid grid-cols-2 gap-2">
+            {productVariants.filter((variant) => variant.productId === variantPickerProduct.id && !variant.archived).map((variant) => (
+              <button key={variant.id} type="button" onClick={() => addVariant(variantPickerProduct, variant)} className="min-h-16 rounded-xl border border-slate-200 p-3 text-right transition hover:border-[#e8590c] dark:border-slate-700">
+                <span className="block font-bold">{[variant.size, variant.color, variant.model].filter(Boolean).join(' / ') || 'خيار المنتج'}</span>
+                <span className="mt-1 block text-xs text-slate-500">المتاح: {variant.quantity} · {formatMoney(variant.retailPrice)}</span>
+              </button>
+            ))}
+          </div>
+        </section>
+      </div>
+    )}
     <main className="quick-sale-page mx-auto w-full max-w-[1500px] px-3 py-5 sm:px-5 md:px-7 lg:px-8">
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
@@ -404,9 +437,9 @@ export function QuickSaleScreen({ store }: Props) {
           ) : (
             <div className="mt-3 space-y-3">
               {lines.map((line, index) => (
-                <div key={`${line.product.id}:${line.unit}`} className="rounded-xl border border-slate-200/80 bg-slate-50/40 p-3 dark:border-slate-700 dark:bg-white/[0.02]">
+                <div key={`${line.product.id}:${line.variantId ?? 'base'}:${line.unit}`} className="rounded-xl border border-slate-200/80 bg-slate-50/40 p-3 dark:border-slate-700 dark:bg-white/[0.02]">
                   <div className="flex items-start justify-between gap-2">
-                    <span className="min-w-0 break-words text-sm font-extrabold text-slate-900 dark:text-slate-100">{line.product.name}</span>
+                    <span className="min-w-0 break-words text-sm font-extrabold text-slate-900 dark:text-slate-100">{line.product.name}{line.variantLabel ? <span className="mt-1 block text-xs font-bold text-teal-700">{line.variantLabel}</span> : null}</span>
                     <button type="button" className="shrink-0 rounded-lg px-2 py-1 text-xs font-bold text-red-600 hover:bg-red-50 dark:hover:bg-red-300/10" onClick={() => setLines((current) => current.filter((_, lineIndex) => lineIndex !== index))}>حذف</button>
                   </div>
                   <div className="mt-3 grid grid-cols-3 gap-2">
