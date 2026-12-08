@@ -130,7 +130,12 @@ function csvRows(text: string): string[][] {
   for (let i = 0; i < text.length; i += 1) {
     const char = text[i]
     if (char === '"') {
-      quoted = !quoted
+      if (quoted && text[i + 1] === '"') {
+        value += '"'
+        i += 1
+      } else {
+        quoted = !quoted
+      }
     } else if (char === ',' && !quoted) {
       row.push(value.trim())
       value = ''
@@ -192,7 +197,7 @@ export function previewProductCsv(text: string): CsvPreviewRow[] {
       retailPrice = normalizeCsvInteger(retailValue || '0')
       wholesalePrice = normalizeCsvInteger(wholesaleValue || '0')
       if (!name) error = 'اسم المنتج مطلوب'
-      else if (quantity < 0 || cost < 0 || retailPrice < 0 || wholesalePrice < 0) error = 'الأرقام يجب أن تكون موجبة'
+      else if (quantity < 0 || cost < 0 || retailPrice < 0 || wholesalePrice < 0) error = 'الأرقام يجب أن تكون أعداداً صحيحة غير سالبة'
     } catch {
       error = 'تنسيق رقم غير صحيح'
     }
@@ -212,6 +217,7 @@ export function previewProductCsv(text: string): CsvPreviewRow[] {
 
 export async function importProductCsv(storeId: EntityId, text: string): Promise<number> {
   const preview = previewProductCsv(text)
+  if (preview.length === 0) throw new Error('ملف CSV لا يحتوي على منتجات')
   if (preview.some((row) => row.error)) throw new Error('يوجد أخطاء في ملف CSV؛ لم يتم حفظ أي صف')
   return db.transaction('rw', [db.products, db.stockMovements], async () => {
     for (const row of preview) {
