@@ -116,9 +116,15 @@ function requiredSignedInteger(value: unknown, label: string): number {
   return value
 }
 
-function mapSaleLines(value: unknown): Array<Record<string, unknown>> {
+async function requireRemoteId(storeId: string, entityType: SyncEntityType, localId: string, label: string): Promise<string> {
+  const mapping = await getSyncEntityMapping(storeId, entityType, localId)
+  if (!mapping) throw new Error(`لم يتم ربط ${label} قبل المزامنة.`)
+  return mapping.remoteId
+}
+
+async function mapSaleLines(value: unknown, storeId: string): Promise<Array<Record<string, unknown>>> {
   if (!Array.isArray(value) || value.length === 0) throw new Error('فاتورة البيع لا تحتوي على أسطر.')
-  return value.map((raw) => {
+  return Promise.all(value.map(async (raw) => {
     const line = asRecord(raw, 'سطر البيع')
     const enteredUnit = requiredString(line.enteredUnit, 'وحدة البيع')
     const conversion = line.conversionFactorSnapshot
@@ -128,7 +134,7 @@ function mapSaleLines(value: unknown): Array<Record<string, unknown>> {
     }
     return {
       line_id: requiredString(line.lineId, 'معرّف سطر البيع'),
-      product_id: requiredString(line.productId, 'معرّف منتج البيع'),
+      product_id: await requireRemoteId(storeId, 'product', requiredString(line.productId, 'معرّف منتج البيع'), 'المنتج'),
       quantity: requiredInteger(line.quantity, 'كمية البيع'),
       entered_quantity: requiredInteger(line.enteredQuantity, 'الكمية المدخلة للبيع'),
       entered_unit: enteredUnit,
@@ -136,12 +142,12 @@ function mapSaleLines(value: unknown): Array<Record<string, unknown>> {
       unit_price: requiredInteger(line.unitPrice, 'سعر وحدة البيع'),
       line_total: requiredInteger(line.lineTotal, 'إجمالي سطر البيع'),
     }
-  })
+  }))
 }
 
-function mapPurchaseLines(value: unknown): Array<Record<string, unknown>> {
+async function mapPurchaseLines(value: unknown, storeId: string): Promise<Array<Record<string, unknown>>> {
   if (!Array.isArray(value) || value.length === 0) throw new Error('فاتورة الشراء لا تحتوي على أسطر.')
-  return value.map((raw) => {
+  return Promise.all(value.map(async (raw) => {
     const line = asRecord(raw, 'سطر الشراء')
     const enteredUnit = requiredString(line.enteredUnit, 'وحدة الشراء')
     const conversion = line.conversionFactorSnapshot
@@ -151,7 +157,7 @@ function mapPurchaseLines(value: unknown): Array<Record<string, unknown>> {
     }
     return {
       line_id: requiredString(line.lineId, 'معرّف سطر الشراء'),
-      product_id: requiredString(line.productId, 'معرّف منتج الشراء'),
+      product_id: await requireRemoteId(storeId, 'product', requiredString(line.productId, 'معرّف منتج الشراء'), 'المنتج'),
       quantity: requiredInteger(line.quantity, 'كمية الشراء'),
       entered_quantity: requiredInteger(line.enteredQuantity, 'الكمية المدخلة للشراء'),
       entered_unit: enteredUnit,
@@ -159,7 +165,7 @@ function mapPurchaseLines(value: unknown): Array<Record<string, unknown>> {
       unit_cost: requiredInteger(line.unitCost, 'تكلفة وحدة الشراء'),
       line_total: requiredInteger(line.lineTotal, 'إجمالي سطر الشراء'),
     }
-  })
+  }))
 }
 
 function localDebtId(payload: JsonRecord, creditPaid: number, label: string): string | null {
@@ -329,14 +335,14 @@ async function applyEvent(event: SyncOutboxRecord): Promise<void> {
     if (!Array.isArray(saleReturn.lines) || saleReturn.lines.length === 0) {
       throw new Error('مرتجع البيع لا يحتوي على أسطر.')
     }
-    const lines = saleReturn.lines.map((raw) => {
+    const lines = await Promise.all(saleReturn.lines.map(async (raw) => {
       const line = asRecord(raw, 'سطر مرتجع البيع')
       requiredString(line.productId, 'معرّف منتج المرتجع')
       return {
-        sale_line_id: requiredString(line.saleLineId, 'مرجع سطر البيع الأصلي'),
+        sale_line_id: await requireRemoteId(event.storeId, 'saleLine', requiredString(line.saleLineId, 'مرجع سطر البيع الأصلي'), 'سطر فاتورة البيع الأصلي'),
         quantity: requiredInteger(line.quantity, 'كمية مرتجع البيع'),
       }
-    })
+    }))
     let localDebt: string | null = null
     if (refundMode === 'credit') {
       const debts = payload.debts
@@ -378,14 +384,14 @@ async function applyEvent(event: SyncOutboxRecord): Promise<void> {
     if (!Array.isArray(purchaseReturn.lines) || purchaseReturn.lines.length === 0) {
       throw new Error('مرتجع الشراء لا يحتوي على أسطر.')
     }
-    const lines = purchaseReturn.lines.map((raw) => {
+    const lines = await Promise.all(purchaseReturn.lines.map(async (raw) => {
       const line = asRecord(raw, 'سطر مرتجع الشراء')
       requiredString(line.productId, 'معرّف منتج المرتجع')
       return {
-        purchase_line_id: requiredString(line.purchaseLineId, 'مرجع سطر الشراء الأصلي'),
+        purchase_line_id: await requireRemoteId(event.storeId, 'purchaseLine', requiredString(line.purchaseLineId, 'مرجع سطر الشراء الأصلي'), 'سطر فاتورة الشراء الأصلي'),
         quantity: requiredInteger(line.quantity, 'كمية مرتجع الشراء'),
       }
-    })
+    }))
     const debts = payload.debts
     if (!Array.isArray(debts) || debts.length > 1) throw new Error('قائمة ديون فاتورة الشراء غير صالحة.')
     if (debts.length === 1) {
@@ -528,9 +534,12 @@ async function applyEvent(event: SyncOutboxRecord): Promise<void> {
     if (sale.storeId !== event.storeId || sale.idempotencyKey !== event.idempotencyKey) {
       throw new Error('بيانات فاتورة البيع لا تطابق حدث المزامنة.')
     }
-    const lines = mapSaleLines(sale.lines)
+    const lines = await mapSaleLines(sale.lines, event.storeId)
     const creditPaid = requiredInteger(sale.creditPaid, 'الدفع الآجل')
     const localDebt = validateDocumentDebt(payload, event.storeId, creditPaid, 'customer', sale.customerId, localId, 'البيع')
+    const remoteCustomerId = sale.customerId
+      ? await requireRemoteId(event.storeId, 'customer', requiredString(sale.customerId, 'معرّف العميل'), 'العميل')
+      : null
     entityType = 'sale'
     functionName = 'apply_sale_sync_event'
     args = {
@@ -545,7 +554,7 @@ async function applyEvent(event: SyncOutboxRecord): Promise<void> {
       p_credit_paid: creditPaid,
       p_event_key: event.idempotencyKey,
       p_lines: lines,
-      p_customer_id: sale.customerId ?? null,
+      p_customer_id: remoteCustomerId,
     }
   } else if (event.eventType === 'purchase.created') {
     const purchase = asRecord(payload.purchase, 'فاتورة الشراء')
@@ -553,9 +562,12 @@ async function applyEvent(event: SyncOutboxRecord): Promise<void> {
     if (purchase.storeId !== event.storeId || purchase.idempotencyKey !== event.idempotencyKey) {
       throw new Error('بيانات فاتورة الشراء لا تطابق حدث المزامنة.')
     }
-    const lines = mapPurchaseLines(purchase.lines)
+    const lines = await mapPurchaseLines(purchase.lines, event.storeId)
     const creditPaid = requiredInteger(purchase.creditPaid, 'الدفع الآجل للشراء')
     const localDebt = validateDocumentDebt(payload, event.storeId, creditPaid, 'supplier', purchase.supplierId, localId, 'الشراء')
+    const remoteSupplierId = purchase.supplierId
+      ? await requireRemoteId(event.storeId, 'supplier', requiredString(purchase.supplierId, 'معرّف المورد'), 'المورد')
+      : null
     entityType = 'purchase'
     functionName = 'apply_purchase_sync_event'
     args = {
@@ -568,7 +580,7 @@ async function applyEvent(event: SyncOutboxRecord): Promise<void> {
       p_credit_paid: creditPaid,
       p_event_key: event.idempotencyKey,
       p_lines: lines,
-      p_supplier_id: purchase.supplierId ?? null,
+      p_supplier_id: remoteSupplierId,
     }
   } else if (
     event.eventType === 'product.created' ||
