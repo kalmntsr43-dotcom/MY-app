@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import {
   DEBT_REMINDER_DEFAULT_TEMPLATE,
   buildDebtReminderMessage,
@@ -8,9 +8,21 @@ import {
 } from './debtReminderTemplate'
 
 const originalStorage = globalThis.localStorage
+const values = new Map<string, string>()
+
+beforeEach(() => {
+  values.clear()
+  Object.defineProperty(globalThis, 'localStorage', {
+    configurable: true,
+    value: {
+      getItem: (key: string) => values.get(key) ?? null,
+      setItem: (key: string, value: string) => values.set(key, value),
+    },
+  })
+})
 
 afterEach(() => {
-  if (originalStorage) globalThis.localStorage = originalStorage
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: originalStorage })
 })
 
 describe('debt reminder templates', () => {
