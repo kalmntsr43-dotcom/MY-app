@@ -194,7 +194,7 @@ select is(
     where item->>'entity_type'='store'
   ),
   'cashier',
-  'snapshot stores the requesting member role, not the store owner's role'
+  'snapshot stores the requesting member role, not the store owner''s role'
 );
 
 select ok(
