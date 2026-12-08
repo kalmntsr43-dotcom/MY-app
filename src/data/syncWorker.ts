@@ -215,10 +215,19 @@ async function applyEvent(event: SyncOutboxRecord): Promise<void> {
     })
     let localDebt: string | null = null
     if (refundMode === 'credit') {
-      localDebt = validateDocumentDebt(
-        payload, event.storeId, requiredInteger(saleReturn.totalAmount, 'قيمة المرتجع'),
-        'customer', sale.customerId, saleId, 'مرتجع البيع',
-      )
+      const debts = payload.debts
+      if (!Array.isArray(debts) || debts.length !== 1) {
+        throw new Error('مرتجع البيع الآجل يحتاج دين العميل المرتبط بالفاتورة.')
+      }
+      const debt = asRecord(debts[0], 'دين العميل')
+      const remainingAmount = requiredInteger(debt.remainingAmount, 'الدين المتبقي')
+      if (debt.storeId !== event.storeId || debt.partyType !== 'customer' ||
+          debt.partyId !== sale.customerId || debt.referenceId !== saleId ||
+          requiredInteger(debt.originalAmount, 'أصل الدين') <= 0 ||
+          debt.settled !== (remainingAmount === 0)) {
+        throw new Error('دين العميل لا يطابق فاتورة البيع أو حالته.')
+      }
+      localDebt = requiredString(debt.id, 'معرّف دين العميل')
     }
     entityType = 'saleReturn'
     functionName = 'apply_sale_return_sync_event'
