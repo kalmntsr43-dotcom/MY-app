@@ -54,6 +54,7 @@ select is(
 create temporary table pull_test_state (
   first_page jsonb
 );
+insert into pull_test_state default values;
 grant select,insert,update on pull_test_state to authenticated;
 
 set local role authenticated;
