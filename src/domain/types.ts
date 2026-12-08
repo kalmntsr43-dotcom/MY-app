@@ -83,6 +83,7 @@ export type SaleQuantityUnit = 'piece' | 'carton' | 'gram' | 'kilogram' | 'half_
 
 export interface SaleLineInput {
   productId: EntityId
+  variantId?: EntityId
   quantity: number
   unit?: SaleQuantityUnit
   unitPrice: number
@@ -92,6 +93,8 @@ export interface SaleLine {
   /** Stable client UUID used to identify this exact invoice line across devices. */
   lineId?: EntityId
   productId: EntityId
+  variantId?: EntityId
+  variantLabelSnapshot?: string
   /** Canonical stock quantity: pieces for piece products, grams for weight products. */
   quantity: number
   enteredQuantity: number
@@ -118,6 +121,7 @@ export interface Sale extends BaseRecord {
 
 export interface PurchaseLineInput {
   productId: EntityId
+  variantId?: EntityId
   quantity: number
   unit?: SaleQuantityUnit
   unitCost: number
@@ -128,6 +132,8 @@ export interface PurchaseLine {
   /** Stable client UUID used to identify this exact invoice line across devices. */
   lineId?: EntityId
   productId: EntityId
+  variantId?: EntityId
+  variantLabelSnapshot?: string
   /** Canonical stock quantity: pieces for piece products, grams for weight products. */
   quantity: number
   enteredQuantity: number
@@ -224,6 +230,7 @@ export interface PurchaseReturn extends BaseRecord {
 export interface DamageRecord extends BaseRecord {
   dateKey: string
   productId: EntityId
+  variantId?: EntityId
   quantity: number
   cost: number
   note?: string
@@ -259,6 +266,7 @@ export interface SuspendedCart extends BaseRecord {
 export interface StockMovement extends BaseRecord {
   dateKey: string
   productId: EntityId
+  variantId?: EntityId
   type: 'opening' | 'purchase' | 'sale' | 'sale_return' | 'purchase_return' | 'damage' | 'count' | 'sale_cancel' | 'purchase_cancel'
   quantityChange: number
   /** Signed change in stock value: positive adds value, negative removes it. */
@@ -270,6 +278,7 @@ export interface StockMovement extends BaseRecord {
 export interface StockCount extends BaseRecord {
   dateKey: string
   productId: EntityId
+  variantId?: EntityId
   systemQuantity: number
   actualQuantity: number
   difference: number
