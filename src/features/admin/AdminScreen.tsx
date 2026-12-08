@@ -108,25 +108,25 @@ export function AdminScreen() {
 
   return (
     <main className="page-admin mx-auto w-full max-w-6xl px-3 py-5 sm:px-5 md:px-8">
-      <header className="flex flex-wrap items-end justify-between gap-3">
+      <header className="flex flex-col gap-4 rounded-[1.6rem] border border-slate-200/80 bg-white p-5 shadow-[0_12px_32px_rgba(16,36,58,0.045)] sm:flex-row sm:items-end sm:justify-between sm:p-6 dark:border-slate-700 dark:bg-[#0b2035]">
         <div>
-          <p className="text-xs font-extrabold text-[#e8590c]">إدارة الاشتراكات والصلاحيات</p>
-          <h1 className="mt-1 text-2xl font-black tracking-tight text-[#0f2a47] dark:text-slate-100">إدارة حسابات التطبيق</h1>
-          <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500 dark:text-slate-400">إدارة صلاحية الحسابات وإنشاء أكواد الاشتراك. جميع العمليات الحساسة تتحقق من صلاحية المسؤول داخل قاعدة البيانات.</p>
+          <p className="text-xs font-extrabold tracking-wide text-[#0B6B65] dark:text-teal-300">إدارة الاشتراكات والصلاحيات</p>
+          <h1 className="mt-1 text-2xl font-black tracking-tight text-[#16324F] dark:text-slate-100 sm:text-[1.75rem]">إدارة حسابات التطبيق</h1>
+          <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500 dark:text-slate-400">متابعة حالة الحسابات وإصدار أكواد الاشتراك من لوحة تحكم واضحة.</p>
         </div>
         <div className="rounded-2xl border border-slate-200 bg-white px-4 py-3 text-xs font-bold text-slate-600 shadow-sm dark:border-slate-700 dark:bg-[#0b2035] dark:text-slate-300">
           {accounts.length.toLocaleString('en-US')} حساب في القائمة
         </div>
       </header>
 
-      <section className="mt-5 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_4px_18px_rgba(15,34,56,0.035)] sm:p-5 dark:border-slate-700 dark:bg-[#0b2035]">
+      <section className="mt-5 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_10px_28px_rgba(16,36,58,0.04)] sm:p-6 dark:border-slate-700 dark:bg-[#0b2035]">
         <div className="mb-4">
-          <h2 className="font-extrabold text-slate-900 dark:text-slate-100">إنشاء كود تفعيل</h2>
+          <h2 className="font-extrabold text-[#16324F] dark:text-slate-100">إنشاء كود تفعيل</h2>
           <p className="mt-1 text-xs leading-5 text-slate-500 dark:text-slate-400">حدد مدة الاشتراك وعدد مرات استخدام الكود. يظهر الكود كاملاً مرة واحدة فقط.</p>
         </div>
         <div className="mt-4 grid gap-3 sm:grid-cols-[1fr_1fr_1fr_auto]">
           <label className="text-sm font-semibold text-slate-700">مدة الاشتراك بالأيام
-            <input type="number" min="1" max="3650" value={durationDays} onChange={(event) => setDurationDays(event.target.value)} className="mt-1 min-h-12 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none transition focus:border-[#e8590c] focus:ring-4 focus:ring-orange-500/10 dark:border-slate-600 dark:bg-[#102a40] dark:text-slate-100" />
+            <input type="number" min="1" max="3650" value={durationDays} onChange={(event) => setDurationDays(event.target.value)} className="mt-1 min-h-12 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none transition focus:border-teal-600 focus:ring-4 focus:ring-teal-500/10 dark:border-slate-600 dark:bg-[#102a40] dark:text-slate-100" />
           </label>
           <label className="text-sm font-semibold text-slate-700">عدد مرات الاستخدام
             <input type="number" min="1" max="1000" value={maxRedemptions} onChange={(event) => setMaxRedemptions(event.target.value)} className="mt-1 min-h-12 w-full rounded-xl border border-slate-300 px-3" />
@@ -134,7 +134,7 @@ export function AdminScreen() {
           <label className="text-sm font-semibold text-slate-700">انتهاء صلاحية الكود (اختياري)
             <input type="date" value={expiresOn} onChange={(event) => setExpiresOn(event.target.value)} className="mt-1 min-h-12 w-full rounded-xl border border-slate-300 px-3" />
           </label>
-          <button type="button" disabled={busy} onClick={() => void createCode()} className="min-h-12 self-end rounded-xl bg-[#e8590c] px-5 font-extrabold text-white shadow-sm transition hover:bg-[#cf4f0a] disabled:cursor-not-allowed disabled:opacity-50">{busy ? 'جارٍ التنفيذ...' : 'إنشاء كود'}</button>
+          <button type="button" disabled={busy} onClick={() => void createCode()} className="min-h-12 self-end rounded-xl bg-[#0B6B65] px-5 font-extrabold text-white shadow-sm transition duration-200 hover:-translate-y-0.5 hover:bg-[#095a55] disabled:cursor-not-allowed disabled:opacity-50">{busy ? 'جارٍ التنفيذ...' : 'إنشاء كود'}</button>
         </div>
         {generatedCode && (
           <div className="mt-4 rounded-2xl border border-emerald-200 bg-emerald-50 p-4 dark:border-emerald-300/20 dark:bg-emerald-300/[0.06]">
@@ -148,10 +148,10 @@ export function AdminScreen() {
         )}
       </section>
 
-      <section className="mt-5 rounded-3xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5 dark:border-slate-700 dark:bg-[#0b2035]">
+      <section className="mt-5 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_10px_28px_rgba(16,36,58,0.04)] sm:p-6 dark:border-slate-700 dark:bg-[#0b2035]">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="font-extrabold text-slate-900 dark:text-slate-100">حسابات المستخدمين</h2>
+            <h2 className="font-extrabold text-[#16324F] dark:text-slate-100">حسابات المستخدمين</h2>
             <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">حالة التجربة والاشتراك وإمكانية الدخول لكل حساب.</p>
           </div>
           <button type="button" onClick={() => void reload()} disabled={loading} className="min-h-10 rounded-xl border border-slate-300 bg-white px-4 text-sm font-bold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50 dark:border-slate-600 dark:bg-[#102a40] dark:text-slate-200">تحديث القائمة</button>
@@ -161,10 +161,10 @@ export function AdminScreen() {
         ) : (
           <div className="mt-4 space-y-3">
             {accounts.map((account) => (
-              <article key={account.user_id} className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 transition-colors hover:border-slate-300 dark:border-slate-700 dark:bg-white/[0.025] dark:hover:border-slate-600">
+              <article key={account.user_id} className="rounded-2xl border border-slate-200/80 bg-slate-50/60 p-4 transition duration-200 hover:border-teal-200 hover:bg-white dark:border-slate-700 dark:bg-white/[0.025] dark:hover:border-teal-800">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="min-w-0">
-                    <p className="break-all font-bold text-slate-900 dark:text-slate-100">{account.email || 'بدون بريد ظاهر'}</p>
+                    <p className="break-all font-bold text-[#16324F] dark:text-slate-100">{account.email || 'بدون بريد ظاهر'}</p>
                     <p className="mt-1 break-all font-mono text-xs text-slate-500 dark:text-slate-400">{account.user_id}</p>
                     <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">
                       {account.access_mode === 'trial' ? `تجربة مجانية · متبقي ${account.remaining_days} يوماً`
