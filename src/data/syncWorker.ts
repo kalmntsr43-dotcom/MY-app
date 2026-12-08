@@ -21,6 +21,8 @@ const SUPPORTED_EVENTS: SyncEventType[] = [
   'purchase_return.created',
   'sale.cancelled',
   'purchase.cancelled',
+  'inventory.damage_created',
+  'inventory.stock_count_created',
   'product.updated',
   'product.archived',
   'customer.created',
@@ -193,7 +195,69 @@ async function applyEvent(event: SyncOutboxRecord): Promise<void> {
   let entityType = expectedEntityType(event.eventType)
   let openingMovementId: string | undefined
 
-  if (event.eventType === 'sale.cancelled') {
+  if (event.eventType === 'inventory.damage_created') {
+    const damage = asRecord(payload.damage, 'سجل التلف')
+    const product = asRecord(payload.product, 'المنتج المتلف')
+    localId = requiredString(damage.id, 'معرّف سجل التلف')
+    const productId = requiredString(damage.productId, 'معرّف المنتج')
+    if (damage.storeId !== event.storeId || product.storeId !== event.storeId ||
+        product.id !== productId || damage.idempotencyKey !== event.idempotencyKey) {
+      throw new Error('سجل التلف لا يطابق المنتج أو المحل.')
+    }
+    const movements = payload.stockMovements
+    if (!Array.isArray(movements) || movements.length !== 1) {
+      throw new Error('سجل التلف يجب أن يحتوي على حركة مخزون واحدة.')
+    }
+    const movement = asRecord(movements[0], 'حركة مخزون التلف')
+    if (movement.storeId !== event.storeId || movement.referenceId !== localId ||
+        movement.productId !== productId || movement.type !== 'damage' ||
+        movement.quantityChange !== -damage.quantity || movement.costImpact !== -damage.cost) {
+      throw new Error('حركة المخزون لا تطابق سجل التلف.')
+    }
+    functionName = 'apply_inventory_damage_sync_event'
+    args = {
+      p_store_id: event.storeId,
+      p_local_damage_id: localId,
+      p_local_stock_movement_id: requiredString(movement.id, 'معرّف حركة المخزون'),
+      p_product_id: productId,
+      p_date_key: requiredString(damage.dateKey, 'تاريخ التلف'),
+      p_quantity: requiredInteger(damage.quantity, 'كمية التلف'),
+      p_event_key: event.idempotencyKey,
+      p_note: damage.note ?? null,
+    }
+  } else if (event.eventType === 'inventory.stock_count_created') {
+    const count = asRecord(payload.count, 'تسوية الجرد')
+    const product = asRecord(payload.product, 'منتج الجرد')
+    localId = requiredString(count.id, 'معرّف تسوية الجرد')
+    const productId = requiredString(count.productId, 'معرّف منتج الجرد')
+    if (count.storeId !== event.storeId || product.storeId !== event.storeId ||
+        product.id !== productId || count.idempotencyKey !== event.idempotencyKey) {
+      throw new Error('تسوية الجرد لا تطابق المنتج أو المحل.')
+    }
+    const movements = payload.stockMovements
+    if (!Array.isArray(movements) || movements.length !== 1) {
+      throw new Error('تسوية الجرد يجب أن تحتوي على حركة مخزون واحدة.')
+    }
+    const movement = asRecord(movements[0], 'حركة مخزون الجرد')
+    const difference = requiredInteger(count.actualQuantity, 'الكمية الفعلية') -
+      requiredInteger(count.systemQuantity, 'الكمية الدفترية')
+    if (movement.storeId !== event.storeId || movement.referenceId !== localId ||
+        movement.productId !== productId || movement.type !== 'count' ||
+        movement.quantityChange !== difference || movement.costImpact !== count.costImpact) {
+      throw new Error('حركة المخزون لا تطابق تسوية الجرد.')
+    }
+    functionName = 'apply_stock_count_sync_event'
+    args = {
+      p_store_id: event.storeId,
+      p_local_count_id: localId,
+      p_local_stock_movement_id: requiredString(movement.id, 'معرّف حركة الجرد'),
+      p_product_id: productId,
+      p_date_key: requiredString(count.dateKey, 'تاريخ الجرد'),
+      p_actual_quantity: requiredInteger(count.actualQuantity, 'الكمية الفعلية'),
+      p_event_key: event.idempotencyKey,
+      p_note: count.note ?? null,
+    }
+  } else if (event.eventType === 'sale.cancelled') {
     const sale = asRecord(payload.sale, 'فاتورة البيع الملغاة')
     const audit = asRecord(payload.audit, 'سجل إلغاء البيع')
     localId = requiredString(sale.id, 'معرّف فاتورة البيع')
@@ -575,6 +639,17 @@ async function applyEvent(event: SyncOutboxRecord): Promise<void> {
     localId,
     remoteId,
   })
+
+  if (event.eventType === 'inventory.damage_created' || event.eventType === 'inventory.stock_count_created') {
+    const movement = asRecord((payload.stockMovements as unknown[])[0], 'حركة المخزون')
+    const movementRemoteId = requiredString(result.stockMovementRemoteId, 'معرّف حركة المخزون السحابية')
+    await saveSyncEntityMapping({
+      storeId: event.storeId,
+      entityType: 'stockMovement',
+      localId: requiredString(movement.id, 'معرّف حركة المخزون المحلية'),
+      remoteId: movementRemoteId,
+    })
+  }
 
   if (event.eventType === 'cash.withdrawal_created') {
     if (result.entityType !== 'cashMovement') throw new Error('نوع حركة السحب السحابية غير مطابق.')
