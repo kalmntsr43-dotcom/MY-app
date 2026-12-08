@@ -8,6 +8,8 @@ import { db } from './data/db'
 import { getSupabaseClient } from './supabaseClient'
 import type { Store as StoreType } from './domain/types'
 import { processSyncQueue } from './data/syncWorker'
+import { downloadStoreSnapshot } from './data/storeSnapshot'
+import { hydrateEmptyStoreFromSnapshot } from './data/storeHydration'
 
 const FirstRunWizard = lazy(() => import('./features/onboarding/FirstRunWizard').then((module) => ({ default: module.FirstRunWizard })))
 const HomeDashboard = lazy(() => import('./features/home/HomeDashboard').then((module) => ({ default: module.HomeDashboard })))
@@ -111,6 +113,21 @@ export default function ShopWorkspace() {
         .eq('status', 'active')
       if (membershipError) throw membershipError
       const allowedStoreIds = new Set((memberships ?? []).map((membership) => membership.store_id))
+      const localStoresBeforeRestore = await db.stores.toArray()
+      const localStoreIds = new Set(localStoresBeforeRestore.map((item) => item.id))
+
+      // A member signing in on a new device has a remote membership but no local
+      // Dexie store. Restore only that empty-device case; never overwrite a local store.
+      for (const storeId of allowedStoreIds) {
+        if (localStoreIds.has(storeId)) continue
+        const snapshot = await downloadStoreSnapshot(
+          client,
+          storeId,
+          `device-restore-${userResult.user.id}-${storeId}-v1`,
+        )
+        await hydrateEmptyStoreFromSnapshot(snapshot)
+      }
+
       const stores = (await db.stores.toArray()).filter((item) =>
         item.onboardingCompleted === true && allowedStoreIds.has(item.id),
       )
