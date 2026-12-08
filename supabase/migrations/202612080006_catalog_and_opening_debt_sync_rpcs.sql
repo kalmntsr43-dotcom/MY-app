@@ -38,7 +38,7 @@ begin
      or length(p_idempotency_key) > 160 then raise exception 'invalid_idempotency_key'; end if;
 
   v_entity_id := nullif(p_entity->>'id','')::uuid;
-  if v_entity_id is null or nullif(p_entity->>'storeId','')::uuid <> p_store_id then
+  if v_entity_id is null or nullif(p_entity->>'storeId','')::uuid is distinct from p_store_id then
     raise exception 'catalog_entity_store_or_id_mismatch';
   end if;
 
@@ -262,7 +262,7 @@ begin
   end if;
   if p_party_type not in ('customer','supplier') then raise exception 'invalid_debt_party_type'; end if;
   if jsonb_typeof(p_debt) <> 'object' then raise exception 'invalid_opening_debt'; end if;
-  if (p_debt->>'storeId')::uuid <> p_store_id then raise exception 'debt_store_mismatch'; end if;
+  if (p_debt->>'storeId')::uuid is distinct from p_store_id then raise exception 'debt_store_mismatch'; end if;
 
   v_debt_id := (p_debt->>'id')::uuid;
   v_amount := (p_debt->>'originalAmount')::bigint;
