@@ -194,7 +194,7 @@ export function DebtScreen({ store }: Props) {
   }
 
   return (
-    <main className="mx-auto w-full max-w-6xl px-3 py-5 sm:px-5 md:px-8">
+    <main className="page-debt mx-auto w-full max-w-6xl px-3 py-5 sm:px-5 md:px-8">
       <header>
         <p className="text-xs font-extrabold text-[#e8590c]">متابعة المستحقات والتحصيل</p>
         <h1 className="mt-1 text-2xl font-black tracking-tight text-[#0f2a47] dark:text-slate-100">العملاء والديون</h1>
