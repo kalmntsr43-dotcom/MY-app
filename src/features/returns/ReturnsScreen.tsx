@@ -126,7 +126,7 @@ export function ReturnsScreen({ store }: Props) {
   }
 
   return (
-    <main className="mx-auto w-full max-w-5xl px-3 py-5 md:px-8">
+    <main className="mx-auto w-full max-w-6xl px-3 py-5 sm:px-5 md:px-8">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <p className="text-xs font-bold text-orange-700 dark:text-orange-300">تسوية العمليات مع الحفاظ على سجلها</p>
@@ -143,7 +143,7 @@ export function ReturnsScreen({ store }: Props) {
           <strong>قبل تنفيذ المرتجع:</strong> اختر فاتورة مؤكدة أولاً، ثم اختر الصنف الموجود داخلها والكمية المراد إرجاعها. {sales.length === 0 ? 'لا توجد فواتير بيع مؤكدة حالياً. ' : ''}{purchases.length === 0 ? 'لا توجد فواتير شراء مؤكدة حالياً.' : ''}
         </div>
       )}
-      <section className="mt-5 rounded-3xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5 dark:border-slate-700 dark:bg-[#0b2035]">
+      <section className="mt-5 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_4px_18px_rgba(15,34,56,0.035)] sm:p-5 dark:border-slate-700 dark:bg-[#0b2035]">
         <div className="mb-4">
           <h2 className="font-extrabold text-slate-900 dark:text-slate-100">اختيار الفواتير والأصناف</h2>
           <p className="mt-1 text-xs leading-5 text-slate-500 dark:text-slate-400">كل مرتجع مرتبط بسطر محدد من فاتورته الأصلية، ولا يمكن اختيار صنف من خارج الفاتورة.</p>
