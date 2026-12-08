@@ -1,7 +1,11 @@
 import 'fake-indexeddb/auto'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '../data/db'
 import { completeFirstRun } from './setup'
+
+vi.mock('../data/cloudStore', () => ({
+  ensureCloudStore: vi.fn(async () => ({ id: 'test-store-id', ownerUserId: 'test-user-id' })),
+}))
 
 beforeEach(async () => {
   await db.delete()
