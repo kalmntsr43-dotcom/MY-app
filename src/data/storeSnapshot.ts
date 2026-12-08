@@ -9,6 +9,7 @@ export interface StoreSnapshot {
   snapshotId: string
   storeId: string
   totalRows: number
+  baseRevision: number
   rows: SnapshotRow[]
   createdAt: string
   expiresAt: string
@@ -91,6 +92,7 @@ export async function downloadStoreSnapshot(
   const snapshotId = requiredString(start.snapshot_id, 'معرّف اللقطة')
   const returnedStoreId = requiredString(start.store_id, 'معرّف المحل')
   const totalRows = requiredInteger(start.total_rows, 'عدد صفوف اللقطة')
+  const baseRevision = requiredInteger(start.base_revision, 'رقم مراجعة اللقطة')
   const createdAt = requiredString(start.created_at, 'وقت إنشاء اللقطة')
   const expiresAt = requiredString(start.expires_at, 'وقت انتهاء اللقطة')
 
@@ -113,7 +115,7 @@ export async function downloadStoreSnapshot(
 
     const page = asRecord(pageData, 'صفحة اللقطة')
     if (page.snapshot_id !== snapshotId || page.store_id !== storeId ||
-        page.total_rows !== totalRows || !Array.isArray(page.rows)) {
+        page.total_rows !== totalRows || page.base_revision !== baseRevision || !Array.isArray(page.rows)) {
       throw new Error('تغيرت هوية اللقطة أو عدد سجلاتها أثناء التنزيل.')
     }
 
@@ -147,5 +149,5 @@ export async function downloadStoreSnapshot(
   })
   if (finishError) throwRpcError(finishError, 'تم تنزيل البيانات لكن تعذر إغلاق جلسة اللقطة.')
 
-  return { snapshotId, storeId, totalRows, rows, createdAt, expiresAt }
+  return { snapshotId, storeId, totalRows, baseRevision, rows, createdAt, expiresAt }
 }
