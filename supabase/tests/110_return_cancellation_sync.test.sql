@@ -158,7 +158,10 @@ select is(
 select is(
   (select remaining_amount from public.debts
    where store_id='10000000-0000-4000-8000-000000000111'
-     and id='23000000-0000-4000-8000-000000000112'),
+     and id=(select remote_entity_id from public.sync_entity_mappings
+       where store_id='10000000-0000-4000-8000-000000000111'
+         and entity_type='debt'
+         and local_entity_id='23000000-0000-4000-8000-000000000112')),
   0::bigint,
   'credit sale return reduces the mapped customer debt'
 );
@@ -194,7 +197,10 @@ select is(
 select is(
   (select remaining_amount from public.debts
    where store_id='10000000-0000-4000-8000-000000000111'
-     and id='23000000-0000-4000-8000-000000000113'),
+     and id=(select remote_entity_id from public.sync_entity_mappings
+       where store_id='10000000-0000-4000-8000-000000000111'
+         and entity_type='debt'
+         and local_entity_id='23000000-0000-4000-8000-000000000113')),
   100::bigint,
   'mixed purchase return reduces supplier debt by the returned value first'
 );
@@ -279,7 +285,10 @@ select lives_ok(
 
 select is(
   (select status from public.sales
-   where id='22000000-0000-4000-8000-000000000114'),
+   where id=(select remote_entity_id from public.sync_entity_mappings
+     where store_id='10000000-0000-4000-8000-000000000111'
+       and entity_type='sale'
+       and local_entity_id='22000000-0000-4000-8000-000000000114')),
   'cancelled',
   'sale cancellation sync updates the remote sale status'
 );
@@ -294,7 +303,10 @@ select is(
       'sale-cancel-sync-111'
     )->>'remoteId'
   ),
-  '22000000-0000-4000-8000-000000000114',
+  (select remote_entity_id::text from public.sync_entity_mappings
+   where store_id='10000000-0000-4000-8000-000000000111'
+     and entity_type='sale'
+     and local_entity_id='22000000-0000-4000-8000-000000000114'),
   'sale cancellation replay returns the same remote invoice identity'
 );
 
@@ -313,7 +325,10 @@ select lives_ok(
 
 select is(
   (select status from public.purchases
-   where id='22000000-0000-4000-8000-000000000115'),
+   where id=(select remote_entity_id from public.sync_entity_mappings
+     where store_id='10000000-0000-4000-8000-000000000111'
+       and entity_type='purchase'
+       and local_entity_id='22000000-0000-4000-8000-000000000115')),
   'cancelled',
   'purchase cancellation sync updates the remote purchase status'
 );
@@ -328,7 +343,10 @@ select is(
       'purchase-cancel-sync-111'
     )->>'remoteId'
   ),
-  '22000000-0000-4000-8000-000000000115',
+  (select remote_entity_id::text from public.sync_entity_mappings
+   where store_id='10000000-0000-4000-8000-000000000111'
+     and entity_type='purchase'
+     and local_entity_id='22000000-0000-4000-8000-000000000115'),
   'purchase cancellation replay returns the same remote invoice identity'
 );
 
