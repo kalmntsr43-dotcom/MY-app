@@ -36,7 +36,7 @@ jobs:
       - name: Set up Supabase CLI
         uses: supabase/setup-cli@v1
         with:
-          version: latest
+          version: 3.5.0
       - name: Start isolated local Supabase
         run: supabase start -x studio,mailpit,vector,logflare,edge-runtime
       - name: Apply every migration from an empty database
