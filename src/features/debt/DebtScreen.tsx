@@ -138,7 +138,7 @@ export function DebtScreen({ store }: Props) {
 
   return (
     <main className="mx-auto w-full max-w-5xl px-4 py-6 md:px-8">
-      <h1 className="text-2xl font-bold text-emerald-950 dark:text-amber-100">العملاء والديون</h1>
+      <h1 className="text-2xl font-bold text-[#0f2a47] dark:text-slate-100">العملاء والديون</h1>
 
       {customers.length === 0 && (
         <div className="mt-5 rounded-2xl border border-dashed border-slate-300 bg-white p-5">
@@ -148,7 +148,7 @@ export function DebtScreen({ store }: Props) {
       )}
       <section className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {customers.map((customer) => (
-          <article key={customer.id} className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-emerald-800 dark:bg-emerald-950">
+          <article key={customer.id} className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-[#0b2035]">
             <h2 className="font-bold">{customer.name}</h2>
             <p className="mt-1 text-sm text-slate-500">{customer.phone || 'بدون هاتف'}</p>
             <p className="mt-3 text-lg font-bold">الرصيد: {formatMoney(customer.balance)}</p>
@@ -157,17 +157,17 @@ export function DebtScreen({ store }: Props) {
         ))}
       </section>
 
-      <section className="mt-5 rounded-3xl border border-amber-200/70 bg-white p-5 dark:border-emerald-800 dark:bg-emerald-950">
+      <section className="mt-5 rounded-3xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-[#0b2035]">
         <h2 className="font-bold">إضافة عميل</h2>
         <div className="mt-3 grid gap-3 sm:grid-cols-4">
           <input className="min-h-12 rounded-xl border px-3" placeholder="اسم العميل" value={customerName} onChange={(event) => setCustomerName(event.target.value)} />
           <input className="min-h-12 rounded-xl border px-3" placeholder="رقم الهاتف" value={customerPhone} onChange={(event) => setCustomerPhone(event.target.value)} />
           <input inputMode="numeric" className="min-h-12 rounded-xl border px-3" placeholder="حد الدين (0 بلا حد)" value={creditLimit} onChange={(event) => setCreditLimit(event.target.value)} />
-          <button type="button" disabled={savingAction !== null} className="min-h-12 rounded-xl border border-emerald-300 disabled:cursor-not-allowed disabled:opacity-50" onClick={addCustomer}>{savingAction === 'customer' ? 'جارٍ إضافة العميل...' : 'إضافة عميل'}</button>
+          <button type="button" disabled={savingAction !== null} className="min-h-12 rounded-xl border border-[#e8590c] disabled:cursor-not-allowed disabled:opacity-50" onClick={addCustomer}>{savingAction === 'customer' ? 'جارٍ إضافة العميل...' : 'إضافة عميل'}</button>
         </div>
       </section>
 
-      <section className="mt-5 rounded-3xl border border-amber-200/70 bg-white p-5 dark:border-emerald-800 dark:bg-emerald-950">
+      <section className="mt-5 rounded-3xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-[#0b2035]">
         <h2 className="font-bold">تسديد دين</h2>
         <div className="mt-3 grid gap-3 sm:grid-cols-5">
           <select className="min-h-12 rounded-xl border px-3" value={partyType} onChange={(event) => { setPartyType(event.target.value as 'customer' | 'supplier'); setPartyId('') }}>
@@ -185,7 +185,7 @@ export function DebtScreen({ store }: Props) {
             <option>جوالي</option>
             <option>تحويل بنكي</option>
           </select>
-          <button type="button" disabled={savingAction !== null} className="min-h-12 rounded-xl bg-emerald-900 font-bold text-white disabled:cursor-not-allowed disabled:opacity-50" onClick={pay}>{savingAction === 'payment' ? 'جارٍ تسجيل التسديد...' : 'تسديد'}</button>
+          <button type="button" disabled={savingAction !== null} className="min-h-12 rounded-xl bg-[#0f2a47] font-bold text-white disabled:cursor-not-allowed disabled:opacity-50" onClick={pay}>{savingAction === 'payment' ? 'جارٍ تسجيل التسديد...' : 'تسديد'}</button>
         </div>
 
         {selectedParty && (
