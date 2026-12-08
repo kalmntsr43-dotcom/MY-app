@@ -95,7 +95,7 @@ describe('معاملات المرحلة 2A', () => {
     expect((await db.products.get(product.id))?.quantity).toBe(2)
     expect(await db.stockMovements.where('referenceId').equals(sale.id).count()).toBe(2)
 
-    const event = await db.syncOutbox.where('idempotencyKey').equals('sale:duplicate-product-lines-sale').first()
+    const event = await db.syncOutbox.where('idempotencyKey').equals('duplicate-product-lines-sale').first()
     expect(event?.payload).toMatchObject({
       lines: [
         { productId: product.id, quantity: 1, unitPrice: 150 },
