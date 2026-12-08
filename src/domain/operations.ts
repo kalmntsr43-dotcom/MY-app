@@ -1655,7 +1655,7 @@ export async function recordStockCount(input: StockCountInput): Promise<StockCou
 
 export async function cancelSale(storeId: EntityId, saleId: EntityId, idempotencyKey: string, reason?: string, dateKey?: string): Promise<Sale> {
   await assertDayOpen(storeId, dateKey)
-  return db.transaction('rw', [db.operations, db.sales, db.saleReturns, db.debts, db.products, db.customers, db.cashAccounts, db.cashMovements, db.audits, db.stockMovements, db.syncOutbox], async () => {
+  return db.transaction('rw', [db.operations, db.sales, db.saleReturns, db.debts, db.products, db.productVariants, db.customers, db.cashAccounts, db.cashMovements, db.audits, db.stockMovements, db.syncOutbox], async () => {
     const existing = await db.operations.where('[storeId+idempotencyKey]').equals([storeId, idempotencyKey]).first()
     if (existing) {
       const sale = await db.sales.get(existing.referenceId)
@@ -1711,6 +1711,16 @@ export async function cancelSale(storeId: EntityId, saleId: EntityId, idempotenc
           !Number.isSafeInteger(product.stockValue + line.cost)) {
         throw new Error('بيانات إلغاء البيع غير صالحة')
       }
+      if (line.variantId) {
+        const variant = await db.productVariants.get(line.variantId)
+        if (!variant || variant.storeId !== storeId || variant.productId !== product.id) throw new Error('متغير فاتورة البيع غير موجود؛ تعذر الإلغاء بأمان')
+        if (!Number.isSafeInteger(variant.quantity + line.quantity) || !Number.isSafeInteger(variant.stockValue + line.cost)) throw new Error('مخزون المتغير يتجاوز الحد الحسابي الآمن')
+        variant.quantity += line.quantity
+        variant.stockValue += line.cost
+        variant.unitCost = variant.quantity > 0 ? Math.floor(variant.stockValue / variant.quantity) : variant.unitCost
+        variant.updatedAt = new Date().toISOString()
+        await db.productVariants.put(variant)
+      }
       product.quantity += line.quantity
       product.stockValue += line.cost
       product.updatedAt = new Date().toISOString()
@@ -1719,6 +1729,7 @@ export async function cancelSale(storeId: EntityId, saleId: EntityId, idempotenc
         ...base(storeId),
         dateKey: dateKey ?? adenDateKey(),
         productId: line.productId,
+        variantId: line.variantId,
         type: 'sale_cancel',
         quantityChange: line.quantity,
         costImpact: line.cost,
@@ -1784,7 +1795,7 @@ function debtHasSettlement(_saleDebtMarker: unknown, debts: Debt[]): boolean {
 
 export async function cancelPurchase(storeId: EntityId, purchaseId: EntityId, idempotencyKey: string, reason?: string, dateKey?: string): Promise<Purchase> {
   await assertDayOpen(storeId, dateKey)
-  return db.transaction('rw', [db.operations, db.purchases, db.purchaseReturns, db.debts, db.products, db.suppliers, db.cashAccounts, db.cashMovements, db.audits, db.stockMovements, db.syncOutbox], async () => {
+  return db.transaction('rw', [db.operations, db.purchases, db.purchaseReturns, db.debts, db.products, db.productVariants, db.suppliers, db.cashAccounts, db.cashMovements, db.audits, db.stockMovements, db.syncOutbox], async () => {
     const existing = await db.operations.where('[storeId+idempotencyKey]').equals([storeId, idempotencyKey]).first()
     if (existing) {
       const purchase = await db.purchases.get(existing.referenceId)
@@ -1830,23 +1841,30 @@ export async function cancelPurchase(storeId: EntityId, purchaseId: EntityId, id
           !Number.isSafeInteger(product.stockValue) || product.stockValue < 0) {
         throw new Error('بيانات إلغاء الشراء غير صالحة')
       }
-      if (product.quantity < line.quantity) throw new Error('لا يمكن إلغاء الشراء دون إعادة كمية سالبة')
-      // Inventory is carried at weighted-average cost. Once other purchases
-      // or sales have occurred, the original invoice line total is no longer
-      // the carrying value of the units being removed. Reverse the current
-      // proportional carrying cost, not the historical purchase price.
-      const costToRemove = allocateStockCost(product.stockValue, product.quantity, line.quantity)
-      if (!Number.isSafeInteger(costToRemove) || costToRemove > product.stockValue) {
-        throw new Error('تعذر عكس تكلفة المخزون الحالية بأمان')
+      const variant = line.variantId ? await db.productVariants.get(line.variantId) : undefined
+      if (line.variantId && (!variant || variant.storeId !== storeId || variant.productId !== product.id)) throw new Error('متغير فاتورة الشراء غير موجود؛ تعذر الإلغاء بأمان')
+      const stockQuantity = variant ? variant.quantity : product.quantity
+      const stockValue = variant ? variant.stockValue : product.stockValue
+      if (stockQuantity < line.quantity) throw new Error('لا يمكن إلغاء الشراء دون إعادة كمية سالبة')
+      // Reverse the current carrying value of the exact variant, not the parent aggregate.
+      const costToRemove = allocateStockCost(stockValue, stockQuantity, line.quantity)
+      if (!Number.isSafeInteger(costToRemove) || costToRemove > stockValue) throw new Error('تعذر عكس تكلفة المخزون الحالية بأمان')
+      if (variant) {
+        variant.quantity -= line.quantity
+        variant.stockValue = variant.quantity === 0 ? 0 : variant.stockValue - costToRemove
+        variant.unitCost = variant.quantity > 0 ? Math.floor(variant.stockValue / variant.quantity) : variant.unitCost
+        variant.updatedAt = new Date().toISOString()
+        await db.productVariants.put(variant)
       }
       product.quantity -= line.quantity
-      product.stockValue = product.quantity === 0 ? 0 : product.stockValue - costToRemove
+      product.stockValue = product.quantity === 0 ? 0 : Math.max(0, product.stockValue - costToRemove)
       product.updatedAt = new Date().toISOString()
       await db.products.put(product)
       await db.stockMovements.put({
         ...base(storeId),
         dateKey: dateKey ?? adenDateKey(),
         productId: line.productId,
+        variantId: line.variantId,
         type: 'purchase_cancel',
         quantityChange: -line.quantity,
         costImpact: -costToRemove,
