@@ -44,6 +44,28 @@ export interface Product extends BaseRecord {
   warranty?: string
 }
 
+/**
+ * Optional sellable variant (size, colour, model, capacity, scent, etc.).
+ * Existing products remain valid base products when they have no variants.
+ * Quantities and monetary values use the same canonical units as the parent product.
+ */
+export interface ProductVariant extends BaseRecord {
+  productId: EntityId
+  sku?: string
+  barcode?: string
+  size?: string
+  color?: string
+  model?: string
+  attributes: Record<string, unknown>
+  quantity: number
+  stockValue: number
+  unitCost: number
+  retailPrice: number
+  wholesalePrice: number
+  reorderLevel: number
+  archived: boolean
+}
+
 export interface Customer extends BaseRecord {
   name: string
   phone?: string
@@ -185,7 +207,7 @@ export interface OperationLog extends BaseRecord {
 export interface SaleReturn extends BaseRecord {
   dateKey: string
   saleId: EntityId
-  lines: Array<{ saleLineId?: EntityId; productId: EntityId; quantity: number; amount: number; cost: number }>
+  lines: Array<{ saleLineId?: EntityId; productId: EntityId; variantId?: EntityId; variantLabelSnapshot?: string; quantity: number; amount: number; cost: number }>
   totalAmount: number
   refundMode: 'cash' | 'credit'
   idempotencyKey: string
@@ -194,7 +216,7 @@ export interface SaleReturn extends BaseRecord {
 export interface PurchaseReturn extends BaseRecord {
   dateKey: string
   purchaseId: EntityId
-  lines: Array<{ purchaseLineId?: EntityId; productId: EntityId; quantity: number; amount: number }>
+  lines: Array<{ purchaseLineId?: EntityId; productId: EntityId; variantId?: EntityId; variantLabelSnapshot?: string; quantity: number; amount: number }>
   totalAmount: number
   idempotencyKey: string
 }
