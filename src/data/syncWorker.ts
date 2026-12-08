@@ -998,6 +998,12 @@ export async function resolveProductSyncConflict(
       value,
     ]),
   )
+  for (const field of [
+    'barcode','unitBarcode','cartonBarcode','category','retailPriceHalfKg',
+    'retailPriceQuarterKg','size','color','serialNumber','warranty',
+  ]) {
+    if (baseProduct[field] === null) baseProduct[field] = undefined
+  }
   baseProduct.id = localId
   baseProduct.storeId = storeId
 
