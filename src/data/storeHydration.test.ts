@@ -79,6 +79,21 @@ describe('استعادة محل إلى جهاز فارغ', () => {
     expect(restoredCart?.lines[0].productId).toBe(productId)
   })
 
+  it('يسمح بتهيئة محل محلي فارغ دون حذف تعريفه أو بياناته', async () => {
+    await db.stores.add({
+      id: storeId, storeId, name: 'محل محلي فارغ', activity: 'mixed',
+      role: 'owner', preventNegativeStock: true, createdAt: '2026-12-08T08:00:00.000Z',
+      updatedAt: '2026-12-08T08:00:00.000Z',
+    })
+
+    const result = await hydrateEmptyStoreFromSnapshot(minimalSnapshot(), { allowExistingEmptyStore: true })
+
+    expect(result.counts).toMatchObject({ products: 1, customers: 1 })
+    expect(await db.stores.get(storeId)).toMatchObject({ id: storeId, role: 'owner' })
+    expect(await db.products.get(productId)).toMatchObject({ name: 'منتج مستعاد' })
+    expect(await db.syncCursors.get(storeId)).toMatchObject({ revision: 23 })
+  })
+
   it('يرفض استبدال محل موجود ولا يغير بياناته', async () => {
     await db.stores.add({
       id: storeId, storeId, name: 'النسخة المحلية', activity: 'mixed',
