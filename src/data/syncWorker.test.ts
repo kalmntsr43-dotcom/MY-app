@@ -166,6 +166,40 @@ describe('ordered sync worker', () => {
     expect(await getSyncEntityMapping(STORE_ID, 'stockMovement', movementId)).toMatchObject({ remoteId: movementId })
   })
 
+  it('rejects an opening stock movement that belongs to another product before RPC', async () => {
+    const rpc = mockRpc()
+    const productId = '51000000-0000-4000-8000-000000000001'
+    await enqueueSyncEvent({
+      storeId: STORE_ID,
+      eventType: 'product.created',
+      idempotencyKey: 'product-opening-mismatch-001',
+      payload: {
+        schemaVersion: 1,
+        product: {
+          id: productId,
+          storeId: STORE_ID,
+          name: 'منتج',
+          quantity: 2,
+          stockValue: 200,
+          unit: 'piece',
+        },
+        openingMovement: {
+          id: '61000000-0000-4000-8000-000000000001',
+          storeId: STORE_ID,
+          productId: 'another-product-id',
+          type: 'opening',
+          quantityChange: 2,
+          costImpact: 200,
+        },
+      },
+    })
+
+    const result = await processSyncQueue(STORE_ID)
+
+    expect(result).toMatchObject({ synced: 0, failed: 1, remaining: 1 })
+    expect(rpc).not.toHaveBeenCalled()
+  })
+
   it('leaves event types without a completed adapter untouched', async () => {
     mockRpc()
     await enqueueSyncEvent({
