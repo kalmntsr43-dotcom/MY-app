@@ -38,6 +38,17 @@ insert into public.sync_entity_mappings(
   '00000000-0000-4000-8000-000000000061'
 );
 
+insert into public.sync_entity_mappings(
+  store_id,entity_type,local_entity_id,remote_entity_id,source_event_key,created_by
+) values (
+  '10000000-0000-4000-8000-000000000061',
+  'damage',
+  '22000000-0000-4000-8000-000000000063',
+  '24000000-0000-4000-8000-000000000063',
+  'conflicting-damage-map',
+  '00000000-0000-4000-8000-000000000061'
+);
+
 set local role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000061',true);
 select set_config('request.jwt.claim.role','authenticated',true);
@@ -150,16 +161,6 @@ select is(
   'failed damage sync leaves no extra damage record'
 );
 
-insert into public.sync_entity_mappings(
-  store_id,entity_type,local_entity_id,remote_entity_id,source_event_key,created_by
-) values (
-  '10000000-0000-4000-8000-000000000061',
-  'damage',
-  '22000000-0000-4000-8000-000000000063',
-  '24000000-0000-4000-8000-000000000063',
-  'conflicting-damage-map',
-  '00000000-0000-4000-8000-000000000061'
-);
 
 select throws_ok(
   $$
