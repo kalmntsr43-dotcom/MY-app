@@ -163,6 +163,7 @@ function normalizeRecord(
   }
   if (change.entityType === 'stockMovement') {
     result.productId = localReference(mappings, 'product', raw.productId)
+    result.variantId = raw.variantId ? localReference(mappings, 'productVariant', raw.variantId) : undefined
     result.referenceId = mapStockReference(raw, mappings)
   }
   if (change.entityType === 'productVariant') {
@@ -234,6 +235,7 @@ function normalizeLine(
     id: localId,
     lineId: localId,
     productId: localReference(mappings, 'product', raw.productId),
+    variantId: raw.variantId ? localReference(mappings, 'productVariant', raw.variantId) : undefined,
     createdAt: typeof raw.createdAt === 'string' ? raw.createdAt : change.rowData.created_at,
   }
 }
@@ -454,6 +456,8 @@ export async function applyStoreChangeTransaction(
             ? {
                 saleLineId: localReference(mappings, 'saleLine', line.saleLineId),
                 productId: line.productId,
+                variantId: line.variantId ? localReference(mappings, 'productVariant', line.variantId) : undefined,
+                variantLabelSnapshot: typeof line.variantLabelSnapshot === 'string' ? line.variantLabelSnapshot : undefined,
                 quantity: Number(line.quantity),
                 amount: Number(line.amount),
                 cost: Number(line.cost ?? 0),
@@ -461,6 +465,8 @@ export async function applyStoreChangeTransaction(
             : {
                 purchaseLineId: localReference(mappings, 'purchaseLine', line.purchaseLineId),
                 productId: line.productId,
+                variantId: line.variantId ? localReference(mappings, 'productVariant', line.variantId) : undefined,
+                variantLabelSnapshot: typeof line.variantLabelSnapshot === 'string' ? line.variantLabelSnapshot : undefined,
                 quantity: Number(line.quantity),
                 amount: Number(line.amount),
               })
