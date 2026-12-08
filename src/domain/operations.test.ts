@@ -1341,6 +1341,52 @@ describe('معاملات المرحلة 2A', () => {
   })
 
 
+  it('يرفض تخمين سطر المرتجع عندما يتكرر المنتج في الفاتورة', async () => {
+    const { store, product } = await seedStore()
+    await openCash({ storeId: store.id, openingBalance: 2000, idempotencyKey: 'ambiguous-return-opening' })
+
+    const purchase = await createPurchase({
+      storeId: store.id,
+      lines: [
+        { productId: product.id, quantity: 1, unitCost: 100, lineTotal: 100 },
+        { productId: product.id, quantity: 2, unitCost: 200, lineTotal: 400 },
+      ],
+      cashPaid: 500,
+      creditPaid: 0,
+      idempotencyKey: 'ambiguous-return-purchase',
+    })
+
+    await expect(createPurchaseReturn({
+      storeId: store.id,
+      purchaseId: purchase.id,
+      lines: [{ productId: product.id, quantity: 1 }],
+      idempotencyKey: 'ambiguous-purchase-return',
+    })).rejects.toThrow('الصنف مكرر في فاتورة الشراء')
+    expect(await db.purchaseReturns.count()).toBe(0)
+    expect((await db.products.get(product.id))?.quantity).toBe(3)
+
+    const sale = await createSale({
+      storeId: store.id,
+      lines: [
+        { productId: product.id, quantity: 1, unitPrice: 100 },
+        { productId: product.id, quantity: 2, unitPrice: 200 },
+      ],
+      cashPaid: 500,
+      creditPaid: 0,
+      idempotencyKey: 'ambiguous-return-sale',
+    })
+
+    await expect(createSaleReturn({
+      storeId: store.id,
+      saleId: sale.id,
+      lines: [{ productId: product.id, quantity: 1 }],
+      refundMode: 'cash',
+      idempotencyKey: 'ambiguous-sale-return',
+    })).rejects.toThrow('الصنف مكرر في الفاتورة')
+    expect(await db.saleReturns.count()).toBe(0)
+    expect((await db.products.get(product.id))?.quantity).toBe(0)
+  })
+
   it('يرفض مرتجع الشراء عند وجود قيمة مخزون غير صالحة دون تسجيل المرتجع', async () => {
     const { store, product } = await seedStore()
     await openCash({
