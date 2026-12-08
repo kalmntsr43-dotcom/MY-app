@@ -56,6 +56,8 @@ function mapSaleLine(raw: Row): Sale['lines'][number] {
   return {
     lineId: text(raw.id, 'معرّف سطر البيع'),
     productId: text(raw.productId, 'منتج سطر البيع'),
+    variantId: typeof raw.variantId === 'string' ? raw.variantId : undefined,
+    variantLabelSnapshot: typeof raw.variantLabelSnapshot === 'string' ? raw.variantLabelSnapshot : undefined,
     quantity: number(raw.quantity, 'كمية سطر البيع'),
     enteredQuantity: number(raw.enteredQuantity, 'الكمية المدخلة للبيع'),
     enteredUnit: text(raw.enteredUnit, 'وحدة البيع') as Sale['lines'][number]['enteredUnit'],
@@ -71,6 +73,8 @@ function mapPurchaseLine(raw: Row): Purchase['lines'][number] {
   return {
     lineId: text(raw.id, 'معرّف سطر الشراء'),
     productId: text(raw.productId, 'منتج سطر الشراء'),
+    variantId: typeof raw.variantId === 'string' ? raw.variantId : undefined,
+    variantLabelSnapshot: typeof raw.variantLabelSnapshot === 'string' ? raw.variantLabelSnapshot : undefined,
     quantity: number(raw.quantity, 'كمية سطر الشراء'),
     enteredQuantity: number(raw.enteredQuantity, 'الكمية المدخلة للشراء'),
     enteredUnit: text(raw.enteredUnit, 'وحدة الشراء') as Purchase['lines'][number]['enteredUnit'],
@@ -85,6 +89,8 @@ function mapReturnLines(rows: Row[], type: 'sale' | 'purchase') {
     ? ({
         saleLineId: text(row.saleLineId, 'سطر فاتورة البيع'),
         productId: text(row.productId, 'منتج المرتجع'),
+        variantId: typeof row.variantId === 'string' ? row.variantId : undefined,
+        variantLabelSnapshot: typeof row.variantLabelSnapshot === 'string' ? row.variantLabelSnapshot : undefined,
         quantity: number(row.quantity, 'كمية المرتجع'),
         amount: number(row.amount, 'قيمة المرتجع'),
         cost: number(row.cost, 'تكلفة المرتجع'),
@@ -92,6 +98,8 @@ function mapReturnLines(rows: Row[], type: 'sale' | 'purchase') {
     : ({
         purchaseLineId: text(row.purchaseLineId, 'سطر فاتورة الشراء'),
         productId: text(row.productId, 'منتج المرتجع'),
+        variantId: typeof row.variantId === 'string' ? row.variantId : undefined,
+        variantLabelSnapshot: typeof row.variantLabelSnapshot === 'string' ? row.variantLabelSnapshot : undefined,
         quantity: number(row.quantity, 'كمية المرتجع'),
         amount: number(row.amount, 'قيمة المرتجع'),
       }))
