@@ -1,14 +1,15 @@
 import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { SyncEventType } from './db'
 import { db } from './db'
 import { dispatchCatalogSyncEvent } from './syncRpc'
 
-const rpc = vi.fn()
+const { rpc } = vi.hoisted(() => ({ rpc: vi.fn() }))
 vi.mock('../supabaseClient', () => ({
   getSupabaseClient: () => ({ rpc }),
 }))
 
-function event(eventType: any, payload: Record<string, unknown>) {
+function event(eventType: SyncEventType, payload: Record<string, unknown>) {
   return {
     id: 'outbox-1',
     storeId: 'store-1',
