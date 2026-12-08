@@ -234,11 +234,12 @@ async function applyEvent(event: SyncOutboxRecord): Promise<void> {
       p_store_id: event.storeId,
       p_local_damage_id: localId,
       p_local_stock_movement_id: requiredString(movement.id, 'معرّف حركة المخزون'),
-      p_product_id: productId,
+      p_local_product_id: productId,
       p_date_key: requiredString(damage.dateKey, 'تاريخ التلف'),
       p_quantity: requiredInteger(damage.quantity, 'كمية التلف'),
-      p_event_key: event.idempotencyKey,
+      p_expected_cost: requiredInteger(damage.cost, 'تكلفة التلف'),
       p_note: damage.note ?? null,
+      p_event_key: event.idempotencyKey,
     }
   } else if (event.eventType === 'inventory.stock_count_created') {
     const count = asRecord(payload.count, 'تسوية الجرد')
@@ -266,9 +267,12 @@ async function applyEvent(event: SyncOutboxRecord): Promise<void> {
       p_store_id: event.storeId,
       p_local_count_id: localId,
       p_local_stock_movement_id: requiredString(movement.id, 'معرّف حركة الجرد'),
-      p_product_id: productId,
+      p_local_product_id: productId,
       p_date_key: requiredString(count.dateKey, 'تاريخ الجرد'),
       p_actual_quantity: requiredInteger(count.actualQuantity, 'الكمية الفعلية'),
+      p_expected_system_quantity: requiredSignedInteger(count.systemQuantity, 'الكمية الدفترية'),
+      p_expected_difference: difference,
+      p_expected_cost_impact: requiredSignedInteger(count.costImpact, 'أثر تكلفة الجرد'),
       p_event_key: event.idempotencyKey,
       p_note: count.note ?? null,
     }
