@@ -900,13 +900,14 @@ export async function processStoreSync(storeId: string): Promise<StoreSyncSummar
 
   const push = await processSyncQueue(storeId)
   if (push.remaining > 0) {
-    return {
-      push,
-      pulledTransactions: 0,
-      pulledChanges: 0,
-      revision: (await db.syncCursors.get(storeId))?.revision ?? null,
-      bootstrapped: false,
+    const remainingEvents = await db.syncOutbox.where('storeId').equals(storeId).toArray()
+    const hasCatalogConflict = remainingEvents.some((event) =>
+      event.lastError?.includes('catalog_conflict_product_changed_on_another_device'),
+    )
+    if (hasCatalogConflict) {
+      throw new Error('تغيّر هذا المنتج من جهاز آخر. أوقفنا رفع تعديله القديم؛ راجع بيانات المنتج الحالية ثم أعد التعديل من جديد.')
     }
+    throw new Error(`لم تكتمل مزامنة ${push.remaining} عملية محلية؛ احتفظنا بها ولم ننزّل تغييرات الأجهزة الأخرى حتى تُحل المشكلة.`)
   }
 
   const client = getSupabaseClient()
