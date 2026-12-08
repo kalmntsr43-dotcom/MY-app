@@ -200,7 +200,7 @@ export function InventoryScreen({ store }: Props) {
         ) : movements.map((movement) => (
           <article key={movement.id} className="mb-2 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-700 dark:bg-[#10243A]">
             <div className="flex justify-between gap-3">
-              <span>{movementLabel(movement.type)}</span>
+              <span>{movementLabel(movement.type)}{movement.variantId && variants.find((variant) => variant.id === movement.variantId) ? <small className="mr-2 font-semibold text-teal-700">· {[variants.find((variant) => variant.id === movement.variantId)?.size, variants.find((variant) => variant.id === movement.variantId)?.color, variants.find((variant) => variant.id === movement.variantId)?.model].filter(Boolean).join(' / ')}</small> : null}</span>
               <span>{movement.quantityChange > 0 ? '+' : ''}{movement.quantityChange.toLocaleString('en-US')} {products.find((product) => product.id === movement.productId) ? unitLabel(products.find((product) => product.id === movement.productId)!.unit) : ''}</span>
             </div>
             {movement.note && <p className="mt-1 text-sm text-slate-500">{movement.note}</p>}
