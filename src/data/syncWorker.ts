@@ -975,17 +975,6 @@ export async function resolveProductSyncConflict(
     throw new Error('لم يعد تعارض المنتج المحدد موجوداً؛ حدّث حالة المزامنة وحاول مجدداً.')
   }
 
-  if (resolution === 'keep_remote') {
-    await db.transaction('rw', db.syncOutbox, async () => {
-      const current = await db.syncOutbox.get(eventId)
-      if (!current || current.storeId !== storeId || current.status !== 'conflict') {
-        throw new Error('تغيرت حالة التعارض قبل تأكيد اختيارك.')
-      }
-      await db.syncOutbox.delete(eventId)
-    })
-    return
-  }
-
   const product = asRecord(event.payload.product, 'المنتج المحلي المتعارض')
   const localId = requiredString(product.id, 'معرّف المنتج المحلي')
   if (product.storeId !== storeId) throw new Error('المنتج المتعارض لا ينتمي للمحل الحالي.')
@@ -1011,6 +1000,27 @@ export async function resolveProductSyncConflict(
   )
   baseProduct.id = localId
   baseProduct.storeId = storeId
+
+  if (resolution === 'keep_remote') {
+    await db.transaction('rw', [db.products, db.syncOutbox], async () => {
+      const current = await db.syncOutbox.get(eventId)
+      if (!current || current.storeId !== storeId || current.status !== 'conflict') {
+        throw new Error('تغيرت حالة التعارض قبل تأكيد اختيارك.')
+      }
+      const localProduct = await db.products.get(localId)
+      if (!localProduct || localProduct.storeId !== storeId) {
+        throw new Error('المنتج المحلي غير موجود؛ لم نحذف تعارض المزامنة.')
+      }
+      await db.products.put({
+        ...localProduct,
+        ...baseProduct,
+        id: localId,
+        storeId,
+      } as typeof localProduct)
+      await db.syncOutbox.delete(eventId)
+    })
+    return
+  }
 
   await db.transaction('rw', db.syncOutbox, async () => {
     const current = await db.syncOutbox.get(eventId)
