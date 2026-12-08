@@ -38,6 +38,7 @@ export function QuickSaleScreen({ store }: Props) {
   const navigate = useNavigate()
   const [products, setProducts] = useState<Product[]>([])
   const [productsLoading, setProductsLoading] = useState(true)
+  const [productsLoadError, setProductsLoadError] = useState('')
   const [visibleProductCount, setVisibleProductCount] = useState(24)
   const [customers, setCustomers] = useState<Customer[]>([])
   const [carts, setCarts] = useState<SuspendedCart[]>([])
@@ -62,6 +63,7 @@ export function QuickSaleScreen({ store }: Props) {
   useEffect(() => {
     let active = true
     setProductsLoading(true)
+    setProductsLoadError('')
     setError('')
     Promise.all([
       db.products.where('storeId').equals(store.id).filter((product) => !product.archived).toArray(),
@@ -73,7 +75,7 @@ export function QuickSaleScreen({ store }: Props) {
       setCustomers(nextCustomers)
       setCarts(nextCarts)
     }).catch((caught: unknown) => {
-      if (active) setError(caught instanceof Error ? caught.message : 'تعذر تحميل بيانات البيع')
+      if (active) setProductsLoadError(caught instanceof Error ? caught.message : 'تعذر تحميل بيانات البيع')
     }).finally(() => {
       if (active) setProductsLoading(false)
     })
@@ -91,7 +93,7 @@ export function QuickSaleScreen({ store }: Props) {
     return products.filter((product) =>
       [product.name, product.barcode, product.unitBarcode, product.cartonBarcode, product.category]
         .some((value) => value?.toLowerCase().includes(needle)),
-    ).slice(0, 20)
+    )
   }, [products, search])
 
   const parsedDiscount = (() => {
@@ -255,13 +257,14 @@ export function QuickSaleScreen({ store }: Props) {
               </button>
             )}
           </div>
-          <input className="min-h-12 w-full rounded-2xl border border-slate-300 px-4 dark:border-emerald-700 dark:bg-[#0f2a47]" placeholder="بحث عن منتج أو باركود" aria-label="بحث المنتجات بالاسم أو الباركود" value={search} onChange={(event) => setSearch(event.target.value)} />
+          <input className="min-h-12 w-full rounded-2xl border border-slate-300 px-4 dark:border-emerald-700 dark:bg-[#0f2a47]" placeholder="بحث عن منتج أو باركود" aria-label="بحث المنتجات بالاسم أو الباركود" value={search} onChange={(event) => { setSearch(event.target.value); setVisibleProductCount(24) }} />
           <div className="mb-3 flex items-center justify-between gap-2">
             <p className="text-sm font-bold text-slate-700">{search.trim() ? 'نتائج البحث' : 'منتجات المحل'} <span className="font-normal text-slate-500">({filtered.length})</span></p>
-            {!search.trim() && favorites.length > 0 && <button type="button" className="text-xs font-bold text-[#0f2a47] underline underline-offset-4" onClick={() => setSearch('')}>عرض كل المنتجات</button>}
           </div>
           {productsLoading ? (
             <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500" role="status">جارٍ تحميل المنتجات...</div>
+          ) : productsLoadError ? (
+            <div className="rounded-2xl border border-red-200 bg-red-50 p-5 text-sm text-red-800" role="alert">{productsLoadError}</div>
           ) : filtered.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center">
               <p className="font-bold text-slate-800">{search.trim() ? 'لا توجد منتجات مطابقة' : 'لا توجد منتجات في هذا المحل بعد'}</p>
