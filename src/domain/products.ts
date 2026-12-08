@@ -85,8 +85,6 @@ async function saveProductInTransaction(
     openingMovement = {
       id: crypto.randomUUID(),
       storeId,
-      createdAt: timestamp,
-      updatedAt: timestamp,
       dateKey,
       productId: product.id,
       type: 'opening',
