@@ -44,6 +44,34 @@ export type SyncEventType =
   | 'supplier.created'
   | 'debt.opening_created'
 
+export type SyncEntityType =
+  | 'product'
+  | 'customer'
+  | 'supplier'
+  | 'sale'
+  | 'purchase'
+  | 'debt'
+  | 'payment'
+  | 'paymentAllocation'
+  | 'cashAccount'
+  | 'cashMovement'
+  | 'expense'
+  | 'saleReturn'
+  | 'purchaseReturn'
+  | 'damage'
+  | 'stockCount'
+  | 'stockMovement'
+
+export interface SyncEntityMapping {
+  id: string
+  storeId: string
+  entityType: SyncEntityType
+  localId: string
+  remoteId: string
+  createdAt: string
+  updatedAt: string
+}
+
 export interface SyncOutboxRecord {
   id: string
   storeId: string
@@ -83,6 +111,7 @@ export class ShopDatabase extends Dexie {
   stockCounts!: EntityTable<StockCount, 'id'>
   dayCloses!: EntityTable<DayClose, 'id'>
   syncOutbox!: EntityTable<SyncOutboxRecord, 'id'>
+  syncEntityMappings!: EntityTable<SyncEntityMapping, 'id'>
 
   constructor(name = 'daftar-al-mahall-v2') {
     super(name)
@@ -111,6 +140,9 @@ export class ShopDatabase extends Dexie {
     })
     this.version(3).stores({
       syncOutbox: 'id, storeId, status, nextAttemptAt, createdAt, [storeId+status+nextAttemptAt], [storeId+createdAt], [storeId+idempotencyKey]',
+    })
+    this.version(4).stores({
+      syncEntityMappings: 'id, storeId, entityType, [storeId+entityType+localId], [storeId+entityType+remoteId]',
     })
   }
 }
