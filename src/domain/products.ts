@@ -102,7 +102,7 @@ async function saveProductInTransaction(
     storeId,
     eventType: existing ? 'product.updated' : 'product.created',
     idempotencyKey: `product:${product.id}:${timestamp}`,
-    payload: { schemaVersion: 1, product, openingMovement },
+    payload: { schemaVersion: 1, product, openingMovement, baseProduct: existing ?? null },
   })
 
   return product
@@ -125,7 +125,7 @@ export async function archiveProduct(storeId: EntityId, id: EntityId): Promise<v
       storeId,
       eventType: 'product.archived',
       idempotencyKey: `product:archive:${id}:${updatedAt}`,
-      payload: { schemaVersion: 1, product: archived },
+      payload: { schemaVersion: 1, product: archived, baseProduct: product },
     })
   })
 }
