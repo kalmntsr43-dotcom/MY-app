@@ -250,7 +250,7 @@ async function applyEvent(event: SyncOutboxRecord): Promise<void> {
       allocations.push({
         allocation_id: requiredString(allocation.id, 'معرّف توزيع الدين'),
         allocation_order: allocationOrder + 1,
-        debt_id: debtMapping.remoteId,
+        debt_id: localDebtId,
         amount: requiredInteger(allocation.amount, 'مبلغ توزيع الدين'),
       })
     }
@@ -265,7 +265,7 @@ async function applyEvent(event: SyncOutboxRecord): Promise<void> {
       p_event_key: event.idempotencyKey,
       p_date_key: requiredString(payment.dateKey, 'تاريخ التسديد'),
       p_party_type: partyType,
-      p_party_id: partyMapping.remoteId,
+      p_party_local_id: partyId,
       p_amount: requiredInteger(payment.amount, 'مبلغ التسديد'),
       p_allocations: allocations,
       p_channel: payment.channel ?? null,
@@ -412,14 +412,28 @@ async function applyEvent(event: SyncOutboxRecord): Promise<void> {
   if (event.eventType === 'payment.created') {
     const allocations = payload.allocations
     if (!Array.isArray(allocations)) throw new Error('توزيعات التسديد غير صالحة بعد تأكيد الخادم.')
+    const remoteMappings = result.allocationMappings
+    if (!Array.isArray(remoteMappings) || remoteMappings.length !== allocations.length) {
+      throw new Error('لم يُرجع الخادم روابط كل توزيعات التسديد.')
+    }
+    const remoteByLocalId = new Map<string, string>()
+    for (const raw of remoteMappings) {
+      const mapping = asRecord(raw, 'رابط توزيع التسديد')
+      const localAllocationId = requiredString(mapping.localId, 'معرّف التوزيع المحلي')
+      const remoteAllocationId = requiredString(mapping.remoteId, 'معرّف التوزيع السحابي')
+      if (remoteByLocalId.has(localAllocationId)) throw new Error('أعاد الخادم رابط توزيع مكرراً.')
+      remoteByLocalId.set(localAllocationId, remoteAllocationId)
+    }
     for (const raw of allocations) {
       const allocation = asRecord(raw, 'توزيع التسديد')
       const allocationId = requiredString(allocation.id, 'معرّف توزيع التسديد')
+      const remoteId = remoteByLocalId.get(allocationId)
+      if (!remoteId) throw new Error('لم يُرجع الخادم رابط توزيع التسديد المطلوب.')
       await saveSyncEntityMapping({
         storeId: event.storeId,
         entityType: 'paymentAllocation',
         localId: allocationId,
-        remoteId: allocationId,
+        remoteId,
       })
     }
   }
