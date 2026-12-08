@@ -107,6 +107,21 @@ On commit `e826f50c23f5384770b80b1ab3af48d9399d7270`, CI passed all four databas
 
 On commit `0a3e2a1a0dc7403abf42e00b3df99e4418b39a55`, CI passed **five database test files with 123 assertions**. All migrations applied from an empty local database, application tests passed, and the production build passed.
 
+## Sync wrapper expansion — 2026-12-08
+
+### `supabase/tests/60_inventory_sync_wrappers.test.sql` — 27 assertions
+
+- Local product identity is resolved to a distinct remote product ID.
+- Damage and stock movement mappings are created and verified.
+- Damage sync replay returns the same remote identity without duplicate writes.
+- Expected-cost mismatch and conflicting identity mapping both roll back the base damage and stock mutation.
+- Stock-count wrapper validates the expected system quantity, difference, and cost impact.
+- Stock-count and stock-movement mappings are created.
+- Stock-count replay returns the original remote identity after the product quantity has already changed.
+- Stale expected quantity and incorrect cost impact roll back the base stock-count mutation.
+
+Migration `202612080019_stock_count_sync_replay_guard.sql` fixes the replay ordering for the stock-count wrapper. On commit `cf698793525c38977d18e8b7f4fd2fb8887ad58f`, CI passed **six database test files with 150 assertions**. All migrations, application tests, and the production build passed.
+
 ## Coverage limits — not yet proven
 
 These tests are a first behavioral gate, not a complete database certification. Still required:
@@ -118,7 +133,7 @@ These tests are a first behavioral gate, not a complete database certification. 
 - Trial/activation-code authorization and expiry rules.
 - RLS role matrix for owner, manager, cashier, suspended member, anonymous user, and cross-tenant access across every sensitive table.
 - Concurrent sales against the same stock and concurrent debt payments.
-- End-to-end outbox worker tests against the local Supabase RPCs.
+- Equivalent local Supabase integration tests for all other sync wrappers, followed by end-to-end outbox worker tests.
 - Pull/snapshot and two-device hydration tests.
 
 Do not infer that cross-device synchronization, full tenant isolation for every table, or subscription enforcement is complete from this test suite alone.
