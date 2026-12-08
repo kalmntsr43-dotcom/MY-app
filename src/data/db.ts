@@ -76,6 +76,12 @@ export interface SyncEntityMapping {
   updatedAt: string
 }
 
+export interface SyncCursor {
+  storeId: string
+  revision: number
+  updatedAt: string
+}
+
 export interface SyncOutboxRecord {
   id: string
   storeId: string
@@ -116,6 +122,7 @@ export class ShopDatabase extends Dexie {
   dayCloses!: EntityTable<DayClose, 'id'>
   syncOutbox!: EntityTable<SyncOutboxRecord, 'id'>
   syncEntityMappings!: EntityTable<SyncEntityMapping, 'id'>
+  syncCursors!: EntityTable<SyncCursor, 'storeId'>
 
   constructor(name = 'daftar-al-mahall-v2') {
     super(name)
@@ -150,6 +157,9 @@ export class ShopDatabase extends Dexie {
     })
     this.version(5).stores({
       syncEntityMappings: 'id, storeId, entityType, localId, remoteId, &[storeId+entityType+localId], &[storeId+entityType+remoteId]',
+    })
+    this.version(6).stores({
+      syncCursors: 'storeId, revision, updatedAt',
     })
   }
 }
