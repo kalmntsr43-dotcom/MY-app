@@ -12,6 +12,7 @@ create table if not exists public.sync_event_receipts (
   local_entity_id uuid not null,
   remote_entity_id uuid not null,
   result jsonb not null,
+  request_hash text not null,
   created_by uuid not null references auth.users(id),
   created_at timestamptz not null default now(),
   unique (store_id, event_key)
@@ -43,6 +44,7 @@ declare
   v_supplier public.suppliers%rowtype;
   v_movement_id uuid;
   v_result jsonb;
+  v_request_hash text;
   v_entity_type text;
   v_name text;
 begin
@@ -75,13 +77,19 @@ begin
     raise exception 'catalog_entity_identity_mismatch';
   end if;
 
+  v_request_hash := md5(jsonb_build_object(
+    'event_type',p_event_type,'entity',p_entity,
+    'opening_movement',p_opening_movement
+  )::text);
+
   select * into v_receipt
   from public.sync_event_receipts
   where store_id = p_store_id and event_key = p_event_key;
   if found then
     if v_receipt.event_type <> p_event_type
        or v_receipt.entity_type <> v_entity_type
-       or v_receipt.local_entity_id <> p_local_id then
+       or v_receipt.local_entity_id <> p_local_id
+       or v_receipt.request_hash <> v_request_hash then
       raise exception 'idempotency_key_reused_for_different_catalog_event';
     end if;
     return v_receipt.result;
@@ -112,8 +120,29 @@ begin
       raise exception 'invalid_product_name';
     end if;
 
+    if p_event_type in ('product.created','product.updated') then
+      -- Serialize barcode validation per store so concurrent devices cannot
+      -- create the same barcode in different catalog records.
+      perform pg_advisory_xact_lock(hashtextextended(p_store_id::text, 0));
+      if exists (
+        select 1 from public.products p
+        where p.store_id = p_store_id and p.id <> p_local_id
+          and (
+            (nullif(trim(p_entity->>'barcode'),'') is not null and
+              nullif(trim(p_entity->>'barcode'),'') in (p.barcode,p.unit_barcode,p.carton_barcode))
+            or
+            (nullif(trim(p_entity->>'unitBarcode'),'') is not null and
+              nullif(trim(p_entity->>'unitBarcode'),'') in (p.barcode,p.unit_barcode,p.carton_barcode))
+            or
+            (nullif(trim(p_entity->>'cartonBarcode'),'') is not null and
+              nullif(trim(p_entity->>'cartonBarcode'),'') in (p.barcode,p.unit_barcode,p.carton_barcode))
+          )
+      ) then raise exception 'product_barcode_already_exists'; end if;
+    end if;
+
     if p_event_type = 'product.created' then
       if coalesce((p_entity->>'quantity')::numeric,0) < 0
+         or coalesce((p_entity->>'quantity')::numeric,0) <> trunc(coalesce((p_entity->>'quantity')::numeric,0))
          or coalesce((p_entity->>'stockValue')::bigint,0) < 0
          or coalesce((p_entity->>'lastKnownCost')::bigint,0) < 0
          or coalesce((p_entity->>'retailPrice')::bigint,0) < 0
@@ -198,6 +227,8 @@ begin
           retail_price_half_kg = nullif(p_entity->>'retailPriceHalfKg','')::bigint,
           retail_price_quarter_kg = nullif(p_entity->>'retailPriceQuarterKg','')::bigint,
           reorder_level = coalesce((p_entity->>'reorderLevel')::numeric,reorder_level),
+          units_per_carton = coalesce((p_entity->>'unitsPerCarton')::numeric,units_per_carton),
+          archived = coalesce((p_entity->>'archived')::boolean,archived),
           size = nullif(p_entity->>'size',''),
           color = nullif(p_entity->>'color',''),
           serial_number = nullif(p_entity->>'serialNumber',''),
@@ -245,10 +276,10 @@ begin
 
   insert into public.sync_event_receipts(
     store_id,event_key,event_type,entity_type,local_entity_id,
-    remote_entity_id,result,created_by
+    remote_entity_id,result,request_hash,created_by
   ) values (
     p_store_id,p_event_key,p_event_type,v_entity_type,
-    p_local_id,p_local_id,v_result,v_user_id
+    p_local_id,p_local_id,v_result,v_request_hash,v_user_id
   );
 
   insert into public.audit_logs(
