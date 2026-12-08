@@ -88,7 +88,7 @@ export interface SyncOutboxRecord {
   eventType: SyncEventType
   idempotencyKey: string
   payload: Record<string, unknown>
-  status: 'pending' | 'processing'
+  status: 'pending' | 'processing' | 'conflict'
   attempts: number
   nextAttemptAt: string
   leaseExpiresAt?: string
