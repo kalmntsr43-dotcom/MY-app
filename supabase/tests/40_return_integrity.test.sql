@@ -85,6 +85,80 @@ select lives_ok(
 
 select lives_ok(
   $$
+    select public.post_sale_credit_return(
+      '10000000-0000-4000-8000-000000000041',
+      (select id from public.sales
+       where store_id='10000000-0000-4000-8000-000000000041'
+         and idempotency_key='sale-for-return-001'),
+      date '2026-12-08','credit',
+      jsonb_build_array(jsonb_build_object(
+        'sale_line_id','30000000-0000-4000-8000-000000000041',
+        'quantity',1
+      )),
+      'sale-credit-return-001','اختبار مرتجع آجل'
+    )
+  $$,
+  'credit sale return applies against the outstanding customer debt first'
+);
+
+select is(
+  (select remaining_amount from public.debts
+   where store_id='10000000-0000-4000-8000-000000000041'
+     and party_type='customer'),
+  0::bigint,
+  'credit return reduces the outstanding customer debt'
+);
+
+select is(
+  (select balance from public.customers
+   where id='40000000-0000-4000-8000-000000000041'),
+  0::bigint,
+  'credit return reduces the customer account balance'
+);
+
+select is(
+  (select quantity from public.products
+   where id='20000000-0000-4000-8000-000000000041'),
+  8::numeric,
+  'credit return restores one unit to stock'
+);
+
+select is(
+  (select stock_value from public.products
+   where id='20000000-0000-4000-8000-000000000041'),
+  800::bigint,
+  'credit return restores its recorded cost value'
+);
+
+select is(
+  public.post_sale_credit_return(
+    '10000000-0000-4000-8000-000000000041',
+    (select id from public.sales
+     where store_id='10000000-0000-4000-8000-000000000041'
+       and idempotency_key='sale-for-return-001'),
+    date '2026-12-08','credit',
+    jsonb_build_array(jsonb_build_object(
+      'sale_line_id','30000000-0000-4000-8000-000000000041',
+      'quantity',1
+    )),
+    'sale-credit-return-001','اختبار مرتجع آجل'
+  ),
+  (select id from public.sale_returns
+   where store_id='10000000-0000-4000-8000-000000000041'
+     and idempotency_key='sale-credit-return-001'),
+  'credit return replay returns the original return'
+);
+
+select is(
+  (select count(*)::integer from public.sale_returns
+   where store_id='10000000-0000-4000-8000-000000000041'
+     and refund_mode='credit'),
+  1,
+  'credit return replay does not duplicate the return'
+);
+
+select lives_ok(
+  $$
     select public.post_sale_return(
       '10000000-0000-4000-8000-000000000041',
       (select id from public.sales
@@ -98,7 +172,7 @@ select lives_ok(
       'sale-cash-return-001','اختبار مرتجع نقدي'
     )
   $$,
-  'cash sale return refunds one unit'
+  'cash sale return refunds cash after outstanding debt has been cleared'
 );
 
 select is(
@@ -112,22 +186,22 @@ select is(
 select is(
   (select quantity from public.products
    where id='20000000-0000-4000-8000-000000000041'),
-  8::numeric,
-  'cash return restores one unit to stock'
+  9::numeric,
+  'cash return restores the second returned unit to stock'
 );
 
 select is(
   (select stock_value from public.products
    where id='20000000-0000-4000-8000-000000000041'),
-  800::bigint,
-  'cash return restores the original unit cost'
+  900::bigint,
+  'cash return restores its recorded cost value'
 );
 
 select is(
   (select balance from public.cash_accounts
    where store_id='10000000-0000-4000-8000-000000000041'),
   100::bigint,
-  'cash return reduces cash by the refund amount'
+  'cash return reduces cash after the debt-first allocation'
 );
 
 select is(
@@ -155,72 +229,6 @@ select is(
      and refund_mode='cash'),
   1,
   'cash return replay does not duplicate the return'
-);
-
-select lives_ok(
-  $$
-    select public.post_sale_credit_return(
-      '10000000-0000-4000-8000-000000000041',
-      (select id from public.sales
-       where store_id='10000000-0000-4000-8000-000000000041'
-         and idempotency_key='sale-for-return-001'),
-      date '2026-12-08','credit',
-      jsonb_build_array(jsonb_build_object(
-        'sale_line_id','30000000-0000-4000-8000-000000000041',
-        'quantity',1
-      )),
-      'sale-credit-return-001','اختبار مرتجع آجل'
-    )
-  $$,
-  'credit sale return reverses one unit of customer debt'
-);
-
-select is(
-  (select remaining_amount from public.debts
-   where store_id='10000000-0000-4000-8000-000000000041'
-     and party_type='customer'),
-  0::bigint,
-  'credit return reduces the outstanding customer debt'
-);
-
-select is(
-  (select balance from public.customers
-   where id='40000000-0000-4000-8000-000000000041'),
-  0::bigint,
-  'credit return reduces the customer account balance'
-);
-
-select is(
-  (select quantity from public.products
-   where id='20000000-0000-4000-8000-000000000041'),
-  9::numeric,
-  'credit return restores the second returned unit'
-);
-
-select is(
-  (select stock_value from public.products
-   where id='20000000-0000-4000-8000-000000000041'),
-  900::bigint,
-  'credit return restores its recorded cost value'
-);
-
-select is(
-  public.post_sale_credit_return(
-    '10000000-0000-4000-8000-000000000041',
-    (select id from public.sales
-     where store_id='10000000-0000-4000-8000-000000000041'
-       and idempotency_key='sale-for-return-001'),
-    date '2026-12-08','credit',
-    jsonb_build_array(jsonb_build_object(
-      'sale_line_id','30000000-0000-4000-8000-000000000041',
-      'quantity',1
-    )),
-    'sale-credit-return-001','اختبار مرتجع آجل'
-  ),
-  (select id from public.sale_returns
-   where store_id='10000000-0000-4000-8000-000000000041'
-     and idempotency_key='sale-credit-return-001'),
-  'credit return replay returns the original return'
 );
 
 select is(
