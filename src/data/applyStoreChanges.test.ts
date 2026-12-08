@@ -189,6 +189,24 @@ describe('تطبيق سجل التغييرات على قاعدة الجهاز', 
     expect(await db.syncCursors.get(storeId)).toMatchObject({ revision: 0 })
   })
 
+  it('يحذف السلة المعلقة فقط عند وصول tombstone من الخادم', async () => {
+    const cartId = '70000000-0000-4000-8000-000000000191'
+    await db.suspendedCarts.add({
+      id: cartId, storeId, name: 'سلة مؤجلة', lines: [], discount: 0,
+      suspendedAt: at, createdAt: at, updatedAt: at,
+    })
+    const deletion = tx(1, 'suspendedCart', cartId, {
+      id: cartId, store_id: storeId, name: 'سلة مؤجلة',
+      created_at: at, updated_at: at,
+    })
+    deletion.changes[0].operation = 'delete'
+
+    await applyStoreChangeTransaction(storeId, deletion)
+
+    expect(await db.suspendedCarts.get(cartId)).toBeUndefined()
+    expect(await db.syncCursors.get(storeId)).toMatchObject({ revision: 1 })
+  })
+
   it('يرفض تشغيل السحب على جهاز لم يكتمل bootstrap الخاص به', async () => {
     await db.syncCursors.delete(storeId)
     await expect(applyStoreChangeTransaction(storeId, tx(1, 'product', remoteProductId, {
