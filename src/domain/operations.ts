@@ -183,7 +183,7 @@ export async function createSale(input: SaleInput): Promise<Sale> {
     throw new Error('سعر البيع يجب أن يكون عدداً صحيحاً غير سالب')
   }
 
-  return db.transaction('rw', [db.operations, db.products, db.stores, db.sales, db.customers, db.debts, db.cashAccounts, db.cashMovements, db.stockMovements, db.syncOutbox], async () => {
+  return db.transaction('rw', [db.operations, db.products, db.productVariants, db.stores, db.sales, db.customers, db.debts, db.cashAccounts, db.cashMovements, db.stockMovements, db.syncOutbox], async () => {
     const existingOperation = await db.operations.where('[storeId+idempotencyKey]').equals([input.storeId, input.idempotencyKey]).first()
     if (existingOperation) {
       const existing = await db.sales.get(existingOperation.referenceId)
@@ -193,6 +193,7 @@ export async function createSale(input: SaleInput): Promise<Sale> {
         const product = await db.products.get(requested.productId)
         return Boolean(product) &&
           stored.productId === requested.productId &&
+          stored.variantId === requested.variantId &&
           stored.enteredQuantity === requested.quantity &&
           stored.enteredUnit === (requested.unit ?? product!.unit) &&
           stored.unitPrice === requested.unitPrice
@@ -264,6 +265,86 @@ export async function createSale(input: SaleInput): Promise<Sale> {
     const saleLineResults: Array<{ index: number; line: SaleLine }> = []
     for (const entry of grossLines) {
       const { product, lines, quantity } = entry
+      const productVariants = await db.productVariants.where('productId').equals(product.id).toArray()
+      if (productVariants.length > 0 || lines.some((item) => item.line.variantId)) {
+        if (lines.some((item) => !item.line.variantId)) {
+          throw new Error('هذا الصنف مُدار بالمقاسات أو الخيارات؛ اختر المتغير لكل سطر بيع')
+        }
+        const byVariant = new Map<string, typeof lines>()
+        for (const item of lines) {
+          const key = item.line.variantId!
+          const bucket = byVariant.get(key) ?? []
+          bucket.push(item)
+          byVariant.set(key, bucket)
+        }
+        let aggregateCost = 0
+        for (const [variantId, variantLines] of byVariant) {
+          const variant = await db.productVariants.get(variantId)
+          if (!variant || variant.storeId !== input.storeId || variant.productId !== product.id || variant.archived) {
+            throw new Error('متغير المنتج غير موجود أو غير نشط')
+          }
+          if (!Number.isSafeInteger(variant.quantity) || !Number.isSafeInteger(variant.stockValue) ||
+              variant.stockValue < 0 || !Number.isSafeInteger(variant.unitCost) || variant.unitCost < 0) {
+            throw new Error('بيانات مخزون المتغير غير صالحة')
+          }
+          const variantQuantity = variantLines.reduce((sum, item) => sum + item.stockQuantity, 0)
+          if (!Number.isSafeInteger(variantQuantity)) throw new Error('كمية المتغير تتجاوز الحد المسموح')
+          if (store.preventNegativeStock && variantQuantity > variant.quantity) {
+            throw new Error(`لا يمكن بيع كمية تتجاوز مخزون الخيار ${[variant.size, variant.color, variant.model].filter(Boolean).join(' / ')}`)
+          }
+          const knownQuantity = Math.min(Math.max(variant.quantity, 0), variantQuantity)
+          const knownCost = variant.quantity > 0 && variant.stockValue > 0
+            ? allocateStockCost(variant.stockValue, variant.quantity, knownQuantity)
+            : knownQuantity * variant.unitCost
+          const excessQuantity = variantQuantity - knownQuantity
+          const excessCost = excessQuantity * variant.unitCost
+          const totalVariantCost = knownCost + excessCost
+          if (![knownCost, excessCost, totalVariantCost].every(Number.isSafeInteger)) throw new Error('تعذر حساب تكلفة المتغير')
+          variant.quantity -= variantQuantity
+          variant.stockValue = Math.max(0, variant.stockValue - knownCost)
+          if (variant.quantity === 0) variant.stockValue = 0
+          variant.unitCost = variant.quantity > 0 && variant.stockValue > 0
+            ? Math.floor(variant.stockValue / variant.quantity)
+            : variant.unitCost
+          variant.updatedAt = new Date().toISOString()
+          await db.productVariants.put(variant)
+          aggregateCost += totalVariantCost
+          let remainingCost = totalVariantCost
+          let remainingQuantity = variantQuantity
+          for (const item of variantLines) {
+            const lineCost = allocateStockCost(remainingCost, remainingQuantity, item.stockQuantity)
+            const variantLabelSnapshot = [variant.size, variant.color, variant.model].filter(Boolean).join(' / ') || undefined
+            saleLineResults.push({
+              index: item.index,
+              line: {
+                lineId: uuid(),
+                productId: product.id,
+                variantId: variant.id,
+                variantLabelSnapshot,
+                quantity: item.stockQuantity,
+                enteredQuantity: item.line.quantity,
+                enteredUnit: item.enteredUnit,
+                conversionFactorSnapshot: item.enteredUnit === 'carton' ? product.unitsPerCarton : undefined,
+                unitPrice: item.line.unitPrice,
+                lineTotal: item.line.unitPrice * item.line.quantity - (lineDiscounts.get(item.index) ?? 0),
+                cost: lineCost,
+                costKnown: variant.stockValue > 0 || variant.unitCost > 0,
+              },
+            })
+            remainingCost -= lineCost
+            remainingQuantity -= item.stockQuantity
+          }
+        }
+        const resultingQuantity = product.quantity - quantity
+        if (!Number.isSafeInteger(resultingQuantity)) throw new Error('كمية المخزون بعد البيع تتجاوز الحد المسموح')
+        if (store.preventNegativeStock && resultingQuantity < 0) throw new Error(`لا يمكن بيع ${product.name} بكمية تتجاوز المخزون`)
+        product.quantity = resultingQuantity
+        product.stockValue = Math.max(0, product.stockValue - aggregateCost)
+        if (product.quantity === 0) product.stockValue = 0
+        product.updatedAt = new Date().toISOString()
+        await db.products.put(product)
+        continue
+      }
       const resultingQuantity = product.quantity - quantity
       if (!Number.isSafeInteger(resultingQuantity)) throw new Error('كمية المخزون بعد البيع تتجاوز الحد المسموح')
       if (store.preventNegativeStock && resultingQuantity < 0) throw new Error(`لا يمكن بيع ${product.name} بكمية تتجاوز المخزون`)
@@ -351,7 +432,7 @@ export async function createSale(input: SaleInput): Promise<Sale> {
     for (const line of saleLines) {
       await db.stockMovements.put({
         id: crypto.randomUUID(), storeId: input.storeId, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(),
-        dateKey, productId: line.productId, type: 'sale', quantityChange: -line.quantity, costImpact: -line.cost, referenceId: sale.id,
+        dateKey, productId: line.productId, variantId: line.variantId, type: 'sale', quantityChange: -line.quantity, costImpact: -line.cost, referenceId: sale.id,
       })
     }
 
@@ -411,7 +492,7 @@ export async function createPurchase(input: PurchaseInput): Promise<Purchase> {
     if (!Number.isSafeInteger(expectedLineTotal) || (line.lineTotal !== undefined && line.lineTotal !== expectedLineTotal)) throw new Error('إجمالي سطر الشراء غير صحيح')
   }
 
-  return db.transaction('rw', [db.operations, db.products, db.stores, db.purchases, db.suppliers, db.debts, db.cashAccounts, db.cashMovements, db.stockMovements, db.syncOutbox], async () => {
+  return db.transaction('rw', [db.operations, db.products, db.productVariants, db.stores, db.purchases, db.suppliers, db.debts, db.cashAccounts, db.cashMovements, db.stockMovements, db.syncOutbox], async () => {
     const existingOperation = await db.operations.where('[storeId+idempotencyKey]').equals([input.storeId, input.idempotencyKey]).first()
     if (existingOperation) {
       const existing = await db.purchases.get(existingOperation.referenceId)
@@ -422,6 +503,7 @@ export async function createPurchase(input: PurchaseInput): Promise<Purchase> {
         const requestedLineTotal = requested.lineTotal ?? requested.quantity * requested.unitCost
         return Boolean(product) &&
           stored.productId === requested.productId &&
+          stored.variantId === requested.variantId &&
           stored.enteredQuantity === requested.quantity &&
           stored.enteredUnit === (requested.unit ?? product!.unit) &&
           stored.unitCost === requested.unitCost &&
@@ -457,12 +539,41 @@ export async function createPurchase(input: PurchaseInput): Promise<Purchase> {
       const product = await db.products.get(line.productId)
       if (!product) throw new Error('صنف غير موجود')
       if (product.storeId !== input.storeId) throw new Error('الصنف لا ينتمي لهذا المحل')
+      const productVariants = await db.productVariants.where('productId').equals(product.id).toArray()
+      if (productVariants.length > 0 && !line.variantId) {
+        throw new Error('هذا الصنف مُدار بالمقاسات أو الخيارات؛ اختر المتغير قبل تسجيل الشراء')
+      }
+      const variant = line.variantId ? await db.productVariants.get(line.variantId) : undefined
+      if (line.variantId && (!variant || variant.storeId !== input.storeId || variant.productId !== product.id || variant.archived)) {
+        throw new Error('متغير المنتج غير موجود أو غير نشط')
+      }
       const enteredUnit: SaleQuantityUnit = line.unit ?? product.unit
       const stockQuantity = normalizeStockQuantity(line.quantity, enteredUnit, product.unit, product.unitsPerCarton)
       if (!Number.isSafeInteger(product.quantity) || !Number.isSafeInteger(product.stockValue) || product.stockValue < 0 || (product.quantity <= 0 && product.stockValue !== 0)) throw new Error('رصيد مخزون الصنف غير صالح أو لا تتطابق كميته مع قيمته')
       const nextQuantity = product.quantity + stockQuantity
       if (!Number.isSafeInteger(nextQuantity)) throw new Error('كمية المخزون تتجاوز الحد المسموح')
-      if (product.quantity < 0) {
+      if (variant) {
+        if (!Number.isSafeInteger(variant.quantity) || !Number.isSafeInteger(variant.stockValue) ||
+            variant.stockValue < 0 || !Number.isSafeInteger(variant.unitCost) || variant.unitCost < 0) {
+          throw new Error('بيانات مخزون المتغير غير صالحة')
+        }
+        const nextVariantQuantity = variant.quantity + stockQuantity
+        const nextVariantValue = variant.stockValue + lineTotal
+        if (!Number.isSafeInteger(nextVariantQuantity) || !Number.isSafeInteger(nextVariantValue)) {
+          throw new Error('مخزون المتغير يتجاوز الحد المسموح')
+        }
+        variant.quantity = nextVariantQuantity
+        variant.stockValue = nextVariantValue
+        variant.unitCost = nextVariantQuantity > 0 ? Math.floor(nextVariantValue / nextVariantQuantity) : line.unitCost
+        variant.retailPrice = variant.retailPrice || product.retailPrice
+        variant.wholesalePrice = variant.wholesalePrice || product.wholesalePrice
+        variant.updatedAt = new Date().toISOString()
+        await db.productVariants.put(variant)
+        const nextParentValue = product.stockValue + lineTotal
+        if (!Number.isSafeInteger(nextParentValue)) throw new Error('قيمة مخزون المنتج تتجاوز الحد المسموح')
+        product.quantity = nextQuantity
+        product.stockValue = nextParentValue
+      } else if (product.quantity < 0) {
         const remainingQuantity = nextQuantity > 0 ? nextQuantity : 0
         product.stockValue = remainingQuantity > 0 ? roundedProportionalAmount(lineTotal, remainingQuantity, stockQuantity) : 0
         product.quantity = nextQuantity
@@ -475,13 +586,13 @@ export async function createPurchase(input: PurchaseInput): Promise<Purchase> {
       product.lastKnownCost = calculateLastKnownCost(line.unitCost, enteredUnit, product.unit, product.unitsPerCarton)
       product.updatedAt = new Date().toISOString()
       await db.products.put(product)
-      persistedLines.push({ lineId: uuid(), productId: line.productId, quantity: stockQuantity, enteredQuantity: line.quantity, enteredUnit, conversionFactorSnapshot: enteredUnit === 'carton' ? product.unitsPerCarton : undefined, unitCost: line.unitCost, lineTotal })
+      persistedLines.push({ lineId: uuid(), productId: line.productId, variantId: variant?.id, variantLabelSnapshot: variant ? [variant.size, variant.color, variant.model].filter(Boolean).join(' / ') || undefined : undefined, quantity: stockQuantity, enteredQuantity: line.quantity, enteredUnit, conversionFactorSnapshot: enteredUnit === 'carton' ? product.unitsPerCarton : undefined, unitCost: line.unitCost, lineTotal })
     }
 
     const purchase: Purchase = { ...base(input.storeId), dateKey, supplierId: input.supplierId, lines: persistedLines, total, cashPaid: input.cashPaid, creditPaid: input.creditPaid, status: 'confirmed', idempotencyKey: input.idempotencyKey }
     await db.purchases.put(purchase)
     for (const line of persistedLines) {
-      await db.stockMovements.put({ ...base(input.storeId), dateKey, productId: line.productId, type: 'purchase', quantityChange: line.quantity, costImpact: line.lineTotal, referenceId: purchase.id })
+      await db.stockMovements.put({ ...base(input.storeId), dateKey, productId: line.productId, variantId: line.variantId, type: 'purchase', quantityChange: line.quantity, costImpact: line.lineTotal, referenceId: purchase.id })
     }
 
     if (input.cashPaid > 0) {
