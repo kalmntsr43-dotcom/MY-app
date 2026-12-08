@@ -131,7 +131,7 @@ describe('معاملات المرحلة 2A', () => {
       idempotencyKey: 'outbox-coverage-purchase-return',
     })
 
-    const creditSale = await createSale({
+    await createSale({
       storeId: store.id, customerId: customer.id,
       lines: [{ productId: product.id, quantity: 1, unitPrice: 150 }],
       cashPaid: 0, creditPaid: 150, idempotencyKey: 'outbox-coverage-credit-sale',
