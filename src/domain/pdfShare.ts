@@ -143,7 +143,9 @@ export function createArabicPdf(input: PdfDocumentInput, filename: string): File
   for (let id = 1; id <= objects.length; id += 1) xref += `${String(offsets[id]).padStart(10, '0')} 00000 n \n`
   const trailer = encoder.encode(`trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xrefOffset}\n%%EOF`)
   const bytes = joinBytes([encoder.encode('%PDF-1.4\n'), ...objects, encoder.encode(xref), trailer])
-  return new File([bytes], filename, { type: 'application/pdf' })
+  const pdfBuffer = new ArrayBuffer(bytes.byteLength)
+  new Uint8Array(pdfBuffer).set(bytes)
+  return new File([pdfBuffer], filename, { type: 'application/pdf' })
 }
 
 export async function sharePdfViaWhatsApp(file: File, phone: string, message: string): Promise<'shared' | 'downloaded'> {
