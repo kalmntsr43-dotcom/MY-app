@@ -24,6 +24,17 @@ function addUnique(target: SyncDependency[], entityType: SyncEntityType, localId
   }
 }
 
+function cashAccountDependency(target: SyncDependency[], payload: Record<string, unknown>) {
+  const movements = Array.isArray(payload.cashMovements)
+    ? payload.cashMovements
+    : payload.movement
+      ? [payload.movement]
+      : []
+  if (movements.length === 0) return
+  const account = asRecord(payload.cashAccount)
+  addUnique(target, 'cashAccount', account?.id, 'حساب الصندوق')
+}
+
 function lineProductDependencies(target: SyncDependency[], lines: unknown) {
   if (!Array.isArray(lines)) throw new Error('حمولة حدث المزامنة تفتقد قائمة الأصناف.')
   for (const line of lines) {
@@ -50,6 +61,7 @@ export function getSyncEventDependencies(event: Pick<SyncOutboxRecord, 'eventTyp
       if (!sale) throw new Error('حمولة البيع غير صالحة.')
       lineProductDependencies(dependencies, sale.lines)
       if (sale.customerId) addUnique(dependencies, 'customer', sale.customerId, 'العميل')
+      cashAccountDependency(dependencies, payload)
       break
     }
     case 'purchase.created': {
@@ -57,6 +69,7 @@ export function getSyncEventDependencies(event: Pick<SyncOutboxRecord, 'eventTyp
       if (!purchase) throw new Error('حمولة الشراء غير صالحة.')
       lineProductDependencies(dependencies, purchase.lines)
       if (purchase.supplierId) addUnique(dependencies, 'supplier', purchase.supplierId, 'المورد')
+      cashAccountDependency(dependencies, payload)
       break
     }
     case 'payment.created': {
@@ -72,6 +85,7 @@ export function getSyncEventDependencies(event: Pick<SyncOutboxRecord, 'eventTyp
         if (!item) throw new Error('أحد توزيعات التسديد غير صالح.')
         addUnique(dependencies, 'debt', item.debtId, 'الدين')
       }
+      cashAccountDependency(dependencies, payload)
       break
     }
     case 'sale_return.created': {
@@ -80,6 +94,7 @@ export function getSyncEventDependencies(event: Pick<SyncOutboxRecord, 'eventTyp
       if (!saleReturn || !sale) throw new Error('حمولة مرتجع البيع غير صالحة.')
       addUnique(dependencies, 'sale', sale.id, 'فاتورة البيع')
       lineProductDependencies(dependencies, saleReturn.lines)
+      cashAccountDependency(dependencies, payload)
       break
     }
     case 'purchase_return.created': {
@@ -88,6 +103,7 @@ export function getSyncEventDependencies(event: Pick<SyncOutboxRecord, 'eventTyp
       if (!purchaseReturn || !purchase) throw new Error('حمولة مرتجع الشراء غير صالحة.')
       addUnique(dependencies, 'purchase', purchase.id, 'فاتورة الشراء')
       lineProductDependencies(dependencies, purchaseReturn.lines)
+      cashAccountDependency(dependencies, payload)
       break
     }
     case 'inventory.damage_created': {
@@ -103,11 +119,18 @@ export function getSyncEventDependencies(event: Pick<SyncOutboxRecord, 'eventTyp
     case 'sale.cancelled': {
       const sale = asRecord(payload.sale)
       addUnique(dependencies, 'sale', sale?.id, 'فاتورة البيع')
+      cashAccountDependency(dependencies, payload)
       break
     }
     case 'purchase.cancelled': {
       const purchase = asRecord(payload.purchase)
       addUnique(dependencies, 'purchase', purchase?.id, 'فاتورة الشراء')
+      cashAccountDependency(dependencies, payload)
+      break
+    }
+    case 'expense.created':
+    case 'cash.withdrawal_created': {
+      cashAccountDependency(dependencies, payload)
       break
     }
     case 'debt.opening_created': {
