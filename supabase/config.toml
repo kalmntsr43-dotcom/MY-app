@@ -14,9 +14,6 @@ major_version = 17
 [studio]
 enabled = false
 
-[inbucket]
-enabled = false
-
 [analytics]
 enabled = false
 
