@@ -50,6 +50,10 @@ describe('إدارة المنتجات', () => {
     })
   })
 
+  it('يرفض ملف CSV بعلامات اقتباس غير مكتملة', () => {
+    expect(() => previewProductCsv('"اسم غير مكتمل,10,100')).toThrow('علامات الاقتباس')
+  })
+
   it('يرفض استيراد ملف CSV فارغ', async () => {
     await expect(importProductCsv('store-1', '  \n , , \n')).rejects.toThrow('لا يحتوي على منتجات')
     expect(await db.products.where('storeId').equals('store-1').count()).toBe(0)
