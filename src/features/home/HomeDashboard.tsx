@@ -77,17 +77,17 @@ export function HomeDashboard({ store }: Props) {
 
   return (
     <div className="mx-auto w-full max-w-6xl px-3 py-5 sm:px-5 md:px-8 md:py-7">
-      <section className="relative overflow-hidden rounded-[28px] bg-[#0f2a47] p-5 text-white shadow-sm sm:p-7 lg:p-8">
+      <section className="relative overflow-hidden rounded-[24px] bg-[#0f2a47] p-5 text-white shadow-[0_12px_32px_rgba(15,42,71,0.12)] sm:p-7 lg:p-8">
         <div className="pointer-events-none absolute -left-12 -top-16 h-56 w-56 rounded-full border-[28px] border-white/5" />
         <div className="relative flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
           <div className="min-w-0">
             <p className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1.5 text-xs font-bold text-slate-100">
               <span className="h-2 w-2 rounded-full bg-slate-300" /> إدارة المحل
             </p>
-            <h1 className="mt-3 text-2xl font-black leading-tight sm:text-3xl">{store.name}</h1>
+            <h1 className="mt-3 text-[1.65rem] font-black leading-tight sm:text-3xl">{store.name}</h1>
             <p className="mt-2 max-w-xl text-sm leading-7 text-slate-200">أهلاً بك. من هنا تتابع محلك وتصل بسرعة إلى أهم أعمالك اليومية.</p>
           </div>
-          <NavLink to="/pos" className="inline-flex min-h-14 shrink-0 items-center justify-center gap-3 rounded-2xl bg-[#e8590c] px-6 text-base font-extrabold text-white shadow-lg shadow-black/10 transition hover:bg-[#cf4e0b] focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-white">
+          <NavLink to="/pos" className="inline-flex min-h-14 shrink-0 items-center justify-center gap-3 rounded-xl bg-[#e8590c] px-6 text-base font-extrabold text-white shadow-lg shadow-black/10 transition hover:bg-[#cf4e0b] focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-white">
             <ShoppingCart size={21} /> ابدأ البيع الآن <ArrowLeft size={18} />
           </NavLink>
         </div>
@@ -104,10 +104,10 @@ export function HomeDashboard({ store }: Props) {
           </ol>
         </section>
       )}
-      <section className="mt-7" aria-labelledby="today-summary-title">
+      <section className="mt-6" aria-labelledby="today-summary-title">
         <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
           <div>
-            <h2 id="today-summary-title" className="text-lg font-black text-[#0f2238]">نظرة سريعة على المحل</h2>
+            <h2 id="today-summary-title" className="text-lg font-black tracking-tight text-[#0f2238]">نظرة سريعة على المحل</h2>
             <p className="mt-1 text-xs leading-5 text-slate-500">ملخص اليوم والأرصدة الحالية من عملياتك المسجلة</p>
           </div>
           <NavLink to="/reports" className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-xs font-bold text-slate-700 transition hover:border-[#0f2a47] hover:text-[#0f2a47]">
@@ -117,7 +117,7 @@ export function HomeDashboard({ store }: Props) {
 
         {loading ? (
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-            {cards.map((card) => <div key={card.label} className="h-28 animate-pulse rounded-2xl border border-slate-200 bg-white" />)}
+            {cards.map((card) => <div key={card.label} className="h-28 animate-pulse rounded-2xl border border-slate-200/80 bg-white" />)}
           </div>
         ) : error ? (
           <div className="rounded-2xl border border-red-100 bg-white p-5" role="alert">
@@ -131,20 +131,51 @@ export function HomeDashboard({ store }: Props) {
             </div>
           </div>
         ) : (
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-            {cards.map((card) => {
-              const Icon = card.icon
-              return (
-                <article key={card.label} className={`min-w-0 rounded-2xl border border-slate-200 border-r-4 ${card.accent} bg-white p-4 shadow-[0_2px_10px_rgba(15,34,56,0.03)] sm:p-5`}>
-                  <div className="flex items-center justify-between gap-3">
-                    <p className="text-xs font-bold text-slate-500">{card.label}</p>
-                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-slate-50 text-[#0f2a47]"><Icon size={18} /></span>
-                  </div>
-                  <p className="mt-3 break-words text-xl font-black tabular-nums text-[#0f2238] sm:text-2xl">{card.value}</p>
-                  <p className="mt-1 text-[11px] leading-5 text-slate-500">{card.hint}</p>
-                </article>
-              )
-            })}
+          <div className="space-y-6">
+            <div>
+              <div className="mb-3 flex items-center gap-2">
+                <span className="h-5 w-1 rounded-full bg-[#e8590c]" />
+                <h3 className="text-sm font-extrabold text-[#0f2a47]">أداء اليوم</h3>
+                <span className="text-[11px] text-slate-400">حركة البيع والربح</span>
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                {cards.slice(0, 2).map((card) => {
+                  const Icon = card.icon
+                  return (
+                    <article key={card.label} className="min-w-0 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_3px_14px_rgba(15,34,56,0.035)] sm:p-5">
+                      <div className="flex items-center justify-between gap-3">
+                        <p className="text-sm font-bold text-slate-600">{card.label}</p>
+                        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-orange-50 text-[#c94d0b]"><Icon size={19} /></span>
+                      </div>
+                      <p className="mt-3 break-words text-2xl font-black tabular-nums text-[#0f2238] sm:text-[1.75rem]">{card.value}</p>
+                      <p className="mt-1 text-xs leading-5 text-slate-500">{card.hint}</p>
+                    </article>
+                  )
+                })}
+              </div>
+            </div>
+            <div>
+              <div className="mb-3 flex items-center gap-2">
+                <span className="h-5 w-1 rounded-full bg-[#0f2a47]" />
+                <h3 className="text-sm font-extrabold text-[#0f2a47]">الأرصدة والمخزون</h3>
+                <span className="text-[11px] text-slate-400">الوضع الحالي للمحل</span>
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                {cards.slice(2).map((card) => {
+                  const Icon = card.icon
+                  return (
+                    <article key={card.label} className="min-w-0 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_3px_14px_rgba(15,34,56,0.035)]">
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="text-xs font-bold leading-5 text-slate-600">{card.label}</p>
+                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-slate-50 text-[#0f2a47]"><Icon size={18} /></span>
+                      </div>
+                      <p className="mt-3 break-words text-xl font-black tabular-nums text-[#0f2238]">{card.value}</p>
+                      <p className="mt-1 text-[11px] leading-5 text-slate-500">{card.hint}</p>
+                    </article>
+                  )
+                })}
+              </div>
+            </div>
           </div>
         )}
       </section>
@@ -178,7 +209,7 @@ export function HomeDashboard({ store }: Props) {
         </section>
       )}
 
-      <section className="mt-7" aria-labelledby="work-shortcuts-title">
+      <section className="mt-6" aria-labelledby="work-shortcuts-title">
         <div className="mb-3">
           <h2 id="work-shortcuts-title" className="text-lg font-black text-[#0f2238]">ماذا تريد أن تنجز؟</h2>
           <p className="mt-1 text-xs text-slate-500">اختصارات مباشرة للمهام المتكررة</p>
