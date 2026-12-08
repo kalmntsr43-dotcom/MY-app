@@ -108,7 +108,10 @@ function assertStoreRow(row: SnapshotRow, storeId: string): Row {
   return data
 }
 
-export async function hydrateEmptyStoreFromSnapshot(snapshot: StoreSnapshot): Promise<HydrationSummary> {
+export async function hydrateEmptyStoreFromSnapshot(
+  snapshot: StoreSnapshot,
+  options: { allowExistingEmptyStore?: boolean } = {},
+): Promise<HydrationSummary> {
   if (!snapshot.storeId || snapshot.rows.length !== snapshot.totalRows ||
       !Number.isSafeInteger(snapshot.baseRevision) || snapshot.baseRevision < 0) {
     throw new Error('النسخة السحابية غير مكتملة ولا يمكن استعادتها.')
@@ -338,7 +341,9 @@ export async function hydrateEmptyStoreFromSnapshot(snapshot: StoreSnapshot): Pr
 
   await db.transaction('rw', tables, async () => {
     const existingStore = await db.stores.get(snapshot.storeId)
-    if (existingStore) throw new Error('هذا المحل موجود على الجهاز؛ لن نستبدل بياناته أثناء الاستعادة.')
+    if (existingStore && !options.allowExistingEmptyStore) {
+      throw new Error('هذا المحل موجود على الجهاز؛ لن نستبدل بياناته أثناء الاستعادة.')
+    }
     const pending = await db.syncOutbox.where('storeId').equals(snapshot.storeId).count()
     if (pending > 0) throw new Error('توجد عمليات محلية تنتظر المزامنة؛ لن نمسحها أو نستبدلها.')
 
@@ -368,7 +373,8 @@ export async function hydrateEmptyStoreFromSnapshot(snapshot: StoreSnapshot): Pr
       throw new Error('توجد بيانات محلية لهذا المحل؛ لن نستبدلها بالنسخة السحابية.')
     }
 
-    await db.stores.add(store)
+    if (existingStore) await db.stores.put({ ...store, role: existingStore.role })
+    else await db.stores.add(store)
     if (products.length) await db.products.bulkAdd(products)
     if (customers.length) await db.customers.bulkAdd(customers)
     if (suppliers.length) await db.suppliers.bulkAdd(suppliers)
