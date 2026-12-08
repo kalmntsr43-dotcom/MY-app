@@ -70,6 +70,24 @@ describe('معالج أول تشغيل', () => {
     expect(sales).toBe(0)
   })
 
+  it('يتراجع عن تهيئة المحل محلياً إذا تعذر تسجيل حدث المزامنة', async () => {
+    const add = vi.spyOn(db.syncOutbox, 'add').mockRejectedValueOnce(new Error('queue_failed'))
+    await expect(completeFirstRun({
+      storeName: 'محل اختبار',
+      activity: 'mixed',
+      openingCash: 1000,
+      inventory: [{ name: 'سكر', quantity: 2, costPerUnit: 100 }],
+      customerDebts: [],
+      supplierDebts: [],
+      idempotencyKey: 'setup-test-rollback',
+    })).rejects.toThrow('queue_failed')
+    expect(await db.stores.count()).toBe(0)
+    expect(await db.products.count()).toBe(0)
+    expect(await db.cashAccounts.count()).toBe(0)
+    expect(await db.syncOutbox.count()).toBe(0)
+    add.mockRestore()
+  })
+
   it('يرفض رصيدًا افتتاحيًا سالبًا ويدعم الأرقام العربية', async () => {
     await expect(completeFirstRun({
       storeName: 'محل اختبار',
