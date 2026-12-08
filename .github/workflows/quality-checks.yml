@@ -38,7 +38,7 @@ jobs:
         with:
           version: latest
       - name: Start isolated local Supabase
-        run: supabase start -x studio,inbucket,analytics,vector,logflare,edge-runtime
+        run: supabase start -x studio,mailpit,vector,logflare,edge-runtime
       - name: Apply every migration from an empty database
         run: supabase db reset --local
       - name: Stop local Supabase
