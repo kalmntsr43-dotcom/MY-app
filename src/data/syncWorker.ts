@@ -17,6 +17,8 @@ const SUPPORTED_EVENTS: SyncEventType[] = [
   'payment.created',
   'expense.created',
   'cash.withdrawal_created',
+  'sale_return.created',
+  'purchase_return.created',
   'product.updated',
   'product.archived',
   'customer.created',
@@ -75,6 +77,10 @@ function expectedEntityType(eventType: SyncEventType): SyncEntityType {
       return 'expense'
     case 'cash.withdrawal_created':
       return 'cashMovement'
+    case 'sale_return.created':
+      return 'saleReturn'
+    case 'purchase_return.created':
+      return 'purchaseReturn'
     case 'debt.opening_created':
       return 'debt'
     case 'cash.opening_created':
@@ -185,7 +191,90 @@ async function applyEvent(event: SyncOutboxRecord): Promise<void> {
   let entityType = expectedEntityType(event.eventType)
   let openingMovementId: string | undefined
 
-  if (event.eventType === 'cash.withdrawal_created') {
+  if (event.eventType === 'sale_return.created') {
+    const saleReturn = asRecord(payload.saleReturn, 'مرتجع البيع')
+    const sale = asRecord(payload.sale, 'فاتورة البيع الأصلية')
+    localId = requiredString(saleReturn.id, 'معرّف مرتجع البيع')
+    const saleId = requiredString(saleReturn.saleId, 'معرّف فاتورة البيع')
+    if (sale.storeId !== event.storeId || sale.id !== saleId ||
+        saleReturn.storeId !== event.storeId || saleReturn.idempotencyKey !== event.idempotencyKey) {
+      throw new Error('بيانات مرتجع البيع لا تطابق الفاتورة أو المحل.')
+    }
+    const refundMode = requiredString(saleReturn.refundMode, 'طريقة رد مبلغ المرتجع')
+    if (refundMode !== 'cash' && refundMode !== 'credit') throw new Error('طريقة رد مبلغ المرتجع غير مدعومة.')
+    if (!Array.isArray(saleReturn.lines) || saleReturn.lines.length === 0) {
+      throw new Error('مرتجع البيع لا يحتوي على أسطر.')
+    }
+    const lines = saleReturn.lines.map((raw) => {
+      const line = asRecord(raw, 'سطر مرتجع البيع')
+      requiredString(line.productId, 'معرّف منتج المرتجع')
+      return {
+        sale_line_id: requiredString(line.saleLineId, 'مرجع سطر البيع الأصلي'),
+        quantity: requiredInteger(line.quantity, 'كمية مرتجع البيع'),
+      }
+    })
+    let localDebt: string | null = null
+    if (refundMode === 'credit') {
+      localDebt = validateDocumentDebt(
+        payload, event.storeId, requiredInteger(saleReturn.totalAmount, 'قيمة المرتجع'),
+        'customer', sale.customerId, saleId, 'مرتجع البيع',
+      )
+    }
+    entityType = 'saleReturn'
+    functionName = 'apply_sale_return_sync_event'
+    args = {
+      p_store_id: event.storeId,
+      p_local_return_id: localId,
+      p_local_sale_id: saleId,
+      p_local_debt_id: localDebt,
+      p_date_key: requiredString(saleReturn.dateKey, 'تاريخ مرتجع البيع'),
+      p_refund_mode: refundMode,
+      p_lines: lines,
+      p_event_key: event.idempotencyKey,
+      p_reason: null,
+    }
+  } else if (event.eventType === 'purchase_return.created') {
+    const purchaseReturn = asRecord(payload.purchaseReturn, 'مرتجع الشراء')
+    const purchase = asRecord(payload.purchase, 'فاتورة الشراء الأصلية')
+    localId = requiredString(purchaseReturn.id, 'معرّف مرتجع الشراء')
+    const purchaseId = requiredString(purchaseReturn.purchaseId, 'معرّف فاتورة الشراء')
+    if (purchase.storeId !== event.storeId || purchase.id !== purchaseId ||
+        purchaseReturn.storeId !== event.storeId || purchaseReturn.idempotencyKey !== event.idempotencyKey) {
+      throw new Error('بيانات مرتجع الشراء لا تطابق الفاتورة أو المحل.')
+    }
+    if (!Array.isArray(purchaseReturn.lines) || purchaseReturn.lines.length === 0) {
+      throw new Error('مرتجع الشراء لا يحتوي على أسطر.')
+    }
+    const lines = purchaseReturn.lines.map((raw) => {
+      const line = asRecord(raw, 'سطر مرتجع الشراء')
+      requiredString(line.productId, 'معرّف منتج المرتجع')
+      return {
+        purchase_line_id: requiredString(line.purchaseLineId, 'مرجع سطر الشراء الأصلي'),
+        quantity: requiredInteger(line.quantity, 'كمية مرتجع الشراء'),
+      }
+    })
+    const debts = payload.debts
+    if (!Array.isArray(debts) || debts.length > 1) throw new Error('قائمة ديون فاتورة الشراء غير صالحة.')
+    if (debts.length === 1) {
+      const debt = asRecord(debts[0], 'دين المورد')
+      if (debt.storeId !== event.storeId || debt.partyType !== 'supplier' ||
+          debt.partyId !== purchase.supplierId || debt.referenceId !== purchaseId) {
+        throw new Error('دين المورد لا يطابق فاتورة الشراء.')
+      }
+    }
+    entityType = 'purchaseReturn'
+    functionName = 'apply_purchase_return_sync_event'
+    args = {
+      p_store_id: event.storeId,
+      p_local_return_id: localId,
+      p_local_purchase_id: purchaseId,
+      p_date_key: requiredString(purchaseReturn.dateKey, 'تاريخ مرتجع الشراء'),
+      p_settlement_mode: debts.length > 0 ? 'mixed' : 'cash',
+      p_lines: lines,
+      p_event_key: event.idempotencyKey,
+      p_reason: null,
+    }
+  } else if (event.eventType === 'cash.withdrawal_created') {
     const movement = asRecord(payload.movement, 'حركة السحب')
     const account = asRecord(payload.cashAccount, 'حساب الصندوق')
     const operation = asRecord(payload.operation, 'سجل عملية السحب')
