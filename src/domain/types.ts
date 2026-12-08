@@ -185,7 +185,7 @@ export interface OperationLog extends BaseRecord {
 export interface SaleReturn extends BaseRecord {
   dateKey: string
   saleId: EntityId
-  lines: Array<{ productId: EntityId; quantity: number; amount: number; cost: number }>
+  lines: Array<{ saleLineId?: EntityId; productId: EntityId; quantity: number; amount: number; cost: number }>
   totalAmount: number
   refundMode: 'cash' | 'credit'
   idempotencyKey: string
@@ -194,7 +194,7 @@ export interface SaleReturn extends BaseRecord {
 export interface PurchaseReturn extends BaseRecord {
   dateKey: string
   purchaseId: EntityId
-  lines: Array<{ productId: EntityId; quantity: number; amount: number }>
+  lines: Array<{ purchaseLineId?: EntityId; productId: EntityId; quantity: number; amount: number }>
   totalAmount: number
   idempotencyKey: string
 }
