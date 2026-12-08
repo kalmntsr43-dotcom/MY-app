@@ -9,7 +9,8 @@ create table if not exists public.sync_entity_mappings (
   entity_type text not null check (entity_type in (
     'product','customer','supplier','sale','purchase','debt','payment',
     'paymentAllocation','cashAccount','cashMovement','expense',
-    'saleReturn','purchaseReturn','damage','stockCount','stockMovement'
+    'saleReturn','purchaseReturn','saleLine','purchaseLine',
+    'saleReturnLine','purchaseReturnLine','damage','stockCount','stockMovement'
   )),
   local_entity_id uuid not null,
   remote_entity_id uuid not null,
@@ -53,6 +54,7 @@ declare
   v_mapping_id uuid;
   v_existing_remote uuid;
   v_existing_local uuid;
+  v_remote_exists boolean := false;
   v_now timestamptz := now();
 begin
   if v_user_id is null then
@@ -66,11 +68,40 @@ begin
   if p_entity_type is null or p_entity_type not in (
     'product','customer','supplier','sale','purchase','debt','payment',
     'paymentAllocation','cashAccount','cashMovement','expense',
-    'saleReturn','purchaseReturn','damage','stockCount','stockMovement'
+    'saleReturn','purchaseReturn','saleLine','purchaseLine',
+    'saleReturnLine','purchaseReturnLine','damage','stockCount','stockMovement'
   ) or p_local_entity_id is null or p_remote_entity_id is null
      or length(trim(coalesce(p_source_event_key,''))) < 8
      or length(p_source_event_key) > 160 then
     raise exception 'invalid_sync_entity_mapping';
+  end if;
+
+  case p_entity_type
+    when 'product' then select exists(select 1 from public.products where id = p_remote_entity_id and store_id = p_store_id) into v_remote_exists;
+    when 'customer' then select exists(select 1 from public.customers where id = p_remote_entity_id and store_id = p_store_id) into v_remote_exists;
+    when 'supplier' then select exists(select 1 from public.suppliers where id = p_remote_entity_id and store_id = p_store_id) into v_remote_exists;
+    when 'sale' then select exists(select 1 from public.sales where id = p_remote_entity_id and store_id = p_store_id) into v_remote_exists;
+    when 'purchase' then select exists(select 1 from public.purchases where id = p_remote_entity_id and store_id = p_store_id) into v_remote_exists;
+    when 'saleLine' then select exists(select 1 from public.sale_lines where id = p_remote_entity_id and store_id = p_store_id) into v_remote_exists;
+    when 'purchaseLine' then select exists(select 1 from public.purchase_lines where id = p_remote_entity_id and store_id = p_store_id) into v_remote_exists;
+    when 'saleReturn' then select exists(select 1 from public.sale_returns where id = p_remote_entity_id and store_id = p_store_id) into v_remote_exists;
+    when 'purchaseReturn' then select exists(select 1 from public.purchase_returns where id = p_remote_entity_id and store_id = p_store_id) into v_remote_exists;
+    when 'saleReturnLine' then select exists(select 1 from public.sale_return_lines where id = p_remote_entity_id and store_id = p_store_id) into v_remote_exists;
+    when 'purchaseReturnLine' then select exists(select 1 from public.purchase_return_lines where id = p_remote_entity_id and store_id = p_store_id) into v_remote_exists;
+    when 'debt' then select exists(select 1 from public.debts where id = p_remote_entity_id and store_id = p_store_id) into v_remote_exists;
+    when 'payment' then select exists(select 1 from public.payments where id = p_remote_entity_id and store_id = p_store_id) into v_remote_exists;
+    when 'paymentAllocation' then select exists(select 1 from public.payment_allocations where id = p_remote_entity_id and store_id = p_store_id) into v_remote_exists;
+    when 'cashAccount' then select exists(select 1 from public.cash_accounts where id = p_remote_entity_id and store_id = p_store_id) into v_remote_exists;
+    when 'cashMovement' then select exists(select 1 from public.cash_movements where id = p_remote_entity_id and store_id = p_store_id) into v_remote_exists;
+    when 'expense' then select exists(select 1 from public.expenses where id = p_remote_entity_id and store_id = p_store_id) into v_remote_exists;
+    when 'damage' then select exists(select 1 from public.damages where id = p_remote_entity_id and store_id = p_store_id) into v_remote_exists;
+    when 'stockCount' then select exists(select 1 from public.stock_counts where id = p_remote_entity_id and store_id = p_store_id) into v_remote_exists;
+    when 'stockMovement' then select exists(select 1 from public.stock_movements where id = p_remote_entity_id and store_id = p_store_id) into v_remote_exists;
+    else v_remote_exists := false;
+  end case;
+
+  if not v_remote_exists then
+    raise exception 'remote_sync_entity_not_found_in_store';
   end if;
 
   insert into public.sync_entity_mappings(
