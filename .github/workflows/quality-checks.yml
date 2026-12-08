@@ -41,6 +41,8 @@ jobs:
         run: supabase start -x studio,mailpit,vector,logflare,edge-runtime
       - name: Apply every migration from an empty database
         run: supabase db reset --local
+      - name: Run database behavior and tenant isolation tests
+        run: supabase test db --local
       - name: Stop local Supabase
         if: always()
         run: supabase stop --no-backup
