@@ -792,7 +792,7 @@ export async function createPayment(input: PaymentInput): Promise<Payment> {
 export interface SaleReturnInput {
   storeId: EntityId
   saleId: EntityId
-  lines: Array<{ productId: EntityId; quantity: number }>
+  lines: Array<{ productId: EntityId; quantity: number; saleLineId?: EntityId }>
   refundMode: 'cash' | 'credit'
   idempotencyKey: string
   dateKey?: string
@@ -802,7 +802,7 @@ export interface SaleReturnInput {
 export interface PurchaseReturnInput {
   storeId: EntityId
   purchaseId: EntityId
-  lines: Array<{ productId: EntityId; quantity: number }>
+  lines: Array<{ productId: EntityId; quantity: number; purchaseLineId?: EntityId }>
   idempotencyKey: string
   dateKey?: string
   allowNegativeCash?: boolean
@@ -831,8 +831,15 @@ export async function createSaleReturn(input: SaleReturnInput): Promise<SaleRetu
       const restored = await db.saleReturns.get(existing.referenceId)
       if (existing.operation !== 'sale_return' || !restored) throw new Error('مفتاح العملية مستخدم لنوع عملية مختلف أو تعذر استعادة مرتجع البيع')
       const requested = new Map<string, number>()
-      for (const line of input.lines) requested.set(line.productId, (requested.get(line.productId) ?? 0) + line.quantity)
-      const stored = new Map(restored.lines.map((line) => [line.productId, line.quantity]))
+      for (const line of input.lines) {
+        const key = line.saleLineId ?? ('product:' + line.productId)
+        requested.set(key, (requested.get(key) ?? 0) + line.quantity)
+      }
+      const stored = new Map<string, number>()
+      for (const line of restored.lines) {
+        const key = line.saleLineId ?? ('product:' + line.productId)
+        stored.set(key, (stored.get(key) ?? 0) + line.quantity)
+      }
       const sameLines = requested.size === stored.size && [...requested].every(([id, quantity]) => stored.get(id) === quantity)
       if (restored.saleId !== input.saleId || restored.refundMode !== input.refundMode || !sameLines ||
           (input.dateKey !== undefined && restored.dateKey !== input.dateKey)) {
@@ -851,26 +858,33 @@ export async function createSaleReturn(input: SaleReturnInput): Promise<SaleRetu
       .filter((item) => item.saleId === sale.id)
       .toArray()
 
-    const returnedByProduct = new Map<string, { quantity: number; amount: number; cost: number }>()
+    const returnedByLine = new Map<string, { quantity: number; amount: number; cost: number }>()
     for (const item of previousReturns) {
       for (const line of item.lines) {
-        const previous = returnedByProduct.get(line.productId) ?? { quantity: 0, amount: 0, cost: 0 }
+        const sourceLines = sale.lines.filter((source) => source.productId === line.productId)
+        if (!line.saleLineId && sourceLines.length > 1) {
+          throw new Error('توجد مرتجعات قديمة لصنف مكرر في الفاتورة دون مرجع سطر؛ يلزم مراجعتها قبل متابعة المرتجع')
+        }
+        const key = line.saleLineId ?? ('product:' + line.productId)
+        const previous = returnedByLine.get(key) ?? { quantity: 0, amount: 0, cost: 0 }
         previous.quantity += line.quantity
         previous.amount += line.amount
         previous.cost += line.cost
         if (![previous.quantity, previous.amount, previous.cost].every(Number.isSafeInteger)) {
           throw new Error('سجلات المرتجعات السابقة غير صالحة')
         }
-        returnedByProduct.set(line.productId, previous)
+        returnedByLine.set(key, previous)
       }
     }
 
-    const requestedByProduct = new Map<string, number>()
+    const requestedByLine = new Map<string, { productId: string; saleLineId?: string; quantity: number }>()
     for (const item of input.lines) {
       if (!Number.isSafeInteger(item.quantity) || item.quantity <= 0) throw new Error('كمية المرتجع يجب أن تكون عدداً صحيحاً موجباً')
-      const combinedQuantity = (requestedByProduct.get(item.productId) ?? 0) + item.quantity
+      const key = item.saleLineId ?? ('product:' + item.productId)
+      const previous = requestedByLine.get(key)
+      const combinedQuantity = (previous?.quantity ?? 0) + item.quantity
       if (!Number.isSafeInteger(combinedQuantity)) throw new Error('إجمالي كمية المرتجع أكبر من الحد المسموح')
-      requestedByProduct.set(item.productId, combinedQuantity)
+      requestedByLine.set(key, { productId: item.productId, saleLineId: item.saleLineId, quantity: combinedQuantity })
     }
 
     const dateKey = input.dateKey ?? adenDateKey()
@@ -878,32 +892,30 @@ export async function createSaleReturn(input: SaleReturnInput): Promise<SaleRetu
     let totalAmount = 0
     let totalCost = 0
 
-    for (const [productId, quantity] of requestedByProduct) {
-      const soldLines = sale.lines.filter((line) => line.productId === productId)
-      if (soldLines.length === 0) throw new Error('الصنف غير موجود في فاتورة البيع')
-      const soldQuantity = soldLines.reduce((sum, line) => sum + line.quantity, 0)
-      const soldAmount = soldLines.reduce((sum, line) => sum + line.lineTotal, 0)
-      const soldCost = soldLines.reduce((sum, line) => sum + line.cost, 0)
-      if (![soldQuantity, soldAmount, soldCost].every(Number.isSafeInteger) ||
-          soldQuantity <= 0 || soldAmount < 0 || soldCost < 0) {
-        throw new Error('بيانات الصنف في الفاتورة غير صالحة للمرتجع')
-      }
-      const previous = returnedByProduct.get(productId) ?? { quantity: 0, amount: 0, cost: 0 }
+    for (const [lineKey, request] of requestedByLine) {
+      const candidates = sale.lines.filter((line) => line.productId === request.productId &&
+        (request.saleLineId ? line.lineId === request.saleLineId : true))
+      if (candidates.length === 0) throw new Error('سطر الصنف غير موجود في فاتورة البيع')
+      if (candidates.length > 1) throw new Error('الصنف مكرر في الفاتورة؛ اختر سطر الفاتورة المحدد قبل تنفيذ المرتجع')
+      const sourceLine = candidates[0]
+      if (request.saleLineId && sourceLine.lineId !== request.saleLineId) throw new Error('مرجع سطر فاتورة البيع غير مطابق')
+      const quantity = request.quantity
+      const previous = returnedByLine.get(lineKey) ?? { quantity: 0, amount: 0, cost: 0 }
       const cumulativeQuantity = previous.quantity + quantity
-      if (!Number.isSafeInteger(cumulativeQuantity) || cumulativeQuantity > soldQuantity) {
-        throw new Error('كمية المرتجع تتجاوز الكمية المباعة')
+      if (!Number.isSafeInteger(cumulativeQuantity) || cumulativeQuantity > sourceLine.quantity) {
+        throw new Error('كمية المرتجع تتجاوز الكمية المباعة في هذا السطر')
       }
-      const cumulativeAmount = roundedProportionalAmount(soldAmount, cumulativeQuantity, soldQuantity)
-      const cumulativeCost = roundedProportionalAmount(soldCost, cumulativeQuantity, soldQuantity)
+      const cumulativeAmount = roundedProportionalAmount(sourceLine.lineTotal, cumulativeQuantity, sourceLine.quantity)
+      const cumulativeCost = roundedProportionalAmount(sourceLine.cost, cumulativeQuantity, sourceLine.quantity)
       const amount = cumulativeAmount - previous.amount
       const cost = cumulativeCost - previous.cost
       if (amount < 0 || cost < 0) throw new Error('توزيع قيمة المرتجع غير صالح')
       totalAmount += amount
       totalCost += cost
       if (!Number.isSafeInteger(totalAmount) || !Number.isSafeInteger(totalCost)) throw new Error('إجمالي المرتجع أكبر من الحد المسموح')
-      returnedLines.push({ productId, quantity, amount, cost })
+      returnedLines.push({ saleLineId: sourceLine.lineId, productId: request.productId, quantity, amount, cost })
 
-      const product = await db.products.get(productId)
+      const product = await db.products.get(request.productId)
       if (!product) throw new Error('الصنف غير موجود')
       if (product.storeId !== input.storeId) throw new Error('الصنف لا ينتمي لهذا المحل')
       if (!Number.isSafeInteger(product.quantity) ||
@@ -1047,8 +1059,15 @@ export async function createPurchaseReturn(input: PurchaseReturnInput): Promise<
       const restored = await db.purchaseReturns.get(existing.referenceId)
       if (existing.operation !== 'purchase_return' || !restored) throw new Error('مفتاح العملية مستخدم لنوع عملية مختلف أو تعذر استعادة مرتجع الشراء')
       const requested = new Map<string, number>()
-      for (const line of input.lines) requested.set(line.productId, (requested.get(line.productId) ?? 0) + line.quantity)
-      const stored = new Map(restored.lines.map((line) => [line.productId, line.quantity]))
+      for (const line of input.lines) {
+        const key = line.purchaseLineId ?? ('product:' + line.productId)
+        requested.set(key, (requested.get(key) ?? 0) + line.quantity)
+      }
+      const stored = new Map<string, number>()
+      for (const line of restored.lines) {
+        const key = line.purchaseLineId ?? ('product:' + line.productId)
+        stored.set(key, (stored.get(key) ?? 0) + line.quantity)
+      }
       const sameLines = requested.size === stored.size && [...requested].every(([id, quantity]) => stored.get(id) === quantity)
       if (restored.purchaseId !== input.purchaseId || !sameLines ||
           (input.dateKey !== undefined && restored.dateKey !== input.dateKey)) {
@@ -1066,53 +1085,59 @@ export async function createPurchaseReturn(input: PurchaseReturnInput): Promise<
       .where('storeId').equals(input.storeId)
       .filter((item) => item.purchaseId === purchase.id)
       .toArray()
-    const returnedByProduct = new Map<string, { quantity: number; amount: number }>()
+    const returnedByLine = new Map<string, { quantity: number; amount: number }>()
     for (const item of previousReturns) {
       for (const line of item.lines) {
-        const previous = returnedByProduct.get(line.productId) ?? { quantity: 0, amount: 0 }
+        const sourceLines = purchase.lines.filter((source) => source.productId === line.productId)
+        if (!line.purchaseLineId && sourceLines.length > 1) {
+          throw new Error('توجد مرتجعات شراء قديمة لصنف مكرر دون مرجع سطر؛ يلزم مراجعتها قبل المتابعة')
+        }
+        const key = line.purchaseLineId ?? ('product:' + line.productId)
+        const previous = returnedByLine.get(key) ?? { quantity: 0, amount: 0 }
         previous.quantity += line.quantity
         previous.amount += line.amount
         if (![previous.quantity, previous.amount].every(Number.isSafeInteger)) {
           throw new Error('سجلات المرتجعات السابقة غير صالحة')
         }
-        returnedByProduct.set(line.productId, previous)
+        returnedByLine.set(key, previous)
       }
     }
 
-    const requestedByProduct = new Map<string, number>()
+    const requestedByLine = new Map<string, { productId: string; purchaseLineId?: string; quantity: number }>()
     for (const item of input.lines) {
       if (!Number.isSafeInteger(item.quantity) || item.quantity <= 0) throw new Error('كمية المرتجع يجب أن تكون عدداً صحيحاً موجباً')
-      const combinedQuantity = (requestedByProduct.get(item.productId) ?? 0) + item.quantity
+      const key = item.purchaseLineId ?? ('product:' + item.productId)
+      const previous = requestedByLine.get(key)
+      const combinedQuantity = (previous?.quantity ?? 0) + item.quantity
       if (!Number.isSafeInteger(combinedQuantity)) throw new Error('إجمالي كمية المرتجع أكبر من الحد المسموح')
-      requestedByProduct.set(item.productId, combinedQuantity)
+      requestedByLine.set(key, { productId: item.productId, purchaseLineId: item.purchaseLineId, quantity: combinedQuantity })
     }
 
     const dateKey = input.dateKey ?? adenDateKey()
     const resultLines: PurchaseReturn['lines'] = []
     const stockCostRemoved = new Map<string, number>()
     let totalAmount = 0
-    for (const [productId, quantity] of requestedByProduct) {
-      const purchasedLines = purchase.lines.filter((line) => line.productId === productId)
-      if (purchasedLines.length === 0) throw new Error('الصنف غير موجود في فاتورة الشراء')
-      const purchasedQuantity = purchasedLines.reduce((sum, line) => sum + line.quantity, 0)
-      const purchasedAmount = purchasedLines.reduce((sum, line) => sum + line.lineTotal, 0)
-      if (![purchasedQuantity, purchasedAmount].every(Number.isSafeInteger) ||
-          purchasedQuantity <= 0 || purchasedAmount < 0) {
-        throw new Error('بيانات الصنف في فاتورة الشراء غير صالحة للمرتجع')
-      }
-      const previous = returnedByProduct.get(productId) ?? { quantity: 0, amount: 0 }
+    for (const [lineKey, request] of requestedByLine) {
+      const candidates = purchase.lines.filter((line) => line.productId === request.productId &&
+        (request.purchaseLineId ? line.lineId === request.purchaseLineId : true))
+      if (candidates.length === 0) throw new Error('سطر الصنف غير موجود في فاتورة الشراء')
+      if (candidates.length > 1) throw new Error('الصنف مكرر في فاتورة الشراء؛ اختر سطر الفاتورة المحدد')
+      const sourceLine = candidates[0]
+      if (request.purchaseLineId && sourceLine.lineId !== request.purchaseLineId) throw new Error('مرجع سطر فاتورة الشراء غير مطابق')
+      const quantity = request.quantity
+      const previous = returnedByLine.get(lineKey) ?? { quantity: 0, amount: 0 }
       const cumulativeQuantity = previous.quantity + quantity
-      if (!Number.isSafeInteger(cumulativeQuantity) || cumulativeQuantity > purchasedQuantity) {
-        throw new Error('كمية المرتجع تتجاوز الكمية المشتراه')
+      if (!Number.isSafeInteger(cumulativeQuantity) || cumulativeQuantity > sourceLine.quantity) {
+        throw new Error('كمية المرتجع تتجاوز الكمية المشتراة في هذا السطر')
       }
-      const cumulativeAmount = roundedProportionalAmount(purchasedAmount, cumulativeQuantity, purchasedQuantity)
+      const cumulativeAmount = roundedProportionalAmount(sourceLine.lineTotal, cumulativeQuantity, sourceLine.quantity)
       const amount = cumulativeAmount - previous.amount
       if (amount < 0) throw new Error('توزيع قيمة مرتجع الشراء غير صالح')
       totalAmount += amount
       if (!Number.isSafeInteger(totalAmount)) throw new Error('إجمالي المرتجع أكبر من الحد المسموح')
-      resultLines.push({ productId, quantity, amount })
+      resultLines.push({ purchaseLineId: sourceLine.lineId, productId: request.productId, quantity, amount })
 
-      const product = await db.products.get(productId)
+      const product = await db.products.get(request.productId)
       if (!product) throw new Error('الصنف غير موجود')
       if (product.storeId !== input.storeId) throw new Error('الصنف لا ينتمي لهذا المحل')
       if (!Number.isSafeInteger(product.quantity) || product.quantity <= 0 ||
@@ -1129,7 +1154,7 @@ export async function createPurchaseReturn(input: PurchaseReturnInput): Promise<
       product.stockValue = product.quantity === 0 ? 0 : remainingStockValue
       product.updatedAt = new Date().toISOString()
       await db.products.put(product)
-      stockCostRemoved.set(productId, costRemoved)
+      stockCostRemoved.set(request.productId, (stockCostRemoved.get(request.productId) ?? 0) + costRemoved)
     }
     if (resultLines.length === 0) throw new Error('يجب إضافة صنف مرتجع')
 
