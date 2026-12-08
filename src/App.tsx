@@ -121,7 +121,7 @@ export default function App() {
   if (authError) {
     return (
       <div dir="rtl" className="flex min-h-screen items-center justify-center bg-[#f3f6f9] p-6 text-center">
-        <div className="w-full max-w-sm space-y-4 rounded-2xl bg-white p-6 shadow">
+        <div className="w-full max-w-sm space-y-4 rounded-2xl border border-slate-200/80 bg-white p-6 shadow-[0_18px_48px_rgba(15,34,56,0.08)]">
           <h2 className="text-lg font-bold text-red-700">تعذر التحقق من الحساب</h2>
           <p className="text-sm text-gray-700">{authError}</p>
           <button type="button" onClick={() => window.location.reload()} className="min-h-12 w-full rounded-xl bg-[#0f2a47] px-4 py-3 text-sm font-bold text-white transition hover:bg-[#173b60]">
@@ -138,10 +138,10 @@ export default function App() {
   if (errorMessage !== null) {
     return (
       <div dir="rtl" className="flex min-h-screen items-center justify-center bg-[#f3f6f9] p-6 text-center">
-        <div className="w-full max-w-sm space-y-4 rounded-2xl bg-white p-6 shadow">
+        <div className="w-full max-w-sm space-y-4 rounded-2xl border border-slate-200/80 bg-white p-6 shadow-[0_18px_48px_rgba(15,34,56,0.08)]">
           <h2 className="text-lg font-bold text-red-700">تعذر التحقق من صلاحية الحساب</h2>
           <p className="text-sm text-gray-700">{errorMessage}</p>
-          <button type="button" onClick={refreshAccessStatus} className="w-full rounded-xl bg-[#0f2a47] px-4 py-3 text-sm font-bold text-white">
+          <button type="button" onClick={refreshAccessStatus} className="min-h-12 w-full rounded-xl bg-[#0f2a47] px-4 py-3 text-sm font-bold text-white transition hover:bg-[#173b60]">
             إعادة المحاولة
           </button>
         </div>
@@ -152,11 +152,11 @@ export default function App() {
   if (access === null) {
     return (
       <div dir="rtl" className="flex min-h-screen items-center justify-center bg-[#f3f6f9] p-6 text-center">
-        <div className="w-full max-w-sm space-y-4 rounded-2xl bg-white p-6 shadow">
+        <div className="w-full max-w-sm space-y-4 rounded-2xl border border-slate-200/80 bg-white p-6 shadow-[0_18px_48px_rgba(15,34,56,0.08)]">
           <h2 className="text-lg font-bold text-red-700">تعذر قراءة اشتراك الحساب</h2>
           <p className="text-sm text-gray-700">لم تصل حالة التجربة أو الاشتراك من قاعدة البيانات. لا يمكن فتح المحل قبل التحقق منها.</p>
-          <button type="button" onClick={refreshAccessStatus} className="w-full rounded-xl bg-[#0f2a47] px-4 py-3 text-sm font-bold text-white">إعادة المحاولة</button>
-          <button type="button" onClick={signOut} className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm font-bold text-slate-600">تسجيل الخروج</button>
+          <button type="button" onClick={refreshAccessStatus} className="min-h-12 w-full rounded-xl bg-[#0f2a47] px-4 py-3 text-sm font-bold text-white transition hover:bg-[#173b60]">إعادة المحاولة</button>
+          <button type="button" onClick={signOut} className="min-h-12 w-full rounded-xl border border-slate-200 px-4 py-3 text-sm font-bold text-slate-600 transition hover:bg-slate-50">تسجيل الخروج</button>
         </div>
       </div>
     );
@@ -178,7 +178,7 @@ export default function App() {
 
     return (
       <div dir="rtl" className="flex min-h-screen items-center justify-center bg-[#f3f6f9] p-6 text-center">
-        <div className="w-full max-w-sm space-y-4 rounded-2xl bg-white p-6 shadow">
+        <div className="w-full max-w-sm space-y-4 rounded-2xl border border-slate-200/80 bg-white p-6 shadow-[0_18px_48px_rgba(15,34,56,0.08)]">
           <h2 className="text-lg font-bold text-gray-900">{title}</h2>
           <p className="text-sm leading-relaxed text-gray-600">{message}</p>
           {access.accessMode === "expired" && (
@@ -189,10 +189,10 @@ export default function App() {
               <button type="button" disabled={activationBusy || !activationCode.trim()} onClick={activateSubscription} className="min-h-12 w-full rounded-xl bg-[#e8590c] px-4 py-3 text-sm font-bold text-white transition hover:bg-[#cf4e0b] disabled:opacity-50">{activationBusy ? "جارٍ تفعيل الاشتراك..." : "تفعيل الاشتراك"}</button>
             </div>
           )}
-          <button type="button" onClick={refreshAccessStatus} className="w-full rounded-xl bg-[#0f2a47] px-4 py-3 text-sm font-bold text-white">
+          <button type="button" onClick={refreshAccessStatus} className="min-h-12 w-full rounded-xl bg-[#0f2a47] px-4 py-3 text-sm font-bold text-white transition hover:bg-[#173b60]">
             تحديث حالة الاشتراك
           </button>
-          <button type="button" onClick={signOut} className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm font-bold text-slate-600">
+          <button type="button" onClick={signOut} className="min-h-12 w-full rounded-xl border border-slate-200 px-4 py-3 text-sm font-bold text-slate-600 transition hover:bg-slate-50">
             تسجيل الخروج
           </button>
         </div>
