@@ -804,7 +804,7 @@ export async function createSaleReturn(input: SaleReturnInput): Promise<SaleRetu
   if (input.refundMode !== 'cash' && input.refundMode !== 'credit') {
     throw new Error('طريقة رد مبلغ المرتجع غير صالحة')
   }
-  return db.transaction('rw', [db.operations, db.saleReturns, db.sales, db.products, db.debts, db.customers, db.cashAccounts, db.cashMovements, db.audits, db.stockMovements], async () => {
+  return db.transaction('rw', [db.operations, db.saleReturns, db.sales, db.products, db.debts, db.customers, db.cashAccounts, db.cashMovements, db.audits, db.stockMovements, db.syncOutbox], async () => {
     const existing = await db.operations
       .where('[storeId+idempotencyKey]')
       .equals([input.storeId, input.idempotencyKey])
@@ -1006,21 +1006,20 @@ export async function createSaleReturn(input: SaleReturnInput): Promise<SaleRetu
       idempotencyKey: input.idempotencyKey,
       referenceId: saleReturn.id,
     })
-    await db.audits.put({
-      ...base(input.storeId),
-      dateKey,
-      action: 'sale_return',
-      referenceId: saleReturn.id,
-      details: `إرجاع فاتورة ${sale.id} بقيمة ${totalAmount} ريال`,
-      idempotencyKey: input.idempotencyKey,
-    })
+    const audit: AuditRecord = { ...base(input.storeId), dateKey, action: 'sale_return', referenceId: saleReturn.id, details: `إرجاع فاتورة ${sale.id} بقيمة ${totalAmount} ريال`, idempotencyKey: input.idempotencyKey }
+    await db.audits.put(audit)
+    const affectedProducts = await db.products.bulkGet([...new Set(saleReturn.lines.map((line) => line.productId))])
+    const relatedDebts = await db.debts.where('storeId').equals(input.storeId).filter((debt) => debt.referenceId === sale.id).toArray()
+    const cashMovements = await db.cashMovements.where('referenceId').equals(saleReturn.id).toArray()
+    const stockMovements = await db.stockMovements.where('referenceId').equals(saleReturn.id).toArray()
+    await enqueueSyncEvent({ storeId: input.storeId, eventType: 'sale_return.created', idempotencyKey: input.idempotencyKey, payload: { schemaVersion: 1, saleReturn, sale, products: affectedProducts.filter(Boolean), debts: relatedDebts, cashMovements, stockMovements, audit } })
     return saleReturn
   })
 }
 
 export async function createPurchaseReturn(input: PurchaseReturnInput): Promise<PurchaseReturn> {
   await assertDayOpen(input.storeId, input.dateKey)
-  return db.transaction('rw', [db.operations, db.purchaseReturns, db.purchases, db.products, db.debts, db.suppliers, db.cashAccounts, db.cashMovements, db.audits, db.stockMovements], async () => {
+  return db.transaction('rw', [db.operations, db.purchaseReturns, db.purchases, db.products, db.debts, db.suppliers, db.cashAccounts, db.cashMovements, db.audits, db.stockMovements, db.syncOutbox], async () => {
     const existing = await db.operations
       .where('[storeId+idempotencyKey]')
       .equals([input.storeId, input.idempotencyKey])
@@ -1194,21 +1193,20 @@ export async function createPurchaseReturn(input: PurchaseReturnInput): Promise<
       idempotencyKey: input.idempotencyKey,
       referenceId: purchaseReturn.id,
     })
-    await db.audits.put({
-      ...base(input.storeId),
-      dateKey,
-      action: 'purchase_return',
-      referenceId: purchaseReturn.id,
-      details: `إرجاع شراء ${purchase.id} بقيمة ${totalAmount} ريال`,
-      idempotencyKey: input.idempotencyKey,
-    })
+    const audit: AuditRecord = { ...base(input.storeId), dateKey, action: 'purchase_return', referenceId: purchaseReturn.id, details: `إرجاع شراء ${purchase.id} بقيمة ${totalAmount} ريال`, idempotencyKey: input.idempotencyKey }
+    await db.audits.put(audit)
+    const affectedProducts = await db.products.bulkGet([...new Set(purchaseReturn.lines.map((line) => line.productId))])
+    const relatedDebts = await db.debts.where('storeId').equals(input.storeId).filter((debt) => debt.referenceId === purchase.id).toArray()
+    const cashMovements = await db.cashMovements.where('referenceId').equals(purchaseReturn.id).toArray()
+    const stockMovements = await db.stockMovements.where('referenceId').equals(purchaseReturn.id).toArray()
+    await enqueueSyncEvent({ storeId: input.storeId, eventType: 'purchase_return.created', idempotencyKey: input.idempotencyKey, payload: { schemaVersion: 1, purchaseReturn, purchase, products: affectedProducts.filter(Boolean), debts: relatedDebts, cashMovements, stockMovements, audit } })
     return purchaseReturn
   })
 }
 
 export async function recordDamage(input: DamageInput): Promise<DamageRecord> {
   await assertDayOpen(input.storeId, input.dateKey)
-  return db.transaction('rw', [db.operations, db.damages, db.products, db.stores, db.audits, db.stockMovements], async () => {
+  return db.transaction('rw', [db.operations, db.damages, db.products, db.stores, db.audits, db.stockMovements, db.syncOutbox], async () => {
     const existing = await db.operations
       .where('[storeId+idempotencyKey]')
       .equals([input.storeId, input.idempotencyKey])
@@ -1300,14 +1298,10 @@ export async function recordDamage(input: DamageInput): Promise<DamageRecord> {
       idempotencyKey: input.idempotencyKey,
       referenceId: damage.id,
     })
-    await db.audits.put({
-      ...base(input.storeId),
-      dateKey,
-      action: 'damage',
-      referenceId: damage.id,
-      details: `تلف ${input.quantity} من ${product.name} بتكلفة ${cost} ريال`,
-      idempotencyKey: input.idempotencyKey,
-    })
+    const audit: AuditRecord = { ...base(input.storeId), dateKey, action: 'damage', referenceId: damage.id, details: `تلف ${input.quantity} من ${product.name} بتكلفة ${cost} ريال`, idempotencyKey: input.idempotencyKey }
+    await db.audits.put(audit)
+    const stockMovements = await db.stockMovements.where('referenceId').equals(damage.id).toArray()
+    await enqueueSyncEvent({ storeId: input.storeId, eventType: 'inventory.damage_created', idempotencyKey: input.idempotencyKey, payload: { schemaVersion: 1, damage, product, stockMovements, audit } })
     return damage
   })
 }
@@ -1333,7 +1327,7 @@ export async function recordStockCount(input: StockCountInput): Promise<StockCou
   }
 
   return db.transaction('rw', [
-    db.operations, db.stockCounts, db.products, db.stores, db.audits, db.stockMovements,
+    db.operations, db.stockCounts, db.products, db.stores, db.audits, db.stockMovements, db.syncOutbox,
   ], async () => {
     const existing = await db.operations
       .where('[storeId+idempotencyKey]')
@@ -1435,15 +1429,10 @@ export async function recordStockCount(input: StockCountInput): Promise<StockCou
       idempotencyKey: input.idempotencyKey,
       referenceId: count.id,
     })
-    await db.audits.put({
-      ...base(input.storeId),
-      dateKey,
-      action: 'stock_count',
-      referenceId: count.id,
-      details: `تسوية جرد ${product.name}: ${systemQuantity} ← ${input.actualQuantity}`,
-      reason: input.note,
-      idempotencyKey: input.idempotencyKey,
-    })
+    const audit: AuditRecord = { ...base(input.storeId), dateKey, action: 'stock_count', referenceId: count.id, details: `تسوية جرد ${product.name}: ${systemQuantity} ← ${input.actualQuantity}`, reason: input.note, idempotencyKey: input.idempotencyKey }
+    await db.audits.put(audit)
+    const stockMovements = await db.stockMovements.where('referenceId').equals(count.id).toArray()
+    await enqueueSyncEvent({ storeId: input.storeId, eventType: 'inventory.stock_count_created', idempotencyKey: input.idempotencyKey, payload: { schemaVersion: 1, count, product, stockMovements, audit } })
     return count
   })
 }
