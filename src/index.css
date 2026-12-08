@@ -614,9 +614,10 @@ input:focus, select:focus, textarea:focus {
 
 /* Workspace dark theme: keep the application frame coherent with dark feature pages. */
 :root.dark {
-  --brand-900: #DCE7F2;
-  --brand-800: #B9CCDE;
-  --accent-700: #69C6B7;
+  /* Keep brand fills dark enough for white button labels; override text separately below. */
+  --brand-900: #16324F;
+  --brand-800: #214668;
+  --accent-700: #0B6B65;
   --accent-100: #173B43;
   --canvas: #101B2A;
   --surface: #142438;
@@ -690,6 +691,9 @@ input:focus, select:focus, textarea:focus {
   border-color: #2B776D !important;
   color: #A8E6DA !important;
 }
+.dark .workspace-shell .text-\\[\\#0f2a47\\],
+.dark .workspace-shell .text-\\[\\#16324F\\] { color: #E5EAF1 !important; }
+.dark .workspace-shell .text-\\[\\#e8590c\\] { color: #69C6B7 !important; }
 .dark .workspace-shell .bg-slate-50 { background-color: #172B41 !important; }
 .dark .workspace-shell .bg-slate-100 { background-color: #20364D !important; }
 .dark .workspace-shell .text-slate-900 { color: #E5EAF1 !important; }
