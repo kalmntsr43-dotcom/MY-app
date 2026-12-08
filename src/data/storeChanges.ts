@@ -1,0 +1,198 @@
+export type StoreChangeEntityType =
+  | 'store' | 'product' | 'customer' | 'supplier' | 'cashAccount' | 'cashMovement'
+  | 'expense' | 'sale' | 'saleLine' | 'purchase' | 'purchaseLine' | 'debt'
+  | 'payment' | 'paymentAllocation' | 'stockMovement' | 'stockCount' | 'damage'
+  | 'saleReturn' | 'saleReturnLine' | 'purchaseReturn' | 'purchaseReturnLine'
+  | 'dayClose' | 'suspendedCart'
+
+export interface StoreChange {
+  sequenceNo: number
+  entityType: StoreChangeEntityType
+  entityId: string
+  operation: 'upsert' | 'delete'
+  rowData: Record<string, unknown>
+}
+
+export interface StoreChangeTransaction {
+  revision: number
+  transactionId: number
+  committedAt: string
+  changes: StoreChange[]
+}
+
+export interface StoreChangesResult {
+  storeId: string
+  afterRevision: number
+  nextRevision: number
+  currentRevision: number
+  transactions: StoreChangeTransaction[]
+  hasMore: boolean
+}
+
+interface RpcResponse {
+  data: unknown
+  error: unknown
+}
+
+export interface StoreChangesRpcClient {
+  rpc(name: string, args: Record<string, unknown>): PromiseLike<RpcResponse>
+}
+
+const ENTITY_TYPES = new Set<StoreChangeEntityType>([
+  'store','product','customer','supplier','cashAccount','cashMovement','expense',
+  'sale','saleLine','purchase','purchaseLine','debt','payment','paymentAllocation',
+  'stockMovement','stockCount','damage','saleReturn','saleReturnLine',
+  'purchaseReturn','purchaseReturnLine','dayClose','suspendedCart',
+])
+const DEFAULT_TRANSACTION_LIMIT = 50
+const MAX_TRANSACTION_LIMIT = 100
+const MAX_PAGES = 100
+const MAX_TRANSACTIONS = 10_000
+
+function asRecord(value: unknown, label: string): Record<string, unknown> {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    throw new Error(`استجابة ${label} من الخادم غير صالحة.`)
+  }
+  return value as Record<string, unknown>
+}
+
+function requiredString(value: unknown, label: string): string {
+  if (typeof value !== 'string' || !value.trim()) throw new Error(`استجابة المزامنة تفتقد ${label}.`)
+  return value
+}
+
+function requiredInteger(value: unknown, label: string, minimum = 0): number {
+  if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < minimum) {
+    throw new Error(`قيمة ${label} في استجابة المزامنة غير صالحة.`)
+  }
+  return value
+}
+
+function throwRpcError(error: unknown): never {
+  if (error instanceof Error && error.message) throw error
+  throw new Error('تعذر تنزيل تغييرات المحل من الخادم.')
+}
+
+function parseChange(value: unknown, previousSequence: number): StoreChange {
+  const row = asRecord(value, 'التغيير')
+  const sequenceNo = requiredInteger(row.sequence_no, 'ترتيب التغيير', 1)
+  if (sequenceNo <= previousSequence) throw new Error('ترتيب تغييرات المعاملة غير متتابع.')
+  const entityType = requiredString(row.entity_type, 'نوع السجل') as StoreChangeEntityType
+  if (!ENTITY_TYPES.has(entityType)) throw new Error(`نوع سجل غير مدعوم في المزامنة: ${entityType}.`)
+  const entityId = requiredString(row.entity_id, 'معرّف السجل')
+  const operation = row.operation
+  if (operation !== 'upsert' && operation !== 'delete') {
+    throw new Error('نوع إجراء التغيير السحابي غير صالح.')
+  }
+  const rowData = asRecord(row.row_data, 'بيانات السجل')
+  if (rowData.id !== entityId) throw new Error('معرّف التغيير لا يطابق بيانات السجل.')
+  const storeId = rowData.store_id ?? rowData.id
+  if (typeof storeId !== 'string' || !storeId.trim()) {
+    throw new Error('التغيير السحابي لا يحدد المحل المرتبط به.')
+  }
+  return { sequenceNo, entityType, entityId, operation, rowData }
+}
+
+function parseTransaction(value: unknown, storeId: string, previousRevision: number): StoreChangeTransaction {
+  const row = asRecord(value, 'معاملة التغييرات')
+  const revision = requiredInteger(row.revision, 'رقم المراجعة', 1)
+  if (revision <= previousRevision) throw new Error('مؤشر مراجعات المزامنة تراجع أو تكرر.')
+  const transactionId = requiredInteger(row.transaction_id, 'معرّف معاملة قاعدة البيانات', 1)
+  const committedAt = requiredString(row.committed_at, 'وقت اعتماد المعاملة')
+  if (!Number.isFinite(Date.parse(committedAt))) throw new Error('وقت اعتماد معاملة المزامنة غير صالح.')
+  if (!Array.isArray(row.changes) || row.changes.length === 0) {
+    throw new Error('وصلت معاملة مزامنة بلا تغييرات؛ أوقفنا التقدم بالمؤشر.')
+  }
+  let previousSequence = 0
+  const changes = row.changes.map((item) => {
+    const change = parseChange(item, previousSequence)
+    previousSequence = change.sequenceNo
+    const rowStoreId = change.rowData.store_id ?? change.rowData.id
+    if (rowStoreId !== storeId) throw new Error('تحتوي المزامنة على تغيير من محل آخر.')
+    return change
+  })
+  return { revision, transactionId, committedAt, changes }
+}
+
+/**
+ * Reads complete, ordered database transactions. This function does not mutate
+ * Dexie; callers must atomically apply a whole returned revision before saving
+ * its cursor.
+ */
+export async function downloadStoreChanges(
+  client: StoreChangesRpcClient,
+  storeId: string,
+  afterRevision: number,
+  transactionLimit = DEFAULT_TRANSACTION_LIMIT,
+): Promise<StoreChangesResult> {
+  if (!storeId.trim()) throw new Error('معرّف المحل غير صالح لطلب المزامنة.')
+  if (!Number.isSafeInteger(afterRevision) || afterRevision < 0) {
+    throw new Error('مؤشر المزامنة المحلي غير صالح.')
+  }
+  if (!Number.isInteger(transactionLimit) || transactionLimit < 1 || transactionLimit > MAX_TRANSACTION_LIMIT) {
+    throw new Error('حجم صفحة تغييرات المزامنة غير صالح.')
+  }
+
+  const transactions: StoreChangeTransaction[] = []
+  let cursor = afterRevision
+  let currentRevision = afterRevision
+  let hasMore = false
+  let pageCount = 0
+
+  do {
+    pageCount += 1
+    if (pageCount > MAX_PAGES || transactions.length >= MAX_TRANSACTIONS) {
+      throw new Error('تجاوز تنزيل تغييرات المحل الحد الآمن؛ أوقفنا التقدم بالمؤشر.')
+    }
+    const { data, error } = await client.rpc('read_store_changes', {
+      p_store_id: storeId,
+      p_after_revision: cursor,
+      p_transaction_limit: transactionLimit,
+    })
+    if (error) throwRpcError(error)
+
+    const page = asRecord(data, 'صفحة التغييرات')
+    if (page.store_id !== storeId || page.after_revision !== cursor ||
+        !Array.isArray(page.transactions) || typeof page.has_more !== 'boolean') {
+      throw new Error('هوية صفحة تغييرات المحل أو مؤشرها غير متطابق.')
+    }
+    const pageCurrentRevision = requiredInteger(page.current_revision, 'آخر مراجعة على الخادم')
+    const nextRevision = requiredInteger(page.next_revision, 'مؤشر صفحة التغييرات')
+    if (nextRevision < cursor || nextRevision > pageCurrentRevision) {
+      throw new Error('مؤشر صفحة التغييرات خارج النطاق المتوقع.')
+    }
+
+    let pageCursor = cursor
+    const parsed = page.transactions.map((item) => {
+      const transaction = parseTransaction(item, storeId, pageCursor)
+      if (transaction.revision > nextRevision) {
+        throw new Error('تجاوزت معاملة التغييرات المؤشر الذي أعاده الخادم.')
+      }
+      pageCursor = transaction.revision
+      return transaction
+    })
+    if (pageCursor !== nextRevision && parsed.length > 0) {
+      throw new Error('مؤشر الصفحة لا يطابق آخر معاملة مكتملة.')
+    }
+    if (parsed.length === 0 && nextRevision !== cursor) {
+      throw new Error('تقدم مؤشر المزامنة دون إرجاع معاملات.')
+    }
+    if (page.has_more && parsed.length !== transactionLimit) {
+      throw new Error('صفحة تغييرات غير مكتملة تحمل مؤشراً لمتابعة التنزيل.')
+    }
+
+    transactions.push(...parsed)
+    cursor = nextRevision
+    currentRevision = Math.max(currentRevision, pageCurrentRevision)
+    hasMore = page.has_more
+  } while (hasMore)
+
+  return {
+    storeId,
+    afterRevision,
+    nextRevision: cursor,
+    currentRevision,
+    transactions,
+    hasMore: false,
+  }
+}
