@@ -48,9 +48,9 @@ export function AuthScreen() {
         })
         if (authError) throw authError
         if (!data.session) {
-          setNotice('تم إنشاء طلب الحساب. افتح بريدك الإلكتروني واضغط رابط التأكيد، ثم ارجع إلى التطبيق وسجّل الدخول.')
+          setNotice('تم إنشاء الحساب. إذا كان تأكيد البريد مفعّلاً، افتح بريدك واضغط رابط التأكيد ثم سجّل الدخول. تبدأ التجربة من وقت إنشاء الحساب ومدتها 30 يوماً.')
         } else {
-          setNotice('تم إنشاء الحساب وتسجيل الدخول بنجاح.')
+          setNotice('تم إنشاء الحساب وتسجيل الدخول. بدأت تجربتك المجانية لمدة 30 يوماً.')
         }
       } else {
         const { error: authError } = await auth.signInWithPassword({
@@ -73,7 +73,7 @@ export function AuthScreen() {
           <div className="text-sm font-bold text-orange-300">دفتر المحل الذكي</div>
           <h1 className="mt-2 text-2xl font-black">{mode === 'signin' ? 'تسجيل الدخول' : 'إنشاء حساب المالك'}</h1>
           <p className="mt-2 text-sm leading-6 text-slate-200">
-            {mode === 'signin' ? 'ادخل إلى حسابك لمتابعة إدارة محلك.' : 'أنشئ حسابك الشخصي أولاً، ثم سنربط محلك بهذا الحساب.'}
+            {mode === 'signin' ? 'ادخل إلى حسابك لمتابعة إدارة محلك.' : 'أنشئ حسابك لتحصل على تجربة مجانية لمدة 30 يوماً مرتبطة بحسابك. بيانات محلك تبقى محفوظة بعد انتهاء التجربة.'}
           </p>
         </header>
 
