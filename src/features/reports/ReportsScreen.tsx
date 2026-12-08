@@ -40,10 +40,10 @@ export function ReportsScreen({ store }: Props) {
   ] : []
 
   return (
-    <main className="mx-auto w-full max-w-6xl px-4 py-6 md:px-8">
+    <main className="mx-auto w-full max-w-6xl px-3 py-5 sm:px-5 md:px-8">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div><h1 className="text-2xl font-black tracking-tight text-[#0f2a47] dark:text-slate-100">التقارير</h1><p className="mt-1 text-sm text-slate-500 dark:text-slate-400">صورة واضحة عن المبيعات والصندوق والمصروفات والربح والديون.</p></div>
-        <select className="min-h-12 rounded-2xl border border-slate-300 px-4 dark:border-slate-700 dark:bg-[#0f2a47]" value={period} onChange={(event) => setPeriod(event.target.value as ReportPeriod)}>
+        <select className="min-h-12 rounded-xl border border-slate-300 bg-white px-4 text-sm font-semibold shadow-sm dark:border-slate-700 dark:bg-[#0f2a47]" value={period} onChange={(event) => setPeriod(event.target.value as ReportPeriod)}>
           <option value="today">اليوم</option>
           <option value="week">آخر 7 أيام</option>
           <option value="month">الشهر الحالي</option>
@@ -76,14 +76,14 @@ export function ReportsScreen({ store }: Props) {
           )}
           <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {cards.map(([label, value]) => (
-              <article key={label} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-[0_4px_16px_rgba(15,42,71,0.045)] transition hover:border-orange-200 dark:border-slate-700 dark:bg-[#0b2035]">
+              <article key={label} className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_3px_14px_rgba(15,34,56,0.035)] transition hover:border-orange-200 dark:border-slate-700 dark:bg-[#0b2035]">
                 <p className="text-sm text-slate-500">{label}</p>
                 <p className="mt-2 text-xl font-black tabular-nums text-[#0f2a47] dark:text-slate-100">{value}</p>
               </article>
             ))}
           </div>
 
-          <section className="mt-6 rounded-3xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-[#0b2035]">
+          <section className="mt-6 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_4px_18px_rgba(15,34,56,0.035)] sm:p-5 dark:border-slate-700 dark:bg-[#0b2035]">
             <h2 className="font-bold">الكمية المباعة لكل منتج</h2>
             {report.productQuantities.length === 0 ? (
               <p className="mt-4 rounded-xl border border-dashed p-5 text-center text-slate-500">لا توجد مبيعات في هذه الفترة</p>
