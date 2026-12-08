@@ -20,7 +20,12 @@ The isolated Supabase test suite now exercises `apply_payment_sync_event` agains
 
 The test is included as `supabase/tests/90_payment_sync_wrapper.test.sql` and runs through `supabase test db` after all migrations are applied to a fresh local Supabase database.
 
-The CI run for this commit is pending; no test result is claimed until GitHub Actions completes.
+Verified by GitHub Actions on commit `82fdcf30ac592c92d8b913d161105b384e46856a`:
+
+- All migrations applied from an empty local Supabase database.
+- Application tests and production bundle build passed.
+- Nine database test files passed with 223 assertions total.
+- Local Supabase stopped successfully.
 
 ## Limits
 
