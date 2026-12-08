@@ -16,6 +16,7 @@ export function AdminScreen() {
   const [accounts, setAccounts] = useState<AccountRow[]>([])
   const [durationDays, setDurationDays] = useState('365')
   const [maxRedemptions, setMaxRedemptions] = useState('1')
+  const [expiresOn, setExpiresOn] = useState('')
   const [generatedCode, setGeneratedCode] = useState('')
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
@@ -52,12 +53,17 @@ export function AdminScreen() {
       setError('عدد مرات الاستخدام يجب أن يكون بين 1 و1000.')
       return
     }
+    const expiresAt = expiresOn ? new Date(`${expiresOn}T23:59:59`).toISOString() : null
+    if (expiresOn && (!Number.isFinite(Date.parse(expiresAt ?? '')) || Date.parse(expiresAt ?? '') <= Date.now())) {
+      setError('تاريخ انتهاء الكود يجب أن يكون في المستقبل.')
+      return
+    }
     setBusy(true)
     try {
       const { data, error: rpcError } = await getSupabaseClient().rpc('create_activation_code', {
         p_duration_days: days,
         p_max_redemptions: uses,
-        p_expires_at: null,
+        p_expires_at: expiresAt,
       })
       if (rpcError) throw rpcError
       if (typeof data !== 'string' || !data) throw new Error('لم يرجع الخادم كود التفعيل.')
@@ -106,12 +112,15 @@ export function AdminScreen() {
 
       <section className="mt-5 rounded-3xl border border-slate-200 bg-white p-5">
         <h2 className="font-bold text-slate-900">إنشاء كود تفعيل</h2>
-        <div className="mt-4 grid gap-3 sm:grid-cols-[1fr_1fr_auto]">
+        <div className="mt-4 grid gap-3 sm:grid-cols-[1fr_1fr_1fr_auto]">
           <label className="text-sm font-semibold text-slate-700">مدة الاشتراك بالأيام
             <input type="number" min="1" max="3650" value={durationDays} onChange={(event) => setDurationDays(event.target.value)} className="mt-1 min-h-12 w-full rounded-xl border border-slate-300 px-3" />
           </label>
           <label className="text-sm font-semibold text-slate-700">عدد مرات الاستخدام
             <input type="number" min="1" max="1000" value={maxRedemptions} onChange={(event) => setMaxRedemptions(event.target.value)} className="mt-1 min-h-12 w-full rounded-xl border border-slate-300 px-3" />
+          </label>
+          <label className="text-sm font-semibold text-slate-700">انتهاء صلاحية الكود (اختياري)
+            <input type="date" value={expiresOn} onChange={(event) => setExpiresOn(event.target.value)} className="mt-1 min-h-12 w-full rounded-xl border border-slate-300 px-3" />
           </label>
           <button type="button" disabled={busy} onClick={() => void createCode()} className="min-h-12 self-end rounded-xl bg-[#e8590c] px-5 font-bold text-white disabled:opacity-50">{busy ? 'جارٍ التنفيذ...' : 'إنشاء كود'}</button>
         </div>
