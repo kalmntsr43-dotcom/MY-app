@@ -30,6 +30,40 @@ describe('إدارة المنتجات', () => {
     expect(await listProducts('store-1', true)).toHaveLength(1)
   })
 
+  it('يسجل إنشاء المنتج وتعديله وأرشفته في الطابور المحلي', async () => {
+    const product = await saveProduct('store-1', {
+      name: 'شاحن',
+      quantity: 4,
+      unit: 'piece',
+      unitsPerCarton: 1,
+      stockValue: 0,
+      lastKnownCost: 100,
+      retailPrice: 150,
+      wholesalePrice: 130,
+      reorderLevel: 1,
+      archived: false,
+    })
+    let events = await db.syncOutbox.where('storeId').equals('store-1').toArray()
+    expect(events).toHaveLength(1)
+    expect(events[0]).toMatchObject({
+      eventType: 'product.created',
+      payload: {
+        schemaVersion: 1,
+        product: { id: product.id, name: 'شاحن', quantity: 4 },
+        openingMovement: { productId: product.id, quantityChange: 4, type: 'opening' },
+      },
+    })
+
+    const updated = await saveProduct('store-1', { ...product, retailPrice: 175 }, product.id)
+    await archiveProduct('store-1', product.id)
+    events = await db.syncOutbox.where('storeId').equals('store-1').toArray()
+    expect(events.map((event) => event.eventType)).toEqual([
+      'product.created', 'product.updated', 'product.archived',
+    ])
+    expect(events[1].payload).toMatchObject({ product: { id: updated.id, retailPrice: 175 } })
+    expect(events[2].payload).toMatchObject({ product: { id: product.id, archived: true } })
+  })
+
   it('يعرض أخطاء CSV ولا يحفظ شيئًا عند وجود خطأ', async () => {
     const preview = previewProductCsv('الاسم,الكمية,التكلفة,سعر التجزئة,سعر الجملة,الباركود,التصنيف\nسكر,10,100,150,130,111,مواد غذائية\nشاي,خطأ,200,250,220,112,مشروبات')
     expect(preview).toHaveLength(2)
