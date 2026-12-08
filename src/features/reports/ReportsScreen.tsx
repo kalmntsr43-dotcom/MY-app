@@ -40,7 +40,7 @@ export function ReportsScreen({ store }: Props) {
   ] : []
 
   return (
-    <main className="mx-auto w-full max-w-6xl px-3 py-5 sm:px-5 md:px-8">
+    <main className="page-reports mx-auto w-full max-w-6xl px-3 py-5 sm:px-5 md:px-8">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div><h1 className="text-2xl font-black tracking-tight text-[#0f2a47] dark:text-slate-100">التقارير</h1><p className="mt-1 text-sm text-slate-500 dark:text-slate-400">صورة واضحة عن المبيعات والصندوق والمصروفات والربح والديون.</p></div>
         <select className="min-h-12 rounded-xl border border-slate-300 bg-white px-4 text-sm font-semibold shadow-sm dark:border-slate-700 dark:bg-[#0f2a47]" value={period} onChange={(event) => setPeriod(event.target.value as ReportPeriod)}>
