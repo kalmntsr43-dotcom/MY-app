@@ -286,6 +286,7 @@ export async function applyStoreChangeTransaction(
     for (const item of currentMappings) mappings.set(mapKey(item.entityType, item.remoteId), item.localId)
 
     const mappingRows: SyncEntityMapping[] = []
+    const pendingMappingKeys = new Set<string>()
     const linePatches = new Map<string, Map<string, Row | null>>()
     const returnLinePatches = new Map<string, Map<string, Row | null>>()
 
@@ -309,13 +310,17 @@ export async function applyStoreChangeTransaction(
           throw new Error('تعارض في ربط معرّفات السجل؛ لم نكتب أي تغيير.')
         }
         if (!existing) {
-          const raw = row(camelize(change.rowData), type)
-          const at = typeof raw.createdAt === 'string' ? raw.createdAt : String(change.rowData.created_at ?? transaction.committedAt)
-          const mapping = makeMapping(storeId, type, remoteId, localId, at)
-          if (mapping) {
-            mappingRows.push(mapping)
-            mappings.set(mapKey(type, remoteId), localId)
+          const pendingKey = `${type}:${localId}`
+          if (!pendingMappingKeys.has(pendingKey)) {
+            const raw = row(camelize(change.rowData), type)
+            const at = typeof raw.createdAt === 'string' ? raw.createdAt : String(change.rowData.created_at ?? transaction.committedAt)
+            const mapping = makeMapping(storeId, type, remoteId, localId, at)
+            if (mapping) {
+              mappingRows.push(mapping)
+              pendingMappingKeys.add(pendingKey)
+            }
           }
+          mappings.set(mapKey(type, remoteId), localId)
         } else {
           mappings.set(mapKey(type, remoteId), localId)
         }
