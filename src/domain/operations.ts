@@ -830,7 +830,7 @@ export async function createSaleReturn(input: SaleReturnInput): Promise<SaleRetu
     if (existing) {
       const restored = await db.saleReturns.get(existing.referenceId)
       if (existing.operation !== 'sale_return' || !restored) throw new Error('مفتاح العملية مستخدم لنوع عملية مختلف أو تعذر استعادة مرتجع البيع')
-      const hasSourceLineIds = restored.lines.some((line) => Boolean(line.saleLineId))
+      const hasSourceLineIds = input.lines.every((line) => Boolean(line.saleLineId)) && restored.lines.some((line) => Boolean(line.saleLineId))
       const requested = new Map<string, number>()
       for (const line of input.lines) {
         const key = hasSourceLineIds ? (line.saleLineId ?? ('product:' + line.productId)) : line.productId
@@ -902,7 +902,8 @@ export async function createSaleReturn(input: SaleReturnInput): Promise<SaleRetu
       const sourceLine = candidates[0]
       if (request.saleLineId && sourceLine.lineId !== request.saleLineId) throw new Error('مرجع سطر فاتورة البيع غير مطابق')
       const quantity = request.quantity
-      const previous = returnedByLine.get(lineKey) ?? { quantity: 0, amount: 0, cost: 0 }
+      const sourceLineKey = sourceLine.lineId ?? lineKey
+      const previous = returnedByLine.get(sourceLineKey) ?? { quantity: 0, amount: 0, cost: 0 }
       const cumulativeQuantity = previous.quantity + quantity
       if (!Number.isSafeInteger(cumulativeQuantity) || cumulativeQuantity > sourceLine.quantity) {
         throw new Error('كمية المرتجع تتجاوز الكمية المباعة في هذا السطر')
@@ -1060,7 +1061,7 @@ export async function createPurchaseReturn(input: PurchaseReturnInput): Promise<
     if (existing) {
       const restored = await db.purchaseReturns.get(existing.referenceId)
       if (existing.operation !== 'purchase_return' || !restored) throw new Error('مفتاح العملية مستخدم لنوع عملية مختلف أو تعذر استعادة مرتجع الشراء')
-      const hasSourceLineIds = restored.lines.some((line) => Boolean(line.purchaseLineId))
+      const hasSourceLineIds = input.lines.every((line) => Boolean(line.purchaseLineId)) && restored.lines.some((line) => Boolean(line.purchaseLineId))
       const requested = new Map<string, number>()
       for (const line of input.lines) {
         const key = hasSourceLineIds ? (line.purchaseLineId ?? ('product:' + line.productId)) : line.productId
@@ -1129,7 +1130,8 @@ export async function createPurchaseReturn(input: PurchaseReturnInput): Promise<
       const sourceLine = candidates[0]
       if (request.purchaseLineId && sourceLine.lineId !== request.purchaseLineId) throw new Error('مرجع سطر فاتورة الشراء غير مطابق')
       const quantity = request.quantity
-      const previous = returnedByLine.get(lineKey) ?? { quantity: 0, amount: 0 }
+      const sourceLineKey = sourceLine.lineId ?? lineKey
+      const previous = returnedByLine.get(sourceLineKey) ?? { quantity: 0, amount: 0 }
       const cumulativeQuantity = previous.quantity + quantity
       if (!Number.isSafeInteger(cumulativeQuantity) || cumulativeQuantity > sourceLine.quantity) {
         throw new Error('كمية المرتجع تتجاوز الكمية المشتراة في هذا السطر')
@@ -1158,7 +1160,7 @@ export async function createPurchaseReturn(input: PurchaseReturnInput): Promise<
       product.stockValue = product.quantity === 0 ? 0 : remainingStockValue
       product.updatedAt = new Date().toISOString()
       await db.products.put(product)
-      stockCostRemoved.set(lineKey, costRemoved)
+      stockCostRemoved.set(sourceLineKey, costRemoved)
     }
     if (resultLines.length === 0) throw new Error('يجب إضافة صنف مرتجع')
 
