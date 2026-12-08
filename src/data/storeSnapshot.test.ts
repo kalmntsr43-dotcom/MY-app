@@ -16,8 +16,8 @@ const row = (ordinal: number, entityType: string, id: string) => ({
 describe('تنزيل لقطة المحل المقسمة إلى صفحات', () => {
   it('يجمع الصفحات بالترتيب ويتحقق من الاكتمال ثم يغلق اللقطة', async () => {
     const { client, rpc } = createClient([
-      { data: { snapshot_id: 'snapshot-1', store_id: 'store-1', total_rows: 3, created_at: '2026-12-08T10:00:00Z', expires_at: '2026-12-09T10:00:00Z' }, error: null },
-      { data: { snapshot_id: 'snapshot-1', store_id: 'store-1', total_rows: 3, rows: [row(1,'customer','c1'),row(2,'product','p1')], next_ordinal: 2, done: false }, error: null },
+      { data: { snapshot_id: 'snapshot-1', store_id: 'store-1', total_rows: 3, base_revision: 12, created_at: '2026-12-08T10:00:00Z', expires_at: '2026-12-09T10:00:00Z' }, error: null },
+      { data: { snapshot_id: 'snapshot-1', store_id: 'store-1', total_rows: 3, base_revision: 12, rows: [row(1,'customer','c1'),row(2,'product','p1')], next_ordinal: 2, done: false }, error: null },
       { data: { snapshot_id: 'snapshot-1', store_id: 'store-1', total_rows: 3, rows: [row(3,'store','s1')], next_ordinal: 3, done: true }, error: null },
       { data: true, error: null },
     ])
@@ -26,6 +26,7 @@ describe('تنزيل لقطة المحل المقسمة إلى صفحات', () =
 
     expect(snapshot.rows.map((item) => item.ordinal)).toEqual([1, 2, 3])
     expect(snapshot.totalRows).toBe(3)
+    expect(snapshot.baseRevision).toBe(12)
     expect(snapshot.rows[1].row_data.name).toBe('row-2')
     expect(rpc.mock.calls.map(([name]) => name)).toEqual([
       'begin_store_snapshot',
@@ -37,8 +38,8 @@ describe('تنزيل لقطة المحل المقسمة إلى صفحات', () =
 
   it('يرفض فجوة في تسلسل الصفحات ولا يغلق لقطة غير مكتملة', async () => {
     const { client, rpc } = createClient([
-      { data: { snapshot_id: 'snapshot-2', store_id: 'store-1', total_rows: 2, created_at: '2026-12-08T10:00:00Z', expires_at: '2026-12-09T10:00:00Z' }, error: null },
-      { data: { snapshot_id: 'snapshot-2', store_id: 'store-1', total_rows: 2, rows: [row(2,'product','p2')], next_ordinal: 2, done: true }, error: null },
+      { data: { snapshot_id: 'snapshot-2', store_id: 'store-1', total_rows: 2, base_revision: 2, created_at: '2026-12-08T10:00:00Z', expires_at: '2026-12-09T10:00:00Z' }, error: null },
+      { data: { snapshot_id: 'snapshot-2', store_id: 'store-1', total_rows: 2, base_revision: 2, rows: [row(2,'product','p2')], next_ordinal: 2, done: true }, error: null },
     ])
 
     await expect(downloadStoreSnapshot(client, 'store-1', 'restore-request-2', 2))
@@ -48,8 +49,8 @@ describe('تنزيل لقطة المحل المقسمة إلى صفحات', () =
 
   it('يرفض استجابة تتغير فيها هوية اللقطة أو عدد سجلاتها', async () => {
     const { client } = createClient([
-      { data: { snapshot_id: 'snapshot-3', store_id: 'store-1', total_rows: 1, created_at: '2026-12-08T10:00:00Z', expires_at: '2026-12-09T10:00:00Z' }, error: null },
-      { data: { snapshot_id: 'another-snapshot', store_id: 'store-1', total_rows: 1, rows: [row(1,'store','s1')], next_ordinal: 1, done: true }, error: null },
+      { data: { snapshot_id: 'snapshot-3', store_id: 'store-1', total_rows: 1, base_revision: 3, created_at: '2026-12-08T10:00:00Z', expires_at: '2026-12-09T10:00:00Z' }, error: null },
+      { data: { snapshot_id: 'another-snapshot', store_id: 'store-1', total_rows: 1, base_revision: 3, rows: [row(1,'store','s1')], next_ordinal: 1, done: true }, error: null },
     ])
 
     await expect(downloadStoreSnapshot(client, 'store-1', 'restore-request-3'))
