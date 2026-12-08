@@ -230,7 +230,7 @@ $$;
 
 revoke all on function public.apply_sale_sync_event(uuid,uuid,uuid,date,bigint,bigint,bigint,bigint,bigint,text,jsonb,uuid) from public,anon;
 grant execute on function public.apply_sale_sync_event(uuid,uuid,uuid,date,bigint,bigint,bigint,bigint,bigint,text,jsonb,uuid) to authenticated;
-revoke all on function public.apply_purchase_sync_event(uuid,uuid,uuid,date,bigint,bigint,bigint,bigint,text,jsonb,uuid) from public,anon;
+revoke all on function public.apply_purchase_sync_event(uuid,uuid,uuid,date,bigint,bigint,bigint,text,jsonb,uuid) from public,anon;
 grant execute on function public.apply_purchase_sync_event(uuid,uuid,uuid,date,bigint,bigint,bigint,text,jsonb,uuid) to authenticated;
 
 commit;
