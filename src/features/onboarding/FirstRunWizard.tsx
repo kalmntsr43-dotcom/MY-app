@@ -56,7 +56,7 @@ export function FirstRunWizard({ onComplete }: Props) {
   }
 
   return (
-    <main dir="rtl" className="relative min-h-screen overflow-hidden bg-[#f3f6f9] px-4 py-8 sm:py-12">
+    <main dir="rtl" className="page-onboarding relative min-h-screen overflow-hidden bg-[#f3f6f9] px-4 py-8 sm:py-12">
       <div aria-hidden="true" className="pointer-events-none absolute -right-24 -top-24 size-72 rounded-full bg-orange-100/70 blur-3xl" />
       <div aria-hidden="true" className="pointer-events-none absolute -bottom-32 -left-24 size-80 rounded-full bg-slate-200/70 blur-3xl" />
       <div className="relative mx-auto max-w-xl">
