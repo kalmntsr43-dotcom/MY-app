@@ -20,18 +20,25 @@ describe('اعتماديات أحداث المزامنة', () => {
           customerId: 'customer-local',
           lines: [{ productId: 'product-local' }, { productId: 'product-local' }],
         },
+        cashMovements: [{ amount: 250 }],
+        cashAccount: { id: 'cash-local' },
       },
     }
     expect(getSyncEventDependencies(event)).toEqual([
       { entityType: 'product', localId: 'product-local' },
       { entityType: 'customer', localId: 'customer-local' },
+      { entityType: 'cashAccount', localId: 'cash-local' },
     ])
-    expect(await getMissingSyncDependencies('store-1', event)).toHaveLength(2)
+    expect(await getMissingSyncDependencies('store-1', event)).toHaveLength(3)
     await saveSyncEntityMapping({ storeId: 'store-1', entityType: 'product', localId: 'product-local', remoteId: 'product-remote' })
     expect(await getMissingSyncDependencies('store-1', event)).toEqual([
       { entityType: 'customer', localId: 'customer-local' },
     ])
     await saveSyncEntityMapping({ storeId: 'store-1', entityType: 'customer', localId: 'customer-local', remoteId: 'customer-remote' })
+    expect(await getMissingSyncDependencies('store-1', event)).toEqual([
+      { entityType: 'cashAccount', localId: 'cash-local' },
+    ])
+    await saveSyncEntityMapping({ storeId: 'store-1', entityType: 'cashAccount', localId: 'cash-local', remoteId: 'cash-remote' })
     expect(await getMissingSyncDependencies('store-1', event)).toEqual([])
   })
 
