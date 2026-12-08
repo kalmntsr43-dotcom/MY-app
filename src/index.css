@@ -931,3 +931,56 @@ input:focus, select:focus, textarea:focus {
   .quick-sale-summary { width: 100%; justify-content: space-around; }
   .quick-sale-cart { border-radius: 18px !important; }
 }
+
+
+/* Shared detail polish for finance, inventory, reports and settings pages */
+:is(.page-products,.page-inventory,.page-purchases,.page-debt,.page-cash,.page-reports,.page-returns,.page-settings) {
+  padding-top: clamp(20px, 3vw, 30px);
+}
+:is(.page-products,.page-inventory,.page-purchases,.page-debt,.page-cash,.page-reports,.page-returns,.page-settings) > header {
+  margin-bottom: 4px;
+}
+:is(.page-debt,.page-cash,.page-reports,.page-purchases) > header h1,
+:is(.page-products,.page-inventory,.page-returns,.page-settings) > header h1 {
+  letter-spacing: -.035em;
+  line-height: 1.35;
+}
+:is(.page-products,.page-inventory,.page-purchases,.page-debt,.page-cash,.page-reports,.page-returns,.page-settings) > section {
+  scroll-margin-top: 92px;
+}
+:is(.page-products,.page-inventory,.page-purchases,.page-debt,.page-cash,.page-reports,.page-returns,.page-settings) article {
+  transition: border-color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
+}
+:is(.page-products,.page-inventory,.page-purchases,.page-debt,.page-cash,.page-reports,.page-returns,.page-settings) article:hover {
+  border-color: #D2DFE5;
+}
+:is(.page-products,.page-inventory,.page-purchases,.page-debt,.page-cash,.page-reports,.page-returns,.page-settings) input,
+:is(.page-products,.page-inventory,.page-purchases,.page-debt,.page-cash,.page-reports,.page-returns,.page-settings) select,
+:is(.page-products,.page-inventory,.page-purchases,.page-debt,.page-cash,.page-reports,.page-returns,.page-settings) textarea {
+  border-radius: 13px;
+  min-height: 46px;
+}
+:is(.page-products,.page-inventory,.page-purchases,.page-debt,.page-cash,.page-reports,.page-returns,.page-settings) button {
+  border-radius: 12px;
+}
+:is(.page-products,.page-inventory,.page-purchases,.page-debt,.page-cash,.page-reports,.page-returns,.page-settings) button:not(:disabled):active {
+  transform: scale(.985);
+}
+:is(.page-products,.page-inventory,.page-purchases,.page-debt,.page-cash,.page-reports,.page-returns,.page-settings) table {
+  border-collapse: separate;
+  border-spacing: 0;
+}
+:is(.page-products,.page-inventory,.page-purchases,.page-debt,.page-cash,.page-reports,.page-returns,.page-settings) th {
+  color: #526477;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: .01em;
+}
+:root.dark :is(.page-products,.page-inventory,.page-purchases,.page-debt,.page-cash,.page-reports,.page-returns,.page-settings) article:hover {
+  border-color: rgba(139,211,197,.28);
+}
+@media (max-width: 639px) {
+  :is(.page-products,.page-inventory,.page-purchases,.page-debt,.page-cash,.page-reports,.page-returns,.page-settings) {
+    padding-top: 18px;
+  }
+}
