@@ -86,6 +86,7 @@ export default function ShopWorkspace() {
   const [error, setError] = useState('')
   const [moreOpen, setMoreOpen] = useState(false)
   const [isAdmin, setIsAdmin] = useState(false)
+  const [syncNotice, setSyncNotice] = useState('')
   const moreTriggerRef = useRef<HTMLButtonElement>(null)
   const moreDialogRef = useRef<HTMLElement>(null)
   const moreCloseRef = useRef<HTMLButtonElement>(null)
@@ -157,8 +158,11 @@ export default function ShopWorkspace() {
         // Push this device's durable outbox before pulling remote transactions.
         // The pull cursor advances only after each complete local transaction commits.
         await processStoreSync(store.id)
-      } catch {
-        // Local data and the durable outbox remain intact for a later retry.
+        setSyncNotice('')
+      } catch (caught) {
+        // Keep local data and the durable outbox intact, but surface blocked sync
+        // states so the owner knows the device is not yet synchronized.
+        setSyncNotice(caught instanceof Error ? caught.message : 'تعذرت مزامنة بيانات المحل؛ ستتم إعادة المحاولة لاحقاً.')
       } finally {
         running = false
       }
@@ -288,6 +292,14 @@ export default function ShopWorkspace() {
           </div>
         </div>
       </header>
+
+      {syncNotice && (
+        <div role="status" aria-live="polite" className="mx-auto mt-3 max-w-[1600px] px-3 sm:px-5 lg:px-7">
+          <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-semibold leading-6 text-amber-900">
+            تعذرت المزامنة: {syncNotice}
+          </div>
+        </div>
+      )}
 
       <div className="mx-auto flex max-w-[1600px]">
         <aside className="sticky top-[68px] hidden h-[calc(100vh-68px)] w-[258px] shrink-0 flex-col overflow-y-auto border-l border-slate-200 bg-white px-3 py-4 lg:flex">
