@@ -12,6 +12,8 @@ import type { SyncEntityType, SyncEventType, SyncOutboxRecord } from './db'
 const SUPPORTED_EVENTS: SyncEventType[] = [
   'cash.opening_created',
   'product.created',
+  'sale.created',
+  'purchase.created',
   'product.updated',
   'product.archived',
   'customer.created',
@@ -60,6 +62,10 @@ function expectedEntityType(eventType: SyncEventType): SyncEntityType {
       return 'customer'
     case 'supplier.created':
       return 'supplier'
+    case 'sale.created':
+      return 'sale'
+    case 'purchase.created':
+      return 'purchase'
     case 'debt.opening_created':
       return 'debt'
     case 'cash.opening_created':
@@ -67,6 +73,70 @@ function expectedEntityType(eventType: SyncEventType): SyncEntityType {
     default:
       throw new Error('نوع حدث المزامنة غير مدعوم في هذا الإصدار.')
   }
+}
+
+function requiredInteger(value: unknown, label: string): number {
+  if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 0) {
+    throw new Error(`قيمة ${label} غير صالحة.`)
+  }
+  return value
+}
+
+function mapSaleLines(value: unknown): Array<Record<string, unknown>> {
+  if (!Array.isArray(value) || value.length === 0) throw new Error('فاتورة البيع لا تحتوي على أسطر.')
+  return value.map((raw) => {
+    const line = asRecord(raw, 'سطر البيع')
+    const enteredUnit = requiredString(line.enteredUnit, 'وحدة البيع')
+    const conversion = line.conversionFactorSnapshot
+    if (conversion !== undefined && conversion !== null &&
+        (typeof conversion !== 'number' || !Number.isSafeInteger(conversion) || conversion <= 0)) {
+      throw new Error('معامل تحويل وحدة البيع غير صالح.')
+    }
+    return {
+      line_id: requiredString(line.lineId, 'معرّف سطر البيع'),
+      product_id: requiredString(line.productId, 'معرّف منتج البيع'),
+      quantity: requiredInteger(line.quantity, 'كمية البيع'),
+      entered_quantity: requiredInteger(line.enteredQuantity, 'الكمية المدخلة للبيع'),
+      entered_unit: enteredUnit,
+      conversion_factor_snapshot: conversion ?? null,
+      unit_price: requiredInteger(line.unitPrice, 'سعر وحدة البيع'),
+      line_total: requiredInteger(line.lineTotal, 'إجمالي سطر البيع'),
+    }
+  })
+}
+
+function mapPurchaseLines(value: unknown): Array<Record<string, unknown>> {
+  if (!Array.isArray(value) || value.length === 0) throw new Error('فاتورة الشراء لا تحتوي على أسطر.')
+  return value.map((raw) => {
+    const line = asRecord(raw, 'سطر الشراء')
+    const enteredUnit = requiredString(line.enteredUnit, 'وحدة الشراء')
+    const conversion = line.conversionFactorSnapshot
+    if (conversion !== undefined && conversion !== null &&
+        (typeof conversion !== 'number' || !Number.isSafeInteger(conversion) || conversion <= 0)) {
+      throw new Error('معامل تحويل وحدة الشراء غير صالح.')
+    }
+    return {
+      line_id: requiredString(line.lineId, 'معرّف سطر الشراء'),
+      product_id: requiredString(line.productId, 'معرّف منتج الشراء'),
+      quantity: requiredInteger(line.quantity, 'كمية الشراء'),
+      entered_quantity: requiredInteger(line.enteredQuantity, 'الكمية المدخلة للشراء'),
+      entered_unit: enteredUnit,
+      conversion_factor_snapshot: conversion ?? null,
+      unit_cost: requiredInteger(line.unitCost, 'تكلفة وحدة الشراء'),
+      line_total: requiredInteger(line.lineTotal, 'إجمالي سطر الشراء'),
+    }
+  })
+}
+
+function localDebtId(payload: JsonRecord, creditPaid: number, label: string): string | null {
+  const debts = payload.debts
+  if (!Array.isArray(debts)) throw new Error(`بيانات ${label} لا تحتوي على قائمة الديون.`)
+  if (creditPaid === 0) {
+    if (debts.length !== 0) throw new Error(`فاتورة ${label} النقدية تحتوي على دين غير متوقع.`)
+    return null
+  }
+  if (debts.length !== 1) throw new Error(`فاتورة ${label} الآجلة يجب أن تحتوي على دين واحد.`)
+  return requiredString(asRecord(debts[0], 'الدين').id, 'معرّف الدين المحلي')
 }
 
 async function applyEvent(event: SyncOutboxRecord): Promise<void> {
@@ -78,7 +148,55 @@ async function applyEvent(event: SyncOutboxRecord): Promise<void> {
   let entityType = expectedEntityType(event.eventType)
   let openingMovementId: string | undefined
 
-  if (
+  if (event.eventType === 'sale.created') {
+    const sale = asRecord(payload.sale, 'فاتورة البيع')
+    localId = requiredString(sale.id, 'معرّف فاتورة البيع')
+    if (sale.storeId !== event.storeId || sale.idempotencyKey !== event.idempotencyKey) {
+      throw new Error('بيانات فاتورة البيع لا تطابق حدث المزامنة.')
+    }
+    const lines = mapSaleLines(sale.lines)
+    const creditPaid = requiredInteger(sale.creditPaid, 'الدفع الآجل')
+    const localDebt = localDebtId(payload, creditPaid, 'البيع')
+    entityType = 'sale'
+    functionName = 'apply_sale_sync_event'
+    args = {
+      p_store_id: event.storeId,
+      p_local_sale_id: localId,
+      p_local_debt_id: localDebt,
+      p_date_key: requiredString(sale.dateKey, 'تاريخ البيع'),
+      p_subtotal: requiredInteger(sale.subtotal, 'المجموع قبل الخصم'),
+      p_discount: requiredInteger(sale.discount, 'خصم البيع'),
+      p_total: requiredInteger(sale.total, 'إجمالي البيع'),
+      p_cash_paid: requiredInteger(sale.cashPaid, 'المبلغ النقدي للبيع'),
+      p_credit_paid: creditPaid,
+      p_event_key: event.idempotencyKey,
+      p_lines: lines,
+      p_customer_id: sale.customerId ?? null,
+    }
+  } else if (event.eventType === 'purchase.created') {
+    const purchase = asRecord(payload.purchase, 'فاتورة الشراء')
+    localId = requiredString(purchase.id, 'معرّف فاتورة الشراء')
+    if (purchase.storeId !== event.storeId || purchase.idempotencyKey !== event.idempotencyKey) {
+      throw new Error('بيانات فاتورة الشراء لا تطابق حدث المزامنة.')
+    }
+    const lines = mapPurchaseLines(purchase.lines)
+    const creditPaid = requiredInteger(purchase.creditPaid, 'الدفع الآجل للشراء')
+    const localDebt = localDebtId(payload, creditPaid, 'الشراء')
+    entityType = 'purchase'
+    functionName = 'apply_purchase_sync_event'
+    args = {
+      p_store_id: event.storeId,
+      p_local_purchase_id: localId,
+      p_local_debt_id: localDebt,
+      p_date_key: requiredString(purchase.dateKey, 'تاريخ الشراء'),
+      p_total: requiredInteger(purchase.total, 'إجمالي الشراء'),
+      p_cash_paid: requiredInteger(purchase.cashPaid, 'المبلغ النقدي للشراء'),
+      p_credit_paid: creditPaid,
+      p_event_key: event.idempotencyKey,
+      p_lines: lines,
+      p_supplier_id: purchase.supplierId ?? null,
+    }
+  } else if (
     event.eventType === 'product.created' ||
     event.eventType === 'product.updated' ||
     event.eventType === 'product.archived' ||
@@ -156,6 +274,36 @@ async function applyEvent(event: SyncOutboxRecord): Promise<void> {
     localId,
     remoteId,
   })
+
+  if (event.eventType === 'sale.created' || event.eventType === 'purchase.created') {
+    const document = asRecord(payload[event.eventType === 'sale.created' ? 'sale' : 'purchase'], 'الفاتورة')
+    const lines = Array.isArray(document.lines) ? document.lines : []
+    const lineType: SyncEntityType = event.eventType === 'sale.created' ? 'saleLine' : 'purchaseLine'
+    for (const rawLine of lines) {
+      const line = asRecord(rawLine, 'سطر الفاتورة')
+      const lineId = requiredString(line.lineId, 'معرّف سطر الفاتورة')
+      await saveSyncEntityMapping({
+        storeId: event.storeId,
+        entityType: lineType,
+        localId: lineId,
+        remoteId: lineId,
+      })
+    }
+
+    const creditPaid = requiredInteger(document.creditPaid, 'قيمة الدين')
+    if (creditPaid > 0) {
+      const localDebt = localDebtId(payload, creditPaid, event.eventType === 'sale.created' ? 'البيع' : 'الشراء')
+      const remoteDebt = requiredString(result.debtRemoteId, 'معرّف الدين السحابي')
+      if (localDebt) {
+        await saveSyncEntityMapping({
+          storeId: event.storeId,
+          entityType: 'debt',
+          localId: localDebt,
+          remoteId: remoteDebt,
+        })
+      }
+    }
+  }
 
   if (openingMovementId) {
     const remoteMovementId = requiredString(result.openingMovementId, 'معرّف حركة المخزون السحابية')
