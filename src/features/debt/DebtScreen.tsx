@@ -4,6 +4,7 @@ import { createPayment } from '../../domain/operations'
 import { formatMoney, parseIntegerAmount } from '../../domain/money'
 import type { Customer, Debt, Store, Supplier } from '../../domain/types'
 import { normalizeYemenPhone } from '../../domain/phone'
+import { buildDebtReminderMessage, getDebtReminderTemplate } from '../../domain/debtReminderTemplate'
 
 function escapeHtml(value: string): string {
   const replacements: Record<string, string> = {
@@ -141,7 +142,11 @@ export function DebtScreen({ store }: Props) {
       setError('رقم الهاتف غير مكتمل أو غير صالح. راجعه في بيانات العميل.')
       return null
     }
-    const message = `السلام عليكم ${selectedParty.name}، نذكّرك بأن الرصيد المستحق لدى ${store.name} هو ${formatMoney(selectedParty.balance)}. إذا كنت قد سددت مؤخراً فتجاهل هذه الرسالة، وشكراً لك.`
+    const message = buildDebtReminderMessage(getDebtReminderTemplate(store.id), {
+      customerName: selectedParty.name,
+      storeName: store.name,
+      balance: formatMoney(selectedParty.balance),
+    })
     setError('')
     return { phone, message }
   }
