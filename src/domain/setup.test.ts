@@ -57,6 +57,15 @@ describe('معالج أول تشغيل', () => {
       0,
     )).toBe(cash?.balance)
 
+    const events = await db.syncOutbox.where('storeId').equals(store.id).toArray()
+    expect(events).toHaveLength(7)
+    expect(events.filter((event) => event.eventType === 'product.created')).toHaveLength(2)
+    expect(events.filter((event) => event.eventType === 'customer.created')).toHaveLength(1)
+    expect(events.filter((event) => event.eventType === 'supplier.created')).toHaveLength(1)
+    expect(events.filter((event) => event.eventType === 'debt.opening_created')).toHaveLength(2)
+    expect(events.filter((event) => event.eventType === 'cash.opening_created')).toHaveLength(1)
+    expect(events.every((event) => event.payload.schemaVersion === 1)).toBe(true)
+
     const sales = await db.sales.where('storeId').equals(store.id).count()
     expect(sales).toBe(0)
   })
