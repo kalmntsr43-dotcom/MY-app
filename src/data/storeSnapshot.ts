@@ -20,7 +20,7 @@ interface RpcResponse {
 }
 
 export interface SnapshotRpcClient {
-  rpc(name: string, args: Record<string, unknown>): Promise<RpcResponse>
+  rpc(name: string, args: Record<string, unknown>): PromiseLike<RpcResponse>
 }
 
 const MAX_SNAPSHOT_ROWS = 100_000
