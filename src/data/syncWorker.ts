@@ -233,8 +233,9 @@ async function applyEvent(event: SyncOutboxRecord): Promise<void> {
     const product = asRecord(payload.product, 'المنتج المتلف')
     localId = requiredString(damage.id, 'معرّف سجل التلف')
     const productId = requiredString(damage.productId, 'معرّف المنتج')
-    if (damage.variantId) {
-      throw new Error('تلف متغيرات المنتجات محلياً يحتاج إلى مسار مزامنة خادمي مخصص؛ تم إيقاف الرفع لحماية المخزون السحابي.')
+    const variant = damage.variantId ? asRecord(payload.variant, 'متغير المنتج المتلف') : null
+    if (variant && (variant.id !== damage.variantId || variant.productId !== productId || variant.storeId !== event.storeId)) {
+      throw new Error('متغير التلف لا يطابق المنتج أو المحل.')
     }
     const damageQuantity = requiredInteger(damage.quantity, 'كمية التلف')
     const damageCost = requiredInteger(damage.cost, 'تكلفة التلف')
@@ -252,8 +253,19 @@ async function applyEvent(event: SyncOutboxRecord): Promise<void> {
         movement.quantityChange !== -damageQuantity || movement.costImpact !== -damageCost) {
       throw new Error('حركة المخزون لا تطابق سجل التلف.')
     }
-    functionName = 'apply_inventory_damage_sync_event'
-    args = {
+    functionName = damage.variantId ? 'apply_inventory_damage_variant_sync_event' : 'apply_inventory_damage_sync_event'
+    args = damage.variantId ? {
+      p_store_id: event.storeId,
+      p_local_damage_id: localId,
+      p_local_stock_movement_id: requiredString(movement.id, 'معرّف حركة المخزون'),
+      p_local_product_id: productId,
+      p_local_variant_id: requiredString(damage.variantId, 'معرّف متغير المنتج'),
+      p_date_key: requiredString(damage.dateKey, 'تاريخ التلف'),
+      p_quantity: damageQuantity,
+      p_expected_cost: damageCost,
+      p_note: damage.note ?? null,
+      p_event_key: event.idempotencyKey,
+    } : {
       p_store_id: event.storeId,
       p_local_damage_id: localId,
       p_local_stock_movement_id: requiredString(movement.id, 'معرّف حركة المخزون'),
@@ -269,8 +281,9 @@ async function applyEvent(event: SyncOutboxRecord): Promise<void> {
     const product = asRecord(payload.product, 'منتج الجرد')
     localId = requiredString(count.id, 'معرّف تسوية الجرد')
     const productId = requiredString(count.productId, 'معرّف منتج الجرد')
-    if (count.variantId) {
-      throw new Error('جرد متغيرات المنتجات يحتاج إلى مسار مزامنة خادمي مخصص؛ تم إيقاف الرفع لحماية المخزون السحابي.')
+    const variant = count.variantId ? asRecord(payload.variant, 'متغير المنتج الجاري جرده') : null
+    if (variant && (variant.id !== count.variantId || variant.productId !== productId || variant.storeId !== event.storeId)) {
+      throw new Error('متغير الجرد لا يطابق المنتج أو المحل.')
     }
     if (count.storeId !== event.storeId || product.storeId !== event.storeId ||
         product.id !== productId || count.idempotencyKey !== event.idempotencyKey) {
@@ -288,8 +301,21 @@ async function applyEvent(event: SyncOutboxRecord): Promise<void> {
         movement.quantityChange !== difference || movement.costImpact !== count.costImpact) {
       throw new Error('حركة المخزون لا تطابق تسوية الجرد.')
     }
-    functionName = 'apply_stock_count_sync_event'
-    args = {
+    functionName = count.variantId ? 'apply_stock_count_variant_sync_event' : 'apply_stock_count_sync_event'
+    args = count.variantId ? {
+      p_store_id: event.storeId,
+      p_local_count_id: localId,
+      p_local_stock_movement_id: requiredString(movement.id, 'معرّف حركة الجرد'),
+      p_local_product_id: productId,
+      p_local_variant_id: requiredString(count.variantId, 'معرّف متغير المنتج'),
+      p_date_key: requiredString(count.dateKey, 'تاريخ الجرد'),
+      p_actual_quantity: requiredInteger(count.actualQuantity, 'الكمية الفعلية'),
+      p_expected_system_quantity: requiredSignedInteger(count.systemQuantity, 'الكمية الدفترية'),
+      p_expected_difference: difference,
+      p_expected_cost_impact: requiredSignedInteger(count.costImpact, 'أثر تكلفة الجرد'),
+      p_event_key: event.idempotencyKey,
+      p_note: count.note ?? null,
+    } : {
       p_store_id: event.storeId,
       p_local_count_id: localId,
       p_local_stock_movement_id: requiredString(movement.id, 'معرّف حركة الجرد'),
