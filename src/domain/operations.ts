@@ -933,7 +933,7 @@ export async function createSaleReturn(input: SaleReturnInput): Promise<SaleRetu
   if (input.refundMode !== 'cash' && input.refundMode !== 'credit') {
     throw new Error('طريقة رد مبلغ المرتجع غير صالحة')
   }
-  return db.transaction('rw', [db.operations, db.saleReturns, db.sales, db.products, db.debts, db.customers, db.cashAccounts, db.cashMovements, db.audits, db.stockMovements, db.syncOutbox], async () => {
+  return db.transaction('rw', [db.operations, db.saleReturns, db.sales, db.products, db.productVariants, db.debts, db.customers, db.cashAccounts, db.cashMovements, db.audits, db.stockMovements, db.syncOutbox], async () => {
     const existing = await db.operations
       .where('[storeId+idempotencyKey]')
       .equals([input.storeId, input.idempotencyKey])
@@ -1041,10 +1041,27 @@ export async function createSaleReturn(input: SaleReturnInput): Promise<SaleRetu
           !Number.isSafeInteger(product.stockValue + cost)) {
         throw new Error('تحديث المخزون يتجاوز الحد المسموح')
       }
+      if (sourceLine.variantId) {
+        const variant = await db.productVariants.get(sourceLine.variantId)
+        if (!variant || variant.storeId !== input.storeId || variant.productId !== product.id) {
+          throw new Error('متغير سطر البيع الأصلي غير موجود؛ تعذر إرجاع الكمية بأمان')
+        }
+        if (!Number.isSafeInteger(variant.quantity + quantity) || !Number.isSafeInteger(variant.stockValue + cost)) {
+          throw new Error('رصيد المتغير بعد المرتجع يتجاوز الحد المسموح')
+        }
+        variant.quantity += quantity
+        variant.stockValue += cost
+        variant.unitCost = variant.quantity > 0 ? Math.floor(variant.stockValue / variant.quantity) : variant.unitCost
+        variant.updatedAt = new Date().toISOString()
+        await db.productVariants.put(variant)
+      }
       product.quantity += quantity
       product.stockValue += cost
       product.updatedAt = new Date().toISOString()
       await db.products.put(product)
+      const variant = sourceLine.variantId ? await db.productVariants.get(sourceLine.variantId) : undefined
+      returnedLines[returnedLines.length - 1].variantId = sourceLine.variantId
+      returnedLines[returnedLines.length - 1].variantLabelSnapshot = variant ? [variant.size, variant.color, variant.model].filter(Boolean).join(' / ') || undefined : sourceLine.variantLabelSnapshot
     }
 
     if (returnedLines.length === 0) throw new Error('يجب إضافة صنف مرتجع')
@@ -1064,6 +1081,7 @@ export async function createSaleReturn(input: SaleReturnInput): Promise<SaleRetu
         ...base(input.storeId),
         dateKey,
         productId: line.productId,
+        variantId: line.variantId,
         type: 'sale_return',
         quantityChange: line.quantity,
         costImpact: line.cost,
@@ -1164,7 +1182,7 @@ export async function createSaleReturn(input: SaleReturnInput): Promise<SaleRetu
 
 export async function createPurchaseReturn(input: PurchaseReturnInput): Promise<PurchaseReturn> {
   await assertDayOpen(input.storeId, input.dateKey)
-  return db.transaction('rw', [db.operations, db.purchaseReturns, db.purchases, db.products, db.debts, db.suppliers, db.cashAccounts, db.cashMovements, db.audits, db.stockMovements, db.syncOutbox], async () => {
+  return db.transaction('rw', [db.operations, db.purchaseReturns, db.purchases, db.products, db.productVariants, db.debts, db.suppliers, db.cashAccounts, db.cashMovements, db.audits, db.stockMovements, db.syncOutbox], async () => {
     const existing = await db.operations
       .where('[storeId+idempotencyKey]')
       .equals([input.storeId, input.idempotencyKey])
@@ -1262,15 +1280,34 @@ export async function createPurchaseReturn(input: PurchaseReturnInput): Promise<
         throw new Error('قيمة أو كمية المخزون غير صالحة لتنفيذ مرتجع الشراء')
       }
       if (product.quantity < quantity) throw new Error('كمية المرتجع تتجاوز المخزون الحالي')
-      const costRemoved = roundedProportionalAmount(product.stockValue, quantity, product.quantity)
-      const remainingStockValue = product.stockValue - costRemoved
+      const variant = sourceLine.variantId ? await db.productVariants.get(sourceLine.variantId) : undefined
+      if (sourceLine.variantId && (!variant || variant.storeId !== input.storeId || variant.productId !== product.id)) {
+        throw new Error('متغير سطر الشراء الأصلي غير موجود؛ تعذر إرجاع الكمية بأمان')
+      }
+      const stockQuantity = variant ? variant.quantity : product.quantity
+      const stockValue = variant ? variant.stockValue : product.stockValue
+      if (!Number.isSafeInteger(stockQuantity) || stockQuantity <= 0 || !Number.isSafeInteger(stockValue) || stockValue < 0) {
+        throw new Error('رصيد المتغير أو المنتج غير صالح لتنفيذ مرتجع الشراء')
+      }
+      if (stockQuantity < quantity) throw new Error('كمية المرتجع تتجاوز المخزون المتاح للخيار')
+      const costRemoved = roundedProportionalAmount(stockValue, quantity, stockQuantity)
+      const remainingStockValue = stockValue - costRemoved
       if (!Number.isSafeInteger(remainingStockValue) || remainingStockValue < 0) {
         throw new Error('تعذر حساب قيمة المخزون المتبقية بأمان')
       }
+      if (variant) {
+        variant.quantity -= quantity
+        variant.stockValue = variant.quantity === 0 ? 0 : remainingStockValue
+        variant.unitCost = variant.quantity > 0 ? Math.floor(variant.stockValue / variant.quantity) : variant.unitCost
+        variant.updatedAt = new Date().toISOString()
+        await db.productVariants.put(variant)
+      }
       product.quantity -= quantity
-      product.stockValue = product.quantity === 0 ? 0 : remainingStockValue
+      product.stockValue = product.quantity === 0 ? 0 : product.stockValue - costRemoved
       product.updatedAt = new Date().toISOString()
       await db.products.put(product)
+      resultLines[resultLines.length - 1].variantId = sourceLine.variantId
+      resultLines[resultLines.length - 1].variantLabelSnapshot = variant ? [variant.size, variant.color, variant.model].filter(Boolean).join(' / ') || undefined : sourceLine.variantLabelSnapshot
       stockCostRemoved.set(sourceLineKey, costRemoved)
     }
     if (resultLines.length === 0) throw new Error('يجب إضافة صنف مرتجع')
@@ -1291,6 +1328,7 @@ export async function createPurchaseReturn(input: PurchaseReturnInput): Promise<
         ...base(input.storeId),
         dateKey,
         productId: line.productId,
+        variantId: line.variantId,
         type: 'purchase_return',
         quantityChange: -line.quantity,
         costImpact: -removedCost,
