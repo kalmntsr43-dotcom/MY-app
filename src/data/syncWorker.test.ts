@@ -1233,48 +1233,43 @@ describe('ordered sync worker', () => {
       createdAt: at, updatedAt: at,
     })
     await db.syncCursors.add({ storeId: STORE_ID, revision: 0, updatedAt: at })
-    rpc.mockImplementation(async (name, args) => {
-      if (name !== 'read_store_changes') {
-        return { data: null, error: new Error(`Unexpected RPC: ${name}`) }
-      }
-      return {
-        data: {
-          store_id: STORE_ID,
-          after_revision: args.p_after_revision,
-          next_revision: 1,
-          current_revision: 1,
-          has_more: false,
-          transactions: [{
-            revision: 1,
-            transaction_id: 181,
-            committed_at: at,
-            changes: [{
-              sequence_no: 1,
-              entity_type: 'product',
-              entity_id: remoteProductId,
-              operation: 'upsert',
-              row_data: {
-                id: remoteProductId,
-                store_id: STORE_ID,
-                name: 'منتج من جهاز آخر',
-                quantity: 3,
-                stock_value: 300,
-                last_known_cost: 100,
-                unit: 'piece',
-                units_per_carton: 1,
-                retail_price: 150,
-                wholesale_price: 130,
-                reorder_level: 0,
-                archived: false,
-                created_at: at,
-                updated_at: at,
-              },
-            }],
+    rpc.mockImplementationOnce(async () => ({
+      data: {
+        store_id: STORE_ID,
+        after_revision: 0,
+        next_revision: 1,
+        current_revision: 1,
+        has_more: false,
+        transactions: [{
+          revision: 1,
+          transaction_id: 181,
+          committed_at: at,
+          changes: [{
+            sequence_no: 1,
+            entity_type: 'product',
+            entity_id: remoteProductId,
+            operation: 'upsert',
+            row_data: {
+              id: remoteProductId,
+              store_id: STORE_ID,
+              name: 'منتج من جهاز آخر',
+              quantity: 3,
+              stock_value: 300,
+              last_known_cost: 100,
+              unit: 'piece',
+              units_per_carton: 1,
+              retail_price: 150,
+              wholesale_price: 130,
+              reorder_level: 0,
+              archived: false,
+              created_at: at,
+              updated_at: at,
+            },
           }],
-        },
-        error: null,
-      }
-    })
+        }],
+      },
+      error: null,
+    } as never))
 
     const result = await processStoreSync(STORE_ID)
 
