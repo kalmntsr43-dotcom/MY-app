@@ -109,6 +109,7 @@ export async function claimSyncEvents(
       ...event,
       status: 'processing' as const,
       leaseExpiresAt: new Date(now.getTime() + leaseMs).toISOString(),
+      leaseToken: crypto.randomUUID(),
       updatedAt: nowIso,
     }))
     await db.syncOutbox.bulkPut(claimed)
@@ -116,11 +117,12 @@ export async function claimSyncEvents(
   })
 }
 
-export async function acknowledgeSyncEvent(id: string): Promise<boolean> {
+export async function acknowledgeSyncEvent(id: string, leaseToken: string): Promise<boolean> {
   assertText(id, 'معرّف حدث المزامنة', 128)
+  assertText(leaseToken, 'رمز حجز حدث المزامنة', 128)
   return db.transaction('rw', db.syncOutbox, async () => {
     const event = await db.syncOutbox.get(id)
-    if (!event || event.status !== 'processing') return false
+    if (!event || event.status !== 'processing' || event.leaseToken !== leaseToken) return false
     await db.syncOutbox.delete(id)
     return true
   })
@@ -128,16 +130,18 @@ export async function acknowledgeSyncEvent(id: string): Promise<boolean> {
 
 export async function releaseSyncEvent(
   id: string,
+  leaseToken: string,
   error: unknown,
   now = new Date(),
 ): Promise<SyncOutboxRecord | undefined> {
   assertText(id, 'معرّف حدث المزامنة', 128)
+  assertText(leaseToken, 'رمز حجز حدث المزامنة', 128)
   if (!Number.isFinite(now.getTime())) throw new Error('وقت إعادة المحاولة غير صالح.')
   const message = (error instanceof Error ? error.message : String(error || 'sync_failed')).slice(0, 500)
 
   return db.transaction('rw', db.syncOutbox, async () => {
     const event = await db.syncOutbox.get(id)
-    if (!event || event.status !== 'processing') return undefined
+    if (!event || event.status !== 'processing' || event.leaseToken !== leaseToken) return undefined
     const attempts = event.attempts + 1
     const delayMs = Math.min(15 * 60_000, 2 ** Math.min(attempts, 10) * 1_000)
     const updated: SyncOutboxRecord = {
@@ -146,6 +150,7 @@ export async function releaseSyncEvent(
       attempts,
       nextAttemptAt: new Date(now.getTime() + delayMs).toISOString(),
       leaseExpiresAt: undefined,
+      leaseToken: undefined,
       lastError: message,
       updatedAt: now.toISOString(),
     }
