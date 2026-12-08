@@ -98,8 +98,8 @@ select is(
 );
 
 select throws_ok(
-  $ update public.account_access set status='blocked'
-     where user_id='00000000-0000-4000-8000-000000000122' $,
+  $$ update public.account_access set status='blocked'
+     where user_id='00000000-0000-4000-8000-000000000122' $$,
   '42501',
   'permission denied for table account_access',
   'ordinary account cannot directly update account access'
