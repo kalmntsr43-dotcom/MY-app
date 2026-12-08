@@ -331,7 +331,24 @@ export function QuickSaleScreen({ store }: Props) {
 
   return (
     <main className="mx-auto w-full max-w-6xl px-3 py-5 md:px-8">
-      <h1 className="text-2xl font-bold text-[#0f2a47] dark:text-slate-100">البيع السريع</h1>
+      <header className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <p className="text-xs font-extrabold text-[#e8590c]">نقطة البيع</p>
+          <h1 className="mt-1 text-2xl font-black text-[#0f2a47] dark:text-slate-100">البيع السريع</h1>
+          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">ابحث عن الصنف أو امسح الباركود، ثم أضفه إلى السلة.</p>
+        </div>
+        <div className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-sm dark:border-slate-700 dark:bg-[#0b2035]">
+          <div className="text-right">
+            <p className="text-[11px] font-bold text-slate-500">أصناف السلة</p>
+            <p className="text-lg font-black tabular-nums text-[#0f2a47] dark:text-white">{lines.length.toLocaleString('en-US')}</p>
+          </div>
+          <span className="h-9 w-px bg-slate-200 dark:bg-slate-700" />
+          <div className="text-right">
+            <p className="text-[11px] font-bold text-slate-500">الإجمالي الحالي</p>
+            <p className="text-lg font-black tabular-nums text-[#e8590c]">{formatMoney(total)}</p>
+          </div>
+        </div>
+      </header>
       <div className="mt-5 grid gap-5 lg:grid-cols-[1fr_380px]">
         <section>
           <div className="mb-3">
@@ -343,7 +360,7 @@ export function QuickSaleScreen({ store }: Props) {
               </button>
             )}
           </div>
-          <input className="min-h-12 w-full rounded-2xl border border-slate-300 px-4 dark:border-emerald-700 dark:bg-[#0f2a47]" placeholder="بحث عن منتج أو باركود" aria-label="بحث المنتجات بالاسم أو الباركود" value={search} onChange={(event) => { setSearch(event.target.value); setVisibleProductCount(24) }} />
+          <input className="min-h-[54px] w-full rounded-2xl border border-slate-200 bg-white px-4 text-sm shadow-sm outline-none transition placeholder:text-slate-400 focus:border-[#e8590c] focus:ring-4 focus:ring-orange-500/10 dark:border-slate-700 dark:bg-[#0b2035]" placeholder="ابحث باسم المنتج أو الباركود..." aria-label="بحث المنتجات بالاسم أو الباركود" value={search} onChange={(event) => { setSearch(event.target.value); setVisibleProductCount(24) }} />
           <div className="mb-3 flex items-center justify-between gap-2">
             <p className="text-sm font-bold text-slate-700">{search.trim() ? 'نتائج البحث' : 'منتجات المحل'} <span className="font-normal text-slate-500">({filtered.length})</span></p>
           </div>
@@ -361,12 +378,13 @@ export function QuickSaleScreen({ store }: Props) {
           <>
           <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
             {filtered.slice(0, visibleProductCount).map((product) => (
-              <article key={product.id} className="relative rounded-2xl border border-slate-200 bg-white p-3 shadow-sm transition hover:border-[#e8590c]/50 hover:shadow-md dark:border-slate-700 dark:bg-[#0b2035]">
-                <button type="button" className="absolute left-2 top-2 text-lg" aria-label="مفضل" onClick={() => toggleFavorite(product.id)}>{favorites.includes(product.id) ? '★' : '☆'}</button>
-                <button type="button" aria-label={`إضافة ${product.name} إلى السلة`} className="min-h-20 w-full rounded-xl text-right focus-visible:outline-offset-4" onClick={() => addProduct(product)}>
-                  <span className="block font-bold">{product.name}</span>
-                  <span className="mt-1 block text-sm text-slate-500">{formatMoney(product.retailPrice)}</span>
-                  {product.quantity <= product.reorderLevel && <span className="mt-1 block text-xs text-amber-700">مخزون منخفض</span>}
+              <article key={product.id} className="group relative rounded-2xl border border-slate-200 bg-white p-3 shadow-sm transition hover:-translate-y-0.5 hover:border-[#e8590c]/50 hover:shadow-md dark:border-slate-700 dark:bg-[#0b2035]">
+                <button type="button" className="absolute left-2 top-2 grid size-8 place-items-center rounded-lg text-lg text-amber-500 transition hover:bg-amber-50" aria-label={favorites.includes(product.id) ? 'إزالة من المفضلة' : 'إضافة إلى المفضلة'} aria-pressed={favorites.includes(product.id)} onClick={() => toggleFavorite(product.id)}>{favorites.includes(product.id) ? '★' : '☆'}</button>
+                <button type="button" aria-label={`إضافة ${product.name} إلى السلة`} className="min-h-24 w-full rounded-xl text-right focus-visible:outline-offset-4" onClick={() => addProduct(product)}>
+                  <span className="block min-h-10 pl-7 text-sm font-extrabold leading-6 text-[#0f2238] dark:text-slate-100">{product.name}</span>
+                  <span className="mt-2 block text-base font-black tabular-nums text-[#e8590c]">{formatMoney(product.retailPrice)}</span>
+                  <span className="mt-1 block text-[11px] text-slate-500">المتاح: {product.quantity.toLocaleString('en-US')} {product.unit === 'gram' ? 'جرام' : 'حبة'}</span>
+                  {product.quantity <= product.reorderLevel && <span className="mt-2 inline-flex rounded-full bg-amber-50 px-2 py-1 text-[10px] font-bold text-amber-800">مخزون منخفض</span>}
                 </button>
               </article>
             ))}
@@ -376,8 +394,11 @@ export function QuickSaleScreen({ store }: Props) {
           )}
         </section>
 
-        <aside className="rounded-3xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-700 dark:bg-[#0b2035]">
-          <h2 className="font-bold">السلة</h2>
+        <aside className="rounded-3xl border border-slate-200 bg-white p-4 shadow-sm lg:sticky lg:top-24 lg:self-start dark:border-slate-700 dark:bg-[#0b2035]">
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="text-base font-black text-[#0f2a47] dark:text-white">سلة البيع</h2>
+            <span className="rounded-full bg-orange-50 px-3 py-1 text-xs font-extrabold text-[#c84d0b] dark:bg-orange-300/10 dark:text-orange-200">{lines.length} أصناف</span>
+          </div>
           {lines.length === 0 ? (
             <p className="py-8 text-center text-sm text-slate-500">السلة فارغة</p>
           ) : (
@@ -438,7 +459,10 @@ export function QuickSaleScreen({ store }: Props) {
                 <input inputMode="numeric" className="min-h-11 rounded-xl border px-3" placeholder="نقداً" value={cashPaid} onChange={(event) => setCashPaid(event.target.value)} />
                 <input inputMode="numeric" className="min-h-11 rounded-xl border px-3" placeholder="آجل" value={creditPaid} onChange={(event) => setCreditPaid(event.target.value)} />
               </div>
-              <p className="text-lg font-bold">الإجمالي: {formatMoney(total)}</p>
+              <div className="rounded-2xl border border-orange-100 bg-orange-50/70 p-4 dark:border-orange-300/10 dark:bg-orange-300/[0.06]">
+                <p className="text-xs font-bold text-slate-600 dark:text-slate-300">المبلغ المطلوب</p>
+                <p className="mt-1 text-2xl font-black tabular-nums text-[#0f2a47] dark:text-white">{formatMoney(total)}</p>
+              </div>
               {success && (
                 <div className="rounded-xl bg-emerald-50 px-3 py-2 text-sm">
                   تم حفظ الفاتورة
@@ -449,13 +473,13 @@ export function QuickSaleScreen({ store }: Props) {
                   </div>
                 </div>
               )}
-              <button type="button" disabled={saving} className="min-h-12 w-full rounded-2xl bg-emerald-900 font-bold text-white disabled:opacity-40" onClick={checkout}>{saving ? 'جارٍ الحفظ...' : 'حفظ البيع'}</button>
+              <button type="button" disabled={saving} className="min-h-[54px] w-full rounded-2xl bg-[#e8590c] font-black text-white shadow-[0_8px_18px_rgba(232,89,12,0.18)] transition hover:bg-[#cf4e0b] disabled:cursor-not-allowed disabled:opacity-40" onClick={checkout}>{saving ? 'جارٍ إتمام البيع...' : 'إتمام البيع وحفظ الفاتورة'}</button>
             </div>
           )}
 
           <div className="mt-5 border-t pt-4">
             <input className="min-h-11 w-full rounded-xl border px-3" placeholder="اسم السلة المعلقة" value={suspendedName} onChange={(event) => setSuspendedName(event.target.value)} />
-            <button type="button" disabled={lines.length === 0} className="mt-2 min-h-11 w-full rounded-xl border border-[#e8590c] disabled:opacity-40" onClick={suspendCart}>تعليق السلة</button>
+            <button type="button" disabled={lines.length === 0} className="mt-2 min-h-11 w-full rounded-xl border border-slate-200 bg-white font-bold text-[#0f2a47] transition hover:border-[#0f2a47] disabled:cursor-not-allowed disabled:opacity-40 dark:border-slate-700 dark:bg-transparent dark:text-slate-200" onClick={suspendCart}>تعليق السلة للعودة إليها لاحقاً</button>
             {carts.map((cart) => (
               <button type="button" key={cart.id} className="mt-2 block min-h-11 w-full rounded-xl border px-3 text-right" onClick={() => void restoreCart(cart)}>
                 {cart.name} · {cart.lines.length} أصناف
