@@ -3,7 +3,7 @@ import { AuthScreen } from "./features/auth/AuthScreen";
 import { getSupabaseClient } from "./supabaseClient";
 import {
   getAppAccess,
-  requestTrialAccess,
+  redeemActivationCode,
   type AccessState,
 } from "./accessGuard";
 
@@ -23,29 +23,6 @@ function LoadingScreen() {
   );
 }
 
-function TrialEntryScreen({ onStart, onSignOut }: { onStart: () => void; onSignOut: () => void }) {
-  return (
-    <div dir="rtl" className="flex min-h-screen items-center justify-center bg-[#f3f6f9] p-6 text-center">
-      <div className="w-full max-w-sm overflow-hidden rounded-2xl bg-white shadow">
-        <div className="bg-[#0f2a47] px-6 py-5 text-white">
-          <h1 className="text-xl font-extrabold">دفتر المحل الذكي</h1>
-          <p className="mt-1 text-sm text-slate-200">طلب تفعيل الجهاز</p>
-        </div>
-        <div className="space-y-4 p-6">
-          <p className="text-sm leading-relaxed text-gray-600">
-            حسابك مسجل. أرسل طلب تفعيل هذا الجهاز، وبعد موافقة الإدارة ستتمكن من فتح مساحة المحل.
-          </p>
-          <button type="button" onClick={onStart} className="w-full rounded-xl bg-[#e8590c] px-4 py-3 text-sm font-bold text-white">
-            طلب تفعيل الجهاز
-          </button>
-          <button type="button" onClick={onSignOut} className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm font-bold text-slate-600">
-            تسجيل الخروج
-          </button>
-        </div>
-      </div>
-    </div>
-  );
-}
 
 export default function App() {
   const [authLoading, setAuthLoading] = useState(true);
@@ -54,6 +31,8 @@ export default function App() {
   const [loading, setLoading] = useState(false);
   const [access, setAccess] = useState<AccessState | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [activationCode, setActivationCode] = useState("");
+  const [activationBusy, setActivationBusy] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -123,13 +102,16 @@ export default function App() {
       .finally(() => setLoading(false));
   }
 
-  function startTrial() {
-    setLoading(true);
+  function activateSubscription() {
+    setActivationBusy(true);
     setErrorMessage(null);
-    requestTrialAccess()
-      .then(setAccess)
+    redeemActivationCode(activationCode)
+      .then((state) => {
+        setAccess(state);
+        setActivationCode("");
+      })
       .catch((error: unknown) => setErrorMessage(getErrorMessage(error)))
-      .finally(() => setLoading(false));
+      .finally(() => setActivationBusy(false));
   }
 
   if (authLoading) return <LoadingScreen />;
@@ -165,32 +147,48 @@ export default function App() {
     );
   }
 
-  if (access === null) return <TrialEntryScreen onStart={startTrial} onSignOut={signOut} />;
+  if (access === null) {
+    return (
+      <div dir="rtl" className="flex min-h-screen items-center justify-center bg-[#f3f6f9] p-6 text-center">
+        <div className="w-full max-w-sm space-y-4 rounded-2xl bg-white p-6 shadow">
+          <h2 className="text-lg font-bold text-red-700">تعذر قراءة اشتراك الحساب</h2>
+          <p className="text-sm text-gray-700">لم تصل حالة التجربة أو الاشتراك من قاعدة البيانات. لا يمكن فتح المحل قبل التحقق منها.</p>
+          <button type="button" onClick={refreshAccessStatus} className="w-full rounded-xl bg-[#0f2a47] px-4 py-3 text-sm font-bold text-white">إعادة المحاولة</button>
+          <button type="button" onClick={signOut} className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm font-bold text-slate-600">تسجيل الخروج</button>
+        </div>
+      </div>
+    );
+  }
 
   if (!access.isAllowed) {
     const isBlocked = access.status === "blocked";
-    const isExpired = access.remainingDays <= 0;
+    const isExpired = access.accessMode === "expired";
     const title = isBlocked
       ? "تم إيقاف الوصول لهذا الجهاز"
       : isExpired
-        ? "انتهت فترة التجربة"
-        : "بانتظار الموافقة على الجهاز";
+        ? "انتهت فترة التجربة أو الاشتراك"
+        : "الحساب غير نشط";
     const message = isBlocked
       ? "يرجى التواصل مع المسؤول لإعادة تفعيل الحساب."
       : isExpired
-        ? "انتهت المدة المحددة لتشغيل التطبيق. يرجى مراجعة المسؤول لتجديد الصلاحية."
-        : "تم تسجيل طلبك. ستفتح مساحة المحل بعد اعتماد الجهاز من الإدارة.";
+        ? "انتهت مدة التجربة المجانية. أدخل كود التفعيل الذي حصلت عليه لتجديد صلاحية الحساب. ستبقى بيانات محلك محفوظة."
+        : "لا يمكن فتح التطبيق حالياً. تواصل مع إدارة التطبيق.";
 
     return (
       <div dir="rtl" className="flex min-h-screen items-center justify-center bg-[#f3f6f9] p-6 text-center">
         <div className="w-full max-w-sm space-y-4 rounded-2xl bg-white p-6 shadow">
           <h2 className="text-lg font-bold text-gray-900">{title}</h2>
           <p className="text-sm leading-relaxed text-gray-600">{message}</p>
-          <div className="break-all rounded-xl bg-gray-100 p-3 text-xs text-gray-700">
-            رقم الجهاز: <span className="font-mono font-bold">{access.deviceId}</span>
-          </div>
+          {access.accessMode === "trial" && <p className="rounded-xl bg-emerald-50 p-3 text-sm font-bold text-emerald-800">متبقي على تجربتك المجانية: {access.remainingDays} يوماً</p>}
+          {access.accessMode === "expired" && (
+            <div className="space-y-2 text-right">
+              <label className="block text-sm font-bold text-slate-700" htmlFor="activation-code">كود التفعيل</label>
+              <input id="activation-code" value={activationCode} onChange={(event) => setActivationCode(event.target.value)} dir="ltr" autoComplete="off" className="min-h-12 w-full rounded-xl border border-slate-300 px-3 text-left font-mono" placeholder="أدخل كود التفعيل" />
+              <button type="button" disabled={activationBusy || !activationCode.trim()} onClick={activateSubscription} className="w-full rounded-xl bg-[#e8590c] px-4 py-3 text-sm font-bold text-white disabled:opacity-50">{activationBusy ? "جارٍ تفعيل الاشتراك..." : "تفعيل الاشتراك"}</button>
+            </div>
+          )}
           <button type="button" onClick={refreshAccessStatus} className="w-full rounded-xl bg-[#0f2a47] px-4 py-3 text-sm font-bold text-white">
-            تحديث حالة الموافقة
+            تحديث حالة الاشتراك
           </button>
           <button type="button" onClick={signOut} className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm font-bold text-slate-600">
             تسجيل الخروج
