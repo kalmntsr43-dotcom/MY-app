@@ -26,3 +26,21 @@ jobs:
         run: npm test
       - name: Build production bundle
         run: npm run build
+
+  database-integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Supabase CLI
+        uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      - name: Start isolated local Supabase
+        run: supabase start -x studio,inbucket,analytics,vector,logflare,edge-runtime
+      - name: Apply every migration from an empty database
+        run: supabase db reset --local
+      - name: Stop local Supabase
+        if: always()
+        run: supabase stop --no-backup
