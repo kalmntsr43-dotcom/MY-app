@@ -1,6 +1,6 @@
 begin;
 
-select plan(14);
+select plan(16);
 
 insert into auth.users (
   id,aud,role,email,encrypted_password,email_confirmed_at,
@@ -64,8 +64,8 @@ select is(
   (public.read_store_snapshot(
      (select snapshot_id from snapshot_test_state),0,10
    )->>'total_rows')::integer,
-  3,
-  'snapshot contains only the store and its two business rows'
+  5,
+  'snapshot contains the store, business rows, and seeded identity mappings'
 );
 
 select is(
@@ -114,13 +114,39 @@ select is(
       (select snapshot_id from snapshot_test_state),2,2
     )->'rows'
   )),
-  1,
-  'second page returns the remaining row without duplication'
+  2,
+  'second page returns the next two rows without duplication'
 );
 
 select is(
   (public.read_store_snapshot(
     (select snapshot_id from snapshot_test_state),2,2
+  )->>'next_ordinal')::integer,
+  4,
+  'second page cursor advances to the fourth row'
+);
+
+select is(
+  (public.read_store_snapshot(
+    (select snapshot_id from snapshot_test_state),2,2
+  )->>'done')::boolean,
+  false,
+  'snapshot remains incomplete while a final row remains'
+);
+
+select is(
+  jsonb_array_length((
+    public.read_store_snapshot(
+      (select snapshot_id from snapshot_test_state),4,2
+    )->'rows'
+  )),
+  1,
+  'third page returns the final row'
+);
+
+select is(
+  (public.read_store_snapshot(
+    (select snapshot_id from snapshot_test_state),4,2
   )->>'done')::boolean,
   true,
   'last page explicitly marks the snapshot complete'
