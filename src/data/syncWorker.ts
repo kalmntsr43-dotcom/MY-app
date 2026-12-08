@@ -219,9 +219,10 @@ async function applyEvent(event: SyncOutboxRecord): Promise<void> {
       p_store_id: event.storeId,
       p_local_damage_id: localId,
       p_local_stock_movement_id: requiredString(movement.id, 'معرّف حركة المخزون'),
-      p_product_id: productId,
+      p_local_product_id: productId,
       p_date_key: requiredString(damage.dateKey, 'تاريخ التلف'),
       p_quantity: requiredInteger(damage.quantity, 'كمية التلف'),
+      p_expected_cost: requiredInteger(damage.cost, 'تكلفة التلف'),
       p_event_key: event.idempotencyKey,
       p_note: damage.note ?? null,
     }
@@ -251,9 +252,12 @@ async function applyEvent(event: SyncOutboxRecord): Promise<void> {
       p_store_id: event.storeId,
       p_local_count_id: localId,
       p_local_stock_movement_id: requiredString(movement.id, 'معرّف حركة الجرد'),
-      p_product_id: productId,
+      p_local_product_id: productId,
       p_date_key: requiredString(count.dateKey, 'تاريخ الجرد'),
       p_actual_quantity: requiredInteger(count.actualQuantity, 'الكمية الفعلية'),
+      p_expected_system_quantity: requiredInteger(count.systemQuantity, 'الكمية الدفترية'),
+      p_expected_difference: difference,
+      p_expected_cost_impact: requiredInteger(count.costImpact, 'أثر تكلفة الجرد'),
       p_event_key: event.idempotencyKey,
       p_note: count.note ?? null,
     }
@@ -620,6 +624,27 @@ async function applyEvent(event: SyncOutboxRecord): Promise<void> {
   if (result.ok !== true) throw new Error('لم يؤكد الخادم حفظ حدث المزامنة.')
   const remoteId = requiredString(result.remoteId, 'معرّف السجل السحابي')
   if (result.entityType !== entityType) throw new Error('نوع السجل الذي أعاده الخادم غير مطابق للحدث.')
+
+  if (event.eventType === 'inventory.damage_created') {
+    const damage = asRecord(payload.damage, 'سجل التلف')
+    if (requiredInteger(result.cost, 'تكلفة التلف الخادمية') !== requiredInteger(damage.cost, 'تكلفة التلف المحلية')) {
+      throw new Error('تكلفة التلف الخادمية لا تطابق الدفتر المحلي.')
+    }
+    requiredString(result.stockMovementRemoteId, 'معرّف حركة التلف الخادمية')
+  }
+
+  if (event.eventType === 'inventory.stock_count_created') {
+    const count = asRecord(payload.count, 'تسوية الجرد')
+    if (
+      requiredInteger(result.systemQuantity, 'كمية النظام الخادمية') !== requiredInteger(count.systemQuantity, 'كمية النظام المحلية') ||
+      requiredInteger(result.actualQuantity, 'الكمية الفعلية الخادمية') !== requiredInteger(count.actualQuantity, 'الكمية الفعلية المحلية') ||
+      requiredInteger(result.difference, 'فرق الجرد الخادمي') !== requiredInteger(count.difference, 'فرق الجرد المحلي') ||
+      requiredInteger(result.costImpact, 'أثر التكلفة الخادمي') !== requiredInteger(count.costImpact, 'أثر التكلفة المحلي')
+    ) {
+      throw new Error('نتيجة الجرد الخادمية لا تطابق الدفتر المحلي.')
+    }
+    requiredString(result.stockMovementRemoteId, 'معرّف حركة الجرد الخادمية')
+  }
 
   if (event.eventType === 'sale_return.created' || event.eventType === 'purchase_return.created') {
     const returnRecord = asRecord(
