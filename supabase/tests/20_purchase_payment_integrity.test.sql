@@ -246,8 +246,8 @@ select is(
         'amount',100
       )
     ),
-    'cash',
-    'اختبار سداد جزئي'
+    p_channel => 'cash',
+    p_note => 'اختبار سداد جزئي'
   ),
   (select id from public.payments
    where store_id='10000000-0000-4000-8000-000000000011'
