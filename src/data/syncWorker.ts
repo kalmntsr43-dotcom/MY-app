@@ -6,7 +6,7 @@ import {
   releaseSyncEvent,
 } from './syncOutbox'
 import { getMissingSyncDependencies } from './syncDependencies'
-import { saveSyncEntityMapping } from './syncEntityMap'
+import { getSyncEntityMapping, saveSyncEntityMapping } from './syncEntityMap'
 import type { SyncEntityType, SyncEventType, SyncOutboxRecord } from './db'
 
 const SUPPORTED_EVENTS: SyncEventType[] = [
@@ -14,6 +14,7 @@ const SUPPORTED_EVENTS: SyncEventType[] = [
   'product.created',
   'sale.created',
   'purchase.created',
+  'payment.created',
   'product.updated',
   'product.archived',
   'customer.created',
@@ -66,6 +67,8 @@ function expectedEntityType(eventType: SyncEventType): SyncEntityType {
       return 'sale'
     case 'purchase.created':
       return 'purchase'
+    case 'payment.created':
+      return 'payment'
     case 'debt.opening_created':
       return 'debt'
     case 'cash.opening_created':
@@ -176,7 +179,67 @@ async function applyEvent(event: SyncOutboxRecord): Promise<void> {
   let entityType = expectedEntityType(event.eventType)
   let openingMovementId: string | undefined
 
-  if (event.eventType === 'sale.created') {
+  if (event.eventType === 'payment.created') {
+    const payment = asRecord(payload.payment, 'سجل التسديد')
+    const party = asRecord(payload.party, 'طرف التسديد')
+    localId = requiredString(payment.id, 'معرّف التسديد')
+    if (payment.storeId !== event.storeId || payment.idempotencyKey !== event.idempotencyKey) {
+      throw new Error('بيانات التسديد لا تطابق حدث المزامنة.')
+    }
+    const partyType = requiredString(payment.partyType, 'نوع طرف التسديد')
+    if (partyType !== 'customer' && partyType !== 'supplier') {
+      throw new Error('نوع طرف التسديد غير مدعوم.')
+    }
+    const partyId = requiredString(payment.partyId, 'معرّف طرف التسديد')
+    if (party.id !== partyId || party.storeId !== event.storeId) {
+      throw new Error('طرف التسديد لا يطابق المحل أو الفاتورة.')
+    }
+    const partyMapping = await getSyncEntityMapping(event.storeId, partyType, partyId)
+    if (!partyMapping) throw new Error('لم يتم ربط العميل أو المورد قبل التسديد.')
+    const rawAllocations = payload.allocations
+    if (!Array.isArray(rawAllocations) || rawAllocations.length === 0) {
+      throw new Error('التسديد لا يحتوي على توزيعات ديون.')
+    }
+    const ordered = rawAllocations.map((raw) => asRecord(raw, 'توزيع الدين'))
+      .sort((left, right) => requiredInteger(left.allocationOrder, 'ترتيب توزيع الدين') -
+        requiredInteger(right.allocationOrder, 'ترتيب توزيع الدين'))
+    const allocations: Array<Record<string, unknown>> = []
+    const seenOrders = new Set<number>()
+    for (const allocation of ordered) {
+      if (allocation.paymentId !== localId || allocation.storeId !== event.storeId) {
+        throw new Error('توزيع الدين لا ينتمي إلى سجل التسديد الحالي.')
+      }
+      const localDebtId = requiredString(allocation.debtId, 'معرّف الدين')
+      const debtMapping = await getSyncEntityMapping(event.storeId, 'debt', localDebtId)
+      if (!debtMapping) throw new Error('لم يتم ربط الدين قبل التسديد.')
+      const allocationOrder = requiredInteger(allocation.allocationOrder, 'ترتيب التوزيع')
+      if (seenOrders.has(allocationOrder)) throw new Error('ترتيب توزيعات الدين مكرر.')
+      seenOrders.add(allocationOrder)
+      allocations.push({
+        allocation_id: requiredString(allocation.id, 'معرّف توزيع الدين'),
+        allocation_order: allocationOrder + 1,
+        debt_id: debtMapping.remoteId,
+        amount: requiredInteger(allocation.amount, 'مبلغ توزيع الدين'),
+      })
+    }
+    if (ordered.some((allocation, index) => requiredInteger(allocation.allocationOrder, 'ترتيب التوزيع') !== index)) {
+      throw new Error('ترتيب توزيعات الدين غير متسلسل.')
+    }
+    entityType = 'payment'
+    functionName = 'apply_payment_sync_event'
+    args = {
+      p_store_id: event.storeId,
+      p_local_payment_id: localId,
+      p_event_key: event.idempotencyKey,
+      p_date_key: requiredString(payment.dateKey, 'تاريخ التسديد'),
+      p_party_type: partyType,
+      p_party_id: partyMapping.remoteId,
+      p_amount: requiredInteger(payment.amount, 'مبلغ التسديد'),
+      p_allocations: allocations,
+      p_channel: payment.channel ?? null,
+      p_note: payment.note ?? null,
+    }
+  } else if (event.eventType === 'sale.created') {
     const sale = asRecord(payload.sale, 'فاتورة البيع')
     localId = requiredString(sale.id, 'معرّف فاتورة البيع')
     if (sale.storeId !== event.storeId || sale.idempotencyKey !== event.idempotencyKey) {
@@ -302,6 +365,21 @@ async function applyEvent(event: SyncOutboxRecord): Promise<void> {
     localId,
     remoteId,
   })
+
+  if (event.eventType === 'payment.created') {
+    const allocations = payload.allocations
+    if (!Array.isArray(allocations)) throw new Error('توزيعات التسديد غير صالحة بعد تأكيد الخادم.')
+    for (const raw of allocations) {
+      const allocation = asRecord(raw, 'توزيع التسديد')
+      const allocationId = requiredString(allocation.id, 'معرّف توزيع التسديد')
+      await saveSyncEntityMapping({
+        storeId: event.storeId,
+        entityType: 'paymentAllocation',
+        localId: allocationId,
+        remoteId: allocationId,
+      })
+    }
+  }
 
   if (event.eventType === 'sale.created' || event.eventType === 'purchase.created') {
     const document = asRecord(payload[event.eventType === 'sale.created' ? 'sale' : 'purchase'], 'الفاتورة')
