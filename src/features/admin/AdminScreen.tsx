@@ -53,11 +53,12 @@ export function AdminScreen() {
       setError('عدد مرات الاستخدام يجب أن يكون بين 1 و1000.')
       return
     }
-    const expiresAt = expiresOn ? new Date(`${expiresOn}T23:59:59`).toISOString() : null
-    if (expiresOn && (!Number.isFinite(Date.parse(expiresAt ?? '')) || Date.parse(expiresAt ?? '') <= Date.now())) {
+    const expiryTimestamp = expiresOn ? Date.parse(`${expiresOn}T23:59:59`) : null
+    if (expiryTimestamp !== null && (!Number.isFinite(expiryTimestamp) || expiryTimestamp <= Date.now())) {
       setError('تاريخ انتهاء الكود يجب أن يكون في المستقبل.')
       return
     }
+    const expiresAt = expiryTimestamp === null ? null : new Date(expiryTimestamp).toISOString()
     setBusy(true)
     try {
       const { data, error: rpcError } = await getSupabaseClient().rpc('create_activation_code', {
