@@ -261,15 +261,22 @@ export function ProductsScreen({ store }: Props) {
 
   return (
     <main className="page-products mx-auto w-full max-w-6xl px-3 py-5 sm:px-5 md:px-8">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div><h1 className="text-2xl font-black tracking-tight text-[#0f2a47] dark:text-slate-100">المنتجات</h1><p className="mt-1 text-sm text-slate-500 dark:text-slate-400">إدارة الأصناف والأسعار والباركود والمخزون من مكان واحد.</p></div>
-        <button type="button" className="min-h-12 rounded-xl bg-[#0f2a47] px-5 font-extrabold text-white shadow-[0_6px_16px_rgba(15,42,71,0.13)] transition hover:bg-[#173b60] active:scale-[0.98]" onClick={openNew}>＋ إضافة منتج</button>
-      </div>
+      <header className="flex flex-col gap-4 rounded-[1.6rem] border border-slate-200/80 bg-white p-5 shadow-[0_12px_32px_rgba(16,36,58,0.045)] sm:flex-row sm:items-center sm:justify-between sm:p-6 dark:border-slate-700 dark:bg-[#0b2035]">
+        <div className="min-w-0">
+          <p className="text-xs font-extrabold tracking-wide text-[#0B6B65] dark:text-teal-300">كتالوج المحل</p>
+          <h1 className="mt-1 text-2xl font-black tracking-tight text-[#16324F] dark:text-slate-100 sm:text-[1.75rem]">المنتجات</h1>
+          <p className="mt-2 max-w-xl text-sm leading-6 text-slate-500 dark:text-slate-400">كل الأصناف وأسعارها وأكوادها في مساحة واحدة واضحة وسهلة البحث.</p>
+        </div>
+        <button type="button" className="inline-flex min-h-12 shrink-0 items-center justify-center gap-2 rounded-xl bg-[#0B6B65] px-5 font-extrabold text-white shadow-[0_8px_18px_rgba(11,107,101,0.18)] transition duration-200 hover:-translate-y-0.5 hover:bg-[#095a55] active:translate-y-0 active:scale-[0.98]" onClick={openNew}><span aria-hidden="true" className="text-xl leading-none">＋</span> إضافة منتج</button>
+      </header>
 
       {(error || notice) && <p className={`mt-4 rounded-xl px-4 py-3 text-sm ${error ? 'border border-red-200 bg-red-50 text-red-800' : 'border border-emerald-200 bg-emerald-50 text-emerald-800'}`} role={error ? 'alert' : 'status'}>{error || notice}</p>}
 
-      <div className="mt-5 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_3px_14px_rgba(15,34,56,0.035)] dark:border-slate-700 dark:bg-[#0b2035]">
-        <p className="mb-2 text-sm font-extrabold text-[#0f2a47] dark:text-slate-100">ما نوع الباركود الذي تريد تسجيله؟</p>
+      <section className="mt-5 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_8px_24px_rgba(16,36,58,0.04)] sm:p-5 dark:border-slate-700 dark:bg-[#0b2035]">
+        <div className="mb-4 flex items-start gap-3">
+          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-teal-50 text-lg text-[#0B6B65] dark:bg-teal-300/10 dark:text-teal-200" aria-hidden="true">▦</span>
+          <div><p className="text-sm font-extrabold text-[#16324F] dark:text-slate-100">إضافة بالباركود</p><p className="mt-1 text-xs leading-5 text-slate-500 dark:text-slate-400">حدد نوع الملصق قبل المسح حتى يُحفظ الرقم في الخانة الصحيحة.</p></div>
+        </div>
         <div className="mb-3 grid grid-cols-2 gap-2 rounded-xl bg-slate-100 p-1 dark:bg-slate-800">
           <button type="button" aria-pressed={barcodeTarget === 'unit'} onClick={() => setBarcodeTarget('unit')} className={`min-h-10 rounded-lg px-2 text-xs font-extrabold transition sm:text-sm ${barcodeTarget === 'unit' ? 'bg-white text-[#0f2a47] shadow-sm dark:bg-slate-700 dark:text-white' : 'text-slate-500'}`}>باركود الحبة</button>
           <button type="button" aria-pressed={barcodeTarget === 'carton'} onClick={() => setBarcodeTarget('carton')} className={`min-h-10 rounded-lg px-2 text-xs font-extrabold transition sm:text-sm ${barcodeTarget === 'carton' ? 'bg-white text-[#0f2a47] shadow-sm dark:bg-slate-700 dark:text-white' : 'text-slate-500'}`}>باركود الكرتون</button>
@@ -279,21 +286,26 @@ export function ProductsScreen({ store }: Props) {
       </div>
 
       {loading && <p className="mt-4 rounded-xl bg-slate-100 px-4 py-3 text-sm text-slate-600" role="status">جارٍ تحميل المنتجات...</p>}
-      <div className="mt-3 rounded-2xl border border-blue-100 bg-blue-50/70 px-4 py-3 text-sm leading-6 text-blue-950">
-        <strong>مثال:</strong> إذا كان الكرتون يحتوي 24 حبة، سجّل عدد الحبات 24 وباركود الكرتون في خانته. المخزون يُحسب بالحبات؛ شراء كرتون يضيف 24 حبة وبيعه يخصم 24 حبة.
-      </div>
-      <div className="mt-5 grid gap-3 sm:grid-cols-[1fr_auto]">
-        <input aria-label="البحث في المنتجات بالاسم أو الباركود أو التصنيف" className="min-h-12 rounded-xl border border-slate-300 bg-white px-4 shadow-sm transition placeholder:text-slate-400 focus:border-[#e8590c] focus:ring-2 focus:ring-orange-100 dark:border-slate-700 dark:bg-[#0f2a47]" placeholder="بحث بالاسم أو الباركود أو التصنيف" value={search} onChange={(event) => setSearch(event.target.value)} />
-        <label className="flex min-h-12 items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 text-sm font-semibold">
+      <aside className="mt-3 flex gap-3 rounded-2xl border border-teal-100 bg-teal-50/70 px-4 py-3 text-sm leading-6 text-teal-950 dark:border-teal-300/15 dark:bg-teal-300/[0.06] dark:text-teal-100">
+        <span className="mt-0.5 shrink-0 font-black" aria-hidden="true">i</span>
+        <p><strong>مثال توضيحي:</strong> إذا احتوى الكرتون على 24 حبة، سجّل العدد 24 وضع باركود الكرتون في خانته. يبقى المخزون محسوباً بالحبات.</p>
+      </aside>
+      <div className="mt-5 grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto]">
+        <label className="relative block">
+          <span className="sr-only">البحث في المنتجات</span>
+          <span aria-hidden="true" className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-lg text-slate-400">⌕</span>
+          <input aria-label="البحث في المنتجات بالاسم أو الباركود أو التصنيف" className="min-h-13 w-full rounded-xl border border-slate-200 bg-white py-3 pr-11 pl-4 text-sm shadow-[0_3px_12px_rgba(16,36,58,0.035)] outline-none transition placeholder:text-slate-400 focus:border-teal-600 focus:ring-4 focus:ring-teal-500/10 dark:border-slate-700 dark:bg-[#0b2035]" placeholder="ابحث بالاسم أو الباركود أو التصنيف..." value={search} onChange={(event) => setSearch(event.target.value)} />
+        </label>
+        <label className="flex min-h-13 items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 shadow-[0_3px_12px_rgba(16,36,58,0.025)] dark:border-slate-700 dark:bg-[#0b2035] dark:text-slate-200">
           <input type="checkbox" checked={showArchived} onChange={(event) => setShowArchived(event.target.checked)} />
           إظهار المؤرشفة
         </label>
       </div>
 
       {formOpen ? (
-        <section className="mt-5 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_4px_18px_rgba(15,34,56,0.035)] sm:p-5 dark:border-slate-700 dark:bg-[#0b2035]">
-          <div className="mb-4 flex items-center justify-between gap-3">
-            <h2 className="font-bold">{editing ? 'تعديل المنتج' : 'منتج جديد'}</h2>
+        <section className="mt-5 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_10px_28px_rgba(16,36,58,0.045)] sm:p-6 dark:border-slate-700 dark:bg-[#0b2035]">
+          <div className="mb-5 flex items-center justify-between gap-3 border-b border-slate-100 pb-4 dark:border-slate-700">
+            <div><p className="text-xs font-bold text-[#0B6B65] dark:text-teal-300">{editing ? 'تحديث بيانات الصنف' : 'كتالوج الأصناف'}</p><h2 className="mt-1 text-lg font-black text-[#16324F] dark:text-slate-100">{editing ? 'تعديل المنتج' : 'إضافة منتج جديد'}</h2></div>
             <button type="button" className="min-h-10 rounded-lg px-3 text-sm font-bold text-slate-500 hover:bg-slate-100" onClick={() => {
               setFormOpen(false)
               setEditing(null)
@@ -370,11 +382,16 @@ export function ProductsScreen({ store }: Props) {
         ) : (
           <div className="grid gap-3">
             {filtered.map((product) => (
-              <article key={product.id} className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_3px_14px_rgba(15,34,56,0.035)] transition hover:border-orange-200 hover:shadow-[0_8px_22px_rgba(15,42,71,0.065)] dark:border-slate-700 dark:bg-[#0b2035]">
+              <article key={product.id} className="group rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_5px_18px_rgba(16,36,58,0.035)] transition duration-200 hover:-translate-y-0.5 hover:border-teal-200 hover:shadow-[0_12px_26px_rgba(16,36,58,0.07)] dark:border-slate-700 dark:bg-[#0b2035] dark:hover:border-teal-800">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
-                    <h2 className="text-base font-extrabold text-[#0f2a47] dark:text-slate-100">{product.name}</h2>
-                    <p className="mt-1 text-sm text-slate-500">{product.category || 'بدون تصنيف'} · المخزون {product.quantity} · التجزئة {formatMoney(product.retailPrice)} · الجملة {formatMoney(product.wholesalePrice)}</p>
+                    <h2 className="text-base font-extrabold text-[#16324F] dark:text-slate-100">{product.name}</h2>
+                    <p className="mt-1 text-xs font-medium text-slate-500 dark:text-slate-400">{product.category || 'بدون تصنيف'}</p>
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      <span className="rounded-lg bg-slate-100 px-3 py-2 text-xs font-bold text-slate-700 dark:bg-white/[0.06] dark:text-slate-200">المخزون: {product.quantity}</span>
+                      <span className="rounded-lg bg-teal-50 px-3 py-2 text-xs font-bold text-teal-800 dark:bg-teal-300/10 dark:text-teal-200">التجزئة: {formatMoney(product.retailPrice)}</span>
+                      <span className="rounded-lg bg-slate-50 px-3 py-2 text-xs font-bold text-slate-600 dark:bg-white/[0.04] dark:text-slate-300">الجملة: {formatMoney(product.wholesalePrice)}</span>
+                    </div>
                     {(product.unitBarcode || product.barcode || product.cartonBarcode) && (
                       <p className="mt-1 text-xs text-slate-500">
                         {product.unitBarcode || product.barcode ? `باركود الحبة: ${product.unitBarcode || product.barcode}` : ''}
@@ -394,8 +411,8 @@ export function ProductsScreen({ store }: Props) {
         )}
       </section>
 
-      <section className="mt-6 rounded-3xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-[#0b2035]">
-        <h2 className="font-bold">استيراد المنتجات من CSV</h2>
+      <section className="mt-6 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_8px_24px_rgba(16,36,58,0.035)] sm:p-6 dark:border-slate-700 dark:bg-[#0b2035]">
+        <div className="flex items-start gap-3"><span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-slate-100 text-lg text-[#16324F] dark:bg-white/[0.06] dark:text-slate-200" aria-hidden="true">⇧</span><div><h2 className="font-extrabold text-[#16324F] dark:text-slate-100">استيراد المنتجات من ملف CSV</h2><p className="mt-1 text-xs leading-5 text-slate-500 dark:text-slate-400">أضف مجموعة أصناف دفعة واحدة بعد مراجعة البيانات قبل الحفظ.</p></div></div>
         <p className="mt-1 text-sm text-slate-500">الأعمدة: الاسم، الكمية، التكلفة، سعر التجزئة، سعر الجملة، الباركود، التصنيف</p>
         <input ref={fileRef} type="file" accept=".csv,text/csv" className="mt-4 block w-full" onChange={(event) => {
           const file = event.target.files?.[0]
@@ -411,7 +428,7 @@ export function ProductsScreen({ store }: Props) {
                 ))}</tbody>
               </table>
             </div>
-            <button type="button" disabled={busy !== null || csvPreview.some((row) => row.error)} className="mt-4 min-h-12 rounded-2xl bg-[#0f2a47] px-5 text-white disabled:opacity-40" onClick={confirmCsvImport}>{busy === 'import' ? 'جارٍ استيراد المنتجات...' : 'حفظ الاستيراد'}</button>
+            <button type="button" disabled={busy !== null || csvPreview.some((row) => row.error)} className="mt-4 min-h-12 rounded-2xl bg-[#0B6B65] px-5 font-bold text-white shadow-sm transition hover:bg-[#095a55] disabled:opacity-40" onClick={confirmCsvImport}>{busy === 'import' ? 'جارٍ استيراد المنتجات...' : 'حفظ الاستيراد'}</button>
           </>
         )}
       </section>
