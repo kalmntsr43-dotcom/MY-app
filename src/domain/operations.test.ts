@@ -1288,15 +1288,17 @@ describe('معاملات المرحلة 2A', () => {
     const purchaseReturnOne = await createPurchaseReturn({
       storeId: store.id,
       purchaseId: purchase.id,
-      lines: [{ productId: product.id, quantity: 1 }],
+      lines: [{ productId: product.id, purchaseLineId: purchase.lines[0].lineId, quantity: 1 }],
       idempotencyKey: 'purchase-return-one',
     })
     const purchaseReturnTwo = await createPurchaseReturn({
       storeId: store.id,
       purchaseId: purchase.id,
-      lines: [{ productId: product.id, quantity: 2 }],
+      lines: [{ productId: product.id, purchaseLineId: purchase.lines[1].lineId, quantity: 2 }],
       idempotencyKey: 'purchase-return-two',
     })
+    expect(purchaseReturnOne.lines[0].purchaseLineId).toBe(purchase.lines[0].lineId)
+    expect(purchaseReturnTwo.lines[0].purchaseLineId).toBe(purchase.lines[1].lineId)
     expect(purchaseReturnOne.totalAmount + purchaseReturnTwo.totalAmount).toBe(500)
     expect((await db.products.get(product.id))?.quantity).toBe(0)
 
@@ -1320,17 +1322,19 @@ describe('معاملات المرحلة 2A', () => {
     const saleReturnOne = await createSaleReturn({
       storeId: store.id,
       saleId: sale.id,
-      lines: [{ productId: product.id, quantity: 1 }],
+      lines: [{ productId: product.id, saleLineId: sale.lines[0].lineId, quantity: 1 }],
       refundMode: 'cash',
       idempotencyKey: 'sale-return-one',
     })
     const saleReturnTwo = await createSaleReturn({
       storeId: store.id,
       saleId: sale.id,
-      lines: [{ productId: product.id, quantity: 2 }],
+      lines: [{ productId: product.id, saleLineId: sale.lines[1].lineId, quantity: 2 }],
       refundMode: 'cash',
       idempotencyKey: 'sale-return-two',
     })
+    expect(saleReturnOne.lines[0].saleLineId).toBe(sale.lines[0].lineId)
+    expect(saleReturnTwo.lines[0].saleLineId).toBe(sale.lines[1].lineId)
     expect(saleReturnOne.totalAmount + saleReturnTwo.totalAmount).toBe(500)
     expect(saleReturnOne.lines[0].cost + saleReturnTwo.lines[0].cost).toBe(300)
     expect((await db.products.get(product.id))?.quantity).toBe(3)
