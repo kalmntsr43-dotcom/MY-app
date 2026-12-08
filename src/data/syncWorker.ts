@@ -15,6 +15,7 @@ const SUPPORTED_EVENTS: SyncEventType[] = [
   'sale.created',
   'purchase.created',
   'payment.created',
+  'expense.created',
   'product.updated',
   'product.archived',
   'customer.created',
@@ -69,6 +70,8 @@ function expectedEntityType(eventType: SyncEventType): SyncEntityType {
       return 'purchase'
     case 'payment.created':
       return 'payment'
+    case 'expense.created':
+      return 'expense'
     case 'debt.opening_created':
       return 'debt'
     case 'cash.opening_created':
@@ -179,7 +182,36 @@ async function applyEvent(event: SyncOutboxRecord): Promise<void> {
   let entityType = expectedEntityType(event.eventType)
   let openingMovementId: string | undefined
 
-  if (event.eventType === 'payment.created') {
+  if (event.eventType === 'expense.created') {
+    const expense = asRecord(payload.expense, 'المصروف')
+    localId = requiredString(expense.id, 'معرّف المصروف')
+    if (expense.storeId !== event.storeId) throw new Error('المصروف لا ينتمي إلى المحل الحالي.')
+    const operation = asRecord(payload.operation, 'سجل عملية المصروف')
+    if (operation.referenceId !== localId || operation.idempotencyKey !== event.idempotencyKey) {
+      throw new Error('سجل عملية المصروف لا يطابق حدث المزامنة.')
+    }
+    const cashMovements = payload.cashMovements
+    if (!Array.isArray(cashMovements) || cashMovements.length !== 1) {
+      throw new Error('المصروف يجب أن يحتوي على حركة صندوق واحدة.')
+    }
+    const movement = asRecord(cashMovements[0], 'حركة صندوق المصروف')
+    if (movement.storeId !== event.storeId || movement.referenceId !== localId ||
+        movement.type !== 'expense' || movement.direction !== 'out' ||
+        movement.amount !== expense.amount) {
+      throw new Error('حركة الصندوق لا تطابق بيانات المصروف.')
+    }
+    functionName = 'apply_expense_sync_event'
+    args = {
+      p_store_id: event.storeId,
+      p_local_expense_id: localId,
+      p_local_cash_movement_id: requiredString(movement.id, 'معرّف حركة الصندوق'),
+      p_event_key: event.idempotencyKey,
+      p_date_key: requiredString(expense.dateKey, 'تاريخ المصروف'),
+      p_amount: requiredInteger(expense.amount, 'قيمة المصروف'),
+      p_category: requiredString(expense.category, 'تصنيف المصروف'),
+      p_note: expense.note ?? null,
+    }
+  } else if (event.eventType === 'payment.created') {
     const payment = asRecord(payload.payment, 'سجل التسديد')
     const party = asRecord(payload.party, 'طرف التسديد')
     localId = requiredString(payment.id, 'معرّف التسديد')
@@ -365,6 +397,17 @@ async function applyEvent(event: SyncOutboxRecord): Promise<void> {
     localId,
     remoteId,
   })
+
+  if (event.eventType === 'expense.created') {
+    const cashMovementRemoteId = requiredString(result.cashMovementRemoteId, 'معرّف حركة المصروف السحابية')
+    const movement = asRecord((payload.cashMovements as unknown[])[0], 'حركة المصروف')
+    await saveSyncEntityMapping({
+      storeId: event.storeId,
+      entityType: 'cashMovement',
+      localId: requiredString(movement.id, 'معرّف حركة المصروف المحلية'),
+      remoteId: cashMovementRemoteId,
+    })
+  }
 
   if (event.eventType === 'payment.created') {
     const allocations = payload.allocations
