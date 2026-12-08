@@ -1,5 +1,6 @@
 export function normalizeYemenPhone(rawPhone: string): string | null {
-  const digits = rawPhone.replace(/\D/g, '')
+  const asciiPhone = rawPhone.replace(/[٠-٩۰-۹]/g, (digit) => String('٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹'.indexOf(digit) % 10))
+  const digits = asciiPhone.replace(/\D/g, '')
   if (!digits) return null
 
   if (digits.startsWith('00')) {
