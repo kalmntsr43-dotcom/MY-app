@@ -35,6 +35,21 @@ beforeEach(async () => {
 })
 
 describe('تطبيق سجل التغييرات على قاعدة الجهاز', () => {
+  it('يحافظ على صلاحية العضو الحالية عند تحديث بيانات المحل من سجل التغييرات', async () => {
+    await db.stores.update(storeId, { role: 'cashier' })
+
+    await applyStoreChangeTransaction(storeId, tx(1, 'store', storeId, {
+      id: storeId, name: 'اسم محل محدث', activity: 'mixed',
+      prevent_negative_stock: true, created_at: at, updated_at: at,
+    }))
+
+    expect(await db.stores.get(storeId)).toMatchObject({
+      name: 'اسم محل محدث',
+      role: 'cashier',
+    })
+    expect(await db.syncCursors.get(storeId)).toMatchObject({ revision: 1 })
+  })
+
   it('يحدّث السجل المرتبط بالمعرّف المحلي ولا ينشئ نسخة مكررة', async () => {
     await db.products.add({
       id: localProductId, storeId, name: 'اسم قديم', quantity: 4, unit: 'piece',
