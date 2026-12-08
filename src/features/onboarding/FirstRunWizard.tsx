@@ -56,20 +56,24 @@ export function FirstRunWizard({ onComplete }: Props) {
   }
 
   return (
-    <main dir="rtl" className="min-h-screen bg-[#f3f6f9] px-4 py-8">
-      <div className="mx-auto max-w-xl">
-        <header className="mb-6 text-center">
+    <main dir="rtl" className="relative min-h-screen overflow-hidden bg-[#f3f6f9] px-4 py-8 sm:py-12">
+      <div aria-hidden="true" className="pointer-events-none absolute -right-24 -top-24 size-72 rounded-full bg-orange-100/70 blur-3xl" />
+      <div aria-hidden="true" className="pointer-events-none absolute -bottom-32 -left-24 size-80 rounded-full bg-slate-200/70 blur-3xl" />
+      <div className="relative mx-auto max-w-2xl">
+        <header className="mb-7 text-center">
+          <div className="mx-auto mb-4 grid size-14 place-items-center rounded-2xl bg-[#0f2a47] text-2xl font-black text-orange-300 shadow-lg shadow-slate-900/10">د</div>
           <p className="text-sm font-bold text-[#e8590c]">دفتر المحل الذكي</p>
-          <h1 className="mt-2 text-2xl font-extrabold text-[#0f2a47]">لنبدأ بتجهيز محلك</h1>
-          <p className="mt-2 text-sm leading-6 text-slate-600">أدخل البيانات الأساسية فقط. يمكنك إضافة الأصناف والعملاء والموردين والديون لاحقًا من داخل التطبيق.</p>
+          <h1 className="mt-2 text-2xl font-black tracking-tight text-[#0f2a47] sm:text-3xl">لنجهّز محلك في خطوات بسيطة</h1>
+          <p className="mx-auto mt-2 max-w-lg text-sm leading-7 text-slate-600">بقيت خطوة واحدة لتبدأ العمل. أدخل المعلومات الأساسية فقط، ويمكنك إكمال بقية التفاصيل لاحقاً.</p>
+          <div className="mx-auto mt-4 inline-flex items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-extrabold text-emerald-800"><span className="size-2 rounded-full bg-emerald-500" /> تجربتك المجانية فعّالة · 30 يوماً</div>
         </header>
 
-        <section className="space-y-5 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm md:p-7">
+        <section className="space-y-5 rounded-[28px] border border-slate-200/90 bg-white p-5 shadow-[0_18px_55px_rgba(15,42,71,0.08)] sm:p-7 md:p-8">
           <label className="block">
             <span className="mb-2 block text-sm font-bold text-[#0f2238]">اسم المحل</span>
             <input
               autoFocus
-              className="min-h-12 w-full rounded-xl border border-slate-300 px-4 outline-none focus:border-[#e8590c] focus:ring-2 focus:ring-orange-100"
+              className="min-h-14 w-full rounded-2xl border border-slate-200 bg-slate-50/70 px-4 text-sm outline-none transition hover:border-slate-300 focus:border-[#e8590c] focus:bg-white focus:ring-4 focus:ring-orange-500/10"
               placeholder="مثال: بقالة النور"
               value={storeName}
               maxLength={160}
@@ -80,7 +84,7 @@ export function FirstRunWizard({ onComplete }: Props) {
           <label className="block">
             <span className="mb-2 block text-sm font-bold text-[#0f2238]">نوع النشاط</span>
             <select
-              className="min-h-12 w-full rounded-xl border border-slate-300 bg-white px-4 outline-none focus:border-[#e8590c] focus:ring-2 focus:ring-orange-100"
+              className="min-h-14 w-full rounded-2xl border border-slate-200 bg-slate-50/70 px-4 text-sm outline-none transition hover:border-slate-300 focus:border-[#e8590c] focus:bg-white focus:ring-4 focus:ring-orange-500/10"
               value={activity}
               onChange={(event) => setActivity(event.target.value as Store['activity'])}
             >
@@ -103,7 +107,7 @@ export function FirstRunWizard({ onComplete }: Props) {
               value={openingCash}
               onChange={(event) => setOpeningCash(event.target.value)}
             />
-            <span className="mt-1 block text-xs text-slate-500">إذا لم يكن لديك رصيد افتتاحي، اترك القيمة 0.</span>
+            <span className="mt-1.5 block text-xs leading-5 text-slate-500">إذا لم يكن لديك رصيد افتتاحي، اترك القيمة 0. ويمكنك تعديل الرصيد لاحقاً من حسابات الصندوق.</span>
           </label>
 
           {error && (
@@ -115,7 +119,7 @@ export function FirstRunWizard({ onComplete }: Props) {
           <button
             type="button"
             disabled={saving || storeName.trim().length < 2 || !/^[0-9٠-٩۰-۹]+$/.test(openingCash.trim())}
-            className="min-h-13 w-full rounded-xl bg-[#e8590c] px-5 py-3 font-extrabold text-white transition hover:bg-orange-700 disabled:cursor-not-allowed disabled:opacity-50"
+            className="min-h-14 w-full rounded-2xl bg-[#e8590c] px-5 py-3 text-base font-black text-white shadow-[0_10px_24px_rgba(232,89,12,0.18)] transition hover:-translate-y-0.5 hover:bg-[#cf4e0b] hover:shadow-lg focus-visible:outline focus-visible:outline-4 focus-visible:outline-orange-200 disabled:cursor-not-allowed disabled:opacity-50"
             onClick={save}
           >
             {saving ? 'جارٍ إنشاء المحل...' : 'إنشاء المحل والدخول'}

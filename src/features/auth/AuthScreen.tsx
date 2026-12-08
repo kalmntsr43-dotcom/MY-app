@@ -68,7 +68,7 @@ export function AuthScreen() {
         })
         if (authError) throw authError
         if (!data.session) {
-          setNotice('تم إنشاء الحساب. إذا كان تأكيد البريد مفعّلاً، افتح بريدك واضغط رابط التأكيد ثم سجّل الدخول. تبدأ التجربة من وقت إنشاء الحساب ومدتها 30 يوماً.')
+          setNotice('تم إنشاء حسابك وبدأ احتساب التجربة المجانية لمدة 30 يوماً تلقائياً من وقت التسجيل. لا تحتاج موافقة إدارية أو كود تفعيل للبدء. إذا طُلب تأكيد البريد، أكّد بريدك مرة واحدة ثم سجّل الدخول.')
         } else {
           setNotice('تم إنشاء الحساب وتسجيل الدخول. بدأت تجربتك المجانية لمدة 30 يوماً.')
         }
@@ -166,7 +166,7 @@ export function AuthScreen() {
               <p className="mt-3 text-sm leading-7 text-slate-500">
                 {mode === 'signin'
                   ? 'أدخل بيانات حسابك للمتابعة إلى مساحة عمل محلك.'
-                  : 'أنشئ حسابك وابدأ تجربة دفتر المحل الذكي المجانية لمدة 30 يوماً.'}
+                  : 'أنشئ حسابك وابدأ تجربة مجانية لمدة 30 يوماً تلقائياً، دون انتظار موافقة إدارية.'}
               </p>
             </div>
 
@@ -181,14 +181,14 @@ export function AuthScreen() {
                       <h2 className="text-sm font-black text-[#0f2a47]">أول مرة تستخدم دفتر المحل؟</h2>
                       <span className="rounded-full bg-emerald-100 px-2.5 py-1 text-[10px] font-extrabold text-emerald-800">30 يوماً مجاناً</span>
                     </div>
-                    <p className="mt-1 text-xs leading-6 text-slate-600">أنشئ حساب المالك وجرّب البيع والمخزون والديون والتقارير قبل الاشتراك.</p>
+                    <p className="mt-1 text-xs leading-6 text-slate-600">أنشئ حسابك وابدأ فوراً دون انتظار موافقة إدارية أو إدخال كود تفعيل. جرّب البيع والمخزون والديون والتقارير لمدة 30 يوماً.</p>
                     <button type="button" onClick={() => changeMode('signup')} className="mt-3 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#e8590c] px-4 text-sm font-black text-white shadow-sm transition hover:bg-[#cf4e0b] focus-visible:outline focus-visible:outline-4 focus-visible:outline-orange-200 sm:w-auto">
                       ابدأ التجربة المجانية
                       <ArrowLeft size={17} />
                     </button>
                   </div>
                 </div>
-                <p className="mt-3 border-t border-orange-100 pt-2 text-[11px] leading-5 text-slate-500">التجربة مرتبطة بحسابك وتبدأ عند إنشاء الحساب، ولا تعود من جديد عند تغيير الجهاز.</p>
+                <p className="mt-3 border-t border-orange-100 pt-2 text-[11px] leading-5 text-slate-500">التجربة تبدأ تلقائياً عند إنشاء الحساب، وترتبط بحسابك لا بجهازك. لا تحتاج موافقة الإدارة أو كود تفعيل للبدء.</p>
               </section>
             )}
 
