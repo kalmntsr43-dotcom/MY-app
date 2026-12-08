@@ -173,6 +173,8 @@ select lives_ok(
   'second account can redeem the same code while redemption capacity remains'
 );
 
+reset role;
+
 select is(
   (select redeemed_count from public.activation_codes ac
    where exists (
@@ -183,6 +185,7 @@ select is(
   'activation code redemption counter reaches its configured maximum'
 );
 
+set local role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000123',true);
 
 select throws_ok(
