@@ -297,6 +297,8 @@ export function QuickSaleScreen({ store }: Props) {
       setSuccess(sale)
       if (result === 'downloaded') {
         setError('تم تنزيل ملف PDF وفتح محادثة واتساب. أرفق الملف الذي تم تنزيله لإكمال الإرسال.')
+      } else if (result === 'downloaded-popup-blocked') {
+        setError('تم تنزيل ملف PDF، لكن المتصفح منع فتح واتساب. افتح محادثة العميل وأرفق الملف يدوياً.')
       }
     } catch (caught) {
       if (caught instanceof Error && caught.name === 'AbortError') return
