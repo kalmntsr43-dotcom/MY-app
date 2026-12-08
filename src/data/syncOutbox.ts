@@ -139,7 +139,13 @@ export async function releaseSyncEvent(
   assertText(id, 'معرّف حدث المزامنة', 128)
   assertText(leaseToken, 'رمز حجز حدث المزامنة', 128)
   if (!Number.isFinite(now.getTime())) throw new Error('وقت إعادة المحاولة غير صالح.')
-  const message = (error instanceof Error ? error.message : String(error || 'sync_failed')).slice(0, 500)
+  const errorRecord = error && typeof error === 'object' ? error as Record<string, unknown> : undefined
+  const rawMessage = error instanceof Error
+    ? error.message
+    : typeof errorRecord?.message === 'string'
+      ? errorRecord.message
+      : String(error || 'sync_failed')
+  const message = rawMessage.slice(0, 500)
 
   return db.transaction('rw', db.syncOutbox, async () => {
     const event = await db.syncOutbox.get(id)
