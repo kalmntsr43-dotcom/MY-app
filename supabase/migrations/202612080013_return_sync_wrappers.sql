@@ -23,6 +23,7 @@ declare
   v_remote_sale_id uuid;
   v_remote_return_id uuid;
   v_remote_debt_id uuid;
+  v_total_amount bigint;
   v_mapping public.sync_entity_mappings%rowtype;
 begin
   if v_user_id is null then raise exception 'authentication_required'; end if;
@@ -77,10 +78,15 @@ begin
     raise exception 'sale_return_identity_mapping_conflict';
   end if;
 
+  select total_amount into v_total_amount
+  from public.sale_returns
+  where store_id=p_store_id and id=v_remote_return_id;
+  if not found then raise exception 'sale_return_record_not_found_after_rpc'; end if;
+
   return jsonb_build_object(
     'ok',true,'entityType','saleReturn',
     'localId',p_local_return_id,'remoteId',v_remote_return_id,
-    'refundMode',p_refund_mode
+    'refundMode',p_refund_mode,'totalAmount',v_total_amount
   );
 end;
 $$;
@@ -155,10 +161,15 @@ begin
     raise exception 'purchase_return_identity_mapping_conflict';
   end if;
 
+  select total_amount into v_total_amount
+  from public.purchase_returns
+  where store_id=p_store_id and id=v_remote_return_id;
+  if not found then raise exception 'purchase_return_record_not_found_after_rpc'; end if;
+
   return jsonb_build_object(
     'ok',true,'entityType','purchaseReturn',
     'localId',p_local_return_id,'remoteId',v_remote_return_id,
-    'settlementMode',p_settlement_mode
+    'settlementMode',p_settlement_mode,'totalAmount',v_total_amount
   );
 end;
 $$;
