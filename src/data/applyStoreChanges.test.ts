@@ -112,6 +112,52 @@ describe('تطبيق سجل التغييرات على قاعدة الجهاز', 
     expect(await db.syncCursors.get(storeId)).toMatchObject({ revision: 1 })
   })
 
+  it('يربط الدين بعميل وفاتورة محليين حتى لو اختلف ترتيب وصول الصفوف', async () => {
+    const remoteCustomerId = '30000000-0000-4000-8000-000000000191'
+    const localCustomerId = 'local-customer-191'
+    const remoteSaleId = '40000000-0000-4000-8000-000000000192'
+    const remoteDebtId = '60000000-0000-4000-8000-000000000191'
+    await db.customers.add({
+      id: localCustomerId, storeId, name: 'عميل', creditLimit: 0, balance: 300,
+      createdAt: at, updatedAt: at,
+    })
+    await db.syncEntityMappings.add({
+      id: 'mapping-customer-191', storeId, entityType: 'customer',
+      localId: localCustomerId, remoteId: remoteCustomerId, createdAt: at, updatedAt: at,
+    })
+
+    const transaction: StoreChangeTransaction = {
+      revision: 1, transactionId: 101, committedAt: at,
+      changes: [
+        {
+          sequenceNo: 1, entityType: 'debt', entityId: remoteDebtId, operation: 'upsert',
+          rowData: {
+            id: remoteDebtId, store_id: storeId, party_type: 'customer',
+            customer_id: remoteCustomerId, supplier_id: null, reference_id: remoteSaleId,
+            original_amount: 300, remaining_amount: 300, date_key: '2026-12-08',
+            settled: false, created_at: at, updated_at: at,
+          },
+        },
+        {
+          sequenceNo: 2, entityType: 'sale', entityId: remoteSaleId, operation: 'upsert',
+          rowData: {
+            id: remoteSaleId, store_id: storeId, customer_id: remoteCustomerId,
+            date_key: '2026-12-08', subtotal: 300, discount: 0, total: 300,
+            cash_paid: 0, credit_paid: 300, status: 'confirmed',
+            idempotency_key: 'sale-credit-191', created_at: at, updated_at: at,
+          },
+        },
+      ],
+    }
+
+    await applyStoreChangeTransaction(storeId, transaction)
+
+    expect(await db.debts.get(remoteDebtId)).toMatchObject({
+      partyId: localCustomerId, referenceId: remoteSaleId, remainingAmount: 300,
+    })
+    expect(await db.sales.get(remoteSaleId)).toMatchObject({ customerId: localCustomerId })
+  })
+
   it('يوقف السحب إذا كانت هناك عملية محلية تنتظر الرفع ولا يحرك المؤشر', async () => {
     await db.syncOutbox.add({
       id: 'outbox-pending-191', storeId, eventType: 'product.updated',
