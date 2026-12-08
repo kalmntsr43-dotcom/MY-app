@@ -327,6 +327,7 @@ describe('ordered sync worker', () => {
       updatedAt: '2026-12-08T10:00:00.000Z',
     }
     const product = { ...baseProduct, name: 'اسم جديد', retailPrice: 175, updatedAt: '2026-12-08T10:01:00.000Z' }
+    await saveSyncEntityMapping({ storeId: STORE_ID, entityType: 'product', localId: productId, remoteId: productId })
     await enqueueSyncEvent({
       storeId: STORE_ID,
       eventType: 'product.updated',
