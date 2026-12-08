@@ -86,6 +86,10 @@ describe('معاملات المرحلة 2A', () => {
     }
     const sale = await createSale(saleInput)
 
+    expect(purchase.lines[0].lineId).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i)
+    expect(sale.lines[0].lineId).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i)
+    expect(sale.lines[0].lineId).not.toBe(purchase.lines[0].lineId)
+
     const queued = await db.syncOutbox.where('storeId').equals(store.id).sortBy('createdAt')
     expect(queued).toHaveLength(3)
     const byType = new Map(queued.map((event) => [event.eventType, event]))
