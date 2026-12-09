@@ -16,6 +16,14 @@ interface DraftLine {
   quantity: string
   unit: SaleQuantityUnit
   unitCost: string
+  variantLabel?: string
+}
+
+function purchaseVariantLabel(variant: ProductVariant): string {
+  const extra = Object.entries(variant.attributes ?? {})
+    .filter(([, value]) => value !== undefined && value !== null && String(value).trim() !== '')
+    .map(([key, value]) => `${key}: ${String(value)}`)
+  return [variant.size, variant.color, variant.model, ...extra].filter(Boolean).join(' / ')
 }
 
 function tryParseAmount(value: string): number | null {
@@ -125,6 +133,7 @@ export function PurchasesScreen({ store }: Props) {
       return [...current, {
         productId: product.id,
         variantId,
+        variantLabel: variantId ? purchaseVariantLabel(selectedVariants.find((item) => item.id === variantId) as ProductVariant) : undefined,
         quantity: chosenQuantity,
         unit: chosenUnit,
         unitCost: String(chosenCost),
@@ -302,7 +311,7 @@ export function PurchasesScreen({ store }: Props) {
                 if (variant) setUnitCost(String(variant.unitCost || 0))
               }}>
                 <option value="">اختر الخيار</option>
-                {selectedVariants.map((variant) => <option key={variant.id} value={variant.id}>{[variant.size, variant.color, variant.model].filter(Boolean).join(' / ')} · المخزون {variant.quantity}</option>)}
+                {selectedVariants.map((variant) => <option key={variant.id} value={variant.id}>{purchaseVariantLabel(variant) || 'خيار المنتج'} · المخزون {variant.quantity}</option>)}
               </select>
             </label>
           )}
@@ -347,7 +356,7 @@ export function PurchasesScreen({ store }: Props) {
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="min-w-0">
                       <p className="truncate font-bold text-slate-900">{product?.name ?? 'صنف غير موجود'}</p>
-                      {line.variantId && <p className="mt-1 text-xs font-semibold text-teal-700">{selectedVariants.find((item) => item.id === line.variantId) ? [selectedVariants.find((item) => item.id === line.variantId)?.size, selectedVariants.find((item) => item.id === line.variantId)?.color, selectedVariants.find((item) => item.id === line.variantId)?.model].filter(Boolean).join(' / ') : 'متغير'}</p>}
+                      {line.variantId && <p className="mt-1 text-xs font-semibold text-teal-700">{line.variantLabel || 'خيار المنتج'}</p>}
                       <p className="mt-1 text-xs text-slate-500">المخزون الحالي: {product?.quantity ?? '—'}</p>
                     </div>
                     <button type="button" onClick={() => setDraftLines((current) => current.filter((_, lineIndex) => lineIndex !== index))} className="min-h-9 rounded-lg px-3 text-xs font-bold text-red-700 hover:bg-red-50">إزالة</button>
@@ -357,7 +366,7 @@ export function PurchasesScreen({ store }: Props) {
                       <input inputMode="numeric" className="mt-1 min-h-11 w-full rounded-lg border border-slate-200 bg-white px-2 text-sm text-slate-900" value={line.quantity} onChange={(event) => updateLine(index, { quantity: event.target.value })} />
                     </label>
                     <label className="text-xs text-slate-500">الوحدة
-                      <select className="mt-1 min-h-11 w-full rounded-lg border border-slate-200 bg-white px-2 text-sm text-slate-900" value={line.unit} onChange={(event) => {
+                      <select disabled={Boolean(line.variantId)} className="mt-1 min-h-11 w-full rounded-lg border border-slate-200 bg-white px-2 text-sm text-slate-900 disabled:opacity-60" value={line.unit} onChange={(event) => {
                         const nextUnit = event.target.value as SaleQuantityUnit
                         updateLine(index, {
                           unit: nextUnit,
