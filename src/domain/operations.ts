@@ -179,15 +179,18 @@ function variantSnapshotLabel(variant: ProductVariant): string | undefined {
 }
 
 async function createPurchaseLotAllocator(storeId: EntityId): Promise<(productId: EntityId, variantId: EntityId | undefined, quantity: number, stockBeforeSale: number) => Array<{ purchaseId: EntityId; purchaseLineId: EntityId; quantity: number }>> {
-  const [purchases, sales, saleReturns, purchaseReturns] = await Promise.all([
+  const [purchases, sales, saleReturns, purchaseReturns, damages, stockCounts] = await Promise.all([
     db.purchases.where('storeId').equals(storeId).toArray(),
     db.sales.where('storeId').equals(storeId).toArray(),
     db.saleReturns.where('storeId').equals(storeId).toArray(),
     db.purchaseReturns.where('storeId').equals(storeId).toArray(),
+    db.damages.where('storeId').equals(storeId).toArray(),
+    db.stockCounts.where('storeId').equals(storeId).toArray(),
   ])
   const soldByLot = new Map<string, number>()
   const restoredByLot = new Map<string, number>()
   const purchaseReturnedByLot = new Map<string, number>()
+  const adjustedByLot = new Map<string, number>()
   for (const sale of sales) {
     if (sale.status !== 'confirmed') continue
     for (const line of sale.lines) for (const allocation of line.lotAllocations ?? []) {
@@ -201,6 +204,12 @@ async function createPurchaseLotAllocator(storeId: EntityId): Promise<(productId
   }
   for (const returned of purchaseReturns) for (const line of returned.lines) {
     if (line.purchaseLineId) purchaseReturnedByLot.set(line.purchaseLineId, (purchaseReturnedByLot.get(line.purchaseLineId) ?? 0) + line.quantity)
+  }
+  for (const damage of damages) for (const allocation of damage.lotAllocations ?? []) {
+    adjustedByLot.set(allocation.purchaseLineId, (adjustedByLot.get(allocation.purchaseLineId) ?? 0) + allocation.quantity)
+  }
+  for (const count of stockCounts) if (count.difference < 0) for (const allocation of count.lotAllocations ?? []) {
+    adjustedByLot.set(allocation.purchaseLineId, (adjustedByLot.get(allocation.purchaseLineId) ?? 0) + allocation.quantity)
   }
   const lots = purchases.flatMap((purchase) => purchase.status === 'confirmed'
     ? purchase.lines.filter((line) => line.productId && line.lineId)
@@ -219,7 +228,8 @@ async function createPurchaseLotAllocator(storeId: EntityId): Promise<(productId
         remaining: lot.line.quantity -
           (soldByLot.get(lot.line.lineId!) ?? 0) +
           (restoredByLot.get(lot.line.lineId!) ?? 0) -
-          (purchaseReturnedByLot.get(lot.line.lineId!) ?? 0),
+          (purchaseReturnedByLot.get(lot.line.lineId!) ?? 0) -
+          (adjustedByLot.get(lot.line.lineId!) ?? 0),
       }))
       .filter((lot) => Number.isSafeInteger(lot.remaining) && lot.remaining > 0)
       .sort((a, b) => (a.line.expiryDate ?? '9999-12-31').localeCompare(b.line.expiryDate ?? '9999-12-31') ||
@@ -252,7 +262,7 @@ export async function createSale(input: SaleInput): Promise<Sale> {
     throw new Error('سعر البيع يجب أن يكون عدداً صحيحاً غير سالب')
   }
 
-  return db.transaction('rw', [db.operations, db.products, db.productVariants, db.purchases, db.saleReturns, db.purchaseReturns, db.stores, db.sales, db.customers, db.debts, db.cashAccounts, db.cashMovements, db.stockMovements, db.syncOutbox], async () => {
+  return db.transaction('rw', [db.operations, db.products, db.productVariants, db.purchases, db.saleReturns, db.purchaseReturns, db.damages, db.stockCounts, db.stores, db.sales, db.customers, db.debts, db.cashAccounts, db.cashMovements, db.stockMovements, db.syncOutbox], async () => {
     const existingOperation = await db.operations.where('[storeId+idempotencyKey]').equals([input.storeId, input.idempotencyKey]).first()
     if (existingOperation) {
       const existing = await db.sales.get(existingOperation.referenceId)
