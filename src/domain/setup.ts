@@ -61,6 +61,16 @@ export async function completeFirstRun(input: SetupInput): Promise<Store> {
   const openingCash = normalizeInteger(input.openingCash)
   if (openingCash < 0) throw new Error('رصيد الصندوق الافتتاحي لا يمكن أن يكون سالباً')
 
+  // A completed local setup must not trigger another cloud write on a repeated submit.
+  const priorOperation = await db.operations
+    .where('[storeId+idempotencyKey]')
+    .equals(['setup', input.idempotencyKey])
+    .first()
+  if (priorOperation) {
+    const priorStore = await db.stores.get(priorOperation.referenceId)
+    if (priorStore?.onboardingCompleted) return priorStore
+  }
+
   const cloudStore = await ensureCloudStore({
     name: storeName,
     activity: input.activity,
@@ -101,6 +111,7 @@ export async function completeFirstRun(input: SetupInput): Promise<Store> {
         activity: input.activity,
         role: 'owner',
         ownerUserId: cloudStore.ownerUserId,
+        currencyCode: 'YER',
         preventNegativeStock: input.preventNegativeStock ?? true,
         onboardingCompleted: true,
         createdAt: timestamp,
