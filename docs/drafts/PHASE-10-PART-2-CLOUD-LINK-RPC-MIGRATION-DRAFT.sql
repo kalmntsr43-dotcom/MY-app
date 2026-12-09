@@ -2,7 +2,7 @@
 -- PHASE 10 / PART 2 — CLOUD STORE LINK RPC
 -- REVIEW DRAFT ONLY — NOT A DEPLOYABLE / APPLIED MIGRATION
 -- Branch: feature/phase-10-store-onboarding-2026-12-09
--- Design base: 06a74a0ba719d06d668c67b56309079bd718b202
+-- Design base: 2e50d46b9c8c9ebd67cb2afd91b69eff6926bce7
 --
 -- DO NOT RUN THIS FILE AGAINST ANY DATABASE.
 -- This file is intentionally stored under docs/drafts, not supabase/migrations.
@@ -23,25 +23,30 @@
 --    no user-scoped unique key. It cannot safely reserve a request before
 --    inserting the local store ID.
 -- 4) Existing public.create_store_for_current_user(text,text,boolean) remains
---    SECURITY DEFINER and EXECUTE is granted to authenticated. This draft does
---    NOT revoke or replace it because older deployed clients may still depend
---    on it. Before applying, perform a caller/rollout compatibility decision:
---    while the legacy RPC remains callable, it can create stores outside this
---    new idempotency protocol. The new RPC alone cannot enforce a global
---    one-store invariant across both RPC entry points.
+--    SECURITY DEFINER and EXECUTE is granted to authenticated. This draft now
+--    includes a proposed CREATE OR REPLACE compatibility body preserving its
+--    exact signature and UUID return type. It serializes by locking auth.users,
+--    returns the existing store UUID only for one exact active-owner match,
+--    and rejects mismatches/inactive memberships for manual review. It does
+--    not revoke EXECUTE or retire the legacy route. Direct UPDATE callers must
+--    still be inventoried; this function cannot protect paths that bypass it.
 -- 5) Current live stores.name constraint caps the value at 160 characters.
---    The design contract states a minimum of two; this draft additionally
---    rejects >160 to match the live constraint and avoid a late CHECK failure.
+--    The design contract explicitly requires 2..160 after btrim, preserving
+--    case and internal spaces; the application input limit must match.
 --    The design document should explicitly record this upper bound before apply.
 -- 6) The live migration ledger and committed branch migration directory must
 --    be reconciled before assigning a real migration timestamp. Do not infer a
 --    timestamp from the branch's last committed filename.
--- 7) Verify in Supabase Dashboard that schema "private" is NOT in Data API's
---    exposed schemas before applying. This draft places the privileged
---    implementation there; only the thin SECURITY INVOKER wrapper is public.
+-- 7) Verify in Supabase Dashboard -> Settings -> API -> Data API that schema
+--    "private" is absent from Exposed schemas. PostgreSQL queries alone do not
+--    prove the PostgREST exposed-schema setting.
+-- 8) The official migration filename is intentionally not guessed. Reconcile
+--    `supabase migration list --linked` with the live ledger and local files,
+--    then generate it with `supabase migration new phase10_cloud_link_rpc`.
 --
--- This draft does not change the historical RPC, existing trigger, RLS
--- policies, onboarding_completed semantics, or any Phase 9 objects.
+-- This draft proposes replacing the legacy RPC body in-place while preserving
+-- its signature/return type; it does not change the owner trigger, RLS policies,
+-- onboarding_completed semantics, or any Phase 9 objects.
 -- onboarding_completed=true below preserves the current first-run meaning:
 -- local onboarding inputs were completed. It is NOT a signal that Outbox sync
 -- has completed.
@@ -66,6 +71,178 @@ $preflight$;
 CREATE SCHEMA private AUTHORIZATION postgres;
 REVOKE ALL ON SCHEMA private FROM PUBLIC, anon, authenticated;
 GRANT USAGE ON SCHEMA private TO authenticated;
+
+-- -----------------------------------------------------------------------------
+-- LEGACY CLIENT COMPATIBILITY
+-- Preserve the old PostgREST signature and UUID result while preventing this
+-- entry point from bypassing the new account/store association policy.
+-- This function shares the auth.users row lock with the new RPC below.
+-- Existing owner membership is returned only for an exact settings match.
+-- Any inactive membership, extra membership, mismatch, or ambiguous history
+-- stops for manual review; no role promotion or membership reactivation occurs.
+-- -----------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION public.create_store_for_current_user(
+  p_name text,
+  p_activity text,
+  p_prevent_negative_stock boolean DEFAULT true
+)
+RETURNS uuid
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $legacy$
+DECLARE
+  v_user_id uuid;
+  v_name text;
+  v_prevent_negative_stock boolean;
+  v_owned_store_count integer;
+  v_membership_count integer;
+  v_store_id uuid;
+  v_existing_name text;
+  v_existing_activity text;
+  v_existing_prevent_negative_stock boolean;
+  v_existing_currency_code text;
+  v_membership_status text;
+  v_membership_role text;
+BEGIN
+  v_user_id := auth.uid();
+
+  IF v_user_id IS NULL THEN
+    RAISE EXCEPTION 'authentication_required'
+      USING ERRCODE = '42501';
+  END IF;
+
+  IF NOT COALESCE(public.is_current_user_account_allowed(), false) THEN
+    RAISE EXCEPTION 'account_access_denied'
+      USING ERRCODE = '42501';
+  END IF;
+
+  v_name := pg_catalog.btrim(p_name);
+  v_prevent_negative_stock := COALESCE(p_prevent_negative_stock, true);
+
+  IF p_name IS NULL
+     OR pg_catalog.char_length(v_name) < 2
+     OR pg_catalog.char_length(v_name) > 160 THEN
+    RAISE EXCEPTION 'store_name_must_be_2_to_160_characters'
+      USING ERRCODE = '22023';
+  END IF;
+
+  IF p_activity IS NULL OR p_activity NOT IN (
+    'grocery', 'electronics', 'clothing', 'perfume',
+    'household', 'wholesale', 'mixed'
+  ) THEN
+    RAISE EXCEPTION 'store_activity_invalid'
+      USING ERRCODE = '22023';
+  END IF;
+
+  -- Serialize the legacy and new RPC paths for this authenticated user.
+  PERFORM 1
+  FROM auth.users AS u
+  WHERE u.id = v_user_id
+  FOR UPDATE;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'authenticated_user_not_found'
+      USING ERRCODE = '42501';
+  END IF;
+
+  SELECT pg_catalog.count(*)
+  INTO v_owned_store_count
+  FROM public.stores AS s
+  WHERE s.owner_user_id = v_user_id;
+
+  SELECT pg_catalog.count(*)
+  INTO v_membership_count
+  FROM public.store_memberships AS m
+  WHERE m.user_id = v_user_id;
+
+  IF v_owned_store_count = 1 AND v_membership_count = 1 THEN
+    SELECT
+      s.id,
+      s.name,
+      s.activity,
+      s.prevent_negative_stock,
+      s.currency_code,
+      m.status,
+      m.role
+    INTO
+      v_store_id,
+      v_existing_name,
+      v_existing_activity,
+      v_existing_prevent_negative_stock,
+      v_existing_currency_code,
+      v_membership_status,
+      v_membership_role
+    FROM public.stores AS s
+    JOIN public.store_memberships AS m
+      ON m.store_id = s.id
+     AND m.user_id = v_user_id
+    WHERE s.owner_user_id = v_user_id;
+
+    IF FOUND
+       AND v_membership_status = 'active'
+       AND v_membership_role = 'owner'
+       AND v_existing_name IS NOT DISTINCT FROM v_name
+       AND v_existing_activity IS NOT DISTINCT FROM p_activity
+       AND v_existing_prevent_negative_stock IS NOT DISTINCT FROM v_prevent_negative_stock
+       AND v_existing_currency_code IS NOT DISTINCT FROM 'YER' THEN
+      RETURN v_store_id;
+    END IF;
+  END IF;
+
+  -- Any existing membership row, including inactive/suspended/cancelled, or
+  -- any owned store without the exact single-owner replay above, requires
+  -- review. Never auto-create a second store or reactivate an old membership.
+  IF v_owned_store_count > 0 OR v_membership_count > 0 THEN
+    RAISE EXCEPTION 'legacy_store_creation_requires_review'
+      USING ERRCODE = '55000';
+  END IF;
+
+  INSERT INTO public.stores (
+    owner_user_id,
+    name,
+    activity,
+    prevent_negative_stock,
+    onboarding_completed,
+    currency_code
+  )
+  VALUES (
+    v_user_id,
+    v_name,
+    p_activity,
+    v_prevent_negative_stock,
+    true,
+    'YER'
+  )
+  RETURNING id INTO v_store_id;
+
+  -- The existing AFTER INSERT trigger is the sole owner-membership creator.
+  SELECT m.status, m.role
+  INTO v_membership_status, v_membership_role
+  FROM public.store_memberships AS m
+  WHERE m.store_id = v_store_id
+    AND m.user_id = v_user_id;
+
+  IF NOT FOUND
+     OR v_membership_status IS DISTINCT FROM 'active'
+     OR v_membership_role IS DISTINCT FROM 'owner' THEN
+    RAISE EXCEPTION 'store_owner_membership_trigger_verification_failed'
+      USING ERRCODE = '55000';
+  END IF;
+
+  RETURN v_store_id;
+END;
+$legacy$;
+
+ALTER FUNCTION public.create_store_for_current_user(text, text, boolean)
+  OWNER TO postgres;
+
+REVOKE ALL ON FUNCTION public.create_store_for_current_user(text, text, boolean)
+  FROM PUBLIC, anon;
+
+GRANT EXECUTE ON FUNCTION public.create_store_for_current_user(text, text, boolean)
+  TO authenticated;
+
 
 CREATE TABLE private.store_link_requests (
   request_id uuid PRIMARY KEY DEFAULT pg_catalog.gen_random_uuid(),
@@ -273,21 +450,21 @@ BEGIN
   END IF;
 
   -- Only a genuinely new key reaches the account/store conflict checks.
-  -- Block active memberships of any role and any existing store owned by
-  -- this user, including an owner store whose membership is no longer active.
+  -- Any membership row (active OR inactive/suspended/cancelled) is a stop
+  -- condition. Existing owned stores also require review even if their
+  -- membership row was removed. No role is promoted and no membership revived.
   IF EXISTS (
        SELECT 1
        FROM public.store_memberships AS m
        WHERE m.user_id = v_user_id
-         AND m.status = 'active'
      )
      OR EXISTS (
        SELECT 1
        FROM public.stores AS s
        WHERE s.owner_user_id = v_user_id
      ) THEN
-    RAISE EXCEPTION 'store_link_existing_account_association'
-      USING ERRCODE = '23505';
+    RAISE EXCEPTION 'store_link_existing_account_association_requires_review'
+      USING ERRCODE = '55000';
   END IF;
 
   -- Reserve the user-scoped key and store ID before inserting the store.
@@ -433,8 +610,9 @@ NOTIFY pgrst, 'reload schema';
 -- REVIEW / TEST GATE BEFORE ANY APPLICATION
 -- =============================================================================
 -- A. Verify private is not in Supabase Data API exposed schemas.
--- B. Resolve compatibility with the still-callable legacy
---    public.create_store_for_current_user(text,text,boolean) RPC.
+-- B. Verify the proposed legacy compatibility replacement preserves the
+--    exact signature/UUID result and all deployed callers (including direct
+--    UPDATE paths) have been inventoried; test exact replay and conflicts.
 -- C. Confirm name maximum 160 is reflected in the approved RPC contract.
 -- D. Confirm onboarding_completed=true means first-run setup completed only;
 --    it must not be treated as proof that opening Outbox events have synced.
@@ -456,7 +634,11 @@ NOTIFY pgrst, 'reload schema';
 -- F. Verify the trigger creates exactly one active owner membership.
 -- G. Verify no products, debts, cash, or opening Outbox data are created here.
 -- H. Verify PostgREST sees only the public wrapper, not private implementation.
--- I. Run Supabase security/performance advisors and database tests after a
+-- I. Verify in Dashboard -> Settings -> API -> Data API that private is not
+--    listed under Exposed schemas; verify only the public wrapper is exposed.
+-- J. Reconcile local/remote migration history before generating the official
+--    timestamped file with `supabase migration new phase10_cloud_link_rpc`.
+-- K. Run Supabase security/performance advisors and database tests after a
 --    separately approved application to a non-production test database.
 --
 -- =============================================================================
