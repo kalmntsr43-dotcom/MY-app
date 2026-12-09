@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { OperationsTrail } from '../../components/OperationsTrail'
 import { useNavigate } from 'react-router-dom'
 import { db } from '../../data/db'
 import { createSupplier } from '../../domain/contacts'
@@ -273,6 +274,7 @@ export function PurchasesScreen({ store }: Props) {
           <p className="mt-1 text-xl font-bold tabular-nums text-[#16324F] dark:text-slate-100">{formatMoney(draftTotal)}</p>
         </div>
       </div>
+      <OperationsTrail area="purchases" />
 
       {products.length === 0 && (
         <div className="mt-5 rounded-2xl border border-amber-200 bg-amber-50 p-4">
