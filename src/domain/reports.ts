@@ -194,7 +194,6 @@ export async function buildStoreReport(storeId: EntityId, period: ReportPeriod, 
     .filter((item) => item.dateKey >= range.start && item.dateKey <= range.end)
   const suppliers = await db.suppliers.where('storeId').equals(storeId).toArray()
   const supplierById = new Map(suppliers.map((supplier) => [supplier.id, supplier]))
-  const purchaseById = new Map(purchases.map((purchase) => [purchase.id, purchase]))
   const allPurchases = await db.purchases.where('storeId').equals(storeId).toArray()
   const allPurchaseById = new Map(allPurchases.map((purchase) => [purchase.id, purchase]))
   const purchaseLineById = new Map(allPurchases.flatMap((purchase) => purchase.lines.map((line) => [line.lineId, { purchase, line }] as const)).filter(([id]) => Boolean(id)))
