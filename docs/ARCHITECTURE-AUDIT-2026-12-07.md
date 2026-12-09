@@ -168,3 +168,7 @@ Added migration `202612090019_inventory_adjustment_variant_product_integrity.sql
 
 
 - Sync bootstrap guard follow-up: the legacy-device safety check now counts `productVariants` as well as parent products and all other store-scoped business tables. A device with variant-only local data is blocked before any remote call or snapshot hydration, preventing that data from being silently overwritten. Added a focused regression test.
+
+
+- Performance/security follow-up: the nine RLS policies flagged for per-row auth evaluation were recreated with scalar subqueries around `auth.uid()`, preserving their roles and predicates. A fresh Supabase performance issue scan returned no remaining performance warnings for this check.
+- The remaining security advisor warnings are separate items: 31 anonymous-sign-in/RLS policy findings, leaked-password protection disabled in Auth settings, and 55 authenticated-executable SECURITY DEFINER functions. The app's authenticated RPCs were not mass-revoked because the sync and business workflows depend on them; they require individual authorization review. Four trigger-only SECURITY DEFINER routines added for lot controls have had direct API execution revoked and were verified inaccessible to both `anon` and `authenticated`.
