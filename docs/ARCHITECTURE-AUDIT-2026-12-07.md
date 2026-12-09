@@ -132,3 +132,12 @@ Added migration `202612090019_inventory_adjustment_variant_product_integrity.sql
 
 
 - Follow-up implementation: initial cloud snapshot hydration now parses the JSONB lot-allocation arrays for damage and stock-count rows into the local domain type. Incremental change-feed application now rejects missing purchase/purchase-line mappings, invalid or repeated lot references, non-positive quantities, totals beyond the damage/count movement, and allocations attached to positive counts. The snapshot path uses remote UUID identity mappings for purchase headers and purchase lines on a newly restored device.
+
+
+### Offline POS recovery and cross-device boundary — 2026-12-09
+
+- Restoring a suspended POS cart no longer deletes its durable local record immediately. The record remains in IndexedDB until the sale is successfully committed; a failed sale, browser close, or interrupted checkout therefore does not silently discard the suspended cart.
+- If a referenced product or variant is missing locally, restoration now stops with an explicit error and keeps the original suspended cart intact instead of silently restoring a partial basket.
+- Re-suspending a restored basket writes the replacement and removes the prior suspended record in one Dexie transaction. A successful checkout removes the restored cart only after `createSale` has returned successfully.
+- The empty-cart checkout guard now releases its synchronous in-flight lock, allowing the cashier to retry normally.
+- **Cross-device boundary remains:** suspended-cart and day-close records are present in remote snapshots/change-feed hydration, but this branch does not yet provide authenticated cloud write RPCs/outbox events for creating, updating, or deleting those records. They must not be described as cross-device synchronized until those write paths and database policies are implemented and exercised in an isolated database. Local offline persistence remains available on the originating device.
