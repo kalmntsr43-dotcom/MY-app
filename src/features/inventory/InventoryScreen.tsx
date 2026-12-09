@@ -83,6 +83,7 @@ export function InventoryScreen({ store }: Props) {
       const sold = new Map<string, number>()
       const restored = new Map<string, number>()
       const returnedToSupplier = new Map<string, number>()
+      const adjustmentUsed = new Map<string, number>()
       for (const sale of sales) {
         if (sale.status !== 'confirmed') continue
         for (const line of sale.lines) for (const allocation of line.lotAllocations ?? []) {
@@ -96,6 +97,12 @@ export function InventoryScreen({ store }: Props) {
       }
       for (const returned of purchaseReturns) for (const line of returned.lines) {
         if (line.purchaseLineId) returnedToSupplier.set(line.purchaseLineId, (returnedToSupplier.get(line.purchaseLineId) ?? 0) + line.quantity)
+      }
+      for (const damage of damages) for (const allocation of damage.lotAllocations ?? []) {
+        adjustmentUsed.set(allocation.purchaseLineId, (adjustmentUsed.get(allocation.purchaseLineId) ?? 0) + allocation.quantity)
+      }
+      for (const count of stockCounts) if (count.difference < 0) for (const allocation of count.lotAllocations ?? []) {
+        adjustmentUsed.set(allocation.purchaseLineId, (adjustmentUsed.get(allocation.purchaseLineId) ?? 0) + allocation.quantity)
       }
       const purchaseLineById = new Map(purchases.flatMap((purchase) =>
         purchase.lines.filter((line) => line.lineId).map((line) => [line.lineId!, { purchase, line }] as const),
@@ -121,7 +128,7 @@ export function InventoryScreen({ store }: Props) {
           if (!line.lineId || !line.expiryDate) return []
           const product = productById.get(line.productId)
           if (!product) return []
-          const quantity = line.quantity - (sold.get(line.lineId) ?? 0) + (restored.get(line.lineId) ?? 0) - (returnedToSupplier.get(line.lineId) ?? 0)
+          const quantity = line.quantity - (sold.get(line.lineId) ?? 0) + (restored.get(line.lineId) ?? 0) - (returnedToSupplier.get(line.lineId) ?? 0) - (adjustmentUsed.get(line.lineId) ?? 0)
           if (!Number.isSafeInteger(quantity) || quantity <= 0) return []
           const days = expiryDaysRemaining(line.expiryDate)
           if (days === null) return []
