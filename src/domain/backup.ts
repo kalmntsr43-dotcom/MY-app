@@ -129,6 +129,113 @@ export function validateBackup(value: unknown): { valid: boolean; message: strin
       ((line as Record<string, unknown>).variantId !== undefined && !sameStoreReference('productVariants', (line as Record<string, unknown>).variantId, purchase.storeId))
     )) return invalidReference('تحتوي النسخة على فاتورة شراء مرتبطة بصنف غير موجود أو تابع لمحل آخر')
   }
+  // Validate dated purchase-lot references before an imported backup can replace local data.
+  // Legacy records without lotAllocations remain valid; when allocations exist, every
+  // reference must resolve to the exact purchase line, product, variant and store.
+  const purchaseLineById = new Map<string, { purchase: Record<string, unknown>; line: Record<string, unknown> }>()
+  for (const purchase of rows.purchases) {
+    if (!Array.isArray(purchase.lines)) continue
+    for (const rawLine of purchase.lines) {
+      if (!rawLine || typeof rawLine !== 'object' || Array.isArray(rawLine)) continue
+      const line = rawLine as Record<string, unknown>
+      if (typeof line.lineId !== 'string' || line.lineId.trim() === '') continue
+      if (purchaseLineById.has(line.lineId)) {
+        return invalidReference('تحتوي النسخة على معرّفات مكررة لسطور دفعات الشراء')
+      }
+      purchaseLineById.set(line.lineId, { purchase, line })
+    }
+  }
+  const saleLineById = new Map<string, { sale: Record<string, unknown>; line: Record<string, unknown> }>()
+  for (const sale of rows.sales) {
+    if (!Array.isArray(sale.lines)) continue
+    for (const rawLine of sale.lines) {
+      if (!rawLine || typeof rawLine !== 'object' || Array.isArray(rawLine)) continue
+      const line = rawLine as Record<string, unknown>
+      if (typeof line.lineId === 'string' && line.lineId.trim() !== '') {
+        if (saleLineById.has(line.lineId)) {
+          return invalidReference('تحتوي النسخة على معرّفات مكررة لسطور البيع')
+        }
+        saleLineById.set(line.lineId, { sale, line })
+      }
+      if (line.lotAllocations === undefined) continue
+      if (!Array.isArray(line.lotAllocations)) {
+        return invalidReference('تخصيص دفعات أحد سطور البيع غير صالح')
+      }
+      let allocated = 0
+      const seenLots = new Set<string>()
+      for (const rawAllocation of line.lotAllocations) {
+        if (!rawAllocation || typeof rawAllocation !== 'object' || Array.isArray(rawAllocation)) {
+          return invalidReference('يحتوي تخصيص دفعة بيع على سجل غير صالح')
+        }
+        const allocation = rawAllocation as Record<string, unknown>
+        const purchaseId = allocation.purchaseId
+        const purchaseLineId = allocation.purchaseLineId
+        const quantity = allocation.quantity
+        const lot = typeof purchaseLineId === 'string' ? purchaseLineById.get(purchaseLineId) : undefined
+        const key = String(purchaseId) + ':' + String(purchaseLineId)
+        if (!lot || lot.purchase.id !== purchaseId || lot.purchase.storeId !== sale.storeId ||
+            lot.line.productId !== line.productId || lot.line.variantId !== line.variantId ||
+            !Number.isSafeInteger(quantity) || (quantity as number) <= 0 || seenLots.has(key)) {
+          return invalidReference('يرتبط تخصيص دفعة بيع بفاتورة أو صنف أو متغير غير صحيح')
+        }
+        seenLots.add(key)
+        allocated += quantity as number
+        if (!Number.isSafeInteger(allocated)) {
+          return invalidReference('إجمالي كميات دفعات البيع يتجاوز الحد الحسابي الآمن')
+        }
+      }
+      if (!Number.isSafeInteger(line.quantity) || (line.quantity as number) <= 0 || allocated > (line.quantity as number)) {
+        return invalidReference('تتجاوز كميات دفعات الشراء كمية سطر البيع')
+      }
+    }
+  }
+  const returnedLotQuantities = new Map<string, number>()
+  for (const returned of rows.saleReturns) {
+    if (!Array.isArray(returned.lines)) continue
+    for (const rawLine of returned.lines) {
+      if (!rawLine || typeof rawLine !== 'object' || Array.isArray(rawLine)) continue
+      const line = rawLine as Record<string, unknown>
+      if (line.lotAllocations === undefined) continue
+      if (!Array.isArray(line.lotAllocations)) {
+        return invalidReference('تخصيص دفعات أحد مرتجعات البيع غير صالح')
+      }
+      const original = typeof line.saleLineId === 'string' ? saleLineById.get(line.saleLineId) : undefined
+      if (!original || original.sale.id !== returned.saleId || original.sale.storeId !== returned.storeId ||
+          original.line.productId !== line.productId || original.line.variantId !== line.variantId) {
+        return invalidReference('يرتبط مرتجع البيع بسطر بيع غير مطابق')
+      }
+      const originalAllocations = Array.isArray(original.line.lotAllocations)
+        ? original.line.lotAllocations as Array<Record<string, unknown>>
+        : []
+      const originalByLot = new Map(originalAllocations.map((item) => [
+        String(item.purchaseId) + ':' + String(item.purchaseLineId),
+        Number(item.quantity),
+      ]))
+      let allocated = 0
+      for (const rawAllocation of line.lotAllocations) {
+        if (!rawAllocation || typeof rawAllocation !== 'object' || Array.isArray(rawAllocation)) {
+          return invalidReference('يحتوي تخصيص دفعة مرتجع على سجل غير صالح')
+        }
+        const allocation = rawAllocation as Record<string, unknown>
+        const key = String(allocation.purchaseId) + ':' + String(allocation.purchaseLineId)
+        const quantity = allocation.quantity
+        const available = originalByLot.get(key)
+        if (available === undefined || !Number.isSafeInteger(quantity) || (quantity as number) <= 0) {
+          return invalidReference('يعيد مرتجع البيع كمية من دفعة لم تُخصص في الفاتورة الأصلية')
+        }
+        const cumulativeKey = String(line.saleLineId) + ':' + key
+        const cumulative = (returnedLotQuantities.get(cumulativeKey) ?? 0) + (quantity as number)
+        if (!Number.isSafeInteger(cumulative) || cumulative > available) {
+          return invalidReference('تتجاوز مرتجعات البيع كمية الدفعة المخصصة في الفاتورة الأصلية')
+        }
+        returnedLotQuantities.set(cumulativeKey, cumulative)
+        allocated += quantity as number
+      }
+      if (!Number.isSafeInteger(line.quantity) || (line.quantity as number) <= 0 || allocated > (line.quantity as number)) {
+        return invalidReference('تتجاوز دفعات مرتجع البيع كمية المرتجع')
+      }
+    }
+  }
   for (const debt of rows.debts) {
     const partyTable = debt.partyType === 'customer' ? 'customers' : debt.partyType === 'supplier' ? 'suppliers' : ''
     const sourceTable = debt.partyType === 'customer' ? 'sales' : debt.partyType === 'supplier' ? 'purchases' : ''
