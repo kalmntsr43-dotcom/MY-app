@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { OperationsTrail } from '../../components/OperationsTrail'
 import { AlertTriangle, ArrowDownLeft, ArrowUpLeft, Banknote, Package, TrendingUp, Wallet } from 'lucide-react'
 import { buildStoreReport, type ReportPeriod, type ReportRange } from '../../domain/reports'
 import { adenDateKey } from '../../domain/ledger'
@@ -69,6 +70,7 @@ export function ReportsScreen({ store }: Props) {
           ))}
         </div>
       </header>
+      <OperationsTrail area="reports" />
 
       {period === 'custom' && (
         <section className="mt-5 grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:grid-cols-2 dark:border-slate-700 dark:bg-[#10243A]">
