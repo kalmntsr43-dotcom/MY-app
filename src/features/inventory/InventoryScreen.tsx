@@ -107,6 +107,16 @@ export function InventoryScreen({ store }: Props) {
         })
         : [])
         .sort((a, b) => a.days - b.days)
+      const trackedProductIds = new Set(nextExpiryLots.map((lot) => lot.product.id))
+      for (const product of items) {
+        if (trackedProductIds.has(product.id) || product.quantity <= 0) continue
+        const legacyDays = expiryDaysRemaining(product.attributes?.expiryDate)
+        if (legacyDays !== null) nextExpiryLots.push({
+          key: `legacy-${product.id}`, product, expiryDate: product.attributes?.expiryDate ?? '',
+          quantity: product.quantity, days: legacyDays,
+        })
+      }
+      nextExpiryLots.sort((a, b) => a.days - b.days)
       setProducts(items)
       setMovements(stockMovements)
       setExpiryLots(nextExpiryLots)
