@@ -669,8 +669,10 @@ BEGIN
       AND acl.privilege_type = 'INSERT'
       AND acl.grantee <> 'authenticated'::regrole
       AND (
-        acl.grantee = 0
-        OR pg_catalog.pg_has_role('authenticated', acl.grantee, 'USAGE')
+        CASE
+          WHEN acl.grantee = 0 THEN true
+          ELSE pg_catalog.pg_has_role('authenticated', acl.grantee, 'USAGE')
+        END
       )
   ) INTO v_alternate_table_grant;
 
@@ -685,9 +687,11 @@ BEGIN
     WHERE c.oid = 'public.stores'::regclass
       AND acl.privilege_type = 'INSERT'
       AND (
-        acl.grantee = 0
-        OR acl.grantee = 'authenticated'::regrole
-        OR pg_catalog.pg_has_role('authenticated', acl.grantee, 'USAGE')
+        CASE
+          WHEN acl.grantee = 0 THEN true
+          WHEN acl.grantee = 'authenticated'::regrole THEN true
+          ELSE pg_catalog.pg_has_role('authenticated', acl.grantee, 'USAGE')
+        END
       )
   ) INTO v_alternate_column_grant;
 
@@ -890,6 +894,7 @@ NOTIFY pgrst, 'reload schema';
 -- DECLARE
 --   v_alternate_table_grant boolean;
 --   v_alternate_column_grant boolean;
+--   v_authenticated_table_grant boolean;
 -- BEGIN
 --   SELECT EXISTS (
 --     SELECT 1
@@ -923,7 +928,19 @@ NOTIFY pgrst, 'reload schema';
 --       )
 --   ) INTO v_alternate_column_grant;
 --
---   IF v_alternate_table_grant OR v_alternate_column_grant THEN
+--   SELECT EXISTS (
+--     SELECT 1
+--     FROM pg_catalog.pg_class AS c
+--     CROSS JOIN LATERAL pg_catalog.aclexplode(
+--       COALESCE(c.relacl, pg_catalog.acldefault('r', c.relowner))
+--     ) AS acl
+--     WHERE c.oid = 'public.stores'::regclass
+--       AND acl.grantee = 'authenticated'::regrole
+--       AND acl.privilege_type = 'INSERT'
+--   ) INTO v_authenticated_table_grant;
+--
+--   IF v_alternate_table_grant OR v_alternate_column_grant
+--      OR v_authenticated_table_grant THEN
 --     RAISE EXCEPTION
 --       'rollback_stores_insert_acl_drift: inspect ACLs before restoring direct grant';
 --   END IF;
