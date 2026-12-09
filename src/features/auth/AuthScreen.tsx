@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import {
-  ArrowLeft, BarChart3, Eye, EyeOff, LockKeyhole, Phone,
+  ArrowLeft, BarChart3, Eye, EyeOff, LockKeyhole,
   Package, ShieldCheck, ShoppingCart, Wallet,
 } from 'lucide-react'
 import { getSupabaseClient } from '../../supabaseClient'
@@ -220,14 +220,9 @@ export function AuthScreen() {
                   {busy ? (mode === 'signup' ? 'جارٍ إرسال رمز التأكيد...' : 'جارٍ تسجيل الدخول...') : mode === 'signin' ? 'دخول إلى حسابي' : 'إرسال رمز التأكيد إلى هاتفي'}
                   {!busy && <ArrowLeft size={18} />}
                 </button>
-                {mode === 'signin' && !legacyEmailMode && (
+                {mode === 'signin' && (
                   <button type="button" disabled={busy} onClick={() => void sendPasswordRecoveryCode()} className="auth-text-link mt-3 w-full text-center">
                     نسيت كلمة المرور؟ استعدها برمز SMS
-                  </button>
-                )}
-                {mode === 'signin' && (
-                  <button type="button" disabled={busy} onClick={() => { setLegacyEmailMode((value) => !value); setError(''); setNotice(''); }} className="auth-text-link mt-2 w-full text-center">
-                    {legacyEmailMode ? 'العودة للدخول برقم الهاتف' : 'لدي حساب سابق بالبريد الإلكتروني'}
                   </button>
                 )}
               </form>
