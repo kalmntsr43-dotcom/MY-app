@@ -172,6 +172,21 @@ export function getSyncEventDependencies(event: Pick<SyncOutboxRecord, 'eventTyp
       cashAccountDependency(dependencies, payload)
       break
     }
+    case 'suspended_cart.upserted': {
+      const cart = asRecord(payload.cart)
+      if (!cart) throw new Error('حمولة السلة المعلقة غير صالحة.')
+      if (!Array.isArray(cart.lines)) throw new Error('السلة المعلقة لا تحتوي على أصناف.')
+      for (const raw of cart.lines) {
+        const line = asRecord(raw)
+        if (!line) throw new Error('أحد أصناف السلة المعلقة غير صالح.')
+        addUnique(dependencies, 'product', line.productId, 'منتج السلة المعلقة')
+        if (line.variantId) addUnique(dependencies, 'productVariant', line.variantId, 'متغير السلة المعلقة')
+      }
+      if (cart.customerId) addUnique(dependencies, 'customer', cart.customerId, 'عميل السلة المعلقة')
+      break
+    }
+    case 'suspended_cart.deleted':
+      break
     case 'debt.opening_created': {
       const debt = asRecord(payload.debt)
       const party = asRecord(payload.party)
