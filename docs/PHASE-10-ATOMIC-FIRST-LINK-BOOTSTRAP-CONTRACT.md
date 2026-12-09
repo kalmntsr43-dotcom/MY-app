@@ -51,6 +51,8 @@ After the link RPC has returned and the client has validated the same store UUID
 5. The snapshot's immutable rows remain available for the snapshot TTL (currently 24 hours). Retries during that window must reuse the same request key and returned snapshot. If the snapshot is expired or unavailable before bootstrap completes, fail closed into recovery; do not silently create a newer snapshot/cursor and skip unseen cloud changes.
 6. The snapshot API currently provides a 24-hour expiry. Recovery after expiry must either read/reconcile the immutable snapshot before expiry or use a separately designed server recovery contract that proves no remote changes are skipped. This is a release blocker, not an invitation to reset the cursor.
 
+**Implementation caveat discovered during code integration:** the current `begin_store_snapshot` migration deletes expired snapshot rows before looking up the request key. Therefore, a direct retry after expiry could create a new snapshot under the same key. The client now durably records `requestStartedAt` before making the network request and refuses automatic retry after 20 hours (four-hour safety margin), preserving local data and Outbox. This is a conservative client-side guard, not a substitute for a future server-side tombstone/expiry fix. The server-side fix must be reviewed as a new migration after migration-history reconciliation; do not edit or reapply the historical migration.
+
 The server snapshot transaction is the authoritative atomic boundary. A cursor read performed after upload, or a cursor fetched independently from a snapshot, is not an acceptable substitute.
 
 ## 5. Opening Outbox replay and ordering
