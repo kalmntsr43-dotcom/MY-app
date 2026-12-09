@@ -179,32 +179,54 @@ function variantSnapshotLabel(variant: ProductVariant): string | undefined {
 }
 
 async function allocatePurchaseLots(storeId: EntityId, productId: EntityId, variantId: EntityId | undefined, quantity: number): Promise<Array<{ purchaseId: EntityId; purchaseLineId: EntityId; quantity: number }>> {
-  let remaining = quantity
-  const purchases = await db.purchases.where('storeId').equals(storeId).toArray()
+  const [purchases, sales, saleReturns, purchaseReturns] = await Promise.all([
+    db.purchases.where('storeId').equals(storeId).toArray(),
+    db.sales.where('storeId').equals(storeId).toArray(),
+    db.saleReturns.where('storeId').equals(storeId).toArray(),
+    db.purchaseReturns.where('storeId').equals(storeId).toArray(),
+  ])
+  const soldByLot = new Map<string, number>()
+  const restoredByLot = new Map<string, number>()
+  const purchaseReturnedByLot = new Map<string, number>()
+  for (const sale of sales) {
+    if (sale.status !== 'confirmed') continue
+    for (const line of sale.lines) for (const allocation of line.lotAllocations ?? []) {
+      const key = allocation.purchaseLineId
+      soldByLot.set(key, (soldByLot.get(key) ?? 0) + allocation.quantity)
+    }
+  }
+  for (const returned of saleReturns) for (const line of returned.lines) {
+    for (const allocation of line.lotAllocations ?? []) {
+      const key = allocation.purchaseLineId
+      restoredByLot.set(key, (restoredByLot.get(key) ?? 0) + allocation.quantity)
+    }
+  }
+  for (const returned of purchaseReturns) for (const line of returned.lines) {
+    if (!line.purchaseLineId) continue
+    purchaseReturnedByLot.set(line.purchaseLineId, (purchaseReturnedByLot.get(line.purchaseLineId) ?? 0) + line.quantity)
+  }
   const lots = purchases.flatMap((purchase) => purchase.status === 'confirmed'
-    ? purchase.lines.filter((line) => line.productId === productId && line.variantId === variantId && line.lineId &&
-      Number.isSafeInteger(line.remainingQuantity) && (line.remainingQuantity ?? 0) > 0)
-      .map((line) => ({ purchase, line }))
+    ? purchase.lines.filter((line) => line.productId === productId && line.variantId === variantId && line.lineId)
+      .map((line) => ({
+        purchase,
+        line,
+        remaining: line.quantity -
+          (soldByLot.get(line.lineId!) ?? 0) +
+          (restoredByLot.get(line.lineId!) ?? 0) -
+          (purchaseReturnedByLot.get(line.lineId!) ?? 0),
+      }))
     : [])
+    .filter((lot) => Number.isSafeInteger(lot.remaining) && lot.remaining > 0)
     .sort((a, b) => (a.line.expiryDate ?? '9999-12-31').localeCompare(b.line.expiryDate ?? '9999-12-31') ||
       a.purchase.createdAt.localeCompare(b.purchase.createdAt))
+  let remaining = quantity
   const allocations: Array<{ purchaseId: EntityId; purchaseLineId: EntityId; quantity: number }> = []
-  const changed = new Set<EntityId>()
   for (const lot of lots) {
     if (remaining <= 0) break
-    const available = lot.line.remainingQuantity ?? 0
-    const taken = Math.min(available, remaining)
+    const taken = Math.min(lot.remaining, remaining)
     if (taken <= 0) continue
-    lot.line.remainingQuantity = available - taken
     allocations.push({ purchaseId: lot.purchase.id, purchaseLineId: lot.line.lineId!, quantity: taken })
-    changed.add(lot.purchase.id)
     remaining -= taken
-  }
-  for (const purchase of purchases) {
-    if (changed.has(purchase.id)) {
-      purchase.updatedAt = new Date().toISOString()
-      await db.purchases.put(purchase)
-    }
   }
   return allocations
 }
@@ -635,7 +657,7 @@ export async function createPurchase(input: PurchaseInput): Promise<Purchase> {
       product.lastKnownCost = calculateLastKnownCost(line.unitCost, enteredUnit, product.unit, product.unitsPerCarton)
       product.updatedAt = new Date().toISOString()
       await db.products.put(product)
-      persistedLines.push({ lineId: uuid(), productId: line.productId, variantId: variant?.id, variantLabelSnapshot: variant ? variantSnapshotLabel(variant) : undefined, quantity: stockQuantity, enteredQuantity: line.quantity, enteredUnit, conversionFactorSnapshot: enteredUnit === 'carton' ? product.unitsPerCarton : undefined, unitCost: line.unitCost, lineTotal, expiryDate: line.expiryDate, remainingQuantity: stockQuantity })
+      persistedLines.push({ lineId: uuid(), productId: line.productId, variantId: variant?.id, variantLabelSnapshot: variant ? variantSnapshotLabel(variant) : undefined, quantity: stockQuantity, enteredQuantity: line.quantity, enteredUnit, conversionFactorSnapshot: enteredUnit === 'carton' ? product.unitsPerCarton : undefined, unitCost: line.unitCost, lineTotal, expiryDate: line.expiryDate })
     }
 
     const purchase: Purchase = { ...base(input.storeId), dateKey, supplierId: input.supplierId, lines: persistedLines, total, cashPaid: input.cashPaid, creditPaid: input.creditPaid, status: 'confirmed', idempotencyKey: input.idempotencyKey }
