@@ -472,7 +472,7 @@ export function QuickSaleScreen({ store }: Props) {
   return (
     <>
     {variantPickerProduct && (
-      <div ref={variantDialogRef} className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4" role="dialog" aria-modal="true" aria-labelledby="variant-picker-title">
+      <div ref={variantDialogRef} className="pos-variant-backdrop fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4" role="dialog" aria-modal="true" aria-labelledby="variant-picker-title">
         <section className="w-full max-w-lg rounded-2xl bg-white p-5 shadow-2xl dark:bg-[#0b2035]">
           <div className="flex items-center justify-between gap-3"><div><p className="text-xs font-bold text-teal-700">اختر الخيار المطلوب</p><h2 id="variant-picker-title" className="text-lg font-black text-[#0f2a47] dark:text-white">{variantPickerProduct.name}</h2></div><button ref={variantCloseRef} type="button" className="min-h-11 min-w-11 rounded-lg border px-3 text-sm" onClick={() => setVariantPickerProduct(null)}>إغلاق</button></div>
           <div className="mt-4 grid grid-cols-2 gap-2">
@@ -641,7 +641,7 @@ export function QuickSaleScreen({ store }: Props) {
                 <p className="text-xs font-bold text-slate-600 dark:text-slate-300">المبلغ المطلوب</p>
                 <p className="mt-1 text-2xl font-black tabular-nums text-[#0f2a47] dark:text-white">{formatMoney(total)}</p>
               </div>
-              <button type="button" disabled={saving} className="quick-sale-checkout min-h-[54px] w-full rounded-xl bg-[#e8590c] font-black text-white shadow-[0_6px_16px_rgba(232,89,12,0.16)] transition hover:bg-[#cf4e0b] focus-visible:outline focus-visible:outline-4 focus-visible:outline-orange-200 disabled:cursor-not-allowed disabled:opacity-40" onClick={checkout}>{saving ? 'جارٍ إتمام البيع...' : 'إتمام البيع وحفظ الفاتورة'}</button>
+              <button type="button" disabled={saving} aria-busy={saving} className="quick-sale-checkout min-h-[54px] w-full rounded-xl bg-[#e8590c] font-black text-white shadow-[0_6px_16px_rgba(232,89,12,0.16)] transition hover:bg-[#cf4e0b] focus-visible:outline focus-visible:outline-4 focus-visible:outline-orange-200 disabled:cursor-not-allowed disabled:opacity-40" onClick={checkout}>{saving ? 'جارٍ إتمام البيع...' : 'إتمام البيع وحفظ الفاتورة'}</button>
             </div>
           )}
 
