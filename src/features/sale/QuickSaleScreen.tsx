@@ -79,6 +79,8 @@ export function QuickSaleScreen({ store }: Props) {
   const checkoutInFlight = useRef(false)
   const searchInputRef = useRef<HTMLInputElement>(null)
   const cartPanelRef = useRef<HTMLElement>(null)
+  const variantDialogRef = useRef<HTMLDivElement>(null)
+  const variantCloseRef = useRef<HTMLButtonElement>(null)
   const checkoutAttempt = useRef<{ signature: string; key: string } | null>(null)
   const [favorites, setFavorites] = useState<string[]>(() => {
     try {
@@ -141,6 +143,38 @@ export function QuickSaleScreen({ store }: Props) {
     window.addEventListener('keydown', handlePosShortcut)
     return () => window.removeEventListener('keydown', handlePosShortcut)
   }, [search, variantPickerProduct])
+
+  useEffect(() => {
+    if (!variantPickerProduct) return
+    const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    variantCloseRef.current?.focus()
+
+    const keepFocusInsideDialog = (event: KeyboardEvent) => {
+      if (event.key !== 'Tab') return
+      const focusable = variantDialogRef.current?.querySelectorAll<HTMLElement>(
+        'button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+      )
+      if (!focusable?.length) {
+        event.preventDefault()
+        return
+      }
+      const first = focusable[0]
+      const last = focusable[focusable.length - 1]
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault()
+        last.focus()
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault()
+        first.focus()
+      }
+    }
+
+    window.addEventListener('keydown', keepFocusInsideDialog)
+    return () => {
+      window.removeEventListener('keydown', keepFocusInsideDialog)
+      if (previousFocus?.isConnected) previousFocus.focus()
+    }
+  }, [variantPickerProduct])
 
   const parsedDiscount = (() => {
     try { return parseIntegerAmount(discount || '0') } catch { return null }
@@ -438,9 +472,9 @@ export function QuickSaleScreen({ store }: Props) {
   return (
     <>
     {variantPickerProduct && (
-      <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4" role="dialog" aria-modal="true" aria-label="اختيار مقاس أو لون المنتج">
+      <div ref={variantDialogRef} className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4" role="dialog" aria-modal="true" aria-labelledby="variant-picker-title">
         <section className="w-full max-w-lg rounded-2xl bg-white p-5 shadow-2xl dark:bg-[#0b2035]">
-          <div className="flex items-center justify-between gap-3"><div><p className="text-xs font-bold text-teal-700">اختر الخيار المطلوب</p><h2 className="text-lg font-black text-[#0f2a47] dark:text-white">{variantPickerProduct.name}</h2></div><button type="button" className="min-h-11 min-w-11 rounded-lg border px-3 text-sm" onClick={() => setVariantPickerProduct(null)}>إغلاق</button></div>
+          <div className="flex items-center justify-between gap-3"><div><p className="text-xs font-bold text-teal-700">اختر الخيار المطلوب</p><h2 id="variant-picker-title" className="text-lg font-black text-[#0f2a47] dark:text-white">{variantPickerProduct.name}</h2></div><button ref={variantCloseRef} type="button" className="min-h-11 min-w-11 rounded-lg border px-3 text-sm" onClick={() => setVariantPickerProduct(null)}>إغلاق</button></div>
           <div className="mt-4 grid grid-cols-2 gap-2">
             {productVariants.filter((variant) => variant.productId === variantPickerProduct.id && !variant.archived).map((variant) => (
               <button key={variant.id} type="button" onClick={() => addVariant(variantPickerProduct, variant)} className="min-h-16 rounded-xl border border-slate-200 p-3 text-right transition hover:border-[#e8590c] dark:border-slate-700">
