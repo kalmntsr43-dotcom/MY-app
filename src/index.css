@@ -1468,3 +1468,104 @@ input:focus, select:focus, textarea:focus {
   background: #1A3942;
   color: #D6F4EC;
 }
+
+
+/* Responsive step 1 — phone widths and bottom-navigation clearance.
+   Keep this block last so earlier legacy mobile rules cannot override it. */
+@media (max-width: 767px) {
+  .workspace-shell main {
+    min-width: 0;
+    padding-bottom: calc(108px + env(safe-area-inset-bottom)) !important;
+  }
+
+  .workspace-shell main > * ,
+  .workspace-shell main :is(.page-products, .page-purchases, .page-inventory,
+    .page-debt, .page-cash, .page-returns, .page-reports, .page-settings,
+    .page-admin, .quick-sale-page) {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .workspace-shell main :is(.page-products, .page-purchases, .page-inventory,
+    .page-debt, .page-cash, .page-returns, .page-reports, .page-settings,
+    .page-admin, .quick-sale-page) > * {
+    min-width: 0;
+  }
+
+  .mobile-bottom-nav {
+    padding-bottom: max(env(safe-area-inset-bottom), 8px);
+  }
+
+  /* The cart dock and sticky purchase action sit above the full nav + safe area. */
+  .quick-sale-mobile-dock {
+    bottom: calc(96px + env(safe-area-inset-bottom));
+  }
+
+  .purchase-save-action {
+    bottom: calc(96px + env(safe-area-inset-bottom));
+    max-width: 100%;
+  }
+
+  /* Keep long controls inside their cards; wide ledgers remain horizontally scrollable. */
+  .workspace-shell main :is(input, select, textarea) {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .workspace-shell main [class*="overflow-x-auto"] {
+    max-width: 100%;
+    overscroll-behavior-inline: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+}
+
+@media (max-width: 390px) {
+  .mobile-bottom-nav {
+    padding-inline: 5px;
+  }
+
+  .mobile-bottom-nav > .grid {
+    gap: 2px;
+  }
+
+  .mobile-bottom-nav a,
+  .mobile-bottom-nav button {
+    min-width: 0;
+    padding-inline: 2px;
+    white-space: normal;
+    text-align: center;
+    line-height: 1.25;
+  }
+
+  .quick-sale-mobile-dock {
+    inset-inline: 7px;
+    gap: 8px;
+    padding: 8px 9px;
+  }
+
+  .quick-sale-mobile-dock-total {
+    flex: 1 1 auto;
+  }
+
+  .quick-sale-mobile-dock-total strong {
+    max-width: 42vw;
+    font-size: 15px;
+  }
+
+  .quick-sale-mobile-dock button {
+    padding-inline: 10px;
+    white-space: nowrap;
+  }
+
+  .page-products, .page-purchases, .page-inventory, .page-debt,
+  .page-cash, .page-returns, .page-reports, .page-settings, .page-admin {
+    padding-inline: 12px !important;
+  }
+}
+
+@media (min-width: 391px) and (max-width: 430px) {
+  .page-products, .page-purchases, .page-inventory, .page-debt,
+  .page-cash, .page-returns, .page-reports, .page-settings, .page-admin {
+    padding-inline: 14px !important;
+  }
+}
