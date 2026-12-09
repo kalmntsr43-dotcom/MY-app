@@ -285,6 +285,54 @@ grant execute on function public.apply_stock_count_sync_event(uuid,uuid,uuid,uui
 grant execute on function public.apply_stock_count_variant_sync_event(uuid,uuid,uuid,uuid,uuid,date,bigint,bigint,bigint,bigint,text,text,jsonb) to authenticated;
 
 
+create or replace function public.prevent_return_of_adjusted_purchase_lot()
+returns trigger
+language plpgsql
+security definer
+set search_path = pg_catalog, public
+as $function$
+declare v_purchase_date date;
+begin
+  select p.date_key into v_purchase_date
+  from public.purchase_returns pr
+  join public.purchases p on p.id=pr.purchase_id and p.store_id=pr.store_id
+  where pr.id=new.purchase_return_id and pr.store_id=new.store_id;
+  if not found then raise exception 'purchase_return_source_not_found'; end if;
+
+  if exists (
+    select 1 from public.damages d
+    where d.store_id=new.store_id and d.product_id=new.product_id
+      and d.date_key >= v_purchase_date
+      and (
+        coalesce(jsonb_array_length(d.lot_allocations),0)=0
+        or exists (
+          select 1 from jsonb_array_elements(d.lot_allocations) a(item)
+          where a.item->>'purchase_line_id'=new.purchase_line_id::text
+        )
+      )
+  ) or exists (
+    select 1 from public.stock_counts sc
+    where sc.store_id=new.store_id and sc.product_id=new.product_id
+      and sc.difference < 0 and sc.date_key >= v_purchase_date
+      and (
+        coalesce(jsonb_array_length(sc.lot_allocations),0)=0
+        or exists (
+          select 1 from jsonb_array_elements(sc.lot_allocations) a(item)
+          where a.item->>'purchase_line_id'=new.purchase_line_id::text
+        )
+      )
+  ) then
+    raise exception 'purchase_lot_consumed_by_inventory_adjustment';
+  end if;
+  return new;
+end;
+$function$;
+
+drop trigger if exists trg_prevent_return_of_adjusted_purchase_lot on public.purchase_return_lines;
+create trigger trg_prevent_return_of_adjusted_purchase_lot
+before insert or update of purchase_line_id on public.purchase_return_lines
+for each row execute function public.prevent_return_of_adjusted_purchase_lot();
+
 create or replace function public.prevent_cancel_purchase_after_inventory_adjustment()
 returns trigger
 language plpgsql
