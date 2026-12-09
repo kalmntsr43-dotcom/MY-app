@@ -354,6 +354,7 @@ export async function createSale(input: SaleInput): Promise<Sale> {
           for (const item of variantLines) {
             const lineCost = allocateStockCost(remainingCost, remainingQuantity, item.stockQuantity)
             const variantLabelSnapshot = variantSnapshotLabel(variant)
+            const lotAllocations = await allocatePurchaseLots(input.storeId, product.id, variant.id, item.stockQuantity)
             saleLineResults.push({
               index: item.index,
               line: {
@@ -370,6 +371,7 @@ export async function createSale(input: SaleInput): Promise<Sale> {
                 lineTotal: item.line.unitPrice * item.line.quantity - (lineDiscounts.get(item.index) ?? 0),
                 cost: lineCost,
                 costKnown: variant.stockValue > 0 || variant.unitCost > 0,
+                lotAllocations: lotAllocations.length ? lotAllocations : undefined,
               },
             })
             remainingCost -= lineCost
@@ -435,6 +437,7 @@ export async function createSale(input: SaleInput): Promise<Sale> {
       for (const entryLine of lines) {
         const lineCost = allocateStockCost(remainingCost, remainingQuantity, entryLine.stockQuantity)
         const gross = entryLine.line.unitPrice * entryLine.line.quantity
+        const lotAllocations = await allocatePurchaseLots(input.storeId, product.id, undefined, entryLine.stockQuantity)
         saleLineResults.push({
           index: entryLine.index,
           line: {
@@ -449,6 +452,7 @@ export async function createSale(input: SaleInput): Promise<Sale> {
             lineTotal: gross - (lineDiscounts.get(entryLine.index) ?? 0),
             cost: lineCost,
             costKnown,
+            lotAllocations: lotAllocations.length ? lotAllocations : undefined,
           },
         })
         remainingCost -= lineCost
