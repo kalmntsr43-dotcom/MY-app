@@ -1918,6 +1918,22 @@ export async function cancelPurchase(storeId: EntityId, purchaseId: EntityId, id
       sale.status === 'confirmed' && sale.lines.some((line) => (line.lotAllocations ?? []).some((allocation) =>
         purchase.lines.some((purchaseLine) => purchaseLine.lineId === allocation.purchaseLineId))))
     if (salesUsingPurchaseLots.length > 0) throw new Error('لا يمكن إلغاء فاتورة شراء استُهلكت إحدى دفعاتها في البيع؛ استخدم مرتجع شراء موثقاً للكمية المتبقية')
+
+    // Until damage/count events carry exact purchase-lot allocations, do not
+    // reverse a purchase whose product/variant was adjusted on or after its date.
+    // This conservative rule avoids subtracting stock from the wrong source lot.
+    const purchaseLotKeys = new Set(purchase.lines.map((line) => `${line.productId}:${line.variantId ?? ''}`))
+    const [laterDamages, laterCounts] = await Promise.all([
+      db.damages.where('storeId').equals(storeId).toArray(),
+      db.stockCounts.where('storeId').equals(storeId).toArray(),
+    ])
+    const adjustedAfterPurchase = laterDamages.some((item) =>
+      item.dateKey >= purchase.dateKey && purchaseLotKeys.has(`${item.productId}:${item.variantId ?? ''}`)) ||
+      laterCounts.some((item) =>
+        item.dateKey >= purchase.dateKey && purchaseLotKeys.has(`${item.productId}:${item.variantId ?? ''}`))
+    if (adjustedAfterPurchase) {
+      throw new Error('لا يمكن إلغاء فاتورة الشراء بعد تسجيل تلف أو جرد للصنف؛ يلزم تسوية الدفعات أولاً حتى لا يتغير رصيد المخزون خطأً')
+    }
     const debts = await db.debts.where('storeId').equals(storeId).filter((debt) => debt.partyType === 'supplier' && debt.referenceId === purchase.id).toArray()
     if (debtHasSettlement(purchase, debts)) throw new Error('لا يمكن إلغاء فاتورة لها تسديدات')
     if (!Number.isSafeInteger(purchase.cashPaid) || purchase.cashPaid < 0 ||
