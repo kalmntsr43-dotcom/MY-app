@@ -33,6 +33,7 @@ export function AuthScreen() {
   const [showPassword, setShowPassword] = useState(false)
   const [busy, setBusy] = useState(false)
   const [guestBusy, setGuestBusy] = useState(false)
+  const [resetBusy, setResetBusy] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
 
@@ -47,6 +48,28 @@ export function AuthScreen() {
       setError(friendlyAuthError(caught instanceof Error ? caught.message : 'anonymous sign-in failed'))
     } finally {
       setGuestBusy(false)
+    }
+  }
+
+  async function sendPasswordReset() {
+    setError('')
+    setNotice('')
+    const normalizedEmail = email.trim().toLowerCase()
+    if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(normalizedEmail)) {
+      setError('أدخل بريدك الإلكتروني الصحيح أولاً لإرسال رابط استعادة كلمة المرور.')
+      return
+    }
+    setResetBusy(true)
+    try {
+      const { error: resetError } = await getSupabaseClient().auth.resetPasswordForEmail(normalizedEmail, {
+        redirectTo: window.location.origin,
+      })
+      if (resetError) throw resetError
+      setNotice('إذا كان البريد مسجلاً، فسيصلك رابط استعادة كلمة المرور. افتح الرابط من نفس الجهاز لإكمال العملية.')
+    } catch (caught) {
+      setError(friendlyAuthError(caught instanceof Error ? caught.message : 'password reset failed'))
+    } finally {
+      setResetBusy(false)
     }
   }
 
@@ -181,6 +204,11 @@ export function AuthScreen() {
                   </button>
                 </span>
                 {mode === 'signup' && <span className="mt-2 block text-xs text-slate-500">استخدم 8 أحرف على الأقل.</span>}
+                {mode === 'signin' && (
+                  <button type="button" onClick={() => void sendPasswordReset()} disabled={resetBusy} className="mt-2 text-sm font-bold text-[#0f2a47] underline underline-offset-4 disabled:opacity-50">
+                    {resetBusy ? 'جارٍ إرسال رابط الاستعادة...' : 'نسيت كلمة المرور؟ أرسل رابط الاستعادة'}
+                  </button>
+                )}
               </label>
 
               {error && <p role="alert" className="auth-message auth-message-error">{error}</p>}
