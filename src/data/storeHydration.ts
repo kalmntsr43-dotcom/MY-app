@@ -78,6 +78,19 @@ function mapSaleLine(raw: Row): Sale['lines'][number] {
   }
 }
 
+function mapAdjustmentLotAllocations(value: unknown, label: string): LotAllocation[] | undefined {
+  if (value === undefined || value === null) return undefined
+  if (!Array.isArray(value)) throw new Error(`بيانات ${label} في النسخة السحابية غير صالحة.`)
+  return value.map((item) => {
+    const allocation = record(item, label)
+    return {
+      purchaseId: text(allocation.purchaseId, 'فاتورة دفعة حركة المخزون'),
+      purchaseLineId: text(allocation.purchaseLineId, 'سطر دفعة حركة المخزون'),
+      quantity: number(allocation.quantity, 'كمية دفعة حركة المخزون'),
+    }
+  })
+}
+
 function mapPurchaseLine(raw: Row): Purchase['lines'][number] {
   return {
     lineId: text(raw.id, 'معرّف سطر الشراء'),
@@ -205,8 +218,8 @@ export async function hydrateEmptyStoreFromSnapshot(
   const stockMovements = get('stockMovement').map((row) => ({
     ...base(row, snapshot.storeId), type: row.movementType,
   }) as unknown as StockMovement)
-  const stockCounts = get('stockCount').map((row) => base(row, snapshot.storeId) as unknown as StockCount)
-  const damages = get('damage').map((row) => base(row, snapshot.storeId) as unknown as DamageRecord)
+  const stockCounts = get('stockCount').map((row) => ({ ...base(row, snapshot.storeId), lotAllocations: mapAdjustmentLotAllocations(row.lotAllocations, 'دفعات نقص الجرد') }) as unknown as StockCount)
+  const damages = get('damage').map((row) => ({ ...base(row, snapshot.storeId), lotAllocations: mapAdjustmentLotAllocations(row.lotAllocations, 'دفعات التلف') }) as unknown as DamageRecord)
   const saleReturns = get('saleReturn').map((row) => ({
     ...base(row, snapshot.storeId),
     lines: mapReturnLines(get('saleReturnLine').filter((line) => line.saleReturnId === row.id), 'sale'),
