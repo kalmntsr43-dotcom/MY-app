@@ -1399,19 +1399,27 @@ begin
       raise exception 'invalid_sale_lot_allocation_item';
     end if;
 
-    select pl,p.status
-      into v_purchase_line,v_purchase_status
+    select pl.*
+      into v_purchase_line
     from public.purchase_lines pl
-    join public.purchases p
-      on p.store_id=pl.store_id and p.id=pl.purchase_id
     where pl.store_id=new.store_id
       and pl.id=v_allocation.purchase_line_id
       and pl.purchase_id=v_allocation.purchase_id
       and pl.product_id=new.product_id
       and pl.variant_id is not distinct from new.variant_id
-    for update of pl;
+    for update;
 
-    if not found or v_purchase_status <> 'confirmed' then
+    if not found then
+      raise exception 'sale_lot_reference_not_available';
+    end if;
+
+    select p.status
+      into v_purchase_status
+    from public.purchases p
+    where p.store_id=new.store_id and p.id=v_purchase_line.purchase_id
+    for update;
+
+    if v_purchase_status <> 'confirmed' then
       raise exception 'sale_lot_reference_not_available';
     end if;
 
