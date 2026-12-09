@@ -1528,6 +1528,21 @@ async function allocateAdjustmentLots(
     db.damages.where('storeId').equals(storeId).toArray(),
     db.stockCounts.where('storeId').equals(storeId).toArray(),
   ])
+  // If this SKU has historical reductions/returns without lot references,
+  // provenance is ambiguous. Leave those quantities unassigned rather than
+  // attributing old movements to a purchase invoice by guesswork.
+  const hasUntrackedHistory =
+    sales.some((sale) => sale.status === 'confirmed' && sale.lines.some((line) =>
+      line.productId === productId && line.variantId === variantId && line.quantity > 0 && !line.lotAllocations?.length)) ||
+    saleReturns.some((returned) => returned.lines.some((line) =>
+      line.productId === productId && !line.lotAllocations?.length)) ||
+    purchaseReturns.some((returned) => returned.lines.some((line) =>
+      line.productId === productId && line.variantId === variantId && !line.purchaseLineId)) ||
+    damages.some((event) => event.productId === productId && event.variantId === variantId && !event.lotAllocations?.length) ||
+    stockCounts.some((event) => event.productId === productId && event.variantId === variantId &&
+      event.difference < 0 && !event.lotAllocations?.length)
+  if (hasUntrackedHistory) return []
+
   const sold = new Map<string, number>()
   const customerReturned = new Map<string, number>()
   const supplierReturned = new Map<string, number>()
