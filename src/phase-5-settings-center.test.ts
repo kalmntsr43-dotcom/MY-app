@@ -21,7 +21,10 @@ describe('phase 5 — settings center and access boundaries', () => {
     expect(settings).toContain('ليس صلاحية أمنية')
     expect(settings).toContain('إدارة الحسابات الفعلية غير مفعّلة')
     expect(settings).toContain('ديون العملاء والموردين أرصدة تجارية مستقلة')
-    expect(settings).not.toContain('إنشاء حساب موظف')
+    expect(settings).not.toContain('>إضافة موظف<')
+    expect(settings).not.toContain('>دعوة موظف<')
+    expect(settings).toContain('يُحفظ هذا الدور في سجل المحل المحلي')
+    expect(settings).toContain('await db.stores.put(updated)')
   })
 
   it('describes store-scoped employee membership as a requirement without presenting a fake action', () => {
@@ -48,4 +51,17 @@ describe('phase 5 — settings center and access boundaries', () => {
     expect(database).not.toContain('staff:')
     expect(database).not.toContain('employeeAccounts:')
   })
+  it('clears any prior preview and acknowledgement when the user opens the file picker again', () => {
+    expect(settings).toContain("onClick={() => {")
+    expect(settings).toContain("setPreview(null)")
+    expect(settings).toContain("setImportAcknowledged(false)")
+    expect(settings).toContain("if (fileRef.current) fileRef.current.value = ''")
+  })
+
+  it('keeps the settings page aligned with the approved navy-orange identity', () => {
+    expect(settings).not.toContain('teal-')
+    expect(settings).not.toContain('#0B6B65')
+    expect(settings).toContain('bg-[#C94D0B]')
+  })
+
 })
