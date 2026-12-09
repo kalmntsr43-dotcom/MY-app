@@ -178,7 +178,7 @@ function variantSnapshotLabel(variant: ProductVariant): string | undefined {
   return [variant.size, variant.color, variant.model, ...attributes].filter(Boolean).join(' / ') || undefined
 }
 
-async function allocatePurchaseLots(storeId: EntityId, productId: EntityId, variantId: EntityId | undefined, quantity: number): Promise<Array<{ purchaseId: EntityId; purchaseLineId: EntityId; quantity: number }>> {
+async function createPurchaseLotAllocator(storeId: EntityId): Promise<(productId: EntityId, variantId: EntityId | undefined, quantity: number) => Array<{ purchaseId: EntityId; purchaseLineId: EntityId; quantity: number }>> {
   const [purchases, sales, saleReturns, purchaseReturns] = await Promise.all([
     db.purchases.where('storeId').equals(storeId).toArray(),
     db.sales.where('storeId').equals(storeId).toArray(),
@@ -191,44 +191,48 @@ async function allocatePurchaseLots(storeId: EntityId, productId: EntityId, vari
   for (const sale of sales) {
     if (sale.status !== 'confirmed') continue
     for (const line of sale.lines) for (const allocation of line.lotAllocations ?? []) {
-      const key = allocation.purchaseLineId
-      soldByLot.set(key, (soldByLot.get(key) ?? 0) + allocation.quantity)
+      soldByLot.set(allocation.purchaseLineId, (soldByLot.get(allocation.purchaseLineId) ?? 0) + allocation.quantity)
     }
   }
   for (const returned of saleReturns) for (const line of returned.lines) {
     for (const allocation of line.lotAllocations ?? []) {
-      const key = allocation.purchaseLineId
-      restoredByLot.set(key, (restoredByLot.get(key) ?? 0) + allocation.quantity)
+      restoredByLot.set(allocation.purchaseLineId, (restoredByLot.get(allocation.purchaseLineId) ?? 0) + allocation.quantity)
     }
   }
   for (const returned of purchaseReturns) for (const line of returned.lines) {
-    if (!line.purchaseLineId) continue
-    purchaseReturnedByLot.set(line.purchaseLineId, (purchaseReturnedByLot.get(line.purchaseLineId) ?? 0) + line.quantity)
+    if (line.purchaseLineId) purchaseReturnedByLot.set(line.purchaseLineId, (purchaseReturnedByLot.get(line.purchaseLineId) ?? 0) + line.quantity)
   }
   const lots = purchases.flatMap((purchase) => purchase.status === 'confirmed'
-    ? purchase.lines.filter((line) => line.productId === productId && line.variantId === variantId && line.lineId)
-      .map((line) => ({
-        purchase,
-        line,
-        remaining: line.quantity -
-          (soldByLot.get(line.lineId!) ?? 0) +
-          (restoredByLot.get(line.lineId!) ?? 0) -
-          (purchaseReturnedByLot.get(line.lineId!) ?? 0),
-      }))
+    ? purchase.lines.filter((line) => line.productId && line.lineId)
+      .map((line) => ({ purchase, line }))
     : [])
-    .filter((lot) => Number.isSafeInteger(lot.remaining) && lot.remaining > 0)
-    .sort((a, b) => (a.line.expiryDate ?? '9999-12-31').localeCompare(b.line.expiryDate ?? '9999-12-31') ||
-      a.purchase.createdAt.localeCompare(b.purchase.createdAt))
-  let remaining = quantity
-  const allocations: Array<{ purchaseId: EntityId; purchaseLineId: EntityId; quantity: number }> = []
-  for (const lot of lots) {
-    if (remaining <= 0) break
-    const taken = Math.min(lot.remaining, remaining)
-    if (taken <= 0) continue
-    allocations.push({ purchaseId: lot.purchase.id, purchaseLineId: lot.line.lineId!, quantity: taken })
-    remaining -= taken
+
+  return (productId, variantId, quantity) => {
+    let remaining = quantity
+    const candidates = lots
+      .filter(({ line }) => line.productId === productId && line.variantId === variantId)
+      .map((lot) => ({
+        ...lot,
+        remaining: lot.line.quantity -
+          (soldByLot.get(lot.line.lineId!) ?? 0) +
+          (restoredByLot.get(lot.line.lineId!) ?? 0) -
+          (purchaseReturnedByLot.get(lot.line.lineId!) ?? 0),
+      }))
+      .filter((lot) => Number.isSafeInteger(lot.remaining) && lot.remaining > 0)
+      .sort((a, b) => (a.line.expiryDate ?? '9999-12-31').localeCompare(b.line.expiryDate ?? '9999-12-31') ||
+        a.purchase.createdAt.localeCompare(b.purchase.createdAt))
+    const allocations: Array<{ purchaseId: EntityId; purchaseLineId: EntityId; quantity: number }> = []
+    for (const lot of candidates) {
+      if (remaining <= 0) break
+      const taken = Math.min(lot.remaining, remaining)
+      if (taken <= 0) continue
+      const purchaseLineId = lot.line.lineId!
+      allocations.push({ purchaseId: lot.purchase.id, purchaseLineId, quantity: taken })
+      soldByLot.set(purchaseLineId, (soldByLot.get(purchaseLineId) ?? 0) + taken)
+      remaining -= taken
+    }
+    return allocations
   }
-  return allocations
 }
 
 export async function createSale(input: SaleInput): Promise<Sale> {
@@ -273,6 +277,7 @@ export async function createSale(input: SaleInput): Promise<Sale> {
       return existing
     }
 
+    const allocateLots = await createPurchaseLotAllocator(input.storeId)
     const dateKey = input.dateKey ?? adenDateKey()
     const store = await db.stores.get(input.storeId)
     if (!store) throw new Error('المحل غير موجود')
@@ -376,7 +381,7 @@ export async function createSale(input: SaleInput): Promise<Sale> {
           for (const item of variantLines) {
             const lineCost = allocateStockCost(remainingCost, remainingQuantity, item.stockQuantity)
             const variantLabelSnapshot = variantSnapshotLabel(variant)
-            const lotAllocations = await allocatePurchaseLots(input.storeId, product.id, variant.id, item.stockQuantity)
+            const lotAllocations = allocateLots(product.id, variant.id, item.stockQuantity)
             saleLineResults.push({
               index: item.index,
               line: {
@@ -459,7 +464,7 @@ export async function createSale(input: SaleInput): Promise<Sale> {
       for (const entryLine of lines) {
         const lineCost = allocateStockCost(remainingCost, remainingQuantity, entryLine.stockQuantity)
         const gross = entryLine.line.unitPrice * entryLine.line.quantity
-        const lotAllocations = await allocatePurchaseLots(input.storeId, product.id, undefined, entryLine.stockQuantity)
+        const lotAllocations = allocateLots(product.id, undefined, entryLine.stockQuantity)
         saleLineResults.push({
           index: entryLine.index,
           line: {
