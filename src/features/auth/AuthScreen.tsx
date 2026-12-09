@@ -20,7 +20,10 @@ function friendlyAuthError(message: string): string {
 }
 
 function normalizePhone(value: string): string {
-  return value.replace(/[\s()-]/g, '')
+  const digits = value.replace(/\D/g, '')
+  if (digits.startsWith('967')) return digits.length === 12 ? `+${digits}` : ''
+  if (digits.startsWith('0')) return digits.length === 10 ? `+967${digits.slice(1)}` : ''
+  return digits.length === 9 && digits.startsWith('7') ? `+967${digits}` : ''
 }
 
 const benefits = [
@@ -210,7 +213,7 @@ export function AuthScreen() {
                       dir="ltr"
                       required
                       value={phone}
-                      onChange={(event) => setPhone(event.target.value.replace(/\\D/g, '').slice(0, 9))}
+                      onChange={(event) => setPhone(event.target.value.replace(/\D/g, '').slice(0, 9))}
                       placeholder="7XXXXXXXX"
                       className="auth-input auth-phone-input"
                       aria-label="رقم الهاتف دون رمز الدولة"
