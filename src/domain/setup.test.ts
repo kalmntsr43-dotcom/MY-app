@@ -1,12 +1,7 @@
 import 'fake-indexeddb/auto'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 import { db } from '../data/db'
 import { completeFirstRun } from './setup'
-import { ensureCloudStore } from '../data/cloudStore'
-
-vi.mock('../data/cloudStore', () => ({
-  ensureCloudStore: vi.fn(async () => ({ id: 'test-store-id', ownerUserId: 'test-user-id' })),
-}))
 
 beforeEach(async () => {
   await db.delete()
@@ -26,6 +21,8 @@ describe('معالج أول تشغيل', () => {
       customerDebts: [{ name: 'أحمد', amount: '300' }],
       supplierDebts: [{ name: 'المورد العام', amount: '500' }],
       idempotencyKey: 'setup-test-1',
+      storeId: 'test-store-id',
+      ownerUserId: 'test-user-id',
       dateKey: '2026-12-06',
     })
 
@@ -78,7 +75,7 @@ describe('معالج أول تشغيل', () => {
     expect(sales).toBe(0)
   })
 
-  it('لا يعيد استدعاء إنشاء المحل السحابي عند إعادة إرسال إعداد مكتمل بنفس المفتاح', async () => {
+  it('يعيد نفس المحل المحلي عند تكرار المفتاح ولا ينشئ سجلاً ثانياً', async () => {
     const input = {
       storeName: 'محل اختبار التكرار',
       activity: 'mixed' as const,
@@ -86,15 +83,18 @@ describe('معالج أول تشغيل', () => {
       inventory: [],
       customerDebts: [],
       supplierDebts: [],
+      storeId: 'stable-local-store-id',
+      ownerUserId: 'test-user-id',
       idempotencyKey: 'setup-idempotent-retry',
     }
-    await completeFirstRun(input)
-    const callsAfterFirstSetup = vi.mocked(ensureCloudStore).mock.calls.length
-
+    const first = await completeFirstRun(input)
     const repeated = await completeFirstRun(input)
 
-    expect(repeated.id).toBe('test-store-id')
-    expect(vi.mocked(ensureCloudStore).mock.calls.length).toBe(callsAfterFirstSetup)
+    expect(first.id).toBe('stable-local-store-id')
+    expect(repeated.id).toBe(first.id)
+    expect(repeated.syncStatus).toBe('pending_link')
+    expect(await db.stores.count()).toBe(1)
+    expect(await db.cashAccounts.where('storeId').equals(first.id).count()).toBe(1)
   })
 
   it('يتراجع عن تهيئة المحل محلياً إذا تعذر تسجيل حدث المزامنة', async () => {
@@ -107,6 +107,8 @@ describe('معالج أول تشغيل', () => {
       customerDebts: [],
       supplierDebts: [],
       idempotencyKey: 'setup-test-rollback',
+      storeId: 'test-store-id',
+      ownerUserId: 'test-user-id',
     })).rejects.toThrow('queue_failed')
     expect(await db.stores.count()).toBe(0)
     expect(await db.products.count()).toBe(0)
@@ -124,6 +126,8 @@ describe('معالج أول تشغيل', () => {
       customerDebts: [],
       supplierDebts: [],
       idempotencyKey: 'setup-test-negative',
+      storeId: 'test-store-id',
+      ownerUserId: 'test-user-id',
     })).rejects.toThrow('رصيد الصندوق الافتتاحي لا يمكن أن يكون سالباً')
   })
 })
