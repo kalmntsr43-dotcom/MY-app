@@ -17,6 +17,7 @@ export function SettingsScreen({ store, onStoreChange }: Props) {
   const [preview, setPreview] = useState<BackupPayload | null>(null)
   const [persistentStorage, setPersistentStorage] = useState(false)
   const [backupReminder, setBackupReminder] = useState(false)
+  const [pendingBackupConfirmation, setPendingBackupConfirmation] = useState(false)
   const [expiryAlertDays, setExpiryAlertDays] = useState(String(store.expiryAlertDays ?? 30))
   const [debtReminderTemplate, setDebtReminderTemplate] = useState('')
   const [templateError, setTemplateError] = useState('')
@@ -96,11 +97,10 @@ export function SettingsScreen({ store, onStoreChange }: Props) {
       link.remove()
       // Keep the object URL alive long enough for mobile browsers to begin the download.
       window.setTimeout(() => URL.revokeObjectURL(url), 60_000)
-      localStorage.setItem(`last-backup-date:${store.id}`, new Date().toISOString())
-      setBackupReminder(false)
+      setPendingBackupConfirmation(true)
       const storeCount = payload.tables.stores.length
       const recordCount = Object.values(payload.tables).reduce((total, rows) => total + rows.length, 0)
-      setSuccess(`تم تجهيز النسخة للتنزيل: ${storeCount} محل و${recordCount} سجل. احفظ الملف خارج الهاتف ولا تشاركه لأنه يحتوي على بياناتك التجارية.`)
+      setSuccess(`بدأ تجهيز النسخة للتنزيل: ${storeCount} محل و${recordCount} سجل. لم نعتبر النسخة محفوظة بعد؛ أكد حفظ الملف خارج الهاتف بعد اكتمال التنزيل.`)
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'تعذر تصدير النسخة')
     }
@@ -267,11 +267,27 @@ export function SettingsScreen({ store, onStoreChange }: Props) {
         <p className="mt-2 text-sm text-slate-500">صدّر نسخة JSON دورية، ثم احفظها خارج المتصفح. الاستيراد يستبدل جميع بيانات المحلات المحفوظة على هذا الجهاز بالنسخة المختارة، وليس المحل الحالي فقط.</p>
         <div className="mt-4 flex flex-wrap gap-2">
           <button type="button" className="min-h-12 rounded-xl bg-[#0B6B65] px-5 font-bold text-white shadow-sm transition hover:bg-[#095a55]" onClick={exportBackup}>تصدير النسخة الاحتياطية</button>
-          <input ref={fileRef} type="file" accept=".json,application/json" onChange={(event) => {
-            const file = event.target.files?.[0]
-            if (file) void readBackup(file)
-          }} />
+          <label className="flex min-h-12 items-center rounded-xl border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-700 dark:border-slate-700 dark:bg-[#102b45]">
+            <span className="ml-3">اختيار ملف نسخة للاستيراد</span>
+            <input ref={fileRef} className="min-w-0 flex-1 text-xs" aria-label="اختيار ملف نسخة احتياطية بصيغة JSON" type="file" accept=".json,application/json" onChange={(event) => {
+              const file = event.target.files?.[0]
+              if (file) void readBackup(file)
+            }} />
+          </label>
         </div>
+        {pendingBackupConfirmation && (
+          <div className="mt-3 rounded-xl border border-amber-300 bg-amber-50 p-3 dark:border-amber-900 dark:bg-amber-950/30">
+            <p className="text-sm font-bold text-amber-950 dark:text-amber-100">هل اكتمل تنزيل الملف وحفظته خارج المتصفح؟</p>
+            <p className="mt-1 text-xs leading-5 text-amber-900 dark:text-amber-200">لا نعرف من المتصفح وحده إن كان الملف وصل فعلاً إلى التنزيلات أو نُقل إلى مكان آمن. لا نحدّث تذكير النسخ قبل تأكيدك.</p>
+            <button type="button" className="mt-3 min-h-11 rounded-xl bg-[#0B6B65] px-4 text-sm font-bold text-white" onClick={() => {
+              localStorage.setItem(`last-backup-date:${store.id}`, new Date().toISOString())
+              setBackupReminder(false)
+              setPendingBackupConfirmation(false)
+              setSuccess('تم تسجيل تأكيدك بأن النسخة حُفظت خارج المتصفح. احتفظ بها في مكان آمن.')
+              setError('')
+            }}>نعم، حفظت النسخة خارج الهاتف</button>
+          </div>
+        )}
 
         {preview && (
           <div className="mt-4 rounded-2xl border border-amber-300 bg-amber-50 p-4">
