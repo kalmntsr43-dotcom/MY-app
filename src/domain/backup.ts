@@ -1,6 +1,6 @@
 import { db } from '../data/db'
 
-const SCHEMA_VERSION = 3
+const SCHEMA_VERSION = 4
 
 export interface BackupPayload {
   app: 'daftar-al-mahall'
@@ -56,7 +56,7 @@ export function validateBackup(value: unknown): { valid: boolean; message: strin
   if (!value || typeof value !== 'object') return { valid: false, message: 'ملف النسخة غير صالح' }
   const record = value as Partial<BackupPayload>
   if (record.app !== 'daftar-al-mahall') return { valid: false, message: 'الملف ليس نسخة من دفتر المحل الذكي' }
-  if (record.schemaVersion !== 2 && record.schemaVersion !== SCHEMA_VERSION) return { valid: false, message: 'إصدار بنية النسخة غير مدعوم' }
+  if (record.schemaVersion !== 2 && record.schemaVersion !== 3 && record.schemaVersion !== SCHEMA_VERSION) return { valid: false, message: 'إصدار بنية النسخة غير مدعوم' }
   if (typeof record.exportedAt !== 'string' || !Number.isFinite(Date.parse(record.exportedAt))) {
     return { valid: false, message: 'تاريخ إنشاء النسخة غير صالح' }
   }
@@ -64,7 +64,7 @@ export function validateBackup(value: unknown): { valid: boolean; message: strin
     return { valid: false, message: 'لا يحتوي الملف على بيانات الجداول' }
   }
   const normalizedTables = { ...record.tables, productVariants: Array.isArray(record.tables.productVariants) ? record.tables.productVariants : [] }
-  if (record.schemaVersion === SCHEMA_VERSION && !Array.isArray(record.tables.productVariants)) {
+  if (record.schemaVersion >= 3 && !Array.isArray(record.tables.productVariants)) {
     return { valid: false, message: 'النسخة الحديثة لا تحتوي على جدول متغيرات المنتجات' }
   }
   for (const name of tableNames) {
