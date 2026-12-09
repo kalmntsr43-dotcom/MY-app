@@ -67,8 +67,9 @@ export function HomeDashboard({ store }: Props) {
         productCount: products.length,
         lowStock: products.filter((product) => product.quantity <= product.reorderLevel).length,
         topProduct: report.productQuantities[0]?.name ?? '',
-        expiryAlerts: products.map((product) => ({ product, days: daysUntilExpiry(product.attributes?.expiryDate) }))
-          .filter((item): item is { product: typeof products[number]; days: number } => item.days !== null && item.days <= (Number.isInteger(store.expiryAlertDays) ? store.expiryAlertDays! : 30))
+        expiryAlerts: products.filter((product) => product.quantity > 0)
+          .map((product) => ({ product, days: daysUntilExpiry(product.attributes?.expiryDate) }))
+          .filter((item): item is { product: typeof products[number]; days: number } => item.days !== null && item.days <= Math.min(365, Math.max(1, Number.isInteger(store.expiryAlertDays) ? store.expiryAlertDays! : 30)))
           .sort((a, b) => a.days - b.days)
           .map(({ product, days }) => ({ id: product.id, name: product.name, expiryDate: product.attributes?.expiryDate ?? '', days })),
       })
