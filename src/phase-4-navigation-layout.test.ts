@@ -53,4 +53,18 @@ describe('phase 4 — navigation, home and workspace layout modes', () => {
     expect(styles).toContain('overscroll-behavior-inline: contain')
     expect(styles).toContain('.workspace-shell .ui-table-wrap')
   })
+
+  it('keeps header controls compact and independently tappable on narrow phones', () => {
+    expect(workspace).toContain('items-center gap-1 sm:gap-2')
+    expect(workspace).toContain('h-12 w-12 shrink-0')
+    expect(styles).toContain('env(safe-area-inset-bottom)')
+  })
+
+  it('constrains desktop-mode flex children and preserves horizontal scrolling inside wide tables', () => {
+    expect(styles).toContain('flex: 1 1 0%')
+    expect(styles).toContain('min-width: 272px')
+    expect(styles).toContain('min-width: 0;')
+    expect(styles).toContain('overflow-x: auto')
+    expect(styles).toContain('padding-bottom: calc(6rem + env(safe-area-inset-bottom))')
+  })
 })
