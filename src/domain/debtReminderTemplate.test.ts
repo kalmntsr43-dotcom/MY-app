@@ -31,7 +31,7 @@ describe('debt reminder templates', () => {
   })
 
   it('provides a polite, clear default reminder with every required data token', () => {
-    expect(DEBT_REMINDER_DEFAULT_TEMPLATE).toContain('نود تذكيركم')
+    expect(DEBT_REMINDER_DEFAULT_TEMPLATE).toContain('السلام عليكم')
     expect(DEBT_REMINDER_DEFAULT_TEMPLATE).toContain('{customerName}')
     expect(DEBT_REMINDER_DEFAULT_TEMPLATE).toContain('{storeName}')
     expect(DEBT_REMINDER_DEFAULT_TEMPLATE).toContain('{balance}')
