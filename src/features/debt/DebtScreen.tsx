@@ -286,13 +286,13 @@ export function DebtScreen({ store }: Props) {
           <p className="mt-1 text-sm leading-6 text-slate-500 dark:text-slate-400">يمكنك إضافة العميل هنا عند الحاجة للبيع الآجل. البيع النقدي لا يحتاج إلى تسجيل عميل.</p>
         </div>
       )}
-      <section className="mt-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+      <section className="debt-customer-grid mt-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         {customers.map((customer) => (
-          <article key={customer.id} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-[0_4px_18px_rgba(22,50,79,.045)] transition duration-150 hover:-translate-y-0.5 hover:shadow-md dark:border-slate-700 dark:bg-[#10243A]">
+          <article key={customer.id} className="debt-customer-card rounded-2xl border border-slate-200 bg-white p-5 shadow-[0_4px_18px_rgba(22,50,79,.045)] transition duration-150 hover:-translate-y-0.5 hover:shadow-md dark:border-slate-700 dark:bg-[#10243A]">
             <h2 className="break-words font-extrabold text-slate-900 dark:text-slate-100">{customer.name}</h2>
-            <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{customer.phone || 'بدون هاتف'}</p>
-            <p className="mt-3 mt-3 text-xl font-bold tabular-nums tracking-tight text-[#16324F] dark:text-slate-100">الرصيد: {formatMoney(customer.balance)}</p>
-            <p className="text-sm">حد الدين: {customer.creditLimit ? `${formatMoney(customer.creditLimit)}` : 'غير محدود'}</p>
+            <p className="debt-customer-phone mt-1 text-sm text-slate-600 dark:text-slate-300">{customer.phone || 'بدون هاتف'}</p>
+            <p className="debt-customer-balance mt-3 text-xl font-bold tabular-nums tracking-tight text-[#16324F] dark:text-slate-100">الرصيد: {formatMoney(customer.balance)}</p>
+            <p className="debt-customer-limit mt-1 text-sm text-slate-600 dark:text-slate-300">حد الدين: {customer.creditLimit ? `${formatMoney(customer.creditLimit)}` : 'غير محدود'}</p>
           </article>
         ))}
       </section>
@@ -322,7 +322,7 @@ export function DebtScreen({ store }: Props) {
           <button type="button" disabled={savingAction !== null} onClick={() => void addSupplier()} className="min-h-12 self-end rounded-xl bg-[#0B6B65] px-4 font-bold text-white disabled:opacity-50">{savingAction === 'supplier' ? 'جارٍ الحفظ...' : 'إضافة المورد'}</button>
         </div>
       </section>
-      <section className="mt-6 grid gap-3 sm:grid-cols-3">
+      <section className="debt-supplier-summary mt-6 grid gap-3 sm:grid-cols-3">
         <article className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-[#10243A]"><p className="text-xs text-slate-500">عدد الموردين</p><p className="mt-2 text-2xl font-black tabular-nums">{supplierTotals.count}</p></article>
         <article className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-[#10243A]"><p className="text-xs text-slate-500">موردون لديهم رصيد</p><p className="mt-2 text-2xl font-black tabular-nums">{supplierTotals.withDebt}</p></article>
         <article className="rounded-2xl border border-amber-200 bg-amber-50 p-4 dark:border-amber-300/20 dark:bg-amber-300/[0.06]"><p className="text-xs text-amber-800 dark:text-amber-200">إجمالي مستحقات الموردين</p><p className="mt-2 text-2xl font-black tabular-nums text-amber-950 dark:text-amber-100">{formatMoney(supplierTotals.balance)}</p></article>
