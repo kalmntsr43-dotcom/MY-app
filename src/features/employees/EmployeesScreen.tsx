@@ -4,7 +4,7 @@ import { createEmployee, createPayTerm, getEmployeeBalance, listEmployees, postE
 import { db } from '../../data/db'
 
 const money = (value: number) => `${Math.round(value).toLocaleString('en-US')} ر.ي`
-const today = () => new Date().toISOString().slice(0, 10)
+const today = () => { const d = new Date(); return [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')].join('-') }
 const unitLabel = (unit: string) => unit === 'day' ? 'يوم' : unit === 'shift' ? 'وردية' : 'ساعة'
 const movementLabel: Record<string, string> = { wage_accrual: 'أجر مكتسب', bonus_accrual: 'مكافأة', advance_issued: 'سلفة مصروفة', payment: 'دفعة أجر', deduction: 'خصم', advance_recovery: 'استقطاع سلفة', advance_repayment: 'إعادة سداد سلفة', reversal: 'حركة عكسية' }
 
