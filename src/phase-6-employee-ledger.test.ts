@@ -68,6 +68,25 @@ describe('phase 6 employee payroll ledger contracts', () => {
     expect(backup).toContain('اتفاق أجر غير صالح أو مرتبط بموظف من محل آخر')
   })
 
+  it('reversals reduce the original movement category totals, not only the net balances', () => {
+    expect(service).toContain("const source = row.movementType === 'reversal'")
+    expect(service).toContain('const sign = row.movementType === \'reversal\' ? -1 : 1')
+  })
+
+  it('approves work only within the exact employee pay-term validity interval', () => {
+    expect(service).toContain('work.workDate < term.effectiveFrom')
+    expect(service).toContain('work.workDate > term.effectiveTo')
+    expect(service).toContain("db.transaction('rw', db.employees, db.employeePayTerms, db.employeeWorkEntries")
+  })
+
+  it('validates imported reversal ownership, inverse deltas and uniqueness', () => {
+    expect(backup).toContain('original.storeId !== entry.storeId')
+    expect(backup).toContain('entry.payableDelta !== -original.payableDelta')
+    expect(backup).toContain('reversedEntryIds.has')
+    expect(migration).toContain('employee_ledger_one_reversal_per_original_idx')
+    expect(migration).toContain('validate_employee_ledger_reversal')
+  })
+
   it('clearly discloses that cloud sync and cash integration are not enabled yet', () => {
     expect(screen).toContain('لم يُفعّل ربطها بالمزامنة السحابية أو الصندوق بعد')
   })
