@@ -608,7 +608,7 @@ export function ProductsScreen({ store }: Props) {
                     <p className="mt-1 text-xs font-medium text-slate-500 dark:text-slate-400">{product.category || 'بدون تصنيف'}</p>
                     {product.attributes?.expiryDate && (() => {
                       const expiryStatus = getExpiryStatus(product.attributes.expiryDate)
-                      return expiryStatus ? (
+                      return expiryStatus && expiryStatus.days <= (store.expiryAlertDays ?? 30) ? (
                         <p className={`mt-2 inline-flex flex-wrap items-center gap-2 rounded-lg px-3 py-2 text-xs font-extrabold ${expiryStatus.className}`}>
                           <span>الصلاحية: {new Date(`${product.attributes.expiryDate}T00:00:00`).toLocaleDateString('ar-YE')}</span>
                           <span>{expiryStatus.label}</span>
