@@ -304,7 +304,7 @@ export async function buildStoreReport(storeId: EntityId, period: ReportPeriod, 
       netAmount: subtractSafeIntegers(entry.amount, entry.returnedAmount, 'صافي قيمة المورد غير صالح'),
       averageUnitCost: entry.quantity > entry.returnedQuantity ? Math.round(subtractSafeIntegers(entry.amount, entry.returnedAmount, 'صافي قيمة المورد غير صالح') / subtractSafeIntegers(entry.quantity, entry.returnedQuantity, 'صافي كمية المورد غير صالح') * (productById.get(item.productId)?.unit === 'gram' ? 1000 : 1)) : 0,
       invoiceCount: entry.invoices.size,
-    })).sort((a, b) => a.averageUnitCost - b.averageUnitCost),
+    })).filter((entry) => entry.netQuantity > 0).sort((a, b) => a.averageUnitCost - b.averageUnitCost),
   })).sort((a, b) => b.netAmount - a.netAmount)
   costHistory.sort((a, b) => b.dateKey.localeCompare(a.dateKey))
 
