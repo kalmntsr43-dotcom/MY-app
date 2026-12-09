@@ -129,7 +129,7 @@ export async function buildStoreReport(storeId: EntityId, period: ReportPeriod, 
   for (const sale of sales) {
     for (const line of sale.lines) {
       const product = productById.get(line.productId)
-      const category = categoryName(line.productId)
+      const category = line.categorySnapshot?.trim() || categoryName(line.productId)
       const variantName = line.variantLabelSnapshot?.trim() || (line.variantId ? 'خيار بدون وصف محفوظ' : 'منتج بدون خيارات')
       const categoryBucket = categoryBuckets.get(category) ?? makeBucket(category, category, category)
       categoryBuckets.set(category, categoryBucket)
@@ -153,7 +153,7 @@ export async function buildStoreReport(storeId: EntityId, period: ReportPeriod, 
   for (const returned of returns) {
     for (const line of returned.lines) {
       const product = productById.get(line.productId)
-      const category = categoryName(line.productId)
+      const category = line.categorySnapshot?.trim() || categoryName(line.productId)
       const categoryBucket = categoryBuckets.get(category) ?? makeBucket(category, category, category)
       categoryBuckets.set(category, categoryBucket)
       addMetric(categoryBucket, 'quantityReturned', line.quantity, 'كمية المرتجعات')
