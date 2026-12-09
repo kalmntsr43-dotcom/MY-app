@@ -1794,6 +1794,7 @@ export async function recordStockCount(input: StockCountInput): Promise<StockCou
       systemQuantity,
       actualQuantity: input.actualQuantity,
       difference,
+      costImpact,
       lotAllocations: lotAllocations.length ? lotAllocations : undefined,
       note: input.note,
       idempotencyKey: input.idempotencyKey,
