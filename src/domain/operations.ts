@@ -1988,20 +1988,20 @@ export async function cancelPurchase(storeId: EntityId, purchaseId: EntityId, id
         purchase.lines.some((purchaseLine) => purchaseLine.lineId === allocation.purchaseLineId))))
     if (salesUsingPurchaseLots.length > 0) throw new Error('لا يمكن إلغاء فاتورة شراء استُهلكت إحدى دفعاتها في البيع؛ استخدم مرتجع شراء موثقاً للكمية المتبقية')
 
-    // Until damage/count events carry exact purchase-lot allocations, do not
-    // reverse a purchase whose product/variant was adjusted on or after its date.
-    // This conservative rule avoids subtracting stock from the wrong source lot.
-    const purchaseLotKeys = new Set(purchase.lines.map((line) => `${line.productId}:${line.variantId ?? ''}`))
+    // Block cancellation only when a later adjustment consumed this invoice's
+    // exact lot. Legacy adjustments without allocations remain conservatively blocked.
+    const purchaseLineIds = new Set(purchase.lines.map((line) => line.lineId).filter((id): id is string => Boolean(id)))
     const [laterDamages, laterCounts] = await Promise.all([
       db.damages.where('storeId').equals(storeId).toArray(),
       db.stockCounts.where('storeId').equals(storeId).toArray(),
     ])
-    const adjustedAfterPurchase = laterDamages.some((item) =>
-      item.dateKey >= purchase.dateKey && purchaseLotKeys.has(`${item.productId}:${item.variantId ?? ''}`)) ||
-      laterCounts.some((item) =>
-        item.dateKey >= purchase.dateKey && purchaseLotKeys.has(`${item.productId}:${item.variantId ?? ''}`))
-    if (adjustedAfterPurchase) {
-      throw new Error('لا يمكن إلغاء فاتورة الشراء بعد تسجيل تلف أو جرد للصنف؛ يلزم تسوية الدفعات أولاً حتى لا يتغير رصيد المخزون خطأً')
+    const adjustmentTouchesPurchase = (item: { dateKey: string; productId: string; variantId?: string; lotAllocations?: Array<{ purchaseLineId: string; quantity: number }> }) => {
+      if (item.dateKey < purchase.dateKey || !purchase.lines.some((line) => line.productId === item.productId && line.variantId === item.variantId)) return false
+      if (!item.lotAllocations?.length) return true
+      return item.lotAllocations.some((allocation) => purchaseLineIds.has(allocation.purchaseLineId) && allocation.quantity > 0)
+    }
+    if (laterDamages.some(adjustmentTouchesPurchase) || laterCounts.some((item) => item.difference < 0 && adjustmentTouchesPurchase(item))) {
+      throw new Error('لا يمكن إلغاء فاتورة الشراء؛ توجد كمية من دفعتها استُهلكت في تلف أو نقص جرد موثق')
     }
     const debts = await db.debts.where('storeId').equals(storeId).filter((debt) => debt.partyType === 'supplier' && debt.referenceId === purchase.id).toArray()
     if (debtHasSettlement(purchase, debts)) throw new Error('لا يمكن إلغاء فاتورة لها تسديدات')
