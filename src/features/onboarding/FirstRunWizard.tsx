@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Boxes, House, Shirt, ShoppingBasket, Smartphone, Sparkles, Store as StoreIcon } from 'lucide-react'
 import { completeFirstRun } from '../../domain/setup'
+import { getSupabaseClient } from '../../supabaseClient'
 import type { Store } from '../../domain/types'
 import { clearFirstRunDraft, readFirstRunDraft, saveFirstRunDraft } from './onboardingDraft'
 
@@ -12,6 +13,7 @@ export function FirstRunWizard({ onComplete }: Props) {
   const [initialDraft] = useState(() => {
     try { return readFirstRunDraft(window.localStorage) } catch { return null }
   })
+  const [identity] = useState(() => ({ storeId: initialDraft?.storeId ?? crypto.randomUUID(), idempotencyKey: initialDraft?.idempotencyKey ?? crypto.randomUUID() }))
   const [storeName, setStoreName] = useState(initialDraft?.storeName ?? '')
   const [activity, setActivity] = useState<Store['activity']>(initialDraft?.activity ?? 'grocery')
   const [openingCash, setOpeningCash] = useState(initialDraft?.openingCash ?? '0')
@@ -22,7 +24,7 @@ export function FirstRunWizard({ onComplete }: Props) {
 
   function persistDraft(): boolean {
     try {
-      saveFirstRunDraft({ storeName, activity, openingCash }, window.localStorage)
+      saveFirstRunDraft({ ...identity, storeName, activity, openingCash }, window.localStorage)
       return true
     } catch {
       return false
@@ -61,17 +63,16 @@ export function FirstRunWizard({ onComplete }: Props) {
       return
     }
 
-    if (!navigator.onLine) {
-      const saved = persistDraft()
-      setNotice(saved
-        ? 'حُفظت بيانات الإعداد على هذا الجهاز. سيُنشأ المحل ويُربط بحساب المالك عند عودة الإنترنت.'
-        : 'لا يتوفر اتصال، وتعذر حفظ المسودة محلياً. لا تغلق الصفحة قبل عودة الاتصال.')
-      return
-    }
-
     setSaving(true)
     try {
+      const { data: sessionResult, error: sessionError } = await getSupabaseClient().auth.getSession()
+      if (sessionError) throw sessionError
+      const ownerUserId = sessionResult.session?.user.id
+      if (!ownerUserId) throw new Error('يلزم وجود جلسة دخول محفوظة لربط المحل بهذا الحساب لاحقاً.')
+      persistDraft()
       const store = await completeFirstRun({
+        storeId: identity.storeId,
+        ownerUserId,
         storeName: cleanName,
         activity,
         openingCash: openingCash.trim(),
@@ -79,9 +80,10 @@ export function FirstRunWizard({ onComplete }: Props) {
         customerDebts: [],
         supplierDebts: [],
         preventNegativeStock: true,
-        idempotencyKey: `first-run-${crypto.randomUUID()}`,
+        idempotencyKey: identity.idempotencyKey,
       })
       try { clearFirstRunDraft(window.localStorage) } catch { /* The completed setup remains valid. */ }
+      setNotice('حُفظ المحل على هذا الجهاز. حالته: بانتظار الربط السحابي عند توفر الاتصال.')
       onComplete(store)
     } catch (caught) {
       const draftSaved = persistDraft()
@@ -116,7 +118,7 @@ export function FirstRunWizard({ onComplete }: Props) {
           <p className="mx-auto mt-2 max-w-lg text-sm leading-7 text-slate-600">أدخل المعلومات الأساسية الآن، ويمكنك إكمال بقية تفاصيل المحل لاحقاً.</p>
           <div className="mx-auto mt-4 inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-600">
             <span className={`size-2 rounded-full ${isOnline ? 'bg-emerald-500' : 'bg-amber-500'}`} />
-            إعداد المحل · {isOnline ? 'متصل — جاهز للإنشاء والمزامنة' : 'غير متصل — تُحفظ المسودة محلياً'}
+            إعداد المحل · {isOnline ? 'سيُحفظ محلياً ثم ينتظر الربط' : 'غير متصل — الحفظ محلي فقط'}
           </div>
         </header>
 
@@ -195,7 +197,7 @@ export function FirstRunWizard({ onComplete }: Props) {
             className="min-h-[54px] w-full rounded-xl bg-[#e8590c] px-5 py-3 text-base font-black text-white shadow-[0_10px_24px_rgba(232,89,12,0.18)] transition hover:-translate-y-0.5 hover:bg-[#cf4e0b] hover:shadow-lg focus-visible:outline focus-visible:outline-4 focus-visible:outline-orange-200 disabled:cursor-not-allowed disabled:opacity-50"
             onClick={save}
           >
-            {saving ? 'جارٍ إنشاء المحل...' : isOnline ? 'إنشاء المحل والدخول' : 'حفظ المسودة على هذا الجهاز'}
+            {saving ? 'جارٍ حفظ المحل...' : 'حفظ المحل والدخول'}
           </button>
         </section>
       </div>
