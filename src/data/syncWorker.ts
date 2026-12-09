@@ -969,7 +969,10 @@ export interface StoreSyncSummary {
  */
 export async function processStoreSync(storeId: string): Promise<StoreSyncSummary> {
   const localStore = await db.stores.get(storeId)
-  if (localStore?.syncStatus === 'pending_link') {
+  if (!localStore) {
+    throw new Error('سجل المحل غير موجود على هذا الجهاز؛ أوقفنا المزامنة ولم نرسل أو نستقبل أي بيانات.')
+  }
+  if (localStore.syncStatus === 'pending_link') {
     // The local store has no approved cloud identity binding yet. Keep every
     // business event durable in Dexie/Outbox until the separately approved RPC exists.
     const remaining = await db.syncOutbox.where('storeId').equals(storeId).count()
@@ -1009,6 +1012,9 @@ export async function processStoreSync(storeId: string): Promise<StoreSyncSummar
     ])
     if (pendingOutbox > 0 || localCounts.some((count) => count > 0)) {
       throw new Error('هذا الجهاز يحتوي على عمليات أو بيانات محلية بلا مؤشر مزامنة؛ أوقفنا الرفع والسحب حتى نجهز دمجاً آمناً للبيانات القديمة.')
+    }
+    if (localStore.syncStatus !== 'linked') {
+      throw new Error('لا يوجد ارتباط سحابي مؤكد لهذا المحل؛ أوقفنا المزامنة حتى يتم التحقق من ربطه بالحساب.')
     }
   }
 
