@@ -122,7 +122,7 @@ button, a, input, select, textarea {
 }
 
 input, select, textarea {
-  min-height: 46px;
+  min-height: 48px;
   border-color: #D4DDE6;
 }
 input:focus, select:focus, textarea:focus {
@@ -131,20 +131,7 @@ input:focus, select:focus, textarea:focus {
 }
 
 /* Workspace frame */
-.workspace-shell { background: var(--canvas); color: var(--ink); }
-.workspace-header { border-color: var(--line); box-shadow: 0 3px 18px rgba(22, 50, 79, 0.045); }
-.workspace-sidebar { border-color: var(--line); box-shadow: -8px 0 28px rgba(22, 50, 79, 0.025); }
 .workspace-nav-link { position: relative; }
-.workspace-nav-link[aria-current="page"] {
-  background: var(--accent-100) !important;
-  color: var(--accent-700) !important;
-  box-shadow: inset -3px 0 0 var(--accent-700);
-}
-.mobile-bottom-nav { border-color: var(--line); box-shadow: 0 -8px 26px rgba(22, 50, 79, 0.07); }
-.mobile-nav-link[aria-current="page"] {
-  background: var(--accent-100) !important;
-  color: var(--accent-700) !important;
-}
 .mobile-menu-sheet { transform-origin: bottom center; animation: sheet-in 190ms cubic-bezier(.2,.8,.2,1) both; }
 @keyframes sheet-in {
   from { opacity: 0; transform: translateY(14px) scale(.985); }
@@ -743,7 +730,7 @@ input:focus, select:focus, textarea:focus {
   background: rgba(255,255,255,.96);
 }
 .workspace-nav-link {
-  min-height: 46px;
+  min-height: 48px;
   border: 1px solid transparent;
   letter-spacing: -.01em;
 }
