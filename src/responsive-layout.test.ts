@@ -6,8 +6,7 @@ const workspaceFiles = import.meta.glob("./ShopWorkspace.tsx", {
   import: "default",
 });
 const workspaceSource = workspaceFiles["./ShopWorkspace.tsx"] as string;
-const styleFiles = import.meta.glob("./index.css", { eager: true, query: "?raw", import: "default" });
-const styleSource = styleFiles["./index.css"] as string;
+import styleSource from "./index.css?raw";
 
 describe("active workspace responsive layout contracts", () => {
   it("keeps desktop sidebar hidden until the large breakpoint", () => {
