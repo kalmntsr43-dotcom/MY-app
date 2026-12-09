@@ -51,12 +51,42 @@
 --    that no other branch, generated client, deployed older client, or external
 --    integration inserts directly. Complete a repository-wide and deployed-
 --    client consumer inventory before applying the privilege change.
--- 10) Selected mitigation in this draft: revoke INSERT on public.stores from
---     authenticated. Keep the RLS policy in place (it does not grant SQL
---     privileges). SECURITY DEFINER RPCs owned by postgres continue inserting.
---     Do not apply unless the full consumer inventory confirms no supported
---     authenticated client requires direct INSERT. Rollback restores the
---     authenticated INSERT grant and the exact live legacy RPC definition.
+-- 10) Selected mitigation: revoke direct table INSERT from authenticated,
+--     but ONLY after proving no INSERT grant is inherited through PUBLIC or
+--     another role, and no column-level INSERT grants remain. The SQL preflight
+--     below fails closed if any such alternate grant exists. Keep the RLS
+--     stores_owner_insert policy: it is a row policy, not a SQL privilege.
+-- 11) Branch-source inventory performed for this draft (not a claim about
+--     deployed/old clients): inspected cloudStore.ts, workspaceStores.ts,
+--     syncWorker.ts, App.tsx, ShopWorkspace.tsx, FirstRunWizard.tsx,
+--     supabaseClient.ts, db.ts, repositories.ts, main.tsx, package.json and
+--     supabase/config.toml. In cloudStore.ts, stores access is SELECT at the
+--     membership/verification lookups, UPDATE for an existing owner store,
+--     and create_store_for_current_user RPC for first creation. No direct
+--     .from('stores').insert()/upsert() was found in those inspected files.
+--     A complete branch-wide scan of every source/test/script/SQL/edge-function
+--     file, generated client, external integration, and every deployed older
+--     client has NOT been proven by this bounded inspection. Before applying,
+--     run and archive a full git grep/code-search inventory on this exact
+--     commit, inspect every hit and deployed release/client version, and
+--     explicitly classify direct INSERT, upsert, RPC and UPDATE consumers.
+--     Do not treat "no hit in selected files" as proof of no consumer.
+-- 12) Migration history is currently NOT reconciled: the branch tree contains
+--     51 committed SQL migration files; the latest committed local
+--     migration is supabase/migrations/202612090014_phase6_employee_payroll_ledger.sql. Prior read-only live audit recorded
+--     59 applied migrations with latest version 20261209123050. These counts/
+--     versions differ and must be reconciled against the exact current linked
+--     ledger before any official migration file is generated. Do not change
+--     or repair the live ledger as part of this draft task.
+-- 13) supabase CLI is not a package.json dependency; a prior local environment
+--     check reported supabase: command not found. Before creating an official
+--     file, verify supabase --version and supabase migration new --help in
+--     the actual project workspace. If unavailable, stop and arrange CLI setup.
+--     Then reconcile supabase migration list --linked with committed local
+--     files and the recorded live ledger, resolve missing/divergent migrations
+--     without guessing, and only then run supabase migration new
+--     phase10_cloud_link_rpc. Do not apply, push, link, repair, or otherwise
+--     mutate the live Supabase database during this workflow.
 --
 -- This draft proposes replacing the legacy RPC body in-place while preserving
 -- its signature/return type; it does not change the owner trigger, RLS policies,
@@ -618,10 +648,104 @@ GRANT EXECUTE ON FUNCTION public.link_pending_store_for_current_user(
 -- Close the alternate store-creation path through direct Data API INSERT.
 -- The existing stores_owner_insert RLS policy is intentionally retained:
 -- a policy filters rows but does not itself grant table privileges.
--- Before applying, complete the consumer inventory documented in the header.
--- The SECURITY DEFINER legacy and new RPCs (owner postgres) remain able to
--- insert; authenticated clients must create stores through those RPCs only.
+--
+-- Fail closed if INSERT is also granted to PUBLIC or to any role whose
+-- privileges authenticated can currently inherit (including transitive
+-- memberships). Do not revoke a shared role's grant implicitly: resolve any
+-- such grant as a separately reviewed privilege change first.
+DO $stores_insert_preflight$
+DECLARE
+  v_alternate_table_grant boolean;
+  v_alternate_column_grant boolean;
+  v_direct_authenticated_grant boolean;
+BEGIN
+  SELECT EXISTS (
+    SELECT 1
+    FROM pg_catalog.pg_class AS c
+    CROSS JOIN LATERAL pg_catalog.aclexplode(
+      COALESCE(c.relacl, pg_catalog.acldefault('r', c.relowner))
+    ) AS acl
+    WHERE c.oid = 'public.stores'::regclass
+      AND acl.privilege_type = 'INSERT'
+      AND acl.grantee <> 'authenticated'::regrole
+      AND (
+        acl.grantee = 0
+        OR pg_catalog.pg_has_role('authenticated', acl.grantee, 'USAGE')
+      )
+  ) INTO v_alternate_table_grant;
+
+  SELECT EXISTS (
+    SELECT 1
+    FROM pg_catalog.pg_class AS c
+    JOIN pg_catalog.pg_attribute AS a
+      ON a.attrelid = c.oid
+     AND a.attnum > 0
+     AND NOT a.attisdropped
+    CROSS JOIN LATERAL pg_catalog.aclexplode(a.attacl) AS acl
+    WHERE c.oid = 'public.stores'::regclass
+      AND acl.privilege_type = 'INSERT'
+      AND (
+        acl.grantee = 0
+        OR acl.grantee = 'authenticated'::regrole
+        OR pg_catalog.pg_has_role('authenticated', acl.grantee, 'USAGE')
+      )
+  ) INTO v_alternate_column_grant;
+
+  SELECT EXISTS (
+    SELECT 1
+    FROM pg_catalog.pg_class AS c
+    CROSS JOIN LATERAL pg_catalog.aclexplode(
+      COALESCE(c.relacl, pg_catalog.acldefault('r', c.relowner))
+    ) AS acl
+    WHERE c.oid = 'public.stores'::regclass
+      AND acl.grantee = 'authenticated'::regrole
+      AND acl.privilege_type = 'INSERT'
+  ) INTO v_direct_authenticated_grant;
+
+  IF v_alternate_table_grant OR v_alternate_column_grant THEN
+    RAISE EXCEPTION
+      'stores_insert_alternate_grant_found: inspect PUBLIC, inherited roles, and column ACLs before proceeding';
+  END IF;
+
+  IF NOT v_direct_authenticated_grant THEN
+    RAISE EXCEPTION
+      'expected_direct_authenticated_insert_grant_not_found: refresh privilege baseline before proceeding';
+  END IF;
+END;
+$stores_insert_preflight$;
+
+-- This revokes only the known direct authenticated table grant. The preflight
+-- rejects PUBLIC/inherited grants and any column-level INSERT grant, rather
+-- than silently leaving an alternate insert route or revoking shared grants.
 REVOKE INSERT ON TABLE public.stores FROM authenticated;
+
+-- Verify effective table and per-column privileges are now absent. This checks
+-- inherited grants too; it is not merely a catalog ACL-text inspection.
+DO $stores_insert_postflight$
+DECLARE
+  v_column_name text;
+BEGIN
+  IF pg_catalog.has_table_privilege('authenticated', 'public.stores', 'INSERT') THEN
+    RAISE EXCEPTION 'authenticated_still_has_effective_stores_insert';
+  END IF;
+
+  FOR v_column_name IN
+    SELECT a.attname
+    FROM pg_catalog.pg_attribute AS a
+    WHERE a.attrelid = 'public.stores'::regclass
+      AND a.attnum > 0
+      AND NOT a.attisdropped
+  LOOP
+    IF pg_catalog.has_column_privilege(
+      'authenticated', 'public.stores', v_column_name, 'INSERT'
+    ) THEN
+      RAISE EXCEPTION
+        'authenticated_still_has_effective_stores_column_insert: %',
+        v_column_name;
+    END IF;
+  END LOOP;
+END;
+$stores_insert_postflight$;
 
 COMMIT;
 
@@ -639,11 +763,20 @@ NOTIFY pgrst, 'reload schema';
 -- D. Confirm onboarding_completed=true means first-run setup completed only;
 --    it must not be treated as proof that opening Outbox events have synced.
 -- E. Test with authenticated sessions:
---    0. Direct INSERT into public.stores as authenticated is denied by table
---       privilege, even when stores_owner_insert RLS policy would match.
---       Confirm both SECURITY DEFINER RPCs can still create via postgres owner.
---    0a. Repository-wide and deployed-client inventory confirms no supported
---        authenticated consumer relies on direct INSERT/upsert into stores.
+--    0. Inspect pg_class.relacl and pg_attribute.attacl using aclexplode;
+--       identify PUBLIC (grantee OID 0), authenticated, and every role for
+--       which pg_has_role('authenticated', role_oid, 'USAGE') is true.
+--       Include transitive memberships and grant options. The preflight must
+--       abort on any alternate table or column INSERT grant.
+--    0a. After REVOKE, has_table_privilege and has_column_privilege must both
+--        report no effective INSERT for authenticated. Test direct INSERT
+--        denial through the Data API as well as SQL role simulation.
+--    0b. Confirm both SECURITY DEFINER RPCs, owned by postgres, still insert.
+--    0c. Full exact-commit repository inventory and deployed-client/release
+--        inventory confirms no supported consumer depends on direct
+--        INSERT/upsert. Record every hit and classify SELECT/UPDATE/RPC use.
+--    0d. Confirm stores_owner_insert remains present; do not confuse RLS policy
+--        existence with table/column INSERT privileges.
 --    1. New account/no memberships -> created; same store UUID; YER; one owner.
 --    2. Exact same key + IDs + payload + protocol -> replayed, no new rows.
 --    3. Same key with changed store UUID, name, activity, boolean, or protocol
@@ -667,10 +800,20 @@ NOTIFY pgrst, 'reload schema';
 -- H. Verify PostgREST sees only the public wrapper, not private implementation.
 -- I. Verify in Dashboard -> Settings -> API -> Data API that private is not
 --    listed under Exposed schemas; verify only the public wrapper is exposed.
--- J. Reconcile local/remote migration history before generating the official
---    timestamped file with `supabase migration new phase10_cloud_link_rpc`.
--- K. Run Supabase security/performance advisors and database tests after a
---    separately approved application to a non-production test database.
+-- J. Do not generate an official file until local migration files, the
+--    linked CLI migration list, and the authoritative live ledger are fully
+--    reconciled. Current recorded mismatch: 51 committed SQL files
+--    locally (latest supabase/migrations/202612090014_phase6_employee_payroll_ledger.sql) versus prior read-only live audit
+--    of 59 applied migrations (latest 20261209123050). Resolve missing/divergent
+--    history explicitly; never fabricate timestamps or mark migrations applied
+--    merely to make the lists match.
+-- K. Verify CLI presence/version and command syntax in the project workspace:
+--    supabase --version, then supabase migration new --help.
+--    If CLI is absent, stop; do not invent a migration filename. After history
+--    reconciliation, generate only with
+--    supabase migration new phase10_cloud_link_rpc. Do not apply/push it.
+-- L. Run Supabase security/performance advisors and database tests only after
+--    a separately approved application to an isolated non-production database.
 --
 -- =============================================================================
 -- ROLLBACK PLAN — REVIEW ONLY; DO NOT RUN NOW
@@ -740,7 +883,53 @@ NOTIFY pgrst, 'reload schema';
 -- GRANT EXECUTE ON FUNCTION public.create_store_for_current_user(text, text, boolean)
 --   TO authenticated;
 --
--- Restore the table privilege that existed before this proposed mitigation.
+-- Restore the prior direct authenticated grant only if no new PUBLIC,
+-- inherited-role, or column-level INSERT grant has appeared since migration.
+-- This avoids accidentally masking privilege drift during rollback.
+-- DO $rollback_stores_insert_guard$
+-- DECLARE
+--   v_alternate_table_grant boolean;
+--   v_alternate_column_grant boolean;
+-- BEGIN
+--   SELECT EXISTS (
+--     SELECT 1
+--     FROM pg_catalog.pg_class AS c
+--     CROSS JOIN LATERAL pg_catalog.aclexplode(
+--       COALESCE(c.relacl, pg_catalog.acldefault('r', c.relowner))
+--     ) AS acl
+--     WHERE c.oid = 'public.stores'::regclass
+--       AND acl.privilege_type = 'INSERT'
+--       AND acl.grantee <> 'authenticated'::regrole
+--       AND (
+--         acl.grantee = 0
+--         OR pg_catalog.pg_has_role('authenticated', acl.grantee, 'USAGE')
+--       )
+--   ) INTO v_alternate_table_grant;
+--
+--   SELECT EXISTS (
+--     SELECT 1
+--     FROM pg_catalog.pg_class AS c
+--     JOIN pg_catalog.pg_attribute AS a
+--       ON a.attrelid = c.oid
+--      AND a.attnum > 0
+--      AND NOT a.attisdropped
+--     CROSS JOIN LATERAL pg_catalog.aclexplode(a.attacl) AS acl
+--     WHERE c.oid = 'public.stores'::regclass
+--       AND acl.privilege_type = 'INSERT'
+--       AND (
+--         acl.grantee = 0
+--         OR acl.grantee = 'authenticated'::regrole
+--         OR pg_catalog.pg_has_role('authenticated', acl.grantee, 'USAGE')
+--       )
+--   ) INTO v_alternate_column_grant;
+--
+--   IF v_alternate_table_grant OR v_alternate_column_grant THEN
+--     RAISE EXCEPTION
+--       'rollback_stores_insert_acl_drift: inspect ACLs before restoring direct grant';
+--   END IF;
+-- END;
+-- $rollback_stores_insert_guard$;
+--
 -- GRANT INSERT ON TABLE public.stores TO authenticated;
 -- COMMIT;
 --
