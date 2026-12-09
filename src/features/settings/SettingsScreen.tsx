@@ -223,7 +223,7 @@ export function SettingsScreen({ store, onStoreChange }: Props) {
 
       <section className="mt-5 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_10px_28px_rgba(16,36,58,0.04)] sm:p-6 dark:border-slate-700 dark:bg-[#0b2035]">
         <h2 id="settings-debts" className="scroll-mt-28 font-bold">رسائل تذكير الديون</h2>
-        <p className="mt-2 text-sm leading-6 text-slate-500">اكتب أسلوب الرسالة الذي يناسبك. سيستخدم النص نفسه عند تجهيز تذكير واتساب أو SMS، مع إدراج بيانات العميل والمحل والمبلغ تلقائياً.</p>
+        <p className="mt-2 text-sm leading-6 text-slate-500">اكتب أسلوب الرسالة الذي يناسبك. سيستخدم النص عند تجهيز تذكير واتساب أو SMS مع إدراج بيانات العميل والمحل والمبلغ. يُحفظ القالب على هذا الجهاز فقط ولا ينتقل تلقائياً إلى أجهزتك الأخرى.</p>
         <div className="mt-3 rounded-xl border border-slate-200/80 bg-slate-50/80 p-3 text-sm leading-7 text-slate-700">
           <p className="font-bold">قواعد ثابتة لا تحذفها من النص:</p>
           <ul className="mt-1 list-inside list-disc">
@@ -303,7 +303,8 @@ export function SettingsScreen({ store, onStoreChange }: Props) {
       </section>
 
       <section className="mt-5 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_10px_28px_rgba(16,36,58,0.04)] sm:p-6 dark:border-slate-700 dark:bg-[#0b2035]">
-        <h2 id="settings-storage" className="scroll-mt-28 font-bold">حماية تخزين البيانات</h2>
+        <h2 id="settings-storage" className="scroll-mt-28 font-bold">ثبات التخزين على الجهاز</h2>
+        <p className="mt-2 text-sm leading-6 text-slate-500">هذا الطلب يقلل احتمال أن يحذف المتصفح بيانات التطبيق تلقائياً عند ضغط مساحة التخزين، لكنه لا يغني عن النسخ الاحتياطي ولا يضمن بقاء البيانات. احتفظ بنسخة خارج الهاتف بانتظام.</p>
         <p className="mt-2 text-sm text-slate-500">
           الحالة: {persistentStorage ? 'التخزين الدائم مفعل' : 'التخزين غير مؤكد كدائم'}
         </p>
