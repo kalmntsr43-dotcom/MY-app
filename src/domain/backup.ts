@@ -105,6 +105,14 @@ export function validateBackup(value: unknown): { valid: boolean; message: strin
     return Boolean(target && target.storeId === storeId)
   }
   const invalidReference = (message: string) => ({ valid: false, message })
+  const isValidDateOnly = (value: unknown): value is string => {
+    if (typeof value !== 'string' || !/^\\d{4}-\\d{2}-\\d{2}$/.test(value)) return false
+    const [year, month, day] = value.split('-').map(Number)
+    const parsed = new Date(Date.UTC(year, month - 1, day))
+    return parsed.getUTCFullYear() === year &&
+      parsed.getUTCMonth() === month - 1 &&
+      parsed.getUTCDate() === day
+  }
 
   for (const variant of rows.productVariants) {
     if (!sameStoreReference('products', variant.productId, variant.storeId)) {
@@ -126,8 +134,11 @@ export function validateBackup(value: unknown): { valid: boolean; message: strin
     }
     if (!Array.isArray(purchase.lines) || purchase.lines.some((line) =>
       !line || typeof line !== 'object' || !sameStoreReference('products', (line as Record<string, unknown>).productId, purchase.storeId) ||
-      ((line as Record<string, unknown>).variantId !== undefined && !sameStoreReference('productVariants', (line as Record<string, unknown>).variantId, purchase.storeId))
-    )) return invalidReference('تحتوي النسخة على فاتورة شراء مرتبطة بصنف غير موجود أو تابع لمحل آخر')
+      ((line as Record<string, unknown>).variantId !== undefined && !sameStoreReference('productVariants', (line as Record<string, unknown>).variantId, purchase.storeId)) ||
+      ((line as Record<string, unknown>).expiryDate !== undefined &&
+        (line as Record<string, unknown>).expiryDate !== null &&
+        !isValidDateOnly((line as Record<string, unknown>).expiryDate))
+    )) return invalidReference('تحتوي النسخة على فاتورة شراء مرتبطة بصنف غير موجود أو تاريخ صلاحية غير صحيح')
   }
   // Validate dated purchase-lot references before an imported backup can replace local data.
   // Legacy records without lotAllocations remain valid; when allocations exist, every
