@@ -216,7 +216,11 @@ function normalizeRecord(
   if (change.entityType === 'suspendedCart' && Array.isArray(raw.lines)) {
     result.lines = raw.lines.map((line) => {
       const item = row(line, 'سطر السلة')
-      return { ...item, productId: localReference(mappings, 'product', item.productId) }
+      return {
+        ...item,
+        productId: localReference(mappings, 'product', item.productId),
+        ...(item.variantId ? { variantId: localReference(mappings, 'productVariant', item.variantId) } : {}),
+      }
     })
   }
   return result
