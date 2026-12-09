@@ -244,6 +244,48 @@ describe('ordered sync worker', () => {
     expect(await db.syncOutbox.where('storeId').equals(STORE_ID).count()).toBe(1)
   })
 
+  it('يبقي pending_link حاجزاً حتى عند وجود مؤشر مزامنة سابق', async () => {
+    await db.stores.put({
+      id: STORE_ID,
+      storeId: STORE_ID,
+      name: 'محل محلي لم يربط بعد',
+      activity: 'grocery',
+      role: 'owner',
+      ownerUserId: 'local-user-id',
+      syncStatus: 'pending_link',
+      preventNegativeStock: true,
+      onboardingCompleted: true,
+      createdAt: '2026-12-09T10:00:00.000Z',
+      updatedAt: '2026-12-09T10:00:00.000Z',
+    })
+    await db.syncCursors.put({
+      storeId: STORE_ID,
+      revision: 12,
+      updatedAt: '2026-12-09T10:05:00.000Z',
+    })
+    await enqueueSyncEvent({
+      storeId: STORE_ID,
+      eventType: 'customer.created',
+      idempotencyKey: 'pending-link-with-cursor-event',
+      payload: { schemaVersion: 1, customer: { id: 'pending-cursor-customer' } },
+    })
+    const rpc = vi.fn()
+    vi.mocked(getSupabaseClient).mockReturnValue({ rpc } as never)
+
+    const result = await processStoreSync(STORE_ID)
+
+    expect(result).toMatchObject({
+      push: { claimed: 0, synced: 0, failed: 0, remaining: 1 },
+      pulledTransactions: 0,
+      pulledChanges: 0,
+      revision: null,
+      bootstrapped: false,
+    })
+    expect(rpc).not.toHaveBeenCalled()
+    expect(await db.syncOutbox.toArray()).toMatchObject([{ status: 'pending', attempts: 0 }])
+    expect(await db.syncCursors.get(STORE_ID)).toMatchObject({ revision: 12 })
+  })
+
   it('blocks Outbox processing when the local store record is missing', async () => {
     await enqueueSyncEvent({
       storeId: STORE_ID,
