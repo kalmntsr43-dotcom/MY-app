@@ -711,17 +711,17 @@ input:focus, select:focus, textarea:focus {
 .mobile-bottom-nav .mobile-nav-link,
 .mobile-bottom-nav button { font-size: 11px !important; }
 .mobile-bottom-nav a[href="/pos"] {
-  background: #0B6B65 !important;
+  background: #E8590C !important;
   color: #FFFFFF !important;
-  box-shadow: 0 6px 16px rgba(11,107,101,.20);
+  box-shadow: 0 6px 16px rgba(232,89,12,.22);
 }
 .mobile-bottom-nav a[href="/pos"]:hover {
-  background: #075B56 !important;
+  background: #D94F08 !important;
   color: #FFFFFF !important;
 }
 .dark .mobile-bottom-nav a[href="/pos"],
 .dark .mobile-bottom-nav a[href="/pos"][aria-current="page"] {
-  background: #0B6B65 !important;
+  background: #E8590C !important;
   color: #FFFFFF !important;
   box-shadow: 0 6px 16px rgba(0,0,0,.22);
 }
@@ -1419,4 +1419,52 @@ input:focus, select:focus, textarea:focus {
 }
 @media (prefers-reduced-motion: reduce) {
   .settings-feedback { scroll-behavior: auto; }
+}
+
+
+/* Dark-mode contrast corrections for the dashboard and contextual workflows. */
+.dark .dashboard-attention-count {
+  background: #3A2A20;
+  color: #FDBA74;
+}
+.dark .dashboard-alert-danger {
+  border-color: #704044;
+  background: #321F27;
+  color: #FCA5A5;
+}
+.dark .dashboard-alert-warning {
+  border-color: #705A32;
+  background: #332B1D;
+  color: #FCD34D;
+}
+.dark .dashboard-alert-neutral {
+  border-color: #38516B;
+  background: #172B41;
+  color: #D2DCE7;
+}
+.dark .dashboard-data-quality {
+  border-color: #705A32;
+  background: #332B1D;
+  color: #FCD34D;
+}
+.dark .dashboard-data-quality a {
+  border-color: #705A32;
+  background: #172B41;
+  color: #FDE68A;
+}
+.dark .operations-trail {
+  border-color: #294C50;
+  background: linear-gradient(100deg, #142438 0%, #142E36 100%);
+}
+.dark .operations-trail-label { color: #A7B4C4; }
+.dark .operations-trail-link {
+  border-color: #385B5C;
+  background: #172B41;
+  color: #B8E2D9;
+}
+.dark .operations-trail-link span { color: #69C6B7; }
+.dark .operations-trail-link:hover {
+  border-color: #4D8D83;
+  background: #1A3942;
+  color: #D6F4EC;
 }
