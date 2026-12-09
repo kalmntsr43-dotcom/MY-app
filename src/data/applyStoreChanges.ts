@@ -236,6 +236,16 @@ function normalizeLine(
     lineId: localId,
     productId: localReference(mappings, 'product', raw.productId),
     variantId: raw.variantId ? localReference(mappings, 'productVariant', raw.variantId) : undefined,
+    lotAllocations: change.entityType === 'saleLine' && Array.isArray(raw.lotAllocations)
+      ? raw.lotAllocations.map((item) => {
+        const allocation = row(item, 'توزيع دفعة البيع')
+        return {
+          purchaseId: localReference(mappings, 'purchase', allocation.purchaseId),
+          purchaseLineId: localReference(mappings, 'purchaseLine', allocation.purchaseLineId),
+          quantity: Number(allocation.quantity),
+        }
+      })
+      : undefined,
     createdAt: typeof raw.createdAt === 'string' ? raw.createdAt : change.rowData.created_at,
   }
 }
@@ -415,6 +425,8 @@ export async function applyStoreChangeTransaction(
             enteredUnit: String(line.enteredUnit) as never,
             conversionFactorSnapshot: line.conversionFactorSnapshot == null ? undefined : Number(line.conversionFactorSnapshot),
             lineTotal: Number(line.lineTotal),
+            variantId: line.variantId ? String(line.variantId) : undefined,
+            variantLabelSnapshot: typeof line.variantLabelSnapshot === 'string' ? line.variantLabelSnapshot : undefined,
           }
           byId.set(lineId, parentType === 'sale'
             ? {
@@ -422,10 +434,13 @@ export async function applyStoreChangeTransaction(
                 unitPrice: Number(line.unitPrice),
                 cost: Number(line.cost ?? 0),
                 costKnown: line.costKnown === true,
+                categorySnapshot: typeof line.categorySnapshot === 'string' ? line.categorySnapshot : undefined,
+                lotAllocations: Array.isArray(line.lotAllocations) ? line.lotAllocations : undefined,
               }
             : {
                 ...common,
                 unitCost: Number(line.unitCost),
+                expiryDate: typeof line.expiryDate === 'string' ? line.expiryDate : undefined,
               })
         } else byId.delete(lineId)
       }
@@ -461,6 +476,14 @@ export async function applyStoreChangeTransaction(
                 quantity: Number(line.quantity),
                 amount: Number(line.amount),
                 cost: Number(line.cost ?? 0),
+                lotAllocations: Array.isArray(line.lotAllocations) ? line.lotAllocations.map((item) => {
+                  const allocation = row(item, 'توزيع دفعة المرتجع')
+                  return {
+                    purchaseId: localReference(mappings, 'purchase', allocation.purchaseId),
+                    purchaseLineId: localReference(mappings, 'purchaseLine', allocation.purchaseLineId),
+                    quantity: Number(allocation.quantity),
+                  }
+                }) : undefined,
               }
             : {
                 purchaseLineId: localReference(mappings, 'purchaseLine', line.purchaseLineId),
