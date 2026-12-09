@@ -16,7 +16,7 @@ const sections = [
   { href: '#settings-expiry', title: 'تنبيهات المخزون', description: 'مهلة تنبيه انتهاء الصلاحية', number: '02' },
   { href: '#settings-debts', title: 'رسائل الديون', description: 'نص التذكير ومعاينته قبل الاستخدام', number: '03' },
   { href: '#settings-backup', title: 'النسخ الاحتياطي', description: 'تصدير البيانات واستيرادها بحذر', number: '04' },
-  { href: '#settings-storage', title: 'حماية البيانات', description: 'حالة التخزين الدائم على الجهاز', number: '05' },
+  { href: '#settings-storage', title: 'ثبات التخزين', description: 'تقليل احتمال حذف المتصفح للبيانات', number: '05' },
 ]
 
 export function SettingsOverview({ storeName, role }: Props) {
@@ -32,10 +32,10 @@ export function SettingsOverview({ storeName, role }: Props) {
 
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
         {sections.map((section) => (
-          <a key={section.href} href={section.href} className="group min-h-[94px] rounded-xl border border-slate-200 bg-white p-3 transition-colors duration-150 hover:border-[#9bc9c1] hover:bg-[#f7fbfa] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-teal-500/15 dark:border-slate-700 dark:bg-[#0b2035] dark:hover:border-teal-800">
+          <a key={section.href} href={section.href} className="group min-h-[76px] rounded-xl sm:min-h-[94px] border border-slate-200 bg-white p-3 transition-colors duration-150 hover:border-[#9bc9c1] hover:bg-[#f7fbfa] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-teal-500/15 dark:border-slate-700 dark:bg-[#0b2035] dark:hover:border-teal-800">
             <span className="text-[10px] font-black tabular-nums text-[#0B6B65]">{section.number}</span>
             <span className="mt-1 block text-sm font-extrabold text-[#16324F] dark:text-slate-100">{section.title}</span>
-            <span className="mt-1 block text-[11px] leading-5 text-slate-500 dark:text-slate-400">{section.description}</span>
+            <span className="mt-1 hidden text-[11px] leading-5 text-slate-500 sm:block dark:text-slate-400">{section.description}</span>
           </a>
         ))}
       </div>
