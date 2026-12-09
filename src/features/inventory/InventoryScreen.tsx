@@ -108,7 +108,7 @@ export function InventoryScreen({ store }: Props) {
         })
         : [])
         .sort((a, b) => a.days - b.days)
-      const trackedProductIds = new Set(nextExpiryLots.map((lot) => lot.product.id))
+      const trackedProductIds = new Set(purchases.filter((purchase) => purchase.status === 'confirmed').flatMap((purchase) => purchase.lines.filter((line) => line.lineId && line.expiryDate).map((line) => line.productId)))
       for (const product of items) {
         if (trackedProductIds.has(product.id) || product.quantity <= 0) continue
         const legacyDays = expiryDaysRemaining(product.attributes?.expiryDate)
