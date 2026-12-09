@@ -149,11 +149,11 @@ export function HomeDashboard({ store }: Props) {
 
   const cards = [
     { to: '/reports', label: 'مبيعات اليوم', value: formatMoney(data.sales), hint: 'صافي المبيعات بعد المرتجعات', icon: ShoppingCart, accent: 'border-r-[#e8590c]' },
-    { to: '/reports', label: 'الربح التقديري اليوم', value: formatMoney(data.profit), hint: data.unknownCostLineCount > 0 ? 'توجد مبيعات بتكلفة غير مكتملة' : 'حسب التكاليف المسجلة والمرتجعات', icon: TrendingUp, accent: 'border-r-emerald-600' },
+    { to: '/reports', label: 'الربح التقديري اليوم', value: formatMoney(data.profit), hint: 'تقدير مبني على التكاليف المعروفة والمرتجعات', icon: TrendingUp, accent: 'border-r-emerald-600' },
     { to: '/cash', label: 'رصيد الصندوق الحالي', value: formatMoney(data.cash), hint: 'الرصيد المسجل في الصندوق', icon: Wallet, accent: 'border-r-[#0f2a47]' },
     { to: '/debts', label: 'ديون العملاء المفتوحة', value: formatMoney(data.customerDebt), hint: 'إجمالي الأرصدة غير المسددة', icon: HandCoins, accent: 'border-r-amber-500' },
     { to: '/debts', label: 'ديون الموردين المفتوحة', value: formatMoney(data.supplierDebt), hint: 'إجمالي الأرصدة غير المسددة', icon: CircleDollarSign, accent: 'border-r-slate-400' },
-    { to: '/inventory', label: 'أصناف تحتاج متابعة', value: String(data.lowStock), hint: `من أصل ${data.productCount} صنف نشط`, icon: Package, accent: data.lowStock > 0 ? 'border-r-amber-500' : 'border-r-emerald-600' },
+    { to: '/products', label: 'الأصناف النشطة', value: String(data.productCount), hint: 'إجمالي الأصناف غير المؤرشفة', icon: Package, accent: 'border-r-slate-400' },
   ]
 
   return (
