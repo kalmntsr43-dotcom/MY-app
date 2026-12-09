@@ -40,6 +40,7 @@ export function AuthScreen() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
+  const [recoveryFlow, setRecoveryFlow] = useState(false)
 
   async function sendVerificationCode() {
     setError('')
@@ -61,6 +62,33 @@ export function AuthScreen() {
       setNotice('أرسلنا رمز التأكيد برسالة نصية إلى رقمك. أدخل الرمز للمتابعة.')
     } catch (caught) {
       setError(friendlyAuthError(caught instanceof Error ? caught.message : 'sms send failed'))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function sendPasswordRecoveryCode() {
+    setError('')
+    setNotice('')
+    const normalizedPhone = normalizePhone(phone)
+    if (!/^\\+[1-9]\\d{7,14}$/.test(normalizedPhone)) {
+      setError('أدخل رقم الهاتف بالصيغة الدولية أولاً، مثال: +9677XXXXXXXX.')
+      return
+    }
+    setBusy(true)
+    try {
+      const { error: otpError } = await getSupabaseClient().auth.signInWithOtp({
+        phone: normalizedPhone,
+        options: { shouldCreateUser: false },
+      })
+      if (otpError) throw otpError
+      sessionStorage.setItem('phone-password-recovery', '1')
+      setPhone(normalizedPhone)
+      setRecoveryFlow(true)
+      setStep('verify')
+      setNotice('أرسلنا رمز استعادة كلمة المرور إلى هاتفك. أدخل الرمز للمتابعة.')
+    } catch (caught) {
+      setError(friendlyAuthError(caught instanceof Error ? caught.message : 'sms recovery failed'))
     } finally {
       setBusy(false)
     }
@@ -122,6 +150,8 @@ export function AuthScreen() {
   }
 
   function changeMode(nextMode: Mode) {
+    sessionStorage.removeItem('phone-password-recovery')
+    setRecoveryFlow(false)
     setMode(nextMode)
     setStep('credentials')
     setCode('')
@@ -166,8 +196,8 @@ export function AuthScreen() {
                 <button type="submit" disabled={busy || code.trim().length < 4} className="auth-primary-button">
                   {busy ? 'جارٍ التحقق...' : 'تأكيد الرمز والمتابعة'} {!busy && <ArrowLeft size={18} />}
                 </button>
-                <button type="button" disabled={busy} onClick={() => { setStep('credentials'); setCode(''); setError(''); setNotice(''); }} className="auth-text-link">تغيير رقم الهاتف</button>
-                <button type="button" disabled={busy} onClick={() => void sendVerificationCode()} className="auth-text-link mr-4">إعادة إرسال الرمز</button>
+                <button type="button" disabled={busy} onClick={() => { sessionStorage.removeItem('phone-password-recovery'); setRecoveryFlow(false); setStep('credentials'); setCode(''); setError(''); setNotice(''); }} className="auth-text-link">تغيير رقم الهاتف</button>
+                <button type="button" disabled={busy} onClick={() => void (recoveryFlow ? sendPasswordRecoveryCode() : sendVerificationCode())} className="auth-text-link mr-4">إعادة إرسال الرمز</button>
               </form>
             ) : (
               <form onSubmit={mode === 'signup' ? (event) => { event.preventDefault(); void sendVerificationCode() } : signIn}>
@@ -200,6 +230,11 @@ export function AuthScreen() {
                   {busy ? (mode === 'signup' ? 'جارٍ إرسال رمز التأكيد...' : 'جارٍ تسجيل الدخول...') : mode === 'signin' ? 'دخول إلى حسابي' : 'إرسال رمز التأكيد إلى هاتفي'}
                   {!busy && <ArrowLeft size={18} />}
                 </button>
+                {mode === 'signin' && (
+                  <button type="button" disabled={busy} onClick={() => void sendPasswordRecoveryCode()} className="auth-text-link mt-3 w-full text-center">
+                    نسيت كلمة المرور؟ استعدها برمز SMS
+                  </button>
+                )}
               </form>
             )}
 
