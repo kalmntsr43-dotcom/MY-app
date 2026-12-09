@@ -369,6 +369,7 @@ export function QuickSaleScreen({ store }: Props) {
   }
 
   return (
+    <>
     {variantPickerProduct && (
       <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4" role="dialog" aria-modal="true" aria-label="اختيار مقاس أو لون المنتج">
         <section className="w-full max-w-lg rounded-2xl bg-white p-5 shadow-2xl dark:bg-[#0b2035]">
@@ -564,5 +565,6 @@ export function QuickSaleScreen({ store }: Props) {
         </aside>
       </div>
     </main>
+    </>
   )
 }
