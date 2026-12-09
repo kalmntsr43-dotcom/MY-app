@@ -148,6 +148,8 @@ export interface PurchaseLine {
   conversionFactorSnapshot?: number
   unitCost: number
   lineTotal: number
+  /** Expiration date recorded for this received lot, when applicable. */
+  expiryDate?: string
 }
 
 export interface Purchase extends BaseRecord {
