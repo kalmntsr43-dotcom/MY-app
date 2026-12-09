@@ -1060,7 +1060,12 @@ export async function processStoreSync(storeId: string): Promise<StoreSyncSummar
             createdAt,
           },
         })
-        await db.syncCursors.add({ storeId, revision: checkpoint.baseRevision, updatedAt: createdAt })
+        const existingCursor = await db.syncCursors.get(storeId)
+        if (!existingCursor) {
+          await db.syncCursors.add({ storeId, revision: checkpoint.baseRevision, updatedAt: createdAt })
+        } else if (existingCursor.revision < checkpoint.baseRevision) {
+          throw new Error('مؤشر مزامنة متزامن أقدم من اللقطة؛ أوقفنا حفظ نقطة الربط.')
+        }
       })
       initialCursor = await db.syncCursors.get(storeId)
     }
