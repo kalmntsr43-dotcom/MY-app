@@ -46,7 +46,7 @@ begin
     end if;
   end if;
 
-  return case when tg_op = 'DELETE' then old else new end;
+  return new;
 end;
 $$;
 
