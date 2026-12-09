@@ -281,7 +281,7 @@ export function ReportsScreen({ store }: Props) {
                     <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
                       <div className="rounded-xl bg-slate-50 p-3 dark:bg-white/5"><p className="text-[11px] text-slate-500">كمية الشراء</p><p className="mt-1 font-bold tabular-nums">{item.quantity}</p></div>
                       <div className="rounded-xl bg-slate-50 p-3 dark:bg-white/5"><p className="text-[11px] text-slate-500">المرتجع</p><p className="mt-1 font-bold tabular-nums">{item.returnedQuantity}</p></div>
-                      <div className="rounded-xl bg-slate-50 p-3 dark:bg-white/5"><p className="text-[11px] text-slate-500">متوسط تكلفة الوحدة</p><p className="mt-1 font-bold tabular-nums">{formatMoney(item.averageUnitCost)}</p></div>
+                      <div className="rounded-xl bg-slate-50 p-3 dark:bg-white/5"><p className="text-[11px] text-slate-500">متوسط تكلفة الوحدة · {item.costUnitLabel}</p><p className="mt-1 font-bold tabular-nums">{formatMoney(item.averageUnitCost)}</p></div>
                       <div className="rounded-xl bg-slate-50 p-3 dark:bg-white/5"><p className="text-[11px] text-slate-500">عدد الموردين</p><p className="mt-1 font-bold tabular-nums">{item.supplierComparison.length}</p></div>
                     </div>
                     {item.supplierComparison.length > 0 && (
@@ -291,7 +291,7 @@ export function ReportsScreen({ store }: Props) {
                           {item.supplierComparison.map((supplier, index) => (
                             <div key={supplier.supplierId} className="flex flex-wrap items-center justify-between gap-2 text-sm">
                               <span className="font-medium text-slate-700 dark:text-slate-200">{supplier.name}{index === 0 && <span className="mr-2 rounded-full bg-emerald-100 px-2 py-1 text-[10px] font-bold text-emerald-800 dark:bg-emerald-400/10 dark:text-emerald-200">الأقل تكلفة</span>}</span>
-                              <span className="tabular-nums text-slate-600 dark:text-slate-300">{formatMoney(supplier.averageUnitCost)} للوحدة · {supplier.invoiceCount} فاتورة</span>
+                              <span className="tabular-nums text-slate-600 dark:text-slate-300">{formatMoney(supplier.averageUnitCost)} {item.costUnitLabel} · {supplier.invoiceCount} فاتورة</span>
                             </div>
                           ))}
                         </div>
@@ -321,7 +321,7 @@ export function ReportsScreen({ store }: Props) {
                       <td className="px-4 py-3.5 tabular-nums">{item.dateKey}</td>
                       <td className="px-4 py-3.5 font-semibold text-slate-800 dark:text-slate-100">{item.productName}<span className="block text-xs font-normal text-slate-500">{item.variantLabel}</span></td>
                       <td className="px-4 py-3.5">{item.supplierName}</td>
-                      <td className="px-4 py-3.5 tabular-nums">{item.quantity}</td>
+                      <td className="px-4 py-3.5 tabular-nums">{item.enteredQuantity} {item.enteredUnit}</td>
                       <td className="px-4 py-3.5 tabular-nums">{formatMoney(item.unitCost)}</td>
                       <td className="px-4 py-3.5 font-bold tabular-nums">{formatMoney(item.lineTotal)}</td>
                     </tr>
