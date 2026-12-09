@@ -248,8 +248,10 @@ export function QuickSaleScreen({ store }: Props) {
       // Reuse the same key when an identical checkout is retried after an uncertain response.
       // A changed cart/payment payload receives a fresh key.
       const signature = JSON.stringify({ storeId: store.id, customerId: customerId || undefined, lines: saleLines, discount: discountValue, cashPaid: cash, creditPaid: credit })
-      if (checkoutAttempt.current?.signature !== signature) {
-        checkoutAttempt.current = { signature, key: crypto.randomUUID() }
+      let attempt = checkoutAttempt.current
+      if (!attempt || attempt.signature !== signature) {
+        attempt = { signature, key: crypto.randomUUID() }
+        checkoutAttempt.current = attempt
       }
       const sale = await createSale({
         storeId: store.id,
@@ -258,7 +260,7 @@ export function QuickSaleScreen({ store }: Props) {
         discount: discountValue,
         cashPaid: cash,
         creditPaid: credit,
-        idempotencyKey: checkoutAttempt.current.key,
+        idempotencyKey: attempt.key,
       })
       checkoutAttempt.current = null
       setSuccess(sale)
