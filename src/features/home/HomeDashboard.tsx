@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
 import { NavLink } from 'react-router-dom'
 import {
-  AlertTriangle, ArrowLeft, BarChart3, Boxes, CalendarDays, CheckCircle2, CircleDollarSign,
-  HandCoins, Package, Plus, RefreshCw, ShoppingCart, TrendingUp, Wallet,
+  AlertTriangle, ArrowLeft, Boxes, CalendarDays, CheckCircle2, CircleDollarSign,
+  HandCoins, Package, RefreshCw, ShoppingCart, TrendingUp, Wallet,
 } from 'lucide-react'
 import { db } from '../../data/db'
 import { buildStoreReport } from '../../domain/reports'
@@ -37,13 +37,6 @@ function daysUntilExpiry(value?: string): number | null {
   const todayUtc = Date.UTC(today.getFullYear(), today.getMonth(), today.getDate())
   return Math.ceil((expiry.getTime() - todayUtc) / 86_400_000)
 }
-
-const shortcuts = [
-  { to: '/purchases', title: 'تسجيل مشتريات', detail: 'أضف فاتورة توريد جديدة', icon: Plus },
-  { to: '/inventory', title: 'مراجعة المخزون', detail: 'تابع الكميات والنواقص والجرد', icon: Boxes },
-  { to: '/debts', title: 'متابعة الديون', detail: 'تحصيل العملاء وسداد الموردين', icon: HandCoins },
-  { to: '/reports', title: 'تقارير المحل', detail: 'راجع نتائج العمل والحركة المالية', icon: BarChart3 },
-]
 
 export function HomeDashboard({ store }: Props) {
   const [data, setData] = useState<DashboardData>(emptyData)
@@ -179,6 +172,9 @@ export function HomeDashboard({ store }: Props) {
           <div className="flex shrink-0 flex-col gap-2 sm:min-w-[190px]">
             <NavLink to="/pos" className="dashboard-primary-action inline-flex min-h-14 items-center justify-center gap-3 rounded-2xl bg-[#0B6B65] px-6 text-base font-extrabold text-white shadow-lg shadow-black/10 transition hover:bg-[#075B56] focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-white">
               <ShoppingCart size={21} /> ابدأ البيع الآن <ArrowLeft size={18} />
+            </NavLink>
+            <NavLink to="/purchases" className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-white/25 bg-white/10 px-4 text-sm font-bold text-white transition hover:bg-white/15 focus-visible:outline focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-white">
+              <Package size={17} /> تسجيل مشتريات
             </NavLink>
             <button type="button" onClick={() => setReloadKey((value) => value + 1)} disabled={loading} aria-label="تحديث بيانات لوحة المتابعة" className="dashboard-refresh inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-white/20 bg-white/10 px-4 text-sm font-bold text-white transition hover:bg-white/15 disabled:cursor-wait disabled:opacity-60">
               <RefreshCw size={16} className={loading ? 'animate-spin' : ''} /> {loading ? 'جارٍ تحديث البيانات' : 'تحديث الملخص'}
@@ -339,25 +335,6 @@ export function HomeDashboard({ store }: Props) {
           <NavLink to="/products" className="mr-auto inline-flex min-h-9 shrink-0 items-center rounded-lg border px-3 text-xs font-bold">مراجعة الأصناف</NavLink>
         </section>
       )}
-
-      <section className="mt-6" aria-labelledby="work-shortcuts-title">
-        <div className="mb-3">
-          <h2 id="work-shortcuts-title" className="text-lg font-black text-[#0f2238]">ماذا تريد أن تنجز؟</h2>
-          <p className="mt-1 text-xs text-slate-500">اختصارات مباشرة للمهام المتكررة</p>
-        </div>
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          {shortcuts.map((item) => {
-            const Icon = item.icon
-            return (
-              <NavLink key={item.to} to={item.to} className="group flex min-h-24 items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-[0_2px_10px_rgba(15,34,56,0.03)] transition hover:-translate-y-0.5 hover:border-[#0f2a47]/30 hover:shadow-md">
-                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#f3f6f9] text-[#0f2a47] transition group-hover:bg-[#0f2a47] group-hover:text-white"><Icon size={20} /></span>
-                <span className="min-w-0"><strong className="block text-sm text-slate-900">{item.title}</strong><span className="mt-1 block text-xs leading-5 text-slate-500">{item.detail}</span></span>
-                <ArrowLeft className="mr-auto shrink-0 text-slate-300 transition group-hover:text-[#0f2a47]" size={17} />
-              </NavLink>
-            )
-          })}
-        </div>
-      </section>
 
       {!loading && !error && data.topProduct && (
         <section className="mt-5 flex items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4">
