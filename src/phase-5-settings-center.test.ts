@@ -46,9 +46,11 @@ describe('phase 5 — settings center and access boundaries', () => {
     expect(backup).toContain('await table.bulkPut(payload.tables[name])')
   })
 
-  it('does not add staff tables or employee fields to the local database schema', () => {
-    expect(database).not.toContain('employees:')
-    expect(database).not.toContain('staff:')
+  it('keeps employee payroll records in separate store-scoped local tables', () => {
+    expect(database).toContain("employees: 'id, storeId")
+    expect(database).toContain('employeePayTerms:')
+    expect(database).toContain('employeeWorkEntries:')
+    expect(database).toContain('employeeLedgerEntries:')
     expect(database).not.toContain('employeeAccounts:')
   })
   it('clears any prior preview and acknowledgement when the user opens the file picker again', () => {
