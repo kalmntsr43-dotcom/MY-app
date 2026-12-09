@@ -42,6 +42,8 @@ export interface Product extends BaseRecord {
   color?: string
   serialNumber?: string
   warranty?: string
+  /** Category-specific structured properties, stored without creating per-category tables. */
+  attributes?: Record<string, string>
 }
 
 /**
