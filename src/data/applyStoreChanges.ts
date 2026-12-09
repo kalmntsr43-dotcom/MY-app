@@ -172,6 +172,15 @@ function normalizeRecord(
   }
   if (change.entityType === 'damage' || change.entityType === 'stockCount') {
     result.productId = localReference(mappings, 'product', raw.productId)
+    result.variantId = raw.variantId ? localReference(mappings, 'productVariant', raw.variantId) : undefined
+    result.lotAllocations = Array.isArray(raw.lotAllocations) ? raw.lotAllocations.map((item) => {
+      const allocation = row(item, 'تخصيص دفعة التلف أو الجرد')
+      return {
+        purchaseId: localReference(mappings, 'purchase', allocation.purchaseId),
+        purchaseLineId: localReference(mappings, 'purchaseLine', allocation.purchaseLineId),
+        quantity: Number(allocation.quantity),
+      }
+    }) : undefined
   }
   if (change.entityType === 'saleReturn') {
     result.saleId = localReference(mappings, 'sale', raw.saleId)
