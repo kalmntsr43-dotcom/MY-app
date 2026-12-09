@@ -64,6 +64,11 @@ begin
 end;
 $$;
 
+grant insert on table public.day_closes to authenticated;
+create policy day_closes_member_insert on public.day_closes
+  for insert to authenticated
+  with check (public.is_store_member(store_id));
+
 revoke all on function public.apply_day_close_sync_event(uuid, uuid, date, bigint, bigint, bigint, text, text) from public, anon;
 grant execute on function public.apply_day_close_sync_event(uuid, uuid, date, bigint, bigint, bigint, text, text) to authenticated;
 
