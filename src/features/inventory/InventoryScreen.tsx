@@ -10,7 +10,7 @@ interface Props { store: Store }
 
 
 function expiryDaysRemaining(value?: string): number | null {
-  if (!value || !/^\\d{4}-\\d{2}-\\d{2}$/.test(value)) return null
+  if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return null
   const expiry = new Date(`${value}T00:00:00Z`)
   if (!Number.isFinite(expiry.getTime()) || expiry.toISOString().slice(0, 10) !== value) return null
   const today = new Date()
