@@ -19,7 +19,7 @@ interface DashboardData {
   productCount: number
   lowStock: number
   topProduct: string
-  expiryAlerts: Array<{ id: string; name: string; expiryDate: string; days: number; quantity: number; variantLabel?: string }>
+  expiryAlerts: Array<{ id: string; productId: string; name: string; expiryDate: string; days: number; quantity: number; variantLabel?: string }>
 }
 
 const emptyData: DashboardData = {
@@ -91,7 +91,7 @@ export function HomeDashboard({ store }: Props) {
           }
           const productById = new Map(products.map((product) => [product.id, product]))
           const threshold = Math.min(365, Math.max(1, Number.isInteger(store.expiryAlertDays) ? store.expiryAlertDays! : 30))
-          return purchases.flatMap((purchase) => purchase.status === 'confirmed'
+          const alerts = purchases.flatMap((purchase) => purchase.status === 'confirmed'
             ? purchase.lines.flatMap((line) => {
               if (!line.lineId || !line.expiryDate) return []
               const product = productById.get(line.productId)
@@ -99,9 +99,19 @@ export function HomeDashboard({ store }: Props) {
               const quantity = line.quantity - (sold.get(line.lineId) ?? 0) + (restored.get(line.lineId) ?? 0) - (returnedToSupplier.get(line.lineId) ?? 0)
               const days = daysUntilExpiry(line.expiryDate)
               if (!Number.isSafeInteger(quantity) || quantity <= 0 || days === null || days > threshold) return []
-              return [{ id: line.lineId, name: product.name, expiryDate: line.expiryDate, days, quantity, variantLabel: line.variantLabelSnapshot }]
+              return [{ id: line.lineId, productId: product.id, name: product.name, expiryDate: line.expiryDate, days, quantity, variantLabel: line.variantLabelSnapshot }]
             })
-            : []).sort((a, b) => a.days - b.days)
+            : [])
+          const trackedProductIds = new Set(alerts.map((alert) => alert.productId))
+          for (const product of products) {
+            if (trackedProductIds.has(product.id) || product.quantity <= 0) continue
+            const days = daysUntilExpiry(product.attributes?.expiryDate)
+            if (days !== null && days <= threshold) alerts.push({
+              id: `legacy-${product.id}`, productId: product.id, name: product.name,
+              expiryDate: product.attributes?.expiryDate ?? '', days, quantity: product.quantity,
+            })
+          }
+          return alerts.sort((a, b) => a.days - b.days)
         })(),
       })
       setError('')
