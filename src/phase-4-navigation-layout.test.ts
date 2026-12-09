@@ -1,4 +1,3 @@
-import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 
 const sourceFiles = import.meta.glob([
@@ -7,7 +6,8 @@ const sourceFiles = import.meta.glob([
 ], { eager: true, query: '?raw', import: 'default' })
 const workspace = sourceFiles['./ShopWorkspace.tsx'] as string
 const dashboard = sourceFiles['./features/home/HomeDashboard.tsx'] as string
-const styles = readFileSync(new URL('./index.css', import.meta.url), 'utf8')
+const styleFiles = import.meta.glob('./index.css', { eager: true, query: '?inline', import: 'default' })
+const styles = styleFiles['./index.css'] as string
 
 describe('phase 4 — navigation, home and workspace layout modes', () => {
   it('offers a real phone/computer mode switch with a stable local preference', () => {
