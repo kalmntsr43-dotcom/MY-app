@@ -46,7 +46,13 @@ select ok(
   not has_column_privilege('authenticated','public.products','last_known_cost','select')
   and not has_column_privilege('authenticated','public.products','stock_value','select')
   and not has_column_privilege('authenticated','public.product_variants','unit_cost','select')
-  and not has_column_privilege('authenticated','public.product_variants','stock_value','select'),
+  and not has_column_privilege('authenticated','public.product_variants','stock_value','select')
+  and not has_column_privilege('authenticated','public.purchase_lines','unit_cost','select')
+  and not has_column_privilege('authenticated','public.sale_lines','cost','select')
+  and not has_column_privilege('authenticated','public.sale_lines','cost_known','select')
+  and not has_column_privilege('authenticated','public.sale_return_lines','cost','select')
+  and not has_column_privilege('authenticated','public.damages','cost','select')
+  and not has_column_privilege('authenticated','public.stock_movements','cost_impact','select'),
   'cashier-facing authenticated role has no direct SELECT privilege on catalog cost and valuation columns'
 );
 
