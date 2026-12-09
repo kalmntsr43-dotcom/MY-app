@@ -100,6 +100,45 @@ create table public.employee_ledger_entries (
 );
 create index employee_ledger_employee_date_idx on public.employee_ledger_entries(store_id,employee_id,date_key desc,created_at desc);
 
+create unique index employee_ledger_one_reversal_per_original_idx
+  on public.employee_ledger_entries(store_id,reversal_of_id)
+  where reversal_of_id is not null;
+
+create or replace function public.validate_employee_ledger_reversal()
+returns trigger
+language plpgsql
+as $
+declare
+  original public.employee_ledger_entries%rowtype;
+begin
+  if new.movement_type <> 'reversal' then
+    return new;
+  end if;
+
+  select * into original
+  from public.employee_ledger_entries
+  where store_id = new.store_id
+    and employee_id = new.employee_id
+    and id = new.reversal_of_id;
+
+  if not found
+     or original.movement_type = 'reversal'
+     or new.amount_yer <> original.amount_yer
+     or new.payable_delta <> -original.payable_delta
+     or new.advance_balance_delta <> -original.advance_balance_delta
+     or length(trim(coalesce(new.reason, ''))) = 0 then
+    raise exception 'Invalid employee ledger reversal: original, reason, amount or balance deltas do not match';
+  end if;
+
+  return new;
+end;
+$;
+
+create trigger employee_ledger_validate_reversal
+before insert on public.employee_ledger_entries
+for each row execute function public.validate_employee_ledger_reversal();
+
+
 alter table public.employees enable row level security;
 alter table public.employee_pay_terms enable row level security;
 alter table public.employee_work_entries enable row level security;
