@@ -1068,10 +1068,10 @@ input:focus, select:focus, textarea:focus {
     linear-gradient(118deg, #142F49 0%, #1D4564 68%, #15545B 100%) !important;
 }
 .dashboard-primary-action {
-  background: #0B756B !important;
-  box-shadow: 0 8px 20px rgba(4, 25, 39, .22), inset 0 1px 0 rgba(255,255,255,.14) !important;
+  background: #E8590C !important;
+  box-shadow: 0 8px 20px rgba(232,89,12,.22), inset 0 1px 0 rgba(255,255,255,.14) !important;
 }
-.dashboard-primary-action:hover { background: #08645D !important; }
+.dashboard-primary-action:hover { background: #D94F08 !important; }
 .dashboard-refresh {
   min-height: 44px;
   backdrop-filter: blur(8px);
@@ -1371,13 +1371,11 @@ input:focus, select:focus, textarea:focus {
   }
   .operations-trail-links {
     width: 100%;
-    flex-wrap: nowrap;
-    overflow-x: auto;
+    flex-wrap: wrap;
+    overflow: visible;
     padding: 1px 0 4px;
-    scrollbar-width: none;
   }
-  .operations-trail-links::-webkit-scrollbar { display: none; }
-  .operations-trail-link { flex-shrink: 0; min-height: 38px; }
+  .operations-trail-link { flex-shrink: 1; min-height: 44px; }
   .page-products, .page-purchases, .page-inventory, .page-debt,
   .page-cash, .page-returns, .page-reports {
     padding-bottom: max(24px, env(safe-area-inset-bottom));
