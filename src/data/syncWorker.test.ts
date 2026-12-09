@@ -1228,6 +1228,36 @@ describe('ordered sync worker', () => {
     expect(await db.syncCursors.get(STORE_ID)).toBeUndefined()
   })
 
+  it('blocks bootstrap when only local product variants exist', async () => {
+    const at = '2026-12-08T08:00:00.000Z'
+    await db.stores.add({
+      id: STORE_ID, storeId: STORE_ID, name: 'محل اختبار', activity: 'mixed',
+      role: 'owner', preventNegativeStock: true,
+      createdAt: at, updatedAt: at,
+    })
+    await db.productVariants.add({
+      id: '99000000-0000-4000-8000-000000000019',
+      storeId: STORE_ID,
+      productId: '99000000-0000-4000-8000-000000000018',
+      attributes: { size: 'M' },
+      quantity: 2,
+      stockValue: 200,
+      unitCost: 100,
+      retailPrice: 150,
+      wholesalePrice: 130,
+      reorderLevel: 0,
+      archived: false,
+      createdAt: at,
+      updatedAt: at,
+    })
+
+    await expect(processStoreSync(STORE_ID)).rejects.toThrow('بلا مؤشر مزامنة')
+
+    expect(getSupabaseClient).not.toHaveBeenCalled()
+    expect(await db.productVariants.count()).toBe(1)
+    expect(await db.syncCursors.get(STORE_ID)).toBeUndefined()
+  })
+
   it('pulls committed server changes onto an already bootstrapped device', async () => {
     const rpc = mockRpc()
     const remoteProductId = '99000000-0000-4000-8000-000000000181'
