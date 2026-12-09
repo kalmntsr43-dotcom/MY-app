@@ -1366,6 +1366,11 @@ describe('ordered sync worker', () => {
   })
 
   it('blocks a legacy device with pending outbox events before uploading them', async () => {
+    await db.stores.put({
+      id: STORE_ID, storeId: STORE_ID, name: 'محل قديم', activity: 'mixed',
+      role: 'owner', preventNegativeStock: true,
+      createdAt: '2026-12-08T08:00:00.000Z', updatedAt: '2026-12-08T08:00:00.000Z',
+    })
     await enqueueSyncEvent({
       storeId: STORE_ID,
       eventType: 'product.created',
