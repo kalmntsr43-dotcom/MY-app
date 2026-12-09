@@ -101,6 +101,7 @@ export function InventoryScreen({ store }: Props) {
   const lowStockCount = products.filter((product) => product.quantity <= product.reorderLevel).length
   const expiryAlertDays = Math.min(365, Math.max(1, Number.isInteger(store.expiryAlertDays) ? store.expiryAlertDays! : 30))
   const expiryAlerts = products
+    .filter((product) => product.quantity > 0)
     .map((product) => ({ product, days: expiryDaysRemaining(product.attributes?.expiryDate) }))
     .filter((item): item is { product: Product; days: number } => item.days !== null && item.days <= expiryAlertDays)
     .sort((a, b) => a.days - b.days)
