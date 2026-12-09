@@ -305,7 +305,7 @@ begin
       insert into public.sale_lines(
         id,store_id,sale_id,product_id,product_name_snapshot,quantity,
         entered_quantity,entered_unit,conversion_factor_snapshot,
-        unit_price,line_total,cost,cost_known
+        unit_price,line_total,cost,cost_known,category_snapshot,lot_allocations
       ) values (
         v_line.line_id,p_store_id,v_sale_id,v_product.id,v_product.name,v_line.quantity,
         v_line.entered_quantity,v_line.entered_unit,v_line.conversion_factor_snapshot,
