@@ -21,7 +21,7 @@ begin
   if auth.uid() is null or not public.is_store_member(p_store_id) then
     raise exception 'store_membership_required' using errcode = '42501';
   end if;
-  if p_expected_cash < 0 or p_actual_cash < 0
+  if p_actual_cash < 0
      or p_difference <> p_actual_cash - p_expected_cash
      or p_event_key is null or length(trim(p_event_key)) = 0 then
     raise exception 'invalid_day_close_payload' using errcode = '22023';
