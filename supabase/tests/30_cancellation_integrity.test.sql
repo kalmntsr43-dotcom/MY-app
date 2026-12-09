@@ -150,7 +150,7 @@ select is(
   'sale cancellation restores product quantity'
 );
 
-reset role;
+set local role postgres;
 select is(
   (select stock_value from public.products
    where id='20000000-0000-4000-8000-000000000021'),
@@ -289,7 +289,7 @@ select is(
   'purchase cancellation removes the received quantity'
 );
 
-reset role;
+set local role postgres;
 select is(
   (select stock_value from public.products
    where id='20000000-0000-4000-8000-000000000031'),
