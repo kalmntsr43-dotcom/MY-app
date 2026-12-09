@@ -41,7 +41,12 @@ function readSavedChoices(scopeId: string, fieldKey: string): string[] {
     const raw = window.localStorage.getItem(storageKey(scopeId, fieldKey))
     if (!raw) return []
     const parsed: unknown = JSON.parse(raw)
-    return Array.isArray(parsed) ? uniqueChoices(parsed) : []
+    if (!Array.isArray(parsed)) return []
+    const cleaned = uniqueChoices(parsed)
+    if (JSON.stringify(parsed) !== JSON.stringify(cleaned)) {
+      try { window.localStorage.setItem(storageKey(scopeId, fieldKey), JSON.stringify(cleaned)) } catch { /* Keep the cleaned in-memory list if storage is read-only. */ }
+    }
+    return cleaned
   } catch {
     return []
   }
