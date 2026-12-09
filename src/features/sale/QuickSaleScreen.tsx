@@ -197,6 +197,10 @@ export function QuickSaleScreen({ store }: Props) {
   }
 
   async function restoreCart(cart: SuspendedCart) {
+    if (lines.length > 0) {
+      const confirmed = window.confirm('لديك أصناف في سلة البيع الحالية. استعاد السلة المعلقة سيستبدلها. هل تريد المتابعة؟')
+      if (!confirmed) return
+    }
     const restored: CartLine[] = []
     for (const line of cart.lines) {
       const product = await db.products.get(line.productId)
