@@ -152,8 +152,6 @@ export interface PurchaseLine {
   lineTotal: number
   /** Expiration date recorded for this received lot, when applicable. */
   expiryDate?: string
-  /** Remaining canonical stock quantity from this purchase line. */
-  remainingQuantity?: number
 }
 
 export interface Purchase extends BaseRecord {
