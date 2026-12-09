@@ -362,16 +362,16 @@ export function PurchasesScreen({ store }: Props) {
               const cost = tryParseAmount(line.unitCost)
               const lineTotal = count !== null && cost !== null ? count * cost : Number.NaN
               return (
-                <article key={`${line.productId}-${line.unit}-${index}`} className="rounded-2xl border border-slate-200 bg-[#F5F7FA] p-4 dark:border-slate-700 dark:bg-[#0B1D30]">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
+                <article key={`${line.productId}-${line.unit}-${index}`} className="purchase-draft-line rounded-2xl border border-slate-200 bg-[#F5F7FA] p-4 dark:border-slate-700 dark:bg-[#0B1D30]">
+                  <div className="purchase-draft-line-heading flex flex-wrap items-center justify-between gap-2">
                     <div className="min-w-0">
-                      <p className="truncate font-bold text-slate-900">{product?.name ?? 'صنف غير موجود'}</p>
+                      <p className="truncate font-bold text-slate-900 dark:text-slate-100">{product?.name ?? 'صنف غير موجود'}</p>
                       {line.variantId && <p className="mt-1 text-xs font-semibold text-teal-700">{line.variantLabel || 'خيار المنتج'}</p>}
-                      <p className="mt-1 text-xs text-slate-500">المخزون الحالي: {product?.quantity ?? '—'}</p>
+                      <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">المخزون الحالي: {product?.quantity ?? '—'}</p>
                     </div>
                     <button type="button" onClick={() => setDraftLines((current) => current.filter((_, lineIndex) => lineIndex !== index))} className="min-h-11 rounded-lg px-3 text-xs font-bold text-red-700 hover:bg-red-50">إزالة</button>
                   </div>
-                  <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-5">
+                  <div className="purchase-draft-line-fields mt-3 grid grid-cols-2 gap-2 sm:grid-cols-5">
                     <label className="text-xs text-slate-500">الكمية
                       <input inputMode="numeric" className="mt-1 min-h-11 w-full rounded-lg border border-slate-200 bg-white px-2 text-sm text-slate-900" value={line.quantity} onChange={(event) => updateLine(index, { quantity: event.target.value })} />
                     </label>
@@ -404,7 +404,7 @@ export function PurchasesScreen({ store }: Props) {
                     <label className="text-xs text-slate-500">تاريخ انتهاء الصلاحية (اختياري)
                       <input type="date" className="mt-1 min-h-11 w-full rounded-lg border border-slate-200 bg-white px-2 text-sm text-slate-900" value={line.expiryDate ?? ''} onChange={(event) => updateLine(index, { expiryDate: event.target.value || undefined })} />
                     </label>
-                    <div className="flex flex-col justify-center rounded-lg bg-white px-3">
+                    <div className="purchase-draft-line-total flex flex-col justify-center rounded-lg bg-white px-3 dark:bg-[#17314B]">
                       <span className="text-[11px] text-slate-500">إجمالي السطر</span>
                       <strong className="mt-1 text-sm tabular-nums text-slate-900">{Number.isSafeInteger(lineTotal) ? formatMoney(lineTotal) : '—'}</strong>
                     </div>
@@ -479,7 +479,7 @@ export function PurchasesScreen({ store }: Props) {
         ) : (
           <div className="space-y-2">
             {purchases.slice(0, 20).map((purchase) => (
-              <article key={purchase.id} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-[#10243A]">
+              <article key={purchase.id} className="purchase-history-card rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-[#10243A]">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <p className="font-bold text-slate-900">{supplierNames.get(purchase.supplierId ?? '') ?? 'مورد غير مسجل'}</p>
