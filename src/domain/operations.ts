@@ -215,6 +215,23 @@ async function createPurchaseLotAllocator(storeId: EntityId): Promise<(productId
     ? purchase.lines.filter((line) => line.productId && line.lineId)
       .map((line) => ({ purchase, line }))
     : [])
+  const unknownLotIds = new Set<string>()
+  for (const { purchase, line } of lots) {
+    const unknownSale = sales.some((sale) => sale.status === 'confirmed' && sale.dateKey >= purchase.dateKey &&
+      sale.lines.some((saleLine) => saleLine.productId === line.productId && saleLine.variantId === line.variantId &&
+        saleLine.quantity > 0 && !saleLine.lotAllocations?.length))
+    const unknownCustomerReturn = saleReturns.some((returned) => returned.dateKey >= purchase.dateKey &&
+      returned.lines.some((returnLine) => returnLine.productId === line.productId && !returnLine.lotAllocations?.length))
+    const unknownSupplierReturn = purchaseReturns.some((returned) => returned.dateKey >= purchase.dateKey &&
+      returned.lines.some((returnLine) => returnLine.productId === line.productId && !returnLine.purchaseLineId))
+    const unknownDamage = damages.some((damage) => damage.dateKey >= purchase.dateKey &&
+      damage.productId === line.productId && damage.variantId === line.variantId && !damage.lotAllocations?.length)
+    const unknownCount = stockCounts.some((count) => count.difference < 0 && count.dateKey >= purchase.dateKey &&
+      count.productId === line.productId && count.variantId === line.variantId && !count.lotAllocations?.length)
+    if (unknownSale || unknownCustomerReturn || unknownSupplierReturn || unknownDamage || unknownCount) {
+      unknownLotIds.add(line.lineId!)
+    }
+  }
 
   const stockCaps = new Map<string, number>()
   return (productId, variantId, quantity, stockBeforeSale) => {
@@ -231,7 +248,7 @@ async function createPurchaseLotAllocator(storeId: EntityId): Promise<(productId
           (purchaseReturnedByLot.get(lot.line.lineId!) ?? 0) -
           (adjustedByLot.get(lot.line.lineId!) ?? 0),
       }))
-      .filter((lot) => Number.isSafeInteger(lot.remaining) && lot.remaining > 0)
+      .filter((lot) => !unknownLotIds.has(lot.line.lineId!) && Number.isSafeInteger(lot.remaining) && lot.remaining > 0)
       .sort((a, b) => (a.line.expiryDate ?? '9999-12-31').localeCompare(b.line.expiryDate ?? '9999-12-31') ||
         a.purchase.createdAt.localeCompare(b.purchase.createdAt))
     const allocations: Array<{ purchaseId: EntityId; purchaseLineId: EntityId; quantity: number }> = []
