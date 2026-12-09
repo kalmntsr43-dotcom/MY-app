@@ -312,7 +312,7 @@ async function applyEvent(event: SyncOutboxRecord): Promise<void> {
       requiredSignedInteger(count.systemQuantity, 'الكمية الدفترية')
     if (movement.storeId !== event.storeId || movement.referenceId !== localId ||
         movement.productId !== productId || movement.variantId !== count.variantId || movement.type !== 'count' ||
-        movement.quantityChange !== difference || movement.costImpact !== count.costImpact) {
+        movement.quantityChange !== difference || (count.costImpact !== undefined && movement.costImpact !== count.costImpact)) {
       throw new Error('حركة المخزون لا تطابق تسوية الجرد.')
     }
     functionName = count.variantId ? 'apply_stock_count_variant_sync_event' : 'apply_stock_count_sync_event'
@@ -326,7 +326,7 @@ async function applyEvent(event: SyncOutboxRecord): Promise<void> {
       p_actual_quantity: requiredInteger(count.actualQuantity, 'الكمية الفعلية'),
       p_expected_system_quantity: requiredSignedInteger(count.systemQuantity, 'الكمية الدفترية'),
       p_expected_difference: difference,
-      p_expected_cost_impact: requiredSignedInteger(count.costImpact, 'أثر تكلفة الجرد'),
+      p_expected_cost_impact: requiredSignedInteger(count.costImpact ?? movement.costImpact, 'أثر تكلفة الجرد'),
       p_event_key: event.idempotencyKey,
       p_note: count.note ?? null,
     } : {
