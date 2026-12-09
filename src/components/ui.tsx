@@ -4,12 +4,12 @@ export function Surface({ children, className = '' }: { children: ReactNode; cla
   return <section className={`ui-surface p-4 sm:p-5 ${className}`}>{children}</section>
 }
 
-export function PrimaryButton({ className = '', children, ...props }: ButtonHTMLAttributes<HTMLButtonElement>) {
-  return <button type="button" className={`ui-button ui-button-primary ${className}`} {...props}>{children}</button>
+export function PrimaryButton({ type = 'button', className = '', children, ...props }: ButtonHTMLAttributes<HTMLButtonElement>) {
+  return <button type={type} className={`ui-button ui-button-primary ${className}`} {...props}>{children}</button>
 }
 
-export function SecondaryButton({ className = '', children, ...props }: ButtonHTMLAttributes<HTMLButtonElement>) {
-  return <button type="button" className={`ui-button ui-button-secondary ${className}`} {...props}>{children}</button>
+export function SecondaryButton({ type = 'button', className = '', children, ...props }: ButtonHTMLAttributes<HTMLButtonElement>) {
+  return <button type={type} className={`ui-button ui-button-secondary ${className}`} {...props}>{children}</button>
 }
 
 export function PageHeading({ eyebrow, title, action }: { eyebrow?: string; title: string; action?: ReactNode }) {
