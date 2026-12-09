@@ -51,7 +51,7 @@ function minimalSnapshot() {
     }),
     row(5,'suspendedCart',{
       id:'70000000-0000-4000-8000-000000000141',store_id:storeId,
-      name:'سلة معلقة',lines:[{productId:'local-product-141',quantity:2,unit:'piece',unitPrice:150}],
+      name:'سلة معلقة',lines:[{productId,quantity:2,unit:'piece',unitPrice:150}],
       discount:0,customer_id:null,suspended_at:'2026-12-08T09:03:00.000Z',
       created_at:'2026-12-08T09:03:00.000Z',updated_at:'2026-12-08T09:03:00.000Z',
     }),
