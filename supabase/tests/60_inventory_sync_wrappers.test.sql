@@ -70,7 +70,7 @@ select lives_ok(
   'damage sync wrapper resolves the local product ID and posts the remote damage'
 );
 
-reset role;
+set local role postgres;
 select is(
   (select cost from public.damages
    where store_id='10000000-0000-4000-8000-000000000061'
@@ -87,7 +87,7 @@ select is(
   'damage sync wrapper updates the remote product quantity'
 );
 
-reset role;
+set local role postgres;
 select is(
   (select stock_value from public.products
    where id='20000000-0000-4000-8000-000000000061'),
@@ -228,7 +228,7 @@ select is(
   'stock count sync updates the remote quantity'
 );
 
-reset role;
+set local role postgres;
 select is(
   (select stock_value from public.products
    where id='20000000-0000-4000-8000-000000000061'),
