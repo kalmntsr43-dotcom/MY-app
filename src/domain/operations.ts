@@ -1095,11 +1095,25 @@ export async function createSaleReturn(input: SaleReturnInput): Promise<SaleRetu
       const cumulativeCost = roundedProportionalAmount(sourceLine.cost, cumulativeQuantity, sourceLine.quantity)
       const amount = cumulativeAmount - previous.amount
       const cost = cumulativeCost - previous.cost
+      const previouslyRestoredLots = new Map<string, number>()
+      for (const priorReturn of previousReturns) {
+        for (const priorLine of priorReturn.lines) {
+          if (priorLine.saleLineId !== sourceLine.lineId) continue
+          for (const allocation of priorLine.lotAllocations ?? []) {
+            previouslyRestoredLots.set(allocation.purchaseLineId, (previouslyRestoredLots.get(allocation.purchaseLineId) ?? 0) + allocation.quantity)
+          }
+        }
+      }
+      const lotAllocations = (sourceLine.lotAllocations ?? []).flatMap((allocation) => {
+        const cumulativeRestored = roundedProportionalAmount(allocation.quantity, cumulativeQuantity, sourceLine.quantity)
+        const delta = cumulativeRestored - (previouslyRestoredLots.get(allocation.purchaseLineId) ?? 0)
+        return delta > 0 ? [{ ...allocation, quantity: delta }] : []
+      })
       if (amount < 0 || cost < 0) throw new Error('توزيع قيمة المرتجع غير صالح')
       totalAmount += amount
       totalCost += cost
       if (!Number.isSafeInteger(totalAmount) || !Number.isSafeInteger(totalCost)) throw new Error('إجمالي المرتجع أكبر من الحد المسموح')
-      returnedLines.push({ saleLineId: sourceLine.lineId, productId: request.productId, quantity, amount, cost })
+      returnedLines.push({ saleLineId: sourceLine.lineId, productId: request.productId, quantity, amount, cost, lotAllocations: lotAllocations.length ? lotAllocations : undefined })
 
       const product = await db.products.get(request.productId)
       if (!product) throw new Error('الصنف غير موجود')
