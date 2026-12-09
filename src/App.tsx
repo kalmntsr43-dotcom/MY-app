@@ -73,7 +73,7 @@ function CreateAccountPasswordScreen() {
   );
 }
 
-function PasswordRecoveryScreen() {
+function PasswordRecoveryScreen({ onComplete }: { onComplete: () => void }) {
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [busy, setBusy] = useState(false);
@@ -98,6 +98,7 @@ function PasswordRecoveryScreen() {
       if (updateError) throw updateError;
       setPassword("");
       setConfirmPassword("");
+      sessionStorage.removeItem("phone-password-recovery");
       setSuccess("تم تحديث كلمة المرور بنجاح. يمكنك الآن متابعة استخدام التطبيق.");
     } catch (caught) {
       setError(getErrorMessage(caught));
@@ -120,6 +121,7 @@ function PasswordRecoveryScreen() {
         {error && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</p>}
         {success && <p role="status" className="rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800">{success}</p>}
         <button type="submit" disabled={busy} className="min-h-12 w-full rounded-xl bg-[#0f2a47] px-4 font-bold text-white disabled:opacity-50">{busy ? "جارٍ تحديث كلمة المرور..." : "حفظ كلمة المرور الجديدة"}</button>
+        {success && <button type="button" onClick={onComplete} className="min-h-12 w-full rounded-xl border border-slate-300 px-4 font-bold text-[#0f2a47]">متابعة إلى التطبيق</button>}
       </form>
     </main>
   );
@@ -148,7 +150,7 @@ export default function App() {
       const authState = client.auth.onAuthStateChange((event, session) => {
         if (active) {
           setAuthenticated(Boolean(session));
-          setRecoveryMode(event === "PASSWORD_RECOVERY");
+          setRecoveryMode(event === "PASSWORD_RECOVERY" || (event === "SIGNED_IN" && sessionStorage.getItem("phone-password-recovery") === "1"));
           setPasswordSetupRequired(Boolean(session?.user.phone) && session?.user.user_metadata?.phone_password_ready !== true);
           setAuthLoading(false);
           setAuthError("");
@@ -160,6 +162,7 @@ export default function App() {
         if (!active) return;
         if (error) throw error;
         setAuthenticated(Boolean(data.session));
+        setRecoveryMode(sessionStorage.getItem("phone-password-recovery") === "1");
         setPasswordSetupRequired(Boolean(data.session?.user.phone) && data.session?.user.user_metadata?.phone_password_ready !== true);
         setAuthLoading(false);
       }).catch((error: unknown) => {
@@ -238,7 +241,7 @@ export default function App() {
     );
   }
 
-  if (recoveryMode) return <PasswordRecoveryScreen />;
+  if (recoveryMode) return <PasswordRecoveryScreen onComplete={() => setRecoveryMode(false)} />;
   if (authenticated && passwordSetupRequired) return <CreateAccountPasswordScreen />;
 
   if (!authenticated) return <AuthScreen />;
