@@ -70,6 +70,7 @@ select lives_ok(
   'damage sync wrapper resolves the local product ID and posts the remote damage'
 );
 
+reset role;
 select is(
   (select cost from public.damages
    where store_id='10000000-0000-4000-8000-000000000061'
@@ -77,6 +78,7 @@ select is(
   200::bigint,
   'damage sync wrapper verifies the expected cost'
 );
+set local role authenticated;
 
 select is(
   (select quantity from public.products
