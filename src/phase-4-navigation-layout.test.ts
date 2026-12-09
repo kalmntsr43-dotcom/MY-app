@@ -6,7 +6,7 @@ const sourceFiles = import.meta.glob([
 ], { eager: true, query: '?raw', import: 'default' })
 const workspace = sourceFiles['./ShopWorkspace.tsx'] as string
 const dashboard = sourceFiles['./features/home/HomeDashboard.tsx'] as string
-const styleFiles = import.meta.glob('./index.css', { eager: true, query: '?inline', import: 'default' })
+const styleFiles = import.meta.glob('./index.css', { eager: true, query: '?raw', import: 'default' })
 const styles = styleFiles['./index.css'] as string
 
 describe('phase 4 — navigation, home and workspace layout modes', () => {
