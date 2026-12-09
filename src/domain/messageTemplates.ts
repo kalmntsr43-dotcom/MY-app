@@ -87,9 +87,8 @@ export function validateMessageTemplate(template: Pick<MessageTemplate, 'title' 
     .map((match) => match[1])
     .find((token) => !allowedTokens.has(token as MessageToken))
   if (unsupported) return `المتغير {${unsupported}} غير مدعوم. استخدم المتغيرات الموضحة في الصفحة.`
-  if (template.body.includes('{') && ![...template.body.matchAll(tokenPattern)].length) {
-    return 'صيغة أحد المتغيرات غير صحيحة.'
-  }
+  const plainText = template.body.replace(tokenPattern, '')
+  if (plainText.includes('{') || plainText.includes('}')) return 'صيغة أحد المتغيرات غير مكتملة أو غير صحيحة.'
   return null
 }
 
@@ -150,6 +149,8 @@ export function readMessageTemplateWorkspace(storeId: string): MessageTemplateWo
   for (const template of workspace.templates) {
     if (!template || typeof template.id !== 'string' || !template.id ||
         ids.has(template.id) || template.id.startsWith('builtin-') ||
+        typeof template.title !== 'string' || typeof template.body !== 'string' ||
+        typeof template.category !== 'string' ||
         typeof template.createdAt !== 'string' || typeof template.updatedAt !== 'string') {
       throw new Error('توجد قوالب محفوظة بمعرّفات أو بيانات غير صالحة.')
     }
