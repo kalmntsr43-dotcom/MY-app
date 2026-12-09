@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { OperationsTrail } from '../../components/OperationsTrail'
 import { NavLink } from 'react-router-dom'
 import { BarcodeScanner } from '../barcode/BarcodeScanner'
 import {
@@ -435,6 +436,7 @@ export function ProductsScreen({ store }: Props) {
         </div>
         <button type="button" className="inline-flex min-h-12 shrink-0 items-center justify-center gap-2 rounded-xl bg-[#0B6B65] px-5 font-extrabold text-white shadow-[0_8px_18px_rgba(11,107,101,0.18)] transition duration-200 hover:-translate-y-0.5 hover:bg-[#095a55] active:translate-y-0 active:scale-[0.98]" onClick={openNew}><span aria-hidden="true" className="text-xl leading-none">＋</span> إضافة منتج</button>
       </header>
+      <OperationsTrail area="products" />
 
       {(error || notice) && <p className={`mt-4 rounded-xl px-4 py-3 text-sm ${error ? 'border border-red-200 bg-red-50 text-red-800' : 'border border-emerald-200 bg-emerald-50 text-emerald-800'}`} role={error ? 'alert' : 'status'}>{error || notice}</p>}
 
