@@ -984,3 +984,78 @@ input:focus, select:focus, textarea:focus {
     padding-top: 18px;
   }
 }
+
+
+/* Phase 2 / Stage 1 — operational workspace shell */
+.workspace-header {
+  box-shadow: 0 1px 0 rgba(15, 34, 56, .025), 0 5px 18px rgba(15, 34, 56, .035);
+}
+.workspace-store-card {
+  background: #F6F9FB;
+  border-color: #E6EDF2;
+}
+.workspace-currency {
+  background: #FAFBFC;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.9);
+}
+.workspace-nav-link {
+  min-height: 48px;
+  border: 1px solid transparent;
+}
+.workspace-nav-link[aria-current="page"],
+.workspace-nav-link.is-active {
+  background: #E8F4F2 !important;
+  color: #075B56 !important;
+  border-color: #CDE5DF;
+  box-shadow: inset -3px 0 0 #0B6B65;
+}
+.workspace-nav-link[aria-current="page"] svg,
+.workspace-nav-link.is-active svg { color: #0B6B65; }
+.workspace-nav-hint {
+  background: #FFF0E8;
+  color: #B9470D;
+}
+.mobile-bottom-nav {
+  padding-top: 7px;
+  box-shadow: 0 -6px 24px rgba(15, 34, 56, .075);
+}
+.mobile-nav-link[aria-current="page"],
+.mobile-nav-link.is-active {
+  background: #E8F4F2 !important;
+  color: #075B56 !important;
+}
+.mobile-sale-link {
+  position: relative;
+  color: #FFFFFF !important;
+  background: #E8590C;
+  box-shadow: 0 4px 12px rgba(232, 89, 12, .22);
+}
+.mobile-sale-link:hover { background: #D94F08; }
+.mobile-sale-link[aria-current="page"] {
+  background: #C94706 !important;
+  color: #FFFFFF !important;
+  box-shadow: 0 0 0 3px #FCE0D1, 0 4px 12px rgba(232, 89, 12, .20);
+}
+.workspace-header a:focus-visible,
+.workspace-header button:focus-visible,
+.workspace-sidebar a:focus-visible,
+.mobile-bottom-nav a:focus-visible,
+.mobile-bottom-nav button:focus-visible {
+  outline: 3px solid rgba(11, 107, 101, .38);
+  outline-offset: 2px;
+}
+@media (max-width: 380px) {
+  .mobile-bottom-nav { padding-inline: 5px; }
+  .mobile-bottom-nav .grid { gap: 2px; }
+  .mobile-bottom-nav a,
+  .mobile-bottom-nav button { font-size: 10px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mobile-menu-sheet { animation: none; }
+  .workspace-shell *, .workspace-shell *::before, .workspace-shell *::after {
+    scroll-behavior: auto !important;
+    transition-duration: .01ms !important;
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}
