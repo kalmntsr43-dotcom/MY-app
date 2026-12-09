@@ -12,6 +12,18 @@ function unitLabel(unit: Product['unit']): string {
   return unit === 'gram' ? 'جرام' : 'حبة'
 }
 
+const CATEGORY_VISUALS: Record<string, { icon: string; color: string; iconBg: string; selected: string }> = {
+  'مواد غذائية وبقالة': { icon: '🛒', color: 'text-emerald-800 dark:text-emerald-200', iconBg: 'bg-emerald-100 dark:bg-emerald-900/50', selected: 'border-emerald-500 ring-2 ring-emerald-100 dark:ring-emerald-900/60' },
+  'ملابس': { icon: '👕', color: 'text-blue-800 dark:text-blue-200', iconBg: 'bg-blue-100 dark:bg-blue-900/50', selected: 'border-blue-500 ring-2 ring-blue-100 dark:ring-blue-900/60' },
+  'ملابس وأحذية': { icon: '👕', color: 'text-blue-800 dark:text-blue-200', iconBg: 'bg-blue-100 dark:bg-blue-900/50', selected: 'border-blue-500 ring-2 ring-blue-100 dark:ring-blue-900/60' },
+  'أحذية': { icon: '👟', color: 'text-violet-800 dark:text-violet-200', iconBg: 'bg-violet-100 dark:bg-violet-900/50', selected: 'border-violet-500 ring-2 ring-violet-100 dark:ring-violet-900/60' },
+  'عطور وتجميل': { icon: '🧴', color: 'text-pink-800 dark:text-pink-200', iconBg: 'bg-pink-100 dark:bg-pink-900/50', selected: 'border-pink-500 ring-2 ring-pink-100 dark:ring-pink-900/60' },
+  'جوالات وإلكترونيات': { icon: '📱', color: 'text-cyan-800 dark:text-cyan-200', iconBg: 'bg-cyan-100 dark:bg-cyan-900/50', selected: 'border-cyan-500 ring-2 ring-cyan-100 dark:ring-cyan-900/60' },
+  'أدوات منزلية': { icon: '🏠', color: 'text-amber-800 dark:text-amber-200', iconBg: 'bg-amber-100 dark:bg-amber-900/50', selected: 'border-amber-500 ring-2 ring-amber-100 dark:ring-amber-900/60' },
+  'جملة وتوزيع': { icon: '📦', color: 'text-orange-800 dark:text-orange-200', iconBg: 'bg-orange-100 dark:bg-orange-900/50', selected: 'border-orange-500 ring-2 ring-orange-100 dark:ring-orange-900/60' },
+  'غير مصنف': { icon: '🗂️', color: 'text-slate-700 dark:text-slate-200', iconBg: 'bg-slate-100 dark:bg-slate-800', selected: 'border-slate-500 ring-2 ring-slate-200 dark:ring-slate-700' },
+}
+
 function movementLabel(type: StockMovement['type']): string {
   const labels: Record<StockMovement['type'], string> = {
     opening: 'رصيد افتتاحي',
@@ -28,7 +40,7 @@ function movementLabel(type: StockMovement['type']): string {
 }
 
 export function InventoryScreen({ store }: Props) {
-  const [products, setProducts] = useState<Product[]>([])
+  const [products, setProducts] = useState<Product[]>([])\n  const [selectedCategory, setSelectedCategory] = useState('الكل')
   const [productId, setProductId] = useState('')
   const [variants, setVariants] = useState<ProductVariant[]>([])
   const [variantId, setVariantId] = useState('')
@@ -71,7 +83,7 @@ export function InventoryScreen({ store }: Props) {
     void reload()
   }, [store.id, productId])
 
-  const totalStockValue = products.reduce((sum, product) => sum + product.stockValue, 0)
+  const categoryNames = Array.from(new Set(products.map((product) => product.category?.trim() || 'غير مصنف')))\n  const categories = categoryNames.map((name) => ({ name, count: products.filter((product) => (product.category?.trim() || 'غير مصنف') === name).length }))\n  const visibleProducts = selectedCategory === 'الكل' ? products : products.filter((product) => (product.category?.trim() || 'غير مصنف') === selectedCategory)\n  const totalStockValue = products.reduce((sum, product) => sum + product.stockValue, 0)
   const lowStockCount = products.filter((product) => product.quantity <= product.reorderLevel).length
 
   async function count() {
@@ -142,15 +154,42 @@ export function InventoryScreen({ store }: Props) {
           <NavLink to="/products" className="mt-4 inline-flex min-h-11 items-center rounded-xl bg-[#0B6B65] px-5 font-bold text-white shadow-sm transition hover:bg-[#075B56]">إضافة صنف</NavLink>
         </div>
       )}
-      <section className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-        {products.map((product) => (
-          <article key={product.id} className={`rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition duration-150 hover:-translate-y-0.5 hover:shadow-md dark:border-slate-700 dark:bg-[#10243A] ${product.quantity <= product.reorderLevel ? 'border-amber-400 bg-amber-50' : 'border-slate-200 bg-white dark:border-slate-700 dark:bg-[#0b2035]'}`}>
-            <h2 className="font-bold">{product.name}</h2>
-            <p className="mt-2 text-lg">{product.quantity.toLocaleString('en-US')} {unitLabel(product.unit)}</p>
-            {product.quantity <= product.reorderLevel && <p className="mt-1 text-sm font-bold text-amber-700">تنبيه نقص المخزون</p>}
-          </article>
-        ))}
-      </section>
+      {products.length > 0 && (
+        <section className="mt-5" aria-label="تصنيفات المخزون">
+          <div className="mb-3 flex items-center justify-between gap-3">
+            <div><p className="text-xs font-bold text-[#0B6B65]">تصفح حسب النوع</p><h2 className="mt-1 text-lg font-extrabold text-[#16324F] dark:text-slate-100">تصنيفات المخزون</h2></div>
+            <span className="text-xs text-slate-500">{categories.length} تصنيفات نشطة</span>
+          </div>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+            <button type="button" onClick={() => { setSelectedCategory('الكل'); setProductId('') }} aria-pressed={selectedCategory === 'الكل'} className={`flex min-h-28 items-center gap-3 rounded-2xl border bg-white p-4 text-right shadow-sm transition hover:-translate-y-0.5 hover:shadow-md dark:bg-[#10243A] ${selectedCategory === 'الكل' ? 'border-[#0B6B65] ring-2 ring-[#0B6B65]/15' : 'border-slate-200 dark:border-slate-700'}`}>
+              <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-slate-100 text-2xl dark:bg-slate-800">▦</span>
+              <span className="min-w-0"><span className="block font-extrabold text-slate-900 dark:text-slate-100">كل المخزون</span><span className="mt-1 block text-sm text-slate-500">{products.length} صنف</span></span>
+            </button>
+            {categories.map((category) => {
+              const visual = CATEGORY_VISUALS[category.name] ?? { icon: '🗂️', color: 'text-slate-700 dark:text-slate-200', iconBg: 'bg-slate-100 dark:bg-slate-800', selected: 'border-[#0B6B65] ring-2 ring-[#0B6B65]/15' }
+              return (
+                <button key={category.name} type="button" onClick={() => { setSelectedCategory(category.name); setProductId('') }} aria-pressed={selectedCategory === category.name} className={`flex min-h-28 items-center gap-3 rounded-2xl border bg-white p-4 text-right shadow-sm transition hover:-translate-y-0.5 hover:shadow-md dark:bg-[#10243A] ${selectedCategory === category.name ? visual.selected : 'border-slate-200 dark:border-slate-700'}`}>
+                  <span className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl text-3xl ${visual.iconBg}`}>{visual.icon}</span>
+                  <span className="min-w-0"><span className={`block font-extrabold ${visual.color}`}>{category.name}</span><span className="mt-1 block text-sm text-slate-500">{category.count} صنف</span></span>
+                </button>
+              )
+            })}
+          </div>
+          <div className="mb-3 mt-6 flex items-center justify-between gap-3">
+            <h2 className="font-bold text-[#16324F] dark:text-slate-100">{selectedCategory === 'الكل' ? 'جميع الأصناف' : `مخزون ${selectedCategory}`}</h2>
+            <span className="text-xs text-slate-500">{visibleProducts.length} صنف</span>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            {visibleProducts.map((product) => (
+              <article key={product.id} className={`rounded-2xl border bg-white p-5 shadow-sm transition duration-150 hover:-translate-y-0.5 hover:shadow-md dark:bg-[#10243A] ${product.quantity <= product.reorderLevel ? 'border-amber-400 bg-amber-50 dark:bg-amber-950/20' : 'border-slate-200 dark:border-slate-700'}`}>
+                <h3 className="font-bold">{product.name}</h3>
+                <p className="mt-2 text-lg">{product.quantity.toLocaleString('en-US')} {unitLabel(product.unit)}</p>
+                {product.quantity <= product.reorderLevel && <p className="mt-1 text-sm font-bold text-amber-700">تنبيه نقص المخزون</p>}
+              </article>
+            ))}
+          </div>
+        </section>
+      )}
 
       <section className="mt-6 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6 dark:border-slate-700 dark:bg-[#10243A]">
         <p className="text-xs font-bold text-[#0B6B65]">تحديث الكميات</p><h2 className="mt-1 font-bold text-[#16324F] dark:text-slate-100">اختيار صنف للجرد أو التلف</h2>
@@ -161,7 +200,7 @@ export function InventoryScreen({ store }: Props) {
           if (product) setActualQuantity(String(product.quantity))
         }}>
           <option value="">اختر الصنف</option>
-          {products.map((product) => <option key={product.id} value={product.id}>{product.name}{product.quantity > 0 ? ` · ${product.quantity}` : ''}</option>)}
+          {visibleProducts.map((product) => <option key={product.id} value={product.id}>{product.name}{product.quantity > 0 ? ` · ${product.quantity}` : ''}</option>)}
         </select>
         {variants.length > 0 && (
           <label className="mt-3 block text-sm font-bold text-slate-700 dark:text-slate-200">المقاس / اللون / الموديل
