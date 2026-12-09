@@ -87,7 +87,7 @@ export function HomeDashboard({ store }: Props) {
             <h1 className="mt-3 text-[1.65rem] font-black leading-tight sm:text-3xl">{store.name}</h1>
             <p className="mt-2 max-w-xl text-sm leading-7 text-slate-200">أهلاً بك. من هنا تتابع محلك وتصل بسرعة إلى أهم أعمالك اليومية.</p>
           </div>
-          <NavLink to="/pos" className="dashboard-primary-action inline-flex min-h-14 shrink-0 items-center justify-center gap-3 rounded-2xl bg-[#0B6B65] px-6 text-base font-extrabold text-white shadow-lg shadow-black/10 transition hover:bg-[#075B56] focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-white">
+          <NavLink to="/pos" className="dashboard-primary-action inline-flex min-h-14 shrink-0 items-center justify-center gap-3 rounded-2xl bg-[#C94D0B] px-6 text-base font-extrabold text-white shadow-lg shadow-black/10 transition hover:bg-[#A33E08] focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-white">
             <ShoppingCart size={21} /> ابدأ البيع الآن <ArrowLeft size={18} />
           </NavLink>
         </div>
