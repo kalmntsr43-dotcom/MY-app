@@ -244,6 +244,40 @@ describe('ordered sync worker', () => {
     expect(await db.syncOutbox.where('storeId').equals(STORE_ID).count()).toBe(1)
   })
 
+  it('blocks Outbox processing when the local store record is missing', async () => {
+    await enqueueSyncEvent({
+      storeId: STORE_ID,
+      eventType: 'customer.created',
+      idempotencyKey: 'missing-local-store-event-001',
+      payload: { schemaVersion: 1, customer: { id: 'missing-store-customer' } },
+    })
+
+    await expect(processStoreSync(STORE_ID))
+      .rejects.toThrow('سجل المحل غير موجود على هذا الجهاز')
+
+    expect(getSupabaseClient).not.toHaveBeenCalled()
+    expect(await db.syncOutbox.toArray()).toMatchObject([{ status: 'pending', attempts: 0 }])
+  })
+
+  it('blocks an unlinked local store when no prior cloud cursor proves its binding', async () => {
+    await db.stores.put({
+      id: STORE_ID,
+      storeId: STORE_ID,
+      name: 'محل غير مربوط',
+      activity: 'grocery',
+      role: 'owner',
+      ownerUserId: 'local-user-id',
+      preventNegativeStock: true,
+      createdAt: '2026-12-09T10:00:00.000Z',
+      updatedAt: '2026-12-09T10:00:00.000Z',
+    })
+
+    await expect(processStoreSync(STORE_ID))
+      .rejects.toThrow('لا يوجد ارتباط سحابي مؤكد')
+
+    expect(getSupabaseClient).not.toHaveBeenCalled()
+  })
+
   it('syncs a party before its opening debt and records both mappings', async () => {
     const rpc = mockRpc()
     const customerId = '30000000-0000-4000-8000-000000000001'
