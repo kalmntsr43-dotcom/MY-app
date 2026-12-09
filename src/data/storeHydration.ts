@@ -298,8 +298,37 @@ export async function hydrateEmptyStoreFromSnapshot(
   )
   for (const item of paymentAllocations) requireReference(paymentIds.has(item.paymentId) && debtIds.has(item.debtId), 'توزيع الدفعة')
   for (const item of stockMovements) requireReference(productIds.has(item.productId), 'منتج حركة المخزون')
-  for (const item of stockCounts) requireReference(productIds.has(item.productId), 'منتج الجرد')
-  for (const item of damages) requireReference(productIds.has(item.productId), 'منتج التلف')
+  for (const item of stockCounts) {
+    requireReference(productIds.has(item.productId), 'منتج الجرد')
+    validateVariantReference(item.productId, item.variantId)
+    let allocated = 0
+    for (const allocation of item.lotAllocations ?? []) {
+      const purchase = purchases.find((candidate) => candidate.id === allocation.purchaseId)
+      const purchaseLine = purchase?.lines.find((line) => line.lineId === allocation.purchaseLineId)
+      requireReference(Boolean(purchase && purchaseLine && purchase.storeId === item.storeId &&
+        purchaseLine.productId === item.productId && purchaseLine.variantId === item.variantId),
+      'دفعة نقص الجرد')
+      requireReference(Number.isSafeInteger(allocation.quantity) && allocation.quantity > 0, 'كمية دفعة نقص الجرد')
+      allocated += allocation.quantity
+    }
+    requireReference(Number.isSafeInteger(allocated) && allocated <= Math.max(0, -item.difference), 'إجمالي دفعات نقص الجرد')
+    if (item.difference >= 0) requireReference(allocated === 0, 'زيادة الجرد لا تستهلك دفعات شراء')
+  }
+  for (const item of damages) {
+    requireReference(productIds.has(item.productId), 'منتج التلف')
+    validateVariantReference(item.productId, item.variantId)
+    let allocated = 0
+    for (const allocation of item.lotAllocations ?? []) {
+      const purchase = purchases.find((candidate) => candidate.id === allocation.purchaseId)
+      const purchaseLine = purchase?.lines.find((line) => line.lineId === allocation.purchaseLineId)
+      requireReference(Boolean(purchase && purchaseLine && purchase.storeId === item.storeId &&
+        purchaseLine.productId === item.productId && purchaseLine.variantId === item.variantId),
+      'دفعة التلف')
+      requireReference(Number.isSafeInteger(allocation.quantity) && allocation.quantity > 0, 'كمية دفعة التلف')
+      allocated += allocation.quantity
+    }
+    requireReference(Number.isSafeInteger(allocated) && allocated <= item.quantity, 'إجمالي دفعات التلف')
+  }
   for (const item of saleReturns) {
     requireReference(saleIds.has(item.saleId), 'فاتورة المرتجع')
     for (const line of item.lines) {
