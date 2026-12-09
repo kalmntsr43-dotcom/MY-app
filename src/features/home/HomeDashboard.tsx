@@ -155,12 +155,12 @@ export function HomeDashboard({ store }: Props) {
   const attentionCount = data.lowStock + data.expiryAlerts.length + (data.customerDebt > 0 ? 1 : 0) + (data.supplierDebt > 0 ? 1 : 0)
 
   const cards = [
-    { label: 'مبيعات اليوم', value: formatMoney(data.sales), hint: 'صافي المبيعات بعد المرتجعات', icon: ShoppingCart, accent: 'border-r-[#e8590c]' },
-    { label: 'الربح التقديري اليوم', value: formatMoney(data.profit), hint: data.unknownCostLineCount > 0 ? 'توجد مبيعات بتكلفة غير مكتملة' : 'حسب التكاليف المسجلة والمرتجعات', icon: TrendingUp, accent: 'border-r-emerald-600' },
-    { label: 'رصيد الصندوق الحالي', value: formatMoney(data.cash), hint: 'الرصيد المسجل في الصندوق', icon: Wallet, accent: 'border-r-[#0f2a47]' },
-    { label: 'ديون العملاء', value: formatMoney(data.customerDebt), hint: 'مبالغ لم تُحصّل بعد', icon: HandCoins, accent: 'border-r-amber-500' },
-    { label: 'مستحقات الموردين', value: formatMoney(data.supplierDebt), hint: 'مبالغ متبقية للموردين', icon: CircleDollarSign, accent: 'border-r-slate-400' },
-    { label: 'أصناف تحتاج متابعة', value: String(data.lowStock), hint: `من أصل ${data.productCount} صنف نشط`, icon: Package, accent: data.lowStock > 0 ? 'border-r-amber-500' : 'border-r-emerald-600' },
+    { to: '/reports', label: 'مبيعات اليوم', value: formatMoney(data.sales), hint: 'صافي المبيعات بعد المرتجعات', icon: ShoppingCart, accent: 'border-r-[#e8590c]' },
+    { to: '/reports', label: 'الربح التقديري اليوم', value: formatMoney(data.profit), hint: data.unknownCostLineCount > 0 ? 'توجد مبيعات بتكلفة غير مكتملة' : 'حسب التكاليف المسجلة والمرتجعات', icon: TrendingUp, accent: 'border-r-emerald-600' },
+    { to: '/cash', label: 'رصيد الصندوق الحالي', value: formatMoney(data.cash), hint: 'الرصيد المسجل في الصندوق', icon: Wallet, accent: 'border-r-[#0f2a47]' },
+    { to: '/debts', label: 'ديون العملاء', value: formatMoney(data.customerDebt), hint: 'مبالغ لم تُحصّل بعد', icon: HandCoins, accent: 'border-r-amber-500' },
+    { to: '/debts', label: 'مستحقات الموردين', value: formatMoney(data.supplierDebt), hint: 'مبالغ متبقية للموردين', icon: CircleDollarSign, accent: 'border-r-slate-400' },
+    { to: '/inventory', label: 'أصناف تحتاج متابعة', value: String(data.lowStock), hint: `من أصل ${data.productCount} صنف نشط`, icon: Package, accent: data.lowStock > 0 ? 'border-r-amber-500' : 'border-r-emerald-600' },
   ]
 
   return (
@@ -291,14 +291,14 @@ export function HomeDashboard({ store }: Props) {
                 {cards.slice(0, 2).map((card) => {
                   const Icon = card.icon
                   return (
-                    <article key={card.label} className="dashboard-metric min-w-0 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_3px_14px_rgba(15,34,56,0.035)] sm:p-5">
+                    <NavLink key={card.label} to={card.to} aria-label={`فتح ${card.label}`} className="dashboard-metric dashboard-metric-link min-w-0 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_3px_14px_rgba(15,34,56,0.035)] sm:p-5">
                       <div className="flex items-center justify-between gap-3">
                         <p className="text-sm font-bold text-slate-600">{card.label}</p>
                         <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-orange-50 text-[#c94d0b]"><Icon size={19} /></span>
                       </div>
                       <p className="mt-3 break-words text-2xl font-black tabular-nums text-[#0f2238] sm:text-[1.75rem]">{card.value}</p>
                       <p className="mt-1 text-xs leading-5 text-slate-500">{card.hint}</p>
-                    </article>
+                    </NavLink>
                   )
                 })}
               </div>
@@ -313,7 +313,7 @@ export function HomeDashboard({ store }: Props) {
                 {cards.slice(2).map((card) => {
                   const Icon = card.icon
                   return (
-                    <article key={card.label} className="dashboard-metric min-w-0 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_3px_14px_rgba(15,34,56,0.035)]">
+                    <NavLink key={card.label} to={card.to} aria-label={`فتح ${card.label}`} className="dashboard-metric dashboard-metric-link min-w-0 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_3px_14px_rgba(15,34,56,0.035)]">
                       <div className="flex items-center justify-between gap-2">
                         <p className="text-xs font-bold leading-5 text-slate-600">{card.label}</p>
                         <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-slate-50 text-[#0f2a47]"><Icon size={18} /></span>
