@@ -300,7 +300,7 @@ async function applyEvent(event: SyncOutboxRecord): Promise<void> {
       p_store_id: event.storeId,
       p_local_day_close_id: requiredString(close.id, 'معرّف الإقفال'),
       p_date_key: requiredString(close.dateKey, 'تاريخ الإقفال'),
-      p_expected_cash: requiredNumber(close.expectedCash, 'الصندوق المتوقع'),
+      p_expected_cash: requiredSignedInteger(close.expectedCash, 'الصندوق المتوقع'),
       p_actual_cash: requiredNumber(close.actualCash, 'الصندوق الفعلي'),
       p_difference: requiredSignedInteger(close.difference, 'فرق الصندوق'),
       p_note: typeof close.note === 'string' ? close.note : null,
