@@ -19,11 +19,22 @@ interface DashboardData {
   productCount: number
   lowStock: number
   topProduct: string
+  expiryAlerts: Array<{ id: string; name: string; expiryDate: string; days: number }>
 }
 
 const emptyData: DashboardData = {
   sales: 0, profit: 0, cash: 0, customerDebt: 0, supplierDebt: 0,
-  productCount: 0, lowStock: 0, topProduct: '',
+  productCount: 0, lowStock: 0, topProduct: '', expiryAlerts: [],
+}
+
+
+function daysUntilExpiry(value?: string): number | null {
+  if (!value || !/^\\d{4}-\\d{2}-\\d{2}$/.test(value)) return null
+  const expiry = new Date(`${value}T00:00:00Z`)
+  if (!Number.isFinite(expiry.getTime()) || expiry.toISOString().slice(0, 10) !== value) return null
+  const today = new Date()
+  const todayUtc = Date.UTC(today.getFullYear(), today.getMonth(), today.getDate())
+  return Math.ceil((expiry.getTime() - todayUtc) / 86_400_000)
 }
 
 const shortcuts = [
@@ -56,6 +67,10 @@ export function HomeDashboard({ store }: Props) {
         productCount: products.length,
         lowStock: products.filter((product) => product.quantity <= product.reorderLevel).length,
         topProduct: report.productQuantities[0]?.name ?? '',
+        expiryAlerts: products.map((product) => ({ product, days: daysUntilExpiry(product.attributes?.expiryDate) }))
+          .filter((item): item is { product: typeof products[number]; days: number } => item.days !== null && item.days <= (Number.isInteger(store.expiryAlertDays) ? store.expiryAlertDays! : 30))
+          .sort((a, b) => a.days - b.days)
+          .map(({ product, days }) => ({ id: product.id, name: product.name, expiryDate: product.attributes?.expiryDate ?? '', days })),
       })
       setError('')
     }).catch((caught: unknown) => {
@@ -180,10 +195,20 @@ export function HomeDashboard({ store }: Props) {
         )}
       </section>
 
-      {!loading && !error && (data.lowStock > 0 || data.customerDebt > 0 || data.supplierDebt > 0) && (
+      {!loading && !error && (data.lowStock > 0 || data.customerDebt > 0 || data.supplierDebt > 0 || data.expiryAlerts.length > 0) && (
         <section className="mt-6" aria-labelledby="follow-up-title">
           <h2 id="follow-up-title" className="mb-3 text-base font-black text-[#0f2238]">أمور تستحق المتابعة</h2>
           <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+            {data.expiryAlerts.length > 0 && (
+              <NavLink to="/inventory" className="flex min-h-16 items-center gap-3 rounded-2xl border border-red-200 bg-red-50/70 p-3 transition hover:bg-red-50">
+                <AlertTriangle className="shrink-0 text-red-700" size={20} />
+                <span className="min-w-0">
+                  <strong className="block text-sm text-red-950">{data.expiryAlerts.length} تنبيه انتهاء صلاحية</strong>
+                  <span className="text-xs text-red-800">{data.expiryAlerts[0].days < 0 ? `منتهي: ${data.expiryAlerts[0].name}` : `الأقرب انتهاءً: ${data.expiryAlerts[0].name}`}</span>
+                </span>
+                <ArrowLeft className="mr-auto shrink-0 text-red-700" size={16} />
+              </NavLink>
+            )}
             {data.lowStock > 0 && (
               <NavLink to="/inventory" className="flex min-h-16 items-center gap-3 rounded-2xl border border-amber-200 bg-amber-50/70 p-3 transition hover:bg-amber-50">
                 <AlertTriangle className="shrink-0 text-amber-700" size={20} />
