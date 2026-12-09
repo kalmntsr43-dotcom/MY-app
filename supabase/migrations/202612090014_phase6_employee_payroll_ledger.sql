@@ -109,7 +109,7 @@ create unique index employee_ledger_one_reversal_per_original_idx
 create or replace function public.validate_employee_ledger_reversal()
 returns trigger
 language plpgsql
-as $
+as $function$
 declare
   original public.employee_ledger_entries%rowtype;
 begin
@@ -134,7 +134,7 @@ begin
 
   return new;
 end;
-$;
+$function$;
 
 create trigger employee_ledger_validate_reversal
 before insert on public.employee_ledger_entries
