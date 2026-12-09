@@ -47,6 +47,7 @@ describe('phase 8 message templates', () => {
     expect(validateMessageTemplate({ title: ' ', category: 'general_notice', body: 'نص' })).toContain('اسماً')
     expect(validateMessageTemplate({ title: 'قالب', category: 'general_notice', body: ' ' })).toContain('نص الرسالة')
     expect(validateMessageTemplate({ title: 'قالب', category: 'general_notice', body: 'س'.repeat(1001) })).toContain('1000')
+    expect(validateMessageTemplate({ title: 'قالب', category: 'general_notice', body: 'مرحباً {customerName' })).toContain('غير مكتملة')
   })
 
   it('saves and updates custom templates locally without changing defaults', () => {
