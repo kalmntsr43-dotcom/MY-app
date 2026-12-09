@@ -45,6 +45,8 @@ jobs:
         run: supabase start -x studio,mailpit,vector,logflare,edge-runtime
       - name: Apply every migration from an empty database
         run: supabase db reset --local
+      - name: Report SECURITY DEFINER privileges on isolated local database
+        run: supabase db query --file supabase/diagnostics/security_definer_public_report.sql --read-only --output json | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Run database behavior and tenant isolation tests
         run: supabase test db --local
       - name: Stop local Supabase
