@@ -290,7 +290,6 @@ export function validateBackup(value: unknown): { valid: boolean; message: strin
 
 
   const workEntryIds = new Set(rows.employeeWorkEntries.map(item => item.id))
-  const ledgerIds = new Set(rows.employeeLedgerEntries.map(item => item.id))
   const employeeById = new Map(rows.employees.map(item => [String(item.id), item]))
   for (const employee of rows.employees) {
     if (typeof employee.fullName !== 'string' || !employee.fullName.trim() ||
@@ -328,8 +327,8 @@ export function validateBackup(value: unknown): { valid: boolean; message: strin
     const original = entry.reversalOfId ? rows.employeeLedgerEntries.find(item => item.id === entry.reversalOfId) : undefined
     const related = entry.relatedEntryId ? rows.employeeLedgerEntries.find(item => item.id === entry.relatedEntryId) : undefined
     if (!employee || employee.storeId !== entry.storeId ||
-        !Number.isSafeInteger(entry.amountYer) || (entry.amountYer as number) <= 0 ||
-        !Number.isSafeInteger(entry.payableDelta) || !Number.isSafeInteger(entry.advanceBalanceDelta) || !isValidDate(entry.dateKey) ||
+        typeof entry.amountYer !== 'number' || !Number.isSafeInteger(entry.amountYer) || entry.amountYer <= 0 ||
+        typeof entry.payableDelta !== 'number' || !Number.isSafeInteger(entry.payableDelta) || typeof entry.advanceBalanceDelta !== 'number' || !Number.isSafeInteger(entry.advanceBalanceDelta) || !isValidDate(entry.dateKey) ||
         !['wage_accrual','bonus_accrual','advance_issued','payment','deduction','advance_recovery','advance_repayment','reversal'].includes(String(entry.movementType)) ||
         (entry.workEntryId && !workEntryIds.has(String(entry.workEntryId))) ||
         (entry.reversalOfId && (!original || original.storeId !== entry.storeId || original.employeeId !== entry.employeeId)) ||
