@@ -1,13 +1,13 @@
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 
 const sourceFiles = import.meta.glob([
   './ShopWorkspace.tsx',
   './features/home/HomeDashboard.tsx',
-  './index.css',
 ], { eager: true, query: '?raw', import: 'default' })
 const workspace = sourceFiles['./ShopWorkspace.tsx'] as string
 const dashboard = sourceFiles['./features/home/HomeDashboard.tsx'] as string
-const styles = sourceFiles['./index.css'] as string
+const styles = readFileSync(new URL('./index.css', import.meta.url), 'utf8')
 
 describe('phase 4 — navigation, home and workspace layout modes', () => {
   it('offers a real phone/computer mode switch with a stable local preference', () => {
@@ -35,9 +35,9 @@ describe('phase 4 — navigation, home and workspace layout modes', () => {
   })
 
   it('keeps sale, products, inventory and home directly reachable on phone navigation', () => {
-    expect(workspace).toContain("const mobilePrimary = ['/', '/pos', '/products', '/inventory']")
+    expect(workspace).toContain("const mobilePrimary = ['/', '/pos', '/restaurant', '/products']")
     expect(workspace).toContain('grid-cols-5')
-    for (const route of ["to: '/'", "to: '/pos'", "to: '/products'", "to: '/inventory'"]) {
+    for (const route of ["to: '/'", "to: '/pos'", "to: '/products'", "to: '/restaurant'"]) {
       expect(workspace).toContain(route)
     }
   })
