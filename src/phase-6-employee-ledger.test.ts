@@ -41,7 +41,7 @@ describe('phase 6 employee payroll ledger contracts', () => {
 
   it('prevents silent deletion and requires a documented reversal reason', () => {
     expect(service).toContain('export async function reverseEmployeeMovement')
-    expect(service).toContain('if (!reason.trim())')
+    expect(service).toContain("typeof reason !== 'string' || !reason.trim()")
     expect(service).toContain('reversalOfId: original.id')
     expect(migration).toContain("movement_type = 'reversal' and reversal_of_id is not null")
     expect(migration).toContain('revoke insert,update,delete,truncate')
