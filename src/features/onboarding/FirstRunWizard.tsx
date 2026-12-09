@@ -1,21 +1,52 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Boxes, House, Shirt, ShoppingBasket, Smartphone, Sparkles, Store as StoreIcon } from 'lucide-react'
 import { completeFirstRun } from '../../domain/setup'
 import type { Store } from '../../domain/types'
+import { clearFirstRunDraft, readFirstRunDraft, saveFirstRunDraft } from './onboardingDraft'
 
 interface Props {
   onComplete: (store: Store) => void
 }
 
 export function FirstRunWizard({ onComplete }: Props) {
-  const [storeName, setStoreName] = useState('')
-  const [activity, setActivity] = useState<Store['activity']>('grocery')
-  const [openingCash, setOpeningCash] = useState('0')
+  const [initialDraft] = useState(() => {
+    try { return readFirstRunDraft(window.localStorage) } catch { return null }
+  })
+  const [storeName, setStoreName] = useState(initialDraft?.storeName ?? '')
+  const [activity, setActivity] = useState<Store['activity']>(initialDraft?.activity ?? 'grocery')
+  const [openingCash, setOpeningCash] = useState(initialDraft?.openingCash ?? '0')
   const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
   const [saving, setSaving] = useState(false)
+  const [isOnline, setIsOnline] = useState(() => navigator.onLine)
+
+  function persistDraft(): boolean {
+    try {
+      saveFirstRunDraft({ storeName, activity, openingCash }, window.localStorage)
+      return true
+    } catch {
+      return false
+    }
+  }
+
+  useEffect(() => {
+    const handleOnline = () => setIsOnline(true)
+    const handleOffline = () => setIsOnline(false)
+    window.addEventListener('online', handleOnline)
+    window.addEventListener('offline', handleOffline)
+    return () => {
+      window.removeEventListener('online', handleOnline)
+      window.removeEventListener('offline', handleOffline)
+    }
+  }, [])
+
+  useEffect(() => {
+    persistDraft()
+  }, [storeName, activity, openingCash])
 
   async function save() {
     setError('')
+    setNotice('')
     const cleanName = storeName.trim()
     if (cleanName.length < 2) {
       setError('يرجى كتابة اسم المحل بشكل صحيح.')
@@ -23,6 +54,14 @@ export function FirstRunWizard({ onComplete }: Props) {
     }
     if (!/^[0-9٠-٩۰-۹]+$/.test(openingCash.trim())) {
       setError('رصيد الصندوق يجب أن يكون رقمًا صحيحًا موجبًا أو صفرًا.')
+      return
+    }
+
+    if (!navigator.onLine) {
+      const saved = persistDraft()
+      setNotice(saved
+        ? 'حُفظت بيانات الإعداد على هذا الجهاز. سيُنشأ المحل ويُربط بحساب المالك عند عودة الإنترنت.'
+        : 'لا يتوفر اتصال، وتعذر حفظ المسودة محلياً. لا تغلق الصفحة قبل عودة الاتصال.')
       return
     }
 
@@ -38,8 +77,13 @@ export function FirstRunWizard({ onComplete }: Props) {
         preventNegativeStock: true,
         idempotencyKey: `first-run-${crypto.randomUUID()}`,
       })
+      try { clearFirstRunDraft(window.localStorage) } catch { /* The completed setup remains valid. */ }
       onComplete(store)
     } catch (caught) {
+      const draftSaved = persistDraft()
+      if (draftSaved && !navigator.onLine) {
+        setNotice('انقطع الاتصال أثناء الحفظ. احتفظنا ببيانات الإعداد على هذا الجهاز؛ أعد المحاولة عند عودة الإنترنت.')
+      }
       const errorObject = caught && typeof caught === 'object'
         ? caught as { message?: unknown; details?: unknown; hint?: unknown; code?: unknown }
         : null
@@ -66,7 +110,10 @@ export function FirstRunWizard({ onComplete }: Props) {
           <p className="text-sm font-bold text-[#e8590c]">دفتر المحل الذكي</p>
           <h1 className="mt-2 text-[1.7rem] font-black tracking-tight text-[#0f2a47] sm:text-3xl">لنجهّز محلك في خطوات بسيطة</h1>
           <p className="mx-auto mt-2 max-w-lg text-sm leading-7 text-slate-600">أدخل المعلومات الأساسية الآن، ويمكنك إكمال بقية تفاصيل المحل لاحقاً.</p>
-          <div className="mx-auto mt-4 inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-600"><span className="size-2 rounded-full bg-[#e8590c]" /> إعداد المحل · المعلومات الأساسية</div>
+          <div className="mx-auto mt-4 inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-600">
+            <span className={`size-2 rounded-full ${isOnline ? 'bg-emerald-500' : 'bg-amber-500'}`} />
+            إعداد المحل · {isOnline ? 'متصل — جاهز للإنشاء والمزامنة' : 'غير متصل — تُحفظ المسودة محلياً'}
+          </div>
         </header>
 
         <section className="space-y-5 rounded-[24px] border border-slate-200/90 bg-white p-4 shadow-[0_14px_42px_rgba(15,42,71,0.07)] sm:p-6 md:p-7">
@@ -127,6 +174,11 @@ export function FirstRunWizard({ onComplete }: Props) {
             <span className="mt-1.5 block text-xs leading-5 text-slate-500">إذا لم يكن لديك رصيد افتتاحي، اترك القيمة 0. ويمكنك تعديل الرصيد لاحقاً من حسابات الصندوق.</span>
           </label>
 
+          {notice && (
+            <p className="rounded-xl border border-sky-200 bg-sky-50 px-4 py-3 text-sm font-semibold leading-6 text-sky-800" role="status" aria-live="polite">
+              {notice}
+            </p>
+          )}
           {error && (
             <p className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold leading-6 text-red-700" role="alert">
               {error}
@@ -139,7 +191,7 @@ export function FirstRunWizard({ onComplete }: Props) {
             className="min-h-[54px] w-full rounded-xl bg-[#e8590c] px-5 py-3 text-base font-black text-white shadow-[0_10px_24px_rgba(232,89,12,0.18)] transition hover:-translate-y-0.5 hover:bg-[#cf4e0b] hover:shadow-lg focus-visible:outline focus-visible:outline-4 focus-visible:outline-orange-200 disabled:cursor-not-allowed disabled:opacity-50"
             onClick={save}
           >
-            {saving ? 'جارٍ إنشاء المحل...' : 'إنشاء المحل والدخول'}
+            {saving ? 'جارٍ إنشاء المحل...' : isOnline ? 'إنشاء المحل والدخول' : 'حفظ المسودة على هذا الجهاز'}
           </button>
         </section>
       </div>
