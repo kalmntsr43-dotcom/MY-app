@@ -103,7 +103,7 @@ export function HomeDashboard({ store }: Props) {
               return [{ id: line.lineId, productId: product.id, stockKey: line.variantId ?? product.id, variantId: line.variantId, name: product.name, expiryDate: line.expiryDate, days, quantity, variantLabel: line.variantLabelSnapshot }]
             })
             : [])
-          const trackedProductIds = new Set(purchases.flatMap((purchase) => purchase.lines.filter((line) => line.lineId && line.expiryDate).map((line) => line.productId)))
+          const trackedProductIds = new Set(purchases.filter((purchase) => purchase.status === 'confirmed').flatMap((purchase) => purchase.lines.filter((line) => line.lineId && line.expiryDate).map((line) => line.productId)))
           for (const product of products) {
             if (trackedProductIds.has(product.id) || product.quantity <= 0) continue
             const days = daysUntilExpiry(product.attributes?.expiryDate)
