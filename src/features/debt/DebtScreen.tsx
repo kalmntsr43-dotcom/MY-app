@@ -79,12 +79,23 @@ export function DebtScreen({ store }: Props) {
       const debt = supplierDebts.find((item) => item.id === allocation.debtId)
       if (debt) paidByDebt.set(debt.id, (paidByDebt.get(debt.id) ?? 0) + allocation.amount)
     }
+    const returnsByPurchase = new Map<string, PurchaseReturn[]>()
     for (const returned of purchaseReturns.filter((item) => purchaseIds.has(item.purchaseId))) {
-      const linkedDebt = supplierDebts.find((item) => item.referenceId === returned.purchaseId)
+      const rows = returnsByPurchase.get(returned.purchaseId) ?? []
+      rows.push(returned)
+      returnsByPurchase.set(returned.purchaseId, rows)
+    }
+    for (const [purchaseId, rows] of returnsByPurchase) {
+      const linkedDebt = supplierDebts.find((item) => item.referenceId === purchaseId)
       if (!linkedDebt) continue
       const paid = paidByDebt.get(linkedDebt.id) ?? 0
-      const returnCredit = Math.max(0, linkedDebt.originalAmount - paid - linkedDebt.remainingAmount)
-      if (returnCredit > 0) events.push({ id: 'return:' + returned.id, dateKey: returned.dateKey, title: 'مرتجع شراء', detail: 'مرتجع فاتورة ' + returned.purchaseId.slice(0, 8) + ' · إجمالي المرتجع ' + formatMoney(returned.totalAmount), increase: 0, decrease: Math.min(returned.totalAmount, returnCredit), sort: 1 })
+      let unappliedReturnCredit = Math.max(0, linkedDebt.originalAmount - paid - linkedDebt.remainingAmount)
+      rows.sort((a, b) => a.dateKey.localeCompare(b.dateKey))
+      for (const returned of rows) {
+        const applied = Math.min(returned.totalAmount, unappliedReturnCredit)
+        unappliedReturnCredit -= applied
+        if (applied > 0) events.push({ id: 'return:' + returned.id, dateKey: returned.dateKey, title: 'مرتجع شراء', detail: 'مرتجع فاتورة ' + returned.purchaseId.slice(0, 8) + ' · إجمالي المرتجع ' + formatMoney(returned.totalAmount), increase: 0, decrease: applied, sort: 1 })
+      }
     }
     for (const payment of payments.filter((item) => item.partyType === 'supplier' && item.partyId === partyId)) {
       const allocations = paymentAllocations.filter((item) => item.paymentId === payment.id)
@@ -175,13 +186,13 @@ export function DebtScreen({ store }: Props) {
       setError('المتصفح منع فتح نافذة الكشف')
       return
     }
-    const rows = selectedDebts.map((debt) => (
-      `<tr><td>${escapeHtml(debt.dateKey)}</td><td>${formatMoney(debt.originalAmount)}</td><td>${formatMoney(debt.remainingAmount)}</td><td>${debt.settled ? 'مسدد' : 'مفتوح'}</td></tr>`
-    )).join('')
+    const rows = partyType === 'supplier'
+      ? supplierLedger.map((item) => `<tr><td>${escapeHtml(item.dateKey)}</td><td>${escapeHtml(item.title)} · ${escapeHtml(item.detail)}</td><td>${formatMoney(item.increase)}</td><td>${formatMoney(item.decrease)}</td><td>${formatMoney(item.balance)}</td></tr>`).join('')
+      : selectedDebts.map((debt) => `<tr><td>${escapeHtml(debt.dateKey)}</td><td>دين مستحق</td><td>${formatMoney(debt.originalAmount)}</td><td>${formatMoney(debt.remainingAmount)}</td><td>${debt.settled ? 'مسدد' : 'مفتوح'}</td></tr>`).join('')
     win.document.write(`
       <html dir="rtl"><head><title>كشف حساب</title></head><body>
       <h2>${escapeHtml(store.name)}</h2><h3>كشف حساب ${escapeHtml(selectedParty.name)}</h3>
-      <table border="1" cellpadding="8"><thead><tr><th>التاريخ</th><th>الأصل</th><th>المتبقي</th><th>الحالة</th></tr></thead><tbody>${rows}</tbody></table>
+      <table border="1" cellpadding="8"><thead><tr><th>التاريخ</th><th>البيان</th><th>عليه</th><th>له</th><th>الرصيد أو المتبقي</th></tr></thead><tbody>${rows}</tbody></table>
       <h3>الرصيد الحالي: ${formatMoney(selectedParty.balance)}</h3>
       <button onclick="print();close()">طباعة</button>
       </body></html>
