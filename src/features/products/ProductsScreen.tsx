@@ -50,6 +50,7 @@ export function ProductsScreen({ store }: Props) {
   const [variantDraft, setVariantDraft] = useState({ size: '', color: '', model: '', sku: '', barcode: '', retailPrice: '', wholesalePrice: '' })
   const [variantBusy, setVariantBusy] = useState(false)
   const [draft, setDraft] = useState(defaultDraft)
+  const [customCategory, setCustomCategory] = useState('')
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const reloadSequence = useRef(0)
@@ -95,6 +96,7 @@ export function ProductsScreen({ store }: Props) {
     setEditing(null)
     setFormOpen(true)
     setDraft(defaultDraft)
+    setCustomCategory('')
     setError('')
     setNotice('')
   }
@@ -173,7 +175,7 @@ export function ProductsScreen({ store }: Props) {
         barcode: draft.unitBarcode || draft.barcode,
         unitBarcode: draft.unitBarcode || draft.barcode,
         cartonBarcode: draft.cartonBarcode,
-        category: draft.category,
+        category: draft.category === 'أخرى' ? (customCategory.trim() || 'أخرى') : draft.category,
         quantity,
         unit: draft.unit,
         unitsPerCarton,
@@ -385,7 +387,7 @@ export function ProductsScreen({ store }: Props) {
                 ))}
               </div>
               {draft.category === 'أخرى' && (
-                <input className="mt-3 min-h-12 w-full rounded-xl border px-3 dark:border-slate-700 dark:bg-[#0f2a47]" placeholder="اكتب اسم الصنف" value={draft.name && !['مواد غذائية وبقالة','ملابس وأحذية','عطور وتجميل','جوالات وإلكترونيات','أدوات منزلية','جملة وتوزيع','أخرى'].includes(draft.category) ? draft.category : ''} onChange={(event) => setDraft({ ...draft, category: event.target.value })} />
+                <input className="mt-3 min-h-12 w-full rounded-xl border px-3 dark:border-slate-700 dark:bg-[#0f2a47]" placeholder="اكتب اسم الصنف" value={customCategory} onChange={(event) => setCustomCategory(event.target.value)} />
               )}
             </div>
           )}
