@@ -1,5 +1,5 @@
 import 'fake-indexeddb/auto'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '../data/db'
 import { completeFirstRun } from './setup'
 
@@ -28,6 +28,7 @@ describe('معالج أول تشغيل', () => {
 
     expect(store.onboardingCompleted).toBe(true)
     expect(store.currencyCode).toBe('YER')
+    expect(store.syncStatus).toBe('pending_link')
     const cash = await db.cashAccounts.where('storeId').equals(store.id).first()
     expect(cash?.balance).toBe(2000)
     expect(cash?.openingBalance).toBe(2000)
