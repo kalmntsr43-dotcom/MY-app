@@ -83,7 +83,9 @@ export function SettingsScreen({ store, onStoreChange }: Props) {
       const url = URL.createObjectURL(blob)
       const link = document.createElement('a')
       link.href = url
-      link.download = `daftar-backup-${new Date().toISOString().slice(0, 10)}.json`
+      const localDate = new Date()
+      const dateStamp = `${localDate.getFullYear()}-${String(localDate.getMonth() + 1).padStart(2, "0")}-${String(localDate.getDate()).padStart(2, "0")}`
+      link.download = `daftar-backup-${dateStamp}.json`
       link.style.display = 'none'
       document.body.appendChild(link)
       link.click()
@@ -92,7 +94,9 @@ export function SettingsScreen({ store, onStoreChange }: Props) {
       window.setTimeout(() => URL.revokeObjectURL(url), 60_000)
       localStorage.setItem('last-backup-date', new Date().toISOString())
       setBackupReminder(false)
-      setSuccess('تم تجهيز النسخة الاحتياطية للتنزيل')
+      const storeCount = payload.tables.stores.length
+      const recordCount = Object.values(payload.tables).reduce((total, rows) => total + rows.length, 0)
+      setSuccess(`تم تجهيز النسخة للتنزيل: ${storeCount} محل و${recordCount} سجل. احفظ الملف خارج الهاتف ولا تشاركه لأنه يحتوي على بياناتك التجارية.`)
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'تعذر تصدير النسخة')
     }
