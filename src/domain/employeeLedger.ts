@@ -19,6 +19,54 @@ export interface EmployeeBalance {
   advanceBalance: number
 }
 
+export function calculateEmployeeWage(term: Pick<EmployeePayTerm, 'frequency' | 'amountYer' | 'standardUnitsPerPeriod'>, quantity: number): number {
+  if (!validMoney(term.amountYer) || !validQuantity(quantity) || !validQuantity(term.standardUnitsPerPeriod)) {
+    throw new Error('قيمة الأجر أو كمية العمل أو الوحدات القياسية غير صالحة.')
+  }
+  const numerator = term.amountYer * quantity
+  if (!Number.isSafeInteger(numerator)) throw new Error('قيمة احتساب الأجر تتجاوز الحد الحسابي الآمن.')
+  const amount = Math.round(term.frequency === 'daily' ? numerator : numerator / term.standardUnitsPerPeriod)
+  if (!validMoney(amount)) throw new Error('نتيجة احتساب الأجر غير صالحة.')
+  return amount
+}
+
+export function summarizeEmployeeLedger(rows: EmployeeLedgerEntry[]): EmployeeBalance {
+  const byId = new Map(rows.map(row => [row.id, row]))
+  const totals: EmployeeBalance = { earned: 0, paid: 0, deductions: 0, payable: 0, advancesIssued: 0, advancesRepaid: 0, advancesRecovered: 0, advanceBalance: 0 }
+  const reversed = new Set<string>()
+  const add = (key: keyof EmployeeBalance, value: number) => {
+    const next = totals[key] + value
+    if (!Number.isSafeInteger(next)) throw new Error('إجمالي كشف الموظف تجاوز الحد الحسابي الآمن.')
+    totals[key] = next
+  }
+  for (const row of rows) {
+    let source = row
+    let sign = 1
+    if (row.movementType === 'reversal') {
+      const original = row.reversalOfId ? byId.get(row.reversalOfId) : undefined
+      if (!original || original.movementType === 'reversal' || original.storeId !== row.storeId || original.employeeId !== row.employeeId ||
+          original.amountYer !== row.amountYer || row.payableDelta !== -original.payableDelta ||
+          row.advanceBalanceDelta !== -original.advanceBalanceDelta || reversed.has(original.id)) {
+        throw new Error('يوجد عكس غير مطابق لحركته الأصلية؛ راجع كشف الموظف.')
+      }
+      reversed.add(original.id)
+      source = original
+      sign = -1
+    } else if (row.reversalOfId) {
+      throw new Error('مرجع العكس موجود في حركة ليست عكساً.')
+    }
+    if (source.movementType === 'wage_accrual' || source.movementType === 'bonus_accrual') add('earned', sign * source.amountYer)
+    if (source.movementType === 'payment') add('paid', sign * source.amountYer)
+    if (source.movementType === 'deduction') add('deductions', sign * source.amountYer)
+    if (source.movementType === 'advance_issued') add('advancesIssued', sign * source.amountYer)
+    if (source.movementType === 'advance_repayment') add('advancesRepaid', sign * source.amountYer)
+    if (source.movementType === 'advance_recovery') add('advancesRecovered', sign * source.amountYer)
+    add('payable', row.payableDelta)
+    add('advanceBalance', row.advanceBalanceDelta)
+  }
+  return totals
+}
+
 export async function listEmployees(storeId: string): Promise<Employee[]> {
   return db.employees.where('storeId').equals(storeId).toArray()
 }
@@ -26,22 +74,7 @@ export async function listEmployees(storeId: string): Promise<Employee[]> {
 export async function getEmployeeBalance(storeId: string, employeeId: string): Promise<EmployeeBalance> {
   const rows = await db.employeeLedgerEntries.where('[storeId+employeeId+dateKey]')
     .between([storeId, employeeId, '0000-01-01'], [storeId, employeeId, '\uffff']).toArray()
-  const byId = new Map(rows.map(row => [row.id, row]))
-  const totals: EmployeeBalance = { earned: 0, paid: 0, deductions: 0, payable: 0, advancesIssued: 0, advancesRepaid: 0, advancesRecovered: 0, advanceBalance: 0 }
-  for (const row of rows) {
-    const source = row.movementType === 'reversal' && row.reversalOfId ? byId.get(row.reversalOfId) : row
-    if (!source) throw new Error('يوجد عكس دون حركة أصلية؛ راجع كشف الموظف.')
-    const sign = row.movementType === 'reversal' ? -1 : 1
-    if (source.movementType === 'wage_accrual' || source.movementType === 'bonus_accrual') totals.earned += sign * source.amountYer
-    if (source.movementType === 'payment') totals.paid += sign * source.amountYer
-    if (source.movementType === 'deduction') totals.deductions += sign * source.amountYer
-    if (source.movementType === 'advance_issued') totals.advancesIssued += sign * source.amountYer
-    if (source.movementType === 'advance_repayment') totals.advancesRepaid += sign * source.amountYer
-    if (source.movementType === 'advance_recovery') totals.advancesRecovered += sign * source.amountYer
-    totals.payable += row.payableDelta
-    totals.advanceBalance += row.advanceBalanceDelta
-  }
-  return totals
+  return summarizeEmployeeLedger(rows)
 }
 
 function makeLedger(input: Omit<EmployeeLedgerEntry, 'id' | 'createdAt' | 'updatedAt'>): EmployeeLedgerEntry {
@@ -131,11 +164,7 @@ export async function approveWork(storeId: string, workEntryId: string): Promise
     if (!employee || employee.storeId !== storeId || employee.status !== 'active' || !term || term.storeId !== storeId || term.employeeId !== employee.id || term.workUnit !== work.workUnit || work.workDate < term.effectiveFrom || (term.effectiveTo && work.workDate > term.effectiveTo)) throw new Error('تعذر التحقق من الموظف أو اتفاق الأجر أو تاريخ سريانه.')
     const existing = await db.employeeLedgerEntries.where('workEntryId').equals(work.id).first()
     if (existing) throw new Error('تم إنشاء استحقاق لهذا السجل مسبقاً.')
-    const numerator = term.amountYer * work.quantity
-    if (!Number.isSafeInteger(numerator)) throw new Error('قيمة احتساب الأجر تتجاوز الحد الحسابي الآمن.')
-    const raw = term.frequency === 'daily' ? numerator : numerator / term.standardUnitsPerPeriod
-    const amount = Math.round(raw)
-    if (!validMoney(amount)) throw new Error('نتيجة احتساب الأجر غير صالحة.')
+    const amount = calculateEmployeeWage(term, work.quantity)
     const ledger = makeLedger({ storeId, employeeId: employee.id, movementType: 'wage_accrual', amountYer: amount, payableDelta: amount, advanceBalanceDelta: 0, dateKey: work.workDate, periodStart: work.workDate, periodEnd: work.workDate, workEntryId: work.id, description: 'استحقاق عمل معتمد', reason: work.note, idempotencyKey: work.idempotencyKey })
     await db.employeeLedgerEntries.add(ledger)
     await db.employeeWorkEntries.update(work.id, { status: 'approved', approvedAt: nowIso(), approvedBy: 'owner-local', updatedAt: nowIso() })
