@@ -1327,5 +1327,145 @@ end;
 $function$
 ;
 
+
+-- Validate each allocation against the source purchase line and its remaining
+-- quantity. This prevents a modified client from assigning stock to another
+-- store, product, variant, or already-consumed lot.
+create or replace function public.validate_sale_line_lot_allocations()
+returns trigger
+language plpgsql
+security definer
+set search_path = pg_catalog, public
+as $function$
+declare
+  v_allocation record;
+  v_purchase_line public.purchase_lines%rowtype;
+  v_purchase_status text;
+  v_sold numeric(20,0);
+  v_restored numeric(20,0);
+  v_supplier_returned numeric(20,0);
+  v_available numeric(20,0);
+begin
+  if coalesce(jsonb_typeof(new.lot_allocations),'array') <> 'array' then
+    raise exception 'invalid_sale_lot_allocations';
+  end if;
+
+  for v_allocation in
+    select purchase_id,purchase_line_id,sum(quantity)::numeric(20,0) as quantity
+    from jsonb_to_recordset(coalesce(new.lot_allocations,'[]'::jsonb))
+      as x(purchase_id uuid,purchase_line_id uuid,quantity numeric)
+    group by purchase_id,purchase_line_id
+  loop
+    if v_allocation.purchase_id is null or v_allocation.purchase_line_id is null
+       or v_allocation.quantity <= 0 or v_allocation.quantity <> trunc(v_allocation.quantity) then
+      raise exception 'invalid_sale_lot_allocation_item';
+    end if;
+
+    select pl.*,p.status
+      into v_purchase_line,v_purchase_status
+    from public.purchase_lines pl
+    join public.purchases p
+      on p.store_id=pl.store_id and p.id=pl.purchase_id
+    where pl.store_id=new.store_id
+      and pl.id=v_allocation.purchase_line_id
+      and pl.purchase_id=v_allocation.purchase_id
+      and pl.product_id=new.product_id
+      and pl.variant_id is not distinct from new.variant_id
+    for update of pl;
+
+    if not found or v_purchase_status <> 'confirmed' then
+      raise exception 'sale_lot_reference_not_available';
+    end if;
+
+    select coalesce(sum((a.item->>'quantity')::numeric),0)
+      into v_sold
+    from public.sale_lines sl
+    join public.sales s on s.store_id=sl.store_id and s.id=sl.sale_id
+    cross join lateral jsonb_array_elements(coalesce(sl.lot_allocations,'[]'::jsonb)) a(item)
+    where sl.store_id=new.store_id and s.status='confirmed'
+      and sl.id <> new.id
+      and a.item->>'purchase_line_id'=v_allocation.purchase_line_id::text;
+
+    select coalesce(sum((a.item->>'quantity')::numeric),0)
+      into v_restored
+    from public.sale_return_lines srl
+    cross join lateral jsonb_array_elements(coalesce(srl.lot_allocations,'[]'::jsonb)) a(item)
+    where srl.store_id=new.store_id
+      and a.item->>'purchase_line_id'=v_allocation.purchase_line_id::text;
+
+    select coalesce(sum(prl.quantity),0)
+      into v_supplier_returned
+    from public.purchase_return_lines prl
+    where prl.store_id=new.store_id
+      and prl.purchase_line_id=v_allocation.purchase_line_id;
+
+    v_available := v_purchase_line.quantity-v_sold+v_restored-v_supplier_returned;
+    if v_available < v_allocation.quantity then
+      raise exception 'sale_lot_quantity_exceeded';
+    end if;
+  end loop;
+
+  return new;
+end;
+$function$;
+
+drop trigger if exists trg_validate_sale_line_lot_allocations on public.sale_lines;
+create trigger trg_validate_sale_line_lot_allocations
+before insert or update of lot_allocations on public.sale_lines
+for each row execute function public.validate_sale_line_lot_allocations();
+
+-- A lot already used by a sale cannot be cancelled or returned to the supplier.
+-- First record a customer return so its lot quantity is restored explicitly.
+create or replace function public.prevent_reversal_of_sold_purchase_lot()
+returns trigger
+language plpgsql
+security definer
+set search_path = pg_catalog, public
+as $function$
+begin
+  if tg_table_name='purchase_return_lines' then
+    if exists (
+      select 1
+      from public.sale_lines sl
+      join public.sales s on s.store_id=sl.store_id and s.id=sl.sale_id
+      cross join lateral jsonb_array_elements(coalesce(sl.lot_allocations,'[]'::jsonb)) a(item)
+      where sl.store_id=new.store_id and s.status='confirmed'
+        and a.item->>'purchase_line_id'=new.purchase_line_id::text
+    ) then
+      raise exception 'purchase_lot_has_been_sold';
+    end if;
+    return new;
+  end if;
+
+  if tg_table_name='purchases' and old.status='confirmed' and new.status='cancelled' then
+    if exists (
+      select 1
+      from public.purchase_lines pl
+      join public.sale_lines sl on sl.store_id=pl.store_id
+      join public.sales s on s.store_id=sl.store_id and s.id=sl.sale_id
+      cross join lateral jsonb_array_elements(coalesce(sl.lot_allocations,'[]'::jsonb)) a(item)
+      where pl.store_id=old.store_id and pl.purchase_id=old.id
+        and s.status='confirmed'
+        and a.item->>'purchase_line_id'=pl.id::text
+    ) then
+      raise exception 'purchase_contains_sold_lot';
+    end if;
+    return new;
+  end if;
+
+  return coalesce(new,old);
+end;
+$function$;
+
+drop trigger if exists trg_prevent_return_of_sold_purchase_lot on public.purchase_return_lines;
+create trigger trg_prevent_return_of_sold_purchase_lot
+before insert on public.purchase_return_lines
+for each row execute function public.prevent_reversal_of_sold_purchase_lot();
+
+drop trigger if exists trg_prevent_cancel_of_sold_purchase_lot on public.purchases;
+create trigger trg_prevent_cancel_of_sold_purchase_lot
+before update of status on public.purchases
+for each row execute function public.prevent_reversal_of_sold_purchase_lot();
+
 commit;
 notify pgrst, 'reload schema';
