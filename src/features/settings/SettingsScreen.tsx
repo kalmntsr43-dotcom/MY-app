@@ -30,7 +30,7 @@ export function SettingsScreen({ store, onStoreChange }: Props) {
     if (navigator.storage?.persisted) {
       void navigator.storage.persisted().then(setPersistentStorage)
     }
-    const lastBackup = localStorage.getItem('last-backup-date')
+    const lastBackup = localStorage.getItem(`last-backup-date:${store.id}`)
     if (!lastBackup) {
       setBackupReminder(true)
     } else {
@@ -92,7 +92,7 @@ export function SettingsScreen({ store, onStoreChange }: Props) {
       link.remove()
       // Keep the object URL alive long enough for mobile browsers to begin the download.
       window.setTimeout(() => URL.revokeObjectURL(url), 60_000)
-      localStorage.setItem('last-backup-date', new Date().toISOString())
+      localStorage.setItem(`last-backup-date:${store.id}`, new Date().toISOString())
       setBackupReminder(false)
       const storeCount = payload.tables.stores.length
       const recordCount = Object.values(payload.tables).reduce((total, rows) => total + rows.length, 0)
