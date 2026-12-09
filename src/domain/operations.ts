@@ -499,6 +499,7 @@ export async function createPurchase(input: PurchaseInput): Promise<Purchase> {
   for (const line of input.lines) {
     if (!Number.isSafeInteger(line.quantity) || line.quantity <= 0) throw new Error('كمية الشراء يجب أن تكون عدداً صحيحاً موجباً')
     if (!Number.isSafeInteger(line.unitCost) || line.unitCost < 0) throw new Error('تكلفة الشراء غير صحيحة')
+    if (line.expiryDate !== undefined && (!/^\\d{4}-\\d{2}-\\d{2}$/.test(line.expiryDate) || !Number.isFinite(Date.parse(`${line.expiryDate}T00:00:00Z`)) || new Date(`${line.expiryDate}T00:00:00Z`).toISOString().slice(0, 10) !== line.expiryDate)) throw new Error('تاريخ انتهاء الصلاحية غير صحيح')
     const expectedLineTotal = line.quantity * line.unitCost
     if (!Number.isSafeInteger(expectedLineTotal) || (line.lineTotal !== undefined && line.lineTotal !== expectedLineTotal)) throw new Error('إجمالي سطر الشراء غير صحيح')
   }
@@ -518,7 +519,8 @@ export async function createPurchase(input: PurchaseInput): Promise<Purchase> {
           stored.enteredQuantity === requested.quantity &&
           stored.enteredUnit === (requested.unit ?? product!.unit) &&
           stored.unitCost === requested.unitCost &&
-          stored.lineTotal === requestedLineTotal
+          stored.lineTotal === requestedLineTotal &&
+          stored.expiryDate === requested.expiryDate
       })).then((matches) => matches.every(Boolean))
       if (!sameLines ||
           existing.supplierId !== input.supplierId ||
@@ -598,7 +600,7 @@ export async function createPurchase(input: PurchaseInput): Promise<Purchase> {
       product.lastKnownCost = calculateLastKnownCost(line.unitCost, enteredUnit, product.unit, product.unitsPerCarton)
       product.updatedAt = new Date().toISOString()
       await db.products.put(product)
-      persistedLines.push({ lineId: uuid(), productId: line.productId, variantId: variant?.id, variantLabelSnapshot: variant ? variantSnapshotLabel(variant) : undefined, quantity: stockQuantity, enteredQuantity: line.quantity, enteredUnit, conversionFactorSnapshot: enteredUnit === 'carton' ? product.unitsPerCarton : undefined, unitCost: line.unitCost, lineTotal })
+      persistedLines.push({ lineId: uuid(), productId: line.productId, variantId: variant?.id, variantLabelSnapshot: variant ? variantSnapshotLabel(variant) : undefined, quantity: stockQuantity, enteredQuantity: line.quantity, enteredUnit, conversionFactorSnapshot: enteredUnit === 'carton' ? product.unitsPerCarton : undefined, unitCost: line.unitCost, lineTotal, expiryDate: line.expiryDate })
     }
 
     const purchase: Purchase = { ...base(input.storeId), dateKey, supplierId: input.supplierId, lines: persistedLines, total, cashPaid: input.cashPaid, creditPaid: input.creditPaid, status: 'confirmed', idempotencyKey: input.idempotencyKey }
