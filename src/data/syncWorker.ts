@@ -37,6 +37,8 @@ const SUPPORTED_EVENTS: SyncEventType[] = [
   'supplier.created',
   'debt.opening_created',
   'day_close.created',
+  'suspended_cart.upserted',
+  'suspended_cart.deleted',
 ]
 
 export interface SyncWorkerSummary {
@@ -250,6 +252,45 @@ function validateDocumentDebt(
 async function applyEvent(event: SyncOutboxRecord): Promise<void> {
   const client = getSupabaseClient()
   const payload = asRecord(event.payload, 'الحدث')
+  if (event.eventType === 'suspended_cart.upserted') {
+    const cart = asRecord(payload.cart, 'السلة المعلقة')
+    if (cart.storeId !== event.storeId || cart.idempotencyKey !== event.idempotencyKey ||
+        !Array.isArray(cart.lines)) {
+      throw new Error('السلة المعلقة لا تطابق المحل أو مفتاح المزامنة.')
+    }
+    const lines = await Promise.all(cart.lines.map(async (raw) => {
+      const line = asRecord(raw, 'صنف السلة المعلقة')
+      return {
+        product_id: await requireRemoteId(event.storeId, 'product', requiredString(line.productId, 'معرّف المنتج'), 'المنتج'),
+        variant_id: line.variantId ? await requireRemoteId(event.storeId, 'productVariant', requiredString(line.variantId, 'معرّف المتغير'), 'متغير المنتج') : null,
+        quantity: requiredInteger(line.quantity, 'كمية الصنف'),
+        unit: requiredString(line.unit, 'وحدة الصنف'),
+        unit_price: requiredInteger(line.unitPrice, 'سعر الوحدة'),
+      }
+    }))
+    const customerId = cart.customerId
+      ? await requireRemoteId(event.storeId, 'customer', requiredString(cart.customerId, 'معرّف العميل'), 'العميل')
+      : null
+    const { error } = await client.from('suspended_carts').upsert({
+      id: requiredString(cart.id, 'معرّف السلة'),
+      store_id: event.storeId,
+      name: requiredString(cart.name, 'اسم السلة'),
+      lines,
+      discount: requiredInteger(cart.discount, 'خصم السلة'),
+      customer_id: customerId,
+      suspended_at: requiredString(cart.suspendedAt, 'وقت تعليق السلة'),
+      updated_at: requiredString(cart.updatedAt, 'وقت تحديث السلة'),
+    }, { onConflict: 'id' })
+    if (error) throw error
+    return
+  }
+  if (event.eventType === 'suspended_cart.deleted') {
+    const cartId = requiredString(payload.cartId, 'معرّف السلة المحذوفة')
+    const { error } = await client.from('suspended_carts').delete()
+      .eq('id', cartId).eq('store_id', event.storeId)
+    if (error) throw error
+    return
+  }
   if (event.eventType === 'day_close.created') {
     const close = asRecord(payload.dayClose, 'إقفال اليوم')
     if (close.storeId !== event.storeId || close.idempotencyKey !== event.idempotencyKey) {
