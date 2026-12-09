@@ -219,7 +219,7 @@ export function HomeDashboard({ store }: Props) {
               {soonToExpireLots.length > 0 && (
                 <NavLink to="/inventory" className="dashboard-alert dashboard-alert-warning flex min-h-[76px] items-center gap-3 rounded-xl border p-3">
                   <CalendarDays size={20} className="shrink-0" />
-                  <span className="min-w-0"><strong className="block text-sm">{soonToExpireLots.length} دفعات تقترب من الانتهاء</strong><span className="mt-1 block text-xs leading-5">الأقرب: {soonToExpireLots[0].name}</span></span>
+                  <span className="min-w-0"><strong className="block text-sm">{soonToExpireLots.length} دفعات تقترب من الانتهاء</strong><span className="mt-1 block text-xs leading-5">الأقرب: {soonToExpireLots[0].name} · تاريخ الانتهاء {soonToExpireLots[0].expiryDate}</span></span>
                   <ArrowLeft size={16} className="mr-auto shrink-0" />
                 </NavLink>
               )}
@@ -233,7 +233,7 @@ export function HomeDashboard({ store }: Props) {
               {data.unknownCostLineCount > 0 && (
                 <NavLink to="/products" className="dashboard-alert dashboard-alert-warning flex min-h-[76px] items-center gap-3 rounded-xl border p-3">
                   <AlertTriangle size={20} className="shrink-0" />
-                  <span className="min-w-0"><strong className="block text-sm">{data.unknownCostLineCount} أسطر مبيعات بتكلفة غير معروفة</strong><span className="mt-1 block text-xs leading-5">راجع تكاليف الأصناف قبل الاعتماد على الربح التقديري</span></span>
+                  <span className="min-w-0"><strong className="block text-sm">{data.unknownCostLineCount} أسطر من مبيعات اليوم بتكلفة غير معروفة</strong><span className="mt-1 block text-xs leading-5">راجع تكاليف الأصناف قبل الاعتماد على الربح التقديري</span></span>
                   <ArrowLeft size={16} className="mr-auto shrink-0" />
                 </NavLink>
               )}
