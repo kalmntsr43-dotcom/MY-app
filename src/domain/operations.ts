@@ -1124,16 +1124,6 @@ export async function createSaleReturn(input: SaleReturnInput): Promise<SaleRetu
       const sourceLine = candidates[0]
       if (request.saleLineId && sourceLine.lineId !== request.saleLineId) throw new Error('مرجع سطر فاتورة البيع غير مطابق')
       const quantity = request.quantity
-      if (sourceLine.lineId) {
-        const availableLots = await allocateAdjustmentLots(
-          input.storeId, sourceLine.productId, sourceLine.variantId, Number.MAX_SAFE_INTEGER,
-        )
-        const availableForSourceLot = availableLots.find((allocation) =>
-          allocation.purchaseLineId === sourceLine.lineId)?.quantity ?? 0
-        if (quantity > availableForSourceLot) {
-          throw new Error('كمية مرتجع الشراء تتجاوز الرصيد المتاح من دفعة الشراء بعد المبيعات والمرتجعات والتسويات')
-        }
-      }
       const sourceLineKey = sourceLine.lineId ?? lineKey
       const previous = returnedByLine.get(sourceLineKey) ?? { quantity: 0, amount: 0, cost: 0 }
       const cumulativeQuantity = previous.quantity + quantity
@@ -1414,6 +1404,16 @@ export async function createPurchaseReturn(input: PurchaseReturnInput): Promise<
         }
       }
       const quantity = request.quantity
+      if (sourceLine.lineId) {
+        const availableLots = await allocateAdjustmentLots(
+          input.storeId, sourceLine.productId, sourceLine.variantId, Number.MAX_SAFE_INTEGER,
+        )
+        const availableForSourceLot = availableLots.find((allocation) =>
+          allocation.purchaseLineId === sourceLine.lineId)?.quantity ?? 0
+        if (quantity > availableForSourceLot) {
+          throw new Error('كمية مرتجع الشراء تتجاوز الرصيد المتاح من دفعة الشراء بعد المبيعات والمرتجعات والتسويات')
+        }
+      }
       const sourceLineKey = sourceLine.lineId ?? lineKey
       const previous = returnedByLine.get(sourceLineKey) ?? { quantity: 0, amount: 0 }
       const cumulativeQuantity = previous.quantity + quantity
