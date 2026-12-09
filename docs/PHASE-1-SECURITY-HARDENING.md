@@ -4,13 +4,13 @@
 This branch contains proposed, reviewable changes only. It does not modify the live Supabase project, production data, the master branch, or the Vercel deployment.
 
 ## Confirmed production findings (read-only checks, 2026-12-09)
-- Authenticated store members had direct SELECT grants on `products.last_known_cost` and `products.stock_value`; the product RLS policy grants reads to all active store members, including cashiers.
-- Product variants also expose `unit_cost` and `stock_value` through column-level SELECT grants.
+- Authenticated store members had table-level SELECT on cost-bearing tables. This exposed product and variant costs/valuation, purchase-line unit costs, sale/return costs, damage costs, and stock-movement cost impact to any active store member covered by the table's RLS policy.
+- The same issue affected `product_variants`, `purchase_lines`, `sale_lines`, `sale_return_lines`, `damages`, and `stock_movements`.
 - The initial store snapshot RPC materializes full product rows and the snapshot reader previously returned those rows unchanged.
 - The latest FK audit found 27 FK constraints without a supporting leading-column index. This differs from the earlier provisional count of 21; the 27-item list is the current query result.
 
 ## Changes staged on this branch
-1. Revoke direct SELECT on product and product-variant cost/valuation columns for the shared authenticated role.
+1. Revoke table-wide SELECT on all cost-bearing tables for the shared authenticated role, then grant SELECT only on non-cost columns.
 2. Add `read_product_sync_base`, a SECURITY DEFINER RPC that returns full product sync-base data only to an authenticated store owner/manager.
 3. Change the optimistic product-conflict resolver to call that manager-only RPC instead of selecting `products.*`.
 4. Redact cost/valuation keys from cashier snapshot responses while preserving numeric defaults required by the existing hydration mapper.
