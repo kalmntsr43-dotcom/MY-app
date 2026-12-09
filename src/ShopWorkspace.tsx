@@ -319,7 +319,7 @@ export default function ShopWorkspace() {
             </NavLink>
             <div className="min-w-0">
               <p className="truncate text-sm font-black text-[#0f2a47] sm:text-base">دفتر المحل الذكي</p>
-              <p className="truncate text-xs text-slate-500">{store.name} <span className="mx-1 text-slate-300">/</span> {activeNavigation.label}</p>
+              <p className="truncate text-xs text-slate-500">{store.name} <span className="mx-1 text-slate-300">/</span> {activeNavigation.label} <span className="mx-1 text-slate-300">·</span> <span className="font-bold text-[#0B6B65]">{store.role === 'owner' ? 'مالك' : store.role === 'manager' ? 'مدير' : 'كاشير'}</span></p>
             </div>
           </div>
           <div className={"hidden items-center gap-2 rounded-full border px-3 py-2 text-xs font-bold sm:flex " + (isOnline ? "border-emerald-200 bg-emerald-50 text-emerald-800" : "border-amber-200 bg-amber-50 text-amber-900")} title="اتصال الجهاز بالإنترنت؛ لا يعني بالضرورة اكتمال المزامنة">
