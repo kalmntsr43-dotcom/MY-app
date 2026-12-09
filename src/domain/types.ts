@@ -15,6 +15,8 @@ export interface Store extends BaseRecord {
   activity: 'grocery' | 'electronics' | 'clothing' | 'perfume' | 'household' | 'wholesale' | 'mixed'
   role: Role
   ownerUserId?: string
+  /** Local-only until a future approved RPC binds this stable ID to the cloud. */
+  syncStatus?: 'pending_link' | 'linked'
   preventNegativeStock: boolean
   onboardingCompleted?: boolean
 }
