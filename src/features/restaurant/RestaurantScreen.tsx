@@ -5,6 +5,7 @@ import {
   calculateRestaurantLineTotal,
   createRestaurantOrder,
   parseRestaurantPrice,
+  parseRestaurantQuantity,
   readRestaurantWorkspace,
   updateRestaurantOrderStatus,
   validateRestaurantMenuItem,
@@ -125,9 +126,11 @@ export function RestaurantScreen({ store }: Props) {
       setOrderError('اختر الصنف وحجم الحصة أولاً.')
       return
     }
-    const count = Number(quantity)
-    if (!Number.isSafeInteger(count) || count < 1 || count > 999) {
-      setOrderError('أدخل كمية صحيحة من 1 إلى 999.')
+    let count: number
+    try {
+      count = parseRestaurantQuantity(quantity)
+    } catch (caught) {
+      setOrderError(caught instanceof Error ? caught.message : 'أدخل كمية صحيحة من 1 إلى 999.')
       return
     }
     const chosenAddons = selectedItem.addons.filter((addon) => selectedAddonIds.includes(addon.id))
@@ -197,7 +200,7 @@ export function RestaurantScreen({ store }: Props) {
         </div>
         <div className="mt-5 grid grid-cols-2 gap-2 sm:max-w-lg">
           <div className="rounded-xl bg-white/10 p-3"><p className="text-xs text-white/70">طلبات اليوم</p><p className="mt-1 text-xl font-black tabular-nums">{ordersToday.length}</p></div>
-          <div className="rounded-xl bg-white/10 p-3"><p className="text-xs text-white/70">إجمالي الطلبات غير الملغاة</p><p className="mt-1 text-xl font-black tabular-nums">{money(orderTotalToday)}</p></div>
+          <div className="rounded-xl bg-white/10 p-3"><p className="text-xs text-white/70">قيمة الطلبات غير الملغاة (ليست إيراداً)</p><p className="mt-1 text-xl font-black tabular-nums">{money(orderTotalToday)}</p></div>
         </div>
       </header>
 
