@@ -78,8 +78,11 @@ describe('phase 6 employee payroll ledger contracts', () => {
   })
 
   it('reversals reduce the original movement category totals, not only the net balances', () => {
-    expect(service).toContain("const source = row.movementType === 'reversal'")
-    expect(service).toContain('const sign = row.movementType === \'reversal\' ? -1 : 1')
+    expect(service).toContain('let source = row')
+    expect(service).toContain('source = original')
+    expect(service).toContain('let sign = 1')
+    expect(service).toContain('sign = -1')
+    expect(service).toContain("add('paid', sign * source.amountYer)")
   })
 
   it('approves work only within the exact employee pay-term validity interval', () => {
