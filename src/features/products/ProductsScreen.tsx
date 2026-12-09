@@ -409,18 +409,18 @@ export function ProductsScreen({ store }: Props) {
     <main className="page-products mx-auto w-full max-w-6xl px-3 py-5 sm:px-5 md:px-8">
       <header className="flex flex-col gap-4 rounded-[1.6rem] border border-slate-200/80 bg-white p-5 shadow-[0_12px_32px_rgba(16,36,58,0.045)] sm:flex-row sm:items-center sm:justify-between sm:p-6 dark:border-slate-700 dark:bg-[#0b2035]">
         <div className="min-w-0">
-          <p className="text-xs font-extrabold tracking-wide text-[#0B6B65] dark:text-teal-300">كتالوج المحل</p>
+          <p className="text-xs font-extrabold tracking-wide text-[#C94D0B] dark:text-orange-300">كتالوج المحل</p>
           <h1 className="mt-1 text-2xl font-black tracking-tight text-[#16324F] dark:text-slate-100 sm:text-[1.75rem]">المنتجات</h1>
           <p className="mt-2 max-w-xl text-sm leading-6 text-slate-500 dark:text-slate-400">كل الأصناف وأسعارها وأكوادها في مساحة واحدة واضحة وسهلة البحث.</p>
         </div>
-        <button type="button" className="inline-flex min-h-12 shrink-0 items-center justify-center gap-2 rounded-xl bg-[#0B6B65] px-5 font-extrabold text-white shadow-[0_8px_18px_rgba(11,107,101,0.18)] transition duration-200 hover:-translate-y-0.5 hover:bg-[#095a55] active:translate-y-0 active:scale-[0.98]" onClick={openNew}><span aria-hidden="true" className="text-xl leading-none">＋</span> إضافة منتج</button>
+        <button type="button" className="inline-flex min-h-12 shrink-0 items-center justify-center gap-2 rounded-xl bg-[#C94D0B] px-5 font-extrabold text-white shadow-[0_8px_18px_rgba(201,77,11,0.18)] transition duration-200 hover:-translate-y-0.5 hover:bg-[#A33E08] active:translate-y-0 active:scale-[0.98]" onClick={openNew}><span aria-hidden="true" className="text-xl leading-none">＋</span> إضافة منتج</button>
       </header>
 
       {(error || notice) && <p className={`mt-4 rounded-xl px-4 py-3 text-sm ${error ? 'border border-red-200 bg-red-50 text-red-800' : 'border border-emerald-200 bg-emerald-50 text-emerald-800'}`} role={error ? 'alert' : 'status'}>{error || notice}</p>}
 
       <section className="mt-5 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_8px_24px_rgba(16,36,58,0.04)] sm:p-5 dark:border-slate-700 dark:bg-[#0b2035]">
         <div className="mb-4 flex items-start gap-3">
-          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-teal-50 text-lg text-[#0B6B65] dark:bg-teal-300/10 dark:text-teal-200" aria-hidden="true">▦</span>
+          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-orange-50 text-lg text-[#C94D0B] dark:bg-orange-300/10 dark:text-orange-200" aria-hidden="true">▦</span>
           <div><p className="text-sm font-extrabold text-[#16324F] dark:text-slate-100">إضافة بالباركود</p><p className="mt-1 text-xs leading-5 text-slate-500 dark:text-slate-400">حدد نوع الملصق قبل المسح حتى يُحفظ الرقم في الخانة الصحيحة.</p></div>
         </div>
         <div className="mb-3 grid grid-cols-2 gap-2 rounded-xl bg-slate-100 p-1 dark:bg-slate-800">
@@ -432,7 +432,7 @@ export function ProductsScreen({ store }: Props) {
       </section>
 
       {loading && <p className="mt-4 rounded-xl bg-slate-100 px-4 py-3 text-sm text-slate-600" role="status">جارٍ تحميل المنتجات...</p>}
-      <aside className="mt-3 flex gap-3 rounded-2xl border border-teal-100 bg-teal-50/70 px-4 py-3 text-sm leading-6 text-teal-950 dark:border-teal-300/15 dark:bg-teal-300/[0.06] dark:text-teal-100">
+      <aside className="mt-3 flex gap-3 rounded-2xl border border-orange-100 bg-orange-50/70 px-4 py-3 text-sm leading-6 text-orange-950 dark:border-orange-300/15 dark:bg-orange-300/[0.06] dark:text-orange-100">
         <span className="mt-0.5 shrink-0 font-black" aria-hidden="true">i</span>
         <p><strong>مثال توضيحي:</strong> إذا احتوى الكرتون على 24 حبة، سجّل العدد 24 وضع باركود الكرتون في خانته. يبقى المخزون محسوباً بالحبات.</p>
       </aside>
@@ -440,7 +440,7 @@ export function ProductsScreen({ store }: Props) {
         <label className="relative block">
           <span className="sr-only">البحث في المنتجات</span>
           <span aria-hidden="true" className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-lg text-slate-400">⌕</span>
-          <input aria-label="البحث في المنتجات بالاسم أو الباركود أو التصنيف" className="min-h-13 w-full rounded-xl border border-slate-200 bg-white py-3 pr-11 pl-4 text-sm shadow-[0_3px_12px_rgba(16,36,58,0.035)] outline-none transition placeholder:text-slate-400 focus:border-teal-600 focus:ring-4 focus:ring-teal-500/10 dark:border-slate-700 dark:bg-[#0b2035]" placeholder="ابحث بالاسم أو الباركود أو التصنيف..." value={search} onChange={(event) => setSearch(event.target.value)} />
+          <input aria-label="البحث في المنتجات بالاسم أو الباركود أو التصنيف" className="min-h-13 w-full rounded-xl border border-slate-200 bg-white py-3 pr-11 pl-4 text-sm shadow-[0_3px_12px_rgba(16,36,58,0.035)] outline-none transition placeholder:text-slate-400 focus:border-orange-600 focus:ring-4 focus:ring-orange-500/10 dark:border-slate-700 dark:bg-[#0b2035]" placeholder="ابحث بالاسم أو الباركود أو التصنيف..." value={search} onChange={(event) => setSearch(event.target.value)} />
         </label>
         <label className="flex min-h-13 items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 shadow-[0_3px_12px_rgba(16,36,58,0.025)] dark:border-slate-700 dark:bg-[#0b2035] dark:text-slate-200">
           <input type="checkbox" checked={showArchived} onChange={(event) => setShowArchived(event.target.checked)} />
@@ -554,14 +554,14 @@ export function ProductsScreen({ store }: Props) {
         ) : (
           <div className="grid gap-3">
             {filtered.map((product) => (
-              <article key={product.id} className="group rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_5px_18px_rgba(16,36,58,0.035)] transition duration-200 hover:-translate-y-0.5 hover:border-teal-200 hover:shadow-[0_12px_26px_rgba(16,36,58,0.07)] dark:border-slate-700 dark:bg-[#0b2035] dark:hover:border-teal-800">
+              <article key={product.id} className="group rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_5px_18px_rgba(16,36,58,0.035)] transition duration-200 hover:-translate-y-0.5 hover:border-orange-200 hover:shadow-[0_12px_26px_rgba(16,36,58,0.07)] dark:border-slate-700 dark:bg-[#0b2035] dark:hover:border-orange-800">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
                     <h2 className="text-base font-extrabold text-[#16324F] dark:text-slate-100">{product.name}</h2>
                     <p className="mt-1 text-xs font-medium text-slate-500 dark:text-slate-400">{product.category || 'بدون تصنيف'}</p>
                     <div className="mt-3 flex flex-wrap gap-2">
                       <span className="rounded-lg bg-slate-100 px-3 py-2 text-xs font-bold text-slate-700 dark:bg-white/[0.06] dark:text-slate-200">المخزون: {product.quantity}</span>
-                      <span className="rounded-lg bg-teal-50 px-3 py-2 text-xs font-bold text-teal-800 dark:bg-teal-300/10 dark:text-teal-200">التجزئة: {formatMoney(product.retailPrice)}</span>
+                      <span className="rounded-lg bg-orange-50 px-3 py-2 text-xs font-bold text-orange-800 dark:bg-orange-300/10 dark:text-orange-200">التجزئة: {formatMoney(product.retailPrice)}</span>
                       <span className="rounded-lg bg-slate-50 px-3 py-2 text-xs font-bold text-slate-600 dark:bg-white/[0.04] dark:text-slate-300">الجملة: {formatMoney(product.wholesalePrice)}</span>
                     </div>
                     {product.attributes && Object.values(product.attributes).some(Boolean) && (
@@ -581,7 +581,7 @@ export function ProductsScreen({ store }: Props) {
                   </div>
                   <div className="flex gap-2">
                     <button type="button" className="min-h-11 rounded-xl border px-3" onClick={() => openEdit(product)}>تعديل</button>
-                    <button type="button" className="min-h-11 rounded-xl border border-teal-200 px-3 font-bold text-teal-800" onClick={() => void openVariants(product)}>المقاسات والخيارات</button>
+                    <button type="button" className="min-h-11 rounded-xl border border-orange-200 px-3 font-bold text-orange-800" onClick={() => void openVariants(product)}>المقاسات والخيارات</button>
                     {!product.archived && <button type="button" disabled={busy !== null} className="min-h-11 rounded-xl border border-red-300 px-3 text-red-700 disabled:opacity-50" onClick={() => void archive(product)}>أرشفة</button>}
                   </div>
                 </div>
@@ -592,9 +592,9 @@ export function ProductsScreen({ store }: Props) {
       </section>
 
       {variantProduct && (
-        <section className="mt-5 rounded-2xl border border-teal-200 bg-white p-5 shadow-lg dark:border-teal-900 dark:bg-[#0b2035]" aria-label="إدارة خيارات المنتج">
+        <section className="mt-5 rounded-2xl border border-orange-200 bg-white p-5 shadow-lg dark:border-orange-900 dark:bg-[#0b2035]" aria-label="إدارة خيارات المنتج">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div><p className="text-xs font-bold text-teal-700">إدارة المتغيرات</p><h2 className="text-lg font-black text-[#16324F] dark:text-white">{variantProduct.name}</h2><p className="mt-1 text-xs text-slate-500">أضف المقاس أو اللون أو الموديل، ثم أدخل الكمية والتكلفة من فاتورة الشراء.</p></div>
+            <div><p className="text-xs font-bold text-orange-700">إدارة المتغيرات</p><h2 className="text-lg font-black text-[#16324F] dark:text-white">{variantProduct.name}</h2><p className="mt-1 text-xs text-slate-500">أضف المقاس أو اللون أو الموديل، ثم أدخل الكمية والتكلفة من فاتورة الشراء.</p></div>
             <button type="button" className="min-h-10 rounded-lg border px-3 text-sm font-bold" onClick={() => setVariantProduct(null)}>إغلاق</button>
           </div>
           <div className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
@@ -614,7 +614,7 @@ export function ProductsScreen({ store }: Props) {
             <input inputMode="numeric" className="min-h-11 rounded-xl border px-3 dark:border-slate-700 dark:bg-[#0f2a47]" placeholder="سعر التجزئة" value={variantDraft.retailPrice} onChange={(e) => setVariantDraft({ ...variantDraft, retailPrice: e.target.value })} />
             <input inputMode="numeric" className="min-h-11 rounded-xl border px-3 dark:border-slate-700 dark:bg-[#0f2a47]" placeholder="سعر الجملة" value={variantDraft.wholesalePrice} onChange={(e) => setVariantDraft({ ...variantDraft, wholesalePrice: e.target.value })} />
           </div>
-          <button type="button" disabled={variantBusy} onClick={() => void saveVariant()} className="mt-3 min-h-11 rounded-xl bg-[#0B6B65] px-5 font-bold text-white disabled:opacity-50">{variantBusy ? 'جارٍ الحفظ...' : editingVariant ? 'حفظ التعديلات' : 'إضافة الخيار'}</button>
+          <button type="button" disabled={variantBusy} onClick={() => void saveVariant()} className="mt-3 min-h-11 rounded-xl bg-[#C94D0B] px-5 font-bold text-white disabled:opacity-50">{variantBusy ? 'جارٍ الحفظ...' : editingVariant ? 'حفظ التعديلات' : 'إضافة الخيار'}</button>
           <div className="mt-4 space-y-2">
             {productVariants.length === 0 ? <p className="rounded-xl bg-slate-50 p-3 text-sm text-slate-500">لم تُضف خيارات لهذا المنتج بعد.</p> : productVariants.map((variant) => (
               <div key={variant.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 p-3 dark:border-slate-700">
@@ -647,7 +647,7 @@ export function ProductsScreen({ store }: Props) {
                 ))}</tbody>
               </table>
             </div>
-            <button type="button" disabled={busy !== null || csvPreview.some((row) => row.error)} className="mt-4 min-h-12 rounded-2xl bg-[#0B6B65] px-5 font-bold text-white shadow-sm transition hover:bg-[#095a55] disabled:opacity-40" onClick={confirmCsvImport}>{busy === 'import' ? 'جارٍ استيراد المنتجات...' : 'حفظ الاستيراد'}</button>
+            <button type="button" disabled={busy !== null || csvPreview.some((row) => row.error)} className="mt-4 min-h-12 rounded-2xl bg-[#C94D0B] px-5 font-bold text-white shadow-sm transition hover:bg-[#A33E08] disabled:opacity-40" onClick={confirmCsvImport}>{busy === 'import' ? 'جارٍ استيراد المنتجات...' : 'حفظ الاستيراد'}</button>
           </>
         )}
       </section>
