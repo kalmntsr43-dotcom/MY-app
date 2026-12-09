@@ -1349,6 +1349,7 @@ declare
   v_supplier_returned numeric(20,0);
   v_available numeric(20,0);
   v_total_allocated numeric(20,0);
+  v_stock_available numeric(20,0);
 begin
   if coalesce(jsonb_typeof(new.lot_allocations),'array') <> 'array' then
     raise exception 'invalid_sale_lot_allocations';
@@ -1360,6 +1361,21 @@ begin
     as x(purchase_id uuid,purchase_line_id uuid,quantity numeric);
   if v_total_allocated < 0 or v_total_allocated > new.quantity then
     raise exception 'sale_lot_allocations_exceed_sale_quantity';
+  end if;
+
+  if new.variant_id is not null then
+    select quantity into v_stock_available
+    from public.product_variants
+    where store_id=new.store_id and id=new.variant_id and product_id=new.product_id
+    for update;
+  else
+    select quantity into v_stock_available
+    from public.products
+    where store_id=new.store_id and id=new.product_id
+    for update;
+  end if;
+  if not found or v_total_allocated > greatest(v_stock_available,0) then
+    raise exception 'sale_lot_allocations_exceed_physical_stock';
   end if;
 
   for v_allocation in
