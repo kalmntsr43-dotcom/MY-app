@@ -5,8 +5,22 @@ begin;
 -- Cost and stock valuation are manager-only data. Keep the rest of the catalog
 -- readable to active store members, while exposing the full row through a
 -- narrowly scoped RPC for managers that need optimistic conflict resolution.
-revoke select (last_known_cost, stock_value) on public.products from authenticated;
-revoke select (unit_cost, stock_value) on public.product_variants from authenticated;
+-- A column-level REVOKE is insufficient while a table-level SELECT grant
+-- remains. Revoke table SELECT, then grant only the non-cost catalog columns.
+revoke select on public.products, public.product_variants from authenticated;
+
+grant select (
+  id, store_id, name, barcode, unit_barcode, carton_barcode, category,
+  quantity, unit, units_per_carton, retail_price, wholesale_price,
+  retail_price_half_kg, retail_price_quarter_kg, reorder_level, archived,
+  size, color, serial_number, warranty, created_at, updated_at, attributes
+) on public.products to authenticated;
+
+grant select (
+  id, store_id, product_id, sku, barcode, size, color, model, attributes,
+  quantity, retail_price, wholesale_price, reorder_level, archived,
+  created_at, updated_at
+) on public.product_variants to authenticated;
 
 create or replace function public.read_product_sync_base(
   p_store_id uuid,
