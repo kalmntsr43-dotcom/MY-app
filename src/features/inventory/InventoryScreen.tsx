@@ -8,6 +8,16 @@ import type { Product, ProductVariant, StockMovement, Store } from '../../domain
 
 interface Props { store: Store }
 
+
+function expiryDaysRemaining(value?: string): number | null {
+  if (!value || !/^\\d{4}-\\d{2}-\\d{2}$/.test(value)) return null
+  const expiry = new Date(`${value}T00:00:00Z`)
+  if (!Number.isFinite(expiry.getTime()) || expiry.toISOString().slice(0, 10) !== value) return null
+  const today = new Date()
+  const todayUtc = Date.UTC(today.getFullYear(), today.getMonth(), today.getDate())
+  return Math.ceil((expiry.getTime() - todayUtc) / 86_400_000)
+}
+
 function unitLabel(unit: Product['unit']): string {
   return unit === 'gram' ? 'جرام' : 'حبة'
 }
@@ -89,6 +99,12 @@ export function InventoryScreen({ store }: Props) {
   const visibleProducts = selectedCategory === 'الكل' ? products : products.filter((product) => (product.category?.trim() || 'غير مصنف') === selectedCategory)
   const totalStockValue = products.reduce((sum, product) => sum + product.stockValue, 0)
   const lowStockCount = products.filter((product) => product.quantity <= product.reorderLevel).length
+  const expiryAlertDays = Math.min(365, Math.max(1, Number.isInteger(store.expiryAlertDays) ? store.expiryAlertDays! : 30))
+  const expiryAlerts = products
+    .map((product) => ({ product, days: expiryDaysRemaining(product.attributes?.expiryDate) }))
+    .filter((item): item is { product: Product; days: number } => item.days !== null && item.days <= expiryAlertDays)
+    .sort((a, b) => a.days - b.days)
+  const expiredCount = expiryAlerts.filter((item) => item.days < 0).length
 
   async function count() {
     setError('')
@@ -136,7 +152,7 @@ export function InventoryScreen({ store }: Props) {
       <header><p className="text-xs font-bold text-[#0B6B65]">متابعة الأصناف والكميات</p><h1 className="mt-1 text-3xl font-bold tracking-tight text-[#16324F] dark:text-slate-100">المخزون والجرد</h1><p className="mt-2 max-w-xl text-sm leading-7 text-slate-500 dark:text-slate-400">صورة واضحة لما تملكه في المحل، وما يحتاج إلى إعادة طلب أو مراجعة.</p></header>
 
       {loading && <p className="mt-4 rounded-xl bg-slate-100 px-4 py-3 text-sm text-slate-600" role="status">جارٍ تحميل بيانات المخزون...</p>}
-      <section className="mt-5 grid gap-3 sm:grid-cols-3">
+      <section className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-[#10243A]">
           <p className="text-sm text-slate-500">عدد الأصناف النشطة</p>
           <p className="mt-1 text-2xl font-bold">{products.length.toLocaleString('en-US')}</p>
@@ -149,7 +165,38 @@ export function InventoryScreen({ store }: Props) {
           <p className="text-sm text-slate-500">قيمة المخزون بالتكلفة</p>
           <p className="mt-1 text-xl font-bold">{formatMoney(totalStockValue)}</p>
         </article>
+        <article className={`rounded-2xl border p-5 shadow-sm ${expiredCount > 0 ? 'border-red-300 bg-red-50 dark:border-red-900 dark:bg-red-950/30' : 'border-amber-200 bg-amber-50 dark:border-amber-900 dark:bg-amber-950/30'}`}>
+          <p className="text-sm text-slate-600 dark:text-slate-300">تنبيهات الصلاحية</p>
+          <p className="mt-1 text-2xl font-bold">{expiryAlerts.length.toLocaleString('en-US')}</p>
+          <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">منتهية: {expiredCount} · المهلة: {expiryAlertDays} يوم</p>
+        </article>
       </section>
+
+      {expiryAlerts.length > 0 && (
+        <section className="mt-5 rounded-2xl border border-amber-200 bg-white p-4 shadow-sm dark:border-amber-900 dark:bg-[#10243A]" aria-label="تنبيهات انتهاء الصلاحية">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="font-extrabold text-[#16324F] dark:text-slate-100">أصناف قريبة من انتهاء الصلاحية</h2>
+              <p className="mt-1 text-xs text-slate-500">تظهر وفق المهلة التي حددتها في الإعدادات: {expiryAlertDays} يوماً.</p>
+            </div>
+            <span className="rounded-full bg-amber-100 px-3 py-1 text-xs font-bold text-amber-900">{expiryAlerts.length} تنبيه</span>
+          </div>
+          <div className="mt-3 space-y-2">
+            {expiryAlerts.slice(0, 12).map(({ product, days }) => (
+              <div key={product.id} className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-3 ${days < 0 ? 'border-red-200 bg-red-50 dark:border-red-900 dark:bg-red-950/30' : days <= 7 ? 'border-orange-200 bg-orange-50 dark:border-orange-900 dark:bg-orange-950/30' : 'border-amber-100 bg-amber-50/60 dark:border-amber-900/60 dark:bg-amber-950/20'}`}>
+                <div className="min-w-0">
+                  <p className="font-bold text-slate-800 dark:text-slate-100">{product.name}</p>
+                  <p className="mt-1 text-xs text-slate-500">تاريخ الانتهاء: {new Date(`${product.attributes?.expiryDate}T00:00:00`).toLocaleDateString('ar-YE')}</p>
+                </div>
+                <span className={`text-sm font-extrabold ${days < 0 ? 'text-red-700 dark:text-red-300' : days <= 7 ? 'text-orange-700 dark:text-orange-300' : 'text-amber-700 dark:text-amber-300'}`}>
+                  {days < 0 ? `منتهي منذ ${Math.abs(days)} يوم` : days === 0 ? 'ينتهي اليوم' : `متبقي ${days} يوم`}
+                </span>
+              </div>
+            ))}
+            {expiryAlerts.length > 12 && <p className="text-xs text-slate-500">ويظهر {expiryAlerts.length - 12} تنبيهاً إضافياً ضمن القائمة.</p>}
+          </div>
+        </section>
+      )}
 
       {products.length === 0 && !loading && (
         <div className="mt-5 rounded-3xl border border-dashed border-slate-300 bg-white p-7 text-center">
