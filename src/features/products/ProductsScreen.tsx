@@ -18,6 +18,20 @@ interface Props {
   store: Store
 }
 
+
+function getExpiryStatus(value?: string): { days: number; label: string; className: string } | null {
+  if (!value || !/^\\d{4}-\\d{2}-\\d{2}$/.test(value)) return null
+  const expiry = new Date(`${value}T00:00:00Z`)
+  if (!Number.isFinite(expiry.getTime()) || expiry.toISOString().slice(0, 10) !== value) return null
+  const today = new Date()
+  const todayUtc = Date.UTC(today.getFullYear(), today.getMonth(), today.getDate())
+  const days = Math.ceil((expiry.getTime() - todayUtc) / 86_400_000)
+  if (days < 0) return { days, label: `منتهي منذ ${Math.abs(days)} يوم`, className: 'bg-red-50 text-red-800 dark:bg-red-950/40 dark:text-red-200' }
+  if (days === 0) return { days, label: 'ينتهي اليوم', className: 'bg-red-50 text-red-800 dark:bg-red-950/40 dark:text-red-200' }
+  if (days <= 7) return { days, label: `متبقي ${days} يوم`, className: 'bg-orange-50 text-orange-800 dark:bg-orange-950/40 dark:text-orange-200' }
+  return { days, label: `متبقي ${days} يوم`, className: 'bg-amber-50 text-amber-800 dark:bg-amber-950/40 dark:text-amber-200' }
+}
+
 const CATEGORY_ATTRIBUTE_FIELDS: Record<string, Array<{ key: string; label: string; placeholder: string }>> = {
   'مواد غذائية وبقالة': [
     { key: 'expiryDate', label: 'تاريخ الصلاحية', placeholder: 'مثال: 2027-06-30' },
@@ -592,6 +606,15 @@ export function ProductsScreen({ store }: Props) {
                   <div>
                     <h2 className="text-base font-extrabold text-[#16324F] dark:text-slate-100">{product.name}</h2>
                     <p className="mt-1 text-xs font-medium text-slate-500 dark:text-slate-400">{product.category || 'بدون تصنيف'}</p>
+                    {product.attributes?.expiryDate && (() => {
+                      const expiryStatus = getExpiryStatus(product.attributes.expiryDate)
+                      return expiryStatus ? (
+                        <p className={`mt-2 inline-flex flex-wrap items-center gap-2 rounded-lg px-3 py-2 text-xs font-extrabold ${expiryStatus.className}`}>
+                          <span>الصلاحية: {new Date(`${product.attributes.expiryDate}T00:00:00`).toLocaleDateString('ar-YE')}</span>
+                          <span>{expiryStatus.label}</span>
+                        </p>
+                      ) : null
+                    })()}
                     <div className="mt-3 flex flex-wrap gap-2">
                       <span className="rounded-lg bg-slate-100 px-3 py-2 text-xs font-bold text-slate-700 dark:bg-white/[0.06] dark:text-slate-200">المخزون: {product.quantity}</span>
                       <span className="rounded-lg bg-teal-50 px-3 py-2 text-xs font-bold text-teal-800 dark:bg-teal-300/10 dark:text-teal-200">التجزئة: {formatMoney(product.retailPrice)}</span>
