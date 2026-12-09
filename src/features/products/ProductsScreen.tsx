@@ -378,8 +378,9 @@ export function ProductsScreen({ store }: Props) {
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
                 {[
                   { value: 'مواد غذائية وبقالة', icon: '🛒', hint: 'وحدات ووزن وكرتون وصلاحية' },
-                  { value: 'ملابس وأحذية', icon: '👕', hint: 'مقاسات وألوان وموديلات' },
-                  { value: 'عطور وتجميل', icon: '🧴', hint: 'حجم العبوة والنوع' },
+                  { value: 'ملابس', icon: '👕', hint: 'المقاس، اللون، الموديل والخامة' },
+                  { value: 'أحذية', icon: '👟', hint: 'مقاس الحذاء، اللون والموديل' },
+                  { value: 'عطور وتجميل', icon: '🧴', hint: 'حجم العبوة، النوع والتصنيف الفرعي' },
                   { value: 'جوالات وإلكترونيات', icon: '📱', hint: 'الموديل والسعة والضمان' },
                   { value: 'أدوات منزلية', icon: '🏠', hint: 'الحجم واللون والخامة' },
                   { value: 'جملة وتوزيع', icon: '📦', hint: 'العبوات والكرتون' },
@@ -428,9 +429,9 @@ export function ProductsScreen({ store }: Props) {
             )}
             <input inputMode="numeric" className="min-h-12 rounded-xl border px-3 dark:border-slate-700 dark:bg-[#0f2a47]" placeholder={draft.unit === "gram" ? "سعر جملة الكيلو (ر.ي)" : "سعر جملة الحبة (ر.ي)"} value={draft.wholesalePrice} onChange={(event) => setDraft({ ...draft, wholesalePrice: event.target.value })} />
             <input inputMode="numeric" className="min-h-12 rounded-xl border px-3 dark:border-slate-700 dark:bg-[#0f2a47]" placeholder="حد تنبيه النقص" value={draft.reorderLevel} onChange={(event) => setDraft({ ...draft, reorderLevel: event.target.value })} />
-            {['ملابس وأحذية','أدوات منزلية'].includes(draft.category) && (
+            {['ملابس','أحذية','ملابس وأحذية','أدوات منزلية'].includes(draft.category) && (
               <>
-                <input className="min-h-12 rounded-xl border px-3 dark:border-slate-700 dark:bg-[#0f2a47]" placeholder={draft.category === 'ملابس وأحذية' ? 'المقاس (مثل S أو 42)' : 'الحجم أو المقاس'} value={draft.size} onChange={(event) => setDraft({ ...draft, size: event.target.value })} />
+                <input className="min-h-12 rounded-xl border px-3 dark:border-slate-700 dark:bg-[#0f2a47]" placeholder={draft.category === 'أحذية' ? 'مقاس الحذاء (مثل 40 أو 42)' : draft.category === 'ملابس' || draft.category === 'ملابس وأحذية' ? 'مقاس الملابس (مثل S أو M أو XL)' : 'الحجم أو المقاس'} value={draft.size} onChange={(event) => setDraft({ ...draft, size: event.target.value })} />
                 <input className="min-h-12 rounded-xl border px-3 dark:border-slate-700 dark:bg-[#0f2a47]" placeholder="اللون" value={draft.color} onChange={(event) => setDraft({ ...draft, color: event.target.value })} />
               </>
             )}
