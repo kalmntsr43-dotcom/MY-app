@@ -78,7 +78,7 @@ select is(
   'purchase adds the aggregate quantity once'
 );
 
-reset role;
+set local role postgres;
 select is(
   (select stock_value from public.products
    where id='20000000-0000-4000-8000-000000000011'),
