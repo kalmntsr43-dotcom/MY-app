@@ -88,6 +88,12 @@ describe('phase 6 employee payroll ledger contracts', () => {
     expect(service).toContain("db.transaction('rw', db.employees, db.employeePayTerms, db.employeeWorkEntries")
   })
 
+  it('closes the previous open pay term atomically without treating it as an overlap', () => {
+    expect(service).toContain("db.transaction('rw', db.employees, db.employeePayTerms, db.employeeWorkEntries")
+    expect(service).toContain('term.effectiveTo && term.effectiveFrom <= input.effectiveFrom')
+    expect(service).toContain('await db.employeePayTerms.update(previous.id')
+  })
+
   it('validates imported reversal ownership, inverse deltas and uniqueness', () => {
     expect(backup).toContain('original.storeId !== entry.storeId')
     expect(backup).toContain('entry.payableDelta !== -original.payableDelta')
