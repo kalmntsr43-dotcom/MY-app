@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest'
+import { calculateEmployeeWage, summarizeEmployeeLedger } from './domain/employeeLedger'
+import type { EmployeeLedgerEntry } from './domain/types'
 
 const sources = import.meta.glob([
   './domain/employeeLedger.ts',
@@ -13,6 +15,13 @@ const screen = sources['./features/employees/EmployeesScreen.tsx']
 const database = sources['./data/db.ts']
 const backup = sources['./domain/backup.ts']
 const migration = sources['../supabase/migrations/202612090014_phase6_employee_payroll_ledger.sql']
+
+const ledgerRow = (overrides: Partial<EmployeeLedgerEntry>): EmployeeLedgerEntry => ({
+  id: 'entry-1', storeId: 'store-1', employeeId: 'employee-1', movementType: 'wage_accrual',
+  amountYer: 1000, payableDelta: 1000, advanceBalanceDelta: 0, dateKey: '2026-12-01',
+  description: 'test', idempotencyKey: 'idempotency-1', createdAt: '2026-12-01T00:00:00.000Z',
+  updatedAt: '2026-12-01T00:00:00.000Z', ...overrides,
+})
 
 describe('phase 6 employee payroll ledger contracts', () => {
   it('keeps the four employee records separate from customer and supplier debt tables', () => {
@@ -85,6 +94,28 @@ describe('phase 6 employee payroll ledger contracts', () => {
     expect(backup).toContain('reversedEntryIds.has')
     expect(migration).toContain('employee_ledger_one_reversal_per_original_idx')
     expect(migration).toContain('validate_employee_ledger_reversal')
+  })
+
+  it('calculates daily and prorated weekly/monthly work amounts in whole YER', () => {
+    expect(calculateEmployeeWage({ frequency: 'daily', amountYer: 500, standardUnitsPerPeriod: 1 }, 2)).toBe(1000)
+    expect(calculateEmployeeWage({ frequency: 'monthly', amountYer: 10000, standardUnitsPerPeriod: 30 }, 1)).toBe(333)
+    expect(calculateEmployeeWage({ frequency: 'weekly', amountYer: 7000, standardUnitsPerPeriod: 7 }, 3)).toBe(3000)
+  })
+
+  it('reverses a payment from both net payable and paid totals', () => {
+    const wage = ledgerRow({ id: 'wage-1', amountYer: 1000, payableDelta: 1000, idempotencyKey: 'wage-key' })
+    const payment = ledgerRow({ id: 'payment-1', movementType: 'payment', amountYer: 200, payableDelta: -200, idempotencyKey: 'payment-key' })
+    const reversal = ledgerRow({ id: 'reversal-1', movementType: 'reversal', amountYer: 200, payableDelta: 200, reversalOfId: 'payment-1', relatedEntryId: 'payment-1', reason: 'تصحيح دفعة', idempotencyKey: 'reversal-key' })
+    const balance = summarizeEmployeeLedger([wage, payment, reversal])
+    expect(balance.payable).toBe(1000)
+    expect(balance.paid).toBe(0)
+    expect(balance.earned).toBe(1000)
+  })
+
+  it('rejects a reversal that does not exactly negate its original movement', () => {
+    const payment = ledgerRow({ id: 'payment-1', movementType: 'payment', amountYer: 200, payableDelta: -200, idempotencyKey: 'payment-key' })
+    const badReversal = ledgerRow({ id: 'reversal-1', movementType: 'reversal', amountYer: 200, payableDelta: 100, reversalOfId: 'payment-1', reason: 'سبب', idempotencyKey: 'reversal-key' })
+    expect(() => summarizeEmployeeLedger([payment, badReversal])).toThrow()
   })
 
   it('clearly discloses that cloud sync and cash integration are not enabled yet', () => {
