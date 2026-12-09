@@ -156,6 +156,14 @@ async function mapSaleLines(value: unknown, storeId: string): Promise<Array<Reco
       conversion_factor_snapshot: conversion ?? null,
       unit_price: requiredInteger(line.unitPrice, 'سعر وحدة البيع'),
       line_total: requiredInteger(line.lineTotal, 'إجمالي سطر البيع'),
+      lot_allocations: await Promise.all((Array.isArray(line.lotAllocations) ? line.lotAllocations : []).map(async (rawAllocation) => {
+        const allocation = asRecord(rawAllocation, 'توزيع دفعة البيع')
+        return {
+          purchase_id: await requireRemoteId(storeId, 'purchase', requiredString(allocation.purchaseId, 'معرّف فاتورة الدفعة'), 'فاتورة الشراء'),
+          purchase_line_id: await requireRemoteId(storeId, 'purchaseLine', requiredString(allocation.purchaseLineId, 'معرّف سطر دفعة الشراء'), 'سطر دفعة الشراء'),
+          quantity: requiredInteger(allocation.quantity, 'كمية الدفعة المباعة'),
+        }
+      })),
     }
   }))
 }
@@ -181,6 +189,7 @@ async function mapPurchaseLines(value: unknown, storeId: string): Promise<Array<
       conversion_factor_snapshot: conversion ?? null,
       unit_cost: requiredInteger(line.unitCost, 'تكلفة وحدة الشراء'),
       line_total: requiredInteger(line.lineTotal, 'إجمالي سطر الشراء'),
+      expiry_date: typeof line.expiryDate === 'string' ? line.expiryDate : null,
     }
   }))
 }
