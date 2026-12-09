@@ -14,32 +14,57 @@ export async function ensureCloudStore(input: CloudStoreInput): Promise<{ id: st
   const user = authData.user
   if (!user) throw new Error('يجب تسجيل الدخول قبل إنشاء المحل.')
 
-  const { data: membership, error: membershipError } = await client
+  const allowedActivities = new Set<Store['activity']>([
+    'grocery', 'electronics', 'clothing', 'perfume', 'household', 'wholesale', 'mixed',
+  ])
+  const cleanName = input.name.trim()
+  if (cleanName.length < 2 || cleanName.length > 160) {
+    throw new Error('اسم المحل يجب أن يكون بين حرفين و160 حرفاً.')
+  }
+  if (!allowedActivities.has(input.activity)) throw new Error('نوع النشاط غير صالح.')
+
+  const { data: memberships, error: membershipError } = await client
     .from('store_memberships')
     .select('store_id, role')
     .eq('user_id', user.id)
     .eq('status', 'active')
-    .limit(1)
-    .maybeSingle()
+    .limit(2)
   if (membershipError) throw membershipError
+  if ((memberships ?? []).length > 1) {
+    throw new Error('هذا الحساب مرتبط بأكثر من محل. اختر المحل من حسابك قبل إعادة الإعداد.')
+  }
+  const membership = memberships?.[0]
 
   if (membership && membership.role !== 'owner') {
     throw new Error('هذا الحساب عضو في محل آخر. لا يمكن إنشاء محل جديد من هذا الحساب حالياً.')
   }
 
   if (membership?.store_id) {
+    const { data: existingStore, error: ownerLookupError } = await client
+      .from('stores')
+      .select('id, owner_user_id')
+      .eq('id', membership.store_id)
+      .single()
+    if (ownerLookupError) throw ownerLookupError
+    if (existingStore.owner_user_id !== user.id) {
+      throw new Error('تعذر إثبات ملكية المحل لهذا الحساب؛ أوقفنا تحديث الإعدادات.')
+    }
+
     const { data, error } = await client
       .from('stores')
       .update({
-        name: input.name,
+        name: cleanName,
         activity: input.activity,
         prevent_negative_stock: input.preventNegativeStock,
         onboarding_completed: true,
       })
       .eq('id', membership.store_id)
-      .select('id')
+      .select('id, owner_user_id')
       .single()
     if (error) throw error
+    if (data.owner_user_id !== user.id) {
+      throw new Error('لم يتطابق مالك المحل بعد تحديث بياناته.')
+    }
     return { id: data.id, ownerUserId: user.id }
   }
 
@@ -58,6 +83,17 @@ export async function ensureCloudStore(input: CloudStoreInput): Promise<{ id: st
   if (createError) throw createError
   if (typeof storeId !== 'string' || !storeId) {
     throw new Error('لم تُرجع قاعدة البيانات معرّف المحل بعد إنشائه.')
+  }
+
+  // Verify that the trigger-created owner membership is reflected by the store owner.
+  const { data: createdStore, error: verifyError } = await client
+    .from('stores')
+    .select('id, owner_user_id, currency_code')
+    .eq('id', storeId)
+    .single()
+  if (verifyError) throw verifyError
+  if (createdStore.id !== storeId || createdStore.owner_user_id !== user.id || createdStore.currency_code !== 'YER') {
+    throw new Error('تم إنشاء المحل لكن تعذر التحقق من ربط المالك أو العملة المعتمدة.')
   }
 
   return { id: storeId, ownerUserId: user.id }
