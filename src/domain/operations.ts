@@ -1269,7 +1269,7 @@ export async function createSaleReturn(input: SaleReturnInput): Promise<SaleRetu
 
 export async function createPurchaseReturn(input: PurchaseReturnInput): Promise<PurchaseReturn> {
   await assertDayOpen(input.storeId, input.dateKey)
-  return db.transaction('rw', [db.operations, db.purchaseReturns, db.purchases, db.products, db.productVariants, db.debts, db.suppliers, db.cashAccounts, db.cashMovements, db.audits, db.stockMovements, db.syncOutbox], async () => {
+  return db.transaction('rw', [db.operations, db.purchaseReturns, db.purchases, db.sales, db.products, db.productVariants, db.debts, db.suppliers, db.cashAccounts, db.cashMovements, db.audits, db.stockMovements, db.syncOutbox], async () => {
     const existing = await db.operations
       .where('[storeId+idempotencyKey]')
       .equals([input.storeId, input.idempotencyKey])
@@ -1345,6 +1345,12 @@ export async function createPurchaseReturn(input: PurchaseReturnInput): Promise<
       if (candidates.length > 1) throw new Error('الصنف مكرر في فاتورة الشراء؛ اختر سطر الفاتورة المحدد')
       const sourceLine = candidates[0]
       if (request.purchaseLineId && sourceLine.lineId !== request.purchaseLineId) throw new Error('مرجع سطر فاتورة الشراء غير مطابق')
+      if (sourceLine.lineId) {
+        const usedBySale = await db.sales.where('storeId').equals(input.storeId).filter((sale) =>
+          sale.status === 'confirmed' && sale.lines.some((saleLine) => (saleLine.lotAllocations ?? []).some((allocation) =>
+            allocation.purchaseLineId === sourceLine.lineId)))
+        if (usedBySale.length > 0) throw new Error('لا يمكن إرجاع دفعة استُهلك جزء منها في البيع؛ أعد الكمية المباعة أولاً عبر مرتجع البيع')
+      }
       const quantity = request.quantity
       const sourceLineKey = sourceLine.lineId ?? lineKey
       const previous = returnedByLine.get(sourceLineKey) ?? { quantity: 0, amount: 0 }
@@ -1881,7 +1887,7 @@ function debtHasSettlement(_saleDebtMarker: unknown, debts: Debt[]): boolean {
 
 export async function cancelPurchase(storeId: EntityId, purchaseId: EntityId, idempotencyKey: string, reason?: string, dateKey?: string): Promise<Purchase> {
   await assertDayOpen(storeId, dateKey)
-  return db.transaction('rw', [db.operations, db.purchases, db.purchaseReturns, db.debts, db.products, db.productVariants, db.suppliers, db.cashAccounts, db.cashMovements, db.audits, db.stockMovements, db.syncOutbox], async () => {
+  return db.transaction('rw', [db.operations, db.purchases, db.purchaseReturns, db.sales, db.debts, db.products, db.productVariants, db.suppliers, db.cashAccounts, db.cashMovements, db.audits, db.stockMovements, db.syncOutbox], async () => {
     const existing = await db.operations.where('[storeId+idempotencyKey]').equals([storeId, idempotencyKey]).first()
     if (existing) {
       const purchase = await db.purchases.get(existing.referenceId)
@@ -1897,6 +1903,10 @@ export async function cancelPurchase(storeId: EntityId, purchaseId: EntityId, id
     if (purchase.status === 'cancelled') throw new Error('فاتورة الشراء ملغاة مسبقاً؛ استخدم مفتاح العملية الأصلي لاستعادة نتيجة الإلغاء')
     const returns = await db.purchaseReturns.where('storeId').equals(storeId).filter((item) => item.purchaseId === purchase.id).count()
     if (returns > 0) throw new Error('لا يمكن إلغاء فاتورة لها مرتجعات')
+    const salesUsingPurchaseLots = await db.sales.where('storeId').equals(storeId).filter((sale) =>
+      sale.status === 'confirmed' && sale.lines.some((line) => (line.lotAllocations ?? []).some((allocation) =>
+        purchase.lines.some((purchaseLine) => purchaseLine.lineId === allocation.purchaseLineId))))
+    if (salesUsingPurchaseLots.length > 0) throw new Error('لا يمكن إلغاء فاتورة شراء استُهلكت إحدى دفعاتها في البيع؛ استخدم مرتجع شراء موثقاً للكمية المتبقية')
     const debts = await db.debts.where('storeId').equals(storeId).filter((debt) => debt.partyType === 'supplier' && debt.referenceId === purchase.id).toArray()
     if (debtHasSettlement(purchase, debts)) throw new Error('لا يمكن إلغاء فاتورة لها تسديدات')
     if (!Number.isSafeInteger(purchase.cashPaid) || purchase.cashPaid < 0 ||
