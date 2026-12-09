@@ -45,6 +45,8 @@ describe('phase 4 — navigation, home and workspace layout modes', () => {
   it('keeps the main sale action and real low-stock follow-up visible on the dashboard', () => {
     expect(dashboard).toContain('ابدأ البيع الآن')
     expect(dashboard).toContain('to="/pos"')
+    expect(dashboard).toContain('bg-[#C94D0B]')
+    expect(dashboard).not.toContain('#0B6B65')
     expect(dashboard).toContain('data.lowStock > 0')
     expect(dashboard).toContain('to="/inventory"')
   })
