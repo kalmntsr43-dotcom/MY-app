@@ -1,0 +1,47 @@
+import { describe, expect, it } from 'vitest'
+import {
+  clearFirstRunDraft,
+  FIRST_RUN_DRAFT_KEY,
+  readFirstRunDraft,
+  saveFirstRunDraft,
+} from './onboardingDraft'
+
+function memoryStorage(): Storage {
+  const values = new Map<string, string>()
+  return {
+    get length() { return values.size },
+    clear: () => values.clear(),
+    getItem: (key) => values.get(key) ?? null,
+    key: (index) => [...values.keys()][index] ?? null,
+    removeItem: (key) => { values.delete(key) },
+    setItem: (key, value) => { values.set(key, String(value)) },
+  }
+}
+
+describe('مسودة إعداد المحل', () => {
+  it('يحفظ ويستعيد بيانات الإعداد محلياً', () => {
+    const storage = memoryStorage()
+    saveFirstRunDraft({ storeName: 'بقالة النور', activity: 'grocery', openingCash: '١٥٠٠' }, storage)
+    expect(readFirstRunDraft(storage)).toMatchObject({
+      version: 1,
+      storeName: 'بقالة النور',
+      activity: 'grocery',
+      openingCash: '١٥٠٠',
+    })
+  })
+
+  it('يرفض المسودة غير الصالحة ولا يفسد المعالج', () => {
+    const storage = memoryStorage()
+    storage.setItem(FIRST_RUN_DRAFT_KEY, JSON.stringify({
+      version: 1, storeName: 'محل', activity: 'unknown', openingCash: 'abc', savedAt: 'now',
+    }))
+    expect(readFirstRunDraft(storage)).toBeNull()
+  })
+
+  it('يمسح المسودة بعد اكتمال الإعداد', () => {
+    const storage = memoryStorage()
+    saveFirstRunDraft({ storeName: 'محل', activity: 'mixed', openingCash: '0' }, storage)
+    clearFirstRunDraft(storage)
+    expect(readFirstRunDraft(storage)).toBeNull()
+  })
+})
