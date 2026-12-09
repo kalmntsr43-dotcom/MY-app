@@ -47,6 +47,7 @@ export type SyncEventType =
   | 'customer.created'
   | 'supplier.created'
   | 'debt.opening_created'
+  | 'day_close.created'
 
 export type SyncEntityType =
   | 'product'
