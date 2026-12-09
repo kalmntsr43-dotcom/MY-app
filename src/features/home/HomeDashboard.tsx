@@ -50,6 +50,7 @@ export function HomeDashboard({ store }: Props) {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [reloadKey, setReloadKey] = useState(0)
+  const [lastUpdated, setLastUpdated] = useState<Date | null>(null)
 
   useEffect(() => {
     let active = true
@@ -137,6 +138,7 @@ export function HomeDashboard({ store }: Props) {
           })
         })(),
       })
+      setLastUpdated(new Date())
       setError('')
     }).catch((caught: unknown) => {
       if (active) setError(caught instanceof Error ? caught.message : 'تعذر تحميل ملخص المحل')
@@ -147,6 +149,7 @@ export function HomeDashboard({ store }: Props) {
   }, [store.id, reloadKey])
 
   const todayLabel = new Intl.DateTimeFormat('ar-YE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date())
+  const updatedLabel = lastUpdated ? new Intl.DateTimeFormat('ar-YE', { hour: '2-digit', minute: '2-digit' }).format(lastUpdated) : ''
   const expiredLots = data.expiryAlerts.filter((item) => item.days < 0)
   const soonToExpireLots = data.expiryAlerts.filter((item) => item.days >= 0)
   const attentionCount = data.lowStock + data.expiryAlerts.length + (data.customerDebt > 0 ? 1 : 0) + (data.supplierDebt > 0 ? 1 : 0)
@@ -171,7 +174,7 @@ export function HomeDashboard({ store }: Props) {
             </p>
             <h1 id="dashboard-title" className="mt-3 text-[1.65rem] font-black leading-tight sm:text-3xl">{store.name}</h1>
             <p className="mt-2 max-w-xl text-sm leading-7 text-slate-200">كل ما يحتاج انتباهك في مكان واحد، لتنجز البيع وتتابع المحل دون البحث بين الأقسام.</p>
-            <p className="mt-3 inline-flex items-center gap-2 text-xs font-semibold text-slate-300"><CalendarDays size={15} />{todayLabel}</p>
+            <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-semibold text-slate-300"><p className="inline-flex items-center gap-2"><CalendarDays size={15} />{todayLabel}</p>{updatedLabel && <p>آخر تحديث للملخص: {updatedLabel}</p>}</div>
           </div>
           <div className="flex shrink-0 flex-col gap-2 sm:min-w-[190px]">
             <NavLink to="/pos" className="dashboard-primary-action inline-flex min-h-14 items-center justify-center gap-3 rounded-2xl bg-[#0B6B65] px-6 text-base font-extrabold text-white shadow-lg shadow-black/10 transition hover:bg-[#075B56] focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-white">
