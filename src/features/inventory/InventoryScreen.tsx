@@ -40,7 +40,8 @@ function movementLabel(type: StockMovement['type']): string {
 }
 
 export function InventoryScreen({ store }: Props) {
-  const [products, setProducts] = useState<Product[]>([])\n  const [selectedCategory, setSelectedCategory] = useState('الكل')
+  const [products, setProducts] = useState<Product[]>([])
+  const [selectedCategory, setSelectedCategory] = useState('الكل')
   const [productId, setProductId] = useState('')
   const [variants, setVariants] = useState<ProductVariant[]>([])
   const [variantId, setVariantId] = useState('')
