@@ -98,6 +98,35 @@ describe('معالج أول تشغيل', () => {
     expect(await db.cashAccounts.where('storeId').equals(first.id).count()).toBe(1)
   })
 
+  it('يرفض استخدام storeId موجود مع مفتاح إعداد مختلف دون الكتابة فوق المحل', async () => {
+    const original = await completeFirstRun({
+      storeName: 'المحل الأصلي',
+      activity: 'grocery',
+      openingCash: 0,
+      inventory: [],
+      customerDebts: [],
+      supplierDebts: [],
+      storeId: 'fixed-local-store-id',
+      ownerUserId: 'test-user-id',
+      idempotencyKey: 'original-setup-key',
+    })
+
+    await expect(completeFirstRun({
+      storeName: 'محل آخر',
+      activity: 'mixed',
+      openingCash: 0,
+      inventory: [],
+      customerDebts: [],
+      supplierDebts: [],
+      storeId: 'fixed-local-store-id',
+      ownerUserId: 'test-user-id',
+      idempotencyKey: 'different-setup-key',
+    })).rejects.toThrow('معرّف المحل مستخدم مسبقاً')
+
+    expect((await db.stores.get(original.id))?.name).toBe('المحل الأصلي')
+    expect(await db.stores.count()).toBe(1)
+  })
+
   it('يتراجع عن تهيئة المحل محلياً إذا تعذر تسجيل حدث المزامنة', async () => {
     const add = vi.spyOn(db.syncOutbox, 'add').mockRejectedValueOnce(new Error('queue_failed'))
     await expect(completeFirstRun({
