@@ -1,6 +1,5 @@
 import { lazy, Suspense, useEffect, useState, type FormEvent } from "react";
 import { AuthScreen } from "./features/auth/AuthScreen";
-import { createBackup } from "./domain/backup";
 import { getSupabaseClient } from "./supabaseClient";
 import {
   getAppAccess,
@@ -221,6 +220,7 @@ export default function App() {
     setBackupBusy(true);
     setBackupMessage("");
     try {
+      const { createBackup } = await import("./domain/backup");
       const payload = await createBackup();
       const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
       const url = URL.createObjectURL(blob);
