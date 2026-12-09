@@ -631,7 +631,7 @@ begin
       where id = v_product.id and store_id = p_store_id;
       insert into public.purchase_lines(
         id,store_id,purchase_id,product_id,product_name_snapshot,quantity,
-        entered_quantity,entered_unit,conversion_factor_snapshot,unit_cost,line_total
+        entered_quantity,entered_unit,conversion_factor_snapshot,unit_cost,line_total,expiry_date
       ) values (
         v_line.line_id,p_store_id,v_purchase_id,v_product.id,v_product.name,v_line.quantity,
         v_line.entered_quantity,v_line.entered_unit,v_line.conversion_factor_snapshot,
