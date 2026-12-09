@@ -27,8 +27,8 @@ const emptyData: DashboardData = {
 }
 
 const shortcuts = [
-  { to: '/purchases', title: 'تسجيل مشتريات', detail: 'أضف فاتورة توريد جديدة', icon: Plus },
   { to: '/inventory', title: 'مراجعة المخزون', detail: 'تابع الكميات والنواقص والجرد', icon: Boxes },
+  { to: '/purchases', title: 'تسجيل مشتريات', detail: 'أضف فاتورة توريد جديدة', icon: Plus },
   { to: '/debts', title: 'متابعة الديون', detail: 'تحصيل العملاء وسداد الموردين', icon: HandCoins },
   { to: '/reports', title: 'تقارير المحل', detail: 'راجع نتائج العمل والحركة المالية', icon: BarChart3 },
 ]
