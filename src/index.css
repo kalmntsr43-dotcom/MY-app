@@ -1569,3 +1569,200 @@ input:focus, select:focus, textarea:focus {
     padding-inline: 14px !important;
   }
 }
+
+
+/* Design step 2 — readable hierarchy for dense merchant screens.
+   No content is hidden; primary figures lead and supporting details stay legible. */
+.product-record {
+  border-color: #DCE4EA;
+  box-shadow: 0 3px 12px rgba(16,36,58,.035);
+}
+.product-record-layout { min-width: 0; }
+.product-record-main { min-width: 0; }
+.product-record-category,
+.product-record-details,
+.product-record-barcode {
+  color: #526477;
+}
+.product-record-metrics { align-items: stretch; }
+.product-record-metrics > span {
+  display: inline-flex;
+  min-height: 36px;
+  align-items: center;
+  gap: 4px;
+  padding-inline: 11px;
+  line-height: 1.4;
+}
+.product-record-stock {
+  border: 1px solid #DCE4EA;
+  background: #F3F6F9 !important;
+  color: #29445F !important;
+}
+.product-record-retail {
+  border: 1px solid #B8DCD3;
+  background: #EAF6F3 !important;
+  color: #075B56 !important;
+}
+.product-record-wholesale {
+  border: 1px solid #E2E8F0;
+  background: #F8FAFC !important;
+  color: #526477 !important;
+}
+.product-record-details { line-height: 1.75; }
+.product-record-details > span {
+  border: 1px solid #E5EAF0;
+  background: #F8FAFC;
+  color: #526477;
+  padding: 4px 8px;
+}
+.product-record-actions {
+  flex-wrap: wrap;
+  align-items: center;
+  flex-shrink: 0;
+}
+.product-record-actions button { min-height: 44px; }
+@media (max-width: 639px) {
+  .product-record { padding: 14px; }
+  .product-record-layout { display: flex; flex-direction: column; gap: 12px; }
+  .product-record-main { width: 100%; }
+  .product-record-actions {
+    width: 100%;
+    padding-top: 10px;
+    border-top: 1px solid #E8EDF2;
+  }
+  .product-record-actions button { flex: 1 1 auto; }
+}
+.dark .product-record { border-color: #30465C; }
+.dark .product-record-category,
+.dark .product-record-details,
+.dark .product-record-barcode { color: #B8C5D3; }
+.dark .product-record-stock { border-color: #38516B; background: #172B41 !important; color: #D2DCE7 !important; }
+.dark .product-record-retail { border-color: #28675F; background: #153A3A !important; color: #A7E0D2 !important; }
+.dark .product-record-wholesale { border-color: #38516B; background: #172B41 !important; color: #C3CEDA !important; }
+.dark .product-record-details > span { border-color: #30465C; background: #172B41; color: #C3CEDA; }
+
+.purchase-draft-line {
+  border-color: #DCE4EA;
+  background: #F7F9FB;
+}
+.purchase-draft-line-fields label {
+  color: #526477;
+  line-height: 1.55;
+}
+.purchase-draft-line-fields input,
+.purchase-draft-line-fields select {
+  border-color: #D5DEE7;
+  background: #FFFFFF;
+}
+.purchase-draft-line-total {
+  min-height: 64px;
+  border: 1px solid #DCE4EA;
+}
+.purchase-draft-line-total span { color: #526477; }
+.purchase-draft-line-total strong {
+  color: #16324F;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+.purchase-settlement-panel {
+  border-color: #C9D8E2;
+  box-shadow: 0 5px 18px rgba(16,36,58,.055);
+}
+.purchase-settlement-panel .purchase-save-action {
+  min-height: 50px;
+  font-size: 14px;
+  font-weight: 800;
+}
+.purchase-history-card { border-color: #DCE4EA; }
+.purchase-history-card > div strong { font-variant-numeric: tabular-nums; }
+.dark .purchase-draft-line { border-color: #30465C; background: #12283E; }
+.dark .purchase-draft-line-fields label { color: #B8C5D3; }
+.dark .purchase-draft-line-fields input,
+.dark .purchase-draft-line-fields select { border-color: #40566C; background: #10243A; color: #E2E8F0; }
+.dark .purchase-draft-line-total { border-color: #38516B; background: #17314B; }
+.dark .purchase-draft-line-total span { color: #B8C5D3; }
+.dark .purchase-draft-line-total strong { color: #F1F5F9; }
+.dark .purchase-history-card { border-color: #30465C; }
+
+.debt-customer-grid { align-items: stretch; }
+.debt-customer-card {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+  padding: 16px;
+  border-color: #DCE4EA;
+}
+.debt-customer-name { font-size: 15px; line-height: 1.5; }
+.debt-customer-phone,
+.debt-customer-limit { color: #526477; }
+.debt-customer-balance {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid #E8EDF2;
+  color: #16324F;
+  font-size: 20px;
+  line-height: 1.35;
+}
+.debt-customer-limit { font-size: 12px; line-height: 1.6; }
+.debt-supplier-summary article { padding: 14px; }
+.debt-supplier-summary article p:first-child { color: #526477; line-height: 1.5; }
+.debt-supplier-summary article p:last-child { margin-top: 6px; line-height: 1.3; }
+.dark .debt-customer-card { border-color: #30465C; }
+.dark .debt-customer-phone,
+.dark .debt-customer-limit { color: #B8C5D3; }
+.dark .debt-customer-balance { border-color: #30465C; color: #F1F5F9; }
+.dark .debt-supplier-summary article p:first-child { color: #B8C5D3; }
+
+.report-metric-card {
+  min-width: 0;
+  padding: 15px;
+  border-color: #DCE4EA;
+  box-shadow: 0 2px 10px rgba(22,50,79,.03);
+}
+.report-metric-card > div > p {
+  color: #526477;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.report-metric-card > p {
+  margin-top: 12px;
+  overflow-wrap: anywhere;
+  color: #16324F;
+  font-size: clamp(17px, 2vw, 21px);
+  line-height: 1.35;
+  font-variant-numeric: tabular-nums;
+}
+.dark .report-metric-card { border-color: #30465C; }
+.dark .report-metric-card > div > p { color: #B8C5D3; }
+.dark .report-metric-card > p { color: #F1F5F9; }
+
+/* Dense ledger tables retain all columns and use quiet row separation, not faded text. */
+:is(.page-products,.page-purchases,.page-debt,.page-reports) table th {
+  color: #526477;
+  background: #F5F8FA;
+  font-size: 12px;
+  line-height: 1.5;
+}
+:is(.page-products,.page-purchases,.page-debt,.page-reports) table td {
+  color: inherit;
+  line-height: 1.6;
+}
+:is(.page-products,.page-purchases,.page-debt,.page-reports) table tbody tr:nth-child(even) {
+  background: rgba(243,246,249,.58);
+}
+.dark :is(.page-products,.page-purchases,.page-debt,.page-reports) table th {
+  color: #C3CEDA;
+  background: #172B41;
+}
+.dark :is(.page-products,.page-purchases,.page-debt,.page-reports) table tbody tr:nth-child(even) {
+  background: rgba(255,255,255,.025);
+}
+@media (max-width: 639px) {
+  .purchase-draft-line { padding: 12px; }
+  .purchase-draft-line-fields { gap: 8px; }
+  .purchase-draft-line-fields label { min-width: 0; font-size: 12px; }
+  .purchase-draft-line-total { grid-column: 1 / -1; min-height: 56px; }
+  .debt-customer-card { padding: 14px; }
+  .report-metric-card { padding: 13px; }
+}
