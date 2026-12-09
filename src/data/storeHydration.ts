@@ -152,6 +152,15 @@ export async function hydrateEmptyStoreFromSnapshot(
   snapshot: StoreSnapshot,
   options: { allowExistingEmptyStore?: boolean } = {},
 ): Promise<HydrationSummary> {
+  const existingStoreBeforeValidation = await db.stores.get(snapshot.storeId)
+  if (existingStoreBeforeValidation && !options.allowExistingEmptyStore) {
+    throw new Error('هذا المحل موجود على الجهاز؛ لن نستبدل بياناته أثناء الاستعادة.')
+  }
+  const pendingBeforeValidation = await db.syncOutbox.where('storeId').equals(snapshot.storeId).count()
+  if (pendingBeforeValidation > 0) {
+    throw new Error('توجد عمليات محلية تنتظر المزامنة؛ لن نمسحها أو نستبدلها.')
+  }
+
   if (!snapshot.storeId || snapshot.rows.length !== snapshot.totalRows ||
       !Number.isSafeInteger(snapshot.baseRevision) || snapshot.baseRevision < 0) {
     throw new Error('النسخة السحابية غير مكتملة ولا يمكن استعادتها.')
@@ -229,22 +238,14 @@ export async function hydrateEmptyStoreFromSnapshot(
     lines: mapReturnLines(get('purchaseReturnLine').filter((line) => line.purchaseReturnId === row.id), 'purchase'),
   }) as unknown as PurchaseReturn)
   const dayCloses = get('dayClose').map((row) => base(row, snapshot.storeId) as unknown as DayClose)
-  const remoteToLocalByType = new Map<string, Map<string, string>>()
-  for (const mapping of get('syncEntityMapping')) {
-    const type = String(mapping.entityType)
-    if (!remoteToLocalByType.has(type)) remoteToLocalByType.set(type, new Map())
-    remoteToLocalByType.get(type)!.set(String(mapping.remoteEntityId), String(mapping.localEntityId))
-  }
-  const localRef = (type: string, remoteId: unknown) =>
-    typeof remoteId === 'string' ? remoteToLocalByType.get(type)?.get(remoteId) ?? remoteId : remoteId
   const suspendedCarts = get('suspendedCart').map((row) => {
     const cart = base(row, snapshot.storeId)
     const lines = Array.isArray(cart.lines) ? cart.lines.map((rawLine) => {
       const line = record(rawLine, 'سطر السلة المعلقة')
       return {
         ...line,
-        productId: localRef('product', line.productId),
-        ...(line.variantId ? { variantId: localRef('productVariant', line.variantId) } : {}),
+        productId: line.productId,
+        ...(line.variantId ? { variantId: line.variantId } : {}),
       }
     }) : []
     return {
