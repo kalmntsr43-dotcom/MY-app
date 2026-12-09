@@ -1887,3 +1887,48 @@ textarea:focus-visible {
     display: none;
   }
 }
+
+/* Design step 5 — final mobile legibility and feedback polish.
+   Keep controls readable on narrow touch screens and prevent long messages
+   from widening cards or colliding with adjacent actions. */
+@media (max-width: 767px) {
+  .workspace-shell main input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+  .workspace-shell main select,
+  .workspace-shell main textarea {
+    font-size: 16px;
+  }
+
+  .workspace-shell main [role="alert"],
+  .workspace-shell main [role="status"] {
+    min-width: 0;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+    line-height: 1.65;
+  }
+
+  .workspace-shell main button,
+  .workspace-shell main a {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+}
+
+.workspace-shell main [role="alert"],
+.workspace-shell main [role="status"] {
+  text-wrap: pretty;
+}
+
+.workspace-shell main button:disabled,
+.workspace-shell main button[aria-busy="true"] {
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
+.workspace-shell main :is(input, select, textarea):disabled {
+  cursor: not-allowed;
+  opacity: .72;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+}
