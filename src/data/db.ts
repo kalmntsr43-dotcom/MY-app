@@ -22,6 +22,10 @@ import type {
   StockCount,
   StockMovement,
   DayClose,
+  Employee,
+  EmployeePayTerm,
+  EmployeeWorkEntry,
+  EmployeeLedgerEntry,
 } from '../domain/types'
 
 
@@ -126,6 +130,10 @@ export class ShopDatabase extends Dexie {
   stockMovements!: EntityTable<StockMovement, 'id'>
   stockCounts!: EntityTable<StockCount, 'id'>
   dayCloses!: EntityTable<DayClose, 'id'>
+  employees!: EntityTable<Employee, 'id'>
+  employeePayTerms!: EntityTable<EmployeePayTerm, 'id'>
+  employeeWorkEntries!: EntityTable<EmployeeWorkEntry, 'id'>
+  employeeLedgerEntries!: EntityTable<EmployeeLedgerEntry, 'id'>
   syncOutbox!: EntityTable<SyncOutboxRecord, 'id'>
   syncEntityMappings!: EntityTable<SyncEntityMapping, 'id'>
   syncCursors!: EntityTable<SyncCursor, 'storeId'>
@@ -169,6 +177,12 @@ export class ShopDatabase extends Dexie {
     })
     this.version(7).stores({
       productVariants: 'id, storeId, productId, sku, barcode, archived, [storeId+productId]',
+    })
+    this.version(8).stores({
+      employees: 'id, storeId, fullName, status, [storeId+status]',
+      employeePayTerms: 'id, storeId, employeeId, frequency, effectiveFrom, [storeId+employeeId], [employeeId+effectiveFrom]',
+      employeeWorkEntries: 'id, storeId, employeeId, payTermId, workDate, status, idempotencyKey, [storeId+idempotencyKey], [storeId+employeeId+workDate]',
+      employeeLedgerEntries: 'id, storeId, employeeId, movementType, dateKey, idempotencyKey, workEntryId, reversalOfId, [storeId+idempotencyKey], [storeId+employeeId+dateKey]',
     })
   }
 }
