@@ -59,7 +59,7 @@ export function InventoryScreen({ store }: Props) {
   const [damageQuantity, setDamageQuantity] = useState('1')
   const [damageNote, setDamageNote] = useState('')
   const [movements, setMovements] = useState<StockMovement[]>([])
-  const [expiryLots, setExpiryLots] = useState<Array<{ key: string; product: Product; variantLabel?: string; expiryDate: string; quantity: number; days: number }>>([])
+  const [expiryLots, setExpiryLots] = useState<Array<{ key: string; stockKey: string; variantId?: string; product: Product; variantLabel?: string; expiryDate: string; quantity: number; days: number }>>([])
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
   const [loading, setLoading] = useState(true)
