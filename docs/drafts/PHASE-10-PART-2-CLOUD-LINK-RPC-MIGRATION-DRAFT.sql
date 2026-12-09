@@ -42,6 +42,21 @@
 -- 8) The official migration filename is intentionally not guessed. Reconcile
 --    `supabase migration list --linked` with the live ledger and local files,
 --    then generate it with `supabase migration new phase10_cloud_link_rpc`.
+-- 9) Read-only privilege inspection confirmed authenticated currently has
+--    INSERT, SELECT, and UPDATE on public.stores; stores_owner_insert is an
+--    INSERT RLS policy. The inspected app creation path in src/data/cloudStore.ts
+--    calls create_store_for_current_user; its existing-store path uses UPDATE.
+--    No direct INSERT/upsert of public.stores was found in the inspected
+--    onboarding/data call sites. This is a bounded source review, NOT proof
+--    that no other branch, generated client, deployed older client, or external
+--    integration inserts directly. Complete a repository-wide and deployed-
+--    client consumer inventory before applying the privilege change.
+-- 10) Selected mitigation in this draft: revoke INSERT on public.stores from
+--     authenticated. Keep the RLS policy in place (it does not grant SQL
+--     privileges). SECURITY DEFINER RPCs owned by postgres continue inserting.
+--     Do not apply unless the full consumer inventory confirms no supported
+--     authenticated client requires direct INSERT. Rollback restores the
+--     authenticated INSERT grant and the exact live legacy RPC definition.
 --
 -- This draft proposes replacing the legacy RPC body in-place while preserving
 -- its signature/return type; it does not change the owner trigger, RLS policies,
@@ -600,6 +615,14 @@ GRANT EXECUTE ON FUNCTION public.link_pending_store_for_current_user(
   uuid, uuid, text, text, boolean, integer
 ) TO authenticated;
 
+-- Close the alternate store-creation path through direct Data API INSERT.
+-- The existing stores_owner_insert RLS policy is intentionally retained:
+-- a policy filters rows but does not itself grant table privileges.
+-- Before applying, complete the consumer inventory documented in the header.
+-- The SECURITY DEFINER legacy and new RPCs (owner postgres) remain able to
+-- insert; authenticated clients must create stores through those RPCs only.
+REVOKE INSERT ON TABLE public.stores FROM authenticated;
+
 COMMIT;
 
 -- Refresh PostgREST function discovery after a FUTURE approved application.
@@ -616,6 +639,11 @@ NOTIFY pgrst, 'reload schema';
 -- D. Confirm onboarding_completed=true means first-run setup completed only;
 --    it must not be treated as proof that opening Outbox events have synced.
 -- E. Test with authenticated sessions:
+--    0. Direct INSERT into public.stores as authenticated is denied by table
+--       privilege, even when stores_owner_insert RLS policy would match.
+--       Confirm both SECURITY DEFINER RPCs can still create via postgres owner.
+--    0a. Repository-wide and deployed-client inventory confirms no supported
+--        authenticated consumer relies on direct INSERT/upsert into stores.
 --    1. New account/no memberships -> created; same store UUID; YER; one owner.
 --    2. Exact same key + IDs + payload + protocol -> replayed, no new rows.
 --    3. Same key with changed store UUID, name, activity, boolean, or protocol
@@ -659,9 +687,66 @@ NOTIFY pgrst, 'reload schema';
 -- );
 -- DROP TABLE IF EXISTS private.store_link_requests;
 -- DROP SCHEMA private RESTRICT;
+--
+-- Restore the exact legacy function body observed in the live database before
+-- this draft's proposed replacement. This preserves the original signature,
+-- UUID return, SECURITY DEFINER, search_path, owner, and EXECUTE grant.
+-- CREATE OR REPLACE preserves the existing function identity/dependencies.
+-- CREATE OR REPLACE FUNCTION public.create_store_for_current_user(
+--   p_name text,
+--   p_activity text,
+--   p_prevent_negative_stock boolean DEFAULT true
+-- )
+-- RETURNS uuid
+-- LANGUAGE plpgsql
+-- SECURITY DEFINER
+-- SET search_path TO 'pg_catalog', 'public'
+-- AS $function$
+-- declare
+--   v_user_id uuid := auth.uid();
+--   v_store_id uuid;
+-- begin
+--   if v_user_id is null then
+--     raise exception 'يجب تسجيل الدخول أولاً' using errcode = '42501';
+--   end if;
+--   if not public.is_current_user_account_allowed() then
+--     raise exception 'account_access_denied' using errcode = '42501';
+--   end if;
+--   if p_name is null or length(trim(p_name)) < 2 then
+--     raise exception 'اسم المحل غير صالح' using errcode = '22023';
+--   end if;
+--   if p_activity is null or p_activity not in
+--     ('grocery','electronics','clothing','perfume','household','wholesale','mixed') then
+--     raise exception 'نوع النشاط غير صالح' using errcode = '22023';
+--   end if;
+--
+--   insert into public.stores (
+--     owner_user_id,name,activity,prevent_negative_stock,
+--     onboarding_completed,currency_code
+--   ) values (
+--     v_user_id,trim(p_name),p_activity,
+--     coalesce(p_prevent_negative_stock,true),true,'YER'
+--   )
+--   returning id into v_store_id;
+--
+--   return v_store_id;
+-- end;
+-- $function$;
+--
+-- ALTER FUNCTION public.create_store_for_current_user(text, text, boolean)
+--   OWNER TO postgres;
+-- REVOKE ALL ON FUNCTION public.create_store_for_current_user(text, text, boolean)
+--   FROM PUBLIC, anon;
+-- GRANT EXECUTE ON FUNCTION public.create_store_for_current_user(text, text, boolean)
+--   TO authenticated;
+--
+-- Restore the table privilege that existed before this proposed mitigation.
+-- GRANT INSERT ON TABLE public.stores TO authenticated;
 -- COMMIT;
 --
--- The rollback does not delete stores or owner memberships created by this RPC.
--- Any such rows require a separate reviewed data-recovery plan; never cascade
--- delete stores or financial data as part of schema rollback.
+-- The rollback intentionally restores the former direct-INSERT capability and
+-- legacy RPC behavior, including their prior limitations. It does not delete
+-- stores or owner memberships created by the new RPC. Any such rows require a
+-- separate reviewed data-recovery plan; never cascade-delete stores or
+-- financial data as part of schema rollback.
 -- =============================================================================
