@@ -236,6 +236,76 @@ export function validateBackup(value: unknown): { valid: boolean; message: strin
       }
     }
   }
+  // Reconcile total consumption of every dated purchase lot across the whole backup.
+  // This catches individually valid allocations whose combined quantity exceeds the lot.
+  const soldByPurchaseLine = new Map<string, number>()
+  for (const sale of rows.sales) {
+    if (sale.status !== 'confirmed' || !Array.isArray(sale.lines)) continue
+    for (const rawLine of sale.lines) {
+      if (!rawLine || typeof rawLine !== 'object' || Array.isArray(rawLine)) continue
+      const line = rawLine as Record<string, unknown>
+      if (!Array.isArray(line.lotAllocations)) continue
+      for (const rawAllocation of line.lotAllocations) {
+        if (!rawAllocation || typeof rawAllocation !== 'object' || Array.isArray(rawAllocation)) continue
+        const allocation = rawAllocation as Record<string, unknown>
+        const id = String(allocation.purchaseLineId)
+        const total = (soldByPurchaseLine.get(id) ?? 0) + Number(allocation.quantity)
+        if (!Number.isSafeInteger(total)) {
+          return invalidReference('إجمالي الكميات المباعة من إحدى دفعات الشراء يتجاوز الحد الحسابي الآمن')
+        }
+        soldByPurchaseLine.set(id, total)
+      }
+    }
+  }
+  const customerReturnedByPurchaseLine = new Map<string, number>()
+  for (const returned of rows.saleReturns) {
+    if (!Array.isArray(returned.lines)) continue
+    for (const rawLine of returned.lines) {
+      if (!rawLine || typeof rawLine !== 'object' || Array.isArray(rawLine)) continue
+      const line = rawLine as Record<string, unknown>
+      if (!Array.isArray(line.lotAllocations)) continue
+      for (const rawAllocation of line.lotAllocations) {
+        if (!rawAllocation || typeof rawAllocation !== 'object' || Array.isArray(rawAllocation)) continue
+        const allocation = rawAllocation as Record<string, unknown>
+        const id = String(allocation.purchaseLineId)
+        const total = (customerReturnedByPurchaseLine.get(id) ?? 0) + Number(allocation.quantity)
+        if (!Number.isSafeInteger(total)) {
+          return invalidReference('إجمالي مرتجعات دفعة الشراء يتجاوز الحد الحسابي الآمن')
+        }
+        customerReturnedByPurchaseLine.set(id, total)
+      }
+    }
+  }
+  const supplierReturnedByPurchaseLine = new Map<string, number>()
+  for (const returned of rows.purchaseReturns) {
+    if (!Array.isArray(returned.lines)) continue
+    for (const rawLine of returned.lines) {
+      if (!rawLine || typeof rawLine !== 'object' || Array.isArray(rawLine)) continue
+      const line = rawLine as Record<string, unknown>
+      if (typeof line.purchaseLineId !== 'string') continue
+      const total = (supplierReturnedByPurchaseLine.get(line.purchaseLineId) ?? 0) + Number(line.quantity)
+      if (!Number.isSafeInteger(total)) {
+        return invalidReference('إجمالي مرتجعات المورد من إحدى الدفعات يتجاوز الحد الحسابي الآمن')
+      }
+      supplierReturnedByPurchaseLine.set(line.purchaseLineId, total)
+    }
+  }
+  for (const [purchaseLineId, reference] of purchaseLineById) {
+    const purchased = reference.line.quantity
+    const sold = soldByPurchaseLine.get(purchaseLineId) ?? 0
+    const customerReturned = customerReturnedByPurchaseLine.get(purchaseLineId) ?? 0
+    const supplierReturned = supplierReturnedByPurchaseLine.get(purchaseLineId) ?? 0
+    if (!Number.isSafeInteger(purchased) || (purchased as number) <= 0 ||
+        !Number.isSafeInteger(sold) || !Number.isSafeInteger(customerReturned) ||
+        !Number.isSafeInteger(supplierReturned) || customerReturned > sold ||
+        supplierReturned > (purchased as number) ||
+        sold - customerReturned > (purchased as number) - supplierReturned) {
+      return invalidReference('تتجاوز حركة البيع والمرتجعات الكمية المسجلة في إحدى دفعات الشراء')
+    }
+    if (reference.purchase.status === 'cancelled' && sold > 0) {
+      return invalidReference('تحتوي النسخة على بيع مرتبط بفاتورة شراء ملغاة')
+    }
+  }
   for (const debt of rows.debts) {
     const partyTable = debt.partyType === 'customer' ? 'customers' : debt.partyType === 'supplier' ? 'suppliers' : ''
     const sourceTable = debt.partyType === 'customer' ? 'sales' : debt.partyType === 'supplier' ? 'purchases' : ''
