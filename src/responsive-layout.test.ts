@@ -1,4 +1,3 @@
-import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 const workspaceFiles = import.meta.glob("./ShopWorkspace.tsx", {
@@ -7,7 +6,8 @@ const workspaceFiles = import.meta.glob("./ShopWorkspace.tsx", {
   import: "default",
 });
 const workspaceSource = workspaceFiles["./ShopWorkspace.tsx"] as string;
-const styleSource = readFileSync(new URL("./index.css", import.meta.url), "utf8");
+const styleFiles = import.meta.glob("./index.css", { eager: true, query: "?inline", import: "default" });
+const styleSource = styleFiles["./index.css"] as string;
 
 describe("active workspace responsive layout contracts", () => {
   it("keeps desktop sidebar hidden until the large breakpoint", () => {
