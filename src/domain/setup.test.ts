@@ -2,6 +2,7 @@ import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '../data/db'
 import { completeFirstRun } from './setup'
+import { ensureCloudStore } from '../data/cloudStore'
 
 vi.mock('../data/cloudStore', () => ({
   ensureCloudStore: vi.fn(async () => ({ id: 'test-store-id', ownerUserId: 'test-user-id' })),
@@ -29,6 +30,7 @@ describe('معالج أول تشغيل', () => {
     })
 
     expect(store.onboardingCompleted).toBe(true)
+    expect(store.currencyCode).toBe('YER')
     const cash = await db.cashAccounts.where('storeId').equals(store.id).first()
     expect(cash?.balance).toBe(2000)
     expect(cash?.openingBalance).toBe(2000)
@@ -74,6 +76,25 @@ describe('معالج أول تشغيل', () => {
 
     const sales = await db.sales.where('storeId').equals(store.id).count()
     expect(sales).toBe(0)
+  })
+
+  it('لا يعيد استدعاء إنشاء المحل السحابي عند إعادة إرسال إعداد مكتمل بنفس المفتاح', async () => {
+    const input = {
+      storeName: 'محل اختبار التكرار',
+      activity: 'mixed' as const,
+      openingCash: 0,
+      inventory: [],
+      customerDebts: [],
+      supplierDebts: [],
+      idempotencyKey: 'setup-idempotent-retry',
+    }
+    await completeFirstRun(input)
+    const callsAfterFirstSetup = vi.mocked(ensureCloudStore).mock.calls.length
+
+    const repeated = await completeFirstRun(input)
+
+    expect(repeated.id).toBe('test-store-id')
+    expect(vi.mocked(ensureCloudStore).mock.calls.length).toBe(callsAfterFirstSetup)
   })
 
   it('يتراجع عن تهيئة المحل محلياً إذا تعذر تسجيل حدث المزامنة', async () => {
