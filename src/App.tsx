@@ -1,5 +1,4 @@
 import { lazy, Suspense, useEffect, useState, type FormEvent } from "react";
-import { AuthScreen } from "./features/auth/AuthScreen";
 import { getSupabaseClient } from "./supabaseClient";
 import {
   getAppAccess,
@@ -7,6 +6,7 @@ import {
   type AccessState,
 } from "./accessGuard";
 
+const AuthScreen = lazy(() => import("./features/auth/AuthScreen").then(({ AuthScreen }) => ({ default: AuthScreen })));
 const ShopWorkspace = lazy(() => import("./ShopWorkspace"));
 
 function getErrorMessage(error: unknown): string {
@@ -145,6 +145,8 @@ export default function App() {
   const [backupMessage, setBackupMessage] = useState("");
 
   useEffect(() => {
+    // Fetch the sign-in screen while the local Supabase session is being restored.
+    void import("./features/auth/AuthScreen").catch(() => undefined);
     let active = true;
     let subscription: { unsubscribe: () => void } | undefined;
 
@@ -275,7 +277,7 @@ export default function App() {
   if (recoveryMode) return <PasswordRecoveryScreen onComplete={() => setRecoveryMode(false)} />;
   if (authenticated && passwordSetupRequired) return <CreateAccountPasswordScreen />;
 
-  if (!authenticated) return <AuthScreen />;
+  if (!authenticated) return <Suspense fallback={<LoadingScreen />}><AuthScreen /></Suspense>;
   if (loading) return <LoadingScreen />;
 
   if (errorMessage !== null) {
