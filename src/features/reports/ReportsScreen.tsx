@@ -168,6 +168,61 @@ export function ReportsScreen({ store }: Props) {
               </div>
             )}
           </section>
+
+          <section className="mt-7 overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-[#10243A]">
+            <div className="border-b border-slate-100 px-5 py-4 dark:border-slate-700">
+              <h2 className="font-bold text-[#16324F] dark:text-slate-100">الربحية حسب تصنيف المحل</h2>
+              <p className="mt-1 text-xs leading-6 text-slate-500">تُحسب بعد خصم مرتجعات البيع وتكلفة البضاعة المرتجعة. الربح هنا قبل توزيع المصروفات العامة على التصنيفات.</p>
+            </div>
+            {report.categoryProfitability.length === 0 ? (
+              <p className="m-4 rounded-2xl border border-dashed border-slate-300 p-7 text-center text-sm text-slate-500 dark:border-slate-600">لا توجد حركة أصناف في هذه الفترة</p>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="min-w-[760px] w-full text-right text-sm">
+                  <thead><tr className="bg-slate-50 text-xs text-slate-500 dark:bg-white/5 dark:text-slate-300">
+                    <th className="px-4 py-3 font-semibold">التصنيف</th><th className="px-4 py-3 font-semibold">صافي الكمية</th><th className="px-4 py-3 font-semibold">صافي المبيعات</th><th className="px-4 py-3 font-semibold">صافي التكلفة</th><th className="px-4 py-3 font-semibold">مجمل الربح</th>
+                  </tr></thead>
+                  <tbody>{report.categoryProfitability.map((item) => (
+                    <tr key={item.key} className="border-t border-slate-100 dark:border-slate-700">
+                      <td className="px-4 py-3.5 font-bold text-slate-800 dark:text-slate-100">{item.name}{item.unknownCostLines > 0 && <span className="mr-2 rounded-full bg-amber-100 px-2 py-1 text-[10px] text-amber-800 dark:bg-amber-400/10 dark:text-amber-200">تكلفة ناقصة</span>}</td>
+                      <td className="px-4 py-3.5 tabular-nums">{item.netQuantity}</td>
+                      <td className="px-4 py-3.5 font-semibold tabular-nums">{formatMoney(item.netSales)}</td>
+                      <td className="px-4 py-3.5 tabular-nums">{formatMoney(item.netCost)}</td>
+                      <td className="px-4 py-3.5 font-bold tabular-nums text-emerald-700 dark:text-emerald-300">{item.unknownCostLines > 0 ? 'تقديري · ' : ''}{formatMoney(item.grossProfit)}</td>
+                    </tr>
+                  ))}</tbody>
+                </table>
+              </div>
+            )}
+          </section>
+
+          <section className="mt-7 overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-[#10243A]">
+            <div className="border-b border-slate-100 px-5 py-4 dark:border-slate-700">
+              <h2 className="font-bold text-[#16324F] dark:text-slate-100">ربحية كل خيار / مقاس / لون / موديل</h2>
+              <p className="mt-1 text-xs leading-6 text-slate-500">يعرض كل خيار بصورة مستقلة، ويجمع مبيعاته ومرتجعاته وتكلفته خلال الفترة المحددة. المنتجات التي ليس لها خيارات تظهر كسطر مستقل.</p>
+            </div>
+            {report.variantProfitability.length === 0 ? (
+              <p className="m-4 rounded-2xl border border-dashed border-slate-300 p-7 text-center text-sm text-slate-500 dark:border-slate-600">لا توجد مبيعات أو مرتجعات أصناف في هذه الفترة</p>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="min-w-[850px] w-full text-right text-sm">
+                  <thead><tr className="bg-slate-50 text-xs text-slate-500 dark:bg-white/5 dark:text-slate-300">
+                    <th className="px-4 py-3 font-semibold">المنتج والخيار</th><th className="px-4 py-3 font-semibold">التصنيف</th><th className="px-4 py-3 font-semibold">صافي الكمية</th><th className="px-4 py-3 font-semibold">صافي المبيعات</th><th className="px-4 py-3 font-semibold">صافي التكلفة</th><th className="px-4 py-3 font-semibold">مجمل الربح</th>
+                  </tr></thead>
+                  <tbody>{report.variantProfitability.map((item) => (
+                    <tr key={item.key} className="border-t border-slate-100 dark:border-slate-700">
+                      <td className="px-4 py-3.5 font-semibold text-slate-800 dark:text-slate-100">{item.name}{item.unknownCostLines > 0 && <span className="mr-2 rounded-full bg-amber-100 px-2 py-1 text-[10px] text-amber-800 dark:bg-amber-400/10 dark:text-amber-200">تكلفة ناقصة</span>}</td>
+                      <td className="px-4 py-3.5 text-slate-500">{item.category}</td>
+                      <td className="px-4 py-3.5 tabular-nums">{item.netQuantity}</td>
+                      <td className="px-4 py-3.5 font-semibold tabular-nums">{formatMoney(item.netSales)}</td>
+                      <td className="px-4 py-3.5 tabular-nums">{formatMoney(item.netCost)}</td>
+                      <td className="px-4 py-3.5 font-bold tabular-nums text-emerald-700 dark:text-emerald-300">{item.unknownCostLines > 0 ? 'تقديري · ' : ''}{formatMoney(item.grossProfit)}</td>
+                    </tr>
+                  ))}</tbody>
+                </table>
+              </div>
+            )}
+          </section>
         </>
       ) : null}
     </main>
