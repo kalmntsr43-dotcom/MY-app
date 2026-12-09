@@ -440,7 +440,7 @@ export default function ShopWorkspace() {
             <Routes>
               <Route path="/" element={<HomeDashboard store={store} />} />
               <Route path="/pos" element={<QuickSaleScreen store={store} />} />
-              <Route path="/restaurant" element={<RestaurantScreen store={store} />} />
+              <Route path="/restaurant" element={<RestaurantScreen key={store.id} store={store} />} />
               <Route path="/products" element={<ProductsScreen store={store} />} />
               <Route path="/purchases" element={<PurchasesScreen store={store} />} />
               <Route path="/inventory" element={<InventoryScreen store={store} />} />
