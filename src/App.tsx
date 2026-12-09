@@ -225,13 +225,17 @@ export default function App() {
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
       link.href = url;
-      link.download = `daftar-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      const localDate = new Date();
+      const dateStamp = `${localDate.getFullYear()}-${String(localDate.getMonth() + 1).padStart(2, "0")}-${String(localDate.getDate()).padStart(2, "0")}`;
+      link.download = `daftar-backup-${dateStamp}.json`;
       link.style.display = "none";
       document.body.appendChild(link);
       link.click();
       link.remove();
       window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
-      setBackupMessage("تم تجهيز نسخة بياناتك للتنزيل. احتفظ بها خارج الهاتف.");
+      const storeCount = payload.tables.stores.length;
+      const recordCount = Object.values(payload.tables).reduce((total, rows) => total + rows.length, 0);
+      setBackupMessage(`تم تجهيز النسخة للتنزيل: ${storeCount} محل و${recordCount} سجل. احفظ الملف خارج الهاتف ولا تشاركه مع الآخرين لأنه يحتوي على بياناتك التجارية.`);
     } catch (caught) {
       setBackupMessage(caught instanceof Error ? caught.message : "تعذر إنشاء النسخة الاحتياطية.");
     } finally {
