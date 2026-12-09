@@ -187,7 +187,118 @@ export async function buildStoreReport(storeId: EntityId, period: ReportPeriod, 
     .sort((a, b) => b.grossProfit - a.grossProfit)
   const variantProfitability = Array.from(variantBuckets.values()).map(presentProfit)
     .sort((a, b) => b.grossProfit - a.grossProfit)
-  const productQuantities = Array.from(quantityByProduct.entries())
+
+  const purchases = (await db.purchases.where('storeId').equals(storeId).toArray())
+    .filter((purchase) => purchase.status === 'confirmed' && purchase.dateKey >= range.start && purchase.dateKey <= range.end)
+  const purchaseReturns = (await db.purchaseReturns.where('storeId').equals(storeId).toArray())
+    .filter((item) => item.dateKey >= range.start && item.dateKey <= range.end)
+  const suppliers = await db.suppliers.where('storeId').equals(storeId).toArray()
+  const supplierById = new Map(suppliers.map((supplier) => [supplier.id, supplier]))
+  const purchaseById = new Map(purchases.map((purchase) => [purchase.id, purchase]))
+  const allPurchases = await db.purchases.where('storeId').equals(storeId).toArray()
+  const allPurchaseById = new Map(allPurchases.map((purchase) => [purchase.id, purchase]))
+  const purchaseLineById = new Map(allPurchases.flatMap((purchase) => purchase.lines.map((line) => [line.lineId, { purchase, line }] as const)).filter(([id]) => Boolean(id)))
+  type SupplyBucket = {
+    key: string; productId: string; productName: string; category: string; variantLabel: string
+    quantity: number; returnedQuantity: number; amount: number; returnedAmount: number
+    suppliers: Map<string, { name: string; quantity: number; amount: number; invoices: Set<string> }>
+  }
+  const supplyBuckets = new Map<string, SupplyBucket>()
+  const supplierTotals = new Map<string, { supplierId: string; name: string; invoiceIds: Set<string>; purchaseAmount: number; returnedAmount: number; cashPaid: number; creditPaid: number; lines: number }>()
+  const costHistory: Array<{ key: string; dateKey: string; productName: string; variantLabel: string; supplierName: string; quantity: number; unitCost: number; lineTotal: number }> = []
+  const ensureSupply = (productId: string, variantId?: string, variantLabel?: string) => {
+    const product = productById.get(productId)
+    const key = variantId ? `variant:${variantId}` : `product:${productId}:base`
+    let bucket = supplyBuckets.get(key)
+    if (!bucket) {
+      bucket = { key, productId, productName: product?.name ?? 'صنف محذوف', category: product?.category?.trim() || 'غير مصنف', variantLabel: variantLabel || 'بدون خيارات', quantity: 0, returnedQuantity: 0, amount: 0, returnedAmount: 0, suppliers: new Map() }
+      supplyBuckets.set(key, bucket)
+    }
+    return bucket
+  }
+  const addSupplyAmount = (current: number, value: number, label: string) => {
+    requireMoney(value, label)
+    return sumSafeIntegers([current, value], `إجمالي ${label} يتجاوز الحد الحسابي الآمن`)
+  }
+  for (const purchase of purchases) {
+    const supplier = purchase.supplierId ? supplierById.get(purchase.supplierId) : undefined
+    if (purchase.supplierId) {
+      const supplierId = purchase.supplierId
+      const total = supplierTotals.get(supplierId) ?? { supplierId, name: supplier?.name ?? 'مورد غير معروف', invoiceIds: new Set<string>(), purchaseAmount: 0, returnedAmount: 0, cashPaid: 0, creditPaid: 0, lines: 0 }
+      total.invoiceIds.add(purchase.id)
+      total.purchaseAmount = addSupplyAmount(total.purchaseAmount, purchase.total, 'مشتريات المورد')
+      total.cashPaid = addSupplyAmount(total.cashPaid, purchase.cashPaid, 'مدفوعات شراء المورد')
+      total.creditPaid = addSupplyAmount(total.creditPaid, purchase.creditPaid, 'آجل المورد')
+      total.lines += purchase.lines.length
+      supplierTotals.set(supplierId, total)
+    }
+    for (const line of purchase.lines) {
+      const bucket = ensureSupply(line.productId, line.variantId, line.variantLabelSnapshot)
+      bucket.quantity = addSupplyAmount(bucket.quantity, line.quantity, 'كمية المشتريات')
+      bucket.amount = addSupplyAmount(bucket.amount, line.lineTotal, 'قيمة المشتريات')
+      if (purchase.supplierId) {
+        const supplierId = purchase.supplierId
+        const entry = bucket.suppliers.get(supplierId) ?? { name: supplier?.name ?? 'مورد غير معروف', quantity: 0, amount: 0, invoices: new Set<string>() }
+        entry.quantity = addSupplyAmount(entry.quantity, line.quantity, 'كمية المورد')
+        entry.amount = addSupplyAmount(entry.amount, line.lineTotal, 'قيمة مشتريات المورد')
+        entry.invoices.add(purchase.id)
+        bucket.suppliers.set(supplierId, entry)
+      }
+      costHistory.push({
+        key: `${purchase.id}:${line.lineId ?? line.productId}`,
+        dateKey: purchase.dateKey,
+        productName: bucket.productName,
+        variantLabel: line.variantLabelSnapshot || bucket.variantLabel,
+        supplierName: supplier?.name ?? 'مورد غير مسجل',
+        quantity: line.quantity,
+        unitCost: line.quantity > 0 ? Math.round(line.lineTotal / line.quantity) : line.unitCost,
+        lineTotal: line.lineTotal,
+      })
+    }
+  }
+  for (const returned of purchaseReturns) {
+    const purchase = allPurchaseById.get(returned.purchaseId)
+    const supplierId = purchase?.supplierId
+    for (const line of returned.lines) {
+      const source = line.purchaseLineId ? purchaseLineById.get(line.purchaseLineId) : undefined
+      const bucket = ensureSupply(line.productId, line.variantId, line.variantLabelSnapshot || source?.line.variantLabelSnapshot)
+      bucket.returnedQuantity = addSupplyAmount(bucket.returnedQuantity, line.quantity, 'كمية مرتجعات الشراء')
+      bucket.returnedAmount = addSupplyAmount(bucket.returnedAmount, line.amount, 'قيمة مرتجعات الشراء')
+      if (supplierId) {
+        const supplier = supplierById.get(supplierId)
+        const total = supplierTotals.get(supplierId) ?? { supplierId, name: supplier?.name ?? 'مورد غير معروف', invoiceIds: new Set<string>(), purchaseAmount: 0, returnedAmount: 0, cashPaid: 0, creditPaid: 0, lines: 0 }
+        total.returnedAmount = addSupplyAmount(total.returnedAmount, line.amount, 'مرتجعات المورد')
+        supplierTotals.set(supplierId, total)
+      }
+    }
+  }
+  const purchaseAmount = sumMoney(purchases.map((purchase) => purchase.total), 'إجمالي المشتريات')
+  const purchaseReturnAmount = sumMoney(purchaseReturns.map((item) => item.totalAmount), 'مرتجعات المشتريات')
+  const netPurchaseAmount = subtractSafeIntegers(purchaseAmount, purchaseReturnAmount, 'صافي المشتريات غير صالح')
+  const purchaseCashPaid = sumMoney(purchases.map((purchase) => purchase.cashPaid), 'المدفوع نقداً للمشتريات')
+  const purchaseCreditPaid = sumMoney(purchases.map((purchase) => purchase.creditPaid), 'المشتريات الآجلة')
+  const supplierPurchaseAnalysis = Array.from(supplierTotals.values()).map((item) => ({
+    supplierId: item.supplierId, name: item.name, invoiceCount: item.invoiceIds.size, lines: item.lines,
+    purchaseAmount: item.purchaseAmount, returnedAmount: item.returnedAmount,
+    netPurchaseAmount: subtractSafeIntegers(item.purchaseAmount, item.returnedAmount, 'صافي مشتريات المورد غير صالح'),
+    cashPaid: item.cashPaid, creditPaid: item.creditPaid,
+  })).sort((a, b) => b.netPurchaseAmount - a.netPurchaseAmount)
+  const productPurchaseAnalysis = Array.from(supplyBuckets.values()).map((item) => ({
+    key: item.key, productId: item.productId, productName: item.productName, category: item.category, variantLabel: item.variantLabel,
+    quantity: item.quantity, returnedQuantity: item.returnedQuantity,
+    netQuantity: subtractSafeIntegers(item.quantity, item.returnedQuantity, 'صافي كمية المشتريات غير صالح'),
+    amount: item.amount, returnedAmount: item.returnedAmount,
+    netAmount: subtractSafeIntegers(item.amount, item.returnedAmount, 'صافي تكلفة المشتريات غير صالح'),
+    averageUnitCost: item.quantity > 0 ? Math.round(item.amount / item.quantity) : 0,
+    supplierComparison: Array.from(item.suppliers.entries()).map(([supplierId, entry]) => ({
+      supplierId, name: entry.name, quantity: entry.quantity, amount: entry.amount,
+      averageUnitCost: entry.quantity > 0 ? Math.round(entry.amount / entry.quantity) : 0,
+      invoiceCount: entry.invoices.size,
+    })).sort((a, b) => a.averageUnitCost - b.averageUnitCost),
+  })).sort((a, b) => b.netAmount - a.netAmount)
+  costHistory.sort((a, b) => b.dateKey.localeCompare(a.dateKey))
+
+    const productQuantities = Array.from(quantityByProduct.entries())
     .map(([productId, quantity]) => ({
       productId,
       name: products.find((product) => product.id === productId)?.name ?? 'صنف محذوف',
@@ -218,5 +329,13 @@ export async function buildStoreReport(storeId: EntityId, period: ReportPeriod, 
     productQuantities,
     categoryProfitability,
     variantProfitability,
+    purchaseAmount,
+    purchaseReturnAmount,
+    netPurchaseAmount,
+    purchaseCashPaid,
+    purchaseCreditPaid,
+    supplierPurchaseAnalysis,
+    productPurchaseAnalysis,
+    purchaseCostHistory: costHistory.slice(0, 100),
   }
 }
