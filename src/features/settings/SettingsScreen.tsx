@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { db } from '../../data/db'
 import { createBackup, importBackup, validateBackup, type BackupPayload } from '../../domain/backup'
-import type { Role, Store } from '../../domain/types'
+import type { Store } from '../../domain/types'
 import { DEBT_REMINDER_DEFAULT_TEMPLATE, buildDebtReminderMessage, saveDebtReminderTemplate, getDebtReminderTemplate, validateDebtReminderTemplate } from '../../domain/debtReminderTemplate'
 
 interface Props {
@@ -11,11 +11,9 @@ interface Props {
 
 export function SettingsScreen({ store, onStoreChange }: Props) {
   const [stores, setStores] = useState<Store[]>([])
-  const [role, setRole] = useState<Role>(store.role)
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
   const [preview, setPreview] = useState<BackupPayload | null>(null)
-  const [newStoreName, setNewStoreName] = useState('')
   const [persistentStorage, setPersistentStorage] = useState(false)
   const [backupReminder, setBackupReminder] = useState(false)
   const [debtReminderTemplate, setDebtReminderTemplate] = useState('')
@@ -42,7 +40,6 @@ export function SettingsScreen({ store, onStoreChange }: Props) {
   }, [store.id])
 
   async function switchStore(next: Store) {
-    setRole(next.role)
     setDebtReminderTemplate(getDebtReminderTemplate(next.id))
     setTemplateError('')
     onStoreChange(next)
@@ -62,39 +59,6 @@ export function SettingsScreen({ store, onStoreChange }: Props) {
     } catch (caught) {
       setTemplateError(caught instanceof Error ? caught.message : 'تعذر حفظ نص التذكير')
     }
-  }
-
-  async function setRoleForStore(nextRole: Role) {
-    const updated = { ...store, role: nextRole, updatedAt: new Date().toISOString() }
-    await db.stores.put(updated)
-    setRole(nextRole)
-    onStoreChange(updated)
-  }
-
-  async function addStore() {
-    setError('')
-    setSuccess('')
-    if (!newStoreName.trim()) {
-      setError('يرجى إدخال اسم المحل')
-      return
-    }
-    const timestamp = new Date().toISOString()
-    const next: Store = {
-      id: crypto.randomUUID(),
-      storeId: '',
-      name: newStoreName.trim(),
-      activity: store.activity,
-      role: 'owner',
-      preventNegativeStock: true,
-      onboardingCompleted: true,
-      createdAt: timestamp,
-      updatedAt: timestamp,
-    }
-    next.storeId = next.id
-    await db.stores.put(next)
-    setNewStoreName('')
-    setSuccess(`تم إنشاء المحل ${next.name}`)
-    await reload()
   }
 
   async function requestPersistentStorage() {
@@ -188,26 +152,17 @@ export function SettingsScreen({ store, onStoreChange }: Props) {
 
       <section className="mt-5 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_10px_28px_rgba(16,36,58,0.04)] sm:p-6 dark:border-slate-700 dark:bg-[#0b2035]">
         <h2 className="font-bold">المحل الحالي</h2>
-        <p className="mt-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm leading-6 text-amber-900">تنبيه: تبديل الدور وإنشاء محل من هذه الشاشة يُحفظان محلياً على هذا الجهاز فقط حالياً. لا يمثل ذلك صلاحيات حساب آمنة أو إنشاء محل سحابي.</p>
-        <p className="mt-2 text-lg">{store.name}</p>
-        <div className="mt-4 grid gap-3 sm:grid-cols-2">
-          <select className="min-h-12 rounded-xl border border-slate-300 bg-white px-3 transition focus:border-teal-600 focus:ring-4 focus:ring-teal-500/10 dark:border-slate-700 dark:bg-[#102b45]" value={store.id} onChange={(event) => {
+        <p className="mt-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm leading-6 text-amber-900">إدارة المحلات والأدوار السحابية قيد الاستكمال. أزلنا مؤقتاً أدوات التغيير المحلية التي كانت توحي بأنها تغيّر صلاحيات الحساب أو تنشئ محلاً متزامناً، بينما كانت تحفظ على هذا الجهاز فقط.</p>
+        <p className="mt-3 text-lg font-bold">{store.name}</p>
+        <p className="mt-1 text-sm text-slate-500">الدور الحالي: {store.role === 'owner' ? 'مالك' : store.role === 'manager' ? 'مدير' : 'كاشير'}</p>
+        <div className="mt-4">
+          <label className="block text-sm font-semibold text-slate-700">التبديل بين المحلات المحفوظة على هذا الجهاز</label>
+          <select className="mt-2 min-h-12 w-full rounded-xl border border-slate-300 bg-white px-3 transition focus:border-teal-600 focus:ring-4 focus:ring-teal-500/10 dark:border-slate-700 dark:bg-[#102b45]" value={store.id} onChange={(event) => {
             const next = stores.find((item) => item.id === event.target.value)
             if (next) void switchStore(next)
           }}>
             {stores.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
           </select>
-          <label className="block text-sm font-semibold text-slate-700">الدور المحلي الحالي (للمعاينة فقط)
-          <select className="mt-1 min-h-12 w-full rounded-xl border px-3" value={role} onChange={(event) => void setRoleForStore(event.target.value as Role)}>
-            <option value="owner">مالك</option>
-            <option value="manager">مدير</option>
-            <option value="cashier">كاشير</option>
-          </select>
-          </label>
-        </div>
-        <div className="mt-4 flex gap-2">
-          <input className="min-h-12 flex-1 rounded-xl border px-3" placeholder="اسم محل محلي جديد" value={newStoreName} onChange={(event) => setNewStoreName(event.target.value)} />
-          <button type="button" className="min-h-12 rounded-xl border border-teal-200 bg-white px-4 font-bold text-[#0B6B65] shadow-sm transition hover:bg-teal-50 dark:border-teal-300/20 dark:bg-[#102a40] dark:text-teal-200" onClick={addStore}>إنشاء محل محلي</button>
         </div>
       </section>
 
