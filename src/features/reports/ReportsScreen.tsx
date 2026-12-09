@@ -36,6 +36,10 @@ export function ReportsScreen({ store }: Props) {
     { label: 'خسارة التالف', value: formatMoney(report.damageCost), icon: AlertTriangle, tone: 'red' },
     { label: 'ديون العملاء الحالية', value: formatMoney(report.currentCustomerDebt), icon: Wallet, tone: 'amber' },
     { label: 'ديون الموردين الحالية', value: formatMoney(report.currentSupplierDebt), icon: Wallet, tone: 'neutral' },
+    { label: 'إجمالي المشتريات', value: formatMoney(report.purchaseAmount), icon: Package, tone: 'neutral' },
+    { label: 'مرتجعات المشتريات', value: formatMoney(report.purchaseReturnAmount), icon: ArrowUpLeft, tone: 'amber' },
+    { label: 'صافي المشتريات', value: formatMoney(report.netPurchaseAmount), icon: TrendingUp, tone: 'navy' },
+    { label: 'المشتريات الآجلة', value: formatMoney(report.purchaseCreditPaid), icon: Wallet, tone: 'amber' },
   ] : []
 
   const periodOptions: { value: ReportPeriod; label: string }[] = [
@@ -217,6 +221,109 @@ export function ReportsScreen({ store }: Props) {
                       <td className="px-4 py-3.5 font-semibold tabular-nums">{formatMoney(item.netSales)}</td>
                       <td className="px-4 py-3.5 tabular-nums">{formatMoney(item.netCost)}</td>
                       <td className="px-4 py-3.5 font-bold tabular-nums text-emerald-700 dark:text-emerald-300">{item.unknownCostLines > 0 ? 'تقديري · ' : ''}{formatMoney(item.grossProfit)}</td>
+                    </tr>
+                  ))}</tbody>
+                </table>
+              </div>
+            )}
+          </section>
+
+          <section className="mt-7 overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-[#10243A]">
+            <div className="border-b border-slate-100 px-5 py-4 dark:border-slate-700">
+              <h2 className="font-bold text-[#16324F] dark:text-slate-100">تحليل الموردين</h2>
+              <p className="mt-1 text-xs leading-6 text-slate-500">قيمة الفواتير والمرتجعات والمدفوع والآجل خلال الفترة المحددة، مرتبة حسب صافي التوريد.</p>
+            </div>
+            {report.supplierPurchaseAnalysis.length === 0 ? (
+              <p className="m-4 rounded-2xl border border-dashed border-slate-300 p-7 text-center text-sm text-slate-500 dark:border-slate-600">لا توجد فواتير شراء مرتبطة بموردين في هذه الفترة</p>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="min-w-[850px] w-full text-right text-sm">
+                  <thead><tr className="bg-slate-50 text-xs text-slate-500 dark:bg-white/5 dark:text-slate-300">
+                    <th className="px-4 py-3 font-semibold">المورد</th><th className="px-4 py-3 font-semibold">الفواتير</th><th className="px-4 py-3 font-semibold">إجمالي الشراء</th><th className="px-4 py-3 font-semibold">المرتجعات</th><th className="px-4 py-3 font-semibold">الصافي</th><th className="px-4 py-3 font-semibold">نقداً</th><th className="px-4 py-3 font-semibold">آجل</th>
+                  </tr></thead>
+                  <tbody>{report.supplierPurchaseAnalysis.map((item) => (
+                    <tr key={item.supplierId} className="border-t border-slate-100 dark:border-slate-700">
+                      <td className="px-4 py-3.5 font-bold text-slate-800 dark:text-slate-100">{item.name}</td>
+                      <td className="px-4 py-3.5 tabular-nums">{item.invoiceCount}</td>
+                      <td className="px-4 py-3.5 tabular-nums">{formatMoney(item.purchaseAmount)}</td>
+                      <td className="px-4 py-3.5 tabular-nums text-amber-700">{formatMoney(item.returnedAmount)}</td>
+                      <td className="px-4 py-3.5 font-bold tabular-nums">{formatMoney(item.netPurchaseAmount)}</td>
+                      <td className="px-4 py-3.5 tabular-nums">{formatMoney(item.cashPaid)}</td>
+                      <td className="px-4 py-3.5 tabular-nums">{formatMoney(item.creditPaid)}</td>
+                    </tr>
+                  ))}</tbody>
+                </table>
+              </div>
+            )}
+          </section>
+
+          <section className="mt-7 overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-[#10243A]">
+            <div className="border-b border-slate-100 px-5 py-4 dark:border-slate-700">
+              <h2 className="font-bold text-[#16324F] dark:text-slate-100">تكلفة شراء الأصناف ومقارنة الموردين</h2>
+              <p className="mt-1 text-xs leading-6 text-slate-500">متوسط تكلفة الوحدة محسوب من إجمالي قيمة السطر على الكمية المخزنية، مع فصل كل مقاس أو لون أو موديل. المقارنة مبنية على الموردين الذين سُجلت فواتيرهم في الفترة.</p>
+            </div>
+            {report.productPurchaseAnalysis.length === 0 ? (
+              <p className="m-4 rounded-2xl border border-dashed border-slate-300 p-7 text-center text-sm text-slate-500 dark:border-slate-600">لا توجد مشتريات أصناف في هذه الفترة</p>
+            ) : (
+              <div className="divide-y divide-slate-100 dark:divide-slate-700">
+                {report.productPurchaseAnalysis.map((item) => (
+                  <article key={item.key} className="px-5 py-4">
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <h3 className="font-bold text-slate-800 dark:text-slate-100">{item.productName}</h3>
+                        <p className="mt-1 text-xs text-slate-500">{item.category} · {item.variantLabel}</p>
+                      </div>
+                      <div className="text-left">
+                        <p className="text-[11px] text-slate-500">صافي قيمة الشراء</p>
+                        <p className="font-bold tabular-nums text-[#16324F] dark:text-slate-100">{formatMoney(item.netAmount)}</p>
+                      </div>
+                    </div>
+                    <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+                      <div className="rounded-xl bg-slate-50 p-3 dark:bg-white/5"><p className="text-[11px] text-slate-500">كمية الشراء</p><p className="mt-1 font-bold tabular-nums">{item.quantity}</p></div>
+                      <div className="rounded-xl bg-slate-50 p-3 dark:bg-white/5"><p className="text-[11px] text-slate-500">المرتجع</p><p className="mt-1 font-bold tabular-nums">{item.returnedQuantity}</p></div>
+                      <div className="rounded-xl bg-slate-50 p-3 dark:bg-white/5"><p className="text-[11px] text-slate-500">متوسط تكلفة الوحدة</p><p className="mt-1 font-bold tabular-nums">{formatMoney(item.averageUnitCost)}</p></div>
+                      <div className="rounded-xl bg-slate-50 p-3 dark:bg-white/5"><p className="text-[11px] text-slate-500">عدد الموردين</p><p className="mt-1 font-bold tabular-nums">{item.supplierComparison.length}</p></div>
+                    </div>
+                    {item.supplierComparison.length > 0 && (
+                      <div className="mt-3 rounded-xl border border-slate-100 p-3 dark:border-slate-700">
+                        <p className="mb-2 text-xs font-bold text-slate-600 dark:text-slate-300">مقارنة تكلفة الموردين · الأقل تكلفة أولاً</p>
+                        <div className="space-y-2">
+                          {item.supplierComparison.map((supplier, index) => (
+                            <div key={supplier.supplierId} className="flex flex-wrap items-center justify-between gap-2 text-sm">
+                              <span className="font-medium text-slate-700 dark:text-slate-200">{supplier.name}{index === 0 && <span className="mr-2 rounded-full bg-emerald-100 px-2 py-1 text-[10px] font-bold text-emerald-800 dark:bg-emerald-400/10 dark:text-emerald-200">الأقل تكلفة</span>}</span>
+                              <span className="tabular-nums text-slate-600 dark:text-slate-300">{formatMoney(supplier.averageUnitCost)} للوحدة · {supplier.invoiceCount} فاتورة</span>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </article>
+                ))}
+              </div>
+            )}
+          </section>
+
+          <section className="mt-7 overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-[#10243A]">
+            <div className="border-b border-slate-100 px-5 py-4 dark:border-slate-700">
+              <h2 className="font-bold text-[#16324F] dark:text-slate-100">سجل تغيّر تكلفة الشراء</h2>
+              <p className="mt-1 text-xs leading-6 text-slate-500">آخر 100 سطر شراء ضمن الفترة، من الأحدث إلى الأقدم، مع المورد والتكلفة الفعلية للوحدة المخزنية.</p>
+            </div>
+            {report.purchaseCostHistory.length === 0 ? (
+              <p className="m-4 rounded-2xl border border-dashed border-slate-300 p-7 text-center text-sm text-slate-500 dark:border-slate-600">لا يوجد سجل تكلفة لهذه الفترة</p>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="min-w-[720px] w-full text-right text-sm">
+                  <thead><tr className="bg-slate-50 text-xs text-slate-500 dark:bg-white/5 dark:text-slate-300">
+                    <th className="px-4 py-3 font-semibold">التاريخ</th><th className="px-4 py-3 font-semibold">الصنف والخيار</th><th className="px-4 py-3 font-semibold">المورد</th><th className="px-4 py-3 font-semibold">الكمية</th><th className="px-4 py-3 font-semibold">تكلفة الوحدة</th><th className="px-4 py-3 font-semibold">الإجمالي</th>
+                  </tr></thead>
+                  <tbody>{report.purchaseCostHistory.map((item) => (
+                    <tr key={item.key} className="border-t border-slate-100 dark:border-slate-700">
+                      <td className="px-4 py-3.5 tabular-nums">{item.dateKey}</td>
+                      <td className="px-4 py-3.5 font-semibold text-slate-800 dark:text-slate-100">{item.productName}<span className="block text-xs font-normal text-slate-500">{item.variantLabel}</span></td>
+                      <td className="px-4 py-3.5">{item.supplierName}</td>
+                      <td className="px-4 py-3.5 tabular-nums">{item.quantity}</td>
+                      <td className="px-4 py-3.5 tabular-nums">{formatMoney(item.unitCost)}</td>
+                      <td className="px-4 py-3.5 font-bold tabular-nums">{formatMoney(item.lineTotal)}</td>
                     </tr>
                   ))}</tbody>
                 </table>
