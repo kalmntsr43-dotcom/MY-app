@@ -124,12 +124,14 @@ select is(
   'damage reduces product quantity'
 );
 
+reset role;
 select is(
   (select stock_value from public.products
    where id='20000000-0000-4000-8000-000000000051'),
   800::bigint,
   'damage reduces stock value at the known average cost'
 );
+set local role authenticated;
 
 select is(
   (select cost from public.damages
@@ -198,12 +200,14 @@ select is(
   'stock count sets the actual quantity'
 );
 
+reset role;
 select is(
   (select stock_value from public.products
    where id='20000000-0000-4000-8000-000000000051'),
   500::bigint,
   'stock count removes cost proportionally for missing units'
 );
+set local role authenticated;
 
 select is(
   (select difference from public.stock_counts
@@ -256,12 +260,14 @@ select is(
   'zero stock count sets quantity to zero'
 );
 
+reset role;
 select is(
   (select stock_value from public.products
    where id='20000000-0000-4000-8000-000000000051'),
   0::bigint,
   'zero stock count clears residual stock value'
 );
+set local role authenticated;
 
 select lives_ok(
   $$
@@ -284,12 +290,14 @@ select is(
   'stock count adds the actual positive quantity'
 );
 
+reset role;
 select is(
   (select stock_value from public.products
    where id='20000000-0000-4000-8000-000000000051'),
   300::bigint,
   'stock count values newly discovered stock using last known unit cost'
 );
+set local role authenticated;
 
 select throws_ok(
   $$
