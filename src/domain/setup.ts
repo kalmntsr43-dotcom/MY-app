@@ -1,6 +1,5 @@
 import { db } from '../data/db'
 import { enqueueSyncEvent } from '../data/syncOutbox'
-import { ensureCloudStore } from '../data/cloudStore'
 import { adenDateKey } from './ledger'
 import { arabicDigitsToEnglish, parseIntegerAmount } from './money'
 import type {
@@ -45,6 +44,8 @@ export interface SetupInput {
   preventNegativeStock?: boolean
   dateKey?: string
   idempotencyKey: string
+  storeId: string
+  ownerUserId: string
 }
 
 const uuid = () => crypto.randomUUID()
@@ -71,12 +72,6 @@ export async function completeFirstRun(input: SetupInput): Promise<Store> {
     if (priorStore?.onboardingCompleted) return priorStore
   }
 
-  const cloudStore = await ensureCloudStore({
-    name: storeName,
-    activity: input.activity,
-    preventNegativeStock: input.preventNegativeStock ?? true,
-  })
-
   return db.transaction(
     'rw',
     [
@@ -102,7 +97,7 @@ export async function completeFirstRun(input: SetupInput): Promise<Store> {
       }
 
       const dateKey = input.dateKey ?? adenDateKey()
-      const storeId = cloudStore.id
+      const storeId = input.storeId
       const timestamp = now()
       const store: Store = {
         id: storeId,
@@ -110,7 +105,8 @@ export async function completeFirstRun(input: SetupInput): Promise<Store> {
         name: storeName,
         activity: input.activity,
         role: 'owner',
-        ownerUserId: cloudStore.ownerUserId,
+        ownerUserId: input.ownerUserId,
+        syncStatus: 'pending_link',
         currencyCode: 'YER',
         preventNegativeStock: input.preventNegativeStock ?? true,
         onboardingCompleted: true,
