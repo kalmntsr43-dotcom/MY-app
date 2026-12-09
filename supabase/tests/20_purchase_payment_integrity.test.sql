@@ -78,12 +78,14 @@ select is(
   'purchase adds the aggregate quantity once'
 );
 
+reset role;
 select is(
   (select stock_value from public.products
    where id='20000000-0000-4000-8000-000000000011'),
   500::bigint,
   'purchase adds the full acquisition value to stock'
 );
+set local role authenticated;
 
 select is(
   (select balance from public.suppliers
