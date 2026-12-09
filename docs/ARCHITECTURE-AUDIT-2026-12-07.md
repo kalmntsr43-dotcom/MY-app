@@ -165,3 +165,6 @@ Added migration `202612090019_inventory_adjustment_variant_product_integrity.sql
 - Post-migration SQL inspection confirmed the new columns, RPC overloads, indexes, and relevant triggers exist. No shop, sale, purchase, customer, supplier, or other business rows were modified or deleted.
 - The Supabase advisor still reports existing warnings in other areas (anonymous-access policies, leaked-password protection disabled, RLS init-plan performance, and other authenticated SECURITY DEFINER RPCs). The trigger-only function exposure introduced by the lot triggers was specifically closed.
 - No Vercel deployment, authenticated end-to-end sync test, build, or automated test run is claimed. The cloud schema is now prepared for these paths, but client/server sync must still be exercised through the app before calling the feature fully verified.
+
+
+- Sync bootstrap guard follow-up: the legacy-device safety check now counts `productVariants` as well as parent products and all other store-scoped business tables. A device with variant-only local data is blocked before any remote call or snapshot hydration, preventing that data from being silently overwritten. Added a focused regression test.
