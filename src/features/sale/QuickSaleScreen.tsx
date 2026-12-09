@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { db } from '../../data/db'
 import { createSale } from '../../domain/operations'
@@ -73,6 +73,8 @@ export function QuickSaleScreen({ store }: Props) {
   const [success, setSuccess] = useState<Sale | null>(null)
   const [suspendedName, setSuspendedName] = useState('')
   const [saving, setSaving] = useState(false)
+  // Synchronous guard prevents two checkout calls before React renders the disabled button.
+  const checkoutInFlight = useRef(false)
   const [favorites, setFavorites] = useState<string[]>(() => {
     try {
       return JSON.parse(localStorage.getItem(`favorites-${store.id}`) ?? '[]') as string[]
@@ -211,6 +213,8 @@ export function QuickSaleScreen({ store }: Props) {
   }
 
   async function checkout() {
+    if (checkoutInFlight.current) return
+    checkoutInFlight.current = true
     setError('')
     setSuccess(null)
     if (lines.length === 0) {
@@ -261,6 +265,7 @@ export function QuickSaleScreen({ store }: Props) {
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'تعذر تنفيذ البيع')
     } finally {
+      checkoutInFlight.current = false
       setSaving(false)
     }
   }
