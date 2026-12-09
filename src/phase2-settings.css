@@ -48,3 +48,11 @@
   .page-settings > section { padding: 16px !important; margin-top: 11px !important; }
   .workspace-sidebar { width: 248px; }
 }
+
+
+/* Dark settings header: the light gradient must not override the dark theme. */
+.dark .page-settings > header {
+  border: 1px solid #29425C !important;
+  background: linear-gradient(120deg, #10243A 0%, #142C45 100%) !important;
+  box-shadow: 0 8px 24px rgba(0,0,0,.18) !important;
+}
