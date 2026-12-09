@@ -333,7 +333,9 @@ export function validateBackup(value: unknown): { valid: boolean; message: strin
         (entry.workEntryId && !workEntryIds.has(String(entry.workEntryId))) ||
         (entry.reversalOfId && (!original || original.storeId !== entry.storeId || original.employeeId !== entry.employeeId)) ||
         (entry.relatedEntryId && (!related || related.storeId !== entry.storeId || related.employeeId !== entry.employeeId)) ||
-        (entry.movementType === 'reversal' && (!original || original.movementType === 'reversal' || typeof entry.reason !== 'string' || !entry.reason.trim() ||
+        (entry.movementType === 'reversal' && (!original || original.movementType === 'reversal' ||
+          typeof original.payableDelta !== 'number' || typeof original.advanceBalanceDelta !== 'number' ||
+          typeof entry.reason !== 'string' || !entry.reason.trim() ||
           entry.amountYer !== original.amountYer || entry.payableDelta !== -original.payableDelta ||
           entry.advanceBalanceDelta !== -original.advanceBalanceDelta || reversedEntryIds.has(String(original.id)))) ||
         (entry.movementType !== 'reversal' && entry.reversalOfId !== undefined)) {
