@@ -61,6 +61,9 @@ export async function completeFirstRun(input: SetupInput): Promise<Store> {
 
   const openingCash = normalizeInteger(input.openingCash)
   if (openingCash < 0) throw new Error('رصيد الصندوق الافتتاحي لا يمكن أن يكون سالباً')
+  if (!input.storeId.trim() || !input.ownerUserId.trim() || !input.idempotencyKey.trim()) {
+    throw new Error('تعذر تثبيت هوية المحل وطلب الإعداد؛ أعد فتح الإعداد وحاول مجدداً.')
+  }
 
   // A completed local setup must not trigger another cloud write on a repeated submit.
   const priorOperation = await db.operations
@@ -98,6 +101,10 @@ export async function completeFirstRun(input: SetupInput): Promise<Store> {
 
       const dateKey = input.dateKey ?? adenDateKey()
       const storeId = input.storeId
+      const occupiedStoreId = await db.stores.get(storeId)
+      if (occupiedStoreId) {
+        throw new Error('معرّف المحل مستخدم مسبقاً. لم نغيّر أي بيانات؛ استعد عملية الإعداد الأصلية أو ابدأ طلباً جديداً بمعرّف مستقل.')
+      }
       const timestamp = now()
       const store: Store = {
         id: storeId,
