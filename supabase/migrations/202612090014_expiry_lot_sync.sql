@@ -1355,6 +1355,16 @@ begin
     raise exception 'invalid_sale_lot_allocations';
   end if;
 
+  if exists (
+    select 1
+    from jsonb_to_recordset(coalesce(new.lot_allocations,'[]'::jsonb))
+      as x(purchase_id uuid,purchase_line_id uuid,quantity numeric)
+    where x.purchase_id is null or x.purchase_line_id is null
+       or x.quantity is null or x.quantity <= 0 or x.quantity <> trunc(x.quantity)
+  ) then
+    raise exception 'invalid_sale_lot_allocation_item';
+  end if;
+
   select coalesce(sum(x.quantity),0)
     into v_total_allocated
   from jsonb_to_recordset(coalesce(new.lot_allocations,'[]'::jsonb))
