@@ -59,6 +59,7 @@ export function InventoryScreen({ store }: Props) {
   const [damageQuantity, setDamageQuantity] = useState('1')
   const [damageNote, setDamageNote] = useState('')
   const [movements, setMovements] = useState<StockMovement[]>([])
+  const [expiryLots, setExpiryLots] = useState<Array<{ key: string; product: Product; variantLabel?: string; expiryDate: string; quantity: number; days: number }>>([])
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
   const [loading, setLoading] = useState(true)
@@ -67,10 +68,48 @@ export function InventoryScreen({ store }: Props) {
   async function reload() {
     setLoading(true)
     try {
-      const items = await db.products.where('storeId').equals(store.id).filter((item) => !item.archived).toArray()
-      const stockMovements = await getStockMovements(store.id, productId || undefined)
+      const [items, stockMovements, purchases, sales, saleReturns, purchaseReturns] = await Promise.all([
+        db.products.where('storeId').equals(store.id).filter((item) => !item.archived).toArray(),
+        getStockMovements(store.id, productId || undefined),
+        db.purchases.where('storeId').equals(store.id).toArray(),
+        db.sales.where('storeId').equals(store.id).toArray(),
+        db.saleReturns.where('storeId').equals(store.id).toArray(),
+        db.purchaseReturns.where('storeId').equals(store.id).toArray(),
+      ])
+      const sold = new Map<string, number>()
+      const restored = new Map<string, number>()
+      const returnedToSupplier = new Map<string, number>()
+      for (const sale of sales) {
+        if (sale.status !== 'confirmed') continue
+        for (const line of sale.lines) for (const allocation of line.lotAllocations ?? []) {
+          sold.set(allocation.purchaseLineId, (sold.get(allocation.purchaseLineId) ?? 0) + allocation.quantity)
+        }
+      }
+      for (const returned of saleReturns) for (const line of returned.lines) {
+        for (const allocation of line.lotAllocations ?? []) {
+          restored.set(allocation.purchaseLineId, (restored.get(allocation.purchaseLineId) ?? 0) + allocation.quantity)
+        }
+      }
+      for (const returned of purchaseReturns) for (const line of returned.lines) {
+        if (line.purchaseLineId) returnedToSupplier.set(line.purchaseLineId, (returnedToSupplier.get(line.purchaseLineId) ?? 0) + line.quantity)
+      }
+      const productById = new Map(items.map((product) => [product.id, product]))
+      const nextExpiryLots = purchases.flatMap((purchase) => purchase.status === 'confirmed'
+        ? purchase.lines.flatMap((line) => {
+          if (!line.lineId || !line.expiryDate) return []
+          const product = productById.get(line.productId)
+          if (!product) return []
+          const quantity = line.quantity - (sold.get(line.lineId) ?? 0) + (restored.get(line.lineId) ?? 0) - (returnedToSupplier.get(line.lineId) ?? 0)
+          if (!Number.isSafeInteger(quantity) || quantity <= 0) return []
+          const days = expiryDaysRemaining(line.expiryDate)
+          if (days === null) return []
+          return [{ key: line.lineId, product, variantLabel: line.variantLabelSnapshot, expiryDate: line.expiryDate, quantity, days }]
+        })
+        : [])
+        .sort((a, b) => a.days - b.days)
       setProducts(items)
       setMovements(stockMovements)
+      setExpiryLots(nextExpiryLots)
       setError('')
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'تعذر تحميل بيانات المخزون')
@@ -100,11 +139,7 @@ export function InventoryScreen({ store }: Props) {
   const totalStockValue = products.reduce((sum, product) => sum + product.stockValue, 0)
   const lowStockCount = products.filter((product) => product.quantity <= product.reorderLevel).length
   const expiryAlertDays = Math.min(365, Math.max(1, Number.isInteger(store.expiryAlertDays) ? store.expiryAlertDays! : 30))
-  const expiryAlerts = products
-    .filter((product) => product.quantity > 0)
-    .map((product) => ({ product, days: expiryDaysRemaining(product.attributes?.expiryDate) }))
-    .filter((item): item is { product: Product; days: number } => item.days !== null && item.days <= expiryAlertDays)
-    .sort((a, b) => a.days - b.days)
+  const expiryAlerts = expiryLots.filter((lot) => lot.days <= expiryAlertDays)
   const expiredCount = expiryAlerts.filter((item) => item.days < 0).length
 
   async function count() {
@@ -183,11 +218,11 @@ export function InventoryScreen({ store }: Props) {
             <span className="rounded-full bg-amber-100 px-3 py-1 text-xs font-bold text-amber-900">{expiryAlerts.length} تنبيه</span>
           </div>
           <div className="mt-3 space-y-2">
-            {expiryAlerts.slice(0, 12).map(({ product, days }) => (
-              <div key={product.id} className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-3 ${days < 0 ? 'border-red-200 bg-red-50 dark:border-red-900 dark:bg-red-950/30' : days <= 7 ? 'border-orange-200 bg-orange-50 dark:border-orange-900 dark:bg-orange-950/30' : 'border-amber-100 bg-amber-50/60 dark:border-amber-900/60 dark:bg-amber-950/20'}`}>
+            {expiryAlerts.slice(0, 12).map(({ key, product, variantLabel, expiryDate, quantity, days }) => (
+              <div key={key} className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-3 ${days < 0 ? 'border-red-200 bg-red-50 dark:border-red-900 dark:bg-red-950/30' : days <= 7 ? 'border-orange-200 bg-orange-50 dark:border-orange-900 dark:bg-orange-950/30' : 'border-amber-100 bg-amber-50/60 dark:border-amber-900/60 dark:bg-amber-950/20'}`}>
                 <div className="min-w-0">
-                  <p className="font-bold text-slate-800 dark:text-slate-100">{product.name}</p>
-                  <p className="mt-1 text-xs text-slate-500">تاريخ الانتهاء: {new Date(`${product.attributes?.expiryDate}T00:00:00`).toLocaleDateString('ar-YE')}</p>
+                  <p className="font-bold text-slate-800 dark:text-slate-100">{product.name}{variantLabel ? ` · ${variantLabel}` : ''}</p>
+                  <p className="mt-1 text-xs text-slate-500">الكمية المتبقية: {quantity} · تاريخ الانتهاء: {new Date(`${expiryDate}T00:00:00`).toLocaleDateString('ar-YE')}</p>
                 </div>
                 <span className={`text-sm font-extrabold ${days < 0 ? 'text-red-700 dark:text-red-300' : days <= 7 ? 'text-orange-700 dark:text-orange-300' : 'text-amber-700 dark:text-amber-300'}`}>
                   {days < 0 ? `منتهي منذ ${Math.abs(days)} يوم` : days === 0 ? 'ينتهي اليوم' : `متبقي ${days} يوم`}
