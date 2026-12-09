@@ -170,7 +170,7 @@ export function HomeDashboard({ store }: Props) {
             <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-semibold text-slate-300"><p className="inline-flex items-center gap-2"><CalendarDays size={15} />{todayLabel}</p>{updatedLabel && <p>آخر تحديث للملخص: {updatedLabel}</p>}</div>
           </div>
           <div className="flex shrink-0 flex-col gap-2 sm:min-w-[190px]">
-            <NavLink to="/pos" className="dashboard-primary-action inline-flex min-h-14 items-center justify-center gap-3 rounded-2xl bg-[#0B6B65] px-6 text-base font-extrabold text-white shadow-lg shadow-black/10 transition hover:bg-[#075B56] focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-white">
+            <NavLink to="/pos" className="dashboard-primary-action inline-flex min-h-14 items-center justify-center gap-3 rounded-2xl bg-[#E8590C] px-6 text-base font-extrabold text-white shadow-lg shadow-black/10 transition hover:bg-[#D94F08] focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-white">
               <ShoppingCart size={21} /> ابدأ البيع الآن <ArrowLeft size={18} />
             </NavLink>
             <NavLink to="/purchases" className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-white/25 bg-white/10 px-4 text-sm font-bold text-white transition hover:bg-white/15 focus-visible:outline focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-white">
@@ -188,8 +188,8 @@ export function HomeDashboard({ store }: Props) {
           <h2 id="first-steps-title" className="font-extrabold text-amber-950">لنبدأ بتجهيز محلك</h2>
           <p className="mt-1 text-sm leading-6 text-amber-900">اتبع هذه الخطوات بالترتيب حتى تصبح بيانات البيع والمخزون والتقارير صحيحة.</p>
           <ol className="mt-4 grid gap-2 sm:grid-cols-3">
-            <li className="rounded-xl bg-white/80 p-3"><strong className="block text-sm text-slate-900">١. أضف الأصناف</strong><span className="mt-1 block text-xs leading-5 text-slate-600">أدخل أسماء المنتجات وأسعارها وكمياتها.</span><NavLink to="/products" className="mt-3 inline-flex min-h-9 items-center rounded-lg bg-[#0f2a47] px-3 text-xs font-bold text-white">إضافة الأصناف</NavLink></li>
-            <li className="rounded-xl bg-white/80 p-3"><strong className="block text-sm text-slate-900">٢. سجّل المشتريات</strong><span className="mt-1 block text-xs leading-5 text-slate-600">أدخل فواتير التوريد لتحديث المخزون والتكلفة.</span><NavLink to="/purchases" className="mt-3 inline-flex min-h-9 items-center rounded-lg border px-3 text-xs font-bold text-slate-700">تسجيل شراء</NavLink></li>
+            <li className="rounded-xl bg-white/80 p-3"><strong className="block text-sm text-slate-900">١. أضف الأصناف</strong><span className="mt-1 block text-xs leading-5 text-slate-600">أدخل أسماء المنتجات وأسعارها وكمياتها.</span><NavLink to="/products" className="mt-3 inline-flex min-h-11 items-center rounded-lg bg-[#0f2a47] px-3 text-xs font-bold text-white">إضافة الأصناف</NavLink></li>
+            <li className="rounded-xl bg-white/80 p-3"><strong className="block text-sm text-slate-900">٢. سجّل المشتريات</strong><span className="mt-1 block text-xs leading-5 text-slate-600">أدخل فواتير التوريد لتحديث المخزون والتكلفة.</span><NavLink to="/purchases" className="mt-3 inline-flex min-h-11 items-center rounded-lg border px-3 text-xs font-bold text-slate-700">تسجيل شراء</NavLink></li>
             <li className="rounded-xl bg-white/80 p-3"><strong className="block text-sm text-slate-900">٣. ابدأ البيع</strong><span className="mt-1 block text-xs leading-5 text-slate-600">بعد تجهيز الأصناف، ابدأ تسجيل مبيعاتك.</span><NavLink to="/pos" className="mt-3 inline-flex min-h-9 items-center rounded-lg border px-3 text-xs font-bold text-slate-700">فتح البيع</NavLink></li>
           </ol>
         </section>
@@ -202,7 +202,7 @@ export function HomeDashboard({ store }: Props) {
               <p className="mt-1 text-xs text-slate-500">تنبيهات تشغيلية مستخرجة من سجلات المحل، وليست مهاماً افتراضية.</p>
             </div>
             {attentionCount > 0
-              ? <span className="dashboard-attention-count rounded-full px-3 py-1 text-xs font-extrabold">{attentionCount} نقاط متابعة</span>
+              ? <span className="dashboard-attention-count rounded-full px-3 py-1 text-xs font-extrabold">إجمالي المؤشرات: {attentionCount}</span>
               : <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-800"><CheckCircle2 size={14} /> لا توجد تنبيهات ظاهرة</span>}
           </div>
           {attentionCount === 0 ? (
@@ -255,7 +255,7 @@ export function HomeDashboard({ store }: Props) {
             <h2 id="today-summary-title" className="text-lg font-black tracking-tight text-[#0f2238]">نظرة سريعة على المحل</h2>
             <p className="mt-1 text-xs leading-5 text-slate-500">ملخص اليوم والأرصدة الحالية من عملياتك المسجلة</p>
           </div>
-          <NavLink to="/reports" className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-xs font-bold text-slate-700 transition hover:border-[#0f2a47] hover:text-[#0f2a47]">
+          <NavLink to="/reports" className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-xs font-bold text-slate-700 transition hover:border-[#0f2a47] hover:text-[#0f2a47]">
             التقرير التفصيلي <ArrowLeft size={15} />
           </NavLink>
         </div>
@@ -271,7 +271,7 @@ export function HomeDashboard({ store }: Props) {
               <div className="min-w-0">
                 <p className="font-bold text-red-800">لم نتمكن من تحميل ملخص المحل</p>
                 <p className="mt-1 text-sm leading-6 text-slate-600">{error}</p>
-                <button type="button" onClick={() => setReloadKey((value) => value + 1)} className="mt-3 min-h-10 rounded-xl bg-[#0f2a47] px-4 text-sm font-bold text-white">إعادة تحميل الملخص</button>
+                <button type="button" onClick={() => setReloadKey((value) => value + 1)} className="mt-3 min-h-11 rounded-xl bg-[#0f2a47] px-4 text-sm font-bold text-white">إعادة تحميل الملخص</button>
               </div>
             </div>
           </div>
@@ -332,7 +332,7 @@ export function HomeDashboard({ store }: Props) {
             <p className="text-sm font-extrabold">تنبيه: رقم الربح يحتاج مراجعة</p>
             <p className="mt-1 text-xs leading-6">هناك {data.unknownCostLineCount} أسطر مبيعات لم تُعرف تكلفتها. لذلك قد لا يعكس الربح التقديري كامل الواقع؛ راجع تكاليف الأصناف قبل الاعتماد عليه.</p>
           </div>
-          <NavLink to="/products" className="mr-auto inline-flex min-h-9 shrink-0 items-center rounded-lg border px-3 text-xs font-bold">مراجعة الأصناف</NavLink>
+          <NavLink to="/products" className="mr-auto inline-flex min-h-11 shrink-0 items-center rounded-lg border px-3 text-xs font-bold">مراجعة الأصناف</NavLink>
         </section>
       )}
 
