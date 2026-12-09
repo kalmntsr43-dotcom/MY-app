@@ -1508,9 +1508,72 @@ export async function createPurchaseReturn(input: PurchaseReturnInput): Promise<
   })
 }
 
+
+/**
+ * Allocate a stock reduction against the remaining received purchase lots.
+ * Any untracked opening/legacy stock remains outside lot tracking; we never
+ * invent a purchase reference for it. FEFO is used for tracked quantities.
+ */
+async function allocateAdjustmentLots(
+  storeId: EntityId,
+  productId: EntityId,
+  variantId: EntityId | undefined,
+  quantity: number,
+): Promise<Array<{ purchaseId: EntityId; purchaseLineId: EntityId; quantity: number }>> {
+  const [purchases, sales, saleReturns, purchaseReturns, damages, stockCounts] = await Promise.all([
+    db.purchases.where('storeId').equals(storeId).toArray(),
+    db.sales.where('storeId').equals(storeId).toArray(),
+    db.saleReturns.where('storeId').equals(storeId).toArray(),
+    db.purchaseReturns.where('storeId').equals(storeId).toArray(),
+    db.damages.where('storeId').equals(storeId).toArray(),
+    db.stockCounts.where('storeId').equals(storeId).toArray(),
+  ])
+  const sold = new Map<string, number>()
+  const customerReturned = new Map<string, number>()
+  const supplierReturned = new Map<string, number>()
+  const adjusted = new Map<string, number>()
+  for (const sale of sales) if (sale.status === 'confirmed') for (const line of sale.lines) {
+    for (const allocation of line.lotAllocations ?? []) sold.set(allocation.purchaseLineId, (sold.get(allocation.purchaseLineId) ?? 0) + allocation.quantity)
+  }
+  for (const returned of saleReturns) for (const line of returned.lines) for (const allocation of line.lotAllocations ?? []) {
+    customerReturned.set(allocation.purchaseLineId, (customerReturned.get(allocation.purchaseLineId) ?? 0) + allocation.quantity)
+  }
+  for (const returned of purchaseReturns) for (const line of returned.lines) if (line.purchaseLineId) {
+    supplierReturned.set(line.purchaseLineId, (supplierReturned.get(line.purchaseLineId) ?? 0) + line.quantity)
+  }
+  for (const event of damages) for (const allocation of event.lotAllocations ?? []) {
+    adjusted.set(allocation.purchaseLineId, (adjusted.get(allocation.purchaseLineId) ?? 0) + allocation.quantity)
+  }
+  for (const event of stockCounts) if (event.difference < 0) for (const allocation of event.lotAllocations ?? []) {
+    adjusted.set(allocation.purchaseLineId, (adjusted.get(allocation.purchaseLineId) ?? 0) + allocation.quantity)
+  }
+  let remaining = quantity
+  const lots = purchases.flatMap((purchase) => purchase.status === 'confirmed'
+    ? purchase.lines.filter((line) => line.productId === productId && line.variantId === variantId && line.lineId)
+      .map((line) => ({
+        purchase,
+        line,
+        available: line.quantity - (sold.get(line.lineId!) ?? 0) + (customerReturned.get(line.lineId!) ?? 0)
+          - (supplierReturned.get(line.lineId!) ?? 0) - (adjusted.get(line.lineId!) ?? 0),
+      }))
+    : [])
+    .filter((lot) => Number.isSafeInteger(lot.available) && lot.available > 0)
+    .sort((a, b) => (a.line.expiryDate ?? '9999-12-31').localeCompare(b.line.expiryDate ?? '9999-12-31') ||
+      a.purchase.createdAt.localeCompare(b.purchase.createdAt))
+  const allocations: Array<{ purchaseId: EntityId; purchaseLineId: EntityId; quantity: number }> = []
+  for (const lot of lots) {
+    if (remaining <= 0) break
+    const taken = Math.min(lot.available, remaining)
+    if (taken <= 0) continue
+    allocations.push({ purchaseId: lot.purchase.id, purchaseLineId: lot.line.lineId!, quantity: taken })
+    remaining -= taken
+  }
+  return allocations
+}
+
 export async function recordDamage(input: DamageInput): Promise<DamageRecord> {
   await assertDayOpen(input.storeId, input.dateKey)
-  return db.transaction('rw', [db.operations, db.damages, db.products, db.productVariants, db.stores, db.audits, db.stockMovements, db.syncOutbox], async () => {
+  return db.transaction('rw', [db.operations, db.damages, db.stockCounts, db.purchases, db.sales, db.saleReturns, db.purchaseReturns, db.products, db.productVariants, db.stores, db.audits, db.stockMovements, db.syncOutbox], async () => {
     const existing = await db.operations
       .where('[storeId+idempotencyKey]')
       .equals([input.storeId, input.idempotencyKey])
@@ -1580,6 +1643,7 @@ export async function recordDamage(input: DamageInput): Promise<DamageRecord> {
     await db.products.put(product)
 
     const dateKey = input.dateKey ?? adenDateKey()
+    const lotAllocations = await allocateAdjustmentLots(input.storeId, product.id, variant?.id, knownQuantity)
     const damage: DamageRecord = {
       ...base(input.storeId),
       dateKey,
@@ -1587,6 +1651,7 @@ export async function recordDamage(input: DamageInput): Promise<DamageRecord> {
       variantId: variant?.id,
       quantity: input.quantity,
       cost,
+      lotAllocations: lotAllocations.length ? lotAllocations : undefined,
       note: input.note,
       idempotencyKey: input.idempotencyKey,
     }
@@ -1642,7 +1707,7 @@ export async function recordStockCount(input: StockCountInput): Promise<StockCou
   }
 
   return db.transaction('rw', [
-    db.operations, db.stockCounts, db.products, db.productVariants, db.stores, db.audits, db.stockMovements, db.syncOutbox,
+    db.operations, db.stockCounts, db.damages, db.purchases, db.sales, db.saleReturns, db.purchaseReturns, db.products, db.productVariants, db.stores, db.audits, db.stockMovements, db.syncOutbox,
   ], async () => {
     const existing = await db.operations
       .where('[storeId+idempotencyKey]')
@@ -1718,6 +1783,9 @@ export async function recordStockCount(input: StockCountInput): Promise<StockCou
     await db.products.put(product)
 
     const dateKey = input.dateKey ?? adenDateKey()
+    const lotAllocations = difference < 0
+      ? await allocateAdjustmentLots(input.storeId, product.id, variant?.id, Math.min(-difference, Math.max(0, systemQuantity)))
+      : []
     const count: StockCount = {
       ...base(input.storeId),
       dateKey,
@@ -1726,6 +1794,7 @@ export async function recordStockCount(input: StockCountInput): Promise<StockCou
       systemQuantity,
       actualQuantity: input.actualQuantity,
       difference,
+      lotAllocations: lotAllocations.length ? lotAllocations : undefined,
       note: input.note,
       idempotencyKey: input.idempotencyKey,
     }
