@@ -44,3 +44,39 @@ The application is not yet a verified multi-tenant SaaS accounting system. The a
 - No production database has been changed, reset or migrated.
 - No production deployment has been made.
 - CI success proves the checked-in tests and build pass; it does not prove hosted database security, real-device backup/restore, or full business correctness.
+
+---
+
+## Superseding implementation status — 2026-12-09
+
+The findings above are a historical snapshot of the earlier `development/phase-1-data-integrity` branch. They must not be read as a description of the current development branch.
+
+The current development branch now contains a versioned Supabase schema and a substantially expanded offline-first data path:
+
+- Dexie stores the local operational records and the transactional outbox.
+- The sync worker uploads supported operation events through server-side RPCs with idempotency keys and local/remote identity mappings.
+- Existing devices pull incremental store changes; a new device can hydrate an initial snapshot.
+- Purchase lines can store expiry dates. Sale lines and sale-return lines preserve purchase-lot allocations, with FEFO allocation for sales.
+- Database migrations define atomic operations for sales, purchases, payments, expenses, cash adjustments, returns, cancellations, inventory damage, stock counts, opening balances and catalog synchronization.
+- Database-side checks enforce store membership, operation-specific roles, tenant boundaries, ledger-managed field protections and catalog identity immutability.
+- Backup import validates lot references, return allocations, cross-record quantity totals and calendar-valid expiry dates.
+- Supporting indexes for frequently used foreign-key paths have been added.
+
+## Current limitations — do not treat as completed
+
+- The current branch's migrations have not been applied to the production Supabase project as part of this remediation work.
+- The live hosted schema has not been certified as identical to the branch.
+- Full two-device field acceptance, concurrent transaction acceptance and backup restoration on a separate physical device remain outstanding.
+- Damage and stock-count adjustments do not yet preserve exact purchase-lot depletion. Lot-level FEFO tracking is currently applied to sales and customer returns.
+- The server RPC contract still rejects duplicate product IDs within one sale or purchase payload. The local interface can represent separate lines for the same product (for example, different sale units); this mismatch must be resolved without merging away line-level price or unit information before relying on cloud sync for those invoices.
+- Employee role enforcement has been reviewed at the database-operation boundary, but UI-level employee workflow and invitation lifecycle still require separate acceptance.
+- SMS delivery depends on the hosted Supabase phone-auth provider and delivery configuration; source code alone does not establish that OTP delivery works in the user's target countries.
+
+## Current branch and release boundary
+
+- Development branch: `development/audit-remediation-2026-12-09`.
+- Production branch: `master`.
+- No merge to `master`, production migration, or Vercel deployment is implied by this document.
+- Do not use the historical statement that the repository has no Supabase migrations; it is no longer true for the current development branch.
+
+This addendum supersedes only the historical status statements above. The original audit is retained to preserve the reasoning and sequence of the earlier review.
