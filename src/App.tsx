@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState, type FormEvent } from "react";
 import { AuthScreen } from "./features/auth/AuthScreen";
 import { getSupabaseClient } from "./supabaseClient";
 import {
@@ -24,9 +24,63 @@ function LoadingScreen() {
 }
 
 
+
+function PasswordRecoveryScreen() {
+  const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
+
+  async function savePassword(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError("");
+    setSuccess("");
+    if (password.length < 8) {
+      setError("كلمة المرور يجب ألا تقل عن 8 أحرف.");
+      return;
+    }
+    if (password !== confirmPassword) {
+      setError("كلمتا المرور غير متطابقتين.");
+      return;
+    }
+    setBusy(true);
+    try {
+      const { error: updateError } = await getSupabaseClient().auth.updateUser({ password });
+      if (updateError) throw updateError;
+      setPassword("");
+      setConfirmPassword("");
+      setSuccess("تم تحديث كلمة المرور بنجاح. يمكنك الآن متابعة استخدام التطبيق.");
+    } catch (caught) {
+      setError(getErrorMessage(caught));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <main dir="rtl" className="flex min-h-screen items-center justify-center bg-[#f3f6f9] p-5">
+      <form onSubmit={savePassword} className="w-full max-w-md space-y-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-lg">
+        <h1 className="text-xl font-black text-[#0f2a47]">استعادة كلمة المرور</h1>
+        <p className="text-sm leading-6 text-slate-600">أدخل كلمة مرور جديدة لحسابك.</p>
+        <label className="block text-sm font-bold">كلمة المرور الجديدة
+          <input type="password" autoComplete="new-password" minLength={8} required value={password} onChange={(event) => setPassword(event.target.value)} className="mt-2 min-h-12 w-full rounded-xl border border-slate-300 px-3" />
+        </label>
+        <label className="block text-sm font-bold">تأكيد كلمة المرور
+          <input type="password" autoComplete="new-password" minLength={8} required value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} className="mt-2 min-h-12 w-full rounded-xl border border-slate-300 px-3" />
+        </label>
+        {error && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</p>}
+        {success && <p role="status" className="rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800">{success}</p>}
+        <button type="submit" disabled={busy} className="min-h-12 w-full rounded-xl bg-[#0f2a47] px-4 font-bold text-white disabled:opacity-50">{busy ? "جارٍ تحديث كلمة المرور..." : "حفظ كلمة المرور الجديدة"}</button>
+      </form>
+    </main>
+  );
+}
+
 export default function App() {
   const [authLoading, setAuthLoading] = useState(true);
   const [authenticated, setAuthenticated] = useState(false);
+  const [recoveryMode, setRecoveryMode] = useState(false);
   const [authError, setAuthError] = useState("");
   const [loading, setLoading] = useState(false);
   const [access, setAccess] = useState<AccessState | null>(null);
@@ -42,9 +96,10 @@ export default function App() {
 
     try {
       const client = getSupabaseClient();
-      const authState = client.auth.onAuthStateChange((_event, session) => {
+      const authState = client.auth.onAuthStateChange((event, session) => {
         if (active) {
           setAuthenticated(Boolean(session));
+          setRecoveryMode(event === "PASSWORD_RECOVERY");
           setAuthLoading(false);
           setAuthError("");
         }
@@ -131,6 +186,8 @@ export default function App() {
       </div>
     );
   }
+
+  if (recoveryMode) return <PasswordRecoveryScreen />;
 
   if (!authenticated) return <AuthScreen />;
   if (loading) return <LoadingScreen />;
