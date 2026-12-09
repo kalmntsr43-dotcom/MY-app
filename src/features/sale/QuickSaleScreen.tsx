@@ -22,6 +22,22 @@ function escapeHtml(value: string): string {
   return value.replace(/[&<>"']/g, (character) => replacements[character] ?? character)
 }
 
+function formatAttributeEntries(attributes?: Record<string, unknown>): string[] {
+  if (!attributes) return []
+  return Object.entries(attributes)
+    .filter(([, value]) => value !== undefined && value !== null && String(value).trim() !== '')
+    .map(([key, value]) => `${key}: ${String(value)}`)
+}
+
+function variantDisplayLabel(variant: ProductVariant): string {
+  return [
+    variant.size,
+    variant.color,
+    variant.model,
+    ...formatAttributeEntries(variant.attributes),
+  ].filter(Boolean).join(' / ')
+}
+
 interface Props {
   store: Store
 }
@@ -114,7 +130,7 @@ export function QuickSaleScreen({ store }: Props) {
 
   const addVariant = useCallback((product: Product, variant: ProductVariant, unit: SaleQuantityUnit = product.unit === 'gram' ? 'kilogram' : 'piece') => {
     const unitPrice = unit === 'carton' ? variant.retailPrice * product.unitsPerCarton : variant.retailPrice
-    const variantLabel = [variant.size, variant.color, variant.model].filter(Boolean).join(' / ')
+    const variantLabel = variantDisplayLabel(variant)
     setLines((current) => {
       const existing = current.find((line) => line.product.id === product.id && line.variantId === variant.id && line.unit === unit)
       if (existing) return current.map((line) => line.product.id === product.id && line.variantId === variant.id && line.unit === unit ? { ...line, quantity: line.quantity + 1 } : line)
@@ -184,7 +200,7 @@ export function QuickSaleScreen({ store }: Props) {
       const product = await db.products.get(line.productId)
       if (product) {
         const variant = line.variantId ? await db.productVariants.get(line.variantId) : undefined
-        restored.push({ product, variantId: variant?.id, variantLabel: variant ? [variant.size, variant.color, variant.model].filter(Boolean).join(' / ') : undefined, quantity: line.quantity, unit: line.unit, unitPrice: line.unitPrice })
+        restored.push({ product, variantId: variant?.id, variantLabel: variant ? variantDisplayLabel(variant) : undefined, quantity: line.quantity, unit: line.unit, unitPrice: line.unitPrice })
       }
     }
     setLines(restored)
@@ -360,7 +376,7 @@ export function QuickSaleScreen({ store }: Props) {
           <div className="mt-4 grid grid-cols-2 gap-2">
             {productVariants.filter((variant) => variant.productId === variantPickerProduct.id && !variant.archived).map((variant) => (
               <button key={variant.id} type="button" onClick={() => addVariant(variantPickerProduct, variant)} className="min-h-16 rounded-xl border border-slate-200 p-3 text-right transition hover:border-[#e8590c] dark:border-slate-700">
-                <span className="block font-bold">{[variant.size, variant.color, variant.model].filter(Boolean).join(' / ') || 'خيار المنتج'}</span>
+                <span className="block font-bold">{variantDisplayLabel(variant) || 'خيار المنتج'}</span>
                 <span className="mt-1 block text-xs text-slate-500">المتاح: {variant.quantity} · {formatMoney(variant.retailPrice)}</span>
               </button>
             ))}
@@ -421,6 +437,7 @@ export function QuickSaleScreen({ store }: Props) {
                 <button type="button" aria-label={`إضافة ${product.name} إلى السلة`} className="min-h-24 w-full rounded-xl px-1 pt-2 text-right focus-visible:outline-offset-4" onClick={() => addProduct(product)}>
                   <span className="block min-h-10 pl-7 text-sm font-extrabold leading-6 text-[#0f2238] dark:text-slate-100">{product.name}</span>
                   <span className="mt-2 block text-base font-black tabular-nums text-[#e8590c]">{formatMoney(product.retailPrice)}</span>
+                  {product.attributes && Object.keys(product.attributes).length > 0 && <span className="mt-1 block line-clamp-2 text-[10px] leading-4 text-slate-500">{formatAttributeEntries(product.attributes).join(' · ')}</span>}
                   <span className="mt-1 block text-[11px] text-slate-500">المتاح: {product.quantity.toLocaleString('en-US')} {product.unit === 'gram' ? 'جرام' : 'حبة'}</span>
                   {product.quantity <= product.reorderLevel && <span className="mt-2 inline-flex rounded-full bg-amber-50 px-2 py-1 text-[10px] font-bold text-amber-800">مخزون منخفض</span>}
                 </button>
@@ -444,7 +461,7 @@ export function QuickSaleScreen({ store }: Props) {
               {lines.map((line, index) => (
                 <div key={`${line.product.id}:${line.variantId ?? 'base'}:${line.unit}`} className="rounded-xl border border-slate-200/80 bg-slate-50/40 p-3 dark:border-slate-700 dark:bg-white/[0.02]">
                   <div className="flex items-start justify-between gap-2">
-                    <span className="min-w-0 break-words text-sm font-extrabold text-slate-900 dark:text-slate-100">{line.product.name}{line.variantLabel ? <span className="mt-1 block text-xs font-bold text-teal-700">{line.variantLabel}</span> : null}</span>
+                    <span className="min-w-0 break-words text-sm font-extrabold text-slate-900 dark:text-slate-100">{line.product.name}{line.variantLabel ? <span className="mt-1 block text-xs font-bold text-teal-700">{line.variantLabel}</span> : null}{!line.variantId && line.product.attributes && Object.keys(line.product.attributes).length > 0 ? <span className="mt-1 block text-[10px] font-medium text-slate-500">{formatAttributeEntries(line.product.attributes).join(' · ')}</span> : null}</span>
                     <button type="button" className="shrink-0 rounded-lg px-2 py-1 text-xs font-bold text-red-600 hover:bg-red-50 dark:hover:bg-red-300/10" onClick={() => setLines((current) => current.filter((_, lineIndex) => lineIndex !== index))}>حذف</button>
                   </div>
                   <div className="mt-3 grid grid-cols-3 gap-2">
