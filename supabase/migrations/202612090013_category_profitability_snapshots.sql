@@ -347,8 +347,7 @@ begin
 
   return v_sale_id;
 end;
-$function$
-
+$function$;
 CREATE OR REPLACE FUNCTION public.post_sale_return(p_store_id uuid, p_sale_id uuid, p_date_key date, p_refund_mode text, p_lines jsonb, p_idempotency_key text, p_reason text DEFAULT NULL::text)
  RETURNS uuid
  LANGUAGE plpgsql
@@ -667,3 +666,4 @@ begin
   return v_return_id;
 end;
 $function$
+;
