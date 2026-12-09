@@ -479,7 +479,7 @@ export function QuickSaleScreen({ store }: Props) {
           </div>
           <div className="quick-sale-search-wrap">
           <input ref={searchInputRef} className="quick-sale-search min-h-[54px] w-full rounded-xl border border-slate-200 bg-white px-4 text-sm shadow-[0_2px_8px_rgba(15,34,56,0.035)] outline-none transition placeholder:text-slate-400 focus:border-[#e8590c] focus:ring-4 focus:ring-orange-500/10 dark:border-slate-700 dark:bg-[#0b2035]" placeholder="بحث عن منتج أو باركود" aria-label="بحث المنتجات بالاسم أو الباركود" value={search} onChange={(event) => { setSearch(event.target.value); setVisibleProductCount(24) }} />
-          <p className="quick-sale-search-hint mt-2 px-1 text-[11px] text-slate-500">للبحث السريع اضغط F2 · قارئ الباركود يعمل مباشرة عند توصيله</p>
+          <p className="quick-sale-search-hint mt-2 px-1 text-[11px] text-slate-500">للبحث السريع اضغط F2 · استخدم قارئ الباركود وحقل البحث نشط</p>
           </div>
           <div className="mb-3 mt-4 flex items-center justify-between gap-2 px-1">
             <p className="text-sm font-bold text-slate-700">{search.trim() ? 'نتائج البحث' : 'منتجات المحل'} <span className="font-normal text-slate-500">({filtered.length})</span></p>
