@@ -123,7 +123,7 @@ select is(
   'credit return restores one unit to stock'
 );
 
-reset role;
+set local role postgres;
 select is(
   (select stock_value from public.products
    where id='20000000-0000-4000-8000-000000000041'),
@@ -192,7 +192,7 @@ select is(
   'cash return restores the second returned unit to stock'
 );
 
-reset role;
+set local role postgres;
 select is(
   (select stock_value from public.products
    where id='20000000-0000-4000-8000-000000000041'),
@@ -361,7 +361,7 @@ select is(
   'mixed purchase return removes the returned quantity from stock'
 );
 
-reset role;
+set local role postgres;
 select is(
   (select stock_value from public.products
    where id='20000000-0000-4000-8000-000000000042'),
