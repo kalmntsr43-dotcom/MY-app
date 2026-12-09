@@ -968,6 +968,19 @@ export interface StoreSyncSummary {
  * store has no unsynced business rows; hydration enforces that condition.
  */
 export async function processStoreSync(storeId: string): Promise<StoreSyncSummary> {
+  const localStore = await db.stores.get(storeId)
+  if (localStore?.syncStatus === 'pending_link') {
+    // The local store has no approved cloud identity binding yet. Keep every
+    // business event durable in Dexie/Outbox until the separately approved RPC exists.
+    const remaining = await db.syncOutbox.where('storeId').equals(storeId).count()
+    return {
+      push: { claimed: 0, synced: 0, failed: 0, blockedByDependencies: 0, remaining },
+      pulledTransactions: 0,
+      pulledChanges: 0,
+      revision: null,
+      bootstrapped: false,
+    }
+  }
   const initialCursor = await db.syncCursors.get(storeId)
   if (!initialCursor) {
     const [pendingOutbox, ...localCounts] = await Promise.all([
