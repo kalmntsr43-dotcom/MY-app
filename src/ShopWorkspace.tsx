@@ -336,14 +336,14 @@ export default function ShopWorkspace() {
             <span className="h-2 w-2 rounded-full bg-slate-400" />
             إدارة المحل
           </div>
-          <div className="flex shrink-0 items-center gap-2">
+          <div className="flex shrink-0 items-center gap-1 sm:gap-2">
             <button
               type="button"
               onClick={toggleDark}
               aria-label={dark ? 'تفعيل الوضع النهاري' : 'تفعيل الوضع الليلي'}
               aria-pressed={dark}
               title={dark ? 'الوضع النهاري' : 'الوضع الليلي'}
-              className="flex h-12 w-12 items-center justify-center rounded-xl border border-slate-200 bg-white text-[#0f2a47] transition hover:bg-slate-50 dark:border-slate-600 dark:bg-slate-800 dark:text-orange-200 dark:hover:bg-slate-700"
+              className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-[#0f2a47] transition hover:bg-slate-50 dark:border-slate-600 dark:bg-slate-800 dark:text-orange-200 dark:hover:bg-slate-700"
             >
               {dark ? <Sun size={18} /> : <Moon size={18} />}
             </button>
@@ -353,16 +353,16 @@ export default function ShopWorkspace() {
               aria-label={layoutMode === 'phone' ? 'التبديل إلى وضع الكمبيوتر' : 'العودة إلى وضع الهاتف'}
               aria-pressed={layoutMode === 'desktop'}
               title={layoutMode === 'phone' ? 'وضع الكمبيوتر' : 'وضع الهاتف'}
-              className="flex min-h-12 items-center justify-center gap-2 rounded-xl border border-[#C94D0B]/25 bg-[#FFF1E8] px-2.5 text-xs font-extrabold text-[#A33E08] transition hover:bg-[#FCE4D5] dark:border-orange-300/20 dark:bg-orange-300/10 dark:text-orange-200 sm:px-3"
+              className="flex h-12 w-12 shrink-0 items-center justify-center gap-2 rounded-xl border border-[#C94D0B]/25 bg-[#FFF1E8] px-0 text-xs font-extrabold text-[#A33E08] transition hover:bg-[#FCE4D5] dark:border-orange-300/20 dark:bg-orange-300/10 dark:text-orange-200 sm:w-auto sm:px-3"
             >
               {layoutMode === 'phone' ? <Monitor size={18} /> : <Smartphone size={18} />}
               <span className="hidden sm:inline">{layoutMode === 'phone' ? 'وضع الكمبيوتر' : 'وضع الهاتف'}</span>
             </button>
-            <button type="button" onClick={() => void handleSignOut()} aria-label="تسجيل الخروج" className="flex min-h-12 items-center gap-2 rounded-xl border border-slate-200 px-3 text-xs font-bold text-slate-700 transition hover:bg-slate-50 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-800">
+            <button type="button" onClick={() => void handleSignOut()} aria-label="تسجيل الخروج" className="flex h-12 w-12 shrink-0 items-center justify-center gap-2 rounded-xl border border-slate-200 px-0 text-xs font-bold text-slate-700 transition hover:bg-slate-50 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-800 sm:w-auto sm:px-3">
               <LogOut size={16} /><span className="hidden sm:inline">خروج</span>
             </button>
             {layoutMode === 'desktop' && (
-              <button type="button" onClick={() => setLayoutMode('phone')} aria-label="العودة السريعة إلى وضع الهاتف" className="workspace-mode-return fixed bottom-4 left-4 z-[60] hidden min-h-12 items-center gap-2 rounded-full border border-[#C94D0B]/20 bg-white px-4 text-sm font-extrabold text-[#A33E08] shadow-[0_8px_24px_rgba(16,36,58,.18)]">
+              <button type="button" onClick={() => setLayoutMode('phone')} aria-label="العودة السريعة إلى وضع الهاتف" className="workspace-mode-return fixed bottom-[max(1rem,env(safe-area-inset-bottom))] left-3 z-[60] hidden min-h-12 items-center gap-2 rounded-full border border-[#C94D0B]/20 bg-white px-4 text-sm font-extrabold text-[#A33E08] shadow-[0_8px_24px_rgba(16,36,58,.18)]">
                 <Smartphone size={18} /> وضع الهاتف
               </button>
             )}
