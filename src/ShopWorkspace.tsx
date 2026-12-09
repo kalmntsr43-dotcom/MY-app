@@ -338,7 +338,7 @@ export default function ShopWorkspace() {
             </NavLink>
             <div className="min-w-0">
               <p className="truncate text-sm font-black text-[#0f2a47] sm:text-base">دفتر المحل الذكي</p>
-              <p className="truncate text-xs text-slate-500">{store.name} <span className="mx-1 text-slate-300">/</span> {activeNavigation.label}</p>
+              <p className="truncate text-xs text-slate-500">{store.name} <span className="mx-1 text-slate-300">/</span> {activeNavigation.label}{store.syncStatus === 'pending_link' ? ' · بانتظار الربط السحابي' : ''}</p>
             </div>
           </div>
           <div className="hidden items-center gap-2 rounded-full border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-600 sm:flex">
