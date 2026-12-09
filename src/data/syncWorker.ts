@@ -149,6 +149,7 @@ async function mapSaleLines(value: unknown, storeId: string): Promise<Array<Reco
       product_id: await requireRemoteId(storeId, 'product', requiredString(line.productId, 'معرّف منتج البيع'), 'المنتج'),
       variant_id: line.variantId ? await requireRemoteId(storeId, 'productVariant', requiredString(line.variantId, 'معرّف متغير البيع'), 'متغير المنتج') : null,
       variant_label_snapshot: typeof line.variantLabelSnapshot === 'string' ? line.variantLabelSnapshot : null,
+      category_snapshot: typeof line.categorySnapshot === 'string' ? line.categorySnapshot : 'غير مصنف',
       quantity: requiredInteger(line.quantity, 'كمية البيع'),
       entered_quantity: requiredInteger(line.enteredQuantity, 'الكمية المدخلة للبيع'),
       entered_unit: enteredUnit,
