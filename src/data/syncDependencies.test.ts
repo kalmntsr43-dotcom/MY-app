@@ -74,6 +74,45 @@ describe('اعتماديات أحداث المزامنة', () => {
     ])
   })
 
+  it('يربط التلف والجرد بمتغير المنتج ودفعة الشراء وسطرها قبل الإرسال', () => {
+    const damage = {
+      eventType: 'inventory.damage_created' as const,
+      payload: {
+        schemaVersion: 1,
+        damage: {
+          productId: 'product-1',
+          variantId: 'variant-1',
+          lotAllocations: [
+            { purchaseId: 'purchase-1', purchaseLineId: 'purchase-line-1', quantity: 2 },
+            { purchaseId: 'purchase-1', purchaseLineId: 'purchase-line-2', quantity: 1 },
+          ],
+        },
+      },
+    }
+    expect(getSyncEventDependencies(damage)).toEqual([
+      { entityType: 'product', localId: 'product-1' },
+      { entityType: 'productVariant', localId: 'variant-1' },
+      { entityType: 'purchase', localId: 'purchase-1' },
+      { entityType: 'purchaseLine', localId: 'purchase-line-1' },
+      { entityType: 'purchaseLine', localId: 'purchase-line-2' },
+    ])
+    const count = {
+      eventType: 'inventory.stock_count_created' as const,
+      payload: {
+        schemaVersion: 1,
+        count: {
+          productId: 'product-2',
+          lotAllocations: [{ purchaseId: 'purchase-2', purchaseLineId: 'purchase-line-3', quantity: 4 }],
+        },
+      },
+    }
+    expect(getSyncEventDependencies(count)).toEqual([
+      { entityType: 'product', localId: 'product-2' },
+      { entityType: 'purchase', localId: 'purchase-2' },
+      { entityType: 'purchaseLine', localId: 'purchase-line-3' },
+    ])
+  })
+
   it('يرفض المرتجعات الآجلة إذا غابت بيانات الدين المرتبط', () => {
     expect(() => getSyncEventDependencies({
       eventType: 'sale_return.created',
