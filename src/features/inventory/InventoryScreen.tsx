@@ -59,6 +59,7 @@ export function InventoryScreen({ store }: Props) {
   const [damageQuantity, setDamageQuantity] = useState('1')
   const [damageNote, setDamageNote] = useState('')
   const [movements, setMovements] = useState<StockMovement[]>([])
+  const [adjustmentLotLabels, setAdjustmentLotLabels] = useState<Record<string, string[]>>({})
   const [expiryLots, setExpiryLots] = useState<Array<{ key: string; stockKey: string; variantId?: string; product: Product; variantLabel?: string; expiryDate: string; quantity: number; days: number }>>([])
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
@@ -68,7 +69,7 @@ export function InventoryScreen({ store }: Props) {
   async function reload() {
     setLoading(true)
     try {
-      const [items, stockMovements, purchases, sales, saleReturns, purchaseReturns, productVariants] = await Promise.all([
+      const [items, stockMovements, purchases, sales, saleReturns, purchaseReturns, productVariants, damages, stockCounts] = await Promise.all([
         db.products.where('storeId').equals(store.id).filter((item) => !item.archived).toArray(),
         getStockMovements(store.id, productId || undefined),
         db.purchases.where('storeId').equals(store.id).toArray(),
@@ -76,6 +77,8 @@ export function InventoryScreen({ store }: Props) {
         db.saleReturns.where('storeId').equals(store.id).toArray(),
         db.purchaseReturns.where('storeId').equals(store.id).toArray(),
         db.productVariants.where('storeId').equals(store.id).toArray(),
+        db.damages.where('storeId').equals(store.id).toArray(),
+        db.stockCounts.where('storeId').equals(store.id).toArray(),
       ])
       const sold = new Map<string, number>()
       const restored = new Map<string, number>()
@@ -93,6 +96,24 @@ export function InventoryScreen({ store }: Props) {
       }
       for (const returned of purchaseReturns) for (const line of returned.lines) {
         if (line.purchaseLineId) returnedToSupplier.set(line.purchaseLineId, (returnedToSupplier.get(line.purchaseLineId) ?? 0) + line.quantity)
+      }
+      const purchaseLineById = new Map(purchases.flatMap((purchase) =>
+        purchase.lines.filter((line) => line.lineId).map((line) => [line.lineId!, { purchase, line }] as const),
+      ))
+      const nextAdjustmentLotLabels: Record<string, string[]> = {}
+      for (const event of [
+        ...damages.map((item) => ({ id: item.id, allocations: item.lotAllocations ?? [] })),
+        ...stockCounts.filter((item) => item.difference < 0).map((item) => ({ id: item.id, allocations: item.lotAllocations ?? [] })),
+      ]) {
+        const labels = event.allocations.flatMap((allocation) => {
+          const lot = purchaseLineById.get(allocation.purchaseLineId)
+          if (!lot) return []
+          const source = lot.line.expiryDate
+            ? `صلاحية ${lot.line.expiryDate}`
+            : `فاتورة شراء ${lot.purchase.dateKey}`
+          return [`${source} — ${allocation.quantity.toLocaleString('en-US')} وحدة`]
+        })
+        if (labels.length) nextAdjustmentLotLabels[event.id] = labels
       }
       const productById = new Map(items.map((product) => [product.id, product]))
       const nextExpiryLots = purchases.flatMap((purchase) => purchase.status === 'confirmed'
@@ -132,6 +153,7 @@ export function InventoryScreen({ store }: Props) {
       nextExpiryLots.splice(0, nextExpiryLots.length, ...cappedExpiryLots)
       setProducts(items)
       setMovements(stockMovements)
+      setAdjustmentLotLabels(nextAdjustmentLotLabels)
       setExpiryLots(nextExpiryLots)
       setError('')
     } catch (caught) {
@@ -353,6 +375,11 @@ export function InventoryScreen({ store }: Props) {
               <span>{movement.quantityChange > 0 ? '+' : ''}{movement.quantityChange.toLocaleString('en-US')} {products.find((product) => product.id === movement.productId) ? unitLabel(products.find((product) => product.id === movement.productId)!.unit) : ''}</span>
             </div>
             {movement.note && <p className="mt-1 text-sm text-slate-500">{movement.note}</p>}
+            {adjustmentLotLabels[movement.referenceId]?.length ? (
+              <p className="mt-2 text-xs font-medium text-teal-700 dark:text-teal-300">
+                الدفعات المستهلكة: {adjustmentLotLabels[movement.referenceId].join(' · ')}
+              </p>
+            ) : null}
           </article>
         ))}
       </section>
