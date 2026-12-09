@@ -171,16 +171,38 @@ function normalizeRecord(
     if (!result.productId) throw new Error('متغير المنتج وصل قبل تعريف المنتج الأساسي.')
   }
   if (change.entityType === 'damage' || change.entityType === 'stockCount') {
-    result.productId = localReference(mappings, 'product', raw.productId)
+    const productId = localReference(mappings, 'product', raw.productId)
+    if (!productId) throw new Error('وصلت حركة تلف أو جرد قبل ربط المنتج.')
+    result.productId = productId
     result.variantId = raw.variantId ? localReference(mappings, 'productVariant', raw.variantId) : undefined
-    result.lotAllocations = Array.isArray(raw.lotAllocations) ? raw.lotAllocations.map((item) => {
+    if (raw.variantId && !result.variantId) throw new Error('وصلت حركة مخزون قبل ربط متغير المنتج.')
+    if (raw.lotAllocations !== undefined && !Array.isArray(raw.lotAllocations)) {
+      throw new Error('تخصيصات دفعات حركة المخزون غير صالحة.')
+    }
+    const allocations = (raw.lotAllocations as unknown[] | undefined ?? []).map((item) => {
       const allocation = row(item, 'تخصيص دفعة التلف أو الجرد')
-      return {
-        purchaseId: localReference(mappings, 'purchase', allocation.purchaseId),
-        purchaseLineId: localReference(mappings, 'purchaseLine', allocation.purchaseLineId),
-        quantity: Number(allocation.quantity),
+      const purchaseId = localReference(mappings, 'purchase', allocation.purchaseId)
+      const purchaseLineId = localReference(mappings, 'purchaseLine', allocation.purchaseLineId)
+      const quantity = Number(allocation.quantity)
+      if (!purchaseId || !purchaseLineId || !Number.isSafeInteger(quantity) || quantity <= 0) {
+        throw new Error('مرجع أو كمية دفعة التلف أو الجرد غير صالح.')
       }
-    }) : undefined
+      return { purchaseId, purchaseLineId, quantity }
+    })
+    if (new Set(allocations.map((item) => item.purchaseLineId)).size !== allocations.length) {
+      throw new Error('تخصيص حركة المخزون يحتوي على دفعة مكررة.')
+    }
+    const allocated = allocations.reduce((sum, item) => sum + item.quantity, 0)
+    const maximum = change.entityType === 'damage'
+      ? Number(raw.quantity)
+      : Math.max(0, -Number(raw.difference))
+    if (!Number.isSafeInteger(maximum) || allocated > maximum) {
+      throw new Error('إجمالي تخصيص الدفعات يتجاوز كمية التلف أو نقص الجرد.')
+    }
+    if (change.entityType === 'stockCount' && Number(raw.difference) >= 0 && allocated !== 0) {
+      throw new Error('زيادة الجرد لا يمكن ربطها بدفعات مستهلكة.')
+    }
+    result.lotAllocations = raw.lotAllocations === undefined ? undefined : allocations
   }
   if (change.entityType === 'saleReturn') {
     result.saleId = localReference(mappings, 'sale', raw.saleId)
