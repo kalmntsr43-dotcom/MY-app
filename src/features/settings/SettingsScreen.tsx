@@ -224,8 +224,29 @@ export function SettingsScreen({ store, onStoreChange }: Props) {
         </div>
       </section>
 
-      <section className="mt-5 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_10px_28px_rgba(16,36,58,0.04)] sm:p-6 dark:border-slate-700 dark:bg-[#0b2035]">
-        <h2 className="font-bold">رسائل تذكير الديون</h2>
+      <section id="staff-access" className="mt-5 scroll-mt-24 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_10px_28px_rgba(16,36,58,0.04)] sm:p-6 dark:border-slate-700 dark:bg-[#0b2035]">
+        <p className="text-xs font-bold text-[#C94D0B]">حسابات المستخدمين — مستقلة عن حسابات الديون</p>
+        <h2 className="mt-1 text-lg font-black text-[#0F2A47]">إدارة حسابات الموظفين وصلاحياتهم</h2>
+        <div className="mt-3 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm leading-7 text-amber-950">
+          <p className="font-extrabold">إدارة الحسابات الفعلية غير مفعّلة من هذه الشاشة حالياً.</p>
+          <p className="mt-1">تسجيل الدخول الحالي يعتمد حساب التطبيق، ولا توفر الواجهة بعد إنشاء حساب موظف باسم مستخدم وكلمة مرور، أو دعوته إلى متجر، أو إيقافه، أو ضبط صلاحياته الفعلية.</p>
+          <p className="mt-1">قائمة «مالك / مدير / كاشير» أعلاه مجرد قيمة محلية لمعاينة سلوك الواجهة؛ لا تعتبر إثبات هوية ولا حماية بيانات ولا تمنح صلاحية آمنة على الخادم.</p>
+          <p className="mt-1">ديون العملاء والموردين أرصدة تجارية مستقلة تماماً، وليست حسابات دخول أو موظفين.</p>
+        </div>
+        <div className="mt-3 rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm leading-7 text-slate-700">
+          <p className="font-bold">متطلبات الإدارة الفعلية عند تصميمها لاحقاً:</p>
+          <ul className="mt-1 list-inside list-disc">
+            <li>ربط كل موظف بعضوية صريحة في متجر محدد، وعدم منحه وصولاً تلقائياً إلى بقية محلات المالك.</li>
+            <li>إنشاء الحساب أو دعوته وتغيير حالته وإعادة تعيين بيانات دخوله عبر مصادقة آمنة، دون تخزين كلمات المرور كنص صريح.</li>
+            <li>صلاحيات خادمية لكل دور ولكل متجر، لا مجرد إخفاء أزرار في الواجهة.</li>
+            <li>اختبار منع الوصول المتبادل بين المتاجر قبل تفعيل الإدارة.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section id="daily-reminders" className="mt-5 scroll-mt-24 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_10px_28px_rgba(16,36,58,0.04)] sm:p-6 dark:border-slate-700 dark:bg-[#0b2035]">
+        <p className="text-xs font-bold text-[#C94D0B]">إعداد يومي</p>
+        <h2 className="mt-1 text-lg font-black text-[#0F2A47]">رسائل تذكير الديون</h2>
         <p className="mt-2 text-sm leading-6 text-slate-500">اكتب أسلوب الرسالة الذي يناسبك. سيستخدم النص نفسه عند تجهيز تذكير واتساب أو SMS، مع إدراج بيانات العميل والمحل والمبلغ تلقائياً.</p>
         <div className="mt-3 rounded-xl border border-slate-200/80 bg-slate-50/80 p-3 text-sm leading-7 text-slate-700">
           <p className="font-bold">قواعد ثابتة لا تحذفها من النص:</p>
@@ -261,8 +282,9 @@ export function SettingsScreen({ store, onStoreChange }: Props) {
         </div>
       </section>
 
-      <section className="mt-5 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_10px_28px_rgba(16,36,58,0.04)] sm:p-6 dark:border-slate-700 dark:bg-[#0b2035]">
-        <h2 className="font-bold">النسخ الاحتياطي</h2>
+      <section id="backup-center" className="mt-5 scroll-mt-24 rounded-2xl border border-red-200 bg-white p-5 shadow-[0_10px_28px_rgba(16,36,58,0.04)] sm:p-6 dark:border-red-900/50 dark:bg-[#0b2035]">
+        <p className="text-xs font-bold text-red-700">إجراء حساس — يؤثر في جميع المحلات على هذا الجهاز</p>
+        <h2 className="mt-1 text-lg font-black text-[#0F2A47]">النسخ الاحتياطي والاستيراد</h2>
         {backupReminder && (
           <p className="mt-3 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">
             تذكير: يُفضل عمل نسخة احتياطية الآن وحفظها خارج المتصفح.
@@ -284,14 +306,19 @@ export function SettingsScreen({ store, onStoreChange }: Props) {
             <p className="mt-1 text-sm">الإصدار: {preview.schemaVersion} · تاريخ التصدير: {preview.exportedAt}</p>
             <p className="mt-1 text-sm">المحلات داخل النسخة: {preview.tables.stores.map((item) => String((item as { name?: unknown }).name ?? 'محل دون اسم')).join('، ') || 'لا توجد محلات'}</p>
             <p className="mt-1 text-sm">عدد السجلات: {Object.values(preview.tables).reduce((total, rows) => total + rows.length, 0)} · عدد الجداول: {Object.keys(preview.tables).length}</p>
-            <p className="mt-2 text-sm font-semibold text-red-800">تنبيه نهائي: سيؤدي التأكيد إلى استبدال بيانات جميع المحلات الحالية على هذا الجهاز. صدّر نسخة من بياناتك الحالية أولاً إذا كنت تحتاج الاحتفاظ بها.</p>
-            <button type="button" className="mt-3 min-h-11 rounded-xl border border-red-300 px-4 text-red-700" onClick={confirmImport}>أؤكد استبدال جميع البيانات واستيراد النسخة</button>
+            <p className="mt-2 text-sm font-extrabold leading-7 text-red-900">الأثر النهائي: سيُستبدل محتوى كل المحلات والسجلات المحلية الحالية بالنسخة المختارة. لا يمكن التراجع عن ذلك من داخل التطبيق بعد التنفيذ.</p>
+            <label className="mt-3 flex cursor-pointer items-start gap-3 rounded-xl border border-red-200 bg-white p-3 text-sm font-bold leading-6 text-red-900">
+              <input type="checkbox" className="mt-1 h-5 w-5 shrink-0 accent-red-700" checked={importAcknowledged} onChange={(event) => setImportAcknowledged(event.target.checked)} />
+              <span>أفهم أن الاستيراد سيستبدل بيانات جميع المحلات على هذا الجهاز، وليس المحل الحالي فقط، وقد أفقد البيانات الحالية غير الموجودة في النسخة.</span>
+            </label>
+            <button type="button" disabled={!importAcknowledged} className="mt-3 min-h-12 rounded-xl border border-red-300 bg-red-700 px-4 font-bold text-white disabled:cursor-not-allowed disabled:opacity-40" onClick={() => void confirmImport()}>تأكيد استبدال جميع بيانات الجهاز</button>
           </div>
         )}
       </section>
 
-      <section className="mt-5 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_10px_28px_rgba(16,36,58,0.04)] sm:p-6 dark:border-slate-700 dark:bg-[#0b2035]">
-        <h2 className="font-bold">حماية تخزين البيانات</h2>
+      <section id="data-protection" className="mt-5 scroll-mt-24 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_10px_28px_rgba(16,36,58,0.04)] sm:p-6 dark:border-slate-700 dark:bg-[#0b2035]">
+        <p className="text-xs font-bold text-[#C94D0B]">حماية البيانات</p>
+        <h2 className="mt-1 text-lg font-black text-[#0F2A47]">حماية تخزين البيانات</h2>
         <p className="mt-2 text-sm text-slate-500">
           الحالة: {persistentStorage ? 'التخزين الدائم مفعل' : 'التخزين غير مؤكد كدائم'}
         </p>
