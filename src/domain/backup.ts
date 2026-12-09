@@ -300,7 +300,9 @@ export function validateBackup(value: unknown): { valid: boolean; message: strin
         !['day','shift','hour'].includes(String(term.workUnit)) ||
         !Number.isSafeInteger(term.amountYer) || (term.amountYer as number) <= 0 ||
         !Number.isSafeInteger(term.standardUnitsPerPeriod) || (term.standardUnitsPerPeriod as number) <= 0 ||
-        (term.frequency === 'daily' && term.standardUnitsPerPeriod !== 1)) {
+        (term.frequency === 'daily' && term.standardUnitsPerPeriod !== 1) ||
+        typeof term.effectiveFrom !== 'string' || !/^\\d{4}-\\d{2}-\\d{2}$/.test(term.effectiveFrom) ||
+        (term.effectiveTo !== undefined && (typeof term.effectiveTo !== 'string' || !/^\\d{4}-\\d{2}-\\d{2}$/.test(term.effectiveTo) || term.effectiveTo < term.effectiveFrom))) {
       return invalidReference('اتفاق أجر غير صالح أو مرتبط بموظف من محل آخر')
     }
   }
@@ -315,22 +317,40 @@ export function validateBackup(value: unknown): { valid: boolean; message: strin
       return invalidReference('سجل عمل غير صالح أو مرتبط باتفاق/موظف من محل آخر')
     }
   }
+  const reversedEntryIds = new Set<string>()
   for (const entry of rows.employeeLedgerEntries) {
     const employee = employeeById.get(String(entry.employeeId))
+    const original = entry.reversalOfId ? rows.employeeLedgerEntries.find(item => item.id === entry.reversalOfId) : undefined
+    const related = entry.relatedEntryId ? rows.employeeLedgerEntries.find(item => item.id === entry.relatedEntryId) : undefined
     if (!employee || employee.storeId !== entry.storeId ||
         !Number.isSafeInteger(entry.amountYer) || (entry.amountYer as number) <= 0 ||
         !Number.isSafeInteger(entry.payableDelta) || !Number.isSafeInteger(entry.advanceBalanceDelta) ||
         (entry.workEntryId && !workEntryIds.has(String(entry.workEntryId))) ||
-        (entry.reversalOfId && !ledgerIds.has(String(entry.reversalOfId))) ||
-        (entry.relatedEntryId && !ledgerIds.has(String(entry.relatedEntryId))) ||
-        (entry.movementType === 'reversal' && (!entry.reversalOfId || typeof entry.reason !== 'string' || !entry.reason.trim()))) {
-      return invalidReference('حركة موظف غير صالحة أو مرتبطة بسجل غير موجود')
+        (entry.reversalOfId && (!original || original.storeId !== entry.storeId || original.employeeId !== entry.employeeId)) ||
+        (entry.relatedEntryId && (!related || related.storeId !== entry.storeId || related.employeeId !== entry.employeeId)) ||
+        (entry.movementType === 'reversal' && (!original || original.movementType === 'reversal' || typeof entry.reason !== 'string' || !entry.reason.trim() ||
+          entry.amountYer !== original.amountYer || entry.payableDelta !== -original.payableDelta ||
+          entry.advanceBalanceDelta !== -original.advanceBalanceDelta || reversedEntryIds.has(String(original.id)))) ||
+        (entry.movementType !== 'reversal' && entry.reversalOfId !== undefined)) {
+      return invalidReference('حركة موظف غير صالحة أو عكس غير مطابق للأصل أو مرتبط بسجل من محل آخر')
     }
+    if (entry.reversalOfId) reversedEntryIds.add(String(entry.reversalOfId))
     if (entry.workEntryId) {
       const workEntry = rows.employeeWorkEntries.find(item => item.id === entry.workEntryId)
-      if (!workEntry || workEntry.storeId !== entry.storeId || workEntry.employeeId !== entry.employeeId) {
-        return invalidReference('استحقاق الأجر مرتبط بسجل عمل لموظف آخر')
+      if (!workEntry || workEntry.storeId !== entry.storeId || workEntry.employeeId !== entry.employeeId ||
+          entry.movementType !== 'wage_accrual') {
+        return invalidReference('استحقاق الأجر مرتبط بسجل عمل لموظف آخر أو بنوع حركة غير صالح')
       }
+    }
+    const expected = entry.movementType === 'wage_accrual' || entry.movementType === 'bonus_accrual'
+      ? [entry.amountYer, 0]
+      : entry.movementType === 'advance_issued' ? [0, entry.amountYer]
+      : entry.movementType === 'payment' || entry.movementType === 'deduction' ? [-entry.amountYer, 0]
+      : entry.movementType === 'advance_repayment' ? [0, -entry.amountYer]
+      : entry.movementType === 'advance_recovery' ? [-entry.amountYer, -entry.amountYer]
+      : null
+    if (expected && (entry.payableDelta !== expected[0] || entry.advanceBalanceDelta !== expected[1])) {
+      return invalidReference('أثر حركة الموظف لا يطابق نوعها ومبلغها')
     }
   }
   for (const work of rows.employeeWorkEntries) {
