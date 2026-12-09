@@ -1268,3 +1268,123 @@ input:focus, select:focus, textarea:focus {
     animation: none !important;
   }
 }
+
+
+/* Phase 4 — connected workflows across stock, purchasing, accounts and reporting. */
+.operations-trail {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 14px;
+  padding: 11px 13px;
+  border: 1px solid #DCE8E7;
+  border-radius: 16px;
+  background: linear-gradient(100deg, #F7FAFC 0%, #F1F8F6 100%);
+}
+.operations-trail-label {
+  flex-shrink: 0;
+  color: #526477;
+  font-size: 11px;
+  font-weight: 800;
+}
+.operations-trail-links {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.operations-trail-link {
+  display: inline-flex;
+  min-height: 36px;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  border: 1px solid #D8E5E2;
+  border-radius: 10px;
+  padding: 0 11px;
+  background: #FFFFFF;
+  color: #24534F;
+  font-size: 11px;
+  font-weight: 700;
+  text-decoration: none;
+}
+.operations-trail-link span {
+  color: #0B6B65;
+  font-size: 13px;
+  transition: transform 160ms ease;
+}
+.operations-trail-link:hover {
+  border-color: #9FC8BF;
+  background: #F5FBF9;
+  color: #0B6B65;
+  box-shadow: 0 3px 10px rgba(11,107,101,.07);
+}
+.operations-trail-link:hover span { transform: translateX(-2px); }
+.operations-trail-link:focus-visible {
+  outline: 3px solid rgba(11,107,101,.22);
+  outline-offset: 2px;
+}
+.page-products, .page-purchases, .page-inventory, .page-debt,
+.page-cash, .page-returns, .page-reports { min-width: 0; }
+.page-products section, .page-purchases section, .page-inventory section,
+.page-debt section, .page-cash section, .page-returns section, .page-reports section {
+  scroll-margin-top: 90px;
+}
+.page-products input, .page-products select, .page-purchases input,
+.page-purchases select, .page-inventory input, .page-inventory select,
+.page-debt input, .page-debt select, .page-cash input, .page-cash select,
+.page-returns input, .page-returns select, .page-reports input, .page-reports select {
+  max-width: 100%;
+}
+.page-products button:active, .page-purchases button:active,
+.page-inventory button:active, .page-debt button:active,
+.page-cash button:active, .page-returns button:active,
+.page-reports button:active {
+  transform: scale(.985);
+}
+.page-products button:disabled, .page-purchases button:disabled,
+.page-inventory button:disabled, .page-debt button:disabled,
+.page-cash button:disabled, .page-returns button:disabled,
+.page-reports button:disabled {
+  filter: saturate(.65);
+}
+.page-products table, .page-purchases table, .page-inventory table,
+.page-debt table, .page-cash table, .page-returns table, .page-reports table {
+  font-variant-numeric: tabular-nums;
+}
+.page-purchases [class*="overflow-x-auto"], .page-inventory [class*="overflow-x-auto"],
+.page-debt [class*="overflow-x-auto"], .page-cash [class*="overflow-x-auto"],
+.page-returns [class*="overflow-x-auto"], .page-reports [class*="overflow-x-auto"] {
+  -webkit-overflow-scrolling: touch;
+}
+@media (max-width: 540px) {
+  .operations-trail {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 8px;
+    padding: 10px;
+  }
+  .operations-trail-links {
+    width: 100%;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding: 1px 0 4px;
+    scrollbar-width: none;
+  }
+  .operations-trail-links::-webkit-scrollbar { display: none; }
+  .operations-trail-link { flex-shrink: 0; min-height: 38px; }
+  .page-products, .page-purchases, .page-inventory, .page-debt,
+  .page-cash, .page-returns, .page-reports {
+    padding-bottom: max(24px, env(safe-area-inset-bottom));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .operations-trail-link, .operations-trail-link span,
+  .page-products button, .page-purchases button,
+  .page-inventory button, .page-debt button,
+  .page-cash button, .page-returns button, .page-reports button {
+    transition: none !important;
+    animation: none !important;
+  }
+}
