@@ -72,32 +72,40 @@ export async function setEmployeeStatus(storeId: string, employeeId: string, sta
 
 export async function createPayTerm(input: Omit<EmployeePayTerm, 'id' | 'createdAt' | 'updatedAt'>): Promise<EmployeePayTerm> {
   if (!validMoney(input.amountYer) || !validQuantity(input.standardUnitsPerPeriod)) throw new Error('قيمة الأجر وعدد الوحدات يجب أن يكونا أعداداً صحيحة موجبة.')
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(input.effectiveFrom)) throw new Error('حدد تاريخ بدء سريان الاتفاق.')
-  const employee = await db.employees.get(input.employeeId)
-  if (!employee || employee.storeId !== input.storeId || employee.status !== 'active') throw new Error('لا يمكن إضافة اتفاق أجر لموظف غير نشط أو تابع لمحل آخر.')
+  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(input.effectiveFrom) || new Date(input.effectiveFrom + 'T00:00:00Z').toISOString().slice(0,10) !== input.effectiveFrom) throw new Error('حدد تاريخ بدء سريان صحيحاً.')
+  if (!['daily','weekly','monthly'].includes(input.frequency) || !['day','shift','hour'].includes(input.workUnit)) throw new Error('نوع الأجر أو وحدة العمل غير صالحة.')
   if (input.frequency === 'daily' && input.standardUnitsPerPeriod !== 1) throw new Error('الأجر اليومي يُحسب على وحدة واحدة لكل يوم مسجل.')
-  const terms = await db.employeePayTerms.where('[storeId+employeeId]').equals([input.storeId, input.employeeId]).toArray()
-  const openTerms = terms.filter(term => !term.effectiveTo)
-  for (const previous of openTerms) {
-    if (input.effectiveFrom <= previous.effectiveFrom) throw new Error('تاريخ الاتفاق الجديد يجب أن يأتي بعد بداية الاتفاق السابق.')
-    const previousEnd = new Date(`${input.effectiveFrom}T00:00:00Z`)
-    previousEnd.setUTCDate(previousEnd.getUTCDate() - 1)
-    const effectiveTo = previousEnd.toISOString().slice(0, 10)
-    const laterWork = await db.employeeWorkEntries.where('payTermId').equals(previous.id).filter(entry => entry.workDate > effectiveTo).count()
-    if (laterWork > 0) throw new Error('يوجد عمل مسجل بعد تاريخ نهاية الاتفاق المقترح؛ صحح سجلات العمل أولاً.')
-    await db.employeePayTerms.update(previous.id, { effectiveTo, updatedAt: nowIso() })
-  }
-  if (terms.some(term => term.effectiveTo && term.effectiveFrom <= input.effectiveFrom && term.effectiveTo >= input.effectiveFrom)) throw new Error('تاريخ الاتفاق الجديد يتداخل مع اتفاق سابق.')
-  const timestamp = nowIso()
-  const term: EmployeePayTerm = { ...input, id: id(), createdAt: timestamp, updatedAt: timestamp }
-  await db.employeePayTerms.add(term)
-  return term
+  return db.transaction('rw', db.employees, db.employeePayTerms, db.employeeWorkEntries, async () => {
+    const employee = await db.employees.get(input.employeeId)
+    if (!employee || employee.storeId !== input.storeId || employee.status !== 'active') throw new Error('لا يمكن إضافة اتفاق أجر لموظف غير نشط أو تابع لمحل آخر.')
+    const terms = await db.employeePayTerms.where('[storeId+employeeId]').equals([input.storeId, input.employeeId]).toArray()
+    const openTerms = terms.filter(term => !term.effectiveTo)
+    for (const previous of openTerms) {
+      if (input.effectiveFrom <= previous.effectiveFrom) throw new Error('تاريخ الاتفاق الجديد يجب أن يأتي بعد بداية الاتفاق السابق.')
+      const previousEnd = new Date(input.effectiveFrom + 'T00:00:00Z')
+      previousEnd.setUTCDate(previousEnd.getUTCDate() - 1)
+      const effectiveTo = previousEnd.toISOString().slice(0, 10)
+      const laterWork = await db.employeeWorkEntries.where('payTermId').equals(previous.id).filter(entry => entry.workDate > effectiveTo).count()
+      if (laterWork > 0) throw new Error('يوجد عمل مسجل بعد تاريخ نهاية الاتفاق المقترح؛ صحح سجلات العمل أولاً.')
+    }
+    if (terms.some(term => term.effectiveFrom <= input.effectiveFrom && (!term.effectiveTo || term.effectiveTo >= input.effectiveFrom))) throw new Error('تاريخ الاتفاق الجديد يتداخل مع اتفاق سابق.')
+    const timestamp = nowIso()
+    const term: EmployeePayTerm = { ...input, id: id(), createdAt: timestamp, updatedAt: timestamp }
+    for (const previous of openTerms) {
+      const previousEnd = new Date(input.effectiveFrom + 'T00:00:00Z')
+      previousEnd.setUTCDate(previousEnd.getUTCDate() - 1)
+      await db.employeePayTerms.update(previous.id, { effectiveTo: previousEnd.toISOString().slice(0, 10), updatedAt: timestamp })
+    }
+    await db.employeePayTerms.add(term)
+    return term
+  })
 }
-
 export async function closePayTerm(storeId: string, termId: string, effectiveTo: string) {
   const term = await db.employeePayTerms.get(termId)
   if (!term || term.storeId !== storeId || term.effectiveTo) throw new Error('اتفاق الأجر غير موجود أو منتهٍ مسبقاً.')
-  if (effectiveTo < term.effectiveFrom) throw new Error('تاريخ نهاية الاتفاق يسبق تاريخ بدايته.')
+  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(effectiveTo) || new Date(effectiveTo + 'T00:00:00Z').toISOString().slice(0,10) !== effectiveTo || effectiveTo < term.effectiveFrom) throw new Error('تاريخ نهاية الاتفاق غير صالح أو يسبق تاريخ بدايته.')
+  const laterWork = await db.employeeWorkEntries.where('payTermId').equals(termId).filter(entry => entry.workDate > effectiveTo).count()
+  if (laterWork > 0) throw new Error('لا يمكن إنهاء الاتفاق قبل تاريخ عمل مسجل عليه؛ عالج سجلات العمل أولاً.')
   await db.employeePayTerms.update(termId, { effectiveTo, updatedAt: nowIso() })
 }
 
