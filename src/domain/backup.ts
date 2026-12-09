@@ -1,6 +1,6 @@
 import { db } from '../data/db'
 
-const SCHEMA_VERSION = 2
+const SCHEMA_VERSION = 3
 
 export interface BackupPayload {
   app: 'daftar-al-mahall'
@@ -31,6 +31,10 @@ const tableNames = [
   'stockMovements',
   'stockCounts',
   'dayCloses',
+  'employees',
+  'employeePayTerms',
+  'employeeWorkEntries',
+  'employeeLedgerEntries',
 ] as const
 
 export async function createBackup(): Promise<BackupPayload> {
@@ -55,12 +59,17 @@ export function validateBackup(value: unknown): { valid: boolean; message: strin
   if (!value || typeof value !== 'object') return { valid: false, message: 'ملف النسخة غير صالح' }
   const record = value as Partial<BackupPayload>
   if (record.app !== 'daftar-al-mahall') return { valid: false, message: 'الملف ليس نسخة من دفتر المحل الذكي' }
-  if (record.schemaVersion !== SCHEMA_VERSION) return { valid: false, message: 'إصدار بنية النسخة غير مدعوم' }
+  if (record.schemaVersion !== 2 && record.schemaVersion !== SCHEMA_VERSION) return { valid: false, message: 'إصدار بنية النسخة غير مدعوم' }
   if (typeof record.exportedAt !== 'string' || !Number.isFinite(Date.parse(record.exportedAt))) {
     return { valid: false, message: 'تاريخ إنشاء النسخة غير صالح' }
   }
   if (!record.tables || typeof record.tables !== 'object' || Array.isArray(record.tables)) {
     return { valid: false, message: 'لا يحتوي الملف على بيانات الجداول' }
+  }
+  if (record.schemaVersion === 2) {
+    for (const name of ['employees','employeePayTerms','employeeWorkEntries','employeeLedgerEntries']) {
+      if (record.tables[name] === undefined) record.tables[name] = []
+    }
   }
   for (const name of tableNames) {
     const rows = record.tables[name]
@@ -274,6 +283,64 @@ export function validateBackup(value: unknown): { valid: boolean; message: strin
     }
   }
 
+
+  const employeeIds = new Set(rows.employees.map(item => item.id))
+  const payTermIds = new Set(rows.employeePayTerms.map(item => item.id))
+  const workEntryIds = new Set(rows.employeeWorkEntries.map(item => item.id))
+  const ledgerIds = new Set(rows.employeeLedgerEntries.map(item => item.id))
+  const employeeById = new Map(rows.employees.map(item => [String(item.id), item]))
+  for (const employee of rows.employees) {
+    if (typeof employee.fullName !== 'string' || !employee.fullName.trim() ||
+        !['active','inactive'].includes(String(employee.status))) {
+      return invalidReference('تحتوي النسخة على ملف موظف غير صالح')
+    }
+  }
+  for (const term of rows.employeePayTerms) {
+    const employee = employeeById.get(String(term.employeeId))
+    if (!employee || employee.storeId !== term.storeId ||
+        !['daily','weekly','monthly'].includes(String(term.frequency)) ||
+        !['day','shift','hour'].includes(String(term.workUnit)) ||
+        !Number.isSafeInteger(term.amountYer) || (term.amountYer as number) <= 0 ||
+        !Number.isSafeInteger(term.standardUnitsPerPeriod) || (term.standardUnitsPerPeriod as number) <= 0 ||
+        (term.frequency === 'daily' && term.standardUnitsPerPeriod !== 1)) {
+      return invalidReference('اتفاق أجر غير صالح أو مرتبط بموظف من محل آخر')
+    }
+  }
+  for (const entry of rows.employeeWorkEntries) {
+    const employee = employeeById.get(String(entry.employeeId))
+    const term = rows.employeePayTerms.find(item => item.id === entry.payTermId)
+    if (!employee || employee.storeId !== entry.storeId || !term ||
+        term.storeId !== entry.storeId || term.employeeId !== entry.employeeId ||
+        term.workUnit !== entry.workUnit ||
+        !Number.isSafeInteger(entry.quantity) || (entry.quantity as number) <= 0 ||
+        !['draft','approved','reversed'].includes(String(entry.status))) {
+      return invalidReference('سجل عمل غير صالح أو مرتبط باتفاق/موظف من محل آخر')
+    }
+  }
+  for (const entry of rows.employeeLedgerEntries) {
+    const employee = employeeById.get(String(entry.employeeId))
+    if (!employee || employee.storeId !== entry.storeId ||
+        !Number.isSafeInteger(entry.amountYer) || (entry.amountYer as number) <= 0 ||
+        !Number.isSafeInteger(entry.payableDelta) || !Number.isSafeInteger(entry.advanceBalanceDelta) ||
+        (entry.workEntryId && !workEntryIds.has(String(entry.workEntryId))) ||
+        (entry.reversalOfId && !ledgerIds.has(String(entry.reversalOfId))) ||
+        (entry.relatedEntryId && !ledgerIds.has(String(entry.relatedEntryId))) ||
+        (entry.movementType === 'reversal' && (!entry.reversalOfId || typeof entry.reason !== 'string' || !entry.reason.trim()))) {
+      return invalidReference('حركة موظف غير صالحة أو مرتبطة بسجل غير موجود')
+    }
+    if (entry.workEntryId) {
+      const workEntry = rows.employeeWorkEntries.find(item => item.id === entry.workEntryId)
+      if (!workEntry || workEntry.storeId !== entry.storeId || workEntry.employeeId !== entry.employeeId) {
+        return invalidReference('استحقاق الأجر مرتبط بسجل عمل لموظف آخر')
+      }
+    }
+  }
+  for (const work of rows.employeeWorkEntries) {
+    if (work.status === 'approved' && !rows.employeeLedgerEntries.some(item => item.workEntryId === work.id && item.movementType === 'wage_accrual')) {
+      return invalidReference('سجل عمل معتمد دون حركة استحقاق مرتبطة به')
+    }
+  }
+
   return { valid: true, message: 'النسخة صالحة للاستيراد', payload: record as BackupPayload }
 }
 
@@ -303,6 +370,10 @@ export async function importBackup(payload: BackupPayload): Promise<number> {
     db.stockMovements,
     db.stockCounts,
     db.dayCloses,
+    db.employees,
+    db.employeePayTerms,
+    db.employeeWorkEntries,
+    db.employeeLedgerEntries,
   ], async () => {
     for (const name of tableNames) {
       const table = (db as unknown as Record<string, { clear: () => Promise<void>; bulkPut: (rows: unknown[]) => Promise<unknown> }>)[name]
