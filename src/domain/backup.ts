@@ -1,6 +1,6 @@
 import { db } from '../data/db'
 
-const SCHEMA_VERSION = 2
+const SCHEMA_VERSION = 3
 
 export interface BackupPayload {
   app: 'daftar-al-mahall'
@@ -12,6 +12,7 @@ export interface BackupPayload {
 const tableNames = [
   'stores',
   'products',
+  'productVariants',
   'customers',
   'suppliers',
   'sales',
@@ -55,15 +56,19 @@ export function validateBackup(value: unknown): { valid: boolean; message: strin
   if (!value || typeof value !== 'object') return { valid: false, message: 'ملف النسخة غير صالح' }
   const record = value as Partial<BackupPayload>
   if (record.app !== 'daftar-al-mahall') return { valid: false, message: 'الملف ليس نسخة من دفتر المحل الذكي' }
-  if (record.schemaVersion !== SCHEMA_VERSION) return { valid: false, message: 'إصدار بنية النسخة غير مدعوم' }
+  if (record.schemaVersion !== 2 && record.schemaVersion !== SCHEMA_VERSION) return { valid: false, message: 'إصدار بنية النسخة غير مدعوم' }
   if (typeof record.exportedAt !== 'string' || !Number.isFinite(Date.parse(record.exportedAt))) {
     return { valid: false, message: 'تاريخ إنشاء النسخة غير صالح' }
   }
   if (!record.tables || typeof record.tables !== 'object' || Array.isArray(record.tables)) {
     return { valid: false, message: 'لا يحتوي الملف على بيانات الجداول' }
   }
+  const normalizedTables = { ...record.tables, productVariants: Array.isArray(record.tables.productVariants) ? record.tables.productVariants : [] }
+  if (record.schemaVersion === SCHEMA_VERSION && !Array.isArray(record.tables.productVariants)) {
+    return { valid: false, message: 'النسخة الحديثة لا تحتوي على جدول متغيرات المنتجات' }
+  }
   for (const name of tableNames) {
-    const rows = record.tables[name]
+    const rows = normalizedTables[name]
     if (!Array.isArray(rows)) return { valid: false, message: `جدول مفقود في النسخة: ${name}` }
     const ids = new Set<string>()
     for (const row of rows) {
@@ -83,7 +88,7 @@ export function validateBackup(value: unknown): { valid: boolean; message: strin
     return { valid: false, message: 'النسخة لا تحتوي على أي محل؛ رُفض الاستيراد لحماية البيانات الحالية' }
   }
   // Validate foreign keys and store ownership before the import transaction can clear live data.
-  const rows = record.tables as unknown as Record<string, Array<Record<string, unknown>>>
+  const rows = normalizedTables as unknown as Record<string, Array<Record<string, unknown>>>
   const storeIds = new Set(rows.stores.map((store) => store.id))
   if (rows.stores.some((store) => store.storeId !== store.id)) {
     return { valid: false, message: 'معرّف أحد المحلات غير متطابق؛ تعذر التحقق من ملكية البيانات' }
@@ -101,6 +106,11 @@ export function validateBackup(value: unknown): { valid: boolean; message: strin
   }
   const invalidReference = (message: string) => ({ valid: false, message })
 
+  for (const variant of rows.productVariants) {
+    if (!sameStoreReference('products', variant.productId, variant.storeId)) {
+      return invalidReference('يحتوي متغير المنتج على مرجع لصنف غير موجود أو تابع لمحل آخر')
+    }
+  }
   for (const sale of rows.sales) {
     if (sale.customerId !== undefined && !sameStoreReference('customers', sale.customerId, sale.storeId)) {
       return invalidReference('تحتوي النسخة على فاتورة بيع مرتبطة بعميل غير موجود أو تابع لمحل آخر')
@@ -274,7 +284,7 @@ export function validateBackup(value: unknown): { valid: boolean; message: strin
     }
   }
 
-  return { valid: true, message: 'النسخة صالحة للاستيراد', payload: record as BackupPayload }
+  return { valid: true, message: 'النسخة صالحة للاستيراد', payload: { ...(record as BackupPayload), schemaVersion: SCHEMA_VERSION, tables: normalizedTables } }
 }
 
 export async function importBackup(payload: BackupPayload): Promise<number> {
@@ -284,6 +294,7 @@ export async function importBackup(payload: BackupPayload): Promise<number> {
   await db.transaction('rw', [
     db.stores,
     db.products,
+    db.productVariants,
     db.customers,
     db.suppliers,
     db.sales,
