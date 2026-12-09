@@ -119,3 +119,7 @@ Added migration `202612090019_inventory_adjustment_variant_product_integrity.sql
 - The purchase-cancellation trigger now checks exact consumed purchase-line references. Legacy adjustment rows with no allocation remain conservatively blocking when their product/variant/date overlaps the purchase. Positive stock counts do not consume lots.
 - Incremental change-feed hydration maps the allocation purchase and purchase-line references back to local IDs. Initial snapshot hydration uses the remote UUIDs as local IDs and creates identity mappings for those rows.
 - This migration is committed to the development branch only. It has **not** been applied to the hosted database. The SQL and end-to-end behavior still need one isolated-database application/replay before production deployment; no claim is made that the hosted app currently supports this feature.
+
+
+- Snapshot hydration now checks damage/count lot allocations against the restored purchase and purchase-line identities, product, variant, store, and movement quantity. Incremental hydration resolves the same references through the local mapping table.
+- Cloud RPC retries are idempotent for lot metadata: an already-mapped adjustment excludes its own prior allocation from remaining-lot calculations and rejects a replay if the allocation payload differs. GIN indexes support purchase-line containment lookups across sale, sale-return, damage and stock-count allocation JSON.
