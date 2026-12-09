@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Bell, Check, Copy, MessageCircle, Save, Send, Smartphone } from 'lucide-react'
+import { Bell, Copy, MessageCircle, Save, Smartphone } from 'lucide-react'
 import { normalizeYemenPhone } from '../../domain/phone'
 import {
   MESSAGE_TEMPLATE_DEFAULTS,
@@ -9,6 +9,7 @@ import {
   renderMessageTemplate,
   saveMessageTemplate,
   tokenLabel,
+  validateMessageTemplate,
   type MessageTemplate,
   type MessageTemplateCategory,
   type MessageTemplateWorkspace,
@@ -28,12 +29,20 @@ const categoryLabels: Record<MessageTemplateCategory, string> = {
 const inputClass = 'min-h-12 w-full rounded-xl border border-slate-200 bg-white px-3 text-base font-semibold text-slate-800 outline-none focus:border-[#e8590c] focus:ring-2 focus:ring-orange-100'
 const buttonClass = 'inline-flex min-h-12 items-center justify-center gap-2 rounded-xl px-4 text-sm font-extrabold transition disabled:cursor-not-allowed disabled:opacity-45'
 
-function createEmptyWorkspace(): MessageTemplateWorkspace {
-  return { version: 1, templates: [] }
+function loadWorkspace(storeId: string): { workspace: MessageTemplateWorkspace; error: string } {
+  try {
+    return { workspace: readMessageTemplateWorkspace(storeId), error: '' }
+  } catch (caught) {
+    return {
+      workspace: { version: 1, templates: [] },
+      error: caught instanceof Error ? caught.message : 'تعذر قراءة القوالب المحفوظة.',
+    }
+  }
 }
 
 export function MessagesScreen({ store }: Props) {
-  const [workspace, setWorkspace] = useState<MessageTemplateWorkspace>(() => readMessageTemplateWorkspace(store.id))
+  const [initialLoad] = useState(() => loadWorkspace(store.id))
+  const [workspace, setWorkspace] = useState<MessageTemplateWorkspace>(initialLoad.workspace)
   const [selectedId, setSelectedId] = useState(MESSAGE_TEMPLATE_DEFAULTS[0].id)
   const [title, setTitle] = useState(MESSAGE_TEMPLATE_DEFAULTS[0].title)
   const [category, setCategory] = useState<MessageTemplateCategory>(MESSAGE_TEMPLATE_DEFAULTS[0].category)
@@ -41,10 +50,9 @@ export function MessagesScreen({ store }: Props) {
   const [values, setValues] = useState<MessageValues>({ storeName: store.name, date: new Date().toLocaleDateString('ar-YE') })
   const [phone, setPhone] = useState('')
   const [notice, setNotice] = useState('')
-  const [error, setError] = useState('')
+  const [error, setError] = useState(initialLoad.error)
 
   const templates = useMemo(() => [...MESSAGE_TEMPLATE_DEFAULTS, ...workspace.templates], [workspace.templates])
-  const selectedTemplate = templates.find((template) => template.id === selectedId)
   const tokens = useMemo(() => getMessageTemplateTokens(body), [body])
   const missing = useMemo(() => getMissingMessageValues(body, values), [body, values])
   const preview = useMemo(() => renderMessageTemplate(body, {
@@ -53,7 +61,8 @@ export function MessagesScreen({ store }: Props) {
     date: values.date || new Date().toLocaleDateString('ar-YE'),
   }), [body, values, store.name])
   const normalizedPhone = normalizeYemenPhone(phone)
-  const canPrepare = body.trim().length > 0 && missing.length === 0
+  const templateIssue = validateMessageTemplate({ title: title.trim() || 'قالب مؤقت', category, body })
+  const canPrepare = body.trim().length > 0 && missing.length === 0 && !templateIssue
 
   function chooseTemplate(template: MessageTemplate) {
     setSelectedId(template.id)
@@ -120,8 +129,11 @@ export function MessagesScreen({ store }: Props) {
       setError('أكمل متغيرات الرسالة وأدخل رقم هاتف صالحاً قبل فتح واتساب.')
       return
     }
-    const opened = window.open(`https://wa.me/${normalizedPhone}?text=${encodeURIComponent(preview)}`, '_blank', 'noopener,noreferrer')
-    if (opened) setNotice('فتحنا مسودة الرسالة في واتساب. راجعها واضغط إرسال بنفسك.')
+    const opened = window.open(`https://wa.me/${normalizedPhone}?text=${encodeURIComponent(preview)}`, '_blank')
+    if (opened) {
+      opened.opener = null
+      setNotice('فتحنا مسودة الرسالة في واتساب. راجعها واضغط إرسال بنفسك.')
+    }
     else setError('منع المتصفح فتح واتساب. انسخ الرسالة وافتح المحادثة يدوياً.')
   }
 
@@ -164,6 +176,7 @@ export function MessagesScreen({ store }: Props) {
       </div>
 
       {notice && <div role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-bold text-emerald-800">{notice}</div>}
+      {templateIssue && <div role="alert" className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-bold text-amber-900">{templateIssue}</div>}
       {error && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-bold text-red-800">{error}</div>}
 
       <section className="grid gap-4 xl:grid-cols-[minmax(0,.9fr)_minmax(0,1.1fr)]">
