@@ -41,7 +41,11 @@ export function FirstRunWizard({ onComplete }: Props) {
   }, [])
 
   useEffect(() => {
-    persistDraft()
+    try {
+      saveFirstRunDraft({ storeName, activity, openingCash }, window.localStorage)
+    } catch {
+      // The setup remains usable online even if this browser blocks local storage.
+    }
   }, [storeName, activity, openingCash])
 
   async function save() {
