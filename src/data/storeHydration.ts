@@ -229,22 +229,29 @@ export async function hydrateEmptyStoreFromSnapshot(
     lines: mapReturnLines(get('purchaseReturnLine').filter((line) => line.purchaseReturnId === row.id), 'purchase'),
   }) as unknown as PurchaseReturn)
   const dayCloses = get('dayClose').map((row) => base(row, snapshot.storeId) as unknown as DayClose)
-  const remoteProductIdByLocal = new Map(
-    get('syncEntityMapping')
-      .filter((row) => row.entityType === 'product')
-      .map((row) => [String(row.localEntityId), String(row.remoteEntityId)]),
-  )
+  const remoteToLocalByType = new Map<string, Map<string, string>>()
+  for (const mapping of get('syncEntityMapping')) {
+    const type = String(mapping.entityType)
+    if (!remoteToLocalByType.has(type)) remoteToLocalByType.set(type, new Map())
+    remoteToLocalByType.get(type)!.set(String(mapping.remoteEntityId), String(mapping.localEntityId))
+  }
+  const localRef = (type: string, remoteId: unknown) =>
+    typeof remoteId === 'string' ? remoteToLocalByType.get(type)?.get(remoteId) ?? remoteId : remoteId
   const suspendedCarts = get('suspendedCart').map((row) => {
     const cart = base(row, snapshot.storeId)
     const lines = Array.isArray(cart.lines) ? cart.lines.map((rawLine) => {
       const line = record(rawLine, 'سطر السلة المعلقة')
-      const localProductId = text(line.productId, 'منتج السلة المعلقة')
       return {
         ...line,
-        productId: remoteProductIdByLocal.get(localProductId) ?? localProductId,
+        productId: localRef('product', line.productId),
+        ...(line.variantId ? { variantId: localRef('productVariant', line.variantId) } : {}),
       }
     }) : []
-    return { ...cart, lines } as unknown as SuspendedCart
+    return {
+      ...cart,
+      customerId: localRef('customer', cart.customerId),
+      lines,
+    } as unknown as SuspendedCart
   })
 
   const store: Store = {
