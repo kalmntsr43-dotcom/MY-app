@@ -97,6 +97,7 @@ export interface SaleLine {
   productId: EntityId
   variantId?: EntityId
   variantLabelSnapshot?: string
+  categorySnapshot?: string
   /** Canonical stock quantity: pieces for piece products, grams for weight products. */
   quantity: number
   enteredQuantity: number
@@ -215,7 +216,7 @@ export interface OperationLog extends BaseRecord {
 export interface SaleReturn extends BaseRecord {
   dateKey: string
   saleId: EntityId
-  lines: Array<{ saleLineId?: EntityId; productId: EntityId; variantId?: EntityId; variantLabelSnapshot?: string; quantity: number; amount: number; cost: number }>
+  lines: Array<{ saleLineId?: EntityId; productId: EntityId; variantId?: EntityId; variantLabelSnapshot?: string; categorySnapshot?: string; quantity: number; amount: number; cost: number }>
   totalAmount: number
   refundMode: 'cash' | 'credit'
   idempotencyKey: string
