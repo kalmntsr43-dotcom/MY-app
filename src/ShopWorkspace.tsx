@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { Navigate, NavLink, Route, Routes, useLocation } from 'react-router-dom'
 import {
   BarChart3, Boxes, ChefHat, ChevronLeft, HandCoins, Home,
-  LogOut, Menu, Monitor, Moon, Package, RotateCcw, Settings, ShoppingCart, Smartphone, Store, Sun, Truck, Wallet, X, ShieldCheck, Users,
+  LogOut, Menu, MessageCircle, Monitor, Moon, Package, RotateCcw, Settings, ShoppingCart, Smartphone, Store, Sun, Truck, Wallet, X, ShieldCheck, Users,
 } from 'lucide-react'
 import { db } from './data/db'
 import { getSupabaseClient } from './supabaseClient'
@@ -26,6 +26,7 @@ const SettingsScreen = lazy(() => import('./features/settings/SettingsScreen').t
 const AdminScreen = lazy(() => import('./features/admin/AdminScreen').then((module) => ({ default: module.AdminScreen })))
 const EmployeesScreen = lazy(() => import('./features/employees/EmployeesScreen').then((module) => ({ default: module.EmployeesScreen })))
 const RestaurantScreen = lazy(() => import('./features/restaurant/RestaurantScreen').then((module) => ({ default: module.RestaurantScreen })))
+const MessagesScreen = lazy(() => import('./features/messages/MessagesScreen').then((module) => ({ default: module.MessagesScreen })))
 
 const ACTIVE_STORE_KEY = 'daftar-al-mahall-active-store-v1'
 const LAYOUT_MODE_KEY = 'daftar-al-mahall-layout-mode-v1'
@@ -61,6 +62,7 @@ const navigationGroups = [
     title: 'الحسابات والتقارير',
     items: [
       { to: '/debts', label: 'الديون والعملاء', mobile: 'الديون', icon: HandCoins },
+      { to: '/messages', label: 'الرسائل والإشعارات', mobile: 'الرسائل', icon: MessageCircle },
       { to: '/cash', label: 'الصندوق والمصاريف', mobile: 'الصندوق', icon: Wallet },
       { to: '/reports', label: 'التقارير', mobile: 'التقارير', icon: BarChart3 },
       { to: '/employees', label: 'الموظفون والأجور', mobile: 'الموظفون', icon: Users },
@@ -441,6 +443,7 @@ export default function ShopWorkspace() {
               <Route path="/" element={<HomeDashboard store={store} />} />
               <Route path="/pos" element={<QuickSaleScreen store={store} />} />
               <Route path="/restaurant" element={<RestaurantScreen key={store.id} store={store} />} />
+              <Route path="/messages" element={<MessagesScreen key={store.id} store={store} />} />
               <Route path="/products" element={<ProductsScreen store={store} />} />
               <Route path="/purchases" element={<PurchasesScreen store={store} />} />
               <Route path="/inventory" element={<InventoryScreen store={store} />} />
