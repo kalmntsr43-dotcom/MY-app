@@ -166,7 +166,7 @@ export default function ShopWorkspace() {
         const snapshot = await downloadStoreSnapshot(
           client,
           storeId,
-          `device-restore-${userResult.user.id}-${storeId}-v1`,
+          `device-restore-${userResult.session.user.id}-${storeId}-v1`,
         )
         await hydrateEmptyStoreFromSnapshot(snapshot)
       }
