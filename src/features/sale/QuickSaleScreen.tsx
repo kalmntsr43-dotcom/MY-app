@@ -638,7 +638,7 @@ export function QuickSaleScreen({ store }: Props) {
           <span>الإجمالي الحالي</span>
           <strong>{formatMoney(total)}</strong>
         </div>
-        <button type="button" onClick={() => cartPanelRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>
+        <button type="button" onClick={() => cartPanelRef.current?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' })}>
           مراجعة السلة <span>{lines.length}</span>
         </button>
       </div>
