@@ -161,7 +161,7 @@ export function SettingsScreen({ store, onStoreChange }: Props) {
 
       <SettingsOverview storeName={store.name} role={store.role} />
 
-      {(error || success) && <div className="mt-4 space-y-2" aria-live="polite" aria-atomic="true">
+      {(error || success) && <div className="settings-feedback mt-4 space-y-2" aria-live="polite" aria-atomic="true">
         {error && <p className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold leading-6 text-red-800" role="alert">{error}</p>}
         {success && <p className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-semibold leading-6 text-emerald-800" role="status">{success}</p>}
       </div>}
