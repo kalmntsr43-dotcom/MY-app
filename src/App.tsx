@@ -52,6 +52,7 @@ function CreateAccountPasswordScreen() {
       if (updateError) throw updateError;
     } catch (caught) {
       setError(getErrorMessage(caught));
+    } finally {
       setBusy(false);
     }
   }
