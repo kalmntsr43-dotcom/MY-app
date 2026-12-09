@@ -150,3 +150,7 @@ Added migration `202612090019_inventory_adjustment_variant_product_integrity.sql
 - Change-feed application and first-device snapshot hydration now translate suspended-cart product, variant, and customer references back to the device's local IDs. This is necessary for restored carts containing variants or customers.
 - These changes are committed on `development/audit-remediation-2026-12-09`. The new day-close SQL migration must be applied to the target Supabase project before cloud day-close writes can succeed. No hosted database migration was applied and no production records were changed.
 - No build or automated test run is claimed for this follow-up. Validate the migration and sync behavior in an isolated Supabase project before production rollout.
+
+
+- Production database deployment: Supabase migration `20261209084547_day_close_sync` was applied successfully on 2026-12-09. Post-deployment verification confirmed the RPC exists, authenticated execution is granted, tenant-scoped INSERT RLS policy exists, and the function is SECURITY INVOKER. The existing sync-change triggers are present on both `day_closes` and `suspended_carts`.
+- Supabase security/performance advisors still report pre-existing warnings (including anonymous-policy lint findings, leaked-password protection disabled, RLS init-plan performance findings, and authenticated access to other SECURITY DEFINER RPCs). These were not modified as part of this migration.
