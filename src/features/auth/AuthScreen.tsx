@@ -20,7 +20,7 @@ function friendlyAuthError(message: string): string {
 }
 
 function normalizePhone(value: string): string {
-  return value.replace(/[\\s()-]/g, '')
+  return value.replace(/[\s()-]/g, '')
 }
 
 const benefits = [
