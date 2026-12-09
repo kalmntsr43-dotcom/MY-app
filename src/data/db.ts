@@ -42,6 +42,8 @@ export type SyncEventType =
   | 'product.updated'
   | 'product.archived'
   | 'productVariant.created'
+  | 'productVariant.updated'
+  | 'productVariant.archived'
   | 'customer.created'
   | 'supplier.created'
   | 'debt.opening_created'
