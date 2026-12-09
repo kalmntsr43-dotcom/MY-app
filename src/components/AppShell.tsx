@@ -37,8 +37,8 @@ export function AppShell({
   )
 
   return (
-    <div className="min-h-screen bg-[#f3f6f9] pb-24 text-[#0f2238] md:flex md:pb-0 dark:bg-[#081a2b] dark:text-slate-100">
-      <aside className="hidden w-[256px] shrink-0 border-l border-slate-200 bg-white px-4 py-5 md:flex md:flex-col dark:border-white/[0.08] dark:bg-[#0b2034]">
+    <div className="workspace-shell min-h-screen bg-[#f3f6f9] pb-24 text-[#0f2238] md:flex md:pb-0 dark:bg-[#081a2b] dark:text-slate-100">
+      <aside className="workspace-sidebar hidden w-[256px] shrink-0 border-l border-slate-200 bg-white px-4 py-5 md:flex md:flex-col dark:border-white/[0.08] dark:bg-[#0b2034]">
         <div className="mb-6 px-2">
           <div className="flex items-center gap-3">
             <div className="grid size-11 place-items-center rounded-2xl bg-[#0f2a47] text-lg font-black text-orange-300 shadow-sm">
@@ -63,7 +63,7 @@ export function AppShell({
               to={section.to}
               end={section.to === '/'}
               className={({ isActive }) =>
-                `group flex min-h-12 items-center gap-3 rounded-2xl px-3 text-sm font-bold transition ${
+                `workspace-nav-link group flex min-h-12 items-center gap-3 rounded-2xl px-3 text-sm font-bold transition ${
                   isActive
                     ? 'bg-[#0f2a47] text-white shadow-[0_8px_18px_rgba(15,42,71,0.16)]'
                     : 'text-slate-600 hover:bg-orange-50 hover:text-[#0f2a47] dark:text-slate-300 dark:hover:bg-white/[0.06] dark:hover:text-orange-100'
@@ -87,7 +87,7 @@ export function AppShell({
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-40 border-b border-slate-200 bg-white/90 backdrop-blur-xl dark:border-white/[0.07] dark:bg-[#0b2034]/90">
+        <header className="workspace-header sticky top-0 z-40 border-b border-slate-200 bg-white/90 backdrop-blur-xl dark:border-white/[0.07] dark:bg-[#0b2034]/90">
           <div className="mx-auto flex h-16 max-w-[1180px] items-center justify-between px-4 md:h-[72px] md:px-8">
             <div className="min-w-0 md:hidden">
               <p className="truncate text-sm font-black text-[#0f2a47] dark:text-orange-100">
@@ -121,7 +121,7 @@ export function AppShell({
       </div>
 
       <nav
-        className="fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-50 grid h-[72px] grid-cols-5 rounded-[24px] border border-slate-200 bg-white/95 p-1.5 shadow-[0_16px_40px_rgba(15,42,71,0.18)] backdrop-blur-xl md:hidden dark:border-white/10 dark:bg-[#102a40]/95"
+        className="mobile-bottom-nav fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-50 grid h-[72px] grid-cols-5 rounded-[24px] border border-slate-200 bg-white/95 p-1.5 shadow-[0_16px_40px_rgba(15,42,71,0.18)] backdrop-blur-xl md:hidden dark:border-white/10 dark:bg-[#102a40]/95"
         aria-label="التنقل السريع"
       >
         {primarySections.map((section) => (
@@ -130,7 +130,7 @@ export function AppShell({
             to={section.to}
             end={section.to === '/'}
             className={({ isActive }) =>
-              `flex min-w-0 flex-col items-center justify-center gap-1 rounded-[18px] text-[10px] font-black transition ${
+              `mobile-nav-link flex min-w-0 flex-col items-center justify-center gap-1 rounded-[18px] text-[10px] font-black transition ${
                 isActive
                   ? 'bg-[#0f2a47] text-white'
                   : 'text-slate-500 hover:bg-orange-50 hover:text-[#0f2a47] dark:text-slate-300 dark:hover:bg-white/[0.06]'
