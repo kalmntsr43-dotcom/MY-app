@@ -72,8 +72,10 @@ begin
     if not found then raise exception 'inventory_lot_reference_mismatch'; end if;
 
     select coalesce(sum((a->>'quantity')::bigint),0) into v_sold
-    from public.sale_lines sl cross join lateral jsonb_array_elements(coalesce(sl.lot_allocations,'[]'::jsonb)) a
-    where (a->>'purchase_line_id')::uuid=v_purchase_line_id;
+    from public.sale_lines sl
+    join public.sales s on s.id=sl.sale_id and s.store_id=sl.store_id
+    cross join lateral jsonb_array_elements(coalesce(sl.lot_allocations,'[]'::jsonb)) a
+    where s.status='confirmed' and (a->>'purchase_line_id')::uuid=v_purchase_line_id;
 
     select coalesce(sum((a->>'quantity')::bigint),0) into v_customer_returns
     from public.sale_return_lines srl cross join lateral jsonb_array_elements(coalesce(srl.lot_allocations,'[]'::jsonb)) a
@@ -215,5 +217,53 @@ grant execute on function public.apply_inventory_damage_sync_event(uuid,uuid,uui
 grant execute on function public.apply_inventory_damage_variant_sync_event(uuid,uuid,uuid,uuid,uuid,date,bigint,bigint,text,text,jsonb) to authenticated;
 grant execute on function public.apply_stock_count_sync_event(uuid,uuid,uuid,uuid,date,bigint,bigint,bigint,bigint,text,text,jsonb) to authenticated;
 grant execute on function public.apply_stock_count_variant_sync_event(uuid,uuid,uuid,uuid,uuid,date,bigint,bigint,bigint,bigint,text,text,jsonb) to authenticated;
+
+
+create or replace function public.prevent_cancel_purchase_after_inventory_adjustment()
+returns trigger
+language plpgsql
+security definer
+set search_path = pg_catalog, public
+as $function$
+begin
+  if old.status = 'confirmed' and new.status = 'cancelled' then
+    if exists (
+      select 1 from public.purchase_lines pl
+      where pl.store_id=old.store_id and pl.purchase_id=old.id
+        and (
+          exists (
+            select 1 from public.damages d
+            where d.store_id=pl.store_id and d.product_id=pl.product_id
+              and d.variant_id is not distinct from pl.variant_id
+              and d.date_key >= old.date_key
+              and (
+                coalesce(jsonb_array_length(d.lot_allocations),0)=0
+                or exists (
+                  select 1 from jsonb_array_elements(d.lot_allocations) a
+                  where a->>'purchase_line_id'=pl.id::text
+                )
+              )
+          )
+          or exists (
+            select 1 from public.stock_counts sc
+            where sc.store_id=pl.store_id and sc.product_id=pl.product_id
+              and sc.variant_id is not distinct from pl.variant_id
+              and sc.date_key >= old.date_key and sc.difference < 0
+              and (
+                coalesce(jsonb_array_length(sc.lot_allocations),0)=0
+                or exists (
+                  select 1 from jsonb_array_elements(sc.lot_allocations) a
+                  where a->>'purchase_line_id'=pl.id::text
+                )
+              )
+          )
+        )
+    ) then
+      raise exception 'purchase_has_consumed_inventory_lot';
+    end if;
+  end if;
+  return new;
+end;
+$function$;
 
 commit;
