@@ -42,6 +42,7 @@ function lineProductDependencies(target: SyncDependency[], lines: unknown) {
     if (!item) throw new Error('أحد أسطر حدث المزامنة غير صالح.')
     addUnique(target, 'product', item.productId, 'المنتج')
     if (item.variantId) addUnique(target, 'productVariant', item.variantId, 'متغير المنتج')
+    lotAllocationDependencies(target, item.lotAllocations)
   }
 }
 
