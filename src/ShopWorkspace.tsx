@@ -327,7 +327,7 @@ export default function ShopWorkspace() {
               </span>
               <span aria-label={isOnline ? 'الجهاز متصل بالإنترنت؛ هذا لا يؤكد اكتمال المزامنة' : 'الجهاز غير متصل بالإنترنت'} title="حالة الإنترنت فقط؛ لا تعني اكتمال المزامنة" className={`inline-flex shrink-0 items-center gap-1 rounded-full px-1.5 py-1 text-[10px] font-bold sm:hidden ${isOnline ? 'bg-emerald-50 text-emerald-800' : 'bg-amber-50 text-amber-900'}`}>
                 <span className={`h-1.5 w-1.5 rounded-full ${isOnline ? 'bg-emerald-500' : 'bg-amber-500'}`} />
-                {isOnline ? 'متصل' : 'دون اتصال'}
+                <span className="max-[360px]:sr-only">{isOnline ? 'متصل' : 'دون اتصال'}</span>
               </span>
             </div>
           </div>
