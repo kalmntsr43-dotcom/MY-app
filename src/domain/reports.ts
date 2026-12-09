@@ -109,6 +109,84 @@ export async function buildStoreReport(storeId: EntityId, period: ReportPeriod, 
   const profit = subtractSafeIntegers(profitAfterExpenses, damageCost, 'الربح يتجاوز الحد الحسابي الآمن')
 
   const products = await db.products.where('storeId').equals(storeId).toArray()
+
+  const productById = new Map(products.map((product) => [product.id, product]))
+  type ProfitBucket = {
+    key: string; name: string; category: string; quantitySold: number; quantityReturned: number
+    sales: number; returnedSales: number; cost: number; returnedCost: number; unknownCostLines: number
+  }
+  const makeBucket = (key: string, name: string, category: string): ProfitBucket => ({
+    key, name, category, quantitySold: 0, quantityReturned: 0,
+    sales: 0, returnedSales: 0, cost: 0, returnedCost: 0, unknownCostLines: 0,
+  })
+  const categoryBuckets = new Map<string, ProfitBucket>()
+  const variantBuckets = new Map<string, ProfitBucket>()
+  const addMetric = (bucket: ProfitBucket, field: 'quantitySold' | 'quantityReturned' | 'sales' | 'returnedSales' | 'cost' | 'returnedCost' | 'unknownCostLines', value: number, label: string) => {
+    if (!Number.isSafeInteger(value) || value < 0) throw new Error(`قيمة ${label} غير صالحة في تحليل ربح الأصناف`)
+    bucket[field] = sumSafeIntegers([bucket[field], value], `إجمالي ${label} يتجاوز الحد الحسابي الآمن`)
+  }
+  const categoryName = (productId: string) => productById.get(productId)?.category?.trim() || 'غير مصنف'
+  for (const sale of sales) {
+    for (const line of sale.lines) {
+      const product = productById.get(line.productId)
+      const category = categoryName(line.productId)
+      const variantName = line.variantLabelSnapshot?.trim() || (line.variantId ? 'خيار بدون وصف محفوظ' : 'منتج بدون خيارات')
+      const categoryBucket = categoryBuckets.get(category) ?? makeBucket(category, category, category)
+      categoryBuckets.set(category, categoryBucket)
+      addMetric(categoryBucket, 'quantitySold', line.quantity, 'كمية المبيعات')
+      addMetric(categoryBucket, 'sales', line.lineTotal, 'قيمة المبيعات')
+      addMetric(categoryBucket, 'cost', line.cost, 'تكلفة المبيعات')
+      if (!line.costKnown) addMetric(categoryBucket, 'unknownCostLines', 1, 'الأسطر ذات التكلفة المجهولة')
+      const variantKey = line.variantId ? `variant:${line.variantId}` : `product:${line.productId}:base`
+      const variantBucket = variantBuckets.get(variantKey) ?? makeBucket(
+        variantKey,
+        `${product?.name ?? 'صنف محذوف'} — ${variantName}`,
+        category,
+      )
+      variantBuckets.set(variantKey, variantBucket)
+      addMetric(variantBucket, 'quantitySold', line.quantity, 'كمية الخيار المباعة')
+      addMetric(variantBucket, 'sales', line.lineTotal, 'مبيعات الخيار')
+      addMetric(variantBucket, 'cost', line.cost, 'تكلفة الخيار')
+      if (!line.costKnown) addMetric(variantBucket, 'unknownCostLines', 1, 'أسطر الخيار مجهولة التكلفة')
+    }
+  }
+  for (const returned of returns) {
+    for (const line of returned.lines) {
+      const product = productById.get(line.productId)
+      const category = categoryName(line.productId)
+      const categoryBucket = categoryBuckets.get(category) ?? makeBucket(category, category, category)
+      categoryBuckets.set(category, categoryBucket)
+      addMetric(categoryBucket, 'quantityReturned', line.quantity, 'كمية المرتجعات')
+      addMetric(categoryBucket, 'returnedSales', line.amount, 'قيمة المرتجعات')
+      addMetric(categoryBucket, 'returnedCost', line.cost, 'تكلفة المرتجعات')
+      const variantName = line.variantLabelSnapshot?.trim() || (line.variantId ? 'خيار بدون وصف محفوظ' : 'منتج بدون خيارات')
+      const variantKey = line.variantId ? `variant:${line.variantId}` : `product:${line.productId}:base`
+      const variantBucket = variantBuckets.get(variantKey) ?? makeBucket(
+        variantKey,
+        `${product?.name ?? 'صنف محذوف'} — ${variantName}`,
+        category,
+      )
+      variantBuckets.set(variantKey, variantBucket)
+      addMetric(variantBucket, 'quantityReturned', line.quantity, 'كمية الخيار المرتجعة')
+      addMetric(variantBucket, 'returnedSales', line.amount, 'مرتجعات الخيار')
+      addMetric(variantBucket, 'returnedCost', line.cost, 'تكلفة مرتجعات الخيار')
+    }
+  }
+  const presentProfit = (bucket: ProfitBucket) => ({
+    ...bucket,
+    netQuantity: subtractSafeIntegers(bucket.quantitySold, bucket.quantityReturned, 'صافي كمية الصنف غير صالح'),
+    netSales: subtractSafeIntegers(bucket.sales, bucket.returnedSales, 'صافي مبيعات الصنف غير صالح'),
+    netCost: subtractSafeIntegers(bucket.cost, bucket.returnedCost, 'صافي تكلفة الصنف غير صالحة'),
+    grossProfit: subtractSafeIntegers(
+      subtractSafeIntegers(bucket.sales, bucket.returnedSales, 'صافي مبيعات الصنف غير صالح'),
+      subtractSafeIntegers(bucket.cost, bucket.returnedCost, 'صافي تكلفة الصنف غير صالحة'),
+      'ربح الصنف غير صالح',
+    ),
+  })
+  const categoryProfitability = Array.from(categoryBuckets.values()).map(presentProfit)
+    .sort((a, b) => b.netSales - a.netSales)
+  const variantProfitability = Array.from(variantBuckets.values()).map(presentProfit)
+    .sort((a, b) => b.netSales - a.netSales)
   const productQuantities = Array.from(quantityByProduct.entries())
     .map(([productId, quantity]) => ({
       productId,
@@ -138,5 +216,7 @@ export async function buildStoreReport(storeId: EntityId, period: ReportPeriod, 
     customerDebt: currentCustomerDebt,
     supplierDebt: currentSupplierDebt,
     productQuantities,
+    categoryProfitability,
+    variantProfitability,
   }
 }
