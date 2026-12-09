@@ -94,3 +94,8 @@ Damage and stock-count records still do not identify the exact purchase line(s) 
 ### Purchase-cancellation transaction boundary — 2026-12-09
 
 The local purchase-cancellation transaction now explicitly includes the `damages` and `stockCounts` tables that its lot-safety guard reads. This keeps those reads inside the Dexie transaction boundary instead of relying on tables that were not declared in the transaction scope. The database guard migration also adds composite indexes for its store/product/variant/date existence checks. Neither change has been exercised against a hosted database; the migration remains unapplied.
+
+
+### Inventory adjustment variant ownership constraint — 2026-12-09
+
+Added migration `202612090019_inventory_adjustment_variant_product_integrity.sql`. It creates a unique key on `product_variants(store_id, product_id, id)` and adds `NOT VALID` composite foreign keys from `damages` and `stock_counts` to that exact tuple. New/updated adjustment rows therefore cannot point at a variant belonging to a different product or store, while pre-existing rows are not scanned or rejected during migration application. Existing rows still require a separate audit before validating these constraints. Migration is committed to the development branch only and has not been applied to any database.
