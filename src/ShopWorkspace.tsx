@@ -456,7 +456,7 @@ export default function ShopWorkspace() {
                 <h2 id="mobile-more-title" className="font-black text-slate-900">كل أقسام المحل</h2>
                 <p className="mt-1 text-xs text-slate-500">اختر القسم الذي تريد العمل فيه</p>
               </div>
-              <button ref={moreCloseRef} type="button" onClick={() => setMoreOpen(false)} aria-label="إغلاق قائمة الأقسام" className="flex h-10 w-10 items-center justify-center rounded-xl bg-slate-100 text-slate-600"><X size={18} /></button>
+              <button ref={moreCloseRef} type="button" onClick={() => setMoreOpen(false)} aria-label="إغلاق قائمة الأقسام" className="flex h-11 w-11 items-center justify-center rounded-xl bg-slate-100 text-slate-600"><X size={18} /></button>
             </div>
             <div className="grid grid-cols-2 gap-2">
               {visibleNavigation.filter((item) => !mobilePrimary.includes(item.to)).map((item) => {
