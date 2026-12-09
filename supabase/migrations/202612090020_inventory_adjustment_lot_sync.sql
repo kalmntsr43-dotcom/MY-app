@@ -18,6 +18,15 @@ begin
 end;
 $$;
 
+create index if not exists sale_lines_lot_allocations_gin_idx
+  on public.sale_lines using gin (lot_allocations jsonb_path_ops);
+create index if not exists sale_return_lines_lot_allocations_gin_idx
+  on public.sale_return_lines using gin (lot_allocations jsonb_path_ops);
+create index if not exists damages_lot_allocations_gin_idx
+  on public.damages using gin (lot_allocations jsonb_path_ops);
+create index if not exists stock_counts_lot_allocations_gin_idx
+  on public.stock_counts using gin (lot_allocations jsonb_path_ops);
+
 create or replace function public.assert_inventory_lot_allocations(
   p_store_id uuid,
   p_product_id uuid,
@@ -77,22 +86,29 @@ begin
     from public.sale_lines sl
     join public.sales s on s.id=sl.sale_id and s.store_id=sl.store_id
     cross join lateral jsonb_array_elements(coalesce(sl.lot_allocations,'[]'::jsonb)) a
-    where s.status='confirmed' and (a->>'purchase_line_id')::uuid=v_purchase_line_id;
+    where s.status='confirmed'
+      and sl.lot_allocations @> jsonb_build_array(jsonb_build_object('purchase_line_id',v_purchase_line_id::text))
+      and (a->>'purchase_line_id')::uuid=v_purchase_line_id;
 
     select coalesce(sum((a->>'quantity')::bigint),0) into v_customer_returns
     from public.sale_return_lines srl cross join lateral jsonb_array_elements(coalesce(srl.lot_allocations,'[]'::jsonb)) a
-    where (a->>'purchase_line_id')::uuid=v_purchase_line_id;
+    where srl.lot_allocations @> jsonb_build_array(jsonb_build_object('purchase_line_id',v_purchase_line_id::text))
+      and (a->>'purchase_line_id')::uuid=v_purchase_line_id;
 
     select coalesce(sum(prl.quantity),0) into v_supplier_returns
     from public.purchase_return_lines prl where prl.purchase_line_id=v_purchase_line_id;
 
     select coalesce(sum((a->>'quantity')::bigint),0) into v_damage_used
     from public.damages d cross join lateral jsonb_array_elements(coalesce(d.lot_allocations,'[]'::jsonb)) a
-    where d.id is distinct from p_exclude_damage_id and (a->>'purchase_line_id')::uuid=v_purchase_line_id;
+    where d.id is distinct from p_exclude_damage_id
+      and d.lot_allocations @> jsonb_build_array(jsonb_build_object('purchase_line_id',v_purchase_line_id::text))
+      and (a->>'purchase_line_id')::uuid=v_purchase_line_id;
 
     select coalesce(sum((a->>'quantity')::bigint),0) into v_count_used
     from public.stock_counts sc cross join lateral jsonb_array_elements(coalesce(sc.lot_allocations,'[]'::jsonb)) a
-    where sc.difference < 0 and sc.id is distinct from p_exclude_count_id and (a->>'purchase_line_id')::uuid=v_purchase_line_id;
+    where sc.difference < 0 and sc.id is distinct from p_exclude_count_id
+      and sc.lot_allocations @> jsonb_build_array(jsonb_build_object('purchase_line_id',v_purchase_line_id::text))
+      and (a->>'purchase_line_id')::uuid=v_purchase_line_id;
 
     if v_line_quantity - v_sold + v_customer_returns - v_supplier_returns - v_damage_used - v_count_used < v_quantity then
       raise exception 'inventory_lot_quantity_exceeded';
