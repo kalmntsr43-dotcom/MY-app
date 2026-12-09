@@ -4,6 +4,7 @@ import {
   createRestaurantOrder,
   emptyRestaurantWorkspace,
   parseRestaurantPrice,
+  parseRestaurantQuantity,
   updateRestaurantOrderStatus,
   validateRestaurantMenuItem,
   type RestaurantMenuItem,
@@ -55,6 +56,13 @@ describe('phase 7 restaurant menu and order rules', () => {
     expect(() => parseRestaurantPrice('-10')).toThrow()
   })
 
+  it('accepts Arabic and English quantities within the supported range', () => {
+    expect(parseRestaurantQuantity('٢')).toBe(2)
+    expect(parseRestaurantQuantity('999')).toBe(999)
+    expect(() => parseRestaurantQuantity('٠')).toThrow()
+    expect(() => parseRestaurantQuantity('١٠٠٠')).toThrow()
+  })
+
   it('calculates portion plus selected add-ons multiplied by quantity', () => {
     expect(calculateRestaurantLineTotal(5000, 2, [{ priceYer: 1000 }])).toBe(12000)
     expect(calculateRestaurantLineTotal(2700, 1, [])).toBe(2700)
@@ -82,6 +90,23 @@ describe('phase 7 restaurant menu and order rules', () => {
     expect(() => createRestaurantOrder(emptyRestaurantWorkspace(), {
       lines: [{ ...sampleLine, lineTotalYer: 1 }],
     })).toThrow(/لا يطابق/)
+  })
+
+  it('keeps historical labels and prices as snapshots after menu edits', () => {
+    const created = createRestaurantOrder(emptyRestaurantWorkspace(), { lines: [sampleLine] })
+    const changedMenu = {
+      ...menuItem,
+      name: 'لحم مندي جديد',
+      portions: [{ id: 'portion-1', label: 'حصة كبيرة', priceYer: 9000 }],
+      addons: [{ id: 'addon-1', label: 'إضافة جديدة', priceYer: 2000 }],
+    }
+    expect(changedMenu.name).not.toBe(created.orders[0].lines[0].itemNameSnapshot)
+    expect(created.orders[0].lines[0].portionLabelSnapshot).toBe('نفر')
+    expect(created.orders[0].lines[0].unitPriceYer).toBe(5000)
+    expect(created.orders[0].lines[0].addons[0]).toEqual({
+      addonId: 'addon-1', labelSnapshot: 'زيادة لحم', unitPriceYer: 1000,
+    })
+    expect(created.orders[0].totalYer).toBe(12000)
   })
 
   it('rejects duplicate or incomplete order line data', () => {
