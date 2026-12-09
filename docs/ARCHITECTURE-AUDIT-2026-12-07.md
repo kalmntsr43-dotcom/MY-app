@@ -129,3 +129,6 @@ Added migration `202612090019_inventory_adjustment_variant_product_integrity.sql
 
 
 - Sales FEFO allocation now subtracts tracked damage and negative-count consumption, and excludes purchase lots whose history is ambiguous because of legacy unallocated movements. Supplier returns are also blocked locally and by a cloud trigger when the exact lot was consumed by damage or negative stock count; legacy ambiguous adjustments remain conservatively blocking.
+
+
+- Follow-up implementation: initial cloud snapshot hydration now parses the JSONB lot-allocation arrays for damage and stock-count rows into the local domain type. Incremental change-feed application now rejects missing purchase/purchase-line mappings, invalid or repeated lot references, non-positive quantities, totals beyond the damage/count movement, and allocations attached to positive counts. The snapshot path uses remote UUID identity mappings for purchase headers and purchase lines on a newly restored device.
