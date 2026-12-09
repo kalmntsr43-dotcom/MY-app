@@ -6,6 +6,7 @@ const dateKey = () => { const d = new Date(); return [d.getFullYear(), String(d.
 const id = () => crypto.randomUUID()
 const validMoney = (value: number) => Number.isSafeInteger(value) && value > 0
 const validQuantity = (value: number) => Number.isSafeInteger(value) && value > 0
+const validDateKey = (value: string) => /^\d{4}-\d{2}-\d{2}$/.test(value) && Number.isFinite(Date.parse(value + 'T00:00:00Z')) && new Date(value + 'T00:00:00Z').toISOString().slice(0, 10) === value
 
 export interface EmployeeBalance {
   earned: number
@@ -50,6 +51,7 @@ function makeLedger(input: Omit<EmployeeLedgerEntry, 'id' | 'createdAt' | 'updat
 
 export async function createEmployee(input: { storeId: string; fullName: string; phone?: string; jobTitle?: string; startedOn?: string; notes?: string }): Promise<Employee> {
   const fullName = input.fullName.trim()
+  if (input.startedOn && !validDateKey(input.startedOn)) throw new Error('تاريخ بدء العمل غير صالح.')
   if (!fullName) throw new Error('اكتب اسم الموظف أولاً.')
   const timestamp = nowIso()
   const employee: Employee = {
@@ -72,7 +74,7 @@ export async function setEmployeeStatus(storeId: string, employeeId: string, sta
 
 export async function createPayTerm(input: Omit<EmployeePayTerm, 'id' | 'createdAt' | 'updatedAt'>): Promise<EmployeePayTerm> {
   if (!validMoney(input.amountYer) || !validQuantity(input.standardUnitsPerPeriod)) throw new Error('قيمة الأجر وعدد الوحدات يجب أن يكونا أعداداً صحيحة موجبة.')
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(input.effectiveFrom) || new Date(input.effectiveFrom + 'T00:00:00Z').toISOString().slice(0,10) !== input.effectiveFrom) throw new Error('حدد تاريخ بدء سريان صحيحاً.')
+  if (!validDateKey(input.effectiveFrom)) throw new Error('حدد تاريخ بدء سريان صحيحاً.')
   if (!['daily','weekly','monthly'].includes(input.frequency) || !['day','shift','hour'].includes(input.workUnit)) throw new Error('نوع الأجر أو وحدة العمل غير صالحة.')
   if (input.frequency === 'daily' && input.standardUnitsPerPeriod !== 1) throw new Error('الأجر اليومي يُحسب على وحدة واحدة لكل يوم مسجل.')
   return db.transaction('rw', db.employees, db.employeePayTerms, db.employeeWorkEntries, async () => {
@@ -103,14 +105,14 @@ export async function createPayTerm(input: Omit<EmployeePayTerm, 'id' | 'created
 export async function closePayTerm(storeId: string, termId: string, effectiveTo: string) {
   const term = await db.employeePayTerms.get(termId)
   if (!term || term.storeId !== storeId || term.effectiveTo) throw new Error('اتفاق الأجر غير موجود أو منتهٍ مسبقاً.')
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(effectiveTo) || new Date(effectiveTo + 'T00:00:00Z').toISOString().slice(0,10) !== effectiveTo || effectiveTo < term.effectiveFrom) throw new Error('تاريخ نهاية الاتفاق غير صالح أو يسبق تاريخ بدايته.')
+  if (!validDateKey(effectiveTo) || effectiveTo < term.effectiveFrom) throw new Error('تاريخ نهاية الاتفاق غير صالح أو يسبق تاريخ بدايته.')
   const laterWork = await db.employeeWorkEntries.where('payTermId').equals(termId).filter(entry => entry.workDate > effectiveTo).count()
   if (laterWork > 0) throw new Error('لا يمكن إنهاء الاتفاق قبل تاريخ عمل مسجل عليه؛ عالج سجلات العمل أولاً.')
   await db.employeePayTerms.update(termId, { effectiveTo, updatedAt: nowIso() })
 }
 
 export async function recordWork(input: { storeId: string; employeeId: string; payTermId: string; workDate: string; workUnit: EmployeeWorkUnit; quantity: number; note?: string }): Promise<EmployeeWorkEntry> {
-  if (!validQuantity(input.quantity) || !/^\d{4}-\d{2}-\d{2}$/.test(input.workDate)) throw new Error('أدخل تاريخاً وكمية عمل صحيحة.')
+  if (!validQuantity(input.quantity) || !validDateKey(input.workDate)) throw new Error('أدخل تاريخاً وكمية عمل صحيحة.')
   const [employee, term] = await Promise.all([db.employees.get(input.employeeId), db.employeePayTerms.get(input.payTermId)])
   if (!employee || employee.storeId !== input.storeId || employee.status !== 'active') throw new Error('الموظف غير نشط أو لا يتبع هذا المحل.')
   if (!term || term.storeId !== input.storeId || term.employeeId !== employee.id || term.workUnit !== input.workUnit || input.workDate < term.effectiveFrom || (term.effectiveTo && input.workDate > term.effectiveTo)) throw new Error('اتفاق الأجر لا يطابق الموظف أو وحدة العمل أو تاريخ العمل.')
@@ -142,8 +144,9 @@ export async function approveWork(storeId: string, workEntryId: string): Promise
 }
 
 export async function postEmployeeMovement(input: { storeId: string; employeeId: string; movementType: Exclude<EmployeeMovementType, 'wage_accrual' | 'reversal'>; amountYer: number; dateKey: string; description: string; reason?: string; paymentChannel?: string }): Promise<EmployeeLedgerEntry> {
+  if (!['bonus_accrual','advance_issued','payment','deduction','advance_recovery','advance_repayment'].includes(input.movementType)) throw new Error('نوع حركة الموظف غير صالح.')
   if (!validMoney(input.amountYer)) throw new Error('أدخل مبلغاً صحيحاً موجباً بالريال اليمني.')
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(input.dateKey) || !Number.isFinite(Date.parse(input.dateKey + 'T00:00:00Z')) || new Date(input.dateKey + 'T00:00:00Z').toISOString().slice(0,10) !== input.dateKey) throw new Error('تاريخ الحركة غير صالح.')
+  if (!validDateKey(input.dateKey)) throw new Error('تاريخ الحركة غير صالح.')
   if (!input.description?.trim()) throw new Error('اكتب وصف الحركة.')
   return db.transaction('rw', db.employees, db.employeeLedgerEntries, async () => {
     const employee = await db.employees.get(input.employeeId)
