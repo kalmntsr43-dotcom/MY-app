@@ -118,7 +118,7 @@ Added migration `202612090019_inventory_adjustment_variant_product_integrity.sql
 - The database helper validates each referenced purchase line against store, product, variant and confirmed purchase ownership; rejects duplicate/invalid allocations; locks the referenced purchase line; and checks the requested quantity against the remaining lot balance after confirmed sales, customer returns, supplier returns, earlier damage and negative counts.
 - The purchase-cancellation trigger now checks exact consumed purchase-line references. Legacy adjustment rows with no allocation remain conservatively blocking when their product/variant/date overlaps the purchase. Positive stock counts do not consume lots.
 - Incremental change-feed hydration maps the allocation purchase and purchase-line references back to local IDs. Initial snapshot hydration uses the remote UUIDs as local IDs and creates identity mappings for those rows.
-- This migration is committed to the development branch only. It has **not** been applied to the hosted database. The SQL and end-to-end behavior still need one isolated-database application/replay before production deployment; no claim is made that the hosted app currently supports this feature.
+- The migration was subsequently applied to the hosted Supabase project on 2026-12-09 as `20261209122133_expiry_lot_sync`; see the deployment record below. The authenticated application flow still needs an end-to-end replay test.
 
 
 - Snapshot hydration now checks damage/count lot allocations against the restored purchase and purchase-line identities, product, variant, store, and movement quantity. Incremental hydration resolves the same references through the local mapping table.
@@ -148,9 +148,20 @@ Added migration `202612090019_inventory_adjustment_variant_product_integrity.sql
 - Day closes are now queued in the same Dexie transaction that stores the local close. The outbox worker sends them through `apply_day_close_sync_event`, which requires an authenticated store member, validates the cash arithmetic, and treats retries idempotently. A different close for an already-closed date is rejected rather than overwritten.
 - Suspended-cart create/update and delete operations now enter the durable outbox in the same local transaction as the cart change. The worker waits for product, variant, and customer mappings, then writes/deletes only rows scoped to the authenticated member's store in `suspended_carts` (existing RLS applies).
 - Change-feed application and first-device snapshot hydration now translate suspended-cart product, variant, and customer references back to the device's local IDs. This is necessary for restored carts containing variants or customers.
-- These changes are committed on `development/audit-remediation-2026-12-09`. The new day-close SQL migration must be applied to the target Supabase project before cloud day-close writes can succeed. No hosted database migration was applied and no production records were changed.
+- These changes are committed on `development/audit-remediation-2026-12-09`. The day-close SQL migration was applied to the hosted Supabase project; see the deployment record below. No business records were changed by the migration.
 - No build or automated test run is claimed for this follow-up. Validate the migration and sync behavior in an isolated Supabase project before production rollout.
 
 
 - Production database deployment: Supabase migration `20261209084547_day_close_sync` was applied successfully on 2026-12-09. Post-deployment verification confirmed the RPC exists, authenticated execution is granted, tenant-scoped INSERT RLS policy exists, and the function is SECURITY INVOKER. The existing sync-change triggers are present on both `day_closes` and `suspended_carts`.
 - Supabase security/performance advisors still report pre-existing warnings (including anonymous-policy lint findings, leaked-password protection disabled, RLS init-plan performance findings, and authenticated access to other SECURITY DEFINER RPCs). These were not modified as part of this migration.
+
+
+### Production database follow-up — 2026-12-09
+
+- Applied Supabase migrations in order: `20261209122133_expiry_lot_sync`, `20261209122152_foreign_key_supporting_indexes`, `20261209122157_guard_ledger_managed_catalog_fields`, `20261209122200_prevent_catalog_tenant_reassignment`, `20261209122202_protect_purchase_lots_after_inventory_adjustments`, `20261209122204_inventory_adjustment_variant_product_integrity`, and `20261209122206_inventory_adjustment_lot_sync`.
+- These add expiry/lot metadata, protect stock and balance fields from direct authenticated writes, prevent catalog tenant reassignment, guard purchase reversals after inventory consumption, add supporting indexes, and validate lot allocations for damage and negative stock-count sync.
+- The index migration was corrected before application to remove an index on a nonexistent `suspended_carts.debt_id` column. The lot validation PL/pgSQL record assignment was corrected before application.
+- Applied `20261209122328_revoke_trigger_function_public_execute` to revoke direct API execution from trigger-only SECURITY DEFINER functions. Their database triggers remain attached.
+- Post-migration SQL inspection confirmed the new columns, RPC overloads, indexes, and relevant triggers exist. No shop, sale, purchase, customer, supplier, or other business rows were modified or deleted.
+- The Supabase advisor still reports existing warnings in other areas (anonymous-access policies, leaked-password protection disabled, RLS init-plan performance, and other authenticated SECURITY DEFINER RPCs). The trigger-only function exposure introduced by the lot triggers was specifically closed.
+- No Vercel deployment, authenticated end-to-end sync test, build, or automated test run is claimed. The cloud schema is now prepared for these paths, but client/server sync must still be exercised through the app before calling the feature fully verified.
