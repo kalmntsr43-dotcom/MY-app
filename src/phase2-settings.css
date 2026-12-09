@@ -2,7 +2,6 @@
 .workspace-shell { background: #f4f7fa; }
 .workspace-header { box-shadow: 0 2px 12px rgba(15,42,71,.045); }
 .workspace-sidebar { width: 248px; padding: 18px 12px; background: #fff; }
-.workspace-sidebar nav { gap: 22px; }
 .workspace-sidebar nav > div > p { font-size: 10px; letter-spacing: .04em; color: #8996a5; }
 .workspace-nav-link { min-height: 44px; border-radius: 12px; font-size: 13px; }
 .workspace-nav-link[aria-current="page"] {
@@ -11,7 +10,10 @@
 }
 .mobile-bottom-nav { min-height: 72px; box-shadow: 0 -5px 22px rgba(15,42,71,.07); }
 .mobile-nav-link[aria-current="page"] { background: #eaf4f2 !important; color: #075b56 !important; }
-.workspace-shell main { min-height: calc(100vh - 68px); }
+.workspace-shell main { min-height: calc(100vh - 72px); }
+@media (max-width: 640px) {
+  .workspace-shell main { min-height: calc(100svh - 64px); }
+}
 .page-settings { max-width: 920px; padding-top: 28px; padding-bottom: 44px; }
 .page-settings > header {
   border: 0 !important; border-radius: 18px !important; padding: 22px 24px !important;
