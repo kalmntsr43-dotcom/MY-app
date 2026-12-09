@@ -80,3 +80,12 @@ The current development branch now contains a versioned Supabase schema and a su
 - Do not use the historical statement that the repository has no Supabase migrations; it is no longer true for the current development branch.
 
 This addendum supersedes only the historical status statements above. The original audit is retained to preserve the reasoning and sequence of the earlier review.
+
+
+### Inventory-adjustment lot safety — 2026-12-09
+
+Damage and stock-count records still do not identify the exact purchase line(s) whose lots were consumed or adjusted. Until that provenance is implemented end-to-end, purchase cancellation now fails closed when a matching product/variant has a damage or stock-count record dated on or after the purchase date:
+- Local guard in `src/domain/operations.ts` prevents offline cancellation from creating an event that the server would reject.
+- Database trigger in `202612090018_protect_purchase_lots_after_inventory_adjustments.sql` enforces the same restriction at the database boundary.
+- This is a conservative safety guard, not full lot allocation for damage/count. It can block a legitimate cancellation when an adjustment concerns stock from another purchase of the same product/variant. Exact per-adjustment lot allocation remains required to remove that limitation.
+- The migration is Git-only and has not been applied to the hosted database.
