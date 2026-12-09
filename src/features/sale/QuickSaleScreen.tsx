@@ -75,6 +75,7 @@ export function QuickSaleScreen({ store }: Props) {
   const [saving, setSaving] = useState(false)
   // Synchronous guard prevents two checkout calls before React renders the disabled button.
   const checkoutInFlight = useRef(false)
+  const checkoutAttempt = useRef<{ signature: string; key: string } | null>(null)
   const [favorites, setFavorites] = useState<string[]>(() => {
     try {
       return JSON.parse(localStorage.getItem(`favorites-${store.id}`) ?? '[]') as string[]
@@ -237,21 +238,29 @@ export function QuickSaleScreen({ store }: Props) {
         : 0
       if (cash < 0 || credit < 0) throw new Error('قيمة الدفع لا يمكن أن تكون سالبة')
 
+      const saleLines = lines.map((line) => ({
+        productId: line.product.id,
+        variantId: line.variantId,
+        quantity: line.quantity,
+        unit: line.unit,
+        unitPrice: line.unitPrice,
+      }))
+      // Reuse the same key when an identical checkout is retried after an uncertain response.
+      // A changed cart/payment payload receives a fresh key.
+      const signature = JSON.stringify({ storeId: store.id, customerId: customerId || undefined, lines: saleLines, discount: discountValue, cashPaid: cash, creditPaid: credit })
+      if (checkoutAttempt.current?.signature !== signature) {
+        checkoutAttempt.current = { signature, key: crypto.randomUUID() }
+      }
       const sale = await createSale({
         storeId: store.id,
         customerId: customerId || undefined,
-        lines: lines.map((line) => ({
-          productId: line.product.id,
-          variantId: line.variantId,
-          quantity: line.quantity,
-          unit: line.unit,
-          unitPrice: line.unitPrice,
-        })),
+        lines: saleLines,
         discount: discountValue,
         cashPaid: cash,
         creditPaid: credit,
-        idempotencyKey: crypto.randomUUID(),
+        idempotencyKey: checkoutAttempt.current.key,
       })
+      checkoutAttempt.current = null
       setSuccess(sale)
       const [updatedProducts, updatedCustomers] = await Promise.all([
         db.products.where('storeId').equals(store.id).filter((product) => !product.archived).toArray(),
