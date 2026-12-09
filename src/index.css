@@ -552,7 +552,7 @@ input:focus, select:focus, textarea:focus {
   border: 1px solid #DCE3EA;
   background: linear-gradient(135deg, #F1F5F8, #F8FAFC) !important;
 }
-.workspace-nav-link { min-height: 46px; }
+.workspace-nav-link { min-height: 48px; }
 .workspace-nav-link[aria-current="page"] {
   border-radius: 12px;
   font-weight: 700;
@@ -945,7 +945,7 @@ input:focus, select:focus, textarea:focus {
 :is(.page-products,.page-inventory,.page-purchases,.page-debt,.page-cash,.page-reports,.page-returns,.page-settings) select,
 :is(.page-products,.page-inventory,.page-purchases,.page-debt,.page-cash,.page-reports,.page-returns,.page-settings) textarea {
   border-radius: 13px;
-  min-height: 46px;
+  min-height: 48px;
 }
 :is(.page-products,.page-inventory,.page-purchases,.page-debt,.page-cash,.page-reports,.page-returns,.page-settings) button {
   border-radius: 12px;
