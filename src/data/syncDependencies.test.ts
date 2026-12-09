@@ -18,7 +18,7 @@ describe('اعتماديات أحداث المزامنة', () => {
         sale: {
           id: 'sale-local',
           customerId: 'customer-local',
-          lines: [{ productId: 'product-local' }, { productId: 'product-local' }],
+          lines: [{ productId: 'product-local', lotAllocations: [{ purchaseId: 'purchase-local', purchaseLineId: 'purchase-line-local' }] }, { productId: 'product-local' }],
         },
         cashMovements: [{ amount: 250 }],
         cashAccount: { id: 'cash-local' },
@@ -26,15 +26,21 @@ describe('اعتماديات أحداث المزامنة', () => {
     }
     expect(getSyncEventDependencies(event)).toEqual([
       { entityType: 'product', localId: 'product-local' },
+      { entityType: 'purchase', localId: 'purchase-local' },
+      { entityType: 'purchaseLine', localId: 'purchase-line-local' },
       { entityType: 'customer', localId: 'customer-local' },
       { entityType: 'cashAccount', localId: 'cash-local' },
     ])
-    expect(await getMissingSyncDependencies('store-1', event)).toHaveLength(3)
+    expect(await getMissingSyncDependencies('store-1', event)).toHaveLength(5)
     await saveSyncEntityMapping({ storeId: 'store-1', entityType: 'product', localId: 'product-local', remoteId: 'product-remote' })
     expect(await getMissingSyncDependencies('store-1', event)).toEqual([
+      { entityType: 'purchase', localId: 'purchase-local' },
+      { entityType: 'purchaseLine', localId: 'purchase-line-local' },
       { entityType: 'customer', localId: 'customer-local' },
       { entityType: 'cashAccount', localId: 'cash-local' },
     ])
+    await saveSyncEntityMapping({ storeId: 'store-1', entityType: 'purchase', localId: 'purchase-local', remoteId: 'purchase-remote' })
+    await saveSyncEntityMapping({ storeId: 'store-1', entityType: 'purchaseLine', localId: 'purchase-line-local', remoteId: 'purchase-line-remote' })
     await saveSyncEntityMapping({ storeId: 'store-1', entityType: 'customer', localId: 'customer-local', remoteId: 'customer-remote' })
     expect(await getMissingSyncDependencies('store-1', event)).toEqual([
       { entityType: 'cashAccount', localId: 'cash-local' },
