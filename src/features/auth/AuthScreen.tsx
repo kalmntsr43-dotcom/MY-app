@@ -222,6 +222,7 @@ export function AuthScreen() {
                   </span>
                   <span className="mt-1 block text-xs text-slate-500">اكتب الرقم بالصيغة الدولية مع مفتاح الدولة.</span>
                 </label>
+                )}
 
                 {mode === 'signin' && (
                   <label className="auth-field">
