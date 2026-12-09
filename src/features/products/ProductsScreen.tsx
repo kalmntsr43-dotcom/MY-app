@@ -56,6 +56,21 @@ const CATEGORY_ATTRIBUTE_FIELDS: Record<string, Array<{ key: string; label: stri
     { key: 'minimumWholesale', label: 'أقل كمية لسعر الجملة', placeholder: 'مثال: 6' },
   ],
 };
+const CATEGORY_VARIANT_FIELDS: Record<string, Array<{ key: string; label: string; placeholder: string }>> = {
+  'ملابس': [{ key: 'fit', label: 'قصة المقاس', placeholder: 'واسع، ضيق، عادي...' }],
+  'أحذية': [{ key: 'width', label: 'عرض الحذاء', placeholder: 'عادي، عريض...' }],
+  'عطور وتجميل': [
+    { key: 'concentration', label: 'التركيز', placeholder: 'EDP، EDT، مركز...' },
+    { key: 'scent', label: 'الرائحة / الإصدار', placeholder: 'اسم الرائحة أو الإصدار' },
+  ],
+  'جوالات وإلكترونيات': [
+    { key: 'storage', label: 'السعة', placeholder: '128GB، 256GB...' },
+    { key: 'ram', label: 'الذاكرة العشوائية', placeholder: '8GB، 12GB...' },
+  ],
+  'أدوات منزلية': [{ key: 'capacity', label: 'السعة الإضافية', placeholder: 'مثال: 2 لتر' }],
+  'جملة وتوزيع': [{ key: 'packaging', label: 'نوع التعبئة', placeholder: 'كرتون، دستة، ربطة...' }],
+};
+
 const defaultDraft = {
   name: '',
   barcode: '',
@@ -86,6 +101,7 @@ export function ProductsScreen({ store }: Props) {
   const [variantProduct, setVariantProduct] = useState<Product | null>(null)
   const [productVariants, setProductVariants] = useState<ProductVariant[]>([])
   const [variantDraft, setVariantDraft] = useState({ size: '', color: '', model: '', sku: '', barcode: '', retailPrice: '', wholesalePrice: '' })
+  const [variantAttributeDraft, setVariantAttributeDraft] = useState<Record<string, string>>({})
   const [variantBusy, setVariantBusy] = useState(false)
   const [draft, setDraft] = useState(defaultDraft)
   const [attributeDraft, setAttributeDraft] = useState<Record<string, string>>({})
@@ -259,6 +275,7 @@ export function ProductsScreen({ store }: Props) {
     setNotice('')
     setVariantProduct(product)
     setVariantDraft({ size: '', color: '', model: '', sku: '', barcode: '', retailPrice: '', wholesalePrice: '' })
+    setVariantAttributeDraft({})
     try {
       setProductVariants(await listProductVariants(store.id, product.id))
     } catch (caught) {
@@ -283,9 +300,11 @@ export function ProductsScreen({ store }: Props) {
         barcode: variantDraft.barcode,
         retailPrice,
         wholesalePrice,
+        attributes: Object.fromEntries(Object.entries(variantAttributeDraft).map(([key, value]) => [key, value.trim()]).filter(([, value]) => Boolean(value))),
       })
       setProductVariants((current) => [...current, variant])
       setVariantDraft({ size: '', color: '', model: '', sku: '', barcode: '', retailPrice: '', wholesalePrice: '' })
+      setVariantAttributeDraft({})
       setNotice('تم إنشاء الخيار. سجّل كميته وتكلفته عبر فاتورة شراء.')
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'تعذر إنشاء الخيار')
@@ -429,7 +448,7 @@ export function ProductsScreen({ store }: Props) {
                   { value: 'أخرى', icon: '▦', hint: 'صنف مخصص حسب نشاطك' },
                 ].map((item) => (
                   <button key={item.value} type="button" aria-pressed={draft.category === item.value}
-                    onClick={() => setDraft({ ...draft, category: item.value })}
+                    onClick={() => { setDraft({ ...draft, category: item.value }); setAttributeDraft({}) }}
                     className={`min-h-[104px] rounded-2xl border p-3 text-right transition hover:-translate-y-0.5 hover:shadow-sm ${draft.category === item.value ? 'border-[#0B6B65] bg-teal-50 ring-2 ring-teal-600/15 dark:bg-teal-300/10' : 'border-slate-200 bg-white dark:border-slate-700 dark:bg-[#0f2a47]'}`}>
                     <span className="text-2xl" aria-hidden="true">{item.icon}</span>
                     <span className="mt-2 block text-sm font-extrabold text-[#16324F] dark:text-slate-100">{item.value}</span>
@@ -579,6 +598,14 @@ export function ProductsScreen({ store }: Props) {
             <input className="min-h-11 rounded-xl border px-3 dark:border-slate-700 dark:bg-[#0f2a47]" placeholder={variantProduct.category === 'أحذية' ? 'مقاس الحذاء (مثل 40 أو 42)' : variantProduct.category === 'ملابس' || variantProduct.category === 'ملابس وأحذية' ? 'مقاس الملابس (S أو M أو XL)' : variantProduct.category === 'عطور وتجميل' ? 'حجم العبوة (30 أو 50 أو 100 مل)' : variantProduct.category === 'جوالات وإلكترونيات' ? 'السعة أو المواصفة' : 'الحجم أو المقاس'} value={variantDraft.size} onChange={(e) => setVariantDraft({ ...variantDraft, size: e.target.value })} />
             <input className="min-h-11 rounded-xl border px-3 dark:border-slate-700 dark:bg-[#0f2a47]" placeholder={variantProduct.category === 'عطور وتجميل' ? 'نوع العطر أو التركيز' : 'اللون'} value={variantDraft.color} onChange={(e) => setVariantDraft({ ...variantDraft, color: e.target.value })} />
             <input className="min-h-11 rounded-xl border px-3 dark:border-slate-700 dark:bg-[#0f2a47]" placeholder={variantProduct.category === 'جوالات وإلكترونيات' ? 'الموديل / رقم الإصدار' : variantProduct.category === 'عطور وتجميل' ? 'الرائحة أو الإصدار' : 'الموديل / الخامة'} value={variantDraft.model} onChange={(e) => setVariantDraft({ ...variantDraft, model: e.target.value })} />
+            {(CATEGORY_VARIANT_FIELDS[variantProduct.category ?? ''] ?? []).map((field) => (
+              <label key={field.key} className="block">
+                <span className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-300">{field.label}</span>
+                <input className="min-h-11 w-full rounded-xl border px-3 dark:border-slate-700 dark:bg-[#0f2a47]" placeholder={field.placeholder}
+                  value={variantAttributeDraft[field.key] ?? ''}
+                  onChange={(event) => setVariantAttributeDraft((current) => ({ ...current, [field.key]: event.target.value }))} />
+              </label>
+            ))}
             <input className="min-h-11 rounded-xl border px-3 dark:border-slate-700 dark:bg-[#0f2a47]" placeholder="رمز داخلي (اختياري)" value={variantDraft.sku} onChange={(e) => setVariantDraft({ ...variantDraft, sku: e.target.value })} />
             <input className="min-h-11 rounded-xl border px-3 dark:border-slate-700 dark:bg-[#0f2a47]" placeholder="باركود الخيار (اختياري)" value={variantDraft.barcode} onChange={(e) => setVariantDraft({ ...variantDraft, barcode: e.target.value })} />
             <input inputMode="numeric" className="min-h-11 rounded-xl border px-3 dark:border-slate-700 dark:bg-[#0f2a47]" placeholder="سعر التجزئة" value={variantDraft.retailPrice} onChange={(e) => setVariantDraft({ ...variantDraft, retailPrice: e.target.value })} />
