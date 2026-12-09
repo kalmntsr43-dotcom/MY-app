@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useId, useMemo, useState } from 'react'
 
 interface Props {
   scopeId: string
@@ -50,7 +50,12 @@ export function ChoiceOrCreate({
   placeholder = 'اختر من القائمة أو أضف خياراً جديداً',
   onChange,
 }: Props) {
+  const selectId = useId()
   const [savedChoices, setSavedChoices] = useState<string[]>(() => readSavedChoices(scopeId, fieldKey))
+
+  useEffect(() => {
+    setSavedChoices(readSavedChoices(scopeId, fieldKey))
+  }, [scopeId, fieldKey])
   const [creating, setCreating] = useState(false)
   const [newChoice, setNewChoice] = useState('')
   const [error, setError] = useState('')
