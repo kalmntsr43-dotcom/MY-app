@@ -17,6 +17,7 @@ interface DraftLine {
   unit: SaleQuantityUnit
   unitCost: string
   variantLabel?: string
+  expiryDate?: string
 }
 
 function purchaseVariantLabel(variant?: ProductVariant): string {
@@ -125,7 +126,7 @@ export function PurchasesScreen({ store }: Props) {
 
   function addProductToDraft(product: Product, chosenUnit = defaultPurchaseUnit(product), chosenQuantity = '1', chosenCost = defaultUnitCost(product, chosenUnit), variantId?: string) {
     setDraftLines((current) => {
-      const existing = current.find((line) => line.productId === product.id && line.variantId === variantId && line.unit === chosenUnit && line.unitCost === String(chosenCost))
+      const existing = current.find((line) => !line.expiryDate && line.productId === product.id && line.variantId === variantId && line.unit === chosenUnit && line.unitCost === String(chosenCost))
       if (existing) {
         return current.map((line) => line === existing
           ? { ...line, quantity: String((Number(line.quantity) || 0) + (Number(chosenQuantity) || 1)) }
@@ -224,7 +225,7 @@ export function PurchasesScreen({ store }: Props) {
         const cost = parseIntegerAmount(line.unitCost)
         const lineTotal = count * cost
         if (!Number.isSafeInteger(lineTotal)) throw new Error('إجمالي أحد الأصناف يتجاوز الحد المالي المسموح')
-        return { productId: line.productId, variantId: line.variantId, quantity: count, unit: line.unit, unitCost: cost, lineTotal }
+        return { productId: line.productId, variantId: line.variantId, quantity: count, unit: line.unit, unitCost: cost, lineTotal, expiryDate: line.expiryDate || undefined }
       })
       const total = calculatePurchaseDraftTotal(lines)
       const settlement = calculatePurchaseSettlement(
@@ -368,7 +369,7 @@ export function PurchasesScreen({ store }: Props) {
                     </div>
                     <button type="button" onClick={() => setDraftLines((current) => current.filter((_, lineIndex) => lineIndex !== index))} className="min-h-9 rounded-lg px-3 text-xs font-bold text-red-700 hover:bg-red-50">إزالة</button>
                   </div>
-                  <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+                  <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-5">
                     <label className="text-xs text-slate-500">الكمية
                       <input inputMode="numeric" className="mt-1 min-h-11 w-full rounded-lg border border-slate-200 bg-white px-2 text-sm text-slate-900" value={line.quantity} onChange={(event) => updateLine(index, { quantity: event.target.value })} />
                     </label>
@@ -397,6 +398,9 @@ export function PurchasesScreen({ store }: Props) {
                     </label>
                     <label className="text-xs text-slate-500">تكلفة الوحدة
                       <input inputMode="numeric" className="mt-1 min-h-11 w-full rounded-lg border border-slate-200 bg-white px-2 text-sm text-slate-900" value={line.unitCost} onChange={(event) => updateLine(index, { unitCost: event.target.value })} />
+                    </label>
+                    <label className="text-xs text-slate-500">تاريخ انتهاء الصلاحية (اختياري)
+                      <input type="date" className="mt-1 min-h-11 w-full rounded-lg border border-slate-200 bg-white px-2 text-sm text-slate-900" value={line.expiryDate ?? ''} onChange={(event) => updateLine(index, { expiryDate: event.target.value || undefined })} />
                     </label>
                     <div className="flex flex-col justify-center rounded-lg bg-white px-3">
                       <span className="text-[11px] text-slate-500">إجمالي السطر</span>
@@ -492,7 +496,7 @@ export function PurchasesScreen({ store }: Props) {
                       const product = products.find((item) => item.id === line.productId)
                       return (
                         <div key={`${line.productId}-${lineIndex}`} className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-2 text-xs last:border-0">
-                          <span className="font-semibold text-slate-700">{product?.name ?? 'صنف غير موجود'}{line.variantLabelSnapshot ? ` · ${line.variantLabelSnapshot}` : ''} · {line.enteredQuantity} {unitLabel(line.enteredUnit)}</span>
+                          <span className="font-semibold text-slate-700">{product?.name ?? 'صنف غير موجود'}{line.variantLabelSnapshot ? ` · ${line.variantLabelSnapshot}` : ''} · {line.enteredQuantity} {unitLabel(line.enteredUnit)}{line.expiryDate ? ` · ينتهي ${line.expiryDate}` : ''}</span>
                           <span className="tabular-nums text-slate-600">{formatMoney(line.lineTotal)}</span>
                         </div>
                       )
