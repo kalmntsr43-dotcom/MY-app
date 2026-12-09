@@ -659,7 +659,7 @@ input:focus, select:focus, textarea:focus {
   color: #F1F5F9 !important;
 }
 .dark .workspace-nav-link[aria-current="page"] {
-  background: #173B43 !important;
+  background: #3A241A !important;
   color: #FFC39A !important;
   box-shadow: inset -3px 0 0 #FFB27F;
 }
@@ -672,7 +672,7 @@ input:focus, select:focus, textarea:focus {
 .dark .mobile-bottom-nav button:not([aria-expanded="true"]) { color: #B3C1CF !important; }
 .dark .mobile-nav-link[aria-current="page"],
 .dark .mobile-bottom-nav button[aria-expanded="true"] {
-  background: #173B43 !important;
+  background: #3A241A !important;
   color: #FFC39A !important;
 }
 .dark .mobile-menu-sheet {
@@ -687,7 +687,7 @@ input:focus, select:focus, textarea:focus {
 .dark .mobile-menu-sheet .bg-slate-100 { background: #20364D !important; }
 .dark .mobile-menu-sheet a:not([aria-current="page"]):hover { background: #1B344D !important; }
 .dark .mobile-menu-sheet a[aria-current="page"] {
-  background: #173B43 !important;
+  background: #3A241A !important;
   border-color: #8F4A22 !important;
   color: #FFD5B8 !important;
 }
