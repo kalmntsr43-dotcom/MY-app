@@ -109,7 +109,7 @@ export function HomeDashboard({ store }: Props) {
             const days = daysUntilExpiry(product.attributes?.expiryDate)
             if (days !== null && days <= threshold) alerts.push({
               id: `legacy-${product.id}`, productId: product.id, stockKey: product.id,
-              name: product.name, expiryDate: product.attributes?.expiryDate ?? '', days, quantity: product.quantity,
+              name: product.name, expiryDate: product.attributes?.expiryDate ?? '', days, quantity: product.quantity, variantLabel: undefined,
             })
           }
           alerts.sort((a, b) => a.days - b.days)
