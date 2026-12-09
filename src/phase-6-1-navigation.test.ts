@@ -47,7 +47,7 @@ describe('phase 6.1 merchant navigation and home experience', () => {
     expect(dashboard).toContain('data.lowStock > 0')
     expect(dashboard).toContain('data.customerDebt > 0')
     expect(dashboard).toContain('data.supplierDebt > 0')
-    expect(dashboard).toContain('أمور تستحق المتابعة')
+    expect(dashboard).toContain('ما يحتاج انتباهك')
   })
 
   it('provides a working retry path if the dashboard summary fails to load', () => {
