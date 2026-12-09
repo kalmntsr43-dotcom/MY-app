@@ -1,5 +1,5 @@
-export const DEBT_REMINDER_DEFAULT_TEMPLATE = 'مرحباً {customerName}، نود تذكيركم بأن الرصيد المتبقي لديكم لدى {storeName} هو {balance}. إذا كنتم قد سددتم المبلغ مؤخراً، يرجى تجاهل هذه الرسالة. شاكرين لكم ثقتكم وتعاملكم معنا.'
- 
+export const DEBT_REMINDER_DEFAULT_TEMPLATE = 'السلام عليكم {customerName}، نذكّرك بأن الرصيد المستحق لدى {storeName} هو {balance}. إذا كنت قد سددت مؤخراً فتجاهل هذه الرسالة، وشكراً لك.'
+
 export const DEBT_REMINDER_REQUIRED_TOKENS = ['{customerName}', '{storeName}', '{balance}'] as const
 const DEBT_REMINDER_MAX_LENGTH = 500
 const TOKEN_PATTERN = /\{([^{}]+)\}/g
