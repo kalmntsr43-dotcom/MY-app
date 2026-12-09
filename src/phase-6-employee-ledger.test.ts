@@ -36,7 +36,7 @@ describe('phase 6 employee payroll ledger contracts', () => {
     expect(service).toContain('standardUnitsPerPeriod')
     expect(service).toContain('work.quantity')
     expect(screen).toContain('الريال اليمني')
-    expect(screen).toContain('لا ينشأ استحقاق لمجرد مرور يوم')
+    expect(screen).toContain('استحقاق فقط مقابل عمل مسجل ومعتمد')
   })
 
   it('prevents silent deletion and requires a documented reversal reason', () => {
