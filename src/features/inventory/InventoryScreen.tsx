@@ -68,13 +68,14 @@ export function InventoryScreen({ store }: Props) {
   async function reload() {
     setLoading(true)
     try {
-      const [items, stockMovements, purchases, sales, saleReturns, purchaseReturns] = await Promise.all([
+      const [items, stockMovements, purchases, sales, saleReturns, purchaseReturns, productVariants] = await Promise.all([
         db.products.where('storeId').equals(store.id).filter((item) => !item.archived).toArray(),
         getStockMovements(store.id, productId || undefined),
         db.purchases.where('storeId').equals(store.id).toArray(),
         db.sales.where('storeId').equals(store.id).toArray(),
         db.saleReturns.where('storeId').equals(store.id).toArray(),
         db.purchaseReturns.where('storeId').equals(store.id).toArray(),
+        db.productVariants.where('storeId').equals(store.id).toArray(),
       ])
       const sold = new Map<string, number>()
       const restored = new Map<string, number>()
@@ -103,7 +104,7 @@ export function InventoryScreen({ store }: Props) {
           if (!Number.isSafeInteger(quantity) || quantity <= 0) return []
           const days = expiryDaysRemaining(line.expiryDate)
           if (days === null) return []
-          return [{ key: line.lineId, product, variantLabel: line.variantLabelSnapshot, expiryDate: line.expiryDate, quantity, days }]
+          return [{ key: line.lineId, stockKey: line.variantId ?? product.id, variantId: line.variantId, product, variantLabel: line.variantLabelSnapshot, expiryDate: line.expiryDate, quantity, days }]
         })
         : [])
         .sort((a, b) => a.days - b.days)
@@ -112,11 +113,23 @@ export function InventoryScreen({ store }: Props) {
         if (trackedProductIds.has(product.id) || product.quantity <= 0) continue
         const legacyDays = expiryDaysRemaining(product.attributes?.expiryDate)
         if (legacyDays !== null) nextExpiryLots.push({
-          key: `legacy-${product.id}`, product, expiryDate: product.attributes?.expiryDate ?? '',
+          key: `legacy-${product.id}`, stockKey: product.id, product, expiryDate: product.attributes?.expiryDate ?? '',
           quantity: product.quantity, days: legacyDays,
         })
       }
       nextExpiryLots.sort((a, b) => a.days - b.days)
+      const variantById = new Map(productVariants.map((variant) => [variant.id, variant]))
+      const stockCaps = new Map<string, number>()
+      const cappedExpiryLots = nextExpiryLots.flatMap((lot) => {
+        const physicalStock = lot.variantId
+          ? variantById.get(lot.variantId)?.quantity ?? 0
+          : lot.product.quantity
+        const remainingCap = stockCaps.get(lot.stockKey) ?? Math.max(0, physicalStock)
+        const visibleQuantity = Math.min(lot.quantity, remainingCap)
+        stockCaps.set(lot.stockKey, remainingCap - visibleQuantity)
+        return visibleQuantity > 0 ? [{ ...lot, quantity: visibleQuantity }] : []
+      })
+      nextExpiryLots.splice(0, nextExpiryLots.length, ...cappedExpiryLots)
       setProducts(items)
       setMovements(stockMovements)
       setExpiryLots(nextExpiryLots)
