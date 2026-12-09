@@ -84,7 +84,10 @@ export function InventoryScreen({ store }: Props) {
     void reload()
   }, [store.id, productId])
 
-  const categoryNames = Array.from(new Set(products.map((product) => product.category?.trim() || 'غير مصنف')))\n  const categories = categoryNames.map((name) => ({ name, count: products.filter((product) => (product.category?.trim() || 'غير مصنف') === name).length }))\n  const visibleProducts = selectedCategory === 'الكل' ? products : products.filter((product) => (product.category?.trim() || 'غير مصنف') === selectedCategory)\n  const totalStockValue = products.reduce((sum, product) => sum + product.stockValue, 0)
+  const categoryNames = Array.from(new Set(products.map((product) => product.category?.trim() || 'غير مصنف')))
+  const categories = categoryNames.map((name) => ({ name, count: products.filter((product) => (product.category?.trim() || 'غير مصنف') === name).length }))
+  const visibleProducts = selectedCategory === 'الكل' ? products : products.filter((product) => (product.category?.trim() || 'غير مصنف') === selectedCategory)
+  const totalStockValue = products.reduce((sum, product) => sum + product.stockValue, 0)
   const lowStockCount = products.filter((product) => product.quantity <= product.reorderLevel).length
 
   async function count() {
