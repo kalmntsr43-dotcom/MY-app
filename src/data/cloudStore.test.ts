@@ -134,7 +134,7 @@ describe('ربط المحل المحلي بالسحابة', () => {
   })
 
   it('يرفض مؤشر لقطة يتجاوز المجال الصحيح الآمن في JavaScript', async () => {
-    const { rpc } = configureClient([
+    configureClient([
       { data: linkedResponse, error: null },
       { data: { ...snapshotResponse, base_revision: Number.MAX_SAFE_INTEGER + 1 }, error: null },
     ])
