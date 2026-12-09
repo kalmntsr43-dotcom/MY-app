@@ -317,9 +317,18 @@ export default function ShopWorkspace() {
             <NavLink to="/" aria-label="العودة إلى الرئيسية" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-[#214668] to-[#0B6B65] text-white shadow-[0_7px_18px_rgba(11,107,101,.2)] ring-1 ring-white/20">
               <Store size={21} />
             </NavLink>
-            <div className="min-w-0">
-              <p className="truncate text-sm font-black text-[#0f2a47] sm:text-base">دفتر المحل الذكي</p>
-              <p className="truncate text-xs text-slate-500">{store.name} <span className="mx-1 text-slate-300">/</span> {activeNavigation.label} <span className="mx-1 text-slate-300">·</span> <span className="font-bold text-[#0B6B65]">{store.role === 'owner' ? 'مالك' : store.role === 'manager' ? 'مدير' : 'كاشير'}</span></p>
+            <div className="flex min-w-0 items-center gap-2">
+              <div className="min-w-0">
+                <p className="truncate text-sm font-black text-[#0f2a47] sm:text-base">دفتر المحل الذكي</p>
+                <p className="truncate text-xs text-slate-500">{store.name} <span className="mx-1 text-slate-300">/</span> {activeNavigation.label}</p>
+              </div>
+              <span aria-label={`الدور الحالي: ${store.role === 'owner' ? 'مالك المحل' : store.role === 'manager' ? 'مدير المحل' : 'كاشير'}`} className="shrink-0 rounded-full border border-[#c9e4df] bg-[#edf8f5] px-2 py-1 text-[10px] font-extrabold text-[#075e57]">
+                {store.role === 'owner' ? 'مالك' : store.role === 'manager' ? 'مدير' : 'كاشير'}
+              </span>
+              <span aria-label={isOnline ? 'الجهاز متصل بالإنترنت؛ هذا لا يؤكد اكتمال المزامنة' : 'الجهاز غير متصل بالإنترنت'} title="حالة الإنترنت فقط؛ لا تعني اكتمال المزامنة" className={`inline-flex shrink-0 items-center gap-1 rounded-full px-1.5 py-1 text-[10px] font-bold sm:hidden ${isOnline ? 'bg-emerald-50 text-emerald-800' : 'bg-amber-50 text-amber-900'}`}>
+                <span className={`h-1.5 w-1.5 rounded-full ${isOnline ? 'bg-emerald-500' : 'bg-amber-500'}`} />
+                {isOnline ? 'متصل' : 'دون اتصال'}
+              </span>
             </div>
           </div>
           <div className={"hidden items-center gap-2 rounded-full border px-3 py-2 text-xs font-bold sm:flex " + (isOnline ? "border-emerald-200 bg-emerald-50 text-emerald-800" : "border-amber-200 bg-amber-50 text-amber-900")} title="اتصال الجهاز بالإنترنت؛ لا يعني بالضرورة اكتمال المزامنة">
@@ -349,14 +358,14 @@ export default function ShopWorkspace() {
                   <button
                     type="button"
                     onClick={() => void handleResolveProductConflict('keep_remote')}
-                    className="min-h-10 rounded-lg border border-amber-300 bg-white px-3 font-bold text-amber-900 hover:bg-amber-100"
+                    className="min-h-11 rounded-lg border border-amber-300 bg-white px-3 font-bold text-amber-900 hover:bg-amber-100"
                   >
                     اعتماد نسخة الجهاز الآخر
                   </button>
                   <button
                     type="button"
                     onClick={() => void handleResolveProductConflict('keep_local')}
-                    className="min-h-10 rounded-lg bg-[#0f2a47] px-3 font-bold text-white hover:bg-[#183a5c]"
+                    className="min-h-11 rounded-lg bg-[#0f2a47] px-3 font-bold text-white hover:bg-[#183a5c]"
                   >
                     الاحتفاظ بتعديلي
                   </button>
