@@ -123,3 +123,6 @@ Added migration `202612090019_inventory_adjustment_variant_product_integrity.sql
 
 - Snapshot hydration now checks damage/count lot allocations against the restored purchase and purchase-line identities, product, variant, store, and movement quantity. Incremental hydration resolves the same references through the local mapping table.
 - Cloud RPC retries are idempotent for lot metadata: an already-mapped adjustment excludes its own prior allocation from remaining-lot calculations and rejects a replay if the allocation payload differs. GIN indexes support purchase-line containment lookups across sale, sale-return, damage and stock-count allocation JSON.
+
+
+- Expiry-balance calculations on the inventory screen and home dashboard now subtract lot quantities consumed by damage and negative stock counts, in addition to sales and supplier returns. The inventory movement list also shows the purchase/expiry source of tracked damage and count consumption.
