@@ -89,3 +89,8 @@ Damage and stock-count records still do not identify the exact purchase line(s) 
 - Database trigger in `202612090018_protect_purchase_lots_after_inventory_adjustments.sql` enforces the same restriction at the database boundary.
 - This is a conservative safety guard, not full lot allocation for damage/count. It can block a legitimate cancellation when an adjustment concerns stock from another purchase of the same product/variant. Exact per-adjustment lot allocation remains required to remove that limitation.
 - The migration is Git-only and has not been applied to the hosted database.
+
+
+### Purchase-cancellation transaction boundary — 2026-12-09
+
+The local purchase-cancellation transaction now explicitly includes the `damages` and `stockCounts` tables that its lot-safety guard reads. This keeps those reads inside the Dexie transaction boundary instead of relying on tables that were not declared in the transaction scope. The database guard migration also adds composite indexes for its store/product/variant/date existence checks. Neither change has been exercised against a hosted database; the migration remains unapplied.
