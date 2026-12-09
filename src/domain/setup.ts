@@ -51,6 +51,20 @@ export interface SetupInput {
 const uuid = () => crypto.randomUUID()
 const now = () => new Date().toISOString()
 
+function assertSetupIdentity(priorStore: Store | undefined, input: SetupInput): Store {
+  if (!priorStore) {
+    throw new Error('سجل عملية الإعداد موجود لكن المحل المرتبط به غير موجود؛ أوقفنا التكرار لحماية البيانات.')
+  }
+  if (
+    priorStore.id !== input.storeId ||
+    priorStore.storeId !== input.storeId ||
+    priorStore.ownerUserId !== input.ownerUserId
+  ) {
+    throw new Error('مفتاح منع التكرار مستخدم لمحل أو حساب مختلف؛ لم نُعد استخدام المحل ولم نغيّر أي بيانات.')
+  }
+  return priorStore
+}
+
 export function normalizeInteger(value: string | number): number {
   return parseIntegerAmount(arabicDigitsToEnglish(String(value)))
 }
@@ -71,8 +85,11 @@ export async function completeFirstRun(input: SetupInput): Promise<Store> {
     .equals(['setup', input.idempotencyKey])
     .first()
   if (priorOperation) {
-    const priorStore = await db.stores.get(priorOperation.referenceId)
-    if (priorStore?.onboardingCompleted) return priorStore
+    const priorStore = assertSetupIdentity(
+      await db.stores.get(priorOperation.referenceId),
+      input,
+    )
+    if (priorStore.onboardingCompleted) return priorStore
   }
 
   return db.transaction(
@@ -95,8 +112,10 @@ export async function completeFirstRun(input: SetupInput): Promise<Store> {
         .equals(['setup', input.idempotencyKey])
         .first()
       if (existing) {
-        const existingStore = await db.stores.get(existing.referenceId)
-        if (existingStore) return existingStore
+        return assertSetupIdentity(
+          await db.stores.get(existing.referenceId),
+          input,
+        )
       }
 
       const dateKey = input.dateKey ?? adenDateKey()
