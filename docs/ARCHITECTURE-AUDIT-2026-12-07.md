@@ -99,3 +99,13 @@ The local purchase-cancellation transaction now explicitly includes the `damages
 ### Inventory adjustment variant ownership constraint — 2026-12-09
 
 Added migration `202612090019_inventory_adjustment_variant_product_integrity.sql`. It creates a unique key on `product_variants(store_id, product_id, id)` and adds `NOT VALID` composite foreign keys from `damages` and `stock_counts` to that exact tuple. New/updated adjustment rows therefore cannot point at a variant belonging to a different product or store, while pre-existing rows are not scanned or rejected during migration application. Existing rows still require a separate audit before validating these constraints. Migration is committed to the development branch only and has not been applied to any database.
+
+
+### Local purchase-lot consumption for inventory adjustments — 2026-12-09
+
+- `DamageRecord` and `StockCount` now optionally store `lotAllocations` referencing the exact purchase and purchase-line IDs. Negative stock-count differences allocate only the removed quantity; positive counts do not manufacture purchase lots.
+- Damage and negative-count recording use FEFO over confirmed purchase lots, subtracting confirmed sales, customer returns, supplier returns, and earlier tracked adjustments. Opening stock and quantities whose provenance cannot be established remain unallocated.
+- The allocator deliberately refuses to guess provenance when matching legacy sales, returns, damages, or negative counts lack lot references. Such adjustments can still be recorded, but their purchase-lot allocation remains empty.
+- Purchase cancellation now blocks when a tracked adjustment consumed that invoice's exact line; unallocated legacy adjustments retain the conservative block. This replaces the previous broad local same-product/date block.
+- Backup schema is now version 5 and validates adjustment lot references, store/product/variant ownership, positive integer quantities, duplicate lots, and quantity bounds. Stock-count records now retain their signed `costImpact`, which the sync worker already expects.
+- **Cloud limitation:** the existing damage/count sync RPC signatures still do not accept or persist these new allocation arrays. The current cloud-side purchase-cancellation trigger also remains conservative. Therefore this commit set establishes local ledger and backup behavior, but does not claim end-to-end cloud lot-allocation sync or precise cloud cancellation. Do not apply or publish this feature as a completed cloud workflow until the matching RPC/migration/hydration changes are added and exercised against an isolated database.
