@@ -1,4 +1,5 @@
 import { db } from '../data/db'
+import { enqueueSyncEvent } from '../data/syncOutbox'
 import { adenDateKey } from './ledger'
 import type { DayClose, EntityId } from './types'
 
@@ -20,7 +21,7 @@ export async function closeDay(
   if (!Number.isSafeInteger(actualCash) || actualCash < 0) throw new Error('الرصيد الفعلي يجب أن يكون عدداً صحيحاً غير سالب')
   validateDateKey(dateKey)
 
-  return db.transaction('rw', [db.dayCloses, db.cashAccounts, db.cashMovements, db.stores], async () => {
+  return db.transaction('rw', [db.dayCloses, db.cashAccounts, db.cashMovements, db.stores, db.syncOutbox], async () => {
     const store = await db.stores.get(storeId)
     if (!store) throw new Error('المحل غير موجود')
 
@@ -34,6 +35,7 @@ export async function closeDay(
           (existing.note ?? '') !== (note ?? '')) {
         throw new Error('مفتاح إقفال اليوم مستخدم لطلب مختلف؛ راجع الإقفال السابق')
       }
+      await enqueueSyncEvent({ storeId, eventType: 'day_close.created', idempotencyKey, payload: { schemaVersion: 1, dayClose: existing } })
       return existing
     }
 
@@ -44,6 +46,7 @@ export async function closeDay(
       if (previous.actualCash !== actualCash) {
         throw new Error('تم إقفال هذا اليوم بمبلغ فعلي مختلف؛ لا يمكن استبدال الإقفال بصمت')
       }
+      await enqueueSyncEvent({ storeId, eventType: 'day_close.created', idempotencyKey: previous.idempotencyKey, payload: { schemaVersion: 1, dayClose: previous } })
       return previous
     }
 
@@ -93,6 +96,7 @@ export async function closeDay(
     }
     if (!Number.isSafeInteger(close.difference)) throw new Error('فرق الصندوق يتجاوز الحد الحسابي الآمن')
     await db.dayCloses.put(close)
+    await enqueueSyncEvent({ storeId, eventType: 'day_close.created', idempotencyKey, payload: { schemaVersion: 1, dayClose: close } })
     return close
   })
 }
