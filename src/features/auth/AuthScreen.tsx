@@ -13,6 +13,7 @@ function friendlyAuthError(message: string): string {
   if (value.includes('email not confirmed')) return 'أكد بريدك الإلكتروني أولاً ثم سجّل الدخول.'
   if (value.includes('user already registered')) return 'هذا البريد مسجل مسبقاً. اختر تسجيل الدخول.'
   if (value.includes('password should be at least')) return 'كلمة المرور قصيرة؛ استخدم 8 أحرف على الأقل.'
+  if (value.includes('anonymous') && (value.includes('disabled') || value.includes('not enabled'))) return 'الدخول المجاني المباشر غير مفعّل في إعدادات النظام بعد. فعّل تسجيل الدخول المجهول في Supabase ثم أعد المحاولة.'
   if (value.includes('rate limit')) return 'محاولات كثيرة خلال وقت قصير. انتظر قليلاً ثم حاول.'
   if (value.includes('network') || value.includes('fetch')) return 'تعذر الاتصال. تحقق من الإنترنت ثم أعد المحاولة.'
   return 'تعذر إكمال العملية. تحقق من البيانات وحاول مرة أخرى.'
@@ -31,8 +32,23 @@ export function AuthScreen() {
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
   const [busy, setBusy] = useState(false)
+  const [guestBusy, setGuestBusy] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
+
+  async function startFreeTrial() {
+    setError('')
+    setNotice('')
+    setGuestBusy(true)
+    try {
+      const { error: authError } = await getSupabaseClient().auth.signInAnonymously()
+      if (authError) throw authError
+    } catch (caught) {
+      setError(friendlyAuthError(caught instanceof Error ? caught.message : 'anonymous sign-in failed'))
+    } finally {
+      setGuestBusy(false)
+    }
+  }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -112,11 +128,11 @@ export function AuthScreen() {
             {mode === 'signin' && (
               <section className="auth-trial-card">
                 <div>
-                  <p className="auth-trial-title">جرّب دفتر المحل مجاناً</p>
-                  <p className="auth-trial-copy">ابدأ بتنظيم البيع والمخزون والحسابات في مساحة واحدة.</p>
+                  <p className="auth-trial-title">جرّب التطبيق مجاناً الآن</p>
+                  <p className="auth-trial-copy">دخول مباشر دون بريد إلكتروني أو كلمة مرور أو تأكيد حساب. التجربة مجانية لمدة 30 يوماً.</p>
                 </div>
-                <button type="button" onClick={() => changeMode('signup')} className="auth-trial-button">
-                  ابدأ مجاناً <ArrowLeft size={15} />
+                <button type="button" onClick={() => void startFreeTrial()} disabled={guestBusy} className="auth-trial-button">
+                  {guestBusy ? 'جارٍ فتح التجربة...' : 'دخول مجاني مباشر'} {!guestBusy && <ArrowLeft size={15} />}
                 </button>
               </section>
             )}
