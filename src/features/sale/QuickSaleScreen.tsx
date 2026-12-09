@@ -77,6 +77,8 @@ export function QuickSaleScreen({ store }: Props) {
   const [saving, setSaving] = useState(false)
   // Synchronous guard prevents two checkout calls before React renders the disabled button.
   const checkoutInFlight = useRef(false)
+  const searchInputRef = useRef<HTMLInputElement>(null)
+  const cartPanelRef = useRef<HTMLElement>(null)
   const checkoutAttempt = useRef<{ signature: string; key: string } | null>(null)
   const [favorites, setFavorites] = useState<string[]>(() => {
     try {
@@ -116,6 +118,24 @@ export function QuickSaleScreen({ store }: Props) {
   }, [store.id])
 
   const filtered = useMemo(() => filterPosProducts(products, search), [products, search])
+
+  // F2 returns the cashier to product search; Escape clears only that search field.
+  useEffect(() => {
+    const handlePosShortcut = (event: KeyboardEvent) => {
+      if (event.key === 'F2') {
+        event.preventDefault()
+        searchInputRef.current?.focus()
+        searchInputRef.current?.select()
+      }
+      if (event.key === 'Escape' && document.activeElement === searchInputRef.current && search) {
+        event.preventDefault()
+        setSearch('')
+        setVisibleProductCount(24)
+      }
+    }
+    window.addEventListener('keydown', handlePosShortcut)
+    return () => window.removeEventListener('keydown', handlePosShortcut)
+  }, [search])
 
   const parsedDiscount = (() => {
     try { return parseIntegerAmount(discount || '0') } catch { return null }
@@ -454,7 +474,10 @@ export function QuickSaleScreen({ store }: Props) {
               </button>
             )}
           </div>
-          <input className="quick-sale-search min-h-[54px] w-full rounded-xl border border-slate-200 bg-white px-4 text-sm shadow-[0_2px_8px_rgba(15,34,56,0.035)] outline-none transition placeholder:text-slate-400 focus:border-[#e8590c] focus:ring-4 focus:ring-orange-500/10 dark:border-slate-700 dark:bg-[#0b2035]" placeholder="بحث عن منتج أو باركود" aria-label="بحث المنتجات بالاسم أو الباركود" value={search} onChange={(event) => { setSearch(event.target.value); setVisibleProductCount(24) }} />
+          <div className="quick-sale-search-wrap">
+          <input ref={searchInputRef} className="quick-sale-search min-h-[54px] w-full rounded-xl border border-slate-200 bg-white px-4 text-sm shadow-[0_2px_8px_rgba(15,34,56,0.035)] outline-none transition placeholder:text-slate-400 focus:border-[#e8590c] focus:ring-4 focus:ring-orange-500/10 dark:border-slate-700 dark:bg-[#0b2035]" placeholder="بحث عن منتج أو باركود" aria-label="بحث المنتجات بالاسم أو الباركود" value={search} onChange={(event) => { setSearch(event.target.value); setVisibleProductCount(24) }} />
+          <p className="quick-sale-search-hint mt-2 px-1 text-[11px] text-slate-500">للبحث السريع اضغط F2 · قارئ الباركود يعمل مباشرة عند توصيله</p>
+          </div>
           <div className="mb-3 mt-4 flex items-center justify-between gap-2 px-1">
             <p className="text-sm font-bold text-slate-700">{search.trim() ? 'نتائج البحث' : 'منتجات المحل'} <span className="font-normal text-slate-500">({filtered.length})</span></p>
           </div>
@@ -489,7 +512,7 @@ export function QuickSaleScreen({ store }: Props) {
           )}
         </section>
 
-        <aside className="quick-sale-cart rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_8px_28px_rgba(15,34,56,0.055)] lg:sticky lg:top-24 lg:self-start dark:border-slate-700 dark:bg-[#0b2035]">
+        <aside ref={cartPanelRef} id="quick-sale-cart-panel" aria-label="سلة البيع ومراجعة الدفع" className="quick-sale-cart rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_8px_28px_rgba(15,34,56,0.055)] lg:sticky lg:top-24 lg:self-start dark:border-slate-700 dark:bg-[#0b2035]">
           <div className="flex items-center justify-between gap-3">
             <h2 className="text-base font-black text-[#0f2a47] dark:text-white">سلة البيع</h2>
             <span className="rounded-lg bg-orange-50 px-3 py-1.5 text-xs font-extrabold text-[#c84d0b] dark:bg-orange-300/10 dark:text-orange-200">{lines.length} أصناف</span>
@@ -606,6 +629,17 @@ export function QuickSaleScreen({ store }: Props) {
         </aside>
       </div>
     </main>
+    {lines.length > 0 && !success && (
+      <div className="quick-sale-mobile-dock" role="region" aria-label="ملخص سلة البيع">
+        <div className="quick-sale-mobile-dock-total">
+          <span>الإجمالي الحالي</span>
+          <strong>{formatMoney(total)}</strong>
+        </div>
+        <button type="button" onClick={() => cartPanelRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>
+          مراجعة السلة <span>{lines.length}</span>
+        </button>
+      </div>
+    )}
     </>
   )
 }
