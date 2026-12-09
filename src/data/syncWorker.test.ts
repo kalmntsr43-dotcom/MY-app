@@ -991,6 +991,9 @@ describe('ordered sync worker', () => {
         conversion_factor_snapshot: null,
         unit_price: 100,
         line_total: 100,
+        variant_id: null,
+        variant_label_snapshot: null,
+        category_snapshot: 'غير مصنف',
       }],
     }))
     expect(await getSyncEntityMapping(STORE_ID, 'sale', saleId)).toMatchObject({
@@ -1128,6 +1131,8 @@ describe('ordered sync worker', () => {
         conversion_factor_snapshot: null,
         unit_cost: 100,
         line_total: 200,
+        variant_id: null,
+        variant_label_snapshot: null,
       }],
     }))
     expect(await getSyncEntityMapping(STORE_ID, 'purchase', purchaseId)).toMatchObject({
