@@ -63,7 +63,10 @@ export function validateBackup(value: unknown): { valid: boolean; message: strin
   if (!record.tables || typeof record.tables !== 'object' || Array.isArray(record.tables)) {
     return { valid: false, message: 'لا يحتوي الملف على بيانات الجداول' }
   }
-  const normalizedTables = { ...record.tables, productVariants: Array.isArray(record.tables.productVariants) ? record.tables.productVariants : [] }
+  const normalizedTables: Record<string, unknown[]> = {
+    ...record.tables,
+    productVariants: Array.isArray(record.tables.productVariants) ? record.tables.productVariants : [],
+  }
   if (record.schemaVersion >= 3 && !Array.isArray(record.tables.productVariants)) {
     return { valid: false, message: 'النسخة الحديثة لا تحتوي على جدول متغيرات المنتجات' }
   }
