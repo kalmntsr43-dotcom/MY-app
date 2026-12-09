@@ -122,10 +122,15 @@ export function QuickSaleScreen({ store }: Props) {
   // F2 returns the cashier to product search; Escape clears only that search field.
   useEffect(() => {
     const handlePosShortcut = (event: KeyboardEvent) => {
-      if (event.key === 'F2') {
+      if (event.key === 'F2' && !variantPickerProduct) {
         event.preventDefault()
         searchInputRef.current?.focus()
         searchInputRef.current?.select()
+      }
+      if (event.key === 'Escape' && variantPickerProduct) {
+        event.preventDefault()
+        setVariantPickerProduct(null)
+        return
       }
       if (event.key === 'Escape' && document.activeElement === searchInputRef.current && search) {
         event.preventDefault()
@@ -135,7 +140,7 @@ export function QuickSaleScreen({ store }: Props) {
     }
     window.addEventListener('keydown', handlePosShortcut)
     return () => window.removeEventListener('keydown', handlePosShortcut)
-  }, [search])
+  }, [search, variantPickerProduct])
 
   const parsedDiscount = (() => {
     try { return parseIntegerAmount(discount || '0') } catch { return null }
