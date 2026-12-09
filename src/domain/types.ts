@@ -20,10 +20,11 @@ export interface Store extends BaseRecord {
   /** Durable first-link checkpoint; committed with the initial pull cursor. */
   syncBootstrap?: {
     setupIdempotencyKey: string
-    snapshotId: string
     snapshotRequestKey: string
-    baseRevision: number
-    createdAt: string
+    requestStartedAt: string
+    snapshotId?: string
+    baseRevision?: number
+    createdAt?: string
   }
   preventNegativeStock: boolean
   onboardingCompleted?: boolean

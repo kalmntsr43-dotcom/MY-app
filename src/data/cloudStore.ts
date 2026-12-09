@@ -41,6 +41,7 @@ function requiredSafeInteger(value: unknown, label: string): number {
 export async function linkPendingCloudStore(
   store: Store,
   setupIdempotencyKey: string,
+  snapshotRequestKey = `link-bootstrap:${setupIdempotencyKey}`,
 ): Promise<CloudLinkCheckpoint> {
   if (store.syncStatus !== 'pending_link') {
     throw new Error('لا يمكن بدء ربط سحابي لمحل ليس في حالة انتظار الربط.')
@@ -93,7 +94,9 @@ export async function linkPendingCloudStore(
   }
 
   // Stable across retries: a timeout after commit reuses the same snapshot.
-  const snapshotRequestKey = `link-bootstrap:${setupIdempotencyKey}`
+  if (snapshotRequestKey !== `link-bootstrap:${setupIdempotencyKey}`) {
+    throw new Error('مفتاح طلب اللقطة لا يطابق عملية الإعداد الأصلية.')
+  }
   const { data: snapshotData, error: snapshotError } = await client.rpc('begin_store_snapshot', {
     p_store_id: store.id,
     p_request_key: snapshotRequestKey,

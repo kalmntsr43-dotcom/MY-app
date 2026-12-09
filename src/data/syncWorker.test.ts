@@ -302,7 +302,7 @@ describe('ordered sync worker', () => {
     })
     let snapshotAttempts = 0
     let linkAttempts = 0
-    const rpc = vi.fn(async (name: string, args: Record<string, unknown>) => {
+    const rpc = vi.fn(async (name: string, _args: Record<string, unknown>) => {
       if (name === 'link_pending_store_for_current_user') {
         linkAttempts += 1
         return {
@@ -365,6 +365,34 @@ describe('ordered sync worker', () => {
     expect(snapshotCalls).toHaveLength(2)
     expect(snapshotCalls[0][1]).toEqual(snapshotCalls[1][1])
     expect(snapshotCalls[0][1]).toMatchObject({ p_request_key: `link-bootstrap:${setupKey}` })
+  })
+
+  it('fails closed rather than recreating an expired snapshot request', async () => {
+    const setupKey = '91000000-0000-4000-8000-000000000002'
+    const timestamp = '2026-12-09T10:00:00.000Z'
+    await db.stores.put({
+      id: STORE_ID, storeId: STORE_ID, name: 'محل محلي', activity: 'grocery',
+      role: 'owner', ownerUserId: 'local-user-id', syncStatus: 'pending_link',
+      preventNegativeStock: true, createdAt: timestamp, updatedAt: timestamp,
+      syncBootstrap: {
+        setupIdempotencyKey: setupKey,
+        snapshotRequestKey: `link-bootstrap:${setupKey}`,
+        requestStartedAt: new Date(Date.now() - 21 * 60 * 60 * 1000).toISOString(),
+      },
+    })
+    await db.operations.put({
+      id: 'setup-operation-expired', storeId: 'setup', dateKey: '2026-12-09',
+      operation: 'opening', idempotencyKey: setupKey, referenceId: STORE_ID,
+      createdAt: timestamp, updatedAt: timestamp,
+    })
+    const rpc = vi.fn()
+    const auth = { getUser: vi.fn(async () => ({ data: { user: { id: 'local-user-id' } }, error: null })) }
+    vi.mocked(getSupabaseClient).mockReturnValue({ auth, rpc } as never)
+
+    await expect(processStoreSync(STORE_ID)).rejects.toThrow('انتهت نافذة استعادة طلب اللقطة بأمان')
+    expect(rpc).not.toHaveBeenCalled()
+    expect(await db.syncOutbox.where('storeId').equals(STORE_ID).count()).toBe(0)
+    expect(await db.stores.get(STORE_ID)).toMatchObject({ syncStatus: 'pending_link' })
   })
 
   it('blocks Outbox processing when the local store record is missing', async () => {

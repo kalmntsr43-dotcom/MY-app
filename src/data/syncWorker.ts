@@ -995,55 +995,72 @@ export async function processStoreSync(storeId: string): Promise<StoreSyncSummar
       }
     }
 
+    const expectedSnapshotRequestKey = `link-bootstrap:${setupOperation.idempotencyKey}`
     const savedCheckpoint = localStore.syncBootstrap
-    if (savedCheckpoint) {
-      if (savedCheckpoint.setupIdempotencyKey !== setupOperation.idempotencyKey ||
-          !savedCheckpoint.snapshotId || !savedCheckpoint.snapshotRequestKey ||
-          !Number.isSafeInteger(savedCheckpoint.baseRevision) || savedCheckpoint.baseRevision < 0) {
-        throw new Error('بيانات نقطة بدء الربط لا تطابق عملية الإعداد الأصلية؛ أوقفنا المزامنة لحماية البيانات.')
-      }
+    if (savedCheckpoint &&
+        (savedCheckpoint.setupIdempotencyKey !== setupOperation.idempotencyKey ||
+         savedCheckpoint.snapshotRequestKey !== expectedSnapshotRequestKey ||
+         !Number.isFinite(Date.parse(savedCheckpoint.requestStartedAt)))) {
+      throw new Error('بيانات نقطة بدء الربط لا تطابق عملية الإعداد الأصلية؛ أوقفنا المزامنة لحماية البيانات.')
+    }
+
+    if (savedCheckpoint?.snapshotId && Number.isSafeInteger(savedCheckpoint.baseRevision)) {
+      const baseRevision = savedCheckpoint.baseRevision as number
       if (!initialCursor) {
-        await db.syncCursors.put({
-          storeId,
-          revision: savedCheckpoint.baseRevision,
-          updatedAt: new Date().toISOString(),
-        })
+        await db.syncCursors.put({ storeId, revision: baseRevision, updatedAt: new Date().toISOString() })
         initialCursor = await db.syncCursors.get(storeId)
-      } else if (initialCursor.revision < savedCheckpoint.baseRevision) {
+      } else if (initialCursor.revision < baseRevision) {
         throw new Error('مؤشر المزامنة أقدم من نقطة بدء الربط المحفوظة؛ أوقفنا التقدم بالمؤشر.')
       }
     } else {
       if (initialCursor) {
         throw new Error('يوجد مؤشر مزامنة بلا نقطة ربط موثقة؛ أوقفنا الربط التلقائي ويتطلب الأمر مراجعة.')
       }
-      const checkpoint = await linkPendingCloudStore(localStore, setupOperation.idempotencyKey)
+      const requestStartedAt = savedCheckpoint?.requestStartedAt ?? new Date().toISOString()
+      const ageMs = Date.now() - Date.parse(requestStartedAt)
+      // The server snapshot TTL is 24 hours. Stop with a four-hour safety margin:
+      // the current server function removes expired request rows before replay lookup.
+      if (!Number.isFinite(ageMs) || ageMs < 0 || ageMs >= 20 * 60 * 60 * 1000) {
+        throw new Error('انتهت نافذة استعادة طلب اللقطة بأمان؛ احتفظنا بالمحل والعمليات المحلية ويتطلب الربط مراجعة قبل إعادة المحاولة.')
+      }
+      if (!savedCheckpoint) {
+        await db.stores.put({
+          ...localStore,
+          syncBootstrap: {
+            setupIdempotencyKey: setupOperation.idempotencyKey,
+            snapshotRequestKey: expectedSnapshotRequestKey,
+            requestStartedAt,
+          },
+        })
+      }
+      const checkpoint = await linkPendingCloudStore(
+        localStore,
+        setupOperation.idempotencyKey,
+        expectedSnapshotRequestKey,
+      )
       const createdAt = new Date().toISOString()
       await db.transaction('rw', [db.stores, db.syncCursors], async () => {
         const currentStore = await db.stores.get(storeId)
-        if (!currentStore || currentStore.syncStatus !== 'pending_link') {
-          throw new Error('تغيرت حالة المحل أثناء إنشاء نقطة الربط؛ أوقفنا المزامنة.')
+        if (!currentStore || currentStore.syncStatus !== 'pending_link' ||
+            currentStore.syncBootstrap?.setupIdempotencyKey !== setupOperation.idempotencyKey ||
+            currentStore.syncBootstrap?.snapshotRequestKey !== expectedSnapshotRequestKey) {
+          throw new Error('تغيرت حالة المحل أو هوية طلب اللقطة أثناء الربط؛ أوقفنا المزامنة.')
         }
-        if (currentStore.syncBootstrap &&
-            (currentStore.syncBootstrap.setupIdempotencyKey !== setupOperation.idempotencyKey ||
-             currentStore.syncBootstrap.snapshotId !== checkpoint.snapshotId ||
+        if (currentStore.syncBootstrap.snapshotId &&
+            (currentStore.syncBootstrap.snapshotId !== checkpoint.snapshotId ||
              currentStore.syncBootstrap.baseRevision !== checkpoint.baseRevision)) {
           throw new Error('تعارضت نقطة الربط المحفوظة مع استجابة الخادم؛ أوقفنا المزامنة.')
         }
         await db.stores.put({
           ...currentStore,
           syncBootstrap: {
-            setupIdempotencyKey: setupOperation.idempotencyKey,
+            ...currentStore.syncBootstrap,
             snapshotId: checkpoint.snapshotId,
-            snapshotRequestKey: checkpoint.snapshotRequestKey,
             baseRevision: checkpoint.baseRevision,
             createdAt,
           },
         })
-        await db.syncCursors.add({
-          storeId,
-          revision: checkpoint.baseRevision,
-          updatedAt: createdAt,
-        })
+        await db.syncCursors.add({ storeId, revision: checkpoint.baseRevision, updatedAt: createdAt })
       })
       initialCursor = await db.syncCursors.get(storeId)
     }
