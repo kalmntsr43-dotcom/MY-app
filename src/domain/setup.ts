@@ -65,6 +65,54 @@ function assertSetupIdentity(priorStore: Store | undefined, input: SetupInput): 
   return priorStore
 }
 
+async function createSetupFingerprint(input: SetupInput): Promise<string> {
+  // Hash the normalized setup payload so retries cannot silently reuse a key
+  // for different opening balances, products, parties, or store settings.
+  const canonicalPayload = JSON.stringify({
+    storeId: input.storeId,
+    ownerUserId: input.ownerUserId,
+    storeName: input.storeName.trim(),
+    activity: input.activity,
+    openingCash: normalizeInteger(input.openingCash),
+    preventNegativeStock: input.preventNegativeStock ?? true,
+    explicitDateKey: input.dateKey ?? null,
+    inventory: input.inventory.map((item) => ({
+      name: item.name.trim(),
+      quantity: normalizeInteger(item.quantity),
+      costPerUnit: normalizeInteger(item.costPerUnit),
+      retailPrice: normalizeInteger(item.retailPrice ?? 0),
+      barcode: item.barcode?.trim() || null,
+    })),
+    customerDebts: input.customerDebts.map((item) => ({
+      name: item.name.trim(),
+      phone: item.phone?.trim() || null,
+      amount: normalizeInteger(item.amount),
+    })),
+    supplierDebts: input.supplierDebts.map((item) => ({
+      name: item.name.trim(),
+      phone: item.phone?.trim() || null,
+      amount: normalizeInteger(item.amount),
+    })),
+  })
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(canonicalPayload))
+  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('')
+}
+
+function assertSetupRequest(
+  priorStore: Store | undefined,
+  input: SetupInput,
+  storedFingerprint: string | undefined,
+  requestFingerprint: string,
+): Store {
+  const store = assertSetupIdentity(priorStore, input)
+  // Older local operation rows predate fingerprints; preserve their safe
+  // identity-only retry behavior rather than invalidating existing devices.
+  if (storedFingerprint && storedFingerprint !== requestFingerprint) {
+    throw new Error('مفتاح منع التكرار مستخدم مسبقاً لبيانات إعداد مختلفة؛ استخدم طلب إعداد جديداً إذا كنت تقصد إنشاء إعداد آخر.')
+  }
+  return store
+}
+
 export function normalizeInteger(value: string | number): number {
   return parseIntegerAmount(arabicDigitsToEnglish(String(value)))
 }
@@ -79,15 +127,19 @@ export async function completeFirstRun(input: SetupInput): Promise<Store> {
     throw new Error('تعذر تثبيت هوية المحل وطلب الإعداد؛ أعد فتح الإعداد وحاول مجدداً.')
   }
 
+  const requestFingerprint = await createSetupFingerprint(input)
+
   // A completed local setup must not trigger another cloud write on a repeated submit.
   const priorOperation = await db.operations
     .where('[storeId+idempotencyKey]')
     .equals(['setup', input.idempotencyKey])
     .first()
   if (priorOperation) {
-    const priorStore = assertSetupIdentity(
+    const priorStore = assertSetupRequest(
       await db.stores.get(priorOperation.referenceId),
       input,
+      priorOperation.setupFingerprint,
+      requestFingerprint,
     )
     if (priorStore.onboardingCompleted) return priorStore
   }
@@ -112,9 +164,11 @@ export async function completeFirstRun(input: SetupInput): Promise<Store> {
         .equals(['setup', input.idempotencyKey])
         .first()
       if (existing) {
-        return assertSetupIdentity(
+        return assertSetupRequest(
           await db.stores.get(existing.referenceId),
           input,
+          existing.setupFingerprint,
+          requestFingerprint,
         )
       }
 
@@ -324,6 +378,7 @@ export async function completeFirstRun(input: SetupInput): Promise<Store> {
         dateKey,
         operation: 'opening',
         idempotencyKey: input.idempotencyKey,
+        setupFingerprint: requestFingerprint,
         referenceId: storeId,
         createdAt: timestamp,
         updatedAt: timestamp,
