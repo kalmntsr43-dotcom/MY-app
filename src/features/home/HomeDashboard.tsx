@@ -8,6 +8,7 @@ import { db } from '../../data/db'
 import { buildStoreReport } from '../../domain/reports'
 import { formatMoney } from '../../domain/money'
 import type { Store } from '../../domain/types'
+import { adenDateKey } from '../../domain/ledger'
 
 interface Props { store: Store }
 interface DashboardData {
@@ -33,9 +34,8 @@ function daysUntilExpiry(value?: string): number | null {
   if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return null
   const expiry = new Date(`${value}T00:00:00Z`)
   if (!Number.isFinite(expiry.getTime()) || expiry.toISOString().slice(0, 10) !== value) return null
-  const today = new Date()
-  const todayUtc = Date.UTC(today.getFullYear(), today.getMonth(), today.getDate())
-  return Math.ceil((expiry.getTime() - todayUtc) / 86_400_000)
+  const today = new Date(`${adenDateKey()}T00:00:00Z`)
+  return Math.round((expiry.getTime() - today.getTime()) / 86_400_000)
 }
 
 export function HomeDashboard({ store }: Props) {
@@ -145,14 +145,14 @@ export function HomeDashboard({ store }: Props) {
   const updatedLabel = lastUpdated ? new Intl.DateTimeFormat('ar-YE', { hour: '2-digit', minute: '2-digit' }).format(lastUpdated) : ''
   const expiredLots = data.expiryAlerts.filter((item) => item.days < 0)
   const soonToExpireLots = data.expiryAlerts.filter((item) => item.days >= 0)
-  const attentionCount = data.lowStock + data.expiryAlerts.length + (data.customerDebt > 0 ? 1 : 0) + (data.supplierDebt > 0 ? 1 : 0)
+  const attentionCount = [expiredLots.length, soonToExpireLots.length, data.lowStock, data.unknownCostLineCount].filter((count) => count > 0).length
 
   const cards = [
     { to: '/reports', label: 'مبيعات اليوم', value: formatMoney(data.sales), hint: 'صافي المبيعات بعد المرتجعات', icon: ShoppingCart, accent: 'border-r-[#e8590c]' },
     { to: '/reports', label: 'الربح التقديري اليوم', value: formatMoney(data.profit), hint: data.unknownCostLineCount > 0 ? 'توجد مبيعات بتكلفة غير مكتملة' : 'حسب التكاليف المسجلة والمرتجعات', icon: TrendingUp, accent: 'border-r-emerald-600' },
     { to: '/cash', label: 'رصيد الصندوق الحالي', value: formatMoney(data.cash), hint: 'الرصيد المسجل في الصندوق', icon: Wallet, accent: 'border-r-[#0f2a47]' },
-    { to: '/debts', label: 'ديون العملاء', value: formatMoney(data.customerDebt), hint: 'مبالغ لم تُحصّل بعد', icon: HandCoins, accent: 'border-r-amber-500' },
-    { to: '/debts', label: 'مستحقات الموردين', value: formatMoney(data.supplierDebt), hint: 'مبالغ متبقية للموردين', icon: CircleDollarSign, accent: 'border-r-slate-400' },
+    { to: '/debts', label: 'ديون العملاء المفتوحة', value: formatMoney(data.customerDebt), hint: 'إجمالي الأرصدة غير المسددة', icon: HandCoins, accent: 'border-r-amber-500' },
+    { to: '/debts', label: 'ديون الموردين المفتوحة', value: formatMoney(data.supplierDebt), hint: 'إجمالي الأرصدة غير المسددة', icon: CircleDollarSign, accent: 'border-r-slate-400' },
     { to: '/inventory', label: 'أصناف تحتاج متابعة', value: String(data.lowStock), hint: `من أصل ${data.productCount} صنف نشط`, icon: Package, accent: data.lowStock > 0 ? 'border-r-amber-500' : 'border-r-emerald-600' },
   ]
 
@@ -202,11 +202,11 @@ export function HomeDashboard({ store }: Props) {
               <p className="mt-1 text-xs text-slate-500">تنبيهات تشغيلية مستخرجة من سجلات المحل، وليست مهاماً افتراضية.</p>
             </div>
             {attentionCount > 0
-              ? <span className="dashboard-attention-count rounded-full px-3 py-1 text-xs font-extrabold">إجمالي المؤشرات: {attentionCount}</span>
+              ? <span className="dashboard-attention-count rounded-full px-3 py-1 text-xs font-extrabold">أنواع التنبيهات: {attentionCount}</span>
               : <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-800"><CheckCircle2 size={14} /> لا توجد تنبيهات ظاهرة</span>}
           </div>
           {attentionCount === 0 ? (
-            <p className="rounded-xl bg-slate-50 px-3 py-3 text-sm leading-6 text-slate-600">لا تظهر حالياً أصناف منخفضة المخزون أو دفعات قريبة الانتهاء أو أرصدة ديون قائمة في البيانات المحمّلة.</p>
+            <p className="rounded-xl bg-slate-50 px-3 py-3 text-sm leading-6 text-slate-600">لا تظهر حالياً أصناف منخفضة المخزون أو دفعات مسجلة منتهية أو قريبة الانتهاء، ولا توجد مبيعات اليوم بتكلفة غير معروفة.</p>
           ) : (
             <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
               {expiredLots.length > 0 && (
@@ -230,17 +230,10 @@ export function HomeDashboard({ store }: Props) {
                   <ArrowLeft size={16} className="mr-auto shrink-0" />
                 </NavLink>
               )}
-              {data.customerDebt > 0 && (
-                <NavLink to="/debts" className="dashboard-alert dashboard-alert-neutral flex min-h-[76px] items-center gap-3 rounded-xl border p-3">
-                  <HandCoins size={20} className="shrink-0" />
-                  <span className="min-w-0"><strong className="block text-sm">أرصدة عملاء قائمة</strong><span className="mt-1 block text-xs leading-5">{formatMoney(data.customerDebt)} لم تُحصّل بعد</span></span>
-                  <ArrowLeft size={16} className="mr-auto shrink-0" />
-                </NavLink>
-              )}
-              {data.supplierDebt > 0 && (
-                <NavLink to="/debts" className="dashboard-alert dashboard-alert-neutral flex min-h-[76px] items-center gap-3 rounded-xl border p-3">
-                  <CircleDollarSign size={20} className="shrink-0" />
-                  <span className="min-w-0"><strong className="block text-sm">مستحقات موردين قائمة</strong><span className="mt-1 block text-xs leading-5">{formatMoney(data.supplierDebt)} متبقية للسداد</span></span>
+              {data.unknownCostLineCount > 0 && (
+                <NavLink to="/products" className="dashboard-alert dashboard-alert-warning flex min-h-[76px] items-center gap-3 rounded-xl border p-3">
+                  <AlertTriangle size={20} className="shrink-0" />
+                  <span className="min-w-0"><strong className="block text-sm">{data.unknownCostLineCount} أسطر مبيعات بتكلفة غير معروفة</strong><span className="mt-1 block text-xs leading-5">راجع تكاليف الأصناف قبل الاعتماد على الربح التقديري</span></span>
                   <ArrowLeft size={16} className="mr-auto shrink-0" />
                 </NavLink>
               )}
@@ -324,17 +317,6 @@ export function HomeDashboard({ store }: Props) {
           </div>
         )}
       </section>
-
-      {!loading && !error && data.unknownCostLineCount > 0 && (
-        <section className="dashboard-data-quality mt-4 flex items-start gap-3 rounded-xl border p-4" role="status" aria-live="polite">
-          <AlertTriangle size={19} className="mt-0.5 shrink-0" />
-          <div className="min-w-0">
-            <p className="text-sm font-extrabold">تنبيه: رقم الربح يحتاج مراجعة</p>
-            <p className="mt-1 text-xs leading-6">هناك {data.unknownCostLineCount} أسطر مبيعات لم تُعرف تكلفتها. لذلك قد لا يعكس الربح التقديري كامل الواقع؛ راجع تكاليف الأصناف قبل الاعتماد عليه.</p>
-          </div>
-          <NavLink to="/products" className="mr-auto inline-flex min-h-11 shrink-0 items-center rounded-lg border px-3 text-xs font-bold">مراجعة الأصناف</NavLink>
-        </section>
-      )}
 
       {!loading && !error && data.topProduct && (
         <section className="mt-5 flex items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4">
