@@ -377,7 +377,7 @@ export default function ShopWorkspace() {
       )}
 
       <div className="mx-auto flex max-w-[1600px]">
-        <aside className="workspace-sidebar sticky top-[68px] hidden h-[calc(100vh-68px)] w-[264px] shrink-0 flex-col overflow-y-auto border-l border-slate-200 bg-white px-3 py-4 lg:flex">
+        <aside className="workspace-sidebar sticky top-[72px] hidden h-[calc(100vh-72px)] w-[248px] shrink-0 flex-col overflow-y-auto border-l border-slate-200 bg-white px-3 py-4 lg:flex">
           <div className="workspace-store-card mb-6 rounded-2xl border border-slate-100 p-4">
             <p className="text-[11px] font-bold text-slate-500">تعمل الآن في</p>
             <p className="mt-1 truncate text-sm font-black text-[#0f2a47]">{store.name}</p>
