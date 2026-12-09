@@ -1932,3 +1932,83 @@ textarea:focus-visible {
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
 }
+
+
+/* Auth input repair — explicit touch targets and a fixed Yemen dialing prefix. */
+.auth-form-card form,
+.auth-form-card .auth-field,
+.auth-form-card .auth-input-wrap {
+  position: relative;
+  z-index: 2;
+}
+.auth-form-card .auth-input {
+  position: relative;
+  z-index: 3;
+  pointer-events: auto;
+  user-select: text;
+  -webkit-user-select: text;
+  touch-action: manipulation;
+}
+.auth-phone-wrap {
+  display: flex;
+  direction: ltr;
+  align-items: stretch;
+  min-height: 54px;
+  overflow: hidden;
+  border: 1px solid #D8E0E9;
+  border-radius: 13px;
+  background: #FAFBFC;
+}
+.auth-phone-wrap:focus-within {
+  border-color: var(--accent-700);
+  background: #FFFFFF;
+  box-shadow: 0 0 0 4px rgba(11,107,101,.09);
+}
+.auth-country-code {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 104px;
+  padding: 0 13px;
+  border-right: 1px solid #D8E0E9;
+  background: #F0F4F7;
+  color: #16324F;
+  font-size: 15px;
+  font-weight: 800;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.auth-phone-wrap .auth-phone-input {
+  min-width: 0;
+  min-height: 52px;
+  flex: 1 1 auto;
+  border: 0;
+  border-radius: 0;
+  padding: 0 14px;
+  background: transparent;
+  text-align: left;
+  letter-spacing: .06em;
+}
+.auth-phone-wrap .auth-phone-input:focus {
+  border: 0;
+  outline: 0;
+  box-shadow: none;
+  background: transparent;
+}
+.auth-field-hint {
+  display: block;
+  margin-top: 6px;
+  color: #667085;
+  font-size: 11px;
+}
+.auth-form-card input:not(:disabled) {
+  cursor: text;
+}
+@media (max-width: 480px) {
+  .auth-form-panel { padding: 24px 18px; }
+  .auth-form-card .auth-field { margin-top: 16px; }
+  .auth-phone-wrap { min-height: 54px; }
+  .auth-country-code { min-width: 96px; padding-inline: 10px; }
+}
