@@ -116,7 +116,8 @@ export function validateBackup(value: unknown): { valid: boolean; message: strin
       return invalidReference('تحتوي النسخة على فاتورة بيع مرتبطة بعميل غير موجود أو تابع لمحل آخر')
     }
     if (!Array.isArray(sale.lines) || sale.lines.some((line) =>
-      !line || typeof line !== 'object' || !sameStoreReference('products', (line as Record<string, unknown>).productId, sale.storeId)
+      !line || typeof line !== 'object' || !sameStoreReference('products', (line as Record<string, unknown>).productId, sale.storeId) ||
+      ((line as Record<string, unknown>).variantId !== undefined && !sameStoreReference('productVariants', (line as Record<string, unknown>).variantId, sale.storeId))
     )) return invalidReference('تحتوي النسخة على فاتورة بيع مرتبطة بصنف غير موجود أو تابع لمحل آخر')
   }
   for (const purchase of rows.purchases) {
@@ -124,7 +125,8 @@ export function validateBackup(value: unknown): { valid: boolean; message: strin
       return invalidReference('تحتوي النسخة على فاتورة شراء مرتبطة بمورد غير موجود أو تابع لمحل آخر')
     }
     if (!Array.isArray(purchase.lines) || purchase.lines.some((line) =>
-      !line || typeof line !== 'object' || !sameStoreReference('products', (line as Record<string, unknown>).productId, purchase.storeId)
+      !line || typeof line !== 'object' || !sameStoreReference('products', (line as Record<string, unknown>).productId, purchase.storeId) ||
+      ((line as Record<string, unknown>).variantId !== undefined && !sameStoreReference('productVariants', (line as Record<string, unknown>).variantId, purchase.storeId))
     )) return invalidReference('تحتوي النسخة على فاتورة شراء مرتبطة بصنف غير موجود أو تابع لمحل آخر')
   }
   for (const debt of rows.debts) {
@@ -177,7 +179,8 @@ export function validateBackup(value: unknown): { valid: boolean; message: strin
   for (const returned of rows.saleReturns) {
     if (!sameStoreReference('sales', returned.saleId, returned.storeId) ||
         !Array.isArray(returned.lines) || returned.lines.some((line) =>
-          !line || typeof line !== 'object' || !sameStoreReference('products', (line as Record<string, unknown>).productId, returned.storeId)
+          !line || typeof line !== 'object' || !sameStoreReference('products', (line as Record<string, unknown>).productId, returned.storeId) ||
+          ((line as Record<string, unknown>).variantId !== undefined && !sameStoreReference('productVariants', (line as Record<string, unknown>).variantId, returned.storeId))
         )) return invalidReference('تحتوي النسخة على مرتجع بيع مرتبط بفاتورة أو صنف غير موجود')
   }
   for (const returned of rows.purchaseReturns) {
