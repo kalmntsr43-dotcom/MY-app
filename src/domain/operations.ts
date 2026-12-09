@@ -499,7 +499,7 @@ export async function createPurchase(input: PurchaseInput): Promise<Purchase> {
   for (const line of input.lines) {
     if (!Number.isSafeInteger(line.quantity) || line.quantity <= 0) throw new Error('كمية الشراء يجب أن تكون عدداً صحيحاً موجباً')
     if (!Number.isSafeInteger(line.unitCost) || line.unitCost < 0) throw new Error('تكلفة الشراء غير صحيحة')
-    if (line.expiryDate !== undefined && (!/^\\d{4}-\\d{2}-\\d{2}$/.test(line.expiryDate) || !Number.isFinite(Date.parse(`${line.expiryDate}T00:00:00Z`)) || new Date(`${line.expiryDate}T00:00:00Z`).toISOString().slice(0, 10) !== line.expiryDate)) throw new Error('تاريخ انتهاء الصلاحية غير صحيح')
+    if (line.expiryDate !== undefined && (!/^\d{4}-\d{2}-\d{2}$/.test(line.expiryDate) || !Number.isFinite(Date.parse(`${line.expiryDate}T00:00:00Z`)) || new Date(`${line.expiryDate}T00:00:00Z`).toISOString().slice(0, 10) !== line.expiryDate)) throw new Error('تاريخ انتهاء الصلاحية غير صحيح')
     const expectedLineTotal = line.quantity * line.unitCost
     if (!Number.isSafeInteger(expectedLineTotal) || (line.lineTotal !== undefined && line.lineTotal !== expectedLineTotal)) throw new Error('إجمالي سطر الشراء غير صحيح')
   }
