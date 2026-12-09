@@ -6,8 +6,7 @@ const sourceFiles = import.meta.glob([
 ], { eager: true, query: '?raw', import: 'default' })
 const workspace = sourceFiles['./ShopWorkspace.tsx'] as string
 const dashboard = sourceFiles['./features/home/HomeDashboard.tsx'] as string
-const styleFiles = import.meta.glob('./index.css', { eager: true, query: '?raw', import: 'default' })
-const styles = styleFiles['./index.css'] as string
+import styles from './index.css?raw'
 
 describe('phase 4 — navigation, home and workspace layout modes', () => {
   it('offers a real phone/computer mode switch with a stable local preference', () => {
