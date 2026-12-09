@@ -100,6 +100,7 @@ export default function ShopWorkspace() {
   const { dark, toggleDark } = useWorkspaceTheme()
   const [layoutMode, setLayoutMode] = useState<WorkspaceLayoutMode>(readLayoutMode)
   const [store, setStore] = useState<StoreType | null>(null)
+  const [availableStores, setAvailableStores] = useState<StoreType[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [moreOpen, setMoreOpen] = useState(false)
@@ -176,8 +177,9 @@ export default function ShopWorkspace() {
           ((memberships ?? []).length === 0 && item.syncStatus === 'pending_link' && item.ownerUserId === userResult.session.user.id)
         ),
       )
+      setAvailableStores(stores)
       const preferredId = localStorage.getItem(ACTIVE_STORE_KEY)
-      const active = stores.find((item) => item.id === preferredId) ?? stores[0] ?? null
+      const active = stores.find((item) => item.id === preferredId) ?? (stores.length === 1 ? stores[0] : null)
       setStore(active)
       if (active) localStorage.setItem(ACTIVE_STORE_KEY, active.id)
     } catch (caught) {
@@ -305,6 +307,24 @@ export default function ShopWorkspace() {
 
   if (loading) return <LoadingWorkspace />
   if (error) return <WorkspaceError message={error} retry={() => void loadStore()} />
+  if (!store && availableStores.length > 1) {
+    return (
+      <div dir="rtl" className="min-h-screen bg-[#f3f6f9] px-4 py-10">
+        <div className="mx-auto max-w-xl rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
+          <h1 className="text-xl font-black text-[#0f2a47]">اختر المحل الذي تريد فتحه</h1>
+          <p className="mt-2 text-sm leading-6 text-slate-600">وجدنا أكثر من محل مرتبط بهذا الحساب. اختر واحداً؛ لن ننشئ محلاً إضافياً تلقائياً.</p>
+          <div className="mt-5 grid gap-2">
+            {availableStores.map((item) => (
+              <button key={item.id} type="button" onClick={() => { setStore(item); localStorage.setItem(ACTIVE_STORE_KEY, item.id) }} className="flex min-h-14 items-center justify-between rounded-xl border border-slate-200 px-4 text-right font-bold text-[#0f2a47] hover:border-[#e8590c] hover:bg-orange-50">
+                <span>{item.name}</span><span className="text-xs font-semibold text-slate-500">فتح المحل</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+    )
+  }
+
   if (!store) {
     return (
       <div dir="rtl" className="min-h-screen bg-[#f3f6f9]">
@@ -321,6 +341,7 @@ export default function ShopWorkspace() {
         <Suspense fallback={<LoadingWorkspace />}>
           <FirstRunWizard onComplete={(created) => {
             setStore(created)
+            setAvailableStores([created])
             localStorage.setItem(ACTIVE_STORE_KEY, created.id)
           }} />
         </Suspense>
@@ -346,6 +367,14 @@ export default function ShopWorkspace() {
             {store.syncStatus === 'pending_link' ? 'محفوظ على هذا الجهاز · بانتظار الربط السحابي' : 'إدارة المحل'}
           </div>
           <div className="flex shrink-0 items-center gap-1 sm:gap-2">
+            {availableStores.length > 1 && (
+              <select aria-label="تبديل المحل" value={store.id} onChange={(event) => {
+                const selected = availableStores.find((item) => item.id === event.target.value)
+                if (selected) { setStore(selected); localStorage.setItem(ACTIVE_STORE_KEY, selected.id) }
+              }} className="max-w-32 rounded-xl border border-slate-200 bg-white px-2 py-2 text-xs font-bold text-[#0f2a47] sm:max-w-48 sm:px-3">
+                {availableStores.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+              </select>
+            )}
             <button
               type="button"
               onClick={toggleDark}
