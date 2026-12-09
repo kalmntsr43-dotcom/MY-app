@@ -67,6 +67,14 @@ function mapSaleLine(raw: Row): Sale['lines'][number] {
     lineTotal: number(raw.lineTotal, 'إجمالي سطر البيع'),
     cost: number(raw.cost, 'تكلفة السطر'),
     costKnown: raw.costKnown === true,
+    lotAllocations: Array.isArray(raw.lotAllocations) ? raw.lotAllocations.map((item) => {
+      const allocation = record(item, 'توزيع دفعة البيع')
+      return {
+        purchaseId: text(allocation.purchaseId, 'فاتورة دفعة البيع'),
+        purchaseLineId: text(allocation.purchaseLineId, 'سطر دفعة البيع'),
+        quantity: number(allocation.quantity, 'كمية دفعة البيع'),
+      }
+    }) : undefined,
   }
 }
 
@@ -82,6 +90,7 @@ function mapPurchaseLine(raw: Row): Purchase['lines'][number] {
     conversionFactorSnapshot: raw.conversionFactorSnapshot == null ? undefined : number(raw.conversionFactorSnapshot, 'معامل التحويل'),
     unitCost: number(raw.unitCost, 'تكلفة الشراء'),
     lineTotal: number(raw.lineTotal, 'إجمالي سطر الشراء'),
+    expiryDate: typeof raw.expiryDate === 'string' ? raw.expiryDate : undefined,
   }
 }
 
@@ -96,6 +105,14 @@ function mapReturnLines(rows: Row[], type: 'sale' | 'purchase') {
         quantity: number(row.quantity, 'كمية المرتجع'),
         amount: number(row.amount, 'قيمة المرتجع'),
         cost: number(row.cost, 'تكلفة المرتجع'),
+        lotAllocations: Array.isArray(row.lotAllocations) ? row.lotAllocations.map((item) => {
+          const allocation = record(item, 'توزيع دفعة المرتجع')
+          return {
+            purchaseId: text(allocation.purchaseId, 'فاتورة دفعة المرتجع'),
+            purchaseLineId: text(allocation.purchaseLineId, 'سطر دفعة المرتجع'),
+            quantity: number(allocation.quantity, 'كمية دفعة المرتجع'),
+          }
+        }) : undefined,
       })
     : ({
         purchaseLineId: text(row.purchaseLineId, 'سطر فاتورة الشراء'),
@@ -259,6 +276,9 @@ export async function hydrateEmptyStoreFromSnapshot(
     for (const line of item.lines) {
       requireReference(productIds.has(line.productId), 'منتج فاتورة البيع')
       validateVariantReference(line.productId, line.variantId)
+      for (const allocation of line.lotAllocations ?? []) {
+        requireReference(purchaseIds.has(allocation.purchaseId) && purchaseLineIds.has(allocation.purchaseLineId), 'دفعة شراء سطر البيع')
+      }
     }
   }
   for (const item of purchases) {
@@ -285,6 +305,9 @@ export async function hydrateEmptyStoreFromSnapshot(
     for (const line of item.lines) {
       requireReference(productIds.has(line.productId) && saleLineIds.has(String(line.saleLineId)), 'سطر مرتجع البيع')
       validateVariantReference(line.productId, line.variantId)
+      for (const allocation of line.lotAllocations ?? []) {
+        requireReference(purchaseIds.has(allocation.purchaseId) && purchaseLineIds.has(allocation.purchaseLineId), 'دفعة شراء مرتجع البيع')
+      }
     }
   }
   for (const item of purchaseReturns) {
