@@ -244,7 +244,7 @@ export async function createSale(input: SaleInput): Promise<Sale> {
     throw new Error('سعر البيع يجب أن يكون عدداً صحيحاً غير سالب')
   }
 
-  return db.transaction('rw', [db.operations, db.products, db.productVariants, db.purchases, db.stores, db.sales, db.customers, db.debts, db.cashAccounts, db.cashMovements, db.stockMovements, db.syncOutbox], async () => {
+  return db.transaction('rw', [db.operations, db.products, db.productVariants, db.purchases, db.saleReturns, db.purchaseReturns, db.stores, db.sales, db.customers, db.debts, db.cashAccounts, db.cashMovements, db.stockMovements, db.syncOutbox], async () => {
     const existingOperation = await db.operations.where('[storeId+idempotencyKey]').equals([input.storeId, input.idempotencyKey]).first()
     if (existingOperation) {
       const existing = await db.sales.get(existingOperation.referenceId)
