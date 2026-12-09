@@ -11,11 +11,13 @@ import {
 } from './domain/messageTemplates'
 
 describe('phase 8 message templates', () => {
+  const storageValues = new Map<string, string>()
+
   beforeEach(() => {
+    storageValues.clear()
     vi.stubGlobal('localStorage', {
-      values: new Map<string, string>(),
-      getItem(key: string) { return this.values.get(key) ?? null },
-      setItem(key: string, value: string) { this.values.set(key, value) },
+      getItem: (key: string) => storageValues.get(key) ?? null,
+      setItem: (key: string, value: string) => storageValues.set(key, value),
     })
   })
 
