@@ -35,6 +35,7 @@ const CATEGORY_ATTRIBUTE_FIELDS: Record<string, Array<{ key: string; label: stri
     { key: 'shoeType', label: 'نوع الحذاء', placeholder: 'رياضي، رسمي، يومي...' },
   ],
   'عطور وتجميل': [
+    { key: 'expiryDate', label: 'تاريخ انتهاء الصلاحية', placeholder: 'اختر التاريخ' },
     { key: 'concentration', label: 'التركيز', placeholder: 'EDP، EDT، مركز...' },
     { key: 'scentFamily', label: 'عائلة الرائحة', placeholder: 'شرقي، زهري، خشبي...' },
     { key: 'brand', label: 'الماركة', placeholder: 'اسم الماركة' },
@@ -548,7 +549,7 @@ export function ProductsScreen({ store }: Props) {
             {(CATEGORY_ATTRIBUTE_FIELDS[draft.category] ?? []).map((field) => (
               <label key={field.key} className="block">
                 <span className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-300">{field.label}</span>
-                <input className="min-h-12 w-full rounded-xl border px-3 dark:border-slate-700 dark:bg-[#0f2a47]" placeholder={field.placeholder}
+                <input type={field.key === 'expiryDate' ? 'date' : 'text'} className="min-h-12 w-full rounded-xl border px-3 dark:border-slate-700 dark:bg-[#0f2a47]" placeholder={field.placeholder}
                   value={attributeDraft[field.key] ?? ''}
                   onChange={(event) => setAttributeDraft((current) => ({ ...current, [field.key]: event.target.value }))} />
               </label>
