@@ -301,6 +301,10 @@ export interface StockCount extends BaseRecord {
   systemQuantity: number
   actualQuantity: number
   difference: number
+  /** Signed stock valuation change caused by this count. */
+  costImpact?: number
+  /** Purchase lots consumed by a negative count adjustment; positive counts create no purchase lot. */
+  lotAllocations?: LotAllocation[]
   note?: string
   idempotencyKey: string
 }
