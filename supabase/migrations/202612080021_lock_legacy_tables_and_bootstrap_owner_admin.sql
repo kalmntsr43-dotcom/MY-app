@@ -30,11 +30,9 @@ begin
 end;
 $migration$;
 
--- The existing accounts were confirmed by the owner as owner-controlled accounts.
--- New registrations are not automatically promoted by this migration.
-insert into public.app_admins(user_id)
-select id from auth.users
-on conflict (user_id) do nothing;
+-- Intentionally do not bootstrap administrators from auth.users.
+-- Administrator access must be granted explicitly to a verified account by an existing
+-- trusted project owner; never promote every existing or future user automatically.
 
 commit;
 
