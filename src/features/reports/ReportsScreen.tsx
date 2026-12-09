@@ -63,8 +63,8 @@ export function ReportsScreen({ store }: Props) {
           {periodOptions.map((option) => (
             <button key={option.value} type="button" aria-pressed={period === option.value} onClick={() => setPeriod(option.value)}
               className={period === option.value
-                ? 'min-h-10 rounded-xl bg-[#16324F] px-3.5 text-xs font-bold text-white shadow-sm'
-                : 'min-h-10 rounded-xl px-3.5 text-xs font-semibold text-slate-600 transition hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-white/10'}>
+                ? 'min-h-11 rounded-xl bg-[#16324F] px-3.5 text-xs font-bold text-white shadow-sm'
+                : 'min-h-11 rounded-xl px-3.5 text-xs font-semibold text-slate-600 transition hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-white/10'}>
               {option.label}
             </button>
           ))}
