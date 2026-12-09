@@ -8,6 +8,9 @@ alter table public.purchase_lines
 alter table public.sale_lines
   add column if not exists lot_allocations jsonb not null default '[]'::jsonb;
 
+create index if not exists purchase_lines_store_product_expiry_idx
+  on public.purchase_lines(store_id,product_id,expiry_date);
+
 alter table public.sale_return_lines
   add column if not exists lot_allocations jsonb not null default '[]'::jsonb;
 
@@ -1345,9 +1348,18 @@ declare
   v_restored numeric(20,0);
   v_supplier_returned numeric(20,0);
   v_available numeric(20,0);
+  v_total_allocated numeric(20,0);
 begin
   if coalesce(jsonb_typeof(new.lot_allocations),'array') <> 'array' then
     raise exception 'invalid_sale_lot_allocations';
+  end if;
+
+  select coalesce(sum(x.quantity),0)
+    into v_total_allocated
+  from jsonb_to_recordset(coalesce(new.lot_allocations,'[]'::jsonb))
+    as x(purchase_id uuid,purchase_line_id uuid,quantity numeric);
+  if v_total_allocated < 0 or v_total_allocated > new.quantity then
+    raise exception 'sale_lot_allocations_exceed_sale_quantity';
   end if;
 
   for v_allocation in
