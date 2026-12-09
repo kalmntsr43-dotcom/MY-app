@@ -1357,11 +1357,11 @@ begin
     group by purchase_id,purchase_line_id
   loop
     if v_allocation.purchase_id is null or v_allocation.purchase_line_id is null
-       or v_allocation.quantity <= 0 or v_allocation.quantity <> trunc(v_allocation.quantity) then
+       or v_allocation.quantity is null or v_allocation.quantity <= 0 or v_allocation.quantity <> trunc(v_allocation.quantity) then
       raise exception 'invalid_sale_lot_allocation_item';
     end if;
 
-    select pl.*,p.status
+    select pl,p.status
       into v_purchase_line,v_purchase_status
     from public.purchase_lines pl
     join public.purchases p
