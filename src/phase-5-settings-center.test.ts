@@ -18,7 +18,7 @@ describe('phase 5 — settings center and access boundaries', () => {
   })
 
   it('makes clear that the current local role selector is not secure employee authorization', () => {
-    expect(settings).toContain('ليس صلاحية أمنية')
+    expect(settings).toContain('ليس حساب موظف أو صلاحية خادمية')
     expect(settings).toContain('إدارة الحسابات الفعلية غير مفعّلة')
     expect(settings).toContain('ديون العملاء والموردين أرصدة تجارية مستقلة')
     expect(settings).not.toContain('>إضافة موظف<')
