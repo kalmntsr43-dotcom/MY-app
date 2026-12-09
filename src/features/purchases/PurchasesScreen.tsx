@@ -303,6 +303,12 @@ export function PurchasesScreen({ store }: Props) {
             {products.map((product) => <option key={product.id} value={product.id}>{product.name} · المتوفر {product.quantity}</option>)}
           </select>
           </label>
+          {selectedProduct?.attributes && Object.keys(selectedProduct.attributes).length > 0 && (
+            <div className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-600 dark:border-slate-700 dark:bg-white/[0.03]">
+              <span className="font-bold">خصائص الصنف: </span>
+              {Object.entries(selectedProduct.attributes).filter(([, value]) => String(value ?? '').trim()).map(([key, value]) => `${key}: ${value}`).join(' · ')}
+            </div>
+          )}
           {selectedVariants.length > 0 && (
             <label className="block min-w-0 text-xs font-bold text-slate-600">المقاس / اللون
               <select className="mt-2 min-h-12 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm dark:border-slate-600 dark:bg-[#0B1D30] dark:text-slate-100" value={selectedVariantId} onChange={(event) => {
