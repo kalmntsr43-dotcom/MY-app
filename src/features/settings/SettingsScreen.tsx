@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { db } from '../../data/db'
 import { createBackup, importBackup, validateBackup, type BackupPayload } from '../../domain/backup'
 import type { Store } from '../../domain/types'
+import { SettingsOverview } from './SettingsOverview'
 import { DEBT_REMINDER_DEFAULT_TEMPLATE, buildDebtReminderMessage, saveDebtReminderTemplate, getDebtReminderTemplate, validateDebtReminderTemplate } from '../../domain/debtReminderTemplate'
 
 interface Props {
@@ -157,8 +158,15 @@ export function SettingsScreen({ store, onStoreChange }: Props) {
     <main className="page-settings mx-auto w-full max-w-6xl px-3 py-5 sm:px-5 md:px-8">
       <header className="rounded-[1.6rem] border border-slate-200/80 bg-white p-5 shadow-[0_12px_32px_rgba(16,36,58,0.045)] sm:p-6 dark:border-slate-700 dark:bg-[#0b2035]"><p className="text-xs font-extrabold tracking-wide text-[#0B6B65] dark:text-teal-300">التحكم في المحل</p><h1 className="mt-1 text-2xl font-black tracking-tight text-[#16324F] dark:text-slate-100 sm:text-[1.75rem]">الإعدادات</h1><p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500 dark:text-slate-400">إدارة المحلات ورسائل التذكير والنسخ الاحتياطي وحماية البيانات.</p></header>
 
+      <SettingsOverview storeName={store.name} role={store.role} />
+
+      {(error || success) && <div className="mt-4 space-y-2" aria-live="polite" aria-atomic="true">
+        {error && <p className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold leading-6 text-red-800" role="alert">{error}</p>}
+        {success && <p className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-semibold leading-6 text-emerald-800" role="status">{success}</p>}
+      </div>}
+
       <section className="mt-5 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_10px_28px_rgba(16,36,58,0.04)] sm:p-6 dark:border-slate-700 dark:bg-[#0b2035]">
-        <h2 className="font-bold">المحل الحالي</h2>
+        <h2 id="settings-store" className="scroll-mt-28 font-bold">المحل الحالي</h2>
         <p className="mt-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm leading-6 text-amber-900">إدارة المحلات والأدوار السحابية قيد الاستكمال. أزلنا مؤقتاً أدوات التغيير المحلية التي كانت توحي بأنها تغيّر صلاحيات الحساب أو تنشئ محلاً متزامناً، بينما كانت تحفظ على هذا الجهاز فقط.</p>
         <p className="mt-3 text-lg font-bold">{store.name}</p>
         <p className="mt-1 text-sm text-slate-500">الدور الحالي: {store.role === 'owner' ? 'مالك' : store.role === 'manager' ? 'مدير' : 'كاشير'}</p>
@@ -174,7 +182,7 @@ export function SettingsScreen({ store, onStoreChange }: Props) {
       </section>
 
       <section className="mt-5 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_10px_28px_rgba(16,36,58,0.04)] sm:p-6 dark:border-slate-700 dark:bg-[#0b2035]">
-        <h2 className="font-bold">تنبيهات انتهاء الصلاحية</h2>
+        <h2 id="settings-expiry" className="scroll-mt-28 font-bold">تنبيهات انتهاء الصلاحية</h2>
         <p className="mt-2 text-sm leading-6 text-slate-500">حدد قبل كم يوماً من تاريخ الانتهاء تريد ظهور التنبيه. يمكن تعديل المهلة في أي وقت، والإعداد مستقل لكل محل على هذا الجهاز.</p>
         <div className="mt-4 flex flex-wrap items-end gap-3">
           <label className="min-w-[180px] flex-1 text-sm font-semibold">
@@ -213,7 +221,7 @@ export function SettingsScreen({ store, onStoreChange }: Props) {
       </section>
 
       <section className="mt-5 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_10px_28px_rgba(16,36,58,0.04)] sm:p-6 dark:border-slate-700 dark:bg-[#0b2035]">
-        <h2 className="font-bold">رسائل تذكير الديون</h2>
+        <h2 id="settings-debts" className="scroll-mt-28 font-bold">رسائل تذكير الديون</h2>
         <p className="mt-2 text-sm leading-6 text-slate-500">اكتب أسلوب الرسالة الذي يناسبك. سيستخدم النص نفسه عند تجهيز تذكير واتساب أو SMS، مع إدراج بيانات العميل والمحل والمبلغ تلقائياً.</p>
         <div className="mt-3 rounded-xl border border-slate-200/80 bg-slate-50/80 p-3 text-sm leading-7 text-slate-700">
           <p className="font-bold">قواعد ثابتة لا تحذفها من النص:</p>
@@ -250,7 +258,7 @@ export function SettingsScreen({ store, onStoreChange }: Props) {
       </section>
 
       <section className="mt-5 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_10px_28px_rgba(16,36,58,0.04)] sm:p-6 dark:border-slate-700 dark:bg-[#0b2035]">
-        <h2 className="font-bold">النسخ الاحتياطي</h2>
+        <h2 id="settings-backup" className="scroll-mt-28 font-bold">النسخ الاحتياطي</h2>
         {backupReminder && (
           <p className="mt-3 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">
             تذكير: يُفضل عمل نسخة احتياطية الآن وحفظها خارج المتصفح.
@@ -278,7 +286,7 @@ export function SettingsScreen({ store, onStoreChange }: Props) {
       </section>
 
       <section className="mt-5 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_10px_28px_rgba(16,36,58,0.04)] sm:p-6 dark:border-slate-700 dark:bg-[#0b2035]">
-        <h2 className="font-bold">حماية تخزين البيانات</h2>
+        <h2 id="settings-storage" className="scroll-mt-28 font-bold">حماية تخزين البيانات</h2>
         <p className="mt-2 text-sm text-slate-500">
           الحالة: {persistentStorage ? 'التخزين الدائم مفعل' : 'التخزين غير مؤكد كدائم'}
         </p>
@@ -292,8 +300,6 @@ export function SettingsScreen({ store, onStoreChange }: Props) {
         </button>
       </section>
 
-      {error && <p className="mt-4 rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">{error}</p>}
-      {success && <p className="mt-4 rounded-xl bg-emerald-50 px-3 py-2 text-sm text-emerald-800">{success}</p>}
     </main>
   )
 }
