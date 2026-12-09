@@ -5,22 +5,48 @@ begin;
 -- Cost and stock valuation are manager-only data. Keep the rest of the catalog
 -- readable to active store members, while exposing the full row through a
 -- narrowly scoped RPC for managers that need optimistic conflict resolution.
--- A column-level REVOKE is insufficient while a table-level SELECT grant
--- remains. Revoke table SELECT, then grant only the non-cost catalog columns.
-revoke select on public.products, public.product_variants from authenticated;
+-- Revoke table-wide SELECT before granting safe columns. A column-level
+-- REVOKE alone cannot override an existing table-level SELECT privilege.
+-- Keep non-cost catalog/ledger fields readable to authenticated members.
+do $$
+declare
+  v_table text;
+  v_sensitive text[];
+  v_columns text;
+begin
+  for v_table, v_sensitive in
+    select target.table_name, target.sensitive_columns
+    from (values
+      ('products', array['last_known_cost','stock_value']::text[]),
+      ('product_variants', array['unit_cost','stock_value']::text[]),
+      ('purchase_lines', array['unit_cost']::text[]),
+      ('sale_lines', array['cost','cost_known']::text[]),
+      ('sale_return_lines', array['cost']::text[]),
+      ('damages', array['cost']::text[]),
+      ('stock_movements', array['cost_impact']::text[])
+    ) as target(table_name,sensitive_columns)
+  loop
+    execute format('revoke select on table public.%I from authenticated',v_table);
 
-grant select (
-  id, store_id, name, barcode, unit_barcode, carton_barcode, category,
-  quantity, unit, units_per_carton, retail_price, wholesale_price,
-  retail_price_half_kg, retail_price_quarter_kg, reorder_level, archived,
-  size, color, serial_number, warranty, created_at, updated_at, attributes
-) on public.products to authenticated;
+    select string_agg(format('%I',a.attname),', ' order by a.attnum)
+      into v_columns
+    from pg_attribute a
+    where a.attrelid = format('public.%I',v_table)::regclass
+      and a.attnum > 0
+      and not a.attisdropped
+      and not (a.attname = any(v_sensitive));
 
-grant select (
-  id, store_id, product_id, sku, barcode, size, color, model, attributes,
-  quantity, retail_price, wholesale_price, reorder_level, archived,
-  created_at, updated_at
-) on public.product_variants to authenticated;
+    if v_columns is null then
+      raise exception 'No safe SELECT columns found for public.%',v_table;
+    end if;
+
+    execute format(
+      'grant select (%s) on table public.%I to authenticated',
+      v_columns,v_table
+    );
+  end loop;
+end;
+$$;
 
 create or replace function public.read_product_sync_base(
   p_store_id uuid,
