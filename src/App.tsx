@@ -94,7 +94,7 @@ function PasswordRecoveryScreen({ onComplete }: { onComplete: () => void }) {
     }
     setBusy(true);
     try {
-      const { error: updateError } = await getSupabaseClient().auth.updateUser({ password });
+      const { error: updateError } = await getSupabaseClient().auth.updateUser({ password, data: { phone_password_ready: true } });
       if (updateError) throw updateError;
       setPassword("");
       setConfirmPassword("");
