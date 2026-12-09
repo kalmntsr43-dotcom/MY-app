@@ -376,7 +376,11 @@ export default function ShopWorkspace() {
                 const selected = availableStores.find((item) => item.id === event.target.value)
                 if (selected) { setStore(selected); localStorage.setItem(ACTIVE_STORE_KEY, selected.id) }
               }} className="max-w-32 rounded-xl border border-slate-200 bg-white px-2 py-2 text-xs font-bold text-[#0f2a47] sm:max-w-48 sm:px-3">
-                {availableStores.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+                {availableStores.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.syncStatus === 'pending_link' ? `${item.name} · محلي (بانتظار الربط)` : `${item.name} · سحابي`}
+                  </option>
+                ))}
               </select>
             )}
             <button
