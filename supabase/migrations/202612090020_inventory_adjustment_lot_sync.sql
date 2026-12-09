@@ -131,6 +131,8 @@ set search_path = pg_catalog, public
 as $function$
 declare v_result jsonb; v_remote_id uuid; v_product_id uuid; v_existing_allocations jsonb;
 begin
+  if auth.uid() is null then raise exception 'authentication_required'; end if;
+  if p_store_id is null or not public.is_store_member(p_store_id) then raise exception 'store_access_denied'; end if;
   select remote_entity_id into v_remote_id from public.sync_entity_mappings
   where store_id=p_store_id and entity_type='damage' and local_entity_id=p_local_damage_id;
   if v_remote_id is not null then
@@ -163,6 +165,8 @@ set search_path = pg_catalog, public
 as $function$
 declare v_result jsonb; v_remote_id uuid; v_product_id uuid; v_variant_id uuid; v_existing_allocations jsonb;
 begin
+  if auth.uid() is null then raise exception 'authentication_required'; end if;
+  if p_store_id is null or not public.is_store_member(p_store_id) then raise exception 'store_access_denied'; end if;
   select remote_entity_id into v_remote_id from public.sync_entity_mappings
   where store_id=p_store_id and entity_type='damage' and local_entity_id=p_local_damage_id;
   if v_remote_id is not null then
@@ -198,6 +202,8 @@ set search_path = pg_catalog, public
 as $function$
 declare v_result jsonb; v_remote_id uuid; v_product_id uuid; v_existing_allocations jsonb;
 begin
+  if auth.uid() is null then raise exception 'authentication_required'; end if;
+  if p_store_id is null or not public.is_store_member(p_store_id) then raise exception 'store_access_denied'; end if;
   select remote_entity_id into v_remote_id from public.sync_entity_mappings
   where store_id=p_store_id and entity_type='stockCount' and local_entity_id=p_local_count_id;
   if v_remote_id is not null then
@@ -236,6 +242,8 @@ set search_path = pg_catalog, public
 as $function$
 declare v_result jsonb; v_remote_id uuid; v_product_id uuid; v_variant_id uuid; v_existing_allocations jsonb;
 begin
+  if auth.uid() is null then raise exception 'authentication_required'; end if;
+  if p_store_id is null or not public.is_store_member(p_store_id) then raise exception 'store_access_denied'; end if;
   select remote_entity_id into v_remote_id from public.sync_entity_mappings
   where store_id=p_store_id and entity_type='stockCount' and local_entity_id=p_local_count_id;
   if v_remote_id is not null then
