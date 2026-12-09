@@ -47,8 +47,8 @@ export function AuthScreen() {
     setError('')
     setNotice('')
     const normalizedPhone = normalizePhone(phone)
-    if (!/^\+[1-9]\d{7,14}$/.test(normalizedPhone)) {
-      setError('أدخل رقم الهاتف بالصيغة الدولية، مثال: +9677XXXXXXXX.')
+    if (!normalizedPhone) {
+      setError('أدخل رقم هاتف يمني صحيحاً من 9 أرقام يبدأ بالرقم 7.')
       return
     }
     setBusy(true)
@@ -72,8 +72,8 @@ export function AuthScreen() {
     setError('')
     setNotice('')
     const normalizedPhone = normalizePhone(phone)
-    if (!/^\+[1-9]\d{7,14}$/.test(normalizedPhone)) {
-      setError('أدخل رقم الهاتف بالصيغة الدولية أولاً، مثال: +9677XXXXXXXX.')
+    if (!normalizedPhone) {
+      setError('أدخل رقم هاتف يمني صحيحاً من 9 أرقام يبدأ بالرقم 7.')
       return
     }
     setBusy(true)
@@ -123,8 +123,8 @@ export function AuthScreen() {
     setError('')
     setNotice('')
     const normalizedPhone = normalizePhone(phone)
-    if (!/^\+[1-9]\d{7,14}$/.test(normalizedPhone)) {
-      setError('أدخل رقم الهاتف بالصيغة الدولية، مثال: +9677XXXXXXXX.')
+    if (!normalizedPhone) {
+      setError('أدخل رقم هاتف يمني صحيحاً من 9 أرقام يبدأ بالرقم 7.')
       return
     }
     if (password.length < 8) {
@@ -199,6 +199,25 @@ export function AuthScreen() {
               </form>
             ) : (
               <form onSubmit={mode === 'signup' ? (event) => { event.preventDefault(); void sendVerificationCode() } : signIn}>
+                <label className="auth-field">
+                  <span className="auth-field-label">رقم الهاتف</span>
+                  <span className="auth-phone-wrap">
+                    <span className="auth-country-code" aria-label="رمز اليمن">🇾🇪 +967</span>
+                    <input
+                      type="tel"
+                      inputMode="numeric"
+                      autoComplete="tel-national"
+                      dir="ltr"
+                      required
+                      value={phone}
+                      onChange={(event) => setPhone(event.target.value.replace(/\\D/g, '').slice(0, 9))}
+                      placeholder="7XXXXXXXX"
+                      className="auth-input auth-phone-input"
+                      aria-label="رقم الهاتف دون رمز الدولة"
+                    />
+                  </span>
+                  <span className="auth-field-hint">اكتب رقمك فقط دون رمز الدولة</span>
+                </label>
 
                 {mode === 'signin' && (
                   <label className="auth-field">
