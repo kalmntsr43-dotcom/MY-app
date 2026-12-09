@@ -2,7 +2,7 @@
 -- PHASE 10 / PART 2 — CLOUD STORE LINK RPC
 -- REVIEW DRAFT ONLY — NOT A DEPLOYABLE / APPLIED MIGRATION
 -- Branch: feature/phase-10-store-onboarding-2026-12-09
--- Design base: 4f7494d92179da4a9e7e560da19a70ce8abbc840
+-- Design base: cfa0e7d61e9bab2b5a9ec747b4aae5083004fc3a
 --
 -- DO NOT RUN THIS FILE AGAINST ANY DATABASE.
 -- This file is intentionally stored under docs/drafts, not supabase/migrations.
