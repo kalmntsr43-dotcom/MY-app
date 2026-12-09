@@ -267,6 +267,7 @@ export async function createSale(input: SaleInput): Promise<Sale> {
       const { product, lines, quantity } = entry
       const productVariants = await db.productVariants.where('productId').equals(product.id).toArray()
       if (productVariants.length > 0 || lines.some((item) => item.line.variantId)) {
+        if (product.unit !== 'piece') throw new Error('متغيرات هذا المنتج تتطلب وحدة منفصلة مثل الحبة أو القطعة')
         if (lines.some((item) => !item.line.variantId)) {
           throw new Error('هذا الصنف مُدار بالمقاسات أو الخيارات؛ اختر المتغير لكل سطر بيع')
         }
@@ -544,6 +545,7 @@ export async function createPurchase(input: PurchaseInput): Promise<Purchase> {
         throw new Error('هذا الصنف مُدار بالمقاسات أو الخيارات؛ اختر المتغير قبل تسجيل الشراء')
       }
       const variant = line.variantId ? await db.productVariants.get(line.variantId) : undefined
+      if (line.variantId && product.unit !== 'piece') throw new Error('متغيرات هذا المنتج تتطلب وحدة منفصلة مثل الحبة أو القطعة')
       if (line.variantId && (!variant || variant.storeId !== input.storeId || variant.productId !== product.id || variant.archived)) {
         throw new Error('متغير المنتج غير موجود أو غير نشط')
       }
