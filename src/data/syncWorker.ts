@@ -194,6 +194,19 @@ async function mapPurchaseLines(value: unknown, storeId: string): Promise<Array<
   }))
 }
 
+async function mapAdjustmentLotAllocations(value: unknown, storeId: string): Promise<Array<Record<string, unknown>>> {
+  if (value === undefined || value === null) return []
+  if (!Array.isArray(value)) throw new Error('تخصيص دفعات حركة المخزون غير صالح.')
+  return Promise.all(value.map(async (raw) => {
+    const allocation = asRecord(raw, 'تخصيص دفعة حركة المخزون')
+    return {
+      purchase_id: await requireRemoteId(storeId, 'purchase', requiredString(allocation.purchaseId, 'معرّف فاتورة الدفعة'), 'فاتورة الشراء'),
+      purchase_line_id: await requireRemoteId(storeId, 'purchaseLine', requiredString(allocation.purchaseLineId, 'معرّف سطر الدفعة'), 'سطر دفعة الشراء'),
+      quantity: requiredInteger(allocation.quantity, 'كمية الدفعة المستهلكة'),
+    }
+  }))
+}
+
 function localDebtId(payload: JsonRecord, creditPaid: number, label: string): string | null {
   const debts = payload.debts
   if (!Array.isArray(debts)) throw new Error(`بيانات ${label} لا تحتوي على قائمة الديون.`)
@@ -279,6 +292,7 @@ async function applyEvent(event: SyncOutboxRecord): Promise<void> {
       p_expected_cost: damageCost,
       p_note: damage.note ?? null,
       p_event_key: event.idempotencyKey,
+      p_lot_allocations: await mapAdjustmentLotAllocations(damage.lotAllocations, event.storeId),
     } : {
       p_store_id: event.storeId,
       p_local_damage_id: localId,
@@ -289,6 +303,7 @@ async function applyEvent(event: SyncOutboxRecord): Promise<void> {
       p_expected_cost: damageCost,
       p_note: damage.note ?? null,
       p_event_key: event.idempotencyKey,
+      p_lot_allocations: await mapAdjustmentLotAllocations(damage.lotAllocations, event.storeId),
     }
   } else if (event.eventType === 'inventory.stock_count_created') {
     const count = asRecord(payload.count, 'تسوية الجرد')
@@ -329,6 +344,7 @@ async function applyEvent(event: SyncOutboxRecord): Promise<void> {
       p_expected_cost_impact: requiredSignedInteger(count.costImpact ?? movement.costImpact, 'أثر تكلفة الجرد'),
       p_event_key: event.idempotencyKey,
       p_note: count.note ?? null,
+      p_lot_allocations: await mapAdjustmentLotAllocations(count.lotAllocations, event.storeId),
     } : {
       p_store_id: event.storeId,
       p_local_count_id: localId,
@@ -341,6 +357,7 @@ async function applyEvent(event: SyncOutboxRecord): Promise<void> {
       p_expected_cost_impact: requiredSignedInteger(count.costImpact, 'أثر تكلفة الجرد'),
       p_event_key: event.idempotencyKey,
       p_note: count.note ?? null,
+      p_lot_allocations: await mapAdjustmentLotAllocations(count.lotAllocations, event.storeId),
     }
   } else if (event.eventType === 'sale.cancelled') {
     const sale = asRecord(payload.sale, 'فاتورة البيع الملغاة')
