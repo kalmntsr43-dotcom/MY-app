@@ -113,7 +113,7 @@ export function InventoryScreen({ store }: Props) {
         if (trackedProductIds.has(product.id) || product.quantity <= 0) continue
         const legacyDays = expiryDaysRemaining(product.attributes?.expiryDate)
         if (legacyDays !== null) nextExpiryLots.push({
-          key: `legacy-${product.id}`, stockKey: product.id, product, expiryDate: product.attributes?.expiryDate ?? '',
+          key: `legacy-${product.id}`, stockKey: product.id, variantId: undefined, product, variantLabel: undefined, expiryDate: product.attributes?.expiryDate ?? '',
           quantity: product.quantity, days: legacyDays,
         })
       }
