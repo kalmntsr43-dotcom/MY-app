@@ -123,7 +123,7 @@ export async function createPayTerm(input: Omit<EmployeePayTerm, 'id' | 'created
       const laterWork = await db.employeeWorkEntries.where('payTermId').equals(previous.id).filter(entry => entry.workDate > effectiveTo).count()
       if (laterWork > 0) throw new Error('يوجد عمل مسجل بعد تاريخ نهاية الاتفاق المقترح؛ صحح سجلات العمل أولاً.')
     }
-    if (terms.some(term => term.effectiveFrom <= input.effectiveFrom && (!term.effectiveTo || term.effectiveTo >= input.effectiveFrom))) throw new Error('تاريخ الاتفاق الجديد يتداخل مع اتفاق سابق.')
+    if (terms.some(term => term.effectiveTo && term.effectiveFrom <= input.effectiveFrom && term.effectiveTo >= input.effectiveFrom)) throw new Error('تاريخ الاتفاق الجديد يتداخل مع اتفاق سابق.')
     const timestamp = nowIso()
     const term: EmployeePayTerm = { ...input, id: id(), createdAt: timestamp, updatedAt: timestamp }
     for (const previous of openTerms) {
