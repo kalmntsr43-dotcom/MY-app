@@ -111,9 +111,12 @@ create or replace function public.apply_inventory_damage_sync_event(
 language plpgsql security definer
 set search_path = pg_catalog, public
 as $function$
-declare v_result jsonb; v_remote_id uuid;
+declare v_result jsonb; v_remote_id uuid; v_product_id uuid;
 begin
-  perform public.assert_inventory_lot_allocations(p_store_id,p_local_product_id,null,p_lot_allocations,p_quantity);
+  select remote_entity_id into v_product_id from public.sync_entity_mappings
+  where store_id=p_store_id and entity_type='product' and local_entity_id=p_local_product_id;
+  if v_product_id is null then raise exception 'damage_product_not_synced'; end if;
+  perform public.assert_inventory_lot_allocations(p_store_id,v_product_id,null,p_lot_allocations,p_quantity);
   v_result := public.apply_inventory_damage_sync_event(
     p_store_id,p_local_damage_id,p_local_stock_movement_id,p_local_product_id,
     p_date_key,p_quantity,p_expected_cost,p_note,p_event_key
@@ -134,9 +137,14 @@ create or replace function public.apply_inventory_damage_variant_sync_event(
 language plpgsql security definer
 set search_path = pg_catalog, public
 as $function$
-declare v_result jsonb; v_remote_id uuid;
+declare v_result jsonb; v_remote_id uuid; v_product_id uuid; v_variant_id uuid;
 begin
-  perform public.assert_inventory_lot_allocations(p_store_id,p_local_product_id,p_local_variant_id,p_lot_allocations,p_quantity);
+  select remote_entity_id into v_product_id from public.sync_entity_mappings
+  where store_id=p_store_id and entity_type='product' and local_entity_id=p_local_product_id;
+  select remote_entity_id into v_variant_id from public.sync_entity_mappings
+  where store_id=p_store_id and entity_type='productVariant' and local_entity_id=p_local_variant_id;
+  if v_product_id is null or v_variant_id is null then raise exception 'damage_variant_not_synced'; end if;
+  perform public.assert_inventory_lot_allocations(p_store_id,v_product_id,v_variant_id,p_lot_allocations,p_quantity);
   v_result := public.apply_inventory_damage_variant_sync_event(
     p_store_id,p_local_damage_id,p_local_stock_movement_id,p_local_product_id,
     p_local_variant_id,p_date_key,p_quantity,p_expected_cost,p_note,p_event_key
@@ -158,10 +166,13 @@ create or replace function public.apply_stock_count_sync_event(
 language plpgsql security definer
 set search_path = pg_catalog, public
 as $function$
-declare v_result jsonb; v_remote_id uuid;
+declare v_result jsonb; v_remote_id uuid; v_product_id uuid;
 begin
+  select remote_entity_id into v_product_id from public.sync_entity_mappings
+  where store_id=p_store_id and entity_type='product' and local_entity_id=p_local_product_id;
+  if v_product_id is null then raise exception 'stock_count_product_not_synced'; end if;
   perform public.assert_inventory_lot_allocations(
-    p_store_id,p_local_product_id,null,p_lot_allocations,greatest(0,-p_expected_difference)
+    p_store_id,v_product_id,null,p_lot_allocations,greatest(0,-p_expected_difference)
   );
   if p_expected_difference >= 0 and jsonb_array_length(p_lot_allocations) <> 0 then
     raise exception 'positive_stock_count_cannot_consume_purchase_lots';
@@ -187,10 +198,15 @@ create or replace function public.apply_stock_count_variant_sync_event(
 language plpgsql security definer
 set search_path = pg_catalog, public
 as $function$
-declare v_result jsonb; v_remote_id uuid;
+declare v_result jsonb; v_remote_id uuid; v_product_id uuid; v_variant_id uuid;
 begin
+  select remote_entity_id into v_product_id from public.sync_entity_mappings
+  where store_id=p_store_id and entity_type='product' and local_entity_id=p_local_product_id;
+  select remote_entity_id into v_variant_id from public.sync_entity_mappings
+  where store_id=p_store_id and entity_type='productVariant' and local_entity_id=p_local_variant_id;
+  if v_product_id is null or v_variant_id is null then raise exception 'stock_count_variant_not_synced'; end if;
   perform public.assert_inventory_lot_allocations(
-    p_store_id,p_local_product_id,p_local_variant_id,p_lot_allocations,greatest(0,-p_expected_difference)
+    p_store_id,v_product_id,v_variant_id,p_lot_allocations,greatest(0,-p_expected_difference)
   );
   if p_expected_difference >= 0 and jsonb_array_length(p_lot_allocations) <> 0 then
     raise exception 'positive_stock_count_cannot_consume_purchase_lots';
