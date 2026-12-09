@@ -1,4 +1,4 @@
-export const DEBT_REMINDER_DEFAULT_TEMPLATE = 'السلام عليكم {customerName}، نذكّرك بأن الرصيد المستحق لدى {storeName} هو {balance}. إذا كنت قد سددت مؤخراً فتجاهل هذه الرسالة، وشكراً لك.'
+import '../phase2-settings.css'\n\nexport const DEBT_REMINDER_DEFAULT_TEMPLATE = 'السلام عليكم أستاذ/ة {customerName}، نحب تذكيركم بأن المبلغ المتبقي عليكم لدى {storeName} هو {balance}. إذا تم السداد مؤخراً فنرجو تجاهل الرسالة، ولكم جزيل الشكر.'
 
 export const DEBT_REMINDER_REQUIRED_TOKENS = ['{customerName}', '{storeName}', '{balance}'] as const
 const DEBT_REMINDER_MAX_LENGTH = 500
