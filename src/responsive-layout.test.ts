@@ -6,7 +6,7 @@ const workspaceFiles = import.meta.glob("./ShopWorkspace.tsx", {
   import: "default",
 });
 const workspaceSource = workspaceFiles["./ShopWorkspace.tsx"] as string;
-const styleFiles = import.meta.glob("./index.css", { eager: true, query: "?inline", import: "default" });
+const styleFiles = import.meta.glob("./index.css", { eager: true, query: "?raw", import: "default" });
 const styleSource = styleFiles["./index.css"] as string;
 
 describe("active workspace responsive layout contracts", () => {
