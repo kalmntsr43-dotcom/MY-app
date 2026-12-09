@@ -48,6 +48,8 @@ export type SyncEventType =
   | 'supplier.created'
   | 'debt.opening_created'
   | 'day_close.created'
+  | 'suspended_cart.upserted'
+  | 'suspended_cart.deleted'
 
 export type SyncEntityType =
   | 'product'
