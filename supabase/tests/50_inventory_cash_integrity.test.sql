@@ -133,6 +133,7 @@ select is(
 );
 set local role authenticated;
 
+reset role;
 select is(
   (select cost from public.damages
    where store_id='10000000-0000-4000-8000-000000000051'
@@ -140,6 +141,7 @@ select is(
   200::bigint,
   'damage record stores the calculated cost impact'
 );
+set local role authenticated;
 
 select is(
   public.post_inventory_damage(
