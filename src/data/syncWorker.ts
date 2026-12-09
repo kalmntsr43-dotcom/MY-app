@@ -1064,6 +1064,7 @@ export async function processStoreSync(storeId: string): Promise<StoreSyncSummar
     const [pendingOutbox, ...localCounts] = await Promise.all([
       db.syncOutbox.where('storeId').equals(storeId).count(),
       db.products.where('storeId').equals(storeId).count(),
+      db.productVariants.where('storeId').equals(storeId).count(),
       db.customers.where('storeId').equals(storeId).count(),
       db.suppliers.where('storeId').equals(storeId).count(),
       db.sales.where('storeId').equals(storeId).count(),
