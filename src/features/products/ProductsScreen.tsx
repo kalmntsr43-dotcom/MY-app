@@ -152,6 +152,14 @@ export function ProductsScreen({ store }: Props) {
     setError('')
     setNotice('')
     if (busy) return
+    if (!draft.category.trim()) {
+      setError('اختر صنف المنتج أولاً حتى تظهر الحقول المناسبة.')
+      return
+    }
+    if (draft.category === 'أخرى' && !customCategory.trim()) {
+      setError('اكتب اسم الصنف الذي اخترته.')
+      return
+    }
     setBusy('save')
     try {
       const quantity = parseIntegerAmount(draft.quantity)
