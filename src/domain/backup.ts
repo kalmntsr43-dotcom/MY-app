@@ -1,6 +1,6 @@
 import { db } from '../data/db'
 
-const SCHEMA_VERSION = 4
+const SCHEMA_VERSION = 5
 
 export interface BackupPayload {
   app: 'daftar-al-mahall'
@@ -486,6 +486,38 @@ export function validateBackup(value: unknown): { valid: boolean; message: strin
     const target = auditTargets[String(audit.action)]
     if (!target || !sameStoreReference(target, audit.referenceId, audit.storeId)) {
       return invalidReference('يحتوي سجل التدقيق على مرجع غير موجود أو تابع لمحل آخر')
+    }
+  }
+
+  // Validate lot allocations recorded by damage and negative stock counts.
+  for (const [tableName, events] of [['damages', rows.damages], ['stockCounts', rows.stockCounts]] as const) {
+    for (const event of events) {
+      const allocations = event.lotAllocations
+      if (allocations === undefined) continue
+      if (!Array.isArray(allocations)) return invalidReference('تخصيص دفعات التلف أو الجرد غير صالح')
+      if (tableName === 'stockCounts' && Number(event.difference) >= 0 && allocations.length > 0) {
+        return invalidReference('لا يجوز ربط زيادة الجرد بدفعات شراء سابقة')
+      }
+      let allocated = 0
+      const seen = new Set<string>()
+      for (const raw of allocations) {
+        if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return invalidReference('يحتوي تخصيص دفعة التلف أو الجرد على سجل غير صالح')
+        const allocation = raw as Record<string, unknown>
+        const lot = typeof allocation.purchaseLineId === 'string' ? purchaseLineById.get(allocation.purchaseLineId) : undefined
+        const key = String(allocation.purchaseId) + ':' + String(allocation.purchaseLineId)
+        if (!lot || lot.purchase.id !== allocation.purchaseId || lot.purchase.storeId !== event.storeId ||
+            lot.line.productId !== event.productId || lot.line.variantId !== event.variantId ||
+            !Number.isSafeInteger(allocation.quantity) || (allocation.quantity as number) <= 0 || seen.has(key)) {
+          return invalidReference('يرتبط تخصيص دفعة التلف أو الجرد بفاتورة أو صنف أو متغير غير صحيح')
+        }
+        seen.add(key)
+        allocated += allocation.quantity as number
+        if (!Number.isSafeInteger(allocated)) return invalidReference('إجمالي تخصيص دفعات التلف أو الجرد يتجاوز الحد الآمن')
+      }
+      const maximum = tableName === 'damages' ? Number(event.quantity) : Math.max(0, -Number(event.difference))
+      if (!Number.isSafeInteger(maximum) || allocated > maximum) {
+        return invalidReference('تتجاوز دفعات التلف أو الجرد كمية الحركة المسجلة')
+      }
     }
   }
 
