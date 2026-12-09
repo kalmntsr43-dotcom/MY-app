@@ -216,6 +216,41 @@ export function validateRestaurantMenuItem(item: RestaurantMenuItem): void {
   }
 }
 
+export function validateRestaurantWorkspaceData(data: RestaurantWorkspaceData): void {
+  if (data.version !== 1 || !Number.isSafeInteger(data.nextOrderNumber) || data.nextOrderNumber < 1 ||
+      !Array.isArray(data.menuItems) || !Array.isArray(data.orders)) {
+    throw new Error('بنية بيانات المطعم غير صالحة.')
+  }
+  const menuIds = new Set<string>()
+  for (const item of data.menuItems) {
+    validateRestaurantMenuItem(item)
+    if (menuIds.has(item.id)) throw new Error('يوجد صنف مكرر في قائمة المطعم.')
+    menuIds.add(item.id)
+  }
+  const orderIds = new Set<string>()
+  const orderNumbers = new Set<number>()
+  let maximumOrderNumber = 0
+  const validStatuses = new Set<RestaurantOrderStatus>(['new', 'preparing', 'ready', 'delivered', 'cancelled'])
+  for (const order of data.orders) {
+    if (!order.id || orderIds.has(order.id) ||
+        !Number.isSafeInteger(order.orderNumber) || order.orderNumber < 1 ||
+        orderNumbers.has(order.orderNumber) ||
+        typeof order.createdAt !== 'string' || typeof order.updatedAt !== 'string' ||
+        !validStatuses.has(order.status) ||
+        !Number.isSafeInteger(order.totalYer) || order.totalYer < 0) {
+      throw new Error('يوجد طلب محفوظ بمعرّفات أو حالة أو مبالغ غير صالحة.')
+    }
+    const calculatedTotal = calculateOrderTotal(order.lines)
+    if (calculatedTotal !== order.totalYer) throw new Error('إجمالي طلب محفوظ لا يطابق تفاصيل أسطره.')
+    orderIds.add(order.id)
+    orderNumbers.add(order.orderNumber)
+    maximumOrderNumber = Math.max(maximumOrderNumber, order.orderNumber)
+  }
+  if (data.nextOrderNumber <= maximumOrderNumber) {
+    throw new Error('رقم الطلب التالي غير متسق مع الطلبات المحفوظة.')
+  }
+}
+
 export function readRestaurantWorkspace(storeId: string): RestaurantWorkspaceData {
   if (!storeId.trim()) throw new Error('معرّف المحل غير صالح.')
   let raw: string | null
@@ -235,16 +270,18 @@ export function readRestaurantWorkspace(storeId: string): RestaurantWorkspaceDat
   if (!parsed || typeof parsed !== 'object') {
     throw new Error('بنية بيانات المطعم غير صالحة. احتفظنا بالبيانات الأصلية ولم نستبدلها.')
   }
-  const data = parsed as Partial<RestaurantWorkspaceData>
-  if (data.version !== 1 || !Array.isArray(data.menuItems) || !Array.isArray(data.orders) ||
-      !Number.isSafeInteger(data.nextOrderNumber) || (data.nextOrderNumber ?? 0) < 1) {
-    throw new Error('إصدار أو بنية بيانات المطعم غير مدعومة. احتفظنا بالبيانات الأصلية.')
+  const data = parsed as RestaurantWorkspaceData
+  try {
+    validateRestaurantWorkspaceData(data)
+  } catch {
+    throw new Error('بيانات المطعم المحفوظة غير مكتملة أو غير متسقة. احتفظنا بالبيانات الأصلية ولم نستبدلها.')
   }
-  return data as RestaurantWorkspaceData
+  return data
 }
 
 export function writeRestaurantWorkspace(storeId: string, workspace: RestaurantWorkspaceData): void {
   if (!storeId.trim()) throw new Error('معرّف المحل غير صالح.')
+  validateRestaurantWorkspaceData(workspace)
   try {
     localStorage.setItem(`daftar-restaurant-v1:${storeId}`, JSON.stringify(workspace))
   } catch {
