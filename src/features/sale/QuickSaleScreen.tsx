@@ -154,6 +154,7 @@ export function QuickSaleScreen({ store }: Props) {
   }
 
   const addVariant = useCallback((product: Product, variant: ProductVariant, unit: SaleQuantityUnit = product.unit === 'gram' ? 'kilogram' : 'piece') => {
+    setSuccess(null)
     const unitPrice = unit === 'carton' ? variant.retailPrice * product.unitsPerCarton : variant.retailPrice
     const variantLabel = variantDisplayLabel(variant)
     setLines((current) => {
@@ -165,6 +166,7 @@ export function QuickSaleScreen({ store }: Props) {
   }, [])
 
   const addProduct = useCallback((product: Product, unit: SaleQuantityUnit = product.unit === 'gram' ? 'kilogram' : 'piece') => {
+    setSuccess(null)
     const variants = productVariants.filter((variant) => variant.productId === product.id && !variant.archived)
     if (variants.length > 0) {
       setVariantPickerProduct(product)
@@ -229,6 +231,7 @@ export function QuickSaleScreen({ store }: Props) {
   }
 
   async function restoreCart(cart: SuspendedCart) {
+    setSuccess(null)
     if (lines.length > 0) {
       const confirmed = window.confirm('لديك أصناف في سلة البيع الحالية. استعاد السلة المعلقة سيستبدلها. هل تريد المتابعة؟')
       if (!confirmed) return
