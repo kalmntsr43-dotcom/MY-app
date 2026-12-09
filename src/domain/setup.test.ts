@@ -156,6 +156,64 @@ describe('معالج أول تشغيل', () => {
     expect(await db.stores.count()).toBe(1)
   })
 
+  it('يرفض إعادة استخدام المفتاح والهوية نفسيهما مع اختلاف بيانات الإعداد', async () => {
+    const original = await completeFirstRun({
+      storeName: 'محل النسخة الأولى',
+      activity: 'grocery',
+      openingCash: 1000,
+      inventory: [],
+      customerDebts: [],
+      supplierDebts: [],
+      storeId: 'payload-fingerprint-store',
+      ownerUserId: 'payload-fingerprint-owner',
+      idempotencyKey: 'payload-fingerprint-key',
+    })
+
+    await expect(completeFirstRun({
+      storeName: 'اسم مختلف بنفس المفتاح',
+      activity: 'grocery',
+      openingCash: 1000,
+      inventory: [],
+      customerDebts: [],
+      supplierDebts: [],
+      storeId: 'payload-fingerprint-store',
+      ownerUserId: 'payload-fingerprint-owner',
+      idempotencyKey: 'payload-fingerprint-key',
+    })).rejects.toThrow('بيانات إعداد مختلفة')
+
+    expect(await db.stores.get(original.id)).toMatchObject({ name: 'محل النسخة الأولى' })
+    expect(await db.stores.count()).toBe(1)
+    expect(await db.cashAccounts.where('storeId').equals(original.id).count()).toBe(1)
+  })
+
+  it('يرفض سجل عملية إعداد يشير إلى محل محلي مفقود', async () => {
+    await db.operations.put({
+      id: 'orphaned-setup-operation',
+      storeId: 'setup',
+      dateKey: '2026-12-09',
+      operation: 'opening',
+      idempotencyKey: 'orphaned-setup-key',
+      referenceId: 'missing-local-store',
+      createdAt: '2026-12-09T10:00:00.000Z',
+      updatedAt: '2026-12-09T10:00:00.000Z',
+    })
+
+    await expect(completeFirstRun({
+      storeName: 'محل اختبار السجل المفقود',
+      activity: 'grocery',
+      openingCash: 0,
+      inventory: [],
+      customerDebts: [],
+      supplierDebts: [],
+      storeId: 'missing-local-store',
+      ownerUserId: 'test-user-id',
+      idempotencyKey: 'orphaned-setup-key',
+    })).rejects.toThrow('المحل المرتبط به غير موجود')
+
+    expect(await db.stores.count()).toBe(0)
+    expect(await db.cashAccounts.count()).toBe(0)
+  })
+
   it('يرفض استخدام storeId موجود مع مفتاح إعداد مختلف دون الكتابة فوق المحل', async () => {
     const original = await completeFirstRun({
       storeName: 'المحل الأصلي',
