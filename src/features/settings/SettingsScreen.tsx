@@ -140,6 +140,7 @@ export function SettingsScreen({ store, onStoreChange }: Props) {
     setSuccess('')
     setPreview(null)
     setImportAcknowledged(false)
+    if (fileRef.current) fileRef.current.value = ''
     if (file.size === 0) {
       setError('ملف النسخة فارغ.')
       return
@@ -204,23 +205,24 @@ export function SettingsScreen({ store, onStoreChange }: Props) {
         <p className="mt-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm leading-6 text-amber-900">تنبيه: اختيار المحل وإنشاء محل من هذه الشاشة عمليات محلية على هذا الجهاز. لا تنشئ حساباً سحابياً ولا تمنح عضوية لمستخدم آخر.</p>
         <p className="mt-2 text-lg">{store.name}</p>
         <div className="mt-4 grid gap-3 sm:grid-cols-2">
-          <select className="min-h-12 rounded-xl border border-slate-300 bg-white px-3 transition focus:border-teal-600 focus:ring-4 focus:ring-teal-500/10 dark:border-slate-700 dark:bg-[#102b45]" value={store.id} onChange={(event) => {
+          <select className="min-h-12 rounded-xl border border-slate-300 bg-white px-3 transition focus:border-[#C94D0B] focus:ring-4 focus:ring-orange-500/10 dark:border-slate-700 dark:bg-[#102b45]" value={store.id} onChange={(event) => {
             const next = stores.find((item) => item.id === event.target.value)
             if (next) void switchStore(next)
           }}>
             {stores.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
           </select>
-          <label className="block text-sm font-semibold text-slate-700">معاينة دور الواجهة على هذا الجهاز فقط (ليس صلاحية أمنية)
+          <label className="block text-sm font-semibold text-slate-700">الدور المحلي لهذا المحل (يؤثر في عرض الواجهة فقط؛ ليس حساب موظف أو صلاحية خادمية)
           <select className="mt-1 min-h-12 w-full rounded-xl border px-3" value={role} onChange={(event) => void setRoleForStore(event.target.value as Role)}>
             <option value="owner">مالك</option>
             <option value="manager">مدير</option>
             <option value="cashier">كاشير</option>
           </select>
+          <span className="mt-1 block text-xs leading-5 text-slate-500">يُحفظ هذا الدور في سجل المحل المحلي وقد يغيّر الشاشات الظاهرة. لا ينشئ مستخدماً ولا يمنح حماية فعلية لبيانات المتجر.</span>
           </label>
         </div>
         <div className="mt-4 flex gap-2">
           <input className="min-h-12 flex-1 rounded-xl border px-3" placeholder="اسم محل محلي جديد" value={newStoreName} onChange={(event) => setNewStoreName(event.target.value)} />
-          <button type="button" className="min-h-12 rounded-xl border border-teal-200 bg-white px-4 font-bold text-[#A33E08] shadow-sm transition hover:bg-orange-50 dark:border-teal-300/20 dark:bg-[#102a40] dark:text-teal-200" onClick={addStore}>إنشاء محل محلي</button>
+          <button type="button" className="min-h-12 rounded-xl border border-orange-200 bg-white px-4 font-bold text-[#A33E08] shadow-sm transition hover:bg-orange-50 dark:border-orange-300/20 dark:bg-[#102a40] dark:text-orange-200" onClick={addStore}>إنشاء محل محلي</button>
         </div>
       </section>
 
@@ -293,8 +295,12 @@ export function SettingsScreen({ store, onStoreChange }: Props) {
         <p className="mt-2 rounded-xl border border-red-200 bg-red-50 px-3 py-3 text-sm font-semibold leading-7 text-red-900">الاستيراد ليس مزامنة ولا يضيف بيانات فوق الموجودة: إنه يمسح بيانات جميع المحلات المحلية الحالية ثم يضع بيانات النسخة المختارة بدلاً منها. لا يقتصر أثره على المحل المفتوح.</p>
         <p className="mt-2 text-sm leading-7 text-slate-600">صدّر نسخة JSON واحفظها خارج الجهاز قبل أي استيراد. افحص تاريخ النسخة وأسماء المحلات وعدد السجلات قبل التأكيد. تصدير النسخة لا يستبدل بياناتك.</p>
         <div className="mt-4 flex flex-wrap gap-2">
-          <button type="button" className="min-h-12 rounded-xl bg-[#0B6B65] px-5 font-bold text-white shadow-sm transition hover:bg-[#095a55]" onClick={exportBackup}>تصدير النسخة الاحتياطية</button>
-          <input ref={fileRef} type="file" accept=".json,application/json" onChange={(event) => {
+          <button type="button" className="min-h-12 rounded-xl bg-[#C94D0B] px-5 font-bold text-white shadow-sm transition hover:bg-[#A33E08]" onClick={exportBackup}>تصدير النسخة الاحتياطية</button>
+          <input ref={fileRef} type="file" accept=".json,application/json" onClick={() => {
+            setPreview(null)
+            setImportAcknowledged(false)
+            setError('')
+          }} onChange={(event) => {
             const file = event.target.files?.[0]
             if (file) void readBackup(file)
           }} />
