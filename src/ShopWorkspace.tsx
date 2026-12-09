@@ -10,6 +10,7 @@ import type { Store as StoreType } from './domain/types'
 import { getProductSyncConflict, processStoreSync, resolveProductSyncConflict, type ProductConflictResolution } from './data/syncWorker'
 import { downloadStoreSnapshot } from './data/storeSnapshot'
 import { hydrateEmptyStoreFromSnapshot } from './data/storeHydration'
+import { getAvailableWorkspaceStores } from './data/workspaceStores'
 import { useWorkspaceTheme } from './components/AppShell'
 
 const FirstRunWizard = lazy(() => import('./features/onboarding/FirstRunWizard').then((module) => ({ default: module.FirstRunWizard })))
@@ -171,11 +172,10 @@ export default function ShopWorkspace() {
         await hydrateEmptyStoreFromSnapshot(snapshot)
       }
 
-      const stores = (await db.stores.toArray()).filter((item) =>
-        item.onboardingCompleted === true && (
-          allowedStoreIds.has(item.id) ||
-          ((memberships ?? []).length === 0 && item.syncStatus === 'pending_link' && item.ownerUserId === userResult.session.user.id)
-        ),
+      const stores = getAvailableWorkspaceStores(
+        await db.stores.toArray(),
+        allowedStoreIds,
+        userResult.session.user.id,
       )
       setAvailableStores(stores)
       const preferredId = localStorage.getItem(ACTIVE_STORE_KEY)
@@ -304,6 +304,10 @@ export default function ShopWorkspace() {
     [location.pathname, visibleNavigation],
   )
   const hasMoreActive = visibleNavigation.some((item) => !mobilePrimary.includes(item.to) && item.to === location.pathname)
+  const pendingLocalStores = useMemo(
+    () => availableStores.filter((item) => item.syncStatus === 'pending_link'),
+    [availableStores],
+  )
 
   if (loading) return <LoadingWorkspace />
   if (error) return <WorkspaceError message={error} retry={() => void loadStore()} />
@@ -316,7 +320,7 @@ export default function ShopWorkspace() {
           <div className="mt-5 grid gap-2">
             {availableStores.map((item) => (
               <button key={item.id} type="button" onClick={() => { setStore(item); localStorage.setItem(ACTIVE_STORE_KEY, item.id) }} className="flex min-h-14 items-center justify-between rounded-xl border border-slate-200 px-4 text-right font-bold text-[#0f2a47] hover:border-[#e8590c] hover:bg-orange-50">
-                <span>{item.name}</span><span className="text-xs font-semibold text-slate-500">فتح المحل</span>
+                <span>{item.name}</span><span className="text-xs font-semibold text-slate-500">{item.syncStatus === 'pending_link' ? 'محلي · بانتظار الربط' : 'مرتبط سحابياً'}</span>
               </button>
             ))}
           </div>
@@ -407,6 +411,32 @@ export default function ShopWorkspace() {
           </div>
         </div>
       </header>
+
+      {store.syncStatus !== 'pending_link' && pendingLocalStores.length > 0 && (
+        <div role="status" aria-live="polite" className="mx-auto mt-3 max-w-[1600px] px-3 sm:px-5 lg:px-7">
+          <div className="flex flex-col gap-3 rounded-2xl border border-orange-200 bg-orange-50 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="min-w-0">
+              <p className="font-extrabold text-orange-950">يوجد محل محلي محفوظ بانتظار الربط السحابي</p>
+              <p className="mt-1 text-sm leading-6 text-orange-900">هذا المحل منفصل عن المحل السحابي المفتوح الآن. بياناته محفوظة على هذا الجهاز، ولم يتم دمجه أو ربطه تلقائياً.</p>
+            </div>
+            <div className="flex shrink-0 flex-wrap gap-2">
+              {pendingLocalStores.map((pendingStore) => (
+                <button
+                  key={pendingStore.id}
+                  type="button"
+                  onClick={() => {
+                    setStore(pendingStore)
+                    localStorage.setItem(ACTIVE_STORE_KEY, pendingStore.id)
+                  }}
+                  className="min-h-10 rounded-xl border border-orange-300 bg-white px-3 text-sm font-extrabold text-orange-950 hover:bg-orange-100"
+                >
+                  فتح {pendingStore.name} · محلي
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
 
       {(syncNotice || productSyncConflict) && (
         <div role="status" aria-live="polite" className="mx-auto mt-3 max-w-[1600px] px-3 sm:px-5 lg:px-7">
