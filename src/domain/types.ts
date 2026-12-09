@@ -15,6 +15,8 @@ export interface Store extends BaseRecord {
   ownerUserId?: string
   preventNegativeStock: boolean
   onboardingCompleted?: boolean
+  /** Number of days before a batch expires to show an alert; defaults to 30. */
+  expiryAlertDays?: number
 }
 
 export interface Product extends BaseRecord {
