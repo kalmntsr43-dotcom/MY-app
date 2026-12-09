@@ -80,7 +80,7 @@ export function parseRestaurantPrice(value: string): number {
 
 export function parseRestaurantQuantity(value: string): number {
   const normalized = value.trim().replace(/[٠-٩]/g, (digit) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(digit)))
-  if (!/^\\d+$/.test(normalized)) throw new Error('أدخل كمية صحيحة من 1 إلى 999.')
+  if (!/^\d+$/.test(normalized)) throw new Error('أدخل كمية صحيحة من 1 إلى 999.')
   const quantity = Number(normalized)
   if (!Number.isSafeInteger(quantity) || quantity < 1 || quantity > 999) {
     throw new Error('أدخل كمية صحيحة من 1 إلى 999.')
