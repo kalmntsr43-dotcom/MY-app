@@ -15,6 +15,7 @@ export function SettingsScreen({ store, onStoreChange }: Props) {
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
   const [preview, setPreview] = useState<BackupPayload | null>(null)
+  const [importAcknowledged, setImportAcknowledged] = useState(false)
   const [newStoreName, setNewStoreName] = useState('')
   const [persistentStorage, setPersistentStorage] = useState(false)
   const [backupReminder, setBackupReminder] = useState(false)
@@ -138,6 +139,7 @@ export function SettingsScreen({ store, onStoreChange }: Props) {
     setError('')
     setSuccess('')
     setPreview(null)
+    setImportAcknowledged(false)
     if (file.size === 0) {
       setError('ملف النسخة فارغ.')
       return
@@ -159,18 +161,20 @@ export function SettingsScreen({ store, onStoreChange }: Props) {
         return
       }
       setPreview(result.payload ?? null)
+      setImportAcknowledged(false)
     } catch {
       setError('الملف غير صالح؛ يجب أن يكون JSON صحيحاً')
     }
   }
 
   async function confirmImport() {
-    if (!preview) return
+    if (!preview || !importAcknowledged) return
     setError('')
     setSuccess('')
     try {
       const count = await importBackup(preview)
       setPreview(null)
+      setImportAcknowledged(false)
       if (fileRef.current) fileRef.current.value = ''
       setSuccess(`تم استيراد النسخة، وعدد السجلات: ${count}`)
       const restoredStores = (await db.stores.toArray()).filter((item) => item.onboardingCompleted === true)
@@ -184,11 +188,20 @@ export function SettingsScreen({ store, onStoreChange }: Props) {
 
   return (
     <main className="page-settings mx-auto w-full max-w-6xl px-3 py-5 sm:px-5 md:px-8">
-      <header className="rounded-[1.6rem] border border-slate-200/80 bg-white p-5 shadow-[0_12px_32px_rgba(16,36,58,0.045)] sm:p-6 dark:border-slate-700 dark:bg-[#0b2035]"><p className="text-xs font-extrabold tracking-wide text-[#0B6B65] dark:text-teal-300">التحكم في المحل</p><h1 className="mt-1 text-2xl font-black tracking-tight text-[#16324F] dark:text-slate-100 sm:text-[1.75rem]">الإعدادات</h1><p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500 dark:text-slate-400">إدارة المحلات ورسائل التذكير والنسخ الاحتياطي وحماية البيانات.</p></header>
+      <header className="rounded-[1.6rem] border border-slate-200/80 bg-white p-5 shadow-[0_12px_32px_rgba(16,36,58,0.045)] sm:p-6 dark:border-slate-700 dark:bg-[#0b2035]"><p className="text-xs font-extrabold tracking-wide text-[#C94D0B]">مركز التحكم</p><h1 className="mt-1 text-2xl font-black tracking-tight text-[#0F2A47] dark:text-slate-100 sm:text-[1.75rem]">الإعدادات</h1><p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500 dark:text-slate-400">إعدادات المحل اليومية منفصلة عن حسابات الموظفين وإجراءات حماية البيانات الحساسة.</p></header>
+      <nav aria-label="أقسام الإعدادات" className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
+        {[
+          ['#shop-settings', 'المحل'],
+          ['#staff-access', 'الموظفون والصلاحيات'],
+          ['#daily-reminders', 'التذكيرات'],
+          ['#backup-center', 'النسخ والاستيراد'],
+          ['#data-protection', 'حماية البيانات'],
+        ].map(([href, label]) => <a key={href} href={href} className="flex min-h-12 items-center justify-center rounded-xl border border-slate-200 bg-white px-3 text-center text-xs font-bold text-[#0F2A47] transition hover:border-[#C94D0B] hover:bg-orange-50 sm:text-sm">{label}</a>)}
+      </nav>
 
-      <section className="mt-5 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_10px_28px_rgba(16,36,58,0.04)] sm:p-6 dark:border-slate-700 dark:bg-[#0b2035]">
-        <h2 className="font-bold">المحل الحالي</h2>
-        <p className="mt-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm leading-6 text-amber-900">تنبيه: تبديل الدور وإنشاء محل من هذه الشاشة يُحفظان محلياً على هذا الجهاز فقط حالياً. لا يمثل ذلك صلاحيات حساب آمنة أو إنشاء محل سحابي.</p>
+      <section id="shop-settings" className="mt-5 scroll-mt-24 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_10px_28px_rgba(16,36,58,0.04)] sm:p-6 dark:border-slate-700 dark:bg-[#0b2035]">
+        <div><p className="text-xs font-bold text-[#C94D0B]">إعدادات المحل</p><h2 className="mt-1 text-lg font-black text-[#0F2A47]">المحل الحالي والمحلات على هذا الجهاز</h2></div>
+        <p className="mt-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm leading-6 text-amber-900">تنبيه: اختيار المحل وإنشاء محل من هذه الشاشة عمليات محلية على هذا الجهاز. لا تنشئ حساباً سحابياً ولا تمنح عضوية لمستخدم آخر.</p>
         <p className="mt-2 text-lg">{store.name}</p>
         <div className="mt-4 grid gap-3 sm:grid-cols-2">
           <select className="min-h-12 rounded-xl border border-slate-300 bg-white px-3 transition focus:border-teal-600 focus:ring-4 focus:ring-teal-500/10 dark:border-slate-700 dark:bg-[#102b45]" value={store.id} onChange={(event) => {
@@ -197,7 +210,7 @@ export function SettingsScreen({ store, onStoreChange }: Props) {
           }}>
             {stores.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
           </select>
-          <label className="block text-sm font-semibold text-slate-700">الدور المحلي الحالي (للمعاينة فقط)
+          <label className="block text-sm font-semibold text-slate-700">معاينة دور الواجهة على هذا الجهاز فقط (ليس صلاحية أمنية)
           <select className="mt-1 min-h-12 w-full rounded-xl border px-3" value={role} onChange={(event) => void setRoleForStore(event.target.value as Role)}>
             <option value="owner">مالك</option>
             <option value="manager">مدير</option>
@@ -207,7 +220,7 @@ export function SettingsScreen({ store, onStoreChange }: Props) {
         </div>
         <div className="mt-4 flex gap-2">
           <input className="min-h-12 flex-1 rounded-xl border px-3" placeholder="اسم محل محلي جديد" value={newStoreName} onChange={(event) => setNewStoreName(event.target.value)} />
-          <button type="button" className="min-h-12 rounded-xl border border-teal-200 bg-white px-4 font-bold text-[#0B6B65] shadow-sm transition hover:bg-teal-50 dark:border-teal-300/20 dark:bg-[#102a40] dark:text-teal-200" onClick={addStore}>إنشاء محل محلي</button>
+          <button type="button" className="min-h-12 rounded-xl border border-teal-200 bg-white px-4 font-bold text-[#A33E08] shadow-sm transition hover:bg-orange-50 dark:border-teal-300/20 dark:bg-[#102a40] dark:text-teal-200" onClick={addStore}>إنشاء محل محلي</button>
         </div>
       </section>
 
@@ -237,7 +250,7 @@ export function SettingsScreen({ store, onStoreChange }: Props) {
         </div>
 
         <div className="mt-3 flex flex-wrap gap-2">
-          <button type="button" className="min-h-11 rounded-xl bg-[#0B6B65] px-5 font-bold text-white shadow-sm transition hover:bg-[#095a55]" onClick={saveReminderTemplate}>حفظ نص التذكير</button>
+          <button type="button" className="min-h-11 rounded-xl bg-[#C94D0B] px-5 font-bold text-white shadow-sm transition hover:bg-[#A33E08]" onClick={saveReminderTemplate}>حفظ نص التذكير</button>
           <button type="button" className="min-h-11 rounded-xl border border-slate-300 px-4 font-bold text-[#0f2a47] transition hover:border-[#e8590c] hover:bg-orange-50" onClick={() => {
             setDebtReminderTemplate(DEBT_REMINDER_DEFAULT_TEMPLATE)
             saveDebtReminderTemplate(store.id, DEBT_REMINDER_DEFAULT_TEMPLATE)
@@ -255,7 +268,8 @@ export function SettingsScreen({ store, onStoreChange }: Props) {
             تذكير: يُفضل عمل نسخة احتياطية الآن وحفظها خارج المتصفح.
           </p>
         )}
-        <p className="mt-2 text-sm text-slate-500">صدّر نسخة JSON دورية، ثم احفظها خارج المتصفح. الاستيراد يستبدل جميع بيانات المحلات المحفوظة على هذا الجهاز بالنسخة المختارة، وليس المحل الحالي فقط.</p>
+        <p className="mt-2 rounded-xl border border-red-200 bg-red-50 px-3 py-3 text-sm font-semibold leading-7 text-red-900">الاستيراد ليس مزامنة ولا يضيف بيانات فوق الموجودة: إنه يمسح بيانات جميع المحلات المحلية الحالية ثم يضع بيانات النسخة المختارة بدلاً منها. لا يقتصر أثره على المحل المفتوح.</p>
+        <p className="mt-2 text-sm leading-7 text-slate-600">صدّر نسخة JSON واحفظها خارج الجهاز قبل أي استيراد. افحص تاريخ النسخة وأسماء المحلات وعدد السجلات قبل التأكيد. تصدير النسخة لا يستبدل بياناتك.</p>
         <div className="mt-4 flex flex-wrap gap-2">
           <button type="button" className="min-h-12 rounded-xl bg-[#0B6B65] px-5 font-bold text-white shadow-sm transition hover:bg-[#095a55]" onClick={exportBackup}>تصدير النسخة الاحتياطية</button>
           <input ref={fileRef} type="file" accept=".json,application/json" onChange={(event) => {
