@@ -170,6 +170,13 @@ async function assertDayOpen(storeId: EntityId, dateKey?: string) {
   }
 }
 
+function variantSnapshotLabel(variant: ProductVariant): string | undefined {
+  const attributes = Object.entries(variant.attributes ?? {})
+    .filter(([, value]) => value !== undefined && value !== null && String(value).trim() !== '')
+    .map(([key, value]) => `${key}: ${String(value)}`)
+  return [variant.size, variant.color, variant.model, ...attributes].filter(Boolean).join(' / ') || undefined
+}
+
 export async function createSale(input: SaleInput): Promise<Sale> {
   await assertDayOpen(input.storeId, input.dateKey)
   if (input.lines.length === 0) throw new Error('يجب إضافة صنف واحد على الأقل')
@@ -314,7 +321,7 @@ export async function createSale(input: SaleInput): Promise<Sale> {
           let remainingQuantity = variantQuantity
           for (const item of variantLines) {
             const lineCost = allocateStockCost(remainingCost, remainingQuantity, item.stockQuantity)
-            const variantLabelSnapshot = [variant.size, variant.color, variant.model].filter(Boolean).join(' / ') || undefined
+            const variantLabelSnapshot = variantSnapshotLabel(variant)
             saleLineResults.push({
               index: item.index,
               line: {
