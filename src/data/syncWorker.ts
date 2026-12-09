@@ -18,6 +18,8 @@ const SUPPORTED_EVENTS: SyncEventType[] = [
   'cash.opening_created',
   'product.created',
   'productVariant.created',
+  'productVariant.updated',
+  'productVariant.archived',
   'sale.created',
   'purchase.created',
   'payment.created',
@@ -74,6 +76,8 @@ function expectedEntityType(eventType: SyncEventType): SyncEntityType {
     case 'product.archived':
       return 'product'
     case 'productVariant.created':
+    case 'productVariant.updated':
+    case 'productVariant.archived':
       return 'productVariant'
     case 'customer.created':
       return 'customer'
@@ -651,6 +655,37 @@ async function applyEvent(event: SyncOutboxRecord): Promise<void> {
       p_retail_price: requiredInteger(variant.retailPrice, 'سعر التجزئة للخيار'),
       p_wholesale_price: requiredInteger(variant.wholesalePrice, 'سعر الجملة للخيار'),
       p_reorder_level: requiredInteger(variant.reorderLevel, 'حد التنبيه للخيار'),
+    }
+  } else if (event.eventType === 'productVariant.updated' || event.eventType === 'productVariant.archived') {
+    const variant = asRecord(payload.variant, 'متغير المنتج')
+    const baseVariant = asRecord(payload.baseVariant, 'نسخة المتغير السابقة')
+    localId = requiredString(variant.id, 'معرّف متغير المنتج')
+    if (variant.storeId !== event.storeId || baseVariant.id !== localId || baseVariant.storeId !== event.storeId ||
+        variant.productId !== baseVariant.productId || variant.quantity !== baseVariant.quantity ||
+        variant.stockValue !== baseVariant.stockValue || variant.unitCost !== baseVariant.unitCost) {
+      throw new Error('تحديث الخيار لا يطابق نسخته السابقة أو حاول تغيير رصيد المخزون.')
+    }
+    const remoteVariantId = await requireRemoteId(event.storeId, 'productVariant', localId, 'خيار المنتج')
+    functionName = event.eventType === 'productVariant.updated'
+      ? 'update_product_variant_sync_event'
+      : 'archive_product_variant_sync_event'
+    args = event.eventType === 'productVariant.updated' ? {
+      p_store_id: event.storeId,
+      p_remote_variant_id: remoteVariantId,
+      p_event_key: event.idempotencyKey,
+      p_sku: variant.sku ?? null,
+      p_barcode: variant.barcode ?? null,
+      p_size: variant.size ?? null,
+      p_color: variant.color ?? null,
+      p_model: variant.model ?? null,
+      p_attributes: variant.attributes ?? {},
+      p_retail_price: requiredInteger(variant.retailPrice, 'سعر التجزئة للخيار'),
+      p_wholesale_price: requiredInteger(variant.wholesalePrice, 'سعر الجملة للخيار'),
+      p_reorder_level: requiredInteger(variant.reorderLevel, 'حد التنبيه للخيار'),
+    } : {
+      p_store_id: event.storeId,
+      p_remote_variant_id: remoteVariantId,
+      p_event_key: event.idempotencyKey,
     }
   } else if (
     event.eventType === 'product.created' ||
