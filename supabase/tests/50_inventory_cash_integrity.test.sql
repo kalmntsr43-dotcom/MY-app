@@ -124,7 +124,7 @@ select is(
   'damage reduces product quantity'
 );
 
-reset role;
+set local role postgres;
 select is(
   (select stock_value from public.products
    where id='20000000-0000-4000-8000-000000000051'),
@@ -133,7 +133,7 @@ select is(
 );
 set local role authenticated;
 
-reset role;
+set local role postgres;
 select is(
   (select cost from public.damages
    where store_id='10000000-0000-4000-8000-000000000051'
@@ -202,7 +202,7 @@ select is(
   'stock count sets the actual quantity'
 );
 
-reset role;
+set local role postgres;
 select is(
   (select stock_value from public.products
    where id='20000000-0000-4000-8000-000000000051'),
@@ -262,7 +262,7 @@ select is(
   'zero stock count sets quantity to zero'
 );
 
-reset role;
+set local role postgres;
 select is(
   (select stock_value from public.products
    where id='20000000-0000-4000-8000-000000000051'),
@@ -292,7 +292,7 @@ select is(
   'stock count adds the actual positive quantity'
 );
 
-reset role;
+set local role postgres;
 select is(
   (select stock_value from public.products
    where id='20000000-0000-4000-8000-000000000051'),
