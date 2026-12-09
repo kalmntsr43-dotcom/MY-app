@@ -320,7 +320,7 @@ export function HomeDashboard({ store }: Props) {
                       </div>
                       <p className="mt-3 break-words text-xl font-black tabular-nums text-[#0f2238]">{card.value}</p>
                       <p className="mt-1 text-[11px] leading-5 text-slate-500">{card.hint}</p>
-                    </article>
+                    </NavLink>
                   )
                 })}
               </div>
