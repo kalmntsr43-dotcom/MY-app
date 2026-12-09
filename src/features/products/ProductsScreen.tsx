@@ -10,7 +10,7 @@ import {
   type CsvPreviewRow,
 } from '../../domain/products'
 import type { Product, ProductVariant, Store } from '../../domain/types'
-import { createProductVariant, listProductVariants } from '../../domain/productVariants'
+import { archiveProductVariant, createProductVariant, listProductVariants, updateProductVariant } from '../../domain/productVariants'
 import { calculatePerKilogramLineTotal } from '../../domain/quantity'
 import { formatMoney, parseIntegerAmount } from '../../domain/money'
 
@@ -100,6 +100,7 @@ export function ProductsScreen({ store }: Props) {
   const [formOpen, setFormOpen] = useState(false)
   const [variantProduct, setVariantProduct] = useState<Product | null>(null)
   const [productVariants, setProductVariants] = useState<ProductVariant[]>([])
+  const [editingVariant, setEditingVariant] = useState<ProductVariant | null>(null)
   const [variantDraft, setVariantDraft] = useState({ size: '', color: '', model: '', sku: '', barcode: '', retailPrice: '', wholesalePrice: '' })
   const [variantAttributeDraft, setVariantAttributeDraft] = useState<Record<string, string>>({})
   const [variantBusy, setVariantBusy] = useState(false)
@@ -274,6 +275,7 @@ export function ProductsScreen({ store }: Props) {
     setError('')
     setNotice('')
     setVariantProduct(product)
+    setEditingVariant(null)
     setVariantDraft({ size: '', color: '', model: '', sku: '', barcode: '', retailPrice: '', wholesalePrice: '' })
     setVariantAttributeDraft({})
     try {
@@ -291,7 +293,7 @@ export function ProductsScreen({ store }: Props) {
       setVariantBusy(true)
       const retailPrice = variantDraft.retailPrice.trim() ? parseIntegerAmount(variantDraft.retailPrice) : undefined
       const wholesalePrice = variantDraft.wholesalePrice.trim() ? parseIntegerAmount(variantDraft.wholesalePrice) : undefined
-      const variant = await createProductVariant(store.id, {
+      const input = {
         productId: variantProduct.id,
         size: variantDraft.size,
         color: variantDraft.color,
@@ -301,13 +303,46 @@ export function ProductsScreen({ store }: Props) {
         retailPrice,
         wholesalePrice,
         attributes: Object.fromEntries(Object.entries(variantAttributeDraft).map(([key, value]) => [key, value.trim()]).filter(([, value]) => Boolean(value))),
-      })
-      setProductVariants((current) => [...current, variant])
+      }
+      const variant = editingVariant
+        ? await updateProductVariant(store.id, { ...input, variantId: editingVariant.id })
+        : await createProductVariant(store.id, input)
+      setProductVariants((current) => editingVariant ? current.map((item) => item.id === variant.id ? variant : item) : [...current, variant])
+      setEditingVariant(null)
       setVariantDraft({ size: '', color: '', model: '', sku: '', barcode: '', retailPrice: '', wholesalePrice: '' })
       setVariantAttributeDraft({})
-      setNotice('تم إنشاء الخيار. سجّل كميته وتكلفته عبر فاتورة شراء.')
+      setNotice(editingVariant ? 'تم تحديث بيانات الخيار مع الحفاظ على حركاته ومخزونه.' : 'تم إنشاء الخيار. سجّل كميته وتكلفته عبر فاتورة شراء.')
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'تعذر إنشاء الخيار')
+    } finally {
+      setVariantBusy(false)
+    }
+  }
+
+  function editVariant(variant: ProductVariant) {
+    setEditingVariant(variant)
+    setVariantDraft({
+      size: variant.size ?? '', color: variant.color ?? '', model: variant.model ?? '',
+      sku: variant.sku ?? '', barcode: variant.barcode ?? '',
+      retailPrice: String(variant.retailPrice), wholesalePrice: String(variant.wholesalePrice),
+    })
+    setVariantAttributeDraft(Object.fromEntries(Object.entries(variant.attributes ?? {}).map(([key, value]) => [key, String(value)])))
+    setError('')
+    setNotice('تعديل بيانات الخيار لا يغيّر رصيده أو حركاته السابقة.')
+  }
+
+  async function archiveVariant(variant: ProductVariant) {
+    if (variantBusy || !window.confirm('أرشفة هذا الخيار؟ سيختفي من البيع والشراء، وستبقى فواتيره وحركاته السابقة محفوظة.')) return
+    setVariantBusy(true)
+    setError('')
+    setNotice('')
+    try {
+      await archiveProductVariant(store.id, variant.id)
+      setProductVariants((items) => items.filter((item) => item.id !== variant.id))
+      if (editingVariant?.id === variant.id) setEditingVariant(null)
+      setNotice('تمت أرشفة الخيار مع الاحتفاظ بسجلاته السابقة.')
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'تعذرت أرشفة الخيار')
     } finally {
       setVariantBusy(false)
     }
@@ -611,7 +646,7 @@ export function ProductsScreen({ store }: Props) {
             <input inputMode="numeric" className="min-h-11 rounded-xl border px-3 dark:border-slate-700 dark:bg-[#0f2a47]" placeholder="سعر التجزئة" value={variantDraft.retailPrice} onChange={(e) => setVariantDraft({ ...variantDraft, retailPrice: e.target.value })} />
             <input inputMode="numeric" className="min-h-11 rounded-xl border px-3 dark:border-slate-700 dark:bg-[#0f2a47]" placeholder="سعر الجملة" value={variantDraft.wholesalePrice} onChange={(e) => setVariantDraft({ ...variantDraft, wholesalePrice: e.target.value })} />
           </div>
-          <button type="button" disabled={variantBusy} onClick={() => void saveVariant()} className="mt-3 min-h-11 rounded-xl bg-[#0B6B65] px-5 font-bold text-white disabled:opacity-50">{variantBusy ? 'جارٍ الحفظ...' : 'إضافة الخيار'}</button>
+          <button type="button" disabled={variantBusy} onClick={() => void saveVariant()} className="mt-3 min-h-11 rounded-xl bg-[#0B6B65] px-5 font-bold text-white disabled:opacity-50">{variantBusy ? 'جارٍ الحفظ...' : editingVariant ? 'حفظ التعديلات' : 'إضافة الخيار'}</button>
           <div className="mt-4 space-y-2">
             {productVariants.length === 0 ? <p className="rounded-xl bg-slate-50 p-3 text-sm text-slate-500">لم تُضف خيارات لهذا المنتج بعد.</p> : productVariants.map((variant) => (
               <div key={variant.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 p-3 dark:border-slate-700">
