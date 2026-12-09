@@ -126,3 +126,6 @@ Added migration `202612090019_inventory_adjustment_variant_product_integrity.sql
 
 
 - Expiry-balance calculations on the inventory screen and home dashboard now subtract lot quantities consumed by damage and negative stock counts, in addition to sales and supplier returns. The inventory movement list also shows the purchase/expiry source of tracked damage and count consumption.
+
+
+- Sales FEFO allocation now subtracts tracked damage and negative-count consumption, and excludes purchase lots whose history is ambiguous because of legacy unallocated movements. Supplier returns are also blocked locally and by a cloud trigger when the exact lot was consumed by damage or negative stock count; legacy ambiguous adjustments remain conservatively blocking.
