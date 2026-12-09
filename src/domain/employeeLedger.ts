@@ -72,7 +72,17 @@ export async function createPayTerm(input: Omit<EmployeePayTerm, 'id' | 'created
   if (!employee || employee.storeId !== input.storeId || employee.status !== 'active') throw new Error('لا يمكن إضافة اتفاق أجر لموظف غير نشط أو تابع لمحل آخر.')
   if (input.frequency === 'daily' && input.standardUnitsPerPeriod !== 1) throw new Error('الأجر اليومي يُحسب على وحدة واحدة لكل يوم مسجل.')
   const terms = await db.employeePayTerms.where('[storeId+employeeId]').equals([input.storeId, input.employeeId]).toArray()
-  if (terms.some(term => !term.effectiveTo || term.effectiveTo >= input.effectiveFrom)) throw new Error('يوجد اتفاق أجر مفتوح أو متداخل. أنهِ الاتفاق السابق بتاريخ يسبق الاتفاق الجديد أولاً.')
+  const openTerms = terms.filter(term => !term.effectiveTo)
+  for (const previous of openTerms) {
+    if (input.effectiveFrom <= previous.effectiveFrom) throw new Error('تاريخ الاتفاق الجديد يجب أن يأتي بعد بداية الاتفاق السابق.')
+    const previousEnd = new Date(`${input.effectiveFrom}T00:00:00Z`)
+    previousEnd.setUTCDate(previousEnd.getUTCDate() - 1)
+    const effectiveTo = previousEnd.toISOString().slice(0, 10)
+    const laterWork = await db.employeeWorkEntries.where('payTermId').equals(previous.id).filter(entry => entry.workDate > effectiveTo).count()
+    if (laterWork > 0) throw new Error('يوجد عمل مسجل بعد تاريخ نهاية الاتفاق المقترح؛ صحح سجلات العمل أولاً.')
+    await db.employeePayTerms.update(previous.id, { effectiveTo, updatedAt: nowIso() })
+  }
+  if (terms.some(term => term.effectiveTo && term.effectiveFrom <= input.effectiveFrom && term.effectiveTo >= input.effectiveFrom)) throw new Error('تاريخ الاتفاق الجديد يتداخل مع اتفاق سابق.')
   const timestamp = nowIso()
   const term: EmployeePayTerm = { ...input, id: id(), createdAt: timestamp, updatedAt: timestamp }
   await db.employeePayTerms.add(term)
@@ -122,7 +132,8 @@ export async function postEmployeeMovement(input: { storeId: string; employeeId:
   return db.transaction('rw', db.employees, db.employeeLedgerEntries, async () => {
     const employee = await db.employees.get(input.employeeId)
     if (!employee || employee.storeId !== input.storeId || employee.status !== 'active') throw new Error('الموظف غير نشط أو لا يتبع هذا المحل.')
-    const duplicate = await db.employeeLedgerEntries.where('[storeId+idempotencyKey]').equals([input.storeId, input.description.trim() + ':' + input.dateKey + ':' + input.movementType + ':' + input.amountYer]).first()
+    const idempotencyKey = [input.employeeId, input.description.trim(), input.dateKey, input.movementType, input.amountYer].join(':').slice(0, 160)
+    const duplicate = await db.employeeLedgerEntries.where('[storeId+idempotencyKey]').equals([input.storeId, idempotencyKey]).first()
     if (duplicate) return duplicate
     const balance = await getEmployeeBalance(input.storeId, input.employeeId)
     let payableDelta = 0, advanceBalanceDelta = 0
@@ -140,7 +151,7 @@ export async function postEmployeeMovement(input: { storeId: string; employeeId:
         if (input.amountYer > balance.payable || input.amountYer > balance.advanceBalance) throw new Error('المبلغ يتجاوز المستحق أو رصيد السلف القائم.')
         payableDelta = -input.amountYer; advanceBalanceDelta = -input.amountYer; break
     }
-    const ledger = makeLedger({ storeId: input.storeId, employeeId: input.employeeId, movementType: input.movementType, amountYer: input.amountYer, payableDelta, advanceBalanceDelta, dateKey: input.dateKey, description: input.description.trim(), ...(input.reason?.trim() ? { reason: input.reason.trim() } : {}), ...(input.paymentChannel ? { paymentChannel: input.paymentChannel } : {}), idempotencyKey: id() })
+    const ledger = makeLedger({ storeId: input.storeId, employeeId: input.employeeId, movementType: input.movementType, amountYer: input.amountYer, payableDelta, advanceBalanceDelta, dateKey: input.dateKey, description: input.description.trim(), ...(input.reason?.trim() ? { reason: input.reason.trim() } : {}), ...(input.paymentChannel ? { paymentChannel: input.paymentChannel } : {}), idempotencyKey })
     await db.employeeLedgerEntries.add(ledger)
     return ledger
   })
@@ -148,11 +159,15 @@ export async function postEmployeeMovement(input: { storeId: string; employeeId:
 
 export async function reverseEmployeeMovement(storeId: string, employeeId: string, originalId: string, reason: string): Promise<EmployeeLedgerEntry> {
   if (!reason.trim()) throw new Error('سبب العكس إلزامي لحماية كشف الحساب.')
-  return db.transaction('rw', db.employeeLedgerEntries, async () => {
+  return db.transaction('rw', db.employeeLedgerEntries, db.employeeWorkEntries, async () => {
     const original = await db.employeeLedgerEntries.get(originalId)
     if (!original || original.storeId !== storeId || original.employeeId !== employeeId || original.movementType === 'reversal') throw new Error('الحركة الأصلية غير صالحة للعكس.')
     const already = await db.employeeLedgerEntries.where('reversalOfId').equals(originalId).first()
     if (already) throw new Error('سبق عكس هذه الحركة؛ لا يمكن تكرار العكس.')
+    const balance = await getEmployeeBalance(storeId, employeeId)
+    if (balance.payable - original.payableDelta < 0 || balance.advanceBalance - original.advanceBalanceDelta < 0) {
+      throw new Error('لا يمكن عكس الحركة لأن ذلك سيجعل أحد الأرصدة سالباً؛ صحح الحركات المرتبطة أولاً.')
+    }
     const timestamp = nowIso()
     const reversal = makeLedger({ storeId, employeeId, movementType: 'reversal', amountYer: original.amountYer, payableDelta: -original.payableDelta, advanceBalanceDelta: -original.advanceBalanceDelta, dateKey: dateKey(), relatedEntryId: original.id, reversalOfId: original.id, description: 'عكس حركة سابقة', reason: reason.trim(), idempotencyKey: id() })
     await db.employeeLedgerEntries.add(reversal)
