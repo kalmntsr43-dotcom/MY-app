@@ -435,7 +435,7 @@ export function QuickSaleScreen({ store }: Props) {
     {variantPickerProduct && (
       <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4" role="dialog" aria-modal="true" aria-label="اختيار مقاس أو لون المنتج">
         <section className="w-full max-w-lg rounded-2xl bg-white p-5 shadow-2xl dark:bg-[#0b2035]">
-          <div className="flex items-center justify-between gap-3"><div><p className="text-xs font-bold text-teal-700">اختر الخيار المطلوب</p><h2 className="text-lg font-black text-[#0f2a47] dark:text-white">{variantPickerProduct.name}</h2></div><button type="button" className="min-h-10 rounded-lg border px-3 text-sm" onClick={() => setVariantPickerProduct(null)}>إغلاق</button></div>
+          <div className="flex items-center justify-between gap-3"><div><p className="text-xs font-bold text-teal-700">اختر الخيار المطلوب</p><h2 className="text-lg font-black text-[#0f2a47] dark:text-white">{variantPickerProduct.name}</h2></div><button type="button" className="min-h-11 min-w-11 rounded-lg border px-3 text-sm" onClick={() => setVariantPickerProduct(null)}>إغلاق</button></div>
           <div className="mt-4 grid grid-cols-2 gap-2">
             {productVariants.filter((variant) => variant.productId === variantPickerProduct.id && !variant.archived).map((variant) => (
               <button key={variant.id} type="button" onClick={() => addVariant(variantPickerProduct, variant)} className="min-h-16 rounded-xl border border-slate-200 p-3 text-right transition hover:border-[#e8590c] dark:border-slate-700">
@@ -499,7 +499,7 @@ export function QuickSaleScreen({ store }: Props) {
           <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
             {filtered.slice(0, visibleProductCount).map((product) => (
               <article key={product.id} className="quick-sale-product-card group relative rounded-2xl border border-slate-200/80 bg-white p-3 shadow-[0_2px_10px_rgba(15,34,56,0.035)] transition hover:-translate-y-0.5 hover:border-[#e8590c]/50 hover:shadow-md dark:border-slate-700 dark:bg-[#0b2035]">
-                <button type="button" className="absolute left-2 top-2 grid size-8 place-items-center rounded-lg text-lg text-amber-500 transition hover:bg-amber-50" aria-label={favorites.includes(product.id) ? 'إزالة من المفضلة' : 'إضافة إلى المفضلة'} aria-pressed={favorites.includes(product.id)} onClick={() => toggleFavorite(product.id)}>{favorites.includes(product.id) ? '★' : '☆'}</button>
+                <button type="button" className="absolute left-2 top-2 grid size-11 place-items-center rounded-lg text-lg text-amber-500 transition hover:bg-amber-50" aria-label={favorites.includes(product.id) ? 'إزالة من المفضلة' : 'إضافة إلى المفضلة'} aria-pressed={favorites.includes(product.id)} onClick={() => toggleFavorite(product.id)}>{favorites.includes(product.id) ? '★' : '☆'}</button>
                 <button type="button" aria-label={`إضافة ${product.name} إلى السلة`} className="min-h-24 w-full rounded-xl px-1 pt-2 text-right focus-visible:outline-offset-4" onClick={() => addProduct(product)}>
                   <span className="block min-h-10 pl-7 text-sm font-extrabold leading-6 text-[#0f2238] dark:text-slate-100">{product.name}</span>
                   <span className="mt-2 block text-base font-black tabular-nums text-[#e8590c]">{formatMoney(product.retailPrice)}</span>
@@ -528,7 +528,7 @@ export function QuickSaleScreen({ store }: Props) {
                 <div key={`${line.product.id}:${line.variantId ?? 'base'}:${line.unit}`} className="rounded-xl border border-slate-200/80 bg-slate-50/40 p-3 dark:border-slate-700 dark:bg-white/[0.02]">
                   <div className="flex items-start justify-between gap-2">
                     <span className="min-w-0 break-words text-sm font-extrabold text-slate-900 dark:text-slate-100">{line.product.name}{line.variantLabel ? <span className="mt-1 block text-xs font-bold text-teal-700">{line.variantLabel}</span> : null}{!line.variantId && line.product.attributes && Object.keys(line.product.attributes).length > 0 ? <span className="mt-1 block text-[10px] font-medium text-slate-500">{formatAttributeEntries(line.product.attributes).join(' · ')}</span> : null}</span>
-                    <button type="button" className="shrink-0 rounded-lg px-2 py-1 text-xs font-bold text-red-600 hover:bg-red-50 dark:hover:bg-red-300/10" onClick={() => setLines((current) => current.filter((_, lineIndex) => lineIndex !== index))}>حذف</button>
+                    <button type="button" className="min-h-11 min-w-11 shrink-0 rounded-lg px-2 py-1 text-xs font-bold text-red-600 hover:bg-red-50 dark:hover:bg-red-300/10" onClick={() => setLines((current) => current.filter((_, lineIndex) => lineIndex !== index))}>حذف</button>
                   </div>
                   <div className="mt-3 grid grid-cols-3 gap-2">
                     <label className="min-w-0 text-[10px] font-bold text-slate-500 dark:text-slate-400">الكمية
@@ -611,7 +611,7 @@ export function QuickSaleScreen({ store }: Props) {
               <p className="font-bold">تم حفظ الفاتورة بنجاح</p>
               <p className="mt-1 text-xs">رقم الفاتورة: {success.id.slice(0, 8)} · الإجمالي: {formatMoney(success.total)}</p>
               <div className="mt-2 flex flex-wrap gap-3">
-                <button type="button" className="underline" onClick={() => printReceipt(success)}>طباعة / حفظ PDF</button>
+                <button type="button" className="inline-flex min-h-11 items-center justify-center rounded-lg px-3 text-sm font-bold underline underline-offset-4" onClick={() => printReceipt(success)}>طباعة / حفظ PDF</button>
                 <button type="button" className="underline" onClick={() => shareReceiptWhatsApp(success)}>إرسال ملخص واتساب</button>
                 <button type="button" className="underline" onClick={() => void shareReceiptPdfWhatsApp(success)}>إرسال PDF عبر واتساب</button>
                 <button type="button" className="underline" onClick={() => setSuccess(null)}>إغلاق</button>
