@@ -284,8 +284,6 @@ export function validateBackup(value: unknown): { valid: boolean; message: strin
   }
 
 
-  const employeeIds = new Set(rows.employees.map(item => item.id))
-  const payTermIds = new Set(rows.employeePayTerms.map(item => item.id))
   const workEntryIds = new Set(rows.employeeWorkEntries.map(item => item.id))
   const ledgerIds = new Set(rows.employeeLedgerEntries.map(item => item.id))
   const employeeById = new Map(rows.employees.map(item => [String(item.id), item]))
