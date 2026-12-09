@@ -32,8 +32,7 @@
 --    still be inventoried; this function cannot protect paths that bypass it.
 -- 5) Current live stores.name constraint caps the value at 160 characters.
 --    The design contract explicitly requires 2..160 after btrim, preserving
---    case and internal spaces; the application input limit must match.
---    The design document should explicitly record this upper bound before apply.
+--    case and internal spaces; FirstRunWizard.tsx currently has maxLength=160.
 -- 6) The live migration ledger and committed branch migration directory must
 --    be reconciled before assigning a real migration timestamp. Do not infer a
 --    timestamp from the branch's last committed filename.
@@ -621,16 +620,20 @@ NOTIFY pgrst, 'reload schema';
 --    2. Exact same key + IDs + payload + protocol -> replayed, no new rows.
 --    3. Same key with changed store UUID, name, activity, boolean, or protocol
 --       -> rejected; original request/store/membership remain unchanged.
---    4. Existing owner, manager, or cashier active membership -> new request
---       rejected; no second store created.
---    5. Existing owned store with inactive membership -> new request rejected.
---    6. Store UUID already belongs to another user -> generic conflict only.
---    7. Replay after owner membership suspension/removal -> recovery error;
+--    4. Existing owner, manager, or cashier membership -> new request rejected.
+--    5. Any inactive/suspended/cancelled membership row -> requires review;
+--       no second store, role change, or membership reactivation.
+--    6. Existing owned store with missing/inactive membership -> requires review.
+--    7. Legacy RPC first call creates one store; exact retry returns same UUID.
+--    8. Legacy RPC changed settings, extra membership, inactive membership, or
+--       ambiguous owned stores -> requires review; no new store is created.
+--    9. Store UUID already belongs to another user -> generic conflict only.
+--   10. Replay after owner membership suspension/removal -> recovery error;
 --       no membership is silently recreated.
---    8. Two concurrent requests for one user with different keys -> serialized;
---       only one can create a store.
---    9. Two concurrent identical requests -> one created, one replayed.
---   10. Session/account access denied -> no writes.
+--   11. Two concurrent requests for one user with different keys -> serialized;
+--       only one can create a store across both RPC entry points.
+--   12. Two concurrent identical requests -> one created, one replayed.
+--   13. Session/account access denied -> no writes on either RPC.
 -- F. Verify the trigger creates exactly one active owner membership.
 -- G. Verify no products, debts, cash, or opening Outbox data are created here.
 -- H. Verify PostgREST sees only the public wrapper, not private implementation.
