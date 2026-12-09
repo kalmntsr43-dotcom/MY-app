@@ -214,6 +214,8 @@ export interface OperationLog extends BaseRecord {
   dateKey: string
   operation: 'sale' | 'purchase' | 'customer_payment' | 'supplier_payment' | 'expense' | 'withdrawal' | 'opening' | 'sale_return' | 'purchase_return' | 'damage' | 'stock_count' | 'sale_cancel' | 'purchase_cancel'
   idempotencyKey: string
+  /** SHA-256 of the normalized local first-run payload; absent on legacy records. */
+  setupFingerprint?: string
   referenceId: EntityId
 }
 
