@@ -2,7 +2,7 @@ import { db } from '../data/db'
 import type { Employee, EmployeeLedgerEntry, EmployeeMovementType, EmployeePayTerm, EmployeeWorkEntry, EmployeeWorkUnit } from './types'
 
 const nowIso = () => new Date().toISOString()
-const dateKey = () => nowIso().slice(0, 10)
+const dateKey = () => { const d = new Date(); return [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')].join('-') }
 const id = () => crypto.randomUUID()
 const validMoney = (value: number) => Number.isSafeInteger(value) && value > 0
 const validQuantity = (value: number) => Number.isSafeInteger(value) && value > 0
@@ -132,9 +132,7 @@ export async function postEmployeeMovement(input: { storeId: string; employeeId:
   return db.transaction('rw', db.employees, db.employeeLedgerEntries, async () => {
     const employee = await db.employees.get(input.employeeId)
     if (!employee || employee.storeId !== input.storeId || employee.status !== 'active') throw new Error('الموظف غير نشط أو لا يتبع هذا المحل.')
-    const idempotencyKey = [input.employeeId, input.description.trim(), input.dateKey, input.movementType, input.amountYer].join(':').slice(0, 160)
-    const duplicate = await db.employeeLedgerEntries.where('[storeId+idempotencyKey]').equals([input.storeId, idempotencyKey]).first()
-    if (duplicate) return duplicate
+    const idempotencyKey = id()
     const balance = await getEmployeeBalance(input.storeId, input.employeeId)
     let payableDelta = 0, advanceBalanceDelta = 0
     switch (input.movementType) {
