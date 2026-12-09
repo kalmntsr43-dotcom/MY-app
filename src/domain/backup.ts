@@ -37,6 +37,11 @@ const tableNames = [
   'employeeLedgerEntries',
 ] as const
 
+const isValidDate = (value: unknown): value is string =>
+  typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) &&
+  Number.isFinite(Date.parse(value + 'T00:00:00Z')) &&
+  new Date(value + 'T00:00:00Z').toISOString().slice(0, 10) === value
+
 export async function createBackup(): Promise<BackupPayload> {
   const tables: Record<string, unknown[]> = {}
   const databaseTables = tableNames.map((name) =>
@@ -301,8 +306,8 @@ export function validateBackup(value: unknown): { valid: boolean; message: strin
         !Number.isSafeInteger(term.amountYer) || (term.amountYer as number) <= 0 ||
         !Number.isSafeInteger(term.standardUnitsPerPeriod) || (term.standardUnitsPerPeriod as number) <= 0 ||
         (term.frequency === 'daily' && term.standardUnitsPerPeriod !== 1) ||
-        typeof term.effectiveFrom !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(term.effectiveFrom) ||
-        (term.effectiveTo !== undefined && (typeof term.effectiveTo !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(term.effectiveTo) || term.effectiveTo < term.effectiveFrom))) {
+         !isValidDate(term.effectiveFrom) ||
+        (term.effectiveTo !== undefined && (!isValidDate(term.effectiveTo) || term.effectiveTo < term.effectiveFrom))) {
       return invalidReference('اتفاق أجر غير صالح أو مرتبط بموظف من محل آخر')
     }
   }
@@ -311,7 +316,7 @@ export function validateBackup(value: unknown): { valid: boolean; message: strin
     const term = rows.employeePayTerms.find(item => item.id === entry.payTermId)
     if (!employee || employee.storeId !== entry.storeId || !term ||
         term.storeId !== entry.storeId || term.employeeId !== entry.employeeId ||
-        term.workUnit !== entry.workUnit ||
+        term.workUnit !== entry.workUnit || !isValidDate(entry.workDate) || entry.workDate < String(term.effectiveFrom) || (term.effectiveTo !== undefined && entry.workDate > String(term.effectiveTo)) ||
         !Number.isSafeInteger(entry.quantity) || (entry.quantity as number) <= 0 ||
         !['draft','approved','reversed'].includes(String(entry.status))) {
       return invalidReference('سجل عمل غير صالح أو مرتبط باتفاق/موظف من محل آخر')
@@ -324,7 +329,8 @@ export function validateBackup(value: unknown): { valid: boolean; message: strin
     const related = entry.relatedEntryId ? rows.employeeLedgerEntries.find(item => item.id === entry.relatedEntryId) : undefined
     if (!employee || employee.storeId !== entry.storeId ||
         !Number.isSafeInteger(entry.amountYer) || (entry.amountYer as number) <= 0 ||
-        !Number.isSafeInteger(entry.payableDelta) || !Number.isSafeInteger(entry.advanceBalanceDelta) ||
+        !Number.isSafeInteger(entry.payableDelta) || !Number.isSafeInteger(entry.advanceBalanceDelta) || !isValidDate(entry.dateKey) ||
+        !['wage_accrual','bonus_accrual','advance_issued','payment','deduction','advance_recovery','advance_repayment','reversal'].includes(String(entry.movementType)) ||
         (entry.workEntryId && !workEntryIds.has(String(entry.workEntryId))) ||
         (entry.reversalOfId && (!original || original.storeId !== entry.storeId || original.employeeId !== entry.employeeId)) ||
         (entry.relatedEntryId && (!related || related.storeId !== entry.storeId || related.employeeId !== entry.employeeId)) ||
