@@ -19,7 +19,7 @@ interface DashboardData {
   productCount: number
   lowStock: number
   topProduct: string
-  expiryAlerts: Array<{ id: string; name: string; expiryDate: string; days: number }>
+  expiryAlerts: Array<{ id: string; name: string; expiryDate: string; days: number; quantity: number; variantLabel?: string }>
 }
 
 const emptyData: DashboardData = {
@@ -56,7 +56,11 @@ export function HomeDashboard({ store }: Props) {
     Promise.all([
       buildStoreReport(store.id, 'today'),
       db.products.where('storeId').equals(store.id).filter((item) => !item.archived).toArray(),
-    ]).then(([report, products]) => {
+      db.purchases.where('storeId').equals(store.id).toArray(),
+      db.sales.where('storeId').equals(store.id).toArray(),
+      db.saleReturns.where('storeId').equals(store.id).toArray(),
+      db.purchaseReturns.where('storeId').equals(store.id).toArray(),
+    ]).then(([report, products, purchases, sales, saleReturns, purchaseReturns]) => {
       if (!active) return
       setData({
         sales: report.sales,
@@ -67,11 +71,38 @@ export function HomeDashboard({ store }: Props) {
         productCount: products.length,
         lowStock: products.filter((product) => product.quantity <= product.reorderLevel).length,
         topProduct: report.productQuantities[0]?.name ?? '',
-        expiryAlerts: products.filter((product) => product.quantity > 0)
-          .map((product) => ({ product, days: daysUntilExpiry(product.attributes?.expiryDate) }))
-          .filter((item): item is { product: typeof products[number]; days: number } => item.days !== null && item.days <= Math.min(365, Math.max(1, Number.isInteger(store.expiryAlertDays) ? store.expiryAlertDays! : 30)))
-          .sort((a, b) => a.days - b.days)
-          .map(({ product, days }) => ({ id: product.id, name: product.name, expiryDate: product.attributes?.expiryDate ?? '', days })),
+        expiryAlerts: (() => {
+          const sold = new Map<string, number>()
+          const restored = new Map<string, number>()
+          const returnedToSupplier = new Map<string, number>()
+          for (const sale of sales) {
+            if (sale.status !== 'confirmed') continue
+            for (const line of sale.lines) for (const allocation of line.lotAllocations ?? []) {
+              sold.set(allocation.purchaseLineId, (sold.get(allocation.purchaseLineId) ?? 0) + allocation.quantity)
+            }
+          }
+          for (const returned of saleReturns) for (const line of returned.lines) {
+            for (const allocation of line.lotAllocations ?? []) {
+              restored.set(allocation.purchaseLineId, (restored.get(allocation.purchaseLineId) ?? 0) + allocation.quantity)
+            }
+          }
+          for (const returned of purchaseReturns) for (const line of returned.lines) {
+            if (line.purchaseLineId) returnedToSupplier.set(line.purchaseLineId, (returnedToSupplier.get(line.purchaseLineId) ?? 0) + line.quantity)
+          }
+          const productById = new Map(products.map((product) => [product.id, product]))
+          const threshold = Math.min(365, Math.max(1, Number.isInteger(store.expiryAlertDays) ? store.expiryAlertDays! : 30))
+          return purchases.flatMap((purchase) => purchase.status === 'confirmed'
+            ? purchase.lines.flatMap((line) => {
+              if (!line.lineId || !line.expiryDate) return []
+              const product = productById.get(line.productId)
+              if (!product) return []
+              const quantity = line.quantity - (sold.get(line.lineId) ?? 0) + (restored.get(line.lineId) ?? 0) - (returnedToSupplier.get(line.lineId) ?? 0)
+              const days = daysUntilExpiry(line.expiryDate)
+              if (!Number.isSafeInteger(quantity) || quantity <= 0 || days === null || days > threshold) return []
+              return [{ id: line.lineId, name: product.name, expiryDate: line.expiryDate, days, quantity, variantLabel: line.variantLabelSnapshot }]
+            })
+            : []).sort((a, b) => a.days - b.days)
+        })(),
       })
       setError('')
     }).catch((caught: unknown) => {
