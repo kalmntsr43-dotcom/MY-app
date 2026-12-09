@@ -1139,3 +1139,14 @@ input:focus, select:focus, textarea:focus {
   .dashboard-metric:hover, .dashboard-alert:hover,
   .dashboard-primary-action:hover { transform: none !important; }
 }
+
+.dashboard-metric-link {
+  display: block;
+  color: inherit;
+  text-decoration: none;
+}
+.dashboard-metric-link:focus-visible {
+  outline: 3px solid rgba(11,107,101,.48);
+  outline-offset: 3px;
+}
+.dashboard-metric-link:hover { border-color: #A8CEC6 !important; }
