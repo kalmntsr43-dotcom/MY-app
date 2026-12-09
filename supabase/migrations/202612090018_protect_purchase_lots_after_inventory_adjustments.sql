@@ -4,6 +4,13 @@
 
 begin;
 
+-- Support the trigger's store/product/variant/date existence checks.
+create index if not exists damages_purchase_cancel_guard_idx
+  on public.damages (store_id, product_id, variant_id, date_key);
+
+create index if not exists stock_counts_purchase_cancel_guard_idx
+  on public.stock_counts (store_id, product_id, variant_id, date_key);
+
 create or replace function public.prevent_cancel_purchase_after_inventory_adjustment()
 returns trigger
 language plpgsql
