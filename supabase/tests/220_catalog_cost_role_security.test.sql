@@ -1,6 +1,6 @@
 begin;
 
-select plan(4);
+select plan(5);
 
 insert into auth.users (
   id,aud,role,email,encrypted_password,email_confirmed_at,
@@ -94,6 +94,30 @@ select ok(
     '20000000-0000-4000-8000-000000000221'
   )->>'stock_value'='525',
   'store owner can retrieve cost fields through the manager-only RPC'
+);
+
+select is(
+  (
+    select count(*)::integer
+    from pg_constraint c
+    where c.contype='f'
+      and c.connamespace='public'::regnamespace
+      and not exists (
+        select 1
+        from pg_index i
+        where i.indrelid=c.conrelid
+          and i.indisvalid
+          and i.indpred is null
+          and i.indnkeyatts >= cardinality(c.conkey)
+          and (
+            select array_agg(k.attnum::smallint order by k.ord)
+            from unnest(i.indkey::smallint[]) with ordinality k(attnum,ord)
+            where k.ord <= cardinality(c.conkey)
+          ) = c.conkey
+      )
+  ),
+  0,
+  'every foreign key has a supporting leading-column index'
 );
 
 select * from finish();
