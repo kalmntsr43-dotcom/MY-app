@@ -178,7 +178,7 @@ function variantSnapshotLabel(variant: ProductVariant): string | undefined {
   return [variant.size, variant.color, variant.model, ...attributes].filter(Boolean).join(' / ') || undefined
 }
 
-async function createPurchaseLotAllocator(storeId: EntityId): Promise<(productId: EntityId, variantId: EntityId | undefined, quantity: number) => Array<{ purchaseId: EntityId; purchaseLineId: EntityId; quantity: number }>> {
+async function createPurchaseLotAllocator(storeId: EntityId): Promise<(productId: EntityId, variantId: EntityId | undefined, quantity: number, stockBeforeSale: number) => Array<{ purchaseId: EntityId; purchaseLineId: EntityId; quantity: number }>> {
   const [purchases, sales, saleReturns, purchaseReturns] = await Promise.all([
     db.purchases.where('storeId').equals(storeId).toArray(),
     db.sales.where('storeId').equals(storeId).toArray(),
@@ -207,8 +207,11 @@ async function createPurchaseLotAllocator(storeId: EntityId): Promise<(productId
       .map((line) => ({ purchase, line }))
     : [])
 
-  return (productId, variantId, quantity) => {
-    let remaining = quantity
+  const stockCaps = new Map<string, number>()
+  return (productId, variantId, quantity, stockBeforeSale) => {
+    const stockKey = `${productId}:${variantId ?? 'base'}`
+    if (!stockCaps.has(stockKey)) stockCaps.set(stockKey, Math.max(0, stockBeforeSale))
+    let remaining = Math.min(quantity, stockCaps.get(stockKey) ?? 0)
     const candidates = lots
       .filter(({ line }) => line.productId === productId && line.variantId === variantId)
       .map((lot) => ({
@@ -230,6 +233,7 @@ async function createPurchaseLotAllocator(storeId: EntityId): Promise<(productId
       allocations.push({ purchaseId: lot.purchase.id, purchaseLineId, quantity: taken })
       soldByLot.set(purchaseLineId, (soldByLot.get(purchaseLineId) ?? 0) + taken)
       remaining -= taken
+      stockCaps.set(stockKey, Math.max(0, (stockCaps.get(stockKey) ?? 0) - taken))
     }
     return allocations
   }
@@ -354,6 +358,7 @@ export async function createSale(input: SaleInput): Promise<Sale> {
               variant.stockValue < 0 || !Number.isSafeInteger(variant.unitCost) || variant.unitCost < 0) {
             throw new Error('بيانات مخزون المتغير غير صالحة')
           }
+          const variantStockBeforeSale = variant.quantity
           const variantQuantity = variantLines.reduce((sum, item) => sum + item.stockQuantity, 0)
           if (!Number.isSafeInteger(variantQuantity)) throw new Error('كمية المتغير تتجاوز الحد المسموح')
           if (store.preventNegativeStock && variantQuantity > variant.quantity) {
@@ -381,7 +386,7 @@ export async function createSale(input: SaleInput): Promise<Sale> {
           for (const item of variantLines) {
             const lineCost = allocateStockCost(remainingCost, remainingQuantity, item.stockQuantity)
             const variantLabelSnapshot = variantSnapshotLabel(variant)
-            const lotAllocations = allocateLots(product.id, variant.id, item.stockQuantity)
+            const lotAllocations = allocateLots(product.id, variant.id, item.stockQuantity, variantStockBeforeSale)
             saleLineResults.push({
               index: item.index,
               line: {
@@ -415,6 +420,7 @@ export async function createSale(input: SaleInput): Promise<Sale> {
         await db.products.put(product)
         continue
       }
+      const productStockBeforeSale = product.quantity
       const resultingQuantity = product.quantity - quantity
       if (!Number.isSafeInteger(resultingQuantity)) throw new Error('كمية المخزون بعد البيع تتجاوز الحد المسموح')
       if (store.preventNegativeStock && resultingQuantity < 0) throw new Error(`لا يمكن بيع ${product.name} بكمية تتجاوز المخزون`)
@@ -464,7 +470,7 @@ export async function createSale(input: SaleInput): Promise<Sale> {
       for (const entryLine of lines) {
         const lineCost = allocateStockCost(remainingCost, remainingQuantity, entryLine.stockQuantity)
         const gross = entryLine.line.unitPrice * entryLine.line.quantity
-        const lotAllocations = allocateLots(product.id, undefined, entryLine.stockQuantity)
+        const lotAllocations = allocateLots(product.id, undefined, entryLine.stockQuantity, productStockBeforeSale)
         saleLineResults.push({
           index: entryLine.index,
           line: {
