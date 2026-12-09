@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
 import { db } from '../../data/db'
-import { createCustomer } from '../../domain/contacts'
+import { createCustomer, createSupplier } from '../../domain/contacts'
 import { createPayment } from '../../domain/operations'
 import { formatMoney, parseIntegerAmount } from '../../domain/money'
-import type { Customer, Debt, Store, Supplier } from '../../domain/types'
+import type { Customer, Debt, Payment, PaymentAllocation, Purchase, PurchaseReturn, Store, Supplier } from '../../domain/types'
 import { normalizeYemenPhone } from '../../domain/phone'
 import { buildDebtReminderMessage, getDebtReminderTemplate } from '../../domain/debtReminderTemplate'
 import { createArabicPdf, sharePdfViaWhatsApp } from '../../domain/pdfShare'
@@ -25,6 +25,12 @@ export function DebtScreen({ store }: Props) {
   const [customers, setCustomers] = useState<Customer[]>([])
   const [suppliers, setSuppliers] = useState<Supplier[]>([])
   const [debts, setDebts] = useState<Debt[]>([])
+  const [payments, setPayments] = useState<Payment[]>([])
+  const [paymentAllocations, setPaymentAllocations] = useState<PaymentAllocation[]>([])
+  const [purchases, setPurchases] = useState<Purchase[]>([])
+  const [purchaseReturns, setPurchaseReturns] = useState<PurchaseReturn[]>([])
+  const [supplierName, setSupplierName] = useState('')
+  const [supplierPhone, setSupplierPhone] = useState('')
   const [partyType, setPartyType] = useState<'customer' | 'supplier'>('customer')
   const [partyId, setPartyId] = useState('')
   const [amount, setAmount] = useState('')
@@ -34,12 +40,17 @@ export function DebtScreen({ store }: Props) {
   const [creditLimit, setCreditLimit] = useState('0')
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
-  const [savingAction, setSavingAction] = useState<'customer' | 'payment' | null>(null)
+  const [savingAction, setSavingAction] = useState<'customer' | 'supplier' | 'payment' | null>(null)
 
   async function reload() {
     setCustomers(await db.customers.where('storeId').equals(store.id).toArray())
     setSuppliers(await db.suppliers.where('storeId').equals(store.id).toArray())
-    setDebts(await db.debts.where('storeId').equals(store.id).toArray())
+    const [nextDebts, nextPayments, nextAllocations, nextPurchases, nextReturns] = await Promise.all([db.debts.where('storeId').equals(store.id).toArray(), db.payments.where('storeId').equals(store.id).toArray(), db.paymentAllocations.where('storeId').equals(store.id).toArray(), db.purchases.where('storeId').equals(store.id).toArray(), db.purchaseReturns.where('storeId').equals(store.id).toArray()])
+    setDebts(nextDebts)
+    setPayments(nextPayments)
+    setPaymentAllocations(nextAllocations)
+    setPurchases(nextPurchases.filter((item) => item.status === 'confirmed'))
+    setPurchaseReturns(nextReturns)
   }
 
   useEffect(() => { void reload() }, [store.id])
@@ -52,6 +63,40 @@ export function DebtScreen({ store }: Props) {
       .sort((a, b) => a.dateKey.localeCompare(b.dateKey)),
     [debts, partyType, partyId],
   )
+
+  const supplierLedger = useMemo(() => {
+    if (partyType !== 'supplier' || !partyId) return []
+    const supplierDebts = debts.filter((item) => item.partyType === 'supplier' && item.partyId === partyId)
+    const supplierPurchases = purchases.filter((item) => item.supplierId === partyId)
+    const purchaseIds = new Set(supplierPurchases.map((item) => item.id))
+    const events: Array<{ id: string; dateKey: string; title: string; detail: string; increase: number; decrease: number; sort: number }> = []
+    for (const purchase of supplierPurchases) {
+      const debt = supplierDebts.find((item) => item.referenceId === purchase.id)
+      if (debt && debt.originalAmount > 0) events.push({ id: 'purchase:' + purchase.id, dateKey: purchase.dateKey, title: 'فاتورة شراء آجلة', detail: 'فاتورة ' + purchase.id.slice(0, 8) + ' · إجمالي ' + formatMoney(purchase.total) + ' · نقداً ' + formatMoney(purchase.cashPaid), increase: debt.originalAmount, decrease: 0, sort: 0 })
+    }
+    const paidByDebt = new Map<string, number>()
+    for (const allocation of paymentAllocations) {
+      const debt = supplierDebts.find((item) => item.id === allocation.debtId)
+      if (debt) paidByDebt.set(debt.id, (paidByDebt.get(debt.id) ?? 0) + allocation.amount)
+    }
+    for (const returned of purchaseReturns.filter((item) => purchaseIds.has(item.purchaseId))) {
+      const linkedDebt = supplierDebts.find((item) => item.referenceId === returned.purchaseId)
+      if (!linkedDebt) continue
+      const paid = paidByDebt.get(linkedDebt.id) ?? 0
+      const returnCredit = Math.max(0, linkedDebt.originalAmount - paid - linkedDebt.remainingAmount)
+      if (returnCredit > 0) events.push({ id: 'return:' + returned.id, dateKey: returned.dateKey, title: 'مرتجع شراء', detail: 'مرتجع فاتورة ' + returned.purchaseId.slice(0, 8) + ' · إجمالي المرتجع ' + formatMoney(returned.totalAmount), increase: 0, decrease: Math.min(returned.totalAmount, returnCredit), sort: 1 })
+    }
+    for (const payment of payments.filter((item) => item.partyType === 'supplier' && item.partyId === partyId)) {
+      const allocations = paymentAllocations.filter((item) => item.paymentId === payment.id)
+      const invoiceIds = allocations.map((allocation) => supplierDebts.find((debt) => debt.id === allocation.debtId)?.referenceId).filter(Boolean)
+      events.push({ id: 'payment:' + payment.id, dateKey: payment.dateKey, title: 'تسديد للمورد', detail: (payment.channel || 'دون تحديد طريقة الدفع') + ' · ' + (payment.note || (invoiceIds.length ? 'توزيع على ' + new Set(invoiceIds).size + ' فاتورة' : 'تسديد')), increase: 0, decrease: payment.amount, sort: 2 })
+    }
+    events.sort((a, b) => a.dateKey.localeCompare(b.dateKey) || a.sort - b.sort || a.id.localeCompare(b.id))
+    let running = 0
+    return events.map((event) => { running += event.increase - event.decrease; return { ...event, balance: running } })
+  }, [partyType, partyId, debts, purchases, purchaseReturns, payments, paymentAllocations])
+
+  const supplierTotals = useMemo(() => ({ count: suppliers.length, balance: suppliers.reduce((sum, item) => sum + item.balance, 0), withDebt: suppliers.filter((item) => item.balance > 0).length }), [suppliers])
 
   async function addCustomer() {
     setError('')
@@ -76,6 +121,25 @@ export function DebtScreen({ store }: Props) {
     } finally {
       setSavingAction(null)
     }
+  }
+
+  async function addSupplier() {
+    setError('')
+    setSuccess('')
+    if (savingAction) return
+    setSavingAction('supplier')
+    try {
+      if (!supplierName.trim()) throw new Error('يرجى إدخال اسم المورد')
+      const supplier = await createSupplier({ storeId: store.id, name: supplierName, phone: supplierPhone })
+      setSupplierName('')
+      setSupplierPhone('')
+      setPartyType('supplier')
+      setPartyId(supplier.id)
+      setSuccess('تم تسجيل المورد وإضافته إلى دليل الموردين')
+      await reload()
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'تعذر إضافة المورد')
+    } finally { setSavingAction(null) }
   }
 
   async function pay() {
@@ -235,6 +299,20 @@ export function DebtScreen({ store }: Props) {
       </section>
 
       <section className="mt-6 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6 dark:border-slate-700 dark:bg-[#10243A]">
+        <div className="mb-4"><p className="text-xs font-bold text-[#0B6B65]">دليل الموردين</p><h2 className="mt-1 text-lg font-bold text-[#16324F] dark:text-slate-100">تسجيل مورد جديد</h2><p className="mt-1 text-xs text-slate-500">سجّل المورد مرة واحدة، ثم اربط به فواتير الشراء والتسديدات والمرتجعات.</p></div>
+        <div className="grid gap-3 sm:grid-cols-3">
+          <label className="text-xs font-bold text-slate-600 dark:text-slate-300">اسم المورد<input className="mt-1 min-h-12 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm dark:border-slate-600 dark:bg-[#0B1D30] dark:text-slate-100" placeholder="اسم المورد أو الشركة" value={supplierName} onChange={(event) => setSupplierName(event.target.value)} /></label>
+          <label className="text-xs font-bold text-slate-600 dark:text-slate-300">رقم الهاتف<input type="tel" className="mt-1 min-h-12 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm dark:border-slate-600 dark:bg-[#0B1D30] dark:text-slate-100" placeholder="اختياري" value={supplierPhone} onChange={(event) => setSupplierPhone(event.target.value)} /></label>
+          <button type="button" disabled={savingAction !== null} onClick={() => void addSupplier()} className="min-h-12 self-end rounded-xl bg-[#0B6B65] px-4 font-bold text-white disabled:opacity-50">{savingAction === 'supplier' ? 'جارٍ الحفظ...' : 'إضافة المورد'}</button>
+        </div>
+      </section>
+      <section className="mt-6 grid gap-3 sm:grid-cols-3">
+        <article className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-[#10243A]"><p className="text-xs text-slate-500">عدد الموردين</p><p className="mt-2 text-2xl font-black tabular-nums">{supplierTotals.count}</p></article>
+        <article className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-[#10243A]"><p className="text-xs text-slate-500">موردون لديهم رصيد</p><p className="mt-2 text-2xl font-black tabular-nums">{supplierTotals.withDebt}</p></article>
+        <article className="rounded-2xl border border-amber-200 bg-amber-50 p-4 dark:border-amber-300/20 dark:bg-amber-300/[0.06]"><p className="text-xs text-amber-800 dark:text-amber-200">إجمالي مستحقات الموردين</p><p className="mt-2 text-2xl font-black tabular-nums text-amber-950 dark:text-amber-100">{formatMoney(supplierTotals.balance)}</p></article>
+      </section>
+
+      <section className="mt-6 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6 dark:border-slate-700 dark:bg-[#10243A]">
         <div className="mb-5"><p className="text-xs font-bold text-[#0B6B65]">تحصيل المستحقات</p><h2 className="mt-1 text-lg font-bold text-[#16324F] dark:text-slate-100">تسجيل تسديد</h2></div>
         <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">اختر العميل أو المورد، ثم أدخل المبلغ وطريقة الدفع.</p>
         <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
@@ -302,20 +380,14 @@ export function DebtScreen({ store }: Props) {
       </section>
 
       {partyType === 'supplier' && (
-        <section className="mt-5">
-          <div className="mb-3"><p className="text-xs font-bold text-[#0B6B65]">الحسابات التجارية</p><h2 className="mt-1 text-lg font-bold text-[#16324F] dark:text-slate-100">ديون الموردين</h2></div>
-          {suppliers.length === 0 ? (
-            <p className="rounded-2xl border border-dashed p-5 text-sm text-slate-500">سيظهر الموردون هنا بعد تسجيل فاتورة شراء باسم المورد.</p>
-          ) : (
-          <div className="grid gap-3 sm:grid-cols-2">
-            {suppliers.map((supplier) => (
-              <article key={supplier.id} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-[#10243A]">
-                <h3 className="font-bold">{supplier.name}</h3>
-                <p className="mt-2">الرصيد: {formatMoney(supplier.balance)}</p>
-              </article>
-            ))}
-          </div>
-          )}
+        <section className="mt-6 space-y-4">
+          <div className="flex flex-wrap items-end justify-between gap-2"><div><p className="text-xs font-bold text-[#0B6B65]">إدارة الحسابات التجارية</p><h2 className="mt-1 text-lg font-bold text-[#16324F] dark:text-slate-100">دليل الموردين وكشوف حساباتهم</h2></div><span className="text-xs text-slate-500">اختر مورداً لعرض كشفه التفصيلي</span></div>
+          {suppliers.length === 0 ? <p className="rounded-2xl border border-dashed p-5 text-sm text-slate-500">ابدأ بإضافة المورد أعلاه، أو سجّل فاتورة شراء باسمه.</p> : <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{suppliers.map((supplier) => <button type="button" key={supplier.id} onClick={() => setPartyId(supplier.id)} className={'rounded-2xl border p-4 text-right transition ' + (partyId === supplier.id ? 'border-[#0B6B65] bg-[#0B6B65]/5 ring-2 ring-[#0B6B65]/10' : 'border-slate-200 bg-white dark:border-slate-700 dark:bg-[#10243A]')}><span className="block font-extrabold text-slate-900 dark:text-slate-100">{supplier.name}</span><span className="mt-1 block text-xs text-slate-500">{supplier.phone || 'بدون رقم هاتف'}</span><span className="mt-3 block text-lg font-black tabular-nums">{formatMoney(supplier.balance)}</span><span className="text-[11px] text-slate-500">الرصيد المستحق للمورد</span></button>)}</div>}
+          {selectedParty && partyType === 'supplier' && <div className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-[#10243A]">
+            <div className="border-b border-slate-100 p-5 dark:border-slate-700"><div className="flex flex-wrap items-center justify-between gap-3"><div><p className="text-xs font-bold text-[#0B6B65]">كشف حساب المورد</p><h3 className="mt-1 text-xl font-black text-slate-900 dark:text-slate-100">{selectedParty.name}</h3><p className="mt-1 text-xs text-slate-500">{'phone' in selectedParty ? selectedParty.phone || 'بدون رقم هاتف' : ''}</p></div><div className="text-left"><p className="text-xs text-slate-500">الرصيد الحالي</p><p className="text-2xl font-black tabular-nums text-amber-700">{formatMoney(selectedParty.balance)}</p></div></div><div className="mt-4 flex flex-wrap gap-2"><button type="button" onClick={printStatement} className="min-h-10 rounded-xl border border-slate-200 px-4 text-sm font-bold dark:border-slate-600">طباعة كشف الحساب</button><button type="button" onClick={() => { setAmount(String(selectedParty.balance)); setError('') }} disabled={selectedParty.balance <= 0} className="min-h-10 rounded-xl bg-[#0B6B65] px-4 text-sm font-bold text-white disabled:opacity-40">تسديد كامل الرصيد</button></div></div>
+            <div className="grid gap-3 p-5 sm:grid-cols-3"><div className="rounded-xl bg-slate-50 p-3 dark:bg-white/5"><p className="text-xs text-slate-500">فواتير الشراء</p><p className="mt-1 font-bold tabular-nums">{purchases.filter((item) => item.supplierId === selectedParty.id).length}</p></div><div className="rounded-xl bg-slate-50 p-3 dark:bg-white/5"><p className="text-xs text-slate-500">التسديدات</p><p className="mt-1 font-bold tabular-nums">{payments.filter((item) => item.partyType === 'supplier' && item.partyId === selectedParty.id).length}</p></div><div className="rounded-xl bg-slate-50 p-3 dark:bg-white/5"><p className="text-xs text-slate-500">المرتجعات</p><p className="mt-1 font-bold tabular-nums">{purchaseReturns.filter((item) => purchases.some((purchase) => purchase.id === item.purchaseId && purchase.supplierId === selectedParty.id)).length}</p></div></div>
+            <div className="overflow-x-auto px-5 pb-5"><h4 className="mb-3 font-bold text-slate-800 dark:text-slate-100">الحركة المالية للمورد</h4>{supplierLedger.length === 0 ? <p className="rounded-xl bg-slate-50 p-5 text-center text-sm text-slate-500 dark:bg-white/5">لا توجد حركات آجلة مسجلة لهذا المورد حتى الآن.</p> : <table className="min-w-[720px] w-full text-right text-sm"><thead><tr className="bg-slate-50 text-xs text-slate-500 dark:bg-white/5"><th className="p-3">التاريخ</th><th className="p-3">البيان</th><th className="p-3">عليه</th><th className="p-3">له</th><th className="p-3">الرصيد الجاري</th></tr></thead><tbody>{supplierLedger.map((item) => <tr key={item.id} className="border-t border-slate-100 dark:border-slate-700"><td className="p-3 tabular-nums">{item.dateKey}</td><td className="p-3"><strong>{item.title}</strong><span className="block text-xs text-slate-500">{item.detail}</span></td><td className="p-3 tabular-nums">{item.increase ? formatMoney(item.increase) : '—'}</td><td className="p-3 tabular-nums">{item.decrease ? formatMoney(item.decrease) : '—'}</td><td className="p-3 font-bold tabular-nums">{formatMoney(item.balance)}</td></tr>)}</tbody></table>}</div>
+          </div>}
         </section>
       )}
     </main>
