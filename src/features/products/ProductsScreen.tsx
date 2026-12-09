@@ -455,20 +455,18 @@ export function ProductsScreen({ store }: Props) {
             <button type="button" className="min-h-10 rounded-lg px-3 text-sm font-bold text-slate-500 hover:bg-slate-100" onClick={() => { setFormOpen(false); setEditing(null); setDraft(defaultDraft); setError('') }}>إغلاق</button>
           </div>
           {editing && <p className="mb-3 rounded-xl bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-950 dark:text-slate-100">تعديل بيانات الصنف لا يغيّر رصيد المخزون أو وحدة التخزين. استخدم فاتورة شراء أو تسوية الجرد لتعديل الكمية.</p>}
-          {!editing && (
-            <div className="mb-4">
+          <div className="mb-4">
               <ChoiceOrCreate
                 scopeId={store.id}
                 fieldKey="product-category"
                 label="تصنيف المنتج"
                 value={draft.category}
-                options={['مواد غذائية وبقالة', 'ملابس', 'أحذية', 'عطور وتجميل', 'جوالات وإلكترونيات', 'أدوات منزلية', 'جملة وتوزيع']}
+                options={['مواد غذائية وبقالة', 'ملابس', 'أحذية', 'عطور وتجميل', 'جوالات وإلكترونيات', 'أدوات منزلية', 'جملة وتوزيع', ...(draft.category ? [draft.category] : [])]}
                 placeholder="اختر تصنيف المنتج"
                 onChange={(value) => { setDraft((current) => ({ ...current, category: value })); setAttributeDraft({}) }}
               />
               <p className="mt-1.5 text-xs leading-5 text-slate-500 dark:text-slate-400">اختر تصنيفاً جاهزاً أو اكتب تصنيف محلك واحفظه ليظهر لك لاحقاً. التصنيف المخصص لا يغيّر وظائف المنتج.</p>
-            </div>
-          )}
+          </div>
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="block">
               <span className="mb-1.5 block text-sm font-bold text-[#172B3A] dark:text-slate-200">اسم المنتج</span>
@@ -509,11 +507,11 @@ export function ProductsScreen({ store }: Props) {
               <label className="block"><span className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-300">سعر الجملة (ر.ي)</span><input inputMode="numeric" className="min-h-12 w-full rounded-xl border border-[#DCE3EA] px-3 dark:border-slate-700 dark:bg-[#0f2a47]" value={draft.wholesalePrice} onChange={(event) => setDraft({ ...draft, wholesalePrice: event.target.value })} /></label>
               <label className="block"><span className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-300">حد تنبيه نقص المخزون</span><input inputMode="numeric" className="min-h-12 w-full rounded-xl border border-[#DCE3EA] px-3 dark:border-slate-700 dark:bg-[#0f2a47]" value={draft.reorderLevel} onChange={(event) => setDraft({ ...draft, reorderLevel: event.target.value })} /></label>
               {['ملابس','أحذية','ملابس وأحذية','أدوات منزلية'].includes(draft.category) && <>
-                <ChoiceOrCreate scopeId={store.id} fieldKey="product-size" label={draft.category === 'أحذية' ? 'مقاس الحذاء' : 'المقاس أو الحجم'} value={draft.size} options={draft.category === 'أحذية' ? ['38','39','40','41','42','43','44'] : ['S','M','L','XL','XXL']} placeholder="اختر المقاس أو اكتب مقاساً جديداً" onChange={(value) => setDraft({ ...draft, size: value })} />
+                <ChoiceOrCreate scopeId={store.id} fieldKey={draft.category === 'أحذية' ? 'shoe-size' : 'clothing-size'} label={draft.category === 'أحذية' ? 'مقاس الحذاء' : 'المقاس أو الحجم'} value={draft.size} options={draft.category === 'أحذية' ? ['38','39','40','41','42','43','44'] : ['S','M','L','XL','XXL']} placeholder="اختر المقاس أو اكتب مقاساً جديداً" onChange={(value) => setDraft({ ...draft, size: value })} />
                 <ChoiceOrCreate scopeId={store.id} fieldKey="product-color" label="اللون" value={draft.color} options={['أسود','أبيض','أحمر','أزرق','أخضر','بني','رمادي']} placeholder="اختر اللون أو أضف لوناً" onChange={(value) => setDraft({ ...draft, color: value })} />
               </>}
               {draft.category === 'عطور وتجميل' && <>
-                <ChoiceOrCreate scopeId={store.id} fieldKey="product-size" label="حجم العبوة" value={draft.size} options={['10 مل','30 مل','50 مل','100 مل','200 مل']} placeholder="اختر الحجم أو أضف حجماً" onChange={(value) => setDraft({ ...draft, size: value })} />
+                <ChoiceOrCreate scopeId={store.id} fieldKey="fragrance-volume" label="حجم العبوة" value={draft.size} options={['10 مل','30 مل','50 مل','100 مل','200 مل']} placeholder="اختر الحجم أو أضف حجماً" onChange={(value) => setDraft({ ...draft, size: value })} />
                 <ChoiceOrCreate scopeId={store.id} fieldKey="product-scent-type" label="نوع العطر أو المنتج" value={draft.color} options={['شرقي','زهري','خشبي','حمضي','مائي']} onChange={(value) => setDraft({ ...draft, color: value })} />
               </>}
               {draft.category === 'جوالات وإلكترونيات' && <>
@@ -523,7 +521,7 @@ export function ProductsScreen({ store }: Props) {
                 <label className="block"><span className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-300">مدة الضمان</span><input className="min-h-12 w-full rounded-xl border border-[#DCE3EA] px-3 dark:border-slate-700 dark:bg-[#0f2a47]" value={draft.warranty} onChange={(event) => setDraft({ ...draft, warranty: event.target.value })} /></label>
               </>}
               {(CATEGORY_ATTRIBUTE_FIELDS[draft.category] ?? []).map((field) => (
-                <ChoiceOrCreate key={field.key} scopeId={store.id} fieldKey={`product-attribute-${field.key}`} label={field.label} placeholder={field.placeholder} value={attributeDraft[field.key] ?? ''} onChange={(value) => setAttributeDraft((current) => ({ ...current, [field.key]: value }))} />
+                <ChoiceOrCreate key={field.key} scopeId={store.id} fieldKey={field.key} label={field.label} placeholder={field.placeholder} value={attributeDraft[field.key] ?? ''} onChange={(value) => setAttributeDraft((current) => ({ ...current, [field.key]: value }))} />
               ))}
               {draft.category === 'جملة وتوزيع' && <p className="sm:col-span-2 rounded-xl bg-amber-50 p-3 text-xs leading-5 text-amber-900 dark:bg-amber-950 dark:text-amber-100">يمكنك تحديد عدد الوحدات في الكرتون وإدخال سعري التجزئة والجملة. المخزون يُسجّل بوحدة المنتج الأساسية.</p>}
               {draft.category === 'مواد غذائية وبقالة' && draft.unit === 'gram' && <p className="sm:col-span-2 rounded-xl bg-orange-50 p-3 text-xs leading-5 text-orange-900 dark:bg-orange-950 dark:text-orange-100">أدخل التكلفة وسعر البيع للكيلوغرام، ويمكنك تحديد سعري نصف وربع كيلو.</p>}
