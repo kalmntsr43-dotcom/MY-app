@@ -19,6 +19,7 @@ import type {
   Purchase,
   PurchaseLine,
   PurchaseLineInput,
+  ProductVariant,
   Sale,
   SaleLine,
   SaleLineInput,
