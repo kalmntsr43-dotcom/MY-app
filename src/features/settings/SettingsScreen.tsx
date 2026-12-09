@@ -16,6 +16,7 @@ export function SettingsScreen({ store, onStoreChange }: Props) {
   const [preview, setPreview] = useState<BackupPayload | null>(null)
   const [persistentStorage, setPersistentStorage] = useState(false)
   const [backupReminder, setBackupReminder] = useState(false)
+  const [expiryAlertDays, setExpiryAlertDays] = useState(String(store.expiryAlertDays ?? 30))
   const [debtReminderTemplate, setDebtReminderTemplate] = useState('')
   const [templateError, setTemplateError] = useState('')
   const fileRef = useRef<HTMLInputElement>(null)
@@ -27,6 +28,7 @@ export function SettingsScreen({ store, onStoreChange }: Props) {
   useEffect(() => {
     void reload()
     setDebtReminderTemplate(getDebtReminderTemplate(store.id))
+    setExpiryAlertDays(String(store.expiryAlertDays ?? 30))
     if (navigator.storage?.persisted) {
       void navigator.storage.persisted().then(setPersistentStorage)
     }
@@ -41,6 +43,7 @@ export function SettingsScreen({ store, onStoreChange }: Props) {
 
   async function switchStore(next: Store) {
     setDebtReminderTemplate(getDebtReminderTemplate(next.id))
+    setExpiryAlertDays(String(next.expiryAlertDays ?? 30))
     setTemplateError('')
     onStoreChange(next)
   }
@@ -168,6 +171,45 @@ export function SettingsScreen({ store, onStoreChange }: Props) {
             {stores.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
           </select>
         </div>
+      </section>
+
+      <section className="mt-5 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_10px_28px_rgba(16,36,58,0.04)] sm:p-6 dark:border-slate-700 dark:bg-[#0b2035]">
+        <h2 className="font-bold">تنبيهات انتهاء الصلاحية</h2>
+        <p className="mt-2 text-sm leading-6 text-slate-500">حدد قبل كم يوماً من تاريخ الانتهاء تريد ظهور التنبيه. يمكن تعديل المهلة في أي وقت، والإعداد مستقل لكل محل على هذا الجهاز.</p>
+        <div className="mt-4 flex flex-wrap items-end gap-3">
+          <label className="min-w-[180px] flex-1 text-sm font-semibold">
+            مهلة التنبيه قبل الانتهاء (بالأيام)
+            <input
+              type="number"
+              min="1"
+              max="365"
+              step="1"
+              inputMode="numeric"
+              value={expiryAlertDays}
+              onChange={(event) => setExpiryAlertDays(event.target.value)}
+              className="mt-2 min-h-12 w-full rounded-xl border border-slate-300 bg-white px-3 dark:border-slate-700 dark:bg-[#102b45]"
+            />
+          </label>
+          <button type="button" className="min-h-12 rounded-xl bg-[#0B6B65] px-5 font-bold text-white" onClick={async () => {
+            const days = Number(expiryAlertDays)
+            if (!Number.isInteger(days) || days < 1 || days > 365) {
+              setError('اختر مهلة صحيحة من يوم واحد إلى 365 يوماً.')
+              setSuccess('')
+              return
+            }
+            try {
+              const updated = { ...store, expiryAlertDays: days, updatedAt: new Date().toISOString() }
+              await db.stores.update(store.id, { expiryAlertDays: days, updatedAt: updated.updatedAt })
+              onStoreChange(updated)
+              setError('')
+              setSuccess(`تم حفظ تنبيه انتهاء الصلاحية قبل ${days} يوماً لهذا المحل.`)
+            } catch (caught) {
+              setError(caught instanceof Error ? caught.message : 'تعذر حفظ مهلة التنبيه.')
+              setSuccess('')
+            }
+          }}>حفظ المهلة</button>
+        </div>
+        <p className="mt-2 text-xs text-slate-500">الحد المسموح: من يوم إلى 365 يوماً. القيمة الافتراضية 30 يوماً.</p>
       </section>
 
       <section className="mt-5 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_10px_28px_rgba(16,36,58,0.04)] sm:p-6 dark:border-slate-700 dark:bg-[#0b2035]">
