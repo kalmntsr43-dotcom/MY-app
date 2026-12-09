@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import {
   ArrowLeft, BarChart3, Eye, EyeOff, LockKeyhole, Phone,
   Package, ShieldCheck, ShoppingCart, Wallet,
@@ -31,6 +31,7 @@ const benefits = [
 ]
 
 export function AuthScreen() {
+  useEffect(() => { sessionStorage.removeItem('phone-password-recovery') }, [])
   const [mode, setMode] = useState<Mode>('signin')
   const [step, setStep] = useState<Step>('credentials')
   const [phone, setPhone] = useState('')
