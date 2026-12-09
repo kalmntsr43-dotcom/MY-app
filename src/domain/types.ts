@@ -109,6 +109,8 @@ export interface SaleLine {
   lineTotal: number
   cost: number
   costKnown: boolean
+  /** Quantities taken from dated purchase lots; absent for legacy/untracked stock. */
+  lotAllocations?: Array<{ purchaseId: EntityId; purchaseLineId: EntityId; quantity: number }>
 }
 
 export interface Sale extends BaseRecord {
@@ -150,6 +152,8 @@ export interface PurchaseLine {
   lineTotal: number
   /** Expiration date recorded for this received lot, when applicable. */
   expiryDate?: string
+  /** Remaining canonical stock quantity from this purchase line. */
+  remainingQuantity?: number
 }
 
 export interface Purchase extends BaseRecord {
@@ -222,7 +226,7 @@ export interface OperationLog extends BaseRecord {
 export interface SaleReturn extends BaseRecord {
   dateKey: string
   saleId: EntityId
-  lines: Array<{ saleLineId?: EntityId; productId: EntityId; variantId?: EntityId; variantLabelSnapshot?: string; categorySnapshot?: string; quantity: number; amount: number; cost: number }>
+  lines: Array<{ saleLineId?: EntityId; productId: EntityId; variantId?: EntityId; variantLabelSnapshot?: string; categorySnapshot?: string; quantity: number; amount: number; cost: number; lotAllocations?: Array<{ purchaseId: EntityId; purchaseLineId: EntityId; quantity: number }> }>
   totalAmount: number
   refundMode: 'cash' | 'credit'
   idempotencyKey: string
