@@ -329,6 +329,7 @@ export async function createSale(input: SaleInput): Promise<Sale> {
                 productId: product.id,
                 variantId: variant.id,
                 variantLabelSnapshot,
+                categorySnapshot: product.category?.trim() || 'غير مصنف',
                 quantity: item.stockQuantity,
                 enteredQuantity: item.line.quantity,
                 enteredUnit: item.enteredUnit,
@@ -407,6 +408,7 @@ export async function createSale(input: SaleInput): Promise<Sale> {
           line: {
             lineId: uuid(),
             productId: entryLine.line.productId,
+            categorySnapshot: product.category?.trim() || 'غير مصنف',
             quantity: entryLine.stockQuantity,
             enteredQuantity: entryLine.line.quantity,
             enteredUnit: entryLine.enteredUnit,
@@ -1071,6 +1073,7 @@ export async function createSaleReturn(input: SaleReturnInput): Promise<SaleRetu
       await db.products.put(product)
       const variant = sourceLine.variantId ? await db.productVariants.get(sourceLine.variantId) : undefined
       returnedLines[returnedLines.length - 1].variantId = sourceLine.variantId
+      returnedLines[returnedLines.length - 1].categorySnapshot = sourceLine.categorySnapshot ?? product.category?.trim() ?? 'غير مصنف'
       returnedLines[returnedLines.length - 1].variantLabelSnapshot = variant ? variantSnapshotLabel(variant) : sourceLine.variantLabelSnapshot
     }
 
