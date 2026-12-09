@@ -1059,3 +1059,83 @@ input:focus, select:focus, textarea:focus {
     animation-iteration-count: 1 !important;
   }
 }
+
+
+/* Dashboard stage 2 — decision-first hierarchy and truthful operational signals */
+.dashboard-hero {
+  background:
+    radial-gradient(circle at 8% 92%, rgba(11,107,101,.34), transparent 24rem),
+    linear-gradient(118deg, #142F49 0%, #1D4564 68%, #15545B 100%) !important;
+}
+.dashboard-primary-action {
+  background: #0B756B !important;
+  box-shadow: 0 8px 20px rgba(4, 25, 39, .22), inset 0 1px 0 rgba(255,255,255,.14) !important;
+}
+.dashboard-primary-action:hover { background: #08645D !important; }
+.dashboard-refresh {
+  min-height: 44px;
+  backdrop-filter: blur(8px);
+}
+.dashboard-refresh:focus-visible,
+.dashboard-attention a:focus-visible,
+.dashboard-data-quality a:focus-visible,
+.dashboard-attention button:focus-visible {
+  outline: 3px solid rgba(11,107,101,.45);
+  outline-offset: 3px;
+}
+.dashboard-attention {
+  box-shadow: 0 8px 24px rgba(22,50,79,.045);
+}
+.dashboard-attention-count {
+  background: #FFF1E8;
+  color: #A8430B;
+}
+.dashboard-alert {
+  text-decoration: none;
+  transition: transform 150ms ease, box-shadow 150ms ease, border-color 150ms ease;
+}
+.dashboard-alert:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 7px 18px rgba(22,50,79,.07);
+}
+.dashboard-alert-danger {
+  border-color: #F0C7C4;
+  background: #FFF5F4;
+  color: #A52B25;
+}
+.dashboard-alert-warning {
+  border-color: #EED9A7;
+  background: #FFFAEE;
+  color: #86520B;
+}
+.dashboard-alert-neutral {
+  border-color: #DDE5EC;
+  background: #F8FAFC;
+  color: #29445F;
+}
+.dashboard-data-quality {
+  border-color: #E8C98F;
+  background: #FFFAEF;
+  color: #80510D;
+}
+.dashboard-data-quality a {
+  border-color: #E4C98F;
+  background: #FFFFFF;
+  color: #70450A;
+}
+.dashboard-data-quality a:hover { background: #FFF4D8; }
+@media (max-width: 640px) {
+  .dashboard-hero { border-radius: 20px !important; }
+  .dashboard-primary-action { width: 100%; }
+  .dashboard-refresh { width: 100%; }
+  .dashboard-attention { padding: 14px; }
+  .dashboard-data-quality { flex-wrap: wrap; }
+  .dashboard-data-quality a { margin-right: auto; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dashboard-metric, .dashboard-alert, .dashboard-primary-action {
+    transition: none !important;
+  }
+  .dashboard-metric:hover, .dashboard-alert:hover,
+  .dashboard-primary-action:hover { transform: none !important; }
+}
