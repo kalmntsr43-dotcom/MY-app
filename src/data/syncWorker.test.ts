@@ -212,6 +212,38 @@ beforeEach(async () => {
 })
 
 describe('ordered sync worker', () => {
+  it('keeps a locally created store Outbox untouched until cloud linking is approved', async () => {
+    const rpc = vi.fn()
+    vi.mocked(getSupabaseClient).mockReturnValue({ rpc } as never)
+    const timestamp = '2026-12-09T10:00:00.000Z'
+    await db.stores.put({
+      id: STORE_ID,
+      storeId: STORE_ID,
+      name: 'محل محلي',
+      activity: 'grocery',
+      role: 'owner',
+      ownerUserId: 'local-user-id',
+      syncStatus: 'pending_link',
+      currencyCode: 'YER',
+      preventNegativeStock: true,
+      onboardingCompleted: true,
+      createdAt: timestamp,
+      updatedAt: timestamp,
+    })
+    await enqueueSyncEvent({
+      storeId: STORE_ID,
+      eventType: 'customer.created',
+      idempotencyKey: 'pending-link-customer-001',
+      payload: { schemaVersion: 1, customer: { id: 'local-customer-1' } },
+    })
+
+    const result = await processStoreSync(STORE_ID)
+
+    expect(result.push).toMatchObject({ claimed: 0, synced: 0, failed: 0, remaining: 1 })
+    expect(rpc).not.toHaveBeenCalled()
+    expect(await db.syncOutbox.where('storeId').equals(STORE_ID).count()).toBe(1)
+  })
+
   it('syncs a party before its opening debt and records both mappings', async () => {
     const rpc = mockRpc()
     const customerId = '30000000-0000-4000-8000-000000000001'
