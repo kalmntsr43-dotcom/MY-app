@@ -9,6 +9,9 @@ export default defineConfig({
   // serially so their delete/open cycles cannot race across workers.
   test: {
     fileParallelism: false,
+    // Vitest stubs CSS imports by default. Enable the CSS pipeline so ?raw
+    // stylesheet imports in source-contract tests retain their actual contents.
+    css: true,
   },
   plugins: [
     react(),
