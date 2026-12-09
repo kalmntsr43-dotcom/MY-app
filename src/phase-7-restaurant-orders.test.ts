@@ -46,6 +46,7 @@ const sampleOrder: RestaurantOrder = {
 describe('phase 7 restaurant menu and order rules', () => {
   it('accepts whole YER prices and rejects decimals or negatives', () => {
     expect(parseRestaurantPrice('5,000')).toBe(5000)
+    expect(parseRestaurantPrice('٥٬٠٠٠')).toBe(5000)
     expect(() => parseRestaurantPrice('12.5')).toThrow()
     expect(() => parseRestaurantPrice('-10')).toThrow()
   })
