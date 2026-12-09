@@ -74,7 +74,7 @@ export async function ensureCloudStore(input: CloudStoreInput): Promise<{ id: st
   const { data: storeId, error: createError } = await client.rpc(
     'create_store_for_current_user',
     {
-      p_name: input.name,
+      p_name: cleanName,
       p_activity: input.activity,
       p_prevent_negative_stock: input.preventNegativeStock,
     },
