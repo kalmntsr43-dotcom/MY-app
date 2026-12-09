@@ -1,20 +1,17 @@
 import { useMemo, useState } from 'react'
 import { Check, ChefHat, CirclePlus, ClipboardList, Menu, PackagePlus, Plus, Save, ShoppingBag, Trash2 } from 'lucide-react'
-import { formatMoney, parseIntegerAmount } from '../../domain/money'
+import { formatMoney } from '../../domain/money'
 import {
   calculateRestaurantLineTotal,
   createRestaurantOrder,
-  emptyRestaurantWorkspace,
   parseRestaurantPrice,
   readRestaurantWorkspace,
   updateRestaurantOrderStatus,
   validateRestaurantMenuItem,
   writeRestaurantWorkspace,
-  type RestaurantAddon,
   type RestaurantMenuItem,
   type RestaurantOrder,
   type RestaurantOrderLine,
-  type RestaurantPortion,
   type RestaurantWorkspaceData,
 } from '../../domain/restaurantOrders'
 import type { Store } from '../../domain/types'
