@@ -2152,7 +2152,7 @@ describe('معاملات المرحلة 2A', () => {
       creditPaid: 0,
       idempotencyKey: 'weighted-cancel-second-purchase',
     })
-    await createSale({
+    const sale = await createSale({
       storeId: store.id,
       lines: [{ productId: product.id, quantity: 2, unitPrice: 250 }],
       cashPaid: 500,
@@ -2161,6 +2161,15 @@ describe('معاملات المرحلة 2A', () => {
     })
 
     expect(await db.products.get(product.id)).toMatchObject({ quantity: 8, stockValue: 1200 })
+    await expect(cancelPurchase(store.id, firstPurchase.id, 'weighted-cancel-first-invoice'))
+      .rejects.toThrow('لا يمكن إلغاء فاتورة شراء؛ توجد كمية من دفعتها مستهلكة')
+    await createSaleReturn({
+      storeId: store.id,
+      saleId: sale.id,
+      lines: [{ productId: product.id, quantity: 2 }],
+      refundMode: 'cash',
+      idempotencyKey: 'weighted-cancel-sale-return',
+    })
     await cancelPurchase(store.id, firstPurchase.id, 'weighted-cancel-first-invoice')
 
     expect(await db.products.get(product.id)).toMatchObject({ quantity: 3, stockValue: 450 })
