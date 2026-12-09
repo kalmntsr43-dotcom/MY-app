@@ -42,6 +42,8 @@ export function AuthScreen() {
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [recoveryFlow, setRecoveryFlow] = useState(false)
+  const [legacyEmailMode, setLegacyEmailMode] = useState(false)
+  const [legacyEmail, setLegacyEmail] = useState('')
 
   async function sendVerificationCode() {
     setError('')
@@ -123,7 +125,12 @@ export function AuthScreen() {
     setError('')
     setNotice('')
     const normalizedPhone = normalizePhone(phone)
-    if (!/^\+[1-9]\d{7,14}$/.test(normalizedPhone)) {
+    if (legacyEmailMode) {
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(legacyEmail.trim())) {
+        setError('أدخل البريد الإلكتروني الذي كنت تستخدمه في حسابك السابق.')
+        return
+      }
+    } else if (!/^\+[1-9]\d{7,14}$/.test(normalizedPhone)) {
       setError('أدخل رقم الهاتف بالصيغة الدولية، مثال: +9677XXXXXXXX.')
       return
     }
@@ -133,10 +140,10 @@ export function AuthScreen() {
     }
     setBusy(true)
     try {
-      const { data, error: authError } = await getSupabaseClient().auth.signInWithPassword({
-        phone: normalizedPhone,
-        password,
-      })
+      const credentials = legacyEmailMode
+        ? { email: legacyEmail.trim().toLowerCase(), password }
+        : { phone: normalizedPhone, password }
+      const { data, error: authError } = await getSupabaseClient().auth.signInWithPassword(credentials)
       if (authError) throw authError
       if (data.user && data.user.user_metadata?.phone_password_ready !== true) {
         const { error: metadataError } = await getSupabaseClient().auth.updateUser({
@@ -181,7 +188,7 @@ export function AuthScreen() {
                 {step === 'verify'
                   ? `أدخل الرمز الذي أرسلناه برسالة نصية إلى ${phone}.`
                   : mode === 'signin'
-                    ? 'اكتب رقم هاتفك وكلمة المرور للدخول إلى محلك.'
+                    ? legacyEmailMode ? 'أدخل البريد الإلكتروني وكلمة المرور لحسابك السابق.' : 'اكتب رقم هاتفك وكلمة المرور للدخول إلى محلك.'
                     : 'اكتب رقم هاتفك. سنرسل لك رمز تأكيد برسالة نصية، وبعد تأكيده تنشئ كلمة المرور.'}
               </p>
             </div>
@@ -202,7 +209,12 @@ export function AuthScreen() {
               </form>
             ) : (
               <form onSubmit={mode === 'signup' ? (event) => { event.preventDefault(); void sendVerificationCode() } : signIn}>
-                <label className="auth-field">
+                {mode === 'signin' && legacyEmailMode ? (
+                  <label className="auth-field">
+                    <span className="auth-field-label">البريد الإلكتروني للحساب السابق</span>
+                    <input type="email" inputMode="email" autoComplete="username" required value={legacyEmail} onChange={(event) => setLegacyEmail(event.target.value)} placeholder="name@example.com" className="auth-input" dir="ltr" />
+                  </label>
+                ) :                 <label className="auth-field">
                   <span className="auth-field-label">رقم الهاتف</span>
                   <span className="auth-input-wrap">
                     <Phone size={18} className="auth-input-icon" />
@@ -231,9 +243,14 @@ export function AuthScreen() {
                   {busy ? (mode === 'signup' ? 'جارٍ إرسال رمز التأكيد...' : 'جارٍ تسجيل الدخول...') : mode === 'signin' ? 'دخول إلى حسابي' : 'إرسال رمز التأكيد إلى هاتفي'}
                   {!busy && <ArrowLeft size={18} />}
                 </button>
-                {mode === 'signin' && (
+                {mode === 'signin' && !legacyEmailMode && (
                   <button type="button" disabled={busy} onClick={() => void sendPasswordRecoveryCode()} className="auth-text-link mt-3 w-full text-center">
                     نسيت كلمة المرور؟ استعدها برمز SMS
+                  </button>
+                )}
+                {mode === 'signin' && (
+                  <button type="button" disabled={busy} onClick={() => { setLegacyEmailMode((value) => !value); setError(''); setNotice(''); }} className="auth-text-link mt-2 w-full text-center">
+                    {legacyEmailMode ? 'العودة للدخول برقم الهاتف' : 'لدي حساب سابق بالبريد الإلكتروني'}
                   </button>
                 )}
               </form>
@@ -242,6 +259,8 @@ export function AuthScreen() {
             <div className="auth-form-footer">
               {mode === 'signup' ? (
                 <p>لديك حساب بالفعل؟<button type="button" onClick={() => changeMode('signin')} className="auth-text-link mr-2">سجّل الدخول</button></p>
+              ) : legacyEmailMode ? (
+                <p>هذا الخيار مخصص للحسابات القديمة المسجلة بالبريد فقط.</p>
               ) : (
                 <p>ليس لديك حساب؟<button type="button" onClick={() => changeMode('signup')} className="auth-text-link mr-2">أنشئ حساباً برقم الهاتف</button></p>
               )}
