@@ -35,6 +35,7 @@ export function DebtScreen({ store }: Props) {
   const [partyId, setPartyId] = useState('')
   const [amount, setAmount] = useState('')
   const [paymentChannel, setPaymentChannel] = useState('نقد كاش')
+  const [paymentNote, setPaymentNote] = useState('')
   const [customerName, setCustomerName] = useState('')
   const [customerPhone, setCustomerPhone] = useState('')
   const [creditLimit, setCreditLimit] = useState('0')
@@ -72,7 +73,7 @@ export function DebtScreen({ store }: Props) {
     const events: Array<{ id: string; dateKey: string; title: string; detail: string; increase: number; decrease: number; sort: number }> = []
     for (const purchase of supplierPurchases) {
       const debt = supplierDebts.find((item) => item.referenceId === purchase.id)
-      if (debt && debt.originalAmount > 0) events.push({ id: 'purchase:' + purchase.id, dateKey: purchase.dateKey, title: 'فاتورة شراء آجلة', detail: 'فاتورة ' + purchase.id.slice(0, 8) + ' · إجمالي ' + formatMoney(purchase.total) + ' · نقداً ' + formatMoney(purchase.cashPaid), increase: debt.originalAmount, decrease: 0, sort: 0 })
+      events.push({ id: 'purchase:' + purchase.id, dateKey: purchase.dateKey, title: 'فاتورة شراء', detail: 'فاتورة ' + purchase.id.slice(0, 8) + ' · الإجمالي ' + formatMoney(purchase.total) + ' · نقداً ' + formatMoney(purchase.cashPaid), increase: debt?.originalAmount ?? purchase.creditPaid, decrease: 0, sort: 0 })
     }
     const paidByDebt = new Map<string, number>()
     for (const allocation of paymentAllocations) {
@@ -167,9 +168,11 @@ export function DebtScreen({ store }: Props) {
         partyId,
         amount: paymentAmount,
         channel: paymentChannel,
+        note: paymentNote,
         idempotencyKey: crypto.randomUUID(),
       })
       setAmount('')
+      setPaymentNote('')
       setSuccess(`${partyType === 'customer' ? 'تم تسديد دين العميل وإدخاله للصندوق' : 'تم تسديد دين المورد'} · إيصال ${receipt.id.slice(0, 8)} · ${formatMoney(receipt.amount)}`)
       await reload()
     } catch (caught) {
@@ -349,6 +352,9 @@ export function DebtScreen({ store }: Props) {
             <option>جوالي</option>
             <option>تحويل بنكي</option>
           </select>
+          </label>
+          <label className="text-xs font-bold text-slate-600 dark:text-slate-300">ملاحظة التسديد
+            <input className="mt-1 min-h-12 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm dark:border-slate-600 dark:bg-[#0B1D30] dark:text-slate-100" placeholder="اختياري · رقم فاتورة أو ملاحظة" value={paymentNote} onChange={(event) => setPaymentNote(event.target.value)} />
           </label>
           <button type="button" disabled={savingAction !== null} className="min-h-12 rounded-xl bg-[#0B6B65] font-bold text-white shadow-sm transition hover:bg-[#075B56] disabled:cursor-not-allowed disabled:opacity-50" onClick={pay}>{savingAction === 'payment' ? 'جارٍ تسجيل التسديد...' : 'تسديد'}</button>
         </div>
