@@ -1,22 +1,26 @@
 import { useState, type FormEvent } from 'react'
 import {
-  ArrowLeft, BarChart3, Eye, EyeOff, LockKeyhole, Mail,
+  ArrowLeft, BarChart3, Eye, EyeOff, LockKeyhole, Phone,
   Package, ShieldCheck, ShoppingCart, Wallet,
 } from 'lucide-react'
 import { getSupabaseClient } from '../../supabaseClient'
 
 type Mode = 'signin' | 'signup'
+type Step = 'credentials' | 'verify'
 
 function friendlyAuthError(message: string): string {
   const value = message.toLowerCase()
-  if (value.includes('invalid login credentials')) return 'البريد الإلكتروني أو كلمة المرور غير صحيحة.'
-  if (value.includes('email not confirmed')) return 'أكد بريدك الإلكتروني أولاً ثم سجّل الدخول.'
-  if (value.includes('user already registered')) return 'هذا البريد مسجل مسبقاً. اختر تسجيل الدخول.'
-  if (value.includes('password should be at least')) return 'كلمة المرور قصيرة؛ استخدم 8 أحرف على الأقل.'
-  if (value.includes('anonymous') && (value.includes('disabled') || value.includes('not enabled'))) return 'الدخول المجاني المباشر غير مفعّل في إعدادات النظام بعد. فعّل تسجيل الدخول المجهول في Supabase ثم أعد المحاولة.'
-  if (value.includes('rate limit')) return 'محاولات كثيرة خلال وقت قصير. انتظر قليلاً ثم حاول.'
+  if (value.includes('invalid login credentials')) return 'رقم الهاتف أو كلمة المرور غير صحيحة.'
+  if (value.includes('phone') && (value.includes('disabled') || value.includes('not enabled'))) return 'تسجيل الدخول برقم الهاتف غير مفعّل في إعدادات Supabase بعد.'
+  if (value.includes('sms') || value.includes('provider')) return 'تعذر إرسال الرسالة النصية. تحقق من إعداد مزود الرسائل في النظام.'
+  if (value.includes('otp') || value.includes('token')) return 'رمز التأكيد غير صحيح أو انتهت صلاحيته. اطلب رمزاً جديداً.'
+  if (value.includes('rate limit')) return 'طلبات كثيرة خلال وقت قصير. انتظر قليلاً ثم حاول.'
   if (value.includes('network') || value.includes('fetch')) return 'تعذر الاتصال. تحقق من الإنترنت ثم أعد المحاولة.'
-  return 'تعذر إكمال العملية. تحقق من البيانات وحاول مرة أخرى.'
+  return 'تعذر إكمال العملية. تحقق من رقم الهاتف وحاول مرة أخرى.'
+}
+
+function normalizePhone(value: string): string {
+  return value.replace(/[\\s()-]/g, '')
 }
 
 const benefits = [
@@ -28,101 +32,102 @@ const benefits = [
 
 export function AuthScreen() {
   const [mode, setMode] = useState<Mode>('signin')
-  const [email, setEmail] = useState('')
+  const [step, setStep] = useState<Step>('credentials')
+  const [phone, setPhone] = useState('')
   const [password, setPassword] = useState('')
+  const [code, setCode] = useState('')
   const [showPassword, setShowPassword] = useState(false)
   const [busy, setBusy] = useState(false)
-  const [guestBusy, setGuestBusy] = useState(false)
-  const [resetBusy, setResetBusy] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
 
-  async function startFreeTrial() {
+  async function sendVerificationCode() {
     setError('')
     setNotice('')
-    setGuestBusy(true)
-    try {
-      const { error: authError } = await getSupabaseClient().auth.signInAnonymously()
-      if (authError) throw authError
-    } catch (caught) {
-      setError(friendlyAuthError(caught instanceof Error ? caught.message : 'anonymous sign-in failed'))
-    } finally {
-      setGuestBusy(false)
-    }
-  }
-
-  async function sendPasswordReset() {
-    setError('')
-    setNotice('')
-    const normalizedEmail = email.trim().toLowerCase()
-    if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(normalizedEmail)) {
-      setError('أدخل بريدك الإلكتروني الصحيح أولاً لإرسال رابط استعادة كلمة المرور.')
+    const normalizedPhone = normalizePhone(phone)
+    if (!/^\\+[1-9]\\d{7,14}$/.test(normalizedPhone)) {
+      setError('أدخل رقم الهاتف بالصيغة الدولية، مثال: +9677XXXXXXXX.')
       return
     }
-    setResetBusy(true)
+    setBusy(true)
     try {
-      const { error: resetError } = await getSupabaseClient().auth.resetPasswordForEmail(normalizedEmail, {
-        redirectTo: window.location.origin,
+      const { error: otpError } = await getSupabaseClient().auth.signInWithOtp({
+        phone: normalizedPhone,
+        options: { shouldCreateUser: true },
       })
-      if (resetError) throw resetError
-      setNotice('إذا كان البريد مسجلاً، فسيصلك رابط استعادة كلمة المرور. افتح الرابط من نفس الجهاز لإكمال العملية.')
+      if (otpError) throw otpError
+      setPhone(normalizedPhone)
+      setStep('verify')
+      setNotice('أرسلنا رمز التأكيد برسالة نصية إلى رقمك. أدخل الرمز للمتابعة.')
     } catch (caught) {
-      setError(friendlyAuthError(caught instanceof Error ? caught.message : 'password reset failed'))
+      setError(friendlyAuthError(caught instanceof Error ? caught.message : 'sms send failed'))
     } finally {
-      setResetBusy(false)
+      setBusy(false)
     }
   }
 
-  async function submit(event: FormEvent<HTMLFormElement>) {
+  async function verifyCode(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setError('')
     setNotice('')
+    if (!/^\\d{4,8}$/.test(code.trim())) {
+      setError('أدخل رمز التأكيد الذي وصلك برسالة نصية.')
+      return
+    }
+    setBusy(true)
+    try {
+      const { error: verifyError } = await getSupabaseClient().auth.verifyOtp({
+        phone: normalizePhone(phone),
+        token: code.trim(),
+        type: 'sms',
+      })
+      if (verifyError) throw verifyError
+      // App detects the newly verified phone account and asks the user to create its password.
+    } catch (caught) {
+      setError(friendlyAuthError(caught instanceof Error ? caught.message : 'otp verification failed'))
+      setBusy(false)
+    }
+  }
 
-    const normalizedEmail = email.trim().toLowerCase()
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
-      setError('أدخل بريدًا إلكترونيًا صحيحًا.')
+  async function signIn(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setError('')
+    setNotice('')
+    const normalizedPhone = normalizePhone(phone)
+    if (!/^\\+[1-9]\\d{7,14}$/.test(normalizedPhone)) {
+      setError('أدخل رقم الهاتف بالصيغة الدولية، مثال: +9677XXXXXXXX.')
       return
     }
     if (password.length < 8) {
       setError('كلمة المرور يجب ألا تقل عن 8 أحرف.')
       return
     }
-
     setBusy(true)
     try {
-      const auth = getSupabaseClient().auth
-      if (mode === 'signup') {
-        const { data, error: authError } = await auth.signUp({
-          email: normalizedEmail,
-          password,
-          options: { emailRedirectTo: window.location.origin },
+      const { data, error: authError } = await getSupabaseClient().auth.signInWithPassword({
+        phone: normalizedPhone,
+        password,
+      })
+      if (authError) throw authError
+      if (data.user && data.user.user_metadata?.phone_password_ready !== true) {
+        const { error: metadataError } = await getSupabaseClient().auth.updateUser({
+          data: { phone_password_ready: true },
         })
-        if (authError) throw authError
-        if (!data.session) {
-          setNotice('تم إنشاء حسابك وبدأ احتساب التجربة المجانية لمدة 30 يوماً تلقائياً من وقت التسجيل. لا تحتاج موافقة إدارية أو كود تفعيل للبدء. إذا طُلب تأكيد البريد، أكّد بريدك مرة واحدة ثم سجّل الدخول.')
-        } else {
-          setNotice('تم إنشاء الحساب وتسجيل الدخول. بدأت تجربتك المجانية لمدة 30 يوماً.')
-        }
-      } else {
-        const { error: authError } = await auth.signInWithPassword({
-          email: normalizedEmail,
-          password,
-        })
-        if (authError) throw authError
+        if (metadataError) throw metadataError
       }
     } catch (caught) {
-      setError(friendlyAuthError(caught instanceof Error ? caught.message : 'unknown'))
-    } finally {
+      setError(friendlyAuthError(caught instanceof Error ? caught.message : 'phone sign in failed'))
       setBusy(false)
     }
   }
 
   function changeMode(nextMode: Mode) {
     setMode(nextMode)
+    setStep('credentials')
+    setCode('')
+    setPassword('')
     setError('')
     setNotice('')
-    setPassword('')
-    setShowPassword(false)
   }
 
   return (
@@ -139,95 +144,70 @@ export function AuthScreen() {
             </div>
 
             <div>
-              <p className="auth-kicker">{mode === 'signin' ? 'مرحباً بعودتك' : 'بداية أكثر تنظيماً لمتجرك'}</p>
-              <h1 className="auth-title">{mode === 'signin' ? 'تسجيل الدخول' : 'إنشاء حساب المالك'}</h1>
+              <p className="auth-kicker">{step === 'verify' ? 'تأكيد رقم الهاتف' : mode === 'signin' ? 'مرحباً بعودتك' : 'بداية أكثر تنظيماً لمتجرك'}</p>
+              <h1 className="auth-title">{step === 'verify' ? 'أدخل رمز التأكيد' : mode === 'signin' ? 'تسجيل الدخول' : 'إنشاء حساب جديد'}</h1>
               <p className="auth-description">
-                {mode === 'signin'
-                  ? 'أدخل بيانات حسابك للمتابعة إلى مساحة عمل محلك.'
-                  : 'أنشئ حسابك وابدأ تجربة مجانية لمدة 30 يوماً تلقائياً، دون انتظار موافقة إدارية.'}
+                {step === 'verify'
+                  ? `أدخل الرمز الذي أرسلناه برسالة نصية إلى ${phone}.`
+                  : mode === 'signin'
+                    ? 'اكتب رقم هاتفك وكلمة المرور للدخول إلى محلك.'
+                    : 'اكتب رقم هاتفك. سنرسل لك رمز تأكيد برسالة نصية، وبعد تأكيده تنشئ كلمة المرور.'}
               </p>
             </div>
 
-            {mode === 'signin' && (
-              <section className="auth-trial-card">
-                <div>
-                  <p className="auth-trial-title">جرّب التطبيق مجاناً الآن</p>
-                  <p className="auth-trial-copy">دخول مباشر دون بريد إلكتروني أو كلمة مرور أو تأكيد حساب. التجربة مجانية لمدة 30 يوماً.</p>
-                </div>
-                <button type="button" onClick={() => void startFreeTrial()} disabled={guestBusy} className="auth-trial-button">
-                  {guestBusy ? 'جارٍ فتح التجربة...' : 'دخول مجاني مباشر'} {!guestBusy && <ArrowLeft size={15} />}
+            {step === 'verify' ? (
+              <form onSubmit={verifyCode} className="space-y-4">
+                <label className="auth-field">
+                  <span className="auth-field-label">رمز التأكيد المرسل إلى هاتفك</span>
+                  <input inputMode="numeric" autoComplete="one-time-code" dir="ltr" required value={code} onChange={(event) => setCode(event.target.value.replace(/\\D/g, '').slice(0, 8))} placeholder="أدخل الرمز" className="auth-input text-center text-xl tracking-[0.35em]" />
+                </label>
+                {error && <p role="alert" className="auth-message auth-message-error">{error}</p>}
+                {notice && <p role="status" className="auth-message auth-message-success">{notice}</p>}
+                <button type="submit" disabled={busy || code.trim().length < 4} className="auth-primary-button">
+                  {busy ? 'جارٍ التحقق...' : 'تأكيد الرمز والمتابعة'} {!busy && <ArrowLeft size={18} />}
                 </button>
-              </section>
-            )}
+                <button type="button" disabled={busy} onClick={() => { setStep('credentials'); setCode(''); setError(''); setNotice(''); }} className="auth-text-link">تغيير رقم الهاتف</button>
+                <button type="button" disabled={busy} onClick={() => void sendVerificationCode()} className="auth-text-link mr-4">إعادة إرسال الرمز</button>
+              </form>
+            ) : (
+              <form onSubmit={mode === 'signup' ? (event) => { event.preventDefault(); void sendVerificationCode() } : signIn}>
+                <label className="auth-field">
+                  <span className="auth-field-label">رقم الهاتف</span>
+                  <span className="auth-input-wrap">
+                    <Phone size={18} className="auth-input-icon" />
+                    <input type="tel" inputMode="tel" autoComplete="tel" required value={phone} onChange={(event) => setPhone(event.target.value)} placeholder="+9677XXXXXXXX" className="auth-input" dir="ltr" />
+                  </span>
+                  <span className="mt-1 block text-xs text-slate-500">اكتب الرقم بالصيغة الدولية مع مفتاح الدولة.</span>
+                </label>
 
-            <form onSubmit={submit}>
-              <label className="auth-field">
-                <span className="auth-field-label">البريد الإلكتروني</span>
-                <span className="auth-input-wrap">
-                  <Mail size={18} className="auth-input-icon" />
-                  <input
-                    type="email"
-                    autoComplete="email"
-                    required
-                    value={email}
-                    onChange={(event) => setEmail(event.target.value)}
-                    placeholder="name@example.com"
-                    className="auth-input"
-                    dir="ltr"
-                  />
-                </span>
-              </label>
-
-              <label className="auth-field">
-                <span className="auth-field-label">كلمة المرور</span>
-                <span className="auth-input-wrap">
-                  <LockKeyhole size={18} className="auth-input-icon" />
-                  <input
-                    type={showPassword ? 'text' : 'password'}
-                    autoComplete={mode === 'signin' ? 'current-password' : 'new-password'}
-                    required
-                    minLength={8}
-                    value={password}
-                    onChange={(event) => setPassword(event.target.value)}
-                    placeholder="8 أحرف على الأقل"
-                    className="auth-input"
-                    dir="ltr"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword((value) => !value)}
-                    className="auth-password-toggle"
-                    aria-label={showPassword ? 'إخفاء كلمة المرور' : 'إظهار كلمة المرور'}
-                    title={showPassword ? 'إخفاء كلمة المرور' : 'إظهار كلمة المرور'}
-                  >
-                    {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
-                  </button>
-                </span>
-                {mode === 'signup' && <span className="mt-2 block text-xs text-slate-500">استخدم 8 أحرف على الأقل.</span>}
                 {mode === 'signin' && (
-                  <button type="button" onClick={() => void sendPasswordReset()} disabled={resetBusy} className="mt-2 text-sm font-bold text-[#0f2a47] underline underline-offset-4 disabled:opacity-50">
-                    {resetBusy ? 'جارٍ إرسال رابط الاستعادة...' : 'نسيت كلمة المرور؟ أرسل رابط الاستعادة'}
-                  </button>
+                  <label className="auth-field">
+                    <span className="auth-field-label">كلمة المرور</span>
+                    <span className="auth-input-wrap">
+                      <LockKeyhole size={18} className="auth-input-icon" />
+                      <input type={showPassword ? 'text' : 'password'} autoComplete="current-password" required minLength={8} value={password} onChange={(event) => setPassword(event.target.value)} placeholder="كلمة المرور" className="auth-input" dir="ltr" />
+                      <button type="button" onClick={() => setShowPassword((value) => !value)} className="auth-password-toggle" aria-label={showPassword ? 'إخفاء كلمة المرور' : 'إظهار كلمة المرور'}>
+                        {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                      </button>
+                    </span>
+                  </label>
                 )}
-              </label>
 
-              {error && <p role="alert" className="auth-message auth-message-error">{error}</p>}
-              {notice && <p role="status" className="auth-message auth-message-success">{notice}</p>}
+                {error && <p role="alert" className="auth-message auth-message-error">{error}</p>}
+                {notice && <p role="status" className="auth-message auth-message-success">{notice}</p>}
 
-              <button type="submit" disabled={busy} className="auth-primary-button">
-                {busy ? 'جارٍ التنفيذ...' : mode === 'signin' ? 'دخول إلى حسابي' : 'إنشاء الحساب وبدء التجربة'}
-                {!busy && <ArrowLeft size={18} />}
-              </button>
-            </form>
+                <button type="submit" disabled={busy} className="auth-primary-button">
+                  {busy ? (mode === 'signup' ? 'جارٍ إرسال رمز التأكيد...' : 'جارٍ تسجيل الدخول...') : mode === 'signin' ? 'دخول إلى حسابي' : 'إرسال رمز التأكيد إلى هاتفي'}
+                  {!busy && <ArrowLeft size={18} />}
+                </button>
+              </form>
+            )}
 
             <div className="auth-form-footer">
               {mode === 'signup' ? (
-                <p>
-                  لديك حساب بالفعل؟
-                  <button type="button" onClick={() => changeMode('signin')} className="auth-text-link mr-2">سجّل الدخول</button>
-                </p>
+                <p>لديك حساب بالفعل؟<button type="button" onClick={() => changeMode('signin')} className="auth-text-link mr-2">سجّل الدخول</button></p>
               ) : (
-                <p>دفتر المحل الذكي · إدارة يومية أسهل</p>
+                <p>ليس لديك حساب؟<button type="button" onClick={() => changeMode('signup')} className="auth-text-link mr-2">أنشئ حساباً برقم الهاتف</button></p>
               )}
             </div>
           </div>
@@ -241,19 +221,12 @@ export function AuthScreen() {
               <span className="auth-brand-subtitle block">إدارة محلك بوضوح وثقة</span>
             </span>
           </div>
-
           <div className="auth-story-content">
             <p className="auth-eyebrow">إدارة يومية أبسط لصاحب المحل</p>
             <h2 className="auth-story-title">كل تفاصيل محلك،<span>في صورة واحدة.</span></h2>
-            <p className="auth-story-copy">
-              سجّل مبيعاتك، تابع مخزونك، راجع الديون والمصروفات، واعرف وضع محلك دون تعقيد أو دفاتر متفرقة.
-            </p>
-
+            <p className="auth-story-copy">سجّل مبيعاتك، تابع مخزونك، راجع الديون والمصروفات، واعرف وضع محلك دون تعقيد أو دفاتر متفرقة.</p>
             <div className="auth-preview" aria-label="عرض توضيحي لأقسام التطبيق">
-              <div className="auth-preview-head">
-                <span>مساحة عمل المحل</span>
-                <span className="auth-preview-dots"><i /><i /><i /></span>
-              </div>
+              <div className="auth-preview-head"><span>مساحة عمل المحل</span><span className="auth-preview-dots"><i /><i /><i /></span></div>
               <div className="auth-preview-grid">
                 {benefits.slice(0, 2).map(({ icon: Icon, title, detail }) => (
                   <div className="auth-preview-tile" key={title}>
@@ -264,11 +237,7 @@ export function AuthScreen() {
               </div>
             </div>
           </div>
-
-          <div className="auth-story-foot">
-            <ShieldCheck size={15} />
-            <span>تجربة منظمة وواضحة لإدارة نشاطك التجاري</span>
-          </div>
+          <div className="auth-story-foot"><ShieldCheck size={15} /><span>تأكيد برقم الهاتف وحساب محمي بكلمة مرور</span></div>
         </aside>
       </section>
     </main>
