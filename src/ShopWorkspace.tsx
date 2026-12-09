@@ -326,12 +326,12 @@ export default function ShopWorkspace() {
                 <span className="sr-only">الدور الحالي: </span>{store.role === 'owner' ? 'مالك' : store.role === 'manager' ? 'مدير' : 'كاشير'}
               </span>
               <span role="status" aria-live="polite" title="مؤشر اتصال الشبكة فقط؛ لا يؤكد الوصول للإنترنت أو اكتمال المزامنة" className={`inline-flex shrink-0 items-center gap-1 rounded-full px-1.5 py-1 text-[10px] font-bold sm:hidden ${isOnline ? 'bg-emerald-50 text-emerald-800' : 'bg-amber-50 text-amber-900'}`}>
-                <span className="sr-only">حالة الإنترنت: </span><span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${isOnline ? 'bg-emerald-500' : 'bg-amber-500'}`} />
-                <span className="max-[360px]:sr-only">{isOnline ? 'الشبكة' : 'دون شبكة'}</span>
+                <span className="sr-only">حالة الشبكة: </span><span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${isOnline ? 'bg-emerald-500' : 'bg-amber-500'}`} />
+                <span className="max-[360px]:sr-only">{isOnline ? 'متصلة' : 'بلا شبكة'}</span>
               </span>
             </div>
           </div>
-          <div className={"hidden items-center gap-2 rounded-full border px-3 py-2 text-xs font-bold sm:flex " + (isOnline ? "border-emerald-200 bg-emerald-50 text-emerald-800" : "border-amber-200 bg-amber-50 text-amber-900")} title="اتصال الجهاز بالإنترنت؛ لا يعني بالضرورة اكتمال المزامنة">
+          <div className={"hidden items-center gap-2 rounded-full border px-3 py-2 text-xs font-bold sm:flex " + (isOnline ? "border-emerald-200 bg-emerald-50 text-emerald-800" : "border-amber-200 bg-amber-50 text-amber-900")} title="مؤشر اتصال الشبكة فقط؛ لا يؤكد الوصول للإنترنت أو اكتمال المزامنة">
             <span className={"h-2 w-2 rounded-full " + (isOnline ? "bg-emerald-500" : "bg-amber-500")} />
             {isOnline ? 'الشبكة متصلة' : 'لا توجد شبكة'}
           </div>
