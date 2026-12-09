@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { OperationsTrail } from '../../components/OperationsTrail'
 import { db } from '../../data/db'
 import { createCustomer, createSupplier } from '../../domain/contacts'
 import { createPayment } from '../../domain/operations'
@@ -277,6 +278,7 @@ export function DebtScreen({ store }: Props) {
         <div><p className="text-xs font-bold text-[#0B6B65]">إدارة الحسابات والتحصيل</p><h1 className="mt-1 text-3xl font-bold tracking-tight text-[#16324F] dark:text-slate-100">العملاء والديون</h1><p className="mt-2 max-w-xl text-sm leading-7 text-slate-500 dark:text-slate-400">اعرف المستحقات بسرعة، وسجّل التسديد، وتابع التواصل مع العملاء من مساحة واحدة.</p></div>
         <div className="flex items-center gap-2 rounded-2xl border border-slate-200 bg-white px-4 py-3 text-xs font-semibold text-slate-600 shadow-sm dark:border-slate-700 dark:bg-[#10243A] dark:text-slate-300"><span className="h-2 w-2 rounded-full bg-[#0B6B65]"/> حسابات العملاء والموردين</div>
       </header>
+      <OperationsTrail area="debts" />
 
       {customers.length === 0 && (
         <div className="mt-5 rounded-2xl border border-dashed border-slate-300 bg-white p-5 dark:border-slate-700 dark:bg-[#0b2035]">
