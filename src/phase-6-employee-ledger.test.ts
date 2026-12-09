@@ -37,7 +37,7 @@ describe('phase 6 employee payroll ledger contracts', () => {
     expect(service).toContain('export async function approveWork')
     expect(service).toContain("movementType: 'wage_accrual'")
     expect(service).toContain("status: 'approved'")
-    expect(service).toContain('Math.round(raw)')
+    expect(service).toContain('Math.round(term.frequency === \'daily\' ? numerator : numerator / term.standardUnitsPerPeriod)')
   })
 
   it('stores integer Yemeni-rial values and actual approved work units', () => {
