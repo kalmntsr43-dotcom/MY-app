@@ -361,10 +361,24 @@ export function validateBackup(value: unknown): { valid: boolean; message: strin
         )) return invalidReference('تحتوي النسخة على مرتجع بيع مرتبط بفاتورة أو صنف غير موجود')
   }
   for (const returned of rows.purchaseReturns) {
-    if (!sameStoreReference('purchases', returned.purchaseId, returned.storeId) ||
-        !Array.isArray(returned.lines) || returned.lines.some((line) =>
-          !line || typeof line !== 'object' || !sameStoreReference('products', (line as Record<string, unknown>).productId, returned.storeId)
-        )) return invalidReference('تحتوي النسخة على مرتجع شراء مرتبط بفاتورة أو صنف غير موجود')
+    const purchase = byId('purchases', returned.purchaseId)
+    if (!purchase || purchase.storeId !== returned.storeId || !Array.isArray(returned.lines) ||
+        returned.lines.some((rawLine) => {
+          if (!rawLine || typeof rawLine !== 'object' || Array.isArray(rawLine)) return true
+          const line = rawLine as Record<string, unknown>
+          if (!sameStoreReference('products', line.productId, returned.storeId)) return true
+          if (line.purchaseLineId === undefined) return false
+          const sourceLine = typeof line.purchaseLineId === 'string'
+            ? purchaseLineById.get(line.purchaseLineId)
+            : undefined
+          return !sourceLine || sourceLine.purchase.id !== returned.purchaseId ||
+            sourceLine.purchase.storeId !== returned.storeId ||
+            sourceLine.line.productId !== line.productId ||
+            sourceLine.line.variantId !== line.variantId ||
+            !Number.isSafeInteger(line.quantity) || (line.quantity as number) <= 0
+        })) {
+      return invalidReference('تحتوي النسخة على مرتجع شراء مرتبط بفاتورة أو سطر دفعة أو صنف غير موجود')
+    }
   }
   for (const table of ['damages', 'stockMovements', 'stockCounts'] as const) {
     for (const item of rows[table]) {
