@@ -249,6 +249,64 @@ export interface AuditRecord extends BaseRecord {
   idempotencyKey: string
 }
 
+
+export type EmployeePayFrequency = 'daily' | 'weekly' | 'monthly'
+export type EmployeeWorkUnit = 'day' | 'shift' | 'hour'
+export type EmployeeStatus = 'active' | 'inactive'
+export type EmployeeWorkStatus = 'draft' | 'approved' | 'reversed'
+export type EmployeeMovementType = 'wage_accrual' | 'bonus_accrual' | 'advance_issued' | 'payment' | 'deduction' | 'advance_recovery' | 'advance_repayment' | 'reversal'
+
+export interface Employee extends BaseRecord {
+  fullName: string
+  phone?: string
+  jobTitle?: string
+  startedOn?: string
+  status: EmployeeStatus
+  notes?: string
+}
+
+export interface EmployeePayTerm extends BaseRecord {
+  employeeId: EntityId
+  frequency: EmployeePayFrequency
+  amountYer: number
+  workUnit: EmployeeWorkUnit
+  standardUnitsPerPeriod: number
+  effectiveFrom: string
+  effectiveTo?: string
+}
+
+export interface EmployeeWorkEntry extends BaseRecord {
+  employeeId: EntityId
+  payTermId: EntityId
+  workDate: string
+  workUnit: EmployeeWorkUnit
+  quantity: number
+  status: EmployeeWorkStatus
+  note?: string
+  approvedBy?: string
+  approvedAt?: string
+  reversedByEntryId?: EntityId
+  idempotencyKey: string
+}
+
+export interface EmployeeLedgerEntry extends BaseRecord {
+  employeeId: EntityId
+  movementType: EmployeeMovementType
+  amountYer: number
+  payableDelta: number
+  advanceBalanceDelta: number
+  dateKey: string
+  periodStart?: string
+  periodEnd?: string
+  workEntryId?: EntityId
+  relatedEntryId?: EntityId
+  reversalOfId?: EntityId
+  paymentChannel?: string
+  description: string
+  reason?: string
+  idempotencyKey: string
+}
+
 export interface DayClose extends BaseRecord {
   dateKey: string
   expectedCash: number
