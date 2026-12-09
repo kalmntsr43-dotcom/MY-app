@@ -1518,7 +1518,7 @@ export async function recordDamage(input: DamageInput): Promise<DamageRecord> {
       idempotencyKey: input.idempotencyKey,
       referenceId: damage.id,
     })
-    const audit: AuditRecord = { ...base(input.storeId), dateKey, action: 'damage', referenceId: damage.id, details: `تلف ${input.quantity} من ${product.name} بتكلفة ${cost} ريال`, idempotencyKey: input.idempotencyKey }
+    const audit: AuditRecord = { ...base(input.storeId), dateKey, action: 'damage', referenceId: damage.id, details: `تلف ${input.quantity} من ${product.name}${variant ? ` (${variantSnapshotLabel(variant) ?? 'خيار المنتج'})` : ''} بتكلفة ${cost} ريال`, idempotencyKey: input.idempotencyKey }
     await db.audits.put(audit)
     const stockMovements = await db.stockMovements.where('referenceId').equals(damage.id).toArray()
     await enqueueSyncEvent({ storeId: input.storeId, eventType: 'inventory.damage_created', idempotencyKey: input.idempotencyKey, payload: { schemaVersion: 1, damage, product, variant, stockMovements, audit } })
@@ -1654,7 +1654,7 @@ export async function recordStockCount(input: StockCountInput): Promise<StockCou
       idempotencyKey: input.idempotencyKey,
       referenceId: count.id,
     })
-    const audit: AuditRecord = { ...base(input.storeId), dateKey, action: 'stock_count', referenceId: count.id, details: `تسوية جرد ${product.name}: ${systemQuantity} ← ${input.actualQuantity}`, reason: input.note, idempotencyKey: input.idempotencyKey }
+    const audit: AuditRecord = { ...base(input.storeId), dateKey, action: 'stock_count', referenceId: count.id, details: `تسوية جرد ${product.name}${variant ? ` (${variantSnapshotLabel(variant) ?? 'خيار المنتج'})` : ''}: ${systemQuantity} ← ${input.actualQuantity}`, reason: input.note, idempotencyKey: input.idempotencyKey }
     await db.audits.put(audit)
     const stockMovements = await db.stockMovements.where('referenceId').equals(count.id).toArray()
     await enqueueSyncEvent({ storeId: input.storeId, eventType: 'inventory.stock_count_created', idempotencyKey: input.idempotencyKey, payload: { schemaVersion: 1, count, product, variant, stockMovements, audit } })
