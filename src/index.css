@@ -784,14 +784,14 @@ input:focus, select:focus, textarea:focus {
   pointer-events: none;
 }
 .dashboard-primary-action {
-  background: linear-gradient(135deg, #0B8177, #09645E) !important;
-  border: 1px solid rgba(255,255,255,.18);
-  box-shadow: 0 10px 24px rgba(0,0,0,.18), inset 0 1px 0 rgba(255,255,255,.16) !important;
+  background: linear-gradient(135deg, #F06A22, #D94F08) !important;
+  border: 1px solid rgba(255,255,255,.2);
+  box-shadow: 0 8px 20px rgba(217,79,8,.24), inset 0 1px 0 rgba(255,255,255,.16) !important;
 }
 .dashboard-primary-action:hover {
-  background: linear-gradient(135deg, #0A716A, #07564F) !important;
-  transform: translateY(-2px);
-  box-shadow: 0 14px 28px rgba(0,0,0,.2) !important;
+  background: linear-gradient(135deg, #E85D12, #C94706) !important;
+  transform: translateY(-1px);
+  box-shadow: 0 10px 22px rgba(217,79,8,.28) !important;
 }
 .dashboard-metric {
   position: relative;
@@ -1296,7 +1296,7 @@ input:focus, select:focus, textarea:focus {
 }
 .operations-trail-link {
   display: inline-flex;
-  min-height: 36px;
+  min-height: 44px;
   align-items: center;
   justify-content: center;
   gap: 7px;
@@ -1321,6 +1321,10 @@ input:focus, select:focus, textarea:focus {
   box-shadow: 0 3px 10px rgba(11,107,101,.07);
 }
 .operations-trail-link:hover span { transform: translateX(-2px); }
+@media (max-width: 640px) {
+  .operations-trail { align-items: flex-start; }
+  .operations-trail-links { flex-wrap: wrap; }
+}
 .operations-trail-link:focus-visible {
   outline: 3px solid rgba(11,107,101,.22);
   outline-offset: 2px;
@@ -1400,4 +1404,21 @@ input:focus, select:focus, textarea:focus {
   .purchase-save-action:disabled {
     box-shadow: 0 0 0 7px rgba(245,247,250,.86);
   }
+}
+
+
+/* Settings feedback remains visible after actions in long sections. */
+.settings-feedback {
+  position: sticky;
+  top: 78px;
+  z-index: 24;
+  padding: 0;
+}
+.settings-feedback > [role="alert"],
+.settings-feedback > [role="status"] {
+  border-radius: 14px;
+  box-shadow: 0 8px 24px rgba(15,34,56,.12);
+}
+@media (prefers-reduced-motion: reduce) {
+  .settings-feedback { scroll-behavior: auto; }
 }
