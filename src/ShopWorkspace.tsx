@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { Navigate, NavLink, Route, Routes, useLocation } from 'react-router-dom'
 import {
   BarChart3, Boxes, ChevronLeft, HandCoins, Home,
-  LogOut, Menu, Monitor, Moon, Package, RotateCcw, Settings, ShoppingCart, Smartphone, Store, Sun, Truck, Wallet, X, ShieldCheck,
+  LogOut, Menu, Monitor, Moon, Package, RotateCcw, Settings, ShoppingCart, Smartphone, Store, Sun, Truck, Wallet, X, ShieldCheck, Users,
 } from 'lucide-react'
 import { db } from './data/db'
 import { getSupabaseClient } from './supabaseClient'
@@ -24,6 +24,7 @@ const ReturnsScreen = lazy(() => import('./features/returns/ReturnsScreen').then
 const ReportsScreen = lazy(() => import('./features/reports/ReportsScreen').then((module) => ({ default: module.ReportsScreen })))
 const SettingsScreen = lazy(() => import('./features/settings/SettingsScreen').then((module) => ({ default: module.SettingsScreen })))
 const AdminScreen = lazy(() => import('./features/admin/AdminScreen').then((module) => ({ default: module.AdminScreen })))
+const EmployeesScreen = lazy(() => import('./features/employees/EmployeesScreen').then((module) => ({ default: module.EmployeesScreen })))
 
 const ACTIVE_STORE_KEY = 'daftar-al-mahall-active-store-v1'
 const LAYOUT_MODE_KEY = 'daftar-al-mahall-layout-mode-v1'
@@ -60,6 +61,7 @@ const navigationGroups = [
       { to: '/debts', label: 'الديون والعملاء', mobile: 'الديون', icon: HandCoins },
       { to: '/cash', label: 'الصندوق والمصاريف', mobile: 'الصندوق', icon: Wallet },
       { to: '/reports', label: 'التقارير', mobile: 'التقارير', icon: BarChart3 },
+      { to: '/employees', label: 'الموظفون والأجور', mobile: 'الموظفون', icon: Users },
       { to: '/settings', label: 'إعدادات المحل', mobile: 'الإعدادات', icon: Settings },
     ],
   },
@@ -443,6 +445,7 @@ export default function ShopWorkspace() {
               <Route path="/cash" element={<CashScreen store={store} />} />
               <Route path="/returns" element={<ReturnsScreen store={store} />} />
               <Route path="/reports" element={<ReportsScreen store={store} />} />
+              <Route path="/employees" element={<EmployeesScreen store={store} />} />
               <Route path="/admin" element={isAdmin ? <AdminScreen /> : <Navigate to="/" replace />} />
               <Route path="/settings" element={<SettingsScreen store={store} onStoreChange={(next) => {
                 setStore(next)
