@@ -82,6 +82,7 @@ export function SettingsScreen({ store, onStoreChange }: Props) {
   async function exportBackup() {
     setError('')
     setSuccess('')
+    setPendingBackupConfirmation(false)
     try {
       const payload = await createBackup()
       const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' })
