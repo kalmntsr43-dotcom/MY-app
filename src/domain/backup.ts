@@ -301,8 +301,8 @@ export function validateBackup(value: unknown): { valid: boolean; message: strin
         !Number.isSafeInteger(term.amountYer) || (term.amountYer as number) <= 0 ||
         !Number.isSafeInteger(term.standardUnitsPerPeriod) || (term.standardUnitsPerPeriod as number) <= 0 ||
         (term.frequency === 'daily' && term.standardUnitsPerPeriod !== 1) ||
-        typeof term.effectiveFrom !== 'string' || !/^\\d{4}-\\d{2}-\\d{2}$/.test(term.effectiveFrom) ||
-        (term.effectiveTo !== undefined && (typeof term.effectiveTo !== 'string' || !/^\\d{4}-\\d{2}-\\d{2}$/.test(term.effectiveTo) || term.effectiveTo < term.effectiveFrom))) {
+        typeof term.effectiveFrom !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(term.effectiveFrom) ||
+        (term.effectiveTo !== undefined && (typeof term.effectiveTo !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(term.effectiveTo) || term.effectiveTo < term.effectiveFrom))) {
       return invalidReference('اتفاق أجر غير صالح أو مرتبط بموظف من محل آخر')
     }
   }
