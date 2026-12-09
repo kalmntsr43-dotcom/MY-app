@@ -141,3 +141,12 @@ Added migration `202612090019_inventory_adjustment_variant_product_integrity.sql
 - Re-suspending a restored basket writes the replacement and removes the prior suspended record in one Dexie transaction. A successful checkout removes the restored cart only after `createSale` has returned successfully.
 - The empty-cart checkout guard now releases its synchronous in-flight lock, allowing the cashier to retry normally.
 - **Cross-device boundary remains:** suspended-cart and day-close records are present in remote snapshots/change-feed hydration, but this branch does not yet provide authenticated cloud write RPCs/outbox events for creating, updating, or deleting those records. They must not be described as cross-device synchronized until those write paths and database policies are implemented and exercised in an isolated database. Local offline persistence remains available on the originating device.
+
+
+## Follow-up: cloud persistence for day closes and suspended POS carts (2026-12-09)
+
+- Day closes are now queued in the same Dexie transaction that stores the local close. The outbox worker sends them through `apply_day_close_sync_event`, which requires an authenticated store member, validates the cash arithmetic, and treats retries idempotently. A different close for an already-closed date is rejected rather than overwritten.
+- Suspended-cart create/update and delete operations now enter the durable outbox in the same local transaction as the cart change. The worker waits for product, variant, and customer mappings, then writes/deletes only rows scoped to the authenticated member's store in `suspended_carts` (existing RLS applies).
+- Change-feed application and first-device snapshot hydration now translate suspended-cart product, variant, and customer references back to the device's local IDs. This is necessary for restored carts containing variants or customers.
+- These changes are committed on `development/audit-remediation-2026-12-09`. The new day-close SQL migration must be applied to the target Supabase project before cloud day-close writes can succeed. No hosted database migration was applied and no production records were changed.
+- No build or automated test run is claimed for this follow-up. Validate the migration and sync behavior in an isolated Supabase project before production rollout.
