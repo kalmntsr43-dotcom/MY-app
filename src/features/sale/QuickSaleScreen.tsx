@@ -72,6 +72,7 @@ export function QuickSaleScreen({ store }: Props) {
   const [error, setError] = useState('')
   const [success, setSuccess] = useState<Sale | null>(null)
   const [suspendedName, setSuspendedName] = useState('')
+  const [restoredCartId, setRestoredCartId] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
   // Synchronous guard prevents two checkout calls before React renders the disabled button.
   const checkoutInFlight = useRef(false)
@@ -189,8 +190,12 @@ export function QuickSaleScreen({ store }: Props) {
       customerId: customerId || undefined,
       suspendedAt: timestamp,
     }
-    await db.suspendedCarts.put(cart)
-    setCarts((current) => [cart, ...current])
+    await db.transaction('rw', db.suspendedCarts, async () => {
+      await db.suspendedCarts.put(cart)
+      if (restoredCartId) await db.suspendedCarts.delete(restoredCartId)
+    })
+    setCarts((current) => [cart, ...current.filter((item) => item.id !== restoredCartId)])
+    setRestoredCartId(null)
     setLines([])
     setDiscount('0')
     setCustomerId('')
@@ -205,16 +210,15 @@ export function QuickSaleScreen({ store }: Props) {
     const restored: CartLine[] = []
     for (const line of cart.lines) {
       const product = await db.products.get(line.productId)
-      if (product) {
-        const variant = line.variantId ? await db.productVariants.get(line.variantId) : undefined
-        restored.push({ product, variantId: variant?.id, variantLabel: variant ? variantDisplayLabel(variant) : undefined, quantity: line.quantity, unit: line.unit, unitPrice: line.unitPrice })
-      }
+      if (!product) throw new Error('تعذر استعادة السلة لأن أحد منتجاتها غير موجود على هذا الجهاز. احتفظنا بالسلة المعلقة دون حذفها.')
+      const variant = line.variantId ? await db.productVariants.get(line.variantId) : undefined
+      if (line.variantId && !variant) throw new Error('تعذر استعادة أحد متغيرات المنتج. احتفظنا بالسلة المعلقة دون حذفها.')
+      restored.push({ product, variantId: variant?.id, variantLabel: variant ? variantDisplayLabel(variant) : undefined, quantity: line.quantity, unit: line.unit, unitPrice: line.unitPrice })
     }
     setLines(restored)
     setDiscount(String(cart.discount))
     setCustomerId(cart.customerId ?? '')
-    await db.suspendedCarts.delete(cart.id)
-    setCarts((current) => current.filter((item) => item.id !== cart.id))
+    setRestoredCartId(cart.id)
   }
 
   async function checkout() {
@@ -224,6 +228,7 @@ export function QuickSaleScreen({ store }: Props) {
     setSuccess(null)
     if (lines.length === 0) {
       setError('السلة فارغة')
+      checkoutInFlight.current = false
       return
     }
     try {
@@ -263,6 +268,11 @@ export function QuickSaleScreen({ store }: Props) {
         idempotencyKey: attempt.key,
       })
       checkoutAttempt.current = null
+      if (restoredCartId) {
+        await db.suspendedCarts.delete(restoredCartId)
+        setCarts((current) => current.filter((item) => item.id !== restoredCartId))
+        setRestoredCartId(null)
+      }
       setSuccess(sale)
       const [updatedProducts, updatedCustomers] = await Promise.all([
         db.products.where('storeId').equals(store.id).filter((product) => !product.archived).toArray(),
