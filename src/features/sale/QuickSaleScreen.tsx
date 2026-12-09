@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { db } from '../../data/db'
+import { enqueueSyncEvent } from '../../data/syncOutbox'
 import { createSale } from '../../domain/operations'
 import { formatMoney, parseIntegerAmount } from '../../domain/money'
 import type { Customer, Product, ProductVariant, Sale, SaleQuantityUnit, Store, SuspendedCart } from '../../domain/types'
@@ -190,9 +191,14 @@ export function QuickSaleScreen({ store }: Props) {
       customerId: customerId || undefined,
       suspendedAt: timestamp,
     }
-    await db.transaction('rw', db.suspendedCarts, async () => {
+    await db.transaction('rw', [db.suspendedCarts, db.syncOutbox], async () => {
       await db.suspendedCarts.put(cart)
-      if (restoredCartId) await db.suspendedCarts.delete(restoredCartId)
+      const eventKey = `suspended-cart-upsert:${cart.id}:${cart.updatedAt}`
+      await enqueueSyncEvent({ storeId: store.id, eventType: 'suspended_cart.upserted', idempotencyKey: eventKey, payload: { schemaVersion: 1, cart: { ...cart, idempotencyKey: eventKey } } })
+      if (restoredCartId) {
+        await db.suspendedCarts.delete(restoredCartId)
+        await enqueueSyncEvent({ storeId: store.id, eventType: 'suspended_cart.deleted', idempotencyKey: `suspended-cart-delete:${restoredCartId}`, payload: { schemaVersion: 1, cartId: restoredCartId } })
+      }
     })
     setCarts((current) => [cart, ...current.filter((item) => item.id !== restoredCartId)])
     setRestoredCartId(null)
@@ -269,7 +275,10 @@ export function QuickSaleScreen({ store }: Props) {
       })
       checkoutAttempt.current = null
       if (restoredCartId) {
-        await db.suspendedCarts.delete(restoredCartId)
+        await db.transaction('rw', [db.suspendedCarts, db.syncOutbox], async () => {
+          await db.suspendedCarts.delete(restoredCartId)
+          await enqueueSyncEvent({ storeId: store.id, eventType: 'suspended_cart.deleted', idempotencyKey: `suspended-cart-delete:${restoredCartId}`, payload: { schemaVersion: 1, cartId: restoredCartId } })
+        })
         setCarts((current) => current.filter((item) => item.id !== restoredCartId))
         setRestoredCartId(null)
       }
