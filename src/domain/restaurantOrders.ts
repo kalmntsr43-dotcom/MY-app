@@ -69,7 +69,7 @@ export const emptyRestaurantWorkspace = (): RestaurantWorkspaceData => ({
 })
 
 export function parseRestaurantPrice(value: string): number {
-  const normalized = value.trim().replace(/[٬,]/g, '')
+  const normalized = value.trim().replace(/[٠-٩]/g, (digit) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(digit))).replace(/[٬,]/g, '')
   if (!/^\d+$/.test(normalized)) throw new Error('أدخل سعراً صحيحاً بالريال اليمني.')
   const amount = Number(normalized)
   if (!Number.isSafeInteger(amount) || amount < 0) throw new Error('السعر خارج النطاق المسموح.')
@@ -94,7 +94,7 @@ export function calculateRestaurantLineTotal(
 
 export function createRestaurantOrder(
   workspace: RestaurantWorkspaceData,
-  input: Omit<RestaurantOrder, 'id' | 'orderNumber' | 'createdAt' | 'updatedAt' | 'status'>,
+  input: Omit<RestaurantOrder, 'id' | 'orderNumber' | 'createdAt' | 'updatedAt' | 'status' | 'totalYer'>,
   now = new Date().toISOString(),
 ): RestaurantWorkspaceData {
   if (input.lines.length === 0) throw new Error('أضف صنفاً واحداً على الأقل إلى الطلب.')
