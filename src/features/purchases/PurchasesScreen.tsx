@@ -19,7 +19,8 @@ interface DraftLine {
   variantLabel?: string
 }
 
-function purchaseVariantLabel(variant: ProductVariant): string {
+function purchaseVariantLabel(variant?: ProductVariant): string {
+  if (!variant) return 'خيار المنتج'
   const extra = Object.entries(variant.attributes ?? {})
     .filter(([, value]) => value !== undefined && value !== null && String(value).trim() !== '')
     .map(([key, value]) => `${key}: ${String(value)}`)
@@ -133,7 +134,7 @@ export function PurchasesScreen({ store }: Props) {
       return [...current, {
         productId: product.id,
         variantId,
-        variantLabel: variantId ? purchaseVariantLabel(selectedVariants.find((item) => item.id === variantId) as ProductVariant) : undefined,
+        variantLabel: variantId ? purchaseVariantLabel(selectedVariants.find((item) => item.id === variantId)) : undefined,
         quantity: chosenQuantity,
         unit: chosenUnit,
         unitCost: String(chosenCost),
@@ -485,7 +486,7 @@ export function PurchasesScreen({ store }: Props) {
                       const product = products.find((item) => item.id === line.productId)
                       return (
                         <div key={`${line.productId}-${lineIndex}`} className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-2 text-xs last:border-0">
-                          <span className="font-semibold text-slate-700">{product?.name ?? 'صنف غير موجود'} · {line.enteredQuantity} {unitLabel(line.enteredUnit)}</span>
+                          <span className="font-semibold text-slate-700">{product?.name ?? 'صنف غير موجود'}{line.variantLabelSnapshot ? ` · ${line.variantLabelSnapshot}` : ''} · {line.enteredQuantity} {unitLabel(line.enteredUnit)}</span>
                           <span className="tabular-nums text-slate-600">{formatMoney(line.lineTotal)}</span>
                         </div>
                       )
