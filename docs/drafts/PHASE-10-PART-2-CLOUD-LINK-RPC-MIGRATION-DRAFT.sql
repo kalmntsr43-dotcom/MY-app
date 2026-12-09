@@ -193,10 +193,18 @@ BEGIN
     'currency_code', 'YER'
   );
 
-  -- Serialize all link attempts for this auth user. This is deliberately
-  -- before the request lookup, but does not replace the required key-first
-  -- idempotency decision below. It also prevents two new link requests with
-  -- different keys from passing the membership check concurrently.
+  -- REQUIRED PRECEDENCE — first lookup immediately after auth and canonical
+  -- payload construction. Search by auth.uid() + idempotency key ONLY; do not
+  -- add store_id or canonical_payload to this WHERE clause.
+  SELECT r.*
+  INTO v_request
+  FROM private.store_link_requests AS r
+  WHERE r.user_id = v_user_id
+    AND r.idempotency_key = p_idempotency_key;
+
+  -- Serialize all link attempts for this auth user, then repeat the
+  -- authoritative key-only lookup under the lock. The second read closes the
+  -- race where a concurrent request committed after the first read.
   PERFORM 1
   FROM auth.users AS u
   WHERE u.id = v_user_id
@@ -207,9 +215,6 @@ BEGIN
       USING ERRCODE = '42501';
   END IF;
 
-  -- REQUIRED PRECEDENCE:
-  -- Search by auth.uid() + idempotency key ONLY. Do not add store_id or
-  -- canonical_payload to this WHERE clause; they are compared after lookup.
   SELECT r.*
   INTO v_request
   FROM private.store_link_requests AS r
