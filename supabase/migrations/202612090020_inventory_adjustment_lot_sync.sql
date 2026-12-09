@@ -82,33 +82,33 @@ begin
     for update of pl;
     if not found then raise exception 'inventory_lot_reference_mismatch'; end if;
 
-    select coalesce(sum((a->>'quantity')::bigint),0) into v_sold
+    select coalesce(sum((a.item->>'quantity')::bigint),0) into v_sold
     from public.sale_lines sl
     join public.sales s on s.id=sl.sale_id and s.store_id=sl.store_id
-    cross join lateral jsonb_array_elements(coalesce(sl.lot_allocations,'[]'::jsonb)) a
+    cross join lateral jsonb_array_elements(coalesce(sl.lot_allocations,'[]'::jsonb)) a(item)
     where s.status='confirmed'
       and sl.lot_allocations @> jsonb_build_array(jsonb_build_object('purchase_line_id',v_purchase_line_id::text))
-      and (a->>'purchase_line_id')::uuid=v_purchase_line_id;
+      and (a.item->>'purchase_line_id')::uuid=v_purchase_line_id;
 
-    select coalesce(sum((a->>'quantity')::bigint),0) into v_customer_returns
-    from public.sale_return_lines srl cross join lateral jsonb_array_elements(coalesce(srl.lot_allocations,'[]'::jsonb)) a
+    select coalesce(sum((a.item->>'quantity')::bigint),0) into v_customer_returns
+    from public.sale_return_lines srl cross join lateral jsonb_array_elements(coalesce(srl.lot_allocations,'[]'::jsonb)) a(item)
     where srl.lot_allocations @> jsonb_build_array(jsonb_build_object('purchase_line_id',v_purchase_line_id::text))
-      and (a->>'purchase_line_id')::uuid=v_purchase_line_id;
+      and (a.item->>'purchase_line_id')::uuid=v_purchase_line_id;
 
     select coalesce(sum(prl.quantity),0) into v_supplier_returns
     from public.purchase_return_lines prl where prl.purchase_line_id=v_purchase_line_id;
 
-    select coalesce(sum((a->>'quantity')::bigint),0) into v_damage_used
-    from public.damages d cross join lateral jsonb_array_elements(coalesce(d.lot_allocations,'[]'::jsonb)) a
+    select coalesce(sum((a.item->>'quantity')::bigint),0) into v_damage_used
+    from public.damages d cross join lateral jsonb_array_elements(coalesce(d.lot_allocations,'[]'::jsonb)) a(item)
     where d.id is distinct from p_exclude_damage_id
       and d.lot_allocations @> jsonb_build_array(jsonb_build_object('purchase_line_id',v_purchase_line_id::text))
-      and (a->>'purchase_line_id')::uuid=v_purchase_line_id;
+      and (a.item->>'purchase_line_id')::uuid=v_purchase_line_id;
 
-    select coalesce(sum((a->>'quantity')::bigint),0) into v_count_used
-    from public.stock_counts sc cross join lateral jsonb_array_elements(coalesce(sc.lot_allocations,'[]'::jsonb)) a
+    select coalesce(sum((a.item->>'quantity')::bigint),0) into v_count_used
+    from public.stock_counts sc cross join lateral jsonb_array_elements(coalesce(sc.lot_allocations,'[]'::jsonb)) a(item)
     where sc.difference < 0 and sc.id is distinct from p_exclude_count_id
       and sc.lot_allocations @> jsonb_build_array(jsonb_build_object('purchase_line_id',v_purchase_line_id::text))
-      and (a->>'purchase_line_id')::uuid=v_purchase_line_id;
+      and (a.item->>'purchase_line_id')::uuid=v_purchase_line_id;
 
     if v_line_quantity - v_sold + v_customer_returns - v_supplier_returns - v_damage_used - v_count_used < v_quantity then
       raise exception 'inventory_lot_quantity_exceeded';
@@ -297,8 +297,8 @@ begin
               and (
                 coalesce(jsonb_array_length(d.lot_allocations),0)=0
                 or exists (
-                  select 1 from jsonb_array_elements(d.lot_allocations) a
-                  where a->>'purchase_line_id'=pl.id::text
+                  select 1 from jsonb_array_elements(d.lot_allocations) a(item)
+                  where a.item->>'purchase_line_id'=pl.id::text
                 )
               )
           )
@@ -310,8 +310,8 @@ begin
               and (
                 coalesce(jsonb_array_length(sc.lot_allocations),0)=0
                 or exists (
-                  select 1 from jsonb_array_elements(sc.lot_allocations) a
-                  where a->>'purchase_line_id'=pl.id::text
+                  select 1 from jsonb_array_elements(sc.lot_allocations) a(item)
+                  where a.item->>'purchase_line_id'=pl.id::text
                 )
               )
           )
