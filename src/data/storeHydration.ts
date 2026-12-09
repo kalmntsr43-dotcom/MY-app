@@ -250,7 +250,7 @@ export async function hydrateEmptyStoreFromSnapshot(
     }) : []
     return {
       ...cart,
-      customerId: localRef('customer', cart.customerId),
+      customerId: cart.customerId,
       lines,
     } as unknown as SuspendedCart
   })
