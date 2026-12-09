@@ -62,3 +62,66 @@ export async function createProductVariant(storeId: EntityId, input: ProductVari
     return variant
   })
 }
+
+export interface UpdateProductVariantInput extends ProductVariantInput {
+  variantId: EntityId
+}
+
+export async function updateProductVariant(storeId: EntityId, input: UpdateProductVariantInput): Promise<ProductVariant> {
+  return db.transaction('rw', [db.products, db.productVariants, db.syncOutbox], async () => {
+    const current = await db.productVariants.get(input.variantId)
+    if (!current || current.storeId !== storeId || current.productId !== input.productId || current.archived) {
+      throw new Error('خيار المنتج غير موجود أو غير نشط')
+    }
+    const product = await db.products.get(input.productId)
+    if (!product || product.storeId !== storeId || product.archived) throw new Error('المنتج المرتبط غير موجود أو غير نشط')
+    const sku = input.sku?.trim() || undefined
+    const barcode = input.barcode?.trim() || undefined
+    const duplicateSku = sku && await db.productVariants.where('storeId').equals(storeId).filter((v) => v.id !== current.id && v.sku?.toLowerCase() === sku.toLowerCase()).first()
+    const duplicateBarcode = barcode && await db.productVariants.where('storeId').equals(storeId).filter((v) => v.id !== current.id && v.barcode === barcode).first()
+    if (duplicateSku) throw new Error('رمز الخيار مستخدم مسبقاً')
+    if (duplicateBarcode) throw new Error('باركود الخيار مستخدم مسبقاً')
+    if ([input.retailPrice, input.wholesalePrice, input.reorderLevel].some((n) => n !== undefined && (!Number.isSafeInteger(n) || n < 0))) {
+      throw new Error('تحقق من الأسعار وحد التنبيه')
+    }
+    const next: ProductVariant = {
+      ...current,
+      sku, barcode,
+      size: input.size?.trim() || undefined,
+      color: input.color?.trim() || undefined,
+      model: input.model?.trim() || undefined,
+      attributes: input.attributes ?? {},
+      retailPrice: input.retailPrice ?? current.retailPrice,
+      wholesalePrice: input.wholesalePrice ?? current.wholesalePrice,
+      reorderLevel: input.reorderLevel ?? current.reorderLevel,
+      updatedAt: new Date().toISOString(),
+    }
+    if (!next.size && !next.color && !next.model && Object.keys(next.attributes).length === 0) {
+      throw new Error('أدخل خاصية واحدة على الأقل تميز هذا الخيار')
+    }
+    await db.productVariants.put(next)
+    await enqueueSyncEvent({
+      storeId, eventType: 'productVariant.updated',
+      idempotencyKey: 'product-variant-update:' + next.id + ':' + next.updatedAt,
+      payload: { variant: next, baseVariant: current },
+    })
+    return next
+  })
+}
+
+export async function archiveProductVariant(storeId: EntityId, variantId: EntityId): Promise<void> {
+  await db.transaction('rw', [db.productVariants, db.stockMovements, db.syncOutbox], async () => {
+    const variant = await db.productVariants.get(variantId)
+    if (!variant || variant.storeId !== storeId || variant.archived) throw new Error('خيار المنتج غير موجود أو مؤرشف')
+    if (variant.quantity !== 0 || variant.stockValue !== 0) {
+      throw new Error('لا يمكن أرشفة خيار لديه مخزون. صفّر رصيده عبر البيع أو التسوية أولاً.')
+    }
+    const next = { ...variant, archived: true, updatedAt: new Date().toISOString() }
+    await db.productVariants.put(next)
+    await enqueueSyncEvent({
+      storeId, eventType: 'productVariant.archived',
+      idempotencyKey: 'product-variant-archive:' + next.id + ':' + next.updatedAt,
+      payload: { variant: next, baseVariant: variant },
+    })
+  })
+}
