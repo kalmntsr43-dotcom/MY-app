@@ -184,9 +184,9 @@ export async function buildStoreReport(storeId: EntityId, period: ReportPeriod, 
     ),
   })
   const categoryProfitability = Array.from(categoryBuckets.values()).map(presentProfit)
-    .sort((a, b) => b.netSales - a.netSales)
+    .sort((a, b) => b.grossProfit - a.grossProfit)
   const variantProfitability = Array.from(variantBuckets.values()).map(presentProfit)
-    .sort((a, b) => b.netSales - a.netSales)
+    .sort((a, b) => b.grossProfit - a.grossProfit)
   const productQuantities = Array.from(quantityByProduct.entries())
     .map(([productId, quantity]) => ({
       productId,
