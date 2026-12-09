@@ -236,7 +236,7 @@ function normalizeLine(
     lineId: localId,
     productId: localReference(mappings, 'product', raw.productId),
     variantId: raw.variantId ? localReference(mappings, 'productVariant', raw.variantId) : undefined,
-    lotAllocations: change.entityType === 'saleLine' && Array.isArray(raw.lotAllocations)
+    lotAllocations: (change.entityType === 'saleLine' || change.entityType === 'saleReturnLine') && Array.isArray(raw.lotAllocations)
       ? raw.lotAllocations.map((item) => {
         const allocation = row(item, 'توزيع دفعة البيع')
         return {
