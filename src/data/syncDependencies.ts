@@ -41,6 +41,18 @@ function lineProductDependencies(target: SyncDependency[], lines: unknown) {
     const item = asRecord(line)
     if (!item) throw new Error('أحد أسطر حدث المزامنة غير صالح.')
     addUnique(target, 'product', item.productId, 'المنتج')
+    if (item.variantId) addUnique(target, 'productVariant', item.variantId, 'متغير المنتج')
+  }
+}
+
+function lotAllocationDependencies(target: SyncDependency[], value: unknown) {
+  if (value === undefined || value === null) return
+  if (!Array.isArray(value)) throw new Error('تخصيص دفعات حركة المخزون غير صالح.')
+  for (const raw of value) {
+    const allocation = asRecord(raw)
+    if (!allocation) throw new Error('أحد تخصيصات دفعات حركة المخزون غير صالح.')
+    addUnique(target, 'purchase', allocation.purchaseId, 'فاتورة الشراء للدفعة')
+    addUnique(target, 'purchaseLine', allocation.purchaseLineId, 'سطر الشراء للدفعة')
   }
 }
 
@@ -131,11 +143,15 @@ export function getSyncEventDependencies(event: Pick<SyncOutboxRecord, 'eventTyp
     case 'inventory.damage_created': {
       const damage = asRecord(payload.damage)
       addUnique(dependencies, 'product', damage?.productId, 'المنتج')
+      if (damage?.variantId) addUnique(dependencies, 'productVariant', damage.variantId, 'متغير المنتج')
+      lotAllocationDependencies(dependencies, damage?.lotAllocations)
       break
     }
     case 'inventory.stock_count_created': {
       const count = asRecord(payload.count)
       addUnique(dependencies, 'product', count?.productId, 'المنتج')
+      if (count?.variantId) addUnique(dependencies, 'productVariant', count.variantId, 'متغير المنتج')
+      lotAllocationDependencies(dependencies, count?.lotAllocations)
       break
     }
     case 'sale.cancelled': {
