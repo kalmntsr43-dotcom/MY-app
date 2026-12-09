@@ -1,6 +1,35 @@
-import type { ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { NavLink } from 'react-router-dom'
 import type { Store } from '../domain/types'
+
+// The active application frame is ShopWorkspace. This shared hook keeps its
+// theme preference and the document-level dark class in one place.
+const THEME_STORAGE_KEY = 'daftar-al-mahall-theme-v1'
+
+export function useWorkspaceTheme() {
+  const [dark, setDark] = useState(() => {
+    try {
+      const saved = window.localStorage.getItem(THEME_STORAGE_KEY)
+      if (saved === 'dark') return true
+      if (saved === 'light') return false
+      return window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? false
+    } catch {
+      return false
+    }
+  })
+
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', dark)
+    try {
+      window.localStorage.setItem(THEME_STORAGE_KEY, dark ? 'dark' : 'light')
+    } catch {
+      // Theme still works for this session when storage is unavailable.
+    }
+  }, [dark])
+
+  return { dark, toggleDark: () => setDark((current) => !current) }
+}
+
 
 export interface SectionLink {
   to: string
@@ -19,6 +48,8 @@ const colorLabels: Record<Store['activity'], string> = {
   mixed: 'متعدد الأنشطة',
 }
 
+// Retained compatibility shell; the live route tree is framed by ShopWorkspace.
+// Do not mount this alongside ShopWorkspace or the application would have two frames.
 export function AppShell({
   store,
   dark,
