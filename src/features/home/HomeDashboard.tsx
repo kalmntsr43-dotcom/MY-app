@@ -19,7 +19,7 @@ interface DashboardData {
   productCount: number
   lowStock: number
   topProduct: string
-  expiryAlerts: Array<{ id: string; productId: string; name: string; expiryDate: string; days: number; quantity: number; variantLabel?: string }>
+  expiryAlerts: Array<{ id: string; productId: string; stockKey: string; variantId?: string; name: string; expiryDate: string; days: number; quantity: number; variantLabel?: string }>
 }
 
 const emptyData: DashboardData = {
@@ -60,7 +60,8 @@ export function HomeDashboard({ store }: Props) {
       db.sales.where('storeId').equals(store.id).toArray(),
       db.saleReturns.where('storeId').equals(store.id).toArray(),
       db.purchaseReturns.where('storeId').equals(store.id).toArray(),
-    ]).then(([report, products, purchases, sales, saleReturns, purchaseReturns]) => {
+      db.productVariants.where('storeId').equals(store.id).toArray(),
+    ]).then(([report, products, purchases, sales, saleReturns, purchaseReturns, productVariants]) => {
       if (!active) return
       setData({
         sales: report.sales,
@@ -99,7 +100,7 @@ export function HomeDashboard({ store }: Props) {
               const quantity = line.quantity - (sold.get(line.lineId) ?? 0) + (restored.get(line.lineId) ?? 0) - (returnedToSupplier.get(line.lineId) ?? 0)
               const days = daysUntilExpiry(line.expiryDate)
               if (!Number.isSafeInteger(quantity) || quantity <= 0 || days === null || days > threshold) return []
-              return [{ id: line.lineId, productId: product.id, name: product.name, expiryDate: line.expiryDate, days, quantity, variantLabel: line.variantLabelSnapshot }]
+              return [{ id: line.lineId, productId: product.id, stockKey: line.variantId ?? product.id, variantId: line.variantId, name: product.name, expiryDate: line.expiryDate, days, quantity, variantLabel: line.variantLabelSnapshot }]
             })
             : [])
           const trackedProductIds = new Set(alerts.map((alert) => alert.productId))
@@ -107,11 +108,22 @@ export function HomeDashboard({ store }: Props) {
             if (trackedProductIds.has(product.id) || product.quantity <= 0) continue
             const days = daysUntilExpiry(product.attributes?.expiryDate)
             if (days !== null && days <= threshold) alerts.push({
-              id: `legacy-${product.id}`, productId: product.id, name: product.name,
-              expiryDate: product.attributes?.expiryDate ?? '', days, quantity: product.quantity,
+              id: `legacy-${product.id}`, productId: product.id, stockKey: product.id,
+              name: product.name, expiryDate: product.attributes?.expiryDate ?? '', days, quantity: product.quantity,
             })
           }
-          return alerts.sort((a, b) => a.days - b.days)
+          alerts.sort((a, b) => a.days - b.days)
+          const variantById = new Map(productVariants.map((variant) => [variant.id, variant]))
+          const stockCaps = new Map<string, number>()
+          return alerts.flatMap((alert) => {
+            const physicalStock = alert.variantId
+              ? variantById.get(alert.variantId)?.quantity ?? 0
+              : products.find((product) => product.id === alert.productId)?.quantity ?? 0
+            const remainingCap = stockCaps.get(alert.stockKey) ?? Math.max(0, physicalStock)
+            const visibleQuantity = Math.min(alert.quantity, remainingCap)
+            stockCaps.set(alert.stockKey, remainingCap - visibleQuantity)
+            return visibleQuantity > 0 ? [{ ...alert, quantity: visibleQuantity }] : []
+          })
         })(),
       })
       setError('')
