@@ -337,45 +337,6 @@ export function HomeDashboard({ store }: Props) {
         </section>
       )}
 
-      {!loading && !error && (data.lowStock > 0 || data.customerDebt > 0 || data.supplierDebt > 0 || data.expiryAlerts.length > 0) && (
-        <section className="mt-6" aria-labelledby="follow-up-title">
-          <h2 id="follow-up-title" className="mb-3 text-base font-black text-[#0f2238]">أمور تستحق المتابعة</h2>
-          <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
-            {data.expiryAlerts.length > 0 && (
-              <NavLink to="/inventory" className="flex min-h-16 items-center gap-3 rounded-2xl border border-red-200 bg-red-50/70 p-3 transition hover:bg-red-50">
-                <AlertTriangle className="shrink-0 text-red-700" size={20} />
-                <span className="min-w-0">
-                  <strong className="block text-sm text-red-950">{data.expiryAlerts.length} تنبيه انتهاء صلاحية</strong>
-                  <span className="text-xs text-red-800">{data.expiryAlerts[0].days < 0 ? `منتهي: ${data.expiryAlerts[0].name}` : `الأقرب انتهاءً: ${data.expiryAlerts[0].name}`}</span>
-                </span>
-                <ArrowLeft className="mr-auto shrink-0 text-red-700" size={16} />
-              </NavLink>
-            )}
-            {data.lowStock > 0 && (
-              <NavLink to="/inventory" className="flex min-h-16 items-center gap-3 rounded-2xl border border-amber-200 bg-amber-50/70 p-3 transition hover:bg-amber-50">
-                <AlertTriangle className="shrink-0 text-amber-700" size={20} />
-                <span className="min-w-0"><strong className="block text-sm text-amber-950">{data.lowStock} أصناف تحتاج مراجعة</strong><span className="text-xs text-amber-800">افتح المخزون لمتابعة الكميات</span></span>
-                <ArrowLeft className="mr-auto shrink-0 text-amber-700" size={16} />
-              </NavLink>
-            )}
-            {data.customerDebt > 0 && (
-              <NavLink to="/debts" className="flex min-h-16 items-center gap-3 rounded-2xl border border-slate-200 bg-white p-3 transition hover:border-[#0f2a47]">
-                <HandCoins className="shrink-0 text-[#0f2a47]" size={20} />
-                <span className="min-w-0"><strong className="block text-sm text-slate-900">ديون عملاء تحتاج متابعة</strong><span className="text-xs text-slate-500">{formatMoney(data.customerDebt)} مستحقات العملاء</span></span>
-                <ArrowLeft className="mr-auto shrink-0 text-slate-400" size={16} />
-              </NavLink>
-            )}
-            {data.supplierDebt > 0 && (
-              <NavLink to="/debts" className="flex min-h-16 items-center gap-3 rounded-2xl border border-slate-200 bg-white p-3 transition hover:border-[#0f2a47]">
-                <CircleDollarSign className="shrink-0 text-[#0f2a47]" size={20} />
-                <span className="min-w-0"><strong className="block text-sm text-slate-900">مستحقات الموردين</strong><span className="text-xs text-slate-500">{formatMoney(data.supplierDebt)} متبقية للموردين</span></span>
-                <ArrowLeft className="mr-auto shrink-0 text-slate-400" size={16} />
-              </NavLink>
-            )}
-          </div>
-        </section>
-      )}
-
       <section className="mt-6" aria-labelledby="work-shortcuts-title">
         <div className="mb-3">
           <h2 id="work-shortcuts-title" className="text-lg font-black text-[#0f2238]">ماذا تريد أن تنجز؟</h2>
