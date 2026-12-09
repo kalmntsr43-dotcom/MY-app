@@ -61,7 +61,9 @@ export function HomeDashboard({ store }: Props) {
       db.saleReturns.where('storeId').equals(store.id).toArray(),
       db.purchaseReturns.where('storeId').equals(store.id).toArray(),
       db.productVariants.where('storeId').equals(store.id).toArray(),
-    ]).then(([report, products, purchases, sales, saleReturns, purchaseReturns, productVariants]) => {
+      db.damages.where('storeId').equals(store.id).toArray(),
+      db.stockCounts.where('storeId').equals(store.id).toArray(),
+    ]).then(([report, products, purchases, sales, saleReturns, purchaseReturns, productVariants, damages, stockCounts]) => {
       if (!active) return
       setData({
         sales: report.sales,
@@ -76,6 +78,7 @@ export function HomeDashboard({ store }: Props) {
           const sold = new Map<string, number>()
           const restored = new Map<string, number>()
           const returnedToSupplier = new Map<string, number>()
+          const adjustmentUsed = new Map<string, number>()
           for (const sale of sales) {
             if (sale.status !== 'confirmed') continue
             for (const line of sale.lines) for (const allocation of line.lotAllocations ?? []) {
@@ -90,6 +93,12 @@ export function HomeDashboard({ store }: Props) {
           for (const returned of purchaseReturns) for (const line of returned.lines) {
             if (line.purchaseLineId) returnedToSupplier.set(line.purchaseLineId, (returnedToSupplier.get(line.purchaseLineId) ?? 0) + line.quantity)
           }
+          for (const damage of damages) for (const allocation of damage.lotAllocations ?? []) {
+            adjustmentUsed.set(allocation.purchaseLineId, (adjustmentUsed.get(allocation.purchaseLineId) ?? 0) + allocation.quantity)
+          }
+          for (const count of stockCounts) if (count.difference < 0) for (const allocation of count.lotAllocations ?? []) {
+            adjustmentUsed.set(allocation.purchaseLineId, (adjustmentUsed.get(allocation.purchaseLineId) ?? 0) + allocation.quantity)
+          }
           const productById = new Map(products.map((product) => [product.id, product]))
           const threshold = Math.min(365, Math.max(1, Number.isInteger(store.expiryAlertDays) ? store.expiryAlertDays! : 30))
           const alerts = purchases.flatMap((purchase) => purchase.status === 'confirmed'
@@ -97,7 +106,7 @@ export function HomeDashboard({ store }: Props) {
               if (!line.lineId || !line.expiryDate) return []
               const product = productById.get(line.productId)
               if (!product) return []
-              const quantity = line.quantity - (sold.get(line.lineId) ?? 0) + (restored.get(line.lineId) ?? 0) - (returnedToSupplier.get(line.lineId) ?? 0)
+              const quantity = line.quantity - (sold.get(line.lineId) ?? 0) + (restored.get(line.lineId) ?? 0) - (returnedToSupplier.get(line.lineId) ?? 0) - (adjustmentUsed.get(line.lineId) ?? 0)
               const days = daysUntilExpiry(line.expiryDate)
               if (!Number.isSafeInteger(quantity) || quantity <= 0 || days === null || days > threshold) return []
               return [{ id: line.lineId, productId: product.id, stockKey: line.variantId ?? product.id, variantId: line.variantId, name: product.name, expiryDate: line.expiryDate, days, quantity, variantLabel: line.variantLabelSnapshot }]
