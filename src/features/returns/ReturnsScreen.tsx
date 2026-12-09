@@ -177,7 +177,7 @@ export function ReturnsScreen({ store }: Props) {
             <option value="">اختر سطر الشراء المرتجع</option>
             {(selectedPurchase?.lines ?? []).map((line, index) => {
               const product = products.find((item) => item.id === line.productId)
-              return <option key={line.lineId ?? `purchase-line-${index}`} value={String(index)}>{product?.name ?? 'صنف محذوف'} · {line.enteredQuantity} {line.enteredUnit} · {formatMoney(line.unitCost)}</option>
+              return <option key={line.lineId ?? `purchase-line-${index}`} value={String(index)}>{product?.name ?? 'صنف محذوف'}{line.variantLabelSnapshot ? ` · ${line.variantLabelSnapshot}` : ''} · {line.enteredQuantity} {line.enteredUnit} · {formatMoney(line.unitCost)}</option>
             })}
           </select>
           </label>
