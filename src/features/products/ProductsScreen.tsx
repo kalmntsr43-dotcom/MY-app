@@ -603,11 +603,11 @@ export function ProductsScreen({ store }: Props) {
         ) : (
           <div className="grid gap-3">
             {filtered.map((product) => (
-              <article key={product.id} className="group rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_5px_18px_rgba(16,36,58,0.035)] transition duration-200 hover:-translate-y-0.5 hover:border-teal-200 hover:shadow-[0_12px_26px_rgba(16,36,58,0.07)] dark:border-slate-700 dark:bg-[#0b2035] dark:hover:border-teal-800">
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div>
+              <article key={product.id} className="product-record group rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_5px_18px_rgba(16,36,58,0.035)] transition duration-200 hover:-translate-y-0.5 hover:border-teal-200 hover:shadow-[0_12px_26px_rgba(16,36,58,0.07)] dark:border-slate-700 dark:bg-[#0b2035] dark:hover:border-teal-800">
+                <div className="product-record-layout flex flex-wrap items-start justify-between gap-3">
+                  <div className="product-record-main min-w-0 flex-1">
                     <h2 className="text-base font-extrabold text-[#16324F] dark:text-slate-100">{product.name}</h2>
-                    <p className="mt-1 text-xs font-medium text-slate-500 dark:text-slate-400">{product.category || 'بدون تصنيف'}</p>
+                    <p className="product-record-category mt-1 text-xs font-medium text-slate-500 dark:text-slate-400">{product.category || 'بدون تصنيف'}</p>
                     {product.attributes?.expiryDate && (() => {
                       const expiryStatus = getExpiryStatus(product.attributes.expiryDate)
                       return expiryStatus && expiryStatus.days <= (store.expiryAlertDays ?? 30) ? (
@@ -619,11 +619,11 @@ export function ProductsScreen({ store }: Props) {
                     })()}
                     <div className="mt-3 flex flex-wrap gap-2">
                       <span className="rounded-lg bg-slate-100 px-3 py-2 text-xs font-bold text-slate-700 dark:bg-white/[0.06] dark:text-slate-200">المخزون: {product.quantity}</span>
-                      <span className="rounded-lg bg-teal-50 px-3 py-2 text-xs font-bold text-teal-800 dark:bg-teal-300/10 dark:text-teal-200">التجزئة: {formatMoney(product.retailPrice)}</span>
-                      <span className="rounded-lg bg-slate-50 px-3 py-2 text-xs font-bold text-slate-600 dark:bg-white/[0.04] dark:text-slate-300">الجملة: {formatMoney(product.wholesalePrice)}</span>
+                      <span className="product-record-retail rounded-lg bg-teal-50 px-3 py-2 text-xs font-bold text-teal-800 dark:bg-teal-300/10 dark:text-teal-200">التجزئة: {formatMoney(product.retailPrice)}</span>
+                      <span className="product-record-wholesale rounded-lg bg-slate-50 px-3 py-2 text-xs font-bold text-slate-600 dark:bg-white/[0.04] dark:text-slate-300">الجملة: {formatMoney(product.wholesalePrice)}</span>
                     </div>
                     {product.attributes && Object.values(product.attributes).some(Boolean) && (
-                      <p className="mt-2 flex flex-wrap gap-2 text-xs text-slate-500">
+                      <p className="product-record-details mt-2 flex flex-wrap gap-2 text-xs text-slate-500 dark:text-slate-400">
                         {Object.entries(product.attributes).filter(([, value]) => Boolean(value)).map(([key, value]) => (
                           <span key={key} className="rounded-lg bg-slate-50 px-2 py-1 dark:bg-white/[0.05]">{value}</span>
                         ))}
@@ -637,7 +637,7 @@ export function ProductsScreen({ store }: Props) {
                     )}
                     {product.quantity <= product.reorderLevel && <p className="mt-1 text-sm font-bold text-amber-700">تنبيه نقص المخزون</p>}
                   </div>
-                  <div className="flex gap-2">
+                  <div className="product-record-actions flex gap-2">
                     <button type="button" className="min-h-11 rounded-xl border px-3" onClick={() => openEdit(product)}>تعديل</button>
                     <button type="button" className="min-h-11 rounded-xl border border-teal-200 px-3 font-bold text-teal-800" onClick={() => void openVariants(product)}>المقاسات والخيارات</button>
                     {!product.archived && <button type="button" disabled={busy !== null} className="min-h-11 rounded-xl border border-red-300 px-3 text-red-700 disabled:opacity-50" onClick={() => void archive(product)}>أرشفة</button>}
