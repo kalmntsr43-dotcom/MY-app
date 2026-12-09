@@ -131,6 +131,8 @@ export interface PurchaseLineInput {
   unit?: SaleQuantityUnit
   unitCost: number
   lineTotal?: number
+  /** Expiration date for this specific received purchase lot (YYYY-MM-DD). */
+  expiryDate?: string
 }
 
 export interface PurchaseLine {
