@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { Navigate, NavLink, Route, Routes, useLocation } from 'react-router-dom'
 import {
-  BarChart3, Boxes, ChevronLeft, HandCoins, Home,
+  BarChart3, Boxes, ChefHat, ChevronLeft, HandCoins, Home,
   LogOut, Menu, Monitor, Moon, Package, RotateCcw, Settings, ShoppingCart, Smartphone, Store, Sun, Truck, Wallet, X, ShieldCheck, Users,
 } from 'lucide-react'
 import { db } from './data/db'
@@ -25,6 +25,7 @@ const ReportsScreen = lazy(() => import('./features/reports/ReportsScreen').then
 const SettingsScreen = lazy(() => import('./features/settings/SettingsScreen').then((module) => ({ default: module.SettingsScreen })))
 const AdminScreen = lazy(() => import('./features/admin/AdminScreen').then((module) => ({ default: module.AdminScreen })))
 const EmployeesScreen = lazy(() => import('./features/employees/EmployeesScreen').then((module) => ({ default: module.EmployeesScreen })))
+const RestaurantScreen = lazy(() => import('./features/restaurant/RestaurantScreen').then((module) => ({ default: module.RestaurantScreen })))
 
 const ACTIVE_STORE_KEY = 'daftar-al-mahall-active-store-v1'
 const LAYOUT_MODE_KEY = 'daftar-al-mahall-layout-mode-v1'
@@ -44,6 +45,7 @@ const navigationGroups = [
     items: [
       { to: '/', label: 'الرئيسية', mobile: 'الرئيسية', icon: Home },
       { to: '/pos', label: 'البيع السريع', mobile: 'البيع', icon: ShoppingCart, primary: true },
+      { to: '/restaurant', label: 'المطعم والطلبات', mobile: 'المطعم', icon: ChefHat },
     ],
   },
   {
@@ -66,7 +68,7 @@ const navigationGroups = [
     ],
   },
 ]
-const mobilePrimary = ['/', '/pos', '/products', '/inventory']
+const mobilePrimary = ['/', '/pos', '/restaurant', '/products']
 
 function LoadingWorkspace() {
   return (
@@ -438,6 +440,7 @@ export default function ShopWorkspace() {
             <Routes>
               <Route path="/" element={<HomeDashboard store={store} />} />
               <Route path="/pos" element={<QuickSaleScreen store={store} />} />
+              <Route path="/restaurant" element={<RestaurantScreen store={store} />} />
               <Route path="/products" element={<ProductsScreen store={store} />} />
               <Route path="/purchases" element={<PurchasesScreen store={store} />} />
               <Route path="/inventory" element={<InventoryScreen store={store} />} />
