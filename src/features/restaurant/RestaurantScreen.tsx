@@ -158,7 +158,6 @@ export function RestaurantScreen({ store }: Props) {
         tableLabel: tableLabel.trim() || undefined,
         note: orderNote.trim() || undefined,
         lines: cart,
-        totalYer: 0,
       })
       persist(next)
       setCart([])
