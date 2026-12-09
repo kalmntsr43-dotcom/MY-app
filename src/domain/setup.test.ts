@@ -98,6 +98,64 @@ describe('معالج أول تشغيل', () => {
     expect(await db.cashAccounts.where('storeId').equals(first.id).count()).toBe(1)
   })
 
+  it('يرفض إعادة استخدام مفتاح الإعداد لمعرّف محل مختلف', async () => {
+    const original = await completeFirstRun({
+      storeName: 'المحل الأصلي',
+      activity: 'grocery',
+      openingCash: 0,
+      inventory: [],
+      customerDebts: [],
+      supplierDebts: [],
+      storeId: 'identity-store-original',
+      ownerUserId: 'identity-owner',
+      idempotencyKey: 'identity-reuse-store-id',
+    })
+
+    await expect(completeFirstRun({
+      storeName: 'محل مختلف',
+      activity: 'mixed',
+      openingCash: 0,
+      inventory: [],
+      customerDebts: [],
+      supplierDebts: [],
+      storeId: 'identity-store-different',
+      ownerUserId: 'identity-owner',
+      idempotencyKey: 'identity-reuse-store-id',
+    })).rejects.toThrow('مفتاح منع التكرار مستخدم لمحل أو حساب مختلف')
+
+    expect(await db.stores.get(original.id)).toMatchObject({ name: 'المحل الأصلي', ownerUserId: 'identity-owner' })
+    expect(await db.stores.count()).toBe(1)
+  })
+
+  it('يرفض إعادة استخدام مفتاح الإعداد للمحل نفسه من حساب مالك مختلف', async () => {
+    const original = await completeFirstRun({
+      storeName: 'محل المالك الأول',
+      activity: 'grocery',
+      openingCash: 0,
+      inventory: [],
+      customerDebts: [],
+      supplierDebts: [],
+      storeId: 'identity-shared-store',
+      ownerUserId: 'identity-owner-first',
+      idempotencyKey: 'identity-reuse-owner-id',
+    })
+
+    await expect(completeFirstRun({
+      storeName: 'محاولة حساب آخر',
+      activity: 'mixed',
+      openingCash: 0,
+      inventory: [],
+      customerDebts: [],
+      supplierDebts: [],
+      storeId: 'identity-shared-store',
+      ownerUserId: 'identity-owner-second',
+      idempotencyKey: 'identity-reuse-owner-id',
+    })).rejects.toThrow('مفتاح منع التكرار مستخدم لمحل أو حساب مختلف')
+
+    expect(await db.stores.get(original.id)).toMatchObject({ name: 'محل المالك الأول', ownerUserId: 'identity-owner-first' })
+    expect(await db.stores.count()).toBe(1)
+  })
+
   it('يرفض استخدام storeId موجود مع مفتاح إعداد مختلف دون الكتابة فوق المحل', async () => {
     const original = await completeFirstRun({
       storeName: 'المحل الأصلي',
