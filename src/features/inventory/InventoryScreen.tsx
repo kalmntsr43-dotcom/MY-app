@@ -118,7 +118,7 @@ export function InventoryScreen({ store }: Props) {
           const source = lot.line.expiryDate
             ? `صلاحية ${lot.line.expiryDate}`
             : `فاتورة شراء ${lot.purchase.dateKey}`
-          return [`${source} — ${allocation.quantity.toLocaleString('en-US')} وحدة`]
+          return [`${source} — كمية ${allocation.quantity.toLocaleString('en-US')}`]
         })
         if (labels.length) nextAdjustmentLotLabels[event.id] = labels
       }
