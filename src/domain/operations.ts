@@ -30,28 +30,6 @@ import type {
   StockCount,
 } from './types'
 
-function getUnreturnedPurchaseLotIds(sales: Sale[], returns: SaleReturn[]): Set<string> {
-  const sold = new Map<string, number>()
-  const restored = new Map<string, number>()
-  for (const sale of sales) {
-    if (sale.status !== 'confirmed') continue
-    for (const line of sale.lines) {
-      for (const allocation of line.lotAllocations ?? []) {
-        sold.set(allocation.purchaseLineId, (sold.get(allocation.purchaseLineId) ?? 0) + allocation.quantity)
-      }
-    }
-  }
-  for (const saleReturn of returns) {
-    for (const line of saleReturn.lines) {
-      for (const allocation of line.lotAllocations ?? []) {
-        restored.set(allocation.purchaseLineId, (restored.get(allocation.purchaseLineId) ?? 0) + allocation.quantity)
-      }
-    }
-  }
-  return new Set([...sold.entries()]
-    .filter(([purchaseLineId, quantity]) => quantity > (restored.get(purchaseLineId) ?? 0))
-    .map(([purchaseLineId]) => purchaseLineId))
-}
 
 export interface SaleInput {
   storeId: EntityId
@@ -1146,6 +1124,16 @@ export async function createSaleReturn(input: SaleReturnInput): Promise<SaleRetu
       const sourceLine = candidates[0]
       if (request.saleLineId && sourceLine.lineId !== request.saleLineId) throw new Error('مرجع سطر فاتورة البيع غير مطابق')
       const quantity = request.quantity
+      if (sourceLine.lineId) {
+        const availableLots = await allocateAdjustmentLots(
+          input.storeId, sourceLine.productId, sourceLine.variantId, Number.MAX_SAFE_INTEGER,
+        )
+        const availableForSourceLot = availableLots.find((allocation) =>
+          allocation.purchaseLineId === sourceLine.lineId)?.quantity ?? 0
+        if (quantity > availableForSourceLot) {
+          throw new Error('كمية مرتجع الشراء تتجاوز الرصيد المتاح من دفعة الشراء بعد المبيعات والمرتجعات والتسويات')
+        }
+      }
       const sourceLineKey = sourceLine.lineId ?? lineKey
       const previous = returnedByLine.get(sourceLineKey) ?? { quantity: 0, amount: 0, cost: 0 }
       const cumulativeQuantity = previous.quantity + quantity
@@ -1407,14 +1395,6 @@ export async function createPurchaseReturn(input: PurchaseReturnInput): Promise<
       const sourceLine = candidates[0]
       if (request.purchaseLineId && sourceLine.lineId !== request.purchaseLineId) throw new Error('مرجع سطر فاتورة الشراء غير مطابق')
       if (sourceLine.lineId) {
-        const [salesUsingLots, returnsRestoringLots] = await Promise.all([
-          db.sales.where('storeId').equals(input.storeId).toArray(),
-          db.saleReturns.where('storeId').equals(input.storeId).toArray(),
-        ])
-        const unreturnedLots = getUnreturnedPurchaseLotIds(salesUsingLots, returnsRestoringLots)
-        if (unreturnedLots.has(sourceLine.lineId)) {
-          throw new Error('لا يمكن إرجاع دفعة استُهلك جزء منها في البيع؛ أعد الكمية المباعة أولاً عبر مرتجع البيع')
-        }
         const [damageEvents, countEvents] = await Promise.all([
           db.damages.where('storeId').equals(input.storeId).toArray(),
           db.stockCounts.where('storeId').equals(input.storeId).toArray(),
@@ -2054,7 +2034,7 @@ function debtHasSettlement(_saleDebtMarker: unknown, debts: Debt[]): boolean {
 
 export async function cancelPurchase(storeId: EntityId, purchaseId: EntityId, idempotencyKey: string, reason?: string, dateKey?: string): Promise<Purchase> {
   await assertDayOpen(storeId, dateKey)
-  return db.transaction('rw', [db.operations, db.purchases, db.purchaseReturns, db.sales, db.damages, db.stockCounts, db.debts, db.products, db.productVariants, db.suppliers, db.cashAccounts, db.cashMovements, db.audits, db.stockMovements, db.syncOutbox], async () => {
+  return db.transaction('rw', [db.operations, db.purchases, db.purchaseReturns, db.sales, db.saleReturns, db.damages, db.stockCounts, db.debts, db.products, db.productVariants, db.suppliers, db.cashAccounts, db.cashMovements, db.audits, db.stockMovements, db.syncOutbox], async () => {
     const existing = await db.operations.where('[storeId+idempotencyKey]').equals([storeId, idempotencyKey]).first()
     if (existing) {
       const purchase = await db.purchases.get(existing.referenceId)
@@ -2070,13 +2050,14 @@ export async function cancelPurchase(storeId: EntityId, purchaseId: EntityId, id
     if (purchase.status === 'cancelled') throw new Error('فاتورة الشراء ملغاة مسبقاً؛ استخدم مفتاح العملية الأصلي لاستعادة نتيجة الإلغاء')
     const returns = await db.purchaseReturns.where('storeId').equals(storeId).filter((item) => item.purchaseId === purchase.id).count()
     if (returns > 0) throw new Error('لا يمكن إلغاء فاتورة لها مرتجعات')
-    const [salesUsingPurchaseLots, saleReturnsRestoringLots] = await Promise.all([
-      db.sales.where('storeId').equals(storeId).toArray(),
-      db.saleReturns.where('storeId').equals(storeId).toArray(),
-    ])
-    const unreturnedPurchaseLots = getUnreturnedPurchaseLotIds(salesUsingPurchaseLots, saleReturnsRestoringLots)
-    if (purchase.lines.some((line) => line.lineId && unreturnedPurchaseLots.has(line.lineId))) {
-      throw new Error('لا يمكن إلغاء فاتورة شراء استُهلكت إحدى دفعاتها في البيع؛ استخدم مرتجع شراء موثقاً للكمية المتبقية')
+    for (const line of purchase.lines) {
+      if (!line.lineId) continue
+      const availableLots = await allocateAdjustmentLots(storeId, line.productId, line.variantId, Number.MAX_SAFE_INTEGER)
+      const availableForSourceLot = availableLots.find((allocation) =>
+        allocation.purchaseLineId === line.lineId)?.quantity ?? 0
+      if (availableForSourceLot < line.quantity) {
+        throw new Error('لا يمكن إلغاء فاتورة شراء؛ توجد كمية من دفعتها مستهلكة أو مسوّاة ولا يمكن استرجاعها')
+      }
     }
 
     // Block cancellation only when a later adjustment consumed this invoice's
