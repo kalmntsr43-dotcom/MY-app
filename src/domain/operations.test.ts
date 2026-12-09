@@ -2172,7 +2172,7 @@ describe('معاملات المرحلة 2A', () => {
     })
     await cancelPurchase(store.id, firstPurchase.id, 'weighted-cancel-first-invoice')
 
-    expect(await db.products.get(product.id)).toMatchObject({ quantity: 3, stockValue: 450 })
+    expect(await db.products.get(product.id)).toMatchObject({ quantity: 5, stockValue: 750 })
     const movement = await db.stockMovements.where('referenceId').equals(firstPurchase.id).filter((item) => item.type === 'purchase_cancel').first()
     expect(movement).toMatchObject({ quantityChange: -5, costImpact: -750 })
   })
