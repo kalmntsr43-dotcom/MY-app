@@ -73,7 +73,7 @@ export function InventoryScreen({ store }: Props) {
     setVariantId('')
     if (!productId) { setVariants([]); return () => { active = false } }
     db.productVariants.where('[storeId+productId]').equals([store.id, productId])
-      .filter((variant) => !variant.archived).toArray()
+      .toArray()
       .then((items) => { if (active) setVariants(items) })
       .catch(() => { if (active) setVariants([]) })
     return () => { active = false }
@@ -202,7 +202,7 @@ export function InventoryScreen({ store }: Props) {
           <option value="">اختر الصنف</option>
           {visibleProducts.map((product) => <option key={product.id} value={product.id}>{product.name}{product.quantity > 0 ? ` · ${product.quantity}` : ''}</option>)}
         </select>
-        {variants.length > 0 && (
+        {variants.some((variant) => !variant.archived) && (
           <label className="mt-3 block text-sm font-bold text-slate-700 dark:text-slate-200">المقاس / اللون / الموديل
             <select className="mt-2 min-h-12 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 dark:border-slate-600 dark:bg-[#0B1D30] dark:text-slate-100" value={variantId} onChange={(event) => {
               const id = event.target.value
@@ -211,7 +211,7 @@ export function InventoryScreen({ store }: Props) {
               if (variant) setActualQuantity(String(variant.quantity))
             }}>
               <option value="">اختر الخيار</option>
-              {variants.map((variant) => <option key={variant.id} value={variant.id}>{[variant.size, variant.color, variant.model].filter(Boolean).join(' / ')} · المتاح {variant.quantity}</option>)}
+              {variants.filter((variant) => !variant.archived).map((variant) => <option key={variant.id} value={variant.id}>{[variant.size, variant.color, variant.model, ...Object.entries(variant.attributes ?? {}).map(([key, value]) => `${key}: ${String(value)}`)].filter(Boolean).join(' / ')} · المتاح {variant.quantity}</option>)}
             </select>
           </label>
         )}
