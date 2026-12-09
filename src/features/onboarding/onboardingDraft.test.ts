@@ -21,9 +21,11 @@ function memoryStorage(): Storage {
 describe('مسودة إعداد المحل', () => {
   it('يحفظ ويستعيد بيانات الإعداد محلياً', () => {
     const storage = memoryStorage()
-    saveFirstRunDraft({ storeName: 'بقالة النور', activity: 'grocery', openingCash: '١٥٠٠' }, storage)
+    saveFirstRunDraft({ storeId: 'local-store-1', idempotencyKey: 'setup-key-1', storeName: 'بقالة النور', activity: 'grocery', openingCash: '١٥٠٠' }, storage)
     expect(readFirstRunDraft(storage)).toMatchObject({
-      version: 1,
+      version: 2,
+      storeId: 'local-store-1',
+      idempotencyKey: 'setup-key-1',
       storeName: 'بقالة النور',
       activity: 'grocery',
       openingCash: '١٥٠٠',
@@ -33,14 +35,14 @@ describe('مسودة إعداد المحل', () => {
   it('يرفض المسودة غير الصالحة ولا يفسد المعالج', () => {
     const storage = memoryStorage()
     storage.setItem(FIRST_RUN_DRAFT_KEY, JSON.stringify({
-      version: 1, storeName: 'محل', activity: 'unknown', openingCash: 'abc', savedAt: 'now',
+      version: 2, storeId: 's1', idempotencyKey: 'k1', storeName: 'محل', activity: 'unknown', openingCash: 'abc', savedAt: 'now',
     }))
     expect(readFirstRunDraft(storage)).toBeNull()
   })
 
   it('يمسح المسودة بعد اكتمال الإعداد', () => {
     const storage = memoryStorage()
-    saveFirstRunDraft({ storeName: 'محل', activity: 'mixed', openingCash: '0' }, storage)
+    saveFirstRunDraft({ storeId: 'local-store-2', idempotencyKey: 'setup-key-2', storeName: 'محل', activity: 'mixed', openingCash: '0' }, storage)
     clearFirstRunDraft(storage)
     expect(readFirstRunDraft(storage)).toBeNull()
   })
