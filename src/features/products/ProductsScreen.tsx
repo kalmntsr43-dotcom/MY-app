@@ -18,6 +18,44 @@ interface Props {
   store: Store
 }
 
+const CATEGORY_ATTRIBUTE_FIELDS: Record<string, Array<{ key: string; label: string; placeholder: string }>> = {
+  'مواد غذائية وبقالة': [
+    { key: 'expiryDate', label: 'تاريخ الصلاحية', placeholder: 'مثال: 2027-06-30' },
+    { key: 'brand', label: 'العلامة التجارية', placeholder: 'اسم الشركة أو العلامة' },
+    { key: 'countryOfOrigin', label: 'بلد المنشأ', placeholder: 'بلد التصنيع' },
+  ],
+  'ملابس': [
+    { key: 'material', label: 'الخامة', placeholder: 'قطن، صوف، جينز...' },
+    { key: 'brand', label: 'الماركة', placeholder: 'اسم الماركة' },
+    { key: 'season', label: 'الموسم', placeholder: 'صيفي، شتوي...' },
+  ],
+  'أحذية': [
+    { key: 'material', label: 'الخامة', placeholder: 'جلد، قماش، صناعي...' },
+    { key: 'brand', label: 'الماركة', placeholder: 'اسم الماركة' },
+    { key: 'shoeType', label: 'نوع الحذاء', placeholder: 'رياضي، رسمي، يومي...' },
+  ],
+  'عطور وتجميل': [
+    { key: 'concentration', label: 'التركيز', placeholder: 'EDP، EDT، مركز...' },
+    { key: 'scentFamily', label: 'عائلة الرائحة', placeholder: 'شرقي، زهري، خشبي...' },
+    { key: 'brand', label: 'الماركة', placeholder: 'اسم الماركة' },
+  ],
+  'جوالات وإلكترونيات': [
+    { key: 'brand', label: 'الشركة', placeholder: 'الشركة المصنعة' },
+    { key: 'storage', label: 'السعة / الذاكرة', placeholder: '128GB، 256GB، 8GB RAM...' },
+    { key: 'condition', label: 'الحالة', placeholder: 'جديد، مستعمل...' },
+    { key: 'warrantyProvider', label: 'جهة الضمان', placeholder: 'ضمان الوكيل أو المحل' },
+  ],
+  'أدوات منزلية': [
+    { key: 'material', label: 'الخامة', placeholder: 'ستانلس، زجاج، بلاستيك...' },
+    { key: 'brand', label: 'الماركة', placeholder: 'اسم الماركة' },
+    { key: 'capacity', label: 'السعة', placeholder: 'مثال: 2 لتر' },
+  ],
+  'جملة وتوزيع': [
+    { key: 'packaging', label: 'نوع التعبئة', placeholder: 'كرتون، دستة، ربطة...' },
+    { key: 'unitsPerPack', label: 'عدد الوحدات في العبوة', placeholder: 'مثال: 12' },
+    { key: 'minimumWholesale', label: 'أقل كمية لسعر الجملة', placeholder: 'مثال: 6' },
+  ],
+};
 const defaultDraft = {
   name: '',
   barcode: '',
@@ -50,6 +88,7 @@ export function ProductsScreen({ store }: Props) {
   const [variantDraft, setVariantDraft] = useState({ size: '', color: '', model: '', sku: '', barcode: '', retailPrice: '', wholesalePrice: '' })
   const [variantBusy, setVariantBusy] = useState(false)
   const [draft, setDraft] = useState(defaultDraft)
+  const [attributeDraft, setAttributeDraft] = useState<Record<string, string>>({})
   const [customCategory, setCustomCategory] = useState('')
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
@@ -97,6 +136,7 @@ export function ProductsScreen({ store }: Props) {
     setFormOpen(true)
     setDraft(defaultDraft)
     setCustomCategory('')
+    setAttributeDraft({})
     setError('')
     setNotice('')
   }
@@ -124,6 +164,7 @@ export function ProductsScreen({ store }: Props) {
       serialNumber: product.serialNumber ?? '',
       warranty: product.warranty ?? '',
     })
+    setAttributeDraft(product.attributes ?? {})
     setError('')
     setNotice('')
   }
@@ -199,6 +240,7 @@ export function ProductsScreen({ store }: Props) {
         color: draft.color || undefined,
         serialNumber: draft.serialNumber || undefined,
         warranty: draft.warranty || undefined,
+        attributes: Object.fromEntries(Object.entries(attributeDraft).map(([key, value]) => [key, value.trim()]).filter(([, value]) => Boolean(value))),
       }, editing?.id)
       setEditing(null)
       setFormOpen(false)
@@ -449,6 +491,14 @@ export function ProductsScreen({ store }: Props) {
                 <input className="min-h-12 rounded-xl border px-3 dark:border-slate-700 dark:bg-[#0f2a47]" placeholder="مدة الضمان" value={draft.warranty} onChange={(event) => setDraft({ ...draft, warranty: event.target.value })} />
               </>
             )}
+            {(CATEGORY_ATTRIBUTE_FIELDS[draft.category] ?? []).map((field) => (
+              <label key={field.key} className="block">
+                <span className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-300">{field.label}</span>
+                <input className="min-h-12 w-full rounded-xl border px-3 dark:border-slate-700 dark:bg-[#0f2a47]" placeholder={field.placeholder}
+                  value={attributeDraft[field.key] ?? ''}
+                  onChange={(event) => setAttributeDraft((current) => ({ ...current, [field.key]: event.target.value }))} />
+              </label>
+            ))}
             {draft.category === 'جملة وتوزيع' && (
               <p className="sm:col-span-2 rounded-xl bg-amber-50 p-3 text-xs leading-5 text-amber-900 dark:bg-amber-950 dark:text-amber-100">يمكنك تحديد عدد الوحدات في الكرتون وإدخال سعري التجزئة والجملة أعلاه. المخزون يُسجّل بوحدة المنتج الأساسية.</p>
             )}
@@ -492,6 +542,13 @@ export function ProductsScreen({ store }: Props) {
                       <span className="rounded-lg bg-teal-50 px-3 py-2 text-xs font-bold text-teal-800 dark:bg-teal-300/10 dark:text-teal-200">التجزئة: {formatMoney(product.retailPrice)}</span>
                       <span className="rounded-lg bg-slate-50 px-3 py-2 text-xs font-bold text-slate-600 dark:bg-white/[0.04] dark:text-slate-300">الجملة: {formatMoney(product.wholesalePrice)}</span>
                     </div>
+                    {product.attributes && Object.values(product.attributes).some(Boolean) && (
+                      <p className="mt-2 flex flex-wrap gap-2 text-xs text-slate-500">
+                        {Object.entries(product.attributes).filter(([, value]) => Boolean(value)).map(([key, value]) => (
+                          <span key={key} className="rounded-lg bg-slate-50 px-2 py-1 dark:bg-white/[0.05]">{value}</span>
+                        ))}
+                      </p>
+                    )}
                     {(product.unitBarcode || product.barcode || product.cartonBarcode) && (
                       <p className="mt-1 text-xs text-slate-500">
                         {product.unitBarcode || product.barcode ? `باركود الحبة: ${product.unitBarcode || product.barcode}` : ''}
