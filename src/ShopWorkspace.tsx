@@ -322,6 +322,7 @@ export default function ShopWorkspace() {
               type="button"
               onClick={toggleDark}
               aria-label={dark ? 'تفعيل الوضع النهاري' : 'تفعيل الوضع الليلي'}
+              aria-pressed={dark}
               title={dark ? 'الوضع النهاري' : 'الوضع الليلي'}
               className="flex h-12 w-12 items-center justify-center rounded-xl border border-slate-200 bg-white text-[#0f2a47] transition hover:bg-slate-50 dark:border-slate-600 dark:bg-slate-800 dark:text-orange-200 dark:hover:bg-slate-700"
             >
