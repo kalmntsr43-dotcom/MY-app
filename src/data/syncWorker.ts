@@ -36,6 +36,7 @@ const SUPPORTED_EVENTS: SyncEventType[] = [
   'customer.created',
   'supplier.created',
   'debt.opening_created',
+  'day_close.created',
 ]
 
 export interface SyncWorkerSummary {
@@ -249,6 +250,29 @@ function validateDocumentDebt(
 async function applyEvent(event: SyncOutboxRecord): Promise<void> {
   const client = getSupabaseClient()
   const payload = asRecord(event.payload, 'الحدث')
+  if (event.eventType === 'day_close.created') {
+    const close = asRecord(payload.dayClose, 'إقفال اليوم')
+    if (close.storeId !== event.storeId || close.idempotencyKey !== event.idempotencyKey) {
+      throw new Error('إقفال اليوم لا يطابق المحل أو مفتاح المزامنة.')
+    }
+    const { data, error } = await client.rpc('apply_day_close_sync_event', {
+      p_store_id: event.storeId,
+      p_local_day_close_id: requiredString(close.id, 'معرّف الإقفال'),
+      p_date_key: requiredString(close.dateKey, 'تاريخ الإقفال'),
+      p_expected_cash: requiredNumber(close.expectedCash, 'الصندوق المتوقع'),
+      p_actual_cash: requiredNumber(close.actualCash, 'الصندوق الفعلي'),
+      p_difference: requiredSignedInteger(close.difference, 'فرق الصندوق'),
+      p_note: typeof close.note === 'string' ? close.note : null,
+      p_event_key: event.idempotencyKey,
+    })
+    if (error) throw error
+    const result = asRecord(data, 'نتيجة إقفال اليوم')
+    if (result.ok !== true || result.entityType !== 'dayClose' ||
+        result.remoteId !== close.id) {
+      throw new Error('لم يؤكد الخادم حفظ إقفال اليوم المطابق.')
+    }
+    return
+  }
   let functionName: string
   let args: JsonRecord
   let localId: string
