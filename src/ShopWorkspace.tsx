@@ -143,19 +143,19 @@ export default function ShopWorkspace() {
     setError('')
     try {
       const client = getSupabaseClient()
-      const { data: userResult, error: userError } = await client.auth.getUser()
+      const { data: userResult, error: userError } = await client.auth.getSession()
       if (userError) throw userError
-      if (!userResult.user) throw new Error('انتهت جلسة الدخول. سجّل الدخول مجدداً.')
+      if (!userResult.session?.user) throw new Error('انتهت جلسة الدخول. سجّل الدخول مجدداً.')
       const { data: adminFlag, error: adminCheckError } = await client.rpc('is_current_user_app_admin')
       setIsAdmin(!adminCheckError && adminFlag === true)
       const { data: memberships, error: membershipError } = await client
         .from('store_memberships')
         .select('store_id')
-        .eq('user_id', userResult.user.id)
+        .eq('user_id', userResult.session.user.id)
         .eq('status', 'active')
-      if (membershipError) throw membershipError
-      const allowedStoreIds = new Set((memberships ?? []).map((membership) => membership.store_id))
       const localStoresBeforeRestore = await db.stores.toArray()
+      if (membershipError && (navigator.onLine || !localStoresBeforeRestore.some((item) => item.syncStatus === 'pending_link' && item.ownerUserId === userResult.session.user.id))) throw membershipError
+      const allowedStoreIds = new Set((memberships ?? []).map((membership) => membership.store_id))
       const localStoreIds = new Set(localStoresBeforeRestore.map((item) => item.id))
 
       // A member signing in on a new device has a remote membership but no local
@@ -171,7 +171,10 @@ export default function ShopWorkspace() {
       }
 
       const stores = (await db.stores.toArray()).filter((item) =>
-        item.onboardingCompleted === true && allowedStoreIds.has(item.id),
+        item.onboardingCompleted === true && (
+          allowedStoreIds.has(item.id) ||
+          ((memberships ?? []).length === 0 && item.syncStatus === 'pending_link' && item.ownerUserId === userResult.session.user.id)
+        ),
       )
       const preferredId = localStorage.getItem(ACTIVE_STORE_KEY)
       const active = stores.find((item) => item.id === preferredId) ?? stores[0] ?? null
@@ -340,7 +343,7 @@ export default function ShopWorkspace() {
           </div>
           <div className="hidden items-center gap-2 rounded-full border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-600 sm:flex">
             <span className="h-2 w-2 rounded-full bg-slate-400" />
-            إدارة المحل
+            {store.syncStatus === 'pending_link' ? 'محفوظ على هذا الجهاز · بانتظار الربط السحابي' : 'إدارة المحل'}
           </div>
           <div className="flex shrink-0 items-center gap-1 sm:gap-2">
             <button
