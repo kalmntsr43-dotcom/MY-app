@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useState, type FormEvent } from "react";
 import { AuthScreen } from "./features/auth/AuthScreen";
+import { createBackup } from "./domain/backup";
 import { getSupabaseClient } from "./supabaseClient";
 import {
   getAppAccess,
@@ -140,6 +141,8 @@ export default function App() {
   const [activationBusy, setActivationBusy] = useState(false);
   const [showActivation, setShowActivation] = useState(false);
   const [activationError, setActivationError] = useState("");
+  const [backupBusy, setBackupBusy] = useState(false);
+  const [backupMessage, setBackupMessage] = useState("");
 
   useEffect(() => {
     let active = true;
@@ -211,6 +214,29 @@ export default function App() {
       .then(setAccess)
       .catch((error: unknown) => setErrorMessage(getErrorMessage(error)))
       .finally(() => setLoading(false));
+  }
+
+  async function exportExpiredAccountBackup() {
+    setBackupBusy(true);
+    setBackupMessage("");
+    try {
+      const payload = await createBackup();
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `daftar-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      link.style.display = "none";
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+      setBackupMessage("تم تجهيز نسخة بياناتك للتنزيل. احتفظ بها خارج الهاتف.");
+    } catch (caught) {
+      setBackupMessage(caught instanceof Error ? caught.message : "تعذر إنشاء النسخة الاحتياطية.");
+    } finally {
+      setBackupBusy(false);
+    }
   }
 
   function activateSubscription() {
@@ -294,11 +320,19 @@ export default function App() {
           <h2 className="text-lg font-bold text-gray-900">{title}</h2>
           <p className="text-sm leading-relaxed text-gray-600">{message}</p>
           {access.accessMode === "expired" && (
-            <div className="space-y-2 text-right">
+            <div className="space-y-3 text-right">
+              <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+                <p className="text-sm font-bold text-slate-800">بيانات محلك تظل ملكك</p>
+                <p className="mt-1 text-xs leading-6 text-slate-600">يمكنك تنزيل نسخة احتياطية من بيانات هذا الجهاز حتى بعد انتهاء التجربة، دون فتح عمليات البيع أو تعديل البيانات.</p>
+                <button type="button" disabled={backupBusy} onClick={exportExpiredAccountBackup} className="mt-3 min-h-11 w-full rounded-xl border border-[#0f2a47] px-4 font-bold text-[#0f2a47] disabled:opacity-50">{backupBusy ? "جارٍ تجهيز النسخة..." : "تنزيل نسخة احتياطية من بياناتي"}</button>
+                {backupMessage && <p role="status" className="mt-2 text-xs leading-5 text-slate-700">{backupMessage}</p>}
+              </div>
+              <div className="space-y-2 text-right">
               <label className="block text-sm font-bold text-slate-700" htmlFor="activation-code">كود التفعيل</label>
               <input id="activation-code" value={activationCode} onChange={(event) => { setActivationCode(event.target.value); setActivationError(""); }} dir="ltr" autoComplete="off" className="min-h-12 w-full rounded-xl border border-slate-300 bg-slate-50 px-3 text-left font-mono focus:border-[#e8590c] focus:ring-4 focus:ring-orange-500/10" placeholder="أدخل كود التفعيل" />
               {activationError && <p role="alert" className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">{activationError}</p>}
               <button type="button" disabled={activationBusy || !activationCode.trim()} onClick={activateSubscription} className="min-h-12 w-full rounded-xl bg-[#e8590c] px-4 py-3 text-sm font-bold text-white transition hover:bg-[#cf4e0b] disabled:opacity-50">{activationBusy ? "جارٍ تفعيل الاشتراك..." : "تفعيل الاشتراك"}</button>
+              </div>
             </div>
           )}
           <button type="button" onClick={refreshAccessStatus} className="min-h-12 w-full rounded-xl bg-[#0f2a47] px-4 py-3 text-sm font-bold text-white transition hover:bg-[#173b60]">
