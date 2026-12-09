@@ -1290,7 +1290,7 @@ export async function createSaleReturn(input: SaleReturnInput): Promise<SaleRetu
 
 export async function createPurchaseReturn(input: PurchaseReturnInput): Promise<PurchaseReturn> {
   await assertDayOpen(input.storeId, input.dateKey)
-  return db.transaction('rw', [db.operations, db.purchaseReturns, db.purchases, db.sales, db.products, db.productVariants, db.debts, db.suppliers, db.cashAccounts, db.cashMovements, db.audits, db.stockMovements, db.syncOutbox], async () => {
+  return db.transaction('rw', [db.operations, db.purchaseReturns, db.purchases, db.sales, db.saleReturns, db.damages, db.stockCounts, db.products, db.productVariants, db.debts, db.suppliers, db.cashAccounts, db.cashMovements, db.audits, db.stockMovements, db.syncOutbox], async () => {
     const existing = await db.operations
       .where('[storeId+idempotencyKey]')
       .equals([input.storeId, input.idempotencyKey])
@@ -1371,6 +1371,23 @@ export async function createPurchaseReturn(input: PurchaseReturnInput): Promise<
           sale.status === 'confirmed' && sale.lines.some((saleLine) => (saleLine.lotAllocations ?? []).some((allocation) =>
             allocation.purchaseLineId === sourceLine.lineId)))
         if (usedBySale.length > 0) throw new Error('لا يمكن إرجاع دفعة استُهلك جزء منها في البيع؛ أعد الكمية المباعة أولاً عبر مرتجع البيع')
+        const [damageEvents, countEvents] = await Promise.all([
+          db.damages.where('storeId').equals(input.storeId).toArray(),
+          db.stockCounts.where('storeId').equals(input.storeId).toArray(),
+        ])
+        const adjustmentConsumedLot = damageEvents.some((event) =>
+          event.productId === sourceLine.productId && event.variantId === sourceLine.variantId &&
+          event.dateKey >= purchase.dateKey &&
+          (!event.lotAllocations?.length || event.lotAllocations.some((allocation) =>
+            allocation.purchaseLineId === sourceLine.lineId && allocation.quantity > 0))) ||
+          countEvents.some((event) => event.difference < 0 &&
+            event.productId === sourceLine.productId && event.variantId === sourceLine.variantId &&
+            event.dateKey >= purchase.dateKey &&
+            (!event.lotAllocations?.length || event.lotAllocations.some((allocation) =>
+              allocation.purchaseLineId === sourceLine.lineId && allocation.quantity > 0)))
+        if (adjustmentConsumedLot) {
+          throw new Error('لا يمكن إرجاع دفعة استُهلك جزء منها في التلف أو نقص الجرد؛ اختر كمية من دفعة أخرى متاحة')
+        }
       }
       const quantity = request.quantity
       const sourceLineKey = sourceLine.lineId ?? lineKey
