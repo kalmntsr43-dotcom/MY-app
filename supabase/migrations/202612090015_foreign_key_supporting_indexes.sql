@@ -34,7 +34,6 @@ create index if not exists fkidx_purchase_return_lines_store_return on public.pu
 create index if not exists fkidx_purchase_return_lines_store_product on public.purchase_return_lines(store_id, product_id);
 
 create index if not exists fkidx_suspended_carts_store_customer on public.suspended_carts(store_id, customer_id);
-create index if not exists fkidx_suspended_carts_store_debt on public.suspended_carts(store_id, debt_id);
 
 commit;
 
