@@ -1386,8 +1386,8 @@ export async function createPurchaseReturn(input: PurchaseReturnInput): Promise<
       if (sourceLine.lineId) {
         const usedBySale = await db.sales.where('storeId').equals(input.storeId).filter((sale) =>
           sale.status === 'confirmed' && sale.lines.some((saleLine) => (saleLine.lotAllocations ?? []).some((allocation) =>
-            allocation.purchaseLineId === sourceLine.lineId)))
-        if (usedBySale.length > 0) throw new Error('لا يمكن إرجاع دفعة استُهلك جزء منها في البيع؛ أعد الكمية المباعة أولاً عبر مرتجع البيع')
+            allocation.purchaseLineId === sourceLine.lineId))).count()
+        if (usedBySale > 0) throw new Error('لا يمكن إرجاع دفعة استُهلك جزء منها في البيع؛ أعد الكمية المباعة أولاً عبر مرتجع البيع')
         const [damageEvents, countEvents] = await Promise.all([
           db.damages.where('storeId').equals(input.storeId).toArray(),
           db.stockCounts.where('storeId').equals(input.storeId).toArray(),
@@ -2045,8 +2045,8 @@ export async function cancelPurchase(storeId: EntityId, purchaseId: EntityId, id
     if (returns > 0) throw new Error('لا يمكن إلغاء فاتورة لها مرتجعات')
     const salesUsingPurchaseLots = await db.sales.where('storeId').equals(storeId).filter((sale) =>
       sale.status === 'confirmed' && sale.lines.some((line) => (line.lotAllocations ?? []).some((allocation) =>
-        purchase.lines.some((purchaseLine) => purchaseLine.lineId === allocation.purchaseLineId))))
-    if (salesUsingPurchaseLots.length > 0) throw new Error('لا يمكن إلغاء فاتورة شراء استُهلكت إحدى دفعاتها في البيع؛ استخدم مرتجع شراء موثقاً للكمية المتبقية')
+        purchase.lines.some((purchaseLine) => purchaseLine.lineId === allocation.purchaseLineId)))).count()
+    if (salesUsingPurchaseLots > 0) throw new Error('لا يمكن إلغاء فاتورة شراء استُهلكت إحدى دفعاتها في البيع؛ استخدم مرتجع شراء موثقاً للكمية المتبقية')
 
     // Block cancellation only when a later adjustment consumed this invoice's
     // exact lot. Legacy adjustments without allocations remain conservatively blocked.
