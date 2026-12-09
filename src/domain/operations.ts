@@ -178,6 +178,37 @@ function variantSnapshotLabel(variant: ProductVariant): string | undefined {
   return [variant.size, variant.color, variant.model, ...attributes].filter(Boolean).join(' / ') || undefined
 }
 
+async function allocatePurchaseLots(storeId: EntityId, productId: EntityId, variantId: EntityId | undefined, quantity: number): Promise<Array<{ purchaseId: EntityId; purchaseLineId: EntityId; quantity: number }>> {
+  let remaining = quantity
+  const purchases = await db.purchases.where('storeId').equals(storeId).toArray()
+  const lots = purchases.flatMap((purchase) => purchase.status === 'confirmed'
+    ? purchase.lines.filter((line) => line.productId === productId && line.variantId === variantId && line.lineId &&
+      Number.isSafeInteger(line.remainingQuantity) && (line.remainingQuantity ?? 0) > 0)
+      .map((line) => ({ purchase, line }))
+    : [])
+    .sort((a, b) => (a.line.expiryDate ?? '9999-12-31').localeCompare(b.line.expiryDate ?? '9999-12-31') ||
+      a.purchase.createdAt.localeCompare(b.purchase.createdAt))
+  const allocations: Array<{ purchaseId: EntityId; purchaseLineId: EntityId; quantity: number }> = []
+  const changed = new Set<EntityId>()
+  for (const lot of lots) {
+    if (remaining <= 0) break
+    const available = lot.line.remainingQuantity ?? 0
+    const taken = Math.min(available, remaining)
+    if (taken <= 0) continue
+    lot.line.remainingQuantity = available - taken
+    allocations.push({ purchaseId: lot.purchase.id, purchaseLineId: lot.line.lineId!, quantity: taken })
+    changed.add(lot.purchase.id)
+    remaining -= taken
+  }
+  for (const purchase of purchases) {
+    if (changed.has(purchase.id)) {
+      purchase.updatedAt = new Date().toISOString()
+      await db.purchases.put(purchase)
+    }
+  }
+  return allocations
+}
+
 export async function createSale(input: SaleInput): Promise<Sale> {
   await assertDayOpen(input.storeId, input.dateKey)
   if (input.lines.length === 0) throw new Error('يجب إضافة صنف واحد على الأقل')
@@ -191,7 +222,7 @@ export async function createSale(input: SaleInput): Promise<Sale> {
     throw new Error('سعر البيع يجب أن يكون عدداً صحيحاً غير سالب')
   }
 
-  return db.transaction('rw', [db.operations, db.products, db.productVariants, db.stores, db.sales, db.customers, db.debts, db.cashAccounts, db.cashMovements, db.stockMovements, db.syncOutbox], async () => {
+  return db.transaction('rw', [db.operations, db.products, db.productVariants, db.purchases, db.stores, db.sales, db.customers, db.debts, db.cashAccounts, db.cashMovements, db.stockMovements, db.syncOutbox], async () => {
     const existingOperation = await db.operations.where('[storeId+idempotencyKey]').equals([input.storeId, input.idempotencyKey]).first()
     if (existingOperation) {
       const existing = await db.sales.get(existingOperation.referenceId)
@@ -600,7 +631,7 @@ export async function createPurchase(input: PurchaseInput): Promise<Purchase> {
       product.lastKnownCost = calculateLastKnownCost(line.unitCost, enteredUnit, product.unit, product.unitsPerCarton)
       product.updatedAt = new Date().toISOString()
       await db.products.put(product)
-      persistedLines.push({ lineId: uuid(), productId: line.productId, variantId: variant?.id, variantLabelSnapshot: variant ? variantSnapshotLabel(variant) : undefined, quantity: stockQuantity, enteredQuantity: line.quantity, enteredUnit, conversionFactorSnapshot: enteredUnit === 'carton' ? product.unitsPerCarton : undefined, unitCost: line.unitCost, lineTotal, expiryDate: line.expiryDate })
+      persistedLines.push({ lineId: uuid(), productId: line.productId, variantId: variant?.id, variantLabelSnapshot: variant ? variantSnapshotLabel(variant) : undefined, quantity: stockQuantity, enteredQuantity: line.quantity, enteredUnit, conversionFactorSnapshot: enteredUnit === 'carton' ? product.unitsPerCarton : undefined, unitCost: line.unitCost, lineTotal, expiryDate: line.expiryDate, remainingQuantity: stockQuantity })
     }
 
     const purchase: Purchase = { ...base(input.storeId), dateKey, supplierId: input.supplierId, lines: persistedLines, total, cashPaid: input.cashPaid, creditPaid: input.creditPaid, status: 'confirmed', idempotencyKey: input.idempotencyKey }
