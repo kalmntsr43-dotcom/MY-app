@@ -238,12 +238,20 @@ export interface PurchaseReturn extends BaseRecord {
   idempotencyKey: string
 }
 
+export interface LotAllocation {
+  purchaseId: EntityId
+  purchaseLineId: EntityId
+  quantity: number
+}
+
 export interface DamageRecord extends BaseRecord {
   dateKey: string
   productId: EntityId
   variantId?: EntityId
   quantity: number
   cost: number
+  /** Exact purchase lots consumed by this damage event; absent on legacy records. */
+  lotAllocations?: LotAllocation[]
   note?: string
   idempotencyKey: string
 }
