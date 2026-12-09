@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { Navigate, NavLink, Route, Routes, useLocation } from 'react-router-dom'
 import {
   BarChart3, Boxes, ChevronLeft, HandCoins, Home,
-  LogOut, Menu, Moon, Package, RotateCcw, Settings, ShoppingCart, Store, Sun, Truck, Wallet, X, ShieldCheck,
+  LogOut, Menu, Monitor, Moon, Package, RotateCcw, Settings, ShoppingCart, Smartphone, Store, Sun, Truck, Wallet, X, ShieldCheck,
 } from 'lucide-react'
 import { db } from './data/db'
 import { getSupabaseClient } from './supabaseClient'
@@ -26,6 +26,16 @@ const SettingsScreen = lazy(() => import('./features/settings/SettingsScreen').t
 const AdminScreen = lazy(() => import('./features/admin/AdminScreen').then((module) => ({ default: module.AdminScreen })))
 
 const ACTIVE_STORE_KEY = 'daftar-al-mahall-active-store-v1'
+const LAYOUT_MODE_KEY = 'daftar-al-mahall-layout-mode-v1'
+type WorkspaceLayoutMode = 'phone' | 'desktop'
+
+function readLayoutMode(): WorkspaceLayoutMode {
+  try {
+    return window.localStorage.getItem(LAYOUT_MODE_KEY) === 'desktop' ? 'desktop' : 'phone'
+  } catch {
+    return 'phone'
+  }
+}
 
 const navigationGroups = [
   {
@@ -54,7 +64,7 @@ const navigationGroups = [
     ],
   },
 ]
-const mobilePrimary = ['/', '/pos', '/products']
+const mobilePrimary = ['/', '/pos', '/products', '/inventory']
 
 function LoadingWorkspace() {
   return (
@@ -82,6 +92,7 @@ function WorkspaceError({ message, retry }: { message: string; retry: () => void
 
 export default function ShopWorkspace() {
   const { dark, toggleDark } = useWorkspaceTheme()
+  const [layoutMode, setLayoutMode] = useState<WorkspaceLayoutMode>(readLayoutMode)
   const [store, setStore] = useState<StoreType | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -168,6 +179,14 @@ export default function ShopWorkspace() {
   }
 
   useEffect(() => { void loadStore() }, [])
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(LAYOUT_MODE_KEY, layoutMode)
+    } catch {
+      // The selected layout remains active for this session if storage is unavailable.
+    }
+  }, [layoutMode])
 
   useEffect(() => {
     if (!store?.id) return
@@ -301,7 +320,7 @@ export default function ShopWorkspace() {
   }
 
   return (
-    <div dir="rtl" className="workspace-shell min-h-screen bg-[#f3f6f9] text-[#0f2238]">
+    <div dir="rtl" data-layout-mode={layoutMode} className="workspace-shell min-h-screen bg-[#f3f6f9] text-[#0f2238]">
       <header className="workspace-header sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur">
         <div className="mx-auto flex min-h-[68px] max-w-[1600px] items-center justify-between gap-3 px-3 sm:px-5 lg:px-7">
           <div className="flex min-w-0 items-center gap-3">
@@ -328,12 +347,25 @@ export default function ShopWorkspace() {
             >
               {dark ? <Sun size={18} /> : <Moon size={18} />}
             </button>
-            <NavLink to="/settings" aria-label="إعدادات المحل" className="flex min-h-12 items-center gap-2 rounded-xl border border-slate-200 px-3 text-xs font-bold text-slate-700 transition hover:bg-slate-50 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-800">
-              <Settings size={16} /><span className="hidden sm:inline">الإعدادات</span>
-            </NavLink>
+            <button
+              type="button"
+              onClick={() => setLayoutMode((current) => current === 'phone' ? 'desktop' : 'phone')}
+              aria-label={layoutMode === 'phone' ? 'التبديل إلى وضع الكمبيوتر' : 'العودة إلى وضع الهاتف'}
+              aria-pressed={layoutMode === 'desktop'}
+              title={layoutMode === 'phone' ? 'وضع الكمبيوتر' : 'وضع الهاتف'}
+              className="flex min-h-12 items-center justify-center gap-2 rounded-xl border border-[#C94D0B]/25 bg-[#FFF1E8] px-2.5 text-xs font-extrabold text-[#A33E08] transition hover:bg-[#FCE4D5] dark:border-orange-300/20 dark:bg-orange-300/10 dark:text-orange-200 sm:px-3"
+            >
+              {layoutMode === 'phone' ? <Monitor size={18} /> : <Smartphone size={18} />}
+              <span className="hidden sm:inline">{layoutMode === 'phone' ? 'وضع الكمبيوتر' : 'وضع الهاتف'}</span>
+            </button>
             <button type="button" onClick={() => void handleSignOut()} aria-label="تسجيل الخروج" className="flex min-h-12 items-center gap-2 rounded-xl border border-slate-200 px-3 text-xs font-bold text-slate-700 transition hover:bg-slate-50 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-800">
               <LogOut size={16} /><span className="hidden sm:inline">خروج</span>
             </button>
+            {layoutMode === 'desktop' && (
+              <button type="button" onClick={() => setLayoutMode('phone')} aria-label="العودة السريعة إلى وضع الهاتف" className="workspace-mode-return fixed bottom-4 left-4 z-[60] hidden min-h-12 items-center gap-2 rounded-full border border-[#C94D0B]/20 bg-white px-4 text-sm font-extrabold text-[#A33E08] shadow-[0_8px_24px_rgba(16,36,58,.18)]">
+                <Smartphone size={18} /> وضع الهاتف
+              </button>
+            )}
           </div>
         </div>
       </header>
@@ -423,7 +455,7 @@ export default function ShopWorkspace() {
       </div>
 
       <nav aria-label="التنقل السريع" className="mobile-bottom-nav fixed inset-x-0 bottom-0 z-40 border-t border-slate-200/90 bg-white/95 px-2 pb-[max(env(safe-area-inset-bottom),8px)] pt-2 backdrop-blur lg:hidden">
-        <div className="mx-auto grid max-w-xl grid-cols-4 gap-1">
+        <div className="mx-auto grid max-w-xl grid-cols-5 gap-1">
           {visibleNavigation.filter((item) => mobilePrimary.includes(item.to)).map((item) => {
             const Icon = item.icon
             return (
