@@ -283,7 +283,7 @@ select is(
   'purchase sync uses the mapped remote product and adds stock'
 );
 
-reset role;
+set local role postgres;
 select is(
   (select stock_value from public.products
    where id='20000000-0000-4000-8000-000000000081'),
