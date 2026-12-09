@@ -47,7 +47,7 @@ export function AuthScreen() {
     setError('')
     setNotice('')
     const normalizedPhone = normalizePhone(phone)
-    if (!/^\\+[1-9]\\d{7,14}$/.test(normalizedPhone)) {
+    if (!/^\+[1-9]\d{7,14}$/.test(normalizedPhone)) {
       setError('أدخل رقم الهاتف بالصيغة الدولية، مثال: +9677XXXXXXXX.')
       return
     }
@@ -72,7 +72,7 @@ export function AuthScreen() {
     setError('')
     setNotice('')
     const normalizedPhone = normalizePhone(phone)
-    if (!/^\\+[1-9]\\d{7,14}$/.test(normalizedPhone)) {
+    if (!/^\+[1-9]\d{7,14}$/.test(normalizedPhone)) {
       setError('أدخل رقم الهاتف بالصيغة الدولية أولاً، مثال: +9677XXXXXXXX.')
       return
     }
@@ -99,7 +99,7 @@ export function AuthScreen() {
     event.preventDefault()
     setError('')
     setNotice('')
-    if (!/^\\d{4,8}$/.test(code.trim())) {
+    if (!/^\d{4,8}$/.test(code.trim())) {
       setError('أدخل رمز التأكيد الذي وصلك برسالة نصية.')
       return
     }
@@ -123,7 +123,7 @@ export function AuthScreen() {
     setError('')
     setNotice('')
     const normalizedPhone = normalizePhone(phone)
-    if (!/^\\+[1-9]\\d{7,14}$/.test(normalizedPhone)) {
+    if (!/^\+[1-9]\d{7,14}$/.test(normalizedPhone)) {
       setError('أدخل رقم الهاتف بالصيغة الدولية، مثال: +9677XXXXXXXX.')
       return
     }
@@ -190,7 +190,7 @@ export function AuthScreen() {
               <form onSubmit={verifyCode} className="space-y-4">
                 <label className="auth-field">
                   <span className="auth-field-label">رمز التأكيد المرسل إلى هاتفك</span>
-                  <input inputMode="numeric" autoComplete="one-time-code" dir="ltr" required value={code} onChange={(event) => setCode(event.target.value.replace(/\\D/g, '').slice(0, 8))} placeholder="أدخل الرمز" className="auth-input text-center text-xl tracking-[0.35em]" />
+                  <input inputMode="numeric" autoComplete="one-time-code" dir="ltr" required value={code} onChange={(event) => setCode(event.target.value.replace(/\D/g, '').slice(0, 8))} placeholder="أدخل الرمز" className="auth-input text-center text-xl tracking-[0.35em]" />
                 </label>
                 {error && <p role="alert" className="auth-message auth-message-error">{error}</p>}
                 {notice && <p role="status" className="auth-message auth-message-success">{notice}</p>}
