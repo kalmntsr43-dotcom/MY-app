@@ -1,0 +1,50 @@
+/* Phase 2: calmer, clearer workspace and settings hierarchy. */
+.workspace-shell { background: #f4f7fa; }
+.workspace-header { box-shadow: 0 2px 12px rgba(15,42,71,.045); }
+.workspace-sidebar { width: 248px; padding: 18px 12px; background: #fff; }
+.workspace-sidebar nav { gap: 22px; }
+.workspace-sidebar nav > div > p { font-size: 10px; letter-spacing: .04em; color: #8996a5; }
+.workspace-nav-link { min-height: 44px; border-radius: 12px; font-size: 13px; }
+.workspace-nav-link[aria-current="page"] {
+  color: #124d49 !important; background: #eaf4f2 !important;
+  border: 1px solid #d7e9e5; box-shadow: inset -3px 0 0 #0b6b65;
+}
+.mobile-bottom-nav { min-height: 72px; box-shadow: 0 -5px 22px rgba(15,42,71,.07); }
+.mobile-nav-link[aria-current="page"] { background: #eaf4f2 !important; color: #075b56 !important; }
+.workspace-shell main { min-height: calc(100vh - 68px); }
+.page-settings { max-width: 920px; padding-top: 28px; padding-bottom: 44px; }
+.page-settings > header {
+  border: 0 !important; border-radius: 18px !important; padding: 22px 24px !important;
+  background: linear-gradient(120deg,#fff 0%,#f6faf9 100%) !important;
+  box-shadow: 0 5px 20px rgba(15,42,71,.045) !important;
+}
+.page-settings > header h1 { font-size: 26px; letter-spacing: -.04em; }
+.page-settings > section {
+  margin-top: 14px !important; padding: 20px !important; border-radius: 17px !important;
+  border-color: #e5ebf0 !important; box-shadow: 0 3px 14px rgba(15,42,71,.025) !important;
+}
+.page-settings > section h2 { font-size: 15px; letter-spacing: -.015em; color: #17324d; }
+.page-settings > section > p { line-height: 1.8; }
+.page-settings textarea { min-height: 132px; line-height: 1.9; }
+.page-settings input, .page-settings select, .page-settings textarea {
+  border-color: #dce4eb; background-color: #fbfcfd; border-radius: 11px;
+}
+.page-settings :is(input,select,textarea):focus {
+  outline: none; border-color: #0b8177; box-shadow: 0 0 0 3px rgba(11,129,119,.10);
+}
+.page-settings button { min-height: 44px; border-radius: 11px; transition: background .16s ease,transform .16s ease; }
+.page-settings button:active { transform: scale(.985); }
+.page-settings button:focus-visible, .workspace-shell a:focus-visible, .workspace-shell button:focus-visible {
+  outline: 3px solid rgba(11,107,101,.28); outline-offset: 2px;
+}
+.quick-sale-page { padding-top: 18px; }
+.quick-sale-page > header { box-shadow: none; border-color: #e5ebf0; }
+.quick-sale-product-card, .quick-sale-cart { box-shadow: 0 3px 12px rgba(15,42,71,.035) !important; }
+.dashboard-hero { box-shadow: 0 12px 30px rgba(16,40,63,.12) !important; }
+@media (max-width: 639px) {
+  .page-settings { padding: 16px 12px 32px; }
+  .page-settings > header { padding: 18px !important; }
+  .page-settings > header h1 { font-size: 23px; }
+  .page-settings > section { padding: 16px !important; margin-top: 11px !important; }
+  .workspace-sidebar { width: 248px; }
+}
