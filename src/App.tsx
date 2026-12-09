@@ -25,6 +25,54 @@ function LoadingScreen() {
 
 
 
+function CreateAccountPasswordScreen() {
+  const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  async function createPassword(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError("");
+    if (password.length < 8) {
+      setError("كلمة المرور يجب ألا تقل عن 8 أحرف.");
+      return;
+    }
+    if (password !== confirmPassword) {
+      setError("كلمتا المرور غير متطابقتين.");
+      return;
+    }
+    setBusy(true);
+    try {
+      const { error: updateError } = await getSupabaseClient().auth.updateUser({
+        password,
+        data: { phone_password_ready: true },
+      });
+      if (updateError) throw updateError;
+    } catch (caught) {
+      setError(getErrorMessage(caught));
+      setBusy(false);
+    }
+  }
+
+  return (
+    <main dir="rtl" className="flex min-h-screen items-center justify-center bg-[#f3f6f9] p-5">
+      <form onSubmit={createPassword} className="w-full max-w-md space-y-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-lg">
+        <h1 className="text-xl font-black text-[#0f2a47]">أنشئ كلمة مرور لحسابك</h1>
+        <p className="text-sm leading-6 text-slate-600">تم تأكيد رقم هاتفك بنجاح. أنشئ كلمة مرور تستخدمها للدخول في المرات القادمة.</p>
+        <label className="block text-sm font-bold">كلمة المرور
+          <input type="password" autoComplete="new-password" minLength={8} required value={password} onChange={(event) => setPassword(event.target.value)} className="mt-2 min-h-12 w-full rounded-xl border border-slate-300 px-3" />
+        </label>
+        <label className="block text-sm font-bold">تأكيد كلمة المرور
+          <input type="password" autoComplete="new-password" minLength={8} required value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} className="mt-2 min-h-12 w-full rounded-xl border border-slate-300 px-3" />
+        </label>
+        {error && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</p>}
+        <button type="submit" disabled={busy} className="min-h-12 w-full rounded-xl bg-[#0f2a47] px-4 font-bold text-white disabled:opacity-50">{busy ? "جارٍ حفظ كلمة المرور..." : "إنشاء كلمة المرور والمتابعة"}</button>
+      </form>
+    </main>
+  );
+}
+
 function PasswordRecoveryScreen() {
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -81,6 +129,7 @@ export default function App() {
   const [authLoading, setAuthLoading] = useState(true);
   const [authenticated, setAuthenticated] = useState(false);
   const [recoveryMode, setRecoveryMode] = useState(false);
+  const [passwordSetupRequired, setPasswordSetupRequired] = useState(false);
   const [authError, setAuthError] = useState("");
   const [loading, setLoading] = useState(false);
   const [access, setAccess] = useState<AccessState | null>(null);
@@ -100,6 +149,7 @@ export default function App() {
         if (active) {
           setAuthenticated(Boolean(session));
           setRecoveryMode(event === "PASSWORD_RECOVERY");
+          setPasswordSetupRequired(Boolean(session?.user.phone) && session?.user.user_metadata?.phone_password_ready !== true);
           setAuthLoading(false);
           setAuthError("");
         }
@@ -110,6 +160,7 @@ export default function App() {
         if (!active) return;
         if (error) throw error;
         setAuthenticated(Boolean(data.session));
+        setPasswordSetupRequired(Boolean(data.session?.user.phone) && data.session?.user.user_metadata?.phone_password_ready !== true);
         setAuthLoading(false);
       }).catch((error: unknown) => {
         if (!active) return;
@@ -188,6 +239,7 @@ export default function App() {
   }
 
   if (recoveryMode) return <PasswordRecoveryScreen />;
+  if (authenticated && passwordSetupRequired) return <CreateAccountPasswordScreen />;
 
   if (!authenticated) return <AuthScreen />;
   if (loading) return <LoadingScreen />;
