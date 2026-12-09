@@ -1766,3 +1766,124 @@ input:focus, select:focus, textarea:focus {
   .debt-customer-card { padding: 14px; }
   .report-metric-card { padding: 13px; }
 }
+
+
+/* Design step 3 — immediate, restrained interaction feedback.
+   Motion confirms input; it never delays an action or changes its result. */
+button, a, input, select, textarea {
+  transition-property: color, background-color, border-color, box-shadow, transform;
+  transition-duration: 120ms;
+  transition-timing-function: ease-out;
+}
+button, a { touch-action: manipulation; }
+button:active:not(:disabled),
+a:active {
+  transform: scale(.985);
+}
+button:disabled,
+button[aria-busy="true"] {
+  transform: none !important;
+}
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  transition: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  button:not(:disabled):hover,
+  a:hover {
+    transition-duration: 120ms;
+  }
+}
+@media (hover: none), (pointer: coarse) {
+  .quick-sale-product-card:hover {
+    transform: none !important;
+    box-shadow: 0 4px 14px rgba(22,50,79,.035) !important;
+  }
+  .dashboard-metric:hover,
+  .operations-trail-link:hover {
+    transform: none !important;
+  }
+  button:not(:disabled):active,
+  a:active {
+    filter: brightness(.96);
+  }
+}
+.quick-sale-checkout {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+.quick-sale-checkout[aria-busy="true"] {
+  cursor: progress;
+  opacity: .88;
+}
+.quick-sale-checkout[aria-busy="true"]::before {
+  content: "";
+  width: 16px;
+  height: 16px;
+  flex: 0 0 16px;
+  border: 2px solid rgba(255,255,255,.42);
+  border-top-color: #FFFFFF;
+  border-radius: 50%;
+  animation: pos-feedback-spin .7s linear infinite;
+}
+@keyframes pos-feedback-spin {
+  to { transform: rotate(360deg); }
+}
+.mobile-menu-sheet {
+  animation-duration: 140ms;
+  animation-timing-function: ease-out;
+}
+.mobile-menu-backdrop,
+.pos-variant-backdrop {
+  animation: pos-backdrop-in 120ms ease-out both;
+}
+@keyframes pos-backdrop-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.pos-variant-backdrop > section {
+  animation: pos-dialog-in 140ms ease-out both;
+}
+@keyframes pos-dialog-in {
+  from { opacity: .7; transform: translateY(6px) scale(.99); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+.quick-sale-mobile-dock button,
+.quick-sale-product-card button,
+.mobile-bottom-nav a,
+.mobile-bottom-nav button {
+  -webkit-tap-highlight-color: transparent;
+}
+.quick-sale-mobile-dock button:active {
+  background-color: #E8F4F2;
+}
+.quick-sale-product-card button:active {
+  background-color: rgba(11,107,101,.055);
+}
+.quick-sale-checkout:focus-visible {
+  outline: 3px solid rgba(232,89,12,.35);
+  outline-offset: 3px;
+}
+@media (prefers-reduced-motion: reduce) {
+  button, a, input, select, textarea,
+  .mobile-menu-sheet, .mobile-menu-backdrop, .pos-variant-backdrop,
+  .pos-variant-backdrop > section,
+  .quick-sale-checkout[aria-busy="true"]::before {
+    animation: none !important;
+    transition: none !important;
+  }
+  button:active:not(:disabled),
+  a:active,
+  .pos-variant-backdrop > section {
+    transform: none !important;
+  }
+  .quick-sale-checkout[aria-busy="true"]::before {
+    display: none;
+  }
+}
