@@ -325,15 +325,15 @@ export default function ShopWorkspace() {
               <span className="shrink-0 rounded-full border border-[#c9e4df] bg-[#edf8f5] px-2 py-1 text-[10px] font-extrabold text-[#075e57]">
                 <span className="sr-only">الدور الحالي: </span>{store.role === 'owner' ? 'مالك' : store.role === 'manager' ? 'مدير' : 'كاشير'}
               </span>
-              <span role="status" aria-live="polite" title="حالة الإنترنت فقط؛ لا تعني اكتمال المزامنة" className={`inline-flex shrink-0 items-center gap-1 rounded-full px-1.5 py-1 text-[10px] font-bold sm:hidden ${isOnline ? 'bg-emerald-50 text-emerald-800' : 'bg-amber-50 text-amber-900'}`}>
+              <span role="status" aria-live="polite" title="مؤشر اتصال الشبكة فقط؛ لا يؤكد الوصول للإنترنت أو اكتمال المزامنة" className={`inline-flex shrink-0 items-center gap-1 rounded-full px-1.5 py-1 text-[10px] font-bold sm:hidden ${isOnline ? 'bg-emerald-50 text-emerald-800' : 'bg-amber-50 text-amber-900'}`}>
                 <span className="sr-only">حالة الإنترنت: </span><span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${isOnline ? 'bg-emerald-500' : 'bg-amber-500'}`} />
-                <span className="max-[360px]:sr-only">{isOnline ? 'متصل' : 'دون اتصال'}</span>
+                <span className="max-[360px]:sr-only">{isOnline ? 'الشبكة' : 'دون شبكة'}</span>
               </span>
             </div>
           </div>
           <div className={"hidden items-center gap-2 rounded-full border px-3 py-2 text-xs font-bold sm:flex " + (isOnline ? "border-emerald-200 bg-emerald-50 text-emerald-800" : "border-amber-200 bg-amber-50 text-amber-900")} title="اتصال الجهاز بالإنترنت؛ لا يعني بالضرورة اكتمال المزامنة">
             <span className={"h-2 w-2 rounded-full " + (isOnline ? "bg-emerald-500" : "bg-amber-500")} />
-            {isOnline ? 'متصل بالإنترنت' : 'لا يوجد اتصال'}
+            {isOnline ? 'الشبكة متصلة' : 'لا توجد شبكة'}
           </div>
           <div className="flex shrink-0 items-center gap-2">
             <NavLink to="/settings" aria-label="إعدادات المحل" className="flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-xl border border-slate-200 px-3 text-xs font-bold text-slate-700 transition hover:bg-slate-50 sm:min-w-0">
