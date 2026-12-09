@@ -651,7 +651,11 @@ export function ProductsScreen({ store }: Props) {
             {productVariants.length === 0 ? <p className="rounded-xl bg-slate-50 p-3 text-sm text-slate-500">لم تُضف خيارات لهذا المنتج بعد.</p> : productVariants.map((variant) => (
               <div key={variant.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 p-3 dark:border-slate-700">
                 <div><p className="font-bold">{[variant.size, variant.color, variant.model].filter(Boolean).join(' / ')}</p><p className="text-xs text-slate-500">{variant.sku || variant.barcode || 'بدون رمز'}</p></div>
-                <div className="text-sm font-bold tabular-nums">المخزون: {variant.quantity} · {formatMoney(variant.retailPrice)}</div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="text-sm font-bold tabular-nums">المخزون: {variant.quantity} · {formatMoney(variant.retailPrice)}</div>
+                  <button type="button" onClick={() => editVariant(variant)} className="min-h-9 rounded-lg border border-slate-200 px-3 text-xs font-bold text-[#16324F] dark:border-slate-600 dark:text-slate-200">تعديل</button>
+                  <button type="button" disabled={variantBusy} onClick={() => void archiveVariant(variant)} className="min-h-9 rounded-lg border border-red-200 px-3 text-xs font-bold text-red-700 disabled:opacity-50">أرشفة</button>
+                </div>
               </div>
             ))}
           </div>
