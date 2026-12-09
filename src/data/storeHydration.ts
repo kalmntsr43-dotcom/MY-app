@@ -1,6 +1,6 @@
 import { db, type SyncEntityType } from './db'
 import type {
-  CashAccount, CashMovement, Customer, DamageRecord, DayClose, Debt, Expense,
+  CashAccount, CashMovement, Customer, DamageRecord, DayClose, Debt, Expense, LotAllocation,
   Payment, PaymentAllocation, Product, ProductVariant, Purchase, PurchaseReturn, Sale, SaleReturn,
   StockCount, StockMovement, Store, Supplier, SuspendedCart,
 } from '../domain/types'
