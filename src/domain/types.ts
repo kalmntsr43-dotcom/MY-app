@@ -17,6 +17,14 @@ export interface Store extends BaseRecord {
   ownerUserId?: string
   /** Local-only until a future approved RPC binds this stable ID to the cloud. */
   syncStatus?: 'pending_link' | 'linked'
+  /** Durable first-link checkpoint; committed with the initial pull cursor. */
+  syncBootstrap?: {
+    setupIdempotencyKey: string
+    snapshotId: string
+    snapshotRequestKey: string
+    baseRevision: number
+    createdAt: string
+  }
   preventNegativeStock: boolean
   onboardingCompleted?: boolean
 }

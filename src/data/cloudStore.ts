@@ -1,100 +1,113 @@
 import { getSupabaseClient } from '../supabaseClient'
 import type { Store } from '../domain/types'
 
-interface CloudStoreInput {
-  name: string
-  activity: Store['activity']
-  preventNegativeStock: boolean
+export interface CloudLinkCheckpoint {
+  storeId: string
+  ownerUserId: string
+  snapshotId: string
+  snapshotRequestKey: string
+  baseRevision: number
 }
 
-export async function ensureCloudStore(input: CloudStoreInput): Promise<{ id: string; ownerUserId: string }> {
+type JsonRecord = Record<string, unknown>
+
+function asRecord(value: unknown, label: string): JsonRecord {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    throw new Error(`استجابة ${label} من الخادم غير صالحة.`)
+  }
+  return value as JsonRecord
+}
+
+function requiredString(value: unknown, label: string): string {
+  if (typeof value !== 'string' || !value.trim()) {
+    throw new Error(`استجابة الربط السحابي تفتقد ${label}.`)
+  }
+  return value
+}
+
+function requiredSafeInteger(value: unknown, label: string): number {
+  if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 0) {
+    throw new Error(`قيمة ${label} في استجابة الربط غير صالحة.`)
+  }
+  return value
+}
+
+/**
+ * Idempotently binds the already-created local store, then asks the server for
+ * the immutable snapshot/cursor boundary. It never uploads local business rows.
+ * The caller must persist the returned checkpoint and cursor in one Dexie transaction
+ * before it starts draining the Outbox.
+ */
+export async function linkPendingCloudStore(
+  store: Store,
+  setupIdempotencyKey: string,
+): Promise<CloudLinkCheckpoint> {
+  if (store.syncStatus !== 'pending_link') {
+    throw new Error('لا يمكن بدء ربط سحابي لمحل ليس في حالة انتظار الربط.')
+  }
+  const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
+  if (!uuidPattern.test(store.id) || !uuidPattern.test(setupIdempotencyKey)) {
+    throw new Error('هوية المحل أو مفتاح الإعداد الأصلي غير صالحين للربط.')
+  }
+  const cleanName = store.name.trim()
+  const allowedActivities = new Set<Store['activity']>([
+    'grocery', 'electronics', 'clothing', 'perfume', 'household', 'wholesale', 'mixed',
+  ])
+  if (cleanName.length < 2 || cleanName.length > 160 || !allowedActivities.has(store.activity)) {
+    throw new Error('بيانات المحل المحلية غير صالحة للربط السحابي.')
+  }
+
   const client = getSupabaseClient()
   const { data: authData, error: authError } = await client.auth.getUser()
   if (authError) throw authError
   const user = authData.user
-  if (!user) throw new Error('يجب تسجيل الدخول قبل إنشاء المحل.')
-
-  const allowedActivities = new Set<Store['activity']>([
-    'grocery', 'electronics', 'clothing', 'perfume', 'household', 'wholesale', 'mixed',
-  ])
-  const cleanName = input.name.trim()
-  if (cleanName.length < 2 || cleanName.length > 160) {
-    throw new Error('اسم المحل يجب أن يكون بين حرفين و160 حرفاً.')
-  }
-  if (!allowedActivities.has(input.activity)) throw new Error('نوع النشاط غير صالح.')
-
-  const { data: memberships, error: membershipError } = await client
-    .from('store_memberships')
-    .select('store_id, role')
-    .eq('user_id', user.id)
-    .eq('status', 'active')
-    .limit(2)
-  if (membershipError) throw membershipError
-  if ((memberships ?? []).length > 1) {
-    throw new Error('هذا الحساب مرتبط بأكثر من محل. اختر المحل من حسابك قبل إعادة الإعداد.')
-  }
-  const membership = memberships?.[0]
-
-  if (membership && membership.role !== 'owner') {
-    throw new Error('هذا الحساب عضو في محل آخر. لا يمكن إنشاء محل جديد من هذا الحساب حالياً.')
+  if (!user) throw new Error('يجب تسجيل الدخول قبل ربط المحل.')
+  if (!store.ownerUserId || store.ownerUserId !== user.id) {
+    throw new Error('حساب الدخول الحالي لا يطابق مالك المحل المحلي؛ أوقفنا الربط.')
   }
 
-  if (membership?.store_id) {
-    const { data: existingStore, error: ownerLookupError } = await client
-      .from('stores')
-      .select('id, owner_user_id')
-      .eq('id', membership.store_id)
-      .single()
-    if (ownerLookupError) throw ownerLookupError
-    if (existingStore.owner_user_id !== user.id) {
-      throw new Error('تعذر إثبات ملكية المحل لهذا الحساب؛ أوقفنا تحديث الإعدادات.')
-    }
-
-    const { data, error } = await client
-      .from('stores')
-      .update({
-        name: cleanName,
-        activity: input.activity,
-        prevent_negative_stock: input.preventNegativeStock,
-        onboarding_completed: true,
-      })
-      .eq('id', membership.store_id)
-      .select('id, owner_user_id')
-      .single()
-    if (error) throw error
-    if (data.owner_user_id !== user.id) {
-      throw new Error('لم يتطابق مالك المحل بعد تحديث بياناته.')
-    }
-    return { id: data.id, ownerUserId: user.id }
-  }
-
-  // First-store creation goes through a narrowly scoped RPC. This avoids
-  // depending on an INSERT ... RETURNING policy interaction with the
-  // AFTER INSERT membership trigger while keeping RLS enabled.
-  const { data: storeId, error: createError } = await client.rpc(
-    'create_store_for_current_user',
+  const { data: linkData, error: linkError } = await client.rpc(
+    'link_pending_store_for_current_user',
     {
+      p_store_id: store.id,
+      p_idempotency_key: setupIdempotencyKey,
       p_name: cleanName,
-      p_activity: input.activity,
-      p_prevent_negative_stock: input.preventNegativeStock,
+      p_activity: store.activity,
+      p_prevent_negative_stock: store.preventNegativeStock,
+      p_protocol_version: 1,
     },
   )
+  if (linkError) throw linkError
 
-  if (createError) throw createError
-  if (typeof storeId !== 'string' || !storeId) {
-    throw new Error('لم تُرجع قاعدة البيانات معرّف المحل بعد إنشائه.')
+  const linked = asRecord(linkData, 'ربط المحل')
+  if (
+    linked.store_id !== store.id ||
+    linked.owner_user_id !== user.id ||
+    linked.owner_membership_status !== 'active' ||
+    linked.owner_membership_role !== 'owner' ||
+    linked.currency_code !== 'YER' ||
+    linked.protocol_version !== 1 ||
+    (linked.request_outcome !== 'created' && linked.request_outcome !== 'replayed')
+  ) {
+    throw new Error('لم تتطابق هوية المحل أو عضوية المالك أو العملة بعد الربط؛ أوقفنا المزامنة.')
   }
 
-  // Verify that the trigger-created owner membership is reflected by the store owner.
-  const { data: createdStore, error: verifyError } = await client
-    .from('stores')
-    .select('id, owner_user_id, currency_code')
-    .eq('id', storeId)
-    .single()
-  if (verifyError) throw verifyError
-  if (createdStore.id !== storeId || createdStore.owner_user_id !== user.id || createdStore.currency_code !== 'YER') {
-    throw new Error('تم إنشاء المحل لكن تعذر التحقق من ربط المالك أو العملة المعتمدة.')
+  // Stable across retries: a timeout after commit reuses the same snapshot.
+  const snapshotRequestKey = `link-bootstrap:${setupIdempotencyKey}`
+  const { data: snapshotData, error: snapshotError } = await client.rpc('begin_store_snapshot', {
+    p_store_id: store.id,
+    p_request_key: snapshotRequestKey,
+  })
+  if (snapshotError) throw snapshotError
+
+  const snapshot = asRecord(snapshotData, 'لقطة بداية الربط')
+  const snapshotId = requiredString(snapshot.snapshot_id, 'معرّف اللقطة')
+  const snapshotStoreId = requiredString(snapshot.store_id, 'معرّف المحل في اللقطة')
+  const totalRows = requiredSafeInteger(snapshot.total_rows, 'عدد صفوف اللقطة')
+  const baseRevision = requiredSafeInteger(snapshot.base_revision, 'مؤشر بداية اللقطة')
+  if (snapshotStoreId !== store.id || totalRows !== 1) {
+    throw new Error('المحل السحابي ليس فارغاً كما يتطلب الربط الأولي؛ احتفظنا بالبيانات المحلية وأوقفنا الرفع.')
   }
 
-  return { id: storeId, ownerUserId: user.id }
+  return { storeId: store.id, ownerUserId: user.id, snapshotId, snapshotRequestKey, baseRevision }
 }

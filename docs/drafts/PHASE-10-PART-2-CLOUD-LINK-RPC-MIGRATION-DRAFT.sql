@@ -723,6 +723,10 @@ $stores_insert_preflight$;
 -- than silently leaving an alternate insert route or revoking shared grants.
 REVOKE INSERT ON TABLE public.stores FROM authenticated;
 
+-- Companion test assertion: supabase/tests/140_account_access_store_gate.test.sql
+-- expects SQLSTATE 42501 / "permission denied for table stores" after this revoke.
+-- Keep the ACL change and that assertion in the same reviewed release change set.
+
 -- Verify effective table and per-column privileges are now absent. This checks
 -- inherited grants too; it is not merely a catalog ACL-text inspection.
 DO $stores_insert_postflight$

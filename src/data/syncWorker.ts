@@ -1,4 +1,5 @@
 import { getSupabaseClient } from '../supabaseClient'
+import { linkPendingCloudStore } from './cloudStore'
 import {
   acknowledgeSyncEvent,
   claimSyncEvents,
@@ -972,19 +973,83 @@ export async function processStoreSync(storeId: string): Promise<StoreSyncSummar
   if (!localStore) {
     throw new Error('سجل المحل غير موجود على هذا الجهاز؛ أوقفنا المزامنة ولم نرسل أو نستقبل أي بيانات.')
   }
+  let initialCursor = await db.syncCursors.get(storeId)
+  let bootstrapped = false
+
   if (localStore.syncStatus === 'pending_link') {
-    // The local store has no approved cloud identity binding yet. Keep every
-    // business event durable in Dexie/Outbox until the separately approved RPC exists.
-    const remaining = await db.syncOutbox.where('storeId').equals(storeId).count()
-    return {
-      push: { claimed: 0, synced: 0, failed: 0, blockedByDependencies: 0, remaining },
-      pulledTransactions: 0,
-      pulledChanges: 0,
-      revision: null,
-      bootstrapped: false,
+    // Only the original durable setup operation authorizes the first cloud link.
+    // Without it, preserve the old fail-closed behavior and leave the Outbox untouched.
+    const setupOperation = await db.operations
+      .where('storeId').equals('setup')
+      .filter((operation) => operation.operation === 'opening' && operation.referenceId === storeId)
+      .first()
+
+    if (!setupOperation) {
+      const remaining = await db.syncOutbox.where('storeId').equals(storeId).count()
+      return {
+        push: { claimed: 0, synced: 0, failed: 0, blockedByDependencies: 0, remaining },
+        pulledTransactions: 0,
+        pulledChanges: 0,
+        revision: null,
+        bootstrapped: false,
+      }
     }
+
+    const savedCheckpoint = localStore.syncBootstrap
+    if (savedCheckpoint) {
+      if (savedCheckpoint.setupIdempotencyKey !== setupOperation.idempotencyKey ||
+          !savedCheckpoint.snapshotId || !savedCheckpoint.snapshotRequestKey ||
+          !Number.isSafeInteger(savedCheckpoint.baseRevision) || savedCheckpoint.baseRevision < 0) {
+        throw new Error('بيانات نقطة بدء الربط لا تطابق عملية الإعداد الأصلية؛ أوقفنا المزامنة لحماية البيانات.')
+      }
+      if (!initialCursor) {
+        await db.syncCursors.put({
+          storeId,
+          revision: savedCheckpoint.baseRevision,
+          updatedAt: new Date().toISOString(),
+        })
+        initialCursor = await db.syncCursors.get(storeId)
+      } else if (initialCursor.revision < savedCheckpoint.baseRevision) {
+        throw new Error('مؤشر المزامنة أقدم من نقطة بدء الربط المحفوظة؛ أوقفنا التقدم بالمؤشر.')
+      }
+    } else {
+      if (initialCursor) {
+        throw new Error('يوجد مؤشر مزامنة بلا نقطة ربط موثقة؛ أوقفنا الربط التلقائي ويتطلب الأمر مراجعة.')
+      }
+      const checkpoint = await linkPendingCloudStore(localStore, setupOperation.idempotencyKey)
+      const createdAt = new Date().toISOString()
+      await db.transaction('rw', [db.stores, db.syncCursors], async () => {
+        const currentStore = await db.stores.get(storeId)
+        if (!currentStore || currentStore.syncStatus !== 'pending_link') {
+          throw new Error('تغيرت حالة المحل أثناء إنشاء نقطة الربط؛ أوقفنا المزامنة.')
+        }
+        if (currentStore.syncBootstrap &&
+            (currentStore.syncBootstrap.setupIdempotencyKey !== setupOperation.idempotencyKey ||
+             currentStore.syncBootstrap.snapshotId !== checkpoint.snapshotId ||
+             currentStore.syncBootstrap.baseRevision !== checkpoint.baseRevision)) {
+          throw new Error('تعارضت نقطة الربط المحفوظة مع استجابة الخادم؛ أوقفنا المزامنة.')
+        }
+        await db.stores.put({
+          ...currentStore,
+          syncBootstrap: {
+            setupIdempotencyKey: setupOperation.idempotencyKey,
+            snapshotId: checkpoint.snapshotId,
+            snapshotRequestKey: checkpoint.snapshotRequestKey,
+            baseRevision: checkpoint.baseRevision,
+            createdAt,
+          },
+        })
+        await db.syncCursors.add({
+          storeId,
+          revision: checkpoint.baseRevision,
+          updatedAt: createdAt,
+        })
+      })
+      initialCursor = await db.syncCursors.get(storeId)
+    }
+    if (!initialCursor) throw new Error('تعذر حفظ مؤشر بداية الربط؛ بقيت البيانات المحلية دون تغيير.')
+    bootstrapped = true
   }
-  const initialCursor = await db.syncCursors.get(storeId)
   if (!initialCursor) {
     const [pendingOutbox, ...localCounts] = await Promise.all([
       db.syncOutbox.where('storeId').equals(storeId).count(),
@@ -1032,8 +1097,6 @@ export async function processStoreSync(storeId: string): Promise<StoreSyncSummar
 
   const client = getSupabaseClient()
   let cursor = await db.syncCursors.get(storeId)
-  let bootstrapped = false
-
   if (!cursor) {
     const localStore = await db.stores.get(storeId)
     if (!localStore) throw new Error('المحل غير موجود محلياً؛ لا يمكن بدء المزامنة.')
@@ -1057,6 +1120,18 @@ export async function processStoreSync(storeId: string): Promise<StoreSyncSummar
       pulledTransactions += 1
       pulledChanges += transaction.changes.length
     }
+  }
+
+  if (localStore.syncStatus === 'pending_link') {
+    const remainingOutbox = await db.syncOutbox.where('storeId').equals(storeId).count()
+    if (remainingOutbox !== 0) {
+      throw new Error('لم يكتمل رفع العمليات الافتتاحية؛ أبقينا المحل محلياً حتى تكتمل إعادة المحاولة.')
+    }
+    const currentStore = await db.stores.get(storeId)
+    if (!currentStore || currentStore.syncStatus !== 'pending_link' || !currentStore.syncBootstrap) {
+      throw new Error('تعذر إثبات اكتمال نقطة الربط؛ لم نفعّل المزامنة العادية.')
+    }
+    await db.stores.put({ ...currentStore, syncStatus: 'linked' })
   }
 
   return {
