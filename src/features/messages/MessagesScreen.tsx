@@ -212,7 +212,8 @@ export function MessagesScreen({ store }: Props) {
             <div className="mt-2 text-xs leading-6 text-slate-500">
               المتغيرات: {(['{customerName}', '{storeName}', '{balance}', '{paidAmount}', '{orderNumber}', '{orderStatus}', '{customText}', '{date}']).map((token) => <code key={token} className="mx-1 rounded bg-slate-100 px-1.5 py-0.5">{token}</code>)}
             </div>
-            <button type="button" onClick={saveTemplate} className={`${buttonClass} mt-4 w-full bg-[#0f2a47] text-white hover:bg-[#183a5c]`}><Save size={17} /> حفظ القالب لهذا المحل</button>
+            <button type="button" disabled={Boolean(initialLoad.error)} onClick={saveTemplate} className={`${buttonClass} mt-4 w-full bg-[#0f2a47] text-white hover:bg-[#183a5c]`}><Save size={17} /> حفظ القالب لهذا المحل</button>
+            {initialLoad.error && <p className="mt-2 text-xs leading-6 text-red-700">تم تعطيل الحفظ حفاظاً على القوالب الأصلية حتى لا تُستبدل بيانات التخزين المتعذرة قراءتها.</p>}
           </section>
         </div>
 
