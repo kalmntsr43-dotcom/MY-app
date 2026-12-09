@@ -21,7 +21,7 @@ const sections = [
 
 export function SettingsOverview({ storeName, role }: Props) {
   return (
-    <section className="mt-4 space-y-3" aria-label="دليل إعدادات المحل">
+    <nav className="mt-4 space-y-3" aria-label="التنقل داخل الإعدادات">
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#dce7ee] bg-white px-4 py-3 shadow-[0_5px_18px_rgba(16,36,58,0.035)] dark:border-slate-700 dark:bg-[#0b2035]">
         <div className="min-w-0">
           <p className="text-[11px] font-bold text-slate-500">أنت تعمل في</p>
@@ -44,6 +44,6 @@ export function SettingsOverview({ storeName, role }: Props) {
         <p className="text-sm font-extrabold text-amber-950 dark:text-amber-200">إدارة الموظفين والصلاحيات لم تكتمل بعد</p>
         <p className="mt-1 text-xs leading-6 text-amber-900/90 dark:text-amber-100/80">الدور الظاهر هنا يعرّف نوع الحساب فقط، ولا يعني أن صلاحيات كل شاشة وإجراء قد فُرضت بالكامل. لا تعتمد على إخفاء الأزرار كحماية، ولا تستخدم حساب كاشير فعلياً قبل اكتمال التحقق الأمني من الخادم.</p>
       </div>
-    </section>
+    </nav>
   )
 }
