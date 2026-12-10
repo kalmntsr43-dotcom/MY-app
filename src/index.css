@@ -3,11 +3,7 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root {
-<<<<<<< HEAD
   font-family: Tahoma, "Segoe UI", "Noto Sans Arabic", "IBM Plex Sans Arabic", system-ui, sans-serif;
-=======
-  font-family: Tahoma, "Segoe UI", "Noto Sans Arabic", system-ui, sans-serif;
->>>>>>> origin/feature/phase-7-restaurant-orders-2026-12-09
   color: var(--ink);
   background: var(--canvas);
   font-synthesis: none;
@@ -30,11 +26,7 @@
   --success: #15803D;
   --warning: #A65A0A;
   --danger: #B42318;
-<<<<<<< HEAD
-  --brand-900: #0F2A47;
-  --brand-800: #1B3D5D;
-=======
->>>>>>> origin/feature/phase-7-restaurant-orders-2026-12-09
+
   --accent-700: var(--action-700);
   --accent-100: var(--action-soft);
   --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px;
@@ -981,7 +973,6 @@ input:focus, select:focus, textarea:focus {
   }
 }
 
-<<<<<<< HEAD
 /* Phase 11 closing polish: settings hierarchy and accessible feedback. */
 .page-settings .settings-section-heading {
   display: flex;
@@ -1076,7 +1067,8 @@ input:focus, select:focus, textarea:focus {
 :root.dark .ui-page-heading__title { color: var(--ink); }
 @media (prefers-reduced-motion: reduce) {
   .ui-button { transition: none; }
-=======
+}
+
 
 /* Phase 2 — canonical design-system primitives */
 .ui-surface { background:var(--surface); border:1px solid var(--line); border-radius:var(--radius-card); box-shadow:var(--shadow-card); }
@@ -1195,5 +1187,3 @@ input:focus, select:focus, textarea:focus {
   .workspace-shell[data-layout-mode] *::after {
     transition-duration: .01ms !important;
   }
->>>>>>> origin/feature/phase-7-restaurant-orders-2026-12-09
-}
