@@ -138,6 +138,10 @@ export function QuickSaleScreen({ store }: Props) {
         restored.push({ product, variantId: variant?.id, variantLabel: variant ? variantDisplayLabel(variant) : undefined, quantity: line.quantity, unit: line.unit, unitPrice: line.unitPrice })
       }
       if (!active) return
+      if (restored.length !== (command.lines ?? []).length) {
+        setError('تعذر استعادة جميع أصناف مسودة البيع. لا تنفذها جزئياً؛ راجع الأصناف أو احذف المسودة المحلية بعد التأكد من نتيجة المحاولة السابقة.')
+        return
+      }
       setLines(restored)
       setDiscount(String(command.discount ?? 0))
       setCustomerId(command.customerId ?? '')
