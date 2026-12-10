@@ -131,3 +131,38 @@ Do not edit the historical snapshot migration. Design a new forward migration af
 ## 6. Explicit boundaries
 
 No live Supabase query or change, no migration push, no linked migration repair, no merge, no pull request, and no deployment were performed or authorized.
+
+
+## 7. Addendum — production schema exposure and legacy RPC compatibility (2026-12-10)
+
+A separately authorized read-only inspection of production project `yazhaltlreodwbyeclus` and the Supabase Dashboard Data API settings completed after this audit was written.
+
+### Production schema state
+
+- Project status is `ACTIVE_HEALTHY`; the live migration ledger contains 59 entries and ends at `20261209123050`.
+- PostgreSQL currently has neither `private` nor `phase10_private`. Since neither schema exists, neither has a current owner, objects, ACLs, or default privileges.
+- The Dashboard's Exposed schemas list contains only `graphql_public` and `public` (2 of 2). Neither private schema is exposed. Automatically expose new tables is disabled; Extra search path is `public` and `extensions`.
+- No production setting or database object was changed.
+
+This closes the remote Data API exposure check for the present production state. It does not authorize exposing either private schema in the future; the public SECURITY INVOKER wrapper remains the intended API boundary.
+
+### Legacy RPC production baseline and forward compatibility
+
+Read-only catalog inspection confirmed the currently deployed `public.create_store_for_current_user(text,text,boolean)`:
+
+- Owner: `postgres`.
+- Returns: `uuid`.
+- Security: `SECURITY DEFINER`.
+- Function search path: `pg_catalog, public`.
+- EXECUTE: `authenticated` only among the inspected client roles; `anon`, `service_role`, and `PUBLIC` do not have EXECUTE.
+- Its current body is the legacy implementation that inserts directly into `public.stores`.
+
+The new forward migration preserves the exact three-argument signature and UUID return type and replaces only the function body. Its intended compatibility behavior is covered by `supabase/tests/220_phase10_cloud_link_rpc.test.sql`: a new legacy call returns a UUID; an identical retry returns the same UUID; changed settings fail closed; blocked accounts are rejected. The same authenticated-user row lock is shared with the new link RPC, so the two creation entry points serialize against each other.
+
+This is a tested compatibility design for current database behavior, not proof that all old clients have been found. The branch-source audit found no current production source call to the old RPC, but cached PWAs, APKs, separately shipped bundles, and external integrations remain outside repository evidence. Preserve the old signature and UUID return type; do not disable the old RPC or claim the deployed-client inventory is complete.
+
+### Migration and CI disposition
+
+The draft SQL is now represented as a forward branch migration at `supabase/migrations/20261210084721_phase10_cloud_link_rpc.sql`. The quality-check workflow no longer applies the draft separately; clean local migration reset now applies the official branch migration, followed by the existing database tests and concurrency test. No production migration was run.
+
+Release remains blocked until the new branch-head CI run passes, deployed legacy-client/integration inventory is resolved or explicitly risk-accepted, and the independent production migration-history/body mapping review is complete.
