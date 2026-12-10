@@ -4,6 +4,7 @@ export type StoreChangeEntityType =
   | 'payment' | 'paymentAllocation' | 'stockMovement' | 'stockCount' | 'damage'
   | 'saleReturn' | 'saleReturnLine' | 'purchaseReturn' | 'purchaseReturnLine'
   | 'dayClose' | 'suspendedCart'
+  | 'employee' | 'employeePayTerm' | 'employeeWorkEntry' | 'employeeLedgerEntry'
 
 export interface StoreChange {
   sequenceNo: number
@@ -43,6 +44,7 @@ const ENTITY_TYPES = new Set<StoreChangeEntityType>([
   'sale','saleLine','purchase','purchaseLine','debt','payment','paymentAllocation',
   'stockMovement','stockCount','damage','saleReturn','saleReturnLine',
   'purchaseReturn','purchaseReturnLine','dayClose','suspendedCart',
+  'employee','employeePayTerm','employeeWorkEntry','employeeLedgerEntry',
 ])
 const DEFAULT_TRANSACTION_LIMIT = 50
 const MAX_TRANSACTION_LIMIT = 100
