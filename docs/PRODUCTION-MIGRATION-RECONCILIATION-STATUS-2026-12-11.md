@@ -17,7 +17,7 @@ This is a source-history/reproducibility discrepancy. It is not evidence that pr
 
 ## Ten production-only migration sources
 
-The ten source files have been recovered and are archived under `docs/recovered-live-migrations/`, outside the executable Supabase migration directory:
+The ten source files have been recovered and are archived under `docs/recovered-live-migrations/`, and exact applied SQL bodies have been recovered from the production migration ledger into `docs/recovered-live-ledger-bodies/`, outside the executable Supabase migration directory:
 
 1. `20261209122133_expiry_lot_sync.sql`
 2. `20261209122152_foreign_key_supporting_indexes.sql`
@@ -77,6 +77,9 @@ The live project has no employee payroll tables. Keep this migration unapplied a
 - The current employee-table inventory found no employee/payroll/work tables.
 - No production migration-ledger rows were inserted, deleted, repaired, or retimestamped during this reconciliation.
 - No production business rows were deleted or rewritten.
+- Security audit found excess `MAINTAIN`, `REFERENCES`, `TRIGGER`, and `TRUNCATE` privileges on public tables for `anon` and `authenticated`, inherited from default ACLs.
+- Migration `202612110005_revoke_excess_table_privileges` was applied to production. Verification now finds zero public base tables (41 checked) where either API role retains any of those four excess privileges. Existing SELECT/INSERT/UPDATE/DELETE grants and RLS policies were not changed.
+- Default privileges for the `postgres` migration role were corrected. Default privileges owned by `supabase_admin` remain overbroad; the connected database session is `postgres`, which is not a member of `supabase_admin`, so it cannot safely alter that role's defaults. Future tables created specifically by `supabase_admin` may inherit the excess privileges until an authorized `supabase_admin` session corrects them.
 
 ## Verification
 
@@ -88,11 +91,12 @@ This verifies the tracked migration chain on a clean disposable database. It doe
 
 ## Release gates still open
 
-1. Complete the remaining catalog comparison for the ten production-only migrations, focusing on exact overloads, grants, trigger bindings, policy definitions, and constraint validation state. Their source SQL is recovered; the expiry historical body and final repair body are now preserved exactly from the live ledger.
+1. Complete the remaining catalog comparison for the ten production-only migrations, focusing on exact overloads, grants, trigger bindings, policy definitions, and constraint validation state. Their source SQL and all ten applied bodies are now preserved; the expiry historical body and final repair body are verified against the live ledger.
 2. Preserve the fourteen version-drift pairs at their production version prefixes; their stored SQL bodies have been proven equivalent after whitespace normalization.
 3. Classify the canonical variant foundation migration without replaying it against production. The live resulting catalog is present, but no matching ledger entry exists.
 4. Keep the employee payroll migration unapplied until the complete server/client sync vertical slice, append-only enforcement, authorization, receipt/mapping, feed/snapshot, and two-device tests are implemented.
-5. Obtain a restorable production backup and demonstrate restore in an isolated target before any production release migration.
-6. Perform a final deployment/preview smoke test after the release candidate is selected.
+5. Correct the `supabase_admin` default table privileges from an authorized `supabase_admin` session; the current connected `postgres` role cannot modify that role's defaults.
+6. Obtain a restorable production backup and demonstrate restore in an isolated target before any production release migration.
+7. Perform a final deployment/preview smoke test after the release candidate is selected.
 
 **Disposition: CI is green; production migration reproducibility and release readiness remain blocked. No production schema change is authorized by this report.**
