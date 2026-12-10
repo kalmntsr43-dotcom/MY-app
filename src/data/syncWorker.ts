@@ -1176,14 +1176,14 @@ export async function resolveProductSyncConflict(
     throw new Error('تعذر ربط المنتج المحلي بنسخته السحابية؛ لم نعد محاولة الرفع.')
   }
 
-  const { data, error } = await getSupabaseClient()
-    .from('products')
-    .select('*')
-    .eq('id', mapping.remoteId)
-    .eq('store_id', storeId)
-    .single()
+  const { data, error } = await getSupabaseClient().rpc('read_product_sync_base', {
+    p_store_id: storeId,
+    p_product_id: mapping.remoteId,
+  })
   if (error) throw error
-  if (!data) throw new Error('لم نعثر على النسخة الحالية للمنتج في الخادم.')
+  if (!data || typeof data !== 'object' || Array.isArray(data)) {
+    throw new Error('لم نعثر على النسخة الحالية للمنتج في الخادم.')
+  }
 
   const baseProduct = Object.fromEntries(
     Object.entries(data as Record<string, unknown>).map(([key, value]) => [

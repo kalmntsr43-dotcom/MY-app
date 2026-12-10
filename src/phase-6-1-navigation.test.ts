@@ -43,11 +43,12 @@ describe('phase 6.1 merchant navigation and home experience', () => {
     expect(dashboard).toContain('نظرة سريعة على المحل')
   })
 
-  it('shows real operational follow-ups only when the corresponding balances exist', () => {
+  it('shows operational follow-ups only when their underlying records require attention', () => {
     expect(dashboard).toContain('data.lowStock > 0')
-    expect(dashboard).toContain('data.customerDebt > 0')
-    expect(dashboard).toContain('data.supplierDebt > 0')
-    expect(dashboard).toContain('أمور تستحق المتابعة')
+    expect(dashboard).toContain('data.unknownCostLineCount > 0')
+    expect(dashboard).toContain('expiredLots.length > 0')
+    expect(dashboard).toContain('soonToExpireLots.length > 0')
+    expect(dashboard).toContain('ما يحتاج انتباهك')
   })
 
   it('provides a working retry path if the dashboard summary fails to load', () => {

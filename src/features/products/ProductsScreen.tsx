@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { OperationsTrail } from '../../components/OperationsTrail'
 import { NavLink } from 'react-router-dom'
 import { BarcodeScanner } from '../barcode/BarcodeScanner'
 import {
@@ -435,6 +436,7 @@ export function ProductsScreen({ store }: Props) {
         </div>
         <button type="button" className="inline-flex min-h-12 shrink-0 items-center justify-center gap-2 rounded-xl bg-[#0B6B65] px-5 font-extrabold text-white shadow-[0_8px_18px_rgba(11,107,101,0.18)] transition duration-200 hover:-translate-y-0.5 hover:bg-[#095a55] active:translate-y-0 active:scale-[0.98]" onClick={openNew}><span aria-hidden="true" className="text-xl leading-none">＋</span> إضافة منتج</button>
       </header>
+      <OperationsTrail area="products" />
 
       {(error || notice) && <p className={`mt-4 rounded-xl px-4 py-3 text-sm ${error ? 'border border-red-200 bg-red-50 text-red-800' : 'border border-emerald-200 bg-emerald-50 text-emerald-800'}`} role={error ? 'alert' : 'status'}>{error || notice}</p>}
 
@@ -444,8 +446,8 @@ export function ProductsScreen({ store }: Props) {
           <div><p className="text-sm font-extrabold text-[#16324F] dark:text-slate-100">إضافة بالباركود</p><p className="mt-1 text-xs leading-5 text-slate-500 dark:text-slate-400">حدد نوع الملصق قبل المسح حتى يُحفظ الرقم في الخانة الصحيحة.</p></div>
         </div>
         <div className="mb-3 grid grid-cols-2 gap-2 rounded-xl bg-slate-100 p-1 dark:bg-slate-800">
-          <button type="button" aria-pressed={barcodeTarget === 'unit'} onClick={() => setBarcodeTarget('unit')} className={`min-h-10 rounded-lg px-2 text-xs font-extrabold transition sm:text-sm ${barcodeTarget === 'unit' ? 'bg-white text-[#0f2a47] shadow-sm dark:bg-slate-700 dark:text-white' : 'text-slate-500'}`}>باركود الحبة</button>
-          <button type="button" aria-pressed={barcodeTarget === 'carton'} onClick={() => setBarcodeTarget('carton')} className={`min-h-10 rounded-lg px-2 text-xs font-extrabold transition sm:text-sm ${barcodeTarget === 'carton' ? 'bg-white text-[#0f2a47] shadow-sm dark:bg-slate-700 dark:text-white' : 'text-slate-500'}`}>باركود الكرتون</button>
+          <button type="button" aria-pressed={barcodeTarget === 'unit'} onClick={() => setBarcodeTarget('unit')} className={`min-h-11 rounded-lg px-2 text-xs font-extrabold transition sm:text-sm ${barcodeTarget === 'unit' ? 'bg-white text-[#0f2a47] shadow-sm dark:bg-slate-700 dark:text-white' : 'text-slate-500'}`}>باركود الحبة</button>
+          <button type="button" aria-pressed={barcodeTarget === 'carton'} onClick={() => setBarcodeTarget('carton')} className={`min-h-11 rounded-lg px-2 text-xs font-extrabold transition sm:text-sm ${barcodeTarget === 'carton' ? 'bg-white text-[#0f2a47] shadow-sm dark:bg-slate-700 dark:text-white' : 'text-slate-500'}`}>باركود الكرتون</button>
         </div>
         <p className="mb-3 text-xs leading-5 text-slate-500">{barcodeTarget === 'carton' ? 'اختر هذا الخيار عند مسح ملصق الكرتون. لن يُسجَّل هذا الرقم كأنه باركود الحبة.' : 'اختر هذا الخيار لمسح باركود الوحدة التي تبيعها بالحبة.'}</p>
         <BarcodeScanner onResult={handleBarcode} onError={(message) => setError(message)} label={barcodeTarget === 'carton' ? 'مسح باركود الكرتون' : 'مسح باركود الحبة'} />
@@ -472,7 +474,7 @@ export function ProductsScreen({ store }: Props) {
         <section className="mt-5 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_10px_28px_rgba(16,36,58,0.045)] sm:p-6 dark:border-slate-700 dark:bg-[#0b2035]">
           <div className="mb-5 flex items-center justify-between gap-3 border-b border-slate-100 pb-4 dark:border-slate-700">
             <div><p className="text-xs font-bold text-[#0B6B65] dark:text-teal-300">{editing ? 'تحديث بيانات الصنف' : 'كتالوج الأصناف'}</p><h2 className="mt-1 text-lg font-black text-[#16324F] dark:text-slate-100">{editing ? 'تعديل المنتج' : 'إضافة منتج جديد'}</h2></div>
-            <button type="button" className="min-h-10 rounded-lg px-3 text-sm font-bold text-slate-500 hover:bg-slate-100" onClick={() => {
+            <button type="button" className="min-h-11 rounded-lg px-3 text-sm font-bold text-slate-500 hover:bg-slate-100" onClick={() => {
               setFormOpen(false)
               setEditing(null)
               setDraft(defaultDraft)
@@ -595,17 +597,17 @@ export function ProductsScreen({ store }: Props) {
             <div className="rounded-3xl border border-dashed border-slate-300 p-8 text-center">
               <p className="font-bold text-slate-700">لا توجد منتجات مطابقة للبحث</p>
               <p className="mt-1 text-sm text-slate-500">جرّب اسماً أقصر أو ابحث بالباركود أو التصنيف.</p>
-              <button type="button" onClick={() => setSearch('')} className="mt-3 min-h-10 rounded-xl border px-4 text-sm font-bold">مسح البحث</button>
+              <button type="button" onClick={() => setSearch('')} className="mt-3 min-h-11 rounded-xl border px-4 text-sm font-bold">مسح البحث</button>
             </div>
           )
         ) : (
           <div className="grid gap-3">
             {filtered.map((product) => (
-              <article key={product.id} className="group rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_5px_18px_rgba(16,36,58,0.035)] transition duration-200 hover:-translate-y-0.5 hover:border-teal-200 hover:shadow-[0_12px_26px_rgba(16,36,58,0.07)] dark:border-slate-700 dark:bg-[#0b2035] dark:hover:border-teal-800">
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div>
+              <article key={product.id} className="product-record group rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_5px_18px_rgba(16,36,58,0.035)] transition duration-200 hover:-translate-y-0.5 hover:border-teal-200 hover:shadow-[0_12px_26px_rgba(16,36,58,0.07)] dark:border-slate-700 dark:bg-[#0b2035] dark:hover:border-teal-800">
+                <div className="product-record-layout flex flex-wrap items-start justify-between gap-3">
+                  <div className="product-record-main min-w-0 flex-1">
                     <h2 className="text-base font-extrabold text-[#16324F] dark:text-slate-100">{product.name}</h2>
-                    <p className="mt-1 text-xs font-medium text-slate-500 dark:text-slate-400">{product.category || 'بدون تصنيف'}</p>
+                    <p className="product-record-category mt-1 text-xs font-medium text-slate-500 dark:text-slate-400">{product.category || 'بدون تصنيف'}</p>
                     {product.attributes?.expiryDate && (() => {
                       const expiryStatus = getExpiryStatus(product.attributes.expiryDate)
                       return expiryStatus && expiryStatus.days <= (store.expiryAlertDays ?? 30) ? (
@@ -617,11 +619,11 @@ export function ProductsScreen({ store }: Props) {
                     })()}
                     <div className="mt-3 flex flex-wrap gap-2">
                       <span className="rounded-lg bg-slate-100 px-3 py-2 text-xs font-bold text-slate-700 dark:bg-white/[0.06] dark:text-slate-200">المخزون: {product.quantity}</span>
-                      <span className="rounded-lg bg-teal-50 px-3 py-2 text-xs font-bold text-teal-800 dark:bg-teal-300/10 dark:text-teal-200">التجزئة: {formatMoney(product.retailPrice)}</span>
-                      <span className="rounded-lg bg-slate-50 px-3 py-2 text-xs font-bold text-slate-600 dark:bg-white/[0.04] dark:text-slate-300">الجملة: {formatMoney(product.wholesalePrice)}</span>
+                      <span className="product-record-retail rounded-lg bg-teal-50 px-3 py-2 text-xs font-bold text-teal-800 dark:bg-teal-300/10 dark:text-teal-200">التجزئة: {formatMoney(product.retailPrice)}</span>
+                      <span className="product-record-wholesale rounded-lg bg-slate-50 px-3 py-2 text-xs font-bold text-slate-600 dark:bg-white/[0.04] dark:text-slate-300">الجملة: {formatMoney(product.wholesalePrice)}</span>
                     </div>
                     {product.attributes && Object.values(product.attributes).some(Boolean) && (
-                      <p className="mt-2 flex flex-wrap gap-2 text-xs text-slate-500">
+                      <p className="product-record-details mt-2 flex flex-wrap gap-2 text-xs text-slate-500 dark:text-slate-400">
                         {Object.entries(product.attributes).filter(([, value]) => Boolean(value)).map(([key, value]) => (
                           <span key={key} className="rounded-lg bg-slate-50 px-2 py-1 dark:bg-white/[0.05]">{value}</span>
                         ))}
@@ -635,7 +637,7 @@ export function ProductsScreen({ store }: Props) {
                     )}
                     {product.quantity <= product.reorderLevel && <p className="mt-1 text-sm font-bold text-amber-700">تنبيه نقص المخزون</p>}
                   </div>
-                  <div className="flex gap-2">
+                  <div className="product-record-actions flex gap-2">
                     <button type="button" className="min-h-11 rounded-xl border px-3" onClick={() => openEdit(product)}>تعديل</button>
                     <button type="button" className="min-h-11 rounded-xl border border-teal-200 px-3 font-bold text-teal-800" onClick={() => void openVariants(product)}>المقاسات والخيارات</button>
                     {!product.archived && <button type="button" disabled={busy !== null} className="min-h-11 rounded-xl border border-red-300 px-3 text-red-700 disabled:opacity-50" onClick={() => void archive(product)}>أرشفة</button>}
@@ -651,7 +653,7 @@ export function ProductsScreen({ store }: Props) {
         <section className="mt-5 rounded-2xl border border-teal-200 bg-white p-5 shadow-lg dark:border-teal-900 dark:bg-[#0b2035]" aria-label="إدارة خيارات المنتج">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div><p className="text-xs font-bold text-teal-700">إدارة المتغيرات</p><h2 className="text-lg font-black text-[#16324F] dark:text-white">{variantProduct.name}</h2><p className="mt-1 text-xs text-slate-500">أضف المقاس أو اللون أو الموديل، ثم أدخل الكمية والتكلفة من فاتورة الشراء.</p></div>
-            <button type="button" className="min-h-10 rounded-lg border px-3 text-sm font-bold" onClick={() => setVariantProduct(null)}>إغلاق</button>
+            <button type="button" className="min-h-11 rounded-lg border px-3 text-sm font-bold" onClick={() => setVariantProduct(null)}>إغلاق</button>
           </div>
           <div className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
             <input className="min-h-11 rounded-xl border px-3 dark:border-slate-700 dark:bg-[#0f2a47]" placeholder={variantProduct.category === 'أحذية' ? 'مقاس الحذاء (مثل 40 أو 42)' : variantProduct.category === 'ملابس' || variantProduct.category === 'ملابس وأحذية' ? 'مقاس الملابس (S أو M أو XL)' : variantProduct.category === 'عطور وتجميل' ? 'حجم العبوة (30 أو 50 أو 100 مل)' : variantProduct.category === 'جوالات وإلكترونيات' ? 'السعة أو المواصفة' : 'الحجم أو المقاس'} value={variantDraft.size} onChange={(e) => setVariantDraft({ ...variantDraft, size: e.target.value })} />
@@ -677,8 +679,8 @@ export function ProductsScreen({ store }: Props) {
                 <div><p className="font-bold">{[variant.size, variant.color, variant.model].filter(Boolean).join(' / ')}</p><p className="text-xs text-slate-500">{variant.sku || variant.barcode || 'بدون رمز'}</p></div>
                 <div className="flex flex-wrap items-center gap-2">
                   <div className="text-sm font-bold tabular-nums">المخزون: {variant.quantity} · {formatMoney(variant.retailPrice)}</div>
-                  <button type="button" onClick={() => editVariant(variant)} className="min-h-9 rounded-lg border border-slate-200 px-3 text-xs font-bold text-[#16324F] dark:border-slate-600 dark:text-slate-200">تعديل</button>
-                  <button type="button" disabled={variantBusy} onClick={() => void archiveVariant(variant)} className="min-h-9 rounded-lg border border-red-200 px-3 text-xs font-bold text-red-700 disabled:opacity-50">أرشفة</button>
+                  <button type="button" onClick={() => editVariant(variant)} className="min-h-11 rounded-lg border border-slate-200 px-3 text-xs font-bold text-[#16324F] dark:border-slate-600 dark:text-slate-200">تعديل</button>
+                  <button type="button" disabled={variantBusy} onClick={() => void archiveVariant(variant)} className="min-h-11 rounded-lg border border-red-200 px-3 text-xs font-bold text-red-700 disabled:opacity-50">أرشفة</button>
                 </div>
               </div>
             ))}

@@ -360,23 +360,17 @@ describe('ordered sync worker', () => {
       retailPrice: 175, wholesalePrice: 130, reorderLevel: 0, archived: false,
       createdAt: '2026-12-08T10:00:00.000Z', updatedAt: '2026-12-08T10:01:00.000Z',
     })
-    const query = {
-      eq: vi.fn(),
-      single: vi.fn().mockResolvedValue({
-        data: {
-          id: remoteProductId, store_id: STORE_ID, name: 'نسخة الجهاز الآخر',
-          quantity: 7, unit: 'piece', units_per_carton: 1, stock_value: 700,
-          last_known_cost: 100, retail_price: 160, wholesale_price: 130,
-          reorder_level: 0, archived: false,
-          created_at: '2026-12-08T10:00:00.000Z', updated_at: '2026-12-08T10:02:00.000Z',
-        },
-        error: null,
-      }),
-    }
-    query.eq.mockReturnValue(query)
-    vi.mocked(getSupabaseClient).mockReturnValue({
-      from: vi.fn().mockReturnValue({ select: vi.fn().mockReturnValue(query) }),
-    } as never)
+    const rpc = vi.fn().mockResolvedValue({
+      data: {
+        id: remoteProductId, store_id: STORE_ID, name: 'نسخة الجهاز الآخر',
+        quantity: 7, unit: 'piece', units_per_carton: 1, stock_value: 700,
+        last_known_cost: 100, retail_price: 160, wholesale_price: 130,
+        reorder_level: 0, archived: false,
+        created_at: '2026-12-08T10:00:00.000Z', updated_at: '2026-12-08T10:02:00.000Z',
+      },
+      error: null,
+    })
+    vi.mocked(getSupabaseClient).mockReturnValue({ rpc } as never)
     const event = await enqueueSyncEvent({
       storeId: STORE_ID,
       eventType: 'product.updated',
@@ -394,7 +388,9 @@ describe('ordered sync worker', () => {
 
     expect(await getProductSyncConflict(STORE_ID)).toMatchObject({ id: event.id, status: 'conflict' })
     await resolveProductSyncConflict(STORE_ID, event.id, 'keep_remote')
-    expect(query.eq).toHaveBeenCalledWith('id', remoteProductId)
+    expect(rpc).toHaveBeenCalledWith('read_product_sync_base', {
+      p_store_id: STORE_ID, p_product_id: remoteProductId,
+    })
     expect(await getProductSyncConflict(STORE_ID)).toBeUndefined()
     expect(await db.syncOutbox.get(event.id)).toBeUndefined()
     expect(await db.products.get(productId)).toMatchObject({
@@ -420,25 +416,16 @@ describe('ordered sync worker', () => {
       message: 'catalog_conflict_product_changed_on_another_device',
     })
 
-    const query = {
-      eq: vi.fn(),
-      single: vi.fn().mockResolvedValue({
-        data: {
-          id: productId, store_id: STORE_ID, name: 'نسخة الخادم',
-          unit: 'piece', units_per_carton: 1, quantity: 8, stock_value: 800,
-          last_known_cost: 100, retail_price: 160, wholesale_price: 140,
-          reorder_level: 1, archived: false,
-        },
-        error: null,
-      }),
-    }
-    query.eq.mockReturnValue(query)
-    const client = {
-      from: vi.fn().mockReturnValue({
-        select: vi.fn().mockReturnValue(query),
-      }),
-    }
-    vi.mocked(getSupabaseClient).mockReturnValue(client as never)
+    const rpc = vi.fn().mockResolvedValue({
+      data: {
+        id: productId, store_id: STORE_ID, name: 'نسخة الخادم',
+        unit: 'piece', units_per_carton: 1, quantity: 8, stock_value: 800,
+        last_known_cost: 100, retail_price: 160, wholesale_price: 140,
+        reorder_level: 1, archived: false,
+      },
+      error: null,
+    })
+    vi.mocked(getSupabaseClient).mockReturnValue({ rpc } as never)
 
     await resolveProductSyncConflict(STORE_ID, event.id, 'keep_local')
 

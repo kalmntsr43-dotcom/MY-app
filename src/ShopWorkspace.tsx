@@ -84,6 +84,7 @@ export default function ShopWorkspace() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [moreOpen, setMoreOpen] = useState(false)
+  const [isOnline, setIsOnline] = useState(() => typeof navigator === 'undefined' ? true : navigator.onLine)
   const [isAdmin, setIsAdmin] = useState(false)
   const [syncNotice, setSyncNotice] = useState('')
   const [productSyncConflict, setProductSyncConflict] = useState<{ id: string; name: string } | null>(null)
@@ -166,6 +167,16 @@ export default function ShopWorkspace() {
   }
 
   useEffect(() => { void loadStore() }, [])
+
+  useEffect(() => {
+    const updateConnection = () => setIsOnline(navigator.onLine)
+    window.addEventListener('online', updateConnection)
+    window.addEventListener('offline', updateConnection)
+    return () => {
+      window.removeEventListener('online', updateConnection)
+      window.removeEventListener('offline', updateConnection)
+    }
+  }, [])
 
   useEffect(() => {
     if (!store?.id) return
@@ -306,21 +317,30 @@ export default function ShopWorkspace() {
             <NavLink to="/" aria-label="العودة إلى الرئيسية" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-[#214668] to-[#0B6B65] text-white shadow-[0_7px_18px_rgba(11,107,101,.2)] ring-1 ring-white/20">
               <Store size={21} />
             </NavLink>
-            <div className="min-w-0">
-              <p className="truncate text-sm font-black text-[#0f2a47] sm:text-base">دفتر المحل الذكي</p>
-              <p className="truncate text-xs text-slate-500">{store.name} <span className="mx-1 text-slate-300">/</span> {activeNavigation.label}</p>
+            <div className="flex min-w-0 items-center gap-2">
+              <div className="min-w-0">
+                <p className="truncate text-sm font-black text-[#0f2a47] sm:text-base">دفتر المحل الذكي</p>
+                <p className="truncate text-xs text-slate-500">{store.name} <span className="mx-1 text-slate-300">/</span> {activeNavigation.label}</p>
+              </div>
+              <span className="shrink-0 rounded-full border border-[#c9e4df] bg-[#edf8f5] px-2 py-1 text-[10px] font-extrabold text-[#075e57]">
+                <span className="sr-only">الدور الحالي: </span>{store.role === 'owner' ? 'مالك' : store.role === 'manager' ? 'مدير' : 'كاشير'}
+              </span>
+              <span role="status" aria-live="polite" title="مؤشر اتصال الشبكة فقط؛ لا يؤكد الوصول للإنترنت أو اكتمال المزامنة" className={`inline-flex shrink-0 items-center gap-1 rounded-full px-1.5 py-1 text-[10px] font-bold sm:hidden ${isOnline ? 'bg-emerald-50 text-emerald-800' : 'bg-amber-50 text-amber-900'}`}>
+                <span className="sr-only">حالة الشبكة: </span><span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${isOnline ? 'bg-emerald-500' : 'bg-amber-500'}`} />
+                <span className="max-[360px]:sr-only">{isOnline ? 'متصلة' : 'بلا شبكة'}</span>
+              </span>
             </div>
           </div>
-          <div className="hidden items-center gap-2 rounded-full border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-600 sm:flex">
-            <span className="h-2 w-2 rounded-full bg-slate-400" />
-            إدارة المحل
+          <div className={"hidden items-center gap-2 rounded-full border px-3 py-2 text-xs font-bold sm:flex " + (isOnline ? "border-emerald-200 bg-emerald-50 text-emerald-800" : "border-amber-200 bg-amber-50 text-amber-900")} title="مؤشر اتصال الشبكة فقط؛ لا يؤكد الوصول للإنترنت أو اكتمال المزامنة">
+            <span className={"h-2 w-2 rounded-full " + (isOnline ? "bg-emerald-500" : "bg-amber-500")} />
+            {isOnline ? 'الشبكة متصلة' : 'لا توجد شبكة'}
           </div>
           <div className="flex shrink-0 items-center gap-2">
-            <NavLink to="/settings" aria-label="إعدادات المحل" className="flex min-h-10 items-center gap-2 rounded-xl border border-slate-200 px-3 text-xs font-bold text-slate-700 transition hover:bg-slate-50">
-              <Settings size={16} /><span className="hidden sm:inline">الإعدادات</span>
+            <NavLink to="/settings" aria-label="إعدادات المحل" className="flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-xl border border-slate-200 px-3 text-xs font-bold text-slate-700 transition hover:bg-slate-50 sm:min-w-0">
+              <Settings size={17} /><span className="hidden sm:inline">الإعدادات</span>
             </NavLink>
-            <button type="button" onClick={() => void handleSignOut()} aria-label="تسجيل الخروج" className="flex min-h-10 items-center gap-2 rounded-xl border border-slate-200 px-3 text-xs font-bold text-slate-700 transition hover:bg-slate-50">
-              <LogOut size={16} /><span className="hidden sm:inline">خروج</span>
+            <button type="button" onClick={() => void handleSignOut()} aria-label="تسجيل الخروج" className="flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-xl border border-slate-200 px-3 text-xs font-bold text-slate-700 transition hover:bg-slate-50 sm:min-w-0">
+              <LogOut size={17} /><span className="hidden sm:inline">خروج</span>
             </button>
           </div>
         </div>
@@ -338,14 +358,14 @@ export default function ShopWorkspace() {
                   <button
                     type="button"
                     onClick={() => void handleResolveProductConflict('keep_remote')}
-                    className="min-h-10 rounded-lg border border-amber-300 bg-white px-3 font-bold text-amber-900 hover:bg-amber-100"
+                    className="min-h-11 rounded-lg border border-amber-300 bg-white px-3 font-bold text-amber-900 hover:bg-amber-100"
                   >
                     اعتماد نسخة الجهاز الآخر
                   </button>
                   <button
                     type="button"
                     onClick={() => void handleResolveProductConflict('keep_local')}
-                    className="min-h-10 rounded-lg bg-[#0f2a47] px-3 font-bold text-white hover:bg-[#183a5c]"
+                    className="min-h-11 rounded-lg bg-[#0f2a47] px-3 font-bold text-white hover:bg-[#183a5c]"
                   >
                     الاحتفاظ بتعديلي
                   </button>
@@ -357,23 +377,23 @@ export default function ShopWorkspace() {
       )}
 
       <div className="mx-auto flex max-w-[1600px]">
-        <aside className="workspace-sidebar sticky top-[68px] hidden h-[calc(100vh-68px)] w-[272px] shrink-0 flex-col overflow-y-auto border-l border-slate-200 bg-white px-3 py-4 lg:flex">
-          <div className="mb-5 rounded-2xl border border-slate-100 bg-gradient-to-br from-[#F5F8FA] to-[#EAF2F4] p-3.5">
-            <p className="text-[11px] font-bold text-slate-500">المحل الحالي</p>
+        <aside className="workspace-sidebar sticky top-[72px] hidden h-[calc(100vh-72px)] w-[248px] shrink-0 flex-col overflow-y-auto border-l border-slate-200 bg-white px-3 py-4 lg:flex">
+          <div className="workspace-store-card mb-6 rounded-2xl border border-slate-100 p-4">
+            <p className="text-[11px] font-bold text-slate-500">تعمل الآن في</p>
             <p className="mt-1 truncate text-sm font-black text-[#0f2a47]">{store.name}</p>
           </div>
-          <nav aria-label="القائمة الرئيسية" className="space-y-6">
+          <nav aria-label="القائمة الرئيسية" className="space-y-7">
             {visibleNavigationGroups.map((group) => (
               <div key={group.title}>
-                <p className="mb-2.5 px-3 text-[10px] font-black tracking-[.08em] text-slate-400">{group.title}</p>
+                <p className="mb-3 px-3 text-[11px] font-extrabold text-slate-400">{group.title}</p>
                 <div className="space-y-1">
                   {group.items.map((item) => {
                     const Icon = item.icon
                     return (
-                      <NavLink key={item.to} to={item.to} end={item.to === '/'} className={({ isActive }) => `flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-bold transition ${isActive ? 'workspace-nav-link bg-[#0f2a47] text-white shadow-sm' : 'workspace-nav-link text-slate-600 hover:bg-slate-100 hover:text-[#0f2a47]'}`}>
+                      <NavLink key={item.to} to={item.to} end={item.to === '/'} className={({ isActive }) => `flex min-h-12 items-center gap-3 rounded-xl px-3.5 text-sm font-bold transition-colors ${isActive ? 'workspace-nav-link is-active' : 'workspace-nav-link text-slate-600 hover:bg-slate-50 hover:text-[#0f2a47]'}`}>
                         <Icon size={18} strokeWidth={2.1} />
                         <span>{item.label}</span>
-                        {'primary' in item && item.primary && <span className="mr-auto rounded-full bg-[#e8590c] px-2 py-0.5 text-[10px] font-extrabold text-white">ابدأ</span>}
+                        {'primary' in item && item.primary && <span className="mr-auto rounded-full workspace-nav-hint px-2 py-1 text-[10px] font-extrabold">مباشر</span>}
                       </NavLink>
                     )
                   })}
@@ -381,7 +401,7 @@ export default function ShopWorkspace() {
               </div>
             ))}
           </nav>
-          <div className="mt-auto rounded-2xl border border-slate-200/80 bg-gradient-to-br from-white to-slate-50 p-3.5 shadow-[0_4px_16px_rgba(16,36,58,.035)]">
+          <div className="workspace-currency mt-auto rounded-2xl border border-slate-200/80 p-4">
             <p className="text-xs font-bold text-[#0f2a47]">العملة المعتمدة</p>
             <p className="mt-1 text-xs text-slate-500">الريال اليمني · ر.ي</p>
           </div>
@@ -415,13 +435,13 @@ export default function ShopWorkspace() {
           {visibleNavigation.filter((item) => mobilePrimary.includes(item.to)).map((item) => {
             const Icon = item.icon
             return (
-              <NavLink key={item.to} to={item.to} end={item.to === '/'} className={({ isActive }) => `flex min-h-14 flex-col items-center justify-center gap-1 rounded-xl text-[10px] font-extrabold transition ${isActive ? 'mobile-nav-link bg-[#0f2a47] text-white' : 'mobile-nav-link text-slate-500 hover:bg-slate-50'}`}>
+              <NavLink key={item.to} to={item.to} end={item.to === '/'} className={({ isActive }) => `flex min-h-[58px] flex-col items-center justify-center gap-1.5 rounded-xl text-[11px] font-extrabold transition-colors ${item.to === '/pos' ? 'mobile-sale-link' : isActive ? 'mobile-nav-link is-active' : 'mobile-nav-link text-slate-500 hover:bg-slate-50'}`}>
                 <Icon size={19} strokeWidth={2.2} />
                 {item.mobile}
               </NavLink>
             )
           })}
-          <button ref={moreTriggerRef} type="button" onClick={() => setMoreOpen((value) => !value)} aria-haspopup="dialog" aria-expanded={moreOpen} aria-controls="mobile-more-menu" className={`flex min-h-14 flex-col items-center justify-center gap-1 rounded-xl text-[10px] font-extrabold transition ${moreOpen || hasMoreActive ? 'bg-[#0f2a47] text-white' : 'text-slate-500 hover:bg-slate-50'}`}>
+          <button ref={moreTriggerRef} type="button" onClick={() => setMoreOpen((value) => !value)} aria-haspopup="dialog" aria-expanded={moreOpen} aria-controls="mobile-more-menu" className={`flex min-h-[58px] flex-col items-center justify-center gap-1.5 rounded-xl text-[11px] font-extrabold transition-colors ${moreOpen || hasMoreActive ? 'mobile-nav-link is-active' : 'text-slate-500 hover:bg-slate-50'}`}>
             {moreOpen ? <X size={19} /> : <Menu size={19} />}
             المزيد
           </button>
@@ -429,14 +449,14 @@ export default function ShopWorkspace() {
       </nav>
 
       {moreOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-950/35 lg:hidden" onClick={() => setMoreOpen(false)}>
+        <div className="mobile-menu-backdrop fixed inset-0 z-50 bg-slate-950/35 lg:hidden" onClick={() => setMoreOpen(false)}>
           <section ref={moreDialogRef} id="mobile-more-menu" role="dialog" aria-modal="true" aria-labelledby="mobile-more-title" className="mobile-menu-sheet absolute inset-x-3 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] max-h-[72vh] overflow-y-auto rounded-[24px] border border-slate-200 bg-white p-4 shadow-[0_18px_55px_rgba(15,34,56,0.18)]" onClick={(event) => event.stopPropagation()}>
             <div className="mb-3 flex items-center justify-between">
               <div>
                 <h2 id="mobile-more-title" className="font-black text-slate-900">كل أقسام المحل</h2>
                 <p className="mt-1 text-xs text-slate-500">اختر القسم الذي تريد العمل فيه</p>
               </div>
-              <button ref={moreCloseRef} type="button" onClick={() => setMoreOpen(false)} aria-label="إغلاق قائمة الأقسام" className="flex h-10 w-10 items-center justify-center rounded-xl bg-slate-100 text-slate-600"><X size={18} /></button>
+              <button ref={moreCloseRef} type="button" onClick={() => setMoreOpen(false)} aria-label="إغلاق قائمة الأقسام" className="flex h-11 w-11 items-center justify-center rounded-xl bg-slate-100 text-slate-600"><X size={18} /></button>
             </div>
             <div className="grid grid-cols-2 gap-2">
               {visibleNavigation.filter((item) => !mobilePrimary.includes(item.to)).map((item) => {

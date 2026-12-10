@@ -283,12 +283,14 @@ select is(
   'purchase sync uses the mapped remote product and adds stock'
 );
 
+set local role postgres;
 select is(
   (select stock_value from public.products
    where id='20000000-0000-4000-8000-000000000081'),
   1200::bigint,
   'purchase sync adds the acquisition cost to stock value'
 );
+set local role authenticated;
 
 select is(
   (select balance from public.suppliers

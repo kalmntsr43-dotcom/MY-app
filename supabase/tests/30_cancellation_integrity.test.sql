@@ -150,12 +150,14 @@ select is(
   'sale cancellation restores product quantity'
 );
 
+set local role postgres;
 select is(
   (select stock_value from public.products
    where id='20000000-0000-4000-8000-000000000021'),
   1000::bigint,
   'sale cancellation restores the recorded cost value'
 );
+set local role authenticated;
 
 select is(
   (select balance from public.customers
@@ -287,12 +289,14 @@ select is(
   'purchase cancellation removes the received quantity'
 );
 
+set local role postgres;
 select is(
   (select stock_value from public.products
    where id='20000000-0000-4000-8000-000000000031'),
   0::bigint,
   'purchase cancellation removes the received stock value'
 );
+set local role authenticated;
 
 select is(
   (select balance from public.suppliers

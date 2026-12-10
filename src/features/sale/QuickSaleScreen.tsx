@@ -77,6 +77,10 @@ export function QuickSaleScreen({ store }: Props) {
   const [saving, setSaving] = useState(false)
   // Synchronous guard prevents two checkout calls before React renders the disabled button.
   const checkoutInFlight = useRef(false)
+  const searchInputRef = useRef<HTMLInputElement>(null)
+  const cartPanelRef = useRef<HTMLElement>(null)
+  const variantDialogRef = useRef<HTMLDivElement>(null)
+  const variantCloseRef = useRef<HTMLButtonElement>(null)
   const checkoutAttempt = useRef<{ signature: string; key: string } | null>(null)
   const [favorites, setFavorites] = useState<string[]>(() => {
     try {
@@ -117,6 +121,61 @@ export function QuickSaleScreen({ store }: Props) {
 
   const filtered = useMemo(() => filterPosProducts(products, search), [products, search])
 
+  // F2 returns the cashier to product search; Escape clears only that search field.
+  useEffect(() => {
+    const handlePosShortcut = (event: KeyboardEvent) => {
+      if (event.key === 'F2' && !variantPickerProduct) {
+        event.preventDefault()
+        searchInputRef.current?.focus()
+        searchInputRef.current?.select()
+      }
+      if (event.key === 'Escape' && variantPickerProduct) {
+        event.preventDefault()
+        setVariantPickerProduct(null)
+        return
+      }
+      if (event.key === 'Escape' && document.activeElement === searchInputRef.current && search) {
+        event.preventDefault()
+        setSearch('')
+        setVisibleProductCount(24)
+      }
+    }
+    window.addEventListener('keydown', handlePosShortcut)
+    return () => window.removeEventListener('keydown', handlePosShortcut)
+  }, [search, variantPickerProduct])
+
+  useEffect(() => {
+    if (!variantPickerProduct) return
+    const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    variantCloseRef.current?.focus()
+
+    const keepFocusInsideDialog = (event: KeyboardEvent) => {
+      if (event.key !== 'Tab') return
+      const focusable = variantDialogRef.current?.querySelectorAll<HTMLElement>(
+        'button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+      )
+      if (!focusable?.length) {
+        event.preventDefault()
+        return
+      }
+      const first = focusable[0]
+      const last = focusable[focusable.length - 1]
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault()
+        last.focus()
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault()
+        first.focus()
+      }
+    }
+
+    window.addEventListener('keydown', keepFocusInsideDialog)
+    return () => {
+      window.removeEventListener('keydown', keepFocusInsideDialog)
+      if (previousFocus?.isConnected) previousFocus.focus()
+    }
+  }, [variantPickerProduct])
+
   const parsedDiscount = (() => {
     try { return parseIntegerAmount(discount || '0') } catch { return null }
   })()
@@ -134,6 +193,7 @@ export function QuickSaleScreen({ store }: Props) {
   }
 
   const addVariant = useCallback((product: Product, variant: ProductVariant, unit: SaleQuantityUnit = product.unit === 'gram' ? 'kilogram' : 'piece') => {
+    setSuccess(null)
     const unitPrice = unit === 'carton' ? variant.retailPrice * product.unitsPerCarton : variant.retailPrice
     const variantLabel = variantDisplayLabel(variant)
     setLines((current) => {
@@ -145,6 +205,7 @@ export function QuickSaleScreen({ store }: Props) {
   }, [])
 
   const addProduct = useCallback((product: Product, unit: SaleQuantityUnit = product.unit === 'gram' ? 'kilogram' : 'piece') => {
+    setSuccess(null)
     const variants = productVariants.filter((variant) => variant.productId === product.id && !variant.archived)
     if (variants.length > 0) {
       setVariantPickerProduct(product)
@@ -209,6 +270,7 @@ export function QuickSaleScreen({ store }: Props) {
   }
 
   async function restoreCart(cart: SuspendedCart) {
+    setSuccess(null)
     if (lines.length > 0) {
       const confirmed = window.confirm('لديك أصناف في سلة البيع الحالية. استعاد السلة المعلقة سيستبدلها. هل تريد المتابعة؟')
       if (!confirmed) return
@@ -410,9 +472,9 @@ export function QuickSaleScreen({ store }: Props) {
   return (
     <>
     {variantPickerProduct && (
-      <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4" role="dialog" aria-modal="true" aria-label="اختيار مقاس أو لون المنتج">
+      <div ref={variantDialogRef} className="pos-variant-backdrop fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4" role="dialog" aria-modal="true" aria-labelledby="variant-picker-title">
         <section className="w-full max-w-lg rounded-2xl bg-white p-5 shadow-2xl dark:bg-[#0b2035]">
-          <div className="flex items-center justify-between gap-3"><div><p className="text-xs font-bold text-teal-700">اختر الخيار المطلوب</p><h2 className="text-lg font-black text-[#0f2a47] dark:text-white">{variantPickerProduct.name}</h2></div><button type="button" className="min-h-10 rounded-lg border px-3 text-sm" onClick={() => setVariantPickerProduct(null)}>إغلاق</button></div>
+          <div className="flex items-center justify-between gap-3"><div><p className="text-xs font-bold text-teal-700">اختر الخيار المطلوب</p><h2 id="variant-picker-title" className="text-lg font-black text-[#0f2a47] dark:text-white">{variantPickerProduct.name}</h2></div><button ref={variantCloseRef} type="button" className="min-h-11 min-w-11 rounded-lg border px-3 text-sm" onClick={() => setVariantPickerProduct(null)}>إغلاق</button></div>
           <div className="mt-4 grid grid-cols-2 gap-2">
             {productVariants.filter((variant) => variant.productId === variantPickerProduct.id && !variant.archived).map((variant) => (
               <button key={variant.id} type="button" onClick={() => addVariant(variantPickerProduct, variant)} className="min-h-16 rounded-xl border border-slate-200 p-3 text-right transition hover:border-[#e8590c] dark:border-slate-700">
@@ -454,7 +516,10 @@ export function QuickSaleScreen({ store }: Props) {
               </button>
             )}
           </div>
-          <input className="quick-sale-search min-h-[54px] w-full rounded-xl border border-slate-200 bg-white px-4 text-sm shadow-[0_2px_8px_rgba(15,34,56,0.035)] outline-none transition placeholder:text-slate-400 focus:border-[#e8590c] focus:ring-4 focus:ring-orange-500/10 dark:border-slate-700 dark:bg-[#0b2035]" placeholder="بحث عن منتج أو باركود" aria-label="بحث المنتجات بالاسم أو الباركود" value={search} onChange={(event) => { setSearch(event.target.value); setVisibleProductCount(24) }} />
+          <div className="quick-sale-search-wrap">
+          <input ref={searchInputRef} className="quick-sale-search min-h-[54px] w-full rounded-xl border border-slate-200 bg-white px-4 text-sm shadow-[0_2px_8px_rgba(15,34,56,0.035)] outline-none transition placeholder:text-slate-400 focus:border-[#e8590c] focus:ring-4 focus:ring-orange-500/10 dark:border-slate-700 dark:bg-[#0b2035]" placeholder="بحث عن منتج أو باركود" aria-label="بحث المنتجات بالاسم أو الباركود" value={search} onChange={(event) => { setSearch(event.target.value); setVisibleProductCount(24) }} />
+          <p className="quick-sale-search-hint mt-2 px-1 text-[11px] text-slate-500">للبحث السريع اضغط F2 · استخدم قارئ الباركود وحقل البحث نشط</p>
+          </div>
           <div className="mb-3 mt-4 flex items-center justify-between gap-2 px-1">
             <p className="text-sm font-bold text-slate-700">{search.trim() ? 'نتائج البحث' : 'منتجات المحل'} <span className="font-normal text-slate-500">({filtered.length})</span></p>
           </div>
@@ -473,7 +538,7 @@ export function QuickSaleScreen({ store }: Props) {
           <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
             {filtered.slice(0, visibleProductCount).map((product) => (
               <article key={product.id} className="quick-sale-product-card group relative rounded-2xl border border-slate-200/80 bg-white p-3 shadow-[0_2px_10px_rgba(15,34,56,0.035)] transition hover:-translate-y-0.5 hover:border-[#e8590c]/50 hover:shadow-md dark:border-slate-700 dark:bg-[#0b2035]">
-                <button type="button" className="absolute left-2 top-2 grid size-8 place-items-center rounded-lg text-lg text-amber-500 transition hover:bg-amber-50" aria-label={favorites.includes(product.id) ? 'إزالة من المفضلة' : 'إضافة إلى المفضلة'} aria-pressed={favorites.includes(product.id)} onClick={() => toggleFavorite(product.id)}>{favorites.includes(product.id) ? '★' : '☆'}</button>
+                <button type="button" className="absolute left-2 top-2 grid size-11 place-items-center rounded-lg text-lg text-amber-500 transition hover:bg-amber-50" aria-label={favorites.includes(product.id) ? 'إزالة من المفضلة' : 'إضافة إلى المفضلة'} aria-pressed={favorites.includes(product.id)} onClick={() => toggleFavorite(product.id)}>{favorites.includes(product.id) ? '★' : '☆'}</button>
                 <button type="button" aria-label={`إضافة ${product.name} إلى السلة`} className="min-h-24 w-full rounded-xl px-1 pt-2 text-right focus-visible:outline-offset-4" onClick={() => addProduct(product)}>
                   <span className="block min-h-10 pl-7 text-sm font-extrabold leading-6 text-[#0f2238] dark:text-slate-100">{product.name}</span>
                   <span className="mt-2 block text-base font-black tabular-nums text-[#e8590c]">{formatMoney(product.retailPrice)}</span>
@@ -489,7 +554,7 @@ export function QuickSaleScreen({ store }: Props) {
           )}
         </section>
 
-        <aside className="quick-sale-cart rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_8px_28px_rgba(15,34,56,0.055)] lg:sticky lg:top-24 lg:self-start dark:border-slate-700 dark:bg-[#0b2035]">
+        <aside ref={cartPanelRef} id="quick-sale-cart-panel" aria-label="سلة البيع ومراجعة الدفع" className="quick-sale-cart rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_8px_28px_rgba(15,34,56,0.055)] lg:sticky lg:top-24 lg:self-start dark:border-slate-700 dark:bg-[#0b2035]">
           <div className="flex items-center justify-between gap-3">
             <h2 className="text-base font-black text-[#0f2a47] dark:text-white">سلة البيع</h2>
             <span className="rounded-lg bg-orange-50 px-3 py-1.5 text-xs font-extrabold text-[#c84d0b] dark:bg-orange-300/10 dark:text-orange-200">{lines.length} أصناف</span>
@@ -502,7 +567,7 @@ export function QuickSaleScreen({ store }: Props) {
                 <div key={`${line.product.id}:${line.variantId ?? 'base'}:${line.unit}`} className="rounded-xl border border-slate-200/80 bg-slate-50/40 p-3 dark:border-slate-700 dark:bg-white/[0.02]">
                   <div className="flex items-start justify-between gap-2">
                     <span className="min-w-0 break-words text-sm font-extrabold text-slate-900 dark:text-slate-100">{line.product.name}{line.variantLabel ? <span className="mt-1 block text-xs font-bold text-teal-700">{line.variantLabel}</span> : null}{!line.variantId && line.product.attributes && Object.keys(line.product.attributes).length > 0 ? <span className="mt-1 block text-[10px] font-medium text-slate-500">{formatAttributeEntries(line.product.attributes).join(' · ')}</span> : null}</span>
-                    <button type="button" className="shrink-0 rounded-lg px-2 py-1 text-xs font-bold text-red-600 hover:bg-red-50 dark:hover:bg-red-300/10" onClick={() => setLines((current) => current.filter((_, lineIndex) => lineIndex !== index))}>حذف</button>
+                    <button type="button" className="min-h-11 min-w-11 shrink-0 rounded-lg px-2 py-1 text-xs font-bold text-red-600 hover:bg-red-50 dark:hover:bg-red-300/10" onClick={() => setLines((current) => current.filter((_, lineIndex) => lineIndex !== index))}>حذف</button>
                   </div>
                   <div className="mt-3 grid grid-cols-3 gap-2">
                     <label className="min-w-0 text-[10px] font-bold text-slate-500 dark:text-slate-400">الكمية
@@ -576,7 +641,7 @@ export function QuickSaleScreen({ store }: Props) {
                 <p className="text-xs font-bold text-slate-600 dark:text-slate-300">المبلغ المطلوب</p>
                 <p className="mt-1 text-2xl font-black tabular-nums text-[#0f2a47] dark:text-white">{formatMoney(total)}</p>
               </div>
-              <button type="button" disabled={saving} className="quick-sale-checkout min-h-[54px] w-full rounded-xl bg-[#e8590c] font-black text-white shadow-[0_6px_16px_rgba(232,89,12,0.16)] transition hover:bg-[#cf4e0b] focus-visible:outline focus-visible:outline-4 focus-visible:outline-orange-200 disabled:cursor-not-allowed disabled:opacity-40" onClick={checkout}>{saving ? 'جارٍ إتمام البيع...' : 'إتمام البيع وحفظ الفاتورة'}</button>
+              <button type="button" disabled={saving} aria-busy={saving} className="quick-sale-checkout min-h-[54px] w-full rounded-xl bg-[#e8590c] font-black text-white shadow-[0_6px_16px_rgba(232,89,12,0.16)] transition hover:bg-[#cf4e0b] focus-visible:outline focus-visible:outline-4 focus-visible:outline-orange-200 disabled:cursor-not-allowed disabled:opacity-40" onClick={checkout}>{saving ? 'جارٍ إتمام البيع...' : 'إتمام البيع وحفظ الفاتورة'}</button>
             </div>
           )}
 
@@ -585,7 +650,7 @@ export function QuickSaleScreen({ store }: Props) {
               <p className="font-bold">تم حفظ الفاتورة بنجاح</p>
               <p className="mt-1 text-xs">رقم الفاتورة: {success.id.slice(0, 8)} · الإجمالي: {formatMoney(success.total)}</p>
               <div className="mt-2 flex flex-wrap gap-3">
-                <button type="button" className="underline" onClick={() => printReceipt(success)}>طباعة / حفظ PDF</button>
+                <button type="button" className="inline-flex min-h-11 items-center justify-center rounded-lg px-3 text-sm font-bold underline underline-offset-4" onClick={() => printReceipt(success)}>طباعة / حفظ PDF</button>
                 <button type="button" className="underline" onClick={() => shareReceiptWhatsApp(success)}>إرسال ملخص واتساب</button>
                 <button type="button" className="underline" onClick={() => void shareReceiptPdfWhatsApp(success)}>إرسال PDF عبر واتساب</button>
                 <button type="button" className="underline" onClick={() => setSuccess(null)}>إغلاق</button>
@@ -606,6 +671,17 @@ export function QuickSaleScreen({ store }: Props) {
         </aside>
       </div>
     </main>
+    {lines.length > 0 && !success && (
+      <div className="quick-sale-mobile-dock" role="region" aria-label="ملخص سلة البيع">
+        <div className="quick-sale-mobile-dock-total">
+          <span>الإجمالي الحالي</span>
+          <strong>{formatMoney(total)}</strong>
+        </div>
+        <button type="button" onClick={() => cartPanelRef.current?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' })}>
+          مراجعة السلة <span>{lines.length}</span>
+        </button>
+      </div>
+    )}
     </>
   )
 }
