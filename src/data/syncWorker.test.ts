@@ -606,13 +606,13 @@ describe('ordered sync worker', () => {
     await enqueueSyncEvent({
       storeId: STORE_ID, eventType: 'productVariant.updated',
       idempotencyKey: 'variant-update-phase12-001',
-      payload: { variant: updated, baseVariant: created },
+      payload: { schemaVersion: 1, variant: updated, baseVariant: created },
       now: new Date('2026-12-10T10:00:01.000Z'),
     })
     await enqueueSyncEvent({
       storeId: STORE_ID, eventType: 'productVariant.archived',
       idempotencyKey: 'variant-archive-phase12-001',
-      payload: { variant: archived, baseVariant: updated },
+      payload: { schemaVersion: 1, variant: archived, baseVariant: updated },
       now: new Date('2026-12-10T10:00:02.000Z'),
     })
 
@@ -810,7 +810,7 @@ describe('ordered sync worker', () => {
       quantity: 0, stockValue: 0, archived: false,
     }
     const product = { ...baseProduct, archived: true }
-    await saveSyncEntityMapping({ storeId: STORE_ID, entityType: 'product', localId: productId, remoteId: '50910000-0000-4000-8000-000000000001' })
+    await saveSyncEntityMapping({ storeId: STORE_ID, entityType: 'product', localId: productId, remoteId: productId })
     await enqueueSyncEvent({
       storeId: STORE_ID, eventType: 'product.archived',
       idempotencyKey: 'product-archive-phase12-001',
@@ -1774,56 +1774,53 @@ describe('ordered sync worker', () => {
   })
 
 
-  it('holds variant update/archive events as conflicts until the server supports base-version guards', async () => {
-    const rpc = vi.fn()
-    vi.mocked(getSupabaseClient).mockReturnValue({ rpc } as never)
-    const variant = {
-      id: '94000000-0000-4000-8000-000000000001',
-      storeId: STORE_ID,
-      productId: '94000000-0000-4000-8000-000000000002',
-      quantity: 0,
-      stockValue: 0,
-      unitCost: 0,
-      retailPrice: 150,
-      wholesalePrice: 120,
-      reorderLevel: 0,
-      archived: false,
-      attributes: { size: 'M' },
-      updatedAt: '2026-12-10T12:01:00.000Z',
+  it('syncs variant updates and archives through the server compare-and-swap RPC', async () => {
+    const rpc = mockRpc()
+    const productId = '94000000-0000-4000-8000-000000000002'
+    const localVariantId = '94000000-0000-4000-8000-000000000001'
+    const remoteVariantId = '94010000-0000-4000-8000-000000000001'
+    const baseVariant = {
+      id: localVariantId, storeId: STORE_ID, productId,
+      sku: 'VARIANT-OLD', barcode: null, size: 'M', color: 'أسود', model: null,
+      attributes: { size: 'M' }, quantity: 0, stockValue: 0, unitCost: 0,
+      retailPrice: 100, wholesalePrice: 80, reorderLevel: 0, archived: false,
     }
-    const baseVariant = { ...variant, retailPrice: 100, updatedAt: '2026-12-10T11:00:00.000Z' }
-    const update = await enqueueSyncEvent({
-      storeId: STORE_ID,
-      eventType: 'productVariant.updated',
-      idempotencyKey: 'variant-update-cas-required-001',
-      payload: { schemaVersion: 1, variant, baseVariant },
+    const updated = { ...baseVariant, sku: 'VARIANT-NEW', retailPrice: 150 }
+    const archived = { ...updated, archived: true }
+    await saveSyncEntityMapping({ storeId: STORE_ID, entityType: 'product', localId: productId, remoteId: productId })
+    await saveSyncEntityMapping({ storeId: STORE_ID, entityType: 'productVariant', localId: localVariantId, remoteId: remoteVariantId })
+    await enqueueSyncEvent({
+      storeId: STORE_ID, eventType: 'productVariant.updated',
+      idempotencyKey: 'variant-update-cas-guarded-001',
+      payload: { schemaVersion: 1, variant: updated, baseVariant },
     })
-    const archive = await enqueueSyncEvent({
-      storeId: STORE_ID,
-      eventType: 'productVariant.archived',
-      idempotencyKey: 'variant-archive-cas-required-001',
-      payload: {
-        schemaVersion: 1,
-        variant: { ...variant, archived: true },
-        baseVariant: variant,
-      },
+    await enqueueSyncEvent({
+      storeId: STORE_ID, eventType: 'productVariant.archived',
+      idempotencyKey: 'variant-archive-cas-guarded-001',
+      payload: { schemaVersion: 1, variant: archived, baseVariant: updated },
     })
 
     const result = await processSyncQueue(STORE_ID)
 
-    expect(result).toMatchObject({ claimed: 2, synced: 0, failed: 2, remaining: 2 })
-    expect(rpc).not.toHaveBeenCalled()
-    expect(await db.syncOutbox.get(update.id)).toMatchObject({
-      status: 'conflict',
-      failureCategory: 'business_conflict',
-      idempotencyKey: 'variant-update-cas-required-001',
-      payload: { variant, baseVariant },
-    })
-    expect(await db.syncOutbox.get(archive.id)).toMatchObject({
-      status: 'conflict',
-      failureCategory: 'business_conflict',
-      idempotencyKey: 'variant-archive-cas-required-001',
-    })
+    expect(result).toMatchObject({ claimed: 2, synced: 2, failed: 0, remaining: 0 })
+    expect(rpc).toHaveBeenCalledTimes(2)
+    expect(rpc).toHaveBeenNthCalledWith(1, 'apply_product_variant_maintenance_sync_event', expect.objectContaining({
+      p_local_variant_id: localVariantId,
+      p_remote_variant_id: remoteVariantId,
+      p_remote_product_id: productId,
+      p_event_type: 'productVariant.updated',
+      p_expected_base: baseVariant,
+      p_variant: updated,
+    }))
+    expect(rpc).toHaveBeenNthCalledWith(2, 'apply_product_variant_maintenance_sync_event', expect.objectContaining({
+      p_local_variant_id: localVariantId,
+      p_remote_variant_id: remoteVariantId,
+      p_remote_product_id: productId,
+      p_event_type: 'productVariant.archived',
+      p_expected_base: updated,
+      p_variant: archived,
+    }))
+    expect(await getSyncEntityMapping(STORE_ID, 'productVariant', localVariantId)).toMatchObject({ remoteId: remoteVariantId })
   })
 
   it('replays a failed Outbox request with the exact original event key', async () => {
