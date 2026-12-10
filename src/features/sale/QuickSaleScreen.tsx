@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { db } from '../../data/db'
-import { discardPendingOperationIntent, executeWithOperationIntent, listPendingOperationIntents } from '../../data/operationIntents'
+import { acknowledgeCompletedOperationIntent, discardPendingOperationIntent, executeWithOperationIntent, listPendingOperationIntents } from '../../data/operationIntents'
 import type { OperationIntentRecord } from '../../data/db'
 import { PendingOperationIntents } from '../../components/PendingOperationIntents'
 import { createSale } from '../../domain/operations'
@@ -121,7 +121,7 @@ export function QuickSaleScreen({ store }: Props) {
       const pending = await listPendingOperationIntents(store.id, 'sale')
       if (!active) return
       setPendingIntents(pending)
-      const latest = pending[pending.length - 1]
+      const latest = pending.filter((intent) => intent.executionState !== 'completed').at(-1)
       if (!latest) return
       const command = latest.payload as {
         customerId?: string
@@ -159,6 +159,13 @@ export function QuickSaleScreen({ store }: Props) {
     })
     return () => { active = false }
   }, [store.id, recoveryRevision])
+
+  async function acknowledgeCompleted(intent: OperationIntentRecord) {
+    await acknowledgeCompletedOperationIntent(intent.id)
+    const remaining = await listPendingOperationIntents(store.id, 'sale')
+    setPendingIntents(remaining)
+    if (remaining.length > 0) setRecoveryRevision((value) => value + 1)
+  }
 
   async function discardPending(intent: OperationIntentRecord) {
     await discardPendingOperationIntent(intent.id)
@@ -456,7 +463,7 @@ export function QuickSaleScreen({ store }: Props) {
       </div>
     )}
     <main className="quick-sale-page mx-auto w-full max-w-[1500px] px-3 py-5 sm:px-5 md:px-7 lg:px-8">
-      <PendingOperationIntents intents={pendingIntents} onDiscard={discardPending} />
+      <PendingOperationIntents intents={pendingIntents} onDiscard={discardPending} onAcknowledge={acknowledgeCompleted} />
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <p className="text-xs font-extrabold text-[#e8590c]">نقطة البيع</p>
