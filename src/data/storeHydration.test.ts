@@ -106,6 +106,50 @@ function snapshotWithInventoryVariantReferences(): StoreSnapshot {
   return value
 }
 
+function snapshotWithEmployeeLedger(): StoreSnapshot {
+  const value = minimalSnapshot()
+  value.rows.push(
+    row(6, 'employee', {
+      id: '91000000-0000-4000-8000-000000000141', store_id: storeId,
+      full_name: 'موظف مستعاد', status: 'active',
+      created_at: '2026-12-08T09:10:00.000Z', updated_at: '2026-12-08T09:10:00.000Z',
+    }),
+    row(7, 'employeePayTerm', {
+      id: '92000000-0000-4000-8000-000000000141', store_id: storeId,
+      employee_id: '91000000-0000-4000-8000-000000000141',
+      frequency: 'monthly', amount_yer: 30000, work_unit: 'day',
+      standard_units_per_period: 26, effective_from: '2026-01-01',
+      effective_to: null, created_at: '2026-12-08T09:10:00.000Z',
+      updated_at: '2026-12-08T09:10:00.000Z',
+    }),
+    row(8, 'employeeWorkEntry', {
+      id: '93000000-0000-4000-8000-000000000141', store_id: storeId,
+      employee_id: '91000000-0000-4000-8000-000000000141',
+      pay_term_id: '92000000-0000-4000-8000-000000000141',
+      work_date: '2026-12-08', work_unit: 'day', quantity: 1,
+      status: 'approved', approved_by: 'owner-141',
+      approved_at: '2026-12-08T09:11:00.000Z',
+      idempotency_key: 'employee-work-key-141',
+      created_at: '2026-12-08T09:10:00.000Z', updated_at: '2026-12-08T09:11:00.000Z',
+    }),
+    row(9, 'employeeLedgerEntry', {
+      id: '94000000-0000-4000-8000-000000000141', store_id: storeId,
+      employee_id: '91000000-0000-4000-8000-000000000141',
+      movement_type: 'wage_accrual', amount_yer: 1154,
+      payable_delta: 1154, advance_balance_delta: 0,
+      date_key: '2026-12-08', period_start: '2026-12-08',
+      period_end: '2026-12-08',
+      work_entry_id: '93000000-0000-4000-8000-000000000141',
+      related_entry_id: null, reversal_of_id: null,
+      description: 'استحقاق عمل معتمد', reason: null,
+      idempotency_key: 'employee-ledger-key-141',
+      created_at: '2026-12-08T09:11:00.000Z', updated_at: '2026-12-08T09:11:00.000Z',
+    }),
+  )
+  value.totalRows = value.rows.length
+  return value
+}
+
 beforeEach(async () => {
   await db.delete()
   await db.open()
@@ -294,4 +338,53 @@ describe('استعادة محل إلى جهاز فارغ', () => {
     expect(await db.stores.get(storeId)).toMatchObject({ role: 'cashier', name: 'محل الاستعادة' })
   })
 
+})
+
+
+describe('استعادة سجلات الموظفين من اللقطة السحابية', () => {
+  it('يستعيد الموظف واتفاق الأجر والعمل المعتمد واستحقاقه مع هويات المزامنة', async () => {
+    const result = await hydrateEmptyStoreFromSnapshot(snapshotWithEmployeeLedger())
+
+    expect(result.counts).toMatchObject({
+      employees: 1, employeePayTerms: 1, employeeWorkEntries: 1, employeeLedgerEntries: 1,
+    })
+    expect(await db.employees.get('91000000-0000-4000-8000-000000000141'))
+      .toMatchObject({ fullName: 'موظف مستعاد', status: 'active', storeId })
+    expect(await db.employeePayTerms.get('92000000-0000-4000-8000-000000000141'))
+      .toMatchObject({ employeeId: '91000000-0000-4000-8000-000000000141', amountYer: 30000 })
+    expect(await db.employeeWorkEntries.get('93000000-0000-4000-8000-000000000141'))
+      .toMatchObject({ status: 'approved', payTermId: '92000000-0000-4000-8000-000000000141' })
+    expect(await db.employeeLedgerEntries.get('94000000-0000-4000-8000-000000000141'))
+      .toMatchObject({ movementType: 'wage_accrual', payableDelta: 1154, workEntryId: '93000000-0000-4000-8000-000000000141' })
+    for (const entityType of ['employee', 'employeePayTerm', 'employeeWorkEntry', 'employeeLedgerEntry']) {
+      expect(await db.syncEntityMappings.where('entityType').equals(entityType as never).count()).toBe(1)
+    }
+    expect(await db.syncCursors.get(storeId)).toMatchObject({ revision: 23 })
+  })
+
+  it('يرفض اتفاق أجر يشير إلى موظف غير موجود قبل أي كتابة محلية', async () => {
+    const broken = snapshotWithEmployeeLedger()
+    const term = broken.rows.find((item) => item.entity_type === 'employeePayTerm')
+    if (!term) throw new Error('missing employee pay term fixture')
+    term.row_data.employee_id = '91999999-0000-4000-8000-000000000141'
+
+    await expect(hydrateEmptyStoreFromSnapshot(broken))
+      .rejects.toThrow('موظف اتفاق الأجر')
+    expect(await db.stores.count()).toBe(0)
+    expect(await db.employees.count()).toBe(0)
+    expect(await db.employeePayTerms.count()).toBe(0)
+    expect(await db.syncCursors.count()).toBe(0)
+  })
+
+  it('يرفض استحقاقاً لا يطابق سجل العمل المرتبط به', async () => {
+    const broken = snapshotWithEmployeeLedger()
+    const accrual = broken.rows.find((item) => item.entity_type === 'employeeLedgerEntry')
+    if (!accrual) throw new Error('missing employee ledger fixture')
+    accrual.row_data.work_entry_id = '93999999-0000-4000-8000-000000000141'
+
+    await expect(hydrateEmptyStoreFromSnapshot(broken))
+      .rejects.toThrow('سجل العمل المرتبط بحركة الأجر')
+    expect(await db.stores.count()).toBe(0)
+    expect(await db.employeeLedgerEntries.count()).toBe(0)
+  })
 })
