@@ -2976,3 +2976,19 @@ This scenario exercises the existing `FOR UPDATE` activation-code row lock. It r
 **Phase 14 remains NOT VERIFIED / HOLD.** This adds only the activation-code race. Financial two-session schedules (last-unit sale, concurrent debt payments, sale-vs-purchase/adjustment, idempotency-key collision and receipt replay) are still absent. Employee server schema/RPC/receipt/mapping/feed/snapshot/Outbox integration is incomplete. Product-variant compare-and-swap and durable request idempotency are incomplete, so the zero-RPC variant guard remains mandatory. No phase-closure claim is made.
 
 No `src/domain/`, SQL/migration source, production DB, account/store data, `master`, or Vercel change was made. No tests, shell scripts, PostgreSQL, lint, typecheck, build, or browser execution was performed.
+
+
+## 49. F14-84 — Financial two-session schedules authored; adapters remain open
+
+**Status: THREE SCENARIO PAIRS ADDED / FAIL-CLOSED ADAPTER PLACEHOLDERS / NOT EXECUTABLE YET.**
+
+Added A/B SQL schedule files for:
+- last-unit sale with negative stock disabled;
+- two concurrent payments against one debt;
+- sale versus purchase/settlement against the same product and supplier ledger.
+
+Each file checks for the explicit test-only adapter `public.phase14_test_run_session(text,text)` and exits with code 78 before any business operation if it is absent. This is intentional: the actual financial RPC signatures and server-side idempotency contracts have not yet been verified, so the schedules do not guess or call invented production RPCs.
+
+The acceptance contract, fixtures, overlap barriers, expected outcomes, and reconciliation fields are described in `scripts/phase14/FINANCIAL-TWO-SESSION-SCENARIOS.md`. The adapter must call the real existing business RPCs and collect real SQLSTATE/receipt/ledger evidence; it must not simulate business logic. Until that adapter and fixture lifecycle exist, these files are schedule contracts, not runnable tests.
+
+No role-policy enforcement change or admin-recovery SQL was made. See `docs/PHASE-15-ROLE-AND-ADMIN-RECOVERY-SECURITY.md` for the current authorization facts and remaining release gates. Phase 14 remains NOT VERIFIED / HOLD.
