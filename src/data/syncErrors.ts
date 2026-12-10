@@ -27,6 +27,7 @@ export function classifySyncFailure(error: unknown): ClassifiedSyncFailure {
 
   const businessMarkers = [
     'catalog_conflict_product_changed_on_another_device',
+    'product_variant_concurrency_guard_required',
     'insufficient_stock',
     'insufficient_aggregate_stock',
     'insufficient_variant_stock',
