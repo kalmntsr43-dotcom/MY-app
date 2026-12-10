@@ -2770,3 +2770,18 @@ Post-change catalog verification: 10 Auth users and 8 stores remain; 0 variants;
 No account/store/business data, sales, purchases, debts, stock, existing feed rows, or cursors were deleted or rewritten. A rollback-only live smoke test invoked the variant-create RPC inside one explicit transaction, verified mapping + Change Feed capture, same-local-ID replay, snapshot request idempotency, and inclusion of the variant in the snapshot. The transaction was rolled back, and post-rollback counts confirmed zero persisted test products, variants, mappings, or snapshot requests. True two-session concurrency, client tests F14-58/F14-59, and full end-to-end regression remain unexecuted. Existing non-critical advisor warnings were not blindly suppressed or bulk-revoked. No master merge, Vercel deployment, or production client activation occurred.
 
 Phase 14 remains **NOT VERIFIED / HOLD** until server/client end-to-end variant sync, retries, and true concurrency acceptance tests pass.
+
+
+## 67. F14-61 — Day-close Outbox replication and live verification
+
+**Disposition: IMPLEMENTED / LIVE RPC + FEED + SNAPSHOT SMOKE VERIFIED / CI GREEN.** Full evidence: `docs/PHASE-14-F14-61-DAY-CLOSE-OUTBOX-REPLICATION.md`.
+
+Added `day_close.created` to the Outbox event contract and worker. `closeDay()` now writes the local close and event atomically; retries reuse the stored close's original identity/key. The worker validates store/key/arithmetic, calls the existing `apply_day_close_sync_event`, requires the same returned UUID, and skips identity mapping because the server preserves that UUID. Tests cover the producer and worker RPC/ack path.
+
+Added the exact existing source migration `20261209084547_day_close_sync.sql` from the audit-remediation branch to the Phase 14 tree; it was not re-applied to the live project. Live catalog inspection confirmed SECURITY INVOKER, authenticated-only RPC execution, membership checks, forced RLS, membership insert/read policies, and the enabled Change Feed trigger.
+
+A rollback-only live smoke transaction verified RPC create + replay, exactly one Change Feed upsert, and exactly one dayClose snapshot row. The transaction was rolled back; post-rollback test row/feed/request counts were zero.
+
+CI run `48578551535` on `f5ccf45a09eba063840455408eab41275b28218c` passed: 45 files / 387 tests, lint (45 warnings / 0 errors), TypeScript + Vite build, empty-database migration replay, database behavior/tenant isolation, SECURITY DEFINER privilege report, cloud-link concurrency test, and teardown.
+
+F14-61 does not close the remaining F14-49 gaps: operation/audit provenance, employee cloud schema/feed/apply, customer/supplier updates, product-variant update/archive CAS, true two-session variant concurrency, or portable relink reconciliation. The migration source/ledger mismatch from F14-54 remains a release hold; no migration push to live is authorized by this report. Phase 14 remains **NOT VERIFIED / HOLD**.
