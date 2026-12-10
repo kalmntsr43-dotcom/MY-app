@@ -96,7 +96,7 @@ describe('phase 6 employee payroll ledger contracts', () => {
 
   it('validates imported reversal ownership, inverse deltas and uniqueness', () => {
     expect(backup).toContain('original.storeId !== entry.storeId')
-    expect(backup).toContain('entry.payableDelta !== -original.payableDelta')
+    expect(backup).toContain('entry.payableDelta !== -(original.payableDelta as number)')
     expect(backup).toContain('reversedEntryIds.has')
     expect(migration).toContain('employee_ledger_one_reversal_per_original_idx')
     expect(migration).toContain('validate_employee_ledger_reversal')
