@@ -1,6 +1,6 @@
 begin;
 
-select plan(5);
+select plan(6);
 
 insert into auth.users (
   id,aud,role,email,encrypted_password,email_confirmed_at,
@@ -43,7 +43,7 @@ select set_config('request.jwt.claim.role','authenticated',true);
 
 select throws_ok(
   $$ select public.employee_cloud_create(
-    '10000000-0000-4000-8000-000000000281','موظف غير مصرح',null,null,null,null
+    '10000000-0000-4000-8000-000000000281','موظف غير مصرح',null,null,null,null,'employee-cashier-key'
   ) $$,
   '42501',
   'employee_permission_denied',
@@ -54,7 +54,7 @@ select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000281'
 
 select lives_ok(
   $$ select public.employee_cloud_create(
-    '10000000-0000-4000-8000-000000000281','موظف اختبار',null,'بائع',date '2026-12-01',null
+    '10000000-0000-4000-8000-000000000281','موظف اختبار',null,'بائع',date '2026-12-01',null,'employee-owner-key-1'
   ) $$,
   'owner can create an employee through the authorized RPC'
 );
@@ -62,7 +62,7 @@ select lives_ok(
 select set_config(
   'test.employee_id',
   public.employee_cloud_create(
-    '10000000-0000-4000-8000-000000000281','موظف احتساب',null,'بائع',date '2026-12-01',null
+    '10000000-0000-4000-8000-000000000281','موظف احتساب',null,'بائع',date '2026-12-01',null,'employee-owner-key-2'
   )::text,
   true
 );
@@ -95,6 +95,18 @@ select lives_ok(
     'employee-accrual-281'
   ) $$,
   'owner approval creates a server-calculated payroll accrual'
+);
+
+select is(
+  public.employee_cloud_approve_work(
+    '10000000-0000-4000-8000-000000000281',
+    current_setting('test.work_id')::uuid,
+    'employee-accrual-281'
+  ),
+  (select id from public.employee_ledger_entries
+   where store_id='10000000-0000-4000-8000-000000000281'
+     and work_entry_id=current_setting('test.work_id')::uuid),
+  'replayed approval returns the original accrual id'
 );
 
 select is(
