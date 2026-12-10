@@ -76,6 +76,21 @@ describe('معالج أول تشغيل', () => {
     expect(sales).toBe(0)
   })
 
+  it('ينشئ مطعماً محلياً بنوع النشاط restaurant', async () => {
+    const store = await completeFirstRun({
+      storeName: 'مطعم المذاق',
+      activity: 'restaurant',
+      openingCash: 0,
+      inventory: [],
+      customerDebts: [],
+      supplierDebts: [],
+      storeId: 'restaurant-first-run-store',
+      ownerUserId: 'restaurant-first-run-owner',
+      idempotencyKey: 'restaurant-first-run-key',
+    })
+    expect(store).toMatchObject({ name: 'مطعم المذاق', activity: 'restaurant', onboardingCompleted: true })
+  })
+
   it('يعيد نفس المحل المحلي عند تكرار المفتاح ولا ينشئ سجلاً ثانياً', async () => {
     const input = {
       storeName: 'محل اختبار التكرار',
