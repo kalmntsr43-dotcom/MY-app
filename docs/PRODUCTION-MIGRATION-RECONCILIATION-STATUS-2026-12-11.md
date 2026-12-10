@@ -30,7 +30,11 @@ The ten source files have been recovered and are archived under `docs/recovered-
 9. `20261209122444_optimize_auth_rls_initplan_policies.sql`
 10. `20261209123000_repair_purchase_expiry_and_lock_definer_grants.sql`
 
-The production ledger records the last migration as `20261209123050 / repair_purchase_expiry_and_lock_definer_grants`, while the recovered historical filename is `20261209123000`. Preserve this discrepancy until the source commit and exact deployed SQL are reconciled. Do not rename or replay this file to make the ledger appear aligned.
+The production ledger records the final repair as `20261209123050 / repair_purchase_expiry_and_lock_definer_grants`, while the recovered candidate filename was `20261209123000`. The exact live ledger bodies for the two historically important migrations are now archived under `docs/recovered-live-ledger-bodies/`:
+- `20261209122133_expiry_lot_sync.sql` (55,314 characters)
+- `20261209123050_repair_purchase_expiry_and_lock_definer_grants.sql` (12,731 characters)
+
+The exact live expiry migration body differs from the candidate archived source: the candidate adds `expiry_date` to the historical `post_purchase` insertion, while the recorded live body does not. The later repair migration body is byte-for-byte equal to the recovered candidate and supplies the expiry-aware corrected implementation. Preserve both historical steps in that order; do not substitute the later implementation into the earlier migration or replay either migration against production.
 
 ## Fourteen version-drift pairs
 
@@ -51,7 +55,7 @@ The following migration names exist in both places but use different version pre
 - `phase10_snapshot_request_idempotency`: production `20261210100140`, repository `202612100002`
 - `phase10_cloud_link_rpc`: production `20261210100145`, repository `20261210084721`
 
-Do not reapply or retimestamp these migrations. Keep the production ledger unchanged while comparing the deployed function definitions, triggers, policies, indexes, constraints, and grants with the archived/repository SQL.
+The recorded SQL bodies in `supabase_migrations.schema_migrations.statements[1]` were compared with the corresponding repository sources: all 14 pairs match after whitespace normalization; 12 are byte-for-byte equal and two differ only in formatting. This resolves the SQL-body equivalence question for this set. Do not reapply or retimestamp these migrations; preserve their production version prefixes and keep the production ledger unchanged.
 
 ## Two repository-only migration files
 
@@ -84,10 +88,10 @@ This verifies the tracked migration chain on a clean disposable database. It doe
 
 ## Release gates still open
 
-1. Finish semantic comparison of all ten recovered production-only migrations with the live catalog, including exact overloads, grants, triggers, policy definitions, and constraint validation state.
-2. Resolve the fourteen version-drift pairs by provenance and SQL comparison, without changing production migration history.
-3. Classify the canonical variant foundation migration without replaying it against production.
-4. Implement and test the complete employee server/client sync vertical slice before enabling cloud payroll.
+1. Complete the remaining catalog comparison for the ten production-only migrations, focusing on exact overloads, grants, trigger bindings, policy definitions, and constraint validation state. Their source SQL is recovered; the expiry historical body and final repair body are now preserved exactly from the live ledger.
+2. Preserve the fourteen version-drift pairs at their production version prefixes; their stored SQL bodies have been proven equivalent after whitespace normalization.
+3. Classify the canonical variant foundation migration without replaying it against production. The live resulting catalog is present, but no matching ledger entry exists.
+4. Keep the employee payroll migration unapplied until the complete server/client sync vertical slice, append-only enforcement, authorization, receipt/mapping, feed/snapshot, and two-device tests are implemented.
 5. Obtain a restorable production backup and demonstrate restore in an isolated target before any production release migration.
 6. Perform a final deployment/preview smoke test after the release candidate is selected.
 
