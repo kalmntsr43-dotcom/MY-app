@@ -76,6 +76,61 @@ async function assertInventoryVariantMapping(
   expect(record).toMatchObject({ productId: localProductId, variantId: localVariantId })
 }
 
+const employeeRemoteId = '91000000-0000-4000-8000-000000000191'
+const employeePayTermRemoteId = '92000000-0000-4000-8000-000000000191'
+const employeeWorkRemoteId = '93000000-0000-4000-8000-000000000191'
+const employeeLedgerRemoteId = '94000000-0000-4000-8000-000000000191'
+
+function employeeSyncTransaction(): StoreChangeTransaction {
+  return {
+    revision: 1, transactionId: 191, committedAt: at,
+    changes: [
+      {
+        sequenceNo: 1, entityType: 'employeeLedgerEntry', entityId: employeeLedgerRemoteId,
+        operation: 'upsert',
+        rowData: {
+          id: employeeLedgerRemoteId, store_id: storeId, employee_id: employeeRemoteId,
+          movement_type: 'wage_accrual', amount_yer: 1154, payable_delta: 1154,
+          advance_balance_delta: 0, date_key: '2026-12-08',
+          period_start: '2026-12-08', period_end: '2026-12-08',
+          work_entry_id: employeeWorkRemoteId, related_entry_id: null, reversal_of_id: null,
+          description: 'استحقاق عمل معتمد', reason: null,
+          idempotency_key: 'employee-ledger-key-191', created_at: at, updated_at: at,
+        },
+      },
+      {
+        sequenceNo: 2, entityType: 'employeeWorkEntry', entityId: employeeWorkRemoteId,
+        operation: 'upsert',
+        rowData: {
+          id: employeeWorkRemoteId, store_id: storeId, employee_id: employeeRemoteId,
+          pay_term_id: employeePayTermRemoteId, work_date: '2026-12-08',
+          work_unit: 'day', quantity: 1, status: 'approved',
+          approved_by: 'owner-191', approved_at: at,
+          idempotency_key: 'employee-work-key-191', created_at: at, updated_at: at,
+        },
+      },
+      {
+        sequenceNo: 3, entityType: 'employeePayTerm', entityId: employeePayTermRemoteId,
+        operation: 'upsert',
+        rowData: {
+          id: employeePayTermRemoteId, store_id: storeId, employee_id: employeeRemoteId,
+          frequency: 'monthly', amount_yer: 30000, work_unit: 'day',
+          standard_units_per_period: 26, effective_from: '2026-01-01',
+          effective_to: null, created_at: at, updated_at: at,
+        },
+      },
+      {
+        sequenceNo: 4, entityType: 'employee', entityId: employeeRemoteId,
+        operation: 'upsert',
+        rowData: {
+          id: employeeRemoteId, store_id: storeId, full_name: 'موظف مزامن',
+          status: 'active', created_at: at, updated_at: at,
+        },
+      },
+    ],
+  }
+}
+
 beforeEach(async () => {
   await db.delete()
   await db.open()
@@ -84,6 +139,54 @@ beforeEach(async () => {
     role: 'owner', preventNegativeStock: true, createdAt: at, updatedAt: at,
   })
   await db.syncCursors.add({ storeId, revision: 0, updatedAt: at })
+})
+
+describe('مزامنة سجلات الموظفين عبر سجل التغييرات', () => {
+  it('يطبق الموظف واتفاق الأجر والعمل والاستحقاق حتى عندما تصل المراجع بترتيب عكسي', async () => {
+    await applyStoreChangeTransaction(storeId, employeeSyncTransaction())
+
+    expect(await db.employees.get(employeeRemoteId))
+      .toMatchObject({ fullName: 'موظف مزامن', status: 'active', storeId })
+    expect(await db.employeePayTerms.get(employeePayTermRemoteId))
+      .toMatchObject({ employeeId: employeeRemoteId, amountYer: 30000 })
+    expect(await db.employeeWorkEntries.get(employeeWorkRemoteId))
+      .toMatchObject({ employeeId: employeeRemoteId, payTermId: employeePayTermRemoteId, status: 'approved' })
+    expect(await db.employeeLedgerEntries.get(employeeLedgerRemoteId))
+      .toMatchObject({ employeeId: employeeRemoteId, workEntryId: employeeWorkRemoteId, payableDelta: 1154 })
+    for (const [entityType, remoteId] of [
+      ['employee', employeeRemoteId],
+      ['employeePayTerm', employeePayTermRemoteId],
+      ['employeeWorkEntry', employeeWorkRemoteId],
+      ['employeeLedgerEntry', employeeLedgerRemoteId],
+    ] as const) {
+      expect(await db.syncEntityMappings.where('[storeId+entityType+remoteId]')
+        .equals([storeId, entityType, remoteId]).count()).toBe(1)
+    }
+    expect(await db.syncCursors.get(storeId)).toMatchObject({ revision: 1 })
+  })
+
+  it('يرفض استحقاقاً يشير إلى سجل عمل غير معروف دون تحريك مؤشر المزامنة', async () => {
+    const broken = employeeSyncTransaction()
+    broken.changes[0].rowData.work_entry_id = '93999999-0000-4000-8000-000000000191'
+
+    await expect(applyStoreChangeTransaction(storeId, broken))
+      .rejects.toThrow('تعذر ربط سجل العمل المرتبط')
+    expect(await db.employees.count()).toBe(0)
+    expect(await db.employeeLedgerEntries.count()).toBe(0)
+    expect(await db.syncEntityMappings.count()).toBe(0)
+    expect(await db.syncCursors.get(storeId)).toMatchObject({ revision: 0 })
+  })
+
+  it('يرفض عملاً مرتبطاً باتفاق أجر يخص موظفاً آخر', async () => {
+    const broken = employeeSyncTransaction()
+    broken.changes.find((change) => change.entityType === 'employeeWorkEntry')!.rowData.employee_id =
+      '91999999-0000-4000-8000-000000000191'
+
+    await expect(applyStoreChangeTransaction(storeId, broken))
+      .rejects.toThrow('موظف واتفاق سجل العمل')
+    expect(await db.employeeWorkEntries.count()).toBe(0)
+    expect(await db.syncCursors.get(storeId)).toMatchObject({ revision: 0 })
+  })
 })
 
 describe('تطبيق سجل التغييرات على قاعدة الجهاز', () => {
