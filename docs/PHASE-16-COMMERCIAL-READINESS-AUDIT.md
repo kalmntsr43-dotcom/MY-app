@@ -128,3 +128,159 @@ This is a presentation-layer clarification only. It does not make cold-start off
 F16-01 is complete as a **source-level readiness audit and safe UI messaging improvement**. It is not a declaration of commercial readiness. The main workflow screens and local backup facilities exist, but offline cold-start, real-device acceptance, report export decision, backup drills, Phase 14 sync/concurrency gates and Phase 15 authorization tests remain open.
 
 No SQL or tests were executed, no build/lint was run, no database or migration was modified, no Phase 14 safety guard was lifted, and no merge or deployment occurred.
+
+
+## 9. F16-02 — authoritative final verification and release runbook
+
+This section supersedes the earlier short checklist in section 7 and is the single ordered execution contract for the final validation phase. It is a runbook, not evidence that any check has run.
+
+### 9.1 Current development disposition
+
+- F16-02 implementation scope: report CSV export and the final verification runbook are implemented/documented in this branch.
+- Phase 16 development preparation: closed after the CSV code and its focused unit test are reviewed. The unit test is authored but has not been executed.
+- Phases 1–13: retain their previously recorded implementation status; this document does not retroactively certify their runtime behavior.
+- Phase 14: NOT CLOSED FOR RELEASE. The isolated harness is authored but unexecuted. Employee cloud synchronization remains a design/implementation gap; product-variant update/archive compare-and-swap and durable replay receipt remain guarded and must not be enabled.
+- Phase 15: NOT CLOSED FOR RELEASE. Catalog/RLS/storage final-schema checks and direct identity-based authorization tests remain unexecuted. The read-only role matrix is not an identity test.
+- Commercial launch: HOLD until every mandatory gate below is passed and recorded. Development preparation complete is not commercially ready.
+
+### 9.2 Gate 0 — freeze and safety preflight
+
+1. Confirm the release candidate branch and exact HEAD; record the master baseline separately.
+2. Confirm the working tree/PR diff contains no unreviewed files and no secrets, real merchant data, or test credentials.
+3. Confirm master remains unchanged until written merge approval.
+4. Confirm no test command, SQL connection, migration, or deployment points to production.
+5. Provision a fresh, disposable local PostgreSQL/Supabase database whose database name starts exactly with phase14_test_. Use two distinct synthetic Auth identities. Do not reuse production or shared development accounts.
+6. Keep all Phase 14 client guards active. Do not enable employee sync, variant update/archive RPC calls, or offline entitlement bypass merely to make a test pass.
+
+### 9.3 Gate 1 — code-level verification (run only at final validation)
+
+Run from the repository root on the release candidate:
+
+~~~bash
+npm test
+npm run lint
+npm run build
+~~~
+
+The focused CSV test can be isolated during diagnosis:
+
+~~~bash
+npx vitest run src/features/reports/reportCsv.test.ts
+~~~
+
+Required code-level review:
+- CSV starts with UTF-8 BOM, uses CRLF rows, quotes/escapes fields, preserves Arabic, dates, negative profit and integer YER values, exports all report sections, and neutralizes spreadsheet-formula prefixes in untrusted text.
+- Report export uses the already-built report object; it must not recalculate or mutate accounting values.
+- Review all Phase 14 tests, including src/domain/financialConcurrency.test.ts, src/domain/reports.test.ts, sync worker/dependency/entity-map/snapshot/hydration tests, operation-intent tests, and end-to-end acceptance tests.
+- Review all Phase 15 source and authorization tests; add direct identity tests where no executable test exists. A passing unit suite alone does not close database authorization.
+- Review backup/restore, onboarding, barcode/POS, and responsive-layout tests.
+- Save the exact command, commit SHA, exit status, and CI/test artifact for each run. Do not mark a skipped or failed command as passed.
+
+### 9.4 Gate 2 — isolated database schema and authorization preflight
+
+Use only the local disposable database URL. The two-session runner independently refuses a database not named phase14_test_* or a non-local PostgreSQL server. Never echo or commit the URL.
+
+First apply the repository migrations to the disposable database using the repository-approved local migration workflow. Then inspect the final schema and run the read-only preflights:
+
+~~~bash
+psql "$PHASE14_TEST_DATABASE_URL" -X -v ON_ERROR_STOP=1 -f scripts/phase14/inspect-financial-rpc-contracts.sql
+psql "$PHASE14_TEST_DATABASE_URL" -X -v ON_ERROR_STOP=1 -f scripts/phase15/inspect-authorization-surface.sql
+psql "$PHASE14_TEST_DATABASE_URL" -X -v ON_ERROR_STOP=1 -f scripts/phase15/role-matrix-assertions.sql
+~~~
+
+The preflight must account for every callable overload and effective grant, function owner, SECURITY DEFINER/search_path, RLS and FORCE RLS, policies, default privileges, views, storage buckets and object policies. Resolve every unclassified executable RPC before proceeding.
+
+Install the Phase 14 test-only adapter and seed only synthetic fixtures:
+
+~~~bash
+psql "$PHASE14_TEST_DATABASE_URL" -X -v ON_ERROR_STOP=1 -f scripts/phase14/install-test-adapter.sql
+psql "$PHASE14_TEST_DATABASE_URL" -X -v ON_ERROR_STOP=1 \
+  -v PHASE14_USER_A_ID="$PHASE14_USER_A_ID" \
+  -v PHASE14_USER_B_ID="$PHASE14_USER_B_ID" \
+  -f scripts/phase14/prepare-fixtures.sql
+~~~
+
+Preconditions: both user IDs must be distinct pre-created local test identities. Use a fresh disposable database for each complete fixture lifecycle. The fixture scripts create PHASE14-labelled records and do not clean or rewrite merchant data. If the final schema differs from the scripts' assumptions, stop and repair the test package in a separate reviewed change; do not improvise SQL against production.
+
+### 9.5 Gate 3 — Phase 14 two-session concurrency and replay
+
+Run each financial race separately; each command launches two independent psql sessions and then reconciles durable ledger rows:
+
+~~~bash
+bash scripts/phase14/run-financial-two-session.sh last_unit_sale
+bash scripts/phase14/run-financial-two-session.sh concurrent_debt_payments
+bash scripts/phase14/run-financial-two-session.sh sale_vs_purchase_settlement
+~~~
+
+Then run the single-use activation redemption race with two different eligible synthetic account IDs and one synthetic active code with max_redemptions = 1:
+
+~~~bash
+PHASE14_SESSION_A_USER_ID="$PHASE14_USER_A_ID" \
+PHASE14_SESSION_B_USER_ID="$PHASE14_USER_B_ID" \
+PHASE14_ACTIVATION_CODE="$PHASE14_ACTIVATION_CODE" \
+bash scripts/phase14/run-activation-redemption-race.sh
+~~~
+
+Required reconciliations include exactly one winner/one rejection where expected; no duplicate sale, purchase, payment, allocation, stock, cash, debt or operation receipt; correct identity mappings; final balances; stable idempotency after retry; and no cursor advancement on failed feed application.
+
+Also run the documented F14 lock-order/deadlock, interruption/recovery, snapshot/feed parity, offline Outbox replay, two-device relink and operation-intent recovery cases. The existing three financial schedules plus activation race are not a substitute for these other scenarios. Any missing fixture or executable scenario must be added to the isolated harness before claiming full Phase 14 verification.
+
+Known Phase 14 release blockers: employee cloud sync must be implemented end-to-end (server schema/RPC, authorization, idempotency receipt, entity mapping, Outbox dispatch, snapshot/feed hydration and role-filtered payload) or explicitly excluded from the commercial feature set. Variant update/archive must remain blocked until server-side expected-revision CAS, durable request receipt, stale-write conflict and replay tests are implemented. Do not remove client zero-RPC guards.
+
+### 9.6 Gate 4 — Phase 15 identity, RLS and storage authorization
+
+On the same disposable final schema, execute direct calls as independently authenticated synthetic identities. The catalog scripts are read-only inventories and do not impersonate users; passing them is not sufficient.
+
+Required identities:
+- owner and manager of the target store;
+- cashier of the target store;
+- active non-member;
+- suspended member;
+- blocked account;
+- expired account;
+- app-admin who is not a store member;
+- ordinary non-app-admin.
+
+For every exposed RPC overload, assert the positive and negative matrix. In particular:
+- cashier may perform only the approved sale and customer-collection operations; deny supplier settlement and owner/manager-only purchase, expense, cash adjustment, returns, cancellation, inventory adjustment, catalog, payroll and security mutation;
+- app-admin RPCs reject non-admins; app-admin status grants no implicit store membership;
+- non-member/suspended/blocked/expired identities cannot read or mutate tenant data;
+- day-close and snapshot/feed projections receive an explicit cashier decision and payload review;
+- test every storage bucket and object path for read, insert, update and delete as each relevant identity;
+- test direct table access, views, RPC overloads, default privileges and anonymous/PUBLIC grants, not only UI visibility.
+
+Record identity, role, function signature, expected result, actual result and evidence. Any unexpected grant, row visibility or mutation is a release blocker.
+
+### 9.7 Gate 5 — merchant, device, offline and recovery acceptance
+
+Use clean synthetic merchant accounts and a disposable test environment, never the demo shops as evidence of merchant data. Complete and record:
+
+1. Owner journey: signup/sign-in, trial/activation, first shop, catalog, opening stock, purchase, cash sale, credit sale, partial collection, return, expense, cash movement, day close, reports and CSV download.
+2. Manager and cashier journeys with direct server authorization verified alongside UI behavior.
+3. Multi-shop switching and new-device membership/snapshot behavior.
+4. Two-device concurrent sales, debt collection, stock updates, reconnect, duplicate request, lost response and interrupted sync recovery.
+5. Offline open-workspace behavior and cold-start entitlement behavior. Confirm the gate remains fail-closed when cloud entitlement cannot be verified; do not clear browser storage to troubleshoot.
+6. Backup drills: full same-device export/import; portable backup on a second device; malformed, truncated, oversized, wrong-version and cross-store-corrupt files; prove invalid restore never partially clears live data; prove portable restore stays sync-disabled until secure relink.
+7. Real Android Chrome and desktop browser download/import; check CSV opens with readable Arabic and correct numeric cells in supported spreadsheet software.
+8. Barcode scanner/camera and receipt printer only if included in launch claims; otherwise explicitly mark them out of scope.
+9. Verify YER is integer-only and reconcile cash, debt, stock, returns, profit and day-close totals against source ledgers. Unknown costs must remain visibly marked as estimates.
+
+### 9.8 Gate 6 — release review, merge and Vercel deployment
+
+Only after Gates 0–5 pass:
+1. Produce one signed-off release report listing all test evidence, known limitations, schema version, candidate SHA and rollback SHA.
+2. Confirm no unresolved P0/P1 security, data integrity, sync, backup or accounting issue. Explicitly decide whether employee sync and variant update/archive are excluded or completed.
+3. Review environment variables, Supabase URL/keys, auth redirect URLs, email confirmation/password recovery, rate limits, subscription/trial rules, admin recovery, privacy notice, support process, monitoring and backup retention. Never put secrets in GitHub or chat.
+4. Obtain the user's explicit approval to merge. Merge the reviewed release branch into master only then; do not rewrite the protected baseline.
+5. Obtain separate explicit deployment approval. Deploy the merged, verified SHA to Vercel, verify the deployment SHA and production smoke checks, and retain the previous known-good deployment for rollback.
+6. If any post-deploy smoke check fails, roll back using the recorded procedure; do not run emergency production SQL without a separately reviewed and authorized migration plan.
+
+### 9.9 Evidence ledger
+
+For every gate, record: gate number, date/time, environment/database identity (never credentials), commit SHA, exact command or manual scenario, operator, expected result, actual result, evidence link, defect reference and pass/fail/blocked status. A gate is PASS only when its required evidence exists. Authored, reviewed, not run, blocked and passed are distinct states.
+
+## 10. F16-02 completion boundary
+
+F16-02 is complete as a code-and-documentation change once the CSV export and focused test are committed and the authoritative runbook is committed. The test is authored, not executed. No SQL, test suite, lint, TypeScript build, browser/device acceptance, database action, merge, or Vercel deployment is performed in this development-preparation batch.
+
+The stage-16 preparation milestone may be marked complete; this does not certify that every implementation detail in Phases 1–16 is complete or that Phases 14/15 are release-closed. The commercial release remains HOLD until Gates 0–5 pass, the remaining Phase 14/15 implementation gaps are resolved or explicitly excluded, and the separate merge/deployment approvals are obtained.
