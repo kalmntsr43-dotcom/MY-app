@@ -231,7 +231,7 @@ export async function releaseSyncEvent(
     const updated: SyncOutboxRecord = {
       ...event,
       status: terminal ? 'conflict' : 'pending',
-      failureCategory: terminal ? classified.category : undefined,
+      failureCategory: classified.category === 'transient' ? undefined : classified.category,
       dependencyDeferredAt: undefined,
       attempts,
       nextAttemptAt: terminal ? now.toISOString() : new Date(now.getTime() + delayMs).toISOString(),
