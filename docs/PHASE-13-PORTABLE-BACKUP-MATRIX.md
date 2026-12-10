@@ -70,7 +70,7 @@ Dexie schema has 29 tables, all represented in the portable format.
 - Application marker: `daftar-al-mahall`
 - Independent format version: `schemaVersion: 2`
 - `tableCounts` records the row count for every required table.
-- `integrity` carries a canonical SHA-256 digest over the complete payload (excluding the digest itself). Object keys are sorted before hashing; array order is preserved. Import and first-run file selection both verify the digest before any database write. Version 1 files without this integrity contract are rejected explicitly.
+- `integrity` carries a canonical SHA-256 digest over the complete payload (excluding the digest itself). Object keys are sorted before hashing; array order is preserved. Import and first-run file selection both verify the digest before any database write. Version 1 files without this integrity contract are rejected explicitly. This detects accidental corruption or content changes when the stored digest is not recalculated; it is an integrity checksum, not a digital signature or proof of who created the file.
 - Validation rejects missing/extra tables, count mismatches, invalid primary keys, duplicate primary keys, missing store ownership, invalid Outbox state/payload/idempotency keys, duplicate per-store idempotency keys, invalid/duplicate entity mappings, invalid cursor revisions, and broken cross-table references for products/variants, customers/suppliers, sales/purchases, debts/payments/allocations, returns, suspended carts, and employee/pay-term/work/ledger relationships.
 - JSON parsing errors are surfaced before database writes.
 - Export reads all 29 tables in one Dexie read transaction.
