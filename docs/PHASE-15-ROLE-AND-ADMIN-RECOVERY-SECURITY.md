@@ -84,3 +84,35 @@ This is source-level evidence only. The read-only authorization inventory and ro
 ## Phase 14 harness identity and role assumptions
 
 The authored financial fixture seeder requires two distinct pre-existing local Auth identities. It assigns the first identity as store owner and the second as manager. This is deliberate: purchase and supplier settlement are owner/manager operations in the verified RPCs; the last-unit sale and customer debt-payment scenarios use roles permitted by their server-side RPCs. The fixture seeder does not create Auth users or touch account entitlement data. Actual role/claim behavior remains unverified until the isolated harness is run.
+
+
+## F14-88 — Explicit role evidence and unresolved authorization surfaces
+
+The role names are not interchangeable with account entitlement. An active account still needs an active membership in the target store, and each privileged RPC/table policy must enforce its own operation boundary.
+
+### Source-level evidence presently established
+
+| Surface | Evidence from repository source | Current conclusion |
+|---|---|---|
+| Sale posting | post_sale checks the active store role and permits owner, manager, cashier | cashier sale is supported by this RPC |
+| Customer payment | post_payment permits the store roles for customer collections | cashier customer collection is permitted by this RPC; workflow constraints still need review |
+| Supplier payment | post_payment restricts supplier settlement to owner/manager | cashier must be denied |
+| Variant update/archive | update_product_variant_sync_event and archive_product_variant_sync_event require owner/manager and active membership | source-level role gate exists; update/archive sync remains blocked for missing CAS/receipt semantics |
+| System-admin RPCs | activation/admin RPCs check app_admins inside SECURITY DEFINER functions | app-admin is a separate system role, not a store role |
+| Account/store boundary | is_store_member and current_store_role incorporate active account entitlement and membership | necessary boundary, not proof every RPC/table is covered |
+
+### Required minimum matrix (policy intent, not a universal enforcement claim)
+
+- **Owner:** full store operations, catalog, purchasing, supplier settlement, inventory adjustment, staff management, membership/role administration, and store security/ownership.
+- **Manager:** operational management and catalog/purchasing/inventory actions only where the specific RPC grants it; no ownership transfer, membership administration, or system-admin powers.
+- **Cashier:** POS sale and approved customer-collection workflow; no supplier settlement, purchase/cost maintenance, catalog mutation, stock adjustment, staff/payroll administration, membership/security administration, or system-admin operations unless a separately reviewed narrow workflow explicitly grants an action.
+- **App admin:** only the system account/activation RPCs that explicitly check app_admins; this does not grant owner/manager/cashier membership in any shop.
+- **Non-member, inactive membership, blocked account, expired account:** deny protected store operations regardless of a locally cached role.
+
+### Administrator bootstrap and last-admin recovery
+
+No authenticated self-promotion, client-callable add-admin RPC, or app-based last-admin recovery is authorized. The documented break-glass path remains operator-controlled: verify the provider/organization owner, dual approval, freeze routine changes, perform a reviewed one-time repair through trusted provider administration, verify MFA and negative access cases, preserve an external immutable audit record, remove temporary elevation, and verify a second recovery operator. This is a runbook, not an implemented feature.
+
+### Remaining evidence gates
+
+The role matrix SQL and authorization inventory are authored but not executed. The complete mapping of every SECURITY DEFINER RPC, direct PostgREST table write, RLS policy, storage policy, Edge Function, and background job to owner/manager/cashier/app-admin permissions remains open. Phase 15 cannot be marked closed until this inventory is reviewed against the final isolated schema and direct-RPC/direct-table negative tests pass for member and non-member identities, active/inactive roles, and blocked/expired accounts. No role grants or production admin memberships were changed in F14-88.
