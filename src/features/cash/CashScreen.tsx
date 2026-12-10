@@ -119,7 +119,9 @@ export function CashScreen({ store }: Props) {
       setCategory('')
       setNote('')
       setPendingCashAction(null)
-      setPendingIntents((await listPendingOperationIntents(store.id)).filter((intent) => intent.operationType === 'expense' || intent.operationType === 'withdrawal'))
+      const remainingIntents = (await listPendingOperationIntents(store.id)).filter((intent) => intent.operationType === 'expense' || intent.operationType === 'withdrawal')
+      setPendingIntents(remainingIntents)
+      if (remainingIntents.length > 0) setRecoveryRevision((value) => value + 1)
       setSuccess(withdrawal ? 'تم تسجيل السحب الشخصي' : 'تم تسجيل المصروف')
       await reload()
     } catch (caught) {
