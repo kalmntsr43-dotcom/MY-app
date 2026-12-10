@@ -24,6 +24,9 @@ async function getOrCreateIntent<TPayload>(
       .first()
     const now = new Date().toISOString()
     if (existing) {
+      if (existing.executionState === 'completed') {
+        throw new Error('العملية السابقة حُفظت محلياً وما زالت تنتظر إقرار استلام النتيجة؛ أكدها أولاً قبل بدء عملية مطابقة جديدة.')
+      }
       await db.operationIntents.update(existing.id, { executionState: 'executing', updatedAt: now })
       return { ...existing, executionState: 'executing' as const, updatedAt: now }
     }
