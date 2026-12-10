@@ -176,7 +176,10 @@ export async function reverseEmployeeMovement(storeId: string, employeeId: strin
     const original = await db.employeeLedgerEntries.get(originalId)
     if (!original || original.storeId !== storeId || original.employeeId !== employeeId || original.movementType === 'reversal') throw new Error('الحركة الأصلية غير صالحة للعكس.')
     const already = await db.employeeLedgerEntries.where('reversalOfId').equals(originalId).first()
-    if (already) throw new Error('سبق عكس هذه الحركة؛ لا يمكن تكرار العكس.')
+    if (already) {
+      if (already.reason !== reason.trim()) throw new Error('سبق عكس هذه الحركة بسبب مختلف؛ لا يمكن تغيير سبب العكس.')
+      return already
+    }
     const balance = await getEmployeeBalance(storeId, employeeId)
     if (balance.payable - original.payableDelta < 0 || balance.advanceBalance - original.advanceBalanceDelta < 0) {
       throw new Error('لا يمكن عكس الحركة لأن ذلك سيجعل أحد الأرصدة سالباً؛ صحح الحركات المرتبطة أولاً.')
