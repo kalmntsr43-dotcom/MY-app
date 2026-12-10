@@ -6,14 +6,14 @@ const sources = import.meta.glob([
   './domain/employeeLedger.ts',
   './features/employees/EmployeesScreen.tsx',
   './data/db.ts',
-  './domain/backup.ts',
+  './data/sameDeviceRecoveryBackup.ts',
   '../supabase/migrations/202612090014_phase6_employee_payroll_ledger.sql',
 ], { eager: true, query: '?raw', import: 'default' }) as Record<string, string>
 
 const service = sources['./domain/employeeLedger.ts']
 const screen = sources['./features/employees/EmployeesScreen.tsx']
 const database = sources['./data/db.ts']
-const backup = sources['./domain/backup.ts']
+const backup = sources['./data/sameDeviceRecoveryBackup.ts']
 const migration = sources['../supabase/migrations/202612090014_phase6_employee_payroll_ledger.sql']
 
 const ledgerRow = (overrides: Partial<EmployeeLedgerEntry>): EmployeeLedgerEntry => ({
@@ -37,7 +37,7 @@ describe('phase 6 employee payroll ledger contracts', () => {
     expect(service).toContain('export async function approveWork')
     expect(service).toContain("movementType: 'wage_accrual'")
     expect(service).toContain("status: 'approved'")
-    expect(service).toContain('Math.round(term.frequency === \'daily\' ? numerator : numerator / term.standardUnitsPerPeriod)')
+    expect(service).toContain('calculateEmployeeWage(term, work.quantity)')
   })
 
   it('stores integer Yemeni-rial values and actual approved work units', () => {
@@ -74,7 +74,7 @@ describe('phase 6 employee payroll ledger contracts', () => {
     expect(backup).toContain("'employeePayTerms'")
     expect(backup).toContain("'employeeWorkEntries'")
     expect(backup).toContain("'employeeLedgerEntries'")
-    expect(backup).toContain('اتفاق أجر غير صالح أو مرتبط بموظف من محل آخر')
+    expect(backup).toContain('يوجد بند أجر مرتبط بموظف غير موجود أو تابع لمحل آخر')
   })
 
   it('reversals reduce the original movement category totals, not only the net balances', () => {
@@ -90,7 +90,7 @@ describe('phase 6 employee payroll ledger contracts', () => {
 
   it('closes the previous open pay term atomically without treating it as an overlap', () => {
     expect(service).toContain("db.transaction('rw', db.employees, db.employeePayTerms, db.employeeWorkEntries")
-    expect(service).toContain('term.effectiveTo && term.effectiveFrom <= input.effectiveFrom')
+    expect(service).toContain('existing.effectiveFrom >= input.effectiveFrom')
     expect(service).toContain('await db.employeePayTerms.update(previous.id')
   })
 
