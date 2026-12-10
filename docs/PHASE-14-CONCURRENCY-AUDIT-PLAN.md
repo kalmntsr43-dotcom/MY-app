@@ -144,7 +144,7 @@ This document records the source audit, implementation plan, and F14-02 code cha
 
 ### Change-feed progress around terminal conflicts
 - `processStoreSync` still blocks pull while any event is pending or processing, but proceeds when the only remaining Outbox rows are terminal conflicts.
-- `applyStoreChangeTransaction` similarly blocks active local writes, but pins local IDs referenced by conflict payloads (and their mapped remote IDs/dependent rows) so the server feed does not silently overwrite the locally rejected operation.
+- `applyStoreChangeTransaction` similarly blocks active local writes, but pins local entity IDs explicitly present in conflict payloads (plus invoice-line children of a pinned parent) so the feed does not silently overwrite the rejected record while unrelated ledger rows continue flowing.
 - Unrelated rows in the same server transaction continue to apply, and the complete transaction revision/cursor remains atomic. Conflict rows remain in Outbox for explicit review; no automatic retry, discard, repricing, reallocation, or accounting recalculation was added.
 
 ### Authored tests (not executed)
@@ -154,7 +154,7 @@ This document records the source audit, implementation plan, and F14-02 code cha
 
 ### Explicit limits
 - A terminal conflict is not resolved by this change. A later owner-facing/manual resolution workflow is still required.
-- Pinning uses IDs found in the persisted conflict payload and existing identity mappings. This is a conservative local protection mechanism, not a general-purpose three-way merge.
+- Pinning uses local IDs found in the persisted conflict payload and the mapped local parent ID for invoice-line children. Other related ledger rows may still arrive; this is a conservative row-level protection mechanism, not a general-purpose three-way merge. Financial conflict resolution/reconciliation remains a separate follow-up.
 - If a business error token is not recognized, it defaults to transient retry. The token list should be extended only from documented server responses and covered by tests.
 - This change does not modify SQL/RPC behavior, accounting formulas, product/domain operations, production data, or server idempotency semantics.
 - No test, lint, typecheck, build, live database, or two-device run was performed.
