@@ -1803,6 +1803,84 @@ describe('ordered sync worker', () => {
     acknowledge.mockRestore()
   })
 
+  it('keeps a slow worker fenced after a second worker reclaims the expired lease', async () => {
+    const customerId = '92100000-0000-4000-8000-000000000019'
+    const eventKey = 'customer-slow-worker-lease-race-019'
+    const event = await enqueueSyncEvent({
+      storeId: STORE_ID,
+      eventType: 'customer.created',
+      idempotencyKey: eventKey,
+      payload: {
+        schemaVersion: 1,
+        customer: {
+          id: customerId, storeId: STORE_ID, name: 'عميل عاملين',
+          creditLimit: 0, balance: 0,
+          createdAt: '2026-12-09T10:00:00.000Z',
+          updatedAt: '2026-12-09T10:00:00.000Z',
+        },
+      },
+    })
+
+    let resolveFirst!: (value: { data: unknown; error: null }) => void
+    let resolveSecond!: (value: { data: unknown; error: null }) => void
+    let signalFirstCall!: () => void
+    let signalSecondCall!: () => void
+    const firstResponse = new Promise<{ data: unknown; error: null }>((resolve) => { resolveFirst = resolve })
+    const secondResponse = new Promise<{ data: unknown; error: null }>((resolve) => { resolveSecond = resolve })
+    const firstCallStarted = new Promise<void>((resolve) => { signalFirstCall = resolve })
+    const secondCallStarted = new Promise<void>((resolve) => { signalSecondCall = resolve })
+    let callCount = 0
+    const rpc = vi.fn((_name: string, _args: Record<string, unknown>) => {
+      callCount += 1
+      if (callCount === 1) {
+        signalFirstCall()
+        return firstResponse
+      }
+      signalSecondCall()
+      return secondResponse
+    })
+    vi.mocked(getSupabaseClient).mockReturnValue({ rpc } as never)
+
+    const firstWorker = processSyncQueue(STORE_ID)
+    await firstCallStarted
+    const firstLease = await db.syncOutbox.get(event.id)
+    expect(firstLease?.status).toBe('processing')
+
+    await db.syncOutbox.update(event.id, {
+      leaseExpiresAt: new Date(Date.now() - 1_000).toISOString(),
+    })
+    const secondWorker = processSyncQueue(STORE_ID)
+    await secondCallStarted
+    const secondLease = await db.syncOutbox.get(event.id)
+    expect(secondLease?.status).toBe('processing')
+    expect(secondLease?.leaseToken).not.toBe(firstLease?.leaseToken)
+
+    const committedResponse = {
+      data: {
+        ok: true, entityType: 'customer', localId: customerId, remoteId: customerId,
+        openingMovementId: null, name: 'عميل عاملين',
+      },
+      error: null as null,
+    }
+    resolveFirst(committedResponse)
+    const firstResult = await firstWorker
+
+    expect(firstResult).toMatchObject({ synced: 0, failed: 1, remaining: 1 })
+    expect(await db.syncOutbox.get(event.id)).toMatchObject({
+      status: 'processing',
+      leaseToken: secondLease?.leaseToken,
+      idempotencyKey: eventKey,
+    })
+
+    resolveSecond(committedResponse)
+    const secondResult = await secondWorker
+    expect(secondResult).toMatchObject({ synced: 1, failed: 0, remaining: 0 })
+    expect(rpc).toHaveBeenCalledTimes(2)
+    expect(rpc.mock.calls[0][1]).toMatchObject({ p_event_key: eventKey, p_local_id: customerId })
+    expect(rpc.mock.calls[1][1]).toMatchObject({ p_event_key: eventKey, p_local_id: customerId })
+    expect(await db.syncOutbox.get(event.id)).toBeUndefined()
+  })
+
   it('leaves event types without a completed adapter untouched', async () => {
     mockRpc()
     await enqueueSyncEvent({
