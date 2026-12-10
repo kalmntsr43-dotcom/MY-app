@@ -48,6 +48,7 @@ const navigationGroups = [
     items: [
       { to: '/', label: 'الرئيسية', mobile: 'الرئيسية', icon: Home },
       { to: '/pos', label: 'البيع السريع', mobile: 'البيع', icon: ShoppingCart, primary: true },
+      { to: '/restaurant', label: 'المطعم والطلبات', mobile: 'المطعم', icon: ChefHat },
     ],
   },
   {
@@ -332,11 +333,8 @@ export default function ShopWorkspace() {
   const visibleNavigationGroups = useMemo(() => {
     const groups = navigationGroups.map((group) => ({
       ...group,
-      items: group.items.filter((item) => item.to !== '/restaurant'),
+      items: group.items.filter((item) => item.to !== '/restaurant' || store?.activity === 'restaurant'),
     }))
-    if (store?.activity === 'restaurant') {
-      groups[0].items.push({ to: '/restaurant', label: 'المطعم والطلبات', mobile: 'المطعم', icon: ChefHat })
-    }
     return isAdmin
       ? [...groups, { title: 'إدارة التطبيق', items: [{ to: '/admin', label: 'إدارة النظام', mobile: 'الإدارة', icon: ShieldCheck }] }]
       : groups
