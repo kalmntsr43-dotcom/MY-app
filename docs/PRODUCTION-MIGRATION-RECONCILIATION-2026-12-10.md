@@ -131,3 +131,15 @@ Recovered files:
 - The first Phase 14/15 run reached Phase 15 and failed on SQL parser syntax in CASE comparisons (not on a failed authorization assertion). Parentheses were added around the CASE expressions in `scripts/phase15/assert-runtime-identity.sql` in commit `cc30e78375c21c5ef72f8bfbcaeb83062cd6d256`. A new isolated verification run `48633365727` was automatically started for that commit; its result is pending.
 
 **F17 remains open:** the ten files are safely recovered and byte-verified, but full semantic review of all ten and safe restoration to the migration directory have not been completed. No production writes were performed.
+
+## Final isolated verification evidence — 2026-12-10
+
+- Commit under verification: `7ea00056c6209990fe6c1281e9b649b3951371db`.
+- Workflow run `48633827077`: **success**. The `validate` job passed unit tests, lint, and production bundle build. The `database-integration` job passed clean local Supabase startup, application of every tracked migration to an empty database, SECURITY DEFINER privilege reporting, database behavior and tenant-isolation tests, concurrent Phase 10 cloud-link retries, and Phase 14 product-variant creation/snapshot race tests.
+- Workflow run `48633827076`: **success**. The isolated Phase 14 concurrency + Phase 15 identity/RLS workflow passed clean local Supabase startup, application of repository migrations, synthetic Auth identity setup, cloned isolated database, concurrency tests, activation-code single-use race, Phase 15 identity/RLS matrix, evidence upload, and teardown.
+- Production catalog read-only checks: all 34 specifically inventoried supporting/guard indexes are present and report `indisvalid=true` and `indisready=true`; all nine specifically inventoried RLS policies are present. The 11 specifically inventoried trigger functions are present. Across all 66 public SECURITY DEFINER functions, anon EXECUTE count = 0 and PUBLIC EXECUTE count = 0.
+- The live `post_purchase(uuid,date,bigint,bigint,bigint,text,jsonb,uuid)` definition was compared with the recovered historical function body and matches, including expiry-date parsing and persistence; anon and PUBLIC execute are false, authenticated execute is true.
+- PR #14 deploy preview is ready at `https://deploy-preview-14--my-app-h6dk.netlify.app`. Vercel checks still fail because the Vercel account reports deployment rate limiting for 24 hours; this is not a code-test failure.
+- PR #14 remains open and Draft. No merge, production migration, or production write was performed.
+
+**Verification status:** application tests, clean migration application, database integration, Phase 14 concurrency, and Phase 15 identity/RLS gates have passed on the current commit. **F17 is not closed yet**: recovered historical SQL remains archived outside the active migration directory until the complete function-overload, trigger binding, constraint validation-state, and timestamp discrepancy review is reconciled. F18 must compare the 14 proposed migrations against production catalog state before any activation. Production backup/restore proof is also still required before release.
