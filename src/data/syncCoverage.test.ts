@@ -27,8 +27,8 @@ const expectedPrimaryEntityByEvent = {
   'day_close.created': 'dayClose',
 } as const
 
-describe('phase 12 sync contract coverage', () => {
-  it('keeps all 22 upload commands mapped to an explicit primary entity', () => {
+describe('sync contract coverage against the current master schema', () => {
+  it('maps every supported upload command to its explicit primary entity', () => {
     expect(SUPPORTED_SYNC_EVENTS).toHaveLength(22)
     expect(new Set(SUPPORTED_SYNC_EVENTS).size).toBe(22)
     expect(SUPPORTED_SYNC_EVENTS).toEqual(expect.arrayContaining(Object.keys(expectedPrimaryEntityByEvent)))
@@ -38,7 +38,7 @@ describe('phase 12 sync contract coverage', () => {
     }
   })
 
-  it('keeps the 28 receive entities distinct from upload commands', () => {
+  it('keeps all 28 receive entities unique and distinguishes feed-only records', () => {
     expect(SUPPORTED_STORE_CHANGE_ENTITY_TYPES).toHaveLength(28)
     expect(new Set(SUPPORTED_STORE_CHANGE_ENTITY_TYPES).size).toBe(28)
 
