@@ -2822,3 +2822,26 @@ The audit confirmed the existing feed and snapshot implementations are explicit 
 No SQL, production schema, user data, or account was changed. No Supabase development branch was created. No merge or deployment occurred.
 
 **Next implementation unit (F14-72): reconcile migration history and design the forward-only employee schema/security migration. Do not apply it to production.**
+
+
+## 41. F14-72 live/local migration-history reconciliation
+
+**Status: READ-ONLY RECONCILIATION COMPLETE / EMPLOYEE MIGRATION GENERATION HELD.**
+
+Created `docs/PHASE-14-F14-72-MIGRATION-HISTORY-RECONCILIATION.md` at commit `46a584855df90e2d9730f08e0d333ff3ab1f24a7`.
+
+Read-only live Supabase metadata and current branch migration inventory:
+- 64 live migration ledger entries;
+- 55 local SQL migration files;
+- 54 migration names match between the two sets;
+- 40 same-name entries also share the same version identifier;
+- 14 same-name entries have different version identifiers; prior F14-64 source comparison found their bodies equivalent after whitespace normalization;
+- 10 live-only migration names and one local-only file remain to be represented/reconciled in canonical history.
+
+The current local-only file is `202612080018_product_variants_canonical_foundation.sql`; product-variant catalog effects already exist live, so replay is prohibited. The live-only set includes `expiry_lot_sync`; preserve its historical live body and the later live repair rather than copying the known mismatching candidate.
+
+The live schema also confirms no employee tables and confirms that the existing `sync_entity_mappings.entity_type` and `sync_event_receipts.entity_type` constraints do not yet include employee entities.
+
+The latest live migration version is `20261210160206`. No new version was invented: Supabase CLI must generate the next migration in the checked-out project workspace after canonical history is reconciled. No SQL was executed and no production data/schema was changed.
+
+**Next: recover/reconcile the canonical migration history in the actual CLI workspace, then generate and review the employee schema/security migration.**
