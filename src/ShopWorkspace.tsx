@@ -70,7 +70,7 @@ const navigationGroups = [
     ],
   },
 ]
-const mobilePrimary = ['/', '/pos', '/restaurant', '/products']
+const mobilePrimary = ['/', '/pos', '/products', '/employees']
 
 function DatabaseLifecycleNoticeBanner() {
   const [notice, setNotice] = useState<DatabaseLifecycleNotice | null>(null)
