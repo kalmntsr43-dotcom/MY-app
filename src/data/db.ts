@@ -98,7 +98,7 @@ export interface OperationIntentRecord {
   fingerprint: string
   idempotencyKey: string
   payload: unknown
-  executionState?: 'executing' | 'needs_review'
+  executionState?: 'executing' | 'needs_review' | 'completed'
   createdAt: string
   updatedAt: string
 }
