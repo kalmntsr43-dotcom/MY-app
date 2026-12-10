@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { db } from '../../data/db'
+import { executeWithOperationIntent } from '../../data/operationIntents'
 import { createCustomer, createSupplier } from '../../domain/contacts'
 import { createPayment } from '../../domain/operations'
 import { formatMoney, parseIntegerAmount } from '../../domain/money'
@@ -162,15 +163,18 @@ export function DebtScreen({ store }: Props) {
     try {
       if (!partyId) throw new Error('يرجى اختيار عميل أو مورد')
       const paymentAmount = parseIntegerAmount(amount)
-      const receipt = await createPayment({
+      const paymentCommand = {
         storeId: store.id,
         partyType,
         partyId,
         amount: paymentAmount,
         channel: paymentChannel,
         note: paymentNote,
-        idempotencyKey: crypto.randomUUID(),
-      })
+      }
+      const receipt = await executeWithOperationIntent(
+        { storeId: store.id, operationType: 'payment', payload: paymentCommand },
+        (idempotencyKey) => createPayment({ ...paymentCommand, idempotencyKey }),
+      )
       setAmount('')
       setPaymentNote('')
       setSuccess(`${partyType === 'customer' ? 'تم تسديد دين العميل وإدخاله للصندوق' : 'تم تسديد دين المورد'} · إيصال ${receipt.id.slice(0, 8)} · ${formatMoney(receipt.amount)}`)
