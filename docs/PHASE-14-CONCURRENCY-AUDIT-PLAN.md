@@ -129,3 +129,32 @@ Test crash points after remote RPC commit but before local acknowledgement, afte
 ## 7. Verification status
 
 This document is a source-review and test-plan artifact only. No tests, lint, typecheck, build, database execution, or practical device tests were run. No claim of runtime success is made.
+
+## 8. F14-02 implementation status
+
+**Implementation added on this branch; runtime verification remains deferred.**
+
+### Error classification and durable Outbox handling
+- Added `src/data/syncErrors.ts` with typed categories: `business_conflict`, `transient`, and `permanent`.
+- The classifier recognizes the actual financial/inventory RPC rejection tokens present in the reviewed migrations, including insufficient product/variant stock, stock-count expected-state mismatch, debt/payment state changes, return quantity/amount limits, and cash-balance constraints.
+- Known malformed payload, invalid argument, authorization, role, and idempotency-key-reuse errors are terminal permanent failures.
+- Network/timeout/connection failures, retryable SQLSTATE families, HTTP 408/425/429/5xx, and unknown errors remain retryable. Unknown failures deliberately default to transient rather than being silently terminalized.
+- `releaseSyncEvent` stores terminal business/permanent failures as `status: conflict` with `failureCategory`, `lastError`, incremented `attempts`, and cleared lease. The original event ID, event type, payload, and idempotency key remain unchanged.
+- Transient failures remain `pending` with bounded exponential backoff and preserve the original event identity/payload.
+
+### Change-feed progress around terminal conflicts
+- `processStoreSync` still blocks pull while any event is pending or processing, but proceeds when the only remaining Outbox rows are terminal conflicts.
+- `applyStoreChangeTransaction` similarly blocks active local writes, but pins local IDs referenced by conflict payloads (and their mapped remote IDs/dependent rows) so the server feed does not silently overwrite the locally rejected operation.
+- Unrelated rows in the same server transaction continue to apply, and the complete transaction revision/cursor remains atomic. Conflict rows remain in Outbox for explicit review; no automatic retry, discard, repricing, reallocation, or accounting recalculation was added.
+
+### Authored tests (not executed)
+- `syncOutbox.test.ts`: business conflict becomes durable conflict; permanent validation failure becomes durable conflict; original event key/payload/attempt count are preserved; terminal rows are not claimable.
+- `syncWorker.test.ts`: when a business-conflicted sale references a local product, the change feed advances, preserves that local product row, applies an unrelated product from the same server transaction, and retains the conflict event.
+- Existing transient retry and catalog-conflict tests remain in place.
+
+### Explicit limits
+- A terminal conflict is not resolved by this change. A later owner-facing/manual resolution workflow is still required.
+- Pinning uses IDs found in the persisted conflict payload and existing identity mappings. This is a conservative local protection mechanism, not a general-purpose three-way merge.
+- If a business error token is not recognized, it defaults to transient retry. The token list should be extended only from documented server responses and covered by tests.
+- This change does not modify SQL/RPC behavior, accounting formulas, product/domain operations, production data, or server idempotency semantics.
+- No test, lint, typecheck, build, live database, or two-device run was performed.
