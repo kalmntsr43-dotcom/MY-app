@@ -138,10 +138,17 @@ export async function createPayTerm(input: Omit<EmployeePayTerm, 'id' | 'created
     const employee = await db.employees.get(input.employeeId)
     if (!employee || employee.storeId !== input.storeId || employee.status !== 'active') throw new Error('لا يمكن إضافة اتفاق أجر لموظف غير نشط أو تابع لمحل آخر.')
     const terms = await db.employeePayTerms.where('[storeId+employeeId]').equals([input.storeId, input.employeeId]).toArray()
-    if (terms.some(term => term.effectiveFrom <= input.effectiveFrom && (!term.effectiveTo || term.effectiveTo >= input.effectiveFrom))) throw new Error('تاريخ الاتفاق الجديد يتداخل مع اتفاق سابق.')
     const openTerms = terms.filter(term => !term.effectiveTo)
+    for (const existing of terms) {
+      if (existing.effectiveFrom >= input.effectiveFrom ||
+          (existing.effectiveTo && existing.effectiveTo >= input.effectiveFrom)) {
+        throw new Error('تاريخ الاتفاق الجديد يتداخل مع اتفاق سابق.')
+      }
+    }
     for (const previous of openTerms) {
-      if (input.effectiveFrom <= previous.effectiveFrom) throw new Error('تاريخ الاتفاق الجديد يجب أن يأتي بعد بداية الاتفاق السابق.')
+      if (input.effectiveFrom <= previous.effectiveFrom) {
+        throw new Error('تاريخ الاتفاق الجديد يجب أن يأتي بعد بداية الاتفاق السابق.')
+      }
       const previousEnd = new Date(`${input.effectiveFrom}T00:00:00Z`)
       previousEnd.setUTCDate(previousEnd.getUTCDate() - 1)
       const effectiveTo = previousEnd.toISOString().slice(0, 10)
