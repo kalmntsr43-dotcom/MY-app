@@ -2513,3 +2513,20 @@ No Vitest, lint, TypeScript, build, browser IndexedDB, cross-tab, rollback, or l
 - No changes to `src/domain/`, `src/data/db.ts`, SQL/migrations, Supabase, production data, stores/accounts, `master`, or Vercel.
 - F14-04 product-variant update/archive fail-closed guard remains active.
 - No merge or deployment. Phase 14 remains **NOT VERIFIED / HOLD**.
+
+
+## 52. F14-46 — Portable import cloud re-link and reconciliation protocol
+
+**Disposition: DESIGN ONLY — NOT IMPLEMENTED.** Portable archives remain local-only after import. Do not reuse the ordinary first-link path, synthesize setup markers, push historical ledger rows through Outbox, or create a cursor from archive timestamps. No SQL, Supabase project, production data, `src/domain/`, or runtime sync behavior was changed.
+
+The dedicated protocol is documented in `docs/PHASE-14-F14-46-PORTABLE-RELINK-PROTOCOL.md`. It records current source evidence and the future staged-import design:
+
+- Current portable export removes the source owner ID, setup checkpoint/marker, Outbox, entity mappings, cursor, and operation intents. The imported store is `pending_link`.
+- Current `processStoreSync()` correctly refuses first-link when the original setup operation is absent. `linkPendingCloudStore()` requires the authenticated owner to match local owner metadata and expects an empty server snapshot. Those conditions do not describe a portable import of an already-linked cloud store.
+- Missing source entity mappings mean local UUIDs cannot be assumed to be server IDs. Existing empty-destination snapshot hydration is not a merge/reconciliation mechanism.
+- Future cloud continuation requires a dedicated server-side import session, verified owner membership, immutable manifest/idempotency, isolated staging, server validation, a conflict report, explicit owner approval, atomic audited commit, durable receipt, authoritative ID mapping and cursor, then atomic local apply before ordinary sync can start.
+- Default disposition for a non-empty target or any financial/stock overlap is HOLD. No automatic merge or cloud replacement is authorized.
+- Protocol decisions still open include target semantics, authority on conflicts, identity strategy, historical-ledger semantics, freshness proof, concurrent cloud activity policy, multi-store archive behavior, and operational limits.
+- An isolated authorization/idempotency/concurrency/ledger/local-apply acceptance matrix is specified. No tests or database sessions were run.
+
+**Scope guardrails:** no runtime source files, `src/domain/`, `src/data/db.ts`, SQL/migrations, Supabase, production records, `master`, or Vercel changes. F14-04 variant update/archive guard remains active. No merge or deployment. Phase 14 remains **NOT VERIFIED / HOLD**.
