@@ -25,13 +25,7 @@ values (
 );
 
 insert into public.store_memberships(store_id,user_id,role,status)
-values
-(
-  '10000000-0000-4000-8000-000000000281',
-  '00000000-0000-4000-8000-000000000281',
-  'owner','active'
-),
-(
+values (
   '10000000-0000-4000-8000-000000000281',
   '00000000-0000-4000-8000-000000000282',
   'cashier','active'
