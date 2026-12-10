@@ -131,6 +131,54 @@ describe('durable sync outbox queue', () => {
     expect(await getSyncQueueSummary('store-a')).toEqual({ pending: 0, processing: 0, conflict: 0, total: 0 })
   })
 
+  it('reclaims exactly at the 30-second lease boundary and rejects the stale worker token', async () => {
+    const event = await enqueueSyncEvent({
+      storeId: 'store-a', eventType: 'expense.created',
+      idempotencyKey: 'lease-race-30s-001', payload: { amount: 75 }, now: NOW,
+    })
+    const [firstClaim] = await claimSyncEvents('store-a', 1, 30_000, NOW)
+    expect(firstClaim.leaseExpiresAt).toBe('2026-12-08T12:00:30.000Z')
+
+    expect(await claimSyncEvents('store-a', 1, 30_000, new Date(NOW.getTime() + 29_999))).toHaveLength(0)
+    const [secondClaim] = await claimSyncEvents('store-a', 1, 30_000, new Date(NOW.getTime() + 30_000))
+
+    expect(secondClaim.id).toBe(event.id)
+    expect(secondClaim.leaseToken).not.toBe(firstClaim.leaseToken)
+    expect(await acknowledgeSyncEvent(event.id, firstClaim.leaseToken!)).toBe(false)
+    expect(await releaseSyncEvent(event.id, firstClaim.leaseToken!, new Error('late worker'), new Date(NOW.getTime() + 30_001))).toBeUndefined()
+    expect(await db.syncOutbox.get(event.id)).toMatchObject({
+      status: 'processing',
+      leaseToken: secondClaim.leaseToken,
+      attempts: 0,
+    })
+    expect(await acknowledgeSyncEvent(event.id, secondClaim.leaseToken!)).toBe(true)
+  })
+
+  it('drains more than the default 20-event batch in ordered, non-overlapping claims', async () => {
+    const created = []
+    for (let index = 0; index < 25; index += 1) {
+      created.push(await enqueueSyncEvent({
+        storeId: 'store-a',
+        eventType: 'expense.created',
+        idempotencyKey: `batch-over-20-${index.toString().padStart(2, '0')}`,
+        payload: { amount: index + 1 },
+        now: new Date(NOW.getTime() + index),
+      }))
+    }
+
+    const firstBatch = await claimSyncEvents('store-a', 20, 30_000, new Date(NOW.getTime() + 25))
+    const secondBatch = await claimSyncEvents('store-a', 20, 30_000, new Date(NOW.getTime() + 25))
+
+    expect(firstBatch).toHaveLength(20)
+    expect(secondBatch).toHaveLength(5)
+    expect(firstBatch.map((item) => item.id)).toEqual(created.slice(0, 20).map((item) => item.id))
+    expect(secondBatch.map((item) => item.id)).toEqual(created.slice(20).map((item) => item.id))
+    expect(new Set([...firstBatch, ...secondBatch].map((item) => item.id)).size).toBe(25)
+    expect(await getSyncQueueSummary('store-a')).toEqual({
+      pending: 0, processing: 25, conflict: 0, total: 25,
+    })
+  })
+
   it('rejects malformed and oversized event payloads', async () => {
     await expect(enqueueSyncEvent({
       storeId: 'store-a', eventType: 'sale.created',
