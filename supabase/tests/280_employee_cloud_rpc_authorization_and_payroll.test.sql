@@ -43,16 +43,16 @@ select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000282'
 select set_config('request.jwt.claim.role','authenticated',true);
 
 select throws_ok(
-  $$ select public.employee_cloud_create(
+  $$$ select public.employee_cloud_create(
     '10000000-0000-4000-8000-000000000281','موظف غير مصرح',null,null,null,null,'employee-cashier-key'
-  ) $$,
+  ) $$$,
   '42501',
   'employee_permission_denied',
   'cashier cannot create or access employee payroll records'
 );
 
 select throws_ok(
-  $ select public.employee_cloud_bundle('10000000-0000-4000-8000-000000000281') $,
+  $$ select public.employee_cloud_bundle('10000000-0000-4000-8000-000000000281') $$,
   '42501',
   'employee_permission_denied',
   'cashier cannot read employee names, wages, or payroll ledger'
@@ -61,9 +61,9 @@ select throws_ok(
 select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000281',true);
 
 select lives_ok(
-  $$ select public.employee_cloud_create(
+  $$$ select public.employee_cloud_create(
     '10000000-0000-4000-8000-000000000281','موظف اختبار',null,'بائع',date '2026-12-01',null,'employee-owner-key-1'
-  ) $$,
+  ) $$$,
   'owner can create an employee through the authorized RPC'
 );
 
@@ -97,11 +97,11 @@ select set_config(
 );
 
 select lives_ok(
-  $$ select public.employee_cloud_approve_work(
+  $$$ select public.employee_cloud_approve_work(
     '10000000-0000-4000-8000-000000000281',
     current_setting('test.work_id')::uuid,
     'employee-accrual-281'
-  ) $$,
+  ) $$$,
   'owner approval creates a server-calculated payroll accrual'
 );
 
@@ -168,12 +168,12 @@ select is(
 );
 
 select lives_ok(
-  $ select public.employee_cloud_reverse_movement(
+  $$ select public.employee_cloud_reverse_movement(
     '10000000-0000-4000-8000-000000000281',
     current_setting('test.employee_id')::uuid,
     current_setting('test.payment_id')::uuid,
     'عكس دفعة الاختبار'
-  ) $,
+  ) $$,
   'cash payout reversal records a matching cash inflow and ledger reversal'
 );
 
