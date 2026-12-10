@@ -26,6 +26,15 @@ create table if not exists phase14_test.fixtures (
   primary key (run_id, scenario, session_name)
 );
 
+create table if not exists phase14_test.arrivals (
+  run_id uuid not null,
+  scenario text not null,
+  session_name text not null,
+  backend_pid integer not null,
+  arrived_at timestamptz not null default now(),
+  primary key (run_id, scenario, session_name)
+);
+
 create table if not exists phase14_test.results (
   run_id uuid not null,
   scenario text not null,
@@ -40,6 +49,33 @@ create table if not exists phase14_test.results (
   finished_at timestamptz not null default now(),
   primary key (run_id, scenario, session_name)
 );
+
+create or replace function public.phase14_test_arrive(
+  p_scenario text,
+  p_session text
+)
+returns text
+language plpgsql
+security definer
+set search_path = pg_catalog, public, phase14_test
+as $function$
+declare
+  v_fixture phase14_test.fixtures%rowtype;
+begin
+  select * into v_fixture
+  from phase14_test.fixtures
+  where scenario=p_scenario and session_name=p_session and active
+  order by created_at desc limit 1;
+  if not found then raise exception 'phase14_fixture_missing'; end if;
+
+  insert into phase14_test.arrivals(run_id,scenario,session_name,backend_pid)
+  values(v_fixture.run_id,p_scenario,p_session,pg_backend_pid())
+  on conflict(run_id,scenario,session_name) do nothing;
+
+  return format('PHASE14_ARRIVED scenario=%s session=%s run_id=%s',
+    p_scenario,p_session,v_fixture.run_id);
+end;
+$function$;
 
 create or replace function public.phase14_test_run_session(
   p_scenario text,
@@ -58,10 +94,8 @@ declare
   v_purchase_result jsonb;
   v_payment_result jsonb;
   v_allocations jsonb;
-  v_run_lock bigint;
-  v_lock_count integer := 0;
+  v_arrival_count integer := 0;
   v_wait_started timestamptz := clock_timestamp();
-  v_lock_acquired boolean := false;
   v_outcome text := 'committed';
   v_operation_id uuid;
   v_sqlstate text;
@@ -88,29 +122,24 @@ begin
     raise exception 'phase14_run_already_has_results_create_fresh_fixtures';
   end if;
 
-  -- Two session-level shared advisory locks form a visible barrier in pg_locks.
-  -- Unlike uncommitted barrier rows, both granted locks are visible immediately.
-  v_run_lock := hashtextextended(v_fixture.run_id::text || ':' || p_scenario, 140014);
-  perform pg_advisory_lock_shared(v_run_lock);
-  v_lock_acquired := true;
-
+  -- Each schedule commits its arrival in a separate statement before
+  -- calling this function. The committed rows make the barrier deterministic.
   loop
-    select count(*)::integer into v_lock_count
-    from pg_locks
-    where locktype='advisory'
-      and database=(select oid from pg_database where datname=current_database())
-      and classid=((v_run_lock >> 32) & 4294967295)::oid
-      and objid=(v_run_lock & 4294967295)::oid
-      and objsubid=1
-      and mode='ShareLock'
-      and granted;
+    select count(*)::integer into v_arrival_count
+    from phase14_test.arrivals
+    where run_id=v_fixture.run_id and scenario=p_scenario;
 
-    exit when v_lock_count >= 2;
+    exit when v_arrival_count=2;
     if clock_timestamp() - v_wait_started > interval '30 seconds' then
       raise exception 'phase14_two_session_barrier_timeout';
     end if;
     perform pg_sleep(0.05);
   end loop;
+
+  if (select count(distinct backend_pid) from phase14_test.arrivals
+      where run_id=v_fixture.run_id and scenario=p_scenario) <> 2 then
+    raise exception 'phase14_requires_two_independent_postgres_sessions';
+  end if;
 
   -- The RPCs derive the actor from auth.uid(); establish isolated claims for
   -- this PostgreSQL session without changing database roles or memberships.
@@ -219,11 +248,6 @@ begin
     v_result := jsonb_build_object('error',v_error);
   end;
 
-  if v_lock_acquired then
-    perform pg_advisory_unlock_shared(v_run_lock);
-    v_lock_acquired := false;
-  end if;
-
   insert into phase14_test.results(
     run_id,scenario,session_name,backend_pid,outcome,operation_id,
     sqlstate,error_message,result_payload
@@ -236,11 +260,6 @@ begin
     'PHASE14_RESULT scenario=%s session=%s outcome=%s operation_id=%s sqlstate=%s',
     p_scenario,p_session,v_outcome,coalesce(v_operation_id::text,'null'),coalesce(v_sqlstate,'none')
   );
-exception when others then
-  if v_lock_acquired then
-    perform pg_advisory_unlock_shared(v_run_lock);
-  end if;
-  raise;
 end;
 $function$;
 
@@ -333,7 +352,9 @@ begin
 end;
 $function$;
 
+revoke all on function public.phase14_test_arrive(text,text) from public, anon, authenticated;
 revoke all on function public.phase14_test_run_session(text,text) from public, anon, authenticated;
 revoke all on function public.phase14_test_assert_scenario(text) from public, anon, authenticated;
+grant execute on function public.phase14_test_arrive(text,text) to postgres;
 grant execute on function public.phase14_test_run_session(text,text) to postgres;
 grant execute on function public.phase14_test_assert_scenario(text) to postgres;
