@@ -2958,3 +2958,21 @@ Added `scripts/phase14/run-two-session.sh` and its usage/safety contract in `scr
 No `src/domain/`, SQL/migration, Supabase, production data, account/store, `master`, or Vercel changes were made in this unit. No test, lint, typecheck, build, database, or browser execution was performed.
 
 **Phase 15 handoff:** initial repository review is recorded in `docs/PHASE-15-ACCOUNT-ACCESS-ACTIVATION-AUDIT.md`. Continue with a focused security and lifecycle review before changing entitlement behavior.
+
+
+## 48. F14-83 — Activation redemption independent-session scenario authored
+
+**Status: ONE REAL SERVER RPC RACE SCENARIO AUTHORED / NOT EXECUTED.**
+
+Added two separate psql schedules and a wrapper:
+- `scripts/phase14/schedules/activation-redemption-session-a.sql`
+- `scripts/phase14/schedules/activation-redemption-session-b.sql`
+- `scripts/phase14/run-activation-redemption-race.sh`
+
+Both independent sessions use different pre-created eligible Auth users and the same active single-use activation code, then call the existing `public.redeem_activation_code(text)` RPC. The wrapper asserts exactly one success and one expected rejection, and reconciles `activation_codes.redeemed_count = 1` with exactly one durable `activation_code_redemptions` row.
+
+This scenario exercises the existing `FOR UPDATE` activation-code row lock. It requires a disposable local database with migrations applied, two eligible pre-created users, and a fresh single-use activation code. It does not seed or clean up fixtures, and it has not been executed.
+
+**Phase 14 remains NOT VERIFIED / HOLD.** This adds only the activation-code race. Financial two-session schedules (last-unit sale, concurrent debt payments, sale-vs-purchase/adjustment, idempotency-key collision and receipt replay) are still absent. Employee server schema/RPC/receipt/mapping/feed/snapshot/Outbox integration is incomplete. Product-variant compare-and-swap and durable request idempotency are incomplete, so the zero-RPC variant guard remains mandatory. No phase-closure claim is made.
+
+No `src/domain/`, SQL/migration source, production DB, account/store data, `master`, or Vercel change was made. No tests, shell scripts, PostgreSQL, lint, typecheck, build, or browser execution was performed.
