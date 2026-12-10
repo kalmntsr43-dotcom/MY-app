@@ -188,6 +188,25 @@ function validateRows(tables: Record<string, unknown[]>): string | null {
     }
   }
 
+  const ledgerById = new Map(
+    (tables.employeeLedgerEntries as Array<Record<string, unknown>>).map((entry) => [String(entry.id), entry]),
+  )
+  const reversedEntryIds = new Set<string>()
+  for (const entry of tables.employeeLedgerEntries as Array<Record<string, unknown>>) {
+    if (entry.movementType !== 'reversal') continue
+    const originalId = typeof entry.reversalOfId === 'string' ? entry.reversalOfId : ''
+    const original = ledgerById.get(originalId)
+    if (!original || original.movementType === 'reversal' ||
+        original.storeId !== entry.storeId || original.employeeId !== entry.employeeId ||
+        entry.amountYer !== original.amountYer ||
+        entry.payableDelta !== -(original.payableDelta as number) ||
+        entry.advanceBalanceDelta !== -(original.advanceBalanceDelta as number) ||
+        reversedEntryIds.has(originalId)) {
+      return 'يوجد قيد عكس لا يطابق الحركة الأصلية أو يحاول عكسها أكثر من مرة'
+    }
+    reversedEntryIds.add(originalId)
+  }
+
   for (const cursor of tables.syncCursors as Array<Record<string, unknown>>) {
     if (!Number.isSafeInteger(cursor.revision) || (cursor.revision as number) < 0) {
       return 'يوجد مؤشر مزامنة برقم مراجعة غير صالح'
