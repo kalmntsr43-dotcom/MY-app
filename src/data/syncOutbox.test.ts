@@ -179,6 +179,35 @@ describe('durable sync outbox queue', () => {
     })
   })
 
+  it('allows only one winner when two workers claim the same due event concurrently', async () => {
+    const event = await enqueueSyncEvent({
+      storeId: 'store-a',
+      eventType: 'expense.created',
+      idempotencyKey: 'concurrent-claim-single-winner-001',
+      payload: { amount: 125 },
+      now: NOW,
+    })
+
+    const [firstWorker, secondWorker] = await Promise.all([
+      claimSyncEvents('store-a', 1, 30_000, NOW),
+      claimSyncEvents('store-a', 1, 30_000, NOW),
+    ])
+
+    const winners = [firstWorker, secondWorker].filter((batch) => batch.length === 1)
+    expect(winners).toHaveLength(1)
+    expect(winners[0][0]).toMatchObject({
+      id: event.id,
+      status: 'processing',
+    })
+    expect(await db.syncOutbox.get(event.id)).toMatchObject({
+      status: 'processing',
+      leaseToken: winners[0][0].leaseToken,
+    })
+    expect(await getSyncQueueSummary('store-a')).toEqual({
+      pending: 0, processing: 1, conflict: 0, total: 1,
+    })
+  })
+
   it('rejects malformed and oversized event payloads', async () => {
     await expect(enqueueSyncEvent({
       storeId: 'store-a', eventType: 'sale.created',
