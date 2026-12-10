@@ -301,3 +301,60 @@ Rules: an operation may omit a resource class, but must not acquire a higher-ran
 This is a design only. No two-session harness or SQL test file was added because SQL changes are not authorized in this step. A future migration must audit all affected RPCs and implicit lock sources as one reviewed change set. The F14-04 fail-closed guard for productVariant.updated and productVariant.archived remains mandatory and must not be bypassed.
 
 No tests, SQL commands, database sessions, migrations, domain implementation, lint, typecheck, build, master update, merge, or deployment were performed.
+
+## 14. F14-08 interruption recovery and remote-commit/local-ack failure plan
+
+**Status: source inspection and test design only. No implementation, SQL, database execution, or production access.**
+
+### Existing recovery properties observed
+
+- Each Outbox row is durable before the worker claims it. Claiming changes status to processing and assigns a lease token/expiry; it does not replace the event ID, payload, or idempotencyKey.
+- The worker calls the remote RPC using the stored event idempotencyKey. Only after the RPC resolves successfully does it call acknowledgeSyncEvent, which deletes the Outbox row only when status, lease token, and unexpired lease still match.
+- If the RPC rejects, releaseSyncEvent classifies the failure. Transient failures return to pending with backoff; business/permanent failures remain as conflict. Both retain the original event identity, payload and key.
+- If the server commits but the response is lost, the client cannot distinguish that from a failed request. The Outbox remains/reappears eligible for replay; safety therefore depends on the server RPC recognizing the same idempotencyKey and returning the original committed result without applying a second logical effect. Client retry alone does not prove exactly-once behavior.
+- The lease heartbeat reduces accidental overlap, but suspension, process termination, or a request outliving the renewed lease can still permit another worker to reclaim and replay the same event. Lease tokens fence local acknowledgement/release, not the remote side effect.
+- Change-feed pull is attempted only after push. Active pending/processing Outbox rows block pull; terminal conflicts are retained and allow unrelated feed progress while referenced local rows are pinned.
+- Each downloaded change transaction is applied with its cursor advancement inside one Dexie read-write transaction. A local failure rolls back both rows and cursor. Replaying an already-applied revision is treated as already_applied; a revision gap fails closed.
+
+### Interruption points and expected recovery
+
+| Interruption point | Durable local state | Expected recovery |
+|---|---|---|
+| Before claim / before RPC | pending Outbox row with original key and payload | Next worker claims and sends it |
+| After claim, before RPC | processing row with lease | After lease expiry, another worker reclaims it |
+| During request, server did not commit | processing row until release/lease expiry | Retry same request after transient backoff or lease reclaim |
+| Server commits, response is lost | client still has processing row | Replay exact same event and key; server returns prior result |
+| RPC returns success, process stops before local acknowledge | processing row remains | Reclaim/replay same key; then acknowledge |
+| Lease expires while RPC is still running | row may be reclaimed by a newer worker | Requests may overlap; only current lease owner may acknowledge locally |
+| Acknowledge transaction succeeds, response to caller is lost | Outbox row is already deleted | Next run does not resend that event |
+| Pull response downloaded, local apply not started | cursor unchanged | Download again from same cursor |
+| Local feed apply fails midway | rows and cursor must roll back together | Retry same remote revision |
+| Local feed apply commits, caller stops before next transaction | rows and cursor advanced atomically | Next pull starts at advanced cursor |
+
+### Required test matrix for the final isolated verification stage
+
+1. **RPC commit then dropped response:** remote endpoint commits once, then simulates a connection reset before returning. Worker must retain/retry the same event; server-side idempotency must return the first result and create one logical effect.
+2. **RPC success then worker crash before acknowledge:** stop the worker after successful RPC resolution but before acknowledgeSyncEvent. Expire/reclaim the lease and process again. Assert stable event ID, idempotencyKey and byte-equivalent payload, one remote logical effect, and eventual local Outbox removal.
+3. **Delayed RPC beyond lease:** allow heartbeat renewals, then suspend/stop the worker so lease expires while the request remains in flight. Start a second worker. Assert only one server-side effect for the same key; stale worker cannot acknowledge or release the newer lease.
+4. **Acknowledge success with lost local response:** commit Outbox deletion, then simulate caller interruption. A subsequent queue pass must not resend the event.
+5. **Transient failure before server commit:** return a retryable network/5xx error without committing. Assert pending status/backoff and later successful replay with unchanged key/payload.
+6. **Permanent/business rejection:** assert conflict status and retention of the original event/key/payload; do not silently delete or auto-retry the event.
+7. **Pull download interruption:** interrupt after download but before local transaction. Assert cursor unchanged and same revision is fetched again.
+8. **Pull local-apply interruption:** inject failure between row writes inside the Dexie transaction. Assert no partial feed rows and unchanged cursor; retry and assert all rows plus cursor commit together.
+9. **Pull commit then process stop:** allow applyStoreChangeTransaction to commit, then stop before the outer loop continues. Next pull must start at the new cursor and not duplicate the prior revision.
+10. **Restore/replay interaction:** export while processing, restore through the portable backup path, and assert processing is normalized to pending, lease metadata cleared, while event ID/key/payload/attempts are preserved. Replay still requires server-side same-key idempotency.
+
+### Assertions and evidence
+
+- Compare the original Outbox event ID, eventType, storeId, idempotencyKey and canonical payload before/after every retry. Never generate a replacement key for a retry.
+- Assert at most one logical server-side business effect per store-scoped idempotency key: invoice/payment/return/debt rows, cash and stock movements, balance changes, audit rows, entity mappings and store revision/change-feed entry.
+- Verify server response replay semantics for concurrent duplicate requests and for a committed request whose response was lost. If any RPC only validates key shape without persisting/deduplicating the key, mark that event path unsafe for automatic replay until separately reviewed.
+- Verify transient retry and terminal conflict remain distinct. Unknown/network errors must not discard an event. Conflicts remain visible for explicit resolution.
+- Verify local feed row writes and cursor movement are atomic; no cursor may advance when any row in that remote transaction fails validation or persistence.
+- Record event timelines, lease token changes, request keys, server operation-request records/results, and before/after ledger balances in the disposable test environment.
+
+### Safety boundary and unresolved dependency
+
+No source implementation change is justified by this audit alone. The key unresolved dependency is server-side idempotency coverage for every RPC used by applyEvent, including simultaneous same-key requests and replay after commit/response loss. This must be proven from the actual server handlers and tested on a disposable database before claiming no-loss/exactly-once semantics. Do not infer that a stable client key guarantees server deduplication.
+
+Do not change SQL, Supabase production, accounting rules, src/domain implementation, or F14-04 variant update/archive fail-closed guard in F14-08. No tests, lint, typecheck, build, database sessions, merge, master update, or Vercel deployment were performed.
