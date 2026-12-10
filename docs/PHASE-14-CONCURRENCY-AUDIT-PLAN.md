@@ -645,3 +645,159 @@ Updated `src/data/syncDependencies.test.ts` to cover:
 - F14-04 remains active. No `src/domain/`, SQL, Supabase, production data, master, merge or deployment changes. Phase 14 remains **NOT VERIFIED / HOLD**.
 
 - A completed intent with the same store/type/fingerprint blocks another identical submit until the user acknowledges the completed result; this prevents accidental reuse of a prior successful command key. After acknowledgement, a new identical business operation can receive a new key.
+
+
+## 29. F14-23 isolated PostgreSQL RPC concurrency and lost-response proof preparation
+
+**Status: test harness design and evidence requirements documented; execution deliberately deferred.**  
+**Starting HEAD:** `3439c42b0dcf346df6a0ea611a05229158f2b741` (F14-22).  
+**Target:** disposable PostgreSQL/Supabase test environment only.  
+**No SQL, application source, production database, or test database was changed or exercised in this increment.**
+
+### 29.1 Purpose and proof boundary
+
+F14-22 closes the local intent/Outbox ambiguity window, but it does not prove that two independent PostgreSQL sessions produce one server-side effect when the first RPC commits and its response is lost. F14-23 prepares the server proof without claiming it has passed.
+
+The proof target is **at-least-once delivery with one durable logical effect per store-scoped event key**, not exactly-once network delivery. The test must establish all of the following independently:
+- Same store + same event key + same canonical payload, submitted concurrently, produces one business operation and one stable result identity.
+- Same store + same key + different payload is rejected deterministically without a second effect.
+- A transaction that commits before the response is dropped can be replayed with the original key/payload and returns the original result.
+- A pre-commit failure rolls back the receipt, business rows, mappings, ledger movements and revision together.
+- Store scoping and authorization remain enforced.
+- The client retains and retries the original Outbox event ID, key and payload; it does not mint a replacement key to resolve uncertainty.
+
+### 29.2 Environment isolation and execution controls
+
+When a separately approved test window is eventually opened:
+1. Use a disposable local PostgreSQL/Supabase stack or throwaway project, with credentials distinct from production. Never point the harness at project `yazhaltlreodwbyeclus`.
+2. Do not copy production stores, users, invoices, customer records, credentials, or secrets. Seed synthetic test-only stores, actors, products, variants, customers, suppliers, invoices/debts, cash accounts and balances.
+3. Use two independent PostgreSQL connections/sessions (A and B), not two promises sharing one connection. Record transaction IDs, backend PIDs, session start order and lock waits.
+4. Use a harness-controlled barrier/proxy to pause a request at a known point and a response-dropping proxy to discard a response **after commit**. Do not add production sleeps, debug branches, advisory locks, or test-only SQL changes to application migrations.
+5. Use fresh store-scoped keys per scenario. Reuse a key only for explicit replay or mismatch cases.
+6. Apply bounded statement/lock/test timeouts. On timeout, capture active sessions and lock graph before cleanup.
+7. Destroy or roll back only disposable fixtures. Never reset/delete real store records as test cleanup.
+
+No local stack startup, connection, SQL query, migration, or test execution is part of this documentation-only increment.
+
+### 29.3 RPC/event scope register
+
+Use the worker's current event-to-RPC routing and F14-09 static audit as the starting inventory. Before execution, record the exact function signature and migration version for every route; do not infer that one wrapper proves another.
+
+| Event family / event | Current server evidence | Required isolated proof |
+|---|---|---|
+| `cash.opening_created` | Receipt/request-hash replay evidence | Concurrent same-key, mismatch, lost-response replay, store scope |
+| `product.created`, `product.updated`, `product.archived` | Catalog receipt; update/archive have a separate base-snapshot fingerprint caveat | Concurrent replay, mismatch, lost response; explicitly vary base snapshot for update/archive |
+| `customer.created`, `supplier.created` | Catalog receipt evidence | Concurrent replay, mismatch, lost response, authorization |
+| `debt.opening_created` | Store-scoped receipt and result evidence | Concurrent replay, mismatch, lost response, mapping atomicity |
+| `sale.created` | `apply_sale_sync_event` → `post_sale`; receipt-backed statically | Same-key concurrency, mismatch, commit/response-loss replay, stock/cash/debt and line uniqueness |
+| `purchase.created` | `apply_purchase_sync_event` → `post_purchase`; receipt-backed statically | Same-key concurrency, mismatch, replay, stock/supplier-debt/cash and line uniqueness |
+| `payment.created` | `apply_payment_sync_event` → `post_payment`; receipt-backed statically | Concurrent allocations to same debt, mismatch, replay, no over-allocation |
+| `expense.created`, `cash.withdrawal_created` | Receipt-backed expense/cash adjustment wrappers | Concurrent same-key, mismatch, replay, one cash movement |
+| `sale_return.created`, `purchase_return.created` | Receipt-backed return wrappers | Concurrent same-key, mismatch, replay, one return and settlement effect |
+| `sale.cancelled`, `purchase.cancelled` | Receipt-backed cancellation wrappers | Concurrent same-key, mismatch, replay, one reversal/restore effect |
+| `inventory.damage_created`, `inventory.stock_count_created` | Receipt-backed adjustment/count wrappers and guards | Concurrent same-key, mismatch, replay, expected-stock guard and one stock delta |
+| `productVariant.created` | **PARTIAL**: existing local-entity mapping can be returned; full durable event fingerprint/result replay is not established | Dedicated concurrent first-create, sequential replay, changed-payload same-key, changed-key/local-ID collision and mapping consistency |
+| `productVariant.updated`, `productVariant.archived` | **BLOCKED** by F14-04; current worker fails closed before calling maintenance RPC | Verify by source/worker contract that the guard remains active and no RPC is issued; do not enable or exercise the unsafe server path as a client route |
+
+The F14-09 static count (18 receipt-backed, one partial create, two blocked maintenance paths) is a source classification, not a live pass count. Customer/supplier update events are not in the supported outbound event set and are not implicitly included.
+
+### 29.4 Critical scenario sequence
+
+**A. Concurrent duplicate — same key and payload**
+- Session A begins a real RPC and pauses after request admission/receipt arbitration but before completion.
+- Session B submits the same store, event key, operation and canonical payload from a second connection.
+- Release A; await both sessions.
+- Repeat with reversed arrival order.
+- Assert one durable operation, one receipt, one set of side effects, one stable result identity and no residual in-progress receipt.
+
+**B. Key reuse — same key, changed payload**
+- Repeat A but change exactly one fingerprint-relevant field in B (amount, quantity, party/debt allocation, parent identity, or other RPC input).
+- Repeat with B admitted first.
+- Assert one payload binds to the key; the other receives the documented deterministic key-reuse error. No mixed result, extra movement, mapping or revision is allowed.
+
+**C. Commit followed by lost response and replay**
+- Submit through a controllable proxy.
+- Allow PostgreSQL to commit the complete transaction.
+- Drop the response after commit, without rolling back the transaction.
+- Re-submit through the normal worker/RPC route using the exact original event ID, event key and payload.
+- Assert the replay returns the original result and does not duplicate any invoice, line, allocation, debt, cash/stock movement, audit entry, entity mapping or store revision.
+- Confirm the Outbox is acknowledged only after the successful replay response and valid lease fencing.
+
+**D. Pre-commit rollback and retry**
+- Cause a controlled failure before commit, including a wrapper mapping-stage failure where applicable.
+- Assert no completed receipt, business row, mapping, movement or revision survives.
+- Retry the exact same key/payload without the injected failure.
+- Assert one successful logical operation.
+
+**E. Store isolation and authorization**
+- Use the same key independently in two synthetic stores and confirm store-scoped behavior.
+- Attempt cross-store entity references and unauthorized replay/read; assert rejection before effects or disclosure.
+- Store-scoped uniqueness is not a substitute for authorization.
+
+**F. Financial/stock invariant snapshots**
+For each critical operation capture before/after counts and values for business headers/lines, operation receipts, mappings, audit rows, store revisions, stock, cash, debt balances, allocations and ledger movements. Assert:
+- Opening balance + committed movements = final balance.
+- Stock additions − sales − damage ± returns/count corrections reconcile to final stock.
+- Debt opening/credit − payments ± returns/cancellations reconcile to remaining debt.
+- Each movement belongs to one originating operation and no allocation exceeds the remaining debt.
+- The same logical operation contributes one change-feed revision/effect set.
+
+No accounting formula may be changed to make a scenario pass; discrepancies are failures to investigate.
+
+### 29.5 Dedicated partial-path proof: `productVariant.created`
+
+This route must not be grouped into the 18 receipt-backed cases. Run separate test-only fixtures for:
+1. Two concurrent first-time create requests for the same store/local variant identity, same key and same payload.
+2. Sequential replay after a completed create using the same local identity/key/payload.
+3. Same local identity and key with changed variant payload.
+4. Same local identity with a different key.
+5. Same key with a different local variant identity.
+6. Parent product mapping absent, then present, to verify dependency deferral and retry preserve the same event key/payload.
+7. Mapping uniqueness conflict/rollback and final remote-to-local mapping cardinality.
+
+The target is one remote variant and one stable mapping, with deterministic mismatch rejection. If current code simply returns an existing mapping without checking a changed payload, record the result as a confirmed gap; do not mark it passed or silently upgrade the evidence rating. No SQL repair is authorized by this plan.
+
+### 29.6 F14-04 protection — explicit non-regression condition
+
+- Preserve the current worker guard marker `product_variant_concurrency_guard_required` for `productVariant.updated` and `productVariant.archived`.
+- Do not call the current variant maintenance RPCs from the worker or test them as enabled client operations.
+- Include a source-level assertion in the eventual harness/preflight that both event types are rejected before RPC dispatch and retained as business conflicts with original event ID/key/payload.
+- Any future removal requires a separate approval, migration design and proof of atomic expected-base/CAS comparison plus durable request fingerprint/result replay. This F14-23 preparation does not authorize such work.
+- Variant creation is independent of that guard, but remains PARTIAL until its own scenarios pass.
+
+### 29.7 Evidence bundle and pass criteria
+
+For every RPC/scenario record:
+- Test environment identifier (non-secret), migration/function version, RPC name/signature.
+- Synthetic store/actor IDs, session A/B backend PIDs and transaction IDs.
+- Event ID, idempotency key, canonical payload fingerprints.
+- Barrier sequence, commit point and response-drop confirmation.
+- SQLSTATE/result IDs and receipt state before/after.
+- Business row, line, allocation, mapping, audit and revision counts before/after.
+- Stock, cash and debt snapshots before/after.
+- Lock waits/deadlocks/timeouts and cleanup outcome.
+- Pass/fail, evidence artifact reference and unresolved limitations.
+
+A path remains **PARTIAL / NOT PROVEN** if it lacks genuine independent sessions, a tested response drop after commit, changed-payload replay, or durable side-effect inspection. Mark it **UNSAFE** if duplicate effects, mixed payloads, inconsistent mappings, unauthorized disclosure or ambiguous committed outcomes occur. Client mocks and static migration reading never count as live PostgreSQL proof.
+
+### 29.8 Execution order and deferred work
+
+1. Complete read-only mapping of each current worker route to exact RPC signature/migration and its receipt implementation.
+2. Prepare the disposable environment and synthetic fixture manifest without production credentials/data.
+3. Build the two-session barrier and post-commit response-drop harness.
+4. Execute same-key concurrency and mismatch cases for all 18 statically receipt-backed paths.
+5. Execute financial/stock critical path snapshots and wrapper rollback cases.
+6. Execute the separate `productVariant.created` partial-path matrix.
+7. Verify F14-04 guard non-regression and store/authorization boundaries.
+8. Publish raw evidence and a per-path pass/partial/unsafe register before proposing any SQL or worker change.
+
+All actual execution, full test suites, lint, typecheck, build, practical device tests and Vercel deployment remain deferred until the planned development stages are complete and separately approved.
+
+### 29.9 Boundaries and status
+
+- Only this audit-plan document is changed by F14-23.
+- No `src/domain/`, application source, SQL/migrations, Supabase project, production database, production records, stores or accounts are modified or queried.
+- The production project `yazhaltlreodwbyeclus`, eight existing stores and ten accounts remain outside the test scope.
+- F14-04 remains active and unchanged.
+- No tests, local database startup, database session, SQL execution, lint, typecheck, build, merge, master update or Vercel deployment was performed.
+- Phase 14 remains **NOT VERIFIED / HOLD**.
