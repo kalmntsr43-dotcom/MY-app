@@ -643,3 +643,5 @@ Updated `src/data/syncDependencies.test.ts` to cover:
 - Added tests for the completion/ack lifecycle, crash-after-local-commit replay with same key, and deletion refusal when durable evidence exists. Tests are authored but not run.
 - Existing worker lost-response test uses a mock in-memory receipt; it is not live Supabase/Postgres proof. F14-09/F14-17 remain the static server evidence register: 18 receipt-backed paths, one partial variant-create path, two blocked variant maintenance paths.
 - F14-04 remains active. No `src/domain/`, SQL, Supabase, production data, master, merge or deployment changes. Phase 14 remains **NOT VERIFIED / HOLD**.
+
+- A completed intent with the same store/type/fingerprint blocks another identical submit until the user acknowledges the completed result; this prevents accidental reuse of a prior successful command key. After acknowledgement, a new identical business operation can receive a new key.
