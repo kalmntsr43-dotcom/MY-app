@@ -2494,11 +2494,11 @@ Added `src/data/portableOfflineBackup.ts`:
 
 ### 51.4 Tests and limitations
 
-Added `src/data/portableOfflineBackup.test.ts` with seven authored cases:
+Added `src/data/portableOfflineBackup.test.ts` with eight authored cases:
 1. Exactly 26 business tables and removal of account/bootstrap/device state.
 2. Refusal when any Outbox event remains.
 3. Refusal when any operation intent remains, including completed but unacknowledged intents.
-4. Refusal without linked status and a valid cursor.
+4. Refusal without linked status and a valid cursor, including a pending-link store that happens to retain a cursor.
 5. Tamper detection through checksum validation.
 6. Empty-destination import with all four device-local tables left empty and pending-link sync fail-closed assertion.
 7. Non-empty destination rejection without changing existing data.
