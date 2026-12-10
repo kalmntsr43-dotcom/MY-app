@@ -2255,3 +2255,54 @@ Never:
 - No test, lint, TypeScript, build, backup export/import, IndexedDB simulation, or database session was run.
 - This contract does not close the existing backup defect; the current 21-table importer remains unchanged and unsafe for general replacement restore. Do not use it as evidence of a complete 30-table recovery.
 - F14-04 remains active and unchanged. No merge or deployment. Phase 14 remains **NOT VERIFIED / HOLD**.
+
+
+## 47. F14-41 — Explicit backup table manifest and exact inventory validator
+
+**Disposition: implemented as an isolated data-layer contract and focused tests. The existing backup exporter/importer is not wired to this manifest and remains unchanged. Tests were authored but not executed. Phase 14 remains NOT VERIFIED / HOLD.**
+
+### 47.1 Implementation
+
+- Added `src/data/backupManifest.ts` with manifest version 1 and an explicit inventory of all 30 persistent Dexie v10 tables.
+- Each table declares a classification and explicit disposition for `same_device_recovery` and `portable_offline_transfer`.
+- Same-device recovery includes all 30 tables.
+- Portable transfer includes the 26 business/audit/workflow tables and explicitly excludes the four device-local operational tables:
+  - `syncOutbox` — `sync_state`.
+  - `syncEntityMappings` — `device_identity`.
+  - `syncCursors` — `device_identity`.
+  - `operationIntents` — `requires_quiescent_operations`.
+- Exclusions are returned with reason codes. An excluded entry without a reason throws rather than silently disappearing.
+- Added `validateBackupTableInventory()` to compare the live table-name list against the manifest and report:
+  - live tables missing from the manifest;
+  - manifest entries absent from the live database;
+  - duplicate names in either list.
+- The validator fails closed whenever any mismatch exists. This makes schema/table additions visible instead of silently omitting newly created stores.
+
+### 47.2 Focused tests authored
+
+Added `src/data/backupManifest.test.ts` with six cases:
+1. Exact 30-table inventory and no duplicate names.
+2. A newly added live table missing from the manifest.
+3. A manifest entry no longer present in the live Dexie inventory.
+4. Duplicate live and manifest entries.
+5. Same-device mode includes all 30 tables and excludes none.
+6. Portable mode includes 26 tables and returns all four excluded tables with their exact reason codes.
+
+**Execution status:** tests authored only. No Vitest, lint, TypeScript, build, backup export/import, or IndexedDB runtime simulation was run.
+
+### 47.3 Safety boundary and integration status
+
+- The new manifest is currently an isolated contract; `src/domain/backup.ts` does not import or consume it.
+- The current schema-v2 backup still exports/imports its prior 21-table allowlist. This defect is not closed by F14-41.
+- No new backup format is emitted, no import behavior is changed, and no user-facing restore option is enabled.
+- The live inventory is supplied to the validator by its caller; F14-41 does not yet connect it to the Dexie singleton or automatically block a production export. That integration is a subsequent controlled task.
+- The portable-mode Outbox/intent preconditions and same-device identity checks are contract requirements only; they are not implemented by this manifest module.
+
+### 47.4 Scope and guardrails
+
+- Added application module: `src/data/backupManifest.ts`.
+- Added tests: `src/data/backupManifest.test.ts`.
+- Changed documentation: this section only.
+- No changes to `src/domain/backup.ts`, `src/domain/`, `src/data/db.ts`, SQL/migrations, Supabase, production data, stores/accounts, `master`, or Vercel.
+- F14-04 product-variant update/archive fail-closed guard remains active and unchanged.
+- No merge or deployment. Phase 14 remains **NOT VERIFIED / HOLD**.
