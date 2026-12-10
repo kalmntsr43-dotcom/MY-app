@@ -112,11 +112,19 @@ export function PurchasesScreen({ store }: Props) {
       const command = latest.payload as { supplierId?: string; lines: Array<{ productId: string; variantId?: string; quantity: number; unit: SaleQuantityUnit; unitCost: number }> ; cashPaid: number }
       setSupplierId(command.supplierId ?? '')
       const restoredLines = await Promise.all((command.lines ?? []).map(async (line) => {
+        const product = await db.products.get(line.productId)
         const variant = line.variantId ? await db.productVariants.get(line.variantId) : undefined
-        return { productId: line.productId, variantId: line.variantId, quantity: String(line.quantity), unit: line.unit, unitCost: String(line.unitCost), variantLabel: purchaseVariantLabel(variant) }
+        return {
+          valid: Boolean(product && product.storeId === store.id && (!line.variantId || (variant && variant.storeId === store.id && variant.productId === line.productId))),
+          draft: { productId: line.productId, variantId: line.variantId, quantity: String(line.quantity), unit: line.unit, unitCost: String(line.unitCost), variantLabel: purchaseVariantLabel(variant) },
+        }
       }))
       if (!active) return
-      setDraftLines(restoredLines)
+      if (restoredLines.some((line) => !line.valid)) {
+        setError('تعذر استعادة أحد أصناف مسودة الشراء. لا تحفظ فاتورة ناقصة؛ راجع الأصناف أو احذف المسودة المحلية بعد التأكد من نتيجة المحاولة السابقة.')
+        return
+      }
+      setDraftLines(restoredLines.map((line) => line.draft))
       setCashPaid(String(command.cashPaid ?? ''))
       setError('تمت استعادة مسودة شراء غير مكتملة. راجعها ثم أعد المحاولة أو تجاهلها.')
     }
