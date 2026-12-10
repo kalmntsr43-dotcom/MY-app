@@ -2,33 +2,17 @@ import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { db } from './db'
 import {
-  executeWithOperationIntent,
   discardPendingOperationIntent,
+  executeWithOperationIntent,
   listPendingOperationIntents,
 } from './operationIntents'
 
 beforeEach(async () => {
   await db.delete()
   await db.open()
-  it('deletes only the explicitly discarded pending intent', async () => {
-    const first = { storeId: 'intent-store', operationType: 'sale', payload: { amount: 100 } }
-    const second = { storeId: 'intent-store', operationType: 'sale', payload: { amount: 200 } }
-    await expect(executeWithOperationIntent(first, async () => { throw new Error('offline') })).rejects.toThrow('offline')
-    await expect(executeWithOperationIntent(second, async () => { throw new Error('offline') })).rejects.toThrow('offline')
-
-    const pending = await listPendingOperationIntents('intent-store', 'sale')
-    expect(pending).toHaveLength(2)
-    await discardPendingOperationIntent(pending[0].id)
-
-    const remaining = await listPendingOperationIntents('intent-store', 'sale')
-    expect(remaining).toHaveLength(1)
-    expect(remaining[0].id).toBe(pending[1].id)
-    expect(remaining[0].idempotencyKey).toBe(pending[1].idempotencyKey)
-  })
-
 })
 
-describe('F14-20 — durable operation intent lifecycle', () => {
+describe('F14-20/F14-21 — durable operation intent lifecycle and recovery', () => {
   it('persists the same key after a failed attempt and database reopen', async () => {
     const input = {
       storeId: 'intent-store',
@@ -104,5 +88,21 @@ describe('F14-20 — durable operation intent lifecycle', () => {
       async (key) => { storeBKey = key; throw new Error('retry') },
     )).rejects.toThrow('retry')
     expect(storeAKey).not.toBe(storeBKey)
+  })
+
+  it('deletes only the explicitly discarded pending intent', async () => {
+    const first = { storeId: 'intent-store', operationType: 'sale', payload: { amount: 100 } }
+    const second = { storeId: 'intent-store', operationType: 'sale', payload: { amount: 200 } }
+    await expect(executeWithOperationIntent(first, async () => { throw new Error('offline') })).rejects.toThrow('offline')
+    await expect(executeWithOperationIntent(second, async () => { throw new Error('offline') })).rejects.toThrow('offline')
+
+    const pending = await listPendingOperationIntents('intent-store', 'sale')
+    expect(pending).toHaveLength(2)
+    await discardPendingOperationIntent(pending[0].id)
+
+    const remaining = await listPendingOperationIntents('intent-store', 'sale')
+    expect(remaining).toHaveLength(1)
+    expect(remaining[0].id).toBe(pending[1].id)
+    expect(remaining[0].idempotencyKey).toBe(pending[1].idempotencyKey)
   })
 })
