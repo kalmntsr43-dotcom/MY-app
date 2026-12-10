@@ -15,9 +15,9 @@ export interface Store extends BaseRecord {
   activity: 'grocery' | 'electronics' | 'clothing' | 'perfume' | 'household' | 'wholesale' | 'mixed'
   role: Role
   ownerUserId?: string
-  /** A local store remains visible until its first approved cloud link completes. */
+  /** Local-only until a future approved RPC binds this stable ID to the cloud. */
   syncStatus?: 'pending_link' | 'linked'
-  /** Durable first-link checkpoint persisted with the initial sync cursor. */
+  /** Durable first-link checkpoint; committed with the initial pull cursor. */
   syncBootstrap?: {
     setupIdempotencyKey: string
     snapshotRequestKey: string
@@ -223,6 +223,8 @@ export interface OperationLog extends BaseRecord {
   dateKey: string
   operation: 'sale' | 'purchase' | 'customer_payment' | 'supplier_payment' | 'expense' | 'withdrawal' | 'opening' | 'sale_return' | 'purchase_return' | 'damage' | 'stock_count' | 'sale_cancel' | 'purchase_cancel'
   idempotencyKey: string
+  /** SHA-256 of the normalized local first-run payload; absent on legacy records. */
+  setupFingerprint?: string
   referenceId: EntityId
 }
 
@@ -259,6 +261,64 @@ export interface AuditRecord extends BaseRecord {
   referenceId: EntityId
   reason?: string
   details: string
+  idempotencyKey: string
+}
+
+
+export type EmployeePayFrequency = 'daily' | 'weekly' | 'monthly'
+export type EmployeeWorkUnit = 'day' | 'shift' | 'hour'
+export type EmployeeStatus = 'active' | 'inactive'
+export type EmployeeWorkStatus = 'draft' | 'approved' | 'reversed'
+export type EmployeeMovementType = 'wage_accrual' | 'bonus_accrual' | 'advance_issued' | 'payment' | 'deduction' | 'advance_recovery' | 'advance_repayment' | 'reversal'
+
+export interface Employee extends BaseRecord {
+  fullName: string
+  phone?: string
+  jobTitle?: string
+  startedOn?: string
+  status: EmployeeStatus
+  notes?: string
+}
+
+export interface EmployeePayTerm extends BaseRecord {
+  employeeId: EntityId
+  frequency: EmployeePayFrequency
+  amountYer: number
+  workUnit: EmployeeWorkUnit
+  standardUnitsPerPeriod: number
+  effectiveFrom: string
+  effectiveTo?: string
+}
+
+export interface EmployeeWorkEntry extends BaseRecord {
+  employeeId: EntityId
+  payTermId: EntityId
+  workDate: string
+  workUnit: EmployeeWorkUnit
+  quantity: number
+  status: EmployeeWorkStatus
+  note?: string
+  approvedBy?: string
+  approvedAt?: string
+  reversedByEntryId?: EntityId
+  idempotencyKey: string
+}
+
+export interface EmployeeLedgerEntry extends BaseRecord {
+  employeeId: EntityId
+  movementType: EmployeeMovementType
+  amountYer: number
+  payableDelta: number
+  advanceBalanceDelta: number
+  dateKey: string
+  periodStart?: string
+  periodEnd?: string
+  workEntryId?: EntityId
+  relatedEntryId?: EntityId
+  reversalOfId?: EntityId
+  paymentChannel?: string
+  description: string
+  reason?: string
   idempotencyKey: string
 }
 
