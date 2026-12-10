@@ -1851,7 +1851,7 @@ it('defers an event waiting for a parent/variant mapping and still syncs indepen
 
 
   it('replays a committed RPC after its response is lost using the exact same event key and payload', async () => {
-    vi.useFakeTimers()
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] })
     vi.setSystemTime(new Date('2026-12-10T10:00:00.000Z'))
     try {
       const customerId = '97100000-0000-4000-8000-000000000001'
@@ -1927,7 +1927,7 @@ it('defers an event waiting for a parent/variant mapping and still syncs indepen
   })
 
   it('resumes a deferred variant-create event after its parent mapping arrives with the original identity and key', async () => {
-    vi.useFakeTimers()
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] })
     const startedAt = new Date('2026-12-10T09:00:00.000Z')
     vi.setSystemTime(startedAt)
     try {
