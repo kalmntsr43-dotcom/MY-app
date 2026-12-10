@@ -123,12 +123,16 @@ select is(
   'credit return restores one unit to stock'
 );
 
+reset role;
+
 select is(
   (select stock_value from public.products
    where id='20000000-0000-4000-8000-000000000041'),
   800::bigint,
   'credit return restores its recorded cost value'
 );
+
+set local role authenticated;
 
 select is(
   public.post_sale_credit_return(
@@ -190,12 +194,16 @@ select is(
   'cash return restores the second returned unit to stock'
 );
 
+reset role;
+
 select is(
   (select stock_value from public.products
    where id='20000000-0000-4000-8000-000000000041'),
   900::bigint,
   'cash return restores its recorded cost value'
 );
+
+set local role authenticated;
 
 select is(
   (select balance from public.cash_accounts
@@ -357,12 +365,16 @@ select is(
   'mixed purchase return removes the returned quantity from stock'
 );
 
+reset role;
+
 select is(
   (select stock_value from public.products
    where id='20000000-0000-4000-8000-000000000042'),
   200::bigint,
   'mixed purchase return removes the corresponding weighted stock value'
 );
+
+set local role authenticated;
 
 select is(
   public.post_purchase_return(
