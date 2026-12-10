@@ -65,22 +65,6 @@ export function validateBackup(value: unknown): { valid: boolean; message: strin
   let record = value as Partial<BackupPayload>
   if (record.app !== 'daftar-al-mahall') return { valid: false, message: 'الملف ليس نسخة من دفتر المحل الذكي' }
   if (record.schemaVersion !== 2 && record.schemaVersion !== SCHEMA_VERSION) return { valid: false, message: 'إصدار بنية النسخة غير مدعوم' }
-<<<<<<< HEAD
-  // Version 2 backups predate employee tables. Preserve compatibility by treating
-  // their missing employee collections as empty rather than dropping current local data silently.
-  record = {
-    ...record,
-    schemaVersion: SCHEMA_VERSION,
-    tables: {
-      ...record.tables,
-      employees: record.tables?.employees ?? [],
-      employeePayTerms: record.tables?.employeePayTerms ?? [],
-      employeeWorkEntries: record.tables?.employeeWorkEntries ?? [],
-      employeeLedgerEntries: record.tables?.employeeLedgerEntries ?? [],
-    },
-  }
-=======
->>>>>>> origin/feature/phase-7-restaurant-orders-2026-12-09
   if (typeof record.exportedAt !== 'string' || !Number.isFinite(Date.parse(record.exportedAt))) {
     return { valid: false, message: 'تاريخ إنشاء النسخة غير صالح' }
   }
