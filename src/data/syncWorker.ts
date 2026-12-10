@@ -1018,8 +1018,8 @@ export async function processStoreSync(storeId: string): Promise<StoreSyncSummar
       }
       const requestStartedAt = savedCheckpoint?.requestStartedAt ?? new Date().toISOString()
       const ageMs = Date.now() - Date.parse(requestStartedAt)
-      // The server snapshot TTL is 24 hours. Stop with a four-hour safety margin:
-      // the current server function removes expired request rows before replay lookup.
+      // Keep a conservative client recovery window even though the server now
+      // retains an idempotency tombstone and rejects expired-key replay safely.
       if (!Number.isFinite(ageMs) || ageMs < 0 || ageMs >= 20 * 60 * 60 * 1000) {
         throw new Error('انتهت نافذة استعادة طلب اللقطة بأمان؛ احتفظنا بالمحل والعمليات المحلية ويتطلب الربط مراجعة قبل إعادة المحاولة.')
       }
