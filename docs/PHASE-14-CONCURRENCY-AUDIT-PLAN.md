@@ -2800,3 +2800,25 @@ Recovered the earlier Phase 6 employee schema and implementation from its featur
 Found and fixed a data-loss gap: the portable backup omitted all four existing employee Dexie tables. Backup schema version 3 now exports/restores employee profiles, pay terms, work entries and ledger entries; validation checks same-store references, approved-work accrual linkage, signed ledger deltas and reversal integrity. Version-2 backups remain importable with empty employee collections. Tests cover round-trip restore, cross-store rejection and legacy compatibility. CI run `48590265712`: validate success; database-integration pending at report time.
 
 Employee records remain local-only. Cloud payroll remains blocked until server-authoritative RPCs, grants/RLS, receipts, feed/snapshot, Outbox, hydration/apply and two-device replay tests are implemented. No live employee DDL, merge or deployment occurred.
+
+
+## 40. F14-71 employee cloud-sync contract
+
+**Status: CONTRACT COMPLETE / IMPLEMENTATION AND LIVE ENABLEMENT STILL BLOCKED.**
+
+Created `docs/PHASE-14-F14-71-EMPLOYEE-CLOUD-SYNC-CONTRACT.md` at commit `60f161fbb6f8f84536a40c6b96c517fce0c69946`.
+
+The contract maps the four existing local employee tables to canonical cloud entities and records all integration surfaces that must change together:
+- client entity and event type allowlists;
+- server change-capture trigger and trigger installation;
+- snapshot materialization;
+- client parsing, identity mappings, normalization, hydration, and incremental apply;
+- dependency-aware Outbox dispatch and acknowledgement.
+
+It defines server-authoritative command families, stable idempotency/fingerprint semantics, employee-first lock ordering, effective pay-term validation, atomic work approval/accrual, append-only ledger/reversal invariants, owner-only access, FORCE RLS, minimal grants, and a multi-session acceptance matrix.
+
+The audit confirmed the existing feed and snapshot implementations are explicit projections rather than automatic table discovery. Therefore employee tables added without corresponding feed and snapshot changes would be silently absent from restore/pull. The Phase 6 SQL remains reference material only.
+
+No SQL, production schema, user data, or account was changed. No Supabase development branch was created. No merge or deployment occurred.
+
+**Next implementation unit (F14-72): reconcile migration history and design the forward-only employee schema/security migration. Do not apply it to production.**
