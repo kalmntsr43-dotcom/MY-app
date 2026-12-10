@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { OperationsTrail } from '../../components/OperationsTrail'
 import { ArrowDownLeft, ArrowUpLeft, Banknote, CheckCircle2, Clock3, Wallet } from 'lucide-react'
 import { db } from '../../data/db'
 import { closeDay } from '../../domain/closing'
@@ -105,6 +106,7 @@ export function CashScreen({ store }: Props) {
           {close ? 'تم إقفال اليوم' : 'اليوم مفتوح'}
         </span>
       </header>
+      <OperationsTrail area="cash" />
 
       <section className="mt-6 grid gap-3 md:grid-cols-[1.35fr_1fr_1fr]">
         <article className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#16324F] to-[#0B6B65] p-5 text-white shadow-[0_16px_38px_rgba(22,50,79,.14)] sm:p-6">

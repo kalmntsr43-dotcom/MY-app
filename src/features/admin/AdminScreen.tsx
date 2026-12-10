@@ -154,7 +154,7 @@ export function AdminScreen() {
             <h2 className="font-extrabold text-[#16324F] dark:text-slate-100">حسابات المستخدمين</h2>
             <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">حالة التجربة والاشتراك وإمكانية الدخول لكل حساب.</p>
           </div>
-          <button type="button" onClick={() => void reload()} disabled={loading} className="min-h-10 rounded-xl border border-slate-300 bg-white px-4 text-sm font-bold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50 dark:border-slate-600 dark:bg-[#102a40] dark:text-slate-200">تحديث القائمة</button>
+          <button type="button" onClick={() => void reload()} disabled={loading} className="min-h-11 rounded-xl border border-slate-300 bg-white px-4 text-sm font-bold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50 dark:border-slate-600 dark:bg-[#102a40] dark:text-slate-200">تحديث القائمة</button>
         </div>
         {loading ? <p className="rounded-2xl bg-slate-50 py-10 text-center text-sm text-slate-500 dark:bg-white/[0.03] dark:text-slate-400">جارٍ تحميل الحسابات...</p> : accounts.length === 0 ? (
           <p className="rounded-2xl border border-dashed border-slate-200 py-10 text-center text-sm text-slate-500 dark:border-slate-700 dark:text-slate-400">لا توجد حسابات مسجلة بعد.</p>
@@ -175,7 +175,7 @@ export function AdminScreen() {
                   </div>
                   <div className="flex items-center gap-2">
                     <span className={account.status === 'blocked' ? 'rounded-full bg-red-100 px-3 py-1 text-xs font-bold text-red-800' : 'rounded-full bg-emerald-100 px-3 py-1 text-xs font-bold text-emerald-800'}>{account.status === 'blocked' ? 'موقوف' : 'نشط'}</span>
-                    <button type="button" disabled={busy} onClick={() => void changeAccountStatus(account)} className="min-h-10 rounded-xl border border-slate-300 bg-white px-3 text-xs font-bold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50 dark:border-slate-600 dark:bg-[#102a40] dark:text-slate-200">{account.status === 'blocked' ? 'إعادة التفعيل' : 'إيقاف الحساب'}</button>
+                    <button type="button" disabled={busy} onClick={() => void changeAccountStatus(account)} className="min-h-11 rounded-xl border border-slate-300 bg-white px-3 text-xs font-bold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50 dark:border-slate-600 dark:bg-[#102a40] dark:text-slate-200">{account.status === 'blocked' ? 'إعادة التفعيل' : 'إيقاف الحساب'}</button>
                   </div>
                 </div>
               </article>

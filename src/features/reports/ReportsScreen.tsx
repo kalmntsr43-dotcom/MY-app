@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { OperationsTrail } from '../../components/OperationsTrail'
 import { AlertTriangle, ArrowDownLeft, ArrowUpLeft, Banknote, Package, TrendingUp, Wallet } from 'lucide-react'
 import { buildStoreReport, type ReportPeriod, type ReportRange } from '../../domain/reports'
 import { adenDateKey } from '../../domain/ledger'
@@ -62,13 +63,14 @@ export function ReportsScreen({ store }: Props) {
           {periodOptions.map((option) => (
             <button key={option.value} type="button" aria-pressed={period === option.value} onClick={() => setPeriod(option.value)}
               className={period === option.value
-                ? 'min-h-10 rounded-xl bg-[#16324F] px-3.5 text-xs font-bold text-white shadow-sm'
-                : 'min-h-10 rounded-xl px-3.5 text-xs font-semibold text-slate-600 transition hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-white/10'}>
+                ? 'min-h-11 rounded-xl bg-[#16324F] px-3.5 text-xs font-bold text-white shadow-sm'
+                : 'min-h-11 rounded-xl px-3.5 text-xs font-semibold text-slate-600 transition hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-white/10'}>
               {option.label}
             </button>
           ))}
         </div>
       </header>
+      <OperationsTrail area="reports" />
 
       {period === 'custom' && (
         <section className="mt-5 grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:grid-cols-2 dark:border-slate-700 dark:bg-[#10243A]">
@@ -140,7 +142,7 @@ export function ReportsScreen({ store }: Props) {
                       : tone === 'navy' ? 'bg-[#EAF0F5] text-[#16324F] dark:bg-slate-400/10 dark:text-slate-200'
                         : 'bg-slate-100 text-slate-600 dark:bg-white/5 dark:text-slate-300'
                 return (
-                  <article key={label} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-[0_3px_14px_rgba(22,50,79,.035)] transition duration-150 hover:-translate-y-0.5 hover:shadow-md dark:border-slate-700 dark:bg-[#10243A]">
+                  <article key={label} className="report-metric-card rounded-2xl border border-slate-200 bg-white p-4 shadow-[0_3px_14px_rgba(22,50,79,.035)] transition duration-150 hover:-translate-y-0.5 hover:shadow-md dark:border-slate-700 dark:bg-[#10243A]">
                     <div className="flex items-center justify-between gap-3">
                       <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">{label}</p>
                       <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-xl ${toneClasses}`}><Icon size={17}/></span>

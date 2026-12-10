@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { OperationsTrail } from '../../components/OperationsTrail'
 import { db } from '../../data/db'
 import { formatMoney, parseIntegerAmount } from '../../domain/money'
 import {
@@ -138,6 +139,7 @@ export function ReturnsScreen({ store }: Props) {
           <span className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-slate-600 dark:border-slate-700 dark:bg-[#0b2035] dark:text-slate-300">{purchases.filter((purchase) => purchase.status === 'confirmed').length} فواتير شراء</span>
         </div>
       </header>
+      <OperationsTrail area="returns" />
       {(sales.length === 0 || purchases.length === 0) && (
         <div className="mt-4 rounded-2xl border border-blue-100 bg-blue-50/70 p-4 text-sm leading-6 text-blue-950">
           <strong>قبل تنفيذ المرتجع:</strong> اختر فاتورة مؤكدة أولاً، ثم اختر الصنف الموجود داخلها والكمية المراد إرجاعها. {sales.length === 0 ? 'لا توجد فواتير بيع مؤكدة حالياً. ' : ''}{purchases.length === 0 ? 'لا توجد فواتير شراء مؤكدة حالياً.' : ''}

@@ -30,6 +30,14 @@ describe('debt reminder templates', () => {
     expect(getDebtReminderTemplate('store-1')).toBe(DEBT_REMINDER_DEFAULT_TEMPLATE)
   })
 
+  it('provides a polite, clear default reminder with every required data token', () => {
+    expect(DEBT_REMINDER_DEFAULT_TEMPLATE).toContain('السلام عليكم')
+    expect(DEBT_REMINDER_DEFAULT_TEMPLATE).toContain('{customerName}')
+    expect(DEBT_REMINDER_DEFAULT_TEMPLATE).toContain('{storeName}')
+    expect(DEBT_REMINDER_DEFAULT_TEMPLATE).toContain('{balance}')
+    expect(validateDebtReminderTemplate(DEBT_REMINDER_DEFAULT_TEMPLATE)).toBeNull()
+  })
+
   it('saves a customized template per store', () => {
     saveDebtReminderTemplate('store-1', 'مرحباً {customerName} من {storeName}، المتبقي {balance}')
     expect(getDebtReminderTemplate('store-1')).toBe('مرحباً {customerName} من {storeName}، المتبقي {balance}')
