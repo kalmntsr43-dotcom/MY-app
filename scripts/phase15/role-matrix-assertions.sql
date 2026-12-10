@@ -25,3 +25,20 @@ select
 -- app admin: allowed only the explicitly authorized system-admin RPCs.
 -- For each case test direct table REST/RPC access and storage object access,
 -- not only client navigation visibility.
+
+
+-- Source-level preflight only. These checks do not prove per-role execution
+-- behavior; the isolated identity matrix must invoke the real RPCs separately.
+select
+  to_regprocedure('public.post_sale(uuid,date,bigint,bigint,bigint,bigint,bigint,text,jsonb,uuid)') is not null as has_atomic_sale,
+  to_regprocedure('public.post_payment(uuid,date,text,uuid,bigint,text,jsonb,text,text)') is not null as has_atomic_payment,
+  to_regprocedure('public.update_product_variant_sync_event(uuid,uuid,text,text,text,text,text,text,jsonb,bigint,bigint,numeric)') is not null as has_variant_update_rpc,
+  to_regprocedure('public.archive_product_variant_sync_event(uuid,uuid,text)') is not null as has_variant_archive_rpc;
+
+-- Expected negative cases to execute later with independent authenticated
+-- sessions: cashier supplier settlement; cashier variant update/archive;
+-- manager ownership transfer/membership administration; non-member access;
+-- inactive membership; blocked/expired account; non-app-admin admin RPC calls.
+-- Expected positive cases: cashier cash sale/customer collection; manager
+-- purchase/variant management where the target RPC grants it; owner store
+-- management; app-admin activation/account RPCs only.
