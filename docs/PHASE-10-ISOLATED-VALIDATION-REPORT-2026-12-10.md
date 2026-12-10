@@ -2,46 +2,69 @@
 
 ## Decision
 
-**HOLD — do not merge into master.** This report records successful isolated CI checks, but does not claim production-schema equivalence or production migration readiness.
+**HOLD — do not merge into master.** The isolated CI checks pass, but production-schema equivalence and legacy-client compatibility are not yet proven.
 
 ## Scope and safeguards
 
 - Branch: `feature/phase-10-isolated-scope-2026-12-10`
-- Base: `master` at `4cedce499ffcd1b74357f5bd1de1f45b8856f91f`
-- Current branch head before this report: `b0aca99b1a4206384c8c7c25813c11d4e2726537`
+- Master base remains `4cedce499ffcd1b74357f5bd1de1f45b8856f91f`.
 - No merge, pull request, deployment, master modification, production database write, migration application to production, or data deletion/reset was performed.
-- The Supabase Development Branch attempt was rejected because branching requires Pro or above. No branch was created and no hourly branch charge was incurred.
-- Payroll migration `202612090014_phase6_employee_payroll_ledger.sql` remains excluded from this isolated branch and from its Phase 10 migration chain; it was not deleted or edited.
+- Supabase Development Branch creation was rejected because branching requires Pro or above. No branch was created and no hourly branch charge was incurred.
+- Payroll migration `202612090014_phase6_employee_payroll_ledger.sql` is excluded from the isolated branch and Phase 10 test chain; it was not deleted or edited.
 
-## Verified isolated CI run
+## Latest GitHub Actions run
 
-GitHub Actions run: `48513990763`  
-Tested commit: `cf0f1a348c915494b1d879ded6dbc8ca5af3aa8c`  
-The current branch head `b0aca99b1a4206384c8c7c25813c11d4e2726537` adds only a comment to the workflow; its diff contains no executable code or migration changes.
+Run: `48515706134`
 
 Both jobs completed successfully:
 
-### validate
-- `npm test`: 308/308 tests across 37 files.
-- Lint: 0 errors, 44 warnings.
-- TypeScript check: success.
-- Production build: success.
+### validate — success
+- App tests, lint, TypeScript, and production build completed successfully.
+- The run's validate job conclusion is `success`.
 
-### database-integration
-- Supabase CLI started an isolated local Supabase stack.
-- `supabase db reset --local` applied the branch's available migration chain from an empty local database successfully.
-- SECURITY DEFINER privilege report completed successfully.
-- Database behavior and tenant-isolation tests: 392/392 across 22 files.
-- Phase 10 concurrent cloud-link retry test succeeded, including created/replayed idempotency behavior.
-- Local Supabase stack was stopped successfully.
+### database-integration — success
+Every job step completed successfully:
+- Set up job and checkout.
+- Set up Supabase CLI.
+- Start isolated local Supabase.
+- Apply every migration present in the branch from an empty local database.
+- SECURITY DEFINER privilege report.
+- Database behavior and tenant-isolation tests.
+- Concurrent Phase 10 cloud-link retry test.
+- Stop local Supabase.
 
-These results verify the migration files present in this branch and the tests present in this branch. They do **not** verify that the branch contains every migration currently recorded in the live production ledger.
+The database-integration job conclusion is `success`. The workflow run is therefore fully successful.
 
-## Production-ledger reconciliation still open
+Important limitation: the local reset applies the migration files available in this branch. It does not reconstruct production-only migrations absent from the branch, so this success is not proof of production-ledger equivalence.
 
-The production ledger has 59 versions. The repository's local migration filenames show 11 possible name matches for files `202612090003` through `202612090013`, but the version timestamps differ. A name match is not proof that SQL bodies are identical.
+## Exact Git blob comparison for the 11 candidate migration files
 
-The following 11 production migration sources are still absent from the isolated branch's migration directory and have not been recovered or recreated:
+The following 11 local files were compared by Git blob SHA across these three source refs:
+- `feature/phase-9-security-design-gate-2026-12-09`
+- `feature/phase-10-store-onboarding-2026-12-09`
+- `feature/phase-10-premerge-prep-2026-12-10`
+
+For every row, all three refs expose the same blob SHA. Equal Git blob SHA proves byte-for-byte identical file content across those three Git refs.
+
+| Local file | Git blob SHA (all three refs) |
+|---|---|
+| `202612090003_add_product_variant_sync_capture_and_snapshots.sql` | `364ba56d7ac611bc981882bd7c944fa185983b9d` |
+| `202612090004_variant_aware_sale_purchase.sql` | `6b498ece3de935e5384d5b231701fcda8825beb4` |
+| `202612090005_product_variant_sync_create.sql` | `fb1cdec83733401b9950140624898c1ca8247e81` |
+| `202612090006_variant_aware_returns.sql` | `66a377e6292e19183945655df93bb0a069ea0171` |
+| `202612090007_variant_aware_credit_returns.sql` | `c2786b70eb3f9aacb19c5f74a73fc46e8f71ae40` |
+| `202612090008_variant_aware_cancellations.sql` | `6276009930af8a403f0ea896110f7d5f063e4a07` |
+| `202612090009_variant_aware_damage_and_counts.sql` | `7144a6b8e2f1458cab8891e10ee78cdc02b8450a` |
+| `202612090010_limit_variants_to_piece_units.sql` | `f85c4f9cb19894bb41d311e33af21a01f359d077` |
+| `202612090011_shared_product_attributes.sql` | `0e060a647b32303d6eba414b3e3f3b0a054f59fd` |
+| `202612090012_product_variant_maintenance.sql` | `726b61c6395e5f86e876b62b1e170786fe2505fa` |
+| `202612090013_category_profitability_snapshots.sql` | `f9056c7d70700446c4e53edfc9606e588f37eb36` |
+
+This establishes exact equivalence between the three Git refs for those files. It does **not** establish equivalence to the production migrations with different version timestamps: the live migration ledger returns version/name metadata, not the SQL bodies or their checksums. Production-body equivalence remains unverified.
+
+## Production-only migration sources still missing
+
+The following 11 migration names appear in the production ledger but their SQL source files were not found in the migration trees of the five refs checked (master, isolated branch, phase-9 security branch, phase-10 original branch, and phase-10 prep branch):
 
 - `20261209084547_day_close_sync`
 - `20261209122133_expiry_lot_sync`
@@ -55,31 +78,33 @@ The following 11 production migration sources are still absent from the isolated
 - `20261209122444_optimize_auth_rls_initplan_policies`
 - `20261209123050_repair_purchase_expiry_and_lock_definer_grants`
 
-The live migration ledger exposes version/name metadata, not SQL bodies. No missing SQL body has been invented. The 11 possible name matches still require source-level body comparison against authoritative historical source/backup.
+No SQL body has been reconstructed or invented. The ledger metadata alone is insufficient to restore these migrations. An authoritative backup, deployment artifact, original repository ref, or other trusted source is still required.
 
-## Phase 10 migration status
+## Phase 10 migrations and payroll exclusion
 
-The branch contains the three Phase 10 migrations:
-
+The isolated branch contains:
 - `202612100001_phase10_security_privilege_closure.sql`
 - `202612100002_phase10_snapshot_request_idempotency.sql`
 - `20261210084721_phase10_cloud_link_rpc.sql`
 
-The local CI reset/test passed for the branch's available migration chain. Because the 11 production-only migrations are not present, this is not yet a faithful reconstruction of the live production schema. Therefore the three migrations have **not** been certified against a production-equivalent schema.
+The payroll migration `202612090014_phase6_employee_payroll_ledger.sql` remains outside the isolated branch's migration chain. No historical migration was renamed or retimestamped.
+
+The three Phase 10 migrations passed the branch's local CI migration/test flow, but have not been certified against a reconstructed production-equivalent schema because the 11 production-only migration sources are unavailable.
 
 ## Legacy-client compatibility gate
 
-The privilege-closure migration removes direct authenticated INSERT on `public.stores`. The legacy RPC `create_store_for_current_user(text,text,boolean)` is retained, but that alone does not prove every deployed older client uses the RPC rather than direct table insertion.
+The privilege-closure migration removes direct authenticated INSERT on `public.stores`. The legacy RPC `create_store_for_current_user(text,text,boolean)` is retained, but this does not prove every deployed older client uses that RPC instead of direct table insertion.
 
 The repository does not provide a complete inventory of deployed APK/PWA/service-worker versions or external integrations. This compatibility gate remains open until supported client versions and their store-creation paths are inventoried and checked.
 
 ## Final merge recommendation
 
-**Reject/hold merge for now.** Reconsider only after:
+**HOLD / reject merge for now.** Reconsider only after:
 
-1. Recovering the authoritative SQL source for the 11 production-only migrations and comparing the 11 candidate matches by exact SQL body/checksum.
-2. Reconstructing a local isolated migration chain that faithfully represents the production schema without rewriting historical migration identities.
-3. Re-running application, database, concurrency, and SECURITY DEFINER checks on that reconstructed chain, with the three Phase 10 migrations included and payroll migration `202612090014` excluded from the Phase 10 scope.
-4. Documenting compatibility for every supported legacy client path affected by revoking direct INSERT on `public.stores`.
+1. Obtaining authoritative SQL bodies for the 11 production-only migrations.
+2. Comparing the 11 candidate files against authoritative production migration bodies or checksums.
+3. Reconstructing a local isolated chain that faithfully represents the production schema without rewriting historical migration identities.
+4. Re-running app, database, concurrency, and SECURITY DEFINER checks on that reconstructed chain, with the three Phase 10 migrations included and payroll migration `202612090014` excluded from Phase 10 scope.
+5. Documenting compatibility for all supported legacy client paths affected by revoking direct INSERT on `public.stores`.
 
 No production write, merge, PR, deployment, master change, or data deletion/reset is authorized by this report.
