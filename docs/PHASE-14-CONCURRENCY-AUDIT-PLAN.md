@@ -1405,3 +1405,82 @@ This confirms the F14-28 finding at coverage-matrix level:
 - Product-variant snapshot omission and missing historical feed backfill are both documented as P1 gaps. They are not fixed by this audit.
 - F14-04 remains active; `productVariant.updated` and `productVariant.archived` remain fail-closed before RPC dispatch.
 - Phase 14 remains **NOT VERIFIED / HOLD**.
+
+
+## 36. F14-30 — Delete, archive, cancellation, and reversal safety across Change Feed
+
+**Disposition: documentation-only static audit. Financial/reference hard deletes fail closed; cancellation is represented by append-only reversal movements plus status updates. One availability risk and one audit-history coverage limitation are recorded.**
+
+### 36.1 Server capture semantics
+
+- `capture_store_sync_change()` runs AFTER INSERT/UPDATE/DELETE on the registered entity tables. INSERT and UPDATE emit `operation='upsert'` with `to_jsonb(NEW)`; DELETE emits `operation='delete'` with `to_jsonb(OLD)`.
+- The captured row retains its original `id` and `store_id`, allowing the client parser to validate the identity even for a delete tombstone.
+- Each store transaction receives one serialized revision, with increasing `sequence_no` values for its changes. Trigger capture and business mutation participate in the same PostgreSQL transaction: if capture fails, the originating write fails too.
+- The original trigger list covers stores, products, customers, suppliers, cash accounts/movements, expenses, sales/lines, purchases/lines, debts, payments/allocations, stock movements/counts, damages, returns/return lines, day closes, and suspended carts. The later product-variant migration adds the product-variant trigger and entity discriminator.
+- There is no trigger registration for `audit_logs` in this Change Feed capture list. Cancellation's business state and financial movements are captured, but the separate audit-log row/reason is not itself a Change Feed entity in the current protocol.
+
+### 36.2 Client delete policy — fail closed for financial/reference rows
+
+- `downloadStoreChanges` accepts only the explicit `upsert` or `delete` operation and validates row identity/store scope before returning a transaction.
+- Before any row is applied, `applyStoreChangeTransaction` rejects every delete except `suspendedCart`. This includes product/catalog deletes, invoice and invoice-line deletes, debt/payment/allocation deletes, cash/stock movement deletes, return/return-line deletes, and product-variant deletes.
+- The rejection occurs inside the single Dexie transaction. No row, mapping, or cursor from that revision commits. The same revision is required on the next attempt, so the client cannot silently skip the unsupported delete.
+- Suspended-cart deletion is the only supported physical delete; it removes only the disposable cart row. It does not delete a customer, product, invoice, or financial movement.
+- This protects historical financial data from being silently erased on receiving devices and prevents orphaning embedded invoice/return lines through an unsupported child delete.
+
+### 36.3 Availability risk — unsupported hard delete blocks the whole revision
+
+**P1 operational risk (fail-closed by design, but requires an explicit remediation path):**
+- A single unsupported delete causes the entire server revision to fail application, including unrelated upserts in that same transaction.
+- Because the cursor remains at the preceding revision, subsequent revisions cannot be applied; the device remains blocked at the same offending revision until an operator-supported recovery or protocol upgrade exists.
+- This is safer than dropping a financial row or advancing the cursor past a missing relationship, but it is not a complete operational recovery strategy.
+- Cascading foreign-key deletes may produce multiple child DELETE trigger events in the same transaction. The client will reject the revision at the first unsupported delete; it does not attempt partial cascade reconstruction.
+- No automatic tombstone/archive conversion, skip mechanism, or dead-letter cursor advancement is implemented for these deletes. Do not work around this by manually advancing the cursor or deleting the Outbox/mapping/history rows.
+
+**Required future design:** prohibit hard deletion of synchronized financial/reference entities at the server boundary, or introduce a versioned, typed tombstone protocol with explicit entity-specific semantics, dependency ordering, and retention rules. Any such protocol must preserve financial movements and prove parent/child referential closure before cursor advancement.
+
+### 36.4 Archive and soft-delete semantics
+
+- The feed protocol has no separate `archive` operation. An archive represented as an UPDATE is transported as `upsert` with the updated row body.
+- The apply path normalizes the complete row and writes it with Dexie's `put`; it does not physically delete the existing row when an archive/status field changes.
+- Therefore an archive is safe from physical erasure only if the originating application/database operation truly retains the row and its relationships. This static audit does not establish a universal archive flag contract for every entity family.
+- The current parser does not interpret a generic `archived`, `deleted`, or `is_active` property as a delete instruction. That is intentionally safer than inferring physical deletion from a status field, but it means UI filtering/visibility semantics must be consistent across devices.
+- Product-variant update/archive remains blocked by F14-04 before RPC dispatch; this audit does not relax that guard.
+
+### 36.5 Cancellation and reversal are upserts plus compensating movements
+
+Static review of the sale/purchase cancellation worker routes and `202612090008_variant_aware_cancellations.sql` shows:
+- The worker sends `sale.cancelled` / `purchase.cancelled` through dedicated cancellation RPC wrappers; it validates the cancelled invoice status and the associated audit payload before dispatch.
+- Cancellation functions do not delete the original sale or purchase. They update the original document's status to `cancelled`, which the Change Feed captures as an invoice upsert.
+- Sale cancellation inserts compensating `stock_movements` with type `sale_cancel`; purchase cancellation inserts `purchase_cancel` movements. These are new rows, not edits/deletions of the original stock ledger.
+- Where applicable, cancellation updates the linked debt to settled/zero remaining and adjusts customer/supplier balances. Those updates are captured as debt and party upserts.
+- Cash reversal is recorded as a new `cash_movements` row with `sale_cancel` / `purchase_cancel` movement type, rather than deleting the original cash movement.
+- The cancellation writes an `audit_logs` entry and completes the durable `operation_requests` record. The audit log itself is not included in the current Change Feed entity trigger list; the invoice status and compensating cash/stock/debt changes are the replicated evidence visible to other devices.
+- Purchase cancellation includes safeguards against existing purchase returns, allocated/changed supplier debt, insufficient remaining stock, and later stock movements. Sale cancellation similarly validates its debt/return state and reverses through compensating entries.
+- These are static code/migration observations, not proof of concurrent runtime correctness or successful live RPC execution.
+
+### 36.6 Parent/child and movement-ledger integrity
+
+- Invoice-line and return-line DELETE events are rejected like all other non-cart deletes. Thus the feed does not silently remove a line from the local embedded document.
+- Upserted line rows are grouped by parent identity and patched into the parent document. Missing parent or missing referenced original invoice line throws before the revision cursor commits.
+- Return parent upserts and return-line upserts must resolve their original sale/purchase and source invoice-line mappings. A missing mapping/reference aborts the complete revision.
+- Payment-allocation upserts must resolve both payment and debt identities. Debt/payment party references must resolve to a customer or supplier. Stock/cash movements normalize their source references. These failures are fail-closed rather than silently detaching relationships.
+- A complete revision, its business rows, mappings, embedded line patches, and cursor are committed in one Dexie transaction. Any thrown validation error rolls all of them back together.
+- Conflict-protected rows are deliberately skipped while the revision cursor may advance. Their referenced invoice lines are pinned when the parent identity is present in the conflict payload. This preserves the local conflicted record, but the resulting local view can remain intentionally stale until conflict resolution; it must not be described as fully reconciled while conflicts remain.
+
+### 36.7 Findings and required follow-up
+
+1. **P1 — Unsupported hard-delete revision can permanently stall a device's feed.** Keep fail-closed protection, but design an explicit recovery/versioned tombstone path; never skip by editing the cursor.
+2. **P2 — Cancellation audit reason/details are not replicated as an audit-log entity.** Decide whether each device needs the reason/details. If yes, add a separately authorized audit-event feed design with immutable event identity and access controls; do not overload invoice status or financial movement rows.
+3. **P2 — Archive contract needs explicit per-entity definition.** Document which fields represent archive/inactive state, which records remain queryable, and how related records behave. Do not infer deletion from arbitrary status fields.
+4. Add isolated tests for: a single financial DELETE; parent and child cascade DELETE in one revision; suspended-cart DELETE; archive UPDATE; cancelled invoice plus stock/cash/debt reversal rows in one revision; missing parent/line mapping; conflict-pinned invoice with unrelated upserts; and cursor unchanged after every rejected revision.
+5. Add a server-side acceptance rule preventing hard deletion of ledger rows and reference entities unless the future tombstone protocol is in force.
+6. Preserve append-only cash/stock movement history, cancellation idempotency, transaction-level revision ordering, and the atomic Dexie apply-plus-cursor transaction.
+
+### 36.8 F14-30 disposition and guardrails
+
+- Completed as a static source/migration audit and documentation update only.
+- No application source, `src/domain/`, SQL/migration, production Supabase, store/account data, `master`, or Vercel changes.
+- No tests, lint, typecheck, build, SQL execution, database session, live RPC, or device trial were run; these remain deferred under the development-first plan.
+- Financial/reference hard deletes remain rejected; only suspended-cart deletion is currently accepted.
+- F14-04 remains active; product-variant update/archive remains fail-closed before RPC dispatch.
+- Phase 14 remains **NOT VERIFIED / HOLD**.
