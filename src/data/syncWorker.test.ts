@@ -1999,4 +1999,3 @@ it('defers an event waiting for a parent/variant mapping and still syncs indepen
       vi.useRealTimers()
     }
   })
-})
