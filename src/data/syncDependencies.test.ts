@@ -123,6 +123,28 @@ describe('اعتماديات أحداث المزامنة', () => {
     expect(await getMissingSyncDependencies('store-1', event)).toEqual([])
   })
 
+  it('waits for both the parent product and existing variant mapping before update or archive', async () => {
+    const event = {
+      eventType: 'productVariant.updated' as const,
+      payload: {
+        schemaVersion: 1,
+        variant: { id: 'variant-local', productId: 'product-parent' },
+        baseVariant: { id: 'variant-local', productId: 'product-parent' },
+      },
+    }
+    expect(getSyncEventDependencies(event)).toEqual([
+      { entityType: 'product', localId: 'product-parent' },
+      { entityType: 'productVariant', localId: 'variant-local' },
+    ])
+    expect(await getMissingSyncDependencies('store-1', event)).toHaveLength(2)
+    await saveSyncEntityMapping({ storeId: 'store-1', entityType: 'product', localId: 'product-parent', remoteId: 'product-remote' })
+    expect(await getMissingSyncDependencies('store-1', event)).toEqual([
+      { entityType: 'productVariant', localId: 'variant-local' },
+    ])
+    await saveSyncEntityMapping({ storeId: 'store-1', entityType: 'productVariant', localId: 'variant-local', remoteId: 'variant-remote' })
+    expect(await getMissingSyncDependencies('store-1', event)).toEqual([])
+  })
+
   it.each([
     {
       name: 'البيع',
