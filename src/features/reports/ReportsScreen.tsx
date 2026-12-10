@@ -14,6 +14,7 @@ export function ReportsScreen({ store }: Props) {
   const [report, setReport] = useState<Awaited<ReturnType<typeof buildStoreReport>> | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [refreshKey, setRefreshKey] = useState(0)
 
   useEffect(() => {
     let active = true
@@ -26,7 +27,7 @@ export function ReportsScreen({ store }: Props) {
       })
       .finally(() => { if (active) setLoading(false) })
     return () => { active = false }
-  }, [store.id, period, customRange.start, customRange.end])
+  }, [store.id, period, customRange.start, customRange.end, refreshKey])
 
   const exportCsv = () => {
     if (!report) return
@@ -99,10 +100,10 @@ export function ReportsScreen({ store }: Props) {
         </section>
       )}
 
-      {error && <p className="mt-5 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm leading-7 text-red-700 dark:border-red-900/50 dark:bg-red-950/30 dark:text-red-200" role="alert">{error}</p>}
+      {error && <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm leading-7 text-red-700 dark:border-red-900/50 dark:bg-red-950/30 dark:text-red-200" role="alert"><span>{error}</span><button type="button" onClick={() => setRefreshKey((current) => current + 1)} className="min-h-10 rounded-lg border border-red-300 px-3 font-bold dark:border-red-800">إعادة المحاولة</button></div>
 
       {loading ? (
-        <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4" aria-label="جارٍ تحميل التقرير">
+        <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4" role="status" aria-label="جارٍ تحميل التقرير" aria-live="polite">
           {[1, 2, 3, 4].map((item) => <div key={item} className="h-28 animate-pulse rounded-2xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-[#10243A]"/> )}
         </div>
       ) : report ? (
