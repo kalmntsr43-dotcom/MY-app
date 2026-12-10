@@ -201,7 +201,7 @@ export function InventoryScreen({ store }: Props) {
 
   return (
     <main className="page-inventory mx-auto w-full max-w-6xl px-3 py-5 sm:px-5 md:px-8">
-      <PendingOperationIntents intents={pendingIntents} onDiscard={(intent) => { void discardPending(intent) }} />
+      <PendingOperationIntents intents={pendingIntents} onDiscard={discardPending} />
       <header><p className="text-xs font-bold text-[#0B6B65]">متابعة الأصناف والكميات</p><h1 className="mt-1 text-3xl font-bold tracking-tight text-[#16324F] dark:text-slate-100">المخزون والجرد</h1><p className="mt-2 max-w-xl text-sm leading-7 text-slate-500 dark:text-slate-400">صورة واضحة لما تملكه في المحل، وما يحتاج إلى إعادة طلب أو مراجعة.</p></header>
 
       {loading && <p className="mt-4 rounded-xl bg-slate-100 px-4 py-3 text-sm text-slate-600" role="status">جارٍ تحميل بيانات المخزون...</p>}
