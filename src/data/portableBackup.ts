@@ -241,8 +241,8 @@ export function validatePortableBackup(value: unknown): {
       requireRef(Array.isArray(row.lines), 'سطور مرتجع البيع غير صالحة.')
       for (const line of row.lines as unknown[]) {
         if (!isRecord(line)) throw new Error('سطر مرتجع البيع غير صالح.')
-        requireRef(productIds.has(String(line.productId)), 'مرتجع بيع يشير إلى منتج غير موجود.')
-        if (line.variantId != null) requireRef(variantIds.has(String(line.variantId)) && variantProductById.get(String(line.variantId)) === String(line.productId), 'مرتجع بيع يشير إلى متغير غير موجود أو تابع لمنتج آخر.')
+        requireRef(existsInStore('products', line.productId, row.storeId), 'مرتجع بيع يشير إلى منتج غير موجود.')
+        if (line.variantId != null) requireRef(existsInStore('productVariants', line.variantId, row.storeId) && variantProductById.get(String(line.variantId)) === String(line.productId), 'مرتجع بيع يشير إلى متغير غير موجود أو تابع لمنتج آخر.')
         if (line.saleLineId != null) requireRef(saleLineParentById.get(String(line.saleLineId)) === String(row.saleId), 'مرتجع بيع يشير إلى سطر فاتورة غير موجود.')
       }
     }
@@ -271,7 +271,7 @@ export function validatePortableBackup(value: unknown): {
       'سجل دوام يشير إلى موظف أو شرط أجر غير موجود.',
     )
     for (const row of rows('employeeLedgerEntries')) {
-      requireRef(employeeIds.has(String(row.employeeId)), 'كشف موظف يشير إلى موظف غير موجود.')
+      requireRef(existsInStore('employees', row.employeeId, row.storeId), 'كشف موظف يشير إلى موظف غير موجود.')
       if (row.workEntryId != null) requireRef(existsInStore('employeeWorkEntries', row.workEntryId, row.storeId), 'قيد موظف يشير إلى سجل دوام غير موجود.')
       if (row.relatedEntryId != null) requireRef(existsInStore('employeeLedgerEntries', row.relatedEntryId, row.storeId), 'قيد موظف يشير إلى قيد مرتبط غير موجود.')
       if (row.reversalOfId != null) requireRef(existsInStore('employeeLedgerEntries', row.reversalOfId, row.storeId), 'قيد عكسي يشير إلى قيد غير موجود.')
