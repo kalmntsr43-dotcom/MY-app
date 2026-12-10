@@ -131,9 +131,9 @@ A screen is not complete because it looks different. It must pass all of the fol
 
 ## Change control
 
-- Work directly on `master`, as requested.
-- Do not create a branch.
+- Phase 2 design-system work is isolated on `design/phase-2-unified-system-2026-12-09`; do not merge it into `master` without the user's explicit approval.
 - Do not deploy to Vercel/Netlify.
 - Do not edit database schemas, Supabase policies, domain operations, persistence, sync, or authentication behavior.
-- Make small reviewable commits, beginning with the authentication screen, then proceed in the sequence above.
+- Keep commits small and reviewable, limited to presentation, shared design tokens, and presentation primitives.
 - If a visual improvement would require changing behavior or data contracts, document it as a separate recommendation and do not implement it in this design-only phase.
+- Phone and desktop visual review are required before final design acceptance.
