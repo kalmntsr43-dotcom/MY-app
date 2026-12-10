@@ -169,3 +169,10 @@ Confirmed current facts:
 No role policy was changed because the repository evidence does not yet provide a complete operation-to-RPC/RLS map or approved product permission matrix. The document records a proposed minimum role contract and requires direct PostgREST/RPC tests for owner, manager, cashier, non-member, suspended member, blocked, and expired identities. It also records an operator-controlled break-glass recovery procedure; no self-promotion endpoint is introduced.
 
 **Phase 15 is not closed.** The role/RLS inventory, isolated authorization tests, and an approved platform-level admin recovery mechanism remain open. No SQL, `src/domain/`, production account, or membership data changed.
+
+
+## Authorization inventory tooling
+
+Added read-only `scripts/phase15/inspect-authorization-surface.sql` to enumerate public/storage RLS policies, function definitions, SECURITY DEFINER configuration, owners, EXECUTE grants, storage object policies, and store membership constraints. Added `scripts/phase15/role-matrix-assertions.sql` as a preflight and test-case contract for owner, manager, cashier, non-member, suspended membership, blocked/expired account, and app-admin/non-admin identities.
+
+These scripts have not been executed. They do not claim that every current business operation is role-gated; that conclusion requires running the inventory on the complete isolated schema and executing each case through separate authenticated sessions. The operator-only final-admin recovery design is documented in `docs/PHASE-15-ROLE-AND-ADMIN-RECOVERY-SECURITY.md`.
