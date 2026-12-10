@@ -1,4 +1,5 @@
 import { db } from './db'
+import { getStableDeviceId } from './deviceIdentity'
 import {
   BACKUP_TABLE_MANIFEST_VERSION,
   validateBackupTableInventory,
@@ -329,4 +330,20 @@ export async function restoreSameDeviceRecoveryBackup(
   })
 
   return restoredRows
+}
+
+
+/** Convenience export bound to this browser's durable application identity. */
+export async function createCurrentDeviceRecoveryBackup(): Promise<SameDeviceRecoveryBackup> {
+  return createSameDeviceRecoveryBackup(await getStableDeviceId())
+}
+
+/** Validate an archive against this browser's durable application identity. */
+export async function validateCurrentDeviceRecoveryBackup(value: unknown): Promise<RecoveryValidation> {
+  return validateSameDeviceRecoveryBackup(value, await getStableDeviceId())
+}
+
+/** Destructive full replacement after matching this browser's durable identity. */
+export async function restoreCurrentDeviceRecoveryBackup(value: unknown): Promise<number> {
+  return restoreSameDeviceRecoveryBackup(value, await getStableDeviceId())
 }
