@@ -1,6 +1,6 @@
 import { db } from '../data/db'
 
-const SCHEMA_VERSION = 2
+const SCHEMA_VERSION = 3
 
 export interface BackupPayload {
   app: 'daftar-al-mahall'
@@ -31,6 +31,10 @@ const tableNames = [
   'stockMovements',
   'stockCounts',
   'dayCloses',
+  'employees',
+  'employeePayTerms',
+  'employeeWorkEntries',
+  'employeeLedgerEntries',
 ] as const
 
 export async function createBackup(): Promise<BackupPayload> {
@@ -53,9 +57,22 @@ export async function createBackup(): Promise<BackupPayload> {
 
 export function validateBackup(value: unknown): { valid: boolean; message: string; payload?: BackupPayload } {
   if (!value || typeof value !== 'object') return { valid: false, message: 'ملف النسخة غير صالح' }
-  const record = value as Partial<BackupPayload>
+  let record = value as Partial<BackupPayload>
   if (record.app !== 'daftar-al-mahall') return { valid: false, message: 'الملف ليس نسخة من دفتر المحل الذكي' }
-  if (record.schemaVersion !== SCHEMA_VERSION) return { valid: false, message: 'إصدار بنية النسخة غير مدعوم' }
+  if (record.schemaVersion !== 2 && record.schemaVersion !== SCHEMA_VERSION) return { valid: false, message: 'إصدار بنية النسخة غير مدعوم' }
+  // Version 2 backups predate employee tables. Preserve compatibility by treating
+  // their missing employee collections as empty rather than dropping current local data silently.
+  record = {
+    ...record,
+    schemaVersion: SCHEMA_VERSION,
+    tables: {
+      ...record.tables,
+      employees: record.tables?.employees ?? [],
+      employeePayTerms: record.tables?.employeePayTerms ?? [],
+      employeeWorkEntries: record.tables?.employeeWorkEntries ?? [],
+      employeeLedgerEntries: record.tables?.employeeLedgerEntries ?? [],
+    },
+  }
   if (typeof record.exportedAt !== 'string' || !Number.isFinite(Date.parse(record.exportedAt))) {
     return { valid: false, message: 'تاريخ إنشاء النسخة غير صالح' }
   }
@@ -101,6 +118,83 @@ export function validateBackup(value: unknown): { valid: boolean; message: strin
   }
   const invalidReference = (message: string) => ({ valid: false, message })
 
+  // Employee data is a separate ledger domain; validate every cross-table link and
+  // preserve append-only ledger references before any restore transaction can clear data.
+  for (const term of rows.employeePayTerms) {
+    const employee = byId('employees', term.employeeId)
+    if (!employee || employee.storeId !== term.storeId ||
+        !Number.isSafeInteger(term.amountYer) || (term.amountYer as number) <= 0 ||
+        !Number.isSafeInteger(term.standardUnitsPerPeriod) || (term.standardUnitsPerPeriod as number) <= 0 ||
+        !['daily', 'weekly', 'monthly'].includes(String(term.frequency)) ||
+        !['day', 'shift', 'hour'].includes(String(term.workUnit)) ||
+        typeof term.effectiveFrom !== 'string' ||
+        (term.effectiveTo !== undefined && (typeof term.effectiveTo !== 'string' || term.effectiveTo < term.effectiveFrom))) {
+      return invalidReference('تحتوي النسخة على اتفاق أجر مرتبط بموظف غير موجود أو ببيانات غير صالحة')
+    }
+  }
+  for (const work of rows.employeeWorkEntries) {
+    const employee = byId('employees', work.employeeId)
+    const term = byId('employeePayTerms', work.payTermId)
+    if (!employee || !term || employee.storeId !== work.storeId || term.storeId !== work.storeId ||
+        term.employeeId !== work.employeeId || !['draft', 'approved', 'reversed'].includes(String(work.status)) ||
+        !Number.isSafeInteger(work.quantity) || (work.quantity as number) <= 0 ||
+        typeof work.workDate !== 'string' || work.workDate < String(term.effectiveFrom) ||
+        (term.effectiveTo !== undefined && work.workDate > String(term.effectiveTo))) {
+      return invalidReference('تحتوي النسخة على سجل دوام مرتبط بموظف أو اتفاق أجر غير صالح')
+    }
+    if (work.reversedByEntryId !== undefined &&
+        !rows.employeeLedgerEntries.some(entry => entry.id === work.reversedByEntryId &&
+          entry.storeId === work.storeId && entry.employeeId === work.employeeId &&
+          entry.movementType === 'reversal')) {
+      return invalidReference('يحتوي سجل الدوام على مرجع عكس غير موجود أو تابع لموظف آخر')
+    }
+  }
+  const reversedEmployeeEntries = new Set<string>()
+  for (const entry of rows.employeeLedgerEntries) {
+    const employee = byId('employees', entry.employeeId)
+    const work = entry.workEntryId === undefined ? undefined : byId('employeeWorkEntries', entry.workEntryId)
+    const original = entry.reversalOfId === undefined ? undefined : byId('employeeLedgerEntries', entry.reversalOfId)
+    const movementType = String(entry.movementType)
+    if (!employee || employee.storeId !== entry.storeId ||
+        !['wage_accrual', 'bonus_accrual', 'advance_issued', 'payment', 'deduction', 'advance_recovery', 'advance_repayment', 'reversal'].includes(movementType) ||
+        !Number.isSafeInteger(entry.amountYer) || (entry.amountYer as number) <= 0 ||
+        !Number.isSafeInteger(entry.payableDelta) || !Number.isSafeInteger(entry.advanceBalanceDelta) ||
+        typeof entry.dateKey !== 'string' || typeof entry.description !== 'string' || !entry.description.trim() ||
+        (work && (work.storeId !== entry.storeId || work.employeeId !== entry.employeeId)) ||
+        (entry.workEntryId !== undefined && !work)) {
+      return invalidReference('تحتوي النسخة على حركة موظف مرتبطة بموظف أو دوام غير صالح')
+    }
+    if (movementType === 'reversal') {
+      if (!original || original.storeId !== entry.storeId || original.employeeId !== entry.employeeId ||
+          original.movementType === 'reversal' || entry.amountYer !== original.amountYer ||
+          entry.payableDelta !== -(original.payableDelta as number) ||
+          entry.advanceBalanceDelta !== -(original.advanceBalanceDelta as number) ||
+          typeof entry.reason !== 'string' || !entry.reason.trim() || reversedEmployeeEntries.has(String(entry.reversalOfId))) {
+        return invalidReference('تحتوي النسخة على عكس حركة موظف غير صالح أو مكرر')
+      }
+      reversedEmployeeEntries.add(String(entry.reversalOfId))
+    } else if (entry.reversalOfId !== undefined) {
+      return invalidReference('تحتوي النسخة على مرجع عكس في حركة موظف ليست عكساً')
+    }
+    if (movementType === 'wage_accrual' || movementType === 'bonus_accrual') {
+      if (entry.payableDelta !== entry.amountYer || entry.advanceBalanceDelta !== 0) return invalidReference('أثر استحقاق الموظف المالي غير متطابق')
+    } else if (movementType === 'advance_issued') {
+      if (entry.payableDelta !== 0 || entry.advanceBalanceDelta !== entry.amountYer) return invalidReference('أثر صرف السلفة غير متطابق')
+    } else if (movementType === 'payment' || movementType === 'deduction') {
+      if (entry.payableDelta !== -(entry.amountYer as number) || entry.advanceBalanceDelta !== 0) return invalidReference('أثر دفعة أو خصم الموظف غير متطابق')
+    } else if (movementType === 'advance_repayment') {
+      if (entry.payableDelta !== 0 || entry.advanceBalanceDelta !== -(entry.amountYer as number)) return invalidReference('أثر إعادة سداد السلفة غير متطابق')
+    } else if (movementType === 'advance_recovery') {
+      if (entry.payableDelta !== -(entry.amountYer as number) || entry.advanceBalanceDelta !== -(entry.amountYer as number)) return invalidReference('أثر استقطاع السلفة غير متطابق')
+    }
+  }
+  for (const work of rows.employeeWorkEntries) {
+    if (work.status === 'approved' && !rows.employeeLedgerEntries.some(entry =>
+      entry.storeId === work.storeId && entry.employeeId === work.employeeId &&
+      entry.workEntryId === work.id && entry.movementType === 'wage_accrual')) {
+      return invalidReference('سجل دوام معتمد لا يحتوي على استحقاق أجر مرتبط به')
+    }
+  }
   for (const sale of rows.sales) {
     if (sale.customerId !== undefined && !sameStoreReference('customers', sale.customerId, sale.storeId)) {
       return invalidReference('تحتوي النسخة على فاتورة بيع مرتبطة بعميل غير موجود أو تابع لمحل آخر')
@@ -303,6 +397,10 @@ export async function importBackup(payload: BackupPayload): Promise<number> {
     db.stockMovements,
     db.stockCounts,
     db.dayCloses,
+    db.employees,
+    db.employeePayTerms,
+    db.employeeWorkEntries,
+    db.employeeLedgerEntries,
   ], async () => {
     for (const name of tableNames) {
       const table = (db as unknown as Record<string, { clear: () => Promise<void>; bulkPut: (rows: unknown[]) => Promise<unknown> }>)[name]
