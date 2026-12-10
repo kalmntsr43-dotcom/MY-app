@@ -18,6 +18,7 @@ export function EmployeesScreen({ store }: { store: Store }) {
   const [balance, setBalance] = useState<EmployeeBalance | null>(null)
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
+  const [localOnlyCount, setLocalOnlyCount] = useState(0)
   const [busy, setBusy] = useState(false)
   const [name, setName] = useState('')
   const [phone, setPhone] = useState('')
@@ -54,6 +55,9 @@ export function EmployeesScreen({ store }: { store: Store }) {
   async function refresh(nextId = selectedId) {
     if (cloudEnabled) {
       const bundle = await loadEmployeeCloudBundle(store.id)
+      const localEmployees = await db.employees.where('storeId').equals(store.id).toArray()
+      const remoteIds = new Set(bundle.employees.map((item) => item.id))
+      setLocalOnlyCount(localEmployees.filter((item) => !remoteIds.has(item.id)).length)
       const all = bundle.employees.sort((a,b) => a.fullName.localeCompare(b.fullName, 'ar'))
       setEmployees(all)
       const activeId = all.some(item => item.id === nextId) ? nextId : all[0]?.id ?? ''
@@ -87,6 +91,18 @@ export function EmployeesScreen({ store }: { store: Store }) {
 
   useEffect(() => { void refresh('').catch((caught) => setError(caught instanceof Error ? caught.message : 'تعذر تحميل بيانات الموظفين.')) }, [store.id, cloudEnabled])
   useEffect(() => { if (selectedId) void refresh(selectedId).catch((caught) => setError(caught instanceof Error ? caught.message : 'تعذر تحديث بيانات الموظف.')) }, [selectedId])
+  useEffect(() => {
+    if (!cloudEnabled) return
+    const refreshWhenVisible = () => {
+      if (document.visibilityState === 'visible') void refresh(selectedId).catch((caught) => setError(caught instanceof Error ? caught.message : 'تعذر تحديث بيانات الموظفين.'))
+    }
+    window.addEventListener('focus', refreshWhenVisible)
+    document.addEventListener('visibilitychange', refreshWhenVisible)
+    return () => {
+      window.removeEventListener('focus', refreshWhenVisible)
+      document.removeEventListener('visibilitychange', refreshWhenVisible)
+    }
+  }, [cloudEnabled, selectedId, store.id])
 
   async function run(action: () => Promise<unknown>, message: string, afterSuccess?: () => void, refreshId: string | (() => string) = selectedId) {
     setBusy(true); setError(''); setSuccess('')
@@ -98,14 +114,16 @@ export function EmployeesScreen({ store }: { store: Store }) {
   if (!canManage) return <div className="mx-auto max-w-4xl p-4 sm:p-6"><section className="rounded-2xl border border-amber-200 bg-amber-50 p-5 text-amber-950"><h1 className="text-xl font-black">بيانات الموظفين للمالك فقط</h1><p className="mt-2 text-sm leading-7">الدور المحلي لهذا المحل ليس تفويضاً خادمياً. لا تعرض هذه الشاشة بيانات الأجور إلا عند اختيار دور المالك، لكن هذا القيد على الواجهة وحدها ولا يُعد حماية أمنية على الخادم.</p></section></div>
 
   return <main className="mx-auto w-full max-w-6xl space-y-4 px-3 py-5 sm:px-5 md:px-8">
-    <header className="rounded-3xl bg-[#0F2A47] p-5 text-white shadow-sm sm:p-6">
+    <header className="flex flex-wrap items-center justify-between gap-3 rounded-3xl bg-[#0F2A47] p-5 text-white shadow-sm sm:p-6">
       <p className="text-xs font-bold text-orange-200">إدارة العاملين والأجور</p>
       <h1 className="mt-1 text-2xl font-black">الموظفون</h1>
       <p className="mt-2 text-sm leading-7 text-slate-200">ملف مستقل لكل موظف، واستحقاق فقط مقابل عمل مسجل ومعتمد. لا علاقة لهذا السجل بديون العملاء أو الموردين.</p>
+      <button type="button" disabled={busy} onClick={()=>void refresh(selectedId).catch((caught)=>setError(caught instanceof Error?caught.message:'تعذر تحديث البيانات.'))} className="min-h-11 rounded-xl border border-white/30 px-4 text-sm font-bold text-white disabled:opacity-50">تحديث البيانات</button>
     </header>
     <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm leading-6 text-amber-950">
-      {cloudEnabled ? <><strong>اتصال سحابي مباشر:</strong> تُحمّل بيانات الموظفين من الخادم، وتُنفذ العمليات الحساسة عبر إجراءات خادمية بصلاحيات المالك أو المدير. لا تُرسل بيانات الرواتب إلى مزامنة الكاشير العامة.</> : <><strong>وضع محلي:</strong> بيانات الموظفين محفوظة على هذا الجهاز فقط حتى يكتمل ربط المحل السحابي. لا تعتمد عليها بين الأجهزة حالياً.</>}
+      {cloudEnabled ? <><strong>اتصال سحابي مباشر:</strong> تُحمّل بيانات الموظفين من الخادم، وتُنفذ العمليات الحساسة عبر إجراءات خادمية بصلاحيات المالك أو المدير. لا تُرسل بيانات الرواتب إلى مزامنة الكاشير العامة. يلزم اتصال بالإنترنت للحفظ والتحديث.</> : <><strong>وضع محلي:</strong> بيانات الموظفين محفوظة على هذا الجهاز فقط حتى يكتمل ربط المحل السحابي. لا تعتمد عليها بين الأجهزة حالياً.</>}
     </div>
+    {cloudEnabled && localOnlyCount > 0 && <p className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm leading-6 text-amber-950">يوجد {localOnlyCount} موظفاً محفوظاً محلياً من استخدام سابق. لم نرفع هذه السجلات أو نحذفها؛ البيانات المعروضة الآن هي السجلات السحابية فقط، ويجب مراجعة السجلات المحلية قبل نقلها يدوياً.</p>}
     {error && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800">{error}</p>}
     {success && <p role="status" className="rounded-xl border border-green-200 bg-green-50 p-3 text-sm text-green-800">{success}</p>}
     <div className="grid gap-4 lg:grid-cols-[minmax(260px,0.8fr)_minmax(0,1.7fr)]">
