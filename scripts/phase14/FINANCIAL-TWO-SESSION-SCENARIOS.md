@@ -2,7 +2,7 @@
 
 **Status: SCENARIO CONTRACTS AUTHORED / BUSINESS RPC ADAPTERS AND EXECUTION STILL OPEN.**
 
-The generic runner `scripts/phase14/run-two-session.sh` can launch two independent SQL files. The actual financial write RPC names and their argument contracts must be taken from the server implementation; they are intentionally not guessed here.
+The generic runner `scripts/phase14/run-two-session.sh` launches two independent SQL files. The financial RPC signatures have now been extracted from the repository migrations and cross-checked against `src/data/syncWorker.ts`; see `scripts/phase14/FINANCIAL-RPC-CONTRACT-INVENTORY.md`. The actual isolated-database fixture and barrier contract is still missing.
 
 ## Common requirements
 
@@ -54,6 +54,6 @@ Do not create fake pass results by simulating business logic in test helper func
 
 Use `bash scripts/phase14/run-financial-two-session.sh <scenario>` to select one of the three A/B pairs. It delegates to the existing local-only runner, which requires a database named `phase14_test_*` on a local PostgreSQL server and never prints the connection URL.
 
-**The SQL function `public.phase14_test_run_session(text,text)` is not implemented yet.** The schedules fail closed before any business write when it is absent. This is deliberate: the current reviewed migration set does not define the real sale, debt-payment, purchase, settlement, receipt, or idempotency RPC contracts needed to safely call and reconcile them. The client-side Dexie Outbox is not a server RPC and cannot stand in for it. Implementing a fake helper or inventing RPC signatures would create false confidence.
+**The SQL function `public.phase14_test_run_session(text,text)` is still not implemented.** The verified contracts are `apply_sale_sync_event(...)`, `apply_purchase_sync_event(...)`, and `apply_payment_sync_event(...)`, delegating to `post_sale(...)`, `post_purchase(...)`, and `post_payment(...)`. The durable operation receipt is `public.operation_requests`; stable local/remote identities are in `public.sync_entity_mappings`. There is no separate cloud receipt table in the reviewed migrations.
 
-Next adapter prerequisite: inspect the final isolated schema's `pg_proc` definitions and the server migration history, then bind each scenario to the exact existing business RPCs and their stable request/receipt identifiers. Only after that should the test-only adapter implement fixture setup, two-session barriers, and post-run reconciliation of actual stock, debt, cash, movement, and receipt rows.
+The current A/B schedules still lack concrete fixture identity/configuration and a deterministic barrier/coordinator. In particular, `sale_vs_purchase_settlement` currently describes a sale, purchase, and supplier settlement but provides only two session scripts and does not specify whether settlement is a third session or follows the purchase. Do not implement a helper that silently invents that missing protocol. Next: define the disposable fixture contract and resolve the two-versus-three-operation schedule, then implement the helper as test-only SQL (never a production migration) using only the confirmed RPC signatures.
