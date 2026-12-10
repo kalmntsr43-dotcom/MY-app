@@ -2890,3 +2890,16 @@ The run includes the employee snapshot/feed client tests. This closes the earlie
 No SQL, production data, merge, or deployment occurred. Employee cloud sync remains disabled.
 
 **Next: establish a canonical Supabase CLI migration workspace, reconcile live/local migration history there, then generate and review the employee schema/receipt/RPC migration before adding any client event producers.**
+
+
+## 44. F14-79 — Employee pay-term closure integrity
+
+**Status: IMPLEMENTED / AUTOMATED TESTS ADDED / CI VALIDATION PENDING.**
+
+Created `docs/PHASE-14-F14-79-EMPLOYEE-PAY-TERM-CLOSURE-INTEGRITY.md`.
+
+Hardened `closePayTerm()` so date validation, overlap checks, later-work validation, and the final update occur inside one Dexie read-write transaction. Invalid calendar dates, overlapping effective agreements, and closure before already-recorded work are rejected without changing the agreement. Added three focused tests for these invariants.
+
+This is a repository-only local-domain correction. It does not enable employee Outbox events or claim employee cloud sync is complete. The server-authoritative employee sync slice remains a separate, not-yet-implemented release gate. No SQL, live database, business data, or deployment was changed.
+
+**Next:** validate this change in CI, then continue the open Phase 14 acceptance gates without enabling unsupported employee events.
