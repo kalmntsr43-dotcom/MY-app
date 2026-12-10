@@ -46,6 +46,7 @@ export function CashScreen({ store }: Props) {
   const [savingAction, setSavingAction] = useState<'expense' | 'withdrawal' | 'close' | null>(null)
   const [pendingIntents, setPendingIntents] = useState<OperationIntentRecord[]>([])
   const [pendingCashAction, setPendingCashAction] = useState<'expense' | 'withdrawal' | null>(null)
+  const [recoveryRevision, setRecoveryRevision] = useState(0)
 
   async function reload() {
     setCash(await db.cashAccounts.where('storeId').equals(store.id).first() ?? null)
@@ -75,15 +76,19 @@ export function CashScreen({ store }: Props) {
       if (active) setError(caught instanceof Error ? caught.message : 'تعذرت استعادة مسودة الحركة النقدية')
     })
     return () => { active = false }
-  }, [store.id])
+  }, [store.id, recoveryRevision])
 
   async function discardPending(intent: OperationIntentRecord) {
     await discardPendingOperationIntent(intent.id)
-    setPendingIntents((current) => current.filter((item) => item.id !== intent.id))
-    setAmount('')
-    setNote('')
-    setCategory('')
-    setPendingCashAction(null)
+    const remaining = (await listPendingOperationIntents(store.id)).filter((item) => item.operationType === 'expense' || item.operationType === 'withdrawal')
+    setPendingIntents(remaining)
+    if (remaining.length > 0) setRecoveryRevision((value) => value + 1)
+    else {
+      setAmount('')
+      setNote('')
+      setCategory('')
+      setPendingCashAction(null)
+    }
   }
 
   async function addExpense(withdrawal = false) {
