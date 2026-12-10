@@ -198,3 +198,22 @@ This document records the source audit, implementation plan, and F14-02 code cha
 **Tests authored (not executed)**
 - `syncWorker.test.ts` covers both variant update and archive events: neither reaches RPC; both become retained business conflicts with their original payload and keys.
 - No domain, SQL, Supabase production, or data changes were made. Full tests, lint, typecheck, build, and practical two-device verification remain deferred.
+
+
+## 11. F14-05 local financial and inventory interleaving tests
+
+**Test scenarios authored; execution intentionally deferred.** Added `src/domain/financialConcurrency.test.ts` with independent idempotency keys and overlapping `Promise.allSettled` calls against the same local Dexie database:
+
+1. **Two sales against the last unit:** exactly one sale may commit with negative stock disabled; the product cannot go below zero and only one sale/outbox event is recorded.
+2. **Two payments against one debt:** competing payments each request more than the remaining debt can accept together; only one payment may commit, and customer balance plus debt remaining must agree.
+3. **Sale racing a stock count:** both operations must commit with both audit/outbox records retained. The final quantity is allowed to reflect either valid serialized order because the count's observed physical quantity is a separate input; the test does not impose a new accounting rule.
+4. **Return racing cancellation:** exactly one operation may commit for the same sale. If the return wins, the sale remains uncancelled and stock reflects the return; if cancellation wins, no return is created and stock is restored by cancellation.
+5. **Two cash withdrawals:** only one withdrawal may commit when each request exceeds the combined available balance; cash balance and withdrawal movement count must reconcile.
+
+The tests use the existing domain operation APIs and assertions only. No production/domain implementation or accounting formulas were changed. The F14-04 product-variant update/archive fail-closed guard is untouched.
+
+### Verification boundary
+
+These are deterministic **same-browser/local IndexedDB transaction-interleaving tests**, not proof of two independent devices or two PostgreSQL sessions. They exercise local Dexie transaction serialization and atomic ledger-plus-Outbox writes. They do not establish remote row-lock behavior, deadlock handling, or cross-device isolation. Those require a separate isolated database concurrency harness and must never run against the production project.
+
+No tests, lint, typecheck, build, database execution, practical device test, SQL/migration edit, Supabase production call, master update, or deployment was performed for F14-05.
