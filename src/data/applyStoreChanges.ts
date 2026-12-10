@@ -267,7 +267,7 @@ function collectConflictProtectedIds(value: unknown, ids = new Set<string>()): S
     return ids
   }
   for (const [key, child] of Object.entries(value as Record<string, unknown>)) {
-    if ((key === 'id' || key.endsWith('Id')) && typeof child === 'string' && child.trim()) {
+    if (key !== 'storeId' && (key === 'id' || key.endsWith('Id')) && typeof child === 'string' && child.trim()) {
       ids.add(child)
     } else if (child && typeof child === 'object') {
       collectConflictProtectedIds(child, ids)
@@ -280,7 +280,7 @@ function containsProtectedReference(value: unknown, protectedIds: Set<string>, r
   if (!value || typeof value !== 'object') return false
   if (Array.isArray(value)) return value.some((item) => containsProtectedReference(item, protectedIds, remoteIds))
   return Object.entries(value as Record<string, unknown>).some(([key, child]) => {
-    if ((key === 'id' || key.endsWith('Id')) && typeof child === 'string') {
+    if ((key !== 'storeId' && (key === 'id' || key.endsWith('Id'))) && typeof child === 'string') {
       return protectedIds.has(child) || remoteIds.has(child)
     }
     return child !== null && typeof child === 'object' &&
