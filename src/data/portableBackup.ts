@@ -186,20 +186,13 @@ export function validatePortableBackup(value: unknown): {
 
   if (storeIds.size === 0) return { valid: false, message: 'النسخة لا تحتوي على أي محل.' }
   const rows = (name: PortableBackupTable) => rowsByTable[name]
-  const ids = (name: PortableBackupTable) => new Set(rows(name).map((row) => String(row.id)))
   const existsInStore = (name: PortableBackupTable, id: unknown, storeId: unknown) =>
     rows(name).some((candidate) => String(candidate.id) === String(id) && candidate.storeId === storeId)
-  const productIds = ids('products'), variantIds = ids('productVariants')
   const variantProductById = new Map(rows('productVariants').map((row) => [String(row.id), String(row.productId)]))
   const saleLineParentById = new Map(rows('sales').flatMap((sale) => Array.isArray(sale.lines)
     ? sale.lines.filter(isRecord).map((line) => [String(line.lineId), String(sale.id)] as const) : []))
   const purchaseLineParentById = new Map(rows('purchases').flatMap((purchase) => Array.isArray(purchase.lines)
     ? purchase.lines.filter(isRecord).map((line) => [String(line.lineId), String(purchase.id)] as const) : []))
-  const customerIds = ids('customers'), supplierIds = ids('suppliers')
-  const saleIds = ids('sales'), purchaseIds = ids('purchases')
-  const debtIds = ids('debts'), paymentIds = ids('payments')
-  const employeeIds = ids('employees'), payTermIds = ids('employeePayTerms')
-  const workEntryIds = ids('employeeWorkEntries'), ledgerEntryIds = ids('employeeLedgerEntries')
   const requireRef = (ok: boolean, label: string) => {
     if (!ok) throw new Error(label)
   }
@@ -219,8 +212,8 @@ export function validatePortableBackup(value: unknown): {
       requireRef(Array.isArray(row.lines), 'سطور فاتورة الشراء غير صالحة.')
       for (const line of row.lines as unknown[]) {
         if (!isRecord(line)) throw new Error('سطر فاتورة الشراء غير صالح.')
-        requireRef(productIds.has(String(line.productId)), 'سطر شراء يشير إلى منتج غير موجود.')
-        if (line.variantId != null) requireRef(variantIds.has(String(line.variantId)) && variantProductById.get(String(line.variantId)) === String(line.productId), 'سطر شراء يشير إلى متغير غير موجود أو تابع لمنتج آخر.')
+        requireRef(existsInStore('products', line.productId, row.storeId), 'سطر شراء يشير إلى منتج غير موجود.')
+        if (line.variantId != null) requireRef(existsInStore('productVariants', line.variantId, row.storeId) && variantProductById.get(String(line.variantId)) === String(line.productId), 'سطر شراء يشير إلى متغير غير موجود أو تابع لمنتج آخر.')
       }
     }
     for (const row of rows('debts')) requireRef(
@@ -229,8 +222,8 @@ export function validatePortableBackup(value: unknown): {
       'دين يشير إلى عميل أو مورد غير موجود.',
     )
     for (const row of rows('payments')) requireRef(
-      row.partyType === 'customer' ? customerIds.has(String(row.partyId)) :
-      row.partyType === 'supplier' ? supplierIds.has(String(row.partyId)) : false,
+      row.partyType === 'customer' ? existsInStore('customers', row.partyId, row.storeId) :
+      row.partyType === 'supplier' ? existsInStore('suppliers', row.partyId, row.storeId) : false,
       'دفعة تشير إلى عميل أو مورد غير موجود.',
     )
     for (const row of rows('paymentAllocations')) requireRef(
@@ -239,7 +232,7 @@ export function validatePortableBackup(value: unknown): {
     )
     for (const name of ['damages', 'stockMovements', 'stockCounts'] as const) {
       for (const row of rows(name)) {
-        requireRef(productIds.has(String(row.productId)), 'حركة مخزون تشير إلى منتج غير موجود.')
+        requireRef(existsInStore('products', row.productId, row.storeId), 'حركة مخزون تشير إلى منتج غير موجود.')
         if (row.variantId != null) requireRef(existsInStore('productVariants', row.variantId, row.storeId) && variantProductById.get(String(row.variantId)) === String(row.productId), 'حركة مخزون تشير إلى متغير غير موجود أو تابع لمنتج آخر.')
       }
     }
@@ -274,7 +267,7 @@ export function validatePortableBackup(value: unknown): {
     }
     for (const row of rows('employeePayTerms')) requireRef(existsInStore('employees', row.employeeId, row.storeId), 'شرط أجر يشير إلى موظف غير موجود.')
     for (const row of rows('employeeWorkEntries')) requireRef(
-      employeeIds.has(String(row.employeeId)) && existsInStore('employeePayTerms', row.payTermId, row.storeId),
+      existsInStore('employees', row.employeeId, row.storeId) && existsInStore('employeePayTerms', row.payTermId, row.storeId),
       'سجل دوام يشير إلى موظف أو شرط أجر غير موجود.',
     )
     for (const row of rows('employeeLedgerEntries')) {
