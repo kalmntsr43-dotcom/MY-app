@@ -147,6 +147,7 @@ function normalizeRecord(
 
   if (change.entityType === 'store') {
     result.role = typeof raw.role === 'string' ? raw.role : 'owner'
+    result.syncStatus = 'linked'
     return result
   }
   if (change.entityType === 'cashMovement' || change.entityType === 'stockMovement') {
