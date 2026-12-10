@@ -15,6 +15,53 @@ const STORE_ID = '10000000-0000-4000-8000-000000000001'
 
 function mockRpc() {
   const rpc = vi.fn(async (name: string, args: Record<string, unknown>) => {
+    if (name === 'apply_product_variant_sync_event') {
+      return {
+        data: {
+          ok: true, entityType: 'productVariant',
+          localId: args.p_local_variant_id,
+          remoteId: '86990000-0000-4000-8000-000000000001',
+        },
+        error: null,
+      }
+    }
+    if (name === 'update_product_variant_sync_event' || name === 'archive_product_variant_sync_event') {
+      return {
+        data: {
+          ok: true, entityType: 'productVariant',
+          localId: null,
+          remoteId: args.p_remote_variant_id,
+        },
+        error: null,
+      }
+    }
+    if (name === 'apply_inventory_damage_variant_sync_event') {
+      return {
+        data: {
+          ok: true, entityType: 'damage',
+          localId: args.p_local_damage_id,
+          remoteId: '86980000-0000-4000-8000-000000000001',
+          stockMovementRemoteId: '86980000-0000-4000-8000-000000000002',
+          cost: 40,
+        },
+        error: null,
+      }
+    }
+    if (name === 'apply_stock_count_variant_sync_event') {
+      return {
+        data: {
+          ok: true, entityType: 'stockCount',
+          localId: args.p_local_count_id,
+          remoteId: '86970000-0000-4000-8000-000000000001',
+          stockMovementRemoteId: '86970000-0000-4000-8000-000000000002',
+          systemQuantity: 4,
+          actualQuantity: 6,
+          difference: 2,
+          costImpact: 80,
+        },
+        error: null,
+      }
+    }
     if (name === 'apply_inventory_damage_sync_event') {
       return {
         data: {
