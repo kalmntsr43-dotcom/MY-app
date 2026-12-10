@@ -188,6 +188,11 @@ export function validatePortableBackup(value: unknown): {
   const rows = (name: PortableBackupTable) => rowsByTable[name]
   const ids = (name: PortableBackupTable) => new Set(rows(name).map((row) => String(row.id)))
   const productIds = ids('products'), variantIds = ids('productVariants')
+  const variantProductById = new Map(rows('productVariants').map((row) => [String(row.id), String(row.productId)]))
+  const saleLineIds = new Set(rows('sales').flatMap((sale) => Array.isArray(sale.lines)
+    ? sale.lines.filter(isRecord).map((line) => String(line.lineId)) : []))
+  const purchaseLineIds = new Set(rows('purchases').flatMap((purchase) => Array.isArray(purchase.lines)
+    ? purchase.lines.filter(isRecord).map((line) => String(line.lineId)) : []))
   const customerIds = ids('customers'), supplierIds = ids('suppliers')
   const saleIds = ids('sales'), purchaseIds = ids('purchases')
   const debtIds = ids('debts'), paymentIds = ids('payments')
