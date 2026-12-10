@@ -7,6 +7,7 @@ import {
   enqueueSyncEvent,
   getSyncQueueSummary,
   releaseSyncEvent,
+  renewSyncEvent,
 } from './syncOutbox'
 
 const NOW = new Date('2026-12-08T12:00:00.000Z')
@@ -172,9 +173,50 @@ describe('durable sync outbox queue', () => {
     })
     expect(await acknowledgeSyncEvent(event.id, 'not-a-lease')).toBe(false)
     const [claimed] = await claimSyncEvents('store-a', 1, 30_000, NOW)
-    expect(await acknowledgeSyncEvent(event.id, claimed.leaseToken!)).toBe(true)
-    expect(await acknowledgeSyncEvent(event.id, claimed.leaseToken!)).toBe(false)
+    expect(await acknowledgeSyncEvent(event.id, claimed.leaseToken!, NOW)).toBe(true)
+    expect(await acknowledgeSyncEvent(event.id, claimed.leaseToken!, NOW)).toBe(false)
     expect(await getSyncQueueSummary('store-a')).toEqual({ pending: 0, processing: 0, conflict: 0, total: 0 })
+  })
+
+
+  it('renews only a live lease held by the matching token', async () => {
+    const event = await enqueueSyncEvent({
+      storeId: 'store-a', eventType: 'sale.created',
+      idempotencyKey: 'sale-lease-renew-001', payload: { total: 125 }, now: NOW,
+    })
+    const [claimed] = await claimSyncEvents('store-a', 1, 5_000, NOW)
+    expect(await renewSyncEvent(event.id, claimed.leaseToken!, 5_000, new Date(NOW.getTime() + 4_000))).toBe(true)
+    expect(await db.syncOutbox.get(event.id)).toMatchObject({
+      status: 'processing',
+      idempotencyKey: 'sale-lease-renew-001',
+      payload: { total: 125 },
+      leaseExpiresAt: new Date(NOW.getTime() + 9_000).toISOString(),
+    })
+    expect(await renewSyncEvent(event.id, 'stale-token', 5_000, new Date(NOW.getTime() + 4_500))).toBe(false)
+  })
+
+  it('rejects expired and reclaimed lease tokens for renewal, acknowledgement, and release', async () => {
+    const event = await enqueueSyncEvent({
+      storeId: 'store-a', eventType: 'expense.created',
+      idempotencyKey: 'expense-stale-lease-001', payload: { amount: 40 }, now: NOW,
+    })
+    const [oldClaim] = await claimSyncEvents('store-a', 1, 5_000, NOW)
+    const expiredAt = new Date(NOW.getTime() + 5_000)
+    expect(await acknowledgeSyncEvent(event.id, oldClaim.leaseToken!, expiredAt)).toBe(false)
+    expect(await releaseSyncEvent(event.id, oldClaim.leaseToken!, new Error('late response'), expiredAt)).toBeUndefined()
+
+    const [newClaim] = await claimSyncEvents('store-a', 1, 5_000, expiredAt)
+    expect(newClaim.leaseToken).not.toBe(oldClaim.leaseToken)
+    expect(await renewSyncEvent(event.id, oldClaim.leaseToken!, 5_000, new Date(expiredAt.getTime() + 1))).toBe(false)
+    expect(await acknowledgeSyncEvent(event.id, oldClaim.leaseToken!, new Date(expiredAt.getTime() + 1))).toBe(false)
+    expect(await releaseSyncEvent(event.id, oldClaim.leaseToken!, new Error('stale worker'), new Date(expiredAt.getTime() + 1))).toBeUndefined()
+    expect(await db.syncOutbox.get(event.id)).toMatchObject({
+      status: 'processing',
+      leaseToken: newClaim.leaseToken,
+      idempotencyKey: 'expense-stale-lease-001',
+      payload: { amount: 40 },
+    })
+    expect(await acknowledgeSyncEvent(event.id, newClaim.leaseToken!, expiredAt)).toBe(true)
   })
 
   it('rejects malformed and oversized event payloads', async () => {
