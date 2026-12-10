@@ -52,7 +52,7 @@ export async function linkPendingCloudStore(
   }
   const cleanName = store.name.trim()
   const allowedActivities = new Set<Store['activity']>([
-    'grocery', 'electronics', 'clothing', 'perfume', 'household', 'wholesale', 'mixed',
+    'grocery', 'electronics', 'clothing', 'perfume', 'household', 'wholesale', 'mixed', 'restaurant',
   ])
   if (cleanName.length < 2 || cleanName.length > 160 || !allowedActivities.has(store.activity)) {
     throw new Error('بيانات المحل المحلية غير صالحة للربط السحابي.')
