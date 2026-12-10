@@ -11,7 +11,7 @@ if [[ "$PHASE14_SESSION_A_USER_ID" == "$PHASE14_SESSION_B_USER_ID" ]]; then
 fi
 
 root="$(cd "$(dirname "$0")" && pwd)"
-output="$(bash "$root/../run-two-session.sh" \
+output="$(bash "$root/run-two-session.sh" \
   "$root/activation-redemption-session-a.sql" \
   "$root/activation-redemption-session-b.sql" 2>&1)" || {
     printf '%s\n' "$output"
