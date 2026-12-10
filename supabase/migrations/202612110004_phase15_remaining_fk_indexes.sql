@@ -12,7 +12,11 @@ begin
     where i.indrelid='public.employee_ledger_entries'::regclass
       and i.indisvalid and i.indpred is null
       and i.indnkeyatts >= 2
-      and (i.indkey::smallint[])[1:2] = array[
+      and (
+        select array_agg(k.attnum::smallint order by k.ord)
+        from unnest(i.indkey::smallint[]) with ordinality k(attnum,ord)
+        where k.ord <= 2
+      ) = array[
         (select attnum::smallint from pg_attribute
          where attrelid='public.employee_ledger_entries'::regclass and attname='store_id'),
         (select attnum::smallint from pg_attribute
@@ -33,7 +37,11 @@ begin
     where i.indrelid='public.employee_work_entries'::regclass
       and i.indisvalid and i.indpred is null
       and i.indnkeyatts >= 2
-      and (i.indkey::smallint[])[1:2] = array[
+      and (
+        select array_agg(k.attnum::smallint order by k.ord)
+        from unnest(i.indkey::smallint[]) with ordinality k(attnum,ord)
+        where k.ord <= 2
+      ) = array[
         (select attnum::smallint from pg_attribute
          where attrelid='public.employee_work_entries'::regclass and attname='store_id'),
         (select attnum::smallint from pg_attribute
@@ -54,7 +62,11 @@ begin
     where i.indrelid='public.purchase_return_lines'::regclass
       and i.indisvalid and i.indpred is null
       and i.indnkeyatts >= 2
-      and (i.indkey::smallint[])[1:2] = array[
+      and (
+        select array_agg(k.attnum::smallint order by k.ord)
+        from unnest(i.indkey::smallint[]) with ordinality k(attnum,ord)
+        where k.ord <= 2
+      ) = array[
         (select attnum::smallint from pg_attribute
          where attrelid='public.purchase_return_lines'::regclass and attname='store_id'),
         (select attnum::smallint from pg_attribute
