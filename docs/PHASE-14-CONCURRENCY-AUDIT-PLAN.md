@@ -2670,3 +2670,23 @@ Payroll migration `202612090014_phase6_employee_payroll_ledger.sql` remains only
 No raw SQL, DDL, migration application, data mutation, reset, or project setting change occurred. No migration files, source code, production data, stores/accounts, `master`, or Vercel changed. No tests/lint/typecheck/build/runtime tests were run.
 
 Corrects the stale 59-count and clarifies that the 11 candidate sources exist on a separate Git branch and day-close is present in the live ledger/catalog. Do not rename/retimestamp/replay migrations or mark any version applied. F14-04 remains unchanged; portable relink remains disabled. Phase 14 remains **NOT VERIFIED / HOLD**.
+
+
+## 61. F14-55 — Phase 10 live function-body and privilege parity audit
+
+**Disposition: SELECTED LIVE FUNCTION / ACL PARITY RECORDED — PRODUCT VARIANT SNAPSHOT P1 STILL OPEN.** Full evidence: `docs/PHASE-14-F14-55-PHASE10-LIVE-FUNCTION-ACL-AUDIT.md`.
+
+Read-only `pg_get_functiondef` comparison found normalized body matches for five key functions against current Git sources:
+- `create_store_for_current_user`;
+- `private.link_pending_store_for_current_user_impl`;
+- `public.link_pending_store_for_current_user`;
+- `begin_store_snapshot`;
+- `finish_store_snapshot`.
+
+All five are owned by postgres. The public link wrapper is SECURITY INVOKER; the private implementation and the other four functions have the intended SECURITY DEFINER settings. The five report anon=false, PUBLIC=false, authenticated=true for EXECUTE. Both private request tables exist with RLS enabled.
+
+Nine live overload definitions across seven variant RPC names are SECURITY DEFINER, owner postgres, anon=false, PUBLIC=false, authenticated=true. This is consistent with the Phase 10 privilege-closure intent.
+
+**P1 confirmed live:** `begin_store_snapshot` matches the current Git source, but both omit `productVariant` from the snapshot union. The current live function therefore retains the variant snapshot gap even though an earlier migration added variant capture. Employee, operation receipt, and server audit entities are also absent from this snapshot union.
+
+The comparison proves selected normalized function-body parity and current ACL state, not byte-for-byte historical migration-file equality. No SQL write/DDL/migration, source code, production data, stores/accounts, `master`, or Vercel changes occurred. No tests/lint/typecheck/build/runtime tests were run. F14-04 remains unchanged; portable relink remains disabled. Phase 14 remains **NOT VERIFIED / HOLD**.
