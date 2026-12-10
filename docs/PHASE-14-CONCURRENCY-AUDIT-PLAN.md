@@ -2371,3 +2371,42 @@ Added `src/data/sameDeviceRecoveryBackup.test.ts` covering:
 - The legacy schema-v2 21-table backup remains unchanged; F14-42 does not close portable-transfer behavior or connect the new recovery format to the existing UI.
 - F14-04 product-variant update/archive fail-closed guard remains active.
 - No merge or deployment. Phase 14 remains **NOT VERIFIED / HOLD**.
+
+
+## 49. F14-43 — Durable browser identity for same-device recovery
+
+**Disposition: isolated identity provider and recovery convenience APIs implemented. No user-facing restore UI is wired. Tests were authored but not executed.**
+
+### 49.1 Identity provider
+
+- Added `src/data/deviceIdentity.ts`.
+- Stores one randomly generated UUID in a separate IndexedDB database named `daftar-al-mahall-device-identity-v1`, outside the business database `daftar-al-mahall-v2`.
+- First-time identity creation occurs inside a read-write transaction, so concurrent tabs serialize and receive the same identity.
+- Uses `crypto.randomUUID()` when available and a cryptographically secure `getRandomValues()` UUID v4 fallback otherwise.
+- Does not use hardware identifiers, browser fingerprinting, account IDs, or secrets.
+- The identity survives deletion/recreation of the business Dexie database, but clearing all site/browser storage removes it. It is a per-origin browser profile identity, not a physical-device guarantee.
+
+### 49.2 Recovery API binding
+
+Added convenience functions in `src/data/sameDeviceRecoveryBackup.ts`:
+- `createCurrentDeviceRecoveryBackup()`
+- `validateCurrentDeviceRecoveryBackup(value)`
+- `restoreCurrentDeviceRecoveryBackup(value)`
+
+These functions obtain the stable identity from the separate identity database and call the F14-42 explicit-identity APIs. The explicit-ID APIs remain available for controlled callers and tests.
+
+### 49.3 Tests authored
+
+Added `src/data/deviceIdentity.test.ts` with two cases:
+1. UUID v4 format and stable identity across repeated calls.
+2. Concurrent first-time requests converge on one identity.
+
+F14-42 recovery tests remain six cases. No tests were executed.
+
+### 49.4 Safety and integration boundaries
+
+- The identity store is intentionally separate from the business database, so recovery can still identify the same browser profile after business database loss.
+- Clearing all site data, changing browser profile, or changing origin produces a different identity; same-device recovery then fails closed. No identity migration or account-based override is provided.
+- Recovery is destructive full replacement and still requires a future user-facing confirmation flow.
+- No change to `src/domain/`, `src/data/db.ts`, SQL/migrations, Supabase, production data, `master`, or Vercel.
+- F14-04 remains active. No merge or deployment. Phase 14 remains **NOT VERIFIED / HOLD**.
