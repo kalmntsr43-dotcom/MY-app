@@ -1767,15 +1767,16 @@ it('renews the active Outbox lease while a remote RPC is still pending', async (
       now: startedAt,
     })
     const processing = processSyncQueue(STORE_ID)
-    for (let index = 0; index < 12; index += 1) await Promise.resolve()
-    expect(rpc).toHaveBeenCalledWith('apply_catalog_sync_event', expect.objectContaining({
-      p_event_key: eventKey,
-      p_local_id: customerId,
-    }))
+    await vi.waitFor(() => {
+      expect(rpc).toHaveBeenCalledWith('apply_catalog_sync_event', expect.objectContaining({
+        p_event_key: eventKey,
+        p_local_id: customerId,
+      }))
+    }, { timeout: 1_500, interval: 10 })
 
     const original = await db.syncOutbox.get(event.id)
     expect(original?.status).toBe('processing')
-    await vi.advanceTimersByTimeAsync(20_000)
+    await vi.advanceTimersByTimeAsync(10_000)
     const renewed = await db.syncOutbox.get(event.id)
     expect(renewed).toMatchObject({
       status: 'processing',
