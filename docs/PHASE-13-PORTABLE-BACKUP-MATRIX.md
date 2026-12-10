@@ -89,6 +89,18 @@ The cloud hydration path already validates its own supported entity set and a nu
 This first implementation intentionally does not attempt an automatic merge. Merging a backup with local records while preserving append-only financial history, pending Outbox events, remote identity mappings, and revision cursors requires explicit conflict semantics. Until those semantics are designed, the safe behavior is to refuse restore on a non-empty device and preserve its data unchanged.
 
 The backup retains pending Outbox rows and their original `idempotencyKey` values. This prevents a device transfer from silently losing locally committed work. It does not claim that a remote request is completed merely because it appears in the backup.
+### Outbox processing and lease recovery on restore
+
+`syncOutbox` is durable application work, but `leaseToken` and `leaseExpiresAt` are device-worker coordination state, not transferable ownership.
+
+- Export remains a faithful snapshot: it records the original Outbox row, including `processing`, its lease fields, retry count, payload, event ID, and `idempotencyKey`.
+- During import, `normalizeRestoredOutbox` converts every `processing` row to `pending`, makes it immediately eligible (`nextAttemptAt = restore time`), updates its timestamp, and strips any old lease token/expiry. It also strips stray lease fields from pending/conflict rows without changing their status or retry schedule.
+- The importer does not create a new event ID or idempotency key, alter the payload, reset attempts, delete an event, or convert `conflict` to `pending`. Conflict rows remain visible for their existing resolution path.
+- A subsequent `claimSyncEvents` call claims the recovered row with a fresh lease token. The old device's lease token can no longer acknowledge or release the restored copy.
+- This is an at-least-once replay model: a crash or export during an in-flight request cannot prove whether the server committed before the response/ack was lost. Replays retain the exact original idempotency key; duplicate prevention therefore depends on the corresponding server handler enforcing that key. This client-only change does not claim to add or verify server-side idempotency.
+- A portable file is a transfer/recovery snapshot, not a live multi-device queue coordinator. Before restoring it as a device move, stop work and sync on the source device. Running source and restored devices concurrently can submit the same local event from both devices.
+- Pending rows keep their existing `nextAttemptAt`; processing rows are made immediately eligible. Existing conflict handling and exponential retry behavior are unchanged.
+
 
 ## Integration status and remaining work / known limits
 
@@ -98,7 +110,7 @@ SettingsScreen now exports the new portable format as the primary backup. The ol
 
 
 1. Add a user-facing export/download and first-run restore/file-selection flow wired to this portable format. (Implemented on this branch.)
-2. Decide how to recover expired `processing` leases on a restored device; the current payload preserves lease fields without rewriting them.
+2. Completed: processing Outbox rows are re-queued on restore with old device leases removed; conflict rows remain conflicts.
 3. Consider additional domain-specific validation for polymorphic references (`cashMovements`, `operations`, `audits`, and stock movement `referenceId`) where target types depend on operation semantics; these were not guessed as simple foreign keys.
 4. Keep the portable and server-snapshot protocols separate unless a future version defines an explicit, tested conversion contract.
 5. Design an explicit owner-confirmed replace/merge workflow only if product requirements demand restore over non-empty data. It must never be implemented as silent table clearing.
