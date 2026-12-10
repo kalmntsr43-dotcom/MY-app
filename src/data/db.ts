@@ -91,7 +91,7 @@ export interface SyncCursor {
   updatedAt: string
 }
 
-export interface SyncOutboxRecord {
+export interface SyncOutboxRecord {\n  failureCategory?: 'business_conflict' | 'permanent'\n
   id: string
   storeId: string
   eventType: SyncEventType
