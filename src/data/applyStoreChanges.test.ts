@@ -260,6 +260,62 @@ describe('تطبيق سجل التغييرات على قاعدة الجهاز', 
     expect(await db.products.count()).toBe(0)
   })
 
+  it('does not revert product, variant, customer or supplier when their older revisions replay out of order', async () => {
+    const productId = 'remote-product-order-191'
+    const variantId = 'remote-variant-order-191'
+    const customerId = 'remote-customer-order-191'
+    const supplierId = 'remote-supplier-order-191'
+    const rows = [
+      tx(1, 'product', productId, {
+        id: productId, store_id: storeId, name: 'منتج قديم',
+        created_at: at, updated_at: at,
+      }),
+      tx(2, 'productVariant', variantId, {
+        id: variantId, store_id: storeId, product_id: productId,
+        sku: 'SKU-OLD', quantity: 0, stock_value: 0, unit_cost: 0,
+        created_at: at, updated_at: at,
+      }),
+      tx(3, 'customer', customerId, {
+        id: customerId, store_id: storeId, name: 'عميل قديم',
+        created_at: at, updated_at: at,
+      }),
+      tx(4, 'supplier', supplierId, {
+        id: supplierId, store_id: storeId, name: 'مورد قديم',
+        created_at: at, updated_at: at,
+      }),
+      tx(5, 'product', productId, {
+        id: productId, store_id: storeId, name: 'منتج أحدث',
+        created_at: at, updated_at: '2026-12-10T10:05:00.000Z',
+      }),
+      tx(6, 'productVariant', variantId, {
+        id: variantId, store_id: storeId, product_id: productId,
+        sku: 'SKU-NEW', quantity: 0, stock_value: 0, unit_cost: 0,
+        created_at: at, updated_at: '2026-12-10T10:06:00.000Z',
+      }),
+      tx(7, 'customer', customerId, {
+        id: customerId, store_id: storeId, name: 'عميل أحدث',
+        created_at: at, updated_at: '2026-12-10T10:07:00.000Z',
+      }),
+      tx(8, 'supplier', supplierId, {
+        id: supplierId, store_id: storeId, name: 'مورد أحدث',
+        created_at: at, updated_at: '2026-12-10T10:08:00.000Z',
+      }),
+    ]
+
+    for (const transaction of rows) {
+      expect(await applyStoreChangeTransaction(storeId, transaction)).toBe('applied')
+    }
+    for (const stale of rows.slice(0, 4)) {
+      expect(await applyStoreChangeTransaction(storeId, stale)).toBe('already_applied')
+    }
+
+    expect(await db.products.get(productId)).toMatchObject({ name: 'منتج أحدث' })
+    expect(await db.productVariants.get(variantId)).toMatchObject({ sku: 'SKU-NEW', productId })
+    expect(await db.customers.get(customerId)).toMatchObject({ name: 'عميل أحدث' })
+    expect(await db.suppliers.get(supplierId)).toMatchObject({ name: 'مورد أحدث' })
+    expect(await db.syncCursors.get(storeId)).toMatchObject({ revision: 8 })
+  })
+
   it('ignores an older transaction arriving after a newer revision without reverting local data', async () => {
     const older = tx(1, 'product', remoteProductId, {
       id: remoteProductId, store_id: storeId, name: 'نسخة أقدم',
