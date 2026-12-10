@@ -29,6 +29,11 @@
   \echo 'Missing PHASE15_EXPECTED_ALLOWED'
   \quit 64
 \endif
+\if :{?PHASE15_OUTSIDER_ID}
+\else
+  \echo 'Missing PHASE15_OUTSIDER_ID'
+  \quit 64
+\endif
 
 begin;
 set role authenticated;
@@ -38,6 +43,7 @@ select set_config('request.jwt.claims',
   jsonb_build_object('sub',:'PHASE15_ACTOR_ID','role','authenticated','aud','authenticated')::text,true);
 select set_config('phase15.store_id',:'PHASE15_STORE_ID',true);
 select set_config('phase15.product_id',:'PHASE15_PRODUCT_ID',true);
+select set_config('phase15.outsider_id',:'PHASE15_OUTSIDER_ID',true);
 select set_config('phase15.expected_role',:'PHASE15_EXPECTED_ROLE',true);
 select set_config('phase15.expected_member',:'PHASE15_EXPECTED_MEMBER',true);
 select set_config('phase15.expected_manager',:'PHASE15_EXPECTED_MANAGER',true);
@@ -87,8 +93,16 @@ begin
 
   select count(*) into v_count from public.store_memberships where store_id=v_store;
   if v_count <> case
-    when v_role='owner' then 4
+    when v_role='owner' then 5
     when v_role in ('manager','cashier') and v_member then 1
+    when v_actual_role is null and auth.uid() in (
+      select user_id from public.store_memberships
+      where store_id=v_store and status='suspended'
+    ) then 1
+    when v_actual_role is null and auth.uid() in (
+      select user_id from public.store_memberships
+      where store_id=v_store
+    ) and not v_allowed then 1
     else 0
   end then
     raise exception 'phase15_membership_rls_visibility_mismatch';
@@ -104,9 +118,6 @@ begin
     raise exception 'phase15_audit_logs_rls_mismatch';
   end if;
 
-  -- The RPC must reject at its role/access guard before reaching business
-  -- validation. Owners/managers reach purchase line validation; cashiers and
-  -- non-members must be rejected by the intended authorization branch.
   begin
     perform public.post_purchase(
       v_store,current_date,0,0,0,'phase15-rpc-probe-'||auth.uid()::text,'[]'::jsonb,null
@@ -129,7 +140,6 @@ begin
     end if;
   end;
 
-  -- Product catalog writes are manager/owner-only.
   begin
     insert into public.products(id,store_id,name,unit)
     values(gen_random_uuid(),v_store,'PHASE15 transient write probe','piece');
@@ -141,15 +151,11 @@ begin
     raise exception 'phase15_catalog_insert_policy_mismatch';
   end if;
 
-  -- Only an owner may add a non-owner membership.
   v_insert_ok := false;
   begin
     insert into public.store_memberships(store_id,user_id,role,status)
-    select v_store,id,'cashier','invited'
-    from auth.users
-    where id not in (select user_id from public.store_memberships where store_id=v_store)
-    order by id limit 1;
-    v_insert_ok := found;
+    values(v_store,current_setting('phase15.outsider_id')::uuid,'cashier','invited');
+    v_insert_ok := true;
   exception when insufficient_privilege then
     v_insert_ok := false;
   end;
@@ -157,8 +163,6 @@ begin
     raise exception 'phase15_membership_write_policy_mismatch';
   end if;
 
-  -- App-admin RPC must work only for app_admin; app_admin has no implicit
-  -- tenant membership or store visibility.
   if v_admin then
     select count(*) into v_count from public.admin_list_account_access();
     if v_count < 7 then raise exception 'phase15_admin_rpc_missing_accounts'; end if;
@@ -174,9 +178,6 @@ begin
     end;
   end if;
 
-  -- Verify effective private Storage behavior for this synthetic identity.
-  -- The app currently has no storage.objects policy in its migration set;
-  -- access must remain denied until a tenant-scoped policy is deliberately added.
   if not (select relrowsecurity from pg_class where oid='storage.objects'::regclass) then
     raise exception 'phase15_storage_rls_not_enabled';
   end if;
