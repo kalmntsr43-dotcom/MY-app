@@ -109,3 +109,19 @@ application code, SQL, Supabase, account/store data, `master`, or deployment.
 No application code or SQL was modified for this initial review. No database was
 connected to, no account/store rows were read or changed, and no tests/build/lint,
 browser/device trial, merge, or deployment was run.
+
+
+## First focused implementation — entitlement response consistency
+
+Updated `src/accessGuard.ts` and `src/accessGuard.test.ts` on the working branch:
+
+- Reject a trial start timestamp in the future.
+- Require a positive server-reported remaining-day count for an allowed trial/subscription.
+- Require subscription mode to include a future `subscription_until`.
+- Reject trial mode when a future subscription end is also present.
+- Require expired mode to report zero remaining days.
+- Added focused tests for future trial start, missing subscription end, and inconsistent expired state; corrected the expired fixture to use a genuinely past trial start.
+
+These checks validate the server response contract; they do not calculate or grant access locally. They do not replace database-boundary authorization or the still-required independent-session activation-code tests.
+
+**Not yet addressed:** runtime parsing for `admin_list_account_access` rows, full RPC/RLS/storage policy inventory, anonymous-account conversion policy, admin bootstrap/recovery, and activation-code concurrency schedules. No tests or build were run.
