@@ -329,3 +329,14 @@ No production DDL, migration-ledger repair, or data mutation was performed. PR #
 The isolated Phase 14/15 harness now successfully starts local Supabase, applies all tracked migrations, creates synthetic Auth users, and clones the local database into the reserved test database after excluding privileged extension ACL/default-ACL entries. The next observed failure was a false-positive locality guard: PostgreSQL inside Docker reports its container-private server address although the connection URL uses loopback. The test launcher and SQL adapter were changed to validate the supplied client URL host (`localhost`, `127.*`, or `::1`) and the `phase14_test_*` database name. A fresh CI run is required to validate the corrected harness; the previous Phase 14/15 scenario run did not pass because it stopped at that guard.
 
 The Phase 15 identity runner now independently validates the loopback connection URL and reserved database name before executing its SQL matrix. This remains database authorization-context testing, not end-to-end bearer-token/API-gateway testing.
+
+
+## Phase 14 financial runtime evidence — 2026-12-10
+
+Run `48628323772` on commit `0cb8064f9186a060d393022d1951da81ec01e3a8` completed local Supabase startup, clean migration application, synthetic Auth provisioning and the isolated database clone successfully. Its three independent financial two-session scenarios all emitted durable passing assertions:
+
+- `last_unit_sale`: one committed sale, one rejected competing sale; ledger/stock/cash assertions passed.
+- `concurrent_debt_payments`: one committed payment, one rejected competing payment; debt/payment/allocation/cash assertions passed.
+- `sale_vs_purchase_settlement`: both sessions committed; purchase payable, supplier settlement, stock, cash and identity-mapping assertions passed.
+
+The same run stopped before activation redemption because its wrapper pointed to the wrong schedule directory. That path was corrected in commit `40c7ef628104f31813650f9835aeb584b7344d0c`. The new run `48629202116` is pending; activation race and the Phase 15 identity/RLS matrix remain unverified until that run completes. These three financial scenario passes do not replace the missing production-schema compatibility test.
