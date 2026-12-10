@@ -2049,3 +2049,39 @@ Added a disposable legacy-version database fixture and a test that upgrades it t
 - No `src/domain/`, SQL/migrations, Supabase project, production database, store/account data, `master`, or Vercel changes.
 - F14-04 product-variant update/archive fail-closed guard remains active and unchanged.
 - No merge or deployment. Phase 14 remains **NOT VERIFIED / HOLD**.
+
+
+## 44. F14-38 — Dexie connection lifecycle during cross-tab upgrades
+
+**Disposition: implemented on the Phase 14 feature branch. The work is limited to client-side Dexie connection lifecycle handling and owner-facing messaging. The focused lifecycle-state test was authored but not executed. Phase 14 remains NOT VERIFIED / HOLD.**
+
+### 44.1 Connection lifecycle findings
+
+- The shared `db` singleton is imported by workspace/data modules; normal table access may auto-open its IndexedDB connection. Multiple tabs can therefore hold connections to the same database.
+- When a newer app version requests an IndexedDB upgrade, an older open connection receives `versionchange`. If it remains open, the upgrade request can remain blocked.
+- The upgrade requester receives `blocked` while another connection still prevents the version change. A visible notice must explain that the user should close or refresh the other app tabs; creating a second database or clearing browser storage is not a safe fallback.
+
+### 44.2 Implemented behavior
+
+- Added `src/data/databaseLifecycle.ts` as a small in-memory notice channel. It retains the current notice so a component mounting after the event still receives it, and supports subscription, dismissal, and cleanup.
+- Registered handlers on the shared Dexie singleton in `src/data/db.ts`:
+  - `versionchange`: close this tab's old connection immediately, then publish the old/new database version to the UI.
+  - `blocked`: publish a blocked-upgrade notice without deleting, replacing, or recreating the database.
+  - `ready`: clear the blocked notice after the database successfully opens following the upgrade.
+- Added an Arabic accessible alert banner to workspace loading, workspace error, and normal workspace states. It instructs the owner to close/refresh other tabs, explicitly warns against clearing browser storage, and offers a page reload action.
+- The blocked requester waits for the existing IndexedDB upgrade to proceed when old connections close. No forced database deletion or fallback database name is introduced.
+
+### 44.3 Focused test authored
+
+Added `src/data/databaseLifecycle.test.ts` with three cases: blocked notice delivery to active subscribers, replay of a versionchange notice to a late subscriber, and notice clearing after database readiness. Tests are source coverage only and have not been executed.
+
+**Execution status:** no Vitest, lint, TypeScript, build, multi-tab browser simulation, IndexedDB runtime test, or device trial was run, per the deferred verification plan.
+
+### 44.4 Scope and guardrails
+
+- Changed application files: `src/data/databaseLifecycle.ts`, `src/data/db.ts`, and `src/ShopWorkspace.tsx`.
+- Added test: `src/data/databaseLifecycle.test.ts`.
+- Changed documentation: this section only.
+- No `src/domain/`, SQL/migrations, Supabase project, production database, store/account data, `master`, or Vercel changes.
+- F14-04 product-variant update/archive fail-closed guard remains active and unchanged.
+- No merge or deployment. Phase 14 remains **NOT VERIFIED / HOLD**.
