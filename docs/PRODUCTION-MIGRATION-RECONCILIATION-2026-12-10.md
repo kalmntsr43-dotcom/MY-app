@@ -93,3 +93,10 @@ Relevant data-presence check: `stores`, `products`, `damages`, `stock_counts`, `
 ### Remaining source-recovery work
 
 The live catalog evidence above narrows the reconstruction work, but it does not establish byte-for-byte or semantic equivalence for every missing migration. Recover original source where possible; otherwise create reviewable forward migrations from the live definitions, with explicit grants, policies, trigger bindings, index definitions, constraint validation state, and local clean-install tests. Do not add no-op placeholder files or alter the migration ledger to make the counts appear aligned.
+
+
+## Canonical product-variant foundation compatibility check
+
+A read-only comparison of `202612080018_product_variants_canonical_foundation.sql` with production found that the `product_variants` table columns, named constraints, three RLS policies, core indexes, and authenticated grants match the file's expected state. The corresponding variant foreign keys on sale/purchase lines, stock movements/counts, damages, and returns are already present under the expected names. `authenticated` has SELECT/INSERT/UPDATE; `anon` has none.
+
+This makes the file appear idempotent against the inspected production catalog. It has **not** been applied: it drops/recreates the three policies within its transaction and still needs to pass the full compatibility workflow and be included in the reviewed migration sequence. The extra live index `product_variants_store_product_id_uq` is present in addition to the foundation file's indexes.
