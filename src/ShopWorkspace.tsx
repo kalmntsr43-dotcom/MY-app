@@ -133,6 +133,7 @@ export default function ShopWorkspace() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [moreOpen, setMoreOpen] = useState(false)
+  const [layoutMode, setLayoutMode] = useState<WorkspaceLayoutMode>(readLayoutMode)
   const [isAdmin, setIsAdmin] = useState(false)
   const [syncNotice, setSyncNotice] = useState('')
   const [productSyncConflict, setProductSyncConflict] = useState<{ id: string; name: string } | null>(null)
@@ -376,7 +377,7 @@ export default function ShopWorkspace() {
   }
 
   return (
-    <div dir="rtl" className="workspace-shell min-h-screen bg-[#f3f6f9] text-[#0f2238] dark:bg-[#081a2b] dark:text-slate-100">
+    <div dir="rtl" data-layout-mode={layoutMode} className="workspace-shell min-h-screen bg-[#f3f6f9] text-[#0f2238] dark:bg-[#081a2b] dark:text-slate-100">
       <DatabaseLifecycleNoticeBanner />
       <header className="workspace-header sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur dark:border-slate-700 dark:bg-[#0b2034]/95">
         <div className="mx-auto flex min-h-[68px] max-w-[1600px] items-center justify-between gap-3 px-3 sm:px-5 lg:px-7">
@@ -393,7 +394,10 @@ export default function ShopWorkspace() {
             <span className="h-2 w-2 rounded-full bg-slate-400" />
             {store.syncStatus === 'pending_link' ? 'محفوظ على هذا الجهاز · بانتظار الربط السحابي' : 'إدارة المحل'}
           </div>
-          <div className="flex shrink-0 items-center gap-2">
+          <div className="flex shrink-0 items-center gap-1 sm:gap-2">
+            <button type="button" onClick={() => setLayoutMode(layoutMode === 'desktop' ? 'phone' : 'desktop')} aria-label={layoutMode === 'desktop' ? 'العودة إلى وضع الهاتف' : 'التبديل إلى وضع الكمبيوتر'} title={layoutMode === 'desktop' ? 'وضع الهاتف' : 'وضع الكمبيوتر'} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-[#0f2a47] transition hover:bg-slate-50">
+              {layoutMode === 'desktop' ? <Smartphone size={18} /> : <Monitor size={18} />}
+            </button>
             {availableStores.length > 1 && (
               <select aria-label="تبديل المحل" value={store.id} onChange={(event) => {
                 const selected = availableStores.find((item) => item.id === event.target.value)
