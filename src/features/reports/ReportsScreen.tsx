@@ -100,7 +100,7 @@ export function ReportsScreen({ store }: Props) {
         </section>
       )}
 
-      {error && <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm leading-7 text-red-700 dark:border-red-900/50 dark:bg-red-950/30 dark:text-red-200" role="alert"><span>{error}</span><button type="button" onClick={() => setRefreshKey((current) => current + 1)} className="min-h-10 rounded-lg border border-red-300 px-3 font-bold dark:border-red-800">إعادة المحاولة</button></div>
+      {error && <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm leading-7 text-red-700 dark:border-red-900/50 dark:bg-red-950/30 dark:text-red-200" role="alert"><span>{error}</span><button type="button" onClick={() => setRefreshKey((current) => current + 1)} className="min-h-10 rounded-lg border border-red-300 px-3 font-bold dark:border-red-800">إعادة المحاولة</button></div>}
 
       {loading ? (
         <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4" role="status" aria-label="جارٍ تحميل التقرير" aria-live="polite">
