@@ -1153,7 +1153,24 @@ export async function processStoreSync(storeId: string): Promise<StoreSyncSummar
     if (!currentStore || currentStore.syncStatus !== 'pending_link' || !currentStore.syncBootstrap) {
       throw new Error('تعذر إثبات اكتمال نقطة الربط؛ لم نفعّل المزامنة العادية.')
     }
+    // Persist the successful link before attempting snapshot cleanup.
     await db.stores.put({ ...currentStore, syncStatus: 'linked' })
+
+    const completedSnapshotId = currentStore.syncBootstrap.snapshotId
+    if (completedSnapshotId) {
+      try {
+        const { error: finishError } = await getSupabaseClient().rpc('finish_store_snapshot', {
+          p_snapshot_id: completedSnapshotId,
+        })
+        if (finishError) {
+          // Cleanup is best-effort: a durable linked state must never be rolled back
+          // because an expired/finished snapshot could not be released.
+          console.warn('تعذر تنظيف لقطة الربط المكتملة؛ سيبقى الربط ناجحاً.', finishError)
+        }
+      } catch (finishError) {
+        console.warn('تعذر تنظيف لقطة الربط المكتملة؛ سيبقى الربط ناجحاً.', finishError)
+      }
+    }
   }
 
   return {
