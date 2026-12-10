@@ -2919,3 +2919,23 @@ Created `docs/PHASE-14-F14-80-VARIANT-CONCURRENCY-RECOVERY-ACCEPTANCE.md`.
 - Preserved all guardrails: no `src/domain/`, SQL/migration, Supabase, production data, store/account, `master`, or Vercel changes. Employee cloud sync and variant update/archive dispatch remain disabled.
 
 No tests, lint, typecheck, build, browser/IndexedDB, isolated PostgreSQL, or device execution was performed. The two-session harness is specified but not implemented or executed; this package is not evidence of concurrency success. Phase 14 remains **NOT VERIFIED / HOLD**.
+
+
+## 46. F14-81 — Client sync interleaving and recovery fault tests
+
+**Status: TEST CASES AUTHORED / EXECUTION DEFERRED / SERVER TWO-SESSION PROOF STILL OPEN.**
+
+Added focused cases without changing `src/domain/`, production code paths, SQL, or database state:
+
+- `src/data/syncOutbox.test.ts`: concurrently request two one-event claims for the same store and assert each Outbox row has exactly one active owner/token. This covers concurrent local worker claims in IndexedDB; it is **not** a PostgreSQL/server-session concurrency test.
+- `src/data/applyStoreChanges.test.ts`: apply a valid first change followed by an unsupported delete in the same feed revision and assert the entire revision rolls back (original product, mapping count, and cursor remain unchanged).
+- `src/data/applyStoreChanges.test.ts`: replay an already-applied revision and assert it is a no-op without duplicate rows or mappings and without changing the cursor.
+- Existing focused coverage remains in place for lost RPC response with exact event-key/payload replay, stale lease fencing, idempotency-key payload mismatch, durable conflict preservation, same-device restore, and feed download pagination.
+
+### Explicit remaining server-side gap
+
+The repository currently has no independent PostgreSQL connection/test harness or fixture lifecycle for deterministic two-session schedules. The new local IndexedDB claim test must not be represented as proof of database row-locking or financial concurrency. Sale-last-unit, concurrent debt payment, sale-vs-purchase/adjustment, reversed lock ordering, and server-side same-key receipt races remain release gates. They require an isolated disposable PostgreSQL target, two separately authenticated sessions/connections, deterministic barriers, and verified rollback/cleanup. Do not substitute a single-transaction pgTAP test or mocked RPC for that proof.
+
+### Scope and execution
+
+No test command, lint, typecheck, build, browser, IndexedDB, PostgreSQL, or device run was performed. No production RPC/migration or client dispatch guard was changed. Product-variant update/archive remains zero-RPC fail-closed; employee cloud sync remains disabled. No `src/domain/`, SQL/migration, Supabase, production data, store/account, `master`, or Vercel changes occurred. Phase 14 remains **NOT VERIFIED / HOLD**.
