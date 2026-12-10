@@ -592,6 +592,7 @@ describe('ordered sync worker', () => {
       p_sku: 'SHOE-40-B',
       p_retail_price: 5200,
     }))
+    expect(rpc.mock.calls[1][1]).not.toHaveProperty('p_base_variant')
     expect(rpc).toHaveBeenNthCalledWith(3, 'archive_product_variant_sync_event', expect.objectContaining({
       p_remote_variant_id: '86990000-0000-4000-8000-000000000001',
       p_event_key: 'variant-archive-phase12-001',
@@ -1879,6 +1880,30 @@ describe('ordered sync worker', () => {
     expect(rpc.mock.calls[0][1]).toMatchObject({ p_event_key: eventKey, p_local_id: customerId })
     expect(rpc.mock.calls[1][1]).toMatchObject({ p_event_key: eventKey, p_local_id: customerId })
     expect(await db.syncOutbox.get(event.id)).toBeUndefined()
+  })
+
+  it('keeps customer and supplier update events pending because no outbound update adapters exist', async () => {
+    mockRpc()
+    await enqueueSyncEvent({
+      storeId: STORE_ID,
+      eventType: 'customer.updated' as never,
+      idempotencyKey: 'customer-update-not-supported-phase12-001',
+      payload: { schemaVersion: 1, customer: { id: 'customer-update-1', storeId: STORE_ID } },
+    })
+    await enqueueSyncEvent({
+      storeId: STORE_ID,
+      eventType: 'supplier.updated' as never,
+      idempotencyKey: 'supplier-update-not-supported-phase12-001',
+      payload: { schemaVersion: 1, supplier: { id: 'supplier-update-1', storeId: STORE_ID } },
+    })
+
+    const result = await processSyncQueue(STORE_ID)
+
+    expect(result).toMatchObject({ synced: 0, remaining: 2 })
+    expect(await getSyncQueueSummary(STORE_ID)).toMatchObject({
+      total: 2, pending: 2, processing: 0,
+    })
+    expect(getSupabaseClient).not.toHaveBeenCalled()
   })
 
   it('leaves event types without a completed adapter untouched', async () => {
