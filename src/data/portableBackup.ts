@@ -187,12 +187,14 @@ export function validatePortableBackup(value: unknown): {
   if (storeIds.size === 0) return { valid: false, message: 'النسخة لا تحتوي على أي محل.' }
   const rows = (name: PortableBackupTable) => rowsByTable[name]
   const ids = (name: PortableBackupTable) => new Set(rows(name).map((row) => String(row.id)))
+  const existsInStore = (name: PortableBackupTable, id: unknown, storeId: unknown) =>
+    rows(name).some((candidate) => String(candidate.id) === String(id) && candidate.storeId === storeId)
   const productIds = ids('products'), variantIds = ids('productVariants')
   const variantProductById = new Map(rows('productVariants').map((row) => [String(row.id), String(row.productId)]))
-  const saleLineIds = new Set(rows('sales').flatMap((sale) => Array.isArray(sale.lines)
-    ? sale.lines.filter(isRecord).map((line) => String(line.lineId)) : []))
-  const purchaseLineIds = new Set(rows('purchases').flatMap((purchase) => Array.isArray(purchase.lines)
-    ? purchase.lines.filter(isRecord).map((line) => String(line.lineId)) : []))
+  const saleLineParentById = new Map(rows('sales').flatMap((sale) => Array.isArray(sale.lines)
+    ? sale.lines.filter(isRecord).map((line) => [String(line.lineId), String(sale.id)] as const) : []))
+  const purchaseLineParentById = new Map(rows('purchases').flatMap((purchase) => Array.isArray(purchase.lines)
+    ? purchase.lines.filter(isRecord).map((line) => [String(line.lineId), String(purchase.id)] as const) : []))
   const customerIds = ids('customers'), supplierIds = ids('suppliers')
   const saleIds = ids('sales'), purchaseIds = ids('purchases')
   const debtIds = ids('debts'), paymentIds = ids('payments')
@@ -202,18 +204,18 @@ export function validatePortableBackup(value: unknown): {
     if (!ok) throw new Error(label)
   }
   try {
-    for (const row of rows('productVariants')) requireRef(productIds.has(String(row.productId)), 'متغير منتج يشير إلى منتج غير موجود.')
+    for (const row of rows('productVariants')) requireRef(existsInStore('products', row.productId, row.storeId), 'متغير منتج يشير إلى منتج غير موجود.')
     for (const row of rows('sales')) {
-      if (row.customerId != null) requireRef(customerIds.has(String(row.customerId)), 'فاتورة بيع تشير إلى عميل غير موجود.')
+      if (row.customerId != null) requireRef(existsInStore('customers', row.customerId, row.storeId), 'فاتورة بيع تشير إلى عميل غير موجود.')
       requireRef(Array.isArray(row.lines), 'سطور فاتورة البيع غير صالحة.')
       for (const line of row.lines as unknown[]) {
         if (!isRecord(line)) throw new Error('سطر فاتورة البيع غير صالح.')
-        requireRef(productIds.has(String(line.productId)), 'سطر بيع يشير إلى منتج غير موجود.')
-        if (line.variantId != null) requireRef(variantIds.has(String(line.variantId)) && variantProductById.get(String(line.variantId)) === String(line.productId), 'سطر بيع يشير إلى متغير غير موجود أو تابع لمنتج آخر.')
+        requireRef(existsInStore('products', line.productId, row.storeId), 'سطر بيع يشير إلى منتج غير موجود.')
+        if (line.variantId != null) requireRef(existsInStore('productVariants', line.variantId, row.storeId) && variantProductById.get(String(line.variantId)) === String(line.productId), 'سطر بيع يشير إلى متغير غير موجود أو تابع لمنتج آخر.')
       }
     }
     for (const row of rows('purchases')) {
-      if (row.supplierId != null) requireRef(supplierIds.has(String(row.supplierId)), 'فاتورة شراء تشير إلى مورد غير موجود.')
+      if (row.supplierId != null) requireRef(existsInStore('suppliers', row.supplierId, row.storeId), 'فاتورة شراء تشير إلى مورد غير موجود.')
       requireRef(Array.isArray(row.lines), 'سطور فاتورة الشراء غير صالحة.')
       for (const line of row.lines as unknown[]) {
         if (!isRecord(line)) throw new Error('سطر فاتورة الشراء غير صالح.')
@@ -222,8 +224,8 @@ export function validatePortableBackup(value: unknown): {
       }
     }
     for (const row of rows('debts')) requireRef(
-      row.partyType === 'customer' ? customerIds.has(String(row.partyId)) :
-      row.partyType === 'supplier' ? supplierIds.has(String(row.partyId)) : false,
+      row.partyType === 'customer' ? existsInStore('customers', row.partyId, row.storeId) :
+      row.partyType === 'supplier' ? existsInStore('suppliers', row.partyId, row.storeId) : false,
       'دين يشير إلى عميل أو مورد غير موجود.',
     )
     for (const row of rows('payments')) requireRef(
@@ -232,37 +234,37 @@ export function validatePortableBackup(value: unknown): {
       'دفعة تشير إلى عميل أو مورد غير موجود.',
     )
     for (const row of rows('paymentAllocations')) requireRef(
-      paymentIds.has(String(row.paymentId)) && debtIds.has(String(row.debtId)),
+      existsInStore('payments', row.paymentId, row.storeId) && existsInStore('debts', row.debtId, row.storeId),
       'توزيع دفعة يشير إلى دفعة أو دين غير موجود.',
     )
     for (const name of ['damages', 'stockMovements', 'stockCounts'] as const) {
       for (const row of rows(name)) {
         requireRef(productIds.has(String(row.productId)), 'حركة مخزون تشير إلى منتج غير موجود.')
-        if (row.variantId != null) requireRef(variantIds.has(String(row.variantId)) && variantProductById.get(String(row.variantId)) === String(row.productId), 'حركة مخزون تشير إلى متغير غير موجود أو تابع لمنتج آخر.')
+        if (row.variantId != null) requireRef(existsInStore('productVariants', row.variantId, row.storeId) && variantProductById.get(String(row.variantId)) === String(row.productId), 'حركة مخزون تشير إلى متغير غير موجود أو تابع لمنتج آخر.')
       }
     }
     for (const row of rows('saleReturns')) {
-      requireRef(saleIds.has(String(row.saleId)), 'مرتجع بيع يشير إلى فاتورة غير موجودة.')
+      requireRef(existsInStore('sales', row.saleId, row.storeId), 'مرتجع بيع يشير إلى فاتورة غير موجودة.')
       requireRef(Array.isArray(row.lines), 'سطور مرتجع البيع غير صالحة.')
       for (const line of row.lines as unknown[]) {
         if (!isRecord(line)) throw new Error('سطر مرتجع البيع غير صالح.')
         requireRef(productIds.has(String(line.productId)), 'مرتجع بيع يشير إلى منتج غير موجود.')
         if (line.variantId != null) requireRef(variantIds.has(String(line.variantId)) && variantProductById.get(String(line.variantId)) === String(line.productId), 'مرتجع بيع يشير إلى متغير غير موجود أو تابع لمنتج آخر.')
-        if (line.saleLineId != null) requireRef(saleLineIds.has(String(line.saleLineId)), 'مرتجع بيع يشير إلى سطر فاتورة غير موجود.')
+        if (line.saleLineId != null) requireRef(saleLineParentById.get(String(line.saleLineId)) === String(row.saleId), 'مرتجع بيع يشير إلى سطر فاتورة غير موجود.')
       }
     }
     for (const row of rows('purchaseReturns')) {
-      requireRef(purchaseIds.has(String(row.purchaseId)), 'مرتجع شراء يشير إلى فاتورة غير موجودة.')
+      requireRef(existsInStore('purchases', row.purchaseId, row.storeId), 'مرتجع شراء يشير إلى فاتورة غير موجودة.')
       requireRef(Array.isArray(row.lines), 'سطور مرتجع الشراء غير صالحة.')
       for (const line of row.lines as unknown[]) {
         if (!isRecord(line)) throw new Error('سطر مرتجع الشراء غير صالح.')
         requireRef(productIds.has(String(line.productId)), 'مرتجع شراء يشير إلى منتج غير موجود.')
         if (line.variantId != null) requireRef(variantIds.has(String(line.variantId)) && variantProductById.get(String(line.variantId)) === String(line.productId), 'مرتجع شراء يشير إلى متغير غير موجود أو تابع لمنتج آخر.')
-        if (line.purchaseLineId != null) requireRef(purchaseLineIds.has(String(line.purchaseLineId)), 'مرتجع شراء يشير إلى سطر فاتورة غير موجود.')
+        if (line.purchaseLineId != null) requireRef(purchaseLineParentById.get(String(line.purchaseLineId)) === String(row.purchaseId), 'مرتجع شراء يشير إلى سطر فاتورة غير موجود.')
       }
     }
     for (const row of rows('suspendedCarts')) {
-      if (row.customerId != null) requireRef(customerIds.has(String(row.customerId)), 'سلة معلقة تشير إلى عميل غير موجود.')
+      if (row.customerId != null) requireRef(existsInStore('customers', row.customerId, row.storeId), 'سلة معلقة تشير إلى عميل غير موجود.')
       requireRef(Array.isArray(row.lines), 'سطور السلة المعلقة غير صالحة.')
       for (const line of row.lines as unknown[]) {
         if (!isRecord(line)) throw new Error('سطر السلة المعلقة غير صالح.')
@@ -270,19 +272,19 @@ export function validatePortableBackup(value: unknown): {
         if (line.variantId != null) requireRef(variantIds.has(String(line.variantId)) && variantProductById.get(String(line.variantId)) === String(line.productId), 'سلة معلقة تشير إلى متغير غير موجود أو تابع لمنتج آخر.')
       }
     }
-    for (const row of rows('employeePayTerms')) requireRef(employeeIds.has(String(row.employeeId)), 'شرط أجر يشير إلى موظف غير موجود.')
+    for (const row of rows('employeePayTerms')) requireRef(existsInStore('employees', row.employeeId, row.storeId), 'شرط أجر يشير إلى موظف غير موجود.')
     for (const row of rows('employeeWorkEntries')) requireRef(
-      employeeIds.has(String(row.employeeId)) && payTermIds.has(String(row.payTermId)),
+      employeeIds.has(String(row.employeeId)) && existsInStore('employeePayTerms', row.payTermId, row.storeId),
       'سجل دوام يشير إلى موظف أو شرط أجر غير موجود.',
     )
     for (const row of rows('employeeLedgerEntries')) {
       requireRef(employeeIds.has(String(row.employeeId)), 'كشف موظف يشير إلى موظف غير موجود.')
-      if (row.workEntryId != null) requireRef(workEntryIds.has(String(row.workEntryId)), 'قيد موظف يشير إلى سجل دوام غير موجود.')
-      if (row.relatedEntryId != null) requireRef(ledgerEntryIds.has(String(row.relatedEntryId)), 'قيد موظف يشير إلى قيد مرتبط غير موجود.')
-      if (row.reversalOfId != null) requireRef(ledgerEntryIds.has(String(row.reversalOfId)), 'قيد عكسي يشير إلى قيد غير موجود.')
+      if (row.workEntryId != null) requireRef(existsInStore('employeeWorkEntries', row.workEntryId, row.storeId), 'قيد موظف يشير إلى سجل دوام غير موجود.')
+      if (row.relatedEntryId != null) requireRef(existsInStore('employeeLedgerEntries', row.relatedEntryId, row.storeId), 'قيد موظف يشير إلى قيد مرتبط غير موجود.')
+      if (row.reversalOfId != null) requireRef(existsInStore('employeeLedgerEntries', row.reversalOfId, row.storeId), 'قيد عكسي يشير إلى قيد غير موجود.')
     }
     for (const row of rows('employeeWorkEntries')) {
-      if (row.reversedByEntryId != null) requireRef(workEntryIds.has(String(row.reversedByEntryId)), 'عكس سجل دوام يشير إلى سجل غير موجود.')
+      if (row.reversedByEntryId != null) requireRef(existsInStore('employeeWorkEntries', row.reversedByEntryId, row.storeId), 'عكس سجل دوام يشير إلى سجل غير موجود.')
     }
   } catch (error) {
     return { valid: false, message: error instanceof Error ? error.message : 'العلاقات المرجعية في النسخة غير صالحة.' }
