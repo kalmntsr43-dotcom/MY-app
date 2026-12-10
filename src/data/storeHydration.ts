@@ -1,6 +1,7 @@
 import { db, type SyncEntityType } from './db'
 import type {
   CashAccount, CashMovement, Customer, DamageRecord, DayClose, Debt, Expense,
+  Employee, EmployeeLedgerEntry, EmployeePayTerm, EmployeeWorkEntry,
   Payment, PaymentAllocation, Product, ProductVariant, Purchase, PurchaseReturn, Sale, SaleReturn,
   StockCount, StockMovement, Store, Supplier, SuspendedCart,
 } from '../domain/types'
@@ -132,6 +133,7 @@ export async function hydrateEmptyStoreFromSnapshot(
     'sale','saleLine','purchase','purchaseLine','debt','payment','paymentAllocation',
     'stockMovement','stockCount','damage','saleReturn','saleReturnLine',
     'purchaseReturn','purchaseReturnLine','dayClose','suspendedCart','syncEntityMapping',
+    'employee','employeePayTerm','employeeWorkEntry','employeeLedgerEntry',
   ])
   const grouped = new Map<string, Row[]>()
   let storeRow: Row | undefined
@@ -199,6 +201,10 @@ export async function hydrateEmptyStoreFromSnapshot(
     lines: mapReturnLines(get('purchaseReturnLine').filter((line) => line.purchaseReturnId === row.id), 'purchase'),
   }) as unknown as PurchaseReturn)
   const dayCloses = get('dayClose').map((row) => base(row, snapshot.storeId) as unknown as DayClose)
+  const employees = get('employee').map((row) => base(row, snapshot.storeId) as unknown as Employee)
+  const employeePayTerms = get('employeePayTerm').map((row) => base(row, snapshot.storeId) as unknown as EmployeePayTerm)
+  const employeeWorkEntries = get('employeeWorkEntry').map((row) => base(row, snapshot.storeId) as unknown as EmployeeWorkEntry)
+  const employeeLedgerEntries = get('employeeLedgerEntry').map((row) => base(row, snapshot.storeId) as unknown as EmployeeLedgerEntry)
   const syncEntityMappings = get('syncEntityMapping')
   const remoteProductIdByLocal = new Map(
     syncEntityMappings
@@ -253,6 +259,139 @@ export async function hydrateEmptyStoreFromSnapshot(
   const purchaseLineIds = new Set(purchaseLineRows.map((item) => String(item.id)))
   const requireReference = (condition: boolean, label: string) => {
     if (!condition) throw new Error(`تحتوي النسخة السحابية على مرجع مفقود: ${label}.`)
+  }
+
+  const employeeIds = new Set(employees.map((item) => item.id))
+  const payTermById = new Map(employeePayTerms.map((item) => [item.id, item]))
+  const workEntryById = new Map(employeeWorkEntries.map((item) => [item.id, item]))
+  const ledgerById = new Map(employeeLedgerEntries.map((item) => [item.id, item]))
+  const validDate = (value: unknown) =>
+    typeof value === 'string' && /^\\d{4}-\\d{2}-\\d{2}$/.test(value) &&
+    Number.isFinite(Date.parse(`${value}T00:00:00.000Z`)) &&
+    new Date(`${value}T00:00:00.000Z`).toISOString().slice(0, 10) === value
+
+  for (const employee of employees) {
+    requireReference(employee.storeId === snapshot.storeId && typeof employee.fullName === 'string' &&
+      employee.fullName.trim().length > 0 && ['active', 'inactive'].includes(employee.status),
+    'بيانات الموظف')
+  }
+
+  const termsByEmployee = new Map<string, EmployeePayTerm[]>()
+  for (const term of employeePayTerms) {
+    requireReference(employeeIds.has(term.employeeId), 'موظف اتفاق الأجر')
+    requireReference(
+      ['daily', 'weekly', 'monthly'].includes(term.frequency) &&
+      ['day', 'shift', 'hour'].includes(term.workUnit) &&
+      Number.isSafeInteger(term.amountYer) && term.amountYer > 0 &&
+      Number.isSafeInteger(term.standardUnitsPerPeriod) && term.standardUnitsPerPeriod > 0 &&
+      validDate(term.effectiveFrom) &&
+      (term.effectiveTo == null || (validDate(term.effectiveTo) && term.effectiveTo >= term.effectiveFrom)) &&
+      (term.frequency !== 'daily' || term.standardUnitsPerPeriod === 1),
+      'حقول اتفاق الأجر',
+    )
+    const list = termsByEmployee.get(term.employeeId) ?? []
+    list.push(term)
+    termsByEmployee.set(term.employeeId, list)
+  }
+  for (const terms of termsByEmployee.values()) {
+    terms.sort((a, b) => a.effectiveFrom.localeCompare(b.effectiveFrom))
+    for (let index = 1; index < terms.length; index += 1) {
+      const previous = terms[index - 1]
+      const current = terms[index]
+      requireReference(previous.effectiveTo != null && previous.effectiveTo < current.effectiveFrom,
+        'تداخل فترات اتفاقات الأجر')
+    }
+  }
+
+  const workKeys = new Set<string>()
+  for (const work of employeeWorkEntries) {
+    const term = payTermById.get(work.payTermId)
+    requireReference(employeeIds.has(work.employeeId) && Boolean(term) &&
+      term?.employeeId === work.employeeId && term.storeId === work.storeId,
+      'موظف واتفاق سجل العمل')
+    requireReference(
+      validDate(work.workDate) && work.workUnit === term?.workUnit &&
+      work.workDate >= (term?.effectiveFrom ?? '9999-12-31') &&
+      (term?.effectiveTo == null || work.workDate <= term.effectiveTo) &&
+      Number.isSafeInteger(work.quantity) && work.quantity > 0 &&
+      ['draft', 'approved', 'reversed'].includes(work.status) &&
+      typeof work.idempotencyKey === 'string' && work.idempotencyKey.trim().length >= 8,
+      'حقول سجل العمل',
+    )
+    requireReference(!workKeys.has(work.idempotencyKey), 'تكرار مفتاح سجل العمل')
+    workKeys.add(work.idempotencyKey)
+    if (work.reversedByEntryId) {
+      const reversal = ledgerById.get(work.reversedByEntryId)
+      requireReference(work.status === 'reversed' && Boolean(reversal) &&
+        reversal?.employeeId === work.employeeId && reversal.movementType === 'reversal',
+        'حركة عكس سجل العمل')
+    }
+  }
+
+  const reversalOrigins = new Set<string>()
+  for (const entry of employeeLedgerEntries) {
+    requireReference(employeeIds.has(entry.employeeId), 'موظف حركة دفتر الأجور')
+    requireReference(
+      Number.isSafeInteger(entry.amountYer) && entry.amountYer > 0 &&
+      Number.isSafeInteger(entry.payableDelta) && Number.isSafeInteger(entry.advanceBalanceDelta) &&
+      validDate(entry.dateKey) && typeof entry.description === 'string' &&
+      entry.description.trim().length > 0 &&
+      typeof entry.idempotencyKey === 'string' && entry.idempotencyKey.trim().length >= 8,
+      'حقول حركة دفتر الأجور',
+    )
+    if (entry.workEntryId) {
+      const work = workEntryById.get(entry.workEntryId)
+      requireReference(Boolean(work) && work?.employeeId === entry.employeeId &&
+        entry.movementType === 'wage_accrual', 'سجل العمل المرتبط بحركة الأجر')
+    }
+    for (const referenceId of [entry.relatedEntryId, entry.reversalOfId]) {
+      if (!referenceId) continue
+      const related = ledgerById.get(referenceId)
+      requireReference(Boolean(related) && related?.employeeId === entry.employeeId,
+        'الحركة المرتبطة في دفتر الأجور')
+    }
+    if (entry.movementType === 'reversal') {
+      const original = entry.reversalOfId ? ledgerById.get(entry.reversalOfId) : undefined
+      requireReference(Boolean(original) && original?.movementType !== 'reversal' &&
+        original?.amountYer === entry.amountYer &&
+        original?.payableDelta === -entry.payableDelta &&
+        original?.advanceBalanceDelta === -entry.advanceBalanceDelta &&
+        typeof entry.reason === 'string' && entry.reason.trim().length > 0,
+        'مطابقة حركة العكس')
+      requireReference(!reversalOrigins.has(entry.reversalOfId!), 'تكرار عكس الحركة الأصلية')
+      reversalOrigins.add(entry.reversalOfId!)
+    } else {
+      requireReference(entry.reversalOfId == null, 'مرجع عكس غير متوقع')
+      const expected = entry.movementType === 'wage_accrual' || entry.movementType === 'bonus_accrual'
+        ? [entry.amountYer, 0]
+        : entry.movementType === 'advance_issued'
+          ? [0, entry.amountYer]
+          : entry.movementType === 'payment' || entry.movementType === 'deduction'
+            ? [-entry.amountYer, 0]
+            : entry.movementType === 'advance_repayment'
+              ? [0, -entry.amountYer]
+              : entry.movementType === 'advance_recovery'
+                ? [-entry.amountYer, -entry.amountYer]
+                : null
+      requireReference(Boolean(expected) && entry.payableDelta === expected?.[0] &&
+        entry.advanceBalanceDelta === expected?.[1], 'أثر حركة دفتر الأجور')
+    }
+  }
+
+  for (const work of employeeWorkEntries) {
+    const accruals = employeeLedgerEntries.filter((entry) =>
+      entry.workEntryId === work.id && entry.movementType === 'wage_accrual',
+    )
+    requireReference(
+      work.status === 'draft' ? accruals.length === 0 : accruals.length === 1,
+      'استحقاق سجل العمل المعتمد',
+    )
+    if (work.status === 'reversed') {
+      requireReference(Boolean(work.reversedByEntryId) &&
+        reversalOrigins.has(accruals[0]?.id ?? ''),
+        'عكس استحقاق سجل العمل',
+      )
+    }
   }
 
   for (const variant of productVariants) {
@@ -356,6 +495,10 @@ export async function hydrateEmptyStoreFromSnapshot(
   // New-device rows use their server UUID as their local UUID. Create identity
   // mappings for every syncable entity, including older server rows that predate
   // the mapping table, so future edits can resolve remote IDs safely.
+  employees.forEach((row) => addIdentityMapping('employee', row as unknown as Row))
+  employeePayTerms.forEach((row) => addIdentityMapping('employeePayTerm', row as unknown as Row))
+  employeeWorkEntries.forEach((row) => addIdentityMapping('employeeWorkEntry', row as unknown as Row))
+  employeeLedgerEntries.forEach((row) => addIdentityMapping('employeeLedgerEntry', row as unknown as Row))
   products.forEach((row) => addIdentityMapping('product', row as unknown as Row))
   productVariants.forEach((row) => addIdentityMapping('productVariant', row as unknown as Row))
   customers.forEach((row) => addIdentityMapping('customer', row as unknown as Row))
@@ -400,7 +543,9 @@ export async function hydrateEmptyStoreFromSnapshot(
     db.stores, db.products, db.productVariants, db.customers, db.suppliers, db.sales, db.purchases,
     db.debts, db.payments, db.paymentAllocations, db.cashAccounts, db.cashMovements,
     db.expenses, db.saleReturns, db.purchaseReturns, db.damages, db.stockMovements,
-    db.stockCounts, db.dayCloses, db.suspendedCarts, db.syncEntityMappings, db.syncOutbox, db.syncCursors, db.operations, db.audits,
+    db.stockCounts, db.dayCloses, db.suspendedCarts, db.employees, db.employeePayTerms,
+    db.employeeWorkEntries, db.employeeLedgerEntries, db.syncEntityMappings, db.syncOutbox,
+    db.syncCursors, db.operations, db.audits,
   ]
 
   await db.transaction('rw', tables, async () => {
@@ -434,6 +579,10 @@ export async function hydrateEmptyStoreFromSnapshot(
       db.syncEntityMappings.where('storeId').equals(snapshot.storeId).count(),
       db.operations.where('storeId').equals(snapshot.storeId).count(),
       db.audits.where('storeId').equals(snapshot.storeId).count(),
+      db.employees.where('storeId').equals(snapshot.storeId).count(),
+      db.employeePayTerms.where('storeId').equals(snapshot.storeId).count(),
+      db.employeeWorkEntries.where('storeId').equals(snapshot.storeId).count(),
+      db.employeeLedgerEntries.where('storeId').equals(snapshot.storeId).count(),
     ])
     if (existingRows.some((count) => count > 0)) {
       throw new Error('توجد بيانات محلية لهذا المحل؛ لن نستبدلها بالنسخة السحابية.')
@@ -460,6 +609,10 @@ export async function hydrateEmptyStoreFromSnapshot(
     if (stockCounts.length) await db.stockCounts.bulkAdd(stockCounts)
     if (dayCloses.length) await db.dayCloses.bulkAdd(dayCloses)
     if (suspendedCarts.length) await db.suspendedCarts.bulkAdd(suspendedCarts)
+    if (employees.length) await db.employees.bulkAdd(employees)
+    if (employeePayTerms.length) await db.employeePayTerms.bulkAdd(employeePayTerms)
+    if (employeeWorkEntries.length) await db.employeeWorkEntries.bulkAdd(employeeWorkEntries)
+    if (employeeLedgerEntries.length) await db.employeeLedgerEntries.bulkAdd(employeeLedgerEntries)
     if (mappingRows.length) await db.syncEntityMappings.bulkAdd(mappingRows)
     await db.syncCursors.put({
       storeId: snapshot.storeId,
@@ -482,6 +635,10 @@ export async function hydrateEmptyStoreFromSnapshot(
       expenses: expenses.length,
       stockMovements: stockMovements.length,
       syncMappings: mappingRows.length,
+      employees: employees.length,
+      employeePayTerms: employeePayTerms.length,
+      employeeWorkEntries: employeeWorkEntries.length,
+      employeeLedgerEntries: employeeLedgerEntries.length,
     },
   }
 }
