@@ -676,28 +676,7 @@ async function applyEvent(event: SyncOutboxRecord): Promise<void> {
     throw new Error(
       'product_variant_concurrency_guard_required: يلزم اعتماد مقارنة النسخة الأساسية في RPC قبل رفع تعديل أو أرشفة متغير المنتج.',
     )
-    const remoteVariantId = await requireRemoteId(event.storeId, 'productVariant', localId, 'خيار المنتج')
-    functionName = event.eventType === 'productVariant.updated'
-      ? 'update_product_variant_sync_event'
-      : 'archive_product_variant_sync_event'
-    args = event.eventType === 'productVariant.updated' ? {
-      p_store_id: event.storeId,
-      p_remote_variant_id: remoteVariantId,
-      p_event_key: event.idempotencyKey,
-      p_sku: variant.sku ?? null,
-      p_barcode: variant.barcode ?? null,
-      p_size: variant.size ?? null,
-      p_color: variant.color ?? null,
-      p_model: variant.model ?? null,
-      p_attributes: variant.attributes ?? {},
-      p_retail_price: requiredInteger(variant.retailPrice, 'سعر التجزئة للخيار'),
-      p_wholesale_price: requiredInteger(variant.wholesalePrice, 'سعر الجملة للخيار'),
-      p_reorder_level: requiredInteger(variant.reorderLevel, 'حد التنبيه للخيار'),
-    } : {
-      p_store_id: event.storeId,
-      p_remote_variant_id: remoteVariantId,
-      p_event_key: event.idempotencyKey,
-    }
+
   } else if (
     event.eventType === 'product.created' ||
     event.eventType === 'product.updated' ||
