@@ -1,7 +1,6 @@
--- Phase 15 authorization matrix test contract.
--- Catalog inspection only; no application writes. Identity/RLS behavior requires
--- separate authenticated sessions with provisioned fixtures and must not be
--- simulated by changing request.jwt.claim.sub inside a privileged DB session.
+-- Phase 15 authorization matrix preflight.
+-- Catalog inspection only. This is not a substitute for identity-based tests.
+-- Run only on the disposable final schema, never production.
 
 \set ON_ERROR_STOP on
 
@@ -13,32 +12,37 @@ select
   to_regprocedure('public.admin_list_account_access()') is not null as has_admin_list,
   to_regprocedure('public.set_account_access_status(uuid,text)') is not null as has_admin_status_rpc;
 
--- Expected test cases for a future isolated runner:
--- owner: allowed only for operations explicitly assigned to owner.
--- manager: denied owner-only membership/ownership/security operations.
--- cashier: allowed POS sale workflow; denied catalog/cost/stock adjustment/admin.
--- non-member: denied every store-scoped read/write/RPC.
--- suspended membership: denied every store-scoped read/write/RPC.
--- blocked account and expired account: denied despite active store_memberships row.
--- app non-admin: denied admin_list_account_access, create_activation_code,
---                and set_account_access_status through direct RPC invocation.
--- app admin: allowed only the explicitly authorized system-admin RPCs.
--- For each case test direct table REST/RPC access and storage object access,
--- not only client navigation visibility.
+-- Discover actual signatures from pg_proc rather than assuming an overload.
+select p.proname as function_name,
+       pg_get_function_identity_arguments(p.oid) as identity_arguments,
+       pg_get_userbyid(p.proowner) as owner,
+       p.prosecdef as security_definer,
+       p.proconfig as function_settings,
+       has_function_privilege('anon',p.oid,'EXECUTE') as anon_execute,
+       has_function_privilege('authenticated',p.oid,'EXECUTE') as authenticated_execute
+from pg_proc p
+join pg_namespace n on n.oid=p.pronamespace
+where n.nspname='public'
+  and p.proname in (
+    'post_sale','post_payment','post_purchase',
+    'update_product_variant_sync_event','archive_product_variant_sync_event',
+    'apply_product_variant_sync_event',
+    'admin_list_account_access','set_account_access_status',
+    'create_activation_code','redeem_activation_code',
+    'is_store_member','current_store_role','is_current_user_app_admin'
+  )
+order by p.proname,identity_arguments;
 
-
--- Source-level preflight only. These checks do not prove per-role execution
--- behavior; the isolated identity matrix must invoke the real RPCs separately.
-select
-  to_regprocedure('public.post_sale(uuid,date,bigint,bigint,bigint,bigint,bigint,text,jsonb,uuid)') is not null as has_atomic_sale,
-  to_regprocedure('public.post_payment(uuid,date,text,uuid,bigint,text,jsonb,text,text)') is not null as has_atomic_payment,
-  to_regprocedure('public.update_product_variant_sync_event(uuid,uuid,text,text,text,text,text,text,jsonb,bigint,bigint,numeric)') is not null as has_variant_update_rpc,
-  to_regprocedure('public.archive_product_variant_sync_event(uuid,uuid,text)') is not null as has_variant_archive_rpc;
-
--- Expected negative cases to execute later with independent authenticated
--- sessions: cashier supplier settlement; cashier variant update/archive;
--- manager ownership transfer/membership administration; non-member access;
--- inactive membership; blocked/expired account; non-app-admin admin RPC calls.
--- Expected positive cases: cashier cash sale/customer collection; manager
--- purchase/variant management where the target RPC grants it; owner store
--- management; app-admin activation/account RPCs only.
+-- Required independent-session authorization cases:
+-- Positive: owner sale, purchase, supplier settlement, catalog/variant maintenance;
+-- manager sale, purchase, supplier settlement, catalog/variant maintenance;
+-- cashier sale and approved customer collection only.
+-- Negative: cashier supplier settlement, purchase, catalog/variant mutation,
+-- stock adjustment, payroll administration and membership/security mutation;
+-- manager ownership transfer and membership/security mutation;
+-- non-member and suspended member store reads/writes/RPCs;
+-- blocked and expired account store reads/writes/RPCs;
+-- non-app-admin direct invocation of each system-admin RPC;
+-- anonymous access to all private tables, RPCs and storage objects.
+-- Storage tests must cover each bucket separately and include object path tenant
+-- isolation, upload, read, update, delete, and public URL behavior.
