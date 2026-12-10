@@ -385,7 +385,6 @@ export function SettingsScreen({ store, onStoreChange }: Props) {
           <button type="button" className="min-h-12 rounded-xl bg-[#C94D0B] px-5 font-bold text-white shadow-sm transition hover:bg-[#A33E08]" onClick={exportBackup}>تصدير النسخة الاحتياطية</button>
           <input ref={fileRef} type="file" accept=".json,application/json" onClick={() => {
             setPreview(null)
-            setImportAcknowledged(false)
             setError('')
           }} onChange={(event) => {
             const file = event.target.files?.[0]
