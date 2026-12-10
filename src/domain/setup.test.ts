@@ -1,5 +1,13 @@
 import 'fake-indexeddb/auto'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+vi.mock('../data/cloudStore', () => ({
+  ensureCloudStore: vi.fn(async () => ({
+    id: 'setup-test-store',
+    ownerUserId: 'setup-test-owner',
+  })),
+}))
+
 import { db } from '../data/db'
 import { completeFirstRun } from './setup'
 
