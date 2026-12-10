@@ -55,14 +55,18 @@ export function ReturnsScreen({ store }: Props) {
         const sale = await db.sales.get(String(command.saleId))
         const line = (command.lines as Array<{ saleLineId: string; quantity: number }> | undefined)?.[0]
         setSaleId(String(command.saleId ?? ''))
-        setSaleProductId(String(sale?.lines.findIndex((item) => item.lineId === line?.saleLineId) ?? -1))
+        const lineIndex = sale?.lines.findIndex((item) => item.lineId === line?.saleLineId) ?? -1
+        if (lineIndex >= 0) setSaleProductId(String(lineIndex))
+        else setError('تعذر العثور على سطر فاتورة البيع للمسودة المحفوظة؛ تجاهل المسودة أو اختر السطر يدوياً.')
         setSaleQuantity(String(line?.quantity ?? 1))
         setRefundMode(command.refundMode === 'credit' ? 'credit' : 'cash')
       } else if (latest.operationType === 'purchase-return') {
         const purchase = await db.purchases.get(String(command.purchaseId))
         const line = (command.lines as Array<{ purchaseLineId: string; quantity: number }> | undefined)?.[0]
         setPurchaseId(String(command.purchaseId ?? ''))
-        setPurchaseProductId(String(purchase?.lines.findIndex((item) => item.lineId === line?.purchaseLineId) ?? -1))
+        const lineIndex = purchase?.lines.findIndex((item) => item.lineId === line?.purchaseLineId) ?? -1
+        if (lineIndex >= 0) setPurchaseProductId(String(lineIndex))
+        else setError('تعذر العثور على سطر فاتورة الشراء للمسودة المحفوظة؛ تجاهل المسودة أو اختر السطر يدوياً.')
         setPurchaseQuantity(String(line?.quantity ?? 1))
       } else {
         setReason(String(command.reason ?? ''))
