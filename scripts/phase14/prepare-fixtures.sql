@@ -21,41 +21,53 @@ begin
      and inet_server_addr() not in ('127.0.0.1'::inet, '::1'::inet) then
     raise exception 'refusing_non_local_postgres_server';
   end if;
-  if :'PHASE14_USER_A_ID'::uuid = :'PHASE14_USER_B_ID'::uuid then
-    raise exception 'phase14_requires_two_distinct_test_users';
-  end if;
-  if not exists (select 1 from auth.users where id=:'PHASE14_USER_A_ID'::uuid)
-     or not exists (select 1 from auth.users where id=:'PHASE14_USER_B_ID'::uuid) then
-    raise exception 'phase14_test_users_must_exist_in_local_auth_users';
-  end if;
 end;
 $guard$;
 
-select gen_random_uuid() as run_id \\gset
-select gen_random_uuid() as store_last \\gset
-select gen_random_uuid() as store_debt \\gset
-select gen_random_uuid() as store_mix \\gset
-select gen_random_uuid() as product_last \\gset
-select gen_random_uuid() as customer_debt \\gset
-select gen_random_uuid() as debt_customer \\gset
-select gen_random_uuid() as product_mix \\gset
-select gen_random_uuid() as supplier_mix \\gset
-select gen_random_uuid() as sale_last_a \\gset
-select gen_random_uuid() as sale_last_b \\gset
-select gen_random_uuid() as line_last_a \\gset
-select gen_random_uuid() as line_last_b \\gset
-select gen_random_uuid() as payment_debt_a \\gset
-select gen_random_uuid() as payment_debt_b \\gset
-select gen_random_uuid() as alloc_debt_a \\gset
-select gen_random_uuid() as alloc_debt_b \\gset
-select gen_random_uuid() as sale_mix \\gset
-select gen_random_uuid() as line_sale_mix \\gset
-select gen_random_uuid() as purchase_mix \\gset
-select gen_random_uuid() as line_purchase_mix \\gset
-select gen_random_uuid() as debt_purchase_local \\gset
-select gen_random_uuid() as payment_supplier \\gset
-select gen_random_uuid() as alloc_supplier \\gset
-select gen_random_uuid() as customer_reference \\gset
+select (:'PHASE14_USER_A_ID'::uuid <> :'PHASE14_USER_B_ID'::uuid) as users_are_distinct \\gset
+\\if :users_are_distinct
+\\else
+  \\echo 'PHASE14 requires two different local auth.users identities.'
+  \\quit 64
+\\endif
+select exists(select 1 from auth.users where id=:'PHASE14_USER_A_ID'::uuid) as user_a_exists,
+       exists(select 1 from auth.users where id=:'PHASE14_USER_B_ID'::uuid) as user_b_exists \\gset
+\\if :user_a_exists
+\\else
+  \\echo 'PHASE14_USER_A_ID does not exist in this local auth.users table.'
+  \\quit 64
+\\endif
+\\if :user_b_exists
+\\else
+  \\echo 'PHASE14_USER_B_ID does not exist in this local auth.users table.'
+  \\quit 64
+\\endif
+
+select gen_random_uuid() as run_id \gset
+select gen_random_uuid() as store_last \gset
+select gen_random_uuid() as store_debt \gset
+select gen_random_uuid() as store_mix \gset
+select gen_random_uuid() as product_last \gset
+select gen_random_uuid() as customer_debt \gset
+select gen_random_uuid() as debt_customer \gset
+select gen_random_uuid() as product_mix \gset
+select gen_random_uuid() as supplier_mix \gset
+select gen_random_uuid() as sale_last_a \gset
+select gen_random_uuid() as sale_last_b \gset
+select gen_random_uuid() as line_last_a \gset
+select gen_random_uuid() as line_last_b \gset
+select gen_random_uuid() as payment_debt_a \gset
+select gen_random_uuid() as payment_debt_b \gset
+select gen_random_uuid() as alloc_debt_a \gset
+select gen_random_uuid() as alloc_debt_b \gset
+select gen_random_uuid() as sale_mix \gset
+select gen_random_uuid() as line_sale_mix \gset
+select gen_random_uuid() as purchase_mix \gset
+select gen_random_uuid() as line_purchase_mix \gset
+select gen_random_uuid() as debt_purchase_local \gset
+select gen_random_uuid() as payment_supplier \gset
+select gen_random_uuid() as alloc_supplier \gset
+select gen_random_uuid() as customer_reference \gset
 
 begin;
 
