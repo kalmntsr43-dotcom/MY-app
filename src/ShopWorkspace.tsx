@@ -1,8 +1,13 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { Navigate, NavLink, Route, Routes, useLocation } from 'react-router-dom'
 import {
+<<<<<<< HEAD
   BarChart3, Boxes, ChevronLeft, HandCoins, Home,
   LogOut, Menu, Moon, Package, RotateCcw, Settings, ShoppingCart, Store, Sun, Truck, Wallet, X, ShieldCheck,
+=======
+  BarChart3, Boxes, ChefHat, ChevronLeft, HandCoins, Home,
+  LogOut, Menu, Monitor, Moon, Package, RotateCcw, Settings, ShoppingCart, Smartphone, Store, Sun, Truck, Wallet, X, ShieldCheck, Users,
+>>>>>>> origin/feature/phase-7-restaurant-orders-2026-12-09
 } from 'lucide-react'
 import { db } from './data/db'
 import { getSupabaseClient } from './supabaseClient'
@@ -11,9 +16,12 @@ import { getProductSyncConflict, processStoreSync, resolveProductSyncConflict, t
 import { downloadStoreSnapshot } from './data/storeSnapshot'
 import { hydrateEmptyStoreFromSnapshot } from './data/storeHydration'
 import { useWorkspaceTheme } from './components/AppShell'
+<<<<<<< HEAD
 import { getAvailableWorkspaceStores } from './data/workspaceStores'
 import { subscribeDatabaseLifecycleNotice, type DatabaseLifecycleNotice } from './data/databaseLifecycle'
 import { isStaleDatabaseClientError } from './data/databaseCompatibility'
+=======
+>>>>>>> origin/feature/phase-7-restaurant-orders-2026-12-09
 
 const FirstRunWizard = lazy(() => import('./features/onboarding/FirstRunWizard').then((module) => ({ default: module.FirstRunWizard })))
 const HomeDashboard = lazy(() => import('./features/home/HomeDashboard').then((module) => ({ default: module.HomeDashboard })))
@@ -27,8 +35,20 @@ const ReturnsScreen = lazy(() => import('./features/returns/ReturnsScreen').then
 const ReportsScreen = lazy(() => import('./features/reports/ReportsScreen').then((module) => ({ default: module.ReportsScreen })))
 const SettingsScreen = lazy(() => import('./features/settings/SettingsScreen').then((module) => ({ default: module.SettingsScreen })))
 const AdminScreen = lazy(() => import('./features/admin/AdminScreen').then((module) => ({ default: module.AdminScreen })))
+const EmployeesScreen = lazy(() => import('./features/employees/EmployeesScreen').then((module) => ({ default: module.EmployeesScreen })))
+const RestaurantScreen = lazy(() => import('./features/restaurant/RestaurantScreen').then((module) => ({ default: module.RestaurantScreen })))
 
 const ACTIVE_STORE_KEY = 'daftar-al-mahall-active-store-v1'
+const LAYOUT_MODE_KEY = 'daftar-al-mahall-layout-mode-v1'
+type WorkspaceLayoutMode = 'phone' | 'desktop'
+
+function readLayoutMode(): WorkspaceLayoutMode {
+  try {
+    return window.localStorage.getItem(LAYOUT_MODE_KEY) === 'desktop' ? 'desktop' : 'phone'
+  } catch {
+    return 'phone'
+  }
+}
 
 const navigationGroups = [
   {
@@ -36,6 +56,7 @@ const navigationGroups = [
     items: [
       { to: '/', label: 'الرئيسية', mobile: 'الرئيسية', icon: Home },
       { to: '/pos', label: 'البيع السريع', mobile: 'البيع', icon: ShoppingCart, primary: true },
+      { to: '/restaurant', label: 'المطعم والطلبات', mobile: 'المطعم', icon: ChefHat },
     ],
   },
   {
@@ -53,11 +74,12 @@ const navigationGroups = [
       { to: '/debts', label: 'الديون والعملاء', mobile: 'الديون', icon: HandCoins },
       { to: '/cash', label: 'الصندوق والمصاريف', mobile: 'الصندوق', icon: Wallet },
       { to: '/reports', label: 'التقارير', mobile: 'التقارير', icon: BarChart3 },
+      { to: '/employees', label: 'الموظفون والأجور', mobile: 'الموظفون', icon: Users },
       { to: '/settings', label: 'إعدادات المحل', mobile: 'الإعدادات', icon: Settings },
     ],
   },
 ]
-const mobilePrimary = ['/', '/pos', '/products']
+const mobilePrimary = ['/', '/pos', '/restaurant', '/products']
 
 function DatabaseLifecycleNoticeBanner() {
   const [notice, setNotice] = useState<DatabaseLifecycleNotice | null>(null)
@@ -115,6 +137,10 @@ function WorkspaceError({ message, retry }: { message: string; retry: () => void
 
 export default function ShopWorkspace() {
   const { dark, toggleDark } = useWorkspaceTheme()
+<<<<<<< HEAD
+=======
+  const [layoutMode, setLayoutMode] = useState<WorkspaceLayoutMode>(readLayoutMode)
+>>>>>>> origin/feature/phase-7-restaurant-orders-2026-12-09
   const [store, setStore] = useState<StoreType | null>(null)
   const [availableStores, setAvailableStores] = useState<StoreType[]>([])
   const [loading, setLoading] = useState(true)
@@ -209,6 +235,14 @@ export default function ShopWorkspace() {
   }
 
   useEffect(() => { void loadStore() }, [])
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(LAYOUT_MODE_KEY, layoutMode)
+    } catch {
+      // The selected layout remains active for this session if storage is unavailable.
+    }
+  }, [layoutMode])
 
   useEffect(() => {
     if (!store?.id) return
@@ -348,12 +382,17 @@ export default function ShopWorkspace() {
   }
 
   return (
+<<<<<<< HEAD
     <div dir="rtl" className="workspace-shell min-h-screen bg-[#f3f6f9] text-[#0f2238] dark:bg-[#081a2b] dark:text-slate-100">
       <DatabaseLifecycleNoticeBanner />
       <header className="workspace-header sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur dark:border-slate-700 dark:bg-[#0b2034]/95">
+=======
+    <div dir="rtl" data-layout-mode={layoutMode} className="workspace-shell min-h-screen bg-[#f3f6f9] text-[#0f2238]">
+      <header className="workspace-header sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur">
+>>>>>>> origin/feature/phase-7-restaurant-orders-2026-12-09
         <div className="mx-auto flex min-h-[68px] max-w-[1600px] items-center justify-between gap-3 px-3 sm:px-5 lg:px-7">
           <div className="flex min-w-0 items-center gap-3">
-            <NavLink to="/" aria-label="العودة إلى الرئيسية" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-[#214668] to-[#0B6B65] text-white shadow-[0_7px_18px_rgba(11,107,101,.2)] ring-1 ring-white/20">
+            <NavLink to="/" aria-label="العودة إلى الرئيسية" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-[#214668] to-[#0F2A47] text-white shadow-[0_7px_18px_rgba(15,42,71,.2)] ring-1 ring-white/20">
               <Store size={21} />
             </NavLink>
             <div className="min-w-0">
@@ -365,6 +404,7 @@ export default function ShopWorkspace() {
             <span className="h-2 w-2 rounded-full bg-slate-400" />
             {store.syncStatus === 'pending_link' ? 'محفوظ على هذا الجهاز · بانتظار الربط السحابي' : 'إدارة المحل'}
           </div>
+<<<<<<< HEAD
           <div className="flex shrink-0 items-center gap-2">
             {availableStores.length > 1 && (
               <select aria-label="تبديل المحل" value={store.id} onChange={(event) => {
@@ -383,8 +423,38 @@ export default function ShopWorkspace() {
               <Settings size={16} /><span className="hidden sm:inline">الإعدادات</span>
             </NavLink>
             <button type="button" onClick={() => void handleSignOut()} aria-label="تسجيل الخروج" className="flex min-h-10 items-center gap-2 rounded-xl border border-slate-200 px-3 text-xs font-bold text-slate-700 transition hover:bg-slate-50">
+=======
+          <div className="flex shrink-0 items-center gap-1 sm:gap-2">
+            <button
+              type="button"
+              onClick={toggleDark}
+              aria-label={dark ? 'تفعيل الوضع النهاري' : 'تفعيل الوضع الليلي'}
+              aria-pressed={dark}
+              title={dark ? 'الوضع النهاري' : 'الوضع الليلي'}
+              className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-[#0f2a47] transition hover:bg-slate-50 dark:border-slate-600 dark:bg-slate-800 dark:text-orange-200 dark:hover:bg-slate-700"
+            >
+              {dark ? <Sun size={18} /> : <Moon size={18} />}
+            </button>
+            <button
+              type="button"
+              onClick={() => setLayoutMode((current) => current === 'phone' ? 'desktop' : 'phone')}
+              aria-label={layoutMode === 'phone' ? 'التبديل إلى وضع الكمبيوتر' : 'العودة إلى وضع الهاتف'}
+              aria-pressed={layoutMode === 'desktop'}
+              title={layoutMode === 'phone' ? 'وضع الكمبيوتر' : 'وضع الهاتف'}
+              className="flex h-12 w-12 shrink-0 items-center justify-center gap-2 rounded-xl border border-[#C94D0B]/25 bg-[#FFF1E8] px-0 text-xs font-extrabold text-[#A33E08] transition hover:bg-[#FCE4D5] dark:border-orange-300/20 dark:bg-orange-300/10 dark:text-orange-200 sm:w-auto sm:px-3"
+            >
+              {layoutMode === 'phone' ? <Monitor size={18} /> : <Smartphone size={18} />}
+              <span className="hidden sm:inline">{layoutMode === 'phone' ? 'وضع الكمبيوتر' : 'وضع الهاتف'}</span>
+            </button>
+            <button type="button" onClick={() => void handleSignOut()} aria-label="تسجيل الخروج" className="flex h-12 w-12 shrink-0 items-center justify-center gap-2 rounded-xl border border-slate-200 px-0 text-xs font-bold text-slate-700 transition hover:bg-slate-50 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-800 sm:w-auto sm:px-3">
+>>>>>>> origin/feature/phase-7-restaurant-orders-2026-12-09
               <LogOut size={16} /><span className="hidden sm:inline">خروج</span>
             </button>
+            {layoutMode === 'desktop' && (
+              <button type="button" onClick={() => setLayoutMode('phone')} aria-label="العودة السريعة إلى وضع الهاتف" className="workspace-mode-return fixed bottom-[max(1rem,env(safe-area-inset-bottom))] left-3 z-[60] hidden min-h-12 items-center gap-2 rounded-full border border-[#C94D0B]/20 bg-white px-4 text-sm font-extrabold text-[#A33E08] shadow-[0_8px_24px_rgba(16,36,58,.18)]">
+                <Smartphone size={18} /> وضع الهاتف
+              </button>
+            )}
           </div>
         </div>
       </header>
@@ -455,6 +525,7 @@ export default function ShopWorkspace() {
             <Routes>
               <Route path="/" element={<HomeDashboard store={store} />} />
               <Route path="/pos" element={<QuickSaleScreen store={store} />} />
+              <Route path="/restaurant" element={<RestaurantScreen key={store.id} store={store} />} />
               <Route path="/products" element={<ProductsScreen store={store} />} />
               <Route path="/purchases" element={<PurchasesScreen store={store} />} />
               <Route path="/inventory" element={<InventoryScreen store={store} />} />
@@ -462,6 +533,7 @@ export default function ShopWorkspace() {
               <Route path="/cash" element={<CashScreen store={store} />} />
               <Route path="/returns" element={<ReturnsScreen store={store} />} />
               <Route path="/reports" element={<ReportsScreen store={store} />} />
+              <Route path="/employees" element={<EmployeesScreen store={store} />} />
               <Route path="/admin" element={isAdmin ? <AdminScreen /> : <Navigate to="/" replace />} />
               <Route path="/settings" element={<SettingsScreen store={store} onStoreChange={(next) => {
                 setStore(next)
@@ -474,7 +546,7 @@ export default function ShopWorkspace() {
       </div>
 
       <nav aria-label="التنقل السريع" className="mobile-bottom-nav fixed inset-x-0 bottom-0 z-40 border-t border-slate-200/90 bg-white/95 px-2 pb-[max(env(safe-area-inset-bottom),8px)] pt-2 backdrop-blur lg:hidden">
-        <div className="mx-auto grid max-w-xl grid-cols-4 gap-1">
+        <div className="mx-auto grid max-w-xl grid-cols-5 gap-1">
           {visibleNavigation.filter((item) => mobilePrimary.includes(item.to)).map((item) => {
             const Icon = item.icon
             return (

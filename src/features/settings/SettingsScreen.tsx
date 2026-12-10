@@ -25,12 +25,17 @@ export function SettingsScreen({ store, onStoreChange }: Props) {
   const [role, setRole] = useState<Role>(store.role)
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
+<<<<<<< HEAD
   const [preview, setPreview] = useState<SameDeviceRecoveryBackup | null>(null)
   const [restoreConfirmed, setRestoreConfirmed] = useState(false)
   const [restoring, setRestoring] = useState(false)
   const [portablePreview, setPortablePreview] = useState<PortableOfflineBackup | null>(null)
   const [portableConfirmed, setPortableConfirmed] = useState(false)
   const [portableRestoring, setPortableRestoring] = useState(false)
+=======
+  const [preview, setPreview] = useState<BackupPayload | null>(null)
+  const [importAcknowledged, setImportAcknowledged] = useState(false)
+>>>>>>> origin/feature/phase-7-restaurant-orders-2026-12-09
   const [newStoreName, setNewStoreName] = useState('')
   const [persistentStorage, setPersistentStorage] = useState(false)
   const [backupReminder, setBackupReminder] = useState(false)
@@ -156,7 +161,12 @@ export function SettingsScreen({ store, onStoreChange }: Props) {
     setError('')
     setSuccess('')
     setPreview(null)
+<<<<<<< HEAD
     setRestoreConfirmed(false)
+=======
+    setImportAcknowledged(false)
+    if (fileRef.current) fileRef.current.value = ''
+>>>>>>> origin/feature/phase-7-restaurant-orders-2026-12-09
     if (file.size === 0) {
       setError('ملف النسخة فارغ.')
       return
@@ -177,14 +187,24 @@ export function SettingsScreen({ store, onStoreChange }: Props) {
         setError(result.message)
         return
       }
+<<<<<<< HEAD
       setPreview(result.backup ?? null)
       setRestoreConfirmed(false)
+=======
+      setPreview(result.payload ?? null)
+      setImportAcknowledged(false)
+>>>>>>> origin/feature/phase-7-restaurant-orders-2026-12-09
     } catch {
       setError('الملف غير صالح؛ يجب أن يكون JSON صحيحاً')
     }
   }
 
+<<<<<<< HEAD
   async function exportPortableBackup() {
+=======
+  async function confirmImport() {
+    if (!preview || !importAcknowledged) return
+>>>>>>> origin/feature/phase-7-restaurant-orders-2026-12-09
     setError('')
     setSuccess('')
     try {
@@ -259,7 +279,11 @@ export function SettingsScreen({ store, onStoreChange }: Props) {
     try {
       const count = await restoreCurrentDeviceRecoveryBackup(preview)
       setPreview(null)
+<<<<<<< HEAD
       setRestoreConfirmed(false)
+=======
+      setImportAcknowledged(false)
+>>>>>>> origin/feature/phase-7-restaurant-orders-2026-12-09
       if (fileRef.current) fileRef.current.value = ''
       setSuccess(`اكتملت استعادة الجهاز نفسه بنجاح. عدد السجلات المستعادة: ${count}. أعد تحميل التطبيق إذا لم تتحدث بعض الشاشات.`)
       const restoredStores = (await db.stores.toArray()).filter((item) => item.onboardingCompleted === true)
@@ -276,33 +300,50 @@ export function SettingsScreen({ store, onStoreChange }: Props) {
 
   return (
     <main className="page-settings mx-auto w-full max-w-6xl px-3 py-5 sm:px-5 md:px-8">
-      <header className="rounded-[1.6rem] border border-slate-200/80 bg-white p-5 shadow-[0_12px_32px_rgba(16,36,58,0.045)] sm:p-6 dark:border-slate-700 dark:bg-[#0b2035]"><p className="text-xs font-extrabold tracking-wide text-[#0B6B65] dark:text-teal-300">التحكم في المحل</p><h1 className="mt-1 text-2xl font-black tracking-tight text-[#16324F] dark:text-slate-100 sm:text-[1.75rem]">الإعدادات</h1><p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500 dark:text-slate-400">إدارة المحلات ورسائل التذكير والنسخ الاحتياطي وحماية البيانات.</p></header>
+      <header className="rounded-[1.6rem] border border-slate-200/80 bg-white p-5 shadow-[0_12px_32px_rgba(16,36,58,0.045)] sm:p-6 dark:border-slate-700 dark:bg-[#0b2035]"><p className="text-xs font-extrabold tracking-wide text-[#C94D0B]">مركز التحكم</p><h1 className="mt-1 text-2xl font-black tracking-tight text-[#0F2A47] dark:text-slate-100 sm:text-[1.75rem]">الإعدادات</h1><p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500 dark:text-slate-400">إعدادات المحل اليومية منفصلة عن حسابات الموظفين وإجراءات حماية البيانات الحساسة.</p></header>
+      <nav aria-label="أقسام الإعدادات" className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
+        {[
+          ['#shop-settings', 'المحل'],
+          ['#staff-access', 'الموظفون والصلاحيات'],
+          ['#daily-reminders', 'التذكيرات'],
+          ['#backup-center', 'النسخ والاستيراد'],
+          ['#data-protection', 'حماية البيانات'],
+        ].map(([href, label]) => <a key={href} href={href} className="flex min-h-12 items-center justify-center rounded-xl border border-slate-200 bg-white px-3 text-center text-xs font-bold text-[#0F2A47] transition hover:border-[#C94D0B] hover:bg-orange-50 sm:text-sm">{label}</a>)}
+      </nav>
 
+<<<<<<< HEAD
       <section className="mt-5 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_10px_28px_rgba(16,36,58,0.04)] sm:p-6 dark:border-slate-700 dark:bg-[#0b2035]">
         <div className="settings-section-heading"><h2 className="font-bold">المحل الحالي</h2><p>راجع المحل المحدد وإعدادات المعاينة المحلية.</p></div>
         <p className="mt-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm leading-6 text-amber-900">تنبيه: تبديل الدور وإنشاء محل من هذه الشاشة يُحفظان محلياً على هذا الجهاز فقط حالياً. لا يمثل ذلك صلاحيات حساب آمنة أو إنشاء محل سحابي.</p>
+=======
+      <section id="shop-settings" className="mt-5 scroll-mt-24 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_10px_28px_rgba(16,36,58,0.04)] sm:p-6 dark:border-slate-700 dark:bg-[#0b2035]">
+        <div><p className="text-xs font-bold text-[#C94D0B]">إعدادات المحل</p><h2 className="mt-1 text-lg font-black text-[#0F2A47]">المحل الحالي والمحلات على هذا الجهاز</h2></div>
+        <p className="mt-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm leading-6 text-amber-900">تنبيه: اختيار المحل وإنشاء محل من هذه الشاشة عمليات محلية على هذا الجهاز. لا تنشئ حساباً سحابياً ولا تمنح عضوية لمستخدم آخر.</p>
+>>>>>>> origin/feature/phase-7-restaurant-orders-2026-12-09
         <p className="mt-2 text-lg">{store.name}</p>
         <div className="mt-4 grid gap-3 sm:grid-cols-2">
-          <select className="min-h-12 rounded-xl border border-slate-300 bg-white px-3 transition focus:border-teal-600 focus:ring-4 focus:ring-teal-500/10 dark:border-slate-700 dark:bg-[#102b45]" value={store.id} onChange={(event) => {
+          <select className="min-h-12 rounded-xl border border-slate-300 bg-white px-3 transition focus:border-[#C94D0B] focus:ring-4 focus:ring-orange-500/10 dark:border-slate-700 dark:bg-[#102b45]" value={store.id} onChange={(event) => {
             const next = stores.find((item) => item.id === event.target.value)
             if (next) void switchStore(next)
           }}>
             {stores.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
           </select>
-          <label className="block text-sm font-semibold text-slate-700">الدور المحلي الحالي (للمعاينة فقط)
+          <label className="block text-sm font-semibold text-slate-700">الدور المحلي لهذا المحل (يؤثر في عرض الواجهة فقط؛ ليس حساب موظف أو صلاحية خادمية)
           <select className="mt-1 min-h-12 w-full rounded-xl border px-3" value={role} onChange={(event) => void setRoleForStore(event.target.value as Role)}>
             <option value="owner">مالك</option>
             <option value="manager">مدير</option>
             <option value="cashier">كاشير</option>
           </select>
+          <span className="mt-1 block text-xs leading-5 text-slate-500">يُحفظ هذا الدور في سجل المحل المحلي وقد يغيّر الشاشات الظاهرة. لا ينشئ مستخدماً ولا يمنح حماية فعلية لبيانات المتجر.</span>
           </label>
         </div>
         <div className="mt-4 flex gap-2">
           <input className="min-h-12 flex-1 rounded-xl border px-3" placeholder="اسم محل محلي جديد" value={newStoreName} onChange={(event) => setNewStoreName(event.target.value)} />
-          <button type="button" className="min-h-12 rounded-xl border border-teal-200 bg-white px-4 font-bold text-[#0B6B65] shadow-sm transition hover:bg-teal-50 dark:border-teal-300/20 dark:bg-[#102a40] dark:text-teal-200" onClick={addStore}>إنشاء محل محلي</button>
+          <button type="button" className="min-h-12 rounded-xl border border-orange-200 bg-white px-4 font-bold text-[#A33E08] shadow-sm transition hover:bg-orange-50 dark:border-orange-300/20 dark:bg-[#102a40] dark:text-orange-200" onClick={addStore}>إنشاء محل محلي</button>
         </div>
       </section>
 
+<<<<<<< HEAD
       <section className="mt-5 rounded-2xl border border-sky-200 bg-white p-5 shadow-[0_10px_28px_rgba(16,36,58,0.04)] sm:p-6 dark:border-sky-900 dark:bg-[#0b2035]">
         <h2 className="font-bold">نقل البيانات إلى جهاز آخر</h2>
         <p className="mt-2 text-sm leading-7 text-slate-600 dark:text-slate-300">هذا مسار مختلف عن استعادة الجهاز نفسه. يصدر الجداول التجارية الـ26 فقط، ولا ينقل هوية الجهاز أو أحداث Outbox أو خرائط المعرّفات أو مؤشرات المزامنة أو نوايا العمليات. قبل التصدير، حدّث الجهاز المصدر واتركه يكمل المزامنة والسحب. يفحص التطبيق خلو قائمة الإرسال والعمليات المعلقة محلياً، لكنه لا يستعلم من الخادم عن تغييرات لم تُسحب بعد.</p>
@@ -328,6 +369,31 @@ export function SettingsScreen({ store, onStoreChange }: Props) {
       </section>
       <section className="mt-5 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_10px_28px_rgba(16,36,58,0.04)] sm:p-6 dark:border-slate-700 dark:bg-[#0b2035]">
         <div className="settings-section-heading"><h2 className="font-bold">رسائل تذكير الديون</h2><p>خصص صياغة التذكير وراجع معاينته قبل الحفظ.</p></div>
+=======
+      <section id="staff-access" className="mt-5 scroll-mt-24 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_10px_28px_rgba(16,36,58,0.04)] sm:p-6 dark:border-slate-700 dark:bg-[#0b2035]">
+        <p className="text-xs font-bold text-[#C94D0B]">حسابات المستخدمين — مستقلة عن حسابات الديون</p>
+        <h2 className="mt-1 text-lg font-black text-[#0F2A47]">إدارة حسابات الموظفين وصلاحياتهم</h2>
+        <div className="mt-3 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm leading-7 text-amber-950">
+          <p className="font-extrabold">إدارة الحسابات الفعلية غير مفعّلة من هذه الشاشة حالياً.</p>
+          <p className="mt-1">تسجيل الدخول الحالي يعتمد حساب التطبيق، ولا توفر الواجهة بعد إنشاء حساب موظف باسم مستخدم وكلمة مرور، أو دعوته إلى متجر، أو إيقافه، أو ضبط صلاحياته الفعلية.</p>
+          <p className="mt-1">قائمة «مالك / مدير / كاشير» أعلاه مجرد قيمة محلية لمعاينة سلوك الواجهة؛ لا تعتبر إثبات هوية ولا حماية بيانات ولا تمنح صلاحية آمنة على الخادم.</p>
+          <p className="mt-1">ديون العملاء والموردين أرصدة تجارية مستقلة تماماً، وليست حسابات دخول أو موظفين.</p>
+        </div>
+        <div className="mt-3 rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm leading-7 text-slate-700">
+          <p className="font-bold">متطلبات الإدارة الفعلية عند تصميمها لاحقاً:</p>
+          <ul className="mt-1 list-inside list-disc">
+            <li>ربط كل موظف بعضوية صريحة في متجر محدد، وعدم منحه وصولاً تلقائياً إلى بقية محلات المالك.</li>
+            <li>إنشاء الحساب أو دعوته وتغيير حالته وإعادة تعيين بيانات دخوله عبر مصادقة آمنة، دون تخزين كلمات المرور كنص صريح.</li>
+            <li>صلاحيات خادمية لكل دور ولكل متجر، لا مجرد إخفاء أزرار في الواجهة.</li>
+            <li>اختبار منع الوصول المتبادل بين المتاجر قبل تفعيل الإدارة.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section id="daily-reminders" className="mt-5 scroll-mt-24 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_10px_28px_rgba(16,36,58,0.04)] sm:p-6 dark:border-slate-700 dark:bg-[#0b2035]">
+        <p className="text-xs font-bold text-[#C94D0B]">إعداد يومي</p>
+        <h2 className="mt-1 text-lg font-black text-[#0F2A47]">رسائل تذكير الديون</h2>
+>>>>>>> origin/feature/phase-7-restaurant-orders-2026-12-09
         <p className="mt-2 text-sm leading-6 text-slate-500">اكتب أسلوب الرسالة الذي يناسبك. سيستخدم النص نفسه عند تجهيز تذكير واتساب أو SMS، مع إدراج بيانات العميل والمحل والمبلغ تلقائياً.</p>
         <div className="mt-3 rounded-xl border border-slate-200/80 bg-slate-50/80 p-3 text-sm leading-7 text-slate-700">
           <p className="font-bold">قواعد ثابتة لا تحذفها من النص:</p>
@@ -352,7 +418,7 @@ export function SettingsScreen({ store, onStoreChange }: Props) {
         </div>
 
         <div className="mt-3 flex flex-wrap gap-2">
-          <button type="button" className="min-h-11 rounded-xl bg-[#0B6B65] px-5 font-bold text-white shadow-sm transition hover:bg-[#095a55]" onClick={saveReminderTemplate}>حفظ نص التذكير</button>
+          <button type="button" className="min-h-11 rounded-xl bg-[#C94D0B] px-5 font-bold text-white shadow-sm transition hover:bg-[#A33E08]" onClick={saveReminderTemplate}>حفظ نص التذكير</button>
           <button type="button" className="min-h-11 rounded-xl border border-slate-300 px-4 font-bold text-[#0f2a47] transition hover:border-[#e8590c] hover:bg-orange-50" onClick={() => {
             setDebtReminderTemplate(DEBT_REMINDER_DEFAULT_TEMPLATE)
             saveDebtReminderTemplate(store.id, DEBT_REMINDER_DEFAULT_TEMPLATE)
@@ -363,17 +429,32 @@ export function SettingsScreen({ store, onStoreChange }: Props) {
         </div>
       </section>
 
+<<<<<<< HEAD
       <section className="mt-5 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_10px_28px_rgba(16,36,58,0.04)] sm:p-6 dark:border-slate-700 dark:bg-[#0b2035]">
         <div className="settings-section-heading"><h2 className="font-bold">النسخ الاحتياطي</h2><p>صدّر نسخة آمنة أو افحص ملفاً قبل استيراده.</p></div>
+=======
+      <section id="backup-center" className="mt-5 scroll-mt-24 rounded-2xl border border-red-200 bg-white p-5 shadow-[0_10px_28px_rgba(16,36,58,0.04)] sm:p-6 dark:border-red-900/50 dark:bg-[#0b2035]">
+        <p className="text-xs font-bold text-red-700">إجراء حساس — يؤثر في جميع المحلات على هذا الجهاز</p>
+        <h2 className="mt-1 text-lg font-black text-[#0F2A47]">النسخ الاحتياطي والاستيراد</h2>
+>>>>>>> origin/feature/phase-7-restaurant-orders-2026-12-09
         {backupReminder && (
           <p className="mt-3 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">
             تذكير: يُفضل عمل نسخة احتياطية الآن وحفظها خارج المتصفح.
           </p>
         )}
+<<<<<<< HEAD
         <p className="mt-2 text-sm text-slate-500">أنشئ نسخة استعادة كاملة مرتبطة بهوية هذا المتصفح. الاستعادة تستبدل جميع بيانات قاعدة هذا الجهاز دفعة واحدة، ولا تصلح للنقل إلى متصفح أو جهاز آخر. مسح بيانات الموقع أو تغيير ملف المتصفح يغيّر الهوية ويمنع الاستعادة.</p>
+=======
+        <p className="mt-2 rounded-xl border border-red-200 bg-red-50 px-3 py-3 text-sm font-semibold leading-7 text-red-900">الاستيراد ليس مزامنة ولا يضيف بيانات فوق الموجودة: إنه يمسح بيانات جميع المحلات المحلية الحالية ثم يضع بيانات النسخة المختارة بدلاً منها. لا يقتصر أثره على المحل المفتوح.</p>
+        <p className="mt-2 text-sm leading-7 text-slate-600">صدّر نسخة JSON واحفظها خارج الجهاز قبل أي استيراد. افحص تاريخ النسخة وأسماء المحلات وعدد السجلات قبل التأكيد. تصدير النسخة لا يستبدل بياناتك.</p>
+>>>>>>> origin/feature/phase-7-restaurant-orders-2026-12-09
         <div className="mt-4 flex flex-wrap gap-2">
-          <button type="button" className="min-h-12 rounded-xl bg-[#0B6B65] px-5 font-bold text-white shadow-sm transition hover:bg-[#095a55]" onClick={exportBackup}>تصدير النسخة الاحتياطية</button>
-          <input ref={fileRef} type="file" accept=".json,application/json" onChange={(event) => {
+          <button type="button" className="min-h-12 rounded-xl bg-[#C94D0B] px-5 font-bold text-white shadow-sm transition hover:bg-[#A33E08]" onClick={exportBackup}>تصدير النسخة الاحتياطية</button>
+          <input ref={fileRef} type="file" accept=".json,application/json" onClick={() => {
+            setPreview(null)
+            setImportAcknowledged(false)
+            setError('')
+          }} onChange={(event) => {
             const file = event.target.files?.[0]
             if (file) void readBackup(file)
           }} />
@@ -384,16 +465,32 @@ export function SettingsScreen({ store, onStoreChange }: Props) {
             <p className="font-bold">معاينة النسخة</p>
             <p className="mt-1 text-sm">إصدار الاستعادة: {preview.formatVersion} · تاريخ التصدير: {preview.exportedAt}</p>
             <p className="mt-1 text-sm">المحلات داخل النسخة: {preview.tables.stores.map((item) => String((item as { name?: unknown }).name ?? 'محل دون اسم')).join('، ') || 'لا توجد محلات'}</p>
+<<<<<<< HEAD
             <p className="mt-1 text-sm">عدد السجلات: {Object.values(preview.tables).reduce((total, rows) => total + rows.length, 0)} · عدد الجداول: {Object.keys(preview.tables).length} · هوية الجهاز مطابقة</p>
             <p className="mt-2 text-sm font-semibold text-red-800">تحذير: هذه عملية استبدال كاملة وغير قابلة للتراجع من داخل التطبيق. تأكد أنك حفظت نسخة حديثة من بياناتك الحالية، وأغلق التطبيق في التبويبات الأخرى قبل المتابعة.</p>
             <label className="mt-3 flex items-start gap-2 text-sm font-bold text-red-900"><input type="checkbox" checked={restoreConfirmed} onChange={(event) => setRestoreConfirmed(event.target.checked)} className="mt-1 h-4 w-4" />أفهم أن الاستعادة ستمسح بيانات قاعدة هذا المتصفح وتستبدلها بالكامل بالنسخة المحددة.</label>
             <button type="button" disabled={!restoreConfirmed || restoring} className="mt-3 min-h-11 rounded-xl border border-red-300 bg-red-700 px-4 font-bold text-white disabled:cursor-not-allowed disabled:opacity-40" onClick={() => void confirmImport()}>{restoring ? 'جارٍ استعادة البيانات...' : 'تأكيد الاستبدال الكامل واستعادة النسخة'}</button>
+=======
+            <p className="mt-1 text-sm">عدد السجلات: {Object.values(preview.tables).reduce((total, rows) => total + rows.length, 0)} · عدد الجداول: {Object.keys(preview.tables).length}</p>
+            <p className="mt-2 text-sm font-extrabold leading-7 text-red-900">الأثر النهائي: سيُستبدل محتوى كل المحلات والسجلات المحلية الحالية بالنسخة المختارة. لا يمكن التراجع عن ذلك من داخل التطبيق بعد التنفيذ.</p>
+            <label className="mt-3 flex cursor-pointer items-start gap-3 rounded-xl border border-red-200 bg-white p-3 text-sm font-bold leading-6 text-red-900">
+              <input type="checkbox" className="mt-1 h-5 w-5 shrink-0 accent-red-700" checked={importAcknowledged} onChange={(event) => setImportAcknowledged(event.target.checked)} />
+              <span>أفهم أن الاستيراد سيستبدل بيانات جميع المحلات على هذا الجهاز، وليس المحل الحالي فقط، وقد أفقد البيانات الحالية غير الموجودة في النسخة.</span>
+            </label>
+            <button type="button" disabled={!importAcknowledged} className="mt-3 min-h-12 rounded-xl border border-red-300 bg-red-700 px-4 font-bold text-white disabled:cursor-not-allowed disabled:opacity-40" onClick={() => void confirmImport()}>تأكيد استبدال جميع بيانات الجهاز</button>
+>>>>>>> origin/feature/phase-7-restaurant-orders-2026-12-09
           </div>
         )}
       </section>
 
+<<<<<<< HEAD
       <section className="mt-5 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_10px_28px_rgba(16,36,58,0.04)] sm:p-6 dark:border-slate-700 dark:bg-[#0b2035]">
         <div className="settings-section-heading"><h2 className="font-bold">حماية تخزين البيانات</h2><p>تحقق من دعم المتصفح للتخزين الدائم على هذا الجهاز.</p></div>
+=======
+      <section id="data-protection" className="mt-5 scroll-mt-24 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_10px_28px_rgba(16,36,58,0.04)] sm:p-6 dark:border-slate-700 dark:bg-[#0b2035]">
+        <p className="text-xs font-bold text-[#C94D0B]">حماية البيانات</p>
+        <h2 className="mt-1 text-lg font-black text-[#0F2A47]">حماية تخزين البيانات</h2>
+>>>>>>> origin/feature/phase-7-restaurant-orders-2026-12-09
         <p className="mt-2 text-sm text-slate-500">
           الحالة: {persistentStorage ? 'التخزين الدائم مفعل' : 'التخزين غير مؤكد كدائم'}
         </p>

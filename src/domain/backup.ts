@@ -37,6 +37,11 @@ const tableNames = [
   'employeeLedgerEntries',
 ] as const
 
+const isValidDate = (value: unknown): value is string =>
+  typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) &&
+  Number.isFinite(Date.parse(value + 'T00:00:00Z')) &&
+  new Date(value + 'T00:00:00Z').toISOString().slice(0, 10) === value
+
 export async function createBackup(): Promise<BackupPayload> {
   const tables: Record<string, unknown[]> = {}
   const databaseTables = tableNames.map((name) =>
@@ -60,6 +65,7 @@ export function validateBackup(value: unknown): { valid: boolean; message: strin
   let record = value as Partial<BackupPayload>
   if (record.app !== 'daftar-al-mahall') return { valid: false, message: 'الملف ليس نسخة من دفتر المحل الذكي' }
   if (record.schemaVersion !== 2 && record.schemaVersion !== SCHEMA_VERSION) return { valid: false, message: 'إصدار بنية النسخة غير مدعوم' }
+<<<<<<< HEAD
   // Version 2 backups predate employee tables. Preserve compatibility by treating
   // their missing employee collections as empty rather than dropping current local data silently.
   record = {
@@ -73,11 +79,18 @@ export function validateBackup(value: unknown): { valid: boolean; message: strin
       employeeLedgerEntries: record.tables?.employeeLedgerEntries ?? [],
     },
   }
+=======
+>>>>>>> origin/feature/phase-7-restaurant-orders-2026-12-09
   if (typeof record.exportedAt !== 'string' || !Number.isFinite(Date.parse(record.exportedAt))) {
     return { valid: false, message: 'تاريخ إنشاء النسخة غير صالح' }
   }
   if (!record.tables || typeof record.tables !== 'object' || Array.isArray(record.tables)) {
     return { valid: false, message: 'لا يحتوي الملف على بيانات الجداول' }
+  }
+  if (record.schemaVersion === 2) {
+    for (const name of ['employees','employeePayTerms','employeeWorkEntries','employeeLedgerEntries']) {
+      if (record.tables[name] === undefined) record.tables[name] = []
+    }
   }
   for (const name of tableNames) {
     const rows = record.tables[name]
@@ -365,6 +378,83 @@ export function validateBackup(value: unknown): { valid: boolean; message: strin
     const target = auditTargets[String(audit.action)]
     if (!target || !sameStoreReference(target, audit.referenceId, audit.storeId)) {
       return invalidReference('يحتوي سجل التدقيق على مرجع غير موجود أو تابع لمحل آخر')
+    }
+  }
+
+
+  const workEntryIds = new Set(rows.employeeWorkEntries.map(item => item.id))
+  const ledgerIds = new Set(rows.employeeLedgerEntries.map(item => item.id))
+  const employeeById = new Map(rows.employees.map(item => [String(item.id), item]))
+  for (const employee of rows.employees) {
+    if (typeof employee.fullName !== 'string' || !employee.fullName.trim() ||
+        !['active','inactive'].includes(String(employee.status))) {
+      return invalidReference('تحتوي النسخة على ملف موظف غير صالح')
+    }
+  }
+  for (const term of rows.employeePayTerms) {
+    const employee = employeeById.get(String(term.employeeId))
+    if (!employee || employee.storeId !== term.storeId ||
+        !['daily','weekly','monthly'].includes(String(term.frequency)) ||
+        !['day','shift','hour'].includes(String(term.workUnit)) ||
+        !Number.isSafeInteger(term.amountYer) || (term.amountYer as number) <= 0 ||
+        !Number.isSafeInteger(term.standardUnitsPerPeriod) || (term.standardUnitsPerPeriod as number) <= 0 ||
+        (term.frequency === 'daily' && term.standardUnitsPerPeriod !== 1) ||
+         !isValidDate(term.effectiveFrom) ||
+        (term.effectiveTo !== undefined && (!isValidDate(term.effectiveTo) || term.effectiveTo < term.effectiveFrom))) {
+      return invalidReference('اتفاق أجر غير صالح أو مرتبط بموظف من محل آخر')
+    }
+  }
+  for (const entry of rows.employeeWorkEntries) {
+    const employee = employeeById.get(String(entry.employeeId))
+    const term = rows.employeePayTerms.find(item => item.id === entry.payTermId)
+    if (!employee || employee.storeId !== entry.storeId || !term ||
+        term.storeId !== entry.storeId || term.employeeId !== entry.employeeId ||
+        term.workUnit !== entry.workUnit || !isValidDate(entry.workDate) || entry.workDate < String(term.effectiveFrom) || (term.effectiveTo !== undefined && entry.workDate > String(term.effectiveTo)) ||
+        !Number.isSafeInteger(entry.quantity) || (entry.quantity as number) <= 0 ||
+        !['draft','approved','reversed'].includes(String(entry.status))) {
+      return invalidReference('سجل عمل غير صالح أو مرتبط باتفاق/موظف من محل آخر')
+    }
+  }
+  const reversedEntryIds = new Set<string>()
+  for (const entry of rows.employeeLedgerEntries) {
+    const employee = employeeById.get(String(entry.employeeId))
+    const original = entry.reversalOfId ? rows.employeeLedgerEntries.find(item => item.id === entry.reversalOfId) : undefined
+    const related = entry.relatedEntryId ? rows.employeeLedgerEntries.find(item => item.id === entry.relatedEntryId) : undefined
+    if (!employee || employee.storeId !== entry.storeId ||
+        !Number.isSafeInteger(entry.amountYer) || (entry.amountYer as number) <= 0 ||
+        !Number.isSafeInteger(entry.payableDelta) || !Number.isSafeInteger(entry.advanceBalanceDelta) || !isValidDate(entry.dateKey) ||
+        !['wage_accrual','bonus_accrual','advance_issued','payment','deduction','advance_recovery','advance_repayment','reversal'].includes(String(entry.movementType)) ||
+        (entry.workEntryId && !workEntryIds.has(String(entry.workEntryId))) ||
+        (entry.reversalOfId && (!original || original.storeId !== entry.storeId || original.employeeId !== entry.employeeId)) ||
+        (entry.relatedEntryId && (!related || related.storeId !== entry.storeId || related.employeeId !== entry.employeeId)) ||
+        (entry.movementType === 'reversal' && (!original || original.movementType === 'reversal' || typeof entry.reason !== 'string' || !entry.reason.trim() ||
+          entry.amountYer !== original.amountYer || entry.payableDelta !== -original.payableDelta ||
+          entry.advanceBalanceDelta !== -original.advanceBalanceDelta || reversedEntryIds.has(String(original.id)))) ||
+        (entry.movementType !== 'reversal' && entry.reversalOfId !== undefined)) {
+      return invalidReference('حركة موظف غير صالحة أو عكس غير مطابق للأصل أو مرتبط بسجل من محل آخر')
+    }
+    if (entry.reversalOfId) reversedEntryIds.add(String(entry.reversalOfId))
+    if (entry.workEntryId) {
+      const workEntry = rows.employeeWorkEntries.find(item => item.id === entry.workEntryId)
+      if (!workEntry || workEntry.storeId !== entry.storeId || workEntry.employeeId !== entry.employeeId ||
+          entry.movementType !== 'wage_accrual') {
+        return invalidReference('استحقاق الأجر مرتبط بسجل عمل لموظف آخر أو بنوع حركة غير صالح')
+      }
+    }
+    const expected = entry.movementType === 'wage_accrual' || entry.movementType === 'bonus_accrual'
+      ? [entry.amountYer, 0]
+      : entry.movementType === 'advance_issued' ? [0, entry.amountYer]
+      : entry.movementType === 'payment' || entry.movementType === 'deduction' ? [-entry.amountYer, 0]
+      : entry.movementType === 'advance_repayment' ? [0, -entry.amountYer]
+      : entry.movementType === 'advance_recovery' ? [-entry.amountYer, -entry.amountYer]
+      : null
+    if (expected && (entry.payableDelta !== expected[0] || entry.advanceBalanceDelta !== expected[1])) {
+      return invalidReference('أثر حركة الموظف لا يطابق نوعها ومبلغها')
+    }
+  }
+  for (const work of rows.employeeWorkEntries) {
+    if (work.status === 'approved' && !rows.employeeLedgerEntries.some(item => item.workEntryId === work.id && item.movementType === 'wage_accrual')) {
+      return invalidReference('سجل عمل معتمد دون حركة استحقاق مرتبطة به')
     }
   }
 
