@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { db } from '../../data/db'
+import { executeWithOperationIntent } from '../../data/operationIntents'
 import { formatMoney, parseIntegerAmount } from '../../domain/money'
 import {
   cancelPurchase,
@@ -49,13 +50,16 @@ export function ReturnsScreen({ store }: Props) {
     setSavingAction('sale-return')
     try {
       if (!saleId || saleProductId === '' || !selectedSaleLine) throw new Error('اختر فاتورة البيع وسطر الصنف المرتجع')
-      await createSaleReturn({
+      const command = {
         storeId: store.id,
         saleId,
         lines: [{ productId: selectedSaleLine.productId, saleLineId: selectedSaleLine.lineId, quantity: parseIntegerAmount(saleQuantity) }],
         refundMode,
-        idempotencyKey: crypto.randomUUID(),
-      })
+      }
+      await executeWithOperationIntent(
+        { storeId: store.id, operationType: 'sale-return', payload: command },
+        (idempotencyKey) => createSaleReturn({ ...command, idempotencyKey }),
+      )
       setSuccess('تم تنفيذ مرتجع البيع وإعادة المخزون')
       await reload()
     } catch (caught) {
@@ -72,12 +76,15 @@ export function ReturnsScreen({ store }: Props) {
     setSavingAction('purchase-return')
     try {
       if (!purchaseId || purchaseProductId === '' || !selectedPurchaseLine) throw new Error('اختر فاتورة الشراء وسطر الصنف المرتجع')
-      await createPurchaseReturn({
+      const command = {
         storeId: store.id,
         purchaseId,
         lines: [{ productId: selectedPurchaseLine.productId, purchaseLineId: selectedPurchaseLine.lineId, quantity: parseIntegerAmount(purchaseQuantity) }],
-        idempotencyKey: crypto.randomUUID(),
-      })
+      }
+      await executeWithOperationIntent(
+        { storeId: store.id, operationType: 'purchase-return', payload: command },
+        (idempotencyKey) => createPurchaseReturn({ ...command, idempotencyKey }),
+      )
       setSuccess('تم تنفيذ مرتجع الشراء')
       await reload()
     } catch (caught) {
@@ -96,7 +103,11 @@ export function ReturnsScreen({ store }: Props) {
     setSavingAction('sale-cancel')
     try {
       if (!saleId) throw new Error('اختر فاتورة البيع')
-      await cancelSale(store.id, saleId, crypto.randomUUID(), reason)
+      const command = { saleId, reason }
+      await executeWithOperationIntent(
+        { storeId: store.id, operationType: 'sale-cancel', payload: command },
+        (idempotencyKey) => cancelSale(store.id, saleId, idempotencyKey, reason),
+      )
       setSuccess('تم إلغاء فاتورة البيع بقيد عكسي')
       await reload()
     } catch (caught) {
@@ -115,7 +126,11 @@ export function ReturnsScreen({ store }: Props) {
     setSavingAction('purchase-cancel')
     try {
       if (!purchaseId) throw new Error('اختر فاتورة الشراء')
-      await cancelPurchase(store.id, purchaseId, crypto.randomUUID(), reason)
+      const command = { purchaseId, reason }
+      await executeWithOperationIntent(
+        { storeId: store.id, operationType: 'purchase-cancel', payload: command },
+        (idempotencyKey) => cancelPurchase(store.id, purchaseId, idempotencyKey, reason),
+      )
       setSuccess('تم إلغاء فاتورة الشراء بقيد عكسي')
       await reload()
     } catch (caught) {
