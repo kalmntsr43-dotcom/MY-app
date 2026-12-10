@@ -2,9 +2,6 @@ name: Phase 14-15 isolated database verification
 
 on:
   workflow_dispatch:
-  push:
-    branches:
-      - 'feature/phase-14-*'
   pull_request:
     branches:
       - master
@@ -36,6 +33,13 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install --yes postgresql-client jq curl
+
+      - name: Configure isolated Supabase ports
+        run: |
+          # Quality checks also start Supabase locally. Use a distinct API/DB
+          # port pair so concurrent workflow jobs cannot collide on the runner.
+          sed -i 's/^port = 54321$/port = 54331/' supabase/config.toml
+          sed -i 's/^port = 54322$/port = 54332/' supabase/config.toml
 
       - name: Start clean local Supabase stack
         run: supabase start -x studio,mailpit,vector,logflare,edge-runtime
