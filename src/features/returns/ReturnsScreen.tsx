@@ -56,6 +56,7 @@ export function ReturnsScreen({ store }: Props) {
       setPendingReturnAction(latest.operationType as 'sale-return' | 'purchase-return' | 'sale-cancel' | 'purchase-cancel')
       if (latest.operationType === 'sale-return') {
         const sale = await db.sales.get(String(command.saleId))
+        if (!sale || sale.storeId !== store.id) { setError('فاتورة البيع المرتبطة بالمسودة غير متاحة لهذا المحل.'); return }
         const line = (command.lines as Array<{ saleLineId: string; quantity: number }> | undefined)?.[0]
         setSaleId(String(command.saleId ?? ''))
         const lineIndex = sale?.lines.findIndex((item) => item.lineId === line?.saleLineId) ?? -1
@@ -65,6 +66,7 @@ export function ReturnsScreen({ store }: Props) {
         setRefundMode(command.refundMode === 'credit' ? 'credit' : 'cash')
       } else if (latest.operationType === 'purchase-return') {
         const purchase = await db.purchases.get(String(command.purchaseId))
+        if (!purchase || purchase.storeId !== store.id) { setError('فاتورة الشراء المرتبطة بالمسودة غير متاحة لهذا المحل.'); return }
         const line = (command.lines as Array<{ purchaseLineId: string; quantity: number }> | undefined)?.[0]
         setPurchaseId(String(command.purchaseId ?? ''))
         const lineIndex = purchase?.lines.findIndex((item) => item.lineId === line?.purchaseLineId) ?? -1
