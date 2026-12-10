@@ -598,3 +598,16 @@ Updated `src/data/syncDependencies.test.ts` to cover:
 - Setup is a partial exception: it has a request-level key and fingerprint, with child event keys derived from that request.
 - Recommended follow-up: persist one `operationIntentId` alongside the exact command/draft before invoking the domain function, reuse it for retry/restart, and rotate only for a new or materially changed intent. Do not replace timestamp-derived edit keys with entity-only keys.
 - No implementation or `src/domain/` changes, SQL, DB access, tests or production changes in F14-19. F14-04 remains active. Phase 14 remains **NOT VERIFIED / HOLD**.
+
+
+## 26. F14-20 durable local operation-intent registry
+
+**Status: durable registry and UI key handoff implemented; automatic screen rehydration remains open.**
+
+- Dexie schema version 9 adds `operationIntents`; `src/data/operationIntents.ts` stores the canonical command snapshot and idempotency key before calling the existing domain function.
+- Failed/rejected calls retain the same record. Successful calls retire it. An identical command can recover the same key after database close/reopen; a changed command receives a distinct fingerprint/key.
+- Integrated into Quick Sale, Purchase, Payment, Expense, Withdrawal, Sale/Purchase Return, Sale/Purchase Cancellation, Stock Count and Inventory Damage screens.
+- Added focused lifecycle tests in `src/data/operationIntents.test.ts`; not run.
+- Pending payloads are queryable through `listPendingOperationIntents` / `findPendingOperationIntent`. The screens do not yet automatically restore the visible form/cart after reload; exact-command resubmission is required for reuse. Dedicated UI rehydration remains a follow-up.
+- Pending intents are local to one Dexie installation and intentionally excluded from portable business backups to avoid replaying stale commands on another installation.
+- No `src/domain/` changes, SQL, Supabase, production data, master, merge or deployment. F14-04 remains unchanged. Phase 14 remains **NOT VERIFIED / HOLD**.
