@@ -61,7 +61,7 @@ export function ReturnsScreen({ store }: Props) {
         setSaleId(String(command.saleId ?? ''))
         const lineIndex = sale?.lines.findIndex((item) => item.lineId === line?.saleLineId) ?? -1
         if (lineIndex >= 0) setSaleProductId(String(lineIndex))
-        else setError('تعذر العثور على سطر فاتورة البيع للمسودة المحفوظة؛ تجاهل المسودة أو اختر السطر يدوياً.')
+        else { setError('تعذر العثور على سطر فاتورة البيع للمسودة المحفوظة؛ تجاهل المسودة أو اختر السطر يدوياً.'); return }
         setSaleQuantity(String(line?.quantity ?? 1))
         setRefundMode(command.refundMode === 'credit' ? 'credit' : 'cash')
       } else if (latest.operationType === 'purchase-return') {
@@ -71,12 +71,19 @@ export function ReturnsScreen({ store }: Props) {
         setPurchaseId(String(command.purchaseId ?? ''))
         const lineIndex = purchase?.lines.findIndex((item) => item.lineId === line?.purchaseLineId) ?? -1
         if (lineIndex >= 0) setPurchaseProductId(String(lineIndex))
-        else setError('تعذر العثور على سطر فاتورة الشراء للمسودة المحفوظة؛ تجاهل المسودة أو اختر السطر يدوياً.')
+        else { setError('تعذر العثور على سطر فاتورة الشراء للمسودة المحفوظة؛ تجاهل المسودة أو اختر السطر يدوياً.'); return }
         setPurchaseQuantity(String(line?.quantity ?? 1))
       } else {
         setReason(String(command.reason ?? ''))
-        if (latest.operationType === 'sale-cancel') setSaleId(String(command.saleId ?? ''))
-        else setPurchaseId(String(command.purchaseId ?? ''))
+        if (latest.operationType === 'sale-cancel') {
+          const sale = await db.sales.get(String(command.saleId))
+          if (!sale || sale.storeId !== store.id) { setError('فاتورة البيع المرتبطة بمسودة الإلغاء غير متاحة لهذا المحل.'); return }
+          setSaleId(sale.id)
+        } else {
+          const purchase = await db.purchases.get(String(command.purchaseId))
+          if (!purchase || purchase.storeId !== store.id) { setError('فاتورة الشراء المرتبطة بمسودة الإلغاء غير متاحة لهذا المحل.'); return }
+          setPurchaseId(purchase.id)
+        }
       }
       if (active) setError('تمت استعادة مسودة مرتجع أو إلغاء غير مكتملة. راجع البيانات ثم أعد المحاولة أو تجاهلها.')
     }
