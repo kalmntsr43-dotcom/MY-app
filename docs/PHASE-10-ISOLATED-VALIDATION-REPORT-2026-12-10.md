@@ -108,3 +108,53 @@ The repository does not provide a complete inventory of deployed APK/PWA/service
 5. Documenting compatibility for all supported legacy client paths affected by revoking direct INSERT on `public.stores`.
 
 No production write, merge, PR, deployment, master change, or data deletion/reset is authorized by this report.
+
+
+## Follow-up: remaining remote branch and Git-history search (2026-12-10)
+
+All 33 branch names returned by the repository branches endpoint were accounted for: the five refs documented above had already been checked, and the remaining 28 branch trees were inspected recursively. Two additional branch names use the compact spelling `feature/phase10-...` (without the hyphen after `phase`); these were checked separately and were not treated as aliases without inspecting their commit trees.
+
+### Result: the 11 production-ledger migration sources are present in GitHub branches
+
+The following five branches contain the candidate set of all 11 production-ledger migrations:
+- `development/audit-remediation-2026-12-09`
+- `design/phase-2-today-2026-12-09`
+- `security/phase-1-hardening-2026-12-09`
+- `preview/phase-2-plus-auth-2026-12-09`
+- `fix/auth-login-inputs-2026-12-09`
+
+Ten files use the exact versioned filenames recorded in the production ledger. The eleventh is a timestamp mismatch: Git contains `20261209123000_repair_purchase_expiry_and_lock_definer_grants.sql`, while the production ledger records `20261209123050_repair_purchase_expiry_and_lock_definer_grants`. Do not rename or retimestamp either version based on this discovery.
+
+The Git blob SHAs below were inspected in four of the five branches (development/audit-remediation, design/phase-2-today, security/phase-1-hardening, and preview/phase-2-plus-auth); each of those four refs has the same SHA for every corresponding file, proving byte-for-byte identity across those four refs. The fifth branch (fix/auth-login-inputs) has the same 11 paths, but its blob SHAs were not independently compared in this pass.
+
+| Git file | Blob SHA (identical across the four verified refs) |
+|---|---|
+| `20261209084547_day_close_sync.sql` | `65ffe68523c573a200318c2a5c941c9d748dc90a` |
+| `20261209122133_expiry_lot_sync.sql` | `afc587513f8062b5106b18259c10000eb0d062f8` |
+| `20261209122152_foreign_key_supporting_indexes.sql` | `ee972f3ede1fe77948dae194bfad491114f7c713` |
+| `20261209122157_guard_ledger_managed_catalog_fields.sql` | `674b527897d8aee7d6a7b31ecfbd4de2ca9d7129` |
+| `20261209122200_prevent_catalog_tenant_reassignment.sql` | `8f428901a874538847ae0b83df50ce36b5de65d4` |
+| `20261209122202_protect_purchase_lots_after_inventory_adjustments.sql` | `aaece7f723cf7d4ca3d9a499b77c9643f32a29f9` |
+| `20261209122204_inventory_adjustment_variant_product_integrity.sql` | `34e8b659a3fa80660dfda597a84934ba4859d2b3` |
+| `20261209122206_inventory_adjustment_lot_sync.sql` | `00ff6220be208bbfd4fdfaff19c145a8b70979be` |
+| `20261209122328_revoke_trigger_function_public_execute.sql` | `944c17ca3cd3dd1683092896eef23c8e857a91a3` |
+| `20261209122444_optimize_auth_rls_initplan_policies.sql` | `cd0df69fe365fd377decdda9ad5dc7c0908b88aa` |
+| `20261209123000_repair_purchase_expiry_and_lock_definer_grants.sql` | `eb690cfa7803e6d704d272540013395d39653182` |
+
+### Git history and tags
+
+- The day-close file has a path-history commit `2e416e8ad6328f33c0a4e3148499f2134da93cb3` (2026-12-09 08:45:56 UTC), message: “Align day close migration filename with applied Supabase version”.
+- The repair file with Git version `20261209123000` has commit `e7840e9f475861596e6d83af5c35a3a4f15ce1af` (2026-12-09 12:30:40 UTC), message: “Repair purchase expiry insert and harden definer grants”.
+- A path-history query for the production version `20261209123050_repair_purchase_expiry_and_lock_definer_grants.sql` returned no commit on the inspected branch.
+- The repository tags endpoint returned an empty list.
+
+### Important boundary: source found is not production-body equivalence
+
+The candidate SQL files are now recoverable from GitHub branch refs; therefore the earlier statement that all 11 sources were missing from the remote repository is superseded. However, the production migration ledger exposed version/name metadata only in the read-only inspection available for this review. No authoritative production SQL body or checksum was retrieved. Thus:
+- Ten files have production-matching versioned filenames and were byte-identical across four Git refs.
+- The repair file has a 50-second version mismatch and requires authoritative resolution.
+- None of these facts alone proves that the Git SQL bodies are identical to the SQL actually applied to production.
+
+The next safe step is to retrieve an authoritative production migration-body export or deployment backup, then compare each candidate body and resolve the repair timestamp discrepancy. Do not apply, rename, retimestamp, or rewrite any migration as part of that comparison.
+
+No merge, PR, deployment, master modification, production database write, production migration application, or data deletion/reset was performed during this follow-up.
