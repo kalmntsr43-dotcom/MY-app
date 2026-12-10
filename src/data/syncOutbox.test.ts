@@ -282,11 +282,12 @@ describe('durable sync outbox queue', () => {
     expect(firstClaim.id).toBe(first.id)
     await deferSyncEvent(first.id, firstClaim.leaseToken!, 'waiting for parent mapping', 1_000, NOW)
 
-    const [secondClaim] = await claimSyncEvents('store-a', 1, 30_000, NOW)
+    const afterFirstDeferral = new Date(NOW.getTime() + 1_000)
+    const [secondClaim] = await claimSyncEvents('store-a', 1, 30_000, afterFirstDeferral)
     expect(secondClaim.id).toBe(second.id)
-    await deferSyncEvent(second.id, secondClaim.leaseToken!, 'waiting for variant mapping', 1_000, NOW)
+    await deferSyncEvent(second.id, secondClaim.leaseToken!, 'waiting for variant mapping', 1_000, afterFirstDeferral)
 
-    const [independentClaim] = await claimSyncEvents('store-a', 1, 30_000, NOW)
+    const [independentClaim] = await claimSyncEvents('store-a', 1, 30_000, afterFirstDeferral)
     expect(independentClaim.id).toBe(independent.id)
   })
 })
