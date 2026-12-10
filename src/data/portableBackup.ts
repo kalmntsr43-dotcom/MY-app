@@ -1,4 +1,4 @@
-import { db } from './db'
+import { db, type SyncOutboxRecord } from './db'
 
 /**
  * Portable, whole-device backup. This format is deliberately separate from the
@@ -101,6 +101,31 @@ function primaryKey(name: PortableBackupTable, row: Row): string | undefined {
   return name === 'syncCursors'
     ? (typeof row.storeId === 'string' ? row.storeId : undefined)
     : (typeof row.id === 'string' ? row.id : undefined)
+}
+
+/**
+ * A portable backup may capture an event while another device worker owns it.
+ * Lease tokens are device-local capabilities and must never survive a restore.
+ * Re-queue processing events immediately while retaining their stable event ID,
+ * idempotency key, payload, and retry count for server-side replay protection.
+ */
+export function normalizeRestoredOutbox(
+  records: SyncOutboxRecord[],
+  restoredAt = new Date(),
+): SyncOutboxRecord[] {
+  if (!Number.isFinite(restoredAt.getTime())) throw new Error('وقت استعادة عمليات المزامنة غير صالح.')
+  const restoredAtIso = restoredAt.toISOString()
+  return records.map((record) => {
+    if (record.status !== 'processing') return { ...record }
+    return {
+      ...record,
+      status: 'pending',
+      nextAttemptAt: restoredAtIso,
+      leaseToken: undefined,
+      leaseExpiresAt: undefined,
+      updatedAt: restoredAtIso,
+    }
+  })
 }
 
 export async function createPortableBackup(): Promise<PortableBackup> {
@@ -363,7 +388,9 @@ export async function importPortableBackup(payload: unknown): Promise<number> {
       }
     }
     for (const name of PORTABLE_BACKUP_TABLES) {
-      const rows = backup.tables[name]
+      const rows = name === 'syncOutbox'
+        ? normalizeRestoredOutbox(backup.tables.syncOutbox as SyncOutboxRecord[])
+        : backup.tables[name]
       if (rows.length) await table(name).bulkPut(rows)
       imported += rows.length
     }
