@@ -251,6 +251,7 @@ export async function hydrateEmptyStoreFromSnapshot(
     activity: text(storeRow.activity, 'نوع النشاط') as Store['activity'],
     role: text(storeRow.role, 'صلاحية العضوية') as Store['role'],
     ownerUserId: typeof storeRow.ownerUserId === 'string' ? storeRow.ownerUserId : undefined,
+    syncStatus: 'linked',
     preventNegativeStock: storeRow.preventNegativeStock === true,
     onboardingCompleted: storeRow.onboardingCompleted === true,
     createdAt: text(storeRow.createdAt, 'تاريخ إنشاء المحل'),
