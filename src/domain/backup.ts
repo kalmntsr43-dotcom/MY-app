@@ -370,7 +370,6 @@ export function validateBackup(value: unknown): { valid: boolean; message: strin
 
 
   const workEntryIds = new Set(rows.employeeWorkEntries.map(item => item.id))
-  const ledgerIds = new Set(rows.employeeLedgerEntries.map(item => item.id))
   const employeeById = new Map(rows.employees.map(item => [String(item.id), item]))
   for (const employee of rows.employees) {
     if (typeof employee.fullName !== 'string' || !employee.fullName.trim() ||
