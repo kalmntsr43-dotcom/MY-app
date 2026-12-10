@@ -12,6 +12,7 @@ import { downloadStoreSnapshot } from './data/storeSnapshot'
 import { hydrateEmptyStoreFromSnapshot } from './data/storeHydration'
 import { getAvailableWorkspaceStores } from './data/workspaceStores'
 import { subscribeDatabaseLifecycleNotice, type DatabaseLifecycleNotice } from './data/databaseLifecycle'
+import { isStaleDatabaseClientError } from './data/databaseCompatibility'
 
 const FirstRunWizard = lazy(() => import('./features/onboarding/FirstRunWizard').then((module) => ({ default: module.FirstRunWizard })))
 const HomeDashboard = lazy(() => import('./features/home/HomeDashboard').then((module) => ({ default: module.HomeDashboard })))
@@ -195,7 +196,11 @@ export default function ShopWorkspace() {
       setStore(active)
       if (active) localStorage.setItem(ACTIVE_STORE_KEY, active.id)
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'تعذّر قراءة بيانات المحل المحفوظة')
+      setError(
+        isStaleDatabaseClientError(caught)
+          ? 'نسخة التطبيق المفتوحة أقدم من إصدار قاعدة البيانات المحفوظة. حدّث الصفحة وافتح أحدث نسخة من التطبيق. لا تمسح بيانات المتصفح أو التخزين؛ بيانات المحل تحتاج إلى البقاء محفوظة.'
+          : caught instanceof Error ? caught.message : 'تعذّر قراءة بيانات المحل المحفوظة',
+      )
     } finally {
       setLoading(false)
     }
