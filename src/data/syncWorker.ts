@@ -3,6 +3,7 @@ import { linkPendingCloudStore } from './cloudStore'
 import {
   acknowledgeSyncEvent,
   claimSyncEvents,
+  deferSyncEvent,
   getSyncQueueSummary,
   releaseSyncEvent,
   renewSyncEvent,
@@ -933,9 +934,16 @@ export async function processSyncQueue(
       const missing = await getMissingSyncDependencies(storeId, event)
       if (missing.length > 0) {
         blockedByDependencies += 1
-        throw new Error(
-          `تنتظر المزامنة ربط السجلات السابقة: ${missing.map((item) => item.entityType + ':' + item.localId).join(', ')}`,
-        )
+        clearInterval(heartbeat)
+        if (renewalInFlight) await renewalInFlight
+        if (!leaseValid) {
+          failed += 1
+          continue
+        }
+        const reason = `تنتظر المزامنة ربط السجلات السابقة: ${missing.map((item) => item.entityType + ':' + item.localId).join(', ')}`
+        const deferred = await deferSyncEvent(event.id, leaseToken, reason)
+        if (!deferred) failed += 1
+        continue
       }
 
       await applyEvent(event)
