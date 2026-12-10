@@ -1,0 +1,59 @@
+# Phase 15 — store role matrix and system-admin recovery
+
+**Status: SECURITY REVIEW RECORDED / NO ROLE POLICY CHANGED / LAST-ADMIN RECOVERY NOT IMPLEMENTED.**
+
+This review deliberately does not invent authorization behavior or add a self-service privilege escalation path.
+
+## Confirmed repository facts
+
+- The client role union is `owner | manager | cashier` in `src/domain/types.ts`.
+- `ShopWorkspace.tsx` checks `is_current_user_app_admin()` and only then exposes the system-admin navigation route. The AdminScreen still relies on server RPC authorization; hiding a route is not a security boundary.
+- `202612080001_account_bound_trial_and_activation_codes.sql` checks `app_admins` membership inside `create_activation_code`, `admin_list_account_access`, and `set_account_access_status`. The RPCs are SECURITY DEFINER, owned by postgres, have a pinned search_path, and EXECUTE is granted to authenticated after revoking PUBLIC/anon.
+- `set_account_access_status` prevents an admin from blocking their own account. It does not implement app-admin membership changes, admin promotion, or last-admin recovery.
+- `202612080023_enforce_account_access_at_database_boundary.sql` checks active account entitlement and active store membership in `is_store_member`; `current_store_role` returns the active membership role. This migration does not, by itself, prove that every business RPC and table policy enforces a per-operation role.
+- The AdminScreen client parser validates returned account rows, but server authorization remains authoritative.
+
+## Role matrix — required server-side policy contract
+
+The following is a minimum review matrix, not a claim that the current database enforces it. Each operation must be traced to its exact RPC/table policy and tested with separate authenticated identities.
+
+| Operation family | owner | manager | cashier |
+|---|---:|---:|---:|
+| Read operational store data | allow | allow | allow, scoped to POS needs |
+| Create cash sale | allow | allow | allow |
+| Cancel/void a committed sale | allow | allow only if explicitly granted | deny by default |
+| Edit/archive product catalog | allow | allow only if explicitly granted | deny |
+| Change purchase cost / supplier balances | allow | allow only if explicitly granted | deny |
+| Record purchase / stock receipt | allow | allow | deny by default |
+| Record customer payment | allow | allow | allow only through approved cashier workflow |
+| Adjust stock / approve inventory count | allow | allow only if explicitly granted | deny |
+| Manage users and store memberships | allow | deny | deny |
+| Change store ownership / security settings | allow | deny | deny |
+| Read/export reports | allow | allow | restricted operational view |
+| Manage system subscription / app admins | deny unless separately in app_admins | deny | deny |
+
+Before implementing this contract, reconcile it with product requirements and enumerate every privileged surface: direct PostgREST table writes, RLS policies, SECURITY DEFINER RPCs, storage policies, Edge Functions, and background jobs. A client-side route/menu check is never sufficient. Avoid changing existing access until the server-side inventory and regression matrix are complete.
+
+## System administrator bootstrap and last-admin recovery
+
+Current migration has no supported add/remove-admin RPC and no recovery workflow. Do not add a public RPC that lets an authenticated user promote themselves, and do not allow an existing admin to silently delegate admin status through the app UI.
+
+Required controlled recovery runbook for a lost/removed final admin:
+1. Verify the operator's identity through the hosting/provider account recovery process and a separately controlled organization owner channel.
+2. Freeze routine admin changes while recovery is in progress; preserve an audit record/ticket and two-person approval.
+3. A trusted database/platform owner performs a reviewed, one-time membership repair through the provider's secured administrative console or a separately reviewed operator-only procedure. The user-facing app and authenticated client role must not be able to invoke this path.
+4. Verify exactly the intended admin membership exists, the recovered account is MFA-protected where supported, and non-admin identities still fail all admin RPCs.
+5. Record operator, approver, timestamp, reason, and affected user ID in an external immutable audit trail. Do not log credentials or activation-code plaintext.
+6. Remove temporary elevated access and verify a second recovery operator is available.
+
+This is a procedural break-glass design, not an implemented recovery feature. A database migration/RPC should only be added after choosing the platform's trusted operator identity mechanism and audit destination. No production admin membership was inspected or modified.
+
+## Implementation gates
+
+- Build an inventory mapping each sensitive operation to its server RPC/policy and required role.
+- Add isolated SQL tests for owner, manager, cashier, non-member, suspended member, blocked account, and expired account.
+- Test direct RPC and direct table access, not only UI visibility.
+- Confirm role changes are server-authoritative and cannot be changed by editing local Dexie records.
+- Implement last-admin recovery only as an operator-controlled process with immutable audit evidence.
+
+No `src/domain/`, SQL migration, database, account/store data, master, or deployment change was made by this review.
