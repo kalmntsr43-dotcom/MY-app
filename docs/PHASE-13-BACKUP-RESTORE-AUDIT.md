@@ -128,3 +128,23 @@ No changes were made to src/domain/, completeFirstRun, pending_link, SQL, Supaba
 ## 8. Deferred final verification
 
 The following remain intentionally deferred under the project sequencing rule: full unit/integration suite, lint, TypeScript, production build, practical two-device transfer, and Vercel deployment review. The tests listed in src/data/portableBackup.test.ts and src/data/syncOutbox.test.ts have not been executed as part of this work.
+
+## 9. Phase 13 closure summary (implementation review; final verification deferred)
+
+### Supported guarantees
+- Portable backup is a distinct full-device Dexie format (schema version 2) and is not interchangeable with server StoreSnapshot rows.
+- Export reads all 29 declared Dexie tables in one read transaction; import validates the payload and SHA-256 digest, rechecks every table is empty inside one read-write transaction, and relies on transaction rollback on failure.
+- Structural checks cover table manifests, primary keys, store ownership, Outbox identity/state, entity mappings, cursors, and the documented cross-table relations. Polymorphic references whose target depends on operation semantics remain explicitly outside the simple-FK validator.
+- Restore strips device-local lease fields from every Outbox row. `processing` is re-queued as `pending` at restore time; `pending` retains its retry schedule; `conflict` remains blocked. Event ID, idempotency key, payload, and attempt count are preserved.
+- A new worker claim obtains a fresh lease. Replay is at-least-once; server-side handlers must enforce the stable idempotency key to suppress duplicate effects. A portable file is not a live shared queue or multi-writer handoff protocol.
+- The restore gate is eligible only when every local Dexie table is empty. The existing first-run and pending-link flow is preserved.
+
+### Known limitations / operational boundaries
+- A checksum is corruption/tamper detection only when the digest is not recomputed by an attacker; it is not a signature or authenticity proof.
+- Do not operate the source and restored devices concurrently during a device move. Stop work/sync on the source before restoring elsewhere.
+- Do not restore over an existing local database; no merge, overwrite, or conflict-resolution import is implemented.
+- Snapshot hydration and portable restore have separate schemas and lifecycle semantics; no automatic conversion between them is defined.
+- Full practical transfer testing, offline/online interruption tests, server idempotency audit for every event type, and final test/build gates remain deferred.
+
+### Phase 13 implementation-review disposition
+Implementation review and documentation are complete on this feature branch. This is not a claim that runtime verification passed: unit/integration tests, lint, TypeScript, production build, two-device practical testing, and deployment remain deferred by the project sequencing rule. No production database, SQL, master, or Vercel deployment was changed.
