@@ -48,6 +48,7 @@ jobs:
         run: |
           set -Eeuo pipefail
           mkdir -p "$PHASE14_EVIDENCE_DIR"
+          exec > >(tee -a "$PHASE14_EVIDENCE_DIR/setup.log") 2>&1
           supabase status -o env > "$RUNNER_TEMP/supabase.env"
           set -a
           # Generated local CLI environment only; no repository or production secrets.
@@ -102,7 +103,7 @@ jobs:
           # both this name prefix and a loopback-only PostgreSQL address.
           psql "$DB_URL" -X -v ON_ERROR_STOP=1 -c 'CREATE DATABASE phase14_test_ci'
           PHASE14_TEST_DATABASE_URL="${DB_URL%/postgres}/phase14_test_ci"
-          pg_dump --format=custom --no-owner "$DB_URL" \
+          pg_dump --format=custom --no-owner --exclude-schema=realtime "$DB_URL" \
             --file "$RUNNER_TEMP/local-supabase-migrated.dump"
           pg_restore --exit-on-error --no-owner \
             --dbname "$PHASE14_TEST_DATABASE_URL" \
