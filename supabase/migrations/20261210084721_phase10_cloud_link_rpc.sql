@@ -1,13 +1,13 @@
 -- =============================================================================
 -- PHASE 10 / PART 2 — CLOUD STORE LINK RPC
--- REVIEW DRAFT ONLY — NOT A DEPLOYABLE / APPLIED MIGRATION
+-- FORWARD MIGRATION — BRANCH VALIDATION ONLY; PRODUCTION APPLY REQUIRES SEPARATE APPROVAL
 -- Branch: feature/phase-10-store-onboarding-2026-12-09
 -- Design base: cfa0e7d61e9bab2b5a9ec747b4aae5083004fc3a
 --
--- DO NOT RUN THIS FILE AGAINST ANY DATABASE.
--- This file is intentionally stored under docs/drafts, not supabase/migrations.
--- A real migration filename must be generated later with "supabase migration new"
--- after the local Supabase CLI and migration history are reconciled.
+-- This migration is part of the branch's official local migration chain and is
+-- applied by the isolated CI workflow during "supabase db reset --local".
+-- Do not apply it to linked/live Supabase without a separate explicit approval.
+-- Review provenance is retained in docs/drafts/PHASE-10-PART-2-CLOUD-LINK-RPC-MIGRATION-DRAFT.sql.
 --
 -- READ-ONLY PREFLIGHT FINDINGS (2026-12-09):
 -- 1) public.stores: id UUID PK; name CHECK is 1..160 chars after trim;
@@ -39,9 +39,11 @@
 -- 7) Verify in Supabase Dashboard -> Settings -> API -> Data API that schema
 --    "private" is absent from Exposed schemas. PostgreSQL queries alone do not
 --    prove the PostgREST exposed-schema setting.
--- 8) The official migration filename is intentionally not guessed. Reconcile
---    `supabase migration list --linked` with the live ledger and local files,
---    then generate it with `supabase migration new phase10_cloud_link_rpc`.
+-- 8) The branch-only forward migration was created using the standard
+--    timestamped Supabase migration filename convention. The Supabase CLI
+--    command itself was not run in the authoring workspace; CI uses Supabase
+--    CLI 3.5.0 and validates the full local migration chain. Production
+--    migration history remains read-only and must not be repaired here.
 -- 9) Read-only privilege inspection confirmed authenticated currently has
 --    INSERT, SELECT, and UPDATE on public.stores; stores_owner_insert is an
 --    INSERT RLS policy. The inspected app creation path in src/data/cloudStore.ts
@@ -87,7 +89,7 @@
 --     phase10_cloud_link_rpc. Do not apply, push, link, repair, or otherwise
 --     mutate the live Supabase database during this workflow.
 --
--- This draft proposes replacing the legacy RPC body in-place while preserving
+-- This migration replaces the legacy RPC body in-place while preserving
 -- its signature/return type; it does not change the owner trigger, RLS policies,
 -- onboarding_completed semantics, or any Phase 9 objects.
 -- onboarding_completed=true below preserves the current first-run meaning:
@@ -681,7 +683,7 @@ COMMIT;
 NOTIFY pgrst, 'reload schema';
 
 -- =============================================================================
--- REVIEW / TEST GATE BEFORE ANY APPLICATION
+-- REVIEW / TEST GATE BEFORE ANY PRODUCTION APPLICATION
 -- =============================================================================
 -- A. Verify private is not in Supabase Data API exposed schemas.
 -- B. Verify the proposed legacy compatibility replacement preserves the
