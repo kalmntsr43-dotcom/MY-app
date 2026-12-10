@@ -5,6 +5,7 @@ import {
   claimSyncEvents,
   getSyncQueueSummary,
   releaseSyncEvent,
+  renewSyncEvent,
 } from './syncOutbox'
 import { getMissingSyncDependencies } from './syncDependencies'
 import { getSyncEntityMapping, saveSyncEntityMapping } from './syncEntityMap'
@@ -14,6 +15,9 @@ import { downloadStoreChanges } from './storeChanges'
 import { applyStoreChangeTransaction } from './applyStoreChanges'
 import { downloadStoreSnapshot } from './storeSnapshot'
 import { hydrateEmptyStoreFromSnapshot } from './storeHydration'
+
+const OUTBOX_LEASE_MS = 30_000
+const OUTBOX_HEARTBEAT_MS = 10_000
 
 const SUPPORTED_EVENTS: SyncEventType[] = [
   'cash.opening_created',
@@ -925,6 +929,22 @@ export async function processSyncQueue(
       continue
     }
 
+    let leaseValid = true
+    let renewalInFlight: Promise<void> | undefined
+    const heartbeat = setInterval(() => {
+      if (!leaseValid || renewalInFlight) return
+      renewalInFlight = renewSyncEvent(event.id, leaseToken, OUTBOX_LEASE_MS)
+        .then((renewed) => {
+          if (!renewed) leaseValid = false
+        })
+        .catch(() => {
+          leaseValid = false
+        })
+        .finally(() => {
+          renewalInFlight = undefined
+        })
+    }, OUTBOX_HEARTBEAT_MS)
+
     try {
       const missing = await getMissingSyncDependencies(storeId, event)
       if (missing.length > 0) {
@@ -935,11 +955,17 @@ export async function processSyncQueue(
       }
 
       await applyEvent(event)
+      clearInterval(heartbeat)
+      if (renewalInFlight) await renewalInFlight
+      if (!leaseValid) throw new Error('فقدت عملية المزامنة حجزها؛ لن يؤكد هذا العامل النتيجة.')
       const acknowledged = await acknowledgeSyncEvent(event.id, leaseToken)
       if (!acknowledged) throw new Error('انتهت مهلة حجز الحدث قبل تأكيده؛ ستتم إعادة المحاولة بأمان.')
       synced += 1
     } catch (error) {
-      await releaseSyncEvent(event.id, leaseToken, error)
+      clearInterval(heartbeat)
+      if (renewalInFlight) await renewalInFlight
+      // A stale worker must never release a lease that another worker reclaimed.
+      if (leaseValid) await releaseSyncEvent(event.id, leaseToken, error)
       failed += 1
     }
   }
