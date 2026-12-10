@@ -178,6 +178,20 @@ describe('نسخة النقل المحمولة الكاملة', () => {
     })
     expect(pending.leaseToken).toBeUndefined()
     expect(pending.leaseExpiresAt).toBeUndefined()
+
+    const conflict = normalizeRestoredOutbox([{
+      ...records[0],
+      id: 'outbox-conflict-with-stale-lease',
+      status: 'conflict',
+      lastError: 'catalog_conflict_product_changed_on_another_device',
+    }], restoredAt)[0]
+    expect(conflict).toMatchObject({
+      status: 'conflict',
+      lastError: 'catalog_conflict_product_changed_on_another_device',
+      idempotencyKey: 'stable-event-key',
+    })
+    expect(conflict.leaseToken).toBeUndefined()
+    expect(conflict.leaseExpiresAt).toBeUndefined()
   })
 
   it('يرفض الاستعادة فوق أي بيانات موجودة دون استبدالها أو مزجها', async () => {
