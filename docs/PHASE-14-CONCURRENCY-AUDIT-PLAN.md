@@ -2752,3 +2752,21 @@ Updated:
 - `src/data/applyStoreChanges.test.ts`: success and missing mapping/cursor preservation cases.
 
 No `src/domain/`, SQL, migrations, Dexie schema, production data, stores/accounts, `master`, or Vercel changes. Tests/lint/typecheck/build/browser/IndexedDB/device/isolated DB were not run. Server mapping CHECK, effective snapshot, and legacy variant feed backfill P1s remain open. Variant sync and portable relink remain disabled; Phase 14 remains **NOT VERIFIED / HOLD**.
+
+
+## 66. F14-60 — Live Supabase product-variant mapping, snapshot, and feed repair
+
+**Disposition: LIVE SERVER SCHEMA REPAIR APPLIED / CATALOG VERIFIED — END-TO-END VARIANT SYNC NOT YET VERIFIED.** Full record: `docs/PHASE-14-F14-60-LIVE-SUPABASE-VARIANT-REPAIR.md`.
+
+Applied on the existing `daftar-al-mahall` project (PostgreSQL 17.12), migration `20261210145621_phase14_variant_mapping_snapshot_feed_repair`:
+- Replaced the live `sync_entity_mappings_entity_type_check` to add `productVariant` while preserving all previous wire types and refusing unexpected existing values.
+- Added a private, RLS-enabled/forced, client-inaccessible durable per-store feed-backfill receipt.
+- Ran the one-time backfill under the same `store_sync_state` row lock used by the live Change Feed trigger. All eight stores received receipts; each had zero variants, so no revision or feed event was synthesized.
+- Replaced the effective Phase 10 `begin_store_snapshot` with its current durable request-key/tombstone, advisory lock, expiry, base-revision, 100,000-row and authorization behavior intact, adding only the missing `productVariant` union arm.
+- Reasserted postgres ownership and anon/PUBLIC-denied, authenticated-allowed EXECUTE ACL on the snapshot function.
+
+Post-change catalog verification: 10 Auth users and 8 stores remain; 0 variants; 8 receipts; 6 existing Change Feed rows and 6 transactions remain; 8 sync-state rows now exist because two stores previously lacked a state row and were initialized at revision zero. Snapshot variant inclusion is present. Snapshot anon EXECUTE is false and authenticated EXECUTE true. The private receipt table has RLS enabled and forced. No critical Supabase issues were returned.
+
+No account/store/business data, sales, purchases, debts, stock, existing feed rows, or cursors were deleted or rewritten. No live variant RPC was invoked and no synthetic business records were created. True two-session concurrency, client tests F14-58/F14-59, and full end-to-end regression remain unexecuted. Existing non-critical advisor warnings were not blindly suppressed or bulk-revoked. No master merge, Vercel deployment, or production client activation occurred.
+
+Phase 14 remains **NOT VERIFIED / HOLD** until server/client end-to-end variant sync, retries, and true concurrency acceptance tests pass.
