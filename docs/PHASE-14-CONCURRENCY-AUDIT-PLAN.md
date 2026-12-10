@@ -2903,3 +2903,19 @@ Hardened `closePayTerm()` so date validation, overlap checks, later-work validat
 This is a repository-only local-domain correction. It does not enable employee Outbox events or claim employee cloud sync is complete. The server-authoritative employee sync slice remains a separate, not-yet-implemented release gate. No SQL, live database, business data, or deployment was changed.
 
 **Next:** validate this change in CI, then continue the open Phase 14 acceptance gates without enabling unsupported employee events.
+
+
+## 45. F14-80 — Variant concurrency and recovery acceptance package
+
+**Status: ACCEPTANCE PACKAGE DOCUMENTED / EXISTING FAIL-CLOSED GUARD PRESERVED / EXECUTION DEFERRED.**
+
+Created `docs/PHASE-14-F14-80-VARIANT-CONCURRENCY-RECOVERY-ACCEPTANCE.md`.
+
+- Reconfirmed that `productVariant.updated` and `productVariant.archived` must fail closed before RPC dispatch. Existing worker tests assert both events become durable business conflicts and that no RPC is called.
+- Documented why the current variant maintenance RPC's row lock is insufficient: it neither compares an expected base/version nor persists a durable request fingerprint/result.
+- Defined the server-side compare-and-swap, idempotency receipt, authorization, archive stock guard, and change-feed contract required before re-enabling either event.
+- Specified an isolated PostgreSQL harness using two independent connections and deterministic barriers, including same-key replay/mismatch, last-unit sale, sale/purchase, adjustment/sale, debt payment races, reversed lock order, variant stock, future variant CAS, lease reclaim, and adjacent feed revisions.
+- Mapped the existing client test surfaces for Outbox recovery, lost-response replay, dependency resume, strict variant references, atomic cursor application, and same-device recovery. Added explicit crash/fault points and ledger reconciliation assertions.
+- Preserved all guardrails: no `src/domain/`, SQL/migration, Supabase, production data, store/account, `master`, or Vercel changes. Employee cloud sync and variant update/archive dispatch remain disabled.
+
+No tests, lint, typecheck, build, browser/IndexedDB, isolated PostgreSQL, or device execution was performed. The two-session harness is specified but not implemented or executed; this package is not evidence of concurrency success. Phase 14 remains **NOT VERIFIED / HOLD**.
