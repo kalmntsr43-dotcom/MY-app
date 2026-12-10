@@ -29,31 +29,28 @@ Fixture: one open customer debt with remaining balance 100 (minor units are not 
 - Release both payment submissions.
 - Required: total applied amount never exceeds 100; debt remaining is nonnegative; each committed payment has exactly one allocation and matching cash movement; rejected payment has no partial ledger writes; party balance and cash balance reconcile.
 
-## Scenario 3 — sale versus purchase/settlement
+## Scenario 3 — sale versus purchase, then supplier settlement
 
-Fixture: one product, known opening stock/value, one supplier, one customer/cash account, distinct sale and purchase keys.
+Fixture: one product with opening quantity 5, one supplier, two eligible owner/manager identities, cash opening balance 1,000, distinct sale and purchase keys.
 
-- A submits a sale while B submits a purchase/stock receipt against the same product.
-- A separate settlement schedule races the purchase payable/payment against the resulting supplier debt.
-- Required: final quantity/value equals opening balance plus committed stock movements; purchase and sale each affect their own source documents once; supplier debt/payment allocation and cash movements reconcile; no duplicated settlement or orphan movement.
+- Session A submits a cash sale for one unit while session B submits a purchase receipt for two units with a 100 supplier payable and 100 cash payment.
+- Both sessions meet at the committed arrival barrier before either financial RPC begins.
+- After `apply_purchase_sync_event` returns its durable supplier-debt mapping, session B submits `apply_payment_sync_event` to settle that newly created payable in full. This settlement is sequentially dependent on the committed purchase; it is not a third concurrent session.
+- Required: both sessions commit; final quantity is 6; one sale, one purchase, one supplier payment, and one completed supplier debt; three operation receipts; seven local/remote mappings; two stock movements; three cash movements; audit entries; final cash balance 950.
 
-## Adapter interface still required
+## Implemented test-only adapter contract
 
-Implement test-only fixture functions and RPC adapters that:
-- establish authenticated JWT claims independently in each session;
-- call the exact current production RPC signatures (no test-only replacement of business logic);
-- expose deterministic barriers with bounded lock/statement timeouts;
-- capture SQLSTATE and stable operation keys;
-- assert counts and aggregate balances after both sessions finish;
-- always roll back fixture setup or discard the entire disposable database.
+`install-test-adapter.sql` defines `public.phase14_test_run_session(text,text)` and `public.phase14_test_arrive(text,text)` only for a disposable local database. The schedule commits an arrival marker in a separate statement; the runner waits until both different backend PIDs have arrived, bounded at 30 seconds. This avoids relying on uncommitted barrier rows or timing sleeps.
 
-Do not create fake pass results by simulating business logic in test helper functions. Do not point the scripts at production or a shared development database.
+`prepare-fixtures.sql` creates three isolated stores and known product/customer/supplier/debt/cash fixtures. It requires two pre-existing local Auth test users via `PHASE14_USER_A_ID` and `PHASE14_USER_B_ID`; it refuses the same user ID, missing Auth users, a non-`phase14_test_*` database, or a non-local server. It does not create Auth users or delete data.
+
+The adapter establishes the JWT subject/role claims independently in each backend, calls only the confirmed `apply_sale_sync_event`, `apply_purchase_sync_event`, and `apply_payment_sync_event` wrappers, captures SQLSTATE/error outcome, and writes a test-only result row. It does not simulate the business operation. The post-run assertion checks durable `operation_requests`, `sync_entity_mappings`, financial documents, debts, allocations, stock/cash movements, audit rows, and balances.
+
+The helper belongs only in test setup SQL, never in a production migration. Use a fresh disposable database; do not point the scripts at production or shared development data.
 
 
 ## Launcher and current adapter status
 
 Use `bash scripts/phase14/run-financial-two-session.sh <scenario>` to select one of the three A/B pairs. It delegates to the existing local-only runner, which requires a database named `phase14_test_*` on a local PostgreSQL server and never prints the connection URL.
 
-**The SQL function `public.phase14_test_run_session(text,text)` is still not implemented.** The verified contracts are `apply_sale_sync_event(...)`, `apply_purchase_sync_event(...)`, and `apply_payment_sync_event(...)`, delegating to `post_sale(...)`, `post_purchase(...)`, and `post_payment(...)`. The durable operation receipt is `public.operation_requests`; stable local/remote identities are in `public.sync_entity_mappings`. There is no separate cloud receipt table in the reviewed migrations.
-
-The current A/B schedules still lack concrete fixture identity/configuration and a deterministic barrier/coordinator. In particular, `sale_vs_purchase_settlement` currently describes a sale, purchase, and supplier settlement but provides only two session scripts and does not specify whether settlement is a third session or follows the purchase. Do not implement a helper that silently invents that missing protocol. Next: define the disposable fixture contract and resolve the two-versus-three-operation schedule, then implement the helper as test-only SQL (never a production migration) using only the confirmed RPC signatures.
+**The test-only adapter is now authored but not executed.** The exact production wrapper and receipt contracts remain those documented in `FINANCIAL-RPC-CONTRACT-INVENTORY.md`. The two-session schedules now have a committed arrival phase, and the supplier settlement is performed after the purchase RPC returns its mapped supplier debt. No test helper is added to production migrations.
