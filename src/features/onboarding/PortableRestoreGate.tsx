@@ -28,7 +28,7 @@ export function PortableRestoreGate({ onRestored, onContinueWithoutRestore, onSi
       return
     }
     try {
-      setPreview(parsePortableBackupText(await file.text()))
+      setPreview(await parsePortableBackupText(await file.text()))
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'تعذر قراءة النسخة؛ تحقق من الملف.')
     }
