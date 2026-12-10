@@ -100,3 +100,24 @@ The live catalog evidence above narrows the reconstruction work, but it does not
 A read-only comparison of `202612080018_product_variants_canonical_foundation.sql` with production found that the `product_variants` table columns, named constraints, three RLS policies, core indexes, and authenticated grants match the file's expected state. The corresponding variant foreign keys on sale/purchase lines, stock movements/counts, damages, and returns are already present under the expected names. `authenticated` has SELECT/INSERT/UPDATE; `anon` has none.
 
 This makes the file appear idempotent against the inspected production catalog. It has **not** been applied: it drops/recreates the three policies within its transaction and still needs to pass the full compatibility workflow and be included in the reviewed migration sequence. The extra live index `product_variants_store_product_id_uq` is present in addition to the foundation file's indexes.
+
+
+## Recovery progress — 2026-12-10
+
+The ten missing migration source files were located in the historical repository tree at commit `6a9b895933d96984f98a3f17fe5552f48b834f08` (branch `development/audit-remediation-2026-12-09`) and copied without editing into `docs/recovered-live-migrations/` on the active Phase 14 branch. This preserves the recovered source for review without making it executable by Supabase migration tooling.
+
+Recovered files:
+- `20261209122133_expiry_lot_sync.sql`
+- `20261209122152_foreign_key_supporting_indexes.sql`
+- `20261209122157_guard_ledger_managed_catalog_fields.sql`
+- `20261209122200_prevent_catalog_tenant_reassignment.sql`
+- `20261209122202_protect_purchase_lots_after_inventory_adjustments.sql`
+- `20261209122204_inventory_adjustment_variant_product_integrity.sql`
+- `20261209122206_inventory_adjustment_lot_sync.sql`
+- `20261209122328_revoke_trigger_function_public_execute.sql`
+- `20261209122444_optimize_auth_rls_initplan_policies.sql`
+- `20261209123000_repair_purchase_expiry_and_lock_definer_grants.sql`
+
+**Important version discrepancy:** the production ledger records the final migration as version `20261209123050`, while the recovered historical filename is `20261209123000`. The source is preserved under its historical name; do not move it into `supabase/migrations` or run it until the SQL content is compared with the live function definitions and the ledger version discrepancy is resolved.
+
+**Stage F17 status: source recovery located and archived; semantic review and migration-directory restoration remain open.** No production SQL or migration-ledger changes were made.
