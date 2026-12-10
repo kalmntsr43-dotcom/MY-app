@@ -121,3 +121,13 @@ Recovered files:
 **Important version discrepancy:** the production ledger records the final migration as version `20261209123050`, while the recovered historical filename is `20261209123000`. The source is preserved under its historical name; do not move it into `supabase/migrations` or run it until the SQL content is compared with the live function definitions and the ledger version discrepancy is resolved.
 
 **Stage F17 status: source recovery located and archived; semantic review and migration-directory restoration remain open.** No production SQL or migration-ledger changes were made.
+
+
+## Verification addendum — recovery integrity and Phase 15 syntax repair
+
+- Compared Git blob IDs for all ten recovered SQL files against the historical source commit `6a9b895933d96984f98a3f17fe5552f48b834f08`: all ten are byte-identical. They remain archived outside `supabase/migrations` pending compatibility review.
+- Read-only production catalog query confirms the ledger version/name pair for the final recovered source is `20261209123050 / repair_purchase_expiry_and_lock_definer_grants`, while the historical source filename is `20261209123000_...`. Do not rename based only on the timestamp; preserve the ledger mapping and investigate the source-history discrepancy before migration activation.
+- Read-only production inspection confirms `post_purchase(uuid,date,bigint,bigint,bigint,text,jsonb,uuid)` is SECURITY DEFINER with `search_path=pg_catalog, public`, anon EXECUTE=false, authenticated EXECUTE=true. Its live `pg_get_functiondef` matches the recovered function body, including expiry_date support.
+- The first Phase 14/15 run reached Phase 15 and failed on SQL parser syntax in CASE comparisons (not on a failed authorization assertion). Parentheses were added around the CASE expressions in `scripts/phase15/assert-runtime-identity.sql` in commit `cc30e78375c21c5ef72f8bfbcaeb83062cd6d256`. A new isolated verification run `48633365727` was automatically started for that commit; its result is pending.
+
+**F17 remains open:** the ten files are safely recovered and byte-verified, but full semantic review of all ten and safe restoration to the migration directory have not been completed. No production writes were performed.
