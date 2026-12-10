@@ -105,6 +105,9 @@ begin
     p_store_id,v_user_id,p_request_key,v_created_at,v_request_expires_at,'active'
   );
 
+  -- Expired snapshot payloads may be purged, but their request tombstones remain.
+  delete from public.store_sync_snapshots where expires_at <= now();
+
   insert into public.store_sync_snapshots(
     store_id,user_id,request_key,created_at,expires_at
   ) values (
