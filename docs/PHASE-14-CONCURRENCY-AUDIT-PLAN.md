@@ -378,3 +378,31 @@ See `docs/PHASE-14-F14-11-PHASE-14-ACCEPTANCE-GATES.md` for the consolidated F14
 ## 18. F14-12 final sync, tenant-isolation and dependency audit
 
 See `docs/PHASE-14-F14-12-FINAL-SYNC-AUTH-DEPENDENCY-AUDIT.md` for the read-only path review, confirmed variant dependency scheduling gap, unsupported customer/supplier update events, authorization evidence boundary, and impact on gates A–I. F14-12 closes documentation only; Phase 14 remains NOT VERIFIED / HOLD. No source or SQL changes are included.
+
+
+## 19. F14-13 product-variant dependency scheduling
+
+**Status: source change and focused tests authored; not executed.** F14-13 closes the client-side scheduling gap identified as F12-A without changing RPC contracts, financial/domain rules, SQL, or production data.
+
+### Dependency changes
+
+- `productVariant.created` now declares the parent product mapping (`variant.productId`) as a prerequisite. The worker will leave the event waiting while that product mapping is absent, rather than reaching the RPC preparation step and discovering the missing parent mapping there.
+- The shared invoice-line dependency collector now adds a `productVariant` mapping prerequisite whenever a line contains a non-null `variantId`. This applies to `sale.created`, `purchase.created`, `sale_return.created`, and `purchase_return.created`.
+- Lines without a selected variant retain their previous product-only dependency behavior. Duplicate dependencies continue to be deduplicated by entity type and local ID.
+- This is dependency scheduling only. It does not alter payloads, stock/accounting calculations, RPC arguments, server idempotency, or conflict resolution.
+
+### Focused tests authored
+
+Updated `src/data/syncDependencies.test.ts` to cover:
+1. A variant-create event is blocked while its parent product mapping is missing and becomes unblocked once that mapping is saved.
+2. Sale, purchase, sale-return, and purchase-return events each include and wait for the referenced variant mapping.
+3. Each invoice-line event becomes unblocked for that variant prerequisite after its mapping is saved.
+
+### Safety and verification boundary
+
+- No `src/domain/` changes.
+- No SQL/migration changes and no Supabase or production database access.
+- F14-04 fail-closed handling for `productVariant.updated` and `productVariant.archived` remains untouched.
+- No changes to `master`, the eight existing stores, or the ten accounts.
+- Focused tests are authored but not run. Full tests, lint, typecheck, build, practical multi-device verification, and Vercel deployment remain deferred until all planned development stages are complete.
+- Phase 14 remains **NOT VERIFIED / HOLD** pending its acceptance evidence.
