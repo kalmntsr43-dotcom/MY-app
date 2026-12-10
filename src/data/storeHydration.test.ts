@@ -58,6 +58,41 @@ function minimalSnapshot() {
   ])
 }
 
+const variantId = '21000000-0000-4000-8000-000000000141'
+const otherProductId = '20000000-0000-4000-8000-000000000142'
+
+function snapshotWithInventoryVariantReferences(): StoreSnapshot {
+  const value = minimalSnapshot()
+  value.rows.push(
+    row(6,'productVariant',{
+      id:variantId,store_id:storeId,product_id:productId,
+      attributes:{color:'أحمر'},quantity:2,stock_value:200,unit_cost:100,
+      retail_price:150,wholesale_price:130,reorder_level:0,archived:false,
+      created_at:'2026-12-08T09:05:00.000Z',updated_at:'2026-12-08T09:05:00.000Z',
+    }),
+    row(7,'stockMovement',{
+      id:'80000000-0000-4000-8000-000000000141',store_id:storeId,
+      product_id:productId,variant_id:variantId,movement_type:'adjustment',
+      reference_id:productId,quantity_change:-1,cost_impact:100,
+      created_at:'2026-12-08T09:06:00.000Z',updated_at:'2026-12-08T09:06:00.000Z',
+    }),
+    row(8,'stockCount',{
+      id:'81000000-0000-4000-8000-000000000141',store_id:storeId,
+      product_id:productId,variant_id:variantId,date_key:'2026-12-08',
+      system_quantity:3,counted_quantity:2,difference:-1,
+      created_at:'2026-12-08T09:07:00.000Z',updated_at:'2026-12-08T09:07:00.000Z',
+    }),
+    row(9,'damage',{
+      id:'82000000-0000-4000-8000-000000000141',store_id:storeId,
+      product_id:productId,variant_id:variantId,quantity:1,cost_impact:100,
+      reason:'تالف',created_at:'2026-12-08T09:08:00.000Z',
+      updated_at:'2026-12-08T09:08:00.000Z',
+    }),
+  )
+  value.totalRows = value.rows.length
+  return value
+}
+
 beforeEach(async () => {
   await db.delete()
   await db.open()
@@ -131,6 +166,54 @@ describe('استعادة محل إلى جهاز فارغ', () => {
     expect(await db.products.count()).toBe(0)
   })
 
+
+  it('يتحقق من مراجع المتغير في حركات المخزون والجرد والتالف قبل الاستعادة', async () => {
+    await hydrateEmptyStoreFromSnapshot(snapshotWithInventoryVariantReferences())
+
+    expect(await db.productVariants.get(variantId)).toMatchObject({ productId, storeId })
+    expect(await db.stockMovements.get('80000000-0000-4000-8000-000000000141'))
+      .toMatchObject({ productId, variantId })
+    expect(await db.stockCounts.get('81000000-0000-4000-8000-000000000141'))
+      .toMatchObject({ productId, variantId })
+    expect(await db.damages.get('82000000-0000-4000-8000-000000000141'))
+      .toMatchObject({ productId, variantId })
+    expect(await db.syncEntityMappings.where('entityType').equals('productVariant').count()).toBe(1)
+  })
+
+  it.each(['stockMovement','stockCount','damage'] as const)(
+    'يرفض مرجع متغير مفقود في سجل %s قبل أي كتابة',
+    async (entityType) => {
+      const broken = snapshotWithInventoryVariantReferences()
+      const target = broken.rows.find((item) => item.entity_type === entityType)
+      if (!target) throw new Error(`missing ${entityType} fixture`)
+      target.row_data.variant_id = '21000000-0000-4000-8000-000000000199'
+
+      await expect(hydrateEmptyStoreFromSnapshot(broken))
+        .rejects.toThrow('مرجع مفقود: متغير المنتج المرتبط بالسجل')
+      expect(await db.stores.count()).toBe(0)
+      expect(await db.productVariants.count()).toBe(0)
+      expect(await db.syncEntityMappings.count()).toBe(0)
+    },
+  )
+
+  it('يرفض ربط متغير بمنتج غير المنتج المسجل في حركة المخزون', async () => {
+    const broken = snapshotWithInventoryVariantReferences()
+    broken.rows.push(row(10,'product',{
+      id:otherProductId,store_id:storeId,name:'منتج آخر',quantity:1,unit:'piece',
+      units_per_carton:1,stock_value:100,last_known_cost:100,retail_price:150,
+      wholesale_price:130,reorder_level:0,archived:false,
+      created_at:'2026-12-08T09:09:00.000Z',updated_at:'2026-12-08T09:09:00.000Z',
+    }))
+    const variant = broken.rows.find((item) => item.entity_type === 'productVariant')
+    if (!variant) throw new Error('missing productVariant fixture')
+    variant.row_data.product_id = otherProductId
+    broken.totalRows = broken.rows.length
+
+    await expect(hydrateEmptyStoreFromSnapshot(broken))
+      .rejects.toThrow('مرجع مفقود: متغير المنتج المرتبط بالسجل')
+    expect(await db.stores.count()).toBe(0)
+    expect(await db.stockMovements.count()).toBe(0)
+  })
 
   it('يرفض نوع سجل غير معروف بدلاً من استعادة نسخة ناقصة بصمت', async () => {
     const unsupported = minimalSnapshot()
