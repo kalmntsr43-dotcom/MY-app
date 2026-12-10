@@ -286,7 +286,7 @@ set base_revision=(
   select revision from public.store_sync_state
   where store_id='10000000-0000-4000-8000-000000000131'
 );
-update private.store_snapshot_requests
+update phase10_private.store_snapshot_requests
 set expires_at=now() - interval '1 second'
 where store_id='10000000-0000-4000-8000-000000000131'
   and user_id='00000000-0000-4000-8000-000000000131'
