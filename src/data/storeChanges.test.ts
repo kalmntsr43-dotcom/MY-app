@@ -106,6 +106,19 @@ describe('تنزيل سجل التغييرات التزايدية للمحل', (
       .rejects.toThrow('تراجع أو تكرر')
   })
 
+  it('يرفض فجوة مراجعة قبل تسليم المعاملة إلى طبقة التطبيق', async () => {
+    const { client } = createClient([{
+      data: {
+        store_id: storeId, after_revision: 0, next_revision: 2, current_revision: 2,
+        transactions: [transaction(2)], has_more: false,
+      },
+      error: null,
+    }])
+
+    await expect(downloadStoreChanges(client, storeId, 0))
+      .rejects.toThrow('فجوة في تسلسل مراجعات المزامنة')
+  })
+
   it('يرفض تجاوز حجم الصفحة المسموح قبل الاتصال بالخادم', async () => {
     const { client, rpc } = createClient([])
     await expect(downloadStoreChanges(client, storeId, 0, 101))
