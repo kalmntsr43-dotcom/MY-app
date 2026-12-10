@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { NavLink } from 'react-router-dom'
 import { db } from '../../data/db'
+import { executeWithOperationIntent } from '../../data/operationIntents'
 import { recordDamage } from '../../domain/operations'
 import { getStockMovements, recordStockCount } from '../../domain/inventory'
 import { formatMoney, parseIntegerAmount } from '../../domain/money'
@@ -97,7 +98,11 @@ export function InventoryScreen({ store }: Props) {
     setSavingAction('count')
     try {
       if (!productId) throw new Error('يرجى اختيار الصنف')
-      const count = await recordStockCount(store.id, productId, parseIntegerAmount(actualQuantity), undefined, undefined, undefined, variantId || undefined)
+      const command = { productId, variantId: variantId || undefined, actualQuantity: parseIntegerAmount(actualQuantity) }
+      const count = await executeWithOperationIntent(
+        { storeId: store.id, operationType: 'stock-count', payload: command },
+        (idempotencyKey) => recordStockCount(store.id, productId, command.actualQuantity, undefined, idempotencyKey, undefined, variantId || undefined),
+      )
       setSuccess(`فرق الجرد: ${count.difference}`)
       await reload()
     } catch (caught) {
@@ -114,14 +119,17 @@ export function InventoryScreen({ store }: Props) {
     setSavingAction('damage')
     try {
       if (!productId) throw new Error('يرجى اختيار الصنف')
-      await recordDamage({
+      const command = {
         storeId: store.id,
         productId,
         variantId: variantId || undefined,
         quantity: parseIntegerAmount(damageQuantity),
         note: damageNote,
-        idempotencyKey: crypto.randomUUID(),
-      })
+      }
+      await executeWithOperationIntent(
+        { storeId: store.id, operationType: 'inventory-damage', payload: command },
+        (idempotencyKey) => recordDamage({ ...command, idempotencyKey }),
+      )
       setSuccess('تم تسجيل التلف وتحديث المخزون')
       await reload()
     } catch (caught) {
