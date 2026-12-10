@@ -104,13 +104,13 @@ jobs:
           # enforce the DB prefix and loopback-only PostgreSQL address.
           psql "$DB_URL" -X -v ON_ERROR_STOP=1 -c 'CREATE DATABASE phase14_test_ci'
           PHASE14_TEST_DATABASE_URL="${DB_URL%/postgres}/phase14_test_ci"
-          pg_dump --format=custom --no-owner --exclude-schema=realtime --exclude-table-data=vault.secrets "$DB_URL" \
+          pg_dump --format=custom --no-owner --exclude-schema=realtime --exclude-schema=vault --exclude-table-data=vault.secrets "$DB_URL" \
             --file "$RUNNER_TEMP/local-supabase-migrated.dump"
           pg_restore --list "$RUNNER_TEMP/local-supabase-migrated.dump" \
             > "$RUNNER_TEMP/restore.list"
-          # These grants belong to privileged PostgreSQL maintenance/Vault functions
-          # and are not used by the app tests. Preserve schema/extension objects;
-          # omit only the restricted ACL TOC entries and record them as evidence.
+          # These grants belong to privileged PostgreSQL maintenance functions or
+          # optional Vault internals; neither is used by the app tests. Preserve
+          # the rest of the archive and record the filtered ACL TOC entries.
           grep -E 'pg_stat_statements_reset|pg_reload_conf|_crypto_aead_det_' "$RUNNER_TEMP/restore.list" \
             > "$PHASE14_EVIDENCE_DIR/excluded-extension-acl.txt" || true
           if ! grep -Eq 'pg_stat_statements_reset|pg_reload_conf|_crypto_aead_det_' "$PHASE14_EVIDENCE_DIR/excluded-extension-acl.txt"; then
