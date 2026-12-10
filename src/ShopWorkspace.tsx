@@ -10,6 +10,7 @@ import type { Store as StoreType } from './domain/types'
 import { getProductSyncConflict, processStoreSync, resolveProductSyncConflict, type ProductConflictResolution } from './data/syncWorker'
 import { downloadStoreSnapshot } from './data/storeSnapshot'
 import { hydrateEmptyStoreFromSnapshot } from './data/storeHydration'
+import { useWorkspaceTheme } from './components/AppShell'
 import { getAvailableWorkspaceStores } from './data/workspaceStores'
 import { subscribeDatabaseLifecycleNotice, type DatabaseLifecycleNotice } from './data/databaseLifecycle'
 import { isStaleDatabaseClientError } from './data/databaseCompatibility'
@@ -113,14 +114,12 @@ function WorkspaceError({ message, retry }: { message: string; retry: () => void
 }
 
 export default function ShopWorkspace() {
+  const { dark, toggleDark } = useWorkspaceTheme()
   const [store, setStore] = useState<StoreType | null>(null)
   const [availableStores, setAvailableStores] = useState<StoreType[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [moreOpen, setMoreOpen] = useState(false)
-  const [dark, setDark] = useState(() => {
-    try { return localStorage.getItem('daftar-al-mahall-theme-v1') === 'dark' } catch { return false }
-  })
   const [isAdmin, setIsAdmin] = useState(false)
   const [syncNotice, setSyncNotice] = useState('')
   const [productSyncConflict, setProductSyncConflict] = useState<{ id: string; name: string } | null>(null)
@@ -128,11 +127,6 @@ export default function ShopWorkspace() {
   const moreDialogRef = useRef<HTMLElement>(null)
   const moreCloseRef = useRef<HTMLButtonElement>(null)
   const location = useLocation()
-
-  useEffect(() => {
-    document.documentElement.classList.toggle('dark', dark)
-    try { localStorage.setItem('daftar-al-mahall-theme-v1', dark ? 'dark' : 'light') } catch { /* theme remains available for this session */ }
-  }, [dark])
 
   async function handleSignOut() {
     const { error: signOutError } = await getSupabaseClient().auth.signOut()
@@ -384,7 +378,7 @@ export default function ShopWorkspace() {
                 ))}
               </select>
             )}
-            <button type="button" onClick={() => setDark((value) => !value)} aria-label={dark ? "تفعيل الوضع النهاري" : "تفعيل الوضع الليلي"} aria-pressed={dark} title={dark ? "الوضع النهاري" : "الوضع الليلي"} className="flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 bg-white text-[#0f2a47] transition hover:bg-slate-50 dark:border-slate-600 dark:bg-slate-800 dark:text-orange-200 dark:hover:bg-slate-700">{dark ? <Sun size={18} /> : <Moon size={18} />}</button>
+            <button type="button" onClick={toggleDark} aria-label={dark ? "تفعيل الوضع النهاري" : "تفعيل الوضع الليلي"} aria-pressed={dark} title={dark ? "الوضع النهاري" : "الوضع الليلي"} className="flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 bg-white text-[#0f2a47] transition hover:bg-slate-50 dark:border-slate-600 dark:bg-slate-800 dark:text-orange-200 dark:hover:bg-slate-700">{dark ? <Sun size={18} /> : <Moon size={18} />}</button>
             <NavLink to="/settings" aria-label="إعدادات المحل" className="flex min-h-10 items-center gap-2 rounded-xl border border-slate-200 px-3 text-xs font-bold text-slate-700 transition hover:bg-slate-50">
               <Settings size={16} /><span className="hidden sm:inline">الإعدادات</span>
             </NavLink>

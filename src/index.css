@@ -1017,3 +1017,80 @@ input:focus, select:focus, textarea:focus {
 .page-settings .settings-section > h2 {
   margin-bottom: 12px;
 }
+
+
+/* Phase 2 shared design tokens and primitives, reconciled on top of current master. */
+:root {
+  --brand-950: #0B2038;
+  --brand-900: #0F2A47;
+  --brand-800: #1B3D5D;
+  --action-700: #C94D0B;
+  --action-800: #A33E08;
+  --action-soft: #FFF1E8;
+  --surface-muted: #F7F9FB;
+  --info: #245F8F;
+  --radius-control: 12px;
+  --radius-card: 18px;
+  --radius-panel: 24px;
+  --shadow-card: 0 6px 22px rgba(15, 42, 71, .045);
+  --shadow-floating: 0 16px 40px rgba(15, 42, 71, .12);
+  --focus-ring: 0 0 0 4px rgba(201, 77, 11, .16);
+}
+:root.dark {
+  --canvas: #0B1623;
+  --surface: #122337;
+  --surface-muted: #192E43;
+  --ink: #EDF3F8;
+  --muted: #B3C1CF;
+  --line: #2B4055;
+  --action-soft: #3A241A;
+}
+.ui-surface {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
+}
+.ui-button {
+  display: inline-flex;
+  min-height: 48px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border-radius: var(--radius-control);
+  padding: 0 16px;
+  font-weight: 700;
+  transition: background-color .15s ease, border-color .15s ease, transform .15s ease;
+}
+.ui-button:disabled { cursor: not-allowed; opacity: .45; }
+.ui-button-primary { background: var(--action-700); color: #fff; }
+.ui-button-primary:hover:not(:disabled) { background: var(--action-800); }
+.ui-button-secondary {
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--brand-900);
+}
+:root.dark .ui-button-secondary { color: var(--ink); }
+.ui-page-heading {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 20px;
+}
+.ui-page-heading__eyebrow {
+  margin-bottom: 4px;
+  color: var(--action-700);
+  font-size: 12px;
+  font-weight: 700;
+}
+.ui-page-heading__title {
+  color: var(--brand-900);
+  font-size: clamp(24px, 3vw, 32px);
+  font-weight: 900;
+  line-height: 1.25;
+}
+:root.dark .ui-page-heading__title { color: var(--ink); }
+@media (prefers-reduced-motion: reduce) {
+  .ui-button { transition: none; }
+}

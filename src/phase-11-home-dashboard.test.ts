@@ -1,0 +1,53 @@
+import { describe, expect, it } from 'vitest'
+
+const sourceFiles = import.meta.glob('./features/home/HomeDashboard.tsx', {
+  eager: true,
+  query: '?raw',
+  import: 'default',
+})
+const dashboard = sourceFiles['./features/home/HomeDashboard.tsx'] as string
+
+describe('phase 11 home dashboard experience', () => {
+  it('keeps the direct sale action prominent', () => {
+    expect(dashboard).toContain('to="/pos"')
+    expect(dashboard).toContain('ابدأ البيع الآن')
+  })
+
+  it('announces loading state accessibly without changing report calculations', () => {
+    expect(dashboard).toContain('aria-busy={loading}')
+    expect(dashboard).toContain('role="status" aria-label="جارٍ تحميل ملخص المحل"')
+    expect(dashboard).toContain("buildStoreReport(store.id, 'today')")
+  })
+
+  it('shows a retry action when the summary cannot be loaded', () => {
+    expect(dashboard).toContain('role="alert"')
+    expect(dashboard).toContain('setReloadKey((value) => value + 1)')
+    expect(dashboard).toContain('إعادة تحميل الملخص')
+  })
+
+  it('guides a store with no active products through first setup', () => {
+    expect(dashboard).toContain('data.productCount === 0')
+    expect(dashboard).toContain('لنبدأ بتجهيز محلك')
+    expect(dashboard).toContain('إضافة الأصناف')
+  })
+
+  it('distinguishes a store with products but no net sales today', () => {
+    expect(dashboard).toContain('data.productCount > 0 && data.sales === 0')
+    expect(dashboard).toContain('لم تُسجّل مبيعات صافية اليوم بعد')
+  })
+
+  it('keeps daily task shortcuts available in a predictable order', () => {
+    const destinations = ["to: '/purchases'", "to: '/inventory'", "to: '/debts'", "to: '/reports'"]
+    const positions = destinations.map((destination) => dashboard.indexOf(destination))
+    expect(positions.every((position) => position >= 0)).toBe(true)
+    expect(positions).toEqual([...positions].sort((a, b) => a - b))
+  })
+
+  it('continues to display report values from the existing report fields', () => {
+    for (const field of ['report.sales', 'report.profit', 'report.cashBalance', 'report.currentCustomerDebt', 'report.currentSupplierDebt']) {
+      expect(dashboard).toContain(field)
+    }
+    expect(dashboard).toContain('formatMoney(data.sales)')
+    expect(dashboard).toContain('formatMoney(data.profit)')
+  })
+})
