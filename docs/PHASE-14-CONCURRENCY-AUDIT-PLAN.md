@@ -577,7 +577,7 @@ Updated `src/data/syncDependencies.test.ts` to cover:
 
 ## 24. F14-18 producer-side idempotency-key source audit
 
-**Status: source inventory and documentation; no runtime changes.** The branch-wide TypeScript scan found 23 textual `enqueueSyncEvent` call sites across `operations.ts` (12), `products.ts` (3), `productVariants.ts` (3), and `setup.ts` (5). There are 21 distinct event names in the Outbox worker, but call-site count is 23 because setup emits several child events.
+**Status: source inventory and documentation; no runtime changes.** The branch-wide TypeScript scan found 24 textual `enqueueSyncEvent` call sites across `operations.ts` (12), `products.ts` (3), `productVariants.ts` (3), and `setup.ts` (6). There are 21 distinct event names in the Outbox worker, but call-site count is 23 because setup emits several child events.
 
 - Financial/inventory operations take a required caller-provided `idempotencyKey`, copy it to the operation/business/audit record, and pass the same key to Outbox. Stability depends on the caller reusing the same key for the same user intent; a full UI-entry-point lifecycle proof remains open.
 - Product create/update/archive use product ID + a fresh timestamp. Variant create uses variant ID; variant update/archive use variant ID + fresh timestamp. Timestamp-derived keys can differ if the same intent is re-entered, although they distinguish legitimate later edits.
