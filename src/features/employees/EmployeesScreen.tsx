@@ -1,7 +1,9 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { Employee, EmployeeLedgerEntry, EmployeePayTerm, EmployeeWorkEntry, Store } from '../../domain/types'
 import { createEmployee, createPayTerm, getEmployeeBalance, listEmployees, postEmployeeMovement, recordWork, approveWork, reverseEmployeeMovement, setEmployeeStatus, type EmployeeBalance } from '../../domain/employeeLedger'
 import { db } from '../../data/db'
+import { approveCloudWork, createCloudEmployee, createCloudPayTerm, loadEmployeeCloudBundle, postCloudEmployeeMovement, recordCloudWork, reverseCloudEmployeeMovement, setCloudEmployeeStatus } from '../../data/employeeCloud'
+import { summarizeEmployeeLedger } from '../../domain/employeeLedger'
 
 const money = (value: number) => `${Math.round(value).toLocaleString('en-US')} ر.ي`
 const today = () => { const d = new Date(); return [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')].join('-') }
@@ -36,11 +38,36 @@ export function EmployeesScreen({ store }: { store: Store }) {
   const [movementDescription, setMovementDescription] = useState('')
   const [movementReason, setMovementReason] = useState('')
   const [movementDate, setMovementDate] = useState(today())
+  const pendingKeys = useRef(new Map<string, { fingerprint: string; key: string }>())
+  const cloudEnabled = store.syncStatus === 'linked'
+  function getActionKey(slot: string, fingerprint: string) {
+    const existing = pendingKeys.current.get(slot)
+    if (existing?.fingerprint === fingerprint) return existing.key
+    const key = 'employee-' + slot + ':' + crypto.randomUUID()
+    pendingKeys.current.set(slot, { fingerprint, key })
+    return key
+  }
+  function clearActionKey(slot: string) { pendingKeys.current.delete(slot) }
 
   const selected = employees.find(item => item.id === selectedId) ?? null
-  const canManage = store.role === 'owner'
+  const canManage = cloudEnabled ? store.role === 'owner' || store.role === 'manager' : store.role === 'owner'
 
   async function refresh(nextId = selectedId) {
+    if (cloudEnabled) {
+      const bundle = await loadEmployeeCloudBundle(store.id)
+      const all = bundle.employees.sort((a,b) => a.fullName.localeCompare(b.fullName, 'ar'))
+      setEmployees(all)
+      const activeId = all.some(item => item.id === nextId) ? nextId : all[0]?.id ?? ''
+      setSelectedId(activeId)
+      if (!activeId) { setTerms([]); setWork([]); setLedger([]); setBalance(null); return }
+      const nextTerms = bundle.payTerms.filter(item => item.employeeId === activeId).sort((a,b)=>b.effectiveFrom.localeCompare(a.effectiveFrom))
+      const nextWork = bundle.workEntries.filter(item => item.employeeId === activeId).sort((a,b)=>b.workDate.localeCompare(a.workDate))
+      const nextLedger = bundle.ledgerEntries.filter(item => item.employeeId === activeId).sort((a,b)=>b.dateKey.localeCompare(a.dateKey) || b.createdAt.localeCompare(a.createdAt))
+      setTerms(nextTerms); setWork(nextWork); setLedger(nextLedger)
+      setBalance(bundle.balanceByEmployee.get(activeId) ?? summarizeEmployeeLedger([]))
+      setPayTermId(nextTerms.find(t=>!t.effectiveTo)?.id ?? nextTerms[0]?.id ?? '')
+      return
+    }
     const all = await listEmployees(store.id)
     setEmployees(all.sort((a,b) => a.fullName.localeCompare(b.fullName, 'ar')))
     const activeId = all.some(item => item.id === nextId) ? nextId : all[0]?.id ?? ''
@@ -59,12 +86,12 @@ export function EmployeesScreen({ store }: { store: Store }) {
     setPayTermId(nextTerms.find(t=>!t.effectiveTo)?.id ?? nextTerms[0]?.id ?? '')
   }
 
-  useEffect(() => { void refresh('') }, [store.id])
-  useEffect(() => { if (selectedId) void refresh(selectedId) }, [selectedId])
+  useEffect(() => { void refresh('').catch((caught) => setError(caught instanceof Error ? caught.message : 'تعذر تحميل بيانات الموظفين.')) }, [store.id, cloudEnabled])
+  useEffect(() => { if (selectedId) void refresh(selectedId).catch((caught) => setError(caught instanceof Error ? caught.message : 'تعذر تحديث بيانات الموظف.')) }, [selectedId])
 
-  async function run(action: () => Promise<unknown>, message: string) {
+  async function run(action: () => Promise<unknown>, message: string, afterSuccess?: () => void) {
     setBusy(true); setError(''); setSuccess('')
-    try { await action(); await refresh(selectedId); setSuccess(message) }
+    try { await action(); await refresh(selectedId); afterSuccess?.(); setSuccess(message) }
     catch (caught) { setError(caught instanceof Error ? caught.message : 'تعذر تنفيذ العملية.') }
     finally { setBusy(false) }
   }
@@ -78,7 +105,7 @@ export function EmployeesScreen({ store }: { store: Store }) {
       <p className="mt-2 text-sm leading-7 text-slate-200">ملف مستقل لكل موظف، واستحقاق فقط مقابل عمل مسجل ومعتمد. لا علاقة لهذا السجل بديون العملاء أو الموردين.</p>
     </header>
     <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm leading-6 text-amber-950">
-      <strong>تنبيه تشغيل مهم:</strong> هذه النسخة تحفظ سجلات الموظفين محلياً على هذا الجهاز. لم يُفعّل ربطها بالمزامنة السحابية أو الصندوق بعد؛ لا تعتمد عليها بين الأجهزة قبل استكمال بوابة المزامنة وربط الصندوق. الدور المحلي ليس حماية خادمية.
+      {cloudEnabled ? <><strong>اتصال سحابي مباشر:</strong> تُحمّل بيانات الموظفين من الخادم، وتُنفذ العمليات الحساسة عبر إجراءات خادمية بصلاحيات المالك أو المدير. لا تُرسل بيانات الرواتب إلى مزامنة الكاشير العامة.</> : <><strong>وضع محلي:</strong> بيانات الموظفين محفوظة على هذا الجهاز فقط حتى يكتمل ربط المحل السحابي. لا تعتمد عليها بين الأجهزة حالياً.</>}
     </div>
     {error && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800">{error}</p>}
     {success && <p role="status" className="rounded-xl border border-green-200 bg-green-50 p-3 text-sm text-green-800">{success}</p>}
@@ -91,7 +118,7 @@ export function EmployeesScreen({ store }: { store: Store }) {
         </div>
         <details className="mt-4 rounded-xl border border-slate-200 p-3" open={!employees.length}>
           <summary className="min-h-10 cursor-pointer py-2 font-extrabold text-[#C94D0B]">إضافة موظف</summary>
-          <form className="mt-3 space-y-2" onSubmit={e=>{e.preventDefault();void run(async()=>{const item=await createEmployee({storeId:store.id,fullName:name,phone,jobTitle,startedOn});setName('');setPhone('');setJobTitle('');await refresh(item.id)},'تم تسجيل الموظف.')}}>
+          <form className="mt-3 space-y-2" onSubmit={e=>{e.preventDefault();const fingerprint=JSON.stringify([name,phone,jobTitle,startedOn]);const key=getActionKey('create',fingerprint);void run(async()=>{let employeeId:string;if(cloudEnabled){employeeId=await createCloudEmployee({storeId:store.id,fullName:name,phone,jobTitle,startedOn,idempotencyKey:key})}else{const item=await createEmployee({storeId:store.id,fullName:name,phone,jobTitle,startedOn});employeeId=item.id}setName('');setPhone('');setJobTitle('');await refresh(employeeId)},'تم تسجيل الموظف.',()=>clearActionKey('create'))}}>
             <input required value={name} onChange={e=>setName(e.target.value)} placeholder="اسم الموظف *" className="min-h-12 w-full rounded-xl border px-3"/>
             <input value={phone} onChange={e=>setPhone(e.target.value)} placeholder="رقم الهاتف (اختياري)" className="min-h-12 w-full rounded-xl border px-3"/>
             <input list="employee-job-options" value={jobTitle} onChange={e=>setJobTitle(e.target.value)} placeholder="المسمى أو المهمة — اختر أو اكتب واحفظ" className="min-h-12 w-full rounded-xl border px-3"/>
@@ -104,13 +131,13 @@ export function EmployeesScreen({ store }: { store: Store }) {
       <section className="min-w-0 space-y-4">
         {selected && <>
           <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
-            <div className="flex flex-wrap items-start justify-between gap-3"><div><p className="text-xs font-bold text-[#C94D0B]">ملف الموظف</p><h2 className="text-xl font-black text-[#0F2A47]">{selected.fullName}</h2><p className="mt-1 text-sm text-slate-500">{selected.jobTitle || 'بدون مسمى'}{selected.phone ? ' · '+selected.phone : ''}</p></div><button type="button" disabled={busy} onClick={()=>void run(()=>setEmployeeStatus(store.id,selected.id,selected.status==='active'?'inactive':'active'),selected.status==='active'?'تم إيقاف الموظف.':'تم إعادة تفعيل الموظف.')} className="min-h-11 rounded-xl border border-slate-300 px-3 text-sm font-bold">{selected.status==='active'?'إيقاف الموظف':'إعادة التفعيل'}</button></div>
+            <div className="flex flex-wrap items-start justify-between gap-3"><div><p className="text-xs font-bold text-[#C94D0B]">ملف الموظف</p><h2 className="text-xl font-black text-[#0F2A47]">{selected.fullName}</h2><p className="mt-1 text-sm text-slate-500">{selected.jobTitle || 'بدون مسمى'}{selected.phone ? ' · '+selected.phone : ''}</p></div><button type="button" disabled={busy} onClick={()=>void run(()=>cloudEnabled?setCloudEmployeeStatus(store.id,selected.id,selected.status==='active'?'inactive':'active'):setEmployeeStatus(store.id,selected.id,selected.status==='active'?'inactive':'active'),selected.status==='active'?'تم إيقاف الموظف.':'تم إعادة تفعيل الموظف.')} className="min-h-11 rounded-xl border border-slate-300 px-3 text-sm font-bold">{selected.status==='active'?'إيقاف الموظف':'إعادة التفعيل'}</button></div>
             <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
               {[['إجمالي المكتسب',balance?.earned??0],['المدفوع',balance?.paid??0],['الخصومات',balance?.deductions??0],['صافي المستحق',balance?.payable??0],['السلف المصروفة',balance?.advancesIssued??0],['السلف المسددة',((balance?.advancesRepaid??0)+(balance?.advancesRecovered??0))],['رصيد السلف',balance?.advanceBalance??0]].map(([label,value])=><div key={String(label)} className="rounded-xl bg-slate-50 p-3"><p className="text-[11px] font-bold text-slate-500">{label}</p><p className="mt-1 break-words text-sm font-black tabular-nums text-[#0F2A47]">{money(Number(value))}</p></div>)}
             </div>
           </div>
           <div className="grid gap-3 md:grid-cols-2">
-            <form onSubmit={e=>{e.preventDefault();void run(()=>createPayTerm({storeId:store.id,employeeId:selected.id,frequency,amountYer:Number(amount),workUnit,standardUnitsPerPeriod:Number(standardUnits),effectiveFrom}), 'تم حفظ اتفاق الأجر الجديد.')}} className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+            <form onSubmit={e=>{e.preventDefault();void run(()=>cloudEnabled?createCloudPayTerm({storeId:store.id,employeeId:selected.id,frequency,amountYer:Number(amount),workUnit,standardUnitsPerPeriod:Number(standardUnits),effectiveFrom}):createPayTerm({storeId:store.id,employeeId:selected.id,frequency,amountYer:Number(amount),workUnit,standardUnitsPerPeriod:Number(standardUnits),effectiveFrom}), 'تم حفظ اتفاق الأجر الجديد.')}} className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
               <h3 className="font-black text-[#0F2A47]">اتفاق الأجر</h3>
               <select value={frequency} onChange={e=>{const v=e.target.value as typeof frequency;setFrequency(v);if(v==='daily')setStandardUnits('1')}} className="min-h-12 w-full rounded-xl border px-3"><option value="daily">يومي</option><option value="weekly">أسبوعي</option><option value="monthly">شهري</option></select>
               <input required type="number" min="1" step="1" value={amount} onChange={e=>setAmount(e.target.value)} placeholder="مبلغ الفترة بالريال اليمني" className="min-h-12 w-full rounded-xl border px-3"/>
@@ -121,17 +148,17 @@ export function EmployeesScreen({ store }: { store: Store }) {
               <p className="text-xs leading-5 text-slate-500">الأجر الأسبوعي/الشهري يوزع على عدد الوحدات القياسية الذي تحدده هنا، ثم يُحتسب فقط ما سُجل واعتمد. التقريب إلى أقرب ريال صحيح.</p>
               {terms.map(term=><div key={term.id} className="rounded-lg bg-slate-50 p-2 text-xs">{term.frequency==='daily'?'يومي':term.frequency==='weekly'?'أسبوعي':'شهري'} · {money(term.amountYer)} · {term.standardUnitsPerPeriod} {unitLabel(term.workUnit)} · {term.effectiveFrom}{term.effectiveTo?' إلى '+term.effectiveTo:' · مفتوح'}</div>)}
             </form>
-            <form onSubmit={e=>{e.preventDefault();void run(()=>recordWork({storeId:store.id,employeeId:selected.id,payTermId,workDate,workUnit:terms.find(t=>t.id===payTermId)?.workUnit??'day',quantity:Number(quantity),note:workNote}), 'تم تسجيل العمل كمسودة؛ اعتمده بعد المراجعة لإنشاء الاستحقاق.')}} className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+            <form onSubmit={e=>{e.preventDefault();const fingerprint=JSON.stringify([selected.id,payTermId,workDate,quantity,workNote]);const key=getActionKey('work',fingerprint);const input={storeId:store.id,employeeId:selected.id,payTermId,workDate,workUnit:terms.find(t=>t.id===payTermId)?.workUnit??'day',quantity:Number(quantity),note:workNote};void run(()=>cloudEnabled?recordCloudWork({...input,idempotencyKey:key}):recordWork(input), 'تم تسجيل العمل كمسودة؛ اعتمده بعد المراجعة لإنشاء الاستحقاق.',()=>clearActionKey('work'))}} className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
               <h3 className="font-black text-[#0F2A47]">تسجيل العمل الفعلي</h3>
               <select required value={payTermId} onChange={e=>setPayTermId(e.target.value)} className="min-h-12 w-full rounded-xl border px-3"><option value="">اختر اتفاق الأجر</option>{terms.map(t=><option key={t.id} value={t.id}>{t.frequency==='daily'?'يومي':t.frequency==='weekly'?'أسبوعي':'شهري'} · {money(t.amountYer)} · {unitLabel(t.workUnit)}</option>)}</select>
               <label className="block text-xs font-bold text-slate-600">تاريخ العمل<input type="date" value={workDate} onChange={e=>setWorkDate(e.target.value)} className="mt-1 min-h-12 w-full rounded-xl border px-3"/></label>
               <input required type="number" min="1" step="1" value={quantity} onChange={e=>setQuantity(e.target.value)} placeholder="عدد الوحدات الفعلية" className="min-h-12 w-full rounded-xl border px-3"/>
               <input value={workNote} onChange={e=>setWorkNote(e.target.value)} placeholder="ملاحظة اختيارية" className="min-h-12 w-full rounded-xl border px-3"/>
               <button disabled={busy||!payTermId} className="min-h-12 w-full rounded-xl bg-[#C94D0B] font-bold text-white disabled:opacity-50">حفظ سجل العمل</button>
-              {work.slice(0,8).map(item=><div key={item.id} className="flex items-center justify-between gap-2 rounded-lg bg-slate-50 p-2 text-xs"><span>{item.workDate} · {item.quantity} {unitLabel(item.workUnit)} · {item.status==='draft'?'مسودة':item.status==='approved'?'معتمد':'معكوس'}</span>{item.status==='draft'&&<button type="button" disabled={busy} onClick={()=>void run(()=>approveWork(store.id,item.id),'تم اعتماد العمل وإنشاء استحقاق الأجر.')} className="min-h-9 rounded-lg bg-[#0F2A47] px-3 font-bold text-white">اعتماد</button>}</div>)}
+              {work.slice(0,8).map(item=><div key={item.id} className="flex items-center justify-between gap-2 rounded-lg bg-slate-50 p-2 text-xs"><span>{item.workDate} · {item.quantity} {unitLabel(item.workUnit)} · {item.status==='draft'?'مسودة':item.status==='approved'?'معتمد':'معكوس'}</span>{item.status==='draft'&&<button type="button" disabled={busy} onClick={()=>void run(()=>cloudEnabled?approveCloudWork(store.id,item.id):approveWork(store.id,item.id),'تم اعتماد العمل وإنشاء استحقاق الأجر.')} className="min-h-9 rounded-lg bg-[#0F2A47] px-3 font-bold text-white">اعتماد</button>}</div>)}
             </form>
           </div>
-          <form onSubmit={e=>{e.preventDefault();void run(()=>postEmployeeMovement({storeId:store.id,employeeId:selected.id,movementType,amountYer:Number(movementAmount),dateKey:movementDate,description:movementDescription,reason:movementReason}), 'تم تسجيل الحركة في كشف الموظف.')}} className="grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:grid-cols-2 sm:p-5">
+          <form onSubmit={e=>{e.preventDefault();const fingerprint=JSON.stringify([selected.id,movementType,movementAmount,movementDate,movementDescription,movementReason]);const key=getActionKey('movement',fingerprint);const input={storeId:store.id,employeeId:selected.id,movementType,amountYer:Number(movementAmount),dateKey:movementDate,description:movementDescription,reason:movementReason};void run(()=>cloudEnabled?postCloudEmployeeMovement({...input,idempotencyKey:key}):postEmployeeMovement(input), 'تم تسجيل الحركة في كشف الموظف.',()=>clearActionKey('movement'))}} className="grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:grid-cols-2 sm:p-5">
             <div className="sm:col-span-2"><h3 className="font-black text-[#0F2A47]">إضافة حركة مالية</h3><p className="mt-1 text-xs text-slate-500">كل حركة مستقلة، ولا يمكن حذفها بعد تسجيلها؛ التصحيح بعكس موثق.</p></div>
             <select value={movementType} onChange={e=>setMovementType(e.target.value as typeof movementType)} className="min-h-12 rounded-xl border px-3">{[['payment','دفعة أجر'],['bonus_accrual','مكافأة'],['deduction','خصم'],['advance_issued','صرف سلفة'],['advance_recovery','استقطاع سلفة من المستحق'],['advance_repayment','إعادة سداد السلفة نقداً']].map(([v,l])=><option key={v} value={v}>{l}</option>)}</select>
             <input required type="number" min="1" step="1" value={movementAmount} onChange={e=>setMovementAmount(e.target.value)} placeholder="المبلغ بالريال اليمني" className="min-h-12 rounded-xl border px-3"/>
@@ -142,7 +169,7 @@ export function EmployeesScreen({ store }: { store: Store }) {
           </form>
           <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
             <h3 className="font-black text-[#0F2A47]">كشف الحساب</h3>
-            <div className="mt-3 space-y-2">{ledger.map(item=><article key={item.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-100 p-3"><div className="min-w-0"><p className="font-bold text-slate-800">{movementLabel[item.movementType]??item.movementType}</p><p className="mt-1 text-xs text-slate-500">{item.dateKey} · {item.description}{item.reason?' · '+item.reason:''}</p><p className="text-[11px] text-slate-400">أثر المستحق: {money(item.payableDelta)} · أثر السلف: {money(item.advanceBalanceDelta)}</p></div><div className="flex items-center gap-2"><strong className="whitespace-nowrap text-sm tabular-nums text-[#0F2A47]">{money(item.amountYer)}</strong>{item.movementType!=='reversal'&&!ledger.some(x=>x.reversalOfId===item.id)&&<button type="button" disabled={busy} onClick={()=>{const reason=window.prompt('اكتب سبب عكس الحركة:');if(reason?.trim())void run(()=>reverseEmployeeMovement(store.id,selected.id,item.id,reason),'تم تسجيل الحركة العكسية دون حذف الأصل.')}} className="min-h-10 rounded-lg border border-red-200 px-2 text-xs font-bold text-red-700">عكس</button>}</div></article>)}
+            <div className="mt-3 space-y-2">{ledger.map(item=><article key={item.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-100 p-3"><div className="min-w-0"><p className="font-bold text-slate-800">{movementLabel[item.movementType]??item.movementType}</p><p className="mt-1 text-xs text-slate-500">{item.dateKey} · {item.description}{item.reason?' · '+item.reason:''}</p><p className="text-[11px] text-slate-400">أثر المستحق: {money(item.payableDelta)} · أثر السلف: {money(item.advanceBalanceDelta)}</p></div><div className="flex items-center gap-2"><strong className="whitespace-nowrap text-sm tabular-nums text-[#0F2A47]">{money(item.amountYer)}</strong>{item.movementType!=='reversal'&&!ledger.some(x=>x.reversalOfId===item.id)&&<button type="button" disabled={busy} onClick={()=>{const reason=window.prompt('اكتب سبب عكس الحركة:');if(reason?.trim())void run(()=>cloudEnabled?reverseCloudEmployeeMovement(store.id,selected.id,item.id,reason):reverseEmployeeMovement(store.id,selected.id,item.id,reason),'تم تسجيل الحركة العكسية دون حذف الأصل.')}} className="min-h-10 rounded-lg border border-red-200 px-2 text-xs font-bold text-red-700">عكس</button>}</div></article>)}
               {!ledger.length&&<p className="rounded-xl bg-slate-50 p-3 text-sm text-slate-500">لا توجد حركات مالية بعد.</p>}</div>
           </section>
         </>}
