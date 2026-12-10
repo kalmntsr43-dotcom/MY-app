@@ -1,6 +1,6 @@
 begin;
 
-select plan(19);
+select plan(25);
 
 insert into auth.users (
   id,aud,role,email,encrypted_password,email_confirmed_at,
@@ -246,12 +246,79 @@ select is(
 );
 
 select throws_ok(
-  $$ select public.read_store_snapshot(
+  $ select public.read_store_snapshot(
        (select snapshot_id from snapshot_test_state),0,10
-     ) $$,
+     ) $,
   'P0002',
   'snapshot_not_found_or_expired',
   'finished snapshot can no longer be read'
+);
+
+select throws_ok(
+  $ select public.begin_store_snapshot(
+       '10000000-0000-4000-8000-000000000131',
+       'snapshot-test-request-131'
+     ) $,
+  'P0002',
+  'snapshot_request_finished',
+  'a finished request key cannot create a replacement snapshot'
+);
+
+create temporary table snapshot_expiry_test_state (
+  snapshot_id uuid primary key,
+  base_revision bigint not null
+);
+
+insert into snapshot_expiry_test_state(snapshot_id,base_revision)
+select
+  (result->>'snapshot_id')::uuid,
+  (result->>'base_revision')::bigint
+from (
+  select public.begin_store_snapshot(
+    '10000000-0000-4000-8000-000000000131',
+    'snapshot-expiry-request-131'
+  ) as result
+) started;
+
+reset role;
+update private.store_snapshot_requests
+set expires_at=now() - interval '1 second'
+where store_id='10000000-0000-4000-8000-000000000131'
+  and user_id='00000000-0000-4000-8000-000000000131'
+  and request_key='snapshot-expiry-request-131';
+update public.store_sync_snapshots
+set expires_at=now() - interval '1 second'
+where id=(select snapshot_id from snapshot_expiry_test_state);
+
+set local role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000131',true);
+
+select throws_ok(
+  $ select public.begin_store_snapshot(
+       '10000000-0000-4000-8000-000000000131',
+       'snapshot-expiry-request-131'
+     ) $,
+  'P0002',
+  'snapshot_request_expired',
+  'an expired request key fails closed instead of creating a new snapshot'
+);
+
+select is(
+  (public.begin_store_snapshot(
+    '10000000-0000-4000-8000-000000000131',
+    'snapshot-after-expiry-new-key-131'
+  )->>'base_revision')::bigint,
+  (select base_revision from snapshot_expiry_test_state),
+  'a new request key can start a snapshot at the unchanged revision boundary'
+);
+
+select isnt(
+  (public.begin_store_snapshot(
+    '10000000-0000-4000-8000-000000000131',
+    'snapshot-after-expiry-another-key-131'
+  )->>'snapshot_id')::uuid,
+  (select snapshot_id from snapshot_expiry_test_state),
+  'a distinct key creates a distinct snapshot rather than reusing the expired identity'
 );
 
 select ok(
