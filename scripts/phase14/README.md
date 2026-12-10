@@ -38,3 +38,20 @@ machine-readable reconciliation report are not yet implemented. A successful
 launcher exit alone is not proof of any business invariant. The financial
 schedules listed in
 `docs/PHASE-14-F14-80-VARIANT-CONCURRENCY-RECOVERY-ACCEPTANCE.md` remain open.
+
+
+## Activation-code single-use race scenario
+
+A parameterized scenario is available:
+- `schedules/activation-redemption-session-a.sql`
+- `schedules/activation-redemption-session-b.sql`
+- `run-activation-redemption-race.sh`
+
+Pre-provision, in the disposable local test database only:
+1. Two distinct Auth users with active, eligible `account_access` rows.
+2. One active activation code with `max_redemptions = 1`, not expired, and its plaintext value available to the test operator.
+3. Existing migrations applied to this disposable database.
+
+Set `PHASE14_SESSION_A_USER_ID`, `PHASE14_SESSION_B_USER_ID`, and `PHASE14_ACTIVATION_CODE`, then run the wrapper. It launches both independent sessions through the safety-checked two-session runner, asserts one successful RPC and one expected rejection, and reconciles one counter increment and one redemption row. The code is not printed by the wrapper. Do not use production or shared development credentials/data.
+
+This schedule is authored but unexecuted. It covers activation redemption only; it is not evidence for financial concurrency or employee/variant synchronization.
