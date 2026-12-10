@@ -96,6 +96,7 @@ function parseChange(value: unknown, previousSequence: number): StoreChange {
 function parseTransaction(value: unknown, storeId: string, previousRevision: number): StoreChangeTransaction {
   const row = asRecord(value, 'معاملة التغييرات')
   const revision = requiredInteger(row.revision, 'رقم المراجعة', 1)
+  if (revision <= previousRevision) throw new Error('مؤشر مراجعات المزامنة تراجع أو تكرر.')
   if (revision !== previousRevision + 1) throw new Error('فجوة في تسلسل مراجعات المزامنة؛ أوقفنا تنزيل الصفحة قبل تطبيقها.')
   const transactionId = requiredInteger(row.transaction_id, 'معرّف معاملة قاعدة البيانات', 1)
   const committedAt = requiredString(row.committed_at, 'وقت اعتماد المعاملة')
