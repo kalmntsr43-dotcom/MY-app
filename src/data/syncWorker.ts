@@ -42,6 +42,7 @@ const SUPPORTED_EVENTS: SyncEventType[] = [
   'customer.created',
   'supplier.created',
   'debt.opening_created',
+  'day_close.created',
 ]
 
 export interface SyncWorkerSummary {
@@ -53,6 +54,7 @@ export interface SyncWorkerSummary {
 }
 
 type JsonRecord = Record<string, unknown>
+type SyncWorkerEntityType = SyncEntityType | 'dayClose'
 
 function asRecord(value: unknown, label: string): JsonRecord {
   if (!value || typeof value !== 'object' || Array.isArray(value)) {
@@ -75,7 +77,7 @@ function requiredNumber(value: unknown, label: string): number {
   return value
 }
 
-function expectedEntityType(eventType: SyncEventType): SyncEntityType {
+function expectedEntityType(eventType: SyncEventType): SyncWorkerEntityType {
   switch (eventType) {
     case 'product.created':
     case 'product.updated':
@@ -115,6 +117,8 @@ function expectedEntityType(eventType: SyncEventType): SyncEntityType {
       return 'debt'
     case 'cash.opening_created':
       return 'cashAccount'
+    case 'day_close.created':
+      return 'dayClose'
     default:
       throw new Error('نوع حدث المزامنة غير مدعوم في هذا الإصدار.')
   }
@@ -756,6 +760,29 @@ async function applyEvent(event: SyncOutboxRecord): Promise<void> {
       p_opening_balance: requiredNumber(account.openingBalance, 'الرصيد الافتتاحي'),
       p_date_key: requiredString(account.openedDateKey, 'تاريخ فتح الصندوق'),
     }
+  } else if (event.eventType === 'day_close.created') {
+    const close = asRecord(payload.dayClose, 'إقفال اليوم')
+    localId = requiredString(close.id, 'معرّف إقفال اليوم')
+    if (close.storeId !== event.storeId || close.idempotencyKey !== event.idempotencyKey) {
+      throw new Error('سجل إقفال اليوم لا يطابق هوية المحل أو مفتاح العملية.')
+    }
+    const expectedCash = requiredSignedInteger(close.expectedCash, 'النقد المتوقع عند الإقفال')
+    const actualCash = requiredNumber(close.actualCash, 'النقد الفعلي عند الإقفال')
+    const difference = requiredSignedInteger(close.difference, 'فرق الإقفال')
+    if (difference !== actualCash - expectedCash) {
+      throw new Error('فرق إقفال اليوم لا يطابق النقد الفعلي والمتوقع.')
+    }
+    functionName = 'apply_day_close_sync_event'
+    args = {
+      p_store_id: event.storeId,
+      p_local_day_close_id: localId,
+      p_date_key: requiredString(close.dateKey, 'تاريخ الإقفال'),
+      p_expected_cash: expectedCash,
+      p_actual_cash: actualCash,
+      p_difference: difference,
+      p_note: typeof close.note === 'string' ? close.note : null,
+      p_event_key: event.idempotencyKey,
+    }
   } else {
     throw new Error('نوع حدث المزامنة غير مدعوم في هذا الإصدار.')
   }
@@ -800,12 +827,16 @@ async function applyEvent(event: SyncOutboxRecord): Promise<void> {
     }
   }
 
-  await saveSyncEntityMapping({
-    storeId: event.storeId,
-    entityType,
-    localId,
-    remoteId,
-  })
+  if (entityType === 'dayClose') {
+    if (remoteId !== localId) throw new Error('معرّف إقفال اليوم السحابي لا يطابق المعرّف المحلي.')
+  } else {
+    await saveSyncEntityMapping({
+      storeId: event.storeId,
+      entityType,
+      localId,
+      remoteId,
+    })
+  }
 
   if (event.eventType === 'inventory.damage_created' || event.eventType === 'inventory.stock_count_created') {
     const movement = asRecord((payload.stockMovements as unknown[])[0], 'حركة المخزون')

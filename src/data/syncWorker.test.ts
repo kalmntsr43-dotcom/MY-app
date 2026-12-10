@@ -212,6 +212,50 @@ beforeEach(async () => {
 })
 
 describe('ordered sync worker', () => {
+  it('uploads day-close records with the same identity and durable idempotency key', async () => {
+    const close = {
+      id: 'day-close-local-001',
+      storeId: STORE_ID,
+      createdAt: '2026-12-10T10:00:00.000Z',
+      updatedAt: '2026-12-10T10:00:00.000Z',
+      dateKey: '2026-12-10',
+      expectedCash: 1200,
+      actualCash: 1150,
+      difference: -50,
+      note: 'مراجعة الصندوق',
+      idempotencyKey: 'day-close-stable-key-001',
+    }
+    await enqueueSyncEvent({
+      storeId: STORE_ID,
+      eventType: 'day_close.created',
+      idempotencyKey: close.idempotencyKey,
+      payload: { schemaVersion: 1, dayClose: close },
+    })
+    const rpc = vi.fn(async (name: string, args: Record<string, unknown>) => {
+      expect(name).toBe('apply_day_close_sync_event')
+      return {
+        data: { ok: true, entityType: 'dayClose', remoteId: close.id },
+        error: null,
+      }
+    })
+    vi.mocked(getSupabaseClient).mockReturnValue({ rpc } as never)
+
+    const result = await processSyncQueue(STORE_ID)
+
+    expect(result).toMatchObject({ claimed: 1, synced: 1, failed: 0, remaining: 0 })
+    expect(rpc).toHaveBeenCalledWith('apply_day_close_sync_event', {
+      p_store_id: STORE_ID,
+      p_local_day_close_id: close.id,
+      p_date_key: close.dateKey,
+      p_expected_cash: close.expectedCash,
+      p_actual_cash: close.actualCash,
+      p_difference: close.difference,
+      p_note: close.note,
+      p_event_key: close.idempotencyKey,
+    })
+    expect(await db.syncEntityMappings.where('localId').equals(close.id).count()).toBe(0)
+    expect(await db.syncOutbox.get((await db.syncOutbox.toArray())[0]?.id ?? '')).toBeUndefined()
+  })
   it('keeps a locally created store Outbox untouched until cloud linking is approved', async () => {
     const rpc = vi.fn()
     vi.mocked(getSupabaseClient).mockReturnValue({ rpc } as never)
