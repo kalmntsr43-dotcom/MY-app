@@ -53,8 +53,8 @@ export function parseAccountAccessRows(value: unknown, now = Date.now()): Accoun
       (status !== 'active' && status !== 'blocked') ||
       !isTimestamp(trialStartedAt) ||
       Date.parse(trialStartedAt) > now ||
-      !Number.isInteger(trialDays) || (trialDays as number) < 0 || (trialDays as number) > 365 ||
-      !Number.isInteger(remainingDays) || (remainingDays as number) < 0 ||
+      typeof trialDays !== 'number' || !Number.isInteger(trialDays) || trialDays < 0 || trialDays > 365 ||
+      typeof remainingDays !== 'number' || !Number.isInteger(remainingDays) || remainingDays < 0 ||
       (subscriptionUntil !== null && !isTimestamp(subscriptionUntil)) ||
       !['trial', 'subscription', 'expired', 'blocked'].includes(String(accessMode))) {
       throw new Error(`بيانات الحساب رقم ${index + 1} غير مكتملة أو غير صالحة.`)
@@ -76,9 +76,9 @@ export function parseAccountAccessRows(value: unknown, now = Date.now()): Accoun
       email,
       status,
       trial_started_at: trialStartedAt,
-      trial_days: trialDays as number,
+      trial_days: trialDays,
       subscription_until: typeof subscriptionUntil === 'string' ? subscriptionUntil : null,
-      remaining_days: remainingDays as number,
+      remaining_days: remainingDays,
       access_mode: accessMode as AccountAccessRow['access_mode'],
     }
   })
