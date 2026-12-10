@@ -4,6 +4,9 @@
 -- The adapter must call the real business RPCs and emit reconciliable outcome evidence.
 select to_regprocedure('public.phase14_test_run_session(text,text)') is not null as adapter_available \gset
 \if :adapter_available
+  -- This first statement commits the arrival marker independently.
+  select public.phase14_test_arrive('concurrent_debt_payments', 'A');
+  -- The adapter waits until both distinct PostgreSQL sessions have arrived.
   select public.phase14_test_run_session('concurrent_debt_payments', 'A');
 \else
   \echo 'MISSING TEST ADAPTER: public.phase14_test_run_session(text,text). No business operation was attempted.'
