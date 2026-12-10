@@ -86,11 +86,11 @@ Any delete operation for an entity other than `suspendedCart` is rejected. A tra
 
 | Scenario | Required assertion | Existing status / next test |
 |---|---|---|
-| Server commits but response is lost before local acknowledgement | Retry uses the exact same event key; server-side idempotency prevents a second business effect | Existing worker test simulates lost response and checks same key; add stale-lease acknowledgement race coverage |
-| 30-second lease expires while first worker is still active | Old lease token cannot acknowledge or release the event after a second claim | Add Outbox test with exact 30-second boundary and stale token |
-| More than 20 pending operations | First default batch claims 20; later pass claims the remaining operations in order without duplication | Add 25-event two-batch Outbox test |
+| Server commits but response is lost before local acknowledgement | Retry uses the exact same event key; server-side idempotency prevents a second business effect | Added worker test simulates server success followed by lost local acknowledgement and checks exact same key on replay; Outbox test rejects stale-token acknowledgement/release after 30-second reclaim |
+| 30-second lease expires while first worker is still active | Old lease token cannot acknowledge or release the event after a second claim | Added Outbox test checks the exact 30-second boundary and rejects stale-token acknowledgement/release |
+| More than 20 pending operations | First default batch claims 20; later pass claims the remaining operations in order without duplication | Added Outbox test drains 25 events as 20 + 5 without overlap |
 | Catalog conflict | Conflict remains visible, is not auto-claimed, and blocks pulling until resolved | Existing Outbox and worker conflict tests; retain as regression gate |
-| Missing / skipped cursor revision | No later revision is applied and cursor does not advance | Existing local-apply gap test; add parser-level rejection of a skipped revision |
+| Missing / skipped cursor revision | No later revision is applied and cursor does not advance | Existing local-apply gap test plus new parser-level rejection of a skipped revision |
 | Disconnect / reconnect | Local Outbox remains durable; reconnect/visibility/30-second scheduler retries safely | Existing workspace scheduler; add end-to-end device-pair validation at final test station |
 | Two devices edit the same catalog item | Optimistic base guard prevents silent overwrite; user resolution is explicit | Existing worker conflict tests; final two-device integration scenario required |
 
