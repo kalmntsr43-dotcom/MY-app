@@ -48,3 +48,12 @@ Implement test-only fixture functions and RPC adapters that:
 - always roll back fixture setup or discard the entire disposable database.
 
 Do not create fake pass results by simulating business logic in test helper functions. Do not point the scripts at production or a shared development database.
+
+
+## Launcher and current adapter status
+
+Use `bash scripts/phase14/run-financial-two-session.sh <scenario>` to select one of the three A/B pairs. It delegates to the existing local-only runner, which requires a database named `phase14_test_*` on a local PostgreSQL server and never prints the connection URL.
+
+**The SQL function `public.phase14_test_run_session(text,text)` is not implemented yet.** The schedules fail closed before any business write when it is absent. This is deliberate: the current reviewed migration set does not define the real sale, debt-payment, purchase, settlement, receipt, or idempotency RPC contracts needed to safely call and reconcile them. The client-side Dexie Outbox is not a server RPC and cannot stand in for it. Implementing a fake helper or inventing RPC signatures would create false confidence.
+
+Next adapter prerequisite: inspect the final isolated schema's `pg_proc` definitions and the server migration history, then bind each scenario to the exact existing business RPCs and their stable request/receipt identifiers. Only after that should the test-only adapter implement fixture setup, two-session barriers, and post-run reconciliation of actual stock, debt, cash, movement, and receipt rows.
