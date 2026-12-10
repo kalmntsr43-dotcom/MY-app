@@ -84,3 +84,30 @@ The fixture seeder uses only generated PHASE14-labelled stores and records. It d
 - Sale versus purchase: sale and purchase start concurrently against the same product; after purchase returns its mapped supplier debt, session B performs the supplier payment sequentially. The post-run assertion checks final stock 6, one sale, one purchase, one supplier payment, zero remaining supplier debt, three operation receipts, seven identity mappings, two stock movements, three cash movements, audit entries, and cash balance 950.
 
 `inspect-financial-rpc-contracts.sql` remains a read-only catalog inspector and has not been run. All adapter/fixture scripts are authored but unexecuted; no concurrency claim is made until the isolated runs pass.
+
+
+## Automated GitHub Actions execution path
+
+The repository now includes
+`.github/workflows/phase14-15-isolated-verification.yml` as a
+separate workflow. It starts a clean local Supabase stack, applies all tracked
+migrations, creates seven synthetic Auth users through the local Auth admin
+endpoint, and clones the migrated local database into a new database named
+phase14_test_ci. The test runners connect only to that cloned loopback database.
+
+The workflow then installs this test-only adapter, seeds PHASE14-labelled
+fixtures, runs the three financial A/B schedules, prepares a one-use synthetic
+activation code and runs its two-session redemption race. It also runs the
+Phase 15 read-only catalog inventories and the runtime identity matrix.
+
+The test database is a disposable clone of the freshly migrated local Supabase
+database. It is not a production branch, shared development database, or
+merchant-data copy. The workflow uses no repository secrets or production
+Supabase credentials. The test adapter remains outside supabase/migrations.
+
+Results are uploaded as a 30-day GitHub Actions artifact. Any failed command
+fails the job and preserves the log artifact. A green workflow run is evidence
+only for the scenarios actually executed by this workflow; it does not certify
+employee cloud sync, variant update/archive CAS, multi-device relink, or the
+complete merchant/device acceptance gate.
+
