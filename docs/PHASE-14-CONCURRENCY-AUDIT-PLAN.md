@@ -2578,3 +2578,24 @@ Static review identifies material coverage gaps requiring resolution before clou
 The document specifies dispositions, required remediation waves, and release acceptance gates. These are static findings, not proof of deployed triggers/RPCs or live database state.
 
 **Scope guardrails:** documentation only. No runtime source, `src/domain/`, `src/data/db.ts`, SQL/migrations, Supabase, production data, stores/accounts, `master`, or Vercel changes. No tests, lint, typecheck, build, browser IndexedDB, isolated PostgreSQL, Supabase, or device execution. Portable imports remain local-only; F14-04 guard remains unchanged. Phase 14 remains **NOT VERIFIED / HOLD**.
+
+
+## 56. F14-50 — Remediation contracts for uncovered financial and provenance families
+
+**Disposition: CONTRACT DESIGN RECORDED / IMPLEMENTATION HOLD.** Detailed contract: `docs/PHASE-14-F14-50-REMEDIATION-CONTRACTS.md`.
+
+Contracts now define:
+- shared server operation receipt, canonical payload fingerprint, scoped idempotency, complete effect graph, atomic commit and Change Feed revision;
+- employee dependency order and append-only ledger semantics, with explicit concerns about content-derived employee movement keys and random reversal keys in the current local domain implementation;
+- operation log vs audit record vs server receipt vs Change Feed as separate evidence types;
+- day-close as a control snapshot, not a cash movement, including recount/version and business-day cutoff semantics;
+- CAS + durable idempotency for customer/supplier updates and safe archive behavior;
+- cash account opening baseline plus signed cash movements, avoiding double-counting stored balances.
+
+**Correction to F14-49:** its F49-P1-07 statement that `cashAccount` is absent from the Change Feed entity allowlist was incorrect. Current branch source confirms `cashAccount` exists in `SyncEntityType`, `StoreChangeEntityType`, accepted feed entities, apply mapping, and the `cash.opening_created` event mapping. The remaining issue is complete server/effect semantics and proof, not missing entity-type membership.
+
+Proposed missing Change Feed entity families are `employee`, `employeePayTerm`, `employeeWorkEntry`, `employeeLedgerEntry`, `operation`, and `audit`. Existing `dayClose` support must be paired with a proven producer; existing `cashAccount` must not be redundantly added. Twenty-two isolated fixture requirements and implementation gates F14-51 through F14-56 are recorded.
+
+Static source review additionally found that local employee movement idempotency is content-derived and reversal idempotency uses a random key with a pre-check. These are design risks for future server contracts; this is not a claim of live server behavior.
+
+**Scope guardrails:** documentation only. No runtime source, `src/domain/`, `src/data/db.ts`, SQL/migrations, Supabase, production data, stores/accounts, `master`, or Vercel changes. No tests, lint, typecheck, build, browser IndexedDB, isolated PostgreSQL, Supabase, or device execution. F14-04 remains unchanged; portable imports remain local-only. Phase 14 remains **NOT VERIFIED / HOLD**.
