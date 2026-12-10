@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { db } from './db'
 import { enqueueSyncEvent } from './syncOutbox'
 import {
+  acknowledgeCompletedOperationIntent,
   discardPendingOperationIntent,
   executeWithOperationIntent,
   listPendingOperationIntents,
@@ -26,9 +27,16 @@ describe('F14-20/F14-21/F14-22 — durable operation intent lifecycle', () => {
     db.close()
     await db.open()
     let retryKey = ''
-    const result = await executeWithOperationIntent(input, async (key) => { retryKey = key; return 'confirmed' })
+    const result = await executeWithOperationIntent(input, async (key) => {
+      retryKey = key
+      await db.operations.add({ id: 'retry-operation-1', storeId: input.storeId, dateKey: '2026-12-10', operation: 'sale', idempotencyKey: key, referenceId: 'sale-retry-1', createdAt: '2026-12-10T10:00:00.000Z', updatedAt: '2026-12-10T10:00:00.000Z' })
+      return 'confirmed'
+    })
     expect(result).toBe('confirmed')
     expect(retryKey).toBe(firstKey)
+    const completed = (await listPendingOperationIntents(input.storeId, 'sale'))[0]
+    expect(completed.executionState).toBe('completed')
+    await acknowledgeCompletedOperationIntent(completed.id)
     expect(await listPendingOperationIntents(input.storeId, 'sale')).toHaveLength(0)
   })
 
@@ -42,11 +50,21 @@ describe('F14-20/F14-21/F14-22 — durable operation intent lifecycle', () => {
     expect(await listPendingOperationIntents(base.storeId, 'payment')).toHaveLength(2)
   })
 
-  it('retires an intent only after the operation resolves successfully', async () => {
+  it('keeps a successful local result until explicit UI acknowledgement', async () => {
     const input = { storeId: 'intent-store', operationType: 'expense', payload: { amount: 75 } }
     await expect(executeWithOperationIntent(input, async () => { throw new Error('validation failed') })).rejects.toThrow('validation failed')
     expect(await listPendingOperationIntents(input.storeId, 'expense')).toHaveLength(1)
-    await executeWithOperationIntent(input, async () => ({ saved: true }))
+    let key = ''
+    await executeWithOperationIntent(input, async (idempotencyKey) => {
+      key = idempotencyKey
+      await db.operations.add({ id: 'expense-operation-1', storeId: input.storeId, dateKey: '2026-12-10', operation: 'expense', idempotencyKey, referenceId: 'expense-1', createdAt: '2026-12-10T10:00:00.000Z', updatedAt: '2026-12-10T10:00:00.000Z' })
+      return { saved: true }
+    })
+    const completed = (await listPendingOperationIntents(input.storeId, 'expense'))[0]
+    expect(completed.executionState).toBe('completed')
+    expect(completed.idempotencyKey).toBe(key)
+    expect(await listPendingOperationIntents(input.storeId, 'expense')).toHaveLength(1)
+    await acknowledgeCompletedOperationIntent(completed.id)
     expect(await listPendingOperationIntents(input.storeId, 'expense')).toHaveLength(0)
   })
 
@@ -124,6 +142,9 @@ describe('F14-20/F14-21/F14-22 — durable operation intent lifecycle', () => {
     expect(retryKey).toBe(originalKey)
     expect(await db.operations.count()).toBe(1)
     expect(await db.syncOutbox.count()).toBe(1)
+    const completed = (await listPendingOperationIntents(input.storeId, 'sale'))[0]
+    expect(completed.executionState).toBe('completed')
+    await acknowledgeCompletedOperationIntent(completed.id)
     expect(await listPendingOperationIntents(input.storeId, 'sale')).toHaveLength(0)
   })
 })
