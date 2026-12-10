@@ -52,6 +52,8 @@ jobs:
         run: supabase test db --local
       - name: Verify concurrent Phase 10 cloud-link retries
         run: bash scripts/test-phase10-cloud-link-concurrency.sh
+      - name: Verify concurrent Phase 14 product-variant creation and snapshot races
+        run: bash scripts/test-phase14-variant-concurrency.sh
       - name: Stop local Supabase
         if: always()
         run: supabase stop --no-backup

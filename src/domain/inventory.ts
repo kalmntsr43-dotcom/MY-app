@@ -16,7 +16,7 @@ export async function recordStockCount(
   productId: EntityId,
   actualQuantity: number,
   note?: string,
-  idempotencyKey = crypto.randomUUID(),
+  idempotencyKey: string = crypto.randomUUID(),
   dateKey = adenDateKey(),
   variantId?: EntityId,
 ): Promise<StockCount> {

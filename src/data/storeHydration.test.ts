@@ -58,6 +58,119 @@ function minimalSnapshot() {
   ])
 }
 
+const variantId = '21000000-0000-4000-8000-000000000141'
+const otherProductId = '20000000-0000-4000-8000-000000000142'
+
+function snapshotWithInventoryVariantReferences(): StoreSnapshot {
+  const value = minimalSnapshot()
+  const suspendedCart = value.rows.find((item) => item.entity_type === 'suspendedCart')
+  if (!suspendedCart) throw new Error('missing suspended cart fixture')
+  suspendedCart.row_data.lines = [{
+    productId: 'local-product-141', variantId: 'local-variant-141',
+    quantity: 1, unit: 'piece', unitPrice: 150,
+  }]
+  value.rows.push(
+    row(6,'productVariant',{
+      id:variantId,store_id:storeId,product_id:productId,
+      attributes:{color:'أحمر'},quantity:2,stock_value:200,unit_cost:100,
+      retail_price:150,wholesale_price:130,reorder_level:0,archived:false,
+      created_at:'2026-12-08T09:05:00.000Z',updated_at:'2026-12-08T09:05:00.000Z',
+    }),
+    row(7,'stockMovement',{
+      id:'80000000-0000-4000-8000-000000000141',store_id:storeId,
+      product_id:productId,variant_id:variantId,movement_type:'adjustment',
+      reference_id:productId,quantity_change:-1,cost_impact:100,
+      created_at:'2026-12-08T09:06:00.000Z',updated_at:'2026-12-08T09:06:00.000Z',
+    }),
+    row(8,'stockCount',{
+      id:'81000000-0000-4000-8000-000000000141',store_id:storeId,
+      product_id:productId,variant_id:variantId,date_key:'2026-12-08',
+      system_quantity:3,counted_quantity:2,difference:-1,
+      created_at:'2026-12-08T09:07:00.000Z',updated_at:'2026-12-08T09:07:00.000Z',
+    }),
+    row(9,'damage',{
+      id:'82000000-0000-4000-8000-000000000141',store_id:storeId,
+      product_id:productId,variant_id:variantId,quantity:1,cost_impact:100,
+      reason:'تالف',created_at:'2026-12-08T09:08:00.000Z',
+      updated_at:'2026-12-08T09:08:00.000Z',
+    }),
+    row(10,'syncEntityMapping',{
+      id:'61000000-0000-4000-8000-000000000141',store_id:storeId,
+      entity_type:'productVariant',local_entity_id:'local-variant-141',
+      remote_entity_id:variantId,source_event_key:'variant-create-141',
+      created_by:'owner-141',created_at:'2026-12-08T09:08:30.000Z',
+      updated_at:'2026-12-08T09:08:30.000Z',
+    }),
+  )
+  value.totalRows = value.rows.length
+  return value
+}
+
+function snapshotWithEmployeeLedger(): StoreSnapshot {
+  const value = minimalSnapshot()
+  value.rows.push(
+    row(6, 'employee', {
+      id: '91000000-0000-4000-8000-000000000141', store_id: storeId,
+      full_name: 'موظف مستعاد', status: 'active',
+      created_at: '2026-12-08T09:10:00.000Z', updated_at: '2026-12-08T09:10:00.000Z',
+    }),
+    row(7, 'employeePayTerm', {
+      id: '92000000-0000-4000-8000-000000000141', store_id: storeId,
+      employee_id: '91000000-0000-4000-8000-000000000141',
+      frequency: 'monthly', amount_yer: 30000, work_unit: 'day',
+      standard_units_per_period: 26, effective_from: '2026-01-01',
+      effective_to: null, created_at: '2026-12-08T09:10:00.000Z',
+      updated_at: '2026-12-08T09:10:00.000Z',
+    }),
+    row(8, 'employeeWorkEntry', {
+      id: '93000000-0000-4000-8000-000000000141', store_id: storeId,
+      employee_id: '91000000-0000-4000-8000-000000000141',
+      pay_term_id: '92000000-0000-4000-8000-000000000141',
+      work_date: '2026-12-08', work_unit: 'day', quantity: 1,
+      status: 'approved', approved_by: 'owner-141',
+      approved_at: '2026-12-08T09:11:00.000Z',
+      idempotency_key: 'employee-work-key-141',
+      created_at: '2026-12-08T09:10:00.000Z', updated_at: '2026-12-08T09:11:00.000Z',
+    }),
+    row(9, 'employeeLedgerEntry', {
+      id: '94000000-0000-4000-8000-000000000141', store_id: storeId,
+      employee_id: '91000000-0000-4000-8000-000000000141',
+      movement_type: 'wage_accrual', amount_yer: 1154,
+      payable_delta: 1154, advance_balance_delta: 0,
+      date_key: '2026-12-08', period_start: '2026-12-08',
+      period_end: '2026-12-08',
+      work_entry_id: '93000000-0000-4000-8000-000000000141',
+      related_entry_id: null, reversal_of_id: null,
+      description: 'استحقاق عمل معتمد', reason: null,
+      idempotency_key: 'employee-ledger-key-141',
+      created_at: '2026-12-08T09:11:00.000Z', updated_at: '2026-12-08T09:11:00.000Z',
+    }),
+  )
+  value.totalRows = value.rows.length
+  return value
+}
+
+function snapshotWithReversedEmployeeWork(): StoreSnapshot {
+  const value = snapshotWithEmployeeLedger()
+  const work = value.rows.find((item) => item.entity_type === 'employeeWorkEntry')
+  if (!work) throw new Error('missing employee work fixture')
+  work.row_data.status = 'reversed'
+  work.row_data.reversed_by_ledger_entry_id = '95000000-0000-4000-8000-000000000141'
+  value.rows.push(row(10, 'employeeLedgerEntry', {
+    id: '95000000-0000-4000-8000-000000000141', store_id: storeId,
+    employee_id: '91000000-0000-4000-8000-000000000141',
+    movement_type: 'reversal', amount_yer: 1154,
+    payable_delta: -1154, advance_balance_delta: 0,
+    date_key: '2026-12-08', related_entry_id: '94000000-0000-4000-8000-000000000141',
+    reversal_of_id: '94000000-0000-4000-8000-000000000141',
+    description: 'عكس حركة سابقة', reason: 'تصحيح',
+    idempotency_key: 'employee-reversal-key-141',
+    created_at: '2026-12-08T09:12:00.000Z', updated_at: '2026-12-08T09:12:00.000Z',
+  }))
+  value.totalRows = value.rows.length
+  return value
+}
+
 beforeEach(async () => {
   await db.delete()
   await db.open()
@@ -132,6 +245,71 @@ describe('استعادة محل إلى جهاز فارغ', () => {
   })
 
 
+  it('يتحقق من مراجع المتغير في حركات المخزون والجرد والتالف قبل الاستعادة', async () => {
+    await hydrateEmptyStoreFromSnapshot(snapshotWithInventoryVariantReferences())
+
+    expect(await db.productVariants.get(variantId)).toMatchObject({ productId, storeId })
+    expect(await db.stockMovements.get('80000000-0000-4000-8000-000000000141'))
+      .toMatchObject({ productId, variantId })
+    expect(await db.stockCounts.get('81000000-0000-4000-8000-000000000141'))
+      .toMatchObject({ productId, variantId })
+    expect(await db.damages.get('82000000-0000-4000-8000-000000000141'))
+      .toMatchObject({ productId, variantId })
+    expect(await db.syncEntityMappings.where('entityType').equals('productVariant').count()).toBe(1)
+    const restoredCart = await db.suspendedCarts.where('storeId').equals(storeId).first()
+    expect(restoredCart?.lines[0]).toMatchObject({ productId, variantId })
+  })
+
+  it('يرفض سلة معلقة تشير إلى متغير محلي بلا سجل ربط', async () => {
+    const broken = snapshotWithInventoryVariantReferences()
+    const mappingIndex = broken.rows.findIndex((item) =>
+      item.entity_type === 'syncEntityMapping' && item.row_data.entity_type === 'productVariant',
+    )
+    if (mappingIndex < 0) throw new Error('missing productVariant mapping fixture')
+    broken.rows.splice(mappingIndex, 1)
+    broken.totalRows = broken.rows.length
+
+    await expect(hydrateEmptyStoreFromSnapshot(broken))
+      .rejects.toThrow('مرجع مفقود: متغير المنتج المرتبط بالسجل')
+    expect(await db.stores.count()).toBe(0)
+    expect(await db.suspendedCarts.count()).toBe(0)
+  })
+
+  it.each(['stockMovement','stockCount','damage'] as const)(
+    'يرفض مرجع متغير مفقود في سجل %s قبل أي كتابة',
+    async (entityType) => {
+      const broken = snapshotWithInventoryVariantReferences()
+      const target = broken.rows.find((item) => item.entity_type === entityType)
+      if (!target) throw new Error(`missing ${entityType} fixture`)
+      target.row_data.variant_id = '21000000-0000-4000-8000-000000000199'
+
+      await expect(hydrateEmptyStoreFromSnapshot(broken))
+        .rejects.toThrow('مرجع مفقود: متغير المنتج المرتبط بالسجل')
+      expect(await db.stores.count()).toBe(0)
+      expect(await db.productVariants.count()).toBe(0)
+      expect(await db.syncEntityMappings.count()).toBe(0)
+    },
+  )
+
+  it('يرفض ربط متغير بمنتج غير المنتج المسجل في حركة المخزون', async () => {
+    const broken = snapshotWithInventoryVariantReferences()
+    broken.rows.push(row(10,'product',{
+      id:otherProductId,store_id:storeId,name:'منتج آخر',quantity:1,unit:'piece',
+      units_per_carton:1,stock_value:100,last_known_cost:100,retail_price:150,
+      wholesale_price:130,reorder_level:0,archived:false,
+      created_at:'2026-12-08T09:09:00.000Z',updated_at:'2026-12-08T09:09:00.000Z',
+    }))
+    const variant = broken.rows.find((item) => item.entity_type === 'productVariant')
+    if (!variant) throw new Error('missing productVariant fixture')
+    variant.row_data.product_id = otherProductId
+    broken.totalRows = broken.rows.length
+
+    await expect(hydrateEmptyStoreFromSnapshot(broken))
+      .rejects.toThrow('مرجع مفقود: متغير المنتج المرتبط بالسجل')
+    expect(await db.stores.count()).toBe(0)
+    expect(await db.stockMovements.count()).toBe(0)
+  })
+
   it('يرفض نوع سجل غير معروف بدلاً من استعادة نسخة ناقصة بصمت', async () => {
     const unsupported = minimalSnapshot()
     unsupported.rows.push(row(4,'unknownEntity',{
@@ -181,4 +359,69 @@ describe('استعادة محل إلى جهاز فارغ', () => {
     expect(await db.stores.get(storeId)).toMatchObject({ role: 'cashier', name: 'محل الاستعادة' })
   })
 
+})
+
+
+describe('استعادة سجلات الموظفين من اللقطة السحابية', () => {
+  it('يستعيد الموظف واتفاق الأجر والعمل المعتمد واستحقاقه مع هويات المزامنة', async () => {
+    const result = await hydrateEmptyStoreFromSnapshot(snapshotWithEmployeeLedger())
+
+    expect(result.counts).toMatchObject({
+      employees: 1, employeePayTerms: 1, employeeWorkEntries: 1, employeeLedgerEntries: 1,
+    })
+    expect(await db.employees.get('91000000-0000-4000-8000-000000000141'))
+      .toMatchObject({ fullName: 'موظف مستعاد', status: 'active', storeId })
+    expect(await db.employeePayTerms.get('92000000-0000-4000-8000-000000000141'))
+      .toMatchObject({ employeeId: '91000000-0000-4000-8000-000000000141', amountYer: 30000 })
+    expect(await db.employeeWorkEntries.get('93000000-0000-4000-8000-000000000141'))
+      .toMatchObject({ status: 'approved', payTermId: '92000000-0000-4000-8000-000000000141' })
+    expect(await db.employeeLedgerEntries.get('94000000-0000-4000-8000-000000000141'))
+      .toMatchObject({ movementType: 'wage_accrual', payableDelta: 1154, workEntryId: '93000000-0000-4000-8000-000000000141' })
+    for (const entityType of ['employee', 'employeePayTerm', 'employeeWorkEntry', 'employeeLedgerEntry']) {
+      expect(await db.syncEntityMappings.where('entityType').equals(entityType as never).count()).toBe(1)
+    }
+    expect(await db.syncCursors.get(storeId)).toMatchObject({ revision: 23 })
+  })
+
+  it('يربط مؤشر عكس العمل بحركة دفتر الأجور لا بسجل عمل آخر', async () => {
+    await hydrateEmptyStoreFromSnapshot(snapshotWithReversedEmployeeWork())
+
+    expect(await db.employeeWorkEntries.get('93000000-0000-4000-8000-000000000141'))
+      .toMatchObject({
+        status: 'reversed',
+        reversedByEntryId: '95000000-0000-4000-8000-000000000141',
+      })
+    expect(await db.employeeLedgerEntries.get('95000000-0000-4000-8000-000000000141'))
+      .toMatchObject({
+        movementType: 'reversal',
+        reversalOfId: '94000000-0000-4000-8000-000000000141',
+        relatedEntryId: '94000000-0000-4000-8000-000000000141',
+      })
+  })
+
+  it('يرفض اتفاق أجر يشير إلى موظف غير موجود قبل أي كتابة محلية', async () => {
+    const broken = snapshotWithEmployeeLedger()
+    const term = broken.rows.find((item) => item.entity_type === 'employeePayTerm')
+    if (!term) throw new Error('missing employee pay term fixture')
+    term.row_data.employee_id = '91999999-0000-4000-8000-000000000141'
+
+    await expect(hydrateEmptyStoreFromSnapshot(broken))
+      .rejects.toThrow('موظف اتفاق الأجر')
+    expect(await db.stores.count()).toBe(0)
+    expect(await db.employees.count()).toBe(0)
+    expect(await db.employeePayTerms.count()).toBe(0)
+    expect(await db.syncCursors.count()).toBe(0)
+  })
+
+  it('يرفض استحقاقاً لا يطابق سجل العمل المرتبط به', async () => {
+    const broken = snapshotWithEmployeeLedger()
+    const accrual = broken.rows.find((item) => item.entity_type === 'employeeLedgerEntry')
+    if (!accrual) throw new Error('missing employee ledger fixture')
+    accrual.row_data.work_entry_id = '93999999-0000-4000-8000-000000000141'
+
+    await expect(hydrateEmptyStoreFromSnapshot(broken))
+      .rejects.toThrow('سجل العمل المرتبط بحركة الأجر')
+    expect(await db.stores.count()).toBe(0)
+    expect(await db.employeeLedgerEntries.count()).toBe(0)
+  })
 })

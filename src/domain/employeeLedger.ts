@@ -67,7 +67,7 @@ export async function setEmployeeStatus(storeId: string, employeeId: string, sta
 
 export async function createPayTerm(input: Omit<EmployeePayTerm, 'id' | 'createdAt' | 'updatedAt'>): Promise<EmployeePayTerm> {
   if (!validMoney(input.amountYer) || !validQuantity(input.standardUnitsPerPeriod)) throw new Error('قيمة الأجر وعدد الوحدات يجب أن يكونا أعداداً صحيحة موجبة.')
-  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(input.effectiveFrom)) throw new Error('حدد تاريخ بدء سريان الاتفاق.')
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(input.effectiveFrom)) throw new Error('حدد تاريخ بدء سريان الاتفاق.')
   if (input.frequency === 'daily' && input.standardUnitsPerPeriod !== 1) throw new Error('الأجر اليومي يُحسب على وحدة واحدة لكل يوم مسجل.')
   return db.transaction('rw', db.employees, db.employeePayTerms, db.employeeWorkEntries, async () => {
     const employee = await db.employees.get(input.employeeId)
@@ -128,15 +128,26 @@ export async function approveWork(storeId: string, workEntryId: string): Promise
   })
 }
 
-export async function postEmployeeMovement(input: { storeId: string; employeeId: string; movementType: Exclude<EmployeeMovementType, 'wage_accrual' | 'reversal'>; amountYer: number; dateKey: string; description: string; reason?: string; paymentChannel?: string }): Promise<EmployeeLedgerEntry> {
+export async function postEmployeeMovement(input: { storeId: string; employeeId: string; movementType: Exclude<EmployeeMovementType, 'wage_accrual' | 'reversal'>; amountYer: number; dateKey: string; description: string; reason?: string; paymentChannel?: string; idempotencyKey?: string }): Promise<EmployeeLedgerEntry> {
   if (!validMoney(input.amountYer)) throw new Error('أدخل مبلغاً صحيحاً موجباً بالريال اليمني.')
   if (!input.description.trim()) throw new Error('اكتب وصف الحركة.')
+  const idempotencyKey = input.idempotencyKey?.trim() || id()
+  if (idempotencyKey.length > 160) throw new Error('مفتاح الحركة أطول من الحد المسموح.')
   return db.transaction('rw', db.employees, db.employeeLedgerEntries, async () => {
     const employee = await db.employees.get(input.employeeId)
     if (!employee || employee.storeId !== input.storeId || employee.status !== 'active') throw new Error('الموظف غير نشط أو لا يتبع هذا المحل.')
-    const idempotencyKey = [input.employeeId, input.description.trim(), input.dateKey, input.movementType, input.amountYer].join(':').slice(0, 160)
     const duplicate = await db.employeeLedgerEntries.where('[storeId+idempotencyKey]').equals([input.storeId, idempotencyKey]).first()
-    if (duplicate) return duplicate
+    if (duplicate) {
+      const sameRequest = duplicate.employeeId === input.employeeId &&
+        duplicate.movementType === input.movementType &&
+        duplicate.amountYer === input.amountYer &&
+        duplicate.dateKey === input.dateKey &&
+        duplicate.description === input.description.trim() &&
+        duplicate.reason === (input.reason?.trim() || undefined) &&
+        duplicate.paymentChannel === input.paymentChannel
+      if (!sameRequest) throw new Error('مفتاح الحركة مستخدم لبيانات مختلفة.')
+      return duplicate
+    }
     const balance = await getEmployeeBalance(input.storeId, input.employeeId)
     let payableDelta = 0, advanceBalanceDelta = 0
     switch (input.movementType) {
@@ -165,7 +176,10 @@ export async function reverseEmployeeMovement(storeId: string, employeeId: strin
     const original = await db.employeeLedgerEntries.get(originalId)
     if (!original || original.storeId !== storeId || original.employeeId !== employeeId || original.movementType === 'reversal') throw new Error('الحركة الأصلية غير صالحة للعكس.')
     const already = await db.employeeLedgerEntries.where('reversalOfId').equals(originalId).first()
-    if (already) throw new Error('سبق عكس هذه الحركة؛ لا يمكن تكرار العكس.')
+    if (already) {
+      if (already.reason !== reason.trim()) throw new Error('سبق عكس هذه الحركة بسبب مختلف؛ لا يمكن تغيير سبب العكس.')
+      return already
+    }
     const balance = await getEmployeeBalance(storeId, employeeId)
     if (balance.payable - original.payableDelta < 0 || balance.advanceBalance - original.advanceBalanceDelta < 0) {
       throw new Error('لا يمكن عكس الحركة لأن ذلك سيجعل أحد الأرصدة سالباً؛ صحح الحركات المرتبطة أولاً.')

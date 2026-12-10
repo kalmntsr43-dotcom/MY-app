@@ -95,4 +95,91 @@ describe('اعتماديات أحداث المزامنة', () => {
       payload: { schemaVersion: 1, payment: { partyType: 'customer', partyId: 'customer-1' } },
     })).toThrow('توزيع الديون')
   })
+
+
+  it('ينتظر ربط المنتج الأب قبل إنشاء متغير المنتج', async () => {
+    const event = {
+      eventType: 'productVariant.created' as const,
+      payload: {
+        schemaVersion: 1,
+        variant: { id: 'variant-local', productId: 'product-parent' },
+        product: { id: 'product-parent' },
+      },
+    }
+
+    expect(getSyncEventDependencies(event)).toEqual([
+      { entityType: 'product', localId: 'product-parent' },
+    ])
+    expect(await getMissingSyncDependencies('store-1', event)).toEqual([
+      { entityType: 'product', localId: 'product-parent' },
+    ])
+
+    await saveSyncEntityMapping({
+      storeId: 'store-1',
+      entityType: 'product',
+      localId: 'product-parent',
+      remoteId: 'product-remote',
+    })
+    expect(await getMissingSyncDependencies('store-1', event)).toEqual([])
+  })
+
+  it.each([
+    {
+      name: 'البيع',
+      event: {
+        eventType: 'sale.created' as const,
+        payload: { schemaVersion: 1, sale: { lines: [{ productId: 'product-1', variantId: 'variant-1' }] } },
+      },
+    },
+    {
+      name: 'الشراء',
+      event: {
+        eventType: 'purchase.created' as const,
+        payload: { schemaVersion: 1, purchase: { lines: [{ productId: 'product-1', variantId: 'variant-1' }] } },
+      },
+    },
+    {
+      name: 'مرتجع البيع',
+      event: {
+        eventType: 'sale_return.created' as const,
+        payload: {
+          schemaVersion: 1,
+          sale: { id: 'sale-1' },
+          saleReturn: { refundMode: 'cash', lines: [{ productId: 'product-1', variantId: 'variant-1', saleLineId: 'sale-line-1' }] },
+        },
+      },
+    },
+    {
+      name: 'مرتجع الشراء',
+      event: {
+        eventType: 'purchase_return.created' as const,
+        payload: {
+          schemaVersion: 1,
+          purchase: { id: 'purchase-1' },
+          purchaseReturn: { lines: [{ productId: 'product-1', variantId: 'variant-1', purchaseLineId: 'purchase-line-1' }] },
+          debts: [],
+        },
+      },
+    },
+  ])('يضيف تبعية ربط المتغير إلى حدث $name', async ({ event }) => {
+    expect(getSyncEventDependencies(event)).toContainEqual({
+      entityType: 'productVariant',
+      localId: 'variant-1',
+    })
+    expect(await getMissingSyncDependencies('store-1', event)).toContainEqual({
+      entityType: 'productVariant',
+      localId: 'variant-1',
+    })
+
+    await saveSyncEntityMapping({
+      storeId: 'store-1',
+      entityType: 'productVariant',
+      localId: 'variant-1',
+      remoteId: 'variant-remote',
+    })
+    expect(await getMissingSyncDependencies('store-1', event)).not.toContainEqual({
+      entityType: 'productVariant',
+      localId: 'variant-1',
+    })
+  })
 })

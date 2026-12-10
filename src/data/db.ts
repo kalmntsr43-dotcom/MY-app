@@ -1,4 +1,5 @@
 import Dexie, { type EntityTable } from 'dexie'
+import { dismissDatabaseLifecycleNotice, publishDatabaseLifecycleNotice } from './databaseLifecycle'
 import type {
   CashAccount,
   CashMovement,
@@ -51,6 +52,7 @@ export type SyncEventType =
   | 'customer.created'
   | 'supplier.created'
   | 'debt.opening_created'
+  | 'day_close.created'
 
 export type SyncEntityType =
   | 'product'
@@ -74,6 +76,10 @@ export type SyncEntityType =
   | 'damage'
   | 'stockCount'
   | 'stockMovement'
+  | 'employee'
+  | 'employeePayTerm'
+  | 'employeeWorkEntry'
+  | 'employeeLedgerEntry'
 
 export interface SyncEntityMapping {
   id: string
@@ -91,7 +97,21 @@ export interface SyncCursor {
   updatedAt: string
 }
 
+export interface OperationIntentRecord {
+  id: string
+  storeId: string
+  operationType: string
+  fingerprint: string
+  idempotencyKey: string
+  payload: unknown
+  executionState?: 'executing' | 'needs_review' | 'completed'
+  createdAt: string
+  updatedAt: string
+}
+
 export interface SyncOutboxRecord {
+  failureCategory?: 'business_conflict' | 'permanent'
+
   id: string
   storeId: string
   eventType: SyncEventType
@@ -100,6 +120,7 @@ export interface SyncOutboxRecord {
   status: 'pending' | 'processing' | 'conflict'
   attempts: number
   nextAttemptAt: string
+  dependencyDeferredAt?: string
   leaseExpiresAt?: string
   leaseToken?: string
   lastError?: string
@@ -137,6 +158,7 @@ export class ShopDatabase extends Dexie {
   syncOutbox!: EntityTable<SyncOutboxRecord, 'id'>
   syncEntityMappings!: EntityTable<SyncEntityMapping, 'id'>
   syncCursors!: EntityTable<SyncCursor, 'storeId'>
+  operationIntents!: EntityTable<OperationIntentRecord, 'id'>
 
   constructor(name = 'daftar-al-mahall-v2') {
     super(name)
@@ -184,7 +206,59 @@ export class ShopDatabase extends Dexie {
       employeeWorkEntries: 'id, storeId, employeeId, payTermId, workDate, status, idempotencyKey, [storeId+idempotencyKey], [storeId+employeeId+workDate]',
       employeeLedgerEntries: 'id, storeId, employeeId, movementType, dateKey, idempotencyKey, workEntryId, reversalOfId, [storeId+idempotencyKey], [storeId+employeeId+dateKey]',
     })
+    this.version(9).stores({
+      operationIntents: 'id, storeId, operationType, fingerprint, createdAt, [storeId+operationType+fingerprint]',
+    })
+
+    this.version(10).stores({}).upgrade(async (tx) => {
+      const outbox = tx.table<SyncOutboxRecord, string>('syncOutbox')
+      await outbox.toCollection().modify((record) => {
+        if (record.status !== 'processing') return
+
+        const expiresAt = record.leaseExpiresAt
+        let hasValidExpiry = false
+        if (typeof expiresAt === 'string' && expiresAt.length > 0) {
+          try {
+            hasValidExpiry = new Date(expiresAt).toISOString() === expiresAt
+          } catch {
+            hasValidExpiry = false
+          }
+        }
+
+        if (hasValidExpiry) return
+
+        // Recover only rows that cannot ever satisfy the existing lease-expiry
+        // reclaim predicate. Preserve event identity, payload, retry count,
+        // scheduling, dependency metadata, and diagnostic timestamps.
+        record.status = 'pending'
+        delete record.leaseExpiresAt
+        delete record.leaseToken
+      })
+    })
   }
 }
 
 export const db = new ShopDatabase()
+
+// Close this tab's connection immediately when another app version requests an
+// IndexedDB upgrade. Never delete or recreate the database as a fallback.
+db.on('versionchange', (event) => {
+  db.close()
+  publishDatabaseLifecycleNotice({
+    type: 'versionchange',
+    oldVersion: event.oldVersion,
+    newVersion: event.newVersion,
+  })
+})
+
+db.on('blocked', (event) => {
+  publishDatabaseLifecycleNotice({
+    type: 'blocked',
+    oldVersion: event.oldVersion,
+    newVersion: event.newVersion,
+  })
+})
+
+db.on('ready', () => {
+  dismissDatabaseLifecycleNotice()
+})

@@ -3,8 +3,10 @@ import { linkPendingCloudStore } from './cloudStore'
 import {
   acknowledgeSyncEvent,
   claimSyncEvents,
+  deferSyncEvent,
   getSyncQueueSummary,
   releaseSyncEvent,
+  renewSyncEvent,
 } from './syncOutbox'
 import { getMissingSyncDependencies } from './syncDependencies'
 import { getSyncEntityMapping, saveSyncEntityMapping } from './syncEntityMap'
@@ -14,6 +16,9 @@ import { downloadStoreChanges } from './storeChanges'
 import { applyStoreChangeTransaction } from './applyStoreChanges'
 import { downloadStoreSnapshot } from './storeSnapshot'
 import { hydrateEmptyStoreFromSnapshot } from './storeHydration'
+
+const OUTBOX_LEASE_MS = 30_000
+const OUTBOX_HEARTBEAT_MS = 10_000
 
 const SUPPORTED_EVENTS: SyncEventType[] = [
   'cash.opening_created',
@@ -37,6 +42,7 @@ const SUPPORTED_EVENTS: SyncEventType[] = [
   'customer.created',
   'supplier.created',
   'debt.opening_created',
+  'day_close.created',
 ]
 
 export interface SyncWorkerSummary {
@@ -48,6 +54,7 @@ export interface SyncWorkerSummary {
 }
 
 type JsonRecord = Record<string, unknown>
+type SyncWorkerEntityType = SyncEntityType | 'dayClose'
 
 function asRecord(value: unknown, label: string): JsonRecord {
   if (!value || typeof value !== 'object' || Array.isArray(value)) {
@@ -70,7 +77,7 @@ function requiredNumber(value: unknown, label: string): number {
   return value
 }
 
-function expectedEntityType(eventType: SyncEventType): SyncEntityType {
+function expectedEntityType(eventType: SyncEventType): SyncWorkerEntityType {
   switch (eventType) {
     case 'product.created':
     case 'product.updated':
@@ -110,6 +117,8 @@ function expectedEntityType(eventType: SyncEventType): SyncEntityType {
       return 'debt'
     case 'cash.opening_created':
       return 'cashAccount'
+    case 'day_close.created':
+      return 'dayClose'
     default:
       throw new Error('نوع حدث المزامنة غير مدعوم في هذا الإصدار.')
   }
@@ -667,28 +676,12 @@ async function applyEvent(event: SyncOutboxRecord): Promise<void> {
         variant.stockValue !== baseVariant.stockValue || variant.unitCost !== baseVariant.unitCost) {
       throw new Error('تحديث الخيار لا يطابق نسخته السابقة أو حاول تغيير رصيد المخزون.')
     }
-    const remoteVariantId = await requireRemoteId(event.storeId, 'productVariant', localId, 'خيار المنتج')
-    functionName = event.eventType === 'productVariant.updated'
-      ? 'update_product_variant_sync_event'
-      : 'archive_product_variant_sync_event'
-    args = event.eventType === 'productVariant.updated' ? {
-      p_store_id: event.storeId,
-      p_remote_variant_id: remoteVariantId,
-      p_event_key: event.idempotencyKey,
-      p_sku: variant.sku ?? null,
-      p_barcode: variant.barcode ?? null,
-      p_size: variant.size ?? null,
-      p_color: variant.color ?? null,
-      p_model: variant.model ?? null,
-      p_attributes: variant.attributes ?? {},
-      p_retail_price: requiredInteger(variant.retailPrice, 'سعر التجزئة للخيار'),
-      p_wholesale_price: requiredInteger(variant.wholesalePrice, 'سعر الجملة للخيار'),
-      p_reorder_level: requiredInteger(variant.reorderLevel, 'حد التنبيه للخيار'),
-    } : {
-      p_store_id: event.storeId,
-      p_remote_variant_id: remoteVariantId,
-      p_event_key: event.idempotencyKey,
-    }
+    // The current deployed RPC contract has no expected-base/version argument.
+    // Fail closed rather than silently allowing last-write-wins across devices.
+    throw new Error(
+      'product_variant_concurrency_guard_required: يلزم اعتماد مقارنة النسخة الأساسية في RPC قبل رفع تعديل أو أرشفة متغير المنتج.',
+    )
+
   } else if (
     event.eventType === 'product.created' ||
     event.eventType === 'product.updated' ||
@@ -767,6 +760,29 @@ async function applyEvent(event: SyncOutboxRecord): Promise<void> {
       p_opening_balance: requiredNumber(account.openingBalance, 'الرصيد الافتتاحي'),
       p_date_key: requiredString(account.openedDateKey, 'تاريخ فتح الصندوق'),
     }
+  } else if (event.eventType === 'day_close.created') {
+    const close = asRecord(payload.dayClose, 'إقفال اليوم')
+    localId = requiredString(close.id, 'معرّف إقفال اليوم')
+    if (close.storeId !== event.storeId || close.idempotencyKey !== event.idempotencyKey) {
+      throw new Error('سجل إقفال اليوم لا يطابق هوية المحل أو مفتاح العملية.')
+    }
+    const expectedCash = requiredSignedInteger(close.expectedCash, 'النقد المتوقع عند الإقفال')
+    const actualCash = requiredNumber(close.actualCash, 'النقد الفعلي عند الإقفال')
+    const difference = requiredSignedInteger(close.difference, 'فرق الإقفال')
+    if (difference !== actualCash - expectedCash) {
+      throw new Error('فرق إقفال اليوم لا يطابق النقد الفعلي والمتوقع.')
+    }
+    functionName = 'apply_day_close_sync_event'
+    args = {
+      p_store_id: event.storeId,
+      p_local_day_close_id: localId,
+      p_date_key: requiredString(close.dateKey, 'تاريخ الإقفال'),
+      p_expected_cash: expectedCash,
+      p_actual_cash: actualCash,
+      p_difference: difference,
+      p_note: typeof close.note === 'string' ? close.note : null,
+      p_event_key: event.idempotencyKey,
+    }
   } else {
     throw new Error('نوع حدث المزامنة غير مدعوم في هذا الإصدار.')
   }
@@ -811,12 +827,16 @@ async function applyEvent(event: SyncOutboxRecord): Promise<void> {
     }
   }
 
-  await saveSyncEntityMapping({
-    storeId: event.storeId,
-    entityType,
-    localId,
-    remoteId,
-  })
+  if (entityType === 'dayClose') {
+    if (remoteId !== localId) throw new Error('معرّف إقفال اليوم السحابي لا يطابق المعرّف المحلي.')
+  } else {
+    await saveSyncEntityMapping({
+      storeId: event.storeId,
+      entityType,
+      localId,
+      remoteId,
+    })
+  }
 
   if (event.eventType === 'inventory.damage_created' || event.eventType === 'inventory.stock_count_created') {
     const movement = asRecord((payload.stockMovements as unknown[])[0], 'حركة المخزون')
@@ -925,21 +945,50 @@ export async function processSyncQueue(
       continue
     }
 
+    let leaseValid = true
+    let renewalInFlight: Promise<void> | undefined
+    const heartbeat = setInterval(() => {
+      if (!leaseValid || renewalInFlight) return
+      renewalInFlight = renewSyncEvent(event.id, leaseToken, OUTBOX_LEASE_MS)
+        .then((renewed) => {
+          if (!renewed) leaseValid = false
+        })
+        .catch(() => {
+          leaseValid = false
+        })
+        .finally(() => {
+          renewalInFlight = undefined
+        })
+    }, OUTBOX_HEARTBEAT_MS)
+
     try {
       const missing = await getMissingSyncDependencies(storeId, event)
       if (missing.length > 0) {
         blockedByDependencies += 1
-        throw new Error(
-          `تنتظر المزامنة ربط السجلات السابقة: ${missing.map((item) => item.entityType + ':' + item.localId).join(', ')}`,
-        )
+        clearInterval(heartbeat)
+        if (renewalInFlight) await renewalInFlight
+        if (!leaseValid) {
+          failed += 1
+          continue
+        }
+        const reason = `تنتظر المزامنة ربط السجلات السابقة: ${missing.map((item) => item.entityType + ':' + item.localId).join(', ')}`
+        const deferred = await deferSyncEvent(event.id, leaseToken, reason)
+        if (!deferred) failed += 1
+        continue
       }
 
       await applyEvent(event)
+      clearInterval(heartbeat)
+      if (renewalInFlight) await renewalInFlight
+      if (!leaseValid) throw new Error('فقدت عملية المزامنة حجزها؛ لن يؤكد هذا العامل النتيجة.')
       const acknowledged = await acknowledgeSyncEvent(event.id, leaseToken)
       if (!acknowledged) throw new Error('انتهت مهلة حجز الحدث قبل تأكيده؛ ستتم إعادة المحاولة بأمان.')
       synced += 1
     } catch (error) {
-      await releaseSyncEvent(event.id, leaseToken, error)
+      clearInterval(heartbeat)
+      if (renewalInFlight) await renewalInFlight
+      // A stale worker must never release a lease that another worker reclaimed.
+      if (leaseValid) await releaseSyncEvent(event.id, leaseToken, error)
       failed += 1
     }
   }
@@ -1108,13 +1157,13 @@ export async function processStoreSync(storeId: string): Promise<StoreSyncSummar
   const push = await processSyncQueue(storeId)
   if (push.remaining > 0) {
     const remainingEvents = await db.syncOutbox.where('storeId').equals(storeId).toArray()
-    const hasCatalogConflict = remainingEvents.some((event) =>
-      event.lastError?.includes('catalog_conflict_product_changed_on_another_device'),
-    )
-    if (hasCatalogConflict) {
-      throw new Error('تغيّر هذا المنتج من جهاز آخر. أوقفنا رفع تعديله القديم؛ راجع بيانات المنتج الحالية ثم أعد التعديل من جديد.')
+    const activeEvents = remainingEvents.filter((event) => event.status !== 'conflict')
+    if (activeEvents.length > 0) {
+      throw new Error(`لم تكتمل مزامنة ${activeEvents.length} عملية محلية؛ احتفظنا بها ولم ننزّل تغييرات الأجهزة الأخرى حتى تُحل مشكلة الإرسال.`)
     }
-    throw new Error(`لم تكتمل مزامنة ${push.remaining} عملية محلية؛ احتفظنا بها ولم ننزّل تغييرات الأجهزة الأخرى حتى تُحل المشكلة.`)
+    // Terminal conflicts are retained for explicit review. Their referenced
+    // local rows are pinned by applyStoreChangeTransaction, so unrelated feed
+    // revisions can proceed without overwriting the rejected local operation.
   }
 
   const client = getSupabaseClient()
@@ -1272,6 +1321,7 @@ export async function resolveProductSyncConflict(
       ...current,
       payload: { ...current.payload, baseProduct },
       status: 'pending',
+      failureCategory: undefined,
       attempts: 0,
       nextAttemptAt: now,
       leaseExpiresAt: undefined,

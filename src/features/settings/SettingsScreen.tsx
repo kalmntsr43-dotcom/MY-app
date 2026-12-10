@@ -1,6 +1,17 @@
 import { useEffect, useRef, useState } from 'react'
 import { db } from '../../data/db'
-import { createBackup, importBackup, validateBackup, type BackupPayload } from '../../domain/backup'
+import {
+  createCurrentDeviceRecoveryBackup,
+  restoreCurrentDeviceRecoveryBackup,
+  validateCurrentDeviceRecoveryBackup,
+  type SameDeviceRecoveryBackup,
+} from '../../data/sameDeviceRecoveryBackup'
+import {
+  createPortableOfflineBackup,
+  restorePortableOfflineBackup,
+  validatePortableOfflineBackup,
+  type PortableOfflineBackup,
+} from '../../data/portableOfflineBackup'
 import type { Role, Store } from '../../domain/types'
 import { DEBT_REMINDER_DEFAULT_TEMPLATE, buildDebtReminderMessage, saveDebtReminderTemplate, getDebtReminderTemplate, validateDebtReminderTemplate } from '../../domain/debtReminderTemplate'
 
@@ -14,13 +25,19 @@ export function SettingsScreen({ store, onStoreChange }: Props) {
   const [role, setRole] = useState<Role>(store.role)
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
-  const [preview, setPreview] = useState<BackupPayload | null>(null)
+  const [preview, setPreview] = useState<SameDeviceRecoveryBackup | null>(null)
+  const [restoreConfirmed, setRestoreConfirmed] = useState(false)
+  const [restoring, setRestoring] = useState(false)
+  const [portablePreview, setPortablePreview] = useState<PortableOfflineBackup | null>(null)
+  const [portableConfirmed, setPortableConfirmed] = useState(false)
+  const [portableRestoring, setPortableRestoring] = useState(false)
   const [newStoreName, setNewStoreName] = useState('')
   const [persistentStorage, setPersistentStorage] = useState(false)
   const [backupReminder, setBackupReminder] = useState(false)
   const [debtReminderTemplate, setDebtReminderTemplate] = useState('')
   const [templateError, setTemplateError] = useState('')
   const fileRef = useRef<HTMLInputElement>(null)
+  const portableFileRef = useRef<HTMLInputElement>(null)
 
   async function reload() {
     setStores((await db.stores.toArray()).filter((item) => item.onboardingCompleted === true))
@@ -114,8 +131,9 @@ export function SettingsScreen({ store, onStoreChange }: Props) {
     setError('')
     setSuccess('')
     try {
-      const payload = await createBackup()
+      const payload = await createCurrentDeviceRecoveryBackup()
       const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' })
+      if (blob.size > 100 * 1024 * 1024) throw new Error('حجم النسخة يتجاوز 100 ميجابايت؛ لم يبدأ التنزيل لتجنب إنشاء ملف قد يتعذر استيراده من المتصفح.')
       const url = URL.createObjectURL(blob)
       const link = document.createElement('a')
       link.href = url
@@ -128,7 +146,7 @@ export function SettingsScreen({ store, onStoreChange }: Props) {
       window.setTimeout(() => URL.revokeObjectURL(url), 60_000)
       localStorage.setItem('last-backup-date', new Date().toISOString())
       setBackupReminder(false)
-      setSuccess('تم تجهيز النسخة الاحتياطية للتنزيل')
+      setSuccess('تم تجهيز نسخة استعادة كاملة للجهاز الحالي، وتشمل بيانات المحل والمزامنة. احفظها خارج الجهاز.')
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'تعذر تصدير النسخة')
     }
@@ -138,12 +156,13 @@ export function SettingsScreen({ store, onStoreChange }: Props) {
     setError('')
     setSuccess('')
     setPreview(null)
+    setRestoreConfirmed(false)
     if (file.size === 0) {
       setError('ملف النسخة فارغ.')
       return
     }
-    if (file.size > 25 * 1024 * 1024) {
-      setError('حجم ملف النسخة يتجاوز 25 ميجابايت. اختر ملفاً أصغر أو اطلب المساعدة لتقسيم النسخة.')
+    if (file.size > 100 * 1024 * 1024) {
+      setError('حجم ملف النسخة يتجاوز 100 ميجابايت. اختر ملفاً أصغر.')
       return
     }
     if (!file.name.toLowerCase().endsWith('.json') && file.type !== 'application/json') {
@@ -153,32 +172,105 @@ export function SettingsScreen({ store, onStoreChange }: Props) {
     try {
       const text = await file.text()
       const parsed: unknown = JSON.parse(text)
-      const result = validateBackup(parsed)
+      const result = await validateCurrentDeviceRecoveryBackup(parsed)
       if (!result.valid) {
         setError(result.message)
         return
       }
-      setPreview(result.payload ?? null)
+      setPreview(result.backup ?? null)
+      setRestoreConfirmed(false)
     } catch {
       setError('الملف غير صالح؛ يجب أن يكون JSON صحيحاً')
     }
   }
 
-  async function confirmImport() {
-    if (!preview) return
+  async function exportPortableBackup() {
     setError('')
     setSuccess('')
     try {
-      const count = await importBackup(preview)
+      const payload = await createPortableOfflineBackup()
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' })
+      if (blob.size > 100 * 1024 * 1024) throw new Error('حجم نسخة النقل يتجاوز 100 ميجابايت.')
+      const url = URL.createObjectURL(blob)
+      const link = document.createElement('a')
+      link.href = url
+      link.download = `daftar-portable-${new Date().toISOString().slice(0, 10)}.json`
+      link.style.display = 'none'
+      document.body.appendChild(link)
+      link.click()
+      link.remove()
+      window.setTimeout(() => URL.revokeObjectURL(url), 60_000)
+      setSuccess('تم تجهيز نسخة نقل محمولة. لا تحتوي على هوية الجهاز أو مؤشرات المزامنة.')
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'تعذر تجهيز نسخة النقل')
+    }
+  }
+
+  async function readPortableBackup(file: File) {
+    setError('')
+    setSuccess('')
+    setPortablePreview(null)
+    setPortableConfirmed(false)
+    if (!file.size || file.size > 100 * 1024 * 1024 ||
+        (!file.name.toLowerCase().endsWith('.json') && file.type !== 'application/json')) {
+      setError('اختر ملف JSON صالحاً لا يتجاوز 100 ميجابايت.')
+      return
+    }
+    try {
+      const parsed: unknown = JSON.parse(await file.text())
+      const result = await validatePortableOfflineBackup(parsed)
+      if (!result.valid) {
+        setError(result.message)
+        return
+      }
+      setPortablePreview(result.backup ?? null)
+    } catch {
+      setError('تعذر قراءة ملف النقل؛ تحقق من أنه JSON صحيح.')
+    }
+  }
+
+  async function confirmPortableImport() {
+    if (!portablePreview || !portableConfirmed || portableRestoring) return
+    setError('')
+    setSuccess('')
+    setPortableRestoring(true)
+    try {
+      const count = await restorePortableOfflineBackup(portablePreview)
+      const importedStores = (await db.stores.toArray()).filter((item) => item.onboardingCompleted === true)
+      const active = importedStores[0]
+      if (active) onStoreChange(active)
+      setPortablePreview(null)
+      setPortableConfirmed(false)
+      if (portableFileRef.current) portableFileRef.current.value = ''
+      setSuccess(`تم نقل ${count} سجلاً إلى هذا الجهاز. بقيت المزامنة متوقفة عمداً حتى إتمام ربط سحابي مستقل وآمن.`)
+      await reload()
+      window.setTimeout(() => window.location.reload(), 1200)
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'تعذر استيراد نسخة النقل')
+    } finally {
+      setPortableRestoring(false)
+    }
+  }
+  async function confirmImport() {
+    if (!preview || !restoreConfirmed || restoring) return
+    setError('')
+    setSuccess('')
+    setRestoring(true)
+    try {
+      const count = await restoreCurrentDeviceRecoveryBackup(preview)
       setPreview(null)
+      setRestoreConfirmed(false)
       if (fileRef.current) fileRef.current.value = ''
-      setSuccess(`تم استيراد النسخة، وعدد السجلات: ${count}`)
+      setSuccess(`اكتملت استعادة الجهاز نفسه بنجاح. عدد السجلات المستعادة: ${count}. أعد تحميل التطبيق إذا لم تتحدث بعض الشاشات.`)
       const restoredStores = (await db.stores.toArray()).filter((item) => item.onboardingCompleted === true)
       const active = restoredStores.find((item) => item.id === store.id) ?? restoredStores[0]
       if (active) onStoreChange(active)
       await reload()
+      window.setTimeout(() => window.location.reload(), 1200)
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'تعذر استيراد النسخة')
+      setError(caught instanceof Error ? caught.message : 'تعذرت استعادة النسخة')
+    } finally {
+      setRestoring(false)
     }
   }
 
@@ -211,6 +303,29 @@ export function SettingsScreen({ store, onStoreChange }: Props) {
         </div>
       </section>
 
+      <section className="mt-5 rounded-2xl border border-sky-200 bg-white p-5 shadow-[0_10px_28px_rgba(16,36,58,0.04)] sm:p-6 dark:border-sky-900 dark:bg-[#0b2035]">
+        <h2 className="font-bold">نقل البيانات إلى جهاز آخر</h2>
+        <p className="mt-2 text-sm leading-7 text-slate-600 dark:text-slate-300">هذا مسار مختلف عن استعادة الجهاز نفسه. يصدر الجداول التجارية الـ26 فقط، ولا ينقل هوية الجهاز أو أحداث Outbox أو خرائط المعرّفات أو مؤشرات المزامنة أو نوايا العمليات. قبل التصدير، حدّث الجهاز المصدر واتركه يكمل المزامنة والسحب. يفحص التطبيق خلو قائمة الإرسال والعمليات المعلقة محلياً، لكنه لا يستعلم من الخادم عن تغييرات لم تُسحب بعد.</p>
+        <p className="mt-2 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-sm leading-6 text-amber-900">مهم: بعد الاستيراد تبقى بيانات المحل محلية على الجهاز الجديد، وتظل المزامنة متوقفة حتى تنفيذ إجراء ربط سحابي مستقل. لا تستخدم هذا المسار كطريقة لنسخ جهازين متزامنين بالتوازي.</p>
+        <div className="mt-4 flex flex-wrap gap-2">
+          <button type="button" className="min-h-12 rounded-xl bg-sky-700 px-5 font-bold text-white" onClick={() => void exportPortableBackup()}>تصدير نسخة النقل</button>
+          <input ref={portableFileRef} type="file" accept=".json,application/json" onChange={(event) => {
+            const file = event.target.files?.[0]
+            if (file) void readPortableBackup(file)
+          }} />
+        </div>
+        {portablePreview && (
+          <div className="mt-4 rounded-2xl border border-amber-300 bg-amber-50 p-4">
+            <p className="font-bold">معاينة نسخة النقل</p>
+            <p className="mt-1 text-sm">الإصدار: {portablePreview.formatVersion} · تاريخ التصدير: {portablePreview.exportedAt}</p>
+            <p className="mt-1 text-sm">المحلات: {portablePreview.tables.stores.map((item) => String((item as { name?: unknown }).name ?? 'محل دون اسم')).join('، ')}</p>
+            <p className="mt-1 text-sm">الجداول: {Object.keys(portablePreview.tables).length} · السجلات: {Object.values(portablePreview.tables).reduce((total, rows) => total + rows.length, 0)}</p>
+            <p className="mt-2 text-sm font-semibold text-red-800">سيُرفض الاستيراد إذا كانت قاعدة الجهاز الجديد تحتوي على أي سجل. لن يتم نقل حساب المالك أو ربط المزامنة من الجهاز المصدر.</p>
+            <label className="mt-3 flex items-start gap-2 text-sm font-bold text-red-900"><input type="checkbox" checked={portableConfirmed} onChange={(event) => setPortableConfirmed(event.target.checked)} className="mt-1 h-4 w-4" />أؤكد أنني أستورد إلى جهاز فارغ وأفهم أن المزامنة ستبقى متوقفة بعد النقل.</label>
+            <button type="button" disabled={!portableConfirmed || portableRestoring} className="mt-3 min-h-11 rounded-xl border border-red-300 bg-red-700 px-4 font-bold text-white disabled:cursor-not-allowed disabled:opacity-40" onClick={() => void confirmPortableImport()}>{portableRestoring ? 'جارٍ نقل البيانات...' : 'تأكيد استيراد نسخة النقل'}</button>
+          </div>
+        )}
+      </section>
       <section className="mt-5 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_10px_28px_rgba(16,36,58,0.04)] sm:p-6 dark:border-slate-700 dark:bg-[#0b2035]">
         <h2 className="font-bold">رسائل تذكير الديون</h2>
         <p className="mt-2 text-sm leading-6 text-slate-500">اكتب أسلوب الرسالة الذي يناسبك. سيستخدم النص نفسه عند تجهيز تذكير واتساب أو SMS، مع إدراج بيانات العميل والمحل والمبلغ تلقائياً.</p>
@@ -255,7 +370,7 @@ export function SettingsScreen({ store, onStoreChange }: Props) {
             تذكير: يُفضل عمل نسخة احتياطية الآن وحفظها خارج المتصفح.
           </p>
         )}
-        <p className="mt-2 text-sm text-slate-500">صدّر نسخة JSON دورية، ثم احفظها خارج المتصفح. الاستيراد يستبدل جميع بيانات المحلات المحفوظة على هذا الجهاز بالنسخة المختارة، وليس المحل الحالي فقط.</p>
+        <p className="mt-2 text-sm text-slate-500">أنشئ نسخة استعادة كاملة مرتبطة بهوية هذا المتصفح. الاستعادة تستبدل جميع بيانات قاعدة هذا الجهاز دفعة واحدة، ولا تصلح للنقل إلى متصفح أو جهاز آخر. مسح بيانات الموقع أو تغيير ملف المتصفح يغيّر الهوية ويمنع الاستعادة.</p>
         <div className="mt-4 flex flex-wrap gap-2">
           <button type="button" className="min-h-12 rounded-xl bg-[#0B6B65] px-5 font-bold text-white shadow-sm transition hover:bg-[#095a55]" onClick={exportBackup}>تصدير النسخة الاحتياطية</button>
           <input ref={fileRef} type="file" accept=".json,application/json" onChange={(event) => {
@@ -267,11 +382,12 @@ export function SettingsScreen({ store, onStoreChange }: Props) {
         {preview && (
           <div className="mt-4 rounded-2xl border border-amber-300 bg-amber-50 p-4">
             <p className="font-bold">معاينة النسخة</p>
-            <p className="mt-1 text-sm">الإصدار: {preview.schemaVersion} · تاريخ التصدير: {preview.exportedAt}</p>
+            <p className="mt-1 text-sm">إصدار الاستعادة: {preview.formatVersion} · تاريخ التصدير: {preview.exportedAt}</p>
             <p className="mt-1 text-sm">المحلات داخل النسخة: {preview.tables.stores.map((item) => String((item as { name?: unknown }).name ?? 'محل دون اسم')).join('، ') || 'لا توجد محلات'}</p>
-            <p className="mt-1 text-sm">عدد السجلات: {Object.values(preview.tables).reduce((total, rows) => total + rows.length, 0)} · عدد الجداول: {Object.keys(preview.tables).length}</p>
-            <p className="mt-2 text-sm font-semibold text-red-800">تنبيه نهائي: سيؤدي التأكيد إلى استبدال بيانات جميع المحلات الحالية على هذا الجهاز. صدّر نسخة من بياناتك الحالية أولاً إذا كنت تحتاج الاحتفاظ بها.</p>
-            <button type="button" className="mt-3 min-h-11 rounded-xl border border-red-300 px-4 text-red-700" onClick={confirmImport}>أؤكد استبدال جميع البيانات واستيراد النسخة</button>
+            <p className="mt-1 text-sm">عدد السجلات: {Object.values(preview.tables).reduce((total, rows) => total + rows.length, 0)} · عدد الجداول: {Object.keys(preview.tables).length} · هوية الجهاز مطابقة</p>
+            <p className="mt-2 text-sm font-semibold text-red-800">تحذير: هذه عملية استبدال كاملة وغير قابلة للتراجع من داخل التطبيق. تأكد أنك حفظت نسخة حديثة من بياناتك الحالية، وأغلق التطبيق في التبويبات الأخرى قبل المتابعة.</p>
+            <label className="mt-3 flex items-start gap-2 text-sm font-bold text-red-900"><input type="checkbox" checked={restoreConfirmed} onChange={(event) => setRestoreConfirmed(event.target.checked)} className="mt-1 h-4 w-4" />أفهم أن الاستعادة ستمسح بيانات قاعدة هذا المتصفح وتستبدلها بالكامل بالنسخة المحددة.</label>
+            <button type="button" disabled={!restoreConfirmed || restoring} className="mt-3 min-h-11 rounded-xl border border-red-300 bg-red-700 px-4 font-bold text-white disabled:cursor-not-allowed disabled:opacity-40" onClick={() => void confirmImport()}>{restoring ? 'جارٍ استعادة البيانات...' : 'تأكيد الاستبدال الكامل واستعادة النسخة'}</button>
           </div>
         )}
       </section>

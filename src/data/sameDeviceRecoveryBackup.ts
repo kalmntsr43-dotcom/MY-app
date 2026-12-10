@@ -1,0 +1,357 @@
+import { db } from './db'
+import { getStableDeviceId } from './deviceIdentity'
+import {
+  BACKUP_TABLE_MANIFEST_VERSION,
+  validateBackupTableInventory,
+} from './backupManifest'
+
+export const SAME_DEVICE_BACKUP_FORMAT_VERSION = 1
+
+export interface SameDeviceRecoveryBackup {
+  app: 'daftar-al-mahall'
+  formatVersion: number
+  manifestVersion: number
+  mode: 'same_device_recovery'
+  deviceId: string
+  exportedAt: string
+  tables: Record<string, unknown[]>
+  checksum: string
+}
+
+export interface RecoveryValidation {
+  valid: boolean
+  message: string
+  backup?: SameDeviceRecoveryBackup
+}
+
+function canonicalize(value: unknown): unknown {
+  if (value === null || typeof value === 'string' || typeof value === 'boolean') return value
+  if (typeof value === 'number') {
+    if (!Number.isFinite(value)) throw new Error('Backup contains a non-finite number')
+    return value
+  }
+  if (value instanceof Date) {
+    if (!Number.isFinite(value.getTime())) throw new Error('Backup contains an invalid date')
+    return value.toISOString()
+  }
+  if (Array.isArray(value)) return value.map((item) => item === undefined ? null : canonicalize(item))
+  if (value && typeof value === 'object') {
+    const result: Record<string, unknown> = Object.create(null) as Record<string, unknown>
+    for (const key of Object.keys(value as Record<string, unknown>).sort()) {
+      const item = (value as Record<string, unknown>)[key]
+      if (item !== undefined) result[key] = canonicalize(item)
+    }
+    return result
+  }
+  throw new Error('Backup contains a value that cannot be serialized safely')
+}
+
+function canonicalJson(value: unknown): string {
+  const serialized = JSON.stringify(canonicalize(value))
+  if (typeof serialized !== 'string') throw new Error('Backup serialization failed')
+  return serialized
+}
+
+async function sha256(value: unknown): Promise<string> {
+  if (!globalThis.crypto?.subtle) throw new Error('SHA-256 is unavailable in this browser context')
+  const bytes = new TextEncoder().encode(canonicalJson(value))
+  const digest = await globalThis.crypto.subtle.digest('SHA-256', bytes)
+  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('')
+}
+
+function getLiveTableNames(): string[] {
+  return db.tables.map((table) => table.name)
+}
+
+function getTablePrimaryKey(tableName: string): string {
+  const table = db.table(tableName)
+  const keyPath = table.schema.primKey.keyPath
+  if (typeof keyPath !== 'string') {
+    throw new Error(`Unsupported compound primary key in recovery table: ${tableName}`)
+  }
+  return keyPath
+}
+
+export function validateSameDeviceRecoveryTables(tables: Record<string, unknown[]>): string | null {
+  const inventory = validateBackupTableInventory(Object.keys(tables))
+  if (!inventory.valid || getLiveTableNames().some((name) => !Array.isArray(tables[name]))) {
+    return 'قائمة جداول النسخة لا تطابق مخطط الجهاز الحالي'
+  }
+  return validateRows(tables)
+}
+
+function validateRows(tables: Record<string, unknown[]>): string | null {
+  const stores = tables.stores
+  if (!Array.isArray(stores) || stores.length === 0) return 'النسخة لا تحتوي على أي محل'
+  const storeIds = new Set<string>()
+  for (const row of stores) {
+    if (!row || typeof row !== 'object' || Array.isArray(row)) return 'سجل محل غير صالح'
+    const item = row as Record<string, unknown>
+    if (typeof item.id !== 'string' || !item.id.trim() || item.storeId !== item.id) {
+      return 'معرّف أحد المحلات غير متطابق'
+    }
+    if (storeIds.has(item.id)) return 'معرّف محل مكرر'
+    storeIds.add(item.id)
+  }
+
+  for (const tableName of getLiveTableNames()) {
+    const rows = tables[tableName]
+    if (!Array.isArray(rows)) return `جدول مفقود: ${tableName}`
+    const primaryKey = getTablePrimaryKey(tableName)
+    const keys = new Set<string>()
+    for (const row of rows) {
+      if (!row || typeof row !== 'object' || Array.isArray(row)) {
+        return `يحتوي جدول ${tableName} على سجل غير صالح`
+      }
+      const item = row as Record<string, unknown>
+      const key = item[primaryKey]
+      if (typeof key !== 'string' || !key.trim()) {
+        return `يحتوي جدول ${tableName} على مفتاح أساسي غير صالح`
+      }
+      if (keys.has(key)) return `يحتوي جدول ${tableName} على مفاتيح مكررة`
+      keys.add(key)
+
+      if (tableName === 'stores') continue
+      if (typeof item.storeId !== 'string' || !storeIds.has(item.storeId)) {
+        return `يحتوي جدول ${tableName} على سجل تابع لمحل غير موجود`
+      }
+    }
+  }
+
+  const findOwned = (tableName: string, id: unknown, storeId: unknown) =>
+    typeof id === 'string'
+      ? tables[tableName].find((row) => {
+          const item = row as Record<string, unknown>
+          return item.id === id && item.storeId === storeId
+        })
+      : undefined
+  const validVariantLine = (line: unknown, storeId: unknown) => {
+    if (!line || typeof line !== 'object') return false
+    const item = line as Record<string, unknown>
+    if (item.variantId === undefined) return true
+    const variant = findOwned('productVariants', item.variantId, storeId) as Record<string, unknown> | undefined
+    return Boolean(variant && variant.productId === item.productId)
+  }
+
+  for (const variant of tables.productVariants as Array<Record<string, unknown>>) {
+    if (!findOwned('products', variant.productId, variant.storeId)) {
+      return 'يوجد متغير صنف مرتبط بمنتج غير موجود أو تابع لمحل آخر'
+    }
+  }
+  for (const tableName of ['sales', 'purchases', 'saleReturns', 'purchaseReturns', 'suspendedCarts'] as const) {
+    for (const row of tables[tableName] as Array<Record<string, unknown>>) {
+      if (!Array.isArray(row.lines) || row.lines.some((line) => !validVariantLine(line, row.storeId))) {
+        return `يوجد مرجع متغير صنف غير صالح في جدول ${tableName}`
+      }
+    }
+  }
+  for (const tableName of ['damages', 'stockMovements', 'stockCounts'] as const) {
+    for (const row of tables[tableName] as Array<Record<string, unknown>>) {
+      if (row.variantId !== undefined) {
+        const variant = findOwned('productVariants', row.variantId, row.storeId) as Record<string, unknown> | undefined
+        if (!variant || variant.productId !== row.productId) {
+          return `يوجد مرجع متغير صنف غير صالح في جدول ${tableName}`
+        }
+      }
+    }
+  }
+
+  for (const term of tables.employeePayTerms as Array<Record<string, unknown>>) {
+    if (!findOwned('employees', term.employeeId, term.storeId)) {
+      return 'يوجد بند أجر مرتبط بموظف غير موجود أو تابع لمحل آخر'
+    }
+  }
+  for (const entry of tables.employeeWorkEntries as Array<Record<string, unknown>>) {
+    const employee = findOwned('employees', entry.employeeId, entry.storeId)
+    const term = findOwned('employeePayTerms', entry.payTermId, entry.storeId) as Record<string, unknown> | undefined
+    if (!employee || !term || term.employeeId !== entry.employeeId) {
+      return 'يوجد سجل دوام مرتبط بموظف أو بند أجر غير متطابق'
+    }
+  }
+  for (const entry of tables.employeeLedgerEntries as Array<Record<string, unknown>>) {
+    if (!findOwned('employees', entry.employeeId, entry.storeId)) {
+      return 'يوجد قيد موظف مرتبط بموظف غير موجود أو تابع لمحل آخر'
+    }
+    if (entry.workEntryId !== undefined) {
+      const workEntry = findOwned('employeeWorkEntries', entry.workEntryId, entry.storeId) as Record<string, unknown> | undefined
+      if (!workEntry || workEntry.employeeId !== entry.employeeId) {
+        return 'يوجد قيد موظف مرتبط بسجل دوام غير متطابق'
+      }
+    }
+    for (const reference of [entry.relatedEntryId, entry.reversalOfId]) {
+      if (reference !== undefined) {
+        const related = findOwned('employeeLedgerEntries', reference, entry.storeId) as Record<string, unknown> | undefined
+        if (!related || related.employeeId !== entry.employeeId) {
+          return 'يوجد قيد موظف مرتبط بقيد آخر غير متطابق'
+        }
+      }
+    }
+  }
+
+  for (const cursor of tables.syncCursors as Array<Record<string, unknown>>) {
+    if (!Number.isSafeInteger(cursor.revision) || (cursor.revision as number) < 0) {
+      return 'يوجد مؤشر مزامنة برقم مراجعة غير صالح'
+    }
+  }
+  for (const event of tables.syncOutbox as Array<Record<string, unknown>>) {
+    if (typeof event.idempotencyKey !== 'string' || !event.idempotencyKey.trim() ||
+        !['pending', 'processing', 'conflict'].includes(String(event.status)) ||
+        !Number.isSafeInteger(event.attempts) || (event.attempts as number) < 0 ||
+        !event.payload || typeof event.payload !== 'object' || Array.isArray(event.payload)) {
+      return 'يوجد حدث مزامنة غير صالح أو يفتقد هوية منع التكرار'
+    }
+  }
+  for (const intent of tables.operationIntents as Array<Record<string, unknown>>) {
+    if (typeof intent.idempotencyKey !== 'string' || !intent.idempotencyKey.trim() ||
+        typeof intent.operationType !== 'string' || !intent.operationType.trim() ||
+        !['executing', 'needs_review', 'completed', undefined].includes(intent.executionState as string | undefined)) {
+      return 'توجد نية عملية غير صالحة أو تفتقد مفتاح منع التكرار'
+    }
+  }
+  return null
+}
+
+export async function createSameDeviceRecoveryBackup(deviceId: string): Promise<SameDeviceRecoveryBackup> {
+  if (typeof deviceId !== 'string' || !deviceId.trim() || deviceId.length > 256) {
+    throw new Error('A stable device identifier is required for same-device recovery')
+  }
+  const inventory = validateBackupTableInventory(getLiveTableNames())
+  if (!inventory.valid) throw new Error('Dexie table inventory does not match the backup manifest')
+
+  const tables: Record<string, unknown[]> = {}
+  await db.transaction('r', db.tables as never, async () => {
+    for (const tableName of getLiveTableNames()) {
+      tables[tableName] = await db.table(tableName).toArray()
+    }
+  })
+
+  const rowError = validateRows(tables)
+  if (rowError) throw new Error(rowError)
+
+  const unsigned = {
+    app: 'daftar-al-mahall' as const,
+    formatVersion: SAME_DEVICE_BACKUP_FORMAT_VERSION,
+    manifestVersion: BACKUP_TABLE_MANIFEST_VERSION,
+    mode: 'same_device_recovery' as const,
+    deviceId,
+    exportedAt: new Date().toISOString(),
+    tables,
+  }
+  return { ...unsigned, checksum: await sha256(unsigned) }
+}
+
+export async function validateSameDeviceRecoveryBackup(
+  value: unknown,
+  expectedDeviceId: string,
+): Promise<RecoveryValidation> {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    return { valid: false, message: 'ملف الاستعادة غير صالح' }
+  }
+  const candidate = value as Partial<SameDeviceRecoveryBackup>
+  const allowedEnvelopeKeys = ['app', 'formatVersion', 'manifestVersion', 'mode', 'deviceId', 'exportedAt', 'tables', 'checksum']
+  if (Object.keys(value as Record<string, unknown>).some((key) => !allowedEnvelopeKeys.includes(key)) ||
+      allowedEnvelopeKeys.some((key) => !Object.prototype.hasOwnProperty.call(value, key))) {
+    return { valid: false, message: 'حقول ملف الاستعادة لا تطابق البنية المعتمدة' }
+  }
+  if (candidate.app !== 'daftar-al-mahall' ||
+      candidate.formatVersion !== SAME_DEVICE_BACKUP_FORMAT_VERSION ||
+      candidate.manifestVersion !== BACKUP_TABLE_MANIFEST_VERSION ||
+      candidate.mode !== 'same_device_recovery') {
+    return { valid: false, message: 'إصدار أو نوع نسخة الاستعادة غير مدعوم' }
+  }
+  if (typeof expectedDeviceId !== 'string' || !expectedDeviceId.trim() || expectedDeviceId.length > 256 ||
+      typeof candidate.deviceId !== 'string' || candidate.deviceId !== expectedDeviceId) {
+    return { valid: false, message: 'هذه النسخة لا تخص هوية هذا الجهاز؛ رُفضت الاستعادة' }
+  }
+  if (typeof candidate.exportedAt !== 'string' || !Number.isFinite(Date.parse(candidate.exportedAt))) {
+    return { valid: false, message: 'تاريخ إنشاء النسخة غير صالح' }
+  }
+  if (!candidate.tables || typeof candidate.tables !== 'object' || Array.isArray(candidate.tables)) {
+    return { valid: false, message: 'بيانات جداول النسخة غير صالحة' }
+  }
+
+  const inventory = validateBackupTableInventory(Object.keys(candidate.tables))
+  if (!inventory.valid) {
+    return { valid: false, message: 'قائمة جداول النسخة لا تطابق مخطط الجهاز الحالي' }
+  }
+  for (const name of getLiveTableNames()) {
+    if (!Array.isArray(candidate.tables[name])) {
+      return { valid: false, message: `جدول مفقود أو غير صالح: ${name}` }
+    }
+  }
+
+  let rowError: string | null
+  try {
+    rowError = validateRows(candidate.tables as Record<string, unknown[]>)
+  } catch {
+    return { valid: false, message: 'تعذر التحقق من بنية سجلات النسخة' }
+  }
+  if (rowError) return { valid: false, message: rowError }
+
+  if (typeof candidate.checksum !== 'string' || !/^[a-f0-9]{64}$/.test(candidate.checksum)) {
+    return { valid: false, message: 'بصمة سلامة النسخة غير صالحة' }
+  }
+  const { checksum, ...unsigned } = candidate as SameDeviceRecoveryBackup
+  let calculated: string
+  try {
+    calculated = await sha256(unsigned)
+  } catch {
+    return { valid: false, message: 'تعذر التحقق من بصمة سلامة النسخة' }
+  }
+  if (calculated !== checksum) return { valid: false, message: 'فشل التحقق من بصمة سلامة محتوى النسخة' }
+
+  return { valid: true, message: 'النسخة صالحة لاستعادة الجهاز نفسه', backup: candidate as SameDeviceRecoveryBackup }
+}
+
+/**
+ * Destructive full-database replacement. The caller must obtain explicit user
+ * confirmation and supply the stable device identity from its trusted source.
+ * All 30 tables are replaced in one IndexedDB transaction or none are.
+ */
+export async function restoreSameDeviceRecoveryBackup(
+  value: unknown,
+  expectedDeviceId: string,
+): Promise<number> {
+  const validation = await validateSameDeviceRecoveryBackup(value, expectedDeviceId)
+  if (!validation.valid || !validation.backup) throw new Error(validation.message)
+
+  const backup = validation.backup
+  const tableNames = getLiveTableNames()
+  const restoredRows = tableNames.reduce((total, name) => total + backup.tables[name].length, 0)
+
+  await db.transaction('rw', db.tables as never, async () => {
+    for (const name of tableNames) await db.table(name).clear()
+
+    for (const name of tableNames) {
+      const rows = backup.tables[name].map((row) => {
+        if (name !== 'syncOutbox') return row
+        const record = { ...(row as Record<string, unknown>) }
+        if (record.status === 'processing') {
+          record.status = 'pending'
+          delete record.leaseExpiresAt
+          delete record.leaseToken
+        }
+        return record
+      })
+      if (rows.length) await db.table(name).bulkPut(rows)
+    }
+  })
+
+  return restoredRows
+}
+
+
+/** Convenience export bound to this browser's durable application identity. */
+export async function createCurrentDeviceRecoveryBackup(): Promise<SameDeviceRecoveryBackup> {
+  return createSameDeviceRecoveryBackup(await getStableDeviceId())
+}
+
+/** Validate an archive against this browser's durable application identity. */
+export async function validateCurrentDeviceRecoveryBackup(value: unknown): Promise<RecoveryValidation> {
+  return validateSameDeviceRecoveryBackup(value, await getStableDeviceId())
+}
+
+/** Destructive full replacement after matching this browser's durable identity. */
+export async function restoreCurrentDeviceRecoveryBackup(value: unknown): Promise<number> {
+  return restoreSameDeviceRecoveryBackup(value, await getStableDeviceId())
+}

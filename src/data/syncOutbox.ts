@@ -1,4 +1,5 @@
 import { db, type SyncEventType, type SyncOutboxRecord } from './db'
+import { classifySyncFailure } from './syncErrors'
 
 export interface QueueSyncEventInput {
   id?: string
@@ -105,7 +106,15 @@ export async function claimSyncEvents(
         if (event.status === 'pending') return event.nextAttemptAt <= nowIso
         return Boolean(event.leaseExpiresAt && event.leaseExpiresAt <= nowIso)
       })
-      .sort((left, right) => left.createdAt.localeCompare(right.createdAt) || left.id.localeCompare(right.id))
+      .sort((left, right) => {
+        const leftDeferred = left.dependencyDeferredAt ? 1 : 0
+        const rightDeferred = right.dependencyDeferredAt ? 1 : 0
+        if (leftDeferred !== rightDeferred) return leftDeferred - rightDeferred
+        if (leftDeferred && rightDeferred) {
+          return left.dependencyDeferredAt!.localeCompare(right.dependencyDeferredAt!) || left.id.localeCompare(right.id)
+        }
+        return left.createdAt.localeCompare(right.createdAt) || left.id.localeCompare(right.id)
+      })
       .slice(0, limit)
 
     const claimed = candidates.map((event) => ({
@@ -113,6 +122,7 @@ export async function claimSyncEvents(
       status: 'processing' as const,
       leaseExpiresAt: new Date(now.getTime() + leaseMs).toISOString(),
       leaseToken: crypto.randomUUID(),
+      dependencyDeferredAt: undefined,
       updatedAt: nowIso,
     }))
     await db.syncOutbox.bulkPut(claimed)
@@ -120,13 +130,82 @@ export async function claimSyncEvents(
   })
 }
 
-export async function acknowledgeSyncEvent(id: string, leaseToken: string): Promise<boolean> {
+export async function renewSyncEvent(
+  id: string,
+  leaseToken: string,
+  leaseMs = 30_000,
+  now = new Date(),
+): Promise<boolean> {
+  assertText(id, 'معرّف حدث المزامنة', 128)
+  assertText(leaseToken, 'رمز حجز حدث المزامنة', 128)
+  if (!Number.isInteger(leaseMs) || leaseMs < 5_000 || leaseMs > 5 * 60_000) {
+    throw new Error('مدة تجديد حجز المزامنة غير صالحة.')
+  }
+  if (!Number.isFinite(now.getTime())) throw new Error('وقت تجديد الحجز غير صالح.')
+
+  return db.transaction('rw', db.syncOutbox, async () => {
+    const event = await db.syncOutbox.get(id)
+    const nowIso = now.toISOString()
+    if (
+      !event ||
+      event.status !== 'processing' ||
+      event.leaseToken !== leaseToken ||
+      !event.leaseExpiresAt ||
+      event.leaseExpiresAt <= nowIso
+    ) return false
+
+    await db.syncOutbox.put({
+      ...event,
+      leaseExpiresAt: new Date(now.getTime() + leaseMs).toISOString(),
+      updatedAt: nowIso,
+    })
+    return true
+  })
+}
+
+export async function acknowledgeSyncEvent(id: string, leaseToken: string, now = new Date()): Promise<boolean> {
   assertText(id, 'معرّف حدث المزامنة', 128)
   assertText(leaseToken, 'رمز حجز حدث المزامنة', 128)
   return db.transaction('rw', db.syncOutbox, async () => {
     const event = await db.syncOutbox.get(id)
-    if (!event || event.status !== 'processing' || event.leaseToken !== leaseToken) return false
+    if (!event || event.status !== 'processing' || event.leaseToken !== leaseToken || !event.leaseExpiresAt || event.leaseExpiresAt <= now.toISOString()) return false
     await db.syncOutbox.delete(id)
+    return true
+  })
+}
+
+export async function deferSyncEvent(
+  id: string,
+  leaseToken: string,
+  reason: string,
+  retryAfterMs = 30_000,
+  now = new Date(),
+): Promise<boolean> {
+  assertText(id, 'معرّف حدث المزامنة', 128)
+  assertText(leaseToken, 'رمز حجز حدث المزامنة', 128)
+  assertText(reason, 'سبب انتظار التبعية', 2_000)
+  if (!Number.isInteger(retryAfterMs) || retryAfterMs < 1_000 || retryAfterMs > 5 * 60_000) {
+    throw new Error('مدة انتظار تبعية المزامنة غير صالحة.')
+  }
+  if (!Number.isFinite(now.getTime())) throw new Error('وقت انتظار التبعية غير صالح.')
+
+  return db.transaction('rw', db.syncOutbox, async () => {
+    const event = await db.syncOutbox.get(id)
+    const nowIso = now.toISOString()
+    if (!event || event.status !== 'processing' || event.leaseToken !== leaseToken ||
+        !event.leaseExpiresAt || event.leaseExpiresAt <= nowIso) return false
+
+    await db.syncOutbox.put({
+      ...event,
+      status: 'pending',
+      nextAttemptAt: new Date(now.getTime() + retryAfterMs).toISOString(),
+      dependencyDeferredAt: nowIso,
+      leaseExpiresAt: undefined,
+      leaseToken: undefined,
+      failureCategory: undefined,
+      lastError: reason,
+      updatedAt: nowIso,
+    })
     return true
   })
 }
@@ -140,25 +219,22 @@ export async function releaseSyncEvent(
   assertText(id, 'معرّف حدث المزامنة', 128)
   assertText(leaseToken, 'رمز حجز حدث المزامنة', 128)
   if (!Number.isFinite(now.getTime())) throw new Error('وقت إعادة المحاولة غير صالح.')
-  const errorRecord = error && typeof error === 'object' ? error as Record<string, unknown> : undefined
-  const rawMessage = error instanceof Error
-    ? error.message
-    : typeof errorRecord?.message === 'string'
-      ? errorRecord.message
-      : String(error || 'sync_failed')
-  const message = rawMessage.slice(0, 500)
+  const classified = classifySyncFailure(error)
+  const message = classified.message
 
   return db.transaction('rw', db.syncOutbox, async () => {
     const event = await db.syncOutbox.get(id)
-    if (!event || event.status !== 'processing' || event.leaseToken !== leaseToken) return undefined
+    if (!event || event.status !== 'processing' || event.leaseToken !== leaseToken || !event.leaseExpiresAt || event.leaseExpiresAt <= now.toISOString()) return undefined
     const attempts = event.attempts + 1
-    const isConflict = message.includes('catalog_conflict_product_changed_on_another_device')
     const delayMs = Math.min(15 * 60_000, 2 ** Math.min(attempts, 10) * 1_000)
+    const terminal = classified.category !== 'transient'
     const updated: SyncOutboxRecord = {
       ...event,
-      status: isConflict ? 'conflict' : 'pending',
+      status: terminal ? 'conflict' : 'pending',
+      failureCategory: classified.category === 'transient' ? undefined : classified.category,
+      dependencyDeferredAt: undefined,
       attempts,
-      nextAttemptAt: isConflict ? now.toISOString() : new Date(now.getTime() + delayMs).toISOString(),
+      nextAttemptAt: terminal ? now.toISOString() : new Date(now.getTime() + delayMs).toISOString(),
       leaseExpiresAt: undefined,
       leaseToken: undefined,
       lastError: message,

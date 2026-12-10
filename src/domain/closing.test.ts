@@ -58,6 +58,14 @@ describe('الصندوق وإقفال اليوم', () => {
       .rejects.toThrow('تم إقفال هذا اليوم بمبلغ فعلي مختلف')
     const closeAgain = await closeDay('s1', 1200, 'فرق عيني', '2026-12-06', '00000000-0000-4000-8000-000000000004')
     expect(closeAgain.id).toBe(close.id)
+    const queued = await db.syncOutbox.where('[storeId+idempotencyKey]')
+      .equals(['s1', key]).first()
+    expect(queued).toMatchObject({
+      eventType: 'day_close.created',
+      idempotencyKey: key,
+      payload: { schemaVersion: 1, dayClose: { id: close.id, storeId: 's1', difference: -50 } },
+    })
+    expect(await db.syncOutbox.where('storeId').equals('s1').count()).toBe(1)
     await expect(closeDay('s1', 1200, 'ملاحظة مختلفة', '2026-12-06', key))
       .rejects.toThrow('مفتاح إقفال اليوم مستخدم لطلب مختلف')
   })

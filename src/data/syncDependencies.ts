@@ -41,6 +41,9 @@ function lineProductDependencies(target: SyncDependency[], lines: unknown) {
     const item = asRecord(line)
     if (!item) throw new Error('أحد أسطر حدث المزامنة غير صالح.')
     addUnique(target, 'product', item.productId, 'المنتج')
+    if (item.variantId !== undefined && item.variantId !== null) {
+      addUnique(target, 'productVariant', item.variantId, 'متغير المنتج')
+    }
   }
 }
 
@@ -50,6 +53,11 @@ export function getSyncEventDependencies(event: Pick<SyncOutboxRecord, 'eventTyp
   const dependencies: SyncDependency[] = []
 
   switch (event.eventType) {
+    case 'productVariant.created': {
+      const variant = asRecord(payload.variant)
+      addUnique(dependencies, 'product', variant?.productId, 'المنتج الأب')
+      break
+    }
     case 'product.updated':
     case 'product.archived': {
       const product = asRecord(payload.product)

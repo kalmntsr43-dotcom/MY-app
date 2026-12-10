@@ -24,6 +24,113 @@ function tx(revision: number, entityType: string, entityId: string, rowData: Rec
   }
 }
 
+const remoteVariantId = '21000000-0000-4000-8000-000000000191'
+const localVariantId = 'local-variant-191'
+const otherLocalProductId = 'local-product-other-191'
+
+async function seedVariant(options: { includeVariantMapping?: boolean; variantProductId?: string } = {}) {
+  const variantProductId = options.variantProductId ?? localProductId
+  await db.products.add({
+    id: localProductId, storeId, name: 'منتج', quantity: 5, unit: 'piece',
+    unitsPerCarton: 1, stockValue: 500, lastKnownCost: 100,
+    retailPrice: 150, wholesalePrice: 130, reorderLevel: 0, archived: false,
+    createdAt: at, updatedAt: at,
+  })
+  if (variantProductId === otherLocalProductId) {
+    await db.products.add({
+      id: otherLocalProductId, storeId, name: 'منتج آخر', quantity: 3, unit: 'piece',
+      unitsPerCarton: 1, stockValue: 300, lastKnownCost: 100,
+      retailPrice: 150, wholesalePrice: 130, reorderLevel: 0, archived: false,
+      createdAt: at, updatedAt: at,
+    })
+  }
+  await db.productVariants.add({
+    id: localVariantId, storeId, productId: variantProductId,
+    attributes: { color: 'أحمر' }, quantity: 2, stockValue: 200, unitCost: 100,
+    retailPrice: 150, wholesalePrice: 130, reorderLevel: 0, archived: false,
+    createdAt: at, updatedAt: at,
+  })
+  await db.syncEntityMappings.add({
+    id: 'mapping-product-variant-parent-191', storeId, entityType: 'product',
+    localId: localProductId, remoteId: remoteProductId, createdAt: at, updatedAt: at,
+  })
+  if (options.includeVariantMapping !== false) {
+    await db.syncEntityMappings.add({
+      id: 'mapping-product-variant-191', storeId, entityType: 'productVariant',
+      localId: localVariantId, remoteId: remoteVariantId, createdAt: at, updatedAt: at,
+    })
+  }
+}
+
+async function assertInventoryVariantMapping(
+  entityType: 'stockMovement' | 'stockCount' | 'damage',
+  tableName: 'stockMovements' | 'stockCounts' | 'damages',
+  rowData: Record<string, unknown>,
+) {
+  const recordId = `record-${entityType}-191`
+  await applyStoreChangeTransaction(storeId, tx(1, entityType, recordId, {
+    id: recordId, store_id: storeId, product_id: remoteProductId,
+    variant_id: remoteVariantId, created_at: at, updated_at: at, ...rowData,
+  }))
+  const record = await db[tableName].get(recordId)
+  expect(record).toMatchObject({ productId: localProductId, variantId: localVariantId })
+}
+
+const employeeRemoteId = '91000000-0000-4000-8000-000000000191'
+const employeePayTermRemoteId = '92000000-0000-4000-8000-000000000191'
+const employeeWorkRemoteId = '93000000-0000-4000-8000-000000000191'
+const employeeLedgerRemoteId = '94000000-0000-4000-8000-000000000191'
+
+function employeeSyncTransaction(): StoreChangeTransaction {
+  return {
+    revision: 1, transactionId: 191, committedAt: at,
+    changes: [
+      {
+        sequenceNo: 1, entityType: 'employeeLedgerEntry', entityId: employeeLedgerRemoteId,
+        operation: 'upsert',
+        rowData: {
+          id: employeeLedgerRemoteId, store_id: storeId, employee_id: employeeRemoteId,
+          movement_type: 'wage_accrual', amount_yer: 1154, payable_delta: 1154,
+          advance_balance_delta: 0, date_key: '2026-12-08',
+          period_start: '2026-12-08', period_end: '2026-12-08',
+          work_entry_id: employeeWorkRemoteId, related_entry_id: null, reversal_of_id: null,
+          description: 'استحقاق عمل معتمد', reason: null,
+          idempotency_key: 'employee-ledger-key-191', created_at: at, updated_at: at,
+        },
+      },
+      {
+        sequenceNo: 2, entityType: 'employeeWorkEntry', entityId: employeeWorkRemoteId,
+        operation: 'upsert',
+        rowData: {
+          id: employeeWorkRemoteId, store_id: storeId, employee_id: employeeRemoteId,
+          pay_term_id: employeePayTermRemoteId, work_date: '2026-12-08',
+          work_unit: 'day', quantity: 1, status: 'approved',
+          approved_by: 'owner-191', approved_at: at,
+          idempotency_key: 'employee-work-key-191', created_at: at, updated_at: at,
+        },
+      },
+      {
+        sequenceNo: 3, entityType: 'employeePayTerm', entityId: employeePayTermRemoteId,
+        operation: 'upsert',
+        rowData: {
+          id: employeePayTermRemoteId, store_id: storeId, employee_id: employeeRemoteId,
+          frequency: 'monthly', amount_yer: 30000, work_unit: 'day',
+          standard_units_per_period: 26, effective_from: '2026-01-01',
+          effective_to: null, created_at: at, updated_at: at,
+        },
+      },
+      {
+        sequenceNo: 4, entityType: 'employee', entityId: employeeRemoteId,
+        operation: 'upsert',
+        rowData: {
+          id: employeeRemoteId, store_id: storeId, full_name: 'موظف مزامن',
+          status: 'active', created_at: at, updated_at: at,
+        },
+      },
+    ],
+  }
+}
+
 beforeEach(async () => {
   await db.delete()
   await db.open()
@@ -32,6 +139,107 @@ beforeEach(async () => {
     role: 'owner', preventNegativeStock: true, createdAt: at, updatedAt: at,
   })
   await db.syncCursors.add({ storeId, revision: 0, updatedAt: at })
+})
+
+describe('مزامنة سجلات الموظفين عبر سجل التغييرات', () => {
+  it('يطبق الموظف واتفاق الأجر والعمل والاستحقاق حتى عندما تصل المراجع بترتيب عكسي', async () => {
+    await applyStoreChangeTransaction(storeId, employeeSyncTransaction())
+
+    expect(await db.employees.get(employeeRemoteId))
+      .toMatchObject({ fullName: 'موظف مزامن', status: 'active', storeId })
+    expect(await db.employeePayTerms.get(employeePayTermRemoteId))
+      .toMatchObject({ employeeId: employeeRemoteId, amountYer: 30000 })
+    expect(await db.employeeWorkEntries.get(employeeWorkRemoteId))
+      .toMatchObject({ employeeId: employeeRemoteId, payTermId: employeePayTermRemoteId, status: 'approved' })
+    expect(await db.employeeLedgerEntries.get(employeeLedgerRemoteId))
+      .toMatchObject({ employeeId: employeeRemoteId, workEntryId: employeeWorkRemoteId, payableDelta: 1154 })
+    for (const [entityType, remoteId] of [
+      ['employee', employeeRemoteId],
+      ['employeePayTerm', employeePayTermRemoteId],
+      ['employeeWorkEntry', employeeWorkRemoteId],
+      ['employeeLedgerEntry', employeeLedgerRemoteId],
+    ] as const) {
+      expect(await db.syncEntityMappings.where('[storeId+entityType+remoteId]')
+        .equals([storeId, entityType, remoteId]).count()).toBe(1)
+    }
+    expect(await db.syncCursors.get(storeId)).toMatchObject({ revision: 1 })
+  })
+
+  it('يربط reversed_by_ledger_entry_id إلى المعرّف المحلي لحركة العكس', async () => {
+    await applyStoreChangeTransaction(storeId, employeeSyncTransaction())
+    const reversalId = '95000000-0000-4000-8000-000000000191'
+    const originalId = employeeLedgerRemoteId
+    const reversal: StoreChangeTransaction = {
+      revision: 2, transactionId: 192, committedAt: at,
+      changes: [
+        {
+          sequenceNo: 1, entityType: 'employeeLedgerEntry', entityId: reversalId,
+          operation: 'upsert',
+          rowData: {
+            id: reversalId, store_id: storeId, employee_id: employeeRemoteId,
+            movement_type: 'reversal', amount_yer: 1154,
+            payable_delta: -1154, advance_balance_delta: 0,
+            date_key: '2026-12-08', related_entry_id: originalId,
+            reversal_of_id: originalId, description: 'عكس حركة سابقة',
+            reason: 'تصحيح', idempotency_key: 'employee-reversal-key-191',
+            created_at: at, updated_at: at,
+          },
+        },
+        {
+          sequenceNo: 2, entityType: 'employeeWorkEntry', entityId: employeeWorkRemoteId,
+          operation: 'upsert',
+          rowData: {
+            id: employeeWorkRemoteId, store_id: storeId, employee_id: employeeRemoteId,
+            pay_term_id: employeePayTermRemoteId, work_date: '2026-12-08',
+            work_unit: 'day', quantity: 1, status: 'reversed',
+            reversed_by_ledger_entry_id: reversalId,
+            approved_by: 'owner-191', approved_at: at,
+            idempotency_key: 'employee-work-key-191', created_at: at, updated_at: at,
+          },
+        },
+      ],
+    }
+
+    await applyStoreChangeTransaction(storeId, reversal)
+
+    expect(await db.employeeWorkEntries.get(employeeWorkRemoteId))
+      .toMatchObject({ status: 'reversed', reversedByEntryId: reversalId })
+    expect(await db.employeeLedgerEntries.get(reversalId))
+      .toMatchObject({ movementType: 'reversal', reversalOfId: originalId, relatedEntryId: originalId })
+    expect(await db.syncCursors.get(storeId)).toMatchObject({ revision: 2 })
+  })
+
+  it('يرفض استحقاقاً يشير إلى سجل عمل غير معروف دون تحريك مؤشر المزامنة', async () => {
+    const broken = employeeSyncTransaction()
+    broken.changes[0].rowData.work_entry_id = '93999999-0000-4000-8000-000000000191'
+
+    await expect(applyStoreChangeTransaction(storeId, broken))
+      .rejects.toThrow('تعذر ربط سجل العمل المرتبط')
+    expect(await db.employees.count()).toBe(0)
+    expect(await db.employeeLedgerEntries.count()).toBe(0)
+    expect(await db.syncEntityMappings.count()).toBe(0)
+    expect(await db.syncCursors.get(storeId)).toMatchObject({ revision: 0 })
+  })
+
+  it('يرفض عملاً مرتبطاً باتفاق أجر يخص موظفاً آخر', async () => {
+    const broken = employeeSyncTransaction()
+    const otherEmployeeId = '91999999-0000-4000-8000-000000000191'
+    broken.changes.find((change) => change.entityType === 'employeeWorkEntry')!.rowData.employee_id =
+      otherEmployeeId
+    broken.changes.push({
+      sequenceNo: 5, entityType: 'employee', entityId: otherEmployeeId,
+      operation: 'upsert',
+      rowData: {
+        id: otherEmployeeId, store_id: storeId, full_name: 'موظف آخر',
+        status: 'active', created_at: at, updated_at: at,
+      },
+    })
+
+    await expect(applyStoreChangeTransaction(storeId, broken))
+      .rejects.toThrow('موظف واتفاق سجل العمل')
+    expect(await db.employeeWorkEntries.count()).toBe(0)
+    expect(await db.syncCursors.get(storeId)).toMatchObject({ revision: 0 })
+  })
 })
 
 describe('تطبيق سجل التغييرات على قاعدة الجهاز', () => {
@@ -121,6 +329,16 @@ describe('تطبيق سجل التغييرات على قاعدة الجهاز', 
       retailPrice: 150, wholesalePrice: 130, reorderLevel: 0, archived: false,
       createdAt: at, updatedAt: at,
     })
+    await db.productVariants.add({
+      id: localVariantId, storeId, productId: localProductId,
+      attributes: { color: 'أحمر' }, quantity: 2, stockValue: 200, unitCost: 100,
+      retailPrice: 150, wholesalePrice: 130, reorderLevel: 0, archived: false,
+      createdAt: at, updatedAt: at,
+    })
+    await db.syncEntityMappings.add({
+      id: 'mapping-variant-line-191', storeId, entityType: 'productVariant',
+      localId: localVariantId, remoteId: remoteVariantId, createdAt: at, updatedAt: at,
+    })
     const transaction: StoreChangeTransaction = {
       revision: 1, transactionId: 101, committedAt: at,
       changes: [
@@ -129,7 +347,8 @@ describe('تطبيق سجل التغييرات على قاعدة الجهاز', 
           operation: 'upsert',
           rowData: {
             id: saleLineId, store_id: storeId, sale_id: saleId,
-            product_id: remoteProductId, quantity: 2, entered_quantity: 2,
+            product_id: remoteProductId, variant_id: remoteVariantId,
+            quantity: 2, entered_quantity: 2,
             entered_unit: 'piece', unit_price: 150, line_total: 300,
             cost: 200, cost_known: true, created_at: at,
           },
@@ -152,7 +371,7 @@ describe('تطبيق سجل التغييرات على قاعدة الجهاز', 
     expect(await db.sales.get(saleId)).toMatchObject({
       total: 300,
       lines: [{
-        lineId: saleLineId, productId: localProductId, quantity: 2,
+        lineId: saleLineId, productId: localProductId, variantId: localVariantId, quantity: 2,
         unitPrice: 150, lineTotal: 300, cost: 200, costKnown: true,
       }],
     })
@@ -244,6 +463,160 @@ describe('تطبيق سجل التغييرات على قاعدة الجهاز', 
       partyId: localCustomerId, referenceId: remoteSaleId, remainingAmount: 300,
     })
     expect(await db.sales.get(remoteSaleId)).toMatchObject({ customerId: localCustomerId })
+  })
+
+  it('يحل مرجع متغير جديد قبل التطبيق حتى لو وصل حدث المخزون أولاً', async () => {
+    await db.products.add({
+      id: localProductId, storeId, name: 'منتج', quantity: 5, unit: 'piece',
+      unitsPerCarton: 1, stockValue: 500, lastKnownCost: 100,
+      retailPrice: 150, wholesalePrice: 130, reorderLevel: 0, archived: false,
+      createdAt: at, updatedAt: at,
+    })
+    await db.syncEntityMappings.add({
+      id: 'mapping-new-variant-product-191', storeId, entityType: 'product',
+      localId: localProductId, remoteId: remoteProductId, createdAt: at, updatedAt: at,
+    })
+    const movementId = 'record-new-variant-movement-191'
+    const transaction: StoreChangeTransaction = {
+      revision: 1, transactionId: 101, committedAt: at,
+      changes: [
+        {
+          sequenceNo: 1, entityType: 'stockMovement', entityId: movementId, operation: 'upsert',
+          rowData: {
+            id: movementId, store_id: storeId, product_id: remoteProductId,
+            variant_id: remoteVariantId, movement_type: 'adjustment',
+            reference_id: remoteProductId, quantity_change: -1, cost_impact: 100,
+            created_at: at, updated_at: at,
+          },
+        },
+        {
+          sequenceNo: 2, entityType: 'productVariant', entityId: remoteVariantId, operation: 'upsert',
+          rowData: {
+            id: remoteVariantId, store_id: storeId, product_id: remoteProductId,
+            attributes: { color: 'أحمر' }, quantity: 2, stock_value: 200,
+            unit_cost: 100, retail_price: 150, wholesale_price: 130,
+            reorder_level: 0, archived: false, created_at: at, updated_at: at,
+          },
+        },
+      ],
+    }
+
+    await applyStoreChangeTransaction(storeId, transaction)
+
+    expect(await db.productVariants.get(remoteVariantId)).toMatchObject({ productId: localProductId })
+    expect(await db.stockMovements.get(movementId)).toMatchObject({
+      productId: localProductId, variantId: remoteVariantId,
+    })
+    expect(await db.syncEntityMappings.where('entityType').equals('productVariant').count()).toBe(1)
+    expect(await db.syncCursors.get(storeId)).toMatchObject({ revision: 1 })
+  })
+
+  it('يحوّل متغير حركة المخزون إلى المعرّف المحلي', async () => {
+    await seedVariant()
+    await assertInventoryVariantMapping('stockMovement', 'stockMovements', {
+      movement_type: 'adjustment', reference_id: remoteProductId,
+      quantity_change: -1, cost_impact: 100,
+    })
+    expect(await db.syncCursors.get(storeId)).toMatchObject({ revision: 1 })
+  })
+
+  it('يحوّل متغير سجل الجرد إلى المعرّف المحلي', async () => {
+    await seedVariant()
+    await assertInventoryVariantMapping('stockCount', 'stockCounts', {
+      date_key: '2026-12-08', system_quantity: 5, counted_quantity: 4,
+      difference: -1, idempotency_key: 'stock-count-variant-191',
+    })
+  })
+
+  it('يحوّل متغير سجل التلف إلى المعرّف المحلي', async () => {
+    await seedVariant()
+    await assertInventoryVariantMapping('damage', 'damages', {
+      quantity: 1, cost_impact: 100, reason: 'تالف',
+      idempotency_key: 'damage-variant-191',
+    })
+  })
+
+  it('يحوّل متغير سطر السلة المعلقة إلى المعرّف المحلي', async () => {
+    await seedVariant()
+    const cartId = '70000000-0000-4000-8000-000000000198'
+    await applyStoreChangeTransaction(storeId, tx(1, 'suspendedCart', cartId, {
+      id: cartId, store_id: storeId, name: 'سلة بمتغير',
+      lines: [{ product_id: remoteProductId, variant_id: remoteVariantId, quantity: 1, unit: 'piece', unit_price: 150 }],
+      discount: 0, suspended_at: at, created_at: at, updated_at: at,
+    }))
+
+    expect(await db.suspendedCarts.get(cartId)).toMatchObject({
+      lines: [{ productId: localProductId, variantId: localVariantId }],
+    })
+    expect(await db.syncCursors.get(storeId)).toMatchObject({ revision: 1 })
+  })
+
+  it('يرفض متغير سطر السلة المعلقة بلا ربط محلي ولا يحرك المؤشر', async () => {
+    await seedVariant({ includeVariantMapping: false })
+    const cartId = '70000000-0000-4000-8000-000000000197'
+    await expect(applyStoreChangeTransaction(storeId, tx(1, 'suspendedCart', cartId, {
+      id: cartId, store_id: storeId, name: 'سلة بمتغير غير مربوط',
+      lines: [{ product_id: remoteProductId, variant_id: remoteVariantId, quantity: 1, unit: 'piece', unit_price: 150 }],
+      discount: 0, suspended_at: at, created_at: at, updated_at: at,
+    }))).rejects.toThrow('تعذر ربط متغير المنتج المرتبط')
+    expect(await db.suspendedCarts.count()).toBe(0)
+    expect(await db.syncCursors.get(storeId)).toMatchObject({ revision: 0 })
+  })
+
+  it('يرفض متغير سطر الفاتورة بلا ربط محلي قبل حفظ الفاتورة', async () => {
+    await seedVariant({ includeVariantMapping: false })
+    const saleId = '40000000-0000-4000-8000-000000000199'
+    const lineId = '50000000-0000-4000-8000-000000000199'
+    const transaction: StoreChangeTransaction = {
+      revision: 1, transactionId: 101, committedAt: at,
+      changes: [
+        {
+          sequenceNo: 1, entityType: 'saleLine', entityId: lineId, operation: 'upsert',
+          rowData: {
+            id: lineId, store_id: storeId, sale_id: saleId,
+            product_id: remoteProductId, variant_id: remoteVariantId,
+            quantity: 1, entered_quantity: 1, entered_unit: 'piece',
+            unit_price: 150, line_total: 150, cost: 100, cost_known: true,
+            created_at: at,
+          },
+        },
+        {
+          sequenceNo: 2, entityType: 'sale', entityId: saleId, operation: 'upsert',
+          rowData: {
+            id: saleId, store_id: storeId, date_key: '2026-12-08',
+            subtotal: 150, discount: 0, total: 150, cash_paid: 150,
+            credit_paid: 0, status: 'confirmed', idempotency_key: 'sale-variant-199',
+            created_at: at, updated_at: at,
+          },
+        },
+      ],
+    }
+
+    await expect(applyStoreChangeTransaction(storeId, transaction))
+      .rejects.toThrow('تعذر ربط متغير المنتج المرتبط')
+    expect(await db.sales.count()).toBe(0)
+    expect(await db.syncEntityMappings.where('entityType').equals('saleLine').count()).toBe(0)
+    expect(await db.syncCursors.get(storeId)).toMatchObject({ revision: 0 })
+  })
+
+  it('يرفض مرجع متغير بلا ربط محلي ولا يحرك المؤشر', async () => {
+    await seedVariant({ includeVariantMapping: false })
+    await expect(applyStoreChangeTransaction(storeId, tx(1, 'damage', 'damage-missing-map-191', {
+      id: 'damage-missing-map-191', store_id: storeId, product_id: remoteProductId,
+      variant_id: remoteVariantId, quantity: 1, created_at: at, updated_at: at,
+    }))).rejects.toThrow('تعذر ربط متغير المنتج المرتبط')
+    expect(await db.damages.count()).toBe(0)
+    expect(await db.syncCursors.get(storeId)).toMatchObject({ revision: 0 })
+  })
+
+  it('يرفض متغيراً مرتبطاً بمنتج مختلف ولا يكتب السجل', async () => {
+    await seedVariant({ variantProductId: otherLocalProductId })
+    await expect(applyStoreChangeTransaction(storeId, tx(1, 'stockCount', 'stock-count-wrong-parent-191', {
+      id: 'stock-count-wrong-parent-191', store_id: storeId, product_id: remoteProductId,
+      variant_id: remoteVariantId, counted_quantity: 1, created_at: at, updated_at: at,
+    }))).rejects.toThrow('لا يتبع المنتج المرتبط')
+    expect(await db.stockCounts.count()).toBe(0)
+    expect(await db.syncCursors.get(storeId)).toMatchObject({ revision: 0 })
   })
 
   it('يوقف السحب إذا كانت هناك عملية محلية تنتظر الرفع ولا يحرك المؤشر', async () => {

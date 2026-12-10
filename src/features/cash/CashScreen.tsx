@@ -1,6 +1,9 @@
 import { useEffect, useState } from 'react'
 import { ArrowDownLeft, ArrowUpLeft, Banknote, CheckCircle2, Clock3, Wallet } from 'lucide-react'
 import { db } from '../../data/db'
+import { acknowledgeCompletedOperationIntent, discardPendingOperationIntent, executeWithOperationIntent, listPendingOperationIntents } from '../../data/operationIntents'
+import type { OperationIntentRecord } from '../../data/db'
+import { PendingOperationIntents } from '../../components/PendingOperationIntents'
 import { closeDay } from '../../domain/closing'
 import { adenDateKey } from '../../domain/ledger'
 import { createExpense, createWithdrawal } from '../../domain/operations'
@@ -41,6 +44,9 @@ export function CashScreen({ store }: Props) {
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
   const [savingAction, setSavingAction] = useState<'expense' | 'withdrawal' | 'close' | null>(null)
+  const [pendingIntents, setPendingIntents] = useState<OperationIntentRecord[]>([])
+  const [pendingCashAction, setPendingCashAction] = useState<'expense' | 'withdrawal' | null>(null)
+  const [recoveryRevision, setRecoveryRevision] = useState(0)
 
   async function reload() {
     setCash(await db.cashAccounts.where('storeId').equals(store.id).first() ?? null)
@@ -51,21 +57,78 @@ export function CashScreen({ store }: Props) {
 
   useEffect(() => { void reload() }, [store.id])
 
+  useEffect(() => {
+    let active = true
+    async function restorePendingCash() {
+      const pending = (await listPendingOperationIntents(store.id)).filter((intent) => intent.operationType === 'expense' || intent.operationType === 'withdrawal')
+      if (!active) return
+      setPendingIntents(pending)
+      const latest = pending.filter((intent) => intent.executionState !== 'completed').slice(-1)[0]
+      if (!latest) return
+      const command = latest.payload as { amount: number; note?: string; category?: string }
+      setPendingCashAction(latest.operationType === 'withdrawal' ? 'withdrawal' : 'expense')
+      setAmount(String(command.amount))
+      setNote(command.note ?? '')
+      setCategory(command.category ?? '')
+      setError('تمت استعادة مسودة حركة نقدية غير مكتملة. راجعها ثم أعد المحاولة أو تجاهلها.')
+    }
+    void restorePendingCash().catch((caught) => {
+      if (active) setError(caught instanceof Error ? caught.message : 'تعذرت استعادة مسودة الحركة النقدية')
+    })
+    return () => { active = false }
+  }, [store.id, recoveryRevision])
+
+  async function acknowledgeCompleted(intent: OperationIntentRecord) {
+    await acknowledgeCompletedOperationIntent(intent.id)
+    const remaining = (await listPendingOperationIntents(store.id)).filter((item) => item.operationType === 'expense' || item.operationType === 'withdrawal')
+    setPendingIntents(remaining)
+    if (remaining.length > 0) setRecoveryRevision((value) => value + 1)
+  }
+
+  async function discardPending(intent: OperationIntentRecord) {
+    await discardPendingOperationIntent(intent.id)
+    const remaining = (await listPendingOperationIntents(store.id)).filter((item) => item.operationType === 'expense' || item.operationType === 'withdrawal')
+    setPendingIntents(remaining)
+    if (remaining.length > 0) setRecoveryRevision((value) => value + 1)
+    else {
+      setAmount('')
+      setNote('')
+      setCategory('')
+      setPendingCashAction(null)
+    }
+  }
+
   async function addExpense(withdrawal = false) {
     setError('')
     setSuccess('')
     if (savingAction) return
+    if (pendingCashAction && pendingCashAction !== (withdrawal ? 'withdrawal' : 'expense')) {
+      setError('أكمل نوع الحركة المحفوظة نفسه أو تجاهل المسودة أولاً')
+      return
+    }
     setSavingAction(withdrawal ? 'withdrawal' : 'expense')
     try {
       const value = parseIntegerAmount(amount)
       if (withdrawal) {
-        await createWithdrawal({ storeId: store.id, amount: value, note: note || 'سحب شخصي', idempotencyKey: crypto.randomUUID() })
+        const command = { storeId: store.id, amount: value, note: note || 'سحب شخصي' }
+        await executeWithOperationIntent(
+          { storeId: store.id, operationType: 'withdrawal', payload: command },
+          (idempotencyKey) => createWithdrawal({ ...command, idempotencyKey }),
+        )
       } else {
-        await createExpense({ storeId: store.id, amount: value, category: category || 'مصروف عام', note, idempotencyKey: crypto.randomUUID() })
+        const command = { storeId: store.id, amount: value, category: category || 'مصروف عام', note }
+        await executeWithOperationIntent(
+          { storeId: store.id, operationType: 'expense', payload: command },
+          (idempotencyKey) => createExpense({ ...command, idempotencyKey }),
+        )
       }
       setAmount('')
       setCategory('')
       setNote('')
+      setPendingCashAction(null)
+      const remainingIntents = (await listPendingOperationIntents(store.id)).filter((intent) => intent.operationType === 'expense' || intent.operationType === 'withdrawal')
+      setPendingIntents(remainingIntents)
+      if (remainingIntents.length > 0) setRecoveryRevision((value) => value + 1)
       setSuccess(withdrawal ? 'تم تسجيل السحب الشخصي' : 'تم تسجيل المصروف')
       await reload()
     } catch (caught) {
@@ -94,6 +157,7 @@ export function CashScreen({ store }: Props) {
 
   return (
     <main className="page-cash mx-auto w-full max-w-6xl px-3 py-5 sm:px-5 md:px-8">
+      <PendingOperationIntents intents={pendingIntents} onDiscard={discardPending} onAcknowledge={acknowledgeCompleted} />
       <header className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="text-xs font-bold text-[#0B6B65]">إدارة النقد اليومي</p>

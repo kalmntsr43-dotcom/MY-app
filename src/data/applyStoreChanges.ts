@@ -7,12 +7,14 @@ type TableName =
   | 'debts' | 'payments' | 'paymentAllocations' | 'cashAccounts' | 'cashMovements'
   | 'expenses' | 'saleReturns' | 'purchaseReturns' | 'damages' | 'stockMovements'
   | 'stockCounts' | 'dayCloses' | 'suspendedCarts'
+  | 'employees' | 'employeePayTerms' | 'employeeWorkEntries' | 'employeeLedgerEntries'
 
 const TABLES = [
   db.stores, db.products, db.productVariants, db.customers, db.suppliers, db.sales, db.purchases,
   db.debts, db.payments, db.paymentAllocations, db.cashAccounts, db.cashMovements,
   db.expenses, db.saleReturns, db.purchaseReturns, db.damages, db.stockMovements,
-  db.stockCounts, db.dayCloses, db.suspendedCarts, db.syncEntityMappings,
+  db.stockCounts, db.dayCloses, db.suspendedCarts, db.employees, db.employeePayTerms,
+  db.employeeWorkEntries, db.employeeLedgerEntries, db.syncEntityMappings,
   db.syncCursors, db.syncOutbox,
 ]
 
@@ -37,13 +39,17 @@ const ENTITY_TO_TABLE: Partial<Record<StoreChangeEntityType, TableName>> = {
   purchaseReturn: 'purchaseReturns',
   dayClose: 'dayCloses',
   suspendedCart: 'suspendedCarts',
+  employee: 'employees',
+  employeePayTerm: 'employeePayTerms',
+  employeeWorkEntry: 'employeeWorkEntries',
+  employeeLedgerEntry: 'employeeLedgerEntries',
 }
 
 const MAPPABLE_TYPES = new Set<StoreChangeEntityType>([
   'product','productVariant','customer','supplier','sale','purchase','debt','payment',
   'paymentAllocation','cashAccount','cashMovement','expense','saleReturn',
   'purchaseReturn','saleLine','purchaseLine','saleReturnLine','purchaseReturnLine',
-  'damage','stockCount','stockMovement',
+  'damage','stockCount','stockMovement','employee','employeePayTerm','employeeWorkEntry','employeeLedgerEntry',
 ])
 
 const TABLE_BY_TYPE: Partial<Record<StoreChangeEntityType, TableName>> = ENTITY_TO_TABLE
@@ -87,6 +93,18 @@ function localReference(
 ): string | undefined {
   if (typeof remoteId !== 'string' || !remoteId) return undefined
   return mappings.get(mapKey(type, remoteId)) ?? remoteId
+}
+
+function requiredLocalReference(
+  mappings: Map<string, string>,
+  type: StoreChangeEntityType,
+  remoteId: unknown,
+  label: string,
+): string {
+  const remote = requiredText(remoteId, label)
+  const local = mappings.get(mapKey(type, remote))
+  if (!local) throw new Error(`تعذر ربط ${label} بمعرّف محلي؛ أوقفنا تطبيق المراجعة.`)
+  return local
 }
 
 function makeMapping(
@@ -163,15 +181,48 @@ function normalizeRecord(
   }
   if (change.entityType === 'stockMovement') {
     result.productId = localReference(mappings, 'product', raw.productId)
-    result.variantId = raw.variantId ? localReference(mappings, 'productVariant', raw.variantId) : undefined
+    result.variantId = raw.variantId
+      ? requiredLocalReference(mappings, 'productVariant', raw.variantId, 'متغير حركة المخزون')
+      : undefined
     result.referenceId = mapStockReference(raw, mappings)
   }
+  if (change.entityType === 'employeePayTerm') {
+    result.employeeId = requiredLocalReference(mappings, 'employee', raw.employeeId, 'موظف اتفاق الأجر')
+  }
+  if (change.entityType === 'employeeWorkEntry') {
+    result.employeeId = requiredLocalReference(mappings, 'employee', raw.employeeId, 'موظف سجل العمل')
+    result.payTermId = requiredLocalReference(mappings, 'employeePayTerm', raw.payTermId, 'اتفاق أجر سجل العمل')
+    const reversedByLedgerEntryId = raw.reversedByLedgerEntryId ?? raw.reversedByEntryId
+    result.reversedByEntryId = reversedByLedgerEntryId
+      ? requiredLocalReference(mappings, 'employeeLedgerEntry', reversedByLedgerEntryId, 'حركة عكس سجل العمل')
+      : undefined
+  }
+  if (change.entityType === 'employeeLedgerEntry') {
+    result.employeeId = requiredLocalReference(mappings, 'employee', raw.employeeId, 'موظف حركة دفتر الأجور')
+    for (const field of ['workEntryId', 'relatedEntryId', 'reversalOfId'] as const) {
+      result[field] = raw[field]
+        ? requiredLocalReference(
+            mappings,
+            field === 'workEntryId' ? 'employeeWorkEntry' : 'employeeLedgerEntry',
+            raw[field],
+            field === 'workEntryId' ? 'سجل العمل المرتبط' : 'الحركة المرتبطة',
+          )
+        : undefined
+    }
+  }
   if (change.entityType === 'productVariant') {
-    result.productId = localReference(mappings, 'product', raw.productId)
-    if (!result.productId) throw new Error('متغير المنتج وصل قبل تعريف المنتج الأساسي.')
+    result.productId = requiredLocalReference(mappings, 'product', raw.productId, 'المنتج الأساسي للمتغير')
   }
   if (change.entityType === 'damage' || change.entityType === 'stockCount') {
     result.productId = localReference(mappings, 'product', raw.productId)
+    result.variantId = raw.variantId
+      ? requiredLocalReference(
+          mappings,
+          'productVariant',
+          raw.variantId,
+          change.entityType === 'damage' ? 'متغير سجل التلف' : 'متغير سجل الجرد',
+        )
+      : undefined
   }
   if (change.entityType === 'saleReturn') {
     result.saleId = localReference(mappings, 'sale', raw.saleId)
@@ -185,7 +236,13 @@ function normalizeRecord(
   if (change.entityType === 'suspendedCart' && Array.isArray(raw.lines)) {
     result.lines = raw.lines.map((line) => {
       const item = row(line, 'سطر السلة')
-      return { ...item, productId: localReference(mappings, 'product', item.productId) }
+      return {
+        ...item,
+        productId: localReference(mappings, 'product', item.productId),
+        variantId: item.variantId
+          ? requiredLocalReference(mappings, 'productVariant', item.variantId, 'متغير سطر السلة المعلقة')
+          : undefined,
+      }
     })
   }
   return result
@@ -235,8 +292,310 @@ function normalizeLine(
     id: localId,
     lineId: localId,
     productId: localReference(mappings, 'product', raw.productId),
-    variantId: raw.variantId ? localReference(mappings, 'productVariant', raw.variantId) : undefined,
+    variantId: raw.variantId
+      ? requiredLocalReference(mappings, 'productVariant', raw.variantId, 'متغير سطر الفاتورة')
+      : undefined,
     createdAt: typeof raw.createdAt === 'string' ? raw.createdAt : change.rowData.created_at,
+  }
+}
+
+async function validateVariantReferences(
+  storeId: string,
+  changes: StoreChange[],
+  mappings: Map<string, string>,
+  resolvedIds: Map<string, string>,
+  conflictProtectedIds: Set<string>,
+): Promise<void> {
+  const [existingProducts, existingVariants] = await Promise.all([
+    db.products.where('storeId').equals(storeId).toArray(),
+    db.productVariants.where('storeId').equals(storeId).toArray(),
+  ])
+  const availableProductIds = new Set(existingProducts.map((item) => item.id))
+  const existingVariantByLocalId = new Map(
+    existingVariants.map((item) => [item.id, item] as const),
+  )
+  const availableVariantLocalIds = new Set(existingVariants.map((item) => item.id))
+  const variantParentByRemoteId = new Map<string, string>()
+  const incomingProductIds = new Set<string>()
+
+  for (const change of changes) {
+    if (change.operation !== 'upsert') continue
+    const localId = resolvedIds.get(mapKey(change.entityType, change.entityId))
+    if (!localId || conflictProtectedIds.has(localId)) continue
+    if (change.entityType === 'product') incomingProductIds.add(localId)
+  }
+  for (const id of incomingProductIds) availableProductIds.add(id)
+
+  for (const [key, localId] of mappings) {
+    if (!key.startsWith('productVariant:')) continue
+    const remoteId = key.slice('productVariant:'.length)
+    const existing = existingVariantByLocalId.get(localId)
+    if (existing) variantParentByRemoteId.set(remoteId, existing.productId)
+  }
+
+  for (const change of changes) {
+    if (change.entityType !== 'productVariant' || change.operation !== 'upsert') continue
+    const remoteId = requiredText(change.entityId, 'معرّف متغير المنتج')
+    const localId = resolvedIds.get(mapKey('productVariant', remoteId))
+    if (!localId || conflictProtectedIds.has(localId)) continue
+    const raw = row(camelize(change.rowData), 'متغير المنتج')
+    if (raw.storeId !== storeId) throw new Error('متغير المنتج لا ينتمي إلى المحل الحالي.')
+    const remoteProductId = requiredText(raw.productId, 'المنتج الأساسي للمتغير')
+    const localProductId = requiredLocalReference(mappings, 'product', remoteProductId, 'المنتج الأساسي للمتغير')
+    if (!availableProductIds.has(localProductId)) {
+      throw new Error('متغير المنتج يشير إلى منتج غير موجود على هذا الجهاز.')
+    }
+    variantParentByRemoteId.set(remoteId, localProductId)
+    availableVariantLocalIds.add(localId)
+  }
+
+  const variantReferenceTypes = new Set<StoreChangeEntityType>([
+    'saleLine','purchaseLine','saleReturnLine','purchaseReturnLine',
+    'stockMovement','stockCount','damage',
+  ])
+  const variantReferenceRows: Array<{ row: Row; storeId: unknown }> = []
+  for (const change of changes) {
+    if (change.operation !== 'upsert') continue
+    if (change.entityType === 'suspendedCart') {
+      const cart = row(camelize(change.rowData), 'السلة المعلقة')
+      if (!Array.isArray(cart.lines)) continue
+      for (const line of cart.lines) {
+        variantReferenceRows.push({
+          row: row(line, 'سطر السلة المعلقة'),
+          storeId: cart.storeId,
+        })
+      }
+      continue
+    }
+    if (!variantReferenceTypes.has(change.entityType)) continue
+    const raw = row(camelize(change.rowData), change.entityType)
+    variantReferenceRows.push({ row: raw, storeId: raw.storeId })
+  }
+
+  for (const reference of variantReferenceRows) {
+    const raw = reference.row
+    if (raw.variantId == null || raw.variantId === '') continue
+    if (reference.storeId !== storeId) throw new Error('مرجع متغير المنتج لا ينتمي إلى المحل الحالي.')
+    const remoteVariantId = requiredText(raw.variantId, 'معرّف متغير المنتج المرتبط')
+    const localVariantId = requiredLocalReference(
+      mappings, 'productVariant', remoteVariantId, 'متغير المنتج المرتبط',
+    )
+    const expectedProductId = variantParentByRemoteId.get(remoteVariantId)
+    if (!expectedProductId || !availableVariantLocalIds.has(localVariantId)) {
+      throw new Error('متغير المنتج المرتبط غير موجود على هذا الجهاز؛ لم نطبق المراجعة.')
+    }
+    const remoteProductId = requiredText(raw.productId, 'المنتج المرتبط بمتغير المنتج')
+    const localProductId = requiredLocalReference(
+      mappings, 'product', remoteProductId, 'المنتج المرتبط بمتغير المنتج',
+    )
+    if (!availableProductIds.has(localProductId) || expectedProductId !== localProductId) {
+      throw new Error('متغير المنتج لا يتبع المنتج المرتبط بالسجل؛ لم نطبق المراجعة.')
+    }
+  }
+
+}
+
+async function validateEmployeeReferences(
+  storeId: string,
+  changes: StoreChange[],
+  mappings: Map<string, string>,
+  resolvedIds: Map<string, string>,
+  conflictProtectedIds: Set<string>,
+): Promise<void> {
+  const [employees, payTerms, workEntries, ledgerEntries] = await Promise.all([
+    db.employees.where('storeId').equals(storeId).toArray(),
+    db.employeePayTerms.where('storeId').equals(storeId).toArray(),
+    db.employeeWorkEntries.where('storeId').equals(storeId).toArray(),
+    db.employeeLedgerEntries.where('storeId').equals(storeId).toArray(),
+  ])
+  const employeeById = new Map(employees.map((item) => [item.id, item]))
+  const payTermById = new Map(payTerms.map((item) => [item.id, item]))
+  const workById = new Map(workEntries.map((item) => [item.id, item]))
+  const ledgerById = new Map(ledgerEntries.map((item) => [item.id, item]))
+  const validDate = (value: unknown) =>
+    typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) &&
+    Number.isFinite(Date.parse(`${value}T00:00:00.000Z`)) &&
+    new Date(`${value}T00:00:00.000Z`).toISOString().slice(0, 10) === value
+  const requireValid = (condition: boolean, label: string) => {
+    if (!condition) throw new Error(`بيانات مزامنة الموظفين غير متطابقة: ${label}.`)
+  }
+
+  for (const change of changes) {
+    if (change.operation !== 'upsert') continue
+    const localId = resolvedIds.get(mapKey(change.entityType, change.entityId))
+    if (!localId || conflictProtectedIds.has(localId)) continue
+    if (!['employee', 'employeePayTerm', 'employeeWorkEntry', 'employeeLedgerEntry'].includes(change.entityType)) continue
+    const raw = row(camelize(change.rowData), change.entityType)
+    if (raw.storeId !== storeId) throw new Error('سجل الموظف لا ينتمي إلى المحل الحالي.')
+    if (change.entityType === 'employee') {
+      requireValid(typeof raw.fullName === 'string' && raw.fullName.trim().length > 0 &&
+        ['active', 'inactive'].includes(String(raw.status)), 'ملف الموظف')
+      employeeById.set(localId, {
+        id: localId, storeId, fullName: String(raw.fullName), status: raw.status,
+      } as typeof employees[number])
+    }
+  }
+
+  for (const change of changes) {
+    if (change.operation !== 'upsert' || change.entityType !== 'employeePayTerm') continue
+    const localId = resolvedIds.get(mapKey('employeePayTerm', change.entityId))
+    if (!localId || conflictProtectedIds.has(localId)) continue
+    const raw = row(camelize(change.rowData), 'اتفاق الأجر')
+    const employeeId = requiredLocalReference(mappings, 'employee', raw.employeeId, 'موظف اتفاق الأجر')
+    const existing = employeeById.get(employeeId)
+    requireValid(Boolean(existing), 'موظف اتفاق الأجر')
+    requireValid(
+      ['daily', 'weekly', 'monthly'].includes(String(raw.frequency)) &&
+      ['day', 'shift', 'hour'].includes(String(raw.workUnit)) &&
+      Number.isSafeInteger(raw.amountYer) && Number(raw.amountYer) > 0 &&
+      Number.isSafeInteger(raw.standardUnitsPerPeriod) && Number(raw.standardUnitsPerPeriod) > 0 &&
+      validDate(raw.effectiveFrom) &&
+      (raw.effectiveTo == null || (validDate(raw.effectiveTo) && String(raw.effectiveTo) >= String(raw.effectiveFrom))) &&
+      (raw.frequency !== 'daily' || raw.standardUnitsPerPeriod === 1),
+      'حقول اتفاق الأجر',
+    )
+    payTermById.set(localId, {
+      id: localId, storeId, employeeId, frequency: raw.frequency,
+      amountYer: Number(raw.amountYer), workUnit: raw.workUnit,
+      standardUnitsPerPeriod: Number(raw.standardUnitsPerPeriod),
+      effectiveFrom: String(raw.effectiveFrom),
+      effectiveTo: raw.effectiveTo == null ? undefined : String(raw.effectiveTo),
+    } as typeof payTerms[number])
+  }
+
+  const termsByEmployee = new Map<string, typeof payTerms>()
+  for (const term of payTermById.values()) {
+    const list = termsByEmployee.get(term.employeeId) ?? []
+    list.push(term)
+    termsByEmployee.set(term.employeeId, list)
+  }
+  for (const terms of termsByEmployee.values()) {
+    terms.sort((left, right) => left.effectiveFrom.localeCompare(right.effectiveFrom))
+    for (let index = 1; index < terms.length; index += 1) {
+      const previous = terms[index - 1]
+      const current = terms[index]
+      requireValid(previous.effectiveTo != null && previous.effectiveTo < current.effectiveFrom,
+        'تداخل فترات اتفاقات الأجر')
+    }
+  }
+
+  for (const change of changes) {
+    if (change.operation !== 'upsert' || change.entityType !== 'employeeWorkEntry') continue
+    const localId = resolvedIds.get(mapKey('employeeWorkEntry', change.entityId))
+    if (!localId || conflictProtectedIds.has(localId)) continue
+    const raw = row(camelize(change.rowData), 'سجل العمل')
+    const employeeId = requiredLocalReference(mappings, 'employee', raw.employeeId, 'موظف سجل العمل')
+    const payTermId = requiredLocalReference(mappings, 'employeePayTerm', raw.payTermId, 'اتفاق أجر سجل العمل')
+    const term = payTermById.get(payTermId)
+    requireValid(Boolean(employeeById.has(employeeId) && term) &&
+      term?.employeeId === employeeId && term?.storeId === storeId,
+      'موظف واتفاق سجل العمل')
+    requireValid(
+      employeeById.get(employeeId)?.status === 'active' &&
+      validDate(raw.workDate) && raw.workUnit === term?.workUnit &&
+      String(raw.workDate) >= (term?.effectiveFrom ?? '9999-12-31') &&
+      (term?.effectiveTo == null || String(raw.workDate) <= term.effectiveTo) &&
+      Number.isSafeInteger(raw.quantity) && Number(raw.quantity) > 0 &&
+      ['draft', 'approved', 'reversed'].includes(String(raw.status)) &&
+      typeof raw.idempotencyKey === 'string' && raw.idempotencyKey.trim().length >= 8,
+      'حقول سجل العمل',
+    )
+    const reversedByLedgerEntryId = raw.reversedByLedgerEntryId ?? raw.reversedByEntryId
+    const reversedByEntryId = reversedByLedgerEntryId
+      ? requiredLocalReference(mappings, 'employeeLedgerEntry', reversedByLedgerEntryId, 'حركة عكس سجل العمل')
+      : undefined
+    workById.set(localId, {
+      id: localId, storeId, employeeId, payTermId, workDate: String(raw.workDate),
+      workUnit: raw.workUnit, quantity: Number(raw.quantity), status: raw.status,
+      reversedByEntryId, idempotencyKey: String(raw.idempotencyKey),
+    } as typeof workEntries[number])
+  }
+
+  for (const change of changes) {
+    if (change.operation !== 'upsert' || change.entityType !== 'employeeLedgerEntry') continue
+    const localId = resolvedIds.get(mapKey('employeeLedgerEntry', change.entityId))
+    if (!localId || conflictProtectedIds.has(localId)) continue
+    const raw = row(camelize(change.rowData), 'حركة دفتر الأجور')
+    const employeeId = requiredLocalReference(mappings, 'employee', raw.employeeId, 'موظف حركة دفتر الأجور')
+    requireValid(employeeById.has(employeeId), 'موظف حركة دفتر الأجور')
+    const workEntryId = raw.workEntryId
+      ? requiredLocalReference(mappings, 'employeeWorkEntry', raw.workEntryId, 'سجل العمل المرتبط')
+      : undefined
+    const relatedEntryId = raw.relatedEntryId
+      ? requiredLocalReference(mappings, 'employeeLedgerEntry', raw.relatedEntryId, 'الحركة المرتبطة')
+      : undefined
+    const reversalOfId = raw.reversalOfId
+      ? requiredLocalReference(mappings, 'employeeLedgerEntry', raw.reversalOfId, 'الحركة الأصلية للعكس')
+      : undefined
+    if (workEntryId) {
+      const work = workById.get(workEntryId)
+      requireValid(Boolean(work) && work?.employeeId === employeeId &&
+        raw.movementType === 'wage_accrual', 'سجل العمل المرتبط بحركة الأجر')
+    }
+    if (relatedEntryId) {
+      requireValid(ledgerById.get(relatedEntryId)?.employeeId === employeeId,
+        'الحركة المرتبطة بموظف مختلف')
+    }
+    const amount = Number(raw.amountYer)
+    const payableDelta = Number(raw.payableDelta)
+    const advanceDelta = Number(raw.advanceBalanceDelta)
+    requireValid(Number.isSafeInteger(amount) && amount > 0 &&
+      Number.isSafeInteger(payableDelta) && Number.isSafeInteger(advanceDelta) &&
+      validDate(raw.dateKey) && typeof raw.description === 'string' &&
+      raw.description.trim().length > 0 &&
+      typeof raw.idempotencyKey === 'string' && raw.idempotencyKey.trim().length >= 8,
+      'حقول حركة دفتر الأجور',
+    )
+    if (raw.movementType === 'reversal') {
+      const original = reversalOfId ? ledgerById.get(reversalOfId) : undefined
+      requireValid(Boolean(original) && original?.employeeId === employeeId &&
+        original?.movementType !== 'reversal' && original?.amountYer === amount &&
+        original?.payableDelta === -payableDelta &&
+        original?.advanceBalanceDelta === -advanceDelta &&
+        typeof raw.reason === 'string' && raw.reason.trim().length > 0,
+        'مطابقة حركة العكس')
+      requireValid(relatedEntryId === reversalOfId &&
+        !ledgerEntries.some((entry) => entry.reversalOfId === reversalOfId) &&
+        ![...ledgerById.values()].some((entry) => entry.reversalOfId === reversalOfId),
+        'تكرار عكس الحركة الأصلية')
+    } else {
+      requireValid(reversalOfId === undefined, 'مرجع عكس غير متوقع')
+      const expected = raw.movementType === 'wage_accrual' || raw.movementType === 'bonus_accrual'
+        ? [amount, 0]
+        : raw.movementType === 'advance_issued'
+          ? [0, amount]
+          : raw.movementType === 'payment' || raw.movementType === 'deduction'
+            ? [-amount, 0]
+            : raw.movementType === 'advance_repayment'
+              ? [0, -amount]
+              : raw.movementType === 'advance_recovery'
+                ? [-amount, -amount]
+                : null
+      requireValid(Boolean(expected) && payableDelta === expected?.[0] &&
+        advanceDelta === expected?.[1], 'أثر حركة دفتر الأجور')
+    }
+    ledgerById.set(localId, {
+      id: localId, storeId, employeeId, amountYer: amount,
+      payableDelta, advanceBalanceDelta: advanceDelta,
+      movementType: raw.movementType,
+      workEntryId, relatedEntryId, reversalOfId,
+      dateKey: String(raw.dateKey), description: String(raw.description),
+    } as typeof ledgerEntries[number])
+  }
+
+  for (const [workId, work] of workById) {
+    const accruals = [...ledgerById.values()].filter((entry) =>
+      entry.workEntryId === workId && entry.movementType === 'wage_accrual',
+    )
+    requireValid(work.status === 'draft' ? accruals.length === 0 : accruals.length === 1,
+      'استحقاق سجل العمل المعتمد')
+    if (work.status === 'reversed') {
+      const reversal = work.reversedByEntryId
+        ? ledgerById.get(work.reversedByEntryId)
+        : undefined
+      requireValid(Boolean(reversal) && reversal?.movementType === 'reversal' &&
+        reversal.reversalOfId === accruals[0]?.id, 'عكس استحقاق سجل العمل')
+    }
   }
 }
 
@@ -260,10 +619,26 @@ async function chooseLocalId(
   return candidates[0]?.localId ?? remoteId
 }
 
+function collectConflictProtectedIds(value: unknown, ids = new Set<string>()): Set<string> {
+  if (!value || typeof value !== 'object') return ids
+  if (Array.isArray(value)) {
+    for (const item of value) collectConflictProtectedIds(item, ids)
+    return ids
+  }
+  for (const [key, child] of Object.entries(value as Record<string, unknown>)) {
+    if (key !== 'storeId' && (key === 'id' || key.endsWith('Id')) && typeof child === 'string' && child.trim()) {
+      ids.add(child)
+    } else if (child && typeof child === 'object') {
+      collectConflictProtectedIds(child, ids)
+    }
+  }
+  return ids
+}
+
 /**
  * Applies one complete server transaction to Dexie. The local cursor and all
- * affected rows commit together. Pending local writes block pull to avoid
- * overwriting work that has not reached the server yet.
+ * affected rows commit together. Active local writes block pull. Terminal
+ * conflict rows remain pinned locally while unrelated server changes can flow.
  */
 export async function applyStoreChangeTransaction(
   storeId: string,
@@ -283,9 +658,15 @@ export async function applyStoreChangeTransaction(
       throw new Error('هناك فجوة في تسلسل المزامنة؛ لم نطبق التغييرات.')
     }
 
-    const pending = await db.syncOutbox.where('storeId').equals(storeId).count()
-    if (pending > 0) {
+    const outboxRows = await db.syncOutbox.where('storeId').equals(storeId).toArray()
+    const activeLocalWrites = outboxRows.filter((event) => event.status !== 'conflict')
+    if (activeLocalWrites.length > 0) {
       throw new Error('توجد عمليات محلية لم تصل إلى الخادم؛ ارفعها قبل تنزيل تغييرات الأجهزة الأخرى.')
+    }
+
+    const conflictProtectedIds = new Set<string>()
+    for (const event of outboxRows) {
+      if (event.status === 'conflict') collectConflictProtectedIds(event.payload, conflictProtectedIds)
     }
 
     const mappings = new Map<string, string>()
@@ -334,11 +715,23 @@ export async function applyStoreChangeTransaction(
       }
     }
 
+    await validateVariantReferences(
+      storeId, transaction.changes, mappings, resolvedIds, conflictProtectedIds,
+    )
+    await validateEmployeeReferences(
+      storeId, transaction.changes, mappings, resolvedIds, conflictProtectedIds,
+    )
+
     for (const change of transaction.changes) {
       const type = change.entityType
       const remoteId = requiredText(change.entityId, 'معرّف السجل')
       const localId = resolvedIds.get(mapKey(type, remoteId))
       if (!localId) throw new Error('تعذر حل المعرّف المحلي للتغيير السحابي.')
+      const raw = row(camelize(change.rowData), type)
+      // Pin records explicitly referenced by unresolved conflicts. Their
+      // invoice-line children are pinned below by parent identity; other feed
+      // rows continue to flow so one conflict cannot starve unrelated changes.
+      if (conflictProtectedIds.has(localId)) continue
       if (change.operation === 'delete') {
         if (type !== 'suspendedCart') {
           throw new Error('نوع الحذف غير مدعوم؛ لم نحرك مؤشر المزامنة.')
@@ -346,8 +739,6 @@ export async function applyStoreChangeTransaction(
         await db.suspendedCarts.delete(localId)
         continue
       }
-      const raw = row(camelize(change.rowData), type)
-
       if (type === 'saleLine' || type === 'purchaseLine' ||
           type === 'saleReturnLine' || type === 'purchaseReturnLine') {
         const line = normalizeLine(change, mappings, localId)
@@ -360,6 +751,7 @@ export async function applyStoreChangeTransaction(
           : raw.purchaseId ?? raw.purchaseReturnId
         const parentId = localReference(mappings, parentType, remoteParentId)
         if (!parentId) throw new Error('سطر الفاتورة وصل قبل تعريف الفاتورة المرتبطة به.')
+        if (conflictProtectedIds.has(parentId)) continue
         const patches = type === 'saleLine' || type === 'purchaseLine' ? linePatches : returnLinePatches
         const key = `${parentType}:${parentId}`
         const group = patches.get(key) ?? new Map<string, Row | null>()
@@ -410,6 +802,7 @@ export async function applyStoreChangeTransaction(
           const common = {
             lineId,
             productId: String(line.productId),
+            variantId: typeof line.variantId === 'string' ? line.variantId : undefined,
             quantity: Number(line.quantity),
             enteredQuantity: Number(line.enteredQuantity),
             enteredUnit: String(line.enteredUnit) as never,

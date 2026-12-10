@@ -1,12 +1,15 @@
 import 'fake-indexeddb/auto'
+import Dexie from 'dexie'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { db } from './db'
+import { db, ShopDatabase } from './db'
 import {
   acknowledgeSyncEvent,
   claimSyncEvents,
+  deferSyncEvent,
   enqueueSyncEvent,
   getSyncQueueSummary,
   releaseSyncEvent,
+  renewSyncEvent,
 } from './syncOutbox'
 
 const NOW = new Date('2026-12-08T12:00:00.000Z')
@@ -89,10 +92,17 @@ describe('durable sync outbox queue', () => {
     const released = await releaseSyncEvent(event.id, claimed.leaseToken!, new Error('network unavailable'), NOW)
 
     expect(released).toMatchObject({
+      id: event.id,
+      eventType: event.eventType,
+      storeId: event.storeId,
+      idempotencyKey: event.idempotencyKey,
+      payload: event.payload,
       status: 'pending',
       attempts: 1,
       lastError: 'network unavailable',
       nextAttemptAt: '2026-12-08T12:00:02.000Z',
+      leaseToken: undefined,
+      leaseExpiresAt: undefined,
     })
     expect(await claimSyncEvents('store-a', 1, 30_000, new Date(NOW.getTime() + 1_999))).toHaveLength(0)
     expect(await claimSyncEvents('store-a', 1, 30_000, new Date(NOW.getTime() + 2_000))).toHaveLength(1)
@@ -119,6 +129,52 @@ describe('durable sync outbox queue', () => {
     })
   })
 
+  it('moves recognized business conflicts to a durable review state without changing the event identity', async () => {
+    const event = await enqueueSyncEvent({
+      storeId: 'store-a', eventType: 'sale.created',
+      idempotencyKey: 'sale-business-conflict-001',
+      payload: { sale: { id: 'sale-local-1' }, lines: [{ productId: 'product-local-1' }] },
+      now: NOW,
+    })
+    const [claimed] = await claimSyncEvents('store-a', 1, 30_000, NOW)
+    const released = await releaseSyncEvent(event.id, claimed.leaseToken!, {
+      message: 'insufficient_stock: available quantity changed on another device',
+      code: 'P0001',
+    }, NOW)
+
+    expect(released).toMatchObject({
+      id: event.id,
+      eventType: 'sale.created',
+      idempotencyKey: 'sale-business-conflict-001',
+      payload: event.payload,
+      status: 'conflict',
+      failureCategory: 'business_conflict',
+      attempts: 1,
+    })
+    expect(await claimSyncEvents('store-a', 1, 30_000, new Date(NOW.getTime() + 60_000))).toHaveLength(0)
+  })
+
+  it('stores permanent validation failures for review instead of retrying forever', async () => {
+    const event = await enqueueSyncEvent({
+      storeId: 'store-a', eventType: 'payment.created',
+      idempotencyKey: 'payment-permanent-001', payload: { amount: 20 }, now: NOW,
+    })
+    const [claimed] = await claimSyncEvents('store-a', 1, 30_000, NOW)
+    const released = await releaseSyncEvent(event.id, claimed.leaseToken!, {
+      message: 'invalid input syntax for integer',
+      code: '22P02',
+    }, NOW)
+
+    expect(released).toMatchObject({
+      status: 'conflict',
+      failureCategory: 'permanent',
+      attempts: 1,
+      idempotencyKey: 'payment-permanent-001',
+      payload: { amount: 20 },
+    })
+    expect(await claimSyncEvents('store-a', 1, 30_000, new Date(NOW.getTime() + 60_000))).toHaveLength(0)
+  })
+
   it('acknowledges only claimed events after successful remote confirmation', async () => {
     const event = await enqueueSyncEvent({
       storeId: 'store-a', eventType: 'purchase.created',
@@ -126,9 +182,50 @@ describe('durable sync outbox queue', () => {
     })
     expect(await acknowledgeSyncEvent(event.id, 'not-a-lease')).toBe(false)
     const [claimed] = await claimSyncEvents('store-a', 1, 30_000, NOW)
-    expect(await acknowledgeSyncEvent(event.id, claimed.leaseToken!)).toBe(true)
-    expect(await acknowledgeSyncEvent(event.id, claimed.leaseToken!)).toBe(false)
+    expect(await acknowledgeSyncEvent(event.id, claimed.leaseToken!, NOW)).toBe(true)
+    expect(await acknowledgeSyncEvent(event.id, claimed.leaseToken!, NOW)).toBe(false)
     expect(await getSyncQueueSummary('store-a')).toEqual({ pending: 0, processing: 0, conflict: 0, total: 0 })
+  })
+
+
+  it('renews only a live lease held by the matching token', async () => {
+    const event = await enqueueSyncEvent({
+      storeId: 'store-a', eventType: 'sale.created',
+      idempotencyKey: 'sale-lease-renew-001', payload: { total: 125 }, now: NOW,
+    })
+    const [claimed] = await claimSyncEvents('store-a', 1, 5_000, NOW)
+    expect(await renewSyncEvent(event.id, claimed.leaseToken!, 5_000, new Date(NOW.getTime() + 4_000))).toBe(true)
+    expect(await db.syncOutbox.get(event.id)).toMatchObject({
+      status: 'processing',
+      idempotencyKey: 'sale-lease-renew-001',
+      payload: { total: 125 },
+      leaseExpiresAt: new Date(NOW.getTime() + 9_000).toISOString(),
+    })
+    expect(await renewSyncEvent(event.id, 'stale-token', 5_000, new Date(NOW.getTime() + 4_500))).toBe(false)
+  })
+
+  it('rejects expired and reclaimed lease tokens for renewal, acknowledgement, and release', async () => {
+    const event = await enqueueSyncEvent({
+      storeId: 'store-a', eventType: 'expense.created',
+      idempotencyKey: 'expense-stale-lease-001', payload: { amount: 40 }, now: NOW,
+    })
+    const [oldClaim] = await claimSyncEvents('store-a', 1, 5_000, NOW)
+    const expiredAt = new Date(NOW.getTime() + 5_000)
+    expect(await acknowledgeSyncEvent(event.id, oldClaim.leaseToken!, expiredAt)).toBe(false)
+    expect(await releaseSyncEvent(event.id, oldClaim.leaseToken!, new Error('late response'), expiredAt)).toBeUndefined()
+
+    const [newClaim] = await claimSyncEvents('store-a', 1, 5_000, expiredAt)
+    expect(newClaim.leaseToken).not.toBe(oldClaim.leaseToken)
+    expect(await renewSyncEvent(event.id, oldClaim.leaseToken!, 5_000, new Date(expiredAt.getTime() + 1))).toBe(false)
+    expect(await acknowledgeSyncEvent(event.id, oldClaim.leaseToken!, new Date(expiredAt.getTime() + 1))).toBe(false)
+    expect(await releaseSyncEvent(event.id, oldClaim.leaseToken!, new Error('stale worker'), new Date(expiredAt.getTime() + 1))).toBeUndefined()
+    expect(await db.syncOutbox.get(event.id)).toMatchObject({
+      status: 'processing',
+      leaseToken: newClaim.leaseToken,
+      idempotencyKey: 'expense-stale-lease-001',
+      payload: { amount: 40 },
+    })
+    expect(await acknowledgeSyncEvent(event.id, newClaim.leaseToken!, expiredAt)).toBe(true)
   })
 
   it('rejects malformed and oversized event payloads', async () => {
@@ -141,4 +238,138 @@ describe('durable sync outbox queue', () => {
       idempotencyKey: 'oversized-payload-key', payload: { data: 'x'.repeat(512 * 1024) }, now: NOW,
     })).rejects.toThrow('بيانات العملية أكبر من الحد المسموح للمزامنة.')
   })
+
+  it('defers a dependency-blocked event without consuming retry attempts or changing its identity', async () => {
+    const event = await enqueueSyncEvent({
+      storeId: 'store-a',
+      eventType: 'sale.created',
+      idempotencyKey: 'sale-waiting-variant-001',
+      payload: { schemaVersion: 1, sale: { lines: [{ productId: 'p-1', variantId: 'v-1' }] } },
+      now: NOW,
+    })
+    const [claimed] = await claimSyncEvents('store-a', 1, 30_000, NOW)
+    const deferred = await deferSyncEvent(
+      event.id,
+      claimed.leaseToken!,
+      'waiting for productVariant:v-1',
+      30_000,
+      NOW,
+    )
+
+    expect(deferred).toBe(true)
+    expect(await db.syncOutbox.get(event.id)).toMatchObject({
+      id: event.id,
+      status: 'pending',
+      attempts: 0,
+      idempotencyKey: 'sale-waiting-variant-001',
+      payload: event.payload,
+      lastError: 'waiting for productVariant:v-1',
+      nextAttemptAt: '2026-12-08T12:00:30.000Z',
+    })
+    expect(await claimSyncEvents('store-a', 1, 30_000, new Date(NOW.getTime() + 29_999))).toHaveLength(0)
+    const [retry] = await claimSyncEvents('store-a', 1, 30_000, new Date(NOW.getTime() + 30_000))
+    expect(retry).toMatchObject({
+      id: event.id,
+      eventType: event.eventType,
+      storeId: event.storeId,
+      idempotencyKey: event.idempotencyKey,
+      payload: event.payload,
+      attempts: 0,
+      status: 'processing',
+      dependencyDeferredAt: undefined,
+    })
+  })
+
+  it('rotates dependency-deferred rows behind independent due events', async () => {
+    const first = await enqueueSyncEvent({
+      id: 'deferred-event-1', storeId: 'store-a', eventType: 'sale.created',
+      idempotencyKey: 'deferred-rotation-first', payload: { schemaVersion: 1 }, now: NOW,
+    })
+    const second = await enqueueSyncEvent({
+      id: 'deferred-event-2', storeId: 'store-a', eventType: 'purchase.created',
+      idempotencyKey: 'deferred-rotation-second', payload: { schemaVersion: 1 }, now: NOW,
+    })
+    const independent = await enqueueSyncEvent({
+      id: 'independent-event-3', storeId: 'store-a', eventType: 'customer.created',
+      idempotencyKey: 'deferred-rotation-independent', payload: { schemaVersion: 1 }, now: NOW,
+    })
+
+    const [firstClaim] = await claimSyncEvents('store-a', 1, 30_000, NOW)
+    expect(firstClaim.id).toBe(first.id)
+    await deferSyncEvent(first.id, firstClaim.leaseToken!, 'waiting for parent mapping', 1_000, NOW)
+
+    const afterFirstDeferral = new Date(NOW.getTime() + 1_000)
+    const [secondClaim] = await claimSyncEvents('store-a', 1, 30_000, afterFirstDeferral)
+    expect(secondClaim.id).toBe(second.id)
+    await deferSyncEvent(second.id, secondClaim.leaseToken!, 'waiting for variant mapping', 1_000, afterFirstDeferral)
+
+    const [independentClaim] = await claimSyncEvents('store-a', 1, 30_000, afterFirstDeferral)
+    expect(independentClaim.id).toBe(independent.id)
+  })
+
+  it('repairs only processing rows with missing or invalid lease expiry during Dexie v10 upgrade', async () => {
+    const name = `f14-37-legacy-${crypto.randomUUID()}`
+    const legacy = new Dexie(name)
+    legacy.version(9).stores({
+      syncOutbox: 'id, storeId, idempotencyKey, status, nextAttemptAt, createdAt, [storeId+status+nextAttemptAt], [storeId+createdAt], [storeId+idempotencyKey]',
+    })
+
+    const base = {
+      storeId: 'store-a',
+      eventType: 'sale.created' as const,
+      idempotencyKey: 'stable-operation-key',
+      payload: { total: 725, lines: [{ productId: 'p-1', quantity: 2 }] },
+      attempts: 3,
+      nextAttemptAt: '2026-12-08T11:00:00.000Z',
+      createdAt: '2026-12-08T10:00:00.000Z',
+      updatedAt: '2026-12-08T11:00:00.000Z',
+      lastError: 'previous network interruption',
+      dependencyDeferredAt: '2026-12-08T10:30:00.000Z',
+    }
+    await legacy.open()
+    await legacy.table('syncOutbox').bulkAdd([
+      { ...base, id: 'missing-expiry', status: 'processing', leaseToken: 'orphan-token' },
+      { ...base, id: 'invalid-expiry', status: 'processing', leaseExpiresAt: 'not-a-date', leaseToken: 'orphan-token' },
+      { ...base, id: 'live-lease', status: 'processing', leaseExpiresAt: '2026-12-08T12:00:30.000Z', leaseToken: 'live-token' },
+      { ...base, id: 'expired-lease', status: 'processing', leaseExpiresAt: '2026-12-08T11:59:59.000Z', leaseToken: 'expired-token' },
+      { ...base, id: 'pending-row', status: 'pending', leaseToken: undefined, leaseExpiresAt: undefined },
+    ])
+    legacy.close()
+
+    const upgraded = new ShopDatabase(name)
+    try {
+      await upgraded.open()
+      const missing = await upgraded.syncOutbox.get('missing-expiry')
+      const invalid = await upgraded.syncOutbox.get('invalid-expiry')
+      expect(missing).toMatchObject({
+        id: 'missing-expiry', storeId: 'store-a', eventType: 'sale.created',
+        idempotencyKey: 'stable-operation-key', payload: base.payload,
+        attempts: 3, status: 'pending', nextAttemptAt: base.nextAttemptAt,
+        createdAt: base.createdAt, updatedAt: base.updatedAt,
+        lastError: base.lastError, dependencyDeferredAt: base.dependencyDeferredAt,
+      })
+      expect(missing?.leaseExpiresAt).toBeUndefined()
+      expect(missing?.leaseToken).toBeUndefined()
+      expect(invalid).toMatchObject({
+        id: 'invalid-expiry', idempotencyKey: 'stable-operation-key',
+        payload: base.payload, attempts: 3, status: 'pending',
+      })
+      expect(invalid?.leaseExpiresAt).toBeUndefined()
+      expect(invalid?.leaseToken).toBeUndefined()
+
+      await expect(upgraded.syncOutbox.get('live-lease')).resolves.toMatchObject({
+        status: 'processing', leaseExpiresAt: '2026-12-08T12:00:30.000Z', leaseToken: 'live-token',
+      })
+      await expect(upgraded.syncOutbox.get('expired-lease')).resolves.toMatchObject({
+        status: 'processing', leaseExpiresAt: '2026-12-08T11:59:59.000Z', leaseToken: 'expired-token',
+      })
+      await expect(upgraded.syncOutbox.get('pending-row')).resolves.toMatchObject({
+        status: 'pending', idempotencyKey: 'stable-operation-key', payload: base.payload,
+      })
+    } finally {
+      upgraded.close()
+      await upgraded.delete()
+    }
+  })
+
 })
