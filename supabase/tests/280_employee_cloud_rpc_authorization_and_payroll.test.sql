@@ -1,6 +1,6 @@
 begin;
 
-select plan(7);
+select plan(11);
 
 insert into auth.users (
   id,aud,role,email,encrypted_password,email_confirmed_at,
@@ -22,6 +22,13 @@ values (
   '10000000-0000-4000-8000-000000000281',
   '00000000-0000-4000-8000-000000000281',
   'متجر اختبار الموظفين','mixed'
+);
+
+insert into public.cash_accounts(id,store_id,balance,opening_balance,opened_date_key)
+values (
+  '50000000-0000-4000-8000-000000000281',
+  '10000000-0000-4000-8000-000000000281',
+  10000,10000,date '2026-12-01'
 );
 
 insert into public.store_memberships(store_id,user_id,role,status)
@@ -124,6 +131,56 @@ select is(
      and work_entry_id=current_setting('test.work_id')::uuid),
   1::bigint,
   'replayed approval does not create a duplicate payroll entry'
+);
+
+select set_config(
+  'test.payment_id',
+  public.employee_cloud_post_cash_movement(
+    '10000000-0000-4000-8000-000000000281',
+    current_setting('test.employee_id')::uuid,
+    '50000000-0000-4000-8000-000000000281',
+    'payment',1000,date '2026-12-10','دفعة اختبار','employee-payment-281'
+  )::text,
+  true
+);
+
+select is(
+  (select balance from public.cash_accounts where id='50000000-0000-4000-8000-000000000281'),
+  9000::bigint,
+  'employee payment debits the cash account atomically'
+);
+
+select is(
+  public.employee_cloud_post_cash_movement(
+    '10000000-0000-4000-8000-000000000281',
+    current_setting('test.employee_id')::uuid,
+    '50000000-0000-4000-8000-000000000281',
+    'payment',1000,date '2026-12-10','دفعة اختبار','employee-payment-281'
+  ),
+  current_setting('test.payment_id')::uuid,
+  'retry returns the same payment ledger entry'
+);
+
+select is(
+  (select count(*) from public.cash_movements where store_id='10000000-0000-4000-8000-000000000281' and idempotency_key='employee-payment-281'),
+  1::bigint,
+  'retry does not duplicate the cash movement'
+);
+
+select lives_ok(
+  $ select public.employee_cloud_reverse_movement(
+    '10000000-0000-4000-8000-000000000281',
+    current_setting('test.employee_id')::uuid,
+    current_setting('test.payment_id')::uuid,
+    'عكس دفعة الاختبار'
+  ) $,
+  'cash payout reversal records a matching cash inflow and ledger reversal'
+);
+
+select is(
+  (select balance from public.cash_accounts where id='50000000-0000-4000-8000-000000000281'),
+  10000::bigint,
+  'reversing a payout restores the cash account balance'
 );
 
 select * from finish();
