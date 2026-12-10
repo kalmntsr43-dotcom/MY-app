@@ -751,6 +751,61 @@ describe('ordered sync worker', () => {
     expect(await getSyncEntityMapping(STORE_ID, 'saleLine', lineId)).toMatchObject({ remoteId: lineId })
   })
 
+  it('syncs a product archive through the optimistic catalog guard', async () => {
+    const rpc = mockRpc()
+    const productId = '50900000-0000-4000-8000-000000000001'
+    const baseProduct = {
+      id: productId, storeId: STORE_ID, name: 'صنف قبل الأرشفة',
+      quantity: 0, stockValue: 0, archived: false,
+    }
+    const product = { ...baseProduct, archived: true }
+    await saveSyncEntityMapping({ storeId: STORE_ID, entityType: 'product', localId: productId, remoteId: '50910000-0000-4000-8000-000000000001' })
+    await enqueueSyncEvent({
+      storeId: STORE_ID, eventType: 'product.archived',
+      idempotencyKey: 'product-archive-phase12-001',
+      payload: { schemaVersion: 1, product, baseProduct },
+    })
+
+    const result = await processSyncQueue(STORE_ID)
+
+    expect(result).toMatchObject({ synced: 1, failed: 0, remaining: 0 })
+    expect(rpc).toHaveBeenCalledWith('apply_catalog_sync_event_with_conflict_guard', expect.objectContaining({
+      p_event_type: 'product.archived',
+      p_local_id: productId,
+      p_event_key: 'product-archive-phase12-001',
+      p_entity: product,
+      p_base_entity: baseProduct,
+    }))
+  })
+
+  it('syncs the opening cash account and records its remote identity', async () => {
+    const rpc = mockRpc()
+    const accountId = '50800000-0000-4000-8000-000000000001'
+    const account = {
+      id: accountId, storeId: STORE_ID,
+      openingBalance: 2500, balance: 2500,
+      openedDateKey: '2026-12-10',
+    }
+    await enqueueSyncEvent({
+      storeId: STORE_ID, eventType: 'cash.opening_created',
+      idempotencyKey: 'cash-opening-phase12-001',
+      payload: { schemaVersion: 1, account },
+    })
+
+    const result = await processSyncQueue(STORE_ID)
+
+    expect(result).toMatchObject({ synced: 1, failed: 0, remaining: 0 })
+    expect(rpc).toHaveBeenCalledWith('apply_cash_opening_sync_event', expect.objectContaining({
+      p_local_cash_account_id: accountId,
+      p_opening_balance: 2500,
+      p_date_key: '2026-12-10',
+      p_event_key: 'cash-opening-phase12-001',
+    }))
+    expect(await getSyncEntityMapping(STORE_ID, 'cashAccount', accountId)).toMatchObject({
+      remoteId: '20000000-0000-4000-8000-000000000001',
+    })
+  })
+
   it('stores the product and its opening stock movement mapping together after server confirmation', async () => {
     const rpc = mockRpc()
     const productId = '50000000-0000-4000-8000-000000000001'
