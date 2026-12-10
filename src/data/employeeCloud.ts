@@ -8,6 +8,10 @@ import { getSyncEntityMapping } from './syncEntityMap'
 type Row = Record<string, unknown>
 type MovementType = EmployeeLedgerEntry['movementType']
 
+function positiveInteger(value: number, label: string) {
+  if (!Number.isSafeInteger(value) || value <= 0) throw new Error(`قيمة ${label} يجب أن تكون عدداً صحيحاً موجباً ضمن الحد الآمن.`)
+}
+
 export interface EmployeeCloudBundle {
   employees: Employee[]
   payTerms: EmployeePayTerm[]
@@ -80,6 +84,8 @@ export async function createCloudPayTerm(input: {
   amountYer: number; workUnit: EmployeePayTerm['workUnit'];
   standardUnitsPerPeriod: number; effectiveFrom: string
 }) {
+  positiveInteger(input.amountYer, 'الأجر')
+  positiveInteger(input.standardUnitsPerPeriod, 'عدد الوحدات')
   return rpc<string>('employee_cloud_set_pay_term', {
     p_store_id: input.storeId, p_employee_id: input.employeeId,
     p_frequency: input.frequency, p_amount_yer: input.amountYer,
@@ -92,6 +98,7 @@ export async function recordCloudWork(input: {
   storeId: string; employeeId: string; payTermId: string; workDate: string;
   workUnit: EmployeeWorkEntry['workUnit']; quantity: number; note?: string; idempotencyKey: string
 }) {
+  positiveInteger(input.quantity, 'كمية العمل')
   return rpc<string>('employee_cloud_record_work', {
     p_store_id: input.storeId, p_employee_id: input.employeeId, p_pay_term_id: input.payTermId,
     p_work_date: input.workDate, p_work_unit: input.workUnit, p_quantity: input.quantity,
@@ -119,6 +126,7 @@ export async function postCloudEmployeeMovement(input: {
   amountYer: number; dateKey: string; description: string; reason?: string;
   idempotencyKey: string
 }) {
+  positiveInteger(input.amountYer, 'المبلغ')
   if (input.movementType === 'payment' || input.movementType === 'advance_issued') {
     const cashAccountId = await remoteCashAccountId(input.storeId)
     return rpc<string>('employee_cloud_post_cash_movement', {
