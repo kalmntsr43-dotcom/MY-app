@@ -239,7 +239,7 @@ export default function ShopWorkspace() {
 
       if (event.key !== 'Tab') return
       const focusable = moreDialogRef.current?.querySelectorAll<HTMLElement>(
-        'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])',
+        'a[href]:not([aria-disabled="true"]), button:not([disabled]), [tabindex]:not([tabindex="-1"])',
       )
       if (!focusable?.length) {
         event.preventDefault()
@@ -248,7 +248,11 @@ export default function ShopWorkspace() {
 
       const first = focusable[0]
       const last = focusable[focusable.length - 1]
-      if (event.shiftKey && document.activeElement === first) {
+      const focusIsInsideDialog = moreDialogRef.current?.contains(document.activeElement) ?? false
+      if (!focusIsInsideDialog) {
+        event.preventDefault()
+        ;(event.shiftKey ? last : first).focus()
+      } else if (event.shiftKey && document.activeElement === first) {
         event.preventDefault()
         last.focus()
       } else if (!event.shiftKey && document.activeElement === last) {
