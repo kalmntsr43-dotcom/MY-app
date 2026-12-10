@@ -32,6 +32,12 @@ describe('مسودة إعداد المحل', () => {
     })
   })
 
+  it('يحفظ اختيار المطعم ويستعيده بعد إعادة فتح الإعداد', () => {
+    const storage = memoryStorage()
+    saveFirstRunDraft({ storeId: 'restaurant-store', idempotencyKey: 'restaurant-setup', storeName: 'مطعم المذاق', activity: 'restaurant', openingCash: '0' }, storage)
+    expect(readFirstRunDraft(storage)).toMatchObject({ storeName: 'مطعم المذاق', activity: 'restaurant' })
+  })
+
   it('يرفض المسودة غير الصالحة ولا يفسد المعالج', () => {
     const storage = memoryStorage()
     storage.setItem(FIRST_RUN_DRAFT_KEY, JSON.stringify({
