@@ -135,7 +135,8 @@ export function InventoryScreen({ store }: Props) {
     <main className="page-inventory mx-auto w-full max-w-6xl px-3 py-5 sm:px-5 md:px-8">
       <header><p className="text-xs font-bold text-[#0B6B65]">متابعة الأصناف والكميات</p><h1 className="mt-1 text-3xl font-bold tracking-tight text-[#16324F] dark:text-slate-100">المخزون والجرد</h1><p className="mt-2 max-w-xl text-sm leading-7 text-slate-500 dark:text-slate-400">صورة واضحة لما تملكه في المحل، وما يحتاج إلى إعادة طلب أو مراجعة.</p></header>
 
-      {loading && <p className="mt-4 rounded-xl bg-slate-100 px-4 py-3 text-sm text-slate-600" role="status">جارٍ تحميل بيانات المخزون...</p>}
+      {loading && <p className="mt-4 rounded-xl bg-slate-100 px-4 py-3 text-sm text-slate-600" role="status" aria-live="polite">جارٍ تحميل بيانات المخزون...</p>}
+      {!loading && error && <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800" role="alert"><span>تعذر تحميل بيانات المخزون. أعد المحاولة لتحديث الكميات والحركات.</span><button type="button" className="min-h-10 rounded-lg border border-red-300 px-3 font-bold" onClick={() => void reload()}>إعادة تحميل المخزون</button></div>}
       <section className="mt-5 grid gap-3 sm:grid-cols-3">
         <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-[#10243A]">
           <p className="text-sm text-slate-500">عدد الأصناف النشطة</p>
