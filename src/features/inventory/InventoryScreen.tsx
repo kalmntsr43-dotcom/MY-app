@@ -58,6 +58,7 @@ export function InventoryScreen({ store }: Props) {
   const [savingAction, setSavingAction] = useState<'count' | 'damage' | null>(null)
   const [pendingIntents, setPendingIntents] = useState<OperationIntentRecord[]>([])
   const [pendingInventoryAction, setPendingInventoryAction] = useState<'count' | 'damage' | null>(null)
+  const [recoveryRevision, setRecoveryRevision] = useState(0)
 
   async function reload() {
     setLoading(true)
@@ -111,17 +112,21 @@ export function InventoryScreen({ store }: Props) {
       if (active) setError(caught instanceof Error ? caught.message : 'تعذرت استعادة مسودة المخزون')
     })
     return () => { active = false }
-  }, [store.id])
+  }, [store.id, recoveryRevision])
 
   async function discardPending(intent: OperationIntentRecord) {
     await discardPendingOperationIntent(intent.id)
-    setPendingIntents((current) => current.filter((item) => item.id !== intent.id))
-    setPendingInventoryAction(null)
-    setProductId('')
-    setVariantId('')
-    setActualQuantity('0')
-    setDamageQuantity('1')
-    setDamageNote('')
+    const remaining = (await listPendingOperationIntents(store.id)).filter((item) => item.operationType === 'stock-count' || item.operationType === 'inventory-damage')
+    setPendingIntents(remaining)
+    if (remaining.length > 0) setRecoveryRevision((value) => value + 1)
+    else {
+      setPendingInventoryAction(null)
+      setProductId('')
+      setVariantId('')
+      setActualQuantity('0')
+      setDamageQuantity('1')
+      setDamageNote('')
+    }
   }
 
   const categoryNames = Array.from(new Set(products.map((product) => product.category?.trim() || 'غير مصنف')))
