@@ -279,7 +279,7 @@ export function SettingsScreen({ store, onStoreChange }: Props) {
             تذكير: يُفضل عمل نسخة احتياطية الآن وحفظها خارج المتصفح.
           </p>
         )}
-        <p className="mt-2 text-sm leading-6 text-slate-500">النسخة المحمولة الجديدة تشمل جميع جداول الجهاز، بما فيها متغيرات المنتجات والموظفون وعمليات المزامنة المعلقة. احفظ الملف خارج الهاتف وفي مكان آمن.</p>
+        <p className="mt-2 text-sm leading-6 text-slate-500">النسخة المحمولة الجديدة تشمل جميع جداول الجهاز، بما فيها متغيرات المنتجات والموظفون وعمليات المزامنة المعلقة. احفظ الملف خارج الهاتف وفي مكان آمن. عند نقله لجهاز بديل، أوقف العمل والمزامنة على الجهاز المصدر قبل استعادة النسخة لتجنب تشغيل نفس العمليات من جهازين.</p>
         <div className="mt-4 flex flex-wrap gap-2">
           <button type="button" className="min-h-12 rounded-xl bg-[#0B6B65] px-5 font-bold text-white shadow-sm transition hover:bg-[#095a55]" onClick={exportPortableBackup}>تصدير النسخة المحمولة الكاملة</button>
         </div>
