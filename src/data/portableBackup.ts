@@ -115,17 +115,15 @@ export function normalizeRestoredOutbox(
 ): SyncOutboxRecord[] {
   if (!Number.isFinite(restoredAt.getTime())) throw new Error('وقت استعادة عمليات المزامنة غير صالح.')
   const restoredAtIso = restoredAt.toISOString()
-  return records.map((record) => {
-    if (record.status !== 'processing') return { ...record }
-    return {
-      ...record,
-      status: 'pending',
-      nextAttemptAt: restoredAtIso,
-      leaseToken: undefined,
-      leaseExpiresAt: undefined,
-      updatedAt: restoredAtIso,
-    }
-  })
+  return records.map((record) => ({
+    ...record,
+    ...(record.status === 'processing'
+      ? { status: 'pending' as const, nextAttemptAt: restoredAtIso, updatedAt: restoredAtIso }
+      : {}),
+    // Lease tokens are local worker capabilities; no restored row may inherit one.
+    leaseToken: undefined,
+    leaseExpiresAt: undefined,
+  }))
 }
 
 export async function createPortableBackup(): Promise<PortableBackup> {
