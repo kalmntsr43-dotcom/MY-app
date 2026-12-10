@@ -6,7 +6,7 @@ import { createBackup, importBackup, validateBackup } from './backup'
 beforeEach(async () => {
   await db.delete()
   await db.open()
-
+})
 
 describe('النسخ الاحتياطي', () => {
   it('يرفض استيراد نسخة فارغة من المحلات حتى لا تمسح بيانات الجهاز', async () => {
