@@ -106,7 +106,15 @@ export async function claimSyncEvents(
         if (event.status === 'pending') return event.nextAttemptAt <= nowIso
         return Boolean(event.leaseExpiresAt && event.leaseExpiresAt <= nowIso)
       })
-      .sort((left, right) => left.createdAt.localeCompare(right.createdAt) || left.id.localeCompare(right.id))
+      .sort((left, right) => {
+        const leftDeferred = left.dependencyDeferredAt ? 1 : 0
+        const rightDeferred = right.dependencyDeferredAt ? 1 : 0
+        if (leftDeferred !== rightDeferred) return leftDeferred - rightDeferred
+        if (leftDeferred && rightDeferred) {
+          return left.dependencyDeferredAt!.localeCompare(right.dependencyDeferredAt!) || left.id.localeCompare(right.id)
+        }
+        return left.createdAt.localeCompare(right.createdAt) || left.id.localeCompare(right.id)
+      })
       .slice(0, limit)
 
     const claimed = candidates.map((event) => ({
@@ -190,6 +198,7 @@ export async function deferSyncEvent(
       ...event,
       status: 'pending',
       nextAttemptAt: new Date(now.getTime() + retryAfterMs).toISOString(),
+      dependencyDeferredAt: nowIso,
       leaseExpiresAt: undefined,
       leaseToken: undefined,
       failureCategory: undefined,
@@ -222,6 +231,7 @@ export async function releaseSyncEvent(
       ...event,
       status: terminal ? 'conflict' : 'pending',
       failureCategory: terminal ? classified.category : undefined,
+      dependencyDeferredAt: undefined,
       attempts,
       nextAttemptAt: terminal ? now.toISOString() : new Date(now.getTime() + delayMs).toISOString(),
       leaseExpiresAt: undefined,
