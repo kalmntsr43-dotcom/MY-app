@@ -2006,3 +2006,46 @@ Do not close Phase 14 or claim multi-device financial safety until all of the fo
 - No application source, `src/domain/`, SQL/migration, production Supabase, store/account data, `master`, or Vercel changes.
 - F14-04 remains active and unchanged.
 - Phase 14 remains **NOT VERIFIED / HOLD**.
+
+
+## 43. F14-37 — Dexie v10 recovery for malformed legacy Outbox leases
+
+**Disposition: implemented on the Phase 14 feature branch. This is a local IndexedDB schema upgrade only; it does not change server RPCs, SQL, production data, domain accounting rules, or the F14-04 guard. The focused upgrade test was authored but not executed. Phase 14 remains NOT VERIFIED / HOLD.**
+
+### 43.1 Confirmed stuck-row condition
+
+- `claimSyncEvents()` reclaims a `processing` row only when `leaseExpiresAt` is present and compares as expired (`leaseExpiresAt <= nowIso`).
+- A legacy or interrupted `processing` row with a missing, empty, non-date, or non-canonical expiry string never satisfies that predicate and can remain stuck indefinitely.
+- A valid future expiry is a live lease and must not be reset. A valid expired expiry remains eligible for the existing normal reclaim path; the migration does not need to rewrite it.
+- A missing/invalid token with a still-valid expiry is not reset early: the existing expiry remains the conservative boundary before another worker can claim the event.
+
+### 43.2 Dexie v10 migration behavior
+
+- Added `version(10).stores({}).upgrade(...)`; the schema adds no table or index.
+- The upgrade scans `syncOutbox` and changes only records where `status === 'processing'` and `leaseExpiresAt` is not a canonical ISO timestamp accepted by `Date#toISOString()`.
+- For those malformed rows only:
+  - change `status` to `pending`;
+  - remove `leaseExpiresAt` and `leaseToken`;
+  - preserve `id`, `storeId`, `eventType`, `idempotencyKey`, `payload`, `attempts`, `nextAttemptAt`, `createdAt`, `updatedAt`, `lastError`, `dependencyDeferredAt`, and any other record fields.
+- No new event ID or idempotency key is generated; no payload is reconstructed, event deleted, or retry attempt consumed.
+- Valid live leases, valid expired leases, pending rows, and conflict rows are left untouched.
+- The migration is transactional as part of Dexie's version upgrade; if the upgrade fails, the database version transaction does not partially commit the row repairs.
+
+### 43.3 Focused upgrade test authored
+
+Added a disposable legacy-version database fixture and a test that upgrades it through `ShopDatabase` v10. It covers:
+1. `processing` row with missing expiry → `pending`, lease fields cleared, identity and business payload preserved.
+2. `processing` row with invalid expiry → same narrow repair.
+3. `processing` row with a valid future expiry → unchanged live lease.
+4. `processing` row with a valid expired expiry → unchanged for normal claim/reclaim.
+5. Existing `pending` row → unchanged.
+
+**Execution status:** test authored only; no Vitest, lint, TypeScript, build, IndexedDB runtime simulation, or device test was run, in accordance with the deferred verification plan.
+
+### 43.4 F14-37 scope and guardrails
+
+- Changed application files: `src/data/db.ts` and `src/data/syncOutbox.test.ts`.
+- Changed documentation: this section only.
+- No `src/domain/`, SQL/migrations, Supabase project, production database, store/account data, `master`, or Vercel changes.
+- F14-04 product-variant update/archive fail-closed guard remains active and unchanged.
+- No merge or deployment. Phase 14 remains **NOT VERIFIED / HOLD**.
