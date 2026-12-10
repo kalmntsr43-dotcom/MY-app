@@ -47,7 +47,7 @@ describe('تصدير التقارير إلى CSV', () => {
     expect(csv).toContain('"قهوة"')
     expect(csv).toContain('"1250"')
     expect(csv).toContain('"مورد، رئيسي"')
-    expect(csv).toContain('"كيس ""كبير"""')
+    expect(csv).toContain('"كيس ""كبير""؛ تكلفة الوحدة للحبة"')
     expect(csv.endsWith('\r\n')).toBe(true)
   })
   it('يحمي النصوص التي قد تفسرها برامج الجداول كصيغ', () => {
