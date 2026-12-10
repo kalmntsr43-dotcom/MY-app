@@ -128,15 +128,26 @@ export async function approveWork(storeId: string, workEntryId: string): Promise
   })
 }
 
-export async function postEmployeeMovement(input: { storeId: string; employeeId: string; movementType: Exclude<EmployeeMovementType, 'wage_accrual' | 'reversal'>; amountYer: number; dateKey: string; description: string; reason?: string; paymentChannel?: string }): Promise<EmployeeLedgerEntry> {
+export async function postEmployeeMovement(input: { storeId: string; employeeId: string; movementType: Exclude<EmployeeMovementType, 'wage_accrual' | 'reversal'>; amountYer: number; dateKey: string; description: string; reason?: string; paymentChannel?: string; idempotencyKey?: string }): Promise<EmployeeLedgerEntry> {
   if (!validMoney(input.amountYer)) throw new Error('أدخل مبلغاً صحيحاً موجباً بالريال اليمني.')
   if (!input.description.trim()) throw new Error('اكتب وصف الحركة.')
+  const idempotencyKey = input.idempotencyKey?.trim() || id()
+  if (idempotencyKey.length > 160) throw new Error('مفتاح الحركة أطول من الحد المسموح.')
   return db.transaction('rw', db.employees, db.employeeLedgerEntries, async () => {
     const employee = await db.employees.get(input.employeeId)
     if (!employee || employee.storeId !== input.storeId || employee.status !== 'active') throw new Error('الموظف غير نشط أو لا يتبع هذا المحل.')
-    const idempotencyKey = [input.employeeId, input.description.trim(), input.dateKey, input.movementType, input.amountYer].join(':').slice(0, 160)
     const duplicate = await db.employeeLedgerEntries.where('[storeId+idempotencyKey]').equals([input.storeId, idempotencyKey]).first()
-    if (duplicate) return duplicate
+    if (duplicate) {
+      const sameRequest = duplicate.employeeId === input.employeeId &&
+        duplicate.movementType === input.movementType &&
+        duplicate.amountYer === input.amountYer &&
+        duplicate.dateKey === input.dateKey &&
+        duplicate.description === input.description.trim() &&
+        duplicate.reason === (input.reason?.trim() || undefined) &&
+        duplicate.paymentChannel === input.paymentChannel
+      if (!sameRequest) throw new Error('مفتاح الحركة مستخدم لبيانات مختلفة.')
+      return duplicate
+    }
     const balance = await getEmployeeBalance(input.storeId, input.employeeId)
     let payableDelta = 0, advanceBalanceDelta = 0
     switch (input.movementType) {
