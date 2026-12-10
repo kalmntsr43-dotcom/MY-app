@@ -1,6 +1,7 @@
 import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { db } from './db'
+import { enqueueSyncEvent } from './syncOutbox'
 import {
   discardPendingOperationIntent,
   executeWithOperationIntent,
@@ -10,6 +11,107 @@ import {
 beforeEach(async () => {
   await db.delete()
   await db.open()
+  it('blocks discard while an Outbox event exists for the same key', async () => {
+    const input = { storeId: 'intent-store', operationType: 'sale', payload: { amount: 125 } }
+    await expect(executeWithOperationIntent(input, async () => { throw new Error('offline') })).rejects.toThrow('offline')
+    const intent = (await listPendingOperationIntents(input.storeId, 'sale'))[0]
+    await enqueueSyncEvent({
+      storeId: input.storeId,
+      eventType: 'sale.created',
+      idempotencyKey: intent.idempotencyKey,
+      payload: { sale: { id: 'sale-local-1' } },
+    })
+
+    await expect(discardPendingOperationIntent(intent.id)).rejects.toThrow('يوجد حدث مزامنة محفوظ')
+    expect(await db.operationIntents.get(intent.id)).toBeDefined()
+    expect(await db.syncOutbox.count()).toBe(1)
+  })
+
+  it('blocks discard when a local operation marker exists even after Outbox acknowledgement', async () => {
+    const input = { storeId: 'intent-store', operationType: 'sale', payload: { amount: 225 } }
+    await expect(executeWithOperationIntent(input, async () => { throw new Error('response lost') })).rejects.toThrow('response lost')
+    const intent = (await listPendingOperationIntents(input.storeId, 'sale'))[0]
+    await db.operations.add({
+      id: 'operation-committed-1',
+      storeId: input.storeId,
+      dateKey: '2026-12-10',
+      operation: 'sale',
+      idempotencyKey: intent.idempotencyKey,
+      referenceId: 'sale-local-1',
+      createdAt: '2026-12-10T10:00:00.000Z',
+      updatedAt: '2026-12-10T10:00:00.000Z',
+    })
+
+    await expect(discardPendingOperationIntent(intent.id)).rejects.toThrow('يوجد سجل عملية محلي')
+    expect(await db.operationIntents.get(intent.id)).toBeDefined()
+  })
+
+  it('blocks discard for an intent left executing by an app interruption', async () => {
+    const input = { storeId: 'intent-store', operationType: 'payment', payload: { amount: 80 } }
+    await expect(executeWithOperationIntent(input, async () => { throw new Error('interrupted') })).rejects.toThrow('interrupted')
+    const intent = (await listPendingOperationIntents(input.storeId, 'payment'))[0]
+    await db.operationIntents.update(intent.id, { executionState: 'executing' })
+
+    await expect(discardPendingOperationIntent(intent.id)).rejects.toThrow('حالته غير مؤكدة')
+    expect(await db.operationIntents.get(intent.id)).toBeDefined()
+  })
+
+  it('reuses the original key after local commit and app interruption before intent retirement', async () => {
+    const input = {
+      storeId: 'intent-store',
+      operationType: 'sale',
+      payload: { saleId: 'sale-local-commit-1', total: 400 },
+    }
+    let originalKey = ''
+    await expect(executeWithOperationIntent(input, async (key) => {
+      originalKey = key
+      throw new Error('simulated interruption before local commit')
+    })).rejects.toThrow('simulated interruption before local commit')
+
+    const intent = (await listPendingOperationIntents(input.storeId, 'sale'))[0]
+    await db.operationIntents.update(intent.id, { executionState: 'executing' })
+    await db.transaction('rw', db.operations, db.syncOutbox, async () => {
+      await db.operations.add({
+        id: 'operation-local-commit-1',
+        storeId: input.storeId,
+        dateKey: '2026-12-10',
+        operation: 'sale',
+        idempotencyKey: originalKey,
+        referenceId: 'sale-local-commit-1',
+        createdAt: '2026-12-10T10:00:00.000Z',
+        updatedAt: '2026-12-10T10:00:00.000Z',
+      })
+      await db.syncOutbox.add({
+        id: 'outbox-local-commit-1',
+        storeId: input.storeId,
+        eventType: 'sale.created',
+        idempotencyKey: originalKey,
+        payload: { saleId: 'sale-local-commit-1', total: 400 },
+        status: 'pending',
+        attempts: 0,
+        nextAttemptAt: '2026-12-10T10:00:00.000Z',
+        createdAt: '2026-12-10T10:00:00.000Z',
+        updatedAt: '2026-12-10T10:00:00.000Z',
+      })
+    })
+
+    db.close()
+    await db.open()
+    let retryKey = ''
+    const result = await executeWithOperationIntent(input, async (key) => {
+      retryKey = key
+      const existing = await db.operations.where('[storeId+idempotencyKey]').equals([input.storeId, key]).first()
+      if (existing) return existing.referenceId
+      throw new Error('local idempotency marker missing')
+    })
+
+    expect(result).toBe('sale-local-commit-1')
+    expect(retryKey).toBe(originalKey)
+    expect(await db.operations.count()).toBe(1)
+    expect(await db.syncOutbox.count()).toBe(1)
+    expect(await listPendingOperationIntents(input.storeId, 'sale')).toHaveLength(0)
+  })
+
 })
 
 describe('F14-20/F14-21 — durable operation intent lifecycle and recovery', () => {
@@ -90,7 +192,7 @@ describe('F14-20/F14-21 — durable operation intent lifecycle and recovery', ()
     expect(storeAKey).not.toBe(storeBKey)
   })
 
-  it('deletes only the explicitly discarded pending intent', async () => {
+  it('deletes only the explicitly discarded pending intent when no commit evidence exists', async () => {
     const first = { storeId: 'intent-store', operationType: 'sale', payload: { amount: 100 } }
     const second = { storeId: 'intent-store', operationType: 'sale', payload: { amount: 200 } }
     await expect(executeWithOperationIntent(first, async () => { throw new Error('offline') })).rejects.toThrow('offline')
