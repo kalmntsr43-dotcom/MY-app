@@ -1272,6 +1272,7 @@ export async function resolveProductSyncConflict(
       ...current,
       payload: { ...current.payload, baseProduct },
       status: 'pending',
+      failureCategory: undefined,
       attempts: 0,
       nextAttemptAt: now,
       leaseExpiresAt: undefined,
