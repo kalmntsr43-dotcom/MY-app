@@ -627,3 +627,19 @@ Updated `src/data/syncDependencies.test.ts` to cover:
 - Added an explicit-discard test while preserving other pending IDs/keys. Tests are authored but not run.
 - Recovery covers previously submitted intents only, not unsent form drafts. It is local to the same Dexie database, not cross-device. Dismissal deletes only the local record and should be used only after considering whether a prior request may already have committed.
 - No `src/domain/`, SQL, Supabase, production data, master, merge or deployment changes. F14-04 remains active. Phase 14 remains **NOT VERIFIED / HOLD**.
+
+
+## 28. F14-22 lost confirmation and verified intent retirement
+
+**Status: client recovery lifecycle hardened and documented; live server proof deferred.**
+
+- Traced the local domain transaction → `db.operations` marker → Outbox enqueue → worker RPC → lease-fenced acknowledgement/release path.
+- Confirmed source-level invariant for targeted operation families: the business rows, store-scoped operation marker and Outbox event are written in the same Dexie transaction. Same-key retries use the domain's existing-operation branch and Outbox duplicate identity.
+- Found a UI acknowledgement gap in F14-20: the intent was deleted when the domain promise resolved, before the UI necessarily displayed its success state.
+- F14-22 changes intent lifecycle to `executing` → `needs_review` on caught rejection, or `completed` after local success. Completed intents remain visible until explicit user acknowledgement; acknowledgement requires a matching local operation marker. Completed intents are not restored as editable drafts.
+- App interruptions that leave `executing` records remain non-deletable and must be retried with the same command/key.
+- Local deletion now requires `needs_review` plus absence of both the same-key Outbox event and operation marker, checked atomically. Outbox pending/processing/conflict and acknowledged-but-operation-marked cases block deletion.
+- Six screens expose completed-result acknowledgement separately from cloud synchronization. The UI acknowledgement is not a server-sync acknowledgement.
+- Added tests for the completion/ack lifecycle, crash-after-local-commit replay with same key, and deletion refusal when durable evidence exists. Tests are authored but not run.
+- Existing worker lost-response test uses a mock in-memory receipt; it is not live Supabase/Postgres proof. F14-09/F14-17 remain the static server evidence register: 18 receipt-backed paths, one partial variant-create path, two blocked variant maintenance paths.
+- F14-04 remains active. No `src/domain/`, SQL, Supabase, production data, master, merge or deployment changes. Phase 14 remains **NOT VERIFIED / HOLD**.
