@@ -260,10 +260,26 @@ async function chooseLocalId(
   return candidates[0]?.localId ?? remoteId
 }
 
+function collectConflictProtectedIds(value: unknown, ids = new Set<string>()): Set<string> {
+  if (!value || typeof value !== 'object') return ids
+  if (Array.isArray(value)) {
+    for (const item of value) collectConflictProtectedIds(item, ids)
+    return ids
+  }
+  for (const [key, child] of Object.entries(value as Record<string, unknown>)) {
+    if ((key === 'id' || key.endsWith('Id')) && typeof child === 'string' && child.trim()) {
+      ids.add(child)
+    } else if (child && typeof child === 'object') {
+      collectConflictProtectedIds(child, ids)
+    }
+  }
+  return ids
+}
+
 /**
  * Applies one complete server transaction to Dexie. The local cursor and all
- * affected rows commit together. Pending local writes block pull to avoid
- * overwriting work that has not reached the server yet.
+ * affected rows commit together. Active local writes block pull. Terminal
+ * conflict rows remain pinned locally while unrelated server changes can flow.
  */
 export async function applyStoreChangeTransaction(
   storeId: string,
@@ -283,9 +299,15 @@ export async function applyStoreChangeTransaction(
       throw new Error('هناك فجوة في تسلسل المزامنة؛ لم نطبق التغييرات.')
     }
 
-    const pending = await db.syncOutbox.where('storeId').equals(storeId).count()
-    if (pending > 0) {
+    const outboxRows = await db.syncOutbox.where('storeId').equals(storeId).toArray()
+    const activeLocalWrites = outboxRows.filter((event) => event.status !== 'conflict')
+    if (activeLocalWrites.length > 0) {
       throw new Error('توجد عمليات محلية لم تصل إلى الخادم؛ ارفعها قبل تنزيل تغييرات الأجهزة الأخرى.')
+    }
+
+    const conflictProtectedIds = new Set<string>()
+    for (const event of outboxRows) {
+      if (event.status === 'conflict') collectConflictProtectedIds(event.payload, conflictProtectedIds)
     }
 
     const mappings = new Map<string, string>()
@@ -339,6 +361,9 @@ export async function applyStoreChangeTransaction(
       const remoteId = requiredText(change.entityId, 'معرّف السجل')
       const localId = resolvedIds.get(mapKey(type, remoteId))
       if (!localId) throw new Error('تعذر حل المعرّف المحلي للتغيير السحابي.')
+      // Preserve local rows referenced by unresolved Outbox conflicts; still
+      // advance the revision atomically so unrelated entities are not starved.
+      if (conflictProtectedIds.has(localId)) continue
       if (change.operation === 'delete') {
         if (type !== 'suspendedCart') {
           throw new Error('نوع الحذف غير مدعوم؛ لم نحرك مؤشر المزامنة.')
