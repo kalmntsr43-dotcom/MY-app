@@ -260,8 +260,16 @@ describe('durable sync outbox queue', () => {
     })
     expect(await claimSyncEvents('store-a', 1, 30_000, new Date(NOW.getTime() + 29_999))).toHaveLength(0)
     const [retry] = await claimSyncEvents('store-a', 1, 30_000, new Date(NOW.getTime() + 30_000))
-    expect(retry.id).toBe(event.id)
-    expect(retry.attempts).toBe(0)
+    expect(retry).toMatchObject({
+      id: event.id,
+      eventType: event.eventType,
+      storeId: event.storeId,
+      idempotencyKey: event.idempotencyKey,
+      payload: event.payload,
+      attempts: 0,
+      status: 'processing',
+      dependencyDeferredAt: undefined,
+    })
   })
 
   it('rotates dependency-deferred rows behind independent due events', async () => {
