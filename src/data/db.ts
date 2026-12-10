@@ -91,6 +91,17 @@ export interface SyncCursor {
   updatedAt: string
 }
 
+export interface OperationIntentRecord {
+  id: string
+  storeId: string
+  operationType: string
+  fingerprint: string
+  idempotencyKey: string
+  payload: unknown
+  createdAt: string
+  updatedAt: string
+}
+
 export interface SyncOutboxRecord {
   failureCategory?: 'business_conflict' | 'permanent'
 
@@ -140,6 +151,7 @@ export class ShopDatabase extends Dexie {
   syncOutbox!: EntityTable<SyncOutboxRecord, 'id'>
   syncEntityMappings!: EntityTable<SyncEntityMapping, 'id'>
   syncCursors!: EntityTable<SyncCursor, 'storeId'>
+  operationIntents!: EntityTable<OperationIntentRecord, 'id'>
 
   constructor(name = 'daftar-al-mahall-v2') {
     super(name)
@@ -186,6 +198,9 @@ export class ShopDatabase extends Dexie {
       employeePayTerms: 'id, storeId, employeeId, frequency, effectiveFrom, [storeId+employeeId], [employeeId+effectiveFrom]',
       employeeWorkEntries: 'id, storeId, employeeId, payTermId, workDate, status, idempotencyKey, [storeId+idempotencyKey], [storeId+employeeId+workDate]',
       employeeLedgerEntries: 'id, storeId, employeeId, movementType, dateKey, idempotencyKey, workEntryId, reversalOfId, [storeId+idempotencyKey], [storeId+employeeId+dateKey]',
+    })
+    this.version(9).stores({
+      operationIntents: 'id, storeId, operationType, fingerprint, createdAt, [storeId+operationType+fingerprint]',
     })
   }
 }
