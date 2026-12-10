@@ -309,7 +309,7 @@ create or replace function public.employee_cloud_set_status(
   p_store_id uuid,p_employee_id uuid,p_status text
 ) returns void language plpgsql security definer
 set search_path=pg_catalog,public
-as $
+as $$
 begin
   if auth.uid() is null or not public.employee_cloud_role_ok(p_store_id) then raise exception 'employee_permission_denied' using errcode='42501'; end if;
   if p_status not in ('active','inactive') then raise exception 'employee_status_invalid'; end if;
@@ -318,7 +318,7 @@ begin
   if not found then raise exception 'employee_not_found'; end if;
   insert into public.audit_logs(store_id,actor_user_id,action,entity_type,entity_id,details)
   values(p_store_id,auth.uid(),'employee.status.changed','employee',p_employee_id,jsonb_build_object('status',p_status));
-end $;
+end $$;
 
 create or replace function public.employee_cloud_post_adjustment(
   p_store_id uuid,p_employee_id uuid,p_movement_type text,p_amount_yer bigint,
@@ -326,7 +326,7 @@ create or replace function public.employee_cloud_post_adjustment(
   p_cash_account_id uuid default null
 ) returns uuid language plpgsql security definer
 set search_path=pg_catalog,public
-as $
+as $$
 declare
   v_existing public.employee_ledger_entries%rowtype;
   v_id uuid;
@@ -381,13 +381,13 @@ begin
   values(p_store_id,auth.uid(),'employee.adjustment.'||p_movement_type,'employeeLedgerEntry',v_id,
     jsonb_build_object('amount_yer',p_amount_yer,'cash_movement_id',v_cash_id),p_idempotency_key);
   return v_id;
-end $;
+end $$;
 
 create or replace function public.employee_cloud_reverse_movement(
   p_store_id uuid,p_employee_id uuid,p_ledger_entry_id uuid,p_reason text
 ) returns uuid language plpgsql security definer
 set search_path=pg_catalog,public
-as $
+as $$
 declare
   v_original public.employee_ledger_entries%rowtype;
   v_existing public.employee_ledger_entries%rowtype;
@@ -421,7 +421,7 @@ begin
   values(p_store_id,auth.uid(),'employee.ledger.reversed','employeeLedgerEntry',v_id,
     jsonb_build_object('reversal_of_id',v_original.id,'reason',trim(p_reason)));
   return v_id;
-end $;
+end $$;
 
 create or replace function public.employee_cloud_bundle(p_store_id uuid)
 returns jsonb language plpgsql stable security definer
