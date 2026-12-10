@@ -102,6 +102,7 @@ export interface SyncOutboxRecord {
   status: 'pending' | 'processing' | 'conflict'
   attempts: number
   nextAttemptAt: string
+  dependencyDeferredAt?: string
   leaseExpiresAt?: string
   leaseToken?: string
   lastError?: string
