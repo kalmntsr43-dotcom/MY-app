@@ -68,6 +68,14 @@ describe('F14-20/F14-21/F14-22 — durable operation intent lifecycle', () => {
     expect(await listPendingOperationIntents(input.storeId, 'expense')).toHaveLength(0)
   })
 
+  it('does not acknowledge a completed intent without its matching local operation marker', async () => {
+    const input = { storeId: 'intent-store', operationType: 'expense', payload: { amount: 95 } }
+    await executeWithOperationIntent(input, async () => 'local result')
+    const completed = (await listPendingOperationIntents(input.storeId, 'expense'))[0]
+    await expect(acknowledgeCompletedOperationIntent(completed.id)).rejects.toThrow('لا يوجد سجل عملية محلي مطابق')
+    expect(await db.operationIntents.get(completed.id)).toBeDefined()
+  })
+
   it('isolates otherwise identical intents by store', async () => {
     const payload = { amount: 50 }
     let storeAKey = ''
