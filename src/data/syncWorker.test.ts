@@ -335,6 +335,9 @@ describe('ordered sync worker', () => {
           error: null,
         }
       }
+      if (name === 'finish_store_snapshot') {
+        return { data: null, error: null }
+      }
       throw new Error(`Unexpected RPC: ${name}`)
     })
     const auth = { getUser: vi.fn(async () => ({ data: { user: { id: 'local-user-id' } }, error: null })) }
@@ -365,6 +368,9 @@ describe('ordered sync worker', () => {
     expect(snapshotCalls).toHaveLength(2)
     expect(snapshotCalls[0][1]).toEqual(snapshotCalls[1][1])
     expect(snapshotCalls[0][1]).toMatchObject({ p_request_key: `link-bootstrap:${setupKey}` })
+    expect(rpc).toHaveBeenCalledWith('finish_store_snapshot', {
+      p_snapshot_id: 'snapshot-link-1',
+    })
   })
 
   it('fails closed rather than recreating an expired snapshot request', async () => {
