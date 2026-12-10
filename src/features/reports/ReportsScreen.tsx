@@ -43,20 +43,6 @@ export function ReportsScreen({ store }: Props) {
     window.setTimeout(() => URL.revokeObjectURL(url), 1000)
   }
 
-  const exportCsv = () => {
-    if (!report) return
-    const blob = new Blob([buildReportCsv(report)], { type: 'text/csv;charset=utf-8;' })
-    const url = URL.createObjectURL(blob)
-    const link = document.createElement('a')
-    link.href = url
-    link.download = 'taqarir-' + report.range.start + '-' + report.range.end + '.csv'
-    link.hidden = true
-    document.body.appendChild(link)
-    link.click()
-    link.remove()
-    window.setTimeout(() => URL.revokeObjectURL(url), 1000)
-  }
-
   const cards = report ? [
     { label: 'رصيد الصندوق الحالي', value: formatMoney(report.cashBalance), icon: Wallet, tone: 'navy' },
     { label: 'الداخل للصندوق', value: formatMoney(report.cashIn), icon: ArrowDownLeft, tone: 'green' },
