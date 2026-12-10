@@ -294,6 +294,124 @@ begin
   return v_id;
 end $$;
 
+create or replace function public.employee_cloud_set_status(
+  p_store_id uuid,p_employee_id uuid,p_status text
+) returns void language plpgsql security definer
+set search_path=pg_catalog,public
+as $
+begin
+  if auth.uid() is null or not public.employee_cloud_role_ok(p_store_id) then raise exception 'employee_permission_denied' using errcode='42501'; end if;
+  if p_status not in ('active','inactive') then raise exception 'employee_status_invalid'; end if;
+  update public.employees set status=p_status,updated_at=now()
+   where store_id=p_store_id and id=p_employee_id;
+  if not found then raise exception 'employee_not_found'; end if;
+  insert into public.audit_logs(store_id,actor_user_id,action,entity_type,entity_id,details)
+  values(p_store_id,auth.uid(),'employee.status.changed','employee',p_employee_id,jsonb_build_object('status',p_status));
+end $;
+
+create or replace function public.employee_cloud_post_adjustment(
+  p_store_id uuid,p_employee_id uuid,p_movement_type text,p_amount_yer bigint,
+  p_date_key date,p_description text,p_reason text,p_idempotency_key text,
+  p_cash_account_id uuid default null
+) returns uuid language plpgsql security definer
+set search_path=pg_catalog,public
+as $
+declare
+  v_existing public.employee_ledger_entries%rowtype;
+  v_id uuid;
+  v_payable bigint:=0;
+  v_advance bigint:=0;
+  v_current_payable bigint:=0;
+  v_current_advance bigint:=0;
+  v_cash public.cash_accounts%rowtype;
+  v_cash_id uuid;
+begin
+  if auth.uid() is null or not public.employee_cloud_role_ok(p_store_id) then raise exception 'employee_permission_denied' using errcode='42501'; end if;
+  if p_amount_yer<=0 or p_movement_type not in ('bonus_accrual','deduction','advance_recovery','advance_repayment')
+     or length(trim(coalesce(p_idempotency_key,''))) not between 8 and 160 then raise exception 'employee_adjustment_invalid'; end if;
+  select * into v_existing from public.employee_ledger_entries where store_id=p_store_id and idempotency_key=p_idempotency_key;
+  if found then
+    if v_existing.employee_id<>p_employee_id or v_existing.movement_type<>p_movement_type or v_existing.amount_yer<>p_amount_yer then raise exception 'idempotency_payload_mismatch'; end if;
+    return v_existing.id;
+  end if;
+  perform 1 from public.employees where store_id=p_store_id and id=p_employee_id for update;
+  if not found then raise exception 'employee_not_found'; end if;
+  select coalesce(sum(payable_delta),0),coalesce(sum(advance_balance_delta),0)
+    into v_current_payable,v_current_advance
+    from public.employee_ledger_entries where store_id=p_store_id and employee_id=p_employee_id;
+  if p_movement_type='bonus_accrual' then
+    v_payable:=p_amount_yer;
+  elsif p_movement_type='deduction' then
+    if v_current_payable<p_amount_yer then raise exception 'employee_payable_insufficient'; end if;
+    v_payable:=-p_amount_yer;
+  elsif p_movement_type='advance_recovery' then
+    if v_current_payable<p_amount_yer or v_current_advance<p_amount_yer then raise exception 'employee_advance_recovery_exceeds_balance'; end if;
+    v_payable:=-p_amount_yer; v_advance:=-p_amount_yer;
+  else
+    if p_cash_account_id is null or v_current_advance<p_amount_yer then raise exception 'employee_advance_repayment_exceeds_balance'; end if;
+    select * into v_cash from public.cash_accounts where store_id=p_store_id and id=p_cash_account_id for update;
+    if not found then raise exception 'cash_account_not_found'; end if;
+    v_advance:=-p_amount_yer;
+  end if;
+  insert into public.employee_ledger_entries(store_id,employee_id,movement_type,amount_yer,payable_delta,advance_balance_delta,date_key,payment_channel,description,reason,idempotency_key,created_by)
+  values(p_store_id,p_employee_id,p_movement_type,p_amount_yer,v_payable,v_advance,p_date_key,
+    case when p_movement_type='advance_repayment' then 'cash' else null end,
+    coalesce(nullif(trim(p_description),''),'تسوية مستحقات موظف'),nullif(trim(p_reason),''),p_idempotency_key,auth.uid())
+  returning id into v_id;
+  if p_movement_type='advance_repayment' then
+    update public.cash_accounts set balance=balance+p_amount_yer,updated_at=now()
+      where store_id=p_store_id and id=p_cash_account_id;
+    insert into public.cash_movements(store_id,date_key,movement_type,amount,direction,reference_id,description,idempotency_key,created_by)
+    values(p_store_id,p_date_key,'employee_advance_repayment',p_amount_yer,'in',v_id,
+      coalesce(nullif(trim(p_description),''),'إعادة سداد سلفة موظف'),p_idempotency_key,auth.uid())
+    returning id into v_cash_id;
+  end if;
+  insert into public.audit_logs(store_id,actor_user_id,action,entity_type,entity_id,details,idempotency_key)
+  values(p_store_id,auth.uid(),'employee.adjustment.'||p_movement_type,'employeeLedgerEntry',v_id,
+    jsonb_build_object('amount_yer',p_amount_yer,'cash_movement_id',v_cash_id),p_idempotency_key);
+  return v_id;
+end $;
+
+create or replace function public.employee_cloud_reverse_movement(
+  p_store_id uuid,p_employee_id uuid,p_ledger_entry_id uuid,p_reason text
+) returns uuid language plpgsql security definer
+set search_path=pg_catalog,public
+as $
+declare
+  v_original public.employee_ledger_entries%rowtype;
+  v_existing public.employee_ledger_entries%rowtype;
+  v_id uuid;
+  v_key text;
+begin
+  if auth.uid() is null or not public.employee_cloud_role_ok(p_store_id) then raise exception 'employee_permission_denied' using errcode='42501'; end if;
+  if length(trim(coalesce(p_reason,'')))<2 or length(trim(p_reason))>240 then raise exception 'employee_reversal_reason_required'; end if;
+  perform 1 from public.employees where store_id=p_store_id and id=p_employee_id for update;
+  if not found then raise exception 'employee_not_found'; end if;
+  select * into v_original from public.employee_ledger_entries
+    where store_id=p_store_id and employee_id=p_employee_id and id=p_ledger_entry_id for update;
+  if not found or v_original.movement_type='reversal' then raise exception 'employee_ledger_entry_not_reversible'; end if;
+  if v_original.movement_type in ('payment','advance_issued','advance_repayment') then
+    raise exception 'employee_cash_movement_requires_cash_reversal';
+  end if;
+  select * into v_existing from public.employee_ledger_entries where store_id=p_store_id and reversal_of_id=v_original.id;
+  if found then
+    if v_existing.reason<>trim(p_reason) then raise exception 'employee_reversal_reason_mismatch'; end if;
+    return v_existing.id;
+  end if;
+  v_key:='employee-reversal:'||v_original.id;
+  insert into public.employee_ledger_entries(store_id,employee_id,movement_type,amount_yer,payable_delta,advance_balance_delta,date_key,reversal_of_id,description,reason,idempotency_key,created_by)
+  values(p_store_id,p_employee_id,'reversal',v_original.amount_yer,-v_original.payable_delta,-v_original.advance_balance_delta,current_date,
+    v_original.id,'عكس حركة موظف',trim(p_reason),v_key,auth.uid()) returning id into v_id;
+  if v_original.work_entry_id is not null then
+    update public.employee_work_entries set status='reversed',updated_at=now()
+      where store_id=p_store_id and id=v_original.work_entry_id;
+  end if;
+  insert into public.audit_logs(store_id,actor_user_id,action,entity_type,entity_id,details)
+  values(p_store_id,auth.uid(),'employee.ledger.reversed','employeeLedgerEntry',v_id,
+    jsonb_build_object('reversal_of_id',v_original.id,'reason',trim(p_reason)));
+  return v_id;
+end $;
+
 create or replace function public.employee_cloud_bundle(p_store_id uuid)
 returns jsonb language plpgsql stable security definer
 set search_path=pg_catalog,public
@@ -321,6 +439,12 @@ grant execute on function public.employee_cloud_set_pay_term(uuid,uuid,text,bigi
 grant execute on function public.employee_cloud_record_work(uuid,uuid,uuid,date,text,integer,text,text) to authenticated;
 grant execute on function public.employee_cloud_approve_work(uuid,uuid,text) to authenticated;
 grant execute on function public.employee_cloud_post_cash_movement(uuid,uuid,uuid,text,bigint,date,text,text) to authenticated;
+revoke all on function public.employee_cloud_set_status(uuid,uuid,text) from public,anon,authenticated;
+revoke all on function public.employee_cloud_post_adjustment(uuid,uuid,text,bigint,date,text,text,text,uuid) from public,anon,authenticated;
+revoke all on function public.employee_cloud_reverse_movement(uuid,uuid,uuid,text) from public,anon,authenticated;
+grant execute on function public.employee_cloud_set_status(uuid,uuid,text) to authenticated;
+grant execute on function public.employee_cloud_post_adjustment(uuid,uuid,text,bigint,date,text,text,text,uuid) to authenticated;
+grant execute on function public.employee_cloud_reverse_movement(uuid,uuid,uuid,text) to authenticated;
 grant execute on function public.employee_cloud_bundle(uuid) to authenticated;
 
 
