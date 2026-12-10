@@ -671,6 +671,11 @@ async function applyEvent(event: SyncOutboxRecord): Promise<void> {
         variant.stockValue !== baseVariant.stockValue || variant.unitCost !== baseVariant.unitCost) {
       throw new Error('تحديث الخيار لا يطابق نسخته السابقة أو حاول تغيير رصيد المخزون.')
     }
+    // The current deployed RPC contract has no expected-base/version argument.
+    // Fail closed rather than silently allowing last-write-wins across devices.
+    throw new Error(
+      'product_variant_concurrency_guard_required: يلزم اعتماد مقارنة النسخة الأساسية في RPC قبل رفع تعديل أو أرشفة متغير المنتج.',
+    )
     const remoteVariantId = await requireRemoteId(event.storeId, 'productVariant', localId, 'خيار المنتج')
     functionName = event.eventType === 'productVariant.updated'
       ? 'update_product_variant_sync_event'
