@@ -2616,3 +2616,20 @@ Read-only current-branch SQL review confirms:
 No linked Supabase migration list or live database was queried. No SQL/DDL, migration, production, or source code was changed. No tests, lint, typecheck, build, browser, or device execution occurred. No migration may be generated/applied until authoritative migration history and exact SQL sources are reconciled.
 
 F14-04 remains unchanged. Portable relink remains disabled. Phase 14 remains **NOT VERIFIED / HOLD**.
+
+
+## 58. F14-52 — Server operation receipt and employee-ledger integrity design
+
+**Disposition: DESIGN RECORDED / IMPLEMENTATION HOLD.** Detailed contract: `docs/PHASE-14-F14-52-OPERATION-RECEIPT-EMPLOYEE-LEDGER-DESIGN.md`.
+
+The design separates two identities:
+- `operation_requests`: one user/business command receipt, unique by store + operation intent key;
+- `sync_event_receipts`: one Outbox transport-event receipt, unique by store + event key.
+
+They must be explicitly linked when a transport event represents an existing local business command. Same-key/same-payload replay returns the original result; same-key/changed-payload fails. A completed receipt must prove its complete immutable effect manifest, not merely a root invoice or matching hash.
+
+Employee schema/RPC design preserves store-scoped FKs, unique work and ledger intent keys, one wage-accrual row per work entry, one reversal per original, movement-type signed-delta checks, append-only ledger history, stable lock order, and server-authoritative balance validation. The current local content-derived movement key and random reversal key are not accepted as server idempotency design.
+
+The contract includes 22 isolated acceptance fixtures, RLS/SECURITY DEFINER controls, feed/snapshot projection requirements, and explicit migration reconciliation gates. It does not authorize SQL or runtime changes.
+
+**Scope guardrails:** documentation only; no database connection, SQL, DDL, migrations, source/domain changes, Supabase, production data, stores/accounts, `master`, or Vercel changes. No tests/lint/typecheck/build/runtime tests. F14-04 remains unchanged; portable relink remains disabled. Phase 14 remains **NOT VERIFIED / HOLD**.
