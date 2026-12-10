@@ -107,7 +107,7 @@ function primaryKey(name: PortableBackupTable, row: Row): string | undefined {
  * A portable backup may capture an event while another device worker owns it.
  * Lease tokens are device-local capabilities and must never survive a restore.
  * Re-queue processing events immediately while retaining their stable event ID,
- * idempotency key, payload, and retry count for server-side replay protection.
+ * idempotency key, payload, and retry count so remote idempotency handlers can recognize a replay.
  */
 export function normalizeRestoredOutbox(
   records: SyncOutboxRecord[],
