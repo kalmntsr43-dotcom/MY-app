@@ -2845,3 +2845,25 @@ The live schema also confirms no employee tables and confirms that the existing 
 The latest live migration version is `20261210160206`. No new version was invented: Supabase CLI must generate the next migration in the checked-out project workspace after canonical history is reconciled. No SQL was executed and no production data/schema was changed.
 
 **Next: recover/reconcile the canonical migration history in the actual CLI workspace, then generate and review the employee schema/security migration.**
+
+
+## 42. F14-73 employee client snapshot and feed support
+
+**Status: CLIENT READ/APPLY SUPPORT COMPLETE / SERVER EMPLOYEE SYNC NOT ENABLED.**
+
+Created `docs/PHASE-14-F14-73-EMPLOYEE-CLIENT-SNAPSHOT-FEED.md` at commit `943b350defcd01e96fc6ebadf98c3f18a99b0d9c`.
+
+Implemented client support for employee, pay-term, work-entry, and ledger-entry entity types across:
+- local sync entity types and change-feed parser allowlist;
+- atomic snapshot hydration, identity mapping, employee relationship validation, and cursor persistence;
+- incremental feed routing, remote-to-local reference normalization, validation, and atomic cursor application.
+
+The new validation covers same-store ownership, pay-term effective dates and overlap, work-to-pay-term links, approval-to-accrual consistency, ledger signed deltas, reversal parity and uniqueness. The explicit cloud column `reversed_by_ledger_entry_id` maps to the existing local `reversedByEntryId` field; the old Phase 6 foreign-key definition is not reused.
+
+Tests include reverse arrival order, missing references, cross-employee pay-term mismatch, snapshot restore, and reversal mapping.
+
+GitHub Actions run `48592380222` for commit `446b63b9b12aebacd60dd3068f15b7c04bd62fe9` passed its validate job: 46 test files and 405 tests passed, lint reported 44 warnings and 0 errors, and the production build succeeded. Its database-integration job was still running when recorded.
+
+No SQL, production schema, or business data changed. No Supabase development branch, merge, master update, or deployment occurred. Employee cloud sync remains disabled until the server schema, RPCs, receipts, feed capture, snapshot projection, and Outbox dispatch are implemented and validated.
+
+**Next: employee server schema/RPC migration, but only after canonical migration history is repaired and a Supabase CLI-generated migration version is available.**
