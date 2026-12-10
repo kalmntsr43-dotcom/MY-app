@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import { db } from '../../data/db'
-import { executeWithOperationIntent } from '../../data/operationIntents'
+import { discardPendingOperationIntent, executeWithOperationIntent, listPendingOperationIntents } from '../../data/operationIntents'
+import type { OperationIntentRecord } from '../../data/db'
+import { PendingOperationIntents } from '../../components/PendingOperationIntents'
 import { createCustomer, createSupplier } from '../../domain/contacts'
 import { createPayment } from '../../domain/operations'
 import { formatMoney, parseIntegerAmount } from '../../domain/money'
@@ -43,6 +45,7 @@ export function DebtScreen({ store }: Props) {
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
   const [savingAction, setSavingAction] = useState<'customer' | 'supplier' | 'payment' | null>(null)
+  const [pendingIntents, setPendingIntents] = useState<OperationIntentRecord[]>([])
 
   async function reload() {
     setCustomers(await db.customers.where('storeId').equals(store.id).toArray())
@@ -56,6 +59,38 @@ export function DebtScreen({ store }: Props) {
   }
 
   useEffect(() => { void reload() }, [store.id])
+
+  useEffect(() => {
+    let active = true
+    async function restorePendingPayment() {
+      const pending = await listPendingOperationIntents(store.id, 'payment')
+      if (!active) return
+      setPendingIntents(pending)
+      const latest = pending[pending.length - 1]
+      if (!latest) return
+      const command = latest.payload as { partyType: 'customer' | 'supplier'; partyId: string; amount: number; channel: string; note?: string }
+      setPartyType(command.partyType)
+      setPartyId(command.partyId)
+      setAmount(String(command.amount))
+      setPaymentChannel(command.channel)
+      setPaymentNote(command.note ?? '')
+      setError('تمت استعادة مسودة تسديد غير مكتملة. راجعها ثم أعد المحاولة أو تجاهلها.')
+    }
+    void restorePendingPayment().catch((caught) => {
+      if (active) setError(caught instanceof Error ? caught.message : 'تعذرت استعادة مسودة التسديد')
+    })
+    return () => { active = false }
+  }, [store.id])
+
+  async function discardPending(intent: OperationIntentRecord) {
+    await discardPendingOperationIntent(intent.id)
+    setPendingIntents((current) => current.filter((item) => item.id !== intent.id))
+    if (intent.operationType === 'payment') {
+      setPartyId('')
+      setAmount('')
+      setPaymentNote('')
+    }
+  }
 
   const parties = partyType === 'customer' ? customers : suppliers
   const selectedParty = parties.find((party) => party.id === partyId)
@@ -177,6 +212,7 @@ export function DebtScreen({ store }: Props) {
       )
       setAmount('')
       setPaymentNote('')
+      setPendingIntents(await listPendingOperationIntents(store.id, 'payment'))
       setSuccess(`${partyType === 'customer' ? 'تم تسديد دين العميل وإدخاله للصندوق' : 'تم تسديد دين المورد'} · إيصال ${receipt.id.slice(0, 8)} · ${formatMoney(receipt.amount)}`)
       await reload()
     } catch (caught) {
@@ -277,6 +313,7 @@ export function DebtScreen({ store }: Props) {
 
   return (
     <main className="page-debt mx-auto w-full max-w-6xl px-3 py-5 sm:px-5 md:px-8">
+      <PendingOperationIntents intents={pendingIntents} onDiscard={(intent) => { void discardPending(intent) }} />
       <header className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
         <div><p className="text-xs font-bold text-[#0B6B65]">إدارة الحسابات والتحصيل</p><h1 className="mt-1 text-3xl font-bold tracking-tight text-[#16324F] dark:text-slate-100">العملاء والديون</h1><p className="mt-2 max-w-xl text-sm leading-7 text-slate-500 dark:text-slate-400">اعرف المستحقات بسرعة، وسجّل التسديد، وتابع التواصل مع العملاء من مساحة واحدة.</p></div>
         <div className="flex items-center gap-2 rounded-2xl border border-slate-200 bg-white px-4 py-3 text-xs font-semibold text-slate-600 shadow-sm dark:border-slate-700 dark:bg-[#10243A] dark:text-slate-300"><span className="h-2 w-2 rounded-full bg-[#0B6B65]"/> حسابات العملاء والموردين</div>
