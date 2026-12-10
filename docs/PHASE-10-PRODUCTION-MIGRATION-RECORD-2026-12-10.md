@@ -92,3 +92,22 @@ Postflight read-only verification:
 No statement in this operation deleted, truncated, or reset `public.stores` or `auth.users`. Migration 100002 contains snapshot-payload cleanup logic only; the preflight snapshot count was zero and postflight remains zero. No Vercel deployment was performed.
 
 The result closes the three Phase 10 production migration applications and their database postflight checks. The historical-source limitation remains accurately documented: current catalog compatibility was accepted by the owner for this test environment, but exact historical SQL/checksum equivalence for production version `20261209123050` is not claimed.
+
+
+## Transactional production RPC smoke test (2026-12-10)
+
+A database-level smoke test was executed against the production RPCs using an existing blocked, store-less test identity. Inside one PL/pgSQL exception subtransaction, the test temporarily enabled that identity's account-access row, set the Supabase JWT subject claims, then:
+1. Called `public.link_pending_store_for_current_user` with a fresh store UUID and idempotency UUID; expected `request_outcome=created`.
+2. Repeated the exact same call; expected `request_outcome=replayed` and the same store UUID.
+3. Asserted exactly one active owner membership and exactly one completed `private.store_link_requests` record.
+4. Called `public.begin_store_snapshot` twice with the same request key; asserted the same snapshot ID was returned and the empty store snapshot contained exactly one row (the store row).
+5. Forced a deliberate rollback marker caught by the enclosing PL/pgSQL exception block, rolling back the temporary store, membership, link request, snapshot payload, snapshot request identity, and test-time account-access change.
+
+The smoke-test statement completed without SQL error. A separate post-test read-only query confirmed:
+- Stores remained **8**.
+- Auth users remained **10**.
+- The test identity's account-access status was restored to `blocked`.
+- Persisted test link requests for that identity: **0**.
+- Persisted test snapshot requests for that identity: **0**.
+
+This validates the live database RPC create/replay path, trigger-created owner membership, and snapshot-request idempotency at the SQL/auth-claim simulation layer. It does **not** constitute a full browser/app test: no real user password/session, Dexie local `pending_link` persistence, frontend navigation, or actual PostgREST network round-trip was exercised. Those client-side steps still require launching the app in the user's local test session and signing in with an eligible test account. No durable test store or request was left behind.
