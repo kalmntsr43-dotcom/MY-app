@@ -1,6 +1,6 @@
 begin;
 
-select plan(6);
+select plan(7);
 
 insert into auth.users (
   id,aud,role,email,encrypted_password,email_confirmed_at,
@@ -48,6 +48,13 @@ select throws_ok(
   '42501',
   'employee_permission_denied',
   'cashier cannot create or access employee payroll records'
+);
+
+select throws_ok(
+  $ select public.employee_cloud_bundle('10000000-0000-4000-8000-000000000281') $,
+  '42501',
+  'employee_permission_denied',
+  'cashier cannot read employee names, wages, or payroll ledger'
 );
 
 select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000281',true);
