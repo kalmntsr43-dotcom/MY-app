@@ -3041,3 +3041,28 @@ Scenario behavior:
 The reconciliation checks durable operation requests, local/remote mappings, business documents, debt/allocation rows, stock/cash movements, audit rows, and balances.
 
 No `src/domain/`, application source, production migration, database, account/store data, `master`, merge, or Vercel deployment changed. No SQL, shell script, test, build, or browser execution was performed. The authored harness must be reviewed and then run only at the final verification stage against a fresh disposable local database. Phase 14 remains **NOT VERIFIED / HOLD**.
+
+
+## 53. F14-88 — Employee sync and variant mutation release gates reconciled
+
+**Status: SOURCE AUDIT AND RELEASE CONTRACT RECORDED / NO UNSAFE SYNC ENABLEMENT / NOT VERIFIED.**
+
+### Employee synchronization
+
+A repository-wide migration inventory on this branch contains no employee-specific cloud synchronization migration or employee RPC for employee, pay-term, work-entry, or employee-ledger replication. The local Dexie schema and entity-type vocabulary include employee entities, but the sync event union and SUPPORTED_EVENTS do not include employee mutations, and the worker has no employee dispatch branch. The F14-79 local pay-term closure integrity work therefore remains local-only; it is not evidence of cloud payroll synchronization.
+
+The employee cloud slice remains blocked until a separately reviewed implementation supplies, together: tenant/role authorization; atomic employee/pay-term/work-entry/ledger RPCs; stable operation keys and durable request receipts; local-to-remote identity mappings; dependency ordering; change-feed and snapshot hydration support; Outbox event creation and worker dispatch; conflict/replay behavior; and focused isolated tests. Do not add event names or a permissive dispatch branch alone, because that would create a partially synchronized payroll ledger.
+
+### Product variant update/archive
+
+productVariant.created has a worker path, but update/archive are explicitly rejected with product_variant_concurrency_guard_required before RPC invocation. The current 202612090012_product_variant_maintenance.sql update/archive functions enforce active membership and owner/manager role, lock the target row, and enforce zero quantity/value before archive. They do not accept an expected base/version, persist a request fingerprint/receipt, or return a replay-stable prior result. Later variant foundation/create/mapping/feed repairs do not supply the missing update/archive compare-and-swap contract. Keep the zero-RPC guard and its tests unchanged.
+
+Re-enablement requires a reviewed server transaction that checks active owner/manager membership, validates the event key and canonical payload hash, locks and tenant-checks the variant, compares a versioned expected editable state, rejects stale bases without mutation, returns the original result on same-key/same-payload replay, rejects same-key/different-payload reuse, preserves stock and parent identity, enforces zero-stock archive, and records audit/feed effects atomically. This requires a separately approved migration in a later release stage; none is authored or applied here.
+
+### F14-87 harness status
+
+The F14-87 financial adapter, fixtures, A/B schedules, and reconciliation SQL are authored only. They remain uninstalled and unexecuted. No assertion is upgraded to PASS based on source inspection or Git commits.
+
+### Disposition
+
+F14-88 closes the source-level reconciliation and records the exact remaining implementation contracts; it does not close Phase 14. Employee cloud synchronization, variant update/archive CAS + durable replay, execution of all focused and full tests, isolated two-session proof, and two-device recovery acceptance remain release gates. No src/domain/, production migration/database, production data, master, or Vercel deployment was changed. No SQL, tests, build, lint, typecheck, or browser execution was performed.
