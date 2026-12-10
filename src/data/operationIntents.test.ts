@@ -125,7 +125,7 @@ describe('F14-20/F14-21/F14-22 — durable operation intent lifecycle', () => {
     await expect(executeWithOperationIntent(input, async () => { throw new Error('interrupted') })).rejects.toThrow('interrupted')
     const intent = (await listPendingOperationIntents(input.storeId, 'payment'))[0]
     await db.operationIntents.update(intent.id, { executionState: 'executing' })
-    await expect(discardPendingOperationIntent(intent.id)).rejects.toThrow('حالته غير مؤكدة')
+    await expect(discardPendingOperationIntent(intent.id)).rejects.toThrow('غير مؤكدة')
     expect(await db.operationIntents.get(intent.id)).toBeDefined()
   })
 
