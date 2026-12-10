@@ -42,6 +42,7 @@ insert into public.products(
 create temporary table snapshot_cost_test_state (
   cashier_snapshot_id uuid primary key
 );
+grant select, insert on table snapshot_cost_test_state to authenticated;
 
 set local role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000242',true);
