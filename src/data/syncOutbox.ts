@@ -122,6 +122,7 @@ export async function claimSyncEvents(
       status: 'processing' as const,
       leaseExpiresAt: new Date(now.getTime() + leaseMs).toISOString(),
       leaseToken: crypto.randomUUID(),
+      dependencyDeferredAt: undefined,
       updatedAt: nowIso,
     }))
     await db.syncOutbox.bulkPut(claimed)
