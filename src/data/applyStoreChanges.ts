@@ -412,7 +412,7 @@ async function validateEmployeeReferences(
   const workById = new Map(workEntries.map((item) => [item.id, item]))
   const ledgerById = new Map(ledgerEntries.map((item) => [item.id, item]))
   const validDate = (value: unknown) =>
-    typeof value === 'string' && /^\\d{4}-\\d{2}-\\d{2}$/.test(value) &&
+    typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) &&
     Number.isFinite(Date.parse(`${value}T00:00:00.000Z`)) &&
     new Date(`${value}T00:00:00.000Z`).toISOString().slice(0, 10) === value
   const requireValid = (condition: boolean, label: string) => {
@@ -473,6 +473,7 @@ async function validateEmployeeReferences(
       term?.employeeId === employeeId && term?.storeId === storeId,
       'موظف واتفاق سجل العمل')
     requireValid(
+      employeeById.get(employeeId)?.status === 'active' &&
       validDate(raw.workDate) && raw.workUnit === term?.workUnit &&
       String(raw.workDate) >= (term?.effectiveFrom ?? '9999-12-31') &&
       (term?.effectiveTo == null || String(raw.workDate) <= term.effectiveTo) &&
@@ -481,10 +482,13 @@ async function validateEmployeeReferences(
       typeof raw.idempotencyKey === 'string' && raw.idempotencyKey.trim().length >= 8,
       'حقول سجل العمل',
     )
+    const reversedByEntryId = raw.reversedByEntryId
+      ? requiredLocalReference(mappings, 'employeeLedgerEntry', raw.reversedByEntryId, 'حركة عكس سجل العمل')
+      : undefined
     workById.set(localId, {
       id: localId, storeId, employeeId, payTermId, workDate: String(raw.workDate),
       workUnit: raw.workUnit, quantity: Number(raw.quantity), status: raw.status,
-      idempotencyKey: String(raw.idempotencyKey),
+      reversedByEntryId, idempotencyKey: String(raw.idempotencyKey),
     } as typeof workEntries[number])
   }
 
@@ -555,9 +559,6 @@ async function validateEmployeeReferences(
     } as typeof ledgerEntries[number])
   }
 
-  for (const [employeeId, employee] of employeeById) {
-    if (employee.storeId !== storeId || !employeeIds.has(employeeId)) continue
-  }
   for (const [workId, work] of workById) {
     const accruals = [...ledgerById.values()].filter((entry) =>
       entry.workEntryId === workId && entry.movementType === 'wage_accrual',
