@@ -44,15 +44,20 @@ SQL
 }
 
 run_variant() {
-  psql -X "$DB_URL" -v ON_ERROR_STOP=1 -qAt -c "$(variant_sql "$1" "$2" "$3" "$4" "$5") COMMIT;" |
+  local sql
+  sql="$(variant_sql "$1" "$2" "$3" "$4" "$5")
+COMMIT;"
+  psql -X "$DB_URL" -v ON_ERROR_STOP=1 -qAt -c "$sql" |
     sed '/^[[:space:]]*$/d' | head -n 1
 }
 
 run_variant_hold() {
-  psql -X "$DB_URL" -v ON_ERROR_STOP=1 -qAt -c "$(variant_sql "$1" "$2" "$3" "$4" "$5")
+  local sql
+  sql="$(variant_sql "$1" "$2" "$3" "$4" "$5")
 SELECT 'VARIANT_LOCKED';
 SELECT pg_sleep(0.8);
-COMMIT;" >"$6"
+COMMIT;"
+  stdbuf -oL psql -X "$DB_URL" -v ON_ERROR_STOP=1 -qAt -c "$sql" >"$6"
 }
 
 run_snapshot() {
@@ -69,7 +74,7 @@ run_snapshot() {
 
 run_snapshot_hold() {
   local request_key="$1" output="$2"
-  psql -X "$DB_URL" -v ON_ERROR_STOP=1 -qAt -c "
+  stdbuf -oL psql -X "$DB_URL" -v ON_ERROR_STOP=1 -qAt -c "
     BEGIN;
     SET LOCAL ROLE authenticated;
     SET LOCAL request.jwt.claim.sub = '$USER_ID';
@@ -93,12 +98,11 @@ wait_for_marker() {
 }
 
 # Two sessions submit the exact same local identity and event key.
-run_variant "$LINK_VARIANT_ID" "$LINK_EVENT_KEY" "SKU-LINK" "BAR-LINK" 100 >"$OUT_A" &
+run_variant_hold "$LINK_VARIANT_ID" "$LINK_EVENT_KEY" "SKU-LINK" "BAR-LINK" 100 "$OUT_A" &
 pid_a=$!
-run_variant "$LINK_VARIANT_ID" "$LINK_EVENT_KEY" "SKU-LINK" "BAR-LINK" 100 >"$OUT_B" &
-pid_b=$!
+wait_for_marker "$OUT_A" "VARIANT_LOCKED"
+run_variant "$LINK_VARIANT_ID" "$LINK_EVENT_KEY" "SKU-LINK" "BAR-LINK" 100 >"$OUT_B"
 wait "$pid_a"
-wait "$pid_b"
 remote_a="$(jq -r '.remoteId' "$OUT_A")"
 remote_b="$(jq -r '.remoteId' "$OUT_B")"
 if [[ -z "$remote_a" || "$remote_a" == "null" || "$remote_a" != "$remote_b" ]]; then
