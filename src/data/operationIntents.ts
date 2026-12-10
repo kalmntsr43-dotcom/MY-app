@@ -22,9 +22,11 @@ async function getOrCreateIntent<TPayload>(
       .where('[storeId+operationType+fingerprint]')
       .equals([input.storeId, input.operationType, fingerprint])
       .first()
-    if (existing) return existing
-
     const now = new Date().toISOString()
+    if (existing) {
+      await db.operationIntents.update(existing.id, { executionState: 'executing', updatedAt: now })
+      return { ...existing, executionState: 'executing' as const, updatedAt: now }
+    }
     const intent: OperationIntentRecord = {
       id: crypto.randomUUID(),
       storeId: input.storeId,
@@ -32,7 +34,7 @@ async function getOrCreateIntent<TPayload>(
       fingerprint,
       idempotencyKey: crypto.randomUUID(),
       payload: input.payload,
-      executionState: 'needs_review',
+      executionState: 'executing',
       createdAt: now,
       updatedAt: now,
     }
@@ -51,10 +53,6 @@ export async function executeWithOperationIntent<TPayload, TResult>(
   execute: (idempotencyKey: string) => Promise<TResult>,
 ): Promise<TResult> {
   const intent = await getOrCreateIntent(input)
-  await db.operationIntents.update(intent.id, {
-    executionState: 'executing',
-    updatedAt: new Date().toISOString(),
-  })
   let result: TResult
   try {
     result = await execute(intent.idempotencyKey)
