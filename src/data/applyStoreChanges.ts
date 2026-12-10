@@ -7,12 +7,14 @@ type TableName =
   | 'debts' | 'payments' | 'paymentAllocations' | 'cashAccounts' | 'cashMovements'
   | 'expenses' | 'saleReturns' | 'purchaseReturns' | 'damages' | 'stockMovements'
   | 'stockCounts' | 'dayCloses' | 'suspendedCarts'
+  | 'employees' | 'employeePayTerms' | 'employeeWorkEntries' | 'employeeLedgerEntries'
 
 const TABLES = [
   db.stores, db.products, db.productVariants, db.customers, db.suppliers, db.sales, db.purchases,
   db.debts, db.payments, db.paymentAllocations, db.cashAccounts, db.cashMovements,
   db.expenses, db.saleReturns, db.purchaseReturns, db.damages, db.stockMovements,
-  db.stockCounts, db.dayCloses, db.suspendedCarts, db.syncEntityMappings,
+  db.stockCounts, db.dayCloses, db.suspendedCarts, db.employees, db.employeePayTerms,
+  db.employeeWorkEntries, db.employeeLedgerEntries, db.syncEntityMappings,
   db.syncCursors, db.syncOutbox,
 ]
 
@@ -37,13 +39,17 @@ const ENTITY_TO_TABLE: Partial<Record<StoreChangeEntityType, TableName>> = {
   purchaseReturn: 'purchaseReturns',
   dayClose: 'dayCloses',
   suspendedCart: 'suspendedCarts',
+  employee: 'employees',
+  employeePayTerm: 'employeePayTerms',
+  employeeWorkEntry: 'employeeWorkEntries',
+  employeeLedgerEntry: 'employeeLedgerEntries',
 }
 
 const MAPPABLE_TYPES = new Set<StoreChangeEntityType>([
   'product','productVariant','customer','supplier','sale','purchase','debt','payment',
   'paymentAllocation','cashAccount','cashMovement','expense','saleReturn',
   'purchaseReturn','saleLine','purchaseLine','saleReturnLine','purchaseReturnLine',
-  'damage','stockCount','stockMovement',
+  'damage','stockCount','stockMovement','employee','employeePayTerm','employeeWorkEntry','employeeLedgerEntry',
 ])
 
 const TABLE_BY_TYPE: Partial<Record<StoreChangeEntityType, TableName>> = ENTITY_TO_TABLE
@@ -179,6 +185,29 @@ function normalizeRecord(
       ? requiredLocalReference(mappings, 'productVariant', raw.variantId, 'متغير حركة المخزون')
       : undefined
     result.referenceId = mapStockReference(raw, mappings)
+  }
+  if (change.entityType === 'employeePayTerm') {
+    result.employeeId = requiredLocalReference(mappings, 'employee', raw.employeeId, 'موظف اتفاق الأجر')
+  }
+  if (change.entityType === 'employeeWorkEntry') {
+    result.employeeId = requiredLocalReference(mappings, 'employee', raw.employeeId, 'موظف سجل العمل')
+    result.payTermId = requiredLocalReference(mappings, 'employeePayTerm', raw.payTermId, 'اتفاق أجر سجل العمل')
+    result.reversedByEntryId = raw.reversedByEntryId
+      ? requiredLocalReference(mappings, 'employeeLedgerEntry', raw.reversedByEntryId, 'حركة عكس سجل العمل')
+      : undefined
+  }
+  if (change.entityType === 'employeeLedgerEntry') {
+    result.employeeId = requiredLocalReference(mappings, 'employee', raw.employeeId, 'موظف حركة دفتر الأجور')
+    for (const field of ['workEntryId', 'relatedEntryId', 'reversalOfId'] as const) {
+      result[field] = raw[field]
+        ? requiredLocalReference(
+            mappings,
+            field === 'workEntryId' ? 'employeeWorkEntry' : 'employeeLedgerEntry',
+            raw[field],
+            field === 'workEntryId' ? 'سجل العمل المرتبط' : 'الحركة المرتبطة',
+          )
+        : undefined
+    }
   }
   if (change.entityType === 'productVariant') {
     result.productId = requiredLocalReference(mappings, 'product', raw.productId, 'المنتج الأساسي للمتغير')
@@ -365,6 +394,186 @@ async function validateVariantReferences(
 
 }
 
+async function validateEmployeeReferences(
+  storeId: string,
+  changes: StoreChange[],
+  mappings: Map<string, string>,
+  resolvedIds: Map<string, string>,
+  conflictProtectedIds: Set<string>,
+): Promise<void> {
+  const [employees, payTerms, workEntries, ledgerEntries] = await Promise.all([
+    db.employees.where('storeId').equals(storeId).toArray(),
+    db.employeePayTerms.where('storeId').equals(storeId).toArray(),
+    db.employeeWorkEntries.where('storeId').equals(storeId).toArray(),
+    db.employeeLedgerEntries.where('storeId').equals(storeId).toArray(),
+  ])
+  const employeeById = new Map(employees.map((item) => [item.id, item]))
+  const payTermById = new Map(payTerms.map((item) => [item.id, item]))
+  const workById = new Map(workEntries.map((item) => [item.id, item]))
+  const ledgerById = new Map(ledgerEntries.map((item) => [item.id, item]))
+  const validDate = (value: unknown) =>
+    typeof value === 'string' && /^\\d{4}-\\d{2}-\\d{2}$/.test(value) &&
+    Number.isFinite(Date.parse(`${value}T00:00:00.000Z`)) &&
+    new Date(`${value}T00:00:00.000Z`).toISOString().slice(0, 10) === value
+  const requireValid = (condition: boolean, label: string) => {
+    if (!condition) throw new Error(`بيانات مزامنة الموظفين غير متطابقة: ${label}.`)
+  }
+
+  for (const change of changes) {
+    if (change.operation !== 'upsert') continue
+    const localId = resolvedIds.get(mapKey(change.entityType, change.entityId))
+    if (!localId || conflictProtectedIds.has(localId)) continue
+    const raw = row(camelize(change.rowData), change.entityType)
+    if (raw.storeId !== storeId) throw new Error('سجل الموظف لا ينتمي إلى المحل الحالي.')
+    if (change.entityType === 'employee') {
+      requireValid(typeof raw.fullName === 'string' && raw.fullName.trim().length > 0 &&
+        ['active', 'inactive'].includes(String(raw.status)), 'ملف الموظف')
+      employeeById.set(localId, {
+        id: localId, storeId, fullName: String(raw.fullName), status: raw.status,
+      } as typeof employees[number])
+    }
+  }
+
+  for (const change of changes) {
+    if (change.operation !== 'upsert' || change.entityType !== 'employeePayTerm') continue
+    const localId = resolvedIds.get(mapKey('employeePayTerm', change.entityId))
+    if (!localId || conflictProtectedIds.has(localId)) continue
+    const raw = row(camelize(change.rowData), 'اتفاق الأجر')
+    const employeeId = requiredLocalReference(mappings, 'employee', raw.employeeId, 'موظف اتفاق الأجر')
+    const existing = employeeById.get(employeeId)
+    requireValid(Boolean(existing), 'موظف اتفاق الأجر')
+    requireValid(
+      ['daily', 'weekly', 'monthly'].includes(String(raw.frequency)) &&
+      ['day', 'shift', 'hour'].includes(String(raw.workUnit)) &&
+      Number.isSafeInteger(raw.amountYer) && Number(raw.amountYer) > 0 &&
+      Number.isSafeInteger(raw.standardUnitsPerPeriod) && Number(raw.standardUnitsPerPeriod) > 0 &&
+      validDate(raw.effectiveFrom) &&
+      (raw.effectiveTo == null || (validDate(raw.effectiveTo) && String(raw.effectiveTo) >= String(raw.effectiveFrom))) &&
+      (raw.frequency !== 'daily' || raw.standardUnitsPerPeriod === 1),
+      'حقول اتفاق الأجر',
+    )
+    payTermById.set(localId, {
+      id: localId, storeId, employeeId, frequency: raw.frequency,
+      amountYer: Number(raw.amountYer), workUnit: raw.workUnit,
+      standardUnitsPerPeriod: Number(raw.standardUnitsPerPeriod),
+      effectiveFrom: String(raw.effectiveFrom),
+      effectiveTo: raw.effectiveTo == null ? undefined : String(raw.effectiveTo),
+    } as typeof payTerms[number])
+  }
+
+  for (const change of changes) {
+    if (change.operation !== 'upsert' || change.entityType !== 'employeeWorkEntry') continue
+    const localId = resolvedIds.get(mapKey('employeeWorkEntry', change.entityId))
+    if (!localId || conflictProtectedIds.has(localId)) continue
+    const raw = row(camelize(change.rowData), 'سجل العمل')
+    const employeeId = requiredLocalReference(mappings, 'employee', raw.employeeId, 'موظف سجل العمل')
+    const payTermId = requiredLocalReference(mappings, 'employeePayTerm', raw.payTermId, 'اتفاق أجر سجل العمل')
+    const term = payTermById.get(payTermId)
+    requireValid(Boolean(employeeById.has(employeeId) && term) &&
+      term?.employeeId === employeeId && term?.storeId === storeId,
+      'موظف واتفاق سجل العمل')
+    requireValid(
+      validDate(raw.workDate) && raw.workUnit === term?.workUnit &&
+      String(raw.workDate) >= (term?.effectiveFrom ?? '9999-12-31') &&
+      (term?.effectiveTo == null || String(raw.workDate) <= term.effectiveTo) &&
+      Number.isSafeInteger(raw.quantity) && Number(raw.quantity) > 0 &&
+      ['draft', 'approved', 'reversed'].includes(String(raw.status)) &&
+      typeof raw.idempotencyKey === 'string' && raw.idempotencyKey.trim().length >= 8,
+      'حقول سجل العمل',
+    )
+    workById.set(localId, {
+      id: localId, storeId, employeeId, payTermId, workDate: String(raw.workDate),
+      workUnit: raw.workUnit, quantity: Number(raw.quantity), status: raw.status,
+      idempotencyKey: String(raw.idempotencyKey),
+    } as typeof workEntries[number])
+  }
+
+  for (const change of changes) {
+    if (change.operation !== 'upsert' || change.entityType !== 'employeeLedgerEntry') continue
+    const localId = resolvedIds.get(mapKey('employeeLedgerEntry', change.entityId))
+    if (!localId || conflictProtectedIds.has(localId)) continue
+    const raw = row(camelize(change.rowData), 'حركة دفتر الأجور')
+    const employeeId = requiredLocalReference(mappings, 'employee', raw.employeeId, 'موظف حركة دفتر الأجور')
+    requireValid(employeeById.has(employeeId), 'موظف حركة دفتر الأجور')
+    const workEntryId = raw.workEntryId
+      ? requiredLocalReference(mappings, 'employeeWorkEntry', raw.workEntryId, 'سجل العمل المرتبط')
+      : undefined
+    const relatedEntryId = raw.relatedEntryId
+      ? requiredLocalReference(mappings, 'employeeLedgerEntry', raw.relatedEntryId, 'الحركة المرتبطة')
+      : undefined
+    const reversalOfId = raw.reversalOfId
+      ? requiredLocalReference(mappings, 'employeeLedgerEntry', raw.reversalOfId, 'الحركة الأصلية للعكس')
+      : undefined
+    if (workEntryId) {
+      const work = workById.get(workEntryId)
+      requireValid(Boolean(work) && work?.employeeId === employeeId &&
+        raw.movementType === 'wage_accrual', 'سجل العمل المرتبط بحركة الأجر')
+    }
+    const amount = Number(raw.amountYer)
+    const payableDelta = Number(raw.payableDelta)
+    const advanceDelta = Number(raw.advanceBalanceDelta)
+    requireValid(Number.isSafeInteger(amount) && amount > 0 &&
+      Number.isSafeInteger(payableDelta) && Number.isSafeInteger(advanceDelta) &&
+      validDate(raw.dateKey) && typeof raw.description === 'string' &&
+      raw.description.trim().length > 0 &&
+      typeof raw.idempotencyKey === 'string' && raw.idempotencyKey.trim().length >= 8,
+      'حقول حركة دفتر الأجور',
+    )
+    if (raw.movementType === 'reversal') {
+      const original = reversalOfId ? ledgerById.get(reversalOfId) : undefined
+      requireValid(Boolean(original) && original?.employeeId === employeeId &&
+        original.movementType !== 'reversal' && original.amountYer === amount &&
+        original.payableDelta === -payableDelta &&
+        original.advanceBalanceDelta === -advanceDelta &&
+        typeof raw.reason === 'string' && raw.reason.trim().length > 0,
+        'مطابقة حركة العكس')
+      requireValid(!ledgerEntries.some((entry) => entry.reversalOfId === reversalOfId) &&
+        ![...ledgerById.values()].some((entry) => entry.reversalOfId === reversalOfId),
+        'تكرار عكس الحركة الأصلية')
+    } else {
+      requireValid(reversalOfId === undefined, 'مرجع عكس غير متوقع')
+      const expected = raw.movementType === 'wage_accrual' || raw.movementType === 'bonus_accrual'
+        ? [amount, 0]
+        : raw.movementType === 'advance_issued'
+          ? [0, amount]
+          : raw.movementType === 'payment' || raw.movementType === 'deduction'
+            ? [-amount, 0]
+            : raw.movementType === 'advance_repayment'
+              ? [0, -amount]
+              : raw.movementType === 'advance_recovery'
+                ? [-amount, -amount]
+                : null
+      requireValid(Boolean(expected) && payableDelta === expected?.[0] &&
+        advanceDelta === expected?.[1], 'أثر حركة دفتر الأجور')
+    }
+    ledgerById.set(localId, {
+      id: localId, storeId, employeeId, amountYer: amount,
+      payableDelta, advanceBalanceDelta: advanceDelta,
+      movementType: raw.movementType,
+      workEntryId, relatedEntryId, reversalOfId,
+      dateKey: String(raw.dateKey), description: String(raw.description),
+    } as typeof ledgerEntries[number])
+  }
+
+  for (const [employeeId, employee] of employeeById) {
+    if (employee.storeId !== storeId || !employeeIds.has(employeeId)) continue
+  }
+  for (const [workId, work] of workById) {
+    const accruals = [...ledgerById.values()].filter((entry) =>
+      entry.workEntryId === workId && entry.movementType === 'wage_accrual',
+    )
+    requireValid(work.status === 'draft' ? accruals.length === 0 : accruals.length === 1,
+      'استحقاق سجل العمل المعتمد')
+    if (work.status === 'reversed') {
+      const reversal = work.reversedByEntryId
+        ? ledgerById.get(work.reversedByEntryId)
+        : undefined
+      requireValid(Boolean(reversal) && reversal?.movementType === 'reversal' &&
+        reversal.reversalOfId === accruals[0]?.id, 'عكس استحقاق سجل العمل')
+    }
+  }
+}
+
 async function chooseLocalId(
   storeId: string,
   type: StoreChangeEntityType,
@@ -482,6 +691,9 @@ export async function applyStoreChangeTransaction(
     }
 
     await validateVariantReferences(
+      storeId, transaction.changes, mappings, resolvedIds, conflictProtectedIds,
+    )
+    await validateEmployeeReferences(
       storeId, transaction.changes, mappings, resolvedIds, conflictProtectedIds,
     )
 
