@@ -456,7 +456,7 @@ export function QuickSaleScreen({ store }: Props) {
       </div>
     )}
     <main className="quick-sale-page mx-auto w-full max-w-[1500px] px-3 py-5 sm:px-5 md:px-7 lg:px-8">
-      <PendingOperationIntents intents={pendingIntents} onDiscard={(intent) => { void discardPending(intent) }} />
+      <PendingOperationIntents intents={pendingIntents} onDiscard={discardPending} />
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <p className="text-xs font-extrabold text-[#e8590c]">نقطة البيع</p>
