@@ -101,7 +101,8 @@ activation code and runs its two-session redemption race. It also runs the
 Phase 15 read-only catalog inventories and the runtime identity matrix.
 
 The test database is a disposable clone of the freshly migrated local Supabase
-database. It is not a production branch, shared development database, or
+database with the internal Realtime and Vault schemas excluded (neither is used
+by these scenarios). It is not a production branch, shared development database, or
 merchant-data copy. The workflow uses no repository secrets or production
 Supabase credentials. The test adapter remains outside supabase/migrations.
 
