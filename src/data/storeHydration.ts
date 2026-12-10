@@ -282,9 +282,18 @@ export async function hydrateEmptyStoreFromSnapshot(
     'طرف الدفعة',
   )
   for (const item of paymentAllocations) requireReference(paymentIds.has(item.paymentId) && debtIds.has(item.debtId), 'توزيع الدفعة')
-  for (const item of stockMovements) requireReference(productIds.has(item.productId), 'منتج حركة المخزون')
-  for (const item of stockCounts) requireReference(productIds.has(item.productId), 'منتج الجرد')
-  for (const item of damages) requireReference(productIds.has(item.productId), 'منتج التلف')
+  for (const item of stockMovements) {
+    requireReference(productIds.has(item.productId), 'منتج حركة المخزون')
+    validateVariantReference(item.productId, item.variantId)
+  }
+  for (const item of stockCounts) {
+    requireReference(productIds.has(item.productId), 'منتج الجرد')
+    validateVariantReference(item.productId, item.variantId)
+  }
+  for (const item of damages) {
+    requireReference(productIds.has(item.productId), 'منتج التلف')
+    validateVariantReference(item.productId, item.variantId)
+  }
   for (const item of saleReturns) {
     requireReference(saleIds.has(item.saleId), 'فاتورة المرتجع')
     for (const line of item.lines) {
