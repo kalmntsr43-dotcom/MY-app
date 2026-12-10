@@ -87,12 +87,15 @@ Any delete operation for an entity other than `suspendedCart` is rejected. A tra
 | Scenario | Required assertion | Existing status / next test |
 |---|---|---|
 | Server commits but response is lost before local acknowledgement | Retry uses the exact same event key; server-side idempotency prevents a second business effect | Added worker test simulates server success followed by lost local acknowledgement and checks exact same key on replay; Outbox test rejects stale-token acknowledgement/release after 30-second reclaim |
-| 30-second lease expires while first worker is still active | Old lease token cannot acknowledge or release the event after a second claim | Added Outbox test checks the exact 30-second boundary and rejects stale-token acknowledgement/release |
+| 30-second lease expires while first worker is still active | Old lease token cannot acknowledge or release the event after a second claim | Added exact-boundary Outbox test and a slow-worker test where a second worker reclaims the lease; the first worker's late acknowledgement cannot clear the second lease |
 | More than 20 pending operations | First default batch claims 20; later pass claims the remaining operations in order without duplication | Added Outbox test drains 25 events as 20 + 5 without overlap |
 | Catalog conflict | Conflict remains visible, is not auto-claimed, and blocks pulling until resolved | Existing Outbox and worker conflict tests; retain as regression gate |
 | Missing / skipped cursor revision | No later revision is applied and cursor does not advance | Existing local-apply gap test plus new parser-level rejection of a skipped revision |
 | Disconnect / reconnect | Local Outbox remains durable; reconnect/visibility/30-second scheduler retries safely | Existing workspace scheduler; add end-to-end device-pair validation at final test station |
 | Two devices edit the same catalog item | Optimistic base guard prevents silent overwrite; user resolution is explicit | Existing worker conflict tests; final two-device integration scenario required |
+| Two workers claim one due event concurrently | Exactly one claim receives the event; the other sees no claim | Added Promise.all claim race test; relies on IndexedDB transaction serialization in the same browser origin |
+| A late RPC response arrives after another worker reclaimed the event | Stale worker cannot acknowledge/release the new lease; both requests retain the same idempotency key | Added controlled slow-RPC worker race test; duplicate RPC delivery remains possible and server-side idempotency must prevent duplicate business effects |
+| Older Change Feed transaction arrives after a newer one | Older revision is ignored and cannot revert local rows or cursor | Added apply test: revision 1, then 2, then replay 1; final data remains revision 2 |
 
 ## 6. Adapter review findings and remaining concurrency boundary
 
@@ -104,6 +107,14 @@ Any delete operation for an entity other than `suspendedCart` is rejected. A tra
 - Variant creation requires an already mapped parent product. Variant damage/count require both product and variant mappings; their server RPCs create additional stock movement records, which the worker maps after validating the server result.
 - Sale line mapping now has a direct regression test for remote product/variant IDs and preservation of the entered-unit/conversion/category/variant-label snapshots.
 
-## 7. Scope and safety boundaries
+## 7. Concurrent worker and stale-revision findings
+
+- `claimSyncEvents` selects due rows and writes fresh lease tokens inside one Dexie read/write transaction. The new concurrent-claim test starts two claim calls together and requires exactly one winner for the same due event.
+- Lease expiry is a local ownership fence, not cancellation of an already-running network request. A slow worker may still complete its RPC after another worker reclaims the event. The new controlled race test verifies that the old worker cannot acknowledge or release the new worker's lease and that both deliveries carry the original stable `idempotencyKey`.
+- This client-side behavior can still produce two RPC deliveries. It does not by itself prove one server-side business effect; that guarantee depends on the receiving RPC's durable idempotency implementation and remains part of final integration validation.
+- `applyStoreChangeTransaction` compares every incoming revision with the current cursor inside the same Dexie transaction. A revision at or below the cursor returns `already_applied`; the new regression test applies revisions 1 and 2, then replays revision 1 and asserts that the newer row and cursor remain unchanged.
+- No worker/outbox/apply implementation defect was established that warrants changing runtime behavior in this pass. The changes are regression tests and documentation only; do not interpret the tests as executed or as a real two-device validation.
+
+## 8. Scope and safety boundaries
 
 This phase may change sync orchestration, parser validation, local Outbox behavior, tests, and documentation only. Do not change accounting or inventory domain calculations, SQL migrations, Supabase production data, store/user records, `master`, or Vercel deployment. Full test execution and hands-on two-device trials remain deferred to the final validation station as requested.
