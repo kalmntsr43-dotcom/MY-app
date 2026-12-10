@@ -20,8 +20,8 @@ select ok(
 );
 
 select ok(
-  pg_catalog.position(
-    'restaurant' in pg_catalog.pg_get_functiondef(
+  pg_catalog.strpos(
+    pg_catalog.pg_get_functiondef(
       'private.link_pending_store_for_current_user_impl(uuid,uuid,text,text,boolean,integer)'::regprocedure
     ), 'restaurant'
   ) > 0,
