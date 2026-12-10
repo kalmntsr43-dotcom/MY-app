@@ -79,3 +79,8 @@ The financial contract extraction also confirms that authorization is enforced i
 - The Phase 14 supplier-settlement scenario must therefore use an owner/manager identity; a cashier attempt should be an explicit negative authorization case, not a successful settlement fixture.
 
 This is source-level evidence only. The read-only authorization inventory and role matrix SQL have not been executed against an isolated final schema, and the complete operation-to-role map remains open. Do not infer that all purchase, inventory, cash, return, cancellation, storage, or admin surfaces are fully covered by these three functions.
+
+
+## Phase 14 harness identity and role assumptions
+
+The authored financial fixture seeder requires two distinct pre-existing local Auth identities. It assigns the first identity as store owner and the second as manager. This is deliberate: purchase and supplier settlement are owner/manager operations in the verified RPCs; the last-unit sale and customer debt-payment scenarios use roles permitted by their server-side RPCs. The fixture seeder does not create Auth users or touch account entitlement data. Actual role/claim behavior remains unverified until the isolated harness is run.
