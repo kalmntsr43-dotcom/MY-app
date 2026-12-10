@@ -239,3 +239,34 @@ Two independent release gates remain open:
 To close these gates, obtain Vercel project/deployment access and enumerate production deployments/build SHAs; inventory any PWA/service-worker/APK or external clients; and obtain an authoritative deployment artifact or migration export/checksum for `20261209123050`. Until then, do not merge the isolated branch or apply production migrations.
 
 No merge, PR, deployment, master modification, production write, migration application, data deletion, or reset was performed during this review.
+
+
+## Final-commit CI, Vercel access, and deployed-client inventory (2026-12-10)
+
+### CI for report commit
+
+Commit: `7255889a3d0863f1b1957080e783bf2a96a85514`
+Workflow run: `48518675208` (push event).
+
+At the time of this report update:
+- `validate`: completed successfully; test, lint, and production-build steps all succeeded.
+- `database-integration`: still in progress. Local Supabase startup, applying all migrations from an empty local database, and SECURITY DEFINER privilege report had succeeded; database behavior and tenant-isolation tests were running. Concurrency retry verification and cleanup had not yet completed.
+- Therefore this commit's CI is **not yet certified fully green** at this observation point. Recheck run `48518675208` before any merge-readiness decision.
+
+### Vercel connector and available deployment evidence
+
+The Vercel integration was checked and reports `not_installed`; no Vercel project, deployment list, build logs, environment-variable metadata, build outputs, or deployment aliases could be read in this session. The previously shared public app URL is not sufficient to identify the exact deployment commit or enumerate older active deployments. No claim is made that Vercel has no such records.
+
+To complete this check, the owner must connect the Vercel integration or provide read-only access to the project's deployment history and build logs. Do not request or expose secret environment-variable values; metadata and redacted names are sufficient.
+
+### Deployed-client inventory
+
+No authoritative inventory of active browser sessions, installed PWAs/service workers, APKs, or external clients was available. The repository source audit covers current checked-in source only; it cannot establish which older client builds remain in use or whether they attempt direct INSERT into `public.stores`.
+
+Required evidence: enumerate active production deployment URLs/build SHAs and any installed PWA/APK versions used by testers; then map each build to the source revision and verify its store-onboarding path. If that cannot be established, keep the compatibility gate open.
+
+### Decision
+
+**HOLD remains.** In addition to the historical `20261209123050` SQL/checksum gap, Vercel access is not connected, the final-commit database-integration CI run was still running at inspection time, and deployed-client versions remain unverified.
+
+No merge, PR, deployment, master modification, production database write, migration application, deletion, or reset was performed.
