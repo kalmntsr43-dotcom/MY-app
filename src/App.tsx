@@ -10,7 +10,17 @@ import {
 const ShopWorkspace = lazy(() => import("./ShopWorkspace"));
 
 function getErrorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : "تعذر الاتصال بقاعدة البيانات.";
+  const raw = error instanceof Error ? error.message : "";
+  const value = raw.toLowerCase();
+  const offline = typeof navigator !== "undefined" && !navigator.onLine;
+  const networkFailure = offline || value.includes("network") || value.includes("fetch") ||
+    value.includes("timeout") || value.includes("connection") || value.includes("load failed");
+
+  if (networkFailure) {
+    return "تعذر الاتصال للتحقق من صلاحية الحساب أو تنفيذ العملية. لا يمكن فتح مساحة المحل قبل التحقق من حالة الاشتراك. احتفظ ببيانات هذا الجهاز كما هي، وأعد الاتصال بالإنترنت ثم اختر إعادة المحاولة. لا تمسح بيانات المتصفح أو التخزين.";
+  }
+
+  return "تعذر إكمال التحقق من الحساب حالياً. أعد المحاولة، وإذا استمرت المشكلة فتواصل مع دعم التطبيق. لم نطلب منك حذف بيانات المحل.";
 }
 
 function LoadingScreen() {
