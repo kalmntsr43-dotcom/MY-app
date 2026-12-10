@@ -195,3 +195,10 @@ Important separation:
 - Product variant update/archive remains fail-closed until compare-and-swap plus durable idempotent replay is implemented server-side.
 
 Phase 15 remains open: full RLS/SECURITY DEFINER/storage/direct-table coverage, isolated identity-based role tests, and operator-controlled last-admin recovery evidence remain required. No production account, membership, entitlement, or database data was inspected or changed in F14-88. No tests, SQL, build, or deployment were run.
+
+
+## F14-89 — Expanded static catalog coverage and role-test contract
+
+Added `scripts/phase15/inspect-authorization-surface.sql` catalog sections for effective anon/authenticated table privileges, sequences, storage buckets, views/materialized views and default ACLs. Added function-signature discovery to `scripts/phase15/role-matrix-assertions.sql` so the review does not assume overloaded RPC signatures.
+
+Added `docs/PHASE-15-STATIC-AUTHORIZATION-SURFACE-INVENTORY.md` to classify source-reviewed authorization layers and list the final evidence needed for each surface. This remains static repository review: it cannot prove the live/final database catalog or runtime identity behavior. The scripts have not been executed. Phase 15 remains open until catalog output and independent-session direct table/RPC/storage tests are reviewed.
