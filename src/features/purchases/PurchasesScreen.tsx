@@ -110,7 +110,12 @@ export function PurchasesScreen({ store }: Props) {
       if (!latest) return
       const command = latest.payload as { supplierId?: string; lines: Array<{ productId: string; variantId?: string; quantity: number; unit: SaleQuantityUnit; unitCost: number }> ; cashPaid: number }
       setSupplierId(command.supplierId ?? '')
-      setDraftLines((command.lines ?? []).map((line) => ({ productId: line.productId, variantId: line.variantId, quantity: String(line.quantity), unit: line.unit, unitCost: String(line.unitCost), variantLabel: purchaseVariantLabel(undefined) })))
+      const restoredLines = await Promise.all((command.lines ?? []).map(async (line) => {
+        const variant = line.variantId ? await db.productVariants.get(line.variantId) : undefined
+        return { productId: line.productId, variantId: line.variantId, quantity: String(line.quantity), unit: line.unit, unitCost: String(line.unitCost), variantLabel: purchaseVariantLabel(variant) }
+      }))
+      if (!active) return
+      setDraftLines(restoredLines)
       setCashPaid(String(command.cashPaid ?? ''))
       setError('تمت استعادة مسودة شراء غير مكتملة. راجعها ثم أعد المحاولة أو تجاهلها.')
     }
@@ -299,6 +304,7 @@ export function PurchasesScreen({ store }: Props) {
 
   return (
     <main className="page-purchases mx-auto w-full max-w-6xl px-3 py-5 sm:px-5 md:px-8">
+      <PendingOperationIntents intents={pendingIntents} onDiscard={(intent) => { void discardPending(intent) }} />
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <p className="text-xs font-bold text-[#0B6B65]">التوريد وإدارة تكلفة البضاعة</p>
