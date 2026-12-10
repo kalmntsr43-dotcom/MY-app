@@ -245,6 +245,8 @@ export default function ShopWorkspace() {
         // Push this device's durable outbox before pulling remote transactions.
         // The pull cursor advances only after each complete local transaction commits.
         await processStoreSync(store.id)
+        const refreshedStore = await db.stores.get(store.id)
+        if (refreshedStore && refreshedStore.syncStatus !== store.syncStatus) setStore(refreshedStore)
         setSyncNotice('')
         setProductSyncConflict(null)
       } catch (caught) {
