@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react'
 import { NavLink } from 'react-router-dom'
 import { db } from '../../data/db'
-import { executeWithOperationIntent } from '../../data/operationIntents'
+import { discardPendingOperationIntent, executeWithOperationIntent, listPendingOperationIntents } from '../../data/operationIntents'
+import type { OperationIntentRecord } from '../../data/db'
+import { PendingOperationIntents } from '../../components/PendingOperationIntents'
 import { recordDamage } from '../../domain/operations'
 import { getStockMovements, recordStockCount } from '../../domain/inventory'
 import { formatMoney, parseIntegerAmount } from '../../domain/money'
@@ -54,6 +56,7 @@ export function InventoryScreen({ store }: Props) {
   const [success, setSuccess] = useState('')
   const [loading, setLoading] = useState(true)
   const [savingAction, setSavingAction] = useState<'count' | 'damage' | null>(null)
+  const [pendingIntents, setPendingIntents] = useState<OperationIntentRecord[]>([])
 
   async function reload() {
     setLoading(true)
@@ -85,6 +88,40 @@ export function InventoryScreen({ store }: Props) {
     void reload()
   }, [store.id, productId])
 
+  useEffect(() => {
+    let active = true
+    async function restorePendingInventory() {
+      const pending = (await listPendingOperationIntents(store.id)).filter((intent) => intent.operationType === 'stock-count' || intent.operationType === 'inventory-damage')
+      if (!active) return
+      setPendingIntents(pending)
+      const latest = pending[pending.length - 1]
+      if (!latest) return
+      const command = latest.payload as { productId: string; variantId?: string; actualQuantity?: number; quantity?: number; note?: string }
+      setProductId(command.productId)
+      setVariantId(command.variantId ?? '')
+      if (latest.operationType === 'stock-count') setActualQuantity(String(command.actualQuantity ?? 0))
+      else {
+        setDamageQuantity(String(command.quantity ?? 1))
+        setDamageNote(command.note ?? '')
+      }
+      setError('تمت استعادة مسودة مخزون غير مكتملة. راجعها ثم أعد المحاولة أو تجاهلها.')
+    }
+    void restorePendingInventory().catch((caught) => {
+      if (active) setError(caught instanceof Error ? caught.message : 'تعذرت استعادة مسودة المخزون')
+    })
+    return () => { active = false }
+  }, [store.id])
+
+  async function discardPending(intent: OperationIntentRecord) {
+    await discardPendingOperationIntent(intent.id)
+    setPendingIntents((current) => current.filter((item) => item.id !== intent.id))
+    setProductId('')
+    setVariantId('')
+    setActualQuantity('0')
+    setDamageQuantity('1')
+    setDamageNote('')
+  }
+
   const categoryNames = Array.from(new Set(products.map((product) => product.category?.trim() || 'غير مصنف')))
   const categories = categoryNames.map((name) => ({ name, count: products.filter((product) => (product.category?.trim() || 'غير مصنف') === name).length }))
   const visibleProducts = selectedCategory === 'الكل' ? products : products.filter((product) => (product.category?.trim() || 'غير مصنف') === selectedCategory)
@@ -103,6 +140,7 @@ export function InventoryScreen({ store }: Props) {
         { storeId: store.id, operationType: 'stock-count', payload: command },
         (idempotencyKey) => recordStockCount(store.id, productId, command.actualQuantity, undefined, idempotencyKey, undefined, variantId || undefined),
       )
+      setPendingIntents((await listPendingOperationIntents(store.id)).filter((intent) => intent.operationType === 'stock-count' || intent.operationType === 'inventory-damage'))
       setSuccess(`فرق الجرد: ${count.difference}`)
       await reload()
     } catch (caught) {
@@ -130,6 +168,7 @@ export function InventoryScreen({ store }: Props) {
         { storeId: store.id, operationType: 'inventory-damage', payload: command },
         (idempotencyKey) => recordDamage({ ...command, idempotencyKey }),
       )
+      setPendingIntents((await listPendingOperationIntents(store.id)).filter((intent) => intent.operationType === 'stock-count' || intent.operationType === 'inventory-damage'))
       setSuccess('تم تسجيل التلف وتحديث المخزون')
       await reload()
     } catch (caught) {
@@ -141,6 +180,7 @@ export function InventoryScreen({ store }: Props) {
 
   return (
     <main className="page-inventory mx-auto w-full max-w-6xl px-3 py-5 sm:px-5 md:px-8">
+      <PendingOperationIntents intents={pendingIntents} onDiscard={(intent) => { void discardPending(intent) }} />
       <header><p className="text-xs font-bold text-[#0B6B65]">متابعة الأصناف والكميات</p><h1 className="mt-1 text-3xl font-bold tracking-tight text-[#16324F] dark:text-slate-100">المخزون والجرد</h1><p className="mt-2 max-w-xl text-sm leading-7 text-slate-500 dark:text-slate-400">صورة واضحة لما تملكه في المحل، وما يحتاج إلى إعادة طلب أو مراجعة.</p></header>
 
       {loading && <p className="mt-4 rounded-xl bg-slate-100 px-4 py-3 text-sm text-slate-600" role="status">جارٍ تحميل بيانات المخزون...</p>}
