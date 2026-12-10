@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { db } from '../../data/db'
-import { discardPendingOperationIntent, executeWithOperationIntent, listPendingOperationIntents } from '../../data/operationIntents'
+import { acknowledgeCompletedOperationIntent, discardPendingOperationIntent, executeWithOperationIntent, listPendingOperationIntents } from '../../data/operationIntents'
 import type { OperationIntentRecord } from '../../data/db'
 import { PendingOperationIntents } from '../../components/PendingOperationIntents'
 import { createCustomer, createSupplier } from '../../domain/contacts'
@@ -67,7 +67,7 @@ export function DebtScreen({ store }: Props) {
       const pending = await listPendingOperationIntents(store.id, 'payment')
       if (!active) return
       setPendingIntents(pending)
-      const latest = pending[pending.length - 1]
+      const latest = pending.filter((intent) => intent.executionState !== 'completed').at(-1)
       if (!latest) return
       const command = latest.payload as { partyType: 'customer' | 'supplier'; partyId: string; amount: number; channel: string; note?: string }
       const party = command.partyType === 'customer'
@@ -89,6 +89,13 @@ export function DebtScreen({ store }: Props) {
     })
     return () => { active = false }
   }, [store.id, recoveryRevision])
+
+  async function acknowledgeCompleted(intent: OperationIntentRecord) {
+    await acknowledgeCompletedOperationIntent(intent.id)
+    const remaining = await listPendingOperationIntents(store.id, 'payment')
+    setPendingIntents(remaining)
+    if (remaining.length > 0) setRecoveryRevision((value) => value + 1)
+  }
 
   async function discardPending(intent: OperationIntentRecord) {
     await discardPendingOperationIntent(intent.id)
@@ -325,7 +332,7 @@ export function DebtScreen({ store }: Props) {
 
   return (
     <main className="page-debt mx-auto w-full max-w-6xl px-3 py-5 sm:px-5 md:px-8">
-      <PendingOperationIntents intents={pendingIntents} onDiscard={discardPending} />
+      <PendingOperationIntents intents={pendingIntents} onDiscard={discardPending} onAcknowledge={acknowledgeCompleted} />
       <header className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
         <div><p className="text-xs font-bold text-[#0B6B65]">إدارة الحسابات والتحصيل</p><h1 className="mt-1 text-3xl font-bold tracking-tight text-[#16324F] dark:text-slate-100">العملاء والديون</h1><p className="mt-2 max-w-xl text-sm leading-7 text-slate-500 dark:text-slate-400">اعرف المستحقات بسرعة، وسجّل التسديد، وتابع التواصل مع العملاء من مساحة واحدة.</p></div>
         <div className="flex items-center gap-2 rounded-2xl border border-slate-200 bg-white px-4 py-3 text-xs font-semibold text-slate-600 shadow-sm dark:border-slate-700 dark:bg-[#10243A] dark:text-slate-300"><span className="h-2 w-2 rounded-full bg-[#0B6B65]"/> حسابات العملاء والموردين</div>
