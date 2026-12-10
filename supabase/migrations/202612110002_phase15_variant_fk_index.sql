@@ -10,6 +10,7 @@ begin
        from pg_constraint c
        where c.contype = 'f'
          and c.conrelid = 'public.product_variants'::regclass
+         and c.conname = 'product_variants_product_store_fkey'
          and not exists (
            select 1
            from pg_index i
