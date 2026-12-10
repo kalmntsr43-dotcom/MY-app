@@ -2,60 +2,67 @@ import { describe, expect, it } from 'vitest'
 
 const files = import.meta.glob([
   './features/settings/SettingsScreen.tsx',
-  './domain/backup.ts',
+  './data/sameDeviceRecoveryBackup.ts',
+  './data/portableOfflineBackup.ts',
   './data/db.ts',
-], { eager: true, query: '?raw', import: 'default' })
-const settings = files['./features/settings/SettingsScreen.tsx'] as string
-const backup = files['./domain/backup.ts'] as string
-const database = files['./data/db.ts'] as string
+], { eager: true, query: '?raw', import: 'default' }) as Record<string, string>
+const settings = files['./features/settings/SettingsScreen.tsx']
+const recovery = files['./data/sameDeviceRecoveryBackup.ts']
+const portable = files['./data/portableOfflineBackup.ts']
+const database = files['./data/db.ts']
 
 describe('phase 5 — settings center and access boundaries', () => {
-  it('organizes settings into direct, named groups', () => {
+  it('connects every settings shortcut to a real section or control', () => {
     for (const id of ['shop-settings', 'staff-access', 'daily-reminders', 'backup-center', 'data-protection']) {
       expect(settings).toContain(`id="${id}"`)
       expect(settings).toContain(`#${id}`)
     }
   })
 
-  it('makes clear that the current local role selector is not secure employee authorization', () => {
+  it('clearly distinguishes the local display role from secure staff authorization', () => {
     expect(settings).toContain('ليس حساب موظف أو صلاحية خادمية')
     expect(settings).toContain('إدارة الحسابات الفعلية غير مفعّلة')
-    expect(settings).toContain('ديون العملاء والموردين أرصدة تجارية مستقلة')
-    expect(settings).not.toContain('>إضافة موظف<')
-    expect(settings).not.toContain('>دعوة موظف<')
+    expect(settings).toContain('عضوية صريحة في متجر محدد')
+    expect(settings).toContain('صلاحيات خادمية لكل دور ولكل متجر')
     expect(settings).toContain('يُحفظ هذا الدور في سجل المحل المحلي')
     expect(settings).toContain('await db.stores.put(updated)')
   })
 
-  it('describes store-scoped employee membership as a requirement without presenting a fake action', () => {
-    expect(settings).toContain('عضوية صريحة في متجر محدد')
-    expect(settings).toContain('صلاحيات خادمية لكل دور ولكل متجر')
+  it('requires explicit confirmation before replacing the current device database', () => {
+    expect(settings).toContain('checked={restoreConfirmed}')
+    expect(settings).toContain('disabled={!restoreConfirmed || restoring}')
+    expect(settings).toContain('if (!preview || !restoreConfirmed || restoring) return')
+    expect(settings).toContain('استبدال كاملة وغير قابلة للتراجع')
   })
 
-  it('warns that restore replaces all local store data and requires explicit acknowledgement', () => {
-    expect(settings).toContain('جميع المحلات المحلية الحالية')
-    expect(settings).toContain('checked={importAcknowledged}')
-    expect(settings).toContain('disabled={!importAcknowledged}')
-    expect(settings).toContain('if (!preview || !importAcknowledged) return')
+  it('validates same-device backups and restores all tables in one transaction', () => {
+    expect(recovery).toContain('validateSameDeviceRecoveryBackup')
+    expect(recovery).toContain("db.transaction('rw'")
+    expect(recovery).toContain('await db.table(name).clear()')
+    expect(recovery).toContain('await db.table(name).bulkPut')
+    expect(recovery).toContain('deviceId')
+    expect(recovery).toContain('checksum')
   })
 
-  it('keeps import atomic and validates the complete backup before replacement', () => {
-    expect(backup).toContain('const validation = validateBackup(payload)')
-    expect(backup).toContain("db.transaction('rw'")
-    expect(backup).toContain('await table.clear()')
-    expect(backup).toContain('await table.bulkPut(payload.tables[name])')
+  it('keeps portable transfer separate from device identity and pending sync state', () => {
+    expect(portable).toContain('portable_offline_transfer')
+    expect(portable).toContain('syncOutbox: []')
+    expect(portable).toContain('syncEntityMappings: []')
+    expect(portable).toContain('توجد أحداث مزامنة معلقة')
+    expect(portable).toContain('pending_link')
   })
 
-  it('does not add staff tables or employee fields to the local database schema', () => {
-    expect(database).not.toContain('employees:')
-    expect(database).not.toContain('staff:')
-    expect(database).not.toContain('employeeAccounts:')
+  it('stores the employee ledger as separate local records', () => {
+    expect(database).toContain('employees:')
+    expect(database).toContain('employeePayTerms:')
+    expect(database).toContain('employeeWorkEntries:')
+    expect(database).toContain('employeeLedgerEntries:')
   })
-  it('clears any prior preview and acknowledgement when the user opens the file picker again', () => {
-    expect(settings).toContain("onClick={() => {")
-    expect(settings).toContain("setPreview(null)")
-    expect(settings).toContain("setImportAcknowledged(false)")
-    expect(settings).toContain("if (fileRef.current) fileRef.current.value = ''")
+
+  it('clears prior preview and acknowledgement when the same-device file picker is reopened', () => {
+    expect(settings).toContain('setPreview(null)')
+    expect(settings).toContain('setRestoreConfirmed(false)')
+    expect(settings).toContain('if (fileRef.current) fileRef.current.value =')
   })
 
   it('keeps the settings page aligned with the approved navy-orange identity', () => {
@@ -63,5 +70,4 @@ describe('phase 5 — settings center and access boundaries', () => {
     expect(settings).not.toContain('#0B6B65')
     expect(settings).toContain('bg-[#C94D0B]')
   })
-
 })
