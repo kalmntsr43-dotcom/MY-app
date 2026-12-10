@@ -292,7 +292,9 @@ export function PurchasesScreen({ store }: Props) {
       setSelectedId('')
       setQuantity('1')
       setUnitCost('0')
-      setPendingIntents(await listPendingOperationIntents(store.id, 'purchase'))
+      const remainingIntents = await listPendingOperationIntents(store.id, 'purchase')
+      setPendingIntents(remainingIntents)
+      if (remainingIntents.length > 0) setRecoveryRevision((value) => value + 1)
       await reload()
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'تعذر حفظ فاتورة الشراء')
