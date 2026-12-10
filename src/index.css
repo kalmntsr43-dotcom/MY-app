@@ -4,25 +4,39 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root {
-  font-family: "IBM Plex Sans Arabic", "Noto Sans Arabic", system-ui, sans-serif;
-  color: #172033;
-  background: #F5F7FA;
+  font-family: Tahoma, "Segoe UI", "Noto Sans Arabic", "IBM Plex Sans Arabic", system-ui, sans-serif;
+  color: var(--ink);
+  background: var(--canvas);
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  --brand-900: #16324F;
-  --brand-800: #214668;
-  --accent-700: #0B6B65;
-  --accent-100: #E8F4F2;
-  --canvas: #F5F7FA;
+  --brand-950: #0B2038;
+  --brand-900: #0F2A47;
+  --brand-800: #1B3D5D;
+  --action-700: #C94D0B;
+  --action-800: #A33E08;
+  --action-soft: #FFF1E8;
+  --canvas: #F4F6F8;
   --surface: #FFFFFF;
-  --ink: #172033;
-  --muted: #667085;
-  --line: #E3E8EF;
+  --surface-muted: #F7F9FB;
+  --ink: #172B3A;
+  --muted: #536477;
+  --line: #DCE3EA;
+  --info: #245F8F;
   --success: #15803D;
-  --warning: #B45309;
+  --warning: #A65A0A;
   --danger: #B42318;
+  --brand-900: #0F2A47;
+  --brand-800: #1B3D5D;
+  --accent-700: var(--action-700);
+  --accent-100: var(--action-soft);
+  --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px;
+  --space-5: 20px; --space-6: 24px; --space-8: 32px;
+  --radius-control: 12px; --radius-card: 18px; --radius-panel: 24px; --radius-dialog: 24px;
+  --shadow-card: 0 6px 22px rgba(15, 42, 71, .045);
+  --shadow-floating: 0 16px 40px rgba(15, 42, 71, .12);
+  --focus-ring: 0 0 0 4px rgba(201, 77, 11, .16);
 }
 
 :root.dark {
@@ -51,7 +65,7 @@ button:disabled { cursor: not-allowed; }
 
 button:focus-visible, a:focus-visible, input:focus-visible,
 select:focus-visible, textarea:focus-visible {
-  outline: 3px solid rgba(11, 107, 101, 0.28);
+  outline: 3px solid rgba(201, 77, 11, 0.28);
   outline-offset: 3px;
 }
 
@@ -983,4 +997,23 @@ input:focus, select:focus, textarea:focus {
   :is(.page-products,.page-inventory,.page-purchases,.page-debt,.page-cash,.page-reports,.page-returns,.page-settings) {
     padding-top: 18px;
   }
+}
+
+/* Phase 11 closing polish: settings hierarchy and accessible feedback. */
+.page-settings .settings-section-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px 16px;
+  margin-bottom: 14px;
+}
+.page-settings .settings-section-heading p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.8;
+}
+.page-settings .settings-section > h2 {
+  margin-bottom: 12px;
 }

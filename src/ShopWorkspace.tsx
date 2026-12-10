@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { Navigate, NavLink, Route, Routes, useLocation } from 'react-router-dom'
 import {
   BarChart3, Boxes, ChevronLeft, HandCoins, Home,
-  LogOut, Menu, Package, RotateCcw, Settings, ShoppingCart, Store, Truck, Wallet, X, ShieldCheck,
+  LogOut, Menu, Moon, Package, RotateCcw, Settings, ShoppingCart, Store, Sun, Truck, Wallet, X, ShieldCheck,
 } from 'lucide-react'
 import { db } from './data/db'
 import { getSupabaseClient } from './supabaseClient'
@@ -118,6 +118,9 @@ export default function ShopWorkspace() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [moreOpen, setMoreOpen] = useState(false)
+  const [dark, setDark] = useState(() => {
+    try { return localStorage.getItem('daftar-al-mahall-theme-v1') === 'dark' } catch { return false }
+  })
   const [isAdmin, setIsAdmin] = useState(false)
   const [syncNotice, setSyncNotice] = useState('')
   const [productSyncConflict, setProductSyncConflict] = useState<{ id: string; name: string } | null>(null)
@@ -125,6 +128,11 @@ export default function ShopWorkspace() {
   const moreDialogRef = useRef<HTMLElement>(null)
   const moreCloseRef = useRef<HTMLButtonElement>(null)
   const location = useLocation()
+
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', dark)
+    try { localStorage.setItem('daftar-al-mahall-theme-v1', dark ? 'dark' : 'light') } catch { /* theme remains available for this session */ }
+  }, [dark])
 
   async function handleSignOut() {
     const { error: signOutError } = await getSupabaseClient().auth.signOut()
@@ -275,7 +283,7 @@ export default function ShopWorkspace() {
 
       if (event.key !== 'Tab') return
       const focusable = moreDialogRef.current?.querySelectorAll<HTMLElement>(
-        'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])',
+        'a[href]:not([aria-disabled="true"]), button:not([disabled]), [tabindex]:not([tabindex="-1"])',
       )
       if (!focusable?.length) {
         event.preventDefault()
@@ -284,7 +292,12 @@ export default function ShopWorkspace() {
 
       const first = focusable[0]
       const last = focusable[focusable.length - 1]
-      if (event.shiftKey && document.activeElement === first) {
+      const focusIsInsideDialog = moreDialogRef.current?.contains(document.activeElement) ?? false
+      if (!focusIsInsideDialog) {
+        event.preventDefault()
+        const target = event.shiftKey ? last : first
+        target.focus()
+      } else if (event.shiftKey && document.activeElement === first) {
         event.preventDefault()
         last.focus()
       } else if (!event.shiftKey && document.activeElement === last) {
@@ -341,9 +354,9 @@ export default function ShopWorkspace() {
   }
 
   return (
-    <div dir="rtl" className="workspace-shell min-h-screen bg-[#f3f6f9] text-[#0f2238]">
+    <div dir="rtl" className="workspace-shell min-h-screen bg-[#f3f6f9] text-[#0f2238] dark:bg-[#081a2b] dark:text-slate-100">
       <DatabaseLifecycleNoticeBanner />
-      <header className="workspace-header sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur">
+      <header className="workspace-header sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur dark:border-slate-700 dark:bg-[#0b2034]/95">
         <div className="mx-auto flex min-h-[68px] max-w-[1600px] items-center justify-between gap-3 px-3 sm:px-5 lg:px-7">
           <div className="flex min-w-0 items-center gap-3">
             <NavLink to="/" aria-label="العودة إلى الرئيسية" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-[#214668] to-[#0B6B65] text-white shadow-[0_7px_18px_rgba(11,107,101,.2)] ring-1 ring-white/20">
@@ -371,6 +384,7 @@ export default function ShopWorkspace() {
                 ))}
               </select>
             )}
+            <button type="button" onClick={() => setDark((value) => !value)} aria-label={dark ? "تفعيل الوضع النهاري" : "تفعيل الوضع الليلي"} aria-pressed={dark} title={dark ? "الوضع النهاري" : "الوضع الليلي"} className="flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 bg-white text-[#0f2a47] transition hover:bg-slate-50 dark:border-slate-600 dark:bg-slate-800 dark:text-orange-200 dark:hover:bg-slate-700">{dark ? <Sun size={18} /> : <Moon size={18} />}</button>
             <NavLink to="/settings" aria-label="إعدادات المحل" className="flex min-h-10 items-center gap-2 rounded-xl border border-slate-200 px-3 text-xs font-bold text-slate-700 transition hover:bg-slate-50">
               <Settings size={16} /><span className="hidden sm:inline">الإعدادات</span>
             </NavLink>

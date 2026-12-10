@@ -527,7 +527,7 @@ export function PurchasesScreen({ store }: Props) {
       <section className="mt-7">
         <div className="mb-3 flex items-center justify-between gap-3">
           <h2 className="font-bold text-[#16324F] dark:text-slate-100">سجل فواتير الشراء</h2>
-          <span className="text-xs text-slate-500">{purchases.length} فاتورة</span>
+          <div className="flex items-center gap-2"><span className="text-xs text-slate-500">{purchases.length} فاتورة</span><button type="button" onClick={() => void reload()} className="min-h-10 rounded-lg border border-slate-200 px-3 text-xs font-bold text-slate-700 transition hover:border-[#0B6B65] hover:text-[#075B56] dark:border-slate-700 dark:text-slate-200">تحديث السجل</button></div>
         </div>
         {purchases.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-6 text-center">
