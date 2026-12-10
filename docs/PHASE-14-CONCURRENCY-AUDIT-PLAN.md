@@ -2651,3 +2651,22 @@ The complete chain is specified: server table → typed mapping → trigger/enti
 Two new local mirror tables imply a future Dexie v11 and new backup manifest/archive version. Legacy backup v1 cannot silently claim full provenance if receipt/audit mirrors are missing. No migration or runtime change is authorized by this design.
 
 **Scope guardrails:** documentation only; no source, Dexie schema, SQL/migrations, Supabase, production data, stores/accounts, `master`, or Vercel changes. No tests/lint/typecheck/build/IndexedDB/PostgreSQL/device execution. F14-04 remains unchanged. Migration reconciliation and portable relink remain HOLD. Phase 14 remains **NOT VERIFIED / HOLD**.
+
+
+## 60. F14-54 — Authoritative migration ledger and Git source reconciliation
+
+**Disposition: LIVE LEDGER / GIT SOURCE RECONCILIATION RECORDED — MIGRATION BODY PROVENANCE HOLD.** Full matrix: `docs/PHASE-14-F14-54-MIGRATION-LEDGER-RECONCILIATION.md`.
+
+Read-only current project metadata and catalog inventory confirm 62 live applied migration records (the previous 59 count was historical; three Phase 10 records now appear). Current Phase 14 has 53 SQL files and its migration tree is byte-identical to master. Comparing by migration name:
+- 37 entries have exact Git/live version + name;
+- 14 names match but version timestamps differ (11 variant-family migrations + 3 Phase 10 migrations);
+- 11 live entries have no same-name file in Phase 14, but their SQL sources are present on `development/audit-remediation-2026-12-09`;
+- 2 Phase 14 files have no same-name live ledger entry (`product_variants_foundation`, `variant_transaction_links`). Their resulting variant table/columns/FKs are visible in the current catalog, but exact historical migration origin is not established.
+
+The 11 source candidates were fetched and blob-identified. Ten filenames match their live version; repair source uses Git version `20261209123000` while live ledger records `20261209123050`. Prior read-only catalog comparison supports the candidate effects but does not provide historical SQL/checksum proof.
+
+Payroll migration `202612090014_phase6_employee_payroll_ledger.sql` remains only on the Phase 6 branch. It is absent from the live ledger, and the inspected public schema has no employee/pay-term/work/ledger tables. Employee cloud sync remains disabled.
+
+No raw SQL, DDL, migration application, data mutation, reset, or project setting change occurred. No migration files, source code, production data, stores/accounts, `master`, or Vercel changed. No tests/lint/typecheck/build/runtime tests were run.
+
+Corrects the stale 59-count and clarifies that the 11 candidate sources exist on a separate Git branch and day-close is present in the live ledger/catalog. Do not rename/retimestamp/replay migrations or mark any version applied. F14-04 remains unchanged; portable relink remains disabled. Phase 14 remains **NOT VERIFIED / HOLD**.
