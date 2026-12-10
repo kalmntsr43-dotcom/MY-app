@@ -1,9 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Employee, EmployeeLedgerEntry, EmployeePayTerm, EmployeeWorkEntry, Store } from '../../domain/types'
-import { createEmployee, createPayTerm, getEmployeeBalance, listEmployees, postEmployeeMovement, recordWork, approveWork, reverseEmployeeMovement, setEmployeeStatus, type EmployeeBalance } from '../../domain/employeeLedger'
+import { createEmployee, createPayTerm, getEmployeeBalance, listEmployees, postEmployeeMovement, recordWork, approveWork, reverseEmployeeMovement, setEmployeeStatus, summarizeEmployeeLedger, type EmployeeBalance } from '../../domain/employeeLedger'
 import { db } from '../../data/db'
 import { approveCloudWork, createCloudEmployee, createCloudPayTerm, loadEmployeeCloudBundle, postCloudEmployeeMovement, recordCloudWork, reverseCloudEmployeeMovement, setCloudEmployeeStatus } from '../../data/employeeCloud'
-import { summarizeEmployeeLedger } from '../../domain/employeeLedger'
 
 const money = (value: number) => `${Math.round(value).toLocaleString('en-US')} ر.ي`
 const today = () => { const d = new Date(); return [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')].join('-') }
@@ -118,7 +117,7 @@ export function EmployeesScreen({ store }: { store: Store }) {
         </div>
         <details className="mt-4 rounded-xl border border-slate-200 p-3" open={!employees.length}>
           <summary className="min-h-10 cursor-pointer py-2 font-extrabold text-[#C94D0B]">إضافة موظف</summary>
-          <form className="mt-3 space-y-2" onSubmit={e=>{e.preventDefault();const fingerprint=JSON.stringify([name,phone,jobTitle,startedOn]);const key=getActionKey('create',fingerprint);let createdEmployeeId=selectedId;void run(async()=>{if(cloudEnabled){createdEmployeeId=await createCloudEmployee({storeId:store.id,fullName:name,phone,jobTitle,startedOn,idempotencyKey:key})}else{const item=await createEmployee({storeId:store.id,fullName:name,phone,jobTitle,startedOn});createdEmployeeId=item.id}setName('');setPhone('');setJobTitle('');},'تم تسجيل الموظف.',()=>clearActionKey('create'),()=>createdEmployeeId)}}>
+          <form className="mt-3 space-y-2" onSubmit={e=>{e.preventDefault();const fingerprint=JSON.stringify([name,phone,jobTitle,startedOn]);const key=getActionKey('create',fingerprint);let createdEmployeeId=selectedId;void run(async()=>{if(cloudEnabled){createdEmployeeId=await createCloudEmployee({storeId:store.id,fullName:name,phone,jobTitle,startedOn,idempotencyKey:key})}else{const item=await createEmployee({storeId:store.id,fullName:name,phone,jobTitle,startedOn});createdEmployeeId=item.id}},'تم تسجيل الموظف.',()=>{clearActionKey('create');setName('');setPhone('');setJobTitle('')},()=>createdEmployeeId)}}>
             <input required value={name} onChange={e=>setName(e.target.value)} placeholder="اسم الموظف *" className="min-h-12 w-full rounded-xl border px-3"/>
             <input value={phone} onChange={e=>setPhone(e.target.value)} placeholder="رقم الهاتف (اختياري)" className="min-h-12 w-full rounded-xl border px-3"/>
             <input list="employee-job-options" value={jobTitle} onChange={e=>setJobTitle(e.target.value)} placeholder="المسمى أو المهمة — اختر أو اكتب واحفظ" className="min-h-12 w-full rounded-xl border px-3"/>
