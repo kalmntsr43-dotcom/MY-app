@@ -373,3 +373,8 @@ See `docs/PHASE-14-F14-10-CONCURRENT-RPC-IDEMPOTENCY-TEST-PLAN.md` for isolated 
 ## 17. F14-11 final alignment and acceptance gates
 
 See `docs/PHASE-14-F14-11-PHASE-14-ACCEPTANCE-GATES.md` for the consolidated F14-01–F14-10 status, mapping of the 21 RPC events to the seven F14-10 scenarios, mandatory acceptance gates A–I, no-go conditions, and deferred isolated verification order. Phase 14 remains NOT VERIFIED until those gates have evidence.
+
+
+## 18. F14-12 final sync, tenant-isolation and dependency audit
+
+See `docs/PHASE-14-F14-12-FINAL-SYNC-AUTH-DEPENDENCY-AUDIT.md` for the read-only path review, confirmed variant dependency scheduling gap, unsupported customer/supplier update events, authorization evidence boundary, and impact on gates A–I. F14-12 closes documentation only; Phase 14 remains NOT VERIFIED / HOLD. No source or SQL changes are included.
