@@ -473,3 +473,39 @@ Updated `src/data/syncDependencies.test.ts` to cover:
 - F14-04 remains fail-closed for `productVariant.updated` and `productVariant.archived`.
 - `master`, the eight stores, and the ten accounts remain unchanged; no merge or Vercel deployment.
 - Full tests, lint, typecheck, build, and practical multi-device/server replay verification remain deferred. Phase 14 remains **NOT VERIFIED / HOLD**.
+
+
+## 22. F14-16 remote-commit / lost-response recovery
+
+**Status: source-path audit and focused client test authored; not executed. No production RPC or database was called.**
+
+### Observed client lifecycle
+
+1. `processSyncQueue` claims an existing Outbox row. Claiming changes only processing/lease metadata; the event ID, event type, store ID, idempotency key and payload remain the stored values.
+2. `applyEvent` builds the RPC arguments from that row and passes `event.idempotencyKey` as the RPC event-key argument (the exact argument name is RPC-specific, commonly `p_event_key`).
+3. If the RPC returns a network/transport error after the server may already have committed, the worker treats the call as failed because it did not receive a usable success result. It enters the catch path and calls `releaseSyncEvent` while its lease is still valid.
+4. For a transient error, `releaseSyncEvent` returns the same row to `pending`, increments attempts, applies the existing bounded exponential backoff, clears lease ownership, and preserves event identity/key/payload. The next claim reuses the same stored event and key; it does not enqueue a replacement.
+5. If the RPC resolves successfully but the process stops before local acknowledgement, the row remains `processing` until lease expiry and is then reclaimable with the same event identity/key/payload. If local acknowledgement commits, the Outbox row is deleted and a later pass does not resend it.
+6. A stale worker cannot release or acknowledge a row after another worker has acquired a different lease token. This fences local queue mutation, not remote side effects.
+
+### F14-16 focused tests authored
+
+- Extended the transient Outbox release test to assert preservation of event ID, type, store ID, idempotency key and payload, with only retry/lease metadata changing.
+- Added a worker integration test for the ambiguous outcome: a fake RPC endpoint records a durable receipt and one logical effect on the first request, then returns a simulated network error (representing a lost response after commit). The worker must retain the original Outbox row. After backoff, the second request must have exactly equal RPC arguments; the fake endpoint returns the saved receipt for the same store/key, the worker acknowledges the row, and the simulated logical-effect count remains one.
+- The fake receipt map is a test harness model of server idempotency. It is deliberately not evidence that the deployed SQL/RPC handlers implement that contract.
+
+### Important limits / unresolved server evidence
+
+- The client cannot distinguish “server rolled back / never committed” from “server committed but response was lost”. Retrying the same key is necessary, but is safe only if the specific server RPC atomically persists a store-scoped idempotency receipt and its business effect, checks a stable request fingerprint, and returns the original result for an identical replay.
+- Reuse of the same key with a different payload must be rejected deterministically. Concurrent same-key requests must serialize/deduplicate, and a transaction rollback must not leave a receipt without its business effect (or vice versa).
+- Static RPC coverage findings remain those documented in F14-09: the majority of reviewed event handlers have receipt-backed patterns, but `productVariant.created` was only partially covered by mapping replay and lacks the full durable request fingerprint/result proof. `productVariant.updated` and `productVariant.archived` remain blocked by F14-04. This F14-16 fake-endpoint test does not close those server-side gaps.
+- A real proof requires isolated disposable-database tests for every RPC family, including commit-then-drop-response, exact replay, same-key/different-payload rejection, simultaneous duplicate requests, and atomic rollback/retry. Capture the single logical ledger effect and the stored receipt/result. Do not run these scenarios against production.
+
+### Safety and verification boundary
+
+- No production SQL, migration, Supabase RPC, or database session was changed or invoked.
+- No `src/domain/` implementation or accounting/stock rules changed.
+- F14-04 fail-closed guard for `productVariant.updated` and `productVariant.archived` remains mandatory.
+- No change to `master`, the eight stores, or the ten accounts; no merge or Vercel deployment.
+- Focused tests are authored only and have not been run. Full tests, lint, typecheck, build, and isolated server/database replay tests remain deferred.
+- F14-16 closes the client retry-path review and documents the server proof still required; Phase 14 remains **NOT VERIFIED / HOLD**.
