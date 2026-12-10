@@ -130,8 +130,12 @@ values ('phase15-private-test','phase15-private-test',false)
 on conflict (id) do update set public=false;
 
 insert into storage.objects(bucket_id,name)
-values ('phase15-private-test','phase15-private-probe.txt')
-on conflict (bucket_id,name) do nothing;
+select 'phase15-private-test','phase15-private-probe.txt'
+where not exists (
+  select 1 from storage.objects
+  where bucket_id='phase15-private-test'
+    and name='phase15-private-probe.txt'
+);
 
 commit;
 
