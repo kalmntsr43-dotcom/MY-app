@@ -143,3 +143,32 @@ Recovered files:
 - PR #14 remains open and Draft. No merge, production migration, or production write was performed.
 
 **Verification status:** application tests, clean migration application, database integration, Phase 14 concurrency, and Phase 15 identity/RLS gates have passed on the current commit. **F17 is not closed yet**: recovered historical SQL remains archived outside the active migration directory until the complete function-overload, trigger binding, constraint validation-state, and timestamp discrepancy review is reconciled. F18 must compare the 14 proposed migrations against production catalog state before any activation. Production backup/restore proof is also still required before release.
+
+## F18 catalog compatibility review — same-name/version drift
+
+The existing F14-54 authoritative ledger report was re-reviewed against the current release gate. Its 14 same-name/different-version pairs are the 11 variant-family migrations and three Phase 10 migrations listed in section 4 of `docs/PHASE-14-F14-54-MIGRATION-LEDGER-RECONCILIATION.md`. Their current Git source files must not be replayed or retimestamped to mimic the live ledger.
+
+The previously recorded read-only catalog comparison for this candidate set found:
+- 34 expected indexes and 10 policies present;
+- expected triggers present and enabled;
+- 17 of 18 function-definition occurrences match after whitespace normalization;
+- the remaining occurrence is an earlier function definition superseded by the later inventory-adjustment lot-sync migration;
+- the Phase 10 live ledger versions are present, but historical SQL-body checksums for those three deployments were not obtained.
+
+Additional current read-only checks on the active project confirm:
+- all 34 inventoried support/guard indexes exist and are valid/ready;
+- all 9 policies in the explicit current verification set exist;
+- all 11 inventoried trigger functions exist;
+- all 66 public SECURITY DEFINER functions have zero anon EXECUTE grants and zero PUBLIC EXECUTE grants;
+- the recovered `post_purchase` definition matches the live function body, and its ACL is authenticated-only.
+
+**F18 disposition: RESULTING-CATALOG COMPATIBILITY SUBSTANTIALLY VERIFIED / HISTORICAL SOURCE PROVENANCE HOLD.** The available evidence supports that the expected resulting objects are present and selected function bodies match. It does not prove historical SQL-body checksums for all 14 timestamp-mismatched migrations. Do not reapply them, rename them, alter the production ledger, or infer that a clean replay is equivalent to production history.
+
+## Release-gate update
+
+- F19 (isolated Phase 15 identity/RLS matrix): **PASS** on run `48633827076`.
+- Standard validation + database integration: **PASS** on run `48633827077`.
+- F17: original source recovery is complete for the ten archived live-only files, but the final migration-version provenance and complete semantic reconciliation remain open.
+- F18: catalog compatibility evidence recorded above; historical source provenance remains open.
+- F20: backup plus actual restore proof has **not** been performed. The available connected Supabase actions do not provide a safe read-only way to retrieve a restorable backup artifact; do not invoke project restore as a substitute for a verified backup.
+- F21: PR remains Draft/open. Netlify preview is ready; Vercel deployments are rate-limited. No merge or production deployment is authorized by this evidence.
