@@ -1,6 +1,6 @@
 export type FirstRunActivity =
   | 'grocery' | 'electronics' | 'clothing' | 'perfume'
-  | 'household' | 'wholesale' | 'mixed'
+  | 'household' | 'wholesale' | 'mixed' | 'restaurant'
 
 export interface FirstRunDraft {
   version: 2
@@ -17,7 +17,7 @@ export const FIRST_RUN_DRAFT_KEY = 'daftar-al-mahall:first-run-draft:v1'
 type DraftStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>
 
 const activities = new Set<FirstRunActivity>([
-  'grocery', 'electronics', 'clothing', 'perfume', 'household', 'wholesale', 'mixed',
+  'grocery', 'electronics', 'clothing', 'perfume', 'household', 'wholesale', 'mixed', 'restaurant',
 ])
 
 export function readFirstRunDraft(storage: DraftStorage): FirstRunDraft | null {
