@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { db } from '../../data/db'
+import { executeWithOperationIntent } from '../../data/operationIntents'
 import { createSupplier } from '../../domain/contacts'
 import { createPurchase } from '../../domain/operations'
 import { formatMoney, parseIntegerAmount } from '../../domain/money'
@@ -233,14 +234,17 @@ export function PurchasesScreen({ store }: Props) {
         Boolean(supplierId),
       )
 
-      await createPurchase({
+      const purchaseCommand = {
         storeId: store.id,
         supplierId: supplierId || undefined,
         lines,
         cashPaid: settlement.cashPaid,
         creditPaid: settlement.creditPaid,
-        idempotencyKey: crypto.randomUUID(),
-      })
+      }
+      await executeWithOperationIntent(
+        { storeId: store.id, operationType: 'purchase', payload: purchaseCommand },
+        (idempotencyKey) => createPurchase({ ...purchaseCommand, idempotencyKey }),
+      )
       setSuccess(`تم حفظ فاتورة الشراء بقيمة ${formatMoney(total)} وتحديث المخزون`)
       setDraftLines([])
       setCashPaid('')
