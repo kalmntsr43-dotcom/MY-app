@@ -72,6 +72,14 @@ function getTablePrimaryKey(tableName: string): string {
   return keyPath
 }
 
+export function validateSameDeviceRecoveryTables(tables: Record<string, unknown[]>): string | null {
+  const inventory = validateBackupTableInventory(Object.keys(tables))
+  if (!inventory.valid || getLiveTableNames().some((name) => !Array.isArray(tables[name]))) {
+    return 'قائمة جداول النسخة لا تطابق مخطط الجهاز الحالي'
+  }
+  return validateRows(tables)
+}
+
 function validateRows(tables: Record<string, unknown[]>): string | null {
   const stores = tables.stores
   if (!Array.isArray(stores) || stores.length === 0) return 'النسخة لا تحتوي على أي محل'
