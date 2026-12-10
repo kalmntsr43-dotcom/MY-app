@@ -68,12 +68,21 @@ Dexie schema has 29 tables, all represented in the portable format.
 
 - Format marker: `portable-device-backup`
 - Application marker: `daftar-al-mahall`
-- Independent format version: `schemaVersion: 1`
+- Independent format version: `schemaVersion: 2`
 - `tableCounts` records the row count for every required table.
-- Validation rejects missing/extra tables, count mismatches, invalid primary keys, duplicate primary keys, missing store ownership, invalid Outbox state/payload/idempotency keys, duplicate per-store idempotency keys, invalid/duplicate entity mappings, and invalid cursor revisions.
+- `integrity` carries a canonical SHA-256 digest over the complete payload (excluding the digest itself). Object keys are sorted before hashing; array order is preserved. Import and first-run file selection both verify the digest before any database write. Version 1 files without this integrity contract are rejected explicitly.
+- Validation rejects missing/extra tables, count mismatches, invalid primary keys, duplicate primary keys, missing store ownership, invalid Outbox state/payload/idempotency keys, duplicate per-store idempotency keys, invalid/duplicate entity mappings, invalid cursor revisions, and broken cross-table references for products/variants, customers/suppliers, sales/purchases, debts/payments/allocations, returns, suspended carts, and employee/pay-term/work/ledger relationships.
 - JSON parsing errors are surfaced before database writes.
 - Export reads all 29 tables in one Dexie read transaction.
 - Restore validates first, then checks that every table is empty and writes all rows in one read-write transaction spanning all 29 tables. A failed write aborts the transaction.
+
+## Compatibility boundary: portable device backup versus cloud snapshot
+
+`portable-device-backup` is a complete Dexie-device archive (29 local tables, including employees and durable sync state). `StoreSnapshot` is a server snapshot protocol with ordered `SnapshotRow` records, a server revision, and a limited set of server entity types. They are deliberately not interchangeable: a portable file must go through `parsePortableBackupText` and `importPortableBackup`; it must never be passed to `hydrateEmptyStoreFromSnapshot`. Conversely, cloud snapshot rows must continue through `downloadStoreSnapshot` and `hydrateEmptyStoreFromSnapshot`.
+
+`storeHydration.ts` materializes server-owned rows into local domain records and synthesizes identity mappings/cursor state. It does not restore the local-only employee tables, Outbox queue, or device-specific cursor payload from a portable archive. The portable restore path preserves those local tables verbatim and then returns to the existing `loadStore` flow. This is intentional: the cloud snapshot is not a replacement for a full device transfer. The first-run gate checks every current Dexie table, and the portable importer rechecks emptiness inside the same all-table write transaction. Existing `completeFirstRun` and `pending_link` behavior is unchanged.
+
+The cloud hydration path already validates its own supported entity set and a number of foreign-key relationships before its transaction. The portable validator now independently enforces equivalent relevant relations for its different local row shape, plus employee-specific relations. This avoids assuming that server snapshot validation automatically protects a JSON device archive.
 
 ## Important design choice: no merge into an existing device
 
@@ -90,8 +99,8 @@ SettingsScreen now exports the new portable format as the primary backup. The ol
 
 1. Add a user-facing export/download and first-run restore/file-selection flow wired to this portable format. (Implemented on this branch.)
 2. Decide how to recover expired `processing` leases on a restored device; the current payload preserves lease fields without rewriting them.
-3. Add stronger integrity protection (for example a canonical-content digest) if corruption detection beyond JSON parsing, table counts, keys, and structural validation is required.
-4. Expand semantic foreign-key validation to every table and every nested record, including employee ledger relationships.
+3. Consider additional domain-specific validation for polymorphic references (`cashMovements`, `operations`, `audits`, and stock movement `referenceId`) where target types depend on operation semantics; these were not guessed as simple foreign keys.
+4. Keep the portable and server-snapshot protocols separate unless a future version defines an explicit, tested conversion contract.
 5. Design an explicit owner-confirmed replace/merge workflow only if product requirements demand restore over non-empty data. It must never be implemented as silent table clearing.
 6. Complete full test, lint, TypeScript, production build, practical device transfer, and Vercel checks only at the end of the planned stages.
 
@@ -111,8 +120,11 @@ SettingsScreen now exports the new portable format as the primary backup. The ol
 - preservation of Outbox idempotency keys and sync cursors;
 - successful restore to a clean database;
 - rejection of restore over existing local data;
-- malformed JSON, unsupported format version, and missing tables;
+- malformed JSON, unsupported format version, missing tables, and SHA-256 mismatch after content tampering;
+- broken product/variant, employee/pay-term, and employee ledger/work-entry relationships;
 - corrupt sync records and table-count mismatch;
 - transaction rollback when a table write fails midway.
 
 Additional `src/features/onboarding/portableRestoreGate.test.ts` covers empty-database eligibility, non-empty product/Outbox tables, and missing-count fail-closed behavior. Per the project instruction, these tests have been authored but not run yet.
+
+The portable format was advanced to schema version 2 when mandatory SHA-256 integrity metadata was added. This branch has not been released; earlier development-only version 1 files are intentionally rejected rather than silently accepted without a verifiable digest.
