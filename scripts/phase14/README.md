@@ -57,16 +57,30 @@ Set `PHASE14_SESSION_A_USER_ID`, `PHASE14_SESSION_B_USER_ID`, and `PHASE14_ACTIV
 This schedule is authored but unexecuted. It covers activation redemption only; it is not evidence for financial concurrency or employee/variant synchronization.
 
 
-## Financial concurrency schedule contracts
+## Financial concurrency adapter and fixture lifecycle
 
 Three A/B pairs are present:
 - `schedules/last_unit_sale-session-{a,b}.sql`
 - `schedules/concurrent_debt_payments-session-{a,b}.sql`
 - `schedules/sale_vs_purchase_settlement-session-{a,b}.sql`
 
-These are deliberately fail-closed contracts. Each checks for the test-only adapter function `public.phase14_test_run_session(text,text)`; if absent, it exits with status 78 before attempting a business write. The adapter is not implemented yet. See `FINANCIAL-TWO-SESSION-SCENARIOS.md` for fixture, barrier, real-RPC adapter, and reconciliation requirements. Do not call these runnable or passing tests until the adapter and isolated fixtures exist.
+The test-only adapter is now authored in `install-test-adapter.sql`; it creates `public.phase14_test_run_session(text,text)`, a committed arrival barrier, and post-run ledger assertions. It calls the verified production RPC wrappers only; it does not reproduce financial logic. The helper is not a production migration and must never be installed outside a disposable local `phase14_test_*` database.
 
+### Disposable fixture preparation
 
-## Verified financial RPC contract inventory
+1. Create a fresh local PostgreSQL/Supabase test database named `phase14_test_*` and apply the repository migrations to it.
+2. Ensure two separate local Auth test identities already exist. Their UUIDs are passed as psql variables; the seeder refuses identical or missing users.
+3. Install the harness: `psql "$PHASE14_TEST_DATABASE_URL" -X -v ON_ERROR_STOP=1 -f scripts/phase14/install-test-adapter.sql`.
+4. Seed three independent stores and the product/customer/supplier/debt/cash fixtures:
+   `psql "$PHASE14_TEST_DATABASE_URL" -X -v ON_ERROR_STOP=1 -v PHASE14_USER_A_ID="$PHASE14_USER_A_ID" -v PHASE14_USER_B_ID="$PHASE14_USER_B_ID" -f scripts/phase14/prepare-fixtures.sql`.
+5. Run each scenario with `bash scripts/phase14/run-financial-two-session.sh <scenario>`. The launcher runs the two independent sessions and then invokes `assert-financial-scenario.sql` to reconcile results.
 
-See `FINANCIAL-RPC-CONTRACT-INVENTORY.md` for migration-backed signatures and the client sync dispatch mapping. `inspect-financial-rpc-contracts.sql` is a read-only catalog/column/constraint inspector; it is authored but has not been run. The three financial schedules still fail closed because `public.phase14_test_run_session(text,text)` and its fixture/barrier protocol are not implemented. Do not install a test helper in production migrations or interpret a launcher exit as a concurrency pass.
+The fixture seeder uses only generated PHASE14-labelled stores and records. It does not delete existing data. Use a fresh disposable database for each complete fixture lifecycle. The test adapter uses two committed arrival rows (one per distinct backend PID) before either session invokes a financial RPC; the barrier has a 30-second bound.
+
+### What the assertions reconcile
+
+- Last-unit sale: one commit and one rejection, zero remaining stock, one sale/stock movement/cash movement/operation receipt, and sale + line identity mappings.
+- Concurrent debt payments: one commit and one rejection, remaining debt 30 from an opening 100, one payment/allocation/cash movement/operation receipt, and payment + allocation mappings.
+- Sale versus purchase: sale and purchase start concurrently against the same product; after purchase returns its mapped supplier debt, session B performs the supplier payment sequentially. The post-run assertion checks final stock 6, one sale, one purchase, one supplier payment, zero remaining supplier debt, three operation receipts, seven identity mappings, two stock movements, three cash movements, audit entries, and cash balance 950.
+
+`inspect-financial-rpc-contracts.sql` remains a read-only catalog inspector and has not been run. All adapter/fixture scripts are authored but unexecuted; no concurrency claim is made until the isolated runs pass.
