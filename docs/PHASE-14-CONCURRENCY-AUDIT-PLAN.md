@@ -430,7 +430,7 @@ Updated `src/data/syncDependencies.test.ts` to cover:
 
 - Outbox deferral preserves event identity, payload and zero retry attempts, and does not become claimable before its short deferral window expires.
 - Queue-order test verifies that ordinary independent due work is selected ahead of rows already deferred for missing dependencies.
-- Worker test creates a variant-create event waiting for its parent product mapping followed by an independent customer-create event; it asserts the customer RPC proceeds while the variant event remains pending with zero attempts.
+- Worker test creates a sale event whose product mapping exists but whose referenced variant mapping is missing, followed by an independent customer-create event; it asserts the customer RPC proceeds while the sale remains pending with zero attempts.
 - These tests are authored only and have not been run.
 
 ### Safety and verification boundary
