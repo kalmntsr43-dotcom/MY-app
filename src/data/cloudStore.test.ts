@@ -93,6 +93,18 @@ describe('ربط المحل المحلي بالسحابة', () => {
     })
   })
 
+  it('يرسل نوع نشاط المطعم كما هو إلى الربط السحابي', async () => {
+    const { rpc } = configureClient([
+      { data: linkedResponse, error: null },
+      { data: snapshotResponse, error: null },
+    ])
+    await linkPendingCloudStore({ ...store, activity: 'restaurant', name: 'مطعم الاختبار' }, SETUP_KEY)
+    expect(rpc).toHaveBeenNthCalledWith(1, 'link_pending_store_for_current_user', expect.objectContaining({
+      p_activity: 'restaurant',
+      p_name: 'مطعم الاختبار',
+    }))
+  })
+
   it('يرفض المحل الذي ليس في حالة انتظار الربط قبل أي اتصال', async () => {
     const { rpc } = configureClient([])
     await expect(linkPendingCloudStore({ ...store, syncStatus: 'linked' }, SETUP_KEY))
