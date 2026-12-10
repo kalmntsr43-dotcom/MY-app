@@ -1261,7 +1261,7 @@ No SQL was executed and no database or production records were queried.
 ### Scope
 
 Read-only inspection covered:
-- `src/data/storeChanges.ts`, `src/data/applyStoreChanges.ts`, `src/data/storeEntityMap.ts` (actual mapping helper: `src/data/syncEntityMap.ts`), `src/data/storeSnapshot.ts`, `src/data/storeHydration.ts`, `src/data/syncWorker.ts`, and `src/data/db.ts`.
+- `src/data/storeChanges.ts`, `src/data/applyStoreChanges.ts`, `src/data/syncEntityMap.ts`, `src/data/storeSnapshot.ts`, `src/data/storeHydration.ts`, `src/data/syncWorker.ts`, and `src/data/db.ts`.
 - `20261208191440_store_incremental_change_feed.sql`, `202612090003_add_product_variant_sync_capture_and_snapshots.sql`, `202612080022_store_snapshot_rpc.sql`, and the later replacement `202612100002_phase10_snapshot_request_idempotency.sql`.
 
 No SQL or RPC was executed; no production database or user/store data was queried.
