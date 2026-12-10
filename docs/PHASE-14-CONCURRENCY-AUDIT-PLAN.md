@@ -368,3 +368,8 @@ See `docs/PHASE-14-F14-09-RPC-IDEMPOTENCY-COVERAGE.md` for the event-by-event 21
 ## 16. F14-10 concurrent RPC idempotency test plan
 
 See `docs/PHASE-14-F14-10-CONCURRENT-RPC-IDEMPOTENCY-TEST-PLAN.md` for isolated two-session scenarios covering identical and mismatched payloads, commit/response-loss replay, financial/inventory effect uniqueness, productVariant creation, rollback atomicity, store scope, and pass/fail evidence. This is a plan only; no test database was exercised.
+
+
+## 17. F14-11 final alignment and acceptance gates
+
+See `docs/PHASE-14-F14-11-PHASE-14-ACCEPTANCE-GATES.md` for the consolidated F14-01–F14-10 status, mapping of the 21 RPC events to the seven F14-10 scenarios, mandatory acceptance gates A–I, no-go conditions, and deferred isolated verification order. Phase 14 remains NOT VERIFIED until those gates have evidence.
