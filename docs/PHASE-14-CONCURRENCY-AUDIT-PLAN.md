@@ -2,7 +2,7 @@
 
 **Branch:** `feature/phase-14-financial-stock-concurrency-2026-12-10`  
 **Required base:** `6fb9c4a05ec6709485b6fbd39ad181248fc30252`  
-**Disposition:** Initial code/test review was read-only. F14-02 implementation is recorded in section 8; F14-01 and F14-03 through F14-08 remain open.  
+**Disposition:** F14-02 and F14-03 implementations are recorded in sections 8 and 9; F14-01 and F14-04 through F14-08 remain open.  
 **Execution policy:** Do not run the full test suite, lint, typecheck, build, practical device tests, or deploy until all planned development stages are complete. No SQL or production database changes are authorized by this audit.
 
 ## 1. Scope inspected
@@ -44,9 +44,9 @@ This is a per-device IndexedDB guarantee only. It is not a cross-device lock and
 ### Durable Outbox
 - `enqueueSyncEvent` deduplicates by `storeId + idempotencyKey` and rejects a reused key with a different event type/payload.
 - `claimSyncEvents` leases due pending rows and expired processing rows in a Dexie transaction; default lease is 30 seconds.
-- Acknowledgement and release both require the exact active lease token.
+- Acknowledgement and release require the exact active lease token and a lease that has not expired. F14-03 adds conditional lease renewal while a worker is awaiting remote work.
 - Failures increment attempts and use bounded exponential backoff; only the recognized catalog optimistic-conflict message becomes `conflict`.
-- `processSyncQueue` processes events sequentially within one invocation. It does not renew a lease while an RPC is in flight.
+- `processSyncQueue` processes events sequentially within one invocation. F14-03 renews the active lease every 10 seconds while dependencies/RPC work is pending, using a 30-second lease.
 - `processStoreSync` refuses to pull remote changes while any local Outbox row remains. This protects unsent local work, but also means one permanently failing event can block all pull progress.
 
 ### Server-side financial and stock serialization
@@ -112,7 +112,7 @@ Test crash points after remote RPC commit but before local acknowledgement, afte
 ## 5. Implementation sequence (no accounting formula changes)
 
 1. Add a typed server-error classifier and durable conflict/recovery state design for non-catalog financial/stock conflicts. Preserve event payload, event ID, idempotency key, and retry history. No automatic discard or automatic re-price/re-allocation.
-2. Add lease-renewal or an explicit in-flight timeout policy. Keep lease-token compare-and-set semantics; verify behavior with two workers and delayed RPC responses.
+2. F14-03 adds lease renewal and expiry-aware compare-and-set semantics. Verify behavior with two workers and delayed RPC responses.
 3. Design variant optimistic concurrency/idempotency separately, with explicit expected-base data and request replay semantics. Any SQL migration requires a separate authorization and review; none is included in this branch audit.
 4. Add isolated two-session database tests and local deterministic worker interleaving tests.
 5. Add reconciliation assertions for stock quantity/value, parent/variant aggregates, debt remaining, party balances, cash balance, stock/cash movements, audit rows, operation request rows, identity mappings, and store revision cursor.
@@ -158,3 +158,25 @@ This document records the source audit, implementation plan, and F14-02 code cha
 - If a business error token is not recognized, it defaults to transient retry. The token list should be extended only from documented server responses and covered by tests.
 - This change does not modify SQL/RPC behavior, accounting formulas, product/domain operations, production data, or server idempotency semantics.
 - No test, lint, typecheck, build, live database, or two-device run was performed.
+
+## 9. F14-03 lease renewal during long-running RPCs
+
+**Implementation added on this branch; tests are authored but intentionally not executed.**
+
+### Lease renewal and fencing
+- Added `renewSyncEvent(id, leaseToken, leaseMs, now)` in `src/data/syncOutbox.ts`.
+- Renewal succeeds only when the row is still `processing`, the supplied token exactly matches, and the existing lease has not expired at the renewal timestamp. It extends only `leaseExpiresAt` and `updatedAt`; event identity, payload, attempts, and `idempotencyKey` remain unchanged.
+- `processSyncQueue` now renews each active claim every 10 seconds with a 30-second lease while dependency checks and remote RPC work are pending.
+- Before acknowledgement, the worker stops the heartbeat, awaits any renewal already in flight, and refuses to acknowledge if renewal reported a lost lease.
+- Acknowledgement and release now also require an unexpired lease in addition to the exact token. An expired or superseded worker cannot delete, retry, or overwrite the row owned by a newer claim.
+- If the worker loses its lease, it leaves the row for the current/new owner rather than releasing it with a stale token.
+
+### Tests authored (not executed)
+- `syncOutbox.test.ts`: renews a live matching lease; rejects a mismatched token; rejects acknowledgement/release after expiry; reclaims with a new token; proves the old token cannot renew, acknowledge, or release the newer claim.
+- `syncWorker.test.ts`: holds a remote RPC pending beyond the original lease interval, advances the heartbeat clock, verifies the lease extension and unchanged event key/payload, then resolves the RPC and verifies successful acknowledgement.
+- No tests, lint, typecheck, build, database tests, or practical multi-device tests were run, per the staged verification policy.
+
+### Limits and safety notes
+- Browser suspension, device sleep, process termination, or an RPC that outlasts the renewed lease can still allow a second worker to reclaim and submit the same event.
+- A heartbeat is a client-side lease extension, not a distributed lock around the remote RPC. Stable `idempotencyKey` is preserved, but exactly-once remote execution is not claimed; server-side idempotency and overlapping-request behavior still require isolated verification.
+- No SQL, Supabase, `src/domain/`, accounting formula, production data, master, or deployment changes are part of F14-03.
