@@ -197,3 +197,45 @@ However, PostgreSQL catalogs represent the **current resulting state**, not a pr
 **Merge decision remains HOLD.** The production catalog comparison substantially reduces uncertainty and supports the candidate sources, but exact historical SQL equivalence for all 11 migrations—and authoritative resolution of the `09123000` versus `09123050` identity—remains unproven. Do not rename/retimestamp the Git file or alter the production ledger. An authoritative migration artifact/export or deployment record containing the executed SQL/checksum is still required for that final proof.
 
 No merge, PR, deployment, master modification, production write, migration application, data deletion, or reset was performed.
+
+
+## Deployment evidence and legacy-client compatibility gate (2026-12-10)
+
+### GitHub Actions / repository deployment evidence
+
+Read-only inspection of the repository's first 100 Actions runs found 2,022 total workflow runs. Relevant recent isolated-branch runs:
+- Run `48517733886` on `eb2635e9b44b1b8744a88a09f1d3a23486f0367b`: completed successfully; both `validate` and `database-integration` jobs and all listed steps succeeded.
+- Run `48516305215` on `568149e12084dacdcb6eabe658093dfeb71949b9`: completed successfully; both jobs and all listed steps succeeded.
+- Run `48518386522` on current report commit `ddc365c417058b4258158bf98a700a6c027fb99b`: at the time of inspection, `validate` had succeeded, while `database-integration` was still in progress at the isolated local Supabase startup step. This run must not be represented as fully successful until it completes.
+
+Artifact checks:
+- Repository-wide Actions artifacts endpoint: `total_count=0`.
+- Per-run artifacts for runs `48517733886` and `48516305215`: none.
+- GitHub Releases endpoint: zero releases.
+- The isolated branch contains only `.github/workflows/quality-checks.yml`; it runs tests, lint, build, local Supabase migration reset/tests, and concurrency validation. It is not a deployment workflow.
+- The GitHub API wrapper rejected the repository deployments endpoint as unsupported; therefore this review does not assert that the repository has no GitHub deployment records.
+
+### Vercel evidence
+
+No Vercel connector is connected in this session. Plugin discovery found a Vercel integration available but not installed/connected; it had already been suggested recently, so it was not suggested again. No Vercel deployment/build logs, deployment metadata, build cache, or project configuration could therefore be inspected here. The repository branch itself contains no Vercel deployment workflow among its GitHub Actions workflows. This is an access limitation, not evidence that Vercel has no deployment history.
+
+### Legacy client compatibility
+
+The current isolated-branch source was inspected:
+- `src/data/cloudStore.ts` calls `link_pending_store_for_current_user`.
+- `src/data/syncWorker.ts` gates the pending-link flow and marks a local store linked only after the synchronization path completes.
+- The current branch source search found no direct `.from('stores')` / `.from("stores")` insert path in the inspected cloud-store file; previous repository-wide production-source inspection likewise found no direct stores-table inserts in the 64 inspected application files.
+
+This only establishes behavior of the source currently in the repository. There is no verified inventory of deployed Vercel build SHAs, installed PWA/service-worker versions, cached clients, packaged APKs, or external integrations still calling the old direct INSERT path. Preserving the legacy `create_store_for_current_user(text,text,boolean)` RPC is helpful but does not by itself guarantee compatibility for clients that directly INSERT into `public.stores`.
+
+### Final gate decision
+
+**Decision remains HOLD — not merge-ready.**
+
+Two independent release gates remain open:
+1. The exact historical SQL/checksum executed as production migration `20261209123050` has not been obtained. Current catalog compatibility does not preserve the historical migration source text.
+2. Deployed-client inventory and Vercel deployment evidence are unavailable in the connected sources. The current Git source does not prove that all older deployed clients have stopped using direct INSERT into `public.stores`.
+
+To close these gates, obtain Vercel project/deployment access and enumerate production deployments/build SHAs; inventory any PWA/service-worker/APK or external clients; and obtain an authoritative deployment artifact or migration export/checksum for `20261209123050`. Until then, do not merge the isolated branch or apply production migrations.
+
+No merge, PR, deployment, master modification, production write, migration application, data deletion, or reset was performed during this review.
