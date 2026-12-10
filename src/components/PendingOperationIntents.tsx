@@ -24,7 +24,7 @@ export function PendingOperationIntents({ intents, onDiscard }: Props) {
   return (
     <section className="mt-4 rounded-2xl border border-amber-300 bg-amber-50 p-4 dark:border-amber-800 dark:bg-amber-950/30" aria-label="عمليات غير مكتملة">
       <h2 className="font-bold text-amber-950 dark:text-amber-100">توجد عمليات غير مكتملة محفوظة</h2>
-      <p className="mt-1 text-sm text-amber-900 dark:text-amber-200">استُعيدت بياناتها من الجهاز. راجعها ثم أكمل العملية من النموذج، أو تجاهلها صراحةً إذا لم تعد تريد تنفيذها.</p>
+      <p className="mt-1 text-sm text-amber-900 dark:text-amber-200">تم العثور على هذه المسودات على الجهاز، واستُعيدت أحدث مسودة في النموذج. أكملها أو تجاهل المسودة التي لم تعد تريد تنفيذها.</p>
       <ul className="mt-3 space-y-2">
         {intents.map((intent) => (
           <li key={intent.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-white/80 p-3 dark:bg-slate-900/60">
