@@ -221,6 +221,11 @@ export async function hydrateEmptyStoreFromSnapshot(
     id: snapshot.storeId,
     storeId: snapshot.storeId,
     name: text(storeRow.name, 'اسم المحل'),
+    currencyCode: (() => {
+      const currency = text(storeRow.currencyCode ?? 'YER', 'عملة المحل')
+      if (currency !== 'YER') throw new Error('عملة المحل غير مدعومة في هذا الإصدار.')
+      return 'YER' as const
+    })(),
     activity: text(storeRow.activity, 'نوع النشاط') as Store['activity'],
     role: text(storeRow.role, 'صلاحية العضوية') as Store['role'],
     ownerUserId: typeof storeRow.ownerUserId === 'string' ? storeRow.ownerUserId : undefined,

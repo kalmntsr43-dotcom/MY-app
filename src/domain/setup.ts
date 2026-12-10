@@ -1,6 +1,5 @@
 import { db } from '../data/db'
 import { enqueueSyncEvent } from '../data/syncOutbox'
-import { ensureCloudStore } from '../data/cloudStore'
 import { adenDateKey } from './ledger'
 import { arabicDigitsToEnglish, parseIntegerAmount } from './money'
 import type {
@@ -45,10 +44,74 @@ export interface SetupInput {
   preventNegativeStock?: boolean
   dateKey?: string
   idempotencyKey: string
+  storeId: string
+  ownerUserId: string
 }
 
 const uuid = () => crypto.randomUUID()
 const now = () => new Date().toISOString()
+
+function assertSetupIdentity(priorStore: Store | undefined, input: SetupInput): Store {
+  if (!priorStore) {
+    throw new Error('سجل عملية الإعداد موجود لكن المحل المرتبط به غير موجود؛ أوقفنا التكرار لحماية البيانات.')
+  }
+  if (
+    priorStore.id !== input.storeId ||
+    priorStore.storeId !== input.storeId ||
+    priorStore.ownerUserId !== input.ownerUserId
+  ) {
+    throw new Error('مفتاح منع التكرار مستخدم لمحل أو حساب مختلف؛ لم نُعد استخدام المحل ولم نغيّر أي بيانات.')
+  }
+  return priorStore
+}
+
+async function createSetupFingerprint(input: SetupInput): Promise<string> {
+  // Hash the normalized setup payload so retries cannot silently reuse a key
+  // for different opening balances, products, parties, or store settings.
+  const canonicalPayload = JSON.stringify({
+    storeId: input.storeId,
+    ownerUserId: input.ownerUserId,
+    storeName: input.storeName.trim(),
+    activity: input.activity,
+    openingCash: normalizeInteger(input.openingCash),
+    preventNegativeStock: input.preventNegativeStock ?? true,
+    explicitDateKey: input.dateKey ?? null,
+    inventory: input.inventory.map((item) => ({
+      name: item.name.trim(),
+      quantity: normalizeInteger(item.quantity),
+      costPerUnit: normalizeInteger(item.costPerUnit),
+      retailPrice: normalizeInteger(item.retailPrice ?? 0),
+      barcode: item.barcode?.trim() || null,
+    })),
+    customerDebts: input.customerDebts.map((item) => ({
+      name: item.name.trim(),
+      phone: item.phone?.trim() || null,
+      amount: normalizeInteger(item.amount),
+    })),
+    supplierDebts: input.supplierDebts.map((item) => ({
+      name: item.name.trim(),
+      phone: item.phone?.trim() || null,
+      amount: normalizeInteger(item.amount),
+    })),
+  })
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(canonicalPayload))
+  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('')
+}
+
+function assertSetupRequest(
+  priorStore: Store | undefined,
+  input: SetupInput,
+  storedFingerprint: string | undefined,
+  requestFingerprint: string,
+): Store {
+  const store = assertSetupIdentity(priorStore, input)
+  // Older local operation rows predate fingerprints; preserve their safe
+  // identity-only retry behavior rather than invalidating existing devices.
+  if (storedFingerprint && storedFingerprint !== requestFingerprint) {
+    throw new Error('مفتاح منع التكرار مستخدم مسبقاً لبيانات إعداد مختلفة؛ استخدم طلب إعداد جديداً إذا كنت تقصد إنشاء إعداد آخر.')
+  }
+  return store
+}
 
 export function normalizeInteger(value: string | number): number {
   return parseIntegerAmount(arabicDigitsToEnglish(String(value)))
@@ -60,12 +123,26 @@ export async function completeFirstRun(input: SetupInput): Promise<Store> {
 
   const openingCash = normalizeInteger(input.openingCash)
   if (openingCash < 0) throw new Error('رصيد الصندوق الافتتاحي لا يمكن أن يكون سالباً')
+  if (!input.storeId.trim() || !input.ownerUserId.trim() || !input.idempotencyKey.trim()) {
+    throw new Error('تعذر تثبيت هوية المحل وطلب الإعداد؛ أعد فتح الإعداد وحاول مجدداً.')
+  }
 
-  const cloudStore = await ensureCloudStore({
-    name: storeName,
-    activity: input.activity,
-    preventNegativeStock: input.preventNegativeStock ?? true,
-  })
+  const requestFingerprint = await createSetupFingerprint(input)
+
+  // A completed local setup must not trigger another cloud write on a repeated submit.
+  const priorOperation = await db.operations
+    .where('[storeId+idempotencyKey]')
+    .equals(['setup', input.idempotencyKey])
+    .first()
+  if (priorOperation) {
+    const priorStore = assertSetupRequest(
+      await db.stores.get(priorOperation.referenceId),
+      input,
+      priorOperation.setupFingerprint,
+      requestFingerprint,
+    )
+    if (priorStore.onboardingCompleted) return priorStore
+  }
 
   return db.transaction(
     'rw',
@@ -87,12 +164,20 @@ export async function completeFirstRun(input: SetupInput): Promise<Store> {
         .equals(['setup', input.idempotencyKey])
         .first()
       if (existing) {
-        const existingStore = await db.stores.get(existing.referenceId)
-        if (existingStore) return existingStore
+        return assertSetupRequest(
+          await db.stores.get(existing.referenceId),
+          input,
+          existing.setupFingerprint,
+          requestFingerprint,
+        )
       }
 
       const dateKey = input.dateKey ?? adenDateKey()
-      const storeId = cloudStore.id
+      const storeId = input.storeId
+      const occupiedStoreId = await db.stores.get(storeId)
+      if (occupiedStoreId) {
+        throw new Error('معرّف المحل مستخدم مسبقاً. لم نغيّر أي بيانات؛ استعد عملية الإعداد الأصلية أو ابدأ طلباً جديداً بمعرّف مستقل.')
+      }
       const timestamp = now()
       const store: Store = {
         id: storeId,
@@ -100,7 +185,9 @@ export async function completeFirstRun(input: SetupInput): Promise<Store> {
         name: storeName,
         activity: input.activity,
         role: 'owner',
-        ownerUserId: cloudStore.ownerUserId,
+        ownerUserId: input.ownerUserId,
+        syncStatus: 'pending_link',
+        currencyCode: 'YER',
         preventNegativeStock: input.preventNegativeStock ?? true,
         onboardingCompleted: true,
         createdAt: timestamp,
@@ -291,6 +378,7 @@ export async function completeFirstRun(input: SetupInput): Promise<Store> {
         dateKey,
         operation: 'opening',
         idempotencyKey: input.idempotencyKey,
+        setupFingerprint: requestFingerprint,
         referenceId: storeId,
         createdAt: timestamp,
         updatedAt: timestamp,

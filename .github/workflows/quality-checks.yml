@@ -1,10 +1,12 @@
 name: Quality checks
 
 on:
+  workflow_dispatch:
   push:
     branches:
       - master
       - 'development/**'
+      - 'feature/phase-10-*'
   pull_request:
     branches:
       - master
@@ -43,8 +45,12 @@ jobs:
         run: supabase start -x studio,mailpit,vector,logflare,edge-runtime
       - name: Apply every migration from an empty database
         run: supabase db reset --local
+      - name: Report SECURITY DEFINER privileges on isolated local database
+        run: supabase db query --file supabase/diagnostics/security_definer_public_report.sql --read-only --output json | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Run database behavior and tenant isolation tests
         run: supabase test db --local
+      - name: Verify concurrent Phase 10 cloud-link retries
+        run: bash scripts/test-phase10-cloud-link-concurrency.sh
       - name: Stop local Supabase
         if: always()
         run: supabase stop --no-backup

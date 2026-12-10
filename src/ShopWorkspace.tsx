@@ -10,6 +10,7 @@ import type { Store as StoreType } from './domain/types'
 import { getProductSyncConflict, processStoreSync, resolveProductSyncConflict, type ProductConflictResolution } from './data/syncWorker'
 import { downloadStoreSnapshot } from './data/storeSnapshot'
 import { hydrateEmptyStoreFromSnapshot } from './data/storeHydration'
+import { getAvailableWorkspaceStores } from './data/workspaceStores'
 
 const FirstRunWizard = lazy(() => import('./features/onboarding/FirstRunWizard').then((module) => ({ default: module.FirstRunWizard })))
 const HomeDashboard = lazy(() => import('./features/home/HomeDashboard').then((module) => ({ default: module.HomeDashboard })))
@@ -81,6 +82,7 @@ function WorkspaceError({ message, retry }: { message: string; retry: () => void
 
 export default function ShopWorkspace() {
   const [store, setStore] = useState<StoreType | null>(null)
+  const [availableStores, setAvailableStores] = useState<StoreType[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [moreOpen, setMoreOpen] = useState(false)
@@ -124,19 +126,19 @@ export default function ShopWorkspace() {
     setError('')
     try {
       const client = getSupabaseClient()
-      const { data: userResult, error: userError } = await client.auth.getUser()
+      const { data: userResult, error: userError } = await client.auth.getSession()
       if (userError) throw userError
-      if (!userResult.user) throw new Error('انتهت جلسة الدخول. سجّل الدخول مجدداً.')
+      if (!userResult.session?.user) throw new Error('انتهت جلسة الدخول. سجّل الدخول مجدداً.')
       const { data: adminFlag, error: adminCheckError } = await client.rpc('is_current_user_app_admin')
       setIsAdmin(!adminCheckError && adminFlag === true)
       const { data: memberships, error: membershipError } = await client
         .from('store_memberships')
         .select('store_id')
-        .eq('user_id', userResult.user.id)
+        .eq('user_id', userResult.session.user.id)
         .eq('status', 'active')
-      if (membershipError) throw membershipError
-      const allowedStoreIds = new Set((memberships ?? []).map((membership) => membership.store_id))
       const localStoresBeforeRestore = await db.stores.toArray()
+      if (membershipError && (navigator.onLine || !localStoresBeforeRestore.some((item) => item.syncStatus === 'pending_link' && item.ownerUserId === userResult.session.user.id))) throw membershipError
+      const allowedStoreIds = new Set((memberships ?? []).map((membership) => membership.store_id))
       const localStoreIds = new Set(localStoresBeforeRestore.map((item) => item.id))
 
       // A member signing in on a new device has a remote membership but no local
@@ -146,16 +148,19 @@ export default function ShopWorkspace() {
         const snapshot = await downloadStoreSnapshot(
           client,
           storeId,
-          `device-restore-${userResult.user.id}-${storeId}-v1`,
+          `device-restore-${userResult.session.user.id}-${storeId}-v1`,
         )
         await hydrateEmptyStoreFromSnapshot(snapshot)
       }
 
-      const stores = (await db.stores.toArray()).filter((item) =>
-        item.onboardingCompleted === true && allowedStoreIds.has(item.id),
+      const stores = getAvailableWorkspaceStores(
+        await db.stores.toArray(),
+        allowedStoreIds,
+        userResult.session.user.id,
       )
+      setAvailableStores(stores)
       const preferredId = localStorage.getItem(ACTIVE_STORE_KEY)
-      const active = stores.find((item) => item.id === preferredId) ?? stores[0] ?? null
+      const active = stores.find((item) => item.id === preferredId) ?? (stores.length === 1 ? stores[0] : null)
       setStore(active)
       if (active) localStorage.setItem(ACTIVE_STORE_KEY, active.id)
     } catch (caught) {
@@ -291,6 +296,7 @@ export default function ShopWorkspace() {
         <Suspense fallback={<LoadingWorkspace />}>
           <FirstRunWizard onComplete={(created) => {
             setStore(created)
+            setAvailableStores([created])
             localStorage.setItem(ACTIVE_STORE_KEY, created.id)
           }} />
         </Suspense>
@@ -308,14 +314,26 @@ export default function ShopWorkspace() {
             </NavLink>
             <div className="min-w-0">
               <p className="truncate text-sm font-black text-[#0f2a47] sm:text-base">دفتر المحل الذكي</p>
-              <p className="truncate text-xs text-slate-500">{store.name} <span className="mx-1 text-slate-300">/</span> {activeNavigation.label}</p>
+              <p className="truncate text-xs text-slate-500">{store.name} <span className="mx-1 text-slate-300">/</span> {activeNavigation.label}{store.syncStatus === 'pending_link' ? ' · بانتظار الربط السحابي' : ''}</p>
             </div>
           </div>
           <div className="hidden items-center gap-2 rounded-full border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-600 sm:flex">
             <span className="h-2 w-2 rounded-full bg-slate-400" />
-            إدارة المحل
+            {store.syncStatus === 'pending_link' ? 'محفوظ على هذا الجهاز · بانتظار الربط السحابي' : 'إدارة المحل'}
           </div>
           <div className="flex shrink-0 items-center gap-2">
+            {availableStores.length > 1 && (
+              <select aria-label="تبديل المحل" value={store.id} onChange={(event) => {
+                const selected = availableStores.find((item) => item.id === event.target.value)
+                if (selected) { setStore(selected); localStorage.setItem(ACTIVE_STORE_KEY, selected.id) }
+              }} className="max-w-32 rounded-xl border border-slate-200 bg-white px-2 py-2 text-xs font-bold text-[#0f2a47] sm:max-w-48 sm:px-3">
+                {availableStores.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.syncStatus === 'pending_link' ? `${item.name} · محلي (بانتظار الربط)` : `${item.name} · سحابي`}
+                  </option>
+                ))}
+              </select>
+            )}
             <NavLink to="/settings" aria-label="إعدادات المحل" className="flex min-h-10 items-center gap-2 rounded-xl border border-slate-200 px-3 text-xs font-bold text-slate-700 transition hover:bg-slate-50">
               <Settings size={16} /><span className="hidden sm:inline">الإعدادات</span>
             </NavLink>

@@ -1,4 +1,5 @@
 import { getSupabaseClient } from '../supabaseClient'
+import { linkPendingCloudStore } from './cloudStore'
 import {
   acknowledgeSyncEvent,
   claimSyncEvents,
@@ -968,7 +969,109 @@ export interface StoreSyncSummary {
  * store has no unsynced business rows; hydration enforces that condition.
  */
 export async function processStoreSync(storeId: string): Promise<StoreSyncSummary> {
-  const initialCursor = await db.syncCursors.get(storeId)
+  const localStore = await db.stores.get(storeId)
+  if (!localStore) {
+    throw new Error('سجل المحل غير موجود على هذا الجهاز؛ أوقفنا المزامنة ولم نرسل أو نستقبل أي بيانات.')
+  }
+  let initialCursor = await db.syncCursors.get(storeId)
+  let bootstrapped = false
+
+  if (localStore.syncStatus === 'pending_link') {
+    // Only the original durable setup operation authorizes the first cloud link.
+    // Without it, preserve the old fail-closed behavior and leave the Outbox untouched.
+    const setupOperation = await db.operations
+      .where('storeId').equals('setup')
+      .filter((operation) => operation.operation === 'opening' && operation.referenceId === storeId)
+      .first()
+
+    if (!setupOperation) {
+      const remaining = await db.syncOutbox.where('storeId').equals(storeId).count()
+      return {
+        push: { claimed: 0, synced: 0, failed: 0, blockedByDependencies: 0, remaining },
+        pulledTransactions: 0,
+        pulledChanges: 0,
+        revision: null,
+        bootstrapped: false,
+      }
+    }
+
+    const expectedSnapshotRequestKey = `link-bootstrap:${setupOperation.idempotencyKey}`
+    const savedCheckpoint = localStore.syncBootstrap
+    if (savedCheckpoint &&
+        (savedCheckpoint.setupIdempotencyKey !== setupOperation.idempotencyKey ||
+         savedCheckpoint.snapshotRequestKey !== expectedSnapshotRequestKey ||
+         !Number.isFinite(Date.parse(savedCheckpoint.requestStartedAt)))) {
+      throw new Error('بيانات نقطة بدء الربط لا تطابق عملية الإعداد الأصلية؛ أوقفنا المزامنة لحماية البيانات.')
+    }
+
+    if (savedCheckpoint?.snapshotId && Number.isSafeInteger(savedCheckpoint.baseRevision)) {
+      const baseRevision = savedCheckpoint.baseRevision as number
+      if (!initialCursor) {
+        await db.syncCursors.put({ storeId, revision: baseRevision, updatedAt: new Date().toISOString() })
+        initialCursor = await db.syncCursors.get(storeId)
+      } else if (initialCursor.revision < baseRevision) {
+        throw new Error('مؤشر المزامنة أقدم من نقطة بدء الربط المحفوظة؛ أوقفنا التقدم بالمؤشر.')
+      }
+    } else {
+      if (initialCursor) {
+        throw new Error('يوجد مؤشر مزامنة بلا نقطة ربط موثقة؛ أوقفنا الربط التلقائي ويتطلب الأمر مراجعة.')
+      }
+      const requestStartedAt = savedCheckpoint?.requestStartedAt ?? new Date().toISOString()
+      const ageMs = Date.now() - Date.parse(requestStartedAt)
+      // Keep a conservative client recovery window even though the server now
+      // retains an idempotency tombstone and rejects expired-key replay safely.
+      if (!Number.isFinite(ageMs) || ageMs < 0 || ageMs >= 20 * 60 * 60 * 1000) {
+        throw new Error('انتهت نافذة استعادة طلب اللقطة بأمان؛ احتفظنا بالمحل والعمليات المحلية ويتطلب الربط مراجعة قبل إعادة المحاولة.')
+      }
+      if (!savedCheckpoint) {
+        await db.stores.put({
+          ...localStore,
+          syncBootstrap: {
+            setupIdempotencyKey: setupOperation.idempotencyKey,
+            snapshotRequestKey: expectedSnapshotRequestKey,
+            requestStartedAt,
+          },
+        })
+      }
+      const checkpoint = await linkPendingCloudStore(
+        localStore,
+        setupOperation.idempotencyKey,
+        expectedSnapshotRequestKey,
+      )
+      const createdAt = new Date().toISOString()
+      await db.transaction('rw', [db.stores, db.syncCursors], async () => {
+        const currentStore = await db.stores.get(storeId)
+        if (!currentStore || currentStore.syncStatus !== 'pending_link' ||
+            currentStore.syncBootstrap?.setupIdempotencyKey !== setupOperation.idempotencyKey ||
+            currentStore.syncBootstrap?.snapshotRequestKey !== expectedSnapshotRequestKey) {
+          throw new Error('تغيرت حالة المحل أو هوية طلب اللقطة أثناء الربط؛ أوقفنا المزامنة.')
+        }
+        if (currentStore.syncBootstrap.snapshotId &&
+            (currentStore.syncBootstrap.snapshotId !== checkpoint.snapshotId ||
+             currentStore.syncBootstrap.baseRevision !== checkpoint.baseRevision)) {
+          throw new Error('تعارضت نقطة الربط المحفوظة مع استجابة الخادم؛ أوقفنا المزامنة.')
+        }
+        await db.stores.put({
+          ...currentStore,
+          syncBootstrap: {
+            ...currentStore.syncBootstrap,
+            snapshotId: checkpoint.snapshotId,
+            baseRevision: checkpoint.baseRevision,
+            createdAt,
+          },
+        })
+        const existingCursor = await db.syncCursors.get(storeId)
+        if (!existingCursor) {
+          await db.syncCursors.add({ storeId, revision: checkpoint.baseRevision, updatedAt: createdAt })
+        } else if (existingCursor.revision < checkpoint.baseRevision) {
+          throw new Error('مؤشر مزامنة متزامن أقدم من اللقطة؛ أوقفنا حفظ نقطة الربط.')
+        }
+      })
+      initialCursor = await db.syncCursors.get(storeId)
+    }
+    if (!initialCursor) throw new Error('تعذر حفظ مؤشر بداية الربط؛ بقيت البيانات المحلية دون تغيير.')
+    bootstrapped = true
+  }
   if (!initialCursor) {
     const [pendingOutbox, ...localCounts] = await Promise.all([
       db.syncOutbox.where('storeId').equals(storeId).count(),
@@ -997,6 +1100,9 @@ export async function processStoreSync(storeId: string): Promise<StoreSyncSummar
     if (pendingOutbox > 0 || localCounts.some((count) => count > 0)) {
       throw new Error('هذا الجهاز يحتوي على عمليات أو بيانات محلية بلا مؤشر مزامنة؛ أوقفنا الرفع والسحب حتى نجهز دمجاً آمناً للبيانات القديمة.')
     }
+    if (localStore.syncStatus !== 'linked') {
+      throw new Error('لا يوجد ارتباط سحابي مؤكد لهذا المحل؛ أوقفنا المزامنة حتى يتم التحقق من ربطه بالحساب.')
+    }
   }
 
   const push = await processSyncQueue(storeId)
@@ -1013,8 +1119,6 @@ export async function processStoreSync(storeId: string): Promise<StoreSyncSummar
 
   const client = getSupabaseClient()
   let cursor = await db.syncCursors.get(storeId)
-  let bootstrapped = false
-
   if (!cursor) {
     const localStore = await db.stores.get(storeId)
     if (!localStore) throw new Error('المحل غير موجود محلياً؛ لا يمكن بدء المزامنة.')
@@ -1037,6 +1141,35 @@ export async function processStoreSync(storeId: string): Promise<StoreSyncSummar
     if (result === 'applied') {
       pulledTransactions += 1
       pulledChanges += transaction.changes.length
+    }
+  }
+
+  if (localStore.syncStatus === 'pending_link') {
+    const remainingOutbox = await db.syncOutbox.where('storeId').equals(storeId).count()
+    if (remainingOutbox !== 0) {
+      throw new Error('لم يكتمل رفع العمليات الافتتاحية؛ أبقينا المحل محلياً حتى تكتمل إعادة المحاولة.')
+    }
+    const currentStore = await db.stores.get(storeId)
+    if (!currentStore || currentStore.syncStatus !== 'pending_link' || !currentStore.syncBootstrap) {
+      throw new Error('تعذر إثبات اكتمال نقطة الربط؛ لم نفعّل المزامنة العادية.')
+    }
+    // Persist the successful link before attempting snapshot cleanup.
+    await db.stores.put({ ...currentStore, syncStatus: 'linked' })
+
+    const completedSnapshotId = currentStore.syncBootstrap.snapshotId
+    if (completedSnapshotId) {
+      try {
+        const { error: finishError } = await getSupabaseClient().rpc('finish_store_snapshot', {
+          p_snapshot_id: completedSnapshotId,
+        })
+        if (finishError) {
+          // Cleanup is best-effort: a durable linked state must never be rolled back
+          // because an expired/finished snapshot could not be released.
+          console.warn('تعذر تنظيف لقطة الربط المكتملة؛ سيبقى الربط ناجحاً.', finishError)
+        }
+      } catch (finishError) {
+        console.warn('تعذر تنظيف لقطة الربط المكتملة؛ سيبقى الربط ناجحاً.', finishError)
+      }
     }
   }
 

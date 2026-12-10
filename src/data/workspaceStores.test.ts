@@ -1,0 +1,55 @@
+import { describe, expect, it } from 'vitest'
+import type { Store } from '../domain/types'
+import { getAvailableWorkspaceStores } from './workspaceStores'
+
+const baseStore: Store = {
+  id: 'cloud-store-id',
+  storeId: 'cloud-store-id',
+  name: 'المحل السحابي',
+  activity: 'grocery',
+  role: 'owner',
+  ownerUserId: 'current-user',
+  syncStatus: 'linked',
+  preventNegativeStock: true,
+  onboardingCompleted: true,
+  createdAt: '2026-12-09T10:00:00.000Z',
+  updatedAt: '2026-12-09T10:00:00.000Z',
+}
+
+describe('اختيار محلات مساحة العمل', () => {
+  it('يعرض العضوية السحابية والمحل المحلي المعلّق كخيارين منفصلين دون ربط تلقائي', () => {
+    const pendingLocal: Store = {
+      ...baseStore,
+      id: 'pending-local-id',
+      storeId: 'pending-local-id',
+      name: 'محل محلي غير مربوط',
+      syncStatus: 'pending_link',
+    }
+
+    const visible = getAvailableWorkspaceStores(
+      [baseStore, pendingLocal],
+      new Set([baseStore.id]),
+      'current-user',
+    )
+
+    expect(visible.map((store) => store.id)).toEqual(['cloud-store-id', 'pending-local-id'])
+    expect(visible[0].syncStatus).toBe('linked')
+    expect(visible[1]).toMatchObject({
+      id: 'pending-local-id',
+      ownerUserId: 'current-user',
+      syncStatus: 'pending_link',
+    })
+  })
+
+  it('لا يعرض محلاً محلياً معلّقاً يخص حساباً آخر', () => {
+    const otherUserPending: Store = {
+      ...baseStore,
+      id: 'other-user-local-id',
+      storeId: 'other-user-local-id',
+      ownerUserId: 'another-user',
+      syncStatus: 'pending_link',
+    }
+
+    expect(getAvailableWorkspaceStores([otherUserPending], new Set(), 'current-user')).toEqual([])
+  })
+})

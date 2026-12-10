@@ -10,9 +10,22 @@ export interface BaseRecord {
 
 export interface Store extends BaseRecord {
   name: string
+  /** The current product supports Yemeni rial only. */
+  currencyCode?: 'YER'
   activity: 'grocery' | 'electronics' | 'clothing' | 'perfume' | 'household' | 'wholesale' | 'mixed'
   role: Role
   ownerUserId?: string
+  /** A local store remains visible until its first approved cloud link completes. */
+  syncStatus?: 'pending_link' | 'linked'
+  /** Durable first-link checkpoint persisted with the initial sync cursor. */
+  syncBootstrap?: {
+    setupIdempotencyKey: string
+    snapshotRequestKey: string
+    requestStartedAt: string
+    snapshotId?: string
+    baseRevision?: number
+    createdAt?: string
+  }
   preventNegativeStock: boolean
   onboardingCompleted?: boolean
 }

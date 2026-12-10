@@ -212,6 +212,229 @@ beforeEach(async () => {
 })
 
 describe('ordered sync worker', () => {
+  it('keeps a locally created store Outbox untouched until cloud linking is approved', async () => {
+    const rpc = vi.fn()
+    vi.mocked(getSupabaseClient).mockReturnValue({ rpc } as never)
+    const timestamp = '2026-12-09T10:00:00.000Z'
+    await db.stores.put({
+      id: STORE_ID,
+      storeId: STORE_ID,
+      name: 'محل محلي',
+      activity: 'grocery',
+      role: 'owner',
+      ownerUserId: 'local-user-id',
+      syncStatus: 'pending_link',
+      currencyCode: 'YER',
+      preventNegativeStock: true,
+      onboardingCompleted: true,
+      createdAt: timestamp,
+      updatedAt: timestamp,
+    })
+    await enqueueSyncEvent({
+      storeId: STORE_ID,
+      eventType: 'customer.created',
+      idempotencyKey: 'pending-link-customer-001',
+      payload: { schemaVersion: 1, customer: { id: 'local-customer-1' } },
+    })
+
+    const result = await processStoreSync(STORE_ID)
+
+    expect(result.push).toMatchObject({ claimed: 0, synced: 0, failed: 0, remaining: 1 })
+    expect(rpc).not.toHaveBeenCalled()
+    expect(await db.syncOutbox.where('storeId').equals(STORE_ID).count()).toBe(1)
+  })
+
+  it('يبقي pending_link حاجزاً حتى عند وجود مؤشر مزامنة سابق', async () => {
+    await db.stores.put({
+      id: STORE_ID,
+      storeId: STORE_ID,
+      name: 'محل محلي لم يربط بعد',
+      activity: 'grocery',
+      role: 'owner',
+      ownerUserId: 'local-user-id',
+      syncStatus: 'pending_link',
+      preventNegativeStock: true,
+      onboardingCompleted: true,
+      createdAt: '2026-12-09T10:00:00.000Z',
+      updatedAt: '2026-12-09T10:00:00.000Z',
+    })
+    await db.syncCursors.put({
+      storeId: STORE_ID,
+      revision: 12,
+      updatedAt: '2026-12-09T10:05:00.000Z',
+    })
+    await enqueueSyncEvent({
+      storeId: STORE_ID,
+      eventType: 'customer.created',
+      idempotencyKey: 'pending-link-with-cursor-event',
+      payload: { schemaVersion: 1, customer: { id: 'pending-cursor-customer' } },
+    })
+    const rpc = vi.fn()
+    vi.mocked(getSupabaseClient).mockReturnValue({ rpc } as never)
+
+    const result = await processStoreSync(STORE_ID)
+
+    expect(result).toMatchObject({
+      push: { claimed: 0, synced: 0, failed: 0, remaining: 1 },
+      pulledTransactions: 0,
+      pulledChanges: 0,
+      revision: null,
+      bootstrapped: false,
+    })
+    expect(rpc).not.toHaveBeenCalled()
+    expect(await db.syncOutbox.toArray()).toMatchObject([{ status: 'pending', attempts: 0 }])
+    expect(await db.syncCursors.get(STORE_ID)).toMatchObject({ revision: 12 })
+  })
+
+  it('retries first-link bootstrap with the original setup key and snapshot request key', async () => {
+    const setupKey = '91000000-0000-4000-8000-000000000001'
+    const timestamp = '2026-12-09T10:00:00.000Z'
+    await db.stores.put({
+      id: STORE_ID, storeId: STORE_ID, name: 'محل محلي', activity: 'grocery',
+      role: 'owner', ownerUserId: 'local-user-id', syncStatus: 'pending_link',
+      currencyCode: 'YER', preventNegativeStock: true, onboardingCompleted: true,
+      createdAt: timestamp, updatedAt: timestamp,
+    })
+    await db.operations.put({
+      id: 'setup-operation-1', storeId: 'setup', dateKey: '2026-12-09',
+      operation: 'opening', idempotencyKey: setupKey, referenceId: STORE_ID,
+      createdAt: timestamp, updatedAt: timestamp,
+    })
+    let snapshotAttempts = 0
+    let linkAttempts = 0
+    const rpc = vi.fn(async (name: string, _args: Record<string, unknown>) => {
+      if (name === 'link_pending_store_for_current_user') {
+        linkAttempts += 1
+        return {
+          data: {
+            store_id: STORE_ID, owner_user_id: 'local-user-id',
+            owner_membership_status: 'active', owner_membership_role: 'owner',
+            currency_code: 'YER', protocol_version: 1,
+            request_outcome: linkAttempts === 1 ? 'created' : 'replayed',
+          },
+          error: null,
+        }
+      }
+      if (name === 'begin_store_snapshot') {
+        snapshotAttempts += 1
+        if (snapshotAttempts === 1) return { data: null, error: new Error('network unavailable') }
+        return {
+          data: {
+            snapshot_id: 'snapshot-link-1', store_id: STORE_ID, total_rows: 1,
+            base_revision: 7, created_at: timestamp, expires_at: '2026-12-10T10:00:00.000Z',
+          },
+          error: null,
+        }
+      }
+      if (name === 'read_store_changes') {
+        return {
+          data: {
+            store_id: STORE_ID, after_revision: 7, next_revision: 7,
+            current_revision: 7, has_more: false, transactions: [],
+          },
+          error: null,
+        }
+      }
+      if (name === 'finish_store_snapshot') {
+        return { data: null, error: null }
+      }
+      throw new Error(`Unexpected RPC: ${name}`)
+    })
+    const auth = { getUser: vi.fn(async () => ({ data: { user: { id: 'local-user-id' } }, error: null })) }
+    vi.mocked(getSupabaseClient).mockReturnValue({ auth, rpc } as never)
+
+    await expect(processStoreSync(STORE_ID)).rejects.toThrow('network unavailable')
+    expect(await db.stores.get(STORE_ID)).toMatchObject({ syncStatus: 'pending_link' })
+    expect(await db.syncCursors.get(STORE_ID)).toBeUndefined()
+
+    const result = await processStoreSync(STORE_ID)
+
+    expect(result).toMatchObject({ bootstrapped: true, revision: 7, push: { remaining: 0 } })
+    expect(await db.stores.get(STORE_ID)).toMatchObject({
+      syncStatus: 'linked',
+      syncBootstrap: {
+        setupIdempotencyKey: setupKey,
+        snapshotId: 'snapshot-link-1',
+        snapshotRequestKey: `link-bootstrap:${setupKey}`,
+        baseRevision: 7,
+      },
+    })
+    expect(await db.syncCursors.get(STORE_ID)).toMatchObject({ revision: 7 })
+    const linkCalls = rpc.mock.calls.filter(([name]) => name === 'link_pending_store_for_current_user')
+    const snapshotCalls = rpc.mock.calls.filter(([name]) => name === 'begin_store_snapshot')
+    expect(linkCalls).toHaveLength(2)
+    expect(linkCalls[0][1]).toEqual(linkCalls[1][1])
+    expect(linkCalls[0][1]).toMatchObject({ p_idempotency_key: setupKey, p_store_id: STORE_ID })
+    expect(snapshotCalls).toHaveLength(2)
+    expect(snapshotCalls[0][1]).toEqual(snapshotCalls[1][1])
+    expect(snapshotCalls[0][1]).toMatchObject({ p_request_key: `link-bootstrap:${setupKey}` })
+    expect(rpc).toHaveBeenCalledWith('finish_store_snapshot', {
+      p_snapshot_id: 'snapshot-link-1',
+    })
+  })
+
+  it('fails closed rather than recreating an expired snapshot request', async () => {
+    const setupKey = '91000000-0000-4000-8000-000000000002'
+    const timestamp = '2026-12-09T10:00:00.000Z'
+    await db.stores.put({
+      id: STORE_ID, storeId: STORE_ID, name: 'محل محلي', activity: 'grocery',
+      role: 'owner', ownerUserId: 'local-user-id', syncStatus: 'pending_link',
+      preventNegativeStock: true, createdAt: timestamp, updatedAt: timestamp,
+      syncBootstrap: {
+        setupIdempotencyKey: setupKey,
+        snapshotRequestKey: `link-bootstrap:${setupKey}`,
+        requestStartedAt: new Date(Date.now() - 21 * 60 * 60 * 1000).toISOString(),
+      },
+    })
+    await db.operations.put({
+      id: 'setup-operation-expired', storeId: 'setup', dateKey: '2026-12-09',
+      operation: 'opening', idempotencyKey: setupKey, referenceId: STORE_ID,
+      createdAt: timestamp, updatedAt: timestamp,
+    })
+    const rpc = vi.fn()
+    const auth = { getUser: vi.fn(async () => ({ data: { user: { id: 'local-user-id' } }, error: null })) }
+    vi.mocked(getSupabaseClient).mockReturnValue({ auth, rpc } as never)
+
+    await expect(processStoreSync(STORE_ID)).rejects.toThrow('انتهت نافذة استعادة طلب اللقطة بأمان')
+    expect(rpc).not.toHaveBeenCalled()
+    expect(await db.syncOutbox.where('storeId').equals(STORE_ID).count()).toBe(0)
+    expect(await db.stores.get(STORE_ID)).toMatchObject({ syncStatus: 'pending_link' })
+  })
+
+  it('blocks Outbox processing when the local store record is missing', async () => {
+    await enqueueSyncEvent({
+      storeId: STORE_ID,
+      eventType: 'customer.created',
+      idempotencyKey: 'missing-local-store-event-001',
+      payload: { schemaVersion: 1, customer: { id: 'missing-store-customer' } },
+    })
+
+    await expect(processStoreSync(STORE_ID))
+      .rejects.toThrow('سجل المحل غير موجود على هذا الجهاز')
+
+    expect(getSupabaseClient).not.toHaveBeenCalled()
+    expect(await db.syncOutbox.toArray()).toMatchObject([{ status: 'pending', attempts: 0 }])
+  })
+
+  it('blocks an unlinked local store when no prior cloud cursor proves its binding', async () => {
+    await db.stores.put({
+      id: STORE_ID,
+      storeId: STORE_ID,
+      name: 'محل غير مربوط',
+      activity: 'grocery',
+      role: 'owner',
+      ownerUserId: 'local-user-id',
+      preventNegativeStock: true,
+      createdAt: '2026-12-09T10:00:00.000Z',
+      updatedAt: '2026-12-09T10:00:00.000Z',
+    })
+
+    await expect(processStoreSync(STORE_ID))
+      .rejects.toThrow('لا يوجد ارتباط سحابي مؤكد')
+
+    expect(getSupabaseClient).not.toHaveBeenCalled()
+  })
+
   it('syncs a party before its opening debt and records both mappings', async () => {
     const rpc = mockRpc()
     const customerId = '30000000-0000-4000-8000-000000000001'
@@ -1178,6 +1401,46 @@ describe('ordered sync worker', () => {
     expect(rpc).not.toHaveBeenCalled()
   })
 
+  it('replays a failed Outbox request with the exact original event key', async () => {
+    const rpc = mockRpc()
+    const customerId = '92000000-0000-4000-8000-000000000001'
+    const eventKey = 'customer-opening-replay-001'
+    const event = await enqueueSyncEvent({
+      storeId: STORE_ID,
+      eventType: 'customer.created',
+      idempotencyKey: eventKey,
+      payload: {
+        schemaVersion: 1,
+        customer: {
+          id: customerId, storeId: STORE_ID, name: 'عميل إعادة المحاولة',
+          creditLimit: 0, balance: 0,
+          createdAt: '2026-12-09T10:00:00.000Z',
+          updatedAt: '2026-12-09T10:00:00.000Z',
+        },
+      },
+    })
+    // Simulate a committed server request whose response was lost in transit.
+    rpc.mockImplementationOnce(async () => ({ data: null, error: new Error('network response lost') } as never))
+
+    const first = await processSyncQueue(STORE_ID)
+    expect(first).toMatchObject({ synced: 0, failed: 1, remaining: 1 })
+    expect(await db.syncOutbox.get(event.id)).toMatchObject({
+      idempotencyKey: eventKey,
+      status: 'pending',
+      attempts: 1,
+    })
+
+    await db.syncOutbox.update(event.id, { nextAttemptAt: new Date(Date.now() - 1_000).toISOString() })
+    const second = await processSyncQueue(STORE_ID)
+
+    expect(second).toMatchObject({ synced: 1, failed: 0, remaining: 0 })
+    const eventCalls = rpc.mock.calls.filter(([name]) => name === 'apply_catalog_sync_event')
+    expect(eventCalls).toHaveLength(2)
+    expect(eventCalls[0][1]).toMatchObject({ p_event_key: eventKey, p_local_id: customerId })
+    expect(eventCalls[1][1]).toMatchObject({ p_event_key: eventKey, p_local_id: customerId })
+    expect(await db.syncOutbox.get(event.id)).toBeUndefined()
+  })
+
   it('leaves event types without a completed adapter untouched', async () => {
     mockRpc()
     await enqueueSyncEvent({
@@ -1300,6 +1563,11 @@ describe('ordered sync worker', () => {
   })
 
   it('blocks a legacy device with pending outbox events before uploading them', async () => {
+    await db.stores.put({
+      id: STORE_ID, storeId: STORE_ID, name: 'محل قديم', activity: 'mixed',
+      role: 'owner', preventNegativeStock: true,
+      createdAt: '2026-12-08T08:00:00.000Z', updatedAt: '2026-12-08T08:00:00.000Z',
+    })
     await enqueueSyncEvent({
       storeId: STORE_ID,
       eventType: 'product.created',
