@@ -86,6 +86,7 @@ export function PurchasesScreen({ store }: Props) {
   const [saving, setSaving] = useState(false)
   const [savingSupplier, setSavingSupplier] = useState(false)
   const [pendingIntents, setPendingIntents] = useState<OperationIntentRecord[]>([])
+  const [recoveryRevision, setRecoveryRevision] = useState(0)
 
   async function reload() {
     const [nextProducts, nextSuppliers, nextPurchases] = await Promise.all([
@@ -123,12 +124,14 @@ export function PurchasesScreen({ store }: Props) {
       if (active) setError(caught instanceof Error ? caught.message : 'تعذرت استعادة مسودة الشراء')
     })
     return () => { active = false }
-  }, [store.id])
+  }, [store.id, recoveryRevision])
 
   async function discardPending(intent: OperationIntentRecord) {
     await discardPendingOperationIntent(intent.id)
-    setPendingIntents((current) => current.filter((item) => item.id !== intent.id))
-    if (intent.operationType === 'purchase') {
+    const remaining = await listPendingOperationIntents(store.id, 'purchase')
+    setPendingIntents(remaining)
+    if (remaining.length > 0) setRecoveryRevision((value) => value + 1)
+    else {
       setDraftLines([])
       setSupplierId('')
       setCashPaid('')
