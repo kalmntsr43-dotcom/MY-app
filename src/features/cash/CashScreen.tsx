@@ -45,6 +45,7 @@ export function CashScreen({ store }: Props) {
   const [success, setSuccess] = useState('')
   const [savingAction, setSavingAction] = useState<'expense' | 'withdrawal' | 'close' | null>(null)
   const [pendingIntents, setPendingIntents] = useState<OperationIntentRecord[]>([])
+  const [pendingCashAction, setPendingCashAction] = useState<'expense' | 'withdrawal' | null>(null)
 
   async function reload() {
     setCash(await db.cashAccounts.where('storeId').equals(store.id).first() ?? null)
@@ -64,6 +65,7 @@ export function CashScreen({ store }: Props) {
       const latest = pending[pending.length - 1]
       if (!latest) return
       const command = latest.payload as { amount: number; note?: string; category?: string }
+      setPendingCashAction(latest.operationType === 'withdrawal' ? 'withdrawal' : 'expense')
       setAmount(String(command.amount))
       setNote(command.note ?? '')
       setCategory(command.category ?? '')
@@ -81,12 +83,17 @@ export function CashScreen({ store }: Props) {
     setAmount('')
     setNote('')
     setCategory('')
+    setPendingCashAction(null)
   }
 
   async function addExpense(withdrawal = false) {
     setError('')
     setSuccess('')
     if (savingAction) return
+    if (pendingCashAction && pendingCashAction !== (withdrawal ? 'withdrawal' : 'expense')) {
+      setError('أكمل نوع الحركة المحفوظة نفسه أو تجاهل المسودة أولاً')
+      return
+    }
     setSavingAction(withdrawal ? 'withdrawal' : 'expense')
     try {
       const value = parseIntegerAmount(amount)
@@ -106,6 +113,7 @@ export function CashScreen({ store }: Props) {
       setAmount('')
       setCategory('')
       setNote('')
+      setPendingCashAction(null)
       setPendingIntents((await listPendingOperationIntents(store.id)).filter((intent) => intent.operationType === 'expense' || intent.operationType === 'withdrawal'))
       setSuccess(withdrawal ? 'تم تسجيل السحب الشخصي' : 'تم تسجيل المصروف')
       await reload()
