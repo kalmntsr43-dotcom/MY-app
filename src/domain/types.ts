@@ -205,7 +205,7 @@ export interface CashAccount extends BaseRecord {
 
 export interface CashMovement extends BaseRecord {
   dateKey: string
-  type: 'sale' | 'purchase' | 'customer_payment' | 'supplier_payment' | 'expense' | 'withdrawal' | 'opening' | 'sale_return' | 'purchase_return' | 'damage' | 'stock_count' | 'sale_cancel' | 'purchase_cancel'
+  type: 'sale' | 'purchase' | 'customer_payment' | 'supplier_payment' | 'expense' | 'withdrawal' | 'opening' | 'sale_return' | 'purchase_return' | 'damage' | 'stock_count' | 'sale_cancel' | 'purchase_cancel' | 'employee_payment' | 'employee_advance_issued' | 'employee_advance_repayment' | 'employee_reversal'
   amount: number
   direction: 'in' | 'out'
   referenceId: EntityId
