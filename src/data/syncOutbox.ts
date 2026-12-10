@@ -165,6 +165,41 @@ export async function acknowledgeSyncEvent(id: string, leaseToken: string, now =
   })
 }
 
+export async function deferSyncEvent(
+  id: string,
+  leaseToken: string,
+  reason: string,
+  retryAfterMs = 30_000,
+  now = new Date(),
+): Promise<boolean> {
+  assertText(id, 'معرّف حدث المزامنة', 128)
+  assertText(leaseToken, 'رمز حجز حدث المزامنة', 128)
+  assertText(reason, 'سبب انتظار التبعية', 2_000)
+  if (!Number.isInteger(retryAfterMs) || retryAfterMs < 1_000 || retryAfterMs > 5 * 60_000) {
+    throw new Error('مدة انتظار تبعية المزامنة غير صالحة.')
+  }
+  if (!Number.isFinite(now.getTime())) throw new Error('وقت انتظار التبعية غير صالح.')
+
+  return db.transaction('rw', db.syncOutbox, async () => {
+    const event = await db.syncOutbox.get(id)
+    const nowIso = now.toISOString()
+    if (!event || event.status !== 'processing' || event.leaseToken !== leaseToken ||
+        !event.leaseExpiresAt || event.leaseExpiresAt <= nowIso) return false
+
+    await db.syncOutbox.put({
+      ...event,
+      status: 'pending',
+      nextAttemptAt: new Date(now.getTime() + retryAfterMs).toISOString(),
+      leaseExpiresAt: undefined,
+      leaseToken: undefined,
+      failureCategory: undefined,
+      lastError: reason,
+      updatedAt: nowIso,
+    })
+    return true
+  })
+}
+
 export async function releaseSyncEvent(
   id: string,
   leaseToken: string,
