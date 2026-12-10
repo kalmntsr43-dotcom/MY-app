@@ -346,7 +346,7 @@ RESET ROLE;
 
 SELECT ok(
   NOT has_table_privilege('authenticated','public.stores','INSERT'),
-  'the cloud-link draft preserves the earlier direct INSERT privilege closure'
+  'the official cloud-link migration preserves the earlier direct INSERT privilege closure'
 );
 
 SELECT ok(
