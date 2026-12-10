@@ -1323,3 +1323,85 @@ No SQL or RPC was executed; no production database or user/store data was querie
 - The snapshot product-variant omission is a confirmed static defect in the latest checked-in migration definition and must be fixed before claiming snapshot completeness for variant-enabled stores.
 - F14-04 remains active. `productVariant.updated` and `productVariant.archived` remain blocked before RPC dispatch.
 - Phase 14 remains **NOT VERIFIED / HOLD**.
+
+
+## 35. F14-29 — Cross-path entity coverage and snapshot/feed parity matrix
+
+**Disposition: documentation-only static audit. Two material product-variant coverage gaps remain; no code or SQL change is included.**
+
+### 35.1 Canonical entity-family comparison
+
+The checked-in implementation has four distinct coverage layers:
+1. Server trigger capture → `store_sync_change_log`.
+2. Pull parser and `applyStoreChangeTransaction` → accepted entity type, local table/embedded representation, and identity mapping.
+3. Snapshot materialization → `store_sync_snapshot_rows`.
+4. Snapshot hydration → reconstructed business rows, references, identity mappings, and base cursor.
+
+| Entity family | Change-feed capture | Pull/apply | Latest snapshot materialization | Hydration |
+|---|---|---|---|---|
+| Store | Yes | Yes; preserves device-specific role | Yes | Yes |
+| Product | Yes | Yes + mapping | Yes | Yes + mapping |
+| Product variant | Trigger added by `202612090003` | Yes + parent-product mapping | **Missing in latest function** | Supported + parent validation |
+| Customer / supplier | Yes | Yes + mapping | Yes | Yes + mapping |
+| Cash account / cash movement | Yes | Yes + mapping and movement reference normalization | Yes | Yes + mapping |
+| Expense | Yes | Yes + mapping | Yes | Yes + mapping |
+| Sale / sale line | Yes | Parent row + embedded line patch; mappings for both | Both rows | Parent with reconstructed lines + both mappings |
+| Purchase / purchase line | Yes | Parent row + embedded line patch; mappings for both | Both rows | Parent with reconstructed lines + both mappings |
+| Debt | Yes | Yes + party and invoice reference mapping | Yes | Yes + party relationship validation |
+| Payment / allocation | Yes | Both mapped; allocation references payment and debt | Both rows | Both reconstructed + reference validation |
+| Stock movement / count / damage | Yes | Yes + product/reference normalization | All three | All three + product validation |
+| Sale return / return line | Yes | Parent and embedded line patches; line links to sale line | Both rows | Parent with return lines + sale-line validation |
+| Purchase return / return line | Yes | Parent and embedded line patches; line links to purchase line | Both rows | Parent with return lines + purchase-line validation |
+| Day close | Yes | Yes; not an entity mapping type | Yes | Yes; no mapping by design |
+| Suspended cart | Yes | Yes; product/customer references normalized; delete allowed | Yes | Yes; legacy product-local IDs translated through snapshot mapping rows |
+| Sync entity mapping | No dedicated change-feed entity type/trigger | Not applied as a business change | Yes | Read for suspended-cart translation and as a fallback; new-device identity mappings are rebuilt from business rows |
+
+### 35.2 Material gap A — Product variants absent from effective snapshot
+
+This confirms the F14-28 finding at coverage-matrix level:
+- The effective `begin_store_snapshot` definition in `202612100002_phase10_snapshot_request_idempotency.sql` has no `productVariant` row source.
+- Hydration supports variants, but cannot recreate rows absent from the snapshot.
+- If variant-bearing sale, purchase, or return lines are present, hydration's reference validation rejects the snapshot because the referenced variant is missing.
+- If no current document references a variant, the snapshot may appear to restore successfully while silently omitting catalog variants.
+
+**Disposition: P1 snapshot completeness defect.** Restore the variant row source in a forward-only migration that preserves the durable request/tombstone behavior. Historical migration files remain untouched in this audit.
+
+### 35.3 Material gap B — No backfill for variants that existed before trigger installation
+
+- The original feed trigger installation in `20261208191440_store_incremental_change_feed.sql` did not include `product_variants`.
+- The later `202612090003_add_product_variant_sync_capture_and_snapshots.sql` adds a trigger for future INSERT/UPDATE/DELETE operations and updates the snapshot definition at that time.
+- Trigger installation does not itself append pre-existing product-variant rows to `store_sync_change_log`.
+- Therefore a device whose feed cursor is already beyond the time variants were created will not receive those pre-existing variants merely because the new trigger exists. Subsequent edits may emit a change, but untouched legacy variants have no guaranteed feed event.
+- Since the latest snapshot replacement also omitted variants, neither incremental feed nor a fresh snapshot is statically proven to recover the complete pre-existing variant catalog.
+
+**Disposition: P1 historical coverage gap.** A separately designed, revision-safe backfill or a controlled full-resync/version transition is required. A naive trigger replay/backfill without cursor and transaction coordination could duplicate or reorder revisions; no such operation was attempted.
+
+### 35.4 Change-feed and snapshot parity observations
+
+- All other business entity families in the current parser's `ENTITY_TYPES` have corresponding feed capture and apply paths, and their row families are present in the latest snapshot query and hydration grouping.
+- `syncEntityMapping` is intentionally not a feed business entity. Device-local aliases are not portable device identities; hydration rebuilds a new device's mappings from server entity UUIDs. Snapshot mapping rows are additionally used to translate suspended-cart product references that may contain an older local product UUID.
+- `saleLine`, `purchaseLine`, `saleReturnLine`, and `purchaseReturnLine` are separately captured and snapshotted, then folded into parent documents during local apply/hydration. They are not independent Dexie tables.
+- `dayClose` and `suspendedCart` are synchronized data but are not in `SyncEntityType` mapping taxonomy. This is consistent with the current design, not automatically a missing mapping.
+- Feed application applies each complete server revision, all associated mappings/line patches, and the cursor in one Dexie transaction. Snapshot hydration similarly writes business tables, mappings, and the base cursor atomically.
+- Snapshot materialization captures the base revision while holding the store sync-state row lock. Pull resumes from that base revision, preventing a write from being committed between the snapshot view and its cursor under the documented locking design.
+- Server feed change capture does not emit a separate `syncEntityMapping` change. This is acceptable only while remote identity is derivable from server entity UUIDs and local aliases remain device-local; any future server-side identity model change must revisit this assumption.
+
+### 35.5 Required remediation / later acceptance checklist (not implemented)
+
+1. Add `productVariant` to the effective snapshot UNION in a new forward-only migration; preserve all logic from `202612100002` for request identity, tombstones, expiration, and base revision.
+2. Design a safe one-time historical variant backfill or force a versioned snapshot resync. Specify how it coordinates with `store_sync_state`, row locks, active cursors, and the trigger to avoid gaps or duplicate revisions.
+3. Build one machine-checkable coverage manifest linking each entity type to: server source table, trigger, feed enum/parser, apply table/embedded parent, reference normalizer, mapping policy, snapshot source, hydration group, and cursor behavior.
+4. For every row in the manifest, test create/update/delete policy. Financial/reference deletes should remain fail-closed unless a documented tombstone protocol is introduced; suspended-cart deletion remains the currently supported exception.
+5. Test snapshot-to-feed handoff at base revision with writes immediately before, during, and after snapshot creation; include multiple changes in one transaction and paginated feed boundaries.
+6. Test variant-only catalog, old variant with no later edit, variant referenced by sale/purchase/return lines, and variants created concurrently with the historical backfill.
+7. Add count/identity reconciliation: per-entity snapshot source count versus downloaded count; verify all parent-child references and all mapping targets before cursor commit.
+8. Preserve the existing multi-device mapping model from F14-27; do not reintroduce global one-local-per-remote uniqueness.
+
+### 35.6 F14-29 disposition and guardrails
+
+- Completed as a static source/migration coverage audit and documentation update only.
+- No application source, `src/domain/`, SQL/migration, production Supabase, stores/accounts, `master`, or Vercel changes.
+- No tests, lint, typecheck, build, SQL execution, database session, live RPC, or device trial were run; all remain deferred under the development-first plan.
+- Product-variant snapshot omission and missing historical feed backfill are both documented as P1 gaps. They are not fixed by this audit.
+- F14-04 remains active; `productVariant.updated` and `productVariant.archived` remain fail-closed before RPC dispatch.
+- Phase 14 remains **NOT VERIFIED / HOLD**.
