@@ -58,6 +58,14 @@ export function getSyncEventDependencies(event: Pick<SyncOutboxRecord, 'eventTyp
       addUnique(dependencies, 'product', variant?.productId, 'المنتج الأب')
       break
     }
+    case 'productVariant.updated':
+    case 'productVariant.archived': {
+      const variant = asRecord(payload.variant)
+      const baseVariant = asRecord(payload.baseVariant)
+      addUnique(dependencies, 'product', variant?.productId, 'المنتج الأب')
+      addUnique(dependencies, 'productVariant', baseVariant?.id ?? variant?.id, 'متغير المنتج')
+      break
+    }
     case 'product.updated':
     case 'product.archived': {
       const product = asRecord(payload.product)
