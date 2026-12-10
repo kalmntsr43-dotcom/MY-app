@@ -43,7 +43,19 @@ function parseAccessState(value: unknown): AccessState {
   if (typeof record.is_allowed !== 'boolean') {
     throw new Error('تعذر التحقق من صلاحية الحساب.')
   }
-  if ((status === 'blocked') !== (accessMode === 'blocked') || (record.is_allowed && (status !== 'active' || !['trial', 'subscription'].includes(String(accessMode)))) || (accessMode === 'expired' && record.is_allowed)) {
+  const now = Date.now()
+  const trialStartMs = Date.parse(trialStartedAt)
+  const subscriptionUntilMs = typeof subscriptionUntil === 'string' ? Date.parse(subscriptionUntil) : null
+  if (trialStartMs > now) {
+    throw new Error('تاريخ بدء التجربة لا يمكن أن يكون في المستقبل.')
+  }
+  if (
+    (status === 'blocked') !== (accessMode === 'blocked') ||
+    (record.is_allowed && (status !== 'active' || !['trial', 'subscription'].includes(String(accessMode)))) ||
+    (accessMode === 'expired' && (record.is_allowed || remainingDays !== 0)) ||
+    (accessMode === 'trial' && (remainingDays === 0 || (subscriptionUntilMs !== null && subscriptionUntilMs > now))) ||
+    (accessMode === 'subscription' && (subscriptionUntilMs === null || subscriptionUntilMs <= now || remainingDays === 0))
+  ) {
     throw new Error('بيانات صلاحية الحساب متعارضة. أعد المحاولة أو تواصل مع الدعم.')
   }
   return {
