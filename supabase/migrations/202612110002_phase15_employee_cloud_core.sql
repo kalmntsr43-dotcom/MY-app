@@ -242,6 +242,7 @@ revoke all on function public.employee_cloud_record_work(uuid,uuid,uuid,date,tex
 revoke all on function public.employee_cloud_approve_work(uuid,uuid,text) from public,anon,authenticated;
 revoke all on function public.employee_cloud_post_cash_movement(uuid,uuid,uuid,text,bigint,date,text,text) from public,anon,authenticated;
 revoke all on function public.employee_cloud_bundle(uuid) from public,anon,authenticated;
+grant execute on function public.employee_cloud_role_ok(uuid) to authenticated;
 grant execute on function public.employee_cloud_create(uuid,text,text,text,date,text) to authenticated;
 grant execute on function public.employee_cloud_set_pay_term(uuid,uuid,text,bigint,text,integer,date) to authenticated;
 grant execute on function public.employee_cloud_record_work(uuid,uuid,uuid,date,text,integer,text,text) to authenticated;
