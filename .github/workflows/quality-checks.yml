@@ -1,3 +1,4 @@
+# Phase 10 isolated-scope validation workflow.
 name: Quality checks
 
 on:
