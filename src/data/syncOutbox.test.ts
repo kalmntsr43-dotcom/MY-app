@@ -1,6 +1,7 @@
 import 'fake-indexeddb/auto'
+import Dexie from 'dexie'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { db } from './db'
+import { db, ShopDatabase } from './db'
 import {
   acknowledgeSyncEvent,
   claimSyncEvents,
@@ -305,4 +306,70 @@ describe('durable sync outbox queue', () => {
     const [independentClaim] = await claimSyncEvents('store-a', 1, 30_000, afterFirstDeferral)
     expect(independentClaim.id).toBe(independent.id)
   })
+
+  it('repairs only processing rows with missing or invalid lease expiry during Dexie v10 upgrade', async () => {
+    const name = `f14-37-legacy-${crypto.randomUUID()}`
+    const legacy = new Dexie(name)
+    legacy.version(9).stores({
+      syncOutbox: 'id, storeId, idempotencyKey, status, nextAttemptAt, createdAt, [storeId+status+nextAttemptAt], [storeId+createdAt], [storeId+idempotencyKey]',
+    })
+
+    const base = {
+      storeId: 'store-a',
+      eventType: 'sale.created' as const,
+      idempotencyKey: 'stable-operation-key',
+      payload: { total: 725, lines: [{ productId: 'p-1', quantity: 2 }] },
+      attempts: 3,
+      nextAttemptAt: '2026-12-08T11:00:00.000Z',
+      createdAt: '2026-12-08T10:00:00.000Z',
+      updatedAt: '2026-12-08T11:00:00.000Z',
+      lastError: 'previous network interruption',
+      dependencyDeferredAt: '2026-12-08T10:30:00.000Z',
+    }
+    await legacy.open()
+    await legacy.table('syncOutbox').bulkAdd([
+      { ...base, id: 'missing-expiry', status: 'processing', leaseToken: 'orphan-token' },
+      { ...base, id: 'invalid-expiry', status: 'processing', leaseExpiresAt: 'not-a-date', leaseToken: 'orphan-token' },
+      { ...base, id: 'live-lease', status: 'processing', leaseExpiresAt: '2026-12-08T12:00:30.000Z', leaseToken: 'live-token' },
+      { ...base, id: 'expired-lease', status: 'processing', leaseExpiresAt: '2026-12-08T11:59:59.000Z', leaseToken: 'expired-token' },
+      { ...base, id: 'pending-row', status: 'pending', leaseToken: undefined, leaseExpiresAt: undefined },
+    ])
+    legacy.close()
+
+    const upgraded = new ShopDatabase(name)
+    try {
+      await upgraded.open()
+      const missing = await upgraded.syncOutbox.get('missing-expiry')
+      const invalid = await upgraded.syncOutbox.get('invalid-expiry')
+      expect(missing).toMatchObject({
+        id: 'missing-expiry', storeId: 'store-a', eventType: 'sale.created',
+        idempotencyKey: 'stable-operation-key', payload: base.payload,
+        attempts: 3, status: 'pending', nextAttemptAt: base.nextAttemptAt,
+        createdAt: base.createdAt, updatedAt: base.updatedAt,
+        lastError: base.lastError, dependencyDeferredAt: base.dependencyDeferredAt,
+      })
+      expect(missing?.leaseExpiresAt).toBeUndefined()
+      expect(missing?.leaseToken).toBeUndefined()
+      expect(invalid).toMatchObject({
+        id: 'invalid-expiry', idempotencyKey: 'stable-operation-key',
+        payload: base.payload, attempts: 3, status: 'pending',
+      })
+      expect(invalid?.leaseExpiresAt).toBeUndefined()
+      expect(invalid?.leaseToken).toBeUndefined()
+
+      await expect(upgraded.syncOutbox.get('live-lease')).resolves.toMatchObject({
+        status: 'processing', leaseExpiresAt: '2026-12-08T12:00:30.000Z', leaseToken: 'live-token',
+      })
+      await expect(upgraded.syncOutbox.get('expired-lease')).resolves.toMatchObject({
+        status: 'processing', leaseExpiresAt: '2026-12-08T11:59:59.000Z', leaseToken: 'expired-token',
+      })
+      await expect(upgraded.syncOutbox.get('pending-row')).resolves.toMatchObject({
+        status: 'pending', idempotencyKey: 'stable-operation-key', payload: base.payload,
+      })
+    } finally {
+      upgraded.close()
+      await upgraded.delete()
+    }
+  })
+
 })
