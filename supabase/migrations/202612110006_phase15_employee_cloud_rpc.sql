@@ -221,6 +221,10 @@ begin
   if p_amount_yer<=0 or p_standard_units<=0 or p_frequency not in ('daily','weekly','monthly') or p_work_unit not in ('day','shift','hour') or (p_frequency='daily' and p_standard_units<>1) then raise exception 'employee_pay_term_invalid'; end if;
   perform 1 from public.employees where store_id=p_store_id and id=p_employee_id and status='active' for update;
   if not found then raise exception 'employee_not_found_or_inactive'; end if;
+  if exists(select 1 from public.employee_pay_terms where store_id=p_store_id and employee_id=p_employee_id
+      and effective_to is not null and effective_from<=p_effective_from and effective_to>=p_effective_from) then
+    raise exception 'employee_pay_term_overlap';
+  end if;
   if exists(select 1 from public.employee_pay_terms where store_id=p_store_id and employee_id=p_employee_id and effective_to is null and effective_from>=p_effective_from) then raise exception 'employee_pay_term_overlap'; end if;
   update public.employee_pay_terms set effective_to=p_effective_from-1,updated_at=now()
    where store_id=p_store_id and employee_id=p_employee_id and effective_to is null and effective_from<p_effective_from;
