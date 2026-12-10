@@ -1845,4 +1845,80 @@ it('renews the active Outbox lease while a remote RPC is still pending', async (
       payload: blocked.payload,
     })
   })
+
+  it('resumes a deferred variant-create event after its parent mapping arrives with the original identity and key', async () => {
+    vi.useFakeTimers()
+    const startedAt = new Date('2026-12-10T09:00:00.000Z')
+    vi.setSystemTime(startedAt)
+    try {
+      const variantId = '97000000-0000-4000-8000-000000000001'
+      const productId = '98000000-0000-4000-8000-000000000001'
+      const eventId = '99000000-0000-4000-8000-000000000001'
+      const idempotencyKey = 'variant-parent-resume-original-key'
+      const payload = {
+        schemaVersion: 1,
+        variant: {
+          id: variantId, storeId: STORE_ID, productId,
+          quantity: 0, stockValue: 0, retailPrice: 150, wholesalePrice: 120, reorderLevel: 0,
+        },
+        product: { id: productId, storeId: STORE_ID },
+      }
+      const event = await enqueueSyncEvent({
+        id: eventId,
+        storeId: STORE_ID,
+        eventType: 'productVariant.created',
+        idempotencyKey,
+        payload,
+      })
+      const rpc = vi.fn(async (name: string, args: Record<string, unknown>) => {
+        expect(name).toBe('apply_product_variant_sync_event')
+        return {
+          data: { ok: true, entityType: 'productVariant', localId: variantId, remoteId: '97000000-0000-4000-8000-000000000099' },
+          error: null,
+        }
+      })
+      vi.mocked(getSupabaseClient).mockReturnValue({ rpc } as never)
+
+      const firstPass = await processSyncQueue(STORE_ID)
+      expect(firstPass).toMatchObject({ claimed: 1, synced: 0, failed: 0, blockedByDependencies: 1, remaining: 1 })
+      expect(await db.syncOutbox.get(eventId)).toMatchObject({
+        id: eventId,
+        status: 'pending',
+        attempts: 0,
+        idempotencyKey,
+        payload,
+        dependencyDeferredAt: startedAt.toISOString(),
+      })
+      expect(rpc).not.toHaveBeenCalled()
+
+      await saveSyncEntityMapping({
+        storeId: STORE_ID,
+        entityType: 'product',
+        localId: productId,
+        remoteId: '98000000-0000-4000-8000-000000000099',
+      })
+      await vi.advanceTimersByTimeAsync(30_000)
+
+      const resumed = await processSyncQueue(STORE_ID)
+      expect(resumed).toMatchObject({ claimed: 1, synced: 1, failed: 0, blockedByDependencies: 0, remaining: 0 })
+      expect(rpc).toHaveBeenCalledTimes(1)
+      expect(rpc).toHaveBeenCalledWith('apply_product_variant_sync_event', expect.objectContaining({
+        p_store_id: STORE_ID,
+        p_local_variant_id: variantId,
+        p_remote_product_id: '98000000-0000-4000-8000-000000000099',
+        p_event_key: idempotencyKey,
+      }))
+      expect(await db.syncOutbox.get(eventId)).toBeUndefined()
+      expect(await getSyncEntityMapping(STORE_ID, 'productVariant', variantId)).toMatchObject({
+        remoteId: '97000000-0000-4000-8000-000000000099',
+      })
+
+      const afterAck = await processSyncQueue(STORE_ID)
+      expect(afterAck).toMatchObject({ claimed: 0, synced: 0, failed: 0, remaining: 0 })
+      expect(rpc).toHaveBeenCalledTimes(1)
+      expect(event).toMatchObject({ id: eventId, idempotencyKey, payload })
+    } finally {
+      vi.useRealTimers()
+    }
+  })
 })
