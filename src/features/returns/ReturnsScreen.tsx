@@ -32,6 +32,7 @@ export function ReturnsScreen({ store }: Props) {
   const [audits, setAudits] = useState<AuditRecord[]>([])
   const [pendingIntents, setPendingIntents] = useState<OperationIntentRecord[]>([])
   const [recoveryRevision, setRecoveryRevision] = useState(0)
+  const [pendingReturnAction, setPendingReturnAction] = useState<'sale-return' | 'purchase-return' | 'sale-cancel' | 'purchase-cancel' | null>(null)
 
   async function reload() {
     setSales(await db.sales.where('storeId').equals(store.id).toArray())
@@ -52,6 +53,7 @@ export function ReturnsScreen({ store }: Props) {
       const latest = all[all.length - 1]
       if (!latest) return
       const command = latest.payload as Record<string, unknown>
+      setPendingReturnAction(latest.operationType as 'sale-return' | 'purchase-return' | 'sale-cancel' | 'purchase-cancel')
       if (latest.operationType === 'sale-return') {
         const sale = await db.sales.get(String(command.saleId))
         const line = (command.lines as Array<{ saleLineId: string; quantity: number }> | undefined)?.[0]
@@ -86,6 +88,7 @@ export function ReturnsScreen({ store }: Props) {
     const types = ['sale-return', 'purchase-return', 'sale-cancel', 'purchase-cancel']
     const pending = (await listPendingOperationIntents(store.id)).filter((intent) => types.includes(intent.operationType))
     setPendingIntents(pending)
+    if (pending.length === 0) setPendingReturnAction(null)
     if (pending.length > 0) setRecoveryRevision((value) => value + 1)
   }
 
@@ -114,6 +117,7 @@ export function ReturnsScreen({ store }: Props) {
     setError('')
     setSuccess('')
     if (savingAction) return
+    if (pendingReturnAction && pendingReturnAction !== 'sale-return') { setError('أكمل المسودة المحفوظة أولاً أو تجاهلها قبل بدء نوع آخر'); return }
     setSavingAction('sale-return')
     try {
       if (!saleId || saleProductId === '' || !selectedSaleLine) throw new Error('اختر فاتورة البيع وسطر الصنف المرتجع')
@@ -141,6 +145,7 @@ export function ReturnsScreen({ store }: Props) {
     setError('')
     setSuccess('')
     if (savingAction) return
+    if (pendingReturnAction && pendingReturnAction !== 'purchase-return') { setError('أكمل المسودة المحفوظة أولاً أو تجاهلها قبل بدء نوع آخر'); return }
     setSavingAction('purchase-return')
     try {
       if (!purchaseId || purchaseProductId === '' || !selectedPurchaseLine) throw new Error('اختر فاتورة الشراء وسطر الصنف المرتجع')
@@ -167,6 +172,7 @@ export function ReturnsScreen({ store }: Props) {
     setError('')
     setSuccess('')
     if (savingAction) return
+    if (pendingReturnAction && pendingReturnAction !== 'sale-cancel') { setError('أكمل المسودة المحفوظة أولاً أو تجاهلها قبل بدء نوع آخر'); return }
     if (!saleId) { setError('اختر فاتورة البيع'); return }
     if (!window.confirm('سيتم إنشاء قيد عكسي لإلغاء فاتورة البيع. هل تريد المتابعة؟')) return
     setSavingAction('sale-cancel')
@@ -191,6 +197,7 @@ export function ReturnsScreen({ store }: Props) {
     setError('')
     setSuccess('')
     if (savingAction) return
+    if (pendingReturnAction && pendingReturnAction !== 'purchase-cancel') { setError('أكمل المسودة المحفوظة أولاً أو تجاهلها قبل بدء نوع آخر'); return }
     if (!purchaseId) { setError('اختر فاتورة الشراء'); return }
     if (!window.confirm('سيتم إنشاء قيد عكسي لإلغاء فاتورة الشراء. هل تريد المتابعة؟')) return
     setSavingAction('purchase-cancel')
