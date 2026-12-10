@@ -75,7 +75,7 @@ describe('نسخة النقل المحمولة الكاملة', () => {
     await db.delete()
     await db.open()
 
-    const count = await importPortableBackup(parsePortableBackupText(JSON.stringify(backup)))
+    const count = await importPortableBackup(await parsePortableBackupText(JSON.stringify(backup)))
     expect(count).toBe(3)
     expect(await db.stores.get(store.id)).toMatchObject({ name: 'محل النقل' })
     expect(await db.syncOutbox.get('outbox-restore')).toMatchObject({
