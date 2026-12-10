@@ -206,7 +206,6 @@ export class ShopDatabase extends Dexie {
       employeeWorkEntries: 'id, storeId, employeeId, payTermId, workDate, status, idempotencyKey, [storeId+idempotencyKey], [storeId+employeeId+workDate]',
       employeeLedgerEntries: 'id, storeId, employeeId, movementType, dateKey, idempotencyKey, workEntryId, reversalOfId, [storeId+idempotencyKey], [storeId+employeeId+dateKey]',
     })
-<<<<<<< HEAD
     this.version(9).stores({
       operationIntents: 'id, storeId, operationType, fingerprint, createdAt, [storeId+operationType+fingerprint]',
     })
@@ -236,8 +235,6 @@ export class ShopDatabase extends Dexie {
         delete record.leaseToken
       })
     })
-=======
->>>>>>> origin/feature/phase-7-restaurant-orders-2026-12-09
   }
 }
 
