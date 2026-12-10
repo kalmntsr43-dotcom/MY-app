@@ -57,6 +57,7 @@ export function InventoryScreen({ store }: Props) {
   const [loading, setLoading] = useState(true)
   const [savingAction, setSavingAction] = useState<'count' | 'damage' | null>(null)
   const [pendingIntents, setPendingIntents] = useState<OperationIntentRecord[]>([])
+  const [pendingInventoryAction, setPendingInventoryAction] = useState<'count' | 'damage' | null>(null)
 
   async function reload() {
     setLoading(true)
@@ -75,7 +76,6 @@ export function InventoryScreen({ store }: Props) {
 
   useEffect(() => {
     let active = true
-    setVariantId('')
     if (!productId) { setVariants([]); return () => { active = false } }
     db.productVariants.where('[storeId+productId]').equals([store.id, productId])
       .toArray()
@@ -97,6 +97,7 @@ export function InventoryScreen({ store }: Props) {
       const latest = pending[pending.length - 1]
       if (!latest) return
       const command = latest.payload as { productId: string; variantId?: string; actualQuantity?: number; quantity?: number; note?: string }
+      setPendingInventoryAction(latest.operationType === 'stock-count' ? 'count' : 'damage')
       setProductId(command.productId)
       setVariantId(command.variantId ?? '')
       if (latest.operationType === 'stock-count') setActualQuantity(String(command.actualQuantity ?? 0))
@@ -115,6 +116,7 @@ export function InventoryScreen({ store }: Props) {
   async function discardPending(intent: OperationIntentRecord) {
     await discardPendingOperationIntent(intent.id)
     setPendingIntents((current) => current.filter((item) => item.id !== intent.id))
+    setPendingInventoryAction(null)
     setProductId('')
     setVariantId('')
     setActualQuantity('0')
@@ -132,6 +134,7 @@ export function InventoryScreen({ store }: Props) {
     setError('')
     setSuccess('')
     if (savingAction) return
+    if (pendingInventoryAction && pendingInventoryAction !== 'count') { setError('أكمل مسودة التلف المحفوظة أو تجاهلها أولاً'); return }
     setSavingAction('count')
     try {
       if (!productId) throw new Error('يرجى اختيار الصنف')
@@ -141,6 +144,7 @@ export function InventoryScreen({ store }: Props) {
         (idempotencyKey) => recordStockCount(store.id, productId, command.actualQuantity, undefined, idempotencyKey, undefined, variantId || undefined),
       )
       setPendingIntents((await listPendingOperationIntents(store.id)).filter((intent) => intent.operationType === 'stock-count' || intent.operationType === 'inventory-damage'))
+      setPendingInventoryAction(null)
       setSuccess(`فرق الجرد: ${count.difference}`)
       await reload()
     } catch (caught) {
@@ -154,6 +158,7 @@ export function InventoryScreen({ store }: Props) {
     setError('')
     setSuccess('')
     if (savingAction) return
+    if (pendingInventoryAction && pendingInventoryAction !== 'damage') { setError('أكمل مسودة الجرد المحفوظة أو تجاهلها أولاً'); return }
     setSavingAction('damage')
     try {
       if (!productId) throw new Error('يرجى اختيار الصنف')
@@ -247,6 +252,7 @@ export function InventoryScreen({ store }: Props) {
         <p className="text-xs font-bold text-[#0B6B65]">تحديث الكميات</p><h2 className="mt-1 font-bold text-[#16324F] dark:text-slate-100">اختيار صنف للجرد أو التلف</h2>
         <select className="mt-3 min-h-12 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 transition focus:border-[#0B6B65] focus:outline-none focus:ring-2 focus:ring-[#0B6B65]/10 dark:border-slate-600 dark:bg-[#0B1D30] dark:text-slate-100" value={productId} onChange={(event) => {
           const value = event.target.value
+          setVariantId('')
           setProductId(value)
           const product = products.find((item) => item.id === value)
           if (product) setActualQuantity(String(product.quantity))
