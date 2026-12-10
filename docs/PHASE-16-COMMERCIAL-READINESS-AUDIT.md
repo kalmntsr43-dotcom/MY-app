@@ -318,3 +318,14 @@ No new production migration was added because the current migration set already 
 First push-triggered workflow run: 48618293792 on commit 3cd24a7c5891754edc49217814cd298eb7aa5e73. At the time this section was written, GitHub reported the run as pending and had not yet exposed its job result. Its result must be recorded separately after completion; authored scripts and a pending run are not evidence of passing scenarios.
 
 Employee cloud sync and product-variant update/archive CAS remain guarded and are not implemented by this workflow. No merge, production SQL, production database connection or Vercel deployment is authorized by this preparation work.
+
+
+## Production migration reconciliation gate — 2026-12-10
+
+A read-only comparison of the intended production project's migration ledger against the tracked branch migration directory found 64 applied ledger rows versus 55 tracked SQL files: 40 exact version/name matches, 14 same-name migrations with different version prefixes, 10 production migration names without matching source files, and one branch-only `product_variants_canonical_foundation` migration. This prevents safe direct application of the branch migration directory to production. The complete mapping and safe reconciliation procedure are recorded in `docs/PRODUCTION-MIGRATION-RECONCILIATION-2026-12-10.md`.
+
+No production DDL, migration-ledger repair, or data mutation was performed. PR #14 remains unmerged. The migration reconciliation gate is blocking until all ten missing source migrations are recovered/reconstructed, the fourteen timestamp pairs are proven equivalent, and the branch-only canonical foundation file is classified.
+
+The isolated Phase 14/15 harness now successfully starts local Supabase, applies all tracked migrations, creates synthetic Auth users, and clones the local database into the reserved test database after excluding privileged extension ACL/default-ACL entries. The next observed failure was a false-positive locality guard: PostgreSQL inside Docker reports its container-private server address although the connection URL uses loopback. The test launcher and SQL adapter were changed to validate the supplied client URL host (`localhost`, `127.*`, or `::1`) and the `phase14_test_*` database name. A fresh CI run is required to validate the corrected harness; the previous Phase 14/15 scenario run did not pass because it stopped at that guard.
+
+The Phase 15 identity runner now independently validates the loopback connection URL and reserved database name before executing its SQL matrix. This remains database authorization-context testing, not end-to-end bearer-token/API-gateway testing.
