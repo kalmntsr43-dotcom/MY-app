@@ -104,7 +104,7 @@ export function HomeDashboard({ store }: Props) {
           </ol>
         </section>
       )}
-      <section className="mt-6" aria-labelledby="today-summary-title">
+      <section className="mt-6" aria-labelledby="today-summary-title" aria-busy={loading}>
         <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
           <div>
             <h2 id="today-summary-title" className="text-lg font-black tracking-tight text-[#0f2238]">نظرة سريعة على المحل</h2>
@@ -116,7 +116,8 @@ export function HomeDashboard({ store }: Props) {
         </div>
 
         {loading ? (
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3" role="status" aria-label="جارٍ تحميل ملخص المحل">
+            <span className="sr-only">جارٍ تحميل ملخص المحل</span>
             {cards.map((card) => <div key={card.label} className="h-28 animate-pulse rounded-2xl border border-slate-200/80 bg-white" />)}
           </div>
         ) : error ? (
@@ -179,6 +180,12 @@ export function HomeDashboard({ store }: Props) {
           </div>
         )}
       </section>
+
+      {!loading && !error && data.productCount > 0 && data.sales === 0 && (
+        <p className="mt-4 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm leading-6 text-slate-600" role="status">
+          لم تُسجّل مبيعات صافية اليوم بعد. يمكنك البدء من زر البيع السريع.
+        </p>
+      )}
 
       {!loading && !error && (data.lowStock > 0 || data.customerDebt > 0 || data.supplierDebt > 0) && (
         <section className="mt-6" aria-labelledby="follow-up-title">
