@@ -20,7 +20,7 @@ import { hydrateEmptyStoreFromSnapshot } from './storeHydration'
 const OUTBOX_LEASE_MS = 30_000
 const OUTBOX_HEARTBEAT_MS = 10_000
 
-const SUPPORTED_EVENTS: SyncEventType[] = [
+export const SUPPORTED_SYNC_EVENTS: SyncEventType[] = [
   'cash.opening_created',
   'product.created',
   'productVariant.created',
@@ -77,7 +77,7 @@ function requiredNumber(value: unknown, label: string): number {
   return value
 }
 
-function expectedEntityType(eventType: SyncEventType): SyncWorkerEntityType {
+export function expectedEntityType(eventType: SyncEventType): SyncWorkerEntityType {
   switch (eventType) {
     case 'product.created':
     case 'product.updated':
@@ -932,7 +932,7 @@ export async function processSyncQueue(
     limit,
     30_000,
     new Date(),
-    SUPPORTED_EVENTS,
+    SUPPORTED_SYNC_EVENTS,
   )
   let synced = 0
   let failed = 0
