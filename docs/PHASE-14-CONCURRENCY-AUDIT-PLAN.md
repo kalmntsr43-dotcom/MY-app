@@ -2633,3 +2633,21 @@ Employee schema/RPC design preserves store-scoped FKs, unique work and ledger in
 The contract includes 22 isolated acceptance fixtures, RLS/SECURITY DEFINER controls, feed/snapshot projection requirements, and explicit migration reconciliation gates. It does not authorize SQL or runtime changes.
 
 **Scope guardrails:** documentation only; no database connection, SQL, DDL, migrations, source/domain changes, Supabase, production data, stores/accounts, `master`, or Vercel changes. No tests/lint/typecheck/build/runtime tests. F14-04 remains unchanged; portable relink remains disabled. Phase 14 remains **NOT VERIFIED / HOLD**.
+
+
+## 59. F14-53 — Change Feed, snapshot, mapping, and local-apply extension design
+
+**Disposition: CROSS-LAYER DESIGN RECORDED / IMPLEMENTATION HOLD.** Detailed contract: `docs/PHASE-14-F14-53-FEED-SNAPSHOT-APPLY-DESIGN.md`.
+
+The design defines distinct feed entities and local mirror tables for:
+- `employee`, `employeePayTerm`, `employeeWorkEntry`, `employeeLedgerEntry`;
+- `operationReceipt` (completed server business receipts only);
+- `serverAuditLog` (append-only server audit evidence).
+
+It keeps local `operations` and `audits` separate from server receipt/audit mirrors. Existing `dayClose` and `cashAccount` support is retained, not redundantly added.
+
+The complete chain is specified: server table → typed mapping → trigger/entity map → snapshot union → feed parser → Dexie table → staged reference resolver → atomic revision apply → backup manifest. Employee work approval + wage accrual must arrive in one revision; processing operation requests must not appear as completed receipts. Any missing reference/entity aborts the revision and prevents cursor advance.
+
+Two new local mirror tables imply a future Dexie v11 and new backup manifest/archive version. Legacy backup v1 cannot silently claim full provenance if receipt/audit mirrors are missing. No migration or runtime change is authorized by this design.
+
+**Scope guardrails:** documentation only; no source, Dexie schema, SQL/migrations, Supabase, production data, stores/accounts, `master`, or Vercel changes. No tests/lint/typecheck/build/IndexedDB/PostgreSQL/device execution. F14-04 remains unchanged. Migration reconciliation and portable relink remain HOLD. Phase 14 remains **NOT VERIFIED / HOLD**.
