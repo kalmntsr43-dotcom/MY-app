@@ -57,3 +57,14 @@ This is a procedural break-glass design, not an implemented recovery feature. A 
 - Implement last-admin recovery only as an operator-controlled process with immutable audit evidence.
 
 No `src/domain/`, SQL migration, database, account/store data, master, or deployment change was made by this review.
+
+
+## Read-only schema inventory and executable test contracts
+
+Added:
+- `scripts/phase15/inspect-authorization-surface.sql`: read-only catalog inventory of RLS-enabled public/storage tables, policies, function definitions, SECURITY DEFINER/search_path/owner/EXECUTE grants, storage.objects policies, and store membership constraints.
+- `scripts/phase15/role-matrix-assertions.sql`: preflight for the known account/store/admin helper RPCs plus the required real-identity matrix.
+
+These scripts are authored but not executed. The migration review confirms the account-boundary helpers and admin RPC grants described above, but it does not prove complete role enforcement across all operational tables or storage. The full inventory must be collected from the final isolated schema and reviewed operation-by-operation.
+
+The final-admin runbook above is operator-only and explicitly excludes app RPCs, browser clients, self-promotion, and reusable elevated credentials.
