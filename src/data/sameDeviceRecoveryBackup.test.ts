@@ -21,6 +21,9 @@ beforeEach(async () => {
   await db.delete()
   await db.open()
 
+})
+
+describe('استعادة النسخة على الجهاز نفسه', () => {
   it('يرفض متغير صنف لا يرتبط بمنتج موجود قبل إنشاء النسخة', async () => {
     await seedStore()
     await db.productVariants.put({
@@ -31,9 +34,7 @@ beforeEach(async () => {
     })
     await expect(createSameDeviceRecoveryBackup(deviceId)).rejects.toThrow('متغير صنف مرتبط بمنتج غير موجود')
   })
-})
 
-describe('استعادة النسخة على الجهاز نفسه', () => {
   it('ينشئ نسخة تشمل الجداول الثلاثين وبصمة سلامة', async () => {
     await seedStore()
     const backup = await createSameDeviceRecoveryBackup(deviceId)
