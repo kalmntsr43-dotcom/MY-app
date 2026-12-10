@@ -224,4 +224,117 @@ describe('F14-05 — تداخل العمليات المالية والمخزني
     expect((await db.cashAccounts.where('storeId').equals(store.id).first())?.balance).toBe(20)
     expect(await db.cashMovements.where('storeId').equals(store.id).filter((movement) => movement.type === 'withdrawal').count()).toBe(1)
   })
+
+  it('يحافظ على سلامة عمليتي بيع متداخلتين عند عكس ترتيب المنتجات في الطلبين', async () => {
+    const { store, product } = await seed()
+    const secondProduct = {
+      ...product,
+      id: 'concurrency-product-second',
+      name: 'الصنف الثاني',
+    }
+    await db.products.put(secondProduct)
+    await seedCash(store.id)
+    await createPurchase({
+      storeId: store.id,
+      lines: [
+        { productId: product.id, quantity: 2, unitCost: 100 },
+        { productId: secondProduct.id, quantity: 2, unitCost: 100 },
+      ],
+      cashPaid: 400,
+      creditPaid: 0,
+      idempotencyKey: 'reverse-product-order-stock',
+    })
+
+    const results = await Promise.allSettled([
+      createSale({
+        storeId: store.id,
+        lines: [
+          { productId: product.id, quantity: 1, unitPrice: 150 },
+          { productId: secondProduct.id, quantity: 1, unitPrice: 150 },
+        ],
+        cashPaid: 300,
+        creditPaid: 0,
+        idempotencyKey: 'reverse-product-order-sale-a',
+      }),
+      createSale({
+        storeId: store.id,
+        lines: [
+          { productId: secondProduct.id, quantity: 1, unitPrice: 150 },
+          { productId: product.id, quantity: 1, unitPrice: 150 },
+        ],
+        cashPaid: 300,
+        creditPaid: 0,
+        idempotencyKey: 'reverse-product-order-sale-b',
+      }),
+    ])
+
+    expect(results.every((result) => result.status === 'fulfilled')).toBe(true)
+    expect((await db.products.get(product.id))?.quantity).toBe(0)
+    expect((await db.products.get(secondProduct.id))?.quantity).toBe(0)
+    expect(await db.sales.where('storeId').equals(store.id).count()).toBe(2)
+  })
+
+  it('يحافظ على اتساق عدة ديون عند تداخل تسديدين على الحساب نفسه', async () => {
+    const { store, product, customer } = await seed()
+    const secondProduct = {
+      ...product,
+      id: 'concurrency-debt-product-second',
+      name: 'صنف دين ثانٍ',
+    }
+    await db.products.put(secondProduct)
+    await seedCash(store.id)
+    await createPurchase({
+      storeId: store.id,
+      lines: [
+        { productId: product.id, quantity: 1, unitCost: 100 },
+        { productId: secondProduct.id, quantity: 1, unitCost: 100 },
+      ],
+      cashPaid: 200,
+      creditPaid: 0,
+      idempotencyKey: 'multi-debt-stock',
+    })
+    await createSale({
+      storeId: store.id,
+      customerId: customer.id,
+      lines: [{ productId: product.id, quantity: 1, unitPrice: 150 }],
+      cashPaid: 0,
+      creditPaid: 150,
+      idempotencyKey: 'multi-debt-sale-later',
+      dateKey: '2026-12-10',
+    })
+    await createSale({
+      storeId: store.id,
+      customerId: customer.id,
+      lines: [{ productId: secondProduct.id, quantity: 1, unitPrice: 150 }],
+      cashPaid: 0,
+      creditPaid: 150,
+      idempotencyKey: 'multi-debt-sale-earlier',
+      dateKey: '2026-12-09',
+    })
+
+    const results = await Promise.allSettled([
+      createPayment({
+        storeId: store.id,
+        partyType: 'customer',
+        partyId: customer.id,
+        amount: 200,
+        idempotencyKey: 'multi-debt-payment-a',
+      }),
+      createPayment({
+        storeId: store.id,
+        partyType: 'customer',
+        partyId: customer.id,
+        amount: 200,
+        idempotencyKey: 'multi-debt-payment-b',
+      }),
+    ])
+
+    expect(results.filter((result) => result.status === 'fulfilled')).toHaveLength(1)
+    expect(results.filter((result) => result.status === 'rejected')).toHaveLength(1)
+    expect(await db.payments.where('storeId').equals(store.id).count()).toBe(1)
+    expect((await db.customers.get(customer.id))?.balance).toBe(100)
+    const remaining = await db.debts.where('storeId').equals(store.id).toArray()
+    expect(remaining.reduce((sum, debt) => sum + debt.remainingAmount, 0)).toBe(100)
+  })
+
 })
