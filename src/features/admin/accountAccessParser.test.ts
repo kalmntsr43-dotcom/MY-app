@@ -1,0 +1,55 @@
+import { describe, expect, it } from 'vitest'
+import { parseAccountAccessRows } from './accountAccessParser'
+
+const validTrial = {
+  user_id: '123e4567-e89b-42d3-a456-426614174000',
+  email: 'shop@example.com',
+  status: 'active',
+  trial_started_at: '2026-12-01T00:00:00.000Z',
+  trial_days: 30,
+  subscription_until: null,
+  remaining_days: 21,
+  access_mode: 'trial',
+}
+
+describe('parseAccountAccessRows', () => {
+  it('parses a valid trial account', () => {
+    expect(parseAccountAccessRows([validTrial], Date.parse('2026-12-10T00:00:00.000Z'))).toEqual([validTrial])
+  })
+
+  it('accepts a blocked account with blocked access mode', () => {
+    expect(parseAccountAccessRows([{
+      ...validTrial, status: 'blocked', access_mode: 'blocked',
+    }], Date.parse('2026-12-10T00:00:00.000Z'))[0].status).toBe('blocked')
+  })
+
+  it('rejects a non-array RPC response', () => {
+    expect(() => parseAccountAccessRows({ ...validTrial })).toThrow('صيغة قائمة حسابات المستخدمين غير صالحة.')
+  })
+
+  it('rejects malformed identifiers and duplicate accounts', () => {
+    expect(() => parseAccountAccessRows([{ ...validTrial, user_id: 'not-a-uuid' }])).toThrow('معرّف الحساب رقم 1 غير صالح أو مكرر.')
+    expect(() => parseAccountAccessRows([validTrial, validTrial])).toThrow('معرّف الحساب رقم 2 غير صالح أو مكرر.')
+  })
+
+  it('rejects invalid dates and future trial starts', () => {
+    expect(() => parseAccountAccessRows([{ ...validTrial, trial_started_at: 'invalid' }])).toThrow('بيانات الحساب رقم 1 غير مكتملة أو غير صالحة.')
+    expect(() => parseAccountAccessRows([{ ...validTrial, trial_started_at: '2027-01-01T00:00:00.000Z' }], Date.parse('2026-12-10T00:00:00.000Z'))).toThrow('بيانات الحساب رقم 1 غير مكتملة أو غير صالحة.')
+  })
+
+  it('rejects inconsistent subscription and expired states', () => {
+    expect(() => parseAccountAccessRows([{
+      ...validTrial, access_mode: 'subscription', subscription_until: null,
+    }])).toThrow('حالة صلاحية الحساب رقم 1 متعارضة.')
+    expect(() => parseAccountAccessRows([{
+      ...validTrial, access_mode: 'expired', remaining_days: 2,
+    }])).toThrow('حالة صلاحية الحساب رقم 1 متعارضة.')
+  })
+
+  it('accepts an active subscription with a future end date', () => {
+    const row = {
+      ...validTrial, access_mode: 'subscription', subscription_until: '2027-12-01T00:00:00.000Z',
+    }
+    expect(parseAccountAccessRows([row], Date.parse('2026-12-10T00:00:00.000Z'))[0].access_mode).toBe('subscription')
+  })
+})
