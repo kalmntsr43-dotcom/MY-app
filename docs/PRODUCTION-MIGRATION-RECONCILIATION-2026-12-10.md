@@ -71,3 +71,25 @@ This file is present in the branch and is required for a clean local migration r
 ## Release gate
 
 **Blocked:** the migration directory is not yet a trustworthy, reproducible representation of the production schema. This is a repository/source-of-truth issue, not evidence that production is corrupt. Production remains untouched. PR #14 must not be merged and no production migration should be applied until this gate is closed.
+
+
+## Read-only catalog evidence recovered from production
+
+The following live objects are present and can be used to reconstruct/review the missing migration source. This is an inventory, not a substitute for the original migration SQL:
+
+- `expiry_lot_sync`: `lot_allocations` JSONB columns exist on `damages`, `sale_lines`, `sale_return_lines`, and `stock_counts`, with array-shape checks and GIN indexes. The live catalog also contains `purchase_lines_store_product_expiry_idx`.
+- `foreign_key_supporting_indexes`: 25 indexes with the `fkidx_*` prefix are present, covering store/customer/supplier and document-line foreign-key paths (including payment allocations, purchases/returns, sales/returns, stock counts, memberships and suspended carts).
+- `guard_ledger_managed_catalog_fields`: a trigger function is attached to `products`, `customers`, and `suppliers`; it blocks browser/API changes to ledger-managed stock and balances.
+- `prevent_catalog_tenant_reassignment`: a trigger function is attached to `products`, `customers`, and `suppliers`; it prevents changing row identity or `store_id`.
+- `protect_purchase_lots_after_inventory_adjustments`: live triggers protect purchase cancellation/returns after inventory adjustments and sold-lot consumption, using functions `prevent_cancel_purchase_after_inventory_adjustment`, `prevent_return_of_adjusted_purchase_lot`, and `prevent_reversal_of_sold_purchase_lot`.
+- `inventory_adjustment_variant_product_integrity`: composite variant/product/store foreign keys exist for `damages` and `stock_counts`. Both are currently **NOT VALID**. Their related tables currently contain zero rows, so a future reviewed forward migration can validate them after all prerequisites are reconciled.
+- `inventory_adjustment_lot_sync`: production exposes both legacy and lot-aware overloads of `apply_inventory_damage_sync_event`, plus `apply_inventory_damage_variant_sync_event`; exact overload definitions and grants still need comparison with tracked migration SQL.
+- `revoke_trigger_function_public_execute`: all nine trigger-returning functions inventoried in the public schema report EXECUTE=false for PUBLIC, anon, and authenticated.
+- `optimize_auth_rls_initplan_policies`: policy expressions on account access, activation redemptions, profiles, memberships, and stores use scalar subselects around `auth.uid()` in the inspected policies.
+- `repair_purchase_expiry_and_lock_definer_grants`: the live catalog exposes purchase/expiry-related RPC overloads and helper functions. The exact function-body and per-overload grant comparison remains outstanding; do not infer equivalence from function names alone.
+
+Relevant data-presence check: `stores`, `products`, `damages`, `stock_counts`, `sale_lines`, `sale_return_lines`, `purchase_lines`, and `purchase_return_lines` each returned **0 rows** during this read-only inspection. This confirms no current rows in those specific tables; it does not authorize deleting the 16 account/access/admin rows noted in the commercial audit.
+
+### Remaining source-recovery work
+
+The live catalog evidence above narrows the reconstruction work, but it does not establish byte-for-byte or semantic equivalence for every missing migration. Recover original source where possible; otherwise create reviewable forward migrations from the live definitions, with explicit grants, policies, trigger bindings, index definitions, constraint validation state, and local clean-install tests. Do not add no-op placeholder files or alter the migration ledger to make the counts appear aligned.
