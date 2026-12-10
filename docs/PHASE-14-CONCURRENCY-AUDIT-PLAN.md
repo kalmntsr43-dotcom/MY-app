@@ -2117,3 +2117,141 @@ Added `src/data/databaseCompatibility.test.ts` covering the `VersionError` name,
 - No `src/domain/`, SQL/migrations, Supabase project, production database, store/account data, `master`, or Vercel changes.
 - F14-04 product-variant update/archive fail-closed guard remains active and unchanged.
 - No merge or deployment. Phase 14 remains **NOT VERIFIED / HOLD**.
+
+
+## 46. F14-40 — Full Dexie backup table-disposition and restore-mode contract
+
+**Disposition: contract and remediation specification completed on the Phase 14 feature branch. This is documentation-only: the existing backup exporter/importer is intentionally unchanged. No restore mode is approved for production use until its implementation and isolated proof are completed. Phase 14 remains NOT VERIFIED / HOLD.**
+
+### 46.1 Confirmed current mismatch
+
+- The live Dexie schema (v10) declares 30 persistent tables.
+- `src/domain/backup.ts` schema v2 currently exports and imports only 21 business tables.
+- The current allowlist omits `productVariants`, four employee tables, and the three synchronization tables plus `operationIntents` (six durable operational tables in total: `syncOutbox`, `syncEntityMappings`, `syncCursors`, `operationIntents`).
+- The importer clears and rewrites only its 21-table allowlist. It does not clear or replace omitted tables. Restoring a backup over an existing database can therefore combine old omitted rows with restored business rows; restoring business rows without their Outbox can strand operations that have not reached the server.
+- The current implementation does not provide an explicit restore mode or prove that the target database is empty before replacing the allowlisted rows. This is a source-level finding, not a runtime restore observation.
+
+### 46.2 Complete live-table inventory and disposition
+
+The inventory below is the required manifest for the current Dexie v10 database. It is deliberately explicit: adding a new Dexie table must fail the manifest coverage gate until its disposition is reviewed.
+
+| Table | Classification | Same-device recovery archive | Portable offline transfer |
+|---|---|---|---|
+| `stores` | Business root | Include | Include |
+| `products` | Business | Include | Include |
+| `productVariants` | Business | Include | Include |
+| `customers` | Business | Include | Include |
+| `suppliers` | Business | Include | Include |
+| `sales` | Financial | Include | Include |
+| `purchases` | Financial | Include | Include |
+| `debts` | Financial | Include | Include |
+| `payments` | Financial | Include | Include |
+| `paymentAllocations` | Financial | Include | Include |
+| `cashAccounts` | Financial | Include | Include |
+| `cashMovements` | Financial | Include | Include |
+| `expenses` | Financial | Include | Include |
+| `operations` | Immutable operation log | Include | Include |
+| `saleReturns` | Financial | Include | Include |
+| `purchaseReturns` | Financial | Include | Include |
+| `damages` | Inventory/audit | Include | Include |
+| `audits` | Audit | Include | Include |
+| `suspendedCarts` | Work-in-progress | Include | Include |
+| `stockMovements` | Inventory ledger | Include | Include |
+| `stockCounts` | Inventory | Include | Include |
+| `dayCloses` | Financial close | Include | Include |
+| `employees` | Business/HR | Include | Include |
+| `employeePayTerms` | Business/HR | Include | Include |
+| `employeeWorkEntries` | Payroll source records | Include | Include |
+| `employeeLedgerEntries` | Payroll ledger | Include | Include |
+| `syncOutbox` | Device-local delivery state | Include with lease normalization | Exclude; portable export is blocked unless queue is empty and has no unresolved conflicts |
+| `syncEntityMappings` | Device-local identity namespace | Include only for same-device recovery | Exclude; never transplant another device's local mapping namespace |
+| `syncCursors` | Device-local feed position | Include only for same-device recovery | Exclude; new-device baseline must be established by cloud snapshot/hydration |
+| `operationIntents` | Durable local command/recovery state | Include | Export is blocked while any unacknowledged intent exists; completed/acknowledged records are not needed for portable transfer |
+
+**Count:** 26 business/audit/workflow tables + 4 local operational/sync tables = 30 Dexie tables. The two modes have different operational semantics and must not be conflated.
+
+### 46.3 Approved format direction — two explicitly named modes
+
+A future schema version must carry a required `backupMode` and exact `manifest`; it must never infer a mode from which tables happen to be present.
+
+**Mode A — `same_device_recovery`**
+
+Purpose: recover the same browser/device database after a controlled backup/restore, preserving its local identity and sync continuity.
+
+- Include all 30 tables, including Outbox, entity mappings, cursors, and operation intents.
+- Bind the archive to a stable locally generated database/device identity and the exported store-ID set. Reject restore if the target identity does not match.
+- Preserve Outbox event ID, store ID, event type, idempotency key, payload, attempts, nextAttemptAt, creation/update timestamps, dependency metadata, failure category, and diagnostics.
+- Normalize every archived `processing` Outbox row to `pending` and remove `leaseExpiresAt` and `leaseToken`; do not transfer an active lease to a restored runtime. Preserve already-pending and conflict states; preserve conflict metadata.
+- Preserve `operationIntents` states and identity exactly. A still-executing or needs-review intent must remain visible for recovery; do not silently retire or replay it as a new command.
+- Preserve mapping and cursor state only because the same-device identity namespace is retained.
+- Import is an atomic full-database replacement of the declared 30-table manifest. It must validate the entire archive and target identity before any write, then replace all 30 tables in one transaction. No partial allowlist clear/write is permitted.
+- A different device must reject this mode even if the store IDs match.
+
+**Mode B — `portable_offline_transfer`**
+
+Purpose: move a quiescent business archive to a different device without transplanting device-local synchronization identity.
+
+- Include the 26 business/audit/workflow tables in the manifest.
+- Export is blocked if any Outbox row exists in `pending`, `processing`, or `conflict` state. The owner must first complete synchronization or resolve conflicts; never omit an unsent financial event silently.
+- Export is blocked if any operation intent remains unacknowledged (including `executing`, `needs_review`, or `completed` awaiting local acknowledgement).
+- `syncEntityMappings`, `syncCursors`, `syncOutbox`, and `operationIntents` are explicitly listed as excluded with reason codes, not silently absent.
+- Portable import is allowed only into a verified empty destination database. It must check every persistent table, not only `stores` or the 21 former allowlisted tables. If any table contains data, reject without mutation.
+- Portable import initializes the destination's device-local sync state as empty. It must not claim that this alone reconnects the restored business rows to their remote identities. The supported cross-device continuation path remains server snapshot hydration plus Change Feed, under its own validation and acceptance gates.
+- If the product cannot safely establish the new device's cloud baseline after portable import, the UI must state that the archive is offline-only and keep cloud sync disabled rather than invent mappings or advance a cursor.
+
+### 46.4 Manifest, integrity, and atomicity requirements for both modes
+
+A future backup format must include:
+
+1. `app`, `schemaVersion`, `backupMode`, `exportedAt`, archive/device identity as applicable, and a deterministic manifest.
+2. Every live Dexie table name with disposition (`included` or `excluded`), row count, and exclusion reason where applicable.
+3. Per-table row counts plus a total record count. Counts are checked against actual arrays before import.
+4. A canonical payload checksum covering the mode, manifest, metadata, and all included rows. A checksum mismatch rejects the archive before any database transaction.
+5. Exact table-set validation: reject missing required tables, unexpected tables, duplicate table names, malformed row arrays, duplicate primary keys, and unknown future schema versions. Do not ignore extra keys.
+6. Store ownership and foreign-key validation across all included tables, including variant-to-product and employee/pay-term/work-entry/ledger relationships, before any destructive write.
+7. Integer-safe money validation and ledger/allocation invariants; no rounding, coercion, or silent correction during import.
+8. Explicit maximum archive size and row-count limits, with a clear failure before import begins.
+9. A complete preflight report that does not expose secrets and does not mutate the database.
+10. One Dexie read/write transaction covering the full declared import set. On any failure, every old table remains intact; no table may be cleared outside the transaction.
+11. A final post-write count/identity consistency check inside the same transaction before commit.
+12. Export must read a consistent snapshot across every included table in one read transaction.
+
+### 46.5 Restore state machine and stop conditions
+
+Required flow:
+
+1. Parse archive without database writes.
+2. Validate format version, mode, manifest exactness, checksum, counts, row shape, store scope, foreign keys, and financial invariants.
+3. Inspect destination state and verify mode-specific identity/emptiness requirements.
+4. Produce a human-readable preflight summary: mode, stores, included/excluded tables, row counts, and any blocked condition.
+5. Require explicit owner confirmation for destructive same-device replacement.
+6. Perform the full atomic transaction.
+7. Verify committed table counts and identity invariants.
+8. Only then report success and permit normal workspace startup/sync.
+
+Stop immediately, with no partial writes, on any missing/extra table, checksum mismatch, unsupported schema, identity mismatch, non-empty portable target, active/unresolved Outbox for portable export, unacknowledged intent for portable export, invalid relationship, unsafe money value, row-count mismatch, or transaction failure.
+
+Never:
+- clear browser storage or delete/recreate the database as a recovery shortcut;
+- discard Outbox or intent rows to make export/import pass;
+- regenerate idempotency keys or reconstruct event payloads;
+- import another device's lease, cursor, or mapping namespace;
+- silently preserve stale omitted tables during a replacement restore;
+- manually advance a Change Feed cursor to make a restored device appear synchronized.
+
+### 46.6 Dependencies and implementation order
+
+- F14-40 defines the contract only. It does not change `src/domain/backup.ts`, Dexie schema, database data, or the restore UI.
+- F14-41 should implement the versioned manifest and exact table inventory, including variants and employee tables, while keeping imports disabled for unsupported modes.
+- F14-42 should implement and test `same_device_recovery` including Outbox lease normalization and operation-intent preservation.
+- F14-43 should implement portable export preconditions and empty-destination import semantics, with cloud reconnection explicitly separate.
+- Only after those changes should the UI expose named restore modes and preflight/confirmation screens.
+- Isolated IndexedDB fixtures must cover every historical schema upgrade and all 30 table dispositions. Runtime proof remains in Wave 6.
+
+### 46.7 F14-40 scope and evidence status
+
+- Changed file: `docs/PHASE-14-CONCURRENCY-AUDIT-PLAN.md` only.
+- No changes to `src/domain/backup.ts`, `src/data/db.ts`, tests, `src/domain/`, SQL/migrations, Supabase, production data, store/account records, `master`, or Vercel.
+- No test, lint, TypeScript, build, backup export/import, IndexedDB simulation, or database session was run.
+- This contract does not close the existing backup defect; the current 21-table importer remains unchanged and unsafe for general replacement restore. Do not use it as evidence of a complete 30-table recovery.
+- F14-04 remains active and unchanged. No merge or deployment. Phase 14 remains **NOT VERIFIED / HOLD**.
