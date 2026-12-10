@@ -1799,14 +1799,19 @@ it('renews the active Outbox lease while a remote RPC is still pending', async (
     const productId = '95000000-0000-4000-8000-000000000001'
     const customerId = '96000000-0000-4000-8000-000000000001'
 
+    await saveSyncEntityMapping({
+      storeId: STORE_ID,
+      entityType: 'product',
+      localId: productId,
+      remoteId: '95000000-0000-4000-8000-000000000099',
+    })
     const blocked = await enqueueSyncEvent({
       storeId: STORE_ID,
-      eventType: 'productVariant.created',
-      idempotencyKey: 'variant-parent-wait-001',
+      eventType: 'sale.created',
+      idempotencyKey: 'sale-waiting-variant-001',
       payload: {
         schemaVersion: 1,
-        variant: { id: variantId, storeId: STORE_ID, productId, quantity: 0, stockValue: 0 },
-        product: { id: productId, storeId: STORE_ID },
+        sale: { lines: [{ productId, variantId }] },
       },
     })
     await enqueueSyncEvent({
@@ -1836,7 +1841,7 @@ it('renews the active Outbox lease while a remote RPC is still pending', async (
     expect(await db.syncOutbox.get(blocked.id)).toMatchObject({
       status: 'pending',
       attempts: 0,
-      idempotencyKey: 'variant-parent-wait-001',
+      idempotencyKey: 'sale-waiting-variant-001',
       payload: blocked.payload,
     })
   })
