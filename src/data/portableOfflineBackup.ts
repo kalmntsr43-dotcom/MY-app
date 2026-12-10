@@ -104,10 +104,6 @@ function preparePortableTables(source: Record<string, unknown[]>): Record<string
 
 function validatePortableTables(tables: Record<string, unknown[]>): string | null {
   const disposition = getBackupTableDisposition('portable_offline_transfer')
-  const inventory = validateBackupTableInventory(Object.keys(tables), {
-    ...([] as never[]),
-  } as never)
-  void inventory
   const expected = [...disposition.included].sort()
   const actual = Object.keys(tables).sort()
   if (expected.length !== actual.length || expected.some((name, index) => name !== actual[index])) {
