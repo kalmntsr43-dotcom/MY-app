@@ -181,3 +181,17 @@ These scripts have not been executed. They do not claim that every current busin
 ## Financial RPC role evidence cross-reference
 
 The Phase 14 source inventory in `scripts/phase14/FINANCIAL-RPC-CONTRACT-INVENTORY.md` now records the verified sale, purchase, and payment sync RPC signatures and their delegated atomic business RPCs. It also records the known role distinction in `post_payment`: supplier settlement is owner/manager-only, while customer payment permits owner/manager/cashier. This narrows the role review but does not close it; the full SECURITY DEFINER/RLS/storage inventory and real-identity authorization matrix remain unexecuted and open.
+
+
+## F14-88 cross-phase security reconciliation
+
+The store-role and system-admin review is now cross-referenced with the Phase 14 employee/variant sync gates in docs/PHASE-14-CONCURRENCY-AUDIT-PLAN.md section 53 and docs/PHASE-15-ROLE-AND-ADMIN-RECOVERY-SECURITY.md.
+
+Important separation:
+- Account entitlement (active/trial/subscription/blocked/expired) does not grant a store role.
+- Store membership role (owner/manager/cashier) does not grant app-admin powers.
+- App-admin status only authorizes the system RPCs that independently check app_admins.
+- Employee/payroll cloud synchronization remains disabled/unimplemented at the server-sync boundary; local employee integrity is not cloud-sync acceptance.
+- Product variant update/archive remains fail-closed until compare-and-swap plus durable idempotent replay is implemented server-side.
+
+Phase 15 remains open: full RLS/SECURITY DEFINER/storage/direct-table coverage, isolated identity-based role tests, and operator-controlled last-admin recovery evidence remain required. No production account, membership, entitlement, or database data was inspected or changed in F14-88. No tests, SQL, build, or deployment were run.
