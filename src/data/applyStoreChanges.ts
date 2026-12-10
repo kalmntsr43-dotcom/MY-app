@@ -565,6 +565,7 @@ export async function applyStoreChangeTransaction(
           const common = {
             lineId,
             productId: String(line.productId),
+            variantId: typeof line.variantId === 'string' ? line.variantId : undefined,
             quantity: Number(line.quantity),
             enteredQuantity: Number(line.enteredQuantity),
             enteredUnit: String(line.enteredUnit) as never,
