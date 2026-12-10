@@ -22,6 +22,7 @@ export function AdminScreen() {
       if (rpcError) throw rpcError
       setAccounts(parseAccountAccessRows(data))
     } catch (caught) {
+      setAccounts([])
       setError(caught instanceof Error ? caught.message : 'تعذر تحميل حسابات التطبيق')
     } finally {
       setLoading(false)
