@@ -64,7 +64,7 @@ export function PortableRestoreGate({ onRestored, onContinueWithoutRestore, onSi
           <input ref={fileRef} type="file" accept=".json,application/json" className="hidden" onChange={(event) => void selectFile(event.target.files?.[0])} />
           {preview && (
             <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
-              <p className="font-bold text-slate-800">النسخة صالحة بنيوياً</p>
+              <p className="font-bold text-slate-800">تم التحقق من سلامة النسخة وبصمتها</p>
               <p className="mt-1 text-sm text-slate-600">تاريخ النسخة: {new Date(preview.exportedAt).toLocaleString('ar-YE')}</p>
               <p className="text-sm text-slate-600">المحلات: {preview.tables.stores.map((row) => String((row as { name?: unknown }).name ?? 'محل')).join('، ')}</p>
               <p className="text-sm text-slate-600">السجلات: {Object.values(preview.tables).reduce((sum, rows) => sum + rows.length, 0)} عبر {Object.keys(preview.tables).length} جدولاً.</p>
