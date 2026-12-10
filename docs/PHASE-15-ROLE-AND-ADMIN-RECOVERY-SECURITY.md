@@ -68,3 +68,14 @@ Added:
 These scripts are authored but not executed. The migration review confirms the account-boundary helpers and admin RPC grants described above, but it does not prove complete role enforcement across all operational tables or storage. The full inventory must be collected from the final isolated schema and reviewed operation-by-operation.
 
 The final-admin runbook above is operator-only and explicitly excludes app RPCs, browser clients, self-promotion, and reusable elevated credentials.
+
+
+## Financial RPC role evidence from the migration source
+
+The financial contract extraction also confirms that authorization is enforced inside the atomic RPCs, not just in the UI:
+- `post_sale` permits active store roles owner, manager, and cashier.
+- `post_payment` permits those roles for customer collections, but supplier payments are restricted to owner/manager.
+- `apply_sale_sync_event`, `apply_purchase_sync_event`, and `apply_payment_sync_event` are SECURITY DEFINER sync wrappers whose effective authorization must be reviewed together with their delegated business RPC and active membership checks. A wrapper's EXECUTE grant alone is not proof of role authorization.
+- The Phase 14 supplier-settlement scenario must therefore use an owner/manager identity; a cashier attempt should be an explicit negative authorization case, not a successful settlement fixture.
+
+This is source-level evidence only. The read-only authorization inventory and role matrix SQL have not been executed against an isolated final schema, and the complete operation-to-role map remains open. Do not infer that all purchase, inventory, cash, return, cancellation, storage, or admin surfaces are fully covered by these three functions.
