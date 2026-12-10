@@ -129,7 +129,9 @@ SettingsScreen now exports the new portable format as the primary backup. The ol
 
 `src/data/portableBackup.test.ts` covers:
 - all 29 Dexie tables and the version-8 additions;
-- preservation of Outbox idempotency keys and sync cursors;
+- preservation of Outbox event IDs, idempotency keys, payloads, retry attempts, and sync cursors;
+- recovery of `processing` Outbox rows on restore: immediate re-queue, removal of old device lease, fresh claim token, and preservation of the original event identity;
+- cleanup of stale lease fields from `pending` and `conflict` rows while preserving retry schedule and conflict status;
 - successful restore to a clean database;
 - rejection of restore over existing local data;
 - malformed JSON, unsupported format version, missing tables, and SHA-256 mismatch after content tampering;
