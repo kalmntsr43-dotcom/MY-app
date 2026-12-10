@@ -8,6 +8,7 @@ const sources = import.meta.glob([
   './data/db.ts',
   './data/sameDeviceRecoveryBackup.ts',
   '../supabase/migrations/202612090014_phase6_employee_payroll_ledger.sql',
+  '../supabase/migrations/202612110006_phase15_employee_cloud_rpc.sql',
 ], { eager: true, query: '?raw', import: 'default' }) as Record<string, string>
 
 const service = sources['./domain/employeeLedger.ts']
@@ -15,6 +16,7 @@ const screen = sources['./features/employees/EmployeesScreen.tsx']
 const database = sources['./data/db.ts']
 const backup = sources['./data/sameDeviceRecoveryBackup.ts']
 const migration = sources['../supabase/migrations/202612090014_phase6_employee_payroll_ledger.sql']
+const cloudMigration = sources['../supabase/migrations/202612110006_phase15_employee_cloud_rpc.sql']
 
 const ledgerRow = (overrides: Partial<EmployeeLedgerEntry>): EmployeeLedgerEntry => ({
   id: 'entry-1', storeId: 'store-1', employeeId: 'employee-1', movementType: 'wage_accrual',
@@ -63,10 +65,12 @@ describe('phase 6 employee payroll ledger contracts', () => {
     expect(screen).toContain('رصيد السلف')
   })
 
-  it('keeps employee access owner-only without pretending local role is server authorization', () => {
+  it('limits cloud employee and payroll access to owner or manager on the server', () => {
     expect(screen).toContain("store.role === 'owner'")
-    expect(screen).toContain('ليس تفويضاً خادمياً')
-    expect(migration).toContain("public.current_store_role(store_id) = 'owner'")
+    expect(screen).toContain("store.role === 'manager'")
+    expect(cloudMigration).toContain("public.current_store_role(p_store_id) in ('owner','manager')")
+    expect(cloudMigration).toContain('employee_cloud_bundle')
+    expect(cloudMigration).toContain('revoke all on function public.employee_cloud_bundle(uuid) from public,anon,authenticated')
   })
 
   it('includes employee records in backups and validates their store references', () => {
@@ -124,7 +128,10 @@ describe('phase 6 employee payroll ledger contracts', () => {
     expect(() => summarizeEmployeeLedger([payment, badReversal])).toThrow()
   })
 
-  it('clearly discloses that cloud sync and cash integration are not enabled yet', () => {
-    expect(screen).toContain('لم يُفعّل ربطها بالمزامنة السحابية أو الصندوق بعد')
+  it('uses the dedicated cloud bundle for linked stores and clearly labels local-only stores', () => {
+    expect(screen).toContain("const cloudEnabled = store.syncStatus === 'linked'")
+    expect(screen).toContain('اتصال سحابي مباشر')
+    expect(screen).toContain('وضع محلي')
+    expect(cloudMigration).toContain('employee_cloud_bundle')
   })
 })
