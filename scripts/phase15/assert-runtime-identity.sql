@@ -82,17 +82,17 @@ begin
   if v_actual_admin <> v_admin then raise exception 'phase15_app_admin_gate_mismatch'; end if;
 
   select count(*) into v_count from public.stores where id=v_store;
-  if v_count <> case when v_member then 1 else 0 end then
+  if v_count <> (case when v_member then 1 else 0 end) then
     raise exception 'phase15_store_rls_visibility_mismatch';
   end if;
 
   select count(*) into v_count from public.products where id=v_product and store_id=v_store;
-  if v_count <> case when v_member then 1 else 0 end then
+  if v_count <> (case when v_member then 1 else 0 end) then
     raise exception 'phase15_product_rls_visibility_mismatch';
   end if;
 
   select count(*) into v_count from public.store_memberships where store_id=v_store;
-  if v_count <> case
+  if v_count <> (case
     when v_role='owner' then 5
     when v_role in ('manager','cashier') and v_member then 1
     when v_actual_role is null and auth.uid() in (
@@ -104,17 +104,17 @@ begin
       where store_id=v_store
     ) and not v_allowed then 1
     else 0
-  end then
+  end) then
     raise exception 'phase15_membership_rls_visibility_mismatch';
   end if;
 
   select count(*) into v_count from public.operation_requests where store_id=v_store;
-  if v_count <> case when v_manager then 1 else 0 end then
+  if v_count <> (case when v_manager then 1 else 0 end) then
     raise exception 'phase15_operation_requests_rls_mismatch';
   end if;
 
   select count(*) into v_count from public.audit_logs where store_id=v_store;
-  if v_count <> case when v_manager then 1 else 0 end then
+  if v_count <> (case when v_manager then 1 else 0 end) then
     raise exception 'phase15_audit_logs_rls_mismatch';
   end if;
 
