@@ -121,12 +121,45 @@ export async function claimSyncEvents(
   })
 }
 
-export async function acknowledgeSyncEvent(id: string, leaseToken: string): Promise<boolean> {
+export async function renewSyncEvent(
+  id: string,
+  leaseToken: string,
+  leaseMs = 30_000,
+  now = new Date(),
+): Promise<boolean> {
+  assertText(id, 'معرّف حدث المزامنة', 128)
+  assertText(leaseToken, 'رمز حجز حدث المزامنة', 128)
+  if (!Number.isInteger(leaseMs) || leaseMs < 5_000 || leaseMs > 5 * 60_000) {
+    throw new Error('مدة تجديد حجز المزامنة غير صالحة.')
+  }
+  if (!Number.isFinite(now.getTime())) throw new Error('وقت تجديد الحجز غير صالح.')
+
+  return db.transaction('rw', db.syncOutbox, async () => {
+    const event = await db.syncOutbox.get(id)
+    const nowIso = now.toISOString()
+    if (
+      !event ||
+      event.status !== 'processing' ||
+      event.leaseToken !== leaseToken ||
+      !event.leaseExpiresAt ||
+      event.leaseExpiresAt <= nowIso
+    ) return false
+
+    await db.syncOutbox.put({
+      ...event,
+      leaseExpiresAt: new Date(now.getTime() + leaseMs).toISOString(),
+      updatedAt: nowIso,
+    })
+    return true
+  })
+}
+
+export async function acknowledgeSyncEvent(id: string, leaseToken: string, now = new Date()): Promise<boolean> {
   assertText(id, 'معرّف حدث المزامنة', 128)
   assertText(leaseToken, 'رمز حجز حدث المزامنة', 128)
   return db.transaction('rw', db.syncOutbox, async () => {
     const event = await db.syncOutbox.get(id)
-    if (!event || event.status !== 'processing' || event.leaseToken !== leaseToken) return false
+    if (!event || event.status !== 'processing' || event.leaseToken !== leaseToken || !event.leaseExpiresAt || event.leaseExpiresAt <= now.toISOString()) return false
     await db.syncOutbox.delete(id)
     return true
   })
@@ -146,7 +179,7 @@ export async function releaseSyncEvent(
 
   return db.transaction('rw', db.syncOutbox, async () => {
     const event = await db.syncOutbox.get(id)
-    if (!event || event.status !== 'processing' || event.leaseToken !== leaseToken) return undefined
+    if (!event || event.status !== 'processing' || event.leaseToken !== leaseToken || !event.leaseExpiresAt || event.leaseExpiresAt <= now.toISOString()) return undefined
     const attempts = event.attempts + 1
     const delayMs = Math.min(15 * 60_000, 2 ** Math.min(attempts, 10) * 1_000)
     const terminal = classified.category !== 'transient'
