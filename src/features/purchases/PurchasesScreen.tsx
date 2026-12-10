@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { db } from '../../data/db'
-import { discardPendingOperationIntent, executeWithOperationIntent, listPendingOperationIntents } from '../../data/operationIntents'
+import { acknowledgeCompletedOperationIntent, discardPendingOperationIntent, executeWithOperationIntent, listPendingOperationIntents } from '../../data/operationIntents'
 import type { OperationIntentRecord } from '../../data/db'
 import { PendingOperationIntents } from '../../components/PendingOperationIntents'
 import { createSupplier } from '../../domain/contacts'
@@ -107,7 +107,7 @@ export function PurchasesScreen({ store }: Props) {
       const pending = await listPendingOperationIntents(store.id, 'purchase')
       if (!active) return
       setPendingIntents(pending)
-      const latest = pending[pending.length - 1]
+      const latest = pending.filter((intent) => intent.executionState !== 'completed').at(-1)
       if (!latest) return
       const command = latest.payload as { supplierId?: string; lines: Array<{ productId: string; variantId?: string; quantity: number; unit: SaleQuantityUnit; unitCost: number }> ; cashPaid: number }
       setSupplierId(command.supplierId ?? '')
@@ -133,6 +133,13 @@ export function PurchasesScreen({ store }: Props) {
     })
     return () => { active = false }
   }, [store.id, recoveryRevision])
+
+  async function acknowledgeCompleted(intent: OperationIntentRecord) {
+    await acknowledgeCompletedOperationIntent(intent.id)
+    const remaining = await listPendingOperationIntents(store.id, 'purchase')
+    setPendingIntents(remaining)
+    if (remaining.length > 0) setRecoveryRevision((value) => value + 1)
+  }
 
   async function discardPending(intent: OperationIntentRecord) {
     await discardPendingOperationIntent(intent.id)
@@ -317,7 +324,7 @@ export function PurchasesScreen({ store }: Props) {
 
   return (
     <main className="page-purchases mx-auto w-full max-w-6xl px-3 py-5 sm:px-5 md:px-8">
-      <PendingOperationIntents intents={pendingIntents} onDiscard={discardPending} />
+      <PendingOperationIntents intents={pendingIntents} onDiscard={discardPending} onAcknowledge={acknowledgeCompleted} />
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <p className="text-xs font-bold text-[#0B6B65]">التوريد وإدارة تكلفة البضاعة</p>
