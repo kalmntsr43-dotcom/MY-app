@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import { db } from '../../data/db'
-import { executeWithOperationIntent } from '../../data/operationIntents'
+import { discardPendingOperationIntent, executeWithOperationIntent, listPendingOperationIntents } from '../../data/operationIntents'
+import type { OperationIntentRecord } from '../../data/db'
+import { PendingOperationIntents } from '../../components/PendingOperationIntents'
 import { formatMoney, parseIntegerAmount } from '../../domain/money'
 import {
   cancelPurchase,
@@ -28,6 +30,7 @@ export function ReturnsScreen({ store }: Props) {
   const [success, setSuccess] = useState('')
   const [savingAction, setSavingAction] = useState<'sale-return' | 'purchase-return' | 'sale-cancel' | 'purchase-cancel' | null>(null)
   const [audits, setAudits] = useState<AuditRecord[]>([])
+  const [pendingIntents, setPendingIntents] = useState<OperationIntentRecord[]>([])
 
   async function reload() {
     setSales(await db.sales.where('storeId').equals(store.id).toArray())
@@ -37,6 +40,63 @@ export function ReturnsScreen({ store }: Props) {
   }
 
   useEffect(() => { void reload() }, [store.id])
+
+  useEffect(() => {
+    let active = true
+    async function restorePendingReturns() {
+      const types = ['sale-return', 'purchase-return', 'sale-cancel', 'purchase-cancel']
+      const all = (await listPendingOperationIntents(store.id)).filter((intent) => types.includes(intent.operationType))
+      if (!active) return
+      setPendingIntents(all)
+      const latest = all[all.length - 1]
+      if (!latest) return
+      const command = latest.payload as Record<string, unknown>
+      if (latest.operationType === 'sale-return') {
+        const sale = await db.sales.get(String(command.saleId))
+        const line = (command.lines as Array<{ saleLineId: string; quantity: number }> | undefined)?.[0]
+        setSaleId(String(command.saleId ?? ''))
+        setSaleProductId(String(sale?.lines.findIndex((item) => item.lineId === line?.saleLineId) ?? -1))
+        setSaleQuantity(String(line?.quantity ?? 1))
+        setRefundMode(command.refundMode === 'credit' ? 'credit' : 'cash')
+      } else if (latest.operationType === 'purchase-return') {
+        const purchase = await db.purchases.get(String(command.purchaseId))
+        const line = (command.lines as Array<{ purchaseLineId: string; quantity: number }> | undefined)?.[0]
+        setPurchaseId(String(command.purchaseId ?? ''))
+        setPurchaseProductId(String(purchase?.lines.findIndex((item) => item.lineId === line?.purchaseLineId) ?? -1))
+        setPurchaseQuantity(String(line?.quantity ?? 1))
+      } else {
+        setReason(String(command.reason ?? ''))
+        if (latest.operationType === 'sale-cancel') setSaleId(String(command.saleId ?? ''))
+        else setPurchaseId(String(command.purchaseId ?? ''))
+      }
+      if (active) setError('تمت استعادة مسودة مرتجع أو إلغاء غير مكتملة. راجع البيانات ثم أعد المحاولة أو تجاهلها.')
+    }
+    void restorePendingReturns().catch((caught) => {
+      if (active) setError(caught instanceof Error ? caught.message : 'تعذرت استعادة مسودة المرتجع')
+    })
+    return () => { active = false }
+  }, [store.id])
+
+  async function refreshPendingReturns() {
+    const types = ['sale-return', 'purchase-return', 'sale-cancel', 'purchase-cancel']
+    setPendingIntents((await listPendingOperationIntents(store.id)).filter((intent) => types.includes(intent.operationType)))
+  }
+
+  async function discardPending(intent: OperationIntentRecord) {
+    await discardPendingOperationIntent(intent.id)
+    await refreshPendingReturns()
+    if (intent.operationType === 'sale-return' || intent.operationType === 'sale-cancel') {
+      setSaleId('')
+      setSaleProductId('')
+      setSaleQuantity('1')
+      if (intent.operationType === 'sale-cancel') setReason('')
+    } else {
+      setPurchaseId('')
+      setPurchaseProductId('')
+      setPurchaseQuantity('1')
+      if (intent.operationType === 'purchase-cancel') setReason('')
+    }
+  }
 
   const selectedSale = sales.find((sale) => sale.id === saleId)
   const selectedPurchase = purchases.find((purchase) => purchase.id === purchaseId)
@@ -60,6 +120,7 @@ export function ReturnsScreen({ store }: Props) {
         { storeId: store.id, operationType: 'sale-return', payload: command },
         (idempotencyKey) => createSaleReturn({ ...command, idempotencyKey }),
       )
+      await refreshPendingReturns()
       setSuccess('تم تنفيذ مرتجع البيع وإعادة المخزون')
       await reload()
     } catch (caught) {
@@ -85,6 +146,7 @@ export function ReturnsScreen({ store }: Props) {
         { storeId: store.id, operationType: 'purchase-return', payload: command },
         (idempotencyKey) => createPurchaseReturn({ ...command, idempotencyKey }),
       )
+      await refreshPendingReturns()
       setSuccess('تم تنفيذ مرتجع الشراء')
       await reload()
     } catch (caught) {
@@ -108,6 +170,7 @@ export function ReturnsScreen({ store }: Props) {
         { storeId: store.id, operationType: 'sale-cancel', payload: command },
         (idempotencyKey) => cancelSale(store.id, saleId, idempotencyKey, reason),
       )
+      await refreshPendingReturns()
       setSuccess('تم إلغاء فاتورة البيع بقيد عكسي')
       await reload()
     } catch (caught) {
@@ -131,6 +194,7 @@ export function ReturnsScreen({ store }: Props) {
         { storeId: store.id, operationType: 'purchase-cancel', payload: command },
         (idempotencyKey) => cancelPurchase(store.id, purchaseId, idempotencyKey, reason),
       )
+      await refreshPendingReturns()
       setSuccess('تم إلغاء فاتورة الشراء بقيد عكسي')
       await reload()
     } catch (caught) {
@@ -142,6 +206,7 @@ export function ReturnsScreen({ store }: Props) {
 
   return (
     <main className="page-returns mx-auto w-full max-w-6xl px-3 py-5 sm:px-5 md:px-8">
+      <PendingOperationIntents intents={pendingIntents} onDiscard={(intent) => { void discardPending(intent) }} />
       <header className="flex flex-col gap-4 rounded-[1.6rem] border border-slate-200/80 bg-white p-5 shadow-[0_12px_32px_rgba(16,36,58,0.045)] sm:flex-row sm:items-end sm:justify-between sm:p-6 dark:border-slate-700 dark:bg-[#0b2035]">
         <div>
           <p className="text-xs font-extrabold tracking-wide text-[#0B6B65] dark:text-teal-300">تسويات موثّقة</p>
