@@ -24,6 +24,58 @@ function tx(revision: number, entityType: string, entityId: string, rowData: Rec
   }
 }
 
+const remoteVariantId = '21000000-0000-4000-8000-000000000191'
+const localVariantId = 'local-variant-191'
+const otherLocalProductId = 'local-product-other-191'
+
+async function seedVariant(options: { includeVariantMapping?: boolean; variantProductId?: string } = {}) {
+  const variantProductId = options.variantProductId ?? localProductId
+  await db.products.add({
+    id: localProductId, storeId, name: 'منتج', quantity: 5, unit: 'piece',
+    unitsPerCarton: 1, stockValue: 500, lastKnownCost: 100,
+    retailPrice: 150, wholesalePrice: 130, reorderLevel: 0, archived: false,
+    createdAt: at, updatedAt: at,
+  })
+  if (variantProductId === otherLocalProductId) {
+    await db.products.add({
+      id: otherLocalProductId, storeId, name: 'منتج آخر', quantity: 3, unit: 'piece',
+      unitsPerCarton: 1, stockValue: 300, lastKnownCost: 100,
+      retailPrice: 150, wholesalePrice: 130, reorderLevel: 0, archived: false,
+      createdAt: at, updatedAt: at,
+    })
+  }
+  await db.productVariants.add({
+    id: localVariantId, storeId, productId: variantProductId,
+    attributes: { color: 'أحمر' }, quantity: 2, stockValue: 200, unitCost: 100,
+    retailPrice: 150, wholesalePrice: 130, reorderLevel: 0, archived: false,
+    createdAt: at, updatedAt: at,
+  })
+  await db.syncEntityMappings.add({
+    id: 'mapping-product-variant-parent-191', storeId, entityType: 'product',
+    localId: localProductId, remoteId: remoteProductId, createdAt: at, updatedAt: at,
+  })
+  if (options.includeVariantMapping !== false) {
+    await db.syncEntityMappings.add({
+      id: 'mapping-product-variant-191', storeId, entityType: 'productVariant',
+      localId: localVariantId, remoteId: remoteVariantId, createdAt: at, updatedAt: at,
+    })
+  }
+}
+
+async function assertInventoryVariantMapping(
+  entityType: 'stockMovement' | 'stockCount' | 'damage',
+  tableName: 'stockMovements' | 'stockCounts' | 'damages',
+  rowData: Record<string, unknown>,
+) {
+  const recordId = `record-${entityType}-191`
+  await applyStoreChangeTransaction(storeId, tx(1, entityType, recordId, {
+    id: recordId, store_id: storeId, product_id: remoteProductId,
+    variant_id: remoteVariantId, created_at: at, updated_at: at, ...rowData,
+  }))
+  const record = await db[tableName].get(recordId)
+  expect(record).toMatchObject({ productId: localProductId, variantId: localVariantId })
+}
+
 beforeEach(async () => {
   await db.delete()
   await db.open()
@@ -244,6 +296,51 @@ describe('تطبيق سجل التغييرات على قاعدة الجهاز', 
       partyId: localCustomerId, referenceId: remoteSaleId, remainingAmount: 300,
     })
     expect(await db.sales.get(remoteSaleId)).toMatchObject({ customerId: localCustomerId })
+  })
+
+  it('يحوّل متغير حركة المخزون إلى المعرّف المحلي', async () => {
+    await seedVariant()
+    await assertInventoryVariantMapping('stockMovement', 'stockMovements', {
+      movement_type: 'adjustment', reference_id: remoteProductId,
+      quantity_change: -1, cost_impact: 100,
+    })
+    expect(await db.syncCursors.get(storeId)).toMatchObject({ revision: 1 })
+  })
+
+  it('يحوّل متغير سجل الجرد إلى المعرّف المحلي', async () => {
+    await seedVariant()
+    await assertInventoryVariantMapping('stockCount', 'stockCounts', {
+      date_key: '2026-12-08', system_quantity: 5, counted_quantity: 4,
+      difference: -1, idempotency_key: 'stock-count-variant-191',
+    })
+  })
+
+  it('يحوّل متغير سجل التلف إلى المعرّف المحلي', async () => {
+    await seedVariant()
+    await assertInventoryVariantMapping('damage', 'damages', {
+      quantity: 1, cost_impact: 100, reason: 'تالف',
+      idempotency_key: 'damage-variant-191',
+    })
+  })
+
+  it('يرفض مرجع متغير بلا ربط محلي ولا يحرك المؤشر', async () => {
+    await seedVariant({ includeVariantMapping: false })
+    await expect(applyStoreChangeTransaction(storeId, tx(1, 'damage', 'damage-missing-map-191', {
+      id: 'damage-missing-map-191', store_id: storeId, product_id: remoteProductId,
+      variant_id: remoteVariantId, quantity: 1, created_at: at, updated_at: at,
+    }))).rejects.toThrow('تعذر ربط متغير المنتج المرتبط')
+    expect(await db.damages.count()).toBe(0)
+    expect(await db.syncCursors.get(storeId)).toMatchObject({ revision: 0 })
+  })
+
+  it('يرفض متغيراً مرتبطاً بمنتج مختلف ولا يكتب السجل', async () => {
+    await seedVariant({ variantProductId: otherLocalProductId })
+    await expect(applyStoreChangeTransaction(storeId, tx(1, 'stockCount', 'stock-count-wrong-parent-191', {
+      id: 'stock-count-wrong-parent-191', store_id: storeId, product_id: remoteProductId,
+      variant_id: remoteVariantId, counted_quantity: 1, created_at: at, updated_at: at,
+    }))).rejects.toThrow('لا يتبع المنتج المرتبط')
+    expect(await db.stockCounts.count()).toBe(0)
+    expect(await db.syncCursors.get(storeId)).toMatchObject({ revision: 0 })
   })
 
   it('يوقف السحب إذا كانت هناك عملية محلية تنتظر الرفع ولا يحرك المؤشر', async () => {
