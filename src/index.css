@@ -984,3 +984,141 @@ input:focus, select:focus, textarea:focus {
     padding-top: 18px;
   }
 }
+
+
+/* Phase 11 closing polish: settings hierarchy, touch targets and responsive layouts. */
+.page-settings .settings-section {
+  scroll-margin-top: 96px;
+}
+.page-settings .settings-section-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px 16px;
+  margin-bottom: 14px;
+}
+.page-settings .settings-section-heading p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.8;
+}
+.page-settings .settings-section > h2 {
+  margin-bottom: 12px;
+}
+.page-settings .settings-feedback {
+  border: 1px solid transparent;
+  line-height: 1.85;
+}
+.page-settings .settings-feedback-error {
+  border-color: #F2C9C6;
+  background: #FEF3F2;
+  color: #B42318;
+}
+.page-settings .settings-feedback-success {
+  border-color: #B7E0C2;
+  background: #EFFAF2;
+  color: #166534;
+}
+.page-settings :is(button, a, input, select, textarea):focus-visible {
+  outline: 3px solid rgba(11,107,101,.32);
+  outline-offset: 3px;
+}
+.page-settings input[type="file"] {
+  max-width: 100%;
+  min-height: 48px;
+  padding: 7px;
+}
+.page-settings input[type="file"]::file-selector-button {
+  min-height: 34px;
+  margin-inline-end: 10px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: #F1F5F8;
+  color: #16324F;
+  font: inherit;
+  font-weight: 700;
+}
+.page-settings textarea {
+  resize: vertical;
+}
+.page-settings button:disabled {
+  opacity: .55;
+}
+@media (max-width: 639px) {
+  .page-settings {
+    padding-inline: 12px !important;
+    padding-top: 18px !important;
+    padding-bottom: calc(7.5rem + env(safe-area-inset-bottom)) !important;
+  }
+  .page-settings > header {
+    padding: 18px !important;
+    border-radius: 19px !important;
+  }
+  .page-settings > section {
+    padding: 16px !important;
+    border-radius: 18px !important;
+  }
+  .page-settings .settings-section-heading {
+    display: block;
+  }
+  .page-settings .settings-section-heading p {
+    margin-top: 4px;
+  }
+  .page-settings .settings-section > .flex.gap-2 {
+    flex-wrap: wrap;
+  }
+  .page-settings .settings-section > .flex.gap-2 > input:not([type="file"]) {
+    flex-basis: 100%;
+    width: 100%;
+  }
+  .page-settings .settings-section > .flex.gap-2 > button {
+    width: 100%;
+  }
+  .page-settings button {
+    min-height: 46px;
+  }
+  .page-settings .settings-section input[type="file"] {
+    width: 100%;
+  }
+}
+:root.dark .page-settings .settings-feedback-error {
+  border-color: rgba(248,113,113,.28);
+  background: rgba(127,29,29,.20);
+  color: #FCA5A5;
+}
+:root.dark .page-settings .settings-feedback-success {
+  border-color: rgba(74,222,128,.24);
+  background: rgba(20,83,45,.20);
+  color: #86EFAC;
+}
+:root.dark .page-settings input[type="file"]::file-selector-button {
+  border-color: #38516B;
+  background: #20364D;
+  color: #E5EAF1;
+}
+
+/* Consistent keyboard focus and motion behavior across shared workspace controls. */
+.workspace-shell :is(button, a, input, select, textarea):focus-visible {
+  outline: 3px solid rgba(11,107,101,.34);
+  outline-offset: 3px;
+}
+@media (max-width: 639px) {
+  .workspace-shell main {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .workspace-shell :is(section, article, header) {
+    min-width: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .workspace-shell *, .page-settings * {
+    scroll-behavior: auto !important;
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+  }
+}
