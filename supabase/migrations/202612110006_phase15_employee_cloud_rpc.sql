@@ -190,7 +190,7 @@ begin
   if length(trim(coalesce(p_full_name,''))) not between 1 and 160 or length(trim(coalesce(p_idempotency_key,''))) not between 8 and 160 then raise exception 'employee_name_or_key_invalid'; end if;
   select * into v_existing from public.employees where store_id=p_store_id and idempotency_key=p_idempotency_key;
   if found then
-    if v_existing.full_name<>trim(p_full_name) or coalesce(v_existing.phone,'')<>coalesce(nullif(trim(p_phone),''),'') or coalesce(v_existing.job_title,'')<>coalesce(nullif(trim(p_job_title),''),'') or v_existing.started_on is distinct from p_started_on then raise exception 'idempotency_payload_mismatch'; end if;
+    if v_existing.full_name<>trim(p_full_name) or coalesce(v_existing.phone,'')<>coalesce(nullif(trim(p_phone),''),'') or coalesce(v_existing.job_title,'')<>coalesce(nullif(trim(p_job_title),''),'') or v_existing.started_on is distinct from p_started_on or coalesce(v_existing.notes,'')<>coalesce(nullif(trim(p_notes),''),'') then raise exception 'idempotency_payload_mismatch'; end if;
     return v_existing.id;
   end if;
   insert into public.employees(store_id,full_name,phone,job_title,started_on,notes,idempotency_key,created_by)
@@ -235,7 +235,7 @@ begin
   if length(trim(coalesce(p_idempotency_key,''))) not between 8 and 160 or p_quantity<=0 then raise exception 'employee_work_invalid'; end if;
   select * into v_existing from public.employee_work_entries where store_id=p_store_id and idempotency_key=p_idempotency_key;
   if found then
-    if v_existing.employee_id<>p_employee_id or v_existing.pay_term_id<>p_pay_term_id or v_existing.work_date<>p_work_date or v_existing.work_unit<>p_work_unit or v_existing.quantity<>p_quantity then raise exception 'idempotency_payload_mismatch'; end if;
+    if v_existing.employee_id<>p_employee_id or v_existing.pay_term_id<>p_pay_term_id or v_existing.work_date<>p_work_date or v_existing.work_unit<>p_work_unit or v_existing.quantity<>p_quantity or coalesce(v_existing.note,'')<>coalesce(nullif(trim(p_note),''),'') then raise exception 'idempotency_payload_mismatch'; end if;
     return v_existing.id;
   end if;
   if not exists(select 1 from public.employee_pay_terms where store_id=p_store_id and id=p_pay_term_id and employee_id=p_employee_id and work_unit=p_work_unit and effective_from<=p_work_date and (effective_to is null or effective_to>=p_work_date)) then raise exception 'employee_pay_term_not_effective'; end if;
@@ -283,7 +283,8 @@ begin
   if p_amount_yer<=0 or p_movement_type not in ('payment','advance_issued') or length(trim(coalesce(p_idempotency_key,''))) not between 8 and 160 then raise exception 'employee_cash_movement_invalid'; end if;
   select * into v_old from public.employee_ledger_entries where store_id=p_store_id and idempotency_key=p_idempotency_key;
   if found then
-    if v_old.employee_id<>p_employee_id or v_old.movement_type<>p_movement_type or v_old.amount_yer<>p_amount_yer then raise exception 'idempotency_payload_mismatch'; end if;
+    if v_old.employee_id<>p_employee_id or v_old.movement_type<>p_movement_type or v_old.amount_yer<>p_amount_yer or v_old.date_key<>p_date_key or v_old.description<>coalesce(nullif(trim(p_description),''),'صرف مستحقات موظف')
+       or exists(select 1 from public.audit_logs a where a.store_id=p_store_id and a.entity_id=v_old.id and a.action='employee.cash.'||p_movement_type and a.details->>'cash_account_id' is distinct from p_cash_account_id::text) then raise exception 'idempotency_payload_mismatch'; end if;
     return v_old.id;
   end if;
   perform 1 from public.employees where store_id=p_store_id and id=p_employee_id for update;
@@ -342,7 +343,9 @@ begin
      or length(trim(coalesce(p_idempotency_key,''))) not between 8 and 160 then raise exception 'employee_adjustment_invalid'; end if;
   select * into v_existing from public.employee_ledger_entries where store_id=p_store_id and idempotency_key=p_idempotency_key;
   if found then
-    if v_existing.employee_id<>p_employee_id or v_existing.movement_type<>p_movement_type or v_existing.amount_yer<>p_amount_yer then raise exception 'idempotency_payload_mismatch'; end if;
+    if v_existing.employee_id<>p_employee_id or v_existing.movement_type<>p_movement_type or v_existing.amount_yer<>p_amount_yer or v_existing.date_key<>p_date_key
+       or v_existing.description<>coalesce(nullif(trim(p_description),''),'تسوية مستحقات موظف') or coalesce(v_existing.reason,'')<>coalesce(nullif(trim(p_reason),''),'')
+       or (p_movement_type='advance_repayment' and exists(select 1 from public.audit_logs a where a.store_id=p_store_id and a.entity_id=v_existing.id and a.action='employee.adjustment.advance_repayment' and a.details->>'cash_account_id' is distinct from p_cash_account_id::text)) then raise exception 'idempotency_payload_mismatch'; end if;
     return v_existing.id;
   end if;
   perform 1 from public.employees where store_id=p_store_id and id=p_employee_id for update;
@@ -403,6 +406,10 @@ begin
   if not found or v_original.movement_type='reversal' then raise exception 'employee_ledger_entry_not_reversible'; end if;
   if v_original.movement_type in ('payment','advance_issued','advance_repayment') then
     raise exception 'employee_cash_movement_requires_cash_reversal';
+  end if;
+  if (select coalesce(sum(payable_delta),0) from public.employee_ledger_entries where store_id=p_store_id and employee_id=p_employee_id)-v_original.payable_delta<0
+     or (select coalesce(sum(advance_balance_delta),0) from public.employee_ledger_entries where store_id=p_store_id and employee_id=p_employee_id)-v_original.advance_balance_delta<0 then
+    raise exception 'employee_reversal_would_make_negative_balance';
   end if;
   select * into v_existing from public.employee_ledger_entries where store_id=p_store_id and reversal_of_id=v_original.id;
   if found then
