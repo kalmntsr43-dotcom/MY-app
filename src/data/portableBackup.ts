@@ -56,7 +56,6 @@ type Row = Record<string, unknown>
 type DexieTableLike = {
   toArray(): Promise<unknown[]>
   count(): Promise<number>
-  clear(): Promise<void>
   bulkPut(rows: unknown[]): Promise<unknown>
 }
 
@@ -116,7 +115,9 @@ export function validatePortableBackup(value: unknown): {
 
   const expected = new Set<string>(PORTABLE_BACKUP_TABLES)
   const actual = Object.keys(value.tables)
-  if (actual.length !== expected.size || actual.some((name) => !expected.has(name))) {
+  const countKeys = Object.keys(value.tableCounts)
+  if (actual.length !== expected.size || actual.some((name) => !expected.has(name)) ||
+      countKeys.length !== expected.size || countKeys.some((name) => !expected.has(name))) {
     return { valid: false, message: 'قائمة جداول النسخة لا تطابق مخطط Dexie المدعوم.' }
   }
 
