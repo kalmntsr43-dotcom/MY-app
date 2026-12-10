@@ -172,3 +172,14 @@ Additional current read-only checks on the active project confirm:
 - F18: catalog compatibility evidence recorded above; historical source provenance remains open.
 - F20: backup plus actual restore proof has **not** been performed. The available connected Supabase actions do not provide a safe read-only way to retrieve a restorable backup artifact; do not invoke project restore as a substitute for a verified backup.
 - F21: PR remains Draft/open. Netlify preview is ready; Vercel deployments are rate-limited. No merge or production deployment is authorized by this evidence.
+
+## Supabase advisor review — 2026-12-10 (read-only)
+
+- Project metadata: `ACTIVE_HEALTHY`, PostgreSQL `17.12.0.002`; live migration listing contains 62 applied records.
+- Health advisors returned no findings.
+- Security advisor reports 13 RLS-enabled tables without policies. These tables are private/internal or admin-only surfaces; absence of policies means direct client access is denied by RLS. Keep this fail-closed posture unless a documented client use case requires a narrowly scoped policy.
+- Security advisor reports 55 authenticated-executable SECURITY DEFINER functions. This is a warning requiring per-RPC authorization review, not proof of exposure. The repository's Phase 15 RPC classification distinguishes app-admin-only, owner/manager, cashier, active-member, and internal functions. Runtime Phase 15 matrix passed. A separate production catalog check found zero anon EXECUTE and zero PUBLIC EXECUTE grants across all 66 public SECURITY DEFINER functions.
+- The advisor emitted anonymous-access warnings for several membership-scoped policies. Direct `pg_policies` inspection found no policy whose role list includes `anon` or `public`; the inspected policies are `authenticated` only. Treat those advisor entries as false positives pending a platform-advisor clarification, not as a reason to loosen or rewrite RLS.
+- Auth leaked-password protection is reported disabled. This is an Auth configuration hardening item for the project dashboard; it was not changed.
+- Performance advisor reports 22 foreign keys without covering indexes and 26 indexes with zero recorded scans. Do not delete unused indexes: several are protective FK/tenant/lot indexes, and low/zero workload counters do not establish redundancy. Prioritize the missing FK indexes only after query-plan and write-cost review.
+- No advisor remediation, SQL write, DDL, RLS change, index change, Auth setting change, or production data change was performed.
