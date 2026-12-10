@@ -130,6 +130,24 @@ Any delete operation for an entity other than `suspendedCart` is rejected. A tra
 - The Change Feed revision is store-global, not a per-entity timestamp comparison. It protects against stale/reordered committed transactions only when they carry their original revision and the cursor gate remains atomic. It does not create outbound conflict detection for entity types lacking guarded RPCs.
 - Do not claim full two-device edit conflict protection for variants, customers, or suppliers. Customer/supplier update support and the variant atomic guard require separately scoped design work; no SQL or domain changes are included here.
 
-## 9. Scope and safety boundaries
+## 9. Phase 12 closure record — implementation scope only
+
+### Completed in this branch
+- Outbox coverage for all 21 supported upload event adapters and their dependent mappings.
+- Concurrent worker claim, lease expiry, stale lease acknowledgement fencing, and retry-key stability scenarios.
+- Change Feed revision gap/replay protection and out-of-order stale transaction regression coverage.
+- Entity-specific concurrency boundaries documented for product, product variant, customer, and supplier.
+- No accounting/domain calculation or database migration changes.
+
+### Deferred / conditional exit criteria
+1. **Product variant atomic conflict guard:** requires a separately approved database migration that accepts and compares a base version (or equivalent revision) inside the server transaction.
+2. **Customer and supplier updates:** no outbound update event/adapter currently exists; product design, payload contract, conflict policy, and server support must be scoped before claiming two-device edit support.
+3. **Durable server idempotency:** verify that each receiving RPC persists and enforces the event key so repeated delivery cannot duplicate business effects. Client-side lease fencing alone is insufficient.
+4. **Final validation:** execute the complete application/database test suites, test two real devices with delayed/duplicated/reordered network responses, and validate backup/restore interoperability before any production rollout.
+
+### Phase status
+**Implementation and review scope documented; not certified as fully production-ready.** The remaining items above are explicit blockers/conditions, not silently assumed capabilities.
+
+## 10. Scope and safety boundaries
 
 This phase may change sync orchestration, parser validation, local Outbox behavior, tests, and documentation only. Do not change accounting or inventory domain calculations, SQL migrations, Supabase production data, store/user records, `master`, or Vercel deployment. Full test execution and hands-on two-device trials remain deferred to the final validation station as requested.
