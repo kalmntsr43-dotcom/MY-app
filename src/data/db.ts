@@ -1,4 +1,5 @@
 import Dexie, { type EntityTable } from 'dexie'
+import { publishDatabaseLifecycleNotice } from './databaseLifecycle'
 import type {
   CashAccount,
   CashMovement,
@@ -233,3 +234,22 @@ export class ShopDatabase extends Dexie {
 }
 
 export const db = new ShopDatabase()
+
+// Close this tab's connection immediately when another app version requests an
+// IndexedDB upgrade. Never delete or recreate the database as a fallback.
+db.on('versionchange', (event) => {
+  db.close()
+  publishDatabaseLifecycleNotice({
+    type: 'versionchange',
+    oldVersion: event.oldVersion,
+    newVersion: event.newVersion,
+  })
+})
+
+db.on('blocked', (event) => {
+  publishDatabaseLifecycleNotice({
+    type: 'blocked',
+    oldVersion: event.oldVersion,
+    newVersion: event.newVersion,
+  })
+})
