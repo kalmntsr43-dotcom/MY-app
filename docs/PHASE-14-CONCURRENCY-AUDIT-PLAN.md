@@ -2722,3 +2722,18 @@ F14-57 turns F14-56 into four separately reviewable packages:
 The package specifies a proposed pgTAP suite `supabase/tests/230_product_variant_sync_contract.test.sql`, seven two-session PostgreSQL concurrency schedules, client hydration/apply tests, 12 release gates, and rollback rules. The pgTAP suite alone is explicitly insufficient to prove two-session concurrency.
 
 No migration, SQL, source code, or test code was created. No tests/lint/typecheck/build/local Supabase/isolated PostgreSQL/IndexedDB/browser/device execution occurred. No production SQL or data was changed. No `src/domain/`, `src/data/`, `supabase/migrations/`, stores/accounts, `master`, or Vercel changes. F14-04 remains unchanged. Variant sync and portable relink remain disabled. Phase 14 remains **NOT VERIFIED / HOLD**.
+
+
+## 64. F14-58 — Client-side strict product-variant reference enforcement
+
+**Disposition: CLIENT C1 IMPLEMENTED / TESTS AUTHORED BUT NOT RUN — SERVER P1 BLOCKERS REMAIN.** Full change record: `docs/PHASE-14-F14-58-CLIENT-VARIANT-REFERENCE-ENFORCEMENT.md`.
+
+Changed:
+- `src/data/applyStoreChanges.ts`: added required typed mapping for non-null variant IDs in sale/purchase/return lines, stock movements, stock counts, and damages; productVariant parent product mapping is strict; a revision-wide preflight validates store identity, local variant existence, and parent-product equality before the apply loop.
+- `src/data/storeHydration.ts`: snapshot hydration now validates variant references in stock movements, stock counts, and damages before its existing IndexedDB write transaction.
+- `src/data/applyStoreChanges.test.ts`: authored seven new cases for inventory normalization, same-revision variant dependency ordering, missing mappings, and wrong-parent rejection; existing sale-line test now asserts local variant ID mapping.
+- `src/data/storeHydration.test.ts`: authored success, missing-variant per inventory family, and wrong-parent pre-write rejection cases.
+
+The new checks are deliberately scoped to product-variant references; unrelated raw-ID fallback behavior is unchanged. Failed validation throws inside the existing atomic apply transaction and must not advance the cursor.
+
+Tests were authored but not run. No lint/typecheck/build/browser/IndexedDB/device or isolated PostgreSQL execution occurred. No `src/domain/`, Dexie schema, SQL, migrations, production data, stores/accounts, `master`, or Vercel changes. F14-04 remains unchanged. Server mapping CHECK, effective snapshot, and legacy feed backfill P1s remain open; variant sync and portable relink remain disabled. Phase 14 remains **NOT VERIFIED / HOLD**.
