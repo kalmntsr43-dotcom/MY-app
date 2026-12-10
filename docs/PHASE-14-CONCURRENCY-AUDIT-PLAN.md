@@ -801,3 +801,131 @@ All actual execution, full test suites, lint, typecheck, build, practical device
 - F14-04 remains active and unchanged.
 - No tests, local database startup, database session, SQL execution, lint, typecheck, build, merge, master update or Vercel deployment was performed.
 - Phase 14 remains **NOT VERIFIED / HOLD**.
+
+
+## 30. F14-24 — Outbox event → RPC signature/migration crosswalk and isolated fixtures
+
+**Status:** read-only source/migration crosswalk and synthetic fixture manifest prepared; no database execution.  
+**Starting HEAD:** `9f3b8e13edd52b4581dfbe71bf83bc4ec5e230ce`.  
+**Source of truth reviewed:** `src/data/syncWorker.ts`, migration files listed below, F14-09 static idempotency audit.  
+**No SQL/migration file, application source, `src/domain/`, Supabase project, or production data was modified.**
+
+### 30.1 Crosswalk conventions
+
+- Argument lists below are the named JSON keys assembled by the current worker and the declared PostgreSQL function parameters. UUID/date/bigint/jsonb types are taken from the SQL function declarations.
+- `p_event_key` is the wrapper-level replay key for sync wrappers. Base business RPCs may use `p_idempotency_key`; wrapper functions translate the event key to that parameter internally.
+- Optional/default parameters are still shown where relevant. The worker may explicitly pass null or an empty JSON object.
+- Migration listed is the latest relevant declaration/replacement found in the branch, not a claim that it has been applied to production.
+- Every route still requires live signature resolution and runtime proof in the disposable environment; this is a static crosswalk only.
+
+### 30.2 Supported event crosswalk
+
+| Outbox event | Worker RPC route | Worker-supplied argument keys | Latest relevant migration |
+|---|---|---|---|
+| `sale.created` | `apply_sale_sync_event` | `p_store_id, p_local_sale_id, p_local_debt_id, p_date_key, p_subtotal, p_discount, p_total, p_cash_paid, p_credit_paid, p_event_key, p_lines, p_customer_id` | `202612080009_sale_purchase_sync_wrappers.sql`; base `post_sale` replaced by `202612090004_variant_aware_sale_purchase.sql` |
+| `purchase.created` | `apply_purchase_sync_event` | `p_store_id, p_local_purchase_id, p_local_debt_id, p_date_key, p_total, p_cash_paid, p_credit_paid, p_event_key, p_lines, p_supplier_id` | `202612080009_sale_purchase_sync_wrappers.sql`; base `post_purchase` replaced by `202612090004_variant_aware_sale_purchase.sql` |
+| `payment.created` | `apply_payment_sync_event` | `p_store_id, p_local_payment_id, p_event_key, p_date_key, p_party_type, p_party_id, p_amount, p_allocations, p_channel, p_note` | `202612080010_payment_sync_identity.sql` |
+| `expense.created` | `apply_expense_sync_event` | `p_store_id, p_local_expense_id, p_local_cash_movement_id, p_event_key, p_date_key, p_amount, p_category, p_note` | `202612080011_expense_sync_wrapper.sql` |
+| `cash.withdrawal_created` | `apply_cash_withdrawal_sync_event` | `p_store_id, p_local_cash_movement_id, p_event_key, p_date_key, p_amount, p_description, p_allow_negative` | `202612080012_cash_withdrawal_sync.sql` |
+| `sale_return.created` | `apply_sale_return_sync_event` | `p_store_id, p_local_return_id, p_local_sale_id, p_local_debt_id, p_date_key, p_refund_mode, p_lines, p_event_key, p_reason` | `202612080013_return_sync_wrappers.sql`; base `post_sale_return` replaced by `202612090006_variant_aware_returns.sql` |
+| `purchase_return.created` | `apply_purchase_return_sync_event` | `p_store_id, p_local_return_id, p_local_purchase_id, p_date_key, p_settlement_mode, p_lines, p_event_key, p_reason` | `202612080013_return_sync_wrappers.sql`; base `post_purchase_return` replaced by `202612090006_variant_aware_returns.sql` |
+| `sale.cancelled` | `apply_sale_cancel_sync_event` | `p_store_id, p_local_sale_id, p_date_key, p_reason, p_event_key` | `202612080014_cancellation_sync_wrappers.sql`; replay behavior extended in `202612080017_cancellation_idempotency_replay.sql`; base cancellation later variant-aware in `202612090008_variant_aware_cancellations.sql` |
+| `purchase.cancelled` | `apply_purchase_cancel_sync_event` | `p_store_id, p_local_purchase_id, p_date_key, p_reason, p_event_key` | Same cancellation migration sequence as sale cancellation |
+| `inventory.damage_created` (product) | `apply_inventory_damage_sync_event` | `p_store_id, p_local_damage_id, p_local_stock_movement_id, p_local_product_id, p_date_key, p_quantity, p_expected_cost, p_note, p_event_key` | Final wrapper declaration: `202612080016_inventory_adjustment_sync_guards.sql` |
+| `inventory.damage_created` (variant) | `apply_inventory_damage_variant_sync_event` | `p_store_id, p_local_damage_id, p_local_stock_movement_id, p_local_product_id, p_local_variant_id, p_date_key, p_quantity, p_expected_cost, p_note, p_event_key` | `202612090009_variant_aware_damage_and_counts.sql` |
+| `inventory.stock_count_created` (product) | `apply_stock_count_sync_event` | `p_store_id, p_local_count_id, p_local_stock_movement_id, p_local_product_id, p_date_key, p_actual_quantity, p_expected_system_quantity, p_expected_difference, p_expected_cost_impact, p_event_key, p_note` | Final wrapper declaration: `202612080016_inventory_adjustment_sync_guards.sql` |
+| `inventory.stock_count_created` (variant) | `apply_stock_count_variant_sync_event` | `p_store_id, p_local_count_id, p_local_stock_movement_id, p_local_product_id, p_local_variant_id, p_date_key, p_actual_quantity, p_expected_system_quantity, p_expected_difference, p_expected_cost_impact, p_event_key, p_note` | `202612090009_variant_aware_damage_and_counts.sql` |
+| `product.created` | `apply_catalog_sync_event` | `p_store_id, p_event_type, p_local_id, p_event_key, p_entity, p_opening_movement` | `202612080006_catalog_sync_rpc.sql` |
+| `product.updated`, `product.archived` | `apply_catalog_sync_event_with_conflict_guard` | `p_store_id, p_event_type, p_local_id, p_event_key, p_entity, p_opening_movement, p_base_entity` | `20261208193205_catalog_optimistic_conflict_guard.sql` |
+| `customer.created`, `supplier.created` | `apply_catalog_sync_event` | `p_store_id, p_event_type, p_local_id, p_event_key, p_entity, p_opening_movement` (opening movement is null) | `202612080006_catalog_sync_rpc.sql` |
+| `debt.opening_created` | `apply_opening_debt_sync_event` | `p_store_id, p_event_key, p_party_type, p_party_local_id, p_debt` | `202612080007_opening_debt_sync_rpc.sql` |
+| `cash.opening_created` | `apply_cash_opening_sync_event` | `p_store_id, p_event_key, p_local_cash_account_id, p_opening_balance, p_date_key` | `202612080008_cash_opening_sync_mapping.sql` |
+| `productVariant.created` | `apply_product_variant_sync_event` | `p_store_id, p_local_variant_id, p_remote_product_id, p_event_key, p_sku, p_barcode, p_size, p_color, p_model, p_attributes, p_retail_price, p_wholesale_price, p_reorder_level` | `202612090005_product_variant_sync_create.sql` |
+
+### 30.3 Declared signatures to use as the preflight reference
+
+The current relevant SQL declarations resolve to these signatures (defaults retained):
+
+- `apply_sale_sync_event(uuid, uuid, uuid, date, bigint, bigint, bigint, bigint, bigint, text, jsonb, uuid default null)`.
+- `apply_purchase_sync_event(uuid, uuid, uuid, date, bigint, bigint, bigint, bigint, text, jsonb, uuid default null)`.
+- `apply_payment_sync_event(uuid, uuid, text, date, text, uuid, bigint, jsonb, text default null, text default null)`.
+- `apply_expense_sync_event(uuid, uuid, uuid, text, date, bigint, text, text default null)`.
+- `apply_cash_withdrawal_sync_event(uuid, uuid, text, date, bigint, text, boolean default false)`.
+- `apply_sale_return_sync_event(uuid, uuid, uuid, uuid, date, text, jsonb, text, text default null)`.
+- `apply_purchase_return_sync_event(uuid, uuid, uuid, date, text, jsonb, text, text default null)`.
+- `apply_sale_cancel_sync_event(uuid, uuid, date, text, text)`; `apply_purchase_cancel_sync_event(uuid, uuid, date, text, text)`.
+- Product inventory wrappers: `apply_inventory_damage_sync_event(uuid, uuid, uuid, uuid, date, bigint, bigint, text, text)`; `apply_stock_count_sync_event(uuid, uuid, uuid, uuid, date, bigint, bigint, bigint, bigint, text, text default null)`.
+- Variant inventory wrappers: `apply_inventory_damage_variant_sync_event(uuid, uuid, uuid, uuid, uuid, date, bigint, bigint, text, text)`; `apply_stock_count_variant_sync_event(uuid, uuid, uuid, uuid, uuid, date, bigint, bigint, bigint, bigint, text, text default null)`.
+- Catalog: `apply_catalog_sync_event(uuid, text, uuid, text, jsonb, jsonb default null)`; guarded catalog: `apply_catalog_sync_event_with_conflict_guard(uuid, text, uuid, text, jsonb, jsonb, jsonb)`.
+- Opening debt: `apply_opening_debt_sync_event(uuid, text, text, uuid, jsonb)`; cash opening: `apply_cash_opening_sync_event(uuid, text, uuid, bigint, date)`.
+- Variant create: `apply_product_variant_sync_event(uuid, uuid, uuid, text, text default null, text default null, text default null, text default null, text default null, jsonb default '{}'::jsonb, bigint default 0, bigint default 0, numeric default 0)`.
+
+The base RPC signatures behind wrappers are also relevant for tracing:
+- `post_sale(uuid, date, bigint, bigint, bigint, bigint, bigint, text, jsonb, uuid default null)` and `post_purchase(uuid, date, bigint, bigint, bigint, bigint, text, jsonb, uuid default null)` in `202612090004_variant_aware_sale_purchase.sql`.
+- `post_payment(uuid, date, text, uuid, bigint, text, jsonb, text default null, text default null)` in `202612080010_payment_sync_identity.sql`.
+- `post_sale_return(uuid, uuid, date, text, jsonb, text, text default null)` and `post_purchase_return(uuid, uuid, date, text, jsonb, text, text default null)` in `202612090006_variant_aware_returns.sql`.
+- `cancel_sale(uuid, uuid, date, text, text)` and `cancel_purchase(uuid, uuid, date, text, text)` in `202612080017_cancellation_idempotency_replay.sql`.
+
+### 30.4 Partial and blocked routes
+
+**`productVariant.created` — PARTIAL**
+- SQL declaration exists in `202612090005_product_variant_sync_create.sql`.
+- Worker requires the parent product remote mapping before dispatch and sends the same `event.idempotencyKey` as `p_event_key`.
+- Function arguments carry local variant identity, parent remote product, attributes and commercial prices, but the F14-09 review did not find a durable event receipt with a payload fingerprint/result record for this route.
+- Keep this path PARTIAL; fixture coverage must include concurrent first create, same-key replay, changed payload with same key, local-ID/key cross-collision and missing-parent mapping deferral.
+
+**`productVariant.updated` / `productVariant.archived` — BLOCKED**
+- SQL declarations exist in `202612090012_product_variant_maintenance.sql`, but the worker throws `product_variant_concurrency_guard_required` before RPC dispatch.
+- Update declaration accepts store, remote variant, event key and mutable fields; archive accepts store, remote variant and event key. Neither signature includes an expected base version/snapshot argument.
+- Do not call these functions from the sync worker, do not remove F14-04, and do not count their existence as a supported Outbox route. Future enablement requires separate authorization plus atomic compare-and-set and durable request receipt/fingerprint design.
+
+**Catalog update/archive caveat**
+- The worker supplies `p_base_entity` to the guarded catalog RPC. The guard checks it, but the catalog receipt fingerprint is generated by the delegated catalog function and does not include that separate base snapshot parameter. Keep an explicit changed-base-snapshot/same-key test in the later isolated plan.
+
+### 30.5 Synthetic fixture manifest (no production data)
+
+All fixture identifiers must be generated afresh inside the disposable environment. Do not reuse any UUID, email, phone, store name, account name, barcode or business record from production.
+
+| Fixture group | Synthetic setup | Purpose |
+|---|---|---|
+| Stores | `TEST_STORE_A`, `TEST_STORE_B`, each with independent cash account and revision state | Same key in two stores; prove store-scoped idempotency |
+| Actors | One authorized owner per store; one unauthorized actor; one unauthenticated session | Owner success, cross-store denial and unauthenticated rejection |
+| Catalog | Two products in Store A (one simple, one with variants), one product in Store B; synthetic categories | Product/customer/supplier/catalog event paths |
+| Variants | Two zero-stock variants under Store A's variant product; one under Store B's product | Variant create concurrency, mapping identity and parent dependency |
+| Parties | One customer and one supplier per store | Credit sale, purchase, opening debt and payments |
+| Cash | One opening cash account per store, with known integer balances | Cash opening, sales, purchases, expense, withdrawal and return settlement |
+| Inventory | Deterministic opening stock on at least two products and one variant; known integer unit costs | Sale/purchase/damage/count/return reconciliation |
+| Sales | One cash sale candidate and one credit sale candidate, each with deterministic lines and stable local IDs | Sale RPC replay and debt/cash/stock effects |
+| Purchases | One cash purchase candidate and one credit purchase candidate, deterministic supplier and lines | Purchase RPC replay and stock/debt/cash effects |
+| Debts/payments | One customer debt and one supplier debt with known original/remaining amounts; payment allocations whose sum equals payment amount | Same-key payment replay, allocation uniqueness and over-allocation guard |
+| Returns/cancellations | One partially returnable sale, one partially returnable purchase, and separate cancellable sale/purchase fixtures | Return settlement, cancellation and reversal idempotency |
+| Adjustments | One damage candidate and one stock-count candidate per product/variant | Product and variant inventory RPC signatures and expected-stock guards |
+| Event identity | Unique event IDs and idempotency keys per scenario, with explicit same-key replay/mismatch cases only | Preserve original event ID/key/payload across retries |
+| Failure controls | Harness-only barrier, response-drop proxy, and pre-commit fault injection point | Concurrency, lost response and atomic rollback proof |
+
+Fixture constraints:
+- Use integer-only money and quantities; do not introduce fractional YER or decimal monetary values.
+- Use deliberately small, easy-to-reconcile quantities and amounts, with an independent expected-balance worksheet.
+- Keep Store A and Store B entity graphs disjoint; never reference a remote/local entity from the other store.
+- Use no real customer details, no copied production data and no production secrets.
+- The fixture manifest is a specification only; no fixture rows or accounts have been created.
+
+### 30.6 Preflight checks before eventual execution
+
+1. Confirm the exact branch migration files and signatures still match the crosswalk at the chosen test commit.
+2. In the disposable database only, resolve PostgreSQL overloads by schema, function name and argument types; compare against the worker JSON keys and values.
+3. Capture defaulted versus explicitly supplied null parameters; ensure wrapper defaults do not conceal missing required worker fields.
+4. For every worker branch, assert `p_event_key` equals the original Outbox `idempotencyKey`; where the wrapper delegates to a base RPC, trace the exact forwarding into `p_idempotency_key`.
+5. Verify the worker guard rejects both variant maintenance event types before any RPC call.
+6. Treat any function/signature mismatch, missing parameter forwarding, or unsupported event as a blocker; do not patch SQL in this step.
+7. Record the migration filename and function definition hash in the eventual evidence bundle.
+
+### 30.7 Boundaries and status
+
+- Only `docs/PHASE-14-CONCURRENCY-AUDIT-PLAN.md` is updated by F14-24.
+- Read-only source inspection only; no SQL files edited, no migration created/applied, and no PostgreSQL/Supabase session opened.
+- No `src/domain/` or application source changes.
+- No production database query or mutation; the eight existing stores and ten accounts remain untouched.
+- F14-04 remains active; variant update/archive RPCs remain unreachable from the worker.
+- No tests, lint, typecheck, build, merge, master update, or Vercel deployment.
+- Phase 14 remains **NOT VERIFIED / HOLD**.
