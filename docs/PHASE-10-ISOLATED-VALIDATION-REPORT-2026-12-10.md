@@ -158,3 +158,42 @@ The candidate SQL files are now recoverable from GitHub branch refs; therefore t
 The next safe step is to retrieve an authoritative production migration-body export or deployment backup, then compare each candidate body and resolve the repair timestamp discrepancy. Do not apply, rename, retimestamp, or rewrite any migration as part of that comparison.
 
 No merge, PR, deployment, master modification, production database write, production migration application, or data deletion/reset was performed during this follow-up.
+
+
+## Read-only production catalog comparison (2026-12-10)
+
+Target project was confirmed as `yazhaltlreodwbyeclus`, status `ACTIVE_HEALTHY`, PostgreSQL 17.12. All database inspection below used SELECT/catalog reads only. No production writes, DDL, migration application, deletes, or resets were executed.
+
+### Production migration ledger
+
+The read-only migration listing confirms all 11 production versions are recorded, including the final repair entry:
+`20261209123050 / repair_purchase_expiry_and_lock_definer_grants`.
+This confirms the production ledger identity, but the listing exposes version/name metadata, not the historical SQL text or checksum.
+
+### Catalog state corresponding to the 11 candidate files
+
+- All **34 of 34** expected indexes named by the candidate migration set are present in `public`.
+- All **10 of 10** policies introduced/rewritten by the candidate set are present, with the expected table, command, authenticated role, and policy predicates from the source SQL.
+- The expected expiry/lot-allocation columns are present: `purchase_lines.expiry_date`, and `lot_allocations` on `sale_lines`, `sale_return_lines`, `damages`, and `stock_counts`; the expected JSON array check constraints are present on sale and sale-return lines.
+- The expected trigger set is present and enabled on the relevant tables, including catalog ledger-field guards, tenant-reassignment guards, sale-lot validation, and purchase-return/cancellation guards.
+- The four trigger-only functions named in `20261209122328_revoke_trigger_function_public_execute.sql` have ACL `{postgres=X/postgres}`; catalog privilege checks report `anon=false`, `authenticated=false`, and `PUBLIC=false` for each.
+- A catalog-wide check found no public-schema SECURITY DEFINER function executable by `anon` or `PUBLIC`, consistent with the privilege-hardening intent of the repair migration.
+
+### Function-body comparison
+
+The function bodies in the Git candidates were compared with live `pg_get_functiondef` output. Whitespace/formatting was normalized for comparison; this is a semantic body comparison, not a byte-for-byte historical migration-file checksum.
+
+- **17 of 18 function-definition occurrences match** the current live function bodies after whitespace normalization.
+- The one non-match is the earlier definition of `prevent_cancel_purchase_after_inventory_adjustment()` in `20261209122202_protect_purchase_lots_after_inventory_adjustments.sql`. The later migration `20261209122206_inventory_adjustment_lot_sync.sql` replaces it with a refined definition; the current live body matches that later definition. This is an expected migration sequence, not evidence of drift.
+- The live `post_purchase(uuid,date,bigint,bigint,bigint,text,jsonb,uuid)` body matches the Git candidate body in `20261209123000_repair_purchase_expiry_and_lock_definer_grants.sql`. It also matches the corresponding body introduced in the earlier expiry migration.
+- The day-close function body differs only in formatting/whitespace after normalization; its behavior/body tokens match. PostgreSQL's deparser omits an explicit `SECURITY INVOKER` clause because that is the default, while the live function is not SECURITY DEFINER and has the expected `public` search path.
+
+### What this proves—and what it does not
+
+The live catalog is strongly consistent with the schema, routines, policies, triggers, indexes, and privilege effects described by the 11 Git candidate migrations. In particular, the key repaired `post_purchase` implementation and current privilege state agree with the Git source named `09123000`, while the production ledger records the migration under `09123050`.
+
+However, PostgreSQL catalogs represent the **current resulting state**, not a preserved copy of every historical migration file. Later migrations can replace function bodies or alter objects. The migration listing does not expose the exact SQL text/checksum that was executed for `09123050`. Therefore it is not possible from these read-only catalog queries alone to certify byte-for-byte equality between each historical Git migration file and the SQL text originally applied to production, or to prove why the repair migration's recorded timestamp differs by 50 seconds.
+
+**Merge decision remains HOLD.** The production catalog comparison substantially reduces uncertainty and supports the candidate sources, but exact historical SQL equivalence for all 11 migrations—and authoritative resolution of the `09123000` versus `09123050` identity—remains unproven. Do not rename/retimestamp the Git file or alter the production ledger. An authoritative migration artifact/export or deployment record containing the executed SQL/checksum is still required for that final proof.
+
+No merge, PR, deployment, master modification, production write, migration application, data deletion, or reset was performed.
