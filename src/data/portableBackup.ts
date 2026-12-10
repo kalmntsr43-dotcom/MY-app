@@ -6,7 +6,7 @@ import { db } from './db'
  * including durable sync state, so a device transfer cannot silently discard
  * queued operations or entity mappings.
  */
-export const PORTABLE_BACKUP_VERSION = 1 as const
+export const PORTABLE_BACKUP_VERSION = 2 as const
 
 export const PORTABLE_BACKUP_TABLES = [
   'stores',
@@ -204,7 +204,7 @@ export function validatePortableBackup(value: unknown): {
       for (const line of row.lines as unknown[]) {
         if (!isRecord(line)) throw new Error('سطر فاتورة البيع غير صالح.')
         requireRef(productIds.has(String(line.productId)), 'سطر بيع يشير إلى منتج غير موجود.')
-        if (line.variantId != null) requireRef(variantIds.has(String(line.variantId)), 'سطر بيع يشير إلى متغير غير موجود.')
+        if (line.variantId != null) requireRef(variantIds.has(String(line.variantId)) && variantProductById.get(String(line.variantId)) === String(line.productId), 'سطر بيع يشير إلى متغير غير موجود أو تابع لمنتج آخر.')
       }
     }
     for (const row of rows('purchases')) {
@@ -213,7 +213,7 @@ export function validatePortableBackup(value: unknown): {
       for (const line of row.lines as unknown[]) {
         if (!isRecord(line)) throw new Error('سطر فاتورة الشراء غير صالح.')
         requireRef(productIds.has(String(line.productId)), 'سطر شراء يشير إلى منتج غير موجود.')
-        if (line.variantId != null) requireRef(variantIds.has(String(line.variantId)), 'سطر شراء يشير إلى متغير غير موجود.')
+        if (line.variantId != null) requireRef(variantIds.has(String(line.variantId)) && variantProductById.get(String(line.variantId)) === String(line.productId), 'سطر شراء يشير إلى متغير غير موجود أو تابع لمنتج آخر.')
       }
     }
     for (const row of rows('debts')) requireRef(
@@ -242,7 +242,8 @@ export function validatePortableBackup(value: unknown): {
       for (const line of row.lines as unknown[]) {
         if (!isRecord(line)) throw new Error('سطر مرتجع البيع غير صالح.')
         requireRef(productIds.has(String(line.productId)), 'مرتجع بيع يشير إلى منتج غير موجود.')
-        if (line.variantId != null) requireRef(variantIds.has(String(line.variantId)), 'مرتجع بيع يشير إلى متغير غير موجود.')
+        if (line.variantId != null) requireRef(variantIds.has(String(line.variantId)) && variantProductById.get(String(line.variantId)) === String(line.productId), 'مرتجع بيع يشير إلى متغير غير موجود أو تابع لمنتج آخر.')
+        if (line.saleLineId != null) requireRef(saleLineIds.has(String(line.saleLineId)), 'مرتجع بيع يشير إلى سطر فاتورة غير موجود.')
       }
     }
     for (const row of rows('purchaseReturns')) {
@@ -251,7 +252,8 @@ export function validatePortableBackup(value: unknown): {
       for (const line of row.lines as unknown[]) {
         if (!isRecord(line)) throw new Error('سطر مرتجع الشراء غير صالح.')
         requireRef(productIds.has(String(line.productId)), 'مرتجع شراء يشير إلى منتج غير موجود.')
-        if (line.variantId != null) requireRef(variantIds.has(String(line.variantId)), 'مرتجع شراء يشير إلى متغير غير موجود.')
+        if (line.variantId != null) requireRef(variantIds.has(String(line.variantId)) && variantProductById.get(String(line.variantId)) === String(line.productId), 'مرتجع شراء يشير إلى متغير غير موجود أو تابع لمنتج آخر.')
+        if (line.purchaseLineId != null) requireRef(purchaseLineIds.has(String(line.purchaseLineId)), 'مرتجع شراء يشير إلى سطر فاتورة غير موجود.')
       }
     }
     for (const row of rows('suspendedCarts')) {
@@ -260,7 +262,7 @@ export function validatePortableBackup(value: unknown): {
       for (const line of row.lines as unknown[]) {
         if (!isRecord(line)) throw new Error('سطر السلة المعلقة غير صالح.')
         requireRef(productIds.has(String(line.productId)), 'سلة معلقة تشير إلى منتج غير موجود.')
-        if (line.variantId != null) requireRef(variantIds.has(String(line.variantId)), 'سلة معلقة تشير إلى متغير غير موجود.')
+        if (line.variantId != null) requireRef(variantIds.has(String(line.variantId)) && variantProductById.get(String(line.variantId)) === String(line.productId), 'سلة معلقة تشير إلى متغير غير موجود أو تابع لمنتج آخر.')
       }
     }
     for (const row of rows('employeePayTerms')) requireRef(employeeIds.has(String(row.employeeId)), 'شرط أجر يشير إلى موظف غير موجود.')
