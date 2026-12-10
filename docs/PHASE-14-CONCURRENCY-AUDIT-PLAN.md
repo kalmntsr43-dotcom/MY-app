@@ -2599,3 +2599,20 @@ Proposed missing Change Feed entity families are `employee`, `employeePayTerm`, 
 Static source review additionally found that local employee movement idempotency is content-derived and reversal idempotency uses a random key with a pre-check. These are design risks for future server contracts; this is not a claim of live server behavior.
 
 **Scope guardrails:** documentation only. No runtime source, `src/domain/`, `src/data/db.ts`, SQL/migrations, Supabase, production data, stores/accounts, `master`, or Vercel changes. No tests, lint, typecheck, build, browser IndexedDB, isolated PostgreSQL, Supabase, or device execution. F14-04 remains unchanged; portable imports remain local-only. Phase 14 remains **NOT VERIFIED / HOLD**.
+
+
+## 57. F14-51 — Server migration, trigger, RPC, and snapshot coverage audit
+
+**Disposition: SOURCE AUDIT RECORDED / MIGRATION RECONCILIATION HOLD.** Detailed evidence: `docs/PHASE-14-F14-51-SERVER-MIGRATION-COVERAGE-AUDIT.md`.
+
+Read-only current-branch SQL review confirms:
+- `operation_requests` and `audit_logs` exist in the server foundation and are written by core business RPCs, but neither is in the current Change Feed trigger table list or effective snapshot union.
+- `day_closes` is present in current server schema, trigger inventory, Change Feed, and snapshot. However, current worker event types contain no day-close producer event. A dedicated `apply_day_close_sync_event` migration exists on `development/audit-remediation-2026-12-09` but is absent from the current Phase 14 branch. The server table has unique `(store_id,date_key)`, so same-day recount requires an explicit new contract rather than silently relaxing uniqueness.
+- Employee payroll migration `202612090014_phase6_employee_payroll_ledger.sql` exists on `feature/phase-6-employee-ledger-2026-12-09` (blob `c3204247213d53601a525cfb9a0089fd3dd3aab7`) but is absent from the current Phase 14 migration directory. It defines four employee tables, scoped constraints, one ledger entry per work entry, one reversal per original, reversal validation, RLS, and restricted direct writes; it does not define employee RPCs or Change Feed/snapshot integration.
+- Current branch `sync_entity_mappings` type constraint and feed/snapshot contracts do not include employee, operation-request, or audit-log entities.
+- `cashAccount` is present in current feed, snapshot, and mapping contracts; F14-49's missing-entity claim remains corrected by F14-50.
+- The current branch contains 53 SQL migration files. Cloud-link migration comments retain an earlier 51-file count and refer to the absent payroll file. Existing Phase 10 validation records also document production-ledger/source mismatches and excluded migrations; repository sources, other branches, historical ledger metadata, and current live catalog must not be conflated.
+
+No linked Supabase migration list or live database was queried. No SQL/DDL, migration, production, or source code was changed. No tests, lint, typecheck, build, browser, or device execution occurred. No migration may be generated/applied until authoritative migration history and exact SQL sources are reconciled.
+
+F14-04 remains unchanged. Portable relink remains disabled. Phase 14 remains **NOT VERIFIED / HOLD**.
