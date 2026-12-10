@@ -66,3 +66,14 @@ Phase 15 cannot be declared closed until:
 - the last-admin recovery is exercised through a documented trusted operator process, not a client RPC.
 
 No live database, production account, storage object, or admin membership was inspected or changed. Static source review is not runtime proof.
+
+
+## 6. F14-90 — complete source-level RPC classification
+
+Added `docs/PHASE-15-RPC-AUTHORIZATION-CLASSIFICATION.md` as the detailed inventory of repository-defined public RPC families: account/bootstrap helpers, app-admin RPCs, atomic financial operations, sync wrappers, catalog/variant operations, and snapshot/feed operations. It distinguishes app-admin from store roles, and distinguishes explicit role gates from membership-only gates and delegated wrapper permissions.
+
+Updated `scripts/phase15/role-matrix-assertions.sql` to join a source classification table to every public function overload currently executable by `anon` or `authenticated`, report effective EXECUTE and SECURITY DEFINER metadata, and separately list unclassified executable public functions. This is a catalog preflight, not an identity test.
+
+The source review surfaced two deliberate caution areas: `apply_day_close_sync_event` is membership-gated without a narrower role allow-list visible in its function body; snapshot/feed RPCs are also membership-gated and require review of role-safe payload projections. The role matrix explicitly requires cashier tests and projection review for these paths. Opening-debt and cash-opening sync are owner/manager-gated (the former explicitly, the latter through its delegated cash-opening RPC).
+
+**Disposition:** repository RPC families are source-classified; final-schema overload discovery, effective ACL review, RLS/storage inventory and direct identity-based RPC tests remain unexecuted. Phase 15 is NOT runtime-closed.
