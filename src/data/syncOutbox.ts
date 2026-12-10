@@ -1,4 +1,5 @@
-import { db, type SyncEventType, type SyncOutboxRecord } from './db'\nimport { classifySyncFailure } from './syncErrors'
+import { db, type SyncEventType, type SyncOutboxRecord } from './db'
+import { classifySyncFailure } from './syncErrors'
 
 export interface QueueSyncEventInput {
   id?: string
@@ -142,3 +143,36 @@ export async function releaseSyncEvent(
   if (!Number.isFinite(now.getTime())) throw new Error('وقت إعادة المحاولة غير صالح.')
   const classified = classifySyncFailure(error)
   const message = classified.message
+
+  return db.transaction('rw', db.syncOutbox, async () => {
+    const event = await db.syncOutbox.get(id)
+    if (!event || event.status !== 'processing' || event.leaseToken !== leaseToken) return undefined
+    const attempts = event.attempts + 1
+    const delayMs = Math.min(15 * 60_000, 2 ** Math.min(attempts, 10) * 1_000)
+    const terminal = classified.category !== 'transient'
+    const updated: SyncOutboxRecord = {
+      ...event,
+      status: terminal ? 'conflict' : 'pending',
+      failureCategory: terminal ? classified.category : undefined,
+      attempts,
+      nextAttemptAt: terminal ? now.toISOString() : new Date(now.getTime() + delayMs).toISOString(),
+      leaseExpiresAt: undefined,
+      leaseToken: undefined,
+      lastError: message,
+      updatedAt: now.toISOString(),
+    }
+    await db.syncOutbox.put(updated)
+    return updated
+  })
+}
+
+export async function getSyncQueueSummary(storeId: string): Promise<SyncQueueSummary> {
+  assertText(storeId, 'المحل', 128)
+  const events = await db.syncOutbox.where('storeId').equals(storeId).toArray()
+  return {
+    pending: events.filter((event) => event.status === 'pending').length,
+    processing: events.filter((event) => event.status === 'processing').length,
+    conflict: events.filter((event) => event.status === 'conflict').length,
+    total: events.length,
+  }
+}
