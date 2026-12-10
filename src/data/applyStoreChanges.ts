@@ -192,8 +192,9 @@ function normalizeRecord(
   if (change.entityType === 'employeeWorkEntry') {
     result.employeeId = requiredLocalReference(mappings, 'employee', raw.employeeId, 'موظف سجل العمل')
     result.payTermId = requiredLocalReference(mappings, 'employeePayTerm', raw.payTermId, 'اتفاق أجر سجل العمل')
-    result.reversedByEntryId = raw.reversedByEntryId
-      ? requiredLocalReference(mappings, 'employeeLedgerEntry', raw.reversedByEntryId, 'حركة عكس سجل العمل')
+    const reversedByLedgerEntryId = raw.reversedByLedgerEntryId ?? raw.reversedByEntryId
+    result.reversedByEntryId = reversedByLedgerEntryId
+      ? requiredLocalReference(mappings, 'employeeLedgerEntry', reversedByLedgerEntryId, 'حركة عكس سجل العمل')
       : undefined
   }
   if (change.entityType === 'employeeLedgerEntry') {
@@ -499,8 +500,9 @@ async function validateEmployeeReferences(
       typeof raw.idempotencyKey === 'string' && raw.idempotencyKey.trim().length >= 8,
       'حقول سجل العمل',
     )
-    const reversedByEntryId = raw.reversedByEntryId
-      ? requiredLocalReference(mappings, 'employeeLedgerEntry', raw.reversedByEntryId, 'حركة عكس سجل العمل')
+    const reversedByLedgerEntryId = raw.reversedByLedgerEntryId ?? raw.reversedByEntryId
+    const reversedByEntryId = reversedByLedgerEntryId
+      ? requiredLocalReference(mappings, 'employeeLedgerEntry', reversedByLedgerEntryId, 'حركة عكس سجل العمل')
       : undefined
     workById.set(localId, {
       id: localId, storeId, employeeId, payTermId, workDate: String(raw.workDate),
