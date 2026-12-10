@@ -1743,7 +1743,8 @@ describe('ordered sync worker', () => {
 })
 
 it('renews the active Outbox lease while a remote RPC is still pending', async () => {
-  vi.useFakeTimers()
+  // Keep IndexedDB/Dexie scheduling real; fake only the lease clock and heartbeat interval.
+  vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] })
   const startedAt = new Date('2026-12-10T12:00:00.000Z')
   vi.setSystemTime(startedAt)
   try {
