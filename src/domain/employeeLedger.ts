@@ -91,11 +91,42 @@ export async function createPayTerm(input: Omit<EmployeePayTerm, 'id' | 'created
   })
 }
 
+function isValidDateKey(value: string): boolean {
+  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(value)) return false
+  const parsed = new Date(`${value}T00:00:00.000Z`)
+  return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value
+}
+
 export async function closePayTerm(storeId: string, termId: string, effectiveTo: string) {
-  const term = await db.employeePayTerms.get(termId)
-  if (!term || term.storeId !== storeId || term.effectiveTo) throw new Error('اتفاق الأجر غير موجود أو منتهٍ مسبقاً.')
-  if (effectiveTo < term.effectiveFrom) throw new Error('تاريخ نهاية الاتفاق يسبق تاريخ بدايته.')
-  await db.employeePayTerms.update(termId, { effectiveTo, updatedAt: nowIso() })
+  if (!isValidDateKey(effectiveTo)) throw new Error('تاريخ نهاية الاتفاق غير صالح.')
+  return db.transaction('rw', db.employeePayTerms, db.employeeWorkEntries, async () => {
+    const term = await db.employeePayTerms.get(termId)
+    if (!term || term.storeId !== storeId || term.effectiveTo) throw new Error('اتفاق الأجر غير موجود أو منتهٍ مسبقاً.')
+    if (effectiveTo < term.effectiveFrom) throw new Error('تاريخ نهاية الاتفاق يسبق تاريخ بدايته.')
+
+    const terms = await db.employeePayTerms
+      .where('[storeId+employeeId]')
+      .equals([storeId, term.employeeId])
+      .toArray()
+    if (terms.some(candidate =>
+      candidate.id !== term.id &&
+      candidate.effectiveFrom <= effectiveTo &&
+      (!candidate.effectiveTo || candidate.effectiveTo >= term.effectiveFrom),
+    )) {
+      throw new Error('تاريخ نهاية الاتفاق يتداخل مع اتفاق أجر آخر.')
+    }
+
+    const laterWork = await db.employeeWorkEntries
+      .where('payTermId')
+      .equals(term.id)
+      .filter(entry => entry.storeId === storeId && entry.workDate > effectiveTo)
+      .count()
+    if (laterWork > 0) {
+      throw new Error('يوجد عمل مسجل بعد تاريخ نهاية الاتفاق؛ صحح سجلات العمل أولاً.')
+    }
+
+    await db.employeePayTerms.update(termId, { effectiveTo, updatedAt: nowIso() })
+  })
 }
 
 export async function recordWork(input: { storeId: string; employeeId: string; payTermId: string; workDate: string; workUnit: EmployeeWorkUnit; quantity: number; note?: string }): Promise<EmployeeWorkEntry> {
