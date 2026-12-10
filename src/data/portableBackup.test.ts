@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { db } from './db'
 import {
   createPortableBackup,
+  verifyPortableBackupIntegrity,
   importPortableBackup,
   parsePortableBackupText,
   PORTABLE_BACKUP_TABLES,
@@ -24,6 +25,10 @@ beforeEach(async () => {
 describe('نسخة النقل المحمولة الكاملة', () => {
   it('تغطي جميع جداول Dexie بما فيها متغيرات المنتجات والموظفون والمزامنة', async () => {
     await db.stores.put(store as never)
+    await db.products.put({
+      id: 'product-1', storeId: store.id, name: 'منتج أساسي',
+      createdAt: timestamp, updatedAt: timestamp,
+    } as never)
     await db.productVariants.put({
       id: 'variant-1', storeId: store.id, productId: 'product-1',
       name: 'عبوة', sku: 'SKU-1', createdAt: timestamp, updatedAt: timestamp,
@@ -92,12 +97,64 @@ describe('نسخة النقل المحمولة الكاملة', () => {
   })
 
   it('يرفض JSON التالف والإصدار غير المدعوم والجداول الناقصة', async () => {
-    expect(() => parsePortableBackupText('{broken')).toThrow('JSON صالح')
+    await expect(parsePortableBackupText('{broken')).rejects.toThrow('JSON صالح')
     const backup = await createPortableBackup()
     expect(validatePortableBackup({ ...backup, schemaVersion: 99 }).valid).toBe(false)
     const missingTables = { ...backup.tables } as Partial<typeof backup.tables>
     delete missingTables.syncOutbox
     expect(validatePortableBackup({ ...backup, tables: missingTables }).valid).toBe(false)
+  })
+
+  it('يتحقق من بصمة SHA-256 ويرفض تعديل المحتوى بعد التصدير', async () => {
+    await db.stores.put(store as never)
+    const backup = await createPortableBackup()
+    expect(await verifyPortableBackupIntegrity(backup)).toBe(true)
+    const altered = {
+      ...backup,
+      tables: { ...backup.tables, stores: [{ ...store, name: 'محتوى تم العبث به' }] },
+    }
+    expect(validatePortableBackup(altered).valid).toBe(true)
+    expect(await verifyPortableBackupIntegrity(altered)).toBe(false)
+    await expect(importPortableBackup(altered)).rejects.toThrow('بصمة سلامة الملف')
+  })
+
+  it('يرفض العلاقات المرجعية المكسورة بين المنتج والمتغير قبل الاستيراد', async () => {
+    await db.stores.put(store as never)
+    await db.products.put({
+      id: 'product-valid', storeId: store.id, name: 'منتج',
+      createdAt: timestamp, updatedAt: timestamp,
+    } as never)
+    await db.productVariants.put({
+      id: 'variant-valid', storeId: store.id, productId: 'product-valid',
+      name: 'عبوة', createdAt: timestamp, updatedAt: timestamp,
+    } as never)
+    const backup = await createPortableBackup()
+    const broken = {
+      ...backup,
+      tables: {
+        ...backup.tables,
+        productVariants: [{ ...backup.tables.productVariants[0], productId: 'missing-product' }],
+      },
+    }
+    expect(validatePortableBackup(broken).valid).toBe(false)
+    await expect(importPortableBackup(broken)).rejects.toThrow('منتج غير موجود')
+    expect(await db.stores.count()).toBe(1)
+  })
+
+  it('يرفض علاقات الموظفين والقيود التابعة المكسورة', async () => {
+    await db.stores.put(store as never)
+    await db.employees.put({
+      id: 'employee-valid', storeId: store.id, fullName: 'موظف', status: 'active',
+      createdAt: timestamp, updatedAt: timestamp,
+    } as never)
+    await db.employeePayTerms.put({
+      id: 'term-valid', storeId: store.id, employeeId: 'missing-employee',
+      frequency: 'monthly', amountYer: 100, workUnit: 'day',
+      standardUnitsPerPeriod: 30, effectiveFrom: '2026-12-01',
+      createdAt: timestamp, updatedAt: timestamp,
+    } as never)
+    const backup = await createPortableBackup()
+    expect(validatePortableBackup(backup)).toMatchObject({ valid: false, message: 'شرط أجر يشير إلى موظف غير موجود.' })
   })
 
   it('يرفض تلف بيانات المزامنة أو اختلاف عدد الصفوف قبل أي كتابة', async () => {
