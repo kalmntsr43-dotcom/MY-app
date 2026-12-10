@@ -103,7 +103,7 @@ pid_a=$!
 wait_for_marker "$OUT_A" "VARIANT_LOCKED"
 run_variant "$LINK_VARIANT_ID" "$LINK_EVENT_KEY" "SKU-LINK" "BAR-LINK" 100 >"$OUT_B"
 wait "$pid_a"
-remote_a="$(jq -r '.remoteId' "$OUT_A")"
+remote_a="$(grep -v 'VARIANT_LOCKED' "$OUT_A" | sed '/^[[:space:]]*$/d' | head -n 1 | jq -r '.remoteId')"
 remote_b="$(jq -r '.remoteId' "$OUT_B")"
 if [[ -z "$remote_a" || "$remote_a" == "null" || "$remote_a" != "$remote_b" ]]; then
   echo "Concurrent same-key variant retries did not return one stable remote ID"
