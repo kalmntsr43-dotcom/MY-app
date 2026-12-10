@@ -3066,3 +3066,26 @@ The F14-87 financial adapter, fixtures, A/B schedules, and reconciliation SQL ar
 ### Disposition
 
 F14-88 closes the source-level reconciliation and records the exact remaining implementation contracts; it does not close Phase 14. Employee cloud synchronization, variant update/archive CAS + durable replay, execution of all focused and full tests, isolated two-session proof, and two-device recovery acceptance remain release gates. No src/domain/, production migration/database, production data, master, or Vercel deployment was changed. No SQL, tests, build, lint, typecheck, or browser execution was performed.
+
+
+## 54. F14-89 — Employee sync and variant CAS target designs; Phase 15 catalog coverage expanded
+
+**Status: DESIGN AND READ-ONLY INVENTORY AUTHORED / NO SYNC ENABLEMENT / NOT VERIFIED.**
+
+### Phase 15 authorization inventory
+- Added `docs/PHASE-15-STATIC-AUTHORIZATION-SURFACE-INVENTORY.md` with the reviewed migration-level findings, minimum role intent, and exact closure evidence.
+- Expanded `scripts/phase15/inspect-authorization-surface.sql` to report effective table privileges, RLS/force-RLS gaps, sequence privileges, storage buckets, view security options, and default privileges in addition to policies and SECURITY DEFINER definitions.
+- Reworked `scripts/phase15/role-matrix-assertions.sql` to discover actual function overload signatures from pg_proc instead of relying on guessed function signatures; added explicit positive/negative identity test cases.
+- Static source review is not a complete RLS/RPC/storage certification. The catalog inspector remains unexecuted; Phase 15 remains open pending final-schema review and separate authenticated identity tests.
+
+### Employee cloud synchronization design
+- Added `docs/PHASE-14-EMPLOYEE-CLOUD-SYNC-DESIGN.md`.
+- Defines employee, pay-term, work-entry and append-only ledger events; atomic RPC boundaries; receipt/hash and mapping contracts; Outbox dependencies; change-feed/snapshot hydration; conflicts, reversals, role gates and acceptance cases.
+- No employee RPC, server table, mapping constraint, worker dispatch, or production migration was added. Local employee/payroll remains local-only.
+
+### Product variant CAS design
+- Added `docs/PHASE-14-PRODUCT-VARIANT-CAS-DESIGN.md`.
+- Defines a monotonic server revision, expected-base comparison, receipt-aware update/archive RPCs, stale-base and idempotency-conflict behavior, mapping/feed ordering and rollout sequence.
+- The existing zero-RPC guard remains mandatory. No CAS migration or worker enablement was implemented.
+
+**Disposition:** F14-89 closes design documentation only. Phase 14 and Phase 15 remain NOT VERIFIED / HOLD. No `src/domain/`, migration, database, production data, `master`, merge, or Vercel deployment was changed. No SQL, tests, build, lint, typecheck, or browser execution was performed.
