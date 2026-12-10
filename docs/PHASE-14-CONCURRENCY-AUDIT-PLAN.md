@@ -2707,3 +2707,18 @@ Other confirmed gaps:
 F14-56 defines a forward-only repair order: (1) add productVariant to the validated server mapping allowlist while preserving all existing types/uniqueness/RLS; (2) rebuild the current Phase 10 snapshot function from its effective body while adding the productVariant union and preserving durable request tombstones, request-key idempotency, base-revision lock, expiry, limits, ownership, and ACLs; (3) one-time per-store idempotent feed backfill serialized on the same store_sync_state row; (4) strict local variant-reference validation and normalization; (5) isolated PostgreSQL/client acceptance tests and stale-client rollout gates.
 
 No SQL, DDL, migration, RPC invocation, source code, production data, stores/accounts, `master`, or Vercel changed. No tests/lint/typecheck/build/browser/IndexedDB/isolated-DB/device execution was performed. F14-04 remains unchanged. Variant sync and portable relink remain disabled; Phase 14 remains **NOT VERIFIED / HOLD**.
+
+
+## 63. F14-57 — Isolated server repair package and acceptance-test execution contract
+
+**Disposition: DESIGN / TEST SPECIFICATION RECORDED — NO IMPLEMENTATION OR EXECUTION.** Full package: `docs/PHASE-14-F14-57-ISOLATED-REPAIR-AND-TEST-PACKAGE.md`.
+
+F14-57 turns F14-56 into four separately reviewable packages:
+- S1: validated mapping entity-type CHECK adds `productVariant` while preserving every existing allowed type, RLS, grants, local identity uniqueness, and current remote alias policy.
+- S2: forward replacement of the effective Phase 10 snapshot function, adding only the missing variant union arm while preserving durable request tombstones, request-key idempotency, expiry, 100k row limit, base-revision locking, page/read/finish behavior, owner, SECURITY DEFINER, fixed search_path and ACLs.
+- S3: durable per-store/protocol backfill receipt and one-time current-variant upserts, serialized on the same `store_sync_state` row lock as `capture_store_sync_change()`. No cursor reset, revision skip, or financial/inventory movement recreation.
+- C1: strict snapshot and Change Feed variant-reference validation for sale/purchase/return lines, stock movements, stock counts, and damages. Missing typed mappings abort the entire local revision and preserve the cursor.
+
+The package specifies a proposed pgTAP suite `supabase/tests/230_product_variant_sync_contract.test.sql`, seven two-session PostgreSQL concurrency schedules, client hydration/apply tests, 12 release gates, and rollback rules. The pgTAP suite alone is explicitly insufficient to prove two-session concurrency.
+
+No migration, SQL, source code, or test code was created. No tests/lint/typecheck/build/local Supabase/isolated PostgreSQL/IndexedDB/browser/device execution occurred. No production SQL or data was changed. No `src/domain/`, `src/data/`, `supabase/migrations/`, stores/accounts, `master`, or Vercel changes. F14-04 remains unchanged. Variant sync and portable relink remain disabled. Phase 14 remains **NOT VERIFIED / HOLD**.
