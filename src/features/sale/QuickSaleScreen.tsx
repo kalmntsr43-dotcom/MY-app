@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { db } from '../../data/db'
+import { executeWithOperationIntent } from '../../data/operationIntents'
 import { createSale } from '../../domain/operations'
 import { formatMoney, parseIntegerAmount } from '../../domain/money'
 import type { Customer, Product, ProductVariant, Sale, SaleQuantityUnit, Store, SuspendedCart } from '../../domain/types'
@@ -229,7 +230,7 @@ export function QuickSaleScreen({ store }: Props) {
         : 0
       if (cash < 0 || credit < 0) throw new Error('قيمة الدفع لا يمكن أن تكون سالبة')
 
-      const sale = await createSale({
+      const saleCommand = {
         storeId: store.id,
         customerId: customerId || undefined,
         lines: lines.map((line) => ({
@@ -242,8 +243,11 @@ export function QuickSaleScreen({ store }: Props) {
         discount: discountValue,
         cashPaid: cash,
         creditPaid: credit,
-        idempotencyKey: crypto.randomUUID(),
-      })
+      }
+      const sale = await executeWithOperationIntent(
+        { storeId: store.id, operationType: 'sale', payload: saleCommand },
+        (idempotencyKey) => createSale({ ...saleCommand, idempotencyKey }),
+      )
       setSuccess(sale)
       const [updatedProducts, updatedCustomers] = await Promise.all([
         db.products.where('storeId').equals(store.id).filter((product) => !product.archived).toArray(),
