@@ -102,6 +102,31 @@ select ok(
   'store owner can retrieve cost fields through the manager-only RPC'
 );
 
+select diag(
+  coalesce((
+    select string_agg(
+      format('%s.%s: %s', c.conrelid::regclass, c.conname, pg_get_constraintdef(c.oid)),
+      E'\\n'
+    )
+    from pg_constraint c
+    where c.contype='f'
+      and c.connamespace='public'::regnamespace
+      and not exists (
+        select 1
+        from pg_index i
+        where i.indrelid=c.conrelid
+          and i.indisvalid
+          and i.indpred is null
+          and i.indnkeyatts >= cardinality(c.conkey)
+          and (
+            select array_agg(k.attnum::smallint order by k.ord)
+            from unnest(i.indkey::smallint[]) with ordinality k(attnum,ord)
+            where k.ord <= cardinality(c.conkey)
+          ) = c.conkey
+      )
+  ), 'No missing FK indexes')
+);
+
 select is(
   (
     select count(*)::integer
