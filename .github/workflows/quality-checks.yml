@@ -45,10 +45,17 @@ jobs:
         run: supabase start -x studio,mailpit,vector,logflare,edge-runtime
       - name: Apply every migration from an empty database
         run: supabase db reset --local
+      - name: Apply the Phase 10 cloud-link review draft to isolated local Supabase
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
+          psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f docs/drafts/PHASE-10-PART-2-CLOUD-LINK-RPC-MIGRATION-DRAFT.sql
       - name: Report SECURITY DEFINER privileges on isolated local database
         run: supabase db query --file supabase/diagnostics/security_definer_public_report.sql --read-only --output json | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Run database behavior and tenant isolation tests
         run: supabase test db --local
+      - name: Verify concurrent Phase 10 cloud-link retries
+        run: bash scripts/test-phase10-cloud-link-concurrency.sh
       - name: Stop local Supabase
         if: always()
         run: supabase stop --no-backup
