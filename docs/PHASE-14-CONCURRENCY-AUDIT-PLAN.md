@@ -929,3 +929,107 @@ Fixture constraints:
 - F14-04 remains active; variant update/archive RPCs remain unreachable from the worker.
 - No tests, lint, typecheck, build, merge, master update, or Vercel deployment.
 - Phase 14 remains **NOT VERIFIED / HOLD**.
+
+
+## 31. F14-25 — Worker RPC argument and payload type conformance matrix
+
+**Status:** static source-to-migration comparison documented; no runtime invocation or test execution.  
+**Starting HEAD:** `9a8a4cef5f0e7ea453bd7a516bb7b82dfdf0a70b`.  
+**Scope:** worker-built RPC argument objects, declared wrapper parameter types/defaults, payload value validators, and unresolved JSONB contracts.  
+**Change boundary:** this section only; no worker, domain, SQL, migration, database, production, master, or deployment changes.
+
+### 31.1 Comparison result
+
+The supported worker routes reviewed in F14-24 have matching named argument keys and argument counts against the wrapper signatures recorded there. No definite missing/extra RPC argument key was established by this static comparison.
+
+That is **not** equivalent to full type conformance. PostgreSQL function declarations only expose JSONB as a single type and do not prove the nested object/array contract. Several optional text/JSONB values are passed with null-coalescing rather than explicit runtime type validators. The specific gaps below remain preflight blockers or evidence requirements.
+
+### 31.2 Primitive argument conformance matrix
+
+| Worker route / argument | SQL declaration type | Worker value construction / validation | Static assessment |
+|---|---|---|---|
+| All routes: `p_store_id` | `uuid` | `event.storeId` | Key/type route alignment; validate UUID shape and authorization in isolated DB |
+| All routes: local entity IDs, movement IDs, remote party/product IDs | `uuid` | Required identifiers are generally extracted with `requiredString`; mapping IDs are returned by mapping lookup | String-to-UUID cast is expected by PostgREST; malformed UUID rejection needs negative test |
+| All routes: `p_event_key` | `text` | `event.idempotencyKey` | Name/type aligned; prove exact preservation from Outbox through wrapper to receipt/base RPC |
+| Date fields: `p_date_key` | `date` | `requiredString(...)` | String-to-date cast expected; malformed and impossible dates need negative tests |
+| Money totals, prices, amounts, expected costs | `bigint` | `requiredInteger(...)` in reviewed financial routes | Aligned at client validation boundary; test range/overflow and PostgreSQL cast behavior |
+| Signed stock/difference/cost-impact values | `bigint` | `requiredSignedInteger(...)` where signed values are expected | Aligned; include negative adjustment and overflow cases |
+| `p_opening_balance` on `apply_cash_opening_sync_event` | `bigint` | Worker uses `requiredNumber(account.openingBalance, ...)` | **VALIDATION GAP:** generic finite-number validation may admit a fractional value although SQL expects bigint. Verify helper semantics and integer-only fixture; do not change code in F14-25 |
+| `p_reorder_level` on variant create | `numeric` | `requiredInteger(variant.reorderLevel, ...)` | Safe narrower integer subset of SQL numeric; not a name/type mismatch, but the worker intentionally does not send fractional numeric levels |
+| Boolean `p_allow_negative` | `boolean` | Explicit boolean presence check for withdrawal policy | Aligned; test true/false and missing/non-boolean rejection |
+| Nullable/default text: notes, channel, descriptions, SKU/barcode/size/color/model | `text` or `text default null` | Several values are forwarded as `value ?? null` rather than individually checked as string/null | **RUNTIME SHAPE GAP:** wrong non-null JSON types may reach PostgREST and fail at RPC boundary; test string, null, number/object rejection |
+| `p_attributes`, `p_entity`, `p_base_entity`, `p_opening_movement`, `p_debt` | `jsonb` | Worker passes object payloads, defaults attributes to `{}`, and uses null for absent optional opening movement | SQL type aligned only at top level; nested schema/required keys and forbidden fields need dedicated contract assertions |
+| `p_lines`, `p_allocations` | `jsonb` | Worker maps local lines/allocations to remote IDs before dispatch | Top-level JSONB aligned; nested item keys, numeric integer rules, duplicate IDs, ordering and allocation sum need per-route assertions |
+
+### 31.3 Per-route arity and key-set check
+
+The following key sets are the worker's RPC argument objects. They were cross-checked against the declared wrapper signatures and required/defaulted positions documented in §30.3.
+
+| Route | Worker key count | SQL parameter count | Result |
+|---|---:|---:|---|
+| `apply_sale_sync_event` | 12 | 12 | Key/arity aligned |
+| `apply_purchase_sync_event` | 10 | 10 | Key/arity aligned |
+| `apply_payment_sync_event` | 10 | 10 | Key/arity aligned |
+| `apply_expense_sync_event` | 8 | 8 | Key/arity aligned |
+| `apply_cash_withdrawal_sync_event` | 7 | 7 | Key/arity aligned |
+| `apply_sale_return_sync_event` | 9 | 9 | Key/arity aligned |
+| `apply_purchase_return_sync_event` | 8 | 8 | Key/arity aligned |
+| `apply_sale_cancel_sync_event` | 5 | 5 | Key/arity aligned |
+| `apply_purchase_cancel_sync_event` | 5 | 5 | Key/arity aligned |
+| `apply_inventory_damage_sync_event` | 9 | 9 | Key/arity aligned |
+| `apply_inventory_damage_variant_sync_event` | 10 | 10 | Key/arity aligned |
+| `apply_stock_count_sync_event` | 11 | 11 | Key/arity aligned |
+| `apply_stock_count_variant_sync_event` | 12 | 12 | Key/arity aligned |
+| `apply_catalog_sync_event` | 6 | 6 | Key/arity aligned |
+| `apply_catalog_sync_event_with_conflict_guard` | 7 | 7 | Key/arity aligned |
+| `apply_opening_debt_sync_event` | 5 | 5 | Key/arity aligned |
+| `apply_cash_opening_sync_event` | 5 | 5 | Key/arity aligned |
+| `apply_product_variant_sync_event` | 13 | 13 | Key/arity aligned; replay remains PARTIAL |
+
+The counts above refer to named wrapper parameters, not the nested business RPC called from inside each wrapper. They do not prove that each wrapper forwards every value correctly to its base function or receipt fingerprint.
+
+### 31.4 JSONB payload contract checks still required
+
+For each route, the disposable harness must assert both the shape sent by the worker and the shape consumed by SQL:
+
+- Sale/purchase lines: local product/variant mapping resolution, remote IDs, integer quantity and unit-price fields, discounts, line totals, duplicate line identity and empty-array rejection.
+- Payment allocations: debt/party mapping, allocation order, positive integer amounts, no duplicate allocation identity, sum equal to payment amount, and no allocation beyond remaining debt.
+- Return lines: source invoice line identity, already-returned quantity bounds, product/variant mapping, integer quantity and refund/settlement mode.
+- Inventory counts/damage: product-versus-variant identity, integer quantity, signed expected difference, expected system quantity, expected cost impact and movement identity.
+- Catalog entity/base entity: store and entity identity, allowed event type, required entity fields, and base snapshot identity. Include same key with changed `p_base_entity`; the known receipt fingerprint caveat from §30.4 remains open.
+- Opening debt: party type, party identity, store identity, original amount and initial/remaining balance consistency.
+- Variant create: parent remote product, zero initial stock/value, nullable text attributes, object-shaped `p_attributes`, integer prices and integer reorder level. Keep its replay rating PARTIAL until receipt/payload binding is proven.
+
+### 31.5 Special cases and explicit boundaries
+
+**`productVariant.created` — PARTIAL**
+- Worker and SQL wrapper key count/name alignment is present.
+- SQL accepts `p_reorder_level numeric`, while the worker restricts it to an integer. This is a narrower client contract, not a server mismatch.
+- Nullable text and `p_attributes` need nested type validation.
+- Most importantly, argument conformance does not close the missing durable receipt/payload-fingerprint evidence. No promotion to receipt-backed is justified.
+
+**`productVariant.updated` / `productVariant.archived` — BLOCKED by F14-04**
+- They are not included in the supported-route arity table because the worker throws `product_variant_concurrency_guard_required` before `client.rpc`.
+- The SQL maintenance declarations do not accept an expected base/version argument. No RPC enablement or guard change is authorized.
+
+**Wrapper-to-base forwarding**
+- Wrapper parameter alignment alone does not prove correct forwarding of `p_event_key` to the underlying `p_idempotency_key`, nor atomic inclusion of receipts, business rows and ledger effects.
+- The isolated evidence must compare the wrapper's effective values with the base RPC arguments and persisted receipt fingerprint/result. Do not infer this from a successful client response or a mock.
+
+### 31.6 F14-25 findings and disposition
+
+1. **No confirmed missing/extra named argument** in the 18 supported/partial worker RPC routes based on the static key-set/arity review.
+2. **One concrete validation asymmetry to investigate:** cash opening sends `p_opening_balance bigint` after `requiredNumber`, rather than a visibly integer-specific validator. This is not proof that fractional data currently occurs; it is a gap between the worker validator's apparent contract and SQL's declared type.
+3. **Nullable scalar shape checks are incomplete in several branches:** values passed as `value ?? null` should be proven string-or-null before dispatch, or the RPC rejection behavior should be explicitly captured.
+4. **JSONB nested contracts remain unproven** by the SQL signature matrix; test nested shapes and invariants route by route.
+5. **Catalog guarded update/archive receipt fingerprint does not include the separately supplied base snapshot** per the existing audit finding; retain changed-base same-key tests.
+6. **Variant create remains PARTIAL**; F14-04 remains active for variant update/archive.
+7. No accounting formula, RPC implementation, SQL declaration, or worker validator is changed in F14-25. Any later fix requires its own scoped authorization and tests.
+
+### 31.7 Deferred verification and status
+
+- Static comparison only; no RPC call, PostgreSQL session, SQL query, migration execution, or test database was used.
+- No tests, lint, typecheck, build, device trial, merge, master update or Vercel deployment.
+- No changes to `src/domain/`, application source, SQL/migrations, Supabase projects, production records, eight stores or ten accounts.
+- F14-04 is unchanged.
+- Phase 14 remains **NOT VERIFIED / HOLD**.
