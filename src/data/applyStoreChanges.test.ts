@@ -141,6 +141,17 @@ beforeEach(async () => {
   await db.syncCursors.add({ storeId, revision: 0, updatedAt: at })
 })
 
+describe('حالة ربط المحل السحابي', () => {
+  it('preserves linked status when a remote store row is applied', async () => {
+    await applyStoreChangeTransaction(storeId, tx(1, 'store', storeId, {
+      id: storeId, name: 'محل سحابي', activity: 'mixed', role: 'owner',
+      owner_user_id: 'owner-191', prevent_negative_stock: true,
+      onboarding_completed: true, created_at: at, updated_at: at,
+    }))
+    expect(await db.stores.get(storeId)).toMatchObject({ syncStatus: 'linked', role: 'owner' })
+  })
+})
+
 describe('مزامنة سجلات الموظفين عبر سجل التغييرات', () => {
   it('يطبق الموظف واتفاق الأجر والعمل والاستحقاق حتى عندما تصل المراجع بترتيب عكسي', async () => {
     await applyStoreChangeTransaction(storeId, employeeSyncTransaction())
