@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 
-: "\${PHASE14_TEST_DATABASE_URL:?Set a disposable local PHASE14_TEST_DATABASE_URL}"
-: "\${PHASE14_SESSION_A_USER_ID:?Set a pre-created eligible account UUID for session A}"
-: "\${PHASE14_SESSION_B_USER_ID:?Set a different pre-created eligible account UUID for session B}"
-: "\${PHASE14_ACTIVATION_CODE:?Set a pre-created active single-use activation code}"
+: "${PHASE14_TEST_DATABASE_URL:?Set a disposable local PHASE14_TEST_DATABASE_URL}"
+: "${PHASE14_SESSION_A_USER_ID:?Set a pre-created eligible account UUID for session A}"
+: "${PHASE14_SESSION_B_USER_ID:?Set a different pre-created eligible account UUID for session B}"
+: "${PHASE14_ACTIVATION_CODE:?Set a pre-created active single-use activation code}"
 if [[ "$PHASE14_SESSION_A_USER_ID" == "$PHASE14_SESSION_B_USER_ID" ]]; then
   echo "Session A and B must use different eligible accounts." >&2
   exit 64
