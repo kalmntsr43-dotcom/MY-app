@@ -89,6 +89,18 @@ function localReference(
   return mappings.get(mapKey(type, remoteId)) ?? remoteId
 }
 
+function requiredLocalReference(
+  mappings: Map<string, string>,
+  type: StoreChangeEntityType,
+  remoteId: unknown,
+  label: string,
+): string {
+  const remote = requiredText(remoteId, label)
+  const local = mappings.get(mapKey(type, remote))
+  if (!local) throw new Error(`تعذر ربط ${label} بمعرّف محلي؛ أوقفنا تطبيق المراجعة.`)
+  return local
+}
+
 function makeMapping(
   storeId: string,
   type: StoreChangeEntityType,
@@ -163,15 +175,24 @@ function normalizeRecord(
   }
   if (change.entityType === 'stockMovement') {
     result.productId = localReference(mappings, 'product', raw.productId)
-    result.variantId = raw.variantId ? localReference(mappings, 'productVariant', raw.variantId) : undefined
+    result.variantId = raw.variantId
+      ? requiredLocalReference(mappings, 'productVariant', raw.variantId, 'متغير حركة المخزون')
+      : undefined
     result.referenceId = mapStockReference(raw, mappings)
   }
   if (change.entityType === 'productVariant') {
-    result.productId = localReference(mappings, 'product', raw.productId)
-    if (!result.productId) throw new Error('متغير المنتج وصل قبل تعريف المنتج الأساسي.')
+    result.productId = requiredLocalReference(mappings, 'product', raw.productId, 'المنتج الأساسي للمتغير')
   }
   if (change.entityType === 'damage' || change.entityType === 'stockCount') {
     result.productId = localReference(mappings, 'product', raw.productId)
+    result.variantId = raw.variantId
+      ? requiredLocalReference(
+          mappings,
+          'productVariant',
+          raw.variantId,
+          change.entityType === 'damage' ? 'متغير سجل التلف' : 'متغير سجل الجرد',
+        )
+      : undefined
   }
   if (change.entityType === 'saleReturn') {
     result.saleId = localReference(mappings, 'sale', raw.saleId)
@@ -235,9 +256,92 @@ function normalizeLine(
     id: localId,
     lineId: localId,
     productId: localReference(mappings, 'product', raw.productId),
-    variantId: raw.variantId ? localReference(mappings, 'productVariant', raw.variantId) : undefined,
+    variantId: raw.variantId
+      ? requiredLocalReference(mappings, 'productVariant', raw.variantId, 'متغير سطر الفاتورة')
+      : undefined,
     createdAt: typeof raw.createdAt === 'string' ? raw.createdAt : change.rowData.created_at,
   }
+}
+
+async function validateVariantReferences(
+  storeId: string,
+  changes: StoreChange[],
+  mappings: Map<string, string>,
+  resolvedIds: Map<string, string>,
+  conflictProtectedIds: Set<string>,
+): Promise<void> {
+  const [existingProducts, existingVariants] = await Promise.all([
+    db.products.where('storeId').equals(storeId).toArray(),
+    db.productVariants.where('storeId').equals(storeId).toArray(),
+  ])
+  const availableProductIds = new Set(existingProducts.map((item) => item.id))
+  const existingVariantByLocalId = new Map(existingVariants.map((item) => [item.id, item]))
+  const availableVariantLocalIds = new Set(existingVariants.map((item) => item.id))
+  const variantParentByRemoteId = new Map<string, string>()
+  const incomingProductIds = new Set<string>()
+  const incomingVariantIds = new Set<string>()
+
+  for (const change of changes) {
+    if (change.operation !== 'upsert') continue
+    const localId = resolvedIds.get(mapKey(change.entityType, change.entityId))
+    if (!localId || conflictProtectedIds.has(localId)) continue
+    if (change.entityType === 'product') incomingProductIds.add(localId)
+  }
+  for (const id of incomingProductIds) availableProductIds.add(id)
+
+  for (const [key, localId] of mappings) {
+    if (!key.startsWith('productVariant:')) continue
+    const remoteId = key.slice('productVariant:'.length)
+    const existing = existingVariantByLocalId.get(localId)
+    if (existing) variantParentByRemoteId.set(remoteId, existing.productId)
+  }
+
+  for (const change of changes) {
+    if (change.entityType !== 'productVariant' || change.operation !== 'upsert') continue
+    const remoteId = requiredText(change.entityId, 'معرّف متغير المنتج')
+    const localId = resolvedIds.get(mapKey('productVariant', remoteId))
+    if (!localId || conflictProtectedIds.has(localId)) continue
+    const raw = row(camelize(change.rowData), 'متغير المنتج')
+    if (raw.storeId !== storeId) throw new Error('متغير المنتج لا ينتمي إلى المحل الحالي.')
+    const remoteProductId = requiredText(raw.productId, 'المنتج الأساسي للمتغير')
+    const localProductId = requiredLocalReference(mappings, 'product', remoteProductId, 'المنتج الأساسي للمتغير')
+    if (!availableProductIds.has(localProductId)) {
+      throw new Error('متغير المنتج يشير إلى منتج غير موجود على هذا الجهاز.')
+    }
+    variantParentByRemoteId.set(remoteId, localProductId)
+    incomingVariantIds.add(localId)
+    availableVariantLocalIds.add(localId)
+  }
+
+  const variantReferenceTypes = new Set<StoreChangeEntityType>([
+    'saleLine','purchaseLine','saleReturnLine','purchaseReturnLine',
+    'stockMovement','stockCount','damage',
+  ])
+  for (const change of changes) {
+    if (!variantReferenceTypes.has(change.entityType) || change.operation !== 'upsert') continue
+    const raw = row(camelize(change.rowData), change.entityType)
+    if (raw.variantId == null || raw.variantId === '') continue
+    if (raw.storeId !== storeId) throw new Error('مرجع متغير المنتج لا ينتمي إلى المحل الحالي.')
+    const remoteVariantId = requiredText(raw.variantId, 'معرّف متغير المنتج المرتبط')
+    const localVariantId = requiredLocalReference(
+      mappings, 'productVariant', remoteVariantId, 'متغير المنتج المرتبط',
+    )
+    const expectedProductId = variantParentByRemoteId.get(remoteVariantId)
+    if (!expectedProductId || !availableVariantLocalIds.has(localVariantId)) {
+      throw new Error('متغير المنتج المرتبط غير موجود على هذا الجهاز؛ لم نطبق المراجعة.')
+    }
+    const remoteProductId = requiredText(raw.productId, 'المنتج المرتبط بمتغير المنتج')
+    const localProductId = requiredLocalReference(
+      mappings, 'product', remoteProductId, 'المنتج المرتبط بمتغير المنتج',
+    )
+    if (!availableProductIds.has(localProductId) || expectedProductId !== localProductId) {
+      throw new Error('متغير المنتج لا يتبع المنتج المرتبط بالسجل؛ لم نطبق المراجعة.')
+    }
+  }
+
+  // Keep this explicit: incoming variant IDs are accepted only when their
+  // upsert is part of this same revision and is not pinned by a conflict.
+  for (const id of incomingVariantIds) availableVariantLocalIds.add(id)
 }
 
 async function chooseLocalId(
@@ -355,6 +459,10 @@ export async function applyStoreChangeTransaction(
         }
       }
     }
+
+    await validateVariantReferences(
+      storeId, transaction.changes, mappings, resolvedIds, conflictProtectedIds,
+    )
 
     for (const change of transaction.changes) {
       const type = change.entityType
