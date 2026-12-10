@@ -2,8 +2,15 @@
 -- Forward-only: historical snapshot migrations are intentionally untouched.
 begin;
 
-create schema if not exists private authorization postgres;
-alter schema private owner to postgres;
+do $
+begin
+  if exists (select 1 from pg_namespace where nspname='private') then
+    raise exception 'phase10_private_schema_preexists_review_required';
+  end if;
+end;
+$;
+
+create schema private authorization postgres;
 revoke all on schema private from public, anon, authenticated;
 
 create table if not exists private.store_snapshot_requests (
