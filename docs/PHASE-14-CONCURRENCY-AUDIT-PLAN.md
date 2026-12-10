@@ -1877,3 +1877,132 @@ Tests below are **proposed only and were not authored or executed in F14-35**:
 - No application source, `src/domain/`, SQL/migration, production Supabase, store/account data, `master`, or Vercel changes.
 - The F14-04 product-variant update/archive fail-closed guard remains active and unchanged.
 - Phase 14 remains **NOT VERIFIED / HOLD**.
+
+
+## 42. F14-36 — Consolidated defect severity, remediation order, and dependency gates
+
+**Disposition: documentation-only consolidation of findings F14-02 through F14-35. This section ranks the known risks by data-integrity and recovery impact, separates safe existing guards from defects, and defines a dependency-ordered remediation sequence. It does not authorize implementation, SQL changes, production operations, merge, or deployment. No source, domain, migration, or database changes were made. Phase 14 remains NOT VERIFIED / HOLD.**
+
+### 42.1 Decision rules for prioritization
+
+Priorities below describe risk to correctness and recoverability, not estimated coding effort:
+
+- **P1 — release blocker:** can lose or strand committed/local business state, break cross-device completeness, create ambiguous financial replay, or permanently prevent a device from advancing its feed.
+- **P2 — important correctness/operational gap:** does not currently demonstrate duplicate financial posting or direct ledger corruption, but weakens auditability, recoverability, or predictable operation.
+- **Guard / intentionally unavailable:** a safe fail-closed behavior that must remain until its prerequisite proof exists. Do not treat removal of the guard as a shortcut or as a P1 remediation.
+
+Static source evidence is not live PostgreSQL concurrency proof. Findings that depend on actual trigger ordering, transaction races, server receipt behavior, or IndexedDB upgrade behavior remain unverified until isolated tests are run.
+
+### 42.2 Consolidated risk register
+
+| Priority | Finding | Concrete risk | Required outcome |
+|---|---|---|---|
+| P1 | F14-28/F14-29/F14-34/F14-35 — effective cloud snapshot omits `productVariant` | A new device may receive an incomplete catalog; referenced variants can reject hydration and unreferenced variants can be absent. | Forward migration restores variant rows while preserving snapshot request tombstones; entity coverage manifest and hydration proof. |
+| P1 | F14-33 — Change Feed `localReference` raw-remote-ID fallback and no general post-apply integrity pass | A missing mapping can be accepted as a local relationship; a revision may commit without a complete relationship audit. | Required references fail closed; optional references have explicit per-entity semantics; validate foreign keys before cursor commit. |
+| P1 | F14-30 — unsupported hard-delete feed row stalls a revision | A single unexpected delete can reject the revision and block all later feed progress; manually skipping the cursor would risk silent loss. | Versioned tombstone/delete contract or explicit repair/replay path; never advance cursor around an unapplied revision. |
+| P1 | F14-31 — conflict row skipped without durable remote-version capture | Cursor can advance while the conflicting remote version is no longer available from the ordinary feed path, preventing a complete user resolution. | Persist the remote conflict snapshot and its revision/identity before advancing the cursor; make resolution auditable. |
+| P1 | F14-32/F14-35 — malformed legacy `processing` Outbox row has no reclaimable lease | An original local operation may remain stuck indefinitely after upgrade/restart. | Versioned, narrowly scoped repair of malformed lease metadata while preserving event identity and payload. |
+| P1 | F14-34/F14-35 — backup schema v2 omits variants, employee data, Outbox, mappings, cursors, and intents; import leaves omitted tables untouched | Restore can strand pending financial delivery and mix restored rows with stale local state. | Explicit complete restore modes and manifest; no silent omitted-table preservation or cross-device live-lease transfer. |
+| P1 | F14-26/F14-27 — server event identity and local-ID alias cardinality are not fully bound to one durable event manifest | Same key with changed local identity may create another local alias; wrapper receipt hashes omit some local identity fields. Duplicate financial effect is not established, but event-to-identity ambiguity needs proof. | Isolated tests and a defined event identity contract; preserve intentional many-device-local-IDs-to-one-remote-ID behavior. |
+| P1 | F14-26 — catalog base snapshot is checked by guarded wrapper but not included in delegated receipt fingerprint | Same key and business payload with a changed base snapshot may not be rejected by the receipt hash alone. | Bind the expected base snapshot into the durable idempotency contract or prove an equivalent immutable guard in the same transaction. |
+| P1 | F14-17/F14-18/F14-22/F14-26 — `productVariant.created` has only partial durable receipt/fingerprint coverage | Same-key changed-payload or changed-local-ID replay is not yet proven to reject safely. | Add server-side durable event-key/payload/result receipt and prove concurrent create, replay, mismatch, and rollback. |
+| P1 (compatibility) | F14-35 — stale clients and blocked IndexedDB upgrades lack an explicit controlled user path | An older open tab can block a newer schema upgrade; an older bundle cannot safely downgrade the database. | Explicit `versionchange`/blocked handling, reload/upgrade messaging, and old-tab/new-tab compatibility proof. |
+| P2 | F14-30 — cancellation audit reason/details are not replicated as an audit-log feed entity | Another device receives financial status/reversal rows but may not receive the complete audit narrative through Change Feed. | Decide whether immutable audit events must be replicated; if yes, define their feed contract. |
+| P2 | F14-30 — archive semantics are not explicit per entity | An archived update may be applied as an upsert without a consistent visibility/retention rule. | Document per-entity archive semantics; do not infer hard delete from a generic flag. |
+| P2 | F14-32 — workflow-specific pending intent recovery and device-clock lease timing | Recovery depends on screen-specific re-entry; clock jumps can affect retry/lease timing. | Define consistent recovery UX and test clock skew without changing idempotency identity. |
+| P2 | F14-33 — dependency graph is manually maintained; some variant relationships may be missing | New event types can default to no dependencies and inventory variant operations may lack an explicit dependency. | Make event dependency coverage exhaustive and test every event/relationship pair. |
+| P2 | F14-28/F14-29 — no machine-checkable entity coverage manifest or snapshot child-count contract | A future RPC replacement or omitted child row may regress coverage without a compile-time signal. | Maintain manifest and compare trigger/feed/snapshot/hydration coverage; validate child cardinality where required. |
+| P2 | F14-35 — backup converters and snapshot protocol/client capability negotiation are absent | Older backup or client versions cannot be upgraded through a defined compatibility path. | Versioned deterministic converters and explicit snapshot/event capability contract. |
+
+### 42.3 Safe guards that must not be “fixed” by weakening validation
+
+1. **F14-04 stays active:** `productVariant.updated` and `productVariant.archived` must continue to fail closed before RPC dispatch. Do not enable either route until a separately authorized server migration provides atomic compare-and-swap against the expected base/version and durable server idempotency, with isolated PostgreSQL proof.
+2. Keep the local unique mapping constraints and server's intentional many-to-one remote mapping model. Do not reintroduce a server unique constraint on `(store_id, entity_type, remote_entity_id)`; multiple devices can legitimately map distinct local UUIDs to one remote entity.
+3. Keep Change Feed revision application, mappings, and cursor advancement atomic. Do not manually advance a cursor past an unsupported delete, missing reference, or failed revision.
+4. Keep conflict-pinned local rows protected from overwrite. The repair is to retain the remote candidate version, not to overwrite the local row or discard the Outbox event.
+5. Keep server idempotency keys stable across retries and lost responses. Never “repair” a stuck event by generating a new key or reconstructing its payload.
+6. Keep financial history append-only and use cancellation/return/reversal records rather than deleting ledger history.
+7. Keep cloud hydration fail-closed for non-empty destinations and pending Outbox. Do not import another device's live lease or silently merge its local identity namespace.
+8. Preserve the snapshot request-key tombstone behavior from migration `202612100002_phase10_snapshot_request_idempotency.sql` when the productVariant snapshot defect is repaired.
+
+### 42.4 Dependency-ordered remediation program
+
+The order below is intentional. A later item depends on the earlier contract being stable; parallel implementation without those prerequisites can create incompatible migrations or strand data.
+
+**Wave 0 — Freeze invariants and define evidence (prerequisite for every change)**
+
+- Record the current event types, payload shapes, store scoping, receipt keys, mapping semantics, feed entity types, and snapshot entity types as a versioned contract.
+- Preserve F14-04 and all current fail-closed behavior.
+- Use a disposable isolated PostgreSQL project and disposable IndexedDB fixtures for later proof; no production Supabase session or production data mutation is part of this plan.
+- Every implementation must be on the approved feature branch, with a narrowly scoped change and a forward-only migration where server schema/function changes are required.
+
+**Wave 1 — Prevent local state from becoming unrecoverable**
+
+1. Add the narrowly scoped Dexie v10 malformed-lease repair proposed in F14-35. Preserve event ID, store, event type, key, payload, attempts, timestamps, and error; change only malformed `processing` rows to a safely reclaimable state.
+2. Add explicit old-tab/new-tab upgrade lifecycle handling: close/reload stale connections, surface blocked-upgrade state, and never create a second database as a fallback.
+3. Define backup modes and a complete table disposition contract before changing import/export. Resolve whether pending operations are included in an offline archive or must be synchronized first; do not copy live processing leases to another device.
+
+**Wave 2 — Restore authoritative server baseline completeness**
+
+1. Prepare a separately reviewed forward migration that restores `productVariant` to the effective `begin_store_snapshot` materialization while preserving the durable request tombstone and row ordering.
+2. Define a safe revision-aware backfill/resync for variants created before Change Feed capture began; do not fabricate old feed rows with ambiguous revisions.
+3. Add a snapshot entity manifest and required/optional entity policy. Hydration must reject a missing required family before any Dexie write or cursor insertion.
+4. Only after the server snapshot baseline is complete should cross-device backup/hydration acceptance be treated as meaningful.
+
+**Wave 3 — Make incremental feed application referentially safe and recoverable**
+
+1. Replace raw remote-ID fallback for required relationships with explicit mapping resolution and fail-closed behavior. Document every optional relationship separately.
+2. Add a post-normalization referential-integrity pass inside the same Dexie transaction and before cursor commit.
+3. Define versioned tombstone/delete semantics and a safe blocked-revision repair/replay procedure. Preserve the current no-skip cursor rule.
+4. Persist remote conflict candidate snapshots (remote row, entity/store identity, feed revision, and source event metadata) before advancing a cursor for a pinned local conflict.
+5. Complete the per-entity archive and audit-event replication contracts.
+
+**Wave 4 — Close event identity and server idempotency ambiguity**
+
+1. Define one durable event identity contract covering store, event key, event type, canonical business payload, and the intended device-local identity set.
+2. Test wrapper-local IDs and server mapping cardinality without breaking the intentional many-to-one remote mapping model.
+3. Include catalog base snapshot/version in the durable guarded idempotency decision, or prove an equivalent atomic immutable check.
+4. Complete `productVariant.created` receipt/fingerprint coverage and prove same-key exact replay, changed-payload rejection, changed-local-ID behavior, concurrent first create, and rollback.
+5. Keep `productVariant.updated` and `productVariant.archived` blocked until a distinct CAS + receipt migration and its proof are approved.
+
+**Wave 5 — Complete backup and client/protocol compatibility**
+
+1. Implement the versioned full offline backup format with exact manifest, counts, store IDs, checksum, deterministic converters, and explicit handling of every Dexie table.
+2. Make import semantics atomic and explicit for all persistent tables: replace, reset, or preserve only by a named restore mode. Reject unknown/missing tables before any destructive write.
+3. Keep cloud snapshot restore as a separate new-device path using server state + base revision + Change Feed; do not conflate it with offline backup replay.
+4. Add snapshot protocol/client capability negotiation and Outbox event compatibility rules. Unknown required entity/event contracts must fail closed with a clear upgrade requirement.
+5. Add a phased client rollout policy only after old/new client and server combinations are tested.
+
+**Wave 6 — Final isolated proof and release gates (last, not now)**
+
+- Run historical Dexie upgrade fixtures and malformed-lease migration tests.
+- Run backup export/import matrix including stale omitted tables, pending Outbox, and operation-intent states.
+- Run Change Feed tests for missing references, delete/tombstone recovery, conflict snapshot retention, revision rollback, and cursor invariance.
+- Run isolated PostgreSQL two-session idempotency/concurrency tests for every receipt-backed route, catalog base snapshot, variant create, and the explicit F14-04 zero-RPC guard.
+- Run cross-device tests with two independent local databases, including offline operation, restart, lost response, feed catch-up, and snapshot handoff.
+- Run full application tests, database tests, lint, TypeScript, production build, and only then controlled real-device trials. Production rollout and Vercel deployment remain a separate explicitly approved step.
+
+### 42.5 Acceptance gates and stop conditions
+
+Do not close Phase 14 or claim multi-device financial safety until all of the following are evidenced:
+
+- No supported local operation can be permanently stranded by malformed lease metadata or an unsupported feed row without a documented recovery path.
+- Snapshot baseline and Change Feed cover the same required entity families, including product variants and their references.
+- Every required relationship is mapped and validated before the feed cursor advances.
+- Conflicting remote candidates are retained for user review; local pending commands and idempotency identity remain intact.
+- Backup/import cannot silently strand pending commands or mix stale excluded tables with restored business rows.
+- Server receipts reject same-key changed payloads and concurrent duplicate requests across all supported event routes; mapping identity cardinality is explicitly tested.
+- Catalog base-version mismatch is rejected under the same durable idempotency contract.
+- Variant creation is fully receipt-backed; variant update/archive remain fail-closed until CAS + idempotency are proven.
+- Old/new client upgrade and protocol compatibility has an explicit tested policy.
+- All isolated DB, app, and two-device evidence is recorded; no static audit is substituted for runtime proof.
+
+**Stop conditions:** any unexpected ledger/reference DELETE, missing required mapping, unknown required entity/event type, changed-payload same-key replay, ambiguous operation receipt, snapshot row-count/entity-manifest mismatch, or failed migration must halt the affected revision/operation without cursor skipping, event deletion, key regeneration, or destructive fallback.
+
+### 42.6 F14-36 disposition and guardrails
+
+- Completed as a documentation-only consolidation of the recorded findings from F14-02 through F14-35; it ranks remediation dependencies and preserves the distinction between observed static defects, unproven runtime risks, and intentional fail-closed guards.
+- No tests, lint, typecheck, build, SQL execution, database session, live RPC, IndexedDB simulation, backup/restore simulation, or real-device trial was run.
+- No application source, `src/domain/`, SQL/migration, production Supabase, store/account data, `master`, or Vercel changes.
+- F14-04 remains active and unchanged.
+- Phase 14 remains **NOT VERIFIED / HOLD**.
