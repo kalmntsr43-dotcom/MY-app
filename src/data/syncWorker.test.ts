@@ -1562,6 +1562,110 @@ describe('ordered sync worker', () => {
     }))
   })
 
+  it('continues pulling unrelated changes while preserving rows referenced by a business conflict', async () => {
+    const rpc = mockRpc()
+    const at = '2026-12-08T12:00:00.000Z'
+    const localProductId = '99000000-0000-4000-8000-000000000191'
+    const remoteProductId = '99000000-0000-4000-8000-000000000192'
+    const unrelatedProductId = '99000000-0000-4000-8000-000000000193'
+
+    await db.stores.add({
+      id: STORE_ID, storeId: STORE_ID, name: 'محل قائم', activity: 'mixed',
+      role: 'owner', syncStatus: 'linked', preventNegativeStock: true,
+      createdAt: at, updatedAt: at,
+    })
+    await db.syncCursors.add({ storeId: STORE_ID, revision: 0, updatedAt: at })
+    await db.products.add({
+      id: localProductId, storeId: STORE_ID, name: 'المنتج المحلي المتعارض',
+      quantity: 2, unit: 'piece', unitsPerCarton: 1, stockValue: 200,
+      lastKnownCost: 100, retailPrice: 150, wholesalePrice: 130,
+      reorderLevel: 0, archived: false, createdAt: at, updatedAt: at,
+    })
+    await db.syncEntityMappings.add({
+      id: 'conflict-product-mapping', storeId: STORE_ID, entityType: 'product',
+      localId: localProductId, remoteId: remoteProductId, createdAt: at, updatedAt: at,
+    })
+    const conflict = await enqueueSyncEvent({
+      storeId: STORE_ID,
+      eventType: 'sale.created',
+      idempotencyKey: 'sale-conflict-pull-001',
+      payload: { sale: { id: 'local-sale-conflict' }, lines: [{ productId: localProductId }] },
+    })
+    await db.syncOutbox.update(conflict.id, {
+      status: 'conflict',
+      failureCategory: 'business_conflict',
+      lastError: 'insufficient_stock',
+    })
+
+    rpc.mockImplementationOnce(async () => ({
+      data: {
+        store_id: STORE_ID,
+        after_revision: 0,
+        next_revision: 1,
+        current_revision: 1,
+        has_more: false,
+        transactions: [{
+          revision: 1,
+          transaction_id: 191,
+          committed_at: at,
+          changes: [
+            {
+              sequence_no: 1,
+              entity_type: 'product',
+              entity_id: remoteProductId,
+              operation: 'upsert',
+              row_data: {
+                id: remoteProductId, store_id: STORE_ID, name: 'نسخة الخادم المتعارضة',
+                quantity: 0, stock_value: 0, last_known_cost: 100,
+                unit: 'piece', units_per_carton: 1, retail_price: 150,
+                wholesale_price: 130, reorder_level: 0, archived: false,
+                created_at: at, updated_at: at,
+              },
+            },
+            {
+              sequence_no: 2,
+              entity_type: 'product',
+              entity_id: unrelatedProductId,
+              operation: 'upsert',
+              row_data: {
+                id: unrelatedProductId, store_id: STORE_ID, name: 'منتج مستقل من الخادم',
+                quantity: 5, stock_value: 500, last_known_cost: 100,
+                unit: 'piece', units_per_carton: 1, retail_price: 150,
+                wholesale_price: 130, reorder_level: 0, archived: false,
+                created_at: at, updated_at: at,
+              },
+            },
+          ],
+        }],
+      },
+      error: null,
+    } as never))
+
+    const result = await processStoreSync(STORE_ID)
+
+    expect(result).toMatchObject({
+      pulledTransactions: 1,
+      pulledChanges: 2,
+      revision: 1,
+      push: { remaining: 1 },
+    })
+    expect(await db.products.get(localProductId)).toMatchObject({
+      name: 'المنتج المحلي المتعارض',
+      quantity: 2,
+      stockValue: 200,
+    })
+    expect(await db.products.get(unrelatedProductId)).toMatchObject({
+      name: 'منتج مستقل من الخادم',
+      quantity: 5,
+    })
+    expect(await db.syncCursors.get(STORE_ID)).toMatchObject({ revision: 1 })
+    expect(await db.syncOutbox.get(conflict.id)).toMatchObject({
+      status: 'conflict',
+      failureCategory: 'business_conflict',
+      idempotencyKey: 'sale-conflict-pull-001',
+    })
+  })
+
   it('blocks a legacy device with pending outbox events before uploading them', async () => {
     await db.stores.put({
       id: STORE_ID, storeId: STORE_ID, name: 'محل قديم', activity: 'mixed',
