@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { ArrowDownLeft, ArrowUpLeft, Banknote, CheckCircle2, Clock3, Wallet } from 'lucide-react'
 import { db } from '../../data/db'
+import { executeWithOperationIntent } from '../../data/operationIntents'
 import { closeDay } from '../../domain/closing'
 import { adenDateKey } from '../../domain/ledger'
 import { createExpense, createWithdrawal } from '../../domain/operations'
@@ -59,9 +60,17 @@ export function CashScreen({ store }: Props) {
     try {
       const value = parseIntegerAmount(amount)
       if (withdrawal) {
-        await createWithdrawal({ storeId: store.id, amount: value, note: note || 'سحب شخصي', idempotencyKey: crypto.randomUUID() })
+        const command = { storeId: store.id, amount: value, note: note || 'سحب شخصي' }
+        await executeWithOperationIntent(
+          { storeId: store.id, operationType: 'withdrawal', payload: command },
+          (idempotencyKey) => createWithdrawal({ ...command, idempotencyKey }),
+        )
       } else {
-        await createExpense({ storeId: store.id, amount: value, category: category || 'مصروف عام', note, idempotencyKey: crypto.randomUUID() })
+        const command = { storeId: store.id, amount: value, category: category || 'مصروف عام', note }
+        await executeWithOperationIntent(
+          { storeId: store.id, operationType: 'expense', payload: command },
+          (idempotencyKey) => createExpense({ ...command, idempotencyKey }),
+        )
       }
       setAmount('')
       setCategory('')
