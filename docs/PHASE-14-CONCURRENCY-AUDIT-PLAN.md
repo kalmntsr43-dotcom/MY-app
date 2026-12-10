@@ -3020,3 +3020,24 @@ Added `scripts/phase14/FINANCIAL-RPC-CONTRACT-INVENTORY.md` and read-only `scrip
 **Not implemented:** `public.phase14_test_run_session(text,text)`. The A/B schedule files do not yet define fixture IDs, two authenticated identities, mappings, deterministic barrier/coordinator, or how the third supplier-settlement operation participates. The adapter must remain unimplemented until that fixture protocol is explicit; this is a known missing test harness contract, not missing production RPC knowledge. The helper belongs only in test setup SQL, never a production migration.
 
 No `src/domain/`, application code, migration, database, production data, `master`, merge, or Vercel deployment changed. The catalog inspector was authored but not executed; no tests, build, or database session ran. Phase 14 remains **NOT VERIFIED / HOLD**.
+
+
+## 52. F14-87 — Test-only financial adapter, fixtures, committed barrier, and reconciliation authored
+
+**Status: ADAPTER AND FIXTURE SQL AUTHORED / NOT INSTALLED OR EXECUTED / PHASE 14 NOT VERIFIED.**
+
+Implemented under `scripts/phase14/`:
+- `install-test-adapter.sql`: creates test-only `phase14_test` fixture/arrival/result tables plus `public.phase14_test_arrive(text,text)`, `public.phase14_test_run_session(text,text)`, and `public.phase14_test_assert_scenario(text)`. It refuses non-local databases not named with the `phase14_test_*` prefix. This is a test harness file, not a Supabase production migration.
+- `prepare-fixtures.sql`: provisions three PHASE14-labelled stores, owner/manager memberships, products, customer debt, supplier, and cash opening balances. It requires two distinct Auth user IDs already present in the isolated local `auth.users`; it neither creates identities nor deletes existing rows.
+- `assert-financial-scenario.sql`: invokes post-run reconciliation.
+- All six A/B schedules now commit an arrival marker in a separate statement before entering the adapter. The adapter waits for two distinct backend PIDs with a 30-second bound, then dispatches the real sync wrappers.
+- `run-financial-two-session.sh` now runs the assertion entrypoint after both session processes exit successfully.
+
+Scenario behavior:
+1. Last-unit sale: both sessions submit distinct cash sales against one unit; expected one commit and one rejection.
+2. Concurrent customer debt payments: both sessions submit 70 against one 100 debt; expected one commit, one rejection, 30 remaining.
+3. Sale versus purchase: sale and purchase race against the same product; after purchase returns its mapped supplier debt, the purchase session submits supplier settlement sequentially. Expected final quantity 6 and cash balance 950.
+
+The reconciliation checks durable operation requests, local/remote mappings, business documents, debt/allocation rows, stock/cash movements, audit rows, and balances.
+
+No `src/domain/`, application source, production migration, database, account/store data, `master`, merge, or Vercel deployment changed. No SQL, shell script, test, build, or browser execution was performed. The authored harness must be reviewed and then run only at the final verification stage against a fresh disposable local database. Phase 14 remains **NOT VERIFIED / HOLD**.
