@@ -48,7 +48,6 @@ const navigationGroups = [
     items: [
       { to: '/', label: 'الرئيسية', mobile: 'الرئيسية', icon: Home },
       { to: '/pos', label: 'البيع السريع', mobile: 'البيع', icon: ShoppingCart, primary: true },
-      { to: '/restaurant', label: 'المطعم والطلبات', mobile: 'المطعم', icon: ChefHat },
     ],
   },
   {
@@ -333,7 +332,11 @@ export default function ShopWorkspace() {
   const visibleNavigationGroups = useMemo(() => {
     const groups = navigationGroups.map((group) => ({
       ...group,
-      items: group.items.filter((item) => item.to !== '/restaurant' || store?.activity === 'restaurant'),
+      items: group.items
+        .filter((item) => item.to !== '/restaurant')
+        .map((item) => item.to === '/' && store?.activity === 'restaurant'
+          ? { ...item, label: 'المطعم والطلبات', mobile: 'المطعم', icon: ChefHat }
+          : item),
     }))
     return isAdmin
       ? [...groups, { title: 'إدارة التطبيق', items: [{ to: '/admin', label: 'إدارة النظام', mobile: 'الإدارة', icon: ShieldCheck }] }]
@@ -483,9 +486,9 @@ export default function ShopWorkspace() {
         <main className="min-w-0 flex-1 pb-24 lg:pb-8">
           <Suspense fallback={<LoadingWorkspace />}>
             <Routes>
-              <Route path="/" element={<HomeDashboard store={store} />} />
+              <Route path="/" element={store.activity === 'restaurant' ? <RestaurantScreen key={store.id} store={store} /> : <HomeDashboard store={store} />} />
               <Route path="/pos" element={<QuickSaleScreen store={store} />} />
-              <Route path="/restaurant" element={store.activity === 'restaurant' ? <RestaurantScreen key={store.id} store={store} /> : <Navigate to="/" replace />} />
+              <Route path="/restaurant" element={<Navigate to="/" replace />} />
               <Route path="/products" element={<ProductsScreen store={store} />} />
               <Route path="/purchases" element={<PurchasesScreen store={store} />} />
               <Route path="/inventory" element={<InventoryScreen store={store} />} />
