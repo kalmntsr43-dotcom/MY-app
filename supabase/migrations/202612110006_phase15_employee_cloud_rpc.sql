@@ -394,8 +394,13 @@ as $$
 declare
   v_original public.employee_ledger_entries%rowtype;
   v_existing public.employee_ledger_entries%rowtype;
+  v_cash public.cash_accounts%rowtype;
+  v_cash_account_id uuid;
+  v_cash_movement_id uuid;
+  v_cash_direction text;
   v_id uuid;
   v_key text;
+  v_action text;
 begin
   if auth.uid() is null or not public.employee_cloud_role_ok(p_store_id) then raise exception 'employee_permission_denied' using errcode='42501'; end if;
   if length(trim(coalesce(p_reason,'')))<2 or length(trim(p_reason))>240 then raise exception 'employee_reversal_reason_required'; end if;
@@ -404,29 +409,61 @@ begin
   select * into v_original from public.employee_ledger_entries
     where store_id=p_store_id and employee_id=p_employee_id and id=p_ledger_entry_id for update;
   if not found or v_original.movement_type='reversal' then raise exception 'employee_ledger_entry_not_reversible'; end if;
-  if v_original.movement_type in ('payment','advance_issued','advance_repayment') then
-    raise exception 'employee_cash_movement_requires_cash_reversal';
-  end if;
-  if (select coalesce(sum(payable_delta),0) from public.employee_ledger_entries where store_id=p_store_id and employee_id=p_employee_id)-v_original.payable_delta<0
-     or (select coalesce(sum(advance_balance_delta),0) from public.employee_ledger_entries where store_id=p_store_id and employee_id=p_employee_id)-v_original.advance_balance_delta<0 then
-    raise exception 'employee_reversal_would_make_negative_balance';
-  end if;
+
   select * into v_existing from public.employee_ledger_entries where store_id=p_store_id and reversal_of_id=v_original.id;
   if found then
     if v_existing.reason<>trim(p_reason) then raise exception 'employee_reversal_reason_mismatch'; end if;
     return v_existing.id;
   end if;
+
+  if (select coalesce(sum(payable_delta),0) from public.employee_ledger_entries where store_id=p_store_id and employee_id=p_employee_id)-v_original.payable_delta<0
+     or (select coalesce(sum(advance_balance_delta),0) from public.employee_ledger_entries where store_id=p_store_id and employee_id=p_employee_id)-v_original.advance_balance_delta<0 then
+    raise exception 'employee_reversal_would_make_negative_balance';
+  end if;
+
+  if v_original.movement_type in ('payment','advance_issued','advance_repayment') then
+    v_action := case when v_original.movement_type='advance_repayment'
+      then 'employee.adjustment.advance_repayment'
+      else 'employee.cash.'||v_original.movement_type end;
+    select (a.details->>'cash_account_id')::uuid into v_cash_account_id
+      from public.audit_logs a
+      where a.store_id=p_store_id and a.entity_id=v_original.id and a.action=v_action
+      order by a.created_at desc limit 1;
+    if v_cash_account_id is null then raise exception 'employee_cash_account_reference_missing'; end if;
+    select * into v_cash from public.cash_accounts
+      where store_id=p_store_id and id=v_cash_account_id for update;
+    if not found then raise exception 'cash_account_not_found'; end if;
+    if v_original.movement_type='advance_repayment' then
+      if v_cash.balance<v_original.amount_yer then raise exception 'insufficient_cash_for_reversal'; end if;
+      update public.cash_accounts set balance=balance-v_original.amount_yer,updated_at=now()
+        where store_id=p_store_id and id=v_cash_account_id;
+      v_cash_direction:='out';
+    else
+      update public.cash_accounts set balance=balance+v_original.amount_yer,updated_at=now()
+        where store_id=p_store_id and id=v_cash_account_id;
+      v_cash_direction:='in';
+    end if;
+  end if;
+
   v_key:='employee-reversal:'||v_original.id;
   insert into public.employee_ledger_entries(store_id,employee_id,movement_type,amount_yer,payable_delta,advance_balance_delta,date_key,reversal_of_id,description,reason,idempotency_key,created_by)
   values(p_store_id,p_employee_id,'reversal',v_original.amount_yer,-v_original.payable_delta,-v_original.advance_balance_delta,current_date,
     v_original.id,'عكس حركة موظف',trim(p_reason),v_key,auth.uid()) returning id into v_id;
+
+  if v_cash_direction is not null then
+    insert into public.cash_movements(store_id,date_key,movement_type,amount,direction,reference_id,description,idempotency_key,created_by)
+    values(p_store_id,current_date,'employee_reversal',v_original.amount_yer,v_cash_direction,v_id,
+      'عكس حركة مالية لموظف',v_key,auth.uid()) returning id into v_cash_movement_id;
+  end if;
+
   if v_original.work_entry_id is not null then
     update public.employee_work_entries set status='reversed',updated_at=now()
       where store_id=p_store_id and id=v_original.work_entry_id;
   end if;
   insert into public.audit_logs(store_id,actor_user_id,action,entity_type,entity_id,details)
   values(p_store_id,auth.uid(),'employee.ledger.reversed','employeeLedgerEntry',v_id,
-    jsonb_build_object('reversal_of_id',v_original.id,'reason',trim(p_reason)));
+    jsonb_build_object('reversal_of_id',v_original.id,'reason',trim(p_reason),
+      'cash_account_id',v_cash_account_id,'cash_movement_id',v_cash_movement_id));
   return v_id;
 end $$;
 
