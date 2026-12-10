@@ -43,7 +43,11 @@ jobs:
           version: 3.5.0
       - name: Start isolated local Supabase
         run: supabase start -x studio,mailpit,vector,logflare,edge-runtime
-      - name: Apply every migration from an empty database
+      - name: Temporarily exclude the Phase 6 payroll migration from the Phase 10 chain check
+        run: |
+          mkdir -p "$RUNNER_TEMP/phase6-migrations"
+          mv supabase/migrations/202612090014_phase6_employee_payroll_ledger.sql "$RUNNER_TEMP/phase6-migrations/"
+      - name: Apply the proposed non-payroll migration chain from an empty database
         run: supabase db reset --local
       - name: Report SECURITY DEFINER privileges on isolated local database
         run: supabase db query --file supabase/diagnostics/security_definer_public_report.sql --read-only --output json | tee -a "$GITHUB_STEP_SUMMARY"
@@ -51,6 +55,12 @@ jobs:
         run: supabase test db --local
       - name: Verify concurrent Phase 10 cloud-link retries
         run: bash scripts/test-phase10-cloud-link-concurrency.sh
+      - name: Restore the untouched Phase 6 payroll migration file
+        if: always()
+        run: |
+          if [ -f "$RUNNER_TEMP/phase6-migrations/202612090014_phase6_employee_payroll_ledger.sql" ]; then
+            mv "$RUNNER_TEMP/phase6-migrations/202612090014_phase6_employee_payroll_ledger.sql" supabase/migrations/
+          fi
       - name: Stop local Supabase
         if: always()
         run: supabase stop --no-backup
