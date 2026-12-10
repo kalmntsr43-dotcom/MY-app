@@ -97,7 +97,7 @@ These wrappers inherit the authorization of the underlying atomic RPC where stat
 | Public function | Classification | Restriction |
 |---|---|---|
 | `begin_store_snapshot(uuid,text)` | Active member | Checks authentication and active membership; creates caller-bound snapshot request. |
-| `read_store_snapshot(uuid,bigint,integer)` | Snapshot owner / authenticated | Reads only the caller's unexpired snapshot session; final-schema catalog and role-projection review still required. |
+| `read_store_snapshot(uuid,bigint,integer)` | Active member + snapshot owner | Reads only the caller's unexpired snapshot session and re-checks active store membership on every page read; role-safe payload projection still requires review. |
 | `finish_store_snapshot(uuid)` | Active member + snapshot owner | Requires caller-owned snapshot and active store membership before cleanup. |
 | `read_store_changes(uuid,bigint,integer)` | Active member | Checks active membership; review payload field filtering by role before exposing sensitive fields. |
 
