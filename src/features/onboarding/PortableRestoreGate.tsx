@@ -57,7 +57,7 @@ export function PortableRestoreGate({ onRestored, onContinueWithoutRestore, onSi
         <h1 className="mt-1 text-center text-2xl font-black text-[#0f2a47]">استعادة بياناتك أو إعداد محل جديد</h1>
         <p className="mt-3 text-sm leading-7 text-slate-600">هذه قاعدة محلية فارغة. يمكنك نقل بيانات جهازك السابق باستعادة نسخة محمولة كاملة، أو المتابعة لإعداد محل جديد.</p>
         <div className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm leading-6 text-emerald-900">
-          الاستعادة متاحة هنا لأن قاعدة الجهاز فارغة فقط. لن نحذف أو نستبدل بيانات موجودة، وتشمل النسخة المضمونة بيانات المحاسبة والمخزون وعمليات المزامنة المعلقة.
+          الاستعادة متاحة هنا لأن قاعدة الجهاز فارغة فقط. لن نحذف أو نستبدل بيانات موجودة، وتشمل النسخة بيانات المحاسبة والمخزون وعمليات المزامنة المعلقة. عند نقل العمل إلى هذا الجهاز، أوقف استخدام الجهاز المصدر والمزامنة عليه قبل الاستعادة، حتى لا يعمل الجهازان على نفس العمليات بالتوازي.
         </div>
         <div className="mt-5 flex flex-col gap-3">
           <button type="button" onClick={() => fileRef.current?.click()} className="min-h-12 rounded-xl bg-[#0f2a47] px-4 font-bold text-white">اختيار نسخة محمولة للاستعادة</button>
