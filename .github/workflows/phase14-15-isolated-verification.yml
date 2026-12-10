@@ -128,22 +128,6 @@ jobs:
 
       - name: Run Phase 14 concurrency, activation race, and Phase 15 identity matrix
         shell: bash
-        env:
-          PHASE14_TEST_DATABASE_URL: ${{ env.PHASE14_TEST_DATABASE_URL }}
-          PHASE14_USER_A_ID: ${{ env.PHASE14_USER_A_ID }}
-          PHASE14_USER_B_ID: ${{ env.PHASE14_USER_B_ID }}
-          PHASE14_SESSION_A_USER_ID: ${{ env.PHASE14_SESSION_A_USER_ID }}
-          PHASE14_SESSION_B_USER_ID: ${{ env.PHASE14_SESSION_B_USER_ID }}
-          PHASE14_ACTIVATION_CODE: ${{ env.PHASE14_ACTIVATION_CODE }}
-          PHASE15_OWNER_ID: ${{ env.PHASE15_OWNER_ID }}
-          PHASE15_MANAGER_ID: ${{ env.PHASE15_MANAGER_ID }}
-          PHASE15_CASHIER_ID: ${{ env.PHASE15_CASHIER_ID }}
-          PHASE15_ADMIN_ID: ${{ env.PHASE15_ADMIN_ID }}
-          PHASE15_SUSPENDED_ID: ${{ env.PHASE15_SUSPENDED_ID }}
-          PHASE15_BLOCKED_ID: ${{ env.PHASE15_BLOCKED_ID }}
-          PHASE15_OUTSIDER_ID: ${{ env.PHASE15_OUTSIDER_ID }}
-          PHASE15_STORE_ID: ${{ env.PHASE15_STORE_ID }}
-          PHASE15_PRODUCT_ID: ${{ env.PHASE15_PRODUCT_ID }}
         run: |
           set -Eeuo pipefail
           mkdir -p "$PHASE14_EVIDENCE_DIR"
