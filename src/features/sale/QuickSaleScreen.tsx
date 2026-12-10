@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { db } from '../../data/db'
-import { executeWithOperationIntent } from '../../data/operationIntents'
+import { discardPendingOperationIntent, executeWithOperationIntent, listPendingOperationIntents } from '../../data/operationIntents'
+import type { OperationIntentRecord } from '../../data/db'
+import { PendingOperationIntents } from '../../components/PendingOperationIntents'
 import { createSale } from '../../domain/operations'
 import { formatMoney, parseIntegerAmount } from '../../domain/money'
 import type { Customer, Product, ProductVariant, Sale, SaleQuantityUnit, Store, SuspendedCart } from '../../domain/types'
@@ -74,6 +76,7 @@ export function QuickSaleScreen({ store }: Props) {
   const [success, setSuccess] = useState<Sale | null>(null)
   const [suspendedName, setSuspendedName] = useState('')
   const [saving, setSaving] = useState(false)
+  const [pendingIntents, setPendingIntents] = useState<OperationIntentRecord[]>([])
   const [favorites, setFavorites] = useState<string[]>(() => {
     try {
       return JSON.parse(localStorage.getItem(`favorites-${store.id}`) ?? '[]') as string[]
@@ -110,6 +113,54 @@ export function QuickSaleScreen({ store }: Props) {
     }
     return () => { active = false }
   }, [store.id])
+
+  useEffect(() => {
+    let active = true
+    async function restorePendingSale() {
+      const pending = await listPendingOperationIntents(store.id, 'sale')
+      if (!active) return
+      setPendingIntents(pending)
+      const latest = pending[pending.length - 1]
+      if (!latest) return
+      const command = latest.payload as {
+        customerId?: string
+        lines: Array<{ productId: string; variantId?: string; quantity: number; unit: CartLine['unit']; unitPrice: number }>
+        discount: number
+        cashPaid: number
+        creditPaid: number
+      }
+      const restored: CartLine[] = []
+      for (const line of command.lines ?? []) {
+        const product = await db.products.get(line.productId)
+        if (!product || product.storeId !== store.id) continue
+        const variant = line.variantId ? await db.productVariants.get(line.variantId) : undefined
+        restored.push({ product, variantId: variant?.id, variantLabel: variant ? variantDisplayLabel(variant) : undefined, quantity: line.quantity, unit: line.unit, unitPrice: line.unitPrice })
+      }
+      if (!active) return
+      setLines(restored)
+      setDiscount(String(command.discount ?? 0))
+      setCustomerId(command.customerId ?? '')
+      setCashPaid(String(command.cashPaid ?? 0))
+      setCreditPaid(String(command.creditPaid ?? 0))
+      setError('تمت استعادة مسودة بيع غير مكتملة. راجعها ثم أعد المحاولة أو تجاهلها.')
+    }
+    void restorePendingSale().catch((caught) => {
+      if (active) setProductsLoadError(caught instanceof Error ? caught.message : 'تعذرت استعادة مسودة البيع')
+    })
+    return () => { active = false }
+  }, [store.id])
+
+  async function discardPending(intent: OperationIntentRecord) {
+    await discardPendingOperationIntent(intent.id)
+    setPendingIntents((current) => current.filter((item) => item.id !== intent.id))
+    if (intent.operationType === 'sale') {
+      setLines([])
+      setDiscount('0')
+      setCustomerId('')
+      setCashPaid('')
+      setCreditPaid('')
+    }
+  }
 
   const filtered = useMemo(() => filterPosProducts(products, search), [products, search])
 
@@ -262,6 +313,7 @@ export function QuickSaleScreen({ store }: Props) {
       setCustomerId('')
       setCashPaid('')
       setCreditPaid('')
+      setPendingIntents(await listPendingOperationIntents(store.id, 'sale'))
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'تعذر تنفيذ البيع')
     } finally {
@@ -390,6 +442,7 @@ export function QuickSaleScreen({ store }: Props) {
       </div>
     )}
     <main className="quick-sale-page mx-auto w-full max-w-[1500px] px-3 py-5 sm:px-5 md:px-7 lg:px-8">
+      <PendingOperationIntents intents={pendingIntents} onDiscard={(intent) => { void discardPending(intent) }} />
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <p className="text-xs font-extrabold text-[#e8590c]">نقطة البيع</p>
