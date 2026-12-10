@@ -25,7 +25,7 @@ function mockRpc() {
         error: null,
       }
     }
-    if (name === 'update_product_variant_sync_event' || name === 'archive_product_variant_sync_event') {
+    if (name === 'apply_product_variant_maintenance_sync_event') {
       return {
         data: {
           ok: true, entityType: 'productVariant',
@@ -621,8 +621,8 @@ describe('ordered sync worker', () => {
     expect(result).toMatchObject({ claimed: 3, synced: 3, failed: 0, remaining: 0 })
     expect(rpc.mock.calls.map(([name]) => name)).toEqual([
       'apply_product_variant_sync_event',
-      'update_product_variant_sync_event',
-      'archive_product_variant_sync_event',
+      'apply_product_variant_maintenance_sync_event',
+      'apply_product_variant_maintenance_sync_event',
     ])
     expect(rpc).toHaveBeenNthCalledWith(1, 'apply_product_variant_sync_event', expect.objectContaining({
       p_local_variant_id: variantId,
@@ -630,16 +630,22 @@ describe('ordered sync worker', () => {
       p_event_key: 'variant-create-phase12-001',
       p_retail_price: 5000,
     }))
-    expect(rpc).toHaveBeenNthCalledWith(2, 'update_product_variant_sync_event', expect.objectContaining({
+    expect(rpc).toHaveBeenNthCalledWith(2, 'apply_product_variant_maintenance_sync_event', expect.objectContaining({
       p_remote_variant_id: '86990000-0000-4000-8000-000000000001',
+      p_remote_product_id: '51110000-0000-4000-8000-000000000001',
+      p_local_variant_id: variantId,
+      p_event_type: 'productVariant.updated',
       p_event_key: 'variant-update-phase12-001',
-      p_sku: 'SHOE-40-B',
-      p_retail_price: 5200,
+      p_expected_base: created,
+      p_variant: updated,
     }))
-    expect(rpc.mock.calls[1][1]).not.toHaveProperty('p_base_variant')
-    expect(rpc).toHaveBeenNthCalledWith(3, 'archive_product_variant_sync_event', expect.objectContaining({
+    expect(rpc).toHaveBeenNthCalledWith(3, 'apply_product_variant_maintenance_sync_event', expect.objectContaining({
       p_remote_variant_id: '86990000-0000-4000-8000-000000000001',
+      p_local_variant_id: variantId,
+      p_event_type: 'productVariant.archived',
       p_event_key: 'variant-archive-phase12-001',
+      p_expected_base: updated,
+      p_variant: archived,
     }))
     expect(await getSyncEntityMapping(STORE_ID, 'productVariant', variantId)).toMatchObject({
       remoteId: '86990000-0000-4000-8000-000000000001',
@@ -662,7 +668,7 @@ describe('ordered sync worker', () => {
 
     const result = await processSyncQueue(STORE_ID)
 
-    expect(result).toMatchObject({ synced: 0, failed: 1, remaining: 1 })
+    expect(result).toMatchObject({ synced: 0, failed: 0, blockedByDependencies: 1, remaining: 1 })
     expect(rpc).not.toHaveBeenCalled()
     expect(await getSyncQueueSummary(STORE_ID)).toMatchObject({ pending: 1, total: 1 })
   })
