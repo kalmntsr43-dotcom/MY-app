@@ -431,14 +431,9 @@ export function ProductsScreen({ store }: Props) {
         <BarcodeScanner onResult={handleBarcode} onError={(message) => setError(message)} label={barcodeTarget === 'carton' ? 'مسح باركود الكرتون' : 'مسح باركود الحبة'} />
       </section>
 
-<<<<<<< HEAD
       {loading && <p className="mt-4 rounded-xl bg-slate-100 px-4 py-3 text-sm text-slate-600" role="status" aria-live="polite">جارٍ تحميل المنتجات...</p>}
       {!loading && error && <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800" role="alert"><span>تعذر تحديث قائمة المنتجات. يمكنك إعادة المحاولة.</span><button type="button" className="min-h-10 rounded-lg border border-red-300 px-3 font-bold" onClick={() => void reload()}>إعادة تحميل المنتجات</button></div>}
-      <aside className="mt-3 flex gap-3 rounded-2xl border border-teal-100 bg-teal-50/70 px-4 py-3 text-sm leading-6 text-teal-950 dark:border-teal-300/15 dark:bg-teal-300/[0.06] dark:text-teal-100">
-=======
-      {loading && <p className="mt-4 rounded-xl bg-slate-100 px-4 py-3 text-sm text-slate-600" role="status">جارٍ تحميل المنتجات...</p>}
       <aside className="mt-3 flex gap-3 rounded-2xl border border-orange-100 bg-orange-50/70 px-4 py-3 text-sm leading-6 text-orange-950 dark:border-orange-300/15 dark:bg-orange-300/[0.06] dark:text-orange-100">
->>>>>>> origin/feature/phase-7-restaurant-orders-2026-12-09
         <span className="mt-0.5 shrink-0 font-black" aria-hidden="true">i</span>
         <p><strong>مثال توضيحي:</strong> إذا احتوى الكرتون على 24 حبة، سجّل العدد 24 وضع باركود الكرتون في خانته. يبقى المخزون محسوباً بالحبات.</p>
       </aside>
