@@ -1950,7 +1950,7 @@ it('defers an event waiting for a parent/variant mapping and still syncs indepen
         idempotencyKey,
         payload,
       })
-      const rpc = vi.fn(async (name: string, args: Record<string, unknown>) => {
+      const rpc = vi.fn(async (name: string, _args: Record<string, unknown>) => {
         expect(name).toBe('apply_product_variant_sync_event')
         return {
           data: { ok: true, entityType: 'productVariant', localId: variantId, remoteId: '97000000-0000-4000-8000-000000000099' },
