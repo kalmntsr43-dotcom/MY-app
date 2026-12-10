@@ -11,6 +11,8 @@ import { getProductSyncConflict, processStoreSync, resolveProductSyncConflict, t
 import { downloadStoreSnapshot } from './data/storeSnapshot'
 import { hydrateEmptyStoreFromSnapshot } from './data/storeHydration'
 import { getAvailableWorkspaceStores } from './data/workspaceStores'
+import { PortableRestoreGate } from './features/onboarding/PortableRestoreGate'
+import { isPortableRestoreDatabaseEmpty } from './features/onboarding/portableRestoreGate'
 
 const FirstRunWizard = lazy(() => import('./features/onboarding/FirstRunWizard').then((module) => ({ default: module.FirstRunWizard })))
 const HomeDashboard = lazy(() => import('./features/home/HomeDashboard').then((module) => ({ default: module.HomeDashboard })))
@@ -84,6 +86,7 @@ export default function ShopWorkspace() {
   const [store, setStore] = useState<StoreType | null>(null)
   const [availableStores, setAvailableStores] = useState<StoreType[]>([])
   const [loading, setLoading] = useState(true)
+  const [restoreGate, setRestoreGate] = useState<boolean | null>(null)
   const [error, setError] = useState('')
   const [moreOpen, setMoreOpen] = useState(false)
   const [isAdmin, setIsAdmin] = useState(false)
@@ -170,7 +173,30 @@ export default function ShopWorkspace() {
     }
   }
 
-  useEffect(() => { void loadStore() }, [])
+  useEffect(() => {
+    let active = true
+    async function prepareFirstRun() {
+      try {
+        const counts = Object.fromEntries(await Promise.all(
+          db.tables.map(async (table) => [table.name, await table.count()] as const),
+        ))
+        if (!active) return
+        if (isPortableRestoreDatabaseEmpty(counts)) {
+          setRestoreGate(true)
+          setLoading(false)
+          return
+        }
+        setRestoreGate(false)
+        void loadStore()
+      } catch (caught) {
+        if (!active) return
+        setError(caught instanceof Error ? caught.message : 'تعذر التحقق من قاعدة البيانات المحلية.')
+        setLoading(false)
+      }
+    }
+    void prepareFirstRun()
+    return () => { active = false }
+  }, [])
 
   useEffect(() => {
     if (!store?.id) return
@@ -278,7 +304,16 @@ export default function ShopWorkspace() {
   )
   const hasMoreActive = visibleNavigation.some((item) => !mobilePrimary.includes(item.to) && item.to === location.pathname)
 
-  if (loading) return <LoadingWorkspace />
+  if (loading || restoreGate === null) return <LoadingWorkspace />
+  if (restoreGate) {
+    return (
+      <PortableRestoreGate
+        onRestored={() => { setRestoreGate(false); void loadStore() }}
+        onContinueWithoutRestore={() => { setRestoreGate(false); void loadStore() }}
+        onSignOut={() => void handleSignOut()}
+      />
+    )
+  }
   if (error) return <WorkspaceError message={error} retry={() => void loadStore()} />
   if (!store) {
     return (
