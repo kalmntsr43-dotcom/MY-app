@@ -24,8 +24,6 @@ export interface PortableBackupValidation {
   backup?: PortableOfflineBackup
 }
 
-const excludedTables = ['syncOutbox', 'syncEntityMappings', 'syncCursors', 'operationIntents'] as const
-
 function canonicalize(value: unknown): unknown {
   if (value === null || typeof value === 'string' || typeof value === 'boolean') return value
   if (typeof value === 'number') {
@@ -152,7 +150,7 @@ export async function createPortableOfflineBackup(): Promise<PortableOfflineBack
   for (const store of stores) {
     if (store.syncStatus !== 'linked' || !source.syncCursors.some((raw) => {
       const cursor = raw as Record<string, unknown>
-      return cursor.storeId === store.id && Number.isSafeInteger(cursor.revision)
+      return cursor.storeId === store.id && Number.isSafeInteger(cursor.revision) && (cursor.revision as number) >= 0
     })) {
       throw new Error('لا يمكن النقل قبل اكتمال الربط السحابي ووجود مؤشر مزامنة موثوق لكل محل.')
     }
