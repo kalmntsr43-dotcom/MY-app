@@ -682,10 +682,18 @@ describe('تطبيق سجل التغييرات على قاعدة الجهاز', 
       retailPrice: 150, wholesalePrice: 130, reorderLevel: 0, archived: false,
       createdAt: at, updatedAt: at,
     })
-    await db.syncEntityMappings.add({
-      id: 'mapping-atomic-revision-191', storeId, entityType: 'product',
-      localId: localProductId, remoteId: remoteProductId, createdAt: at, updatedAt: at,
-    })
+    const remoteSaleId = '40000000-0000-4000-8000-000000000291'
+    await db.syncEntityMappings.bulkAdd([
+      {
+        id: 'mapping-atomic-revision-191', storeId, entityType: 'product',
+        localId: localProductId, remoteId: remoteProductId, createdAt: at, updatedAt: at,
+      },
+      {
+        id: 'mapping-atomic-sale-291', storeId, entityType: 'sale',
+        localId: 'local-sale-missing-parent-291', remoteId: remoteSaleId,
+        createdAt: at, updatedAt: at,
+      },
+    ])
     const revision: StoreChangeTransaction = {
       revision: 1, transactionId: 291, committedAt: at,
       changes: [
@@ -700,15 +708,21 @@ describe('تطبيق سجل التغييرات على قاعدة الجهاز', 
           },
         },
         {
-          sequenceNo: 2, entityType: 'product', entityId: remoteProductId,
-          operation: 'delete',
-          rowData: { id: remoteProductId, store_id: storeId },
+          sequenceNo: 2, entityType: 'saleLine', entityId: '50000000-0000-4000-8000-000000000291',
+          operation: 'upsert',
+          rowData: {
+            id: '50000000-0000-4000-8000-000000000291', store_id: storeId,
+            sale_id: remoteSaleId, product_id: remoteProductId,
+            variant_id: null, quantity: 1, entered_quantity: 1,
+            entered_unit: 'piece', unit_price: 150, line_total: 150,
+            cost: 100, cost_known: true, created_at: at,
+          },
         },
       ],
     }
 
     await expect(applyStoreChangeTransaction(storeId, revision))
-      .rejects.toThrow('نوع الحذف غير مدعوم')
+      .rejects.toThrow('تعذر تطبيق سطر فاتورة دون وجود الفاتورة')
 
     expect(await db.products.get(localProductId)).toMatchObject({
       name: 'قبل الدفعة', quantity: 4, stockValue: 400,
