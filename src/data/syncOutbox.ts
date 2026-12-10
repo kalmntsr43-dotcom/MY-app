@@ -1,4 +1,4 @@
-import type { Table } from 'dexie'
+import type { EntityTable } from 'dexie'
 import { db, type SyncEventType, type SyncOutboxRecord } from './db'
 import { classifySyncFailure } from './syncErrors'
 
@@ -53,7 +53,7 @@ function serializePayload(payload: Record<string, unknown>): string {
  */
 export async function enqueueSyncEventInTransaction(
   input: QueueSyncEventInput,
-  outbox: Table<SyncOutboxRecord, string>,
+  outbox: EntityTable<SyncOutboxRecord, 'id'>,
 ): Promise<SyncOutboxRecord> {
   assertText(input.storeId, 'المحل', 128)
   assertText(input.eventType, 'نوع العملية', 64)
