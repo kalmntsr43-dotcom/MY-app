@@ -1,5 +1,5 @@
 import Dexie, { type EntityTable } from 'dexie'
-import { publishDatabaseLifecycleNotice } from './databaseLifecycle'
+import { dismissDatabaseLifecycleNotice, publishDatabaseLifecycleNotice } from './databaseLifecycle'
 import type {
   CashAccount,
   CashMovement,
@@ -252,4 +252,8 @@ db.on('blocked', (event) => {
     oldVersion: event.oldVersion,
     newVersion: event.newVersion,
   })
+})
+
+db.on('ready', () => {
+  dismissDatabaseLifecycleNotice()
 })
