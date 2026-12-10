@@ -67,7 +67,7 @@ export async function setEmployeeStatus(storeId: string, employeeId: string, sta
 
 export async function createPayTerm(input: Omit<EmployeePayTerm, 'id' | 'createdAt' | 'updatedAt'>): Promise<EmployeePayTerm> {
   if (!validMoney(input.amountYer) || !validQuantity(input.standardUnitsPerPeriod)) throw new Error('قيمة الأجر وعدد الوحدات يجب أن يكونا أعداداً صحيحة موجبة.')
-  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(input.effectiveFrom)) throw new Error('حدد تاريخ بدء سريان الاتفاق.')
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(input.effectiveFrom)) throw new Error('حدد تاريخ بدء سريان الاتفاق.')
   if (input.frequency === 'daily' && input.standardUnitsPerPeriod !== 1) throw new Error('الأجر اليومي يُحسب على وحدة واحدة لكل يوم مسجل.')
   return db.transaction('rw', db.employees, db.employeePayTerms, db.employeeWorkEntries, async () => {
     const employee = await db.employees.get(input.employeeId)
