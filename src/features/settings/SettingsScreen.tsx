@@ -123,6 +123,7 @@ export function SettingsScreen({ store, onStoreChange }: Props) {
     try {
       const payload = await createCurrentDeviceRecoveryBackup()
       const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' })
+      if (blob.size > 100 * 1024 * 1024) throw new Error('حجم النسخة يتجاوز 100 ميجابايت؛ لم يبدأ التنزيل لتجنب إنشاء ملف قد يتعذر استيراده من المتصفح.')
       const url = URL.createObjectURL(blob)
       const link = document.createElement('a')
       link.href = url
@@ -150,8 +151,8 @@ export function SettingsScreen({ store, onStoreChange }: Props) {
       setError('ملف النسخة فارغ.')
       return
     }
-    if (file.size > 25 * 1024 * 1024) {
-      setError('حجم ملف النسخة يتجاوز 25 ميجابايت. اختر ملفاً أصغر أو اطلب المساعدة لتقسيم النسخة.')
+    if (file.size > 100 * 1024 * 1024) {
+      setError('حجم ملف النسخة يتجاوز 100 ميجابايت. اختر ملفاً أصغر.')
       return
     }
     if (!file.name.toLowerCase().endsWith('.json') && file.type !== 'application/json') {
