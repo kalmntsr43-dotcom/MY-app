@@ -284,3 +284,37 @@ For every gate, record: gate number, date/time, environment/database identity (n
 F16-02 is complete as a code-and-documentation change once the CSV export and focused test are committed and the authoritative runbook is committed. The test is authored, not executed. No SQL, test suite, lint, TypeScript build, browser/device acceptance, database action, merge, or Vercel deployment is performed in this development-preparation batch.
 
 The stage-16 preparation milestone may be marked complete; this does not certify that every implementation detail in Phases 1–16 is complete or that Phases 14/15 are release-closed. The commercial release remains HOLD until Gates 0–5 pass, the remaining Phase 14/15 implementation gaps are resolved or explicitly excluded, and the separate merge/deployment approvals are obtained.
+
+
+## 11. F16-03 — isolated Phase 14/15 verification workflow preparation
+
+**Implementation status: WORKFLOW AND TEST HARNESS COMMITTED / FIRST EXECUTION PENDING. This is not a test pass.**
+
+Added the separate workflow:
+- .github/workflows/phase14-15-isolated-verification.yml
+- scripts/phase14/prepare-activation-fixture.sql
+- scripts/phase15/prepare-runtime-fixtures.sql
+- scripts/phase15/assert-runtime-identity.sql
+- scripts/phase15/run-runtime-identity-matrix.sh
+- scripts/phase15/README.md
+
+The workflow starts a clean local Supabase stack, applies the tracked migrations to an empty local database, creates seven synthetic Auth users using only the local Auth admin endpoint, and clones that migrated database into a separate phase14_test_ci database. All Phase 14 runners still enforce the phase14_test_ prefix and loopback-only PostgreSQL host. The test adapter remains under scripts/ and is not a production migration.
+
+It then orchestrates:
+- last_unit_sale;
+- concurrent_debt_payments;
+- sale_vs_purchase_settlement;
+- the single-use activation-code redemption race;
+- read-only Phase 15 authorization/RLS inventories;
+- runtime database identity contexts for owner, manager, cashier, app_admin, suspended member, blocked member and non-member;
+- tenant visibility, catalog/member write rules, purchase RPC role gate, app-admin RPC restrictions and private Storage access denial.
+
+The Phase 15 runtime script uses independently created Auth user IDs, SET ROLE authenticated and per-session request.jwt.claim.sub/request.jwt.claims values to exercise auth.uid(), RLS and RPC authorization inside PostgreSQL. This is a database authorization-context test, not an end-to-end signed bearer-token/API-gateway login test. Do not overstate its coverage.
+
+**Storage finding:** the tracked application migrations do not currently define an app-specific storage.objects policy or provision a product bucket. The test harness checks deny-by-default behavior for a private synthetic object. It does not claim that a merchant upload/download feature is ready. If storage is a launch feature, tenant-scoped bucket policies and positive/negative object-path tests remain required.
+
+No new production migration was added because the current migration set already contains the schema prerequisites for these tests. The added fixtures and adapter are test-only and refuse a non-local or non-phase14_test database.
+
+First push-triggered workflow run: 48618293792 on commit 3cd24a7c5891754edc49217814cd298eb7aa5e73. At the time this section was written, GitHub reported the run as pending and had not yet exposed its job result. Its result must be recorded separately after completion; authored scripts and a pending run are not evidence of passing scenarios.
+
+Employee cloud sync and product-variant update/archive CAS remain guarded and are not implemented by this workflow. No merge, production SQL, production database connection or Vercel deployment is authorized by this preparation work.
