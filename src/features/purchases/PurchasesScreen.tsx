@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { db } from '../../data/db'
-import { executeWithOperationIntent } from '../../data/operationIntents'
+import { discardPendingOperationIntent, executeWithOperationIntent, listPendingOperationIntents } from '../../data/operationIntents'
+import type { OperationIntentRecord } from '../../data/db'
+import { PendingOperationIntents } from '../../components/PendingOperationIntents'
 import { createSupplier } from '../../domain/contacts'
 import { createPurchase } from '../../domain/operations'
 import { formatMoney, parseIntegerAmount } from '../../domain/money'
@@ -83,6 +85,7 @@ export function PurchasesScreen({ store }: Props) {
   const [success, setSuccess] = useState('')
   const [saving, setSaving] = useState(false)
   const [savingSupplier, setSavingSupplier] = useState(false)
+  const [pendingIntents, setPendingIntents] = useState<OperationIntentRecord[]>([])
 
   async function reload() {
     const [nextProducts, nextSuppliers, nextPurchases] = await Promise.all([
@@ -96,6 +99,36 @@ export function PurchasesScreen({ store }: Props) {
   }
 
   useEffect(() => { void reload() }, [store.id])
+
+  useEffect(() => {
+    let active = true
+    async function restorePendingPurchase() {
+      const pending = await listPendingOperationIntents(store.id, 'purchase')
+      if (!active) return
+      setPendingIntents(pending)
+      const latest = pending[pending.length - 1]
+      if (!latest) return
+      const command = latest.payload as { supplierId?: string; lines: Array<{ productId: string; variantId?: string; quantity: number; unit: SaleQuantityUnit; unitCost: number }> ; cashPaid: number }
+      setSupplierId(command.supplierId ?? '')
+      setDraftLines((command.lines ?? []).map((line) => ({ productId: line.productId, variantId: line.variantId, quantity: String(line.quantity), unit: line.unit, unitCost: String(line.unitCost), variantLabel: purchaseVariantLabel(undefined) })))
+      setCashPaid(String(command.cashPaid ?? ''))
+      setError('تمت استعادة مسودة شراء غير مكتملة. راجعها ثم أعد المحاولة أو تجاهلها.')
+    }
+    void restorePendingPurchase().catch((caught) => {
+      if (active) setError(caught instanceof Error ? caught.message : 'تعذرت استعادة مسودة الشراء')
+    })
+    return () => { active = false }
+  }, [store.id])
+
+  async function discardPending(intent: OperationIntentRecord) {
+    await discardPendingOperationIntent(intent.id)
+    setPendingIntents((current) => current.filter((item) => item.id !== intent.id))
+    if (intent.operationType === 'purchase') {
+      setDraftLines([])
+      setSupplierId('')
+      setCashPaid('')
+    }
+  }
 
   const selectedProduct = products.find((item) => item.id === selectedId) ?? null
   useEffect(() => {
@@ -251,6 +284,7 @@ export function PurchasesScreen({ store }: Props) {
       setSelectedId('')
       setQuantity('1')
       setUnitCost('0')
+      setPendingIntents(await listPendingOperationIntents(store.id, 'purchase'))
       await reload()
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'تعذر حفظ فاتورة الشراء')
