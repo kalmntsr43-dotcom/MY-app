@@ -106,8 +106,21 @@ export async function acknowledgeCompletedOperationIntent(id: string): Promise<v
       .where('[storeId+idempotencyKey]')
       .equals([intent.storeId, intent.idempotencyKey])
       .first()
-    if (!operation) {
-      throw new Error('لا يوجد سجل عملية محلي يؤكد اكتمال هذه النية؛ احتفظ بها وأعد المحاولة بالمفتاح الأصلي.')
+    const expectedOperations: Record<string, string[]> = {
+      sale: ['sale'],
+      purchase: ['purchase'],
+      payment: ['customer_payment', 'supplier_payment'],
+      expense: ['expense'],
+      withdrawal: ['withdrawal'],
+      'sale-return': ['sale_return'],
+      'purchase-return': ['purchase_return'],
+      'sale-cancel': ['sale_cancel'],
+      'purchase-cancel': ['purchase_cancel'],
+      'stock-count': ['stock_count'],
+      'inventory-damage': ['damage'],
+    }
+    if (!operation || !expectedOperations[intent.operationType]?.includes(operation.operation)) {
+      throw new Error('لا يوجد سجل عملية محلي مطابق يؤكد اكتمال هذه النية؛ احتفظ بها وأعد المحاولة بالمفتاح الأصلي.')
     }
     await db.operationIntents.delete(id)
   })
