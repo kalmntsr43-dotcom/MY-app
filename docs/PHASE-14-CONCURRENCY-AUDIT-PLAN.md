@@ -1769,3 +1769,111 @@ This is a concrete completeness gap in the current schema-v2 implementation, not
 - No application source, `src/domain/`, SQL/migration, production Supabase, store/account data, `master`, or Vercel changes.
 - F14-04 remains active; product-variant update/archive remains fail-closed before RPC dispatch.
 - Phase 14 remains **NOT VERIFIED / HOLD**.
+
+
+## 41. F14-35 — Dexie schema-version compatibility, stale clients, and durable sync-state migration
+
+**Disposition: documentation-only static audit of the current branch's IndexedDB schema history, backup version contract, Outbox lease recovery, operation-intent persistence, and cloud snapshot hydration. The current Dexie schema is version 9. Its version declarations add stores/indexes but contain no explicit upgrade callbacks or data-repair transformations. A P1 legacy-Outbox recovery gap remains: a `processing` event without a valid `leaseExpiresAt` cannot be reclaimed by the current claim predicate, and no version-10 upgrade repairs it. Backup schema version 2 is a separate version namespace from Dexie version 9 and has no conversion path. No source, domain, SQL, or database changes were made.**
+
+### 41.1 Dexie schema history observed in `src/data/db.ts`
+
+The current database name is `daftar-al-mahall-v2`; the Dexie schema version is **9**. The version declarations inspected on this branch are:
+
+| Dexie version | Schema change declared |
+|---|---|
+| 2 | Core shop and ledger tables: stores, products, customers, suppliers, sales, purchases, debts, payments/allocations, cash accounts/movements, expenses, operations, returns, damages, audits, suspended carts, stock movements/counts, and day closes. |
+| 3 | Adds `syncOutbox` and its store/status/retry/idempotency indexes. |
+| 4 | Adds `syncEntityMappings` with compound uniqueness for store + entity type + local/remote identity. |
+| 5 | Revises mapping indexes: simple local/remote indexes are non-unique while compound store/entity/local and store/entity/remote uniqueness remains. |
+| 6 | Adds `syncCursors`. |
+| 7 | Adds `productVariants`. |
+| 8 | Adds `employees`, `employeePayTerms`, `employeeWorkEntries`, and `employeeLedgerEntries`. |
+| 9 | Adds `operationIntents` and its store/type/fingerprint lookup index. |
+
+The schema declarations are incremental: versions 3–9 declare the tables/indexes introduced or changed at that version, while unchanged tables remain part of the resulting database schema. The inspected constructor has no `.upgrade(...)` callbacks, no explicit row transformations, no migration marker table, and no post-upgrade integrity/reconciliation pass. The schema history therefore proves structural store/index additions, not that historical records were normalized or repaired when a client upgraded.
+
+The database name suffix `-v2` is not the active Dexie schema version. Do not rename the database merely to make the suffix match version 9: a new database name would create a separate IndexedDB database rather than upgrade the existing user's database.
+
+### 41.2 P1 — Structural upgrades do not repair legacy Outbox lease state
+
+- `syncOutbox` first appears in Dexie version 3. The current TypeScript record shape includes optional `leaseExpiresAt` and `leaseToken`, but the inspected schema history has no versioned data migration that populates or repairs those fields on older rows.
+- Current `claimSyncEvents` treats a `pending` row as claimable when `nextAttemptAt` is due. For every non-pending row, it requires a truthy `leaseExpiresAt` whose value is at or before the current time.
+- Consequently, a legacy row with `status: processing` and a missing/invalid lease expiry is neither a pending row nor an expired lease candidate. It remains unclaimable and can strand the original operation indefinitely.
+- This matches the recovery gap recorded in F14-32. F14-35 confirms that Dexie version 9 has no upgrade callback that repairs it.
+
+**Required forward-only remediation proposal (not implemented):**
+1. Add a separately reviewed Dexie version 10 upgrade callback that examines only malformed legacy `processing` rows whose lease metadata is absent or invalid.
+2. Convert only those malformed rows to `pending`; clear lease token/expiry and stale dependency deferral metadata as explicitly justified by the queue contract.
+3. Preserve the row ID, store ID, event type, idempotency key, payload, attempts, creation timestamp, and last known error. Do not mint a new key or reconstruct the business payload.
+4. Leave valid unexpired leases, valid expired leases, terminal `conflict` rows, and ordinary `pending` rows unchanged.
+5. Make the upgrade atomic and idempotent under IndexedDB upgrade semantics. Add fixtures for malformed, valid-live, valid-expired, conflict, and pending rows before shipping it.
+
+A malformed processing row must not be “fixed” by deleting it, resetting attempts, or creating a replacement event. Server-side idempotency remains required because a previous worker may have committed remotely before the local lease became malformed or lost.
+
+### 41.3 P1 — Old application bundles are not a supported downgrade path
+
+- IndexedDB databases are versioned independently of the JavaScript bundle. Once a newer bundle upgrades this database to Dexie version 9, an older bundle declaring a lower Dexie version cannot simply open the database as though it were still at its former schema version; IndexedDB rejects a lower-version open with a version error.
+- An old tab/worker that still holds the database open can also delay a newer version upgrade until that connection closes. The inspected `ShopDatabase` constructor does not register explicit application-level `versionchange` or `blocked` handlers.
+- No downgrade migration, dual-version database adapter, or stale-client compatibility handshake was found in the inspected Dexie code.
+
+This is a compatibility constraint, not a recommendation to let old clients write into newer schemas. A stale client must be prompted to reload/upgrade and must not continue mutating a database it cannot safely interpret. Before release, define a user-facing blocked-upgrade/reload path and verify service-worker/tab behavior. Do not attempt to downgrade the IndexedDB version or create a second database as an automatic fallback, because either can strand or split local records.
+
+### 41.4 P1 — Backup schema version is independent and incomplete
+
+- `src/domain/backup.ts` declares `SCHEMA_VERSION = 2`; this is not Dexie version 2 or 9.
+- The schema-v2 export/import allowlist contains 21 tables. It does not include product variants, employee tables, Outbox, identity mappings, sync cursors, or operation intents, as detailed in F14-34.
+- `validateBackup` accepts only an exact schema version of 2. There is no schema-v1-to-v2 converter, no migration registry, and no explicit forward compatibility path for a future backup version.
+- Validation requires each currently allowlisted table to be an array, but does not reject additional unknown table keys. The importer reads and replaces only the fixed allowlist. Therefore, extra table data in a file that still claims schema version 2 is not imported; a future file correctly marked with a new schema version is rejected rather than migrated.
+- Import clears and bulk-writes only the 21 allowlisted tables in one Dexie transaction. Tables outside that list remain untouched on the destination device. F14-34 already records the resulting stale-table and pending-operation hazards.
+
+**Required backup compatibility contract (not implemented):**
+1. Keep backup schema versioning independent from Dexie schema versioning and document both explicitly in the export manifest.
+2. Introduce explicit, deterministic converters for every supported older backup version; reject unsupported newer versions before any destructive operation.
+3. Require an exact table manifest (required tables, allowed optional tables, row counts, store IDs, and checksum). Unknown/missing tables must not be silently ignored.
+4. Define every persistent Dexie table as included, deliberately reset, or deliberately preserved by a documented restore mode. No table may be accidentally left from the previous device state.
+5. Keep offline disaster-recovery backup separate from cloud snapshot-based new-device restore. Do not export a live lease and resume it on a second device; preserve pending commands only under an explicit ownership/replay protocol.
+
+### 41.5 Cloud snapshot compatibility is entity-contract based, not version-negotiated
+
+- `StoreSnapshot` carries snapshot identity, store identity, base revision, row count, and rows; the inspected TypeScript contract has no explicit client schema/protocol version field.
+- Hydration maintains a fixed `supportedEntityTypes` set and rejects an unknown entity type. This is appropriately fail-closed, but means an older client may reject a snapshot containing an entity family it does not understand.
+- The current hydration path understands product variants and employee-independent ledger entities; however, the effective server snapshot omission of `productVariant` in migration `202612100002_phase10_snapshot_request_idempotency.sql` remains the P1 server-side completeness blocker documented in F14-28, F14-29, and F14-34. This audit does not change or reclassify that finding.
+- No explicit minimum-client-version negotiation, snapshot entity-manifest handshake, or compatibility matrix was found in the inspected snapshot/hydration interfaces. The row/page integrity checks prove snapshot consistency, not semantic compatibility with every deployed client version.
+
+**Required compatibility contract (not implemented):**
+1. Add a versioned snapshot protocol or an explicit capability/required-entity manifest, without weakening row-count, ordinal, store, snapshot, and base-revision validation.
+2. An older client must detect that it cannot safely hydrate a required entity set and stop before writing any rows or cursor; it must request an app upgrade rather than silently dropping the entity.
+3. A newer client must define behavior for older snapshots missing optional versus required entity families. Required business entities must fail closed.
+4. Keep the forward migration restoring `productVariant` coverage separate and preserve the durable snapshot request-key tombstone behavior from migration `202612100002`.
+
+### 41.6 Operation intents and pending sync state across app versions
+
+- `operationIntents` is introduced structurally in Dexie version 9. The inspected version declaration adds the table and indexes but does not migrate existing operations into intents or reconstruct missing intent records.
+- Intent lifecycle fields (`executing`, `needs_review`, `completed`) are application data, not Dexie schema versions. A schema upgrade must preserve them and their original command/idempotency identity.
+- The schema-v2 JSON backup omits the entire intent table and the Outbox. A backup restore therefore cannot resume an interrupted command or prove whether a local financial operation still needs remote delivery.
+- The current Outbox lease protocol is based on device-local wall-clock timestamps and lease tokens. This audit does not establish safe transfer of an active lease between devices; the existing design should continue to treat a new device as a new sync identity and use the server snapshot/base cursor rather than copying another device's active worker lease.
+- No generic client-version gate was found in the inspected Outbox event contract. New event types and entity payload shapes therefore require explicit compatibility review before an older client is allowed to consume or produce them.
+
+### 41.7 Required compatibility and migration test matrix
+
+Tests below are **proposed only and were not authored or executed in F14-35**:
+
+1. Build IndexedDB fixtures at each historical schema version 2 through 8, populate representative rows, open with version 9, and assert all prior rows, indexes, and store ownership survive the structural upgrade.
+2. Add a version-10 migration fixture for malformed processing rows and prove only those rows are repaired while keys, payloads, attempts, IDs, and timestamps remain unchanged.
+3. Prove valid live leases, valid expired leases, pending rows, and terminal conflicts retain their intended states through upgrade.
+4. Open a version-9 database from an older bundle/schema declaration and assert a controlled upgrade-required/reload experience rather than an unhandled blank screen or accidental second database.
+5. Simulate an old tab holding the database open while a newer version requests an upgrade; verify blocked-upgrade messaging and recovery after the old connection closes.
+6. Test backup schema versions 1, 2, unknown older, and unknown newer; missing/extra table names; wrong row counts/checksum; and rollback before any destructive import.
+7. Restore a schema-v2 backup onto a device containing stale variants, employees, Outbox, mappings, cursors, and operation intents; assert the selected restore mode either replaces or deliberately preserves each table, never silently mixes old and new state.
+8. Test cloud snapshot hydration against missing required entity families, unknown entity types, old/new protocol manifests, and the effective productVariant omission after its separately approved forward migration.
+9. Test pending `executing`, `needs_review`, and `completed` operation intents across browser restart and app upgrade; ensure no new idempotency key is generated during recovery.
+10. Run old-client/new-server and new-client/old-server compatibility tests for every Outbox event type and snapshot entity family before a phased rollout.
+
+### 41.8 F14-35 disposition and guardrails
+
+- Completed as a static inspection of `src/data/db.ts`, `src/data/syncOutbox.ts`, Outbox tests, `src/data/operationIntents.ts` and tests, `src/domain/backup.ts` and tests, `src/data/storeSnapshot.ts`, `src/data/storeHydration.ts`, package dependency declarations, and the existing F14-32/F14-34 findings.
+- The current Dexie schema is version 9; the installed dependency declaration is `dexie ^4.4.7`. No Dexie upgrade callback or data migration was present in the inspected schema constructor.
+- Existing tests and fixtures were inspected but not executed. No test, lint, typecheck, build, backup/restore simulation, IndexedDB multi-version simulation, database session, SQL execution, live RPC, or multi-device trial was performed.
+- No application source, `src/domain/`, SQL/migration, production Supabase, store/account data, `master`, or Vercel changes.
+- The F14-04 product-variant update/archive fail-closed guard remains active and unchanged.
+- Phase 14 remains **NOT VERIFIED / HOLD**.
