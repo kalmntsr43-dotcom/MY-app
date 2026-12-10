@@ -180,3 +180,21 @@ This document records the source audit, implementation plan, and F14-02 code cha
 - Browser suspension, device sleep, process termination, or an RPC that outlasts the renewed lease can still allow a second worker to reclaim and submit the same event.
 - A heartbeat is a client-side lease extension, not a distributed lock around the remote RPC. Stable `idempotencyKey` is preserved, but exactly-once remote execution is not claimed; server-side idempotency and overlapping-request behavior still require isolated verification.
 - No SQL, Supabase, `src/domain/`, accounting formula, production data, master, or deployment changes are part of F14-03.
+
+## 10. F14-04 variant edit concurrency — diagnosis and fail-closed protection
+
+**Diagnosis**
+- Local `updateProductVariant` captures `baseVariant: current` in the Outbox payload, and local archive does the same. This is useful evidence but is not a cross-device guard.
+- The worker validates immutable identity/stock fields from the payload, but the current `update_product_variant_sync_event` RPC call sends only the new editable values and event key. It does not send `baseVariant`, an expected revision, or an expected `updated_at`.
+- The reviewed migration `202612090012_product_variant_maintenance.sql` locks the row with `FOR UPDATE`, then updates it without comparing its pre-update editable values against the caller's expected base. The row lock serializes requests but does not prevent last-write-wins.
+- Change Feed carries current productVariant rows and can preserve locally conflicted rows, but it cannot make the preceding remote update conditional.
+
+**Protection implemented without SQL changes**
+- The worker now fails closed for `productVariant.updated` and `productVariant.archived` before calling the existing RPCs, using the explicit marker `product_variant_concurrency_guard_required`.
+- F14-02 classifies this marker as a business conflict. The original event, payload, `baseVariant`, and `idempotencyKey` remain in Outbox with `status: conflict`; the conflict row can be pinned by the existing Change Feed conflict protection.
+- Variant creation and stock/transaction flows are not blocked by this guard.
+- This is an intentional safety hold, not a completed remote compare-and-swap implementation: edits/archives will not sync until a separately reviewed migration adds a server-side expected-base/version comparison and returns a stable conflict result. Do not remove this gate merely to restore syncing.
+
+**Tests authored (not executed)**
+- `syncWorker.test.ts` covers both variant update and archive events: neither reaches RPC; both become retained business conflicts with their original payload and keys.
+- No domain, SQL, Supabase production, or data changes were made. Full tests, lint, typecheck, build, and practical two-device verification remain deferred.
