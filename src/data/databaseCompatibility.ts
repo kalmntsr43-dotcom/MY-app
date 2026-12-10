@@ -5,5 +5,5 @@ export function isStaleDatabaseClientError(error: unknown): boolean {
   if (candidate.name === 'VersionError') return true
   if (typeof candidate.message !== 'string') return false
 
-  return /requested version\s*\(?\d+\)?\s*is less than existing version\s*\(?\d+\)?/i.test(candidate.message)
+  return /requested version\s*\(?\d+\)?\s*is less than (?:the\s+)?existing version\s*\(?\d+\)?/i.test(candidate.message)
 }
