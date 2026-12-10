@@ -202,3 +202,12 @@ Phase 15 remains open: full RLS/SECURITY DEFINER/storage/direct-table coverage, 
 Added `scripts/phase15/inspect-authorization-surface.sql` catalog sections for effective anon/authenticated table privileges, sequences, storage buckets, views/materialized views and default ACLs. Added function-signature discovery to `scripts/phase15/role-matrix-assertions.sql` so the review does not assume overloaded RPC signatures.
 
 Added `docs/PHASE-15-STATIC-AUTHORIZATION-SURFACE-INVENTORY.md` to classify source-reviewed authorization layers and list the final evidence needed for each surface. This remains static repository review: it cannot prove the live/final database catalog or runtime identity behavior. The scripts have not been executed. Phase 15 remains open until catalog output and independent-session direct table/RPC/storage tests are reviewed.
+
+
+## F14-90 — RPC authorization classification cross-reference
+
+Added `docs/PHASE-15-RPC-AUTHORIZATION-CLASSIFICATION.md` with the source-level classification of the repository-defined public RPC families, including the separate app-admin scope and delegated sync-wrapper rules. Updated `scripts/phase15/role-matrix-assertions.sql` to join that classification to the final catalog's actual function overloads and surface any executable public function without a source classification.
+
+The source inventory records the customer-collection/supplier-settlement distinction in `post_payment`, the cashier sale allowance, owner/manager-only purchase and management operations, and the separate `app_admins` checks. Membership-only day-close and snapshot/feed paths remain explicit review items; cashier payload projection and independent identity tests are still required.
+
+**Phase 15 remains open.** No catalog query or identity test was executed; this is not runtime authorization certification.
