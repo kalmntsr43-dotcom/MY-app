@@ -9,7 +9,7 @@ session schedules can overlap.
 - Requires `PHASE14_TEST_DATABASE_URL`; never reads the app's Supabase URL or
   application secrets.
 - Refuses databases whose name does not start with `phase14_test_`.
-- Refuses non-local PostgreSQL server addresses.
+- Refuses connection URLs whose hostname is not loopback (`localhost`, `127.0.0.0/8`, or `::1`). The check is performed on the client URL because Docker port-forwarding can make `inet_server_addr()` report a private container address.
 - Does not create, migrate, truncate, or drop a database.
 - The caller is responsible for provisioning a disposable database and
   cleaning it up after the run.
