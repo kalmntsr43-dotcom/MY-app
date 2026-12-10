@@ -119,6 +119,52 @@ describe('durable sync outbox queue', () => {
     })
   })
 
+  it('moves recognized business conflicts to a durable review state without changing the event identity', async () => {
+    const event = await enqueueSyncEvent({
+      storeId: 'store-a', eventType: 'sale.created',
+      idempotencyKey: 'sale-business-conflict-001',
+      payload: { sale: { id: 'sale-local-1' }, lines: [{ productId: 'product-local-1' }] },
+      now: NOW,
+    })
+    const [claimed] = await claimSyncEvents('store-a', 1, 30_000, NOW)
+    const released = await releaseSyncEvent(event.id, claimed.leaseToken!, {
+      message: 'insufficient_stock: available quantity changed on another device',
+      code: 'P0001',
+    }, NOW)
+
+    expect(released).toMatchObject({
+      id: event.id,
+      eventType: 'sale.created',
+      idempotencyKey: 'sale-business-conflict-001',
+      payload: event.payload,
+      status: 'conflict',
+      failureCategory: 'business_conflict',
+      attempts: 1,
+    })
+    expect(await claimSyncEvents('store-a', 1, 30_000, new Date(NOW.getTime() + 60_000))).toHaveLength(0)
+  })
+
+  it('stores permanent validation failures for review instead of retrying forever', async () => {
+    const event = await enqueueSyncEvent({
+      storeId: 'store-a', eventType: 'payment.created',
+      idempotencyKey: 'payment-permanent-001', payload: { amount: 20 }, now: NOW,
+    })
+    const [claimed] = await claimSyncEvents('store-a', 1, 30_000, NOW)
+    const released = await releaseSyncEvent(event.id, claimed.leaseToken!, {
+      message: 'invalid input syntax for integer',
+      code: '22P02',
+    }, NOW)
+
+    expect(released).toMatchObject({
+      status: 'conflict',
+      failureCategory: 'permanent',
+      attempts: 1,
+      idempotencyKey: 'payment-permanent-001',
+      payload: { amount: 20 },
+    })
+    expect(await claimSyncEvents('store-a', 1, 30_000, new Date(NOW.getTime() + 60_000))).toHaveLength(0)
+  })
+
   it('acknowledges only claimed events after successful remote confirmation', async () => {
     const event = await enqueueSyncEvent({
       storeId: 'store-a', eventType: 'purchase.created',
