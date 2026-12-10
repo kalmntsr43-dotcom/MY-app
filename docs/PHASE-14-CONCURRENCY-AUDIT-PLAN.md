@@ -2939,3 +2939,22 @@ The repository currently has no independent PostgreSQL connection/test harness o
 ### Scope and execution
 
 No test command, lint, typecheck, build, browser, IndexedDB, PostgreSQL, or device run was performed. No production RPC/migration or client dispatch guard was changed. Product-variant update/archive remains zero-RPC fail-closed; employee cloud sync remains disabled. No `src/domain/`, SQL/migration, Supabase, production data, store/account, `master`, or Vercel changes occurred. Phase 14 remains **NOT VERIFIED / HOLD**.
+
+
+## 47. F14-82 — Two-session runner scaffold and phase handoff
+
+**Status: SAFE LOCAL RUNNER SCAFFOLD ADDED / SCENARIO SUITE AND SERVER PROOF STILL OPEN.**
+
+Added `scripts/phase14/run-two-session.sh` and its usage/safety contract in `scripts/phase14/README.md`.
+
+- The runner launches two separate `psql` processes, hence two independent PostgreSQL connections.
+- It requires an explicitly supplied `PHASE14_TEST_DATABASE_URL`, refuses database names outside the `phase14_test_*` namespace, and refuses non-local server addresses.
+- It does not create, migrate, truncate, or drop databases and does not read application/Supabase environment variables.
+- It accepts two SQL session scripts so future schedules can coordinate with bounded database-side barriers.
+- The fixture lifecycle, JWT/authenticated-role setup, scenario SQL, assertion collection, and reconciliation output are **not yet implemented**. Runner completion alone is not a concurrency pass.
+
+**Phase 14 disposition: AUTHORING SCAFFOLD IN PLACE / NOT VERIFIED / RELEASE HOLD.** The following remain explicit end-of-phase validation gates: implement and run all independent-session schedules on a disposable local PostgreSQL database; complete server-side employee schema/RPC/receipt/feed/snapshot/Outbox integration; implement and prove variant compare-and-swap plus durable idempotency before reconsidering the zero-RPC guard; run focused and full client validation; complete two-device recovery acceptance. No claim of phase closure or release readiness is made.
+
+No `src/domain/`, SQL/migration, Supabase, production data, account/store, `master`, or Vercel changes were made in this unit. No test, lint, typecheck, build, database, or browser execution was performed.
+
+**Phase 15 handoff:** initial repository review is recorded in `docs/PHASE-15-ACCOUNT-ACCESS-ACTIVATION-AUDIT.md`. Continue with a focused security and lifecycle review before changing entitlement behavior.
