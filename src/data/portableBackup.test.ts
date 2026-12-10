@@ -164,6 +164,20 @@ describe('نسخة النقل المحمولة الكاملة', () => {
     })
     expect(normalized.leaseToken).toBeUndefined()
     expect(normalized.leaseExpiresAt).toBeUndefined()
+
+    const pending = normalizeRestoredOutbox([{
+      ...records[0],
+      id: 'outbox-pending-with-stale-lease',
+      status: 'pending',
+      nextAttemptAt: '2026-12-11T12:00:00.000Z',
+    }], restoredAt)[0]
+    expect(pending).toMatchObject({
+      status: 'pending',
+      nextAttemptAt: '2026-12-11T12:00:00.000Z',
+      idempotencyKey: 'stable-event-key',
+    })
+    expect(pending.leaseToken).toBeUndefined()
+    expect(pending.leaseExpiresAt).toBeUndefined()
   })
 
   it('يرفض الاستعادة فوق أي بيانات موجودة دون استبدالها أو مزجها', async () => {
