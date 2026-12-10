@@ -246,19 +246,19 @@ select is(
 );
 
 select throws_ok(
-  $ select public.read_store_snapshot(
+  $test$ select public.read_store_snapshot(
        (select snapshot_id from snapshot_test_state),0,10
-     ) $,
+     ) $test$,
   'P0002',
   'snapshot_not_found_or_expired',
   'finished snapshot can no longer be read'
 );
 
 select throws_ok(
-  $ select public.begin_store_snapshot(
+  $test$ select public.begin_store_snapshot(
        '10000000-0000-4000-8000-000000000131',
        'snapshot-test-request-131'
-     ) $,
+     ) $test$,
   'P0002',
   'snapshot_request_finished',
   'a finished request key cannot create a replacement snapshot'
@@ -299,10 +299,10 @@ set local role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000131',true);
 
 select throws_ok(
-  $ select public.begin_store_snapshot(
+  $test$ select public.begin_store_snapshot(
        '10000000-0000-4000-8000-000000000131',
        'snapshot-expiry-request-131'
-     ) $,
+     ) $test$,
   'P0002',
   'snapshot_request_expired',
   'an expired request key fails closed instead of creating a new snapshot'
