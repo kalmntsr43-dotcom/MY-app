@@ -287,7 +287,7 @@ export function SettingsScreen({ store, onStoreChange }: Props) {
         ].map(([href, label]) => <a key={href} href={href} className="flex min-h-12 items-center justify-center rounded-xl border border-slate-200 bg-white px-3 text-center text-xs font-bold text-[#0F2A47] transition hover:border-[#C94D0B] hover:bg-orange-50 sm:text-sm">{label}</a>)}
       </nav>
 
-      <section className="mt-5 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_10px_28px_rgba(16,36,58,0.04)] sm:p-6 dark:border-slate-700 dark:bg-[#0b2035]">
+      <section id="shop-settings" className="mt-5 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_10px_28px_rgba(16,36,58,0.04)] sm:p-6 dark:border-slate-700 dark:bg-[#0b2035]">
         <div className="settings-section-heading"><h2 className="font-bold">المحل الحالي</h2><p>راجع المحل المحدد وإعدادات المعاينة المحلية.</p></div>
         <p className="mt-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm leading-6 text-amber-900">تنبيه: تبديل الدور وإنشاء محل من هذه الشاشة يُحفظان محلياً على هذا الجهاز فقط حالياً. لا يمثل ذلك صلاحيات حساب آمنة أو إنشاء محل سحابي.</p>
         <p className="mt-2 text-lg">{store.name}</p>
@@ -298,13 +298,13 @@ export function SettingsScreen({ store, onStoreChange }: Props) {
           }}>
             {stores.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
           </select>
-          <label className="block text-sm font-semibold text-slate-700">الدور المحلي لهذا المحل (يؤثر في عرض الواجهة فقط؛ ليس حساب موظف أو صلاحية خادمية)
+          <label id="staff-access" className="block text-sm font-semibold text-slate-700">الدور المحلي لهذا المحل (يؤثر في عرض الواجهة فقط؛ ليس حساب موظف أو صلاحية خادمية)
           <select className="mt-1 min-h-12 w-full rounded-xl border px-3" value={role} onChange={(event) => void setRoleForStore(event.target.value as Role)}>
             <option value="owner">مالك</option>
             <option value="manager">مدير</option>
             <option value="cashier">كاشير</option>
           </select>
-          <span className="mt-1 block text-xs leading-5 text-slate-500">يُحفظ هذا الدور في سجل المحل المحلي وقد يغيّر الشاشات الظاهرة. لا ينشئ مستخدماً ولا يمنح حماية فعلية لبيانات المتجر.</span>
+          <span className="mt-1 block text-xs leading-5 text-slate-500">يُحفظ هذا الدور في سجل المحل المحلي وقد يغيّر الشاشات الظاهرة. لا ينشئ مستخدماً ولا يمنح حماية فعلية لبيانات المتجر. إدارة الحسابات الفعلية غير مفعّلة من هذه الشاشة؛ ويتطلب التفويض الحقيقي عضوية صريحة في متجر محدد وصلاحيات خادمية لكل دور ولكل متجر.</span>
           </label>
         </div>
         <div className="mt-4 flex gap-2">
@@ -336,7 +336,7 @@ export function SettingsScreen({ store, onStoreChange }: Props) {
           </div>
         )}
       </section>
-      <section className="mt-5 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_10px_28px_rgba(16,36,58,0.04)] sm:p-6 dark:border-slate-700 dark:bg-[#0b2035]">
+      <section id="daily-reminders" className="mt-5 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_10px_28px_rgba(16,36,58,0.04)] sm:p-6 dark:border-slate-700 dark:bg-[#0b2035]">
         <div className="settings-section-heading"><h2 className="font-bold">رسائل تذكير الديون</h2><p>خصص صياغة التذكير وراجع معاينته قبل الحفظ.</p></div>
         <p className="mt-2 text-sm leading-6 text-slate-500">اكتب أسلوب الرسالة الذي يناسبك. سيستخدم النص نفسه عند تجهيز تذكير واتساب أو SMS، مع إدراج بيانات العميل والمحل والمبلغ تلقائياً.</p>
         <div className="mt-3 rounded-xl border border-slate-200/80 bg-slate-50/80 p-3 text-sm leading-7 text-slate-700">
@@ -373,7 +373,7 @@ export function SettingsScreen({ store, onStoreChange }: Props) {
         </div>
       </section>
 
-      <section className="mt-5 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_10px_28px_rgba(16,36,58,0.04)] sm:p-6 dark:border-slate-700 dark:bg-[#0b2035]">
+      <section id="backup-center" className="mt-5 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_10px_28px_rgba(16,36,58,0.04)] sm:p-6 dark:border-slate-700 dark:bg-[#0b2035]">
         <div className="settings-section-heading"><h2 className="font-bold">النسخ الاحتياطي</h2><p>صدّر نسخة آمنة أو افحص ملفاً قبل استيراده.</p></div>
         {backupReminder && (
           <p className="mt-3 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">
@@ -406,7 +406,7 @@ export function SettingsScreen({ store, onStoreChange }: Props) {
         )}
       </section>
 
-      <section className="mt-5 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_10px_28px_rgba(16,36,58,0.04)] sm:p-6 dark:border-slate-700 dark:bg-[#0b2035]">
+      <section id="data-protection" className="mt-5 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_10px_28px_rgba(16,36,58,0.04)] sm:p-6 dark:border-slate-700 dark:bg-[#0b2035]">
         <div className="settings-section-heading"><h2 className="font-bold">حماية تخزين البيانات</h2><p>تحقق من دعم المتصفح للتخزين الدائم على هذا الجهاز.</p></div>
         <p className="mt-2 text-sm text-slate-500">
           الحالة: {persistentStorage ? 'التخزين الدائم مفعل' : 'التخزين غير مؤكد كدائم'}
