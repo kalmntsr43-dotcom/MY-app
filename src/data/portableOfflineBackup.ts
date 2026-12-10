@@ -87,7 +87,9 @@ function removeSetupBootstrapMarkers(rows: unknown[], storeIds: Set<string>): un
 function preparePortableTables(source: Record<string, unknown[]>): Record<string, unknown[]> {
   const disposition = getBackupTableDisposition('portable_offline_transfer')
   const stores = source.stores.map((raw) => {
-    const { ownerUserId: _ownerUserId, syncBootstrap: _syncBootstrap, ...store } = raw as Record<string, unknown>
+    const store = { ...(raw as Record<string, unknown>) }
+    delete store.ownerUserId
+    delete store.syncBootstrap
     return { ...store, syncStatus: 'pending_link' }
   })
   const storeIds = new Set(stores.map((row) => String((row as Record<string, unknown>).id)))
