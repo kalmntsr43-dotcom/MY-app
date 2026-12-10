@@ -76,6 +76,10 @@ export type SyncEntityType =
   | 'damage'
   | 'stockCount'
   | 'stockMovement'
+  | 'employee'
+  | 'employeePayTerm'
+  | 'employeeWorkEntry'
+  | 'employeeLedgerEntry'
 
 export interface SyncEntityMapping {
   id: string
