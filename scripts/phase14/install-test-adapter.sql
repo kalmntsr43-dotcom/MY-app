@@ -307,6 +307,12 @@ begin
     if v_count<>1 then raise exception 'last_unit_sale_stock_movement_mismatch'; end if;
     select count(*) into v_count from public.operation_requests where store_id=v_store_id and operation_type='sale' and status='completed';
     if v_count<>1 then raise exception 'last_unit_sale_operation_receipt_mismatch'; end if;
+    select count(*) into v_count from public.sync_entity_mappings where store_id=v_store_id and entity_type in ('sale','saleLine');
+    if v_count<>2 then raise exception 'last_unit_sale_identity_mapping_mismatch'; end if;
+    select count(*) into v_count from public.cash_movements where store_id=v_store_id and movement_type='sale';
+    if v_count<>1 then raise exception 'last_unit_sale_cash_movement_mismatch'; end if;
+    select balance into v_cash from public.cash_accounts where store_id=v_store_id;
+    if v_cash<>150 then raise exception 'last_unit_sale_cash_balance_mismatch'; end if;
 
   elsif p_scenario='concurrent_debt_payments' then
     if v_committed<>1 or v_rejected<>1 then raise exception 'debt_payment_expected_one_commit_one_rejection'; end if;
@@ -320,6 +326,12 @@ begin
     if v_count<>1 then raise exception 'concurrent_payment_allocation_count_mismatch'; end if;
     select count(*) into v_count from public.operation_requests where store_id=v_store_id and operation_type='payment' and status='completed';
     if v_count<>1 then raise exception 'concurrent_payment_operation_receipt_mismatch'; end if;
+    select count(*) into v_count from public.sync_entity_mappings where store_id=v_store_id and entity_type in ('payment','paymentAllocation');
+    if v_count<>2 then raise exception 'concurrent_payment_identity_mapping_mismatch'; end if;
+    select count(*) into v_count from public.cash_movements where store_id=v_store_id and movement_type='customer_payment';
+    if v_count<>1 then raise exception 'concurrent_payment_cash_movement_mismatch'; end if;
+    select balance into v_cash from public.cash_accounts where store_id=v_store_id;
+    if v_cash<>70 then raise exception 'concurrent_payment_cash_balance_mismatch'; end if;
 
   elsif p_scenario='sale_vs_purchase_settlement' then
     if v_committed<>2 or exists (
@@ -342,6 +354,15 @@ begin
     if v_count<>1 then raise exception 'supplier_settlement_payment_count_mismatch'; end if;
     select count(*) into v_count from public.operation_requests where store_id=v_store_id and status='completed';
     if v_count<>3 then raise exception 'sale_purchase_payment_operation_receipt_count_mismatch'; end if;
+    select count(*) into v_count from public.sync_entity_mappings
+      where store_id=v_store_id and entity_type in ('sale','saleLine','purchase','purchaseLine','debt','payment','paymentAllocation');
+    if v_count<>7 then raise exception 'sale_purchase_identity_mapping_count_mismatch'; end if;
+    select count(*) into v_count from public.stock_movements where store_id=v_store_id and product_id=v_product_id;
+    if v_count<>2 then raise exception 'sale_purchase_stock_movement_count_mismatch'; end if;
+    select count(*) into v_count from public.cash_movements where store_id=v_store_id;
+    if v_count<>3 then raise exception 'sale_purchase_cash_movement_count_mismatch'; end if;
+    select count(*) into v_count from public.audit_logs where store_id=v_store_id;
+    if v_count<3 then raise exception 'sale_purchase_audit_log_count_mismatch'; end if;
     select balance into v_cash from public.cash_accounts where store_id=v_store_id;
     if v_cash<>950 then raise exception 'sale_purchase_cash_balance_mismatch'; end if;
   else
