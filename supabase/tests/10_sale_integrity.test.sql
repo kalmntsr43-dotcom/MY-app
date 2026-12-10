@@ -90,12 +90,16 @@ select is(
   'stock is reduced by the aggregate quantity exactly once'
 );
 
+reset role;
+
 select is(
   (select stock_value from public.products
    where id='20000000-0000-4000-8000-000000000001'),
   700::bigint,
   'stock value is reduced by the combined line cost'
 );
+
+set local role authenticated;
 
 select is(
   (select count(*)::integer from public.stock_movements
