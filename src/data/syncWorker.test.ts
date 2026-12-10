@@ -1846,6 +1846,83 @@ it('renews the active Outbox lease while a remote RPC is still pending', async (
     })
   })
 
+
+  it('replays a committed RPC after its response is lost using the exact same event key and payload', async () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2026-12-10T10:00:00.000Z'))
+    try {
+      const customerId = '97100000-0000-4000-8000-000000000001'
+      const eventId = '97200000-0000-4000-8000-000000000001'
+      const idempotencyKey = 'customer-commit-response-lost-001'
+      const payload = {
+        schemaVersion: 1,
+        customer: { id: customerId, storeId: STORE_ID, name: 'عميل اختبار الاستعادة' },
+      }
+      await enqueueSyncEvent({
+        id: eventId,
+        storeId: STORE_ID,
+        eventType: 'customer.created',
+        idempotencyKey,
+        payload,
+      })
+
+      // This fake endpoint models a durable server receipt keyed by store + event key.
+      // The first call commits the logical effect, then simulates a dropped response.
+      const receipts = new Map<string, Record<string, unknown>>()
+      let logicalEffects = 0
+      const rpc = vi.fn(async (name: string, args: Record<string, unknown>) => {
+        expect(name).toBe('apply_catalog_sync_event')
+        const key = String(args.p_store_id) + ':' + String(args.p_event_key)
+        let receipt = receipts.get(key)
+        if (!receipt) {
+          logicalEffects += 1
+          receipt = {
+            ok: true,
+            entityType: 'customer',
+            localId: customerId,
+            remoteId: '97300000-0000-4000-8000-000000000001',
+          }
+          receipts.set(key, receipt)
+          return { data: null, error: new Error('network unavailable after server commit') }
+        }
+        return { data: receipt, error: null }
+      })
+      vi.mocked(getSupabaseClient).mockReturnValue({ rpc } as never)
+
+      const first = await processSyncQueue(STORE_ID)
+      expect(first).toMatchObject({ claimed: 1, synced: 0, failed: 1, remaining: 1 })
+      const waiting = await db.syncOutbox.get(eventId)
+      expect(waiting).toMatchObject({
+        id: eventId,
+        status: 'pending',
+        attempts: 1,
+        idempotencyKey,
+        payload,
+      })
+      expect(logicalEffects).toBe(1)
+      expect(rpc).toHaveBeenCalledTimes(1)
+
+      await vi.advanceTimersByTimeAsync(2_000)
+      const replay = await processSyncQueue(STORE_ID)
+      expect(replay).toMatchObject({ claimed: 1, synced: 1, failed: 0, remaining: 0 })
+      expect(rpc).toHaveBeenCalledTimes(2)
+      expect(rpc.mock.calls[0]).toEqual(rpc.mock.calls[1])
+      expect(rpc.mock.calls[1][1]).toMatchObject({
+        p_store_id: STORE_ID,
+        p_local_id: customerId,
+        p_event_key: idempotencyKey,
+      })
+      expect(logicalEffects).toBe(1)
+      expect(receipts.size).toBe(1)
+      expect(await db.syncOutbox.get(eventId)).toBeUndefined()
+      expect(await getSyncEntityMapping(STORE_ID, 'customer', customerId)).toMatchObject({
+        remoteId: '97300000-0000-4000-8000-000000000001',
+      })
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('resumes a deferred variant-create event after its parent mapping arrives with the original identity and key', async () => {
     vi.useFakeTimers()
     const startedAt = new Date('2026-12-10T09:00:00.000Z')
