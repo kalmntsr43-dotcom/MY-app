@@ -123,3 +123,88 @@ The timestamped file follows Supabase migration filename format. The Supabase CL
 | Merge / production migration / deployment | **Not authorized** |
 
 No PR, merge, deployment, live migration, or data deletion/reset was performed. The old test/demo accounts and rows were deliberately left untouched.
+
+## 8. Final branch-head CI and release decision update (2026-12-10)
+
+### 8.1 Exact CI result for the reviewed branch commit
+
+GitHub Actions run [48508306516](https://github.com/kalmntsr43-dotcom/MY-app/actions/runs/48508306516) was queried by exact commit SHA `93923026628862a15b1c9d07122283b280c8ad7c`. GitHub returned this run for that commit, and both jobs are now completed with conclusion `success`.
+
+- `validate`: application tests, lint, and production build all completed successfully.
+- `database-integration`: isolated local Supabase startup, application of every migration from an empty database, SECURITY DEFINER privilege report, database behavior/tenant-isolation tests, concurrent Phase 10 cloud-link retry verification, and local Supabase shutdown all completed successfully.
+- This is branch CI against an isolated local database. It is not a production migration, production smoke test, or proof of deployed-client compatibility.
+
+Acceptance: **branch-head CI passed** on `93923026628862a15b1c9d07122283b280c8ad7c`.
+
+### 8.2 Historical migration disposition — preserve, do not rewrite
+
+The live production ledger snapshot and branch evidence are reconciled as follows:
+
+| Migration/version family | Confirmed evidence | Final disposition |
+|---|---|---|
+| Archive `20261209123000_...` vs live `20261209123050_...` | Live ledger contains version `23050`; archive filename is `23000`. Exact deployed SQL body equivalence is not established. | Preserve archive and live ledger exactly. No rename, repair, re-baseline, or historical migration edit. |
+| `202612090001` and `202612090002` | No direct matching version in live ledger. Possible historical bundled/out-of-ledger effects remain unproven. | Keep as branch artifacts; do not infer production application or reapply them. |
+| `202612090003`–`202612090013` | No direct matching live version entries. Their Git blobs match sources in the named development branch, which does not establish deployed-body identity. | Preserve history; do not rename, rewrite, or claim production equivalence. |
+| `202612090014` payroll | No live ledger entry. | Branch-only/unapplied; excluded from Phase 10 release scope. |
+| `202612100001` and `202612100002` | No live ledger entries. | Branch-only forward migrations; production application requires separate migration review and explicit approval. |
+| `20261210084721_phase10_cloud_link_rpc.sql` | Present on this feature branch and applied successfully by exact-commit isolated CI. | Forward migration candidate only; not applied to production. |
+
+The live ledger snapshot had 59 entries and latest version `20261209123050`. Do not alter production's migration ledger to make local filenames appear aligned. If authoritative deployed SQL bodies cannot be recovered, record the residual uncertainty and require an explicit release risk decision rather than inventing equivalence.
+
+### 8.3 Previously shipped clients and legacy RPC compatibility
+
+The migration preserves the existing `public.create_store_for_current_user(text,text,boolean)` signature and UUID return contract while changing the implementation to use the idempotent onboarding behavior. Local SQL tests cover new calls, identical retries, changed-setting rejection, and blocked-account rejection. The new link RPC and legacy creation RPC serialize on the authenticated-user row.
+
+However, current repository source search cannot discover every already-shipped APK, installed PWA, browser cache/service worker, old static bundle, or external integration. Before production rollout:
+
+1. Inventory any independently distributed APK/PWA/bundles and third-party integrations that may call the legacy RPC or directly write `public.stores`.
+2. Keep the legacy RPC signature and UUID return type throughout the compatibility window; do not revoke/disable it as part of this phase.
+3. Ensure old cached clients receive a compatible application update and document a support/rollback window. Do not rely on cache expiry alone as proof all clients upgraded.
+4. If an external consumer cannot be identified, explicitly record that as residual rollout risk and obtain acceptance before production application.
+
+No APK/PWA cache was cleared and no user account or test data was deleted.
+
+### 8.4 Proposed merge and production approval sequence — not executed
+
+This is the review plan only. No merge, PR, deployment, production SQL, or live migration has been performed.
+
+**Gate A — human review of branch diff**
+- Review the complete feature-branch diff against `master`, especially the Phase 10 RPC migration, sync/onboarding code, tests, and CI workflow.
+- Confirm the exact target base and ensure unrelated phase work or unapproved migrations are not accidentally included.
+- Confirm no secrets, generated local state, or production credentials are committed.
+
+**Gate B — accept documented residual risks**
+- Acknowledge the unresolved deployed SQL-body mapping for `23000/23050` and unmatched historical local migration versions.
+- Review the old-client/integration inventory and compatibility window. If inventory is incomplete, explicitly accept or defer that risk.
+- Review a production backup/recovery and rollback plan. A forward migration that replaces an RPC body must have a reviewed recovery path; do not assume rollback is a simple reverse migration.
+
+**Gate C — separate explicit merge authorization**
+- Only after Gates A and B are accepted, request explicit authorization to merge the named feature branch into `master`.
+- Merging is a separate action and is not authorized by this document or by CI success.
+
+**Gate D — separate production migration authorization**
+- After merge, independently inspect the exact migration set that would be applied to project `yazhaltlreodwbyeclus`, compare it with the live ledger, and verify the deployment target.
+- Obtain a separate explicit authorization for production migration. Do not run `db push`, `migration up`, or SQL writes before that authorization.
+- Apply only the specifically approved forward migrations, then verify RPC privileges, function definitions, idempotent retry behavior, store ownership, and snapshot/sync behavior using an approved production smoke-test plan.
+
+**Gate E — separate application deployment authorization**
+- Deploy the approved application commit only after the production database state is verified compatible.
+- Confirm rollback strategy and monitor onboarding/sync errors. Deployment is a separate approval from merge and database migration.
+
+### 8.5 Current final decision
+
+| Gate | Result |
+|---|---|
+| Exposed schemas image | **Passed** — only `graphql_public` and `public` exposed |
+| Production existence of `private` / `phase10_private` | **Passed for current catalog state** — neither exists |
+| Production ledger metadata | **Read-only evidence recorded** — 59 entries, latest `20261209123050` |
+| Exact deployed SQL body mapping for historical discrepancies | **Unresolved; preserve history and record residual risk** |
+| Legacy RPC signature/UUID contract and local behavior tests | **Passed in isolated CI** |
+| Complete inventory of previously shipped clients/external integrations | **Not established; pre-release gate** |
+| Exact branch-head CI on `93923026628862a15b1c9d07122283b280c8ad7c` | **Passed — run 48508306516, both jobs success** |
+| Merge into `master` | **Not authorized / not performed** |
+| Production migration | **Not authorized / not performed** |
+| Application deployment | **Not authorized / not performed** |
+| Deletion/reset of demo accounts or data | **Not authorized / not performed** |
+
+**Recommendation for review:** the Phase 10 branch implementation and isolated CI gate are green. The branch is ready for a human review of its diff and the explicitly listed residual risks; it is not yet unconditionally cleared for production. The historical migration-body uncertainty and incomplete shipped-client inventory must remain visible in the decision. Phases 11–16 should not start until the merge and production rollout decisions for Phase 10 are completed separately.
