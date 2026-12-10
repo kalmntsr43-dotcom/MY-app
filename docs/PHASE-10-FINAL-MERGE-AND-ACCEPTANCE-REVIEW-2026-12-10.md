@@ -1,0 +1,85 @@
+# Phase 10 — Final merge and acceptance review plan
+
+Date: 2026-12-10
+Target branch: `feature/phase-10-store-onboarding-2026-12-09`
+Verified commit: `5d67d9b8542c790ffc6739de598feef688cb8c2e`
+CI run: [48505301675](https://github.com/kalmntsr43-dotcom/MY-app/actions/runs/48505301675)
+
+Status: **application and isolated-local-database CI passed; production-readiness gates remain open. This document is a review plan, not merge/deployment approval.**
+
+## 1. CI verification for the snapshot-finish assertion
+
+The workflow was found by querying the push run for the target commit. Both jobs completed successfully:
+
+- `validate`: 42 test files, 357 application tests passed; lint and production build passed.
+- `database-integration`: all migrations applied to an empty isolated local Supabase database; the Phase 10 cloud-link review draft applied; SECURITY DEFINER privilege report completed; all database tests passed.
+- Database test output: 22 files, 392 tests, `All tests successful`, `Result: PASS`.
+- Concurrent cloud-link retry test: same-key requests returned one `created` and one `replayed`; persisted counts were one store, one owner membership, and one idempotency record.
+- The checked-out Git commit in the workflow log is exactly `5d67d9b8542c790ffc6739de598feef688cb8c2e`.
+- `src/data/syncWorker.test.ts` asserts that the successful first-link flow calls `finish_store_snapshot` with `p_snapshot_id: 'snapshot-link-1'`.
+- `src/data/syncWorker.ts` persists `syncStatus: 'linked'` before best-effort cleanup; RPC errors and thrown exceptions are logged without rolling back the durable linked state.
+
+Acceptance: **passed for the successful finish-RPC invocation path on the target commit.** This CI result applies only to isolated local Supabase, not the live project.
+
+## 2. Migration-history reconciliation: 23000 / 23050 and local-only migrations
+
+The source-only reconciliation report establishes:
+
+- The recovered archive file is named `20261209123000_repair_purchase_expiry_and_lock_definer_grants.sql`.
+- The previously recorded live-ledger metadata names version `20261209123050_repair_purchase_expiry_and_lock_definer_grants`.
+- Matching source provenance in another Git branch does not prove that the archived SQL body was the body applied under live version `23050`.
+- Preserve both records as-is. Do not rename `23000` to `23050`, move the archive into the official migrations directory, rewrite migration history, or run repair commands.
+- `202612090001_product_variants_foundation.sql` and `202612090002_variant_transaction_links.sql` have no direct matching version in the previously recorded live-ledger snapshot; their possible bundled/out-of-ledger effects are unknown.
+- `202612090014_phase6_employee_payroll_ledger.sql` is branch-only and must remain unapplied absent a separate approval.
+- The previously recorded live snapshot (59 migrations; latest `20261209123050`) is historical evidence only and was not refreshed.
+
+Acceptance: **open**. Close only with an independently authorized read-only export of the current live migration ledger and authoritative deployed SQL/source mapping where available. No production SQL or migration-history mutation is part of that evidence collection.
+
+## 3. Schema exposure and ownership: `private` / `phase10_private`
+
+Repository-local evidence:
+
+- `supabase/config.toml` exposes only `public` and `graphql_public` through the local Supabase Data API configuration.
+- The cloud-link RPC review draft creates a `private` schema, revokes client schema privileges, and grants `USAGE` to `authenticated` for the public invoker wrapper to call its SECURITY DEFINER implementation. It explicitly preflights and fails if `private` already exists.
+- Migration `202612100002_phase10_snapshot_request_idempotency.sql` creates `phase10_private`, revokes schema/table access from `PUBLIC`, `anon`, and `authenticated`, enables and forces RLS on its request ledger, and keeps the schema out of the local exposed-schema list.
+- Neither local configuration nor local CI proves the remote Supabase Dashboard's exposed-schema setting, remote schema ownership, ACLs, existing objects, or default privileges.
+
+Acceptance: **local configuration passed; production configuration remains unverified.** Before any production migration or release:
+1. Perform a separately authorized read-only inspection of Dashboard → Settings → API → Data API → Exposed schemas; confirm neither `private` nor `phase10_private` is exposed.
+2. Inspect existence, owner, ACLs, objects, and default privileges for both schemas on the intended target before applying anything.
+3. Do not expose either private schema to PostgREST to make the wrapper work. Keep the public invoker wrapper as the API boundary.
+4. If either schema exists unexpectedly or has incompatible ownership/ACLs, stop and design a reviewed forward migration; do not drop, replace, or take ownership blindly.
+
+No remote Dashboard setting or live schema was read or changed for this review.
+
+## 4. Legacy RPC compatibility and previously shipped clients
+
+Current branch-source audit:
+
+- No production source call to `create_store_for_current_user` and no direct `stores` table API access were found in the audited source tree.
+- This does not inventory older deployed bundles, cached PWAs, APKs, or third-party integrations.
+- The existing historical migration still contains the old SECURITY DEFINER RPC behavior. Revoking direct authenticated INSERT on `public.stores` does not disable that RPC.
+- The un-applied cloud-link review draft replaces the legacy function while preserving its signature `create_store_for_current_user(text,text,boolean)` and UUID return type. It serializes the legacy and new RPC paths on the authenticated user's row; exact active-owner/settings replay returns the existing store, while ambiguous, inactive, multiple-membership, or changed-settings cases fail for manual review.
+- The draft is not an official migration and has not been applied to production.
+
+Acceptance: **designed but not closed**. Before release, inventory externally shipped clients and integrations, decide the compatibility window, and review/test the legacy RPC replacement on isolated local Supabase. Keep the old signature and return type until a deliberate compatibility sunset is approved. Do not assume old clients are absent because current source no longer calls the RPC.
+
+## 5. Final acceptance sequence before a separate merge decision
+
+1. Complete read-only migration-ledger/source reconciliation for `23000/23050`, `090001/090002`, and the current live ledger.
+2. Complete read-only production Data API/schema ownership/ACL/default-privilege inspection for `private` and `phase10_private`.
+3. Complete deployed-client and integration inventory; approve the legacy RPC compatibility behavior and rollback/recovery plan.
+4. Convert the cloud-link review draft into a separately reviewed forward migration only after the preceding evidence is available. Do not rewrite historical migrations.
+5. Run a fresh CI workflow on the final reviewed branch head, including application tests, lint, production build, all local migrations, database tests, SECURITY DEFINER audit, and concurrency tests.
+6. Conduct human review of the final diff and the release/rollback checklist. Only then request explicit approval for a merge. Production migration and deployment require their own separate approval.
+
+## 6. Explicit non-actions and boundaries
+
+For this review:
+- No connection to or query against the live Supabase project.
+- No `db push`, `migration up`, `db reset`, migration repair, or live SQL.
+- No merge, pull request, or deployment.
+- No deletion/reset of user data or accounts.
+- The isolated local CI database was created and shut down by the workflow.
+
+**Decision:** Phase 10's current app/local-database test gate is green on the verified commit. Phase 10 is **not yet cleared for production merge/release** because the live migration history, remote schema exposure/ACLs, and legacy-client inventory remain unresolved.
