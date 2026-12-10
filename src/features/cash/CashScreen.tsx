@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { ArrowDownLeft, ArrowUpLeft, Banknote, CheckCircle2, Clock3, Wallet } from 'lucide-react'
 import { db } from '../../data/db'
-import { discardPendingOperationIntent, executeWithOperationIntent, listPendingOperationIntents } from '../../data/operationIntents'
+import { acknowledgeCompletedOperationIntent, discardPendingOperationIntent, executeWithOperationIntent, listPendingOperationIntents } from '../../data/operationIntents'
 import type { OperationIntentRecord } from '../../data/db'
 import { PendingOperationIntents } from '../../components/PendingOperationIntents'
 import { closeDay } from '../../domain/closing'
@@ -63,7 +63,7 @@ export function CashScreen({ store }: Props) {
       const pending = (await listPendingOperationIntents(store.id)).filter((intent) => intent.operationType === 'expense' || intent.operationType === 'withdrawal')
       if (!active) return
       setPendingIntents(pending)
-      const latest = pending[pending.length - 1]
+      const latest = pending.filter((intent) => intent.executionState !== 'completed').slice(-1)[0]
       if (!latest) return
       const command = latest.payload as { amount: number; note?: string; category?: string }
       setPendingCashAction(latest.operationType === 'withdrawal' ? 'withdrawal' : 'expense')
@@ -77,6 +77,13 @@ export function CashScreen({ store }: Props) {
     })
     return () => { active = false }
   }, [store.id, recoveryRevision])
+
+  async function acknowledgeCompleted(intent: OperationIntentRecord) {
+    await acknowledgeCompletedOperationIntent(intent.id)
+    const remaining = (await listPendingOperationIntents(store.id)).filter((item) => item.operationType === 'expense' || item.operationType === 'withdrawal')
+    setPendingIntents(remaining)
+    if (remaining.length > 0) setRecoveryRevision((value) => value + 1)
+  }
 
   async function discardPending(intent: OperationIntentRecord) {
     await discardPendingOperationIntent(intent.id)
@@ -150,7 +157,7 @@ export function CashScreen({ store }: Props) {
 
   return (
     <main className="page-cash mx-auto w-full max-w-6xl px-3 py-5 sm:px-5 md:px-8">
-      <PendingOperationIntents intents={pendingIntents} onDiscard={discardPending} />
+      <PendingOperationIntents intents={pendingIntents} onDiscard={discardPending} onAcknowledge={acknowledgeCompleted} />
       <header className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="text-xs font-bold text-[#0B6B65]">إدارة النقد اليومي</p>
