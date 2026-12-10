@@ -97,7 +97,7 @@ describe('النقل المحمول دون هوية الجهاز المصدر', 
     const backup = await createPortableOfflineBackup()
     const tampered = {
       ...backup,
-      tables: { ...backup.tables, stores: [{ ...backup.tables.stores[0], name: 'تغيير' }] },
+      tables: { ...backup.tables, stores: [{ ...(backup.tables.stores[0] as Record<string, unknown>), name: 'تغيير' }] },
     }
     const result = await validatePortableOfflineBackup(tampered)
     expect(result.valid).toBe(false)
