@@ -2,7 +2,7 @@
 
 Baseline: `6fb9c4a05ec6709485b6fbd39ad181248fc30252`
 Branch: `feature/phase-13-backup-restore-2026-12-10`
-Status: read-only inspection and implementation plan; no application or database behavior changed.
+Status: phase 13 implementation and code-review record on this feature branch. Tests are authored but intentionally not executed yet; no production database or deployment action was performed.
 
 ## 1. Existing mechanisms found
 
@@ -110,3 +110,21 @@ This branch is created from the exact master baseline. This pass is read-only in
 - No database migration or production Supabase operation.
 - No master update, merge, or Vercel deployment.
 - No tests or local device trials executed.
+
+## 7. Phase 13 implementation follow-up — Outbox lease recovery
+
+The portable importer now treats leases as device-local coordination state:
+
+- A backup still faithfully exports a processing row, including its event ID, original idempotencyKey, payload, attempts, leaseToken, and leaseExpiresAt.
+- Restore converts processing to pending, sets nextAttemptAt to the restore timestamp, updates updatedAt, and removes the old lease token/expiry. A new worker claim creates a fresh lease token.
+- Any stray lease fields are removed from restored pending and conflict rows too. Pending retry scheduling and conflict status are otherwise preserved.
+- The event ID, idempotency key, payload, and attempts are not regenerated or reset. Conflict rows are not automatically retried.
+- Added tests cover a far-future lease captured during export, successful restore, immediate re-claim with a new token, stable event identity/key/payload/attempts, and cleanup of stale lease fields on pending rows.
+- The UI now warns that the source device must stop work and sync before a backup is restored as a device move. This is not a multi-writer queue transfer protocol.
+- Replay is at-least-once. If the server committed an event but the client lost the response before acknowledgement, the restored device may replay it with the same key. Safe duplicate suppression depends on the corresponding server handler's idempotency implementation; this client-only phase does not claim to establish that guarantee.
+
+No changes were made to src/domain/, completeFirstRun, pending_link, SQL, Supabase, production data, or master.
+
+## 8. Deferred final verification
+
+The following remain intentionally deferred under the project sequencing rule: full unit/integration suite, lint, TypeScript, production build, practical two-device transfer, and Vercel deployment review. The tests listed in src/data/portableBackup.test.ts and src/data/syncOutbox.test.ts have not been executed as part of this work.
