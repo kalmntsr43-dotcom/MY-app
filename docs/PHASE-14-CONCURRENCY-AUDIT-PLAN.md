@@ -1696,3 +1696,76 @@ The current explicit resolver is `resolveProductSyncConflict`:
 - No application source, `src/domain/`, SQL/migration, production Supabase, store/account data, `master`, or Vercel changes.
 - F14-04 remains active; product-variant update/archive remains fail-closed before RPC dispatch.
 - Phase 14 remains **NOT VERIFIED / HOLD**.
+
+
+## 40. F14-34 — Backup/restore completeness and safe sync handoff across devices
+
+**Disposition: documentation-only static audit of the current branch's local JSON backup and server snapshot restore paths. They are distinct mechanisms and neither is a complete substitute for the other. Two P1 gaps were identified in the local JSON backup path: it omits sync-critical and newer business tables, and import leaves those omitted tables untouched. The server snapshot path is designed for a clean new device and restores a base revision plus identity mappings, but the effective server snapshot migration's productVariant omission already documented in F14-28/F14-29 remains a P1 blocker. No source, SQL, or database changes were made.**
+
+### 40.1 Distinguish the two restore mechanisms
+
+- The local JSON backup is implemented in `src/domain/backup.ts`, schema version 2. It exports/imports a fixed allowlist of 21 Dexie tables.
+- The cloud snapshot path is implemented by `downloadStoreSnapshot` and `hydrateEmptyStoreFromSnapshot`. It downloads a server-materialized snapshot at a base revision, validates the complete page sequence, then hydrates an empty local store and writes the sync cursor and new-device identity mappings.
+- These mechanisms have different purposes. The JSON backup is a local data copy; it does not encode a cloud snapshot revision or the Outbox/mapping state needed to continue a device's pending sync history. The cloud snapshot is the supported new-device synchronization baseline, not a byte-for-byte copy of another device's local Dexie state.
+
+### 40.2 P1 — Local JSON backup omits sync-critical and current business tables
+
+The schema-v2 `tableNames` allowlist includes stores, products, customers, suppliers, sales, purchases, debts, payments, allocations, cash accounts/movements, expenses, operations, returns, damages, audits, suspended carts, stock movements/counts, and day closes.
+
+The current Dexie database also contains tables that are not in that allowlist:
+- `productVariants`;
+- `employees`, `employeePayTerms`, `employeeWorkEntries`, and `employeeLedgerEntries`;
+- `syncOutbox`, `syncEntityMappings`, and `syncCursors`;
+- `operationIntents`.
+
+Consequences:
+- Product variants and employee data are not present in a schema-v2 JSON export. A restore cannot faithfully reconstruct those records from that file.
+- Pending Outbox events and their idempotency keys/payloads are not exported. A sale, payment, return, or stock operation that exists locally but has not reached the server can be present in the exported business tables while its pending delivery event is absent. Restoring that file elsewhere does not recreate the missing upload event; the local financial record can therefore fail to reach the server through normal sync.
+- Entity mappings and sync cursors are omitted, so the JSON backup cannot safely resume the original device's remote-ID mapping and feed position. Treat it as offline data recovery only, not as a supported device handoff while sync is active.
+- Operation-intent recovery state is omitted. An `executing` or `needs_review` intent and its durable command/key cannot be recovered from this export.
+
+This is a concrete completeness gap in the current schema-v2 implementation, not a claim that every backup currently contains pending events or newer table rows.
+
+### 40.3 P1 — JSON import leaves omitted tables from the previous device state
+
+- `importBackup` clears and bulk-writes only the same 21 allowlisted tables, inside one Dexie transaction.
+- It does not clear, replace, or reconcile `productVariants`, employee tables, Outbox, mappings, cursors, or operation intents.
+- Therefore, importing a backup over a device that already has rows in those omitted tables can leave stale records from the previous local dataset alongside the restored data. In particular, stale variants can remain attached to product IDs that are absent or different in the imported backup; stale Outbox/mappings/cursors can refer to the pre-restore state.
+- The current validator checks ownership and references among the included tables, but cannot validate omitted tables because they are not part of the payload. The UI's warning about replacing local shops does not itself make the database replacement complete.
+- The import transaction does protect the listed tables against partial clear/write failure. That atomicity does not cover the omitted tables because they are outside both the transaction scope and the import allowlist.
+
+### 40.4 Cloud snapshot hydration strengths and constraints
+
+- Snapshot download validates requested store identity, snapshot ID, stable row count/base revision across pages, contiguous ordinals, page size, completion flag, total row count, and calls `finish_store_snapshot` only after all rows are received.
+- Hydration validates supported entity types, row ID/body agreement, store ownership, duplicate store definition, required product/variant/party/invoice/debt/payment/return references, and YER currency.
+- Hydration refuses an existing populated store and refuses a store with pending Outbox events. It writes business tables, generated identity mappings, and the snapshot base cursor in one Dexie transaction.
+- A new device intentionally creates local identity mappings with local ID equal to server ID; it does not copy the old device's local UUID namespace. This is the correct separation between devices and is not itself a lost-identity defect.
+- Pending local Outbox is not silently overwritten by hydration. A non-empty destination must be reconciled explicitly rather than treated as a blank restore target.
+- **Known P1 blocker carried forward from F14-28/F14-29:** the later effective `begin_store_snapshot` migration omits `productVariant` rows even though an earlier migration added them. A store using variants therefore cannot yet be certified as snapshot-complete. Referenced variants can make hydration fail closed; unreferenced variants can be silently absent from the restored catalog.
+
+### 40.5 Financial replay and duplicate-effect assessment
+
+- The JSON backup includes business rows but omits the Outbox and operation-intent records. It therefore does not replay pending financial events, but it can strand local-only operations that had not yet synchronized. It must not be advertised as a seamless multi-device handoff.
+- Cloud snapshot hydration starts from server-committed state and a base revision; it does not import another device's Outbox. The new device then receives subsequent server changes from that cursor. This avoids blindly replaying the old device's pending event queue.
+- The server snapshot itself contains current business rows, not instructions to post each sale/payment/return again. Hydration writes those rows as local state and creates identity mappings; it does not call the financial RPCs for each imported row. No duplicate financial movement is implied by the snapshot hydration path.
+- A device with unsynchronized local events must first resolve/push those events or preserve them through a separately designed handoff protocol. Starting a new device from the server snapshot before those events commit means the new device will not see them in its baseline.
+- No evidence was found in the inspected restore code of a second financial posting being generated merely by importing a JSON backup or hydrating a server snapshot. The material risks are missing pending delivery state, stale omitted local tables, and incomplete variant catalog restoration. Server idempotency caveats from F14-26 remain applicable if any event is retried.
+
+### 40.6 Required follow-up and acceptance gates
+
+1. Design a new versioned backup schema that explicitly includes every user/business table, including variants and employee records, and has a documented policy for Outbox, mappings, cursors, and operation intents. Do not simply serialize live leases and resume them on another device.
+2. Define two clearly separated backup modes: (a) full offline disaster-recovery archive with explicit treatment of pending operations and identity metadata; (b) cloud-based new-device restore from a server snapshot plus Change Feed. Never claim a JSON file is a safe sync handoff unless its pending operations and idempotency lifecycle are handled.
+3. Make import replacement complete and explicit: every persistent table must be either included and validated, intentionally reset under a documented rule, or preserved by a deliberate migration rule. No omitted table should silently retain data from the prior local dataset.
+4. Add an export manifest with schema version, per-table row counts, store IDs, and integrity checksum; reject missing/extra tables and count/checksum mismatches before any write. Keep validation before destructive operations and retain one atomic import transaction.
+5. Repair the effective server snapshot definition in a forward migration to include productVariant while preserving snapshot request-key tombstones and ordering; add a machine-checkable per-entity coverage manifest so future function replacements cannot silently drop an entity family.
+6. Add tests for pending Outbox during export, executing/needs_review operation intents, restore onto a device containing stale variants/employees/Outbox/mappings/cursors, multiple stores, checksum corruption, unknown schema version, and rollback on malformed rows.
+7. Add cross-device tests with pending and committed sale/payment/return/stock operations: prove the new device sees every server-committed operation once, the old device's pending event is not silently discarded, and no financial RPC is called by snapshot hydration.
+8. Preserve the existing safe behaviors: no import over non-empty cloud-hydration destination, no replacement while pending Outbox exists, store scoping, strict reference validation, atomic local hydration, stable server idempotency, append-only ledger history, and F14-04.
+
+### 40.7 F14-34 disposition and guardrails
+
+- Completed as a static source/test/documentation review of `src/domain/backup.ts`, backup tests, `storeSnapshot.ts`, `storeHydration.ts`, hydration tests, and the current Dexie schema.
+- Existing tests were inspected but not executed. No backup/restore simulation, device handoff, database session, SQL execution, live RPC, tests, lint, typecheck, or build was performed.
+- No application source, `src/domain/`, SQL/migration, production Supabase, store/account data, `master`, or Vercel changes.
+- F14-04 remains active; product-variant update/archive remains fail-closed before RPC dispatch.
+- Phase 14 remains **NOT VERIFIED / HOLD**.
