@@ -298,7 +298,7 @@ export async function validateSameDeviceRecoveryBackup(
   } catch {
     return { valid: false, message: 'تعذر التحقق من بصمة سلامة النسخة' }
   }
-  if (calculated !== checksum) return { valid: false, message: 'فشل التحقق من سلامة محتوى النسخة' }
+  if (calculated !== checksum) return { valid: false, message: 'فشل التحقق من بصمة سلامة محتوى النسخة' }
 
   return { valid: true, message: 'النسخة صالحة لاستعادة الجهاز نفسه', backup: candidate as SameDeviceRecoveryBackup }
 }
