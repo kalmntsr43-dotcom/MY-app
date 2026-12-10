@@ -2737,3 +2737,18 @@ Changed:
 The new checks are deliberately scoped to product-variant references; unrelated raw-ID fallback behavior is unchanged. Failed validation throws inside the existing atomic apply transaction and must not advance the cursor.
 
 Tests were authored but not run. No lint/typecheck/build/browser/IndexedDB/device or isolated PostgreSQL execution occurred. No `src/domain/`, Dexie schema, SQL, migrations, production data, stores/accounts, `master`, or Vercel changes. F14-04 remains unchanged. Server mapping CHECK, effective snapshot, and legacy feed backfill P1s remain open; variant sync and portable relink remain disabled. Phase 14 remains **NOT VERIFIED / HOLD**.
+
+
+## 65. F14-59 — Suspended-cart product-variant identity parity
+
+**Disposition: ADDITIONAL CLIENT REFERENCE FAMILY COVERED — TESTS AUTHORED, NOT RUN.** Full record: `docs/PHASE-14-F14-59-SUSPENDED-CART-VARIANT-IDENTITY.md`.
+
+A follow-up scan found `SuspendedCart.lines` also supports `variantId`, which was omitted from the first variant reference inventory. Before this correction, snapshot hydration translated source-local product IDs but not variant IDs in suspended carts; incremental apply likewise normalized product IDs only, and the F14-58 preflight did not inspect nested cart lines.
+
+Updated:
+- `src/data/storeHydration.ts`: translate source-local variant IDs to remote IDs using typed `syncEntityMapping` rows; validate the variant and parent product before writes.
+- `src/data/applyStoreChanges.ts`: strict typed mapping for suspended-cart line variant IDs and revision-wide nested-line preflight using the parent cart's store identity.
+- `src/data/storeHydration.test.ts`: success and missing source mapping cases.
+- `src/data/applyStoreChanges.test.ts`: success and missing mapping/cursor preservation cases.
+
+No `src/domain/`, SQL, migrations, Dexie schema, production data, stores/accounts, `master`, or Vercel changes. Tests/lint/typecheck/build/browser/IndexedDB/device/isolated DB were not run. Server mapping CHECK, effective snapshot, and legacy variant feed backfill P1s remain open. Variant sync and portable relink remain disabled; Phase 14 remains **NOT VERIFIED / HOLD**.
