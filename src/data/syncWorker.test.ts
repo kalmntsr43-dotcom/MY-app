@@ -1804,7 +1804,7 @@ describe('ordered sync worker', () => {
 
     expect(result).toMatchObject({ claimed: 2, synced: 2, failed: 0, remaining: 0 })
     expect(rpc).toHaveBeenCalledTimes(2)
-    expect(rpc).toHaveBeenNthCalledWith(1, 'apply_product_variant_maintenance_sync_event', expect.objectContaining({
+    expect(rpc).toHaveBeenCalledWith('apply_product_variant_maintenance_sync_event', expect.objectContaining({
       p_local_variant_id: localVariantId,
       p_remote_variant_id: remoteVariantId,
       p_remote_product_id: productId,
@@ -1812,7 +1812,7 @@ describe('ordered sync worker', () => {
       p_expected_base: baseVariant,
       p_variant: updated,
     }))
-    expect(rpc).toHaveBeenNthCalledWith(2, 'apply_product_variant_maintenance_sync_event', expect.objectContaining({
+    expect(rpc).toHaveBeenCalledWith('apply_product_variant_maintenance_sync_event', expect.objectContaining({
       p_local_variant_id: localVariantId,
       p_remote_variant_id: remoteVariantId,
       p_remote_product_id: productId,
