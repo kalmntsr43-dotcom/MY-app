@@ -131,14 +131,19 @@ export function QuickSaleScreen({ store }: Props) {
         creditPaid: number
       }
       const restored: CartLine[] = []
+      let invalidReference = false
       for (const line of command.lines ?? []) {
         const product = await db.products.get(line.productId)
         if (!product || product.storeId !== store.id) continue
         const variant = line.variantId ? await db.productVariants.get(line.variantId) : undefined
+        if (line.variantId && (!variant || variant.storeId !== store.id || variant.productId !== product.id)) {
+          invalidReference = true
+          continue
+        }
         restored.push({ product, variantId: variant?.id, variantLabel: variant ? variantDisplayLabel(variant) : undefined, quantity: line.quantity, unit: line.unit, unitPrice: line.unitPrice })
       }
       if (!active) return
-      if (restored.length !== (command.lines ?? []).length) {
+      if (invalidReference || restored.length !== (command.lines ?? []).length) {
         setError('تعذر استعادة جميع أصناف مسودة البيع. لا تنفذها جزئياً؛ راجع الأصناف أو احذف المسودة المحلية بعد التأكد من نتيجة المحاولة السابقة.')
         return
       }
