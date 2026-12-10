@@ -2,7 +2,7 @@
 -- Install only in a disposable local database named phase14_test_*.
 do $guard$
 begin
-  if current_database() not like 'phase14_test\_%' escape '\\' then
+  if left(current_database(),13) <> 'phase14_test_' then
     raise exception 'refusing_non_phase14_test_database';
   end if;
   if inet_server_addr() is not null
