@@ -84,6 +84,14 @@ describe('النقل المحمول دون هوية الجهاز المصدر', 
     await expect(createPortableOfflineBackup()).rejects.toThrow('اكتمال الربط السحابي')
   })
 
+  it('يرفض تصدير محل pending_link حتى مع وجود مؤشر محلي', async () => {
+    await seedLinkedStore()
+    const store = await db.stores.get('store-1')
+    if (!store) throw new Error('missing test store')
+    await db.stores.put({ ...store, syncStatus: 'pending_link' })
+    await expect(createPortableOfflineBackup()).rejects.toThrow('اكتمال الربط السحابي')
+  })
+
   it('يرفض تغيير محتوى الملف بعد بصمة التصدير', async () => {
     await seedLinkedStore()
     const backup = await createPortableOfflineBackup()
