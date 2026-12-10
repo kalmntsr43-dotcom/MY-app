@@ -1,5 +1,7 @@
+import 'fake-indexeddb/auto'
 import { describe, expect, it } from 'vitest'
-import { calculateEmployeeWage, summarizeEmployeeLedger } from './domain/employeeLedger'
+import { db } from './data/db'
+import { calculateEmployeeWage, createEmployee, postEmployeeMovement, summarizeEmployeeLedger } from './domain/employeeLedger'
 import type { EmployeeLedgerEntry } from './domain/types'
 
 const sources = import.meta.glob([
@@ -125,6 +127,30 @@ describe('phase 6 employee payroll ledger contracts', () => {
     const payment = ledgerRow({ id: 'payment-1', movementType: 'payment', amountYer: 200, payableDelta: -200, idempotencyKey: 'payment-key' })
     const badReversal = ledgerRow({ id: 'reversal-1', movementType: 'reversal', amountYer: 200, payableDelta: 100, reversalOfId: 'payment-1', reason: 'سبب', idempotencyKey: 'reversal-key' })
     expect(() => summarizeEmployeeLedger([payment, badReversal])).toThrow()
+  })
+
+
+  it('returns the same ledger row when an identical movement is submitted again', async () => {
+    await db.open()
+    const storeId = crypto.randomUUID()
+    const employee = await createEmployee({ storeId, fullName: 'موظف اختبار منع التكرار' })
+    const input = {
+      storeId,
+      employeeId: employee.id,
+      movementType: 'bonus_accrual' as const,
+      amountYer: 2500,
+      dateKey: '2026-12-10',
+      description: 'مكافأة اختبار إعادة الإرسال',
+    }
+    const first = await postEmployeeMovement(input)
+    const replay = await postEmployeeMovement(input)
+    const matchingRows = await db.employeeLedgerEntries
+      .where('[storeId+idempotencyKey]')
+      .equals([storeId, first.idempotencyKey])
+      .count()
+
+    expect(replay.id).toBe(first.id)
+    expect(matchingRows).toBe(1)
   })
 
   it('clearly discloses that cloud sync and cash integration are not enabled yet', () => {
