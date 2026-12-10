@@ -48,7 +48,7 @@ select conrelid::regclass as table_name, conname, pg_get_constraintdef(oid) as d
 from pg_constraint
 where connamespace='public'::regnamespace
   and conrelid::regclass::text in ('store_memberships','stores')
-order by table_name::text,conname;
+order by conrelid::regclass::text,conname;
 
 
 \echo '=== Effective table privileges and RLS gaps ==='
