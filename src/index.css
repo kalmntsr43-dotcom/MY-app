@@ -984,3 +984,22 @@ input:focus, select:focus, textarea:focus {
     padding-top: 18px;
   }
 }
+
+/* Phase 11 closing polish: settings hierarchy and accessible feedback. */
+.page-settings .settings-section-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px 16px;
+  margin-bottom: 14px;
+}
+.page-settings .settings-section-heading p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.8;
+}
+.page-settings .settings-section > h2 {
+  margin-bottom: 12px;
+}
