@@ -1688,3 +1688,55 @@ describe('ordered sync worker', () => {
   })
 
 })
+
+it('renews the active Outbox lease while a remote RPC is still pending', async () => {
+  vi.useFakeTimers()
+  const startedAt = new Date('2026-12-10T12:00:00.000Z')
+  vi.setSystemTime(startedAt)
+  try {
+    const rpc = mockRpc()
+    const customerId = '93000000-0000-4000-8000-000000000001'
+    const eventKey = 'customer-long-rpc-lease-001'
+    let resolveRpc!: (value: { data: Record<string, unknown>; error: null }) => void
+    rpc.mockImplementationOnce(() => new Promise((resolve) => {
+      resolveRpc = resolve
+    }) as never)
+
+    const event = await enqueueSyncEvent({
+      storeId: STORE_ID,
+      eventType: 'customer.created',
+      idempotencyKey: eventKey,
+      payload: {
+        schemaVersion: 1,
+        customer: { id: customerId, storeId: STORE_ID, name: 'عميل اختبار الحجز الطويل' },
+      },
+      now: startedAt,
+    })
+    const processing = processSyncQueue(STORE_ID)
+    for (let index = 0; index < 12; index += 1) await Promise.resolve()
+    expect(rpc).toHaveBeenCalledWith('apply_catalog_sync_event', expect.objectContaining({
+      p_event_key: eventKey,
+      p_local_id: customerId,
+    }))
+
+    const original = await db.syncOutbox.get(event.id)
+    expect(original?.status).toBe('processing')
+    await vi.advanceTimersByTimeAsync(20_000)
+    const renewed = await db.syncOutbox.get(event.id)
+    expect(renewed).toMatchObject({
+      status: 'processing',
+      idempotencyKey: eventKey,
+      payload: event.payload,
+    })
+    expect(Date.parse(renewed!.leaseExpiresAt!)).toBeGreaterThan(Date.parse(original!.leaseExpiresAt!))
+
+    resolveRpc({
+      data: { ok: true, entityType: 'customer', localId: customerId, remoteId: customerId },
+      error: null,
+    })
+    await expect(processing).resolves.toMatchObject({ synced: 1, failed: 0, remaining: 0 })
+    expect(await db.syncOutbox.get(event.id)).toBeUndefined()
+  } finally {
+    vi.useRealTimers()
+  }
+})
