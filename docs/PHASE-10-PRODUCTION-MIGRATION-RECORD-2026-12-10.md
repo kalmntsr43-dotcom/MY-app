@@ -65,3 +65,30 @@ After each migration, verify its migration ledger entry. After all three, verify
 - payroll migration remains excluded.
 
 No Vercel deployment is part of this operation.
+
+
+## Application result and postflight verification (2026-12-10)
+
+All three authorized migrations were applied successfully to production project `yazhaltlreodwbyeclus`, in the approved order. Supabase returned success for each application.
+
+Recorded production migration ledger versions:
+- `20261210100136 / phase10_security_privilege_closure`
+- `20261210100140 / phase10_snapshot_request_idempotency`
+- `20261210100145 / phase10_cloud_link_rpc`
+
+Postflight read-only verification:
+- Existing stores: **8**.
+- Auth users currently present: **10**.
+- Snapshot payload rows: **0**.
+- Schemas `private` and `phase10_private`: both exist.
+- `private.store_link_requests` exists.
+- `phase10_private.store_snapshot_requests` exists.
+- New RPC `public.link_pending_store_for_current_user(uuid,uuid,text,text,boolean,integer)` exists; authenticated EXECUTE=true and anon EXECUTE=false.
+- Legacy RPC `public.create_store_for_current_user(text,text,boolean)` remains present.
+- Effective authenticated INSERT on `public.stores`: **false**.
+- All seven targeted SECURITY DEFINER functions passed the privilege postflight: anon EXECUTE=false and authenticated EXECUTE=true.
+- The payroll migration remains excluded from this operation; no payroll migration was applied by these three calls.
+
+No statement in this operation deleted, truncated, or reset `public.stores` or `auth.users`. Migration 100002 contains snapshot-payload cleanup logic only; the preflight snapshot count was zero and postflight remains zero. No Vercel deployment was performed.
+
+The result closes the three Phase 10 production migration applications and their database postflight checks. The historical-source limitation remains accurately documented: current catalog compatibility was accepted by the owner for this test environment, but exact historical SQL/checksum equivalence for production version `20261209123050` is not claimed.
