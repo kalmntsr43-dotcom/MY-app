@@ -380,6 +380,33 @@ describe('تطبيق سجل التغييرات على قاعدة الجهاز', 
     })
   })
 
+  it('يحوّل متغير سطر السلة المعلقة إلى المعرّف المحلي', async () => {
+    await seedVariant()
+    const cartId = '70000000-0000-4000-8000-000000000198'
+    await applyStoreChangeTransaction(storeId, tx(1, 'suspendedCart', cartId, {
+      id: cartId, store_id: storeId, name: 'سلة بمتغير',
+      lines: [{ product_id: remoteProductId, variant_id: remoteVariantId, quantity: 1, unit: 'piece', unit_price: 150 }],
+      discount: 0, suspended_at: at, created_at: at, updated_at: at,
+    }))
+
+    expect(await db.suspendedCarts.get(cartId)).toMatchObject({
+      lines: [{ productId: localProductId, variantId: localVariantId }],
+    })
+    expect(await db.syncCursors.get(storeId)).toMatchObject({ revision: 1 })
+  })
+
+  it('يرفض متغير سطر السلة المعلقة بلا ربط محلي ولا يحرك المؤشر', async () => {
+    await seedVariant({ includeVariantMapping: false })
+    const cartId = '70000000-0000-4000-8000-000000000197'
+    await expect(applyStoreChangeTransaction(storeId, tx(1, 'suspendedCart', cartId, {
+      id: cartId, store_id: storeId, name: 'سلة بمتغير غير مربوط',
+      lines: [{ product_id: remoteProductId, variant_id: remoteVariantId, quantity: 1, unit: 'piece', unit_price: 150 }],
+      discount: 0, suspended_at: at, created_at: at, updated_at: at,
+    }))).rejects.toThrow('تعذر ربط متغير المنتج المرتبط')
+    expect(await db.suspendedCarts.count()).toBe(0)
+    expect(await db.syncCursors.get(storeId)).toMatchObject({ revision: 0 })
+  })
+
   it('يرفض متغير سطر الفاتورة بلا ربط محلي قبل حفظ الفاتورة', async () => {
     await seedVariant({ includeVariantMapping: false })
     const saleId = '40000000-0000-4000-8000-000000000199'
