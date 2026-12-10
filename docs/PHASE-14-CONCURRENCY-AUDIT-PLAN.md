@@ -2992,3 +2992,14 @@ Each file checks for the explicit test-only adapter `public.phase14_test_run_ses
 The acceptance contract, fixtures, overlap barriers, expected outcomes, and reconciliation fields are described in `scripts/phase14/FINANCIAL-TWO-SESSION-SCENARIOS.md`. The adapter must call the real existing business RPCs and collect real SQLSTATE/receipt/ledger evidence; it must not simulate business logic. Until that adapter and fixture lifecycle exist, these files are schedule contracts, not runnable tests.
 
 No role-policy enforcement change or admin-recovery SQL was made. See `docs/PHASE-15-ROLE-AND-ADMIN-RECOVERY-SECURITY.md` for the current authorization facts and remaining release gates. Phase 14 remains NOT VERIFIED / HOLD.
+
+
+## 50. F14-85 — Financial scenario launcher and adapter boundary
+
+**Status: GUARDED LAUNCHER ADDED / SERVER BUSINESS ADAPTER NOT IMPLEMENTED / NOT EXECUTED.**
+
+Added `scripts/phase14/run-financial-two-session.sh`, selecting the last-unit-sale, concurrent-debt-payment, or sale-vs-purchase/settlement A/B schedule and delegating to the local-only two-session runner. The underlying runner enforces a local `phase14_test_*` database name and refuses remote PostgreSQL hosts.
+
+The three SQL pairs still require `public.phase14_test_run_session(text,text)`. This function is not present in the reviewed migrations. The repository evidence available in this branch does not establish the real server RPC signatures, durable receipt schema, or server-side financial ledger tables for the requested operations. The client Dexie Outbox is not a substitute. Therefore no fake function, guessed RPC call, or simulated ledger reconciliation was introduced. The schedule exits before business writes if the adapter is absent.
+
+Added a detailed adapter prerequisite to `scripts/phase14/FINANCIAL-TWO-SESSION-SCENARIOS.md`. To implement the adapter safely, first inspect the complete final isolated PostgreSQL schema and bind each scenario to the actual server RPCs, idempotency keys, receipt records, and financial tables. Phase 14 remains NOT VERIFIED / HOLD.
