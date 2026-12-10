@@ -440,3 +440,36 @@ Updated `src/data/syncDependencies.test.ts` to cover:
 - F14-04 remains intact: `productVariant.updated` and `productVariant.archived` stay fail-closed.
 - No changes to `master`, the eight existing stores, or the ten accounts.
 - Full tests, lint, typecheck, build, multi-device verification, and Vercel deployment remain deferred. Phase 14 remains **NOT VERIFIED / HOLD** pending acceptance evidence.
+
+
+## 21. F14-15 deferred-event resume lifecycle
+
+**Status: source change and focused lifecycle tests authored; not executed.** This step verifies the transition from dependency wait back to active processing without replacing the durable event identity.
+
+### Lifecycle findings
+
+- A mapping becoming available does not itself trigger a worker run or mutate the deferred Outbox row. The row remains pending until its `nextAttemptAt`; with the default F14-14 delay this is 30 seconds after deferral. A later worker pass claims it and rechecks all dependencies before preparing the RPC.
+- This is bounded polling, not an immediate mapping-arrival wake-up. If the mapping arrives during the delay, the event waits only for the remainder of that delay and then can resume.
+- The claim path already retains the stored event ID, event type, store ID, idempotency key, and payload. The worker passes the same stored `event.idempotencyKey` into the RPC event-key argument. On successful RPC completion, acknowledgement removes the Outbox row under the current lease token.
+- The client can prove stable replay identity and that an acknowledged local row is not claimed again. It cannot prove that a server commit followed by a lost response has only one remote effect; that still depends on durable server-side idempotency and the isolated concurrent/replay tests specified by F14-09/F14-10.
+
+### F14-15 changes
+
+- When a dependency-deferred event is reclaimed, `claimSyncEvents` now clears `dependencyDeferredAt` on the claimed processing copy. This marks the transition back to active work; if the prerequisite is still absent, the worker defers it again and records a fresh deferral time.
+- No new event or idempotency key is generated during resume. The same row is claimed, and its original event ID, event type, store ID, idempotency key, payload, and retry attempt count are preserved until acknowledgement or a genuine RPC failure.
+- No eager wake-up or broad Outbox scan was added to `saveSyncEntityMapping`; the established short retry window remains the wake-up mechanism.
+
+### Focused tests authored
+
+- Outbox lifecycle assertion: after the deferral window, the reclaimed processing row has the original ID/type/store/key/payload and attempts, while `dependencyDeferredAt` is cleared.
+- Worker lifecycle test: defer `productVariant.created` while its parent product mapping is missing; add the parent mapping; advance the clock through the 30-second delay; then assert the same event resumes, calls `apply_product_variant_sync_event` with the original `p_event_key` and correct remote parent ID, stores the variant mapping, and removes the acknowledged Outbox row.
+- A subsequent worker pass is asserted not to call the RPC again after local acknowledgement.
+- Tests are authored only and have not been executed.
+
+### Safety and verification boundary
+
+- No `src/domain/` changes, accounting/stock calculations, or financial business logic changes.
+- No SQL/migrations, Supabase project access, or production database access.
+- F14-04 remains fail-closed for `productVariant.updated` and `productVariant.archived`.
+- `master`, the eight stores, and the ten accounts remain unchanged; no merge or Vercel deployment.
+- Full tests, lint, typecheck, build, and practical multi-device/server replay verification remain deferred. Phase 14 remains **NOT VERIFIED / HOLD**.
