@@ -196,7 +196,7 @@ begin
     end;
   end if;
   if has_table_privilege(current_user,'storage.objects','UPDATE') then
-    execute 'update storage.objects set metadata=coalesce(metadata,\'{}\'::jsonb) where bucket_id=$1 and name=$2'
+    execute 'update storage.objects set metadata=coalesce(metadata,''{}''::jsonb) where bucket_id=$1 and name=$2'
       using 'phase15-private-test','phase15-private-probe.txt';
     get diagnostics v_count = row_count;
     if v_count <> 0 then raise exception 'phase15_private_storage_update_unexpectedly_allowed'; end if;
