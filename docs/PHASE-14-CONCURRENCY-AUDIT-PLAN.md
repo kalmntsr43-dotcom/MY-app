@@ -1033,3 +1033,134 @@ For each route, the disposable harness must assert both the shape sent by the wo
 - No changes to `src/domain/`, application source, SQL/migrations, Supabase projects, production records, eight stores or ten accounts.
 - F14-04 is unchanged.
 - Phase 14 remains **NOT VERIFIED / HOLD**.
+
+
+## 32. F14-26 — Outbox → RPC → server receipt fingerprint/idempotency trace
+
+**Status:** static source and migration trace documented; no RPC execution or database session.  
+**Starting HEAD:** `426ea0ca295fd0509cb08d91be929e1d8e5dec8e`.  
+**Scope:** Outbox key/payload identity, worker forwarding, wrapper-to-base forwarding, server request fingerprints, receipt/result persistence, changed-payload replay and identity-boundary gaps.  
+**Change boundary:** this documentation section only. No source, `src/domain/`, SQL/migrations, database, production data, master, or deployment changes.
+
+### 32.1 Three distinct identities — do not conflate
+
+| Layer | Identity / data | Actual behavior found |
+|---|---|---|
+| Outbox row | `id` | Separate local queue-row UUID; not the idempotency key |
+| Outbox request | `storeId + idempotencyKey + eventType + payload` | Client-side duplicate enqueue check uses compound store/key lookup, then event type and JSON serialization equality |
+| Server operation | `store_id + idempotency_key` | `operation_requests` serializes operation requests and stores request hash/status/result ID |
+| Server sync receipt | `store_id + event_key` | `sync_event_receipts` stores event identity, request hash and replayable JSON result for catalog/opening-event families |
+| Entity mapping | `store_id + entity_type + local_entity_id` | Maps local entity identity to remote identity; not, by itself, a request fingerprint or durable event receipt |
+
+The Outbox `id` must never be substituted for `idempotencyKey`. A successful mapping lookup is not sufficient proof that the same key was replayed with the same payload.
+
+### 32.2 Outbox-side key and payload semantics
+
+Static review of `src/data/syncOutbox.ts` establishes:
+
+- Caller supplies `idempotencyKey`; enqueue does not derive it from the Outbox row ID.
+- Blank/oversized keys are rejected; client maximum is 160 characters.
+- Payload must be an object, is serialized with `JSON.stringify`, limited to 512 KiB, then parsed back before persistence.
+- Enqueue queries the compound `[storeId+idempotencyKey]` index.
+- Same store/key + same event type + JSON-equivalent serialized payload returns the existing Outbox row.
+- Same store/key with another event type or a different serialized payload is rejected.
+- The key and original payload are retained by claim/retry/defer/release/restore paths reviewed in earlier F14 work.
+
+Important distinction: this is **not a cryptographic client fingerprint**. It is a local serialization equality check. JavaScript object property order can affect `JSON.stringify`; undefined-valued object properties are omitted; array order is significant. No client-generated hash is transmitted for comparison with the server hash.
+
+### 32.3 Server fingerprint model
+
+The inspected server functions use two main persistence patterns:
+
+1. **`operation_requests`** — store-scoped key, operation type, request hash, status and result ID. The business RPC inserts/locks the row, rejects a different hash for an existing key with `idempotency_key_reused_with_different_payload`, and returns the saved result ID when status is completed.
+2. **`sync_event_receipts`** — store-scoped event key, event/entity/local identity, request hash and saved JSON result. Replays compare event identity and hash, then return the stored result.
+
+The inspected request hashes are calculated server-side as `md5(jsonb_build_object(... )::text)`. They are not the Outbox's JSON.stringify value and are not compared byte-for-byte with a client fingerprint. They fingerprint selected, normalized business arguments chosen by each SQL function. MD5 here is a deduplication fingerprint, not an authentication or authorization mechanism.
+
+### 32.4 Wrapper forwarding and receipt register
+
+| Worker event family | Wrapper → base key forwarding / receipt | Server replay basis | Static disposition |
+|---|---|---|---|
+| Sale / purchase | `p_event_key` forwarded as base `p_idempotency_key` to `post_sale` / `post_purchase` | `operation_requests`; hash includes store, date, monetary totals, party and line JSON | Receipt-backed for business effect; local wrapper identity is not fully part of base hash (see §32.5) |
+| Payment | `p_event_key` → `post_payment(p_idempotency_key)` | Hash includes store/date/party/amount/allocations/channel/note | Receipt-backed for business effect; local payment mapping ID is outside base hash |
+| Expense | `p_event_key` → `post_expense(p_idempotency_key)` | Hash includes store/date/amount/category/note | Receipt-backed for business effect; local expense and local cash-movement IDs are wrapper mapping inputs, not base hash fields |
+| Cash withdrawal | `p_event_key` → `post_cash_adjustment_with_policy(p_idempotency_key)` | Hash includes store/date/direction/amount/description/allow-negative | Receipt-backed for business effect; local cash-movement ID is outside base hash |
+| Sale / purchase return | `p_event_key` forwarded as base `p_idempotency_key` | Hash includes store, source invoice, date, mode, lines and reason | Receipt-backed for business effect; local return ID is wrapper mapping input |
+| Sale / purchase cancellation | `p_event_key` forwarded to `cancel_sale` / `cancel_purchase` as `p_idempotency_key` | Hash includes store, remote invoice ID, date and reason | Receipt-backed; invoice identity is part of hash |
+| Product inventory damage / stock count | Wrapper `p_event_key` forwarded to base adjustment RPC key | Base operation request hashes include business/product/variant/date/quantity/cost or count fields | Receipt-backed for business effect; wrapper-local damage/count/movement IDs need separate mapping consistency assertions |
+| Catalog product/customer/supplier | Event key is used directly in `sync_event_receipts` | Hash includes event type, `p_entity` and `p_opening_movement`; receipt also checks entity type and local ID | Receipt-backed; product guarded base snapshot is not in delegated hash |
+| Opening debt | Event key used directly in `sync_event_receipts` | Hash includes store, party type, party local ID and debt JSON; receipt checks local debt identity | Receipt-backed |
+| Cash opening | Wrapper forwards event key to `open_cash_account` as operation key; wrapper receipt hashes local cash-account ID/opening balance/date | `operation_requests` for cash-opening effect plus sync receipt/mapping identity | Receipt-backed; local identity is separately checked by wrapper receipt |
+| `productVariant.created` | Event key is accepted and saved as mapping source key | Existing local variant mapping can return its remote ID; no durable request hash/result receipt found | **PARTIAL** |
+| `productVariant.updated` / `productVariant.archived` | Worker stops before RPC | No worker request reaches maintenance RPC | **BLOCKED by F14-04** |
+
+This register is a source/migration trace only. It does not prove that every database function is currently deployed or that concurrent sessions behave as intended.
+
+### 32.5 Important identity-boundary finding: wrapper-local IDs vs base request hash
+
+For several wrapper families, the base business RPC fingerprint intentionally describes the financial/stock operation, but does not include every local identity passed only to the wrapper. The wrapper then creates local-to-remote mappings around the returned base result.
+
+Examples visible in the reviewed definitions:
+
+- Sale/purchase base hashes include business fields and line payloads, but not `p_local_sale_id`, `p_local_purchase_id`, or the wrapper's local debt ID.
+- Payment base hash includes party, amount and allocation JSON, but not `p_local_payment_id`.
+- Expense base hash excludes `p_local_expense_id` and `p_local_cash_movement_id`.
+- Cash withdrawal base hash excludes `p_local_cash_movement_id`.
+- Return base hashes include the source invoice and return business details, but not `p_local_return_id`; the sale-return wrapper also accepts a local debt ID for credit settlement.
+- Inventory base hashes describe the adjustment's business inputs; wrapper-local damage/count/movement IDs are handled by mapping rows.
+
+Some wrappers read back and verify a mapping after `ON CONFLICT DO NOTHING`, which protects an already-used local identity from pointing to a different remote entity. That does not automatically prove that one event key cannot be replayed with an otherwise identical business payload but a *different new local wrapper ID*, resulting in an additional local alias mapping to the already-created remote result.
+
+**Disposition:** do not call this a proven duplicate financial effect. It is an identity-consistency question requiring explicit isolated tests. Add cases for same store/key/same base business payload with (a) same local IDs, (b) changed local primary ID, (c) changed local movement/debt ID, and (d) pre-existing conflicting mapping. Assert one remote effect, exact mapping cardinality and no unexpected alias. If the intended contract is one event key ↔ one full local event identity, the current base fingerprint alone does not prove that stronger invariant.
+
+### 32.6 Catalog and cash-opening receipt details
+
+- Catalog receipt hash is based on `p_event_type`, `p_entity` and `p_opening_movement`; the receipt separately checks event type, entity type and `p_local_id`. The guarded product update/archive wrapper compares `p_base_entity` before delegation, but `p_base_entity` is not included in the delegated catalog receipt hash. Same key + same entity payload + changed base snapshot must remain a dedicated test; the guard's current-state comparison and receipt identity are distinct protections.
+- Opening-debt receipt hash includes party type/local identity and debt JSON; the receipt also checks local debt ID.
+- Cash-opening sync receipt hash includes local cash-account ID, opening balance and date, and the receipt checks local entity identity. The delegated `open_cash_account` operation request has its own hash over store/date/opening balance; the wrapper receipt adds the local account identity boundary.
+
+### 32.7 Partial and blocked variant routes
+
+**`productVariant.created` — PARTIAL**
+- SQL checks the parent product mapping and can return an existing variant mapping.
+- The route has no durable event receipt/request hash/result that compares the full variant creation payload on same-key replay.
+- Same local variant mapping with changed SKU/barcode/attributes/prices must not be assumed to reject changed-payload key reuse.
+- Keep separate tests for concurrent first create, exact replay, changed payload with same key, same key with changed local variant ID, parent mapping absence, and mapping uniqueness/rollback.
+- Do not promote this path to receipt-backed on the basis of mapping existence alone.
+
+**`productVariant.updated` / `productVariant.archived` — BLOCKED**
+- The worker's F14-04 guard throws before RPC dispatch.
+- No worker-to-server fingerprint path exists for these events in the current enabled route.
+- Preserve the Outbox conflict and the guard. No SQL maintenance RPC is to be enabled by F14-26.
+
+### 32.8 Correction to F14-25 validator note
+
+The F14-25 text described `requiredNumber` as potentially accepting fractional values. The current `src/data/syncWorker.ts` implementation actually checks `Number.isSafeInteger(value)` and `value >= 0`. Therefore the cash-opening `p_opening_balance` path does **not** have the suspected fractional-number gap at this worker validation boundary. The argument remains `bigint` in SQL and is guarded by the integer validator. This corrects the earlier concern; no source change is needed for that point.
+
+### 32.9 Hash-field and replay test matrix for later isolated execution
+
+For each operation family, capture the exact server hash input fields and execute:
+
+1. Same store + same key + byte-for-byte identical event payload → same Outbox row; after server commit and dropped response, exact replay returns the original result and produces one business effect.
+2. Same store + same key + changed business field included in server hash → deterministic key-reuse rejection and no second effect.
+3. Same store + same key + changed field omitted from server hash but present in wrapper identity → assert mapping behavior and flag any alias/conflict.
+4. Same key in another store → independent store scope, no cross-store result disclosure.
+5. Same event key but different event type/operation family → rejection or independently documented receipt namespace behavior; never silently alias.
+6. Concurrent same-key calls → one committed effect, stable result, no orphan `processing` receipt after transaction rollback.
+7. Commit + lost response + exact replay → receipt/result and all wrapper mappings remain consistent.
+8. Changed catalog `p_base_entity` with unchanged `p_entity` and key → conflict guard must reject stale base; receipt replay must not bypass the intended guard.
+9. Variant create same-key changed-payload replay → retain PARTIAL until proven safe.
+10. Variant update/archive → assert zero RPC calls due to F14-04.
+
+### 32.10 Findings and status
+
+- Outbox key and payload duplicate handling is local serialization equality, not a shared cryptographic fingerprint.
+- Server-side receipt-backed paths independently compute MD5 fingerprints over selected business fields and persist result identity/JSON under store-scoped keys.
+- Wrapper-to-base forwarding of `p_event_key` was statically traced for the listed families; static forwarding does not prove live transaction/lock behavior.
+- A meaningful open question remains around wrapper-local IDs that are not included in base operation hashes. Isolated tests must prove exact local mapping cardinality and event-identity consistency, not only one financial effect.
+- Catalog guarded base snapshot remains outside delegated receipt fingerprint.
+- `productVariant.created` remains PARTIAL; variant update/archive remain blocked by F14-04.
+- F14-25 cash-opening integer-validator concern is corrected: `requiredNumber` uses `Number.isSafeInteger`.
+- No test, RPC, database session, SQL execution, migration, lint, typecheck, build, device test, merge, master update or Vercel deployment was performed.
+- No `src/domain/`, application source, SQL/migration, production database, eight stores or ten accounts were modified or queried.
+- Phase 14 remains **NOT VERIFIED / HOLD**.
