@@ -94,6 +94,16 @@ Any delete operation for an entity other than `suspendedCart` is rejected. A tra
 | Disconnect / reconnect | Local Outbox remains durable; reconnect/visibility/30-second scheduler retries safely | Existing workspace scheduler; add end-to-end device-pair validation at final test station |
 | Two devices edit the same catalog item | Optimistic base guard prevents silent overwrite; user resolution is explicit | Existing worker conflict tests; final two-device integration scenario required |
 
-## 6. Scope and safety boundaries
+## 6. Adapter review findings and remaining concurrency boundary
+
+- The current worker has explicit branches for all 21 values in `SUPPORTED_SYNC_EVENTS`; `expectedEntityType` maps all 21 to their primary entity.
+- Added direct adapter tests for product variant create/update/archive, parent-product dependency blocking, variant damage, variant stock count, variant-aware sale lines, product archive, and opening cash account mapping.
+- Product updates/archives use `apply_catalog_sync_event_with_conflict_guard` and pass `baseProduct`.
+- Product variant updates currently pass the mapped remote variant ID and the new fields to `update_product_variant_sync_event`, but do not pass `baseVariant` to the RPC. The reviewed migration `202612090012_product_variant_maintenance.sql` locks the row and updates it, but does not compare an expected base version or event request hash. Therefore concurrent edits to the same variant are last-write-wins at the server boundary; the local `baseVariant` checks only protect immutable stock/parent fields before the call and are not an atomic conflict guard.
+- Do not claim variant-vs-variant concurrent edit protection until a future, separately approved database migration adds an atomic optimistic guard. No SQL change is included in this phase under the current scope.
+- Variant creation requires an already mapped parent product. Variant damage/count require both product and variant mappings; their server RPCs create additional stock movement records, which the worker maps after validating the server result.
+- Sale line mapping now has a direct regression test for remote product/variant IDs and preservation of the entered-unit/conversion/category/variant-label snapshots.
+
+## 7. Scope and safety boundaries
 
 This phase may change sync orchestration, parser validation, local Outbox behavior, tests, and documentation only. Do not change accounting or inventory domain calculations, SQL migrations, Supabase production data, store/user records, `master`, or Vercel deployment. Full test execution and hands-on two-device trials remain deferred to the final validation station as requested.
