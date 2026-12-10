@@ -143,6 +143,9 @@ for each row execute function public.validate_employee_ledger_reversal();
 
 
 
+alter table public.employees add column if not exists idempotency_key text;
+create unique index if not exists employees_store_idempotency_key_idx on public.employees(store_id,idempotency_key) where idempotency_key is not null;
+
 create or replace function public.employee_cloud_role_ok(p_store_id uuid)
 returns boolean language sql stable security definer
 set search_path=pg_catalog,public
@@ -177,16 +180,21 @@ grant select on public.employees,public.employee_pay_terms,public.employee_work_
 
 create or replace function public.employee_cloud_create(
   p_store_id uuid,p_full_name text,p_phone text default null,p_job_title text default null,
-  p_started_on date default null,p_notes text default null
+  p_started_on date default null,p_notes text default null,p_idempotency_key text default null
 ) returns uuid language plpgsql security definer
 set search_path=pg_catalog,public
 as $$
-declare v_id uuid;
+declare v_id uuid; v_existing public.employees%rowtype;
 begin
   if auth.uid() is null or not public.employee_cloud_role_ok(p_store_id) then raise exception 'employee_permission_denied' using errcode='42501'; end if;
-  if length(trim(coalesce(p_full_name,''))) not between 1 and 160 then raise exception 'employee_name_invalid'; end if;
-  insert into public.employees(store_id,full_name,phone,job_title,started_on,notes,created_by)
-  values(p_store_id,trim(p_full_name),nullif(trim(p_phone),''),nullif(trim(p_job_title),''),p_started_on,nullif(trim(p_notes),''),auth.uid())
+  if length(trim(coalesce(p_full_name,''))) not between 1 and 160 or length(trim(coalesce(p_idempotency_key,''))) not between 8 and 160 then raise exception 'employee_name_or_key_invalid'; end if;
+  select * into v_existing from public.employees where store_id=p_store_id and idempotency_key=p_idempotency_key;
+  if found then
+    if v_existing.full_name<>trim(p_full_name) or coalesce(v_existing.phone,'')<>coalesce(nullif(trim(p_phone),''),'') or coalesce(v_existing.job_title,'')<>coalesce(nullif(trim(p_job_title),''),'') or v_existing.started_on is distinct from p_started_on then raise exception 'idempotency_payload_mismatch'; end if;
+    return v_existing.id;
+  end if;
+  insert into public.employees(store_id,full_name,phone,job_title,started_on,notes,idempotency_key,created_by)
+  values(p_store_id,trim(p_full_name),nullif(trim(p_phone),''),nullif(trim(p_job_title),''),p_started_on,nullif(trim(p_notes),''),p_idempotency_key,auth.uid())
   returning id into v_id;
   insert into public.audit_logs(store_id,actor_user_id,action,entity_type,entity_id,details)
   values(p_store_id,auth.uid(),'employee.created','employee',v_id,jsonb_build_object('full_name',trim(p_full_name)));
@@ -283,7 +291,10 @@ begin
   select * into v_cash from public.cash_accounts where store_id=p_store_id and id=p_cash_account_id for update;
   if not found then raise exception 'cash_account_not_found'; end if;
   if v_cash.balance<p_amount_yer then raise exception 'insufficient_cash_balance'; end if;
-  if p_movement_type='payment' then v_payable:=-p_amount_yer; else v_advance:=p_amount_yer; end if;
+  if p_movement_type='payment' then
+    if (select coalesce(sum(payable_delta),0) from public.employee_ledger_entries where store_id=p_store_id and employee_id=p_employee_id)<p_amount_yer then raise exception 'employee_payable_insufficient'; end if;
+    v_payable:=-p_amount_yer;
+  else v_advance:=p_amount_yer; end if;
   insert into public.employee_ledger_entries(store_id,employee_id,movement_type,amount_yer,payable_delta,advance_balance_delta,date_key,payment_channel,description,idempotency_key,created_by)
   values(p_store_id,p_employee_id,p_movement_type,p_amount_yer,v_payable,v_advance,p_date_key,'cash',coalesce(nullif(trim(p_description),''),'صرف مستحقات موظف'),p_idempotency_key,auth.uid()) returning id into v_id;
   update public.cash_accounts set balance=balance-p_amount_yer,updated_at=now() where store_id=p_store_id and id=p_cash_account_id;
@@ -427,14 +438,14 @@ begin
 end $$;
 
 revoke all on function public.employee_cloud_role_ok(uuid) from public,anon,authenticated;
-revoke all on function public.employee_cloud_create(uuid,text,text,text,date,text) from public,anon,authenticated;
+revoke all on function public.employee_cloud_create(uuid,text,text,text,date,text,text) from public,anon,authenticated;
 revoke all on function public.employee_cloud_set_pay_term(uuid,uuid,text,bigint,text,integer,date) from public,anon,authenticated;
 revoke all on function public.employee_cloud_record_work(uuid,uuid,uuid,date,text,integer,text,text) from public,anon,authenticated;
 revoke all on function public.employee_cloud_approve_work(uuid,uuid,text) from public,anon,authenticated;
 revoke all on function public.employee_cloud_post_cash_movement(uuid,uuid,uuid,text,bigint,date,text,text) from public,anon,authenticated;
 revoke all on function public.employee_cloud_bundle(uuid) from public,anon,authenticated;
 grant execute on function public.employee_cloud_role_ok(uuid) to authenticated;
-grant execute on function public.employee_cloud_create(uuid,text,text,text,date,text) to authenticated;
+grant execute on function public.employee_cloud_create(uuid,text,text,text,date,text,text) to authenticated;
 grant execute on function public.employee_cloud_set_pay_term(uuid,uuid,text,bigint,text,integer,date) to authenticated;
 grant execute on function public.employee_cloud_record_work(uuid,uuid,uuid,date,text,integer,text,text) to authenticated;
 grant execute on function public.employee_cloud_approve_work(uuid,uuid,text) to authenticated;
