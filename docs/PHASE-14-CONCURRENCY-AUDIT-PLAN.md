@@ -255,3 +255,49 @@ These tests cover local Dexie transaction interleaving and reversed request orde
 ### Verification boundary
 
 No tests, lint, typecheck, build, SQL execution, database test, two-session concurrency harness, Supabase production call, migration, `src/domain/` implementation, master update, or deployment was performed for F14-06. The F14-04 variant update/archive fail-closed guard remains unchanged.
+
+## 13. F14-07 unified lock-order proposal and isolated deadlock test design
+
+**Status: source audit and design only. No SQL, domain implementation, database execution, or production access.**
+
+### Source-level observations
+
+- Sale and purchase posting lock the operation-request row, then referenced product rows in ascending product UUID; debt/party and cash effects occur later.
+- Payment locks its operation-request row, then all target debt rows in ascending debt UUID, updates the party balance, and later upserts the store cash account.
+- Sale cancellation currently locks the sale header, related debt, then cash when refunding, and only afterwards processes sale lines/products.
+- Purchase cancellation locks the purchase header and debt, then affected products in ascending product UUID; a cash refund occurs later.
+- Return paths lock source invoice and lines, then debt where applicable, then products through source-line iteration. This is not necessarily global product UUID order; cash settlement may occur after product updates.
+
+The cash-before-product and product-before-cash sequences are a candidate lock inversion, not a reproduced PostgreSQL deadlock. Exact behavior depends on overlapping rows, branch conditions, implicit locks, and timing.
+
+### Proposed canonical hierarchy for a separately authorized SQL review
+
+1. Store-scoped idempotency / operation_requests row.
+2. Source invoice and return headers, ordered by a fixed table rank and then UUID.
+3. Complete source-line set, ordered by line UUID.
+4. Complete distinct debt set, ordered by debt UUID.
+5. Customer/supplier party rows, using one documented stable sub-order.
+6. Store cash-account row.
+7. Complete distinct product set, ordered by product UUID.
+8. Complete distinct variant set, ordered by variant UUID, with parent product before child variant.
+9. Dependent movements, allocations, audit rows, request completion, and change-feed effects.
+
+Rules: an operation may omit a resource class, but must not acquire a higher-ranked class after a lower-ranked one. Lock complete distinct row sets before iterating lines. Source-line order is not a substitute for global product order. Inspect triggers, foreign-key checks, helper functions, and unique-index conflict paths for implicit locks. Any deadlock retry must reuse the same idempotency key and exact original payload. This hierarchy must not change accounting formulas, allocation policy, stock valuation, return eligibility, or cash policy. Record exceptions for review rather than silently changing behavior.
+
+### Isolated two-session PostgreSQL test design
+
+**Environment:** disposable local PostgreSQL/Supabase database or a separate throwaway project only, with reviewed migrations applied there. Never use production credentials, production store IDs, or the eight existing stores / ten accounts.
+
+**Fixture:** create one test store, one cash account, two products (P-A/P-B), and source invoices supporting a cash sale cancellation and a cash purchase cancellation/return. Use separate authenticated connections and distinct idempotency keys.
+
+**Controlled overlap:** session A invokes sale cancellation; session B invokes cash purchase cancellation or cash purchase return. Use test-only barriers at the cash/product lock boundary, or harness-level advisory locks that do not modify application rows, to arrange the candidate inversion. Apply statement and overall timeouts; capture pg_stat_activity, pg_locks, server logs, and SQLSTATE. Include a non-overlapping control pair to validate the harness.
+
+**Expected evidence:** before remediation, report a deadlock only if a controlled run actually returns SQLSTATE 40P01 and capture the wait cycle; otherwise report not reproduced. After a future reviewed canonical-order migration, assert bounded completion or a documented business rejection, no 40P01, and no partial effects.
+
+**Reconciliation:** invoice/return/cancellation status; product quantity and stock value; debt remaining and party balance; cash balance; stock/cash movements; audit rows; operation-request result; and store revision/change-feed state. An aborted transaction must leave no partial effects. Retry only with the same idempotency key and byte-equivalent payload, producing at most one logical effect.
+
+### Safety and verification boundary
+
+This is a design only. No two-session harness or SQL test file was added because SQL changes are not authorized in this step. A future migration must audit all affected RPCs and implicit lock sources as one reviewed change set. The F14-04 fail-closed guard for productVariant.updated and productVariant.archived remains mandatory and must not be bypassed.
+
+No tests, SQL commands, database sessions, migrations, domain implementation, lint, typecheck, build, master update, merge, or deployment were performed.
