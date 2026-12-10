@@ -4,6 +4,7 @@ import { db } from './db'
 import {
   acknowledgeSyncEvent,
   claimSyncEvents,
+  deferSyncEvent,
   enqueueSyncEvent,
   getSyncQueueSummary,
   releaseSyncEvent,
@@ -228,5 +229,38 @@ describe('durable sync outbox queue', () => {
       storeId: 'store-a', eventType: 'sale.created',
       idempotencyKey: 'oversized-payload-key', payload: { data: 'x'.repeat(512 * 1024) }, now: NOW,
     })).rejects.toThrow('بيانات العملية أكبر من الحد المسموح للمزامنة.')
+  })
+
+  it('defers a dependency-blocked event without consuming retry attempts or changing its identity', async () => {
+    const event = await enqueueSyncEvent({
+      storeId: 'store-a',
+      eventType: 'sale.created',
+      idempotencyKey: 'sale-waiting-variant-001',
+      payload: { schemaVersion: 1, sale: { lines: [{ productId: 'p-1', variantId: 'v-1' }] } },
+      now: NOW,
+    })
+    const [claimed] = await claimSyncEvents('store-a', 1, 30_000, NOW)
+    const deferred = await deferSyncEvent(
+      event.id,
+      claimed.leaseToken!,
+      'waiting for productVariant:v-1',
+      30_000,
+      NOW,
+    )
+
+    expect(deferred).toBe(true)
+    expect(await db.syncOutbox.get(event.id)).toMatchObject({
+      id: event.id,
+      status: 'pending',
+      attempts: 0,
+      idempotencyKey: 'sale-waiting-variant-001',
+      payload: event.payload,
+      lastError: 'waiting for productVariant:v-1',
+      nextAttemptAt: '2026-12-08T12:00:30.000Z',
+    })
+    expect(await claimSyncEvents('store-a', 1, 30_000, new Date(NOW.getTime() + 29_999))).toHaveLength(0)
+    const [retry] = await claimSyncEvents('store-a', 1, 30_000, new Date(NOW.getTime() + 30_000))
+    expect(retry.id).toBe(event.id)
+    expect(retry.attempts).toBe(0)
   })
 })
