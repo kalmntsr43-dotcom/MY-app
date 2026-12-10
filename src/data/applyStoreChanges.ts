@@ -423,6 +423,7 @@ async function validateEmployeeReferences(
     if (change.operation !== 'upsert') continue
     const localId = resolvedIds.get(mapKey(change.entityType, change.entityId))
     if (!localId || conflictProtectedIds.has(localId)) continue
+    if (!['employee', 'employeePayTerm', 'employeeWorkEntry', 'employeeLedgerEntry'].includes(change.entityType)) continue
     const raw = row(camelize(change.rowData), change.entityType)
     if (raw.storeId !== storeId) throw new Error('سجل الموظف لا ينتمي إلى المحل الحالي.')
     if (change.entityType === 'employee') {
@@ -459,6 +460,22 @@ async function validateEmployeeReferences(
       effectiveFrom: String(raw.effectiveFrom),
       effectiveTo: raw.effectiveTo == null ? undefined : String(raw.effectiveTo),
     } as typeof payTerms[number])
+  }
+
+  const termsByEmployee = new Map<string, typeof payTerms>()
+  for (const term of payTermById.values()) {
+    const list = termsByEmployee.get(term.employeeId) ?? []
+    list.push(term)
+    termsByEmployee.set(term.employeeId, list)
+  }
+  for (const terms of termsByEmployee.values()) {
+    terms.sort((left, right) => left.effectiveFrom.localeCompare(right.effectiveFrom))
+    for (let index = 1; index < terms.length; index += 1) {
+      const previous = terms[index - 1]
+      const current = terms[index]
+      requireValid(previous.effectiveTo != null && previous.effectiveTo < current.effectiveFrom,
+        'تداخل فترات اتفاقات الأجر')
+    }
   }
 
   for (const change of changes) {
@@ -513,6 +530,10 @@ async function validateEmployeeReferences(
       requireValid(Boolean(work) && work?.employeeId === employeeId &&
         raw.movementType === 'wage_accrual', 'سجل العمل المرتبط بحركة الأجر')
     }
+    if (relatedEntryId) {
+      requireValid(ledgerById.get(relatedEntryId)?.employeeId === employeeId,
+        'الحركة المرتبطة بموظف مختلف')
+    }
     const amount = Number(raw.amountYer)
     const payableDelta = Number(raw.payableDelta)
     const advanceDelta = Number(raw.advanceBalanceDelta)
@@ -526,12 +547,13 @@ async function validateEmployeeReferences(
     if (raw.movementType === 'reversal') {
       const original = reversalOfId ? ledgerById.get(reversalOfId) : undefined
       requireValid(Boolean(original) && original?.employeeId === employeeId &&
-        original.movementType !== 'reversal' && original.amountYer === amount &&
-        original.payableDelta === -payableDelta &&
-        original.advanceBalanceDelta === -advanceDelta &&
+        original?.movementType !== 'reversal' && original?.amountYer === amount &&
+        original?.payableDelta === -payableDelta &&
+        original?.advanceBalanceDelta === -advanceDelta &&
         typeof raw.reason === 'string' && raw.reason.trim().length > 0,
         'مطابقة حركة العكس')
-      requireValid(!ledgerEntries.some((entry) => entry.reversalOfId === reversalOfId) &&
+      requireValid(relatedEntryId === reversalOfId &&
+        !ledgerEntries.some((entry) => entry.reversalOfId === reversalOfId) &&
         ![...ledgerById.values()].some((entry) => entry.reversalOfId === reversalOfId),
         'تكرار عكس الحركة الأصلية')
     } else {
