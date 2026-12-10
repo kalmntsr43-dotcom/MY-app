@@ -57,23 +57,32 @@ begin
 end;
 $guard$;
 
-do $users$
-declare
-  v_ids uuid[] := array[
-    :'PHASE15_OWNER_ID'::uuid, :'PHASE15_MANAGER_ID'::uuid,
-    :'PHASE15_CASHIER_ID'::uuid, :'PHASE15_ADMIN_ID'::uuid,
-    :'PHASE15_SUSPENDED_ID'::uuid, :'PHASE15_BLOCKED_ID'::uuid,
-    :'PHASE15_OUTSIDER_ID'::uuid
-  ];
-begin
-  if (select count(distinct x) from unnest(v_ids) x) <> 7 then
-    raise exception 'phase15_requires_seven_distinct_auth_users';
-  end if;
-  if (select count(*) from auth.users where id = any(v_ids)) <> 7 then
-    raise exception 'phase15_auth_user_missing';
-  end if;
-end;
-$users$;
+select count(distinct user_id)=7 as users_distinct
+from (values
+  (:'PHASE15_OWNER_ID'::uuid),( :'PHASE15_MANAGER_ID'::uuid),
+  (:'PHASE15_CASHIER_ID'::uuid),( :'PHASE15_ADMIN_ID'::uuid),
+  (:'PHASE15_SUSPENDED_ID'::uuid),( :'PHASE15_BLOCKED_ID'::uuid),
+  (:'PHASE15_OUTSIDER_ID'::uuid)
+) as ids(user_id) \gset
+\if :users_distinct
+\else
+  \echo 'Phase 15 requires seven distinct Auth users.'
+  \quit 64
+\endif
+
+select count(*)=7 as users_exist
+from auth.users
+where id in (
+  :'PHASE15_OWNER_ID'::uuid,:'PHASE15_MANAGER_ID'::uuid,
+  :'PHASE15_CASHIER_ID'::uuid,:'PHASE15_ADMIN_ID'::uuid,
+  :'PHASE15_SUSPENDED_ID'::uuid,:'PHASE15_BLOCKED_ID'::uuid,
+  :'PHASE15_OUTSIDER_ID'::uuid
+) \gset
+\if :users_exist
+\else
+  \echo 'A Phase 15 synthetic Auth user is missing.'
+  \quit 64
+\endif
 
 begin;
 
@@ -117,8 +126,7 @@ values (
   'isolated identity test','{"test_only":true}'::jsonb,'phase15-audit-probe'
 );
 
--- A private synthetic object allows the role matrix to verify effective
--- Storage RLS visibility. No production bucket or object is referenced.
+-- Private synthetic object: tests the application's effective Storage policy.
 insert into storage.buckets(id,name,public)
 values ('phase15-private-test','phase15-private-test',false)
 on conflict (id) do update set public=false;
