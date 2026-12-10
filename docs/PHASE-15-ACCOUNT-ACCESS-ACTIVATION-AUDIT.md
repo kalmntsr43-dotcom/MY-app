@@ -1,0 +1,111 @@
+# Phase 15 — account access, trial, activation, and authorization audit
+
+**Status: INITIAL REPOSITORY REVIEW COMPLETE / IMPLEMENTATION CHANGES NOT YET AUTHORIZED BY EVIDENCE.**
+
+This is a repository-only review of the existing account lifecycle. It does not change
+application code, SQL, Supabase, account/store data, `master`, or deployment.
+
+## Existing flow observed
+
+1. `src/features/auth/AuthScreen.tsx` supports email/password sign-up and sign-in,
+   plus anonymous sign-in for the free-trial entry point.
+2. `src/App.tsx` first resolves the Supabase Auth session, then calls
+   `getAppAccess()` for authenticated sessions. The shop workspace is gated behind
+   that access response. Activation redemption calls `redeemActivationCode()` and
+   refreshes access state afterwards.
+3. `src/accessGuard.ts` reads `get_my_account_access` and validates the returned
+   shape before the app trusts it. Activation uses the server RPC
+   `redeem_activation_code`; the client does not calculate or extend entitlement.
+4. `supabase/migrations/202612080001_account_bound_trial_and_activation_codes.sql`
+   defines account-bound 30-day trials, account status, hashed activation codes,
+   redemption records, admin-only code issuance, admin account listing/status RPCs,
+   and row locking of a code during redemption.
+5. `supabase/migrations/202612080023_enforce_account_access_at_database_boundary.sql`
+   adds the account-entitlement check to store membership/role helpers and store
+   creation, so hiding the workspace in React is not the only access boundary.
+6. `src/features/admin/AdminScreen.tsx` uses server RPCs to issue codes, list
+   account access, and block/reactivate accounts. The UI validates code duration
+   and redemption count before submitting, while the SQL RPC repeats server-side
+   validation.
+
+## Positive controls already present
+
+- Trial start is tied to the Auth user creation timestamp by the database trigger,
+  rather than a browser clock or local storage.
+- Entitlement state is returned by a server RPC and is not locally extendable.
+- Activation code plaintext is returned only at creation; the database stores a
+  bcrypt hash, and redemption serializes use of a code with `FOR UPDATE`.
+- A unique constraint prevents the same account from redeeming the same code twice.
+- Admin operations check membership in `app_admins` in SECURITY DEFINER functions.
+- Store membership and store creation check current account entitlement at the
+  database boundary.
+- Expiry/blocking does not intentionally delete local shop data.
+
+## Gaps to resolve before changing behavior
+
+### A. Client response validation
+- `parseAccessState()` validates basic enums, dates, and nonnegative integer day
+  counts, but does not fully enforce cross-field consistency (for example, a
+  `subscription` mode should require a future `subscription_until`; a `trial`
+  mode should require no active subscription and a positive server-derived
+  remaining period).
+- It accepts a future `trial_started_at` and does not bound `remaining_days` to a
+  documented maximum. Decide whether these are invalid contract states and add
+  focused parser tests before tightening validation.
+- `AdminScreen.reload()` casts RPC data to `AccountRow[]` without validating each
+  row. Add a runtime parser and malformed-row tests before relying on this payload
+  for administrative actions.
+
+### B. Entitlement boundary coverage
+- The migration updates selected store membership helpers and store insert/update
+  policies. Audit every SECURITY DEFINER RPC, direct table policy, storage policy,
+  and employee/payroll path for a bypass or an accidental block.
+- Confirm that a blocked/expired account cannot read or mutate protected business
+  records through direct PostgREST calls, while backup/export and account recovery
+  remain intentionally available.
+- Verify role separation (owner/manager/cashier) independently from account-level
+  entitlement. An active account must not imply owner privileges in a store.
+- Check whether anonymous Auth users are intentionally supported for commercial
+  trials, how they can be converted to durable email accounts, and whether
+  duplicate anonymous accounts can be created without friction controls.
+
+### C. Activation-code lifecycle
+- Add concurrent redemption tests using independent sessions: last available use,
+  same account racing the same code, distinct accounts racing a single-use code,
+  expiry boundary, disabled code, and replay after a committed response is lost.
+- Confirm the intended rule for a multi-use code: the same account is currently
+  prevented from redeeming one code more than once by the unique redemption
+  constraint. Document this as intentional or revise only after product approval.
+- Review admin bootstrap and recovery: no new Auth signup should become an admin
+  automatically; loss of the final admin must have a controlled recovery path.
+- Confirm the admin panel does not expose full code hashes or permit non-admin
+  enumeration via direct RPC calls.
+
+### D. Product lifecycle / commercial policy
+- Confirm the intended trial start point for anonymous sign-in versus email signup.
+- Define whether activation extends from the later of now, current subscription end,
+  or trial end (the current SQL uses that later point).
+- Decide whether account block pauses subscription time (current behavior does not
+  pause it) and whether reactivation restores remaining time or continues wall-clock
+  expiry.
+- Define account conversion, account deletion, data export, and retention behavior
+  before public launch. Expiry must not silently delete store data.
+
+## Recommended implementation sequence
+
+1. Add focused unit tests for the access-state parser and an admin-account response
+   parser; do not alter the server contract in the same change.
+2. Audit all database access paths and RLS policies against the account and store
+   role matrix; record exact RPC/table coverage.
+3. Add isolated database tests for activation-code concurrency and entitlement
+   bypass attempts.
+4. Decide and document anonymous-trial conversion and admin recovery policy.
+5. Only then implement the smallest code/SQL changes, each with focused tests and
+   a separate review. Production SQL and account data remain untouched until a
+   separately authorized release process.
+
+## Explicit non-actions
+
+No application code or SQL was modified for this initial review. No database was
+connected to, no account/store rows were read or changed, and no tests/build/lint,
+browser/device trial, merge, or deployment was run.
