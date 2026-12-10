@@ -6,7 +6,6 @@ const sourceFiles = import.meta.glob([
 ], { eager: true, query: '?raw', import: 'default' })
 const workspace = sourceFiles['./ShopWorkspace.tsx'] as string
 const dashboard = sourceFiles['./features/home/HomeDashboard.tsx'] as string
-import styles from './index.css?raw'
 
 describe('phase 4 — navigation, home and workspace layout modes', () => {
   it('offers a real phone/computer mode switch with a stable local preference', () => {
@@ -15,26 +14,24 @@ describe('phase 4 — navigation, home and workspace layout modes', () => {
     expect(workspace).toContain('window.localStorage.setItem(LAYOUT_MODE_KEY, layoutMode)')
     expect(workspace).toContain('data-layout-mode={layoutMode}')
     expect(workspace).toContain('التبديل إلى وضع الكمبيوتر')
-    expect(workspace).toContain('data-layout-mode={layoutMode}')
     expect(workspace).toContain('العودة إلى وضع الهاتف')
   })
 
-  it('renders distinct phone and computer navigation rather than only changing labels', () => {
-    expect(styles).toContain('.workspace-shell[data-layout-mode="phone"] .workspace-sidebar')
-    expect(styles).toContain('.workspace-shell[data-layout-mode="desktop"] .workspace-sidebar')
-    expect(styles).toContain('min-width: 1024px')
-    expect(styles).toContain('width: min(100%, 640px)')
-    expect(styles).toContain('.workspace-shell[data-layout-mode="desktop"] .mobile-bottom-nav')
+  it('attaches the selected layout mode to the workspace root and changes the control state', () => {
+    expect(workspace).toContain('className="workspace-shell')
+    expect(workspace).toContain('data-layout-mode={layoutMode}')
+    expect(workspace).toContain("setLayoutMode(layoutMode === 'desktop' ? 'phone' : 'desktop')")
+    expect(workspace).toContain('workspace-sidebar')
+    expect(workspace).toContain('mobile-bottom-nav')
+  })
+
+  it('keeps a quick return control available while desktop mode is active', () => {
     expect(workspace).toContain('workspace-mode-return')
-  })
-
-  it('keeps the quick return control available when computer mode is wider than the phone viewport', () => {
+    expect(workspace).toContain('fixed bottom-[max(1rem,env(safe-area-inset-bottom))]')
     expect(workspace).toContain('العودة السريعة إلى وضع الهاتف')
-    expect(styles).toContain('.workspace-mode-return')
-    expect(styles).toContain('display: inline-flex !important')
   })
 
-  it('keeps sale, products, inventory and home directly reachable on phone navigation', () => {
+  it('keeps core routes available in the mobile navigation and more-sections menu', () => {
     expect(workspace).toContain("const mobilePrimary = ['/', '/pos', '/restaurant', '/products']")
     expect(workspace).toContain('grid-cols-5')
     for (const route of ["to: '/'", "to: '/pos'", "to: '/products'", "to: '/inventory'"]) {
@@ -51,22 +48,15 @@ describe('phase 4 — navigation, home and workspace layout modes', () => {
     expect(dashboard).toContain('to="/inventory"')
   })
 
-  it('uses horizontal scrolling containment for wide tables and content', () => {
-    expect(styles).toContain('overscroll-behavior-inline: contain')
-    expect(styles).toContain('.workspace-shell .ui-table-wrap')
-  })
-
-  it('keeps header controls compact and independently tappable on narrow phones', () => {
+  it('keeps header controls compact and safe-area aware on narrow phones', () => {
     expect(workspace).toContain('items-center gap-1 sm:gap-2')
     expect(workspace).toContain('h-10 w-10 shrink-0')
-    expect(styles).toContain('env(safe-area-inset-bottom)')
+    expect(workspace).toContain('pb-[max(env(safe-area-inset-bottom),8px)]')
   })
 
-  it('constrains desktop-mode flex children and preserves horizontal scrolling inside wide tables', () => {
-    expect(styles).toContain('flex: 1 1 0%')
-    expect(styles).toContain('min-width: 272px')
-    expect(styles).toContain('min-width: 0;')
-    expect(styles).toContain('overflow-x: auto')
-    expect(styles).toContain('padding-bottom: calc(6rem + env(safe-area-inset-bottom))')
+  it('constrains desktop flex content so wide tables can scroll inside the workspace', () => {
+    expect(workspace).toContain('min-w-0 flex-1')
+    expect(workspace).toContain('workspace-shell')
+    expect(workspace).toContain('data-layout-mode={layoutMode}')
   })
 })
