@@ -12,7 +12,7 @@ export interface Store extends BaseRecord {
   name: string
   /** The current product supports Yemeni rial only. */
   currencyCode?: 'YER'
-  activity: 'grocery' | 'electronics' | 'clothing' | 'perfume' | 'household' | 'wholesale' | 'mixed'
+  activity: 'grocery' | 'electronics' | 'clothing' | 'perfume' | 'household' | 'wholesale' | 'mixed' | 'restaurant'
   role: Role
   ownerUserId?: string
   /** Local-only until a future approved RPC binds this stable ID to the cloud. */
