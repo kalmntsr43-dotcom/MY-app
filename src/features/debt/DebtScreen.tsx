@@ -46,6 +46,7 @@ export function DebtScreen({ store }: Props) {
   const [success, setSuccess] = useState('')
   const [savingAction, setSavingAction] = useState<'customer' | 'supplier' | 'payment' | null>(null)
   const [pendingIntents, setPendingIntents] = useState<OperationIntentRecord[]>([])
+  const [recoveryRevision, setRecoveryRevision] = useState(0)
 
   async function reload() {
     setCustomers(await db.customers.where('storeId').equals(store.id).toArray())
@@ -80,12 +81,14 @@ export function DebtScreen({ store }: Props) {
       if (active) setError(caught instanceof Error ? caught.message : 'تعذرت استعادة مسودة التسديد')
     })
     return () => { active = false }
-  }, [store.id])
+  }, [store.id, recoveryRevision])
 
   async function discardPending(intent: OperationIntentRecord) {
     await discardPendingOperationIntent(intent.id)
-    setPendingIntents((current) => current.filter((item) => item.id !== intent.id))
-    if (intent.operationType === 'payment') {
+    const remaining = await listPendingOperationIntents(store.id, 'payment')
+    setPendingIntents(remaining)
+    if (remaining.length > 0) setRecoveryRevision((value) => value + 1)
+    else {
       setPartyId('')
       setAmount('')
       setPaymentNote('')
