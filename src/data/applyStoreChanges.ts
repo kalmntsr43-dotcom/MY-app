@@ -206,7 +206,13 @@ function normalizeRecord(
   if (change.entityType === 'suspendedCart' && Array.isArray(raw.lines)) {
     result.lines = raw.lines.map((line) => {
       const item = row(line, 'سطر السلة')
-      return { ...item, productId: localReference(mappings, 'product', item.productId) }
+      return {
+        ...item,
+        productId: localReference(mappings, 'product', item.productId),
+        variantId: item.variantId
+          ? requiredLocalReference(mappings, 'productVariant', item.variantId, 'متغير سطر السلة المعلقة')
+          : undefined,
+      }
     })
   }
   return result
@@ -317,11 +323,29 @@ async function validateVariantReferences(
     'saleLine','purchaseLine','saleReturnLine','purchaseReturnLine',
     'stockMovement','stockCount','damage',
   ])
+  const variantReferenceRows: Array<{ row: Row; storeId: unknown }> = []
   for (const change of changes) {
-    if (!variantReferenceTypes.has(change.entityType) || change.operation !== 'upsert') continue
+    if (change.operation !== 'upsert') continue
+    if (change.entityType === 'suspendedCart') {
+      const cart = row(camelize(change.rowData), 'السلة المعلقة')
+      if (!Array.isArray(cart.lines)) continue
+      for (const line of cart.lines) {
+        variantReferenceRows.push({
+          row: row(line, 'سطر السلة المعلقة'),
+          storeId: cart.storeId,
+        })
+      }
+      continue
+    }
+    if (!variantReferenceTypes.has(change.entityType)) continue
     const raw = row(camelize(change.rowData), change.entityType)
+    variantReferenceRows.push({ row: raw, storeId: raw.storeId })
+  }
+
+  for (const reference of variantReferenceRows) {
+    const raw = reference.row
     if (raw.variantId == null || raw.variantId === '') continue
-    if (raw.storeId !== storeId) throw new Error('مرجع متغير المنتج لا ينتمي إلى المحل الحالي.')
+    if (reference.storeId !== storeId) throw new Error('مرجع متغير المنتج لا ينتمي إلى المحل الحالي.')
     const remoteVariantId = requiredText(raw.variantId, 'معرّف متغير المنتج المرتبط')
     const localVariantId = requiredLocalReference(
       mappings, 'productVariant', remoteVariantId, 'متغير المنتج المرتبط',
