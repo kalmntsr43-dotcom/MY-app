@@ -153,3 +153,19 @@ This is an authored independent-session race scenario; it has **not** been execu
 - The role model remains separate from account entitlement: owner/manager/cashier permissions must be checked per operation and per store membership. No client-side role broadening was added.
 - Admin bootstrap/final-admin recovery, anonymous-trial conversion, and account lifecycle/deletion/export policy remain product/security decisions, not inferred defaults.
 - Activation race SQL is prepared but not run; no claim of concurrency proof is made.
+
+
+## Role matrix and last-admin recovery review
+
+Added `docs/PHASE-15-ROLE-AND-ADMIN-RECOVERY-SECURITY.md`.
+
+Confirmed current facts:
+- Client roles are `owner | manager | cashier`; the app-admin flag is obtained through `is_current_user_app_admin()` and only controls visibility of the admin navigation.
+- Admin RPCs independently check `app_admins`, use SECURITY DEFINER with a pinned search_path, and have authenticated-only EXECUTE grants.
+- The account status RPC prevents an administrator from blocking their own account.
+- There is no supported admin add/remove RPC or last-admin recovery path in the reviewed migration.
+- The account-boundary migration checks entitlement and active membership, but does not prove every business RPC/table/storage path enforces a role-specific policy.
+
+No role policy was changed because the repository evidence does not yet provide a complete operation-to-RPC/RLS map or approved product permission matrix. The document records a proposed minimum role contract and requires direct PostgREST/RPC tests for owner, manager, cashier, non-member, suspended member, blocked, and expired identities. It also records an operator-controlled break-glass recovery procedure; no self-promotion endpoint is introduced.
+
+**Phase 15 is not closed.** The role/RLS inventory, isolated authorization tests, and an approved platform-level admin recovery mechanism remain open. No SQL, `src/domain/`, production account, or membership data changed.
