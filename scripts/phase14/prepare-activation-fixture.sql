@@ -27,29 +27,33 @@ begin
 end;
 $guard$;
 
-do $fixture$
-begin
-  if :'PHASE14_USER_A_ID'::uuid = :'PHASE14_USER_B_ID'::uuid then
-    raise exception 'activation_race_requires_two_distinct_users';
-  end if;
-  if not exists (
-    select 1 from auth.users
-    where id in (:'PHASE14_USER_A_ID'::uuid, :'PHASE14_USER_B_ID'::uuid)
-    group by 1 having count(*) = 2
-  ) then
-    raise exception 'activation_race_auth_users_missing';
-  end if;
-  if exists (
-    select 1 from public.account_access
-    where user_id in (:'PHASE14_USER_A_ID'::uuid, :'PHASE14_USER_B_ID'::uuid)
-      and (status <> 'active'
-        or not (subscription_until > now()
-          or trial_started_at + make_interval(days => trial_days) > now()))
-  ) then
-    raise exception 'activation_race_requires_two_eligible_accounts';
-  end if;
-end;
-$fixture$;
+select (:'PHASE14_USER_A_ID'::uuid <> :'PHASE14_USER_B_ID'::uuid) as users_are_distinct \gset
+\if :users_are_distinct
+\else
+  \echo 'Activation race requires two different Auth users.'
+  \quit 64
+\endif
+
+select count(*) = 2 as users_exist
+from auth.users
+where id in (:'PHASE14_USER_A_ID'::uuid,:'PHASE14_USER_B_ID'::uuid) \gset
+\if :users_exist
+\else
+  \echo 'Activation race Auth users are missing.'
+  \quit 64
+\endif
+
+select count(*) = 2 as accounts_eligible
+from public.account_access
+where user_id in (:'PHASE14_USER_A_ID'::uuid,:'PHASE14_USER_B_ID'::uuid)
+  and status='active'
+  and (subscription_until > now()
+    or trial_started_at + make_interval(days => trial_days) > now()) \gset
+\if :accounts_eligible
+\else
+  \echo 'Activation race requires two active eligible accounts.'
+  \quit 64
+\endif
 
 insert into public.activation_codes(
   code_hash,duration_days,max_redemptions,redeemed_count,expires_at,is_active,created_by
