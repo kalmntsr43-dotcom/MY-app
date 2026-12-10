@@ -1631,3 +1631,68 @@ The current explicit resolver is `resolveProductSyncConflict`:
 - No application source, `src/domain/`, SQL/migration, production Supabase, store/account data, `master`, or Vercel changes.
 - F14-04 remains active; product-variant update/archive remains fail-closed before RPC dispatch.
 - Phase 14 remains **NOT VERIFIED / HOLD**.
+
+
+## 39. F14-33 — Cross-device dependency ordering, parent/child delivery, and reference integrity
+
+**Disposition: documentation-only static audit. The Change Feed applies complete server revisions atomically and pre-resolves identities before normalizing rows, so parent/child row order within one revision is not inherently significant. Outbox push uses explicit dependency deferral for major event families. A residual reference-integrity weakness remains: several feed normalizers fall back to a raw remote ID when a local mapping is absent instead of validating that the referenced local row exists. No source, SQL, or database changes were made.**
+
+### 39.1 Outbox push dependency gate
+
+- `processSyncQueue` claims events, then calls `getMissingSyncDependencies` before dispatching an RPC. An event with missing mappings is deferred rather than sent with unresolved local references.
+- Deferral retains event ID, event type, idempotency key, payload, and attempt identity; the dependency marker is cleared/rechecked during later claim so a parent mapping created afterward can unblock the child.
+- Dependency coverage statically includes:
+  - sale and purchase: products, product variants, optional customer/supplier, and cash account when a cash movement is present;
+  - product variant creation: parent product;
+  - payment: party and every allocated debt;
+  - sale/purchase return: original invoice, product/variant, original invoice line, relevant debts, and cash account when applicable;
+  - cancellation: original invoice and cash account when a reversal movement is present;
+  - damage/stock count: product;
+  - opening debt: customer or supplier party;
+  - expense/withdrawal: cash account when a movement is present.
+- Payment worker validation independently resolves the party and every debt mapping before calling its RPC. Sale/purchase mapping independently resolves product and optional variant mappings while constructing line arguments. Return workers independently resolve original invoice-line mappings.
+- This is a mapping-existence gate, not a full graph validator: it does not prove that every mapped remote row still exists or that every referenced business relationship is semantically valid. Server RPC validation remains necessary.
+
+### 39.2 Change Feed revision atomicity and ordering
+
+- `downloadStoreChanges` validates store identity, strictly increasing revision and sequence numbers, transaction completeness, row IDs, supported entity types, page cursor continuity, and that the page cursor does not advance without returned transactions.
+- `applyStoreChangeTransaction` applies a complete revision inside one Dexie read-write transaction covering business tables, identity mappings, cursor, and Outbox. A thrown normalization/reference error rolls back the rows, mappings, and cursor together.
+- Before applying any row, the first pass resolves local IDs for all changes in the revision and stages the corresponding remote→local mappings in memory. The second pass normalizes and applies entities. Invoice/return line patches are accumulated and applied after the parent records, so a line event appearing before its parent in the same revision can still be attached once the parent row has been applied.
+- Parent/child rows split across revisions are expected to work when the parent mapping and parent row were committed by an earlier revision. If a required parent row is missing when a line patch is finalized, the transaction throws and the cursor does not advance.
+- A revision containing an unsupported financial/reference DELETE is rejected as a whole; the cursor remains at the preceding revision. This preserves history but retains the F14-30 operational stall risk.
+- Active local Outbox writes block pull. Terminal conflicts are pinned while unrelated feed changes may proceed, subject to the F14-31 conflict snapshot/resolution gaps.
+
+### 39.3 Reference normalization and remaining integrity gap
+
+- Product variants explicitly require a resolved parent product reference; missing parent resolution throws.
+- Debt/payment party references, invoice customer/supplier references, payment-allocation payment/debt references, stock movement product/variant references, and invoice/return references are normalized through the in-memory mapping set.
+- However, the shared `localReference` helper returns the raw remote ID when no mapping exists. This fallback is used by multiple normalizers, including cash-movement references, stock-movement references, payment-allocation references, debt invoice references, and several optional parent/party references.
+- In the normal complete-feed case, first-pass mapping resolution or a mapping from a prior revision supplies the local ID. If an expected mapping is absent because of incomplete historical feed coverage, an inconsistent legacy mapping, or an unexpected missing parent event, some rows can be written with a remote UUID as their local foreign reference rather than failing closed.
+- For line records, raw remote-ID fallback may eventually coincide with the local ID chosen for a newly received parent, but it is not proof that the referenced local entity already exists. For payment allocations and movements, a dangling reference can make local navigation, reconciliation, or reports inconsistent until the referenced row arrives or is repaired.
+- This audit found no direct evidence that such fallback creates a second server-side financial movement: it is a pull-side local reference normalization concern, not an RPC replay path. The risk is incomplete or temporarily dangling local relationships, not a proven duplicate posting.
+
+### 39.4 Event-specific dependency coverage observations
+
+- Product/variant references in sale and purchase lines are checked before RPC dispatch. Variant parent dependency is separately checked for variant creation.
+- Return events require the original invoice and original invoice-line mapping; this is important because return RPCs operate against original line identities, not merely product IDs.
+- Payment events require every debt mapping and preserve allocation ordering; missing debt mappings block the event before RPC.
+- Inventory damage and stock-count dependency extraction explicitly requires the product. When a variant is present, the worker passes the local variant identity to the variant-specific RPC route; the inspected dependency extractor does not add a separate `productVariant` mapping dependency for these two event types. This is a contract point to verify against the deployed RPC's local-ID mapping behavior before changing it; this static audit does not label it a confirmed failure.
+- The dependency extractor validates required arrays/IDs for supported event types and rejects malformed payloads rather than silently skipping a declared dependency. The default branch returns no dependencies for event types whose ordering is not explicitly modeled; each newly introduced event type must therefore add an explicit dependency case when it references another entity.
+
+### 39.5 Findings and required follow-up
+
+1. **P1 — Reference fallback is not fail-closed.** For relationship-critical references, replace raw-remote-ID fallback with a required mapping/row check where the relationship contract requires an already materialized parent. Preserve intentional optional references explicitly rather than relying on a generic fallback.
+2. **P1 — No general post-apply referential-integrity pass.** Add a transaction-level validation manifest for critical local relationships after normalization and before cursor commit: invoice lines→products/variants, return lines→original invoice lines, allocations→payment/debt, debt/payment→party, cash/stock movements→reference entities, and variant→parent product. Any missing required parent must roll back the whole revision and cursor.
+3. **P2 — Dependency graph is hand-maintained.** Add an event-type coverage manifest/test that enumerates each Outbox event, every referenced entity type, whether the dependency is mandatory/optional, and the server route consuming it. Unknown new event types with references must not silently default to an empty dependency list.
+4. **P2 — Inventory variant dependency contract needs confirmation.** Verify whether the variant-specific damage/count RPCs intentionally resolve the supplied local variant ID through server mappings. If they require an existing client remote mapping instead, add productVariant to those dependency cases.
+5. Add tests for parent and child rows in both orders within one revision; child in a later revision; missing parent mapping; missing parent row; payment allocation before/after payment and debt; movement before/after its referenced invoice/expense/return; variant before/after product; and rollback proving both rows and cursor remain unchanged.
+6. Add a cross-device handoff test covering sale/purchase, lines, debts, payments/allocations, returns/return lines, stock movements, cash movements, variants, and suspended carts. Assert relationship identity and cardinality, not merely that the cursor advanced.
+7. Preserve transaction atomicity, dependency deferral, stable Outbox idempotency keys, append-only financial/stock history, and the F14-04 product-variant update/archive pre-RPC guard.
+
+### 39.6 F14-33 disposition and guardrails
+
+- Completed as a static source and existing-test review of `syncDependencies.ts`, `syncWorker.ts`, `storeChanges.ts`, `applyStoreChanges.ts`, `syncEntityMap.ts`, and dependency tests.
+- Existing tests were inspected but not executed. No tests, lint, typecheck, build, database session, SQL execution, live RPC, or multi-device trial was performed.
+- No application source, `src/domain/`, SQL/migration, production Supabase, store/account data, `master`, or Vercel changes.
+- F14-04 remains active; product-variant update/archive remains fail-closed before RPC dispatch.
+- Phase 14 remains **NOT VERIFIED / HOLD**.
