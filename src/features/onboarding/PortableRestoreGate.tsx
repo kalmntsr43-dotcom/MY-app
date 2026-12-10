@@ -68,7 +68,7 @@ export function PortableRestoreGate({ onRestored, onContinueWithoutRestore, onSi
               <p className="mt-1 text-sm text-slate-600">تاريخ النسخة: {new Date(preview.exportedAt).toLocaleString('ar-YE')}</p>
               <p className="text-sm text-slate-600">المحلات: {preview.tables.stores.map((row) => String((row as { name?: unknown }).name ?? 'محل')).join('، ')}</p>
               <p className="text-sm text-slate-600">السجلات: {Object.values(preview.tables).reduce((sum, rows) => sum + rows.length, 0)} عبر {Object.keys(preview.tables).length} جدولاً.</p>
-              <p className="mt-2 text-xs leading-5 text-amber-800">سيتم الاستيراد إلى قاعدة فارغة فقط. لا تغلق التطبيق أثناء الاستعادة.</p>
+              <p className="mt-2 text-xs leading-5 text-amber-800">سيتم الاستيراد إلى قاعدة فارغة فقط. العمليات التي كانت قيد الإرسال ستعود إلى قائمة الانتظار بمفاتيحها الأصلية، وسيُنشأ لها حجز جديد عند بدء المزامنة. لا تغلق التطبيق أثناء الاستعادة.</p>
               <button type="button" disabled={busy} onClick={() => void restore()} className="mt-3 min-h-11 w-full rounded-xl bg-[#e8590c] px-4 font-bold text-white disabled:opacity-50">{busy ? 'جارٍ الاستعادة...' : 'تأكيد استعادة النسخة'}</button>
             </div>
           )}
