@@ -6,6 +6,92 @@ import { createBackup, importBackup, validateBackup } from './backup'
 beforeEach(async () => {
   await db.delete()
   await db.open()
+
+  it('يحفظ ويستعيد ملفات الموظفين واتفاقات الأجر والدوام ودفتر الحركات', async () => {
+    const timestamp = new Date().toISOString()
+    await db.stores.put({
+      id: 'employee-store', storeId: 'employee-store', createdAt: timestamp, updatedAt: timestamp,
+      name: 'محل الموظفين', activity: 'grocery', role: 'owner', preventNegativeStock: true,
+    })
+    await db.employees.put({
+      id: 'employee-1', storeId: 'employee-store', createdAt: timestamp, updatedAt: timestamp,
+      fullName: 'موظف النسخة', status: 'active',
+    })
+    await db.employeePayTerms.put({
+      id: 'term-1', storeId: 'employee-store', employeeId: 'employee-1',
+      createdAt: timestamp, updatedAt: timestamp, frequency: 'daily', amountYer: 5000,
+      workUnit: 'day', standardUnitsPerPeriod: 1, effectiveFrom: '2026-12-01',
+    })
+    await db.employeeWorkEntries.put({
+      id: 'work-1', storeId: 'employee-store', employeeId: 'employee-1', payTermId: 'term-1',
+      createdAt: timestamp, updatedAt: timestamp, workDate: '2026-12-10',
+      workUnit: 'day', quantity: 1, status: 'approved', idempotencyKey: 'work-key-001',
+    })
+    await db.employeeLedgerEntries.put({
+      id: 'ledger-1', storeId: 'employee-store', employeeId: 'employee-1',
+      createdAt: timestamp, updatedAt: timestamp, movementType: 'wage_accrual',
+      amountYer: 5000, payableDelta: 5000, advanceBalanceDelta: 0,
+      dateKey: '2026-12-10', periodStart: '2026-12-10', periodEnd: '2026-12-10',
+      workEntryId: 'work-1', description: 'استحقاق يوم عمل', idempotencyKey: 'work-key-001',
+    })
+
+    const backup = await createBackup()
+    expect(backup.schemaVersion).toBe(3)
+    expect(backup.tables.employees).toHaveLength(1)
+    expect(backup.tables.employeePayTerms).toHaveLength(1)
+    expect(backup.tables.employeeWorkEntries).toHaveLength(1)
+    expect(backup.tables.employeeLedgerEntries).toHaveLength(1)
+    expect(validateBackup(backup).valid).toBe(true)
+
+    await db.employees.clear()
+    await db.employeePayTerms.clear()
+    await db.employeeWorkEntries.clear()
+    await db.employeeLedgerEntries.clear()
+    await importBackup(backup)
+
+    expect(await db.employees.get('employee-1')).toBeDefined()
+    expect(await db.employeePayTerms.get('term-1')).toBeDefined()
+    expect(await db.employeeWorkEntries.get('work-1')).toBeDefined()
+    expect(await db.employeeLedgerEntries.get('ledger-1')).toBeDefined()
+  })
+
+  it('يرفض نسخة موظفين تربط سجل الدوام بموظف من محل آخر', async () => {
+    const timestamp = new Date().toISOString()
+    await db.stores.put({
+      id: 's1', storeId: 's1', createdAt: timestamp, updatedAt: timestamp,
+      name: 'محل أول', activity: 'grocery', role: 'owner', preventNegativeStock: true,
+    })
+    const backup = await createBackup()
+    const invalid = {
+      ...backup,
+      tables: {
+        ...backup.tables,
+        employees: [{ id: 'employee-other', storeId: 's2', createdAt: timestamp, updatedAt: timestamp, fullName: 'موظف', status: 'active' }],
+        employeePayTerms: [{ id: 'term-foreign', storeId: 's1', employeeId: 'employee-other', createdAt: timestamp, updatedAt: timestamp, frequency: 'daily', amountYer: 1000, workUnit: 'day', standardUnitsPerPeriod: 1, effectiveFrom: '2026-12-01' }],
+      },
+    }
+    expect(validateBackup(invalid).valid).toBe(false)
+  })
+
+  it('يقبل نسخة الإصدار الثاني القديمة مع قوائم موظفين فارغة', async () => {
+    const timestamp = new Date().toISOString()
+    await db.stores.put({
+      id: 's1', storeId: 's1', createdAt: timestamp, updatedAt: timestamp,
+      name: 'محل قديم', activity: 'grocery', role: 'owner', preventNegativeStock: true,
+    })
+    const current = await createBackup()
+    const legacyTables = { ...current.tables } as Record<string, unknown[]>
+    delete legacyTables.employees
+    delete legacyTables.employeePayTerms
+    delete legacyTables.employeeWorkEntries
+    delete legacyTables.employeeLedgerEntries
+    const legacy = { ...current, schemaVersion: 2, tables: legacyTables }
+    const validation = validateBackup(legacy)
+    expect(validation.valid).toBe(true)
+    expect(validation.payload?.schemaVersion).toBe(3)
+    expect(validation.payload?.tables.employees).toEqual([])
+  })
+
 })
 
 describe('النسخ الاحتياطي', () => {
