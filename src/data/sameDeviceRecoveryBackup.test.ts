@@ -20,6 +20,17 @@ async function seedStore() {
 beforeEach(async () => {
   await db.delete()
   await db.open()
+
+  it('يرفض متغير صنف لا يرتبط بمنتج موجود قبل إنشاء النسخة', async () => {
+    await seedStore()
+    await db.productVariants.put({
+      id: 'orphan-variant', storeId: 'store-1', productId: 'missing-product',
+      createdAt: timestamp, updatedAt: timestamp, attributes: {}, quantity: 1,
+      stockValue: 100, unitCost: 100, retailPrice: 150, wholesalePrice: 130,
+      reorderLevel: 0, archived: false,
+    })
+    await expect(createSameDeviceRecoveryBackup(deviceId)).rejects.toThrow('متغير صنف مرتبط بمنتج غير موجود')
+  })
 })
 
 describe('استعادة النسخة على الجهاز نفسه', () => {
