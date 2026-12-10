@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { db } from '../data/db'
-import { createPayTerm, postEmployeeMovement } from './employeeLedger'
+import { createPayTerm, postEmployeeMovement, reverseEmployeeMovement } from './employeeLedger'
 
 const timestamp = '2026-12-10T00:00:00.000Z'
 
@@ -91,5 +91,47 @@ describe('مفاتيح حركات الموظفين', () => {
       amountYer: 2000,
       idempotencyKey: 'payment-intent-2',
     })).rejects.toThrow('مفتاح الحركة مستخدم لبيانات مختلفة.')
+  })
+})
+
+
+describe('إعادة محاولة عكس حركة الموظف', () => {
+  it('يعيد نفس حركة العكس عند تكرار الطلب بالسبب نفسه', async () => {
+    const original = await postEmployeeMovement({
+      storeId: 'store-1',
+      employeeId: 'employee-1',
+      movementType: 'bonus_accrual',
+      amountYer: 5000,
+      dateKey: '2026-12-10',
+      description: 'مكافأة اختبار',
+      idempotencyKey: 'bonus-original-1',
+    })
+
+    const first = await reverseEmployeeMovement('store-1', 'employee-1', original.id, 'تصحيح إدخال')
+    const retry = await reverseEmployeeMovement('store-1', 'employee-1', original.id, 'تصحيح إدخال')
+
+    expect(retry.id).toBe(first.id)
+    expect(await db.employeeLedgerEntries.where('reversalOfId').equals(original.id).count()).toBe(1)
+  })
+
+  it('يرفض تغيير سبب العكس عند إعادة الطلب', async () => {
+    const original = await postEmployeeMovement({
+      storeId: 'store-1',
+      employeeId: 'employee-1',
+      movementType: 'bonus_accrual',
+      amountYer: 5000,
+      dateKey: '2026-12-10',
+      description: 'مكافأة اختبار',
+      idempotencyKey: 'bonus-original-2',
+    })
+
+    await reverseEmployeeMovement('store-1', 'employee-1', original.id, 'تصحيح إدخال')
+
+    await expect(reverseEmployeeMovement(
+      'store-1',
+      'employee-1',
+      original.id,
+      'سبب مختلف',
+    )).rejects.toThrow('سبق عكس هذه الحركة بسبب مختلف؛ لا يمكن تغيير سبب العكس.')
   })
 })
