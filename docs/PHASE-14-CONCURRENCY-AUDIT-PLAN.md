@@ -2306,3 +2306,68 @@ Added `src/data/backupManifest.test.ts` with six cases:
 - No changes to `src/domain/backup.ts`, `src/domain/`, `src/data/db.ts`, SQL/migrations, Supabase, production data, stores/accounts, `master`, or Vercel.
 - F14-04 product-variant update/archive fail-closed guard remains active and unchanged.
 - No merge or deployment. Phase 14 remains **NOT VERIFIED / HOLD**.
+
+
+## 48. F14-42 — Same-device full recovery backup and atomic restore
+
+**Disposition: recovery service implemented in the data layer with focused tests. It is not yet connected to a user-facing restore workflow. Tests were authored but not executed. Phase 14 remains NOT VERIFIED / HOLD.**
+
+### 48.1 New recovery format
+
+Added `src/data/sameDeviceRecoveryBackup.ts` with a separate versioned envelope:
+- app identifier: `daftar-al-mahall`;
+- recovery format version 1;
+- backup table manifest version 1;
+- explicit mode `same_device_recovery`;
+- caller-supplied device identity;
+- export timestamp;
+- all 30 Dexie v10 tables;
+- SHA-256 checksum over canonicalized content (stable object-key ordering).
+
+The format is intentionally separate from the legacy `src/domain/backup.ts` schema-v2 format. No existing backup file is silently reinterpreted as a same-device recovery archive.
+
+### 48.2 Export preflight and validation
+
+- Export checks the live Dexie table inventory against the 30-table manifest and reads all tables in one read transaction.
+- Validation requires the exact table set and exact envelope keys; unknown/missing tables or envelope fields fail closed.
+- Validates non-empty stores, store identity consistency, primary keys, duplicate keys, and store ownership for every row.
+- Adds cross-reference checks for product variants, employee pay terms/work entries/ledger entries, and variant references embedded in business line records.
+- Validates sync cursor revisions, Outbox status/attempts/payload/idempotency key, and operation-intent state/idempotency key.
+- Verifies SHA-256 before accepting the archive.
+
+### 48.3 Same-device restore behavior
+
+- `restoreSameDeviceRecoveryBackup(value, expectedDeviceId)` rejects an archive unless its device identity exactly matches the trusted identity supplied by the caller.
+- Replaces all 30 Dexie tables in one read-write IndexedDB transaction. A transaction failure aborts the complete replacement rather than leaving a partial restore.
+- Preserves table rows and identities, including product variants, employee records, sync mappings, cursors, operation intents, Outbox event IDs, idempotency keys, payloads, retry counts, and conflict records.
+- Normalizes only Outbox rows with status `processing` to `pending`, removing their stale lease expiry/token. Pending and conflict rows are otherwise preserved.
+- Returns the restored row count after the transaction commits.
+
+### 48.4 Device identity and integration boundary
+
+- The recovery API requires the caller to provide a stable device ID on export and the trusted expected device ID on validation/restore (maximum 256 characters).
+- F14-42 does not invent or persist a device identity. A later UI integration must source it from an explicitly designed, durable device-identity provider and must require explicit user confirmation before invoking this destructive full replacement.
+- No UI currently exposes this recovery service; this commit does not claim that users can perform recovery through the app yet.
+- The service performs structural, ownership, and selected cross-reference validation. It is not a substitute for the final full business-ledger reconciliation and isolated recovery proof.
+
+### 48.5 Tests authored and remaining proof
+
+Added `src/data/sameDeviceRecoveryBackup.test.ts` covering:
+1. all 30 tables and checksum creation;
+2. wrong-device rejection without changing current data;
+3. tampered-content checksum rejection;
+4. missing-table rejection before current data is cleared;
+5. full restore of variant/employee/sync-state tables, with processing-to-pending normalization and identity preservation;
+6. rejection of an orphan product variant during export.
+
+**Execution status:** tests authored only. No Vitest, lint, TypeScript, build, browser IndexedDB, crash/rollback, or multi-tab recovery test was run.
+
+### 48.6 Scope and guardrails
+
+- Added `src/data/sameDeviceRecoveryBackup.ts`.
+- Added `src/data/sameDeviceRecoveryBackup.test.ts`.
+- No change to `src/domain/backup.ts` or any `src/domain/` file.
+- No change to `src/data/db.ts`, SQL/migrations, Supabase, production data, store/account records, `master`, Vercel, or user-facing backup UI.
+- The legacy schema-v2 21-table backup remains unchanged; F14-42 does not close portable-transfer behavior or connect the new recovery format to the existing UI.
+- F14-04 product-variant update/archive fail-closed guard remains active.
+- No merge or deployment. Phase 14 remains **NOT VERIFIED / HOLD**.
