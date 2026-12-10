@@ -68,7 +68,7 @@ describe('durable sync outbox queue', () => {
     await expect(db.transaction('rw', db.syncOutbox, async () => {
       await enqueueSyncEventInTransaction({
         storeId: 'store-a',
-        eventType: 'employee.created' as never,
+        eventType: 'sale.created' as const,
         idempotencyKey: 'transactional-outbox-rollback-001',
         payload: { employeeId: 'employee-local-1' },
         now: NOW,
