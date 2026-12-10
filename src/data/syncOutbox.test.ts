@@ -7,6 +7,7 @@ import {
   claimSyncEvents,
   deferSyncEvent,
   enqueueSyncEvent,
+  enqueueSyncEventInTransaction,
   getSyncQueueSummary,
   releaseSyncEvent,
   renewSyncEvent,
@@ -34,6 +35,48 @@ describe('durable sync outbox queue', () => {
     expect(replay.id).toBe(first.id)
     expect(await db.syncOutbox.count()).toBe(1)
     expect(await getSyncQueueSummary('store-a')).toEqual({ pending: 1, processing: 0, conflict: 0, total: 1 })
+  })
+
+  it('writes an Outbox event inside the caller-owned transaction and keeps idempotent replay stable', async () => {
+    const input = {
+      storeId: 'store-a',
+      eventType: 'sale.created' as const,
+      idempotencyKey: 'transactional-outbox-key-001',
+      payload: { total: 725 },
+      now: NOW,
+    }
+
+    let firstId = ''
+    await db.transaction('rw', db.syncOutbox, async () => {
+      const first = await enqueueSyncEventInTransaction(input, db.syncOutbox)
+      const replay = await enqueueSyncEventInTransaction(input, db.syncOutbox)
+      firstId = first.id
+      expect(replay.id).toBe(first.id)
+    })
+
+    expect(await db.syncOutbox.count()).toBe(1)
+    expect(await db.syncOutbox.get(firstId)).toMatchObject({
+      storeId: 'store-a',
+      eventType: 'sale.created',
+      idempotencyKey: 'transactional-outbox-key-001',
+      payload: { total: 725 },
+      status: 'pending',
+    })
+  })
+
+  it('rolls back the Outbox event when the caller-owned business transaction aborts', async () => {
+    await expect(db.transaction('rw', db.syncOutbox, async () => {
+      await enqueueSyncEventInTransaction({
+        storeId: 'store-a',
+        eventType: 'employee.created' as never,
+        idempotencyKey: 'transactional-outbox-rollback-001',
+        payload: { employeeId: 'employee-local-1' },
+        now: NOW,
+      }, db.syncOutbox)
+      throw new Error('abort business transaction')
+    })).rejects.toThrow('abort business transaction')
+
+    expect(await db.syncOutbox.count()).toBe(0)
   })
 
   it('rejects reusing an event key with a different payload or type', async () => {
