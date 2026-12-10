@@ -4,7 +4,7 @@
 
 - Repository: `kalmntsr43-dotcom/MY-app`
 - Branch inspected: `master`
-- Master commit: `0de1458feb338e9e61565ffef2bf346bffec5342`
+- Application commit validated by CI: `0de1458feb338e9e61565ffef2bf346bffec5342`
 - Supabase project: `yazhaltlreodwbyeclus`
 - Tracked files in `supabase/migrations`: 64
 - Production migration ledger rows: 72
