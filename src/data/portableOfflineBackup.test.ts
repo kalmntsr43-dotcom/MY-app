@@ -1,6 +1,7 @@
 import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { db } from './db'
+import { processStoreSync } from './syncWorker'
 import {
   createPortableOfflineBackup,
   restorePortableOfflineBackup,
@@ -112,6 +113,9 @@ describe('النقل المحمول دون هوية الجهاز المصدر', 
     expect(await db.syncCursors.count()).toBe(0)
     expect(await db.operationIntents.count()).toBe(0)
     expect(await db.operations.count()).toBe(0)
+    const sync = await processStoreSync('store-1')
+    expect(sync.bootstrapped).toBe(false)
+    expect(sync.revision).toBeNull()
   })
 
   it('يرفض الاستيراد إلى قاعدة غير فارغة دون تغيير بياناتها', async () => {
