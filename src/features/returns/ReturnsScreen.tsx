@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { db } from '../../data/db'
-import { discardPendingOperationIntent, executeWithOperationIntent, listPendingOperationIntents } from '../../data/operationIntents'
+import { acknowledgeCompletedOperationIntent, discardPendingOperationIntent, executeWithOperationIntent, listPendingOperationIntents } from '../../data/operationIntents'
 import type { OperationIntentRecord } from '../../data/db'
 import { PendingOperationIntents } from '../../components/PendingOperationIntents'
 import { formatMoney, parseIntegerAmount } from '../../domain/money'
@@ -50,7 +50,7 @@ export function ReturnsScreen({ store }: Props) {
       const all = (await listPendingOperationIntents(store.id)).filter((intent) => types.includes(intent.operationType))
       if (!active) return
       setPendingIntents(all)
-      const latest = all[all.length - 1]
+      const latest = all.filter((intent) => intent.executionState !== 'completed').slice(-1)[0]
       if (!latest) return
       const command = latest.payload as Record<string, unknown>
       setPendingReturnAction(latest.operationType as 'sale-return' | 'purchase-return' | 'sale-cancel' | 'purchase-cancel')
@@ -99,6 +99,11 @@ export function ReturnsScreen({ store }: Props) {
     setPendingIntents(pending)
     if (pending.length === 0) setPendingReturnAction(null)
     if (pending.length > 0) setRecoveryRevision((value) => value + 1)
+  }
+
+  async function acknowledgeCompleted(intent: OperationIntentRecord) {
+    await acknowledgeCompletedOperationIntent(intent.id)
+    await refreshPendingReturns()
   }
 
   async function discardPending(intent: OperationIntentRecord) {
@@ -229,7 +234,7 @@ export function ReturnsScreen({ store }: Props) {
 
   return (
     <main className="page-returns mx-auto w-full max-w-6xl px-3 py-5 sm:px-5 md:px-8">
-      <PendingOperationIntents intents={pendingIntents} onDiscard={discardPending} />
+      <PendingOperationIntents intents={pendingIntents} onDiscard={discardPending} onAcknowledge={acknowledgeCompleted} />
       <header className="flex flex-col gap-4 rounded-[1.6rem] border border-slate-200/80 bg-white p-5 shadow-[0_12px_32px_rgba(16,36,58,0.045)] sm:flex-row sm:items-end sm:justify-between sm:p-6 dark:border-slate-700 dark:bg-[#0b2035]">
         <div>
           <p className="text-xs font-extrabold tracking-wide text-[#0B6B65] dark:text-teal-300">تسويات موثّقة</p>
