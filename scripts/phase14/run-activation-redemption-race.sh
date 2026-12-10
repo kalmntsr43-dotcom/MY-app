@@ -27,8 +27,7 @@ if [[ "$successes" -ne 1 || "$rejections" -ne 1 ]]; then
 fi
 
 final_state="$(psql "$PHASE14_TEST_DATABASE_URL" -XAtq -v ON_ERROR_STOP=1 \
-  -v activation_code="$PHASE14_ACTIVATION_CODE" \
-  -c "select ((select count(*) from public.activation_codes c where c.code_hash = crypt(:'activation_code', c.code_hash) and c.redeemed_count = 1) = 1 and (select count(*) from public.activation_code_redemptions r join public.activation_codes c on c.id = r.activation_code_id where c.code_hash = crypt(:'activation_code', c.code_hash)) = 1)")"
+  -c "select ((select count(*) from public.activation_codes c where c.code_hash = crypt('$PHASE14_ACTIVATION_CODE', c.code_hash) and c.redeemed_count = 1) = 1 and (select count(*) from public.activation_code_redemptions r join public.activation_codes c on c.id = r.activation_code_id where c.code_hash = crypt('$PHASE14_ACTIVATION_CODE', c.code_hash)) = 1)")"
 if [[ "$final_state" != "t" ]]; then
   echo "Activation redemption reconciliation failed: expected redeemed_count=1 and exactly one redemption row." >&2
   exit 1
