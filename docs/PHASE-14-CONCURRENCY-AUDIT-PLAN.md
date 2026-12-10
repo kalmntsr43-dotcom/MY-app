@@ -2562,3 +2562,19 @@ Fourteen synthetic fixture specifications A–N cover exact replay, similar-but-
 **Required next gates:** extract exact operation-to-effect cardinalities and debt/stock semantics from authoritative domain and server source; verify archive coverage and receipts; implement fixtures in an isolated environment; prove idempotent server commit, revision CAS, exact receipt recovery, and atomic local apply before any production authorization.
 
 **Scope guardrails:** documentation only. No runtime code, `src/domain/`, `src/data/db.ts`, SQL/migrations, Supabase, production records, store/account data, `master`, or Vercel changes. No tests, lint, typecheck, build, IndexedDB, isolated PostgreSQL, Supabase, or device tests were run. Portable imports remain local-only. F14-04 guard remains unchanged. Phase 14 remains **NOT VERIFIED / HOLD**.
+
+
+## 55. F14-49 — Full financial and inventory operation coverage audit
+
+**Disposition: STATIC SOURCE AUDIT RECORDED / REMEDIATION HOLD.** The crosswalk is documented in `docs/PHASE-14-F14-49-FINANCIAL-INVENTORY-COVERAGE-AUDIT.md`. It compares domain record families, the 26-table portable business manifest, Outbox `SUPPORTED_EVENTS`, Change Feed entity allowlist, and local Change Feed apply tables.
+
+Static review identifies material coverage gaps requiring resolution before cloud relink:
+- **P1 employee families:** `employees`, `employeePayTerms`, `employeeWorkEntries`, and `employeeLedgerEntries` are in the portable archive/domain but absent from the reviewed Change Feed and Outbox event paths.
+- **P1 operation/audit provenance:** `operations` and `audits` are portable but absent from the reviewed Change Feed entity/apply contract; primary documents alone do not preserve complete provenance.
+- **P1 day close:** `dayCloses` appears in Change Feed/apply and portable manifest, but no dedicated producer event appears in the reviewed Outbox allowlist.
+- Customer/supplier updates are absent from the reviewed outbound event list; product variant update/archive remain intentionally blocked by F14-04.
+- Cash-account opening/baseline, embedded line folding, payment allocations, and stock/cash side effects require complete per-operation graph/cardinality proof. Feed allowlist membership alone is not proof of producer or server trigger coverage.
+
+The document specifies dispositions, required remediation waves, and release acceptance gates. These are static findings, not proof of deployed triggers/RPCs or live database state.
+
+**Scope guardrails:** documentation only. No runtime source, `src/domain/`, `src/data/db.ts`, SQL/migrations, Supabase, production data, stores/accounts, `master`, or Vercel changes. No tests, lint, typecheck, build, browser IndexedDB, isolated PostgreSQL, Supabase, or device execution. Portable imports remain local-only; F14-04 guard remains unchanged. Phase 14 remains **NOT VERIFIED / HOLD**.
