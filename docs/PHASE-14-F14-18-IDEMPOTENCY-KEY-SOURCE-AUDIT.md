@@ -6,7 +6,7 @@
 
 ## 1. Complete enqueue call-site inventory
 
-The scan found **22 call sites across four producer modules**:
+The scan found **24 call sites across four producer modules**:
 
 | Module | Event type(s) | Key source | Stability assessment |
 |---|---|---|---|
