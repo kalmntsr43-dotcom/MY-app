@@ -1,0 +1,58 @@
+import type { buildStoreReport } from '../../domain/reports'
+
+export type ReportData = Awaited<ReturnType<typeof buildStoreReport>>
+type CsvCell = string | number
+
+const HEADERS = ['القسم', 'البيان', 'التصنيف', 'الكمية', 'القيمة', 'التكلفة', 'الربح', 'ملاحظات']
+
+function safeText(value: string): string {
+  return /^[\s]*[=+@\- \t\r]/.test(value) ? "'" + value : value
+}
+
+function encodeCell(value: CsvCell): string {
+  const text = typeof value === 'string' ? safeText(value) : String(value)
+  return '"' + text.replace(/"/g, '""') + '"'
+}
+
+export function buildReportCsv(report: ReportData): string {
+  const rows: CsvCell[][] = [HEADERS, ['الفترة', report.range.start, '', '', report.range.end]]
+  const summary: Array<[string, number]> = [
+    ['صافي المبيعات', report.sales], ['إجمالي المبيعات قبل المرتجعات', report.grossSales],
+    ['مرتجعات المبيعات', report.returnedSales], ['تكلفة البضاعة المباعة', report.costOfGoods],
+    ['المصروفات', report.expenses], ['تكلفة التالف', report.damageCost],
+    ['صافي الربح التقديري', report.profit], ['المقبوضات', report.cashIn],
+    ['المدفوعات', report.cashOut], ['رصيد الصندوق الحالي', report.cashBalance],
+    ['ديون العملاء الحالية', report.currentCustomerDebt], ['ديون الموردين الحالية', report.currentSupplierDebt],
+    ['إجمالي المشتريات', report.purchaseAmount], ['مرتجعات المشتريات', report.purchaseReturnAmount],
+    ['صافي المشتريات', report.netPurchaseAmount], ['مدفوع المشتريات نقداً', report.purchaseCashPaid],
+    ['المشتريات الآجلة', report.purchaseCreditPaid],
+  ]
+  for (const [label, value] of summary) rows.push(['الملخص', label, '', '', value])
+  if (report.hasUnknownCosts) rows.push(['تنبيه', 'تكاليف شراء غير معروفة', '', report.unknownCostLineCount, '', '', '', 'الربح تقديري'])
+  for (const item of report.productQuantities) rows.push(['كميات المنتجات', item.name, '', item.quantity])
+  for (const item of report.categoryProfitability) {
+    rows.push(['ربحية التصنيفات', item.name, item.category, item.netQuantity, item.netSales, item.netCost, item.grossProfit,
+      item.unknownCostLines ? 'تكلفة مجهولة في ' + item.unknownCostLines + ' سطر' : ''])
+  }
+  for (const item of report.variantProfitability) {
+    rows.push(['ربحية الخيارات', item.name, item.category, item.netQuantity, item.netSales, item.netCost, item.grossProfit,
+      item.unknownCostLines ? 'تكلفة مجهولة في ' + item.unknownCostLines + ' سطر' : ''])
+  }
+  for (const item of report.supplierPurchaseAnalysis) {
+    rows.push(['تحليل الموردين', item.name, '', item.invoiceCount, item.netPurchaseAmount, item.returnedAmount, '',
+      'نقداً: ' + item.cashPaid + '؛ آجل: ' + item.creditPaid])
+  }
+  for (const item of report.productPurchaseAnalysis) {
+    rows.push(['تكلفة شراء الأصناف', item.productName, item.category, item.netQuantity, item.netAmount, item.averageUnitCost, '',
+      item.variantLabel + '؛ تكلفة الوحدة ' + item.costUnitLabel])
+    for (const supplier of item.supplierComparison) {
+      rows.push(['مقارنة الموردين', supplier.name, item.productName, supplier.netQuantity, supplier.netAmount, supplier.averageUnitCost, '',
+        supplier.invoiceCount + ' فاتورة'])
+    }
+  }
+  for (const item of report.purchaseCostHistory) {
+    rows.push(['سجل تكلفة الشراء', item.productName, item.supplierName, item.enteredQuantity, item.lineTotal, item.unitCost, '',
+      item.dateKey + '؛ ' + item.variantLabel + '؛ ' + item.enteredUnit])
+  }
+  return '\uFEFF' + rows.map((row) => row.map(encodeCell).join(',')).join('\r\n') + '\r\n'
+}

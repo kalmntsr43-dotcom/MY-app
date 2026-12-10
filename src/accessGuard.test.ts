@@ -63,7 +63,7 @@ describe('account-bound access gate', () => {
     installRpc([{
       status: 'active',
       access_mode: 'expired',
-      trial_started_at: NOW,
+      trial_started_at: '2026-10-01T12:00:00.000Z',
       trial_days: 30,
       remaining_days: 0,
       subscription_until: null,
@@ -110,6 +110,31 @@ describe('account-bound access gate', () => {
     installRpc([{
       status: 'blocked', access_mode: 'trial', trial_started_at: NOW,
       trial_days: 30, remaining_days: 5, subscription_until: null, is_allowed: true,
+    }])
+    await expect(getAppAccess()).rejects.toThrow('بيانات صلاحية الحساب متعارضة.')
+  })
+
+  it('rejects a trial start timestamp in the future', async () => {
+    const future = new Date(Date.now() + 86_400_000).toISOString()
+    installRpc([{
+      status: 'active', access_mode: 'trial', trial_started_at: future,
+      trial_days: 30, remaining_days: 30, subscription_until: null, is_allowed: true,
+    }])
+    await expect(getAppAccess()).rejects.toThrow('تاريخ بدء التجربة لا يمكن أن يكون في المستقبل.')
+  })
+
+  it('rejects subscription mode without a future subscription end', async () => {
+    installRpc([{
+      status: 'active', access_mode: 'subscription', trial_started_at: NOW,
+      trial_days: 30, remaining_days: 30, subscription_until: null, is_allowed: true,
+    }])
+    await expect(getAppAccess()).rejects.toThrow('بيانات صلاحية الحساب متعارضة.')
+  })
+
+  it('rejects an expired mode with remaining access days', async () => {
+    installRpc([{
+      status: 'active', access_mode: 'expired', trial_started_at: '2026-10-01T12:00:00.000Z',
+      trial_days: 30, remaining_days: 1, subscription_until: null, is_allowed: false,
     }])
     await expect(getAppAccess()).rejects.toThrow('بيانات صلاحية الحساب متعارضة.')
   })

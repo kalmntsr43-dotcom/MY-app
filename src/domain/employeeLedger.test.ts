@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { db } from '../data/db'
-import { createPayTerm, postEmployeeMovement, reverseEmployeeMovement } from './employeeLedger'
+import { closePayTerm, createPayTerm, postEmployeeMovement, recordWork, reverseEmployeeMovement } from './employeeLedger'
 
 const timestamp = '2026-12-10T00:00:00.000Z'
 
@@ -133,5 +133,59 @@ describe('إعادة محاولة عكس حركة الموظف', () => {
       original.id,
       'سبب مختلف',
     )).rejects.toThrow('سبق عكس هذه الحركة بسبب مختلف؛ لا يمكن تغيير سبب العكس.')
+  })
+})
+
+
+describe('إغلاق اتفاق الأجر', () => {
+  async function createDailyTerm() {
+    return createPayTerm({
+      storeId: 'store-1',
+      employeeId: 'employee-1',
+      frequency: 'daily',
+      amountYer: 2500,
+      workUnit: 'day',
+      standardUnitsPerPeriod: 1,
+      effectiveFrom: '2026-12-01',
+    })
+  }
+
+  it('يرفض إغلاق الاتفاق قبل تاريخ عمل مسجل ويحافظ على الاتفاق دون تعديل', async () => {
+    const term = await createDailyTerm()
+    await recordWork({
+      storeId: 'store-1',
+      employeeId: 'employee-1',
+      payTermId: term.id,
+      workDate: '2026-12-09',
+      workUnit: 'day',
+      quantity: 1,
+    })
+
+    await expect(closePayTerm('store-1', term.id, '2026-12-08'))
+      .rejects.toThrow('يوجد عمل مسجل بعد تاريخ نهاية الاتفاق؛ صحح سجلات العمل أولاً.')
+    expect((await db.employeePayTerms.get(term.id))?.effectiveTo).toBeUndefined()
+  })
+
+  it('يرفض تاريخاً تقويمياً غير موجود قبل تعديل الاتفاق', async () => {
+    const term = await createDailyTerm()
+
+    await expect(closePayTerm('store-1', term.id, '2026-02-30'))
+      .rejects.toThrow('تاريخ نهاية الاتفاق غير صالح.')
+    expect((await db.employeePayTerms.get(term.id))?.effectiveTo).toBeUndefined()
+  })
+
+  it('يسمح بالإغلاق في آخر يوم عمل مسجل', async () => {
+    const term = await createDailyTerm()
+    await recordWork({
+      storeId: 'store-1',
+      employeeId: 'employee-1',
+      payTermId: term.id,
+      workDate: '2026-12-09',
+      workUnit: 'day',
+      quantity: 1,
+    })
+
+    await closePayTerm('store-1', term.id, '2026-12-09')
+    expect((await db.employeePayTerms.get(term.id))?.effectiveTo).toBe('2026-12-09')
   })
 })

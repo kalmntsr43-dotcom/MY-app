@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
-import { AlertTriangle, ArrowDownLeft, ArrowUpLeft, Banknote, Package, TrendingUp, Wallet } from 'lucide-react'
+import { AlertTriangle, ArrowDownLeft, ArrowUpLeft, Banknote, Download, Package, TrendingUp, Wallet } from 'lucide-react'
 import { buildStoreReport, type ReportPeriod, type ReportRange } from '../../domain/reports'
 import { adenDateKey } from '../../domain/ledger'
 import { formatMoney } from '../../domain/money'
 import type { Store } from '../../domain/types'
+import { buildReportCsv } from './reportCsv'
 
 interface Props { store: Store }
 
@@ -26,6 +27,20 @@ export function ReportsScreen({ store }: Props) {
       .finally(() => { if (active) setLoading(false) })
     return () => { active = false }
   }, [store.id, period, customRange.start, customRange.end])
+
+  const exportCsv = () => {
+    if (!report) return
+    const blob = new Blob([buildReportCsv(report)], { type: 'text/csv;charset=utf-8;' })
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = 'taqarir-' + report.range.start + '-' + report.range.end + '.csv'
+    link.hidden = true
+    document.body.appendChild(link)
+    link.click()
+    link.remove()
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+  }
 
   const cards = report ? [
     { label: 'رصيد الصندوق الحالي', value: formatMoney(report.cashBalance), icon: Wallet, tone: 'navy' },
@@ -58,6 +73,9 @@ export function ReportsScreen({ store }: Props) {
           <h1 className="mt-1 text-3xl font-bold tracking-tight text-[#16324F] dark:text-slate-100">التقارير</h1>
           <p className="mt-2 max-w-xl text-sm leading-7 text-slate-500 dark:text-slate-400">افهم حركة البيع والنقد والربح من ملخص واحد، ثم راجع التفاصيل عند الحاجة.</p>
         </div>
+        <button type="button" onClick={exportCsv} disabled={!report || loading} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#0B6B65] px-4 text-sm font-bold text-white shadow-sm transition hover:bg-[#095750] disabled:cursor-not-allowed disabled:opacity-50">
+          <Download size={17}/> تصدير CSV
+        </button>
         <div className="flex flex-wrap gap-1 rounded-2xl border border-slate-200 bg-white p-1.5 shadow-sm dark:border-slate-700 dark:bg-[#10243A]" role="group" aria-label="الفترة الزمنية">
           {periodOptions.map((option) => (
             <button key={option.value} type="button" aria-pressed={period === option.value} onClick={() => setPeriod(option.value)}

@@ -674,4 +674,87 @@ describe('تطبيق سجل التغييرات على قاعدة الجهاز', 
       id: remoteProductId, store_id: storeId, name: 'تحديث', created_at: at,
     }))).rejects.toThrow('نقطة استعادة آمنة')
   })
+
+  it('rolls back every row and the cursor when a later change in the same revision is rejected', async () => {
+    await db.products.add({
+      id: localProductId, storeId, name: 'قبل الدفعة', quantity: 4, unit: 'piece',
+      unitsPerCarton: 1, stockValue: 400, lastKnownCost: 100,
+      retailPrice: 150, wholesalePrice: 130, reorderLevel: 0, archived: false,
+      createdAt: at, updatedAt: at,
+    })
+    const remoteSaleId = '40000000-0000-4000-8000-000000000291'
+    await db.syncEntityMappings.bulkAdd([
+      {
+        id: 'mapping-atomic-revision-191', storeId, entityType: 'product',
+        localId: localProductId, remoteId: remoteProductId, createdAt: at, updatedAt: at,
+      },
+      {
+        id: 'mapping-atomic-sale-291', storeId, entityType: 'sale',
+        localId: 'local-sale-missing-parent-291', remoteId: remoteSaleId,
+        createdAt: at, updatedAt: at,
+      },
+    ])
+    const revision: StoreChangeTransaction = {
+      revision: 1, transactionId: 291, committedAt: at,
+      changes: [
+        {
+          sequenceNo: 1, entityType: 'product', entityId: remoteProductId,
+          operation: 'upsert',
+          rowData: {
+            id: remoteProductId, store_id: storeId, name: 'تحديث مؤقت',
+            quantity: 9, unit: 'piece', units_per_carton: 1, stock_value: 900,
+            last_known_cost: 100, retail_price: 170, wholesale_price: 140,
+            reorder_level: 0, archived: false, created_at: at, updated_at: at,
+          },
+        },
+        {
+          sequenceNo: 2, entityType: 'saleLine', entityId: '50000000-0000-4000-8000-000000000291',
+          operation: 'upsert',
+          rowData: {
+            id: '50000000-0000-4000-8000-000000000291', store_id: storeId,
+            sale_id: remoteSaleId, product_id: remoteProductId,
+            variant_id: null, quantity: 1, entered_quantity: 1,
+            entered_unit: 'piece', unit_price: 150, line_total: 150,
+            cost: 100, cost_known: true, created_at: at,
+          },
+        },
+      ],
+    }
+
+    await expect(applyStoreChangeTransaction(storeId, revision))
+      .rejects.toThrow('تعذر تطبيق سطر فاتورة دون وجود الفاتورة')
+
+    expect(await db.products.get(localProductId)).toMatchObject({
+      name: 'قبل الدفعة', quantity: 4, stockValue: 400,
+    })
+    expect(await db.products.count()).toBe(1)
+    expect(await db.syncCursors.get(storeId)).toMatchObject({ revision: 0 })
+  })
+
+  it('treats an already-applied feed revision as a no-op after restart/replay', async () => {
+    await db.products.add({
+      id: localProductId, storeId, name: 'النسخة المعتمدة', quantity: 6, unit: 'piece',
+      unitsPerCarton: 1, stockValue: 600, lastKnownCost: 100,
+      retailPrice: 150, wholesalePrice: 130, reorderLevel: 0, archived: false,
+      createdAt: at, updatedAt: at,
+    })
+    await db.syncEntityMappings.add({
+      id: 'mapping-replay-revision-191', storeId, entityType: 'product',
+      localId: localProductId, remoteId: remoteProductId, createdAt: at, updatedAt: at,
+    })
+    const revision = tx(1, 'product', remoteProductId, {
+      id: remoteProductId, store_id: storeId, name: 'النسخة المعتمدة',
+      quantity: 6, unit: 'piece', units_per_carton: 1, stock_value: 600,
+      last_known_cost: 100, retail_price: 150, wholesale_price: 130,
+      reorder_level: 0, archived: false, created_at: at, updated_at: at,
+    })
+
+    expect(await applyStoreChangeTransaction(storeId, revision)).toBe('applied')
+    expect(await applyStoreChangeTransaction(storeId, revision)).toBe('already_applied')
+    expect(await db.products.count()).toBe(1)
+    expect(await db.syncEntityMappings.where('[storeId+entityType+localId]')
+      .equals([storeId, 'product', localProductId]).count()).toBe(1)
+    expect(await db.syncCursors.get(storeId)).toMatchObject({ revision: 1 })
+  })
+
 })

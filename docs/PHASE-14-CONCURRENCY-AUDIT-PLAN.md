@@ -2890,3 +2890,228 @@ The run includes the employee snapshot/feed client tests. This closes the earlie
 No SQL, production data, merge, or deployment occurred. Employee cloud sync remains disabled.
 
 **Next: establish a canonical Supabase CLI migration workspace, reconcile live/local migration history there, then generate and review the employee schema/receipt/RPC migration before adding any client event producers.**
+
+
+## 44. F14-79 — Employee pay-term closure integrity
+
+**Status: IMPLEMENTED / AUTOMATED TESTS ADDED / CI VALIDATION PENDING.**
+
+Created `docs/PHASE-14-F14-79-EMPLOYEE-PAY-TERM-CLOSURE-INTEGRITY.md`.
+
+Hardened `closePayTerm()` so date validation, overlap checks, later-work validation, and the final update occur inside one Dexie read-write transaction. Invalid calendar dates, overlapping effective agreements, and closure before already-recorded work are rejected without changing the agreement. Added three focused tests for these invariants.
+
+This is a repository-only local-domain correction. It does not enable employee Outbox events or claim employee cloud sync is complete. The server-authoritative employee sync slice remains a separate, not-yet-implemented release gate. No SQL, live database, business data, or deployment was changed.
+
+**Next:** validate this change in CI, then continue the open Phase 14 acceptance gates without enabling unsupported employee events.
+
+
+## 45. F14-80 — Variant concurrency and recovery acceptance package
+
+**Status: ACCEPTANCE PACKAGE DOCUMENTED / EXISTING FAIL-CLOSED GUARD PRESERVED / EXECUTION DEFERRED.**
+
+Created `docs/PHASE-14-F14-80-VARIANT-CONCURRENCY-RECOVERY-ACCEPTANCE.md`.
+
+- Reconfirmed that `productVariant.updated` and `productVariant.archived` must fail closed before RPC dispatch. Existing worker tests assert both events become durable business conflicts and that no RPC is called.
+- Documented why the current variant maintenance RPC's row lock is insufficient: it neither compares an expected base/version nor persists a durable request fingerprint/result.
+- Defined the server-side compare-and-swap, idempotency receipt, authorization, archive stock guard, and change-feed contract required before re-enabling either event.
+- Specified an isolated PostgreSQL harness using two independent connections and deterministic barriers, including same-key replay/mismatch, last-unit sale, sale/purchase, adjustment/sale, debt payment races, reversed lock order, variant stock, future variant CAS, lease reclaim, and adjacent feed revisions.
+- Mapped the existing client test surfaces for Outbox recovery, lost-response replay, dependency resume, strict variant references, atomic cursor application, and same-device recovery. Added explicit crash/fault points and ledger reconciliation assertions.
+- Preserved all guardrails: no `src/domain/`, SQL/migration, Supabase, production data, store/account, `master`, or Vercel changes. Employee cloud sync and variant update/archive dispatch remain disabled.
+
+No tests, lint, typecheck, build, browser/IndexedDB, isolated PostgreSQL, or device execution was performed. The two-session harness is specified but not implemented or executed; this package is not evidence of concurrency success. Phase 14 remains **NOT VERIFIED / HOLD**.
+
+
+## 46. F14-81 — Client sync interleaving and recovery fault tests
+
+**Status: TEST CASES AUTHORED / EXECUTION DEFERRED / SERVER TWO-SESSION PROOF STILL OPEN.**
+
+Added focused cases without changing `src/domain/`, production code paths, SQL, or database state:
+
+- `src/data/syncOutbox.test.ts`: concurrently request two one-event claims for the same store and assert each Outbox row has exactly one active owner/token. This covers concurrent local worker claims in IndexedDB; it is **not** a PostgreSQL/server-session concurrency test.
+- `src/data/applyStoreChanges.test.ts`: stage a valid product update, then fail while assembling a later sale-line patch whose mapped parent sale is absent; assert Dexie rolls back the earlier product write and leaves the feed cursor unchanged.
+- `src/data/applyStoreChanges.test.ts`: replay an already-applied revision and assert it is a no-op without duplicate rows or mappings and without changing the cursor.
+- Existing focused coverage remains in place for lost RPC response with exact event-key/payload replay, stale lease fencing, idempotency-key payload mismatch, durable conflict preservation, same-device restore, and feed download pagination.
+
+### Explicit remaining server-side gap
+
+The repository currently has no independent PostgreSQL connection/test harness or fixture lifecycle for deterministic two-session schedules. The new local IndexedDB claim test must not be represented as proof of database row-locking or financial concurrency. Sale-last-unit, concurrent debt payment, sale-vs-purchase/adjustment, reversed lock ordering, and server-side same-key receipt races remain release gates. They require an isolated disposable PostgreSQL target, two separately authenticated sessions/connections, deterministic barriers, and verified rollback/cleanup. Do not substitute a single-transaction pgTAP test or mocked RPC for that proof.
+
+### Scope and execution
+
+No test command, lint, typecheck, build, browser, IndexedDB, PostgreSQL, or device run was performed. No production RPC/migration or client dispatch guard was changed. Product-variant update/archive remains zero-RPC fail-closed; employee cloud sync remains disabled. No `src/domain/`, SQL/migration, Supabase, production data, store/account, `master`, or Vercel changes occurred. Phase 14 remains **NOT VERIFIED / HOLD**.
+
+
+## 47. F14-82 — Two-session runner scaffold and phase handoff
+
+**Status: SAFE LOCAL RUNNER SCAFFOLD ADDED / SCENARIO SUITE AND SERVER PROOF STILL OPEN.**
+
+Added `scripts/phase14/run-two-session.sh` and its usage/safety contract in `scripts/phase14/README.md`.
+
+- The runner launches two separate `psql` processes, hence two independent PostgreSQL connections.
+- It requires an explicitly supplied `PHASE14_TEST_DATABASE_URL`, refuses database names outside the `phase14_test_*` namespace, and refuses non-local server addresses.
+- It does not create, migrate, truncate, or drop databases and does not read application/Supabase environment variables.
+- It accepts two SQL session scripts so future schedules can coordinate with bounded database-side barriers.
+- The fixture lifecycle, JWT/authenticated-role setup, scenario SQL, assertion collection, and reconciliation output are **not yet implemented**. Runner completion alone is not a concurrency pass.
+
+**Phase 14 disposition: AUTHORING SCAFFOLD IN PLACE / NOT VERIFIED / RELEASE HOLD.** The following remain explicit end-of-phase validation gates: implement and run all independent-session schedules on a disposable local PostgreSQL database; complete server-side employee schema/RPC/receipt/feed/snapshot/Outbox integration; implement and prove variant compare-and-swap plus durable idempotency before reconsidering the zero-RPC guard; run focused and full client validation; complete two-device recovery acceptance. No claim of phase closure or release readiness is made.
+
+No `src/domain/`, SQL/migration, Supabase, production data, account/store, `master`, or Vercel changes were made in this unit. No test, lint, typecheck, build, database, or browser execution was performed.
+
+**Phase 15 handoff:** initial repository review is recorded in `docs/PHASE-15-ACCOUNT-ACCESS-ACTIVATION-AUDIT.md`. Continue with a focused security and lifecycle review before changing entitlement behavior.
+
+
+## 48. F14-83 — Activation redemption independent-session scenario authored
+
+**Status: ONE REAL SERVER RPC RACE SCENARIO AUTHORED / NOT EXECUTED.**
+
+Added two separate psql schedules and a wrapper:
+- `scripts/phase14/schedules/activation-redemption-session-a.sql`
+- `scripts/phase14/schedules/activation-redemption-session-b.sql`
+- `scripts/phase14/run-activation-redemption-race.sh`
+
+Both independent sessions use different pre-created eligible Auth users and the same active single-use activation code, then call the existing `public.redeem_activation_code(text)` RPC. The wrapper asserts exactly one success and one expected rejection, and reconciles `activation_codes.redeemed_count = 1` with exactly one durable `activation_code_redemptions` row.
+
+This scenario exercises the existing `FOR UPDATE` activation-code row lock. It requires a disposable local database with migrations applied, two eligible pre-created users, and a fresh single-use activation code. It does not seed or clean up fixtures, and it has not been executed.
+
+**Phase 14 remains NOT VERIFIED / HOLD.** This adds only the activation-code race. Financial two-session schedules (last-unit sale, concurrent debt payments, sale-vs-purchase/adjustment, idempotency-key collision and receipt replay) are still absent. Employee server schema/RPC/receipt/mapping/feed/snapshot/Outbox integration is incomplete. Product-variant compare-and-swap and durable request idempotency are incomplete, so the zero-RPC variant guard remains mandatory. No phase-closure claim is made.
+
+No `src/domain/`, SQL/migration source, production DB, account/store data, `master`, or Vercel change was made. No tests, shell scripts, PostgreSQL, lint, typecheck, build, or browser execution was performed.
+
+
+## 49. F14-84 — Financial two-session schedules authored; adapters remain open
+
+**Status: THREE SCENARIO PAIRS ADDED / FAIL-CLOSED ADAPTER PLACEHOLDERS / NOT EXECUTABLE YET.**
+
+Added A/B SQL schedule files for:
+- last-unit sale with negative stock disabled;
+- two concurrent payments against one debt;
+- sale versus purchase/settlement against the same product and supplier ledger.
+
+Each file checks for the explicit test-only adapter `public.phase14_test_run_session(text,text)` and exits with code 78 before any business operation if it is absent. This is intentional: the actual financial RPC signatures and server-side idempotency contracts have not yet been verified, so the schedules do not guess or call invented production RPCs.
+
+The acceptance contract, fixtures, overlap barriers, expected outcomes, and reconciliation fields are described in `scripts/phase14/FINANCIAL-TWO-SESSION-SCENARIOS.md`. The adapter must call the real existing business RPCs and collect real SQLSTATE/receipt/ledger evidence; it must not simulate business logic. Until that adapter and fixture lifecycle exist, these files are schedule contracts, not runnable tests.
+
+No role-policy enforcement change or admin-recovery SQL was made. See `docs/PHASE-15-ROLE-AND-ADMIN-RECOVERY-SECURITY.md` for the current authorization facts and remaining release gates. Phase 14 remains NOT VERIFIED / HOLD.
+
+
+## 50. F14-85 — Financial scenario launcher and adapter boundary
+
+**Status: GUARDED LAUNCHER ADDED / SERVER BUSINESS ADAPTER NOT IMPLEMENTED / NOT EXECUTED.**
+
+Added `scripts/phase14/run-financial-two-session.sh`, selecting the last-unit-sale, concurrent-debt-payment, or sale-vs-purchase/settlement A/B schedule and delegating to the local-only two-session runner. The underlying runner enforces a local `phase14_test_*` database name and refuses remote PostgreSQL hosts.
+
+The three SQL pairs still require `public.phase14_test_run_session(text,text)`. This function is not present in the reviewed migrations. The repository evidence available in this branch does not establish the real server RPC signatures, durable receipt schema, or server-side financial ledger tables for the requested operations. The client Dexie Outbox is not a substitute. Therefore no fake function, guessed RPC call, or simulated ledger reconciliation was introduced. The schedule exits before business writes if the adapter is absent.
+
+Added a detailed adapter prerequisite to `scripts/phase14/FINANCIAL-TWO-SESSION-SCENARIOS.md`. To implement the adapter safely, first inspect the complete final isolated PostgreSQL schema and bind each scenario to the actual server RPCs, idempotency keys, receipt records, and financial tables. Phase 14 remains NOT VERIFIED / HOLD.
+
+
+## 51. F14-86 — Financial RPC and durable receipt contracts extracted
+
+**Status: SOURCE CONTRACTS VERIFIED / READ-ONLY INSPECTOR AUTHORED / TEST ADAPTER STILL OPEN / NOT EXECUTED.**
+
+Repository-only inspection corrected the previous F14-85 assumption that financial server RPC contracts were not available. Confirmed from migrations and cross-checked against `src/data/syncWorker.ts`:
+- `apply_sale_sync_event(...)` delegates to `post_sale(...)`; `apply_purchase_sync_event(...)` delegates to `post_purchase(...)`.
+- `apply_payment_sync_event(...)` is the sync wrapper for `post_payment(...)`, including stable payment/allocation identity mapping.
+- `operation_requests` is the durable idempotency/operation receipt (unique store + key, request hash, status, result ID); `sync_entity_mappings` preserves local-to-remote IDs. No separate cloud receipt table exists in the reviewed migrations.
+- The relevant reconciliation ledger is sales/purchases/payments, their lines/allocations, debts, stock movements, cash movements/accounts, and audit logs.
+
+Added `scripts/phase14/FINANCIAL-RPC-CONTRACT-INVENTORY.md` and read-only `scripts/phase14/inspect-financial-rpc-contracts.sql`. Updated the scenario document with the exact RPC map and a correction: sale-vs-purchase-plus-supplier-settlement currently specifies three operations but only two session scripts, so its concurrency sequencing must be decided before adapter implementation.
+
+**Not implemented:** `public.phase14_test_run_session(text,text)`. The A/B schedule files do not yet define fixture IDs, two authenticated identities, mappings, deterministic barrier/coordinator, or how the third supplier-settlement operation participates. The adapter must remain unimplemented until that fixture protocol is explicit; this is a known missing test harness contract, not missing production RPC knowledge. The helper belongs only in test setup SQL, never a production migration.
+
+No `src/domain/`, application code, migration, database, production data, `master`, merge, or Vercel deployment changed. The catalog inspector was authored but not executed; no tests, build, or database session ran. Phase 14 remains **NOT VERIFIED / HOLD**.
+
+
+## 52. F14-87 — Test-only financial adapter, fixtures, committed barrier, and reconciliation authored
+
+**Status: ADAPTER AND FIXTURE SQL AUTHORED / NOT INSTALLED OR EXECUTED / PHASE 14 NOT VERIFIED.**
+
+Implemented under `scripts/phase14/`:
+- `install-test-adapter.sql`: creates test-only `phase14_test` fixture/arrival/result tables plus `public.phase14_test_arrive(text,text)`, `public.phase14_test_run_session(text,text)`, and `public.phase14_test_assert_scenario(text)`. It refuses non-local databases not named with the `phase14_test_*` prefix. This is a test harness file, not a Supabase production migration.
+- `prepare-fixtures.sql`: provisions three PHASE14-labelled stores, owner/manager memberships, products, customer debt, supplier, and cash opening balances. It requires two distinct Auth user IDs already present in the isolated local `auth.users`; it neither creates identities nor deletes existing rows.
+- `assert-financial-scenario.sql`: invokes post-run reconciliation.
+- All six A/B schedules now commit an arrival marker in a separate statement before entering the adapter. The adapter waits for two distinct backend PIDs with a 30-second bound, then dispatches the real sync wrappers.
+- `run-financial-two-session.sh` now runs the assertion entrypoint after both session processes exit successfully.
+
+Scenario behavior:
+1. Last-unit sale: both sessions submit distinct cash sales against one unit; expected one commit and one rejection.
+2. Concurrent customer debt payments: both sessions submit 70 against one 100 debt; expected one commit, one rejection, 30 remaining.
+3. Sale versus purchase: sale and purchase race against the same product; after purchase returns its mapped supplier debt, the purchase session submits supplier settlement sequentially. Expected final quantity 6 and cash balance 950.
+
+The reconciliation checks durable operation requests, local/remote mappings, business documents, debt/allocation rows, stock/cash movements, audit rows, and balances.
+
+No `src/domain/`, application source, production migration, database, account/store data, `master`, merge, or Vercel deployment changed. No SQL, shell script, test, build, or browser execution was performed. The authored harness must be reviewed and then run only at the final verification stage against a fresh disposable local database. Phase 14 remains **NOT VERIFIED / HOLD**.
+
+
+## 53. F14-88 — Employee sync and variant mutation release gates reconciled
+
+**Status: SOURCE AUDIT AND RELEASE CONTRACT RECORDED / NO UNSAFE SYNC ENABLEMENT / NOT VERIFIED.**
+
+### Employee synchronization
+
+A repository-wide migration inventory on this branch contains no employee-specific cloud synchronization migration or employee RPC for employee, pay-term, work-entry, or employee-ledger replication. The local Dexie schema and entity-type vocabulary include employee entities, but the sync event union and SUPPORTED_EVENTS do not include employee mutations, and the worker has no employee dispatch branch. The F14-79 local pay-term closure integrity work therefore remains local-only; it is not evidence of cloud payroll synchronization.
+
+The employee cloud slice remains blocked until a separately reviewed implementation supplies, together: tenant/role authorization; atomic employee/pay-term/work-entry/ledger RPCs; stable operation keys and durable request receipts; local-to-remote identity mappings; dependency ordering; change-feed and snapshot hydration support; Outbox event creation and worker dispatch; conflict/replay behavior; and focused isolated tests. Do not add event names or a permissive dispatch branch alone, because that would create a partially synchronized payroll ledger.
+
+### Product variant update/archive
+
+productVariant.created has a worker path, but update/archive are explicitly rejected with product_variant_concurrency_guard_required before RPC invocation. The current 202612090012_product_variant_maintenance.sql update/archive functions enforce active membership and owner/manager role, lock the target row, and enforce zero quantity/value before archive. They do not accept an expected base/version, persist a request fingerprint/receipt, or return a replay-stable prior result. Later variant foundation/create/mapping/feed repairs do not supply the missing update/archive compare-and-swap contract. Keep the zero-RPC guard and its tests unchanged.
+
+Re-enablement requires a reviewed server transaction that checks active owner/manager membership, validates the event key and canonical payload hash, locks and tenant-checks the variant, compares a versioned expected editable state, rejects stale bases without mutation, returns the original result on same-key/same-payload replay, rejects same-key/different-payload reuse, preserves stock and parent identity, enforces zero-stock archive, and records audit/feed effects atomically. This requires a separately approved migration in a later release stage; none is authored or applied here.
+
+### F14-87 harness status
+
+The F14-87 financial adapter, fixtures, A/B schedules, and reconciliation SQL are authored only. They remain uninstalled and unexecuted. No assertion is upgraded to PASS based on source inspection or Git commits.
+
+### Disposition
+
+F14-88 closes the source-level reconciliation and records the exact remaining implementation contracts; it does not close Phase 14. Employee cloud synchronization, variant update/archive CAS + durable replay, execution of all focused and full tests, isolated two-session proof, and two-device recovery acceptance remain release gates. No src/domain/, production migration/database, production data, master, or Vercel deployment was changed. No SQL, tests, build, lint, typecheck, or browser execution was performed.
+
+
+## 54. F14-89 — Employee sync and variant CAS target designs; Phase 15 catalog coverage expanded
+
+**Status: DESIGN AND READ-ONLY INVENTORY AUTHORED / NO SYNC ENABLEMENT / NOT VERIFIED.**
+
+### Phase 15 authorization inventory
+- Added `docs/PHASE-15-STATIC-AUTHORIZATION-SURFACE-INVENTORY.md` with the reviewed migration-level findings, minimum role intent, and exact closure evidence.
+- Expanded `scripts/phase15/inspect-authorization-surface.sql` to report effective table privileges, RLS/force-RLS gaps, sequence privileges, storage buckets, view security options, and default privileges in addition to policies and SECURITY DEFINER definitions.
+- Reworked `scripts/phase15/role-matrix-assertions.sql` to discover actual function overload signatures from pg_proc instead of relying on guessed function signatures; added explicit positive/negative identity test cases.
+- Static source review is not a complete RLS/RPC/storage certification. The catalog inspector remains unexecuted; Phase 15 remains open pending final-schema review and separate authenticated identity tests.
+
+### Employee cloud synchronization design
+- Added `docs/PHASE-14-EMPLOYEE-CLOUD-SYNC-DESIGN.md`.
+- Defines employee, pay-term, work-entry and append-only ledger events; atomic RPC boundaries; receipt/hash and mapping contracts; Outbox dependencies; change-feed/snapshot hydration; conflicts, reversals, role gates and acceptance cases.
+- No employee RPC, server table, mapping constraint, worker dispatch, or production migration was added. Local employee/payroll remains local-only.
+
+### Product variant CAS design
+- Added `docs/PHASE-14-PRODUCT-VARIANT-CAS-DESIGN.md`.
+- Defines a monotonic server revision, expected-base comparison, receipt-aware update/archive RPCs, stale-base and idempotency-conflict behavior, mapping/feed ordering and rollout sequence.
+- The existing zero-RPC guard remains mandatory. No CAS migration or worker enablement was implemented.
+
+**Disposition:** F14-89 closes design documentation only. Phase 14 and Phase 15 remain NOT VERIFIED / HOLD. No `src/domain/`, migration, database, production data, `master`, merge, or Vercel deployment was changed. No SQL, tests, build, lint, typecheck, or browser execution was performed.
+
+
+## 55. F14-90 — Unified sync contract, server implementation packet and RPC classification
+
+**Status: CONTRACTS CONSOLIDATED / IMPLEMENTATION BLUEPRINT READY / SOURCE RPC FAMILIES CLASSIFIED / NO ENABLEMENT OR RUNTIME VERIFICATION.**
+
+### Unified synchronization contract
+- Added `docs/PHASE-14-UNIFIED-SYNC-AND-SERVER-IMPLEMENTATION-PACKET.md`.
+- Reconciled the actual receipt architecture: financial operations use `operation_requests`; catalog and product-variant create use `sync_event_receipts`; `sync_entity_mappings` preserves local/remote identity. These are not silently merged or double-written.
+- Defined one logical receipt envelope and one retry/claim/ack/feed/snapshot contract while preserving each existing authoritative physical receipt store.
+- Specified tenant isolation, server-computed canonical hashes, same-key replay/collision behavior, atomic mutation/receipt/mapping/audit/feed boundaries, dependency ordering and response validation.
+- The packet contains ordered server execution work for employee/payroll tables/RPCs/mappings/feed/snapshot/Outbox integration and variant revision/CAS/receipt-aware update/archive RPCs.
+
+### Phase 14 safety disposition
+- Employee cloud sync remains unimplemented and undispatched. No employee event names, worker branch, mapping allow-list change, server table or RPC was enabled.
+- Variant update/archive remain guarded before RPC. No revision column or CAS RPC was added; the zero-RPC guard was not removed.
+- F14-87 two-session harness remains authored only and unexecuted.
+- No migration, `src/domain/`, production database/data, `master`, merge or Vercel deployment changed.
+
+### Phase 15 RPC classification
+- Added `docs/PHASE-15-RPC-AUTHORIZATION-CLASSIFICATION.md` covering account/bootstrap, app-admin, atomic business, delegated sync, catalog/variant and snapshot/feed RPC families.
+- Reworked `scripts/phase15/role-matrix-assertions.sql` to report all public authenticated/anon-executable function overloads against the source classification and separately surface unknown RPCs.
+- Confirmed role distinctions: sale allows cashier; purchase, expenses, returns, cancellations, stock/cash adjustments and variant/catalog maintenance are owner/manager; customer collection permits cashier while supplier settlement does not; app-admin RPCs are separately guarded by `app_admins`.
+- Explicit caution remains for membership-only day-close and snapshot/feed paths: cashier exposure and role-safe data projections need independent identity tests and product approval.
+
+**Disposition:** F14-90 closes the consolidated design/blueprint and source-level RPC classification work only. Phase 14 remains NOT VERIFIED / HOLD until employee and variant server implementation and isolated concurrency/recovery tests exist. Phase 15 remains NOT VERIFIED / HOLD until final-schema catalog, RLS/storage and independent identity tests are executed and reviewed. No SQL, tests, build, lint, typecheck, browser/device trial or deployment was run.

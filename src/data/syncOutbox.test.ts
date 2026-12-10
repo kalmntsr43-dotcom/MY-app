@@ -350,6 +350,36 @@ describe('durable sync outbox queue', () => {
     expect(independentClaim.id).toBe(independent.id)
   })
 
+
+  it('serializes simultaneous local worker claims so one Outbox event has only one active owner', async () => {
+    const first = await enqueueSyncEvent({
+      id: 'parallel-claim-event-a', storeId: 'store-parallel',
+      eventType: 'sale.created', idempotencyKey: 'parallel-claim-key-a',
+      payload: { total: 120 }, now: NOW,
+    })
+    const second = await enqueueSyncEvent({
+      id: 'parallel-claim-event-b', storeId: 'store-parallel',
+      eventType: 'purchase.created', idempotencyKey: 'parallel-claim-key-b',
+      payload: { total: 240 }, now: NOW,
+    })
+
+    const [workerA, workerB] = await Promise.all([
+      claimSyncEvents('store-parallel', 1, 30_000, NOW),
+      claimSyncEvents('store-parallel', 1, 30_000, NOW),
+    ])
+    const claims = [...workerA, ...workerB]
+
+    expect(claims).toHaveLength(2)
+    expect(new Set(claims.map((claim) => claim.id))).toEqual(new Set([first.id, second.id]))
+    expect(new Set(claims.map((claim) => claim.leaseToken)).size).toBe(2)
+    expect(await db.syncOutbox.where('storeId').equals('store-parallel').toArray()).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ id: first.id, status: 'processing' }),
+        expect.objectContaining({ id: second.id, status: 'processing' }),
+      ]),
+    )
+  })
+
   it('repairs only processing rows with missing or invalid lease expiry during Dexie v10 upgrade', async () => {
     const name = `f14-37-legacy-${crypto.randomUUID()}`
     const legacy = new Dexie(name)

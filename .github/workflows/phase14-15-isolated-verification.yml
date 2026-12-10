@@ -1,0 +1,229 @@
+name: Phase 14-15 isolated database verification
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches:
+      - master
+
+permissions:
+  contents: read
+
+concurrency:
+  group: phase14-15-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  isolated-phase14-phase15:
+    name: Isolated Phase 14 concurrency + Phase 15 identity/RLS
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      PHASE14_EVIDENCE_DIR: artifacts/phase14-15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Supabase CLI
+        uses: supabase/setup-cli@v1
+        with:
+          version: 3.5.0
+
+      - name: Install PostgreSQL client tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes postgresql-client jq curl
+
+      - name: Configure isolated Supabase ports
+        run: |
+          # Quality checks also start Supabase locally. Use a distinct API/DB
+          # port pair so concurrent workflow jobs cannot collide on the runner.
+          sed -i 's/^port = 54321$/port = 54331/' supabase/config.toml
+          sed -i 's/^port = 54322$/port = 54332/' supabase/config.toml
+
+      - name: Start clean local Supabase stack
+        run: supabase start -x studio,mailpit,vector,logflare,edge-runtime
+
+      - name: Apply repository migrations to empty local Supabase
+        run: supabase db reset --local
+
+      - name: Create synthetic Auth users and clone the migrated local database
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          mkdir -p "$PHASE14_EVIDENCE_DIR"
+          exec > >(tee -a "$PHASE14_EVIDENCE_DIR/setup.log") 2>&1
+          supabase status -o env > "$RUNNER_TEMP/supabase.env"
+          set -a
+          # Generated local CLI environment only; no repository or production secrets.
+          source "$RUNNER_TEMP/supabase.env"
+          set +a
+
+          : "${API_URL:?Supabase CLI did not expose API_URL}"
+          : "${DB_URL:?Supabase CLI did not expose DB_URL}"
+          : "${SERVICE_ROLE_KEY:?Supabase CLI did not expose local SERVICE_ROLE_KEY}"
+
+          create_auth_user() {
+            local label="$1"
+            local email="phase14-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-${label}@example.test"
+            local password payload response
+            password="$(openssl rand -hex 32)"
+            payload="$(jq -n --arg email "$email" --arg password "$password" \
+              '{email:$email,password:$password,email_confirm:true}')"
+            response="$(curl --fail --silent --show-error \
+              --retry 10 --retry-connrefused --retry-delay 1 \
+              "$API_URL/auth/v1/admin/users" \
+              -H "apikey: $SERVICE_ROLE_KEY" \
+              -H "Authorization: Bearer $SERVICE_ROLE_KEY" \
+              -H 'Content-Type: application/json' \
+              --data "$payload")"
+            printf '%s' "$response" | jq -er '.id'
+          }
+
+          USER_A="$(create_auth_user owner)"
+          USER_B="$(create_auth_user manager)"
+          USER_C="$(create_auth_user cashier)"
+          USER_D="$(create_auth_user app-admin)"
+          USER_E="$(create_auth_user suspended)"
+          USER_F="$(create_auth_user blocked)"
+          USER_G="$(create_auth_user outsider)"
+
+          {
+            echo "PHASE14_USER_A_ID=$USER_A"
+            echo "PHASE14_USER_B_ID=$USER_B"
+            echo "PHASE15_OWNER_ID=$USER_A"
+            echo "PHASE15_MANAGER_ID=$USER_B"
+            echo "PHASE15_CASHIER_ID=$USER_C"
+            echo "PHASE15_ADMIN_ID=$USER_D"
+            echo "PHASE15_SUSPENDED_ID=$USER_E"
+            echo "PHASE15_BLOCKED_ID=$USER_F"
+            echo "PHASE15_OUTSIDER_ID=$USER_G"
+            echo "PHASE14_SESSION_A_USER_ID=$USER_A"
+            echo "PHASE14_SESSION_B_USER_ID=$USER_B"
+          } >> "$GITHUB_ENV"
+
+          # Clone the migrated local Supabase database into a separate, reserved
+          # phase14_test_* database. Realtime internals are excluded and Vault secret
+          # data is omitted; neither is needed by these scenarios. All runners
+          # enforce the DB prefix and loopback-only PostgreSQL address.
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 -c 'CREATE DATABASE phase14_test_ci'
+          PHASE14_TEST_DATABASE_URL="${DB_URL%/postgres}/phase14_test_ci"
+          pg_dump --format=custom --no-owner --exclude-schema=realtime --exclude-schema=vault --exclude-table-data=vault.secrets "$DB_URL" \
+            --file "$RUNNER_TEMP/local-supabase-migrated.dump"
+          pg_restore --list "$RUNNER_TEMP/local-supabase-migrated.dump" \
+            > "$RUNNER_TEMP/restore.list"
+          # These grants belong to privileged PostgreSQL maintenance functions or
+          # optional Vault internals; neither is used by the app tests. Exclude the Vault
+          # extension TOC entries because its target schema is intentionally absent.
+          # Record every filtered entry for auditability.
+          grep -E 'pg_stat_statements_reset|pg_reload_conf|_crypto_aead_det_|supabase_vault|vault|DEFAULT ACL' "$RUNNER_TEMP/restore.list" \
+            > "$PHASE14_EVIDENCE_DIR/excluded-extension-acl.txt" || true
+          if ! grep -Eq 'pg_stat_statements_reset|pg_reload_conf|_crypto_aead_det_|supabase_vault|vault|DEFAULT ACL' "$PHASE14_EVIDENCE_DIR/excluded-extension-acl.txt"; then
+            echo "Expected restricted PostgreSQL ACL entries were not found in the archive TOC." >&2
+            exit 1
+          fi
+          grep -vE 'pg_stat_statements_reset|pg_reload_conf|_crypto_aead_det_|supabase_vault|vault|DEFAULT ACL' "$RUNNER_TEMP/restore.list" \
+            > "$RUNNER_TEMP/restore.filtered.list"
+          # The Vault extension TOC still references its target schema even though
+          # Vault internals are excluded from the dump. Create the empty schema in
+          # this disposable test database so extension metadata can restore safely.
+          psql "$PHASE14_TEST_DATABASE_URL" -Xv ON_ERROR_STOP=1 \
+            -c "CREATE SCHEMA IF NOT EXISTS vault AUTHORIZATION postgres"
+          pg_restore --use-list="$RUNNER_TEMP/restore.filtered.list" \
+            --exit-on-error --no-owner \
+            --dbname "$PHASE14_TEST_DATABASE_URL" \
+            "$RUNNER_TEMP/local-supabase-migrated.dump"
+
+          TEST_DB_NAME="$(psql "$PHASE14_TEST_DATABASE_URL" -XAtq -v ON_ERROR_STOP=1 \
+            -c 'select current_database()')"
+          test "$TEST_DB_NAME" = "phase14_test_ci"
+          echo "PHASE14_TEST_DATABASE_URL=$PHASE14_TEST_DATABASE_URL" >> "$GITHUB_ENV"
+
+          CODE="$(openssl rand -hex 24 | tr '[:lower:]' '[:upper:]')"
+          echo "PHASE14_ACTIVATION_CODE=$CODE" >> "$GITHUB_ENV"
+          echo "PHASE15_STORE_ID=$(python3 -c 'import uuid; print(uuid.uuid4())')" >> "$GITHUB_ENV"
+          echo "PHASE15_PRODUCT_ID=$(python3 -c 'import uuid; print(uuid.uuid4())')" >> "$GITHUB_ENV"
+
+          {
+            echo "## Isolated Phase 14/15 database"
+            echo "- Local Supabase migrations: applied to an ephemeral runner database."
+            echo "- Synthetic Auth identities: 7 distinct users."
+            echo "- Test database: $TEST_DB_NAME (loopback-only)."
+            echo "- Production credentials: not used."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Run Phase 14 concurrency, activation race, and Phase 15 identity matrix
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          mkdir -p "$PHASE14_EVIDENCE_DIR"
+          LOG="$PHASE14_EVIDENCE_DIR/verification.log"
+          {
+            echo "=== Read-only Phase 14 financial RPC contract inventory ==="
+            psql "$PHASE14_TEST_DATABASE_URL" -X -v ON_ERROR_STOP=1 \
+              -f scripts/phase14/inspect-financial-rpc-contracts.sql
+
+            echo "=== Install test-only Phase 14 adapter ==="
+            psql "$PHASE14_TEST_DATABASE_URL" -X -v ON_ERROR_STOP=1 \
+              -f scripts/phase14/install-test-adapter.sql
+
+            echo "=== Prepare isolated Phase 14 financial fixtures ==="
+            psql "$PHASE14_TEST_DATABASE_URL" -X -v ON_ERROR_STOP=1 \
+              -v PHASE14_USER_A_ID="$PHASE14_USER_A_ID" \
+              -v PHASE14_USER_B_ID="$PHASE14_USER_B_ID" \
+              -f scripts/phase14/prepare-fixtures.sql
+
+            for scenario in last_unit_sale concurrent_debt_payments sale_vs_purchase_settlement; do
+              echo "=== Phase 14 financial scenario: $scenario ==="
+              bash scripts/phase14/run-financial-two-session.sh "$scenario"
+            done
+
+            echo "=== Prepare and execute single-use activation-code race ==="
+            psql "$PHASE14_TEST_DATABASE_URL" -X -v ON_ERROR_STOP=1 \
+              -v PHASE14_USER_A_ID="$PHASE14_USER_A_ID" \
+              -v PHASE14_USER_B_ID="$PHASE14_USER_B_ID" \
+              -v PHASE14_ACTIVATION_CODE="$PHASE14_ACTIVATION_CODE" \
+              -f scripts/phase14/prepare-activation-fixture.sql
+            bash scripts/phase14/run-activation-redemption-race.sh
+
+            echo "=== Read-only Phase 15 authorization and RLS inventories ==="
+            psql "$PHASE14_TEST_DATABASE_URL" -X -v ON_ERROR_STOP=1 \
+              -f scripts/phase15/inspect-authorization-surface.sql
+            psql "$PHASE14_TEST_DATABASE_URL" -X -v ON_ERROR_STOP=1 \
+              -f scripts/phase15/role-matrix-assertions.sql
+
+            echo "=== Prepare and execute Phase 15 real identity contexts ==="
+            psql "$PHASE14_TEST_DATABASE_URL" -X -v ON_ERROR_STOP=1 \
+              -v PHASE15_OWNER_ID="$PHASE15_OWNER_ID" \
+              -v PHASE15_MANAGER_ID="$PHASE15_MANAGER_ID" \
+              -v PHASE15_CASHIER_ID="$PHASE15_CASHIER_ID" \
+              -v PHASE15_ADMIN_ID="$PHASE15_ADMIN_ID" \
+              -v PHASE15_SUSPENDED_ID="$PHASE15_SUSPENDED_ID" \
+              -v PHASE15_BLOCKED_ID="$PHASE15_BLOCKED_ID" \
+              -v PHASE15_OUTSIDER_ID="$PHASE15_OUTSIDER_ID" \
+              -v PHASE15_STORE_ID="$PHASE15_STORE_ID" \
+              -v PHASE15_PRODUCT_ID="$PHASE15_PRODUCT_ID" \
+              -f scripts/phase15/prepare-runtime-fixtures.sql
+            bash scripts/phase15/run-runtime-identity-matrix.sh
+
+            echo "PHASE14_FINANCIAL_AND_ACTIVATION=PASS"
+            echo "PHASE15_IDENTITY_RLS_RPC_STORAGE=PASS"
+          } 2>&1 | tee "$LOG"
+
+          {
+            echo "## Phase 14/15 verification"
+            tail -n 80 "$LOG"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload verification evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: phase14-15-isolated-verification-${{ github.run_id }}-${{ github.run_attempt }}
+          path: artifacts/phase14-15/
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: Stop local Supabase stack
+        if: always()
+        run: supabase stop --no-backup

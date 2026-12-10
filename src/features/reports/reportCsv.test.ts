@@ -1,0 +1,57 @@
+import { describe, expect, it } from 'vitest'
+import { buildReportCsv, type ReportData } from './reportCsv'
+
+const report = {
+  range: { start: '2026-12-10', end: '2026-12-10' },
+  sales: 1250, grossSales: 1500, returnedSales: 250, costOfGoods: 700,
+  unknownCostLineCount: 1, hasUnknownCosts: true, expenses: 100, damageCost: 20,
+  profit: 430, cashIn: 1000, cashOut: 300, cashBalance: 5000,
+  currentCustomerDebt: 200, currentSupplierDebt: 300,
+  purchaseAmount: 900, purchaseReturnAmount: 100, netPurchaseAmount: 800,
+  purchaseCashPaid: 600, purchaseCreditPaid: 300,
+  productQuantities: [{ productId: 'p1', name: 'قهوة', quantity: 4 }],
+  categoryProfitability: [{
+    key: 'food', name: 'مواد غذائية', category: 'مواد غذائية',
+    quantitySold: 5, quantityReturned: 1, sales: 1500, returnedSales: 250,
+    cost: 800, returnedCost: 100, unknownCostLines: 1,
+    netQuantity: 4, netSales: 1250, netCost: 700, grossProfit: 550,
+  }],
+  variantProfitability: [],
+  supplierPurchaseAnalysis: [{
+    supplierId: 's1', name: 'مورد، رئيسي', invoiceCount: 2, lines: 3,
+    purchaseAmount: 900, returnedAmount: 100, netPurchaseAmount: 800,
+    cashPaid: 600, creditPaid: 300,
+  }],
+  productPurchaseAnalysis: [{
+    key: 'p1', productId: 'p1', productName: 'قهوة', category: 'مواد غذائية',
+    variantLabel: 'كيس "كبير"', quantity: 5, returnedQuantity: 1, netQuantity: 4,
+    amount: 900, returnedAmount: 100, netAmount: 800, averageUnitCost: 160,
+    costUnitLabel: 'للحبة',
+    supplierComparison: [{
+      supplierId: 's1', name: 'مورد، رئيسي', quantity: 5, amount: 900,
+      netQuantity: 4, netAmount: 800, averageUnitCost: 200, invoiceCount: 2,
+    }],
+  }],
+  purchaseCostHistory: [{
+    key: 'line-1', dateKey: '2026-12-10', productName: '=HYPERLINK("x")',
+    variantLabel: 'عادي', supplierName: 'مورد', quantity: 5, unitCost: 180,
+    enteredQuantity: 5, enteredUnit: 'حبة', lineTotal: 900,
+  }],
+} as unknown as ReportData
+
+describe('تصدير التقارير إلى CSV', () => {
+  it('يضيف UTF-8 BOM ويصدر الملخص والتفاصيل العربية والقيم المالية', () => {
+    const csv = buildReportCsv(report)
+    expect(csv.charCodeAt(0)).toBe(0xFEFF)
+    expect(csv).toContain('"صافي الربح التقديري"')
+    expect(csv).toContain('"قهوة"')
+    expect(csv).toContain('"1250"')
+    expect(csv).toContain('"مورد، رئيسي"')
+    expect(csv).toContain('"كيس ""كبير""؛ تكلفة الوحدة للحبة"')
+    expect(csv.endsWith('\r\n')).toBe(true)
+  })
+  it('يحمي النصوص التي قد تفسرها برامج الجداول كصيغ', () => {
+    const csv = buildReportCsv(report)
+    expect(csv).toContain('"\'=HYPERLINK(""x"")"')
+  })
+})

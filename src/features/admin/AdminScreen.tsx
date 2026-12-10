@@ -1,17 +1,8 @@
 import { useEffect, useState } from 'react'
 import { getSupabaseClient } from '../../supabaseClient'
+import { parseAccountAccessRows, type AccountAccessRow } from './accountAccessParser'
 
-interface AccountRow {
-  user_id: string
-  email: string
-  status: 'active' | 'blocked'
-  trial_started_at: string
-  trial_days: number
-  subscription_until: string | null
-  remaining_days: number
-  access_mode: 'trial' | 'subscription' | 'expired' | 'blocked'
-}
-
+type AccountRow = AccountAccessRow
 export function AdminScreen() {
   const [accounts, setAccounts] = useState<AccountRow[]>([])
   const [durationDays, setDurationDays] = useState('365')
@@ -29,8 +20,9 @@ export function AdminScreen() {
     try {
       const { data, error: rpcError } = await getSupabaseClient().rpc('admin_list_account_access')
       if (rpcError) throw rpcError
-      setAccounts(Array.isArray(data) ? data as AccountRow[] : [])
+      setAccounts(parseAccountAccessRows(data))
     } catch (caught) {
+      setAccounts([])
       setError(caught instanceof Error ? caught.message : 'تعذر تحميل حسابات التطبيق')
     } finally {
       setLoading(false)
