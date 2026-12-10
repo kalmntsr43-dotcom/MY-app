@@ -24,22 +24,23 @@ command -v psql >/dev/null 2>&1 || {
 }
 
 # Never print the connection URL: it may contain credentials.
-identity="$(psql "$PHASE14_TEST_DATABASE_URL" -XAtq -v ON_ERROR_STOP=1 \
-  -c "select current_database() || '|' || coalesce(inet_server_addr()::text, 'local-socket')")"
-database_name="${identity%%|*}"
-server_address="${identity#*|}"
+# Validate the host from the supplied connection URL, not inet_server_addr().
+# A local Docker port-forward can expose a container-private server address even
+# though the client connected only to loopback on the runner host.
+connection_host="$(python3 -c 'import os, urllib.parse; print(urllib.parse.urlsplit(os.environ["PHASE14_TEST_DATABASE_URL"]).hostname or "")')"
+case "$connection_host" in
+  localhost|127.*|::1) ;;
+  *)
+    echo "Refusing non-loopback PostgreSQL URL host '$connection_host'." >&2
+    exit 77
+    ;;
+esac
 
+database_name="$(psql "$PHASE14_TEST_DATABASE_URL" -XAtq -v ON_ERROR_STOP=1 -c "select current_database()")"
 if [[ "$database_name" != phase14_test_* ]]; then
   echo "Refusing database '$database_name': name must start with phase14_test_." >&2
   exit 77
 fi
-case "$server_address" in
-  127.*|::1|local-socket) ;;
-  *)
-    echo "Refusing non-local PostgreSQL server '$server_address'." >&2
-    exit 77
-    ;;
-esac
 
 tmp_dir="$(mktemp -d "${TMPDIR:-/tmp}/phase14-two-session.XXXXXX")"
 cleanup() { rm -rf "$tmp_dir"; }
