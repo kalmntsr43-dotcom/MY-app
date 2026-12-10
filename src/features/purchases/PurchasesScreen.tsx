@@ -116,7 +116,7 @@ export function PurchasesScreen({ store }: Props) {
         const variant = line.variantId ? await db.productVariants.get(line.variantId) : undefined
         return {
           valid: Boolean(product && product.storeId === store.id && (!line.variantId || (variant && variant.storeId === store.id && variant.productId === line.productId))),
-          draft: { productId: line.productId, variantId: line.variantId, quantity: String(line.quantity), unit: line.unit, unitCost: String(line.unitCost), variantLabel: purchaseVariantLabel(variant) },
+          draft: { productId: line.productId, variantId: line.variantId, quantity: String(line.quantity), unit: line.unit, unitCost: String(line.unitCost), variantLabel: line.variantId ? purchaseVariantLabel(variant) : undefined },
         }
       }))
       if (!active) return
