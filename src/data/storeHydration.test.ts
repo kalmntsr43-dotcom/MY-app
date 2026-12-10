@@ -181,7 +181,7 @@ describe('استعادة محل إلى جهاز فارغ', () => {
     const result = await hydrateEmptyStoreFromSnapshot(minimalSnapshot())
 
     expect(result.counts).toMatchObject({ products: 1, customers: 1 })
-    expect(await db.stores.get(storeId)).toMatchObject({ id: storeId, storeId, role: 'owner' })
+    expect(await db.stores.get(storeId)).toMatchObject({ id: storeId, storeId, role: 'owner', syncStatus: 'linked' })
     expect(await db.products.get(productId)).toMatchObject({ name: 'منتج مستعاد', quantity: 7, storeId })
     expect(await db.customers.where('storeId').equals(storeId).count()).toBe(1)
     expect(await db.syncEntityMappings.count()).toBe(2)
