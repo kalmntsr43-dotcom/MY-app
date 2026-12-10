@@ -89,9 +89,9 @@ export function EmployeesScreen({ store }: { store: Store }) {
   useEffect(() => { void refresh('').catch((caught) => setError(caught instanceof Error ? caught.message : 'تعذر تحميل بيانات الموظفين.')) }, [store.id, cloudEnabled])
   useEffect(() => { if (selectedId) void refresh(selectedId).catch((caught) => setError(caught instanceof Error ? caught.message : 'تعذر تحديث بيانات الموظف.')) }, [selectedId])
 
-  async function run(action: () => Promise<unknown>, message: string, afterSuccess?: () => void, refreshId = selectedId) {
+  async function run(action: () => Promise<unknown>, message: string, afterSuccess?: () => void, refreshId: string | (() => string) = selectedId) {
     setBusy(true); setError(''); setSuccess('')
-    try { await action(); await refresh(refreshId); afterSuccess?.(); setSuccess(message) }
+    try { await action(); await refresh(typeof refreshId === 'function' ? refreshId() : refreshId); afterSuccess?.(); setSuccess(message) }
     catch (caught) { setError(caught instanceof Error ? caught.message : 'تعذر تنفيذ العملية.') }
     finally { setBusy(false) }
   }
@@ -118,7 +118,7 @@ export function EmployeesScreen({ store }: { store: Store }) {
         </div>
         <details className="mt-4 rounded-xl border border-slate-200 p-3" open={!employees.length}>
           <summary className="min-h-10 cursor-pointer py-2 font-extrabold text-[#C94D0B]">إضافة موظف</summary>
-          <form className="mt-3 space-y-2" onSubmit={e=>{e.preventDefault();const fingerprint=JSON.stringify([name,phone,jobTitle,startedOn]);const key=getActionKey('create',fingerprint);void run(async()=>{let employeeId:string;if(cloudEnabled){employeeId=await createCloudEmployee({storeId:store.id,fullName:name,phone,jobTitle,startedOn,idempotencyKey:key})}else{const item=await createEmployee({storeId:store.id,fullName:name,phone,jobTitle,startedOn});employeeId=item.id}setName('');setPhone('');setJobTitle('');await refresh(employeeId)},'تم تسجيل الموظف.',()=>clearActionKey('create'),employeeId)}}>
+          <form className="mt-3 space-y-2" onSubmit={e=>{e.preventDefault();const fingerprint=JSON.stringify([name,phone,jobTitle,startedOn]);const key=getActionKey('create',fingerprint);let createdEmployeeId=selectedId;void run(async()=>{if(cloudEnabled){createdEmployeeId=await createCloudEmployee({storeId:store.id,fullName:name,phone,jobTitle,startedOn,idempotencyKey:key})}else{const item=await createEmployee({storeId:store.id,fullName:name,phone,jobTitle,startedOn});createdEmployeeId=item.id}setName('');setPhone('');setJobTitle('');},'تم تسجيل الموظف.',()=>clearActionKey('create'),()=>createdEmployeeId)}}>
             <input required value={name} onChange={e=>setName(e.target.value)} placeholder="اسم الموظف *" className="min-h-12 w-full rounded-xl border px-3"/>
             <input value={phone} onChange={e=>setPhone(e.target.value)} placeholder="رقم الهاتف (اختياري)" className="min-h-12 w-full rounded-xl border px-3"/>
             <input list="employee-job-options" value={jobTitle} onChange={e=>setJobTitle(e.target.value)} placeholder="المسمى أو المهمة — اختر أو اكتب واحفظ" className="min-h-12 w-full rounded-xl border px-3"/>
