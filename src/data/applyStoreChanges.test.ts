@@ -165,6 +165,50 @@ describe('مزامنة سجلات الموظفين عبر سجل التغيير�
     expect(await db.syncCursors.get(storeId)).toMatchObject({ revision: 1 })
   })
 
+  it('يربط reversed_by_ledger_entry_id إلى المعرّف المحلي لحركة العكس', async () => {
+    await applyStoreChangeTransaction(storeId, employeeSyncTransaction())
+    const reversalId = '95000000-0000-4000-8000-000000000191'
+    const originalId = employeeLedgerRemoteId
+    const reversal: StoreChangeTransaction = {
+      revision: 2, transactionId: 192, committedAt: at,
+      changes: [
+        {
+          sequenceNo: 1, entityType: 'employeeLedgerEntry', entityId: reversalId,
+          operation: 'upsert',
+          rowData: {
+            id: reversalId, store_id: storeId, employee_id: employeeRemoteId,
+            movement_type: 'reversal', amount_yer: 1154,
+            payable_delta: -1154, advance_balance_delta: 0,
+            date_key: '2026-12-08', related_entry_id: originalId,
+            reversal_of_id: originalId, description: 'عكس حركة سابقة',
+            reason: 'تصحيح', idempotency_key: 'employee-reversal-key-191',
+            created_at: at, updated_at: at,
+          },
+        },
+        {
+          sequenceNo: 2, entityType: 'employeeWorkEntry', entityId: employeeWorkRemoteId,
+          operation: 'upsert',
+          rowData: {
+            id: employeeWorkRemoteId, store_id: storeId, employee_id: employeeRemoteId,
+            pay_term_id: employeePayTermRemoteId, work_date: '2026-12-08',
+            work_unit: 'day', quantity: 1, status: 'reversed',
+            reversed_by_ledger_entry_id: reversalId,
+            approved_by: 'owner-191', approved_at: at,
+            idempotency_key: 'employee-work-key-191', created_at: at, updated_at: at,
+          },
+        },
+      ],
+    }
+
+    await applyStoreChangeTransaction(storeId, reversal)
+
+    expect(await db.employeeWorkEntries.get(employeeWorkRemoteId))
+      .toMatchObject({ status: 'reversed', reversedByEntryId: reversalId })
+    expect(await db.employeeLedgerEntries.get(reversalId))
+      .toMatchObject({ movementType: 'reversal', reversalOfId: originalId, relatedEntryId: originalId })
+    expect(await db.syncCursors.get(storeId)).toMatchObject({ revision: 2 })
+  })
+
   it('يرفض استحقاقاً يشير إلى سجل عمل غير معروف دون تحريك مؤشر المزامنة', async () => {
     const broken = employeeSyncTransaction()
     broken.changes[0].rowData.work_entry_id = '93999999-0000-4000-8000-000000000191'
