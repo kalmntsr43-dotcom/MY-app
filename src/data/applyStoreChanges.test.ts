@@ -173,6 +173,16 @@ describe('تطبيق سجل التغييرات على قاعدة الجهاز', 
       retailPrice: 150, wholesalePrice: 130, reorderLevel: 0, archived: false,
       createdAt: at, updatedAt: at,
     })
+    await db.productVariants.add({
+      id: localVariantId, storeId, productId: localProductId,
+      attributes: { color: 'أحمر' }, quantity: 2, stockValue: 200, unitCost: 100,
+      retailPrice: 150, wholesalePrice: 130, reorderLevel: 0, archived: false,
+      createdAt: at, updatedAt: at,
+    })
+    await db.syncEntityMappings.add({
+      id: 'mapping-variant-line-191', storeId, entityType: 'productVariant',
+      localId: localVariantId, remoteId: remoteVariantId, createdAt: at, updatedAt: at,
+    })
     const transaction: StoreChangeTransaction = {
       revision: 1, transactionId: 101, committedAt: at,
       changes: [
@@ -181,7 +191,8 @@ describe('تطبيق سجل التغييرات على قاعدة الجهاز', 
           operation: 'upsert',
           rowData: {
             id: saleLineId, store_id: storeId, sale_id: saleId,
-            product_id: remoteProductId, quantity: 2, entered_quantity: 2,
+            product_id: remoteProductId, variant_id: remoteVariantId,
+            quantity: 2, entered_quantity: 2,
             entered_unit: 'piece', unit_price: 150, line_total: 300,
             cost: 200, cost_known: true, created_at: at,
           },
@@ -204,7 +215,7 @@ describe('تطبيق سجل التغييرات على قاعدة الجهاز', 
     expect(await db.sales.get(saleId)).toMatchObject({
       total: 300,
       lines: [{
-        lineId: saleLineId, productId: localProductId, quantity: 2,
+        lineId: saleLineId, productId: localProductId, variantId: localVariantId, quantity: 2,
         unitPrice: 150, lineTotal: 300, cost: 200, costKnown: true,
       }],
     })
