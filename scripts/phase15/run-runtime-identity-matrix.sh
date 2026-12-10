@@ -12,6 +12,21 @@ set -Eeuo pipefail
 : "${PHASE15_BLOCKED_ID:?Set PHASE15_BLOCKED_ID}"
 : "${PHASE15_OUTSIDER_ID:?Set PHASE15_OUTSIDER_ID}"
 
+# Validate the supplied client URL host and reserved database name before any SQL runs.
+connection_host="$(python3 -c 'import os, urllib.parse; print(urllib.parse.urlsplit(os.environ["PHASE14_TEST_DATABASE_URL"]).hostname or "")')"
+case "$connection_host" in
+  localhost|127.*|::1) ;;
+  *)
+    echo "Refusing non-loopback PostgreSQL URL host '$connection_host'." >&2
+    exit 77
+    ;;
+esac
+database_name="$(psql "$PHASE14_TEST_DATABASE_URL" -XAtq -v ON_ERROR_STOP=1 -c "select current_database()")"
+if [[ "$database_name" != phase14_test_* ]]; then
+  echo "Refusing database '$database_name': name must start with phase14_test_." >&2
+  exit 77
+fi
+
 identity_script="scripts/phase15/assert-runtime-identity.sql"
 
 run_identity() {
