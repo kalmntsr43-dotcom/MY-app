@@ -81,7 +81,10 @@ This first implementation intentionally does not attempt an automatic merge. Mer
 
 The backup retains pending Outbox rows and their original `idempotencyKey` values. This prevents a device transfer from silently losing locally committed work. It does not claim that a remote request is completed merely because it appears in the backup.
 
-## Remaining work / known limits
+## Integration status and remaining work / known limits
+
+The new portable API and its tests are committed, but the existing Settings screen has not yet been switched from the legacy schemaVersion 2 flow. Do not treat the current Settings UI as using the new full-device format yet. The next implementation step must add a safe restore entry before first-store creation/onboarding (or another verified empty-database entry point); simply wiring the importer into the current Settings screen would fail closed because that screen is opened after a store already exists.
+
 
 1. Add a user-facing export/download and file-selection flow wired to this portable format.
 2. Decide how to recover expired `processing` leases on a restored device; the current payload preserves lease fields without rewriting them.
