@@ -98,6 +98,12 @@ export function InventoryScreen({ store }: Props) {
       const latest = pending[pending.length - 1]
       if (!latest) return
       const command = latest.payload as { productId: string; variantId?: string; actualQuantity?: number; quantity?: number; note?: string }
+      const product = await db.products.get(command.productId)
+      const variant = command.variantId ? await db.productVariants.get(command.variantId) : undefined
+      if (!product || product.storeId !== store.id || (command.variantId && (!variant || variant.storeId !== store.id || variant.productId !== product.id))) {
+        setError('تعذر التحقق من الصنف في مسودة المخزون. لا تنفذها قبل مراجعة الصنف أو حذف المسودة المحلية بعد التأكد من نتيجة المحاولة السابقة.')
+        return
+      }
       setPendingInventoryAction(latest.operationType === 'stock-count' ? 'count' : 'damage')
       setProductId(command.productId)
       setVariantId(command.variantId ?? '')
