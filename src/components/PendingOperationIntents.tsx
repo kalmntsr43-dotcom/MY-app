@@ -29,7 +29,7 @@ export function PendingOperationIntents({ intents, onDiscard }: Props) {
         {intents.map((intent) => (
           <li key={intent.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-white/80 p-3 dark:bg-slate-900/60">
             <span className="text-sm font-semibold text-slate-800 dark:text-slate-100">{labels[intent.operationType] ?? intent.operationType} · {new Date(intent.updatedAt).toLocaleString('ar')}</span>
-            <button type="button" onClick={() => { if (window.confirm('هل تريد تجاهل هذه المسودة وحذف مفتاح نيتها المحلي؟')) onDiscard(intent) }} className="min-h-9 rounded-lg border border-red-300 px-3 text-sm font-bold text-red-700 hover:bg-red-50 dark:border-red-800 dark:text-red-300">تجاهل المسودة</button>
+            <button type="button" onClick={() => { if (window.confirm('هل أنت متأكد أن العملية لم تُسجل بالفعل؟ حذف المفتاح المحلي قد يمنع إعادة محاولة آمنة إذا كانت محاولة سابقة قد نجحت دون وصول التأكيد.')) onDiscard(intent) }} className="min-h-9 rounded-lg border border-red-300 px-3 text-sm font-bold text-red-700 hover:bg-red-50 dark:border-red-800 dark:text-red-300">حذف المسودة المحلية</button>
           </li>
         ))}
       </ul>
