@@ -611,3 +611,19 @@ Updated `src/data/syncDependencies.test.ts` to cover:
 - Pending payloads are queryable through `listPendingOperationIntents` / `findPendingOperationIntent`. The screens do not yet automatically restore the visible form/cart after reload; exact-command resubmission is required for reuse. Dedicated UI rehydration remains a follow-up.
 - Pending intents are local to one Dexie installation and intentionally excluded from portable business backups to avoid replaying stale commands on another installation.
 - No `src/domain/` changes, SQL, Supabase, production data, master, merge or deployment. F14-04 remains unchanged. Phase 14 remains **NOT VERIFIED / HOLD**.
+
+
+## 27. F14-21 pending operation draft restoration
+
+**Status: screen restoration and explicit local dismissal implemented; final verification deferred.**
+
+- Added shared `PendingOperationIntents` recovery notice and `discardPendingOperationIntent(id)`. Dismissal requires confirmation and warns about the lost-response ambiguity.
+- Quick sale restores customer, cart lines, variants, prices, discount and settlement split.
+- Purchase restores supplier and purchase lines/costs; payment restores party and payment fields.
+- Cash restores expense/withdrawal fields and guards against submitting the wrong operation type.
+- Returns/cancellations restore invoice, line, quantity/refund mode or reason and guard action type.
+- Inventory restores product/variant and count/damage fields and guards action type.
+- The newest pending command is rehydrated. Remaining pending rows stay visible; after completion/dismissal the next one is loaded.
+- Added an explicit-discard test while preserving other pending IDs/keys. Tests are authored but not run.
+- Recovery covers previously submitted intents only, not unsent form drafts. It is local to the same Dexie database, not cross-device. Dismissal deletes only the local record and should be used only after considering whether a prior request may already have committed.
+- No `src/domain/`, SQL, Supabase, production data, master, merge or deployment changes. F14-04 remains active. Phase 14 remains **NOT VERIFIED / HOLD**.
