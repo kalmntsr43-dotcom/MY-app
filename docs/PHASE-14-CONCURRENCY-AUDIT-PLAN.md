@@ -2928,7 +2928,7 @@ No tests, lint, typecheck, build, browser/IndexedDB, isolated PostgreSQL, or dev
 Added focused cases without changing `src/domain/`, production code paths, SQL, or database state:
 
 - `src/data/syncOutbox.test.ts`: concurrently request two one-event claims for the same store and assert each Outbox row has exactly one active owner/token. This covers concurrent local worker claims in IndexedDB; it is **not** a PostgreSQL/server-session concurrency test.
-- `src/data/applyStoreChanges.test.ts`: apply a valid first change followed by an unsupported delete in the same feed revision and assert the entire revision rolls back (original product, mapping count, and cursor remain unchanged).
+- `src/data/applyStoreChanges.test.ts`: stage a valid product update, then fail while assembling a later sale-line patch whose mapped parent sale is absent; assert Dexie rolls back the earlier product write and leaves the feed cursor unchanged.
 - `src/data/applyStoreChanges.test.ts`: replay an already-applied revision and assert it is a no-op without duplicate rows or mappings and without changing the cursor.
 - Existing focused coverage remains in place for lost RPC response with exact event-key/payload replay, stale lease fencing, idempotency-key payload mismatch, durable conflict preservation, same-device restore, and feed download pagination.
 
