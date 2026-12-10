@@ -152,7 +152,7 @@ export async function createPortableOfflineBackup(): Promise<PortableOfflineBack
   for (const store of stores) {
     if (store.syncStatus !== 'linked' || !source.syncCursors.some((raw) => {
       const cursor = raw as Record<string, unknown>
-      return cursor.storeId === store.id && Number.isSafeInteger(cursor.revision) && (cursor.revision as number) >= 0
+      return cursor.storeId === store.id && typeof cursor.revision === 'number' && Number.isSafeInteger(cursor.revision) && cursor.revision >= 0
     })) {
       throw new Error('لا يمكن النقل قبل اكتمال الربط السحابي ووجود مؤشر مزامنة موثوق لكل محل.')
     }
