@@ -71,16 +71,17 @@ export function validateBackup(value: unknown): { valid: boolean; message: strin
   if (!record.tables || typeof record.tables !== 'object' || Array.isArray(record.tables)) {
     return { valid: false, message: 'لا يحتوي الملف على بيانات الجداول' }
   }
+  const tables = record.tables as Record<string, unknown[]>
   if (record.schemaVersion === 2) {
     for (const name of ['employees','employeePayTerms','employeeWorkEntries','employeeLedgerEntries']) {
-      if (record.tables[name] === undefined) record.tables[name] = []
+      if (tables[name] === undefined) tables[name] = []
     }
   }
   if (record.schemaVersion === 2) {
     record = { ...record, schemaVersion: SCHEMA_VERSION }
   }
   for (const name of tableNames) {
-    const rows = record.tables[name]
+    const rows = tables[name]
     if (!Array.isArray(rows)) return { valid: false, message: `جدول مفقود في النسخة: ${name}` }
     const ids = new Set<string>()
     for (const row of rows) {
@@ -96,7 +97,7 @@ export function validateBackup(value: unknown): { valid: boolean; message: strin
       ids.add(item.id)
     }
   }
-  if (record.tables.stores.length === 0) {
+  if (tables.stores.length === 0) {
     return { valid: false, message: 'النسخة لا تحتوي على أي محل؛ رُفض الاستيراد لحماية البيانات الحالية' }
   }
   // Validate foreign keys and store ownership before the import transaction can clear live data.
@@ -414,8 +415,8 @@ export function validateBackup(value: unknown): { valid: boolean; message: strin
         (entry.reversalOfId && (!original || original.storeId !== entry.storeId || original.employeeId !== entry.employeeId)) ||
         (entry.relatedEntryId && (!related || related.storeId !== entry.storeId || related.employeeId !== entry.employeeId)) ||
         (entry.movementType === 'reversal' && (!original || original.movementType === 'reversal' || typeof entry.reason !== 'string' || !entry.reason.trim() ||
-          entry.amountYer !== original.amountYer || entry.payableDelta !== -original.payableDelta ||
-          entry.advanceBalanceDelta !== -original.advanceBalanceDelta || reversedEntryIds.has(String(original.id)))) ||
+          entry.amountYer !== original.amountYer || entry.payableDelta !== -(original.payableDelta as number) ||
+          entry.advanceBalanceDelta !== -(original.advanceBalanceDelta as number) || reversedEntryIds.has(String(original.id)))) ||
         (entry.movementType !== 'reversal' && entry.reversalOfId !== undefined)) {
       return invalidReference('حركة موظف غير صالحة أو عكس غير مطابق للأصل أو مرتبط بسجل من محل آخر')
     }
@@ -430,9 +431,9 @@ export function validateBackup(value: unknown): { valid: boolean; message: strin
     const expected = entry.movementType === 'wage_accrual' || entry.movementType === 'bonus_accrual'
       ? [entry.amountYer, 0]
       : entry.movementType === 'advance_issued' ? [0, entry.amountYer]
-      : entry.movementType === 'payment' || entry.movementType === 'deduction' ? [-entry.amountYer, 0]
-      : entry.movementType === 'advance_repayment' ? [0, -entry.amountYer]
-      : entry.movementType === 'advance_recovery' ? [-entry.amountYer, -entry.amountYer]
+      : entry.movementType === 'payment' || entry.movementType === 'deduction' ? [-(entry.amountYer as number), 0]
+      : entry.movementType === 'advance_repayment' ? [0, -(entry.amountYer as number)]
+      : entry.movementType === 'advance_recovery' ? [-(entry.amountYer as number), -(entry.amountYer as number)]
       : null
     if (expected && (entry.payableDelta !== expected[0] || entry.advanceBalanceDelta !== expected[1])) {
       return invalidReference('أثر حركة الموظف لا يطابق نوعها ومبلغها')
