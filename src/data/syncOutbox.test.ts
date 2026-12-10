@@ -266,15 +266,15 @@ describe('durable sync outbox queue', () => {
 
   it('rotates dependency-deferred rows behind independent due events', async () => {
     const first = await enqueueSyncEvent({
-      storeId: 'store-a', eventType: 'sale.created',
+      id: 'deferred-event-1', storeId: 'store-a', eventType: 'sale.created',
       idempotencyKey: 'deferred-rotation-first', payload: { schemaVersion: 1 }, now: NOW,
     })
     const second = await enqueueSyncEvent({
-      storeId: 'store-a', eventType: 'purchase.created',
+      id: 'deferred-event-2', storeId: 'store-a', eventType: 'purchase.created',
       idempotencyKey: 'deferred-rotation-second', payload: { schemaVersion: 1 }, now: NOW,
     })
     const independent = await enqueueSyncEvent({
-      storeId: 'store-a', eventType: 'customer.created',
+      id: 'independent-event-3', storeId: 'store-a', eventType: 'customer.created',
       idempotencyKey: 'deferred-rotation-independent', payload: { schemaVersion: 1 }, now: NOW,
     })
 
