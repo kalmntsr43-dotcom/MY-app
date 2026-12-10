@@ -32,6 +32,7 @@ async function getOrCreateIntent<TPayload>(
       fingerprint,
       idempotencyKey: crypto.randomUUID(),
       payload: input.payload,
+      executionState: 'needs_review',
       createdAt: now,
       updatedAt: now,
     }
@@ -50,7 +51,22 @@ export async function executeWithOperationIntent<TPayload, TResult>(
   execute: (idempotencyKey: string) => Promise<TResult>,
 ): Promise<TResult> {
   const intent = await getOrCreateIntent(input)
-  const result = await execute(intent.idempotencyKey)
+  await db.operationIntents.update(intent.id, {
+    executionState: 'executing',
+    updatedAt: new Date().toISOString(),
+  })
+  let result: TResult
+  try {
+    result = await execute(intent.idempotencyKey)
+  } catch (error) {
+    // A crashed attempt remains "executing"; only a caught rejection with a
+    // durable local outcome check may later be eligible for explicit discard.
+    await db.operationIntents.update(intent.id, {
+      executionState: 'needs_review',
+      updatedAt: new Date().toISOString(),
+    })
+    throw error
+  }
   await db.operationIntents.delete(intent.id)
   return result
 }
@@ -75,6 +91,34 @@ export async function findPendingOperationIntent(
     .first()
 }
 
+/**
+ * A local intent can be discarded only after a completed attempt was rejected
+ * and both durable evidence stores prove that the local business transaction
+ * did not commit. Domain operations write their operation log and Outbox event
+ * atomically, so either marker blocks deletion. Legacy/unknown and crashed
+ * "executing" intents must be retried with their original key instead.
+ */
 export async function discardPendingOperationIntent(id: string): Promise<void> {
-  await db.operationIntents.delete(id)
+  await db.transaction('rw', db.operationIntents, db.operations, db.syncOutbox, async () => {
+    const intent = await db.operationIntents.get(id)
+    if (!intent) return
+    if (intent.executionState !== 'needs_review') {
+      throw new Error('لا يمكن حذف هذه النية بأمان؛ حالتها غير مؤكدة. أعد المحاولة بالمفتاح الأصلي أولاً.')
+    }
+    const outboxEvent = await db.syncOutbox
+      .where('[storeId+idempotencyKey]')
+      .equals([intent.storeId, intent.idempotencyKey])
+      .first()
+    if (outboxEvent) {
+      throw new Error('لا يمكن حذف النية؛ يوجد حدث مزامنة محفوظ بالمفتاح نفسه. اترك المزامنة تعيد المحاولة.')
+    }
+    const operation = await db.operations
+      .where('[storeId+idempotencyKey]')
+      .equals([intent.storeId, intent.idempotencyKey])
+      .first()
+    if (operation) {
+      throw new Error('لا يمكن حذف النية؛ يوجد سجل عملية محلي بهذا المفتاح. أعد المحاولة بالمفتاح الأصلي لاستعادة نتيجتها.')
+    }
+    await db.operationIntents.delete(id)
+  })
 }
