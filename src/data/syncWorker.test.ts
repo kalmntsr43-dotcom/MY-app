@@ -1401,6 +1401,59 @@ describe('ordered sync worker', () => {
     expect(rpc).not.toHaveBeenCalled()
   })
 
+
+  it('holds variant update/archive events as conflicts until the server supports base-version guards', async () => {
+    const rpc = vi.fn()
+    vi.mocked(getSupabaseClient).mockReturnValue({ rpc } as never)
+    const variant = {
+      id: '94000000-0000-4000-8000-000000000001',
+      storeId: STORE_ID,
+      productId: '94000000-0000-4000-8000-000000000002',
+      quantity: 0,
+      stockValue: 0,
+      unitCost: 0,
+      retailPrice: 150,
+      wholesalePrice: 120,
+      reorderLevel: 0,
+      archived: false,
+      attributes: { size: 'M' },
+      updatedAt: '2026-12-10T12:01:00.000Z',
+    }
+    const baseVariant = { ...variant, retailPrice: 100, updatedAt: '2026-12-10T11:00:00.000Z' }
+    const update = await enqueueSyncEvent({
+      storeId: STORE_ID,
+      eventType: 'productVariant.updated',
+      idempotencyKey: 'variant-update-cas-required-001',
+      payload: { schemaVersion: 1, variant, baseVariant },
+    })
+    const archive = await enqueueSyncEvent({
+      storeId: STORE_ID,
+      eventType: 'productVariant.archived',
+      idempotencyKey: 'variant-archive-cas-required-001',
+      payload: {
+        schemaVersion: 1,
+        variant: { ...variant, archived: true },
+        baseVariant: variant,
+      },
+    })
+
+    const result = await processSyncQueue(STORE_ID)
+
+    expect(result).toMatchObject({ claimed: 2, synced: 0, failed: 2, remaining: 2 })
+    expect(rpc).not.toHaveBeenCalled()
+    expect(await db.syncOutbox.get(update.id)).toMatchObject({
+      status: 'conflict',
+      failureCategory: 'business_conflict',
+      idempotencyKey: 'variant-update-cas-required-001',
+      payload: { variant, baseVariant },
+    })
+    expect(await db.syncOutbox.get(archive.id)).toMatchObject({
+      status: 'conflict',
+      failureCategory: 'business_conflict',
+      idempotencyKey: 'variant-archive-cas-required-001',
+    })
+  })
+
   it('replays a failed Outbox request with the exact original event key', async () => {
     const rpc = mockRpc()
     const customerId = '92000000-0000-4000-8000-000000000001'
