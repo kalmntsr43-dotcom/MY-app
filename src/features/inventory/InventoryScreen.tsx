@@ -148,7 +148,9 @@ export function InventoryScreen({ store }: Props) {
         { storeId: store.id, operationType: 'stock-count', payload: command },
         (idempotencyKey) => recordStockCount(store.id, productId, command.actualQuantity, undefined, idempotencyKey, undefined, variantId || undefined),
       )
-      setPendingIntents((await listPendingOperationIntents(store.id)).filter((intent) => intent.operationType === 'stock-count' || intent.operationType === 'inventory-damage'))
+      const remainingIntents = (await listPendingOperationIntents(store.id)).filter((intent) => intent.operationType === 'stock-count' || intent.operationType === 'inventory-damage')
+      setPendingIntents(remainingIntents)
+      if (remainingIntents.length > 0) setRecoveryRevision((value) => value + 1)
       setPendingInventoryAction(null)
       setSuccess(`فرق الجرد: ${count.difference}`)
       await reload()
