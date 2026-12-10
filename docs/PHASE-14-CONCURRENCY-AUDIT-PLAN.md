@@ -406,3 +406,37 @@ Updated `src/data/syncDependencies.test.ts` to cover:
 - No changes to `master`, the eight existing stores, or the ten accounts.
 - Focused tests are authored but not run. Full tests, lint, typecheck, build, practical multi-device verification, and Vercel deployment remain deferred until all planned development stages are complete.
 - Phase 14 remains **NOT VERIFIED / HOLD** pending its acceptance evidence.
+
+
+## 20. F14-14 dependency-wait queue fairness and worker handling
+
+**Status: source changes and focused tests authored; not executed.** This work separates a missing prerequisite from an RPC failure so an event waiting for a product/variant mapping does not accumulate retry penalties or monopolize the front of the Outbox.
+
+### Findings before the change
+
+- The worker already iterated through every event claimed in a batch; a dependency miss did not break the loop, so independent events later in that same batch could still run.
+- However, a missing mapping was raised as a generic error and sent through `releaseSyncEvent`. The Outbox therefore incremented `attempts` and applied exponential transient backoff (up to the existing cap), even though no RPC had been attempted and no business failure had occurred.
+- Candidate selection was FIFO by `createdAt`. Repeatedly blocked older events could occupy a limited claim batch ahead of newer independent work, especially when the number of blocked rows exceeded the batch limit.
+
+### F14-14 changes
+
+- Added `deferSyncEvent` in `src/data/syncOutbox.ts`. It requires the current unexpired lease token, returns the row to `pending`, clears lease ownership, records the missing-dependency reason, and schedules another check after 30 seconds by default.
+- Deferral preserves the event ID, event type, store, idempotency key, payload, and `attempts`. It does not classify the missing mapping as transient/permanent or increment retry count.
+- Added optional `dependencyDeferredAt` metadata to the Outbox record. Claim ordering prioritizes ordinary due work before dependency-deferred rows; deferred rows are rotated by their most recent deferral time, so a repeatedly blocked prefix does not permanently occupy every limited batch while independent work is waiting.
+- Updated `processSyncQueue` to stop the heartbeat and defer a missing-dependency event under its current lease, then continue to the next claimed event. Lease loss is still respected; a stale worker cannot defer another worker's claim.
+- Actual RPC failures continue through the existing `releaseSyncEvent` classification and retry/conflict handling. A later non-dependency failure clears the deferral scheduling marker.
+
+### Focused tests authored
+
+- Outbox deferral preserves event identity, payload and zero retry attempts, and does not become claimable before its short deferral window expires.
+- Queue-order test verifies that ordinary independent due work is selected ahead of rows already deferred for missing dependencies.
+- Worker test creates a variant-create event waiting for its parent product mapping followed by an independent customer-create event; it asserts the customer RPC proceeds while the variant event remains pending with zero attempts.
+- These tests are authored only and have not been run.
+
+### Safety and verification boundary
+
+- No `src/domain/` changes, accounting formulas, stock calculations, or business RPC contracts.
+- No SQL/migration edits, Supabase project access, or production database access.
+- F14-04 remains intact: `productVariant.updated` and `productVariant.archived` stay fail-closed.
+- No changes to `master`, the eight existing stores, or the ten accounts.
+- Full tests, lint, typecheck, build, multi-device verification, and Vercel deployment remain deferred. Phase 14 remains **NOT VERIFIED / HOLD** pending acceptance evidence.
