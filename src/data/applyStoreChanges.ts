@@ -275,11 +275,12 @@ async function validateVariantReferences(
     db.productVariants.where('storeId').equals(storeId).toArray(),
   ])
   const availableProductIds = new Set(existingProducts.map((item) => item.id))
-  const existingVariantByLocalId = new Map(existingVariants.map((item) => [item.id, item]))
+  const existingVariantByLocalId = new Map(
+    existingVariants.map((item) => [item.id, item] as const),
+  )
   const availableVariantLocalIds = new Set(existingVariants.map((item) => item.id))
   const variantParentByRemoteId = new Map<string, string>()
   const incomingProductIds = new Set<string>()
-  const incomingVariantIds = new Set<string>()
 
   for (const change of changes) {
     if (change.operation !== 'upsert') continue
@@ -309,7 +310,6 @@ async function validateVariantReferences(
       throw new Error('متغير المنتج يشير إلى منتج غير موجود على هذا الجهاز.')
     }
     variantParentByRemoteId.set(remoteId, localProductId)
-    incomingVariantIds.add(localId)
     availableVariantLocalIds.add(localId)
   }
 
@@ -339,9 +339,6 @@ async function validateVariantReferences(
     }
   }
 
-  // Keep this explicit: incoming variant IDs are accepted only when their
-  // upsert is part of this same revision and is not pinned by a conflict.
-  for (const id of incomingVariantIds) availableVariantLocalIds.add(id)
 }
 
 async function chooseLocalId(
