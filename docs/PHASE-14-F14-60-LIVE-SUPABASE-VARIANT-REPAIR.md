@@ -50,9 +50,21 @@ Catalog queries after migration confirmed:
 - sync state rows are now 8 because the two stores that previously had no state row received the required zero-revision state row before receipt creation;
 - no critical Supabase issues were returned by the post-change issue scan.
 
-## 4. Explicit limits
+## 4. Rollback-only live smoke test
 
-- No live variant RPC was invoked because there are no variants and no synthetic business records were created in the real project.
+A transaction-scoped smoke test was executed against one existing store using its current owner identity. Inside one explicit transaction it:
+- inserted a temporary zero-stock piece product;
+- invoked `apply_product_variant_sync_event` and verified the new `productVariant` mapping;
+- verified the Change Feed trigger emitted the variant upsert;
+- replayed the same local variant identity and verified the same remote ID was returned;
+- called `begin_store_snapshot` twice with the same request key and verified the same snapshot ID/base revision;
+- verified the snapshot contained exactly one matching variant row with consistent entity and store identity.
+
+The transaction was explicitly rolled back. A post-rollback query confirmed zero persisted test products, variants, mappings, and snapshot request rows. This is a successful transactional smoke test, not a substitute for a full suite or two-session concurrency proof.
+
+## 5. Explicit limits
+
+- No test product, variant, mapping, feed row, or snapshot request remains in the live database.
 - No real two-session concurrency harness was run. The lock ordering is aligned with the existing trigger, but the seven concurrency schedules from F14-57 remain an acceptance requirement.
 - Client tests from F14-58/F14-59 remain authored but not run.
 - No lint, typecheck, build, browser, IndexedDB, multi-device, or full financial regression suite was run.
