@@ -150,6 +150,27 @@ function snapshotWithEmployeeLedger(): StoreSnapshot {
   return value
 }
 
+function snapshotWithReversedEmployeeWork(): StoreSnapshot {
+  const value = snapshotWithEmployeeLedger()
+  const work = value.rows.find((item) => item.entity_type === 'employeeWorkEntry')
+  if (!work) throw new Error('missing employee work fixture')
+  work.row_data.status = 'reversed'
+  work.row_data.reversed_by_ledger_entry_id = '95000000-0000-4000-8000-000000000141'
+  value.rows.push(row(10, 'employeeLedgerEntry', {
+    id: '95000000-0000-4000-8000-000000000141', store_id: storeId,
+    employee_id: '91000000-0000-4000-8000-000000000141',
+    movement_type: 'reversal', amount_yer: 1154,
+    payable_delta: -1154, advance_balance_delta: 0,
+    date_key: '2026-12-08', related_entry_id: '94000000-0000-4000-8000-000000000141',
+    reversal_of_id: '94000000-0000-4000-8000-000000000141',
+    description: 'عكس حركة سابقة', reason: 'تصحيح',
+    idempotency_key: 'employee-reversal-key-141',
+    created_at: '2026-12-08T09:12:00.000Z', updated_at: '2026-12-08T09:12:00.000Z',
+  }))
+  value.totalRows = value.rows.length
+  return value
+}
+
 beforeEach(async () => {
   await db.delete()
   await db.open()
@@ -360,6 +381,22 @@ describe('استعادة سجلات الموظفين من اللقطة السح�
       expect(await db.syncEntityMappings.where('entityType').equals(entityType as never).count()).toBe(1)
     }
     expect(await db.syncCursors.get(storeId)).toMatchObject({ revision: 23 })
+  })
+
+  it('يربط مؤشر عكس العمل بحركة دفتر الأجور لا بسجل عمل آخر', async () => {
+    await hydrateEmptyStoreFromSnapshot(snapshotWithReversedEmployeeWork())
+
+    expect(await db.employeeWorkEntries.get('93000000-0000-4000-8000-000000000141'))
+      .toMatchObject({
+        status: 'reversed',
+        reversedByEntryId: '95000000-0000-4000-8000-000000000141',
+      })
+    expect(await db.employeeLedgerEntries.get('95000000-0000-4000-8000-000000000141'))
+      .toMatchObject({
+        movementType: 'reversal',
+        reversalOfId: '94000000-0000-4000-8000-000000000141',
+        relatedEntryId: '94000000-0000-4000-8000-000000000141',
+      })
   })
 
   it('يرفض اتفاق أجر يشير إلى موظف غير موجود قبل أي كتابة محلية', async () => {
