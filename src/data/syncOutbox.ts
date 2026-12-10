@@ -1,3 +1,4 @@
+import type { Table } from 'dexie'
 import { db, type SyncEventType, type SyncOutboxRecord } from './db'
 import { classifySyncFailure } from './syncErrors'
 
@@ -44,7 +45,16 @@ function serializePayload(payload: Record<string, unknown>): string {
   return serialized
 }
 
-export async function enqueueSyncEvent(input: QueueSyncEventInput): Promise<SyncOutboxRecord> {
+/**
+ * Inserts an Outbox event using the caller's existing Dexie transaction.
+ * The caller must include syncOutbox in that transaction together with every
+ * business table being changed, so the business write and event commit/rollback
+ * as one unit.
+ */
+export async function enqueueSyncEventInTransaction(
+  input: QueueSyncEventInput,
+  outbox: Table<SyncOutboxRecord, string>,
+): Promise<SyncOutboxRecord> {
   assertText(input.storeId, 'المحل', 128)
   assertText(input.eventType, 'نوع العملية', 64)
   assertText(input.idempotencyKey, 'مفتاح العملية', 160)
@@ -52,34 +62,42 @@ export async function enqueueSyncEvent(input: QueueSyncEventInput): Promise<Sync
   const now = input.now ?? new Date()
   if (!Number.isFinite(now.getTime())) throw new Error('تاريخ إنشاء حدث المزامنة غير صالح.')
 
-  return db.transaction('rw', db.syncOutbox, async () => {
-    const existing = await db.syncOutbox
-      .where('[storeId+idempotencyKey]')
-      .equals([input.storeId, input.idempotencyKey])
-      .first()
-    if (existing) {
-      if (existing.eventType !== input.eventType || JSON.stringify(existing.payload) !== payloadJson) {
-        throw new Error('مفتاح المزامنة مستخدم لعملية مختلفة.')
-      }
-      return existing
+  const existing = await outbox
+    .where('[storeId+idempotencyKey]')
+    .equals([input.storeId, input.idempotencyKey])
+    .first()
+  if (existing) {
+    if (existing.eventType !== input.eventType || JSON.stringify(existing.payload) !== payloadJson) {
+      throw new Error('مفتاح المزامنة مستخدم لعملية مختلفة.')
     }
+    return existing
+  }
 
-    const timestamp = now.toISOString()
-    const record: SyncOutboxRecord = {
-      id: input.id ?? crypto.randomUUID(),
-      storeId: input.storeId,
-      eventType: input.eventType,
-      idempotencyKey: input.idempotencyKey,
-      payload: JSON.parse(payloadJson) as Record<string, unknown>,
-      status: 'pending',
-      attempts: 0,
-      nextAttemptAt: timestamp,
-      createdAt: timestamp,
-      updatedAt: timestamp,
-    }
-    await db.syncOutbox.add(record)
-    return record
-  })
+  const timestamp = now.toISOString()
+  const record: SyncOutboxRecord = {
+    id: input.id ?? crypto.randomUUID(),
+    storeId: input.storeId,
+    eventType: input.eventType,
+    idempotencyKey: input.idempotencyKey,
+    payload: JSON.parse(payloadJson) as Record<string, unknown>,
+    status: 'pending',
+    attempts: 0,
+    nextAttemptAt: timestamp,
+    createdAt: timestamp,
+    updatedAt: timestamp,
+  }
+  await outbox.add(record)
+  return record
+}
+
+/**
+ * Standalone convenience wrapper. Domain mutations that need atomic Outbox
+ * delivery must call enqueueSyncEventInTransaction inside their own transaction.
+ */
+export async function enqueueSyncEvent(input: QueueSyncEventInput): Promise<SyncOutboxRecord> {
+  return db.transaction('rw', db.syncOutbox, () =>
+    enqueueSyncEventInTransaction(input, db.syncOutbox),
+  )
 }
 
 export async function claimSyncEvents(
