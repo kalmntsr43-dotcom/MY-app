@@ -143,6 +143,14 @@ for each row execute function public.validate_employee_ledger_reversal();
 
 
 
+alter table public.cash_movements drop constraint if exists cash_movements_movement_type_check;
+alter table public.cash_movements add constraint cash_movements_movement_type_check
+  check (movement_type = any (array[
+    'sale','purchase','customer_payment','supplier_payment','expense','withdrawal','opening',
+    'cash_deposit','sale_return','purchase_return','damage','stock_count','sale_cancel','purchase_cancel',
+    'employee_payment','employee_advance_issued','employee_advance_repayment','employee_reversal'
+  ]::text[]));
+
 alter table public.employees add column if not exists idempotency_key text;
 create unique index if not exists employees_store_idempotency_key_idx on public.employees(store_id,idempotency_key) where idempotency_key is not null;
 
