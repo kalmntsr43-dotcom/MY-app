@@ -159,7 +159,7 @@ export async function validateSameDeviceRecoveryBackup(
       candidate.mode !== 'same_device_recovery') {
     return { valid: false, message: 'إصدار أو نوع نسخة الاستعادة غير مدعوم' }
   }
-  if (typeof expectedDeviceId !== 'string' || !expectedDeviceId.trim() || expectedDeviceId.length > 256 ||
+  if (typeof expectedDeviceId !== 'string' || !expectedDeviceId.trim() || expectedDeviceId.length > 256 || expectedDeviceId.length > 256 ||
       typeof candidate.deviceId !== 'string' || candidate.deviceId !== expectedDeviceId) {
     return { valid: false, message: 'هذه النسخة لا تخص هوية هذا الجهاز؛ رُفضت الاستعادة' }
   }
