@@ -199,9 +199,15 @@ export async function hydrateEmptyStoreFromSnapshot(
     lines: mapReturnLines(get('purchaseReturnLine').filter((line) => line.purchaseReturnId === row.id), 'purchase'),
   }) as unknown as PurchaseReturn)
   const dayCloses = get('dayClose').map((row) => base(row, snapshot.storeId) as unknown as DayClose)
+  const syncEntityMappings = get('syncEntityMapping')
   const remoteProductIdByLocal = new Map(
-    get('syncEntityMapping')
+    syncEntityMappings
       .filter((row) => row.entityType === 'product')
+      .map((row) => [String(row.localEntityId), String(row.remoteEntityId)]),
+  )
+  const remoteVariantIdByLocal = new Map(
+    syncEntityMappings
+      .filter((row) => row.entityType === 'productVariant')
       .map((row) => [String(row.localEntityId), String(row.remoteEntityId)]),
   )
   const suspendedCarts = get('suspendedCart').map((row) => {
@@ -209,9 +215,13 @@ export async function hydrateEmptyStoreFromSnapshot(
     const lines = Array.isArray(cart.lines) ? cart.lines.map((rawLine) => {
       const line = record(rawLine, 'سطر السلة المعلقة')
       const localProductId = text(line.productId, 'منتج السلة المعلقة')
+      const localVariantId = typeof line.variantId === 'string' ? line.variantId : undefined
       return {
         ...line,
         productId: remoteProductIdByLocal.get(localProductId) ?? localProductId,
+        variantId: localVariantId
+          ? remoteVariantIdByLocal.get(localVariantId) ?? localVariantId
+          : undefined,
       }
     }) : []
     return { ...cart, lines } as unknown as SuspendedCart
@@ -310,7 +320,10 @@ export async function hydrateEmptyStoreFromSnapshot(
   }
   for (const cart of suspendedCarts) {
     if (cart.customerId) requireReference(customerIds.has(cart.customerId), 'عميل السلة المعلقة')
-    for (const line of cart.lines) requireReference(productIds.has(line.productId), 'منتج السلة المعلقة')
+    for (const line of cart.lines) {
+      requireReference(productIds.has(line.productId), 'منتج السلة المعلقة')
+      validateVariantReference(line.productId, line.variantId)
+    }
   }
 
   const mappingRows: Array<{
