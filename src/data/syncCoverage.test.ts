@@ -24,12 +24,13 @@ const expectedPrimaryEntityByEvent = {
   'customer.created': 'customer',
   'supplier.created': 'supplier',
   'debt.opening_created': 'debt',
+  'day_close.created': 'dayClose',
 } as const
 
 describe('phase 12 sync contract coverage', () => {
-  it('keeps all 21 upload commands mapped to an explicit primary entity', () => {
-    expect(SUPPORTED_SYNC_EVENTS).toHaveLength(21)
-    expect(new Set(SUPPORTED_SYNC_EVENTS).size).toBe(21)
+  it('keeps all 22 upload commands mapped to an explicit primary entity', () => {
+    expect(SUPPORTED_SYNC_EVENTS).toHaveLength(22)
+    expect(new Set(SUPPORTED_SYNC_EVENTS).size).toBe(22)
     expect(SUPPORTED_SYNC_EVENTS).toEqual(expect.arrayContaining(Object.keys(expectedPrimaryEntityByEvent)))
 
     for (const [eventType, entityType] of Object.entries(expectedPrimaryEntityByEvent)) {
@@ -37,9 +38,9 @@ describe('phase 12 sync contract coverage', () => {
     }
   })
 
-  it('keeps the 24 receive entities distinct from upload commands', () => {
-    expect(SUPPORTED_STORE_CHANGE_ENTITY_TYPES).toHaveLength(24)
-    expect(new Set(SUPPORTED_STORE_CHANGE_ENTITY_TYPES).size).toBe(24)
+  it('keeps the 28 receive entities distinct from upload commands', () => {
+    expect(SUPPORTED_STORE_CHANGE_ENTITY_TYPES).toHaveLength(28)
+    expect(new Set(SUPPORTED_STORE_CHANGE_ENTITY_TYPES).size).toBe(28)
 
     const specialFeedOnlyTypes = SUPPORTED_STORE_CHANGE_ENTITY_TYPES.filter((type) =>
       type === 'store' || type === 'dayClose' || type === 'suspendedCart',
