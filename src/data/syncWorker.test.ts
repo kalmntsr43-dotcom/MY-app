@@ -1792,8 +1792,9 @@ it('renews the active Outbox lease while a remote RPC is still pending', async (
   } finally {
     vi.useRealTimers()
   }
+})
 
-  it('defers an event waiting for a parent/variant mapping and still syncs independent events', async () => {
+it('defers an event waiting for a parent/variant mapping and still syncs independent events', async () => {
     const rpc = mockRpc()
     const variantId = '94000000-0000-4000-8000-000000000001'
     const productId = '95000000-0000-4000-8000-000000000001'
