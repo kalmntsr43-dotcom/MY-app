@@ -380,6 +380,42 @@ describe('تطبيق سجل التغييرات على قاعدة الجهاز', 
     })
   })
 
+  it('يرفض متغير سطر الفاتورة بلا ربط محلي قبل حفظ الفاتورة', async () => {
+    await seedVariant({ includeVariantMapping: false })
+    const saleId = '40000000-0000-4000-8000-000000000199'
+    const lineId = '50000000-0000-4000-8000-000000000199'
+    const transaction: StoreChangeTransaction = {
+      revision: 1, transactionId: 101, committedAt: at,
+      changes: [
+        {
+          sequenceNo: 1, entityType: 'saleLine', entityId: lineId, operation: 'upsert',
+          rowData: {
+            id: lineId, store_id: storeId, sale_id: saleId,
+            product_id: remoteProductId, variant_id: remoteVariantId,
+            quantity: 1, entered_quantity: 1, entered_unit: 'piece',
+            unit_price: 150, line_total: 150, cost: 100, cost_known: true,
+            created_at: at,
+          },
+        },
+        {
+          sequenceNo: 2, entityType: 'sale', entityId: saleId, operation: 'upsert',
+          rowData: {
+            id: saleId, store_id: storeId, date_key: '2026-12-08',
+            subtotal: 150, discount: 0, total: 150, cash_paid: 150,
+            credit_paid: 0, status: 'confirmed', idempotency_key: 'sale-variant-199',
+            created_at: at, updated_at: at,
+          },
+        },
+      ],
+    }
+
+    await expect(applyStoreChangeTransaction(storeId, transaction))
+      .rejects.toThrow('تعذر ربط متغير المنتج المرتبط')
+    expect(await db.sales.count()).toBe(0)
+    expect(await db.syncEntityMappings.where('entityType').equals('saleLine').count()).toBe(0)
+    expect(await db.syncCursors.get(storeId)).toMatchObject({ revision: 0 })
+  })
+
   it('يرفض مرجع متغير بلا ربط محلي ولا يحرك المؤشر', async () => {
     await seedVariant({ includeVariantMapping: false })
     await expect(applyStoreChangeTransaction(storeId, tx(1, 'damage', 'damage-missing-map-191', {
