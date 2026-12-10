@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Boxes, House, Shirt, ShoppingBasket, Smartphone, Sparkles, Store as StoreIcon } from 'lucide-react'
+import { Boxes, ChefHat, House, Shirt, ShoppingBasket, Smartphone, Sparkles, Store as StoreIcon } from 'lucide-react'
 import { completeFirstRun } from '../../domain/setup'
 import { getSupabaseClient } from '../../supabaseClient'
 import type { Store } from '../../domain/types'
@@ -114,8 +114,8 @@ export function FirstRunWizard({ onComplete }: Props) {
         <header className="mb-6 text-center">
           <div className="mx-auto mb-4 grid size-14 place-items-center rounded-2xl bg-[#0f2a47] text-2xl font-black text-orange-300 shadow-lg shadow-slate-900/10">د</div>
           <p className="text-sm font-bold text-[#e8590c]">دفتر المحل الذكي</p>
-          <h1 className="mt-2 text-[1.7rem] font-black tracking-tight text-[#0f2a47] sm:text-3xl">لنجهّز محلك في خطوات بسيطة</h1>
-          <p className="mx-auto mt-2 max-w-lg text-sm leading-7 text-slate-600">أدخل المعلومات الأساسية الآن، ويمكنك إكمال بقية تفاصيل المحل لاحقاً.</p>
+          <h1 className="mt-2 text-[1.7rem] font-black tracking-tight text-[#0f2a47] sm:text-3xl">{activity === 'restaurant' ? 'لنجهّز مطعمك في خطوات بسيطة' : 'لنجهّز محلك في خطوات بسيطة'}</h1>
+          <p className="mx-auto mt-2 max-w-lg text-sm leading-7 text-slate-600">{activity === 'restaurant' ? 'اختر نشاط المطعم، ثم جهّز قائمة الطعام والطلبات بعد الدخول.' : 'أدخل المعلومات الأساسية الآن، ويمكنك إكمال بقية تفاصيل المحل لاحقاً.'}</p>
           <div className="mx-auto mt-4 inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-600">
             <span className={`size-2 rounded-full ${isOnline ? 'bg-emerald-500' : 'bg-amber-500'}`} />
             إعداد المحل · {isOnline ? 'سيُحفظ محلياً ثم ينتظر الربط' : 'غير متصل — الحفظ محلي فقط'}
@@ -124,11 +124,11 @@ export function FirstRunWizard({ onComplete }: Props) {
 
         <section className="space-y-5 rounded-[24px] border border-slate-200/90 bg-white p-4 shadow-[0_14px_42px_rgba(15,42,71,0.07)] sm:p-6 md:p-7">
           <label className="block">
-            <span className="mb-2 block text-sm font-bold text-[#0f2238]">اسم المحل</span>
+            <span className="mb-2 block text-sm font-bold text-[#0f2238]">{activity === 'restaurant' ? 'اسم المطعم' : 'اسم المحل'}</span>
             <input
               autoFocus
               className="min-h-[52px] w-full rounded-xl border border-slate-200 bg-slate-50/70 px-4 text-sm outline-none transition hover:border-slate-300 focus:border-[#e8590c] focus:bg-white focus:ring-4 focus:ring-orange-500/10"
-              placeholder="مثال: بقالة النور"
+              placeholder={activity === 'restaurant' ? 'مثال: مطعم المذاق' : 'مثال: بقالة النور'}
               value={storeName}
               maxLength={160}
               onChange={(event) => setStoreName(event.target.value)}
@@ -137,9 +137,10 @@ export function FirstRunWizard({ onComplete }: Props) {
 
           <fieldset className="min-w-0">
             <legend className="mb-2 block text-sm font-bold text-[#0f2238]">اختر نوع النشاط التجاري</legend>
-            <p className="mb-3 text-xs leading-6 text-slate-500">اختر الفئة الأقرب لطبيعة محلك. هذا الاختيار يحدد تصنيف النشاط فقط.</p>
+            <p className="mb-3 text-xs leading-6 text-slate-500">{activity === 'restaurant' ? 'سيظهر لك قسم المطعم والطلبات وقائمة الطعام بدلاً من إظهاره للأنشطة الأخرى.' : 'اختر الفئة الأقرب لطبيعة محلك.'}</p>
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
               {([
+                { value: 'restaurant', label: 'مطعم', hint: 'قائمة طعام وطلبات وطاولات', Icon: ChefHat },
                 { value: 'grocery', label: 'بقالة وسوبرماركت', hint: 'مواد غذائية واستهلاكية', Icon: ShoppingBasket },
                 { value: 'electronics', label: 'إلكترونيات وجوالات', hint: 'أجهزة وملحقات', Icon: Smartphone },
                 { value: 'clothing', label: 'ملابس وأحذية', hint: 'ملابس ومقاسات', Icon: Shirt },
