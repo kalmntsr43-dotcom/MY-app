@@ -76,6 +76,9 @@ export function validateBackup(value: unknown): { valid: boolean; message: strin
       if (record.tables[name] === undefined) record.tables[name] = []
     }
   }
+  if (record.schemaVersion === 2) {
+    record = { ...record, schemaVersion: SCHEMA_VERSION }
+  }
   for (const name of tableNames) {
     const rows = record.tables[name]
     if (!Array.isArray(rows)) return { valid: false, message: `جدول مفقود في النسخة: ${name}` }
