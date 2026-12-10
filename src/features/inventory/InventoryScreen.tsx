@@ -180,7 +180,10 @@ export function InventoryScreen({ store }: Props) {
         { storeId: store.id, operationType: 'inventory-damage', payload: command },
         (idempotencyKey) => recordDamage({ ...command, idempotencyKey }),
       )
-      setPendingIntents((await listPendingOperationIntents(store.id)).filter((intent) => intent.operationType === 'stock-count' || intent.operationType === 'inventory-damage'))
+      const remainingIntents = (await listPendingOperationIntents(store.id)).filter((intent) => intent.operationType === 'stock-count' || intent.operationType === 'inventory-damage')
+      setPendingIntents(remainingIntents)
+      setPendingInventoryAction(null)
+      if (remainingIntents.length > 0) setRecoveryRevision((value) => value + 1)
       setSuccess('تم تسجيل التلف وتحديث المخزون')
       await reload()
     } catch (caught) {
