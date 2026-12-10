@@ -115,6 +115,21 @@ Any delete operation for an entity other than `suspendedCart` is rejected. A tra
 - `applyStoreChangeTransaction` compares every incoming revision with the current cursor inside the same Dexie transaction. A revision at or below the cursor returns `already_applied`; the new regression test applies revisions 1 and 2, then replays revision 1 and asserts that the newer row and cursor remain unchanged.
 - No worker/outbox/apply implementation defect was established that warrants changing runtime behavior in this pass. The changes are regression tests and documentation only; do not interpret the tests as executed or as a real two-device validation.
 
-## 8. Scope and safety boundaries
+## 8. Concurrent edits and out-of-order delivery by entity
+
+| Entity | Outbound local edit support | Conflict boundary | Change Feed ordering |
+|---|---|---|---|
+| Product | Create, update, archive | Update/archive send `baseProduct` to the atomic catalog conflict-guard RPC; stale base can be surfaced as a conflict | Global store revision gate prevents stale transaction replay |
+| Product variant | Create, update, archive | Update/archive validate the local `baseVariant` snapshot but do not send it to the server RPC; concurrent remote edits remain last-write-wins until a separately approved atomic server guard exists | Global store revision gate prevents stale transaction replay |
+| Customer | Create only | No dedicated `customer.updated` Outbox event or optimistic update guard exists in the current event union | Incoming customer upserts are revision-ordered with all other store entities |
+| Supplier | Create only | No dedicated `supplier.updated` Outbox event or optimistic update guard exists in the current event union | Incoming supplier upserts are revision-ordered with all other store entities |
+
+- Added a worker test that keeps `customer.updated` and `supplier.updated` event records pending without attempting an RPC. This makes the current unsupported outbound-update boundary explicit rather than treating them as protected updates.
+- Added a direct assertion that the product-variant update RPC arguments do not contain `p_base_variant`. This is a regression marker for the known server-side concurrency gap, not a claim that the gap is solved.
+- Added a Change Feed test that applies older then newer values for product, product variant, customer, and supplier, subsequently replays all four old revisions, and asserts that none of the four local records or the revision-8 cursor regresses.
+- The Change Feed revision is store-global, not a per-entity timestamp comparison. It protects against stale/reordered committed transactions only when they carry their original revision and the cursor gate remains atomic. It does not create outbound conflict detection for entity types lacking guarded RPCs.
+- Do not claim full two-device edit conflict protection for variants, customers, or suppliers. Customer/supplier update support and the variant atomic guard require separately scoped design work; no SQL or domain changes are included here.
+
+## 9. Scope and safety boundaries
 
 This phase may change sync orchestration, parser validation, local Outbox behavior, tests, and documentation only. Do not change accounting or inventory domain calculations, SQL migrations, Supabase production data, store/user records, `master`, or Vercel deployment. Full test execution and hands-on two-device trials remain deferred to the final validation station as requested.
