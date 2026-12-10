@@ -1609,11 +1609,13 @@ describe('ordered sync worker', () => {
   it('syncs a credit purchase with supplier, invoice-line and debt mappings', async () => {
     const rpc = mockRpc()
     const productId = '91000000-0000-4000-8000-000000000001'
+    const variantId = '91000000-0000-4000-8000-000000000006'
     const supplierId = '91000000-0000-4000-8000-000000000002'
     const purchaseId = '91000000-0000-4000-8000-000000000003'
     const lineId = '91000000-0000-4000-8000-000000000004'
     const debtId = '91000000-0000-4000-8000-000000000005'
     await saveSyncEntityMapping({ storeId: STORE_ID, entityType: 'product', localId: productId, remoteId: '91010000-0000-4000-8000-000000000001' })
+    await saveSyncEntityMapping({ storeId: STORE_ID, entityType: 'productVariant', localId: variantId, remoteId: '91010000-0000-4000-8000-000000000006' })
     await saveSyncEntityMapping({ storeId: STORE_ID, entityType: 'supplier', localId: supplierId, remoteId: '91010000-0000-4000-8000-000000000002' })
 
     const purchase = {
@@ -1629,9 +1631,12 @@ describe('ordered sync worker', () => {
       lines: [{
         lineId,
         productId,
+        variantId,
+        variantLabelSnapshot: 'M / أزرق',
         quantity: 2,
         enteredQuantity: 2,
         enteredUnit: 'piece',
+        conversionFactorSnapshot: 1,
         unitCost: 100,
         lineTotal: 200,
       }],
@@ -1670,8 +1675,8 @@ describe('ordered sync worker', () => {
         conversion_factor_snapshot: null,
         unit_cost: 100,
         line_total: 200,
-        variant_id: null,
-        variant_label_snapshot: null,
+        variant_id: '91010000-0000-4000-8000-000000000006',
+        variant_label_snapshot: 'M / أزرق',
       }],
     }))
     expect(await getSyncEntityMapping(STORE_ID, 'purchase', purchaseId)).toMatchObject({
