@@ -4,10 +4,10 @@ begin;
 
 -- CREATE SCHEMA intentionally fails if private already exists; review its owner/ACLs separately.
 
-create schema private authorization postgres;
-revoke all on schema private from public, anon, authenticated;
+create schema phase10_private authorization postgres;
+revoke all on schema phase10_private from public, anon, authenticated;
 
-create table if not exists private.store_snapshot_requests (
+create table if not exists phase10_private.store_snapshot_requests (
   store_id uuid not null references public.stores(id) on delete cascade,
   user_id uuid not null references auth.users(id) on delete cascade,
   request_key text not null check (length(trim(request_key)) between 8 and 160),
@@ -18,12 +18,12 @@ create table if not exists private.store_snapshot_requests (
   primary key (store_id,user_id,request_key)
 );
 
-alter table private.store_snapshot_requests enable row level security;
-alter table private.store_snapshot_requests force row level security;
-revoke all on private.store_snapshot_requests from public, anon, authenticated;
+alter table phase10_private.store_snapshot_requests enable row level security;
+alter table phase10_private.store_snapshot_requests force row level security;
+revoke all on phase10_private.store_snapshot_requests from public, anon, authenticated;
 
 -- Preserve all request identities still represented by snapshot rows.
-insert into private.store_snapshot_requests(
+insert into phase10_private.store_snapshot_requests(
   store_id,user_id,request_key,snapshot_id,created_at,expires_at,status
 )
 select store_id,user_id,request_key,id,created_at,expires_at,'active'
@@ -68,7 +68,7 @@ begin
 
   select snapshot_id, expires_at, status
     into v_snapshot_id, v_request_expires_at, v_request_status
-  from private.store_snapshot_requests
+  from phase10_private.store_snapshot_requests
   where store_id=p_store_id and user_id=v_user_id and request_key=p_request_key
   for update;
 
@@ -100,7 +100,7 @@ begin
 
   v_created_at := now();
   v_request_expires_at := v_created_at + interval '24 hours';
-  insert into private.store_snapshot_requests(
+  insert into phase10_private.store_snapshot_requests(
     store_id,user_id,request_key,created_at,expires_at,status
   ) values (
     p_store_id,v_user_id,p_request_key,v_created_at,v_request_expires_at,'active'
@@ -173,7 +173,7 @@ begin
   returning total_rows,created_at,expires_at
     into v_total_rows,v_created_at,v_expires_at;
 
-  update private.store_snapshot_requests
+  update phase10_private.store_snapshot_requests
   set snapshot_id=v_snapshot_id
   where store_id=p_store_id and user_id=v_user_id and request_key=p_request_key;
 
@@ -211,7 +211,7 @@ begin
     raise exception 'store_access_denied' using errcode = '42501';
   end if;
 
-  update private.store_snapshot_requests
+  update phase10_private.store_snapshot_requests
   set status='finished'
   where snapshot_id=p_snapshot_id and user_id=v_user_id;
 
