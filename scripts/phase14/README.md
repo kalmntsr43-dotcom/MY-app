@@ -55,3 +55,13 @@ Pre-provision, in the disposable local test database only:
 Set `PHASE14_SESSION_A_USER_ID`, `PHASE14_SESSION_B_USER_ID`, and `PHASE14_ACTIVATION_CODE`, then run the wrapper. It launches both independent sessions through the safety-checked two-session runner, asserts one successful RPC and one expected rejection, and reconciles one counter increment and one redemption row. The code is not printed by the wrapper. Do not use production or shared development credentials/data.
 
 This schedule is authored but unexecuted. It covers activation redemption only; it is not evidence for financial concurrency or employee/variant synchronization.
+
+
+## Financial concurrency schedule contracts
+
+Three A/B pairs are present:
+- `schedules/last_unit_sale-session-{a,b}.sql`
+- `schedules/concurrent_debt_payments-session-{a,b}.sql`
+- `schedules/sale_vs_purchase_settlement-session-{a,b}.sql`
+
+These are deliberately fail-closed contracts. Each checks for the test-only adapter function `public.phase14_test_run_session(text,text)`; if absent, it exits with status 78 before attempting a business write. The adapter is not implemented yet. See `FINANCIAL-TWO-SESSION-SCENARIOS.md` for fixture, barrier, real-RPC adapter, and reconciliation requirements. Do not call these runnable or passing tests until the adapter and isolated fixtures exist.
