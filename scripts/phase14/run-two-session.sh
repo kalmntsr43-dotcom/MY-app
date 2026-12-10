@@ -62,7 +62,7 @@ wait "$pid_a"; status_a=$?
 wait "$pid_b"; status_b=$?
 set -e
 
-echo "Database: $database_name ($server_address)"
+echo "Database: $database_name (client_host=$connection_host)"
 echo "Session A exit: $status_a"
 cat "$tmp_dir/session-a.log"
 echo "Session B exit: $status_b"
