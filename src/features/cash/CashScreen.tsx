@@ -246,7 +246,7 @@ export function CashScreen({ store }: Props) {
       <section className="mt-7">
         <div className="mb-3 flex items-center justify-between gap-3">
           <div><h2 className="font-bold text-[#16324F] dark:text-slate-100">حركات الصندوق</h2><p className="mt-1 text-xs text-slate-500 dark:text-slate-400">سجل واضح لكل مبلغ دخل أو خرج</p></div>
-          <span className="rounded-full bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-600 dark:bg-white/5 dark:text-slate-300">{movements.length} حركة</span>
+          <div className="flex items-center gap-2"><span className="rounded-full bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-600 dark:bg-white/5 dark:text-slate-300">{movements.length} حركة</span><button type="button" onClick={() => void reload()} className="min-h-10 rounded-lg border border-slate-200 px-3 text-xs font-bold dark:border-slate-700">تحديث الحركات</button></div>
         </div>
         {movements.length === 0 ? (
           <p className="rounded-2xl border border-dashed border-slate-300 bg-white p-7 text-center text-sm leading-7 text-slate-500 dark:border-slate-700 dark:bg-[#10243A]">لم تُسجل حركات بعد. ستظهر هنا المبيعات النقدية والمشتريات والمصروفات والتسديدات والسحوبات.</p>
