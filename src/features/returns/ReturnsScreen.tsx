@@ -133,9 +133,10 @@ export function ReturnsScreen({ store }: Props) {
           <h1 className="mt-1 text-2xl font-black tracking-tight text-[#16324F] dark:text-slate-100 sm:text-[1.75rem]">المرتجعات والإلغاء</h1>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500 dark:text-slate-400">نفّذ المرتجع من الفاتورة الأصلية، أو ألغِ الفاتورة كاملة مع الاحتفاظ بسجلها.</p>
         </div>
-        <div className="flex gap-2 text-xs font-bold">
+        <div className="flex flex-wrap items-center gap-2 text-xs font-bold">
           <span className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-slate-600 dark:border-slate-700 dark:bg-[#0b2035] dark:text-slate-300">{sales.filter((sale) => sale.status === 'confirmed').length} فواتير بيع</span>
           <span className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-slate-600 dark:border-slate-700 dark:bg-[#0b2035] dark:text-slate-300">{purchases.filter((purchase) => purchase.status === 'confirmed').length} فواتير شراء</span>
+          <button type="button" onClick={() => void reload()} className="min-h-10 rounded-xl border border-slate-200 bg-white px-3 text-xs font-bold text-slate-700 dark:border-slate-700 dark:bg-[#0b2035] dark:text-slate-200">تحديث الفواتير</button>
         </div>
       </header>
       {(sales.length === 0 || purchases.length === 0) && (
