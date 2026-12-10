@@ -70,6 +70,13 @@ export function DebtScreen({ store }: Props) {
       const latest = pending[pending.length - 1]
       if (!latest) return
       const command = latest.payload as { partyType: 'customer' | 'supplier'; partyId: string; amount: number; channel: string; note?: string }
+      const party = command.partyType === 'customer'
+        ? await db.customers.get(command.partyId)
+        : await db.suppliers.get(command.partyId)
+      if (!party || party.storeId !== store.id) {
+        setError('العميل أو المورد المرتبط بمسودة التسديد غير متاح لهذا المحل.')
+        return
+      }
       setPartyType(command.partyType)
       setPartyId(command.partyId)
       setAmount(String(command.amount))
