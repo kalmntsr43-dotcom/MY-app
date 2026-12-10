@@ -363,3 +363,8 @@ Do not change SQL, Supabase production, accounting rules, src/domain implementat
 ## 15. F14-09 RPC idempotency coverage audit
 
 See `docs/PHASE-14-F14-09-RPC-IDEMPOTENCY-COVERAGE.md` for the event-by-event 21-type matrix, static evidence, caveats, and isolated verification plan.
+
+
+## 16. F14-10 concurrent RPC idempotency test plan
+
+See `docs/PHASE-14-F14-10-CONCURRENT-RPC-IDEMPOTENCY-TEST-PLAN.md` for isolated two-session scenarios covering identical and mismatched payloads, commit/response-loss replay, financial/inventory effect uniqueness, productVariant creation, rollback atomicity, store scope, and pass/fail evidence. This is a plan only; no test database was exercised.
