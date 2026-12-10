@@ -1,9 +1,6 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 
-# Launch one of the authored financial A/B contracts through the local-only
-# two-session runner. The SQL sessions themselves fail closed if the real
-# test adapter is not installed in the disposable database.
 if [[ "$#" -ne 1 ]]; then
   echo "Usage: bash scripts/phase14/run-financial-two-session.sh <last_unit_sale|concurrent_debt_payments|sale_vs_purchase_settlement>" >&2
   exit 64
@@ -28,4 +25,10 @@ case "$1" in
     ;;
 esac
 
-exec bash scripts/phase14/run-two-session.sh "$a" "$b"
+# First validate the URL/database locality and run both independent sessions.
+bash scripts/phase14/run-two-session.sh "$a" "$b"
+
+# Only after both sessions have exited successfully, reconcile durable ledger rows.
+: "${PHASE14_TEST_DATABASE_URL:?Set PHASE14_TEST_DATABASE_URL to the disposable local phase14_test_* database URL}"
+psql "$PHASE14_TEST_DATABASE_URL" -X -v ON_ERROR_STOP=1 -v scenario="$1" \
+  -f scripts/phase14/assert-financial-scenario.sql
