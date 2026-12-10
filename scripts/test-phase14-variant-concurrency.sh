@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-DB_URL="\${SUPABASE_DB_URL:-postgresql://postgres:postgres@127.0.0.1:54322/postgres}"
+DB_URL="${SUPABASE_DB_URL:-postgresql://postgres:postgres@127.0.0.1:54322/postgres}"
 USER_ID="$(cat /proc/sys/kernel/random/uuid)"
 STORE_ID="$(cat /proc/sys/kernel/random/uuid)"
 PRODUCT_ID="$(cat /proc/sys/kernel/random/uuid)"
