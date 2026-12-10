@@ -125,3 +125,31 @@ Updated `src/accessGuard.ts` and `src/accessGuard.test.ts` on the working branch
 These checks validate the server response contract; they do not calculate or grant access locally. They do not replace database-boundary authorization or the still-required independent-session activation-code tests.
 
 **Not yet addressed:** runtime parsing for `admin_list_account_access` rows, full RPC/RLS/storage policy inventory, anonymous-account conversion policy, admin bootstrap/recovery, and activation-code concurrency schedules. No tests or build were run.
+
+
+## Focused implementation — admin account-list contract
+
+Added `src/features/admin/accountAccessParser.ts` and its focused test file, then wired the parser into `AdminScreen.reload()`.
+
+- The UI no longer trusts `admin_list_account_access` via a TypeScript cast. It validates the complete response before rendering.
+- Validates array shape, UUID format and uniqueness, email type, status/access-mode enums, timestamps, non-future trial start, integer trial/remaining days, and cross-field consistency for trial/subscription/expired/blocked modes.
+- Invalid or malformed rows fail closed and surface an error rather than rendering a partial or misleading account list.
+- Added tests for valid trial/subscription/blocked rows, malformed payload, invalid/duplicate IDs, invalid/future dates, and inconsistent access states.
+
+## Activation-code independent-session scenario authored
+
+Added:
+- `scripts/phase14/schedules/activation-redemption-session-a.sql`
+- `scripts/phase14/schedules/activation-redemption-session-b.sql`
+- `scripts/phase14/run-activation-redemption-race.sh`
+
+The two SQL files use separate pre-created eligible Auth users and the same pre-created active single-use code. They set each session's authenticated subject and call the existing `public.redeem_activation_code(text)` RPC. The wrapper requires exactly one success and one expected rejection, then checks the durable code counter and redemption-row count.
+
+This is an authored independent-session race scenario; it has **not** been executed. It requires a disposable local database with the existing migrations applied, two distinct eligible account users, and a fresh single-use activation code. It does not create or seed any fixture itself.
+
+## Remaining phase 15 security gates
+
+- Full RLS, SECURITY DEFINER, storage-policy, and direct-table/RPC inventory remains incomplete. The existing account-boundary migration protects the shared `is_store_member`, `current_store_role`, and `create_store_for_current_user` paths, but this is not proof that every privileged business RPC is gated.
+- The role model remains separate from account entitlement: owner/manager/cashier permissions must be checked per operation and per store membership. No client-side role broadening was added.
+- Admin bootstrap/final-admin recovery, anonymous-trial conversion, and account lifecycle/deletion/export policy remain product/security decisions, not inferred defaults.
+- Activation race SQL is prepared but not run; no claim of concurrency proof is made.
