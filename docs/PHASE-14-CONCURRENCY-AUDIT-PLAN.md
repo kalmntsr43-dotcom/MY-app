@@ -1,0 +1,131 @@
+# Phase 14 — Financial, inventory, and multi-device concurrency audit
+
+**Branch:** `feature/phase-14-financial-stock-concurrency-2026-12-10`  
+**Required base:** `6fb9c4a05ec6709485b6fbd39ad181248fc30252`  
+**Disposition:** Read-only code and test review; implementation changes are not started in this audit commit.  
+**Execution policy:** Do not run the full test suite, lint, typecheck, build, practical device tests, or deploy until all planned development stages are complete. No SQL or production database changes are authorized by this audit.
+
+## 1. Scope inspected
+
+Application/domain:
+- `src/domain/operations.ts`
+- `src/domain/inventory.ts`
+- `src/domain/closing.ts`
+- `src/domain/types.ts`
+- `src/domain/operations.test.ts`
+- `src/domain/inventory.test.ts`
+
+Synchronization:
+- `src/data/syncOutbox.ts` and `syncOutbox.test.ts`
+- `src/data/syncWorker.ts` and `syncWorker.test.ts`
+- `src/data/storeChanges.ts` and `storeChanges.test.ts`
+- `src/data/applyStoreChanges.ts` and `applyStoreChanges.test.ts`
+- `src/data/storeSnapshot.ts`, `storeHydration.ts`
+
+Database test coverage reviewed (read-only):
+- sale, purchase/payment, cancellation, return, inventory/cash integrity: tests 10, 20, 30, 40, 50
+- inventory, cash, expense, sale/purchase, payment, return/cancellation sync wrappers: tests 60, 70, 80, 90, 110
+- multi-device identity mapping, incremental feed, catalog conflict guard: tests 150, 160, 170
+- related access-control/security suites exist separately and are not being modified.
+
+Relevant server RPC definitions reviewed:
+- atomic sale, purchase, payment, sale-return, purchase-return, and cancellation routines
+- inventory damage/stock-count wrappers and guards
+- variant-aware sale/purchase/return/cancellation routines
+- product-variant maintenance RPCs.
+
+## 2. Current safety mechanisms found
+
+### Local transaction boundary
+Financial and stock operations in `operations.ts` use Dexie read-write transactions that include the affected ledger tables and `syncOutbox`. The local ledger mutation and enqueue of its sync event therefore commit or roll back together on one device. Operation idempotency is checked against `[storeId+idempotencyKey]` before writing.
+
+This is a per-device IndexedDB guarantee only. It is not a cross-device lock and does not make two disconnected local databases mutually serializable.
+
+### Durable Outbox
+- `enqueueSyncEvent` deduplicates by `storeId + idempotencyKey` and rejects a reused key with a different event type/payload.
+- `claimSyncEvents` leases due pending rows and expired processing rows in a Dexie transaction; default lease is 30 seconds.
+- Acknowledgement and release both require the exact active lease token.
+- Failures increment attempts and use bounded exponential backoff; only the recognized catalog optimistic-conflict message becomes `conflict`.
+- `processSyncQueue` processes events sequentially within one invocation. It does not renew a lease while an RPC is in flight.
+- `processStoreSync` refuses to pull remote changes while any local Outbox row remains. This protects unsent local work, but also means one permanently failing event can block all pull progress.
+
+### Server-side financial and stock serialization
+The inspected RPCs generally use an `operation_requests` idempotency record keyed by store and event key, compare request hashes, and lock shared rows with `FOR UPDATE`. Specific patterns include:
+- sales/purchases lock product rows in stable product-ID order and lock referenced variant rows before stock mutation;
+- payment locks target debts in stable debt-ID order before allocating;
+- sale/purchase returns lock the source invoice and its lines, then protect affected debt/cash/product rows;
+- cancellation locks the source invoice and relevant ledger/stock rows;
+- stock-count wrapper locks the product mapping and product row, then checks the expected system quantity before applying;
+- catalog product edits have a dedicated optimistic base-state guard, and test 170 verifies stale edits are rejected while stock-only changes do not count as catalog edits.
+
+These are strong building blocks, but the existing pgTAP suites primarily exercise sequential calls/replays. They do not prove all two-session interleavings.
+
+## 3. Findings and risk register
+
+### P0 — Must resolve before commercial multi-device claims
+
+**F14-01 — No true concurrent-session acceptance suite.**  
+Existing SQL tests verify idempotent replays, stock/debt/cash invariants, row-lock-aware routines, and conflict behavior, but the reviewed suites invoke calls sequentially in one test transaction. They do not establish the outcome of two genuinely overlapping database sessions. Add a dedicated concurrency harness using two independent database connections (or a controlled pgbench/script harness) against an isolated test database. Do not run it against production.
+
+**F14-02 — Stale local financial/inventory events can block pull indefinitely.**  
+A server-side sale can reject an event after another device has consumed the available stock. The generic worker failure path releases unrecognized errors back to `pending`; `processStoreSync` then blocks the pull while that row remains. This is safe against silent overwrite, but the user needs a durable, explicit recovery classification for business conflicts (for example, stale stock/insufficient cash/debt changed) versus transient network failures and malformed/permanent payloads. Do not automatically discard or recalculate a financial event: preserve it for explicit resolution and audit.
+
+**F14-03 — Lease expiry during a slow RPC can cause concurrent replay.**  
+The worker uses a 30-second lease with no heartbeat/renewal. A second worker can reclaim an expired event while the first RPC is still running. Lease-token checks prevent the stale worker from acknowledging/releasing the newer claim, but both requests may reach the server. Existing server idempotency is the duplicate-effect barrier and must be tested under overlapping requests for every event family, not assumed from sequential replay tests.
+
+### P1 — High-priority correctness and conflict coverage
+
+**F14-04 — Product variant edits lack optimistic base-state/idempotency protection.**  
+The variant maintenance RPCs lock the row but do not accept a base variant snapshot or compare an expected version. The event key is validated, but the reviewed RPC body does not persist an operation-request hash/result for replay. Concurrent edits can therefore serialize as last-write-wins. This is a known limitation to address with a separate reviewed design; do not silently change variant business semantics.
+
+**F14-05 — Financial and inventory race matrix is incomplete.**  
+The domain tests cover many sequential invariants (replay, partial payments, returns, cancellation, stock counts, negative-stock policy, weighted stock value), but they do not model two independent devices issuing conflicting operations from stale local state. Add targeted scenarios for same-product sales, sale vs purchase, damage/count vs sale, payment vs payment on the same debt, payment vs return/cancellation, and concurrent cash outflows/refunds.
+
+**F14-06 — Lock-order/deadlock behavior needs explicit verification.**  
+The variant-aware sale/purchase RPCs visibly lock product rows in stable product-ID order and variant rows in stable variant-ID order; payment and return routines also order selected debt/line locks. Audit all remaining lock acquisition paths (especially mixed invoice, debt, cash, product and variant operations) for a consistent order. Add deadlock/retry tests with reversed multi-product input order. A database deadlock rollback must be treated as retryable without changing the original event key.
+
+### P2 — Operational and reconciliation coverage
+
+**F14-07 — Local optimistic results vs server-authoritative results.**  
+Some sync wrappers compare authoritative server results with the locally recorded ledger (notably stock damage/count). Define expected behavior when server state has moved since the local operation: reject without partial remote writes, retain the local event, surface a clear resolution path, and verify that later change-feed pulls do not overwrite pending local work.
+
+**F14-08 — Reconciliation after interrupted push/pull.**  
+Test crash points after remote RPC commit but before local acknowledgement, after acknowledgement but before pull, and during a multi-change revision. Confirm same-key replay, atomic cursor/row application, no revision gaps, and no partial parent/line records.
+
+## 4. Proposed phase 14 test matrix
+
+| Area | Two-device/concurrent scenario | Required invariant |
+|---|---|---|
+| Stock sale | Two sessions sell the same last units with different keys | At most available stock is committed when negative stock is disabled; no duplicate stock/cash/debt rows |
+| Same-key sale | Same request/key submitted simultaneously | One logical sale and one set of side effects; both callers receive the same result |
+| Same-key mismatch | Same key, different sale/payment payload | One request wins; the other gets explicit key-reuse rejection; no extra side effects |
+| Sale vs purchase | Concurrent operations on same product | Serialized stock quantity/value and ledger movements reconcile |
+| Damage/count vs sale | Inventory adjustment races a sale | Expected-state guard rejects stale adjustment; no partial movement |
+| Partial payments | Two payments target the same remaining debt | Total applied amount never exceeds debt; customer/supplier balance and cash reconcile |
+| Payment vs return/cancel | Same invoice/debt is paid while another session returns/cancels | One valid serialized outcome; no negative debt/balance or double refund |
+| Cash outflows | Purchase, expense, withdrawal, supplier payment, and refund race | Cash policy is enforced against the locked current balance |
+| Variant stock | Concurrent sales/returns against same variant | Variant and parent aggregate stock/value remain consistent |
+| Variant catalog edits | Two devices edit same variant from same base | Explicit conflict, not silent last-write-wins, once a reviewed guard is implemented |
+| Long RPC/lease | First worker exceeds lease; second worker reclaims same event | Server effects occur once; stale lease holder cannot ack/release new claim |
+| Change feed | Concurrent transactions create adjacent store revisions | Each revision is applied atomically and exactly once; no skipped cursor |
+
+## 5. Implementation sequence (no accounting formula changes)
+
+1. Add a typed server-error classifier and durable conflict/recovery state design for non-catalog financial/stock conflicts. Preserve event payload, event ID, idempotency key, and retry history. No automatic discard or automatic re-price/re-allocation.
+2. Add lease-renewal or an explicit in-flight timeout policy. Keep lease-token compare-and-set semantics; verify behavior with two workers and delayed RPC responses.
+3. Design variant optimistic concurrency/idempotency separately, with explicit expected-base data and request replay semantics. Any SQL migration requires a separate authorization and review; none is included in this branch audit.
+4. Add isolated two-session database tests and local deterministic worker interleaving tests.
+5. Add reconciliation assertions for stock quantity/value, parent/variant aggregates, debt remaining, party balances, cash balance, stock/cash movements, audit rows, operation request rows, identity mappings, and store revision cursor.
+6. Only after implementation is complete, run the full test suite, database tests, lint, TypeScript, production build, and practical two-device acceptance. Vercel remains last and requires separate approval.
+
+## 6. Guardrails
+
+- No edits to `src/domain/` in this audit step; no accounting formula changes.
+- No SQL/migration edits, Supabase production calls, or changes to production records.
+- No merge to master, no Vercel deployment.
+- Phase 13 remains on its own branch; phase 14 starts from the specified master baseline and does not include phase 13's unmerged commits.
+- The eight existing stores and ten accounts are not to be deleted, reset, or modified.
+
+## 7. Verification status
+
+This document is a source-review and test-plan artifact only. No tests, lint, typecheck, build, database execution, or practical device tests were run. No claim of runtime success is made.
