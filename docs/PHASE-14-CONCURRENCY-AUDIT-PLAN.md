@@ -2530,3 +2530,20 @@ The dedicated protocol is documented in `docs/PHASE-14-F14-46-PORTABLE-RELINK-PR
 - An isolated authorization/idempotency/concurrency/ledger/local-apply acceptance matrix is specified. No tests or database sessions were run.
 
 **Scope guardrails:** no runtime source files, `src/domain/`, `src/data/db.ts`, SQL/migrations, Supabase, production records, `master`, or Vercel changes. F14-04 variant update/archive guard remains active. No merge or deployment. Phase 14 remains **NOT VERIFIED / HOLD**.
+
+
+## 53. F14-47 — Portable import identity and reconciliation matching model
+
+**Disposition: DESIGN ONLY — NOT IMPLEMENTED.** The new contract is documented in `docs/PHASE-14-F14-47-PORTABLE-IDENTITY-MATCHING-MODEL.md`. It separates three identities that must not be inferred from one another:
+
+- Source-record identity: `(import_session_id, source_store_id, entity_type, source_local_id)`; archive IDs and source store IDs are provenance labels, not authorization or target identity.
+- Business-operation identity: authoritative server receipt/request evidence plus a complete validated operation/effect graph. The portable `operations.idempotencyKey` is useful provenance but is not proof of cloud commit or freshness by itself.
+- Target-cloud identity: server-authorized `(target_store_id, entity_type, target_remote_id)`, returned only by a dedicated reconciliation/import contract.
+
+The design specifies a complete server-issued source-to-target mapping set, deterministic match classifications, operation-graph matching for financial/stock effects, report-digest-bound owner approval, target revision CAS/freeze, atomic import receipt, exact server cursor, atomic local apply, and fail-closed recovery. Similar names, barcodes, dates, totals, quantities, UUID equality, or content similarity can produce review candidates only; they never authorize automatic deduplication.
+
+Recommended default is HOLD for merging into a populated cloud store. A separate empty-cloud-store import path would require its own reviewed server-side ledger import contract. No implementation or proof is claimed.
+
+**Source review:** `syncEntityMap.ts`, `operationIntents.ts`, `db.ts`, `cloudStore.ts`, `syncWorker.ts`, `portableOfflineBackup.ts`, and the F14-46 protocol were read on the feature branch. Existing local mapping guards are useful but cannot reconstruct mappings omitted from portable archives.
+
+**Scope guardrails:** documentation only. No runtime source, `src/domain/`, `src/data/db.ts`, SQL/migrations, Supabase, production records, store/account data, `master`, or Vercel changes. No tests, lint, typecheck, build, browser IndexedDB, isolated database, or device tests were run. Portable import remains local-only; F14-04 guard remains unchanged. Phase 14 remains **NOT VERIFIED / HOLD**.
