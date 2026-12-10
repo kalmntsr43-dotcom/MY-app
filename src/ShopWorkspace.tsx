@@ -251,7 +251,8 @@ export default function ShopWorkspace() {
       const focusIsInsideDialog = moreDialogRef.current?.contains(document.activeElement) ?? false
       if (!focusIsInsideDialog) {
         event.preventDefault()
-        ;(event.shiftKey ? last : first).focus()
+        const target = event.shiftKey ? last : first
+        target.focus()
       } else if (event.shiftKey && document.activeElement === first) {
         event.preventDefault()
         last.focus()
