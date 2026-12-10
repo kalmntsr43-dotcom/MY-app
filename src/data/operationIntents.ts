@@ -74,3 +74,7 @@ export async function findPendingOperationIntent(
     .equals([input.storeId, input.operationType, fingerprint])
     .first()
 }
+
+export async function discardPendingOperationIntent(id: string): Promise<void> {
+  await db.operationIntents.delete(id)
+}
