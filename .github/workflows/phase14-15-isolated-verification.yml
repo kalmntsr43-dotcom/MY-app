@@ -112,13 +112,13 @@ jobs:
           # optional Vault internals; neither is used by the app tests. Exclude the Vault
           # extension TOC entries because its target schema is intentionally absent.
           # Record every filtered entry for auditability.
-          grep -E 'pg_stat_statements_reset|pg_reload_conf|_crypto_aead_det_|supabase_vault' "$RUNNER_TEMP/restore.list" \
+          grep -E 'pg_stat_statements_reset|pg_reload_conf|_crypto_aead_det_|supabase_vault|vault\\.' "$RUNNER_TEMP/restore.list" \
             > "$PHASE14_EVIDENCE_DIR/excluded-extension-acl.txt" || true
-          if ! grep -Eq 'pg_stat_statements_reset|pg_reload_conf|_crypto_aead_det_|supabase_vault' "$PHASE14_EVIDENCE_DIR/excluded-extension-acl.txt"; then
+          if ! grep -Eq 'pg_stat_statements_reset|pg_reload_conf|_crypto_aead_det_|supabase_vault|vault\\.' "$PHASE14_EVIDENCE_DIR/excluded-extension-acl.txt"; then
             echo "Expected restricted PostgreSQL ACL entries were not found in the archive TOC." >&2
             exit 1
           fi
-          grep -vE 'pg_stat_statements_reset|pg_reload_conf|_crypto_aead_det_|supabase_vault' "$RUNNER_TEMP/restore.list" \
+          grep -vE 'pg_stat_statements_reset|pg_reload_conf|_crypto_aead_det_|supabase_vault|vault\\.' "$RUNNER_TEMP/restore.list" \
             > "$RUNNER_TEMP/restore.filtered.list"
           # The Vault extension TOC still references its target schema even though
           # Vault internals are excluded from the dump. Create the empty schema in
