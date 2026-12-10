@@ -382,7 +382,7 @@ begin
   end if;
   insert into public.audit_logs(store_id,actor_user_id,action,entity_type,entity_id,details,idempotency_key)
   values(p_store_id,auth.uid(),'employee.adjustment.'||p_movement_type,'employeeLedgerEntry',v_id,
-    jsonb_build_object('amount_yer',p_amount_yer,'cash_movement_id',v_cash_id),p_idempotency_key);
+    jsonb_build_object('amount_yer',p_amount_yer,'cash_movement_id',v_cash_id,'cash_account_id',p_cash_account_id),p_idempotency_key);
   return v_id;
 end $$;
 
