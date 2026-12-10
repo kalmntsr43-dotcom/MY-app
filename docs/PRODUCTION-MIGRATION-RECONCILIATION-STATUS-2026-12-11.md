@@ -4,11 +4,11 @@
 
 - Repository: `kalmntsr43-dotcom/MY-app`
 - Branch inspected: `master`
-- Master commit: `5557ef292e2d5ecede8db6094dd394dc4ccf946c`
+- Master commit: `0de1458feb338e9e61565ffef2bf346bffec5342`
 - Supabase project: `yazhaltlreodwbyeclus`
-- Tracked files in `supabase/migrations`: 63
-- Production migration ledger rows: 71
-- Matching migration names: 61
+- Tracked files in `supabase/migrations`: 64
+- Production migration ledger rows: 72
+- Matching migration names: 62
 - Matching names with different version prefixes: 14
 - Production-applied names without active migration files: 10
 - Local migration files without a matching production ledger name: 2
@@ -78,15 +78,18 @@ The live project has no employee payroll tables. Keep this migration unapplied a
 - No production migration-ledger rows were inserted, deleted, repaired, or retimestamped during this reconciliation.
 - No production business rows were deleted or rewritten.
 - Security audit found excess `MAINTAIN`, `REFERENCES`, `TRIGGER`, and `TRUNCATE` privileges on public tables for `anon` and `authenticated`, inherited from default ACLs.
-- Added `supabase/tests/270_api_role_table_privileges.test.sql` to prevent regression; its CI run is pending.
+- Added `supabase/tests/270_api_role_table_privileges.test.sql`; its database integration and validation CI checks passed.
 - Migration `202612110005_revoke_excess_table_privileges` was applied to production. Verification now finds zero public base tables (41 checked) where either API role retains any of those four excess privileges. Existing SELECT/INSERT/UPDATE/DELETE grants and RLS policies were not changed.
 - Default privileges for the `postgres` migration role were corrected. Default privileges owned by `supabase_admin` remain overbroad; the connected database session is `postgres`, which is not a member of `supabase_admin`, so it cannot safely alter that role's defaults. Future tables created specifically by `supabase_admin` may inherit the excess privileges until an authorized `supabase_admin` session corrects them.
+- Supabase advisor review: 57 public `SECURITY DEFINER` functions are executable by `authenticated`; all 57 set a fixed `search_path`. 56 directly reference `auth.uid()`; the remaining `is_store_manager_or_owner` helper delegates to `current_store_role`, which checks `auth.uid()` and account eligibility. No blanket EXECUTE revocation was applied because these are the application's authenticated RPC surface.
+- Ten public tables flagged by the advisor as RLS-enabled without policies currently grant no SELECT/INSERT/UPDATE/DELETE privileges to `anon` or `authenticated`; three additional findings are in non-public internal schemas. These are currently closed by table grants as well as RLS.
+- Advisor warnings about anonymous-auth policies remain for review because anonymous trial access is an existing product flow with dedicated tests. Leaked-password protection is reported disabled and must be enabled in Supabase Auth security settings by an authorized project administrator.
 
 ## Verification
 
-GitHub Actions run `48667328735` on master commit `5557ef292e2d5ecede8db6094dd394dc4ccf946c` completed successfully:
-- validate: unit tests, TypeScript, lint, and production build passed;
-- database integration: clean local Supabase migration replay, database behavior and tenant-isolation tests, Phase 10 concurrent cloud-link retries, and Phase 14 variant creation/snapshot race tests passed.
+GitHub Actions run `48669478358` on master commit `0de1458feb338e9e61565ffef2bf346bffec5342` completed successfully:
+- validate: 54 test files, 495 tests passed; TypeScript, lint, and production build passed;
+- database integration: clean local Supabase migration replay, database behavior and tenant-isolation tests, Phase 10 concurrent cloud-link retries, Phase 14 variant creation/snapshot race tests, and the new API-role privilege regression test passed.
 
 This verifies the tracked migration chain on a clean disposable database. It does not prove that the production migration history is byte-for-byte reproducible.
 
