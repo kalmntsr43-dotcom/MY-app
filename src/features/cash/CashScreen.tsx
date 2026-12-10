@@ -150,7 +150,7 @@ export function CashScreen({ store }: Props) {
 
   return (
     <main className="page-cash mx-auto w-full max-w-6xl px-3 py-5 sm:px-5 md:px-8">
-      <PendingOperationIntents intents={pendingIntents} onDiscard={(intent) => { void discardPending(intent) }} />
+      <PendingOperationIntents intents={pendingIntents} onDiscard={discardPending} />
       <header className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="text-xs font-bold text-[#0B6B65]">إدارة النقد اليومي</p>
