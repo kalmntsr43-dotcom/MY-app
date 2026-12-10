@@ -15,7 +15,7 @@ Project ref inspected: `yazhaltlreodwbyeclus`.
 - Production ledger migrations with no matching tracked file/name: **10**.
 - Tracked migration file with no matching production ledger name: **1**.
 
-The discrepancy is not simply "nine missing migrations": timestamp drift, ten absent source files, and one additional baseline file all need separate treatment.
+The discrepancy is not simply "nine missing migrations": there are ten production-applied migrations whose source files are absent, fourteen new branch migration versions awaiting application, and one branch-only canonical foundation file.
 
 ## Same migration name, different version prefix
 
@@ -36,7 +36,7 @@ The discrepancy is not simply "nine missing migrations": timestamp drift, ten ab
 | 20261210100140 | 202612100002 | phase10_snapshot_request_idempotency |
 | 20261210100145 | 20261210084721 | phase10_cloud_link_rpc |
 
-These are name matches, **not yet proof of SQL byte/semantic equivalence**. Do not rename or re-version them until the file contents are compared with the live definitions and the original migration artifacts are recovered.
+These are **14 pending branch migration versions**: the production ledger has the older version for the same migration name, but not the branch's version. Treat each as a new migration to review and apply in order, not as an already-applied migration and not as a file-renaming exercise. The current SQL may contain corrections/updates beyond the older production migration. Each pending file must be tested against the current production schema before application.
 
 ## Production migrations with no matching tracked source file
 
@@ -51,7 +51,7 @@ These are name matches, **not yet proof of SQL byte/semantic equivalence**. Do n
 - 20261209122444 — optimize_auth_rls_initplan_policies
 - 20261209123050 — repair_purchase_expiry_and_lock_definer_grants
 
-These ten applied production changes are not represented by matching files in the current branch or master migration directory. Their live objects must be inventoried and their original SQL recovered from the actual source of truth before the repository can be declared reproducible.
+These ten applied production changes are not represented by matching files in the current branch or master migration directory. Their live objects must be inventoried and their original SQL recovered/reconstructed before the repository can be declared reproducible or a normal `db push` can be trusted.
 
 ## Tracked file without matching production ledger name
 
