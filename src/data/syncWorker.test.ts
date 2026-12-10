@@ -231,7 +231,7 @@ describe('ordered sync worker', () => {
       idempotencyKey: close.idempotencyKey,
       payload: { schemaVersion: 1, dayClose: close },
     })
-    const rpc = vi.fn(async (name: string, args: Record<string, unknown>) => {
+    const rpc = vi.fn(async (name: string, _args: Record<string, unknown>) => {
       expect(name).toBe('apply_day_close_sync_event')
       return {
         data: { ok: true, entityType: 'dayClose', remoteId: close.id },
@@ -254,7 +254,7 @@ describe('ordered sync worker', () => {
       p_event_key: close.idempotencyKey,
     })
     expect(await db.syncEntityMappings.where('localId').equals(close.id).count()).toBe(0)
-    expect(await db.syncOutbox.get((await db.syncOutbox.toArray())[0]?.id ?? '')).toBeUndefined()
+    expect(await db.syncOutbox.count()).toBe(0)
   })
   it('keeps a locally created store Outbox untouched until cloud linking is approved', async () => {
     const rpc = vi.fn()
