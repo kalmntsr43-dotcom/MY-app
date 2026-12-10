@@ -284,14 +284,14 @@ describe('durable sync outbox queue', () => {
 
     expect(secondClaim.id).toBe(event.id)
     expect(secondClaim.leaseToken).not.toBe(firstClaim.leaseToken)
-    expect(await acknowledgeSyncEvent(event.id, firstClaim.leaseToken!)).toBe(false)
+    expect(await acknowledgeSyncEvent(event.id, firstClaim.leaseToken!, new Date(NOW.getTime() + 30_000))).toBe(false)
     expect(await releaseSyncEvent(event.id, firstClaim.leaseToken!, new Error('late worker'), new Date(NOW.getTime() + 30_001))).toBeUndefined()
     expect(await db.syncOutbox.get(event.id)).toMatchObject({
       status: 'processing',
       leaseToken: secondClaim.leaseToken,
       attempts: 0,
     })
-    expect(await acknowledgeSyncEvent(event.id, secondClaim.leaseToken!)).toBe(true)
+    expect(await acknowledgeSyncEvent(event.id, secondClaim.leaseToken!, new Date(NOW.getTime() + 30_000))).toBe(true)
   })
 
   it('drains more than the default 20-event batch in ordered, non-overlapping claims', async () => {
