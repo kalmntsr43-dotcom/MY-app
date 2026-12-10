@@ -1553,3 +1553,81 @@ The current explicit resolver is `resolveProductSyncConflict`:
 - No duplicate financial effect was observed in the client retry design; server receipt/idempotency and wrapper identity caveats from F14-26 remain unverified at runtime.
 - F14-04 remains active; product-variant update/archive remains fail-closed before RPC dispatch.
 - Phase 14 remains **NOT VERIFIED / HOLD**.
+
+
+## 38. F14-32 — Outbox and local operation-intent recovery across interruption and restart
+
+**Disposition: static source and existing-test review; documentation only. The durable retry design preserves event identity and has lease recovery for current-format processing rows. A compatibility gap remains for legacy processing rows without lease metadata, and recovery of interrupted UI intents depends on the user reopening the matching workflow and reproducing the exact command. No runtime restart, multi-tab, network-fault, or database test was executed.**
+
+### 38.1 Durable local write and Outbox lifecycle
+
+- The Outbox is stored in IndexedDB/Dexie, keyed by event ID and indexed by store + idempotency key. Enqueue is transactional and an identical store/key/type/payload returns the existing event; reuse of a key with a different event type or payload is rejected.
+- The operation path introduced in F14-22 writes the business record, operation marker, and Outbox event in the same local Dexie transaction for the audited financial/inventory operations. This is the local durability boundary: either the transaction commits together or it rolls back together.
+- Queue claim runs in a read-write Dexie transaction. It changes a due `pending` event to `processing`, assigns a fresh lease token and expiry, and preserves event ID, store, event type, idempotency key, payload, and attempt count.
+- A network failure returns the same event to `pending` with bounded exponential backoff. A recognized business/permanent error moves it to retained `conflict`; it is not automatically retried. Dependency deferral also preserves identity and does not consume retry attempts.
+- Successful RPC processing saves required local↔remote mappings before acknowledging/removing the Outbox event. A failed or lost acknowledgement leaves the event available for lease-based retry.
+
+### 38.2 Current-format lease recovery
+
+- The worker uses a 30-second lease and attempts renewal every 10 seconds while processing an event.
+- A `processing` row whose `leaseExpiresAt` has passed is eligible for a new claim. The new claim receives a different lease token.
+- Renew, acknowledge, and release all require the current token and an unexpired lease. A stale worker therefore cannot acknowledge or release an event reclaimed by another worker.
+- If an RPC takes longer than expected, the heartbeat normally keeps the lease alive. If the browser suspends timers or the device sleeps, the lease can expire and another worker/run can reclaim the event. The original worker may still have an RPC in flight; its stale token prevents local acknowledgement, while the same event idempotency key is the server-side duplicate-effect barrier.
+- `processStoreSync` pushes local events before pulling remote changes. Active pending/processing events block pull; terminal conflicts remain retained and allow unrelated feed revisions to proceed. Applying a feed revision is serialized by a Dexie transaction and checks the cursor: a second worker applying a revision already committed returns `already_applied`, while a gap fails closed.
+- App recovery is triggered on workspace mount, every 30 seconds, when the browser comes online, and when the document becomes visible. No special shutdown handler is required for a current-format processing row because its lease expires and can be reclaimed on a later run.
+
+### 38.3 P1 — Legacy processing rows without lease metadata can remain stranded
+
+- `claimSyncEvents` selects `pending` rows by `nextAttemptAt`. For every non-pending row it requires a present `leaseExpiresAt` that is no later than the current time.
+- A legacy `processing` row with no `leaseExpiresAt` (or a malformed expiry) is therefore neither claimable as pending nor reclaimable as expired processing. It remains in the queue indefinitely and contributes to `remaining`.
+- The current Dexie schema is version 9. The inspected schema declarations add the Outbox table at v3 and operation intents at v9, but do not include a versioned upgrade that repairs pre-lease `processing` rows. The lease token/expiry fields are record properties rather than indexed schema fields; the inspected current schema contains no repair hook for legacy rows.
+- This is a compatibility risk for devices that may have persisted `processing` events before lease metadata became mandatory. It is not evidence that any current production device actually contains such a row.
+- **Required remediation:** in a separately authorized Dexie upgrade/repair, transactionally convert only `processing` rows with missing/invalid lease metadata to `pending`, clear lease fields, preserve event ID/store/type/key/payload/attempts/creation time, and make them immediately due. Do not reset valid unexpired leases or terminal conflicts. Add a migration test with legacy rows and a non-regression test for valid active leases.
+
+### 38.4 Crash windows and duplicate-effect assessment
+
+| Interruption point | Current recovery behavior | Assessment |
+|---|---|---|
+| Before local business transaction commits | Dexie rolls back business rows, operation marker and Outbox together; the persisted operation intent remains available | No partial local financial write expected from that transaction |
+| After local commit, before intent marked completed | Intent may remain `executing`; retrying the exact command reuses its original key and the local operation marker can return the prior result | Safe recovery depends on preserving the exact command and local idempotency |
+| Before remote RPC commits | Lease eventually expires; the same Outbox event is reclaimed and retried | No new event/key is created by the retry path |
+| Remote commit succeeds but response is lost | The same key is retried; F14-26 statically traced server request/receipt idempotency for principal financial routes | Intended to replay the prior result, not create a second logical movement; still requires isolated PostgreSQL proof |
+| Remote success returns, but local mapping save or acknowledgement fails | The Outbox remains/reappears eligible after lease expiry; retry uses the same key and can complete mapping/ack work | Server idempotency is essential; mapping writes are not atomic with the remote commit |
+| After Outbox acknowledgement | The local operation and operation marker already exist; the completed operation intent remains until the user acknowledges the local result | Cloud delivery is complete independently of UI intent retirement |
+
+- No client-side retry path inspected here generates a fresh idempotency key for the same retained Outbox row. The event's ID/key/payload survive lease reclaim and transient retry.
+- The server exactly-once claim is deliberately not made: the client design is at-least-once delivery with durable idempotency. F14-26's wrapper identity and partial `productVariant.created` caveats remain in force.
+- The worker may still have an RPC in flight after its lease expires. Lease tokens protect local queue ownership, not cancellation of an already-sent network request. Two workers can therefore reach the server with the same key; durable server receipts must serialize/replay that key correctly.
+
+### 38.5 Local operation-intent recovery and limitations
+
+- `executeWithOperationIntent` persists the command snapshot and idempotency key before calling the domain operation. A caught rejection marks the intent `needs_review`; an abrupt tab/browser/device interruption can leave it `executing`; a successful local return marks it `completed`.
+- An `executing` intent cannot be discarded. A matching command submitted again finds the same store/type/fingerprint intent and reuses its key. A `completed` intent cannot be run again until the UI acknowledges the prior result.
+- Discard is limited to `needs_review` and atomically checks both the operation marker and Outbox for the same store/key. Either marker blocks deletion. Completed-intent acknowledgement likewise requires a matching local operation marker of the expected type.
+- The shared pending-intents panel labels an `executing` intent as uncertain and disables discard; it does not itself provide a generic “resume from saved payload” action. Recovery therefore depends on the workflow-specific recovery/re-entry paths already added in F14-21. If a user cannot reconstruct the same command fingerprint in the relevant screen, the intent can remain unresolved even though its payload is durably stored.
+- The intent table's compound store/type/fingerprint index is not unique. Its lookup-and-create occurs inside a read-write Dexie transaction, which serializes ordinary IndexedDB writers, but `executeWithOperationIntent` is not itself an exclusive execution lease: two simultaneous submissions of the same fingerprint can both proceed to invoke the domain callback with the same idempotency key. Local domain idempotency must prevent duplicate local effects; this concurrency case still needs an explicit test.
+- The fingerprint is based on stable serialization of the command payload. Any future payload containing values outside the expected JSON-like command shape (for example, non-plain objects or unsupported values) needs a defined canonicalization contract before relying on fingerprint equality.
+
+### 38.6 P2 — Lease and retry scheduling depend on the device wall clock
+
+- Lease expiry, `nextAttemptAt`, and heartbeat renewal use client-generated wall-clock timestamps. A large clock jump forward can make a live lease appear expired and cause concurrent replay; a clock jump backward can delay recovery of an abandoned lease or retry.
+- The lease token plus server idempotency is designed to contain the duplicate-effect risk, but local scheduling may be delayed or cause unnecessary concurrent requests.
+- Future hardening should use a consistent server-issued lease time where practical, or at minimum validate clock anomalies and retain the same idempotency protections. Do not shorten/clear a valid lease merely because the app restarts.
+
+### 38.7 Required follow-up and tests (deferred)
+
+1. Add a Dexie upgrade/repair for legacy `processing` rows missing lease metadata, preserving every business identity and payload field.
+2. Add tests for legacy row recovery; valid unexpired lease preservation; browser/database close and reopen during processing; expired lease reclaim with a new token; stale worker completing after reclaim; remote commit + lost response; mapping failure after remote commit; and final acknowledgement failure.
+3. Add tests for abrupt interruption leaving an `executing` intent, exact-command re-entry after restart, mismatched command payload remaining a separate intent, simultaneous same-fingerprint submissions, and safe discard after proving no operation marker/Outbox event exists.
+4. Add multi-tab tests proving only one current local lease owner can acknowledge/release, while duplicate in-flight RPCs use the same server idempotency key.
+5. Add clock-jump tests for forward/backward device time and verify that no event is silently lost or acknowledged by a stale worker.
+6. Add a visible recovery route for unresolved `executing` intents that can resume from the saved command snapshot only through the existing domain API and original key; never execute arbitrary stored payloads without schema validation.
+7. Keep financial and inventory movements append-only, preserve operation marker + Outbox atomicity, and keep F14-04 variant update/archive blocked before RPC dispatch.
+
+### 38.8 F14-32 disposition and guardrails
+
+- Completed as a static review of `syncOutbox.ts`, `syncWorker.ts`, `operationIntents.ts`, `db.ts`, `ShopWorkspace.tsx`, the relevant apply/feed paths, and existing Outbox/operation-intent tests.
+- Existing tests were inspected but not run. No restart simulation, multi-tab experiment, network fault injection, tests, lint, typecheck, build, SQL execution, database session, live RPC, or device trial was performed.
+- No application source, `src/domain/`, SQL/migration, production Supabase, store/account data, `master`, or Vercel changes.
+- F14-04 remains active; product-variant update/archive remains fail-closed before RPC dispatch.
+- Phase 14 remains **NOT VERIFIED / HOLD**.
