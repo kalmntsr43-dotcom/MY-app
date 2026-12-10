@@ -1792,4 +1792,52 @@ it('renews the active Outbox lease while a remote RPC is still pending', async (
   } finally {
     vi.useRealTimers()
   }
+
+  it('defers an event waiting for a parent/variant mapping and still syncs independent events', async () => {
+    const rpc = mockRpc()
+    const variantId = '94000000-0000-4000-8000-000000000001'
+    const productId = '95000000-0000-4000-8000-000000000001'
+    const customerId = '96000000-0000-4000-8000-000000000001'
+
+    const blocked = await enqueueSyncEvent({
+      storeId: STORE_ID,
+      eventType: 'productVariant.created',
+      idempotencyKey: 'variant-parent-wait-001',
+      payload: {
+        schemaVersion: 1,
+        variant: { id: variantId, storeId: STORE_ID, productId, quantity: 0, stockValue: 0 },
+        product: { id: productId, storeId: STORE_ID },
+      },
+    })
+    await enqueueSyncEvent({
+      storeId: STORE_ID,
+      eventType: 'customer.created',
+      idempotencyKey: 'independent-customer-after-wait-001',
+      payload: {
+        schemaVersion: 1,
+        customer: { id: customerId, storeId: STORE_ID, name: 'عميل مستقل' },
+      },
+    })
+
+    const result = await processSyncQueue(STORE_ID)
+
+    expect(result).toMatchObject({
+      claimed: 2,
+      synced: 1,
+      failed: 0,
+      blockedByDependencies: 1,
+      remaining: 1,
+    })
+    expect(rpc).toHaveBeenCalledTimes(1)
+    expect(rpc).toHaveBeenCalledWith('apply_catalog_sync_event', expect.objectContaining({
+      p_event_type: 'customer.created',
+      p_local_id: customerId,
+    }))
+    expect(await db.syncOutbox.get(blocked.id)).toMatchObject({
+      status: 'pending',
+      attempts: 0,
+      idempotencyKey: 'variant-parent-wait-001',
+      payload: blocked.payload,
+    })
+  })
 })
