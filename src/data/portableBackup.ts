@@ -233,7 +233,7 @@ export function validatePortableBackup(value: unknown): {
     for (const name of ['damages', 'stockMovements', 'stockCounts'] as const) {
       for (const row of rows(name)) {
         requireRef(productIds.has(String(row.productId)), 'حركة مخزون تشير إلى منتج غير موجود.')
-        if (row.variantId != null) requireRef(variantIds.has(String(row.variantId)), 'حركة مخزون تشير إلى متغير غير موجود.')
+        if (row.variantId != null) requireRef(variantIds.has(String(row.variantId)) && variantProductById.get(String(row.variantId)) === String(row.productId), 'حركة مخزون تشير إلى متغير غير موجود أو تابع لمنتج آخر.')
       }
     }
     for (const row of rows('saleReturns')) {
