@@ -1,6 +1,6 @@
 begin;
 
-select plan(12);
+select plan(15);
 
 insert into auth.users (
   id,aud,role,email,encrypted_password,email_confirmed_at,
@@ -181,6 +181,28 @@ select is(
   (select balance from public.cash_accounts where id='50000000-0000-4000-8000-000000000281'),
   10000::bigint,
   'reversing a payout restores the cash account balance'
+);
+
+select ok(
+  not (select prosecdef from pg_proc where oid='public.employee_cloud_role_ok(uuid)'::regprocedure),
+  'employee RLS helper runs as invoker, not as a privileged definer'
+);
+
+select ok(
+  (select array_to_string(proconfig,',') like '%search_path=pg_catalog, public%'
+   from pg_proc where oid='public.validate_employee_ledger_reversal()'::regprocedure),
+  'employee reversal trigger has a fixed search_path'
+);
+
+select is(
+  (select count(*) from pg_indexes where schemaname='public' and indexname in (
+    'employees_created_by_idx','employee_pay_terms_created_by_idx',
+    'employee_work_entries_approved_by_idx','employee_work_entries_created_by_idx',
+    'employee_work_entries_store_pay_term_idx','employee_work_entries_store_reversed_by_idx',
+    'employee_ledger_entries_created_by_idx','employee_ledger_entries_store_related_entry_idx'
+  )),
+  8::bigint,
+  'employee foreign keys have supporting indexes'
 );
 
 select * from finish();
