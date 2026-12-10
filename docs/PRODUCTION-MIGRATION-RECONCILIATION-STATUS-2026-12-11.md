@@ -78,6 +78,7 @@ The live project has no employee payroll tables. Keep this migration unapplied a
 - No production migration-ledger rows were inserted, deleted, repaired, or retimestamped during this reconciliation.
 - No production business rows were deleted or rewritten.
 - Security audit found excess `MAINTAIN`, `REFERENCES`, `TRIGGER`, and `TRUNCATE` privileges on public tables for `anon` and `authenticated`, inherited from default ACLs.
+- Added `supabase/tests/270_api_role_table_privileges.test.sql` to prevent regression; its CI run is pending.
 - Migration `202612110005_revoke_excess_table_privileges` was applied to production. Verification now finds zero public base tables (41 checked) where either API role retains any of those four excess privileges. Existing SELECT/INSERT/UPDATE/DELETE grants and RLS policies were not changed.
 - Default privileges for the `postgres` migration role were corrected. Default privileges owned by `supabase_admin` remain overbroad; the connected database session is `postgres`, which is not a member of `supabase_admin`, so it cannot safely alter that role's defaults. Future tables created specifically by `supabase_admin` may inherit the excess privileges until an authorized `supabase_admin` session corrects them.
 
