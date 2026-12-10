@@ -2085,3 +2085,35 @@ Added `src/data/databaseLifecycle.test.ts` with three cases: blocked notice deli
 - No `src/domain/`, SQL/migrations, Supabase project, production database, store/account data, `master`, or Vercel changes.
 - F14-04 product-variant update/archive fail-closed guard remains active and unchanged.
 - No merge or deployment. Phase 14 remains **NOT VERIFIED / HOLD**.
+
+
+## 45. F14-39 — Explicit stale-client database-version recovery
+
+**Disposition: implemented on the Phase 14 feature branch. This adds a narrow client-side compatibility error classifier and owner-facing recovery message; it does not downgrade or rewrite the database. The focused classifier test was authored but not executed. Phase 14 remains NOT VERIFIED / HOLD.**
+
+### 45.1 Compatibility condition
+
+- Once a newer bundle upgrades the shared IndexedDB database to schema v10, an older bundle that still requests its lower declared version can receive the browser `VersionError` (requested version is less than the existing version).
+- This is distinct from `blocked`: `blocked` means another open connection is preventing the upgrade; `VersionError` means the requested client schema is already older than the database schema.
+- An older bundle cannot be made forward-compatible by deleting or recreating the user's database. Recovery must preserve the stored database and direct the user to the current app bundle.
+
+### 45.2 Implemented behavior
+
+- Added `src/data/databaseCompatibility.ts` with a narrow predicate recognizing the `VersionError` name and the browser's explicit lower-requested-version message.
+- Updated `ShopWorkspace.loadStore()` to show a clear Arabic recovery message for that condition: update/reopen the latest app version and do not clear browser data or storage. Unrelated network/database errors continue through the existing generic error path.
+- No database version is lowered, no schema is recreated, and no local row, Outbox event, idempotency key, or operation intent is modified by this compatibility path.
+
+### 45.3 Focused test authored
+
+Added `src/data/databaseCompatibility.test.ts` covering the `VersionError` name, the browser lower-version message, and non-matching network/abort/null errors. The test was authored but not executed.
+
+**Execution status:** no Vitest, lint, TypeScript, build, old-bundle browser test, IndexedDB multi-version simulation, or device trial was run. A stale bundle may only display its own older UI; the current bundle now gives the explicit recovery guidance when it receives the version error. The F14-38 blocked notice remains the recovery path when an older open tab prevents a newer upgrade.
+
+### 45.4 Scope and guardrails
+
+- Changed application files: `src/data/databaseCompatibility.ts` and `src/ShopWorkspace.tsx`.
+- Added test: `src/data/databaseCompatibility.test.ts`.
+- Changed documentation: this section only.
+- No `src/domain/`, SQL/migrations, Supabase project, production database, store/account data, `master`, or Vercel changes.
+- F14-04 product-variant update/archive fail-closed guard remains active and unchanged.
+- No merge or deployment. Phase 14 remains **NOT VERIFIED / HOLD**.
