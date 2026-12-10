@@ -91,10 +91,17 @@ describe('durable sync outbox queue', () => {
     const released = await releaseSyncEvent(event.id, claimed.leaseToken!, new Error('network unavailable'), NOW)
 
     expect(released).toMatchObject({
+      id: event.id,
+      eventType: event.eventType,
+      storeId: event.storeId,
+      idempotencyKey: event.idempotencyKey,
+      payload: event.payload,
       status: 'pending',
       attempts: 1,
       lastError: 'network unavailable',
       nextAttemptAt: '2026-12-08T12:00:02.000Z',
+      leaseToken: undefined,
+      leaseExpiresAt: undefined,
     })
     expect(await claimSyncEvents('store-a', 1, 30_000, new Date(NOW.getTime() + 1_999))).toHaveLength(0)
     expect(await claimSyncEvents('store-a', 1, 30_000, new Date(NOW.getTime() + 2_000))).toHaveLength(1)
