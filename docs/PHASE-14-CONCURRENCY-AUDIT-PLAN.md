@@ -1484,3 +1484,72 @@ Static review of the sale/purchase cancellation worker routes and `202612090008_
 - Financial/reference hard deletes remain rejected; only suspended-cart deletion is currently accepted.
 - F14-04 remains active; product-variant update/archive remains fail-closed before RPC dispatch.
 - Phase 14 remains **NOT VERIFIED / HOLD**.
+
+
+## 37. F14-31 — Sync conflict detection, retention, resolution, and financial replay safety
+
+**Disposition: documentation-only static audit. Local rejected operations are retained in the Outbox; remote conflicting feed rows can be skipped while the cursor advances. Product conflicts have an explicit two-choice resolver, but general financial conflicts do not. No evidence of a duplicate financial effect was found in the client retry path, subject to the server receipt/idempotency caveats already recorded in F14-26.**
+
+### 37.1 Detection and classification
+
+- `classifySyncFailure` maps recognized stock, cash, debt, return, cancellation, stale catalog, and variant-guard responses to `business_conflict`.
+- Recognized permanent validation/authorization failures are terminal `permanent`; network, timeout, server and unknown errors remain `transient` and retryable.
+- `releaseSyncEvent` retains the original Outbox row, event ID, store, event type, idempotency key, and payload. A terminal failure changes its status to `conflict`, stores `failureCategory` and `lastError`, clears the lease, and increments attempts. It does not delete the local business record or its operation marker.
+- Transient failures return to `pending` with bounded exponential backoff and the same identity/payload. This avoids creating a new logical operation merely because transport failed.
+- The classifier is marker-based. Any server error whose text does not match a known marker is treated as transient; that is conservative against false conflict decisions but can cause repeated retries for an unrecognized deterministic failure.
+
+### 37.2 Preservation of the local conflicting version
+
+- Conflict state is durable in `syncOutbox`; the original event payload is retained rather than overwritten by the server response. For financial events this payload includes the locally prepared invoice/payment/return/cancellation or inventory operation and its associated IDs/values.
+- During pull, `applyStoreChangeTransaction` gathers IDs recursively from every terminal conflict payload. If a downloaded server row resolves to one of those local IDs, the row is skipped so it cannot overwrite the local version while the Outbox conflict remains.
+- Invoice-line and return-line children are additionally pinned when their parent invoice/return is pinned. Other unrelated rows in the same server revision continue to apply.
+- The complete revision and cursor still commit atomically. Thus the client can advance past the server version it skipped. The local version remains in Dexie and the Outbox, but the skipped remote row body is **not copied into a separate local conflict snapshot**.
+- The remote version remains on the server and in its server history; however, after the cursor advances, the ordinary incremental feed will not replay that same revision automatically. A conflict resolver must explicitly fetch/reconcile the current remote state or use another authoritative recovery path.
+
+### 37.3 Resolution coverage — product only
+
+The current explicit resolver is `resolveProductSyncConflict`:
+- `keep_remote` fetches the current product by its mapped remote ID and store, writes that server version into the local product row, and deletes the matching conflict event in one Dexie transaction. It intentionally abandons the rejected local product edit.
+- `keep_local` fetches the latest server product, stores it as the new `baseProduct` in the same retained event, and returns that event to `pending` with the same event ID, idempotency key, and chosen local product payload. The guarded catalog RPC compares the refreshed base again; another concurrent server edit can conflict again rather than silently overwrite.
+- Both choices revalidate that the event is still a conflict and that the mapped product belongs to the selected store.
+- The UI exposes these two choices for product update/archive conflicts.
+
+**Coverage gap P1:** `getProductSyncConflict` and the UI resolver only cover `product.updated` and `product.archived`. A terminal business conflict for sale, purchase, payment, expense, withdrawal, return, cancellation, damage, stock count, or opening debt remains in the Outbox without a general owner-facing resolver in this path. Its referenced local rows remain pinned, and the server feed cursor may continue advancing. The current code therefore preserves local evidence but does not provide a complete reconciliation workflow for financial conflicts.
+
+### 37.4 Can conflict handling lose one device's changes?
+
+- The rejected local operation is retained in the Outbox, and its local row(s) are pinned during pull. This prevents the ordinary Change Feed from overwriting the local conflicting row.
+- The corresponding server row is not locally snapshotted when skipped. For product conflicts, the resolver explicitly fetches the latest server row; for other conflict types, there is no equivalent generic fetch-and-merge resolver in the inspected code.
+- Consequently, **no automatic merge of both versions exists**. The system preserves the local payload and the server-side version, but the current local UI does not expose both versions or a general field-level comparison for financial conflicts.
+- For `keep_remote`, the local product edit is deliberately discarded after the user chooses the server version. For `keep_local`, the local edit is retried against a refreshed server base; it is not a field-level merge and may overwrite server fields changed since the refreshed base only if the guarded RPC contract allows it. The server-side base comparison is therefore a critical safety boundary.
+- The recursive pin collector is type-agnostic: it collects any nested `id` or `*Id` string and compares those strings to resolved local IDs. This can conservatively pin more than the one intended entity if identifiers overlap across entity types or if payloads contain unrelated referenced IDs. It does not itself delete those rows, but can leave them stale until conflict resolution.
+
+### 37.5 Duplicate financial movement assessment
+
+- A business conflict is terminal and is not automatically retried. This avoids repeatedly applying a rejected financial operation.
+- A transient failure retains the same Outbox event ID, idempotency key, event type and payload on retry. A lease token prevents a stale worker from acknowledging/releasing a reclaimed event.
+- The worker acknowledges/removes the Outbox row only after the RPC reports success and the response's entity/result fields are validated and required local identity mappings are saved.
+- If the server commits but the response is lost, the retry uses the same key. The earlier F14-26 audit traces durable server request/receipt idempotency for the principal financial event families; that is the mechanism intended to return the prior result instead of creating a second logical movement.
+- Mapping writes happen after the server RPC and are not one atomic transaction with the remote commit. If a mapping write fails partway through, the Outbox event remains retryable and the same key is reused; server idempotency should replay the result while the worker completes remaining mappings.
+- F14-26 also documented wrapper-local identity aliases and the partial `productVariant.created` receipt path. Those caveats remain: same-key changed local identity must be covered by server-side tests, and variant create is not equivalent to the fully receipt-backed financial routes.
+- Static review found no client path that intentionally generates a fresh idempotency key when retrying the same retained Outbox event. This is not live proof that every server RPC is exactly-once; no exactly-once claim is made.
+
+### 37.6 Findings and required follow-up
+
+1. **P1 — No general financial conflict resolver.** Add an owner-facing conflict inbox that shows event type, affected local records, error, local payload summary, and authoritative remote state. Resolution must be event-specific; do not offer a generic “keep local/remote” button for financial events.
+2. **P1 — Skipped remote conflict version is not retained locally.** Before advancing a revision past a pinned row, persist an immutable remote conflict snapshot (or a durable reference plus verifiable revision/entity identity) in the same Dexie transaction as the cursor. Keep both local and remote versions available until explicit resolution.
+3. **P1 — Financial conflict recovery needs explicit domain workflows.** For sale/payment/return/cancellation/stock conflicts, provide safe options such as retry after correcting a precondition, create a separately authorized compensating operation, or mark as reviewed without altering ledger history. Never edit/delete the original financial operation to force convergence.
+4. **P2 — Type-agnostic recursive pinning can over-pin.** Replace it in a separately scoped change with an entity-aware dependency manifest, including parent-child invoice-line closure and movement/debt references.
+5. **P2 — Unknown deterministic server errors may retry indefinitely.** Maintain a reviewed allowlist of transient SQLSTATEs and stable business/permanent codes; unknown codes should remain safely retained but surface for review after a bounded threshold rather than silently retry forever.
+6. Add isolated tests for every conflict class; same-revision conflict row plus unrelated upserts; conflict parent with line children; remote snapshot persistence and cursor atomicity; resolver racing a new conflict; product keep-local with another intervening remote edit; server commit/lost response; partial mapping save; and same event key replay with changed local alias.
+7. Preserve the Outbox identity/payload on conflict, local operation-intent evidence, server durable idempotency, append-only cash/stock movements, and the F14-04 pre-RPC variant update/archive guard.
+
+### 37.7 F14-31 disposition and guardrails
+
+- Completed as a static source/test review and documentation update only.
+- No application source, `src/domain/`, SQL/migration, production Supabase, store/account data, `master`, or Vercel changes.
+- Existing tests were inspected but not executed. No tests, lint, typecheck, build, SQL execution, database session, live RPC, or device trial were run; these remain deferred under the development-first plan.
+- Local Outbox conflict payloads are retained; product update/archive conflicts have an explicit resolver; general financial conflicts do not have an equivalent resolver in the inspected UI path.
+- No duplicate financial effect was observed in the client retry design; server receipt/idempotency and wrapper identity caveats from F14-26 remain unverified at runtime.
+- F14-04 remains active; product-variant update/archive remains fail-closed before RPC dispatch.
+- Phase 14 remains **NOT VERIFIED / HOLD**.
