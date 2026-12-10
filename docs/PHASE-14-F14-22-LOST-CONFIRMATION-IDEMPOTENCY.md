@@ -92,3 +92,7 @@ Existing `syncOutbox.test.ts` and `syncWorker.test.ts` already cover key/payload
 - Server-side live proof for the receipt-backed RPC families, partial variant creation, and blocked variant maintenance remains open.
 
 **Phase 14 remains NOT VERIFIED / HOLD.**
+
+### Completed-command duplicate guard
+
+A command whose exact store/type/fingerprint already has a `completed` intent is rejected until that result is acknowledged. This prevents an identical new sale/payment/stock action from accidentally reusing the prior completed key and silently returning the old operation. After explicit acknowledgement removes the completed intent, a genuinely new identical command receives a new key. A crash-left `executing` intent remains retryable with the original key.
