@@ -309,6 +309,52 @@ describe('تطبيق سجل التغييرات على قاعدة الجهاز', 
     expect(await db.sales.get(remoteSaleId)).toMatchObject({ customerId: localCustomerId })
   })
 
+  it('يحل مرجع متغير جديد قبل التطبيق حتى لو وصل حدث المخزون أولاً', async () => {
+    await db.products.add({
+      id: localProductId, storeId, name: 'منتج', quantity: 5, unit: 'piece',
+      unitsPerCarton: 1, stockValue: 500, lastKnownCost: 100,
+      retailPrice: 150, wholesalePrice: 130, reorderLevel: 0, archived: false,
+      createdAt: at, updatedAt: at,
+    })
+    await db.syncEntityMappings.add({
+      id: 'mapping-new-variant-product-191', storeId, entityType: 'product',
+      localId: localProductId, remoteId: remoteProductId, createdAt: at, updatedAt: at,
+    })
+    const movementId = 'record-new-variant-movement-191'
+    const transaction: StoreChangeTransaction = {
+      revision: 1, transactionId: 101, committedAt: at,
+      changes: [
+        {
+          sequenceNo: 1, entityType: 'stockMovement', entityId: movementId, operation: 'upsert',
+          rowData: {
+            id: movementId, store_id: storeId, product_id: remoteProductId,
+            variant_id: remoteVariantId, movement_type: 'adjustment',
+            reference_id: remoteProductId, quantity_change: -1, cost_impact: 100,
+            created_at: at, updated_at: at,
+          },
+        },
+        {
+          sequenceNo: 2, entityType: 'productVariant', entityId: remoteVariantId, operation: 'upsert',
+          rowData: {
+            id: remoteVariantId, store_id: storeId, product_id: remoteProductId,
+            attributes: { color: 'أحمر' }, quantity: 2, stock_value: 200,
+            unit_cost: 100, retail_price: 150, wholesale_price: 130,
+            reorder_level: 0, archived: false, created_at: at, updated_at: at,
+          },
+        },
+      ],
+    }
+
+    await applyStoreChangeTransaction(storeId, transaction)
+
+    expect(await db.productVariants.get(remoteVariantId)).toMatchObject({ productId: localProductId })
+    expect(await db.stockMovements.get(movementId)).toMatchObject({
+      productId: localProductId, variantId: remoteVariantId,
+    })
+    expect(await db.syncEntityMappings.where('entityType').equals('productVariant').count()).toBe(1)
+    expect(await db.syncCursors.get(storeId)).toMatchObject({ revision: 1 })
+  })
+
   it('يحوّل متغير حركة المخزون إلى المعرّف المحلي', async () => {
     await seedVariant()
     await assertInventoryVariantMapping('stockMovement', 'stockMovements', {
