@@ -585,3 +585,16 @@ Updated `src/data/syncDependencies.test.ts` to cover:
 - Outbox and portable restore preserve the key already stored; they cannot prevent a producer from generating a new key for a re-entered intent.
 - Do not replace timestamp-derived keys with entity-only keys: that could collide across separate legitimate edits. Safe remediation requires a durable operation-intent ID generated once at the UI boundary, passed through the domain API, and retained across retry/restart. This coordinated API/UI change is deferred rather than guessed.
 - No `src/domain/` changes, SQL, database access, tests or implementation fixes in F14-18. F14-04 remains active. Phase 14 remains **NOT VERIFIED / HOLD**.
+
+
+## 25. F14-19 UI-to-domain operation-intent trace
+
+**Status: read-only source trace and documentation.** The reviewed UI submit handlers commonly create `crypto.randomUUID()` immediately before calling domain operations. Component busy flags guard only the in-flight mounted call; they do not retain the key after an ambiguous rejection, remount or application restart.
+
+- Quick sale, purchase, payment, expense, withdrawal, sale/purchase return, cancellation and inventory damage generate a fresh key in their submit handler.
+- Day close and stock count omit the key at the UI boundary; their domain wrappers generate a new UUID by default.
+- Product save/archive and variant update/archive receive no intent key from the UI; domain functions derive timestamp-based keys. Variant create is keyed by its persisted variant ID.
+- Domain operations and Outbox correctly replay when the exact same key is supplied, but separate UI-generated UUIDs are separate operations. Portable backup preserves an already-enqueued key; it does not preserve an unsubmitted UI intent.
+- Setup is a partial exception: it has a request-level key and fingerprint, with child event keys derived from that request.
+- Recommended follow-up: persist one `operationIntentId` alongside the exact command/draft before invoking the domain function, reuse it for retry/restart, and rotate only for a new or materially changed intent. Do not replace timestamp-derived edit keys with entity-only keys.
+- No implementation or `src/domain/` changes, SQL, DB access, tests or production changes in F14-19. F14-04 remains active. Phase 14 remains **NOT VERIFIED / HOLD**.
