@@ -95,7 +95,8 @@ describe('نسخة النقل المحمولة الكاملة', () => {
     expect(() => parsePortableBackupText('{broken')).toThrow('JSON صالح')
     const backup = await createPortableBackup()
     expect(validatePortableBackup({ ...backup, schemaVersion: 99 }).valid).toBe(false)
-    const { syncOutbox: _omitted, ...missingTables } = backup.tables
+    const missingTables = { ...backup.tables } as Partial<typeof backup.tables>
+    delete missingTables.syncOutbox
     expect(validatePortableBackup({ ...backup, tables: missingTables }).valid).toBe(false)
   })
 
@@ -134,8 +135,11 @@ describe('نسخة النقل المحمولة الكاملة', () => {
     const original = target.bulkPut.bind(target)
     target.bulkPut = (async () => { throw new Error('simulated table write failure') }) as typeof target.bulkPut
 
-    await expect(importPortableBackup(backup)).rejects.toThrow('simulated table write failure')
-    target.bulkPut = original
+    try {
+      await expect(importPortableBackup(backup)).rejects.toThrow('simulated table write failure')
+    } finally {
+      target.bulkPut = original
+    }
     expect(await db.stores.count()).toBe(0)
     expect(await db.syncCursors.count()).toBe(0)
   })
