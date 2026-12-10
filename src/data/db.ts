@@ -203,6 +203,32 @@ export class ShopDatabase extends Dexie {
     this.version(9).stores({
       operationIntents: 'id, storeId, operationType, fingerprint, createdAt, [storeId+operationType+fingerprint]',
     })
+
+    this.version(10).stores({}).upgrade(async (tx) => {
+      const outbox = tx.table<SyncOutboxRecord, string>('syncOutbox')
+      await outbox.toCollection().modify((record) => {
+        if (record.status !== 'processing') return
+
+        const expiresAt = record.leaseExpiresAt
+        let hasValidExpiry = false
+        if (typeof expiresAt === 'string' && expiresAt.length > 0) {
+          try {
+            hasValidExpiry = new Date(expiresAt).toISOString() === expiresAt
+          } catch {
+            hasValidExpiry = false
+          }
+        }
+
+        if (hasValidExpiry) return
+
+        // Recover only rows that cannot ever satisfy the existing lease-expiry
+        // reclaim predicate. Preserve event identity, payload, retry count,
+        // scheduling, dependency metadata, and diagnostic timestamps.
+        record.status = 'pending'
+        delete record.leaseExpiresAt
+        delete record.leaseToken
+      })
+    })
   }
 }
 
