@@ -2410,3 +2410,51 @@ F14-42 recovery tests remain six cases. No tests were executed.
 - Recovery is destructive full replacement and still requires a future user-facing confirmation flow.
 - No change to `src/domain/`, `src/data/db.ts`, SQL/migrations, Supabase, production data, `master`, or Vercel.
 - F14-04 remains active. No merge or deployment. Phase 14 remains **NOT VERIFIED / HOLD**.
+
+
+## 50. F14-44 — User-facing same-device recovery workflow
+
+**Disposition: implemented in Settings using the F14-42 recovery service and F14-43 browser identity. The legacy 21-table importer is no longer exposed by this screen. Tests/build were not executed. Phase 14 remains NOT VERIFIED / HOLD.**
+
+### 50.1 Settings workflow
+
+Updated `src/features/settings/SettingsScreen.tsx`:
+- Backup export now calls `createCurrentDeviceRecoveryBackup()`, producing the versioned 30-table same-device archive with SHA-256 integrity checksum and current browser-profile identity.
+- File selection parses JSON and calls `validateCurrentDeviceRecoveryBackup()` before presenting a preview.
+- Preview displays format version, export date, included stores, total record count, table count, and successful same-browser identity validation.
+- Import is blocked until the user explicitly checks a destructive-action acknowledgement.
+- The confirmation warns that all business data in this browser database will be replaced, asks the user to preserve a fresh backup, and instructs closing other application tabs before proceeding.
+- The restore button is disabled until acknowledgement and while restore is in progress.
+- On success, the screen refreshes store state and schedules a full page reload so in-memory workspace state is rebuilt from the restored database.
+- Export and import use the same 100 MiB archive limit; an oversized export is rejected before the download starts.
+
+### 50.2 Legacy importer boundary
+
+- The Settings screen no longer imports or invokes `createBackup`, `validateBackup`, or `importBackup` from `src/domain/backup.ts`.
+- The legacy schema-v2 21-table importer/exporter remains in the protected domain file but is no longer exposed through this screen.
+- Existing legacy schema-v2 archives are intentionally not accepted by the new same-device recovery flow. The new flow requires format version 1, manifest version 1, exact table inventory, matching device identity, and valid checksum.
+- No change was made to `src/domain/backup.ts` or any other `src/domain/` file.
+
+### 50.3 Safety and recovery semantics
+
+- The UI cannot invoke restore without a validated preview and explicit checkbox confirmation.
+- The service revalidates the archive and device identity immediately before the atomic all-table replacement.
+- After commit, the UI refreshes its active store and reloads the application.
+- Device identity is a persistent per-origin browser-profile identifier, not hardware identity. Clearing site data, switching browser profiles, or changing origin makes same-device restore fail closed.
+- SHA-256 detects accidental or un-recomputed content changes; it is an integrity checksum, not a cryptographic signature or proof of archive authorship.
+- The UI asks users to close other tabs; no cross-tab maintenance lock or forced shutdown protocol is implemented in this task.
+- The 100 MiB limit is a client-side guard, not a streaming parser; very large databases need a future streaming/archive strategy.
+
+### 50.4 Tests and deferred proof
+
+- Existing six recovery-service tests cover full-table archive, wrong-device rejection, checksum tampering, missing-table rejection, full restoration of operational state, and orphan variant rejection.
+- Existing two device-identity tests cover stable UUID and concurrent first-time identity creation.
+- No dedicated React component test was added in F14-44.
+- No Vitest, lint, TypeScript, build, browser, multi-tab, interruption, or rollback test was run. All authored tests remain unexecuted.
+
+### 50.5 Scope and guardrails
+
+- Changed only `src/features/settings/SettingsScreen.tsx`, repaired the recovery test placement in `src/data/sameDeviceRecoveryBackup.test.ts`, and updated this audit document.
+- No changes to `src/domain/`, `src/data/db.ts`, SQL/migrations, Supabase, production data, stores/accounts, `master`, or Vercel.
+- F14-04 product-variant update/archive fail-closed guard remains active.
+- No merge or deployment. Phase 14 remains **NOT VERIFIED / HOLD**.
