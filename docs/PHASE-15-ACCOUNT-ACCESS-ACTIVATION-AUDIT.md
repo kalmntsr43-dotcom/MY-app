@@ -176,3 +176,8 @@ No role policy was changed because the repository evidence does not yet provide 
 Added read-only `scripts/phase15/inspect-authorization-surface.sql` to enumerate public/storage RLS policies, function definitions, SECURITY DEFINER configuration, owners, EXECUTE grants, storage object policies, and store membership constraints. Added `scripts/phase15/role-matrix-assertions.sql` as a preflight and test-case contract for owner, manager, cashier, non-member, suspended membership, blocked/expired account, and app-admin/non-admin identities.
 
 These scripts have not been executed. They do not claim that every current business operation is role-gated; that conclusion requires running the inventory on the complete isolated schema and executing each case through separate authenticated sessions. The operator-only final-admin recovery design is documented in `docs/PHASE-15-ROLE-AND-ADMIN-RECOVERY-SECURITY.md`.
+
+
+## Financial RPC role evidence cross-reference
+
+The Phase 14 source inventory in `scripts/phase14/FINANCIAL-RPC-CONTRACT-INVENTORY.md` now records the verified sale, purchase, and payment sync RPC signatures and their delegated atomic business RPCs. It also records the known role distinction in `post_payment`: supplier settlement is owner/manager-only, while customer payment permits owner/manager/cashier. This narrows the role review but does not close it; the full SECURITY DEFINER/RLS/storage inventory and real-identity authorization matrix remain unexecuted and open.
