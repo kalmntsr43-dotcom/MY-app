@@ -276,6 +276,18 @@ function collectConflictProtectedIds(value: unknown, ids = new Set<string>()): S
   return ids
 }
 
+function containsProtectedReference(value: unknown, protectedIds: Set<string>, remoteIds: Set<string>): boolean {
+  if (!value || typeof value !== 'object') return false
+  if (Array.isArray(value)) return value.some((item) => containsProtectedReference(item, protectedIds, remoteIds))
+  return Object.entries(value as Record<string, unknown>).some(([key, child]) => {
+    if ((key === 'id' || key.endsWith('Id')) && typeof child === 'string') {
+      return protectedIds.has(child) || remoteIds.has(child)
+    }
+    return child !== null && typeof child === 'object' &&
+      containsProtectedReference(child, protectedIds, remoteIds)
+  })
+}
+
 /**
  * Applies one complete server transaction to Dexie. The local cursor and all
  * affected rows commit together. Active local writes block pull. Terminal
@@ -312,7 +324,11 @@ export async function applyStoreChangeTransaction(
 
     const mappings = new Map<string, string>()
     const currentMappings = await db.syncEntityMappings.where('storeId').equals(storeId).toArray()
-    for (const item of currentMappings) mappings.set(mapKey(item.entityType, item.remoteId), item.localId)
+    const conflictProtectedRemoteIds = new Set<string>()
+    for (const item of currentMappings) {
+      mappings.set(mapKey(item.entityType, item.remoteId), item.localId)
+      if (conflictProtectedIds.has(item.localId)) conflictProtectedRemoteIds.add(item.remoteId)
+    }
 
     const mappingRows: SyncEntityMapping[] = []
     const pendingMappingKeys = new Set<string>()
@@ -361,9 +377,11 @@ export async function applyStoreChangeTransaction(
       const remoteId = requiredText(change.entityId, 'معرّف السجل')
       const localId = resolvedIds.get(mapKey(type, remoteId))
       if (!localId) throw new Error('تعذر حل المعرّف المحلي للتغيير السحابي.')
-      // Preserve local rows referenced by unresolved Outbox conflicts; still
-      // advance the revision atomically so unrelated entities are not starved.
-      if (conflictProtectedIds.has(localId)) continue
+      const raw = row(camelize(change.rowData), type)
+      // Pin conflicted records and rows that reference them. The revision still
+      // advances atomically, while unrelated records in the same transaction flow.
+      if (conflictProtectedIds.has(localId) ||
+          containsProtectedReference(raw, conflictProtectedIds, conflictProtectedRemoteIds)) continue
       if (change.operation === 'delete') {
         if (type !== 'suspendedCart') {
           throw new Error('نوع الحذف غير مدعوم؛ لم نحرك مؤشر المزامنة.')
@@ -371,8 +389,6 @@ export async function applyStoreChangeTransaction(
         await db.suspendedCarts.delete(localId)
         continue
       }
-      const raw = row(camelize(change.rowData), type)
-
       if (type === 'saleLine' || type === 'purchaseLine' ||
           type === 'saleReturnLine' || type === 'purchaseReturnLine') {
         const line = normalizeLine(change, mappings, localId)
