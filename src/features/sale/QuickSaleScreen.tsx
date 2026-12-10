@@ -77,6 +77,7 @@ export function QuickSaleScreen({ store }: Props) {
   const [suspendedName, setSuspendedName] = useState('')
   const [saving, setSaving] = useState(false)
   const [pendingIntents, setPendingIntents] = useState<OperationIntentRecord[]>([])
+  const [recoveryRevision, setRecoveryRevision] = useState(0)
   const [favorites, setFavorites] = useState<string[]>(() => {
     try {
       return JSON.parse(localStorage.getItem(`favorites-${store.id}`) ?? '[]') as string[]
@@ -148,12 +149,14 @@ export function QuickSaleScreen({ store }: Props) {
       if (active) setProductsLoadError(caught instanceof Error ? caught.message : 'تعذرت استعادة مسودة البيع')
     })
     return () => { active = false }
-  }, [store.id])
+  }, [store.id, recoveryRevision])
 
   async function discardPending(intent: OperationIntentRecord) {
     await discardPendingOperationIntent(intent.id)
-    setPendingIntents((current) => current.filter((item) => item.id !== intent.id))
-    if (intent.operationType === 'sale') {
+    const remaining = await listPendingOperationIntents(store.id, 'sale')
+    setPendingIntents(remaining)
+    if (remaining.length > 0) setRecoveryRevision((value) => value + 1)
+    else {
       setLines([])
       setDiscount('0')
       setCustomerId('')
