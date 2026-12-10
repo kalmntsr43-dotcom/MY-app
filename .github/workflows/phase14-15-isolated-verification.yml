@@ -109,15 +109,16 @@ jobs:
           pg_restore --list "$RUNNER_TEMP/local-supabase-migrated.dump" \
             > "$RUNNER_TEMP/restore.list"
           # These grants belong to privileged PostgreSQL maintenance functions or
-          # optional Vault internals; neither is used by the app tests. Preserve
-          # the rest of the archive and record the filtered ACL TOC entries.
-          grep -E 'pg_stat_statements_reset|pg_reload_conf|_crypto_aead_det_' "$RUNNER_TEMP/restore.list" \
+          # optional Vault internals; neither is used by the app tests. Exclude the Vault
+          # extension TOC entries because its target schema is intentionally absent.
+          # Record every filtered entry for auditability.
+          grep -E 'pg_stat_statements_reset|pg_reload_conf|_crypto_aead_det_|supabase_vault' "$RUNNER_TEMP/restore.list" \
             > "$PHASE14_EVIDENCE_DIR/excluded-extension-acl.txt" || true
-          if ! grep -Eq 'pg_stat_statements_reset|pg_reload_conf|_crypto_aead_det_' "$PHASE14_EVIDENCE_DIR/excluded-extension-acl.txt"; then
+          if ! grep -Eq 'pg_stat_statements_reset|pg_reload_conf|_crypto_aead_det_|supabase_vault' "$PHASE14_EVIDENCE_DIR/excluded-extension-acl.txt"; then
             echo "Expected restricted PostgreSQL ACL entries were not found in the archive TOC." >&2
             exit 1
           fi
-          grep -vE 'pg_stat_statements_reset|pg_reload_conf|_crypto_aead_det_' "$RUNNER_TEMP/restore.list" \
+          grep -vE 'pg_stat_statements_reset|pg_reload_conf|_crypto_aead_det_|supabase_vault' "$RUNNER_TEMP/restore.list" \
             > "$RUNNER_TEMP/restore.filtered.list"
           pg_restore --use-list="$RUNNER_TEMP/restore.filtered.list" \
             --exit-on-error --no-owner \
