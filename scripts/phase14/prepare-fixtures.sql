@@ -14,7 +14,7 @@
 
 do $guard$
 begin
-  if current_database() not like 'phase14_test\_%' escape '\\' then
+  if left(current_database(),13) <> 'phase14_test_' then
     raise exception 'refusing_non_phase14_test_database';
   end if;
   if inet_server_addr() is not null
@@ -24,24 +24,24 @@ begin
 end;
 $guard$;
 
-select (:'PHASE14_USER_A_ID'::uuid <> :'PHASE14_USER_B_ID'::uuid) as users_are_distinct \\gset
-\\if :users_are_distinct
-\\else
-  \\echo 'PHASE14 requires two different local auth.users identities.'
-  \\quit 64
-\\endif
+select (:'PHASE14_USER_A_ID'::uuid <> :'PHASE14_USER_B_ID'::uuid) as users_are_distinct \gset
+\if :users_are_distinct
+\else
+  \echo 'PHASE14 requires two different local auth.users identities.'
+  \quit 64
+\endif
 select exists(select 1 from auth.users where id=:'PHASE14_USER_A_ID'::uuid) as user_a_exists,
-       exists(select 1 from auth.users where id=:'PHASE14_USER_B_ID'::uuid) as user_b_exists \\gset
-\\if :user_a_exists
-\\else
-  \\echo 'PHASE14_USER_A_ID does not exist in this local auth.users table.'
-  \\quit 64
-\\endif
-\\if :user_b_exists
-\\else
-  \\echo 'PHASE14_USER_B_ID does not exist in this local auth.users table.'
-  \\quit 64
-\\endif
+       exists(select 1 from auth.users where id=:'PHASE14_USER_B_ID'::uuid) as user_b_exists \gset
+\if :user_a_exists
+\else
+  \echo 'PHASE14_USER_A_ID does not exist in this local auth.users table.'
+  \quit 64
+\endif
+\if :user_b_exists
+\else
+  \echo 'PHASE14_USER_B_ID does not exist in this local auth.users table.'
+  \quit 64
+\endif
 
 select gen_random_uuid() as run_id \gset
 select gen_random_uuid() as store_last \gset
