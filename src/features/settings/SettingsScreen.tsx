@@ -188,6 +188,7 @@ export function SettingsScreen({ store, onStoreChange }: Props) {
       const active = restoredStores.find((item) => item.id === store.id) ?? restoredStores[0]
       if (active) onStoreChange(active)
       await reload()
+      window.setTimeout(() => window.location.reload(), 1200)
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'تعذرت استعادة النسخة')
     } finally {
@@ -268,7 +269,7 @@ export function SettingsScreen({ store, onStoreChange }: Props) {
             تذكير: يُفضل عمل نسخة احتياطية الآن وحفظها خارج المتصفح.
           </p>
         )}
-        <p className="mt-2 text-sm text-slate-500">أنشئ نسخة استعادة كاملة مرتبطة بهوية هذا المتصفح. الاستعادة تستبدل جميع بيانات قاعدة هذا الجهاز دفعة واحدة، ولا تصلح للنقل إلى متصفح أو جهاز آخر.</p>
+        <p className="mt-2 text-sm text-slate-500">أنشئ نسخة استعادة كاملة مرتبطة بهوية هذا المتصفح. الاستعادة تستبدل جميع بيانات قاعدة هذا الجهاز دفعة واحدة، ولا تصلح للنقل إلى متصفح أو جهاز آخر. مسح بيانات الموقع أو تغيير ملف المتصفح يغيّر الهوية ويمنع الاستعادة.</p>
         <div className="mt-4 flex flex-wrap gap-2">
           <button type="button" className="min-h-12 rounded-xl bg-[#0B6B65] px-5 font-bold text-white shadow-sm transition hover:bg-[#095a55]" onClick={exportBackup}>تصدير النسخة الاحتياطية</button>
           <input ref={fileRef} type="file" accept=".json,application/json" onChange={(event) => {
