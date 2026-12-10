@@ -1,13 +1,8 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { Navigate, NavLink, Route, Routes, useLocation } from 'react-router-dom'
 import {
-<<<<<<< HEAD
   BarChart3, Boxes, ChevronLeft, HandCoins, Home,
   LogOut, Menu, Moon, Package, RotateCcw, Settings, ShoppingCart, Store, Sun, Truck, Wallet, X, ShieldCheck,
-=======
-  BarChart3, Boxes, ChefHat, ChevronLeft, HandCoins, Home,
-  LogOut, Menu, Monitor, Moon, Package, RotateCcw, Settings, ShoppingCart, Smartphone, Store, Sun, Truck, Wallet, X, ShieldCheck, Users,
->>>>>>> origin/feature/phase-7-restaurant-orders-2026-12-09
 } from 'lucide-react'
 import { db } from './data/db'
 import { getSupabaseClient } from './supabaseClient'
@@ -16,12 +11,9 @@ import { getProductSyncConflict, processStoreSync, resolveProductSyncConflict, t
 import { downloadStoreSnapshot } from './data/storeSnapshot'
 import { hydrateEmptyStoreFromSnapshot } from './data/storeHydration'
 import { useWorkspaceTheme } from './components/AppShell'
-<<<<<<< HEAD
 import { getAvailableWorkspaceStores } from './data/workspaceStores'
 import { subscribeDatabaseLifecycleNotice, type DatabaseLifecycleNotice } from './data/databaseLifecycle'
 import { isStaleDatabaseClientError } from './data/databaseCompatibility'
-=======
->>>>>>> origin/feature/phase-7-restaurant-orders-2026-12-09
 
 const FirstRunWizard = lazy(() => import('./features/onboarding/FirstRunWizard').then((module) => ({ default: module.FirstRunWizard })))
 const HomeDashboard = lazy(() => import('./features/home/HomeDashboard').then((module) => ({ default: module.HomeDashboard })))
@@ -137,10 +129,6 @@ function WorkspaceError({ message, retry }: { message: string; retry: () => void
 
 export default function ShopWorkspace() {
   const { dark, toggleDark } = useWorkspaceTheme()
-<<<<<<< HEAD
-=======
-  const [layoutMode, setLayoutMode] = useState<WorkspaceLayoutMode>(readLayoutMode)
->>>>>>> origin/feature/phase-7-restaurant-orders-2026-12-09
   const [store, setStore] = useState<StoreType | null>(null)
   const [availableStores, setAvailableStores] = useState<StoreType[]>([])
   const [loading, setLoading] = useState(true)
@@ -382,14 +370,9 @@ export default function ShopWorkspace() {
   }
 
   return (
-<<<<<<< HEAD
     <div dir="rtl" className="workspace-shell min-h-screen bg-[#f3f6f9] text-[#0f2238] dark:bg-[#081a2b] dark:text-slate-100">
       <DatabaseLifecycleNoticeBanner />
       <header className="workspace-header sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur dark:border-slate-700 dark:bg-[#0b2034]/95">
-=======
-    <div dir="rtl" data-layout-mode={layoutMode} className="workspace-shell min-h-screen bg-[#f3f6f9] text-[#0f2238]">
-      <header className="workspace-header sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur">
->>>>>>> origin/feature/phase-7-restaurant-orders-2026-12-09
         <div className="mx-auto flex min-h-[68px] max-w-[1600px] items-center justify-between gap-3 px-3 sm:px-5 lg:px-7">
           <div className="flex min-w-0 items-center gap-3">
             <NavLink to="/" aria-label="العودة إلى الرئيسية" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-[#214668] to-[#0F2A47] text-white shadow-[0_7px_18px_rgba(15,42,71,.2)] ring-1 ring-white/20">
@@ -404,7 +387,6 @@ export default function ShopWorkspace() {
             <span className="h-2 w-2 rounded-full bg-slate-400" />
             {store.syncStatus === 'pending_link' ? 'محفوظ على هذا الجهاز · بانتظار الربط السحابي' : 'إدارة المحل'}
           </div>
-<<<<<<< HEAD
           <div className="flex shrink-0 items-center gap-2">
             {availableStores.length > 1 && (
               <select aria-label="تبديل المحل" value={store.id} onChange={(event) => {
@@ -423,31 +405,6 @@ export default function ShopWorkspace() {
               <Settings size={16} /><span className="hidden sm:inline">الإعدادات</span>
             </NavLink>
             <button type="button" onClick={() => void handleSignOut()} aria-label="تسجيل الخروج" className="flex min-h-10 items-center gap-2 rounded-xl border border-slate-200 px-3 text-xs font-bold text-slate-700 transition hover:bg-slate-50">
-=======
-          <div className="flex shrink-0 items-center gap-1 sm:gap-2">
-            <button
-              type="button"
-              onClick={toggleDark}
-              aria-label={dark ? 'تفعيل الوضع النهاري' : 'تفعيل الوضع الليلي'}
-              aria-pressed={dark}
-              title={dark ? 'الوضع النهاري' : 'الوضع الليلي'}
-              className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-[#0f2a47] transition hover:bg-slate-50 dark:border-slate-600 dark:bg-slate-800 dark:text-orange-200 dark:hover:bg-slate-700"
-            >
-              {dark ? <Sun size={18} /> : <Moon size={18} />}
-            </button>
-            <button
-              type="button"
-              onClick={() => setLayoutMode((current) => current === 'phone' ? 'desktop' : 'phone')}
-              aria-label={layoutMode === 'phone' ? 'التبديل إلى وضع الكمبيوتر' : 'العودة إلى وضع الهاتف'}
-              aria-pressed={layoutMode === 'desktop'}
-              title={layoutMode === 'phone' ? 'وضع الكمبيوتر' : 'وضع الهاتف'}
-              className="flex h-12 w-12 shrink-0 items-center justify-center gap-2 rounded-xl border border-[#C94D0B]/25 bg-[#FFF1E8] px-0 text-xs font-extrabold text-[#A33E08] transition hover:bg-[#FCE4D5] dark:border-orange-300/20 dark:bg-orange-300/10 dark:text-orange-200 sm:w-auto sm:px-3"
-            >
-              {layoutMode === 'phone' ? <Monitor size={18} /> : <Smartphone size={18} />}
-              <span className="hidden sm:inline">{layoutMode === 'phone' ? 'وضع الكمبيوتر' : 'وضع الهاتف'}</span>
-            </button>
-            <button type="button" onClick={() => void handleSignOut()} aria-label="تسجيل الخروج" className="flex h-12 w-12 shrink-0 items-center justify-center gap-2 rounded-xl border border-slate-200 px-0 text-xs font-bold text-slate-700 transition hover:bg-slate-50 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-800 sm:w-auto sm:px-3">
->>>>>>> origin/feature/phase-7-restaurant-orders-2026-12-09
               <LogOut size={16} /><span className="hidden sm:inline">خروج</span>
             </button>
             {layoutMode === 'desktop' && (
