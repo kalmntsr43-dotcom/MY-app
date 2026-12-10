@@ -64,6 +64,8 @@ describe('F14-20/F14-21/F14-22 — durable operation intent lifecycle', () => {
     expect(completed.executionState).toBe('completed')
     expect(completed.idempotencyKey).toBe(key)
     expect(await listPendingOperationIntents(input.storeId, 'expense')).toHaveLength(1)
+    await expect(executeWithOperationIntent(input, async () => ({ duplicate: true }))).rejects.toThrow('العملية السابقة حُفظت محلياً')
+    expect(await listPendingOperationIntents(input.storeId, 'expense')).toHaveLength(1)
     await acknowledgeCompletedOperationIntent(completed.id)
     expect(await listPendingOperationIntents(input.storeId, 'expense')).toHaveLength(0)
   })
