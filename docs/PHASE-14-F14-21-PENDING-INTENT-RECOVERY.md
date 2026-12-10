@@ -42,3 +42,8 @@ Tests were authored but **not run**, consistent with the standing instruction to
 - No tests, lint, typecheck, build or practical verification run.
 
 **Phase 14 remains NOT VERIFIED / HOLD.**
+
+
+## F14-22 follow-up
+
+F14-22 supersedes the initial dismissal behavior described above. Successful local operations now remain in `completed` state until the user acknowledges receipt of the result; the intent is not retired merely because the domain promise resolved. Local deletion is restricted to a caught `needs_review` attempt with no matching Outbox event and no matching local operation marker. See `docs/PHASE-14-F14-22-LOST-CONFIRMATION-IDEMPOTENCY.md`.
