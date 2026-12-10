@@ -50,6 +50,7 @@ export interface PortableBackup {
   exportedAt: string
   tableCounts: Record<PortableBackupTable, number>
   tables: PortableBackupTables
+  integrity: { algorithm: 'SHA-256'; digest: string }
 }
 
 type Row = Record<string, unknown>
@@ -65,6 +66,35 @@ function table(name: PortableBackupTable): DexieTableLike {
 
 function isRecord(value: unknown): value is Row {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value)
+}
+
+function canonicalize(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(canonicalize)
+  if (!isRecord(value)) return value
+  return Object.fromEntries(Object.keys(value).sort().filter((key) => value[key] !== undefined)
+    .map((key) => [key, canonicalize(value[key])]))
+}
+
+function integrityPayload(value: Omit<PortableBackup, 'integrity'> | PortableBackup): string {
+  const { integrity: _integrity, ...payload } = value as PortableBackup
+  return JSON.stringify(canonicalize(payload))
+}
+
+async function sha256(value: string): Promise<string> {
+  if (!globalThis.crypto?.subtle) throw new Error('هذا المتصفح لا يدعم فحص سلامة النسخة المحمولة.')
+  const digest = await globalThis.crypto.subtle.digest('SHA-256', new TextEncoder().encode(value))
+  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('')
+}
+
+export async function verifyPortableBackupIntegrity(value: unknown): Promise<boolean> {
+  if (!isRecord(value) || !isRecord(value.integrity) ||
+      value.integrity.algorithm !== 'SHA-256' ||
+      typeof value.integrity.digest !== 'string' || !/^[a-f0-9]{64}$/.test(value.integrity.digest)) return false
+  try {
+    return await sha256(integrityPayload(value as unknown as PortableBackup)) === value.integrity.digest
+  } catch {
+    return false
+  }
 }
 
 function primaryKey(name: PortableBackupTable, row: Row): string | undefined {
@@ -84,13 +114,17 @@ export async function createPortableBackup(): Promise<PortableBackup> {
       tableCounts[name] = rows.length
     }
   })
-  return {
-    app: 'daftar-al-mahall',
-    format: 'portable-device-backup',
+  const payload = {
+    app: 'daftar-al-mahall' as const,
+    format: 'portable-device-backup' as const,
     schemaVersion: PORTABLE_BACKUP_VERSION,
     exportedAt: new Date().toISOString(),
     tableCounts,
     tables,
+  }
+  return {
+    ...payload,
+    integrity: { algorithm: 'SHA-256', digest: await sha256(integrityPayload(payload)) },
   }
 }
 
@@ -108,6 +142,10 @@ export function validatePortableBackup(value: unknown): {
   }
   if (typeof value.exportedAt !== 'string' || !Number.isFinite(Date.parse(value.exportedAt))) {
     return { valid: false, message: 'تاريخ إنشاء النسخة المحمولة غير صالح.' }
+  }
+  if (!isRecord(value.integrity) || value.integrity.algorithm !== 'SHA-256' ||
+      typeof value.integrity.digest !== 'string' || !/^[a-f0-9]{64}$/.test(value.integrity.digest)) {
+    return { valid: false, message: 'بصمة سلامة النسخة المحمولة مفقودة أو غير صالحة.' }
   }
   if (!isRecord(value.tables) || !isRecord(value.tableCounts)) {
     return { valid: false, message: 'بيانات جداول النسخة المحمولة مفقودة.' }
@@ -147,6 +185,101 @@ export function validatePortableBackup(value: unknown): {
   }
 
   if (storeIds.size === 0) return { valid: false, message: 'النسخة لا تحتوي على أي محل.' }
+  const rows = (name: PortableBackupTable) => rowsByTable[name]
+  const ids = (name: PortableBackupTable) => new Set(rows(name).map((row) => String(row.id)))
+  const productIds = ids('products'), variantIds = ids('productVariants')
+  const customerIds = ids('customers'), supplierIds = ids('suppliers')
+  const saleIds = ids('sales'), purchaseIds = ids('purchases')
+  const debtIds = ids('debts'), paymentIds = ids('payments')
+  const employeeIds = ids('employees'), payTermIds = ids('employeePayTerms')
+  const workEntryIds = ids('employeeWorkEntries'), ledgerEntryIds = ids('employeeLedgerEntries')
+  const requireRef = (ok: boolean, label: string) => {
+    if (!ok) throw new Error(label)
+  }
+  try {
+    for (const row of rows('productVariants')) requireRef(productIds.has(String(row.productId)), 'متغير منتج يشير إلى منتج غير موجود.')
+    for (const row of rows('sales')) {
+      if (row.customerId != null) requireRef(customerIds.has(String(row.customerId)), 'فاتورة بيع تشير إلى عميل غير موجود.')
+      requireRef(Array.isArray(row.lines), 'سطور فاتورة البيع غير صالحة.')
+      for (const line of row.lines as unknown[]) {
+        if (!isRecord(line)) throw new Error('سطر فاتورة البيع غير صالح.')
+        requireRef(productIds.has(String(line.productId)), 'سطر بيع يشير إلى منتج غير موجود.')
+        if (line.variantId != null) requireRef(variantIds.has(String(line.variantId)), 'سطر بيع يشير إلى متغير غير موجود.')
+      }
+    }
+    for (const row of rows('purchases')) {
+      if (row.supplierId != null) requireRef(supplierIds.has(String(row.supplierId)), 'فاتورة شراء تشير إلى مورد غير موجود.')
+      requireRef(Array.isArray(row.lines), 'سطور فاتورة الشراء غير صالحة.')
+      for (const line of row.lines as unknown[]) {
+        if (!isRecord(line)) throw new Error('سطر فاتورة الشراء غير صالح.')
+        requireRef(productIds.has(String(line.productId)), 'سطر شراء يشير إلى منتج غير موجود.')
+        if (line.variantId != null) requireRef(variantIds.has(String(line.variantId)), 'سطر شراء يشير إلى متغير غير موجود.')
+      }
+    }
+    for (const row of rows('debts')) requireRef(
+      row.partyType === 'customer' ? customerIds.has(String(row.partyId)) :
+      row.partyType === 'supplier' ? supplierIds.has(String(row.partyId)) : false,
+      'دين يشير إلى عميل أو مورد غير موجود.',
+    )
+    for (const row of rows('payments')) requireRef(
+      row.partyType === 'customer' ? customerIds.has(String(row.partyId)) :
+      row.partyType === 'supplier' ? supplierIds.has(String(row.partyId)) : false,
+      'دفعة تشير إلى عميل أو مورد غير موجود.',
+    )
+    for (const row of rows('paymentAllocations')) requireRef(
+      paymentIds.has(String(row.paymentId)) && debtIds.has(String(row.debtId)),
+      'توزيع دفعة يشير إلى دفعة أو دين غير موجود.',
+    )
+    for (const name of ['damages', 'stockMovements', 'stockCounts'] as const) {
+      for (const row of rows(name)) {
+        requireRef(productIds.has(String(row.productId)), 'حركة مخزون تشير إلى منتج غير موجود.')
+        if (row.variantId != null) requireRef(variantIds.has(String(row.variantId)), 'حركة مخزون تشير إلى متغير غير موجود.')
+      }
+    }
+    for (const row of rows('saleReturns')) {
+      requireRef(saleIds.has(String(row.saleId)), 'مرتجع بيع يشير إلى فاتورة غير موجودة.')
+      requireRef(Array.isArray(row.lines), 'سطور مرتجع البيع غير صالحة.')
+      for (const line of row.lines as unknown[]) {
+        if (!isRecord(line)) throw new Error('سطر مرتجع البيع غير صالح.')
+        requireRef(productIds.has(String(line.productId)), 'مرتجع بيع يشير إلى منتج غير موجود.')
+        if (line.variantId != null) requireRef(variantIds.has(String(line.variantId)), 'مرتجع بيع يشير إلى متغير غير موجود.')
+      }
+    }
+    for (const row of rows('purchaseReturns')) {
+      requireRef(purchaseIds.has(String(row.purchaseId)), 'مرتجع شراء يشير إلى فاتورة غير موجودة.')
+      requireRef(Array.isArray(row.lines), 'سطور مرتجع الشراء غير صالحة.')
+      for (const line of row.lines as unknown[]) {
+        if (!isRecord(line)) throw new Error('سطر مرتجع الشراء غير صالح.')
+        requireRef(productIds.has(String(line.productId)), 'مرتجع شراء يشير إلى منتج غير موجود.')
+        if (line.variantId != null) requireRef(variantIds.has(String(line.variantId)), 'مرتجع شراء يشير إلى متغير غير موجود.')
+      }
+    }
+    for (const row of rows('suspendedCarts')) {
+      if (row.customerId != null) requireRef(customerIds.has(String(row.customerId)), 'سلة معلقة تشير إلى عميل غير موجود.')
+      requireRef(Array.isArray(row.lines), 'سطور السلة المعلقة غير صالحة.')
+      for (const line of row.lines as unknown[]) {
+        if (!isRecord(line)) throw new Error('سطر السلة المعلقة غير صالح.')
+        requireRef(productIds.has(String(line.productId)), 'سلة معلقة تشير إلى منتج غير موجود.')
+        if (line.variantId != null) requireRef(variantIds.has(String(line.variantId)), 'سلة معلقة تشير إلى متغير غير موجود.')
+      }
+    }
+    for (const row of rows('employeePayTerms')) requireRef(employeeIds.has(String(row.employeeId)), 'شرط أجر يشير إلى موظف غير موجود.')
+    for (const row of rows('employeeWorkEntries')) requireRef(
+      employeeIds.has(String(row.employeeId)) && payTermIds.has(String(row.payTermId)),
+      'سجل دوام يشير إلى موظف أو شرط أجر غير موجود.',
+    )
+    for (const row of rows('employeeLedgerEntries')) {
+      requireRef(employeeIds.has(String(row.employeeId)), 'كشف موظف يشير إلى موظف غير موجود.')
+      if (row.workEntryId != null) requireRef(workEntryIds.has(String(row.workEntryId)), 'قيد موظف يشير إلى سجل دوام غير موجود.')
+      if (row.relatedEntryId != null) requireRef(ledgerEntryIds.has(String(row.relatedEntryId)), 'قيد موظف يشير إلى قيد مرتبط غير موجود.')
+      if (row.reversalOfId != null) requireRef(ledgerEntryIds.has(String(row.reversalOfId)), 'قيد عكسي يشير إلى قيد غير موجود.')
+    }
+    for (const row of rows('employeeWorkEntries')) {
+      if (row.reversedByEntryId != null) requireRef(workEntryIds.has(String(row.reversedByEntryId)), 'عكس سجل دوام يشير إلى سجل غير موجود.')
+    }
+  } catch (error) {
+    return { valid: false, message: error instanceof Error ? error.message : 'العلاقات المرجعية في النسخة غير صالحة.' }
+  }
   for (const name of PORTABLE_BACKUP_TABLES) {
     if (name === 'stores') continue
     if (rowsByTable[name].some((row) => !storeIds.has(String(row.storeId)))) {
@@ -195,7 +328,7 @@ export function validatePortableBackup(value: unknown): {
   }
 }
 
-export function parsePortableBackupText(contents: string): PortableBackup {
+export async function parsePortableBackupText(contents: string): Promise<PortableBackup> {
   let parsed: unknown
   try {
     parsed = JSON.parse(contents)
@@ -204,6 +337,7 @@ export function parsePortableBackupText(contents: string): PortableBackup {
   }
   const result = validatePortableBackup(parsed)
   if (!result.valid || !result.payload) throw new Error(result.message)
+  if (!await verifyPortableBackupIntegrity(result.payload)) throw new Error('فشلت مطابقة بصمة سلامة الملف؛ قد يكون محتواه تغير أو تعرض للتلف.')
   return result.payload
 }
 
@@ -216,6 +350,7 @@ export async function importPortableBackup(payload: unknown): Promise<number> {
   const validation = validatePortableBackup(payload)
   if (!validation.valid || !validation.payload) throw new Error(validation.message)
   const backup = validation.payload
+  if (!await verifyPortableBackupIntegrity(backup)) throw new Error('فشلت مطابقة بصمة سلامة الملف؛ أعد تصدير النسخة من الجهاز المصدر.')
   const selected = PORTABLE_BACKUP_TABLES.map(table)
   let imported = 0
 
