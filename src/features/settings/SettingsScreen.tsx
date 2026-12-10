@@ -1,6 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { db } from '../../data/db'
-import { createBackup, importBackup, validateBackup, type BackupPayload } from '../../domain/backup'
+import {
+  createCurrentDeviceRecoveryBackup,
+  restoreCurrentDeviceRecoveryBackup,
+  validateCurrentDeviceRecoveryBackup,
+  type SameDeviceRecoveryBackup,
+} from '../../data/sameDeviceRecoveryBackup'
 import type { Role, Store } from '../../domain/types'
 import { DEBT_REMINDER_DEFAULT_TEMPLATE, buildDebtReminderMessage, saveDebtReminderTemplate, getDebtReminderTemplate, validateDebtReminderTemplate } from '../../domain/debtReminderTemplate'
 
@@ -14,7 +19,9 @@ export function SettingsScreen({ store, onStoreChange }: Props) {
   const [role, setRole] = useState<Role>(store.role)
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
-  const [preview, setPreview] = useState<BackupPayload | null>(null)
+  const [preview, setPreview] = useState<SameDeviceRecoveryBackup | null>(null)
+  const [restoreConfirmed, setRestoreConfirmed] = useState(false)
+  const [restoring, setRestoring] = useState(false)
   const [newStoreName, setNewStoreName] = useState('')
   const [persistentStorage, setPersistentStorage] = useState(false)
   const [backupReminder, setBackupReminder] = useState(false)
@@ -114,7 +121,7 @@ export function SettingsScreen({ store, onStoreChange }: Props) {
     setError('')
     setSuccess('')
     try {
-      const payload = await createBackup()
+      const payload = await createCurrentDeviceRecoveryBackup()
       const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' })
       const url = URL.createObjectURL(blob)
       const link = document.createElement('a')
@@ -128,7 +135,7 @@ export function SettingsScreen({ store, onStoreChange }: Props) {
       window.setTimeout(() => URL.revokeObjectURL(url), 60_000)
       localStorage.setItem('last-backup-date', new Date().toISOString())
       setBackupReminder(false)
-      setSuccess('تم تجهيز النسخة الاحتياطية للتنزيل')
+      setSuccess('تم تجهيز نسخة استعادة كاملة للجهاز الحالي، وتشمل بيانات المحل والمزامنة. احفظها خارج الجهاز.')
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'تعذر تصدير النسخة')
     }
@@ -138,6 +145,7 @@ export function SettingsScreen({ store, onStoreChange }: Props) {
     setError('')
     setSuccess('')
     setPreview(null)
+    setRestoreConfirmed(false)
     if (file.size === 0) {
       setError('ملف النسخة فارغ.')
       return
@@ -153,32 +161,37 @@ export function SettingsScreen({ store, onStoreChange }: Props) {
     try {
       const text = await file.text()
       const parsed: unknown = JSON.parse(text)
-      const result = validateBackup(parsed)
+      const result = await validateCurrentDeviceRecoveryBackup(parsed)
       if (!result.valid) {
         setError(result.message)
         return
       }
-      setPreview(result.payload ?? null)
+      setPreview(result.backup ?? null)
+      setRestoreConfirmed(false)
     } catch {
       setError('الملف غير صالح؛ يجب أن يكون JSON صحيحاً')
     }
   }
 
   async function confirmImport() {
-    if (!preview) return
+    if (!preview || !restoreConfirmed || restoring) return
     setError('')
     setSuccess('')
+    setRestoring(true)
     try {
-      const count = await importBackup(preview)
+      const count = await restoreCurrentDeviceRecoveryBackup(preview)
       setPreview(null)
+      setRestoreConfirmed(false)
       if (fileRef.current) fileRef.current.value = ''
-      setSuccess(`تم استيراد النسخة، وعدد السجلات: ${count}`)
+      setSuccess(`اكتملت استعادة الجهاز نفسه بنجاح. عدد السجلات المستعادة: ${count}. أعد تحميل التطبيق إذا لم تتحدث بعض الشاشات.`)
       const restoredStores = (await db.stores.toArray()).filter((item) => item.onboardingCompleted === true)
       const active = restoredStores.find((item) => item.id === store.id) ?? restoredStores[0]
       if (active) onStoreChange(active)
       await reload()
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'تعذر استيراد النسخة')
+      setError(caught instanceof Error ? caught.message : 'تعذرت استعادة النسخة')
+    } finally {
+      setRestoring(false)
     }
   }
 
@@ -255,7 +268,7 @@ export function SettingsScreen({ store, onStoreChange }: Props) {
             تذكير: يُفضل عمل نسخة احتياطية الآن وحفظها خارج المتصفح.
           </p>
         )}
-        <p className="mt-2 text-sm text-slate-500">صدّر نسخة JSON دورية، ثم احفظها خارج المتصفح. الاستيراد يستبدل جميع بيانات المحلات المحفوظة على هذا الجهاز بالنسخة المختارة، وليس المحل الحالي فقط.</p>
+        <p className="mt-2 text-sm text-slate-500">أنشئ نسخة استعادة كاملة مرتبطة بهوية هذا المتصفح. الاستعادة تستبدل جميع بيانات قاعدة هذا الجهاز دفعة واحدة، ولا تصلح للنقل إلى متصفح أو جهاز آخر.</p>
         <div className="mt-4 flex flex-wrap gap-2">
           <button type="button" className="min-h-12 rounded-xl bg-[#0B6B65] px-5 font-bold text-white shadow-sm transition hover:bg-[#095a55]" onClick={exportBackup}>تصدير النسخة الاحتياطية</button>
           <input ref={fileRef} type="file" accept=".json,application/json" onChange={(event) => {
@@ -267,11 +280,12 @@ export function SettingsScreen({ store, onStoreChange }: Props) {
         {preview && (
           <div className="mt-4 rounded-2xl border border-amber-300 bg-amber-50 p-4">
             <p className="font-bold">معاينة النسخة</p>
-            <p className="mt-1 text-sm">الإصدار: {preview.schemaVersion} · تاريخ التصدير: {preview.exportedAt}</p>
+            <p className="mt-1 text-sm">إصدار الاستعادة: {preview.formatVersion} · تاريخ التصدير: {preview.exportedAt}</p>
             <p className="mt-1 text-sm">المحلات داخل النسخة: {preview.tables.stores.map((item) => String((item as { name?: unknown }).name ?? 'محل دون اسم')).join('، ') || 'لا توجد محلات'}</p>
-            <p className="mt-1 text-sm">عدد السجلات: {Object.values(preview.tables).reduce((total, rows) => total + rows.length, 0)} · عدد الجداول: {Object.keys(preview.tables).length}</p>
-            <p className="mt-2 text-sm font-semibold text-red-800">تنبيه نهائي: سيؤدي التأكيد إلى استبدال بيانات جميع المحلات الحالية على هذا الجهاز. صدّر نسخة من بياناتك الحالية أولاً إذا كنت تحتاج الاحتفاظ بها.</p>
-            <button type="button" className="mt-3 min-h-11 rounded-xl border border-red-300 px-4 text-red-700" onClick={confirmImport}>أؤكد استبدال جميع البيانات واستيراد النسخة</button>
+            <p className="mt-1 text-sm">عدد السجلات: {Object.values(preview.tables).reduce((total, rows) => total + rows.length, 0)} · عدد الجداول: {Object.keys(preview.tables).length} · هوية الجهاز مطابقة</p>
+            <p className="mt-2 text-sm font-semibold text-red-800">تحذير: هذه عملية استبدال كاملة وغير قابلة للتراجع من داخل التطبيق. تأكد أنك حفظت نسخة حديثة من بياناتك الحالية، وأغلق التطبيق في التبويبات الأخرى قبل المتابعة.</p>
+            <label className="mt-3 flex items-start gap-2 text-sm font-bold text-red-900"><input type="checkbox" checked={restoreConfirmed} onChange={(event) => setRestoreConfirmed(event.target.checked)} className="mt-1 h-4 w-4" />أفهم أن الاستعادة ستمسح بيانات قاعدة هذا المتصفح وتستبدلها بالكامل بالنسخة المحددة.</label>
+            <button type="button" disabled={!restoreConfirmed || restoring} className="mt-3 min-h-11 rounded-xl border border-red-300 bg-red-700 px-4 font-bold text-white disabled:cursor-not-allowed disabled:opacity-40" onClick={() => void confirmImport()}>{restoring ? 'جارٍ استعادة البيانات...' : 'تأكيد الاستبدال الكامل واستعادة النسخة'}</button>
           </div>
         )}
       </section>
