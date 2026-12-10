@@ -71,10 +71,12 @@ select is(
   'the accepted catalog update is persisted'
 );
 
--- Stock quantity/value changes caused by a sale are not catalog-edit conflicts.
+-- This is a privileged fixture mutation, not a client-side write.
+reset role;
 update public.products
 set quantity=quantity-1,stock_value=stock_value-100,updated_at=now()
 where id='20000000-0000-4000-8000-000000000171';
+set local role authenticated;
 
 select lives_ok(
   $$
