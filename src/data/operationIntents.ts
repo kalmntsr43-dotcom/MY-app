@@ -46,7 +46,8 @@ async function getOrCreateIntent<TPayload>(
 /**
  * Persists the exact command snapshot before domain execution. A rejected or
  * interrupted attempt leaves the same key available for an identical retry.
- * A confirmed domain result retires the intent. Changed payloads are distinct.
+ * A confirmed local result remains until the UI explicitly acknowledges it.
+ * Changed payloads are distinct.
  */
 export async function executeWithOperationIntent<TPayload, TResult>(
   input: OperationIntentInput<TPayload>,
@@ -90,14 +91,6 @@ export async function findPendingOperationIntent(
 }
 
 /**
- * A local intent can be discarded only after a completed attempt was rejected
- * and both durable evidence stores prove that the local business transaction
- * did not commit. Domain operations write their operation log and Outbox event
- * atomically, so either marker blocks deletion. Legacy/unknown and crashed
- * "executing" intents must be retried with their original key instead.
- */
-
-/**
  * Retire a completed intent only after its local operation marker proves the
  * business transaction committed. Outbox delivery is independent and may
  * still be pending or already acknowledged.
@@ -120,6 +113,13 @@ export async function acknowledgeCompletedOperationIntent(id: string): Promise<v
   })
 }
 
+/**
+ * A local intent can be discarded only after a caught failed attempt and both
+ * durable evidence stores prove that the local business transaction did not
+ * commit. Domain operations write their operation log and Outbox event
+ * atomically, so either marker blocks deletion. Legacy/unknown and crashed
+ * "executing" intents must be retried with their original key instead.
+ */
 export async function discardPendingOperationIntent(id: string): Promise<void> {
   await db.transaction('rw', db.operationIntents, db.operations, db.syncOutbox, async () => {
     const intent = await db.operationIntents.get(id)
