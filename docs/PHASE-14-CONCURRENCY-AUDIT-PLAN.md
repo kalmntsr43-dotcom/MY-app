@@ -2785,3 +2785,18 @@ A rollback-only live smoke transaction verified RPC create + replay, exactly one
 CI run `48578551535` on `f5ccf45a09eba063840455408eab41275b28218c` passed: 45 files / 387 tests, lint (45 warnings / 0 errors), TypeScript + Vite build, empty-database migration replay, database behavior/tenant isolation, SECURITY DEFINER privilege report, cloud-link concurrency test, and teardown.
 
 F14-61 does not close the remaining F14-49 gaps: operation/audit provenance, employee cloud schema/feed/apply, customer/supplier updates, product-variant update/archive CAS, true two-session variant concurrency, or portable relink reconciliation. The migration source/ledger mismatch from F14-54 remains a release hold; no migration push to live is authorized by this report. Phase 14 remains **NOT VERIFIED / HOLD**.
+
+
+## 68. F14-69 — Employee cloud-sync readiness audit
+
+**Disposition: LEGACY EMPLOYEE SCHEMA RECOVERED / SERVER SYNC INCOMPLETE / LIVE DDL HELD.** Full evidence: `docs/PHASE-14-F14-69-EMPLOYEE-CLOUD-SYNC-READINESS-AUDIT.md`.
+
+Recovered the earlier Phase 6 employee schema and implementation from its feature branch. Confirmed the old SQL is not a complete cloud-sync release: it lacks trusted atomic payroll RPC workflows, employee feed/snapshot projections, Outbox integration, and cross-device hydration/apply. The migration was not applied to live Supabase. F14-68 also changed local movement identity to distinguish independent identical payments; F14-69 made local reversal retries return the existing reversal for the same reason and reject a changed reason.
+
+## 69. F14-70 — Employee backup and restore integrity
+
+**Disposition: IMPLEMENTED / VALIDATE GREEN / DATABASE-INTEGRATION PENDING.** Full evidence: `docs/PHASE-14-F14-70-EMPLOYEE-BACKUP-RESTORE-INTEGRITY.md`.
+
+Found and fixed a data-loss gap: the portable backup omitted all four existing employee Dexie tables. Backup schema version 3 now exports/restores employee profiles, pay terms, work entries and ledger entries; validation checks same-store references, approved-work accrual linkage, signed ledger deltas and reversal integrity. Version-2 backups remain importable with empty employee collections. Tests cover round-trip restore, cross-store rejection and legacy compatibility. CI run `48590265712`: validate success; database-integration pending at report time.
+
+Employee records remain local-only. Cloud payroll remains blocked until server-authoritative RPCs, grants/RLS, receipts, feed/snapshot, Outbox, hydration/apply and two-device replay tests are implemented. No live employee DDL, merge or deployment occurred.
