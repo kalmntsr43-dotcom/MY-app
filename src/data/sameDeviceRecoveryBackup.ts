@@ -108,6 +108,97 @@ function validateRows(tables: Record<string, unknown[]>): string | null {
       }
     }
   }
+
+  const findOwned = (tableName: string, id: unknown, storeId: unknown) =>
+    typeof id === 'string'
+      ? tables[tableName].find((row) => {
+          const item = row as Record<string, unknown>
+          return item.id === id && item.storeId === storeId
+        })
+      : undefined
+  const validVariantLine = (line: unknown, storeId: unknown) => {
+    if (!line || typeof line !== 'object') return false
+    const item = line as Record<string, unknown>
+    if (item.variantId === undefined) return true
+    const variant = findOwned('productVariants', item.variantId, storeId) as Record<string, unknown> | undefined
+    return Boolean(variant && variant.productId === item.productId)
+  }
+
+  for (const variant of tables.productVariants as Array<Record<string, unknown>>) {
+    if (!findOwned('products', variant.productId, variant.storeId)) {
+      return 'يوجد متغير صنف مرتبط بمنتج غير موجود أو تابع لمحل آخر'
+    }
+  }
+  for (const tableName of ['sales', 'purchases', 'saleReturns', 'purchaseReturns', 'suspendedCarts'] as const) {
+    for (const row of tables[tableName] as Array<Record<string, unknown>>) {
+      if (!Array.isArray(row.lines) || row.lines.some((line) => !validVariantLine(line, row.storeId))) {
+        return `يوجد مرجع متغير صنف غير صالح في جدول ${tableName}`
+      }
+    }
+  }
+  for (const tableName of ['damages', 'stockMovements', 'stockCounts'] as const) {
+    for (const row of tables[tableName] as Array<Record<string, unknown>>) {
+      if (row.variantId !== undefined) {
+        const variant = findOwned('productVariants', row.variantId, row.storeId) as Record<string, unknown> | undefined
+        if (!variant || variant.productId !== row.productId) {
+          return `يوجد مرجع متغير صنف غير صالح في جدول ${tableName}`
+        }
+      }
+    }
+  }
+
+  for (const term of tables.employeePayTerms as Array<Record<string, unknown>>) {
+    if (!findOwned('employees', term.employeeId, term.storeId)) {
+      return 'يوجد بند أجر مرتبط بموظف غير موجود أو تابع لمحل آخر'
+    }
+  }
+  for (const entry of tables.employeeWorkEntries as Array<Record<string, unknown>>) {
+    const employee = findOwned('employees', entry.employeeId, entry.storeId)
+    const term = findOwned('employeePayTerms', entry.payTermId, entry.storeId) as Record<string, unknown> | undefined
+    if (!employee || !term || term.employeeId !== entry.employeeId) {
+      return 'يوجد سجل دوام مرتبط بموظف أو بند أجر غير متطابق'
+    }
+  }
+  for (const entry of tables.employeeLedgerEntries as Array<Record<string, unknown>>) {
+    if (!findOwned('employees', entry.employeeId, entry.storeId)) {
+      return 'يوجد قيد موظف مرتبط بموظف غير موجود أو تابع لمحل آخر'
+    }
+    if (entry.workEntryId !== undefined) {
+      const workEntry = findOwned('employeeWorkEntries', entry.workEntryId, entry.storeId) as Record<string, unknown> | undefined
+      if (!workEntry || workEntry.employeeId !== entry.employeeId) {
+        return 'يوجد قيد موظف مرتبط بسجل دوام غير متطابق'
+      }
+    }
+    for (const reference of [entry.relatedEntryId, entry.reversalOfId]) {
+      if (reference !== undefined) {
+        const related = findOwned('employeeLedgerEntries', reference, entry.storeId) as Record<string, unknown> | undefined
+        if (!related || related.employeeId !== entry.employeeId) {
+          return 'يوجد قيد موظف مرتبط بقيد آخر غير متطابق'
+        }
+      }
+    }
+  }
+
+  for (const cursor of tables.syncCursors as Array<Record<string, unknown>>) {
+    if (!Number.isSafeInteger(cursor.revision) || (cursor.revision as number) < 0) {
+      return 'يوجد مؤشر مزامنة برقم مراجعة غير صالح'
+    }
+  }
+  for (const event of tables.syncOutbox as Array<Record<string, unknown>>) {
+    if (typeof event.idempotencyKey !== 'string' || !event.idempotencyKey.trim() ||
+        !['pending', 'processing', 'conflict'].includes(String(event.status)) ||
+        !Number.isSafeInteger(event.attempts) || (event.attempts as number) < 0 ||
+        !event.payload || typeof event.payload !== 'object' || Array.isArray(event.payload)) {
+      return 'يوجد حدث مزامنة غير صالح أو يفتقد هوية منع التكرار'
+    }
+  }
+  for (const intent of tables.operationIntents as Array<Record<string, unknown>>) {
+    if (typeof intent.idempotencyKey !== 'string' || !intent.idempotencyKey.trim() ||
+        typeof intent.operationType !== 'string' || !intent.operationType.trim() ||
+        !['executing', 'needs_review', 'completed', undefined].includes(intent.executionState as string | undefined)) {
+      return 'توجد نية عملية غير صالحة أو تفتقد مفتاح منع التكرار'
+    }
+  }
   return null
 }
 
