@@ -15,7 +15,7 @@ The scan found **22 call sites across four producer modules**:
 | `src/domain/productVariants.ts` | `productVariant.created`, `productVariant.updated`, `productVariant.archived` | Create: `product-variant:<variantId>`; update/archive: operation prefix + variant ID + fresh `updatedAt` | Create key is anchored to persisted variant ID. Update/archive timestamps change on each invocation, so same-intent re-entry is not guaranteed to reuse the key. F14-04 still blocks update/archive RPC delivery. |
 | `src/domain/setup.ts` | `product.created`, `customer.created`, `supplier.created`, `debt.opening_created`, `cash.opening_created` | Derived from required setup request key plus stable generated entity IDs | Stable across setup replay when the same original `SetupInput.idempotencyKey` is reused; setup fingerprint rejects changed input. |
 
-**Call-site count:** operations 12 + products 3 + variants 3 + setup 5 = 23? The grouped inventory above lists 12 + 3 + 3 + 5 = **23 enqueue calls**. The full source scan found 23 textual calls; the count is call sites, not distinct event types. (Setup emits multiple calls per one setup request.)
+**Call-site count:** operations 12 + products 3 + variants 3 + setup 6 = **24 enqueue calls**. The full source scan found 24 textual calls; the count is call sites, not distinct event types. (Setup emits multiple calls per one setup request.)
 
 ## 2. Outbox and restore guarantees
 
