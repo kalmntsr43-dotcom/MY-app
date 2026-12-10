@@ -203,7 +203,13 @@ export async function hydrateEmptyStoreFromSnapshot(
   const dayCloses = get('dayClose').map((row) => base(row, snapshot.storeId) as unknown as DayClose)
   const employees = get('employee').map((row) => base(row, snapshot.storeId) as unknown as Employee)
   const employeePayTerms = get('employeePayTerm').map((row) => base(row, snapshot.storeId) as unknown as EmployeePayTerm)
-  const employeeWorkEntries = get('employeeWorkEntry').map((row) => base(row, snapshot.storeId) as unknown as EmployeeWorkEntry)
+  const employeeWorkEntries = get('employeeWorkEntry').map((row) => {
+    const mapped = base(row, snapshot.storeId)
+    return {
+      ...mapped,
+      reversedByEntryId: row.reversedByLedgerEntryId ?? row.reversedByEntryId ?? undefined,
+    } as unknown as EmployeeWorkEntry
+  })
   const employeeLedgerEntries = get('employeeLedgerEntry').map((row) => base(row, snapshot.storeId) as unknown as EmployeeLedgerEntry)
   const syncEntityMappings = get('syncEntityMapping')
   const remoteProductIdByLocal = new Map(
