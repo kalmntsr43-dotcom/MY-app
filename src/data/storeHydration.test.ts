@@ -63,6 +63,12 @@ const otherProductId = '20000000-0000-4000-8000-000000000142'
 
 function snapshotWithInventoryVariantReferences(): StoreSnapshot {
   const value = minimalSnapshot()
+  const suspendedCart = value.rows.find((item) => item.entity_type === 'suspendedCart')
+  if (!suspendedCart) throw new Error('missing suspended cart fixture')
+  suspendedCart.row_data.lines = [{
+    productId: 'local-product-141', variantId: 'local-variant-141',
+    quantity: 1, unit: 'piece', unitPrice: 150,
+  }]
   value.rows.push(
     row(6,'productVariant',{
       id:variantId,store_id:storeId,product_id:productId,
@@ -87,6 +93,13 @@ function snapshotWithInventoryVariantReferences(): StoreSnapshot {
       product_id:productId,variant_id:variantId,quantity:1,cost_impact:100,
       reason:'تالف',created_at:'2026-12-08T09:08:00.000Z',
       updated_at:'2026-12-08T09:08:00.000Z',
+    }),
+    row(10,'syncEntityMapping',{
+      id:'61000000-0000-4000-8000-000000000141',store_id:storeId,
+      entity_type:'productVariant',local_entity_id:'local-variant-141',
+      remote_entity_id:variantId,source_event_key:'variant-create-141',
+      created_by:'owner-141',created_at:'2026-12-08T09:08:30.000Z',
+      updated_at:'2026-12-08T09:08:30.000Z',
     }),
   )
   value.totalRows = value.rows.length
@@ -178,6 +191,23 @@ describe('استعادة محل إلى جهاز فارغ', () => {
     expect(await db.damages.get('82000000-0000-4000-8000-000000000141'))
       .toMatchObject({ productId, variantId })
     expect(await db.syncEntityMappings.where('entityType').equals('productVariant').count()).toBe(1)
+    const restoredCart = await db.suspendedCarts.where('storeId').equals(storeId).first()
+    expect(restoredCart?.lines[0]).toMatchObject({ productId, variantId })
+  })
+
+  it('يرفض سلة معلقة تشير إلى متغير محلي بلا سجل ربط', async () => {
+    const broken = snapshotWithInventoryVariantReferences()
+    const mappingIndex = broken.rows.findIndex((item) =>
+      item.entity_type === 'syncEntityMapping' && item.row_data.entity_type === 'productVariant',
+    )
+    if (mappingIndex < 0) throw new Error('missing productVariant mapping fixture')
+    broken.rows.splice(mappingIndex, 1)
+    broken.totalRows = broken.rows.length
+
+    await expect(hydrateEmptyStoreFromSnapshot(broken))
+      .rejects.toThrow('مرجع مفقود: متغير المنتج المرتبط بالسجل')
+    expect(await db.stores.count()).toBe(0)
+    expect(await db.suspendedCarts.count()).toBe(0)
   })
 
   it.each(['stockMovement','stockCount','damage'] as const)(
