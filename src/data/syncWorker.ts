@@ -15,7 +15,7 @@ import { applyStoreChangeTransaction } from './applyStoreChanges'
 import { downloadStoreSnapshot } from './storeSnapshot'
 import { hydrateEmptyStoreFromSnapshot } from './storeHydration'
 
-const SUPPORTED_EVENTS: SyncEventType[] = [
+export const SUPPORTED_SYNC_EVENTS: SyncEventType[] = [
   'cash.opening_created',
   'product.created',
   'productVariant.created',
@@ -70,7 +70,7 @@ function requiredNumber(value: unknown, label: string): number {
   return value
 }
 
-function expectedEntityType(eventType: SyncEventType): SyncEntityType {
+export function expectedEntityType(eventType: SyncEventType): SyncEntityType {
   switch (eventType) {
     case 'product.created':
     case 'product.updated':
@@ -912,7 +912,7 @@ export async function processSyncQueue(
     limit,
     30_000,
     new Date(),
-    SUPPORTED_EVENTS,
+    SUPPORTED_SYNC_EVENTS,
   )
   let synced = 0
   let failed = 0
