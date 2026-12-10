@@ -217,3 +217,41 @@ The tests use the existing domain operation APIs and assertions only. No product
 These are deterministic **same-browser/local IndexedDB transaction-interleaving tests**, not proof of two independent devices or two PostgreSQL sessions. They exercise local Dexie transaction serialization and atomic ledger-plus-Outbox writes. They do not establish remote row-lock behavior, deadlock handling, or cross-device isolation. Those require a separate isolated database concurrency harness and must never run against the production project.
 
 No tests, lint, typecheck, build, database execution, practical device test, SQL/migration edit, Supabase production call, master update, or deployment was performed for F14-05.
+
+
+## 12. F14-06 lock-order review and reversed-input tests
+
+### Reviewed lock paths (read-only)
+
+- **Sales** (`202612070003_phase9_atomic_sales_rpc.sql`) and **purchases** (`202612070004_phase9_atomic_purchase_rpc.sql`) acquire product row locks using `ORDER BY p.id FOR UPDATE`. This is a stable product-key order for those multi-product operations.
+- **Payments** (`202612070005_phase9_atomic_payments_rpc.sql`) locks the target debt set using `ORDER BY d.id FOR UPDATE`, and processes allocations using `ORDER BY x.debt_id`. This is a stable debt-key order. The local domain path currently sorts debts by `dateKey`, which is an allocation policy and not evidence of PostgreSQL row-lock order.
+- **Sale cancellation** (`202612070010_phase9_controlled_cancellations.sql`) locks the sale, its debt, then the cash account (when cash was paid), then sale lines ordered by `product_id` before changing product rows.
+- **Purchase cancellation** locks the purchase and supplier debt, then pre-locks all affected products ordered by `p.id`; it may upsert the cash account later when refunding cash.
+- **Sale returns** lock the source sale and its lines ordered by sale-line ID; credit returns lock the related debt before iterating product updates. The per-line product locks follow source-line ID order, not an explicit product-ID order.
+- **Purchase returns** lock the source purchase and its lines ordered by purchase-line ID; credit returns lock the related supplier debt before product updates. Per-line product locks follow purchase-line ID order, not an explicit product-ID order. Cash settlement upserts the cash account after product updates.
+- **Inventory adjustment wrappers** lock entity mappings and then the mapped product for the relevant single-product operation. This review did not establish a multi-product lock cycle in those single-product paths.
+
+### High-priority candidate lock inversion — not fixed in this phase
+
+The reviewed cancellation/return paths do not all follow one cross-operation resource order:
+
+- Sale cancellation can hold the store cash-account row before waiting for a product row.
+- Purchase cancellation can hold one or more product rows before its later cash-account upsert.
+- Cash purchase return similarly updates products before its cash-account upsert.
+
+Therefore, overlapping operations in the same store that touch a common product and cash account can form a candidate cycle: one transaction holds cash and waits for product, while another holds product and later waits for cash. Multi-product return paths also acquire product rows by source-line ID rather than globally sorted product ID, which leaves a separate reversed-product-order risk across different source invoices. These are source-level lock-order findings, **not a reproduced PostgreSQL deadlock**; the real outcome depends on the exact rows, branches, and transaction overlap.
+
+A safe remediation likely requires a separately reviewed SQL migration that establishes one global order for cash-account and product locks, and pre-locks the full distinct product set in ascending product ID before per-line updates in return paths. No SQL was changed here, and no production or remote database was accessed. Do not treat this as resolved or remove any existing safety gate.
+
+### F14-06 tests authored (not executed)
+
+Added two cases to `src/domain/financialConcurrency.test.ts`:
+
+1. Two overlapping sales submit the same two products in opposite line order. The test expects both local transactions to complete and both product quantities and sale records to reconcile.
+2. Two overlapping payments compete across two debts belonging to the same customer. The test expects one request to commit, one to reject when the remaining debt is insufficient, and the aggregate customer/debt balance to remain consistent.
+
+These tests cover local Dexie transaction interleaving and reversed request ordering. They do **not** reproduce PostgreSQL row-lock inversion, nor do they prove absence of server-side deadlocks. A true regression test needs two independent PostgreSQL sessions in an isolated test database, with controlled barriers/timeouts and explicit observation of lock waits/deadlock SQLSTATE. Existing `supabase/tests/` files are sequential pgTAP tests; none were modified because this phase explicitly prohibits SQL edits.
+
+### Verification boundary
+
+No tests, lint, typecheck, build, SQL execution, database test, two-session concurrency harness, Supabase production call, migration, `src/domain/` implementation, master update, or deployment was performed for F14-06. The F14-04 variant update/archive fail-closed guard remains unchanged.
