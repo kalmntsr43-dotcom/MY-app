@@ -65,7 +65,7 @@ export async function executeWithOperationIntent<TPayload, TResult>(
     })
     throw error
   }
-  await db.operationIntents.delete(intent.id)
+  await db.operationIntents.update(intent.id, { executionState: 'completed', updatedAt: new Date().toISOString() })
   return result
 }
 
@@ -96,6 +96,30 @@ export async function findPendingOperationIntent(
  * atomically, so either marker blocks deletion. Legacy/unknown and crashed
  * "executing" intents must be retried with their original key instead.
  */
+
+/**
+ * Retire a completed intent only after its local operation marker proves the
+ * business transaction committed. Outbox delivery is independent and may
+ * still be pending or already acknowledged.
+ */
+export async function acknowledgeCompletedOperationIntent(id: string): Promise<void> {
+  await db.transaction('rw', db.operationIntents, db.operations, async () => {
+    const intent = await db.operationIntents.get(id)
+    if (!intent) return
+    if (intent.executionState !== 'completed') {
+      throw new Error('لا يمكن تأكيد هذه النية؛ لم تُسجل نتيجة محلية مكتملة بعد.')
+    }
+    const operation = await db.operations
+      .where('[storeId+idempotencyKey]')
+      .equals([intent.storeId, intent.idempotencyKey])
+      .first()
+    if (!operation) {
+      throw new Error('لا يوجد سجل عملية محلي يؤكد اكتمال هذه النية؛ احتفظ بها وأعد المحاولة بالمفتاح الأصلي.')
+    }
+    await db.operationIntents.delete(id)
+  })
+}
+
 export async function discardPendingOperationIntent(id: string): Promise<void> {
   await db.transaction('rw', db.operationIntents, db.operations, db.syncOutbox, async () => {
     const intent = await db.operationIntents.get(id)
