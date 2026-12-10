@@ -179,8 +179,17 @@ describe('مزامنة سجلات الموظفين عبر سجل التغيير�
 
   it('يرفض عملاً مرتبطاً باتفاق أجر يخص موظفاً آخر', async () => {
     const broken = employeeSyncTransaction()
+    const otherEmployeeId = '91999999-0000-4000-8000-000000000191'
     broken.changes.find((change) => change.entityType === 'employeeWorkEntry')!.rowData.employee_id =
-      '91999999-0000-4000-8000-000000000191'
+      otherEmployeeId
+    broken.changes.push({
+      sequenceNo: 5, entityType: 'employee', entityId: otherEmployeeId,
+      operation: 'upsert',
+      rowData: {
+        id: otherEmployeeId, store_id: storeId, full_name: 'موظف آخر',
+        status: 'active', created_at: at, updated_at: at,
+      },
+    })
 
     await expect(applyStoreChangeTransaction(storeId, broken))
       .rejects.toThrow('موظف واتفاق سجل العمل')
