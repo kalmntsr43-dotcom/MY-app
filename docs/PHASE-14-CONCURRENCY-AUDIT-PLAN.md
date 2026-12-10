@@ -3003,3 +3003,20 @@ Added `scripts/phase14/run-financial-two-session.sh`, selecting the last-unit-sa
 The three SQL pairs still require `public.phase14_test_run_session(text,text)`. This function is not present in the reviewed migrations. The repository evidence available in this branch does not establish the real server RPC signatures, durable receipt schema, or server-side financial ledger tables for the requested operations. The client Dexie Outbox is not a substitute. Therefore no fake function, guessed RPC call, or simulated ledger reconciliation was introduced. The schedule exits before business writes if the adapter is absent.
 
 Added a detailed adapter prerequisite to `scripts/phase14/FINANCIAL-TWO-SESSION-SCENARIOS.md`. To implement the adapter safely, first inspect the complete final isolated PostgreSQL schema and bind each scenario to the actual server RPCs, idempotency keys, receipt records, and financial tables. Phase 14 remains NOT VERIFIED / HOLD.
+
+
+## 51. F14-86 — Financial RPC and durable receipt contracts extracted
+
+**Status: SOURCE CONTRACTS VERIFIED / READ-ONLY INSPECTOR AUTHORED / TEST ADAPTER STILL OPEN / NOT EXECUTED.**
+
+Repository-only inspection corrected the previous F14-85 assumption that financial server RPC contracts were not available. Confirmed from migrations and cross-checked against `src/data/syncWorker.ts`:
+- `apply_sale_sync_event(...)` delegates to `post_sale(...)`; `apply_purchase_sync_event(...)` delegates to `post_purchase(...)`.
+- `apply_payment_sync_event(...)` is the sync wrapper for `post_payment(...)`, including stable payment/allocation identity mapping.
+- `operation_requests` is the durable idempotency/operation receipt (unique store + key, request hash, status, result ID); `sync_entity_mappings` preserves local-to-remote IDs. No separate cloud receipt table exists in the reviewed migrations.
+- The relevant reconciliation ledger is sales/purchases/payments, their lines/allocations, debts, stock movements, cash movements/accounts, and audit logs.
+
+Added `scripts/phase14/FINANCIAL-RPC-CONTRACT-INVENTORY.md` and read-only `scripts/phase14/inspect-financial-rpc-contracts.sql`. Updated the scenario document with the exact RPC map and a correction: sale-vs-purchase-plus-supplier-settlement currently specifies three operations but only two session scripts, so its concurrency sequencing must be decided before adapter implementation.
+
+**Not implemented:** `public.phase14_test_run_session(text,text)`. The A/B schedule files do not yet define fixture IDs, two authenticated identities, mappings, deterministic barrier/coordinator, or how the third supplier-settlement operation participates. The adapter must remain unimplemented until that fixture protocol is explicit; this is a known missing test harness contract, not missing production RPC knowledge. The helper belongs only in test setup SQL, never a production migration.
+
+No `src/domain/`, application code, migration, database, production data, `master`, merge, or Vercel deployment changed. The catalog inspector was authored but not executed; no tests, build, or database session ran. Phase 14 remains **NOT VERIFIED / HOLD**.
