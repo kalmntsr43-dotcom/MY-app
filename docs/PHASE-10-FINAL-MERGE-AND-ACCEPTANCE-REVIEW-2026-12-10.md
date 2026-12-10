@@ -83,3 +83,43 @@ For this review:
 - The isolated local CI database was created and shut down by the workflow.
 
 **Decision:** Phase 10's current app/local-database test gate is green on the verified commit. Phase 10 is **not yet cleared for production merge/release** because the live migration history, remote schema exposure/ACLs, and legacy-client inventory remain unresolved.
+
+
+## 7. Addendum — updated production evidence and branch migration (2026-12-10)
+
+This addendum supersedes earlier statements in sections 2 and 3 that the live ledger and remote Data API exposure had not yet been checked.
+
+### Production read-only findings now confirmed
+
+- Project `yazhaltlreodwbyeclus` is `ACTIVE_HEALTHY`.
+- The live ledger contains 59 migrations and ends at `20261209123050_repair_purchase_expiry_and_lock_definer_grants`.
+- `202612100001` and `202612100002` are not applied in production. The direct live-ledger entries for `090001`, `090002`, `090003`–`090013`, and `090014` are also absent. Historical source/body equivalence remains unresolved where only version metadata or archived source is available.
+- Neither `private` nor `phase10_private` exists in production PostgreSQL.
+- The Dashboard confirms only `graphql_public` and `public` are exposed. Automatic exposure of new tables is disabled; Extra search path is `public` and `extensions`.
+- The live legacy RPC is owned by `postgres`, is `SECURITY DEFINER`, returns `uuid`, retains signature `create_store_for_current_user(text,text,boolean)`, and is executable by `authenticated` but not `anon`, `service_role`, or `PUBLIC`. Its deployed body remains the old direct-store-insert implementation.
+
+No production data, schema, function, privilege, setting, or migration ledger was modified.
+
+### Branch-only forward migration
+
+The cloud-link review SQL was copied into:
+`supabase/migrations/20261210084721_phase10_cloud_link_rpc.sql`.
+
+The quality-check workflow was changed to stop applying the draft as a separate post-reset SQL file. A clean local `supabase db reset --local` will now apply the forward migration in normal migration order, and the existing Phase 10 DB behavior and concurrency tests will exercise the official migration. The source draft remains under `docs/drafts` as review provenance and is no longer a separate CI application step.
+
+The timestamped file follows Supabase migration filename format. The Supabase CLI command `supabase migration new phase10_cloud_link_rpc` itself was not run in a local project workspace during this session; the migration was created as a repository file using the same naming convention. CI must validate it before any merge consideration.
+
+### Updated acceptance gates
+
+| Gate | Current result |
+|---|---|
+| Remote Data API exposure of private schemas | **Passed** — only `graphql_public` and `public` exposed |
+| Existence/ownership/ACL inspection for private schemas | **Passed for current state** — both schemas absent, therefore no current objects or ACLs |
+| Live migration ledger metadata | **Read-only snapshot confirmed** — 59 entries, latest `20261209123050` |
+| Exact deployed SQL body mapping for `23000/23050` and unmatched local versions | **Open** — metadata cannot prove body identity |
+| Legacy RPC signature and UUID compatibility design | **Preserved and covered by local SQL tests**; deployed old-client inventory remains open |
+| Official cloud-link forward migration on branch | **Created** — awaiting fresh branch-head CI |
+| Application tests, lint, build, migration reset, DB tests, SECURITY DEFINER report, concurrency | **Awaiting fresh CI on the new branch head** |
+| Merge / production migration / deployment | **Not authorized** |
+
+No PR, merge, deployment, live migration, or data deletion/reset was performed. The old test/demo accounts and rows were deliberately left untouched.
