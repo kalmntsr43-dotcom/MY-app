@@ -61,7 +61,7 @@ describe('استعادة النسخة على الجهاز نفسه', () => {
     const backup = await createSameDeviceRecoveryBackup(deviceId)
     const tampered = {
       ...backup,
-      tables: { ...backup.tables, stores: [{ ...backup.tables.stores[0], name: 'محتوى معدل' }] },
+      tables: { ...backup.tables, stores: [{ ...(backup.tables.stores[0] as Record<string, unknown>), name: 'محتوى معدل' }] },
     }
     const result = await validateSameDeviceRecoveryBackup(tampered, deviceId)
     expect(result.valid).toBe(false)
