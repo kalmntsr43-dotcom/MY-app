@@ -2458,3 +2458,58 @@ Updated `src/features/settings/SettingsScreen.tsx`:
 - No changes to `src/domain/`, `src/data/db.ts`, SQL/migrations, Supabase, production data, stores/accounts, `master`, or Vercel.
 - F14-04 product-variant update/archive fail-closed guard remains active.
 - No merge or deployment. Phase 14 remains **NOT VERIFIED / HOLD**.
+
+
+## 51. F14-45 — Guarded portable offline transfer
+
+**Disposition: portable export/import service and Settings workflow implemented. Imported stores remain intentionally blocked from cloud synchronization. This is not a cross-device cloud merge or a two-device sync handoff. Tests were authored but not run. Phase 14 remains NOT VERIFIED / HOLD.**
+
+### 51.1 Portable archive contract
+
+Added `src/data/portableOfflineBackup.ts`:
+- Uses the versioned `portable_offline_transfer` envelope (format v1, manifest v1) with canonical SHA-256 checksum.
+- Exports exactly the 26 business, financial, inventory, audit, and workflow tables from the manifest.
+- Explicitly excludes `syncOutbox`, `syncEntityMappings`, `syncCursors`, and `operationIntents`; no source device ID is included.
+- Reuses the strict 30-table recovery row validator by supplying empty arrays for the four intentionally excluded device-local tables. This retains store ownership, primary-key, variant, employee, and reference checks.
+- Export is fail-closed unless every store is `linked`, has a non-negative safe-integer sync cursor, the Outbox is completely empty, and the operation-intent registry is completely empty.
+- A linked source's historical setup bootstrap marker (`operations.storeId='setup'`, `operation='opening'`, matching `referenceId`) is omitted so it cannot authorize a first-link operation on the destination.
+- Exported store records are rewritten to `syncStatus='pending_link'`; `ownerUserId` and `syncBootstrap` are omitted. This prevents source-account ownership and source snapshot checkpoint from crossing devices.
+- Cursor existence and an empty Outbox prove local quiescence only. The operator must first run the source device's normal sync/pull; this exporter does not query the server to prove the local copy is the latest remote revision.
+
+### 51.2 Destination import
+
+- Validation requires exact envelope keys, exact 26-table inventory, valid row relationships, expected pending-link store state, absence of source account/bootstrap fields, and a matching SHA-256 checksum.
+- Import is accepted only when **all 30 tables on the destination are empty**, including local sync-state tables. The emptiness check and insertion of the 26 business tables run in one Dexie read-write transaction.
+- The four excluded tables remain empty on the destination. The destination keeps its own independently generated browser identity in the separate identity database.
+- Imported stores have no `ownerUserId`, no source `syncBootstrap`, and no setup-opening marker. `processStoreSync()` therefore follows its existing fail-closed pending-link path and returns without push, pull, or cloud linking.
+- A future separately authorized cloud relink/reconciliation workflow is required before the imported data may sync. Do not create a second linked device or merge this portable copy into an already populated cloud store using the current first-link flow.
+
+### 51.3 Settings workflow
+
+- Added a separate “نقل البيانات إلى جهاز آخر” section, distinct from same-device recovery.
+- Provides portable export, file selection, checksum/structure preview, and explicit import acknowledgement.
+- Import is refused if the target database is not empty; on success the app reloads with sync still blocked.
+- UI warns that source sync/pull must be completed first and that the portable copy remains local-only after import.
+- 100 MiB client-side JSON file limit remains a guard, not a streaming parser.
+
+### 51.4 Tests and limitations
+
+Added `src/data/portableOfflineBackup.test.ts` with seven authored cases:
+1. Exactly 26 business tables and removal of account/bootstrap/device state.
+2. Refusal when any Outbox event remains.
+3. Refusal when any operation intent remains, including completed but unacknowledged intents.
+4. Refusal without linked status and a valid cursor.
+5. Tamper detection through checksum validation.
+6. Empty-destination import with all four device-local tables left empty and pending-link sync fail-closed assertion.
+7. Non-empty destination rejection without changing existing data.
+
+No Vitest, lint, TypeScript, build, browser IndexedDB, cross-tab, rollback, or live cloud test was run. These tests are authored only.
+
+### 51.5 Scope and guardrails
+
+- Added `src/data/portableOfflineBackup.ts` and `src/data/portableOfflineBackup.test.ts`.
+- Updated `src/data/sameDeviceRecoveryBackup.ts` to expose the strict shared table validator.
+- Updated `src/features/settings/SettingsScreen.tsx` with the separate portable transfer workflow.
+- No changes to `src/domain/`, `src/data/db.ts`, SQL/migrations, Supabase, production data, stores/accounts, `master`, or Vercel.
+- F14-04 product-variant update/archive fail-closed guard remains active.
+- No merge or deployment. Phase 14 remains **NOT VERIFIED / HOLD**.
