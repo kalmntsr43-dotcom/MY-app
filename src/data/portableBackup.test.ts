@@ -1,8 +1,10 @@
 import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { db } from './db'
+import { claimSyncEvents } from './syncOutbox'
 import {
   createPortableBackup,
+  normalizeRestoredOutbox,
   verifyPortableBackupIntegrity,
   importPortableBackup,
   parsePortableBackupText,
@@ -82,6 +84,86 @@ describe('نسخة النقل المحمولة الكاملة', () => {
       idempotencyKey: 'sale-idem-preserved', attempts: 2, status: 'pending',
     })
     expect(await db.syncCursors.get(store.id)).toMatchObject({ revision: 31 })
+  })
+
+  it('يعيد جدولة أحداث processing ويفك حجز الجهاز القديم بعد الاستعادة مع حفظ هوية الحدث', async () => {
+    await db.stores.put(store as never)
+    const event = {
+      id: 'outbox-processing-transfer',
+      storeId: store.id,
+      eventType: 'sale.created' as const,
+      idempotencyKey: 'sale-processing-transfer-idem',
+      payload: { sale: { id: 'sale-transfer-1', total: 1250 } },
+      status: 'processing' as const,
+      attempts: 3,
+      nextAttemptAt: timestamp,
+      leaseToken: 'lease-from-old-device',
+      leaseExpiresAt: '2099-12-31T23:59:59.000Z',
+      createdAt: timestamp,
+      updatedAt: timestamp,
+    }
+    await db.syncOutbox.put(event)
+    const backup = await createPortableBackup()
+
+    await db.close()
+    await db.delete()
+    await db.open()
+    await importPortableBackup(await parsePortableBackupText(JSON.stringify(backup)))
+
+    const restored = await db.syncOutbox.get(event.id)
+    expect(restored).toMatchObject({
+      id: event.id,
+      storeId: store.id,
+      eventType: 'sale.created',
+      idempotencyKey: event.idempotencyKey,
+      payload: event.payload,
+      status: 'pending',
+      attempts: 3,
+    })
+    expect(restored?.leaseToken).toBeUndefined()
+    expect(restored?.leaseExpiresAt).toBeUndefined()
+    expect(Date.parse(restored!.nextAttemptAt)).toBeGreaterThanOrEqual(Date.parse(backup.exportedAt))
+
+    const [claimed] = await claimSyncEvents(store.id, 1, 30_000, new Date(Date.now() + 1_000))
+    expect(claimed).toMatchObject({
+      id: event.id,
+      idempotencyKey: event.idempotencyKey,
+      payload: event.payload,
+      status: 'processing',
+      attempts: 3,
+    })
+    expect(claimed.leaseToken).toBeTruthy()
+    expect(claimed.leaseToken).not.toBe('lease-from-old-device')
+  })
+
+  it('ينظف أي lease متبقي عن حدث processing دون تغيير المفتاح أو الحمولة أو المحاولات', () => {
+    const records = [{
+      id: 'outbox-pure-processing',
+      storeId: store.id,
+      eventType: 'sale.created' as const,
+      idempotencyKey: 'stable-event-key',
+      payload: { saleId: 'sale-1' },
+      status: 'processing' as const,
+      attempts: 4,
+      nextAttemptAt: timestamp,
+      leaseToken: 'old-token',
+      leaseExpiresAt: '2099-01-01T00:00:00.000Z',
+      createdAt: timestamp,
+      updatedAt: timestamp,
+    }]
+    const restoredAt = new Date('2026-12-10T12:00:00.000Z')
+    const [normalized] = normalizeRestoredOutbox(records, restoredAt)
+    expect(normalized).toMatchObject({
+      id: records[0].id,
+      idempotencyKey: records[0].idempotencyKey,
+      payload: records[0].payload,
+      status: 'pending',
+      attempts: 4,
+      nextAttemptAt: restoredAt.toISOString(),
+      updatedAt: restoredAt.toISOString(),
+    })
+    expect(normalized.leaseToken).toBeUndefined()
+    expect(normalized.leaseExpiresAt).toBeUndefined()
   })
 
   it('يرفض الاستعادة فوق أي بيانات موجودة دون استبدالها أو مزجها', async () => {
