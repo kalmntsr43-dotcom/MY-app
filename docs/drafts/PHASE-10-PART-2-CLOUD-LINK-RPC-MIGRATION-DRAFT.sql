@@ -51,11 +51,10 @@
 --    that no other branch, generated client, deployed older client, or external
 --    integration inserts directly. Complete a repository-wide and deployed-
 --    client consumer inventory before applying the privilege change.
--- 10) Selected mitigation: revoke direct table INSERT from authenticated,
---     but ONLY after proving no INSERT grant is inherited through PUBLIC or
---     another role, and no column-level INSERT grants remain. The SQL preflight
---     below fails closed if any such alternate grant exists. Keep the RLS
---     stores_owner_insert policy: it is a row policy, not a SQL privilege.
+-- 10) The separately committed 202612100001 migration performs the guarded
+--     direct-INSERT revocation and postflight. This draft only asserts that the
+--     effective privilege remains absent; it must not expect or recreate the
+--     old grant. Keep stores_owner_insert: it is a row policy, not a SQL grant.
 -- 11) Branch-source inventory performed for this draft (not a claim about
 --     deployed/old clients): inspected cloudStore.ts, workspaceStores.ts,
 --     syncWorker.ts, App.tsx, ShopWorkspace.tsx, FirstRunWizard.tsx,
@@ -645,90 +644,11 @@ GRANT EXECUTE ON FUNCTION public.link_pending_store_for_current_user(
   uuid, uuid, text, text, boolean, integer
 ) TO authenticated;
 
--- Close the alternate store-creation path through direct Data API INSERT.
--- The existing stores_owner_insert RLS policy is intentionally retained:
--- a policy filters rows but does not itself grant table privileges.
---
--- Fail closed if INSERT is also granted to PUBLIC or to any role whose
--- privileges authenticated can currently inherit (including transitive
--- memberships). Do not revoke a shared role's grant implicitly: resolve any
--- such grant as a separately reviewed privilege change first.
-DO $stores_insert_preflight$
-DECLARE
-  v_alternate_table_grant boolean;
-  v_alternate_column_grant boolean;
-  v_direct_authenticated_grant boolean;
-BEGIN
-  SELECT EXISTS (
-    SELECT 1
-    FROM pg_catalog.pg_class AS c
-    CROSS JOIN LATERAL pg_catalog.aclexplode(
-      COALESCE(c.relacl, pg_catalog.acldefault('r', c.relowner))
-    ) AS acl
-    WHERE c.oid = 'public.stores'::regclass
-      AND acl.privilege_type = 'INSERT'
-      AND acl.grantee <> 'authenticated'::regrole
-      AND (
-        CASE
-          WHEN acl.grantee = 0 THEN true
-          ELSE pg_catalog.pg_has_role('authenticated', acl.grantee, 'USAGE')
-        END
-      )
-  ) INTO v_alternate_table_grant;
-
-  SELECT EXISTS (
-    SELECT 1
-    FROM pg_catalog.pg_class AS c
-    JOIN pg_catalog.pg_attribute AS a
-      ON a.attrelid = c.oid
-     AND a.attnum > 0
-     AND NOT a.attisdropped
-    CROSS JOIN LATERAL pg_catalog.aclexplode(a.attacl) AS acl
-    WHERE c.oid = 'public.stores'::regclass
-      AND acl.privilege_type = 'INSERT'
-      AND (
-        CASE
-          WHEN acl.grantee = 0 THEN true
-          WHEN acl.grantee = 'authenticated'::regrole THEN true
-          ELSE pg_catalog.pg_has_role('authenticated', acl.grantee, 'USAGE')
-        END
-      )
-  ) INTO v_alternate_column_grant;
-
-  SELECT EXISTS (
-    SELECT 1
-    FROM pg_catalog.pg_class AS c
-    CROSS JOIN LATERAL pg_catalog.aclexplode(
-      COALESCE(c.relacl, pg_catalog.acldefault('r', c.relowner))
-    ) AS acl
-    WHERE c.oid = 'public.stores'::regclass
-      AND acl.grantee = 'authenticated'::regrole
-      AND acl.privilege_type = 'INSERT'
-  ) INTO v_direct_authenticated_grant;
-
-  IF v_alternate_table_grant OR v_alternate_column_grant THEN
-    RAISE EXCEPTION
-      'stores_insert_alternate_grant_found: inspect PUBLIC, inherited roles, and column ACLs before proceeding';
-  END IF;
-
-  IF NOT v_direct_authenticated_grant THEN
-    RAISE EXCEPTION
-      'expected_direct_authenticated_insert_grant_not_found: refresh privilege baseline before proceeding';
-  END IF;
-END;
-$stores_insert_preflight$;
-
--- This revokes only the known direct authenticated table grant. The preflight
--- rejects PUBLIC/inherited grants and any column-level INSERT grant, rather
--- than silently leaving an alternate insert route or revoking shared grants.
-REVOKE INSERT ON TABLE public.stores FROM authenticated;
-
--- Companion test assertion: supabase/tests/140_account_access_store_gate.test.sql
--- expects SQLSTATE 42501 / "permission denied for table stores" after this revoke.
--- Keep the ACL change and that assertion in the same reviewed release change set.
-
--- Verify effective table and per-column privileges are now absent. This checks
--- inherited grants too; it is not merely a catalog ACL-text inspection.
+-- The direct authenticated INSERT privilege is already closed by
+-- 202612100001_phase10_security_privilege_closure.sql in this branch.
+-- Do not repeat its preflight/revoke here: after a clean local migration reset,
+-- that earlier migration has already removed the direct grant. Verify the
+-- effective privilege remains absent and fail closed if any grant reappears.
 DO $stores_insert_postflight$
 DECLARE
   v_column_name text;
