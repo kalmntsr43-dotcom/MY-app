@@ -573,3 +573,15 @@ Updated `src/data/syncDependencies.test.ts` to cover:
 - F14-04 remains intact; variant update/archive remain fail-closed.
 - No master update, merge, Vercel deployment, or changes to the eight stores / ten accounts.
 - No tests, lint, typecheck, build, or live concurrency verification were run. Phase 14 remains **NOT VERIFIED / HOLD**.
+
+
+## 24. F14-18 producer-side idempotency-key source audit
+
+**Status: source inventory and documentation; no runtime changes.** The branch-wide TypeScript scan found 23 textual `enqueueSyncEvent` call sites across `operations.ts` (12), `products.ts` (3), `productVariants.ts` (3), and `setup.ts` (5). There are 21 distinct event names in the Outbox worker, but call-site count is 23 because setup emits several child events.
+
+- Financial/inventory operations take a required caller-provided `idempotencyKey`, copy it to the operation/business/audit record, and pass the same key to Outbox. Stability depends on the caller reusing the same key for the same user intent; a full UI-entry-point lifecycle proof remains open.
+- Product create/update/archive use product ID + a fresh timestamp. Variant create uses variant ID; variant update/archive use variant ID + fresh timestamp. Timestamp-derived keys can differ if the same intent is re-entered, although they distinguish legitimate later edits.
+- Setup child keys derive from the original setup request key and child entity IDs; setup fingerprint protects changed-payload reuse.
+- Outbox and portable restore preserve the key already stored; they cannot prevent a producer from generating a new key for a re-entered intent.
+- Do not replace timestamp-derived keys with entity-only keys: that could collide across separate legitimate edits. Safe remediation requires a durable operation-intent ID generated once at the UI boundary, passed through the domain API, and retained across retry/restart. This coordinated API/UI change is deferred rather than guessed.
+- No `src/domain/` changes, SQL, database access, tests or implementation fixes in F14-18. F14-04 remains active. Phase 14 remains **NOT VERIFIED / HOLD**.
