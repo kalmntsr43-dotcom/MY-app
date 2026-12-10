@@ -316,7 +316,9 @@ export function QuickSaleScreen({ store }: Props) {
       setCustomerId('')
       setCashPaid('')
       setCreditPaid('')
-      setPendingIntents(await listPendingOperationIntents(store.id, 'sale'))
+      const remainingIntents = await listPendingOperationIntents(store.id, 'sale')
+      setPendingIntents(remainingIntents)
+      if (remainingIntents.length > 0) setRecoveryRevision((value) => value + 1)
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'تعذر تنفيذ البيع')
     } finally {
