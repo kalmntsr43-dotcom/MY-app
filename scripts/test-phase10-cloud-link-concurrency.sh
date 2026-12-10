@@ -2,34 +2,23 @@
 set -euo pipefail
 
 DB_URL="${SUPABASE_DB_URL:-postgresql://postgres:postgres@127.0.0.1:54322/postgres}"
-USER_ID="00000000-0000-4000-8000-000000000229"
-STORE_ID="10000000-0000-4000-8000-000000000229"
-IDEMPOTENCY_KEY="20000000-0000-4000-8000-000000000229"
+USER_ID="$(cat /proc/sys/kernel/random/uuid)"
+STORE_ID="$(cat /proc/sys/kernel/random/uuid)"
+IDEMPOTENCY_KEY="$(cat /proc/sys/kernel/random/uuid)"
 
+# This runs in a disposable local Supabase database. Keep the fixture rows
+# until the local stack stops: deleting a store fires the change-feed trigger,
+# which correctly rejects writes that would reference the deleted store ID.
 psql -X "$DB_URL" -v ON_ERROR_STOP=1 -q <<SQL
-DELETE FROM private.store_link_requests
-WHERE user_id = '$USER_ID' OR store_id = '$STORE_ID';
-DELETE FROM public.stores WHERE id = '$STORE_ID';
-DELETE FROM auth.users WHERE id = '$USER_ID';
 INSERT INTO auth.users (
   id,aud,role,email,encrypted_password,email_confirmed_at,
   raw_app_meta_data,raw_user_meta_data,created_at,updated_at
 ) VALUES (
   '$USER_ID','authenticated','authenticated',
-  'phase10-concurrent-link@example.test','',now(),
+  'phase10-concurrent-link-' || replace('$USER_ID','-','') || '@example.test','',now(),
   '{}'::jsonb,'{}'::jsonb,now(),now()
 );
 SQL
-
-cleanup() {
-  psql -X "$DB_URL" -v ON_ERROR_STOP=1 -q <<SQL
-DELETE FROM private.store_link_requests
-WHERE user_id = '$USER_ID' OR store_id = '$STORE_ID';
-DELETE FROM public.stores WHERE id = '$STORE_ID';
-DELETE FROM auth.users WHERE id = '$USER_ID';
-SQL
-}
-trap cleanup EXIT
 
 run_link() {
   psql -X "$DB_URL" -v ON_ERROR_STOP=1 -qAt -c "
@@ -51,7 +40,7 @@ run_link() {
 
 out_a="$(mktemp)"
 out_b="$(mktemp)"
-trap 'rm -f "$out_a" "$out_b"; cleanup' EXIT
+trap 'rm -f "$out_a" "$out_b"' EXIT
 
 run_link >"$out_a" &
 pid_a=$!
