@@ -2690,3 +2690,20 @@ Nine live overload definitions across seven variant RPC names are SECURITY DEFIN
 **P1 confirmed live:** `begin_store_snapshot` matches the current Git source, but both omit `productVariant` from the snapshot union. The current live function therefore retains the variant snapshot gap even though an earlier migration added variant capture. Employee, operation receipt, and server audit entities are also absent from this snapshot union.
 
 The comparison proves selected normalized function-body parity and current ACL state, not byte-for-byte historical migration-file equality. No SQL write/DDL/migration, source code, production data, stores/accounts, `master`, or Vercel changes occurred. No tests/lint/typecheck/build/runtime tests were run. F14-04 remains unchanged; portable relink remains disabled. Phase 14 remains **NOT VERIFIED / HOLD**.
+
+
+## 62. F14-56 — Product Variant snapshot, feed, mapping, and local-reference parity
+
+**Disposition: VARIANT SYNC / RELINK HOLD — MULTIPLE P1 CONTRACT GAPS RECORDED.** Full evidence and repair contract: `docs/PHASE-14-F14-56-VARIANT-SNAPSHOT-FEED-PARITY-CONTRACT.md`.
+
+New read-only live finding: `sync_entity_mappings_entity_type_check` excludes `productVariant`, while the live `apply_product_variant_sync_event` function inserts a mapping with that exact entity type. The live ledger contains both `202612080002 sync_entity_mappings` and `20261208234800 product_variant_sync_create`; the latter's RPC insert conflicts with the former's current allowlist. If the insert is reached, the CHECK rejects it and the enclosing transaction rolls back the variant insert and its trigger event. The RPC was not invoked. The migration header comment claiming 080002 was not applied is inconsistent with the current live migration ledger and must be treated as stale pending historical artifact review.
+
+Other confirmed gaps:
+- Effective live `begin_store_snapshot` omits `productVariant`, even though earlier 090003 added it and the client already supports it.
+- Live `product_variants` Change Feed trigger is enabled, but existing variant rows have no guaranteed one-time backfill.
+- Snapshot hydration validates variant references in sale/purchase/return lines but not equivalently in stock movements, stock counts, and damages.
+- Incremental apply maps variant IDs in stock movements but not in damage/stockCount records; generic raw-remote-ID fallback can hide missing typed mappings.
+
+F14-56 defines a forward-only repair order: (1) add productVariant to the validated server mapping allowlist while preserving all existing types/uniqueness/RLS; (2) rebuild the current Phase 10 snapshot function from its effective body while adding the productVariant union and preserving durable request tombstones, request-key idempotency, base-revision lock, expiry, limits, ownership, and ACLs; (3) one-time per-store idempotent feed backfill serialized on the same store_sync_state row; (4) strict local variant-reference validation and normalization; (5) isolated PostgreSQL/client acceptance tests and stale-client rollout gates.
+
+No SQL, DDL, migration, RPC invocation, source code, production data, stores/accounts, `master`, or Vercel changed. No tests/lint/typecheck/build/browser/IndexedDB/isolated-DB/device execution was performed. F14-04 remains unchanged. Variant sync and portable relink remain disabled; Phase 14 remains **NOT VERIFIED / HOLD**.
