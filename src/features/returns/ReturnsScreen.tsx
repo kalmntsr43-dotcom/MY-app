@@ -31,6 +31,7 @@ export function ReturnsScreen({ store }: Props) {
   const [savingAction, setSavingAction] = useState<'sale-return' | 'purchase-return' | 'sale-cancel' | 'purchase-cancel' | null>(null)
   const [audits, setAudits] = useState<AuditRecord[]>([])
   const [pendingIntents, setPendingIntents] = useState<OperationIntentRecord[]>([])
+  const [recoveryRevision, setRecoveryRevision] = useState(0)
 
   async function reload() {
     setSales(await db.sales.where('storeId').equals(store.id).toArray())
@@ -79,11 +80,13 @@ export function ReturnsScreen({ store }: Props) {
       if (active) setError(caught instanceof Error ? caught.message : 'تعذرت استعادة مسودة المرتجع')
     })
     return () => { active = false }
-  }, [store.id])
+  }, [store.id, recoveryRevision])
 
   async function refreshPendingReturns() {
     const types = ['sale-return', 'purchase-return', 'sale-cancel', 'purchase-cancel']
-    setPendingIntents((await listPendingOperationIntents(store.id)).filter((intent) => types.includes(intent.operationType)))
+    const pending = (await listPendingOperationIntents(store.id)).filter((intent) => types.includes(intent.operationType))
+    setPendingIntents(pending)
+    if (pending.length > 0) setRecoveryRevision((value) => value + 1)
   }
 
   async function discardPending(intent: OperationIntentRecord) {
