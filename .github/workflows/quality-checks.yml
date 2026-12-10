@@ -18,6 +18,12 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+      - name: Reject unresolved Git merge markers
+        run: |
+          if git grep -n -E '^(<<<<<<< |=======|>>>>>>> )' -- . ':!package-lock.json'; then
+            echo "Unresolved Git merge-conflict markers were found."
+            exit 1
+          fi
       - name: Set up Node
         uses: actions/setup-node@v4
         with:
