@@ -1,0 +1,67 @@
+# Phase 10 production migration application record — 2026-12-10
+
+## Scope and explicit owner confirmations
+
+The project owner confirmed on 2026-12-10:
+- Supabase Data API exposed schemas are limited to `public` and `graphql_public`; neither `private` nor `phase10_private` is exposed.
+- There are no external customer deployments or external customer clients. Existing app links/sessions/builds are private test use only.
+- The three Phase 10 migrations are authorized for application to production project `yazhaltlreodwbyeclus`.
+- The payroll migration `202612090014_phase6_employee_payroll_ledger.sql` is excluded.
+- Do not deploy to Vercel.
+- Do not delete, truncate, reset, or otherwise clear any of the eight existing stores or user accounts.
+
+The client inventory statement is recorded as an owner confirmation, not as an independently enumerated device/build inventory.
+
+## Historical migration-source evidence and limitation
+
+The earlier statement that all 11 production-ledger migration sources were absent from GitHub is superseded by the later branch search:
+- Candidate files for all 11 production-ledger entries were found in five GitHub branches.
+- Ten candidate files use the production ledger's versioned filenames and have matching Git blob SHAs across four inspected refs.
+- The repair migration candidate is named `20261209123000_repair_purchase_expiry_and_lock_definer_grants.sql`, while the production ledger records `20261209123050 / repair_purchase_expiry_and_lock_definer_grants`. This 50-second version discrepancy is not renamed or retimestamped.
+- Read-only production catalog comparison found all 34 expected indexes, all 10 expected policies, expected columns/constraints/triggers, and expected function privilege state.
+- Function-body comparison found 17/18 occurrences matching after whitespace normalization; the remaining earlier function definition is superseded by a later candidate migration, and the current live body matches that later definition.
+- The live `post_purchase` function body matches the Git candidate repair body.
+
+The available production migration listing exposes version/name metadata, not the exact historical SQL body or checksum. Catalog state represents the current result, not a preserved copy of every historical migration. Consequently, byte-for-byte historical SQL equivalence—especially for production version `20261209123050`—cannot be certified. No historical SQL was reconstructed, invented, renamed, or retimestamped.
+
+For this authorized test project, the owner accepts the current read-only structural/catalog verification as the basis to proceed despite this historical checksum limitation. This is an explicit, documented risk acceptance; it is not a claim of exact historical source equivalence.
+
+## Production preflight immediately before application
+
+Read-only checks against project `yazhaltlreodwbyeclus` returned:
+- PostgreSQL 17.12; project database `postgres`.
+- Existing stores: 8.
+- Existing snapshot payload rows: 0.
+- Schemas `private` and `phase10_private`: both absent.
+- `authenticated` currently has effective INSERT on `public.stores`; no alternate table-level or column-level INSERT grant through PUBLIC/inherited roles was detected.
+- All seven SECURITY DEFINER functions targeted by migration 100001: `anon` EXECUTE=false and `authenticated` EXECUTE=true.
+- Existing legacy RPC `public.create_store_for_current_user(text,text,boolean)` exists.
+- New cloud-link RPC does not yet exist.
+- Snapshot rows/state tables exist.
+
+These observations satisfy the explicit fail-closed preconditions encoded in migration 100001 and the schema-existence preconditions encoded in migrations 100002 and 10084721.
+
+## Authorized migration order
+
+Apply only these three files, in order:
+1. `202612100001_phase10_security_privilege_closure.sql`
+2. `202612100002_phase10_snapshot_request_idempotency.sql`
+3. `20261210084721_phase10_cloud_link_rpc.sql`
+
+Keep `202612090014_phase6_employee_payroll_ledger.sql` outside this operation.
+
+Migration 100002 contains deletion only of expired snapshot payload rows and the specific snapshot payload after successful completion. It does not delete stores or user accounts. At preflight, snapshot payload count was zero. No store/account deletion, truncation, or reset is authorized.
+
+## Post-application verification to record
+
+After each migration, verify its migration ledger entry. After all three, verify:
+- all three migration versions are present;
+- `authenticated` has no effective INSERT on `public.stores`;
+- `anon` cannot execute the seven targeted SECURITY DEFINER functions while `authenticated` retains EXECUTE;
+- schemas `private` and `phase10_private` exist and remain outside the exposed Data API schemas per owner confirmation;
+- `public.link_pending_store_for_current_user(uuid,uuid,text,text,boolean,integer)` exists with authenticated EXECUTE;
+- the legacy create RPC remains present;
+- store count remains 8 and no account/store reset or deletion occurred;
+- payroll migration remains excluded.
+
+No Vercel deployment is part of this operation.
