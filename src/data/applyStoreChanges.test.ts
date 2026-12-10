@@ -260,6 +260,24 @@ describe('تطبيق سجل التغييرات على قاعدة الجهاز', 
     expect(await db.products.count()).toBe(0)
   })
 
+  it('ignores an older transaction arriving after a newer revision without reverting local data', async () => {
+    const older = tx(1, 'product', remoteProductId, {
+      id: remoteProductId, store_id: storeId, name: 'نسخة أقدم',
+      created_at: at, updated_at: at,
+    })
+    const newer = tx(2, 'product', remoteProductId, {
+      id: remoteProductId, store_id: storeId, name: 'النسخة الأحدث',
+      created_at: at, updated_at: at,
+    })
+
+    expect(await applyStoreChangeTransaction(storeId, older)).toBe('applied')
+    expect(await applyStoreChangeTransaction(storeId, newer)).toBe('applied')
+    expect(await applyStoreChangeTransaction(storeId, older)).toBe('already_applied')
+
+    expect(await db.products.get(remoteProductId)).toMatchObject({ name: 'النسخة الأحدث' })
+    expect(await db.syncCursors.get(storeId)).toMatchObject({ revision: 2 })
+  })
+
   it('يرفض القفز فوق مراجعة مفقودة', async () => {
     await expect(applyStoreChangeTransaction(storeId, tx(2, 'product', remoteProductId, {
       id: remoteProductId, store_id: storeId, name: 'تحديث', created_at: at,
