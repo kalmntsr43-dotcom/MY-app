@@ -39,13 +39,14 @@ export interface StoreChangesRpcClient {
   rpc(name: string, args: Record<string, unknown>): PromiseLike<RpcResponse>
 }
 
-const ENTITY_TYPES = new Set<StoreChangeEntityType>([
+export const SUPPORTED_STORE_CHANGE_ENTITY_TYPES: StoreChangeEntityType[] = [
   'store','product','productVariant','customer','supplier','cashAccount','cashMovement','expense',
   'sale','saleLine','purchase','purchaseLine','debt','payment','paymentAllocation',
   'stockMovement','stockCount','damage','saleReturn','saleReturnLine',
   'purchaseReturn','purchaseReturnLine','dayClose','suspendedCart',
   'employee','employeePayTerm','employeeWorkEntry','employeeLedgerEntry',
-])
+]
+const ENTITY_TYPES = new Set<StoreChangeEntityType>(SUPPORTED_STORE_CHANGE_ENTITY_TYPES)
 const DEFAULT_TRANSACTION_LIMIT = 50
 const MAX_TRANSACTION_LIMIT = 100
 const MAX_PAGES = 100
@@ -98,7 +99,7 @@ function parseChange(value: unknown, previousSequence: number): StoreChange {
 function parseTransaction(value: unknown, storeId: string, previousRevision: number): StoreChangeTransaction {
   const row = asRecord(value, 'معاملة التغييرات')
   const revision = requiredInteger(row.revision, 'رقم المراجعة', 1)
-  if (revision <= previousRevision) throw new Error('مؤشر مراجعات المزامنة تراجع أو تكرر.')
+  if (revision !== previousRevision + 1) throw new Error('فجوة في تسلسل مراجعات المزامنة؛ أوقفنا تنزيل الصفحة قبل تطبيقها.')
   const transactionId = requiredInteger(row.transaction_id, 'معرّف معاملة قاعدة البيانات', 1)
   const committedAt = requiredString(row.committed_at, 'وقت اعتماد المعاملة')
   if (!Number.isFinite(Date.parse(committedAt))) throw new Error('وقت اعتماد معاملة المزامنة غير صالح.')
