@@ -263,4 +263,30 @@ describe('durable sync outbox queue', () => {
     expect(retry.id).toBe(event.id)
     expect(retry.attempts).toBe(0)
   })
+
+  it('rotates dependency-deferred rows behind independent due events', async () => {
+    const first = await enqueueSyncEvent({
+      storeId: 'store-a', eventType: 'sale.created',
+      idempotencyKey: 'deferred-rotation-first', payload: { schemaVersion: 1 }, now: NOW,
+    })
+    const second = await enqueueSyncEvent({
+      storeId: 'store-a', eventType: 'purchase.created',
+      idempotencyKey: 'deferred-rotation-second', payload: { schemaVersion: 1 }, now: NOW,
+    })
+    const independent = await enqueueSyncEvent({
+      storeId: 'store-a', eventType: 'customer.created',
+      idempotencyKey: 'deferred-rotation-independent', payload: { schemaVersion: 1 }, now: NOW,
+    })
+
+    const [firstClaim] = await claimSyncEvents('store-a', 1, 30_000, NOW)
+    expect(firstClaim.id).toBe(first.id)
+    await deferSyncEvent(first.id, firstClaim.leaseToken!, 'waiting for parent mapping', 1_000, NOW)
+
+    const [secondClaim] = await claimSyncEvents('store-a', 1, 30_000, NOW)
+    expect(secondClaim.id).toBe(second.id)
+    await deferSyncEvent(second.id, secondClaim.leaseToken!, 'waiting for variant mapping', 1_000, NOW)
+
+    const [independentClaim] = await claimSyncEvents('store-a', 1, 30_000, NOW)
+    expect(independentClaim.id).toBe(independent.id)
+  })
 })
