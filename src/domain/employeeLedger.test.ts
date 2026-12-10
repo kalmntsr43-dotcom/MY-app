@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { db } from '../data/db'
-import { createPayTerm } from './employeeLedger'
+import { createPayTerm, postEmployeeMovement } from './employeeLedger'
 
 const timestamp = '2026-12-10T00:00:00.000Z'
 
@@ -43,5 +43,53 @@ describe('التحقق من تاريخ اتفاق الأجر', () => {
       standardUnitsPerPeriod: 6,
       effectiveFrom: '2026/12/01',
     })).rejects.toThrow('حدد تاريخ بدء سريان الاتفاق.')
+  })
+})
+
+
+describe('مفاتيح حركات الموظفين', () => {
+  const base = {
+    storeId: 'store-1',
+    employeeId: 'employee-1',
+    dateKey: '2026-12-10',
+    description: 'دفعة راتب',
+    amountYer: 1000,
+    movementType: 'payment' as const,
+  }
+
+  beforeEach(async () => {
+    await postEmployeeMovement({
+      ...base,
+      movementType: 'bonus_accrual',
+      amountYer: 10000,
+      description: 'استحقاق اختبار',
+    })
+  })
+
+  it('يسمح بحركتين متطابقتين إذا كانتا عمليتين مستقلتين', async () => {
+    const first = await postEmployeeMovement(base)
+    const second = await postEmployeeMovement(base)
+
+    expect(first.id).not.toBe(second.id)
+    expect(first.idempotencyKey).not.toBe(second.idempotencyKey)
+    expect(await db.employeeLedgerEntries.where('movementType').equals('payment').count()).toBe(2)
+  })
+
+  it('يعيد نفس الحركة عند إعادة المفتاح والحمولة نفسيهما', async () => {
+    const first = await postEmployeeMovement({ ...base, idempotencyKey: 'payment-intent-1' })
+    const replay = await postEmployeeMovement({ ...base, idempotencyKey: 'payment-intent-1' })
+
+    expect(replay.id).toBe(first.id)
+    expect(await db.employeeLedgerEntries.where('movementType').equals('payment').count()).toBe(1)
+  })
+
+  it('يرفض إعادة استخدام المفتاح نفسه مع مبلغ مختلف', async () => {
+    await postEmployeeMovement({ ...base, idempotencyKey: 'payment-intent-2' })
+
+    await expect(postEmployeeMovement({
+      ...base,
+      amountYer: 2000,
+      idempotencyKey: 'payment-intent-2',
+    })).rejects.toThrow('مفتاح الحركة مستخدم لبيانات مختلفة.')
   })
 })
