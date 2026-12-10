@@ -180,7 +180,10 @@ export async function postEmployeeMovement(input: { storeId: string; employeeId:
   return db.transaction('rw', db.employees, db.employeeLedgerEntries, async () => {
     const employee = await db.employees.get(input.employeeId)
     if (!employee || employee.storeId !== input.storeId || employee.status !== 'active') throw new Error('الموظف غير نشط أو لا يتبع هذا المحل.')
-    const idempotencyKey = id()
+    // Deterministic retry key: identical submissions return the original ledger row.
+    const idempotencyKey = [input.employeeId, input.description.trim(), input.dateKey, input.movementType, input.amountYer].join(':').slice(0, 160)
+    const duplicate = await db.employeeLedgerEntries.where('[storeId+idempotencyKey]').equals([input.storeId, idempotencyKey]).first()
+    if (duplicate) return duplicate
     const balance = await getEmployeeBalance(input.storeId, input.employeeId)
     let payableDelta = 0, advanceBalanceDelta = 0
     switch (input.movementType) {
