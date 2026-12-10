@@ -62,3 +62,37 @@ The live ledger records version/name metadata, not original SQL bodies. Therefor
 A separate, explicitly authorized read-only export of the exact live migration ledger and, where available, the deployed SQL source/artifact mapping is required. This is a later evidence-gathering task, not part of this branch-only work. Do not run `db push`, `migration up`, `db reset`, repair commands, or any SQL against the live project to resolve this report.
 
 No merge, pull request, or deployment is authorized by this audit.
+
+
+## 7. Addendum — live read-only ledger evidence and forward migration (2026-12-10)
+
+A separately authorized read-only inspection of production project `yazhaltlreodwbyeclus` was completed after this source-only report was drafted. No SQL writes, migration application, repair, reset, or data mutation occurred.
+
+Confirmed production metadata:
+
+- Project status: `ACTIVE_HEALTHY`.
+- Live migration ledger: 59 entries; latest version is `20261209123050_repair_purchase_expiry_and_lock_definer_grants`.
+- No exact live ledger versions were found for `202612090001`, `202612090002`, `202612090003`–`202612090013`, `202612090014`, `202612100001`, or `202612100002`. Some variant-related changes exist under other historical versions; that is not proof of SQL-body identity.
+- Live ledger contains `20261209123050`; it does not contain `20261209123000`. The recovered archive filename remains `20261209123000_repair_purchase_expiry_and_lock_definer_grants.sql`. The ledger proves the version/name metadata only; the exact deployed SQL body for version `23050` remains unverified.
+- Neither `private` nor `phase10_private` exists in the live PostgreSQL catalog. Consequently there are currently no owners, objects, ACLs, or default-privilege rows for either schema to inspect.
+- The Supabase Dashboard Data API image was visually verified: exactly `graphql_public` and `public` are exposed; `private` and `phase10_private` are not exposed. Automatically expose new tables is disabled; Extra search path shows `public` and `extensions`.
+
+### Disposition after the live read-only check
+
+The historical discrepancies are now accurately classified, not erased:
+
+| Item | Production evidence | Branch disposition |
+|---|---|---|
+| `23000` vs `23050` | Only `23050` is in the live ledger; deployed body identity is unknown | Preserve archive filename and ledger version; no rename or repair |
+| `090001` / `090002` | No direct version entries | Preserve files; possible bundled/out-of-ledger effects remain unproven |
+| `090003`–`090013` | No direct version entries; exact Git blobs match the named development-branch sources | Do not infer deployed SQL-body identity |
+| `090014` payroll | No live version entry | Keep branch-only and unapplied |
+| `100001` / `100002` | No live version entries | Branch-only forward migrations; never apply without separate approval |
+
+The cloud-link draft has been copied, unchanged in SQL body, into the new forward migration:
+`supabase/migrations/20261210084721_phase10_cloud_link_rpc.sql`.
+This is a branch-only migration file. The historical files and live ledger remain untouched. The workflow now validates the official migration through the ordinary clean local migration reset instead of applying the draft as a separate SQL file.
+
+**Important:** The file was added using the repository's standard timestamped migration naming convention. The Supabase CLI command itself was not executed in a local project workspace in this session; do not describe it as a verified CLI-generated artifact. The exact file content is the reviewed draft content. The branch CI run is required to validate the new migration chain.
+
+Production deployment remains blocked pending exact historical source mapping where available, deployed-client inventory, final CI, and separate approval.
