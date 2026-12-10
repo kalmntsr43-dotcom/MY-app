@@ -11,6 +11,7 @@ import { getProductSyncConflict, processStoreSync, resolveProductSyncConflict, t
 import { downloadStoreSnapshot } from './data/storeSnapshot'
 import { hydrateEmptyStoreFromSnapshot } from './data/storeHydration'
 import { getAvailableWorkspaceStores } from './data/workspaceStores'
+import { subscribeDatabaseLifecycleNotice, type DatabaseLifecycleNotice } from './data/databaseLifecycle'
 
 const FirstRunWizard = lazy(() => import('./features/onboarding/FirstRunWizard').then((module) => ({ default: module.FirstRunWizard })))
 const HomeDashboard = lazy(() => import('./features/home/HomeDashboard').then((module) => ({ default: module.HomeDashboard })))
@@ -56,8 +57,34 @@ const navigationGroups = [
 ]
 const mobilePrimary = ['/', '/pos', '/products']
 
+function DatabaseLifecycleNoticeBanner() {
+  const [notice, setNotice] = useState<DatabaseLifecycleNotice | null>(null)
+
+  useEffect(() => subscribeDatabaseLifecycleNotice(setNotice), [])
+
+  if (!notice) return null
+
+  const blocked = notice.type === 'blocked'
+  return (
+    <div dir="rtl" role="alert" aria-live="assertive" className="mx-auto w-full max-w-[1600px] px-3 pt-3 sm:px-5 lg:px-7">
+      <div className="rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm leading-7 text-amber-950">
+        <p className="font-extrabold">{blocked ? 'هناك تبويب آخر يمنع تحديث قاعدة البيانات' : 'تم إغلاق اتصال قاعدة البيانات القديم بأمان'}</p>
+        <p className="mt-1">
+          {blocked
+            ? 'أغلق أو حدّث التبويبات الأخرى المفتوحة للتطبيق حتى تكتمل الترقية. سيواصل هذا التبويب الانتظار تلقائياً؛ لا تمسح بيانات المتصفح ولا تحذف التخزين.'
+            : 'يحتاج التطبيق إلى إعادة تحميل بعد اكتمال الترقية. بيانات المحل لم تُحذف.'}
+        </p>
+        <button type="button" onClick={() => window.location.reload()} className="mt-3 min-h-10 rounded-xl bg-[#0f2a47] px-4 font-bold text-white">
+          إعادة تحميل التطبيق
+        </button>
+      </div>
+    </div>
+  )
+}
 function LoadingWorkspace() {
   return (
+    <>
+      <DatabaseLifecycleNoticeBanner />
     <div dir="rtl" className="flex min-h-[55vh] items-center justify-center p-6">
       <div className="w-full max-w-sm rounded-3xl border border-slate-200 bg-white p-6 text-center shadow-sm">
         <div className="mx-auto mb-4 h-9 w-9 animate-spin rounded-full border-4 border-slate-200 border-t-[#e8590c]" />
@@ -65,11 +92,14 @@ function LoadingWorkspace() {
         <p className="mt-1 text-sm text-slate-500">لحظات ونفتح لك بيانات محلك</p>
       </div>
     </div>
+    </>
   )
 }
 
 function WorkspaceError({ message, retry }: { message: string; retry: () => void }) {
   return (
+    <>
+      <DatabaseLifecycleNoticeBanner />
     <div dir="rtl" className="flex min-h-screen items-center justify-center bg-slate-50 p-6">
       <div className="w-full max-w-md rounded-3xl border border-red-100 bg-white p-6 text-center shadow-sm">
         <h1 className="text-lg font-extrabold text-red-800">تعذّر فتح بيانات المحل</h1>
@@ -77,6 +107,7 @@ function WorkspaceError({ message, retry }: { message: string; retry: () => void
         <button type="button" onClick={retry} className="mt-5 min-h-12 rounded-xl bg-[#0f2a47] px-6 font-bold text-white">إعادة المحاولة</button>
       </div>
     </div>
+    </>
   )
 }
 
@@ -306,6 +337,7 @@ export default function ShopWorkspace() {
 
   return (
     <div dir="rtl" className="workspace-shell min-h-screen bg-[#f3f6f9] text-[#0f2238]">
+      <DatabaseLifecycleNoticeBanner />
       <header className="workspace-header sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur">
         <div className="mx-auto flex min-h-[68px] max-w-[1600px] items-center justify-between gap-3 px-3 sm:px-5 lg:px-7">
           <div className="flex min-w-0 items-center gap-3">
