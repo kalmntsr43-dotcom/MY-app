@@ -83,15 +83,26 @@ The backup retains pending Outbox rows and their original `idempotencyKey` value
 
 ## Integration status and remaining work / known limits
 
-The new portable API and its tests are committed, but the existing Settings screen has not yet been switched from the legacy schemaVersion 2 flow. Do not treat the current Settings UI as using the new full-device format yet. The next implementation step must add a safe restore entry before first-store creation/onboarding (or another verified empty-database entry point); simply wiring the importer into the current Settings screen would fail closed because that screen is opened after a store already exists.
+The portable API is now exposed through two user-facing paths. Before first run, ShopWorkspace counts every Dexie table and displays PortableRestoreGate only when all 29 tables are empty. The user can restore a validated portable file, continue to the existing first-run wizard, or allow the existing remote-membership snapshot path to proceed. The importer still rechecks emptiness inside the single write transaction, so a database that becomes non-empty after the gate decision is rejected safely. The existing FirstRunWizard and completeFirstRun implementation were not modified.
+
+SettingsScreen now exports the new portable format as the primary backup. The old schemaVersion 2 export and import remain available under an explicit compatibility-only warning; that old format does not include product variants, employees, or sync state and must not be treated as a complete device transfer.
 
 
-1. Add a user-facing export/download and file-selection flow wired to this portable format.
+1. Add a user-facing export/download and first-run restore/file-selection flow wired to this portable format. (Implemented on this branch.)
 2. Decide how to recover expired `processing` leases on a restored device; the current payload preserves lease fields without rewriting them.
 3. Add stronger integrity protection (for example a canonical-content digest) if corruption detection beyond JSON parsing, table counts, keys, and structural validation is required.
 4. Expand semantic foreign-key validation to every table and every nested record, including employee ledger relationships.
 5. Design an explicit owner-confirmed replace/merge workflow only if product requirements demand restore over non-empty data. It must never be implemented as silent table clearing.
 6. Complete full test, lint, TypeScript, production build, practical device transfer, and Vercel checks only at the end of the planned stages.
+
+## First-run restore and Settings integration
+
+- `src/features/onboarding/PortableRestoreGate.tsx` provides the pre-onboarding restore screen and clear validation/restore errors.
+- `src/features/onboarding/portableRestoreGate.ts` gates display on all 29 Dexie table counts being exactly zero; missing counts fail closed.
+- `src/ShopWorkspace.tsx` checks local table counts before its existing `loadStore` flow. Existing non-empty databases continue through the existing workspace/membership logic without seeing the portable restore gate.
+- Successful restore returns to the existing `loadStore` flow, allowing the normal authenticated store selection and sync path to run.
+- `FirstRunWizard.tsx`, `completeFirstRun`, `pending_link`, accounting/domain code, and the database schema are unchanged.
+- `SettingsScreen.tsx` now uses portable export as the primary action and labels the old v2 export/import as compatibility-only with a clear limitation warning.
 
 ## Tests added (not executed)
 
@@ -104,4 +115,4 @@ The new portable API and its tests are committed, but the existing Settings scre
 - corrupt sync records and table-count mismatch;
 - transaction rollback when a table write fails midway.
 
-Per the project instruction, these tests have been authored but not run yet.
+Additional `src/features/onboarding/portableRestoreGate.test.ts` covers empty-database eligibility, non-empty product/Outbox tables, and missing-count fail-closed behavior. Per the project instruction, these tests have been authored but not run yet.
