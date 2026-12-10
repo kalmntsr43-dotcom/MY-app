@@ -1,8 +1,8 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { Navigate, NavLink, Route, Routes, useLocation } from 'react-router-dom'
 import {
-  BarChart3, Boxes, ChevronLeft, HandCoins, Home,
-  LogOut, Menu, Moon, Package, RotateCcw, Settings, ShoppingCart, Store, Sun, Truck, Wallet, X, ShieldCheck,
+  BarChart3, Boxes, ChefHat, ChevronLeft, HandCoins, Home,
+  LogOut, Menu, Monitor, Moon, Package, RotateCcw, Settings, ShoppingCart, Smartphone, Store, Sun, Truck, Users, Wallet, X, ShieldCheck,
 } from 'lucide-react'
 import { db } from './data/db'
 import { getSupabaseClient } from './supabaseClient'
@@ -48,7 +48,6 @@ const navigationGroups = [
     items: [
       { to: '/', label: 'الرئيسية', mobile: 'الرئيسية', icon: Home },
       { to: '/pos', label: 'البيع السريع', mobile: 'البيع', icon: ShoppingCart, primary: true },
-      { to: '/restaurant', label: 'المطعم والطلبات', mobile: 'المطعم', icon: ChefHat },
     ],
   },
   {
@@ -330,12 +329,18 @@ export default function ShopWorkspace() {
     }
   }, [moreOpen])
 
-  const visibleNavigationGroups = useMemo(
-    () => isAdmin
-      ? [...navigationGroups, { title: 'إدارة التطبيق', items: [{ to: '/admin', label: 'إدارة النظام', mobile: 'الإدارة', icon: ShieldCheck }] }]
-      : navigationGroups,
-    [isAdmin],
-  )
+  const visibleNavigationGroups = useMemo(() => {
+    const groups = navigationGroups.map((group) => ({
+      ...group,
+      items: group.items.filter((item) => item.to !== '/restaurant'),
+    }))
+    if (store?.activity === 'restaurant') {
+      groups[0].items.push({ to: '/restaurant', label: 'المطعم والطلبات', mobile: 'المطعم', icon: ChefHat })
+    }
+    return isAdmin
+      ? [...groups, { title: 'إدارة التطبيق', items: [{ to: '/admin', label: 'إدارة النظام', mobile: 'الإدارة', icon: ShieldCheck }] }]
+      : groups
+  }, [isAdmin, store?.activity])
   const visibleNavigation = useMemo(() => visibleNavigationGroups.flatMap((group) => group.items), [visibleNavigationGroups])
   const activeNavigation = useMemo(
     () => visibleNavigation.find((item) => item.to === location.pathname) ?? visibleNavigation[0],
@@ -380,7 +385,7 @@ export default function ShopWorkspace() {
             </NavLink>
             <div className="min-w-0">
               <p className="truncate text-sm font-black text-[#0f2a47] sm:text-base">دفتر المحل الذكي</p>
-              <p className="truncate text-xs text-slate-500">{store.name} <span className="mx-1 text-slate-300">/</span> {activeNavigation.label}{store.syncStatus === 'pending_link' ? ' · بانتظار الربط السحابي' : ''}</p>
+              <p className="truncate text-xs text-slate-500">{store.name} {store.activity === 'restaurant' ? <span className="mx-1 rounded-full bg-orange-50 px-2 py-0.5 text-[10px] font-extrabold text-orange-700">مطعم</span> : null} <span className="mx-1 text-slate-300">/</span> {activeNavigation.label}{store.syncStatus === 'pending_link' ? ' · بانتظار الربط السحابي' : ''}</p>
             </div>
           </div>
           <div className="hidden items-center gap-2 rounded-full border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-600 sm:flex">
@@ -482,7 +487,7 @@ export default function ShopWorkspace() {
             <Routes>
               <Route path="/" element={<HomeDashboard store={store} />} />
               <Route path="/pos" element={<QuickSaleScreen store={store} />} />
-              <Route path="/restaurant" element={<RestaurantScreen key={store.id} store={store} />} />
+              <Route path="/restaurant" element={store.activity === 'restaurant' ? <RestaurantScreen key={store.id} store={store} /> : <Navigate to="/" replace />} />
               <Route path="/products" element={<ProductsScreen store={store} />} />
               <Route path="/purchases" element={<PurchasesScreen store={store} />} />
               <Route path="/inventory" element={<InventoryScreen store={store} />} />
