@@ -2,6 +2,7 @@ import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { getSupabaseClient } from '../supabaseClient'
 import { db } from './db'
+import * as syncOutboxModule from './syncOutbox'
 import { claimSyncEvents, enqueueSyncEvent, getSyncQueueSummary, releaseSyncEvent } from './syncOutbox'
 import { getSyncEntityMapping, saveSyncEntityMapping } from './syncEntityMap'
 import { getProductSyncConflict, processStoreSync, processSyncQueue, resolveProductSyncConflict } from './syncWorker'
@@ -1439,6 +1440,47 @@ describe('ordered sync worker', () => {
     expect(eventCalls[0][1]).toMatchObject({ p_event_key: eventKey, p_local_id: customerId })
     expect(eventCalls[1][1]).toMatchObject({ p_event_key: eventKey, p_local_id: customerId })
     expect(await db.syncOutbox.get(event.id)).toBeUndefined()
+  })
+
+  it('replays the same idempotent command when the server succeeds but local acknowledgement loses its lease', async () => {
+    const rpc = mockRpc()
+    const customerId = '92000000-0000-4000-8000-000000000019'
+    const eventKey = 'customer-commit-before-ack-019'
+    const event = await enqueueSyncEvent({
+      storeId: STORE_ID,
+      eventType: 'customer.created',
+      idempotencyKey: eventKey,
+      payload: {
+        schemaVersion: 1,
+        customer: {
+          id: customerId, storeId: STORE_ID, name: 'عميل تأكيد متأخر',
+          creditLimit: 0, balance: 0,
+          createdAt: '2026-12-09T10:00:00.000Z',
+          updatedAt: '2026-12-09T10:00:00.000Z',
+        },
+      },
+    })
+    const acknowledge = vi.spyOn(syncOutboxModule, 'acknowledgeSyncEvent').mockResolvedValueOnce(false)
+
+    const first = await processSyncQueue(STORE_ID)
+    expect(first).toMatchObject({ synced: 0, failed: 1, remaining: 1 })
+    expect(await db.syncOutbox.get(event.id)).toMatchObject({
+      idempotencyKey: eventKey,
+      status: 'pending',
+      attempts: 1,
+    })
+
+    await db.syncOutbox.update(event.id, { nextAttemptAt: new Date(Date.now() - 1_000).toISOString() })
+    const second = await processSyncQueue(STORE_ID)
+
+    expect(second).toMatchObject({ synced: 1, failed: 0, remaining: 0 })
+    const calls = rpc.mock.calls.filter(([name]) => name === 'apply_catalog_sync_event')
+    expect(calls).toHaveLength(2)
+    expect(calls[0][1]).toMatchObject({ p_event_key: eventKey, p_local_id: customerId })
+    expect(calls[1][1]).toMatchObject({ p_event_key: eventKey, p_local_id: customerId })
+    expect(await db.syncOutbox.get(event.id)).toBeUndefined()
+    expect(acknowledge).toHaveBeenCalledTimes(2)
+    acknowledge.mockRestore()
   })
 
   it('leaves event types without a completed adapter untouched', async () => {
