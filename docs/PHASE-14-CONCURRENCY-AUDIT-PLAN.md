@@ -509,3 +509,67 @@ Updated `src/data/syncDependencies.test.ts` to cover:
 - No change to `master`, the eight stores, or the ten accounts; no merge or Vercel deployment.
 - Focused tests are authored only and have not been run. Full tests, lint, typecheck, build, and isolated server/database replay tests remain deferred.
 - F14-16 closes the client retry-path review and documents the server proof still required; Phase 14 remains **NOT VERIFIED / HOLD**.
+
+
+## 23. F14-17 Outbox idempotency-key coverage and server-proof register
+
+**Status: read-only client/RPC routing audit and documentation update; no runtime implementation or SQL change.** This review covers the 21 entries in `SUPPORTED_EVENTS`, the Outbox record contract, worker RPC argument construction, and the existing F14-09 static migration review.
+
+### Client key lifecycle
+
+- `enqueueSyncEvent` requires a non-empty `idempotencyKey` (maximum 160 characters) supplied by its caller. It does not generate a key itself. The Outbox row ID is generated independently with `crypto.randomUUID()` when no ID is supplied; the row ID is not substituted for the idempotency key.
+- Within a Dexie transaction, enqueue looks up `[storeId+idempotencyKey]`. Reuse for the same event type and JSON-equivalent payload returns the existing row; reuse with a different event type or payload is rejected. The compound index is store-scoped, not global.
+- `SyncOutboxRecord.idempotencyKey` is required by the TypeScript record shape. Retry, lease release, dependency deferral, backup/restore and claim paths preserve the stored key and payload; they do not mint a replacement key.
+- The worker passes the stored `event.idempotencyKey` to the RPC event-key parameter (the reviewed handlers use `p_event_key`). Several payload entities also carry a mirrored key and are checked against the Outbox key before RPC. That mirror is an additional consistency check, not the source of truth.
+- Important boundary: this proves the key contract at the Outbox/worker boundary. A complete producer-by-producer audit of every caller that chooses the initial key remains a separate check; this step does not claim that the Outbox itself creates semantic operation keys.
+
+### Event-to-RPC and server-proof classification
+
+| Outbox event | Worker RPC route | Client key forwarding | Static server finding | Required next proof |
+|---|---|---|---|---|
+| `cash.opening_created` | `apply_cash_opening_sync_event` | `p_event_key` | Receipt/operation-request + fingerprint + stored result | Isolated duplicate, key-reuse, lost-response and rollback tests |
+| `product.created` | `apply_catalog_sync_event` | `p_event_key` | Catalog receipt + fingerprint + stored result | Same isolated receipt tests |
+| `product.updated` | `apply_catalog_sync_event_with_conflict_guard` | `p_event_key` | Effect replay is receipt-backed; base snapshot is not included in delegated receipt fingerprint | Include base-state change and replay in isolated tests; retain fingerprint caveat |
+| `product.archived` | `apply_catalog_sync_event_with_conflict_guard` | `p_event_key` | Same receipt-fingerprint caveat as product update | Same isolated tests |
+| `productVariant.created` | `apply_product_variant_sync_event` | `p_event_key` | Partial: existing local mapping can replay, but no durable request fingerprint/result for the event key | Highest-priority isolated test: concurrent first create, identical replay, changed payload, mapping uniqueness and rollback |
+| `productVariant.updated` | F14-04 gate; no RPC reached | Key remains stored in conflict row; no RPC argument sent | Unsafe server contract: no durable receipt/fingerprint or expected-base CAS | Keep blocked; requires separately approved server migration and isolated proof |
+| `productVariant.archived` | F14-04 gate; no RPC reached | Key remains stored in conflict row; no RPC argument sent | Same unsafe contract as variant update | Keep blocked; requires separately approved server migration and isolated proof |
+| `sale.created` | `apply_sale_sync_event` → `post_sale` | `p_event_key` | Receipt/operation-request + fingerprint + stored result | Concurrent same-key, changed-payload, lost-response and wrapper rollback tests |
+| `purchase.created` | `apply_purchase_sync_event` → `post_purchase` | `p_event_key` | Receipt/operation-request + fingerprint + stored result | Same isolated wrapper tests |
+| `payment.created` | `apply_payment_sync_event` → `post_payment` | `p_event_key` | Receipt/operation-request + fingerprint + stored result | Same isolated wrapper tests; assert allocations once |
+| `expense.created` | `apply_expense_sync_event` → `post_expense` | `p_event_key` | Receipt/operation-request + fingerprint + stored result | Same isolated wrapper tests; assert cash movement once |
+| `cash.withdrawal_created` | `apply_cash_withdrawal_sync_event` → `post_cash_adjustment` | `p_event_key` | Receipt/operation-request + fingerprint + stored result | Same isolated wrapper tests; assert cash adjustment once |
+| `sale_return.created` | `apply_sale_return_sync_event` → `post_sale_return` | `p_event_key` | Receipt/operation-request + fingerprint + stored result | Same isolated wrapper tests; assert return/refund/stock effects once |
+| `purchase_return.created` | `apply_purchase_return_sync_event` → `post_purchase_return` | `p_event_key` | Receipt/operation-request + fingerprint + stored result | Same isolated wrapper tests; assert return/stock/cash effects once |
+| `sale.cancelled` | `apply_sale_cancel_sync_event` → `cancel_sale` | `p_event_key` | Store-scoped cancellation receipt + fingerprint + stored result | Concurrent replay and commit/drop-response tests |
+| `purchase.cancelled` | `apply_purchase_cancel_sync_event` → `cancel_purchase` | `p_event_key` | Store-scoped cancellation receipt + fingerprint + stored result | Same isolated cancellation tests |
+| `inventory.damage_created` | `apply_inventory_damage_sync_event` (variant counterpart when selected) | `p_event_key` | Receipt/operation-request + fingerprint + stored result | Test both product and variant RPC branches |
+| `inventory.stock_count_created` | `apply_stock_count_sync_event` (variant counterpart when selected) | `p_event_key` | Receipt/operation-request + fingerprint + stored result | Test both product and variant RPC branches, including expected-stock replay order |
+| `customer.created` | `apply_catalog_sync_event` | `p_event_key` | Catalog receipt + fingerprint + stored result | Isolated receipt and tenant-scope tests |
+| `supplier.created` | `apply_catalog_sync_event` | `p_event_key` | Catalog receipt + fingerprint + stored result | Isolated receipt and tenant-scope tests |
+| `debt.opening_created` | `apply_opening_debt_sync_event` | `p_event_key` | Store-scoped event receipt + fingerprint + stored result | Isolated receipt, party identity, changed-payload and rollback tests |
+
+### Consolidated classification
+
+- **18 event paths:** static source/migration evidence of receipt-backed replay, with product update/archive retaining the documented base-snapshot fingerprint caveat. This is not live concurrency verification.
+- **1 partial path:** `productVariant.created`; mapping replay is not equivalent to a durable request receipt and full payload fingerprint.
+- **2 blocked paths:** `productVariant.updated` and `productVariant.archived`; F14-04 prevents the worker from reaching their RPCs. Their current server contracts remain unsafe for automatic replay.
+- **No event path is promoted to live-verified by this audit.** Passing `p_event_key` is necessary but not sufficient: server handlers must atomically persist a store-scoped key, fingerprint, business effect and replayable result.
+
+### Isolated proof backlog (no production execution)
+
+1. Run two concurrent sessions with the same store/key/payload for every RPC family and assert one logical effect plus the same stable result.
+2. Reuse the same store/key with a changed payload and assert deterministic rejection without a second effect.
+3. Commit, intentionally drop the response, then replay the exact request; assert one invoice/payment/debt/return/cash/stock/audit/mapping/revision effect.
+4. Force mapping or wrapper failure and prove the business effect and receipt roll back atomically.
+5. Prioritize `productVariant.created` concurrent first-create and changed-payload cases.
+6. Keep variant update/archive unreachable until a separately approved server-side CAS + receipt contract exists.
+7. Verify store isolation: identical keys in different stores must not collide or reveal another store's result.
+
+### Safety and verification boundary
+
+- Read-only inspection and documentation only. No SQL/migrations, Supabase project calls, database sessions, or production changes.
+- No source implementation, `src/domain/`, accounting/stock rules, or tests were changed in F14-17.
+- F14-04 remains intact; variant update/archive remain fail-closed.
+- No master update, merge, Vercel deployment, or changes to the eight stores / ten accounts.
+- No tests, lint, typecheck, build, or live concurrency verification were run. Phase 14 remains **NOT VERIFIED / HOLD**.
