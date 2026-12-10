@@ -2,13 +2,7 @@
 -- Forward-only: historical snapshot migrations are intentionally untouched.
 begin;
 
-do $
-begin
-  if exists (select 1 from pg_namespace where nspname='private') then
-    raise exception 'phase10_private_schema_preexists_review_required';
-  end if;
-end;
-$;
+-- CREATE SCHEMA intentionally fails if private already exists; review its owner/ACLs separately.
 
 create schema private authorization postgres;
 revoke all on schema private from public, anon, authenticated;
