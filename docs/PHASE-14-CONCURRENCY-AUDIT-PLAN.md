@@ -358,3 +358,8 @@ No tests, SQL commands, database sessions, migrations, domain implementation, li
 No source implementation change is justified by this audit alone. The key unresolved dependency is server-side idempotency coverage for every RPC used by applyEvent, including simultaneous same-key requests and replay after commit/response loss. This must be proven from the actual server handlers and tested on a disposable database before claiming no-loss/exactly-once semantics. Do not infer that a stable client key guarantees server deduplication.
 
 Do not change SQL, Supabase production, accounting rules, src/domain implementation, or F14-04 variant update/archive fail-closed guard in F14-08. No tests, lint, typecheck, build, database sessions, merge, master update, or Vercel deployment were performed.
+
+
+## 15. F14-09 RPC idempotency coverage audit
+
+See `docs/PHASE-14-F14-09-RPC-IDEMPOTENCY-COVERAGE.md` for the event-by-event 21-type matrix, static evidence, caveats, and isolated verification plan.
