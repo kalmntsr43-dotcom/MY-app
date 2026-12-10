@@ -3089,3 +3089,29 @@ F14-88 closes the source-level reconciliation and records the exact remaining im
 - The existing zero-RPC guard remains mandatory. No CAS migration or worker enablement was implemented.
 
 **Disposition:** F14-89 closes design documentation only. Phase 14 and Phase 15 remain NOT VERIFIED / HOLD. No `src/domain/`, migration, database, production data, `master`, merge, or Vercel deployment was changed. No SQL, tests, build, lint, typecheck, or browser execution was performed.
+
+
+## 55. F14-90 — Unified sync contract, server implementation packet and RPC classification
+
+**Status: CONTRACTS CONSOLIDATED / IMPLEMENTATION BLUEPRINT READY / SOURCE RPC FAMILIES CLASSIFIED / NO ENABLEMENT OR RUNTIME VERIFICATION.**
+
+### Unified synchronization contract
+- Added `docs/PHASE-14-UNIFIED-SYNC-AND-SERVER-IMPLEMENTATION-PACKET.md`.
+- Reconciled the actual receipt architecture: financial operations use `operation_requests`; catalog and product-variant create use `sync_event_receipts`; `sync_entity_mappings` preserves local/remote identity. These are not silently merged or double-written.
+- Defined one logical receipt envelope and one retry/claim/ack/feed/snapshot contract while preserving each existing authoritative physical receipt store.
+- Specified tenant isolation, server-computed canonical hashes, same-key replay/collision behavior, atomic mutation/receipt/mapping/audit/feed boundaries, dependency ordering and response validation.
+- The packet contains ordered server execution work for employee/payroll tables/RPCs/mappings/feed/snapshot/Outbox integration and variant revision/CAS/receipt-aware update/archive RPCs.
+
+### Phase 14 safety disposition
+- Employee cloud sync remains unimplemented and undispatched. No employee event names, worker branch, mapping allow-list change, server table or RPC was enabled.
+- Variant update/archive remain guarded before RPC. No revision column or CAS RPC was added; the zero-RPC guard was not removed.
+- F14-87 two-session harness remains authored only and unexecuted.
+- No migration, `src/domain/`, production database/data, `master`, merge or Vercel deployment changed.
+
+### Phase 15 RPC classification
+- Added `docs/PHASE-15-RPC-AUTHORIZATION-CLASSIFICATION.md` covering account/bootstrap, app-admin, atomic business, delegated sync, catalog/variant and snapshot/feed RPC families.
+- Reworked `scripts/phase15/role-matrix-assertions.sql` to report all public authenticated/anon-executable function overloads against the source classification and separately surface unknown RPCs.
+- Confirmed role distinctions: sale allows cashier; purchase, expenses, returns, cancellations, stock/cash adjustments and variant/catalog maintenance are owner/manager; customer collection permits cashier while supplier settlement does not; app-admin RPCs are separately guarded by `app_admins`.
+- Explicit caution remains for membership-only day-close and snapshot/feed paths: cashier exposure and role-safe data projections need independent identity tests and product approval.
+
+**Disposition:** F14-90 closes the consolidated design/blueprint and source-level RPC classification work only. Phase 14 remains NOT VERIFIED / HOLD until employee and variant server implementation and isolated concurrency/recovery tests exist. Phase 15 remains NOT VERIFIED / HOLD until final-schema catalog, RLS/storage and independent identity tests are executed and reviewed. No SQL, tests, build, lint, typecheck, browser/device trial or deployment was run.
