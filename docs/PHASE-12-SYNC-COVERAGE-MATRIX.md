@@ -1,0 +1,99 @@
+# Phase 12 — Sync Coverage Matrix
+
+Baseline: `6fb9c4a05ec6709485b6fbd39ad181248fc30252`
+Branch: `feature/phase-12-sync-two-devices-2026-12-10`
+
+## 1. Interpret the counts correctly
+
+The 21 Outbox event types and 24 Change Feed entity types are different layers, not two lists that should match one-to-one:
+
+- Outbox events are commands submitted by a device. They are aggregated business operations, each carrying a stable `idempotencyKey`.
+- Change Feed entities are rows emitted by the committed server transaction. One event may create or update several entity rows.
+- The 24 feed types comprise the 21 identity-mapped types plus three special types: `store`, `dayClose`, and `suspendedCart`.
+- `store` preserves the device's local role while applying shared store fields. `dayClose` is stored directly without a SyncEntityMapping. `suspendedCart` is stored directly and is the only entity whose tombstone deletion is accepted.
+- The four line entities (`saleLine`, `purchaseLine`, `saleReturnLine`, `purchaseReturnLine`) are nested/attached to their parent records and use identity mappings; they are not independent Outbox commands.
+
+This is therefore not evidence of three missing upload adapters. It is a command-to-row fan-out contract that needs explicit tests.
+
+## 2. Outbox upload command matrix (21)
+
+| Outbox event | Primary entity returned/mapped | Additional identity mappings or notes |
+|---|---|---|
+| `cash.opening_created` | `cashAccount` | Opening balance account |
+| `product.created` | `product` | Optional opening `stockMovement` mapping |
+| `product.updated` | `product` | Optimistic base-product conflict guard |
+| `product.archived` | `product` | Optimistic base-product conflict guard |
+| `productVariant.created` | `productVariant` | Requires mapped parent product |
+| `productVariant.updated` | `productVariant` | Requires existing variant mapping |
+| `productVariant.archived` | `productVariant` | Requires existing variant mapping |
+| `customer.created` | `customer` | Customer catalog row |
+| `supplier.created` | `supplier` | Supplier catalog row |
+| `sale.created` | `sale` | Maps `saleLine` IDs and optional credit `debt`; server transaction changes are later pulled |
+| `purchase.created` | `purchase` | Maps `purchaseLine` IDs and optional credit `debt`; server transaction changes are later pulled |
+| `payment.created` | `payment` | Maps `paymentAllocation` IDs |
+| `expense.created` | `expense` | Maps generated `cashMovement` |
+| `cash.withdrawal_created` | `cashMovement` | Withdrawal movement |
+| `sale_return.created` | `saleReturn` | References original `saleLine`; return-line rows arrive in Change Feed |
+| `purchase_return.created` | `purchaseReturn` | References original `purchaseLine`; return-line rows arrive in Change Feed |
+| `sale.cancelled` | `sale` | Uses existing invoice mapping |
+| `purchase.cancelled` | `purchase` | Uses existing invoice mapping |
+| `inventory.damage_created` | `damage` | Also maps generated `stockMovement` |
+| `inventory.stock_count_created` | `stockCount` | Also maps generated `stockMovement` |
+| `debt.opening_created` | `debt` | Requires customer/supplier identity mapping |
+
+The event-to-primary-entity contract is implemented by `expectedEntityType` and the adapter branches in `syncWorker.ts`. Secondary mappings above are only those explicitly written by the current client adapter; other rows produced by the server transaction are consumed through Change Feed.
+
+## 3. Change Feed receive matrix (24)
+
+| Feed entity | Local application behavior | Identity mapping |
+|---|---|---|
+| `store` | Updates shared store fields; preserves local `role` | No |
+| `product` | `products` | Yes |
+| `productVariant` | `productVariants` | Yes |
+| `customer` | `customers` | Yes |
+| `supplier` | `suppliers` | Yes |
+| `cashAccount` | `cashAccounts` | Yes |
+| `cashMovement` | `cashMovements` | Yes |
+| `expense` | `expenses` | Yes |
+| `sale` | `sales`; line collection patched separately | Yes |
+| `saleLine` | Attached to parent sale | Yes |
+| `purchase` | `purchases`; line collection patched separately | Yes |
+| `purchaseLine` | Attached to parent purchase | Yes |
+| `debt` | `debts` | Yes |
+| `payment` | `payments` | Yes |
+| `paymentAllocation` | `paymentAllocations` | Yes |
+| `stockMovement` | `stockMovements` | Yes |
+| `stockCount` | `stockCounts` | Yes |
+| `damage` | `damages` | Yes |
+| `saleReturn` | `saleReturns`; return lines patched separately | Yes |
+| `saleReturnLine` | Attached to source sale line / return | Yes |
+| `purchaseReturn` | `purchaseReturns`; return lines patched separately | Yes |
+| `purchaseReturnLine` | Attached to source purchase line / return | Yes |
+| `dayClose` | `dayCloses` | No |
+| `suspendedCart` | `suspendedCarts`; tombstone delete is permitted | No |
+
+Any delete operation for an entity other than `suspendedCart` is rejected. A transaction must be applied atomically with its cursor; gaps, duplicate revisions, missing parent rows, and outstanding local Outbox work must leave the cursor unchanged.
+
+## 4. Existing coverage found during read-only review
+
+- Outbox: idempotent enqueue replay, payload mismatch rejection, store isolation, lease recovery, retry backoff, conflict state, and lease-token acknowledgement.
+- Worker: failed request replay with the original event key, supported adapters, product conflict resolution, and a pull from a committed remote transaction.
+- Change Feed parser: pagination, complete-transaction boundaries, store identity, duplicate/reversed revisions, empty transactions, and page bounds.
+- Local apply: identity mapping, line attachment independent of row order, pending-Outbox gate, missing-revision gate, financial-delete rejection, and suspended-cart tombstone.
+- Entity map: idempotent mapping and both local/remote uniqueness constraints.
+
+## 5. Phase 12 reliability scenarios to cover
+
+| Scenario | Required assertion | Existing status / next test |
+|---|---|---|
+| Server commits but response is lost before local acknowledgement | Retry uses the exact same event key; server-side idempotency prevents a second business effect | Existing worker test simulates lost response and checks same key; add stale-lease acknowledgement race coverage |
+| 30-second lease expires while first worker is still active | Old lease token cannot acknowledge or release the event after a second claim | Add Outbox test with exact 30-second boundary and stale token |
+| More than 20 pending operations | First default batch claims 20; later pass claims the remaining operations in order without duplication | Add 25-event two-batch Outbox test |
+| Catalog conflict | Conflict remains visible, is not auto-claimed, and blocks pulling until resolved | Existing Outbox and worker conflict tests; retain as regression gate |
+| Missing / skipped cursor revision | No later revision is applied and cursor does not advance | Existing local-apply gap test; add parser-level rejection of a skipped revision |
+| Disconnect / reconnect | Local Outbox remains durable; reconnect/visibility/30-second scheduler retries safely | Existing workspace scheduler; add end-to-end device-pair validation at final test station |
+| Two devices edit the same catalog item | Optimistic base guard prevents silent overwrite; user resolution is explicit | Existing worker conflict tests; final two-device integration scenario required |
+
+## 6. Scope and safety boundaries
+
+This phase may change sync orchestration, parser validation, local Outbox behavior, tests, and documentation only. Do not change accounting or inventory domain calculations, SQL migrations, Supabase production data, store/user records, `master`, or Vercel deployment. Full test execution and hands-on two-device trials remain deferred to the final validation station as requested.
