@@ -215,7 +215,9 @@ export function DebtScreen({ store }: Props) {
       )
       setAmount('')
       setPaymentNote('')
-      setPendingIntents(await listPendingOperationIntents(store.id, 'payment'))
+      const remainingIntents = await listPendingOperationIntents(store.id, 'payment')
+      setPendingIntents(remainingIntents)
+      if (remainingIntents.length > 0) setRecoveryRevision((value) => value + 1)
       setSuccess(`${partyType === 'customer' ? 'تم تسديد دين العميل وإدخاله للصندوق' : 'تم تسديد دين المورد'} · إيصال ${receipt.id.slice(0, 8)} · ${formatMoney(receipt.amount)}`)
       await reload()
     } catch (caught) {
