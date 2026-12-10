@@ -1252,3 +1252,74 @@ No SQL was executed and no database or production records were queried.
 - The audit does not establish live database constraints or runtime concurrency outcomes; it establishes what the checked-in migration/source definitions specify.
 - F14-04 remains active. `productVariant.updated` and `productVariant.archived` remain fail-closed before RPC dispatch.
 - Phase 14 remains **NOT VERIFIED / HOLD**. No commercial multi-device exactly-once or identity-cardinality claim is authorized by this static review.
+
+
+## 34. F14-28 — Pull / Change Feed and Snapshot identity reconstruction audit
+
+**Disposition: static source + migration audit only. A material snapshot coverage defect is documented below; Phase 14 remains HOLD.**
+
+### Scope
+
+Read-only inspection covered:
+- `src/data/storeChanges.ts`, `src/data/applyStoreChanges.ts`, `src/data/storeEntityMap.ts` (actual mapping helper: `src/data/syncEntityMap.ts`), `src/data/storeSnapshot.ts`, `src/data/storeHydration.ts`, `src/data/syncWorker.ts`, and `src/data/db.ts`.
+- `20261208191440_store_incremental_change_feed.sql`, `202612090003_add_product_variant_sync_capture_and_snapshots.sql`, `202612080022_store_snapshot_rpc.sql`, and the later replacement `202612100002_phase10_snapshot_request_idempotency.sql`.
+
+No SQL or RPC was executed; no production database or user/store data was queried.
+
+### 34.1 Incremental Pull / Change Feed — strengths
+
+1. `downloadStoreChanges` validates store identity, revision monotonicity, transaction ordering, sequence ordering, row ID consistency, supported entity type, and page cursor boundaries. It consumes complete transactions rather than splitting one server revision.
+2. `applyStoreChangeTransaction` applies each revision inside one Dexie read-write transaction that includes business tables, `syncEntityMappings`, `syncCursors`, and Outbox. A failure rolls back the transaction and cursor together.
+3. Before applying row bodies, it resolves IDs for every change in the transaction and stages missing identity mappings. This allows a debt, payment allocation, invoice line, return line, or movement to refer to another row delivered in the same server transaction, independent of feed trigger sequence.
+4. Existing remote→local mapping is reused when its local entity row exists. A local ID already mapped to a different remote ID fails closed. The unique Dexie compound indexes remain a final collision barrier.
+5. Normalization remaps important foreign keys: sale customer; purchase supplier; debt/payment party; debt invoice reference; payment allocation payment/debt; cash movement reference; stock movement product/variant/reference; variant parent product; sale/purchase lines and return-line references; return parent invoice; suspended-cart customer/product.
+6. Sale/purchase line rows are folded into their parent document's embedded `lines` collection by stable line ID. Return lines are similarly folded into return records. This preserves the app's local document shape rather than requiring separate line tables.
+7. Feed deletes are rejected for financial/reference entities; only suspended-cart deletion is accepted. Active local Outbox writes block pull, while unresolved conflict-referenced records are pinned.
+8. Product-variant feed capture was added in `202612090003`, including the product-variant trigger and snapshot function revision at that point.
+
+### 34.2 Incremental Pull — limitations
+
+- Feed transactions carry remote row identities and full row data, not a separate per-row local identity manifest. A receiving device reconstructs its own mapping as remote ID → existing local ID (if present), otherwise remote ID. This is appropriate for a new device, but it does not reproduce another device's local UUIDs.
+- `chooseLocalId` falls back to the first mapping candidate when no local row exists. The local unique remote index ordinarily limits a device to one candidate; the selection is not itself a deterministic conflict-resolution protocol if legacy/corrupt duplicate mappings already exist.
+- Line rows have no standalone Dexie entity table. Their mappings are staged by remote line ID, while the line data is embedded into its parent document. The invoice/return parent and referenced line identity must therefore arrive in a coherent feed transaction or be available from prior revisions; otherwise application aborts and leaves the cursor unchanged.
+- The code creates mappings for every mappable feed entity, but there is no separate completeness manifest stating how many child identities the server transaction was expected to contain. A missing child change would not necessarily be detectable solely from cursor continuity.
+- Local mapping persistence is atomic with the feed revision, which is stronger than the Outbox push path's separate per-mapping writes.
+
+### 34.3 Snapshot coverage — critical finding
+
+**P1 — Latest snapshot function omits `productVariant` rows.**
+- Migration `202612090003_add_product_variant_sync_capture_and_snapshots.sql` replaces `begin_store_snapshot` and explicitly adds `productVariant` rows from `public.product_variants` to the snapshot materialization query.
+- The later migration `202612100002_phase10_snapshot_request_idempotency.sql` replaces `begin_store_snapshot` again to add durable request-key tombstones, but its materialization UNION omits the `productVariant` SELECT.
+- Because migrations are applied chronologically, the later function definition is the effective one. The omission therefore regresses the earlier product-variant snapshot coverage.
+- `storeHydration.ts` supports `productVariant`, validates that each variant's parent product exists, and validates variant references in sale/purchase/return lines. But if the snapshot has no variant rows, variants are silently absent when not referenced; when a sale/purchase/return line references one, hydration fails closed with a missing-variant reference.
+- Consequently, a second device restored from the latest snapshot cannot be considered complete for shops using product variants. This is a source/migration-defined defect, not a live database observation.
+
+**P1 — Snapshot row set includes purchase-return lines, but must retain the later function's full coverage.**
+- The effective `202612100002` function includes both `saleReturnLine` and `purchaseReturnLine`, along with products, customers, suppliers, cash accounts/movements, expenses, sales/sale lines, purchases/purchase lines, debts, payments/allocations, inventory movements/counts/damages, returns, day closes, suspended carts, and sync-entity mappings.
+- The earlier `202612080022` function also included purchase-return lines; `202612090003` added product variants; the final `202612100002` replacement retained purchase-return lines but dropped product variants. Do not misdiagnose purchase-return-line coverage as absent in the latest function.
+
+### 34.4 Snapshot identity reconstruction and relationships
+
+- The snapshot captures `syncEntityMapping` rows, but hydration deliberately does **not** import another device's `localEntityId` as the new device's local identity. It creates identity mappings with `localId = remoteId` for each syncable server row. This is coherent with the snapshot's server UUID primary keys and prevents copying another device's local UUID namespace.
+- For suspended-cart product references, hydration separately uses captured mapping rows' `localEntityId → remoteEntityId` pairs to translate any legacy device-local product reference to the server product ID, then stores that ID on the new device.
+- Hydration rebuilds identity mappings for products, variants, customers, suppliers, sales, purchases, debts, payments, payment allocations, cash accounts/movements, expenses, returns, invoice lines, return lines, damages, stock counts, and stock movements. Day closes and suspended carts are restored as data but are not mapping entity types.
+- Invoice lines are reconstructed from separate `saleLine` / `purchaseLine` rows and attached to their parent documents. Return lines are attached using the return parent IDs. Debts and payments rebuild local `partyId` from customer/supplier IDs; payment allocations retain payment/debt references.
+- Hydration validates product/variant, customer/supplier, invoice, debt, payment-allocation, return and line references before writing. It inserts business rows, mappings and the snapshot base cursor in one Dexie transaction. Existing non-empty local data or pending Outbox events cause fail-closed rejection.
+- The snapshot captures a `baseRevision` under the store sync-state lock; subsequent feed pull must continue from that cursor. Snapshot download validates stable snapshot identity, row count, sequential ordinals and completion before hydration.
+
+### 34.5 Recommended remediation and acceptance evidence (not implemented)
+
+1. Restore the `productVariant` UNION row in the **next separately authorized migration** that replaces `begin_store_snapshot`. Preserve the durable snapshot request/tombstone behavior introduced by `202612100002`; do not edit historical migrations in this audit.
+2. Add a snapshot manifest or explicit per-entity counts so hydration can distinguish a legitimately empty entity set from an omitted entity family. At minimum include all feed entity types and all relationship-bearing child tables.
+3. Add isolated tests for a second-device snapshot containing: variant-only catalog rows; sale and purchase lines with variants; debts linked to sales/purchases; payments with multiple allocations; sale and purchase returns with return lines; expense/cash movements; damage/count/stock movements; and suspended carts with references originating from a different device-local ID.
+4. Add feed tests where parent and child rows arrive in one transaction in reverse trigger order, where a child arrives in a later revision, and where a missing mapping/reference causes rollback with an unchanged cursor.
+5. Validate after hydration that every mapping's local target exists where a target table exists, every remote ID is unique per entity type in that device, and every relationship resolves to the reconstructed local row.
+6. Preserve the existing snapshot request idempotency/tombstone design and F14-04 fail-closed product-variant update/archive guard.
+
+### 34.6 F14-28 disposition and guardrails
+
+- Documentation-only audit completed. No source, `src/domain/`, SQL/migration, production Supabase, store/account data, `master`, or Vercel changes were made.
+- No tests, lint, typecheck, build, database session, live RPC, or device trial were run; these remain deferred per the development-first plan.
+- The snapshot product-variant omission is a confirmed static defect in the latest checked-in migration definition and must be fixed before claiming snapshot completeness for variant-enabled stores.
+- F14-04 remains active. `productVariant.updated` and `productVariant.archived` remain blocked before RPC dispatch.
+- Phase 14 remains **NOT VERIFIED / HOLD**.
