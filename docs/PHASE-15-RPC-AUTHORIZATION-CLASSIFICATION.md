@@ -88,8 +88,8 @@ These wrappers inherit the authorization of the underlying atomic RPC where stat
 | `apply_product_variant_sync_event(...)` | Owner / Manager | Variant create path checks active member and owner/manager role. |
 | `update_product_variant_sync_event(...)` | Owner / Manager, but **client guarded** | Current server RPC has role/row locks but lacks expected revision and durable replay receipt. |
 | `archive_product_variant_sync_event(...)` | Owner / Manager, but **client guarded** | Current server RPC has role/zero-stock checks but lacks expected revision and durable replay receipt. |
-| `apply_opening_debt_sync_event(...)` | Active member; role gate requires catalog/runtime confirmation | The wrapper is not the source of an owner/manager guarantee. Do not broaden access until its full body and underlying table/RLS path are verified. |
-| `apply_cash_opening_sync_event(...)` | Active member; role gate requires catalog/runtime confirmation | Treat as membership-gated only until exact final definition and table constraints are verified. |
+| `apply_opening_debt_sync_event(...)` | Owner / Manager | Explicit `is_store_manager_or_owner` check in the RPC body. |
+| `apply_cash_opening_sync_event(...)` | Owner / Manager | Explicit manager-or-owner check plus delegation to `open_cash_account`. |
 | `apply_day_close_sync_event(...)` | Active member | Source checks authenticated active store membership; no narrower role allow-list is visible in the function body. Review intended cashier access before launch. |
 
 ## 6. Snapshot and feed RPCs
@@ -125,7 +125,7 @@ Phase 15 source classification is prepared for every repository-defined public R
 - inspector output for every callable public overload, all RLS tables, policies, effective table/column/sequence grants, storage buckets/policies, views and default ACLs;
 - direct RPC and PostgREST table tests using owner, manager, cashier, non-member, suspended, blocked, expired, app-admin and non-app-admin identities;
 - proof that app_admin does not imply store membership and that store roles do not imply app_admin;
-- review of the three membership-only business paths above and snapshot/feed field projections;
+- review of membership-only day-close and snapshot/feed field projections;
 - operator-controlled final-admin recovery evidence.
 
 No database, SQL, test, application source, production data, migration or deployment was changed or executed by this document.
