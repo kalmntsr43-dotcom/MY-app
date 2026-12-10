@@ -29,8 +29,12 @@ export function classifySyncFailure(error: unknown): ClassifiedSyncFailure {
     'catalog_conflict_product_changed_on_another_device',
     'insufficient_stock', 'insufficient_aggregate_stock', 'insufficient_variant_stock', 'stock_conflict', 'stock_changed', 'stale_stock',
     'insufficient_cash', 'cash_balance_conflict', 'debt_conflict',
-    'already_returned', 'return_exceeds', 'return_quantity_exceeds_', 'cash_refund_exceeds_', 'credit_return_exceeds_',\n    'stock_value_insufficient_', 'purchase_stock_cannot_be_reversed', 'sale_debt_changed_',\n    'purchase_debt_changed_', 'debt_not_open_or_not_owned_by_party', 'payment_exceeds_debt_remaining',\n    'customer_debt_changed_', 'supplier_debt_changed_', 'already_cancelled',
-    'expected_system_quantity', 'stock_count_system_quantity_differs', 'stock_count_result_differs',\n    'damage_cost_differs', 'business_conflict',
+    'already_returned', 'return_exceeds', 'return_quantity_exceeds_', 'cash_refund_exceeds_', 'credit_return_exceeds_',
+    'stock_value_insufficient_', 'purchase_stock_cannot_be_reversed', 'sale_debt_changed_',
+    'purchase_debt_changed_', 'debt_not_open_or_not_owned_by_party', 'payment_exceeds_debt_remaining',
+    'customer_debt_changed_', 'supplier_debt_changed_', 'already_cancelled', 'product_unavailable', 'variant_unavailable',\n    'sale_not_found_or_not_returnable', 'purchase_not_found_or_not_returnable',\n    'sale_not_found_or_already_cancelled', 'purchase_not_found_or_already_cancelled',\n    'sale_has_returns_cannot_cancel', 'purchase_has_returns_cannot_cancel',\n    'sale_debt_has_payments_cannot_cancel', 'purchase_debt_has_payments_cannot_cancel',
+    'expected_system_quantity', 'stock_count_system_quantity_differs', 'stock_count_result_differs',
+    'damage_cost_differs', 'business_conflict',
     'المخزون غير كاف', 'كمية المخزون تغيرت', 'تعارض المخزون',
     'رصيد الصندوق غير كاف', 'تغير رصيد الدين', 'تم إرجاع الكمية',
     'تم إلغاء الفاتورة مسبقاً', 'تجاوز قيمة المرتجع',
@@ -47,7 +51,19 @@ export function classifySyncFailure(error: unknown): ClassifiedSyncFailure {
     return { category: 'transient', message }
   }
 
-  const permanentMarkers = [\n    'authentication_required', 'store_access_denied', '_role_not_allowed',\n    'invalid_', 'idempotency_key_reused_with_different_payload',\n    'product_not_found_in_store', 'customer_not_in_store', 'supplier_not_in_store',\n    'product_unavailable', 'variant_unavailable', 'unit_not_compatible_with_product',\n    'sale_not_found_or_not_returnable', 'purchase_not_found_or_not_returnable',\n    'sale_not_found_or_already_cancelled', 'purchase_not_found_or_already_cancelled',\n    'sale_has_returns_cannot_cancel', 'purchase_has_returns_cannot_cancel',\n    'sale_debt_has_payments_cannot_cancel', 'purchase_debt_has_payments_cannot_cancel',\n    'damage_identity_mapping_conflict', 'stock_count_identity_mapping_conflict',\n    'damage_stock_movement_mapping_conflict', 'stock_count_movement_mapping_conflict',\n  ]\n  if (/^(22|23|28|42)/.test(code) || code === '42501' || permanentMarkers.some((marker) => normalized.includes(marker)) ||
+  const permanentMarkers = [
+    'authentication_required', 'store_access_denied', '_role_not_allowed',
+    'invalid_', 'idempotency_key_reused_with_different_payload',
+    'product_not_found_in_store', 'customer_not_in_store', 'supplier_not_in_store',
+    'product_unavailable', 'variant_unavailable', 'unit_not_compatible_with_product',
+    'sale_not_found_or_not_returnable', 'purchase_not_found_or_not_returnable',
+    'sale_not_found_or_already_cancelled', 'purchase_not_found_or_already_cancelled',
+    'sale_has_returns_cannot_cancel', 'purchase_has_returns_cannot_cancel',
+    'sale_debt_has_payments_cannot_cancel', 'purchase_debt_has_payments_cannot_cancel',
+    'damage_identity_mapping_conflict', 'stock_count_identity_mapping_conflict',
+    'damage_stock_movement_mapping_conflict', 'stock_count_movement_mapping_conflict',
+  ]
+  if (/^(22|23|28|42)/.test(code) || code === '42501' || permanentMarkers.some((marker) => normalized.includes(marker)) ||
       ['غير صالح', 'لا يطابق', 'غير مدعوم', 'يفتقد', 'لا يحتوي', 'مفتاح المزامنة مستخدم']
         .some((marker) => message.includes(marker))) {
     return { category: 'permanent', message }
