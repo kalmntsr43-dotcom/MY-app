@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react'
 import { ArrowDownLeft, ArrowUpLeft, Banknote, CheckCircle2, Clock3, Wallet } from 'lucide-react'
 import { db } from '../../data/db'
-import { executeWithOperationIntent } from '../../data/operationIntents'
+import { discardPendingOperationIntent, executeWithOperationIntent, listPendingOperationIntents } from '../../data/operationIntents'
+import type { OperationIntentRecord } from '../../data/db'
+import { PendingOperationIntents } from '../../components/PendingOperationIntents'
 import { closeDay } from '../../domain/closing'
 import { adenDateKey } from '../../domain/ledger'
 import { createExpense, createWithdrawal } from '../../domain/operations'
@@ -42,6 +44,7 @@ export function CashScreen({ store }: Props) {
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
   const [savingAction, setSavingAction] = useState<'expense' | 'withdrawal' | 'close' | null>(null)
+  const [pendingIntents, setPendingIntents] = useState<OperationIntentRecord[]>([])
 
   async function reload() {
     setCash(await db.cashAccounts.where('storeId').equals(store.id).first() ?? null)
@@ -51,6 +54,34 @@ export function CashScreen({ store }: Props) {
   }
 
   useEffect(() => { void reload() }, [store.id])
+
+  useEffect(() => {
+    let active = true
+    async function restorePendingCash() {
+      const pending = (await listPendingOperationIntents(store.id)).filter((intent) => intent.operationType === 'expense' || intent.operationType === 'withdrawal')
+      if (!active) return
+      setPendingIntents(pending)
+      const latest = pending[pending.length - 1]
+      if (!latest) return
+      const command = latest.payload as { amount: number; note?: string; category?: string }
+      setAmount(String(command.amount))
+      setNote(command.note ?? '')
+      setCategory(command.category ?? '')
+      setError('تمت استعادة مسودة حركة نقدية غير مكتملة. راجعها ثم أعد المحاولة أو تجاهلها.')
+    }
+    void restorePendingCash().catch((caught) => {
+      if (active) setError(caught instanceof Error ? caught.message : 'تعذرت استعادة مسودة الحركة النقدية')
+    })
+    return () => { active = false }
+  }, [store.id])
+
+  async function discardPending(intent: OperationIntentRecord) {
+    await discardPendingOperationIntent(intent.id)
+    setPendingIntents((current) => current.filter((item) => item.id !== intent.id))
+    setAmount('')
+    setNote('')
+    setCategory('')
+  }
 
   async function addExpense(withdrawal = false) {
     setError('')
@@ -75,6 +106,7 @@ export function CashScreen({ store }: Props) {
       setAmount('')
       setCategory('')
       setNote('')
+      setPendingIntents((await listPendingOperationIntents(store.id)).filter((intent) => intent.operationType === 'expense' || intent.operationType === 'withdrawal'))
       setSuccess(withdrawal ? 'تم تسجيل السحب الشخصي' : 'تم تسجيل المصروف')
       await reload()
     } catch (caught) {
@@ -103,6 +135,7 @@ export function CashScreen({ store }: Props) {
 
   return (
     <main className="page-cash mx-auto w-full max-w-6xl px-3 py-5 sm:px-5 md:px-8">
+      <PendingOperationIntents intents={pendingIntents} onDiscard={(intent) => { void discardPending(intent) }} />
       <header className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="text-xs font-bold text-[#0B6B65]">إدارة النقد اليومي</p>
