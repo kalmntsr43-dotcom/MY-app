@@ -1672,7 +1672,7 @@ describe('ordered sync worker', () => {
         quantity: 2,
         entered_quantity: 2,
         entered_unit: 'piece',
-        conversion_factor_snapshot: null,
+        conversion_factor_snapshot: 1,
         unit_cost: 100,
         line_total: 200,
         variant_id: '91010000-0000-4000-8000-000000000006',
