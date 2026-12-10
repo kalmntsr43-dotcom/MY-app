@@ -1108,13 +1108,13 @@ export async function processStoreSync(storeId: string): Promise<StoreSyncSummar
   const push = await processSyncQueue(storeId)
   if (push.remaining > 0) {
     const remainingEvents = await db.syncOutbox.where('storeId').equals(storeId).toArray()
-    const hasCatalogConflict = remainingEvents.some((event) =>
-      event.lastError?.includes('catalog_conflict_product_changed_on_another_device'),
-    )
-    if (hasCatalogConflict) {
-      throw new Error('تغيّر هذا المنتج من جهاز آخر. أوقفنا رفع تعديله القديم؛ راجع بيانات المنتج الحالية ثم أعد التعديل من جديد.')
+    const activeEvents = remainingEvents.filter((event) => event.status !== 'conflict')
+    if (activeEvents.length > 0) {
+      throw new Error(`لم تكتمل مزامنة ${activeEvents.length} عملية محلية؛ احتفظنا بها ولم ننزّل تغييرات الأجهزة الأخرى حتى تُحل مشكلة الإرسال.`)
     }
-    throw new Error(`لم تكتمل مزامنة ${push.remaining} عملية محلية؛ احتفظنا بها ولم ننزّل تغييرات الأجهزة الأخرى حتى تُحل المشكلة.`)
+    // Terminal conflicts are retained for explicit review. Their referenced
+    // local rows are pinned by applyStoreChangeTransaction, so unrelated feed
+    // revisions can proceed without overwriting the rejected local operation.
   }
 
   const client = getSupabaseClient()
