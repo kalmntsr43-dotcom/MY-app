@@ -1164,3 +1164,91 @@ For each operation family, capture the exact server hash input fields and execut
 - No test, RPC, database session, SQL execution, migration, lint, typecheck, build, device test, merge, master update or Vercel deployment was performed.
 - No `src/domain/`, application source, SQL/migration, production database, eight stores or ten accounts were modified or queried.
 - Phase 14 remains **NOT VERIFIED / HOLD**.
+
+
+## 33. F14-27 — Local/server identity mapping consistency audit
+
+**Disposition: static source + migration audit only; runtime mapping cardinality remains unverified.**
+
+### Scope and evidence
+
+Read-only inspection on this branch covered:
+- `src/data/db.ts`, `src/data/syncEntityMap.ts`, `src/data/syncWorker.ts`, and `src/data/syncOutbox.ts`.
+- Mapping foundation and evolution: `202612080002_sync_entity_mappings.sql`, `202612080024_allow_device_identity_mappings.sql`, and `20261208190324_allow_multiple_device_local_ids_per_remote_entity.sql`.
+- Event wrappers and receipt paths: migrations `202612080006` through `202612080016`, `202612080019`, `20261208193205`, and `202612090005`.
+
+No SQL was executed and no database or production records were queried.
+
+### 33.1 Identity invariants actually enforced
+
+**Local Dexie database**
+- Schema v4/v5 defines unique compound indexes for `[storeId+entityType+localId]` and `[storeId+entityType+remoteId]`.
+- `saveSyncEntityMapping` runs in a read-write transaction, returns an existing identical local mapping, rejects a local ID already pointing elsewhere, rejects a remote ID already assigned to another local ID, and then inserts.
+- Thus one local Dexie database enforces a one-to-one mapping per store/entity type. The unique indexes are the final local duplicate barrier even if application-level checks race.
+- This is a per-device guarantee. It does not make separate device databases share one local UUID namespace.
+
+**Server PostgreSQL table**
+- Migration `202612080002` initially declared unique constraints on both `(store_id, entity_type, local_entity_id)` and `(store_id, entity_type, remote_entity_id)`.
+- Migration `20261208190324` deliberately drops the second unique constraint and creates a non-unique remote lookup index. Its stated purpose is to allow multiple devices' local UUIDs to refer to one shared remote entity.
+- The server therefore enforces one remote target per local identity, but intentionally does **not** enforce one local identity per remote entity.
+- `source_event_key` is a required bounded text column, but it has no unique constraint. There is no database-wide one-row-per-event-key guarantee in `sync_entity_mappings`.
+- The intended cross-device invariant is many local aliases → one remote row, while each device-local identity remains stable. The database does not distinguish a legitimate second device alias from an unintended alias caused by changed local identity under a replayed event key.
+
+### 33.2 Event-family mapping trace
+
+| Outbox event family | Server mapping behavior | Static conclusion |
+|---|---|---|
+| `product.created`, `customer.created`, `supplier.created` | Catalog RPC stores local UUID as remote UUID, inserts mapping, and writes a `sync_event_receipts` row unique on `(store_id,event_key)`. Receipt replay checks event type, entity type, local ID, and request hash. | Strong same-key identity binding for these receipt-backed catalog events. |
+| `product.updated`, `product.archived` | Guarded catalog wrapper checks base state then delegates to the same receipt-backed catalog RPC. | Mapping identity is receipt-backed; F14-26's separate base-snapshot fingerprint caveat remains. |
+| `sale.created`, `purchase.created` | Base operation request uses store + event key and business request hash. Wrapper inserts invoice, line, and optional debt mappings; each local mapping is read back and checked against the resolved remote ID. Line IDs map to themselves. | Per-local mapping is checked, but a different local invoice/debt ID under a replayed key can create another alias to the same operation result because the wrapper-local ID is not bound by a unique event-key constraint. |
+| `payment.created` | Receipt-backed base payment request; wrapper maps payment and each allocation, then reads back each local mapping and checks remote ID. Allocation IDs are passed through as their own remote IDs. | Same alias risk for a changed local payment ID; allocation aliases also lack event-key uniqueness. |
+| `expense.created` | Wrapper maps expense and its cash movement, with readback checks for both. | Same alias risk for changed local expense/movement IDs under an otherwise replayed base operation key. |
+| `cash.withdrawal_created` | Wrapper maps the generated cash movement and verifies the local mapping's remote ID. | Same alias risk for changed local movement ID under the same underlying cash-operation key. |
+| `sale_return.created`, `purchase_return.created` | Wrapper resolves original invoice/debt mappings, invokes the return operation, maps the return, and verifies its mapping. | Same alias risk for changed local return ID if the underlying return operation replays the same key/result. |
+| `sale.cancelled`, `purchase.cancelled` | Wrapper resolves the existing invoice mapping and delegates cancellation; it does not create a new entity mapping. | Uses the original invoice identity; no new alias is created by the cancellation wrapper itself. |
+| `inventory.damage_created`, `inventory.stock_count_created` | Wrapper maps the adjustment and stock movement separately, with readback checks; guarded variants first resolve and lock the parent product mapping. | Same alias risk for changed local adjustment or movement IDs if the base operation returns the same keyed result. |
+| `debt.opening_created` | Receipt unique on store + event key; request hash includes debt payload and party local ID; receipt replay validates debt local ID and request hash. Debt mapping uses the same UUID locally/remotely and is read back. | Strong same-key identity binding, subject to the receipt and mapping constraints. |
+| `cash.opening_created` | Receipt unique on store + event key; request hash includes local cash-account ID and opening details; replay validates local ID/hash. The generated remote cash account is mapped and read back. | Strong same-key identity binding for the cash-account mapping. |
+| `productVariant.created` | RPC first looks up a mapping by local variant ID; if found, it returns that remote ID without validating the event key or a durable request fingerprint. If absent, it creates a new variant and inserts a mapping. | **PARTIAL**: same-key changed-payload or changed-local-ID replay is not rejected by a durable event receipt. Preserve F14-04 and existing fail-closed variant update/archive guard. |
+
+### 33.3 Confirmed risks and limitations
+
+**P1 — Wrapper-local alias creation on replay**
+- The base idempotency key can return the original remote business result, while wrapper identity arguments such as `p_local_sale_id`, `p_local_payment_id`, `p_local_expense_id`, `p_local_return_id`, `p_local_damage_id`, or `p_local_count_id` are not consistently part of the delegated base request fingerprint.
+- The wrapper then inserts a mapping for the supplied local ID. Since the remote-ID uniqueness constraint was intentionally removed and `source_event_key` is not unique, a changed local ID can become a second local alias for the same remote result.
+- Existing readback checks prove that the *submitted local ID* resolves to the expected remote ID. They do not prove that the event key has only one local identity.
+- This does not by itself prove a duplicate financial effect: the base operation's idempotency may still return the same remote row. It does prove that mapping cardinality can grow and that one event key is not a unique mapping identity.
+
+**P1 — Product variant create has no durable same-key request receipt**
+- The existing-mapping fast path keys only on store/entity/local variant ID and returns the mapped remote ID without comparing request payload or source event key.
+- A replay using the same local variant ID but changed SKU/barcode/attributes/prices may be treated as already complete without a mismatch rejection.
+- A changed local variant ID with the same event key can take the create path again because there is no unique event-key receipt in this RPC.
+- Keep this route marked PARTIAL. Do not remove F14-04's `productVariant.updated` / `productVariant.archived` pre-RPC guard.
+
+**P2 — Local mapping persistence follows the remote RPC in multiple independent Dexie transactions**
+- `applyEvent` first receives the remote result, then persists the primary mapping and any secondary mappings one at a time.
+- A browser/process interruption between those writes can leave a partial local mapping set even though the server transaction committed. A later exact replay can repopulate missing local mappings when the wrapper returns the same result, but this recovery path is not a single local atomic commit.
+- The server-side wrapper mappings are transactionally written within the RPC; the local Dexie mappings are not grouped into one transaction for the whole event.
+- This is a recoverability/consistency limitation, not evidence of duplicate server-side ledger effects.
+
+**P2 — Server remote aliases are intentionally many-to-one**
+- Do not restore global uniqueness on `(store_id,entity_type,remote_entity_id)`: that would break the documented multi-device identity model.
+- A future hardening design must distinguish an authorized device-local alias from an unintended same-event alias, rather than reintroducing a global one-local-per-remote rule.
+
+### 33.4 Recommended follow-up design (not implemented here)
+
+1. Keep the current per-device Dexie uniqueness constraints and the server's local-identity unique constraint.
+2. Introduce an explicit device identity or mapping-origin dimension if the product needs to audit which device owns each local alias.
+3. For each wrapper family with delegated operation idempotency, bind the wrapper's local identity set to the durable event receipt/request record, or persist a separate unique event-identity record keyed by `(store_id,event_key,event_type)` with a canonical identity manifest. Exact replay must match the full manifest; changed local IDs must fail rather than silently add aliases, except through an explicit multi-device alias registration flow.
+4. For `productVariant.created`, add a durable request receipt/fingerprint and concurrency-safe first-create behavior in a separately authorized SQL design. Do not improvise this in the current audit.
+5. Consider grouping all local `saveSyncEntityMapping` calls for one acknowledged event into one Dexie read-write transaction, while preserving current unique-index checks.
+6. Add isolated database tests for same-key/same-payload/same-local-ID replay; same-key/same-payload/changed-local-ID replay; same-key/changed-payload replay; two-device legitimate alias registration; collision on local ID; collision on remote ID; and interruption between server commit and local secondary-map persistence.
+
+### 33.5 F14-27 disposition and guardrails
+
+- Completed as a documentation-only static audit.
+- No edits to `src/domain/`, application source, `src/data/`, SQL, migrations, production Supabase, stores, accounts, `master`, or Vercel.
+- No tests, lint, typecheck, build, live RPC, database session, or device trial were run. These remain deferred until the planned development stages are complete.
+- The audit does not establish live database constraints or runtime concurrency outcomes; it establishes what the checked-in migration/source definitions specify.
+- F14-04 remains active. `productVariant.updated` and `productVariant.archived` remain fail-closed before RPC dispatch.
+- Phase 14 remains **NOT VERIFIED / HOLD**. No commercial multi-device exactly-once or identity-cardinality claim is authorized by this static review.
