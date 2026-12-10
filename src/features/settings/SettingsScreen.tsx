@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { db } from '../../data/db'
+import { createPortableBackup } from '../../data/portableBackup'
 import { createBackup, importBackup, validateBackup, type BackupPayload } from '../../domain/backup'
 import type { Role, Store } from '../../domain/types'
 import { DEBT_REMINDER_DEFAULT_TEMPLATE, buildDebtReminderMessage, saveDebtReminderTemplate, getDebtReminderTemplate, validateDebtReminderTemplate } from '../../domain/debtReminderTemplate'
@@ -110,7 +111,7 @@ export function SettingsScreen({ store, onStoreChange }: Props) {
     }
   }
 
-  async function exportBackup() {
+  async function exportLegacyBackup() {
     setError('')
     setSuccess('')
     try {
@@ -131,6 +132,29 @@ export function SettingsScreen({ store, onStoreChange }: Props) {
       setSuccess('تم تجهيز النسخة الاحتياطية للتنزيل')
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'تعذر تصدير النسخة')
+    }
+  }
+
+  async function exportPortableBackup() {
+    setError('')
+    setSuccess('')
+    try {
+      const payload = await createPortableBackup()
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' })
+      const url = URL.createObjectURL(blob)
+      const link = document.createElement('a')
+      link.href = url
+      link.download = `daftar-portable-backup-v${payload.schemaVersion}-${new Date().toISOString().slice(0, 10)}.json`
+      link.style.display = 'none'
+      document.body.appendChild(link)
+      link.click()
+      link.remove()
+      window.setTimeout(() => URL.revokeObjectURL(url), 60_000)
+      localStorage.setItem('last-backup-date', new Date().toISOString())
+      setBackupReminder(false)
+      setSuccess('تم تصدير النسخة المحمولة الكاملة، بما فيها بيانات المزامنة والعمليات التي لم تُرفع بعد.')
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'تعذر تصدير النسخة المحمولة.')
     }
   }
 
@@ -255,9 +279,18 @@ export function SettingsScreen({ store, onStoreChange }: Props) {
             تذكير: يُفضل عمل نسخة احتياطية الآن وحفظها خارج المتصفح.
           </p>
         )}
-        <p className="mt-2 text-sm text-slate-500">صدّر نسخة JSON دورية، ثم احفظها خارج المتصفح. الاستيراد يستبدل جميع بيانات المحلات المحفوظة على هذا الجهاز بالنسخة المختارة، وليس المحل الحالي فقط.</p>
+        <p className="mt-2 text-sm leading-6 text-slate-500">النسخة المحمولة الجديدة تشمل جميع جداول الجهاز، بما فيها متغيرات المنتجات والموظفون وعمليات المزامنة المعلقة. احفظ الملف خارج الهاتف وفي مكان آمن.</p>
         <div className="mt-4 flex flex-wrap gap-2">
-          <button type="button" className="min-h-12 rounded-xl bg-[#0B6B65] px-5 font-bold text-white shadow-sm transition hover:bg-[#095a55]" onClick={exportBackup}>تصدير النسخة الاحتياطية</button>
+          <button type="button" className="min-h-12 rounded-xl bg-[#0B6B65] px-5 font-bold text-white shadow-sm transition hover:bg-[#095a55]" onClick={exportPortableBackup}>تصدير النسخة المحمولة الكاملة</button>
+        </div>
+        <div className="mt-4 rounded-xl border border-amber-300 bg-amber-50 p-3">
+          <p className="text-sm font-bold text-amber-900">المسار القديم — للتوافق فقط</p>
+          <p className="mt-1 text-xs leading-6 text-amber-900">نسخة JSON القديمة لا تشمل متغيرات المنتجات أو الموظفين أو جداول المزامنة، ولا تصلح وحدها لنقل الجهاز بأمان. لا تستخدمها بديلاً عن النسخة المحمولة الجديدة. استيرادها يبقى متاحاً للتوافق مع الملفات القديمة فقط.</p>
+          <button type="button" className="mt-3 min-h-10 rounded-lg border border-amber-400 bg-white px-4 text-sm font-bold text-amber-900" onClick={exportLegacyBackup}>تصدير النسخة القديمة (توافق فقط)</button>
+        </div>
+        <p className="mt-4 text-sm font-bold text-slate-700">استيراد نسخة قديمة (schemaVersion 2)</p>
+        <p className="mt-1 text-xs leading-5 text-slate-500">هذا المسار القديم لا يستعيد بيانات المزامنة، ويجب عدم استخدامه لنقل جهاز يحتوي على عمليات معلقة.</p>
+        <div className="mt-2 flex flex-wrap gap-2">
           <input ref={fileRef} type="file" accept=".json,application/json" onChange={(event) => {
             const file = event.target.files?.[0]
             if (file) void readBackup(file)
