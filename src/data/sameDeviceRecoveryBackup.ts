@@ -35,7 +35,7 @@ function canonicalize(value: unknown): unknown {
   }
   if (Array.isArray(value)) return value.map((item) => item === undefined ? null : canonicalize(item))
   if (value && typeof value === 'object') {
-    const result: Record<string, unknown> = {}
+    const result: Record<string, unknown> = Object.create(null) as Record<string, unknown>
     for (const key of Object.keys(value as Record<string, unknown>).sort()) {
       const item = (value as Record<string, unknown>)[key]
       if (item !== undefined) result[key] = canonicalize(item)
@@ -46,7 +46,9 @@ function canonicalize(value: unknown): unknown {
 }
 
 function canonicalJson(value: unknown): string {
-  return JSON.stringify(canonicalize(value))
+  const serialized = JSON.stringify(canonicalize(value))
+  if (typeof serialized !== 'string') throw new Error('Backup serialization failed')
+  return serialized
 }
 
 async function sha256(value: unknown): Promise<string> {
@@ -110,7 +112,7 @@ function validateRows(tables: Record<string, unknown[]>): string | null {
 }
 
 export async function createSameDeviceRecoveryBackup(deviceId: string): Promise<SameDeviceRecoveryBackup> {
-  if (typeof deviceId !== 'string' || !deviceId.trim()) {
+  if (typeof deviceId !== 'string' || !deviceId.trim() || deviceId.length > 256) {
     throw new Error('A stable device identifier is required for same-device recovery')
   }
   const inventory = validateBackupTableInventory(getLiveTableNames())
@@ -146,13 +148,18 @@ export async function validateSameDeviceRecoveryBackup(
     return { valid: false, message: 'ملف الاستعادة غير صالح' }
   }
   const candidate = value as Partial<SameDeviceRecoveryBackup>
+  const allowedEnvelopeKeys = ['app', 'formatVersion', 'manifestVersion', 'mode', 'deviceId', 'exportedAt', 'tables', 'checksum']
+  if (Object.keys(value as Record<string, unknown>).some((key) => !allowedEnvelopeKeys.includes(key)) ||
+      allowedEnvelopeKeys.some((key) => !Object.prototype.hasOwnProperty.call(value, key))) {
+    return { valid: false, message: 'حقول ملف الاستعادة لا تطابق البنية المعتمدة' }
+  }
   if (candidate.app !== 'daftar-al-mahall' ||
       candidate.formatVersion !== SAME_DEVICE_BACKUP_FORMAT_VERSION ||
       candidate.manifestVersion !== BACKUP_TABLE_MANIFEST_VERSION ||
       candidate.mode !== 'same_device_recovery') {
     return { valid: false, message: 'إصدار أو نوع نسخة الاستعادة غير مدعوم' }
   }
-  if (typeof expectedDeviceId !== 'string' || !expectedDeviceId.trim() ||
+  if (typeof expectedDeviceId !== 'string' || !expectedDeviceId.trim() || expectedDeviceId.length > 256 ||
       typeof candidate.deviceId !== 'string' || candidate.deviceId !== expectedDeviceId) {
     return { valid: false, message: 'هذه النسخة لا تخص هوية هذا الجهاز؛ رُفضت الاستعادة' }
   }
