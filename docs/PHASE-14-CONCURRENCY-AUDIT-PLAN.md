@@ -2547,3 +2547,18 @@ Recommended default is HOLD for merging into a populated cloud store. A separate
 **Source review:** `syncEntityMap.ts`, `operationIntents.ts`, `db.ts`, `cloudStore.ts`, `syncWorker.ts`, `portableOfflineBackup.ts`, and the F14-46 protocol were read on the feature branch. Existing local mapping guards are useful but cannot reconstruct mappings omitted from portable archives.
 
 **Scope guardrails:** documentation only. No runtime source, `src/domain/`, `src/data/db.ts`, SQL/migrations, Supabase, production records, store/account data, `master`, or Vercel changes. No tests, lint, typecheck, build, browser IndexedDB, isolated database, or device tests were run. Portable import remains local-only; F14-04 guard remains unchanged. Phase 14 remains **NOT VERIFIED / HOLD**.
+
+
+## 54. F14-48 — Financial and inventory reconciliation contract
+
+**Disposition: DESIGN + SYNTHETIC FIXTURE SPECIFICATIONS ONLY — NOT IMPLEMENTED OR EXECUTED.** The full contract is documented in `docs/PHASE-14-F14-48-FINANCIAL-INVENTORY-RECONCILIATION-CONTRACT.md`.
+
+The design defines complete operation/effect graphs rather than matching isolated rows or aggregate balances. It separates document coverage, cash ledger, debt/payment allocations, inventory quantity/value, profit/cost, and cross-ledger consistency. It requires explicit opening baselines, complete movement history, store-safe references, safe-integer YER/quantity validation, immutable report digests, target revision binding, and fail-closed HOLD for unknown or incomplete evidence.
+
+The cash equation is specified from signed cash movements only when account scope and period completeness are proven. Debt calculation is intentionally not simplified to original amount minus allocations until the actual domain's return/cancellation/opening-adjustment semantics are extracted. Inventory quantity/value are derived from a verified opening baseline plus signed stock movements; stock counts do not authorize rewriting history. Matching aggregate totals alone never proves common history.
+
+Fourteen synthetic fixture specifications A–N cover exact replay, similar-but-distinct sales, changed payload, partial operation graphs, cash replay and same-net different history, payment allocation replay/overrun, stock replay, stale stock-count baseline, return/cancellation graphs, invalid references, concurrent/lost-response commit, and target revision changes. Expected results are documented; no fixtures were implemented or executed.
+
+**Required next gates:** extract exact operation-to-effect cardinalities and debt/stock semantics from authoritative domain and server source; verify archive coverage and receipts; implement fixtures in an isolated environment; prove idempotent server commit, revision CAS, exact receipt recovery, and atomic local apply before any production authorization.
+
+**Scope guardrails:** documentation only. No runtime code, `src/domain/`, `src/data/db.ts`, SQL/migrations, Supabase, production records, store/account data, `master`, or Vercel changes. No tests, lint, typecheck, build, IndexedDB, isolated PostgreSQL, Supabase, or device tests were run. Portable imports remain local-only. F14-04 guard remains unchanged. Phase 14 remains **NOT VERIFIED / HOLD**.
