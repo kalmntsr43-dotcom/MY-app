@@ -382,6 +382,16 @@ export function RestaurantScreen({ store }: Props) {
             <div className="mt-5 space-y-3">
               <div className="flex items-center justify-between"><h3 className="font-extrabold text-slate-800">الإضافات المرتبطة بهذا الصنف</h3><button type="button" onClick={() => setAddons((items) => [...items, newOption()])} className="min-h-10 rounded-lg bg-orange-50 px-3 text-xs font-extrabold text-[#b9470b]"><Plus size={15} className="inline" /> إضافة خيار</button></div>
               {addons.length === 0 && <p className="rounded-xl bg-slate-50 p-3 text-sm text-slate-500">لا توجد إضافات لهذا الصنف حالياً.</p>}
+              <div className="flex flex-wrap gap-2" aria-label="إضافات جاهزة">
+                {['زيادة لحم', 'زيادة دجاج', 'جبن', 'صلصة', 'خبز', 'أرز إضافي'].map((label) => (
+                  <button key={label} type="button" disabled={busy || addons.some((addon) => addon.label.trim() === label)} onClick={() => setAddons((items) => {
+                    if (items.some((item) => item.label.trim() === label)) return items
+                    const empty = items.find((item) => !item.label.trim() && !item.price.trim())
+                    return empty ? items.map((item) => item.id === empty.id ? { ...item, label } : item) : [...items, { ...newOption(), label }]
+                  })} className="min-h-10 rounded-lg border border-slate-200 px-3 text-sm font-bold disabled:opacity-40">{label}</button>
+                ))}
+              </div>
+              <p className="text-xs text-slate-500">اختر الإضافة واكتب سعرها، أو اترك السعر فارغاً إذا كانت مجانية.</p>
               {addons.map((addon) => <div key={addon.id} className="grid grid-cols-[minmax(0,1fr)_minmax(100px,.55fr)_42px] gap-2"><input className={inputClass} value={addon.label} onChange={(event) => setAddons((items) => items.map((item) => item.id === addon.id ? { ...item, label: event.target.value } : item))} placeholder="مثال: زيادة لحم" /><input className={inputClass} inputMode="numeric" value={addon.price} onChange={(event) => setAddons((items) => items.map((item) => item.id === addon.id ? { ...item, price: event.target.value } : item))} placeholder="السعر" aria-label="سعر الإضافة" /><button type="button" onClick={() => setAddons((items) => items.filter((item) => item.id !== addon.id))} className="flex min-h-12 items-center justify-center rounded-xl border border-slate-200 text-slate-500" aria-label="حذف إضافة"><Trash2 size={17} /></button></div>)}
             </div>
             {menuError && <p role="alert" className="mt-4 rounded-xl bg-red-50 p-3 text-sm font-bold text-red-700">{menuError}</p>}
