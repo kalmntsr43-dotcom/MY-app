@@ -1,7 +1,8 @@
 import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { db } from '../data/db'
-import { closePayTerm, createPayTerm, postEmployeeMovement, recordWork, reverseEmployeeMovement } from './employeeLedger'
+import type { EmployeeLedgerEntry } from './types'
+import { calculatePeriodPayrollExpense, closePayTerm, createPayTerm, postEmployeeMovement, recordWork, reverseEmployeeMovement } from './employeeLedger'
 
 const timestamp = '2026-12-10T00:00:00.000Z'
 
@@ -187,5 +188,21 @@ describe('إغلاق اتفاق الأجر', () => {
 
     await closePayTerm('store-1', term.id, '2026-12-09')
     expect((await db.employeePayTerms.get(term.id))?.effectiveTo).toBe('2026-12-09')
+  })
+})
+
+describe('period payroll expense', () => {
+  const row = (id: string, movementType: EmployeeLedgerEntry['movementType'], amountYer: number, payableDelta: number, extra: Partial<EmployeeLedgerEntry> = {}): EmployeeLedgerEntry => ({
+    id, movementType, amountYer, payableDelta, advanceBalanceDelta: 0, storeId: 'store-1', employeeId: 'employee-1', dateKey: '2026-12-10', createdAt: timestamp, updatedAt: timestamp, description: 'test', idempotencyKey: id, ...extra,
+  })
+  it('counts accruals and deductions without double-counting cash payments or advances', () => {
+    const rows = [row('w', 'wage_accrual', 20000, 20000), row('b', 'bonus_accrual', 5000, 5000), row('d', 'deduction', 2000, -2000), row('p', 'payment', 10000, -10000), row('a', 'advance_issued', 3000, 0, { advanceBalanceDelta: 3000 }), row('other', 'wage_accrual', 99999, 99999, { storeId: 'store-2' })]
+    expect(calculatePeriodPayrollExpense(rows, 'store-1', '2026-12-10', '2026-12-10')).toBe(23000)
+  })
+  it('recognizes reversal of a prior period accrual on the reversal date', () => {
+    const rows = [row('original', 'bonus_accrual', 5000, 5000, { dateKey: '2026-12-09' }), row('reverse', 'reversal', 5000, -5000, { reversalOfId: 'original' })]
+    expect(calculatePeriodPayrollExpense(rows, 'store-1', '2026-12-10', '2026-12-10')).toBe(-5000)
+    expect(calculatePeriodPayrollExpense(rows, 'store-1', '2026-12-09', '2026-12-10')).toBe(0)
+    expect(() => calculatePeriodPayrollExpense([rows[1]], 'store-1', '2026-12-10', '2026-12-10')).toThrow()
   })
 })
