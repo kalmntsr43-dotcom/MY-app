@@ -15,48 +15,62 @@ create unique index if not exists purchase_lines_store_id_id_uq
   on public.purchase_lines(store_id, id);
 
 -- A line's selected variant must belong to the exact product and store on that line.
-alter table public.sale_lines
-  add constraint sale_lines_variant_product_store_fkey
-  foreign key (store_id, product_id, variant_id)
-  references public.product_variants(store_id, product_id, id)
-  on delete restrict not valid;
+do $constraint$ begin
+  if not exists (select 1 from pg_constraint where conrelid='public.sale_lines'::regclass and conname='sale_lines_variant_product_store_fkey') then
+    alter table public.sale_lines
+      add constraint sale_lines_variant_product_store_fkey foreign key (store_id, product_id, variant_id)
+      references public.product_variants(store_id, product_id, id) on delete restrict not valid;
+  end if;
+end; $constraint$;
 
-alter table public.purchase_lines
-  add constraint purchase_lines_variant_product_store_fkey
-  foreign key (store_id, product_id, variant_id)
-  references public.product_variants(store_id, product_id, id)
-  on delete restrict not valid;
+do $constraint$ begin
+  if not exists (select 1 from pg_constraint where conrelid='public.purchase_lines'::regclass and conname='purchase_lines_variant_product_store_fkey') then
+    alter table public.purchase_lines
+      add constraint purchase_lines_variant_product_store_fkey foreign key (store_id, product_id, variant_id)
+      references public.product_variants(store_id, product_id, id) on delete restrict not valid;
+  end if;
+end; $constraint$;
 
-alter table public.sale_return_lines
-  add constraint sale_return_lines_variant_product_store_fkey
-  foreign key (store_id, product_id, variant_id)
-  references public.product_variants(store_id, product_id, id)
-  on delete restrict not valid;
+do $constraint$ begin
+  if not exists (select 1 from pg_constraint where conrelid='public.sale_return_lines'::regclass and conname='sale_return_lines_variant_product_store_fkey') then
+    alter table public.sale_return_lines
+      add constraint sale_return_lines_variant_product_store_fkey foreign key (store_id, product_id, variant_id)
+      references public.product_variants(store_id, product_id, id) on delete restrict not valid;
+  end if;
+end; $constraint$;
 
-alter table public.purchase_return_lines
-  add constraint purchase_return_lines_variant_product_store_fkey
-  foreign key (store_id, product_id, variant_id)
-  references public.product_variants(store_id, product_id, id)
-  on delete restrict not valid;
+do $constraint$ begin
+  if not exists (select 1 from pg_constraint where conrelid='public.purchase_return_lines'::regclass and conname='purchase_return_lines_variant_product_store_fkey') then
+    alter table public.purchase_return_lines
+      add constraint purchase_return_lines_variant_product_store_fkey foreign key (store_id, product_id, variant_id)
+      references public.product_variants(store_id, product_id, id) on delete restrict not valid;
+  end if;
+end; $constraint$;
 
-alter table public.stock_movements
-  add constraint stock_movements_variant_product_store_fkey
-  foreign key (store_id, product_id, variant_id)
-  references public.product_variants(store_id, product_id, id)
-  on delete restrict not valid;
+do $constraint$ begin
+  if not exists (select 1 from pg_constraint where conrelid='public.stock_movements'::regclass and conname='stock_movements_variant_product_store_fkey') then
+    alter table public.stock_movements
+      add constraint stock_movements_variant_product_store_fkey foreign key (store_id, product_id, variant_id)
+      references public.product_variants(store_id, product_id, id) on delete restrict not valid;
+  end if;
+end; $constraint$;
 
 -- Return lines must refer to a source line belonging to the same store.
-alter table public.sale_return_lines
-  add constraint sale_return_lines_source_line_store_fkey
-  foreign key (store_id, sale_line_id)
-  references public.sale_lines(store_id, id)
-  on delete restrict not valid;
+do $constraint$ begin
+  if not exists (select 1 from pg_constraint where conrelid='public.sale_return_lines'::regclass and conname='sale_return_lines_source_line_store_fkey') then
+    alter table public.sale_return_lines
+      add constraint sale_return_lines_source_line_store_fkey foreign key (store_id, sale_line_id)
+      references public.sale_lines(store_id, id) on delete restrict not valid;
+  end if;
+end; $constraint$;
 
-alter table public.purchase_return_lines
-  add constraint purchase_return_lines_source_line_store_fkey
-  foreign key (store_id, purchase_line_id)
-  references public.purchase_lines(store_id, id)
-  on delete restrict not valid;
+do $constraint$ begin
+  if not exists (select 1 from pg_constraint where conrelid='public.purchase_return_lines'::regclass and conname='purchase_return_lines_source_line_store_fkey') then
+    alter table public.purchase_return_lines
+      add constraint purchase_return_lines_source_line_store_fkey foreign key (store_id, purchase_line_id)
+      references public.purchase_lines(store_id, id) on delete restrict not valid;
+  end if;
+end; $constraint$;
 
 -- Earlier inventory hardening introduced these constraints as NOT VALID.
 -- Bring the older inventory tables onto the same composite relationship.
