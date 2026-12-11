@@ -43,5 +43,6 @@ describe('universal product variant attributes', () => {
     expect(source).toContain('Object.entries(variant.attributes ?? {})')
     expect(source).toContain('attributes: Object.fromEntries(Object.entries(variantAttributeDraft)')
     expect(source).toContain('حذف خاصية الخيار')
+    expect(source).toContain('Object.entries(variant.attributes).map(([key, value]) => key + \' : \' + String(value))')
   })
 })
