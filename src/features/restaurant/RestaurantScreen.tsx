@@ -220,8 +220,6 @@ export function RestaurantScreen({ store }: Props) {
       localStorage.setItem(attemptStorageKey, JSON.stringify({ key: idempotencyKey, fingerprint }))
       setPendingOrderAttempt({ key: idempotencyKey, fingerprint })
       await createRestaurantOrderCloud(store.id, input, idempotencyKey)
-      const next = await loadRestaurantWorkspace(store.id)
-      setWorkspace(next)
       localStorage.removeItem(attemptStorageKey)
       setPendingOrderAttempt(null)
       setCart([])
@@ -229,6 +227,11 @@ export function RestaurantScreen({ store }: Props) {
       setTableLabel('')
       setOrderNote('')
       setNotice('تم تسجيل الطلب في قاعدة البيانات.')
+      try {
+        setWorkspace(await loadRestaurantWorkspace(store.id))
+      } catch {
+        setNotice('تم تسجيل الطلب بنجاح، لكن تعذر تحديث القائمة. أعد فتح الشاشة لتحديثها.')
+      }
     } catch (caught) {
       setOrderError(caught instanceof Error ? caught.message : 'تعذر تسجيل الطلب.')
     } finally {
