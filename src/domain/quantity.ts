@@ -130,7 +130,7 @@ export function calculateLastKnownCost(
       throw new Error("Weight units cannot be used for piece-based purchase costs");
     }
   } else {
-    if (enteredUnit === "gram") result = BigInt(unitCostYer) * 1000n;
+    if (enteredUnit === "gram") result = BigInt(unitCostYer);
     else if (enteredUnit === "kilogram") result = BigInt(unitCostYer);
     else if (enteredUnit === "half_kilogram") result = BigInt(unitCostYer) * 2n;
     else if (enteredUnit === "quarter_kilogram") result = BigInt(unitCostYer) * 4n;
