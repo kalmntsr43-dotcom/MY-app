@@ -48,7 +48,7 @@ The product and variant UI is implemented in `src/features/products/ProductsScre
 - The fixture was corrected to create and use a second store.
 - GitHub Actions run `48792738427` completed successfully: application tests, lint, production build, clean-database migration application, SECURITY DEFINER privilege checks, database behavior/tenant-isolation tests, concurrent cloud-link retries and concurrent product-variant/snapshot race checks all passed.
 - After the final scanner error-handling change, GitHub Actions run `48792874514` completed successfully across both jobs: application tests, lint, production build, clean-database migration application, SECURITY DEFINER privilege checks, database behavior/tenant-isolation tests and both concurrency suites all passed.
-- A fresh database-integration job for the latest variant lifecycle test commit is still running; its application validation has already passed. Do not mark the stage closed until this latest integration job also succeeds.
+- GitHub Actions run `48794157415` completed successfully across both jobs for the latest variant lifecycle test commit: 60 test files, 559 application tests, lint, production build, clean-database migration application, SECURITY DEFINER privilege checks, database behavior/tenant-isolation tests and both concurrency suites all passed.
 
 ## Remaining acceptance work
 
