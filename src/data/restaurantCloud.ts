@@ -32,7 +32,7 @@ function asBoolean(value: unknown): boolean { return value === true }
 
 export async function loadRestaurantWorkspace(storeId: string): Promise<RestaurantWorkspaceData> {
   const client = getSupabaseClient()
-  const [itemsResult, portionsResult, addonsResult, ordersResult, linesResult, lineAddonsResult, salesResult] = await Promise.all([
+  const [itemsResult, portionsResult, addonsResult, ordersResult, linesResult, lineAddonsResult, salesResult, refundsResult] = await Promise.all([
     client.from('restaurant_menu_items').select('*').eq('store_id', storeId).order('created_at', { ascending: false }),
     client.from('restaurant_portions').select('*').eq('store_id', storeId).eq('active', true).order('sort_order'),
     client.from('restaurant_addons').select('*').eq('store_id', storeId).eq('active', true).order('sort_order'),
@@ -40,8 +40,9 @@ export async function loadRestaurantWorkspace(storeId: string): Promise<Restaura
     client.from('restaurant_order_lines').select('*').eq('store_id', storeId),
     client.from('restaurant_order_line_addons').select('*').eq('store_id', storeId),
     client.from('sales').select('id,restaurant_order_id,status,cash_paid,credit_paid,customer_id').eq('store_id', storeId).eq('source_type', 'restaurant').not('restaurant_order_id', 'is', null),
+    client.from('restaurant_order_refunds').select('order_id,refund_amount').eq('store_id', storeId),
   ])
-  for (const result of [itemsResult, portionsResult, addonsResult, ordersResult, linesResult, lineAddonsResult, salesResult]) {
+  for (const result of [itemsResult, portionsResult, addonsResult, ordersResult, linesResult, lineAddonsResult, salesResult, refundsResult]) {
     if (result.error) throw result.error
   }
   const portionsByItem = new Map<string, RestaurantPortion[]>()
@@ -102,6 +103,10 @@ export async function loadRestaurantWorkspace(storeId: string): Promise<Restaura
     if (typeof row.restaurant_order_id !== 'string') continue
     salesByOrder.set(row.restaurant_order_id, row)
   }
+  const refundsByOrder = new Map<string, number>()
+  for (const row of asRows(refundsResult.data, 'استردادات الطلبات')) {
+    if (typeof row.order_id === 'string') refundsByOrder.set(row.order_id, asNumber(row.refund_amount, 'مبلغ الاسترداد'))
+  }
   const orders: RestaurantOrder[] = asRows(ordersResult.data, 'الطلبات').map((row) => ({
     id: asText(row.id, 'الطلب'),
     orderNumber: asNumber(row.order_number, 'رقم الطلب'),
@@ -113,6 +118,7 @@ export async function loadRestaurantWorkspace(storeId: string): Promise<Restaura
     status: asText(row.status, 'حالة الطلب') as RestaurantOrderStatus,
     lines: linesByOrder.get(asText(row.id, 'الطلب')) ?? [],
     totalYer: asNumber(row.total_yer, 'إجمالي الطلب'),
+    ...(refundsByOrder.has(asText(row.id, 'الطلب')) ? { refundAmount: refundsByOrder.get(asText(row.id, 'الطلب')) } : {}),
     ...(salesByOrder.has(asText(row.id, 'الطلب')) ? {
       saleId: asText(salesByOrder.get(asText(row.id, 'الطلب'))?.id, 'فاتورة المطعم'),
       saleStatus: asText(salesByOrder.get(asText(row.id, 'الطلب'))?.status, 'حالة الفاتورة') as 'confirmed' | 'cancelled',
