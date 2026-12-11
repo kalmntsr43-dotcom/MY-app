@@ -629,7 +629,7 @@ export function QuickSaleScreen({ store }: Props) {
                   </div>
                 </div>
               )}
-              <button type="button" disabled={saving} className="quick-sale-checkout min-h-[54px] w-full rounded-xl bg-[#e8590c] font-black text-white shadow-[0_6px_16px_rgba(232,89,12,0.16)] transition hover:bg-[#cf4e0b] focus-visible:outline focus-visible:outline-4 focus-visible:outline-orange-200 disabled:cursor-not-allowed disabled:opacity-40" onClick={checkout}>{saving ? 'جارٍ إتمام البيع...' : 'إتمام البيع وحفظ الفاتورة'}</button>
+              <button type="button" disabled={saving} aria-busy={saving} className="quick-sale-checkout ui-button ui-button-primary min-h-[54px] w-full" onClick={checkout}>{saving && <span className="ui-button-spinner" aria-hidden="true" />}{saving ? 'جارٍ إتمام البيع…' : 'إتمام البيع وحفظ الفاتورة'}</button>
             </div>
           )}
 
