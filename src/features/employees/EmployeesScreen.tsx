@@ -20,6 +20,7 @@ export function EmployeesScreen({ store }: { store: Store }) {
   const [success, setSuccess] = useState('')
   const [localOnlyCount, setLocalOnlyCount] = useState(0)
   const [busy, setBusy] = useState(false)
+  const actionLock = useRef(false)
   const [name, setName] = useState('')
   const [phone, setPhone] = useState('')
   const [jobTitle, setJobTitle] = useState('')
@@ -107,10 +108,12 @@ export function EmployeesScreen({ store }: { store: Store }) {
   }, [cloudEnabled, selectedId, store.id])
 
   async function run(action: () => Promise<unknown>, message: string, afterSuccess?: () => void, refreshId: string | (() => string) = selectedId) {
+    if (actionLock.current) return
+    actionLock.current = true
     setBusy(true); setError(''); setSuccess('')
     try { await action(); await refresh(typeof refreshId === 'function' ? refreshId() : refreshId); afterSuccess?.(); setSuccess(message) }
     catch (caught) { setError(caught instanceof Error ? caught.message : 'تعذر تنفيذ العملية.') }
-    finally { setBusy(false) }
+    finally { actionLock.current = false; setBusy(false) }
   }
 
   if (!canManage) return <div className="mx-auto max-w-4xl p-4 sm:p-6"><section className="rounded-2xl border border-amber-200 bg-amber-50 p-5 text-amber-950"><h1 className="text-xl font-black">بيانات الموظفين للمالك فقط</h1><p className="mt-2 text-sm leading-7">الدور المحلي لهذا المحل ليس تفويضاً خادمياً. لا تعرض هذه الشاشة بيانات الأجور إلا عند اختيار دور المالك، لكن هذا القيد على الواجهة وحدها ولا يُعد حماية أمنية على الخادم.</p></section></div>
