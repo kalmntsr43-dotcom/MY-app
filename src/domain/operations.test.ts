@@ -2532,7 +2532,7 @@ describe('معاملات المرحلة 2A', () => {
     expect(await db.products.get(product.id)).toMatchObject({ quantity: 6, stockValue: 600 })
     expect(await db.customers.get(customer.id)).toMatchObject({ balance: 350 })
     expect(await db.suppliers.get(supplier.id)).toMatchObject({ balance: 600 })
-    const close = await closeDay(store.id, 800, undefined, dateKey, 'mixed-close-day')
+    const close = await closeDay(store.id, 800, undefined, dateKey, '00000000-0000-4000-8000-000000000306')
     expect(close.expectedCash).toBe(800)
     expect(close.difference).toBe(0)
     const snapshot = async () => ({
