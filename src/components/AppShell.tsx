@@ -8,6 +8,12 @@ const THEME_STORAGE_KEY = 'daftar-al-mahall-theme-v1'
 
 export type ThemeMode = 'light' | 'dark' | 'system'
 export function useWorkspaceTheme() {
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem('daftar-palette-v1')
+      if (saved && ['emerald','ocean','violet','copper'].includes(saved)) document.documentElement.dataset.palette = saved
+    } catch { /* default palette */ }
+  }, [])
   const [mode, setMode] = useState<ThemeMode>(() => {
     try {
       const saved = window.localStorage.getItem(THEME_STORAGE_KEY)
