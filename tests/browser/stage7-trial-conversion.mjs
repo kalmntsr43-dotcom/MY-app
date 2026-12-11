@@ -61,6 +61,7 @@ try{
  await fresh.getByLabel('البريد الإلكتروني',{exact:true}).fill(email)
  await fresh.getByLabel('كلمة المرور',{exact:true}).fill(password)
  await fresh.getByRole('button',{name:'دخول إلى حسابي',exact:true}).click()
+ await fresh.getByText('تجربتك المجانية فعّالة',{exact:false}).waitFor()
  await fresh.goto(base+'/pos')
  await fresh.getByRole('heading',{name:'البيع السريع',exact:true}).waitFor()
  const identity=await fresh.evaluate(async()=>{const {getSupabaseClient}=await import('/src/supabaseClient.ts');const {data,error}=await getSupabaseClient().auth.getUser();if(error)throw Error('lookup failed');return {id:data.user.id,anonymous:data.user.is_anonymous===true,confirmed:Boolean(data.user.email_confirmed_at)}})
@@ -75,5 +76,6 @@ try{
 }catch(error){
  // Never print email contents, confirmation URLs, or passwords.
  console.error('Stage 7 conversion failed at: '+phase)
+ if(phase==='verify actual mail')throw new Error('Local email verification did not complete; confirmation URL omitted.')
  throw error
 }finally{await Promise.all(contexts.map(c=>c.close()));await browser.close()}

@@ -32,7 +32,6 @@ const CashScreen = lazy(() => import('./features/cash/CashScreen').then((module)
 const ReturnsScreen = lazy(() => import('./features/returns/ReturnsScreen').then((module) => ({ default: module.ReturnsScreen })))
 const ReportsScreen = lazy(() => import('./features/reports/ReportsScreen').then((module) => ({ default: module.ReportsScreen })))
 const SettingsScreen = lazy(() => import('./features/settings/SettingsScreen').then((module) => ({ default: module.SettingsScreen })))
-const AdminScreen = lazy(() => import('./features/admin/AdminScreen').then((module) => ({ default: module.AdminScreen })))
 const EmployeesScreen = lazy(() => import('./features/employees/EmployeesScreen').then((module) => ({ default: module.EmployeesScreen })))
 const RestaurantScreen = lazy(() => import('./features/restaurant/RestaurantScreen').then((module) => ({ default: module.RestaurantScreen })))
 
@@ -552,6 +551,7 @@ export default function ShopWorkspace({ offlineAccess, onOfflineLock }: {
           <div className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-4 py-2 text-sm font-bold text-[#0f2a47] shadow-sm">
             <Store size={17} /> دفتر المحل الذكي
           </div>
+          {isAdmin&&<NavLink to="/admin" className="mx-auto mt-4 block w-fit rounded-xl border bg-white px-4 py-2 font-bold">إدارة النظام</NavLink>}
           <h1 className="mt-5 text-2xl font-black text-slate-900">لنجهّز محلك بطريقة صحيحة</h1>
           <p className="mt-2 text-sm leading-7 text-slate-600">خطوات بسيطة لإضافة بيانات المحل ورصيد الصندوق والمخزون والديون الافتتاحية.</p>
           <button type="button" onClick={() => void handleSignOut()} className="mt-4 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-bold text-slate-600">
@@ -687,7 +687,7 @@ export default function ShopWorkspace({ offlineAccess, onOfflineLock }: {
 
         <main id="workspace-content" className="min-w-0 flex-1 pb-24 lg:pb-8">
           <Suspense fallback={<LoadingWorkspace />}>
-            {(location.pathname === '/admin' ? !isAdmin : !canOpenWorkspaceRoute(store.role,location.pathname)) ? <Navigate to={store.role==='cashier'&&store.activity!=='restaurant'?'/pos':'/'} replace /> : <Routes key={store.id + ':' + store.role}>
+            {!canOpenWorkspaceRoute(store.role,location.pathname) ? <Navigate to={store.role==='cashier'&&store.activity!=='restaurant'?'/pos':'/'} replace /> : <Routes key={store.id + ':' + store.role}>
               <Route path="/" element={store.activity === 'restaurant' ? <RestaurantScreen key={store.id} store={store} /> : store.role==='cashier' ? <Navigate to="/pos" replace /> : <HomeDashboard store={store} />} />
               <Route path="/pos" element={store.activity === 'restaurant' ? <Navigate to="/" replace /> : <QuickSaleScreen store={store} />} />
               <Route path="/restaurant" element={<Navigate to="/" replace />} />
@@ -699,7 +699,6 @@ export default function ShopWorkspace({ offlineAccess, onOfflineLock }: {
               <Route path="/returns" element={<ReturnsScreen store={store} />} />
               <Route path="/reports" element={<ReportsScreen store={store} />} />
               <Route path="/employees" element={offlineAccess ? <Navigate to="/" replace /> : <EmployeesScreen store={store} />} />
-              <Route path="/admin" element={isAdmin && workspaceUserId.current ? <AdminScreen key={workspaceUserId.current} userId={workspaceUserId.current} /> : <Navigate to="/" replace />} />
               <Route path="/staff-invitations" element={offlineAccess || !workspaceUserId.current ? <Navigate to="/" replace /> : <StaffInvitationsPanel userId={workspaceUserId.current} onChanged={()=>window.location.reload()} />} />
               <Route path="/settings" element={offlineAccess ? <Navigate to="/" replace /> : <SettingsScreen store={store} authorizedStores={availableStores} themeMode={mode} onThemeChange={setMode} onMembershipChanged={()=>window.location.reload()} onStoreChange={(next) => {
                 const authorized = availableStores.find(item => item.id === next.id)

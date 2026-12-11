@@ -15,6 +15,7 @@ import { clearOfflineLease, issueOfflineLease, readOfflineLease } from "./data/o
 import { isLegacyOwnerDatabase, verifyOnlineWorkspaceDatabase } from "./data/workspaceDatabaseScope";
 
 const ShopWorkspace = lazy(() => import("./ShopWorkspace"));
+const AdminRoute = lazy(() => import("./features/admin/AdminRoute"));
 const DeviceRecoveryScreen = lazy(() => import("./features/settings/DeviceRecoveryScreen"));
 const LegacyArchiveReviewScreen = lazy(() => import("./features/settings/LegacyArchiveReviewScreen"));
 
@@ -430,6 +431,9 @@ export default function App() {
     );
   }
 
+  if (location.pathname === "/admin" && sessionUserId) {
+    return <Suspense fallback={<LoadingScreen />}><AdminRoute key={sessionUserId} userId={sessionUserId} onSignOut={signOut} /></Suspense>;
+  }
   if ((location.pathname === "/recover-device" || location.pathname === "/review-legacy") && !isLegacyOwnerDatabase()) {
     return <div dir="rtl" className="mx-auto max-w-xl space-y-4 p-6"><p>استعادة النسخة القديمة متاحة في مساحة المالك الأصلية فقط. لم نحذف أي بيانات.</p><a href="/" className="font-bold underline">العودة للمحل</a><button type="button" onClick={signOut} className="block rounded-xl border p-3">تسجيل الخروج</button></div>;
   }

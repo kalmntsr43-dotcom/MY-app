@@ -21,7 +21,7 @@ async function account(prefix){
 }
 const administrator=await account('stage7-admin')
 const merchant=await account('stage7-merchant')
-const adminStore=randomUUID(),merchantStore=randomUUID()
+const merchantStore=randomUUID()
 sql("insert into public.app_admins(user_id) values('"+administrator.id+"')")
 const {chromium}=await import(pathToFileURL(process.env.STAGE5_PLAYWRIGHT).href)
 const browser=await chromium.launch({headless:true})
@@ -57,10 +57,16 @@ async function until(check,label){
 let step='setup'
 try{
  const adminPage=await device(),merchantPage=await device()
- await prepare(adminPage,administrator,adminStore)
+ await adminPage.goto(base+'/tests/browser/stage5.html')
+ await adminPage.waitForFunction(()=>Boolean(window.stage5))
+ await adminPage.evaluate(({email,password})=>window.stage5.signIn(email,password),{email:administrator.email,password:administrator.password})
+ assert.equal((await must(service.from('stores').select('id').eq('owner_user_id',administrator.id))).length,0)
  await prepare(merchantPage,merchant,merchantStore)
  assert.equal((await access(merchant)).access_mode,'trial')
  assert.equal((await access(merchant)).trial_days,30)
+ await merchantPage.goto(base+'/admin')
+ await merchantPage.getByRole('heading',{name:'إدارة النظام غير متاحة لهذا الحساب',exact:true}).waitFor()
+ assert.equal(await merchantPage.getByRole('heading',{name:'إدارة حسابات التطبيق',exact:true}).count(),0)
  step='issue monthly and annual through real admin interface'
  await adminPage.goto(base+'/admin')
  await adminPage.getByRole('heading',{name:'إدارة حسابات التطبيق',exact:true}).waitFor()
