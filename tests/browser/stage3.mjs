@@ -114,7 +114,7 @@ try {
   await page.getByRole('link',{name:'اختبار التقارير'}).click()
   await page.getByText('رصيد نهاية الفترة (حسب الحركات)',{exact:true}).waitFor()
   for (const label of ['ديون العملاء في نهاية الفترة','ديون الموردين في نهاية الفترة']) {
-    const card = page.getByText(label,{exact:true}).locator('..')
+    const card = page.locator('article').filter({has:page.getByText(label,{exact:true})})
     assert.match(await card.innerText(), /40/)
   }
   assert.equal(await page.getByText('رصيد الصندوق الحالي لا يتطابق مع سجل الحركات.',{exact:false}).count(),0)
