@@ -40,13 +40,13 @@ export function getReportRange(period: ReportPeriod, date = new Date(), custom?:
   return { start, end }
 }
 
-export async function buildStoreReport(storeId: EntityId, period: ReportPeriod, date = new Date(), custom?: ReportRange, payrollLedger?: EmployeeLedgerEntry[]) {
+export async function buildStoreReport(storeId: EntityId, period: ReportPeriod, date = new Date(), custom?: ReportRange, payrollLedger?: EmployeeLedgerEntry[] | 'local') {
   const range = getReportRange(period, date, custom)
   // Read all financial tables in one committed IndexedDB snapshot.
   return db.transaction('r', [
     db.sales, db.expenses, db.saleReturns, db.damages, db.cashMovements,
-    db.debts, db.cashAccounts, db.products, db.purchases, db.purchaseReturns, db.suppliers, db.stockMovements, db.audits,
-  ], () => buildReportFromSnapshot(storeId, range, payrollLedger))
+    db.debts, db.cashAccounts, db.products, db.purchases, db.purchaseReturns, db.suppliers, db.stockMovements, db.audits, db.employeeLedgerEntries,
+  ], async () => buildReportFromSnapshot(storeId, range, payrollLedger === 'local' ? await db.employeeLedgerEntries.where('storeId').equals(storeId).toArray() : payrollLedger))
 }
 
 async function buildReportFromSnapshot(storeId: EntityId, range: ReportRange, payrollLedger?: EmployeeLedgerEntry[]) {

@@ -31,13 +31,13 @@ export function calculateEmployeeWage(
   if (term.frequency === 'daily' && term.standardUnitsPerPeriod !== 1) {
     throw new Error('الأجر اليومي يجب أن يعتمد وحدة واحدة لكل يوم.');
   }
-  const amount = term.frequency === 'daily'
-    ? term.amountYer * units
-    : (term.amountYer * units) / term.standardUnitsPerPeriod;
-  if (!Number.isSafeInteger(Math.round(amount)) || !Number.isFinite(amount)) {
-    throw new Error('نتيجة احتساب الأجر تتجاوز النطاق الآمن.');
-  }
-  return Math.round(amount);
+  // Multiply and round exactly even when the intermediate product exceeds
+  // Number.MAX_SAFE_INTEGER but the final payable amount does not.
+  const numerator = BigInt(term.amountYer) * BigInt(units)
+  const denominator = BigInt(term.frequency === 'daily' ? 1 : term.standardUnitsPerPeriod)
+  const amount = (2n * numerator + denominator) / (2n * denominator)
+  if (amount > BigInt(Number.MAX_SAFE_INTEGER)) throw new Error('نتيجة احتساب الأجر تتجاوز النطاق الآمن.');
+  return Number(amount);
 }
 
 export function summarizeEmployeeLedger(rows: EmployeeLedgerEntry[]): EmployeeBalance {
@@ -97,6 +97,7 @@ export function summarizeEmployeeLedger(rows: EmployeeLedgerEntry[]): EmployeeBa
 /** Period payroll expense, using complete ledger history to resolve reversals. */
 export function calculatePeriodPayrollExpense(rows: EmployeeLedgerEntry[], storeId: string, start: string, end: string): number {
   const scoped = rows.filter(row => row.storeId === storeId)
+  if (new Set(scoped.map(row => row.id)).size !== scoped.length || scoped.some(row => !validMoney(row.amountYer) || !Number.isSafeInteger(row.payableDelta) || !Number.isSafeInteger(row.advanceBalanceDelta))) throw new Error('بيانات سجل الأجور غير صالحة أو مكررة.')
   summarizeEmployeeLedger(scoped)
   const byId = new Map(scoped.map(row => [row.id, row]))
   return sumSafeIntegers(scoped.filter(row => row.dateKey >= start && row.dateKey <= end).map(row => {

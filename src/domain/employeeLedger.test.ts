@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { db } from '../data/db'
 import type { EmployeeLedgerEntry } from './types'
-import { calculatePeriodPayrollExpense, closePayTerm, createPayTerm, postEmployeeMovement, recordWork, reverseEmployeeMovement } from './employeeLedger'
+import { calculateEmployeeWage, calculatePeriodPayrollExpense, closePayTerm, createPayTerm, postEmployeeMovement, recordWork, reverseEmployeeMovement } from './employeeLedger'
 
 const timestamp = '2026-12-10T00:00:00.000Z'
 
@@ -233,4 +233,9 @@ describe('local employee cash integration', () => {
     await postEmployeeMovement({...base, movementType:'advance_repayment', amountYer:1000})
     expect((await db.cashAccounts.get('cash-1'))?.balance).toBe(4000)
   })
+})
+
+it('rounds large proportional wages exactly without intermediate floating point loss', () => {
+  expect(calculateEmployeeWage({frequency:'weekly',amountYer:Number.MAX_SAFE_INTEGER,standardUnitsPerPeriod:5},2)).toBe(3602879701896396)
+  expect(() => calculateEmployeeWage({frequency:'daily',amountYer:Number.MAX_SAFE_INTEGER,standardUnitsPerPeriod:1},2)).toThrow('النطاق الآمن')
 })

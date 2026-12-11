@@ -365,3 +365,12 @@ it('does not include restaurant cancellation revenue in inventory profit or item
   expect(report).toMatchObject({sales:-200,costOfGoods:0,profit:0,unknownCostSalesTotal:-200,hasUnknownCosts:true,cancelledSalesAmount:200})
   expect(report.categoryProfitability).toEqual([])
 })
+
+it('reads local payroll with the financial snapshot while distinguishing unavailable payroll from zero', async () => {
+  const timestamp = '2026-12-06T00:00:00Z'
+  await db.employeeLedgerEntries.put({id:'wage',storeId:'s1',employeeId:'employee',createdAt:timestamp,updatedAt:timestamp,dateKey:'2026-12-06',movementType:'bonus_accrual',amountYer:75,payableDelta:75,advanceBalanceDelta:0,description:'bonus',idempotencyKey:'wage'})
+  const range={start:'2026-12-06',end:'2026-12-06'}
+  expect(await buildStoreReport('s1','custom',new Date(),range,'local')).toMatchObject({payrollExpense:75,profitAfterPayroll:-75})
+  expect(await buildStoreReport('s1','custom',new Date(),range)).toMatchObject({payrollExpense:null,profitAfterPayroll:null})
+  expect(await buildStoreReport('s2','custom',new Date(),range,'local')).toMatchObject({payrollExpense:0,profitAfterPayroll:0})
+})

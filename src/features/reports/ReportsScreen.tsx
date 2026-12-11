@@ -3,7 +3,6 @@ import { AlertTriangle, ArrowDownLeft, ArrowUpLeft, Banknote, Download, Package,
 import { buildStoreReport, type ReportPeriod, type ReportRange } from '../../domain/reports'
 import { adenDateKey } from '../../domain/ledger'
 import { formatMoney } from '../../domain/money'
-import { db } from '../../data/db'
 import { loadEmployeeCloudBundle } from '../../data/employeeCloud'
 import type { Store } from '../../domain/types'
 import { buildReportCsv } from './reportCsv'
@@ -25,9 +24,9 @@ export function ReportsScreen({ store }: Props) {
     setError('')
     const load = async () => {
       const canReadPayroll = store.role === 'owner' || (store.syncStatus === 'linked' && store.role === 'manager')
-      const payroll = canReadPayroll ? await (store.syncStatus === 'linked'
-        ? loadEmployeeCloudBundle(store.id).then(bundle => bundle.ledgerEntries)
-        : db.employeeLedgerEntries.where('storeId').equals(store.id).toArray()).catch(() => undefined) : undefined
+      const payroll = !canReadPayroll ? undefined : store.syncStatus === 'linked'
+        ? await loadEmployeeCloudBundle(store.id).then(bundle => bundle.ledgerEntries).catch(() => undefined)
+        : 'local' as const
       return buildStoreReport(store.id, period, new Date(), period === 'custom' ? customRange : undefined, payroll)
     }
     load()

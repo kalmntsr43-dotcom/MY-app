@@ -45,3 +45,6 @@ Use existing stock/cash cancellation movements and local audit records to derive
 
 ## Supplier statements
 Existing supplier statement omitted opening debt and cancelled purchase history, and inferred credit returns from today's balances. Use the actual purchase-return cash movement to split refund from credit reversal, include opening debts and dated cancellations, reconcile running balance with debt and party totals, and block printing/sharing inconsistent statements. Customer statement headings now distinguish original and remaining debt. All debt screen tables read together in one transaction. Missing/inconsistent history warns rather than inventing a balancing entry. CI pending.
+
+## Payroll precision and report snapshot
+Existing accrual/reversal/payments distinction retained. Replace floating-point intermediate wage calculation with exact BigInt half-up arithmetic; reject duplicate/unsafe payroll rows before reporting. For authorized local owners, read payroll ledger inside the same report transaction; linked employee bundle remains a separate cloud read and unavailable payroll remains null, not zero. Tests cover large proportional amount, overflow and local payroll availability. CI pending.
