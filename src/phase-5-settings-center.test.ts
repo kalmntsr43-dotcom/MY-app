@@ -1,17 +1,18 @@
 import { describe, expect, it } from 'vitest'
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 
 const files = import.meta.glob([
   './features/settings/SettingsScreen.tsx',
   './data/sameDeviceRecoveryBackup.ts',
   './data/portableOfflineBackup.ts',
   './data/db.ts',
-  './index.css',
 ], { eager: true, query: '?raw', import: 'default' }) as Record<string, string>
 const settings = files['./features/settings/SettingsScreen.tsx']
 const recovery = files['./data/sameDeviceRecoveryBackup.ts']
 const portable = files['./data/portableOfflineBackup.ts']
 const database = files['./data/db.ts']
-const styles = files['./index.css']
+const styles = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf8')
 
 describe('phase 5 — settings center and access boundaries', () => {
   it('connects every settings shortcut to a real section or control', () => {
