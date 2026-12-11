@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { db } from '../data/db'
 import { cancelPurchase, cancelSale, createExpense, createPayment, createWithdrawal, createPurchase, createPurchaseReturn, createSale, createSaleReturn, getStoreProfitSnapshot, openCash, recordDamage, recordStockCount } from './operations'
-import type { Customer, Product, Store, Supplier } from './types'
+import type { Customer, Product, ProductVariant, Store, Supplier } from './types'
 
 const now = new Date().toISOString()
 
@@ -2319,5 +2319,22 @@ describe('معاملات المرحلة 2A', () => {
     expect(await db.purchases.count()).toBe(1)
     expect(await db.stockMovements.where('productId').equals(product.id).count()).toBe(1)
     expect((await db.cashAccounts.where('storeId').equals(store.id).first())?.balance).toBe(700)
+  })
+  it('يتجاهل الخيارات المؤرشفة عند تحديد ما إذا كان المنتج يحتاج اختيار متغير نشط', async () => {
+    const { store, product } = await seedStore()
+    await db.products.update(product.id, { quantity: 3, stockValue: 300, lastKnownCost: 100 })
+    const archivedVariant: ProductVariant = {
+      id: 'archived-variant-1', storeId: store.id, productId: product.id, createdAt: now, updatedAt: now,
+      size: 'قديم', attributes: {}, quantity: 0, stockValue: 0, unitCost: 100,
+      retailPrice: 150, wholesalePrice: 130, reorderLevel: 0, archived: true,
+    }
+    await db.productVariants.put(archivedVariant)
+    const sale = await createSale({
+      storeId: store.id, lines: [{ productId: product.id, quantity: 1, unitPrice: 150 }],
+      cashPaid: 150, creditPaid: 0, idempotencyKey: 'archived-variant-simple-sale',
+    })
+    expect(sale.lines[0].variantId).toBeUndefined()
+    expect((await db.products.get(product.id))?.quantity).toBe(2)
+    expect((await db.productVariants.get(archivedVariant.id))?.quantity).toBe(0)
   })
 })
