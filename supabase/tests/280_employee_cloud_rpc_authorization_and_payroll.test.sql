@@ -1,6 +1,6 @@
 begin;
 
-select plan(16);
+select plan(19);
 
 insert into auth.users (
   id,aud,role,email,encrypted_password,email_confirmed_at,
@@ -90,9 +90,38 @@ select set_config(
   public.employee_cloud_set_pay_term(
     '10000000-0000-4000-8000-000000000281',
     current_setting('test.employee_id')::uuid,
-    'weekly',10000,'day',5,date '2026-12-01'
+    'weekly',10000,'day',5,date '2026-12-01','employee-pay-term-key-281'
   )::text,
   true
+);
+
+select is(
+  public.employee_cloud_set_pay_term(
+    '10000000-0000-4000-8000-000000000281',
+    current_setting('test.employee_id')::uuid,
+    'weekly',10000,'day',5,date '2026-12-01','employee-pay-term-key-281'
+  ),
+  current_setting('test.pay_term_id')::uuid,
+  'replayed pay-term creation returns the original row id'
+);
+
+select throws_ok(
+  $ select public.employee_cloud_set_pay_term(
+    '10000000-0000-4000-8000-000000000281',
+    current_setting('test.employee_id')::uuid,
+    'weekly',11000,'day',5,date '2026-12-01','employee-pay-term-key-281'
+  ) $,
+  'P0001',
+  'idempotency_payload_mismatch',
+  'same pay-term key with a changed amount is rejected'
+);
+
+select is(
+  (select count(*) from public.employee_pay_terms
+   where store_id='10000000-0000-4000-8000-000000000281'
+     and idempotency_key='employee-pay-term-key-281'),
+  1::bigint,
+  'pay-term replay creates exactly one row'
 );
 
 select set_config(
