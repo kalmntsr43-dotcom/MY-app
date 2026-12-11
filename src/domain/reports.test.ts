@@ -241,3 +241,18 @@ it('reconciles discounted sales and recorded refunds without deducting discounts
   expect(report.categoryProfitability[0]).toMatchObject({ netSales: 400, netCost: 200, grossProfit: 200 })
   expect(report.variantProfitability[0]).toMatchObject({ netSales: 400, netCost: 200, grossProfit: 200 })
 })
+
+it('reconciles net purchase averages with supplier returns from earlier invoices', async () => {
+  const timestamp = new Date().toISOString()
+  const base = { storeId: 's1', createdAt: timestamp, updatedAt: timestamp }
+  await db.purchases.bulkPut([
+    { ...base, id: 'old-purchase', dateKey: '2026-12-05', supplierId: 'supplier1', status: 'confirmed', idempotencyKey: 'old-purchase-key', total: 3000, cashPaid: 3000, creditPaid: 0, lines: [{ lineId: 'old-line', productId: 'p1', quantity: 2, enteredQuantity: 2, enteredUnit: 'piece', unitCost: 1500, lineTotal: 3000 }] },
+    { ...base, id: 'new-purchase', dateKey: '2026-12-06', supplierId: 'supplier1', status: 'confirmed', idempotencyKey: 'new-purchase-key', total: 10000, cashPaid: 10000, creditPaid: 0, lines: [{ lineId: 'new-line', productId: 'p1', quantity: 10, enteredQuantity: 10, enteredUnit: 'piece', unitCost: 1000, lineTotal: 10000 }] },
+  ])
+  await db.purchaseReturns.put({ ...base, id: 'old-purchase-return', dateKey: '2026-12-06', purchaseId: 'old-purchase', idempotencyKey: 'old-purchase-return-key', totalAmount: 3000, lines: [{ purchaseLineId: 'old-line', productId: 'p1', quantity: 2, amount: 3000 }] })
+  const report = await buildStoreReport('s1', 'today', new Date('2026-12-06T12:00:00+03:00'))
+  expect(report.netPurchaseAmount).toBe(7000)
+  expect(report.supplierPurchaseAnalysis[0].netPurchaseAmount).toBe(7000)
+  expect(report.productPurchaseAnalysis[0]).toMatchObject({ netQuantity: 8, netAmount: 7000, averageUnitCost: 875 })
+  expect(report.productPurchaseAnalysis[0].supplierComparison[0]).toMatchObject({ netQuantity: 8, netAmount: 7000, averageUnitCost: 875 })
+})
