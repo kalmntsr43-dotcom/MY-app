@@ -59,7 +59,28 @@ alter table public.purchase_return_lines
   on delete restrict not valid;
 
 -- Earlier inventory hardening introduced these constraints as NOT VALID.
--- Validate them now that the live data audit has confirmed consistency.
+-- Bring the older inventory tables onto the same composite relationship.
+-- Some deployed databases already contain these constraints; clean installs do not.
+do $migration$
+begin
+  if not exists (select 1 from pg_constraint where conrelid='public.damages'::regclass and conname='damages_variant_product_store_fkey') then
+    alter table public.damages
+      add constraint damages_variant_product_store_fkey
+      foreign key (store_id, product_id, variant_id)
+      references public.product_variants(store_id, product_id, id)
+      on delete restrict not valid;
+  end if;
+  if not exists (select 1 from pg_constraint where conrelid='public.stock_counts'::regclass and conname='stock_counts_variant_product_store_fkey') then
+    alter table public.stock_counts
+      add constraint stock_counts_variant_product_store_fkey
+      foreign key (store_id, product_id, variant_id)
+      references public.product_variants(store_id, product_id, id)
+      on delete restrict not valid;
+  end if;
+end;
+$migration$;
+
+-- Validate after adding/recognizing constraints; this scans existing rows once.
 alter table public.damages
   validate constraint damages_variant_product_store_fkey;
 alter table public.stock_counts
