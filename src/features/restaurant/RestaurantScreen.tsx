@@ -126,6 +126,34 @@ export function RestaurantScreen({ store }: Props) {
     return () => { active = false }
   }, [store.id])
 
+  useEffect(() => {
+    if (tab !== 'kitchen' || loading) return
+    let active = true
+    const refresh = async () => {
+      if (!active || !navigator.onLine || actionLock.current || document.hidden) return
+      actionLock.current = true
+      setBusy(true)
+      try {
+        const next = await loadRestaurantWorkspace(store.id)
+        if (active) setWorkspace(next)
+      } catch {
+        // Keep the last confirmed orders visible when connectivity fails.
+      } finally {
+        actionLock.current = false
+        setBusy(false)
+      }
+    }
+    const timer = window.setInterval(() => void refresh(), 15000)
+    window.addEventListener('online', refresh)
+    window.addEventListener('focus', refresh)
+    return () => {
+      active = false
+      window.clearInterval(timer)
+      window.removeEventListener('online', refresh)
+      window.removeEventListener('focus', refresh)
+    }
+  }, [store.id, tab, loading])
+
   function resetItemForm() {
     setEditingId(null)
     setItemName('')
