@@ -355,10 +355,11 @@ export default function ShopWorkspace() {
   const visibleNavigationGroups = useMemo(() => {
     const groups = navigationGroups.map((group) => ({
       ...group,
+      title: store?.activity === 'restaurant' && group.title === 'إدارة البضاعة' ? 'مخزون ومستلزمات المطعم' : store?.activity === 'restaurant' && group.title === 'الرئيسية والبيع' ? 'إدارة المطعم' : group.title,
       items: group.items
         .filter((item) => item.to !== '/restaurant' && !(store?.activity === 'restaurant' && item.to === '/pos'))
-        .map((item) => item.to === '/' && store?.activity === 'restaurant'
-          ? { ...item, label: 'المطعم والطلبات', mobile: 'المطعم', icon: ChefHat }
+        .map((item) => store?.activity === 'restaurant'
+          ? { ...item, ...(item.to === '/' ? { label: 'المطعم والطلبات', mobile: 'المطعم', icon: ChefHat } : item.to === '/products' ? { label: 'مكونات ومستلزمات المطعم', mobile: 'المكونات' } : item.to === '/purchases' ? { label: 'مشتريات المطعم' } : item.to === '/settings' ? { label: 'إعدادات المطعم' } : {}) }
           : item),
     }))
     return isAdmin
