@@ -271,14 +271,14 @@ export async function postEmployeeMovement(input: { storeId: string; employeeId:
       case 'bonus_accrual': payableDelta = input.amountYer; break
       case 'payment':
       case 'deduction':
-        if (input.amountYer > balance.payable) throw new Error('المبلغ أكبر من صافي المستحق المتاح.')
+        if (input.amountYer > balance.payable) throw new Error('المبلغ أكبر من باقي راتب العامل. اكتب مبلغاً أقل أو يساوي الباقي.')
         payableDelta = -input.amountYer; break
       case 'advance_issued': advanceBalanceDelta = input.amountYer; break
       case 'advance_repayment':
         if (input.amountYer > balance.advanceBalance) throw new Error('المبلغ أكبر من رصيد السلف القائم.')
         advanceBalanceDelta = -input.amountYer; break
       case 'advance_recovery':
-        if (input.amountYer > balance.payable || input.amountYer > balance.advanceBalance) throw new Error('المبلغ يتجاوز المستحق أو رصيد السلف القائم.')
+        if (input.amountYer > balance.payable || input.amountYer > balance.advanceBalance) throw new Error('المبلغ أكبر من باقي الراتب أو باقي السلفة. راجع المبلغ قبل الحفظ.')
         payableDelta = -input.amountYer; advanceBalanceDelta = -input.amountYer; break
     }
     const ledger = makeLedger({ storeId: input.storeId, employeeId: input.employeeId, movementType: input.movementType, amountYer: input.amountYer, payableDelta, advanceBalanceDelta, dateKey: input.dateKey, description: input.description.trim(), ...(input.reason?.trim() ? { reason: input.reason.trim() } : {}), ...(input.paymentChannel ? { paymentChannel: input.paymentChannel } : {}), idempotencyKey })
