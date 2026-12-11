@@ -51,3 +51,6 @@ Existing accrual/reversal/payments distinction retained. Replace floating-point 
 
 ## Debt chronology and concurrent supplier payment
 Preserve aggregate balance reconciliation against all debts, but allocate only debts existing on payment business date. Private cloud payment core rejects future-debt allocations after completed replay check. Existing request hashes and permissions unchanged. Reuse the current CI transaction race harness to exercise two supplier payments competing for cash, checking rejection leaves debt/party/allocation/cash/request untouched. CI and live migration pending.
+
+## Finance browser acceptance
+Extend the existing phone-sized Chromium fixture and journey with the actual cash, debt and report screens: expense double click, withdrawal, customer and supplier settlement, supplier opening balance, CSV download, exact day close and rejected post-close expense. Test-only fixture; no production data or UI routes added. CI pending.

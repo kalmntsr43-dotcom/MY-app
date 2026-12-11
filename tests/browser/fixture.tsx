@@ -8,6 +8,10 @@ import { QuickSaleScreen } from '../../src/features/sale/QuickSaleScreen'
 import { PurchasesScreen } from '../../src/features/purchases/PurchasesScreen'
 import { InventoryScreen } from '../../src/features/inventory/InventoryScreen'
 import { ReturnsScreen } from '../../src/features/returns/ReturnsScreen'
+import { CashScreen } from '../../src/features/cash/CashScreen'
+import { DebtScreen } from '../../src/features/debt/DebtScreen'
+import { ReportsScreen } from '../../src/features/reports/ReportsScreen'
+import { adenDateKey } from '../../src/domain/ledger'
 import '../../src/index.css'
 
 const timestamp = new Date().toISOString()
@@ -27,6 +31,13 @@ async function start() {
     await db.stores.put(store)
     await db.products.put(product)
     await openCash({ storeId: store.id, openingBalance: 1000, idempotencyKey: 'browser-opening' })
+    const opening = {storeId:store.id,createdAt:timestamp,updatedAt:timestamp}
+    await db.customers.put({...opening,id:'stage4-customer',name:'عميل الاختبار',creditLimit:500,balance:100})
+    await db.suppliers.put({...opening,id:'stage4-supplier',name:'مورد الاختبار',balance:80})
+    await db.debts.bulkPut([
+      {...opening,id:'stage4-customer-debt',partyType:'customer',partyId:'stage4-customer',referenceId:store.id,dateKey:adenDateKey(),originalAmount:100,remainingAmount:100,settled:false},
+      {...opening,id:'stage4-supplier-debt',partyType:'supplier',partyId:'stage4-supplier',referenceId:store.id,dateKey:adenDateKey(),originalAmount:80,remainingAmount:80,settled:false},
+    ])
   }
   Object.assign(window, { stage3Snapshot: async () => ({
     product: await db.products.get(product.id),
@@ -35,6 +46,13 @@ async function start() {
     returns: await db.saleReturns.where('storeId').equals(store.id).toArray(),
     cash: await db.cashAccounts.where('storeId').equals(store.id).first(),
     movements: await db.stockMovements.where('storeId').equals(store.id).toArray(),
+    expenses: await db.expenses.where('storeId').equals(store.id).toArray(),
+    cashMovements: await db.cashMovements.where('storeId').equals(store.id).toArray(),
+    payments: await db.payments.where('storeId').equals(store.id).toArray(),
+    allocations: await db.paymentAllocations.where('storeId').equals(store.id).toArray(),
+    customer: await db.customers.get('stage4-customer'),
+    supplier: await db.suppliers.get('stage4-supplier'),
+    closes: await db.dayCloses.where('storeId').equals(store.id).toArray(),
   }) })
   createRoot(document.getElementById('root')!).render(
     <MemoryRouter initialEntries={['/sales']}>
@@ -43,12 +61,18 @@ async function start() {
         <Link to="/purchases">اختبار الشراء</Link>
         <Link to="/inventory">اختبار المخزون</Link>
         <Link to="/returns">اختبار المرتجع</Link>
+        <Link to="/cash">اختبار الصندوق</Link>
+        <Link to="/debt">اختبار الديون</Link>
+        <Link to="/reports">اختبار التقارير</Link>
       </nav>
       <Routes>
         <Route path="/sales" element={<QuickSaleScreen store={store} />} />
         <Route path="/purchases" element={<PurchasesScreen store={store} />} />
         <Route path="/inventory" element={<InventoryScreen store={store} />} />
         <Route path="/returns" element={<ReturnsScreen store={store} />} />
+        <Route path="/cash" element={<CashScreen store={store} />} />
+        <Route path="/debt" element={<DebtScreen store={store} />} />
+        <Route path="/reports" element={<ReportsScreen store={store} />} />
       </Routes>
     </MemoryRouter>,
   )
