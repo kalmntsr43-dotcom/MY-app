@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { db } from '../../data/db'
 import { acknowledgeCompletedOperationIntent, discardPendingOperationIntent, executeWithOperationIntent, listPendingOperationIntents } from '../../data/operationIntents'
 import type { OperationIntentRecord } from '../../data/db'
@@ -28,6 +28,7 @@ export function ReturnsScreen({ store }: Props) {
   const [reason, setReason] = useState('')
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
+  const actionLock = useRef(false)
   const [savingAction, setSavingAction] = useState<'sale-return' | 'purchase-return' | 'sale-cancel' | 'purchase-cancel' | null>(null)
   const [audits, setAudits] = useState<AuditRecord[]>([])
   const [pendingIntents, setPendingIntents] = useState<OperationIntentRecord[]>([])
@@ -130,8 +131,9 @@ export function ReturnsScreen({ store }: Props) {
   async function saleReturn() {
     setError('')
     setSuccess('')
-    if (savingAction) return
+    if (actionLock.current) return
     if (pendingReturnAction && pendingReturnAction !== 'sale-return') { setError('أكمل المسودة المحفوظة أولاً أو تجاهلها قبل بدء نوع آخر'); return }
+    actionLock.current = true
     setSavingAction('sale-return')
     try {
       if (!saleId || saleProductId === '' || !selectedSaleLine) throw new Error('اختر فاتورة البيع وسطر الصنف المرتجع')
@@ -151,6 +153,7 @@ export function ReturnsScreen({ store }: Props) {
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'تعذر مرتجع البيع')
     } finally {
+      actionLock.current = false
       setSavingAction(null)
     }
   }
@@ -158,8 +161,9 @@ export function ReturnsScreen({ store }: Props) {
   async function purchaseReturn() {
     setError('')
     setSuccess('')
-    if (savingAction) return
+    if (actionLock.current) return
     if (pendingReturnAction && pendingReturnAction !== 'purchase-return') { setError('أكمل المسودة المحفوظة أولاً أو تجاهلها قبل بدء نوع آخر'); return }
+    actionLock.current = true
     setSavingAction('purchase-return')
     try {
       if (!purchaseId || purchaseProductId === '' || !selectedPurchaseLine) throw new Error('اختر فاتورة الشراء وسطر الصنف المرتجع')
@@ -178,6 +182,7 @@ export function ReturnsScreen({ store }: Props) {
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'تعذر مرتجع الشراء')
     } finally {
+      actionLock.current = false
       setSavingAction(null)
     }
   }
@@ -185,10 +190,11 @@ export function ReturnsScreen({ store }: Props) {
   async function cancelSelectedSale() {
     setError('')
     setSuccess('')
-    if (savingAction) return
+    if (actionLock.current) return
     if (pendingReturnAction && pendingReturnAction !== 'sale-cancel') { setError('أكمل المسودة المحفوظة أولاً أو تجاهلها قبل بدء نوع آخر'); return }
     if (!saleId) { setError('اختر فاتورة البيع'); return }
     if (!window.confirm('سيتم إنشاء قيد عكسي لإلغاء فاتورة البيع. هل تريد المتابعة؟')) return
+    actionLock.current = true
     setSavingAction('sale-cancel')
     try {
       if (!saleId) throw new Error('اختر فاتورة البيع')
@@ -203,6 +209,7 @@ export function ReturnsScreen({ store }: Props) {
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'تعذر إلغاء فاتورة البيع')
     } finally {
+      actionLock.current = false
       setSavingAction(null)
     }
   }
@@ -210,10 +217,11 @@ export function ReturnsScreen({ store }: Props) {
   async function cancelSelectedPurchase() {
     setError('')
     setSuccess('')
-    if (savingAction) return
+    if (actionLock.current) return
     if (pendingReturnAction && pendingReturnAction !== 'purchase-cancel') { setError('أكمل المسودة المحفوظة أولاً أو تجاهلها قبل بدء نوع آخر'); return }
     if (!purchaseId) { setError('اختر فاتورة الشراء'); return }
     if (!window.confirm('سيتم إنشاء قيد عكسي لإلغاء فاتورة الشراء. هل تريد المتابعة؟')) return
+    actionLock.current = true
     setSavingAction('purchase-cancel')
     try {
       if (!purchaseId) throw new Error('اختر فاتورة الشراء')
@@ -228,6 +236,7 @@ export function ReturnsScreen({ store }: Props) {
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'تعذر إلغاء فاتورة الشراء')
     } finally {
+      actionLock.current = false
       setSavingAction(null)
     }
   }
