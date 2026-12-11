@@ -22,7 +22,7 @@ describe('التقارير', () => {
     const report = await buildStoreReport('s1', 'today', new Date('2026-12-06T12:00:00+03:00'))
     expect(report.cashIn).toBe(300)
     expect(report.cashOut).toBe(450)
-    expect(report.cashIn - report.cashOut).toBe(-150)
+    expect(report.netCashFlow).toBe(-150)
     expect(report.profit).toBe(0)
   })
 
