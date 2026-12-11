@@ -62,7 +62,8 @@ Do not rewrite these paths blindly. Inspect, test, then close specific gaps.
 
 ### Current verification status
 - The POS and archived-product changes through commit `7faaed5d` passed application validation (64 test files, 582 tests) and lint/build; the associated isolated Supabase integration gate was still running at the time of this checkpoint.
-- The latest pending-sale recovery and negative-stock additions are being validated in subsequent GitHub Actions runs. Do not declare Stage 3 complete until the newest run passes both validation and database integration.
+- GitHub Actions run `48802590549` passed after the pending-sale recovery and negative-stock acceptance additions: 64 test files and 585 application tests passed; lint and production build passed; every Supabase migration applied from an empty database; SECURITY DEFINER privilege checks, database behavior/tenant isolation, concurrent Phase 10 cloud-link retries and Phase 14 product-variant/snapshot races all passed.
+- The POS work package is still in progress; the successful run is an incremental acceptance gate, not a Stage 3 exit. Purchase returns, stock reconciliation and full end-to-end workflow acceptance remain open.
 
 ### Next implementation focus
 - Continue with POS checkout, cart quantity and price mapping, discounts, customer credit, negative-stock policy, scanner selection, duplicate submission and retry/conflict acceptance.
