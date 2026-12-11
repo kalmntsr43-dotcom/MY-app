@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { isEditableStaffMembership, parseStaffMemberships } from './staffMemberships'
+import { isEditableStaffMembership, parseStaffInvitations, parseStaffMemberships } from './staffMemberships'
 
 const stamp = '2026-12-01T00:00:00Z'
 const owner = {id:'m-owner',store_id:'shop-a',user_id:'owner-a',role:'owner',status:'active',updated_at:stamp}
@@ -29,4 +29,10 @@ it('preserves the exact optimistic version and rejects invalid versions',()=>{
   const version = '2026-12-01T00:00:00.123456+00:00'
   expect(parseStaffMemberships([owner,{...staff,updated_at:version}],'shop-a','owner-a')[1].updatedAt).toBe(version)
   expect(()=>parseStaffMemberships([owner,{...staff,updated_at:'bad'}],'shop-a','owner-a')).toThrow()
+})
+
+it('parses invitation identity, role and exact expiration, rejects duplicate or invalid roles',()=>{
+  const row={id:'60000000-0000-4000-8000-000000000973',store_id:'10000000-0000-4000-8000-000000000971',store_name:'محل',role:'cashier',updated_at:'2026-12-01T00:00:00.123456Z',expires_at:'2026-12-08T00:00:00.123456Z'}
+  expect(parseStaffInvitations([row])).toEqual([{id:row.id,storeId:row.store_id,storeName:row.store_name,role:row.role,updatedAt:row.updated_at,expiresAt:row.expires_at}])
+  for(const rows of [[row,row],[{...row,role:'owner'}],[{...row,expires_at:row.updated_at}],[{...row,id:'unknown'}]]) expect(()=>parseStaffInvitations(rows)).toThrow()
 })

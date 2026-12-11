@@ -17,6 +17,7 @@ import { DEBT_REMINDER_DEFAULT_TEMPLATE, buildDebtReminderMessage, saveDebtRemin
 
 import type { ThemeMode } from '../../components/AppShell'
 import { StaffMembershipsPanel } from './StaffMembershipsPanel'
+import { StaffInvitationsPanel } from './StaffInvitationsPanel'
 
 interface Props {
   themeMode?: ThemeMode
@@ -24,9 +25,10 @@ interface Props {
   store: Store
   authorizedStores?: Store[]
   onStoreChange: (store: Store) => void
+  onMembershipChanged?: () => void
 }
 
-export function SettingsScreen({ store, authorizedStores = [store], onStoreChange, themeMode, onThemeChange }: Props) {
+export function SettingsScreen({ store, authorizedStores = [store], onStoreChange, onMembershipChanged, themeMode, onThemeChange }: Props) {
   const [palette, setPalette] = useState(() => document.documentElement.dataset.palette || 'emerald')
   const [motion, setMotion] = useState(() => document.documentElement.dataset.motion !== 'off')
   const [largeText, setLargeText] = useState(() => document.documentElement.dataset.textSize === 'large')
@@ -365,6 +367,7 @@ export function SettingsScreen({ store, authorizedStores = [store], onStoreChang
       </section>
 
       {store.syncStatus === 'linked' && store.role === 'owner' && <StaffMembershipsPanel key={store.id} store={store} />}
+      {onMembershipChanged && (store.cacheAccess?.userId ?? store.ownerUserId) && <StaffInvitationsPanel userId={(store.cacheAccess?.userId ?? store.ownerUserId)!} onChanged={onMembershipChanged} />}
 
       <section className="mt-5 rounded-2xl border border-sky-200 bg-white p-5 shadow-[0_10px_28px_rgba(16,36,58,0.04)] sm:p-6 dark:border-sky-900 dark:bg-[#0b2035]">
         <h2 className="font-bold">نقل البيانات إلى جهاز آخر</h2>

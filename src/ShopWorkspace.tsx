@@ -17,6 +17,7 @@ import { getAppAccess } from './accessGuard'
 import type { OfflineLease } from './data/offlineLease'
 import { subscribeDatabaseLifecycleNotice, type DatabaseLifecycleNotice } from './data/databaseLifecycle'
 import { isStaleDatabaseClientError } from './data/databaseCompatibility'
+import { StaffInvitationsPanel, type InvitationGate } from './features/settings/StaffInvitationsPanel'
 
 const FirstRunWizard = lazy(() => import('./features/onboarding/FirstRunWizard').then((module) => ({ default: module.FirstRunWizard })))
 const HomeDashboard = lazy(() => import('./features/home/HomeDashboard').then((module) => ({ default: module.HomeDashboard })))
@@ -146,6 +147,7 @@ export default function ShopWorkspace({ offlineAccess, onOfflineLock }: {
   const workspaceEpoch = useRef(0)
   const [availableStores, setAvailableStores] = useState<StoreType[]>([])
   const [loading, setLoading] = useState(true)
+  const [invitationGate,setInvitationGate] = useState<InvitationGate>('checking')
   const [error, setError] = useState('')
   const [moreOpen, setMoreOpen] = useState(false)
   const [layoutMode, setLayoutMode] = useState<WorkspaceLayoutMode>(readLayoutMode)
@@ -233,6 +235,7 @@ export default function ShopWorkspace({ offlineAccess, onOfflineLock }: {
   }
 
   async function loadStore() {
+    setInvitationGate('checking')
     workspaceEpoch.current += 1
     setLoading(true)
     setError('')
@@ -521,13 +524,14 @@ export default function ShopWorkspace({ offlineAccess, onOfflineLock }: {
             تسجيل الخروج
           </button>
         </div>
-        <Suspense fallback={<LoadingWorkspace />}>
+        {workspaceUserId.current && <StaffInvitationsPanel userId={workspaceUserId.current} onGate={setInvitationGate} onChanged={()=>void loadStore()} />}
+        {invitationGate==='clear' && <Suspense fallback={<LoadingWorkspace />}>
           <FirstRunWizard onComplete={(created) => {
             setStore(created)
             setAvailableStores([created])
             localStorage.setItem(activeStoreKey.current, created.id)
           }} />
-        </Suspense>
+        </Suspense>}
       </div>
     )
   }
@@ -661,7 +665,7 @@ export default function ShopWorkspace({ offlineAccess, onOfflineLock }: {
               <Route path="/reports" element={<ReportsScreen store={store} />} />
               <Route path="/employees" element={offlineAccess ? <Navigate to="/" replace /> : <EmployeesScreen store={store} />} />
               <Route path="/admin" element={isAdmin ? <AdminScreen /> : <Navigate to="/" replace />} />
-              <Route path="/settings" element={offlineAccess ? <Navigate to="/" replace /> : <SettingsScreen store={store} authorizedStores={availableStores} themeMode={mode} onThemeChange={setMode} onStoreChange={(next) => {
+              <Route path="/settings" element={offlineAccess ? <Navigate to="/" replace /> : <SettingsScreen store={store} authorizedStores={availableStores} themeMode={mode} onThemeChange={setMode} onMembershipChanged={()=>void loadStore()} onStoreChange={(next) => {
                 const authorized = availableStores.find(item => item.id === next.id)
                 if (!authorized) return
                 setStore(authorized)

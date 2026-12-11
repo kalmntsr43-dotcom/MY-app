@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Store } from '../../domain/types'
-import { canManageStaffMemberships, isEditableStaffMembership, readStaffMemberships, updateStaffMembership, type StaffMembership, type StaffEditableRole, type StaffEditableStatus } from '../../data/staffMemberships'
+import { cancelStaffInvitation, createStaffInvitation, canManageStaffMemberships, isEditableStaffMembership, readStaffMemberships, updateStaffMembership, type StaffMembership, type StaffEditableRole, type StaffEditableStatus } from '../../data/staffMemberships'
 
 const ROLE = {owner:'مالك',manager:'مدير',cashier:'كاشير'}
 const STATUS = {active:'نشط',invited:'مدعو',suspended:'موقوف'}
@@ -16,6 +16,8 @@ export function StaffMembershipsPanel({store}: {store: Store}) {
   const [role,setRole] = useState<StaffEditableRole>('cashier')
   const [status,setStatus] = useState<StaffEditableStatus>('active')
   const [saving,setSaving] = useState(false)
+  const [inviteUserId,setInviteUserId] = useState('')
+  const [inviteRole,setInviteRole] = useState<StaffEditableRole>('cashier')
   const saveLock = useRef(false)
   const epoch = useRef(0)
   useEffect(() => {
@@ -71,13 +73,35 @@ export function StaffMembershipsPanel({store}: {store: Store}) {
       setSaving(false)
     }
   }
+  async function manageInvitation(action:'create'|'cancel',row?:StaffMembership) {
+    if (!canManage || saveLock.current || !navigator.onLine) return
+    if (action==='cancel' && (!row || !window.confirm('إلغاء الدعوة غير المقبولة؟'))) return
+    saveLock.current=true
+    setSaving(true)
+    setNotice('')
+    const current=epoch.current
+    try {
+      if(action==='create') await createStaffInvitation(store,inviteUserId,inviteRole)
+      else if(row) await cancelStaffInvitation(store,row)
+      if(epoch.current===current) {
+        setNotice(action==='create'?'تم إرسال الدعوة إلى حساب الموظف. يلزم قبولها من حسابه.':'تم إلغاء الدعوة.')
+        setInviteUserId('')
+        setRevision(v=>v+1)
+      }
+    } catch(caught:unknown) {
+      if(epoch.current===current) setNotice(caught instanceof Error?caught.message:'تعذر تأكيد إجراء الدعوة.')
+    } finally {
+      saveLock.current=false
+      setSaving(false)
+    }
+  }
   return (
     <section className="mt-5 rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-[#0b2035]" aria-label="عضويات حسابات المحل">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="font-bold">حسابات الدخول للمحل</h2>
         <button type="button" disabled={loading||saving} className="ui-button ui-button-secondary" onClick={()=>{setNotice('');setRevision(v=>v+1)}}>تحديث العضويات</button>
       </div>
-      <p className="mt-2 text-sm leading-6 text-slate-600 dark:text-slate-300">هذه الحسابات منفصلة عن دفتر أجور الموظفين. تعرض العضويات الموجودة في هذا المحل فقط من الخادم. دعوة حسابات جديدة غير متاحة بعد.</p>
+      <p className="mt-2 text-sm leading-6 text-slate-600 dark:text-slate-300">هذه الحسابات منفصلة عن دفتر أجور الموظفين. العضوية مرتبطة بهذا المحل فقط. دعوة الموظف تتطلب حساب دخول مسجلاً مسبقاً وقبولاً من حسابه؛ لا تغيّر شروط الاشتراك.</p>
       {!loading && !error && !canManage && <p className="mt-2 text-sm">إدارة الأدوار والحالات غير متاحة على الخادم الحالي؛ القائمة للعرض فقط.</p>}
       {loading && <p role="status" className="mt-3 text-sm">جارٍ التحقق من عضويات المحل...</p>}
       {error && <p role="alert" className="mt-3 text-sm font-bold text-red-700">{error}</p>}
@@ -88,9 +112,18 @@ export function StaffMembershipsPanel({store}: {store: Store}) {
           <tbody>{rows.map(row=><tr key={row.id} className="border-b">
             <td className="p-2"><span className="block font-semibold">{row.userId===store.ownerUserId?'حسابك':'حساب موظف'}</span><span dir="ltr" className="block break-all text-xs text-slate-500">{row.userId}</span></td>
             <td className="p-2">{ROLE[row.role]}</td><td className="p-2">{STATUS[row.status]}</td>
-            {canManage && <td className="p-2">{isEditableStaffMembership(row) ? <button type="button" className="ui-button ui-button-secondary" disabled={saving} onClick={()=>edit(row)}>تعديل</button> : '—'}</td>}
+            {canManage && <td className="p-2">{isEditableStaffMembership(row) ? <button type="button" className="ui-button ui-button-secondary" disabled={saving} onClick={()=>edit(row)}>تعديل</button> : row.status==='invited' && row.role!=='owner' ? <button type="button" className="ui-button ui-button-secondary" disabled={saving} onClick={()=>void manageInvitation('cancel',row)}>إلغاء الدعوة</button> : '—'}</td>}
           </tr>)}</tbody>
         </table>
+      </div>}
+      {canManage && !loading && !error && <div className="mt-4 rounded-xl border p-4">
+        <h3 className="font-bold">دعوة موظف بحسابه الحالي</h3>
+        <p className="mt-1 text-sm">اطلب من الموظف معرّف حسابه من قسم دعوات المحلات. تنتهي الدعوة بعد سبعة أيام؛ لا ترسل كلمة المرور.</p>
+        <div className="mt-3 grid gap-3 sm:grid-cols-2">
+          <label className="text-sm font-bold">معرّف حساب الموظف<input dir="ltr" disabled={saving} className="mt-1 block min-h-12 w-full rounded-xl border px-3" value={inviteUserId} onChange={e=>setInviteUserId(e.target.value)} /></label>
+          <label className="text-sm font-bold">الدور<select disabled={saving} className="mt-1 block min-h-12 w-full rounded-xl border px-3" value={inviteRole} onChange={e=>setInviteRole(e.target.value==='manager'?'manager':'cashier')}><option value="cashier">كاشير</option><option value="manager">مدير</option></select></label>
+        </div>
+        <button type="button" className="ui-button ui-button-primary mt-3" disabled={saving||!inviteUserId.trim()} onClick={()=>void manageInvitation('create')}>إرسال الدعوة</button>
       </div>}
       {selected && canManage && !loading && !error && <div className="mt-4 rounded-xl border p-4">
         <h3 className="font-bold">تعديل عضوية الموظف</h3>

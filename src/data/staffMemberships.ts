@@ -103,3 +103,72 @@ export async function updateStaffMembership(store: Store, row: StaffMembership, 
     throw new Error('لم تتطابق نتيجة التعديل؛ حدّث العضويات للتحقق من الحالة.')
   }
 }
+
+const AUTH_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+export interface StaffInvitation {
+  id: string
+  storeId: string
+  storeName: string
+  role: StaffEditableRole
+  updatedAt: string
+  expiresAt: string
+}
+export function parseStaffInvitations(value: unknown): StaffInvitation[] {
+  if (!Array.isArray(value)) throw new Error('استجابة الدعوات غير صالحة.')
+  const ids = new Set<string>()
+  return value.map((item:unknown)=>{
+    if (!item || typeof item!=='object') throw new Error('بيانات الدعوة غير صالحة.')
+    const {id,store_id:storeId,store_name:storeName,role,updated_at:updatedAt,expires_at:expiresAt}=item as Record<string,unknown>
+    if (typeof id!=='string'||!AUTH_UUID.test(id)||ids.has(id)||typeof storeId!=='string'||!AUTH_UUID.test(storeId)||
+        typeof storeName!=='string'||!storeName.trim()||(role!=='manager'&&role!=='cashier')||
+        typeof updatedAt!=='string'||!Number.isFinite(Date.parse(updatedAt))||
+        typeof expiresAt!=='string'||!Number.isFinite(Date.parse(expiresAt))||Date.parse(expiresAt)<=Date.parse(updatedAt)) {
+      throw new Error('بيانات الدعوة غير صالحة.')
+    }
+    ids.add(id)
+    return {id,storeId,storeName,role,updatedAt,expiresAt}
+  })
+}
+async function verifyInvitationActor(expectedUserId:string) {
+  const client=getSupabaseClient()
+  const {data,error}=await client.auth.getSession()
+  if(error||!AUTH_UUID.test(expectedUserId)||data.session?.user.id!==expectedUserId) throw new Error('تغير حساب الدخول.')
+  return client
+}
+export async function readMyStaffInvitations(userId:string):Promise<{available:boolean;rows:StaffInvitation[]}> {
+  const client=await verifyInvitationActor(userId)
+  const {data,error}=await client.rpc('list_my_staff_invitations')
+  await verifyInvitationActor(userId)
+  if(error?.code==='PGRST202'||error?.code==='42883') return {available:false,rows:[]}
+  if(error) throw new Error('تعذر قراءة دعوات حسابك.')
+  return {available:true,rows:parseStaffInvitations(data)}
+}
+export async function createStaffInvitation(store:Store,userId:string,role:StaffEditableRole):Promise<void> {
+  const target=userId.trim().toLowerCase()
+  if(!AUTH_UUID.test(target)||(role!=='manager'&&role!=='cashier')) throw new Error('أدخل معرّف حساب الموظف واختر دوره.')
+  const {client,ownerId,verifyOwner}=await verifiedStaffOwner(store)
+  if(target===ownerId) throw new Error('لا يمكنك دعوة حساب المالك نفسه.')
+  const {data,error}=await client.rpc('create_staff_invitation',{p_store_id:store.id,p_user_id:target,p_role:role})
+  if(error) throw new Error('لم تُؤكد الدعوة. تحقق من المعرّف وراجع العضويات قبل المحاولة مجدداً.')
+  await verifyOwner()
+  if(!data||data.store_id!==store.id||data.user_id!==target||data.role!==role||data.status!=='invited') throw new Error('لم تتطابق نتيجة الدعوة.')
+}
+async function sendInvitationResponse(userId:string,storeId:string,id:string,updatedAt:string,action:'accept'|'decline'|'cancel',targetUserId:string) {
+  const client=await verifyInvitationActor(userId)
+  const {data,error}=await client.rpc('respond_staff_invitation',{
+    p_store_id:storeId,p_membership_id:id,p_expected_updated_at:updatedAt,p_action:action,
+  })
+  if(error) throw new Error(error.message==='staff_invitation_expired'?'انتهت صلاحية الدعوة. اطلب دعوة جديدة.':'لم يتم تأكيد الإجراء. حدّث الدعوات للتحقق قبل إعادة المحاولة.')
+  await verifyInvitationActor(userId)
+  if(!data||data.id!==id||data.store_id!==storeId||data.user_id!==targetUserId||data.outcome!==action) throw new Error('لم تتطابق نتيجة الدعوة.')
+}
+export async function respondToMyStaffInvitation(userId:string,row:StaffInvitation,action:'accept'|'decline'):Promise<void> {
+  if(action!=='accept'&&action!=='decline') throw new Error('إجراء دعوة غير صالح.')
+  await sendInvitationResponse(userId,row.storeId,row.id,row.updatedAt,action,userId)
+}
+export async function cancelStaffInvitation(store:Store,row:StaffMembership):Promise<void> {
+  if(row.status!=='invited'||row.role==='owner') throw new Error('لا يمكن إلغاء هذه العضوية.')
+  const {ownerId,verifyOwner}=await verifiedStaffOwner(store)
+  await sendInvitationResponse(ownerId,store.id,row.id,row.updatedAt,'cancel',row.userId)
+  await verifyOwner()
+}
