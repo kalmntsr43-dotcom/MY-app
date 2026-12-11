@@ -10,6 +10,22 @@ beforeEach(async () => {
 })
 
 describe('التقارير', () => {
+  it('يعزل الحركات النقدية بين المحلات ويستبعد الرصيد الافتتاحي', async () => {
+    const timestamp = new Date().toISOString()
+    const base = { createdAt: timestamp, updatedAt: timestamp, dateKey: '2026-12-06', referenceId: 'ref', description: 'test' }
+    await db.cashMovements.bulkPut([
+      { ...base, id: 'a', storeId: 's1', type: 'sale', direction: 'in', amount: 300 },
+      { ...base, id: 'b', storeId: 's1', type: 'expense', direction: 'out', amount: 450 },
+      { ...base, id: 'c', storeId: 's1', type: 'opening', direction: 'in', amount: 1000 },
+      { ...base, id: 'd', storeId: 's2', type: 'sale', direction: 'in', amount: 900 },
+    ])
+    const report = await buildStoreReport('s1', 'today', new Date('2026-12-06T12:00:00+03:00'))
+    expect(report.cashIn).toBe(300)
+    expect(report.cashOut).toBe(450)
+    expect(report.netCashFlow).toBe(-150)
+    expect(report.profit).toBe(0)
+  })
+
   it('يحسب اليوم ويحسب كمية كل منتج والداخل للمصرفات والديون', async () => {
     const timestamp = new Date().toISOString()
     await db.stores.put({
@@ -190,4 +206,84 @@ describe('التقارير', () => {
     expect(getReportRange('month', date)).toEqual({ start: '2026-12-01', end: '2026-12-06' })
     expect(getReportRange('year', date)).toEqual({ start: '2026-01-01', end: '2026-12-06' })
   })
+})
+
+it('reconciles discounted category and variant revenue with invoice totals including rounding and zero-price lines', async () => {
+  const timestamp = new Date().toISOString()
+  await db.sales.put({
+    id: 'discounted-sale', storeId: 's1', createdAt: timestamp, updatedAt: timestamp,
+    dateKey: '2026-12-06', status: 'confirmed', idempotencyKey: 'discounted-sale-key',
+    subtotal: 300, discount: 100, total: 200, cashPaid: 200, creditPaid: 0,
+    lines: [100, 100, 100, 0].map((amount, index) => ({
+      productId: 'p' + index, categorySnapshot: 'category' + index,
+      quantity: 1, enteredQuantity: 1, enteredUnit: 'piece' as const,
+      unitPrice: amount, lineTotal: [67, 67, 66, 0][index], cost: 0, costKnown: true,
+    })),
+  })
+  const report = await buildStoreReport('s1', 'today', new Date('2026-12-06T12:00:00+03:00'))
+  expect(report.sales).toBe(200)
+  expect(report.categoryProfitability.reduce((sum, row) => sum + row.netSales, 0)).toBe(200)
+  expect(report.variantProfitability.reduce((sum, row) => sum + row.netSales, 0)).toBe(200)
+  expect(report.categoryProfitability.find(row => row.category === 'category3')?.netSales).toBe(0)
+  expect(report.variantProfitability.map(row => row.netSales).sort((a, b) => a - b)).toEqual([0, 66, 67, 67])
+})
+
+it('reconciles discounted sales and recorded refunds without deducting discounts twice', async () => {
+  const timestamp = new Date().toISOString()
+  const base = { storeId: 's1', createdAt: timestamp, updatedAt: timestamp, dateKey: '2026-12-06' }
+  await db.sales.put({ ...base, id: 'discounted-return-sale', status: 'confirmed', idempotencyKey: 'discounted-return-sale-key', subtotal: 1000, discount: 200, total: 800, cashPaid: 800, creditPaid: 0,
+    lines: [{ productId: 'p1', quantity: 2, enteredQuantity: 2, enteredUnit: 'piece', unitPrice: 500, lineTotal: 800, cost: 400, costKnown: true }] })
+  await db.saleReturns.put({ ...base, id: 'discounted-return', saleId: 'discounted-return-sale', lines: [{ productId: 'p1', quantity: 1, amount: 400, cost: 200 }], totalAmount: 400, refundMode: 'cash', idempotencyKey: 'discounted-return-key' })
+  const report = await buildStoreReport('s1', 'today', new Date('2026-12-06T12:00:00+03:00'))
+  expect(report.sales).toBe(400)
+  expect(report.costOfGoods).toBe(200)
+  expect(report.profit).toBe(200)
+  expect(report.categoryProfitability[0]).toMatchObject({ netSales: 400, netCost: 200, grossProfit: 200 })
+  expect(report.variantProfitability[0]).toMatchObject({ netSales: 400, netCost: 200, grossProfit: 200 })
+})
+
+it('reconciles net purchase averages with supplier returns from earlier invoices', async () => {
+  const timestamp = new Date().toISOString()
+  const base = { storeId: 's1', createdAt: timestamp, updatedAt: timestamp }
+  await db.purchases.bulkPut([
+    { ...base, id: 'old-purchase', dateKey: '2026-12-05', supplierId: 'supplier1', status: 'confirmed', idempotencyKey: 'old-purchase-key', total: 3000, cashPaid: 3000, creditPaid: 0, lines: [{ lineId: 'old-line', productId: 'p1', quantity: 2, enteredQuantity: 2, enteredUnit: 'piece', unitCost: 1500, lineTotal: 3000 }] },
+    { ...base, id: 'new-purchase', dateKey: '2026-12-06', supplierId: 'supplier1', status: 'confirmed', idempotencyKey: 'new-purchase-key', total: 10000, cashPaid: 10000, creditPaid: 0, lines: [{ lineId: 'new-line', productId: 'p1', quantity: 10, enteredQuantity: 10, enteredUnit: 'piece', unitCost: 1000, lineTotal: 10000 }] },
+  ])
+  await db.purchaseReturns.put({ ...base, id: 'old-purchase-return', dateKey: '2026-12-06', purchaseId: 'old-purchase', idempotencyKey: 'old-purchase-return-key', totalAmount: 3000, lines: [{ purchaseLineId: 'old-line', productId: 'p1', quantity: 2, amount: 3000 }] })
+  const report = await buildStoreReport('s1', 'today', new Date('2026-12-06T12:00:00+03:00'))
+  expect(report.netPurchaseAmount).toBe(7000)
+  expect(report.supplierPurchaseAnalysis[0].netPurchaseAmount).toBe(7000)
+  expect(report.productPurchaseAnalysis[0]).toMatchObject({ netQuantity: 8, netAmount: 7000, averageUnitCost: 875 })
+  expect(report.productPurchaseAnalysis[0].supplierComparison[0]).toMatchObject({ netQuantity: 8, netAmount: 7000, averageUnitCost: 875 })
+})
+
+it('keeps return-only suppliers in financial totals but excludes them from price ranking', async () => {
+  const timestamp = new Date().toISOString()
+  const base = { storeId: 's1', createdAt: timestamp, updatedAt: timestamp }
+  await db.purchases.put({ ...base, id: 'prior-invoice', dateKey: '2026-12-05', supplierId: 'supplier-return-only', status: 'confirmed', idempotencyKey: 'prior-invoice-key', total: 500, cashPaid: 500, creditPaid: 0, lines: [{ productId: 'p1', quantity: 1, enteredQuantity: 1, enteredUnit: 'piece', unitCost: 500, lineTotal: 500 }] })
+  await db.purchaseReturns.put({ ...base, id: 'return-only', dateKey: '2026-12-06', purchaseId: 'prior-invoice', idempotencyKey: 'return-only-key', totalAmount: 500, lines: [{ productId: 'p1', quantity: 1, amount: 500 }] })
+  const report = await buildStoreReport('s1', 'today', new Date('2026-12-06T12:00:00+03:00'))
+  expect(report.netPurchaseAmount).toBe(-500)
+  expect(report.supplierPurchaseAnalysis[0]).toMatchObject({ supplierId: 'supplier-return-only', invoiceCount: 0, returnedAmount: 500, netPurchaseAmount: -500 })
+  expect(report.productPurchaseAnalysis[0]).toMatchObject({ netQuantity: -1, netAmount: -500, supplierComparison: [] })
+})
+
+it('attributes legacy returns to the original variant and category even outside the report period', async () => {
+  const timestamp = new Date().toISOString()
+  const base = { storeId: 's1', createdAt: timestamp, updatedAt: timestamp }
+  await db.sales.put({...base,id:'legacy-sale',dateKey:'2026-12-05',status:'confirmed',idempotencyKey:'legacy-sale-key',subtotal:500,discount:0,total:500,cashPaid:500,creditPaid:0,lines:[{lineId:'legacy-line',productId:'p1',variantId:'v1',variantLabelSnapshot:'أحمر',categorySnapshot:'ملابس',quantity:1,enteredQuantity:1,enteredUnit:'piece',unitPrice:500,lineTotal:500,cost:300,costKnown:true}]})
+  await db.saleReturns.put({...base,id:'legacy-return',dateKey:'2026-12-06',saleId:'legacy-sale',lines:[{saleLineId:'legacy-line',productId:'p1',quantity:1,amount:500,cost:300}],totalAmount:500,refundMode:'cash',idempotencyKey:'legacy-return-key'})
+  const report = await buildStoreReport('s1','today',new Date('2026-12-06T12:00:00+03:00'))
+  expect(report.categoryProfitability.find(row=>row.category==='ملابس')?.netSales).toBe(-500)
+  expect(report.variantProfitability[0]).toMatchObject({netSales:-500,netCost:-300,grossProfit:-200})
+  expect(report.variantProfitability[0].name).toContain('أحمر')
+})
+
+it('matches legacy purchase returns to the original invoice variant', async () => {
+  const timestamp = new Date().toISOString()
+  const base = {storeId:'s1',createdAt:timestamp,updatedAt:timestamp}
+  await db.purchases.put({...base,id:'variant-purchase',dateKey:'2026-12-05',supplierId:'supplier1',status:'confirmed',idempotencyKey:'variant-purchase-key',total:500,cashPaid:500,creditPaid:0,lines:[{lineId:'variant-line',productId:'p1',variantId:'v1',variantLabelSnapshot:'أحمر',quantity:1,enteredQuantity:1,enteredUnit:'piece',unitCost:500,lineTotal:500}]})
+  await db.purchaseReturns.put({...base,id:'variant-purchase-return',dateKey:'2026-12-06',purchaseId:'variant-purchase',idempotencyKey:'variant-purchase-return-key',totalAmount:500,lines:[{purchaseLineId:'variant-line',productId:'p1',quantity:1,amount:500}]})
+  const report = await buildStoreReport('s1','today',new Date('2026-12-06T12:00:00+03:00'))
+  expect(report.productPurchaseAnalysis[0]).toMatchObject({variantLabel:'أحمر',netQuantity:-1,netAmount:-500})
 })

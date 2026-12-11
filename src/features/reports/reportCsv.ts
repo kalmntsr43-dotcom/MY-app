@@ -20,14 +20,20 @@ export function buildReportCsv(report: ReportData): string {
     ['صافي المبيعات', report.sales], ['إجمالي المبيعات قبل المرتجعات', report.grossSales],
     ['مرتجعات المبيعات', report.returnedSales], ['تكلفة البضاعة المباعة', report.costOfGoods],
     ['المصروفات', report.expenses], ['تكلفة التالف', report.damageCost],
-    ['صافي الربح التقديري', report.profit], ['المقبوضات', report.cashIn],
-    ['المدفوعات', report.cashOut], ['رصيد الصندوق الحالي', report.cashBalance],
+    ['صافي الربح التقديري قبل الأجور', report.profit], ['المقبوضات', report.cashIn],
+    ['المدفوعات', report.cashOut], ['صافي الحركة النقدية للفترة (دون الافتتاح)', report.netCashFlow], ['رصيد الصندوق الحالي', report.cashBalance],
     ['ديون العملاء الحالية', report.currentCustomerDebt], ['ديون الموردين الحالية', report.currentSupplierDebt],
     ['إجمالي المشتريات', report.purchaseAmount], ['مرتجعات المشتريات', report.purchaseReturnAmount],
     ['صافي المشتريات', report.netPurchaseAmount], ['مدفوع المشتريات نقداً', report.purchaseCashPaid],
     ['المشتريات الآجلة', report.purchaseCreditPaid],
   ]
   for (const [label, value] of summary) rows.push(['الملخص', label, '', '', value])
+  if (report.payrollExpense !== null && report.profitAfterPayroll !== null) {
+    rows.push(['الملخص', 'صافي مصروف الأجور', '', '', report.payrollExpense])
+    rows.push(['الملخص', 'الربح التقديري بعد الأجور', '', '', report.profitAfterPayroll])
+  } else {
+    rows.push(['تنبيه', 'استحقاقات الموظفين', '', '', '', '', '', 'الربح لا يشمل استحقاقات سجل الأجور المستقل'])
+  }
   if (report.hasUnknownCosts) rows.push(['تنبيه', 'تكاليف شراء غير معروفة', '', report.unknownCostLineCount, '', '', '', 'الربح تقديري'])
   for (const item of report.productQuantities) rows.push(['كميات المنتجات', item.name, '', item.quantity])
   for (const item of report.categoryProfitability) {
@@ -43,7 +49,7 @@ export function buildReportCsv(report: ReportData): string {
       'نقداً: ' + item.cashPaid + '؛ آجل: ' + item.creditPaid])
   }
   for (const item of report.productPurchaseAnalysis) {
-    rows.push(['تكلفة شراء الأصناف', item.productName, item.category, item.netQuantity, item.netAmount, item.averageUnitCost, '',
+    rows.push(['تكلفة شراء الأصناف', item.productName, item.category, item.netQuantity, item.netAmount, item.netQuantity > 0 ? item.averageUnitCost : 'غير متاح', '',
       item.variantLabel + '؛ تكلفة الوحدة ' + item.costUnitLabel])
     for (const supplier of item.supplierComparison) {
       rows.push(['مقارنة الموردين', supplier.name, item.productName, supplier.netQuantity, supplier.netAmount, supplier.averageUnitCost, '',

@@ -1,13 +1,15 @@
 import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { db } from '../data/db'
-import { closePayTerm, createPayTerm, postEmployeeMovement, recordWork, reverseEmployeeMovement } from './employeeLedger'
+import type { EmployeeLedgerEntry } from './types'
+import { calculatePeriodPayrollExpense, closePayTerm, createPayTerm, postEmployeeMovement, recordWork, reverseEmployeeMovement } from './employeeLedger'
 
 const timestamp = '2026-12-10T00:00:00.000Z'
 
 beforeEach(async () => {
   await db.delete()
   await db.open()
+  await db.cashAccounts.put({ id: 'cash-1', storeId: 'store-1', balance: 5000, openingBalance: 5000, openedDateKey: '2026-12-10', createdAt: timestamp, updatedAt: timestamp })
   await db.employees.put({
     id: 'employee-1',
     storeId: 'store-1',
@@ -187,5 +189,48 @@ describe('إغلاق اتفاق الأجر', () => {
 
     await closePayTerm('store-1', term.id, '2026-12-09')
     expect((await db.employeePayTerms.get(term.id))?.effectiveTo).toBe('2026-12-09')
+  })
+})
+
+describe('period payroll expense', () => {
+  const row = (id: string, movementType: EmployeeLedgerEntry['movementType'], amountYer: number, payableDelta: number, extra: Partial<EmployeeLedgerEntry> = {}): EmployeeLedgerEntry => ({
+    id, movementType, amountYer, payableDelta, advanceBalanceDelta: 0, storeId: 'store-1', employeeId: 'employee-1', dateKey: '2026-12-10', createdAt: timestamp, updatedAt: timestamp, description: 'test', idempotencyKey: id, ...extra,
+  })
+  it('counts accruals and deductions without double-counting cash payments or advances', () => {
+    const rows = [row('w', 'wage_accrual', 20000, 20000), row('b', 'bonus_accrual', 5000, 5000), row('d', 'deduction', 2000, -2000), row('p', 'payment', 10000, -10000), row('a', 'advance_issued', 3000, 0, { advanceBalanceDelta: 3000 }), row('other', 'wage_accrual', 99999, 99999, { storeId: 'store-2' })]
+    expect(calculatePeriodPayrollExpense(rows, 'store-1', '2026-12-10', '2026-12-10')).toBe(23000)
+  })
+  it('recognizes reversal of a prior period accrual on the reversal date', () => {
+    const rows = [row('original', 'bonus_accrual', 5000, 5000, { dateKey: '2026-12-09' }), row('reverse', 'reversal', 5000, -5000, { reversalOfId: 'original' })]
+    expect(calculatePeriodPayrollExpense(rows, 'store-1', '2026-12-10', '2026-12-10')).toBe(-5000)
+    expect(calculatePeriodPayrollExpense(rows, 'store-1', '2026-12-09', '2026-12-10')).toBe(0)
+    expect(() => calculatePeriodPayrollExpense([rows[1]], 'store-1', '2026-12-10', '2026-12-10')).toThrow()
+  })
+})
+
+describe('local employee cash integration', () => {
+  const base = { storeId: 'store-1', employeeId: 'employee-1', dateKey: '2026-12-10', description: 'test' }
+  it('posts cash once, reverses once, and does not charge accruals', async () => {
+    await postEmployeeMovement({...base, movementType: 'bonus_accrual', amountYer: 9000})
+    expect((await db.cashAccounts.get('cash-1'))?.balance).toBe(5000)
+    const input = {...base, movementType: 'payment' as const, amountYer: 2000, idempotencyKey: 'cash-pay'}
+    const payment = await postEmployeeMovement(input)
+    await postEmployeeMovement(input)
+    expect((await db.cashAccounts.get('cash-1'))?.balance).toBe(3000)
+    await reverseEmployeeMovement('store-1','employee-1',payment.id,'test')
+    await reverseEmployeeMovement('store-1','employee-1',payment.id,'test')
+    expect((await db.cashAccounts.get('cash-1'))?.balance).toBe(5000)
+    expect(await db.cashMovements.count()).toBe(2)
+  })
+  it('rejects insufficient cash without saving a ledger entry', async () => {
+    await expect(postEmployeeMovement({...base, movementType:'advance_issued', amountYer:6000})).rejects.toThrow('المبلغ أكبر من الموجود في الصندوق.')
+    expect(await db.employeeLedgerEntries.count()).toBe(0)
+    expect(await db.cashMovements.count()).toBe(0)
+    expect((await db.cashAccounts.get('cash-1'))?.balance).toBe(5000)
+  })
+  it('returns cash when an advance is repaid', async () => {
+    await postEmployeeMovement({...base, movementType:'advance_issued', amountYer:2000})
+    await postEmployeeMovement({...base, movementType:'advance_repayment', amountYer:1000})
+    expect((await db.cashAccounts.get('cash-1'))?.balance).toBe(4000)
   })
 })

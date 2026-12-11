@@ -53,3 +53,16 @@ describe('اختيار محلات مساحة العمل', () => {
     expect(getAvailableWorkspaceStores([otherUserPending], new Set(), 'current-user')).toEqual([])
   })
 })
+
+describe('workspace membership isolation', () => {
+  it('excludes a linked store when active membership is missing, even for its local owner', () => {
+    expect(getAvailableWorkspaceStores([baseStore], new Set(), 'current-user')).toEqual([])
+  })
+  it('allows a non-owner only through an authorized cloud membership', () => {
+    expect(getAvailableWorkspaceStores([baseStore], new Set([baseStore.id]), 'employee')).toEqual([baseStore])
+    expect(getAvailableWorkspaceStores([baseStore], new Set(), 'employee')).toEqual([])
+  })
+  it('excludes incomplete stores even with a cloud membership', () => {
+    expect(getAvailableWorkspaceStores([{ ...baseStore, onboardingCompleted: false }], new Set([baseStore.id]), 'current-user')).toEqual([])
+  })
+})

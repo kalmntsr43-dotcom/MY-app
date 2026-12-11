@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { AuthScreen } from "./features/auth/AuthScreen";
 import { getSupabaseClient } from "./supabaseClient";
 import {
@@ -36,10 +36,18 @@ function LoadingScreen() {
 
 export default function App() {
   const [authLoading, setAuthLoading] = useState(true);
+  const [recovering, setRecovering] = useState(false);
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [recoveryBusy, setRecoveryBusy] = useState(false);
+  const [recoveryError, setRecoveryError] = useState("");
   const [authenticated, setAuthenticated] = useState(false);
+  const [sessionUserId, setSessionUserId] = useState<string | null>(null);
+  const currentUserId = useRef<string | null>(null);
   const [authError, setAuthError] = useState("");
   const [loading, setLoading] = useState(false);
   const [access, setAccess] = useState<AccessState | null>(null);
+  const [verifiedUserId, setVerifiedUserId] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [activationCode, setActivationCode] = useState("");
   const [activationBusy, setActivationBusy] = useState(false);
@@ -52,8 +60,23 @@ export default function App() {
 
     try {
       const client = getSupabaseClient();
-      const authState = client.auth.onAuthStateChange((_event, session) => {
+      const authState = client.auth.onAuthStateChange((event, session) => {
         if (active) {
+          if (event === "PASSWORD_RECOVERY") setRecovering(true);
+          if (event === "SIGNED_OUT") {
+            setVerifiedUserId(null);
+            setRecovering(false);
+            setNewPassword("");
+            setConfirmPassword("");
+            setRecoveryError("");
+            setActivationCode("");
+            setActivationError("");
+            setShowActivation(false);
+            setAccess(null);
+          }
+          if (currentUserId.current !== (session?.user.id ?? null)) setActivationBusy(false);
+          currentUserId.current = session?.user.id ?? null;
+          setSessionUserId(currentUserId.current);
           setAuthenticated(Boolean(session));
           setAuthLoading(false);
           setAuthError("");
@@ -64,6 +87,8 @@ export default function App() {
       void client.auth.getSession().then(({ data, error }) => {
         if (!active) return;
         if (error) throw error;
+        currentUserId.current = data.session?.user.id ?? null;
+        setSessionUserId(currentUserId.current);
         setAuthenticated(Boolean(data.session));
         setAuthLoading(false);
       }).catch((error: unknown) => {
@@ -83,7 +108,7 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (!authenticated) {
+    if (!authenticated || recovering) {
       setAccess(null);
       setLoading(false);
       setErrorMessage(null);
@@ -91,42 +116,85 @@ export default function App() {
     }
 
     let active = true;
+    setAccess(null);
     setLoading(true);
     setErrorMessage(null);
     getAppAccess()
-      .then((state) => { if (active) setAccess(state); })
+      .then((state) => { if (active) { setAccess(state); setVerifiedUserId(sessionUserId); } })
       .catch((error: unknown) => { if (active) setErrorMessage(getErrorMessage(error)); })
       .finally(() => { if (active) setLoading(false); });
 
     return () => { active = false; };
-  }, [authenticated]);
+  }, [authenticated, recovering, sessionUserId]);
 
   function signOut() {
     void getSupabaseClient().auth.signOut();
   }
 
   function refreshAccessStatus() {
+    const userId = currentUserId.current;
+    if (!userId) return;
     setLoading(true);
     setErrorMessage(null);
     getAppAccess()
-      .then(setAccess)
-      .catch((error: unknown) => setErrorMessage(getErrorMessage(error)))
-      .finally(() => setLoading(false));
+      .then(state => { if (currentUserId.current === userId) { setAccess(state); setVerifiedUserId(userId); } })
+      .catch((error: unknown) => { if (currentUserId.current === userId) setErrorMessage(getErrorMessage(error)); })
+      .finally(() => { if (currentUserId.current === userId) setLoading(false); });
   }
 
   function activateSubscription() {
+    const userId = currentUserId.current;
+    if (!userId || activationBusy || !activationCode.trim()) return;
     setActivationBusy(true);
     setActivationError("");
     redeemActivationCode(activationCode)
       .then((state) => {
+        if (currentUserId.current !== userId) return;
+        setVerifiedUserId(userId);
         setAccess(state);
         setActivationCode("");
       })
-      .catch((error: unknown) => setActivationError(getErrorMessage(error)))
-      .finally(() => setActivationBusy(false));
+      .catch((error: unknown) => { if (currentUserId.current === userId) setActivationError(getErrorMessage(error)); })
+      .finally(() => { if (currentUserId.current === userId) setActivationBusy(false); });
+  }
+
+  async function completeRecovery() {
+    if (recoveryBusy) return;
+    if (newPassword.length < 8 || newPassword !== confirmPassword) {
+      setRecoveryError("استخدم 8 أحرف على الأقل وتأكد من تطابق كلمتي المرور.");
+      return;
+    }
+    setRecoveryBusy(true);
+    setRecoveryError("");
+    try {
+      const { error } = await getSupabaseClient().auth.updateUser({ password: newPassword });
+      if (error) throw error;
+      setNewPassword("");
+      setConfirmPassword("");
+      const { error: signOutError } = await getSupabaseClient().auth.signOut();
+      if (signOutError) throw signOutError;
+      setRecovering(false);
+    } catch {
+      setRecoveryError("تعذر إكمال الاستعادة أو تسجيل الخروج. حاول مرة أخرى أو اختر تسجيل الخروج.");
+    } finally {
+      setRecoveryBusy(false);
+    }
   }
 
   if (authLoading) return <LoadingScreen />;
+  if (recovering && authenticated) return (
+    <main dir="rtl" className="flex min-h-screen items-center justify-center bg-slate-50 p-6">
+      <form onSubmit={event => { event.preventDefault(); void completeRecovery(); }} className="w-full max-w-sm space-y-4 rounded-2xl bg-white p-6 shadow">
+        <h1 className="text-xl font-bold">تعيين كلمة مرور جديدة</h1>
+        <p className="text-sm text-slate-600">بعد حفظ كلمة المرور، سجّل الدخول مجدداً باستخدام كلمة المرور الجديدة.</p>
+        <label className="block">كلمة المرور الجديدة<input type="password" autoComplete="new-password" required minLength={8} value={newPassword} onChange={event => setNewPassword(event.target.value)} className="mt-1 w-full rounded-xl border p-3" /></label>
+        <label className="block">تأكيد كلمة المرور<input type="password" autoComplete="new-password" required minLength={8} value={confirmPassword} onChange={event => setConfirmPassword(event.target.value)} className="mt-1 w-full rounded-xl border p-3" /></label>
+        {recoveryError && <p role="alert" className="text-sm text-red-700">{recoveryError}</p>}
+        <button type="submit" disabled={recoveryBusy} className="ui-button ui-button-primary w-full">{recoveryBusy ? "جارٍ الحفظ..." : "حفظ كلمة المرور"}</button>
+        <button type="button" disabled={recoveryBusy} onClick={signOut} className="ui-button ui-button-secondary w-full">إلغاء وتسجيل الخروج</button>
+      </form>
+    </main>
+  );
 
   if (authError) {
     return (
@@ -144,6 +212,7 @@ export default function App() {
 
   if (!authenticated) return <AuthScreen />;
   if (loading) return <LoadingScreen />;
+  if (access !== null && verifiedUserId !== sessionUserId) return <LoadingScreen />;
 
   if (errorMessage !== null) {
     return (
@@ -183,7 +252,7 @@ export default function App() {
     const message = isBlocked
       ? "يرجى التواصل مع المسؤول لإعادة تفعيل الحساب."
       : isExpired
-        ? "انتهت مدة التجربة المجانية. أدخل كود التفعيل الذي حصلت عليه لتجديد صلاحية الحساب. ستبقى بيانات محلك محفوظة."
+        ? "انتهت مدة التجربة المجانية أو الاشتراك. أدخل كود التفعيل الذي حصلت عليه لتجديد صلاحية الحساب. ستبقى بيانات محلك محفوظة."
         : "لا يمكن فتح التطبيق حالياً. تواصل مع إدارة التطبيق.";
 
     return (
@@ -222,6 +291,11 @@ export default function App() {
           الاشتراك فعّال حتى {new Date(access.subscriptionUntil).toLocaleDateString("ar-YE")}
         </div>
       )}
+      {access.remainingDays > 0 && access.remainingDays <= 7 && (access.accessMode === "trial" || access.accessMode === "subscription") && (
+        <div dir="rtl" role="status" className="border-b border-amber-300 bg-amber-50 px-4 py-2.5 text-center text-sm font-semibold text-amber-900">
+          تنتهي صلاحية حسابك خلال {access.remainingDays} أيام. يمكنك تمديد الاشتراك بكود التفعيل قبل انتهائه.
+        </div>
+      )}
       <div dir="rtl" className="border-b border-slate-200 bg-white px-4 py-3 text-center shadow-[0_2px_8px_rgba(15,34,56,0.025)]">
         <button type="button" onClick={() => { setShowActivation((value) => !value); setActivationError(""); }} className="text-sm font-bold text-[#0f2a47] underline underline-offset-4">
           {showActivation ? "إخفاء حقل كود التفعيل" : "لدي كود تفعيل أو أريد تمديد الاشتراك"}
@@ -244,7 +318,7 @@ export default function App() {
         )}
         {showActivation && activationError && <p role="alert" className="mx-auto mt-2 max-w-xl rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">{activationError}</p>}
       </div>
-      <Suspense fallback={<LoadingScreen />}><ShopWorkspace /></Suspense>
+      <Suspense fallback={<LoadingScreen />}><ShopWorkspace key={sessionUserId} /></Suspense>
     </>
   );
 }

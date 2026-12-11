@@ -36,7 +36,9 @@ type WorkspaceLayoutMode = 'phone' | 'desktop'
 
 function readLayoutMode(): WorkspaceLayoutMode {
   try {
-    return window.localStorage.getItem(LAYOUT_MODE_KEY) === 'desktop' ? 'desktop' : 'phone'
+    const saved = window.localStorage.getItem(LAYOUT_MODE_KEY)
+    if (saved === 'desktop' || saved === 'phone') return saved
+    return window.matchMedia('(min-width: 1024px)').matches ? 'desktop' : 'phone'
   } catch {
     return 'phone'
   }
@@ -70,7 +72,8 @@ const navigationGroups = [
     ],
   },
 ]
-const mobilePrimary = ['/', '/pos', '/products', '/employees']
+const retailMobilePrimary = ['/', '/pos', '/products', '/cash']
+const restaurantMobilePrimary = ['/', '/cash', '/debts', '/reports']
 
 function DatabaseLifecycleNoticeBanner() {
   const [notice, setNotice] = useState<DatabaseLifecycleNotice | null>(null)
@@ -100,9 +103,9 @@ function LoadingWorkspace() {
   return (
     <>
       <DatabaseLifecycleNoticeBanner />
-    <div dir="rtl" className="flex min-h-[55vh] items-center justify-center p-6">
+    <div dir="rtl" role="status" aria-live="polite" className="flex min-h-[55vh] items-center justify-center p-6">
       <div className="w-full max-w-sm rounded-3xl border border-slate-200 bg-white p-6 text-center shadow-sm">
-        <div className="mx-auto mb-4 h-9 w-9 animate-spin rounded-full border-4 border-slate-200 border-t-[#e8590c]" />
+        <div aria-hidden="true" className="mx-auto mb-4 h-9 w-9 animate-spin rounded-full border-4 border-slate-200 border-t-[#e8590c]" />
         <p className="font-bold text-slate-800">نجهّز مساحة المحل...</p>
         <p className="mt-1 text-sm text-slate-500">لحظات ونفتح لك بيانات محلك</p>
       </div>
@@ -127,8 +130,9 @@ function WorkspaceError({ message, retry }: { message: string; retry: () => void
 }
 
 export default function ShopWorkspace() {
-  const { dark, toggleDark } = useWorkspaceTheme()
+  const { dark, toggleDark, mode, setMode } = useWorkspaceTheme()
   const [store, setStore] = useState<StoreType | null>(null)
+  const activeStoreKey = useRef(ACTIVE_STORE_KEY)
   const [availableStores, setAvailableStores] = useState<StoreType[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -136,6 +140,16 @@ export default function ShopWorkspace() {
   const [layoutMode, setLayoutMode] = useState<WorkspaceLayoutMode>(readLayoutMode)
   const [isAdmin, setIsAdmin] = useState(false)
   const [syncNotice, setSyncNotice] = useState('')
+  const [online, setOnline] = useState(() => navigator.onLine)
+  useEffect(() => {
+    const update = () => setOnline(navigator.onLine)
+    window.addEventListener('online', update)
+    window.addEventListener('offline', update)
+    return () => {
+      window.removeEventListener('online', update)
+      window.removeEventListener('offline', update)
+    }
+  }, [])
   const [productSyncConflict, setProductSyncConflict] = useState<{ id: string; name: string } | null>(null)
   const moreTriggerRef = useRef<HTMLButtonElement>(null)
   const moreDialogRef = useRef<HTMLElement>(null)
@@ -207,10 +221,11 @@ export default function ShopWorkspace() {
         userResult.session.user.id,
       )
       setAvailableStores(stores)
-      const preferredId = localStorage.getItem(ACTIVE_STORE_KEY)
+      activeStoreKey.current = `${ACTIVE_STORE_KEY}:${userResult.session.user.id}`
+      const preferredId = localStorage.getItem(activeStoreKey.current)
       const active = stores.find((item) => item.id === preferredId) ?? (stores.length === 1 ? stores[0] : null)
       setStore(active)
-      if (active) localStorage.setItem(ACTIVE_STORE_KEY, active.id)
+      if (active) localStorage.setItem(activeStoreKey.current, active.id)
     } catch (caught) {
       setError(
         isStaleDatabaseClientError(caught)
@@ -233,6 +248,8 @@ export default function ShopWorkspace() {
   }, [layoutMode])
 
   useEffect(() => {
+    setSyncNotice('')
+    setProductSyncConflict(null)
     if (!store?.id) return
 
     let active = true
@@ -246,14 +263,17 @@ export default function ShopWorkspace() {
         // The pull cursor advances only after each complete local transaction commits.
         await processStoreSync(store.id)
         const refreshedStore = await db.stores.get(store.id)
+        if (!active) return
         if (refreshedStore && refreshedStore.syncStatus !== store.syncStatus) setStore(refreshedStore)
         setSyncNotice('')
         setProductSyncConflict(null)
       } catch (caught) {
         // Keep local data and the durable outbox intact, but surface blocked sync
         // states so the owner knows the device is not yet synchronized.
+        if (!active) return
         setSyncNotice(caught instanceof Error ? caught.message : 'تعذرت مزامنة بيانات المحل؛ ستتم إعادة المحاولة لاحقاً.')
         const conflict = await getProductSyncConflict(store.id)
+        if (!active) return
         if (conflict) {
           const product = conflict.payload.product as Record<string, unknown> | undefined
           setProductSyncConflict({
@@ -335,10 +355,11 @@ export default function ShopWorkspace() {
   const visibleNavigationGroups = useMemo(() => {
     const groups = navigationGroups.map((group) => ({
       ...group,
+      title: store?.activity === 'restaurant' && group.title === 'إدارة البضاعة' ? 'مخزون ومستلزمات المطعم' : store?.activity === 'restaurant' && group.title === 'الرئيسية والبيع' ? 'إدارة المطعم' : group.title,
       items: group.items
-        .filter((item) => item.to !== '/restaurant')
-        .map((item) => item.to === '/' && store?.activity === 'restaurant'
-          ? { ...item, label: 'المطعم والطلبات', mobile: 'المطعم', icon: ChefHat }
+        .filter((item) => item.to !== '/restaurant' && !(store?.activity === 'restaurant' && item.to === '/pos'))
+        .map((item) => store?.activity === 'restaurant'
+          ? { ...item, ...(item.to === '/' ? { label: 'المطعم والطلبات', mobile: 'المطعم', icon: ChefHat } : item.to === '/products' ? { label: 'مكونات ومستلزمات المطعم', mobile: 'المكونات' } : item.to === '/purchases' ? { label: 'مشتريات المطعم' } : item.to === '/settings' ? { label: 'إعدادات المطعم' } : {}) }
           : item),
     }))
     return isAdmin
@@ -350,10 +371,25 @@ export default function ShopWorkspace() {
     () => visibleNavigation.find((item) => item.to === location.pathname) ?? visibleNavigation[0],
     [location.pathname, visibleNavigation],
   )
+  const mobilePrimary = store?.activity === 'restaurant' ? restaurantMobilePrimary : retailMobilePrimary
   const hasMoreActive = visibleNavigation.some((item) => !mobilePrimary.includes(item.to) && item.to === location.pathname)
 
   if (loading) return <LoadingWorkspace />
   if (error) return <WorkspaceError message={error} retry={() => void loadStore()} />
+  if (!store && availableStores.length > 0) {
+    return (
+      <main dir="rtl" className="mx-auto max-w-xl space-y-4 p-6">
+        <h1 className="text-xl font-bold">اختر المحل الذي تريد فتحه</h1>
+        {availableStores.map(item => (
+          <button key={item.id} type="button" className="block w-full rounded-xl border bg-white p-4 text-right font-bold" onClick={() => {
+            setStore(item)
+            localStorage.setItem(activeStoreKey.current, item.id)
+          }}>{item.name}</button>
+        ))}
+        <button type="button" onClick={() => void handleSignOut()} className="rounded-xl border px-4 py-2">تسجيل الخروج</button>
+      </main>
+    )
+  }
   if (!store) {
     return (
       <div dir="rtl" className="min-h-screen bg-[#f3f6f9]">
@@ -371,7 +407,7 @@ export default function ShopWorkspace() {
           <FirstRunWizard onComplete={(created) => {
             setStore(created)
             setAvailableStores([created])
-            localStorage.setItem(ACTIVE_STORE_KEY, created.id)
+            localStorage.setItem(activeStoreKey.current, created.id)
           }} />
         </Suspense>
       </div>
@@ -397,13 +433,15 @@ export default function ShopWorkspace() {
             {store.syncStatus === 'pending_link' ? 'محفوظ على هذا الجهاز · بانتظار الربط السحابي' : 'إدارة المحل'}
           </div>
           <div className="flex shrink-0 items-center gap-1 sm:gap-2">
-            <button type="button" onClick={() => setLayoutMode(layoutMode === 'desktop' ? 'phone' : 'desktop')} aria-label={layoutMode === 'desktop' ? 'العودة إلى وضع الهاتف' : 'التبديل إلى وضع الكمبيوتر'} title={layoutMode === 'desktop' ? 'وضع الهاتف' : 'وضع الكمبيوتر'} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-[#0f2a47] transition hover:bg-slate-50">
-              {layoutMode === 'desktop' ? <Smartphone size={18} /> : <Monitor size={18} />}
-            </button>
+            <div role="group" aria-label="هيئة العرض" className="workspace-layout-switch inline-flex shrink-0 gap-1 rounded-xl border border-slate-200 bg-slate-50 p-1 dark:border-slate-700 dark:bg-slate-900">
+              {(['phone','desktop'] as const).map(value => <button key={value} type="button" aria-pressed={layoutMode === value} aria-label={value === 'phone' ? 'هيئة الهاتف' : 'هيئة الكمبيوتر'} title={value === 'phone' ? 'هيئة الهاتف' : 'هيئة الكمبيوتر'} onClick={() => setLayoutMode(value)} className="workspace-layout-option flex min-h-10 min-w-10 items-center justify-center gap-1 rounded-lg px-2 text-xs font-bold">
+                {value === 'phone' ? <Smartphone size={17} /> : <Monitor size={17} />}<span className="hidden xl:inline">{value === 'phone' ? 'هاتف' : 'كمبيوتر'}</span>
+              </button>)}
+            </div>
             {availableStores.length > 1 && (
               <select aria-label="تبديل المحل" value={store.id} onChange={(event) => {
                 const selected = availableStores.find((item) => item.id === event.target.value)
-                if (selected) { setStore(selected); localStorage.setItem(ACTIVE_STORE_KEY, selected.id) }
+                if (selected) { setStore(selected); localStorage.setItem(activeStoreKey.current, selected.id) }
               }} className="max-w-32 rounded-xl border border-slate-200 bg-white px-2 py-2 text-xs font-bold text-[#0f2a47] sm:max-w-48 sm:px-3">
                 {availableStores.map((item) => (
                   <option key={item.id} value={item.id}>
@@ -428,6 +466,7 @@ export default function ShopWorkspace() {
         </div>
       </header>
 
+      {!online && <div role="status" className="mx-3 mt-2 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-950 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-100">{store.activity === 'restaurant' ? 'لا يوجد اتصال. حفظ طلبات المطعم يحتاج إلى الإنترنت حالياً.' : 'لا يوجد اتصال. العمليات التي تدعم الحفظ المحلي ستبقى على الجهاز حتى عودة الاتصال.'}</div>}
       {(syncNotice || productSyncConflict) && (
         <div role="status" aria-live="polite" className="mx-auto mt-3 max-w-[1600px] px-3 sm:px-5 lg:px-7">
           <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-semibold leading-6 text-amber-900">
@@ -489,11 +528,11 @@ export default function ShopWorkspace() {
           </div>
         </aside>
 
-        <main className="min-w-0 flex-1 pb-24 lg:pb-8">
+        <main id="workspace-content" className="min-w-0 flex-1 pb-24 lg:pb-8">
           <Suspense fallback={<LoadingWorkspace />}>
-            <Routes>
+            <Routes key={store.id}>
               <Route path="/" element={store.activity === 'restaurant' ? <RestaurantScreen key={store.id} store={store} /> : <HomeDashboard store={store} />} />
-              <Route path="/pos" element={<QuickSaleScreen store={store} />} />
+              <Route path="/pos" element={store.activity === 'restaurant' ? <Navigate to="/" replace /> : <QuickSaleScreen store={store} />} />
               <Route path="/restaurant" element={<Navigate to="/" replace />} />
               <Route path="/products" element={<ProductsScreen store={store} />} />
               <Route path="/purchases" element={<PurchasesScreen store={store} />} />
@@ -504,9 +543,9 @@ export default function ShopWorkspace() {
               <Route path="/reports" element={<ReportsScreen store={store} />} />
               <Route path="/employees" element={<EmployeesScreen store={store} />} />
               <Route path="/admin" element={isAdmin ? <AdminScreen /> : <Navigate to="/" replace />} />
-              <Route path="/settings" element={<SettingsScreen store={store} onStoreChange={(next) => {
+              <Route path="/settings" element={<SettingsScreen store={store} themeMode={mode} onThemeChange={setMode} onStoreChange={(next) => {
                 setStore(next)
-                localStorage.setItem(ACTIVE_STORE_KEY, next.id)
+                localStorage.setItem(activeStoreKey.current, next.id)
               }} />} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
@@ -533,7 +572,7 @@ export default function ShopWorkspace() {
       </nav>
 
       {moreOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-950/35 lg:hidden" onClick={() => setMoreOpen(false)}>
+        <div className="workspace-more-overlay fixed inset-0 z-50 bg-slate-950/35 lg:hidden" onClick={() => setMoreOpen(false)}>
           <section ref={moreDialogRef} id="mobile-more-menu" role="dialog" aria-modal="true" aria-labelledby="mobile-more-title" className="mobile-menu-sheet absolute inset-x-3 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] max-h-[72vh] overflow-y-auto rounded-[24px] border border-slate-200 bg-white p-4 shadow-[0_18px_55px_rgba(15,34,56,0.18)]" onClick={(event) => event.stopPropagation()}>
             <div className="mb-3 flex items-center justify-between">
               <div>

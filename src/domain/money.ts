@@ -51,14 +51,16 @@ export function proportionalAllocation(total: number, weights: number[]): number
   const weightTotal = weights.reduce((sum, weight) => sum + BigInt(weight), 0n)
   if (weightTotal === 0n) return weights.map(() => 0)
 
-  const allocations = weights.map((weight, index) =>
-    index === weights.length - 1
-      ? 0
-      : Number((BigInt(total) * BigInt(weight)) / weightTotal),
-  )
-  const allocated = allocations.reduce((sum, amount) => sum + BigInt(amount), 0n)
-  allocations[allocations.length - 1] = Number(BigInt(total) - allocated)
-  return allocations
+  // Allocate cumulative shares so rounding never charges a zero-weight line.
+  let cumulativeWeight = 0n
+  let allocated = 0n
+  return weights.map(weight => {
+    cumulativeWeight += BigInt(weight)
+    const next = BigInt(total) * cumulativeWeight / weightTotal
+    const share = Number(next - allocated)
+    allocated = next
+    return share
+  })
 }
 
 

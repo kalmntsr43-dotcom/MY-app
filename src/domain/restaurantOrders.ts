@@ -111,7 +111,7 @@ export function calculateRestaurantLineTotal(
   return total
 }
 
-function calculateOrderTotal(lines: RestaurantOrderLine[]): number {
+export function calculateOrderTotal(lines: RestaurantOrderLine[]): number {
   if (lines.length === 0) throw new Error('أضف صنفاً واحداً على الأقل إلى الطلب.')
   const lineIds = new Set<string>()
   return lines.reduce((sum, line) => {

@@ -15,12 +15,30 @@ import {
 import type { Role, Store } from '../../domain/types'
 import { DEBT_REMINDER_DEFAULT_TEMPLATE, buildDebtReminderMessage, saveDebtReminderTemplate, getDebtReminderTemplate, validateDebtReminderTemplate } from '../../domain/debtReminderTemplate'
 
+import type { ThemeMode } from '../../components/AppShell'
+
 interface Props {
+  themeMode?: ThemeMode
+  onThemeChange?: (mode: ThemeMode) => void
   store: Store
   onStoreChange: (store: Store) => void
 }
 
-export function SettingsScreen({ store, onStoreChange }: Props) {
+export function SettingsScreen({ store, onStoreChange, themeMode, onThemeChange }: Props) {
+  const [palette, setPalette] = useState(() => document.documentElement.dataset.palette || 'emerald')
+  const [motion, setMotion] = useState(() => document.documentElement.dataset.motion !== 'off')
+  const [largeText, setLargeText] = useState(() => document.documentElement.dataset.textSize === 'large')
+  function chooseDisplay(key: 'motion' | 'textSize', value: string) {
+    document.documentElement.dataset[key] = value
+    try { localStorage.setItem('daftar-display-' + key, value) } catch { /* session only */ }
+    if (key === 'motion') setMotion(value !== 'off')
+    else setLargeText(value === 'large')
+  }
+  function choosePalette(value: string) {
+    setPalette(value)
+    document.documentElement.dataset.palette = value
+    try { localStorage.setItem('daftar-palette-v1', value) } catch { /* session only */ }
+  }
   const [stores, setStores] = useState<Store[]>([])
   const [role, setRole] = useState<Role>(store.role)
   const [error, setError] = useState('')
@@ -277,8 +295,17 @@ export function SettingsScreen({ store, onStoreChange }: Props) {
   return (
     <main className="page-settings mx-auto w-full max-w-6xl px-3 py-5 sm:px-5 md:px-8">
       <header className="rounded-[1.6rem] border border-slate-200/80 bg-white p-5 shadow-[0_12px_32px_rgba(16,36,58,0.045)] sm:p-6 dark:border-slate-700 dark:bg-[#0b2035]"><p className="text-xs font-extrabold tracking-wide text-[#C94D0B]">مركز التحكم</p><h1 className="mt-1 text-2xl font-black tracking-tight text-[#0F2A47] dark:text-slate-100 sm:text-[1.75rem]">الإعدادات</h1><p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500 dark:text-slate-400">إعدادات المحل اليومية منفصلة عن حسابات الموظفين وإجراءات حماية البيانات الحساسة.</p></header>
+      <details id="appearance-settings" className="ui-surface p-5 space-y-4">
+        <summary className="cursor-pointer font-bold">المظهر والتخصيص <span className="block mt-1 text-xs font-normal text-slate-500 dark:text-slate-400">الألوان، الوضع الليلي والنهاري</span></summary>
+        {onThemeChange && <fieldset><legend className="mb-2 text-sm font-bold">وضع الألوان</legend><div className="grid grid-cols-3 gap-2">{(['light','dark','system'] as const).map(value => <button key={value} type="button" aria-pressed={themeMode === value} onClick={() => onThemeChange(value)} className={`ui-button ${themeMode === value ? 'ui-button-primary' : 'ui-button-secondary'}`}>{({light:'نهاري',dark:'ليلي',system:'تلقائي'})[value]}</button>)}</div></fieldset>}
+        <fieldset><legend className="mb-2 text-sm font-bold">لون الهوية</legend><div className="grid grid-cols-2 gap-2">{[{id:'emerald',label:'زمردي',color:'#16554F'},{id:'ocean',label:'أزرق محيطي',color:'#24578A'},{id:'violet',label:'بنفسجي',color:'#65438A'},{id:'copper',label:'نحاسي',color:'#93451D'}].map(item => <button key={item.id} type="button" aria-pressed={palette === item.id} onClick={() => choosePalette(item.id)} className={`ui-button ui-button-secondary ${palette === item.id ? 'ring-2 ring-current' : ''}`}><span className="size-5 rounded-full" style={{backgroundColor:item.color}} aria-hidden="true" />{item.label}</button>)}</div></fieldset>
+        <div className="appearance-preference"><label htmlFor="appearance-motion">الحركات الفنية</label><input id="appearance-motion" type="checkbox" checked={motion} onChange={event => chooseDisplay('motion', event.target.checked ? 'on' : 'off')} /></div>
+        <div className="appearance-preference"><label htmlFor="appearance-text">تكبير النصوص</label><input id="appearance-text" type="checkbox" checked={largeText} onChange={event => chooseDisplay('textSize', event.target.checked ? 'large' : 'normal')} /></div>
+        <button type="button" className="ui-button ui-button-secondary" onClick={() => { choosePalette('emerald'); chooseDisplay('motion','on'); chooseDisplay('textSize','normal'); onThemeChange?.('system') }}>استعادة المظهر الافتراضي</button>
+      </details>
       <nav aria-label="أقسام الإعدادات" className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
         {[
+          ['#appearance-settings', 'المظهر'],
           ['#shop-settings', 'المحل'],
           ['#staff-access', 'الموظفون والصلاحيات'],
           ['#daily-reminders', 'التذكيرات'],
@@ -309,7 +336,7 @@ export function SettingsScreen({ store, onStoreChange }: Props) {
         </div>
         <div className="mt-4 flex gap-2">
           <input className="min-h-12 flex-1 rounded-xl border px-3" placeholder="اسم محل محلي جديد" value={newStoreName} onChange={(event) => setNewStoreName(event.target.value)} />
-          <button type="button" className="min-h-12 rounded-xl border border-orange-200 bg-white px-4 font-bold text-[#A33E08] shadow-sm transition hover:bg-orange-50 dark:border-orange-300/20 dark:bg-[#102a40] dark:text-orange-200" onClick={addStore}>إنشاء محل محلي</button>
+          <button type="button" className="ui-button ui-button-secondary" onClick={addStore}>إنشاء محل محلي</button>
         </div>
       </section>
 
@@ -318,7 +345,7 @@ export function SettingsScreen({ store, onStoreChange }: Props) {
         <p className="mt-2 text-sm leading-7 text-slate-600 dark:text-slate-300">هذا مسار مختلف عن استعادة الجهاز نفسه. يصدر الجداول التجارية الـ26 فقط، ولا ينقل هوية الجهاز أو أحداث Outbox أو خرائط المعرّفات أو مؤشرات المزامنة أو نوايا العمليات. قبل التصدير، حدّث الجهاز المصدر واتركه يكمل المزامنة والسحب. يفحص التطبيق خلو قائمة الإرسال والعمليات المعلقة محلياً، لكنه لا يستعلم من الخادم عن تغييرات لم تُسحب بعد.</p>
         <p className="mt-2 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-sm leading-6 text-amber-900">مهم: بعد الاستيراد تبقى بيانات المحل محلية على الجهاز الجديد، وتظل المزامنة متوقفة حتى تنفيذ إجراء ربط سحابي مستقل. لا تستخدم هذا المسار كطريقة لنسخ جهازين متزامنين بالتوازي.</p>
         <div className="mt-4 flex flex-wrap gap-2">
-          <button type="button" className="min-h-12 rounded-xl bg-sky-700 px-5 font-bold text-white" onClick={() => void exportPortableBackup()}>تصدير نسخة النقل</button>
+          <button type="button" className="ui-button ui-button-secondary" onClick={() => void exportPortableBackup()}>تصدير نسخة النقل</button>
           <input ref={portableFileRef} type="file" accept=".json,application/json" onChange={(event) => {
             const file = event.target.files?.[0]
             if (file) void readPortableBackup(file)
@@ -362,7 +389,7 @@ export function SettingsScreen({ store, onStoreChange }: Props) {
         </div>
 
         <div className="mt-3 flex flex-wrap gap-2">
-          <button type="button" className="min-h-11 rounded-xl bg-[#C94D0B] px-5 font-bold text-white shadow-sm transition hover:bg-[#A33E08]" onClick={saveReminderTemplate}>حفظ نص التذكير</button>
+          <button type="button" className="ui-button ui-button-primary" onClick={saveReminderTemplate}>حفظ نص التذكير</button>
           <button type="button" className="min-h-11 rounded-xl border border-slate-300 px-4 font-bold text-[#0f2a47] transition hover:border-[#e8590c] hover:bg-orange-50" onClick={() => {
             setDebtReminderTemplate(DEBT_REMINDER_DEFAULT_TEMPLATE)
             saveDebtReminderTemplate(store.id, DEBT_REMINDER_DEFAULT_TEMPLATE)
@@ -382,7 +409,7 @@ export function SettingsScreen({ store, onStoreChange }: Props) {
         )}
         <p className="mt-2 text-sm text-slate-500">أنشئ نسخة استعادة كاملة مرتبطة بهوية هذا المتصفح. الاستعادة تستبدل جميع بيانات قاعدة هذا الجهاز دفعة واحدة، ولا تصلح للنقل إلى متصفح أو جهاز آخر. مسح بيانات الموقع أو تغيير ملف المتصفح يغيّر الهوية ويمنع الاستعادة.</p>
         <div className="mt-4 flex flex-wrap gap-2">
-          <button type="button" className="min-h-12 rounded-xl bg-[#C94D0B] px-5 font-bold text-white shadow-sm transition hover:bg-[#A33E08]" onClick={exportBackup}>تصدير النسخة الاحتياطية</button>
+          <button type="button" className="ui-button ui-button-secondary" onClick={exportBackup}>تصدير النسخة الاحتياطية</button>
           <input ref={fileRef} type="file" accept=".json,application/json" onClick={() => {
             setPreview(null)
             setError('')

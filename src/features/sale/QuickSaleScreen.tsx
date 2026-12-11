@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { db } from '../../data/db'
 import { acknowledgeCompletedOperationIntent, discardPendingOperationIntent, executeWithOperationIntent, listPendingOperationIntents } from '../../data/operationIntents'
@@ -76,6 +76,7 @@ export function QuickSaleScreen({ store }: Props) {
   const [success, setSuccess] = useState<Sale | null>(null)
   const [suspendedName, setSuspendedName] = useState('')
   const [saving, setSaving] = useState(false)
+  const checkoutLock = useRef(false)
   const [pendingIntents, setPendingIntents] = useState<OperationIntentRecord[]>([])
   const [recoveryRevision, setRecoveryRevision] = useState(0)
   const [favorites, setFavorites] = useState<string[]>(() => {
@@ -282,12 +283,14 @@ export function QuickSaleScreen({ store }: Props) {
   }
 
   async function checkout() {
+    if (checkoutLock.current) return
     setError('')
     setSuccess(null)
     if (lines.length === 0) {
       setError('السلة فارغة')
       return
     }
+    checkoutLock.current = true
     try {
       setSaving(true)
       if (parsedDiscount === null) throw new Error('قيمة الخصم يجب أن تكون عدداً صحيحاً')
@@ -319,6 +322,11 @@ export function QuickSaleScreen({ store }: Props) {
         (idempotencyKey) => createSale({ ...saleCommand, idempotencyKey }),
       )
       setSuccess(sale)
+      setLines([])
+      setDiscount('0')
+      setCustomerId('')
+      setCashPaid('')
+      setCreditPaid('')
       const [updatedProducts, updatedCustomers] = await Promise.all([
         db.products.where('storeId').equals(store.id).filter((product) => !product.archived).toArray(),
         db.customers.where('storeId').equals(store.id).toArray(),
@@ -327,17 +335,13 @@ export function QuickSaleScreen({ store }: Props) {
       setProducts(updatedProducts)
       setCustomers(updatedCustomers)
       setProductVariants(updatedVariants)
-      setLines([])
-      setDiscount('0')
-      setCustomerId('')
-      setCashPaid('')
-      setCreditPaid('')
       const remainingIntents = await listPendingOperationIntents(store.id, 'sale')
       setPendingIntents(remainingIntents)
       if (remainingIntents.length > 0) setRecoveryRevision((value) => value + 1)
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'تعذر تنفيذ البيع')
     } finally {
+      checkoutLock.current = false
       setSaving(false)
     }
   }
@@ -625,7 +629,7 @@ export function QuickSaleScreen({ store }: Props) {
                   </div>
                 </div>
               )}
-              <button type="button" disabled={saving} className="quick-sale-checkout min-h-[54px] w-full rounded-xl bg-[#e8590c] font-black text-white shadow-[0_6px_16px_rgba(232,89,12,0.16)] transition hover:bg-[#cf4e0b] focus-visible:outline focus-visible:outline-4 focus-visible:outline-orange-200 disabled:cursor-not-allowed disabled:opacity-40" onClick={checkout}>{saving ? 'جارٍ إتمام البيع...' : 'إتمام البيع وحفظ الفاتورة'}</button>
+              <button type="button" disabled={saving} aria-busy={saving} className="quick-sale-checkout ui-button ui-button-primary min-h-[54px] w-full" onClick={checkout}>{saving && <span className="ui-button-spinner" aria-hidden="true" />}{saving ? 'جارٍ إتمام البيع…' : 'إتمام البيع وحفظ الفاتورة'}</button>
             </div>
           )}
 

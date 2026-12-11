@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ArrowDownLeft, ArrowUpLeft, Banknote, CheckCircle2, Clock3, Wallet } from 'lucide-react'
 import { db } from '../../data/db'
 import { acknowledgeCompletedOperationIntent, discardPendingOperationIntent, executeWithOperationIntent, listPendingOperationIntents } from '../../data/operationIntents'
@@ -27,10 +27,10 @@ function cashMovementLabel(type: CashMovement['type']): string {
     stock_count: 'تسوية جرد',
     sale_cancel: 'إلغاء بيع',
     purchase_cancel: 'إلغاء شراء',
-    employee_payment: 'صرف أجر موظف',
-    employee_advance_issued: 'سلفة موظف',
-    employee_advance_repayment: 'سداد سلفة موظف',
-    employee_reversal: 'عكس حركة موظف',
+    employee_payment: 'صرف راتب عامل',
+    employee_advance_issued: 'إعطاء سلفة لعامل',
+    employee_advance_repayment: 'استرجاع سلفة من عامل',
+    employee_reversal: 'تصحيح عملية عامل',
   }
   return labels[type]
 }
@@ -43,6 +43,7 @@ export function CashScreen({ store }: Props) {
   const [category, setCategory] = useState('')
   const [note, setNote] = useState('')
   const [actual, setActual] = useState('')
+  const cashActionLock = useRef(false)
   const [closeNote, setCloseNote] = useState('')
   const [close, setClose] = useState<DayClose | null>(null)
   const [error, setError] = useState('')
@@ -59,7 +60,11 @@ export function CashScreen({ store }: Props) {
     setClose(await db.dayCloses.where('storeId').equals(store.id).filter((item) => item.dateKey === adenDateKey()).first() ?? null)
   }
 
-  useEffect(() => { void reload() }, [store.id])
+  useEffect(() => {
+    void reload().catch((caught: unknown) => {
+      setError(caught instanceof Error ? caught.message : 'تعذر تحميل بيانات الصندوق')
+    })
+  }, [store.id])
 
   useEffect(() => {
     let active = true
@@ -105,11 +110,12 @@ export function CashScreen({ store }: Props) {
   async function addExpense(withdrawal = false) {
     setError('')
     setSuccess('')
-    if (savingAction) return
+    if (cashActionLock.current) return
     if (pendingCashAction && pendingCashAction !== (withdrawal ? 'withdrawal' : 'expense')) {
       setError('أكمل نوع الحركة المحفوظة نفسه أو تجاهل المسودة أولاً')
       return
     }
+    cashActionLock.current = true
     setSavingAction(withdrawal ? 'withdrawal' : 'expense')
     try {
       const value = parseIntegerAmount(amount)
@@ -138,6 +144,7 @@ export function CashScreen({ store }: Props) {
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'تعذر حفظ العملية')
     } finally {
+      cashActionLock.current = false
       setSavingAction(null)
     }
   }
@@ -145,16 +152,22 @@ export function CashScreen({ store }: Props) {
   async function closeToday() {
     setError('')
     setSuccess('')
-    if (savingAction) return
+    if (cashActionLock.current) return
+    if (!actual.trim()) {
+      setError('أدخل النقد الفعلي بعد العد، حتى لو كان صفراً')
+      return
+    }
+    cashActionLock.current = true
     setSavingAction('close')
     try {
-      const result = await closeDay(store.id, parseIntegerAmount(actual || '0'), closeNote)
+      const result = await closeDay(store.id, parseIntegerAmount(actual), closeNote)
       setClose(result)
       setSuccess(`تم إقفال اليوم؛ الفرق ${formatMoney(result.difference)}`)
       await reload()
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'تعذر إقفال اليوم')
     } finally {
+      cashActionLock.current = false
       setSavingAction(null)
     }
   }
@@ -214,7 +227,7 @@ export function CashScreen({ store }: Props) {
             <input className="mt-2 min-h-12 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm dark:border-slate-600 dark:bg-[#0B1D30]" placeholder="تفاصيل إضافية" value={note} onChange={(event) => setNote(event.target.value)} />
           </label>
           <div className="grid grid-cols-2 gap-2 self-end">
-            <button type="button" disabled={savingAction !== null} className="min-h-12 rounded-xl bg-[#16324F] px-4 text-sm font-bold text-white shadow-sm transition hover:bg-[#214668] disabled:cursor-not-allowed disabled:opacity-50" onClick={() => void addExpense(false)}>{savingAction === 'expense' ? 'جارٍ الحفظ...' : 'تسجيل مصروف'}</button>
+            <button type="button" disabled={savingAction !== null} aria-busy={savingAction === 'expense'} className="ui-button ui-button-primary " onClick={() => void addExpense(false)}>{savingAction === 'expense' && <span className="ui-button-spinner" aria-hidden="true" />}{savingAction === 'expense' ? 'جارٍ الحفظ...' : 'تسجيل مصروف'}</button>
             <button type="button" disabled={savingAction !== null} className="min-h-12 rounded-xl border border-red-200 bg-red-50 px-4 text-sm font-bold text-red-700 transition hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-50 dark:border-red-900/50 dark:bg-red-950/30 dark:text-red-200" onClick={() => void addExpense(true)}>{savingAction === 'withdrawal' ? 'جارٍ الحفظ...' : 'سحب شخصي'}</button>
           </div>
         </div>
@@ -239,7 +252,7 @@ export function CashScreen({ store }: Props) {
             <label className="text-xs font-semibold text-slate-600 dark:text-slate-300">ملاحظة الإقفال
               <input className="mt-2 min-h-12 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm dark:border-slate-600 dark:bg-[#0B1D30]" placeholder="ملاحظة اختيارية" value={closeNote} onChange={(event) => setCloseNote(event.target.value)} />
             </label>
-            <button type="button" disabled={savingAction !== null} className="min-h-12 self-end rounded-xl bg-[#0B6B65] px-6 text-sm font-bold text-white shadow-sm transition hover:bg-[#075B56] disabled:cursor-not-allowed disabled:opacity-50" onClick={closeToday}>{savingAction === 'close' ? 'جارٍ إقفال اليوم...' : 'مطابقة وإقفال اليوم'}</button>
+            <button type="button" disabled={savingAction !== null} aria-busy={savingAction === 'close'} className="ui-button ui-button-primary self-end " onClick={closeToday}>{savingAction === 'close' && <span className="ui-button-spinner" aria-hidden="true" />}{savingAction === 'close' ? 'جارٍ إقفال اليوم...' : 'مطابقة وإقفال اليوم'}</button>
           </div>
         )}
       </section>

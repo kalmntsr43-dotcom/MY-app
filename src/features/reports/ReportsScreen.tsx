@@ -3,6 +3,8 @@ import { AlertTriangle, ArrowDownLeft, ArrowUpLeft, Banknote, Download, Package,
 import { buildStoreReport, type ReportPeriod, type ReportRange } from '../../domain/reports'
 import { adenDateKey } from '../../domain/ledger'
 import { formatMoney } from '../../domain/money'
+import { db } from '../../data/db'
+import { loadEmployeeCloudBundle } from '../../data/employeeCloud'
 import type { Store } from '../../domain/types'
 import { buildReportCsv } from './reportCsv'
 
@@ -19,18 +21,26 @@ export function ReportsScreen({ store }: Props) {
   useEffect(() => {
     let active = true
     setLoading(true)
+    setReport(null)
     setError('')
-    buildStoreReport(store.id, period, new Date(), period === 'custom' ? customRange : undefined)
+    const load = async () => {
+      const canReadPayroll = store.role === 'owner' || (store.syncStatus === 'linked' && store.role === 'manager')
+      const payroll = canReadPayroll ? await (store.syncStatus === 'linked'
+        ? loadEmployeeCloudBundle(store.id).then(bundle => bundle.ledgerEntries)
+        : db.employeeLedgerEntries.where('storeId').equals(store.id).toArray()).catch(() => undefined) : undefined
+      return buildStoreReport(store.id, period, new Date(), period === 'custom' ? customRange : undefined, payroll)
+    }
+    load()
       .then((result) => { if (active) setReport(result) })
       .catch((caught: unknown) => {
         if (active) { setReport(null); setError(caught instanceof Error ? caught.message : 'تعذر إعداد التقرير') }
       })
       .finally(() => { if (active) setLoading(false) })
     return () => { active = false }
-  }, [store.id, period, customRange.start, customRange.end, refreshKey])
+  }, [store.id, store.role, store.syncStatus, period, customRange.start, customRange.end, refreshKey])
 
   const exportCsv = () => {
-    if (!report) return
+    if (!report || loading) return
     const blob = new Blob([buildReportCsv(report)], { type: 'text/csv;charset=utf-8;' })
     const url = URL.createObjectURL(blob)
     const link = document.createElement('a')
@@ -47,6 +57,11 @@ export function ReportsScreen({ store }: Props) {
     { label: 'رصيد الصندوق الحالي', value: formatMoney(report.cashBalance), icon: Wallet, tone: 'navy' },
     { label: 'الداخل للصندوق', value: formatMoney(report.cashIn), icon: ArrowDownLeft, tone: 'green' },
     { label: 'الخارج من الصندوق', value: formatMoney(report.cashOut), icon: ArrowUpLeft, tone: 'amber' },
+    { label: 'صافي الحركة النقدية للفترة (دون الافتتاح)', value: formatMoney(report.netCashFlow), icon: Wallet, tone: report.netCashFlow < 0 ? 'red' : report.netCashFlow > 0 ? 'green' : 'neutral' },
+    ...(report.payrollExpense !== null && report.profitAfterPayroll !== null ? [
+      { label: 'صافي مصروف الأجور', value: formatMoney(report.payrollExpense), icon: Banknote, tone: 'neutral' },
+      { label: report.profitAfterPayroll < 0 ? 'الخسارة التقديرية بعد الأجور' : 'الربح التقديري بعد الأجور', value: formatMoney(report.profitAfterPayroll), icon: TrendingUp, tone: report.profitAfterPayroll < 0 ? 'red' : 'green' },
+    ] : []),
     { label: 'المصروفات', value: formatMoney(report.expenses), icon: Banknote, tone: 'neutral' },
     { label: 'تكلفة البضاعة المباعة', value: formatMoney(report.costOfGoods), icon: Package, tone: 'neutral' },
     { label: 'خسارة التالف', value: formatMoney(report.damageCost), icon: AlertTriangle, tone: 'red' },
@@ -74,7 +89,7 @@ export function ReportsScreen({ store }: Props) {
           <h1 className="mt-1 text-3xl font-bold tracking-tight text-[#16324F] dark:text-slate-100">التقارير</h1>
           <p className="mt-2 max-w-xl text-sm leading-7 text-slate-500 dark:text-slate-400">افهم حركة البيع والنقد والربح من ملخص واحد، ثم راجع التفاصيل عند الحاجة.</p>
         </div>
-        <button type="button" onClick={exportCsv} disabled={!report || loading} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#0B6B65] px-4 text-sm font-bold text-white shadow-sm transition hover:bg-[#095750] disabled:cursor-not-allowed disabled:opacity-50">
+        <button type="button" onClick={exportCsv} disabled={!report || loading} className="ui-button ui-button-secondary">
           <Download size={17}/> تصدير CSV
         </button>
         <div className="flex flex-wrap gap-1 rounded-2xl border border-slate-200 bg-white p-1.5 shadow-sm dark:border-slate-700 dark:bg-[#10243A]" role="group" aria-label="الفترة الزمنية">
@@ -118,8 +133,10 @@ export function ReportsScreen({ store }: Props) {
               <div className="absolute -left-12 -top-16 h-48 w-48 rounded-full border border-white/10"/>
               <div className="absolute -bottom-24 right-1/3 h-56 w-56 rounded-full border border-white/10"/>
               <div className="relative">
-                <div className="flex items-center gap-2 text-sm font-semibold text-white/75"><TrendingUp size={17}/> صافي الربح التقديري</div>
+                <div className="flex items-center gap-2 text-sm font-semibold text-white/75"><TrendingUp size={17}/> صافي الربح التقديري قبل الأجور</div>
                 <p className="mt-4 text-3xl font-bold tracking-tight tabular-nums sm:text-4xl">{formatMoney(report.profit)}</p>
+                <p className="mt-2 text-xs text-white/75">لا يشمل استحقاقات أجور الموظفين من سجل الأجور المستقل.</p>
+                {report.profitAfterPayroll !== null && report.profitAfterPayroll < 0 && <p role="status" className="mt-2 rounded-lg bg-white/15 p-2 text-sm">بعد احتساب الأجور توجد خسارة تقديرية قدرها {formatMoney(Math.abs(report.profitAfterPayroll))}. هذا الحساب لا يصرف أي مبلغ من الصندوق.</p>}
                 <p className="mt-3 max-w-sm text-xs leading-6 text-white/70">قيمة تقديرية للفترة المحددة، تعتمد على تكاليف الأصناف المسجلة.</p>
                 <div className="mt-6 flex flex-wrap gap-x-6 gap-y-2 border-t border-white/15 pt-4">
                   <div><p className="text-[11px] text-white/65">المبيعات الصافية</p><p className="mt-1 text-lg font-bold tabular-nums">{formatMoney(report.sales)}</p></div>
@@ -137,6 +154,18 @@ export function ReportsScreen({ store }: Props) {
                 <div><p className="text-xs text-slate-500">رصيد الصندوق</p><p className="mt-1 font-bold tabular-nums text-slate-800 dark:text-slate-100">{formatMoney(report.cashBalance)}</p></div>
               </div>
             </article>
+          </section>
+
+          <section className="mt-6 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-[#10243A]">
+            <h2 className="text-base font-bold">ملخص الوضع المالي الحالي</h2>
+            <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">هذه أرصدة اليوم وليست أرباح الفترة المحددة.</p>
+            <div className="mt-4 grid gap-3 sm:grid-cols-3">
+              <div><p className="text-sm">النقد الموجود في الصندوق</p><p className="font-bold tabular-nums">{formatMoney(report.cashBalance)}</p></div>
+              <div><p className="text-sm">فلوس لك عند العملاء</p><p className="font-bold tabular-nums">{formatMoney(report.currentCustomerDebt)}</p></div>
+              <div><p className="text-sm">فلوس عليك للموردين</p><p className="font-bold tabular-nums">{formatMoney(report.currentSupplierDebt)}</p></div>
+            </div>
+            {report.currentSupplierDebt > report.cashBalance && <p className="mt-3 text-sm text-amber-700 dark:text-amber-300">النقد الحالي لا يكفي لسداد جميع ديون الموردين دفعة واحدة.</p>}
+            <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">ديون العملاء ليست نقداً متاحاً للصرف. هذا الملخص لا يشمل جميع الالتزامات مثل الأجور المستحقة، ولا يحدد مبلغاً آمناً للسحب.</p>
           </section>
 
           {report.hasUnknownCosts && (
@@ -300,8 +329,8 @@ export function ReportsScreen({ store }: Props) {
                     <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
                       <div className="rounded-xl bg-slate-50 p-3 dark:bg-white/5"><p className="text-[11px] text-slate-500">كمية الشراء</p><p className="mt-1 font-bold tabular-nums">{item.quantity}</p></div>
                       <div className="rounded-xl bg-slate-50 p-3 dark:bg-white/5"><p className="text-[11px] text-slate-500">المرتجع</p><p className="mt-1 font-bold tabular-nums">{item.returnedQuantity}</p></div>
-                      <div className="rounded-xl bg-slate-50 p-3 dark:bg-white/5"><p className="text-[11px] text-slate-500">متوسط تكلفة الوحدة · {item.costUnitLabel}</p><p className="mt-1 font-bold tabular-nums">{formatMoney(item.averageUnitCost)}</p></div>
-                      <div className="rounded-xl bg-slate-50 p-3 dark:bg-white/5"><p className="text-[11px] text-slate-500">عدد الموردين</p><p className="mt-1 font-bold tabular-nums">{item.supplierComparison.length}</p></div>
+                      <div className="rounded-xl bg-slate-50 p-3 dark:bg-white/5"><p className="text-[11px] text-slate-500">متوسط صافي تكلفة الوحدة · {item.costUnitLabel}</p><p className="mt-1 font-bold tabular-nums">{item.netQuantity > 0 ? formatMoney(item.averageUnitCost) : 'غير متاح'}</p></div>
+                      <div className="rounded-xl bg-slate-50 p-3 dark:bg-white/5"><p className="text-[11px] text-slate-500">موردون بصافي كمية موجب</p><p className="mt-1 font-bold tabular-nums">{item.supplierComparison.length}</p></div>
                     </div>
                     {item.supplierComparison.length > 0 && (
                       <div className="mt-3 rounded-xl border border-slate-100 p-3 dark:border-slate-700">
