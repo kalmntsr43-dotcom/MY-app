@@ -2,6 +2,8 @@ import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { db } from '../data/db'
 import { cancelPurchase, cancelSale, createExpense, createPayment, createWithdrawal, createPurchase, createPurchaseReturn, createSale, createSaleReturn, getStoreProfitSnapshot, openCash, recordDamage, recordStockCount } from './operations'
+import { archiveProduct } from './products'
+import { archiveProductVariant } from './productVariants'
 import type { Customer, Product, ProductVariant, Store, Supplier } from './types'
 
 const now = new Date().toISOString()
@@ -2401,5 +2403,51 @@ describe('معاملات المرحلة 2A', () => {
     })
     expect(secondReturn.lines[0].cost).toBe(1)
     expect((await db.products.get(product.id))?.stockValue).toBe(1)
+  })
+  it('يعيد تفعيل المنتج المؤرشف عند إرجاع بضاعة مباعة ويزامن التفعيل بعد حدث المرتجع', async () => {
+    const { store, product } = await seedStore()
+    await db.products.update(product.id, { quantity: 1, stockValue: 100, lastKnownCost: 100 })
+    const sale = await createSale({
+      storeId: store.id, lines: [{ productId: product.id, quantity: 1, unitPrice: 150 }],
+      cashPaid: 150, creditPaid: 0, idempotencyKey: 'archived-return-reactivation-sale',
+    })
+    await archiveProduct(store.id, product.id)
+    const saleReturn = await createSaleReturn({
+      storeId: store.id, saleId: sale.id, lines: [{ productId: product.id, saleLineId: sale.lines[0].lineId, quantity: 1 }],
+      refundMode: 'cash', idempotencyKey: 'archived-return-reactivation-return',
+    })
+    expect(await db.products.get(product.id)).toMatchObject({ archived: false, quantity: 1, stockValue: 100 })
+    const events = await db.syncOutbox.where('storeId').equals(store.id).toArray()
+    const returnEvent = events.find((event) => event.eventType === 'sale_return.created' && event.idempotencyKey === saleReturn.idempotencyKey)
+    const reactivation = events.find((event) => event.eventType === 'product.updated' && event.idempotencyKey.includes('product:reactivate:'))
+    expect(returnEvent).toBeTruthy()
+    expect(reactivation).toBeTruthy()
+    expect(reactivation!.createdAt > returnEvent!.createdAt).toBe(true)
+    expect(reactivation!.payload).toMatchObject({ baseProduct: { archived: true }, product: { archived: false, quantity: 1 } })
+  })
+
+  it('يعيد تفعيل خيار مؤرشف عند إلغاء البيع ويحافظ على ترتيب المزامنة', async () => {
+    const { store, product } = await seedStore()
+    await db.products.update(product.id, { quantity: 1, stockValue: 100, lastKnownCost: 100 })
+    const variant: ProductVariant = {
+      id: 'variant-cancel-reactivation', storeId: store.id, productId: product.id, createdAt: now, updatedAt: now,
+      size: '42', attributes: {}, quantity: 1, stockValue: 100, unitCost: 100,
+      retailPrice: 150, wholesalePrice: 130, reorderLevel: 0, archived: false,
+    }
+    await db.productVariants.put(variant)
+    const sale = await createSale({
+      storeId: store.id, lines: [{ productId: product.id, variantId: variant.id, quantity: 1, unitPrice: 150 }],
+      cashPaid: 150, creditPaid: 0, idempotencyKey: 'archived-variant-cancel-reactivation-sale',
+    })
+    await archiveProductVariant(store.id, variant.id)
+    await cancelSale(store.id, sale.id, 'archived-variant-cancel-reactivation')
+    expect(await db.productVariants.get(variant.id)).toMatchObject({ archived: false, quantity: 1, stockValue: 100 })
+    const events = await db.syncOutbox.where('storeId').equals(store.id).toArray()
+    const cancelEvent = events.find((event) => event.eventType === 'sale.cancelled' && event.idempotencyKey === 'archived-variant-cancel-reactivation')
+    const reactivation = events.find((event) => event.eventType === 'productVariant.updated' && event.idempotencyKey.includes('product-variant:reactivate:'))
+    expect(cancelEvent).toBeTruthy()
+    expect(reactivation).toBeTruthy()
+    expect(reactivation!.createdAt > cancelEvent!.createdAt).toBe(true)
+    expect(reactivation!.payload).toMatchObject({ baseVariant: { archived: true, quantity: 1 }, variant: { archived: false, quantity: 1 } })
   })
 })
