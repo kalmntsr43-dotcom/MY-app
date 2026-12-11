@@ -185,7 +185,7 @@ where id='21000000-0000-4000-8000-000000000260';
 
 set local role authenticated;
 select lives_ok(
-  $
+  $$
     select public.apply_product_variant_maintenance_sync_event(
       '10000000-0000-4000-8000-000000000260',
       '22000000-0000-4000-8000-000000000260',
@@ -196,7 +196,7 @@ select lives_ok(
       '{"id":"22000000-0000-4000-8000-000000000260","storeId":"10000000-0000-4000-8000-000000000260","productId":"20000000-0000-4000-8000-000000000260","sku":"SHOE-40-UPDATED","barcode":null,"size":"40","color":"أسود","model":null,"attributes":{"material":"جلد"},"quantity":1,"stockValue":100,"unitCost":100,"retailPrice":5500,"wholesalePrice":4700,"reorderLevel":3,"archived":true}'::jsonb,
       '{"id":"22000000-0000-4000-8000-000000000260","storeId":"10000000-0000-4000-8000-000000000260","productId":"20000000-0000-4000-8000-000000000260","sku":"SHOE-40-UPDATED","barcode":null,"size":"40","color":"أسود","model":null,"attributes":{"material":"جلد"},"quantity":1,"stockValue":100,"unitCost":100,"retailPrice":5500,"wholesalePrice":4700,"reorderLevel":3,"archived":false}'::jsonb
     )
-  $,
+  $$,
   'archived variant reactivates only after stock has been restored'
 );
 
