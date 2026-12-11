@@ -133,19 +133,37 @@ export function QuickSaleScreen({ store }: Props) {
         creditPaid: number
       }
       const restored: CartLine[] = []
-      let invalidReference = false
+      let invalidReference = !Array.isArray(command.lines) || command.lines.length === 0 ||
+        !Number.isSafeInteger(command.discount) || command.discount < 0 ||
+        !Number.isSafeInteger(command.cashPaid) || command.cashPaid < 0 ||
+        !Number.isSafeInteger(command.creditPaid) || command.creditPaid < 0
+      if (command.customerId) {
+        const customer = await db.customers.get(command.customerId)
+        if (!customer || customer.storeId !== store.id) invalidReference = true
+      }
+      let grossTotal = 0
       for (const line of command.lines ?? []) {
         const product = await db.products.get(line.productId)
-        if (!product || product.storeId !== store.id) continue
+        if (!product || product.storeId !== store.id || product.archived) { invalidReference = true; continue }
+        if (!Number.isSafeInteger(line.quantity) || line.quantity <= 0 || !Number.isSafeInteger(line.unitPrice) || line.unitPrice < 0) { invalidReference = true; continue }
+        try {
+          const normalizedQuantity = unitQuantity(line.quantity, product, line.unit)
+          if (!Number.isSafeInteger(normalizedQuantity) || normalizedQuantity <= 0) throw new Error('invalid quantity')
+        } catch { invalidReference = true; continue }
+        const activeVariants = await db.productVariants.where('productId').equals(product.id).filter((item) => !item.archived).toArray()
         const variant = line.variantId ? await db.productVariants.get(line.variantId) : undefined
-        if (line.variantId && (!variant || variant.storeId !== store.id || variant.productId !== product.id)) {
+        if ((line.variantId && (!variant || variant.storeId !== store.id || variant.productId !== product.id || variant.archived)) || (!line.variantId && activeVariants.length > 0)) {
           invalidReference = true
           continue
         }
+        const lineTotal = line.quantity * line.unitPrice
+        if (!Number.isSafeInteger(lineTotal) || !Number.isSafeInteger(grossTotal + lineTotal)) { invalidReference = true; continue }
+        grossTotal += lineTotal
         restored.push({ product, variantId: variant?.id, variantLabel: variant ? variantDisplayLabel(variant) : undefined, quantity: line.quantity, unit: line.unit, unitPrice: line.unitPrice })
       }
       if (!active) return
-      if (invalidReference || restored.length !== (command.lines ?? []).length) {
+      if (command.discount > grossTotal || command.cashPaid + command.creditPaid !== grossTotal - command.discount ||
+          !Number.isSafeInteger(command.cashPaid + command.creditPaid) || invalidReference || restored.length !== (command.lines ?? []).length) {
         setError('تعذر استعادة جميع أصناف مسودة البيع. لا تنفذها جزئياً؛ راجع الأصناف أو احذف المسودة المحلية بعد التأكد من نتيجة المحاولة السابقة.')
         return
       }
