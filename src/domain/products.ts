@@ -48,6 +48,11 @@ async function saveProductInTransaction(
       )
       .first()
     if (duplicate) throw new Error('الباركود مستخدم لصنف آخر')
+    const duplicateVariant = await db.productVariants
+      .where('storeId').equals(storeId)
+      .filter((variant) => Boolean(variant.barcode?.trim() && submittedBarcodes.includes(variant.barcode.trim())))
+      .first()
+    if (duplicateVariant) throw new Error('الباركود مستخدم لأحد خيارات المنتجات في هذا المحل')
   }
 
   const existing = id ? await db.products.get(id) : undefined
@@ -109,7 +114,7 @@ async function saveProductInTransaction(
 }
 
 export async function saveProduct(storeId: EntityId, input: ProductInput, id?: EntityId): Promise<Product> {
-  return db.transaction('rw', [db.products, db.stockMovements, db.syncOutbox], () =>
+  return db.transaction('rw', [db.products, db.productVariants, db.stockMovements, db.syncOutbox], () =>
     saveProductInTransaction(storeId, input, id),
   )
 }
@@ -240,7 +245,7 @@ export async function importProductCsv(storeId: EntityId, text: string): Promise
   const preview = previewProductCsv(text)
   if (preview.length === 0) throw new Error('ملف CSV لا يحتوي على منتجات')
   if (preview.some((row) => row.error)) throw new Error('يوجد أخطاء في ملف CSV؛ لم يتم حفظ أي صف')
-  return db.transaction('rw', [db.products, db.stockMovements, db.syncOutbox], async () => {
+  return db.transaction('rw', [db.products, db.productVariants, db.stockMovements, db.syncOutbox], async () => {
     for (const row of preview) {
       await saveProductInTransaction(storeId, {
         name: row.name,
