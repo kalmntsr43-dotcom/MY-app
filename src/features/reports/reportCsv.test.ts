@@ -5,7 +5,7 @@ const report = {
   range: { start: '2026-12-10', end: '2026-12-10' },
   sales: 1250, grossSales: 1500, returnedSales: 250, costOfGoods: 700,
   unknownCostLineCount: 1, hasUnknownCosts: true, expenses: 100, damageCost: 20,
-  profit: 430, cashIn: 1000, cashOut: 300, cashBalance: 5000,
+  profit: 430, cashIn: 1000, cashOut: 300, netCashFlow: 700, cashBalance: 5000,
   currentCustomerDebt: 200, currentSupplierDebt: 300,
   purchaseAmount: 900, purchaseReturnAmount: 100, netPurchaseAmount: 800,
   purchaseCashPaid: 600, purchaseCreditPaid: 300,
@@ -49,6 +49,13 @@ describe('تصدير التقارير إلى CSV', () => {
     expect(csv).toContain('"مورد، رئيسي"')
     expect(csv).toContain('"كيس ""كبير""؛ تكلفة الوحدة للحبة"')
     expect(csv.endsWith('\r\n')).toBe(true)
+  })
+  it('يصدر صافي التدفق النقدي الموجب والسالب والصفر', () => {
+    for (const value of [700, -150, 0]) {
+      const csv = buildReportCsv({ ...report, netCashFlow: value })
+      expect(csv).toContain('"الملخص","صافي الحركة النقدية للفترة (دون الافتتاح)","","","' + value + '"')
+      expect(csv).not.toContain('"undefined"')
+    }
   })
   it('يحمي النصوص التي قد تفسرها برامج الجداول كصيغ', () => {
     const csv = buildReportCsv(report)
