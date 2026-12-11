@@ -47,7 +47,6 @@ export async function buildStoreReport(storeId: EntityId, period: ReportPeriod, 
   const sales = allSales.filter((sale) => sale.status === 'confirmed' && sale.dateKey >= range.start && sale.dateKey <= range.end)
   const restaurantSales = sales.filter((sale) => sale.sourceType === 'restaurant')
   const inventorySales = sales.filter((sale) => sale.sourceType !== 'restaurant')
-  const unknownCostSalesTotal = sumSafeIntegers(restaurantSales.map((sale) => requireSafeReportMoney(sale.total, 'مبيعات المطاعم')), 'إجمالي مبيعات المطاعم يتجاوز الحد الحسابي الآمن')
   const expenses = (await db.expenses.where('storeId').equals(storeId).toArray())
     .filter((expense) => expense.dateKey >= range.start && expense.dateKey <= range.end)
   const returns = (await db.saleReturns.where('storeId').equals(storeId).toArray())
@@ -77,6 +76,7 @@ export async function buildStoreReport(storeId: EntityId, period: ReportPeriod, 
   }
   const sumMoney = (values: number[], label: string) =>
     sumSafeIntegers(values.map((value) => requireMoney(value, label)), `إجمالي ${label} يتجاوز الحد الحسابي الآمن`)
+  const unknownCostSalesTotal = sumMoney(restaurantSales.map((sale) => sale.total), 'مبيعات المطاعم ذات التكلفة غير المسجلة')
 
   for (const movement of movements) {
     requireMoney(movement.amount, 'حركات الصندوق')
