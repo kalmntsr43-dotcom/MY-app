@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { isAccountExpiringSoon, parseAccountAccessRows, type AccountAccessRow } from './accountAccessParser'
+import { filterAccountAccessRows, isAccountExpiringSoon, parseAccountAccessRows, type AccountAccessRow } from './accountAccessParser'
 
 const validTrial = {
   user_id: '123e4567-e89b-42d3-a456-426614174000',
@@ -74,5 +74,21 @@ describe('upcoming expiry reminder', () => {
   it.each([['trial', 1, true], ['trial', 7, true], ['subscription', 7, true], ['subscription', 8, false], ['trial', 0, false], ['expired', 0, false], ['blocked', 3, false]] as const)('handles %s with %i days', (mode, days, expected) => {
     const account: AccountAccessRow = { ...validTrial, status: mode === 'blocked' ? 'blocked' : 'active', access_mode: mode, remaining_days: days }
     expect(isAccountExpiringSoon(account)).toBe(expected)
+  })
+})
+
+describe('subscriber dashboard filtering', () => {
+  const rows: AccountAccessRow[] = [
+    { ...validTrial, status: 'active', access_mode: 'trial', remaining_days: 7 },
+    { ...validTrial, user_id: '123e4567-e89b-42d3-a456-426614174001', email: 'other@example.com', status: 'blocked', access_mode: 'blocked' },
+  ]
+  it('normalizes search and combines it with access status', () => {
+    expect(filterAccountAccessRows(rows, ' SHOP@EXAMPLE.COM ', 'trial')).toEqual([rows[0]])
+    expect(filterAccountAccessRows(rows, 'shop', 'blocked')).toEqual([])
+  })
+  it('searches identifiers and excludes blocked accounts from expiry reminders', () => {
+    expect(filterAccountAccessRows(rows, '174001', 'all')).toEqual([rows[1]])
+    expect(filterAccountAccessRows(rows, '', 'expiring')).toEqual([rows[0]])
+    expect(filterAccountAccessRows(rows, '', 'all')).toEqual(rows)
   })
 })
