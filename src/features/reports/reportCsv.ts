@@ -35,6 +35,13 @@ export function buildReportCsv(report: ReportData): string {
   rows.push(['المطاعم', 'مرتجعات المطاعم', '', '', report.restaurantSummary.returnedSales])
   rows.push(['المطاعم', 'صافي مبيعات المطاعم (دون تكلفة الوصفات)', '', '', report.restaurantSummary.netSales])
   rows.push(['المطاعم', 'عدد المرتجعات والإلغاءات', '', report.restaurantSummary.returnCount])
+  for (const item of report.customerSalesAnalysis) {
+    rows.push(['تحليل العملاء', item.name, item.phone, item.invoiceCount, item.netSales, item.creditSales, '', 'إجمالي المبيعات: ' + item.grossSales + '؛ المرتجعات: ' + item.returnedSales + '؛ الرصيد الحالي: ' + item.currentBalance])
+  }
+  for (const item of report.insights) {
+    rows.push(['مؤشرات وتنبيهات', item.title, item.code, '', '', '', '', item.level + '؛ ' + item.detail])
+  }
+
 
   rows.push(['الملخص','ديون العملاء في نهاية الفترة','','',report.periodClosingCustomerDebt ?? 'غير متاح'])
   rows.push(['الملخص','ديون الموردين في نهاية الفترة','','',report.periodClosingSupplierDebt ?? 'غير متاح'])
