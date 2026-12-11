@@ -497,7 +497,7 @@ export function PurchasesScreen({ store }: Props) {
               <input className="min-h-11 rounded-lg border border-slate-200 px-3" placeholder="اسم المورد" value={supplierName} onChange={(event) => setSupplierName(event.target.value)} />
               <input className="min-h-11 rounded-lg border border-slate-200 px-3" placeholder="رقم الهاتف (اختياري)" value={supplierPhone} onChange={(event) => setSupplierPhone(event.target.value)} />
             </div>
-            <button type="button" disabled={savingSupplier || saving} className="mt-2 min-h-10 rounded-lg border border-[#e8590c] px-4 text-sm font-bold text-emerald-800 disabled:opacity-50" onClick={() => void addSupplier()}>{savingSupplier ? 'جارٍ حفظ المورد...' : 'حفظ المورد'}</button>
+            <button type="button" disabled={savingSupplier || saving} aria-busy={savingSupplier} className="ui-button ui-button-secondary mt-2 " onClick={() => void addSupplier()}>{savingSupplier && <span className="ui-button-spinner" aria-hidden="true" />}{savingSupplier ? 'جارٍ حفظ المورد...' : 'حفظ المورد'}</button>
           </details>
         </div>
 
@@ -517,7 +517,7 @@ export function PurchasesScreen({ store }: Props) {
             </div>
           </div>
           {impliedCredit > 0 && !supplierId && <p className="mt-2 text-xs font-bold text-red-700">اختر المورد لتسجيل الدين عليه.</p>}
-          <button type="button" disabled={saving || draftLines.length === 0} onClick={() => void savePurchase()} className="mt-4 min-h-12 w-full rounded-xl bg-[#0B6B65] px-5 font-bold text-white shadow-sm transition hover:bg-[#075B56] disabled:cursor-not-allowed disabled:opacity-40">{saving ? 'جارٍ حفظ الفاتورة...' : 'حفظ فاتورة الشراء وتحديث المخزون'}</button>
+          <button type="button" disabled={saving || draftLines.length === 0} onClick={() => void savePurchase()} aria-busy={saving} className="ui-button ui-button-primary w-full mt-4 ">{saving && <span className="ui-button-spinner" aria-hidden="true" />}{saving ? 'جارٍ حفظ الفاتورة...' : 'حفظ فاتورة الشراء وتحديث المخزون'}</button>
         </div>
       </section>
 
