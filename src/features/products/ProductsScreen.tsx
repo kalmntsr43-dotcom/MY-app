@@ -72,6 +72,10 @@ const CATEGORY_VARIANT_FIELDS: Record<string, Array<{ key: string; label: string
     { key: 'storage', label: 'السعة', placeholder: '128GB، 256GB...' },
     { key: 'ram', label: 'الذاكرة العشوائية', placeholder: '8GB، 12GB...' },
   ],
+  'إكسسوارات': [
+    { key: 'material', label: 'الخامة', placeholder: 'ستانلس، فضة، جلد...' },
+    { key: 'finish', label: 'التشطيب', placeholder: 'ذهبي، مطفي، لامع...' },
+  ],
   'أدوات منزلية': [{ key: 'capacity', label: 'السعة الإضافية', placeholder: 'مثال: 2 لتر' }],
   'جملة وتوزيع': [{ key: 'packaging', label: 'نوع التعبئة', placeholder: 'كرتون، دستة، ربطة...' }],
 };
