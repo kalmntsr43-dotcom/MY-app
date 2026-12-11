@@ -79,17 +79,17 @@ export function HomeDashboard({ store }: Props) {
 
   return (
     <div className="mx-auto w-full max-w-6xl px-3 py-5 sm:px-5 md:px-8 md:py-7">
-      <section className="dashboard-hero relative overflow-hidden rounded-[24px] bg-[#0f2a47] p-5 text-white shadow-[0_12px_32px_rgba(15,42,71,0.12)] sm:p-7 lg:p-8">
-        <svg aria-hidden="true" focusable="false" viewBox="0 0 240 180" className="pointer-events-none absolute -left-4 -top-4 h-44 w-60 text-white/10" fill="none"><path d="M20 90 90 20 160 90 90 160Z M90 90 160 20 230 90 160 160Z" stroke="currentColor" strokeWidth="2"/><circle cx="160" cy="90" r="42" stroke="currentColor" strokeWidth="2"/></svg>
+      <section className="dashboard-hero relative overflow-hidden rounded-[28px] bg-gradient-to-br from-[#102b42] via-[#123c50] to-[#16554f] p-6 text-white shadow-[0_16px_40px_rgba(15,42,71,0.14)] sm:p-8 lg:p-10">
+        <svg aria-hidden="true" focusable="false" viewBox="0 0 240 180" className="pointer-events-none absolute -left-4 -top-4 h-44 w-60 text-white/5" fill="none"><path d="M20 90 90 20 160 90 90 160Z M90 90 160 20 230 90 160 160Z" stroke="currentColor" strokeWidth="2"/><circle cx="160" cy="90" r="42" stroke="currentColor" strokeWidth="2"/></svg>
         <div className="relative flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
           <div className="min-w-0">
             <p className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1.5 text-xs font-bold text-slate-100">
               <span className="h-2 w-2 rounded-full bg-slate-300" /> إدارة المحل
             </p>
-            <h1 className="mt-3 text-[1.65rem] font-black leading-tight sm:text-3xl">{store.name}</h1>
+            <h1 className="mt-3 text-[1.8rem] font-bold leading-tight tracking-tight sm:text-4xl">{store.name}</h1>
             <p className="mt-2 max-w-xl text-sm leading-7 text-slate-200">أهلاً بك. من هنا تتابع محلك وتصل بسرعة إلى أهم أعمالك اليومية.</p>
           </div>
-          <NavLink to="/pos" className="dashboard-primary-action inline-flex min-h-14 shrink-0 items-center justify-center gap-3 rounded-2xl bg-[#C94D0B] px-6 text-base font-extrabold text-white shadow-lg shadow-black/10 transition hover:bg-[#A33E08] focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-white">
+          <NavLink to="/pos" className="dashboard-primary-action inline-flex min-h-14 shrink-0 items-center justify-center gap-3 rounded-xl bg-white px-6 text-base font-bold text-[#123c50] shadow-sm transition hover:bg-[#e5f4ef] focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-white">
             <ShoppingCart size={21} /> ابدأ البيع الآن <ArrowLeft size={18} />
           </NavLink>
         </div>
