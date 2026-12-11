@@ -5,6 +5,10 @@ values ('00000000-0000-4000-8000-000000000301','authenticated','authenticated','
 insert into public.stores(id,owner_user_id,name,activity) values ('10000000-0000-4000-8000-000000000301','00000000-0000-4000-8000-000000000301','Invoice parity test','mixed');
 insert into public.products(id,store_id,name,unit,quantity,stock_value,last_known_cost,retail_price)
 values ('20000000-0000-4000-8000-000000000301','10000000-0000-4000-8000-000000000301','Weight','gram',0,0,0,1500),('20000000-0000-4000-8000-000000000302','10000000-0000-4000-8000-000000000301','Piece','piece',5,500,100,100);
+-- Fund the cash account before purchasing, as required by the local domain contract.
+insert into public.cash_accounts(store_id,balance,opening_balance,opened_date_key)
+values ('10000000-0000-4000-8000-000000000301',300,300,date '2026-12-08');
+
 set local role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000301',true);
 select set_config('request.jwt.claim.role','authenticated',true);

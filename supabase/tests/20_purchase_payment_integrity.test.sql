@@ -33,6 +33,10 @@ values (
   'مورد اختبار',0
 );
 
+-- Fund the cash account before purchasing, as required by the local domain contract.
+insert into public.cash_accounts(store_id,balance,opening_balance,opened_date_key)
+values ('10000000-0000-4000-8000-000000000011',400,400,date '2026-12-08');
+
 set local role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000011',true);
 select set_config('request.jwt.claim.role','authenticated',true);
@@ -99,7 +103,7 @@ select is(
 select is(
   (select balance from public.cash_accounts
    where store_id='10000000-0000-4000-8000-000000000011'),
-  -300::bigint,
+  100::bigint,
   'cash account reflects the cash portion of the purchase'
 );
 
@@ -227,7 +231,7 @@ select is(
 select is(
   (select balance from public.cash_accounts
    where store_id='10000000-0000-4000-8000-000000000011'),
-  -400::bigint,
+  0::bigint,
   'supplier payment reduces cash by the paid amount'
 );
 
