@@ -65,7 +65,9 @@ export function getSyncEventDependencies(event: Pick<SyncOutboxRecord, 'eventTyp
       addUnique(dependencies, 'product', variant?.productId, 'المنتج الأب')
       addUnique(dependencies, 'productVariant', baseVariant?.id ?? variant?.id, 'متغير المنتج')
       if (payload.reactivationSourceEventKey !== undefined) {
-        dependencies.push({ entityType: 'operation', localId: requiredId(payload.reactivationSourceEventKey, 'العملية الأصلية') })
+        dependencies.push({ entityType: 'operation', localId: 'source:' + requiredId(payload.reactivationSourceEventKey, 'العملية الأصلية') })
+        const entity = asRecord(payload.product)
+        dependencies.push({ entityType: 'operation', localId: 'product.archived:' + requiredId(entity?.id, 'المنتج') })
       }
       break
     }
@@ -74,7 +76,9 @@ export function getSyncEventDependencies(event: Pick<SyncOutboxRecord, 'eventTyp
       const product = asRecord(payload.product)
       addUnique(dependencies, 'product', product?.id, 'المنتج')
       if (payload.reactivationSourceEventKey !== undefined) {
-        dependencies.push({ entityType: 'operation', localId: requiredId(payload.reactivationSourceEventKey, 'العملية الأصلية') })
+        dependencies.push({ entityType: 'operation', localId: 'source:' + requiredId(payload.reactivationSourceEventKey, 'العملية الأصلية') })
+        const entity = asRecord(payload.variant)
+        dependencies.push({ entityType: 'operation', localId: 'productVariant.archived:' + requiredId(entity?.id, 'متغير المنتج') })
       }
       break
     }
@@ -200,8 +204,19 @@ export async function getMissingSyncDependencies(
   const missing: SyncDependency[] = []
   for (const dependency of dependencies) {
     if (dependency.entityType === 'operation') {
-      const sourceEvent = await db.syncOutbox.where('[storeId+idempotencyKey]').equals([storeId, dependency.localId]).first()
-      if (sourceEvent) missing.push(dependency)
+      if (dependency.localId.startsWith('source:')) {
+        const sourceEvent = await db.syncOutbox.where('[storeId+idempotencyKey]').equals([storeId, dependency.localId.slice(7)]).first()
+        if (sourceEvent) missing.push(dependency)
+      } else {
+        const [archiveEventType, entityId] = dependency.localId.split(':', 2)
+        const pendingArchive = await db.syncOutbox.where('storeId').equals(storeId).filter((candidate) => {
+          if (candidate.eventType !== archiveEventType) return false
+          const candidatePayload = asRecord(candidate.payload)
+          const entity = asRecord(candidatePayload?.[archiveEventType === 'product.archived' ? 'product' : 'variant'])
+          return entity?.id === entityId
+        }).first()
+        if (pendingArchive) missing.push(dependency)
+      }
       continue
     }
     if (!await getSyncEntityMapping(storeId, dependency.entityType, dependency.localId)) {
