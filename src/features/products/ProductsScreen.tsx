@@ -471,7 +471,7 @@ export function ProductsScreen({ store }: Props) {
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="block">
               <span className="mb-1.5 block text-sm font-bold text-[#172B3A] dark:text-slate-200">اسم المنتج</span>
-              <input autoFocus={!editing} className="min-h-12 w-full rounded-xl border border-[#DCE3EA] bg-white px-3 text-sm dark:border-slate-700 dark:bg-[#0f2a47]" placeholder="مثال: أرز بسمتي" value={draft.name} onChange={(event) => setDraft({ ...draft, name: event.target.value })} />
+              <input autoFocus={!editing} className="min-h-12 w-full rounded-xl border border-[#DCE3EA] bg-white px-3 text-sm dark:border-slate-700 dark:bg-[#0f2a47]" placeholder={({ grocery: 'مثال: أرز بسمتي', electronics: 'مثال: شاحن USB-C', clothing: 'مثال: قميص قطني', perfume: 'مثال: عطر 50 مل', household: 'مثال: طقم أكواب', wholesale: 'مثال: عبوة بالجملة', mixed: 'مثال: اسم المنتج', restaurant: 'مثال: اسم الصنف' })[store.activity]} value={draft.name} onChange={(event) => setDraft({ ...draft, name: event.target.value })} />
             </label>
             <label className="block">
               <span className="mb-1.5 block text-sm font-bold text-[#172B3A] dark:text-slate-200">وحدة المخزون</span>
