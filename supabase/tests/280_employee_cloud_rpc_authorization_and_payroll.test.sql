@@ -217,7 +217,7 @@ select is(
 
 select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000283',true);
 select lives_ok(
-  $ select public.employee_cloud_bundle('10000000-0000-4000-8000-000000000281') $,
+  $$ select public.employee_cloud_bundle('10000000-0000-4000-8000-000000000281') $$,
   'manager can read the dedicated employee bundle'
 );
 
