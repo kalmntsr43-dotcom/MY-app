@@ -62,6 +62,7 @@ export function RestaurantScreen({ store }: Props) {
   const [cart, setCart] = useState<RestaurantOrderLine[]>([])
   const [addonSelection, setAddonSelection] = useState<{ item: RestaurantMenuItem; portion: RestaurantMenuItem['portions'][number]; selectedIds: string[] } | null>(null)
   const [printOrder, setPrintOrder] = useState<RestaurantOrder | null>(null)
+  const [printKind, setPrintKind] = useState<'receipt' | 'invoice' | 'kitchen'>('receipt')
   const [orderError, setOrderError] = useState('')
   const [busy, setBusy] = useState(false)
   const actionLock = useRef(false)
@@ -633,8 +634,9 @@ export function RestaurantScreen({ store }: Props) {
           <div className="mt-3 space-y-1.5">{order.lines.map((line) => <div key={line.id} className="flex justify-between gap-2 text-sm"><span className="text-slate-700">{line.quantity} × {line.itemNameSnapshot} ({line.portionLabelSnapshot}){line.addons.length ? ` + ${line.addons.map((addon) => addon.labelSnapshot).join('، ')}` : ''}</span><strong className="shrink-0 tabular-nums">{money(line.lineTotalYer)}</strong></div>)}</div>
           {order.note && <p className="mt-2 rounded-lg bg-slate-50 p-2 text-xs text-slate-600">ملاحظة: {order.note}</p>}
           <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3"><strong className="text-lg font-black text-[#0f2a47]">{money(order.totalYer)}</strong><div className="flex flex-wrap gap-2">
-            <button type="button" disabled={busy || loading} onClick={() => setPrintOrder(order)} className="min-h-10 rounded-lg border border-slate-200 px-3 text-xs font-extrabold text-slate-700">{order.saleId ? 'طباعة الفاتورة' : 'طباعة إيصال الطلب'}</button>
-            {order.saleId && <span className={order.saleStatus === 'cancelled' ? 'rounded-lg bg-red-50 px-3 py-2 text-xs font-bold text-red-700' : 'rounded-lg bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-800'}>{order.saleStatus === 'cancelled' ? 'مسترد / ملغي' : order.creditPaid ? (order.cashPaid ? 'نقدي + آجل' : 'آجل') : 'مدفوع نقداً'}</span>}
+            <button type="button" disabled={busy || loading} onClick={() => { setPrintKind(order.saleId ? 'invoice' : 'receipt'); setPrintOrder(order) }} className="min-h-10 rounded-lg border border-slate-200 px-3 text-xs font-extrabold text-slate-700">{order.saleId ? 'طباعة الفاتورة' : 'طباعة إيصال الطلب'}</button>
+                        <button type="button" disabled={busy || loading} onClick={() => { setPrintKind('kitchen'); setPrintOrder(order) }} className="min-h-10 rounded-lg border border-orange-200 bg-orange-50 px-3 text-xs font-extrabold text-orange-800">طباعة تذكرة المطبخ</button>
+{order.saleId && <span className={order.saleStatus === 'cancelled' ? 'rounded-lg bg-red-50 px-3 py-2 text-xs font-bold text-red-700' : 'rounded-lg bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-800'}>{order.saleStatus === 'cancelled' ? 'مسترد / ملغي' : order.creditPaid ? (order.cashPaid ? 'نقدي + آجل' : 'آجل') : 'مدفوع نقداً'}</span>}
             {!order.saleId && order.status === 'delivered' && <button type="button" disabled={busy || loading} onClick={() => { setSettlementOrder(order); setSettlementCashPaid(String(order.totalYer)); setSettlementCustomerId(''); setOrderError('') }} className="min-h-10 rounded-lg bg-emerald-700 px-3 text-xs font-extrabold text-white">تسجيل التحصيل والفاتورة</button>}
             {order.status === 'new' && <button type="button" disabled={busy || loading} onClick={() => void changeStatus(order, 'preparing')} className="min-h-10 rounded-lg bg-blue-50 px-3 text-xs font-extrabold text-blue-800">بدء التجهيز</button>}
             {order.status === 'preparing' && <button type="button" disabled={busy || loading} onClick={() => void changeStatus(order, 'ready')} className="min-h-10 rounded-lg bg-emerald-50 px-3 text-xs font-extrabold text-emerald-800">جاهز</button>}
@@ -717,7 +719,7 @@ export function RestaurantScreen({ store }: Props) {
         <article className="restaurant-print-receipt hidden" dir="rtl">
           <header className="border-b-2 border-slate-900 pb-4 text-center">
             <h1 className="text-2xl font-black">{store.name}</h1>
-            <p className="mt-1 text-sm font-bold">{printOrder.saleId ? (printOrder.saleStatus === 'cancelled' ? 'فاتورة ملغاة / مستردة' : 'فاتورة بيع مطعم') : 'إيصال طلب مطعم'}</p>
+            <p className="mt-1 text-sm font-bold">{printKind === 'kitchen' ? 'تذكرة المطبخ' : printOrder.saleId ? (printOrder.saleStatus === 'cancelled' ? 'فاتورة ملغاة / مستردة' : 'فاتورة بيع مطعم') : 'إيصال طلب مطعم'}</p>
             <p className="mt-2 text-lg font-black">طلب رقم #{printOrder.orderNumber}</p>
           </header>
           <div className="grid grid-cols-2 gap-2 border-b border-slate-300 py-3 text-sm">
@@ -727,7 +729,7 @@ export function RestaurantScreen({ store }: Props) {
             <p>المكان: {printOrder.tableLabel || '—'}</p>
           </div>
           <table className="mt-4 w-full border-collapse text-sm">
-            <thead><tr className="border-b-2 border-slate-900 text-right"><th className="py-2">الصنف والحصة</th><th className="py-2 text-center">العدد</th><th className="py-2 text-left">الإجمالي</th></tr></thead>
+            <thead><tr className="border-b-2 border-slate-900 text-right"><th className="py-2">الصنف والحصة</th><th className="py-2 text-center">العدد</th>{printKind !== 'kitchen' && <th className="py-2 text-left">الإجمالي</th>}</tr></thead>
             <tbody>
               {printOrder.lines.map((line) => (
                 <tr key={line.id} className="border-b border-slate-200 align-top">
@@ -737,16 +739,14 @@ export function RestaurantScreen({ store }: Props) {
                     {line.addons.map((addon) => <p key={addon.addonId} className="text-xs">+ {addon.labelSnapshot}: {money(addon.unitPriceYer)}</p>)}
                   </td>
                   <td className="py-3 text-center tabular-nums">{line.quantity}</td>
-                  <td className="py-3 text-left font-bold tabular-nums">{money(line.lineTotalYer)}</td>
+                  {printKind !== 'kitchen' && <td className="py-3 text-left font-bold tabular-nums">{money(line.lineTotalYer)}</td>}
                 </tr>
               ))}
             </tbody>
           </table>
           {printOrder.note && <p className="mt-3 border-t border-slate-300 pt-3 text-sm">ملاحظات: {printOrder.note}</p>}
-          <div className="mt-4 border-t-2 border-slate-900 pt-3 text-left">
-            <p className="text-xl font-black">الإجمالي: {money(printOrder.totalYer)}</p>
-          </div>
-          {printOrder.saleId && <div className="mt-4 border-t border-slate-300 pt-3 text-sm"><p>المدفوع نقداً: {money(printOrder.cashPaid ?? 0)}</p><p>المدفوع آجلاً: {money(printOrder.creditPaid ?? 0)}</p><p className="font-bold">حالة الفاتورة: {printOrder.saleStatus === 'cancelled' ? 'ملغاة ومستردة' : printOrder.creditPaid ? 'يوجد رصيد آجل' : 'مدفوعة بالكامل'}</p>{printOrder.saleStatus === 'cancelled' && <p className="font-bold">المبلغ المسترد نقداً: {money(printOrder.refundAmount ?? 0)}</p>}</div>}{!printOrder.saleId && <p className="mt-6 border-t border-dashed border-slate-400 pt-3 text-center text-xs font-bold">هذا إيصال طلب فقط — لا يثبت استلام المبلغ ولا ينشئ حركة صندوق.</p>}
+          {printKind !== 'kitchen' && <div className="mt-4 border-t-2 border-slate-900 pt-3 text-left"><p className="text-xl font-black">الإجمالي: {money(printOrder.totalYer)}</p></div>}
+          {printKind !== 'kitchen' && printOrder.saleId && <div className="mt-4 border-t border-slate-300 pt-3 text-sm"><p>المدفوع نقداً: {money(printOrder.cashPaid ?? 0)}</p><p>المدفوع آجلاً: {money(printOrder.creditPaid ?? 0)}</p><p className="font-bold">حالة الفاتورة: {printOrder.saleStatus === 'cancelled' ? 'ملغاة ومستردة' : printOrder.creditPaid ? 'يوجد رصيد آجل' : 'مدفوعة بالكامل'}</p>{printOrder.saleStatus === 'cancelled' && <p className="font-bold">المبلغ المسترد نقداً: {money(printOrder.refundAmount ?? 0)}</p>}</div>}{printKind !== 'kitchen' && !printOrder.saleId && <p className="mt-6 border-t border-dashed border-slate-400 pt-3 text-center text-xs font-bold">هذا إيصال طلب فقط — لا يثبت استلام المبلغ ولا ينشئ حركة صندوق.</p>}
           <p className="mt-2 text-center text-xs">شكراً لزيارتكم</p>
         </article>
       )}
