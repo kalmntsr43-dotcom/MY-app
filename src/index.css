@@ -1206,3 +1206,16 @@ input:focus, select:focus, textarea:focus {
   .ui-button-spinner { animation: none; }
   .ui-button:not(:disabled):active { transform: none; }
 }
+
+/* Shared semantic controls: independent of activity and financial state. */
+:root { --control-primary:#16554F; --control-hover:#103E39; --control-ink:#FFFFFF; --control-focus:#16796B; --control-soft:#E8F3EF; --motion-control:120ms; }
+:root.dark { --control-primary:#A2DCC5; --control-hover:#BCEAD8; --control-ink:#10382D; --control-focus:#A2DCC5; --control-soft:#243D3A; }
+.ui-button { transition-duration:var(--motion-control); }
+.ui-button-primary { background:var(--control-primary); border-color:var(--control-primary); color:var(--control-ink); box-shadow:none; }
+.ui-button-primary:hover:not(:disabled) { background:var(--control-hover); border-color:var(--control-hover); color:var(--control-ink); }
+.ui-button-secondary:hover:not(:disabled) { background:var(--control-soft); border-color:var(--control-focus); }
+.ui-button:focus-visible,.ui-field:focus-visible { outline:2px solid var(--control-focus); outline-offset:3px; box-shadow:none; }
+.ui-field:focus { border-color:var(--control-focus); box-shadow:none; }
+.ui-page-heading__eyebrow,:root.dark .ui-page-heading__eyebrow { color:var(--control-focus); }
+.workspace-shell[data-layout-mode="phone"] .workspace-more-overlay { display:block !important; }
+@media(prefers-reduced-motion:reduce) { .ui-button { transition:none !important; } }
