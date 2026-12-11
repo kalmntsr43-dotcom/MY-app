@@ -1188,3 +1188,18 @@ input:focus, select:focus, textarea:focus {
     transition-duration: .01ms !important;
   }
 }
+
+/* Product foundation: semantic interaction and responsive workspace. */
+:root {
+  --motion-fast: 120ms;
+  --motion-normal: 180ms;
+  --motion-ease: cubic-bezier(.2,.7,.2,1);
+  --touch-target: 48px;
+}
+.ui-button { min-height: var(--touch-target); transition-duration: var(--motion-fast); transition-timing-function: var(--motion-ease); }
+.ui-button:not(:disabled):active { transform: translateY(1px); }
+.ui-button[aria-busy="true"] { cursor: progress; }
+.ui-button:focus-visible, .ui-field:focus-visible { outline: 2px solid var(--action-700); outline-offset: 3px; }
+.ui-button-spinner { width: 16px; height: 16px; border: 2px solid currentColor; border-inline-end-color: transparent; border-radius: 50%; animation: daftar-spin 700ms linear infinite; flex: none; }
+@keyframes daftar-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .ui-button { transition: none; } .ui-button-spinner { animation: none; } html { scroll-behavior: auto; } }
