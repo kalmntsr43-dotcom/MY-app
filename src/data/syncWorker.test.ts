@@ -2145,6 +2145,38 @@ describe('ordered sync worker', () => {
     expect(await db.syncCursors.get(STORE_ID)).toBeUndefined()
   })
 
+  it('persists each downloaded page before requesting the next and resumes from durable cursor', async () => {
+    const rpc = mockRpc()
+    const at = '2026-12-08T12:00:00.000Z'
+    const firstId = '99000000-0000-4000-8000-000000000281'
+    const secondId = '99000000-0000-4000-8000-000000000282'
+    await db.stores.add({ id: STORE_ID, storeId: STORE_ID, name: 'محل قائم', activity: 'mixed',
+      role: 'owner', syncStatus: 'linked', preventNegativeStock: true, createdAt: at, updatedAt: at })
+    await db.syncCursors.add({ storeId: STORE_ID, revision: 0, updatedAt: at })
+    const page = (revision: number, id: string) => ({
+      data: { store_id: STORE_ID, after_revision: revision - 1, next_revision: revision, current_revision: 2,
+        has_more: revision === 1, transactions: [{ revision, transaction_id: revision + 280, committed_at: at,
+          changes: [{ sequence_no: 1, entity_type: 'product', entity_id: id, operation: 'upsert',
+            row_data: { id, store_id: STORE_ID, name: 'منتج ' + revision, quantity: 0, stock_value: 0,
+              last_known_cost: 100, unit: 'piece', units_per_carton: 1, retail_price: 150,
+              wholesale_price: 130, reorder_level: 0, archived: false, created_at: at, updated_at: at } }] }] },
+      error: null,
+    })
+    rpc.mockImplementationOnce(async () => page(1, firstId) as never)
+    rpc.mockImplementationOnce(async () => {
+      expect(await db.syncCursors.get(STORE_ID)).toMatchObject({ revision: 1 })
+      return { data: null, error: new Error('network interrupted') } as never
+    })
+    await expect(processStoreSync(STORE_ID)).rejects.toThrow('network interrupted')
+    expect(await db.products.get(firstId)).toBeDefined()
+    expect(await db.products.get(secondId)).toBeUndefined()
+    expect(await db.syncCursors.get(STORE_ID)).toMatchObject({ revision: 1 })
+    rpc.mockImplementationOnce(async () => page(2, secondId) as never)
+    await expect(processStoreSync(STORE_ID)).resolves.toMatchObject({ pulledTransactions: 1, revision: 2 })
+    expect(await db.products.where('storeId').equals(STORE_ID).count()).toBe(2)
+    expect(rpc).toHaveBeenLastCalledWith('read_store_changes', expect.objectContaining({ p_after_revision: 1 }))
+  })
+
   it('pulls committed server changes onto an already bootstrapped device', async () => {
     const rpc = mockRpc()
     const remoteProductId = '99000000-0000-4000-8000-000000000181'

@@ -119,14 +119,17 @@ function parseTransaction(value: unknown, storeId: string, previousRevision: num
 
 /**
  * Reads complete, ordered database transactions. This function does not mutate
- * Dexie; callers must atomically apply a whole returned revision before saving
- * its cursor.
+ * Dexie. With onPage, it awaits application of each fully validated page before
+ * requesting the next; the returned transactions array is then intentionally
+ * empty to avoid accumulating all downloaded rows in memory. The caller must
+ * atomically apply each whole revision and its cursor.
  */
 export async function downloadStoreChanges(
   client: StoreChangesRpcClient,
   storeId: string,
   afterRevision: number,
   transactionLimit = DEFAULT_TRANSACTION_LIMIT,
+  onPage?: (transactions: StoreChangeTransaction[]) => Promise<void>,
 ): Promise<StoreChangesResult> {
   if (!storeId.trim()) throw new Error('معرّف المحل غير صالح لطلب المزامنة.')
   if (!Number.isSafeInteger(afterRevision) || afterRevision < 0) {
@@ -137,6 +140,7 @@ export async function downloadStoreChanges(
   }
 
   const transactions: StoreChangeTransaction[] = []
+  let downloadedCount = 0
   let cursor = afterRevision
   let currentRevision = afterRevision
   let hasMore = false
@@ -144,7 +148,7 @@ export async function downloadStoreChanges(
 
   do {
     pageCount += 1
-    const pageLimit = Math.min(transactionLimit, MAX_TRANSACTIONS - transactions.length)
+    const pageLimit = Math.min(transactionLimit, MAX_TRANSACTIONS - downloadedCount)
     const { data, error } = await client.rpc('read_store_changes', {
       p_store_id: storeId,
       p_after_revision: cursor,
@@ -159,7 +163,7 @@ export async function downloadStoreChanges(
     }
     const pageCurrentRevision = requiredInteger(page.current_revision, 'آخر مراجعة على الخادم')
     const nextRevision = requiredInteger(page.next_revision, 'مؤشر صفحة التغييرات')
-    if (nextRevision < cursor || nextRevision > pageCurrentRevision) {
+    if (pageCurrentRevision < currentRevision || nextRevision < cursor || nextRevision > pageCurrentRevision) {
       throw new Error('مؤشر صفحة التغييرات خارج النطاق المتوقع.')
     }
 
@@ -188,11 +192,16 @@ export async function downloadStoreChanges(
       throw new Error('انتهت صفحة التغييرات قبل آخر مراجعة معلنة.')
     }
 
-    transactions.push(...parsed)
+    // Validate the entire page before handing any revision to the caller.
+    // Streaming callers commit each revision and its durable cursor together.
+    // A later network failure cannot discard an already applied prefix.
+    if (onPage) await onPage(parsed)
+    else transactions.push(...parsed)
+    downloadedCount += parsed.length
     cursor = nextRevision
     currentRevision = Math.max(currentRevision, pageCurrentRevision)
     hasMore = page.has_more
-  } while (hasMore && pageCount < MAX_PAGES && transactions.length < MAX_TRANSACTIONS)
+  } while (hasMore && pageCount < MAX_PAGES && downloadedCount < MAX_TRANSACTIONS)
 
   return {
     storeId,

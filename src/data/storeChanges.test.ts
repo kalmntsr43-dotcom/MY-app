@@ -30,6 +30,56 @@ function createClient(responses: Array<{ data: unknown; error: unknown }>) {
 }
 
 describe('تنزيل سجل التغييرات التزايدية للمحل', () => {
+  it('delivers a fully validated page before fetching the next one and preserves it on interruption', async () => {
+    const { client, rpc } = createClient([
+      { data: { store_id: storeId, after_revision: 0, next_revision: 1, current_revision: 2,
+        transactions: [transaction(1)], has_more: true }, error: null },
+      { data: null, error: new Error('network interrupted') },
+      { data: { store_id: storeId, after_revision: 1, next_revision: 2, current_revision: 2,
+        transactions: [transaction(2)], has_more: false }, error: null },
+    ])
+    const applied: number[] = []
+    const apply = async (page: Awaited<ReturnType<typeof downloadStoreChanges>>['transactions']) => {
+      applied.push(...page.map(tx => tx.revision))
+    }
+    await expect(downloadStoreChanges(client, storeId, 0, 1, apply)).rejects.toThrow('network interrupted')
+    expect(applied).toEqual([1])
+    const result = await downloadStoreChanges(client, storeId, 1, 1, apply)
+    expect(applied).toEqual([1, 2])
+    expect(result).toMatchObject({ transactions: [], nextRevision: 2, hasMore: false })
+    expect(rpc.mock.calls.map(([, args]) => args.p_after_revision)).toEqual([0, 1, 1])
+  })
+
+  it('never delivers a partial page when a later transaction in that page is invalid', async () => {
+    const { client } = createClient([{ data: {
+      store_id: storeId, after_revision: 0, next_revision: 2, current_revision: 2,
+      transactions: [transaction(1), { ...transaction(2), changes: [] }], has_more: false,
+    }, error: null }])
+    const apply = vi.fn(async () => {})
+    await expect(downloadStoreChanges(client, storeId, 0, 2, apply)).rejects.toThrow('بلا تغييرات')
+    expect(apply).not.toHaveBeenCalled()
+  })
+
+  it('stops before the next RPC when local application fails', async () => {
+    const { client, rpc } = createClient([{ data: {
+      store_id: storeId, after_revision: 0, next_revision: 1, current_revision: 2,
+      transactions: [transaction(1)], has_more: true,
+    }, error: null }])
+    await expect(downloadStoreChanges(client, storeId, 0, 1, async () => { throw new Error('local write blocked') }))
+      .rejects.toThrow('local write blocked')
+    expect(rpc).toHaveBeenCalledTimes(1)
+  })
+
+  it('rejects a regressing server revision across pages', async () => {
+    const { client } = createClient([
+      { data: { store_id: storeId, after_revision: 0, next_revision: 1, current_revision: 3,
+        transactions: [transaction(1)], has_more: true }, error: null },
+      { data: { store_id: storeId, after_revision: 1, next_revision: 2, current_revision: 2,
+        transactions: [transaction(2)], has_more: false }, error: null },
+    ])
+    await expect(downloadStoreChanges(client, storeId, 0, 1)).rejects.toThrow('خارج النطاق')
+  })
+
   it('يجمع صفحات متعددة دون تقسيم المعاملة ويحرك المؤشر بالتتابع', async () => {
     const { client, rpc } = createClient([
       { data: {

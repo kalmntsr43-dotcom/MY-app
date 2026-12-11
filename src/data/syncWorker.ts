@@ -1217,16 +1217,17 @@ export async function processStoreSync(storeId: string): Promise<StoreSyncSummar
     bootstrapped = true
   }
 
-  const downloaded = await downloadStoreChanges(client, storeId, cursor.revision)
   let pulledTransactions = 0
   let pulledChanges = 0
-  for (const transaction of downloaded.transactions) {
-    const result = await applyStoreChangeTransaction(storeId, transaction)
-    if (result === 'applied') {
-      pulledTransactions += 1
-      pulledChanges += transaction.changes.length
+  const downloaded = await downloadStoreChanges(client, storeId, cursor.revision, undefined, async (page) => {
+    for (const transaction of page) {
+      const result = await applyStoreChangeTransaction(storeId, transaction)
+      if (result === 'applied') {
+        pulledTransactions += 1
+        pulledChanges += transaction.changes.length
+      }
     }
-  }
+  })
 
   if (downloaded.hasMore) {
     // A complete bounded prefix has already committed. The next periodic sync
