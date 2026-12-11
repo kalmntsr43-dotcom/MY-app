@@ -575,7 +575,9 @@ async function applyEvent(event: SyncOutboxRecord): Promise<void> {
       throw new Error('ترتيب توزيعات الدين غير متسلسل.')
     }
     entityType = 'payment'
-    functionName = 'apply_payment_sync_event'
+    if (payload.allowNegativeCash !== undefined && typeof payload.allowNegativeCash !== 'boolean') throw new Error('سياسة الصندوق في التسديد غير صالحة.')
+    if (partyType !== 'supplier' && payload.allowNegativeCash === true) throw new Error('تأكيد تجاوز الصندوق متاح لتسديد المورد فقط.')
+    functionName = payload.allowNegativeCash === true ? 'apply_payment_sync_event_with_negative_cash' : 'apply_payment_sync_event'
     args = {
       p_store_id: event.storeId,
       p_local_payment_id: localId,

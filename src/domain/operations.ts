@@ -1000,7 +1000,7 @@ export async function createPayment(input: PaymentInput): Promise<Payment> {
     const cashMovements = await db.cashMovements.where('referenceId').equals(payment.id).toArray()
     const party = input.partyType === 'customer' ? await db.customers.get(input.partyId) : await db.suppliers.get(input.partyId)
     const cashAccount = await db.cashAccounts.where('storeId').equals(input.storeId).first()
-    await enqueueSyncEvent({ storeId: input.storeId, eventType: 'payment.created', idempotencyKey: input.idempotencyKey, payload: { schemaVersion: 1, payment, party, allocations, debts: relatedDebts, cashMovements, cashAccount, operation: operationLog } })
+    await enqueueSyncEvent({ storeId: input.storeId, eventType: 'payment.created', idempotencyKey: input.idempotencyKey, payload: { schemaVersion: 1, payment, party, allocations, debts: relatedDebts, cashMovements, cashAccount, allowNegativeCash: input.partyType === 'supplier' && input.allowNegativeCash === true, operation: operationLog } })
     return payment
   })
 }

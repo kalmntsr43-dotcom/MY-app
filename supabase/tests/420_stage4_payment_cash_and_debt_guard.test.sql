@@ -1,0 +1,28 @@
+begin;
+select plan(12);
+insert into auth.users(id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data,created_at,updated_at)
+values ('00000000-0000-4000-8000-000000000420','authenticated','authenticated','stage4-payment-420@example.test','',now(),'{}','{}',now(),now());
+insert into public.stores(id,owner_user_id,name,activity) values ('10000000-0000-4000-8000-000000000420','00000000-0000-4000-8000-000000000420','Payment guard','mixed');
+insert into public.products(id,store_id,name,unit,quantity,stock_value,last_known_cost,retail_price) values ('20000000-0000-4000-8000-000000000420','10000000-0000-4000-8000-000000000420','Test product','piece',0,0,100,150);
+insert into public.suppliers(id,store_id,name,balance) values ('40000000-0000-4000-8000-000000000420','10000000-0000-4000-8000-000000000420','Supplier',0);
+set local role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000420',true);
+select set_config('request.jwt.claim.role','authenticated',true);
+select lives_ok($q$select public.open_cash_account('10000000-0000-4000-8000-000000000420',date '2026-12-08',10,'stage4-opening-payment-420')$q$,'open cash');
+select lives_ok($q$select public.post_purchase('10000000-0000-4000-8000-000000000420',date '2026-12-08',100,0,100,'stage4-credit-purchase-420',jsonb_build_array(jsonb_build_object('line_id','30000000-0000-4000-8000-000000000420','product_id','20000000-0000-4000-8000-000000000420','quantity',1,'entered_quantity',1,'entered_unit','piece','unit_cost',100,'line_total',100)),'40000000-0000-4000-8000-000000000420')$q$,'create supplier debt');
+select throws_ok($q$select public.post_payment('10000000-0000-4000-8000-000000000420',date '2026-12-08','supplier','40000000-0000-4000-8000-000000000420',20,'stage4-denied-supplier-payment',jsonb_build_array(jsonb_build_object('allocation_id','50000000-0000-4000-8000-000000000420','allocation_order',1,'debt_id',(select id from public.debts where store_id='10000000-0000-4000-8000-000000000420' and supplier_id='40000000-0000-4000-8000-000000000420'),'amount',20)),null,null)$q$,'P0001','payment_cash_balance_insufficient_or_unsafe','ordinary payment rejects insufficient cash');
+select is((select balance from public.suppliers where id='40000000-0000-4000-8000-000000000420'),100::bigint,'rejected payment preserves payable');
+select lives_ok($q$select public.apply_payment_sync_event_with_negative_cash('10000000-0000-4000-8000-000000000420','60000000-0000-4000-8000-000000000420','stage4-explicit-supplier-payment',date '2026-12-08','supplier','40000000-0000-4000-8000-000000000420',20,jsonb_build_array(jsonb_build_object('allocation_id','50000000-0000-4000-8000-000000000421','allocation_order',1,'debt_id',(select id from public.debts where store_id='10000000-0000-4000-8000-000000000420' and supplier_id='40000000-0000-4000-8000-000000000420'),'amount',20)),null,null)$q$,'explicit authorized negative cash payment');
+select lives_ok($q$select public.apply_payment_sync_event_with_negative_cash('10000000-0000-4000-8000-000000000420','60000000-0000-4000-8000-000000000420','stage4-explicit-supplier-payment',date '2026-12-08','supplier','40000000-0000-4000-8000-000000000420',20,jsonb_build_array(jsonb_build_object('allocation_id','50000000-0000-4000-8000-000000000421','allocation_order',1,'debt_id',(select id from public.debts where store_id='10000000-0000-4000-8000-000000000420' and supplier_id='40000000-0000-4000-8000-000000000420'),'amount',20)),null,null)$q$,'exact replay');
+select throws_ok($q$select public.post_payment('10000000-0000-4000-8000-000000000420',date '2026-12-08','supplier','40000000-0000-4000-8000-000000000420',20,'stage4-explicit-supplier-payment',jsonb_build_array(jsonb_build_object('allocation_id','50000000-0000-4000-8000-000000000421','allocation_order',1,'debt_id',(select id from public.debts where store_id='10000000-0000-4000-8000-000000000420' and supplier_id='40000000-0000-4000-8000-000000000420'),'amount',20)),null,null)$q$,'P0001','idempotency_key_reused_with_different_payload','changed cash policy cannot replay');
+reset role;
+select is((select balance from public.cash_accounts where store_id='10000000-0000-4000-8000-000000000420'),-10::bigint,'explicit deficit recorded once');
+select is((select count(*)::integer from public.payments where store_id='10000000-0000-4000-8000-000000000420'),1,'only one payment');
+select is((select count(*)::integer from public.operation_requests where store_id='10000000-0000-4000-8000-000000000420' and idempotency_key='stage4-denied-supplier-payment'),0,'rejected request rolled back');
+update public.suppliers set balance=90 where id='40000000-0000-4000-8000-000000000420';
+set local role authenticated;
+select throws_ok($q$select public.post_payment('10000000-0000-4000-8000-000000000420',date '2026-12-08','supplier','40000000-0000-4000-8000-000000000420',1,'stage4-mismatch-supplier-payment',jsonb_build_array(jsonb_build_object('allocation_id','50000000-0000-4000-8000-000000000422','allocation_order',1,'debt_id',(select id from public.debts where store_id='10000000-0000-4000-8000-000000000420' and supplier_id='40000000-0000-4000-8000-000000000420'),'amount',1)),null,null)$q$,'P0001','payment_party_balance_mismatch','reject inconsistent party ledger before payment');
+reset role;
+select is(has_function_privilege('authenticated','phase10_private.stage4_post_payment(uuid,date,text,uuid,bigint,text,jsonb,text,text,boolean)','EXECUTE'),false,'private core not directly callable');
+select * from finish();
+rollback;

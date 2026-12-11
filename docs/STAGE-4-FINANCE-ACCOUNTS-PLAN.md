@@ -18,3 +18,6 @@ Verified on master: CashScreen, DebtScreen, ReportsScreen, reports.ts, closing.t
 - Report tables previously read independently; wrap computation in one read-only IndexedDB transaction. Caller-provided payroll remains separate.
 - Expense, withdrawal and payment checked close outside the write transaction and before completed replay. Move check inside after replay; include dayCloses. Also guard opening cash. Add close-first/expense-first, replay and signed-report tests.
 - Remaining observed gap: allowNegativeCash for expense and supplier payment absent from sync payload; audit UI intent and roles before aligning. Historical cancellation period accounting and backdating across earlier closed dates require explicit policy and tests. No cloud migration for this initial local fix: Stage 3 already guards cash movement inserts by date.
+
+## Supplier payment audit
+Live post_payment previously permitted negative cash unconditionally and did not reconcile party debt balance. Added shared private payment core preserving ordinary request hashes, explicitly authorized negative-cash sync route, and safe cash update. The new outbox policy is optional for historical events (defaults to false). CI and live application pending.
