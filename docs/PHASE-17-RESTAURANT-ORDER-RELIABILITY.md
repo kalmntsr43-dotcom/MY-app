@@ -78,3 +78,35 @@ Recipe/ingredient consumption and food cost accounting are intentionally not cla
 
 - The production catalog confirmed exact duplicate definitions for `restaurant_order_refunds_created_by_fk_idx` and `restaurant_order_refunds_created_by_idx`, and for `restaurant_order_refunds_store_sale_fk_idx` and `restaurant_order_refunds_sale_idx`.
 - The redundant `*_fk_idx` copies are removed by migration `20261211131308`; the original equivalent indexes remain, so the foreign-key lookup paths are preserved. Repository migration filenames now match the exact versions recorded in the approved Supabase migration ledger.
+
+
+# Phase 1 — restaurant completion closeout (2026-12-11)
+
+Status: **ENGINEERING IMPLEMENTATION CLOSED / DATABASE VERIFIED / CI PASSED / NOT DEPLOYED**
+
+## Scope acceptance
+
+- Menu management: menu items, categories, portions, YER prices, add-ons, edit and activate/deactivate; owner/manager only.
+- Order capture: dine-in/table, takeaway and delivery labels; immutable item/portion/add-on price snapshots; server-calculated totals; order idempotency and safe pending-order retry.
+- Kitchen workflow: new → preparing → ready → delivered; invalid jumps rejected; kitchen view refreshes periodically and preserves last confirmed data during connectivity loss.
+- Documents: order receipt before settlement, sale invoice after settlement, and a separate kitchen preparation ticket.
+- Financial settlement: delivered orders convert to one restaurant sale header; cash receipts post once to cash; credit requires a store customer and posts debt to that customer's balance.
+- Cancellation/refund: unpaid orders cancel without cash movement; settled orders refund only for owner/manager; collected cash and later debt payments are reversed; unpaid debt is cleared; retries do not duplicate refunds.
+- Security: store-scoped RLS on all restaurant tables; authenticated-only RPC execution; role checks at the database boundary; no direct client table writes.
+- Inventory boundary: restaurant orders are not grocery stock sales, do not create fake inventory lines, and do not decrement grocery stock. Recipe/ingredient consumption and food-cost accounting remain explicitly outside this completion scope.
+
+## Final automated evidence
+
+- GitHub Actions Quality checks run **48790240961** on master commit `f4ae66855d0074eda31653897d760516bc27c49d`: both jobs succeeded.
+- Frontend: **57/57 test files and 547/547 tests passed**; lint reported **0 errors** (55 existing warnings); production build succeeded.
+- Database: **36/36 SQL test files and 533/533 tests passed**; all migrations applied from an empty isolated database; tenant isolation and security-definer privilege checks passed; both concurrency scripts passed.
+- Restaurant financial settlement regression file `293_restaurant_financial_settlement.test.sql`: **22/22 assertions**.
+- Supabase advisor performance review: no performance warnings after duplicate-index cleanup.
+- The three restaurant Phase 18 migration filenames now exactly match applied Supabase ledger versions: `20261211124301`, `20261211130045`, and `20261211131308`.
+- Live Supabase checks confirmed authenticated-only execution for the five restaurant RPCs, RLS enabled on all seven restaurant tables, and no restaurant orders/refunds retained from tests.
+
+## Release and manual acceptance boundary
+
+- No Vercel deployment or public release was performed.
+- A real-device Android/iPhone and desktop browser walkthrough was not performed in this run. The CI build and source/database tests are not a substitute for that visual/interaction check.
+- Therefore the restaurant feature's **engineering and database phase is closed**, while final field acceptance on an authorized preview remains a release-gate activity. No production release is implied by this closeout.
