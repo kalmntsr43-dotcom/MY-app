@@ -1,6 +1,6 @@
 begin;
 
-select plan(15);
+select plan(16);
 
 insert into auth.users (
   id,aud,role,email,encrypted_password,email_confirmed_at,
@@ -14,6 +14,11 @@ insert into auth.users (
 (
   '00000000-0000-4000-8000-000000000282',
   'authenticated','authenticated','employee-cashier-282@example.test','',
+  now(),'{}'::jsonb,'{}'::jsonb,now(),now()
+),
+(
+  '00000000-0000-4000-8000-000000000283',
+  'authenticated','authenticated','employee-manager-283@example.test','',
   now(),'{}'::jsonb,'{}'::jsonb,now(),now()
 );
 
@@ -36,6 +41,11 @@ values (
   '10000000-0000-4000-8000-000000000281',
   '00000000-0000-4000-8000-000000000282',
   'cashier','active'
+),
+(
+  '10000000-0000-4000-8000-000000000281',
+  '00000000-0000-4000-8000-000000000283',
+  'manager','active'
 );
 
 set local role authenticated;
@@ -203,6 +213,12 @@ select is(
   )),
   8::bigint,
   'employee foreign keys have supporting indexes'
+);
+
+select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000283',true);
+select lives_ok(
+  $ select public.employee_cloud_bundle('10000000-0000-4000-8000-000000000281') $,
+  'manager can read the dedicated employee bundle'
 );
 
 select * from finish();
