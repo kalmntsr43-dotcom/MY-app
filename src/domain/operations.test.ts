@@ -194,17 +194,6 @@ describe('معاملات المرحلة 2A', () => {
       storeId: store.id, amount: 50, note: 'سحب',
       idempotencyKey: 'outbox-coverage-withdrawal',
     })
-    const damage = await recordDamage({
-      storeId: store.id, productId: product.id, quantity: 1,
-      idempotencyKey: 'outbox-coverage-damage',
-    })
-    const currentProduct = await db.products.get(product.id)
-    const count = await recordStockCount({
-      storeId: store.id, productId: product.id,
-      actualQuantity: currentProduct!.quantity,
-      idempotencyKey: 'outbox-coverage-count',
-    })
-
     const saleToCancel = await createSale({
       storeId: store.id,
       lines: [{ productId: product.id, quantity: 1, unitPrice: 150 }],
@@ -217,6 +206,18 @@ describe('معاملات المرحلة 2A', () => {
       cashPaid: 100, creditPaid: 0, idempotencyKey: 'outbox-coverage-cancel-purchase',
     })
     await cancelPurchase(store.id, purchaseToCancel.id, 'outbox-coverage-purchase-cancel')
+
+    const damage = await recordDamage({
+      storeId: store.id, productId: product.id, quantity: 1,
+      idempotencyKey: 'outbox-coverage-damage',
+    })
+    const currentProduct = await db.products.get(product.id)
+    const count = await recordStockCount({
+      storeId: store.id, productId: product.id,
+      actualQuantity: currentProduct!.quantity,
+      idempotencyKey: 'outbox-coverage-count',
+    })
+
 
     const events = await db.syncOutbox.where('storeId').equals(store.id).toArray()
     const eventTypes = events.map((event) => event.eventType)
