@@ -13,6 +13,8 @@ import { emptyRestaurantWorkspace } from '../domain/restaurantOrders'
 
 type Row = Record<string, unknown>
 
+export interface RestaurantCustomer { id: string; name: string; phone?: string; balance: number }
+
 function asRows(value: unknown, label: string): Row[] {
   if (!Array.isArray(value)) throw new Error(`بيانات ${label} من الخادم غير صالحة.`)
   return value as Row[]
@@ -30,15 +32,16 @@ function asBoolean(value: unknown): boolean { return value === true }
 
 export async function loadRestaurantWorkspace(storeId: string): Promise<RestaurantWorkspaceData> {
   const client = getSupabaseClient()
-  const [itemsResult, portionsResult, addonsResult, ordersResult, linesResult, lineAddonsResult] = await Promise.all([
+  const [itemsResult, portionsResult, addonsResult, ordersResult, linesResult, lineAddonsResult, salesResult] = await Promise.all([
     client.from('restaurant_menu_items').select('*').eq('store_id', storeId).order('created_at', { ascending: false }),
     client.from('restaurant_portions').select('*').eq('store_id', storeId).eq('active', true).order('sort_order'),
     client.from('restaurant_addons').select('*').eq('store_id', storeId).eq('active', true).order('sort_order'),
     client.from('restaurant_orders').select('*').eq('store_id', storeId).order('created_at', { ascending: false }).limit(500),
     client.from('restaurant_order_lines').select('*').eq('store_id', storeId),
     client.from('restaurant_order_line_addons').select('*').eq('store_id', storeId),
+    client.from('sales').select('id,restaurant_order_id,status,cash_paid,credit_paid,customer_id').eq('store_id', storeId).eq('source_type', 'restaurant').not('restaurant_order_id', 'is', null),
   ])
-  for (const result of [itemsResult, portionsResult, addonsResult, ordersResult, linesResult, lineAddonsResult]) {
+  for (const result of [itemsResult, portionsResult, addonsResult, ordersResult, linesResult, lineAddonsResult, salesResult]) {
     if (result.error) throw result.error
   }
   const portionsByItem = new Map<string, RestaurantPortion[]>()
@@ -94,6 +97,11 @@ export async function loadRestaurantWorkspace(storeId: string): Promise<Restaura
     })
     linesByOrder.set(orderId, list)
   }
+  const salesByOrder = new Map<string, Row>()
+  for (const row of asRows(salesResult.data, 'تسويات الطلبات')) {
+    if (typeof row.restaurant_order_id !== 'string') continue
+    salesByOrder.set(row.restaurant_order_id, row)
+  }
   const orders: RestaurantOrder[] = asRows(ordersResult.data, 'الطلبات').map((row) => ({
     id: asText(row.id, 'الطلب'),
     orderNumber: asNumber(row.order_number, 'رقم الطلب'),
@@ -105,6 +113,13 @@ export async function loadRestaurantWorkspace(storeId: string): Promise<Restaura
     status: asText(row.status, 'حالة الطلب') as RestaurantOrderStatus,
     lines: linesByOrder.get(asText(row.id, 'الطلب')) ?? [],
     totalYer: asNumber(row.total_yer, 'إجمالي الطلب'),
+    ...(salesByOrder.has(asText(row.id, 'الطلب')) ? {
+      saleId: asText(salesByOrder.get(asText(row.id, 'الطلب'))?.id, 'فاتورة المطعم'),
+      saleStatus: asText(salesByOrder.get(asText(row.id, 'الطلب'))?.status, 'حالة الفاتورة') as 'confirmed' | 'cancelled',
+      cashPaid: asNumber(salesByOrder.get(asText(row.id, 'الطلب'))?.cash_paid, 'المدفوع نقداً'),
+      creditPaid: asNumber(salesByOrder.get(asText(row.id, 'الطلب'))?.credit_paid, 'المدفوع آجلاً'),
+      ...(typeof salesByOrder.get(asText(row.id, 'الطلب'))?.customer_id === 'string' ? { customerId: salesByOrder.get(asText(row.id, 'الطلب'))?.customer_id as string } : {}),
+    } : {}),
   }))
   return {
     ...emptyRestaurantWorkspace(),
@@ -160,4 +175,58 @@ export async function setRestaurantOrderStatusCloud(
     p_status: status,
   })
   if (error) throw error
+}
+
+
+export async function loadRestaurantCustomers(storeId: string): Promise<RestaurantCustomer[]> {
+  const { data, error } = await getSupabaseClient()
+    .from('customers')
+    .select('id,name,phone,balance')
+    .eq('store_id', storeId)
+    .order('name')
+  if (error) throw error
+  return asRows(data, 'العملاء').map((row) => ({
+    id: asText(row.id, 'العميل'),
+    name: asText(row.name, 'اسم العميل'),
+    ...(typeof row.phone === 'string' ? { phone: row.phone } : {}),
+    balance: asNumber(row.balance, 'رصيد العميل'),
+  }))
+}
+
+export async function settleRestaurantOrderCloud(
+  storeId: string,
+  orderId: string,
+  dateKey: string,
+  cashPaid: number,
+  customerId?: string,
+): Promise<void> {
+  const { error } = await getSupabaseClient().rpc('settle_restaurant_order', {
+    p_store_id: storeId,
+    p_order_id: orderId,
+    p_date_key: dateKey,
+    p_cash_paid: cashPaid,
+    p_customer_id: customerId ?? null,
+  })
+  if (error) throw error
+}
+
+export async function cancelRestaurantOrderCloud(
+  storeId: string,
+  orderId: string,
+  reason: string,
+  idempotencyKey: string,
+): Promise<{ refundAmount: number; replayed: boolean }> {
+  const { data, error } = await getSupabaseClient().rpc('cancel_restaurant_order', {
+    p_store_id: storeId,
+    p_order_id: orderId,
+    p_reason: reason,
+    p_idempotency_key: idempotencyKey,
+  })
+  if (error) throw error
+  if (!data || typeof data !== 'object') throw new Error('استجابة إلغاء الطلب من الخادم غير صالحة.')
+  const result = data as Record<string, unknown>
+  return {
+    refundAmount: asNumber(result.refundAmount, 'مبلغ الاسترداد'),
+    replayed: result.replayed === true,
+  }
 }
