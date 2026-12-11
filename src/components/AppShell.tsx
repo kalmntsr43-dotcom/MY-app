@@ -6,28 +6,27 @@ import type { Store } from '../domain/types'
 // theme preference and the document-level dark class in one place.
 const THEME_STORAGE_KEY = 'daftar-al-mahall-theme-v1'
 
+export type ThemeMode = 'light' | 'dark' | 'system'
 export function useWorkspaceTheme() {
-  const [dark, setDark] = useState(() => {
+  const [mode, setMode] = useState<ThemeMode>(() => {
     try {
       const saved = window.localStorage.getItem(THEME_STORAGE_KEY)
-      if (saved === 'dark') return true
-      if (saved === 'light') return false
-      return window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? false
-    } catch {
-      return false
-    }
+      return saved === 'dark' || saved === 'light' ? saved : 'system'
+    } catch { return 'system' }
   })
-
+  const [systemDark, setSystemDark] = useState(() => window.matchMedia('(prefers-color-scheme: dark)').matches)
+  const dark = mode === 'system' ? systemDark : mode === 'dark'
+  useEffect(() => {
+    const media = window.matchMedia('(prefers-color-scheme: dark)')
+    const update = () => setSystemDark(media.matches)
+    media.addEventListener('change', update)
+    return () => media.removeEventListener('change', update)
+  }, [])
   useEffect(() => {
     document.documentElement.classList.toggle('dark', dark)
-    try {
-      window.localStorage.setItem(THEME_STORAGE_KEY, dark ? 'dark' : 'light')
-    } catch {
-      // Theme still works for this session when storage is unavailable.
-    }
-  }, [dark])
-
-  return { dark, toggleDark: () => setDark((current) => !current) }
+    try { window.localStorage.setItem(THEME_STORAGE_KEY, mode) } catch { /* session only */ }
+  }, [dark, mode])
+  return { dark, mode, setMode, toggleDark: () => setMode(dark ? 'light' : 'dark') }
 }
 
 
