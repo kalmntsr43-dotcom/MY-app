@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { calculatePurchaseDraftTotal, calculatePurchaseSettlement } from './purchaseDraft'
+import { calculatePurchaseDraftTotal, calculatePurchaseSettlement, getPurchaseUnits } from './purchaseDraft'
 
 describe('إجمالي فاتورة الشراء متعددة الأصناف', () => {
   it('يجمع إجماليات عدة أصناف بدقة', () => {
@@ -23,6 +23,16 @@ describe('إجمالي فاتورة الشراء متعددة الأصناف', (
       { quantity: Number.MAX_SAFE_INTEGER, unitCost: 1 },
       { quantity: 1, unitCost: 1 },
     ])).toThrow('إجمالي فاتورة الشراء')
+  })
+})
+
+describe('وحدات الشراء المتاحة', () => {
+  it('يعرض وحدات الوزن ذات تكلفة صحيحة لكل إدخال ولا يعرض تكلفة جرام مقربة', () => {
+    expect(getPurchaseUnits('gram')).toEqual(['kilogram', 'half_kilogram', 'quarter_kilogram'])
+  })
+
+  it('يعرض الحبة والكرتون للأصناف العددية فقط', () => {
+    expect(getPurchaseUnits('piece')).toEqual(['piece', 'carton'])
   })
 })
 
