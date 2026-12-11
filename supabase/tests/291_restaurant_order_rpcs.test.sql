@@ -13,7 +13,16 @@ select ok(not has_function_privilege('anon','public.save_restaurant_menu_item(uu
 select ok(not has_function_privilege('anon','public.create_restaurant_order(uuid,text,text,text,text,jsonb)','EXECUTE'),'anon cannot call order RPC');
 select ok(not has_function_privilege('anon','public.set_restaurant_order_status(uuid,uuid,text)','EXECUTE'),'anon cannot call status RPC');
 
-select has_index('public','restaurant_orders','restaurant_orders_store_idempotency_uidx');
+select ok(
+  exists (
+    select 1 from pg_indexes
+    where schemaname='public' and tablename='restaurant_orders'
+      and indexname='restaurant_orders_store_idempotency_uidx'
+      and indexdef ilike '%unique%'
+      and indexdef ilike '%(store_id, idempotency_key)%'
+  ),
+  'restaurant orders have a unique per-store idempotency index'
+);
 select ok((select relrowsecurity from pg_class where oid='public.restaurant_orders'::regclass),'restaurant orders retain RLS');
 select ok(not has_table_privilege('authenticated','public.restaurant_orders','INSERT'),'authenticated cannot bypass order RPC');
 select ok(not has_table_privilege('authenticated','public.restaurant_orders','UPDATE'),'authenticated cannot bypass status RPC');
