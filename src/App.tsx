@@ -42,6 +42,7 @@ export default function App() {
   const [recoveryBusy, setRecoveryBusy] = useState(false);
   const [recoveryError, setRecoveryError] = useState("");
   const [authenticated, setAuthenticated] = useState(false);
+  const [sessionUserId, setSessionUserId] = useState<string | null>(null);
   const [authError, setAuthError] = useState("");
   const [loading, setLoading] = useState(false);
   const [access, setAccess] = useState<AccessState | null>(null);
@@ -70,6 +71,7 @@ export default function App() {
             setShowActivation(false);
             setAccess(null);
           }
+          setSessionUserId(session?.user.id ?? null);
           setAuthenticated(Boolean(session));
           setAuthLoading(false);
           setAuthError("");
@@ -80,6 +82,7 @@ export default function App() {
       void client.auth.getSession().then(({ data, error }) => {
         if (!active) return;
         if (error) throw error;
+        setSessionUserId(data.session?.user.id ?? null);
         setAuthenticated(Boolean(data.session));
         setAuthLoading(false);
       }).catch((error: unknown) => {
@@ -107,6 +110,7 @@ export default function App() {
     }
 
     let active = true;
+    setAccess(null);
     setLoading(true);
     setErrorMessage(null);
     getAppAccess()
@@ -115,7 +119,7 @@ export default function App() {
       .finally(() => { if (active) setLoading(false); });
 
     return () => { active = false; };
-  }, [authenticated, recovering]);
+  }, [authenticated, recovering, sessionUserId]);
 
   function signOut() {
     void getSupabaseClient().auth.signOut();
@@ -302,7 +306,7 @@ export default function App() {
         )}
         {showActivation && activationError && <p role="alert" className="mx-auto mt-2 max-w-xl rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">{activationError}</p>}
       </div>
-      <Suspense fallback={<LoadingScreen />}><ShopWorkspace /></Suspense>
+      <Suspense fallback={<LoadingScreen />}><ShopWorkspace key={sessionUserId} /></Suspense>
     </>
   );
 }
