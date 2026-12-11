@@ -2450,4 +2450,25 @@ describe('معاملات المرحلة 2A', () => {
     expect(reactivation!.createdAt > cancelEvent!.createdAt).toBe(true)
     expect(reactivation!.payload).toMatchObject({ baseVariant: { archived: true, quantity: 1 }, variant: { archived: false, quantity: 1 } })
   })
+  it('يطابق مرتجع الشراء التقريب التراكمي للأسفل للمبلغ والتقريب النصفي لتكلفة المخزون', async () => {
+    const { store, product } = await seedStore()
+    await db.products.update(product.id, { unit: 'gram', quantity: 0, stockValue: 0, lastKnownCost: 1667 })
+    await openCash({ storeId: store.id, openingBalance: 1000, idempotencyKey: 'purchase-return-rounding-opening' })
+    const purchase = await createPurchase({
+      storeId: store.id,
+      lines: [{ productId: product.id, quantity: 3, unit: 'gram', unitCost: 1667 }],
+      cashPaid: 5, creditPaid: 0, idempotencyKey: 'purchase-return-rounding-purchase',
+    })
+    expect(purchase.lines[0].lineTotal).toBe(5)
+    const returned = await createPurchaseReturn({
+      storeId: store.id, purchaseId: purchase.id,
+      lines: [{ productId: product.id, purchaseLineId: purchase.lines[0].lineId, quantity: 1 }],
+      idempotencyKey: 'purchase-return-rounding-partial',
+    })
+    expect(returned.lines[0].amount).toBe(1)
+    expect((await db.products.get(product.id))?.quantity).toBe(2)
+    expect((await db.products.get(product.id))?.stockValue).toBe(3)
+    const movement = await db.stockMovements.where('referenceId').equals(returned.id).first()
+    expect(movement).toMatchObject({ quantityChange: -1, costImpact: -2 })
+  })
 })
