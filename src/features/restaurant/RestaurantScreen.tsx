@@ -99,9 +99,27 @@ export function RestaurantScreen({ store }: Props) {
     setLoading(true)
     setHasLegacyLocalData(hasLegacyRestaurantWorkspace(store.id))
     loadRestaurantWorkspace(store.id)
-      .then((next) => { if (active) setWorkspace(next) })
+      .then((next) => {
+        if (!active) return
+        setWorkspace(next)
+        try {
+          localStorage.setItem('daftar-restaurant-menu-v1:' + store.id, JSON.stringify(next.menuItems))
+        } catch { /* Cache failure must not invalidate the server response. */ }
+      })
       .catch((error: unknown) => {
-        if (active) setNotice(error instanceof Error ? error.message : 'تعذر تحميل بيانات المطعم من الخادم.')
+        if (!active) return
+        if (!navigator.onLine) {
+          try {
+            const raw = localStorage.getItem('daftar-restaurant-menu-v1:' + store.id)
+            const menuItems = raw ? JSON.parse(raw) : null
+            if (Array.isArray(menuItems)) {
+              setWorkspace({ ...emptyRestaurantWorkspace(), menuItems })
+              setNotice('قائمة الطعام المحفوظة على الجهاز. الطلبات والأسعار تحتاج إلى تأكيد الخادم عند عودة الاتصال.')
+              return
+            }
+          } catch { /* No usable cached menu. */ }
+        }
+        setNotice(error instanceof Error ? error.message : 'تعذر تحميل بيانات المطعم من الخادم.')
       })
       .finally(() => { if (active) setLoading(false) })
     return () => { active = false }
