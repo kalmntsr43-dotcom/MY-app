@@ -20,3 +20,6 @@ Removed duplicate pgTAP execution: all 20 SQL acceptance assertions are consolid
 
 ## SQL syntax correction
 CI run 48873345583 caught one missing closing parenthesis in each paginated directory PL/pgSQL RETURN expression before any live migration. Corrected both in the candidate source; no production database change. The next isolated run is the acceptance gate.
+
+## pgTAP type correction
+CI run 48873705531 applied the complete Stage 8 migration successfully, then exposed pgTAP expected-value type mismatches (bigint actual vs integer literal) in three directory assertions. Corrected the expected literals to bigint; no production migration was applied.

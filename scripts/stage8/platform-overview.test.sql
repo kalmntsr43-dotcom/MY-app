@@ -23,9 +23,9 @@ select ok((public.admin_platform_overview()->'database'->>'size_bytes')::bigint>
 select is((public.admin_list_platform_accounts(1,0,'','all')->>'total')::bigint,(select accounts from expected_overview),'account directory total matches account table');
 select is(jsonb_array_length(public.admin_list_platform_accounts(1,0,'','all')->'items'),1,'account directory respects page limit');
 select is((public.admin_list_platform_accounts(1,1,'','all')->>'offset')::int,1,'account directory offset is honored');
-select is((public.admin_list_platform_accounts(25,0,'stage8-merchant@example.test','all')->>'total')::bigint,1,'account directory search is server-side');
-select is((public.admin_list_platform_stores(25,0,'','mixed','all')->>'total')::bigint,1,'store activity filter is server-side');
-select is((public.admin_list_platform_stores(1,0,'stage8 store','','all')->>'total')::bigint,2,'store search returns matching names');
+select is((public.admin_list_platform_accounts(25,0,'stage8-merchant@example.test','all')->>'total')::bigint,1::bigint,'account directory search is server-side');
+select is((public.admin_list_platform_stores(25,0,'','mixed','all')->>'total')::bigint,1::bigint,'store activity filter is server-side');
+select is((public.admin_list_platform_stores(1,0,'stage8 store','','all')->>'total')::bigint,2::bigint,'store search returns matching names');
 select is(jsonb_array_length(public.admin_list_platform_stores(1,0,'','','all')->'items'),1,'store directory respects page limit');
 select ok(not ((public.admin_list_platform_stores(25,0,'','','all')->'items'->0) ? 'sales') and not ((public.admin_list_platform_stores(25,0,'','','all')->'items'->0) ? 'balance') and not ((public.admin_list_platform_stores(25,0,'','','all')->'items'->0) ? 'customers'),'store directory excludes merchant financial and customer records');
 select ok(not (public.admin_platform_overview() ? 'email') and not (public.admin_platform_overview() ? 'sales'),'overview excludes identity and financial data');
