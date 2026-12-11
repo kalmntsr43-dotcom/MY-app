@@ -79,18 +79,18 @@ jobs:
           version: 3.5.0
       - name: Start isolated local Supabase
         run: supabase start -x studio,mailpit,vector,logflare,edge-runtime
-      - name: Prepare Stage 6 candidate migration and pgTAP in isolated checkout
+      - name: Verify canonical Stage 6 migration and prepare pgTAP
         run: |
           set -Eeuo pipefail
-          supabase migration new stage6_staff_membership_management
           shopt -s nullglob
           files=(supabase/migrations/*_stage6_staff_membership_management.sql)
           test "${#files[@]}" -eq 1
-          cp scripts/stage6/staff-membership-management.sql "${files[0]}"
+          test "${files[0]}" = "supabase/migrations/20261211195044_stage6_staff_membership_management.sql"
+          cmp scripts/stage6/staff-membership-management.sql "${files[0]}"
           cp scripts/stage6/staff-membership-management.test.sql supabase/tests/490_stage6_staff_membership_management.test.sql
           cp scripts/stage6/staff-invitations.test.sql supabase/tests/491_stage6_staff_invitations.test.sql
           cp scripts/stage6/staff-data-projection.test.sql supabase/tests/492_stage6_staff_data_projection.test.sql
-          echo "Stage 6 generated migration: ${files[0]}" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "Stage 6 canonical migration: ${files[0]}" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Apply every migration from an empty database
         run: supabase db reset --local
       - name: Report SECURITY DEFINER privileges on isolated local database
