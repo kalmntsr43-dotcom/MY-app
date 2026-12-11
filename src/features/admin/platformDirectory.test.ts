@@ -1,0 +1,4 @@
+import {describe,it,expect} from 'vitest'
+import {parsePlatformStores} from './platformDirectory'
+const sample={total:1,limit:25,offset:0,items:[{id:'10000000-0000-4000-8000-000000000001',owner_user_id:'20000000-0000-4000-8000-000000000001',name:'متجر',activity:'grocery',owner_email:'owner@example.test',owner_access_mode:'trial',onboarding_completed:false,active_members:1,created_at:'2026-12-01T00:00:00Z',updated_at:'2026-12-01T00:00:00Z'}]}
+describe('platform store directory parser',()=>{it('accepts a valid bounded page',()=>expect(parsePlatformStores(sample).items).toHaveLength(1));it('rejects duplicates and malformed totals',()=>{expect(()=>parsePlatformStores({...sample,items:[...sample.items,...sample.items],limit:2})).toThrow();expect(()=>parsePlatformStores({...sample,total:-1})).toThrow();expect(()=>parsePlatformStores({...sample,items:[{...sample.items[0],active_members:-1}]})).toThrow()})})

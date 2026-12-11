@@ -11,3 +11,6 @@ Eight scoped old refs (backup, auth/onboarding, audit remediation, navigation, n
 
 ## Initial CI result and extended backend scope
 The initial Stage 8 overview candidate passed all jobs in run 48871171472, including isolated migration, nine pgTAP assertions, existing database regressions, build/type checks and browser regression. Expanded the same candidate (no duplicate migration) with bounded server-side account/store directories and non-sensitive PostgreSQL health counters. Added 19 pgTAP assertions covering admin-only access, filters, search, pagination, no PII/financial aggregates, anon denial, blocked-admin denial and read-only behavior. Next run pending.
+
+## Stage 8 — Directory and health UI
+Added strict page contracts and server-side loaders for platform stores and accounts; account list no longer fetches the entire account_access table. Added 25-row navigation, search by owner email/name/id, activity and entitlement filters, active membership count, onboarding state, and owner access mode. No merchant ledger, sales, customer, supplier or employee data is exposed. Overview now includes safe PostgreSQL health counters; cache-hit decimal parsing permits finite 0..100 values. Added responsive directory and database health sections. CI pending.

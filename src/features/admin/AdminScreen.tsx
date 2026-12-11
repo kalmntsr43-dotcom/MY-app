@@ -2,8 +2,10 @@ import { useEffect, useState } from 'react'
 import { getActorBoundSupabaseClient, getSupabaseClient } from '../../supabaseClient'
 import { SUBSCRIPTION_PLANS, parseActivationDuration, subscriptionDurationLabel } from '../../domain/subscriptionPlans'
 import { ActivationManagementPanel } from './ActivationManagementPanel'
+import { PlatformStoresPanel } from './PlatformStoresPanel'
+import { loadPlatformAccounts } from './platformDirectory'
 import { PlatformOverviewPanel } from './PlatformOverviewPanel'
-import { filterAccountAccessRows, isAccountExpiringSoon, parseAccountAccessRows, type AccountAccessRow } from './accountAccessParser'
+import { isAccountExpiringSoon, type AccountAccessRow } from './accountAccessParser'
 
 type AccountRow = AccountAccessRow
 export function AdminScreen({userId}:{userId:string}) {
@@ -22,6 +24,8 @@ export function AdminScreen({userId}:{userId:string}) {
   const [search, setSearch] = useState('')
   const [filter, setFilter] = useState('all')
   const [accounts, setAccounts] = useState<AccountRow[]>([])
+  const [accountsTotal,setAccountsTotal]=useState(0)
+  const [accountOffset,setAccountOffset]=useState(0)
   const [durationDays, setDurationDays] = useState('365')
   const [maxRedemptions, setMaxRedemptions] = useState('1')
   const [expiresOn, setExpiresOn] = useState('')
@@ -37,20 +41,19 @@ export function AdminScreen({userId}:{userId:string}) {
     setLoading(true)
     setListError('')
     try {
-      const client=await adminClient()
-      const { data, error: rpcError } = await client.rpc('admin_list_account_access')
-      if (rpcError) throw rpcError
-      await assertCurrentAdmin()
-      setAccounts(parseAccountAccessRows(data))
+      const result=await loadPlatformAccounts(userId,25,accountOffset,search,filter)
+      setAccounts(result.items)
+      setAccountsTotal(result.total)
     } catch (caught) {
       setAccounts([])
+      setAccountsTotal(0)
       setListError(caught instanceof Error ? caught.message : 'تعذر تحميل حسابات التطبيق')
     } finally {
       setLoading(false)
     }
   }
 
-  useEffect(() => { void reload() }, [])
+  useEffect(() => { const timer=window.setTimeout(()=>void reload(),search?250:0); return()=>window.clearTimeout(timer) }, [userId,search,filter,accountOffset,managementRevision])
 
   async function createCode() {
     setError('')
@@ -127,10 +130,6 @@ export function AdminScreen({userId}:{userId:string}) {
     }
   }
 
-  const counts = { trial: 0, subscription: 0, expired: 0, blocked: 0 }
-  for (const account of accounts) counts[account.access_mode] += 1
-  const expiringSoon = accounts.filter(isAccountExpiringSoon).length
-  const visibleAccounts = filterAccountAccessRows(accounts, search, filter)
 
   return (
     <main className="page-admin mx-auto w-full max-w-6xl px-3 py-5 sm:px-5 md:px-8">
@@ -146,6 +145,7 @@ export function AdminScreen({userId}:{userId:string}) {
       </header>
 
       <PlatformOverviewPanel userId={userId} revision={managementRevision} />
+      <PlatformStoresPanel userId={userId} revision={managementRevision} />
       <section className="mt-5 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_10px_28px_rgba(16,36,58,0.04)] sm:p-6 dark:border-slate-700 dark:bg-[#0b2035]">
         <div className="mb-4">
           <h2 className="font-extrabold text-[#16324F] dark:text-slate-100">إنشاء كود تفعيل</h2>
@@ -187,21 +187,13 @@ export function AdminScreen({userId}:{userId:string}) {
           </div>
           <button type="button" onClick={() => void reload()} disabled={loading || busy} className="min-h-10 rounded-xl border border-slate-300 bg-white px-4 text-sm font-bold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50 dark:border-slate-600 dark:bg-[#102a40] dark:text-slate-200">تحديث القائمة</button>
         </div>
-        {!loading && !listError && <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-          {([{ mode: 'trial', label: 'تجربة مجانية' }, { mode: 'subscription', label: 'اشتراك فعّال' }, { mode: 'expired', label: 'منتهي' }, { mode: 'blocked', label: 'موقوف' }] as const).map(item => (
-            <button key={item.mode} type="button" aria-pressed={filter === item.mode} onClick={() => setFilter(filter === item.mode ? 'all' : item.mode)} className="ui-button ui-button-secondary flex-col">
-              <strong className="text-xl tabular-nums">{counts[item.mode]}</strong>
-              <span>{item.label}</span>
-            </button>
-          ))}
-        </div>}
-        {!loading && !listError && expiringSoon > 0 && <button type="button" aria-pressed={filter === 'expiring'} onClick={() => setFilter(filter === 'expiring' ? 'all' : 'expiring')} className="mt-4 w-full rounded-xl border border-amber-300 bg-amber-50 p-3 text-start text-sm font-semibold text-amber-900 dark:bg-amber-950 dark:text-amber-200">{expiringSoon} حساب تنتهي صلاحيته خلال 7 أيام — عرض الحسابات</button>}
+
         <div className="mt-4 grid gap-3 sm:grid-cols-2">
           <label className="text-sm font-semibold">بحث بالبريد أو معرف الحساب
-            <input type="search" value={search} onChange={event => setSearch(event.target.value)} className="mt-1 min-h-12 w-full rounded-xl border px-3" />
+            <input type="search" value={search} onChange={event => {setSearch(event.target.value);setAccountOffset(0)}} className="mt-1 min-h-12 w-full rounded-xl border px-3" />
           </label>
           <label className="text-sm font-semibold">حالة الاشتراك
-            <select value={filter} onChange={event => setFilter(event.target.value)} className="mt-1 min-h-12 w-full rounded-xl border px-3">
+            <select value={filter} onChange={event => {setFilter(event.target.value);setAccountOffset(0)}} className="mt-1 min-h-12 w-full rounded-xl border px-3">
               <option value="all">جميع الحسابات</option>
               <option value="trial">تجربة مجانية</option>
               <option value="subscription">اشتراك فعّال</option>
@@ -211,14 +203,14 @@ export function AdminScreen({userId}:{userId:string}) {
             </select>
           </label>
         </div>
-        {!loading && !listError && <p className="mt-2 text-xs" aria-live="polite">{visibleAccounts.length} من {accounts.length} حساب</p>}
+        {!loading && !listError && <p className="mt-2 text-xs" aria-live="polite">{accounts.length} من {accountsTotal} حساب مطابق · 25 حسابًا في الصفحة</p>}
         {loading ? <p className="rounded-2xl bg-slate-50 py-10 text-center text-sm text-slate-500 dark:bg-white/[0.03] dark:text-slate-400">جارٍ تحميل الحسابات...</p> : listError ? (
           <p role="alert" className="mt-4 rounded-xl border border-red-300 p-4 text-sm text-red-700 dark:text-red-200">{listError}</p>
-        ) : visibleAccounts.length === 0 ? (
+        ) : accounts.length === 0 ? (
           <p className="rounded-2xl border border-dashed border-slate-200 py-10 text-center text-sm text-slate-500 dark:border-slate-700 dark:text-slate-400">لا توجد حسابات مطابقة للبحث أو التصفية.</p>
         ) : (
           <div className="mt-4 space-y-3">
-            {visibleAccounts.map((account) => (
+            {accounts.map((account) => (
               <article key={account.user_id} className="rounded-2xl border border-slate-200/80 bg-slate-50/60 p-4 transition duration-200 hover:border-teal-200 hover:bg-white dark:border-slate-700 dark:bg-white/[0.025] dark:hover:border-teal-800">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="min-w-0">
@@ -241,6 +233,7 @@ export function AdminScreen({userId}:{userId:string}) {
             ))}
           </div>
         )}
+        {!loading&&!listError&&<div className="mt-4 flex items-center justify-between gap-3"><button type="button" disabled={accountOffset===0||busy} className="ui-button ui-button-secondary" onClick={()=>setAccountOffset(v=>Math.max(0,v-25))}>السابق</button><span className="text-xs text-slate-500">صفحة {Math.floor(accountOffset/25)+1} · {Math.min(accountOffset+accounts.length,accountsTotal)} من {accountsTotal}</span><button type="button" disabled={busy||accountOffset+accounts.length>=accountsTotal} className="ui-button ui-button-secondary" onClick={()=>setAccountOffset(v=>v+25)}>التالي</button></div>}
       </section>
 
       <ActivationManagementPanel userId={userId} revision={managementRevision} />

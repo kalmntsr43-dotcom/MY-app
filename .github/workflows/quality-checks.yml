@@ -122,6 +122,7 @@ jobs:
           test "${#files[@]}" -eq 1
           cp scripts/stage8/platform-overview.sql "${files[0]}"
           cp scripts/stage8/platform-overview.test.sql supabase/tests/495_stage8_platform_overview.test.sql
+          cp scripts/stage8/platform-directory.test.sql supabase/tests/496_stage8_platform_directory.test.sql
       - name: Apply every migration from an empty database
         run: supabase db reset --local
       - name: Report SECURITY DEFINER privileges on isolated local database
