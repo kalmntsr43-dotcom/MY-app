@@ -125,6 +125,16 @@ jobs:
             sleep 1
           done
           node tests/browser/stage5.mjs
+      - name: Verify signed offline cold-start in production PWA bundle
+        env:
+          STAGE5_PLAYWRIGHT: ${{ runner.temp }}/stage5-browser/node_modules/playwright/index.mjs
+        run: |
+          set -Eeuo pipefail
+          supabase status -o env > "$RUNNER_TEMP/stage5-cold-supabase.env"
+          set -a
+          source "$RUNNER_TEMP/stage5-cold-supabase.env"
+          set +a
+          node tests/browser/stage5-offline-start.mjs
       - name: Stop local Supabase
         if: always()
         run: supabase stop --no-backup
