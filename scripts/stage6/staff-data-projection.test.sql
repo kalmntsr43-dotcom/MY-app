@@ -1,5 +1,5 @@
 begin;
-select plan(12);
+select plan(14);
 insert into auth.users(id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data,created_at,updated_at)
 select ('00000000-0000-4000-8000-000000000'||n)::uuid,'authenticated','authenticated','stage6-projection-'||n||'@example.test','',now(),'{}'::jsonb,'{}'::jsonb,now(),now() from generate_series(981,983) n;
 insert into public.stores(id,owner_user_id,name,activity) values('10000000-0000-4000-8000-000000000981','00000000-0000-4000-8000-000000000981','Projection shop','mixed');
@@ -15,6 +15,8 @@ select set_config('request.jwt.claim.role','authenticated',true);
 select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000982',true);
 select is((select count(*)::int from public.suppliers where store_id='10000000-0000-4000-8000-000000000981'),0,'cashier cannot read suppliers directly');
 select is((select count(*)::int from public.customers where store_id='10000000-0000-4000-8000-000000000981'),1,'cashier can read customers');
+select throws_ok($$select public.apply_day_close_sync_event('10000000-0000-4000-8000-000000000981','30000000-0000-4000-8000-000000000989','2026-12-01',0,0,0,null,'cashier-close-981')$$,'42501','day_close_role_not_allowed','cashier cannot close financial day via RPC');
+select throws_ok($$insert into public.day_closes(id,store_id,date_key,expected_cash,actual_cash,difference,idempotency_key,closed_by) values('30000000-0000-4000-8000-000000000989','10000000-0000-4000-8000-000000000981','2026-12-01',0,0,0,'cashier-close-981','00000000-0000-4000-8000-000000000982')$$,'42501','new row violates row-level security policy for table "day_closes"','cashier cannot bypass financial day close via table');
 insert into stage6_projection_snapshots values('cashier',(public.begin_store_snapshot('10000000-0000-4000-8000-000000000981','stage6-cashier-projection')->>'snapshot_id')::uuid);
 select ok(not exists(select 1 from jsonb_array_elements(public.read_store_snapshot((select snapshot_id from stage6_projection_snapshots where role_name='cashier'),0,100)->'rows') r where r->>'entity_type'='supplier'),'cashier snapshot excludes suppliers');
 select ok(exists(select 1 from jsonb_array_elements(public.read_store_snapshot((select snapshot_id from stage6_projection_snapshots where role_name='cashier'),0,100)->'rows') r where r->>'entity_type'='customer'),'cashier snapshot retains customers');
