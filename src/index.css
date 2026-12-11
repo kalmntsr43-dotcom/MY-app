@@ -1219,3 +1219,11 @@ input:focus, select:focus, textarea:focus {
 .ui-page-heading__eyebrow,:root.dark .ui-page-heading__eyebrow { color:var(--control-focus); }
 .workspace-shell[data-layout-mode="phone"] .workspace-more-overlay { display:block !important; }
 @media(prefers-reduced-motion:reduce) { .ui-button { transition:none !important; } }
+
+/* User-selected accent palettes; semantic warning and danger colors remain unchanged. */
+:root[data-palette="ocean"] { --control-primary:#24578A; --control-hover:#183F68; --control-focus:#24578A; --control-soft:#E7F0FA; }
+:root.dark[data-palette="ocean"] { --control-primary:#A8D2FF; --control-hover:#C4E1FF; --control-ink:#142F4D; --control-focus:#A8D2FF; --control-soft:#203A53; }
+:root[data-palette="violet"] { --control-primary:#65438A; --control-hover:#4D326B; --control-focus:#65438A; --control-soft:#F1EAF8; }
+:root.dark[data-palette="violet"] { --control-primary:#D7BCFA; --control-hover:#E6D4FF; --control-ink:#38234F; --control-focus:#D7BCFA; --control-soft:#3C2D50; }
+:root[data-palette="copper"] { --control-primary:#93451D; --control-hover:#713311; --control-focus:#93451D; --control-soft:#FAEEE5; }
+:root.dark[data-palette="copper"] { --control-primary:#F4C39E; --control-hover:#FFDBBE; --control-ink:#4D2815; --control-focus:#F4C39E; --control-soft:#4C3328; }
