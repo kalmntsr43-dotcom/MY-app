@@ -57,6 +57,7 @@ export interface RestaurantOrder {
   cashPaid?: number
   creditPaid?: number
   customerId?: string
+  refundAmount?: number
 }
 
 export interface RestaurantWorkspaceData {
