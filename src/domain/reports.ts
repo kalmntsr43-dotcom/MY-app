@@ -1,6 +1,8 @@
 import { db } from '../data/db'
 import { adenDateKey } from './ledger'
 import { subtractSafeIntegers, sumSafeIntegers } from './money'
+import { calculatePeriodPayrollExpense } from './employeeLedger'
+import type { EmployeeLedgerEntry } from './types'
 import type { EntityId } from './types'
 
 export type ReportPeriod = 'today' | 'week' | 'month' | 'year' | 'custom'
@@ -38,10 +40,11 @@ export function getReportRange(period: ReportPeriod, date = new Date(), custom?:
   return { start, end }
 }
 
-export async function buildStoreReport(storeId: EntityId, period: ReportPeriod, date = new Date(), custom?: ReportRange) {
+export async function buildStoreReport(storeId: EntityId, period: ReportPeriod, date = new Date(), custom?: ReportRange, payrollLedger?: EmployeeLedgerEntry[]) {
   const range = getReportRange(period, date, custom)
-  const sales = (await db.sales.where('storeId').equals(storeId).toArray())
-    .filter((sale) => sale.status === 'confirmed' && sale.dateKey >= range.start && sale.dateKey <= range.end)
+  const allSales = await db.sales.where('storeId').equals(storeId).toArray()
+  const saleById = new Map(allSales.map(sale => [sale.id, sale]))
+  const sales = allSales.filter((sale) => sale.status === 'confirmed' && sale.dateKey >= range.start && sale.dateKey <= range.end)
   const expenses = (await db.expenses.where('storeId').equals(storeId).toArray())
     .filter((expense) => expense.dateKey >= range.start && expense.dateKey <= range.end)
   const returns = (await db.saleReturns.where('storeId').equals(storeId).toArray())
@@ -107,6 +110,8 @@ export async function buildStoreReport(storeId: EntityId, period: ReportPeriod, 
   const profitBeforeExpenses = subtractSafeIntegers(netSales, costOfGoods, 'الربح يتجاوز الحد الحسابي الآمن')
   const profitAfterExpenses = subtractSafeIntegers(profitBeforeExpenses, expenseTotal, 'الربح يتجاوز الحد الحسابي الآمن')
   const profit = subtractSafeIntegers(profitAfterExpenses, damageCost, 'الربح يتجاوز الحد الحسابي الآمن')
+  const payrollExpense = payrollLedger === undefined ? null : calculatePeriodPayrollExpense(payrollLedger, storeId, range.start, range.end)
+  const profitAfterPayroll = payrollExpense === null ? null : subtractSafeIntegers(profit, payrollExpense, 'الربح بعد الأجور يتجاوز الحد الحسابي الآمن')
 
   const products = await db.products.where('storeId').equals(storeId).toArray()
 
@@ -127,6 +132,7 @@ export async function buildStoreReport(storeId: EntityId, period: ReportPeriod, 
   }
   const categoryName = (productId: string) => productById.get(productId)?.category?.trim() || 'غير مصنف'
   for (const sale of sales) {
+    // Sale lines already contain their allocated invoice discount.
     for (const line of sale.lines) {
       const product = productById.get(line.productId)
       const category = line.categorySnapshot?.trim() || categoryName(line.productId)
@@ -152,15 +158,17 @@ export async function buildStoreReport(storeId: EntityId, period: ReportPeriod, 
   }
   for (const returned of returns) {
     for (const line of returned.lines) {
+      const source = line.saleLineId ? saleById.get(returned.saleId)?.lines.find(item => item.lineId === line.saleLineId && item.productId === line.productId) : undefined
+      const variantId = line.variantId ?? source?.variantId
       const product = productById.get(line.productId)
-      const category = line.categorySnapshot?.trim() || categoryName(line.productId)
+      const category = line.categorySnapshot?.trim() || source?.categorySnapshot?.trim() || categoryName(line.productId)
       const categoryBucket = categoryBuckets.get(category) ?? makeBucket(category, category, category)
       categoryBuckets.set(category, categoryBucket)
       addMetric(categoryBucket, 'quantityReturned', line.quantity, 'كمية المرتجعات')
       addMetric(categoryBucket, 'returnedSales', line.amount, 'قيمة المرتجعات')
       addMetric(categoryBucket, 'returnedCost', line.cost, 'تكلفة المرتجعات')
-      const variantName = line.variantLabelSnapshot?.trim() || (line.variantId ? 'خيار بدون وصف محفوظ' : 'منتج بدون خيارات')
-      const variantKey = line.variantId ? `variant:${line.variantId}` : `product:${line.productId}:base`
+      const variantName = line.variantLabelSnapshot?.trim() || source?.variantLabelSnapshot?.trim() || (variantId ? 'خيار بدون وصف محفوظ' : 'منتج بدون خيارات')
+      const variantKey = variantId ? `variant:${variantId}` : `product:${line.productId}:base`
       const variantBucket = variantBuckets.get(variantKey) ?? makeBucket(
         variantKey,
         `${product?.name ?? 'صنف محذوف'} — ${variantName}`,
@@ -196,7 +204,6 @@ export async function buildStoreReport(storeId: EntityId, period: ReportPeriod, 
   const supplierById = new Map(suppliers.map((supplier) => [supplier.id, supplier]))
   const allPurchases = await db.purchases.where('storeId').equals(storeId).toArray()
   const allPurchaseById = new Map(allPurchases.map((purchase) => [purchase.id, purchase]))
-  const purchaseLineById = new Map(allPurchases.flatMap((purchase) => purchase.lines.map((line) => [line.lineId, { purchase, line }] as const)).filter(([id]) => Boolean(id)))
   type SupplyBucket = {
     key: string; productId: string; productName: string; category: string; variantLabel: string
     quantity: number; returnedQuantity: number; amount: number; returnedAmount: number
@@ -261,8 +268,8 @@ export async function buildStoreReport(storeId: EntityId, period: ReportPeriod, 
     const purchase = allPurchaseById.get(returned.purchaseId)
     const supplierId = purchase?.supplierId
     for (const line of returned.lines) {
-      const source = line.purchaseLineId ? purchaseLineById.get(line.purchaseLineId) : undefined
-      const bucket = ensureSupply(line.productId, line.variantId, line.variantLabelSnapshot || source?.line.variantLabelSnapshot)
+      const source = line.purchaseLineId ? purchase?.lines.find(item => item.lineId === line.purchaseLineId && item.productId === line.productId) : undefined
+      const bucket = ensureSupply(line.productId, line.variantId ?? source?.variantId, line.variantLabelSnapshot || source?.variantLabelSnapshot)
       bucket.returnedQuantity = addSupplyAmount(bucket.returnedQuantity, line.quantity, 'كمية مرتجعات الشراء')
       bucket.returnedAmount = addSupplyAmount(bucket.returnedAmount, line.amount, 'قيمة مرتجعات الشراء')
       if (supplierId) {
@@ -270,10 +277,11 @@ export async function buildStoreReport(storeId: EntityId, period: ReportPeriod, 
         const total = supplierTotals.get(supplierId) ?? { supplierId, name: supplier?.name ?? 'مورد غير معروف', invoiceIds: new Set<string>(), purchaseAmount: 0, returnedAmount: 0, cashPaid: 0, creditPaid: 0, lines: 0 }
         total.returnedAmount = addSupplyAmount(total.returnedAmount, line.amount, 'مرتجعات المورد')
         supplierTotals.set(supplierId, total)
-        const supplierLine = bucket.suppliers.get(supplierId)
-        if (supplierLine) {
+        const supplierLine = bucket.suppliers.get(supplierId) ?? { name: supplier?.name ?? 'مورد غير معروف', quantity: 0, amount: 0, returnedQuantity: 0, returnedAmount: 0, invoices: new Set<string>() }
+        {
           supplierLine.returnedQuantity = addSupplyAmount(supplierLine.returnedQuantity, line.quantity, 'كمية مرتجعات المورد')
           supplierLine.returnedAmount = addSupplyAmount(supplierLine.returnedAmount, line.amount, 'قيمة مرتجعات المورد')
+          bucket.suppliers.set(supplierId, supplierLine)
         }
       }
     }
@@ -295,7 +303,7 @@ export async function buildStoreReport(storeId: EntityId, period: ReportPeriod, 
     netQuantity: subtractSafeIntegers(item.quantity, item.returnedQuantity, 'صافي كمية المشتريات غير صالح'),
     amount: item.amount, returnedAmount: item.returnedAmount,
     netAmount: subtractSafeIntegers(item.amount, item.returnedAmount, 'صافي تكلفة المشتريات غير صالح'),
-    averageUnitCost: item.quantity > 0 ? Math.round(item.amount / item.quantity * (productById.get(item.productId)?.unit === 'gram' ? 1000 : 1)) : 0,
+    averageUnitCost: item.quantity > item.returnedQuantity ? Math.round(subtractSafeIntegers(item.amount, item.returnedAmount, 'صافي تكلفة المشتريات غير صالح') / subtractSafeIntegers(item.quantity, item.returnedQuantity, 'صافي كمية المشتريات غير صالح') * (productById.get(item.productId)?.unit === 'gram' ? 1000 : 1)) : 0,
     costUnitLabel: productById.get(item.productId)?.unit === 'gram' ? 'للكيلو' : 'للحبة',
     supplierComparison: Array.from(item.suppliers.entries()).map(([supplierId, entry]) => ({
       supplierId, name: entry.name, quantity: entry.quantity, amount: entry.amount,
@@ -326,8 +334,11 @@ export async function buildStoreReport(storeId: EntityId, period: ReportPeriod, 
     expenses: expenseTotal,
     damageCost,
     profit,
+    payrollExpense,
+    profitAfterPayroll,
     cashIn,
     cashOut,
+    netCashFlow: subtractSafeIntegers(cashIn, cashOut),
     cashBalance,
     // These are current outstanding balances, not balances reconstructed at range.end.
     currentCustomerDebt,

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { db } from '../../data/db'
 import { acknowledgeCompletedOperationIntent, discardPendingOperationIntent, executeWithOperationIntent, listPendingOperationIntents } from '../../data/operationIntents'
 import type { OperationIntentRecord } from '../../data/db'
@@ -44,6 +44,7 @@ export function DebtScreen({ store }: Props) {
   const [creditLimit, setCreditLimit] = useState('0')
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
+  const actionLock = useRef(false)
   const [savingAction, setSavingAction] = useState<'customer' | 'supplier' | 'payment' | null>(null)
   const [pendingIntents, setPendingIntents] = useState<OperationIntentRecord[]>([])
   const [recoveryRevision, setRecoveryRevision] = useState(0)
@@ -166,7 +167,8 @@ export function DebtScreen({ store }: Props) {
   async function addCustomer() {
     setError('')
     setSuccess('')
-    if (savingAction) return
+    if (actionLock.current) return
+    actionLock.current = true
     setSavingAction('customer')
     try {
       if (!customerName.trim()) throw new Error('يرجى إدخال اسم العميل')
@@ -184,6 +186,7 @@ export function DebtScreen({ store }: Props) {
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'تعذر إضافة العميل')
     } finally {
+      actionLock.current = false
       setSavingAction(null)
     }
   }
@@ -191,7 +194,8 @@ export function DebtScreen({ store }: Props) {
   async function addSupplier() {
     setError('')
     setSuccess('')
-    if (savingAction) return
+    if (actionLock.current) return
+    actionLock.current = true
     setSavingAction('supplier')
     try {
       if (!supplierName.trim()) throw new Error('يرجى إدخال اسم المورد')
@@ -204,13 +208,14 @@ export function DebtScreen({ store }: Props) {
       await reload()
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'تعذر إضافة المورد')
-    } finally { setSavingAction(null) }
+    } finally { actionLock.current = false; setSavingAction(null) }
   }
 
   async function pay() {
     setError('')
     setSuccess('')
-    if (savingAction) return
+    if (actionLock.current) return
+    actionLock.current = true
     setSavingAction('payment')
     try {
       if (!partyId) throw new Error('يرجى اختيار عميل أو مورد')
@@ -237,6 +242,7 @@ export function DebtScreen({ store }: Props) {
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'تعذر التسديد')
     } finally {
+      actionLock.current = false
       setSavingAction(null)
     }
   }
@@ -368,7 +374,7 @@ export function DebtScreen({ store }: Props) {
           <label className="text-xs font-bold text-slate-600 dark:text-slate-300">حد الدين · ر.ي
             <input inputMode="numeric" className="mt-1 min-h-12 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm transition focus:border-[#0B6B65] focus:outline-none focus:ring-2 focus:ring-[#0B6B65]/10 dark:border-slate-600 dark:bg-[#0B1D30] dark:text-slate-100" placeholder="0 يعني بلا حد" value={creditLimit} onChange={(event) => setCreditLimit(event.target.value)} />
           </label>
-          <button type="button" disabled={savingAction !== null} className="min-h-12 rounded-xl bg-[#0B6B65] px-4 font-bold text-white shadow-sm transition hover:bg-[#075B56] disabled:cursor-not-allowed disabled:opacity-50" onClick={addCustomer}>{savingAction === 'customer' ? 'جارٍ إضافة العميل...' : 'إضافة عميل'}</button>
+          <button type="button" disabled={savingAction !== null} aria-busy={savingAction === 'customer'} className="ui-button ui-button-primary " onClick={addCustomer}>{savingAction === 'customer' && <span className="ui-button-spinner" aria-hidden="true" />}{savingAction === 'customer' ? 'جارٍ إضافة العميل...' : 'إضافة عميل'}</button>
         </div>
       </section>
 
@@ -377,7 +383,7 @@ export function DebtScreen({ store }: Props) {
         <div className="grid gap-3 sm:grid-cols-3">
           <label className="text-xs font-bold text-slate-600 dark:text-slate-300">اسم المورد<input className="mt-1 min-h-12 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm dark:border-slate-600 dark:bg-[#0B1D30] dark:text-slate-100" placeholder="اسم المورد أو الشركة" value={supplierName} onChange={(event) => setSupplierName(event.target.value)} /></label>
           <label className="text-xs font-bold text-slate-600 dark:text-slate-300">رقم الهاتف<input type="tel" className="mt-1 min-h-12 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm dark:border-slate-600 dark:bg-[#0B1D30] dark:text-slate-100" placeholder="اختياري" value={supplierPhone} onChange={(event) => setSupplierPhone(event.target.value)} /></label>
-          <button type="button" disabled={savingAction !== null} onClick={() => void addSupplier()} className="min-h-12 self-end rounded-xl bg-[#0B6B65] px-4 font-bold text-white disabled:opacity-50">{savingAction === 'supplier' ? 'جارٍ الحفظ...' : 'إضافة المورد'}</button>
+          <button type="button" disabled={savingAction !== null} onClick={() => void addSupplier()} aria-busy={savingAction === 'supplier'} className="ui-button ui-button-primary self-end ">{savingAction === 'supplier' && <span className="ui-button-spinner" aria-hidden="true" />}{savingAction === 'supplier' ? 'جارٍ الحفظ...' : 'إضافة المورد'}</button>
         </div>
       </section>
       <section className="mt-6 grid gap-3 sm:grid-cols-3">
@@ -416,7 +422,7 @@ export function DebtScreen({ store }: Props) {
           <label className="text-xs font-bold text-slate-600 dark:text-slate-300">ملاحظة التسديد
             <input className="mt-1 min-h-12 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm dark:border-slate-600 dark:bg-[#0B1D30] dark:text-slate-100" placeholder="اختياري · رقم فاتورة أو ملاحظة" value={paymentNote} onChange={(event) => setPaymentNote(event.target.value)} />
           </label>
-          <button type="button" disabled={savingAction !== null} className="min-h-12 rounded-xl bg-[#0B6B65] font-bold text-white shadow-sm transition hover:bg-[#075B56] disabled:cursor-not-allowed disabled:opacity-50" onClick={pay}>{savingAction === 'payment' ? 'جارٍ تسجيل التسديد...' : 'تسديد'}</button>
+          <button type="button" disabled={savingAction !== null} aria-busy={savingAction === 'payment'} className="ui-button ui-button-primary " onClick={pay}>{savingAction === 'payment' && <span className="ui-button-spinner" aria-hidden="true" />}{savingAction === 'payment' ? 'جارٍ تسجيل التسديد...' : 'تسديد'}</button>
         </div>
 
         {selectedParty && (
@@ -424,11 +430,11 @@ export function DebtScreen({ store }: Props) {
             <p className="mb-2 text-xs font-extrabold text-slate-700 dark:text-slate-200">كشف الحساب والتذكير بالديون</p>
             <div className="flex flex-wrap gap-2">
             <button type="button" className="min-h-11 rounded-xl border px-4" onClick={printStatement}>طباعة كشف الحساب</button>
-            {partyType === 'customer' && <button type="button" className="min-h-11 rounded-xl border border-green-400 px-4 text-green-800" onClick={() => void shareStatementPdfWhatsApp()}>إرسال كشف PDF عبر واتساب</button>}
+            {partyType === 'customer' && <button type="button" className="ui-button ui-button-secondary" onClick={() => void shareStatementPdfWhatsApp()}>إرسال كشف PDF عبر واتساب</button>}
             {partyType === 'customer' && (
               <>
-                <button type="button" className="min-h-11 rounded-xl border border-green-400 px-4 text-green-800" onClick={openWhatsApp}>تجهيز رسالة واتساب</button>
-                <button type="button" className="min-h-11 rounded-xl border border-slate-300 px-4 text-slate-700" onClick={openSms}>تجهيز رسالة SMS</button>
+                <button type="button" className="ui-button ui-button-secondary" onClick={openWhatsApp}>تجهيز رسالة واتساب</button>
+                <button type="button" className="ui-button ui-button-secondary" onClick={openSms}>تجهيز رسالة SMS</button>
               </>
             )}
             </div>

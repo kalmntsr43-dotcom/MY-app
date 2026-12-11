@@ -142,7 +142,7 @@ export async function createRestaurantOrderCloud(
       id: line.id,
       menuItemId: line.menuItemId,
       portionId: line.portionId,
-      quantity: 1,
+      quantity: line.quantity,
       addons: line.addons.map((addon) => ({ addonId: addon.addonId })),
     })),
   })

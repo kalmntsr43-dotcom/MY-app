@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { db } from '../../data/db'
 import { acknowledgeCompletedOperationIntent, discardPendingOperationIntent, executeWithOperationIntent, listPendingOperationIntents } from '../../data/operationIntents'
@@ -84,6 +84,7 @@ export function PurchasesScreen({ store }: Props) {
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
   const [saving, setSaving] = useState(false)
+  const actionLock = useRef(false)
   const [savingSupplier, setSavingSupplier] = useState(false)
   const [pendingIntents, setPendingIntents] = useState<OperationIntentRecord[]>([])
   const [recoveryRevision, setRecoveryRevision] = useState(0)
@@ -242,12 +243,13 @@ export function PurchasesScreen({ store }: Props) {
 
   async function addSupplier() {
     setError('')
-    if (savingSupplier || saving) return
+    if (actionLock.current) return
     if (!supplierName.trim()) {
       setError('يرجى إدخال اسم المورد')
       return
     }
     try {
+      actionLock.current = true
       setSavingSupplier(true)
       const supplier = await createSupplier({
         storeId: store.id,
@@ -262,6 +264,7 @@ export function PurchasesScreen({ store }: Props) {
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'تعذرت إضافة المورد')
     } finally {
+      actionLock.current = false
       setSavingSupplier(false)
     }
   }
@@ -269,12 +272,13 @@ export function PurchasesScreen({ store }: Props) {
   async function savePurchase() {
     setError('')
     setSuccess('')
-    if (saving || savingSupplier) return
+    if (actionLock.current) return
     if (draftLines.length === 0) {
       setError('أضف صنفاً واحداً على الأقل إلى فاتورة الشراء')
       return
     }
     try {
+      actionLock.current = true
       setSaving(true)
       const lines = draftLines.map((line) => {
         const count = parseIntegerAmount(line.quantity)
@@ -314,6 +318,7 @@ export function PurchasesScreen({ store }: Props) {
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'تعذر حفظ فاتورة الشراء')
     } finally {
+      actionLock.current = false
       setSaving(false)
     }
   }
@@ -492,7 +497,7 @@ export function PurchasesScreen({ store }: Props) {
               <input className="min-h-11 rounded-lg border border-slate-200 px-3" placeholder="اسم المورد" value={supplierName} onChange={(event) => setSupplierName(event.target.value)} />
               <input className="min-h-11 rounded-lg border border-slate-200 px-3" placeholder="رقم الهاتف (اختياري)" value={supplierPhone} onChange={(event) => setSupplierPhone(event.target.value)} />
             </div>
-            <button type="button" disabled={savingSupplier || saving} className="mt-2 min-h-10 rounded-lg border border-[#e8590c] px-4 text-sm font-bold text-emerald-800 disabled:opacity-50" onClick={() => void addSupplier()}>{savingSupplier ? 'جارٍ حفظ المورد...' : 'حفظ المورد'}</button>
+            <button type="button" disabled={savingSupplier || saving} aria-busy={savingSupplier} className="ui-button ui-button-secondary mt-2 " onClick={() => void addSupplier()}>{savingSupplier && <span className="ui-button-spinner" aria-hidden="true" />}{savingSupplier ? 'جارٍ حفظ المورد...' : 'حفظ المورد'}</button>
           </details>
         </div>
 
@@ -512,7 +517,7 @@ export function PurchasesScreen({ store }: Props) {
             </div>
           </div>
           {impliedCredit > 0 && !supplierId && <p className="mt-2 text-xs font-bold text-red-700">اختر المورد لتسجيل الدين عليه.</p>}
-          <button type="button" disabled={saving || draftLines.length === 0} onClick={() => void savePurchase()} className="mt-4 min-h-12 w-full rounded-xl bg-[#0B6B65] px-5 font-bold text-white shadow-sm transition hover:bg-[#075B56] disabled:cursor-not-allowed disabled:opacity-40">{saving ? 'جارٍ حفظ الفاتورة...' : 'حفظ فاتورة الشراء وتحديث المخزون'}</button>
+          <button type="button" disabled={saving || draftLines.length === 0} onClick={() => void savePurchase()} aria-busy={saving} className="ui-button ui-button-primary w-full mt-4 ">{saving && <span className="ui-button-spinner" aria-hidden="true" />}{saving ? 'جارٍ حفظ الفاتورة...' : 'حفظ فاتورة الشراء وتحديث المخزون'}</button>
         </div>
       </section>
 

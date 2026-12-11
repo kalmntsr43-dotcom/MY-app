@@ -46,6 +46,10 @@ const CATEGORY_ATTRIBUTE_FIELDS: Record<string, Array<{ key: string; label: stri
     { key: 'condition', label: 'الحالة', placeholder: 'جديد، مستعمل...' },
     { key: 'warrantyProvider', label: 'جهة الضمان', placeholder: 'ضمان الوكيل أو المحل' },
   ],
+  'إكسسوارات': [
+    { key: 'model', label: 'النوع أو الموديل', placeholder: 'مثال: سوار، ساعة، غطاء جوال' },
+    { key: 'material', label: 'الخامة', placeholder: 'مثال: معدن أو جلد' },
+  ],
   'أدوات منزلية': [
     { key: 'material', label: 'الخامة', placeholder: 'ستانلس، زجاج، بلاستيك...' },
     { key: 'brand', label: 'الماركة', placeholder: 'اسم الماركة' },
@@ -67,6 +71,10 @@ const CATEGORY_VARIANT_FIELDS: Record<string, Array<{ key: string; label: string
   'جوالات وإلكترونيات': [
     { key: 'storage', label: 'السعة', placeholder: '128GB، 256GB...' },
     { key: 'ram', label: 'الذاكرة العشوائية', placeholder: '8GB، 12GB...' },
+  ],
+  'إكسسوارات': [
+    { key: 'material', label: 'الخامة', placeholder: 'ستانلس، فضة، جلد...' },
+    { key: 'finish', label: 'التشطيب', placeholder: 'ذهبي، مطفي، لامع...' },
   ],
   'أدوات منزلية': [{ key: 'capacity', label: 'السعة الإضافية', placeholder: 'مثال: 2 لتر' }],
   'جملة وتوزيع': [{ key: 'packaging', label: 'نوع التعبئة', placeholder: 'كرتون، دستة، ربطة...' }],
@@ -104,9 +112,13 @@ export function ProductsScreen({ store }: Props) {
   const [editingVariant, setEditingVariant] = useState<ProductVariant | null>(null)
   const [variantDraft, setVariantDraft] = useState({ size: '', color: '', model: '', sku: '', barcode: '', retailPrice: '', wholesalePrice: '' })
   const [variantAttributeDraft, setVariantAttributeDraft] = useState<Record<string, string>>({})
+  const [newVariantAttributeName, setNewVariantAttributeName] = useState('')
+  const [newVariantAttributeValue, setNewVariantAttributeValue] = useState('')
   const [variantBusy, setVariantBusy] = useState(false)
   const [draft, setDraft] = useState(defaultDraft)
   const [attributeDraft, setAttributeDraft] = useState<Record<string, string>>({})
+  const [newAttributeName, setNewAttributeName] = useState('')
+  const [newAttributeValue, setNewAttributeValue] = useState('')
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const reloadSequence = useRef(0)
@@ -153,6 +165,8 @@ export function ProductsScreen({ store }: Props) {
     setFormOpen(true)
     setDraft(defaultDraft)
     setAttributeDraft({})
+    setNewAttributeName('')
+    setNewAttributeValue('')
     setError('')
     setNotice('')
   }
@@ -181,6 +195,8 @@ export function ProductsScreen({ store }: Props) {
       warranty: product.warranty ?? '',
     })
     setAttributeDraft(product.attributes ?? {})
+    setNewAttributeName('')
+    setNewAttributeValue('')
     setError('')
     setNotice('')
   }
@@ -194,6 +210,7 @@ export function ProductsScreen({ store }: Props) {
     }
     setEditing(null)
     setFormOpen(true)
+    setAttributeDraft({})
     setDraft({
       ...defaultDraft,
       ...(barcodeTarget === 'carton'
@@ -270,9 +287,12 @@ export function ProductsScreen({ store }: Props) {
     setError('')
     setNotice('')
     setVariantProduct(product)
+    setProductVariants([])
     setEditingVariant(null)
     setVariantDraft({ size: '', color: '', model: '', sku: '', barcode: '', retailPrice: '', wholesalePrice: '' })
     setVariantAttributeDraft({})
+    setNewVariantAttributeName('')
+    setNewVariantAttributeValue('')
     try {
       setProductVariants(await listProductVariants(store.id, product.id))
     } catch (caught) {
@@ -306,6 +326,8 @@ export function ProductsScreen({ store }: Props) {
       setEditingVariant(null)
       setVariantDraft({ size: '', color: '', model: '', sku: '', barcode: '', retailPrice: '', wholesalePrice: '' })
       setVariantAttributeDraft({})
+      setNewVariantAttributeName('')
+      setNewVariantAttributeValue('')
       setNotice(editingVariant ? 'تم تحديث بيانات الخيار مع الحفاظ على حركاته ومخزونه.' : 'تم إنشاء الخيار. سجّل كميته وتكلفته عبر فاتورة شراء.')
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'تعذر إنشاء الخيار')
@@ -322,6 +344,8 @@ export function ProductsScreen({ store }: Props) {
       retailPrice: String(variant.retailPrice), wholesalePrice: String(variant.wholesalePrice),
     })
     setVariantAttributeDraft(Object.fromEntries(Object.entries(variant.attributes ?? {}).map(([key, value]) => [key, String(value)])))
+    setNewVariantAttributeName('')
+    setNewVariantAttributeValue('')
     setError('')
     setNotice('تعديل بيانات الخيار لا يغيّر رصيده أو حركاته السابقة.')
   }
@@ -460,27 +484,27 @@ export function ProductsScreen({ store }: Props) {
               <ChoiceOrCreate
                 scopeId={store.id}
                 fieldKey="product-category"
-                label="تصنيف المنتج"
+                label="ما نوع البضاعة؟"
                 value={draft.category}
-                options={['مواد غذائية وبقالة', 'ملابس', 'أحذية', 'عطور وتجميل', 'جوالات وإلكترونيات', 'أدوات منزلية', 'جملة وتوزيع', ...(draft.category ? [draft.category] : [])]}
+                options={['مواد غذائية وبقالة', 'ملابس', 'أحذية', 'عطور وتجميل', 'جوالات وإلكترونيات', 'أدوات منزلية', 'إكسسوارات', 'جملة وتوزيع', ...(draft.category ? [draft.category] : [])]}
                 placeholder="اختر تصنيف المنتج"
-                onChange={(value) => { setDraft((current) => ({ ...current, category: value })); setAttributeDraft({}) }}
+                onChange={(value) => { setDraft((current) => ({ ...current, category: value })); if (!editing) setAttributeDraft({}) }}
               />
-              <p className="mt-1.5 text-xs leading-5 text-slate-500 dark:text-slate-400">اختر تصنيفاً جاهزاً أو اكتب تصنيف محلك واحفظه ليظهر لك لاحقاً. التصنيف المخصص لا يغيّر وظائف المنتج.</p>
+              <p className="mt-1.5 text-xs leading-5 text-slate-500 dark:text-slate-400">اختر تصنيفاً جاهزاً أو اكتب تصنيف محلك واحفظه ليظهر لك لاحقاً. يمكنك إضافة أي نوع بضاعة مهما كان نشاط محلك.</p>
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="block">
               <span className="mb-1.5 block text-sm font-bold text-[#172B3A] dark:text-slate-200">اسم المنتج</span>
-              <input autoFocus={!editing} className="min-h-12 w-full rounded-xl border border-[#DCE3EA] bg-white px-3 text-sm dark:border-slate-700 dark:bg-[#0f2a47]" placeholder="مثال: أرز بسمتي" value={draft.name} onChange={(event) => setDraft({ ...draft, name: event.target.value })} />
+              <input autoFocus={!editing} className="min-h-12 w-full rounded-xl border border-[#DCE3EA] bg-white px-3 text-sm dark:border-slate-700 dark:bg-[#0f2a47]" placeholder={({ 'مواد غذائية وبقالة': 'مثال: أرز بسمتي', 'ملابس': 'مثال: قميص قطني', 'أحذية': 'مثال: حذاء رياضي', 'إكسسوارات': 'مثال: سوار', 'جوالات وإلكترونيات': 'مثال: شاحن USB-C', 'عطور وتجميل': 'مثال: عطر 50 مل', 'أدوات منزلية': 'مثال: طقم أكواب' } as Record<string, string>)[draft.category] ?? 'مثال: اسم الصنف'} value={draft.name} onChange={(event) => setDraft({ ...draft, name: event.target.value })} />
             </label>
             <label className="block">
-              <span className="mb-1.5 block text-sm font-bold text-[#172B3A] dark:text-slate-200">وحدة المخزون</span>
+              <span className="mb-1.5 block text-sm font-bold text-[#172B3A] dark:text-slate-200">كيف تبيع الصنف؟</span>
               <select disabled={Boolean(editing)} className="min-h-12 w-full rounded-xl border border-[#DCE3EA] bg-white px-3 text-sm dark:border-slate-700 dark:bg-[#0f2a47] disabled:opacity-60" value={draft.unit} onChange={(event) => setDraft({ ...draft, unit: event.target.value as Product['unit'] })}>
                 <option value="piece">بالقطعة</option><option value="gram">بالوزن (جرام / كيلو)</option>
               </select>
             </label>
             <label className="block">
-              <span className="mb-1.5 block text-sm font-bold text-[#172B3A] dark:text-slate-200">{editing ? 'المخزون الحالي' : 'الكمية الافتتاحية'}</span>
+              <span className="mb-1.5 block text-sm font-bold text-[#172B3A] dark:text-slate-200">{editing ? 'المخزون الحالي' : 'كم معك من الصنف؟'}</span>
               <input disabled={Boolean(editing)} inputMode="numeric" className="min-h-12 w-full rounded-xl border border-[#DCE3EA] bg-white px-3 text-sm dark:border-slate-700 dark:bg-[#0f2a47] disabled:opacity-60" placeholder="0" value={draft.quantity} onChange={(event) => setDraft({ ...draft, quantity: event.target.value })} />
             </label>
             <label className="block">
@@ -497,20 +521,11 @@ export function ProductsScreen({ store }: Props) {
             </label>
           </div>
 
-          <details className="mt-4 rounded-xl border border-[#DCE3EA] bg-[#F7F9FB] dark:border-slate-700 dark:bg-[#122337]">
-            <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 px-4 text-sm font-bold text-[#0F2A47] dark:text-slate-100">
-              <span>تفاصيل إضافية (اختيارية)</span><span className="text-xs font-medium text-slate-500">باركود، حد التنبيه، مقاسات وخصائص</span>
-            </summary>
-            <div className="grid gap-3 border-t border-[#DCE3EA] p-3 sm:grid-cols-2 sm:p-4 dark:border-slate-700">
-              <label className="block">
-                <span className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-300">باركود الحبة (اختياري)</span>
-                <input className="min-h-12 w-full rounded-xl border border-[#DCE3EA] px-3 dark:border-slate-700 dark:bg-[#0f2a47]" placeholder="امسح أو أدخل باركود الحبة" value={draft.unitBarcode} onChange={(event) => setDraft({ ...draft, unitBarcode: event.target.value, barcode: event.target.value })} />
-              </label>
-              {draft.unit === 'piece' && <label className="block"><span className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-300">باركود الكرتون (اختياري)</span><input className="min-h-12 w-full rounded-xl border border-[#DCE3EA] px-3 dark:border-slate-700 dark:bg-[#0f2a47]" placeholder="امسح أو أدخل باركود الكرتون" value={draft.cartonBarcode} onChange={(event) => setDraft({ ...draft, cartonBarcode: event.target.value })} /></label>}
-              {draft.unit === 'piece' && <label className="block"><span className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-300">عدد الحبات في الكرتون</span><input inputMode="numeric" className="min-h-12 w-full rounded-xl border border-[#DCE3EA] px-3 dark:border-slate-700 dark:bg-[#0f2a47]" value={draft.unitsPerCarton} onChange={(event) => setDraft({ ...draft, unitsPerCarton: event.target.value })} /></label>}
-              {draft.unit === 'gram' && <><label className="block"><span className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-300">سعر نصف كيلو (اختياري)</span><input inputMode="numeric" className="min-h-12 w-full rounded-xl border border-[#DCE3EA] px-3 dark:border-slate-700 dark:bg-[#0f2a47]" value={draft.halfKgPrice} onChange={(event) => setDraft({ ...draft, halfKgPrice: event.target.value })} /></label><label className="block"><span className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-300">سعر ربع كيلو (اختياري)</span><input inputMode="numeric" className="min-h-12 w-full rounded-xl border border-[#DCE3EA] px-3 dark:border-slate-700 dark:bg-[#0f2a47]" value={draft.quarterKgPrice} onChange={(event) => setDraft({ ...draft, quarterKgPrice: event.target.value })} /></label></>}
-              <label className="block"><span className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-300">حد تنبيه نقص المخزون</span><input inputMode="numeric" className="min-h-12 w-full rounded-xl border border-[#DCE3EA] px-3 dark:border-slate-700 dark:bg-[#0f2a47]" value={draft.reorderLevel} onChange={(event) => setDraft({ ...draft, reorderLevel: event.target.value })} /></label>
-              {['ملابس','أحذية','ملابس وأحذية','أدوات منزلية'].includes(draft.category) && <>
+          {draft.category && <section className="mt-4 rounded-xl border border-slate-200 p-4 dark:border-slate-700">
+            <h3 className="mb-2 font-bold">تفاصيل {draft.category}</h3>
+            <p className="mb-3 text-xs text-slate-500">عبّئ ما تحتاجه فقط. هذه التفاصيل اختيارية.</p>
+            <div className="grid gap-3 sm:grid-cols-2">
+              {['ملابس','أحذية','ملابس وأحذية','أدوات منزلية','إكسسوارات'].includes(draft.category) && <>
                 <ChoiceOrCreate scopeId={store.id} fieldKey={draft.category === 'أحذية' ? 'shoe-size' : 'clothing-size'} label={draft.category === 'أحذية' ? 'مقاس الحذاء' : 'المقاس أو الحجم'} value={draft.size} options={draft.category === 'أحذية' ? ['38','39','40','41','42','43','44'] : ['S','M','L','XL','XXL']} placeholder="اختر المقاس أو اكتب مقاساً جديداً" onChange={(value) => setDraft({ ...draft, size: value })} />
                 <ChoiceOrCreate scopeId={store.id} fieldKey="product-color" label="اللون" value={draft.color} options={['أسود','أبيض','أحمر','أزرق','أخضر','بني','رمادي']} placeholder="اختر اللون أو أضف لوناً" onChange={(value) => setDraft({ ...draft, color: value })} />
               </>}
@@ -527,8 +542,48 @@ export function ProductsScreen({ store }: Props) {
               {(CATEGORY_ATTRIBUTE_FIELDS[draft.category] ?? []).map((field) => (
                 <ChoiceOrCreate key={field.key} scopeId={store.id} fieldKey={field.key} label={field.label} placeholder={field.placeholder} value={attributeDraft[field.key] ?? ''} onChange={(value) => setAttributeDraft((current) => ({ ...current, [field.key]: value }))} />
               ))}
+            </div>
+          </section>}
+
+          <details className="mt-4 rounded-xl border border-[#DCE3EA] bg-[#F7F9FB] dark:border-slate-700 dark:bg-[#122337]">
+            <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 px-4 text-sm font-bold text-[#0F2A47] dark:text-slate-100">
+              <span>تفاصيل إضافية (اختيارية)</span><span className="text-xs font-medium text-slate-500">باركود، حد التنبيه، مقاسات وخصائص</span>
+            </summary>
+            <div className="grid gap-3 border-t border-[#DCE3EA] p-3 sm:grid-cols-2 sm:p-4 dark:border-slate-700">
+              <label className="block">
+                <span className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-300">باركود الحبة (اختياري)</span>
+                <input className="min-h-12 w-full rounded-xl border border-[#DCE3EA] px-3 dark:border-slate-700 dark:bg-[#0f2a47]" placeholder="امسح أو أدخل باركود الحبة" value={draft.unitBarcode} onChange={(event) => setDraft({ ...draft, unitBarcode: event.target.value, barcode: event.target.value })} />
+              </label>
+              {draft.unit === 'piece' && <label className="block"><span className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-300">باركود الكرتون (اختياري)</span><input className="min-h-12 w-full rounded-xl border border-[#DCE3EA] px-3 dark:border-slate-700 dark:bg-[#0f2a47]" placeholder="امسح أو أدخل باركود الكرتون" value={draft.cartonBarcode} onChange={(event) => setDraft({ ...draft, cartonBarcode: event.target.value })} /></label>}
+              {draft.unit === 'piece' && <label className="block"><span className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-300">عدد الحبات في الكرتون</span><input inputMode="numeric" className="min-h-12 w-full rounded-xl border border-[#DCE3EA] px-3 dark:border-slate-700 dark:bg-[#0f2a47]" value={draft.unitsPerCarton} onChange={(event) => setDraft({ ...draft, unitsPerCarton: event.target.value })} /></label>}
+              {draft.unit === 'gram' && <><label className="block"><span className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-300">سعر نصف كيلو (اختياري)</span><input inputMode="numeric" className="min-h-12 w-full rounded-xl border border-[#DCE3EA] px-3 dark:border-slate-700 dark:bg-[#0f2a47]" value={draft.halfKgPrice} onChange={(event) => setDraft({ ...draft, halfKgPrice: event.target.value })} /></label><label className="block"><span className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-300">سعر ربع كيلو (اختياري)</span><input inputMode="numeric" className="min-h-12 w-full rounded-xl border border-[#DCE3EA] px-3 dark:border-slate-700 dark:bg-[#0f2a47]" value={draft.quarterKgPrice} onChange={(event) => setDraft({ ...draft, quarterKgPrice: event.target.value })} /></label></>}
+              <label className="block"><span className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-300">حد تنبيه نقص المخزون</span><input inputMode="numeric" className="min-h-12 w-full rounded-xl border border-[#DCE3EA] px-3 dark:border-slate-700 dark:bg-[#0f2a47]" value={draft.reorderLevel} onChange={(event) => setDraft({ ...draft, reorderLevel: event.target.value })} /></label>
               {draft.category === 'جملة وتوزيع' && <p className="sm:col-span-2 rounded-xl bg-amber-50 p-3 text-xs leading-5 text-amber-900 dark:bg-amber-950 dark:text-amber-100">يمكنك تحديد عدد الوحدات في الكرتون وإدخال سعري التجزئة والجملة. المخزون يُسجّل بوحدة المنتج الأساسية.</p>}
               {draft.category === 'مواد غذائية وبقالة' && draft.unit === 'gram' && <p className="sm:col-span-2 rounded-xl bg-orange-50 p-3 text-xs leading-5 text-orange-900 dark:bg-orange-950 dark:text-orange-100">أدخل التكلفة وسعر البيع للكيلوغرام، ويمكنك تحديد سعري نصف وربع كيلو.</p>}
+              <div className="sm:col-span-2 rounded-xl border border-dashed border-slate-300 p-3 dark:border-slate-600">
+                <p className="mb-2 text-sm font-bold text-slate-700 dark:text-slate-200">خصائص إضافية لأي منتج</p>
+                <p className="mb-3 text-xs text-slate-500 dark:text-slate-400">أضف أي معلومة تحتاجها مثل اللون أو الموديل أو المقاس أو بلد المنشأ أو تاريخ الصلاحية أو أي وصف آخر.</p>
+                <div className="grid gap-2 sm:grid-cols-[1fr_1fr_auto]">
+                  <input aria-label="اسم الخاصية الإضافية" className="min-h-11 rounded-xl border border-slate-300 bg-white px-3 text-sm dark:border-slate-600 dark:bg-slate-900" placeholder="اسم الخاصية، مثل: بلد المنشأ" value={newAttributeName} onChange={(event) => setNewAttributeName(event.target.value)} />
+                  <input aria-label="قيمة الخاصية الإضافية" className="min-h-11 rounded-xl border border-slate-300 bg-white px-3 text-sm dark:border-slate-600 dark:bg-slate-900" placeholder="القيمة، مثل: الصين" value={newAttributeValue} onChange={(event) => setNewAttributeValue(event.target.value)} />
+                  <button type="button" className="min-h-11 rounded-xl border border-[var(--control-focus)] px-4 text-sm font-bold text-[var(--control-focus)]" onClick={() => {
+                    const key = newAttributeName.trim()
+                    const value = newAttributeValue.trim()
+                    if (!key || !value) { setError('اكتب اسم الخاصية وقيمتها أولاً.'); return }
+                    if (Object.prototype.hasOwnProperty.call(attributeDraft, key)) { setError('هذه الخاصية موجودة بالفعل؛ عدّل قيمتها من القائمة.'); return }
+                    setAttributeDraft((current) => ({ ...current, [key]: value }))
+                    setNewAttributeName('')
+                    setNewAttributeValue('')
+                    setError('')
+                  }}>إضافة خاصية</button>
+                </div>
+                {Object.entries(attributeDraft).filter(([key]) => !(CATEGORY_ATTRIBUTE_FIELDS[draft.category] ?? []).some((field) => field.key === key)).map(([key, value]) => (
+                  <div key={key} className="mt-2 flex items-center justify-between gap-3 rounded-lg bg-white px-3 py-2 text-sm dark:bg-slate-900">
+                    <span className="min-w-0 break-words"><strong>{key}:</strong> {value}</span>
+                    <button type="button" aria-label={'حذف الخاصية ' + key} className="shrink-0 rounded-lg px-2 py-1 text-xs font-bold text-red-700" onClick={() => setAttributeDraft((current) => { const next = { ...current }; delete next[key]; return next })}>حذف</button>
+                  </div>
+                ))}
+              </div>
             </div>
           </details>
 
@@ -598,7 +653,7 @@ export function ProductsScreen({ store }: Props) {
       {variantProduct && (
         <section className="mt-5 rounded-2xl border border-orange-200 bg-white p-5 shadow-lg dark:border-orange-900 dark:bg-[#0b2035]" aria-label="إدارة خيارات المنتج">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div><p className="text-xs font-bold text-orange-700">إدارة المتغيرات</p><h2 className="text-lg font-black text-[#16324F] dark:text-white">{variantProduct.name}</h2><p className="mt-1 text-xs text-slate-500">أضف المقاس أو اللون أو الموديل، ثم أدخل الكمية والتكلفة من فاتورة الشراء.</p></div>
+            <div><p className="text-xs font-bold text-orange-700">الألوان والمقاسات والأنواع</p><h2 className="text-lg font-black text-[#16324F] dark:text-white">{variantProduct.name}</h2><p className="mt-1 text-xs text-slate-500">مثال: قميص أحمر مقاس M وقميص أزرق مقاس L. أضف كل نوع على حدة، ثم سجّل كميته وتكلفته من فاتورة الشراء.</p></div>
             <button type="button" className="min-h-10 rounded-lg border px-3 text-sm font-bold" onClick={() => setVariantProduct(null)}>إغلاق</button>
           </div>
           <div className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
@@ -613,16 +668,41 @@ export function ProductsScreen({ store }: Props) {
                   onChange={(event) => setVariantAttributeDraft((current) => ({ ...current, [field.key]: event.target.value }))} />
               </label>
             ))}
+            <div className="sm:col-span-2 lg:col-span-3 rounded-xl border border-dashed border-slate-300 p-3 dark:border-slate-600">
+              <p className="mb-2 text-sm font-bold text-slate-700 dark:text-slate-200">خصائص مخصصة لهذا الخيار</p>
+              <p className="mb-3 text-xs text-slate-500 dark:text-slate-400">أضف مواصفات إضافية مثل السعة أو نوع القماش أو بلد المنشأ أو أي خاصية أخرى تميز هذا المقاس أو اللون أو الموديل.</p>
+              <div className="grid gap-2 sm:grid-cols-[1fr_1fr_auto]">
+                <input aria-label="اسم خاصية الخيار" className="min-h-11 rounded-xl border px-3 text-sm dark:border-slate-600 dark:bg-slate-900" placeholder="اسم الخاصية، مثل: سعة التخزين" value={newVariantAttributeName} onChange={(event) => setNewVariantAttributeName(event.target.value)} />
+                <input aria-label="قيمة خاصية الخيار" className="min-h-11 rounded-xl border px-3 text-sm dark:border-slate-600 dark:bg-slate-900" placeholder="القيمة، مثل: 256GB" value={newVariantAttributeValue} onChange={(event) => setNewVariantAttributeValue(event.target.value)} />
+                <button type="button" className="min-h-11 rounded-xl border border-[var(--control-focus)] px-4 text-sm font-bold text-[var(--control-focus)]" onClick={() => {
+                  const key = newVariantAttributeName.trim()
+                  const value = newVariantAttributeValue.trim()
+                  if (!key || !value) { setError('اكتب اسم الخاصية وقيمتها أولاً.'); return }
+                  if (Object.prototype.hasOwnProperty.call(variantAttributeDraft, key)) { setError('هذه الخاصية موجودة بالفعل؛ عدّل قيمتها من القائمة.'); return }
+                  setVariantAttributeDraft((current) => ({ ...current, [key]: value }))
+                  setNewVariantAttributeName('')
+                  setNewVariantAttributeValue('')
+                  setError('')
+                }}>إضافة خاصية</button>
+              </div>
+              {Object.entries(variantAttributeDraft).filter(([key]) => !(CATEGORY_VARIANT_FIELDS[variantProduct.category ?? ''] ?? []).some((field) => field.key === key)).map(([key, value]) => (
+                <div key={key} className="mt-2 flex items-center justify-between gap-3 rounded-lg bg-slate-50 px-3 py-2 text-sm dark:bg-slate-900">
+                  <span className="min-w-0 break-words"><strong>{key}:</strong> {String(value)}</span>
+                  <button type="button" aria-label={'حذف خاصية الخيار ' + key} className="shrink-0 rounded-lg px-2 py-1 text-xs font-bold text-red-700" onClick={() => setVariantAttributeDraft((current) => { const next = { ...current }; delete next[key]; return next })}>حذف</button>
+                </div>
+              ))}
+            </div>
             <input className="min-h-11 rounded-xl border px-3 dark:border-slate-700 dark:bg-[#0f2a47]" placeholder="رمز داخلي (اختياري)" value={variantDraft.sku} onChange={(e) => setVariantDraft({ ...variantDraft, sku: e.target.value })} />
             <input className="min-h-11 rounded-xl border px-3 dark:border-slate-700 dark:bg-[#0f2a47]" placeholder="باركود الخيار (اختياري)" value={variantDraft.barcode} onChange={(e) => setVariantDraft({ ...variantDraft, barcode: e.target.value })} />
             <input inputMode="numeric" className="min-h-11 rounded-xl border px-3 dark:border-slate-700 dark:bg-[#0f2a47]" placeholder="سعر التجزئة" value={variantDraft.retailPrice} onChange={(e) => setVariantDraft({ ...variantDraft, retailPrice: e.target.value })} />
             <input inputMode="numeric" className="min-h-11 rounded-xl border px-3 dark:border-slate-700 dark:bg-[#0f2a47]" placeholder="سعر الجملة" value={variantDraft.wholesalePrice} onChange={(e) => setVariantDraft({ ...variantDraft, wholesalePrice: e.target.value })} />
           </div>
-          <button type="button" disabled={variantBusy} onClick={() => void saveVariant()} className="mt-3 min-h-11 rounded-xl bg-[#C94D0B] px-5 font-bold text-white disabled:opacity-50">{variantBusy ? 'جارٍ الحفظ...' : editingVariant ? 'حفظ التعديلات' : 'إضافة الخيار'}</button>
+          <button type="button" disabled={variantBusy} onClick={() => void saveVariant()} className="mt-3 min-h-11 rounded-xl bg-[#C94D0B] px-5 font-bold text-white disabled:opacity-50">{variantBusy ? 'جارٍ الحفظ...' : editingVariant ? 'حفظ التعديلات' : 'حفظ اللون أو المقاس وإضافة آخر'}</button>
+          <NavLink to="/purchases" className="mt-3 mr-2 inline-flex min-h-11 items-center rounded-xl border px-4 font-bold">تسجيل كميات وأسعار الشراء</NavLink>
           <div className="mt-4 space-y-2">
             {productVariants.length === 0 ? <p className="rounded-xl bg-slate-50 p-3 text-sm text-slate-500">لم تُضف خيارات لهذا المنتج بعد.</p> : productVariants.map((variant) => (
               <div key={variant.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 p-3 dark:border-slate-700">
-                <div><p className="font-bold">{[variant.size, variant.color, variant.model].filter(Boolean).join(' / ')}</p><p className="text-xs text-slate-500">{variant.sku || variant.barcode || 'بدون رمز'}</p></div>
+                <div><p className="font-bold">{[variant.size, variant.color, variant.model].filter(Boolean).join(' / ')}</p><p className="text-xs text-slate-500">{variant.sku || variant.barcode || 'بدون رمز'}</p>{Object.keys(variant.attributes ?? {}).length > 0 && <p className="mt-1 max-w-xl text-xs leading-5 text-slate-500">{Object.entries(variant.attributes).map(([key, value]) => key + ': ' + String(value)).join(' · ')}</p>}</div>
                 <div className="flex flex-wrap items-center gap-2">
                   <div className="text-sm font-bold tabular-nums">المخزون: {variant.quantity} · {formatMoney(variant.retailPrice)}</div>
                   <button type="button" onClick={() => editVariant(variant)} className="min-h-9 rounded-lg border border-slate-200 px-3 text-xs font-bold text-[#16324F] dark:border-slate-600 dark:text-slate-200">تعديل</button>

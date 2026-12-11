@@ -83,3 +83,16 @@ export function parseAccountAccessRows(value: unknown, now = Date.now()): Accoun
     }
   })
 }
+
+export function isAccountExpiringSoon(account: AccountAccessRow): boolean {
+  return (account.access_mode === 'trial' || account.access_mode === 'subscription') &&
+    account.remaining_days > 0 && account.remaining_days <= 7
+}
+
+export function filterAccountAccessRows(accounts: AccountAccessRow[], search: string, filter: string): AccountAccessRow[] {
+  const query = search.trim().toLowerCase()
+  return accounts.filter(account =>
+    (filter === 'all' || account.access_mode === filter || (filter === 'expiring' && isAccountExpiringSoon(account))) &&
+    (!query || account.email.toLowerCase().includes(query) || account.user_id.toLowerCase().includes(query))
+  )
+}

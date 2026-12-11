@@ -1,9 +1,12 @@
 import { useEffect, useState } from 'react'
 import { getSupabaseClient } from '../../supabaseClient'
-import { parseAccountAccessRows, type AccountAccessRow } from './accountAccessParser'
+import { filterAccountAccessRows, isAccountExpiringSoon, parseAccountAccessRows, type AccountAccessRow } from './accountAccessParser'
 
 type AccountRow = AccountAccessRow
 export function AdminScreen() {
+  const [listError, setListError] = useState('')
+  const [search, setSearch] = useState('')
+  const [filter, setFilter] = useState('all')
   const [accounts, setAccounts] = useState<AccountRow[]>([])
   const [durationDays, setDurationDays] = useState('365')
   const [maxRedemptions, setMaxRedemptions] = useState('1')
@@ -16,14 +19,14 @@ export function AdminScreen() {
 
   async function reload() {
     setLoading(true)
-    setError('')
+    setListError('')
     try {
       const { data, error: rpcError } = await getSupabaseClient().rpc('admin_list_account_access')
       if (rpcError) throw rpcError
       setAccounts(parseAccountAccessRows(data))
     } catch (caught) {
       setAccounts([])
-      setError(caught instanceof Error ? caught.message : 'تعذر تحميل حسابات التطبيق')
+      setListError(caught instanceof Error ? caught.message : 'تعذر تحميل حسابات التطبيق')
     } finally {
       setLoading(false)
     }
@@ -70,7 +73,9 @@ export function AdminScreen() {
   }
 
   async function changeAccountStatus(account: AccountRow) {
+    if (busy || loading) return
     const nextStatus = account.status === 'blocked' ? 'active' : 'blocked'
+    if (!window.confirm(`${nextStatus === 'blocked' ? 'إيقاف' : 'رفع إيقاف'} الحساب ${account.email || account.user_id}؟`)) return
     setError('')
     setNotice('')
     setBusy(true)
@@ -80,7 +85,7 @@ export function AdminScreen() {
         p_status: nextStatus,
       })
       if (rpcError) throw rpcError
-      setNotice(nextStatus === 'blocked' ? 'تم إيقاف الحساب.' : 'تم إعادة تفعيل الحساب.')
+      setNotice(nextStatus === 'blocked' ? 'تم إيقاف الحساب.' : 'تم رفع الإيقاف عن الحساب. تبقى صلاحية الدخول مرتبطة بالتجربة أو الاشتراك.')
       await reload()
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'تعذر تحديث حالة الحساب')
@@ -98,6 +103,11 @@ export function AdminScreen() {
     }
   }
 
+  const counts = { trial: 0, subscription: 0, expired: 0, blocked: 0 }
+  for (const account of accounts) counts[account.access_mode] += 1
+  const expiringSoon = accounts.filter(isAccountExpiringSoon).length
+  const visibleAccounts = filterAccountAccessRows(accounts, search, filter)
+
   return (
     <main className="page-admin mx-auto w-full max-w-6xl px-3 py-5 sm:px-5 md:px-8">
       <header className="flex flex-col gap-4 rounded-[1.6rem] border border-slate-200/80 bg-white p-5 shadow-[0_12px_32px_rgba(16,36,58,0.045)] sm:flex-row sm:items-end sm:justify-between sm:p-6 dark:border-slate-700 dark:bg-[#0b2035]">
@@ -107,7 +117,7 @@ export function AdminScreen() {
           <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500 dark:text-slate-400">متابعة حالة الحسابات وإصدار أكواد الاشتراك من لوحة تحكم واضحة.</p>
         </div>
         <div className="rounded-2xl border border-slate-200 bg-white px-4 py-3 text-xs font-bold text-slate-600 shadow-sm dark:border-slate-700 dark:bg-[#0b2035] dark:text-slate-300">
-          {accounts.length.toLocaleString('en-US')} حساب في القائمة
+          {loading || listError ? 'عدد الحسابات غير متاح حالياً' : `${accounts.length.toLocaleString('en-US')} حساب في القائمة`}
         </div>
       </header>
 
@@ -146,13 +156,40 @@ export function AdminScreen() {
             <h2 className="font-extrabold text-[#16324F] dark:text-slate-100">حسابات المستخدمين</h2>
             <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">حالة التجربة والاشتراك وإمكانية الدخول لكل حساب.</p>
           </div>
-          <button type="button" onClick={() => void reload()} disabled={loading} className="min-h-10 rounded-xl border border-slate-300 bg-white px-4 text-sm font-bold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50 dark:border-slate-600 dark:bg-[#102a40] dark:text-slate-200">تحديث القائمة</button>
+          <button type="button" onClick={() => void reload()} disabled={loading || busy} className="min-h-10 rounded-xl border border-slate-300 bg-white px-4 text-sm font-bold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50 dark:border-slate-600 dark:bg-[#102a40] dark:text-slate-200">تحديث القائمة</button>
         </div>
-        {loading ? <p className="rounded-2xl bg-slate-50 py-10 text-center text-sm text-slate-500 dark:bg-white/[0.03] dark:text-slate-400">جارٍ تحميل الحسابات...</p> : accounts.length === 0 ? (
-          <p className="rounded-2xl border border-dashed border-slate-200 py-10 text-center text-sm text-slate-500 dark:border-slate-700 dark:text-slate-400">لا توجد حسابات مسجلة بعد.</p>
+        {!loading && !listError && <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+          {([{ mode: 'trial', label: 'تجربة مجانية' }, { mode: 'subscription', label: 'اشتراك فعّال' }, { mode: 'expired', label: 'منتهي' }, { mode: 'blocked', label: 'موقوف' }] as const).map(item => (
+            <button key={item.mode} type="button" aria-pressed={filter === item.mode} onClick={() => setFilter(filter === item.mode ? 'all' : item.mode)} className="ui-button ui-button-secondary flex-col">
+              <strong className="text-xl tabular-nums">{counts[item.mode]}</strong>
+              <span>{item.label}</span>
+            </button>
+          ))}
+        </div>}
+        {!loading && !listError && expiringSoon > 0 && <button type="button" aria-pressed={filter === 'expiring'} onClick={() => setFilter(filter === 'expiring' ? 'all' : 'expiring')} className="mt-4 w-full rounded-xl border border-amber-300 bg-amber-50 p-3 text-start text-sm font-semibold text-amber-900 dark:bg-amber-950 dark:text-amber-200">{expiringSoon} حساب تنتهي صلاحيته خلال 7 أيام — عرض الحسابات</button>}
+        <div className="mt-4 grid gap-3 sm:grid-cols-2">
+          <label className="text-sm font-semibold">بحث بالبريد أو معرف الحساب
+            <input type="search" value={search} onChange={event => setSearch(event.target.value)} className="mt-1 min-h-12 w-full rounded-xl border px-3" />
+          </label>
+          <label className="text-sm font-semibold">حالة الاشتراك
+            <select value={filter} onChange={event => setFilter(event.target.value)} className="mt-1 min-h-12 w-full rounded-xl border px-3">
+              <option value="all">جميع الحسابات</option>
+              <option value="trial">تجربة مجانية</option>
+              <option value="subscription">اشتراك فعّال</option>
+              <option value="blocked">موقوف</option>
+              <option value="expired">منتهي</option>
+              <option value="expiring">ينتهي خلال 7 أيام</option>
+            </select>
+          </label>
+        </div>
+        {!loading && !listError && <p className="mt-2 text-xs" aria-live="polite">{visibleAccounts.length} من {accounts.length} حساب</p>}
+        {loading ? <p className="rounded-2xl bg-slate-50 py-10 text-center text-sm text-slate-500 dark:bg-white/[0.03] dark:text-slate-400">جارٍ تحميل الحسابات...</p> : listError ? (
+          <p role="alert" className="mt-4 rounded-xl border border-red-300 p-4 text-sm text-red-700 dark:text-red-200">{listError}</p>
+        ) : visibleAccounts.length === 0 ? (
+          <p className="rounded-2xl border border-dashed border-slate-200 py-10 text-center text-sm text-slate-500 dark:border-slate-700 dark:text-slate-400">لا توجد حسابات مطابقة للبحث أو التصفية.</p>
         ) : (
           <div className="mt-4 space-y-3">
-            {accounts.map((account) => (
+            {visibleAccounts.map((account) => (
               <article key={account.user_id} className="rounded-2xl border border-slate-200/80 bg-slate-50/60 p-4 transition duration-200 hover:border-teal-200 hover:bg-white dark:border-slate-700 dark:bg-white/[0.025] dark:hover:border-teal-800">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="min-w-0">
@@ -160,14 +197,15 @@ export function AdminScreen() {
                     <p className="mt-1 break-all font-mono text-xs text-slate-500 dark:text-slate-400">{account.user_id}</p>
                     <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">
                       {account.access_mode === 'trial' ? `تجربة مجانية · متبقي ${account.remaining_days} يوماً`
-                        : account.access_mode === 'subscription' ? `اشتراك فعّال حتى ${new Date(account.subscription_until ?? '').toLocaleDateString('ar-YE')}`
+                        : account.access_mode === 'subscription' ? `اشتراك فعّال حتى ${new Date(account.subscription_until ?? '').toLocaleDateString('ar-YE')} · متبقي ${account.remaining_days} يوماً`
                           : account.access_mode === 'blocked' ? 'حساب موقوف'
                             : 'انتهت التجربة أو الاشتراك'}
                     </p>
+                    {isAccountExpiringSoon(account) && <p className="mt-1 text-xs font-semibold text-amber-700 dark:text-amber-300">قريب الانتهاء — متبقي {account.remaining_days} أيام</p>}
                   </div>
                   <div className="flex items-center gap-2">
-                    <span className={account.status === 'blocked' ? 'rounded-full bg-red-100 px-3 py-1 text-xs font-bold text-red-800' : 'rounded-full bg-emerald-100 px-3 py-1 text-xs font-bold text-emerald-800'}>{account.status === 'blocked' ? 'موقوف' : 'نشط'}</span>
-                    <button type="button" disabled={busy} onClick={() => void changeAccountStatus(account)} className="min-h-10 rounded-xl border border-slate-300 bg-white px-3 text-xs font-bold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50 dark:border-slate-600 dark:bg-[#102a40] dark:text-slate-200">{account.status === 'blocked' ? 'إعادة التفعيل' : 'إيقاف الحساب'}</button>
+                    <span className={account.status === 'blocked' ? 'rounded-full bg-red-100 px-3 py-1 text-xs font-bold text-red-800' : 'rounded-full bg-emerald-100 px-3 py-1 text-xs font-bold text-emerald-800'}>{account.status === 'blocked' ? 'موقوف' : account.access_mode === 'expired' ? 'غير موقوف · منتهي' : 'نشط'}</span>
+                    <button type="button" disabled={busy || loading} onClick={() => void changeAccountStatus(account)} className="min-h-10 rounded-xl border border-slate-300 bg-white px-3 text-xs font-bold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50 dark:border-slate-600 dark:bg-[#102a40] dark:text-slate-200">{account.status === 'blocked' ? 'رفع الإيقاف' : 'إيقاف الحساب'}</button>
                   </div>
                 </div>
               </article>

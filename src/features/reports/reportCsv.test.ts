@@ -5,7 +5,7 @@ const report = {
   range: { start: '2026-12-10', end: '2026-12-10' },
   sales: 1250, grossSales: 1500, returnedSales: 250, costOfGoods: 700,
   unknownCostLineCount: 1, hasUnknownCosts: true, expenses: 100, damageCost: 20,
-  profit: 430, cashIn: 1000, cashOut: 300, cashBalance: 5000,
+  profit: 430, payrollExpense: null, profitAfterPayroll: null, cashIn: 1000, cashOut: 300, netCashFlow: 700, cashBalance: 5000,
   currentCustomerDebt: 200, currentSupplierDebt: 300,
   purchaseAmount: 900, purchaseReturnAmount: 100, netPurchaseAmount: 800,
   purchaseCashPaid: 600, purchaseCreditPaid: 300,
@@ -43,15 +43,38 @@ describe('تصدير التقارير إلى CSV', () => {
   it('يضيف UTF-8 BOM ويصدر الملخص والتفاصيل العربية والقيم المالية', () => {
     const csv = buildReportCsv(report)
     expect(csv.charCodeAt(0)).toBe(0xFEFF)
-    expect(csv).toContain('"صافي الربح التقديري"')
+    expect(csv).toContain('"صافي الربح التقديري قبل الأجور"')
+    expect(csv).toContain('الربح لا يشمل استحقاقات سجل الأجور المستقل')
     expect(csv).toContain('"قهوة"')
     expect(csv).toContain('"1250"')
     expect(csv).toContain('"مورد، رئيسي"')
     expect(csv).toContain('"كيس ""كبير""؛ تكلفة الوحدة للحبة"')
     expect(csv.endsWith('\r\n')).toBe(true)
   })
+  it('يصدر صافي التدفق النقدي الموجب والسالب والصفر', () => {
+    for (const value of [700, -150, 0]) {
+      const csv = buildReportCsv({ ...report, netCashFlow: value })
+      expect(csv).toContain('"الملخص","صافي الحركة النقدية للفترة (دون الافتتاح)","","","' + value + '"')
+      expect(csv).not.toContain('"undefined"')
+    }
+  })
+  it('does not export a zero average for return-only purchases', () => {
+    const csv = buildReportCsv({ ...report, productPurchaseAnalysis: report.productPurchaseAnalysis.map(item => ({ ...item, netQuantity: -1, netAmount: -100, averageUnitCost: 0, supplierComparison: [] })) })
+    expect(csv).toContain('"-1","-100","غير متاح"')
+  })
   it('يحمي النصوص التي قد تفسرها برامج الجداول كصيغ', () => {
     const csv = buildReportCsv(report)
     expect(csv).toContain('"\'=HYPERLINK(""x"")"')
   })
+})
+
+it('exports payroll-adjusted profit including zero and negative values only when available', () => {
+  for (const payrollExpense of [0, 500, -100]) {
+    const profitAfterPayroll = report.profit - payrollExpense
+    const csv = buildReportCsv({ ...report, payrollExpense, profitAfterPayroll })
+    expect(csv).toContain('"الملخص","صافي مصروف الأجور","","","' + payrollExpense + '"')
+    expect(csv).toContain('"الملخص","الربح التقديري بعد الأجور","","","' + profitAfterPayroll + '"')
+    expect(csv).not.toContain('الربح لا يشمل استحقاقات سجل الأجور المستقل')
+  }
+  expect(buildReportCsv(report)).not.toContain('"الربح التقديري بعد الأجور"')
 })

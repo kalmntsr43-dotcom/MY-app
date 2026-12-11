@@ -28,7 +28,7 @@ const emptyData: DashboardData = {
 
 const shortcuts = [
   { to: '/cash', title: 'الصندوق وإقفال اليوم', detail: 'راجع النقد والمصروفات وطابق الرصيد', icon: Wallet },
-  { to: '/products', title: 'إدارة الأصناف', detail: 'راجع الأسعار والباركود ووحدات التعبئة', icon: Package },
+  { to: '/products', title: 'إدارة الأصناف', detail: 'راجع الأسعار والباركود ووحدات التعبئة وتفاصيل الأصناف', icon: Package },
   { to: '/purchases', title: 'تسجيل مشتريات', detail: 'أضف فاتورة توريد جديدة', icon: Plus },
   { to: '/inventory', title: 'مراجعة المخزون', detail: 'تابع الكميات والنواقص والجرد', icon: Boxes },
   { to: '/debts', title: 'متابعة الديون', detail: 'تحصيل العملاء وسداد الموردين', icon: HandCoins },
@@ -82,7 +82,17 @@ export function HomeDashboard({ store }: Props) {
   return (
     <div className="mx-auto w-full max-w-6xl px-3 py-5 sm:px-5 md:px-8 md:py-7">
       <section className="dashboard-hero relative overflow-hidden rounded-[28px] bg-gradient-to-br from-[#102b42] via-[#123c50] to-[#16554f] p-6 text-white shadow-[0_16px_40px_rgba(15,42,71,0.14)] sm:p-8 lg:p-10">
-        <svg aria-hidden="true" focusable="false" viewBox="0 0 240 180" className="daftar-hero-art pointer-events-none absolute -left-4 -top-4 h-44 w-60 text-white/20" fill="none"><path d="M20 90 90 20 160 90 90 160Z M90 90 160 20 230 90 160 160Z" stroke="currentColor" strokeWidth="2"/><circle cx="160" cy="90" r="42" stroke="currentColor" strokeWidth="2"/></svg>
+        <svg aria-hidden="true" focusable="false" viewBox="0 0 240 180" className="pointer-events-none absolute -left-8 -top-5 h-52 w-64 opacity-30 sm:opacity-60" fill="none">
+          <g transform="translate(120 90)">
+            <circle r="76" stroke="#A2DCC5" strokeOpacity=".25" />
+            <g className="dashboard-orbit">
+              <path d="M0 -76 A76 76 0 0 1 76 0" stroke="#A2DCC5" strokeWidth="5" strokeLinecap="round" />
+              <path d="M0 76 A76 76 0 0 1 -76 0" stroke="#A2DCC5" strokeWidth="2" strokeLinecap="round" />
+            </g>
+            <rect x="-36" y="-42" width="72" height="84" rx="14" fill="#A2DCC5" fillOpacity=".12" stroke="#A2DCC5" />
+            <path d="M-19 22V5 M0 22V-8 M19 22V-23" stroke="#A2DCC5" strokeWidth="7" strokeLinecap="round" />
+          </g>
+        </svg>
         <div className="relative flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
           <div className="min-w-0">
             <p className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1.5 text-xs font-bold text-slate-100">
@@ -108,6 +118,25 @@ export function HomeDashboard({ store }: Props) {
           </ol>
         </section>
       )}
+      <section className="mt-6" aria-labelledby="work-shortcuts-title">
+        <div className="mb-3">
+          <h2 id="work-shortcuts-title" className="text-lg font-black text-[#0f2238]">ماذا تريد أن تنجز؟</h2>
+          <p className="mt-1 text-xs text-slate-500">اختصارات مباشرة للمهام المتكررة</p>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          {shortcuts.map((item) => {
+            const Icon = item.icon
+            return (
+              <NavLink key={item.to} to={item.to} className="group flex min-h-24 items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-[0_2px_10px_rgba(15,34,56,0.03)] transition hover:-translate-y-0.5 hover:border-[#0f2a47]/30 hover:shadow-md">
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#f3f6f9] text-[#0f2a47] transition group-hover:bg-[#0f2a47] group-hover:text-white"><Icon size={20} /></span>
+                <span className="min-w-0"><strong className="block text-sm text-slate-900">{item.title}</strong><span className="mt-1 block text-xs leading-5 text-slate-500">{item.detail}</span></span>
+                <ArrowLeft className="mr-auto shrink-0 text-slate-300 transition group-hover:text-[#0f2a47]" size={17} />
+              </NavLink>
+            )
+          })}
+        </div>
+      </section>
+
       <section className="mt-6" aria-labelledby="today-summary-title" aria-busy={loading}>
         <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
           <div>
@@ -147,12 +176,12 @@ export function HomeDashboard({ store }: Props) {
                 {cards.slice(0, 2).map((card) => {
                   const Icon = card.icon
                   return (
-                    <article key={card.label} className="dashboard-metric daftar-metric-enter min-w-0 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_3px_14px_rgba(15,34,56,0.035)] sm:p-5">
+                    <article key={card.label} className="dashboard-metric min-w-0 dark:border-slate-700 dark:bg-slate-900 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_3px_14px_rgba(15,34,56,0.035)] sm:p-5">
                       <div className="flex items-center justify-between gap-3">
                         <p className="text-sm font-bold text-slate-600">{card.label}</p>
-                        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200"><Icon size={19} /></span>
+                        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--control-soft)] text-[var(--control-focus)]"><Icon size={19} /></span>
                       </div>
-                      <p className="mt-3 break-words text-2xl font-black tabular-nums text-[#0f2238] sm:text-[1.75rem]">{card.value}</p>
+                      <p className="mt-3 break-words text-2xl font-black tabular-nums text-[#0f2238] dark:text-slate-100 sm:text-[1.75rem]">{card.value}</p>
                       <p className="mt-1 text-xs leading-5 text-slate-500">{card.hint}</p>
                     </article>
                   )
@@ -169,12 +198,12 @@ export function HomeDashboard({ store }: Props) {
                 {cards.slice(2).map((card) => {
                   const Icon = card.icon
                   return (
-                    <article key={card.label} className="dashboard-metric min-w-0 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_3px_14px_rgba(15,34,56,0.035)]">
+                    <article key={card.label} className="dashboard-metric min-w-0 dark:border-slate-700 dark:bg-slate-900 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_3px_14px_rgba(15,34,56,0.035)]">
                       <div className="flex items-center justify-between gap-2">
                         <p className="text-xs font-bold leading-5 text-slate-600">{card.label}</p>
                         <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-slate-50 text-[#0f2a47]"><Icon size={18} /></span>
                       </div>
-                      <p className="mt-3 break-words text-xl font-black tabular-nums text-[#0f2238]">{card.value}</p>
+                      <p className="mt-3 break-words text-xl font-black tabular-nums text-[#0f2238] dark:text-slate-100">{card.value}</p>
                       <p className="mt-1 text-[11px] leading-5 text-slate-500">{card.hint}</p>
                     </article>
                   )
@@ -220,24 +249,7 @@ export function HomeDashboard({ store }: Props) {
         </section>
       )}
 
-      <section className="mt-6" aria-labelledby="work-shortcuts-title">
-        <div className="mb-3">
-          <h2 id="work-shortcuts-title" className="text-lg font-black text-[#0f2238]">ماذا تريد أن تنجز؟</h2>
-          <p className="mt-1 text-xs text-slate-500">اختصارات مباشرة للمهام المتكررة</p>
-        </div>
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          {shortcuts.map((item) => {
-            const Icon = item.icon
-            return (
-              <NavLink key={item.to} to={item.to} className="group flex min-h-24 items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-[0_2px_10px_rgba(15,34,56,0.03)] transition hover:-translate-y-0.5 hover:border-[#0f2a47]/30 hover:shadow-md">
-                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#f3f6f9] text-[#0f2a47] transition group-hover:bg-[#0f2a47] group-hover:text-white"><Icon size={20} /></span>
-                <span className="min-w-0"><strong className="block text-sm text-slate-900">{item.title}</strong><span className="mt-1 block text-xs leading-5 text-slate-500">{item.detail}</span></span>
-                <ArrowLeft className="mr-auto shrink-0 text-slate-300 transition group-hover:text-[#0f2a47]" size={17} />
-              </NavLink>
-            )
-          })}
-        </div>
-      </section>
+
 
       {!loading && !error && data.topProduct && (
         <section className="mt-5 flex items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4">
