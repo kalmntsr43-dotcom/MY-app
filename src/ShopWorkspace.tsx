@@ -9,6 +9,7 @@ import { getSupabaseClient } from './supabaseClient'
 import type { Store as StoreType } from './domain/types'
 import { getProductSyncConflict, processStoreSync, resolveProductSyncConflict, type ProductConflictResolution } from './data/syncWorker'
 import { downloadStoreSnapshot } from './data/storeSnapshot'
+import { getSyncQueueSummary } from './data/syncOutbox'
 import { hydrateEmptyStoreFromSnapshot } from './data/storeHydration'
 import { useWorkspaceTheme } from './components/AppShell'
 import { getAvailableWorkspaceStores } from './data/workspaceStores'
@@ -166,8 +167,10 @@ export default function ShopWorkspace() {
     try {
       await resolveProductSyncConflict(store.id, productSyncConflict.id, resolution)
       await processStoreSync(store.id)
-      setProductSyncConflict(null)
-      setSyncNotice('')
+      const [queue, conflict] = await Promise.all([getSyncQueueSummary(store.id), getProductSyncConflict(store.id)])
+      const product = conflict?.payload.product as Record<string, unknown> | undefined
+      setProductSyncConflict(conflict ? { id: conflict.id, name: typeof product?.name === 'string' ? product.name : 'منتج' } : null)
+      setSyncNotice(queue.conflict ? `توجد ${queue.conflict} عملية محفوظة تحتاج مراجعة قبل إكمال المزامنة.` : '')
     } catch (caught) {
       setSyncNotice(caught instanceof Error ? caught.message : 'تعذر حل تعارض المنتج.')
       const nextConflict = await getProductSyncConflict(store.id)
@@ -262,11 +265,14 @@ export default function ShopWorkspace() {
         // Push this device's durable outbox before pulling remote transactions.
         // The pull cursor advances only after each complete local transaction commits.
         await processStoreSync(store.id)
-        const refreshedStore = await db.stores.get(store.id)
+        const [refreshedStore, queue, conflict] = await Promise.all([
+          db.stores.get(store.id), getSyncQueueSummary(store.id), getProductSyncConflict(store.id),
+        ])
         if (!active) return
         if (refreshedStore && refreshedStore.syncStatus !== store.syncStatus) setStore(refreshedStore)
-        setSyncNotice('')
-        setProductSyncConflict(null)
+        setSyncNotice(queue.conflict ? `توجد ${queue.conflict} عملية محفوظة تحتاج مراجعة قبل إكمال المزامنة.` : '')
+        const product = conflict?.payload.product as Record<string, unknown> | undefined
+        setProductSyncConflict(conflict ? { id: conflict.id, name: typeof product?.name === 'string' ? product.name : 'منتج' } : null)
       } catch (caught) {
         // Keep local data and the durable outbox intact, but surface blocked sync
         // states so the owner knows the device is not yet synchronized.

@@ -51,6 +51,51 @@ describe('تنزيل سجل التغييرات التزايدية للمحل', (
     expect(rpc.mock.calls.map(([, args]) => args.p_after_revision)).toEqual([0, 1])
   })
 
+  it('returns a bounded prefix and resumes from its last complete revision', async () => {
+    const responses = Array.from({ length: 101 }, (_, i) => ({
+      data: {
+        store_id: storeId, after_revision: i, next_revision: i + 1,
+        current_revision: 101, transactions: [transaction(i + 1)], has_more: i < 100,
+      },
+      error: null,
+    }))
+    const { client, rpc } = createClient(responses)
+    const first = await downloadStoreChanges(client, storeId, 0, 1)
+    expect(first).toMatchObject({ nextRevision: 100, currentRevision: 101, hasMore: true })
+    expect(first.transactions).toHaveLength(100)
+    expect(rpc).toHaveBeenCalledTimes(100)
+    const next = await downloadStoreChanges(client, storeId, first.nextRevision, 1)
+    expect(next).toMatchObject({ nextRevision: 101, hasMore: false })
+    expect(next.transactions.map(item => item.revision)).toEqual([101])
+  })
+
+  it('rejects a premature final page rather than report a stale device synchronized', async () => {
+    const { client } = createClient([{ data: {
+      store_id: storeId, after_revision: 0, next_revision: 1, current_revision: 2,
+      transactions: [transaction(1)], has_more: false,
+    }, error: null }])
+    await expect(downloadStoreChanges(client, storeId, 0)).rejects.toThrow('قبل آخر مراجعة')
+  })
+
+  it('rejects a response exceeding the requested page size', async () => {
+    const { client } = createClient([{ data: {
+      store_id: storeId, after_revision: 0, next_revision: 2, current_revision: 2,
+      transactions: [transaction(1), transaction(2)], has_more: false,
+    }, error: null }])
+    await expect(downloadStoreChanges(client, storeId, 0, 1)).rejects.toThrow('الحجم المطلوب')
+  })
+
+  it('accepts a progressing short page when another device commits during the read', async () => {
+    const { client } = createClient([
+      { data: { store_id: storeId, after_revision: 0, next_revision: 1, current_revision: 1,
+        transactions: [transaction(1)], has_more: true }, error: null },
+      { data: { store_id: storeId, after_revision: 1, next_revision: 2, current_revision: 2,
+        transactions: [transaction(2)], has_more: false }, error: null },
+    ])
+    const result = await downloadStoreChanges(client, storeId, 0, 2)
+    expect(result.transactions.map(item => item.revision)).toEqual([1, 2])
+  })
+
   it('يعيد المؤشر كما هو عندما لا توجد تغييرات جديدة', async () => {
     const { client } = createClient([{
       data: {

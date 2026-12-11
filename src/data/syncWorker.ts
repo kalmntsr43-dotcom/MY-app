@@ -999,6 +999,12 @@ export async function processSyncQueue(
         continue
       }
 
+      // A batch is leased up front. Later events may have expired while an
+      // earlier RPC was in flight; never start a remote write on a stale lease.
+      if (!leaseValid || !await renewSyncEvent(event.id, leaseToken, OUTBOX_LEASE_MS)) {
+        leaseValid = false
+        throw new Error('انتهت مهلة حجز الحدث قبل إرساله؛ ستتم إعادة المحاولة بأمان.')
+      }
       await applyEvent(event)
       clearInterval(heartbeat)
       if (renewalInFlight) await renewalInFlight
@@ -1219,6 +1225,12 @@ export async function processStoreSync(storeId: string): Promise<StoreSyncSummar
       pulledTransactions += 1
       pulledChanges += transaction.changes.length
     }
+  }
+
+  if (downloaded.hasMore) {
+    // A complete bounded prefix has already committed. The next periodic sync
+    // resumes from the durable cursor, including during initial cloud linking.
+    throw new Error('تم حفظ دفعة من التغييرات؛ توجد دفعات أخرى ستُستكمل تلقائياً.')
   }
 
   if (localStore.syncStatus === 'pending_link') {

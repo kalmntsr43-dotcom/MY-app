@@ -144,13 +144,11 @@ export async function downloadStoreChanges(
 
   do {
     pageCount += 1
-    if (pageCount > MAX_PAGES || transactions.length >= MAX_TRANSACTIONS) {
-      throw new Error('تجاوز تنزيل تغييرات المحل الحد الآمن؛ أوقفنا التقدم بالمؤشر.')
-    }
+    const pageLimit = Math.min(transactionLimit, MAX_TRANSACTIONS - transactions.length)
     const { data, error } = await client.rpc('read_store_changes', {
       p_store_id: storeId,
       p_after_revision: cursor,
-      p_transaction_limit: transactionLimit,
+      p_transaction_limit: pageLimit,
     })
     if (error) throwRpcError(error)
 
@@ -180,15 +178,21 @@ export async function downloadStoreChanges(
     if (parsed.length === 0 && nextRevision !== cursor) {
       throw new Error('تقدم مؤشر المزامنة دون إرجاع معاملات.')
     }
-    if (page.has_more && parsed.length !== transactionLimit) {
-      throw new Error('صفحة تغييرات غير مكتملة تحمل مؤشراً لمتابعة التنزيل.')
+    if (parsed.length > pageLimit) {
+      throw new Error('تجاوزت صفحة التغييرات الحجم المطلوب.')
+    }
+    if (page.has_more && parsed.length === 0) {
+      throw new Error('صفحة تغييرات لا تحرز تقدماً تحمل مؤشراً لمتابعة التنزيل.')
+    }
+    if (!page.has_more && nextRevision < pageCurrentRevision) {
+      throw new Error('انتهت صفحة التغييرات قبل آخر مراجعة معلنة.')
     }
 
     transactions.push(...parsed)
     cursor = nextRevision
     currentRevision = Math.max(currentRevision, pageCurrentRevision)
     hasMore = page.has_more
-  } while (hasMore)
+  } while (hasMore && pageCount < MAX_PAGES && transactions.length < MAX_TRANSACTIONS)
 
   return {
     storeId,
@@ -196,6 +200,6 @@ export async function downloadStoreChanges(
     nextRevision: cursor,
     currentRevision,
     transactions,
-    hasMore: false,
+    hasMore,
   }
 }

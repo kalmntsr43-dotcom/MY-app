@@ -17,3 +17,10 @@ Git-triggered Vercel deployments disabled through root vercel.json git.deploymen
 - Verify safe legacy import/relink, backup integrity and restoration across device identities.
 - Run independent browser contexts through offline/reconnect and multi-device conflicts with isolated backend, then full CI and read-only live schema comparison.
 - No live test records, no new branch, no Vercel release. Do not close Stage 5 until scoped acceptance passes.
+
+## Second remediation checkpoint
+- The first Stage 5 run 48833853391 passed validate (tests/lint/build) and browser-stage3; database integration was still running when checked.
+- Bounded feed download now returns a complete prefix at the page/transaction limit instead of discarding all progress. Worker atomically applies each revision and reports remaining work for the existing periodic retry; pending_link is not finalized while additional pages remain. Reject oversized and prematurely final pages; allow progressing short pages during concurrent server commits.
+- Revalidate the lease immediately before an RPC, including later batch events whose initial lease may expire during earlier requests. Preserve queued event on stale lease.
+- Keep terminal conflicts visible in the workspace even when unrelated pulls succeed. No silent discard or automatic conflict resolution.
+- Five new regression cases added (four feed and one batch lease); results pending. UI changes require browser acceptance. No new SQL migration or live writes.

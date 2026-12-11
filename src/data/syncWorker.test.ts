@@ -1911,6 +1911,34 @@ describe('ordered sync worker', () => {
     acknowledge.mockRestore()
   })
 
+  it('does not send a later batch event whose lease expired during an earlier RPC', async () => {
+    const first = await enqueueSyncEvent({
+      storeId: STORE_ID, eventType: 'customer.created', idempotencyKey: 'batch-first',
+      now: new Date('2026-12-09T10:00:00.000Z'),
+      payload: { schemaVersion: 1, customer: {
+        id: '92000000-0000-4000-8000-000000000021', storeId: STORE_ID, name: 'الأول',
+      } },
+    })
+    const second = await enqueueSyncEvent({
+      storeId: STORE_ID, eventType: 'customer.created', idempotencyKey: 'batch-second',
+      now: new Date('2026-12-09T10:00:01.000Z'),
+      payload: { schemaVersion: 1, customer: {
+        id: '92000000-0000-4000-8000-000000000022', storeId: STORE_ID, name: 'الثاني',
+      } },
+    })
+    const rpc = vi.fn(async (_name: string, args: Record<string, unknown>) => {
+      await db.syncOutbox.update(second.id, { leaseExpiresAt: new Date(Date.now() - 1000).toISOString() })
+      return { data: { ok: true, entityType: 'customer', localId: args.p_local_id,
+        remoteId: args.p_local_id, openingMovementId: null }, error: null }
+    })
+    vi.mocked(getSupabaseClient).mockReturnValue({ rpc } as never)
+    const result = await processSyncQueue(STORE_ID)
+    expect(result).toMatchObject({ claimed: 2, synced: 1, failed: 1, remaining: 1 })
+    expect(rpc).toHaveBeenCalledTimes(1)
+    expect(await db.syncOutbox.get(first.id)).toBeUndefined()
+    expect(await db.syncOutbox.get(second.id)).toMatchObject({ idempotencyKey: 'batch-second', status: 'processing' })
+  })
+
   it('keeps a slow worker fenced after a second worker reclaims the expired lease', async () => {
     const customerId = '92100000-0000-4000-8000-000000000019'
     const eventKey = 'customer-slow-worker-lease-race-019'
