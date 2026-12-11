@@ -7,6 +7,9 @@ import {
   type AccessState,
 } from "./accessGuard";
 
+import type { OfflineLease } from "./data/offlineLease";
+import { clearOfflineLease, issueOfflineLease, readOfflineLease } from "./data/offlineLeaseRuntime";
+
 const ShopWorkspace = lazy(() => import("./ShopWorkspace"));
 
 function getErrorMessage(error: unknown): string {
@@ -47,6 +50,8 @@ export default function App() {
   const [authError, setAuthError] = useState("");
   const [loading, setLoading] = useState(false);
   const [access, setAccess] = useState<AccessState | null>(null);
+  const [offlineLease, setOfflineLease] = useState<OfflineLease | null>(null);
+  const [accessEpoch, setAccessEpoch] = useState(0);
   const [verifiedUserId, setVerifiedUserId] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [activationCode, setActivationCode] = useState("");
@@ -62,8 +67,14 @@ export default function App() {
       const client = getSupabaseClient();
       const authState = client.auth.onAuthStateChange((event, session) => {
         if (active) {
-          if (event === "PASSWORD_RECOVERY") setRecovering(true);
+          if (event === "PASSWORD_RECOVERY") {
+            clearOfflineLease();
+            setOfflineLease(null);
+            setRecovering(true);
+          }
           if (event === "SIGNED_OUT") {
+            clearOfflineLease();
+            setOfflineLease(null);
             setVerifiedUserId(null);
             setRecovering(false);
             setNewPassword("");
@@ -74,7 +85,11 @@ export default function App() {
             setShowActivation(false);
             setAccess(null);
           }
-          if (currentUserId.current !== (session?.user.id ?? null)) setActivationBusy(false);
+          if (currentUserId.current !== (session?.user.id ?? null)) {
+            if (currentUserId.current !== null) clearOfflineLease();
+            setOfflineLease(null);
+            setActivationBusy(false);
+          }
           currentUserId.current = session?.user.id ?? null;
           setSessionUserId(currentUserId.current);
           setAuthenticated(Boolean(session));
@@ -108,38 +123,97 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (!authenticated || recovering) {
+    if (!authenticated || recovering || !sessionUserId) {
       setAccess(null);
+      setOfflineLease(null);
       setLoading(false);
       setErrorMessage(null);
       return;
     }
-
+    const userId = sessionUserId;
     let active = true;
+    const stillCurrent = () => active && currentUserId.current === userId;
     setAccess(null);
+    setOfflineLease(null);
     setLoading(true);
     setErrorMessage(null);
-    getAppAccess()
-      .then((state) => { if (active) { setAccess(state); setVerifiedUserId(sessionUserId); } })
-      .catch((error: unknown) => { if (active) setErrorMessage(getErrorMessage(error)); })
-      .finally(() => { if (active) setLoading(false); });
-
+    async function verify() {
+      try {
+        if (!navigator.onLine) {
+          const lease = await readOfflineLease(userId);
+          if (!stillCurrent()) return;
+          if (!lease || navigator.onLine) throw new Error("offline_lease_unavailable");
+          setOfflineLease(lease);
+          setVerifiedUserId(userId);
+          return;
+        }
+        // Online decisions are authoritative. Do not use an old lease as a
+        // fallback for a denial or an error returned while online.
+        const state = await getAppAccess();
+        if (!stillCurrent()) return;
+        setAccess(state);
+        setVerifiedUserId(userId);
+        if (state.isAllowed) void issueOfflineLease(userId, stillCurrent);
+        else clearOfflineLease();
+      } catch (error: unknown) {
+        if (stillCurrent()) {
+          if (navigator.onLine) clearOfflineLease();
+          setErrorMessage(getErrorMessage(error));
+        }
+      } finally {
+        if (stillCurrent()) setLoading(false);
+      }
+    }
+    void verify();
     return () => { active = false; };
-  }, [authenticated, recovering, sessionUserId]);
+  }, [authenticated, recovering, sessionUserId, accessEpoch]);
+
+  useEffect(() => {
+    if (!offlineLease) return;
+    const openedAt = Date.now();
+    const monotonicDeadline = performance.now() + Math.max(0, offlineLease.expiresAt - openedAt);
+    const reconnect = () => {
+      // The offline workspace is removed before ordinary cloud sync can run.
+      setOfflineLease(null);
+      setLoading(true);
+      setAccessEpoch(value => value + 1);
+    };
+    const check = () => {
+      if (navigator.onLine) { reconnect(); return; }
+      if (Date.now() < openedAt || Date.now() >= offlineLease.expiresAt ||
+          performance.now() >= monotonicDeadline) {
+        clearOfflineLease();
+        setOfflineLease(null);
+        setErrorMessage("انتهت صلاحية العمل دون اتصال. بياناتك محفوظة؛ أعد الاتصال للتحقق من الحساب.");
+      }
+    };
+    window.addEventListener("online", reconnect);
+    document.addEventListener("visibilitychange", check);
+    const timer = window.setInterval(check, 1000);
+    check();
+    return () => {
+      window.removeEventListener("online", reconnect);
+      document.removeEventListener("visibilitychange", check);
+      window.clearInterval(timer);
+    };
+  }, [offlineLease]);
 
   function signOut() {
+    clearOfflineLease();
+    setOfflineLease(null);
     void getSupabaseClient().auth.signOut();
   }
 
   function refreshAccessStatus() {
-    const userId = currentUserId.current;
-    if (!userId) return;
+    if (!currentUserId.current) return;
     setLoading(true);
-    setErrorMessage(null);
-    getAppAccess()
-      .then(state => { if (currentUserId.current === userId) { setAccess(state); setVerifiedUserId(userId); } })
-      .catch((error: unknown) => { if (currentUserId.current === userId) setErrorMessage(getErrorMessage(error)); })
-      .finally(() => { if (currentUserId.current === userId) setLoading(false); });
+    setAccessEpoch(value => value + 1);
+  }
+
+  function lockOfflineWorkspace() {
+    clearOfflineLease();
+    setOfflineLease(null);
+    setErrorMessage("تم قفل العمل المحلي. أعد الاتصال بالإنترنت للتحقق من الحساب وفتحه.");
   }
 
   function activateSubscription() {
@@ -152,6 +226,8 @@ export default function App() {
         if (currentUserId.current !== userId) return;
         setVerifiedUserId(userId);
         setAccess(state);
+        if (state.isAllowed) void issueOfflineLease(userId, () => currentUserId.current === userId);
+        else clearOfflineLease();
         setActivationCode("");
       })
       .catch((error: unknown) => { if (currentUserId.current === userId) setActivationError(getErrorMessage(error)); })
@@ -212,7 +288,19 @@ export default function App() {
 
   if (!authenticated) return <AuthScreen />;
   if (loading) return <LoadingScreen />;
-  if (access !== null && verifiedUserId !== sessionUserId) return <LoadingScreen />;
+  if ((access !== null || offlineLease !== null) && verifiedUserId !== sessionUserId) return <LoadingScreen />;
+  if (offlineLease && offlineLease.userId === sessionUserId && !navigator.onLine &&
+      Date.now() >= offlineLease.issuedAt && Date.now() < offlineLease.expiresAt) {
+    return (
+      <>
+        <div dir="rtl" role="status" className="border-b border-amber-300 bg-amber-50 px-4 py-3 text-center text-sm font-bold text-amber-950">
+          عمل محلي بتصريح مؤقت حتى {new Date(offlineLease.expiresAt).toLocaleString("ar-YE")}. لا تتوفر إدارة الحساب أو العمليات السحابية حتى عودة الاتصال.
+        </div>
+        <Suspense fallback={<LoadingScreen />}><ShopWorkspace key={"offline:" + sessionUserId} offlineAccess={offlineLease} onOfflineLock={lockOfflineWorkspace} /></Suspense>
+      </>
+    );
+  }
+  if (offlineLease) return <LoadingScreen />;
 
   if (errorMessage !== null) {
     return (

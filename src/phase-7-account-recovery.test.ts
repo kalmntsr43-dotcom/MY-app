@@ -27,6 +27,15 @@ describe('account recovery and session isolation', () => {
     expect(app).toContain('setAccess(null)')
   })
 
+  it('uses a separate offline workspace only with a verified, unexpired lease and rechecks on reconnect', () => {
+    expect(app).toContain('const lease = await readOfflineLease(userId)')
+    expect(app).toContain('offlineLease.userId === sessionUserId && !navigator.onLine')
+    expect(app).toContain('Date.now() < offlineLease.expiresAt')
+    expect(app).toContain('offlineAccess={offlineLease}')
+    expect(app).toContain('window.addEventListener("online", reconnect)')
+    expect(app).toContain('clearOfflineLease()')
+  })
+
   it('does not render a shop workspace until access is verified for the current user', () => {
     expect(app).toContain('currentUserId.current')
     expect(app).toContain('verifiedUserId !== sessionUserId')

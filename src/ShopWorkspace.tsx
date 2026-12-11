@@ -12,7 +12,8 @@ import { createStoreRestoreRequestKey, downloadStoreSnapshot } from './data/stor
 import { getSyncQueueSummary } from './data/syncOutbox'
 import { hydrateEmptyStoreFromSnapshot } from './data/storeHydration'
 import { useWorkspaceTheme } from './components/AppShell'
-import { getAvailableWorkspaceStores } from './data/workspaceStores'
+import { getAvailableWorkspaceStores, getOfflineOwnerStores } from './data/workspaceStores'
+import type { OfflineLease } from './data/offlineLease'
 import { subscribeDatabaseLifecycleNotice, type DatabaseLifecycleNotice } from './data/databaseLifecycle'
 import { isStaleDatabaseClientError } from './data/databaseCompatibility'
 
@@ -130,7 +131,10 @@ function WorkspaceError({ message, retry }: { message: string; retry: () => void
   )
 }
 
-export default function ShopWorkspace() {
+export default function ShopWorkspace({ offlineAccess, onOfflineLock }: {
+  offlineAccess?: OfflineLease
+  onOfflineLock?: () => void
+} = {}) {
   const { dark, toggleDark, mode, setMode } = useWorkspaceTheme()
   const [store, setStore] = useState<StoreType | null>(null)
   const activeStoreKey = useRef(ACTIVE_STORE_KEY)
@@ -158,12 +162,13 @@ export default function ShopWorkspace() {
   const location = useLocation()
 
   async function handleSignOut() {
+    if (offlineAccess) { onOfflineLock?.(); return }
     const { error: signOutError } = await getSupabaseClient().auth.signOut()
     if (signOutError) setError('تعذر تسجيل الخروج. تحقق من الاتصال وحاول مجدداً.')
   }
 
   async function handleResolveProductConflict(resolution: ProductConflictResolution) {
-    if (!store || !productSyncConflict) return
+    if (offlineAccess || !store || !productSyncConflict) return
     try {
       await resolveProductSyncConflict(store.id, productSyncConflict.id, resolution)
       const result = await processStoreSync(store.id)
@@ -192,6 +197,26 @@ export default function ShopWorkspace() {
     setLoading(true)
     setError('')
     try {
+      if (offlineAccess) {
+        if (navigator.onLine || Date.now() >= offlineAccess.expiresAt || Date.now() < offlineAccess.issuedAt) {
+          throw new Error('أعد التحقق من صلاحية الحساب قبل فتح المحل.')
+        }
+        const { localStores, cursors } = await db.transaction('r', [db.stores, db.syncCursors], async () => ({
+          localStores: await db.stores.toArray(),
+          cursors: await db.syncCursors.toArray(),
+        }))
+        const permitted = getOfflineOwnerStores(localStores, new Set(offlineAccess.storeIds), offlineAccess.userId,
+          new Set(cursors.filter(cursor => Number.isSafeInteger(cursor.revision) && cursor.revision >= 0).map(cursor => cursor.storeId)))
+        if (!permitted.length) throw new Error('لا يوجد محل مرتبط ومحفوظ على هذا الجهاز ضمن التصريح. أعد الاتصال بالإنترنت.')
+        setIsAdmin(false)
+        setAvailableStores(permitted)
+        activeStoreKey.current = `${ACTIVE_STORE_KEY}:${offlineAccess.userId}`
+        const preferred = localStorage.getItem(activeStoreKey.current)
+        const selected = permitted.find(item => item.id === preferred) ?? (permitted.length === 1 ? permitted[0] : null)
+        setStore(selected)
+        if (selected) localStorage.setItem(activeStoreKey.current, selected.id)
+        return
+      }
       const client = getSupabaseClient()
       const { data: userResult, error: userError } = await client.auth.getSession()
       if (userError) throw userError
@@ -255,7 +280,7 @@ export default function ShopWorkspace() {
   useEffect(() => {
     setSyncNotice('')
     setProductSyncConflict(null)
-    if (!store?.id) return
+    if (offlineAccess || !store?.id) return
 
     let active = true
     let running = false
@@ -313,7 +338,7 @@ export default function ShopWorkspace() {
       window.removeEventListener('online', syncSupportedEvents)
       document.removeEventListener('visibilitychange', handleVisibility)
     }
-  }, [store?.id])
+  }, [store?.id, offlineAccess])
   useEffect(() => { setMoreOpen(false) }, [location.pathname])
   useEffect(() => {
     if (!moreOpen) return
@@ -367,7 +392,8 @@ export default function ShopWorkspace() {
       ...group,
       title: store?.activity === 'restaurant' && group.title === 'إدارة البضاعة' ? 'مخزون ومستلزمات المطعم' : store?.activity === 'restaurant' && group.title === 'الرئيسية والبيع' ? 'إدارة المطعم' : group.title,
       items: group.items
-        .filter((item) => item.to !== '/restaurant' && !(store?.activity === 'restaurant' && item.to === '/pos'))
+        .filter((item) => item.to !== '/restaurant' && !(store?.activity === 'restaurant' && item.to === '/pos') &&
+          !(offlineAccess && (item.to === '/settings' || item.to === '/employees')))
         .map((item) => store?.activity === 'restaurant'
           ? { ...item, ...(item.to === '/' ? { label: 'المطعم والطلبات', mobile: 'المطعم', icon: ChefHat } : item.to === '/products' ? { label: 'مكونات ومستلزمات المطعم', mobile: 'المكونات' } : item.to === '/purchases' ? { label: 'مشتريات المطعم' } : item.to === '/settings' ? { label: 'إعدادات المطعم' } : {}) }
           : item),
@@ -375,7 +401,7 @@ export default function ShopWorkspace() {
     return isAdmin
       ? [...groups, { title: 'إدارة التطبيق', items: [{ to: '/admin', label: 'إدارة النظام', mobile: 'الإدارة', icon: ShieldCheck }] }]
       : groups
-  }, [isAdmin, store?.activity])
+  }, [isAdmin, store?.activity, offlineAccess])
   const visibleNavigation = useMemo(() => visibleNavigationGroups.flatMap((group) => group.items), [visibleNavigationGroups])
   const activeNavigation = useMemo(
     () => visibleNavigation.find((item) => item.to === location.pathname) ?? visibleNavigation[0],
@@ -396,10 +422,11 @@ export default function ShopWorkspace() {
             localStorage.setItem(activeStoreKey.current, item.id)
           }}>{item.name}</button>
         ))}
-        <button type="button" onClick={() => void handleSignOut()} className="rounded-xl border px-4 py-2">تسجيل الخروج</button>
+        <button type="button" onClick={() => void handleSignOut()} className="rounded-xl border px-4 py-2">{offlineAccess ? 'قفل العمل المحلي' : 'تسجيل الخروج'}</button>
       </main>
     )
   }
+  if (!store && offlineAccess) return <WorkspaceError message="لا يوجد محل محفوظ ضمن التصريح." retry={() => void loadStore()} />
   if (!store) {
     return (
       <div dir="rtl" className="min-h-screen bg-[#f3f6f9]">
@@ -461,11 +488,11 @@ export default function ShopWorkspace() {
               </select>
             )}
             <button type="button" onClick={toggleDark} aria-label={dark ? "تفعيل الوضع النهاري" : "تفعيل الوضع الليلي"} aria-pressed={dark} title={dark ? "الوضع النهاري" : "الوضع الليلي"} className="flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 bg-white text-[#0f2a47] transition hover:bg-slate-50 dark:border-slate-600 dark:bg-slate-800 dark:text-orange-200 dark:hover:bg-slate-700">{dark ? <Sun size={18} /> : <Moon size={18} />}</button>
-            <NavLink to="/settings" aria-label="إعدادات المحل" className="flex min-h-10 items-center gap-2 rounded-xl border border-slate-200 px-3 text-xs font-bold text-slate-700 transition hover:bg-slate-50">
+            {!offlineAccess && <NavLink to="/settings" aria-label="إعدادات المحل" className="flex min-h-10 items-center gap-2 rounded-xl border border-slate-200 px-3 text-xs font-bold text-slate-700 transition hover:bg-slate-50">
               <Settings size={16} /><span className="hidden sm:inline">الإعدادات</span>
-            </NavLink>
-            <button type="button" onClick={() => void handleSignOut()} aria-label="تسجيل الخروج" className="flex min-h-10 items-center gap-2 rounded-xl border border-slate-200 px-3 text-xs font-bold text-slate-700 transition hover:bg-slate-50">
-              <LogOut size={16} /><span className="hidden sm:inline">خروج</span>
+            </NavLink>}
+            <button type="button" onClick={() => void handleSignOut()} aria-label={offlineAccess ? 'قفل العمل المحلي' : 'تسجيل الخروج'} className="flex min-h-10 items-center gap-2 rounded-xl border border-slate-200 px-3 text-xs font-bold text-slate-700 transition hover:bg-slate-50">
+              <LogOut size={16} /><span className="hidden sm:inline">{offlineAccess ? 'قفل' : 'خروج'}</span>
             </button>
             {layoutMode === 'desktop' && (
               <button type="button" onClick={() => setLayoutMode('phone')} aria-label="العودة السريعة إلى وضع الهاتف" className="workspace-mode-return fixed bottom-[max(1rem,env(safe-area-inset-bottom))] left-3 z-[60] hidden min-h-12 items-center gap-2 rounded-full border border-[#C94D0B]/20 bg-white px-4 text-sm font-extrabold text-[#A33E08] shadow-[0_8px_24px_rgba(16,36,58,.18)]">
@@ -551,9 +578,9 @@ export default function ShopWorkspace() {
               <Route path="/cash" element={<CashScreen store={store} />} />
               <Route path="/returns" element={<ReturnsScreen store={store} />} />
               <Route path="/reports" element={<ReportsScreen store={store} />} />
-              <Route path="/employees" element={<EmployeesScreen store={store} />} />
+              <Route path="/employees" element={offlineAccess ? <Navigate to="/" replace /> : <EmployeesScreen store={store} />} />
               <Route path="/admin" element={isAdmin ? <AdminScreen /> : <Navigate to="/" replace />} />
-              <Route path="/settings" element={<SettingsScreen store={store} themeMode={mode} onThemeChange={setMode} onStoreChange={(next) => {
+              <Route path="/settings" element={offlineAccess ? <Navigate to="/" replace /> : <SettingsScreen store={store} themeMode={mode} onThemeChange={setMode} onStoreChange={(next) => {
                 setStore(next)
                 localStorage.setItem(activeStoreKey.current, next.id)
               }} />} />
