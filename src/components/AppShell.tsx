@@ -13,7 +13,7 @@ export function useWorkspaceTheme() {
       document.documentElement.dataset.motion = localStorage.getItem('daftar-display-motion') === 'off' ? 'off' : 'on'
       document.documentElement.dataset.textSize = localStorage.getItem('daftar-display-textSize') === 'large' ? 'large' : 'normal'
       const saved = localStorage.getItem('daftar-palette-v1')
-      if (saved && ['emerald','ocean','violet','copper'].includes(saved)) document.documentElement.dataset.palette = saved
+      document.documentElement.dataset.palette = saved && ['emerald','ocean','violet','copper'].includes(saved) ? saved : 'emerald'
     } catch { /* default palette */ }
   }, [])
   const [mode, setMode] = useState<ThemeMode>(() => {
