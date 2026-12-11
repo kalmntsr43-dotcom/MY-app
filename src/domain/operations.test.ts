@@ -2449,7 +2449,7 @@ describe('معاملات المرحلة 2A', () => {
     expect(cancelEvent).toBeTruthy()
     expect(reactivation).toBeTruthy()
     expect(reactivation!.createdAt > cancelEvent!.createdAt).toBe(true)
-    expect(reactivation!.payload).toMatchObject({ baseVariant: { archived: true, quantity: 1 }, variant: { archived: false, quantity: 1 } })
+    expect(reactivation!.payload).toMatchObject({ schemaVersion: 1, baseVariant: { archived: true, quantity: 1 }, variant: { archived: false, quantity: 1 } })
   })
   it('يطابق مرتجع الشراء التقريب التراكمي للأسفل للمبلغ والتقريب النصفي لتكلفة المخزون', async () => {
     const { store, product } = await seedStore()
