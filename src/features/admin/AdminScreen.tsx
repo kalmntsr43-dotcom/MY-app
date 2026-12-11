@@ -73,7 +73,9 @@ export function AdminScreen() {
   }
 
   async function changeAccountStatus(account: AccountRow) {
+    if (busy || loading) return
     const nextStatus = account.status === 'blocked' ? 'active' : 'blocked'
+    if (!window.confirm(`${nextStatus === 'blocked' ? 'إيقاف' : 'إعادة تفعيل'} الحساب ${account.email || account.user_id}؟`)) return
     setError('')
     setNotice('')
     setBusy(true)
@@ -118,7 +120,7 @@ export function AdminScreen() {
           <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500 dark:text-slate-400">متابعة حالة الحسابات وإصدار أكواد الاشتراك من لوحة تحكم واضحة.</p>
         </div>
         <div className="rounded-2xl border border-slate-200 bg-white px-4 py-3 text-xs font-bold text-slate-600 shadow-sm dark:border-slate-700 dark:bg-[#0b2035] dark:text-slate-300">
-          {accounts.length.toLocaleString('en-US')} حساب في القائمة
+          {loading || listError ? 'عدد الحسابات غير متاح حالياً' : `${accounts.length.toLocaleString('en-US')} حساب في القائمة`}
         </div>
       </header>
 
@@ -202,7 +204,7 @@ export function AdminScreen() {
                     </p>
                   </div>
                   <div className="flex items-center gap-2">
-                    <span className={account.status === 'blocked' ? 'rounded-full bg-red-100 px-3 py-1 text-xs font-bold text-red-800' : 'rounded-full bg-emerald-100 px-3 py-1 text-xs font-bold text-emerald-800'}>{account.status === 'blocked' ? 'موقوف' : 'نشط'}</span>
+                    <span className={account.status === 'blocked' ? 'rounded-full bg-red-100 px-3 py-1 text-xs font-bold text-red-800' : 'rounded-full bg-emerald-100 px-3 py-1 text-xs font-bold text-emerald-800'}>{account.status === 'blocked' ? 'موقوف' : account.access_mode === 'expired' ? 'غير موقوف · منتهي' : 'نشط'}</span>
                     <button type="button" disabled={busy || loading} onClick={() => void changeAccountStatus(account)} className="min-h-10 rounded-xl border border-slate-300 bg-white px-3 text-xs font-bold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50 dark:border-slate-600 dark:bg-[#102a40] dark:text-slate-200">{account.status === 'blocked' ? 'إعادة التفعيل' : 'إيقاف الحساب'}</button>
                   </div>
                 </div>
