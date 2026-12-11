@@ -38,13 +38,14 @@ export function buildInventorySummary(products: Product[], variants: ProductVari
 
   for (const product of products) {
     const productVariants = activeByProduct.get(product.id) ?? []
-    let quantity = product.quantity
-    let stockValue = product.stockValue
+    // Parent product quantity/value are maintained as the aggregate projection
+    // by purchase, sale, return and damage transactions. Adding variant balances
+    // here would double-count the same stock.
+    const quantity = product.quantity
+    const stockValue = product.stockValue
     let lowStockVariantCount = 0
 
     for (const variant of productVariants) {
-      quantity = addSafe(quantity, variant.quantity, 'كمية المخزون')
-      stockValue = addSafe(stockValue, variant.stockValue, 'قيمة المخزون')
       if (variant.quantity <= variant.reorderLevel) lowStockVariantCount += 1
     }
 
