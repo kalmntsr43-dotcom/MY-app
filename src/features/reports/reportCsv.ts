@@ -53,10 +53,12 @@ export function buildReportCsv(report: ReportData, activity?: Store['activity'])
   rows.push(['الملخص','ديون الموردين في نهاية الفترة','','',report.periodClosingSupplierDebt ?? 'غير متاح'])
   if(report.periodClosingCustomerDebt === null || report.periodClosingSupplierDebt === null) rows.push(['تنبيه','الديون التاريخية','','','','','','تعذر مطابقة سجل الديون التاريخية'])
   if(report.payrollSyncMismatch) rows.push(['تنبيه','مزامنة الأجور','','','','','','سجل الأجور السحابي لا يطابق النسخة المالية المحلية'])
-  if (report.payrollExpense !== null && report.profitAfterPayroll !== null) {
+  if (report.payrollExpense !== null) {
     rows.push(['الملخص', 'صافي مصروف الأجور', '', '', report.payrollExpense])
-    rows.push(['الملخص', 'الربح التقديري بعد الأجور', '', '', report.profitAfterPayroll])
-  } else if (report.payrollExpense === null) {
+    if (report.profitAvailable && report.profitAfterPayroll !== null) {
+      rows.push(['الملخص', 'الربح التقديري بعد الأجور', '', '', report.profitAfterPayroll])
+    }
+  } else {
     rows.push(['تنبيه', 'استحقاقات الموظفين', '', '', '', '', '', 'الربح لا يشمل استحقاقات سجل الأجور المستقل'])
   }
   if (!report.profitAvailable) {
