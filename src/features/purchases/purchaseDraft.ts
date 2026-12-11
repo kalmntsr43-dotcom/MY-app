@@ -1,3 +1,12 @@
+import type { Product } from '../../domain/types'
+import type { SaleQuantityUnit } from '../../domain/types'
+
+export function getPurchaseUnits(stockUnit: Product['unit']): SaleQuantityUnit[] {
+  return stockUnit === 'gram'
+    ? ['kilogram', 'half_kilogram', 'quarter_kilogram']
+    : ['piece', 'carton']
+}
+
 export interface PurchaseDraftAmountLine {
   quantity: number
   unitCost: number
