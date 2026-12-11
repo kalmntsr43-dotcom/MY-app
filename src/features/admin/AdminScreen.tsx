@@ -4,6 +4,8 @@ import { parseAccountAccessRows, type AccountAccessRow } from './accountAccessPa
 
 type AccountRow = AccountAccessRow
 export function AdminScreen() {
+  const [search, setSearch] = useState('')
+  const [filter, setFilter] = useState('all')
   const [accounts, setAccounts] = useState<AccountRow[]>([])
   const [durationDays, setDurationDays] = useState('365')
   const [maxRedemptions, setMaxRedemptions] = useState('1')
@@ -98,6 +100,12 @@ export function AdminScreen() {
     }
   }
 
+  const query = search.trim().toLowerCase()
+  const visibleAccounts = accounts.filter(account =>
+    (filter === 'all' || account.access_mode === filter) &&
+    (!query || (account.email ?? '').toLowerCase().includes(query) || account.user_id.toLowerCase().includes(query))
+  )
+
   return (
     <main className="page-admin mx-auto w-full max-w-6xl px-3 py-5 sm:px-5 md:px-8">
       <header className="flex flex-col gap-4 rounded-[1.6rem] border border-slate-200/80 bg-white p-5 shadow-[0_12px_32px_rgba(16,36,58,0.045)] sm:flex-row sm:items-end sm:justify-between sm:p-6 dark:border-slate-700 dark:bg-[#0b2035]">
@@ -148,11 +156,26 @@ export function AdminScreen() {
           </div>
           <button type="button" onClick={() => void reload()} disabled={loading} className="min-h-10 rounded-xl border border-slate-300 bg-white px-4 text-sm font-bold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50 dark:border-slate-600 dark:bg-[#102a40] dark:text-slate-200">تحديث القائمة</button>
         </div>
-        {loading ? <p className="rounded-2xl bg-slate-50 py-10 text-center text-sm text-slate-500 dark:bg-white/[0.03] dark:text-slate-400">جارٍ تحميل الحسابات...</p> : accounts.length === 0 ? (
-          <p className="rounded-2xl border border-dashed border-slate-200 py-10 text-center text-sm text-slate-500 dark:border-slate-700 dark:text-slate-400">لا توجد حسابات مسجلة بعد.</p>
+        <div className="mt-4 grid gap-3 sm:grid-cols-2">
+          <label className="text-sm font-semibold">بحث بالبريد أو معرف الحساب
+            <input type="search" value={search} onChange={event => setSearch(event.target.value)} className="mt-1 min-h-12 w-full rounded-xl border px-3" />
+          </label>
+          <label className="text-sm font-semibold">حالة الاشتراك
+            <select value={filter} onChange={event => setFilter(event.target.value)} className="mt-1 min-h-12 w-full rounded-xl border px-3">
+              <option value="all">جميع الحسابات</option>
+              <option value="trial">تجربة مجانية</option>
+              <option value="subscription">اشتراك فعّال</option>
+              <option value="blocked">موقوف</option>
+              <option value="expired">منتهي</option>
+            </select>
+          </label>
+        </div>
+        {!loading && <p className="mt-2 text-xs" aria-live="polite">{visibleAccounts.length} من {accounts.length} حساب</p>}
+        {loading ? <p className="rounded-2xl bg-slate-50 py-10 text-center text-sm text-slate-500 dark:bg-white/[0.03] dark:text-slate-400">جارٍ تحميل الحسابات...</p> : visibleAccounts.length === 0 ? (
+          <p className="rounded-2xl border border-dashed border-slate-200 py-10 text-center text-sm text-slate-500 dark:border-slate-700 dark:text-slate-400">لا توجد حسابات مطابقة للبحث أو التصفية.</p>
         ) : (
           <div className="mt-4 space-y-3">
-            {accounts.map((account) => (
+            {visibleAccounts.map((account) => (
               <article key={account.user_id} className="rounded-2xl border border-slate-200/80 bg-slate-50/60 p-4 transition duration-200 hover:border-teal-200 hover:bg-white dark:border-slate-700 dark:bg-white/[0.025] dark:hover:border-teal-800">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="min-w-0">
