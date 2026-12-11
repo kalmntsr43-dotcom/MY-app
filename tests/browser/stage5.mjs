@@ -94,10 +94,20 @@ try {
   assert.equal((await state(b)).cash.balance, 825)
   assert.equal((await state(b)).expenses.length, 1)
   // Honor actual retry backoff instead of forcing a fresh idempotency key.
-  await a.page.waitForFunction(async id => {
-    const s = await window.stage5.state(id)
-    return s.outbox.length === 1 && Date.parse(s.outbox[0].nextAttemptAt) <= Date.now()
-  }, store)
+  // Poll resolved IndexedDB state from Node. An async waitForFunction
+  // predicate may be treated as a truthy Promise by the browser runner.
+  const retryDeadline = Date.now() + 20000
+  let retryEligible = false
+  while (Date.now() < retryDeadline) {
+    retryEligible = await a.page.evaluate(async id => {
+      const s = await window.stage5.state(id)
+      return s.outbox.length === 1 && s.outbox[0].status === 'pending' &&
+        Date.parse(s.outbox[0].nextAttemptAt) <= Date.now()
+    }, store)
+    if (retryEligible) break
+    await new Promise(resolve => setTimeout(resolve, 100))
+  }
+  assert.equal(retryEligible, true, 'durable event must become eligible after actual backoff')
   await sync(a)
   await sync(b)
   const finalA = await state(a)
