@@ -82,6 +82,8 @@ export function PurchasesScreen({ store }: Props) {
   const [unitCost, setUnitCost] = useState('0')
   const [cashPaid, setCashPaid] = useState('')
   const [error, setError] = useState('')
+  const [loadError, setLoadError] = useState('')
+  const [loading, setLoading] = useState(true)
   const [success, setSuccess] = useState('')
   const [saving, setSaving] = useState(false)
   const actionLock = useRef(false)
@@ -90,14 +92,22 @@ export function PurchasesScreen({ store }: Props) {
   const [recoveryRevision, setRecoveryRevision] = useState(0)
 
   async function reload() {
-    const [nextProducts, nextSuppliers, nextPurchases] = await Promise.all([
-      db.products.where('storeId').equals(store.id).filter((item) => !item.archived).toArray(),
-      db.suppliers.where('storeId').equals(store.id).toArray(),
-      db.purchases.where('storeId').equals(store.id).reverse().sortBy('createdAt'),
-    ])
-    setProducts(nextProducts)
-    setSuppliers(nextSuppliers)
-    setPurchases(nextPurchases)
+    setLoading(true)
+    setLoadError('')
+    try {
+      const [nextProducts, nextSuppliers, nextPurchases] = await Promise.all([
+        db.products.where('storeId').equals(store.id).filter((item) => !item.archived).toArray(),
+        db.suppliers.where('storeId').equals(store.id).toArray(),
+        db.purchases.where('storeId').equals(store.id).reverse().sortBy('createdAt'),
+      ])
+      setProducts(nextProducts)
+      setSuppliers(nextSuppliers)
+      setPurchases(nextPurchases)
+    } catch (caught) {
+      setLoadError(caught instanceof Error ? caught.message : 'تعذر تحميل بيانات المشتريات')
+    } finally {
+      setLoading(false)
+    }
   }
 
   useEffect(() => { void reload() }, [store.id])
@@ -342,7 +352,9 @@ export function PurchasesScreen({ store }: Props) {
         </div>
       </div>
 
-      {products.length === 0 && (
+      {loading && <p className="mt-4 rounded-xl bg-slate-100 px-4 py-3 text-sm text-slate-600" role="status" aria-live="polite">جارٍ تحميل المنتجات والموردين وفواتير الشراء...</p>}
+      {loadError && <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800" role="alert"><span>تعذر تحديث بيانات المشتريات. لم يؤكد هذا الخطأ فشل عملية حفظ سابقة.</span><button type="button" className="min-h-10 rounded-lg border border-red-300 px-3 font-bold" onClick={() => void reload()}>إعادة تحميل البيانات</button></div>}
+      {products.length === 0 && !loading && !loadError && (
         <div className="mt-5 rounded-2xl border border-amber-200 bg-amber-50 p-4">
           <p className="font-bold text-amber-950">لا توجد أصناف لإضافتها إلى فاتورة الشراء</p>
           <p className="mt-1 text-sm leading-6 text-amber-900">أنشئ الصنف أولاً من قسم المنتجات، ثم ارجع لتسجيل الكمية وتكلفة الشراء.</p>
