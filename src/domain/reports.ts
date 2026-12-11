@@ -42,6 +42,25 @@ export function getReportRange(period: ReportPeriod, date = new Date(), custom?:
   return { start, end }
 }
 
+export function getPreviousReportRange(range: ReportRange): ReportRange {
+  const parseDate = (value: string) => {
+    if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(value)) throw new Error('فترة التقرير غير صالحة للمقارنة')
+    const date = new Date(value + 'T00:00:00.000Z')
+    if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== value) {
+      throw new Error('فترة التقرير غير صالحة للمقارنة')
+    }
+    return date
+  }
+  const start = parseDate(range.start)
+  const end = parseDate(range.end)
+  const duration = end.getTime() - start.getTime()
+  if (duration < 0 || duration % 86400000 !== 0) throw new Error('فترة التقرير غير صالحة للمقارنة')
+  const previousEnd = new Date(start.getTime() - 86400000)
+  const previousStart = new Date(previousEnd.getTime() - duration)
+  const key = (date: Date) => date.toISOString().slice(0, 10)
+  return { start: key(previousStart), end: key(previousEnd) }
+}
+
 export async function buildStoreReport(storeId: EntityId, period: ReportPeriod, date = new Date(), custom?: ReportRange, payrollLedger?: EmployeeLedgerEntry[] | 'local' | {linked: EmployeeLedgerEntry[]}) {
   const range = getReportRange(period, date, custom)
   // Read all financial tables in one committed IndexedDB snapshot.
