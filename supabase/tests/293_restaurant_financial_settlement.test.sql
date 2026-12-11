@@ -55,20 +55,20 @@ select lives_ok(
 );
 
 select throws_ok(
-  $ select public.create_restaurant_order(
+  $order$ select public.create_restaurant_order(
     '10000000-0000-4000-8000-000000000294',
     'restaurant-null-lines-294',null,null,null,null
-  ) $,
+  ) $order$,
   'P0001','invalid_restaurant_order',
   'order RPC rejects a null line payload'
 );
 
 select throws_ok(
-  $ select public.create_restaurant_order(
+  $order$ select public.create_restaurant_order(
     '10000000-0000-4000-8000-000000000294',
     'restaurant-duplicate-addon-294',null,null,null,
     '[{"menuItemId":"20000000-0000-4000-8000-000000000294","portionId":"30000000-0000-4000-8000-000000000294","quantity":1,"addons":[{"addonId":"40000000-0000-4000-8000-000000000294"},{"addonId":"40000000-0000-4000-8000-000000000294"}]}]'::jsonb
-  ) $,
+  ) $order$,
   'P0001','duplicate_restaurant_order_addon',
   'order RPC rejects selecting the same add-on twice'
 );
