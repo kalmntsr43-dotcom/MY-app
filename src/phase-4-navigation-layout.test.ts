@@ -15,14 +15,15 @@ describe('phase 4 — navigation, home and workspace layout modes', () => {
     expect(workspace).toContain("matchMedia('(min-width: 1024px)')")
     expect(workspace).toContain('window.localStorage.setItem(LAYOUT_MODE_KEY, layoutMode)')
     expect(workspace).toContain('data-layout-mode={layoutMode}')
-    expect(workspace).toContain('التبديل إلى وضع الكمبيوتر')
-    expect(workspace).toContain('العودة إلى وضع الهاتف')
+    expect(workspace).toContain('هيئة الكمبيوتر')
+    expect(workspace).toContain('هيئة الهاتف')
   })
 
   it('attaches the selected layout mode to the workspace root and changes the control state', () => {
     expect(workspace).toContain('className="workspace-shell')
     expect(workspace).toContain('data-layout-mode={layoutMode}')
-    expect(workspace).toContain("setLayoutMode(layoutMode === 'desktop' ? 'phone' : 'desktop')")
+    expect(workspace).toContain('setLayoutMode(value)')
+    expect(workspace).toContain('aria-pressed={layoutMode === value}')
     expect(workspace).toContain('workspace-sidebar')
     expect(workspace).toContain('mobile-bottom-nav')
   })
@@ -46,7 +47,7 @@ describe('phase 4 — navigation, home and workspace layout modes', () => {
   it('keeps the main sale action and real low-stock follow-up visible on the dashboard', () => {
     expect(dashboard).toContain('ابدأ البيع الآن')
     expect(dashboard).toContain('to="/pos"')
-    expect(dashboard).toContain('bg-[#C94D0B]')
+    expect(dashboard).toContain('dashboard-primary-action')
     expect(dashboard).not.toContain('#0B6B65')
     expect(dashboard).toContain('data.lowStock > 0')
     expect(dashboard).toContain('to="/inventory"')
@@ -54,7 +55,7 @@ describe('phase 4 — navigation, home and workspace layout modes', () => {
 
   it('keeps header controls compact and safe-area aware on narrow phones', () => {
     expect(workspace).toContain('items-center gap-1 sm:gap-2')
-    expect(workspace).toContain('h-10 w-10 shrink-0')
+    expect(workspace).toContain('min-h-10 min-w-10')
     expect(workspace).toContain('pb-[max(env(safe-area-inset-bottom),8px)]')
   })
 
