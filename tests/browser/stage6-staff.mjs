@@ -27,6 +27,7 @@ const store=randomUUID()
 const {chromium}=await import(pathToFileURL(process.env.STAGE5_PLAYWRIGHT).href)
 const browser=await chromium.launch({headless:true})
 const contexts=[]
+let staffPage
 async function device(){
   const context=await browser.newContext({viewport:{width:1000,height:850}})
   contexts.push(context)
@@ -85,6 +86,7 @@ try{
   }
 
   const page=await device()
+  staffPage=page
   await openInvitedApp(page,cashier)
   const first=await snapshotState(page)
   assert.equal(first.store.cacheAccess.userId,cashier.id)
@@ -98,7 +100,8 @@ try{
   await page.getByRole('heading',{name:'البيع السريع',exact:true}).waitFor()
   await page.getByRole('button',{name:'إضافة Stage 5 catalog إلى السلة',exact:true}).click()
   await page.getByRole('button',{name:'إتمام البيع وحفظ الفاتورة',exact:true}).click()
-  await page.getByText('تم حفظ الفاتورة',{exact:true}).waitFor()
+  await until(async()=> (await snapshotState(page)).sales===1,'cashier local sale committed')
+  await page.getByRole('button',{name:'طباعة / حفظ PDF',exact:true}).waitFor()
   const pending=await snapshotState(page)
   assert.equal(pending.sales,1)
   if(pending.outbox.length)assert.deepEqual(pending.outbox[0].actorScope,{userId:cashier.id,role:'cashier'})
@@ -141,6 +144,14 @@ try{
   await page.getByText('لا توجد عضوية نشطة تتيح فتح محل لهذا الحساب.',{exact:false}).waitFor({timeout:45000})
   assert.equal(await must(second.client.rpc('current_store_role',{p_store_id:store})),null)
   console.log('PASS Stage 6: same device changes actor without sharing outbox; role changes create a fresh scoped database; suspended association cannot create a new local store.')
+}catch(error){
+  if(staffPage){
+    try{
+      const state=await snapshotState(staffPage)
+      console.error('Stage 6 scenario diagnostic:',JSON.stringify({url:staffPage.url(),body:(await staffPage.locator('body').innerText()).slice(0,3500),database:state.name,localRole:state.store?.role,sales:state.sales,outbox:state.outbox.map(({eventType,status,lastError,attempts})=>({eventType,status,lastError,attempts}))}))
+    }catch{console.error('Stage 6 diagnostic state could not be read')}
+  }
+  throw error
 }finally{
   await Promise.all(contexts.map(c=>c.close()))
   await browser.close()
