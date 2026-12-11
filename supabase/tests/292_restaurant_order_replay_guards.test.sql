@@ -18,13 +18,6 @@ values (
   'متجر اختبار المطعم','restaurant'
 );
 
-insert into public.store_memberships(store_id,user_id,role,status)
-values (
-  '10000000-0000-4000-8000-000000000292',
-  '00000000-0000-4000-8000-000000000292',
-  'owner','active'
-);
-
 set local role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000292',true);
 select set_config('request.jwt.claim.role','authenticated',true);
