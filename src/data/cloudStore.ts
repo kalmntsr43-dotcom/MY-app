@@ -1,4 +1,4 @@
-import { getSupabaseClient } from '../supabaseClient'
+import { getActorBoundSupabaseClient, getSupabaseClient } from '../supabaseClient'
 import type { Store } from '../domain/types'
 
 export interface CloudLinkCheckpoint {
@@ -42,6 +42,7 @@ export async function linkPendingCloudStore(
   store: Store,
   setupIdempotencyKey: string,
   snapshotRequestKey = `link-bootstrap:${setupIdempotencyKey}`,
+  expectedActorId?: string,
 ): Promise<CloudLinkCheckpoint> {
   if (store.syncStatus !== 'pending_link') {
     throw new Error('لا يمكن بدء ربط سحابي لمحل ليس في حالة انتظار الربط.')
@@ -67,7 +68,9 @@ export async function linkPendingCloudStore(
     throw new Error('حساب الدخول الحالي لا يطابق مالك المحل المحلي؛ أوقفنا الربط.')
   }
 
-  const { data: linkData, error: linkError } = await client.rpc(
+  if (expectedActorId && expectedActorId !== user.id) throw new Error('تغير حساب الربط؛ أوقفنا العملية.')
+  const requestClient = expectedActorId ? await getActorBoundSupabaseClient(expectedActorId) : client
+  const { data: linkData, error: linkError } = await requestClient.rpc(
     'link_pending_store_for_current_user',
     {
       p_store_id: store.id,
@@ -97,7 +100,7 @@ export async function linkPendingCloudStore(
   if (snapshotRequestKey !== `link-bootstrap:${setupIdempotencyKey}`) {
     throw new Error('مفتاح طلب اللقطة لا يطابق عملية الإعداد الأصلية.')
   }
-  const { data: snapshotData, error: snapshotError } = await client.rpc('begin_store_snapshot', {
+  const { data: snapshotData, error: snapshotError } = await requestClient.rpc('begin_store_snapshot', {
     p_store_id: store.id,
     p_request_key: snapshotRequestKey,
   })

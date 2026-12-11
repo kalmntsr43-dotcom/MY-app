@@ -1,5 +1,5 @@
 import { normalizeProductOptionals } from '../domain/productOptionals'
-import { getSupabaseClient } from '../supabaseClient'
+import { getActorBoundSupabaseClient, getSupabaseClient } from '../supabaseClient'
 import { linkPendingCloudStore } from './cloudStore'
 import {
   acknowledgeSyncEvent,
@@ -238,8 +238,8 @@ function validateDocumentDebt(
   return localId
 }
 
-async function applyEvent(event: SyncOutboxRecord, verify?: WorkspaceAccessCheck): Promise<void> {
-  const client = getSupabaseClient()
+async function applyEvent(event: SyncOutboxRecord, verify?: WorkspaceAccessCheck, actorScope?: LocalActorScope): Promise<void> {
+  const client = actorScope ? await getActorBoundSupabaseClient(actorScope.userId) : getSupabaseClient()
   const payload = asRecord(event.payload, 'الحدث')
   let functionName: string
   let args: JsonRecord
@@ -1024,7 +1024,7 @@ export async function processSyncQueue(
         throw new Error('انتهت مهلة حجز الحدث قبل إرساله؛ ستتم إعادة المحاولة بأمان.')
       }
       if (actorScope) assertQueuedActor(event, actorScope)
-      await applyEvent(event, verify)
+      await applyEvent(event, verify, actorScope)
       clearInterval(heartbeat)
       if (renewalInFlight) await renewalInFlight
       if (!leaseValid) throw new Error('فقدت عملية المزامنة حجزها؛ لن يؤكد هذا العامل النتيجة.')
@@ -1142,6 +1142,7 @@ export async function processStoreSync(storeId: string, verify?: WorkspaceAccess
         localStore,
         setupOperation.idempotencyKey,
         expectedSnapshotRequestKey,
+        actorScope?.userId,
       )
       await verify?.()
       const createdAt = new Date().toISOString()
@@ -1230,7 +1231,7 @@ export async function processStoreSync(storeId: string, verify?: WorkspaceAccess
     // revisions can proceed without overwriting the rejected local operation.
   }
 
-  const client = getSupabaseClient()
+  const client = actorScope ? await getActorBoundSupabaseClient(actorScope.userId) : getSupabaseClient()
   const guardedClient = verify ? { rpc: async (name: string, args: Record<string, unknown>) => {
     await verify()
     const response = await client.rpc(name, args)
@@ -1287,7 +1288,7 @@ export async function processStoreSync(storeId: string, verify?: WorkspaceAccess
     const completedSnapshotId = currentStore.syncBootstrap.snapshotId
     if (completedSnapshotId) {
       try {
-        const { error: finishError } = await getSupabaseClient().rpc('finish_store_snapshot', {
+        const { error: finishError } = await client.rpc('finish_store_snapshot', {
           p_snapshot_id: completedSnapshotId,
         })
         if (finishError) {
@@ -1356,7 +1357,9 @@ export async function resolveProductSyncConflict(
 
   // Reuse the existing manager/owner-only read RPC. Direct wildcard SELECT
   // is intentionally denied for protected cost columns.
-  const { data, error } = await getSupabaseClient().rpc('read_product_sync_base', {
+  const client = actorScope ? await getActorBoundSupabaseClient(actorScope.userId) : getSupabaseClient()
+  await verify?.()
+  const { data, error } = await client.rpc('read_product_sync_base', {
     p_store_id: storeId,
     p_product_id: mapping.remoteId,
   })
