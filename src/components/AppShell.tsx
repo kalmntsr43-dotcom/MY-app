@@ -10,6 +10,8 @@ export type ThemeMode = 'light' | 'dark' | 'system'
 export function useWorkspaceTheme() {
   useEffect(() => {
     try {
+      document.documentElement.dataset.motion = localStorage.getItem('daftar-display-motion') === 'off' ? 'off' : 'on'
+      document.documentElement.dataset.textSize = localStorage.getItem('daftar-display-textSize') === 'large' ? 'large' : 'normal'
       const saved = localStorage.getItem('daftar-palette-v1')
       if (saved && ['emerald','ocean','violet','copper'].includes(saved)) document.documentElement.dataset.palette = saved
     } catch { /* default palette */ }
