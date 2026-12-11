@@ -5,7 +5,7 @@ import {
 } from 'lucide-react'
 import { getSupabaseClient } from '../../supabaseClient'
 
-type Mode = 'signin' | 'signup'
+type Mode = 'signin' | 'signup' | 'reset'
 
 function friendlyAuthError(message: string): string {
   const value = message.toLowerCase()
@@ -70,7 +70,11 @@ export function AuthScreen() {
     setBusy(true)
     try {
       const auth = getSupabaseClient().auth
-      if (mode === 'signup') {
+      if (mode === 'reset') {
+        const { error: authError } = await auth.resetPasswordForEmail(normalizedEmail, { redirectTo: window.location.origin })
+        if (authError) throw authError
+        setNotice('إذا كان البريد مرتبطاً بحساب، فستصلك رسالة لإعادة تعيين كلمة المرور.')
+      } else if (mode === 'signup') {
         const { data, error: authError } = await auth.signUp({
           email: normalizedEmail,
           password,
@@ -120,9 +124,9 @@ export function AuthScreen() {
 
             <div>
               <p className="auth-kicker">{mode === 'signin' ? 'مرحباً بعودتك' : 'بداية أكثر تنظيماً لمتجرك'}</p>
-              <h1 className="auth-title">{mode === 'signin' ? 'تسجيل الدخول' : 'إنشاء حساب المالك'}</h1>
+              <h1 className="auth-title">{mode === 'reset' ? 'استعادة كلمة المرور' : mode === 'signin' ? 'تسجيل الدخول' : 'إنشاء حساب المالك'}</h1>
               <p className="auth-description">
-                {mode === 'signin'
+                {mode === 'reset' ? 'أدخل بريد حسابك لإرسال رابط إعادة تعيين كلمة المرور.' : mode === 'signin'
                   ? 'أدخل بيانات حسابك للمتابعة إلى مساحة عمل محلك.'
                   : 'أنشئ حسابك وابدأ تجربة مجانية لمدة 30 يوماً تلقائياً، دون انتظار موافقة إدارية.'}
               </p>
@@ -158,7 +162,7 @@ export function AuthScreen() {
                 </span>
               </label>
 
-              <label className="auth-field">
+              {mode !== 'reset' && <label className="auth-field">
                 <span className="auth-field-label">كلمة المرور</span>
                 <span className="auth-input-wrap">
                   <LockKeyhole size={18} className="auth-input-icon" />
@@ -184,19 +188,20 @@ export function AuthScreen() {
                   </button>
                 </span>
                 {mode === 'signup' && <span className="mt-2 block text-xs text-slate-500">استخدم 8 أحرف على الأقل.</span>}
-              </label>
+              </label>}
+              {mode === 'signin' && <button type="button" disabled={busy || guestBusy} onClick={() => changeMode('reset')} className="auth-text-link mb-3">نسيت كلمة المرور؟</button>}
 
               {error && <p role="alert" className="auth-message auth-message-error">{error}</p>}
               {notice && <p role="status" className="auth-message auth-message-success">{notice}</p>}
 
               <button type="submit" disabled={busy || guestBusy} className="auth-primary-button">
-                {busy ? 'جارٍ التنفيذ...' : mode === 'signin' ? 'دخول إلى حسابي' : 'إنشاء الحساب وبدء التجربة'}
+                {busy ? 'جارٍ التنفيذ...' : mode === 'reset' ? 'إرسال رابط الاستعادة' : mode === 'signin' ? 'دخول إلى حسابي' : 'إنشاء الحساب وبدء التجربة'}
                 {!busy && <ArrowLeft size={18} />}
               </button>
             </form>
 
             <div className="auth-form-footer">
-              {mode === 'signup' ? (
+              {mode !== 'signin' ? (
                 <p>
                   لديك حساب بالفعل؟
                   <button type="button" onClick={() => changeMode('signin')} className="auth-text-link mr-2">سجّل الدخول</button>
