@@ -67,3 +67,14 @@ describe('تصدير التقارير إلى CSV', () => {
     expect(csv).toContain('"\'=HYPERLINK(""x"")"')
   })
 })
+
+it('exports payroll-adjusted profit including zero and negative values only when available', () => {
+  for (const payrollExpense of [0, 500, -100]) {
+    const profitAfterPayroll = report.profit - payrollExpense
+    const csv = buildReportCsv({ ...report, payrollExpense, profitAfterPayroll })
+    expect(csv).toContain('"الملخص","صافي مصروف الأجور","","","' + payrollExpense + '"')
+    expect(csv).toContain('"الملخص","الربح التقديري بعد الأجور","","","' + profitAfterPayroll + '"')
+    expect(csv).not.toContain('الربح لا يشمل استحقاقات سجل الأجور المستقل')
+  }
+  expect(buildReportCsv(report)).not.toContain('"الربح التقديري بعد الأجور"')
+})
