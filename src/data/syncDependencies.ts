@@ -47,9 +47,16 @@ function lineProductDependencies(target: SyncDependency[], lines: unknown) {
   }
 }
 
-export function getSyncEventDependencies(event: Pick<SyncOutboxRecord, 'eventType' | 'payload'>): SyncDependency[] {
+type DependencyEvent = Pick<SyncOutboxRecord, 'eventType' | 'payload'> & Partial<Pick<SyncOutboxRecord, 'causalPredecessorKeys' | 'createdAt'>>
+
+export function getSyncEventDependencies(event: DependencyEvent): SyncDependency[] {
   const payload = asRecord(event.payload)
-  if (!payload || payload.schemaVersion !== 1) throw new Error('إصدار حمولة المزامنة غير مدعوم.')
+  // Earlier versions emitted variant updates/archives without schemaVersion.
+  // Accept that exact legacy shape without mutating the durable payload.
+  const legacyVariantMaintenance = payload?.schemaVersion === undefined &&
+    (event.eventType === 'productVariant.updated' || event.eventType === 'productVariant.archived') &&
+    Boolean(asRecord(payload?.variant) && asRecord(payload?.baseVariant))
+  if (!payload || (payload.schemaVersion !== 1 && !legacyVariantMaintenance)) throw new Error('إصدار حمولة المزامنة غير مدعوم.')
   const dependencies: SyncDependency[] = []
 
   switch (event.eventType) {
@@ -67,7 +74,7 @@ export function getSyncEventDependencies(event: Pick<SyncOutboxRecord, 'eventTyp
       if (payload.reactivationSourceEventKey !== undefined) {
         dependencies.push({ entityType: 'operation', localId: 'source:' + requiredId(payload.reactivationSourceEventKey, 'العملية الأصلية') })
         const entity = asRecord(payload.variant)
-        dependencies.push({ entityType: 'operation', localId: 'productVariant.archived:' + requiredId(entity?.id, 'متغير المنتج') })
+        if (event.causalPredecessorKeys === undefined) dependencies.push({ entityType: 'operation', localId: 'productVariant.archived:' + requiredId(entity?.id, 'متغير المنتج') })
       }
       break
     }
@@ -78,7 +85,7 @@ export function getSyncEventDependencies(event: Pick<SyncOutboxRecord, 'eventTyp
       if (payload.reactivationSourceEventKey !== undefined) {
         dependencies.push({ entityType: 'operation', localId: 'source:' + requiredId(payload.reactivationSourceEventKey, 'العملية الأصلية') })
         const entity = asRecord(payload.product)
-        dependencies.push({ entityType: 'operation', localId: 'product.archived:' + requiredId(entity?.id, 'المنتج') })
+        if (event.causalPredecessorKeys === undefined) dependencies.push({ entityType: 'operation', localId: 'product.archived:' + requiredId(entity?.id, 'المنتج') })
       }
       break
     }
@@ -199,12 +206,18 @@ export function getSyncEventDependencies(event: Pick<SyncOutboxRecord, 'eventTyp
       break
   }
 
+  for (const key of event.causalPredecessorKeys ?? []) {
+    const localId = 'source:' + requiredId(key, 'العملية السابقة')
+    if (!dependencies.some(item => item.entityType === 'operation' && item.localId === localId)) {
+      dependencies.push({ entityType: 'operation', localId })
+    }
+  }
   return dependencies
 }
 
 export async function getMissingSyncDependencies(
   storeId: string,
-  event: Pick<SyncOutboxRecord, 'eventType' | 'payload'>,
+  event: DependencyEvent,
 ): Promise<SyncDependency[]> {
   const dependencies = getSyncEventDependencies(event)
   const missing: SyncDependency[] = []
@@ -216,7 +229,8 @@ export async function getMissingSyncDependencies(
       } else {
         const [archiveEventType, entityId] = dependency.localId.split(':', 2)
         const pendingArchive = await db.syncOutbox.where('storeId').equals(storeId).filter((candidate) => {
-          if (candidate.eventType !== archiveEventType) return false
+          if (candidate.eventType !== archiveEventType ||
+              (event.createdAt !== undefined && candidate.createdAt > event.createdAt)) return false
           const candidatePayload = asRecord(candidate.payload)
           const entity = asRecord(candidatePayload?.[archiveEventType === 'product.archived' ? 'product' : 'variant'])
           return entity?.id === entityId

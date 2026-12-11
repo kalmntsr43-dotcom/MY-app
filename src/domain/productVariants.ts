@@ -132,7 +132,7 @@ export async function updateProductVariant(storeId: EntityId, input: UpdateProdu
     await enqueueSyncEvent({
       storeId, eventType: 'productVariant.updated',
       idempotencyKey: 'product-variant-update:' + next.id + ':' + next.updatedAt,
-      payload: { variant: next, baseVariant: current },
+      payload: { schemaVersion: 1, variant: next, baseVariant: current },
     })
     return next
   })
@@ -150,7 +150,7 @@ export async function archiveProductVariant(storeId: EntityId, variantId: Entity
     await enqueueSyncEvent({
       storeId, eventType: 'productVariant.archived',
       idempotencyKey: 'product-variant-archive:' + next.id + ':' + next.updatedAt,
-      payload: { variant: next, baseVariant: variant },
+      payload: { schemaVersion: 1, variant: next, baseVariant: variant },
     })
   })
 }

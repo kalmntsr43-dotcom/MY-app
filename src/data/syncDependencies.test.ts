@@ -1,6 +1,7 @@
 import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { db } from './db'
+import { enqueueSyncEvent } from './syncOutbox'
 import { saveSyncEntityMapping } from './syncEntityMap'
 import { getMissingSyncDependencies, getSyncEventDependencies } from './syncDependencies'
 
@@ -241,6 +242,39 @@ describe('اعتماديات أحداث المزامنة', () => {
     await db.syncOutbox.delete('archive-variant-event')
     expect(await getMissingSyncDependencies('store-1', event)).toEqual([])
   })
+
+  it('orders stock depletion, archive, return, reactivation and later stock operations without a future-archive cycle', async () => {
+    const storeId = 'store-1'
+    const productId = 'product-parent'
+    const variantId = 'variant-local'
+    const saleId = 'sale-local'
+    const saleLineId = 'sale-line-local'
+    for (const [entityType, id] of [['product', productId], ['productVariant', variantId], ['sale', saleId], ['saleLine', saleLineId]] as const) {
+      await saveSyncEntityMapping({ storeId, entityType, localId: id, remoteId: 'remote-' + id })
+    }
+    const variant = { id: variantId, productId, archived: true }
+    const sale = { id: saleId, lines: [{ productId, variantId }] }
+    const line = { productId, variantId, saleLineId }
+    const now = new Date('2026-12-08T10:00:00.000Z')
+    const depletion = await enqueueSyncEvent({ storeId, eventType: 'sale.created', idempotencyKey: 'stock-depletion', payload: { schemaVersion: 1, sale }, now })
+    const archive = await enqueueSyncEvent({ storeId, eventType: 'productVariant.archived', idempotencyKey: 'first-archive', payload: { variant, baseVariant: { ...variant, archived: false } }, now })
+    const reversal = await enqueueSyncEvent({ storeId, eventType: 'sale_return.created', idempotencyKey: 'restore-stock', payload: { schemaVersion: 1, sale, saleReturn: { lines: [line], refundMode: 'cash' } }, now })
+    const reactivate = await enqueueSyncEvent({ storeId, eventType: 'productVariant.updated', idempotencyKey: 'reactivate-stock', payload: { schemaVersion: 1, variant: { ...variant, archived: false }, baseVariant: variant, reactivationSourceEventKey: reversal.idempotencyKey }, now })
+    const nextSale = await enqueueSyncEvent({ storeId, eventType: 'sale.created', idempotencyKey: 'next-stock-sale', payload: { schemaVersion: 1, sale }, now })
+    const futureArchive = await enqueueSyncEvent({ storeId, eventType: 'productVariant.archived', idempotencyKey: 'future-archive', payload: { schemaVersion: 1, variant, baseVariant: { ...variant, archived: false } }, now })
+    expect(await getMissingSyncDependencies(storeId, archive)).toContainEqual({ entityType: 'operation', localId: 'source:stock-depletion' })
+    expect(await getMissingSyncDependencies(storeId, reversal)).toContainEqual({ entityType: 'operation', localId: 'source:first-archive' })
+    expect(await getMissingSyncDependencies(storeId, reactivate)).toContainEqual({ entityType: 'operation', localId: 'source:restore-stock' })
+    expect(await getMissingSyncDependencies(storeId, nextSale)).toContainEqual({ entityType: 'operation', localId: 'source:reactivate-stock' })
+    expect(await getMissingSyncDependencies(storeId, futureArchive)).toContainEqual({ entityType: 'operation', localId: 'source:next-stock-sale' })
+    await db.syncOutbox.update(archive.id, { status: 'conflict' })
+    expect(await getMissingSyncDependencies(storeId, reversal)).toContainEqual({ entityType: 'operation', localId: 'source:first-archive' })
+    for (const event of [depletion, archive, reversal, reactivate, nextSale, futureArchive]) {
+      expect(await getMissingSyncDependencies(storeId, event)).toEqual([])
+      await db.syncOutbox.delete(event.id)
+    }
+  })
+
   it.each([
     { eventType: 'inventory.damage_created' as const, field: 'damage' },
     { eventType: 'inventory.stock_count_created' as const, field: 'count' },

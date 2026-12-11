@@ -121,6 +121,8 @@ export interface SyncOutboxRecord {
   attempts: number
   nextAttemptAt: string
   dependencyDeferredAt?: string
+  /** Earlier queued operations that must be acknowledged before this lifecycle write. */
+  causalPredecessorKeys?: string[]
   leaseExpiresAt?: string
   leaseToken?: string
   lastError?: string

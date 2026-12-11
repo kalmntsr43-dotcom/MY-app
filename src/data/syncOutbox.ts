@@ -1,6 +1,7 @@
 import type { EntityTable } from 'dexie'
 import { db, type SyncEventType, type SyncOutboxRecord } from './db'
 import { classifySyncFailure } from './syncErrors'
+import { stockLifecyclePredecessors } from './syncCausality'
 
 export interface QueueSyncEventInput {
   id?: string
@@ -74,12 +75,15 @@ export async function enqueueSyncEventInTransaction(
   }
 
   const timestamp = now.toISOString()
+  const causalPredecessorKeys = stockLifecyclePredecessors(input,
+    await outbox.where('storeId').equals(input.storeId).toArray())
   const record: SyncOutboxRecord = {
     id: input.id ?? crypto.randomUUID(),
     storeId: input.storeId,
     eventType: input.eventType,
     idempotencyKey: input.idempotencyKey,
     payload: JSON.parse(payloadJson) as Record<string, unknown>,
+    ...(causalPredecessorKeys === undefined ? {} : { causalPredecessorKeys }),
     status: 'pending',
     attempts: 0,
     nextAttemptAt: timestamp,
