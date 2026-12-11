@@ -186,6 +186,7 @@ async function buildReportFromSnapshot(storeId: EntityId, range: ReportRange, pa
   const operatingCashMovements = movements.filter((movement) => movement.type !== 'opening')
   const cashIn = sumMoney(operatingCashMovements.filter((movement) => movement.direction === 'in').map((movement) => movement.amount), 'المقبوضات')
   const cashOut = sumMoney(operatingCashMovements.filter((movement) => movement.direction === 'out').map((movement) => movement.amount), 'المدفوعات')
+  const netCashFlow = subtractSafeIntegers(cashIn, cashOut)
 
   const allDebts = await db.debts.where('storeId').equals(storeId).toArray()
   const customers = await db.customers.where('storeId').equals(storeId).toArray()
@@ -704,7 +705,7 @@ async function buildReportFromSnapshot(storeId: EntityId, range: ReportRange, pa
     profitAfterPayroll,
     cashIn,
     cashOut,
-    netCashFlow: subtractSafeIntegers(cashIn, cashOut),
+    netCashFlow,
     cashBalance,
     periodOpeningCash,
     openingCashInPeriod,
