@@ -23,3 +23,19 @@ export async function comparePortableArchiveToOwnedCloud(value:unknown,storeId:s
  await authorize()
  return buildLegacyComparison(validation.backup,snapshot)
 }
+
+export interface LegacyReviewReceipt {caseId:string;storeId:string;archiveChecksum:string;snapshotRevision:number;currentRevision:number;stale:boolean;createdAt:string;expiresAt:string;disposition:'hold';allowsImport:false}
+export async function registerLegacyReview(report:LegacyComparisonReport,requestKey:string):Promise<LegacyReviewReceipt>{
+ if(!navigator.onLine)throw new Error('يلزم الاتصال لتسجيل طلب المراجعة.')
+ const {data,error}=await getSupabaseClient().rpc('register_legacy_review_case',{
+  p_store_id:report.storeId,p_request_key:requestKey,p_archive_checksum:report.checksum,
+  p_source_exported_at:report.archiveExportedAt,p_snapshot_revision:report.cloudRevision,
+ })
+ if(error)throw new Error('تعذر تسجيل المراجعة؛ قد تكون تغيّرت مراجعة السحابة. أعد المقارنة قبل المحاولة. '+error.message)
+ const receipt=data as Partial<LegacyReviewReceipt>|null
+ if(!receipt||typeof receipt.caseId!=='string'||receipt.storeId!==report.storeId||receipt.archiveChecksum!==report.checksum||
+   receipt.snapshotRevision!==report.cloudRevision||receipt.disposition!=='hold'||receipt.allowsImport!==false||
+   !Number.isSafeInteger(receipt.currentRevision)||typeof receipt.stale!=='boolean'||
+   typeof receipt.createdAt!=='string'||typeof receipt.expiresAt!=='string')throw new Error('إيصال المراجعة غير صالح.')
+ return receipt as LegacyReviewReceipt
+}

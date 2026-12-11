@@ -1,0 +1,33 @@
+begin;
+select plan(13);
+insert into auth.users(id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data,created_at,updated_at)
+values ('00000000-0000-4000-8000-000000000181','authenticated','authenticated','legacy-owner@example.test','',now(),'{}','{}',now(),now()),
+('00000000-0000-4000-8000-000000000182','authenticated','authenticated','legacy-other@example.test','',now(),'{}','{}',now(),now());
+insert into public.stores(id,owner_user_id,name,activity) values('10000000-0000-4000-8000-000000000181','00000000-0000-4000-8000-000000000181','legacy review fixture','mixed');
+insert into public.store_sync_state(store_id,revision) values('10000000-0000-4000-8000-000000000181',7) on conflict(store_id) do update set revision=7;
+select ok(not has_function_privilege('anon','public.register_legacy_review_case(uuid,uuid,text,timestamptz,bigint)','EXECUTE'),'anon cannot register');
+select ok(not has_table_privilege('authenticated','stage5_private.legacy_review_cases','SELECT'),'authenticated cannot directly read private cases');
+set local role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000182',true);
+select set_config('request.jwt.claim.role','authenticated',true);
+select throws_ok($$select public.register_legacy_review_case('10000000-0000-4000-8000-000000000181','20000000-0000-4000-8000-000000000181',repeat('a',64),'2026-01-01',7)$$,'42501','legacy_review_owner_required','other user denied');
+select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000181',true);
+select throws_ok($$select public.register_legacy_review_case('10000000-0000-4000-8000-000000000181','20000000-0000-4000-8000-000000000181','invalid','2026-01-01',7)$$,'22023','legacy_review_invalid_manifest','invalid checksum denied');
+select throws_ok($$select public.register_legacy_review_case('10000000-0000-4000-8000-000000000181','20000000-0000-4000-8000-000000000181',repeat('a',64),'2026-01-01',6)$$,'40001','legacy_review_refresh_required','stale initial report denied');
+select is(public.register_legacy_review_case('10000000-0000-4000-8000-000000000181','20000000-0000-4000-8000-000000000181',repeat('a',64),'2026-01-01',7)->>'disposition','hold','owner receives hold only');
+select is(public.register_legacy_review_case('10000000-0000-4000-8000-000000000181','20000000-0000-4000-8000-000000000181',repeat('a',64),'2026-01-01',7)->>'allowsImport','false','receipt never grants import');
+select is(public.register_legacy_review_case('10000000-0000-4000-8000-000000000181','20000000-0000-4000-8000-000000000181',repeat('a',64),'2026-01-01',7)->>'caseId',public.register_legacy_review_case('10000000-0000-4000-8000-000000000181','20000000-0000-4000-8000-000000000182',repeat('a',64),'2026-01-01',7)->>'caseId','same archive revision deduplicates across reload');
+select throws_ok($$select public.register_legacy_review_case('10000000-0000-4000-8000-000000000181','20000000-0000-4000-8000-000000000181',repeat('b',64),'2026-01-01',7)$$,'22023','legacy_review_request_mismatch','changed manifest under same key denied');
+reset role;
+select is((select count(*) from stage5_private.legacy_review_cases),1::bigint,'one durable review case');
+update public.store_sync_state set revision=8 where store_id='10000000-0000-4000-8000-000000000181';
+set local role authenticated;
+select is(public.register_legacy_review_case('10000000-0000-4000-8000-000000000181','20000000-0000-4000-8000-000000000181',repeat('a',64),'2026-01-01',7)->>'stale','true','prior receipt flags later cloud revisions');
+reset role;
+update stage5_private.legacy_review_cases set expires_at=now()-interval '1 second';
+set local role authenticated;
+select throws_ok($$select public.register_legacy_review_case('10000000-0000-4000-8000-000000000181','20000000-0000-4000-8000-000000000181',repeat('a',64),'2026-01-01',7)$$,'22023','legacy_review_expired','expired case denied');
+reset role;
+select is((select revision from public.store_sync_state where store_id='10000000-0000-4000-8000-000000000181'),8::bigint,'review did not change business revision');
+select * from finish();
+rollback;

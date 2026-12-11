@@ -10,7 +10,7 @@ import {
   type PortableOfflineBackup,
 } from '../../data/portableOfflineBackup'
 import type { Role, Store } from '../../domain/types'
-import { comparePortableArchiveToOwnedCloud } from '../../data/legacyReconciliationRuntime'
+import { comparePortableArchiveToOwnedCloud, registerLegacyReview, type LegacyReviewReceipt } from '../../data/legacyReconciliationRuntime'
 import type { LegacyComparisonReport } from '../../data/legacyReconciliation'
 import { createAuthorizedRecoveryBackup, createAuthorizedPortableBackup, restoreAuthorizedDeviceRecovery } from '../../data/deviceRecoveryRuntime'
 import { DEBT_REMINDER_DEFAULT_TEMPLATE, buildDebtReminderMessage, saveDebtReminderTemplate, getDebtReminderTemplate, validateDebtReminderTemplate } from '../../domain/debtReminderTemplate'
@@ -52,6 +52,9 @@ export function SettingsScreen({ store, authorizedStores = [store], onStoreChang
   const [portableRestoring, setPortableRestoring] = useState(false)
   const [comparison, setComparison] = useState<LegacyComparisonReport | null>(null)
   const [comparing, setComparing] = useState(false)
+  const [reviewReceipt, setReviewReceipt] = useState<LegacyReviewReceipt | null>(null)
+  const [registeringReview, setRegisteringReview] = useState(false)
+  const reviewKey = useRef<string | null>(null)
   const [newStoreName, setNewStoreName] = useState('')
   const [persistentStorage, setPersistentStorage] = useState(false)
   const [backupReminder, setBackupReminder] = useState(false)
@@ -234,6 +237,8 @@ export function SettingsScreen({ store, authorizedStores = [store], onStoreChang
     setSuccess('')
     setPortablePreview(null)
     setComparison(null)
+    setReviewReceipt(null)
+    reviewKey.current = null
     setPortableConfirmed(false)
     if (!file.size || file.size > 100 * 1024 * 1024 ||
         (!file.name.toLowerCase().endsWith('.json') && file.type !== 'application/json')) {
@@ -257,10 +262,24 @@ export function SettingsScreen({ store, authorizedStores = [store], onStoreChang
     if (!portablePreview || comparing) return
     setComparing(true)
     setComparison(null)
+    setReviewReceipt(null)
+    reviewKey.current = null
     setError('')
     try { setComparison(await comparePortableArchiveToOwnedCloud(portablePreview, store.id)) }
     catch (caught) { setError(caught instanceof Error ? caught.message : 'تعذرت مقارنة النسخة') }
     finally { setComparing(false) }
+  }
+
+  async function saveReviewCase() {
+    if (!comparison || !portablePreview || comparison.storeId !== store.id ||
+        comparison.checksum !== portablePreview.checksum || registeringReview) return
+    setRegisteringReview(true)
+    setError('')
+    try {
+      reviewKey.current ??= crypto.randomUUID()
+      setReviewReceipt(await registerLegacyReview(comparison, reviewKey.current))
+    } catch (caught) { setError(caught instanceof Error ? caught.message : 'تعذر تسجيل المراجعة') }
+    finally { setRegisteringReview(false) }
   }
 
   async function confirmPortableImport() {
@@ -385,6 +404,8 @@ export function SettingsScreen({ store, authorizedStores = [store], onStoreChang
               <p className="mt-2 text-xs font-semibold">سجلات غير مطابقة على مستوى الهوية الفردية:</p>
               {comparison.excluded.map(item=><p key={item.label} className="text-xs">{item.label}: {item.local} محلي / {item.cloud ?? 'غير متاح'} سحابي</p>)}
               <p className="mt-2 text-sm font-bold text-amber-900">لا يتضمن هذا الفحص دمجاً أو إنشاء مؤشر مزامنة. يجب اعتماد تسوية مستقلة عند وجود اختلاف.</p>
+              <button type="button" className="ui-button ui-button-secondary mt-2" disabled={registeringReview || comparing} onClick={()=>void saveReviewCase()}>{registeringReview?'جارٍ تسجيل المراجعة...':'تسجيل حالة مراجعة سحابية دون دمج'}</button>
+              {reviewReceipt && reviewReceipt.storeId === comparison.storeId && reviewReceipt.archiveChecksum === comparison.checksum && reviewReceipt.snapshotRevision === comparison.cloudRevision && <p role="status" className="mt-2 text-sm">حالة المراجعة: {reviewReceipt.caseId} · {reviewReceipt.stale?'تغيّرت السحابة؛ أعد الفحص':'موقوفة بانتظار التسوية'} · ينتهي الإيصال {new Date(reviewReceipt.expiresAt).toLocaleString('ar-YE')}. لا يسمح هذا الإيصال باستيراد السجلات.</p>}
             </div>}
             <label className="mt-3 flex items-start gap-2 text-sm font-bold text-red-900"><input type="checkbox" checked={portableConfirmed} onChange={(event) => setPortableConfirmed(event.target.checked)} className="mt-1 h-4 w-4" />أؤكد أنني أستورد إلى جهاز فارغ وأفهم أن المزامنة ستبقى متوقفة بعد النقل.</label>
             <button type="button" disabled={!portableConfirmed || portableRestoring} className="mt-3 min-h-11 rounded-xl border border-red-300 bg-red-700 px-4 font-bold text-white disabled:cursor-not-allowed disabled:opacity-40" onClick={() => void confirmPortableImport()}>{portableRestoring ? 'جارٍ نقل البيانات...' : 'تأكيد استيراد نسخة النقل'}</button>
