@@ -26,3 +26,22 @@ describe('universal product attributes', () => {
     expect(source).toContain('حذف الخاصية')
   })
 })
+
+describe('universal product variant attributes', () => {
+  it('allows user-defined properties for any variant category', () => {
+    expect(source).toContain('خصائص مخصصة لهذا الخيار')
+    expect(source).toContain('اسم خاصية الخيار')
+    expect(source).toContain('قيمة خاصية الخيار')
+    expect(source).toContain('setVariantAttributeDraft((current) => ({ ...current, [key]: value }))')
+  })
+
+  it('prevents blank and duplicate variant property names', () => {
+    expect(source).toContain('Object.prototype.hasOwnProperty.call(variantAttributeDraft, key)')
+  })
+
+  it('preserves variant properties when editing and saving a variant', () => {
+    expect(source).toContain('Object.entries(variant.attributes ?? {})')
+    expect(source).toContain('attributes,')
+    expect(source).toContain('حذف خاصية الخيار')
+  })
+})
