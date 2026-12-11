@@ -115,6 +115,8 @@ export function ProductsScreen({ store }: Props) {
   const [variantBusy, setVariantBusy] = useState(false)
   const [draft, setDraft] = useState(defaultDraft)
   const [attributeDraft, setAttributeDraft] = useState<Record<string, string>>({})
+  const [newAttributeName, setNewAttributeName] = useState('')
+  const [newAttributeValue, setNewAttributeValue] = useState('')
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const reloadSequence = useRef(0)
@@ -161,6 +163,8 @@ export function ProductsScreen({ store }: Props) {
     setFormOpen(true)
     setDraft(defaultDraft)
     setAttributeDraft({})
+    setNewAttributeName('')
+    setNewAttributeValue('')
     setError('')
     setNotice('')
   }
@@ -189,6 +193,8 @@ export function ProductsScreen({ store }: Props) {
       warranty: product.warranty ?? '',
     })
     setAttributeDraft(product.attributes ?? {})
+    setNewAttributeName('')
+    setNewAttributeValue('')
     setError('')
     setNotice('')
   }
@@ -546,6 +552,30 @@ export function ProductsScreen({ store }: Props) {
               <label className="block"><span className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-300">حد تنبيه نقص المخزون</span><input inputMode="numeric" className="min-h-12 w-full rounded-xl border border-[#DCE3EA] px-3 dark:border-slate-700 dark:bg-[#0f2a47]" value={draft.reorderLevel} onChange={(event) => setDraft({ ...draft, reorderLevel: event.target.value })} /></label>
               {draft.category === 'جملة وتوزيع' && <p className="sm:col-span-2 rounded-xl bg-amber-50 p-3 text-xs leading-5 text-amber-900 dark:bg-amber-950 dark:text-amber-100">يمكنك تحديد عدد الوحدات في الكرتون وإدخال سعري التجزئة والجملة. المخزون يُسجّل بوحدة المنتج الأساسية.</p>}
               {draft.category === 'مواد غذائية وبقالة' && draft.unit === 'gram' && <p className="sm:col-span-2 rounded-xl bg-orange-50 p-3 text-xs leading-5 text-orange-900 dark:bg-orange-950 dark:text-orange-100">أدخل التكلفة وسعر البيع للكيلوغرام، ويمكنك تحديد سعري نصف وربع كيلو.</p>}
+              <div className="sm:col-span-2 rounded-xl border border-dashed border-slate-300 p-3 dark:border-slate-600">
+                <p className="mb-2 text-sm font-bold text-slate-700 dark:text-slate-200">خصائص إضافية لأي منتج</p>
+                <p className="mb-3 text-xs text-slate-500 dark:text-slate-400">أضف أي معلومة تحتاجها مثل اللون أو الموديل أو المقاس أو بلد المنشأ أو تاريخ الصلاحية أو أي وصف آخر.</p>
+                <div className="grid gap-2 sm:grid-cols-[1fr_1fr_auto]">
+                  <input aria-label="اسم الخاصية الإضافية" className="min-h-11 rounded-xl border border-slate-300 bg-white px-3 text-sm dark:border-slate-600 dark:bg-slate-900" placeholder="اسم الخاصية، مثل: بلد المنشأ" value={newAttributeName} onChange={(event) => setNewAttributeName(event.target.value)} />
+                  <input aria-label="قيمة الخاصية الإضافية" className="min-h-11 rounded-xl border border-slate-300 bg-white px-3 text-sm dark:border-slate-600 dark:bg-slate-900" placeholder="القيمة، مثل: الصين" value={newAttributeValue} onChange={(event) => setNewAttributeValue(event.target.value)} />
+                  <button type="button" className="min-h-11 rounded-xl border border-[var(--control-focus)] px-4 text-sm font-bold text-[var(--control-focus)]" onClick={() => {
+                    const key = newAttributeName.trim()
+                    const value = newAttributeValue.trim()
+                    if (!key || !value) { setError('اكتب اسم الخاصية وقيمتها أولاً.'); return }
+                    if (Object.prototype.hasOwnProperty.call(attributeDraft, key)) { setError('هذه الخاصية موجودة بالفعل؛ عدّل قيمتها من القائمة.'); return }
+                    setAttributeDraft((current) => ({ ...current, [key]: value }))
+                    setNewAttributeName('')
+                    setNewAttributeValue('')
+                    setError('')
+                  }}>إضافة خاصية</button>
+                </div>
+                {Object.entries(attributeDraft).filter(([key]) => !(CATEGORY_ATTRIBUTE_FIELDS[draft.category] ?? []).some((field) => field.key === key)).map(([key, value]) => (
+                  <div key={key} className="mt-2 flex items-center justify-between gap-3 rounded-lg bg-white px-3 py-2 text-sm dark:bg-slate-900">
+                    <span className="min-w-0 break-words"><strong>{key}:</strong> {value}</span>
+                    <button type="button" aria-label={'حذف الخاصية ' + key} className="shrink-0 rounded-lg px-2 py-1 text-xs font-bold text-red-700" onClick={() => setAttributeDraft((current) => { const next = { ...current }; delete next[key]; return next })}>حذف</button>
+                  </div>
+                ))}
+              </div>
             </div>
           </details>
 
