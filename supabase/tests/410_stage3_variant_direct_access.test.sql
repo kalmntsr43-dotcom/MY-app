@@ -1,0 +1,12 @@
+begin;
+select plan(8);
+select is(has_table_privilege('anon','public.product_variants','SELECT'),false,'anonymous variant table read denied');
+select is(has_table_privilege('authenticated','public.product_variants','DELETE'),false,'direct variant deletion denied');
+select is(has_column_privilege('authenticated','public.product_variants','quantity','INSERT'),false,'direct variant stock insertion denied');
+select is(has_column_privilege('authenticated','public.product_variants','quantity','UPDATE'),false,'direct variant stock update denied');
+select is(has_column_privilege('authenticated','public.product_variants','stock_value','UPDATE'),false,'direct variant value mutation denied');
+select is(has_column_privilege('authenticated','public.product_variants','quantity','SELECT'),true,'safe variant read preserved');
+select is(has_column_privilege('authenticated','public.product_variants','stock_value','SELECT'),false,'sensitive variant value still private');
+select is(has_function_privilege('authenticated','public.apply_product_variant_sync_event(uuid,uuid,uuid,text,text,text,text,text,text,jsonb,bigint,bigint,numeric)','EXECUTE'),true,'authorized variant RPC preserved');
+select * from finish();
+rollback;

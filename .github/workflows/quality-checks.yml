@@ -85,6 +85,7 @@ jobs:
         run: |
           supabase db query --file supabase/diagnostics/stage3_schema_fingerprint.sql --read-only --output json > "$RUNNER_TEMP/stage3-schema.json"
           cat "$RUNNER_TEMP/stage3-schema.json"
+          supabase db query --file supabase/diagnostics/stage3_function_drift.sql --read-only --output json
       - name: Run database behavior and tenant isolation tests
         run: supabase test db --local
       - name: Verify concurrent Phase 10 cloud-link retries
