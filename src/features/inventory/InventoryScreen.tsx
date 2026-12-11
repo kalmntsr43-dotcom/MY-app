@@ -301,7 +301,7 @@ export function InventoryScreen({ store }: Props) {
           <div className="rounded-2xl border border-slate-200 bg-[#F5F7FA] p-4 shadow-sm dark:border-slate-700 dark:bg-[#0B1D30]">
             <h3 className="font-bold">الجرد</h3>
             <input inputMode="numeric" className="mt-3 min-h-12 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 transition focus:border-[#0B6B65] focus:outline-none focus:ring-2 focus:ring-[#0B6B65]/10 dark:border-slate-600 dark:bg-[#0B1D30] dark:text-slate-100" placeholder="الكمية الفعلية" value={actualQuantity} onChange={(event) => setActualQuantity(event.target.value)} />
-            <button type="button" disabled={savingAction !== null || loading} className="mt-3 min-h-11 rounded-xl bg-[#0B6B65] px-4 font-bold text-white shadow-sm transition hover:bg-[#075B56] disabled:cursor-not-allowed disabled:opacity-50" onClick={count}>{savingAction === 'count' ? 'جارٍ حفظ الجرد...' : 'حفظ الجرد'}</button>
+            <button type="button" disabled={savingAction !== null || loading} aria-busy={savingAction === 'count'} className="ui-button ui-button-primary mt-3 " onClick={count}>{savingAction === 'count' && <span className="ui-button-spinner" aria-hidden="true" />}{savingAction === 'count' ? 'جارٍ حفظ الجرد...' : 'حفظ الجرد'}</button>
           </div>
           <div className="rounded-2xl border border-slate-200 p-4 shadow-sm dark:border-slate-700">
             <h3 className="font-bold">تسجيل تالف</h3>
