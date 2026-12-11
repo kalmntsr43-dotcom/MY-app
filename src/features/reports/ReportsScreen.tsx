@@ -156,6 +156,18 @@ export function ReportsScreen({ store }: Props) {
             </article>
           </section>
 
+          <section className="mt-6 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-[#10243A]">
+            <h2 className="text-base font-bold">ملخص الوضع المالي الحالي</h2>
+            <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">هذه أرصدة اليوم وليست أرباح الفترة المحددة.</p>
+            <div className="mt-4 grid gap-3 sm:grid-cols-3">
+              <div><p className="text-sm">النقد الموجود في الصندوق</p><p className="font-bold tabular-nums">{formatMoney(report.cashBalance)}</p></div>
+              <div><p className="text-sm">فلوس لك عند العملاء</p><p className="font-bold tabular-nums">{formatMoney(report.currentCustomerDebt)}</p></div>
+              <div><p className="text-sm">فلوس عليك للموردين</p><p className="font-bold tabular-nums">{formatMoney(report.currentSupplierDebt)}</p></div>
+            </div>
+            {report.currentSupplierDebt > report.cashBalance && <p className="mt-3 text-sm text-amber-700 dark:text-amber-300">النقد الحالي لا يكفي لسداد جميع ديون الموردين دفعة واحدة.</p>}
+            <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">ديون العملاء ليست نقداً متاحاً للصرف. هذا الملخص لا يشمل جميع الالتزامات مثل الأجور المستحقة، ولا يحدد مبلغاً آمناً للسحب.</p>
+          </section>
+
           {report.hasUnknownCosts && (
             <div className="mt-4 flex items-start gap-3 rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm leading-7 text-amber-950 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-100" role="status">
               <AlertTriangle className="mt-1 shrink-0" size={18}/>
