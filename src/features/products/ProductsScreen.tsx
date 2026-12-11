@@ -469,23 +469,23 @@ export function ProductsScreen({ store }: Props) {
                 value={draft.category}
                 options={['مواد غذائية وبقالة', 'ملابس', 'أحذية', 'عطور وتجميل', 'جوالات وإلكترونيات', 'أدوات منزلية', 'إكسسوارات', 'جملة وتوزيع', ...(draft.category ? [draft.category] : [])]}
                 placeholder="اختر تصنيف المنتج"
-                onChange={(value) => { setDraft((current) => ({ ...current, category: value })); setAttributeDraft({}) }}
+                onChange={(value) => { setDraft((current) => ({ ...current, category: value })); if (!editing) setAttributeDraft({}) }}
               />
-              <p className="mt-1.5 text-xs leading-5 text-slate-500 dark:text-slate-400">اختر تصنيفاً جاهزاً أو اكتب تصنيف محلك واحفظه ليظهر لك لاحقاً. التصنيف المخصص لا يغيّر وظائف المنتج.</p>
+              <p className="mt-1.5 text-xs leading-5 text-slate-500 dark:text-slate-400">اختر تصنيفاً جاهزاً أو اكتب تصنيف محلك واحفظه ليظهر لك لاحقاً. يمكنك إضافة أي نوع بضاعة مهما كان نشاط محلك.</p>
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="block">
               <span className="mb-1.5 block text-sm font-bold text-[#172B3A] dark:text-slate-200">اسم المنتج</span>
-              <input autoFocus={!editing} className="min-h-12 w-full rounded-xl border border-[#DCE3EA] bg-white px-3 text-sm dark:border-slate-700 dark:bg-[#0f2a47]" placeholder={({ grocery: 'مثال: أرز بسمتي', electronics: 'مثال: شاحن USB-C', clothing: 'مثال: قميص قطني', perfume: 'مثال: عطر 50 مل', household: 'مثال: طقم أكواب', wholesale: 'مثال: عبوة بالجملة', mixed: 'مثال: اسم المنتج', restaurant: 'مثال: اسم الصنف' })[store.activity]} value={draft.name} onChange={(event) => setDraft({ ...draft, name: event.target.value })} />
+              <input autoFocus={!editing} className="min-h-12 w-full rounded-xl border border-[#DCE3EA] bg-white px-3 text-sm dark:border-slate-700 dark:bg-[#0f2a47]" placeholder={({ 'مواد غذائية وبقالة': 'مثال: أرز بسمتي', 'ملابس': 'مثال: قميص قطني', 'أحذية': 'مثال: حذاء رياضي', 'إكسسوارات': 'مثال: سوار', 'جوالات وإلكترونيات': 'مثال: شاحن USB-C', 'عطور وتجميل': 'مثال: عطر 50 مل', 'أدوات منزلية': 'مثال: طقم أكواب' } as Record<string, string>)[draft.category] ?? 'مثال: اسم الصنف'} value={draft.name} onChange={(event) => setDraft({ ...draft, name: event.target.value })} />
             </label>
             <label className="block">
-              <span className="mb-1.5 block text-sm font-bold text-[#172B3A] dark:text-slate-200">وحدة المخزون</span>
+              <span className="mb-1.5 block text-sm font-bold text-[#172B3A] dark:text-slate-200">كيف تبيع الصنف؟</span>
               <select disabled={Boolean(editing)} className="min-h-12 w-full rounded-xl border border-[#DCE3EA] bg-white px-3 text-sm dark:border-slate-700 dark:bg-[#0f2a47] disabled:opacity-60" value={draft.unit} onChange={(event) => setDraft({ ...draft, unit: event.target.value as Product['unit'] })}>
                 <option value="piece">بالقطعة</option><option value="gram">بالوزن (جرام / كيلو)</option>
               </select>
             </label>
             <label className="block">
-              <span className="mb-1.5 block text-sm font-bold text-[#172B3A] dark:text-slate-200">{editing ? 'المخزون الحالي' : 'الكمية الافتتاحية'}</span>
+              <span className="mb-1.5 block text-sm font-bold text-[#172B3A] dark:text-slate-200">{editing ? 'المخزون الحالي' : 'كم معك من الصنف؟'}</span>
               <input disabled={Boolean(editing)} inputMode="numeric" className="min-h-12 w-full rounded-xl border border-[#DCE3EA] bg-white px-3 text-sm dark:border-slate-700 dark:bg-[#0f2a47] disabled:opacity-60" placeholder="0" value={draft.quantity} onChange={(event) => setDraft({ ...draft, quantity: event.target.value })} />
             </label>
             <label className="block">
