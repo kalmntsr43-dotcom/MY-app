@@ -18,6 +18,7 @@ import type { OfflineLease } from './data/offlineLease'
 import { subscribeDatabaseLifecycleNotice, type DatabaseLifecycleNotice } from './data/databaseLifecycle'
 import { isStaleDatabaseClientError } from './data/databaseCompatibility'
 import { StaffInvitationsPanel, type InvitationGate } from './features/settings/StaffInvitationsPanel'
+import { canOpenWorkspaceRoute } from './domain/workspacePermissions'
 
 const FirstRunWizard = lazy(() => import('./features/onboarding/FirstRunWizard').then((module) => ({ default: module.FirstRunWizard })))
 const HomeDashboard = lazy(() => import('./features/home/HomeDashboard').then((module) => ({ default: module.HomeDashboard })))
@@ -73,6 +74,7 @@ const navigationGroups = [
       { to: '/reports', label: 'التقارير', mobile: 'التقارير', icon: BarChart3 },
       { to: '/employees', label: 'الموظفون والأجور', mobile: 'الموظفون', icon: Users },
       { to: '/settings', label: 'إعدادات المحل', mobile: 'الإعدادات', icon: Settings },
+      { to: '/staff-invitations', label: 'دعوات المحلات', mobile: 'الدعوات', icon: Users },
     ],
   },
 ]
@@ -481,7 +483,8 @@ export default function ShopWorkspace({ offlineAccess, onOfflineLock }: {
       title: store?.activity === 'restaurant' && group.title === 'إدارة البضاعة' ? 'مخزون ومستلزمات المطعم' : store?.activity === 'restaurant' && group.title === 'الرئيسية والبيع' ? 'إدارة المطعم' : group.title,
       items: group.items
         .filter((item) => item.to !== '/restaurant' && !(store?.activity === 'restaurant' && item.to === '/pos') &&
-          !(offlineAccess && (item.to === '/settings' || item.to === '/employees')))
+          !(offlineAccess && (item.to === '/settings' || item.to === '/employees' || item.to === '/staff-invitations')) &&
+          (!store || canOpenWorkspaceRoute(store.role,item.to)))
         .map((item) => store?.activity === 'restaurant'
           ? { ...item, ...(item.to === '/' ? { label: 'المطعم والطلبات', mobile: 'المطعم', icon: ChefHat } : item.to === '/products' ? { label: 'مكونات ومستلزمات المطعم', mobile: 'المكونات' } : item.to === '/purchases' ? { label: 'مشتريات المطعم' } : item.to === '/settings' ? { label: 'إعدادات المطعم' } : {}) }
           : item),
@@ -489,13 +492,13 @@ export default function ShopWorkspace({ offlineAccess, onOfflineLock }: {
     return isAdmin
       ? [...groups, { title: 'إدارة التطبيق', items: [{ to: '/admin', label: 'إدارة النظام', mobile: 'الإدارة', icon: ShieldCheck }] }]
       : groups
-  }, [isAdmin, store?.activity, offlineAccess])
+  }, [isAdmin, store?.activity, store?.role, offlineAccess])
   const visibleNavigation = useMemo(() => visibleNavigationGroups.flatMap((group) => group.items), [visibleNavigationGroups])
   const activeNavigation = useMemo(
     () => visibleNavigation.find((item) => item.to === location.pathname) ?? visibleNavigation[0],
     [location.pathname, visibleNavigation],
   )
-  const mobilePrimary = store?.activity === 'restaurant' ? restaurantMobilePrimary : retailMobilePrimary
+  const mobilePrimary = store?.role==='cashier' ? (store.activity==='restaurant'?['/','/debts','/staff-invitations']:['/pos','/debts','/staff-invitations']) : store?.activity === 'restaurant' ? restaurantMobilePrimary : retailMobilePrimary
   const hasMoreActive = visibleNavigation.some((item) => !mobilePrimary.includes(item.to) && item.to === location.pathname)
 
   if (loading) return <LoadingWorkspace />
@@ -656,8 +659,8 @@ export default function ShopWorkspace({ offlineAccess, onOfflineLock }: {
 
         <main id="workspace-content" className="min-w-0 flex-1 pb-24 lg:pb-8">
           <Suspense fallback={<LoadingWorkspace />}>
-            <Routes key={store.id}>
-              <Route path="/" element={store.activity === 'restaurant' ? <RestaurantScreen key={store.id} store={store} /> : <HomeDashboard store={store} />} />
+            {(location.pathname === '/admin' ? !isAdmin : !canOpenWorkspaceRoute(store.role,location.pathname)) ? <Navigate to={store.role==='cashier'&&store.activity!=='restaurant'?'/pos':'/'} replace /> : <Routes key={store.id + ':' + store.role}>
+              <Route path="/" element={store.activity === 'restaurant' ? <RestaurantScreen key={store.id} store={store} /> : store.role==='cashier' ? <Navigate to="/pos" replace /> : <HomeDashboard store={store} />} />
               <Route path="/pos" element={store.activity === 'restaurant' ? <Navigate to="/" replace /> : <QuickSaleScreen store={store} />} />
               <Route path="/restaurant" element={<Navigate to="/" replace />} />
               <Route path="/products" element={<ProductsScreen store={store} />} />
@@ -669,6 +672,7 @@ export default function ShopWorkspace({ offlineAccess, onOfflineLock }: {
               <Route path="/reports" element={<ReportsScreen store={store} />} />
               <Route path="/employees" element={offlineAccess ? <Navigate to="/" replace /> : <EmployeesScreen store={store} />} />
               <Route path="/admin" element={isAdmin ? <AdminScreen /> : <Navigate to="/" replace />} />
+              <Route path="/staff-invitations" element={offlineAccess || !workspaceUserId.current ? <Navigate to="/" replace /> : <StaffInvitationsPanel userId={workspaceUserId.current} onChanged={()=>void loadStore()} />} />
               <Route path="/settings" element={offlineAccess ? <Navigate to="/" replace /> : <SettingsScreen store={store} authorizedStores={availableStores} themeMode={mode} onThemeChange={setMode} onMembershipChanged={()=>void loadStore()} onStoreChange={(next) => {
                 const authorized = availableStores.find(item => item.id === next.id)
                 if (!authorized) return
@@ -676,7 +680,7 @@ export default function ShopWorkspace({ offlineAccess, onOfflineLock }: {
                 localStorage.setItem(activeStoreKey.current, next.id)
               }} />} />
               <Route path="*" element={<Navigate to="/" replace />} />
-            </Routes>
+            </Routes>}
           </Suspense>
         </main>
       </div>

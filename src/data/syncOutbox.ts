@@ -1,5 +1,6 @@
 import Dexie, { type EntityTable } from 'dexie'
 import { assertQueuedActor, getLocalActorScope, type LocalActorScope } from './workspaceStores'
+import { canQueueBusinessEvent } from '../domain/workspacePermissions'
 import { db, type SyncEventType, type SyncOutboxRecord } from './db'
 import { classifySyncFailure } from './syncErrors'
 import { syncCausalPredecessors } from './syncCausality'
@@ -61,6 +62,7 @@ export async function enqueueSyncEventInTransaction(
   assertText(input.storeId, 'المحل', 128)
   assertText(input.eventType, 'نوع العملية', 64)
   assertText(input.idempotencyKey, 'مفتاح العملية', 160)
+  if(input.actorScope&&!canQueueBusinessEvent(input.actorScope.role,input.eventType,input.payload))throw new Error('هذه العملية غير متاحة لدور الحساب الحالي.')
   const payloadJson = serializePayload(input.payload)
   const now = input.now ?? new Date()
   if (!Number.isFinite(now.getTime())) throw new Error('تاريخ إنشاء حدث المزامنة غير صالح.')
@@ -137,7 +139,10 @@ export async function claimSyncEvents(
   return db.transaction('rw', db.syncOutbox, async () => {
     const nowIso = now.toISOString()
     const all = await db.syncOutbox.where('storeId').equals(storeId).toArray()
-    if (actorScope) for (const event of all) assertQueuedActor(event, actorScope)
+    if (actorScope) for (const event of all) {
+      assertQueuedActor(event, actorScope)
+      if(!canQueueBusinessEvent(actorScope.role,event.eventType,event.payload))throw new Error('توجد عملية محلية خارج صلاحيات الحساب الحالي؛ أبقيناها دون إرسال.')
+    }
     const candidates = all
       .filter((event) => !eventTypes || eventTypes.includes(event.eventType))
       .filter((event) => {

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { db } from '../../data/db'
+import { canManageSuppliers } from '../../domain/workspacePermissions'
 import { acknowledgeCompletedOperationIntent, discardPendingOperationIntent, executeWithOperationIntent, listPendingOperationIntents } from '../../data/operationIntents'
 import type { OperationIntentRecord } from '../../data/db'
 import { PendingOperationIntents } from '../../components/PendingOperationIntents'
@@ -26,6 +27,7 @@ function escapeHtml(value: string): string {
 interface Props { store: Store }
 
 export function DebtScreen({ store }: Props) {
+  const supplierAccess=canManageSuppliers(store.role)
   const [customers, setCustomers] = useState<Customer[]>([])
   const [suppliers, setSuppliers] = useState<Supplier[]>([])
   const [debts, setDebts] = useState<Debt[]>([])
@@ -53,6 +55,14 @@ export function DebtScreen({ store }: Props) {
   const [recoveryRevision, setRecoveryRevision] = useState(0)
 
   async function reload() {
+    if(!supplierAccess) {
+      const [customerRows,debtRows]=await db.transaction('r',[db.customers,db.debts],async()=>Promise.all([
+        db.customers.where('storeId').equals(store.id).toArray(),
+        db.debts.where('storeId').equals(store.id).filter(row=>row.partyType==='customer').toArray(),
+      ]))
+      setCustomers(customerRows);setDebts(debtRows);setSuppliers([]);setPayments([]);setPaymentAllocations([]);setPurchases([]);setPurchaseReturns([]);setCashMovements([]);setStockMovements([])
+      return
+    }
     const rows = await db.transaction('r', [db.customers, db.suppliers, db.debts, db.payments, db.paymentAllocations, db.purchases, db.purchaseReturns, db.cashMovements, db.stockMovements], async () => Promise.all([
       db.customers.where('storeId').equals(store.id).toArray(),
       db.suppliers.where('storeId').equals(store.id).toArray(),
@@ -68,12 +78,12 @@ export function DebtScreen({ store }: Props) {
     setPurchases(rows[5]); setPurchaseReturns(rows[6]); setCashMovements(rows[7]); setStockMovements(rows[8])
   }
 
-  useEffect(() => { void reload() }, [store.id])
+  useEffect(() => { void reload() }, [store.id, supplierAccess])
 
   useEffect(() => {
     let active = true
     async function restorePendingPayment() {
-      const pending = await listPendingOperationIntents(store.id, 'payment')
+      const pending = (await listPendingOperationIntents(store.id, 'payment')).filter(intent=>supplierAccess||(intent.payload as {partyType?:unknown})?.partyType==='customer')
       if (!active) return
       setPendingIntents(pending)
       const latest = pending.filter((intent) => intent.executionState !== 'completed').at(-1)
@@ -97,18 +107,18 @@ export function DebtScreen({ store }: Props) {
       if (active) setError(caught instanceof Error ? caught.message : 'تعذرت استعادة مسودة التسديد')
     })
     return () => { active = false }
-  }, [store.id, recoveryRevision])
+  }, [store.id, recoveryRevision,supplierAccess])
 
   async function acknowledgeCompleted(intent: OperationIntentRecord) {
     await acknowledgeCompletedOperationIntent(intent.id)
-    const remaining = await listPendingOperationIntents(store.id, 'payment')
+    const remaining = (await listPendingOperationIntents(store.id, 'payment')).filter(intent=>supplierAccess||(intent.payload as {partyType?:unknown})?.partyType==='customer')
     setPendingIntents(remaining)
     if (remaining.length > 0) setRecoveryRevision((value) => value + 1)
   }
 
   async function discardPending(intent: OperationIntentRecord) {
     await discardPendingOperationIntent(intent.id)
-    const remaining = await listPendingOperationIntents(store.id, 'payment')
+    const remaining = (await listPendingOperationIntents(store.id, 'payment')).filter(intent=>supplierAccess||(intent.payload as {partyType?:unknown})?.partyType==='customer')
     setPendingIntents(remaining)
     if (remaining.length > 0) setRecoveryRevision((value) => value + 1)
     else {
@@ -172,6 +182,7 @@ export function DebtScreen({ store }: Props) {
   }
 
   async function addSupplier() {
+    if(!supplierAccess)return
     setError('')
     setSuccess('')
     if (actionLock.current) return
@@ -198,6 +209,7 @@ export function DebtScreen({ store }: Props) {
     actionLock.current = true
     setSavingAction('payment')
     try {
+      if(!supplierAccess&&partyType!=='customer')throw new Error('حساب الكاشير للتحصيل من العملاء فقط.')
       if (!partyId) throw new Error('يرجى اختيار عميل أو مورد')
       const paymentAmount = parseIntegerAmount(amount)
       const paymentCommand = {
@@ -362,7 +374,7 @@ export function DebtScreen({ store }: Props) {
         </div>
       </section>
 
-      <section className="mt-6 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6 dark:border-slate-700 dark:bg-[#10243A]">
+      {supplierAccess && <><section className="mt-6 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6 dark:border-slate-700 dark:bg-[#10243A]">
         <div className="mb-4"><p className="text-xs font-bold text-[#0B6B65]">دليل الموردين</p><h2 className="mt-1 text-lg font-bold text-[#16324F] dark:text-slate-100">تسجيل مورد جديد</h2><p className="mt-1 text-xs text-slate-500">سجّل المورد مرة واحدة، ثم اربط به فواتير الشراء والتسديدات والمرتجعات.</p></div>
         <div className="grid gap-3 sm:grid-cols-3">
           <label className="text-xs font-bold text-slate-600 dark:text-slate-300">اسم المورد<input className="mt-1 min-h-12 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm dark:border-slate-600 dark:bg-[#0B1D30] dark:text-slate-100" placeholder="اسم المورد أو الشركة" value={supplierName} onChange={(event) => setSupplierName(event.target.value)} /></label>
@@ -374,7 +386,7 @@ export function DebtScreen({ store }: Props) {
         <article className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-[#10243A]"><p className="text-xs text-slate-500">عدد الموردين</p><p className="mt-2 text-2xl font-black tabular-nums">{supplierTotals.count}</p></article>
         <article className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-[#10243A]"><p className="text-xs text-slate-500">موردون لديهم رصيد</p><p className="mt-2 text-2xl font-black tabular-nums">{supplierTotals.withDebt}</p></article>
         <article className="rounded-2xl border border-amber-200 bg-amber-50 p-4 dark:border-amber-300/20 dark:bg-amber-300/[0.06]"><p className="text-xs text-amber-800 dark:text-amber-200">إجمالي مستحقات الموردين</p><p className="mt-2 text-2xl font-black tabular-nums text-amber-950 dark:text-amber-100">{formatMoney(supplierTotals.balance)}</p></article>
-      </section>
+      </section></>}
 
       <section className="mt-6 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6 dark:border-slate-700 dark:bg-[#10243A]">
         <div className="mb-5"><p className="text-xs font-bold text-[#0B6B65]">تحصيل المستحقات</p><h2 className="mt-1 text-lg font-bold text-[#16324F] dark:text-slate-100">تسجيل تسديد</h2></div>
@@ -383,7 +395,7 @@ export function DebtScreen({ store }: Props) {
           <label className="text-xs font-bold text-slate-600 dark:text-slate-300">نوع الحساب
           <select className="mt-1 min-h-12 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm transition focus:border-[#0B6B65] focus:outline-none focus:ring-2 focus:ring-[#0B6B65]/10 dark:border-slate-600 dark:bg-[#0B1D30] dark:text-slate-100" value={partyType} onChange={(event) => { setPartyType(event.target.value as 'customer' | 'supplier'); setPartyId('') }}>
             <option value="customer">عميل</option>
-            <option value="supplier">مورد</option>
+            {supplierAccess && <option value="supplier">مورد</option>}
           </select>
           </label>
           <label className="text-xs font-bold text-slate-600 dark:text-slate-300">العميل أو المورد
@@ -446,7 +458,7 @@ export function DebtScreen({ store }: Props) {
         {success && <p className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800 dark:border-emerald-300/20 dark:bg-emerald-300/[0.06] dark:text-emerald-200" role="status">{success}</p>}
       </section>
 
-      {partyType === 'supplier' && (
+      {supplierAccess && partyType === 'supplier' && (
         <section className="mt-6 space-y-4">
           <div className="flex flex-wrap items-end justify-between gap-2"><div><p className="text-xs font-bold text-[#0B6B65]">إدارة الحسابات التجارية</p><h2 className="mt-1 text-lg font-bold text-[#16324F] dark:text-slate-100">دليل الموردين وكشوف حساباتهم</h2></div><div className="flex items-center gap-2"><span className="text-xs text-slate-500">اختر مورداً لعرض كشفه التفصيلي</span><button type="button" onClick={() => void reload()} className="min-h-10 rounded-lg border border-slate-200 px-3 text-xs font-bold dark:border-slate-700">تحديث الحسابات</button></div></div>
           {suppliers.length === 0 ? <p className="rounded-2xl border border-dashed p-5 text-sm text-slate-500">ابدأ بإضافة المورد أعلاه، أو سجّل فاتورة شراء باسمه.</p> : <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{suppliers.map((supplier) => <button type="button" key={supplier.id} onClick={() => setPartyId(supplier.id)} className={'rounded-2xl border p-4 text-right transition ' + (partyId === supplier.id ? 'border-[#0B6B65] bg-[#0B6B65]/5 ring-2 ring-[#0B6B65]/10' : 'border-slate-200 bg-white dark:border-slate-700 dark:bg-[#10243A]')}><span className="block font-extrabold text-slate-900 dark:text-slate-100">{supplier.name}</span><span className="mt-1 block text-xs text-slate-500">{supplier.phone || 'بدون رقم هاتف'}</span><span className="mt-3 block text-lg font-black tabular-nums">{formatMoney(supplier.balance)}</span><span className="text-[11px] text-slate-500">الرصيد المستحق للمورد</span></button>)}</div>}
