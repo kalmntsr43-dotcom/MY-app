@@ -15,6 +15,8 @@ const report = {
   dailyTrend: [{ key: '2026-12-10', label: '12-10', start: '2026-12-10', end: '2026-12-10', grossSales: 1500, returns: 250, netSales: 1250, restaurantGrossSales: 500, restaurantReturns: 50, restaurantNetSales: 450, inventoryGrossSales: 1000, inventoryReturns: 200, inventoryNetSales: 800, costOfGoods: 600, returnedCost: 120, expenses: 100, damageCost: 20, purchaseAmount: 900, purchaseReturns: 100, netPurchaseAmount: 800, invoiceCount: 2, profit: 60 }],
   stockMovementAnalysis: [{ productId: 'p1', productName: 'قهوة', movementCount: 3, quantityChange: 2, costImpact: 300, byType: { opening: 0, purchase: 5, sale: -2, sale_return: 0, purchase_return: 0, damage: -1, count: 0, sale_cancel: 0, purchase_cancel: 0 } }],
   payrollByEmployee: null,
+  customerSalesAnalysis: [{ customerId: 'c1', name: 'ليلى', phone: '700', invoiceCount: 1, grossSales: 1000, returnedSales: 100, netSales: 900, creditSales: 500, currentBalance: 250 }],
+  insights: [{ code: 'low_stock', level: 'warning', title: 'أصناف وصلت إلى حد إعادة الطلب', detail: 'يوجد صنف واحد.' }],
   productQuantities: [{ productId: 'p1', name: 'قهوة', quantity: 4 }],
   categoryProfitability: [{
     key: 'food', name: 'مواد غذائية', category: 'مواد غذائية',
@@ -118,4 +120,11 @@ it('exports per-employee payroll detail only when the authoritative payroll ledg
   } as ReportData)
   expect(csv).toContain('"أجور الموظفين","أحمد","بائع","3","500","50","450"')
   expect(buildReportCsv(report)).not.toContain('"أجور الموظفين"')
+})
+
+
+it('exports customer balances and rule-based insights', () => {
+  const csv = buildReportCsv(report)
+  expect(csv).toContain('"تحليل العملاء","ليلى","700","1","900","500"')
+  expect(csv).toContain('"مؤشرات وتنبيهات","أصناف وصلت إلى حد إعادة الطلب","low_stock"')
 })
