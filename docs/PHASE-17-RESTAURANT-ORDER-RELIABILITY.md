@@ -1,6 +1,6 @@
 # Phase 17 — restaurant order reliability and add-on selection
 
-Status: **IMPLEMENTED ON MASTER / ISOLATED DATABASE VERIFICATION IN PROGRESS**
+Status: **IMPLEMENTED ON MASTER / ISOLATED CI PASSED / APPLIED TO SUPABASE**
 
 ## Restaurant order entry
 
@@ -29,4 +29,4 @@ Added `supabase/tests/292_restaurant_order_replay_guards.test.sql` for:
 
 ## Data safety
 
-The production restaurant tables were empty at the pre-change check. The migration is additive and does not delete, rewrite, or backfill existing orders. It must pass the isolated migration/test workflow before application to the connected Supabase project.
+The production restaurant tables were empty at the pre-change check. Migration `20261211115956_phase17_restaurant_order_replay_guards.sql` was applied after the full isolated database workflow passed. A rollback-only production smoke test confirmed exact order replay, changed-payload rejection, server-priced add-on snapshots, status replay, and single-row persistence. The smoke test rolled back all synthetic records; no restaurant business rows were retained.
