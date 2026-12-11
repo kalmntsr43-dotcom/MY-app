@@ -36,6 +36,11 @@ function LoadingScreen() {
 
 export default function App() {
   const [authLoading, setAuthLoading] = useState(true);
+  const [recovering, setRecovering] = useState(false);
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [recoveryBusy, setRecoveryBusy] = useState(false);
+  const [recoveryError, setRecoveryError] = useState("");
   const [authenticated, setAuthenticated] = useState(false);
   const [authError, setAuthError] = useState("");
   const [loading, setLoading] = useState(false);
@@ -52,8 +57,10 @@ export default function App() {
 
     try {
       const client = getSupabaseClient();
-      const authState = client.auth.onAuthStateChange((_event, session) => {
+      const authState = client.auth.onAuthStateChange((event, session) => {
         if (active) {
+          if (event === "PASSWORD_RECOVERY") setRecovering(true);
+          if (event === "SIGNED_OUT") setRecovering(false);
           setAuthenticated(Boolean(session));
           setAuthLoading(false);
           setAuthError("");
@@ -83,7 +90,7 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (!authenticated) {
+    if (!authenticated || recovering) {
       setAccess(null);
       setLoading(false);
       setErrorMessage(null);
@@ -99,7 +106,7 @@ export default function App() {
       .finally(() => { if (active) setLoading(false); });
 
     return () => { active = false; };
-  }, [authenticated]);
+  }, [authenticated, recovering]);
 
   function signOut() {
     void getSupabaseClient().auth.signOut();
@@ -127,7 +134,40 @@ export default function App() {
       .finally(() => setActivationBusy(false));
   }
 
+  async function completeRecovery() {
+    if (recoveryBusy) return;
+    if (newPassword.length < 8 || newPassword !== confirmPassword) {
+      setRecoveryError("استخدم 8 أحرف على الأقل وتأكد من تطابق كلمتي المرور.");
+      return;
+    }
+    setRecoveryBusy(true);
+    setRecoveryError("");
+    try {
+      const { error } = await getSupabaseClient().auth.updateUser({ password: newPassword });
+      if (error) throw error;
+      setNewPassword("");
+      setConfirmPassword("");
+      setRecovering(false);
+    } catch {
+      setRecoveryError("تعذر تحديث كلمة المرور. تحقق من صلاحية رابط الاستعادة وحاول مرة أخرى.");
+    } finally {
+      setRecoveryBusy(false);
+    }
+  }
+
   if (authLoading) return <LoadingScreen />;
+  if (recovering && authenticated) return (
+    <main dir="rtl" className="flex min-h-screen items-center justify-center bg-slate-50 p-6">
+      <form onSubmit={event => { event.preventDefault(); void completeRecovery(); }} className="w-full max-w-sm space-y-4 rounded-2xl bg-white p-6 shadow">
+        <h1 className="text-xl font-bold">تعيين كلمة مرور جديدة</h1>
+        <label className="block">كلمة المرور الجديدة<input type="password" autoComplete="new-password" required minLength={8} value={newPassword} onChange={event => setNewPassword(event.target.value)} className="mt-1 w-full rounded-xl border p-3" /></label>
+        <label className="block">تأكيد كلمة المرور<input type="password" autoComplete="new-password" required minLength={8} value={confirmPassword} onChange={event => setConfirmPassword(event.target.value)} className="mt-1 w-full rounded-xl border p-3" /></label>
+        {recoveryError && <p role="alert" className="text-sm text-red-700">{recoveryError}</p>}
+        <button type="submit" disabled={recoveryBusy} className="ui-button ui-button-primary w-full">{recoveryBusy ? "جارٍ الحفظ..." : "حفظ كلمة المرور"}</button>
+        <button type="button" disabled={recoveryBusy} onClick={signOut} className="ui-button ui-button-secondary w-full">إلغاء وتسجيل الخروج</button>
+      </form>
+    </main>
+  );
 
   if (authError) {
     return (
