@@ -2471,4 +2471,44 @@ describe('معاملات المرحلة 2A', () => {
     const movement = await db.stockMovements.where('referenceId').equals(returned.id).first()
     expect(movement).toMatchObject({ quantityChange: -1, costImpact: -2 })
   })
+  it('يطابق دفتر الحركات رصيد المنتج والخيار بعد الشراء والبيع والمرتجع والتالف والجرد', async () => {
+    const { store, product } = await seedStore()
+    const variant: ProductVariant = {
+      id: 'inventory-reconciliation-variant', storeId: store.id, productId: product.id, createdAt: now, updatedAt: now,
+      size: 'M', attributes: {}, quantity: 0, stockValue: 0, unitCost: 100,
+      retailPrice: 150, wholesalePrice: 130, reorderLevel: 0, archived: false,
+    }
+    await db.productVariants.put(variant)
+    await openCash({ storeId: store.id, openingBalance: 1000, idempotencyKey: 'inventory-reconciliation-opening' })
+    const purchase = await createPurchase({
+      storeId: store.id, lines: [{ productId: product.id, variantId: variant.id, quantity: 5, unitCost: 100 }],
+      cashPaid: 500, creditPaid: 0, idempotencyKey: 'inventory-reconciliation-purchase',
+    })
+    const sale = await createSale({
+      storeId: store.id, lines: [{ productId: product.id, variantId: variant.id, quantity: 2, unitPrice: 150 }],
+      cashPaid: 300, creditPaid: 0, idempotencyKey: 'inventory-reconciliation-sale',
+    })
+    await createSaleReturn({
+      storeId: store.id, saleId: sale.id, lines: [{ productId: product.id, saleLineId: sale.lines[0].lineId, quantity: 1 }],
+      refundMode: 'cash', idempotencyKey: 'inventory-reconciliation-sale-return',
+    })
+    await createPurchaseReturn({
+      storeId: store.id, purchaseId: purchase.id,
+      lines: [{ productId: product.id, purchaseLineId: purchase.lines[0].lineId, quantity: 1 }],
+      idempotencyKey: 'inventory-reconciliation-purchase-return',
+    })
+    await recordDamage({ storeId: store.id, productId: product.id, variantId: variant.id, quantity: 1, idempotencyKey: 'inventory-reconciliation-damage' })
+    await recordStockCount({ storeId: store.id, productId: product.id, variantId: variant.id, actualQuantity: 3, idempotencyKey: 'inventory-reconciliation-count' })
+    const movements = await db.stockMovements.where('productId').equals(product.id).toArray()
+    const productQuantityFromLedger = movements.reduce((sum, movement) => sum + movement.quantityChange, 0)
+    const productValueFromLedger = movements.reduce((sum, movement) => sum + movement.costImpact, 0)
+    const variantMovements = movements.filter((movement) => movement.variantId === variant.id)
+    expect(variantMovements).toHaveLength(6)
+    expect(productQuantityFromLedger).toBe(3)
+    expect(productValueFromLedger).toBe(300)
+    expect(variantMovements.reduce((sum, movement) => sum + movement.quantityChange, 0)).toBe(3)
+    expect(variantMovements.reduce((sum, movement) => sum + movement.costImpact, 0)).toBe(300)
+    expect(await db.products.get(product.id)).toMatchObject({ quantity: 3, stockValue: 300 })
+    expect(await db.productVariants.get(variant.id)).toMatchObject({ quantity: 3, stockValue: 300, unitCost: 100 })
+  })
 })
