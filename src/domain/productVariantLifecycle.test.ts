@@ -81,9 +81,14 @@ describe('دورة حياة مخزون متغير المنتج', () => {
     expect(await db.products.get(product.id)).toMatchObject({ quantity: 5, stockValue: 500 })
     expect(await db.productVariants.get(variant.id)).toMatchObject({ quantity: 5, stockValue: 500 })
 
-    const count = await recordStockCount(
-      store.id, product.id, 4, 'جرد اختبار', 'variant-lifecycle-count', undefined, variant.id,
-    )
+    const count = await recordStockCount({
+      storeId: store.id,
+      productId: product.id,
+      variantId: variant.id,
+      actualQuantity: 4,
+      note: 'جرد اختبار',
+      idempotencyKey: 'variant-lifecycle-count',
+    })
     expect(count).toMatchObject({ productId: product.id, variantId: variant.id, systemQuantity: 5, actualQuantity: 4, difference: -1 })
     expect(await db.products.get(product.id)).toMatchObject({ quantity: 4, stockValue: 400 })
     expect(await db.productVariants.get(variant.id)).toMatchObject({ quantity: 4, stockValue: 400 })
