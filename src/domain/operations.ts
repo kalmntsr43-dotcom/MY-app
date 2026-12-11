@@ -105,7 +105,7 @@ export async function openCash(input: OpeningInput): Promise<CashAccount> {
   if (!Number.isSafeInteger(input.openingBalance) || input.openingBalance < 0) {
     throw new Error('الرصيد الافتتاحي يجب أن يكون عدداً صحيحاً غير سالب')
   }
-  return db.transaction('rw', [db.cashAccounts, db.cashMovements, db.operations, db.syncOutbox], async () => {
+  return db.transaction('rw', [db.cashAccounts, db.cashMovements, db.operations, db.dayCloses, db.syncOutbox], async () => {
     const dateKey = input.dateKey ?? adenDateKey()
     const existingOperation = await db.operations
       .where('[storeId+idempotencyKey]')
@@ -124,6 +124,7 @@ export async function openCash(input: OpeningInput): Promise<CashAccount> {
       }
       return account
     }
+    await assertDayOpen(input.storeId, dateKey)
     const priorCashMovement = await db.cashMovements.where('storeId').equals(input.storeId).first()
     if (priorCashMovement) throw new Error('تم تسجيل حركة في الصندوق مسبقاً؛ لا يمكن إعادة تعيين الرصيد الافتتاحي')
     let account = await getOrCreateCash(input.storeId, dateKey)
@@ -751,9 +752,8 @@ export interface WithdrawalInput {
 }
 
 export async function createWithdrawal(input: WithdrawalInput): Promise<void> {
-  await assertDayOpen(input.storeId, input.dateKey)
   if (!Number.isSafeInteger(input.amount) || input.amount <= 0) throw new Error('مبلغ السحب يجب أن يكون عدداً موجباً')
-  return db.transaction('rw', [db.operations, db.cashAccounts, db.cashMovements, db.syncOutbox], async () => {
+  return db.transaction('rw', [db.operations, db.cashAccounts, db.cashMovements, db.dayCloses, db.syncOutbox], async () => {
     const existing = await db.operations
       .where('[storeId+idempotencyKey]')
       .equals([input.storeId, input.idempotencyKey])
@@ -772,6 +772,7 @@ export async function createWithdrawal(input: WithdrawalInput): Promise<void> {
       return
     }
     const dateKey = input.dateKey ?? adenDateKey()
+    await assertDayOpen(input.storeId, dateKey)
     const cash = await getOrCreateCash(input.storeId, dateKey)
     if (!Number.isSafeInteger(cash.balance)) throw new Error('رصيد الصندوق غير صالح')
     const nextCashBalance = cash.balance - input.amount
@@ -797,9 +798,8 @@ export async function createWithdrawal(input: WithdrawalInput): Promise<void> {
 }
 
 export async function createExpense(input: ExpenseInput): Promise<Expense> {
-  await assertDayOpen(input.storeId, input.dateKey)
   if (!Number.isSafeInteger(input.amount) || input.amount <= 0) throw new Error('المبلغ المصروف يجب أن يكون عدداً موجباً')
-  return db.transaction('rw', [db.operations, db.expenses, db.cashAccounts, db.cashMovements, db.syncOutbox], async () => {
+  return db.transaction('rw', [db.operations, db.expenses, db.cashAccounts, db.cashMovements, db.dayCloses, db.syncOutbox], async () => {
     const existingOperation = await db.operations
       .where('[storeId+idempotencyKey]')
       .equals([input.storeId, input.idempotencyKey])
@@ -816,6 +816,7 @@ export async function createExpense(input: ExpenseInput): Promise<Expense> {
       return existing
     }
     const dateKey = input.dateKey ?? adenDateKey()
+    await assertDayOpen(input.storeId, dateKey)
     const cash = await getOrCreateCash(input.storeId, dateKey)
     if (!Number.isSafeInteger(cash.balance)) throw new Error('رصيد الصندوق غير صالح')
     const nextCashBalance = cash.balance - input.amount
@@ -850,12 +851,11 @@ export async function createExpense(input: ExpenseInput): Promise<Expense> {
 }
 
 export async function createPayment(input: PaymentInput): Promise<Payment> {
-  await assertDayOpen(input.storeId, input.dateKey)
   if (!Number.isSafeInteger(input.amount) || input.amount <= 0) throw new Error('مبلغ التسديد يجب أن يكون عدداً موجباً')
 
   return db.transaction('rw', [
     db.operations, db.debts, db.customers, db.suppliers,
-    db.cashAccounts, db.cashMovements, db.payments, db.paymentAllocations, db.syncOutbox,
+    db.cashAccounts, db.cashMovements, db.payments, db.paymentAllocations, db.dayCloses, db.syncOutbox,
   ], async () => {
     const existingOperation = await db.operations
       .where('[storeId+idempotencyKey]')
@@ -876,6 +876,8 @@ export async function createPayment(input: PaymentInput): Promise<Payment> {
       return existingPayment
     }
 
+    const operationDate = input.dateKey ?? adenDateKey()
+    await assertDayOpen(input.storeId, operationDate)
     if (input.partyType === 'customer') {
       const customer = await db.customers.get(input.partyId)
       if (!customer) throw new Error('العميل غير موجود')
@@ -886,7 +888,7 @@ export async function createPayment(input: PaymentInput): Promise<Payment> {
       if (supplier.storeId !== input.storeId) throw new Error('الحساب لا ينتمي لهذا المحل')
     }
 
-    const dateKey = input.dateKey ?? adenDateKey()
+    const dateKey = operationDate
     const debts = await db.debts
       .where('storeId')
       .equals(input.storeId)

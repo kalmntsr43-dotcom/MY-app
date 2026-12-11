@@ -304,3 +304,14 @@ it('matches legacy purchase returns to the original invoice variant', async () =
   const report = await buildStoreReport('s1','today',new Date('2026-12-06T12:00:00+03:00'))
   expect(report.productPurchaseAnalysis[0]).toMatchObject({variantLabel:'أحمر',netQuantity:-1,netAmount:-500})
 })
+
+it('reports a confirmed signed cash deficit rather than hiding the entire report', async () => {
+  const timestamp = new Date().toISOString()
+  const base = { storeId: 's1', createdAt: timestamp, updatedAt: timestamp }
+  await db.cashAccounts.put({ ...base, id: 'negative-cash', balance: -50, openingBalance: 0, openedDateKey: '2026-12-06' })
+  await db.cashMovements.put({ ...base, id: 'withdrawal-negative', dateKey: '2026-12-06', type: 'withdrawal', direction: 'out', amount: 50, referenceId: 'negative-cash', description: 'سحب مصرح' })
+  const report = await buildStoreReport('s1','today',new Date('2026-12-06T12:00:00+03:00'))
+  expect(report.cashBalance).toBe(-50)
+  expect(report.netCashFlow).toBe(-50)
+  expect(report.profit).toBe(0)
+})

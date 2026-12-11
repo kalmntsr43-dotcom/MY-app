@@ -42,6 +42,14 @@ export function getReportRange(period: ReportPeriod, date = new Date(), custom?:
 
 export async function buildStoreReport(storeId: EntityId, period: ReportPeriod, date = new Date(), custom?: ReportRange, payrollLedger?: EmployeeLedgerEntry[]) {
   const range = getReportRange(period, date, custom)
+  // Read all financial tables in one committed IndexedDB snapshot.
+  return db.transaction('r', [
+    db.sales, db.expenses, db.saleReturns, db.damages, db.cashMovements,
+    db.debts, db.cashAccounts, db.products, db.purchases, db.purchaseReturns, db.suppliers,
+  ], () => buildReportFromSnapshot(storeId, range, payrollLedger))
+}
+
+async function buildReportFromSnapshot(storeId: EntityId, range: ReportRange, payrollLedger?: EmployeeLedgerEntry[]) {
   const allSales = await db.sales.where('storeId').equals(storeId).toArray()
   const saleById = new Map(allSales.map(sale => [sale.id, sale]))
   const sales = allSales.filter((sale) => sale.status === 'confirmed' && sale.dateKey >= range.start && sale.dateKey <= range.end)
@@ -107,7 +115,8 @@ export async function buildStoreReport(storeId: EntityId, period: ReportPeriod, 
   // The cash account is a store-wide running balance, not a daily account.
   const cashAccounts = await db.cashAccounts.where('storeId').equals(storeId).toArray()
   const cashBalance = cashAccounts[0]?.balance ?? 0
-  requireMoney(cashBalance, 'رصيد الصندوق')
+  // An explicitly authorized cash deficit is a valid signed balance.
+  if (!Number.isSafeInteger(cashBalance)) throw new Error('رصيد الصندوق غير صالح؛ تعذر إعداد التقرير المالي')
   const currentCustomerDebt = sumMoney(customerDebts.map((debt) => debt.remainingAmount), 'ديون العملاء')
   const currentSupplierDebt = sumMoney(supplierDebts.map((debt) => debt.remainingAmount), 'ديون الموردين')
   const inventoryGrossSales = sumMoney(inventorySales.map((sale) => sale.total), 'مبيعات المنتجات ذات التكلفة المسجلة')
