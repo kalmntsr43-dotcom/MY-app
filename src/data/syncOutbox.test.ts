@@ -2,6 +2,8 @@ import 'fake-indexeddb/auto'
 import Dexie from 'dexie'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { db, ShopDatabase } from './db'
+import { getMissingSyncDependencies } from './syncDependencies'
+import { saveSyncEntityMapping } from './syncEntityMap'
 import {
   acknowledgeSyncEvent,
   claimSyncEvents,
@@ -21,6 +23,59 @@ beforeEach(async () => {
 })
 
 describe('durable sync outbox queue', () => {
+  it('keeps cash postings and day close in insertion order despite tied or reversed timestamps', async () => {
+    const storeId = 'store-a'
+    await saveSyncEntityMapping({ storeId, entityType: 'cashAccount', localId: 'cash-a', remoteId: 'remote-cash-a' })
+    const opening = await enqueueSyncEvent({
+      storeId, eventType: 'cash.opening_created', idempotencyKey: 'cash-opening-key',
+      payload: { schemaVersion: 1 }, now: NOW,
+    })
+    const expense = await enqueueSyncEvent({
+      storeId, eventType: 'expense.created', idempotencyKey: 'expense-after-opening',
+      payload: { schemaVersion: 1, cashAccount: { id: 'cash-a' }, cashMovements: [{ id: 'movement-a' }] },
+      now: new Date(NOW.getTime() - 1000),
+    })
+    const close = await enqueueSyncEvent({
+      storeId, eventType: 'day_close.created', idempotencyKey: 'close-after-expense',
+      payload: { schemaVersion: 1 }, now: NOW,
+    })
+    expect(expense.causalPredecessorKeys).toEqual([opening.idempotencyKey])
+    expect(close.causalPredecessorKeys).toEqual([expense.idempotencyKey])
+    expect((await getMissingSyncDependencies(storeId, expense)).map(d => d.localId))
+      .toContain('source:' + opening.idempotencyKey)
+    const batch = await claimSyncEvents(storeId, 10, 30_000, NOW)
+    expect(batch.map(row => row.id)).toEqual([opening.id, expense.id, close.id])
+    await releaseSyncEvent(opening.id, batch[0].leaseToken!, new Error('network failure'), NOW)
+    expect((await getMissingSyncDependencies(storeId, expense)).map(d => d.localId))
+      .toContain('source:' + opening.idempotencyKey)
+    expect((await getMissingSyncDependencies(storeId, close)).map(d => d.localId))
+      .toContain('source:' + expense.idempotencyKey)
+  })
+
+  it('keeps independent contacts and other stores outside the financial chain', async () => {
+    const close = await enqueueSyncEvent({ storeId: 'store-a', eventType: 'day_close.created',
+      idempotencyKey: 'close-a', payload: { schemaVersion: 1 }, now: NOW })
+    const contact = await enqueueSyncEvent({ storeId: 'store-a', eventType: 'customer.created',
+      idempotencyKey: 'contact-a', payload: { schemaVersion: 1 }, now: NOW })
+    const other = await enqueueSyncEvent({ storeId: 'store-b', eventType: 'expense.created',
+      idempotencyKey: 'expense-b', payload: { schemaVersion: 1, cashMovements: [{}] }, now: NOW })
+    const next = await enqueueSyncEvent({ storeId: 'store-a', eventType: 'expense.created',
+      idempotencyKey: 'expense-after-close', payload: { schemaVersion: 1, cashMovements: [{}] }, now: NOW })
+    expect(contact.causalPredecessorKeys).toBeUndefined()
+    expect(other.causalPredecessorKeys).toEqual([])
+    expect(next.causalPredecessorKeys).toEqual([close.idempotencyKey])
+  })
+
+  it('does not reclaim a terminal conflict even if a legacy row carries an expired lease', async () => {
+    const event = await enqueueSyncEvent({ storeId: 'store-a', eventType: 'customer.created',
+      idempotencyKey: 'legacy-conflict', payload: {}, now: NOW })
+    await db.syncOutbox.update(event.id, {
+      status: 'conflict', leaseToken: 'legacy-token', leaseExpiresAt: NOW.toISOString(),
+    })
+    expect(await claimSyncEvents('store-a', 10, 30_000, NOW)).toEqual([])
+    expect(await db.syncOutbox.get(event.id)).toMatchObject({ status: 'conflict' })
+  })
+
   it('stores an event and treats an identical idempotency replay as the same event', async () => {
     const input = {
       storeId: 'store-a',

@@ -34,17 +34,39 @@ function isLifecycleBarrier(event: Event): boolean {
       typeof event.payload.reactivationSourceEventKey === 'string')
 }
 
+const financialEvents = new Set<Event['eventType']>([
+  'cash.opening_created', 'cash.withdrawal_created', 'expense.created',
+  'sale.created', 'purchase.created', 'payment.created', 'sale_return.created',
+  'purchase_return.created', 'sale.cancelled', 'purchase.cancelled',
+  'debt.opening_created', 'day_close.created',
+])
+
+function changesCash(event: Event): boolean {
+  if (event.eventType === 'cash.opening_created' || event.eventType === 'cash.withdrawal_created') return true
+  if (!financialEvents.has(event.eventType)) return false
+  return Array.isArray(event.payload.cashMovements) && event.payload.cashMovements.length > 0
+}
+
+function financialBarrier(event: Event, prior: Event): boolean {
+  if (!financialEvents.has(event.eventType) || !financialEvents.has(prior.eventType)) return false
+  // A store has one cash ledger. Cash postings must not overtake each other
+  // after a failed upload; day closing must not overtake a prior posting.
+  return event.eventType === 'day_close.created' || prior.eventType === 'day_close.created' ||
+    (changesCash(event) && changesCash(prior))
+}
+
 /**
- * Derive dependencies inside the same outbox write transaction, not from wall
- * clock ordering (timestamps can tie or be synthetic). Only catalog lifecycle
- * barriers impose additional causal edges; independent products stay parallel.
+ * Derive dependencies in the same durable outbox write transaction, not from
+ * wall clock ordering. Preserve catalog lifecycle barriers and the cash/close
+ * order within a store. Unrelated catalog and contact events stay independent.
  */
-export function stockLifecyclePredecessors(event: Event, pending: SyncOutboxRecord[]): string[] | undefined {
+export function syncCausalPredecessors(event: Event, pending: SyncOutboxRecord[]): string[] | undefined {
   const ids = productIds(event)
-  if (ids.size === 0) return undefined
+  if (ids.size === 0 && !financialEvents.has(event.eventType)) return undefined
   const candidates = pending.filter(prior =>
-    (isLifecycleBarrier(event) || isLifecycleBarrier(prior)) &&
-    [...productIds(prior)].some(id => ids.has(id)),
+    financialBarrier(event, prior) ||
+    ((isLifecycleBarrier(event) || isLifecycleBarrier(prior)) &&
+      [...productIds(prior)].some(id => ids.has(id))),
   )
   // A predecessor that is itself covered by another predecessor need not be
   // repeated. Keep all unmatched legacy records, and do not drop conflicts.
