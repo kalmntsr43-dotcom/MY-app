@@ -60,7 +60,16 @@ export default function App() {
       const authState = client.auth.onAuthStateChange((event, session) => {
         if (active) {
           if (event === "PASSWORD_RECOVERY") setRecovering(true);
-          if (event === "SIGNED_OUT") setRecovering(false);
+          if (event === "SIGNED_OUT") {
+            setRecovering(false);
+            setNewPassword("");
+            setConfirmPassword("");
+            setRecoveryError("");
+            setActivationCode("");
+            setActivationError("");
+            setShowActivation(false);
+            setAccess(null);
+          }
           setAuthenticated(Boolean(session));
           setAuthLoading(false);
           setAuthError("");
@@ -147,9 +156,11 @@ export default function App() {
       if (error) throw error;
       setNewPassword("");
       setConfirmPassword("");
+      const { error: signOutError } = await getSupabaseClient().auth.signOut();
+      if (signOutError) throw signOutError;
       setRecovering(false);
     } catch {
-      setRecoveryError("تعذر تحديث كلمة المرور. تحقق من صلاحية رابط الاستعادة وحاول مرة أخرى.");
+      setRecoveryError("تعذر إكمال الاستعادة أو تسجيل الخروج. حاول مرة أخرى أو اختر تسجيل الخروج.");
     } finally {
       setRecoveryBusy(false);
     }
@@ -160,6 +171,7 @@ export default function App() {
     <main dir="rtl" className="flex min-h-screen items-center justify-center bg-slate-50 p-6">
       <form onSubmit={event => { event.preventDefault(); void completeRecovery(); }} className="w-full max-w-sm space-y-4 rounded-2xl bg-white p-6 shadow">
         <h1 className="text-xl font-bold">تعيين كلمة مرور جديدة</h1>
+        <p className="text-sm text-slate-600">بعد حفظ كلمة المرور، سجّل الدخول مجدداً باستخدام كلمة المرور الجديدة.</p>
         <label className="block">كلمة المرور الجديدة<input type="password" autoComplete="new-password" required minLength={8} value={newPassword} onChange={event => setNewPassword(event.target.value)} className="mt-1 w-full rounded-xl border p-3" /></label>
         <label className="block">تأكيد كلمة المرور<input type="password" autoComplete="new-password" required minLength={8} value={confirmPassword} onChange={event => setConfirmPassword(event.target.value)} className="mt-1 w-full rounded-xl border p-3" /></label>
         {recoveryError && <p role="alert" className="text-sm text-red-700">{recoveryError}</p>}
