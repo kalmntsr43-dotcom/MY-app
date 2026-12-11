@@ -88,6 +88,7 @@ export function InventoryScreen({ store }: Props) {
     let active = true
     if (!productId) { setVariants([]); return () => { active = false } }
     db.productVariants.where('[storeId+productId]').equals([store.id, productId])
+      .filter((variant) => !variant.archived)
       .toArray()
       .then((items) => { if (active) setVariants(items) })
       .catch(() => { if (active) setVariants([]) })
@@ -109,7 +110,10 @@ export function InventoryScreen({ store }: Props) {
       const command = latest.payload as { productId: string; variantId?: string; actualQuantity?: number; quantity?: number; note?: string }
       const product = await db.products.get(command.productId)
       const variant = command.variantId ? await db.productVariants.get(command.variantId) : undefined
-      if (!product || product.storeId !== store.id || (command.variantId && (!variant || variant.storeId !== store.id || variant.productId !== product.id))) {
+      const activeVariants = product ? await db.productVariants.where('productId').equals(product.id).filter((item) => !item.archived).toArray() : []
+      if (!product || product.storeId !== store.id || product.archived ||
+          (command.variantId && (!variant || variant.storeId !== store.id || variant.productId !== product.id || variant.archived)) ||
+          (!command.variantId && activeVariants.length > 0)) {
         setError('تعذر التحقق من الصنف في مسودة المخزون. لا تنفذها قبل مراجعة الصنف أو حذف المسودة المحلية بعد التأكد من نتيجة المحاولة السابقة.')
         return
       }
