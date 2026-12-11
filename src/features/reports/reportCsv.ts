@@ -64,7 +64,7 @@ export function buildReportCsv(report: ReportData, activity?: Store['activity'])
   }
   if (report.unresolvedCancellationCount > 0) rows.push(['تنبيه', 'تواريخ الإلغاءات', '', report.unresolvedCancellationCount, '', '', '', 'تعذر تحديد تاريخ العكس؛ التقرير يحتاج إلى مراجعة'])
   if (!report.cashLedgerMatchesBalance) rows.push(['تنبيه', 'مطابقة الصندوق', '', '', '', '', '', 'رصيد الصندوق الحالي لا يطابق سجل الحركات؛ الأرصدة التاريخية تحتاج إلى مراجعة'])
-  if (report.hasUnknownCosts) rows.push(['تنبيه', 'تكاليف غير مكتملة', '', report.unknownCostLineCount, '', '', '', 'راجع تكاليف الأصناف ووصفات المطعم عند وجودها؛ لا تعتمد على الربح الكلي قبل اكتمال التكلفة'])
+  if (report.hasUnknownCosts) rows.push(['تنبيه', 'تكاليف غير مكتملة', '', report.unknownCostLineCount, '', '', '', activity === 'restaurant' ? 'راجع تكاليف الأصناف ووصفات المطعم؛ لا تعتمد على الربح الكلي قبل اكتمال التكلفة' : 'راجع تكاليف الأصناف المسجلة؛ لا تعتمد على الربح الكلي قبل اكتمال التكلفة'])
   for (const item of report.productQuantities) rows.push(['كميات المنتجات', item.name, '', item.quantity])
   for (const item of report.categoryProfitability) {
     rows.push(['ربحية التصنيفات', item.name, item.category, item.netQuantity, item.netSales, item.netCost, item.grossProfit,
