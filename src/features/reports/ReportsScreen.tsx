@@ -9,6 +9,17 @@ import { buildReportCsv } from './reportCsv'
 
 interface Props { store: Store }
 
+const activityLabels: Record<Store['activity'], string> = {
+  grocery: 'بقالة وسوبرماركت',
+  electronics: 'إلكترونيات وجوالات',
+  clothing: 'ملابس وأحذية',
+  perfume: 'عطور وتجميل',
+  household: 'أدوات منزلية',
+  wholesale: 'جملة وتجزئة',
+  mixed: 'نشاط متنوع',
+  restaurant: 'مطعم',
+}
+
 export function ReportsScreen({ store }: Props) {
   const [period, setPeriod] = useState<ReportPeriod>('today')
   const [customRange, setCustomRange] = useState<ReportRange>(() => { const today = adenDateKey(); return { start: today, end: today } })
@@ -51,7 +62,7 @@ export function ReportsScreen({ store }: Props) {
 
   const exportCsv = () => {
     if (!report || loading) return
-    const blob = new Blob([buildReportCsv(report)], { type: 'text/csv;charset=utf-8;' })
+    const blob = new Blob([buildReportCsv(report, store.activity)], { type: 'text/csv;charset=utf-8;' })
     const url = URL.createObjectURL(blob)
     const link = document.createElement('a')
     link.href = url
@@ -71,7 +82,7 @@ export function ReportsScreen({ store }: Props) {
       'تقرير دفتر المحل الذكي',
       `الفترة: ${report.range.start} إلى ${report.range.end}`,
       `صافي المبيعات: ${formatMoney(report.sales)}`,
-      `الربح التقديري قبل الأجور: ${formatMoney(report.profit)}`,
+      ...(report.profitAvailable ? [`الربح التقديري قبل الأجور: ${formatMoney(report.profit)}`] : ['الربح الكلي غير متاح؛ توجد مبيعات دون تكلفة مكتملة، ولا نعرض رقماً مضللاً.']),
       `المصروفات: ${formatMoney(report.expenses)}`,
       `صافي المشتريات: ${formatMoney(report.netPurchaseAmount)}`,
       `صافي الحركة النقدية: ${formatMoney(report.netCashFlow)}`,
@@ -90,7 +101,7 @@ export function ReportsScreen({ store }: Props) {
 
   const comparisonRows = report && previousReport ? [
     { label: 'صافي المبيعات', current: report.sales, previous: previousReport.sales },
-    { label: 'الربح التقديري قبل الأجور', current: report.profit, previous: previousReport.profit },
+    ...(report.profitAvailable && previousReport.profitAvailable ? [{ label: 'الربح التقديري قبل الأجور', current: report.profit, previous: previousReport.profit }] : []),
     { label: 'المصروفات', current: report.expenses, previous: previousReport.expenses },
     { label: 'صافي المشتريات', current: report.netPurchaseAmount, previous: previousReport.netPurchaseAmount },
     { label: 'صافي الحركة النقدية', current: report.netCashFlow, previous: previousReport.netCashFlow },
@@ -137,7 +148,7 @@ export function ReportsScreen({ store }: Props) {
     <main className="page-reports mx-auto w-full max-w-6xl px-3 py-5 sm:px-5 md:px-8">
       <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <p className="text-xs font-bold tracking-wide text-[#0B6B65]">الصورة المالية للمحل</p>
+          <p className="text-xs font-bold tracking-wide text-[#0B6B65]">الصورة المالية للمحل · {store.name} · {activityLabels[store.activity]}</p>
           <h1 className="mt-1 text-3xl font-bold tracking-tight text-[#16324F] dark:text-slate-100">التقارير</h1>
           <p className="mt-2 max-w-xl text-sm leading-7 text-slate-500 dark:text-slate-400">افهم حركة البيع والنقد والربح من ملخص واحد، ثم راجع التفاصيل عند الحاجة.</p>
         </div>
@@ -229,13 +240,13 @@ export function ReportsScreen({ store }: Props) {
                       </div>
                       <p className="mt-2 text-xs font-bold text-slate-600 dark:text-slate-300">{item.label}</p>
                       <p className="mt-1 text-[10px] tabular-nums text-slate-500">{formatMoney(item.netSales)}</p>
-                      <p className="mt-1 text-[10px] tabular-nums text-slate-500">ربح الأصناف: {formatMoney(item.profit)}</p>
+                      <p className="mt-1 text-[10px] tabular-nums text-slate-500">{item.profitAvailable ? 'الربح التقديري: ' + formatMoney(item.profit) : 'الربح غير متاح'}</p>
                     </div>
                   ))}
                 </div>
               </div>
             )}
-            <p className="mt-3 text-[11px] leading-6 text-slate-500 dark:text-slate-400">الربح الزمني تقديري للأصناف فقط؛ لا يشمل مبيعات المطاعم غير المحسوبة بتكلفة الوصفات ولا مصروف الأجور. لا تمثل الأعمدة رصيد الصندوق.</p>
+            <p className="mt-3 text-[11px] leading-6 text-slate-500 dark:text-slate-400">{report.profitAvailable ? 'الربح الزمني تقديري بعد تكلفة البضاعة والمصروفات والتالف وقبل الأجور.' : 'لا يظهر ربح كلي للفترة لوجود حركات مطعم دون تكلفة وصفات موثقة؛ لا يُفترض أن النتيجة الجزئية تمثل ربح المحل.'} لا تمثل الأعمدة رصيد الصندوق.</p>
           </section>
 
           <section className="mt-6 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-[#10243A]">
@@ -256,6 +267,28 @@ export function ReportsScreen({ store }: Props) {
             )}
           </section>
 
+          {report.lowStockAnalysis.length > 0 && (
+            <section className="mt-6 overflow-hidden rounded-2xl border border-amber-200 bg-white dark:border-amber-800 dark:bg-[#10243A]">
+              <div className="border-b border-amber-100 px-4 py-3 dark:border-amber-900">
+                <h2 className="font-bold text-[#16324F] dark:text-slate-100">الأصناف والخيارات التي تحتاج إعادة طلب</h2>
+                <p className="mt-1 text-xs text-slate-500">يقارن الرصيد الحالي بحد التنبيه المسجل لكل صنف أو خيار مثل المقاس واللون والموديل.</p>
+              </div>
+              <div className="overflow-x-auto">
+                <table className="min-w-[620px] w-full text-right text-sm">
+                  <thead><tr className="bg-amber-50 text-xs text-amber-900 dark:bg-amber-950/30 dark:text-amber-100">
+                    <th className="px-4 py-3 font-semibold">الصنف / الخيار</th><th className="px-4 py-3 font-semibold">الرصيد الحالي</th><th className="px-4 py-3 font-semibold">حد إعادة الطلب</th><th className="px-4 py-3 font-semibold">النقص</th>
+                  </tr></thead>
+                  <tbody>{report.lowStockAnalysis.map(item => (
+                    <tr key={item.key} className="border-t border-slate-100 dark:border-slate-700">
+                      <td className="px-4 py-3 font-bold">{item.productName}{item.variantLabel && <span className="block text-xs font-normal text-slate-500">{item.variantLabel}</span>}</td>
+                      <td className="px-4 py-3 tabular-nums">{item.quantity}</td><td className="px-4 py-3 tabular-nums">{item.reorderLevel}</td><td className="px-4 py-3 font-bold tabular-nums text-amber-700 dark:text-amber-300">{item.shortage}</td>
+                    </tr>
+                  ))}</tbody>
+                </table>
+              </div>
+            </section>
+          )}
+
           {report.unresolvedCancellationCount > 0 && <p role="alert" className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">تعذر تحديد تاريخ عكس {report.unresolvedCancellationCount} فاتورة ملغاة من السجلات. استُبعدت مؤقتاً من الأرقام؛ التقرير التاريخي يحتاج إلى مراجعة قبل الاعتماد.</p>}
           {(report.periodClosingCustomerDebt === null || report.periodClosingSupplierDebt === null) && <p role="alert" className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">تعذر مطابقة بعض الديون التاريخية مع سجلاتها؛ الأرصدة غير المتاحة لم تُقدّر أو تستبدل بالرصيد الحالي.</p>}
           {report.payrollSyncMismatch && <p role="alert" className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">سجل الأجور السحابي لا يطابق النسخة المالية المحلية بعد. زامن المحل وأعد تحميل التقرير؛ الربح بعد الأجور غير متاح مؤقتاً.</p>}
@@ -265,11 +298,11 @@ export function ReportsScreen({ store }: Props) {
               <div className="absolute -left-12 -top-16 h-48 w-48 rounded-full border border-white/10"/>
               <div className="absolute -bottom-24 right-1/3 h-56 w-56 rounded-full border border-white/10"/>
               <div className="relative">
-                <div className="flex items-center gap-2 text-sm font-semibold text-white/75"><TrendingUp size={17}/> صافي الربح التقديري قبل الأجور</div>
-                <p className="mt-4 text-3xl font-bold tracking-tight tabular-nums sm:text-4xl">{formatMoney(report.profit)}</p>
-                <p className="mt-2 text-xs text-white/75">لا يشمل استحقاقات أجور الموظفين من سجل الأجور المستقل.</p>
+                <div className="flex items-center gap-2 text-sm font-semibold text-white/75"><TrendingUp size={17}/> {report.profitAvailable ? 'صافي الربح التقديري قبل الأجور' : 'الربح الكلي غير متاح حالياً'}</div>
+                <p className="mt-4 text-3xl font-bold tracking-tight tabular-nums sm:text-4xl">{report.profitAvailable ? formatMoney(report.profit) : 'غير متاح'}</p>
+                <p className="mt-2 text-xs text-white/75">{report.profitAvailable ? 'لا يشمل استحقاقات أجور الموظفين من سجل الأجور المستقل.' : 'توجد مبيعات أو مرتجعات مطعم دون تكلفة وصفات موثقة؛ لن نعرض ربحاً أو خسارة كلية غير دقيقة.'}</p>
                 {report.profitAfterPayroll !== null && report.profitAfterPayroll < 0 && <p role="status" className="mt-2 rounded-lg bg-white/15 p-2 text-sm">بعد احتساب الأجور توجد خسارة تقديرية قدرها {formatMoney(Math.abs(report.profitAfterPayroll))}. هذا الحساب لا يصرف أي مبلغ من الصندوق.</p>}
-                <p className="mt-3 max-w-sm text-xs leading-6 text-white/70">قيمة تقديرية للفترة المحددة، تعتمد على تكاليف الأصناف المسجلة.</p>
+                <p className="mt-3 max-w-sm text-xs leading-6 text-white/70">{report.profitAvailable ? 'قيمة تقديرية للفترة المحددة، تعتمد على تكاليف الأصناف والمصروفات المسجلة.' : 'أكمل تسجيل تكاليف الوصفات والمكونات حتى يصبح حساب الربح الكلي ممكناً.'}</p>
                 <div className="mt-6 flex flex-wrap gap-x-6 gap-y-2 border-t border-white/15 pt-4">
                   <div><p className="text-[11px] text-white/65">المبيعات الصافية</p><p className="mt-1 text-lg font-bold tabular-nums">{formatMoney(report.sales)}</p></div>
                   <div><p className="text-[11px] text-white/65">قبل المرتجعات والإلغاءات</p><p className="mt-1 text-lg font-bold tabular-nums">{formatMoney(report.grossSales)}</p></div>
@@ -303,7 +336,7 @@ export function ReportsScreen({ store }: Props) {
           {report.hasUnknownCosts && (
             <div className="mt-4 flex items-start gap-3 rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm leading-7 text-amber-950 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-100" role="status">
               <AlertTriangle className="mt-1 shrink-0" size={18}/>
-              <p>بعض التكاليف غير معروفة ({report.unknownCostLineCount} سطر منتجات، ومبيعات مطاعم بقيمة {formatMoney(report.unknownCostSalesTotal)} دون وصفات تكلفة). الربح المعروض يستبعد إيراد المطاعم من حساب الربح حتى تُسجل تكلفة مكوناتها.</p>
+              <p>{report.unknownCostLineCount > 0 ? `توجد ${report.unknownCostLineCount} أسطر بيع لأصناف لم تُسجل لها تكلفة معروفة. ` : ''}{report.restaurantSummary.invoiceCount > 0 || report.restaurantSummary.returnCount > 0 ? `توجد حركات مطعم بصافي ${formatMoney(report.unknownCostSalesTotal)} دون تكلفة وصفات موثقة. ` : ''}لا نعرض الربح الكلي للفترة حتى تكتمل تكاليف المبيعات ذات الصلة.</p>
             </div>
           )}
 
@@ -383,7 +416,7 @@ export function ReportsScreen({ store }: Props) {
 
           <section className="mt-7 overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-[#10243A]">
             <div className="flex items-center justify-between gap-3 border-b border-slate-100 px-5 py-4 dark:border-slate-700">
-              <div><h2 className="font-bold text-[#16324F] dark:text-slate-100">الكمية المباعة لكل منتج</h2><p className="mt-1 text-xs text-slate-500">الأصناف مرتبة في قائمة سهلة للمراجعة</p></div>
+              <div><h2 className="font-bold text-[#16324F] dark:text-slate-100">الكمية المباعة لكل صنف</h2><p className="mt-1 text-xs text-slate-500">الكميات المباعة بعد خصم المرتجعات؛ تفاصيل الخيارات تظهر في تحليل المقاسات والألوان والموديلات</p></div>
               <span className="grid h-10 w-10 place-items-center rounded-xl bg-[#EAF0F5] text-[#16324F] dark:bg-white/5 dark:text-slate-200"><Package size={19}/></span>
             </div>
             {report.productQuantities.length === 0 ? (
@@ -420,6 +453,30 @@ export function ReportsScreen({ store }: Props) {
                       <td className="px-3 py-3.5 tabular-nums">{item.byType.sale_return}</td><td className="px-3 py-3.5 tabular-nums">{item.byType.purchase_return}</td><td className="px-3 py-3.5 tabular-nums">{item.byType.damage}</td>
                       <td className="px-3 py-3.5 tabular-nums">{item.byType.count}</td><td className="px-3 py-3.5 tabular-nums">{item.byType.sale_cancel}</td><td className="px-3 py-3.5 tabular-nums">{item.byType.purchase_cancel}</td>
                       <td className="px-3 py-3.5 font-bold tabular-nums">{item.quantityChange}</td><td className="px-3 py-3.5 tabular-nums">{formatMoney(item.costImpact)}</td>
+                    </tr>
+                  ))}</tbody>
+                </table>
+              </div>
+            </section>
+          )}
+
+          {report.variantStockMovementAnalysis.length > 0 && (
+            <section className="mt-7 overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-[#10243A]">
+              <div className="border-b border-slate-100 px-5 py-4 dark:border-slate-700">
+                <h2 className="font-bold text-[#16324F] dark:text-slate-100">حركة المخزون حسب المقاس واللون والموديل</h2>
+                <p className="mt-1 text-xs leading-6 text-slate-500">تفصيل مستقل لكل خيار مسجل للمنتج؛ الأرقام تمثل الحركات خلال الفترة ولا تمثل الرصيد الحالي.</p>
+              </div>
+              <div className="overflow-x-auto">
+                <table className="min-w-[980px] w-full text-right text-sm">
+                  <thead><tr className="bg-slate-50 text-xs text-slate-500 dark:bg-white/5 dark:text-slate-300">
+                    <th className="px-4 py-3 font-semibold">المنتج والخيار</th><th className="px-4 py-3 font-semibold">شراء</th><th className="px-4 py-3 font-semibold">بيع</th><th className="px-4 py-3 font-semibold">مرتجع بيع</th><th className="px-4 py-3 font-semibold">مرتجع شراء</th><th className="px-4 py-3 font-semibold">تالف</th><th className="px-4 py-3 font-semibold">جرد</th><th className="px-4 py-3 font-semibold">صافي التغير</th><th className="px-4 py-3 font-semibold">أثر التكلفة</th>
+                  </tr></thead>
+                  <tbody>{report.variantStockMovementAnalysis.map(item => (
+                    <tr key={item.variantId} className="border-t border-slate-100 dark:border-slate-700">
+                      <td className="px-4 py-3 font-bold">{item.productName}<span className="block text-xs font-normal text-slate-500">{item.variantLabel} · {item.movementCount} حركة</span></td>
+                      <td className="px-4 py-3 tabular-nums">{item.byType.purchase}</td><td className="px-4 py-3 tabular-nums">{item.byType.sale}</td><td className="px-4 py-3 tabular-nums">{item.byType.sale_return}</td>
+                      <td className="px-4 py-3 tabular-nums">{item.byType.purchase_return}</td><td className="px-4 py-3 tabular-nums">{item.byType.damage}</td><td className="px-4 py-3 tabular-nums">{item.byType.count}</td>
+                      <td className="px-4 py-3 font-bold tabular-nums">{item.quantityChange}</td><td className="px-4 py-3 tabular-nums">{formatMoney(item.costImpact)}</td>
                     </tr>
                   ))}</tbody>
                 </table>
