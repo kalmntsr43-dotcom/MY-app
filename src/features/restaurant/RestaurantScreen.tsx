@@ -275,6 +275,44 @@ export function RestaurantScreen({ store }: Props) {
     }
   }
 
+  useEffect(() => {
+    if (!pendingOrderAttempt) return
+    let active = true
+    const retry = async () => {
+      if (!active || !navigator.onLine || actionLock.current) return
+      actionLock.current = true
+      setBusy(true)
+      try {
+        const input = JSON.parse(pendingOrderAttempt.fingerprint)
+        if (!Array.isArray(input.lines) || !input.lines.length) throw new Error('تفاصيل الطلب المعلق غير صالحة.')
+        await createRestaurantOrderCloud(store.id, input, pendingOrderAttempt.key)
+        localStorage.removeItem(attemptStorageKey)
+        if (!active) return
+        setPendingOrderAttempt(null)
+        setCart([])
+        setCustomerLabel('')
+        setTableLabel('')
+        setOrderNote('')
+        setOrderError('')
+        setNotice('تم تأكيد الطلب المعلق بعد عودة الاتصال.')
+        try {
+          const next = await loadRestaurantWorkspace(store.id)
+          if (active) setWorkspace(next)
+        } catch { /* Order is already confirmed. */ }
+      } catch {
+        if (active) setOrderError('لم يتأكد حفظ الطلب المعلق. احتفظنا به لإعادة المحاولة.')
+      } finally {
+        actionLock.current = false
+        if (active) setBusy(false)
+      }
+    }
+    window.addEventListener('online', retry)
+    return () => {
+      active = false
+      window.removeEventListener('online', retry)
+    }
+  }, [pendingOrderAttempt, store.id, attemptStorageKey])
+
   const cartTotal = cart.reduce((sum, line) => sum + line.lineTotalYer, 0)
   const ordersToday = workspace.orders.filter((order) => order.createdAt.slice(0, 10) === new Date().toISOString().slice(0, 10))
   const orderTotalToday = ordersToday.filter((order) => order.status !== 'cancelled').reduce((sum, order) => sum + order.totalYer, 0)
