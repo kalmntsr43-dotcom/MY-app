@@ -278,3 +278,12 @@ it('attributes legacy returns to the original variant and category even outside 
   expect(report.variantProfitability[0]).toMatchObject({netSales:-500,netCost:-300,grossProfit:-200})
   expect(report.variantProfitability[0].name).toContain('أحمر')
 })
+
+it('matches legacy purchase returns to the original invoice variant', async () => {
+  const timestamp = new Date().toISOString()
+  const base = {storeId:'s1',createdAt:timestamp,updatedAt:timestamp}
+  await db.purchases.put({...base,id:'variant-purchase',dateKey:'2026-12-05',supplierId:'supplier1',status:'confirmed',idempotencyKey:'variant-purchase-key',total:500,cashPaid:500,creditPaid:0,lines:[{lineId:'variant-line',productId:'p1',variantId:'v1',variantLabelSnapshot:'أحمر',quantity:1,enteredQuantity:1,enteredUnit:'piece',unitCost:500,lineTotal:500}]})
+  await db.purchaseReturns.put({...base,id:'variant-purchase-return',dateKey:'2026-12-06',purchaseId:'variant-purchase',idempotencyKey:'variant-purchase-return-key',totalAmount:500,lines:[{purchaseLineId:'variant-line',productId:'p1',quantity:1,amount:500}]})
+  const report = await buildStoreReport('s1','today',new Date('2026-12-06T12:00:00+03:00'))
+  expect(report.productPurchaseAnalysis[0]).toMatchObject({variantLabel:'أحمر',netQuantity:-1,netAmount:-500})
+})
