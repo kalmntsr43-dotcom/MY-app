@@ -98,14 +98,19 @@ jobs:
           cp scripts/stage6/staff-invitations.test.sql supabase/tests/491_stage6_staff_invitations.test.sql
           cp scripts/stage6/staff-data-projection.test.sql supabase/tests/492_stage6_staff_data_projection.test.sql
           echo "Stage 6 canonical migration: ${files[0]}" | tee -a "$GITHUB_STEP_SUMMARY"
-      - name: Prepare Stage 7 candidate migration and isolated tests
+      - name: Verify Stage 7 hosted entitlement migration and prepare pending administration migration
         run: |
           set -Eeuo pipefail
-          supabase migration new stage7_account_entitlement_guard
           shopt -s nullglob
           files=(supabase/migrations/*_stage7_account_entitlement_guard.sql)
           test "${#files[@]}" -eq 1
-          cp scripts/stage7/account-entitlement-guard.sql "${files[0]}"
+          test "${files[0]}" = "supabase/migrations/20261211203040_stage7_account_entitlement_guard.sql"
+          cmp scripts/stage7/account-entitlement-guard.sql "${files[0]}"
+          supabase migration new stage7_subscription_admin_management
+          pending=(supabase/migrations/*_stage7_subscription_admin_management.sql)
+          test "${#pending[@]}" -eq 1
+          test "${pending[0]}" \> "${files[0]}"
+          cp scripts/stage7/subscription-admin-management.sql "${pending[0]}"
           cp scripts/stage7/account-entitlement-guard.test.sql supabase/tests/493_stage7_account_entitlement_guard.test.sql
           cp scripts/stage7/activation-management.test.sql supabase/tests/494_stage7_activation_management.test.sql
       - name: Apply every migration from an empty database
