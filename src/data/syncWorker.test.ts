@@ -113,7 +113,7 @@ function mockRpc() {
         error: null,
       }
     }
-    if (name === 'apply_sale_return_sync_event') {
+    if (name === 'apply_sale_return_sync_event' || name === 'apply_sale_return_sync_event_with_negative_cash') {
       return {
         data: {
           ok: true,
@@ -1246,7 +1246,7 @@ describe('ordered sync worker', () => {
     })
   })
 
-  it('keeps a cash sale return queued when local negative-cash approval has no server policy', async () => {
+  it('syncs a cash sale return with explicit negative-cash approval using the dedicated RPC', async () => {
     const rpc = mockRpc()
     const saleId = '86820000-0000-4000-8000-000000000001'
     const saleReturnId = '86820000-0000-4000-8000-000000000002'
@@ -1275,8 +1275,11 @@ describe('ordered sync worker', () => {
 
     const result = await processSyncQueue(STORE_ID)
 
-    expect(result).toMatchObject({ synced: 0, failed: 1, remaining: 1 })
-    expect(rpc).not.toHaveBeenCalled()
+    expect(result).toMatchObject({ synced: 1, failed: 0, remaining: 0 })
+    expect(rpc).toHaveBeenCalledWith('apply_sale_return_sync_event_with_negative_cash', expect.objectContaining({
+      p_local_return_id: saleReturnId, p_refund_mode: 'cash',
+      p_event_key: saleReturn.idempotencyKey,
+    }))
   })
 
   it('syncs a purchase return using mixed debt-first settlement', async () => {

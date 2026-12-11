@@ -388,8 +388,9 @@ async function applyEvent(event: SyncOutboxRecord): Promise<void> {
     }
     const refundMode = requiredString(saleReturn.refundMode, 'طريقة رد مبلغ المرتجع')
     if (refundMode !== 'cash' && refundMode !== 'credit') throw new Error('طريقة رد مبلغ المرتجع غير مدعومة.')
-    if (refundMode === 'cash' && payload.allowNegativeCash === true) {
-      throw new Error('هذا المرتجع يسمح محلياً برصيد صندوق سالب، لكن RPC الخادمية الحالية لا تدعم هذه السياسة؛ بقي الحدث محلياً بأمان.')
+    const allowNegativeCash = refundMode === 'cash' && payload.allowNegativeCash === true
+    if (payload.allowNegativeCash !== undefined && typeof payload.allowNegativeCash !== 'boolean') {
+      throw new Error('سياسة الرصيد السالب للمرتجع غير صالحة.')
     }
     if (!Array.isArray(saleReturn.lines) || saleReturn.lines.length === 0) {
       throw new Error('مرتجع البيع لا يحتوي على أسطر.')
@@ -419,7 +420,7 @@ async function applyEvent(event: SyncOutboxRecord): Promise<void> {
       localDebt = requiredString(debt.id, 'معرّف دين العميل')
     }
     entityType = 'saleReturn'
-    functionName = 'apply_sale_return_sync_event'
+    functionName = allowNegativeCash ? 'apply_sale_return_sync_event_with_negative_cash' : 'apply_sale_return_sync_event'
     args = {
       p_store_id: event.storeId,
       p_local_return_id: localId,
