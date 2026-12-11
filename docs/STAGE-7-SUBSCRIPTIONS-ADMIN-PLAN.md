@@ -22,3 +22,5 @@ Monthly 30 days and annual 365 days use the existing duration_days code contract
 - Candidate adds restricted admin list/disable RPCs using existing codes (no hashes or plaintext in results), atomic private audit for issuance/redemption/disable/status changes, blocked-admin denial on existing admin RPCs and serialized admin account status changes. No retroactive audit backfill or revocation of purchased time. 14 isolated assertions added; not live.
 
 - Running online entitlement is rechecked every 30 seconds, on reconnect and visible-page return without remounting valid workspaces; explicit deny or online verification error locks the account, clears lease and preserves rows. Activation is serialized in UI and stale response ignored on identity change. Existing signed offline behavior retained. Known code errors now get safe actionable Arabic text. CI pending.
+
+- Monthly/annual preset run 48864425860 passed all jobs, including 30-day renewal stacked onto 365-day entitlement. Added independent concurrent sessions for last code use, same-account duplicate use, and a committed block winning before redemption. No test writes to hosted data. New run pending.

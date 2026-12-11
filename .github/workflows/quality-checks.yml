@@ -122,6 +122,8 @@ jobs:
         run: bash scripts/test-stage5-legacy-review-concurrency.sh
       - name: Verify concurrent staff invitation and role updates
         run: bash scripts/test-stage6-staff-concurrency.sh
+      - name: Verify concurrent activation redemptions and account blocking
+        run: bash scripts/test-stage7-activation-concurrency.sh
       - name: Set up Node for Stage 5 browser sync
         uses: actions/setup-node@v4
         with:
