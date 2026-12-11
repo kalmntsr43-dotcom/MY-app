@@ -135,6 +135,7 @@ it('exports customer balances and rule-based insights', () => {
 it('keeps restaurant-only rows and trend labels out of non-restaurant activity exports', () => {
   const csv = buildReportCsv(report, 'grocery')
   expect(csv).not.toContain('المطاعم')
+  expect(csv).not.toContain('مطعم')
   expect(csv).not.toContain('صافي مبيعات المطعم:')
   expect(csv).toContain('"حركة خيارات المخزون","هاتف","128GB · أسود"')
   expect(csv).toContain('"إعادة الطلب","هاتف","128GB · أسود"')
