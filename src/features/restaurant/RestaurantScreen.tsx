@@ -9,6 +9,7 @@ import {
   hasLegacyRestaurantWorkspace,
   updateRestaurantOrderStatus,
   validateRestaurantMenuItem,
+  type RestaurantAddon,
   type RestaurantMenuItem,
   type RestaurantOrder,
   type RestaurantOrderLine,
@@ -54,6 +55,7 @@ export function RestaurantScreen({ store }: Props) {
   const [tableLabel, setTableLabel] = useState('')
   const [orderNote, setOrderNote] = useState('')
   const [cart, setCart] = useState<RestaurantOrderLine[]>([])
+  const [addonSelection, setAddonSelection] = useState<{ item: RestaurantMenuItem; portion: RestaurantMenuItem['portions'][number]; selectedIds: string[] } | null>(null)
   const [orderError, setOrderError] = useState('')
   const [busy, setBusy] = useState(false)
   const actionLock = useRef(false)
@@ -233,9 +235,14 @@ export function RestaurantScreen({ store }: Props) {
     }
   }
 
-  function addCartLine(item: RestaurantMenuItem, portion: RestaurantMenuItem['portions'][number]) {
+  function addCartLine(item: RestaurantMenuItem, portion: RestaurantMenuItem['portions'][number], selectedAddons: RestaurantAddon[] = []) {
     if (actionLock.current) return
     setOrderError('')
+    const addons = selectedAddons.map((addon) => ({
+      addonId: addon.id,
+      labelSnapshot: addon.label,
+      unitPriceYer: addon.priceYer,
+    }))
     const line: RestaurantOrderLine = {
       id: uid(),
       menuItemId: item.id,
@@ -244,13 +251,27 @@ export function RestaurantScreen({ store }: Props) {
       portionLabelSnapshot: portion.label,
       quantity: 1,
       unitPriceYer: portion.priceYer,
-      addons: [],
-      lineTotalYer: calculateRestaurantLineTotal(portion.priceYer, 1, []),
+      addons,
+      lineTotalYer: calculateRestaurantLineTotal(portion.priceYer, 1, selectedAddons),
     }
     setCart((current) => [...current, line])
-    setNotice(`أُضيف ${item.name} — ${portion.label} إلى الطلب.`)
+    setNotice('أُضيف ' + item.name + ' — ' + portion.label + (addons.length ? ' مع الإضافات المحددة' : '') + ' إلى الطلب.')
   }
 
+  function choosePortion(item: RestaurantMenuItem, portion: RestaurantMenuItem['portions'][number]) {
+    if (item.addons.length === 0) {
+      addCartLine(item, portion)
+      return
+    }
+    setAddonSelection({ item, portion, selectedIds: [] })
+  }
+
+  function confirmAddonSelection() {
+    if (!addonSelection) return
+    const selected = addonSelection.item.addons.filter((addon) => addonSelection.selectedIds.includes(addon.id))
+    addCartLine(addonSelection.item, addonSelection.portion, selected)
+    setAddonSelection(null)
+  }
   function changeCartQuantity(lineId: string, delta: number) {
     if (actionLock.current || pendingOrderAttempt) return
     const line = cart.find((item) => item.id === lineId)
@@ -477,7 +498,7 @@ export function RestaurantScreen({ store }: Props) {
                 {activeItems.map((item) => <article key={item.id} className="rounded-2xl border border-slate-200 p-3">
                   <div className="mb-3 flex items-center justify-between gap-2"><div><h3 className="font-black text-[#0f2a47]">{item.name}</h3>{item.category && <p className="mt-0.5 text-xs text-slate-500">{item.category}</p>}</div><span className="text-xs font-bold text-slate-400">{item.portions.length} حصص</span></div>
                   <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-                    {item.portions.map((portion) => <button key={portion.id} type="button" disabled={busy} onClick={() => addCartLine(item, portion)} className="flex min-h-[76px] flex-col items-center justify-center gap-1 rounded-xl border border-emerald-200 bg-emerald-50/60 p-2 text-center transition hover:border-emerald-700 hover:bg-emerald-100 active:scale-[.98] disabled:opacity-50 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-100">
+                    {item.portions.map((portion) => <button key={portion.id} type="button" disabled={busy} onClick={() => choosePortion(item, portion)} className="flex min-h-[76px] flex-col items-center justify-center gap-1 rounded-xl border border-emerald-200 bg-emerald-50/60 p-2 text-center transition hover:border-emerald-700 hover:bg-emerald-100 active:scale-[.98] disabled:opacity-50 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-100">
                       <span className="font-extrabold text-[#0f2a47]">{portion.label}</span><strong className="text-sm tabular-nums text-[#c94d0b]">{money(portion.priceYer)}</strong><span className="text-[11px] font-bold text-slate-500">+ أضف للسلة</span>
                     </button>)}
                   </div>
@@ -538,6 +559,43 @@ export function RestaurantScreen({ store }: Props) {
           </div></div>
         </article>)}
       </section>}
+      {addonSelection && (
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/55 p-3 sm:items-center" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setAddonSelection(null) }}>
+          <section role="dialog" aria-modal="true" aria-labelledby="restaurant-addon-title" className="w-full max-w-lg rounded-2xl bg-white p-5 shadow-2xl">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h2 id="restaurant-addon-title" className="text-lg font-black text-[#0f2a47]">إضافات الطلب</h2>
+                <p className="mt-1 text-sm text-slate-500">{addonSelection.item.name} — {addonSelection.portion.label}</p>
+              </div>
+              <button type="button" onClick={() => setAddonSelection(null)} className="min-h-10 rounded-lg border border-slate-200 px-3 text-sm font-bold">إغلاق</button>
+            </div>
+            <p className="mt-4 text-sm font-bold text-slate-700">اختر الإضافات المطلوبة (اختياري):</p>
+            <div className="mt-2 max-h-[45vh] space-y-2 overflow-y-auto">
+              {addonSelection.item.addons.map((addon) => {
+                const checked = addonSelection.selectedIds.includes(addon.id)
+                return (
+                  <label key={addon.id} className="flex min-h-12 cursor-pointer items-center justify-between gap-3 rounded-xl border border-slate-200 px-3 py-2">
+                    <span className="flex min-w-0 items-center gap-3">
+                      <input type="checkbox" checked={checked} onChange={(event) => setAddonSelection((current) => current ? {
+                        ...current,
+                        selectedIds: event.target.checked
+                          ? [...current.selectedIds, addon.id]
+                          : current.selectedIds.filter((id) => id !== addon.id),
+                      } : current)} />
+                      <span className="font-bold text-slate-800">{addon.label}</span>
+                    </span>
+                    <strong className="shrink-0 text-sm tabular-nums text-[#c94d0b]">{addon.priceYer ? '+ ' + money(addon.priceYer) : 'مجاناً'}</strong>
+                  </label>
+                )
+              })}
+            </div>
+            <div className="mt-4 flex flex-col-reverse gap-2 sm:flex-row">
+              <button type="button" onClick={() => setAddonSelection(null)} className="min-h-12 flex-1 rounded-xl border border-slate-200 px-4 font-bold text-slate-700">إلغاء</button>
+              <button type="button" onClick={confirmAddonSelection} className="min-h-12 flex-1 rounded-xl bg-[#0f2a47] px-4 font-extrabold text-white">إضافة إلى الطلب</button>
+            </div>
+          </section>
+        </div>
+      )}
     </div>
   )
 }
