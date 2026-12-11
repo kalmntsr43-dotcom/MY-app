@@ -2,7 +2,7 @@
 
 - Date: 2026-12-11
 - Branch: `master`
-- Status: IN PROGRESS — local acceptance, cloud invoice parity and live migration verification have advanced; closure remains blocked by remaining cloud/local policy parity and migration-history reconciliation. Physical device testing and deployment are separately deferred.
+- Status: ENGINEERING ACCEPTANCE PASSED — Stage 3 scoped automated application, database, browser, concurrency and effective public schema gates passed at `3b12beaf`. Physical device acceptance and public deployment remain deferred to Stage 10; historical migration provenance exceptions are recorded separately.
 - Scope: the operational cycle from POS/cart checkout through supplier goods receipt and stock control. Stage 4 remains responsible for the broader accounting, cash, profit and financial reporting expansion.
 - Release boundary: no Vercel deployment or public release in this stage.
 
@@ -193,3 +193,27 @@ A package is not complete until all relevant conditions pass:
 - Latest migration history comparison: all five new previously applied migration bodies match exactly; ten historical live-only bodies restored. Two repo-only names, 33 existing version differences, 12 existing text differences and 11 missing historical bodies remain unresolved as provenance; effective live-vs-clean schema comparison still required. Do not bulk push or rewrite history blindly.
 - No Vercel deployment; no real business data was inserted to test. No physical Android/iPhone testing. Stage exit requires verification of newest carrying ledger, effective-schema audit, and remaining gate coverage; do not represent it as fully closed until then.
 
+
+## 2026-12-11 — final engineering acceptance (supersedes earlier progress notes)
+
+Verified application/code baseline: `3b12beaf3a9cd86fd8769d4ab125ff2df703d7e2`. Final full CI: [48825085203](https://github.com/kalmntsr43-dotcom/MY-app/actions/runs/48825085203), all three jobs succeeded.
+
+| Gate | Evidence |
+|---|---|
+| Full application tests | 65 files, 605 tests passed; lint and production bundle passed |
+| Clean database | All migrations applied from empty database; 50 SQL test files, 722 assertions passed |
+| Browser | Phone-sized Chromium/real IndexedDB: active sale, purchase, count, damage, return, duplicate submission, receipt and reload reconciliation |
+| Concurrency | Cloud-link retries; variant retries and snapshot lock orders; sale-before-close and close-before-sale; concurrent cash purchases cannot overdraw |
+| Inventory and returns | Simple and variant deficits, weight/carton valuation, physical carrying-value ledger distinct from estimated economic COGS; local/cloud reconciliation |
+| Privileges | Direct variant mutation denied; safe quantity read preserved; cost/valuation hidden from unauthorized users; durable snapshot request keys restored with materialization and read-time redaction |
+| Live | Three final migrations applied after CI; exact stored SQL bodies verified; no live sales or purchases created by tests |
+
+Final fixes:
+- `4b71ab6e`: repair unapplied carrying ledger migration so column substitution cannot rewrite the PL/pgSQL variable `v_cost_impact`. Run 48823498581 passed 707 SQL assertions.
+- `212745cd`: remove direct variant writes and excess anonymous permissions, preserve authorized RPCs and safe reads; verify employee FK coverage without duplicate indexes. Run 48824277324 passed 715 SQL assertions.
+- `1a6edfa7` and `3b12beaf`: restore durable snapshot request idempotency on live and retain redaction at snapshot creation and read time, with explicit carrying-value confidentiality tests. Final 722 SQL assertions.
+- Repo migration versions 20261211182000, 20261211183000, 20261211184000 correspond respectively to live 20261211162026, 20261211162453, 20261211162839. Exact bodies match.
+
+Effective schema comparison: 50/50 managed tables, 514/514 columns, 358/358 constraints, 59/59 policies, 49/49 triggers identical under the recorded fingerprint scope. All 96 public non-extension functions accounted for: 88 byte-level fingerprints equal; the remaining 8 have equivalent SQL lexical tokens and identical anon/authenticated execution privileges. The previously substantive snapshot-function difference is now resolved. 239 indexes identical; nine clean-only employee FK indexes are redundant relative to existing live coverage (all public FKs have valid leading-column indexes). Two inaccessible legacy tables `app_access` and `movements` are preserved on live, not deleted. Historical provenance gaps (11 unavailable originals, two repo-only names, historical version/body differences) are documented and are not evidence of current managed Stage 3 behavior drift. No history rewrite or bulk migration push performed.
+
+Limitations: the fingerprint compares specified public catalog objects and selected effective API grants, not every private schema, platform setting, column ACL, or external deployment. The existing project-wide security advisor warnings remain outside this stage closure (including authorized SECURITY DEFINER RPCs, anonymous authentication and leaked-password protection). Browser coverage is not a physical Android/iPhone test, camera/scanner test, or end-to-end live cloud UI session. The owner device/release acceptance remains at Stage 10. No Vercel deployment; no Stage 4 changes started.

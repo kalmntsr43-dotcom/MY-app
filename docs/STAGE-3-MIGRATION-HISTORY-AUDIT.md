@@ -94,3 +94,23 @@ These are not all interchangeable by name. Preserve stored bodies, identify depe
 
 At commit `a5b3d83d`, restored all ten previously live-only migration bodies verbatim under their original versions in the repository. They were already applied on live, so were not executed there again. Clean replay passed. Restored lot-adjustment guards revealed a real mismatch in local reversal policy; fixed local conservative return/cancel protection and regression scenarios at `c85db9f3` / `b4cd979a`. Run `48822236659` passed 49 SQL files / 704 assertions, 605 app tests, concurrency and browser.
 Five new Stage 3 applied migrations also matched the stored live SQL bodies exactly. Before the additional carrying ledger: 101 repository migration files and 99 live ledger entries, with no live-only names remaining; two repo-only names remain. Existing historical version/text differences and the 11 unavailable originals still require effective-schema evidence. No migration IDs were modified, and no bulk push was executed.
+
+## 2026-12-11 — final effective schema verification
+
+Fingerprint source: `supabase/diagnostics/stage3_schema_fingerprint.sql`; clean database evidence from final CI run `48825085203`, job `150124011681`, code `3b12beaf`. Live comparison executed read-only after applying the three final migrations; all three stored SQL bodies matched exactly.
+
+| Kind | Clean | Live | Identical fingerprints | Explanation |
+|---|---:|---:|---:|---|
+| Tables | 50 | 52 | 50 | Two pre-existing inaccessible legacy tables retained |
+| Columns | 514 | 528 | 514 | 14 legacy-only columns |
+| Constraints | 358 | 360 | 358 | Two legacy primary keys |
+| Functions | 96 | 96 | 88 | Eight lexical-token equivalent functions, matching API execution grants |
+| Indexes | 248 | 241 | 239 | Nine redundant clean-only employee indexes; two legacy primary-key indexes |
+| Policies | 59 | 59 | 59 | Exact |
+| Triggers | 49 | 49 | 49 | Exact |
+
+The eight formatting-only function differences were checked by comparing SQL tokens while ignoring whitespace/comments and unquoted identifier case, preserving string/quoted identifier tokens: add_store_owner_membership, apply_day_close_sync_event, archive_product_variant_sync_event, guard_catalog_barcode_uniqueness, is_store_manager_or_owner, post_cash_adjustment, post_expense, update_product_variant_sync_event. Their anon/authenticated EXECUTE privileges matched. The ninth original difference, begin_store_snapshot, was substantive: live had lost durable private request-key tracking due to historical migration order. Fixed by `20261211184000_stage3_snapshot_request_alignment.sql`, preserving materialized cost redaction. Exact final fingerprint matches.
+
+Variant table privilege difference corrected by `20261211183000_stage3_schema_access_alignment.sql`: no direct API insert/update/delete; authenticated safe-column SELECT remains; anonymous read and sensitive value SELECT denied. Its conditional employee index reconciliation adds only if coverage is missing. Read-only FK coverage query returned no missing public FK indexes; redundant clean-only indexes were not manufactured on live. Both legacy tables (`app_access`, `movements`) remain RLS-enabled and inaccessible to anon/authenticated; no deletion.
+
+The effective-schema gate is satisfied for the measured managed Stage 3 scope; historical provenance remains qualified, not falsified: 11 original SQL bodies unavailable, two repo-only names and historical version/body discrepancies. No rewriting migration history or replaying old data-affecting SQL. The fingerprint does not certify unmeasured private/platform settings or all column grants. Security advisor findings remain a project-wide hardening concern. Physical owner device and live release acceptance deferred; automated Stage 3 engineering checks passed.
