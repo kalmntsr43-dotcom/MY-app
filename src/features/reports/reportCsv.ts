@@ -28,7 +28,12 @@ export function buildReportCsv(report: ReportData): string {
     ['المشتريات الآجلة', report.purchaseCreditPaid],
   ]
   for (const [label, value] of summary) rows.push(['الملخص', label, '', '', value])
-  rows.push(['تنبيه', 'استحقاقات الموظفين', '', '', '', '', '', 'الربح لا يشمل استحقاقات سجل الأجور المستقل'])
+  if (report.payrollExpense !== null && report.profitAfterPayroll !== null) {
+    rows.push(['الملخص', 'صافي مصروف الأجور', '', '', report.payrollExpense])
+    rows.push(['الملخص', 'الربح التقديري بعد الأجور', '', '', report.profitAfterPayroll])
+  } else {
+    rows.push(['تنبيه', 'استحقاقات الموظفين', '', '', '', '', '', 'الربح لا يشمل استحقاقات سجل الأجور المستقل'])
+  }
   if (report.hasUnknownCosts) rows.push(['تنبيه', 'تكاليف شراء غير معروفة', '', report.unknownCostLineCount, '', '', '', 'الربح تقديري'])
   for (const item of report.productQuantities) rows.push(['كميات المنتجات', item.name, '', item.quantity])
   for (const item of report.categoryProfitability) {
