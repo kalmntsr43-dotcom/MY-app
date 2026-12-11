@@ -270,7 +270,15 @@ export function QuickSaleScreen({ store }: Props) {
   async function restoreCart(cart: SuspendedCart) {
     setError('')
     try {
+      if (cart.storeId !== store.id) throw new Error('هذه السلة لا تخص المحل الحالي؛ احتفظنا بها دون تعديل.')
+      if (!Array.isArray(cart.lines) || cart.lines.length === 0) throw new Error('السلة المعلقة فارغة أو غير صالحة؛ احتفظنا بها للمراجعة.')
+      if (!Number.isSafeInteger(cart.discount) || cart.discount < 0) throw new Error('خصم السلة المعلقة غير صالح؛ احتفظنا بها للمراجعة.')
+      if (cart.customerId) {
+        const customer = await db.customers.get(cart.customerId)
+        if (!customer || customer.storeId !== store.id) throw new Error('عميل السلة المعلقة لم يعد متاحاً في هذا المحل؛ احتفظنا بالسلة للمراجعة.')
+      }
       const restored: CartLine[] = []
+      let grossTotal = 0
       for (const line of cart.lines) {
         const product = await db.products.get(line.productId)
         if (!product || product.storeId !== store.id || product.archived) {
@@ -280,12 +288,17 @@ export function QuickSaleScreen({ store }: Props) {
             !Number.isSafeInteger(line.unitPrice) || line.unitPrice < 0) {
           throw new Error('تحتوي السلة المعلقة على كمية أو سعر غير صالح؛ احتفظنا بها للمراجعة.')
         }
+        let stockQuantity: number
         try {
-          unitQuantity(line.quantity, product, line.unit)
+          stockQuantity = unitQuantity(line.quantity, product, line.unit)
         } catch {
           throw new Error('تغيرت وحدة أحد الأصناف منذ تعليق السلة؛ احتفظنا بالسلة للمراجعة.')
         }
-        const allProductVariants = await db.productVariants.where('productId').equals(product.id).toArray()
+        if (!Number.isSafeInteger(stockQuantity) || stockQuantity <= 0) throw new Error('تحويل كمية أحد الأصناف غير صالح؛ احتفظنا بالسلة للمراجعة.')
+        const lineTotal = line.quantity * line.unitPrice
+        if (!Number.isSafeInteger(lineTotal) || !Number.isSafeInteger(grossTotal + lineTotal)) throw new Error('إجمالي السلة المعلقة يتجاوز الحد المالي الآمن؛ احتفظنا بها للمراجعة.')
+        grossTotal += lineTotal
+        const allProductVariants = await db.productVariants.where('productId').equals(product.id).filter((item) => !item.archived).toArray()
         const variant = line.variantId ? await db.productVariants.get(line.variantId) : undefined
         if (line.variantId) {
           if (!variant || variant.storeId !== store.id || variant.productId !== product.id || variant.archived) {
@@ -306,6 +319,7 @@ export function QuickSaleScreen({ store }: Props) {
       if (restored.length !== cart.lines.length) {
         throw new Error('تعذر استعادة جميع أصناف السلة؛ احتفظنا بها ولم نحذفها.')
       }
+      if (cart.discount > grossTotal) throw new Error('خصم السلة المعلقة أكبر من إجماليها؛ احتفظنا بها للمراجعة.')
       await db.suspendedCarts.delete(cart.id)
       setLines(restored)
       setDiscount(String(cart.discount))
