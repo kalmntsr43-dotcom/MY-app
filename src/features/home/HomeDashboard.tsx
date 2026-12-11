@@ -28,7 +28,7 @@ const emptyData: DashboardData = {
 
 const shortcuts = [
   { to: '/cash', title: 'الصندوق وإقفال اليوم', detail: 'راجع النقد والمصروفات وطابق الرصيد', icon: Wallet },
-  { to: '/products', title: 'إدارة الأصناف', detail: 'راجع المنتجات والأسعار وتفاصيل الأصناف', icon: Package },
+  { to: '/products', title: 'إدارة الأصناف', detail: 'راجع الأسعار والباركود ووحدات التعبئة وتفاصيل الأصناف', icon: Package },
   { to: '/purchases', title: 'تسجيل مشتريات', detail: 'أضف فاتورة توريد جديدة', icon: Plus },
   { to: '/inventory', title: 'مراجعة المخزون', detail: 'تابع الكميات والنواقص والجرد', icon: Boxes },
   { to: '/debts', title: 'متابعة الديون', detail: 'تحصيل العملاء وسداد الموردين', icon: HandCoins },
@@ -179,7 +179,7 @@ export function HomeDashboard({ store }: Props) {
                     <article key={card.label} className="dashboard-metric min-w-0 dark:border-slate-700 dark:bg-slate-900 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_3px_14px_rgba(15,34,56,0.035)] sm:p-5">
                       <div className="flex items-center justify-between gap-3">
                         <p className="text-sm font-bold text-slate-600">{card.label}</p>
-                        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-orange-50 text-[#c94d0b]"><Icon size={19} /></span>
+                        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--control-soft)] text-[var(--control-focus)]"><Icon size={19} /></span>
                       </div>
                       <p className="mt-3 break-words text-2xl font-black tabular-nums text-[#0f2238] dark:text-slate-100 sm:text-[1.75rem]">{card.value}</p>
                       <p className="mt-1 text-xs leading-5 text-slate-500">{card.hint}</p>
