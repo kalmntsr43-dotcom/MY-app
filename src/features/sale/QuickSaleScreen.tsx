@@ -12,7 +12,8 @@ import { BarcodeScanner } from '../barcode/BarcodeScanner'
 import { findProductBarcodeMatch } from './barcodeLookup'
 import { filterPosProducts } from './posSearch'
 import { normalizeYemenPhone } from '../../domain/phone'
-import { createArabicPdf, sharePdfViaWhatsApp } from '../../domain/pdfShare'
+import { createArabicPdf, sharePdfViaSystem, sharePdfViaWhatsApp } from '../../domain/pdfShare'
+import { buildReceiptPrintCss, getPrintPreferences } from '../../domain/printPreferences'
 
 function escapeHtml(value: string): string {
   const replacements: Record<string, string> = {
@@ -451,62 +452,31 @@ export function QuickSaleScreen({ store }: Props) {
     }
   }
 
+
   function printReceipt(sale: Sale) {
     const win = window.open('', '_blank', 'width=420,height=720')
-    if (!win) {
-      setError('المتصفح منع فتح نافذة الطباعة')
-      return
-    }
+    if (!win) { setError('المتصفح منع فتح نافذة الطباعة'); return }
+    const printCss = buildReceiptPrintCss(getPrintPreferences(store.id))
     const rows = sale.lines.map((line) => {
       const product = products.find((item) => item.id === line.productId)
       return `<tr><td>${escapeHtml(product?.name ?? line.productId)}${line.variantLabelSnapshot ? ` · ${escapeHtml(line.variantLabelSnapshot)}` : ''}</td><td>${line.enteredQuantity} ${saleUnitLabel(line.enteredUnit)}</td><td>${formatMoney(line.lineTotal)}</td></tr>`
     }).join('')
-    win.document.write(`<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>فاتورة بيع</title><style>
-      *{box-sizing:border-box}body{font-family:Tahoma,Arial,sans-serif;color:#0f2238;margin:0;padding:20px;max-width:520px;margin-inline:auto}
-      h1{font-size:20px;margin:0 0 8px;color:#0f2a47}.muted{color:#64748b;font-size:12px}
-      table{width:100%;border-collapse:collapse;margin:18px 0;font-size:13px}th,td{padding:9px 5px;border-bottom:1px solid #e2e8f0;text-align:right}
-      .totals{border-top:2px solid #0f2a47;padding-top:10px}.line{display:flex;justify-content:space-between;gap:12px;padding:5px 0;font-size:13px}
-      .grand{font-size:18px;font-weight:bold;color:#0f2a47}.actions{margin-top:20px;display:flex;gap:8px}
-      button{border:0;border-radius:8px;background:#0f2a47;color:white;padding:10px 18px;font-weight:bold}
-      @media print{body{padding:0}.actions{display:none}}
-    </style></head><body>
-      <h1>${escapeHtml(store.name)}</h1><p class="muted">فاتورة بيع · رقم ${escapeHtml(sale.id.slice(0, 8))}</p>
-      <p class="muted">التاريخ: ${escapeHtml(sale.dateKey)}</p>
+    win.document.write(`<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>فاتورة بيع</title><style>${printCss}</style></head><body>
+      <h1>${escapeHtml(store.name)}</h1><p class="muted">فاتورة بيع · رقم ${escapeHtml(sale.id.slice(0, 8))}</p><p class="muted">التاريخ: ${escapeHtml(sale.dateKey)}</p>
       <table><thead><tr><th>الصنف</th><th>الكمية</th><th>الإجمالي</th></tr></thead><tbody>${rows}</tbody></table>
-      <div class="totals">
-        <div class="line"><span>الإجمالي قبل الخصم</span><strong>${formatMoney(sale.subtotal)}</strong></div>
-        <div class="line"><span>الخصم</span><strong>${formatMoney(sale.discount)}</strong></div>
-        <div class="line grand"><span>الصافي</span><strong>${formatMoney(sale.total)}</strong></div>
-        <div class="line"><span>المدفوع نقداً</span><strong>${formatMoney(sale.cashPaid)}</strong></div>
-        <div class="line"><span>المتبقي على الحساب</span><strong>${formatMoney(sale.creditPaid)}</strong></div>
-      </div>
-      <p class="muted" style="text-align:center;margin-top:22px">شكراً لتعاملكم معنا</p>
-      <div class="actions"><button onclick="window.print()">طباعة / حفظ PDF</button><button onclick="window.close()">إغلاق</button></div>
+      <div class="totals"><div class="line"><span>الإجمالي قبل الخصم</span><strong>${formatMoney(sale.subtotal)}</strong></div><div class="line"><span>الخصم</span><strong>${formatMoney(sale.discount)}</strong></div><div class="line grand"><span>الصافي</span><strong>${formatMoney(sale.total)}</strong></div><div class="line"><span>المدفوع نقداً</span><strong>${formatMoney(sale.cashPaid)}</strong></div><div class="line"><span>المتبقي على الحساب</span><strong>${formatMoney(sale.creditPaid)}</strong></div></div>
+      <p class="muted" style="text-align:center;margin-top:22px">شكراً لتعاملكم معنا</p><div class="actions"><button onclick="window.print()">طباعة / حفظ PDF</button><button onclick="window.close()">إغلاق</button></div>
     </body></html>`)
     win.document.close()
   }
 
-  async function shareReceiptPdfWhatsApp(sale: Sale) {
-    const customer = customers.find((item) => item.id === sale.customerId)
-    const phone = customer?.phone ? normalizeYemenPhone(customer.phone) : null
-    if (!customer || !phone) {
-      setError('لإرسال الفاتورة PDF عبر واتساب، اربط الفاتورة بعميل لديه رقم هاتف صحيح.')
-      return
-    }
+  function createSaleReceiptPdf(sale: Sale): File {
     const rows = sale.lines.map((line) => {
       const product = products.find((item) => item.id === line.productId)
-      return {
-        label: product?.name ?? 'صنف',
-        detail: `${line.enteredQuantity} ${saleUnitLabel(line.enteredUnit)}`,
-        amount: formatMoney(line.lineTotal),
-      }
+      return { label: product?.name ?? 'صنف', detail: `${line.enteredQuantity} ${saleUnitLabel(line.enteredUnit)}`, amount: formatMoney(line.lineTotal) }
     })
-    const file = createArabicPdf({
-      storeName: store.name,
-      title: 'فاتورة بيع',
-      reference: sale.id.slice(0, 8),
-      date: sale.dateKey,
-      rows,
+    return createArabicPdf({
+      storeName: store.name, title: 'فاتورة بيع', reference: sale.id.slice(0, 8), date: sale.dateKey, rows,
       totals: [
         { label: 'الإجمالي قبل الخصم', value: formatMoney(sale.subtotal) },
         { label: 'الخصم', value: formatMoney(sale.discount) },
@@ -515,19 +485,30 @@ export function QuickSaleScreen({ store }: Props) {
         { label: 'المتبقي على الحساب', value: formatMoney(sale.creditPaid), emphasis: true },
       ],
     }, `فاتورة-${sale.id.slice(0, 8)}.pdf`)
+  }
+
+  async function shareReceiptPdfWhatsApp(sale: Sale) {
+    const customer = customers.find((item) => item.id === sale.customerId)
+    const phone = customer?.phone ? normalizeYemenPhone(customer.phone) : null
+    if (!customer || !phone) { setError('لإرسال الفاتورة PDF عبر واتساب، اربط الفاتورة بعميل لديه رقم هاتف صحيح.'); return }
+    const file = createSaleReceiptPdf(sale)
     const message = `السلام عليكم ${customer.name}، نرسل لكم فاتورة الشراء من ${store.name}. شكراً لتعاملكم معنا.`
     try {
       const result = await sharePdfViaWhatsApp(file, phone, message)
-      setError('')
-      setSuccess(sale)
-      if (result === 'downloaded') {
-        setError('تم تنزيل ملف PDF وفتح محادثة واتساب. أرفق الملف الذي تم تنزيله لإكمال الإرسال.')
-      } else if (result === 'downloaded-popup-blocked') {
-        setError('تم تنزيل ملف PDF، لكن المتصفح منع فتح واتساب. افتح محادثة العميل وأرفق الملف يدوياً.')
-      }
+      setError(result === 'downloaded' ? 'تم تنزيل ملف PDF وفتح محادثة واتساب. أرفق الملف الذي تم تنزيله لإكمال الإرسال.' : 'تم تنزيل ملف PDF، لكن المتصفح منع فتح واتساب. افتح محادثة العميل وأرفق الملف يدوياً.')
     } catch (caught) {
       if (caught instanceof Error && caught.name === 'AbortError') return
       setError(caught instanceof Error ? caught.message : 'تعذر تجهيز مشاركة PDF عبر واتساب')
+    }
+  }
+
+  async function shareReceiptPdf(sale: Sale) {
+    try {
+      const result = await sharePdfViaSystem(createSaleReceiptPdf(sale), 'فاتورة بيع', `فاتورة بيع من ${store.name} · رقم ${sale.id.slice(0, 8)} · ${formatMoney(sale.total)}`)
+      setError(result === 'downloaded' ? 'تم تنزيل الفاتورة PDF؛ يمكنك فتحها أو مشاركتها من ملفات الجهاز.' : '')
+    } catch (caught) {
+      if (caught instanceof Error && caught.name === 'AbortError') return
+      setError(caught instanceof Error ? caught.message : 'تعذرت مشاركة الفاتورة PDF')
     }
   }
 
@@ -734,6 +715,7 @@ export function QuickSaleScreen({ store }: Props) {
               {refreshError && <div className="mt-2 text-xs text-amber-800" role="alert">{refreshError}<button type="button" className="mr-2 underline" onClick={() => void reloadAfterSale()}>إعادة تحميل البيانات</button></div>}
               <div className="mt-2 flex flex-wrap gap-3">
                 <button type="button" className="underline" onClick={() => printReceipt(success)}>طباعة / حفظ PDF</button>
+                <button type="button" className="underline" onClick={() => void shareReceiptPdf(success)}>مشاركة PDF</button>
                 <button type="button" className="underline" onClick={() => shareReceiptWhatsApp(success)}>إرسال ملخص واتساب</button>
                 <button type="button" className="underline" onClick={() => void shareReceiptPdfWhatsApp(success)}>إرسال PDF عبر واتساب</button>
               </div>

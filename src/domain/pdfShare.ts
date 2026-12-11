@@ -11,6 +11,7 @@ export interface PdfDocumentInput {
   date: string
   rows: PdfLine[]
   totals: Array<{ label: string; value: string; emphasis?: boolean }>
+  columns?: { label: string; detail: string; amount: string }
 }
 
 function drawPage(input: PdfDocumentInput, rows: PdfLine[], page: number, pageCount: number): string {
@@ -42,23 +43,23 @@ function drawPage(input: PdfDocumentInput, rows: PdfLine[], page: number, pageCo
   context.fillRect(80, y - 42, 1080, 58)
   context.fillStyle = '#0f2a47'
   context.font = 'bold 25px Tahoma, Arial, sans-serif'
-  context.fillText('الصنف / البيان', 1125, y)
+  context.fillText(input.columns?.label ?? 'الصنف / البيان', 1125, y, 480)
   context.textAlign = 'center'
-  context.fillText('الكمية', 620, y)
+  context.fillText(input.columns?.detail ?? 'الكمية', 620, y, 420)
   context.textAlign = 'left'
-  context.fillText('المبلغ', 110, y)
+  context.fillText(input.columns?.amount ?? 'المبلغ', 110, y, 390)
   context.textAlign = 'right'
   y += 72
   context.font = '24px Tahoma, Arial, sans-serif'
   for (const row of rows) {
     context.fillStyle = '#0f2238'
-    context.fillText(row.label.slice(0, 42), 1125, y)
+    context.fillText(row.label, 1125, y, 480)
     context.textAlign = 'center'
     context.fillStyle = '#475569'
-    context.fillText(row.detail.slice(0, 22), 620, y)
+    context.fillText(row.detail, 620, y, 420)
     context.textAlign = 'left'
     context.fillStyle = '#0f2238'
-    context.fillText(row.amount.slice(0, 24), 110, y)
+    context.fillText(row.amount, 110, y, 390)
     context.textAlign = 'right'
     context.strokeStyle = '#e2e8f0'
     context.beginPath()
@@ -148,12 +149,8 @@ export function createArabicPdf(input: PdfDocumentInput, filename: string): File
   return new File([pdfBuffer], filename, { type: 'application/pdf' })
 }
 
-export type PdfWhatsAppShareResult = 'downloaded' | 'downloaded-popup-blocked'
 
-export async function sharePdfViaWhatsApp(file: File, phone: string, message: string): Promise<PdfWhatsAppShareResult> {
-  // Do not use the generic system share sheet: it offers destinations other than WhatsApp.
-  // wa.me cannot attach a local PDF, so download it and open only the customer's WhatsApp chat;
-  // the user attaches the downloaded document manually.
+function downloadPdfFile(file: File): void {
   const url = URL.createObjectURL(file)
   const link = document.createElement('a')
   link.href = url
@@ -163,6 +160,29 @@ export async function sharePdfViaWhatsApp(file: File, phone: string, message: st
   link.click()
   link.remove()
   window.setTimeout(() => URL.revokeObjectURL(url), 60_000)
+}
+export type PdfSystemShareResult = 'shared' | 'downloaded'
+/** Uses the operating-system share sheet for PDF files when the browser supports it. */
+export async function sharePdfViaSystem(file: File, title: string, text: string): Promise<PdfSystemShareResult> {
+  let canShareFiles = false
+  if (typeof navigator !== 'undefined' && typeof navigator.canShare === 'function') {
+    try { canShareFiles = navigator.canShare({ files: [file] }) } catch { canShareFiles = false }
+  }
+  if (typeof navigator !== 'undefined' && typeof navigator.share === 'function' && canShareFiles) {
+    await navigator.share({ files: [file], title, text })
+    return 'shared'
+  }
+  downloadPdfFile(file)
+  return 'downloaded'
+}
+
+export type PdfWhatsAppShareResult = 'downloaded' | 'downloaded-popup-blocked'
+
+export async function sharePdfViaWhatsApp(file: File, phone: string, message: string): Promise<PdfWhatsAppShareResult> {
+  // Do not use the generic system share sheet: it offers destinations other than WhatsApp.
+  // wa.me cannot attach a local PDF, so download it and open only the customer's WhatsApp chat;
+  // the user attaches the downloaded document manually.
+  downloadPdfFile(file)
   const chat = window.open(`https://wa.me/${phone}?text=${encodeURIComponent(message)}`, '_blank', 'noopener,noreferrer')
   return chat ? 'downloaded' : 'downloaded-popup-blocked'
 }

@@ -14,10 +14,17 @@ import { comparePortableArchiveToOwnedCloud, registerLegacyReview, type LegacyRe
 import type { LegacyComparisonReport } from '../../data/legacyReconciliation'
 import { createAuthorizedRecoveryBackup, createAuthorizedPortableBackup, restoreAuthorizedDeviceRecovery } from '../../data/deviceRecoveryRuntime'
 import { DEBT_REMINDER_DEFAULT_TEMPLATE, buildDebtReminderMessage, saveDebtReminderTemplate, getDebtReminderTemplate, validateDebtReminderTemplate } from '../../domain/debtReminderTemplate'
+import { buildReceiptPrintCss, DEFAULT_PRINT_PREFERENCES, getPrintPreferences, savePrintPreferences, type PrintPreferences } from '../../domain/printPreferences'
 
 import type { ThemeMode } from '../../components/AppShell'
 import { StaffMembershipsPanel } from './StaffMembershipsPanel'
 import { StaffInvitationsPanel } from './StaffInvitationsPanel'
+
+
+function escapeHtml(value: string): string {
+  const replacements: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }
+  return value.replace(/[&<>"']/g, (character) => replacements[character] ?? character)
+}
 
 interface Props {
   themeMode?: ThemeMode
@@ -61,6 +68,7 @@ export function SettingsScreen({ store, authorizedStores = [store], onStoreChang
   const [persistentStorage, setPersistentStorage] = useState(false)
   const [backupReminder, setBackupReminder] = useState(false)
   const [debtReminderTemplate, setDebtReminderTemplate] = useState('')
+  const [printPreferences, setPrintPreferences] = useState<PrintPreferences>({ ...DEFAULT_PRINT_PREFERENCES })
   const [templateError, setTemplateError] = useState('')
   const fileRef = useRef<HTMLInputElement>(null)
   const portableFileRef = useRef<HTMLInputElement>(null)
@@ -72,6 +80,7 @@ export function SettingsScreen({ store, authorizedStores = [store], onStoreChang
   useEffect(() => {
     void reload()
     setDebtReminderTemplate(getDebtReminderTemplate(store.id))
+    setPrintPreferences(getPrintPreferences(store.id))
     if (navigator.storage?.persisted) {
       void navigator.storage.persisted().then(setPersistentStorage)
     }
@@ -88,6 +97,7 @@ export function SettingsScreen({ store, authorizedStores = [store], onStoreChang
     const authorized = authorizedStores.find(item => item.id === next.id)
     if (!authorized) return
     setDebtReminderTemplate(getDebtReminderTemplate(authorized.id))
+    setPrintPreferences(getPrintPreferences(authorized.id))
     setTemplateError('')
     onStoreChange(authorized)
   }
@@ -106,6 +116,24 @@ export function SettingsScreen({ store, authorizedStores = [store], onStoreChang
     } catch (caught) {
       setTemplateError(caught instanceof Error ? caught.message : 'تعذر حفظ نص التذكير')
     }
+  }
+
+
+  function saveCurrentPrintPreferences() {
+    try { savePrintPreferences(store.id, printPreferences); setSuccess('تم حفظ إعدادات الطباعة لهذا المحل على هذا الجهاز.'); setError('') }
+    catch (caught) { setError(caught instanceof Error ? caught.message : 'تعذر حفظ إعدادات الطباعة') }
+  }
+  function printTestReceipt() {
+    const win = window.open('', '_blank', 'width=420,height=640')
+    if (!win) { setError('المتصفح منع فتح نموذج الطباعة التجريبي'); return }
+    const printCss = buildReceiptPrintCss(printPreferences)
+    win.document.write(`<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>نموذج طباعة</title><style>${printCss}</style></head><body>
+      <h1>${escapeHtml(store.name)}</h1><p class="muted">نموذج تجريبي لإعداد الطابعة</p>
+      <table><thead><tr><th>البيان</th><th>الكمية</th><th>المبلغ</th></tr></thead><tbody><tr><td>صنف تجريبي</td><td>1 حبة</td><td>1,000 ر.ي</td></tr></tbody></table>
+      <div class="totals"><div class="line grand"><span>الإجمالي</span><strong>1,000 ر.ي</strong></div></div>
+      <div class="actions"><button onclick="window.print()">طباعة النموذج</button><button onclick="window.close()">إغلاق</button></div>
+    </body></html>`)
+    win.document.close()
   }
 
   async function addStore() {
@@ -336,6 +364,7 @@ export function SettingsScreen({ store, authorizedStores = [store], onStoreChang
         {[
           ['#appearance-settings', 'المظهر'],
           ['#shop-settings', 'المحل'],
+          ['#print-settings', 'الطباعة والأجهزة'],
           ['#staff-access', 'الموظفون والصلاحيات'],
           ['#daily-reminders', 'التذكيرات'],
           ['#backup-center', 'النسخ والاستيراد'],
@@ -366,6 +395,29 @@ export function SettingsScreen({ store, authorizedStores = [store], onStoreChang
         </div>
       </section>
 
+
+      <section id="print-settings" className="mt-5 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_10px_28px_rgba(16,36,58,0.04)] sm:p-6 dark:border-slate-700 dark:bg-[#0b2035]">
+        <div className="settings-section-heading"><h2 className="font-bold">الطباعة والأجهزة</h2><p>اضبط مقاس ورق الإيصال وحجم الخط للطابعة المستخدمة على هذا الجهاز.</p></div>
+        <p className="mt-2 rounded-xl border border-sky-200 bg-sky-50 px-3 py-2 text-sm leading-6 text-sky-900">هذه تفضيلات محلية لهذا الجهاز والمحل؛ لا تُرفع إلى قاعدة بيانات المحل لأن نوع الورق والطابعة قد يختلفان من جهاز لآخر. الطباعة تتم عبر نافذة الطباعة في المتصفح بعد توصيل الطابعة أو إقرانها بنظام الجهاز.</p>
+        <div className="mt-4 grid gap-3 sm:grid-cols-2">
+          <label className="block text-sm font-bold">عرض ورق الإيصال
+            <select className="mt-2 min-h-12 w-full rounded-xl border border-slate-300 bg-white px-3 dark:border-slate-700 dark:bg-[#102b45]" value={printPreferences.paperWidth} onChange={(event) => setPrintPreferences((current) => ({ ...current, paperWidth: event.target.value as PrintPreferences['paperWidth'] }))}>
+              <option value="58mm">حراري 58 مم</option><option value="80mm">حراري 80 مم</option><option value="a4">ورق A4</option>
+            </select>
+          </label>
+          <label className="block text-sm font-bold">حجم خط الإيصال
+            <select className="mt-2 min-h-12 w-full rounded-xl border border-slate-300 bg-white px-3 dark:border-slate-700 dark:bg-[#102b45]" value={printPreferences.fontSize} onChange={(event) => setPrintPreferences((current) => ({ ...current, fontSize: event.target.value as PrintPreferences['fontSize'] }))}>
+              <option value="small">صغير</option><option value="normal">متوسط</option><option value="large">كبير</option>
+            </select>
+          </label>
+        </div>
+        <div className="mt-4 flex flex-wrap gap-2">
+          <button type="button" className="ui-button ui-button-primary" onClick={saveCurrentPrintPreferences}>حفظ إعدادات الطباعة</button>
+          <button type="button" className="ui-button ui-button-secondary" onClick={printTestReceipt}>طباعة نموذج تجريبي</button>
+          <button type="button" className="ui-button ui-button-secondary" onClick={() => setPrintPreferences({ ...DEFAULT_PRINT_PREFERENCES })}>إعادة الإعدادات الافتراضية</button>
+        </div>
+        <p className="mt-3 text-xs leading-6 text-slate-500">قارئ الباركود USB أو Bluetooth يعمل عند إقرانه بوضع لوحة المفاتيح (HID). أما الطابعة فتظهر ضمن خيارات الطباعة التي يوفرها نظام الهاتف أو الكمبيوتر؛ لا يرسل التطبيق أوامر تشغيل مباشرة إلى الطابعة.</p>
+      </section>
       {store.syncStatus === 'linked' && store.role === 'owner' && <StaffMembershipsPanel key={store.id} store={store} />}
       {onMembershipChanged && (store.cacheAccess?.userId ?? store.ownerUserId) && <StaffInvitationsPanel userId={(store.cacheAccess?.userId ?? store.ownerUserId)!} onChanged={onMembershipChanged} />}
 

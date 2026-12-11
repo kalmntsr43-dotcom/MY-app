@@ -11,6 +11,14 @@ import type { Product, ProductVariant, Purchase, SaleQuantityUnit, Store, Suppli
 import { NavLink } from 'react-router-dom'
 import { BarcodeScanner } from '../barcode/BarcodeScanner'
 import { calculatePurchaseDraftTotal, calculatePurchaseSettlement, calculatePurchaseLineTotal, getPurchaseUnits } from './purchaseDraft'
+import { createArabicPdf, sharePdfViaSystem } from '../../domain/pdfShare'
+import { buildReceiptPrintCss, getPrintPreferences } from '../../domain/printPreferences'
+
+
+function escapeHtml(value: string): string {
+  const replacements: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }
+  return value.replace(/[&<>"']/g, (character) => replacements[character] ?? character)
+}
 
 interface Props { store: Store }
 interface DraftLine {
@@ -334,6 +342,57 @@ export function PurchasesScreen({ store }: Props) {
     }
   }
 
+
+  function createPurchasePdfFile(purchase: Purchase): File {
+    const rows = purchase.lines.map((line) => {
+      const product = products.find((item) => item.id === line.productId)
+      return { label: `${product?.name ?? 'صنف غير موجود'}${line.variantLabelSnapshot ? ` · ${line.variantLabelSnapshot}` : ''}`, detail: `${line.enteredQuantity} ${unitLabel(line.enteredUnit)} · تكلفة ${formatMoney(line.unitCost)}`, amount: formatMoney(line.lineTotal) }
+    })
+    const title = purchase.status === 'cancelled' ? 'فاتورة شراء ملغاة' : 'فاتورة شراء'
+    return createArabicPdf({
+      storeName: store.name, title, reference: purchase.id.slice(0, 8), date: purchase.dateKey, rows,
+      totals: [
+        { label: 'إجمالي الفاتورة', value: formatMoney(purchase.total), emphasis: true },
+        { label: 'المدفوع نقداً', value: formatMoney(purchase.cashPaid) },
+        { label: 'المتبقي للمورد', value: formatMoney(purchase.creditPaid), emphasis: true },
+        ...(purchase.status === 'cancelled' ? [{ label: 'الحالة', value: 'ملغاة' }] : []),
+      ],
+    }, `فاتورة-شراء-${purchase.id.slice(0, 8)}.pdf`)
+  }
+
+  function printPurchase(purchase: Purchase) {
+    const win = window.open('', '_blank', 'width=420,height=720')
+    if (!win) { setError('المتصفح منع فتح نافذة طباعة فاتورة الشراء'); return }
+    const printCss = buildReceiptPrintCss(getPrintPreferences(store.id))
+    const supplierName = supplierNames.get(purchase.supplierId ?? '') ?? 'مورد غير مسجل'
+    const rows = purchase.lines.map((line) => {
+      const product = products.find((item) => item.id === line.productId)
+      const name = `${product?.name ?? 'صنف غير موجود'}${line.variantLabelSnapshot ? ` · ${line.variantLabelSnapshot}` : ''}`
+      return `<tr><td>${escapeHtml(name)}</td><td>${line.enteredQuantity} ${unitLabel(line.enteredUnit)}<br><span class="muted">تكلفة الوحدة: ${formatMoney(line.unitCost)}</span></td><td>${formatMoney(line.lineTotal)}</td></tr>`
+    }).join('')
+    const title = purchase.status === 'cancelled' ? 'فاتورة شراء ملغاة' : 'فاتورة شراء'
+    win.document.write(`<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title><style>${printCss}</style></head><body>
+      <h1>${escapeHtml(store.name)}</h1><p class="muted">${title} · رقم ${escapeHtml(purchase.id.slice(0, 8))}</p>
+      <p class="muted">المورد: ${escapeHtml(supplierName)} · التاريخ: ${escapeHtml(purchase.dateKey)}</p>
+      ${purchase.status === 'cancelled' ? '<p class="cancelled">هذه الفاتورة ملغاة ولا تمثل شراءً سارياً.</p>' : ''}
+      <table><thead><tr><th>الصنف</th><th>الكمية / تكلفة الوحدة</th><th>الإجمالي</th></tr></thead><tbody>${rows}</tbody></table>
+      <div class="totals"><div class="line grand"><span>إجمالي الفاتورة</span><strong>${formatMoney(purchase.total)}</strong></div><div class="line"><span>المدفوع نقداً</span><strong>${formatMoney(purchase.cashPaid)}</strong></div><div class="line"><span>المتبقي للمورد</span><strong>${formatMoney(purchase.creditPaid)}</strong></div></div>
+      <div class="actions"><button onclick="window.print()">طباعة / حفظ PDF</button><button onclick="window.close()">إغلاق</button></div>
+    </body></html>`)
+    win.document.close()
+  }
+
+  async function sharePurchasePdf(purchase: Purchase) {
+    try {
+      const result = await sharePdfViaSystem(createPurchasePdfFile(purchase), 'فاتورة شراء', `فاتورة شراء من ${store.name} · رقم ${purchase.id.slice(0, 8)} · ${formatMoney(purchase.total)}`)
+      setSuccess(result === 'downloaded' ? 'تم تنزيل فاتورة الشراء PDF؛ يمكنك فتحها أو مشاركتها من ملفات الجهاز.' : 'تم فتح قائمة مشاركة فاتورة الشراء.')
+      setError('')
+    } catch (caught) {
+      if (caught instanceof Error && caught.name === 'AbortError') return
+      setError(caught instanceof Error ? caught.message : 'تعذرت مشاركة فاتورة الشراء PDF')
+    }
+  }
+
   function updateLine(index: number, patch: Partial<DraftLine>) {
     setDraftLines((current) => current.map((line, lineIndex) => lineIndex === index ? { ...line, ...patch } : line))
   }
@@ -561,6 +620,10 @@ export function PurchasesScreen({ store }: Props) {
                     })}
                   </div>
                 </details>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <button type="button" className="ui-button ui-button-secondary" onClick={() => printPurchase(purchase)}>طباعة / حفظ PDF</button>
+                  <button type="button" className="ui-button ui-button-secondary" onClick={() => void sharePurchasePdf(purchase)}>مشاركة PDF</button>
+                </div>
               </article>
             ))}
           </div>

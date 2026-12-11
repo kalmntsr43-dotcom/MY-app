@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createArabicPdf, sharePdfViaWhatsApp, type PdfDocumentInput } from './pdfShare'
+import { createArabicPdf, sharePdfViaSystem, sharePdfViaWhatsApp, type PdfDocumentInput } from './pdfShare'
 
 const originalDocument = globalThis.document
 const originalWindow = globalThis.window
@@ -73,7 +73,35 @@ describe('Arabic PDF generation', () => {
 })
 
 
-describe('WhatsApp PDF sharing fallback', () => {
+describe('System PDF sharing', () => {
+  it('shares a PDF file through the operating-system share sheet when supported', async () => {
+    const file = new File(['pdf'], 'invoice.pdf', { type: 'application/pdf' })
+    const canShare = vi.fn(() => true)
+    const share = vi.fn(async () => undefined)
+    Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { canShare, share } })
+    const result = await sharePdfViaSystem(file, 'فاتورة بيع', 'فاتورتك من المحل')
+    expect(result).toBe('shared')
+    expect(canShare).toHaveBeenCalledWith({ files: [file] })
+    expect(share).toHaveBeenCalledWith({ files: [file], title: 'فاتورة بيع', text: 'فاتورتك من المحل' })
+  })
+  it('downloads the PDF when file sharing is not supported', async () => {
+    const click = vi.fn(), remove = vi.fn(), appendChild = vi.fn(), timeout = vi.fn()
+    Object.defineProperty(globalThis, 'navigator', { configurable: true, value: {} })
+    Object.defineProperty(globalThis, 'document', { configurable: true, value: {
+      createElement: () => ({ style: {}, click, remove, href: '', download: '' }), body: { appendChild },
+    } })
+    Object.defineProperty(globalThis, 'window', { configurable: true, value: { setTimeout: timeout } })
+    vi.stubGlobal('URL', { createObjectURL: () => 'blob:invoice', revokeObjectURL: vi.fn() })
+    const result = await sharePdfViaSystem(new File(['pdf'], 'invoice.pdf', { type: 'application/pdf' }), 'فاتورة', 'نص')
+    expect(result).toBe('downloaded')
+    expect(appendChild).toHaveBeenCalledOnce()
+    expect(click).toHaveBeenCalledOnce()
+    expect(remove).toHaveBeenCalledOnce()
+    expect(timeout).toHaveBeenCalledOnce()
+  })
+})
+
+describe('WhatsApp PDF sharing fallback', () =>
   it('downloads the PDF and opens the customer WhatsApp chat when file sharing is unavailable', async () => {
     const click = vi.fn()
     const remove = vi.fn()

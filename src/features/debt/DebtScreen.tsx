@@ -11,7 +11,8 @@ import { buildSupplierStatement } from '../../domain/supplierStatement'
 import type { CashMovement, StockMovement, Customer, Debt, Payment, PaymentAllocation, Purchase, PurchaseReturn, Store, Supplier } from '../../domain/types'
 import { normalizeYemenPhone } from '../../domain/phone'
 import { buildDebtReminderMessage, getDebtReminderTemplate } from '../../domain/debtReminderTemplate'
-import { createArabicPdf, sharePdfViaWhatsApp } from '../../domain/pdfShare'
+import { createArabicPdf, sharePdfViaSystem, sharePdfViaWhatsApp } from '../../domain/pdfShare'
+import { buildA4StatementPrintCss } from '../../domain/printPreferences'
 
 function escapeHtml(value: string): string {
   const replacements: Record<string, string> = {
@@ -239,56 +240,60 @@ export function DebtScreen({ store }: Props) {
     }
   }
 
+
+  function createStatementPdfFile(): File {
+    if (!selectedParty) throw new Error('اختر الحساب أولاً.')
+    const rows = partyType === 'supplier'
+      ? supplierLedger.map((item) => ({ label: `${item.dateKey} · ${item.title}`, detail: item.detail, amount: `+${formatMoney(item.increase)} / -${formatMoney(item.decrease)} · ${formatMoney(item.balance)}` }))
+      : selectedDebts.map((debt) => ({ label: debt.dateKey, detail: `أصل ${formatMoney(debt.originalAmount)} · ${debt.settled ? 'مسدد' : 'مفتوح'}`, amount: formatMoney(debt.remainingAmount) }))
+    const safeName = selectedParty.name.trim().replaceAll(' ', '-') || 'account'
+    return createArabicPdf({
+      storeName: store.name, title: `كشف حساب ${selectedParty.name}`, reference: selectedParty.id.slice(0, 8),
+      date: new Date().toLocaleDateString('ar-YE'),
+      columns: { label: 'التاريخ / البيان', detail: 'تفاصيل الحركة', amount: 'المبلغ / الرصيد' },
+      rows, totals: [{ label: 'الرصيد الحالي', value: formatMoney(selectedParty.balance), emphasis: true }],
+    }, `كشف-حساب-${safeName}.pdf`)
+  }
+
   function printStatement() {
     if (!selectedParty) return
     if (statementError) { setError(statementError); return }
     const win = window.open('', '_blank', 'width=700,height=600')
-    if (!win) {
-      setError('المتصفح منع فتح نافذة الكشف')
-      return
-    }
+    if (!win) { setError('المتصفح منع فتح نافذة الكشف'); return }
     const rows = partyType === 'supplier'
       ? supplierLedger.map((item) => `<tr><td>${escapeHtml(item.dateKey)}</td><td>${escapeHtml(item.title)} · ${escapeHtml(item.detail)}</td><td>${formatMoney(item.increase)}</td><td>${formatMoney(item.decrease)}</td><td>${formatMoney(item.balance)}</td></tr>`).join('')
       : selectedDebts.map((debt) => `<tr><td>${escapeHtml(debt.dateKey)}</td><td>دين مستحق</td><td>${formatMoney(debt.originalAmount)}</td><td>${formatMoney(debt.remainingAmount)}</td><td>${debt.settled ? 'مسدد' : 'مفتوح'}</td></tr>`).join('')
     win.document.write(`
-      <html dir="rtl"><head><title>كشف حساب</title></head><body>
+      <!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>كشف حساب</title><style>${buildA4StatementPrintCss()}</style></head><body>
       <h2>${escapeHtml(store.name)}</h2><h3>كشف حساب ${escapeHtml(selectedParty.name)}</h3>
-      <table border="1" cellpadding="8"><thead><tr><th>التاريخ</th><th>البيان</th><th>${partyType === 'supplier' ? 'عليه' : 'الدين الأصلي'}</th><th>${partyType === 'supplier' ? 'له' : 'المتبقي'}</th><th>${partyType === 'supplier' ? 'الرصيد الجاري' : 'الحالة'}</th></tr></thead><tbody>${rows}</tbody></table>
-      <h3>الرصيد الحالي: ${formatMoney(selectedParty.balance)}</h3>
-      <button onclick="print();close()">طباعة</button>
-      </body></html>
-    `)
+      <table><thead><tr><th>التاريخ</th><th>البيان</th><th>${partyType === 'supplier' ? 'عليه' : 'الدين الأصلي'}</th><th>${partyType === 'supplier' ? 'له' : 'المتبقي'}</th><th>${partyType === 'supplier' ? 'الرصيد الجاري' : 'الحالة'}</th></tr></thead><tbody>${rows}</tbody></table>
+      <p class="statement-total">الرصيد الحالي: ${formatMoney(selectedParty.balance)}</p><div class="actions"><button onclick="window.print();window.close()">طباعة / حفظ PDF</button></div>
+      </body></html>`)
     win.document.close()
   }
 
-  async function shareStatementPdfWhatsApp() {
-    if (partyType !== 'customer' || !selectedParty || !('phone' in selectedParty) || !selectedParty.phone) {
-      setError('إرسال كشف الحساب PDF عبر واتساب متاح للعميل الذي لديه رقم هاتف.')
-      return
+  async function shareStatementPdf() {
+    if (!selectedParty) return
+    if (statementError) { setError(statementError); return }
+    try {
+      const result = await sharePdfViaSystem(createStatementPdfFile(), `كشف حساب ${selectedParty.name}`, `كشف حساب ${selectedParty.name} من ${store.name} · الرصيد الحالي ${formatMoney(selectedParty.balance)}`)
+      setError(result === 'downloaded' ? 'تم تنزيل كشف الحساب PDF؛ يمكنك فتحه أو مشاركته من ملفات الجهاز.' : '')
+    } catch (caught) {
+      if (caught instanceof Error && caught.name === 'AbortError') return
+      setError(caught instanceof Error ? caught.message : 'تعذرت مشاركة كشف الحساب PDF')
     }
+  }
+
+  async function shareStatementPdfWhatsApp() {
+    if (partyType !== 'customer' || !selectedParty || !('phone' in selectedParty) || !selectedParty.phone) { setError('إرسال كشف الحساب PDF عبر واتساب متاح للعميل الذي لديه رقم هاتف.'); return }
     if (statementError) { setError(statementError); return }
     const phone = normalizeYemenPhone(selectedParty.phone)
-    if (!phone) {
-      setError('رقم هاتف العميل غير صالح. راجعه في بيانات العميل.')
-      return
-    }
-    const rows = selectedDebts.map((debt) => ({
-      label: debt.dateKey,
-      detail: debt.settled ? 'مسدد' : 'مفتوح',
-      amount: formatMoney(debt.remainingAmount),
-    }))
-    const file = createArabicPdf({
-      storeName: store.name,
-      title: `كشف حساب ${selectedParty.name}`,
-      reference: selectedParty.id.slice(0, 8),
-      date: new Date().toLocaleDateString('ar-YE'),
-      rows,
-      totals: [{ label: 'الرصيد الحالي المستحق', value: formatMoney(selectedParty.balance), emphasis: true }],
-    }, `كشف-حساب-${selectedParty.name.replace(/[^\p{L}\p{N}-]/gu, '-')}.pdf`)
+    if (!phone) { setError('رقم هاتف العميل غير صالح. راجعه في بيانات العميل.'); return }
+    const file = createStatementPdfFile()
     const message = `السلام عليكم ${selectedParty.name}، نرسل لكم كشف حسابكم من ${store.name}. الرصيد الحالي: ${formatMoney(selectedParty.balance)}.`
     try {
       const result = await sharePdfViaWhatsApp(file, phone, message)
-      setError(result === 'downloaded' ? 'تم تنزيل كشف الحساب وفتح محادثة واتساب. أرفق ملف PDF الذي تم تنزيله لإكمال الإرسال.' : result === 'downloaded-popup-blocked' ? 'تم تنزيل كشف الحساب، لكن المتصفح منع فتح واتساب. افتح محادثة العميل وأرفق ملف PDF يدوياً.' : '')
+      setError(result === 'downloaded' ? 'تم تنزيل كشف الحساب وفتح محادثة واتساب. أرفق ملف PDF الذي تم تنزيله لإكمال الإرسال.' : 'تم تنزيل كشف الحساب، لكن المتصفح منع فتح واتساب. افتح محادثة العميل وأرفق ملف PDF يدوياً.')
     } catch (caught) {
       if (caught instanceof Error && caught.name === 'AbortError') return
       setError(caught instanceof Error ? caught.message : 'تعذر تجهيز كشف الحساب PDF')
@@ -426,6 +431,7 @@ export function DebtScreen({ store }: Props) {
             <p className="mb-2 text-xs font-extrabold text-slate-700 dark:text-slate-200">كشف الحساب والتذكير بالديون</p>
             <div className="flex flex-wrap gap-2">
             <button type="button" className="min-h-11 rounded-xl border px-4" onClick={printStatement}>طباعة كشف الحساب</button>
+            <button type="button" className="ui-button ui-button-secondary" onClick={() => void shareStatementPdf()}>مشاركة كشف PDF</button>
             {partyType === 'customer' && <button type="button" className="ui-button ui-button-secondary" onClick={() => void shareStatementPdfWhatsApp()}>إرسال كشف PDF عبر واتساب</button>}
             {partyType === 'customer' && (
               <>

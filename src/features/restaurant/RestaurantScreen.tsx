@@ -19,6 +19,7 @@ import {
 import type { Store } from '../../domain/types'
 import { scopedWorkspaceStorageKey } from '../../data/workspaceDatabaseScope'
 import { cancelRestaurantOrderCloud, createRestaurantOrderCloud, loadRestaurantCustomers, loadRestaurantWorkspace, saveRestaurantMenuItemCloud, settleRestaurantOrderCloud, setRestaurantOrderStatusCloud, type RestaurantCustomer } from '../../data/restaurantCloud'
+import { buildReceiptPrintCss, getPrintPreferences } from '../../domain/printPreferences'
 
 interface Props { store: Store }
 type Tab = 'orders' | 'menu' | 'kitchen'
@@ -76,10 +77,17 @@ export function RestaurantScreen({ store }: Props) {
   useEffect(() => {
     if (!printOrder) return
     const afterPrint = () => setPrintOrder(null)
+    const printStyle = document.createElement('style')
+    printStyle.dataset.receiptPrintPreferences = 'true'
+    printStyle.textContent = buildReceiptPrintCss(getPrintPreferences(store.id))
+    document.head.appendChild(printStyle)
     window.addEventListener('afterprint', afterPrint)
     window.print()
-    return () => window.removeEventListener('afterprint', afterPrint)
-  }, [printOrder])
+    return () => {
+      window.removeEventListener('afterprint', afterPrint)
+      printStyle.remove()
+    }
+  }, [printOrder, store.id])
   const attemptStorageKey = scopedWorkspaceStorageKey('daftar-restaurant-pending-v1:',store.id)
   const menuStorageKey = scopedWorkspaceStorageKey('daftar-restaurant-menu-v1:',store.id)
   const [pendingOrderAttempt, setPendingOrderAttempt] = useState<{ key: string; fingerprint: string } | null>(() => {
