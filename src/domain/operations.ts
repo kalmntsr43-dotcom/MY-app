@@ -499,7 +499,7 @@ export async function createPurchase(input: PurchaseInput): Promise<Purchase> {
   for (const line of input.lines) {
     if (!Number.isSafeInteger(line.quantity) || line.quantity <= 0) throw new Error('كمية الشراء يجب أن تكون عدداً صحيحاً موجباً')
     if (!Number.isSafeInteger(line.unitCost) || line.unitCost < 0) throw new Error('تكلفة الشراء غير صحيحة')
-    const expectedLineTotal = line.quantity * line.unitCost
+    const expectedLineTotal = line.unit === 'gram' ? calculatePerKilogramLineTotal(line.quantity, line.unitCost) : line.quantity * line.unitCost
     if (!Number.isSafeInteger(expectedLineTotal) || (line.lineTotal !== undefined && line.lineTotal !== expectedLineTotal)) throw new Error('إجمالي سطر الشراء غير صحيح')
   }
 
@@ -511,7 +511,7 @@ export async function createPurchase(input: PurchaseInput): Promise<Purchase> {
       const sameLines = existing.lines.length === input.lines.length && await Promise.all(existing.lines.map(async (stored, index) => {
         const requested = input.lines[index]
         const product = await db.products.get(requested.productId)
-        const requestedLineTotal = requested.lineTotal ?? requested.quantity * requested.unitCost
+        const requestedLineTotal = requested.lineTotal ?? (requested.unit === 'gram' ? calculatePerKilogramLineTotal(requested.quantity, requested.unitCost) : requested.quantity * requested.unitCost)
         return Boolean(product) &&
           stored.productId === requested.productId &&
           stored.variantId === requested.variantId &&
@@ -531,7 +531,7 @@ export async function createPurchase(input: PurchaseInput): Promise<Purchase> {
     }
 
     const dateKey = input.dateKey ?? adenDateKey()
-    const lineTotals = input.lines.map((line) => line.quantity * line.unitCost)
+    const lineTotals = input.lines.map((line) => line.unit === 'gram' ? calculatePerKilogramLineTotal(line.quantity, line.unitCost) : line.quantity * line.unitCost)
     const total = lineTotals.reduce((sum, amount) => sum + amount, 0)
     if (lineTotals.some((amount) => !Number.isSafeInteger(amount)) || !Number.isSafeInteger(total)) throw new Error('إجمالي فاتورة الشراء يتجاوز الحد المالي المسموح')
     const paidTotal = input.cashPaid + input.creditPaid
