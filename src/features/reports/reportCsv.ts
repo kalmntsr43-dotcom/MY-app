@@ -21,7 +21,7 @@ export function buildReportCsv(report: ReportData): string {
     ['مرتجعات المبيعات', report.returnedSales], ['تكلفة البضاعة المباعة', report.costOfGoods],
     ['المصروفات', report.expenses], ['تكلفة التالف', report.damageCost],
     ['صافي الربح التقديري', report.profit], ['المقبوضات', report.cashIn],
-    ['المدفوعات', report.cashOut], ['رصيد الصندوق الحالي', report.cashBalance],
+    ['المدفوعات', report.cashOut], ['صافي الحركة النقدية للفترة (دون الافتتاح)', report.cashIn - report.cashOut], ['رصيد الصندوق الحالي', report.cashBalance],
     ['ديون العملاء الحالية', report.currentCustomerDebt], ['ديون الموردين الحالية', report.currentSupplierDebt],
     ['إجمالي المشتريات', report.purchaseAmount], ['مرتجعات المشتريات', report.purchaseReturnAmount],
     ['صافي المشتريات', report.netPurchaseAmount], ['مدفوع المشتريات نقداً', report.purchaseCashPaid],
