@@ -1,20 +1,20 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Check, ChefHat, ClipboardList, Menu, PackagePlus, Plus, Save, ShoppingBag, Trash2 } from 'lucide-react'
 import { formatMoney } from '../../domain/money'
 import {
   calculateRestaurantLineTotal,
   createRestaurantOrder,
   parseRestaurantPrice,
-  readRestaurantWorkspace,
+  emptyRestaurantWorkspace,
   updateRestaurantOrderStatus,
   validateRestaurantMenuItem,
-  writeRestaurantWorkspace,
   type RestaurantMenuItem,
   type RestaurantOrder,
   type RestaurantOrderLine,
   type RestaurantWorkspaceData,
 } from '../../domain/restaurantOrders'
 import type { Store } from '../../domain/types'
+import { createRestaurantOrderCloud, loadRestaurantWorkspace, saveRestaurantMenuItemCloud, setRestaurantOrderStatusCloud } from '../../data/restaurantCloud'
 
 interface Props { store: Store }
 type Tab = 'orders' | 'menu'
@@ -36,7 +36,8 @@ const buttonClass = 'inline-flex min-h-12 items-center justify-center gap-2 roun
 function newOption(): DraftOption { return { id: uid(), label: '', price: '' } }
 
 export function RestaurantScreen({ store }: Props) {
-  const [workspace, setWorkspace] = useState<RestaurantWorkspaceData>(() => readRestaurantWorkspace(store.id))
+  const [workspace, setWorkspace] = useState<RestaurantWorkspaceData>(() => emptyRestaurantWorkspace())
+  const [loading, setLoading] = useState(true)
   const [tab, setTab] = useState<Tab>('orders')
   const [editingId, setEditingId] = useState<string | null>(null)
   const [itemName, setItemName] = useState('')
@@ -54,10 +55,17 @@ export function RestaurantScreen({ store }: Props) {
 
   const activeItems = useMemo(() => workspace.menuItems.filter((item) => item.active), [workspace.menuItems])
 
-  function persist(next: RestaurantWorkspaceData) {
-    writeRestaurantWorkspace(store.id, next)
-    setWorkspace(next)
-  }
+  useEffect(() => {
+    let active = true
+    setLoading(true)
+    loadRestaurantWorkspace(store.id)
+      .then((next) => { if (active) setWorkspace(next) })
+      .catch((error: unknown) => {
+        if (active) setNotice(error instanceof Error ? error.message : 'تعذر تحميل بيانات المطعم من الخادم.')
+      })
+      .finally(() => { if (active) setLoading(false) })
+    return () => { active = false }
+  }, [store.id])
 
   function resetItemForm() {
     setEditingId(null)
@@ -78,7 +86,7 @@ export function RestaurantScreen({ store }: Props) {
     setTab('menu')
   }
 
-  function saveMenuItem() {
+  async function saveMenuItem() {
     setMenuError('')
     setNotice('')
     try {
@@ -95,22 +103,30 @@ export function RestaurantScreen({ store }: Props) {
         updatedAt: now,
       }
       validateRestaurantMenuItem(item)
+      setBusy(true)
+      await saveRestaurantMenuItemCloud(store.id, item)
       const next = existing
         ? { ...workspace, menuItems: workspace.menuItems.map((current) => current.id === item.id ? item : current) }
         : { ...workspace, menuItems: [item, ...workspace.menuItems] }
-      persist(next)
+      setWorkspace(next)
       resetItemForm()
-      setNotice(existing ? 'تم تحديث الصنف وأحجامه وإضافاته.' : 'تم حفظ الصنف في قائمة المطعم.')
+      setNotice(existing ? 'تم تحديث الصنف في قاعدة البيانات.' : 'تم حفظ الصنف في قاعدة البيانات.')
     } catch (caught) {
-      setMenuError(caught instanceof Error ? caught.message : 'تعذر حفظ الصنف.')
+      setMenuError(caught instanceof Error ? caught.message : 'تعذر حفظ الصنف في قاعدة البيانات.')
+    } finally {
+      setBusy(false)
     }
   }
 
-  function toggleMenuItem(item: RestaurantMenuItem) {
-    const next = { ...workspace, menuItems: workspace.menuItems.map((current) =>
-      current.id === item.id ? { ...current, active: !current.active, updatedAt: new Date().toISOString() } : current,
-    ) }
-    persist(next)
+  async function toggleMenuItem(item: RestaurantMenuItem) {
+    const nextItem = { ...item, active: !item.active, updatedAt: new Date().toISOString() }
+    try {
+      await saveRestaurantMenuItemCloud(store.id, nextItem)
+      setWorkspace((current) => ({ ...current, menuItems: current.menuItems.map((entry) => entry.id === item.id ? nextItem : entry) }))
+      setNotice(nextItem.active ? 'تم تفعيل الصنف.' : 'تم إيقاف الصنف.')
+    } catch (caught) {
+      setNotice(caught instanceof Error ? caught.message : 'تعذر تحديث الصنف.')
+    }
   }
 
   function addCartLine(item: RestaurantMenuItem, portion: RestaurantMenuItem['portions'][number]) {
@@ -130,23 +146,26 @@ export function RestaurantScreen({ store }: Props) {
     setNotice(`أُضيف ${item.name} — ${portion.label} إلى الطلب.`)
   }
 
-  function placeOrder() {
+  async function placeOrder() {
     setOrderError('')
     if (busy) return
     setBusy(true)
     try {
-      const next = createRestaurantOrder(workspace, {
+      const input = {
         customerLabel: customerLabel.trim() || undefined,
         tableLabel: tableLabel.trim() || undefined,
         note: orderNote.trim() || undefined,
         lines: cart,
-      })
-      persist(next)
+      }
+      createRestaurantOrder(workspace, input)
+      await createRestaurantOrderCloud(store.id, input, crypto.randomUUID())
+      const next = await loadRestaurantWorkspace(store.id)
+      setWorkspace(next)
       setCart([])
       setCustomerLabel('')
       setTableLabel('')
       setOrderNote('')
-      setNotice('تم تسجيل الطلب وحفظه على هذا الجهاز.')
+      setNotice('تم تسجيل الطلب في قاعدة البيانات.')
     } catch (caught) {
       setOrderError(caught instanceof Error ? caught.message : 'تعذر تسجيل الطلب.')
     } finally {
@@ -154,10 +173,12 @@ export function RestaurantScreen({ store }: Props) {
     }
   }
 
-  function changeStatus(order: RestaurantOrder, status: 'preparing' | 'ready' | 'delivered' | 'cancelled') {
+  async function changeStatus(order: RestaurantOrder, status: 'preparing' | 'ready' | 'delivered' | 'cancelled') {
     try {
-      persist(updateRestaurantOrderStatus(workspace, order.id, status))
-      setNotice(`تم تحديث حالة الطلب #${order.orderNumber}.`)
+      updateRestaurantOrderStatus(workspace, order.id, status)
+      await setRestaurantOrderStatusCloud(store.id, order.id, status)
+      setWorkspace(await loadRestaurantWorkspace(store.id))
+      setNotice(`تم تحديث حالة الطلب #${order.orderNumber} في قاعدة البيانات.`)
     } catch (caught) {
       setNotice(caught instanceof Error ? caught.message : 'تعذر تحديث حالة الطلب.')
     }
@@ -183,9 +204,10 @@ export function RestaurantScreen({ store }: Props) {
         </div>
       </header>
 
-      <div className="rounded-2xl border border-amber-200 bg-amber-50 p-3 text-sm leading-6 text-amber-900">
-        <strong>تنبيه مهم:</strong> هذه المرحلة تحفظ قائمة المطعم والطلبات محلياً على هذا الجهاز فقط. لم يتم ربطها بعد بمبيعات التطبيق أو الصندوق أو المزامنة السحابية؛ لذلك لا تُعامل إجمالياتها كإيراد محاسبي.
+      <div className="rounded-2xl border border-blue-200 bg-blue-50 p-3 text-sm leading-6 text-blue-900">
+        <strong>تنبيه محاسبي:</strong> قائمة المطعم والطلبات محفوظة الآن في قاعدة البيانات. تسجيل الطلب لا ينشئ بيعاً أو حركة صندوق؛ ربط التحصيل والفاتورة المحاسبية خطوة مستقلة لم تُفعّل بعد.
       </div>
+      {loading && <div role="status" className="rounded-xl bg-slate-100 p-3 text-sm font-bold text-slate-600">جارٍ تحميل قائمة المطعم وطلباته من قاعدة البيانات…</div>}
 
       {notice && <div role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-bold text-emerald-800">{notice}</div>}
 
@@ -213,7 +235,7 @@ export function RestaurantScreen({ store }: Props) {
               {addons.map((addon) => <div key={addon.id} className="grid grid-cols-[minmax(0,1fr)_minmax(100px,.55fr)_42px] gap-2"><input className={inputClass} value={addon.label} onChange={(event) => setAddons((items) => items.map((item) => item.id === addon.id ? { ...item, label: event.target.value } : item))} placeholder="مثال: زيادة لحم" /><input className={inputClass} inputMode="numeric" value={addon.price} onChange={(event) => setAddons((items) => items.map((item) => item.id === addon.id ? { ...item, price: event.target.value } : item))} placeholder="السعر" aria-label="سعر الإضافة" /><button type="button" onClick={() => setAddons((items) => items.filter((item) => item.id !== addon.id))} className="flex min-h-12 items-center justify-center rounded-xl border border-slate-200 text-slate-500" aria-label="حذف إضافة"><Trash2 size={17} /></button></div>)}
             </div>
             {menuError && <p role="alert" className="mt-4 rounded-xl bg-red-50 p-3 text-sm font-bold text-red-700">{menuError}</p>}
-            <button type="button" onClick={saveMenuItem} className={`${buttonClass} mt-5 w-full bg-[#e8590c] text-white hover:bg-[#c94d0b]`}><Save size={17} /> حفظ الصنف والأحجام والإضافات</button>
+            <button type="button" onClick={() => void saveMenuItem()} className={`${buttonClass} mt-5 w-full bg-[#e8590c] text-white hover:bg-[#c94d0b]`}><Save size={17} /> حفظ الصنف والأحجام والإضافات</button>
           </section>
 
           <section className="space-y-3">
@@ -257,7 +279,7 @@ export function RestaurantScreen({ store }: Props) {
               <h2 className="mb-3 text-lg font-black text-[#0f2a47]">سلة الطلب ({cart.length})</h2>
               {cart.length === 0 ? <p className="rounded-xl bg-slate-50 p-5 text-center text-sm text-slate-500">لم تضف أصنافاً بعد.</p> : <div className="space-y-2">{cart.map((line) => <div key={line.id} className="rounded-xl border border-slate-100 p-3"><div className="flex justify-between gap-2"><div className="min-w-0"><p className="font-extrabold text-slate-800">{line.itemNameSnapshot} — {line.portionLabelSnapshot}</p><p className="mt-1 text-xs text-slate-500">{line.addons.length ? line.addons.map((addon) => addon.labelSnapshot).join('، ') : ''}</p></div><strong className="shrink-0 text-sm tabular-nums">{money(line.lineTotalYer)}</strong></div><button type="button" onClick={() => setCart((current) => current.filter((item) => item.id !== line.id))} className="mt-2 text-xs font-bold text-red-600">إزالة السطر</button></div>)}</div>}
               <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-3"><span className="font-bold text-slate-600">الإجمالي</span><strong className="text-xl font-black text-[#0f2a47] tabular-nums">{money(cartTotal)}</strong></div>
-              <button type="button" disabled={cart.length === 0 || busy} onClick={placeOrder} className={`${buttonClass} mt-4 w-full bg-[#e8590c] text-white hover:bg-[#c94d0b]`}><Check size={18} /> تسجيل الطلب</button>
+              <button type="button" disabled={cart.length === 0 || busy || loading} onClick={() => void placeOrder()} className={`${buttonClass} mt-4 w-full bg-[#e8590c] text-white hover:bg-[#c94d0b]`}><Check size={18} /> تسجيل الطلب</button>
             </div>
             <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"><h3 className="font-black text-[#0f2a47]">حركة الطلبات</h3><div className="mt-3 space-y-2">{(['new','preparing','ready'] as const).map((status) => <div key={status} className="flex items-center justify-between text-sm"><span className="text-slate-600">{statusLabel[status]}</span><strong className="tabular-nums">{workspace.orders.filter((order) => order.status === status).length}</strong></div>)}</div></div>
           </section>
@@ -272,10 +294,10 @@ export function RestaurantScreen({ store }: Props) {
           <div className="mt-3 space-y-1.5">{order.lines.map((line) => <div key={line.id} className="flex justify-between gap-2 text-sm"><span className="text-slate-700">{line.itemNameSnapshot} ({line.portionLabelSnapshot}){line.addons.length ? ` + ${line.addons.map((addon) => addon.labelSnapshot).join('، ')}` : ''}</span><strong className="shrink-0 tabular-nums">{money(line.lineTotalYer)}</strong></div>)}</div>
           {order.note && <p className="mt-2 rounded-lg bg-slate-50 p-2 text-xs text-slate-600">ملاحظة: {order.note}</p>}
           <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3"><strong className="text-lg font-black text-[#0f2a47]">{money(order.totalYer)}</strong><div className="flex flex-wrap gap-2">
-            {order.status === 'new' && <button type="button" onClick={() => changeStatus(order, 'preparing')} className="min-h-10 rounded-lg bg-blue-50 px-3 text-xs font-extrabold text-blue-800">بدء التجهيز</button>}
-            {order.status === 'preparing' && <button type="button" onClick={() => changeStatus(order, 'ready')} className="min-h-10 rounded-lg bg-emerald-50 px-3 text-xs font-extrabold text-emerald-800">جاهز</button>}
-            {order.status === 'ready' && <button type="button" onClick={() => changeStatus(order, 'delivered')} className="min-h-10 rounded-lg bg-slate-100 px-3 text-xs font-extrabold text-slate-700">تم التسليم</button>}
-            {['new','preparing','ready'].includes(order.status) && <button type="button" onClick={() => changeStatus(order, 'cancelled')} className="min-h-10 rounded-lg border border-red-100 px-3 text-xs font-extrabold text-red-700">إلغاء الطلب</button>}
+            {order.status === 'new' && <button type="button" onClick={() => void changeStatus(order, 'preparing')} className="min-h-10 rounded-lg bg-blue-50 px-3 text-xs font-extrabold text-blue-800">بدء التجهيز</button>}
+            {order.status === 'preparing' && <button type="button" onClick={() => void changeStatus(order, 'ready')} className="min-h-10 rounded-lg bg-emerald-50 px-3 text-xs font-extrabold text-emerald-800">جاهز</button>}
+            {order.status === 'ready' && <button type="button" onClick={() => void changeStatus(order, 'delivered')} className="min-h-10 rounded-lg bg-slate-100 px-3 text-xs font-extrabold text-slate-700">تم التسليم</button>}
+            {['new','preparing','ready'].includes(order.status) && <button type="button" onClick={() => void changeStatus(order, 'cancelled')} className="min-h-10 rounded-lg border border-red-100 px-3 text-xs font-extrabold text-red-700">إلغاء الطلب</button>}
           </div></div>
         </article>)}
       </section>}
