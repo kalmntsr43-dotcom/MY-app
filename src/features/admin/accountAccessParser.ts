@@ -83,3 +83,8 @@ export function parseAccountAccessRows(value: unknown, now = Date.now()): Accoun
     }
   })
 }
+
+export function isAccountExpiringSoon(account: AccountAccessRow): boolean {
+  return (account.access_mode === 'trial' || account.access_mode === 'subscription') &&
+    account.remaining_days > 0 && account.remaining_days <= 7
+}
