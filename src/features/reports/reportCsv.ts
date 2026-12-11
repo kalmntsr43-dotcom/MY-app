@@ -56,12 +56,15 @@ export function buildReportCsv(report: ReportData, activity?: Store['activity'])
   if (report.payrollExpense !== null && report.profitAfterPayroll !== null) {
     rows.push(['الملخص', 'صافي مصروف الأجور', '', '', report.payrollExpense])
     rows.push(['الملخص', 'الربح التقديري بعد الأجور', '', '', report.profitAfterPayroll])
-  } else {
+  } else if (report.payrollExpense === null) {
     rows.push(['تنبيه', 'استحقاقات الموظفين', '', '', '', '', '', 'الربح لا يشمل استحقاقات سجل الأجور المستقل'])
+  }
+  if (!report.profitAvailable) {
+    rows.push(['تنبيه', 'الربح الكلي', '', '', '', '', '', 'غير متاح لوجود مبيعات أو مرتجعات دون تكلفة مكتملة؛ لا يُعرض رقم جزئي على أنه ربح المحل'])
   }
   if (report.unresolvedCancellationCount > 0) rows.push(['تنبيه', 'تواريخ الإلغاءات', '', report.unresolvedCancellationCount, '', '', '', 'تعذر تحديد تاريخ العكس؛ التقرير يحتاج إلى مراجعة'])
   if (!report.cashLedgerMatchesBalance) rows.push(['تنبيه', 'مطابقة الصندوق', '', '', '', '', '', 'رصيد الصندوق الحالي لا يطابق سجل الحركات؛ الأرصدة التاريخية تحتاج إلى مراجعة'])
-  if (report.hasUnknownCosts) rows.push(['تنبيه', 'تكاليف شراء غير معروفة', '', report.unknownCostLineCount, '', '', '', 'الربح تقديري'])
+  if (report.hasUnknownCosts) rows.push(['تنبيه', 'تكاليف غير مكتملة', '', report.unknownCostLineCount, '', '', '', 'راجع تكاليف الأصناف ووصفات المطعم عند وجودها؛ لا تعتمد على الربح الكلي قبل اكتمال التكلفة'])
   for (const item of report.productQuantities) rows.push(['كميات المنتجات', item.name, '', item.quantity])
   for (const item of report.categoryProfitability) {
     rows.push(['ربحية التصنيفات', item.name, item.category, item.netQuantity, item.netSales, item.netCost, item.grossProfit,
@@ -84,7 +87,7 @@ export function buildReportCsv(report: ReportData, activity?: Store['activity'])
     }
   }
   for (const item of report.dailyTrend) {
-    rows.push(['الاتجاه الزمني', item.label, item.start + ' — ' + item.end, item.invoiceCount, item.netSales, item.costOfGoods, item.profit,
+    rows.push(['الاتجاه الزمني', item.label, item.start + ' — ' + item.end, item.invoiceCount, item.netSales, item.costOfGoods, item.profitAvailable ? item.profit : 'غير متاح',
       (activity === 'restaurant' ? 'صافي مبيعات المطعم: ' + item.restaurantNetSales + '؛ ' : '') + 'مصروفات: ' + item.expenses + '؛ صافي المشتريات: ' + item.netPurchaseAmount])
   }
   for (const item of report.stockMovementAnalysis) {
