@@ -1,11 +1,10 @@
 import { useMemo, useState } from 'react'
-import { Check, ChefHat, CirclePlus, ClipboardList, Menu, PackagePlus, Plus, Save, ShoppingBag, Trash2 } from 'lucide-react'
+import { Check, ChefHat, ClipboardList, Menu, PackagePlus, Plus, Save, ShoppingBag, Trash2 } from 'lucide-react'
 import { formatMoney } from '../../domain/money'
 import {
   calculateRestaurantLineTotal,
   createRestaurantOrder,
   parseRestaurantPrice,
-  parseRestaurantQuantity,
   readRestaurantWorkspace,
   updateRestaurantOrderStatus,
   validateRestaurantMenuItem,
@@ -46,10 +45,6 @@ export function RestaurantScreen({ store }: Props) {
   const [addons, setAddons] = useState<DraftOption[]>([])
   const [menuError, setMenuError] = useState('')
   const [notice, setNotice] = useState('')
-  const [selectedItemId, setSelectedItemId] = useState('')
-  const [selectedPortionId, setSelectedPortionId] = useState('')
-  const [selectedAddonIds, setSelectedAddonIds] = useState<string[]>([])
-  const [quantity, setQuantity] = useState('1')
   const [customerLabel, setCustomerLabel] = useState('')
   const [tableLabel, setTableLabel] = useState('')
   const [orderNote, setOrderNote] = useState('')
@@ -58,8 +53,6 @@ export function RestaurantScreen({ store }: Props) {
   const [busy, setBusy] = useState(false)
 
   const activeItems = useMemo(() => workspace.menuItems.filter((item) => item.active), [workspace.menuItems])
-  const selectedItem = activeItems.find((item) => item.id === selectedItemId)
-  const selectedPortion = selectedItem?.portions.find((portion) => portion.id === selectedPortionId)
 
   function persist(next: RestaurantWorkspaceData) {
     writeRestaurantWorkspace(store.id, next)
@@ -262,7 +255,7 @@ export function RestaurantScreen({ store }: Props) {
           <section className="space-y-3">
             <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
               <h2 className="mb-3 text-lg font-black text-[#0f2a47]">سلة الطلب ({cart.length})</h2>
-              {cart.length === 0 ? <p className="rounded-xl bg-slate-50 p-5 text-center text-sm text-slate-500">لم تضف أصنافاً بعد.</p> : <div className="space-y-2">{cart.map((line) => <div key={line.id} className="rounded-xl border border-slate-100 p-3"><div className="flex justify-between gap-2"><div className="min-w-0"><p className="font-extrabold text-slate-800">{line.itemNameSnapshot} — {line.portionLabelSnapshot}</p><p className="mt-1 text-xs text-slate-500">{line.addons.length ? ` · ${line.addons.map((addon) => addon.labelSnapshot).join('، ')}` : ''}</p></div><strong className="shrink-0 text-sm tabular-nums">{money(line.lineTotalYer)}</strong></div><button type="button" onClick={() => setCart((current) => current.filter((item) => item.id !== line.id))} className="mt-2 text-xs font-bold text-red-600">إزالة السطر</button></div>)}</div>}
+              {cart.length === 0 ? <p className="rounded-xl bg-slate-50 p-5 text-center text-sm text-slate-500">لم تضف أصنافاً بعد.</p> : <div className="space-y-2">{cart.map((line) => <div key={line.id} className="rounded-xl border border-slate-100 p-3"><div className="flex justify-between gap-2"><div className="min-w-0"><p className="font-extrabold text-slate-800">{line.itemNameSnapshot} — {line.portionLabelSnapshot}</p><p className="mt-1 text-xs text-slate-500">{line.addons.length ? line.addons.map((addon) => addon.labelSnapshot).join('، ') : ''}</p></div><strong className="shrink-0 text-sm tabular-nums">{money(line.lineTotalYer)}</strong></div><button type="button" onClick={() => setCart((current) => current.filter((item) => item.id !== line.id))} className="mt-2 text-xs font-bold text-red-600">إزالة السطر</button></div>)}</div>}
               <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-3"><span className="font-bold text-slate-600">الإجمالي</span><strong className="text-xl font-black text-[#0f2a47] tabular-nums">{money(cartTotal)}</strong></div>
               <button type="button" disabled={cart.length === 0 || busy} onClick={placeOrder} className={`${buttonClass} mt-4 w-full bg-[#e8590c] text-white hover:bg-[#c94d0b]`}><Check size={18} /> تسجيل الطلب</button>
             </div>
