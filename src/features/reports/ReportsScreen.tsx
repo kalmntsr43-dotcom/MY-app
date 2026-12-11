@@ -171,7 +171,7 @@ export function ReportsScreen({ store }: Props) {
           {report.hasUnknownCosts && (
             <div className="mt-4 flex items-start gap-3 rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm leading-7 text-amber-950 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-100" role="status">
               <AlertTriangle className="mt-1 shrink-0" size={18}/>
-              <p>بعض تكاليف الشراء غير معروفة ({report.unknownCostLineCount} سطر). الربح المعروض تقديري وقد لا يعكس الربح الفعلي حتى تُستكمل التكاليف.</p>
+              <p>بعض التكاليف غير معروفة ({report.unknownCostLineCount} سطر منتجات، ومبيعات مطاعم بقيمة {formatMoney(report.unknownCostSalesTotal)} دون وصفات تكلفة). الربح المعروض يستبعد إيراد المطاعم من حساب الربح حتى تُسجل تكلفة مكوناتها.</p>
             </div>
           )}
 
