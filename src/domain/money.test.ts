@@ -47,3 +47,9 @@ describe('مبالغ الريال اليمني', () => {
     expect(() => proportionalAllocation(1, [])).toThrow()
   })
 })
+
+it('never allocates discount to zero-price lines or beyond line value', () => {
+  expect(proportionalAllocation(1, [1, 1, 0])).toEqual([0, 1, 0])
+  expect(proportionalAllocation(3, [1, 1, 1, 1])).toEqual([0, 1, 1, 1])
+  expect(proportionalAllocation(4, [1, 1, 1, 1, 0])).toEqual([1, 1, 1, 1, 0])
+})
