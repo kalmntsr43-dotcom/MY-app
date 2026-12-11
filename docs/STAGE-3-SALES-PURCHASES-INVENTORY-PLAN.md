@@ -59,11 +59,13 @@ Do not rewrite these paths blindly. Inspect, test, then close specific gaps.
 7. Sale and purchase domain commands reject archived products. Variant-management checks now consider active variants only, matching the POS selection behavior and allowing products whose variants have all been archived to behave as ordinary products.
 8. POS cart edits validate positive safe-integer quantities, safe-integer prices, normalized stock quantities and safe aggregate totals before updating UI state.
 9. Added acceptance coverage for archived products, archived variants, suspended-cart preservation, pending-sale recovery, safe cart edits and the configured negative-stock policy.
+10. Inventory count and damage commands now reject archived parent products and require selection only among active variants. Archived variants no longer force a variant selection when all choices have been archived; the inventory screen also filters archived choices and refuses to restore pending count/damage drafts against archived or cross-store records.
 
 ### Current verification status
 - The POS and archived-product changes through commit `7faaed5d` passed application validation (64 test files, 582 tests) and lint/build; the associated isolated Supabase integration gate was still running at the time of this checkpoint.
-- GitHub Actions run `48802590549` passed after the pending-sale recovery and negative-stock acceptance additions: 64 test files and 585 application tests passed; lint and production build passed; every Supabase migration applied from an empty database; SECURITY DEFINER privilege checks, database behavior/tenant isolation, concurrent Phase 10 cloud-link retries and Phase 14 product-variant/snapshot races all passed.
-- The POS work package is still in progress; the successful run is an incremental acceptance gate, not a Stage 3 exit. Purchase returns, stock reconciliation and full end-to-end workflow acceptance remain open.
+- GitHub Actions run `48802590549` passed the POS and negative-stock acceptance additions: 64 test files and 585 application tests passed, with lint/build and all database integration gates green.
+- GitHub Actions run `48803081928` passed the inventory archive/recovery additions: 64 test files and 587 application tests passed; lint and production build passed; every Supabase migration applied from an empty database; SECURITY DEFINER privilege checks, database behavior/tenant isolation, concurrent Phase 10 cloud-link retries and Phase 14 product-variant/snapshot races all passed.
+- The POS and inventory packages remain in progress; these are incremental acceptance gates, not a Stage 3 exit. Purchase returns, full stock reconciliation and end-to-end workflow acceptance remain open.
 
 ### Next implementation focus
 - Continue with POS checkout, cart quantity and price mapping, discounts, customer credit, negative-stock policy, scanner selection, duplicate submission and retry/conflict acceptance.
