@@ -63,11 +63,11 @@ Status: **IMPLEMENTED ON MASTER / APPLIED TO APPROVED SUPABASE / CI PASSED / NOT
 ## Database safety and tests
 
 - Added a unique store/order sale relationship and a refund ledger table with row-level security.
-- Added supporting indexes for the Phase 18 foreign keys. A post-application Supabase advisor review identified two duplicate refund-table indexes; migration `20261211131100_remove_duplicate_restaurant_refund_indexes.sql` removes the redundant copies while retaining the equivalent existing indexes.
+- Added supporting indexes for the Phase 18 foreign keys. A post-application Supabase advisor review identified two duplicate refund-table indexes; migration `20261211131308_remove_duplicate_restaurant_refund_indexes.sql` removes the redundant copies while retaining the equivalent existing indexes.
 - Updated server-side portion quantity validation and arithmetic to support quantities 1–999 safely.
-- Phase 18 SQL regression test: **18/18 assertions passed**, including cash/credit split, no inventory sale lines, exact settlement replay, changed-payload rejection, refund amount, balance reversal, no duplicate refund, menu-role enforcement, and quantity-priced add-ons.
+- Phase 18 SQL regression test: **22/22 assertions passed**, including cash/credit split, no inventory sale lines, exact settlement replay, changed-payload rejection, refund amount, balance reversal, no duplicate refund, menu-role enforcement, and quantity-priced add-ons.
 - Latest GitHub Actions run for the master head: **57/57 frontend test files, 547/547 frontend tests, lint with 0 errors (55 existing warnings), production build successful; 36 database test files / 533 tests passed; isolated database migration from empty database passed; tenant/concurrency checks passed.**
-- The Phase 18 financial settlement migration and the supporting-index migration were applied to the approved Supabase project. The three indexes were queried and confirmed present.
+- The Phase 18 financial settlement migration (`20261211124301`) and supporting-index migration (`20261211130045`) were applied to the approved Supabase project. The three indexes were queried and confirmed present.
 - No app deployment or public release was performed.
 
 ## Remaining product boundary
@@ -77,4 +77,4 @@ Recipe/ingredient consumption and food cost accounting are intentionally not cla
 ## Post-CI index hygiene
 
 - The production catalog confirmed exact duplicate definitions for `restaurant_order_refunds_created_by_fk_idx` and `restaurant_order_refunds_created_by_idx`, and for `restaurant_order_refunds_store_sale_fk_idx` and `restaurant_order_refunds_sale_idx`.
-- The redundant `*_fk_idx` copies are removed by the follow-up migration; the original equivalent indexes remain, so the foreign-key lookup paths are preserved.
+- The redundant `*_fk_idx` copies are removed by migration `20261211131308`; the original equivalent indexes remain, so the foreign-key lookup paths are preserved. Repository migration filenames now match the exact versions recorded in the approved Supabase migration ledger.
