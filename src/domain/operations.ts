@@ -19,6 +19,7 @@ import type {
   Purchase,
   PurchaseLine,
   PurchaseLineInput,
+  Product,
   ProductVariant,
   Sale,
   SaleLine,
@@ -149,6 +150,40 @@ export async function openCash(input: OpeningInput): Promise<CashAccount> {
     await enqueueSyncEvent({ storeId: input.storeId, eventType: 'cash.opening_created', idempotencyKey: input.idempotencyKey, payload: { schemaVersion: 1, account, movement, operation: log } })
     return account
   })
+}
+
+
+async function enqueueReactivatedStockEntities(
+  storeId: EntityId,
+  sourceKey: string,
+  productIds: Set<EntityId>,
+  variantIds: Set<EntityId>,
+): Promise<void> {
+  let timestamp = Date.now() + 1
+  for (const productId of productIds) {
+    const product = await db.products.get(productId)
+    if (!product || product.storeId !== storeId || product.archived) continue
+    const baseProduct: Product = { ...product, archived: true }
+    await enqueueSyncEvent({
+      storeId,
+      eventType: 'product.updated',
+      idempotencyKey: `product:reactivate:${sourceKey}:${product.id}`,
+      now: new Date(timestamp++),
+      payload: { schemaVersion: 1, product, openingMovement: null, baseProduct },
+    })
+  }
+  for (const variantId of variantIds) {
+    const variant = await db.productVariants.get(variantId)
+    if (!variant || variant.storeId !== storeId || variant.archived || variant.quantity <= 0) continue
+    const baseVariant: ProductVariant = { ...variant, archived: true }
+    await enqueueSyncEvent({
+      storeId,
+      eventType: 'productVariant.updated',
+      idempotencyKey: `product-variant:reactivate:${sourceKey}:${variant.id}`,
+      now: new Date(timestamp++),
+      payload: { variant, baseVariant },
+    })
+  }
 }
 
 function roundedProportionalAmount(total: number, part: number, whole: number): number {
@@ -1030,6 +1065,8 @@ export async function createSaleReturn(input: SaleReturnInput): Promise<SaleRetu
 
     const dateKey = input.dateKey ?? adenDateKey()
     const returnedLines: SaleReturn['lines'] = []
+    const reactivatedProductIds = new Set<EntityId>()
+    const reactivatedVariantIds = new Set<EntityId>()
     let totalAmount = 0
     let totalCost = 0
 
@@ -1081,11 +1118,13 @@ export async function createSaleReturn(input: SaleReturnInput): Promise<SaleRetu
         variant.stockValue += cost
         variant.unitCost = variant.quantity > 0 ? Math.floor(variant.stockValue / variant.quantity) : variant.unitCost
         variant.updatedAt = new Date().toISOString()
+        if (variant.archived) { variant.archived = false; reactivatedVariantIds.add(variant.id) }
         await db.productVariants.put(variant)
       }
       product.quantity += quantity
       product.stockValue += cost
       product.updatedAt = new Date().toISOString()
+      if (product.archived) { product.archived = false; reactivatedProductIds.add(product.id) }
       await db.products.put(product)
       const variant = sourceLine.variantId ? await db.productVariants.get(sourceLine.variantId) : undefined
       returnedLines[returnedLines.length - 1].variantId = sourceLine.variantId
@@ -1205,6 +1244,7 @@ export async function createSaleReturn(input: SaleReturnInput): Promise<SaleRetu
     const cashAccount = await db.cashAccounts.where('storeId').equals(input.storeId).first()
     const stockMovements = await db.stockMovements.where('referenceId').equals(saleReturn.id).toArray()
     await enqueueSyncEvent({ storeId: input.storeId, eventType: 'sale_return.created', idempotencyKey: input.idempotencyKey, payload: { schemaVersion: 1, saleReturn, sale, products: affectedProducts.filter(Boolean), debts: relatedDebts, cashMovements, cashAccount, stockMovements, allowNegativeCash: input.allowNegativeCash ?? false, audit } })
+    await enqueueReactivatedStockEntities(input.storeId, saleReturn.id, reactivatedProductIds, reactivatedVariantIds)
     return saleReturn
   })
 }
@@ -1729,6 +1769,8 @@ export async function cancelSale(storeId: EntityId, saleId: EntityId, idempotenc
       }
     }
 
+    const reactivatedProductIds = new Set<EntityId>()
+    const reactivatedVariantIds = new Set<EntityId>()
     for (const line of sale.lines) {
       const product = await db.products.get(line.productId)
       if (!product) throw new Error('الصنف غير موجود')
@@ -1749,11 +1791,13 @@ export async function cancelSale(storeId: EntityId, saleId: EntityId, idempotenc
         variant.stockValue += line.cost
         variant.unitCost = variant.quantity > 0 ? Math.floor(variant.stockValue / variant.quantity) : variant.unitCost
         variant.updatedAt = new Date().toISOString()
+        if (variant.archived) { variant.archived = false; reactivatedVariantIds.add(variant.id) }
         await db.productVariants.put(variant)
       }
       product.quantity += line.quantity
       product.stockValue += line.cost
       product.updatedAt = new Date().toISOString()
+      if (product.archived) { product.archived = false; reactivatedProductIds.add(product.id) }
       await db.products.put(product)
       await db.stockMovements.put({
         ...base(storeId),
@@ -1815,6 +1859,7 @@ export async function cancelSale(storeId: EntityId, saleId: EntityId, idempotenc
     const cashAccount = await db.cashAccounts.where('storeId').equals(storeId).first()
     const stockMovements = await db.stockMovements.where('storeId').equals(storeId).filter((movement) => movement.referenceId === sale.id).toArray()
     await enqueueSyncEvent({ storeId, eventType: 'sale.cancelled', idempotencyKey, payload: { schemaVersion: 1, sale, products: products.filter(Boolean), debts, cashMovements, cashAccount, stockMovements, audit } })
+    await enqueueReactivatedStockEntities(storeId, sale.id, reactivatedProductIds, reactivatedVariantIds)
     return sale
   })
 }
