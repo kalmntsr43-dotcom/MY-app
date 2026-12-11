@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { getActorBoundSupabaseClient, getSupabaseClient } from '../../supabaseClient'
 import { SUBSCRIPTION_PLANS, parseActivationDuration, subscriptionDurationLabel } from '../../domain/subscriptionPlans'
+import { ActivationManagementPanel } from './ActivationManagementPanel'
 import { filterAccountAccessRows, isAccountExpiringSoon, parseAccountAccessRows, type AccountAccessRow } from './accountAccessParser'
 
 type AccountRow = AccountAccessRow
@@ -25,6 +26,7 @@ export function AdminScreen({userId}:{userId:string}) {
   const [expiresOn, setExpiresOn] = useState('')
   const [generatedCode, setGeneratedCode] = useState('')
   const [generatedDuration,setGeneratedDuration]=useState<number|null>(null)
+  const [managementRevision,setManagementRevision]=useState(0)
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -80,6 +82,7 @@ export function AdminScreen({userId}:{userId:string}) {
       await assertCurrentAdmin()
       setGeneratedCode(data)
       setGeneratedDuration(days)
+      setManagementRevision(v=>v+1)
       setNotice('تم إنشاء الكود. انسخه الآن واحفظه؛ لن يظهر كاملاً مرة أخرى.')
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'تعذر إنشاء كود التفعيل')
@@ -104,6 +107,7 @@ export function AdminScreen({userId}:{userId:string}) {
       if (rpcError) throw rpcError
       await assertCurrentAdmin()
       setNotice(nextStatus === 'blocked' ? 'تم إيقاف الحساب.' : 'تم رفع الإيقاف عن الحساب. تبقى صلاحية الدخول مرتبطة بالتجربة أو الاشتراك.')
+      setManagementRevision(v=>v+1)
       await reload()
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'تعذر تحديث حالة الحساب')
@@ -237,6 +241,7 @@ export function AdminScreen({userId}:{userId:string}) {
         )}
       </section>
 
+      <ActivationManagementPanel userId={userId} revision={managementRevision} />
       {error && <p role="alert" className="mt-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-700 dark:border-red-300/20 dark:bg-red-300/[0.06] dark:text-red-200">{error}</p>}
       {notice && <p role="status" className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-800 dark:border-emerald-300/20 dark:bg-emerald-300/[0.06] dark:text-emerald-200">{notice}</p>}
     </main>
