@@ -1,3 +1,4 @@
+import { saveProduct } from '../domain/products'
 import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { db } from './db'
@@ -177,6 +178,20 @@ beforeEach(async () => {
 })
 
 describe('استعادة محل إلى جهاز فارغ', () => {
+  it('normalizes optional SQL null prices on snapshot restore and permits editing', async () => {
+    const fixture = minimalSnapshot()
+    const productRow = fixture.rows.find(row => row.entity_type === 'product')!
+    productRow.row_data.retail_price_half_kg = null
+    productRow.row_data.retail_price_quarter_kg = 0
+    await hydrateEmptyStoreFromSnapshot(fixture)
+    const product = await db.products.get(productId)
+    expect(product?.retailPriceHalfKg).toBeUndefined()
+    expect(product?.retailPriceQuarterKg).toBe(0)
+    if (!product) throw new Error('missing restored product')
+    await expect(saveProduct(storeId, { ...product, retailPrice: 180 }, product.id))
+      .resolves.toMatchObject({ retailPrice: 180, retailPriceQuarterKg: 0 })
+  })
+
   it('does not replace an existing cursor even when no business rows are present', async () => {
     const cursor = { storeId, revision: 100, updatedAt: '2026-12-08T08:00:00.000Z' }
     await db.syncCursors.add(cursor)

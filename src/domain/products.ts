@@ -1,3 +1,4 @@
+import { normalizeProductOptionals } from './productOptionals'
 import { db } from '../data/db'
 import { enqueueSyncEvent } from '../data/syncOutbox'
 import { arabicDigitsToEnglish, parseIntegerAmount } from './money'
@@ -19,6 +20,9 @@ async function saveProductInTransaction(
   input: ProductInput,
   id?: EntityId,
 ): Promise<Product> {
+  // Existing devices may already contain product rows downloaded before
+  // optional SQL fields were normalized. Repair their shape on next edit.
+  input = normalizeProductOptionals(input)
   const timestamp = new Date().toISOString()
   if (!input.name.trim()) throw new Error('يرجى إدخال اسم المنتج')
   if (!Number.isSafeInteger(input.quantity) || input.quantity < 0) throw new Error('الكمية يجب أن تكون عدداً صحيحاً غير سالب')

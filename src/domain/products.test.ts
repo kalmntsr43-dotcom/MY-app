@@ -9,6 +9,18 @@ beforeEach(async () => {
 })
 
 describe('إدارة المنتجات', () => {
+  it('repairs optional null prices already present in an older device record', async () => {
+    const product = await saveProduct('store-1', {
+      name: 'صنف قديم', quantity: 0, unit: 'piece', unitsPerCarton: 1, stockValue: 0,
+      lastKnownCost: 100, retailPrice: 150, wholesalePrice: 130, reorderLevel: 0, archived: false,
+    })
+    const legacy = { ...product, retailPriceHalfKg: null as unknown as undefined, retailPriceQuarterKg: 0 }
+    await db.products.put(legacy)
+    const edited = await saveProduct('store-1', { ...legacy, retailPrice: 160 }, product.id)
+    expect(edited.retailPriceHalfKg).toBeUndefined()
+    expect(edited.retailPriceQuarterKg).toBe(0)
+  })
+
   it('assigns distinct durable keys to edits made at the same clock instant', async () => {
     const clock = vi.spyOn(Date.prototype, 'toISOString').mockReturnValue('2026-12-10T10:00:00.000Z')
     try {

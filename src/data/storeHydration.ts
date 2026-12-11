@@ -1,3 +1,4 @@
+import { normalizeProductOptionals } from '../domain/productOptionals'
 import { db, type SyncEntityType } from './db'
 import type {
   CashAccount, CashMovement, Customer, DamageRecord, DayClose, Debt, Expense,
@@ -154,7 +155,7 @@ export async function hydrateEmptyStoreFromSnapshot(
   if (!storeRow) throw new Error('النسخة السحابية لا تحتوي على تعريف المحل.')
 
   const get = (type: string) => grouped.get(type) ?? []
-  const products = get('product').map((row) => base(row, snapshot.storeId) as unknown as Product)
+  const products = get('product').map((row) => normalizeProductOptionals(base(row, snapshot.storeId)) as unknown as Product)
   const productVariants = get('productVariant').map((row) => base(row, snapshot.storeId) as unknown as ProductVariant)
   const customers = get('customer').map((row) => base(row, snapshot.storeId) as unknown as Customer)
   const suppliers = get('supplier').map((row) => base(row, snapshot.storeId) as unknown as Supplier)

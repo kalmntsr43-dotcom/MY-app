@@ -1,3 +1,4 @@
+import { normalizeProductOptionals } from '../domain/productOptionals'
 import { db, type SyncEntityMapping, type SyncEntityType } from './db'
 import type { StoreChange, StoreChangeTransaction, StoreChangeEntityType } from './storeChanges'
 
@@ -145,6 +146,7 @@ function normalizeRecord(
     updatedAt: typeof raw.updatedAt === 'string' ? raw.updatedAt : createdAt,
   }
 
+  if (change.entityType === 'product') return normalizeProductOptionals(result)
   if (change.entityType === 'store') {
     result.role = typeof raw.role === 'string' ? raw.role : 'owner'
     result.syncStatus = 'linked'

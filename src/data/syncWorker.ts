@@ -1,3 +1,4 @@
+import { normalizeProductOptionals } from '../domain/productOptionals'
 import { getSupabaseClient } from '../supabaseClient'
 import { linkPendingCloudStore } from './cloudStore'
 import {
@@ -1322,18 +1323,12 @@ export async function resolveProductSyncConflict(
   if (error) throw error
   if (!data || data.id !== mapping.remoteId || data.store_id !== storeId) throw new Error('لم نعثر على النسخة الحالية المطابقة للمنتج في الخادم.')
 
-  const baseProduct = Object.fromEntries(
+  const baseProduct = normalizeProductOptionals(Object.fromEntries(
     Object.entries(data as Record<string, unknown>).map(([key, value]) => [
       key.replace(/_([a-z])/g, (_, letter: string) => letter.toUpperCase()),
       value,
     ]),
-  )
-  for (const field of [
-    'barcode','unitBarcode','cartonBarcode','category','retailPriceHalfKg',
-    'retailPriceQuarterKg','size','color','serialNumber','warranty',
-  ]) {
-    if (baseProduct[field] === null) baseProduct[field] = undefined
-  }
+  ))
   baseProduct.id = localId
   baseProduct.storeId = storeId
 

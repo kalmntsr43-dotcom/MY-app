@@ -1,3 +1,4 @@
+import { saveProduct } from '../domain/products'
 import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { db } from './db'
@@ -254,6 +255,23 @@ describe('مزامنة سجلات الموظفين عبر سجل التغيير�
 })
 
 describe('تطبيق سجل التغييرات على قاعدة الجهاز', () => {
+  it('keeps a downloaded product editable when optional cloud prices are null', async () => {
+    await applyStoreChangeTransaction(storeId, tx(1, 'product', remoteProductId, {
+      id: remoteProductId, store_id: storeId, name: 'منتج', quantity: 0, unit: 'piece',
+      units_per_carton: 1, stock_value: 0, last_known_cost: 100,
+      retail_price: 150, wholesale_price: 130, retail_price_half_kg: null,
+      retail_price_quarter_kg: 0, barcode: null, reorder_level: 0, archived: false,
+      created_at: at, updated_at: at,
+    }))
+    const product = await db.products.get(remoteProductId)
+    expect(product?.retailPriceHalfKg).toBeUndefined()
+    expect(product?.retailPriceQuarterKg).toBe(0)
+    expect(product?.barcode).toBeUndefined()
+    if (!product) throw new Error('missing downloaded product')
+    await expect(saveProduct(storeId, { ...product, retailPrice: 175 }, product.id))
+      .resolves.toMatchObject({ retailPrice: 175, retailPriceQuarterKg: 0 })
+  })
+
   it('يحافظ على صلاحية العضو الحالية عند تحديث بيانات المحل من سجل التغييرات', async () => {
     await db.stores.update(storeId, { role: 'cashier' })
 
