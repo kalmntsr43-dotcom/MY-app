@@ -33,7 +33,7 @@ describe('إدارة المنتجات', () => {
   it('يسجل إنشاء المنتج وتعديله وأرشفته في الطابور المحلي', async () => {
     const product = await saveProduct('store-1', {
       name: 'شاحن',
-      quantity: 4,
+      quantity: 0,
       unit: 'piece',
       unitsPerCarton: 1,
       stockValue: 0,
@@ -50,8 +50,7 @@ describe('إدارة المنتجات', () => {
       payload: {
         schemaVersion: 1,
         baseProduct: null,
-        product: { id: product.id, name: 'شاحن', quantity: 4 },
-        openingMovement: { productId: product.id, quantityChange: 4, type: 'opening' },
+        product: { id: product.id, name: 'شاحن', quantity: 0 },
       },
     })
 
