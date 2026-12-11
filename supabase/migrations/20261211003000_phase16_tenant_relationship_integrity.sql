@@ -35,6 +35,9 @@ create index if not exists damages_store_product_variant_fk_idx
 create index if not exists stock_counts_store_product_variant_fk_idx
   on public.stock_counts(store_id, product_id, variant_id);
 
+create index if not exists employee_ledger_entries_store_reversal_fk_idx
+  on public.employee_ledger_entries(store_id, reversal_of_id);
+
 -- A line's selected variant must belong to the exact product and store on that line.
 do $constraint$ begin
   if not exists (select 1 from pg_constraint where conrelid='public.sale_lines'::regclass and conname='sale_lines_variant_product_store_fkey') then
