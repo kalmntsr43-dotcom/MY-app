@@ -35,3 +35,6 @@ Verified outstanding restrictions: App.tsx requires successful live account acce
 
 ## Fifth remediation checkpoint — preserve current queued work during recovery
 Same-device recovery previously cleared all current tables after confirmation, even when an older archive omitted newer pending events or intents. Add an atomic guard before any clear: reject live processing leases and any current outbox/intent record absent or changed in the archive. This deliberately favors preservation; users must export current state and reconcile before a destructive replacement. Three regression cases added: newer event, newer intent, active lease. Update confirmation text. No live writes or schema migration.
+
+## Real backend acceptance — failure observed, not closed
+Runs 48834834241 and 48835045789 reached the new Stage 5 browser scenario but failed at the first retry from device A after the deliberately dropped expense response. The preceding assertions prove offline local durability, reload, archive identity checks, actual remote commit and successful device B pull. They do not prove successful replay on A. Add sanitized outbox diagnostics at the point of failure and explicitly remove interception before retry; do not weaken assertions, change the idempotency key, or suppress the failure. Investigate lastError and retry eligibility on next run. Stage 5 remains open.

@@ -32,7 +32,17 @@ try {
   const a = await createDevice()
   const b = await createDevice()
   const state = device => device.page.evaluate(id => window.stage5.state(id), store)
-  const sync = device => device.page.evaluate(id => window.stage5.sync(id), store)
+  const sync = async device => {
+    try {
+      return await device.page.evaluate(id => window.stage5.sync(id), store)
+    } catch (error) {
+      const snapshot = await state(device)
+      console.log('Stage 5 sync diagnostic (isolated synthetic records only):',
+        JSON.stringify(snapshot.outbox.map(({ eventType, status, attempts, nextAttemptAt, failureCategory, lastError }) =>
+          ({ eventType, status, attempts, nextAttemptAt, failureCategory, lastError }))))
+      throw error
+    }
+  }
   await a.page.evaluate(({ store, key }) => window.stage5.link(store, key), { store, key: randomUUID() })
   await a.page.evaluate(id => window.stage5.hydrate(id), store)
   await a.page.evaluate(({ store, key }) => window.stage5.open(store, key), { store, key: randomUUID() })
@@ -73,6 +83,7 @@ try {
     await route.abort('failed')
   }, { times: 1 })
   await assert.rejects(sync(a), /لم تكتمل مزامنة/)
+  await a.page.unroute(routePattern)
   assert.equal(committedWithoutAck, true)
   const uncertain = await state(a)
   assert.equal(uncertain.outbox.length, 1)
