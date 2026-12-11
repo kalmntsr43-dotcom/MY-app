@@ -3,7 +3,8 @@ import { db } from '../../src/data/db'
 import { getSupabaseClient } from '../../src/supabaseClient'
 import { createStoreRestoreRequestKey, downloadStoreSnapshot } from '../../src/data/storeSnapshot'
 import { hydrateEmptyStoreFromSnapshot } from '../../src/data/storeHydration'
-import { processStoreSync } from '../../src/data/syncWorker'
+import { processStoreSync, resolveProductSyncConflict } from '../../src/data/syncWorker'
+import { saveProduct } from '../../src/domain/products'
 import { createExpense, openCash } from '../../src/domain/operations'
 import { createCustomer } from '../../src/domain/contacts'
 import { createSameDeviceRecoveryBackup, validateSameDeviceRecoveryBackup } from '../../src/data/sameDeviceRecoveryBackup'
@@ -39,12 +40,27 @@ const api = {
   customer(storeId: string, name: string) {
     return createCustomer({ storeId, name })
   },
+  product(storeId: string) {
+    return saveProduct(storeId, {
+      name: 'Stage 5 catalog', quantity: 0, unit: 'piece', unitsPerCarton: 1, stockValue: 0,
+      lastKnownCost: 100, retailPrice: 150, wholesalePrice: 130, reorderLevel: 0, archived: false,
+    })
+  },
+  async editProduct(storeId: string, productId: string, price: number) {
+    const product = await db.products.get(productId)
+    if (!product || product.storeId !== storeId) throw new Error('isolated fixture product missing')
+    return saveProduct(storeId, { ...product, retailPrice: price }, productId)
+  },
+  async keepRemote(storeId: string, eventId: string) {
+    return resolveProductSyncConflict(storeId, eventId, 'keep_remote')
+  },
   async state(storeId: string) {
     return {
       cash: await db.cashAccounts.where('storeId').equals(storeId).first(),
       expenses: await db.expenses.where('storeId').equals(storeId).toArray(),
       movements: await db.cashMovements.where('storeId').equals(storeId).toArray(),
       customers: await db.customers.where('storeId').equals(storeId).toArray(),
+      products: await db.products.where('storeId').equals(storeId).toArray(),
       outbox: await db.syncOutbox.where('storeId').equals(storeId).toArray(),
       cursor: await db.syncCursors.get(storeId),
       deviceId: await getStableDeviceId(),

@@ -9,6 +9,24 @@ beforeEach(async () => {
 })
 
 describe('إدارة المنتجات', () => {
+  it('assigns distinct durable keys to edits made at the same clock instant', async () => {
+    const clock = vi.spyOn(Date.prototype, 'toISOString').mockReturnValue('2026-12-10T10:00:00.000Z')
+    try {
+      const product = await saveProduct('store-1', {
+        name: 'صنف', quantity: 0, unit: 'piece', unitsPerCarton: 1, stockValue: 0,
+        lastKnownCost: 100, retailPrice: 150, wholesalePrice: 130, reorderLevel: 1, archived: false,
+      })
+      const first = await saveProduct('store-1', { ...product, retailPrice: 160 }, product.id)
+      await saveProduct('store-1', { ...first, retailPrice: 170 }, product.id)
+      const events = await db.syncOutbox.where('storeId').equals('store-1').toArray()
+      expect(events).toHaveLength(3)
+      expect(new Set(events.map(event => event.idempotencyKey)).size).toBe(3)
+      expect((await db.products.get(product.id))?.retailPrice).toBe(170)
+    } finally {
+      clock.mockRestore()
+    }
+  })
+
   it('يحفظ ويبحث ويؤرشف منتجًا معزولًا للمحل', async () => {
     const product = await saveProduct('store-1', {
       name: 'شاحن',

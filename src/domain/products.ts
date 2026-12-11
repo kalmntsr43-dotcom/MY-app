@@ -107,7 +107,7 @@ async function saveProductInTransaction(
   await enqueueSyncEvent({
     storeId,
     eventType: existing ? 'product.updated' : 'product.created',
-    idempotencyKey: `product:${product.id}:${timestamp}`,
+    idempotencyKey: `product:${product.id}:${crypto.randomUUID()}`,
     payload: { schemaVersion: 1, product, openingMovement, baseProduct: existing ?? null },
   })
 
@@ -140,7 +140,7 @@ export async function archiveProduct(storeId: EntityId, id: EntityId): Promise<v
     await enqueueSyncEvent({
       storeId,
       eventType: 'product.archived',
-      idempotencyKey: `product:archive:${id}:${updatedAt}`,
+      idempotencyKey: `product:archive:${id}:${crypto.randomUUID()}`,
       payload: { schemaVersion: 1, product: archived, baseProduct: product },
     })
   })

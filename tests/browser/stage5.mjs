@@ -94,20 +94,21 @@ try {
   assert.equal((await state(b)).cash.balance, 825)
   assert.equal((await state(b)).expenses.length, 1)
   // Honor actual retry backoff instead of forcing a fresh idempotency key.
-  // Poll resolved IndexedDB state from Node. An async waitForFunction
-  // predicate may be treated as a truthy Promise by the browser runner.
-  const retryDeadline = Date.now() + 20000
-  let retryEligible = false
-  while (Date.now() < retryDeadline) {
-    retryEligible = await a.page.evaluate(async id => {
-      const s = await window.stage5.state(id)
-      return s.outbox.length === 1 && s.outbox[0].status === 'pending' &&
-        Date.parse(s.outbox[0].nextAttemptAt) <= Date.now()
-    }, store)
-    if (retryEligible) break
-    await new Promise(resolve => setTimeout(resolve, 100))
+  const waitForRetry = async (device, key) => {
+    const retryDeadline = Date.now() + 20000
+    let eligible = false
+    while (Date.now() < retryDeadline) {
+      eligible = await device.page.evaluate(async ({ store, key }) => {
+        const s = await window.stage5.state(store)
+        const event = s.outbox.find(row => row.idempotencyKey === key)
+        return event?.status === 'pending' && Date.parse(event.nextAttemptAt) <= Date.now()
+      }, { store, key })
+      if (eligible) break
+      await new Promise(resolve => setTimeout(resolve, 100))
+    }
+    assert.equal(eligible, true, 'durable event must become eligible after actual backoff')
   }
-  assert.equal(retryEligible, true, 'durable event must become eligible after actual backoff')
+  await waitForRetry(a, expenseKey)
   await sync(a)
   await sync(b)
   const finalA = await state(a)
@@ -129,6 +130,58 @@ try {
   assert.equal((await state(a)).customers.length, 1)
   assert.equal((await state(b)).customers.length, 1)
   console.log('PASS Stage 5: isolated real Supabase, two distinct browser contexts, offline local expense, durable reload, lost server acknowledgement, same-key retry, one cloud expense, equal balance/cursors, reverse-direction customer sync, cross-device backup rejection.')
+
+  const product = await a.page.evaluate(id => window.stage5.product(id), store)
+  await sync(a)
+  await sync(b)
+  const price = async device => (await state(device)).products.find(row => row.id === product.id)?.retailPrice
+  const edit = (device, value) => device.page.evaluate(({ store, id, value }) =>
+    window.stage5.editProduct(store, id, value), { store, id: product.id, value })
+  assert.equal(await price(b), 150)
+  await a.context.setOffline(true)
+  await edit(a, 170)
+  await edit(b, 180)
+  await sync(b)
+  await a.context.setOffline(false)
+  await sync(a)
+  const conflict = (await state(a)).outbox.find(row => row.eventType === 'product.updated')
+  assert.equal(conflict?.status, 'conflict')
+  assert.equal(conflict?.failureCategory, 'business_conflict')
+  assert.equal(await price(a), 170, 'local conflicting edit remains pinned')
+  assert.equal(await price(b), 180)
+  await a.page.evaluate(({ store, eventId }) => window.stage5.keepRemote(store, eventId), { store, eventId: conflict.id })
+  await sync(a)
+  assert.equal(await price(a), 180)
+  assert.equal((await state(a)).outbox.length, 0)
+  console.log('PASS Stage 5: actual two-device catalog conflict, local pinning, explicit keep-remote resolution.')
+
+  await edit(a, 190)
+  const lostEdit = (await state(a)).outbox.find(row => row.eventType === 'product.updated')
+  assert.ok(lostEdit)
+  const guardRoute = '**/rest/v1/rpc/apply_catalog_sync_event_with_conflict_guard'
+  let catalogCommitted = false
+  await a.page.route(guardRoute, async route => {
+    const response = await route.fetch()
+    if (!response.ok()) { await route.fulfill({ response }); return }
+    catalogCommitted = true
+    await route.abort('failed')
+  }, { times: 1 })
+  await assert.rejects(sync(a), /لم تكتمل مزامنة/)
+  await a.page.unroute(guardRoute)
+  assert.equal(catalogCommitted, true)
+  await sync(b)
+  assert.equal(await price(b), 190)
+  await edit(b, 200)
+  await sync(b)
+  await waitForRetry(a, lostEdit.idempotencyKey)
+  await sync(a)
+  assert.equal((await state(a)).outbox.length, 0)
+  assert.equal(await price(a), 200)
+  assert.equal(await price(b), 200)
+  const { data: currentProduct, error: productError } = await admin.from('products').select('retail_price').eq('id', product.id).eq('store_id', store).single()
+  if (productError) throw productError
+  assert.equal(currentProduct.retail_price, 200)
+  console.log('PASS Stage 5: committed catalog receipt replay after another device edit does not overwrite the later price.')
 } finally {
   for (const context of contexts) await context.close()
   await browser.close()
