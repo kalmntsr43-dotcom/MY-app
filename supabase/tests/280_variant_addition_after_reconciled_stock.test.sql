@@ -91,6 +91,10 @@ select lives_ok(
   'new variant can be added when parent stock equals active variant totals'
 );
 
+-- Assertions inspect protected tables as the migration test owner; JWT claims
+-- remain set so the SECURITY DEFINER RPC still exercises store membership.
+reset role;
+
 select is(
   (select count(*)::integer from public.product_variants
    where store_id='10000000-0000-4000-8000-000000000281'
