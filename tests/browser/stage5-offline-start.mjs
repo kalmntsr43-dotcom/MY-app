@@ -96,6 +96,12 @@ try{
     await new Promise(r=>setTimeout(r,300))
   }
   assert.equal(committed,true)
+  // A confirmed business operation is deliberately retained until the user
+  // acknowledges its local outcome. Cloud acknowledgement is independent.
+  const acknowledge=page.getByRole('button',{name:'تأكيد استلام النتيجة',exact:true})
+  await acknowledge.waitFor()
+  await acknowledge.click()
+  await acknowledge.waitFor({state:'detached'})
   // Wait for the local worker's acknowledgement, not just the server commit.
   const readQuiescent=()=>page.evaluate(()=>new Promise((resolve,reject)=>{
     const request=indexedDB.open('daftar-al-mahall-v2')

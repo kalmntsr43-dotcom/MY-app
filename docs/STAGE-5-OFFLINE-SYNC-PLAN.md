@@ -128,3 +128,6 @@ Authorized portable export now derives directly from the same immutable, checksu
 
 ## Detailed legacy review evidence
 Extend diagnostic beyond aggregate counts: classify individual local/cloud IDs, ambiguous aliases and selected comparable scalar-field differences, including offsetting differences that equal aggregate totals cannot reveal. Unavailable/non-comparable fields are explicitly unverified; invoice line totals and relationships still require independent validation. Bounded report (first 1000 findings, total count) can be viewed/exported locally. Disposition remains HOLD, no automatic merge, and no historical business data uploaded. New per-row regression plus expanded existing coverage.
+
+## Portable export acceptance prerequisite
+Run 48847135222 passed 681 app tests/build, 779 database assertions and the two-device scenarios, but the explicit quiescence gate failed: cash screen preserves a completed intent until the user clicks 'تأكيد استلام النتيجة'. This is intentional and portable export must continue rejecting any unacknowledged intent. Correct the acceptance scenario to click the actual UI acknowledgement and wait for its removal before testing quiescence and export. No guard bypass or database mutation in production.
