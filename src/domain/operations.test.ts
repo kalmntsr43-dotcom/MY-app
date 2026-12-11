@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { db } from '../data/db'
 import { cancelPurchase, cancelSale, createExpense, createPayment, createWithdrawal, createPurchase, createPurchaseReturn, createSale, createSaleReturn, getStoreProfitSnapshot, openCash, recordDamage, recordStockCount } from './operations'
 import { archiveProduct } from './products'
+import { closeDay } from './closing'
 import { archiveProductVariant } from './productVariants'
 import type { Customer, Product, ProductVariant, Store, Supplier } from './types'
 
@@ -2511,4 +2512,75 @@ describe('معاملات المرحلة 2A', () => {
     expect(await db.products.get(product.id)).toMatchObject({ quantity: 3, stockValue: 300 })
     expect(await db.productVariants.get(variant.id)).toMatchObject({ quantity: 3, stockValue: 300, unitCost: 100 })
   })
+  it('يحمي البيع والشراء المختلطين من التكرار ويحافظ على أرصدتهما بعد إقفال اليوم', async () => {
+    const { store, product, customer, supplier } = await seedStore()
+    const dateKey = '2026-12-06'
+    await openCash({ storeId: store.id, openingBalance: 1000, dateKey, idempotencyKey: 'mixed-close-opening' })
+    const purchaseInput = {
+      storeId: store.id, supplierId: supplier.id, dateKey,
+      lines: [{ productId: product.id, quantity: 10, unitCost: 100 }],
+      cashPaid: 400, creditPaid: 600, idempotencyKey: 'mixed-close-purchase',
+    }
+    const purchase = await createPurchase(purchaseInput)
+    const saleInput = {
+      storeId: store.id, customerId: customer.id, dateKey,
+      lines: [{ productId: product.id, quantity: 4, unitPrice: 150 }],
+      discount: 50, cashPaid: 200, creditPaid: 350, idempotencyKey: 'mixed-close-sale',
+    }
+    const sale = await createSale(saleInput)
+    expect(sale.total).toBe(550)
+    expect(await db.products.get(product.id)).toMatchObject({ quantity: 6, stockValue: 600 })
+    expect(await db.customers.get(customer.id)).toMatchObject({ balance: 350 })
+    expect(await db.suppliers.get(supplier.id)).toMatchObject({ balance: 600 })
+    const close = await closeDay(store.id, 800, undefined, dateKey, 'mixed-close-day')
+    expect(close.expectedCash).toBe(800)
+    expect(close.difference).toBe(0)
+    const snapshot = async () => ({
+      sales: await db.sales.toArray(), purchases: await db.purchases.toArray(),
+      stock: await db.stockMovements.toArray(), cash: await db.cashMovements.toArray(),
+      debts: await db.debts.toArray(), operations: await db.operations.toArray(),
+      outbox: await db.syncOutbox.toArray(),
+    })
+    const before = await snapshot()
+    expect((await createSale(saleInput)).id).toBe(sale.id)
+    expect((await createPurchase(purchaseInput)).id).toBe(purchase.id)
+    await expect(createSale({ ...saleInput, discount: 0, cashPaid: 250 })).rejects.toThrow('طلب مختلف')
+    await expect(createSale({ ...saleInput, idempotencyKey: 'mixed-close-new-sale' })).rejects.toThrow('تم إقفال هذا اليوم')
+    await expect(createPurchase({ ...purchaseInput, idempotencyKey: 'mixed-close-new-purchase' })).rejects.toThrow('تم إقفال هذا اليوم')
+    await expect(cancelSale(store.id, sale.id, 'mixed-close-new-cancel', undefined, dateKey)).rejects.toThrow('تم إقفال هذا اليوم')
+    await expect(recordStockCount({ storeId: store.id, productId: product.id, actualQuantity: 5, dateKey, idempotencyKey: 'mixed-close-new-count' })).rejects.toThrow('تم إقفال هذا اليوم')
+    expect(await snapshot()).toEqual(before)
+    expect(await db.products.get(product.id)).toMatchObject({ quantity: 6, stockValue: 600 })
+  })
+
+  it('يتراجع عن كامل البيع المختلط عند تجاوز الحد الائتماني بما في ذلك الصندوق والمخزون والطابور', async () => {
+    const { store, product, customer, supplier } = await seedStore()
+    await createPurchase({
+      storeId: store.id, supplierId: supplier.id,
+      lines: [{ productId: product.id, quantity: 10, unitCost: 100 }],
+      cashPaid: 0, creditPaid: 1000, idempotencyKey: 'credit-limit-stock',
+    })
+    await db.customers.update(customer.id, { creditLimit: 200 })
+    const before = {
+      product: await db.products.get(product.id),
+      outbox: await db.syncOutbox.toArray(),
+      stock: await db.stockMovements.toArray(),
+      debts: await db.debts.toArray(),
+    }
+    await expect(createSale({
+      storeId: store.id, customerId: customer.id,
+      lines: [{ productId: product.id, quantity: 3, unitPrice: 150 }],
+      cashPaid: 200, creditPaid: 250, idempotencyKey: 'credit-limit-rejected-sale',
+    })).rejects.toThrow('تجاوز حد الدين للعميل')
+    expect(await db.products.get(product.id)).toEqual(before.product)
+    expect(await db.customers.get(customer.id)).toMatchObject({ balance: 0 })
+    expect(await db.sales.count()).toBe(0)
+    expect(await db.cashAccounts.count()).toBe(0)
+    expect(await db.cashMovements.count()).toBe(0)
+    expect(await db.stockMovements.toArray()).toEqual(before.stock)
+    expect(await db.debts.toArray()).toEqual(before.debts)
+    expect(await db.syncOutbox.toArray()).toEqual(before.outbox)
+    expect(await db.operations.where('[storeId+idempotencyKey]').equals([store.id, 'credit-limit-rejected-sale']).count()).toBe(0)
+  })
+
 })
