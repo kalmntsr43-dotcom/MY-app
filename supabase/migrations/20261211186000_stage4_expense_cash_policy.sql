@@ -289,7 +289,7 @@ begin
   end if;
 
   if v_balance not between -9007199254740991 and 9007199254740991
-     or v_balance::numeric + case when p_direction='in' then p_amount else -p_amount end not between -9007199254740991 and 9007199254740991 then
+     or (v_balance::numeric + (case when p_direction='in' then p_amount else -p_amount end)) not between -9007199254740991 and 9007199254740991 then
     raise exception 'cash_balance_out_of_safe_range';
   end if;
 
@@ -416,7 +416,7 @@ begin
   end if;
 
   if v_balance not between -9007199254740991 and 9007199254740991
-     or v_balance::numeric + case when p_direction='in' then p_amount else -p_amount end not between -9007199254740991 and 9007199254740991 then
+     or (v_balance::numeric + (case when p_direction='in' then p_amount else -p_amount end)) not between -9007199254740991 and 9007199254740991 then
     raise exception 'cash_balance_out_of_safe_range';
   end if;
 
