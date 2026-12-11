@@ -141,6 +141,7 @@ jobs:
             sleep 1
           done
           node tests/browser/stage5.mjs
+          node tests/browser/stage6-staff.mjs
       - name: Verify signed offline cold-start in production PWA bundle
         env:
           STAGE5_PLAYWRIGHT: ${{ runner.temp }}/stage5-browser/node_modules/playwright/index.mjs
