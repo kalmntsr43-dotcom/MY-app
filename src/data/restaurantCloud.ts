@@ -32,8 +32,8 @@ export async function loadRestaurantWorkspace(storeId: string): Promise<Restaura
   const client = getSupabaseClient()
   const [itemsResult, portionsResult, addonsResult, ordersResult, linesResult, lineAddonsResult] = await Promise.all([
     client.from('restaurant_menu_items').select('*').eq('store_id', storeId).order('created_at', { ascending: false }),
-    client.from('restaurant_portions').select('*').eq('store_id', storeId).order('sort_order'),
-    client.from('restaurant_addons').select('*').eq('store_id', storeId).order('sort_order'),
+    client.from('restaurant_portions').select('*').eq('store_id', storeId).eq('active', true).order('sort_order'),
+    client.from('restaurant_addons').select('*').eq('store_id', storeId).eq('active', true).order('sort_order'),
     client.from('restaurant_orders').select('*').eq('store_id', storeId).order('created_at', { ascending: false }).limit(500),
     client.from('restaurant_order_lines').select('*').eq('store_id', storeId),
     client.from('restaurant_order_line_addons').select('*').eq('store_id', storeId),
