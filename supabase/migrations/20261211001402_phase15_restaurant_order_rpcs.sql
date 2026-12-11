@@ -1,4 +1,4 @@
--- Restaurant RPC write boundary. Definitions captured from the verified live production schema.
+-- Restaurant RPC write boundary. Initial version as first applied; retry lock ordering is corrected in the following migration.
 begin;
 alter table public.restaurant_orders add column if not exists idempotency_key text;
 create unique index if not exists restaurant_orders_store_idempotency_uidx
@@ -34,13 +34,13 @@ begin
      or length(coalesce(p_table_label,''))>80
      or length(coalesce(p_note,''))>2000 then raise exception 'invalid_restaurant_order'; end if;
 
-  perform pg_advisory_xact_lock(hashtextextended(p_store_id::text || ':restaurant-order-number',0));
-
   select * into v_order from public.restaurant_orders
    where store_id=p_store_id and idempotency_key=p_idempotency_key for update;
   if found then
     return jsonb_build_object('ok',true,'orderId',v_order.id,'orderNumber',v_order.order_number,'totalYer',v_order.total_yer,'replayed',true);
   end if;
+
+  perform pg_advisory_xact_lock(hashtextextended(p_store_id::text || ':restaurant-order-number',0));
   select coalesce(max(order_number),0)+1 into v_order_no
     from public.restaurant_orders where store_id=p_store_id;
 
