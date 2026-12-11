@@ -82,7 +82,7 @@ export async function setCloudEmployeeStatus(storeId: string, employeeId: string
 export async function createCloudPayTerm(input: {
   storeId: string; employeeId: string; frequency: EmployeePayTerm['frequency'];
   amountYer: number; workUnit: EmployeePayTerm['workUnit'];
-  standardUnitsPerPeriod: number; effectiveFrom: string
+  standardUnitsPerPeriod: number; effectiveFrom: string; idempotencyKey: string
 }) {
   positiveInteger(input.amountYer, 'الأجر')
   positiveInteger(input.standardUnitsPerPeriod, 'عدد الوحدات')
@@ -90,7 +90,7 @@ export async function createCloudPayTerm(input: {
     p_store_id: input.storeId, p_employee_id: input.employeeId,
     p_frequency: input.frequency, p_amount_yer: input.amountYer,
     p_work_unit: input.workUnit, p_standard_units: input.standardUnitsPerPeriod,
-    p_effective_from: input.effectiveFrom,
+    p_effective_from: input.effectiveFrom, p_idempotency_key: input.idempotencyKey,
   })
 }
 
