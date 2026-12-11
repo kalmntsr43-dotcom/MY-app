@@ -10,6 +10,22 @@ beforeEach(async () => {
 })
 
 describe('التقارير', () => {
+  it('يعزل الحركات النقدية بين المحلات ويستبعد الرصيد الافتتاحي', async () => {
+    const timestamp = new Date().toISOString()
+    const base = { createdAt: timestamp, updatedAt: timestamp, dateKey: '2026-12-06', referenceId: 'ref', description: 'test' }
+    await db.cashMovements.bulkPut([
+      { ...base, id: 'a', storeId: 's1', type: 'sale', direction: 'in', amount: 300 },
+      { ...base, id: 'b', storeId: 's1', type: 'expense', direction: 'out', amount: 450 },
+      { ...base, id: 'c', storeId: 's1', type: 'opening', direction: 'in', amount: 1000 },
+      { ...base, id: 'd', storeId: 's2', type: 'sale', direction: 'in', amount: 900 },
+    ])
+    const report = await buildStoreReport('s1', 'today', new Date('2026-12-06T12:00:00+03:00'))
+    expect(report.cashIn).toBe(300)
+    expect(report.cashOut).toBe(450)
+    expect(report.cashIn - report.cashOut).toBe(-150)
+    expect(report.profit).toBe(0)
+  })
+
   it('يحسب اليوم ويحسب كمية كل منتج والداخل للمصرفات والديون', async () => {
     const timestamp = new Date().toISOString()
     await db.stores.put({
