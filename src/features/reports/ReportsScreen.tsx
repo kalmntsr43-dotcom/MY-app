@@ -302,8 +302,8 @@ export function ReportsScreen({ store }: Props) {
                     <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
                       <div className="rounded-xl bg-slate-50 p-3 dark:bg-white/5"><p className="text-[11px] text-slate-500">كمية الشراء</p><p className="mt-1 font-bold tabular-nums">{item.quantity}</p></div>
                       <div className="rounded-xl bg-slate-50 p-3 dark:bg-white/5"><p className="text-[11px] text-slate-500">المرتجع</p><p className="mt-1 font-bold tabular-nums">{item.returnedQuantity}</p></div>
-                      <div className="rounded-xl bg-slate-50 p-3 dark:bg-white/5"><p className="text-[11px] text-slate-500">متوسط تكلفة الوحدة · {item.costUnitLabel}</p><p className="mt-1 font-bold tabular-nums">{formatMoney(item.averageUnitCost)}</p></div>
-                      <div className="rounded-xl bg-slate-50 p-3 dark:bg-white/5"><p className="text-[11px] text-slate-500">عدد الموردين</p><p className="mt-1 font-bold tabular-nums">{item.supplierComparison.length}</p></div>
+                      <div className="rounded-xl bg-slate-50 p-3 dark:bg-white/5"><p className="text-[11px] text-slate-500">متوسط صافي تكلفة الوحدة · {item.costUnitLabel}</p><p className="mt-1 font-bold tabular-nums">{item.netQuantity > 0 ? formatMoney(item.averageUnitCost) : 'غير متاح'}</p></div>
+                      <div className="rounded-xl bg-slate-50 p-3 dark:bg-white/5"><p className="text-[11px] text-slate-500">موردون بصافي كمية موجب</p><p className="mt-1 font-bold tabular-nums">{item.supplierComparison.length}</p></div>
                     </div>
                     {item.supplierComparison.length > 0 && (
                       <div className="mt-3 rounded-xl border border-slate-100 p-3 dark:border-slate-700">
