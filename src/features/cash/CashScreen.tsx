@@ -223,7 +223,7 @@ export function CashScreen({ store }: Props) {
             <input className="mt-2 min-h-12 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm dark:border-slate-600 dark:bg-[#0B1D30]" placeholder="تفاصيل إضافية" value={note} onChange={(event) => setNote(event.target.value)} />
           </label>
           <div className="grid grid-cols-2 gap-2 self-end">
-            <button type="button" disabled={savingAction !== null} className="min-h-12 rounded-xl bg-[#16324F] px-4 text-sm font-bold text-white shadow-sm transition hover:bg-[#214668] disabled:cursor-not-allowed disabled:opacity-50" onClick={() => void addExpense(false)}>{savingAction === 'expense' ? 'جارٍ الحفظ...' : 'تسجيل مصروف'}</button>
+            <button type="button" disabled={savingAction !== null} aria-busy={savingAction === 'expense'} className="ui-button ui-button-primary " onClick={() => void addExpense(false)}>{savingAction === 'expense' && <span className="ui-button-spinner" aria-hidden="true" />}{savingAction === 'expense' ? 'جارٍ الحفظ...' : 'تسجيل مصروف'}</button>
             <button type="button" disabled={savingAction !== null} className="min-h-12 rounded-xl border border-red-200 bg-red-50 px-4 text-sm font-bold text-red-700 transition hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-50 dark:border-red-900/50 dark:bg-red-950/30 dark:text-red-200" onClick={() => void addExpense(true)}>{savingAction === 'withdrawal' ? 'جارٍ الحفظ...' : 'سحب شخصي'}</button>
           </div>
         </div>
@@ -248,7 +248,7 @@ export function CashScreen({ store }: Props) {
             <label className="text-xs font-semibold text-slate-600 dark:text-slate-300">ملاحظة الإقفال
               <input className="mt-2 min-h-12 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm dark:border-slate-600 dark:bg-[#0B1D30]" placeholder="ملاحظة اختيارية" value={closeNote} onChange={(event) => setCloseNote(event.target.value)} />
             </label>
-            <button type="button" disabled={savingAction !== null} className="min-h-12 self-end rounded-xl bg-[#0B6B65] px-6 text-sm font-bold text-white shadow-sm transition hover:bg-[#075B56] disabled:cursor-not-allowed disabled:opacity-50" onClick={closeToday}>{savingAction === 'close' ? 'جارٍ إقفال اليوم...' : 'مطابقة وإقفال اليوم'}</button>
+            <button type="button" disabled={savingAction !== null} aria-busy={savingAction === 'close'} className="ui-button ui-button-primary self-end " onClick={closeToday}>{savingAction === 'close' && <span className="ui-button-spinner" aria-hidden="true" />}{savingAction === 'close' ? 'جارٍ إقفال اليوم...' : 'مطابقة وإقفال اليوم'}</button>
           </div>
         )}
       </section>
