@@ -1,12 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { db } from '../../data/db'
 import {
-  createCurrentDeviceRecoveryBackup,
    validateCurrentDeviceRecoveryBackup,
   type SameDeviceRecoveryBackup,
 } from '../../data/sameDeviceRecoveryBackup'
 import {
-  createPortableOfflineBackup,
   restorePortableOfflineBackup,
   validatePortableOfflineBackup,
   type PortableOfflineBackup,
@@ -14,7 +12,7 @@ import {
 import type { Role, Store } from '../../domain/types'
 import { comparePortableArchiveToOwnedCloud } from '../../data/legacyReconciliationRuntime'
 import type { LegacyComparisonReport } from '../../data/legacyReconciliation'
-import { restoreAuthorizedDeviceRecovery } from '../../data/deviceRecoveryRuntime'
+import { createAuthorizedRecoveryBackup, createAuthorizedPortableBackup, restoreAuthorizedDeviceRecovery } from '../../data/deviceRecoveryRuntime'
 import { DEBT_REMINDER_DEFAULT_TEMPLATE, buildDebtReminderMessage, saveDebtReminderTemplate, getDebtReminderTemplate, validateDebtReminderTemplate } from '../../domain/debtReminderTemplate'
 
 import type { ThemeMode } from '../../components/AppShell'
@@ -23,10 +21,11 @@ interface Props {
   themeMode?: ThemeMode
   onThemeChange?: (mode: ThemeMode) => void
   store: Store
+  authorizedStores?: Store[]
   onStoreChange: (store: Store) => void
 }
 
-export function SettingsScreen({ store, onStoreChange, themeMode, onThemeChange }: Props) {
+export function SettingsScreen({ store, authorizedStores = [store], onStoreChange, themeMode, onThemeChange }: Props) {
   const [palette, setPalette] = useState(() => document.documentElement.dataset.palette || 'emerald')
   const [motion, setMotion] = useState(() => document.documentElement.dataset.motion !== 'off')
   const [largeText, setLargeText] = useState(() => document.documentElement.dataset.textSize === 'large')
@@ -62,7 +61,8 @@ export function SettingsScreen({ store, onStoreChange, themeMode, onThemeChange 
   const portableFileRef = useRef<HTMLInputElement>(null)
 
   async function reload() {
-    setStores((await db.stores.toArray()).filter((item) => item.onboardingCompleted === true))
+    const ids = new Set(authorizedStores.map(item => item.id))
+    setStores((await db.stores.toArray()).filter((item) => item.onboardingCompleted === true && ids.has(item.id)))
   }
 
   useEffect(() => {
@@ -81,6 +81,7 @@ export function SettingsScreen({ store, onStoreChange, themeMode, onThemeChange 
   }, [store.id])
 
   async function switchStore(next: Store) {
+    if (!authorizedStores.some(item => item.id === next.id)) return
     setRole(next.role)
     setDebtReminderTemplate(getDebtReminderTemplate(next.id))
     setTemplateError('')
@@ -153,7 +154,7 @@ export function SettingsScreen({ store, onStoreChange, themeMode, onThemeChange 
     setError('')
     setSuccess('')
     try {
-      const payload = await createCurrentDeviceRecoveryBackup()
+      const payload = await createAuthorizedRecoveryBackup()
       const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' })
       if (blob.size > 100 * 1024 * 1024) throw new Error('حجم النسخة يتجاوز 100 ميجابايت؛ لم يبدأ التنزيل لتجنب إنشاء ملف قد يتعذر استيراده من المتصفح.')
       const url = URL.createObjectURL(blob)
@@ -210,7 +211,7 @@ export function SettingsScreen({ store, onStoreChange, themeMode, onThemeChange 
     setError('')
     setSuccess('')
     try {
-      const payload = await createPortableOfflineBackup()
+      const payload = await createAuthorizedPortableBackup()
       const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' })
       if (blob.size > 100 * 1024 * 1024) throw new Error('حجم نسخة النقل يتجاوز 100 ميجابايت.')
       const url = URL.createObjectURL(blob)
@@ -270,8 +271,8 @@ export function SettingsScreen({ store, onStoreChange, themeMode, onThemeChange 
     try {
       const count = await restorePortableOfflineBackup(portablePreview)
       const importedStores = (await db.stores.toArray()).filter((item) => item.onboardingCompleted === true)
-      const active = importedStores[0]
-      if (active) onStoreChange(active)
+      // An ownerless imported archive is not a selectable cloud workspace.
+      void importedStores
       setPortablePreview(null)
       setPortableConfirmed(false)
       if (portableFileRef.current) portableFileRef.current.value = ''
@@ -296,8 +297,8 @@ export function SettingsScreen({ store, onStoreChange, themeMode, onThemeChange 
       if (fileRef.current) fileRef.current.value = ''
       setSuccess(`اكتملت استعادة الجهاز نفسه بنجاح. عدد السجلات المستعادة: ${count}. أعد تحميل التطبيق إذا لم تتحدث بعض الشاشات.`)
       const restoredStores = (await db.stores.toArray()).filter((item) => item.onboardingCompleted === true)
-      const active = restoredStores.find((item) => item.id === store.id) ?? restoredStores[0]
-      if (active) onStoreChange(active)
+      const active = restoredStores.find((item) => item.id === store.id)
+      if (active && authorizedStores.some(item => item.id === active.id)) onStoreChange(active)
       await reload()
       window.setTimeout(() => window.location.reload(), 1200)
     } catch (caught) {

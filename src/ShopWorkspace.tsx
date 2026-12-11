@@ -581,7 +581,8 @@ export default function ShopWorkspace({ offlineAccess, onOfflineLock }: {
               <Route path="/reports" element={<ReportsScreen store={store} />} />
               <Route path="/employees" element={offlineAccess ? <Navigate to="/" replace /> : <EmployeesScreen store={store} />} />
               <Route path="/admin" element={isAdmin ? <AdminScreen /> : <Navigate to="/" replace />} />
-              <Route path="/settings" element={offlineAccess ? <Navigate to="/" replace /> : <SettingsScreen store={store} themeMode={mode} onThemeChange={setMode} onStoreChange={(next) => {
+              <Route path="/settings" element={offlineAccess ? <Navigate to="/" replace /> : <SettingsScreen store={store} authorizedStores={availableStores} themeMode={mode} onThemeChange={setMode} onStoreChange={(next) => {
+                if (!availableStores.some(item => item.id === next.id)) return
                 setStore(next)
                 localStorage.setItem(activeStoreKey.current, next.id)
               }} />} />
