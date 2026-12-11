@@ -306,10 +306,10 @@ export function QuickSaleScreen({ store }: Props) {
       if (restored.length !== cart.lines.length) {
         throw new Error('تعذر استعادة جميع أصناف السلة؛ احتفظنا بها ولم نحذفها.')
       }
+      await db.suspendedCarts.delete(cart.id)
       setLines(restored)
       setDiscount(String(cart.discount))
       setCustomerId(cart.customerId ?? '')
-      await db.suspendedCarts.delete(cart.id)
       setCarts((current) => current.filter((item) => item.id !== cart.id))
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'تعذر استعادة السلة المعلقة؛ احتفظنا بها للمراجعة.')
