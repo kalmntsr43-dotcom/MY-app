@@ -126,6 +126,7 @@ function WorkspaceError({ message, retry }: { message: string; retry: () => void
         <p className="mt-3 text-sm leading-7 text-slate-600">{message}</p>
         <button type="button" onClick={retry} className="mt-5 min-h-12 rounded-xl bg-[#0f2a47] px-6 font-bold text-white">إعادة المحاولة</button>
         <a className="mt-4 block text-sm font-bold underline text-[#0f2a47]" href="/recover-device">استعادة نسخة الجهاز نفسه قبل التنزيل</a>
+        <a className="mt-4 block text-sm font-bold underline text-[#0f2a47]" href="/review-legacy">مراجعة نسخة النقل وفتح المحل السحابي</a>
       </div>
     </div>
     </>
@@ -251,6 +252,10 @@ export default function ShopWorkspace({ offlineAccess, onOfflineLock }: {
         allowedStoreIds,
         userResult.session.user.id,
       )
+      if (!stores.length && localStoresBeforeRestore.some(item => allowedStoreIds.has(item.id) &&
+          item.syncStatus === 'pending_link' && !item.ownerUserId)) {
+        throw new Error('توجد نسخة نقل محلية غير مربوطة للمحل السحابي. راجع ملف النقل واختر المتابعة من السحابة دون دمج قبل بدء العمل.')
+      }
       setAvailableStores(stores)
       activeStoreKey.current = `${ACTIVE_STORE_KEY}:${userResult.session.user.id}`
       const preferredId = localStorage.getItem(activeStoreKey.current)

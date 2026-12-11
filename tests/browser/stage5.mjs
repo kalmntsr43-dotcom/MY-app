@@ -276,6 +276,36 @@ try {
     assert.equal(count, 1, 'one cloud invoice after retry: ' + table)
   }
   console.log('PASS Stage 5: actual offline purchase and reverse-direction sale, lost sale acknowledgement, one invoice each, equal stock, carrying value, cash and cursors.')
+
+  const portable = await b.page.evaluate(() => window.stage5.portable())
+  const c = await createDevice()
+  await c.page.evaluate(value => window.stage5.importPortable(value), portable)
+  const imported = await state(c)
+  assert.equal(imported.store.syncStatus,'pending_link')
+  assert.equal(imported.store.ownerUserId,undefined)
+  assert.equal(imported.cursor,undefined)
+  assert.equal(imported.outbox.length,0)
+  assert.equal(imported.sales.length,1)
+  const removed = await c.page.evaluate(({value,id})=>window.stage5.discardImported(value,id),{value:portable,id:store})
+  assert.ok(removed>0)
+  assert.equal((await state(c)).store,undefined)
+  assert.equal((await state(c)).sales.length,0)
+  await c.page.evaluate(id=>window.stage5.hydrate(id),store)
+  const cloud = await state(c)
+  assert.equal(cloud.store.syncStatus,'linked')
+  assert.equal(cloud.cash.balance,825)
+  assert.equal(cloud.sales.length,1)
+  assert.equal(cloud.purchases.length,1)
+  assert.equal(cloud.products[0].quantity,2)
+  assert.equal(cloud.cursor.revision,invoiceA.cursor.revision)
+  assert.equal(cloud.outbox.length,0)
+  await assert.rejects(c.page.evaluate(({value,id})=>window.stage5.discardImported(value,id),{value:portable,id:store}),/ليس محل نقل/)
+  for(const table of ['sales','purchases']){
+    const {count,error}=await admin.from(table).select('id',{count:'exact',head:true}).eq('store_id',store)
+    if(error)throw error
+    assert.equal(count,1)
+  }
+  console.log('PASS Stage 5: explicit owner-authorized discard of exact portable copy, fresh cloud hydration, no historical replay or linked-store deletion.')
 } finally {
   for (const context of contexts) await context.close()
   await browser.close()

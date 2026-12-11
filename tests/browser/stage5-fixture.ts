@@ -9,6 +9,8 @@ import { createExpense, createPurchase, createSale, openCash } from '../../src/d
 import { createCustomer } from '../../src/domain/contacts'
 import { createSameDeviceRecoveryBackup, validateSameDeviceRecoveryBackup } from '../../src/data/sameDeviceRecoveryBackup'
 import { getStableDeviceId } from '../../src/data/deviceIdentity'
+import { createPortableOfflineBackup, restorePortableOfflineBackup } from '../../src/data/portableOfflineBackup'
+import { discardAuthorizedImportedCopy } from '../../src/data/legacyReconciliationRuntime'
 
 if (import.meta.env.VITE_SUPABASE_URL !== 'http://127.0.0.1:54321') {
   throw new Error('Stage 5 browser fixture requires disposable local Supabase')
@@ -31,6 +33,9 @@ const api = {
     return hydrateEmptyStoreFromSnapshot(snapshot)
   },
   sync: processStoreSync,
+  portable: createPortableOfflineBackup,
+  importPortable: restorePortableOfflineBackup,
+  discardImported: discardAuthorizedImportedCopy,
   open(storeId: string, key: string) {
     return openCash({ storeId, openingBalance: 1000, idempotencyKey: key })
   },
@@ -64,6 +69,7 @@ const api = {
   },
   async state(storeId: string) {
     return {
+      store: await db.stores.get(storeId),
       cash: await db.cashAccounts.where('storeId').equals(storeId).first(),
       expenses: await db.expenses.where('storeId').equals(storeId).toArray(),
       movements: await db.cashMovements.where('storeId').equals(storeId).toArray(),
