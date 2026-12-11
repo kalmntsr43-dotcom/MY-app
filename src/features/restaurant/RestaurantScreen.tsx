@@ -467,6 +467,15 @@ export function RestaurantScreen({ store }: Props) {
   }, [pendingOrderAttempt, store.id, attemptStorageKey])
 
   const cartTotal = cart.reduce((sum, line) => sum + line.lineTotalYer, 0)
+  const settlementCashPreview = (() => {
+    const normalized = settlementCashPaid.trim()
+      .replace(/[٠-٩]/g, (digit) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(digit)))
+      .replace(/[٬,]/g, '')
+    return /^\d+$/.test(normalized) && Number.isSafeInteger(Number(normalized)) ? Number(normalized) : 0
+  })()
+  const settlementCreditPreview = settlementOrder
+    ? Math.max(0, settlementOrder.totalYer - settlementCashPreview)
+    : 0
   const ordersToday = workspace.orders.filter((order) => new Date(order.createdAt).toLocaleDateString('en-CA', { timeZone: 'Asia/Aden' }) === new Date(now).toLocaleDateString('en-CA', { timeZone: 'Asia/Aden' }))
   const orderTotalToday = ordersToday.filter((order) => order.status !== 'cancelled').reduce((sum, order) => sum + order.totalYer, 0)
   const deliveredTotalToday = ordersToday.filter((order) => order.status === 'delivered').reduce((sum, order) => sum + order.totalYer, 0)
@@ -649,9 +658,9 @@ export function RestaurantScreen({ store }: Props) {
             </label>
             <div className="mt-3 rounded-xl bg-slate-50 p-3 text-sm">
               <div className="flex justify-between"><span>إجمالي الطلب</span><strong>{money(settlementOrder.totalYer)}</strong></div>
-              <div className="mt-1 flex justify-between"><span>المتبقي آجلاً</span><strong>{money(Math.max(0, settlementOrder.totalYer - (Number(settlementCashPaid.replace(/[^0-9٠-٩]/g, '').replace(/[٠-٩]/g, digit => String('٠١٢٣٤٥٦٧٨٩'.indexOf(digit))) || 0)))}</strong></div>
+              <div className="mt-1 flex justify-between"><span>المتبقي آجلاً</span><strong>{money(settlementCreditPreview)}</strong></div>
             </div>
-            {Number(settlementCashPaid.replace(/[^0-9٠-٩]/g, '').replace(/[٠-٩]/g, digit => String('٠١٢٣٤٥٦٧٨٩'.indexOf(digit))) || 0) < settlementOrder.totalYer && (
+            {settlementCreditPreview > 0 && (
               <label className="mt-3 block space-y-1 text-sm font-bold text-slate-700">العميل المدين
                 <select className={inputClass} value={settlementCustomerId} disabled={busy} onChange={(event) => setSettlementCustomerId(event.target.value)}>
                   <option value="">اختر العميل</option>
