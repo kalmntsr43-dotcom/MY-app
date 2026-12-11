@@ -1,6 +1,6 @@
 begin;
 
-select plan(10);
+select plan(11);
 
 insert into auth.users (
   id,aud,role,email,encrypted_password,email_confirmed_at,
@@ -45,6 +45,11 @@ insert into public.products(
   '20000000-0000-4000-8000-000000000285',
   '10000000-0000-4000-8000-000000000281',
   'حذاء بكمية كسرية','piece',5.5,550,100,500
+),
+(
+  '20000000-0000-4000-8000-000000000286',
+  '10000000-0000-4000-8000-000000000281',
+  'حذاء رصيد الأب صفر','piece',0,0,100,500
 );
 
 insert into public.product_variants(
@@ -74,6 +79,12 @@ insert into public.product_variants(
   '10000000-0000-4000-8000-000000000281',
   '20000000-0000-4000-8000-000000000285',
   '45',5.5,550,100,500,450,0,false
+),
+(
+  '21000000-0000-4000-8000-000000000286',
+  '10000000-0000-4000-8000-000000000281',
+  '20000000-0000-4000-8000-000000000286',
+  '46',5,500,100,500,450,0,false
 );
 
 set local role authenticated;
@@ -194,6 +205,20 @@ select throws_ok(
   '23514',
   'variant_parent_stock_does_not_match_active_variant_aggregate',
   'fractional piece quantities are rejected even when parent and variant totals match'
+);
+
+
+select throws_ok(
+  $ select public.apply_product_variant_sync_event(
+    '10000000-0000-4000-8000-000000000281',
+    '22000000-0000-4000-8000-000000000286',
+    '20000000-0000-4000-8000-000000000286',
+    'variant-add-zero-parent-mismatch-281',
+    'SHOE-48',null,'48',null,null,'{}'::jsonb,500,450,2
+  ) $,
+  '23514',
+  'variant_parent_stock_does_not_match_active_variant_aggregate',
+  'variant stock is not allowed to hide behind a zero parent aggregate'
 );
 
 select * from finish();
