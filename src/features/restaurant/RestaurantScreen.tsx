@@ -52,6 +52,7 @@ export function RestaurantScreen({ store }: Props) {
   const [cart, setCart] = useState<RestaurantOrderLine[]>([])
   const [orderError, setOrderError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [pendingOrderAttempt, setPendingOrderAttempt] = useState<{ key: string; fingerprint: string } | null>(null)
 
   const activeItems = useMemo(() => workspace.menuItems.filter((item) => item.active), [workspace.menuItems])
 
@@ -158,9 +159,15 @@ export function RestaurantScreen({ store }: Props) {
         lines: cart,
       }
       createRestaurantOrder(workspace, input)
-      await createRestaurantOrderCloud(store.id, input, crypto.randomUUID())
+      const fingerprint = JSON.stringify(input)
+      const idempotencyKey = pendingOrderAttempt?.fingerprint === fingerprint
+        ? pendingOrderAttempt.key
+        : crypto.randomUUID()
+      setPendingOrderAttempt({ key: idempotencyKey, fingerprint })
+      await createRestaurantOrderCloud(store.id, input, idempotencyKey)
       const next = await loadRestaurantWorkspace(store.id)
       setWorkspace(next)
+      setPendingOrderAttempt(null)
       setCart([])
       setCustomerLabel('')
       setTableLabel('')
