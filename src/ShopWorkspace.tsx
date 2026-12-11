@@ -36,7 +36,9 @@ type WorkspaceLayoutMode = 'phone' | 'desktop'
 
 function readLayoutMode(): WorkspaceLayoutMode {
   try {
-    return window.localStorage.getItem(LAYOUT_MODE_KEY) === 'desktop' ? 'desktop' : 'phone'
+    const saved = window.localStorage.getItem(LAYOUT_MODE_KEY)
+    if (saved === 'desktop' || saved === 'phone') return saved
+    return window.matchMedia('(min-width: 1024px)').matches ? 'desktop' : 'phone'
   } catch {
     return 'phone'
   }
@@ -70,7 +72,8 @@ const navigationGroups = [
     ],
   },
 ]
-const mobilePrimary = ['/', '/pos', '/products', '/employees']
+const retailMobilePrimary = ['/', '/pos', '/products', '/cash']
+const restaurantMobilePrimary = ['/', '/cash', '/debts', '/reports']
 
 function DatabaseLifecycleNoticeBanner() {
   const [notice, setNotice] = useState<DatabaseLifecycleNotice | null>(null)
@@ -100,9 +103,9 @@ function LoadingWorkspace() {
   return (
     <>
       <DatabaseLifecycleNoticeBanner />
-    <div dir="rtl" className="flex min-h-[55vh] items-center justify-center p-6">
+    <div dir="rtl" role="status" aria-live="polite" className="flex min-h-[55vh] items-center justify-center p-6">
       <div className="w-full max-w-sm rounded-3xl border border-slate-200 bg-white p-6 text-center shadow-sm">
-        <div className="mx-auto mb-4 h-9 w-9 animate-spin rounded-full border-4 border-slate-200 border-t-[#e8590c]" />
+        <div aria-hidden="true" className="mx-auto mb-4 h-9 w-9 animate-spin rounded-full border-4 border-slate-200 border-t-[#e8590c]" />
         <p className="font-bold text-slate-800">نجهّز مساحة المحل...</p>
         <p className="mt-1 text-sm text-slate-500">لحظات ونفتح لك بيانات محلك</p>
       </div>
@@ -350,6 +353,7 @@ export default function ShopWorkspace() {
     () => visibleNavigation.find((item) => item.to === location.pathname) ?? visibleNavigation[0],
     [location.pathname, visibleNavigation],
   )
+  const mobilePrimary = store?.activity === 'restaurant' ? restaurantMobilePrimary : retailMobilePrimary
   const hasMoreActive = visibleNavigation.some((item) => !mobilePrimary.includes(item.to) && item.to === location.pathname)
 
   if (loading) return <LoadingWorkspace />
@@ -489,7 +493,7 @@ export default function ShopWorkspace() {
           </div>
         </aside>
 
-        <main className="min-w-0 flex-1 pb-24 lg:pb-8">
+        <main id="workspace-content" className="min-w-0 flex-1 pb-24 lg:pb-8">
           <Suspense fallback={<LoadingWorkspace />}>
             <Routes>
               <Route path="/" element={store.activity === 'restaurant' ? <RestaurantScreen key={store.id} store={store} /> : <HomeDashboard store={store} />} />
@@ -533,7 +537,7 @@ export default function ShopWorkspace() {
       </nav>
 
       {moreOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-950/35 lg:hidden" onClick={() => setMoreOpen(false)}>
+        <div className="workspace-more-overlay fixed inset-0 z-50 bg-slate-950/35 lg:hidden" onClick={() => setMoreOpen(false)}>
           <section ref={moreDialogRef} id="mobile-more-menu" role="dialog" aria-modal="true" aria-labelledby="mobile-more-title" className="mobile-menu-sheet absolute inset-x-3 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] max-h-[72vh] overflow-y-auto rounded-[24px] border border-slate-200 bg-white p-4 shadow-[0_18px_55px_rgba(15,34,56,0.18)]" onClick={(event) => event.stopPropagation()}>
             <div className="mb-3 flex items-center justify-between">
               <div>
