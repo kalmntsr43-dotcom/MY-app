@@ -23,3 +23,6 @@ CI run 48873345583 caught one missing closing parenthesis in each paginated dire
 
 ## pgTAP type correction
 CI run 48873705531 applied the complete Stage 8 migration successfully, then exposed pgTAP expected-value type mismatches (bigint actual vs integer literal) in three directory assertions. Corrected the expected literals to bigint; no production migration was applied.
+
+## Test fixture alignment
+Aligned Stage 8 directory acceptance fixtures with the live activity taxonomy (grocery/restaurant) and changed the store-name search to a common token present in both fixture names. No application logic change.
