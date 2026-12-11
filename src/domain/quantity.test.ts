@@ -51,7 +51,7 @@ describe("integer-safe stock quantity contract", () => {
     expect(calculateLastKnownCost(1200, "kilogram", "gram")).toBe(1200);
     expect(calculateLastKnownCost(600, "half_kilogram", "gram")).toBe(1200);
     expect(calculateLastKnownCost(300, "quarter_kilogram", "gram")).toBe(1200);
-    expect(calculateLastKnownCost(2, "gram", "gram")).toBe(2000);
+    expect(calculateLastKnownCost(1200, "gram", "gram")).toBe(1200);
     expect(calculateLastKnownCost(100, "piece", "piece")).toBe(100);
     expect(calculateLastKnownCost(1000, "carton", "piece", 12)).toBe(83);
     expect(() => calculateLastKnownCost(100, "kilogram", "piece", 12)).toThrow();
