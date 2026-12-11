@@ -74,7 +74,7 @@ export function ReportsScreen({ store }: Props) {
           <h1 className="mt-1 text-3xl font-bold tracking-tight text-[#16324F] dark:text-slate-100">التقارير</h1>
           <p className="mt-2 max-w-xl text-sm leading-7 text-slate-500 dark:text-slate-400">افهم حركة البيع والنقد والربح من ملخص واحد، ثم راجع التفاصيل عند الحاجة.</p>
         </div>
-        <button type="button" onClick={exportCsv} disabled={!report || loading} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#0B6B65] px-4 text-sm font-bold text-white shadow-sm transition hover:bg-[#095750] disabled:cursor-not-allowed disabled:opacity-50">
+        <button type="button" onClick={exportCsv} disabled={!report || loading} className="ui-button ui-button-secondary">
           <Download size={17}/> تصدير CSV
         </button>
         <div className="flex flex-wrap gap-1 rounded-2xl border border-slate-200 bg-white p-1.5 shadow-sm dark:border-slate-700 dark:bg-[#10243A]" role="group" aria-label="الفترة الزمنية">
