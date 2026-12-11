@@ -60,7 +60,7 @@ export function ReportsScreen({ store }: Props) {
     { label: 'صافي الحركة النقدية للفترة (دون الافتتاح)', value: formatMoney(report.netCashFlow), icon: Wallet, tone: report.netCashFlow < 0 ? 'red' : report.netCashFlow > 0 ? 'green' : 'neutral' },
     ...(report.payrollExpense !== null && report.profitAfterPayroll !== null ? [
       { label: 'صافي مصروف الأجور', value: formatMoney(report.payrollExpense), icon: Banknote, tone: 'neutral' },
-      { label: 'الربح التقديري بعد الأجور', value: formatMoney(report.profitAfterPayroll), icon: TrendingUp, tone: report.profitAfterPayroll < 0 ? 'red' : 'green' },
+      { label: report.profitAfterPayroll < 0 ? 'الخسارة التقديرية بعد الأجور' : 'الربح التقديري بعد الأجور', value: formatMoney(report.profitAfterPayroll), icon: TrendingUp, tone: report.profitAfterPayroll < 0 ? 'red' : 'green' },
     ] : []),
     { label: 'المصروفات', value: formatMoney(report.expenses), icon: Banknote, tone: 'neutral' },
     { label: 'تكلفة البضاعة المباعة', value: formatMoney(report.costOfGoods), icon: Package, tone: 'neutral' },
@@ -136,6 +136,7 @@ export function ReportsScreen({ store }: Props) {
                 <div className="flex items-center gap-2 text-sm font-semibold text-white/75"><TrendingUp size={17}/> صافي الربح التقديري قبل الأجور</div>
                 <p className="mt-4 text-3xl font-bold tracking-tight tabular-nums sm:text-4xl">{formatMoney(report.profit)}</p>
                 <p className="mt-2 text-xs text-white/75">لا يشمل استحقاقات أجور الموظفين من سجل الأجور المستقل.</p>
+                {report.profitAfterPayroll !== null && report.profitAfterPayroll < 0 && <p role="status" className="mt-2 rounded-lg bg-white/15 p-2 text-sm">بعد احتساب الأجور توجد خسارة تقديرية قدرها {formatMoney(Math.abs(report.profitAfterPayroll))}. هذا الحساب لا يصرف أي مبلغ من الصندوق.</p>}
                 <p className="mt-3 max-w-sm text-xs leading-6 text-white/70">قيمة تقديرية للفترة المحددة، تعتمد على تكاليف الأصناف المسجلة.</p>
                 <div className="mt-6 flex flex-wrap gap-x-6 gap-y-2 border-t border-white/15 pt-4">
                   <div><p className="text-[11px] text-white/65">المبيعات الصافية</p><p className="mt-1 text-lg font-bold tabular-nums">{formatMoney(report.sales)}</p></div>
