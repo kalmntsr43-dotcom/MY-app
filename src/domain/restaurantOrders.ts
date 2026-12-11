@@ -52,6 +52,11 @@ export interface RestaurantOrder {
   status: RestaurantOrderStatus
   lines: RestaurantOrderLine[]
   totalYer: number
+  saleId?: string
+  saleStatus?: 'confirmed' | 'cancelled'
+  cashPaid?: number
+  creditPaid?: number
+  customerId?: string
 }
 
 export interface RestaurantWorkspaceData {
