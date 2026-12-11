@@ -42,8 +42,9 @@ export function getReportRange(period: ReportPeriod, date = new Date(), custom?:
 
 export async function buildStoreReport(storeId: EntityId, period: ReportPeriod, date = new Date(), custom?: ReportRange, payrollLedger?: EmployeeLedgerEntry[]) {
   const range = getReportRange(period, date, custom)
-  const sales = (await db.sales.where('storeId').equals(storeId).toArray())
-    .filter((sale) => sale.status === 'confirmed' && sale.dateKey >= range.start && sale.dateKey <= range.end)
+  const allSales = await db.sales.where('storeId').equals(storeId).toArray()
+  const saleById = new Map(allSales.map(sale => [sale.id, sale]))
+  const sales = allSales.filter((sale) => sale.status === 'confirmed' && sale.dateKey >= range.start && sale.dateKey <= range.end)
   const expenses = (await db.expenses.where('storeId').equals(storeId).toArray())
     .filter((expense) => expense.dateKey >= range.start && expense.dateKey <= range.end)
   const returns = (await db.saleReturns.where('storeId').equals(storeId).toArray())
@@ -157,15 +158,17 @@ export async function buildStoreReport(storeId: EntityId, period: ReportPeriod, 
   }
   for (const returned of returns) {
     for (const line of returned.lines) {
+      const source = line.saleLineId ? saleById.get(returned.saleId)?.lines.find(item => item.lineId === line.saleLineId && item.productId === line.productId) : undefined
+      const variantId = line.variantId ?? source?.variantId
       const product = productById.get(line.productId)
-      const category = line.categorySnapshot?.trim() || categoryName(line.productId)
+      const category = line.categorySnapshot?.trim() || source?.categorySnapshot?.trim() || categoryName(line.productId)
       const categoryBucket = categoryBuckets.get(category) ?? makeBucket(category, category, category)
       categoryBuckets.set(category, categoryBucket)
       addMetric(categoryBucket, 'quantityReturned', line.quantity, 'كمية المرتجعات')
       addMetric(categoryBucket, 'returnedSales', line.amount, 'قيمة المرتجعات')
       addMetric(categoryBucket, 'returnedCost', line.cost, 'تكلفة المرتجعات')
-      const variantName = line.variantLabelSnapshot?.trim() || (line.variantId ? 'خيار بدون وصف محفوظ' : 'منتج بدون خيارات')
-      const variantKey = line.variantId ? `variant:${line.variantId}` : `product:${line.productId}:base`
+      const variantName = line.variantLabelSnapshot?.trim() || source?.variantLabelSnapshot?.trim() || (variantId ? 'خيار بدون وصف محفوظ' : 'منتج بدون خيارات')
+      const variantKey = variantId ? `variant:${variantId}` : `product:${line.productId}:base`
       const variantBucket = variantBuckets.get(variantKey) ?? makeBucket(
         variantKey,
         `${product?.name ?? 'صنف محذوف'} — ${variantName}`,
