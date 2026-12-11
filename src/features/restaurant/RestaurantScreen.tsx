@@ -6,6 +6,7 @@ import {
   createRestaurantOrder,
   parseRestaurantPrice,
   emptyRestaurantWorkspace,
+  hasLegacyRestaurantWorkspace,
   updateRestaurantOrderStatus,
   validateRestaurantMenuItem,
   type RestaurantMenuItem,
@@ -38,6 +39,7 @@ function newOption(): DraftOption { return { id: uid(), label: '', price: '' } }
 export function RestaurantScreen({ store }: Props) {
   const [workspace, setWorkspace] = useState<RestaurantWorkspaceData>(() => emptyRestaurantWorkspace())
   const [loading, setLoading] = useState(true)
+  const [hasLegacyLocalData, setHasLegacyLocalData] = useState(false)
   const [tab, setTab] = useState<Tab>('orders')
   const [editingId, setEditingId] = useState<string | null>(null)
   const [itemName, setItemName] = useState('')
@@ -59,6 +61,7 @@ export function RestaurantScreen({ store }: Props) {
   useEffect(() => {
     let active = true
     setLoading(true)
+    setHasLegacyLocalData(hasLegacyRestaurantWorkspace(store.id))
     loadRestaurantWorkspace(store.id)
       .then((next) => { if (active) setWorkspace(next) })
       .catch((error: unknown) => {
@@ -215,6 +218,7 @@ export function RestaurantScreen({ store }: Props) {
         <strong>تنبيه محاسبي:</strong> قائمة المطعم والطلبات محفوظة الآن في قاعدة البيانات. تسجيل الطلب لا ينشئ بيعاً أو حركة صندوق؛ ربط التحصيل والفاتورة المحاسبية خطوة مستقلة لم تُفعّل بعد.
       </div>
       {loading && <div role="status" className="rounded-xl bg-slate-100 p-3 text-sm font-bold text-slate-600">جارٍ تحميل قائمة المطعم وطلباته من قاعدة البيانات…</div>}
+      {hasLegacyLocalData && <div role="status" className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm leading-6 text-amber-900"><strong>تنبيه حفظ البيانات القديمة:</strong> توجد بيانات مطعم سابقة محفوظة محلياً على هذا الجهاز. لم نحذفها ولم ننقلها تلقائياً؛ الشاشة تعرض بيانات قاعدة البيانات فقط حتى لا نكرر الطلبات أو ننقل بيانات تجريبية دون مراجعة.</div>}
 
       {notice && <div role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-bold text-emerald-800">{notice}</div>}
 
