@@ -4,7 +4,7 @@ type Event = Pick<SyncOutboxRecord, 'eventType' | 'payload'>
 function record(value: unknown): Record<string, unknown> | undefined {
   return value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : undefined
 }
-function productIds(event: Event): Set<string> {
+export function productIds(event: Event): Set<string> {
   const ids = new Set<string>()
   const add = (value: unknown) => { if (typeof value === 'string' && value.trim()) ids.add(value) }
   const payload = event.payload

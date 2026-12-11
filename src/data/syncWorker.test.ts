@@ -992,6 +992,41 @@ describe('ordered sync worker', () => {
     })
   })
 
+  it('does not offer a destructive catalog resolution for a permanent validation failure', async () => {
+    const event = await enqueueSyncEvent({ storeId: STORE_ID, eventType: 'product.updated',
+      idempotencyKey: 'permanent-product-event', payload: { schemaVersion: 1, product: { id: 'p1', storeId: STORE_ID } } })
+    await db.syncOutbox.update(event.id, { status: 'conflict', failureCategory: 'permanent', lastError: 'invalid_product_name' })
+    expect(await getProductSyncConflict(STORE_ID)).toBeUndefined()
+    await expect(resolveProductSyncConflict(STORE_ID, event.id, 'keep_remote')).rejects.toThrow('لم يعد تعارض')
+    expect(getSupabaseClient).not.toHaveBeenCalled()
+    expect(await db.syncOutbox.get(event.id)).toMatchObject({ status: 'conflict', failureCategory: 'permanent' })
+  })
+
+  it('does not replace local product inventory while a related sale remains queued', async () => {
+    const productId = '52000000-0000-4000-8000-000000000002'
+    const at = '2026-12-08T10:00:00.000Z'
+    const product = { id: productId, storeId: STORE_ID, name: 'local', quantity: 2,
+      unit: 'piece' as const, unitsPerCarton: 1, stockValue: 200, lastKnownCost: 100,
+      retailPrice: 150, wholesalePrice: 130, reorderLevel: 0, archived: false, createdAt: at, updatedAt: at }
+    await db.products.add(product)
+    await saveSyncEntityMapping({ storeId: STORE_ID, entityType: 'product', localId: productId, remoteId: productId })
+    const event = await enqueueSyncEvent({ storeId: STORE_ID, eventType: 'product.updated',
+      idempotencyKey: 'catalog-conflict-dependent-sale', payload: { schemaVersion: 1, product } })
+    await db.syncOutbox.update(event.id, { status: 'conflict', failureCategory: 'business_conflict',
+      lastError: 'catalog_conflict_product_changed_on_another_device' })
+    const sale = await enqueueSyncEvent({ storeId: STORE_ID, eventType: 'sale.created',
+      idempotencyKey: 'dependent-sale-event', payload: { schemaVersion: 1, sale: { lines: [{ productId }] } } })
+    const query = { eq: vi.fn(), single: vi.fn().mockResolvedValue({
+      data: { id: productId, store_id: STORE_ID, name: 'remote', quantity: 5, stock_value: 500 }, error: null,
+    }) }
+    query.eq.mockReturnValue(query)
+    vi.mocked(getSupabaseClient).mockReturnValue({ from: vi.fn().mockReturnValue({ select: vi.fn().mockReturnValue(query) }) } as never)
+    await expect(resolveProductSyncConflict(STORE_ID, event.id, 'keep_remote')).rejects.toThrow('عمليات محلية مرتبطة')
+    expect(await db.products.get(productId)).toEqual(product)
+    expect(await db.syncOutbox.get(event.id)).toMatchObject({ status: 'conflict' })
+    expect(await db.syncOutbox.get(sale.id)).toEqual(sale)
+  })
+
   it('refreshes the server base before retrying a product edit the owner chooses to keep', async () => {
     const productId = '53000000-0000-4000-8000-000000000001'
     await saveSyncEntityMapping({ storeId: STORE_ID, entityType: 'product', localId: productId, remoteId: productId })

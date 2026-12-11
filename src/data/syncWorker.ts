@@ -9,6 +9,7 @@ import {
   renewSyncEvent,
 } from './syncOutbox'
 import { getMissingSyncDependencies } from './syncDependencies'
+import { productIds } from './syncCausality'
 import { getSyncEntityMapping, saveSyncEntityMapping } from './syncEntityMap'
 import { db } from './db'
 import type { SyncEntityType, SyncEventType, SyncOutboxRecord } from './db'
@@ -1274,12 +1275,18 @@ export async function processStoreSync(storeId: string): Promise<StoreSyncSummar
 
 export type ProductConflictResolution = 'keep_remote' | 'keep_local'
 
+function isResolvableProductConflict(event: SyncOutboxRecord): boolean {
+  // Only an explicit optimistic-base rejection authorizes rebasing/discarding
+  // an edit. Permanent errors and uncertain outcomes must remain for review.
+  return event.status === 'conflict' &&
+    (event.eventType === 'product.updated' || event.eventType === 'product.archived') &&
+    (event.failureCategory === 'business_conflict' || event.failureCategory === undefined) &&
+    event.lastError?.includes('catalog_conflict_product_changed_on_another_device') === true
+}
+
 export async function getProductSyncConflict(storeId: string): Promise<SyncOutboxRecord | undefined> {
   const events = await db.syncOutbox.where('storeId').equals(storeId).toArray()
-  return events.find((event) =>
-    event.status === 'conflict' &&
-    (event.eventType === 'product.updated' || event.eventType === 'product.archived'),
-  )
+  return events.find(isResolvableProductConflict)
 }
 
 /**
@@ -1293,8 +1300,7 @@ export async function resolveProductSyncConflict(
   resolution: ProductConflictResolution,
 ): Promise<void> {
   const event = await db.syncOutbox.get(eventId)
-  if (!event || event.storeId !== storeId || event.status !== 'conflict' ||
-      (event.eventType !== 'product.updated' && event.eventType !== 'product.archived')) {
+  if (!event || event.storeId !== storeId || !isResolvableProductConflict(event)) {
     throw new Error('لم يعد تعارض المنتج المحدد موجوداً؛ حدّث حالة المزامنة وحاول مجدداً.')
   }
 
@@ -1313,7 +1319,7 @@ export async function resolveProductSyncConflict(
     .eq('store_id', storeId)
     .single()
   if (error) throw error
-  if (!data) throw new Error('لم نعثر على النسخة الحالية للمنتج في الخادم.')
+  if (!data || data.id !== mapping.remoteId || data.store_id !== storeId) throw new Error('لم نعثر على النسخة الحالية المطابقة للمنتج في الخادم.')
 
   const baseProduct = Object.fromEntries(
     Object.entries(data as Record<string, unknown>).map(([key, value]) => [
@@ -1333,8 +1339,14 @@ export async function resolveProductSyncConflict(
   if (resolution === 'keep_remote') {
     await db.transaction('rw', [db.products, db.syncOutbox], async () => {
       const current = await db.syncOutbox.get(eventId)
-      if (!current || current.storeId !== storeId || current.status !== 'conflict') {
+      if (!current || current.storeId !== storeId || !isResolvableProductConflict(current) ||
+          current.idempotencyKey !== event.idempotencyKey || JSON.stringify(current.payload) !== JSON.stringify(event.payload)) {
         throw new Error('تغيرت حالة التعارض قبل تأكيد اختيارك.')
+      }
+      const related = await db.syncOutbox.where('storeId').equals(storeId).toArray()
+      if (related.some(candidate => candidate.id !== eventId &&
+          (productIds(candidate).has(localId) || candidate.causalPredecessorKeys?.includes(event.idempotencyKey)))) {
+        throw new Error('توجد عمليات محلية مرتبطة بهذا المنتج؛ لن نستبدل مخزونه أو نحذف التعارض قبل مراجعتها.')
       }
       const localProduct = await db.products.get(localId)
       if (!localProduct || localProduct.storeId !== storeId) {
@@ -1353,7 +1365,8 @@ export async function resolveProductSyncConflict(
 
   await db.transaction('rw', db.syncOutbox, async () => {
     const current = await db.syncOutbox.get(eventId)
-    if (!current || current.storeId !== storeId || current.status !== 'conflict') {
+    if (!current || current.storeId !== storeId || !isResolvableProductConflict(current) ||
+        current.idempotencyKey !== event.idempotencyKey || JSON.stringify(current.payload) !== JSON.stringify(event.payload)) {
       throw new Error('تغيرت حالة التعارض قبل إعادة المحاولة.')
     }
     const now = new Date().toISOString()
