@@ -105,9 +105,10 @@ export function AdminScreen() {
 
   const counts = { trial: 0, subscription: 0, expired: 0, blocked: 0 }
   for (const account of accounts) counts[account.access_mode] += 1
+  const expiringSoon = accounts.filter(account => (account.access_mode === 'trial' || account.access_mode === 'subscription') && account.remaining_days > 0 && account.remaining_days <= 7).length
   const query = search.trim().toLowerCase()
   const visibleAccounts = accounts.filter(account =>
-    (filter === 'all' || account.access_mode === filter) &&
+    (filter === 'all' || account.access_mode === filter || (filter === 'expiring' && (account.access_mode === 'trial' || account.access_mode === 'subscription') && account.remaining_days > 0 && account.remaining_days <= 7)) &&
     (!query || (account.email ?? '').toLowerCase().includes(query) || account.user_id.toLowerCase().includes(query))
   )
 
@@ -169,6 +170,7 @@ export function AdminScreen() {
             </button>
           ))}
         </div>}
+        {!loading && !listError && expiringSoon > 0 && <button type="button" aria-pressed={filter === 'expiring'} onClick={() => setFilter(filter === 'expiring' ? 'all' : 'expiring')} className="mt-4 w-full rounded-xl border border-amber-300 bg-amber-50 p-3 text-start text-sm font-semibold text-amber-900 dark:bg-amber-950 dark:text-amber-200">{expiringSoon} حساب تنتهي صلاحيته خلال 7 أيام — عرض الحسابات</button>}
         <div className="mt-4 grid gap-3 sm:grid-cols-2">
           <label className="text-sm font-semibold">بحث بالبريد أو معرف الحساب
             <input type="search" value={search} onChange={event => setSearch(event.target.value)} className="mt-1 min-h-12 w-full rounded-xl border px-3" />
@@ -180,6 +182,7 @@ export function AdminScreen() {
               <option value="subscription">اشتراك فعّال</option>
               <option value="blocked">موقوف</option>
               <option value="expired">منتهي</option>
+              <option value="expiring">ينتهي خلال 7 أيام</option>
             </select>
           </label>
         </div>
