@@ -337,7 +337,7 @@ export async function createSale(input: SaleInput): Promise<Sale> {
           bucket.push(item)
           byVariant.set(key, bucket)
         }
-        let aggregateCost = 0
+        let aggregateCarryingValueRemoved = 0
         for (const [variantId, variantLines] of byVariant) {
           const variant = await db.productVariants.get(variantId)
           if (!variant || variant.storeId !== input.storeId || variant.productId !== product.id || variant.archived) {
@@ -352,6 +352,8 @@ export async function createSale(input: SaleInput): Promise<Sale> {
           if (store.preventNegativeStock && variantQuantity > variant.quantity) {
             throw new Error(`لا يمكن بيع كمية تتجاوز مخزون الخيار ${[variant.size, variant.color, variant.model].filter(Boolean).join(' / ')}`)
           }
+          const variantValueBefore = variant.stockValue
+          const variantCostKnown = variant.stockValue > 0 || variant.unitCost > 0
           const knownQuantity = Math.min(Math.max(variant.quantity, 0), variantQuantity)
           const knownCost = variant.quantity > 0 && variant.stockValue > 0
             ? allocateStockCost(variant.stockValue, variant.quantity, knownQuantity)
@@ -368,7 +370,7 @@ export async function createSale(input: SaleInput): Promise<Sale> {
             : variant.unitCost
           variant.updatedAt = new Date().toISOString()
           await db.productVariants.put(variant)
-          aggregateCost += totalVariantCost
+          aggregateCarryingValueRemoved += variantValueBefore - variant.stockValue
           let remainingCost = totalVariantCost
           let remainingQuantity = variantQuantity
           for (const item of variantLines) {
@@ -389,7 +391,7 @@ export async function createSale(input: SaleInput): Promise<Sale> {
                 unitPrice: item.line.unitPrice,
                 lineTotal: item.line.unitPrice * item.line.quantity - (lineDiscounts.get(item.index) ?? 0),
                 cost: lineCost,
-                costKnown: variant.stockValue > 0 || variant.unitCost > 0,
+                costKnown: variantCostKnown,
               },
             })
             remainingCost -= lineCost
@@ -400,7 +402,7 @@ export async function createSale(input: SaleInput): Promise<Sale> {
         if (!Number.isSafeInteger(resultingQuantity)) throw new Error('كمية المخزون بعد البيع تتجاوز الحد المسموح')
         if (store.preventNegativeStock && resultingQuantity < 0) throw new Error(`لا يمكن بيع ${product.name} بكمية تتجاوز المخزون`)
         product.quantity = resultingQuantity
-        product.stockValue = Math.max(0, product.stockValue - aggregateCost)
+        product.stockValue = Math.max(0, product.stockValue - aggregateCarryingValueRemoved)
         if (product.quantity === 0) product.stockValue = 0
         product.updatedAt = new Date().toISOString()
         await db.products.put(product)

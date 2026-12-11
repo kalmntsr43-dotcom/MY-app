@@ -2615,4 +2615,24 @@ describe('معاملات المرحلة 2A', () => {
     expect(await db.suppliers.get(supplier.id)).toMatchObject({ balance: 500 })
   })
 
+  it('لا يخصم تكلفة الخيار المرجعية من القيمة الدفترية لخيار آخر', async () => {
+    const { store, product } = await seedStore()
+    await db.products.update(product.id, { quantity: 2, stockValue: 100, lastKnownCost: 50 })
+    const first: ProductVariant = {
+      id: 'fallback-variant-a', storeId: store.id, productId: product.id,
+      createdAt: now, updatedAt: now, size: 'A', attributes: {}, quantity: 1,
+      stockValue: 0, unitCost: 50, retailPrice: 100, wholesalePrice: 80, reorderLevel: 0, archived: false,
+    }
+    const second: ProductVariant = { ...first, id: 'fallback-variant-b', size: 'B', stockValue: 100, unitCost: 100 }
+    await db.productVariants.bulkPut([first, second])
+    const sale = await createSale({
+      storeId: store.id, lines: [{ productId: product.id, variantId: first.id, quantity: 1, unitPrice: 100 }],
+      cashPaid: 100, creditPaid: 0, idempotencyKey: 'fallback-variant-sale',
+    })
+    expect(sale.lines[0]).toMatchObject({ cost: 50, costKnown: true })
+    expect(await db.products.get(product.id)).toMatchObject({ quantity: 1, stockValue: 100 })
+    expect(await db.productVariants.get(first.id)).toMatchObject({ quantity: 0, stockValue: 0 })
+    expect(await db.productVariants.get(second.id)).toMatchObject({ quantity: 1, stockValue: 100 })
+  })
+
 })

@@ -134,6 +134,19 @@ begin
             then floor((stock_value - v_line_cost)::numeric / (quantity - v_line.quantity))::bigint
             else unit_cost end,
           updated_at = v_now$new$);
+  if strpos(v_definition, $old$      where id = v_variant.id and store_id = p_store_id;
+      update public.products
+      set quantity = quantity - v_line.quantity,
+          stock_value = greatest(0,stock_value - v_line_cost),$old$) = 0 then
+    raise exception 'stage3_sale_parent_cost_baseline_mismatch';
+  end if;
+  v_definition := replace(v_definition, $old$      where id = v_variant.id and store_id = p_store_id;
+      update public.products
+      set quantity = quantity - v_line.quantity,
+          stock_value = greatest(0,stock_value - v_line_cost),$old$, $new$      where id = v_variant.id and store_id = p_store_id;
+      update public.products
+      set quantity = quantity - v_line.quantity,
+          stock_value = greatest(0,stock_value - least(v_variant.stock_value,v_line_cost)),$new$);
   execute v_definition;
 end;
 $migration$;
