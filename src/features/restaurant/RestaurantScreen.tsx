@@ -39,6 +39,7 @@ function newOption(): DraftOption { return { id: uid(), label: '', price: '' } }
 export function RestaurantScreen({ store }: Props) {
   const [workspace, setWorkspace] = useState<RestaurantWorkspaceData>(() => emptyRestaurantWorkspace())
   const [loading, setLoading] = useState(true)
+  const [kitchenRefreshFailed, setKitchenRefreshFailed] = useState(false)
   const [hasLegacyLocalData, setHasLegacyLocalData] = useState(false)
   const [tab, setTab] = useState<Tab>('orders')
   const [orderFilter, setOrderFilter] = useState<'all' | 'active' | keyof typeof statusLabel>('active')
@@ -135,20 +136,26 @@ export function RestaurantScreen({ store }: Props) {
       setBusy(true)
       try {
         const next = await loadRestaurantWorkspace(store.id)
-        if (active) setWorkspace(next)
+        if (active) { setWorkspace(next); setKitchenRefreshFailed(false) }
       } catch {
+        if (active) setKitchenRefreshFailed(true)
         // Keep the last confirmed orders visible when connectivity fails.
       } finally {
         actionLock.current = false
         setBusy(false)
       }
     }
+    const offline = () => setKitchenRefreshFailed(true)
+    window.addEventListener('offline', offline)
+    if (!navigator.onLine) offline()
+    else void refresh()
     const timer = window.setInterval(() => void refresh(), 15000)
     window.addEventListener('online', refresh)
     window.addEventListener('focus', refresh)
     return () => {
       active = false
       window.clearInterval(timer)
+      window.removeEventListener('offline', offline)
       window.removeEventListener('online', refresh)
       window.removeEventListener('focus', refresh)
     }
@@ -507,6 +514,7 @@ export function RestaurantScreen({ store }: Props) {
         </div>
       ) : null}
 
+      {tab === 'kitchen' && kitchenRefreshFailed && <p role="alert" className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">تعذر تحديث الطلبات. المعروض آخر بيانات مؤكدة وقد لا يشمل الطلبات الجديدة.</p>}
       {(tab === 'orders' || tab === 'kitchen') && <section className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-lg font-black text-[#0f2a47]">الطلبات المسجلة</h2><span className="text-xs text-slate-500">{workspace.orders.length} طلب مسجل في قاعدة البيانات</span></div>
         <div className="flex flex-wrap gap-2" aria-label="تصفية الطلبات">
