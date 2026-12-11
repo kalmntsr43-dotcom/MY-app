@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { getActorBoundSupabaseClient, getSupabaseClient } from '../../supabaseClient'
 import { SUBSCRIPTION_PLANS, parseActivationDuration, subscriptionDurationLabel } from '../../domain/subscriptionPlans'
 import { ActivationManagementPanel } from './ActivationManagementPanel'
@@ -25,6 +25,7 @@ export function AdminScreen({userId}:{userId:string}) {
   const [filter, setFilter] = useState('all')
   const [accounts, setAccounts] = useState<AccountRow[]>([])
   const [accountsTotal,setAccountsTotal]=useState(0)
+  const reloadSequence=useRef(0)
   const [accountOffset,setAccountOffset]=useState(0)
   const [durationDays, setDurationDays] = useState('365')
   const [maxRedemptions, setMaxRedemptions] = useState('1')
@@ -38,22 +39,20 @@ export function AdminScreen({userId}:{userId:string}) {
   const [notice, setNotice] = useState('')
 
   async function reload() {
+    const sequence=++reloadSequence.current
     setLoading(true)
     setListError('')
     try {
       const result=await loadPlatformAccounts(userId,25,accountOffset,search,filter)
-      setAccounts(result.items)
-      setAccountsTotal(result.total)
+      if(sequence===reloadSequence.current){setAccounts(result.items);setAccountsTotal(result.total)}
     } catch (caught) {
-      setAccounts([])
-      setAccountsTotal(0)
-      setListError(caught instanceof Error ? caught.message : 'تعذر تحميل حسابات التطبيق')
+      if(sequence===reloadSequence.current){setAccounts([]);setAccountsTotal(0);setListError(caught instanceof Error ? caught.message : 'تعذر تحميل حسابات التطبيق')}
     } finally {
-      setLoading(false)
+      if(sequence===reloadSequence.current)setLoading(false)
     }
   }
 
-  useEffect(() => { const timer=window.setTimeout(()=>void reload(),search?250:0); return()=>window.clearTimeout(timer) }, [userId,search,filter,accountOffset,managementRevision])
+  useEffect(() => { const timer=window.setTimeout(()=>void reload(),search?250:0); return()=>{window.clearTimeout(timer);reloadSequence.current+=1} }, [userId,search,filter,accountOffset,managementRevision])
 
   async function createCode() {
     setError('')
@@ -112,7 +111,6 @@ export function AdminScreen({userId}:{userId:string}) {
       await assertCurrentAdmin()
       setNotice(nextStatus === 'blocked' ? 'تم إيقاف الحساب.' : 'تم رفع الإيقاف عن الحساب. تبقى صلاحية الدخول مرتبطة بالتجربة أو الاشتراك.')
       setManagementRevision(v=>v+1)
-      await reload()
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'تعذر تحديث حالة الحساب')
     } finally {

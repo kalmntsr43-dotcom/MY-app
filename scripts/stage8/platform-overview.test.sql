@@ -1,5 +1,5 @@
 begin;
-select plan(19);
+select plan(20);
 insert into auth.users(id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data,created_at,updated_at)
 values ('00000000-0000-4000-8000-000000001801','authenticated','authenticated','stage8-admin@example.test','',now(),'{}','{}',now(),now()),
 ('00000000-0000-4000-8000-000000001802','authenticated','authenticated','stage8-merchant@example.test','',now(),'{}','{}',now(),now());
@@ -27,6 +27,7 @@ select is((public.admin_list_platform_accounts(25,0,'stage8-merchant@example.tes
 select is((public.admin_list_platform_stores(25,0,'','mixed','all')->>'total')::bigint,1,'store activity filter is server-side');
 select is((public.admin_list_platform_stores(1,0,'stage8 store','','all')->>'total')::bigint,2,'store search returns matching names');
 select is(jsonb_array_length(public.admin_list_platform_stores(1,0,'','','all')->'items'),1,'store directory respects page limit');
+select ok(not ((public.admin_list_platform_stores(25,0,'','','all')->'items'->0) ? 'sales') and not ((public.admin_list_platform_stores(25,0,'','','all')->'items'->0) ? 'balance') and not ((public.admin_list_platform_stores(25,0,'','','all')->'items'->0) ? 'customers'),'store directory excludes merchant financial and customer records');
 select ok(not (public.admin_platform_overview() ? 'email') and not (public.admin_platform_overview() ? 'sales'),'overview excludes identity and financial data');
 select ok(not has_function_privilege('anon','public.admin_platform_overview()','execute') and not has_function_privilege('anon','public.admin_list_platform_accounts(integer,integer,text,text)','execute') and not has_function_privilege('anon','public.admin_list_platform_stores(integer,integer,text,text,text)','execute'),'anonymous role cannot execute platform admin RPCs');
 reset role;
