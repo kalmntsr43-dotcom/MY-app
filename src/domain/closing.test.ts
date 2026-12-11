@@ -78,7 +78,7 @@ describe('Stage 4 — atomic cash close and replay', () => {
     const base = { storeId: 's4', createdAt: timestamp, updatedAt: timestamp }
     await db.stores.put({ ...base, id: 's4', name: 'محل', activity: 'grocery', role: 'owner', preventNegativeStock: true })
     await db.customers.put({ ...base, id: 'c4', name: 'عميل', creditLimit: 500, balance: 100 })
-    await db.debts.put({ ...base, id: 'd4', partyType: 'customer', partyId: 'c4', originalAmount: 100, remainingAmount: 100, dateKey, settled: false })
+    await db.debts.put({ ...base, id: 'd4', partyType: 'customer', partyId: 'c4', referenceId: 'stage4-opening-debt', originalAmount: 100, remainingAmount: 100, dateKey, settled: false })
     const opening = { storeId: 's4', openingBalance: 100, dateKey, idempotencyKey: 'stage4-opening-cash' }
     await openCash(opening)
     return opening
