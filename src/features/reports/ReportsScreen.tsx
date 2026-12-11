@@ -120,8 +120,9 @@ export function ReportsScreen({ store }: Props) {
               <div className="absolute -left-12 -top-16 h-48 w-48 rounded-full border border-white/10"/>
               <div className="absolute -bottom-24 right-1/3 h-56 w-56 rounded-full border border-white/10"/>
               <div className="relative">
-                <div className="flex items-center gap-2 text-sm font-semibold text-white/75"><TrendingUp size={17}/> صافي الربح التقديري</div>
+                <div className="flex items-center gap-2 text-sm font-semibold text-white/75"><TrendingUp size={17}/> صافي الربح التقديري قبل الأجور</div>
                 <p className="mt-4 text-3xl font-bold tracking-tight tabular-nums sm:text-4xl">{formatMoney(report.profit)}</p>
+                <p className="mt-2 text-xs text-white/75">لا يشمل استحقاقات أجور الموظفين من سجل الأجور المستقل.</p>
                 <p className="mt-3 max-w-sm text-xs leading-6 text-white/70">قيمة تقديرية للفترة المحددة، تعتمد على تكاليف الأصناف المسجلة.</p>
                 <div className="mt-6 flex flex-wrap gap-x-6 gap-y-2 border-t border-white/15 pt-4">
                   <div><p className="text-[11px] text-white/65">المبيعات الصافية</p><p className="mt-1 text-lg font-bold tabular-nums">{formatMoney(report.sales)}</p></div>
