@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Check, ChefHat, ClipboardList, Menu, PackagePlus, Plus, Save, ShoppingBag, Trash2 } from 'lucide-react'
 import { formatMoney } from '../../domain/money'
 import {
@@ -54,6 +54,12 @@ export function RestaurantScreen({ store }: Props) {
   const [cart, setCart] = useState<RestaurantOrderLine[]>([])
   const [orderError, setOrderError] = useState('')
   const [busy, setBusy] = useState(false)
+  const actionLock = useRef(false)
+  const [now, setNow] = useState(Date.now)
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 60_000)
+    return () => window.clearInterval(timer)
+  }, [])
   const [pendingOrderAttempt, setPendingOrderAttempt] = useState<{ key: string; fingerprint: string } | null>(null)
 
   const activeItems = useMemo(() => workspace.menuItems.filter((item) => item.active), [workspace.menuItems])
@@ -91,6 +97,9 @@ export function RestaurantScreen({ store }: Props) {
   }
 
   async function saveMenuItem() {
+    if (actionLock.current) return
+    actionLock.current = true
+    setBusy(true)
     setMenuError('')
     setNotice('')
     try {
@@ -118,11 +127,15 @@ export function RestaurantScreen({ store }: Props) {
     } catch (caught) {
       setMenuError(caught instanceof Error ? caught.message : 'تعذر حفظ الصنف في قاعدة البيانات.')
     } finally {
+      actionLock.current = false
       setBusy(false)
     }
   }
 
   async function toggleMenuItem(item: RestaurantMenuItem) {
+    if (actionLock.current) return
+    actionLock.current = true
+    setBusy(true)
     const nextItem = { ...item, active: !item.active, updatedAt: new Date().toISOString() }
     try {
       await saveRestaurantMenuItemCloud(store.id, nextItem)
@@ -130,6 +143,9 @@ export function RestaurantScreen({ store }: Props) {
       setNotice(nextItem.active ? 'تم تفعيل الصنف.' : 'تم إيقاف الصنف.')
     } catch (caught) {
       setNotice(caught instanceof Error ? caught.message : 'تعذر تحديث الصنف.')
+    } finally {
+      actionLock.current = false
+      setBusy(false)
     }
   }
 
@@ -152,7 +168,8 @@ export function RestaurantScreen({ store }: Props) {
 
   async function placeOrder() {
     setOrderError('')
-    if (busy) return
+    if (actionLock.current) return
+    actionLock.current = true
     setBusy(true)
     try {
       const input = {
@@ -179,11 +196,15 @@ export function RestaurantScreen({ store }: Props) {
     } catch (caught) {
       setOrderError(caught instanceof Error ? caught.message : 'تعذر تسجيل الطلب.')
     } finally {
+      actionLock.current = false
       setBusy(false)
     }
   }
 
   async function changeStatus(order: RestaurantOrder, status: 'preparing' | 'ready' | 'delivered' | 'cancelled') {
+    if (actionLock.current) return
+    actionLock.current = true
+    setBusy(true)
     try {
       updateRestaurantOrderStatus(workspace, order.id, status)
       await setRestaurantOrderStatusCloud(store.id, order.id, status)
@@ -191,6 +212,9 @@ export function RestaurantScreen({ store }: Props) {
       setNotice(`تم تحديث حالة الطلب #${order.orderNumber} في قاعدة البيانات.`)
     } catch (caught) {
       setNotice(caught instanceof Error ? caught.message : 'تعذر تحديث حالة الطلب.')
+    } finally {
+      actionLock.current = false
+      setBusy(false)
     }
   }
 
@@ -290,7 +314,7 @@ export function RestaurantScreen({ store }: Props) {
               <h2 className="mb-3 text-lg font-black text-[#0f2a47]">سلة الطلب ({cart.length})</h2>
               {cart.length === 0 ? <p className="rounded-xl bg-slate-50 p-5 text-center text-sm text-slate-500">لم تضف أصنافاً بعد.</p> : <div className="space-y-2">{cart.map((line) => <div key={line.id} className="rounded-xl border border-slate-100 p-3"><div className="flex justify-between gap-2"><div className="min-w-0"><p className="font-extrabold text-slate-800">{line.itemNameSnapshot} — {line.portionLabelSnapshot}</p><p className="mt-1 text-xs text-slate-500">{line.addons.length ? line.addons.map((addon) => addon.labelSnapshot).join('، ') : ''}</p></div><strong className="shrink-0 text-sm tabular-nums">{money(line.lineTotalYer)}</strong></div><button type="button" onClick={() => setCart((current) => current.filter((item) => item.id !== line.id))} className="mt-2 text-xs font-bold text-red-600">إزالة السطر</button></div>)}</div>}
               <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-3"><span className="font-bold text-slate-600">الإجمالي</span><strong className="text-xl font-black text-[#0f2a47] tabular-nums">{money(cartTotal)}</strong></div>
-              <button type="button" disabled={cart.length === 0 || busy || loading} onClick={() => void placeOrder()} className={`${buttonClass} mt-4 w-full bg-[#e8590c] text-white hover:bg-[#c94d0b]`}><Check size={18} /> تسجيل الطلب</button>
+              <button type="button" disabled={cart.length === 0 || busy || loading} onClick={() => void placeOrder()} className={`${buttonClass} mt-4 w-full bg-[#e8590c] text-white hover:bg-[#c94d0b]`}><Check size={18} /> {busy ? 'جارٍ تنفيذ العملية…' : 'تسجيل الطلب'}</button>
             </div>
             <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"><h3 className="font-black text-[#0f2a47]">حركة الطلبات</h3><div className="mt-3 space-y-2">{(['new','preparing','ready'] as const).map((status) => <div key={status} className="flex items-center justify-between text-sm"><span className="text-slate-600">{statusLabel[status]}</span><strong className="tabular-nums">{workspace.orders.filter((order) => order.status === status).length}</strong></div>)}</div></div>
           </section>
@@ -298,17 +322,18 @@ export function RestaurantScreen({ store }: Props) {
       )}
 
       {tab === 'orders' && <section className="space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-lg font-black text-[#0f2a47]">الطلبات المسجلة</h2><span className="text-xs text-slate-500">{workspace.orders.length} طلب محفوظ محلياً</span></div>
+        <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-lg font-black text-[#0f2a47]">الطلبات المسجلة</h2><span className="text-xs text-slate-500">{workspace.orders.length} طلب مسجل في قاعدة البيانات</span></div>
         {workspace.orders.length === 0 && <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500">ستظهر الطلبات هنا بعد تسجيل أول طلب.</div>}
         {workspace.orders.map((order) => <article key={order.id} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
           <div className="flex flex-wrap items-start justify-between gap-2"><div><p className="font-black text-[#0f2a47]">طلب #{order.orderNumber}</p><p className="mt-1 text-xs text-slate-500">{new Date(order.createdAt).toLocaleString('ar-YE')} · {order.tableLabel || 'بدون طاولة'}{order.customerLabel ? ` · ${order.customerLabel}` : ''}</p></div><span className="rounded-full bg-slate-100 px-3 py-1.5 text-xs font-extrabold text-slate-700">{statusLabel[order.status]}</span></div>
+          {(['new', 'preparing', 'ready'].includes(order.status)) && <p className="mt-2 text-xs font-bold text-slate-600" role="timer">منذ تسجيل الطلب: {Math.max(0, Math.floor((now - Date.parse(order.createdAt)) / 60_000))} دقيقة</p>}
           <div className="mt-3 space-y-1.5">{order.lines.map((line) => <div key={line.id} className="flex justify-between gap-2 text-sm"><span className="text-slate-700">{line.itemNameSnapshot} ({line.portionLabelSnapshot}){line.addons.length ? ` + ${line.addons.map((addon) => addon.labelSnapshot).join('، ')}` : ''}</span><strong className="shrink-0 tabular-nums">{money(line.lineTotalYer)}</strong></div>)}</div>
           {order.note && <p className="mt-2 rounded-lg bg-slate-50 p-2 text-xs text-slate-600">ملاحظة: {order.note}</p>}
           <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3"><strong className="text-lg font-black text-[#0f2a47]">{money(order.totalYer)}</strong><div className="flex flex-wrap gap-2">
-            {order.status === 'new' && <button type="button" onClick={() => void changeStatus(order, 'preparing')} className="min-h-10 rounded-lg bg-blue-50 px-3 text-xs font-extrabold text-blue-800">بدء التجهيز</button>}
-            {order.status === 'preparing' && <button type="button" onClick={() => void changeStatus(order, 'ready')} className="min-h-10 rounded-lg bg-emerald-50 px-3 text-xs font-extrabold text-emerald-800">جاهز</button>}
-            {order.status === 'ready' && <button type="button" onClick={() => void changeStatus(order, 'delivered')} className="min-h-10 rounded-lg bg-slate-100 px-3 text-xs font-extrabold text-slate-700">تم التسليم</button>}
-            {['new','preparing','ready'].includes(order.status) && <button type="button" onClick={() => void changeStatus(order, 'cancelled')} className="min-h-10 rounded-lg border border-red-100 px-3 text-xs font-extrabold text-red-700">إلغاء الطلب</button>}
+            {order.status === 'new' && <button type="button" disabled={busy || loading} onClick={() => void changeStatus(order, 'preparing')} className="min-h-10 rounded-lg bg-blue-50 px-3 text-xs font-extrabold text-blue-800">بدء التجهيز</button>}
+            {order.status === 'preparing' && <button type="button" disabled={busy || loading} onClick={() => void changeStatus(order, 'ready')} className="min-h-10 rounded-lg bg-emerald-50 px-3 text-xs font-extrabold text-emerald-800">جاهز</button>}
+            {order.status === 'ready' && <button type="button" disabled={busy || loading} onClick={() => void changeStatus(order, 'delivered')} className="min-h-10 rounded-lg bg-slate-100 px-3 text-xs font-extrabold text-slate-700">تم التسليم</button>}
+            {['new','preparing','ready'].includes(order.status) && <button type="button" disabled={busy || loading} onClick={() => void changeStatus(order, 'cancelled')} className="min-h-10 rounded-lg border border-red-100 px-3 text-xs font-extrabold text-red-700">إلغاء الطلب</button>}
           </div></div>
         </article>)}
       </section>}
