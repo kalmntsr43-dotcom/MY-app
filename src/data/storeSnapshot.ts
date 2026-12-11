@@ -69,6 +69,13 @@ function throwRpcError(error: unknown, fallback: string): never {
  * Downloads a server-materialized snapshot without writing into Dexie.
  * Callers must validate and stage the complete result before local hydration.
  */
+// A completed snapshot request key is tombstoned by the server. A fresh
+// restoration (including on another browser) must never reuse a fixed key.
+// The distinct first-link checkpoint retains its own durable replay key.
+export function createStoreRestoreRequestKey(): string {
+  return `device-restore:${crypto.randomUUID()}`
+}
+
 export async function downloadStoreSnapshot(
   client: SnapshotRpcClient,
   storeId: string,

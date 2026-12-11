@@ -1,7 +1,7 @@
 // Test-only browser entry; not imported by the production application.
 import { db } from '../../src/data/db'
 import { getSupabaseClient } from '../../src/supabaseClient'
-import { downloadStoreSnapshot } from '../../src/data/storeSnapshot'
+import { createStoreRestoreRequestKey, downloadStoreSnapshot } from '../../src/data/storeSnapshot'
 import { hydrateEmptyStoreFromSnapshot } from '../../src/data/storeHydration'
 import { processStoreSync } from '../../src/data/syncWorker'
 import { createExpense, openCash } from '../../src/domain/operations'
@@ -26,7 +26,7 @@ const api = {
     if (error) throw error
   },
   async hydrate(storeId: string) {
-    const snapshot = await downloadStoreSnapshot(getSupabaseClient(), storeId, crypto.randomUUID())
+    const snapshot = await downloadStoreSnapshot(getSupabaseClient(), storeId, createStoreRestoreRequestKey())
     return hydrateEmptyStoreFromSnapshot(snapshot)
   },
   sync: processStoreSync,

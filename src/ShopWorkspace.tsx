@@ -8,7 +8,7 @@ import { db } from './data/db'
 import { getSupabaseClient } from './supabaseClient'
 import type { Store as StoreType } from './domain/types'
 import { getProductSyncConflict, processStoreSync, resolveProductSyncConflict, type ProductConflictResolution } from './data/syncWorker'
-import { downloadStoreSnapshot } from './data/storeSnapshot'
+import { createStoreRestoreRequestKey, downloadStoreSnapshot } from './data/storeSnapshot'
 import { getSyncQueueSummary } from './data/syncOutbox'
 import { hydrateEmptyStoreFromSnapshot } from './data/storeHydration'
 import { useWorkspaceTheme } from './components/AppShell'
@@ -213,7 +213,7 @@ export default function ShopWorkspace() {
         const snapshot = await downloadStoreSnapshot(
           client,
           storeId,
-          `device-restore-${userResult.session.user.id}-${storeId}-v1`,
+          createStoreRestoreRequestKey(),
         )
         await hydrateEmptyStoreFromSnapshot(snapshot)
       }

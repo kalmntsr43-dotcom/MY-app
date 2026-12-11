@@ -14,7 +14,7 @@ import { db } from './db'
 import type { SyncEntityType, SyncEventType, SyncOutboxRecord } from './db'
 import { downloadStoreChanges } from './storeChanges'
 import { applyStoreChangeTransaction } from './applyStoreChanges'
-import { downloadStoreSnapshot } from './storeSnapshot'
+import { createStoreRestoreRequestKey, downloadStoreSnapshot } from './storeSnapshot'
 import { hydrateEmptyStoreFromSnapshot } from './storeHydration'
 
 const OUTBOX_LEASE_MS = 30_000
@@ -1208,7 +1208,7 @@ export async function processStoreSync(storeId: string): Promise<StoreSyncSummar
     const snapshot = await downloadStoreSnapshot(
       client,
       storeId,
-      `device-bootstrap-${crypto.randomUUID()}`,
+      createStoreRestoreRequestKey(),
     )
     await hydrateEmptyStoreFromSnapshot(snapshot, { allowExistingEmptyStore: true })
     cursor = await db.syncCursors.get(storeId)

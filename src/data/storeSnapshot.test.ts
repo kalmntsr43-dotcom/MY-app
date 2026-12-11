@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { downloadStoreSnapshot, type SnapshotRpcClient } from './storeSnapshot'
+import { createStoreRestoreRequestKey, downloadStoreSnapshot, type SnapshotRpcClient } from './storeSnapshot'
 
 function createClient(responses: Array<{ data: unknown; error: unknown }>) {
   const rpc = vi.fn(async (_name: string, _args: Record<string, unknown>) => responses.shift() ?? { data: null, error: new Error('unexpected_rpc') })
@@ -14,6 +14,12 @@ const row = (ordinal: number, entityType: string, id: string) => ({
 })
 
 describe('تنزيل لقطة المحل المقسمة إلى صفحات', () => {
+  it('allocates a fresh server request identity for every independent restore', () => {
+    const keys = Array.from({ length: 20 }, () => createStoreRestoreRequestKey())
+    expect(new Set(keys).size).toBe(keys.length)
+    expect(keys.every(key => key.startsWith('device-restore:'))).toBe(true)
+  })
+
   it('يجمع الصفحات بالترتيب ويتحقق من الاكتمال ثم يغلق اللقطة', async () => {
     const { client, rpc } = createClient([
       { data: { snapshot_id: 'snapshot-1', store_id: 'store-1', total_rows: 3, base_revision: 12, created_at: '2026-12-08T10:00:00Z', expires_at: '2026-12-09T10:00:00Z' }, error: null },

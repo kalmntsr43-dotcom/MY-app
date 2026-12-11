@@ -560,6 +560,9 @@ export async function hydrateEmptyStoreFromSnapshot(
     if (existingStore && !options.allowExistingEmptyStore) {
       throw new Error('هذا المحل موجود على الجهاز؛ لن نستبدل بياناته أثناء الاستعادة.')
     }
+    if (await db.syncCursors.get(snapshot.storeId)) {
+      throw new Error('يوجد مؤشر مزامنة محفوظ لهذا المحل؛ لن نستبدله بلقطة جديدة.')
+    }
     const pending = await db.syncOutbox.where('storeId').equals(snapshot.storeId).count()
     if (pending > 0) throw new Error('توجد عمليات محلية تنتظر المزامنة؛ لن نمسحها أو نستبدلها.')
 

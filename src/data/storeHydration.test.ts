@@ -177,6 +177,15 @@ beforeEach(async () => {
 })
 
 describe('استعادة محل إلى جهاز فارغ', () => {
+  it('does not replace an existing cursor even when no business rows are present', async () => {
+    const cursor = { storeId, revision: 100, updatedAt: '2026-12-08T08:00:00.000Z' }
+    await db.syncCursors.add(cursor)
+    await expect(hydrateEmptyStoreFromSnapshot(minimalSnapshot())).rejects.toThrow('يوجد مؤشر مزامنة')
+    expect(await db.syncCursors.get(storeId)).toEqual(cursor)
+    expect(await db.products.get(productId)).toBeUndefined()
+    expect(await db.stores.get(storeId)).toBeUndefined()
+  })
+
   it('preserves a pending operation intent and rejects snapshot hydration atomically', async () => {
     const at = '2026-12-08T08:00:00.000Z'
     const intent = {
