@@ -60,7 +60,11 @@ export function CashScreen({ store }: Props) {
     setClose(await db.dayCloses.where('storeId').equals(store.id).filter((item) => item.dateKey === adenDateKey()).first() ?? null)
   }
 
-  useEffect(() => { void reload() }, [store.id])
+  useEffect(() => {
+    void reload().catch((caught: unknown) => {
+      setError(caught instanceof Error ? caught.message : 'تعذر تحميل بيانات الصندوق')
+    })
+  }, [store.id])
 
   useEffect(() => {
     let active = true
