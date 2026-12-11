@@ -8,6 +8,7 @@ import { recordDamage } from '../../domain/operations'
 import { getStockMovements, recordStockCount } from '../../domain/inventory'
 import { formatMoney, parseIntegerAmount } from '../../domain/money'
 import type { Product, ProductVariant, StockMovement, Store } from '../../domain/types'
+import { buildInventorySummary } from './inventorySummary'
 
 interface Props { store: Store }
 
@@ -45,6 +46,7 @@ function movementLabel(type: StockMovement['type']): string {
 
 export function InventoryScreen({ store }: Props) {
   const [products, setProducts] = useState<Product[]>([])
+  const [allVariants, setAllVariants] = useState<ProductVariant[]>([])
   const [selectedCategory, setSelectedCategory] = useState('الكل')
   const [productId, setProductId] = useState('')
   const [variants, setVariants] = useState<ProductVariant[]>([])
@@ -64,9 +66,13 @@ export function InventoryScreen({ store }: Props) {
   async function reload() {
     setLoading(true)
     try {
-      const items = await db.products.where('storeId').equals(store.id).filter((item) => !item.archived).toArray()
-      const stockMovements = await getStockMovements(store.id, productId || undefined)
+      const [items, storeVariants, stockMovements] = await Promise.all([
+        db.products.where('storeId').equals(store.id).filter((item) => !item.archived).toArray(),
+        db.productVariants.where('storeId').equals(store.id).toArray(),
+        getStockMovements(store.id, productId || undefined),
+      ])
       setProducts(items)
+      setAllVariants(storeVariants)
       setMovements(stockMovements)
       setError('')
     } catch (caught) {
@@ -146,8 +152,9 @@ export function InventoryScreen({ store }: Props) {
   const categoryNames = Array.from(new Set(products.map((product) => product.category?.trim() || 'غير مصنف')))
   const categories = categoryNames.map((name) => ({ name, count: products.filter((product) => (product.category?.trim() || 'غير مصنف') === name).length }))
   const visibleProducts = selectedCategory === 'الكل' ? products : products.filter((product) => (product.category?.trim() || 'غير مصنف') === selectedCategory)
-  const totalStockValue = products.reduce((sum, product) => sum + product.stockValue, 0)
-  const lowStockCount = products.filter((product) => product.quantity <= product.reorderLevel).length
+  const inventorySummary = buildInventorySummary(products, allVariants)
+  const totalStockValue = inventorySummary.totalStockValue
+  const lowStockCount = inventorySummary.lowStockProductCount
 
   async function count() {
     setError('')
@@ -262,13 +269,19 @@ export function InventoryScreen({ store }: Props) {
             <span className="text-xs text-slate-500">{visibleProducts.length} صنف</span>
           </div>
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-            {visibleProducts.map((product) => (
-              <article key={product.id} className={`rounded-2xl border bg-white p-5 shadow-sm transition duration-150 hover:-translate-y-0.5 hover:shadow-md dark:bg-[#10243A] ${product.quantity <= product.reorderLevel ? 'border-amber-400 bg-amber-50 dark:bg-amber-950/20' : 'border-slate-200 dark:border-slate-700'}`}>
-                <h3 className="font-bold">{product.name}</h3>
-                <p className="mt-2 text-lg">{product.quantity.toLocaleString('en-US')} {unitLabel(product.unit)}</p>
-                {product.quantity <= product.reorderLevel && <p className="mt-1 text-sm font-bold text-amber-700">تنبيه نقص المخزون</p>}
-              </article>
-            ))}
+            {visibleProducts.map((product) => {
+              const stock = inventorySummary.byProductId.get(product.id)
+              const quantity = stock?.quantity ?? product.quantity
+              const hasVariants = (stock?.variantCount ?? 0) > 0
+              return (
+                <article key={product.id} className={`rounded-2xl border bg-white p-5 shadow-sm transition duration-150 hover:-translate-y-0.5 hover:shadow-md dark:bg-[#10243A] ${stock?.isLowStock ? 'border-amber-400 bg-amber-50 dark:bg-amber-950/20' : 'border-slate-200 dark:border-slate-700'}`}>
+                  <h3 className="font-bold">{product.name}</h3>
+                  <p className="mt-2 text-lg">{quantity.toLocaleString('en-US')} {unitLabel(product.unit)}</p>
+                  {hasVariants && <p className="mt-1 text-xs text-slate-500">{stock?.variantCount} خيار نشط · قيمة المخزون {formatMoney(stock?.stockValue ?? 0)}</p>}
+                  {stock?.isLowStock && <p className="mt-1 text-sm font-bold text-amber-700">تنبيه نقص المخزون{hasVariants ? ` · ${stock.lowStockVariantCount} خيار يحتاج إعادة طلب` : ''}</p>}
+                </article>
+              )
+            })}
           </div>
         </section>
       )}
