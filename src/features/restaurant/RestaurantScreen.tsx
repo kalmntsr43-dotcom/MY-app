@@ -120,35 +120,21 @@ export function RestaurantScreen({ store }: Props) {
     persist(next)
   }
 
-  function addCartLine() {
+  function addCartLine(item: RestaurantMenuItem, portion: RestaurantMenuItem['portions'][number]) {
     setOrderError('')
-    if (!selectedItem || !selectedPortion) {
-      setOrderError('اختر الصنف وحجم الحصة أولاً.')
-      return
-    }
-    let count: number
-    try {
-      count = parseRestaurantQuantity(quantity)
-    } catch (caught) {
-      setOrderError(caught instanceof Error ? caught.message : 'أدخل كمية صحيحة من 1 إلى 999.')
-      return
-    }
-    const chosenAddons = selectedItem.addons.filter((addon) => selectedAddonIds.includes(addon.id))
-    const lineTotalYer = calculateRestaurantLineTotal(selectedPortion.priceYer, count, chosenAddons)
     const line: RestaurantOrderLine = {
       id: uid(),
-      menuItemId: selectedItem.id,
-      itemNameSnapshot: selectedItem.name,
-      portionId: selectedPortion.id,
-      portionLabelSnapshot: selectedPortion.label,
-      quantity: count,
-      unitPriceYer: selectedPortion.priceYer,
-      addons: chosenAddons.map((addon) => ({ addonId: addon.id, labelSnapshot: addon.label, unitPriceYer: addon.priceYer })),
-      lineTotalYer,
+      menuItemId: item.id,
+      itemNameSnapshot: item.name,
+      portionId: portion.id,
+      portionLabelSnapshot: portion.label,
+      quantity: 1,
+      unitPriceYer: portion.priceYer,
+      addons: [],
+      lineTotalYer: calculateRestaurantLineTotal(portion.priceYer, 1, []),
     }
     setCart((current) => [...current, line])
-    setSelectedAddonIds([])
-    setQuantity('1')
+    setNotice(`أُضيف ${item.name} — ${portion.label} إلى الطلب.`)
   }
 
   function placeOrder() {
@@ -253,13 +239,19 @@ export function RestaurantScreen({ store }: Props) {
           <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
             <div className="mb-4 flex items-center gap-2"><ShoppingBag size={20} className="text-[#e8590c]" /><h2 className="text-lg font-black text-[#0f2a47]">طلب جديد</h2></div>
             {activeItems.length === 0 ? <div className="rounded-xl bg-amber-50 p-4 text-sm leading-6 text-amber-900">لا توجد أصناف نشطة. أضف أصناف المطعم وأحجامها أولاً من «إدارة القائمة».</div> : <>
-              <div className="grid gap-3 sm:grid-cols-2">
-                <label className="space-y-1.5 text-sm font-bold text-slate-700">الصنف<select className={inputClass} value={selectedItemId} onChange={(event) => { setSelectedItemId(event.target.value); setSelectedPortionId(''); setSelectedAddonIds([]) }}><option value="">اختر الصنف</option>{activeItems.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
-                <label className="space-y-1.5 text-sm font-bold text-slate-700">الحصة<select className={inputClass} value={selectedPortionId} onChange={(event) => setSelectedPortionId(event.target.value)} disabled={!selectedItem}><option value="">اختر الحصة</option>{selectedItem?.portions.map((portion) => <option key={portion.id} value={portion.id}>{portion.label} — {money(portion.priceYer)}</option>)}</select></label>
+              <div className="mb-3 rounded-xl bg-orange-50 p-3 text-sm font-bold leading-6 text-orange-900">اضغط على الحصة المطلوبة لإضافتها مباشرة إلى السلة. لا توجد كميات مخزون أو عدّ للقطع في بيع المطعم.</div>
+              <div className="space-y-4">
+                {activeItems.map((item) => <article key={item.id} className="rounded-2xl border border-slate-200 p-3">
+                  <div className="mb-3 flex items-center justify-between gap-2"><div><h3 className="font-black text-[#0f2a47]">{item.name}</h3>{item.category && <p className="mt-0.5 text-xs text-slate-500">{item.category}</p>}</div><span className="text-xs font-bold text-slate-400">{item.portions.length} حصص</span></div>
+                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                    {item.portions.map((portion) => <button key={portion.id} type="button" onClick={() => addCartLine(item, portion)} className="flex min-h-[76px] flex-col items-center justify-center gap-1 rounded-xl border-2 border-orange-100 bg-orange-50/60 p-2 text-center transition hover:border-[#e8590c] hover:bg-orange-100 active:scale-[.98]">
+                      <span className="font-extrabold text-[#0f2a47]">{portion.label}</span><strong className="text-sm tabular-nums text-[#c94d0b]">{money(portion.priceYer)}</strong><span className="text-[11px] font-bold text-slate-500">+ أضف للسلة</span>
+                    </button>)}
+                  </div>
+                </article>)}
               </div>
-              {selectedItem && selectedItem.addons.length > 0 && <div className="mt-4 rounded-xl border border-slate-200 p-3"><h3 className="mb-2 text-sm font-extrabold text-slate-800">الإضافات</h3><div className="grid gap-2 sm:grid-cols-2">{selectedItem.addons.map((addon) => <label key={addon.id} className="flex min-h-11 items-center gap-2 rounded-lg bg-slate-50 px-3 text-sm font-semibold"><input type="checkbox" checked={selectedAddonIds.includes(addon.id)} onChange={(event) => setSelectedAddonIds((current) => event.target.checked ? [...current, addon.id] : current.filter((id) => id !== addon.id))} className="h-5 w-5 accent-[#e8590c]" /><span className="flex-1">{addon.label}</span><span className="text-xs text-slate-500">+{money(addon.priceYer)}</span></label>)}</div></div>}
-              <div className="mt-3 flex flex-wrap items-end gap-2"><label className="min-w-24 flex-1 space-y-1 text-sm font-bold text-slate-700">الكمية<input className={inputClass} inputMode="numeric" value={quantity} onChange={(event) => setQuantity(event.target.value)} /></label><div className="flex-1 text-sm text-slate-500">{selectedPortion ? <p className="pb-3">سعر الحصة: <strong className="text-slate-800">{money(selectedPortion.priceYer)}</strong></p> : <p className="pb-3">اختر الحصة لعرض سعرها.</p>}</div><button type="button" onClick={addCartLine} className={`${buttonClass} flex-1 bg-[#0f2a47] text-white`}><CirclePlus size={18} /> إضافة للطلب</button></div>
             </>}
+
             <div className="my-5 border-t border-slate-100" />
             <h3 className="mb-3 font-extrabold text-slate-800">تفاصيل الطلب</h3>
             <div className="grid gap-3 sm:grid-cols-2"><label className="space-y-1 text-sm font-bold text-slate-700">اسم العميل (اختياري)<input className={inputClass} value={customerLabel} onChange={(event) => setCustomerLabel(event.target.value)} placeholder="اسم أو رقم مختصر" /></label><label className="space-y-1 text-sm font-bold text-slate-700">رقم الطاولة / السفري<input className={inputClass} value={tableLabel} onChange={(event) => setTableLabel(event.target.value)} placeholder="مثال: طاولة 3 أو سفري" /></label></div>
@@ -270,7 +262,7 @@ export function RestaurantScreen({ store }: Props) {
           <section className="space-y-3">
             <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
               <h2 className="mb-3 text-lg font-black text-[#0f2a47]">سلة الطلب ({cart.length})</h2>
-              {cart.length === 0 ? <p className="rounded-xl bg-slate-50 p-5 text-center text-sm text-slate-500">لم تضف أصنافاً بعد.</p> : <div className="space-y-2">{cart.map((line) => <div key={line.id} className="rounded-xl border border-slate-100 p-3"><div className="flex justify-between gap-2"><div className="min-w-0"><p className="font-extrabold text-slate-800">{line.itemNameSnapshot} — {line.portionLabelSnapshot}</p><p className="mt-1 text-xs text-slate-500">الكمية: {line.quantity}{line.addons.length ? ` · ${line.addons.map((addon) => addon.labelSnapshot).join('، ')}` : ''}</p></div><strong className="shrink-0 text-sm tabular-nums">{money(line.lineTotalYer)}</strong></div><button type="button" onClick={() => setCart((current) => current.filter((item) => item.id !== line.id))} className="mt-2 text-xs font-bold text-red-600">إزالة السطر</button></div>)}</div>}
+              {cart.length === 0 ? <p className="rounded-xl bg-slate-50 p-5 text-center text-sm text-slate-500">لم تضف أصنافاً بعد.</p> : <div className="space-y-2">{cart.map((line) => <div key={line.id} className="rounded-xl border border-slate-100 p-3"><div className="flex justify-between gap-2"><div className="min-w-0"><p className="font-extrabold text-slate-800">{line.itemNameSnapshot} — {line.portionLabelSnapshot}</p><p className="mt-1 text-xs text-slate-500">{line.addons.length ? ` · ${line.addons.map((addon) => addon.labelSnapshot).join('، ')}` : ''}</p></div><strong className="shrink-0 text-sm tabular-nums">{money(line.lineTotalYer)}</strong></div><button type="button" onClick={() => setCart((current) => current.filter((item) => item.id !== line.id))} className="mt-2 text-xs font-bold text-red-600">إزالة السطر</button></div>)}</div>}
               <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-3"><span className="font-bold text-slate-600">الإجمالي</span><strong className="text-xl font-black text-[#0f2a47] tabular-nums">{money(cartTotal)}</strong></div>
               <button type="button" disabled={cart.length === 0 || busy} onClick={placeOrder} className={`${buttonClass} mt-4 w-full bg-[#e8590c] text-white hover:bg-[#c94d0b]`}><Check size={18} /> تسجيل الطلب</button>
             </div>
@@ -284,7 +276,7 @@ export function RestaurantScreen({ store }: Props) {
         {workspace.orders.length === 0 && <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500">ستظهر الطلبات هنا بعد تسجيل أول طلب.</div>}
         {workspace.orders.map((order) => <article key={order.id} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
           <div className="flex flex-wrap items-start justify-between gap-2"><div><p className="font-black text-[#0f2a47]">طلب #{order.orderNumber}</p><p className="mt-1 text-xs text-slate-500">{new Date(order.createdAt).toLocaleString('ar-YE')} · {order.tableLabel || 'بدون طاولة'}{order.customerLabel ? ` · ${order.customerLabel}` : ''}</p></div><span className="rounded-full bg-slate-100 px-3 py-1.5 text-xs font-extrabold text-slate-700">{statusLabel[order.status]}</span></div>
-          <div className="mt-3 space-y-1.5">{order.lines.map((line) => <div key={line.id} className="flex justify-between gap-2 text-sm"><span className="text-slate-700">{line.quantity} × {line.itemNameSnapshot} ({line.portionLabelSnapshot}){line.addons.length ? ` + ${line.addons.map((addon) => addon.labelSnapshot).join('، ')}` : ''}</span><strong className="shrink-0 tabular-nums">{money(line.lineTotalYer)}</strong></div>)}</div>
+          <div className="mt-3 space-y-1.5">{order.lines.map((line) => <div key={line.id} className="flex justify-between gap-2 text-sm"><span className="text-slate-700">{line.itemNameSnapshot} ({line.portionLabelSnapshot}){line.addons.length ? ` + ${line.addons.map((addon) => addon.labelSnapshot).join('، ')}` : ''}</span><strong className="shrink-0 tabular-nums">{money(line.lineTotalYer)}</strong></div>)}</div>
           {order.note && <p className="mt-2 rounded-lg bg-slate-50 p-2 text-xs text-slate-600">ملاحظة: {order.note}</p>}
           <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3"><strong className="text-lg font-black text-[#0f2a47]">{money(order.totalYer)}</strong><div className="flex flex-wrap gap-2">
             {order.status === 'new' && <button type="button" onClick={() => changeStatus(order, 'preparing')} className="min-h-10 rounded-lg bg-blue-50 px-3 text-xs font-extrabold text-blue-800">بدء التجهيز</button>}
