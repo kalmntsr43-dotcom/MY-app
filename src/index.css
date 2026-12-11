@@ -1227,3 +1227,7 @@ input:focus, select:focus, textarea:focus {
 :root.dark[data-palette="violet"] { --control-primary:#D7BCFA; --control-hover:#E6D4FF; --control-ink:#38234F; --control-focus:#D7BCFA; --control-soft:#3C2D50; }
 :root[data-palette="copper"] { --control-primary:#93451D; --control-hover:#713311; --control-focus:#93451D; --control-soft:#FAEEE5; }
 :root.dark[data-palette="copper"] { --control-primary:#F4C39E; --control-hover:#FFDBBE; --control-ink:#4D2815; --control-focus:#F4C39E; --control-soft:#4C3328; }
+
+.workspace-layout-option { color:var(--muted); transition:background-color 120ms ease,color 120ms ease; }
+.workspace-layout-option[aria-pressed="true"] { background:var(--control-primary); color:var(--control-ink); }
+.workspace-layout-option:focus-visible { outline:2px solid var(--control-focus); outline-offset:2px; }
