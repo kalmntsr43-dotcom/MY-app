@@ -58,4 +58,8 @@ This section supersedes earlier interim "CI pending", "production unchanged", an
 - No edge-log viewer was added to the browser: Supabase management-log access is privileged and must not expose management credentials to clients. The admin overview retains safe database counters only; unified logs were reviewed through the privileged management channel.
 - Remaining external/operational gates: the only app-admin is blocked and there is no active admin session, so a real hosted admin login/UI acceptance cannot be performed until the owner confirms the correct admin identity and authorizes recovery. Google OAuth and hosted SMTP remain Stage 7 gates. No Vercel deployment was made, preserving the no-deploy instruction.
 
-The eight-activity filter/parser correction is a final UI hardening patch and must pass a fresh CI run before Stage 8 can be marked fully accepted. Engineering/database scope is closed; hosted operator acceptance remains blocked by admin identity recovery.
+The eight-activity filter/parser correction passed full CI run `48878007904` on code commit `071ec58229649cd824a7d53cb94dfea127d608a2`. Engineering/database scope is closed; hosted operator acceptance remains blocked by admin identity recovery.
+
+
+## Final code acceptance — 2026-12-12
+Code commit `071ec58229649cd824a7d53cb94dfea127d608a2` passed full GitHub Actions run `48878007904`: `validate`, `browser-stage3`, and `database-integration` all succeeded. This includes the new all-eight-activities parser tests, lint/unit/build validation, all 23 Stage 8 pgTAP assertions, all-migrations-from-empty-database application, existing concurrency/tenant-isolation tests, Stage 5 offline persistence/two-device verification, and signed offline cold-start verification. No failure remains in the Stage 8 engineering candidate. No Vercel deployment.
