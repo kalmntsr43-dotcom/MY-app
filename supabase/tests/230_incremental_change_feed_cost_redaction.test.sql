@@ -1,6 +1,6 @@
 begin;
 
-select plan(4);
+select plan(6);
 
 insert into auth.users (
   id,aud,role,email,encrypted_password,email_confirmed_at,
@@ -39,6 +39,9 @@ insert into public.products(
   'منتج اختبار التكلفة',5,'piece',80,400
 );
 
+insert into public.stock_movements(store_id,product_id,date_key,movement_type,quantity_change,cost_impact,carrying_value_impact,reference_id)
+values ('10000000-0000-4000-8000-000000000231','20000000-0000-4000-8000-000000000231',date '2026-12-08','opening',5,400,400,'20000000-0000-4000-8000-000000000231');
+
 set local role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000232',true);
 select set_config('request.jwt.claim.role','authenticated',true);
@@ -75,6 +78,13 @@ select is(
   'cashier incremental feed redacts product stock valuation'
 );
 
+select is(
+  (select change_row->'row_data'->'carrying_value_impact'
+   from jsonb_array_elements(public.read_store_changes('10000000-0000-4000-8000-000000000231',0,100)->'transactions') transaction_row
+   cross join lateral jsonb_array_elements(transaction_row->'changes') change_row
+   where change_row->>'entity_type'='stockMovement' limit 1),
+  'null'::jsonb,'cashier incremental feed redacts actual carrying impact'
+);
 select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000231',true);
 
 select is(
@@ -109,5 +119,12 @@ select is(
   'owner incremental feed retains product stock valuation'
 );
 
+select is(
+  (select (change_row->'row_data'->>'carrying_value_impact')::bigint
+   from jsonb_array_elements(public.read_store_changes('10000000-0000-4000-8000-000000000231',0,100)->'transactions') transaction_row
+   cross join lateral jsonb_array_elements(transaction_row->'changes') change_row
+   where change_row->>'entity_type'='stockMovement' limit 1),
+  400::bigint,'owner incremental feed retains actual carrying impact'
+);
 select * from finish();
 rollback;
