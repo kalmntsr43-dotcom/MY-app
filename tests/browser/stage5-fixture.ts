@@ -17,6 +17,16 @@ if (import.meta.env.VITE_SUPABASE_URL !== 'http://127.0.0.1:54321') {
 }
 
 const api = {
+  async signInTrial() {
+    const {data,error}=await getSupabaseClient().auth.signInAnonymously()
+    if(error||!data.user||data.user.is_anonymous!==true)throw new Error('isolated guest signup failed')
+    return data.user.id
+  },
+  async currentIdentity(){
+    const {data,error}=await getSupabaseClient().auth.getUser()
+    if(error||!data.user)throw new Error('isolated user lookup failed')
+    return {id:data.user.id,anonymous:data.user.is_anonymous===true,confirmed:Boolean(data.user.email_confirmed_at)}
+  },
   async signIn(email: string, password: string) {
     const { error } = await getSupabaseClient().auth.signInWithPassword({ email, password })
     if (error) throw error
