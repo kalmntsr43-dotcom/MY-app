@@ -81,6 +81,10 @@ jobs:
         run: supabase db reset --local
       - name: Report SECURITY DEFINER privileges on isolated local database
         run: supabase db query --file supabase/diagnostics/security_definer_public_report.sql --read-only --output json | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Record public schema fingerprint (no business data)
+        run: |
+          supabase db query --file supabase/diagnostics/stage3_schema_fingerprint.sql --read-only --output json > "$RUNNER_TEMP/stage3-schema.json"
+          cat "$RUNNER_TEMP/stage3-schema.json"
       - name: Run database behavior and tenant isolation tests
         run: supabase test db --local
       - name: Verify concurrent Phase 10 cloud-link retries

@@ -74,7 +74,15 @@ begin
     if position('cost_impact,' in v_case)=0 or position(v_old in v_case)=0 then
       raise exception 'stage3_carrying_value_insert_missing: %',v_fn;
     end if;
-    v_def:=v_before||replace(replace(v_case,'cost_impact,','cost_impact,carrying_value_impact,'),v_old,v_new)||substring(v_after from length(v_case)+1);
+    -- Rewrite the column list and values independently. A PL/pgSQL variable
+    -- named v_cost_impact must not be treated as the column cost_impact.
+    if position(') values' in lower(v_case))=0 and position(')values' in lower(v_case))=0
+       and v_case !~* '\)\s*values\s*\(' then
+      raise exception 'stage3_carrying_value_values_missing: %',v_fn;
+    end if;
+    v_case:=regexp_replace(v_case,'\mcost_impact\M,','cost_impact,carrying_value_impact,');
+    v_case:=replace(v_case,v_old,v_new);
+    v_def:=v_before||v_case||substring(v_after from length(split_part(v_after,';',1))+1);
     execute v_def;
   end loop;
   v_def:=pg_get_functiondef('public.redact_store_sync_row(text,jsonb,boolean)'::regprocedure);
