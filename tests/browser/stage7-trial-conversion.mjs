@@ -27,9 +27,19 @@ async function receivedLink(){
  const links=Array.from(raw.matchAll(/https?:\/\/[^\s"'<>]+/g),x=>x[0].replaceAll('&amp;','&'))
  return links.find(x=>{try{const u=new URL(x);return u.origin===process.env.API_URL&&u.pathname.endsWith('/verify')&&u.searchParams.has('token')}catch{return false}})??null
 }
-let phase='guest login'
+let phase='guest login',trialPage
+const authResponses=[]
 try{
  const p=await page()
+ trialPage=p
+ p.on('response',async response=>{
+  const url=new URL(response.url())
+  if(url.origin===process.env.API_URL&&url.pathname==='/auth/v1/user'){
+   const item={method:response.request().method(),status:response.status()}
+   if(!response.ok()){try{const body=await response.json();item.code=body.error_code??body.code??null}catch{/* status is sufficient */}}
+   authResponses.push(item)
+  }
+ })
  await p.goto(base+'/tests/browser/stage5.html')
  await p.waitForFunction(()=>Boolean(window.stage5))
  const userId=await p.evaluate(()=>window.stage5.signInTrial())
@@ -76,6 +86,10 @@ try{
 }catch(error){
  // Never print email contents, confirmation URLs, or passwords.
  console.error('Stage 7 conversion failed at: '+phase)
+ if(trialPage){try{
+  const alerts=await trialPage.locator('[aria-label="تثبيت حساب التجربة"] [role="alert"]').allTextContents()
+  console.error('Stage 7 conversion diagnostic:',JSON.stringify({alerts,authResponses,guestPanel:await trialPage.getByRole('button',{name:'تثبيت حساب التجربة وربط البريد',exact:true}).count()}))
+ }catch{console.error('Trial panel diagnostics unavailable')}}
  if(phase==='verify actual mail')throw new Error('Local email verification did not complete; confirmation URL omitted.')
  throw error
 }finally{await Promise.all(contexts.map(c=>c.close()));await browser.close()}
