@@ -411,9 +411,11 @@ export default function ShopWorkspace() {
             {store.syncStatus === 'pending_link' ? 'محفوظ على هذا الجهاز · بانتظار الربط السحابي' : 'إدارة المحل'}
           </div>
           <div className="flex shrink-0 items-center gap-1 sm:gap-2">
-            <button type="button" onClick={() => setLayoutMode(layoutMode === 'desktop' ? 'phone' : 'desktop')} aria-label={layoutMode === 'desktop' ? 'العودة إلى وضع الهاتف' : 'التبديل إلى وضع الكمبيوتر'} title={layoutMode === 'desktop' ? 'وضع الهاتف' : 'وضع الكمبيوتر'} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-[#0f2a47] transition hover:bg-slate-50">
-              {layoutMode === 'desktop' ? <Smartphone size={18} /> : <Monitor size={18} />}
-            </button>
+            <div role="group" aria-label="هيئة العرض" className="workspace-layout-switch inline-flex shrink-0 gap-1 rounded-xl border border-slate-200 bg-slate-50 p-1 dark:border-slate-700 dark:bg-slate-900">
+              {(['phone','desktop'] as const).map(value => <button key={value} type="button" aria-pressed={layoutMode === value} aria-label={value === 'phone' ? 'هيئة الهاتف' : 'هيئة الكمبيوتر'} title={value === 'phone' ? 'هيئة الهاتف' : 'هيئة الكمبيوتر'} onClick={() => setLayoutMode(value)} className="workspace-layout-option flex min-h-10 min-w-10 items-center justify-center gap-1 rounded-lg px-2 text-xs font-bold">
+                {value === 'phone' ? <Smartphone size={17} /> : <Monitor size={17} />}<span className="hidden xl:inline">{value === 'phone' ? 'هاتف' : 'كمبيوتر'}</span>
+              </button>)}
+            </div>
             {availableStores.length > 1 && (
               <select aria-label="تبديل المحل" value={store.id} onChange={(event) => {
                 const selected = availableStores.find((item) => item.id === event.target.value)
@@ -519,7 +521,7 @@ export default function ShopWorkspace() {
               <Route path="/reports" element={<ReportsScreen store={store} />} />
               <Route path="/employees" element={<EmployeesScreen store={store} />} />
               <Route path="/admin" element={isAdmin ? <AdminScreen /> : <Navigate to="/" replace />} />
-              <Route path="/settings" element={<SettingsScreen store={store} themeMode={mode} onThemeChange={setMode} layoutMode={layoutMode} onLayoutChange={setLayoutMode} onStoreChange={(next) => {
+              <Route path="/settings" element={<SettingsScreen store={store} themeMode={mode} onThemeChange={setMode} onStoreChange={(next) => {
                 setStore(next)
                 localStorage.setItem(ACTIVE_STORE_KEY, next.id)
               }} />} />
