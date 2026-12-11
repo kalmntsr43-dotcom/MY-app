@@ -207,3 +207,23 @@ describe('التقارير', () => {
     expect(getReportRange('year', date)).toEqual({ start: '2026-01-01', end: '2026-12-06' })
   })
 })
+
+it('reconciles discounted category and variant revenue with invoice totals including rounding and zero-price lines', async () => {
+  const timestamp = new Date().toISOString()
+  await db.sales.put({
+    id: 'discounted-sale', storeId: 's1', createdAt: timestamp, updatedAt: timestamp,
+    dateKey: '2026-12-06', status: 'confirmed', idempotencyKey: 'discounted-sale-key',
+    subtotal: 300, discount: 100, total: 200, cashPaid: 200, creditPaid: 0,
+    lines: [100, 100, 100, 0].map((amount, index) => ({
+      productId: 'p' + index, categorySnapshot: 'category' + index,
+      quantity: 1, enteredQuantity: 1, enteredUnit: 'piece' as const,
+      unitPrice: amount, lineTotal: amount, cost: 0, costKnown: true,
+    })),
+  })
+  const report = await buildStoreReport('s1', 'today', new Date('2026-12-06T12:00:00+03:00'))
+  expect(report.sales).toBe(200)
+  expect(report.categoryProfitability.reduce((sum, row) => sum + row.netSales, 0)).toBe(200)
+  expect(report.variantProfitability.reduce((sum, row) => sum + row.netSales, 0)).toBe(200)
+  expect(report.categoryProfitability.find(row => row.category === 'category3')?.netSales).toBe(0)
+  expect(report.variantProfitability.map(row => row.netSales).sort((a, b) => a - b)).toEqual([0, 66, 67, 67])
+})
