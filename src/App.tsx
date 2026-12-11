@@ -154,7 +154,7 @@ export default function App() {
         }
         // Online decisions are authoritative. Do not use an old lease as a
         // fallback for a denial or an error returned while online.
-        const state = await getAppAccess();
+        const state = await getAppAccess(userId);
         if (!stillCurrent()) return;
         if(state.isAllowed){
           const scope=await verifyOnlineWorkspaceDatabase(userId,stillCurrent);
@@ -230,7 +230,7 @@ export default function App() {
     if (!userId || activationBusy || !activationCode.trim()) return;
     setActivationBusy(true);
     setActivationError("");
-    redeemActivationCode(activationCode)
+    redeemActivationCode(activationCode, userId)
       .then(async (state) => {
         const stillCurrent=()=>currentUserId.current===userId;
         if (!stillCurrent()) return;

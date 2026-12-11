@@ -2,11 +2,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const supabaseMocks = vi.hoisted(() => ({
   getSupabaseClient: vi.fn(),
+  getActorBoundSupabaseClient: vi.fn(),
   rpc: vi.fn(),
 }))
 
 vi.mock('./supabaseClient', () => ({
   getSupabaseClient: supabaseMocks.getSupabaseClient,
+  getActorBoundSupabaseClient: supabaseMocks.getActorBoundSupabaseClient,
 }))
 
 import { getAppAccess, redeemActivationCode } from './accessGuard'
@@ -176,4 +178,17 @@ describe('account-bound access gate', () => {
     await expect(redeemActivationCode('   ')).rejects.toThrow('أدخل كود التفعيل أولاً.')
     expect(supabaseMocks.rpc).not.toHaveBeenCalled()
   })
+})
+
+
+it('rejects denied trial mode rather than trusting a contradictory entitlement',async()=>{
+  installRpc([{status:'active',access_mode:'trial',trial_started_at:NOW,trial_days:30,remaining_days:30,subscription_until:null,is_allowed:false}])
+  await expect(getAppAccess()).rejects.toThrow('بيانات صلاحية الحساب متعارضة.')
+})
+it('binds activation and its receipt to the same captured actor client',async()=>{
+  const rpc=vi.fn().mockResolvedValueOnce({data:'2027-12-08T12:00:00Z',error:null}).mockResolvedValueOnce({data:[{status:'active',access_mode:'subscription',trial_started_at:NOW,trial_days:30,remaining_days:365,subscription_until:'2027-12-08T12:00:00Z',is_allowed:true}],error:null})
+  supabaseMocks.getActorBoundSupabaseClient.mockResolvedValue({rpc})
+  await expect(redeemActivationCode('CODE','account-a')).resolves.toMatchObject({isAllowed:true})
+  expect(supabaseMocks.getActorBoundSupabaseClient).toHaveBeenCalledWith('account-a')
+  expect(rpc).toHaveBeenNthCalledWith(2,'get_my_account_access')
 })

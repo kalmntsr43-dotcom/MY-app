@@ -1,4 +1,4 @@
-import { getSupabaseClient } from './supabaseClient'
+import { getActorBoundSupabaseClient, getSupabaseClient } from './supabaseClient'
 
 export interface AccessState {
   status: 'active' | 'blocked'
@@ -51,7 +51,7 @@ function parseAccessState(value: unknown): AccessState {
   }
   if (
     (status === 'blocked') !== (accessMode === 'blocked') ||
-    (record.is_allowed && (status !== 'active' || !['trial', 'subscription'].includes(String(accessMode)))) ||
+    (record.is_allowed !== (status === 'active' && ['trial', 'subscription'].includes(String(accessMode)))) ||
     (accessMode === 'expired' && (record.is_allowed || remainingDays !== 0)) ||
     (accessMode === 'trial' && (remainingDays === 0 || (subscriptionUntilMs !== null && subscriptionUntilMs > now))) ||
     (accessMode === 'subscription' && (subscriptionUntilMs === null || subscriptionUntilMs <= now || remainingDays === 0))
@@ -69,18 +69,22 @@ function parseAccessState(value: unknown): AccessState {
   }
 }
 
-export async function getAppAccess(): Promise<AccessState> {
-  const { data, error } = await getSupabaseClient().rpc('get_my_account_access')
+export async function getAppAccess(expectedUserId?: string): Promise<AccessState> {
+  const client = expectedUserId ? await getActorBoundSupabaseClient(expectedUserId) : getSupabaseClient()
+  const { data, error } = await client.rpc('get_my_account_access')
   if (error) throw error
   return parseAccessState(data)
 }
 
-export async function redeemActivationCode(code: string): Promise<AccessState> {
+export async function redeemActivationCode(code: string, expectedUserId?: string): Promise<AccessState> {
   const normalizedCode = code.trim()
   if (!normalizedCode) throw new Error('أدخل كود التفعيل أولاً.')
-  const { error } = await getSupabaseClient().rpc('redeem_activation_code', {
+  const client = expectedUserId ? await getActorBoundSupabaseClient(expectedUserId) : getSupabaseClient()
+  const { error } = await client.rpc('redeem_activation_code', {
     p_code: normalizedCode,
   })
   if (error) throw error
-  return getAppAccess()
+  const { data, error: accessError } = await client.rpc('get_my_account_access')
+  if (accessError) throw accessError
+  return parseAccessState(data)
 }

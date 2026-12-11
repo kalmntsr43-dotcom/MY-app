@@ -91,6 +91,15 @@ jobs:
           cp scripts/stage6/staff-invitations.test.sql supabase/tests/491_stage6_staff_invitations.test.sql
           cp scripts/stage6/staff-data-projection.test.sql supabase/tests/492_stage6_staff_data_projection.test.sql
           echo "Stage 6 canonical migration: ${files[0]}" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Prepare Stage 7 candidate migration and isolated tests
+        run: |
+          set -Eeuo pipefail
+          supabase migration new stage7_account_entitlement_guard
+          shopt -s nullglob
+          files=(supabase/migrations/*_stage7_account_entitlement_guard.sql)
+          test "${#files[@]}" -eq 1
+          cp scripts/stage7/account-entitlement-guard.sql "${files[0]}"
+          cp scripts/stage7/account-entitlement-guard.test.sql supabase/tests/493_stage7_account_entitlement_guard.test.sql
       - name: Apply every migration from an empty database
         run: supabase db reset --local
       - name: Report SECURITY DEFINER privileges on isolated local database

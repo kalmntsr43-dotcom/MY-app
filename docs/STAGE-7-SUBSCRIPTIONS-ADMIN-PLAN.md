@@ -1,0 +1,17 @@
+# Stage 7 — Subscriptions, trial, activation and administration
+Status: OPEN — reuse audit complete; initial candidate and app fixes authored. Baseline fe3e9ad1504570b5619e96bdf5865751005d77c7, green 48862643606. Work on master and approved Supabase project only, no Vercel, live fixtures or deletion.
+
+## Reuse audit
+Original plan: 30-day trial, annual subscriptions, renewal, merchant account administration, administrative permissions, account suspension/reactivation, expiration notices and data preservation. Existing entitlement policy remains unchanged. Seven relevant branches compared against baseline; no missing account/auth/admin source paths found in their scoped inventories. Ancestor backup and integration refs have zero ahead commits; diverged auth, onboarding, audit and UX refs are not wholesale merged. This is a scoped inventory, not exhaustive behavior equivalence.
+
+Confirmed existing: account_access, app_admins, activation_codes (bcrypt hash), activation_code_redemptions (unique user/code), Auth trial trigger, server account gate, code issue/redeem, admin list/status RPC, validated admin list and search/filter/7-day warning, 365-day default code, existing account tests 120/140/210/240, user renewal form and expiry notices. Existing policy extends from later of now/trial/subscription, block does not pause elapsed time; do not add pricing, automatic billing, admin self-promotion or staff entitlement delegation without policy approval.
+
+## Initial gaps and fixes
+- Hosted get_my_account_access returns SQL NULL for expired never-subscribed accounts (active AND (NULL OR false)); parser rejects it and hides renewal screen. Candidate coalesces to false, maintains existing shape.
+- Fallback creation of missing account_access used now(), risking trial restart. Reconstruct only from existing Auth creation date; fail closed if absent. No change to historical account rows or original launch-trial dates.
+- Redemption checked blocked state before locking account. Lock account row before code claim, preserving one redemption per account and existing extension/validation semantics. No new payment mechanism.
+- Bind production login entitlement and redemption RPC/receipt to captured session identity. Reject contradictory allowed flag in client.
+- Added isolated SQL regression for expired/absent entitlement, annual renewal and existing store preservation. CI generates candidate migration only in disposable database. Not applied live; CI pending.
+
+## Remaining
+Actual concurrent activation races (same code/last use/block), code management/revocation and audit, admin identity/last-admin recovery review, session expiry refresh, existing anonymous-trial conversion, real browser signup/expiry/renewal/admin acceptance, parity and hosted postchecks. Review existing controls before additions. Physical devices and release deferred.
