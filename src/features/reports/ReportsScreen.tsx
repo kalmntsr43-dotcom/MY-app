@@ -48,6 +48,7 @@ export function ReportsScreen({ store }: Props) {
     { label: 'رصيد الصندوق الحالي', value: formatMoney(report.cashBalance), icon: Wallet, tone: 'navy' },
     { label: 'الداخل للصندوق', value: formatMoney(report.cashIn), icon: ArrowDownLeft, tone: 'green' },
     { label: 'الخارج من الصندوق', value: formatMoney(report.cashOut), icon: ArrowUpLeft, tone: 'amber' },
+    { label: 'صافي الحركة النقدية للفترة (دون الافتتاح)', value: formatMoney(report.cashIn - report.cashOut), icon: Wallet, tone: 'neutral' },
     { label: 'المصروفات', value: formatMoney(report.expenses), icon: Banknote, tone: 'neutral' },
     { label: 'تكلفة البضاعة المباعة', value: formatMoney(report.costOfGoods), icon: Package, tone: 'neutral' },
     { label: 'خسارة التالف', value: formatMoney(report.damageCost), icon: AlertTriangle, tone: 'red' },
