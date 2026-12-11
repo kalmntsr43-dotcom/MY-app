@@ -19,6 +19,7 @@ export function ReportsScreen({ store }: Props) {
   useEffect(() => {
     let active = true
     setLoading(true)
+    setReport(null)
     setError('')
     buildStoreReport(store.id, period, new Date(), period === 'custom' ? customRange : undefined)
       .then((result) => { if (active) setReport(result) })
