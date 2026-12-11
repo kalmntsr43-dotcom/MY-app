@@ -288,3 +288,13 @@ export function writeRestaurantWorkspace(storeId: string, workspace: RestaurantW
     throw new Error('تعذر حفظ بيانات المطعم على هذا الجهاز؛ تحقق من مساحة التخزين.')
   }
 }
+
+/** True when an earlier local-only restaurant workspace exists and must not be silently discarded. */
+export function hasLegacyRestaurantWorkspace(storeId: string): boolean {
+  if (!storeId.trim()) return false
+  try {
+    return localStorage.getItem(`daftar-restaurant-v1:${storeId}`) !== null
+  } catch {
+    return false
+  }
+}
