@@ -468,3 +468,77 @@ describe('مقارنة الفترات الزمنية للتقارير', () => {
     expect(() => getPreviousReportRange({start:'2026-12-02',end:'2026-12-01'})).toThrow('فترة التقرير غير صالحة للمقارنة')
   })
 })
+
+
+describe('التحليلات الزمنية والمطاعم والمخزون والأجور', () => {
+  it('يفصل مبيعات المطاعم عن ربح الأصناف ويحسب الاتجاه اليومي مع المرتجعات والمصروفات', async () => {
+    const timestamp = '2026-12-06T09:00:00.000Z'
+    const base = { storeId: 's1', createdAt: timestamp, updatedAt: timestamp }
+    await db.sales.bulkPut([
+      { ...base, id: 'retail-sale', dateKey: '2026-12-06', status: 'confirmed', idempotencyKey: 'retail', subtotal: 1000, discount: 0, total: 1000, cashPaid: 1000, creditPaid: 0, lines: [{ lineId: 'retail-line', productId: 'p1', quantity: 2, enteredQuantity: 2, enteredUnit: 'piece', unitPrice: 500, lineTotal: 1000, cost: 600, costKnown: true }] },
+      { ...base, id: 'restaurant-sale', dateKey: '2026-12-06', status: 'confirmed', sourceType: 'restaurant', restaurantOrderId: 'order-1', idempotencyKey: 'restaurant', subtotal: 500, discount: 0, total: 500, cashPaid: 500, creditPaid: 0, lines: [{ productId: 'menu-item', quantity: 1, enteredQuantity: 1, enteredUnit: 'piece', unitPrice: 500, lineTotal: 500, cost: 0, costKnown: false }] },
+    ])
+    await db.saleReturns.bulkPut([
+      { ...base, id: 'retail-return', dateKey: '2026-12-06', saleId: 'retail-sale', lines: [{ saleLineId: 'retail-line', productId: 'p1', quantity: 1, amount: 200, cost: 120 }], totalAmount: 200, refundMode: 'cash', idempotencyKey: 'retail-return' },
+      { ...base, id: 'restaurant-return', dateKey: '2026-12-06', saleId: 'restaurant-sale', lines: [{ productId: 'menu-item', quantity: 1, amount: 100, cost: 0 }], totalAmount: 100, refundMode: 'cash', idempotencyKey: 'restaurant-return' },
+    ])
+    await db.expenses.put({ ...base, id: 'expense', dateKey: '2026-12-06', amount: 50, category: 'تشغيل' })
+    await db.damages.put({ ...base, id: 'damage', dateKey: '2026-12-06', productId: 'p1', quantity: 1, cost: 20, idempotencyKey: 'damage' })
+    await db.purchases.put({ ...base, id: 'purchase', dateKey: '2026-12-06', status: 'confirmed', idempotencyKey: 'purchase', total: 300, cashPaid: 300, creditPaid: 0, lines: [{ lineId: 'purchase-line', productId: 'p1', quantity: 1, enteredQuantity: 1, enteredUnit: 'piece', unitCost: 300, lineTotal: 300 }] })
+    await db.purchaseReturns.put({ ...base, id: 'purchase-return', dateKey: '2026-12-06', purchaseId: 'purchase', lines: [{ purchaseLineId: 'purchase-line', productId: 'p1', quantity: 1, amount: 50 }], totalAmount: 50, idempotencyKey: 'purchase-return' })
+
+    const report = await buildStoreReport('s1', 'custom', new Date(), { start: '2026-12-06', end: '2026-12-06' })
+    expect(report.restaurantSummary).toEqual({ invoiceCount: 1, grossSales: 500, returnedSales: 100, netSales: 400, returnCount: 1 })
+    expect(report).toMatchObject({ sales: 1200, profit: 250, unknownCostSalesTotal: 400 })
+    expect(report.dailyTrend).toHaveLength(1)
+    expect(report.dailyTrend[0]).toMatchObject({
+      grossSales: 1500, returns: 300, netSales: 1200,
+      restaurantGrossSales: 500, restaurantReturns: 100, restaurantNetSales: 400,
+      inventoryNetSales: 800, costOfGoods: 600, returnedCost: 120,
+      expenses: 50, damageCost: 20, profit: 250, netPurchaseAmount: 250,
+    })
+  })
+
+  it('يعرض حركة المخزون الموقعة لكل صنف ويعزل بيانات المحلات', async () => {
+    const timestamp = '2026-12-06T09:00:00.000Z'
+    const base = { storeId: 's1', createdAt: timestamp, updatedAt: timestamp }
+    await db.products.put({ ...base, id: 'p1', name: 'قهوة', quantity: 10, unit: 'piece', unitsPerCarton: 1, stockValue: 1000, lastKnownCost: 100, retailPrice: 150, wholesalePrice: 130, reorderLevel: 2, archived: false })
+    await db.stockMovements.bulkPut([
+      { ...base, id: 'purchase-move', dateKey: '2026-12-06', productId: 'p1', type: 'purchase', quantityChange: 5, costImpact: 500, referenceId: 'purchase' },
+      { ...base, id: 'sale-move', dateKey: '2026-12-06', productId: 'p1', type: 'sale', quantityChange: -2, costImpact: -200, referenceId: 'sale' },
+      { ...base, id: 'damage-move', dateKey: '2026-12-06', productId: 'p1', type: 'damage', quantityChange: -1, costImpact: -100, referenceId: 'damage' },
+      { ...base, id: 'count-move', dateKey: '2026-12-06', productId: 'p1', type: 'count', quantityChange: 1, costImpact: 0, referenceId: 'count' },
+      { ...base, id: 'foreign-move', storeId: 's2', dateKey: '2026-12-06', productId: 'p1', type: 'purchase', quantityChange: 900, costImpact: 900, referenceId: 'foreign' },
+    ])
+    const report = await buildStoreReport('s1', 'custom', new Date(), { start: '2026-12-06', end: '2026-12-06' })
+    expect(report.stockMovementAnalysis).toHaveLength(1)
+    expect(report.stockMovementAnalysis[0]).toMatchObject({
+      productId: 'p1', productName: 'قهوة', movementCount: 4,
+      quantityChange: 3, costImpact: 200,
+      byType: { purchase: 5, sale: -2, damage: -1, count: 1 },
+    })
+  })
+
+  it('يجمع استحقاقات الموظفين وخصوماتهم ومدفوعاتهم ويعكس الحركات الملغاة حسب الموظف', async () => {
+    const timestamp = '2026-12-06T09:00:00.000Z'
+    const base = { storeId: 's1', createdAt: timestamp, updatedAt: timestamp }
+    await db.employees.bulkPut([
+      { ...base, id: 'employee-1', fullName: 'أحمد', jobTitle: 'بائع', status: 'active' },
+      { ...base, id: 'employee-2', fullName: 'سعيد', jobTitle: 'محاسب', status: 'active' },
+    ])
+    await db.employeeLedgerEntries.bulkPut([
+      { ...base, id: 'wage-1', employeeId: 'employee-1', dateKey: '2026-12-06', movementType: 'wage_accrual', amountYer: 500, payableDelta: 500, advanceBalanceDelta: 0, description: 'أجر', idempotencyKey: 'wage-1' },
+      { ...base, id: 'wage-reversal', employeeId: 'employee-1', dateKey: '2026-12-06', movementType: 'reversal', amountYer: 100, payableDelta: -100, advanceBalanceDelta: 0, reversalOfId: 'wage-1', description: 'عكس جزئي غير صالح', idempotencyKey: 'wage-reversal' },
+      { ...base, id: 'deduction-1', employeeId: 'employee-1', dateKey: '2026-12-06', movementType: 'deduction', amountYer: 50, payableDelta: -50, advanceBalanceDelta: 0, description: 'خصم', idempotencyKey: 'deduction-1' },
+      { ...base, id: 'payment-1', employeeId: 'employee-1', dateKey: '2026-12-06', movementType: 'payment', amountYer: 200, payableDelta: -200, advanceBalanceDelta: 0, description: 'صرف', idempotencyKey: 'payment-1' },
+      { ...base, id: 'advance-1', employeeId: 'employee-1', dateKey: '2026-12-06', movementType: 'advance_issued', amountYer: 100, payableDelta: 0, advanceBalanceDelta: 100, description: 'سلفة', idempotencyKey: 'advance-1' },
+      { ...base, id: 'bonus-2', employeeId: 'employee-2', dateKey: '2026-12-06', movementType: 'bonus_accrual', amountYer: 75, payableDelta: 75, advanceBalanceDelta: 0, description: 'مكافأة', idempotencyKey: 'bonus-2' },
+    ])
+    const report = await buildStoreReport('s1', 'custom', new Date(), { start: '2026-12-06', end: '2026-12-06' }, 'local')
+    expect(report.payrollExpense).toBe(325)
+    expect(report.payrollByEmployee).toEqual([
+      { employeeId: 'employee-1', name: 'أحمد', jobTitle: 'بائع', movementCount: 5, earned: 400, deductions: 50, payrollExpense: 350, paid: 200, advancesIssued: 100, advanceRepayments: 0, advanceRecoveries: 0 },
+      { employeeId: 'employee-2', name: 'سعيد', jobTitle: 'محاسب', movementCount: 1, earned: 75, deductions: 0, payrollExpense: 75, paid: 0, advancesIssued: 0, advanceRepayments: 0, advanceRecoveries: 0 },
+    ])
+  })
+})
