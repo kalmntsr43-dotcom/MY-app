@@ -401,6 +401,18 @@ export function SettingsScreen({ store, authorizedStores = [store], onStoreChang
               <h3 className="mt-3 font-bold">مجاميع للفحص بالريال اليمني</h3>
               <p className="text-xs">هذه مجاميع خام وليست تقرير أرباح أو ترخيصاً بتسوية الأرصدة.</p>
               <div className="overflow-x-auto"><table className="w-full text-xs"><thead><tr><th className="p-2 text-right">البند</th><th className="p-2">محلي</th><th className="p-2">سحابي</th></tr></thead><tbody>{comparison.totals.map(item=><tr className="border-t" key={item.label}><td className="p-2">{item.label}</td><td className="p-2">{item.local ?? 'غير متحقق'}</td><td className="p-2">{item.cloud ?? 'غير متحقق'}</td></tr>)}</tbody></table></div>
+              <details className="mt-3 rounded-lg border p-2">
+                <summary className="cursor-pointer text-sm font-bold">تفاصيل الاختلافات ({comparison.totalFindings})</summary>
+                <p className="mt-2 text-xs">فحص حقول محددة فقط. تطابقها لا يثبت صحة التاريخ المالي كاملاً. يعرض أول 100 نتيجة؛ يحتوي التقرير القابل للحفظ على أول 1000 نتيجة.</p>
+                <div className="overflow-x-auto"><table className="w-full text-xs"><thead><tr>{['النوع','معرّف محلي','معرّف سحابي','نتيجة الفحص','الحقول'].map(label=><th key={label} className="p-2 text-right">{label}</th>)}</tr></thead><tbody>
+                  {comparison.findings.slice(0,100).map((item,index)=><tr key={index} className="border-t">{[item.family,item.localId??'—',item.cloudId??'—',({local_only:'محلي فقط',cloud_only:'سحابي فقط',ambiguous:'هوية ملتبسة',different_fields:'قيم مختلفة',unverified_fields:'حقول غير متحققة'})[item.kind],item.fields?.join('، ')??'—'].map((value,column)=><td key={column} className="max-w-52 break-all p-2">{value}</td>)}</tr>)}
+                </tbody></table></div>
+                <button type="button" className="ui-button ui-button-secondary mt-2" onClick={()=>{
+                  const url=URL.createObjectURL(new Blob([JSON.stringify(comparison,null,2)],{type:'application/json'}))
+                  const link=document.createElement('a');link.href=url;link.download='daftar-legacy-review-'+comparison.cloudRevision+'.json';link.click()
+                  setTimeout(()=>URL.revokeObjectURL(url),1000)
+                }}>حفظ تقرير الاختلافات</button>
+              </details>
               <p className="mt-2 text-xs font-semibold">سجلات غير مطابقة على مستوى الهوية الفردية:</p>
               {comparison.excluded.map(item=><p key={item.label} className="text-xs">{item.label}: {item.local} محلي / {item.cloud ?? 'غير متاح'} سحابي</p>)}
               <p className="mt-2 text-sm font-bold text-amber-900">لا يتضمن هذا الفحص دمجاً أو إنشاء مؤشر مزامنة. يجب اعتماد تسوية مستقلة عند وجود اختلاف.</p>

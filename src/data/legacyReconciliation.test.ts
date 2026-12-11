@@ -19,7 +19,18 @@ describe('read-only legacy reconciliation diagnostic',()=>{
   expect(report.disposition).toBe('hold')
   expect(report.families[0]).toMatchObject({local:2,cloud:2,matched:1,localOnly:1,cloudOnly:1,ambiguous:0})
   expect(report.totals.find(r=>r.label==='قيمة المخزون الدفترية')).toMatchObject({local:'300',cloud:'420'})
+  expect(report.findings).toContainEqual({family:'المنتجات',localId:'local-p',cloudId:'remote-p',kind:'different_fields',fields:['stockValue']})
+  expect(report.findings).toContainEqual({family:'المنتجات',localId:'local-only',kind:'local_only'})
+  expect(report.findings).toContainEqual({family:'المنتجات',cloudId:'remote-only',kind:'cloud_only'})
+  expect(report.findings.some(f=>f.kind==='unverified_fields'&&f.localId==='local-p')).toBe(true)
   expect(JSON.stringify([archive,snapshot])).toBe(before)
+ })
+ it('detects per-record differences even when both aggregate balances agree',()=>{
+  const copy={...archive,tables:{...archive.tables,products:[{id:'local-p',storeId:id,stockValue:100},{id:'remote-only',storeId:id,stockValue:320}]}}
+  const report=buildLegacyComparison(copy,snapshot)
+  expect(report.totals.find(r=>r.label==='قيمة المخزون الدفترية')).toMatchObject({local:'420',cloud:'420'})
+  expect(report.findings.filter(f=>f.kind==='different_fields')).toHaveLength(2)
+  expect(report.disposition).toBe('hold')
  })
  it('rejects another store or foreign row',()=>{
   expect(()=>buildLegacyComparison(archive,{...snapshot,storeId:'other'})).toThrow()

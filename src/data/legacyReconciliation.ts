@@ -13,6 +13,30 @@ const families=[
  ['employeePayTerms','employeePayTerm','اتفاقات الأجر'],['employeeWorkEntries','employeeWorkEntry','سجلات العمل'],
  ['employeeLedgerEntries','employeeLedgerEntry','دفتر الموظفين'],
 ] as const
+// Only comparable scalar fields are inspected here. Matching these fields
+// is never proof that invoice lines, references, or the full ledger agree.
+const comparableFields:Record<string,readonly string[]>={
+ product:['name','quantity','unit','unitsPerCarton','stockValue','lastKnownCost','retailPrice','wholesalePrice','archived'],
+ productVariant:['quantity','stockValue','unitCost','retailPrice','wholesalePrice','archived'],
+ customer:['name','balance','creditLimit'],supplier:['name','balance'],
+ sale:['dateKey','subtotal','discount','total','cashPaid','creditPaid','status'],
+ purchase:['dateKey','total','cashPaid','creditPaid','status'],
+ debt:['partyType','originalAmount','remainingAmount','dateKey','settled'],
+ payment:['dateKey','partyType','amount'],
+ cashAccount:['balance','openingBalance','openedDateKey'],
+ cashMovement:['dateKey','amount','direction'],expense:['dateKey','amount','category'],
+ stockMovement:['dateKey','quantityChange','costImpact','carryingValueImpact'],
+ employeeLedgerEntry:['amountYer','payableDelta','advanceBalanceDelta','dateKey','movementType'],
+ employeeWorkEntry:['workDate','quantity','status'],
+}
+export interface LegacyRecordFinding {
+ family:string
+ localId?:string
+ cloudId?:string
+ kind:'local_only'|'cloud_only'|'ambiguous'|'different_fields'|'unverified_fields'
+ fields?:string[]
+}
+const FINDING_LIMIT=1000
 export interface LegacyComparisonReport {
  storeId:string
  checksum:string
@@ -23,6 +47,8 @@ export interface LegacyComparisonReport {
  families:Array<{label:string;local:number;cloud:number;matched:number;localOnly:number;cloudOnly:number;ambiguous:number}>
  totals:Array<{label:string;local:string|null;cloud:string|null}>
  excluded:Array<{label:string;local:number;cloud:number|null}>
+ findings:LegacyRecordFinding[]
+ totalFindings:number
 }
 const row=(raw:unknown):Row=>{if(!raw||typeof raw!=='object'||Array.isArray(raw))throw new Error('سجل غير صالح للمقارنة');return raw as Row}
 function field(r:Row,camel:string,snake:string=camel):unknown{return r[camel]??r[snake]}
@@ -54,19 +80,49 @@ export function buildLegacyComparison(archive:PortableOfflineBackup,snapshot:Sto
  if(cloud.get('store')?.size!==1)throw new Error('تعريف المحل السحابي مفقود')
  const locals=(table:string)=>archive.tables[table].map(row).filter(r=>r.storeId===storeId)
  const remote=(type:string)=>[...(cloud.get(type)?.values()??[])]
+ const findings:LegacyRecordFinding[]=[]
+ let totalFindings=0
+ function note(finding:LegacyRecordFinding){
+  totalFindings++
+  if(findings.length<FINDING_LIMIT)findings.push(finding)
+ }
  const summary=families.map(([table,type,label])=>{
   const a=locals(table),b=cloud.get(type)??new Map<string,Row>()
-  const claimed=new Map<string,number>();let localOnly=0,ambiguous=0
+  const claimed=new Map<string,Row[]>();let localOnly=0,ambiguous=0
   for(const item of a){
    const id=string(item.id), candidates=new Set(mappings.get(type+':'+id)??[])
    if(b.has(id))candidates.add(id)
-   if(candidates.size>1){ambiguous++;continue}
+   if(candidates.size>1){ambiguous++;note({family:label,localId:id,kind:'ambiguous'});continue}
    const remoteId=[...candidates][0]
-   if(!remoteId||!b.has(remoteId)){localOnly++;continue}
-   claimed.set(remoteId,(claimed.get(remoteId)??0)+1)
+   if(!remoteId||!b.has(remoteId)){localOnly++;note({family:label,localId:id,kind:'local_only'});continue}
+   const matches=claimed.get(remoteId)??[];matches.push(item);claimed.set(remoteId,matches)
   }
   let matched=0
-  for(const count of claimed.values()){if(count===1)matched++;else ambiguous+=count}
+  for(const [remoteId,items] of claimed){
+   if(items.length!==1){
+    ambiguous+=items.length
+    for(const item of items)note({family:label,localId:string(item.id),cloudId:remoteId,kind:'ambiguous'})
+    continue
+   }
+   matched++
+   const item=items[0], server=b.get(remoteId)!
+   const different:string[]=[],unverified:string[]=[]
+   const fields=comparableFields[type]??[]
+   for(const name of fields){
+    const snake=name.replace(/[A-Z]/g,letter=>'_'+letter.toLowerCase())
+    const local=field(item,name,snake), remoteValue=field(server,name,snake)
+    if(local==null||remoteValue==null||
+       !['string','number','boolean'].includes(typeof local)||
+       !['string','number','boolean'].includes(typeof remoteValue)){
+      unverified.push(name);continue
+    }
+    // Do not coerce unlike representations, e.g. zero and missing values.
+    if(local!==remoteValue)different.push(name)
+   }
+   if(different.length)note({family:label,localId:string(item.id),cloudId:remoteId,kind:'different_fields',fields:different})
+   if(unverified.length||!fields.length)note({family:label,localId:string(item.id),cloudId:remoteId,kind:'unverified_fields',fields:unverified})
+  }
+  for(const remoteId of b.keys())if(!claimed.has(remoteId))note({family:label,cloudId:remoteId,kind:'cloud_only'})
   return {label,local:a.length,cloud:b.size,matched,localOnly,cloudOnly:b.size-matched,ambiguous}
  })
  const sums=[['cashAccounts','cashAccount','balance','balance','رصيد الصندوق'],['customers','customer','balance','balance','أرصدة العملاء'],['suppliers','supplier','balance','balance','أرصدة الموردين'],['debts','debt','remainingAmount','remaining_amount','باقي الديون'],['sales','sale','total','total','إجمالي الفواتير المسجلة للبيع'],['purchases','purchase','total','total','إجمالي الفواتير المسجلة للشراء'],['products','product','stockValue','stock_value','قيمة المخزون الدفترية']] as const
@@ -76,5 +132,5 @@ export function buildLegacyComparison(archive:PortableOfflineBackup,snapshot:Sto
  {label:'سجل التدقيق المحلي',local:locals('audits').length,cloud:null},
  ...([['sales','saleLine','بنود البيع'],['purchases','purchaseLine','بنود الشراء'],['saleReturns','saleReturnLine','بنود مرتجعات البيع'],['purchaseReturns','purchaseReturnLine','بنود مرتجعات الشراء']] as const).map(([table,type,label])=>({label,local:locals(table).reduce((n,r)=>n+(Array.isArray(r.lines)?r.lines.length:0),0),cloud:cloud.get(type)?.size??0})),
  ]
- return {storeId,checksum:archive.checksum,archiveExportedAt:archive.exportedAt,cloudRevision:snapshot.baseRevision,cloudCreatedAt:snapshot.createdAt,disposition:'hold',families:summary,totals,excluded}
+ return {storeId,checksum:archive.checksum,archiveExportedAt:archive.exportedAt,cloudRevision:snapshot.baseRevision,cloudCreatedAt:snapshot.createdAt,disposition:'hold',families:summary,totals,excluded,findings,totalFindings}
 }

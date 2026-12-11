@@ -125,3 +125,6 @@ Run 48845783916 passed app build and previous two-device database scenarios, but
 
 ## Portable archive source consistency
 Authorized portable export now derives directly from the same immutable, checksum-validated local snapshot whose owner scope was checked; no second database capture between authorization and serialization. Two tests prove a later edit cannot enter an already authorized archive, and pending events in that capture remain a hard block even if subsequently cleared. Corrected required dateKey in the prior stock movement test fixture; 681 tests passed before the previous build stopped at its type error. Latest build and browser gates still pending.
+
+## Detailed legacy review evidence
+Extend diagnostic beyond aggregate counts: classify individual local/cloud IDs, ambiguous aliases and selected comparable scalar-field differences, including offsetting differences that equal aggregate totals cannot reveal. Unavailable/non-comparable fields are explicitly unverified; invoice line totals and relationships still require independent validation. Bounded report (first 1000 findings, total count) can be viewed/exported locally. Disposition remains HOLD, no automatic merge, and no historical business data uploaded. New per-row regression plus expanded existing coverage.
