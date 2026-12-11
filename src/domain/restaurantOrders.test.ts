@@ -71,3 +71,30 @@ describe('restaurant portion-first ordering', () => {
     expect(next.orders[0].lines.every((line) => line.quantity === 1)).toBe(true)
   })
 })
+
+describe('restaurant quantity accounting', () => {
+  const line = {
+    id: 'line-1', menuItemId: 'rice', itemNameSnapshot: 'رز',
+    portionId: 'half', portionLabelSnapshot: 'نصف', quantity: 3,
+    unitPriceYer: 1500,
+    addons: [{ addonId: 'extra', labelSnapshot: 'إضافة', unitPriceYer: 200 }],
+    lineTotalYer: 5100,
+  }
+  it('charges each portion and its addons for the actual quantity', () => {
+    expect(calculateRestaurantLineTotal(1500, 3, [{ priceYer: 200 }])).toBe(5100)
+    const next = createRestaurantOrder(emptyRestaurantWorkspace(), { lines: [line] })
+    expect(next.orders[0].totalYer).toBe(5100)
+    expect(next.orders[0].lines[0].quantity).toBe(3)
+  })
+  it('rejects a stale single-portion total for a multiple-portion order', () => {
+    expect(() => createRestaurantOrder(emptyRestaurantWorkspace(), {
+      lines: [{ ...line, lineTotalYer: 1700 }],
+    })).toThrow()
+  })
+  it('rejects invalid quantities and unsafe monetary totals', () => {
+    for (const quantity of [0, -1, 1.5, 1000]) {
+      expect(() => calculateRestaurantLineTotal(1500, quantity, [])).toThrow()
+    }
+    expect(() => calculateRestaurantLineTotal(Number.MAX_SAFE_INTEGER, 2, [])).toThrow()
+  })
+})
