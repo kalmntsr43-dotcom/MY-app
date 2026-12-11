@@ -766,6 +766,7 @@ describe('ordered sync worker', () => {
     const variantId = '51500000-0000-4000-8000-000000000002'
     const saleId = '51500000-0000-4000-8000-000000000003'
     const lineId = '51500000-0000-4000-8000-000000000004'
+    await saveSyncEntityMapping({ storeId: STORE_ID, entityType: 'cashAccount', localId: 'variant-cash-account', remoteId: 'variant-cash-account' })
     await saveSyncEntityMapping({ storeId: STORE_ID, entityType: 'product', localId: productId, remoteId: '51510000-0000-4000-8000-000000000001' })
     await saveSyncEntityMapping({ storeId: STORE_ID, entityType: 'productVariant', localId: variantId, remoteId: '51510000-0000-4000-8000-000000000002' })
     const sale = {
@@ -783,7 +784,7 @@ describe('ordered sync worker', () => {
     await enqueueSyncEvent({
       storeId: STORE_ID, eventType: 'sale.created',
       idempotencyKey: sale.idempotencyKey,
-      payload: { schemaVersion: 1, sale, debts: [], stockMovements: [{ id: 'variant-stock', storeId: STORE_ID, referenceId: saleId, sourceLineId: lineId, productId, variantId, type: 'sale', quantityChange: -1, costImpact: -1000 }], cashMovements: [{ id: 'variant-cash', storeId: STORE_ID, referenceId: saleId, type: 'sale', amount: 5000, direction: 'in' }] },
+      payload: { schemaVersion: 1, sale, debts: [], cashAccount: { id: 'variant-cash-account' }, stockMovements: [{ id: 'variant-stock', storeId: STORE_ID, referenceId: saleId, sourceLineId: lineId, productId, variantId, type: 'sale', quantityChange: -1, costImpact: -1000 }], cashMovements: [{ id: 'variant-cash', storeId: STORE_ID, referenceId: saleId, type: 'sale', amount: 5000, direction: 'in' }] },
     })
 
     const result = await processSyncQueue(STORE_ID)
