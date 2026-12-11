@@ -237,6 +237,10 @@ export function RestaurantScreen({ store }: Props) {
         : crypto.randomUUID()
       localStorage.setItem(attemptStorageKey, JSON.stringify({ key: idempotencyKey, fingerprint }))
       setPendingOrderAttempt({ key: idempotencyKey, fingerprint })
+      if (!navigator.onLine) {
+        setNotice('تم حفظ الطلب المعلق على الجهاز. سيُرسل عند عودة الاتصال.')
+        return
+      }
       await createRestaurantOrderCloud(store.id, input, idempotencyKey)
       localStorage.removeItem(attemptStorageKey)
       setPendingOrderAttempt(null)
