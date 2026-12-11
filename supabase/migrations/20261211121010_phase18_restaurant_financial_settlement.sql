@@ -55,6 +55,8 @@ create index restaurant_order_refunds_order_idx
   on public.restaurant_order_refunds(store_id,order_id);
 create index restaurant_order_refunds_sale_idx
   on public.restaurant_order_refunds(store_id,sale_id);
+create index restaurant_order_refunds_created_by_idx
+  on public.restaurant_order_refunds(created_by);
 
 alter table public.restaurant_order_refunds enable row level security;
 create policy restaurant_order_refunds_member_read
