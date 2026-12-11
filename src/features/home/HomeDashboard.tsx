@@ -85,7 +85,7 @@ export function HomeDashboard({ store }: Props) {
         <svg aria-hidden="true" focusable="false" viewBox="0 0 240 180" className="pointer-events-none absolute -left-8 -top-5 h-52 w-64 opacity-30 sm:opacity-60" fill="none">
           <g transform="translate(120 90)">
             <circle r="76" stroke="#A2DCC5" strokeOpacity=".25" />
-            <g className="motion-safe:animate-[spin_8s_linear_infinite]">
+            <g className="dashboard-orbit">
               <path d="M0 -76 A76 76 0 0 1 76 0" stroke="#A2DCC5" strokeWidth="5" strokeLinecap="round" />
               <path d="M0 76 A76 76 0 0 1 -76 0" stroke="#A2DCC5" strokeWidth="2" strokeLinecap="round" />
             </g>
