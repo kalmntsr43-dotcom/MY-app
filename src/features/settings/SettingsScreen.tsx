@@ -27,6 +27,12 @@ interface Props {
 }
 
 export function SettingsScreen({ store, onStoreChange, themeMode, onThemeChange, layoutMode, onLayoutChange }: Props) {
+  const [palette, setPalette] = useState(() => document.documentElement.dataset.palette || 'emerald')
+  function choosePalette(value: string) {
+    setPalette(value)
+    document.documentElement.dataset.palette = value
+    try { localStorage.setItem('daftar-palette-v1', value) } catch { /* session only */ }
+  }
   const [stores, setStores] = useState<Store[]>([])
   const [role, setRole] = useState<Role>(store.role)
   const [error, setError] = useState('')
@@ -286,6 +292,7 @@ export function SettingsScreen({ store, onStoreChange, themeMode, onThemeChange,
       <section className="ui-surface p-5 space-y-4" aria-label="المظهر وتجربة الاستخدام">
         <h2 className="font-bold">المظهر وتجربة الاستخدام</h2>
         {onThemeChange && <fieldset><legend className="mb-2 text-sm font-bold">وضع الألوان</legend><div className="grid grid-cols-3 gap-2">{(['light','dark','system'] as const).map(value => <button key={value} type="button" aria-pressed={themeMode === value} onClick={() => onThemeChange(value)} className={`ui-button ${themeMode === value ? 'ui-button-primary' : 'ui-button-secondary'}`}>{({light:'نهاري',dark:'ليلي',system:'تلقائي'})[value]}</button>)}</div></fieldset>}
+        <fieldset><legend className="mb-2 text-sm font-bold">لون الهوية</legend><div className="grid grid-cols-2 gap-2">{[{id:'emerald',label:'زمردي',color:'#16554F'},{id:'ocean',label:'أزرق محيطي',color:'#24578A'},{id:'violet',label:'بنفسجي',color:'#65438A'},{id:'copper',label:'نحاسي',color:'#93451D'}].map(item => <button key={item.id} type="button" aria-pressed={palette === item.id} onClick={() => choosePalette(item.id)} className={`ui-button ui-button-secondary ${palette === item.id ? 'ring-2 ring-current' : ''}`}><span className="size-5 rounded-full" style={{backgroundColor:item.color}} aria-hidden="true" />{item.label}</button>)}</div></fieldset>
         {onLayoutChange && <fieldset><legend className="mb-2 text-sm font-bold">هيئة العرض</legend><div className="grid grid-cols-2 gap-2">{(['phone','desktop'] as const).map(value => <button key={value} type="button" aria-pressed={layoutMode === value} onClick={() => onLayoutChange(value)} className={`ui-button ${layoutMode === value ? 'ui-button-primary' : 'ui-button-secondary'}`}>{value === 'phone' ? 'هاتف' : 'كمبيوتر'}</button>)}</div></fieldset>}
       </section>
       <nav aria-label="أقسام الإعدادات" className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
