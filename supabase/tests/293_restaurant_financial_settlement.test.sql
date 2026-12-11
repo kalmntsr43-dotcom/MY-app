@@ -136,7 +136,7 @@ select is(
   'customer balance receives the credit portion'
 );
 select lives_ok(
-  $ select public.post_payment(
+  $payment$ select public.post_payment(
     '10000000-0000-4000-8000-000000000294',
     date '2026-12-11',
     'customer',
@@ -151,7 +151,7 @@ select lives_ok(
     )),
     'cash',
     'دفعة جزئية لاختبار استرداد المطعم'
-  ) $,
+  ) $payment$,
   'customer can partially pay the restaurant credit balance'
 );
 
