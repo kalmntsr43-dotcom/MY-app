@@ -1,12 +1,12 @@
 import { sumSafeIntegers, subtractSafeIntegers, formatMoney } from './money'
-import type { Debt, Payment, Purchase, PurchaseReturn, CashMovement, StockMovement } from './types'
+import type { Debt, Payment, PaymentAllocation, Purchase, PurchaseReturn, CashMovement, StockMovement } from './types'
 
 export interface SupplierStatementRow {
   id: string; dateKey: string; title: string; detail: string; increase: number; decrease: number; balance: number
 }
 export function buildSupplierStatement(input: {
   storeId: string; supplierId: string; balance: number; debts: Debt[]; purchases: Purchase[];
-  returns: PurchaseReturn[]; payments: Payment[]; cashMovements: CashMovement[]; stockMovements: StockMovement[]
+  returns: PurchaseReturn[]; payments: Payment[]; allocations: PaymentAllocation[]; cashMovements: CashMovement[]; stockMovements: StockMovement[]
 }) {
   const scoped = <T extends {storeId: string}>(rows: T[]) => rows.filter(row => row.storeId === input.storeId)
   const debts = scoped(input.debts).filter(d => d.partyType === 'supplier' && d.partyId === input.supplierId)
@@ -46,7 +46,16 @@ export function buildSupplierStatement(input: {
       const credit = subtractSafeIntegers(returned.totalAmount,sumSafeIntegers(related.map(m => m.amount)))
       add({id:'return:'+returned.id,dateKey:returned.dateKey,title:'مرتجع شراء',detail:'مرتجع فاتورة '+returned.purchaseId.slice(0,8)+' · الإجمالي '+formatMoney(returned.totalAmount),increase:0,decrease:credit,sort:1})
     }
-    for (const payment of scoped(input.payments).filter(p => p.partyType === 'supplier' && p.partyId === input.supplierId)) {
+    const paymentRows = scoped(input.payments).filter(p => p.partyType === 'supplier' && p.partyId === input.supplierId)
+    const debtById = new Map(debts.map(d => [d.id,d]))
+    const paymentIds = new Set(paymentRows.map(p=>p.id))
+    const allocations = scoped(input.allocations)
+    if (allocations.some(a=>debtById.has(a.debtId) && !paymentIds.has(a.paymentId))) errors.push('توزيع مرتبط بتسديد غير متاح')
+    for (const payment of paymentRows) {
+      const rows=allocations.filter(a=>a.paymentId===payment.id)
+      if (rows.length === 0 || rows.some(a=>!debtById.has(a.debtId) || !money(a.amount) || a.amount===0 || debtById.get(a.debtId)!.dateKey>payment.dateKey)
+          || new Set(rows.map(a=>a.debtId)).size!==rows.length
+          || sumSafeIntegers(rows.map(a=>a.amount))!==payment.amount) errors.push('توزيع التسديد لا يطابق الديون أو تاريخها')
       add({id:'payment:'+payment.id,dateKey:payment.dateKey,title:'تسديد للمورد',detail:(payment.channel || 'دون تحديد طريقة الدفع')+' · '+(payment.note || 'تسديد'),increase:0,decrease:payment.amount,sort:2})
     }
     events.sort((a,b)=>a.dateKey.localeCompare(b.dateKey)||a.sort-b.sort||a.id.localeCompare(b.id))

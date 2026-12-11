@@ -128,8 +128,8 @@ export function DebtScreen({ store }: Props) {
   )
 
   const supplierStatement = useMemo(() => partyType === 'supplier' && selectedParty
-    ? buildSupplierStatement({storeId:store.id,supplierId:partyId,balance:selectedParty.balance,debts,purchases,returns:purchaseReturns,payments,cashMovements,stockMovements})
-    : {rows:[],errors:[]}, [store.id,partyType,partyId,selectedParty,debts,purchases,purchaseReturns,payments,cashMovements,stockMovements])
+    ? buildSupplierStatement({storeId:store.id,supplierId:partyId,balance:selectedParty.balance,debts,purchases,returns:purchaseReturns,payments,allocations:paymentAllocations,cashMovements,stockMovements})
+    : {rows:[],errors:[]}, [store.id,partyType,partyId,selectedParty,debts,purchases,purchaseReturns,payments,paymentAllocations,cashMovements,stockMovements])
   const supplierLedger = supplierStatement.rows
   const statementError = useMemo(() => {
     if (!selectedParty) return ''
