@@ -10,7 +10,7 @@ import { formatMoney, parseIntegerAmount } from '../../domain/money'
 import type { Product, ProductVariant, Purchase, SaleQuantityUnit, Store, Supplier } from '../../domain/types'
 import { NavLink } from 'react-router-dom'
 import { BarcodeScanner } from '../barcode/BarcodeScanner'
-import { calculatePurchaseDraftTotal, calculatePurchaseSettlement } from './purchaseDraft'
+import { calculatePurchaseDraftTotal, calculatePurchaseSettlement, getPurchaseUnits } from './purchaseDraft'
 
 interface Props { store: Store }
 interface DraftLine {
@@ -412,19 +412,9 @@ export function PurchasesScreen({ store }: Props) {
             setUnit(nextUnit)
             if (selectedProduct) setUnitCost(String(defaultUnitCost(selectedProduct, nextUnit)))
           }}>
-            {selectedProduct?.unit === 'gram' ? (
-              <>
-                <option value="kilogram">كيلو</option>
-                <option value="half_kilogram">نصف كيلو</option>
-                <option value="quarter_kilogram">ربع كيلو</option>
-                <option value="gram">جرام</option>
-              </>
-            ) : (
-              <>
-                <option value="piece">حبة</option>
-                <option value="carton">كرتون</option>
-              </>
-            )}
+            {getPurchaseUnits(selectedProduct?.unit ?? 'piece').map((purchaseUnit) => (
+              <option key={purchaseUnit} value={purchaseUnit}>{unitLabel(purchaseUnit)}</option>
+            ))}
           </select>
           </label>
           <label className="block min-w-0 text-xs font-bold text-slate-600">تكلفة الوحدة · ر.ي
