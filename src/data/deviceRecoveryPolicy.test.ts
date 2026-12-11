@@ -1,7 +1,7 @@
 import {describe,it,expect} from 'vitest'
 import {assertRecoveryOwnerScope} from './deviceRecoveryPolicy'
 import type {SameDeviceRecoveryBackup} from './sameDeviceRecoveryBackup'
-const archive=(stores:unknown[])=>({tables:{stores}} as SameDeviceRecoveryBackup)
+const archive=(stores:unknown[]):SameDeviceRecoveryBackup=>({app:'daftar-al-mahall',mode:'same_device_recovery',formatVersion:1,manifestVersion:1,deviceId:'test-device',exportedAt:'2026-12-11T00:00:00Z',checksum:'test-checksum',tables:{stores}})
 const linked={id:'s1',ownerUserId:'u1',syncStatus:'linked'}
 const pending={id:'s2',ownerUserId:'u1',syncStatus:'pending_link'}
 describe('owner authorization for same device recovery',()=>{
