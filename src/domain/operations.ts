@@ -1075,7 +1075,7 @@ export async function createSaleReturn(input: SaleReturnInput): Promise<SaleRetu
       const variant = sourceLine.variantId ? await db.productVariants.get(sourceLine.variantId) : undefined
       returnedLines[returnedLines.length - 1].variantId = sourceLine.variantId
       returnedLines[returnedLines.length - 1].categorySnapshot = sourceLine.categorySnapshot ?? product.category?.trim() ?? 'غير مصنف'
-      returnedLines[returnedLines.length - 1].variantLabelSnapshot = variant ? variantSnapshotLabel(variant) : sourceLine.variantLabelSnapshot
+      returnedLines[returnedLines.length - 1].variantLabelSnapshot = sourceLine.variantLabelSnapshot ?? (variant ? variantSnapshotLabel(variant) : undefined)
     }
 
     if (returnedLines.length === 0) throw new Error('يجب إضافة صنف مرتجع')
