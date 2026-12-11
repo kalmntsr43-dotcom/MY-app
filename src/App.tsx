@@ -46,6 +46,7 @@ export default function App() {
   const [authError, setAuthError] = useState("");
   const [loading, setLoading] = useState(false);
   const [access, setAccess] = useState<AccessState | null>(null);
+  const [verifiedUserId, setVerifiedUserId] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [activationCode, setActivationCode] = useState("");
   const [activationBusy, setActivationBusy] = useState(false);
@@ -62,6 +63,7 @@ export default function App() {
         if (active) {
           if (event === "PASSWORD_RECOVERY") setRecovering(true);
           if (event === "SIGNED_OUT") {
+            setVerifiedUserId(null);
             setRecovering(false);
             setNewPassword("");
             setConfirmPassword("");
@@ -114,7 +116,7 @@ export default function App() {
     setLoading(true);
     setErrorMessage(null);
     getAppAccess()
-      .then((state) => { if (active) setAccess(state); })
+      .then((state) => { if (active) { setAccess(state); setVerifiedUserId(sessionUserId); } })
       .catch((error: unknown) => { if (active) setErrorMessage(getErrorMessage(error)); })
       .finally(() => { if (active) setLoading(false); });
 
@@ -201,6 +203,7 @@ export default function App() {
 
   if (!authenticated) return <AuthScreen />;
   if (loading) return <LoadingScreen />;
+  if (access !== null && verifiedUserId !== sessionUserId) return <LoadingScreen />;
 
   if (errorMessage !== null) {
     return (
