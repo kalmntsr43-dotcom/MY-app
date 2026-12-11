@@ -315,3 +315,23 @@ it('reports a confirmed signed cash deficit rather than hiding the entire report
   expect(report.netCashFlow).toBe(-50)
   expect(report.profit).toBe(0)
 })
+
+it('separates historical cash cutoffs from the current balance and excludes opening capital from operating receipts', async () => {
+  const timestamp = new Date().toISOString()
+  const base = { storeId: 's1', createdAt: timestamp, updatedAt: timestamp, referenceId: 'cash', description: 'test' }
+  await db.cashAccounts.put({ ...base, id: 'cash', openedDateKey: '2026-12-05', openingBalance: 100, balance: 170 })
+  await db.cashMovements.bulkPut([
+    { ...base, id: 'before', dateKey: '2026-12-05', type: 'opening', direction: 'in', amount: 100 },
+    { ...base, id: 'during-in', dateKey: '2026-12-06', type: 'sale', direction: 'in', amount: 50 },
+    { ...base, id: 'during-out', dateKey: '2026-12-06', type: 'expense', direction: 'out', amount: 20 },
+    { ...base, id: 'after', dateKey: '2026-12-07', type: 'customer_payment', direction: 'in', amount: 40 },
+    { ...base, id: 'foreign', storeId: 'other', dateKey: '2026-12-06', type: 'opening', direction: 'in', amount: 900 },
+  ])
+  const report = await buildStoreReport('s1','custom',new Date(),{start:'2026-12-06',end:'2026-12-06'})
+  expect(report).toMatchObject({ periodOpeningCash:100, openingCashInPeriod:0, cashIn:50, cashOut:20, periodClosingCash:130, cashBalance:170, cashLedgerDifference:0, cashLedgerMatchesBalance:true })
+  const openingDay = await buildStoreReport('s1','custom',new Date(),{start:'2026-12-05',end:'2026-12-05'})
+  expect(openingDay).toMatchObject({ periodOpeningCash:0, openingCashInPeriod:100, cashIn:0, periodClosingCash:100 })
+  await db.cashAccounts.update('cash', {balance: 171})
+  const mismatch = await buildStoreReport('s1','custom',new Date(),{start:'2026-12-06',end:'2026-12-06'})
+  expect(mismatch).toMatchObject({periodClosingCash:130,cashLedgerBalance:170,cashLedgerDifference:1,cashLedgerMatchesBalance:false})
+})

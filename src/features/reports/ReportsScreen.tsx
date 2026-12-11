@@ -55,6 +55,9 @@ export function ReportsScreen({ store }: Props) {
 
   const cards = report ? [
     { label: 'رصيد الصندوق الحالي', value: formatMoney(report.cashBalance), icon: Wallet, tone: 'navy' },
+    { label: 'رصيد قبل بداية الفترة (حسب الحركات)', value: formatMoney(report.periodOpeningCash), icon: Wallet, tone: 'neutral' },
+    { label: 'الرصيد الافتتاحي المسجل خلال الفترة', value: formatMoney(report.openingCashInPeriod), icon: Wallet, tone: 'neutral' },
+    { label: 'رصيد نهاية الفترة (حسب الحركات)', value: formatMoney(report.periodClosingCash), icon: Wallet, tone: 'navy' },
     { label: 'الداخل للصندوق', value: formatMoney(report.cashIn), icon: ArrowDownLeft, tone: 'green' },
     { label: 'الخارج من الصندوق', value: formatMoney(report.cashOut), icon: ArrowUpLeft, tone: 'amber' },
     { label: 'صافي الحركة النقدية للفترة (دون الافتتاح)', value: formatMoney(report.netCashFlow), icon: Wallet, tone: report.netCashFlow < 0 ? 'red' : report.netCashFlow > 0 ? 'green' : 'neutral' },
@@ -128,6 +131,7 @@ export function ReportsScreen({ store }: Props) {
             الفترة من {report.range.start} إلى {report.range.end}
           </div>
 
+          {!report.cashLedgerMatchesBalance && <p role="alert" className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">رصيد الصندوق الحالي لا يتطابق مع سجل الحركات. فرق المطابقة: {formatMoney(report.cashLedgerDifference)}. الأرصدة التاريخية محسوبة من الحركات المسجلة وتحتاج إلى مراجعة قبل الاعتماد.</p>}
           <section className="mt-3 grid gap-3 lg:grid-cols-[1.35fr_1fr]">
             <article className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#16324F] via-[#1D4564] to-[#0B6B65] p-5 text-white shadow-[0_18px_42px_rgba(22,50,79,.16)] sm:p-7">
               <div className="absolute -left-12 -top-16 h-48 w-48 rounded-full border border-white/10"/>

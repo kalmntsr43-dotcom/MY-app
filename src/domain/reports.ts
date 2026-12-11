@@ -61,8 +61,8 @@ async function buildReportFromSnapshot(storeId: EntityId, range: ReportRange, pa
     .filter((item) => item.dateKey >= range.start && item.dateKey <= range.end)
   const damages = (await db.damages.where('storeId').equals(storeId).toArray())
     .filter((item) => item.dateKey >= range.start && item.dateKey <= range.end)
-  const movements = (await db.cashMovements.where('storeId').equals(storeId).toArray())
-    .filter((movement) => movement.dateKey >= range.start && movement.dateKey <= range.end)
+  const allCashMovements = await db.cashMovements.where('storeId').equals(storeId).toArray()
+  const movements = allCashMovements.filter((movement) => movement.dateKey >= range.start && movement.dateKey <= range.end)
 
   const quantityByProduct = new Map<string, number>()
   for (const sale of sales) {
@@ -86,7 +86,7 @@ async function buildReportFromSnapshot(storeId: EntityId, range: ReportRange, pa
     sumSafeIntegers(values.map((value) => requireMoney(value, label)), `إجمالي ${label} يتجاوز الحد الحسابي الآمن`)
   const unknownCostSalesTotal = sumMoney(restaurantSales.map((sale) => sale.total), 'مبيعات المطاعم ذات التكلفة غير المسجلة')
 
-  for (const movement of movements) {
+  for (const movement of allCashMovements) {
     requireMoney(movement.amount, 'حركات الصندوق')
     if (movement.direction !== 'in' && movement.direction !== 'out') {
       throw new Error('اتجاه إحدى حركات الصندوق غير صالح؛ تعذر إعداد التقرير المالي')
@@ -114,9 +114,22 @@ async function buildReportFromSnapshot(storeId: EntityId, range: ReportRange, pa
     .filter((debt) => debt.partyType === 'supplier' && !debt.settled)
   // The cash account is a store-wide running balance, not a daily account.
   const cashAccounts = await db.cashAccounts.where('storeId').equals(storeId).toArray()
+  if (cashAccounts.length > 1) throw new Error('توجد حسابات صندوق مكررة للمحل؛ يلزم مراجعتها')
   const cashBalance = cashAccounts[0]?.balance ?? 0
   // An explicitly authorized cash deficit is a valid signed balance.
   if (!Number.isSafeInteger(cashBalance)) throw new Error('رصيد الصندوق غير صالح؛ تعذر إعداد التقرير المالي')
+  // Opening balance entries are capital, not operating receipts.
+  // Date cutoffs are ledger-based and remain distinct from today's balance.
+  const signedCashTotal = (items: typeof allCashMovements) => sumSafeIntegers(
+    items.map(movement => movement.direction === 'in' ? movement.amount : -movement.amount),
+    'رصيد سجل حركات الصندوق يتجاوز الحد الحسابي الآمن',
+  )
+  const periodOpeningCash = signedCashTotal(allCashMovements.filter(movement => movement.dateKey < range.start))
+  const openingCashInPeriod = signedCashTotal(movements.filter(movement => movement.type === 'opening'))
+  const periodClosingCash = signedCashTotal(allCashMovements.filter(movement => movement.dateKey <= range.end))
+  const cashLedgerBalance = signedCashTotal(allCashMovements)
+  const cashLedgerDifference = subtractSafeIntegers(cashBalance, cashLedgerBalance, 'فرق مطابقة الصندوق يتجاوز الحد الحسابي الآمن')
+  const cashLedgerMatchesBalance = cashLedgerDifference === 0 && (cashAccounts.length === 1 || allCashMovements.length === 0)
   const currentCustomerDebt = sumMoney(customerDebts.map((debt) => debt.remainingAmount), 'ديون العملاء')
   const currentSupplierDebt = sumMoney(supplierDebts.map((debt) => debt.remainingAmount), 'ديون الموردين')
   const inventoryGrossSales = sumMoney(inventorySales.map((sale) => sale.total), 'مبيعات المنتجات ذات التكلفة المسجلة')
@@ -355,6 +368,12 @@ async function buildReportFromSnapshot(storeId: EntityId, range: ReportRange, pa
     cashOut,
     netCashFlow: subtractSafeIntegers(cashIn, cashOut),
     cashBalance,
+    periodOpeningCash,
+    openingCashInPeriod,
+    periodClosingCash,
+    cashLedgerBalance,
+    cashLedgerDifference,
+    cashLedgerMatchesBalance,
     // These are current outstanding balances, not balances reconstructed at range.end.
     currentCustomerDebt,
     currentSupplierDebt,

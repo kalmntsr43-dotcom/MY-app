@@ -30,3 +30,6 @@ Live post_payment previously permitted negative cash unconditionally and did not
 
 ## Expense/cash policy follow-up
 Expense local explicit deficit policy was not sent to the server; existing post_expense denied every deficit. Add a shared private core and explicit sync route, retaining ordinary request hashes and owner/manager authorization. Persist cash policy on new operation logs for local expense/withdrawal/supplier payment replay. Legacy logs without policy default to false; never infer authorization from balances. Both existing cash adjustment RPCs gain safe integer bounds without changing their signatures or hashes. No UI override added. CI and live migration pending.
+
+## Historical cash reporting follow-up
+Reports already separated operating inflow/outflow from opening capital but showed only the current running balance. Add date-bounded ledger balances before period start, opening entries within period and period end, with explicit current-vs-ledger reconciliation warning in screen and CSV. Historical values use actual ledger movements, not inferred cash amounts. A mismatch is surfaced, not auto-corrected; no history rewritten. Tests cover later movements, other stores, opening capital and mismatched balance. Invoice reversal dates and historical debt reconstruction remain pending.

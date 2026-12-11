@@ -6,6 +6,7 @@ const report = {
   sales: 1250, grossSales: 1500, returnedSales: 250, costOfGoods: 700,
   unknownCostLineCount: 1, hasUnknownCosts: true, expenses: 100, damageCost: 20,
   profit: 430, payrollExpense: null, profitAfterPayroll: null, cashIn: 1000, cashOut: 300, netCashFlow: 700, cashBalance: 5000,
+  periodOpeningCash: 4300, openingCashInPeriod: 0, periodClosingCash: 5000, cashLedgerBalance: 5000, cashLedgerDifference: 0, cashLedgerMatchesBalance: true,
   currentCustomerDebt: 200, currentSupplierDebt: 300,
   purchaseAmount: 900, purchaseReturnAmount: 100, netPurchaseAmount: 800,
   purchaseCashPaid: 600, purchaseCreditPaid: 300,
@@ -77,4 +78,11 @@ it('exports payroll-adjusted profit including zero and negative values only when
     expect(csv).not.toContain('الربح لا يشمل استحقاقات سجل الأجور المستقل')
   }
   expect(buildReportCsv(report)).not.toContain('"الربح التقديري بعد الأجور"')
+})
+
+it('exports historical cash balances separately and flags ledger mismatches', () => {
+  const csv = buildReportCsv({...report,periodClosingCash: 4700,cashLedgerDifference: -20,cashLedgerMatchesBalance:false})
+  expect(csv).toContain('"الملخص","رصيد نهاية الفترة (حسب الحركات)","","","4700"')
+  expect(csv).toContain('"الملخص","فرق مطابقة الصندوق","","","-20"')
+  expect(csv).toContain('الأرصدة التاريخية تحتاج إلى مراجعة')
 })

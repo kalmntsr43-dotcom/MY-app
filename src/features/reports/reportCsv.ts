@@ -22,6 +22,8 @@ export function buildReportCsv(report: ReportData): string {
     ['المصروفات', report.expenses], ['تكلفة التالف', report.damageCost],
     ['صافي الربح التقديري قبل الأجور', report.profit], ['المقبوضات', report.cashIn],
     ['المدفوعات', report.cashOut], ['صافي الحركة النقدية للفترة (دون الافتتاح)', report.netCashFlow], ['رصيد الصندوق الحالي', report.cashBalance],
+    ['رصيد قبل بداية الفترة (حسب الحركات)', report.periodOpeningCash], ['الرصيد الافتتاحي المسجل خلال الفترة', report.openingCashInPeriod],
+    ['رصيد نهاية الفترة (حسب الحركات)', report.periodClosingCash], ['فرق مطابقة الصندوق', report.cashLedgerDifference],
     ['ديون العملاء الحالية', report.currentCustomerDebt], ['ديون الموردين الحالية', report.currentSupplierDebt],
     ['إجمالي المشتريات', report.purchaseAmount], ['مرتجعات المشتريات', report.purchaseReturnAmount],
     ['صافي المشتريات', report.netPurchaseAmount], ['مدفوع المشتريات نقداً', report.purchaseCashPaid],
@@ -34,6 +36,7 @@ export function buildReportCsv(report: ReportData): string {
   } else {
     rows.push(['تنبيه', 'استحقاقات الموظفين', '', '', '', '', '', 'الربح لا يشمل استحقاقات سجل الأجور المستقل'])
   }
+  if (!report.cashLedgerMatchesBalance) rows.push(['تنبيه', 'مطابقة الصندوق', '', '', '', '', '', 'رصيد الصندوق الحالي لا يطابق سجل الحركات؛ الأرصدة التاريخية تحتاج إلى مراجعة'])
   if (report.hasUnknownCosts) rows.push(['تنبيه', 'تكاليف شراء غير معروفة', '', report.unknownCostLineCount, '', '', '', 'الربح تقديري'])
   for (const item of report.productQuantities) rows.push(['كميات المنتجات', item.name, '', item.quantity])
   for (const item of report.categoryProfitability) {
