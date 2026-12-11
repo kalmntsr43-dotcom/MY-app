@@ -1,58 +1,62 @@
-# Employee Cloud Sync — Integration Gate
+# Phase 15 — Employee Cloud Payroll
 
-Status: **NOT RELEASED / NOT APPLIED TO PRODUCTION**
+Status: **IMPLEMENTED AND APPLIED TO PRODUCTION — REAL-DEVICE DEPLOYMENT CHECK PENDING**
 
-This document records the verified integration boundary for employee cloud sync on `master`.
-It is deliberately not a claim that employee cloud sync is implemented.
+## What is now implemented
 
-## Verified client-side foundation
+The employee module uses a dedicated owner/manager cloud API instead of the generic store change feed. This is intentional: generic snapshots and incremental changes are available to cashier roles, while employee pay terms and payroll must remain private.
 
-- Employee, pay-term, work-entry and ledger domain records already exist in `src/domain/types.ts`.
-- Dexie already has the four employee tables.
-- `StoreChangeEntityType`, `SUPPORTED_STORE_CHANGE_ENTITY_TYPES`, `applyStoreChanges.ts` and `storeHydration.ts` already recognize the four employee record types.
-- Local payroll calculations, idempotency and reversal behavior exist in `src/domain/employeeLedger.ts`; local tests exist in `src/domain/employeeLedger.test.ts`.
-- The old migration `202612090014_phase6_employee_payroll_ledger.sql` creates the four tables, but explicitly withholds trusted payroll write workflows and does not integrate the cloud change feed or snapshots.
+- Four production tables: `employees`, `employee_pay_terms`, `employee_work_entries`, `employee_ledger_entries`.
+- Server-side RPCs for employee creation/status, pay-term creation, work recording/approval, payroll movements, bundle download, and reversal.
+- Work approval calculates wages on the server from the effective pay term; the client cannot supply the earned wage.
+- Employee payment, advance issue, advance repayment, and their reversals update the cash account, cash movement, employee ledger, and audit log in one database transaction.
+- Idempotency keys protect employee creation, work recording, approval, cash payments, adjustments, and reversal retries.
+- Cash movement type constraints and UI labels include employee payroll transactions.
+- Employee records are excluded from the cashier-visible generic sync feed. Linked devices fetch the dedicated employee bundle on entry, on focus, on manual refresh, and every 30 seconds while the screen is open.
+- Newly restored or remotely updated stores retain their linked status so the employee screen selects the cloud workflow.
+- Existing local-only employee records are not deleted or silently uploaded. The screen warns when it detects records on this device that are absent from the cloud.
 
-## Verified production blockers
+## Production verification
 
-The production project currently has no employee tables and no employee-specific RPC workflow.
+Project: `yazhaltlreodwbyeclus` (`daftar-al-mahall`).
 
-The existing production sync infrastructure also does not accept employee entities:
-- `sync_entity_mappings.entity_type` check constraint does not include `employee`, `employeePayTerm`, `employeeWorkEntry`, or `employeeLedgerEntry`.
-- `sync_event_receipts.entity_type` check constraint does not include employee entities.
-- `capture_store_sync_change()` has no employee table branches.
-- The production snapshot function does not select employee rows.
-- The production change-feed function and its client parser require every returned revision to contain at least one change and require consecutive revisions.
+Applied migrations:
+- `phase15_employee_cloud_rpc`
+- `phase15_employee_cloud_hardening`
 
-## Critical authorization constraint
+Verified in production:
+- All four employee tables and the dedicated RPCs exist.
+- RLS is enabled on all four tables.
+- Anonymous users cannot read employee tables or execute the employee bundle RPC.
+- Authenticated clients cannot directly insert/update employee rows or insert ledger rows.
+- The employee RLS helper is SECURITY INVOKER; the reversal trigger has a fixed search path.
+- Eight supporting employee foreign-key indexes exist.
+- Employee tables currently contain zero records; no test or sample employee data was inserted into production.
 
-Employee pay agreements and ledger rows contain salary and payment information. The current generic snapshot/read flow is available to store members, including cashier roles. Simply adding employee rows to the existing generic snapshot or change feed would disclose payroll data or create empty revisions when filtering employee changes for cashiers.
+The SECURITY DEFINER RPCs intentionally remain executable by authenticated users because they are the server API. Each checks the signed-in user and verifies owner/manager membership before accessing employee data or writing ledger/cash rows.
 
-Therefore employee data must use an owner/manager-authorized path, or the generic sync protocol must be redesigned end-to-end with explicit redacted/skip-revision semantics. A SQL-only filter is not safe because the current client rejects revision gaps and empty transactions.
+## Automated verification
 
-## Required release architecture
+The latest completed GitHub quality run passed:
+- frontend tests;
+- lint;
+- production bundle build;
+- fresh-database migration application;
+- SECURITY DEFINER privilege checks;
+- employee authorization and payroll pgTAP tests;
+- employee wage calculation and idempotent approval;
+- atomic cash payout, retry deduplication, and cash reversal;
+- existing cloud-link and product-variant concurrency suites.
 
-1. Keep employee master data and pay terms restricted to owner/manager.
-2. Keep work-entry approval and all ledger writes server-authoritative; never trust a client-supplied wage amount or `approvedBy`.
-3. Use idempotent RPC commands for:
-   - employee create/update;
-   - pay-term create/close;
-   - work-entry draft and approval (server calculates wage from the effective pay term);
-   - payroll payment/advance and append-only reversal.
-4. For cash payments and advances, write the cash movement and employee ledger entry in one database transaction, validate available cash under row lock, and reject replay with a mismatched request hash.
-5. Write audit rows for approval, payment, advance, deduction and reversal.
-6. Add a dedicated owner/manager employee download path (or redesign the generic sync protocol); do not leak payroll through cashier snapshots/change feeds.
-7. Add local outbox event schemas, dependencies, worker dispatch, remote ID mapping, and atomic local hydration only after the RPC contracts are stable.
-8. Test duplicate requests, changed-payload replay, cross-store access, cashier denial, concurrent balance changes, approval wage calculation, cash atomicity, reversal uniqueness, and two-device convergence.
+The SQL migration was also tested in a rolled-back transaction against the production project before application.
 
-## Release gate
+## Operating boundaries for the phone test
 
-Do not apply a production migration or enable employee cloud UI until all of the following are demonstrated against a disposable database matching production schema:
-- migrations apply cleanly;
-- RPC authorization and idempotency tests pass;
-- cash and payroll ledger remain atomic;
-- snapshots and incremental sync restore all authorized employee data;
-- cashier cannot read salary or payroll data;
-- the client can resume after interruption without duplicate payroll or cash movements.
+- Employee data operations require an internet connection. There is no offline employee-write queue yet.
+- The dedicated bundle refreshes while the employee screen is open and when the app returns to the foreground; it is not a WebSocket realtime subscription.
+- Old local employee rows are preserved but are not automatically migrated to the cloud.
+- Employee wages are stored in the employee ledger; integration into every profit/reporting view is a separate accounting/reporting task.
 
-No production data is deleted or rewritten by this gate document.
+## Deployment blocker
+
+The latest `master` source passed automated validation, but Vercel rejected the deployment with: **“Deployment rate limited — retry in 24 hours.”** Therefore the latest code has not yet been confirmed live on the phone URL. Recheck the Vercel deployment after the rate-limit window before beginning the real-device test.
