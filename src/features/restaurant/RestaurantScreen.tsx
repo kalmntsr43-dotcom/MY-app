@@ -358,7 +358,6 @@ export function RestaurantScreen({ store }: Props) {
 
   async function changeStatus(order: RestaurantOrder, status: 'preparing' | 'ready' | 'delivered') {
     if (actionLock.current) return
-    if (status === 'cancelled' && !window.confirm(`هل تريد إلغاء الطلب #${order.orderNumber}؟`)) return
     actionLock.current = true
     setBusy(true)
     try {
@@ -503,10 +502,10 @@ export function RestaurantScreen({ store }: Props) {
       </div>}
       {notice && <div role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-bold text-emerald-800">{notice}</div>}
 
-      <div className="grid grid-cols-3 gap-2 rounded-xl border border-slate-200 bg-white p-1.5">
+      <div className={`grid ${store.role === "owner" || store.role === "manager" ? "grid-cols-3" : "grid-cols-2"} gap-2 rounded-xl border border-slate-200 bg-white p-1.5`>
         <button type="button" onClick={() => setTab('orders')} className={`${buttonClass} ${tab === 'orders' ? 'bg-[#0f2a47] text-white' : 'text-slate-600 hover:bg-slate-50'}`}><ClipboardList size={17} /> تسجيل الطلبات</button>
         <button type="button" onClick={() => { setOrderFilter('active'); setTab('kitchen') }} className={`${buttonClass} ${tab === 'kitchen' ? 'bg-[#0f2a47] text-white' : 'text-slate-600 hover:bg-slate-50'}`}><ChefHat size={17} /> المطبخ</button>
-        <button type="button" onClick={() => setTab('menu')} className={`${buttonClass} ${tab === 'menu' ? 'bg-[#0f2a47] text-white' : 'text-slate-600 hover:bg-slate-50'}`}><Menu size={17} /> إدارة القائمة</button>
+        {(store.role === 'owner' || store.role === 'manager') && (        <button type="button" onClick={() => setTab('menu')} className={`${buttonClass} ${tab === 'menu' ? 'bg-[#0f2a47] text-white' : 'text-slate-600 hover:bg-slate-50'}`}><Menu size={17} /> إدارة القائمة</button>)}
       </div>
 
       {tab === 'menu' ? (
