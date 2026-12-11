@@ -181,7 +181,7 @@ export function PurchasesScreen({ store }: Props) {
   const impliedCredit = Math.max(0, draftTotal - (enteredCash ?? 0))
   const supplierNames = useMemo(() => new Map(suppliers.map((supplier) => [supplier.id, supplier.name])), [suppliers])
 
-  function addProductToDraft(product: Product, chosenUnit = defaultPurchaseUnit(product), chosenQuantity = '1', chosenCost = defaultUnitCost(product, chosenUnit), variantId?: string) {
+  function addProductToDraft(product: Product, chosenUnit = defaultPurchaseUnit(product), chosenQuantity = '1', chosenCost = defaultUnitCost(product, chosenUnit), variantId?: string, variantRecord?: ProductVariant) {
     setDraftLines((current) => {
       const existing = current.find((line) => line.productId === product.id && line.variantId === variantId && line.unit === chosenUnit && line.unitCost === String(chosenCost))
       if (existing) {
@@ -192,7 +192,7 @@ export function PurchasesScreen({ store }: Props) {
       return [...current, {
         productId: product.id,
         variantId,
-        variantLabel: variantId ? purchaseVariantLabel(selectedVariants.find((item) => item.id === variantId)) : undefined,
+        variantLabel: variantId ? purchaseVariantLabel(variantRecord ?? selectedVariants.find((item) => item.id === variantId)) : undefined,
         quantity: chosenQuantity,
         unit: chosenUnit,
         unitCost: String(chosenCost),
@@ -225,7 +225,7 @@ export function PurchasesScreen({ store }: Props) {
     if (variant) {
       const product = products.find((item) => item.id === variant.productId)
       if (!product) { setError('المنتج المرتبط بباركود الخيار غير موجود'); return }
-      addProductToDraft(product, defaultPurchaseUnit(product), '1', variant.unitCost || defaultUnitCost(product, defaultPurchaseUnit(product)), variant.id)
+      addProductToDraft(product, defaultPurchaseUnit(product), '1', variant.unitCost || defaultUnitCost(product, defaultPurchaseUnit(product)), variant.id, variant)
       return
     }
     const cartonProduct = products.find((item) => item.unit === 'piece' && item.cartonBarcode?.trim() === code)
