@@ -59,7 +59,7 @@ describe('استعادة النسخة على الجهاز نفسه', () => {
     await seedStore()
     await db.stockMovements.put({id:'stock-1',storeId:'store-1',productId:'product-1',
       variantId:null as unknown as undefined,type:'purchase',quantityChange:1,costImpact:100,
-      carryingValueImpact:100,referenceId:'purchase-1',createdAt:timestamp,updatedAt:timestamp})
+      carryingValueImpact:100,referenceId:'purchase-1',dateKey:'2026-12-10',createdAt:timestamp,updatedAt:timestamp})
     const backup=await createSameDeviceRecoveryBackup(deviceId)
     expect((await validateSameDeviceRecoveryBackup(backup,deviceId)).valid).toBe(true)
   })
