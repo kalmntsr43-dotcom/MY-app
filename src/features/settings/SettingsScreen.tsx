@@ -16,6 +16,7 @@ import { createAuthorizedRecoveryBackup, createAuthorizedPortableBackup, restore
 import { DEBT_REMINDER_DEFAULT_TEMPLATE, buildDebtReminderMessage, saveDebtReminderTemplate, getDebtReminderTemplate, validateDebtReminderTemplate } from '../../domain/debtReminderTemplate'
 
 import type { ThemeMode } from '../../components/AppShell'
+import { StaffMembershipsPanel } from './StaffMembershipsPanel'
 
 interface Props {
   themeMode?: ThemeMode
@@ -362,6 +363,8 @@ export function SettingsScreen({ store, authorizedStores = [store], onStoreChang
           <button type="button" className="ui-button ui-button-secondary" onClick={addStore}>إنشاء محل محلي</button>
         </div>
       </section>
+
+      {store.syncStatus === 'linked' && store.role === 'owner' && <StaffMembershipsPanel key={store.id} store={store} />}
 
       <section className="mt-5 rounded-2xl border border-sky-200 bg-white p-5 shadow-[0_10px_28px_rgba(16,36,58,0.04)] sm:p-6 dark:border-sky-900 dark:bg-[#0b2035]">
         <h2 className="font-bold">نقل البيانات إلى جهاز آخر</h2>
