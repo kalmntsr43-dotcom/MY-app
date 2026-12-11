@@ -371,7 +371,7 @@ export function ReportsScreen({ store }: Props) {
           {report.hasUnknownCosts && (
             <div className="mt-4 flex items-start gap-3 rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm leading-7 text-amber-950 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-100" role="status">
               <AlertTriangle className="mt-1 shrink-0" size={18}/>
-              <p>{report.unknownCostLineCount > 0 ? `توجد ${report.unknownCostLineCount} أسطر بيع لأصناف لم تُسجل لها تكلفة معروفة. ` : ''}{store.activity === 'restaurant' && (report.restaurantSummary.invoiceCount > 0 || report.restaurantSummary.returnCount > 0) ? `توجد حركات مطعم بصافي ${formatMoney(report.unknownCostSalesTotal)} دون تكلفة وصفات موثقة. ` : store.activity !== 'restaurant' && !report.profitAvailable ? 'توجد حركات بيع إضافية دون تكلفة مكتملة. ' : ''}لا تعتمد على الربح التقديري قبل استكمال التكاليف. وإذا وجدت مبيعات مطعم بلا تكلفة وصفات، فلن نعرض ربحاً كلياً غير دقيق.</p>
+              <p>{report.unknownCostLineCount > 0 ? `توجد ${report.unknownCostLineCount} أسطر بيع لأصناف لم تُسجل لها تكلفة معروفة. ` : ''}{store.activity === 'restaurant' && (report.restaurantSummary.invoiceCount > 0 || report.restaurantSummary.returnCount > 0) ? `توجد حركات مطعم بصافي ${formatMoney(report.unknownCostSalesTotal)} دون تكلفة وصفات موثقة. ` : store.activity !== 'restaurant' && !report.profitAvailable ? 'توجد حركات بيع إضافية دون تكلفة مكتملة. ' : ''}لا تعتمد على الربح التقديري قبل استكمال التكاليف. {store.activity === 'restaurant' ? 'مبيعات المطعم بلا تكلفة وصفات لا تدخل في حساب الربح الكلي.' : 'تأكد من اكتمال تكاليف الأصناف قبل اعتماد التقدير.'}</p>
             </div>
           )}
 
