@@ -253,8 +253,9 @@ async function buildReportFromSnapshot(storeId: EntityId, range: ReportRange, pa
   const profitBeforeExpenses = subtractSafeIntegers(inventoryNetSales, costOfGoods, 'الربح يتجاوز الحد الحسابي الآمن')
   const profitAfterExpenses = subtractSafeIntegers(profitBeforeExpenses, expenseTotal, 'الربح يتجاوز الحد الحسابي الآمن')
   const profit = subtractSafeIntegers(profitAfterExpenses, damageCost, 'الربح يتجاوز الحد الحسابي الآمن')
+  const profitAvailable = restaurantSummary.invoiceCount === 0 && restaurantSummary.returnCount === 0
   const payrollExpense = payrollLedger === undefined ? null : calculatePeriodPayrollExpense(payrollLedger, storeId, range.start, range.end)
-  const profitAfterPayroll = payrollExpense === null ? null : subtractSafeIntegers(profit, payrollExpense, 'الربح بعد الأجور يتجاوز الحد الحسابي الآمن')
+  const profitAfterPayroll = payrollExpense === null || !profitAvailable ? null : subtractSafeIntegers(profit, payrollExpense, 'الربح بعد الأجور يتجاوز الحد الحسابي الآمن')
   const payrollEmployees = payrollLedger === undefined ? [] : await db.employees.where('storeId').equals(storeId).toArray()
   const payrollEmployeeById = new Map<string, Employee>(payrollEmployees.map(employee => [employee.id, employee]))
   const payrollByEmployee = payrollLedger === undefined ? null : (() => {
@@ -388,8 +389,8 @@ async function buildReportFromSnapshot(storeId: EntityId, range: ReportRange, pa
       .map(variant => ({ key: 'variant:' + variant.id, productId: variant.productId, variantId: variant.id, productName: productById.get(variant.productId)?.name ?? 'صنف محذوف', variantLabel: variantLabel(variant), quantity: variant.quantity, reorderLevel: variant.reorderLevel, shortage: variant.reorderLevel - variant.quantity })),
   ].sort((a, b) => b.shortage - a.shortage || a.productName.localeCompare(b.productName, 'ar') || a.variantLabel.localeCompare(b.variantLabel, 'ar'))
   const insights: Array<{ code: string; level: 'warning' | 'info'; title: string; detail: string }> = []
-  if (profit < 0) insights.push({ code: 'negative_profit', level: 'warning', title: 'الفترة سجلت خسارة تقديرية', detail: `الخسارة التقديرية قبل الأجور: ${Math.abs(profit).toLocaleString('en-US')} ر.ي.` })
-  if (profitAfterPayroll !== null && profitAfterPayroll < 0 && profit >= 0) insights.push({ code: 'payroll_turns_profit_negative', level: 'warning', title: 'الأجور تحول الربح إلى خسارة', detail: `النتيجة التقديرية بعد الأجور: ${Math.abs(profitAfterPayroll).toLocaleString('en-US')} ر.ي خسارة.` })
+  if (profitAvailable && profit < 0) insights.push({ code: 'negative_profit', level: 'warning', title: 'الفترة سجلت خسارة تقديرية', detail: `الخسارة التقديرية قبل الأجور: ${Math.abs(profit).toLocaleString('en-US')} ر.ي.` })
+  if (profitAvailable && profitAfterPayroll !== null && profitAfterPayroll < 0 && profit >= 0) insights.push({ code: 'payroll_turns_profit_negative', level: 'warning', title: 'الأجور تحول الربح إلى خسارة', detail: `النتيجة التقديرية بعد الأجور: ${Math.abs(profitAfterPayroll).toLocaleString('en-US')} ر.ي خسارة.` })
   if (cashBalance < 0) insights.push({ code: 'negative_cash_balance', level: 'warning', title: 'رصيد الصندوق الحالي سالب', detail: `الرصيد الحالي: ${cashBalance.toLocaleString('en-US')} ر.ي.` })
   if (netCashFlow < 0) insights.push({ code: 'negative_cash_flow', level: 'warning', title: 'المدفوعات تجاوزت المقبوضات', detail: `صافي الحركة النقدية للفترة: ${netCashFlow.toLocaleString('en-US')} ر.ي.` })
   if (grossSales > 0 && returnedSales / grossSales >= 0.2) insights.push({ code: 'high_returns_ratio', level: 'info', title: 'نسبة المرتجعات والإلغاءات مرتفعة', detail: `بلغت ${(returnedSales / grossSales * 100).toFixed(1)}% من إجمالي المبيعات.` })
@@ -398,12 +399,12 @@ async function buildReportFromSnapshot(storeId: EntityId, range: ReportRange, pa
     const variantCount = lowStockAnalysis.length - baseCount
     insights.push({ code: 'low_stock', level: 'warning', title: 'أصناف أو خيارات وصلت إلى حد إعادة الطلب', detail: `يوجد ${baseCount} صنفاً و${variantCount} خياراً نشطاً عند حد إعادة الطلب أو دونه.` })
   }
-  if (unknownCostLineCount > 0 || restaurantSummary.netSales !== 0) {
+  if (unknownCostLineCount > 0 || restaurantSummary.invoiceCount > 0 || restaurantSummary.returnCount > 0) {
     const details = [
       unknownCostLineCount > 0 ? `توجد ${unknownCostLineCount} أسطر بيع لأصناف دون تكلفة معروفة.` : '',
-      restaurantSummary.netSales !== 0 ? `صافي مبيعات المطعم ${restaurantSummary.netSales.toLocaleString('en-US')} ر.ي دون تكلفة وصفات مسجلة.` : '',
+      restaurantSummary.invoiceCount > 0 || restaurantSummary.returnCount > 0 ? `توجد حركات مطعم بصافي ${restaurantSummary.netSales.toLocaleString('en-US')} ر.ي دون تكلفة وصفات مسجلة.` : '',
     ].filter(Boolean)
-    insights.push({ code: 'incomplete_costs', level: 'warning', title: 'تكاليف بعض المبيعات غير مكتملة', detail: details.join(' ') + ' لا يُعتمد على ربح هذه المبيعات حتى تُسجل تكلفتها.' })
+    insights.push({ code: 'incomplete_costs', level: 'warning', title: 'تكاليف بعض المبيعات غير مكتملة', detail: details.join(' ') + ' لا يُعتمد على ربح المحل الكلي حتى تكتمل تكاليف هذه المبيعات.' })
   }
   type ProfitBucket = {
     key: string; name: string; category: string; quantitySold: number; quantityReturned: number
@@ -717,6 +718,7 @@ async function buildReportFromSnapshot(storeId: EntityId, range: ReportRange, pa
       netSales,
       restaurantNetSales,
       inventoryNetSales,
+      profitAvailable: bucket.restaurantGrossSales === 0 && bucket.restaurantReturns === 0,
       netPurchaseAmount: subtractSafeIntegers(bucket.purchaseAmount, bucket.purchaseReturns, 'صافي المشتريات في المخطط غير صالح'),
       profit,
     }
@@ -745,6 +747,7 @@ async function buildReportFromSnapshot(storeId: EntityId, range: ReportRange, pa
     unresolvedCancellationCount: unresolvedCancellations.size,
     unknownCostSalesTotal,
     restaurantSummary,
+    profitAvailable,
     customerSalesAnalysis,
     insights,
     dailyTrend,
