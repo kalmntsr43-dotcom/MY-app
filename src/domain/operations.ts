@@ -1010,6 +1010,9 @@ export async function createSaleReturn(input: SaleReturnInput): Promise<SaleRetu
       const hasSourceLineIds = input.lines.every((line) => Boolean(line.saleLineId)) && restored.lines.some((line) => Boolean(line.saleLineId))
       const requested = new Map<string, number>()
       for (const line of input.lines) {
+        if (!Number.isSafeInteger(line.quantity) || line.quantity <= 0 || !restored.lines.some((storedLine) => storedLine.productId === line.productId && (!line.saleLineId || storedLine.saleLineId === line.saleLineId))) {
+          throw new Error('مفتاح مرتجع البيع مستخدم لطلب مختلف؛ أنشئ مفتاحاً جديداً')
+        }
         const key = hasSourceLineIds ? (line.saleLineId ?? ('product:' + line.productId)) : line.productId
         requested.set(key, (requested.get(key) ?? 0) + line.quantity)
       }
@@ -1062,6 +1065,7 @@ export async function createSaleReturn(input: SaleReturnInput): Promise<SaleRetu
       if (!Number.isSafeInteger(item.quantity) || item.quantity <= 0) throw new Error('كمية المرتجع يجب أن تكون عدداً صحيحاً موجباً')
       const key = item.saleLineId ?? ('product:' + item.productId)
       const previous = requestedByLine.get(key)
+      if (previous && previous.productId !== item.productId) throw new Error('مرجع سطر المرتجع غير مطابق للصنف')
       const combinedQuantity = (previous?.quantity ?? 0) + item.quantity
       if (!Number.isSafeInteger(combinedQuantity)) throw new Error('إجمالي كمية المرتجع أكبر من الحد المسموح')
       requestedByLine.set(key, { productId: item.productId, saleLineId: item.saleLineId, quantity: combinedQuantity })
@@ -1074,6 +1078,7 @@ export async function createSaleReturn(input: SaleReturnInput): Promise<SaleRetu
     let totalAmount = 0
     let totalCost = 0
 
+    const processedSourceLines = new Set<string>()
     for (const [lineKey, request] of requestedByLine) {
       const candidates = sale.lines.filter((line) => line.productId === request.productId &&
         (request.saleLineId ? line.lineId === request.saleLineId : true))
@@ -1083,6 +1088,8 @@ export async function createSaleReturn(input: SaleReturnInput): Promise<SaleRetu
       if (request.saleLineId && sourceLine.lineId !== request.saleLineId) throw new Error('مرجع سطر فاتورة البيع غير مطابق')
       const quantity = request.quantity
       const sourceLineKey = sourceLine.lineId ?? lineKey
+      if (processedSourceLines.has(sourceLineKey)) throw new Error('لا يمكن تكرار سطر الفاتورة بمراجع مختلفة في المرتجع نفسه')
+      processedSourceLines.add(sourceLineKey)
       const previous = returnedByLine.get(sourceLineKey) ?? { quantity: 0, amount: 0, cost: 0 }
       const cumulativeQuantity = previous.quantity + quantity
       if (!Number.isSafeInteger(cumulativeQuantity) || cumulativeQuantity > sourceLine.quantity) {
@@ -1266,6 +1273,9 @@ export async function createPurchaseReturn(input: PurchaseReturnInput): Promise<
       const hasSourceLineIds = input.lines.every((line) => Boolean(line.purchaseLineId)) && restored.lines.some((line) => Boolean(line.purchaseLineId))
       const requested = new Map<string, number>()
       for (const line of input.lines) {
+        if (!Number.isSafeInteger(line.quantity) || line.quantity <= 0 || !restored.lines.some((storedLine) => storedLine.productId === line.productId && (!line.purchaseLineId || storedLine.purchaseLineId === line.purchaseLineId))) {
+          throw new Error('مفتاح مرتجع الشراء مستخدم لطلب مختلف؛ أنشئ مفتاحاً جديداً')
+        }
         const key = hasSourceLineIds ? (line.purchaseLineId ?? ('product:' + line.productId)) : line.productId
         requested.set(key, (requested.get(key) ?? 0) + line.quantity)
       }
@@ -1316,6 +1326,7 @@ export async function createPurchaseReturn(input: PurchaseReturnInput): Promise<
       if (!Number.isSafeInteger(item.quantity) || item.quantity <= 0) throw new Error('كمية المرتجع يجب أن تكون عدداً صحيحاً موجباً')
       const key = item.purchaseLineId ?? ('product:' + item.productId)
       const previous = requestedByLine.get(key)
+      if (previous && previous.productId !== item.productId) throw new Error('مرجع سطر المرتجع غير مطابق للصنف')
       const combinedQuantity = (previous?.quantity ?? 0) + item.quantity
       if (!Number.isSafeInteger(combinedQuantity)) throw new Error('إجمالي كمية المرتجع أكبر من الحد المسموح')
       requestedByLine.set(key, { productId: item.productId, purchaseLineId: item.purchaseLineId, quantity: combinedQuantity })
@@ -1325,6 +1336,7 @@ export async function createPurchaseReturn(input: PurchaseReturnInput): Promise<
     const resultLines: PurchaseReturn['lines'] = []
     const stockCostRemoved = new Map<string, number>()
     let totalAmount = 0
+    const processedSourceLines = new Set<string>()
     for (const [lineKey, request] of requestedByLine) {
       const candidates = purchase.lines.filter((line) => line.productId === request.productId &&
         (request.purchaseLineId ? line.lineId === request.purchaseLineId : true))
@@ -1334,6 +1346,8 @@ export async function createPurchaseReturn(input: PurchaseReturnInput): Promise<
       if (request.purchaseLineId && sourceLine.lineId !== request.purchaseLineId) throw new Error('مرجع سطر فاتورة الشراء غير مطابق')
       const quantity = request.quantity
       const sourceLineKey = sourceLine.lineId ?? lineKey
+      if (processedSourceLines.has(sourceLineKey)) throw new Error('لا يمكن تكرار سطر الفاتورة بمراجع مختلفة في المرتجع نفسه')
+      processedSourceLines.add(sourceLineKey)
       const previous = returnedByLine.get(sourceLineKey) ?? { quantity: 0, amount: 0 }
       const cumulativeQuantity = previous.quantity + quantity
       if (!Number.isSafeInteger(cumulativeQuantity) || cumulativeQuantity > sourceLine.quantity) {
@@ -1613,8 +1627,8 @@ export async function recordStockCount(input: StockCountInput): Promise<StockCou
     throw new Error('الكمية الفعلية يجب أن تكون عدداً صحيحاً غير سالب')
   }
 
-  return db.transaction('rw', [db.dayCloses, 
-    db.operations, db.stockCounts, db.products, db.productVariants, db.stores, db.audits, db.stockMovements, db.syncOutbox,
+  return db.transaction('rw', [
+    db.dayCloses, db.operations, db.stockCounts, db.products, db.productVariants, db.stores, db.audits, db.stockMovements, db.syncOutbox,
   ], async () => {
     const existing = await db.operations
       .where('[storeId+idempotencyKey]')
