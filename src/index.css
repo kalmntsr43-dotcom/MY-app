@@ -1202,8 +1202,8 @@ input:focus, select:focus, textarea:focus {
 }
 
 /* Shared semantic controls: independent of activity and financial state. */
-:root { --control-primary:#16554F; --control-hover:#103E39; --control-ink:#FFFFFF; --control-focus:#16796B; --control-soft:#E8F3EF; --motion-control:120ms; }
-:root.dark { --control-primary:#A2DCC5; --control-hover:#BCEAD8; --control-ink:#10382D; --control-focus:#A2DCC5; --control-soft:#243D3A; }
+:root { --control-primary:#16554F; --control-hover:#103E39; --control-ink:#FFFFFF; --control-focus:#16796B; --control-soft:#E8F3EF; --motion-control:120ms; --control-primary-hover:var(--control-hover); --control-on-primary:var(--control-ink); --control-hover-surface:var(--control-soft); }
+:root.dark { --control-primary:#A2DCC5; --control-hover:#BCEAD8; --control-ink:#10382D; --control-focus:#A2DCC5; --control-soft:#243D3A; --control-primary-hover:var(--control-hover); --control-on-primary:var(--control-ink); --control-hover-surface:var(--control-soft); }
 .ui-button { min-height:48px; transition-duration:var(--motion-control); }
 .ui-button-primary { background:var(--control-primary); border-color:var(--control-primary); color:var(--control-ink); box-shadow:none; }
 .ui-button-primary:hover:not(:disabled) { background:var(--control-hover); border-color:var(--control-hover); color:var(--control-ink); }
