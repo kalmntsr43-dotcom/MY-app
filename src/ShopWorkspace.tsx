@@ -19,6 +19,7 @@ import { subscribeDatabaseLifecycleNotice, type DatabaseLifecycleNotice } from '
 import { isStaleDatabaseClientError } from './data/databaseCompatibility'
 import { StaffInvitationsPanel, type InvitationGate } from './features/settings/StaffInvitationsPanel'
 import { canOpenWorkspaceRoute } from './domain/workspacePermissions'
+import { verifyOnlineWorkspaceDatabase } from './data/workspaceDatabaseScope'
 
 const FirstRunWizard = lazy(() => import('./features/onboarding/FirstRunWizard').then((module) => ({ default: module.FirstRunWizard })))
 const HomeDashboard = lazy(() => import('./features/home/HomeDashboard').then((module) => ({ default: module.HomeDashboard })))
@@ -268,6 +269,12 @@ export default function ShopWorkspace({ offlineAccess, onOfflineLock }: {
       const { data: userResult, error: userError } = await client.auth.getSession()
       if (userError) throw userError
       if (!userResult.session?.user) throw new Error('انتهت جلسة الدخول. سجّل الدخول مجدداً.')
+      if(navigator.onLine){
+        const userId=userResult.session.user.id
+        const epoch=workspaceEpoch.current
+        const scope=await verifyOnlineWorkspaceDatabase(userId,()=>workspaceEpoch.current===epoch)
+        if(!scope.ready)return
+      }
       const { data: adminFlag, error: adminCheckError } = await client.rpc('is_current_user_app_admin')
       setIsAdmin(!adminCheckError && adminFlag === true)
       const { data: memberships, error: membershipError } = await client
@@ -531,7 +538,7 @@ export default function ShopWorkspace({ offlineAccess, onOfflineLock }: {
             تسجيل الخروج
           </button>
         </div>
-        {workspaceUserId.current && <StaffInvitationsPanel userId={workspaceUserId.current} onGate={setInvitationGate} onChanged={()=>void loadStore()} />}
+        {workspaceUserId.current && <StaffInvitationsPanel userId={workspaceUserId.current} onGate={setInvitationGate} onChanged={()=>window.location.reload()} />}
         {invitationGate==='clear' && <Suspense fallback={<LoadingWorkspace />}>
           <FirstRunWizard onComplete={(created) => {
             setStore(created)
@@ -672,8 +679,8 @@ export default function ShopWorkspace({ offlineAccess, onOfflineLock }: {
               <Route path="/reports" element={<ReportsScreen store={store} />} />
               <Route path="/employees" element={offlineAccess ? <Navigate to="/" replace /> : <EmployeesScreen store={store} />} />
               <Route path="/admin" element={isAdmin ? <AdminScreen /> : <Navigate to="/" replace />} />
-              <Route path="/staff-invitations" element={offlineAccess || !workspaceUserId.current ? <Navigate to="/" replace /> : <StaffInvitationsPanel userId={workspaceUserId.current} onChanged={()=>void loadStore()} />} />
-              <Route path="/settings" element={offlineAccess ? <Navigate to="/" replace /> : <SettingsScreen store={store} authorizedStores={availableStores} themeMode={mode} onThemeChange={setMode} onMembershipChanged={()=>void loadStore()} onStoreChange={(next) => {
+              <Route path="/staff-invitations" element={offlineAccess || !workspaceUserId.current ? <Navigate to="/" replace /> : <StaffInvitationsPanel userId={workspaceUserId.current} onChanged={()=>window.location.reload()} />} />
+              <Route path="/settings" element={offlineAccess ? <Navigate to="/" replace /> : <SettingsScreen store={store} authorizedStores={availableStores} themeMode={mode} onThemeChange={setMode} onMembershipChanged={()=>window.location.reload()} onStoreChange={(next) => {
                 const authorized = availableStores.find(item => item.id === next.id)
                 if (!authorized) return
                 setStore(authorized)

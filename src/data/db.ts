@@ -1,4 +1,5 @@
 import Dexie, { type EntityTable } from 'dexie'
+import { bootWorkspaceDatabaseName } from './workspaceDatabaseScope'
 import { dismissDatabaseLifecycleNotice, publishDatabaseLifecycleNotice } from './databaseLifecycle'
 import type {
   CashAccount,
@@ -242,7 +243,7 @@ export class ShopDatabase extends Dexie {
   }
 }
 
-export const db = new ShopDatabase()
+export const db = new ShopDatabase(bootWorkspaceDatabaseName)
 
 // Close this tab's connection immediately when another app version requests an
 // IndexedDB upgrade. Never delete or recreate the database as a fallback.

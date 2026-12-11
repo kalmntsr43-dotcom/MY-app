@@ -10,6 +10,7 @@ import {
 
 import type { OfflineLease } from "./data/offlineLease";
 import { clearOfflineLease, issueOfflineLease, readOfflineLease } from "./data/offlineLeaseRuntime";
+import { isLegacyOwnerDatabase, verifyOnlineWorkspaceDatabase } from "./data/workspaceDatabaseScope";
 
 const ShopWorkspace = lazy(() => import("./ShopWorkspace"));
 const DeviceRecoveryScreen = lazy(() => import("./features/settings/DeviceRecoveryScreen"));
@@ -146,7 +147,7 @@ export default function App() {
         if (!navigator.onLine) {
           const lease = await readOfflineLease(userId);
           if (!stillCurrent()) return;
-          if (!lease || navigator.onLine) throw new Error("offline_lease_unavailable");
+          if (!lease || navigator.onLine || !isLegacyOwnerDatabase()) throw new Error("offline_lease_unavailable");
           setOfflineLease(lease);
           setVerifiedUserId(userId);
           return;
@@ -155,10 +156,14 @@ export default function App() {
         // fallback for a denial or an error returned while online.
         const state = await getAppAccess();
         if (!stillCurrent()) return;
+        if(state.isAllowed){
+          const scope=await verifyOnlineWorkspaceDatabase(userId,stillCurrent);
+          if(!stillCurrent()||!scope.ready)return;
+          if(scope.legacyOwner)void issueOfflineLease(userId,stillCurrent);
+          else clearOfflineLease();
+        }else clearOfflineLease();
         setAccess(state);
         setVerifiedUserId(userId);
-        if (state.isAllowed) void issueOfflineLease(userId, stillCurrent);
-        else clearOfflineLease();
       } catch (error: unknown) {
         if (stillCurrent()) {
           if (navigator.onLine) clearOfflineLease();
@@ -371,6 +376,9 @@ export default function App() {
     );
   }
 
+  if ((location.pathname === "/recover-device" || location.pathname === "/review-legacy") && !isLegacyOwnerDatabase()) {
+    return <div dir="rtl" className="mx-auto max-w-xl space-y-4 p-6"><p>استعادة النسخة القديمة متاحة في مساحة المالك الأصلية فقط. لم نحذف أي بيانات.</p><a href="/" className="font-bold underline">العودة للمحل</a><button type="button" onClick={signOut} className="block rounded-xl border p-3">تسجيل الخروج</button></div>;
+  }
   if (location.pathname === "/recover-device") {
     return <Suspense fallback={<LoadingScreen />}><DeviceRecoveryScreen key={sessionUserId} /></Suspense>;
   }
