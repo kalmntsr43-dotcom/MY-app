@@ -246,7 +246,7 @@ export function ReportsScreen({ store }: Props) {
                 </div>
               </div>
             )}
-            <p className="mt-3 text-[11px] leading-6 text-slate-500 dark:text-slate-400">{report.profitAvailable ? 'الربح الزمني تقديري بعد تكلفة البضاعة والمصروفات والتالف وقبل الأجور.' : 'لا يظهر ربح كلي للفترة لوجود حركات مطعم دون تكلفة وصفات موثقة؛ لا يُفترض أن النتيجة الجزئية تمثل ربح المحل.'} لا تمثل الأعمدة رصيد الصندوق.</p>
+            <p className="mt-3 text-[11px] leading-6 text-slate-500 dark:text-slate-400">{report.profitAvailable ? 'الربح الزمني تقديري بعد تكلفة البضاعة والمصروفات والتالف وقبل الأجور.' : 'لا يظهر ربح كلي للفترة لوجود مبيعات أو مرتجعات لا تتوفر لها تكلفة مكتملة؛ لا يُفترض أن النتيجة الجزئية تمثل ربح المحل.'} لا تمثل الأعمدة رصيد الصندوق.</p>
           </section>
 
           <section className="mt-6 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-[#10243A]">
@@ -300,7 +300,7 @@ export function ReportsScreen({ store }: Props) {
               <div className="relative">
                 <div className="flex items-center gap-2 text-sm font-semibold text-white/75"><TrendingUp size={17}/> {report.profitAvailable ? 'صافي الربح التقديري قبل الأجور' : 'الربح الكلي غير متاح حالياً'}</div>
                 <p className="mt-4 text-3xl font-bold tracking-tight tabular-nums sm:text-4xl">{report.profitAvailable ? formatMoney(report.profit) : 'غير متاح'}</p>
-                <p className="mt-2 text-xs text-white/75">{report.profitAvailable ? 'لا يشمل استحقاقات أجور الموظفين من سجل الأجور المستقل.' : 'توجد مبيعات أو مرتجعات مطعم دون تكلفة وصفات موثقة؛ لن نعرض ربحاً أو خسارة كلية غير دقيقة.'}</p>
+                <p className="mt-2 text-xs text-white/75">{report.profitAvailable ? 'لا يشمل استحقاقات أجور الموظفين من سجل الأجور المستقل.' : 'توجد مبيعات أو مرتجعات لا تتوفر لها تكلفة موثقة؛ لن نعرض ربحاً أو خسارة كلية غير دقيقة.'}</p>
                 {report.profitAfterPayroll !== null && report.profitAfterPayroll < 0 && <p role="status" className="mt-2 rounded-lg bg-white/15 p-2 text-sm">بعد احتساب الأجور توجد خسارة تقديرية قدرها {formatMoney(Math.abs(report.profitAfterPayroll))}. هذا الحساب لا يصرف أي مبلغ من الصندوق.</p>}
                 <p className="mt-3 max-w-sm text-xs leading-6 text-white/70">{report.profitAvailable ? 'قيمة تقديرية للفترة المحددة، تعتمد على تكاليف الأصناف والمصروفات المسجلة.' : 'أكمل تسجيل تكاليف الوصفات والمكونات حتى يصبح حساب الربح الكلي ممكناً.'}</p>
                 <div className="mt-6 flex flex-wrap gap-x-6 gap-y-2 border-t border-white/15 pt-4">
@@ -336,7 +336,7 @@ export function ReportsScreen({ store }: Props) {
           {report.hasUnknownCosts && (
             <div className="mt-4 flex items-start gap-3 rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm leading-7 text-amber-950 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-100" role="status">
               <AlertTriangle className="mt-1 shrink-0" size={18}/>
-              <p>{report.unknownCostLineCount > 0 ? `توجد ${report.unknownCostLineCount} أسطر بيع لأصناف لم تُسجل لها تكلفة معروفة. ` : ''}{report.restaurantSummary.invoiceCount > 0 || report.restaurantSummary.returnCount > 0 ? `توجد حركات مطعم بصافي ${formatMoney(report.unknownCostSalesTotal)} دون تكلفة وصفات موثقة. ` : ''}لا نعرض الربح الكلي للفترة حتى تكتمل تكاليف المبيعات ذات الصلة.</p>
+              <p>{report.unknownCostLineCount > 0 ? `توجد ${report.unknownCostLineCount} أسطر بيع لأصناف لم تُسجل لها تكلفة معروفة. ` : ''}{store.activity === 'restaurant' && (report.restaurantSummary.invoiceCount > 0 || report.restaurantSummary.returnCount > 0) ? `توجد حركات مطعم بصافي ${formatMoney(report.unknownCostSalesTotal)} دون تكلفة وصفات موثقة. ` : store.activity !== 'restaurant' && !report.profitAvailable ? 'توجد حركات بيع إضافية دون تكلفة مكتملة. ' : ''}لا نعرض الربح الكلي للفترة حتى تكتمل تكاليف المبيعات ذات الصلة.</p>
             </div>
           )}
 
