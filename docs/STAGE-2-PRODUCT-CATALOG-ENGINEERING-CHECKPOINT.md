@@ -25,9 +25,13 @@ The product and variant UI is implemented in `src/features/products/ProductsScre
 3. Variant barcode lookup is centralized in `findProductVariantByBarcode`.
 4. Scanning a variant barcode from the product screen opens the exact parent product and variant for review/edit, rather than treating the code as a new product.
 5. Added unit regression coverage for cross-catalog product/variant collisions and store isolation.
-6. Added a Supabase migration with security-definer trigger guards on both `products` and `product_variants`. A store-scoped advisory transaction lock serializes competing writes across devices and both catalog tables.
-7. Added database integration tests for duplicate inserts, duplicate updates, cross-store barcode reuse and preservation of existing rows.
-8. Applied the migration to the approved Supabase project. No business records were inserted or changed by the migration.
+6. Product archiving now refuses to hide stock-bearing products or products with active variants; variants must be archived only after their own stock is zero.
+7. Inventory summary now reads all store variants, uses the parent product's aggregate quantity/value projection without double-counting variant balances, and evaluates low-stock warnings per active variant.
+8. Purchase barcode scanning now displays the actual scanned variant label in the draft line, even when it was not already selected in the product picker.
+9. Added an end-to-end domain lifecycle regression test covering variant purchase, purchase return, sale, sale return, damage and stock count while asserting parent/variant aggregate balance consistency.
+10. Added a Supabase migration with security-definer trigger guards on both `products` and `product_variants`. A store-scoped advisory transaction lock serializes competing writes across devices and both catalog tables.
+11. Added database integration tests for duplicate inserts, duplicate updates, cross-store barcode reuse and preservation of existing rows.
+12. Applied the migration to the approved Supabase project. No business records were inserted or changed by the migration.
 
 ## Live database verification
 
@@ -39,11 +43,12 @@ The product and variant UI is implemented in `src/features/products/ProductsScre
 
 ## Automated verification
 
-- The latest GitHub Actions validation job reported unit tests, lint and production build successful before the database test correction.
+- GitHub Actions run `48794157415` passed application validation: 60 test files and 559 tests passed, lint passed, and the production build passed. This run includes the product archive guards, variant-aware inventory summary, barcode purchase-line label and full variant lifecycle regression test.
 - The first database-integration attempt found one test-fixture error: the cross-store reuse assertion accidentally used the same store ID. The trigger correctly rejected it.
 - The fixture was corrected to create and use a second store.
 - GitHub Actions run `48792738427` completed successfully: application tests, lint, production build, clean-database migration application, SECURITY DEFINER privilege checks, database behavior/tenant-isolation tests, concurrent cloud-link retries and concurrent product-variant/snapshot race checks all passed.
-- After the final scanner error-handling change, GitHub Actions run `48792874514` also completed successfully across both jobs: application tests, lint, production build, clean-database migration application, SECURITY DEFINER privilege checks, database behavior/tenant-isolation tests and both concurrency suites all passed.
+- After the final scanner error-handling change, GitHub Actions run `48792874514` completed successfully across both jobs: application tests, lint, production build, clean-database migration application, SECURITY DEFINER privilege checks, database behavior/tenant-isolation tests and both concurrency suites all passed.
+- A fresh database-integration job for the latest variant lifecycle test commit is still running; its application validation has already passed. Do not mark the stage closed until this latest integration job also succeeds.
 
 ## Remaining acceptance work
 
