@@ -26,6 +26,14 @@ interface Props {
 
 export function SettingsScreen({ store, onStoreChange, themeMode, onThemeChange }: Props) {
   const [palette, setPalette] = useState(() => document.documentElement.dataset.palette || 'emerald')
+  const [motion, setMotion] = useState(() => document.documentElement.dataset.motion !== 'off')
+  const [largeText, setLargeText] = useState(() => document.documentElement.dataset.textSize === 'large')
+  function chooseDisplay(key: 'motion' | 'textSize', value: string) {
+    document.documentElement.dataset[key] = value
+    try { localStorage.setItem('daftar-display-' + key, value) } catch { /* session only */ }
+    if (key === 'motion') setMotion(value !== 'off')
+    else setLargeText(value === 'large')
+  }
   function choosePalette(value: string) {
     setPalette(value)
     document.documentElement.dataset.palette = value
@@ -291,6 +299,9 @@ export function SettingsScreen({ store, onStoreChange, themeMode, onThemeChange 
         <summary className="cursor-pointer font-bold">المظهر والتخصيص <span className="block mt-1 text-xs font-normal text-slate-500 dark:text-slate-400">الألوان، الوضع الليلي والنهاري</span></summary>
         {onThemeChange && <fieldset><legend className="mb-2 text-sm font-bold">وضع الألوان</legend><div className="grid grid-cols-3 gap-2">{(['light','dark','system'] as const).map(value => <button key={value} type="button" aria-pressed={themeMode === value} onClick={() => onThemeChange(value)} className={`ui-button ${themeMode === value ? 'ui-button-primary' : 'ui-button-secondary'}`}>{({light:'نهاري',dark:'ليلي',system:'تلقائي'})[value]}</button>)}</div></fieldset>}
         <fieldset><legend className="mb-2 text-sm font-bold">لون الهوية</legend><div className="grid grid-cols-2 gap-2">{[{id:'emerald',label:'زمردي',color:'#16554F'},{id:'ocean',label:'أزرق محيطي',color:'#24578A'},{id:'violet',label:'بنفسجي',color:'#65438A'},{id:'copper',label:'نحاسي',color:'#93451D'}].map(item => <button key={item.id} type="button" aria-pressed={palette === item.id} onClick={() => choosePalette(item.id)} className={`ui-button ui-button-secondary ${palette === item.id ? 'ring-2 ring-current' : ''}`}><span className="size-5 rounded-full" style={{backgroundColor:item.color}} aria-hidden="true" />{item.label}</button>)}</div></fieldset>
+        <div className="appearance-preference"><label htmlFor="appearance-motion">الحركات الفنية</label><input id="appearance-motion" type="checkbox" checked={motion} onChange={event => chooseDisplay('motion', event.target.checked ? 'on' : 'off')} /></div>
+        <div className="appearance-preference"><label htmlFor="appearance-text">تكبير النصوص</label><input id="appearance-text" type="checkbox" checked={largeText} onChange={event => chooseDisplay('textSize', event.target.checked ? 'large' : 'normal')} /></div>
+        <button type="button" className="ui-button ui-button-secondary" onClick={() => { choosePalette('emerald'); chooseDisplay('motion','on'); chooseDisplay('textSize','normal'); onThemeChange?.('system') }}>استعادة المظهر الافتراضي</button>
       </details>
       <nav aria-label="أقسام الإعدادات" className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
         {[
