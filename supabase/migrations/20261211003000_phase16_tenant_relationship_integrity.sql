@@ -14,6 +14,22 @@ create unique index if not exists sale_lines_store_id_id_uq
 create unique index if not exists purchase_lines_store_id_id_uq
   on public.purchase_lines(store_id, id);
 
+-- Supporting indexes keep tenant-scoped FK checks and parent deletes efficient.
+create index if not exists sale_lines_store_product_variant_fk_idx
+  on public.sale_lines(store_id, product_id, variant_id);
+create index if not exists purchase_lines_store_product_variant_fk_idx
+  on public.purchase_lines(store_id, product_id, variant_id);
+create index if not exists sale_return_lines_store_product_variant_fk_idx
+  on public.sale_return_lines(store_id, product_id, variant_id);
+create index if not exists purchase_return_lines_store_product_variant_fk_idx
+  on public.purchase_return_lines(store_id, product_id, variant_id);
+create index if not exists stock_movements_store_product_variant_fk_idx
+  on public.stock_movements(store_id, product_id, variant_id);
+create index if not exists sale_return_lines_store_source_line_fk_idx
+  on public.sale_return_lines(store_id, sale_line_id);
+create index if not exists purchase_return_lines_store_source_line_fk_idx
+  on public.purchase_return_lines(store_id, purchase_line_id);
+
 -- A line's selected variant must belong to the exact product and store on that line.
 do $constraint$ begin
   if not exists (select 1 from pg_constraint where conrelid='public.sale_lines'::regclass and conname='sale_lines_variant_product_store_fkey') then
