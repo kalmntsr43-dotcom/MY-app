@@ -21,4 +21,13 @@ describe('فصل أخطاء تحميل المخزون عن أخطاء عمليا
     expect(source).toContain('{error && <p className=')
     expect(source).toContain('{!loading && loadError && <div')
   })
+  it('لا يستعيد مسودة جرد أو تلف لصنف أو خيار مؤرشف أو غير تابع للمحل', () => {
+    const restoreStart = source.indexOf('async function restorePendingInventory()')
+    const restoreEnd = source.indexOf('void restorePendingInventory().catch', restoreStart)
+    const restoreBody = source.slice(restoreStart, restoreEnd)
+    expect(restoreBody).toContain('product.archived')
+    expect(restoreBody).toContain('variant.archived')
+    expect(restoreBody).toContain('activeVariants.length > 0')
+    expect(source).toContain("filter((variant) => !variant.archived)")
+  })
 })
