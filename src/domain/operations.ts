@@ -213,6 +213,24 @@ function floorProportionalAmount(total: number, part: number, whole: number): nu
   return Number(result)
 }
 
+// An incoming reversal is valued only for units that remain physically on
+// hand after covering an existing deficit. The economic reversal amount is
+// preserved separately in the invoice/return line.
+function restoredSimpleStockValue(currentQuantity: number, currentValue: number, incomingQuantity: number, incomingCost: number): number {
+  if (!Number.isSafeInteger(currentQuantity) || !Number.isSafeInteger(currentValue) ||
+      currentValue < 0 || (currentQuantity <= 0 && currentValue !== 0)) {
+    throw new Error('قيمة أو كمية المخزون غير صالحة لعكس البيع')
+  }
+  const nextQuantity = currentQuantity + incomingQuantity
+  if (!Number.isSafeInteger(nextQuantity)) throw new Error('كمية المخزون تتجاوز الحد المسموح')
+  const addedValue = currentQuantity < 0
+    ? roundedProportionalAmount(incomingCost, Math.max(0, nextQuantity), incomingQuantity)
+    : incomingCost
+  const nextValue = currentValue + addedValue
+  if (!Number.isSafeInteger(nextValue)) throw new Error('قيمة المخزون تتجاوز الحد المسموح')
+  return nextValue
+}
+
 async function assertDayOpen(storeId: EntityId, dateKey?: string) {
   const resolved = dateKey ?? adenDateKey()
   if (await isDayClosed(storeId, resolved)) {
@@ -1134,8 +1152,9 @@ export async function createSaleReturn(input: SaleReturnInput): Promise<SaleRetu
         if (variant.archived) { variant.archived = false; reactivatedVariantIds.add(variant.id) }
         await db.productVariants.put(variant)
       }
+      product.stockValue = sourceLine.variantId ? product.stockValue + cost
+        : restoredSimpleStockValue(product.quantity, product.stockValue, quantity, cost)
       product.quantity += quantity
-      product.stockValue += cost
       product.updatedAt = new Date().toISOString()
       if (product.archived) { product.archived = false; reactivatedProductIds.add(product.id) }
       await db.products.put(product)
@@ -1818,8 +1837,9 @@ export async function cancelSale(storeId: EntityId, saleId: EntityId, idempotenc
         if (variant.archived) { variant.archived = false; reactivatedVariantIds.add(variant.id) }
         await db.productVariants.put(variant)
       }
+      product.stockValue = line.variantId ? product.stockValue + line.cost
+        : restoredSimpleStockValue(product.quantity, product.stockValue, line.quantity, line.cost)
       product.quantity += line.quantity
-      product.stockValue += line.cost
       product.updatedAt = new Date().toISOString()
       if (product.archived) { product.archived = false; reactivatedProductIds.add(product.id) }
       await db.products.put(product)

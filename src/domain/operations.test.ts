@@ -2364,6 +2364,33 @@ describe('معاملات المرحلة 2A', () => {
     expect(await db.products.get(product.id)).toMatchObject({ quantity: -1, stockValue: 0 })
     expect(await db.stockMovements.where('referenceId').equals(sale.id).count()).toBe(1)
   })
+
+  it('يعيد مرتجع البيع إلى مخزون عادي سالب دون رسملة وحدات تغطي العجز', async () => {
+    const { store, product } = await seedStore()
+    await db.stores.put({ ...store, preventNegativeStock: false })
+    await db.products.update(product.id, { quantity: 4, stockValue: 400, lastKnownCost: 100 })
+    const sale = await createSale({ storeId: store.id, lines: [{ productId: product.id, quantity: 3, unitPrice: 150 }], cashPaid: 450, creditPaid: 0, idempotencyKey: 'deficit-return-sale' })
+    await recordDamage({ storeId: store.id, productId: product.id, quantity: 3, idempotencyKey: 'deficit-return-damage' })
+    expect(await db.products.get(product.id)).toMatchObject({ quantity: -2, stockValue: 0 })
+    for (const [quantity, key, expected] of [[1, 'first', -1], [2, 'second', 1]] as const) {
+      const result = await createSaleReturn({ storeId: store.id, saleId: sale.id, lines: [{ productId: product.id, saleLineId: sale.lines[0].lineId, quantity }], refundMode: 'cash', idempotencyKey: 'deficit-return-' + key })
+      expect(result.lines[0].cost).toBe(quantity * 100)
+      expect(await db.products.get(product.id)).toMatchObject({ quantity: expected, stockValue: Math.max(0, expected) * 100 })
+    }
+  })
+
+  it('يعالج إلغاء بيع سابق بعد نشوء عجز في المخزون العادي دون قيمة مخزون وهمية', async () => {
+    const { store, product } = await seedStore()
+    await db.stores.put({ ...store, preventNegativeStock: false })
+    await db.products.update(product.id, { quantity: 4, stockValue: 400, lastKnownCost: 100 })
+    const sale = await createSale({ storeId: store.id, lines: [{ productId: product.id, quantity: 3, unitPrice: 150 }], cashPaid: 450, creditPaid: 0, idempotencyKey: 'deficit-cancel-sale' })
+    await recordDamage({ storeId: store.id, productId: product.id, quantity: 3, idempotencyKey: 'deficit-cancel-damage' })
+    await cancelSale(store.id, sale.id, 'deficit-cancel-operation')
+    expect(await db.products.get(product.id)).toMatchObject({ quantity: 1, stockValue: 100 })
+    expect((await db.sales.get(sale.id))?.status).toBe('cancelled')
+    expect((await db.cashAccounts.where('storeId').equals(store.id).first())?.balance).toBe(0)
+  })
+
   it('يمنع الجرد والتالف لصنف مؤرشف ويعامل المنتج كصنف عادي بعد أرشفة جميع خياراته', async () => {
     const { store, product } = await seedStore()
     await db.products.update(product.id, { quantity: 3, stockValue: 300, lastKnownCost: 100 })

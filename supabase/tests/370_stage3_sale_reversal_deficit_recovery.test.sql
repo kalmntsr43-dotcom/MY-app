@@ -1,0 +1,31 @@
+begin;
+select plan(14);
+insert into auth.users(id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data,created_at,updated_at)
+values ('00000000-0000-4000-8000-000000000370','authenticated','authenticated','sale-deficit-reversal-370@example.test','',now(),'{}'::jsonb,'{}'::jsonb,now(),now());
+insert into public.stores(id,owner_user_id,name,activity,prevent_negative_stock) values ('10000000-0000-4000-8000-000000000370','00000000-0000-4000-8000-000000000370','Sale deficit reversal','mixed',false);
+insert into public.products(id,store_id,name,unit,quantity,stock_value,last_known_cost,retail_price)
+values ('20000000-0000-4000-8000-000000000370','10000000-0000-4000-8000-000000000370','Return product','piece',4,400,100,150),('20000000-0000-4000-8000-000000000371','10000000-0000-4000-8000-000000000370','Cancel product','piece',4,400,100,150);
+set local role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000370',true);
+select set_config('request.jwt.claim.role','authenticated',true);
+select lives_ok($q$select public.post_sale('10000000-0000-4000-8000-000000000370',date '2026-12-08',450,0,450,450,0,'stage3-deficit-sale-370',jsonb_build_array(jsonb_build_object('line_id','30000000-0000-4000-8000-000000000370','product_id','20000000-0000-4000-8000-000000000370','quantity',3,'entered_quantity',3,'entered_unit','piece','unit_price',150,'line_total',450)),null)$q$,'sell three available pieces');
+select lives_ok($q$select public.post_inventory_damage('10000000-0000-4000-8000-000000000370','20000000-0000-4000-8000-000000000370',date '2026-12-08',3,'stage3-deficit-damage-370',null)$q$,'damage creates deficit');
+select lives_ok($q$select public.post_sale_return('10000000-0000-4000-8000-000000000370',(select id from public.sales where store_id='10000000-0000-4000-8000-000000000370' and idempotency_key='stage3-deficit-sale-370'),date '2026-12-08','cash',jsonb_build_array(jsonb_build_object('sale_line_id','30000000-0000-4000-8000-000000000370','quantity',1)),'stage3-deficit-return-first',null)$q$,'first return covers one deficit unit');
+reset role;
+select is((select quantity from public.products where id='20000000-0000-4000-8000-000000000370'),-1::numeric,'one deficit unit remains');
+select is((select stock_value from public.products where id='20000000-0000-4000-8000-000000000370'),0::bigint,'no fictitious carrying value');
+set local role authenticated;
+select lives_ok($q$select public.post_sale_return('10000000-0000-4000-8000-000000000370',(select id from public.sales where store_id='10000000-0000-4000-8000-000000000370' and idempotency_key='stage3-deficit-sale-370'),date '2026-12-08','cash',jsonb_build_array(jsonb_build_object('sale_line_id','30000000-0000-4000-8000-000000000370','quantity',2)),'stage3-deficit-return-second',null)$q$,'second return crosses deficit');
+reset role;
+select is((select quantity from public.products where id='20000000-0000-4000-8000-000000000370'),1::numeric,'one physical unit remains');
+select is((select stock_value from public.products where id='20000000-0000-4000-8000-000000000370'),100::bigint,'only physical unit valued');
+select is((select sum(cost)::bigint from public.sale_return_lines where store_id='10000000-0000-4000-8000-000000000370'),300::bigint,'economic returned cost preserved');
+set local role authenticated;
+select lives_ok($q$select public.post_sale('10000000-0000-4000-8000-000000000370',date '2026-12-08',450,0,450,450,0,'stage3-deficit-sale-371',jsonb_build_array(jsonb_build_object('line_id','30000000-0000-4000-8000-000000000371','product_id','20000000-0000-4000-8000-000000000371','quantity',3,'entered_quantity',3,'entered_unit','piece','unit_price',150,'line_total',450)),null)$q$,'second sale before deficit');
+select lives_ok($q$select public.post_inventory_damage('10000000-0000-4000-8000-000000000370','20000000-0000-4000-8000-000000000371',date '2026-12-08',3,'stage3-deficit-damage-371',null)$q$,'damage creates second deficit');
+select lives_ok($q$select public.cancel_sale('10000000-0000-4000-8000-000000000370',(select id from public.sales where store_id='10000000-0000-4000-8000-000000000370' and idempotency_key='stage3-deficit-sale-371'),date '2026-12-08','test cancellation','stage3-deficit-cancel-371')$q$,'cancel prior sale');
+reset role;
+select is((select quantity from public.products where id='20000000-0000-4000-8000-000000000371'),1::numeric,'cancel restores one physical unit');
+select is((select stock_value from public.products where id='20000000-0000-4000-8000-000000000371'),100::bigint,'cancel values only physical stock');
+select * from finish();
+rollback;
