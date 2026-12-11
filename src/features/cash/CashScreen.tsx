@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ArrowDownLeft, ArrowUpLeft, Banknote, CheckCircle2, Clock3, Wallet } from 'lucide-react'
 import { db } from '../../data/db'
 import { acknowledgeCompletedOperationIntent, discardPendingOperationIntent, executeWithOperationIntent, listPendingOperationIntents } from '../../data/operationIntents'
@@ -43,6 +43,7 @@ export function CashScreen({ store }: Props) {
   const [category, setCategory] = useState('')
   const [note, setNote] = useState('')
   const [actual, setActual] = useState('')
+  const cashActionLock = useRef(false)
   const [closeNote, setCloseNote] = useState('')
   const [close, setClose] = useState<DayClose | null>(null)
   const [error, setError] = useState('')
@@ -105,11 +106,12 @@ export function CashScreen({ store }: Props) {
   async function addExpense(withdrawal = false) {
     setError('')
     setSuccess('')
-    if (savingAction) return
+    if (cashActionLock.current) return
     if (pendingCashAction && pendingCashAction !== (withdrawal ? 'withdrawal' : 'expense')) {
       setError('أكمل نوع الحركة المحفوظة نفسه أو تجاهل المسودة أولاً')
       return
     }
+    cashActionLock.current = true
     setSavingAction(withdrawal ? 'withdrawal' : 'expense')
     try {
       const value = parseIntegerAmount(amount)
@@ -138,6 +140,7 @@ export function CashScreen({ store }: Props) {
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'تعذر حفظ العملية')
     } finally {
+      cashActionLock.current = false
       setSavingAction(null)
     }
   }
@@ -145,16 +148,22 @@ export function CashScreen({ store }: Props) {
   async function closeToday() {
     setError('')
     setSuccess('')
-    if (savingAction) return
+    if (cashActionLock.current) return
+    if (!actual.trim()) {
+      setError('أدخل النقد الفعلي بعد العد، حتى لو كان صفراً')
+      return
+    }
+    cashActionLock.current = true
     setSavingAction('close')
     try {
-      const result = await closeDay(store.id, parseIntegerAmount(actual || '0'), closeNote)
+      const result = await closeDay(store.id, parseIntegerAmount(actual), closeNote)
       setClose(result)
       setSuccess(`تم إقفال اليوم؛ الفرق ${formatMoney(result.difference)}`)
       await reload()
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'تعذر إقفال اليوم')
     } finally {
+      cashActionLock.current = false
       setSavingAction(null)
     }
   }
