@@ -2,7 +2,7 @@
 
 - Date: 2026-12-11
 - Branch: `master`
-- Status: PARTIAL EXIT — barcode integrity work is implemented and its full database integration gate passed; broader product lifecycle acceptance remains open.
+- Status: ENGINEERING ACCEPTANCE PASSED — product/variant lifecycle, barcode integrity, mixed-activity catalog behavior and database gates are verified. Physical Android/iPhone camera and responsive checks remain reserved for the owner's device acceptance during the final release stage; no deployment is performed in this stage.
 - Scope: product catalog, product variants, barcode identity and store-scoped data integrity.
 - Release boundary: no Vercel deployment or public release is part of this work.
 
@@ -52,6 +52,9 @@ The product and variant UI is implemented in `src/features/products/ProductsScre
 - GitHub Actions run `48794157415` completed successfully across both jobs for the earlier variant lifecycle test commit: 60 test files, 559 application tests, lint, production build, clean-database migration application, SECURITY DEFINER privilege checks, database behavior/tenant-isolation tests and both concurrency suites all passed.
 - GitHub Actions run `48795682742` completed successfully for the initial reconciled-stock variant-addition change: 60 test files, 562 application tests, lint, production build, all migrations from an empty database, SECURITY DEFINER privilege checks, database behavior/tenant-isolation tests, cloud-link retry concurrency and product-variant/snapshot concurrency all passed.
 - GitHub Actions run `48796902400` completed successfully after the zero-parent aggregate edge-case fix: 61 test files and 564 application tests passed; lint and production build passed; every migration applied from an empty database; SECURITY DEFINER checks, all database behavior/tenant-isolation tests, Phase 10 cloud-link retry concurrency and Phase 14 variant/snapshot concurrency all passed. The 11-assertion SQL test passed, covering reconciled addition, replay idempotency, unchanged parent stock, mismatched quantity/value, legacy stock, fractional piece quantities and active variant stock hidden behind a zero parent balance.
+
+
+- GitHub Actions run `48798473648` passed after adding product-variant archive lifecycle acceptance: 61 test files and 566 application tests passed; lint and production build passed; all migrations applied from an empty database; SECURITY DEFINER checks, database behavior/tenant isolation, cloud-link retry concurrency and variant/snapshot concurrency all passed. New tests prove that a stock-bearing variant cannot be archived, while a zero-stock variant can be archived and then its parent product can be archived without deleting either historical record; archived variants disappear from active lists and barcode lookup.
 
 ## Remaining acceptance work
 
