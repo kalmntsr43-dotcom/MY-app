@@ -740,13 +740,29 @@ export default function ShopWorkspace({ offlineAccess, onOfflineLock }: {
               </div>
               <button ref={moreCloseRef} type="button" onClick={() => setMoreOpen(false)} aria-label="إغلاق قائمة الأقسام" className="flex h-10 w-10 items-center justify-center rounded-xl bg-slate-100 text-slate-600"><X size={18} /></button>
             </div>
-            <div className="grid grid-cols-2 gap-2">
-              {visibleNavigation.filter((item) => !mobilePrimary.includes(item.to)).map((item) => {
-                const Icon = item.icon
+            <div className="space-y-5">
+              {visibleNavigationGroups.map((group) => {
+                const items = group.items.filter((item) => !mobilePrimary.includes(item.to))
+                if (!items.length) return null
                 return (
-                  <NavLink key={item.to} to={item.to} className={({ isActive }) => `flex min-h-14 items-center gap-2 rounded-xl border px-3 text-sm font-bold transition ${isActive ? 'border-[#0f2a47] bg-[#0f2a47] text-white' : 'border-slate-200 text-slate-700 hover:bg-slate-50'}`}>
-                    <Icon size={18} /><span>{item.mobile}</span><ChevronLeft size={15} className="mr-auto opacity-50" />
-                  </NavLink>
+                  <section key={group.title} aria-label={group.title}>
+                    <h3 className="mb-2 px-1 text-xs font-black text-slate-500">{group.title}</h3>
+                    <div className="grid grid-cols-2 gap-2">
+                      {items.map((item) => {
+                        const Icon = item.icon
+                        return (
+                          <NavLink
+                            key={item.to}
+                            to={item.to}
+                            end={item.to === '/'}
+                            className={({ isActive }) => `flex min-h-14 items-center gap-2 rounded-xl border px-3 text-sm font-bold transition ${isActive ? 'border-[#0f2a47] bg-[#0f2a47] text-white shadow-sm' : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50'}`}
+                          >
+                            <Icon size={18} /><span className="min-w-0 truncate">{item.mobile}</span><ChevronLeft size={15} className="mr-auto shrink-0 opacity-50" />
+                          </NavLink>
+                        )
+                      })}
+                    </div>
+                  </section>
                 )
               })}
             </div>
