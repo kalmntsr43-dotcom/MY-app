@@ -1,4 +1,4 @@
-import { getSupabaseClient } from '../supabaseClient'
+import { getActorBoundSupabaseClient, getSupabaseClient } from '../supabaseClient'
 import type { Role, Store } from '../domain/types'
 
 export interface StaffMembership {
@@ -54,7 +54,7 @@ async function verifiedStaffOwner(store: Store) {
     if (confirmedError || confirmed.session?.user.id !== ownerId) throw new Error('تغير حساب الدخول.')
   }
   await verifyOwner()
-  return {client, ownerId, verifyOwner}
+  return {client:await getActorBoundSupabaseClient(ownerId), ownerId, verifyOwner}
 }
 
 export async function readStaffMemberships(store: Store): Promise<StaffMembership[]> {
@@ -133,7 +133,7 @@ async function verifyInvitationActor(expectedUserId:string) {
   const client=getSupabaseClient()
   const {data,error}=await client.auth.getSession()
   if(error||!AUTH_UUID.test(expectedUserId)||data.session?.user.id!==expectedUserId) throw new Error('تغير حساب الدخول.')
-  return client
+  return getActorBoundSupabaseClient(expectedUserId)
 }
 export async function readMyStaffInvitations(userId:string):Promise<{available:boolean;rows:StaffInvitation[]}> {
   const client=await verifyInvitationActor(userId)

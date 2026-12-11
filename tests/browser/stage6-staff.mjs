@@ -55,7 +55,14 @@ async function openInvitedApp(page,user){
   await page.goto(base+'/')
   await page.getByRole('button',{name:'قبول الدعوة',exact:true}).waitFor()
   await page.getByRole('button',{name:'قبول الدعوة',exact:true}).click()
-  await page.getByRole('heading',{name:'البيع السريع',exact:true}).waitFor({timeout:45000})
+  try {
+    await until(async()=>await must(user.client.rpc('current_store_role',{p_store_id:store}))==='cashier','accepted membership visible to invited user')
+    await page.getByRole('heading',{name:'البيع السريع',exact:true}).waitFor({timeout:45000})
+  } catch(error) {
+    // Only synthetic fixture data. Do not log credentials or authorization headers.
+    console.error('Stage 6 acceptance diagnostic:',JSON.stringify({url:page.url(),body:(await page.locator('body').innerText()).slice(0,2000),role:await must(user.client.rpc('current_store_role',{p_store_id:store}))}))
+    throw error
+  }
 }
 try{
   const ownerPage=await device()
