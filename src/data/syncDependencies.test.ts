@@ -204,4 +204,27 @@ describe('اعتماديات أحداث المزامنة', () => {
       localId: 'variant-1',
     })
   })
+  it('ينتظر تأكيد مزامنة المرتجع الأصلي قبل رفع إعادة تفعيل المتغير', async () => {
+    await saveSyncEntityMapping({ storeId: 'store-1', entityType: 'product', localId: 'product-parent', remoteId: 'product-remote' })
+    await saveSyncEntityMapping({ storeId: 'store-1', entityType: 'productVariant', localId: 'variant-local', remoteId: 'variant-remote' })
+    const event = {
+      eventType: 'productVariant.updated' as const,
+      payload: {
+        schemaVersion: 1,
+        variant: { id: 'variant-local', productId: 'product-parent', archived: false },
+        baseVariant: { id: 'variant-local', productId: 'product-parent', archived: true },
+        reactivationSourceEventKey: 'sale-return-source-key',
+      },
+    }
+    await db.syncOutbox.put({
+      id: 'source-return-event', storeId: 'store-1', eventType: 'sale_return.created',
+      idempotencyKey: 'sale-return-source-key', payload: { schemaVersion: 1 },
+      status: 'pending', attempts: 0, nextAttemptAt: now, createdAt: now, updatedAt: now,
+    })
+    expect(await getMissingSyncDependencies('store-1', event)).toEqual([
+      { entityType: 'operation', localId: 'sale-return-source-key' },
+    ])
+    await db.syncOutbox.delete('source-return-event')
+    expect(await getMissingSyncDependencies('store-1', event)).toEqual([])
+  })
 })
