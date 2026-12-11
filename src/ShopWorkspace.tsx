@@ -5,14 +5,14 @@ import {
   LogOut, Menu, Monitor, Moon, Package, RotateCcw, Settings, ShoppingCart, Smartphone, Store, Sun, Truck, Users, Wallet, X, ShieldCheck,
 } from 'lucide-react'
 import { db } from './data/db'
-import { getSupabaseClient } from './supabaseClient'
+import { getActorBoundSupabaseClient, getSupabaseClient } from './supabaseClient'
 import type { Store as StoreType } from './domain/types'
 import { getProductSyncConflict, processStoreSync, resolveProductSyncConflict, type ProductConflictResolution } from './data/syncWorker'
 import { createStoreRestoreRequestKey, downloadStoreSnapshot } from './data/storeSnapshot'
 import { getSyncQueueSummary } from './data/syncOutbox'
 import { hydrateEmptyStoreFromSnapshot } from './data/storeHydration'
 import { useWorkspaceTheme } from './components/AppShell'
-import { getLocalActorScope, assertRunningWorkspaceAccess, assertWorkspaceCacheAccess, getAvailableWorkspaceStores, getOfflineOwnerStores, parseActiveWorkspaceRoles, WorkspaceAccessChangedError } from './data/workspaceStores'
+import { isCompletedWorkspaceCache, getLocalActorScope, assertRunningWorkspaceAccess, assertWorkspaceCacheAccess, getAvailableWorkspaceStores, getOfflineOwnerStores, parseActiveWorkspaceRoles, WorkspaceAccessChangedError } from './data/workspaceStores'
 import { getAppAccess } from './accessGuard'
 import type { OfflineLease } from './data/offlineLease'
 import { subscribeDatabaseLifecycleNotice, type DatabaseLifecycleNotice } from './data/databaseLifecycle'
@@ -148,6 +148,7 @@ export default function ShopWorkspace({ offlineAccess, onOfflineLock }: {
   const activeStoreKey = useRef(ACTIVE_STORE_KEY)
   const workspaceUserId = useRef<string | null>(null)
   const workspaceEpoch = useRef(0)
+  const workspaceLoadInFlight = useRef(false)
   const [availableStores, setAvailableStores] = useState<StoreType[]>([])
   const [loading, setLoading] = useState(true)
   const [invitationGate,setInvitationGate] = useState<InvitationGate>('checking')
@@ -241,8 +242,12 @@ export default function ShopWorkspace({ offlineAccess, onOfflineLock }: {
   }
 
   async function loadStore() {
+    // React StrictMode and repeated retries can invoke startup twice. Only one
+    // initialization may own the local hydration transaction for this mount.
+    if (workspaceLoadInFlight.current) return
+    workspaceLoadInFlight.current = true
     setInvitationGate('checking')
-    workspaceEpoch.current += 1
+    const loadEpoch = ++workspaceEpoch.current
     setLoading(true)
     setError('')
     try {
@@ -277,9 +282,11 @@ export default function ShopWorkspace({ offlineAccess, onOfflineLock }: {
         if(!scope.ready)return
         setHasMemberships(scope.hasMemberships)
       }
-      const { data: adminFlag, error: adminCheckError } = await client.rpc('is_current_user_app_admin')
+      const actorId = userResult.session.user.id
+      const requestClient = navigator.onLine ? await getActorBoundSupabaseClient(actorId) : client
+      const { data: adminFlag, error: adminCheckError } = await requestClient.rpc('is_current_user_app_admin')
       setIsAdmin(!adminCheckError && adminFlag === true)
-      const { data: memberships, error: membershipError } = await client
+      const { data: memberships, error: membershipError } = await requestClient
         .from('store_memberships')
         .select('store_id,role')
         .eq('user_id', userResult.session.user.id)
@@ -300,19 +307,26 @@ export default function ShopWorkspace({ offlineAccess, onOfflineLock }: {
       for (const storeId of allowedStoreIds) {
         if (localStoreIds.has(storeId)) continue
         const snapshot = await downloadStoreSnapshot(
-          client,
+          requestClient,
           storeId,
           createStoreRestoreRequestKey(),
         )
         const role = roles.get(storeId)
         const { data: current, error: sessionError } = await client.auth.getSession()
-        if (sessionError || current.session?.user.id !== userId || !role) throw new Error('تغير حساب الدخول أثناء تنزيل المحل.')
+        if (sessionError || current.session?.user.id !== userId || !role || workspaceEpoch.current !== loadEpoch) throw new Error('تغير حساب الدخول أثناء تنزيل المحل.')
         const { data: refreshed, error: refreshError } = await client.from('store_memberships')
           .select('store_id,role').eq('user_id', userId).eq('store_id', storeId).eq('status', 'active')
         if (refreshError || parseActiveWorkspaceRoles(refreshed ?? []).get(storeId) !== role) {
           throw new Error('تغيرت صلاحية المحل أثناء تنزيل البيانات.')
         }
-        await hydrateEmptyStoreFromSnapshot(snapshot, { cacheAccess: { userId, role } })
+        try {
+          await hydrateEmptyStoreFromSnapshot(snapshot, { cacheAccess: { userId, role } })
+        } catch (caught) {
+          // Another tab may have committed the same scoped snapshot first.
+          // Never overwrite it; adopt only a fully initialized, matching cache.
+          const [existing, cursor] = await db.transaction('r', [db.stores, db.syncCursors], async () => Promise.all([db.stores.get(storeId), db.syncCursors.get(storeId)]))
+          if (!existing || !cursor || !isCompletedWorkspaceCache(existing, cursor, storeId, userId, role)) throw caught
+        }
       }
 
       const stores = getAvailableWorkspaceStores(
@@ -325,6 +339,8 @@ export default function ShopWorkspace({ offlineAccess, onOfflineLock }: {
         throw new Error('توجد نسخة نقل محلية غير مربوطة للمحل السحابي. راجع ملف النقل واختر المتابعة من السحابة دون دمج قبل بدء العمل.')
       }
       for (const local of stores) assertWorkspaceCacheAccess(local, roles, userId)
+      const { data: finalSession, error: finalError } = await client.auth.getSession()
+      if (finalError || finalSession.session?.user.id !== userId || workspaceEpoch.current !== loadEpoch) throw new WorkspaceAccessChangedError()
       setAvailableStores(stores)
       activeStoreKey.current = `${ACTIVE_STORE_KEY}:${userResult.session.user.id}`
       const preferredId = localStorage.getItem(activeStoreKey.current)
@@ -332,13 +348,15 @@ export default function ShopWorkspace({ offlineAccess, onOfflineLock }: {
       setStore(active)
       if (active) localStorage.setItem(activeStoreKey.current, active.id)
     } catch (caught) {
+      if (workspaceEpoch.current !== loadEpoch) return
       setError(
         isStaleDatabaseClientError(caught)
           ? 'نسخة التطبيق المفتوحة أقدم من إصدار قاعدة البيانات المحفوظة. حدّث الصفحة وافتح أحدث نسخة من التطبيق. لا تمسح بيانات المتصفح أو التخزين؛ بيانات المحل تحتاج إلى البقاء محفوظة.'
           : caught instanceof Error ? caught.message : 'تعذّر قراءة بيانات المحل المحفوظة',
       )
     } finally {
-      setLoading(false)
+      workspaceLoadInFlight.current = false
+      if (workspaceEpoch.current === loadEpoch) setLoading(false)
     }
   }
 

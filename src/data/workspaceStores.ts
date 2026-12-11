@@ -97,3 +97,9 @@ export function assertQueuedActor(event: {actorScope?:LocalActorScope}, expected
     event.actorScope.userId!==expected.userId || event.actorScope.role!==expected.role
     : expected.role!=='owner')) throw new QueuedActorMismatchError()
 }
+
+/** A concurrent snapshot winner can be reused only if its atomic cursor and
+ * persisted identity are complete. Never adopt a legacy or other-role cache. */
+export function isCompletedWorkspaceCache(store: Store, cursor: {storeId:string;revision:number}, storeId:string,userId:string,role:Role):boolean {
+  return store.id===storeId&&store.onboardingCompleted===true&&store.syncStatus==='linked'&&store.role===role&&store.cacheAccess?.userId===userId&&store.cacheAccess.role===role&&cursor.storeId===storeId&&Number.isSafeInteger(cursor.revision)&&cursor.revision>=0
+}

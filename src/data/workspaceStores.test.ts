@@ -126,3 +126,18 @@ describe('running workspace authorization', () => {
     expect(() => assertRunningWorkspaceAccess({...baseStore,syncStatus:'pending_link'},'current-user','current-user','cashier',true)).toThrow(WorkspaceAccessChangedError)
   })
 })
+
+
+describe('concurrent snapshot adoption',()=>{
+  it('accepts only the completed cache with matching actor, role and cursor',async()=>{
+    const {isCompletedWorkspaceCache}=await import('./workspaceStores')
+    const local={id:'shop-a',role:'cashier',onboardingCompleted:true,syncStatus:'linked',cacheAccess:{userId:'user-a',role:'cashier'}} as unknown as import('../domain/types').Store
+    const cursor={storeId:'shop-a',revision:0}
+    expect(isCompletedWorkspaceCache(local,cursor,'shop-a','user-a','cashier')).toBe(true)
+    expect(isCompletedWorkspaceCache(local,cursor,'shop-a','user-b','cashier')).toBe(false)
+    expect(isCompletedWorkspaceCache(local,cursor,'shop-a','user-a','manager')).toBe(false)
+    expect(isCompletedWorkspaceCache(local,{...cursor,revision:-1},'shop-a','user-a','cashier')).toBe(false)
+    expect(isCompletedWorkspaceCache({...local,cacheAccess:undefined},cursor,'shop-a','user-a','cashier')).toBe(false)
+    expect(isCompletedWorkspaceCache({...local,syncStatus:'pending_link'},cursor,'shop-a','user-a','cashier')).toBe(false)
+  })
+})
