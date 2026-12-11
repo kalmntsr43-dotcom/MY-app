@@ -24,3 +24,7 @@ Git-triggered Vercel deployments disabled through root vercel.json git.deploymen
 - Revalidate the lease immediately before an RPC, including later batch events whose initial lease may expire during earlier requests. Preserve queued event on stale lease.
 - Keep terminal conflicts visible in the workspace even when unrelated pulls succeed. No silent discard or automatic conflict resolution.
 - Five new regression cases added (four feed and one batch lease); results pending. UI changes require browser acceptance. No new SQL migration or live writes.
+
+## Third checkpoint — dedicated real-backend browser acceptance
+First package run 48833853391: all three jobs passed. Second package run 48834451975: validate passed, other jobs pending when checked.
+Added isolated browser integration to Quality checks database job: creates only disposable local Auth identity and store, uses two independent browser contexts against real local Supabase, records expense offline, verifies durable local record and outbox through reload, deliberately drops committed RPC response, retries original key, checks one cloud expense and equal cash/cursors, tests reverse direction and same-device archive identity. This is an automated browser integration, not physical handset or offline cold-start PWA acceptance. Results pending. Existing portable archive cloud relink remains design-only; never replay historical ledgers automatically. Employee and restaurant cloud-only flows and full conflict/legacy import acceptance remain open.

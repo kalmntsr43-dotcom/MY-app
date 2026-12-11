@@ -94,6 +94,37 @@ jobs:
         run: bash scripts/test-phase14-variant-concurrency.sh
       - name: Verify concurrent Stage 3 close and cash purchases
         run: bash scripts/test-stage3-transaction-concurrency.sh
+      - name: Set up Node for Stage 5 browser sync
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - name: Install isolated Stage 5 browser runner
+        run: |
+          npm ci
+          npm install --prefix "$RUNNER_TEMP/stage5-browser" --no-save --package-lock=false playwright@1.65.2
+          "$RUNNER_TEMP/stage5-browser/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Verify offline persistence and two independent browser devices against local Supabase
+        env:
+          STAGE5_PLAYWRIGHT: ${{ runner.temp }}/stage5-browser/node_modules/playwright/index.mjs
+        run: |
+          set -Eeuo pipefail
+          # Only local CLI-generated credentials; never load repository production secrets.
+          supabase status -o env > "$RUNNER_TEMP/stage5-supabase.env"
+          set -a
+          source "$RUNNER_TEMP/stage5-supabase.env"
+          set +a
+          test "$API_URL" = "http://127.0.0.1:54321"
+          export VITE_SUPABASE_URL="$API_URL"
+          export VITE_SUPABASE_ANON_KEY="$ANON_KEY"
+          npm run dev -- --host 127.0.0.1 --port 4175 --strictPort > "$RUNNER_TEMP/stage5-vite.log" 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true; cat "$RUNNER_TEMP/stage5-vite.log"' EXIT
+          for i in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:4175/tests/browser/stage5.html >/dev/null; then break; fi
+            sleep 1
+          done
+          node tests/browser/stage5.mjs
       - name: Stop local Supabase
         if: always()
         run: supabase stop --no-backup

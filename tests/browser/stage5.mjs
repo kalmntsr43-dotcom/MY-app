@@ -1,0 +1,114 @@
+import assert from 'node:assert/strict'
+import { randomUUID } from 'node:crypto'
+import { pathToFileURL } from 'node:url'
+import { createClient } from '@supabase/supabase-js'
+
+assert.equal(process.env.API_URL, 'http://127.0.0.1:54321', 'local API only')
+assert.ok(process.env.SERVICE_ROLE_KEY, 'local service role key required')
+const admin = createClient(process.env.API_URL, process.env.SERVICE_ROLE_KEY, {
+  auth: { persistSession: false, autoRefreshToken: false },
+})
+const email = 'stage5-' + randomUUID() + '@example.test'
+const password = randomUUID() + randomUUID()
+const { error: userError } = await admin.auth.admin.createUser({ email, password, email_confirm: true })
+if (userError) throw userError
+
+const { chromium } = await import(pathToFileURL(process.env.STAGE5_PLAYWRIGHT).href)
+const browser = await chromium.launch({ headless: true })
+const store = randomUUID()
+const expenseKey = randomUUID()
+const contexts = []
+try {
+  const createDevice = async () => {
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 } })
+    contexts.push(context)
+    const page = await context.newPage()
+    page.setDefaultTimeout(20000)
+    await page.goto('http://127.0.0.1:4175/tests/browser/stage5.html')
+    await page.waitForFunction(() => Boolean(window.stage5))
+    await page.evaluate(({ email, password }) => window.stage5.signIn(email, password), { email, password })
+    return { context, page }
+  }
+  const a = await createDevice()
+  const b = await createDevice()
+  const state = device => device.page.evaluate(id => window.stage5.state(id), store)
+  const sync = device => device.page.evaluate(id => window.stage5.sync(id), store)
+  await a.page.evaluate(({ store, key }) => window.stage5.link(store, key), { store, key: randomUUID() })
+  await a.page.evaluate(id => window.stage5.hydrate(id), store)
+  await a.page.evaluate(({ store, key }) => window.stage5.open(store, key), { store, key: randomUUID() })
+  await sync(a)
+  await b.page.evaluate(id => window.stage5.hydrate(id), store)
+  assert.equal((await state(b)).cash.balance, 1000)
+  assert.notEqual((await state(a)).deviceId, (await state(b)).deviceId)
+
+  await a.context.setOffline(true)
+  assert.equal(await a.page.evaluate(() => navigator.onLine), false)
+  const expense = await a.page.evaluate(({ store, key }) => window.stage5.expense(store, key, 175), { store, key: expenseKey })
+  const local = await state(a)
+  assert.equal(local.cash.balance, 825)
+  assert.equal(local.expenses.length, 1)
+  assert.equal(local.outbox.length, 1)
+  assert.equal(local.outbox[0].idempotencyKey, expenseKey)
+  assert.equal((await state(b)).cash.balance, 1000)
+  const backup = await a.page.evaluate(() => window.stage5.backup())
+  assert.equal(await a.page.evaluate(value => window.stage5.validateBackup(value), backup), true)
+  assert.equal(await b.page.evaluate(value => window.stage5.validateBackup(value), backup), false)
+
+  await a.context.setOffline(false)
+  await a.page.reload()
+  await a.page.waitForFunction(() => Boolean(window.stage5))
+  assert.equal((await state(a)).outbox[0].idempotencyKey, expenseKey)
+  assert.equal((await state(a)).expenses[0].id, expense.id)
+
+  // Let the actual local database commit, but drop the HTTP response once.
+  let committedWithoutAck = false
+  const routePattern = '**/rest/v1/rpc/apply_expense_sync_event'
+  await a.page.route(routePattern, async route => {
+    const response = await route.fetch()
+    if (!response.ok()) {
+      await route.fulfill({ response })
+      return
+    }
+    committedWithoutAck = true
+    await route.abort('failed')
+  }, { times: 1 })
+  await assert.rejects(sync(a), /لم تكتمل مزامنة/)
+  assert.equal(committedWithoutAck, true)
+  const uncertain = await state(a)
+  assert.equal(uncertain.outbox.length, 1)
+  assert.equal(uncertain.outbox[0].idempotencyKey, expenseKey)
+  assert.equal(uncertain.outbox[0].status, 'pending')
+
+  await sync(b)
+  assert.equal((await state(b)).cash.balance, 825)
+  assert.equal((await state(b)).expenses.length, 1)
+  // Honor actual retry backoff instead of forcing a fresh idempotency key.
+  await a.page.waitForFunction(async id => {
+    const s = await window.stage5.state(id)
+    return s.outbox.length === 1 && Date.parse(s.outbox[0].nextAttemptAt) <= Date.now()
+  }, store)
+  await sync(a)
+  await sync(b)
+  const finalA = await state(a)
+  const finalB = await state(b)
+  for (const value of [finalA, finalB]) {
+    assert.equal(value.outbox.length, 0)
+    assert.equal(value.cash.balance, 825)
+    assert.equal(value.expenses.length, 1)
+    assert.equal(value.movements.filter(row => row.type === 'expense').length, 1)
+  }
+  assert.equal(finalA.cursor.revision, finalB.cursor.revision)
+  const { count, error } = await admin.from('expenses').select('id', { count: 'exact', head: true }).eq('store_id', store)
+  if (error) throw error
+  assert.equal(count, 1, 'one committed remote financial record after retry')
+
+  await b.page.evaluate(id => window.stage5.customer(id, 'Stage 5 reverse direction'), store)
+  await sync(b)
+  await sync(a)
+  assert.equal((await state(a)).customers.length, 1)
+  assert.equal((await state(b)).customers.length, 1)
+  console.log('PASS Stage 5: isolated real Supabase, two distinct browser contexts, offline local expense, durable reload, lost server acknowledgement, same-key retry, one cloud expense, equal balance/cursors, reverse-direction customer sync, cross-device backup rejection.')
+} finally {
+  for (const context of contexts) await context.close()
+  await browser.close()
+}
