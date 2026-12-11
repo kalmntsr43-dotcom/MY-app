@@ -16,6 +16,13 @@ alter table public.sales
   check (source_type in ('inventory','restaurant'));
 
 alter table public.sales
+  add constraint sales_source_reference_check
+  check (
+    (source_type='inventory' and restaurant_order_id is null)
+    or (source_type='restaurant' and restaurant_order_id is not null and source_request_hash is not null)
+  );
+
+alter table public.sales
   add constraint sales_store_restaurant_order_fkey
   foreign key (store_id,restaurant_order_id)
   references public.restaurant_orders(store_id,id)
@@ -71,6 +78,7 @@ declare
 begin
   if auth.uid() is null then raise exception 'authentication_required'; end if;
   if p_store_id is null or not public.is_store_member(p_store_id) then raise exception 'store_access_denied'; end if;
+  if not exists (select 1 from public.stores s where s.id=p_store_id and s.activity='restaurant') then raise exception 'restaurant_activity_required'; end if;
   if coalesce(public.current_store_role(p_store_id),'') not in ('owner','manager') then raise exception 'restaurant_menu_management_role_not_allowed'; end if;
   if p_item_id is null or length(btrim(coalesce(p_name,''))) not between 1 and 160
      or length(btrim(coalesce(p_category_name,''))) not between 1 and 100
@@ -162,6 +170,7 @@ declare
 begin
   if auth.uid() is null then raise exception 'authentication_required'; end if;
   if p_store_id is null or not public.is_store_member(p_store_id) then raise exception 'store_access_denied'; end if;
+  if not exists (select 1 from public.stores s where s.id=p_store_id and s.activity='restaurant') then raise exception 'restaurant_activity_required'; end if;
   if coalesce(public.current_store_role(p_store_id),'') not in ('owner','manager','cashier') then raise exception 'restaurant_order_role_not_allowed'; end if;
   if p_idempotency_key is null or length(p_idempotency_key) not between 8 and 160
      or jsonb_typeof(p_lines) <> 'array' or jsonb_array_length(p_lines)=0
@@ -249,6 +258,7 @@ declare v_order public.restaurant_orders%rowtype;
 begin
   if auth.uid() is null then raise exception 'authentication_required'; end if;
   if p_store_id is null or not public.is_store_member(p_store_id) then raise exception 'store_access_denied'; end if;
+  if not exists (select 1 from public.stores s where s.id=p_store_id and s.activity='restaurant') then raise exception 'restaurant_activity_required'; end if;
   if coalesce(public.current_store_role(p_store_id),'') not in ('owner','manager','cashier') then raise exception 'restaurant_order_role_not_allowed'; end if;
   if p_status='cancelled' then raise exception 'use_cancel_restaurant_order'; end if;
   if p_status not in ('preparing','ready','delivered','cancelled') then raise exception 'invalid_restaurant_order_status'; end if;
@@ -292,6 +302,7 @@ declare
 begin
   if v_user_id is null then raise exception 'authentication_required'; end if;
   if p_store_id is null or not public.is_store_member(p_store_id) then raise exception 'store_access_denied'; end if;
+  if not exists (select 1 from public.stores s where s.id=p_store_id and s.activity='restaurant') then raise exception 'restaurant_activity_required'; end if;
   v_role := coalesce(public.current_store_role(p_store_id),'');
   if v_role not in ('owner','manager','cashier') then raise exception 'restaurant_settlement_role_not_allowed'; end if;
   if p_date_key is null or p_cash_paid is null or p_cash_paid < 0 then raise exception 'invalid_restaurant_settlement'; end if;
@@ -406,6 +417,7 @@ declare
 begin
   if v_user_id is null then raise exception 'authentication_required'; end if;
   if p_store_id is null or not public.is_store_member(p_store_id) then raise exception 'store_access_denied'; end if;
+  if not exists (select 1 from public.stores s where s.id=p_store_id and s.activity='restaurant') then raise exception 'restaurant_activity_required'; end if;
   v_role := coalesce(public.current_store_role(p_store_id),'');
   if v_role not in ('owner','manager','cashier') then raise exception 'restaurant_cancellation_role_not_allowed'; end if;
   if p_reason is null or length(btrim(p_reason)) not between 3 and 500
