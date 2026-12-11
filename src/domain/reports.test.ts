@@ -489,13 +489,14 @@ describe('التحليلات الزمنية والمطاعم والمخزون و
 
     const report = await buildStoreReport('s1', 'custom', new Date(), { start: '2026-12-06', end: '2026-12-06' })
     expect(report.restaurantSummary).toEqual({ invoiceCount: 1, grossSales: 500, returnedSales: 100, netSales: 400, returnCount: 1 })
-    expect(report).toMatchObject({ sales: 1200, profit: 250, unknownCostSalesTotal: 400 })
+    expect(report).toMatchObject({ sales: 1200, profit: 250, profitAvailable: false, profitAfterPayroll: null, unknownCostSalesTotal: 400 })
     expect(report.dailyTrend).toHaveLength(1)
+    expect(report.productQuantities.map(item => item.productId)).toEqual(['p1'])
     expect(report.dailyTrend[0]).toMatchObject({
       grossSales: 1500, returns: 300, netSales: 1200,
       restaurantGrossSales: 500, restaurantReturns: 100, restaurantNetSales: 400,
       inventoryNetSales: 800, costOfGoods: 600, returnedCost: 120,
-      expenses: 50, damageCost: 20, profit: 250, netPurchaseAmount: 250,
+      expenses: 50, damageCost: 20, profit: 250, profitAvailable: false, netPurchaseAmount: 250,
     })
   })
 
@@ -577,4 +578,47 @@ it('يعرض تحليل العملاء والتنبيهات المبنية عل�
     currentBalance: 80, netSales: 90,
   }])
   expect(report.insights.map(item => item.code)).toEqual(expect.arrayContaining(['negative_profit', 'negative_cash_flow', 'low_stock']))
+})
+
+
+it('reports variant-level stock movements and reorder alerts for clothing and electronics inventory', async () => {
+  const timestamp = '2026-12-06T09:00:00.000Z'
+  const base = { storeId: 's1', createdAt: timestamp, updatedAt: timestamp }
+  await db.products.put({
+    ...base, id: 'phone', name: 'هاتف', quantity: 10, unit: 'piece',
+    unitsPerCarton: 1, stockValue: 10000, lastKnownCost: 1000,
+    retailPrice: 1300, wholesalePrice: 1200, reorderLevel: 5, archived: false,
+  })
+  await db.productVariants.bulkPut([
+    {
+      ...base, id: 'phone-red-128', productId: 'phone', size: '128GB', color: 'أحمر',
+      attributes: { ram: '8GB' }, quantity: 1, stockValue: 1000, unitCost: 1000,
+      retailPrice: 1300, wholesalePrice: 1200, reorderLevel: 2, archived: false,
+    },
+    {
+      ...base, id: 'phone-black-256', productId: 'phone', size: '256GB', color: 'أسود',
+      attributes: { ram: '12GB' }, quantity: 9, stockValue: 9000, unitCost: 1000,
+      retailPrice: 1500, wholesalePrice: 1400, reorderLevel: 2, archived: false,
+    },
+  ])
+  await db.stockMovements.bulkPut([
+    { ...base, id: 'variant-sale', dateKey: '2026-12-06', productId: 'phone', variantId: 'phone-red-128', type: 'sale', quantityChange: -1, costImpact: -1000, referenceId: 'sale' },
+    { ...base, id: 'variant-return', dateKey: '2026-12-06', productId: 'phone', variantId: 'phone-red-128', type: 'sale_return', quantityChange: 1, costImpact: 1000, referenceId: 'return' },
+    { ...base, id: 'variant-purchase', dateKey: '2026-12-06', productId: 'phone', variantId: 'phone-black-256', type: 'purchase', quantityChange: 3, costImpact: 3000, referenceId: 'purchase' },
+  ])
+
+  const report = await buildStoreReport('s1', 'custom', new Date(), { start: '2026-12-06', end: '2026-12-06' })
+  expect(report.stockMovementAnalysis).toHaveLength(1)
+  expect(report.stockMovementAnalysis[0]).toMatchObject({ productId: 'phone', movementCount: 3, quantityChange: 3, costImpact: 3000 })
+  expect(report.variantStockMovementAnalysis).toHaveLength(2)
+  expect(report.variantStockMovementAnalysis.find(item => item.variantId === 'phone-red-128')).toMatchObject({
+    productName: 'هاتف', variantLabel: '128GB · أحمر · ram: 8GB',
+    movementCount: 2, quantityChange: 0, byType: { sale: -1, sale_return: 1 },
+  })
+  expect(report.lowStockAnalysis).toEqual([{
+    key: 'variant:phone-red-128', productId: 'phone', variantId: 'phone-red-128',
+    productName: 'هاتف', variantLabel: '128GB · أحمر · ram: 8GB',
+    quantity: 1, reorderLevel: 2, shortage: 1,
+  }])
+  expect(report.insights.find(item => item.code === 'low_stock')?.detail).toContain('0 صنفاً و1 خياراً')
 })
