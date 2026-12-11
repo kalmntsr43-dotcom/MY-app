@@ -1255,4 +1255,28 @@ input:focus, select:focus, textarea:focus {
     background:#fff !important;
     font-family:Arial,sans-serif !important;
   }
+  .page-reports,
+  .page-reports * { visibility:visible !important; }
+  .page-reports {
+    display:block !important;
+    position:absolute !important;
+    inset:0 auto auto 0 !important;
+    width:100% !important;
+    max-width:none !important;
+    margin:0 !important;
+    padding:0 !important;
+    color:#111 !important;
+    background:#fff !important;
+    font-family:Arial,sans-serif !important;
+  }
+  .page-reports .report-actions { display:none !important; }
+  .page-reports section,
+  .page-reports article { break-inside:avoid; box-shadow:none !important; color:#111 !important; border-color:#ddd !important; }
+  .page-reports .overflow-x-auto { overflow:visible !important; }
+  .page-reports table { width:100% !important; min-width:0 !important; }
+  .page-reports th,
+  .page-reports td { color:#111 !important; border-color:#ddd !important; }
+  .page-reports .bg-gradient-to-br { background:#fff !important; color:#111 !important; }
+  .page-reports .bg-slate-50,
+  .page-reports .bg-white { background:#fff !important; }
 }
