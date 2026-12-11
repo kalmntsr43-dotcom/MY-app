@@ -553,7 +553,7 @@ it('يعرض تحليل العملاء والتنبيهات المبنية عل�
   await db.sales.put({
     ...base, id: 'customer-sale', dateKey: '2026-12-06', customerId: 'customer-1',
     status: 'confirmed', idempotencyKey: 'customer-sale', subtotal: 100, discount: 0,
-    total: 100, cashPaid: 40, creditPaid: 60,
+    total: 100, cashPaid: 20, creditPaid: 80,
     lines: [{ lineId: 'customer-sale-line', productId: 'p1', quantity: 1, enteredQuantity: 1, enteredUnit: 'piece', unitPrice: 100, lineTotal: 100, cost: 50, costKnown: true }],
   })
   await db.saleReturns.put({
@@ -563,16 +563,17 @@ it('يعرض تحليل العملاء والتنبيهات المبنية عل�
   })
   await db.debts.put({
     ...base, id: 'customer-debt', partyType: 'customer', partyId: 'customer-1',
-    referenceId: 'customer-sale', dateKey: '2026-12-06', originalAmount: 60,
+    referenceId: 'customer-sale', dateKey: '2026-12-06', originalAmount: 80,
     remainingAmount: 80, settled: false,
   })
+  await db.cashMovements.put({ ...base, id: 'customer-refund-cash', dateKey: '2026-12-06', type: 'sale_return', direction: 'out', amount: 10, referenceId: 'customer-return', description: 'رد نقدي للعميل' })
   await db.expenses.put({ ...base, id: 'large-expense', dateKey: '2026-12-06', amount: 200, category: 'تشغيل' })
   await db.cashMovements.put({ ...base, id: 'cash-out', dateKey: '2026-12-06', type: 'withdrawal', direction: 'out', amount: 50, referenceId: 'cash', description: 'مصروف نقدي' })
 
   const report = await buildStoreReport('s1', 'custom', new Date(), { start: '2026-12-06', end: '2026-12-06' })
   expect(report.customerSalesAnalysis).toEqual([{
     customerId: 'customer-1', name: 'ليلى', phone: '700000000',
-    invoiceCount: 1, grossSales: 100, returnedSales: 10, creditSales: 60,
+    invoiceCount: 1, grossSales: 100, returnedSales: 10, creditSales: 80,
     currentBalance: 80, netSales: 90,
   }])
   expect(report.insights.map(item => item.code)).toEqual(expect.arrayContaining(['negative_profit', 'negative_cash_flow', 'low_stock']))
