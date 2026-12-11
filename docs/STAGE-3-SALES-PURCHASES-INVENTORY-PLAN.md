@@ -2,7 +2,7 @@
 
 - Date: 2026-12-11
 - Branch: `master`
-- Status: IN PROGRESS — active route audit passed; first purchase and inventory reliability fixes and exact gram-purchase costing are implemented and verified. POS sale lifecycle remains the next work package.
+- Status: IN PROGRESS — local acceptance, cloud invoice parity and live migration verification have advanced; closure remains blocked by remaining cloud/local policy parity and migration-history reconciliation. Physical device testing and deployment are separately deferred.
 - Scope: the operational cycle from POS/cart checkout through supplier goods receipt and stock control. Stage 4 remains responsible for the broader accounting, cash, profit and financial reporting expansion.
 - Release boundary: no Vercel deployment or public release in this stage.
 
@@ -76,6 +76,21 @@ Do not rewrite these paths blindly. Inspect, test, then close specific gaps.
 
 ### Next implementation focus
 - Continue with POS checkout, cart quantity and price mapping, discounts, customer credit, negative-stock policy, scanner selection, duplicate submission and retry/conflict acceptance.
+
+### Latest engineering audit and fixes
+
+- Added mixed-sale/purchase acceptance including closed-day replay, credit-limit rollback and cancellation rejection after partial customer/supplier settlements. Corrected the UUID test fixture that was causing the production TypeScript build to fail. Run `48808920870` passed both jobs.
+- Reversal variant updates now carry schemaVersion 1. Inventory count/damage dependency checks wait for the same-store variant mapping. Run `48809162600` passed all 600 application tests and the isolated DB gate.
+- Cloud invoice validation now matches the local cumulative net discount allocation and exact gram purchase pricing (YER/kg); purchase fallback costs preserve their correct unit basis. Both sale and purchase require selection of active variants. Run `48810101786` passed 600 application tests, 39 SQL test files and 562 SQL assertions, migration rebuild, authorization and concurrency gates.
+- Applied and verified on the approved live Supabase project: `allow_variant_reactivation_after_sale_reversal` (live version `20261211150926`, repo file version `20261211170000`) and `stage3_invoice_contract_parity` (live version `20261211151047`, repo file version `20261211171000`). Verified function definitions and denial of anonymous execution; live sales and purchases were still zero. No production test data was inserted.
+- Commit `1176c82f857958709e5459ca6899f0e45db149e0` implements grouped sale cost allocation and customer credit-limit enforcement on the cloud side and preserves the parent's carrying value when one variant uses a reference cost. Run `48811259276` passed 65 application test files / 601 tests, lint and build; isolated DB validation was still in progress at this checkpoint. Do not apply its new migration before full CI passes.
+
+### Explicit remaining engineering gates
+
+- Resolve cloud/local negative-stock policy differences (including variant non-negative constraints and negative-stock recovery valuation) and verify cash underflow / day-close behavior on the actual server paths. These are observed contract differences, not merely cosmetic tasks.
+- Reconcile migration history after comparing complete SQL bodies and dependency order: the live ledger currently uses different migration version IDs for several repository files and contains historical entries not directly matched by filename. Do not run a bulk migration push or rewrite history blindly.
+- Verify end-to-end browser interactions and complete offline reactivation ordering across archive/reversal/retry. Existing source-level UI regression tests are not physical device or full browser journey evidence.
+- Owner Android/iPhone acceptance and Vercel deployment remain explicitly deferred to release stage 10. Stage 3 is not closed.
 
 ## Work packages
 
