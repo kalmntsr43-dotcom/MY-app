@@ -259,14 +259,17 @@ export default function ShopWorkspace() {
         // The pull cursor advances only after each complete local transaction commits.
         await processStoreSync(store.id)
         const refreshedStore = await db.stores.get(store.id)
+        if (!active) return
         if (refreshedStore && refreshedStore.syncStatus !== store.syncStatus) setStore(refreshedStore)
         setSyncNotice('')
         setProductSyncConflict(null)
       } catch (caught) {
         // Keep local data and the durable outbox intact, but surface blocked sync
         // states so the owner knows the device is not yet synchronized.
+        if (!active) return
         setSyncNotice(caught instanceof Error ? caught.message : 'تعذرت مزامنة بيانات المحل؛ ستتم إعادة المحاولة لاحقاً.')
         const conflict = await getProductSyncConflict(store.id)
+        if (!active) return
         if (conflict) {
           const product = conflict.payload.product as Record<string, unknown> | undefined
           setProductSyncConflict({
