@@ -28,7 +28,7 @@ const emptyData: DashboardData = {
 
 const shortcuts = [
   { to: '/cash', title: 'الصندوق وإقفال اليوم', detail: 'راجع النقد والمصروفات وطابق الرصيد', icon: Wallet },
-  { to: '/products', title: 'إدارة الأصناف', detail: 'راجع الأسعار والباركود ووحدات التعبئة', icon: Package },
+  { to: '/products', title: 'إدارة الأصناف', detail: 'راجع المنتجات والأسعار وتفاصيل الأصناف', icon: Package },
   { to: '/purchases', title: 'تسجيل مشتريات', detail: 'أضف فاتورة توريد جديدة', icon: Plus },
   { to: '/inventory', title: 'مراجعة المخزون', detail: 'تابع الكميات والنواقص والجرد', icon: Boxes },
   { to: '/debts', title: 'متابعة الديون', detail: 'تحصيل العملاء وسداد الموردين', icon: HandCoins },
@@ -106,6 +106,25 @@ export function HomeDashboard({ store }: Props) {
           </ol>
         </section>
       )}
+      <section className="mt-6" aria-labelledby="work-shortcuts-title">
+        <div className="mb-3">
+          <h2 id="work-shortcuts-title" className="text-lg font-black text-[#0f2238]">ماذا تريد أن تنجز؟</h2>
+          <p className="mt-1 text-xs text-slate-500">اختصارات مباشرة للمهام المتكررة</p>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          {shortcuts.map((item) => {
+            const Icon = item.icon
+            return (
+              <NavLink key={item.to} to={item.to} className="group flex min-h-24 items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-[0_2px_10px_rgba(15,34,56,0.03)] transition hover:-translate-y-0.5 hover:border-[#0f2a47]/30 hover:shadow-md">
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#f3f6f9] text-[#0f2a47] transition group-hover:bg-[#0f2a47] group-hover:text-white"><Icon size={20} /></span>
+                <span className="min-w-0"><strong className="block text-sm text-slate-900">{item.title}</strong><span className="mt-1 block text-xs leading-5 text-slate-500">{item.detail}</span></span>
+                <ArrowLeft className="mr-auto shrink-0 text-slate-300 transition group-hover:text-[#0f2a47]" size={17} />
+              </NavLink>
+            )
+          })}
+        </div>
+      </section>
+
       <section className="mt-6" aria-labelledby="today-summary-title" aria-busy={loading}>
         <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
           <div>
@@ -218,24 +237,7 @@ export function HomeDashboard({ store }: Props) {
         </section>
       )}
 
-      <section className="mt-6" aria-labelledby="work-shortcuts-title">
-        <div className="mb-3">
-          <h2 id="work-shortcuts-title" className="text-lg font-black text-[#0f2238]">ماذا تريد أن تنجز؟</h2>
-          <p className="mt-1 text-xs text-slate-500">اختصارات مباشرة للمهام المتكررة</p>
-        </div>
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          {shortcuts.map((item) => {
-            const Icon = item.icon
-            return (
-              <NavLink key={item.to} to={item.to} className="group flex min-h-24 items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-[0_2px_10px_rgba(15,34,56,0.03)] transition hover:-translate-y-0.5 hover:border-[#0f2a47]/30 hover:shadow-md">
-                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#f3f6f9] text-[#0f2a47] transition group-hover:bg-[#0f2a47] group-hover:text-white"><Icon size={20} /></span>
-                <span className="min-w-0"><strong className="block text-sm text-slate-900">{item.title}</strong><span className="mt-1 block text-xs leading-5 text-slate-500">{item.detail}</span></span>
-                <ArrowLeft className="mr-auto shrink-0 text-slate-300 transition group-hover:text-[#0f2a47]" size={17} />
-              </NavLink>
-            )
-          })}
-        </div>
-      </section>
+
 
       {!loading && !error && data.topProduct && (
         <section className="mt-5 flex items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4">
