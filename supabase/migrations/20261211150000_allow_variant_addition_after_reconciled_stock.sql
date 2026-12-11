@@ -53,8 +53,8 @@ declare
   v_user_id uuid := auth.uid();
   v_remote_variant_id uuid;
   v_product public.products%rowtype;
-  v_variant_quantity numeric(20,0);
-  v_variant_stock_value numeric(20,0);
+  v_variant_quantity numeric;
+  v_variant_stock_value numeric;
   v_active_variant_count bigint;
   v_existing public.sync_entity_mappings%rowtype;
   v_receipt public.sync_event_receipts%rowtype;
@@ -163,7 +163,9 @@ begin
     and pv.product_id=p_remote_product_id
     and not pv.archived;
 
-  if v_variant_quantity <> v_product.quantity
+  if v_product.quantity <> trunc(v_product.quantity)
+     or v_variant_quantity <> trunc(v_variant_quantity)
+     or v_variant_quantity <> v_product.quantity
      or v_variant_stock_value <> v_product.stock_value then
     raise exception 'variant_parent_stock_does_not_match_active_variant_aggregate'
       using errcode = '23514';
