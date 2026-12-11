@@ -375,6 +375,20 @@ export default function ShopWorkspace() {
 
   if (loading) return <LoadingWorkspace />
   if (error) return <WorkspaceError message={error} retry={() => void loadStore()} />
+  if (!store && availableStores.length > 0) {
+    return (
+      <main dir="rtl" className="mx-auto max-w-xl space-y-4 p-6">
+        <h1 className="text-xl font-bold">اختر المحل الذي تريد فتحه</h1>
+        {availableStores.map(item => (
+          <button key={item.id} type="button" className="block w-full rounded-xl border bg-white p-4 text-right font-bold" onClick={() => {
+            setStore(item)
+            localStorage.setItem(activeStoreKey.current, item.id)
+          }}>{item.name}</button>
+        ))}
+        <button type="button" onClick={() => void handleSignOut()} className="rounded-xl border px-4 py-2">تسجيل الخروج</button>
+      </main>
+    )
+  }
   if (!store) {
     return (
       <div dir="rtl" className="min-h-screen bg-[#f3f6f9]">
