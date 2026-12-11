@@ -1,6 +1,6 @@
 begin;
 
-select plan(17);
+select plan(18);
 
 insert into auth.users (
   id,aud,role,email,encrypted_password,email_confirmed_at,
@@ -59,7 +59,7 @@ select set_config(
   (public.create_restaurant_order(
     '10000000-0000-4000-8000-000000000294',
     'restaurant-finance-order-294',null,'طاولة 2',null,
-    '[{"menuItemId":"20000000-0000-4000-8000-000000000294","portionId":"30000000-0000-4000-8000-000000000294","quantity":1,"addons":[{"addonId":"40000000-0000-4000-8000-000000000294"}]}]'::jsonb
+    '[{"menuItemId":"20000000-0000-4000-8000-000000000294","portionId":"30000000-0000-4000-8000-000000000294","quantity":2,"addons":[{"addonId":"40000000-0000-4000-8000-000000000294"}]}]'::jsonb
   )->>'orderId'),
   true
 );
@@ -91,7 +91,7 @@ select set_config(
   public.settle_restaurant_order(
     '10000000-0000-4000-8000-000000000294',
     current_setting('test.order_id')::uuid,
-    date '2026-12-11',3000,
+    date '2026-12-11',7000,
     '50000000-0000-4000-8000-000000000294'
   )::text,
   true
@@ -99,9 +99,15 @@ select set_config(
 
 select is(
   (current_setting('test.settlement')::jsonb->>'creditPaid')::bigint,
-  3000::bigint,
-  'settlement splits 3000 cash and 3000 customer credit'
+  5000::bigint,
+  'settlement splits 7000 cash and 5000 customer credit'
 );
+select is(
+  (select total_yer from public.restaurant_orders where store_id='10000000-0000-4000-8000-000000000294' and id=current_setting('test.order_id')::uuid),
+  12000::bigint,
+  'restaurant order quantity multiplies portion and add-on prices'
+);
+
 select is(
   (select count(*) from public.sales
    where store_id='10000000-0000-4000-8000-000000000294'
@@ -119,21 +125,21 @@ select is(
 select is(
   (select balance from public.cash_accounts
    where store_id='10000000-0000-4000-8000-000000000294'),
-  3000::bigint,
+  7000::bigint,
   'cash account receives only the cash-paid amount'
 );
 select is(
   (select balance from public.customers
    where store_id='10000000-0000-4000-8000-000000000294'
      and id='50000000-0000-4000-8000-000000000294'),
-  3000::bigint,
+  5000::bigint,
   'customer balance receives the credit portion'
 );
 select is(
   (public.settle_restaurant_order(
     '10000000-0000-4000-8000-000000000294',
     current_setting('test.order_id')::uuid,
-    date '2026-12-12',3000,
+    date '2026-12-12',7000,
     '50000000-0000-4000-8000-000000000294'
   )->>'replayed')::boolean,
   true,
@@ -143,7 +149,7 @@ select throws_ok(
   $$ select public.settle_restaurant_order(
     '10000000-0000-4000-8000-000000000294',
     current_setting('test.order_id')::uuid,
-    date '2026-12-11',4000,
+    date '2026-12-11',8000,
     '50000000-0000-4000-8000-000000000294'
   ) $$,
   'P0001','restaurant_settlement_payload_mismatch',
@@ -161,7 +167,7 @@ select set_config(
 );
 select is(
   (current_setting('test.refund')::jsonb->>'refundAmount')::bigint,
-  3000::bigint,
+  7000::bigint,
   'refund returns only cash actually collected; unpaid credit is cleared'
 );
 select is(
