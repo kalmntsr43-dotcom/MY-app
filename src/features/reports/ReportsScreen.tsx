@@ -238,6 +238,24 @@ export function ReportsScreen({ store }: Props) {
             <p className="mt-3 text-[11px] leading-6 text-slate-500 dark:text-slate-400">الربح الزمني تقديري للأصناف فقط؛ لا يشمل مبيعات المطاعم غير المحسوبة بتكلفة الوصفات ولا مصروف الأجور. لا تمثل الأعمدة رصيد الصندوق.</p>
           </section>
 
+          <section className="mt-6 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-[#10243A]">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="font-bold text-[#16324F] dark:text-slate-100">مؤشرات وتنبيهات ذكية</h2>
+              <span className="text-xs text-slate-500">مبنية على السجلات الفعلية، وليست توقعات</span>
+            </div>
+            {report.insights.length === 0 ? (
+              <p className="mt-3 rounded-xl bg-slate-50 p-4 text-sm text-slate-600 dark:bg-white/5 dark:text-slate-300">لا توجد مؤشرات تحتاج إلى انتباه في الفترة المحددة وفق البيانات المتاحة.</p>
+            ) : (
+              <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                {report.insights.map((item) => (
+                  <article key={item.code} className={'rounded-xl border p-3 ' + (item.level === 'warning' ? 'border-amber-200 bg-amber-50 text-amber-950 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-100' : 'border-sky-200 bg-sky-50 text-sky-950 dark:border-sky-800 dark:bg-sky-950/30 dark:text-sky-100')}>
+                    <div className="flex items-start gap-2"><AlertTriangle size={17} className="mt-0.5 shrink-0"/><div><h3 className="text-sm font-bold">{item.title}</h3><p className="mt-1 text-xs leading-6">{item.detail}</p></div></div>
+                  </article>
+                ))}
+              </div>
+            )}
+          </section>
+
           {report.unresolvedCancellationCount > 0 && <p role="alert" className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">تعذر تحديد تاريخ عكس {report.unresolvedCancellationCount} فاتورة ملغاة من السجلات. استُبعدت مؤقتاً من الأرقام؛ التقرير التاريخي يحتاج إلى مراجعة قبل الاعتماد.</p>}
           {(report.periodClosingCustomerDebt === null || report.periodClosingSupplierDebt === null) && <p role="alert" className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">تعذر مطابقة بعض الديون التاريخية مع سجلاتها؛ الأرصدة غير المتاحة لم تُقدّر أو تستبدل بالرصيد الحالي.</p>}
           {report.payrollSyncMismatch && <p role="alert" className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">سجل الأجور السحابي لا يطابق النسخة المالية المحلية بعد. زامن المحل وأعد تحميل التقرير؛ الربح بعد الأجور غير متاح مؤقتاً.</p>}
@@ -486,6 +504,35 @@ export function ReportsScreen({ store }: Props) {
                       <td className="px-4 py-3.5 font-bold tabular-nums">{formatMoney(item.netPurchaseAmount)}</td>
                       <td className="px-4 py-3.5 tabular-nums">{formatMoney(item.cashPaid)}</td>
                       <td className="px-4 py-3.5 tabular-nums">{formatMoney(item.creditPaid)}</td>
+                    </tr>
+                  ))}</tbody>
+                </table>
+              </div>
+            )}
+          </section>
+
+          <section className="mt-7 overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-[#10243A]">
+            <div className="border-b border-slate-100 px-5 py-4 dark:border-slate-700">
+              <h2 className="font-bold text-[#16324F] dark:text-slate-100">تحليل العملاء والمبيعات الآجلة</h2>
+              <p className="mt-1 text-xs leading-6 text-slate-500">المبيعات والمرتجعات تخص الفترة المحددة؛ الرصيد الحالي يعرض ما تبقى على العميل الآن، وليس رصيده التاريخي في نهاية الفترة.</p>
+            </div>
+            {report.customerSalesAnalysis.length === 0 ? (
+              <p className="m-4 rounded-2xl border border-dashed border-slate-300 p-7 text-center text-sm text-slate-500">لا توجد مبيعات آجلة أو أرصدة عملاء مسجلة في هذه الفترة.</p>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="min-w-[900px] w-full text-right text-sm">
+                  <thead><tr className="bg-slate-50 text-xs text-slate-500 dark:bg-white/5 dark:text-slate-300">
+                    <th className="px-4 py-3 font-semibold">العميل</th><th className="px-4 py-3 font-semibold">الفواتير</th><th className="px-4 py-3 font-semibold">إجمالي المبيعات</th><th className="px-4 py-3 font-semibold">المرتجعات</th><th className="px-4 py-3 font-semibold">الصافي</th><th className="px-4 py-3 font-semibold">مبيعات آجلة</th><th className="px-4 py-3 font-semibold">الرصيد الحالي</th>
+                  </tr></thead>
+                  <tbody>{report.customerSalesAnalysis.map((item) => (
+                    <tr key={item.customerId} className="border-t border-slate-100 dark:border-slate-700">
+                      <td className="px-4 py-3.5 font-bold">{item.name}{item.phone && <span className="block text-xs font-normal text-slate-500">{item.phone}</span>}</td>
+                      <td className="px-4 py-3.5 tabular-nums">{item.invoiceCount}</td>
+                      <td className="px-4 py-3.5 tabular-nums">{formatMoney(item.grossSales)}</td>
+                      <td className="px-4 py-3.5 tabular-nums">{formatMoney(item.returnedSales)}</td>
+                      <td className="px-4 py-3.5 font-bold tabular-nums">{formatMoney(item.netSales)}</td>
+                      <td className="px-4 py-3.5 tabular-nums">{formatMoney(item.creditSales)}</td>
+                      <td className="px-4 py-3.5 font-bold tabular-nums">{formatMoney(item.currentBalance)}</td>
                     </tr>
                   ))}</tbody>
                 </table>
