@@ -109,7 +109,8 @@ export function allocateStockCost(
 
 /**
  * Converts a purchase unit cost into the product's fallback cost basis:
- * per piece for piece stock, or per kilogram for gram stock.
+ * per piece for piece stock, or per kilogram for gram stock. For a gram-entered
+ * purchase line, unitCostYer is deliberately still the per-kilogram price.
  * The actual purchase line total remains authoritative for stock value.
  */
 export function calculateLastKnownCost(
