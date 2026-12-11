@@ -2381,4 +2381,25 @@ describe('معاملات المرحلة 2A', () => {
     expect(await db.stockCounts.count()).toBe(1)
     expect(await db.damages.count()).toBe(1)
   })
+  it('يطابق تقريب تكلفة مرتجع البيع مع PostgreSQL باستخدام التقريب للأسفل التراكمي', async () => {
+    const { store, product } = await seedStore()
+    await db.products.update(product.id, { quantity: 3, stockValue: 2, lastKnownCost: 1 })
+    const sale = await createSale({
+      storeId: store.id, lines: [{ productId: product.id, quantity: 3, unitPrice: 100 }],
+      cashPaid: 300, creditPaid: 0, idempotencyKey: 'sale-return-floor-opening',
+    })
+    expect(sale.lines[0].cost).toBe(2)
+    const firstReturn = await createSaleReturn({
+      storeId: store.id, saleId: sale.id, lines: [{ productId: product.id, saleLineId: sale.lines[0].lineId, quantity: 1 }],
+      refundMode: 'cash', allowNegativeCash: true, idempotencyKey: 'sale-return-floor-first',
+    })
+    expect(firstReturn.lines[0].cost).toBe(0)
+    expect((await db.products.get(product.id))?.stockValue).toBe(0)
+    const secondReturn = await createSaleReturn({
+      storeId: store.id, saleId: sale.id, lines: [{ productId: product.id, saleLineId: sale.lines[0].lineId, quantity: 1 }],
+      refundMode: 'cash', allowNegativeCash: true, idempotencyKey: 'sale-return-floor-second',
+    })
+    expect(secondReturn.lines[0].cost).toBe(1)
+    expect((await db.products.get(product.id))?.stockValue).toBe(1)
+  })
 })
