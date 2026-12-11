@@ -52,7 +52,6 @@ The product and variant UI is implemented in `src/features/products/ProductsScre
 
 ## Remaining acceptance work
 
-- Confirm the corrected full CI run passes all application and database tests.
 - Review product/variant barcode scanning in the live UI with representative products.
 - Continue the remaining product lifecycle and activity-specific acceptance matrix without changing existing stock through product editing.
 - Complete the wider product acceptance matrix (including create/edit/archive, purchase receipt, POS scan, return, count, damage and reports) before declaring the entire stage complete.
