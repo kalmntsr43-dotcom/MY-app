@@ -1,14 +1,22 @@
 import type { Product, SaleQuantityUnit } from '../../domain/types'
+import { calculatePackageLineTotal, calculatePerKilogramLineTotal } from '../../domain/quantity'
 
 export function getPurchaseUnits(stockUnit: Product['unit']): SaleQuantityUnit[] {
   return stockUnit === 'gram'
-    ? ['kilogram', 'half_kilogram', 'quarter_kilogram']
+    ? ['kilogram', 'half_kilogram', 'quarter_kilogram', 'gram']
     : ['piece', 'carton']
+}
+
+export function calculatePurchaseLineTotal(quantity: number, unitCost: number, unit: SaleQuantityUnit = 'piece'): number {
+  return unit === 'gram'
+    ? calculatePerKilogramLineTotal(quantity, unitCost)
+    : calculatePackageLineTotal(quantity, unitCost)
 }
 
 export interface PurchaseDraftAmountLine {
   quantity: number
   unitCost: number
+  unit?: SaleQuantityUnit
 }
 
 export interface PurchaseSettlement {
@@ -27,7 +35,7 @@ export function calculatePurchaseDraftTotal(lines: readonly PurchaseDraftAmountL
     if (!Number.isSafeInteger(line.unitCost) || line.unitCost < 0) {
       throw new Error('تكلفة الشراء يجب أن تكون عدداً صحيحاً غير سالب')
     }
-    const lineTotal = line.quantity * line.unitCost
+    const lineTotal = calculatePurchaseLineTotal(line.quantity, line.unitCost, line.unit)
     if (!Number.isSafeInteger(lineTotal)) throw new Error('إجمالي سطر الشراء يتجاوز الحد المالي المسموح')
     total += lineTotal
     if (!Number.isSafeInteger(total)) throw new Error('إجمالي فاتورة الشراء يتجاوز الحد المالي المسموح')
