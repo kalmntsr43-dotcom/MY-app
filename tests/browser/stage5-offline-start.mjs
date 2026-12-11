@@ -97,7 +97,7 @@ try{
   }
   assert.equal(committed,true)
   // Wait for the local worker's acknowledgement, not just the server commit.
-  await page.waitForFunction(()=>new Promise((resolve,reject)=>{
+  const readQuiescent=()=>page.evaluate(()=>new Promise((resolve,reject)=>{
     const request=indexedDB.open('daftar-al-mahall-v2')
     request.onerror=()=>reject(request.error)
     request.onsuccess=()=>{
@@ -109,11 +109,22 @@ try{
       transaction.onerror=()=>{db.close();reject(transaction.error)}
     }
   }))
+  let quiescent=false
+  for(let i=0;i<100;i++){quiescent=await readQuiescent();if(quiescent)break;await new Promise(r=>setTimeout(r,200))}
+  assert.equal(quiescent,true,'local operations must be durably acknowledged before export')
   await page.goto(origin+'/settings')
   await page.locator('.workspace-shell').waitFor()
-  const portableDownload=page.waitForEvent('download')
-  await page.getByRole('button',{name:'تصدير نسخة النقل',exact:true}).click()
-  const portable=await portableDownload
+  const downloadOrError=async button=>{
+    const result=Promise.race([
+      page.waitForEvent('download').then(download=>({download})),
+      page.getByRole('alert').filter({hasText:/./}).waitFor().then(async()=>({error:await page.getByRole('alert').filter({hasText:/./}).last().innerText()})),
+    ])
+    await page.getByRole('button',{name:button,exact:true}).click()
+    const value=await result
+    if(value.error)throw new Error('Stage5 archive export: '+value.error)
+    return value.download
+  }
+  const portable=await downloadOrError('تصدير نسخة النقل')
   const portablePath=await portable.path()
   assert.ok(portablePath)
   const portableSection=page.locator('section').filter({has:page.getByRole('heading',{name:'نقل البيانات إلى جهاز آخر',exact:true})})
@@ -133,9 +144,7 @@ try{
   assert.equal(await receiptText.innerText(),firstReceipt)
   console.log('PASS Stage 5: portable archive diagnostic and immutable owner-scoped review receipt against actual owned cloud snapshot; HOLD and no business mutations.')
 
-  const recoveryDownload=page.waitForEvent('download')
-  await page.getByRole('button',{name:'تصدير النسخة الاحتياطية',exact:true}).click()
-  const recovery=await recoveryDownload
+  const recovery=await downloadOrError('تصدير النسخة الاحتياطية')
   const recoveryPath=await recovery.path()
   assert.ok(recoveryPath)
   const recoveryBytes=await (await import('node:fs/promises')).readFile(recoveryPath)

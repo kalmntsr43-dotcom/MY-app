@@ -112,6 +112,13 @@ function validateRows(tables: Record<string, unknown[]>): string | null {
       keys.add(key)
 
       if (tableName === 'stores') continue
+      // The durable onboarding marker intentionally uses a reserved namespace
+      // rather than a business storeId. Preserve only the exact opening marker
+      // referring to a store included in this same-device archive.
+      if (tableName === 'operations' && item.storeId === 'setup' &&
+          item.operation === 'opening' && typeof item.referenceId === 'string' &&
+          storeIds.has(item.referenceId) && typeof item.idempotencyKey === 'string' &&
+          item.idempotencyKey.trim()) continue
       if (typeof item.storeId !== 'string' || !storeIds.has(item.storeId)) {
         return `يحتوي جدول ${tableName} على سجل تابع لمحل غير موجود`
       }
@@ -128,7 +135,7 @@ function validateRows(tables: Record<string, unknown[]>): string | null {
   const validVariantLine = (line: unknown, storeId: unknown) => {
     if (!line || typeof line !== 'object') return false
     const item = line as Record<string, unknown>
-    if (item.variantId === undefined) return true
+    if (item.variantId == null) return true
     const variant = findOwned('productVariants', item.variantId, storeId) as Record<string, unknown> | undefined
     return Boolean(variant && variant.productId === item.productId)
   }
@@ -147,7 +154,7 @@ function validateRows(tables: Record<string, unknown[]>): string | null {
   }
   for (const tableName of ['damages', 'stockMovements', 'stockCounts'] as const) {
     for (const row of tables[tableName] as Array<Record<string, unknown>>) {
-      if (row.variantId !== undefined) {
+      if (row.variantId != null) {
         const variant = findOwned('productVariants', row.variantId, row.storeId) as Record<string, unknown> | undefined
         if (!variant || variant.productId !== row.productId) {
           return `يوجد مرجع متغير صنف غير صالح في جدول ${tableName}`
@@ -172,14 +179,14 @@ function validateRows(tables: Record<string, unknown[]>): string | null {
     if (!findOwned('employees', entry.employeeId, entry.storeId)) {
       return 'يوجد قيد موظف مرتبط بموظف غير موجود أو تابع لمحل آخر'
     }
-    if (entry.workEntryId !== undefined) {
+    if (entry.workEntryId != null) {
       const workEntry = findOwned('employeeWorkEntries', entry.workEntryId, entry.storeId) as Record<string, unknown> | undefined
       if (!workEntry || workEntry.employeeId !== entry.employeeId) {
         return 'يوجد قيد موظف مرتبط بسجل دوام غير متطابق'
       }
     }
     for (const reference of [entry.relatedEntryId, entry.reversalOfId]) {
-      if (reference !== undefined) {
+      if (reference != null) {
         const related = findOwned('employeeLedgerEntries', reference, entry.storeId) as Record<string, unknown> | undefined
         if (!related || related.employeeId !== entry.employeeId) {
           return 'يوجد قيد موظف مرتبط بقيد آخر غير متطابق'

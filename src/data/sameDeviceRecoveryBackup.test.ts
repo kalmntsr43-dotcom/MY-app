@@ -35,6 +35,35 @@ describe('استعادة النسخة على الجهاز نفسه', () => {
     await expect(createSameDeviceRecoveryBackup(deviceId)).rejects.toThrow('متغير صنف مرتبط بمنتج غير موجود')
   })
 
+  it('preserves the genuine reserved onboarding marker in a same-device archive', async () => {
+    await seedStore()
+    await db.operations.put({id:'setup-marker',storeId:'setup',operation:'opening',
+      referenceId:'store-1',idempotencyKey:'setup-key',dateKey:'2026-12-10',
+      createdAt:timestamp,updatedAt:timestamp})
+    const backup=await createSameDeviceRecoveryBackup(deviceId)
+    expect(backup.tables.operations).toHaveLength(1)
+    await db.operations.clear()
+    await restoreSameDeviceRecoveryBackup(backup,deviceId)
+    expect(await db.operations.get('setup-marker')).toMatchObject({referenceId:'store-1',idempotencyKey:'setup-key'})
+  })
+
+  it('rejects a reserved onboarding marker referring to an absent store', async () => {
+    await seedStore()
+    await db.operations.put({id:'bad-setup',storeId:'setup',operation:'opening',
+      referenceId:'not-in-archive',idempotencyKey:'setup-key',dateKey:'2026-12-10',
+      createdAt:timestamp,updatedAt:timestamp})
+    await expect(createSameDeviceRecoveryBackup(deviceId)).rejects.toThrow('محل غير موجود')
+  })
+
+  it('accepts a cloud stock movement with no optional variant', async () => {
+    await seedStore()
+    await db.stockMovements.put({id:'stock-1',storeId:'store-1',productId:'product-1',
+      variantId:null as unknown as undefined,type:'purchase',quantityChange:1,costImpact:100,
+      carryingValueImpact:100,referenceId:'purchase-1',createdAt:timestamp,updatedAt:timestamp})
+    const backup=await createSameDeviceRecoveryBackup(deviceId)
+    expect((await validateSameDeviceRecoveryBackup(backup,deviceId)).valid).toBe(true)
+  })
+
   it('ينشئ نسخة تشمل الجداول الثلاثين وبصمة سلامة', async () => {
     await seedStore()
     const backup = await createSameDeviceRecoveryBackup(deviceId)
