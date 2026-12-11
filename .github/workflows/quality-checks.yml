@@ -100,6 +100,7 @@ jobs:
           test "${#files[@]}" -eq 1
           cp scripts/stage7/account-entitlement-guard.sql "${files[0]}"
           cp scripts/stage7/account-entitlement-guard.test.sql supabase/tests/493_stage7_account_entitlement_guard.test.sql
+          cp scripts/stage7/activation-management.test.sql supabase/tests/494_stage7_activation_management.test.sql
       - name: Apply every migration from an empty database
         run: supabase db reset --local
       - name: Report SECURITY DEFINER privileges on isolated local database
