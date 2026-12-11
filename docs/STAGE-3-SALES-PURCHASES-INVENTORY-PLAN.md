@@ -2,7 +2,7 @@
 
 - Date: 2026-12-11
 - Branch: `master`
-- Status: IN PROGRESS — implementation starts only after Stage 2 engineering acceptance passed.
+- Status: IN PROGRESS — active route audit passed; first purchase and inventory reliability fixes and exact gram-purchase costing are implemented and verified. POS sale lifecycle remains the next work package.
 - Scope: the operational cycle from POS/cart checkout through supplier goods receipt and stock control. Stage 4 remains responsible for the broader accounting, cash, profit and financial reporting expansion.
 - Release boundary: no Vercel deployment or public release in this stage.
 
@@ -30,6 +30,30 @@ The current repository already contains:
 - Sale/purchase returns, cancellations, debt and cash side-effects in the domain layer.
 
 Do not rewrite these paths blindly. Inspect, test, then close specific gaps.
+
+
+## Initial execution log
+
+### Active workflow audit
+- `ShopWorkspace.tsx` routes `/pos` to `QuickSaleScreen`, `/purchases` to `PurchasesScreen`, and `/inventory` to `InventoryScreen`.
+- POS checkout calls `createSale` through `executeWithOperationIntent`.
+- Purchase submission calls `createPurchase` through `executeWithOperationIntent`.
+- Stock count and damage call their domain commands through `executeWithOperationIntent`.
+- The active screens therefore use the intended domain commands and local operation-intent recovery; this work preserves those paths rather than adding a second write path.
+
+### Implemented fixes
+1. Purchase screen data-load errors are isolated from transaction errors. A failed post-save refresh no longer reports that the purchase itself failed after it was already committed; a retry control is shown for reloading data.
+2. Inventory data-load errors are isolated from count/damage action errors. A failed stock action is no longer mislabeled as an IndexedDB load failure.
+3. Weight purchases entered in grams now use the exact per-kilogram cost basis and integer half-up calculation. For example, 250 g at 1,200 ر.ي/kg produces an exact line total of 300 ر.ي; the stored fallback cost remains 1,200 ر.ي/kg. The purchase form labels this basis explicitly, and the purchase cost history shows "/ كيلو" for gram-entered lines.
+4. Added UI regression tests for purchase/inventory load-state handling and domain tests for exact gram purchase valuation.
+
+### Verification
+- GitHub Actions run `48800654833` passed: 63 test files and 575 application tests; lint and production build passed; all Supabase migrations applied from an empty database; SECURITY DEFINER privilege checks, database behavior/tenant isolation and both concurrency suites passed.
+- A read-only check of the approved Supabase project confirmed `purchases = 0`, `purchase_lines = 0`, and `gram_purchase_lines = 0`. No historical gram purchase rows exist that could be reinterpreted by the clarified cost basis.
+- No Supabase schema migration or production data mutation was needed for these client/domain corrections.
+
+### Next implementation focus
+- Continue with POS checkout, cart quantity and price mapping, discounts, customer credit, negative-stock policy, scanner selection, duplicate submission and retry/conflict acceptance.
 
 ## Work packages
 
