@@ -77,3 +77,8 @@ describe('workspace membership isolation', () => {
     expect(getOfflineOwnerStores([baseStore],ids,'current-user',new Set())).toEqual([])
   })
 })
+
+it('does not activate an ownerless portable archive even if the ID matches a cloud membership',()=>{
+ const imported:Store={...baseStore,syncStatus:'pending_link',ownerUserId:undefined}
+ expect(getAvailableWorkspaceStores([imported],new Set([baseStore.id]),'current-user')).toEqual([])
+})

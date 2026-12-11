@@ -1,7 +1,7 @@
 import {useRef,useState} from 'react'
 import {validatePortableOfflineBackup,type PortableOfflineBackup} from '../../data/portableOfflineBackup'
 import {verifiedBackupOwnerScope} from '../../data/deviceRecoveryRuntime'
-import {comparePortableArchiveToOwnedCloud,registerLegacyReview,type LegacyReviewReceipt} from '../../data/legacyReconciliationRuntime'
+import {comparePortableArchiveToOwnedCloud,registerLegacyReview,discardAuthorizedImportedCopy,type LegacyReviewReceipt} from '../../data/legacyReconciliationRuntime'
 import type {LegacyComparisonReport} from '../../data/legacyReconciliation'
 
 type Target={id:string;name:string}
@@ -13,10 +13,11 @@ export default function LegacyArchiveReviewScreen(){
  const [report,setReport]=useState<LegacyComparisonReport|null>(null)
  const [receipt,setReceipt]=useState<LegacyReviewReceipt|null>(null)
  const [confirmed,setConfirmed]=useState(false)
+ const [discardConfirmed,setDiscardConfirmed]=useState(false)
  const [busy,setBusy]=useState(false)
  const [error,setError]=useState('')
  const key=useRef<string|null>(null)
- function resetReview(){setReport(null);setReceipt(null);setConfirmed(false);key.current=null}
+ function resetReview(){setReport(null);setReceipt(null);setConfirmed(false);setDiscardConfirmed(false);key.current=null}
  async function read(file:File){
   if(busy)return
   setBusy(true);setError('');setArchive(null);setTargets([]);setTarget('');resetReview()
@@ -48,6 +49,15 @@ export default function LegacyArchiveReviewScreen(){
   catch(caught){setError(caught instanceof Error?caught.message:'تعذر تسجيل المراجعة.')}
   finally{setBusy(false)}
  }
+ async function discardAndOpen(){
+  if(!archive||!report||!confirmed||!discardConfirmed||busy||report.storeId!==target||report.checksum!==archive.checksum)return
+  setBusy(true);setError('')
+  try{
+   await discardAuthorizedImportedCopy(archive,target)
+   window.location.assign('/')
+  }catch(caught){setError(caught instanceof Error?caught.message:'تعذر استبعاد النسخة المحلية.')}
+  finally{setBusy(false)}
+ }
  function saveReport(){
   if(!report)return
   const url=URL.createObjectURL(new Blob([JSON.stringify({report,receipt},null,2)],{type:'application/json'}))
@@ -76,6 +86,12 @@ export default function LegacyArchiveReviewScreen(){
    <p className="text-sm font-bold">لا يوجد دمج تلقائي. إذا أردت العمل على السجلات السحابية الحالية فقط، احتفظ بالملف الأصلي للمراجعة المستقلة. لن ننقل أي سجلات تاريخية من الملف.</p>
    <label className="flex gap-2"><input type="checkbox" checked={confirmed} onChange={event=>setConfirmed(event.target.checked)}/>أحتفظ بالملف الأصلي وأريد متابعة المحل السحابي دون دمج النسخة.</label>
    <button type="button" className="ui-button ui-button-primary" disabled={!confirmed||busy} onClick={()=>{window.location.assign('/')}}>فتح المحلات السحابية دون استيراد</button>
+   <div className="space-y-2 rounded-xl border border-red-300 bg-white p-3 text-red-900">
+    <p className="font-bold">إذا سبق أن استوردت هذا الملف إلى الجهاز</p>
+    <p className="text-sm">يمكن استبعاد نسخة النقل المحلية المطابقة تماماً للملف ثم فتح النسخة السحابية. لن يُحذف محل مرتبط أو سجل محلي تغير بعد الاستيراد أو أي سجل سحابي.</p>
+    <label className="flex gap-2"><input type="checkbox" checked={discardConfirmed} disabled={busy} onChange={event=>setDiscardConfirmed(event.target.checked)}/>أوافق على حذف النسخة المحلية المستوردة المطابقة لهذا الملف فقط، وأحتفظ بالملف الأصلي.</label>
+    <button type="button" className="ui-button ui-button-secondary" disabled={!confirmed||!discardConfirmed||busy} onClick={()=>void discardAndOpen()}>استبعاد نسخة النقل المحلية وفتح السحابة</button>
+   </div>
   </section>}
  </main>
 }

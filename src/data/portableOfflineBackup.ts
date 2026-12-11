@@ -248,3 +248,55 @@ export async function restorePortableOfflineBackup(value: unknown): Promise<numb
   })
   return restoredRows
 }
+
+/** Remove only an unchanged, previously imported, ownerless portable copy.
+ * Never delete linked data, queued work, a cursor or another store. The caller
+ * verifies current cloud owner membership and explicitly confirms the reset.
+ * This does not mutate Supabase or replay historical business events.
+ */
+export async function discardExactImportedPortableStore(value: unknown, storeId: string): Promise<number> {
+  const validation = await validatePortableOfflineBackup(value)
+  if (!validation.valid || !validation.backup) throw new Error(validation.message)
+  const backup = validation.backup
+  if (!backup.tables.stores.some(raw => (raw as {id:string}).id === storeId)) throw new Error('المحل غير موجود في ملف النقل.')
+  if (!validateBackupTableInventory(liveTableNames()).valid) throw new Error('مخطط قاعدة البيانات لا يطابق بيان النسخ.')
+  const included = getBackupTableDisposition('portable_offline_transfer').included
+  return db.transaction('rw', db.tables as never, async () => {
+    const store = await db.stores.get(storeId)
+    if (!store) {
+      for (const name of liveTableNames().filter(name=>name!=='stores')) {
+        if (await db.table(name).where('storeId').equals(storeId).count()) throw new Error('توجد سجلات محلية دون تعريف المحل؛ لم نحذف أي سجل.')
+      }
+      return 0
+    }
+    if (store.syncStatus !== 'pending_link' || store.ownerUserId !== undefined || store.syncBootstrap !== undefined) {
+      throw new Error('هذا ليس محل نقل محلياً غير مربوط؛ لم نحذف أي سجل.')
+    }
+    if (await db.syncCursors.get(storeId) ||
+        await db.syncEntityMappings.where('storeId').equals(storeId).count() ||
+        await db.syncOutbox.where('storeId').equals(storeId).count() ||
+        await db.operationIntents.where('storeId').equals(storeId).count() ||
+        await db.operations.where('referenceId').equals(storeId).filter(row => row.storeId === 'setup').count()) {
+      throw new Error('توجد هوية ربط أو عمليات محلية محفوظة؛ لم نحذف أي سجل.')
+    }
+    const removals: Array<{name:string;ids:string[]}> = []
+    for (const name of included) {
+      const current = name === 'stores' ? [store] : await db.table(name).where('storeId').equals(storeId).toArray()
+      const original = backup.tables[name].filter(raw => {
+        const row = raw as Record<string,unknown>
+        return name === 'stores' ? row.id === storeId : row.storeId === storeId
+      })
+      const rows = new Map(original.map(raw => [(raw as {id:string}).id,canonicalJson(raw)]))
+      if (current.length !== original.length || current.some(row => rows.get(row.id) !== canonicalJson(row))) {
+        throw new Error('تغيّرت النسخة المحلية منذ الاستيراد؛ لم نحذف أي سجل. احتفظ بالبيانات للمراجعة.')
+      }
+      removals.push({name,ids:current.map(row=>row.id as string)})
+    }
+    let removed = 0
+    for (const {name,ids} of removals) {
+      if (ids.length) await db.table(name).bulkDelete(ids)
+      removed += ids.length
+    }
+    return removed
+  })
+}

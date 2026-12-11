@@ -6,6 +6,7 @@ import { createSameDeviceRecoveryBackup } from './sameDeviceRecoveryBackup'
 import {
   createPortableOfflineBackup,
   createPortableFromRecoverySnapshot,
+  discardExactImportedPortableStore,
   restorePortableOfflineBackup,
   validatePortableOfflineBackup,
 } from './portableOfflineBackup'
@@ -164,5 +165,44 @@ describe('النقل المحمول دون هوية الجهاز المصدر', 
     await expect(restorePortableOfflineBackup(backup)).rejects.toThrow('ليست فارغة')
     expect(await db.stores.get('existing')).toBeDefined()
     expect(await db.stores.get('store-1')).toBeUndefined()
+  })
+})
+
+ describe('explicit cloud-only continuation from an exact imported archive',()=>{
+  async function imported(){
+    await seedLinkedStore()
+    const backup=await createPortableOfflineBackup()
+    await db.delete();await db.open()
+    await restorePortableOfflineBackup(backup)
+    return backup
+  }
+  it('removes only the exact imported local copy and preserves other stores',async()=>{
+    const backup=await imported()
+    const store=(await db.stores.get('store-1'))!
+    await db.stores.add({...store,id:'other-store',storeId:'other-store',name:'other'})
+    expect(await discardExactImportedPortableStore(backup,'store-1')).toBe(2)
+    expect(await db.stores.get('store-1')).toBeUndefined()
+    expect(await db.products.get('product-1')).toBeUndefined()
+    expect(await db.stores.get('other-store')).toMatchObject({name:'other'})
+    expect(await discardExactImportedPortableStore(backup,'store-1')).toBe(0)
+  })
+  it('rejects an edited or newly added local row atomically',async()=>{
+    const backup=await imported()
+    await db.products.update('product-1',{quantity:8})
+    await expect(discardExactImportedPortableStore(backup,'store-1')).rejects.toThrow('تغيّرت النسخة المحلية')
+    expect(await db.products.get('product-1')).toMatchObject({quantity:8})
+    expect(await db.stores.get('store-1')).toBeDefined()
+  })
+  it('rejects a linked cursor, pending work or a claimed owner without clearing records',async()=>{
+    const backup=await imported()
+    await db.syncCursors.put({storeId:'store-1',revision:1,updatedAt:timestamp})
+    await expect(discardExactImportedPortableStore(backup,'store-1')).rejects.toThrow('هوية ربط')
+    await db.syncCursors.clear()
+    await db.syncOutbox.put({id:'pending',storeId:'store-1',eventType:'expense.created',idempotencyKey:'pending-key',payload:{},status:'pending',attempts:0,nextAttemptAt:timestamp,createdAt:timestamp,updatedAt:timestamp})
+    await expect(discardExactImportedPortableStore(backup,'store-1')).rejects.toThrow('هوية ربط')
+    await db.syncOutbox.clear()
+    await db.stores.update('store-1',{ownerUserId:'someone'})
+    await expect(discardExactImportedPortableStore(backup,'store-1')).rejects.toThrow('ليس محل نقل')
+    expect(await db.products.count()).toBe(1)
   })
 })

@@ -1,6 +1,7 @@
 import { getAppAccess } from '../accessGuard'
 import { getSupabaseClient } from '../supabaseClient'
-import { validatePortableOfflineBackup } from './portableOfflineBackup'
+import { validatePortableOfflineBackup, discardExactImportedPortableStore } from './portableOfflineBackup'
+import { verifiedBackupOwnerScope } from './deviceRecoveryRuntime'
 import { createStoreRestoreRequestKey,downloadStoreSnapshot } from './storeSnapshot'
 import { buildLegacyComparison,type LegacyComparisonReport } from './legacyReconciliation'
 export async function comparePortableArchiveToOwnedCloud(value:unknown,storeId:string):Promise<LegacyComparisonReport>{
@@ -38,4 +39,11 @@ export async function registerLegacyReview(report:LegacyComparisonReport,request
    !Number.isSafeInteger(receipt.currentRevision)||typeof receipt.stale!=='boolean'||
    typeof receipt.createdAt!=='string'||typeof receipt.expiresAt!=='string')throw new Error('إيصال المراجعة غير صالح.')
  return receipt as LegacyReviewReceipt
+}
+
+export async function discardAuthorizedImportedCopy(value:unknown,storeId:string):Promise<number>{
+ if(!navigator.onLine)throw new Error('اتصل بالإنترنت للتحقق من ملكية المحل السحابي أولاً.')
+ const scope=await verifiedBackupOwnerScope()
+ if(!scope.cloudStores.has(storeId))throw new Error('يتطلب فتح السحابة عضوية مالك نشطة للمحل نفسه.')
+ return discardExactImportedPortableStore(value,storeId)
 }

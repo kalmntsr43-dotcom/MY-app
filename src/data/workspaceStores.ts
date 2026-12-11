@@ -12,7 +12,7 @@ export function getAvailableWorkspaceStores(
 ): Store[] {
   return localStores.filter((store) =>
     store.onboardingCompleted === true && (
-      allowedStoreIds.has(store.id) ||
+      (allowedStoreIds.has(store.id) && !(store.syncStatus === 'pending_link' && !store.ownerUserId)) ||
       (store.syncStatus === 'pending_link' && store.ownerUserId === currentUserId)
     ),
   )
