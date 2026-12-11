@@ -90,4 +90,36 @@ describe('سلامة باركود خيارات المنتجات', () => {
     expect(firstVariant.barcode).toBe(secondVariant.barcode)
     expect(firstVariant.storeId).not.toBe(secondVariant.storeId)
   })
+  it('يسمح بإضافة خيار جديد بعد بدء حركة المنتج عندما يطابق رصيد الأب مجموع الخيارات الحالية', async () => {
+    const parent = await createParent('store-1', 'حذاء')
+    const first = await createProductVariant('store-1', { productId: parent.id, size: '42' })
+    await db.productVariants.put({ ...first, quantity: 5, stockValue: 500, unitCost: 100 })
+    await db.products.update(parent.id, { quantity: 5, stockValue: 500 })
+
+    const second = await createProductVariant('store-1', { productId: parent.id, size: '43' })
+
+    expect(second).toMatchObject({ productId: parent.id, size: '43', quantity: 0, stockValue: 0 })
+    expect(await db.products.get(parent.id)).toMatchObject({ quantity: 5, stockValue: 500 })
+    expect(await db.productVariants.get(first.id)).toMatchObject({ quantity: 5, stockValue: 500 })
+  })
+
+  it('يرفض إضافة خيار إذا لم يطابق رصيد المنتج الإجمالي مجموع الخيارات النشطة', async () => {
+    const parent = await createParent('store-1', 'حذاء')
+    const first = await createProductVariant('store-1', { productId: parent.id, size: '42' })
+    await db.productVariants.update(first.id, { quantity: 5, stockValue: 500 })
+    await db.products.update(parent.id, { quantity: 6, stockValue: 600 })
+
+    await expect(createProductVariant('store-1', { productId: parent.id, size: '43' }))
+      .rejects.toThrow('لا يطابق مجموع أرصدة خياراته')
+    expect(await db.productVariants.where('productId').equals(parent.id).count()).toBe(1)
+  })
+
+  it('يرفض إضافة خيارات إلى منتج ذي مخزون عام قديم لا توجد له خيارات مطابقة', async () => {
+    const parent = await createParent('store-1', 'حذاء')
+    await db.products.update(parent.id, { quantity: 3, stockValue: 300 })
+
+    await expect(createProductVariant('store-1', { productId: parent.id, size: '42' }))
+      .rejects.toThrow('لا يطابق مجموع أرصدة خياراته')
+  })
+
 })
