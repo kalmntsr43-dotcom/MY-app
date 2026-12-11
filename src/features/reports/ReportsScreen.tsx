@@ -75,7 +75,7 @@ export function ReportsScreen({ store }: Props) {
       `المصروفات: ${formatMoney(report.expenses)}`,
       `صافي المشتريات: ${formatMoney(report.netPurchaseAmount)}`,
       `صافي الحركة النقدية: ${formatMoney(report.netCashFlow)}`,
-      `صافي مبيعات المطاعم: ${formatMoney(report.restaurantSummary.netSales)} (دون تكلفة الوصفات)`,
+      ...(store.activity === 'restaurant' ? [`صافي مبيعات المطاعم: ${formatMoney(report.restaurantSummary.netSales)} (دون تكلفة الوصفات)`] : []),
       ...(report.profitAfterPayroll === null ? [] : [`الربح التقديري بعد الأجور: ${formatMoney(report.profitAfterPayroll)}`]),
       'الأرقام تقديرية بحسب السجلات والتكاليف المسجلة داخل المحل.',
     ].join('\n')
@@ -307,7 +307,7 @@ export function ReportsScreen({ store }: Props) {
             </div>
           )}
 
-          {(report.restaurantSummary.invoiceCount > 0 || report.restaurantSummary.returnCount > 0) && (
+          {store.activity === 'restaurant' && (report.restaurantSummary.invoiceCount > 0 || report.restaurantSummary.returnCount > 0) && (
             <section className="mt-6 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-[#10243A]">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div><h2 className="font-bold text-[#16324F] dark:text-slate-100">تحليل مبيعات المطعم</h2><p className="mt-1 text-xs text-slate-500">الفواتير المرتبطة بطلبات المطعم فقط، مع فصل المرتجعات والإلغاءات.</p></div>
