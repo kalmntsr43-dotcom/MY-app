@@ -66,8 +66,8 @@ export function getSyncEventDependencies(event: Pick<SyncOutboxRecord, 'eventTyp
       addUnique(dependencies, 'productVariant', baseVariant?.id ?? variant?.id, 'متغير المنتج')
       if (payload.reactivationSourceEventKey !== undefined) {
         dependencies.push({ entityType: 'operation', localId: 'source:' + requiredId(payload.reactivationSourceEventKey, 'العملية الأصلية') })
-        const entity = asRecord(payload.product)
-        dependencies.push({ entityType: 'operation', localId: 'product.archived:' + requiredId(entity?.id, 'المنتج') })
+        const entity = asRecord(payload.variant)
+        dependencies.push({ entityType: 'operation', localId: 'productVariant.archived:' + requiredId(entity?.id, 'متغير المنتج') })
       }
       break
     }
@@ -77,8 +77,8 @@ export function getSyncEventDependencies(event: Pick<SyncOutboxRecord, 'eventTyp
       addUnique(dependencies, 'product', product?.id, 'المنتج')
       if (payload.reactivationSourceEventKey !== undefined) {
         dependencies.push({ entityType: 'operation', localId: 'source:' + requiredId(payload.reactivationSourceEventKey, 'العملية الأصلية') })
-        const entity = asRecord(payload.variant)
-        dependencies.push({ entityType: 'operation', localId: 'productVariant.archived:' + requiredId(entity?.id, 'متغير المنتج') })
+        const entity = asRecord(payload.product)
+        dependencies.push({ entityType: 'operation', localId: 'product.archived:' + requiredId(entity?.id, 'المنتج') })
       }
       break
     }
