@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { db } from '../../data/db'
 import { acknowledgeCompletedOperationIntent, discardPendingOperationIntent, executeWithOperationIntent, listPendingOperationIntents } from '../../data/operationIntents'
 import type { OperationIntentRecord } from '../../data/db'
@@ -44,6 +44,7 @@ export function DebtScreen({ store }: Props) {
   const [creditLimit, setCreditLimit] = useState('0')
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
+  const actionLock = useRef(false)
   const [savingAction, setSavingAction] = useState<'customer' | 'supplier' | 'payment' | null>(null)
   const [pendingIntents, setPendingIntents] = useState<OperationIntentRecord[]>([])
   const [recoveryRevision, setRecoveryRevision] = useState(0)
@@ -166,7 +167,8 @@ export function DebtScreen({ store }: Props) {
   async function addCustomer() {
     setError('')
     setSuccess('')
-    if (savingAction) return
+    if (actionLock.current) return
+    actionLock.current = true
     setSavingAction('customer')
     try {
       if (!customerName.trim()) throw new Error('يرجى إدخال اسم العميل')
@@ -184,6 +186,7 @@ export function DebtScreen({ store }: Props) {
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'تعذر إضافة العميل')
     } finally {
+      actionLock.current = false
       setSavingAction(null)
     }
   }
@@ -191,7 +194,8 @@ export function DebtScreen({ store }: Props) {
   async function addSupplier() {
     setError('')
     setSuccess('')
-    if (savingAction) return
+    if (actionLock.current) return
+    actionLock.current = true
     setSavingAction('supplier')
     try {
       if (!supplierName.trim()) throw new Error('يرجى إدخال اسم المورد')
@@ -204,13 +208,14 @@ export function DebtScreen({ store }: Props) {
       await reload()
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'تعذر إضافة المورد')
-    } finally { setSavingAction(null) }
+    } finally { actionLock.current = false; setSavingAction(null) }
   }
 
   async function pay() {
     setError('')
     setSuccess('')
-    if (savingAction) return
+    if (actionLock.current) return
+    actionLock.current = true
     setSavingAction('payment')
     try {
       if (!partyId) throw new Error('يرجى اختيار عميل أو مورد')
@@ -237,6 +242,7 @@ export function DebtScreen({ store }: Props) {
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'تعذر التسديد')
     } finally {
+      actionLock.current = false
       setSavingAction(null)
     }
   }
