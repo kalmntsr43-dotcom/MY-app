@@ -4,6 +4,7 @@ import { parseAccountAccessRows, type AccountAccessRow } from './accountAccessPa
 
 type AccountRow = AccountAccessRow
 export function AdminScreen() {
+  const [listError, setListError] = useState('')
   const [search, setSearch] = useState('')
   const [filter, setFilter] = useState('all')
   const [accounts, setAccounts] = useState<AccountRow[]>([])
@@ -18,14 +19,14 @@ export function AdminScreen() {
 
   async function reload() {
     setLoading(true)
-    setError('')
+    setListError('')
     try {
       const { data, error: rpcError } = await getSupabaseClient().rpc('admin_list_account_access')
       if (rpcError) throw rpcError
       setAccounts(parseAccountAccessRows(data))
     } catch (caught) {
       setAccounts([])
-      setError(caught instanceof Error ? caught.message : 'تعذر تحميل حسابات التطبيق')
+      setListError(caught instanceof Error ? caught.message : 'تعذر تحميل حسابات التطبيق')
     } finally {
       setLoading(false)
     }
@@ -156,9 +157,9 @@ export function AdminScreen() {
             <h2 className="font-extrabold text-[#16324F] dark:text-slate-100">حسابات المستخدمين</h2>
             <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">حالة التجربة والاشتراك وإمكانية الدخول لكل حساب.</p>
           </div>
-          <button type="button" onClick={() => void reload()} disabled={loading} className="min-h-10 rounded-xl border border-slate-300 bg-white px-4 text-sm font-bold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50 dark:border-slate-600 dark:bg-[#102a40] dark:text-slate-200">تحديث القائمة</button>
+          <button type="button" onClick={() => void reload()} disabled={loading || busy} className="min-h-10 rounded-xl border border-slate-300 bg-white px-4 text-sm font-bold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50 dark:border-slate-600 dark:bg-[#102a40] dark:text-slate-200">تحديث القائمة</button>
         </div>
-        {!loading && !error && <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+        {!loading && !listError && <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
           {([{ mode: 'trial', label: 'تجربة مجانية' }, { mode: 'subscription', label: 'اشتراك فعّال' }, { mode: 'expired', label: 'منتهي' }, { mode: 'blocked', label: 'موقوف' }] as const).map(item => (
             <button key={item.mode} type="button" aria-pressed={filter === item.mode} onClick={() => setFilter(filter === item.mode ? 'all' : item.mode)} className="ui-button ui-button-secondary flex-col">
               <strong className="text-xl tabular-nums">{counts[item.mode]}</strong>
@@ -180,8 +181,10 @@ export function AdminScreen() {
             </select>
           </label>
         </div>
-        {!loading && <p className="mt-2 text-xs" aria-live="polite">{visibleAccounts.length} من {accounts.length} حساب</p>}
-        {loading ? <p className="rounded-2xl bg-slate-50 py-10 text-center text-sm text-slate-500 dark:bg-white/[0.03] dark:text-slate-400">جارٍ تحميل الحسابات...</p> : visibleAccounts.length === 0 ? (
+        {!loading && !listError && <p className="mt-2 text-xs" aria-live="polite">{visibleAccounts.length} من {accounts.length} حساب</p>}
+        {loading ? <p className="rounded-2xl bg-slate-50 py-10 text-center text-sm text-slate-500 dark:bg-white/[0.03] dark:text-slate-400">جارٍ تحميل الحسابات...</p> : listError ? (
+          <p role="alert" className="mt-4 rounded-xl border border-red-300 p-4 text-sm text-red-700 dark:text-red-200">{listError}</p>
+        ) : visibleAccounts.length === 0 ? (
           <p className="rounded-2xl border border-dashed border-slate-200 py-10 text-center text-sm text-slate-500 dark:border-slate-700 dark:text-slate-400">لا توجد حسابات مطابقة للبحث أو التصفية.</p>
         ) : (
           <div className="mt-4 space-y-3">
@@ -200,7 +203,7 @@ export function AdminScreen() {
                   </div>
                   <div className="flex items-center gap-2">
                     <span className={account.status === 'blocked' ? 'rounded-full bg-red-100 px-3 py-1 text-xs font-bold text-red-800' : 'rounded-full bg-emerald-100 px-3 py-1 text-xs font-bold text-emerald-800'}>{account.status === 'blocked' ? 'موقوف' : 'نشط'}</span>
-                    <button type="button" disabled={busy} onClick={() => void changeAccountStatus(account)} className="min-h-10 rounded-xl border border-slate-300 bg-white px-3 text-xs font-bold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50 dark:border-slate-600 dark:bg-[#102a40] dark:text-slate-200">{account.status === 'blocked' ? 'إعادة التفعيل' : 'إيقاف الحساب'}</button>
+                    <button type="button" disabled={busy || loading} onClick={() => void changeAccountStatus(account)} className="min-h-10 rounded-xl border border-slate-300 bg-white px-3 text-xs font-bold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50 dark:border-slate-600 dark:bg-[#102a40] dark:text-slate-200">{account.status === 'blocked' ? 'إعادة التفعيل' : 'إيقاف الحساب'}</button>
                   </div>
                 </div>
               </article>
