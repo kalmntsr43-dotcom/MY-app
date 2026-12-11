@@ -27,6 +27,8 @@ const emptyData: DashboardData = {
 }
 
 const shortcuts = [
+  { to: '/cash', title: 'الصندوق وإقفال اليوم', detail: 'راجع النقد والمصروفات وطابق الرصيد', icon: Wallet },
+  { to: '/products', title: 'إدارة الأصناف', detail: 'راجع الأسعار والباركود ووحدات التعبئة', icon: Package },
   { to: '/purchases', title: 'تسجيل مشتريات', detail: 'أضف فاتورة توريد جديدة', icon: Plus },
   { to: '/inventory', title: 'مراجعة المخزون', detail: 'تابع الكميات والنواقص والجرد', icon: Boxes },
   { to: '/debts', title: 'متابعة الديون', detail: 'تحصيل العملاء وسداد الموردين', icon: HandCoins },
@@ -78,7 +80,7 @@ export function HomeDashboard({ store }: Props) {
   return (
     <div className="mx-auto w-full max-w-6xl px-3 py-5 sm:px-5 md:px-8 md:py-7">
       <section className="dashboard-hero relative overflow-hidden rounded-[24px] bg-[#0f2a47] p-5 text-white shadow-[0_12px_32px_rgba(15,42,71,0.12)] sm:p-7 lg:p-8">
-        <div className="pointer-events-none absolute -left-12 -top-16 h-56 w-56 rounded-full border-[28px] border-white/5" />
+        <svg aria-hidden="true" focusable="false" viewBox="0 0 240 180" className="pointer-events-none absolute -left-4 -top-4 h-44 w-60 text-white/10" fill="none"><path d="M20 90 90 20 160 90 90 160Z M90 90 160 20 230 90 160 160Z" stroke="currentColor" strokeWidth="2"/><circle cx="160" cy="90" r="42" stroke="currentColor" strokeWidth="2"/></svg>
         <div className="relative flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
           <div className="min-w-0">
             <p className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1.5 text-xs font-bold text-slate-100">
