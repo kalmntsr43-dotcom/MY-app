@@ -5,7 +5,7 @@ const report = {
   range: { start: '2026-12-10', end: '2026-12-10' },
   sales: 1250, grossSales: 1500, returnedSales: 250, costOfGoods: 700,
   unknownCostLineCount: 1, hasUnknownCosts: true, expenses: 100, damageCost: 20,
-  profit: 430, cashIn: 1000, cashOut: 300, netCashFlow: 700, cashBalance: 5000,
+  profit: 430, payrollExpense: null, profitAfterPayroll: null, cashIn: 1000, cashOut: 300, netCashFlow: 700, cashBalance: 5000,
   currentCustomerDebt: 200, currentSupplierDebt: 300,
   purchaseAmount: 900, purchaseReturnAmount: 100, netPurchaseAmount: 800,
   purchaseCashPaid: 600, purchaseCreditPaid: 300,
@@ -43,7 +43,8 @@ describe('تصدير التقارير إلى CSV', () => {
   it('يضيف UTF-8 BOM ويصدر الملخص والتفاصيل العربية والقيم المالية', () => {
     const csv = buildReportCsv(report)
     expect(csv.charCodeAt(0)).toBe(0xFEFF)
-    expect(csv).toContain('"صافي الربح التقديري"')
+    expect(csv).toContain('"صافي الربح التقديري قبل الأجور"')
+    expect(csv).toContain('الربح لا يشمل استحقاقات سجل الأجور المستقل')
     expect(csv).toContain('"قهوة"')
     expect(csv).toContain('"1250"')
     expect(csv).toContain('"مورد، رئيسي"')
@@ -56,6 +57,10 @@ describe('تصدير التقارير إلى CSV', () => {
       expect(csv).toContain('"الملخص","صافي الحركة النقدية للفترة (دون الافتتاح)","","","' + value + '"')
       expect(csv).not.toContain('"undefined"')
     }
+  })
+  it('does not export a zero average for return-only purchases', () => {
+    const csv = buildReportCsv({ ...report, productPurchaseAnalysis: report.productPurchaseAnalysis.map(item => ({ ...item, netQuantity: -1, netAmount: -100, averageUnitCost: 0, supplierComparison: [] })) })
+    expect(csv).toContain('"-1","-100","غير متاح"')
   })
   it('يحمي النصوص التي قد تفسرها برامج الجداول كصيغ', () => {
     const csv = buildReportCsv(report)
