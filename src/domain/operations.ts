@@ -240,6 +240,7 @@ export async function createSale(input: SaleInput): Promise<Sale> {
       const product = await db.products.get(productId)
       if (!product) throw new Error('صنف غير موجود')
       if (product.storeId !== input.storeId) throw new Error('الصنف لا ينتمي لهذا المحل')
+      if (product.archived) throw new Error('لا يمكن بيع صنف مؤرشف')
       if (!Number.isSafeInteger(product.quantity) ||
           !Number.isSafeInteger(product.stockValue) || product.stockValue < 0 ||
           !Number.isSafeInteger(product.lastKnownCost) || product.lastKnownCost < 0 ||
@@ -273,7 +274,7 @@ export async function createSale(input: SaleInput): Promise<Sale> {
     const saleLineResults: Array<{ index: number; line: SaleLine }> = []
     for (const entry of grossLines) {
       const { product, lines, quantity } = entry
-      const productVariants = await db.productVariants.where('productId').equals(product.id).toArray()
+      const productVariants = await db.productVariants.where('productId').equals(product.id).filter((variant) => !variant.archived).toArray()
       if (productVariants.length > 0 || lines.some((item) => item.line.variantId)) {
         if (product.unit !== 'piece') throw new Error('متغيرات هذا المنتج تتطلب وحدة منفصلة مثل الحبة أو القطعة')
         if (lines.some((item) => !item.line.variantId)) {
@@ -550,7 +551,8 @@ export async function createPurchase(input: PurchaseInput): Promise<Purchase> {
       const product = await db.products.get(line.productId)
       if (!product) throw new Error('صنف غير موجود')
       if (product.storeId !== input.storeId) throw new Error('الصنف لا ينتمي لهذا المحل')
-      const productVariants = await db.productVariants.where('productId').equals(product.id).toArray()
+      if (product.archived) throw new Error('لا يمكن شراء صنف مؤرشف')
+      const productVariants = await db.productVariants.where('productId').equals(product.id).filter((variant) => !variant.archived).toArray()
       if (productVariants.length > 0 && !line.variantId) {
         throw new Error('هذا الصنف مُدار بالمقاسات أو الخيارات؛ اختر المتغير قبل تسجيل الشراء')
       }
