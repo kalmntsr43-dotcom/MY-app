@@ -430,11 +430,11 @@ export function DebtScreen({ store }: Props) {
             <p className="mb-2 text-xs font-extrabold text-slate-700 dark:text-slate-200">كشف الحساب والتذكير بالديون</p>
             <div className="flex flex-wrap gap-2">
             <button type="button" className="min-h-11 rounded-xl border px-4" onClick={printStatement}>طباعة كشف الحساب</button>
-            {partyType === 'customer' && <button type="button" className="min-h-11 rounded-xl border border-green-400 px-4 text-green-800" onClick={() => void shareStatementPdfWhatsApp()}>إرسال كشف PDF عبر واتساب</button>}
+            {partyType === 'customer' && <button type="button" className="ui-button ui-button-secondary" onClick={() => void shareStatementPdfWhatsApp()}>إرسال كشف PDF عبر واتساب</button>}
             {partyType === 'customer' && (
               <>
-                <button type="button" className="min-h-11 rounded-xl border border-green-400 px-4 text-green-800" onClick={openWhatsApp}>تجهيز رسالة واتساب</button>
-                <button type="button" className="min-h-11 rounded-xl border border-slate-300 px-4 text-slate-700" onClick={openSms}>تجهيز رسالة SMS</button>
+                <button type="button" className="ui-button ui-button-secondary" onClick={openWhatsApp}>تجهيز رسالة واتساب</button>
+                <button type="button" className="ui-button ui-button-secondary" onClick={openSms}>تجهيز رسالة SMS</button>
               </>
             )}
             </div>
