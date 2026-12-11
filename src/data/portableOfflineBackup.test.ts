@@ -2,8 +2,10 @@ import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { db } from './db'
 import { processStoreSync } from './syncWorker'
+import { createSameDeviceRecoveryBackup } from './sameDeviceRecoveryBackup'
 import {
   createPortableOfflineBackup,
+  createPortableFromRecoverySnapshot,
   restorePortableOfflineBackup,
   validatePortableOfflineBackup,
 } from './portableOfflineBackup'
@@ -42,6 +44,30 @@ beforeEach(async () => {
 })
 
 describe('النقل المحمول دون هوية الجهاز المصدر', () => {
+  it('uses only the captured authorized recovery snapshot even if the device changes afterward', async () => {
+    await seedLinkedStore()
+    const source = await createSameDeviceRecoveryBackup('test-device')
+    await db.stores.update('store-1', { ownerUserId: 'another-account' })
+    await db.products.update('product-1', { name: 'changed after capture' })
+    const portable = await createPortableFromRecoverySnapshot(source)
+    expect(portable.tables.products[0]).toMatchObject({ name: 'منتج' })
+    expect(portable.tables.stores[0]).not.toHaveProperty('ownerUserId')
+    expect(await db.products.get('product-1')).toMatchObject({ name: 'changed after capture' })
+    expect((await validatePortableOfflineBackup(portable)).valid).toBe(true)
+  })
+
+  it('refuses portable conversion of a captured snapshot containing pending operations', async () => {
+    await seedLinkedStore()
+    await db.syncOutbox.put({
+      id: 'event-1', storeId: 'store-1', eventType: 'sale.created',
+      idempotencyKey: 'sale-key', payload: { saleId: 'sale-1' }, status: 'pending',
+      attempts: 0, nextAttemptAt: timestamp, createdAt: timestamp, updatedAt: timestamp,
+    })
+    const source = await createSameDeviceRecoveryBackup('test-device')
+    await db.syncOutbox.clear()
+    await expect(createPortableFromRecoverySnapshot(source)).rejects.toThrow('أحداث مزامنة')
+  })
+
   it('يصدر 26 جدولاً تجارياً ويحذف بيانات هوية الربط وعلامة الإعداد', async () => {
     await seedLinkedStore()
     const backup = await createPortableOfflineBackup()

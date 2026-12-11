@@ -122,3 +122,6 @@ Persist every accepted retry key as an immutable alias, including keys used afte
 
 ## Real backup validation hardening
 Run 48845783916 passed app build and previous two-device database scenarios, but timed out waiting for portable export download; test did not capture UI error. Add direct alert diagnostic and explicit resolved IndexedDB quiescence polling. Correct independently verified validation defects: preserve only legitimate reserved onboarding markers in same-device archives (portable export still strips them); treat SQL NULL as absence for optional variant and employee references without weakening non-null reference checks. Three regression tests; no live writes. Full browser recovery remains open until confirmed.
+
+## Portable archive source consistency
+Authorized portable export now derives directly from the same immutable, checksum-validated local snapshot whose owner scope was checked; no second database capture between authorization and serialization. Two tests prove a later edit cannot enter an already authorized archive, and pending events in that capture remain a hard block even if subsequently cleared. Corrected required dateKey in the prior stock movement test fixture; 681 tests passed before the previous build stopped at its type error. Latest build and browser gates still pending.

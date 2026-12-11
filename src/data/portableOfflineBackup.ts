@@ -4,7 +4,7 @@ import {
   getBackupTableDisposition,
   validateBackupTableInventory,
 } from './backupManifest'
-import { validateSameDeviceRecoveryTables } from './sameDeviceRecoveryBackup'
+import { validateSameDeviceRecoveryTables, type SameDeviceRecoveryBackup } from './sameDeviceRecoveryBackup'
 
 export const PORTABLE_BACKUP_FORMAT_VERSION = 1
 
@@ -132,7 +132,7 @@ function validatePortableTables(tables: Record<string, unknown[]>): string | nul
   return null
 }
 
-export async function createPortableOfflineBackup(): Promise<PortableOfflineBackup> {
+export async function createPortableOfflineBackup(authorizeSource?: (stores: readonly unknown[]) => void): Promise<PortableOfflineBackup> {
   const inventory = validateBackupTableInventory(liveTableNames())
   if (!inventory.valid) throw new Error('مخطط قاعدة البيانات لا يطابق بيان جداول النسخ؛ أوقفنا التصدير')
 
@@ -141,6 +141,20 @@ export async function createPortableOfflineBackup(): Promise<PortableOfflineBack
     for (const name of liveTableNames()) source[name] = await db.table(name).toArray()
   })
 
+  // Authorize the exact immutable snapshot that will be serialized, before
+  // stripping owner identity. A second read could expose a concurrent change.
+  authorizeSource?.(source.stores)
+  return buildPortableFromSource(source)
+}
+
+/** Convert the captured same-device archive, without rereading live tables. */
+export async function createPortableFromRecoverySnapshot(source: SameDeviceRecoveryBackup): Promise<PortableOfflineBackup> {
+  const rowError = validateSameDeviceRecoveryTables(source.tables)
+  if (rowError) throw new Error(rowError)
+  return buildPortableFromSource(source.tables)
+}
+
+async function buildPortableFromSource(source: Record<string, unknown[]>): Promise<PortableOfflineBackup> {
   if (source.syncOutbox.length > 0) {
     throw new Error('لا يمكن النقل: توجد أحداث مزامنة معلقة أو قيد التنفيذ أو متعارضة. أكمل المزامنة أو حل التعارضات أولاً.')
   }

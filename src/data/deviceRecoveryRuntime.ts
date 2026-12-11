@@ -1,7 +1,7 @@
 import { getAppAccess } from '../accessGuard'
 import { getSupabaseClient } from '../supabaseClient'
 import { createCurrentDeviceRecoveryBackup,restoreCurrentDeviceRecoveryBackup,validateCurrentDeviceRecoveryBackup } from './sameDeviceRecoveryBackup'
-import { createPortableOfflineBackup } from './portableOfflineBackup'
+import { createPortableFromRecoverySnapshot } from './portableOfflineBackup'
 import { assertRecoveryOwnerScope } from './deviceRecoveryPolicy'
 export async function restoreAuthorizedDeviceRecovery(value:unknown):Promise<number>{
  if(!navigator.onLine)throw new Error('اتصل بالإنترنت للتحقق من ملكية المحلات قبل استعادة الجهاز.')
@@ -37,11 +37,11 @@ export async function createAuthorizedRecoveryBackup(){
 }
 export async function createAuthorizedPortableBackup(){
  const scope=await verifiedBackupOwnerScope()
- // Portable files omit owner identity. Validate the source before stripping it,
- // then require the exact same store set in the actual portable result.
+ // Portable files omit owner identity. Use the exact authorized snapshot,
+ // not a second read of the database that might race another tab.
  const source=await createCurrentDeviceRecoveryBackup()
  assertRecoveryOwnerScope(source,scope.userId,scope.cloudStores)
- const portable=await createPortableOfflineBackup()
+ const portable=await createPortableFromRecoverySnapshot(source)
  const confirmed=await verifiedBackupOwnerScope()
  if(confirmed.userId!==scope.userId)throw new Error('تغيّر الحساب أثناء تجهيز النسخة.')
  assertRecoveryOwnerScope(source,confirmed.userId,confirmed.cloudStores)
