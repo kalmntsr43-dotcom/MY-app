@@ -241,4 +241,17 @@ describe('اعتماديات أحداث المزامنة', () => {
     await db.syncOutbox.delete('archive-variant-event')
     expect(await getMissingSyncDependencies('store-1', event)).toEqual([])
   })
+  it.each([
+    { eventType: 'inventory.damage_created' as const, field: 'damage' },
+    { eventType: 'inventory.stock_count_created' as const, field: 'count' },
+  ])('waits for variant mapping before $eventType', async ({ eventType, field }) => {
+    const event = { eventType, payload: { schemaVersion: 1, [field]: { productId: 'p', variantId: 'v' } } }
+    await saveSyncEntityMapping({ storeId: 'store-1', entityType: 'product', localId: 'p', remoteId: 'remote-p' })
+    expect(await getMissingSyncDependencies('store-1', event)).toEqual([{ entityType: 'productVariant', localId: 'v' }])
+    await saveSyncEntityMapping({ storeId: 'store-2', entityType: 'productVariant', localId: 'v', remoteId: 'other-v' })
+    expect(await getMissingSyncDependencies('store-1', event)).toHaveLength(1)
+    await saveSyncEntityMapping({ storeId: 'store-1', entityType: 'productVariant', localId: 'v', remoteId: 'remote-v' })
+    expect(await getMissingSyncDependencies('store-1', event)).toEqual([])
+  })
+
 })
