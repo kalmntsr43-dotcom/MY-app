@@ -205,7 +205,7 @@ begin
        and menu_item_id=v_item.id and active for share;
     if not found then raise exception 'restaurant_portion_unavailable'; end if;
     v_qty := coalesce((v_line->>'quantity')::integer,1);
-    if v_qty<>1 then raise exception 'restaurant_portion_quantity_must_be_one'; end if;
+    if v_qty < 1 or v_qty > 999 then raise exception 'invalid_restaurant_portion_quantity'; end if;
     v_addon_total:=0;
     if jsonb_typeof(coalesce(v_line->'addons','[]'::jsonb))<>'array' then raise exception 'invalid_restaurant_addons'; end if;
     for v_addon in select value from jsonb_array_elements(coalesce(v_line->'addons','[]'::jsonb))
@@ -217,13 +217,14 @@ begin
       v_addon_total:=v_addon_total+v_addon_row.price_yer;
       if v_addon_total>9000000000000000 then raise exception 'restaurant_total_overflow'; end if;
     end loop;
-    v_line_total:=v_portion.price_yer+v_addon_total;
+    if (v_portion.price_yer::numeric + v_addon_total::numeric) * v_qty > 9000000000000000 then raise exception 'restaurant_total_overflow'; end if;
+    v_line_total:=((v_portion.price_yer::numeric + v_addon_total::numeric) * v_qty)::bigint;
     if v_line_total<0 or v_line_total>9000000000000000 then raise exception 'restaurant_total_overflow'; end if;
     v_total:=v_total+v_line_total;
     if v_total>9000000000000000 then raise exception 'restaurant_total_overflow'; end if;
     v_line_id:=coalesce(nullif(v_line->>'id','')::uuid,gen_random_uuid());
     insert into public.restaurant_order_lines(store_id,order_id,menu_item_id,portion_id,item_name_snapshot,portion_label_snapshot,quantity,unit_price_yer,line_total_yer)
-    values(p_store_id,v_order.id,v_item.id,v_portion.id,v_item.name,v_portion.label,1,v_portion.price_yer,v_line_total)
+    values(p_store_id,v_order.id,v_item.id,v_portion.id,v_item.name,v_portion.label,v_qty,v_portion.price_yer,v_line_total)
     returning id into v_line_id;
     for v_addon in select value from jsonb_array_elements(coalesce(v_line->'addons','[]'::jsonb))
     loop
