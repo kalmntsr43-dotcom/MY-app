@@ -104,6 +104,8 @@ jobs:
         run: bash scripts/test-phase14-variant-concurrency.sh
       - name: Verify concurrent Stage 3 close and cash purchases
         run: bash scripts/test-stage3-transaction-concurrency.sh
+      - name: Verify concurrent owner-scoped legacy review registration
+        run: bash scripts/test-stage5-legacy-review-concurrency.sh
       - name: Set up Node for Stage 5 browser sync
         uses: actions/setup-node@v4
         with:
