@@ -8,6 +8,7 @@ Status: **IMPLEMENTED ON MASTER / ISOLATED CI PASSED / APPLIED TO SUPABASE**
 - Add-ons are optional and display their current YER prices; free add-ons are labeled explicitly.
 - Confirming the selection stores immutable label/price snapshots in the cart line and calculates the line total from the portion plus selected add-ons.
 - Items without add-ons continue to enter the cart immediately with one tap.
+- Added a printable order receipt with item, portion, add-on, quantity, and total snapshots. It is explicitly labeled as an order receipt, not proof of payment, until financial settlement is implemented.
 
 ## Server-side retry integrity
 
