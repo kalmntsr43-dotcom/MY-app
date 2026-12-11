@@ -60,7 +60,15 @@ export function RestaurantScreen({ store }: Props) {
     const timer = window.setInterval(() => setNow(Date.now()), 60_000)
     return () => window.clearInterval(timer)
   }, [])
-  const [pendingOrderAttempt, setPendingOrderAttempt] = useState<{ key: string; fingerprint: string } | null>(null)
+  const attemptStorageKey = 'daftar-restaurant-pending-v1:' + store.id
+  const [pendingOrderAttempt, setPendingOrderAttempt] = useState<{ key: string; fingerprint: string } | null>(() => {
+    try {
+      const raw = localStorage.getItem(attemptStorageKey)
+      if (!raw) return null
+      const value = JSON.parse(raw)
+      return typeof value.key === 'string' && typeof value.fingerprint === 'string' ? value : null
+    } catch { return null }
+  })
 
   const activeItems = useMemo(() => workspace.menuItems.filter((item) => item.active), [workspace.menuItems])
 
@@ -150,6 +158,7 @@ export function RestaurantScreen({ store }: Props) {
   }
 
   function addCartLine(item: RestaurantMenuItem, portion: RestaurantMenuItem['portions'][number]) {
+    if (actionLock.current) return
     setOrderError('')
     const line: RestaurantOrderLine = {
       id: uid(),
@@ -183,10 +192,12 @@ export function RestaurantScreen({ store }: Props) {
       const idempotencyKey = pendingOrderAttempt?.fingerprint === fingerprint
         ? pendingOrderAttempt.key
         : crypto.randomUUID()
+      localStorage.setItem(attemptStorageKey, JSON.stringify({ key: idempotencyKey, fingerprint }))
       setPendingOrderAttempt({ key: idempotencyKey, fingerprint })
       await createRestaurantOrderCloud(store.id, input, idempotencyKey)
       const next = await loadRestaurantWorkspace(store.id)
       setWorkspace(next)
+      localStorage.removeItem(attemptStorageKey)
       setPendingOrderAttempt(null)
       setCart([])
       setCustomerLabel('')
