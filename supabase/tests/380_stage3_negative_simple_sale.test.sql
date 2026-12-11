@@ -1,5 +1,5 @@
 begin;
-select plan(15);
+select plan(18);
 insert into auth.users(id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data,created_at,updated_at)
 values ('00000000-0000-4000-8000-000000000380','authenticated','authenticated','negative-sale-380@example.test','',now(),'{}'::jsonb,'{}'::jsonb,now(),now());
 insert into public.stores(id,owner_user_id,name,activity,prevent_negative_stock) values ('10000000-0000-4000-8000-000000000380','00000000-0000-4000-8000-000000000380','Negative sale policy','mixed',true);
@@ -29,5 +29,14 @@ select is((select sum(cost)::bigint from public.sale_lines where product_id='200
 select is((select quantity from public.products where id='20000000-0000-4000-8000-000000000381'),-100::numeric,'negative quantity in integer grams');
 select is((select stock_value from public.products where id='20000000-0000-4000-8000-000000000381'),0::bigint,'no valued weight deficit');
 select is((select cost from public.sale_lines where product_id='20000000-0000-4000-8000-000000000381'),380::bigint,'260 carrying plus 120 per-kg reference');
+-- A group may reach zero stock mid-invoice, with the remaining estimated
+-- cost allocated to the final line. No intermediate value may block the invoice.
+insert into public.products(id,store_id,name,unit,quantity,stock_value,last_known_cost,retail_price)
+values ('20000000-0000-4000-8000-000000000382','10000000-0000-4000-8000-000000000380','Zero crossing','piece',2,220,10,150);
+set local role authenticated;
+select lives_ok($q$select public.post_sale('10000000-0000-4000-8000-000000000380',date '2026-12-08',450,0,450,450,0,'stage3-negative-zero-crossing',jsonb_build_array(jsonb_build_object('line_id','30000000-0000-4000-8000-000000000384','product_id','20000000-0000-4000-8000-000000000382','quantity',2,'entered_quantity',2,'entered_unit','piece','unit_price',150,'line_total',300),jsonb_build_object('line_id','30000000-0000-4000-8000-000000000385','product_id','20000000-0000-4000-8000-000000000382','quantity',1,'entered_quantity',1,'entered_unit','piece','unit_price',150,'line_total',150)),null)$q$,'zero crossed between repeated invoice lines');
+reset role;
+select is((select stock_value from public.products where id='20000000-0000-4000-8000-000000000382'),0::bigint,'zero crossing clears carrying value');
+select is((select sum(cost)::bigint from public.sale_lines where product_id='20000000-0000-4000-8000-000000000382'),230::bigint,'estimated group cost independent of carrying value');
 select * from finish();
 rollback;

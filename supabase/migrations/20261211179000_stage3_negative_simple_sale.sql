@@ -18,7 +18,8 @@ begin
   if strpos(v_definition,v_old)=0 then raise exception 'stage3_negative_sale_aggregate_mismatch'; end if;
   v_definition := replace(v_definition,v_old,v_new);
   v_old := $old$    if v_product.quantity < v_line.quantity then$old$;
-  v_new := $new$    if v_line.variant_id is null and v_product.quantity <= 0 and v_product.stock_value <> 0 then
+  v_new := $new$    if v_line.variant_id is null and v_group_product_id is distinct from v_line.product_id
+       and v_product.quantity <= 0 and v_product.stock_value <> 0 then
       raise exception 'stock_value_inconsistent_with_nonpositive_quantity';
     end if;
     if (coalesce(v_prevent_negative,true) or v_line.variant_id is not null) and v_product.quantity < v_line.quantity then$new$;
@@ -45,6 +46,15 @@ begin
           else v_product.last_known_cost::numeric * v_excess_quantity end)::bigint;
         if v_group_remaining_cost > 9007199254740991 then raise exception 'sale_cost_out_of_safe_range'; end if;$new$;
   if strpos(v_definition,v_old)=0 then raise exception 'stage3_negative_sale_cost_mismatch'; end if;
+  v_definition := replace(v_definition,v_old,v_new);
+  v_old := $old$      update public.products
+      set quantity = quantity - v_line.quantity,
+          stock_value = greatest(0,stock_value - v_line_cost),$old$;
+  v_new := $new$      update public.products
+      set quantity = quantity - v_line.quantity,
+          stock_value = case when quantity-v_line.quantity<=0 then 0
+            else greatest(0,stock_value-v_line_cost) end,$new$;
+  if strpos(v_definition,v_old)=0 then raise exception 'stage3_negative_sale_value_mismatch'; end if;
   v_definition := replace(v_definition,v_old,v_new);
   execute v_definition;
 end;
