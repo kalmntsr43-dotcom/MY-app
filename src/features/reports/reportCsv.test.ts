@@ -146,3 +146,16 @@ it('marks overall profit unavailable when restaurant recipe costs are not includ
   expect(csv).toContain('"الملخص","صافي الربح التقديري قبل الأجور","","","غير متاح لوجود مبيعات دون تكلفة مكتملة"')
   expect(csv).not.toContain('"الملخص","صافي الربح التقديري قبل الأجور","","","-250"')
 })
+
+
+it('exports available payroll expense without fabricating profit-after-payroll when total profit is unavailable', () => {
+  const csv = buildReportCsv({
+    ...report,
+    profitAvailable: false,
+    payrollExpense: 120,
+    profitAfterPayroll: null,
+  } as ReportData, 'restaurant')
+  expect(csv).toContain('"الملخص","صافي مصروف الأجور","","","120"')
+  expect(csv).not.toContain('"الملخص","الربح التقديري بعد الأجور"')
+  expect(csv).toContain('"تنبيه","الربح الكلي"')
+})
