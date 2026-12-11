@@ -20,13 +20,11 @@ import type { ThemeMode } from '../../components/AppShell'
 interface Props {
   themeMode?: ThemeMode
   onThemeChange?: (mode: ThemeMode) => void
-  layoutMode?: 'phone' | 'desktop'
-  onLayoutChange?: (mode: 'phone' | 'desktop') => void
   store: Store
   onStoreChange: (store: Store) => void
 }
 
-export function SettingsScreen({ store, onStoreChange, themeMode, onThemeChange, layoutMode, onLayoutChange }: Props) {
+export function SettingsScreen({ store, onStoreChange, themeMode, onThemeChange }: Props) {
   const [palette, setPalette] = useState(() => document.documentElement.dataset.palette || 'emerald')
   function choosePalette(value: string) {
     setPalette(value)
@@ -289,14 +287,14 @@ export function SettingsScreen({ store, onStoreChange, themeMode, onThemeChange,
   return (
     <main className="page-settings mx-auto w-full max-w-6xl px-3 py-5 sm:px-5 md:px-8">
       <header className="rounded-[1.6rem] border border-slate-200/80 bg-white p-5 shadow-[0_12px_32px_rgba(16,36,58,0.045)] sm:p-6 dark:border-slate-700 dark:bg-[#0b2035]"><p className="text-xs font-extrabold tracking-wide text-[#C94D0B]">مركز التحكم</p><h1 className="mt-1 text-2xl font-black tracking-tight text-[#0F2A47] dark:text-slate-100 sm:text-[1.75rem]">الإعدادات</h1><p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500 dark:text-slate-400">إعدادات المحل اليومية منفصلة عن حسابات الموظفين وإجراءات حماية البيانات الحساسة.</p></header>
-      <section className="ui-surface p-5 space-y-4" aria-label="المظهر وتجربة الاستخدام">
-        <h2 className="font-bold">المظهر وتجربة الاستخدام</h2>
+      <details id="appearance-settings" className="ui-surface p-5 space-y-4">
+        <summary className="cursor-pointer font-bold">المظهر والتخصيص <span className="block mt-1 text-xs font-normal text-slate-500 dark:text-slate-400">الألوان، الوضع الليلي والنهاري</span></summary>
         {onThemeChange && <fieldset><legend className="mb-2 text-sm font-bold">وضع الألوان</legend><div className="grid grid-cols-3 gap-2">{(['light','dark','system'] as const).map(value => <button key={value} type="button" aria-pressed={themeMode === value} onClick={() => onThemeChange(value)} className={`ui-button ${themeMode === value ? 'ui-button-primary' : 'ui-button-secondary'}`}>{({light:'نهاري',dark:'ليلي',system:'تلقائي'})[value]}</button>)}</div></fieldset>}
         <fieldset><legend className="mb-2 text-sm font-bold">لون الهوية</legend><div className="grid grid-cols-2 gap-2">{[{id:'emerald',label:'زمردي',color:'#16554F'},{id:'ocean',label:'أزرق محيطي',color:'#24578A'},{id:'violet',label:'بنفسجي',color:'#65438A'},{id:'copper',label:'نحاسي',color:'#93451D'}].map(item => <button key={item.id} type="button" aria-pressed={palette === item.id} onClick={() => choosePalette(item.id)} className={`ui-button ui-button-secondary ${palette === item.id ? 'ring-2 ring-current' : ''}`}><span className="size-5 rounded-full" style={{backgroundColor:item.color}} aria-hidden="true" />{item.label}</button>)}</div></fieldset>
-        {onLayoutChange && <fieldset><legend className="mb-2 text-sm font-bold">هيئة العرض</legend><div className="grid grid-cols-2 gap-2">{(['phone','desktop'] as const).map(value => <button key={value} type="button" aria-pressed={layoutMode === value} onClick={() => onLayoutChange(value)} className={`ui-button ${layoutMode === value ? 'ui-button-primary' : 'ui-button-secondary'}`}>{value === 'phone' ? 'هاتف' : 'كمبيوتر'}</button>)}</div></fieldset>}
-      </section>
+      </details>
       <nav aria-label="أقسام الإعدادات" className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
         {[
+          ['#appearance-settings', 'المظهر'],
           ['#shop-settings', 'المحل'],
           ['#staff-access', 'الموظفون والصلاحيات'],
           ['#daily-reminders', 'التذكيرات'],
