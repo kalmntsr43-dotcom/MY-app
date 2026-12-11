@@ -65,3 +65,6 @@ Extend the real isolated two-device browser test with two separately committed c
 
 ## Twelfth checkpoint — downloaded optional product fields
 Run 48837488611 passed 764 pgTAP assertions and the financial browser scenario, but the expanded catalog test failed during an ordinary product edit (Arabic error: invalid half-kilogram price). The downloaded SQL NULL optional price was stored as null rather than absent, then rejected by the domain form. Normalize only explicitly optional product fields, preserving zero and required fields, on incremental pull, snapshot hydration, conflict resolution and save of already-downloaded legacy rows. Three regression cases exercise real domain edits after incremental pull, snapshot restore and legacy null data. No live migration until expanded browser acceptance passes. No test data in the live database.
+
+## Test harness correction
+Run 48838243022 failed in Dexie initialization because the newly introduced domain import preceded fake-indexeddb/auto in two test modules. Restore fixture initialization order before evaluating the domain import. This is a test harness correction, not a relaxation of the product validation or database assertions.

@@ -1,5 +1,5 @@
-import { saveProduct } from '../domain/products'
 import 'fake-indexeddb/auto'
+import { saveProduct } from '../domain/products'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { db } from './db'
 import { hydrateEmptyStoreFromSnapshot } from './storeHydration'
