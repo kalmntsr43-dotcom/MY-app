@@ -1,6 +1,6 @@
 begin;
 
-select plan(19);
+select plan(21);
 
 insert into auth.users (
   id,aud,role,email,encrypted_password,email_confirmed_at,
@@ -122,6 +122,34 @@ select is(
      and idempotency_key='employee-pay-term-key-281'),
   1::bigint,
   'pay-term replay creates exactly one row'
+);
+
+select set_config(
+  'test.legacy_pay_term_id',
+  public.employee_cloud_set_pay_term(
+    '10000000-0000-4000-8000-000000000281',
+    current_setting('test.employee_id')::uuid,
+    'weekly',11000,'day',5,date '2026-12-15'
+  )::text,
+  true
+);
+
+select is(
+  public.employee_cloud_set_pay_term(
+    '10000000-0000-4000-8000-000000000281',
+    current_setting('test.employee_id')::uuid,
+    'weekly',11000,'day',5,date '2026-12-15'
+  ),
+  current_setting('test.legacy_pay_term_id')::uuid,
+  'legacy seven-argument pay-term RPC remains retry-safe'
+);
+
+select is(
+  (select count(*) from public.employee_pay_terms
+   where store_id='10000000-0000-4000-8000-000000000281'
+     and idempotency_key like 'legacy-pay-term:%'),
+  1::bigint,
+  'legacy RPC retry creates exactly one pay-term row'
 );
 
 select set_config(
