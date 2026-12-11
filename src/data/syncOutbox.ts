@@ -137,9 +137,22 @@ export async function claimSyncEvents(
         }
         return left.createdAt.localeCompare(right.createdAt) || left.id.localeCompare(right.id)
       })
-      .slice(0, limit)
+    // Stable topological order within the eligible batch: a same-millisecond
+    // UUID tie or a deferred predecessor must not send its successor first.
+    // Dependencies outside this batch are still checked by the worker.
+    const remaining = new Map(candidates.map(event => [event.idempotencyKey, event]))
+    const ordered: SyncOutboxRecord[] = []
+    while (remaining.size && ordered.length < limit) {
+      const ready = Array.from(remaining.values()).find(event =>
+        !event.causalPredecessorKeys?.some(key => remaining.has(key)),
+      )
+      // A malformed cycle must remain visible to the dependency checker.
+      const event = ready ?? remaining.values().next().value!
+      ordered.push(event)
+      remaining.delete(event.idempotencyKey)
+    }
 
-    const claimed = candidates.map((event) => ({
+    const claimed = ordered.map((event) => ({
       ...event,
       status: 'processing' as const,
       leaseExpiresAt: new Date(now.getTime() + leaseMs).toISOString(),

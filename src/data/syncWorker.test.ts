@@ -1793,11 +1793,13 @@ describe('ordered sync worker', () => {
     await saveSyncEntityMapping({ storeId: STORE_ID, entityType: 'product', localId: productId, remoteId: productId })
     await saveSyncEntityMapping({ storeId: STORE_ID, entityType: 'productVariant', localId: localVariantId, remoteId: remoteVariantId })
     await enqueueSyncEvent({
+      id: 'z-update-same-millisecond', now: new Date('2026-01-01T00:00:00Z'),
       storeId: STORE_ID, eventType: 'productVariant.updated',
       idempotencyKey: 'variant-update-cas-guarded-001',
       payload: { schemaVersion: 1, variant: updated, baseVariant },
     })
     await enqueueSyncEvent({
+      id: 'a-archive-same-millisecond', now: new Date('2026-01-01T00:00:00Z'),
       storeId: STORE_ID, eventType: 'productVariant.archived',
       idempotencyKey: 'variant-archive-cas-guarded-001',
       payload: { schemaVersion: 1, variant: archived, baseVariant: updated },
