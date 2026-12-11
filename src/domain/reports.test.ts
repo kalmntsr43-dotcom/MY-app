@@ -527,17 +527,18 @@ describe('التحليلات الزمنية والمطاعم والمخزون و
       { ...base, id: 'employee-2', fullName: 'سعيد', jobTitle: 'محاسب', status: 'active' },
     ])
     await db.employeeLedgerEntries.bulkPut([
-      { ...base, id: 'wage-1', employeeId: 'employee-1', dateKey: '2026-12-06', movementType: 'wage_accrual', amountYer: 500, payableDelta: 500, advanceBalanceDelta: 0, description: 'أجر', idempotencyKey: 'wage-1' },
-      { ...base, id: 'wage-reversal', employeeId: 'employee-1', dateKey: '2026-12-06', movementType: 'reversal', amountYer: 100, payableDelta: -100, advanceBalanceDelta: 0, reversalOfId: 'wage-1', description: 'عكس جزئي غير صالح', idempotencyKey: 'wage-reversal' },
+      { ...base, id: 'wage-1', employeeId: 'employee-1', dateKey: '2026-12-06', movementType: 'wage_accrual', amountYer: 100, payableDelta: 100, advanceBalanceDelta: 0, description: 'أجر', idempotencyKey: 'wage-1' },
+      { ...base, id: 'wage-2', employeeId: 'employee-1', dateKey: '2026-12-06', movementType: 'wage_accrual', amountYer: 400, payableDelta: 400, advanceBalanceDelta: 0, description: 'أجر إضافي', idempotencyKey: 'wage-2' },
+      { ...base, id: 'wage-reversal', employeeId: 'employee-1', dateKey: '2026-12-06', movementType: 'reversal', amountYer: 100, payableDelta: -100, advanceBalanceDelta: 0, reversalOfId: 'wage-1', description: 'عكس حركة', idempotencyKey: 'wage-reversal' },
       { ...base, id: 'deduction-1', employeeId: 'employee-1', dateKey: '2026-12-06', movementType: 'deduction', amountYer: 50, payableDelta: -50, advanceBalanceDelta: 0, description: 'خصم', idempotencyKey: 'deduction-1' },
       { ...base, id: 'payment-1', employeeId: 'employee-1', dateKey: '2026-12-06', movementType: 'payment', amountYer: 200, payableDelta: -200, advanceBalanceDelta: 0, description: 'صرف', idempotencyKey: 'payment-1' },
       { ...base, id: 'advance-1', employeeId: 'employee-1', dateKey: '2026-12-06', movementType: 'advance_issued', amountYer: 100, payableDelta: 0, advanceBalanceDelta: 100, description: 'سلفة', idempotencyKey: 'advance-1' },
       { ...base, id: 'bonus-2', employeeId: 'employee-2', dateKey: '2026-12-06', movementType: 'bonus_accrual', amountYer: 75, payableDelta: 75, advanceBalanceDelta: 0, description: 'مكافأة', idempotencyKey: 'bonus-2' },
     ])
     const report = await buildStoreReport('s1', 'custom', new Date(), { start: '2026-12-06', end: '2026-12-06' }, 'local')
-    expect(report.payrollExpense).toBe(325)
+    expect(report.payrollExpense).toBe(425)
     expect(report.payrollByEmployee).toEqual([
-      { employeeId: 'employee-1', name: 'أحمد', jobTitle: 'بائع', movementCount: 5, earned: 400, deductions: 50, payrollExpense: 350, paid: 200, advancesIssued: 100, advanceRepayments: 0, advanceRecoveries: 0 },
+      { employeeId: 'employee-1', name: 'أحمد', jobTitle: 'بائع', movementCount: 6, earned: 400, deductions: 50, payrollExpense: 350, paid: 200, advancesIssued: 100, advanceRepayments: 0, advanceRecoveries: 0 },
       { employeeId: 'employee-2', name: 'سعيد', jobTitle: 'محاسب', movementCount: 1, earned: 75, deductions: 0, payrollExpense: 75, paid: 0, advancesIssued: 0, advanceRepayments: 0, advanceRecoveries: 0 },
     ])
   })
