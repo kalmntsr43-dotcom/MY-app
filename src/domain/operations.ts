@@ -164,6 +164,19 @@ function roundedProportionalAmount(total: number, part: number, whole: number): 
   return Number(result)
 }
 
+function floorProportionalAmount(total: number, part: number, whole: number): number {
+  if (!Number.isSafeInteger(total) || total < 0 ||
+      !Number.isSafeInteger(part) || part < 0 ||
+      !Number.isSafeInteger(whole) || whole <= 0 ||
+      part > whole) {
+    throw new Error('بيانات توزيع المبلغ غير صالحة')
+  }
+  if (part === whole) return total
+  const result = (BigInt(total) * BigInt(part)) / BigInt(whole)
+  if (result > BigInt(Number.MAX_SAFE_INTEGER)) throw new Error('المبلغ يتجاوز الحد المسموح')
+  return Number(result)
+}
+
 async function assertDayOpen(storeId: EntityId, dateKey?: string) {
   const resolved = dateKey ?? adenDateKey()
   if (await isDayClosed(storeId, resolved)) {
@@ -1034,8 +1047,8 @@ export async function createSaleReturn(input: SaleReturnInput): Promise<SaleRetu
       if (!Number.isSafeInteger(cumulativeQuantity) || cumulativeQuantity > sourceLine.quantity) {
         throw new Error('كمية المرتجع تتجاوز الكمية المباعة في هذا السطر')
       }
-      const cumulativeAmount = roundedProportionalAmount(sourceLine.lineTotal, cumulativeQuantity, sourceLine.quantity)
-      const cumulativeCost = roundedProportionalAmount(sourceLine.cost, cumulativeQuantity, sourceLine.quantity)
+      const cumulativeAmount = floorProportionalAmount(sourceLine.lineTotal, cumulativeQuantity, sourceLine.quantity)
+      const cumulativeCost = floorProportionalAmount(sourceLine.cost, cumulativeQuantity, sourceLine.quantity)
       const amount = cumulativeAmount - previous.amount
       const cost = cumulativeCost - previous.cost
       if (amount < 0 || cost < 0) throw new Error('توزيع قيمة المرتجع غير صالح')
@@ -1281,7 +1294,7 @@ export async function createPurchaseReturn(input: PurchaseReturnInput): Promise<
       if (!Number.isSafeInteger(cumulativeQuantity) || cumulativeQuantity > sourceLine.quantity) {
         throw new Error('كمية المرتجع تتجاوز الكمية المشتراة في هذا السطر')
       }
-      const cumulativeAmount = roundedProportionalAmount(sourceLine.lineTotal, cumulativeQuantity, sourceLine.quantity)
+      const cumulativeAmount = floorProportionalAmount(sourceLine.lineTotal, cumulativeQuantity, sourceLine.quantity)
       const amount = cumulativeAmount - previous.amount
       if (amount < 0) throw new Error('توزيع قيمة مرتجع الشراء غير صالح')
       totalAmount += amount
