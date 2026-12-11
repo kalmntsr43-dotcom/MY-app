@@ -122,8 +122,8 @@ describe('قبول كتالوج المنتجات للأنشطة المختلطة
     })
 
     expect(sale.lines).toHaveLength(5)
-    expect(sale.lines.find((line) => line.productId === clothing.id)).toMatchObject({ variantId: shirtVariant.id, variantLabelSnapshot: 'M / أزرق' })
-    expect(sale.lines.find((line) => line.productId === perfume.id)).toMatchObject({ variantId: perfumeVariant.id, variantLabelSnapshot: '100ml / عود' })
+    expect(sale.lines.find((line) => line.productId === clothing.id)).toMatchObject({ variantId: shirtVariant.id, variantLabelSnapshot: 'M / أزرق / material: cotton / season: winter' })
+    expect(sale.lines.find((line) => line.productId === perfume.id)).toMatchObject({ variantId: perfumeVariant.id, variantLabelSnapshot: '100ml / عود / scent: oud / concentration: EDP' })
 
     const saleReturn = await createSaleReturn({
       storeId: store.id, saleId: sale.id,
