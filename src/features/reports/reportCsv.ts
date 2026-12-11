@@ -30,6 +30,12 @@ export function buildReportCsv(report: ReportData): string {
     ['المشتريات الآجلة', report.purchaseCreditPaid],
   ]
   for (const [label, value] of summary) rows.push(['الملخص', label, '', '', value])
+  rows.push(['المطاعم', 'عدد فواتير المطاعم', '', report.restaurantSummary.invoiceCount])
+  rows.push(['المطاعم', 'إجمالي مبيعات المطاعم', '', '', report.restaurantSummary.grossSales])
+  rows.push(['المطاعم', 'مرتجعات المطاعم', '', '', report.restaurantSummary.returnedSales])
+  rows.push(['المطاعم', 'صافي مبيعات المطاعم (دون تكلفة الوصفات)', '', '', report.restaurantSummary.netSales])
+  rows.push(['المطاعم', 'عدد المرتجعات والإلغاءات', '', report.restaurantSummary.returnCount])
+
   rows.push(['الملخص','ديون العملاء في نهاية الفترة','','',report.periodClosingCustomerDebt ?? 'غير متاح'])
   rows.push(['الملخص','ديون الموردين في نهاية الفترة','','',report.periodClosingSupplierDebt ?? 'غير متاح'])
   if(report.periodClosingCustomerDebt === null || report.periodClosingSupplierDebt === null) rows.push(['تنبيه','الديون التاريخية','','','','','','تعذر مطابقة سجل الديون التاريخية'])
@@ -62,6 +68,20 @@ export function buildReportCsv(report: ReportData): string {
     for (const supplier of item.supplierComparison) {
       rows.push(['مقارنة الموردين', supplier.name, item.productName, supplier.netQuantity, supplier.netAmount, supplier.averageUnitCost, '',
         supplier.invoiceCount + ' فاتورة'])
+    }
+  }
+  for (const item of report.dailyTrend) {
+    rows.push(['الاتجاه الزمني', item.label, item.start + ' — ' + item.end, item.invoiceCount, item.netSales, item.costOfGoods, item.profit,
+      'مطاعم: ' + item.restaurantNetSales + '؛ مصروفات: ' + item.expenses + '؛ صافي المشتريات: ' + item.netPurchaseAmount])
+  }
+  for (const item of report.stockMovementAnalysis) {
+    rows.push(['حركة المخزون', item.productName, '', item.movementCount, item.quantityChange, item.costImpact, '',
+      'شراء: ' + item.byType.purchase + '؛ بيع: ' + item.byType.sale + '؛ مرتجع بيع: ' + item.byType.sale_return + '؛ تالف: ' + item.byType.damage + '؛ جرد: ' + item.byType.count])
+  }
+  if (report.payrollByEmployee !== null) {
+    for (const item of report.payrollByEmployee) {
+      rows.push(['أجور الموظفين', item.name, item.jobTitle, item.movementCount, item.earned, item.deductions, item.payrollExpense,
+        'مدفوع: ' + item.paid + '؛ سلف مصروفة: ' + item.advancesIssued + '؛ تسويات سلف: ' + item.advanceRepayments + '؛ استرداد: ' + item.advanceRecoveries])
     }
   }
   for (const item of report.purchaseCostHistory) {
