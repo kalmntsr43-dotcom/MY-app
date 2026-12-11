@@ -221,3 +221,15 @@ describe('تنزيل سجل التغييرات التزايدية للمحل', (
   })
 
 })
+
+
+it('advances an empty projected cashier revision only with matching server and caller role',async()=>{
+  const page={store_id:storeId,after_revision:0,next_revision:1,current_revision:1,scope_role:'cashier',transactions:[{...transaction(1),changes:[],role_projected:true}],has_more:false}
+  const good=createClient([{data:page,error:null}])
+  const result=await downloadStoreChanges(good.client,storeId,0,undefined,undefined,'cashier')
+  expect(result.transactions).toMatchObject([{revision:1,changes:[],roleProjected:true}])
+  const bad=createClient([{data:page,error:null}])
+  await expect(downloadStoreChanges(bad.client,storeId,0,undefined,undefined,'owner')).rejects.toThrow()
+  const unbound=createClient([{data:page,error:null}])
+  await expect(downloadStoreChanges(unbound.client,storeId,0)).rejects.toThrow()
+})

@@ -19,6 +19,7 @@ export interface StoreChangeTransaction {
   transactionId: number
   committedAt: string
   changes: StoreChange[]
+  roleProjected?: true
 }
 
 export interface StoreChangesResult {
@@ -96,14 +97,15 @@ function parseChange(value: unknown, previousSequence: number): StoreChange {
   return { sequenceNo, entityType, entityId, operation, rowData }
 }
 
-function parseTransaction(value: unknown, storeId: string, previousRevision: number): StoreChangeTransaction {
+function parseTransaction(value: unknown, storeId: string, previousRevision: number, allowProjected: boolean): StoreChangeTransaction {
   const row = asRecord(value, 'معاملة التغييرات')
   const revision = requiredInteger(row.revision, 'رقم المراجعة', 1)
   if (revision !== previousRevision + 1) throw new Error('فجوة في تسلسل مراجعات المزامنة؛ أوقفنا تنزيل الصفحة قبل تطبيقها.')
   const transactionId = requiredInteger(row.transaction_id, 'معرّف معاملة قاعدة البيانات', 1)
   const committedAt = requiredString(row.committed_at, 'وقت اعتماد المعاملة')
   if (!Number.isFinite(Date.parse(committedAt))) throw new Error('وقت اعتماد معاملة المزامنة غير صالح.')
-  if (!Array.isArray(row.changes) || row.changes.length === 0) {
+  const roleProjected = allowProjected && row.role_projected===true
+  if (!Array.isArray(row.changes) || (row.changes.length === 0 && !roleProjected)) {
     throw new Error('وصلت معاملة مزامنة بلا تغييرات؛ أوقفنا التقدم بالمؤشر.')
   }
   let previousSequence = 0
@@ -114,7 +116,7 @@ function parseTransaction(value: unknown, storeId: string, previousRevision: num
     if (rowStoreId !== storeId) throw new Error('تحتوي المزامنة على تغيير من محل آخر.')
     return change
   })
-  return { revision, transactionId, committedAt, changes }
+  return { revision, transactionId, committedAt, changes, ...(roleProjected?{roleProjected:true as const}:{}) }
 }
 
 /**
@@ -130,6 +132,7 @@ export async function downloadStoreChanges(
   afterRevision: number,
   transactionLimit = DEFAULT_TRANSACTION_LIMIT,
   onPage?: (transactions: StoreChangeTransaction[]) => Promise<void>,
+  expectedRole?: 'owner'|'manager'|'cashier',
 ): Promise<StoreChangesResult> {
   if (!storeId.trim()) throw new Error('معرّف المحل غير صالح لطلب المزامنة.')
   if (!Number.isSafeInteger(afterRevision) || afterRevision < 0) {
@@ -168,8 +171,10 @@ export async function downloadStoreChanges(
     }
 
     let pageCursor = cursor
+    if(expectedRole && page.scope_role!==undefined && page.scope_role!==expectedRole)throw new Error('تغير دور المزامنة على الخادم.')
+    const allowProjected=expectedRole==='cashier'&&page.scope_role==='cashier'
     const parsed = page.transactions.map((item) => {
-      const transaction = parseTransaction(item, storeId, pageCursor)
+      const transaction = parseTransaction(item, storeId, pageCursor,allowProjected)
       if (transaction.revision > nextRevision) {
         throw new Error('تجاوزت معاملة التغييرات المؤشر الذي أعاده الخادم.')
       }

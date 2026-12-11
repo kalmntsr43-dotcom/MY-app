@@ -1264,7 +1264,7 @@ export async function processStoreSync(storeId: string, verify?: WorkspaceAccess
         pulledChanges += transaction.changes.length
       }
     }
-  })
+  }, actorScope?.role)
 
   if (downloaded.hasMore) {
     // A complete bounded prefix has already committed. The next periodic sync

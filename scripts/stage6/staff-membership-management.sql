@@ -217,4 +217,395 @@ revoke all on function public.create_staff_invitation(uuid,uuid,text),public.lis
 grant execute on function private.create_staff_invitation_impl(uuid,uuid,text),private.list_my_staff_invitations_impl(),private.respond_staff_invitation_impl(uuid,uuid,timestamptz,text) to authenticated;
 grant execute on function public.create_staff_invitation(uuid,uuid,text),public.list_my_staff_invitations(),public.respond_staff_invitation(uuid,uuid,timestamptz,text) to authenticated;
 
+
+-- Preserve owner/manager behavior. Cashiers receive only operational data
+-- needed for sales and customer collection, not supplier/expense/payroll rows.
+create or replace function private.cashier_sync_row_visible(p_store_id uuid,p_entity text,p_row jsonb)
+returns boolean language sql stable security invoker set search_path=''
+as $$
+  select coalesce(case
+    when p_entity in ('store','product','productVariant','customer','sale','saleLine','saleReturn','saleReturnLine','cashAccount','dayClose','stockMovement','suspendedCart') then true
+    when p_entity in ('debt','payment') then p_row->>'party_type'='customer'
+    when p_entity='cashMovement' then p_row->>'movement_type' in ('sale','customer_payment','sale_return','sale_cancel')
+    when p_entity='paymentAllocation' then exists(
+      select 1 from public.payments p join public.debts d on d.store_id=p.store_id
+      where p.store_id=p_store_id and p.id::text=p_row->>'payment_id' and d.id::text=p_row->>'debt_id'
+        and p.party_type='customer' and d.party_type='customer')
+    else false end,false);
+$$;
+revoke all on function private.cashier_sync_row_visible(uuid,text,jsonb) from public,anon,authenticated;
+
+create or replace function private.cashier_sync_row_data(p_entity text,p_row jsonb)
+returns jsonb language sql stable security invoker set search_path=''
+as $$
+  select case
+    when p_entity='dayClose' then (p_row - array['note','closed_by','expected_cash','actual_cash','difference'])||jsonb_build_object('expected_cash',0,'actual_cash',0,'difference',0)
+    when p_entity='stockMovement' then public.redact_store_sync_row(p_entity,p_row - 'note',false)
+    when p_entity in ('saleLine','saleReturnLine') then public.redact_store_sync_row(p_entity,p_row - 'lot_allocations',false)||jsonb_build_object('lot_allocations','[]'::jsonb)
+    else public.redact_store_sync_row(p_entity,p_row,false)
+  end;
+$$;
+revoke all on function private.cashier_sync_row_data(text,jsonb) from public,anon,authenticated;
+
+-- Bind new immutable snapshots to the exact role at creation. Older owner and
+-- manager requests can finish; legacy cashier snapshots must be recreated.
+alter table public.store_sync_snapshots add column if not exists access_role text;
+
+CREATE OR REPLACE FUNCTION public.begin_store_snapshot(p_store_id uuid, p_request_key text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+declare
+  v_user_id uuid := auth.uid();
+  v_snapshot_id uuid;
+  v_total_rows bigint;
+  v_created_at timestamptz;
+  v_expires_at timestamptz;
+  v_base_revision bigint;
+  v_request_expires_at timestamptz;
+  v_request_status text;
+  v_manager_access boolean;
+  v_role text;
+begin
+  if v_user_id is null then
+    raise exception 'authentication_required' using errcode = '42501';
+  end if;
+  if p_store_id is null or not public.is_store_member(p_store_id) then
+    raise exception 'store_access_denied' using errcode = '42501';
+  end if;
+  if p_request_key is null or length(trim(p_request_key)) < 8
+     or length(p_request_key) > 160 then
+    raise exception 'invalid_snapshot_request_key' using errcode = '22023';
+  end if;
+
+  v_role := public.current_store_role(p_store_id);
+  if v_role is null then raise exception 'store_access_denied' using errcode='42501'; end if;
+
+  perform pg_advisory_xact_lock(hashtextextended(
+    p_store_id::text || ':' || v_user_id::text || ':' || p_request_key, 0
+  ));
+
+  select snapshot_id, expires_at, status
+    into v_snapshot_id, v_request_expires_at, v_request_status
+  from phase10_private.store_snapshot_requests
+  where store_id=p_store_id and user_id=v_user_id and request_key=p_request_key
+  for update;
+
+  if found then
+    if v_request_status <> 'active' then
+      raise exception 'snapshot_request_finished' using errcode = 'P0002';
+    end if;
+    if v_request_expires_at <= now() then
+      raise exception 'snapshot_request_expired' using errcode = 'P0002';
+    end if;
+    select id,total_rows,created_at,expires_at,base_revision
+      into v_snapshot_id,v_total_rows,v_created_at,v_expires_at,v_base_revision
+    from public.store_sync_snapshots
+    where id=v_snapshot_id and store_id=p_store_id and user_id=v_user_id
+      and expires_at > now()
+      and (access_role=v_role or (access_role is null and v_role in ('owner','manager')))
+    for update;
+    if not found then
+      raise exception 'snapshot_request_expired' using errcode = 'P0002';
+    end if;
+    return jsonb_build_object(
+      'snapshot_id',v_snapshot_id,
+      'store_id',p_store_id,
+      'total_rows',v_total_rows,
+      'base_revision',v_base_revision,
+      'created_at',v_created_at,
+      'expires_at',v_expires_at
+    );
+  end if;
+
+  v_manager_access := coalesce(public.current_store_role(p_store_id) in ('owner','manager'),false);
+  v_created_at := now();
+  v_request_expires_at := v_created_at + interval '24 hours';
+  insert into phase10_private.store_snapshot_requests(
+    store_id,user_id,request_key,created_at,expires_at,status
+  ) values (
+    p_store_id,v_user_id,p_request_key,v_created_at,v_request_expires_at,'active'
+  );
+
+  delete from public.store_sync_snapshots where expires_at <= now();
+
+  insert into public.store_sync_snapshots(
+    store_id,user_id,request_key,created_at,expires_at,access_role
+  ) values (
+    p_store_id,v_user_id,p_request_key,v_created_at,v_request_expires_at,v_role
+  ) returning id into v_snapshot_id;
+
+  insert into public.store_sync_state(store_id,revision)
+  values (p_store_id,0)
+  on conflict (store_id) do nothing;
+
+  select revision into v_base_revision
+  from public.store_sync_state
+  where store_id=p_store_id
+  for update;
+
+  insert into public.store_sync_snapshot_rows(
+    snapshot_id,ordinal,entity_type,entity_id,row_data
+  )
+  select
+    v_snapshot_id,
+    row_number() over(order by source.entity_type,source.entity_id),
+    source.entity_type,
+    source.entity_id,
+    case when v_manager_access then source.row_data else private.cashier_sync_row_data(source.entity_type,source.row_data) end
+  from (
+    select 'store'::text as entity_type, s.id as entity_id,
+      to_jsonb(s) || jsonb_build_object('role',public.current_store_role(s.id)) as row_data
+    from public.stores s where s.id=p_store_id
+    union all select 'product',t.id,to_jsonb(t) from public.products t where t.store_id=p_store_id
+    union all select 'productVariant',t.id,to_jsonb(t) from public.product_variants t where t.store_id=p_store_id
+    union all select 'customer',t.id,to_jsonb(t) from public.customers t where t.store_id=p_store_id
+    union all select 'supplier',t.id,to_jsonb(t) from public.suppliers t where t.store_id=p_store_id
+    union all select 'cashAccount',t.id,to_jsonb(t) from public.cash_accounts t where t.store_id=p_store_id
+    union all select 'cashMovement',t.id,to_jsonb(t) from public.cash_movements t where t.store_id=p_store_id
+    union all select 'expense',t.id,to_jsonb(t) from public.expenses t where t.store_id=p_store_id
+    union all select 'sale',t.id,to_jsonb(t) from public.sales t where t.store_id=p_store_id
+    union all select 'saleLine',t.id,to_jsonb(t) from public.sale_lines t where t.store_id=p_store_id
+    union all select 'purchase',t.id,to_jsonb(t) from public.purchases t where t.store_id=p_store_id
+    union all select 'purchaseLine',t.id,to_jsonb(t) from public.purchase_lines t where t.store_id=p_store_id
+    union all select 'debt',t.id,to_jsonb(t) from public.debts t where t.store_id=p_store_id
+    union all select 'payment',t.id,to_jsonb(t) from public.payments t where t.store_id=p_store_id
+    union all select 'paymentAllocation',t.id,to_jsonb(t) from public.payment_allocations t where t.store_id=p_store_id
+    union all select 'stockMovement',t.id,to_jsonb(t) from public.stock_movements t where t.store_id=p_store_id
+    union all select 'stockCount',t.id,to_jsonb(t) from public.stock_counts t where t.store_id=p_store_id
+    union all select 'damage',t.id,to_jsonb(t) from public.damages t where t.store_id=p_store_id
+    union all select 'saleReturn',t.id,to_jsonb(t) from public.sale_returns t where t.store_id=p_store_id
+    union all select 'saleReturnLine',t.id,to_jsonb(t) from public.sale_return_lines t where t.store_id=p_store_id
+    union all select 'purchaseReturn',t.id,to_jsonb(t) from public.purchase_returns t where t.store_id=p_store_id
+    union all select 'purchaseReturnLine',t.id,to_jsonb(t) from public.purchase_return_lines t where t.store_id=p_store_id
+    union all select 'dayClose',t.id,to_jsonb(t) from public.day_closes t where t.store_id=p_store_id
+    union all select 'suspendedCart',t.id,to_jsonb(t) from public.suspended_carts t where t.store_id=p_store_id
+    union all select 'syncEntityMapping',t.id,to_jsonb(t) from public.sync_entity_mappings t where t.store_id=p_store_id
+  ) source
+  where v_manager_access or private.cashier_sync_row_visible(p_store_id,source.entity_type,source.row_data);
+
+  get diagnostics v_total_rows = row_count;
+  if v_total_rows > 100000 then
+    raise exception 'snapshot_row_limit_exceeded' using errcode = '54000';
+  end if;
+
+  update public.store_sync_snapshots
+  set total_rows=v_total_rows,base_revision=v_base_revision
+  where id=v_snapshot_id
+  returning total_rows,created_at,expires_at
+    into v_total_rows,v_created_at,v_expires_at;
+
+  update phase10_private.store_snapshot_requests
+  set snapshot_id=v_snapshot_id
+  where store_id=p_store_id and user_id=v_user_id and request_key=p_request_key;
+
+  return jsonb_build_object(
+    'snapshot_id',v_snapshot_id,
+    'store_id',p_store_id,
+    'total_rows',v_total_rows,
+    'base_revision',v_base_revision,
+    'created_at',v_created_at,
+    'expires_at',v_expires_at
+  );
+end;
+$function$;
+
+create or replace function public.read_store_snapshot(
+  p_snapshot_id uuid,
+  p_after_ordinal bigint default 0,
+  p_page_size integer default 100
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = pg_catalog, public
+as $$
+declare
+  v_user_id uuid := auth.uid();
+  v_session public.store_sync_snapshots%rowtype;
+  v_rows jsonb;
+  v_next_ordinal bigint;
+  v_manager_access boolean;
+  v_role text;
+begin
+  if v_user_id is null then
+    raise exception 'authentication_required' using errcode = '42501';
+  end if;
+  if p_snapshot_id is null or p_after_ordinal is null or p_after_ordinal < 0
+     or p_page_size is null or p_page_size not between 1 and 500 then
+    raise exception 'invalid_snapshot_page_request' using errcode = '22023';
+  end if;
+
+  select * into v_session
+  from public.store_sync_snapshots
+  where id=p_snapshot_id and user_id=v_user_id and expires_at > now();
+  if not found then
+    raise exception 'snapshot_not_found_or_expired' using errcode = 'P0002';
+  end if;
+  if not public.is_store_member(v_session.store_id) then
+    raise exception 'store_access_denied' using errcode = '42501';
+  end if;
+  v_role:=public.current_store_role(v_session.store_id);
+  if v_role is null or (v_session.access_role is null and v_role='cashier') or
+     (v_session.access_role is not null and v_session.access_role<>v_role) then
+    raise exception 'snapshot_role_changed_request_new' using errcode='42501';
+  end if;
+  if p_after_ordinal > v_session.total_rows then
+    raise exception 'snapshot_cursor_out_of_range' using errcode = '22023';
+  end if;
+
+  v_manager_access := coalesce(public.current_store_role(v_session.store_id) in ('owner','manager'),false);
+
+  select
+    coalesce(jsonb_agg(
+      jsonb_build_object(
+        'ordinal',page.ordinal,
+        'entity_type',page.entity_type,
+        'entity_id',page.entity_id,
+        'row_data',case when v_manager_access then page.row_data else private.cashier_sync_row_data(page.entity_type,page.row_data) end
+      ) order by page.ordinal
+    ),'[]'::jsonb),
+    coalesce(max(page.ordinal),p_after_ordinal)
+  into v_rows,v_next_ordinal
+  from (
+    select ordinal,entity_type,entity_id,row_data
+    from public.store_sync_snapshot_rows
+    where snapshot_id=p_snapshot_id and ordinal > p_after_ordinal
+    order by ordinal
+    limit p_page_size
+  ) page;
+
+  return jsonb_build_object(
+    'snapshot_id',v_session.id,
+    'store_id',v_session.store_id,
+    'total_rows',v_session.total_rows,
+    'base_revision',v_session.base_revision,
+    'rows',v_rows,
+    'next_ordinal',v_next_ordinal,
+    'done',(v_next_ordinal >= v_session.total_rows),
+    'expires_at',v_session.expires_at
+  );
+end;
+$$;
+
+create or replace function public.read_store_changes(
+  p_store_id uuid,
+  p_after_revision bigint default 0,
+  p_transaction_limit integer default 50
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = pg_catalog, public
+as $$
+declare
+  v_user_id uuid := auth.uid();
+  v_current_revision bigint := 0;
+  v_next_revision bigint;
+  v_transactions jsonb;
+  v_has_more boolean;
+  v_manager_access boolean;
+begin
+  if v_user_id is null then
+    raise exception 'authentication_required' using errcode = '42501';
+  end if;
+  if p_store_id is null or not public.is_store_member(p_store_id) then
+    raise exception 'store_access_denied' using errcode = '42501';
+  end if;
+  if p_after_revision is null or p_after_revision < 0
+     or p_transaction_limit is null or p_transaction_limit not between 1 and 100 then
+    raise exception 'invalid_store_changes_cursor' using errcode = '22023';
+  end if;
+
+  v_manager_access := public.is_store_manager_or_owner(p_store_id);
+
+  select coalesce(s.revision, 0) into v_current_revision
+  from (select 1) seed
+  left join public.store_sync_state s on s.store_id = p_store_id;
+
+  with page as (
+    select t.store_id,t.revision,t.transaction_id,t.committed_at
+    from public.store_sync_transactions t
+    where t.store_id=p_store_id and t.revision>p_after_revision
+    order by t.revision
+    limit p_transaction_limit
+  )
+  select
+    coalesce(jsonb_agg(
+      jsonb_build_object(
+        'revision',p.revision,
+        'transaction_id',p.transaction_id,
+        'committed_at',p.committed_at,
+        'role_projected',not v_manager_access,
+        'changes',(
+          select coalesce(jsonb_agg(
+            jsonb_build_object(
+              'sequence_no',c.sequence_no,
+              'entity_type',c.entity_type,
+              'entity_id',c.entity_id,
+              'operation',c.operation,
+              'row_data',
+                case when v_manager_access then c.row_data else private.cashier_sync_row_data(c.entity_type,c.row_data) end
+            ) order by c.sequence_no
+          ),'[]'::jsonb)
+          from public.store_sync_change_log c
+          where c.store_id=p.store_id and c.revision=p.revision
+            and (v_manager_access or private.cashier_sync_row_visible(p_store_id,c.entity_type,c.row_data))
+        )
+      ) order by p.revision
+    ),'[]'::jsonb),
+    coalesce(max(p.revision),p_after_revision)
+  into v_transactions,v_next_revision
+  from page p;
+
+  select exists (
+    select 1 from public.store_sync_transactions t
+    where t.store_id=p_store_id and t.revision>v_next_revision
+  ) into v_has_more;
+
+  return jsonb_build_object(
+    'store_id',p_store_id,
+    'scope_role',public.current_store_role(p_store_id),
+    'after_revision',p_after_revision,
+    'next_revision',v_next_revision,
+    'current_revision',v_current_revision,
+    'transactions',v_transactions,
+    'has_more',v_has_more
+  );
+end;
+$$;
+
+
+
+-- Existing permissive tenant policies remain in place. Restrictive policies
+-- narrow reads without opening any new access or changing existing write RPCs.
+do $stage6$
+declare v_table text;
+begin
+  foreach v_table in array array['suppliers','purchases','purchase_lines','purchase_returns','purchase_return_lines','expenses','damages','stock_counts','day_closes','sync_entity_mappings'] loop
+    execute format('drop policy if exists stage6_sensitive_manager_read on public.%I',v_table);
+    execute format('create policy stage6_sensitive_manager_read on public.%I as restrictive for select to authenticated using(public.is_store_manager_or_owner(store_id))',v_table);
+  end loop;
+end;
+$stage6$;
+drop policy if exists stage6_customer_only on public.debts;
+create policy stage6_customer_only on public.debts as restrictive for select to authenticated
+using(public.is_store_manager_or_owner(store_id) or party_type='customer');
+drop policy if exists stage6_customer_only on public.payments;
+create policy stage6_customer_only on public.payments as restrictive for select to authenticated
+using(public.is_store_manager_or_owner(store_id) or party_type='customer');
+drop policy if exists stage6_customer_only on public.payment_allocations;
+create policy stage6_customer_only on public.payment_allocations as restrictive for select to authenticated
+using(public.is_store_manager_or_owner(store_id) or exists(
+  select 1 from public.payments p join public.debts d on d.store_id=p.store_id
+  where p.store_id=payment_allocations.store_id and p.id=payment_allocations.payment_id
+    and d.id=payment_allocations.debt_id and p.party_type='customer' and d.party_type='customer'));
+drop policy if exists stage6_cashier_cash_movements on public.cash_movements;
+create policy stage6_cashier_cash_movements on public.cash_movements as restrictive for select to authenticated
+using(public.is_store_manager_or_owner(store_id) or movement_type in ('sale','customer_payment','sale_return','sale_cancel'));
+-- Preserve actual cash-account balance for the sale/receipt engine. Drawer
+-- reporting and unrelated movements are not exposed by the cashier workspace.
+
 commit;

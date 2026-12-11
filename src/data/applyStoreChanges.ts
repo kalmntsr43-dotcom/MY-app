@@ -661,6 +661,10 @@ export async function applyStoreChangeTransaction(
       throw new Error('هناك فجوة في تسلسل المزامنة؛ لم نطبق التغييرات.')
     }
 
+    if(transaction.changes.length===0){
+      const local=await db.stores.get(storeId)
+      if(transaction.roleProjected!==true||local?.role!=='cashier')throw new Error('لا يمكن اعتماد مراجعة فارغة بلا إسقاط خادمي لدور الكاشير.')
+    }
     const outboxRows = await db.syncOutbox.where('storeId').equals(storeId).toArray()
     const activeLocalWrites = outboxRows.filter((event) => event.status !== 'conflict')
     if (activeLocalWrites.length > 0) {
