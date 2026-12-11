@@ -4,12 +4,25 @@ export function Surface({ children, className = '' }: { children: ReactNode; cla
   return <section className={`ui-surface p-4 sm:p-5 ${className}`}>{children}</section>
 }
 
-export function PrimaryButton({ type = 'button', className = '', children, ...props }: ButtonHTMLAttributes<HTMLButtonElement>) {
-  return <button type={type} className={`ui-button ui-button-primary ${className}`} {...props}>{children}</button>
+type ActionButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
+  busy?: boolean
+  busyLabel?: string
 }
 
-export function SecondaryButton({ type = 'button', className = '', children, ...props }: ButtonHTMLAttributes<HTMLButtonElement>) {
-  return <button type={type} className={`ui-button ui-button-secondary ${className}`} {...props}>{children}</button>
+function ActionButton({ variant, type = 'button', className = '', children, busy = false, busyLabel = 'جارٍ الحفظ…', disabled, ...props }: ActionButtonProps & { variant: 'primary' | 'secondary' }) {
+  return (
+    <button {...props} type={type} className={`ui-button ui-button-${variant} ${className}`} disabled={disabled || busy} aria-busy={busy || props['aria-busy']}>
+      {busy ? <><span className="ui-button-spinner" aria-hidden="true" />{busyLabel}</> : children}
+    </button>
+  )
+}
+
+export function PrimaryButton(props: ActionButtonProps) {
+  return <ActionButton {...props} variant="primary" />
+}
+
+export function SecondaryButton(props: ActionButtonProps) {
+  return <ActionButton {...props} variant="secondary" />
 }
 
 export function PageHeading({ eyebrow, title, action }: { eyebrow?: string; title: string; action?: ReactNode }) {
