@@ -5,7 +5,7 @@ const report = {
   range: { start: '2026-12-10', end: '2026-12-10' },
   sales: 1250, grossSales: 1500, returnedSales: 250, costOfGoods: 700,
   unknownCostLineCount: 1, hasUnknownCosts: true, expenses: 100, damageCost: 20,
-  profit: 430, payrollExpense: null, profitAfterPayroll: null, cashIn: 1000, cashOut: 300, netCashFlow: 700, cashBalance: 5000,
+  profit: 430, profitAvailable: true, payrollExpense: null, profitAfterPayroll: null, cashIn: 1000, cashOut: 300, netCashFlow: 700, cashBalance: 5000,
   periodOpeningCash: 4300, openingCashInPeriod: 0, periodClosingCash: 5000, cashLedgerBalance: 5000, cashLedgerDifference: 0, cashLedgerMatchesBalance: true,
   cancelledSalesAmount: 0, cancelledPurchaseAmount: 0, unresolvedCancellationCount: 0,
   currentCustomerDebt: 200, currentSupplierDebt: 300, periodClosingCustomerDebt: 250, periodClosingSupplierDebt: 350, payrollSyncMismatch: false,
@@ -14,6 +14,8 @@ const report = {
   restaurantSummary: { invoiceCount: 1, grossSales: 500, returnedSales: 50, netSales: 450, returnCount: 1 },
   dailyTrend: [{ key: '2026-12-10', label: '12-10', start: '2026-12-10', end: '2026-12-10', grossSales: 1500, returns: 250, netSales: 1250, restaurantGrossSales: 500, restaurantReturns: 50, restaurantNetSales: 450, inventoryGrossSales: 1000, inventoryReturns: 200, inventoryNetSales: 800, costOfGoods: 600, returnedCost: 120, expenses: 100, damageCost: 20, purchaseAmount: 900, purchaseReturns: 100, netPurchaseAmount: 800, invoiceCount: 2, profit: 60 }],
   stockMovementAnalysis: [{ productId: 'p1', productName: 'قهوة', movementCount: 3, quantityChange: 2, costImpact: 300, byType: { opening: 0, purchase: 5, sale: -2, sale_return: 0, purchase_return: 0, damage: -1, count: 0, sale_cancel: 0, purchase_cancel: 0 } }],
+  variantStockMovementAnalysis: [{ variantId: 'v1', productId: 'p1', productName: 'هاتف', variantLabel: '128GB · أسود', movementCount: 2, quantityChange: 1, costImpact: 100, byType: { opening: 0, purchase: 2, sale: -1, sale_return: 0, purchase_return: 0, damage: 0, count: 0, sale_cancel: 0, purchase_cancel: 0 } }],
+  lowStockAnalysis: [{ key: 'variant:v1', productId: 'p1', variantId: 'v1', productName: 'هاتف', variantLabel: '128GB · أسود', quantity: 1, reorderLevel: 3, shortage: 2 }],
   payrollByEmployee: null,
   customerSalesAnalysis: [{ customerId: 'c1', name: 'ليلى', phone: '700', invoiceCount: 1, grossSales: 1000, returnedSales: 100, netSales: 900, creditSales: 500, currentBalance: 250 }],
   insights: [{ code: 'low_stock', level: 'warning', title: 'أصناف وصلت إلى حد إعادة الطلب', detail: 'يوجد صنف واحد.' }],
@@ -103,7 +105,7 @@ it('distinguishes historical debt from current amounts and exports unavailable h
 
 
 it('exports restaurant, time-series and stock movement analytics', () => {
-  const csv = buildReportCsv(report)
+  const csv = buildReportCsv(report, 'restaurant')
   expect(csv).toContain('"المطاعم","صافي مبيعات المطاعم (دون تكلفة الوصفات)"')
   expect(csv).toContain('"الاتجاه الزمني","12-10"')
   expect(csv).toContain('"حركة المخزون","قهوة"')
@@ -127,4 +129,19 @@ it('exports customer balances and rule-based insights', () => {
   const csv = buildReportCsv(report)
   expect(csv).toContain('"تحليل العملاء","ليلى","700","1","900","500"')
   expect(csv).toContain('"مؤشرات وتنبيهات","أصناف وصلت إلى حد إعادة الطلب","low_stock"')
+})
+
+
+it('keeps restaurant-only rows and trend labels out of non-restaurant activity exports', () => {
+  const csv = buildReportCsv(report, 'grocery')
+  expect(csv).not.toContain('المطاعم')
+  expect(csv).not.toContain('صافي مبيعات المطعم:')
+  expect(csv).toContain('"حركة خيارات المخزون","هاتف","128GB · أسود"')
+  expect(csv).toContain('"إعادة الطلب","هاتف","128GB · أسود"')
+})
+
+it('marks overall profit unavailable when restaurant recipe costs are not included', () => {
+  const csv = buildReportCsv({ ...report, profitAvailable: false, profit: -250 }, 'restaurant')
+  expect(csv).toContain('"الملخص","صافي الربح التقديري قبل الأجور","","","غير متاح لوجود مبيعات دون تكلفة مكتملة"')
+  expect(csv).not.toContain('"الملخص","صافي الربح التقديري قبل الأجور","","","-250"')
 })
