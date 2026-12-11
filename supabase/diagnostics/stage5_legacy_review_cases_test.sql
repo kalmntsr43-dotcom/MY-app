@@ -1,5 +1,5 @@
 begin;
-select plan(13);
+select plan(15);
 insert into auth.users(id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data,created_at,updated_at)
 values ('00000000-0000-4000-8000-000000000181','authenticated','authenticated','legacy-owner@example.test','',now(),'{}','{}',now(),now()),
 ('00000000-0000-4000-8000-000000000182','authenticated','authenticated','legacy-other@example.test','',now(),'{}','{}',now(),now());
@@ -18,7 +18,9 @@ select is(public.register_legacy_review_case('10000000-0000-4000-8000-0000000001
 select is(public.register_legacy_review_case('10000000-0000-4000-8000-000000000181','20000000-0000-4000-8000-000000000181',repeat('a',64),'2026-01-01',7)->>'allowsImport','false','receipt never grants import');
 select is(public.register_legacy_review_case('10000000-0000-4000-8000-000000000181','20000000-0000-4000-8000-000000000181',repeat('a',64),'2026-01-01',7)->>'caseId',public.register_legacy_review_case('10000000-0000-4000-8000-000000000181','20000000-0000-4000-8000-000000000182',repeat('a',64),'2026-01-01',7)->>'caseId','same archive revision deduplicates across reload');
 select throws_ok($$select public.register_legacy_review_case('10000000-0000-4000-8000-000000000181','20000000-0000-4000-8000-000000000181',repeat('b',64),'2026-01-01',7)$$,'22023','legacy_review_request_mismatch','changed manifest under same key denied');
+select throws_ok($$select public.register_legacy_review_case('10000000-0000-4000-8000-000000000181','20000000-0000-4000-8000-000000000182',repeat('b',64),'2026-01-01',7)$$,'22023','legacy_review_request_mismatch','alternate retry key cannot be reused for a different manifest');
 reset role;
+select is((select count(*) from stage5_private.legacy_review_requests),2::bigint,'both retry keys remain bound');
 select is((select count(*) from stage5_private.legacy_review_cases),1::bigint,'one durable review case');
 update public.store_sync_state set revision=8 where store_id='10000000-0000-4000-8000-000000000181';
 set local role authenticated;

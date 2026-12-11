@@ -123,7 +123,15 @@ try{
   const {count:afterComparison,error:comparisonError}=await admin.from('expenses').select('id',{count:'exact',head:true}).eq('store_id',store)
   if(comparisonError)throw comparisonError
   assert.equal(afterComparison,1)
-  console.log('PASS Stage 5: portable archive diagnostic against actual owned cloud snapshot; HOLD and no business mutations.')
+  await page.getByRole('button',{name:'تسجيل حالة مراجعة سحابية دون دمج',exact:true}).click()
+  const receiptText=page.getByText('حالة المراجعة:',{exact:false})
+  await receiptText.waitFor()
+  const firstReceipt=await receiptText.innerText()
+  assert.match(firstReceipt,/موقوفة بانتظار التسوية/)
+  await page.getByRole('button',{name:'تسجيل حالة مراجعة سحابية دون دمج',exact:true}).click()
+  await page.getByRole('button',{name:'تسجيل حالة مراجعة سحابية دون دمج',exact:true}).waitFor()
+  assert.equal(await receiptText.innerText(),firstReceipt)
+  console.log('PASS Stage 5: portable archive diagnostic and immutable owner-scoped review receipt against actual owned cloud snapshot; HOLD and no business mutations.')
 
   const recoveryDownload=page.waitForEvent('download')
   await page.getByRole('button',{name:'تصدير النسخة الاحتياطية',exact:true}).click()

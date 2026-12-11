@@ -31,6 +31,8 @@ jobs:
           cache: npm
       - name: Install dependencies
         run: npm ci
+      - name: Check offline signing key preparation without secrets
+        run: node scripts/prepare-offline-owner-lease.mjs --self-test
       - name: Run tests
         run: npm test
       - name: Run lint

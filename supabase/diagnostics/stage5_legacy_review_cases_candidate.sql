@@ -16,6 +16,16 @@ create table stage5_private.legacy_review_cases (
 );
 alter table stage5_private.legacy_review_cases enable row level security;
 revoke all on stage5_private.legacy_review_cases from public,anon,authenticated;
+-- Every accepted retry key, including aliases after reload, is immutable.
+create table stage5_private.legacy_review_requests (
+ store_id uuid not null,
+ owner_id uuid not null,
+ request_key uuid not null,
+ case_id uuid not null references stage5_private.legacy_review_cases(id) on delete cascade,
+ primary key(store_id,owner_id,request_key)
+);
+alter table stage5_private.legacy_review_requests enable row level security;
+revoke all on stage5_private.legacy_review_requests from public,anon,authenticated;
 
 -- Review registration only: no archive rows enter authoritative tables.
 -- Neither this receipt nor client-supplied hashes authorize import or sync.
@@ -43,8 +53,9 @@ begin
  end if;
  -- Serialize case registration per store without locking business history.
  perform pg_advisory_xact_lock(hashtextextended('stage5-legacy-review:'||p_store_id::text,0));
- select * into v_case from stage5_private.legacy_review_cases
- where store_id=p_store_id and owner_id=v_user and request_key=p_request_key;
+ select c.* into v_case from stage5_private.legacy_review_requests r
+ join stage5_private.legacy_review_cases c on c.id=r.case_id
+ where r.store_id=p_store_id and r.owner_id=v_user and r.request_key=p_request_key;
  if found then
   if v_case.archive_checksum<>p_archive_checksum or v_case.source_exported_at<>p_source_exported_at
      or v_case.snapshot_revision<>p_snapshot_revision then
@@ -71,6 +82,8 @@ begin
  if v_case.expires_at<=now() then
    raise exception 'legacy_review_expired' using errcode='22023';
  end if;
+ insert into stage5_private.legacy_review_requests(store_id,owner_id,request_key,case_id)
+ values(p_store_id,v_user,p_request_key,v_case.id) on conflict do nothing;
  select revision into v_revision from public.store_sync_state where store_id=p_store_id;
  return jsonb_build_object('caseId',v_case.id,'storeId',v_case.store_id,
    'archiveChecksum',v_case.archive_checksum,'snapshotRevision',v_case.snapshot_revision,
