@@ -5,6 +5,10 @@
 begin;
 
 -- Composite unique keys are required as FK targets and make tenant ownership explicit.
+-- The global UUID primary key alone does not prove the product/store tuple.
+create unique index if not exists product_variants_store_product_id_uq
+  on public.product_variants(store_id, product_id, id);
+
 create unique index if not exists sale_lines_store_id_id_uq
   on public.sale_lines(store_id, id);
 create unique index if not exists purchase_lines_store_id_id_uq
