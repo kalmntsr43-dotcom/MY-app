@@ -180,13 +180,13 @@ select throws_ok(
 
 
 select throws_ok(
-  $ select public.apply_product_variant_sync_event(
+  $$ select public.apply_product_variant_sync_event(
     '10000000-0000-4000-8000-000000000281',
     '22000000-0000-4000-8000-000000000285',
     '20000000-0000-4000-8000-000000000285',
     'variant-add-fractional-piece-281',
     'SHOE-47',null,'47',null,null,'{}'::jsonb,500,450,2
-  ) $,
+  ) $$,
   '23514',
   'variant_parent_stock_does_not_match_active_variant_aggregate',
   'fractional piece quantities are rejected even when parent and variant totals match'
