@@ -4,7 +4,7 @@ import { subtractSafeIntegers, sumSafeIntegers } from './money'
 import { calculatePeriodPayrollExpense } from './employeeLedger'
 import { historicalDebtBalances } from './historicalDebt'
 import { matchingPayrollLedger } from './reportPayroll'
-import type { Employee, EmployeeLedgerEntry, EntityId, SaleReturn, PurchaseReturn, StockMovement } from './types'
+import type { Employee, EmployeeLedgerEntry, EntityId, ProductVariant, SaleReturn, PurchaseReturn, StockMovement } from './types'
 
 export type ReportPeriod = 'today' | 'week' | 'month' | 'year' | 'custom'
 
@@ -65,7 +65,7 @@ export async function buildStoreReport(storeId: EntityId, period: ReportPeriod, 
   // Read all financial tables in one committed IndexedDB snapshot.
   return db.transaction('r', [
     db.sales, db.expenses, db.saleReturns, db.damages, db.cashMovements,
-    db.debts, db.cashAccounts, db.products, db.purchases, db.purchaseReturns, db.suppliers, db.stockMovements, db.audits, db.employeeLedgerEntries, db.payments, db.paymentAllocations, db.customers, db.employees, db.syncCursors, db.syncEntityMappings,
+    db.debts, db.cashAccounts, db.products, db.productVariants, db.purchases, db.purchaseReturns, db.suppliers, db.stockMovements, db.audits, db.employeeLedgerEntries, db.payments, db.paymentAllocations, db.customers, db.employees, db.syncCursors, db.syncEntityMappings,
   ], async () => {
     let ledger: EmployeeLedgerEntry[] | undefined
     let payrollSyncMismatch=false
@@ -134,13 +134,13 @@ async function buildReportFromSnapshot(storeId: EntityId, range: ReportRange, pa
   const movements = allCashMovements.filter((movement) => movement.dateKey >= range.start && movement.dateKey <= range.end)
 
   const quantityByProduct = new Map<string, number>()
-  for (const sale of sales) {
+  for (const sale of inventorySales) {
     for (const line of sale.lines) {
       if (!Number.isSafeInteger(line.quantity) || line.quantity <= 0) throw new Error('توجد كمية مبيعات غير صالحة في سجل التقرير')
       quantityByProduct.set(line.productId, sumSafeIntegers([quantityByProduct.get(line.productId) ?? 0, line.quantity], 'كمية المبيعات تتجاوز الحد الحسابي الآمن'))
     }
   }
-  for (const returned of returns) {
+  for (const returned of inventoryReturns) {
     for (const line of returned.lines) {
       if (!Number.isSafeInteger(line.quantity) || line.quantity <= 0) throw new Error('توجد كمية مرتجعات غير صالحة في سجل التقرير')
       quantityByProduct.set(line.productId, subtractSafeIntegers(quantityByProduct.get(line.productId) ?? 0, line.quantity, 'كمية المرتجعات تتجاوز الحد الحسابي الآمن'))
@@ -312,8 +312,13 @@ async function buildReportFromSnapshot(storeId: EntityId, range: ReportRange, pa
   })()
 
   const products = await db.products.where('storeId').equals(storeId).toArray()
-
+  const productVariants = await db.productVariants.where('storeId').equals(storeId).toArray()
   const productById = new Map(products.map((product) => [product.id, product]))
+  const variantById = new Map(productVariants.map((variant) => [variant.id, variant]))
+  const variantLabel = (variant: ProductVariant | undefined) => variant ? [
+    variant.size, variant.color, variant.model,
+    ...Object.entries(variant.attributes ?? {}).filter(([, value]) => value !== null && value !== undefined && String(value).trim() !== '').map(([key, value]) => key + ': ' + String(value)),
+  ].filter((value): value is string => typeof value === 'string' && value.trim().length > 0).join(' · ') || 'خيار بدون وصف محفوظ' : 'خيار غير متاح'
   const stockMovementBuckets = new Map<string, {
     productId: string; productName: string; movementCount: number; quantityChange: number; costImpact: number
     byType: Record<StockMovement['type'], number>
@@ -344,15 +349,62 @@ async function buildReportFromSnapshot(storeId: EntityId, range: ReportRange, pa
   }
   const stockMovementAnalysis = Array.from(stockMovementBuckets.values())
     .sort((a, b) => b.movementCount - a.movementCount || a.productName.localeCompare(b.productName, 'ar'))
-  const lowStockProducts = products.filter(product => !product.archived && product.reorderLevel > 0 && product.quantity <= product.reorderLevel)
+  const variantStockMovementBuckets = new Map<string, {
+    variantId: string; productId: string; productName: string; variantLabel: string
+    movementCount: number; quantityChange: number; costImpact: number
+    byType: Record<StockMovement['type'], number>
+  }>()
+  for (const movement of allStockMovements.filter(item => inRange(item.dateKey) && item.variantId)) {
+    if (!Number.isSafeInteger(movement.quantityChange) || !Number.isSafeInteger(movement.costImpact)) {
+      throw new Error('توجد حركة خيار مخزون بقيمة غير صحيحة؛ تعذر إعداد تقرير الخيارات.')
+    }
+    const variant = variantById.get(movement.variantId!)
+    const product = productById.get(movement.productId)
+    const key = movement.variantId!
+    const bucket = variantStockMovementBuckets.get(key) ?? {
+      variantId: key,
+      productId: movement.productId,
+      productName: product?.name ?? 'صنف محذوف',
+      variantLabel: variant?.productId === movement.productId ? variantLabel(variant) : 'خيار غير مطابق للصنف',
+      movementCount: 0,
+      quantityChange: 0,
+      costImpact: 0,
+      byType: emptyMovementTypes(),
+    }
+    bucket.movementCount += 1
+    bucket.quantityChange = sumSafeIntegers([bucket.quantityChange, movement.quantityChange], 'صافي حركة خيار المخزون يتجاوز الحد الحسابي الآمن')
+    bucket.costImpact = sumSafeIntegers([bucket.costImpact, movement.costImpact], 'قيمة حركة خيار المخزون تتجاوز الحد الحسابي الآمن')
+    bucket.byType[movement.type] = sumSafeIntegers([bucket.byType[movement.type], movement.quantityChange], 'حركة الخيار حسب النوع تتجاوز الحد الحسابي الآمن')
+    variantStockMovementBuckets.set(key, bucket)
+  }
+  const variantStockMovementAnalysis = Array.from(variantStockMovementBuckets.values())
+    .sort((a, b) => b.movementCount - a.movementCount || a.productName.localeCompare(b.productName, 'ar') || a.variantLabel.localeCompare(b.variantLabel, 'ar'))
+  const activeVariants = productVariants.filter(variant => !variant.archived && !productById.get(variant.productId)?.archived)
+  const productsWithActiveVariants = new Set(activeVariants.map(variant => variant.productId))
+  const lowStockAnalysis = [
+    ...products.filter(product => !product.archived && !productsWithActiveVariants.has(product.id) && product.reorderLevel > 0 && product.quantity <= product.reorderLevel)
+      .map(product => ({ key: 'product:' + product.id, productId: product.id, variantId: undefined as string | undefined, productName: product.name, variantLabel: '', quantity: product.quantity, reorderLevel: product.reorderLevel, shortage: product.reorderLevel - product.quantity })),
+    ...activeVariants.filter(variant => variant.reorderLevel > 0 && variant.quantity <= variant.reorderLevel)
+      .map(variant => ({ key: 'variant:' + variant.id, productId: variant.productId, variantId: variant.id, productName: productById.get(variant.productId)?.name ?? 'صنف محذوف', variantLabel: variantLabel(variant), quantity: variant.quantity, reorderLevel: variant.reorderLevel, shortage: variant.reorderLevel - variant.quantity })),
+  ].sort((a, b) => b.shortage - a.shortage || a.productName.localeCompare(b.productName, 'ar') || a.variantLabel.localeCompare(b.variantLabel, 'ar'))
   const insights: Array<{ code: string; level: 'warning' | 'info'; title: string; detail: string }> = []
   if (profit < 0) insights.push({ code: 'negative_profit', level: 'warning', title: 'الفترة سجلت خسارة تقديرية', detail: `الخسارة التقديرية قبل الأجور: ${Math.abs(profit).toLocaleString('en-US')} ر.ي.` })
   if (profitAfterPayroll !== null && profitAfterPayroll < 0 && profit >= 0) insights.push({ code: 'payroll_turns_profit_negative', level: 'warning', title: 'الأجور تحول الربح إلى خسارة', detail: `النتيجة التقديرية بعد الأجور: ${Math.abs(profitAfterPayroll).toLocaleString('en-US')} ر.ي خسارة.` })
   if (cashBalance < 0) insights.push({ code: 'negative_cash_balance', level: 'warning', title: 'رصيد الصندوق الحالي سالب', detail: `الرصيد الحالي: ${cashBalance.toLocaleString('en-US')} ر.ي.` })
   if (netCashFlow < 0) insights.push({ code: 'negative_cash_flow', level: 'warning', title: 'المدفوعات تجاوزت المقبوضات', detail: `صافي الحركة النقدية للفترة: ${netCashFlow.toLocaleString('en-US')} ر.ي.` })
   if (grossSales > 0 && returnedSales / grossSales >= 0.2) insights.push({ code: 'high_returns_ratio', level: 'info', title: 'نسبة المرتجعات والإلغاءات مرتفعة', detail: `بلغت ${(returnedSales / grossSales * 100).toFixed(1)}% من إجمالي المبيعات.` })
-  if (lowStockProducts.length > 0) insights.push({ code: 'low_stock', level: 'warning', title: 'أصناف وصلت إلى حد إعادة الطلب', detail: `يوجد ${lowStockProducts.length} صنفاً نشطاً عند حد إعادة الطلب أو دونه.` })
-  if (unknownCostLineCount > 0 || restaurantSummary.netSales !== 0) insights.push({ code: 'incomplete_costs', level: 'warning', title: 'تكاليف بعض المبيعات غير مكتملة', detail: 'راجع تكلفة الأصناف أو وصفات المطعم قبل الاعتماد على الربح التقديري.' })
+  if (lowStockAnalysis.length > 0) {
+    const baseCount = lowStockAnalysis.filter(item => !item.variantId).length
+    const variantCount = lowStockAnalysis.length - baseCount
+    insights.push({ code: 'low_stock', level: 'warning', title: 'أصناف أو خيارات وصلت إلى حد إعادة الطلب', detail: `يوجد ${baseCount} صنفاً و${variantCount} خياراً نشطاً عند حد إعادة الطلب أو دونه.` })
+  }
+  if (unknownCostLineCount > 0 || restaurantSummary.netSales !== 0) {
+    const details = [
+      unknownCostLineCount > 0 ? `توجد ${unknownCostLineCount} أسطر بيع لأصناف دون تكلفة معروفة.` : '',
+      restaurantSummary.netSales !== 0 ? `صافي مبيعات المطعم ${restaurantSummary.netSales.toLocaleString('en-US')} ر.ي دون تكلفة وصفات مسجلة.` : '',
+    ].filter(Boolean)
+    insights.push({ code: 'incomplete_costs', level: 'warning', title: 'تكاليف بعض المبيعات غير مكتملة', detail: details.join(' ') + ' لا يُعتمد على ربح هذه المبيعات حتى تُسجل تكلفتها.' })
+  }
   type ProfitBucket = {
     key: string; name: string; category: string; quantitySold: number; quantityReturned: number
     sales: number; returnedSales: number; cost: number; returnedCost: number; unknownCostLines: number
@@ -697,6 +749,8 @@ async function buildReportFromSnapshot(storeId: EntityId, range: ReportRange, pa
     insights,
     dailyTrend,
     stockMovementAnalysis,
+    variantStockMovementAnalysis,
+    lowStockAnalysis,
     payrollByEmployee,
     expenses: expenseTotal,
     damageCost,
