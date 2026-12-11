@@ -146,7 +146,7 @@ export function EmployeesScreen({ store }: { store: Store }) {
             <input list="employee-job-options" value={jobTitle} onChange={e=>setJobTitle(e.target.value)} placeholder="المسمى أو المهمة — اختر أو اكتب واحفظ" className="min-h-12 w-full rounded-xl border px-3"/>
             <datalist id="employee-job-options"><option value="بائع"/><option value="كاشير"/><option value="عامل"/><option value="محاسب"/><option value="مدير محل"/></datalist>
             <label className="block text-xs font-bold text-slate-600">تاريخ بدء العمل<input type="date" value={startedOn} onChange={e=>setStartedOn(e.target.value)} className="mt-1 min-h-12 w-full rounded-xl border px-3"/></label>
-            <button disabled={busy} className="min-h-12 w-full rounded-xl bg-[#C94D0B] px-4 font-extrabold text-white disabled:opacity-50">حفظ الموظف</button>
+            <button disabled={busy} aria-busy={busy} className="ui-button ui-button-primary w-full ">حفظ الموظف</button>
           </form>
         </details>
       </section>
@@ -166,7 +166,7 @@ export function EmployeesScreen({ store }: { store: Store }) {
               <select value={workUnit} onChange={e=>setWorkUnit(e.target.value as typeof workUnit)} className="min-h-12 w-full rounded-xl border px-3"><option value="day">وحدة العمل: يوم</option><option value="shift">وحدة العمل: وردية</option><option value="hour">وحدة العمل: ساعة</option></select>
               {frequency!=='daily'&&<label className="block text-xs font-bold text-slate-600">عدد الوحدات القياسية في الفترة<input type="number" min="1" step="1" value={standardUnits} onChange={e=>setStandardUnits(e.target.value)} className="mt-1 min-h-12 w-full rounded-xl border px-3"/></label>}
               <label className="block text-xs font-bold text-slate-600">ساري من<input type="date" value={effectiveFrom} onChange={e=>setEffectiveFrom(e.target.value)} className="mt-1 min-h-12 w-full rounded-xl border px-3"/></label>
-              <button disabled={busy} className="min-h-12 w-full rounded-xl bg-[#0F2A47] font-bold text-white">حفظ اتفاق الأجر</button>
+              <button disabled={busy} aria-busy={busy} className="ui-button ui-button-primary w-full ">حفظ اتفاق الأجر</button>
               <p className="text-xs leading-5 text-slate-500">الأجر الأسبوعي/الشهري يوزع على عدد الوحدات القياسية الذي تحدده هنا، ثم يُحتسب فقط ما سُجل واعتمد. التقريب إلى أقرب ريال صحيح.</p>
               {terms.map(term=><div key={term.id} className="rounded-lg bg-slate-50 p-2 text-xs">{term.frequency==='daily'?'يومي':term.frequency==='weekly'?'أسبوعي':'شهري'} · {money(term.amountYer)} · {term.standardUnitsPerPeriod} {unitLabel(term.workUnit)} · {term.effectiveFrom}{term.effectiveTo?' إلى '+term.effectiveTo:' · مفتوح'}</div>)}
             </form>
@@ -176,7 +176,7 @@ export function EmployeesScreen({ store }: { store: Store }) {
               <label className="block text-xs font-bold text-slate-600">تاريخ العمل<input type="date" value={workDate} onChange={e=>setWorkDate(e.target.value)} className="mt-1 min-h-12 w-full rounded-xl border px-3"/></label>
               <input required type="number" min="1" step="1" value={quantity} onChange={e=>setQuantity(e.target.value)} placeholder="عدد الوحدات الفعلية" className="min-h-12 w-full rounded-xl border px-3"/>
               <input value={workNote} onChange={e=>setWorkNote(e.target.value)} placeholder="ملاحظة اختيارية" className="min-h-12 w-full rounded-xl border px-3"/>
-              <button disabled={busy||!payTermId} className="min-h-12 w-full rounded-xl bg-[#C94D0B] font-bold text-white disabled:opacity-50">حفظ سجل العمل</button>
+              <button disabled={busy||!payTermId} aria-busy={busy} className="ui-button ui-button-primary w-full ">حفظ سجل العمل</button>
               {work.slice(0,8).map(item=><div key={item.id} className="flex items-center justify-between gap-2 rounded-lg bg-slate-50 p-2 text-xs"><span>{item.workDate} · {item.quantity} {unitLabel(item.workUnit)} · {item.status==='draft'?'مسودة':item.status==='approved'?'معتمد':'معكوس'}</span>{item.status==='draft'&&<button type="button" disabled={busy} onClick={()=>void run(()=>cloudEnabled?approveCloudWork(store.id,item.id):approveWork(store.id,item.id),'تم اعتماد العمل وإنشاء استحقاق الأجر.')} className="min-h-9 rounded-lg bg-[#0F2A47] px-3 font-bold text-white">اعتماد</button>}</div>)}
             </form>
           </div>
@@ -187,7 +187,7 @@ export function EmployeesScreen({ store }: { store: Store }) {
             <input type="date" value={movementDate} onChange={e=>setMovementDate(e.target.value)} className="min-h-12 rounded-xl border px-3"/>
             <input required value={movementDescription} onChange={e=>setMovementDescription(e.target.value)} placeholder="الوصف" className="min-h-12 rounded-xl border px-3"/>
             <input value={movementReason} onChange={e=>setMovementReason(e.target.value)} placeholder="السبب أو الملاحظة" className="min-h-12 rounded-xl border px-3 sm:col-span-2"/>
-            <button disabled={busy} className="min-h-12 rounded-xl bg-[#0F2A47] font-bold text-white sm:col-span-2">حفظ الحركة</button>
+            <button disabled={busy} aria-busy={busy} className="ui-button ui-button-primary  sm:col-span-2">حفظ الحركة</button>
           </form>
           <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
             <h3 className="font-black text-[#0F2A47]">كشف الحساب</h3>
