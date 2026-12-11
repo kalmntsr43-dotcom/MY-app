@@ -3,13 +3,13 @@ set -Eeuo pipefail
 # Isolated CLI database only. No external endpoint or production credentials.
 DB=postgresql://postgres:postgres@127.0.0.1:54322/postgres
 uuid(){ cat /proc/sys/kernel/random/uuid; }
-admin="$(uuid)"; a="$(uuid)"; b="$(uuid)"; c="$(uuid)"; blocked="$(uuid)"
+admin="$(uuid)"; admin2="$(uuid)"; a="$(uuid)"; b="$(uuid)"; c="$(uuid)"; blocked="$(uuid)"
 tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
 psql -X "$DB" -v ON_ERROR_STOP=1 -q <<SQL
 insert into auth.users(id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data,created_at,updated_at)
 select id,'authenticated','authenticated',id::text||'@example.test','',now(),'{}','{}',now(),now()
-from unnest(array['$admin','$a','$b','$c','$blocked']::uuid[]) id;
-insert into public.app_admins(user_id) values('$admin');
+from unnest(array['$admin','$admin2','$a','$b','$c','$blocked']::uuid[]) id;
+insert into public.app_admins(user_id) values('$admin'),('$admin2');
 SQL
 rpc(){
   local actor="$1" query="$2"
@@ -69,3 +69,13 @@ grep -q 'الحساب موقوف' "$tmp/denial"
 test "$(counts "$denied")" = '0:0'
 test "$(psql -X "$DB" -v ON_ERROR_STOP=1 -qAt -c "select (subscription_until is null)::int from public.account_access where user_id='$blocked'")" = 1
 echo 'PASS Stage 7: last-use race, same-account duplicate race, and blocked-account serialization preserve counters and subscription time'
+
+# Two system admins attempting reciprocal blocking must not both succeed.
+rpc "$admin" "select pg_sleep(0.1);select public.set_account_access_status('$admin2','blocked');" >"$tmp/a" 2>"$tmp/ea" & pa=$!
+rpc "$admin2" "select pg_sleep(0.1);select public.set_account_access_status('$admin','blocked');" >"$tmp/b" 2>"$tmp/eb" & pb=$!
+set +e; wait "$pa"; sa=$?; wait "$pb"; sb=$?; set -e
+if [ "$sa" -eq 0 ] && [ "$sb" -ne 0 ]; then grep -q 'هذه العملية متاحة لمسؤول النظام فقط' "$tmp/eb"
+elif [ "$sb" -eq 0 ] && [ "$sa" -ne 0 ]; then grep -q 'هذه العملية متاحة لمسؤول النظام فقط' "$tmp/ea"
+else echo 'Expected one reciprocal administrator block to win'; exit 1; fi
+test "$(psql -X "$DB" -v ON_ERROR_STOP=1 -qAt -c "select count(*) from public.app_admins a join public.account_access aa on aa.user_id=a.user_id where a.user_id in ('$admin','$admin2') and aa.status='active'")" = 1
+echo 'PASS Stage 7: concurrent reciprocal administrator block leaves one authorized administrator active'
