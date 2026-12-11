@@ -12,11 +12,9 @@ insert into auth.users (
 );
 
 insert into public.stores(id,owner_user_id,name,activity)
-values (
-  '10000000-0000-4000-8000-000000000270',
-  '00000000-0000-4000-8000-000000000270',
-  'متجر اختبار تفرد الباركود','mixed'
-);
+values
+  ('10000000-0000-4000-8000-000000000270','00000000-0000-4000-8000-000000000270','متجر اختبار تفرد الباركود','mixed'),
+  ('10000000-0000-4000-8000-000000000271','00000000-0000-4000-8000-000000000270','متجر اختبار عزل الباركود','mixed');
 
 insert into public.products(
   id,store_id,name,barcode,unit_barcode,carton_barcode,unit,quantity,
@@ -68,7 +66,7 @@ select throws_ok(
 
 select lives_ok(
   $$ insert into public.products(id,store_id,name,barcode,unit_barcode,carton_barcode,unit,quantity,stock_value,last_known_cost,retail_price)
-     values ('20000000-0000-4000-8000-000000000272','10000000-0000-4000-8000-000000000270','متجر آخر','BASE-270','BASE-270',null,'piece',0,0,100,150) $$,
+     values ('20000000-0000-4000-8000-000000000272','10000000-0000-4000-8000-000000000271','منتج في متجر ثان','BASE-270','BASE-270',null,'piece',0,0,100,150) $$,
   'the same barcode remains valid in a different store'
 );
 
