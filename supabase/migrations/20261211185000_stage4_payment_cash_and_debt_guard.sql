@@ -76,9 +76,9 @@ revoke all on function phase10_private.stage4_post_payment(uuid,date,text,uuid,b
 create or replace function public.post_payment(
   p_store_id uuid,p_date_key date,p_party_type text,p_party_id uuid,p_amount bigint,
   p_idempotency_key text,p_allocations jsonb,p_channel text default null,p_note text default null
-) returns uuid language sql security definer set search_path=pg_catalog,public as $
+) returns uuid language sql security definer set search_path=pg_catalog,public as $payment$
   select phase10_private.stage4_post_payment(p_store_id,p_date_key,p_party_type,p_party_id,p_amount,p_idempotency_key,p_allocations,p_channel,p_note,false);
-$;
+$payment$;
 revoke all on function public.post_payment(uuid,date,text,uuid,bigint,text,jsonb,text,text) from public,anon;
 grant execute on function public.post_payment(uuid,date,text,uuid,bigint,text,jsonb,text,text) to authenticated;
 
