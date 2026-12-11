@@ -47,7 +47,7 @@ describe('phase 6 employee payroll ledger contracts', () => {
     expect(service).toContain('standardUnitsPerPeriod')
     expect(service).toContain('work.quantity')
     expect(screen).toContain('الريال اليمني')
-    expect(screen).toContain('استحقاق فقط مقابل عمل مسجل ومعتمد')
+    expect(screen).toContain('اضغط تأكيد العمل حتى يُحسب الراتب.')
   })
 
   it('prevents silent deletion and requires a documented reversal reason', () => {
@@ -61,8 +61,8 @@ describe('phase 6 employee payroll ledger contracts', () => {
   it('keeps payable and advance balances independent', () => {
     expect(service).toContain('payableDelta')
     expect(service).toContain('advanceBalanceDelta')
-    expect(screen).toContain('صافي المستحق')
-    expect(screen).toContain('رصيد السلف')
+    expect(screen).toContain('باقي للعامل')
+    expect(screen).toContain('باقي السلف عليه')
   })
 
   it('limits cloud employee and payroll access to owner or manager on the server', () => {
