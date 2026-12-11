@@ -123,6 +123,9 @@ export async function archiveProduct(storeId: EntityId, id: EntityId): Promise<v
   await db.transaction('rw', [db.products, db.productVariants, db.syncOutbox], async () => {
     const product = await db.products.get(id)
     if (!product || product.storeId !== storeId) throw new Error('الصنف غير موجود')
+    if (product.quantity !== 0 || product.stockValue !== 0) {
+      throw new Error('لا يمكن أرشفة صنف لديه مخزون؛ صفّر رصيده عبر البيع أو التسوية أولاً')
+    }
     const activeVariants = await db.productVariants
       .where('[storeId+productId]').equals([storeId, id])
       .filter((variant) => !variant.archived)
