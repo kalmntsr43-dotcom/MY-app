@@ -266,4 +266,25 @@ describe('إدارة المنتجات', () => {
       cartonBarcode: 'SAME',
     })).rejects.toThrow('يجب أن يكونا مختلفين')
   })
+  it('يمنع أرشفة المنتج الأب ما دامت له خيارات نشطة حتى لا يختفي مخزونها من البيع', async () => {
+    const product = await saveProduct('store-1', {
+      name: 'حذاء',
+      quantity: 0,
+      unit: 'piece',
+      unitsPerCarton: 1,
+      stockValue: 0,
+      lastKnownCost: 100,
+      retailPrice: 500,
+      wholesalePrice: 450,
+      reorderLevel: 0,
+      archived: false,
+    })
+    const { createProductVariant } = await import('./productVariants')
+    const variant = await createProductVariant('store-1', { productId: product.id, size: '42' })
+
+    await expect(archiveProduct('store-1', product.id)).rejects.toThrow('أرشف خيارات المنتج أولاً')
+    expect((await db.products.get(product.id))?.archived).toBe(false)
+    expect((await db.productVariants.get(variant.id))?.archived).toBe(false)
+  })
+
 })
