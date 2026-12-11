@@ -11,6 +11,10 @@ const report = {
   currentCustomerDebt: 200, currentSupplierDebt: 300, periodClosingCustomerDebt: 250, periodClosingSupplierDebt: 350, payrollSyncMismatch: false,
   purchaseAmount: 900, purchaseReturnAmount: 100, netPurchaseAmount: 800,
   purchaseCashPaid: 600, purchaseCreditPaid: 300,
+  restaurantSummary: { invoiceCount: 1, grossSales: 500, returnedSales: 50, netSales: 450, returnCount: 1 },
+  dailyTrend: [{ key: '2026-12-10', label: '12-10', start: '2026-12-10', end: '2026-12-10', grossSales: 1500, returns: 250, netSales: 1250, restaurantGrossSales: 500, restaurantReturns: 50, restaurantNetSales: 450, inventoryGrossSales: 1000, inventoryReturns: 200, inventoryNetSales: 800, costOfGoods: 600, returnedCost: 120, expenses: 100, damageCost: 20, purchaseAmount: 900, purchaseReturns: 100, netPurchaseAmount: 800, invoiceCount: 2, profit: 60 }],
+  stockMovementAnalysis: [{ productId: 'p1', productName: 'قهوة', movementCount: 3, quantityChange: 2, costImpact: 300, byType: { opening: 0, purchase: 5, sale: -2, sale_return: 0, purchase_return: 0, damage: -1, count: 0, sale_cancel: 0, purchase_cancel: 0 } }],
+  payrollByEmployee: null,
   productQuantities: [{ productId: 'p1', name: 'قهوة', quantity: 4 }],
   categoryProfitability: [{
     key: 'food', name: 'مواد غذائية', category: 'مواد غذائية',
@@ -93,4 +97,25 @@ it('distinguishes historical debt from current amounts and exports unavailable h
   const csv=buildReportCsv({...report,periodClosingCustomerDebt:null,payrollSyncMismatch:true})
   expect(csv).toContain('"الملخص","ديون العملاء في نهاية الفترة","","","غير متاح"')
   expect(csv).toContain('سجل الأجور السحابي لا يطابق النسخة المالية المحلية')
+})
+
+
+it('exports restaurant, time-series and stock movement analytics', () => {
+  const csv = buildReportCsv(report)
+  expect(csv).toContain('"المطاعم","صافي مبيعات المطاعم (دون تكلفة الوصفات)"')
+  expect(csv).toContain('"الاتجاه الزمني","12-10"')
+  expect(csv).toContain('"حركة المخزون","قهوة"')
+})
+
+it('exports per-employee payroll detail only when the authoritative payroll ledger is available', () => {
+  const csv = buildReportCsv({
+    ...report,
+    payrollByEmployee: [{
+      employeeId: 'employee-1', name: 'أحمد', jobTitle: 'بائع', movementCount: 3,
+      earned: 500, deductions: 50, payrollExpense: 450, paid: 200,
+      advancesIssued: 100, advanceRepayments: 0, advanceRecoveries: 0,
+    }],
+  } as ReportData)
+  expect(csv).toContain('"أجور الموظفين","أحمد","بائع","3","500","50","450"')
+  expect(buildReportCsv(report)).not.toContain('"أجور الموظفين"')
 })
