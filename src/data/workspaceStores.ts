@@ -17,3 +17,9 @@ export function getAvailableWorkspaceStores(
     ),
   )
 }
+
+/** Cold offline start never grants a local role from an untrusted archive. */
+export function getOfflineOwnerStores(localStores: Store[], permittedStoreIds: ReadonlySet<string>, userId: string, cursorStoreIds: ReadonlySet<string>): Store[] {
+  return localStores.filter(store => store.onboardingCompleted === true && store.syncStatus === 'linked' &&
+    store.ownerUserId === userId && store.role === 'owner' && permittedStoreIds.has(store.id) && cursorStoreIds.has(store.id))
+}

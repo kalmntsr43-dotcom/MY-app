@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Store } from '../domain/types'
-import { getAvailableWorkspaceStores } from './workspaceStores'
+import { getAvailableWorkspaceStores, getOfflineOwnerStores } from './workspaceStores'
 
 const baseStore: Store = {
   id: 'cloud-store-id',
@@ -64,5 +64,16 @@ describe('workspace membership isolation', () => {
   })
   it('excludes incomplete stores even with a cloud membership', () => {
     expect(getAvailableWorkspaceStores([{ ...baseStore, onboardingCompleted: false }], new Set([baseStore.id]), 'current-user')).toEqual([])
+  })
+})
+
+ describe('signed offline owner store selection',()=>{
+  it('requires a linked completed owner store, same account, signed scope and durable cursor',()=>{
+    const ids=new Set([baseStore.id])
+    expect(getOfflineOwnerStores([baseStore],ids,'current-user',ids)).toEqual([baseStore])
+    for(const row of [{...baseStore,role:'cashier' as const},{...baseStore,syncStatus:'pending_link' as const},{...baseStore,ownerUserId:'other'},{...baseStore,onboardingCompleted:false}])
+      expect(getOfflineOwnerStores([row],ids,'current-user',ids)).toEqual([])
+    expect(getOfflineOwnerStores([baseStore],new Set(),'current-user',ids)).toEqual([])
+    expect(getOfflineOwnerStores([baseStore],ids,'current-user',new Set())).toEqual([])
   })
 })
