@@ -275,6 +275,7 @@ export function ProductsScreen({ store }: Props) {
     setError('')
     setNotice('')
     setVariantProduct(product)
+    setProductVariants([])
     setEditingVariant(null)
     setVariantDraft({ size: '', color: '', model: '', sku: '', barcode: '', retailPrice: '', wholesalePrice: '' })
     setVariantAttributeDraft({})
@@ -610,7 +611,7 @@ export function ProductsScreen({ store }: Props) {
       {variantProduct && (
         <section className="mt-5 rounded-2xl border border-orange-200 bg-white p-5 shadow-lg dark:border-orange-900 dark:bg-[#0b2035]" aria-label="إدارة خيارات المنتج">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div><p className="text-xs font-bold text-orange-700">إدارة المتغيرات</p><h2 className="text-lg font-black text-[#16324F] dark:text-white">{variantProduct.name}</h2><p className="mt-1 text-xs text-slate-500">أضف المقاس أو اللون أو الموديل، ثم أدخل الكمية والتكلفة من فاتورة الشراء.</p></div>
+            <div><p className="text-xs font-bold text-orange-700">الألوان والمقاسات والأنواع</p><h2 className="text-lg font-black text-[#16324F] dark:text-white">{variantProduct.name}</h2><p className="mt-1 text-xs text-slate-500">مثال: قميص أحمر مقاس M وقميص أزرق مقاس L. أضف كل نوع على حدة، ثم سجّل كميته وتكلفته من فاتورة الشراء.</p></div>
             <button type="button" className="min-h-10 rounded-lg border px-3 text-sm font-bold" onClick={() => setVariantProduct(null)}>إغلاق</button>
           </div>
           <div className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
@@ -630,7 +631,8 @@ export function ProductsScreen({ store }: Props) {
             <input inputMode="numeric" className="min-h-11 rounded-xl border px-3 dark:border-slate-700 dark:bg-[#0f2a47]" placeholder="سعر التجزئة" value={variantDraft.retailPrice} onChange={(e) => setVariantDraft({ ...variantDraft, retailPrice: e.target.value })} />
             <input inputMode="numeric" className="min-h-11 rounded-xl border px-3 dark:border-slate-700 dark:bg-[#0f2a47]" placeholder="سعر الجملة" value={variantDraft.wholesalePrice} onChange={(e) => setVariantDraft({ ...variantDraft, wholesalePrice: e.target.value })} />
           </div>
-          <button type="button" disabled={variantBusy} onClick={() => void saveVariant()} className="mt-3 min-h-11 rounded-xl bg-[#C94D0B] px-5 font-bold text-white disabled:opacity-50">{variantBusy ? 'جارٍ الحفظ...' : editingVariant ? 'حفظ التعديلات' : 'إضافة الخيار'}</button>
+          <button type="button" disabled={variantBusy} onClick={() => void saveVariant()} className="mt-3 min-h-11 rounded-xl bg-[#C94D0B] px-5 font-bold text-white disabled:opacity-50">{variantBusy ? 'جارٍ الحفظ...' : editingVariant ? 'حفظ التعديلات' : 'حفظ اللون أو المقاس وإضافة آخر'}</button>
+          <NavLink to="/purchases" className="mt-3 mr-2 inline-flex min-h-11 items-center rounded-xl border px-4 font-bold">تسجيل كميات وأسعار الشراء</NavLink>
           <div className="mt-4 space-y-2">
             {productVariants.length === 0 ? <p className="rounded-xl bg-slate-50 p-3 text-sm text-slate-500">لم تُضف خيارات لهذا المنتج بعد.</p> : productVariants.map((variant) => (
               <div key={variant.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 p-3 dark:border-slate-700">
