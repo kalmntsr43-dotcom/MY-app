@@ -70,20 +70,25 @@ export function RestaurantScreen({ store }: Props) {
     } catch { return null }
   })
 
-  useEffect(() => {
-    if (!pendingOrderAttempt) return
+  function restorePendingOrder() {
+    if (!pendingOrderAttempt || actionLock.current) return
     try {
       const draft = JSON.parse(pendingOrderAttempt.fingerprint)
-      if (!Array.isArray(draft.lines) || draft.lines.length === 0) return
+      if (!Array.isArray(draft.lines) || draft.lines.length === 0) throw new Error('invalid draft')
       setCart(draft.lines)
       setCustomerLabel(typeof draft.customerLabel === 'string' ? draft.customerLabel : '')
       setTableLabel(typeof draft.tableLabel === 'string' ? draft.tableLabel : '')
       setOrderNote(typeof draft.note === 'string' ? draft.note : '')
+      setOrderError('')
       setNotice('تم استعادة طلب معلق. أعد إرسال الطلب نفسه للتحقق من حفظه دون تكرار.')
     } catch {
       setOrderError('تعذر استعادة تفاصيل الطلب المعلق.')
     }
-    // Restore only when this store's screen mounts, not during a submission.
+  }
+
+  useEffect(() => {
+    restorePendingOrder()
+    // Restore only on mount.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [store.id])
 
@@ -275,6 +280,10 @@ export function RestaurantScreen({ store }: Props) {
       {loading && <div role="status" className="rounded-xl bg-slate-100 p-3 text-sm font-bold text-slate-600">جارٍ تحميل قائمة المطعم وطلباته من قاعدة البيانات…</div>}
       {hasLegacyLocalData && <div role="status" className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm leading-6 text-amber-900"><strong>تنبيه حفظ البيانات القديمة:</strong> توجد بيانات مطعم سابقة محفوظة محلياً على هذا الجهاز. لم نحذفها ولم ننقلها تلقائياً؛ الشاشة تعرض بيانات قاعدة البيانات فقط حتى لا نكرر الطلبات أو ننقل بيانات تجريبية دون مراجعة.</div>}
 
+      {pendingOrderAttempt && <div role="status" className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950 dark:bg-amber-950 dark:text-amber-100">
+        يوجد طلب غير مؤكد. استعد تفاصيله الأصلية قبل إعادة الإرسال.
+        <button type="button" disabled={busy} onClick={restorePendingOrder} className="mt-2 block min-h-10 rounded-lg border border-current px-3 font-bold">استعادة الطلب المعلق</button>
+      </div>}
       {notice && <div role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-bold text-emerald-800">{notice}</div>}
 
       <div className="grid grid-cols-2 gap-2 rounded-xl border border-slate-200 bg-white p-1.5">
