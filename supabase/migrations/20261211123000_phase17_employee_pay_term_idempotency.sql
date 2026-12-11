@@ -36,8 +36,8 @@ begin
 
   if p_amount_yer is null or p_amount_yer<=0
      or p_standard_units is null or p_standard_units<=0
-     or p_frequency not in ('daily','weekly','monthly')
-     or p_work_unit not in ('day','shift','hour')
+     or p_frequency is null or p_frequency not in ('daily','weekly','monthly')
+     or p_work_unit is null or p_work_unit not in ('day','shift','hour')
      or (p_frequency='daily' and p_standard_units<>1)
      or p_effective_from is null
      or length(trim(coalesce(p_idempotency_key,''))) not between 8 and 160 then
