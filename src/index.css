@@ -1073,11 +1073,8 @@ input:focus, select:focus, textarea:focus {
 /* Phase 2 — canonical design-system primitives */
 .ui-surface { background:var(--surface); border:1px solid var(--line); border-radius:var(--radius-card); box-shadow:var(--shadow-card); }
 .ui-button { min-height:48px; display:inline-flex; align-items:center; justify-content:center; gap:8px; border-radius:var(--radius-control); padding:0 18px; font:inherit; font-weight:700; transition:color 150ms ease,background-color 150ms ease,border-color 150ms ease,box-shadow 150ms ease,transform 150ms ease; }
-.ui-button:focus-visible,.ui-field:focus-visible { outline:3px solid rgba(201,77,11,.32); outline-offset:2px; }
-.ui-button-primary { color:#fff; background:var(--action-700); border:1px solid var(--action-700); box-shadow:0 7px 18px rgba(201,77,11,.16); }
-.ui-button-primary:hover:not(:disabled) { background:var(--action-800); border-color:var(--action-800); }
+.ui-button-primary { border:1px solid var(--control-primary); }
 .ui-button-secondary { color:var(--brand-900); background:var(--surface); border:1px solid var(--line); }
-.ui-button-secondary:hover:not(:disabled) { background:var(--action-soft); border-color:#E7B895; }
 .ui-button:disabled { cursor:not-allowed; opacity:.55; box-shadow:none; }
 .ui-page-heading { display:flex; align-items:end; justify-content:space-between; gap:16px; margin-bottom:20px; }
 .ui-page-heading__eyebrow { margin:0 0 4px; color:var(--action-700); font-size:13px; font-weight:700; }
@@ -1085,7 +1082,6 @@ input:focus, select:focus, textarea:focus {
 .dark .ui-page-heading__title { color:var(--ink); }
 .ui-field { min-height:48px; width:100%; border:1px solid var(--line); border-radius:var(--radius-control); background:var(--surface); color:var(--ink); padding:10px 12px; }
 .ui-field::placeholder { color:var(--muted); opacity:.82; }
-.ui-field:focus { border-color:var(--action-700); box-shadow:var(--focus-ring); outline:none; }
 .ui-table-wrap { width:100%; overflow-x:auto; border:1px solid var(--line); border-radius:var(--radius-card); background:var(--surface); }
 .ui-table { width:100%; border-collapse:collapse; text-align:right; }
 .ui-table th { background:var(--surface-muted); color:var(--muted); font-size:12px; font-weight:700; white-space:nowrap; }
