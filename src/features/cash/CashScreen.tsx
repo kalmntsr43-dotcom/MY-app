@@ -27,10 +27,10 @@ function cashMovementLabel(type: CashMovement['type']): string {
     stock_count: 'تسوية جرد',
     sale_cancel: 'إلغاء بيع',
     purchase_cancel: 'إلغاء شراء',
-    employee_payment: 'صرف أجر موظف',
-    employee_advance_issued: 'سلفة موظف',
-    employee_advance_repayment: 'سداد سلفة موظف',
-    employee_reversal: 'عكس حركة موظف',
+    employee_payment: 'صرف راتب عامل',
+    employee_advance_issued: 'إعطاء سلفة لعامل',
+    employee_advance_repayment: 'استرجاع سلفة من عامل',
+    employee_reversal: 'تصحيح عملية عامل',
   }
   return labels[type]
 }
