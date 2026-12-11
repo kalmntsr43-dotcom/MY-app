@@ -746,7 +746,7 @@ export function RestaurantScreen({ store }: Props) {
           <div className="mt-4 border-t-2 border-slate-900 pt-3 text-left">
             <p className="text-xl font-black">الإجمالي: {money(printOrder.totalYer)}</p>
           </div>
-          {printOrder.saleId && <div className="mt-4 border-t border-slate-300 pt-3 text-sm"><p>المدفوع نقداً: {money(printOrder.cashPaid ?? 0)}</p><p>المدفوع آجلاً: {money(printOrder.creditPaid ?? 0)}</p><p className="font-bold">حالة الفاتورة: {printOrder.saleStatus === 'cancelled' ? 'ملغاة ومستردة' : printOrder.creditPaid ? 'يوجد رصيد آجل' : 'مدفوعة بالكامل'}</p></div>}{!printOrder.saleId && <p className="mt-6 border-t border-dashed border-slate-400 pt-3 text-center text-xs font-bold">هذا إيصال طلب فقط — لا يثبت استلام المبلغ ولا ينشئ حركة صندوق.</p>}
+          {printOrder.saleId && <div className="mt-4 border-t border-slate-300 pt-3 text-sm"><p>المدفوع نقداً: {money(printOrder.cashPaid ?? 0)}</p><p>المدفوع آجلاً: {money(printOrder.creditPaid ?? 0)}</p><p className="font-bold">حالة الفاتورة: {printOrder.saleStatus === 'cancelled' ? 'ملغاة ومستردة' : printOrder.creditPaid ? 'يوجد رصيد آجل' : 'مدفوعة بالكامل'}</p>{printOrder.saleStatus === 'cancelled' && <p className="font-bold">المبلغ المسترد نقداً: {money(printOrder.refundAmount ?? 0)}</p>}</div>}{!printOrder.saleId && <p className="mt-6 border-t border-dashed border-slate-400 pt-3 text-center text-xs font-bold">هذا إيصال طلب فقط — لا يثبت استلام المبلغ ولا ينشئ حركة صندوق.</p>}
           <p className="mt-2 text-center text-xs">شكراً لزيارتكم</p>
         </article>
       )}
