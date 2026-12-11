@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { AlertTriangle, ArrowDownLeft, ArrowUpLeft, Banknote, Download, Package, TrendingUp, Wallet } from 'lucide-react'
-import { buildStoreReport, type ReportPeriod, type ReportRange } from '../../domain/reports'
+import { buildStoreReport, getPreviousReportRange, type ReportPeriod, type ReportRange } from '../../domain/reports'
 import { adenDateKey } from '../../domain/ledger'
 import { formatMoney } from '../../domain/money'
 import { loadEmployeeCloudBundle } from '../../data/employeeCloud'
@@ -13,6 +13,8 @@ export function ReportsScreen({ store }: Props) {
   const [period, setPeriod] = useState<ReportPeriod>('today')
   const [customRange, setCustomRange] = useState<ReportRange>(() => { const today = adenDateKey(); return { start: today, end: today } })
   const [report, setReport] = useState<Awaited<ReturnType<typeof buildStoreReport>> | null>(null)
+  const [previousReport, setPreviousReport] = useState<Awaited<ReturnType<typeof buildStoreReport>> | null>(null)
+  const [comparisonUnavailable, setComparisonUnavailable] = useState(false)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [refreshKey, setRefreshKey] = useState(0)
@@ -21,16 +23,25 @@ export function ReportsScreen({ store }: Props) {
     let active = true
     setLoading(true)
     setReport(null)
+    setPreviousReport(null)
+    setComparisonUnavailable(false)
     setError('')
     const load = async () => {
       const canReadPayroll = store.role === 'owner' || (store.syncStatus === 'linked' && store.role === 'manager')
       const payroll = !canReadPayroll ? undefined : store.syncStatus === 'linked'
         ? await loadEmployeeCloudBundle(store.id).then(bundle => ({linked:bundle.ledgerEntries})).catch(() => undefined)
         : 'local' as const
-      return buildStoreReport(store.id, period, new Date(), period === 'custom' ? customRange : undefined, payroll)
+      const current = await buildStoreReport(store.id, period, new Date(), period === 'custom' ? customRange : undefined, payroll)
+      try {
+        const previousRange = getPreviousReportRange(current.range)
+        const previous = await buildStoreReport(store.id, 'custom', new Date(), previousRange, payroll)
+        return { current, previous, comparisonUnavailable: false }
+      } catch {
+        return { current, previous: null, comparisonUnavailable: true }
+      }
     }
     load()
-      .then((result) => { if (active) setReport(result) })
+      .then((result) => { if (active) { setReport(result.current); setPreviousReport(result.previous); setComparisonUnavailable(result.comparisonUnavailable) } })
       .catch((caught: unknown) => {
         if (active) { setReport(null); setError(caught instanceof Error ? caught.message : 'تعذر إعداد التقرير') }
       })
@@ -51,6 +62,37 @@ export function ReportsScreen({ store }: Props) {
     link.remove()
     window.setTimeout(() => URL.revokeObjectURL(url), 1000)
   }
+
+  const printReport = () => { if (report && !loading) window.print() }
+
+  const shareReport = async () => {
+    if (!report || loading) return
+    const summary = [
+      'تقرير دفتر المحل الذكي',
+      `الفترة: ${report.range.start} إلى ${report.range.end}`,
+      `صافي المبيعات: ${formatMoney(report.sales)}`,
+      `الربح التقديري قبل الأجور: ${formatMoney(report.profit)}`,
+      `المصروفات: ${formatMoney(report.expenses)}`,
+      `صافي المشتريات: ${formatMoney(report.netPurchaseAmount)}`,
+      `صافي الحركة النقدية: ${formatMoney(report.netCashFlow)}`,
+      'الأرقام تقديرية بحسب السجلات والتكاليف المسجلة داخل المحل.',
+    ].join('\\n')
+    try {
+      if (typeof navigator.share === 'function') await navigator.share({ title: 'تقرير دفتر المحل الذكي', text: summary })
+      else if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(summary)
+      else setError('المشاركة غير مدعومة في هذا المتصفح؛ استخدم تصدير CSV أو الطباعة.')
+    } catch (caught) {
+      if (caught instanceof Error && caught.name !== 'AbortError') setError('تعذرت مشاركة التقرير؛ يمكنك تصديره أو طباعته بدلاً من ذلك.')
+    }
+  }
+
+  const comparisonRows = report && previousReport ? [
+    { label: 'صافي المبيعات', current: report.sales, previous: previousReport.sales },
+    { label: 'الربح التقديري قبل الأجور', current: report.profit, previous: previousReport.profit },
+    { label: 'المصروفات', current: report.expenses, previous: previousReport.expenses },
+    { label: 'صافي المشتريات', current: report.netPurchaseAmount, previous: previousReport.netPurchaseAmount },
+    { label: 'صافي الحركة النقدية', current: report.netCashFlow, previous: previousReport.netCashFlow },
+  ] : []
 
   const cards = report ? [
     { label: 'رصيد الصندوق الحالي', value: formatMoney(report.cashBalance), icon: Wallet, tone: 'navy' },
@@ -95,9 +137,11 @@ export function ReportsScreen({ store }: Props) {
           <h1 className="mt-1 text-3xl font-bold tracking-tight text-[#16324F] dark:text-slate-100">التقارير</h1>
           <p className="mt-2 max-w-xl text-sm leading-7 text-slate-500 dark:text-slate-400">افهم حركة البيع والنقد والربح من ملخص واحد، ثم راجع التفاصيل عند الحاجة.</p>
         </div>
-        <button type="button" onClick={exportCsv} disabled={!report || loading} className="ui-button ui-button-secondary">
-          <Download size={17}/> تصدير CSV
-        </button>
+        <div className="flex flex-wrap gap-2 print:hidden">
+          <button type="button" onClick={exportCsv} disabled={!report || loading} className="ui-button ui-button-secondary"><Download size={17}/> تصدير CSV</button>
+          <button type="button" onClick={printReport} disabled={!report || loading} className="ui-button ui-button-secondary">طباعة التقرير</button>
+          <button type="button" onClick={() => void shareReport()} disabled={!report || loading} className="ui-button ui-button-secondary">مشاركة الملخص</button>
+        </div>
         <div className="flex flex-wrap gap-1 rounded-2xl border border-slate-200 bg-white p-1.5 shadow-sm dark:border-slate-700 dark:bg-[#10243A]" role="group" aria-label="الفترة الزمنية">
           {periodOptions.map((option) => (
             <button key={option.value} type="button" aria-pressed={period === option.value} onClick={() => setPeriod(option.value)}
@@ -133,6 +177,29 @@ export function ReportsScreen({ store }: Props) {
             <span className="h-1.5 w-1.5 rounded-full bg-[#0B6B65]"/>
             الفترة من {report.range.start} إلى {report.range.end}
           </div>
+
+          <section className="mt-5 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-[#10243A]">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div><h2 className="font-bold text-[#16324F] dark:text-slate-100">مقارنة بالفترة السابقة</h2><p className="mt-1 text-xs text-slate-500 dark:text-slate-400">فترة مساوية في عدد الأيام وتنتهي قبل بداية الفترة الحالية مباشرة.</p></div>
+              {previousReport && <span className="text-xs text-slate-500">{previousReport.range.start} — {previousReport.range.end}</span>}
+            </div>
+            {comparisonUnavailable ? <p className="mt-3 text-sm text-amber-700 dark:text-amber-300">تعذر إعداد المقارنة التاريخية؛ بقية التقرير متاحة دون تخمين أرقام سابقة.</p> : (
+              <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+                {comparisonRows.map((item) => {
+                  const difference = item.current - item.previous
+                  const percentage = item.previous === 0 ? null : difference / Math.abs(item.previous) * 100
+                  return <article key={item.label} className="rounded-xl bg-slate-50 p-3 dark:bg-white/5">
+                    <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">{item.label}</p>
+                    <p className="mt-2 font-bold tabular-nums">{formatMoney(item.current)}</p>
+                    <p className="mt-1 text-xs text-slate-500">السابق: {formatMoney(item.previous)}</p>
+                    <p className={'mt-2 text-xs font-bold tabular-nums ' + (difference > 0 ? 'text-emerald-700 dark:text-emerald-300' : difference < 0 ? 'text-amber-700 dark:text-amber-300' : 'text-slate-500')}>
+                      {difference > 0 ? 'زيادة ' : difference < 0 ? 'انخفاض ' : 'دون تغيير '}{formatMoney(Math.abs(difference))}{percentage === null ? ' · لا توجد نسبة أساس' : ' · ' + (percentage > 0 ? '+' : '') + percentage.toFixed(1) + '%'}
+                    </p>
+                  </article>
+                })}
+              </div>
+            )}
+          </section>
 
           {report.unresolvedCancellationCount > 0 && <p role="alert" className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">تعذر تحديد تاريخ عكس {report.unresolvedCancellationCount} فاتورة ملغاة من السجلات. استُبعدت مؤقتاً من الأرقام؛ التقرير التاريخي يحتاج إلى مراجعة قبل الاعتماد.</p>}
           {(report.periodClosingCustomerDebt === null || report.periodClosingSupplierDebt === null) && <p role="alert" className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">تعذر مطابقة بعض الديون التاريخية مع سجلاتها؛ الأرصدة غير المتاحة لم تُقدّر أو تستبدل بالرصيد الحالي.</p>}
