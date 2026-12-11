@@ -1228,12 +1228,18 @@ export async function processStoreSync(storeId: string, verify?: WorkspaceAccess
   }
 
   const client = getSupabaseClient()
+  const guardedClient = verify ? { rpc: async (name: string, args: Record<string, unknown>) => {
+    await verify()
+    const response = await client.rpc(name, args)
+    await verify()
+    return response
+  } } : client
   let cursor = await db.syncCursors.get(storeId)
   if (!cursor) {
     const localStore = await db.stores.get(storeId)
     if (!localStore) throw new Error('المحل غير موجود محلياً؛ لا يمكن بدء المزامنة.')
     const snapshot = await downloadStoreSnapshot(
-      client,
+      guardedClient,
       storeId,
       createStoreRestoreRequestKey(),
     )
@@ -1246,12 +1252,6 @@ export async function processStoreSync(storeId: string, verify?: WorkspaceAccess
 
   let pulledTransactions = 0
   let pulledChanges = 0
-  const guardedClient = verify ? { rpc: async (name: string, args: Record<string, unknown>) => {
-    await verify()
-    const response = await client.rpc(name, args)
-    await verify()
-    return response
-  } } : client
   const downloaded = await downloadStoreChanges(guardedClient, storeId, cursor.revision, undefined, async (page) => {
     for (const transaction of page) {
       await verify?.()

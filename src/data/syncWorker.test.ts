@@ -1,6 +1,7 @@
 import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { getSupabaseClient } from '../supabaseClient'
+import { WorkspaceAccessChangedError } from './workspaceStores'
 import { db } from './db'
 import * as syncOutboxModule from './syncOutbox'
 import { claimSyncEvents, enqueueSyncEvent, getSyncQueueSummary, releaseSyncEvent } from './syncOutbox'
@@ -2627,3 +2628,45 @@ it('defers an event waiting for a parent/variant mapping and still syncs indepen
       vi.useRealTimers()
     }
   })
+
+describe('guarded outbox actor boundary', () => {
+  async function queuedClose() {
+    return enqueueSyncEvent({
+      storeId: STORE_ID,
+      eventType: 'day_close.created',
+      idempotencyKey: 'guarded-close-key',
+      payload: { schemaVersion: 1, dayClose: {
+        id: 'guarded-close', storeId: STORE_ID, dateKey: '2026-12-10',
+        expectedCash: 1200, actualCash: 1150, difference: -50,
+        note: 'مراجعة الصندوق',
+      } },
+    })
+  }
+  it('does not claim or send events when the workspace identity has changed', async () => {
+    const event = await queuedClose()
+    const rpc = vi.fn()
+    vi.mocked(getSupabaseClient).mockReturnValue({rpc} as never)
+    const verify = vi.fn().mockRejectedValue(new WorkspaceAccessChangedError())
+    await expect(processSyncQueue(STORE_ID,20,verify)).rejects.toBeInstanceOf(WorkspaceAccessChangedError)
+    expect(rpc).not.toHaveBeenCalled()
+    expect(await db.syncOutbox.get(event.id)).toMatchObject({status:'pending',attempts:0})
+  })
+  it('defers a claimed event without a permanent conflict if access changes before sending', async () => {
+    const event = await queuedClose()
+    const rpc = vi.fn()
+    vi.mocked(getSupabaseClient).mockReturnValue({rpc} as never)
+    const verify = vi.fn().mockResolvedValueOnce(undefined).mockRejectedValue(new WorkspaceAccessChangedError())
+    await expect(processSyncQueue(STORE_ID,20,verify)).rejects.toBeInstanceOf(WorkspaceAccessChangedError)
+    expect(rpc).not.toHaveBeenCalled()
+    expect(await db.syncOutbox.get(event.id)).toMatchObject({status:'pending',attempts:0,idempotencyKey:event.idempotencyKey})
+  })
+  it('retains the original retry key when access changes after a successful response', async () => {
+    const event = await queuedClose()
+    const rpc = vi.fn().mockResolvedValue({data:{ok:true,entityType:'dayClose',remoteId:'guarded-close'},error:null})
+    vi.mocked(getSupabaseClient).mockReturnValue({rpc} as never)
+    const verify = vi.fn().mockResolvedValueOnce(undefined).mockResolvedValueOnce(undefined).mockRejectedValue(new WorkspaceAccessChangedError())
+    await expect(processSyncQueue(STORE_ID,20,verify)).rejects.toBeInstanceOf(WorkspaceAccessChangedError)
+    expect(rpc).toHaveBeenCalledTimes(1)
+    expect(await db.syncOutbox.get(event.id)).toMatchObject({status:'pending',attempts:0,idempotencyKey:event.idempotencyKey})
+  })
+})

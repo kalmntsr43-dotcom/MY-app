@@ -117,7 +117,7 @@ function LoadingWorkspace() {
   )
 }
 
-function WorkspaceError({ message, retry }: { message: string; retry: () => void }) {
+function WorkspaceError({ message, retry, signOut }: { message: string; retry: () => void; signOut?: () => void }) {
   return (
     <>
       <DatabaseLifecycleNoticeBanner />
@@ -126,6 +126,7 @@ function WorkspaceError({ message, retry }: { message: string; retry: () => void
         <h1 className="text-lg font-extrabold text-red-800">تعذّر فتح بيانات المحل</h1>
         <p className="mt-3 text-sm leading-7 text-slate-600">{message}</p>
         <button type="button" onClick={retry} className="mt-5 min-h-12 rounded-xl bg-[#0f2a47] px-6 font-bold text-white">إعادة المحاولة</button>
+        {signOut && <button type="button" onClick={signOut} className="mt-3 block w-full rounded-xl border px-4 py-3 font-bold">تسجيل الخروج</button>}
         <a className="mt-4 block text-sm font-bold underline text-[#0f2a47]" href="/recover-device">استعادة نسخة الجهاز نفسه قبل التنزيل</a>
         <a className="mt-4 block text-sm font-bold underline text-[#0f2a47]" href="/review-legacy">مراجعة نسخة النقل وفتح المحل السحابي</a>
       </div>
@@ -491,7 +492,7 @@ export default function ShopWorkspace({ offlineAccess, onOfflineLock }: {
   const hasMoreActive = visibleNavigation.some((item) => !mobilePrimary.includes(item.to) && item.to === location.pathname)
 
   if (loading) return <LoadingWorkspace />
-  if (error) return <WorkspaceError message={error} retry={() => void loadStore()} />
+  if (error) return <WorkspaceError message={error} retry={() => void loadStore()} signOut={() => void handleSignOut()} />
   if (!store && availableStores.length > 0) {
     return (
       <main dir="rtl" className="mx-auto max-w-xl space-y-4 p-6">
