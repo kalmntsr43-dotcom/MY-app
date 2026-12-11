@@ -101,7 +101,7 @@ describe('System PDF sharing', () => {
   })
 })
 
-describe('WhatsApp PDF sharing fallback', () => { {
+describe('WhatsApp PDF sharing fallback', () => {
   it('downloads the PDF and opens the customer WhatsApp chat when file sharing is unavailable', async () => {
     const click = vi.fn()
     const remove = vi.fn()
