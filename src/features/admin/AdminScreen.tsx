@@ -75,7 +75,7 @@ export function AdminScreen() {
   async function changeAccountStatus(account: AccountRow) {
     if (busy || loading) return
     const nextStatus = account.status === 'blocked' ? 'active' : 'blocked'
-    if (!window.confirm(`${nextStatus === 'blocked' ? 'إيقاف' : 'إعادة تفعيل'} الحساب ${account.email || account.user_id}؟`)) return
+    if (!window.confirm(`${nextStatus === 'blocked' ? 'إيقاف' : 'رفع إيقاف'} الحساب ${account.email || account.user_id}؟`)) return
     setError('')
     setNotice('')
     setBusy(true)
@@ -85,7 +85,7 @@ export function AdminScreen() {
         p_status: nextStatus,
       })
       if (rpcError) throw rpcError
-      setNotice(nextStatus === 'blocked' ? 'تم إيقاف الحساب.' : 'تم إعادة تفعيل الحساب.')
+      setNotice(nextStatus === 'blocked' ? 'تم إيقاف الحساب.' : 'تم رفع الإيقاف عن الحساب. تبقى صلاحية الدخول مرتبطة بالتجربة أو الاشتراك.')
       await reload()
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'تعذر تحديث حالة الحساب')
@@ -198,14 +198,14 @@ export function AdminScreen() {
                     <p className="mt-1 break-all font-mono text-xs text-slate-500 dark:text-slate-400">{account.user_id}</p>
                     <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">
                       {account.access_mode === 'trial' ? `تجربة مجانية · متبقي ${account.remaining_days} يوماً`
-                        : account.access_mode === 'subscription' ? `اشتراك فعّال حتى ${new Date(account.subscription_until ?? '').toLocaleDateString('ar-YE')}`
+                        : account.access_mode === 'subscription' ? `اشتراك فعّال حتى ${new Date(account.subscription_until ?? '').toLocaleDateString('ar-YE')} · متبقي ${account.remaining_days} يوماً`
                           : account.access_mode === 'blocked' ? 'حساب موقوف'
                             : 'انتهت التجربة أو الاشتراك'}
                     </p>
                   </div>
                   <div className="flex items-center gap-2">
                     <span className={account.status === 'blocked' ? 'rounded-full bg-red-100 px-3 py-1 text-xs font-bold text-red-800' : 'rounded-full bg-emerald-100 px-3 py-1 text-xs font-bold text-emerald-800'}>{account.status === 'blocked' ? 'موقوف' : account.access_mode === 'expired' ? 'غير موقوف · منتهي' : 'نشط'}</span>
-                    <button type="button" disabled={busy || loading} onClick={() => void changeAccountStatus(account)} className="min-h-10 rounded-xl border border-slate-300 bg-white px-3 text-xs font-bold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50 dark:border-slate-600 dark:bg-[#102a40] dark:text-slate-200">{account.status === 'blocked' ? 'إعادة التفعيل' : 'إيقاف الحساب'}</button>
+                    <button type="button" disabled={busy || loading} onClick={() => void changeAccountStatus(account)} className="min-h-10 rounded-xl border border-slate-300 bg-white px-3 text-xs font-bold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50 dark:border-slate-600 dark:bg-[#102a40] dark:text-slate-200">{account.status === 'blocked' ? 'رفع الإيقاف' : 'إيقاف الحساب'}</button>
                   </div>
                 </div>
               </article>
