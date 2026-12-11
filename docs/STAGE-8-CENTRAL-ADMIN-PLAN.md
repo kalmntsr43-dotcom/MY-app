@@ -17,3 +17,6 @@ Added strict page contracts and server-side loaders for platform stores and acco
 
 ## Regression hardening
 Removed duplicate pgTAP execution: all 20 SQL acceptance assertions are consolidated in `platform-overview.test.sql`; account page requests now ignore stale responses when filters/search/page changes; one status change causes one refreshed page rather than two overlapping reads. Store-directory SQL tests explicitly reject ledger/customer fields in returned store summaries. CI pending.
+
+## SQL syntax correction
+CI run 48873345583 caught one missing closing parenthesis in each paginated directory PL/pgSQL RETURN expression before any live migration. Corrected both in the candidate source; no production database change. The next isolated run is the acceptance gate.
