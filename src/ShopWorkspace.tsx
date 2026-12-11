@@ -130,7 +130,7 @@ function WorkspaceError({ message, retry }: { message: string; retry: () => void
 }
 
 export default function ShopWorkspace() {
-  const { dark, toggleDark } = useWorkspaceTheme()
+  const { dark, toggleDark, mode, setMode } = useWorkspaceTheme()
   const [store, setStore] = useState<StoreType | null>(null)
   const [availableStores, setAvailableStores] = useState<StoreType[]>([])
   const [loading, setLoading] = useState(true)
@@ -519,7 +519,7 @@ export default function ShopWorkspace() {
               <Route path="/reports" element={<ReportsScreen store={store} />} />
               <Route path="/employees" element={<EmployeesScreen store={store} />} />
               <Route path="/admin" element={isAdmin ? <AdminScreen /> : <Navigate to="/" replace />} />
-              <Route path="/settings" element={<SettingsScreen store={store} onStoreChange={(next) => {
+              <Route path="/settings" element={<SettingsScreen store={store} themeMode={mode} onThemeChange={setMode} layoutMode={layoutMode} onLayoutChange={setLayoutMode} onStoreChange={(next) => {
                 setStore(next)
                 localStorage.setItem(ACTIVE_STORE_KEY, next.id)
               }} />} />
