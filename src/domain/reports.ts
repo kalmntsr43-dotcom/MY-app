@@ -271,10 +271,11 @@ export async function buildStoreReport(storeId: EntityId, period: ReportPeriod, 
         const total = supplierTotals.get(supplierId) ?? { supplierId, name: supplier?.name ?? 'مورد غير معروف', invoiceIds: new Set<string>(), purchaseAmount: 0, returnedAmount: 0, cashPaid: 0, creditPaid: 0, lines: 0 }
         total.returnedAmount = addSupplyAmount(total.returnedAmount, line.amount, 'مرتجعات المورد')
         supplierTotals.set(supplierId, total)
-        const supplierLine = bucket.suppliers.get(supplierId)
-        if (supplierLine) {
+        const supplierLine = bucket.suppliers.get(supplierId) ?? { name: supplier?.name ?? 'مورد غير معروف', quantity: 0, amount: 0, returnedQuantity: 0, returnedAmount: 0, invoices: new Set<string>() }
+        {
           supplierLine.returnedQuantity = addSupplyAmount(supplierLine.returnedQuantity, line.quantity, 'كمية مرتجعات المورد')
           supplierLine.returnedAmount = addSupplyAmount(supplierLine.returnedAmount, line.amount, 'قيمة مرتجعات المورد')
+          bucket.suppliers.set(supplierId, supplierLine)
         }
       }
     }
@@ -296,7 +297,7 @@ export async function buildStoreReport(storeId: EntityId, period: ReportPeriod, 
     netQuantity: subtractSafeIntegers(item.quantity, item.returnedQuantity, 'صافي كمية المشتريات غير صالح'),
     amount: item.amount, returnedAmount: item.returnedAmount,
     netAmount: subtractSafeIntegers(item.amount, item.returnedAmount, 'صافي تكلفة المشتريات غير صالح'),
-    averageUnitCost: item.quantity > 0 ? Math.round(item.amount / item.quantity * (productById.get(item.productId)?.unit === 'gram' ? 1000 : 1)) : 0,
+    averageUnitCost: item.quantity > item.returnedQuantity ? Math.round(subtractSafeIntegers(item.amount, item.returnedAmount, 'صافي تكلفة المشتريات غير صالح') / subtractSafeIntegers(item.quantity, item.returnedQuantity, 'صافي كمية المشتريات غير صالح') * (productById.get(item.productId)?.unit === 'gram' ? 1000 : 1)) : 0,
     costUnitLabel: productById.get(item.productId)?.unit === 'gram' ? 'للكيلو' : 'للحبة',
     supplierComparison: Array.from(item.suppliers.entries()).map(([supplierId, entry]) => ({
       supplierId, name: entry.name, quantity: entry.quantity, amount: entry.amount,
