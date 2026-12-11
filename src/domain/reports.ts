@@ -45,6 +45,9 @@ export async function buildStoreReport(storeId: EntityId, period: ReportPeriod, 
   const allSales = await db.sales.where('storeId').equals(storeId).toArray()
   const saleById = new Map(allSales.map(sale => [sale.id, sale]))
   const sales = allSales.filter((sale) => sale.status === 'confirmed' && sale.dateKey >= range.start && sale.dateKey <= range.end)
+  const restaurantSales = sales.filter((sale) => sale.sourceType === 'restaurant')
+  const inventorySales = sales.filter((sale) => sale.sourceType !== 'restaurant')
+  const unknownCostSalesTotal = sumSafeIntegers(restaurantSales.map((sale) => requireSafeReportMoney(sale.total, 'مبيعات المطاعم')), 'إجمالي مبيعات المطاعم يتجاوز الحد الحسابي الآمن')
   const expenses = (await db.expenses.where('storeId').equals(storeId).toArray())
     .filter((expense) => expense.dateKey >= range.start && expense.dateKey <= range.end)
   const returns = (await db.saleReturns.where('storeId').equals(storeId).toArray())
@@ -85,7 +88,7 @@ export async function buildStoreReport(storeId: EntityId, period: ReportPeriod, 
   const grossSales = sumMoney(sales.map((sale) => sale.total), 'المبيعات')
   const returnedSales = sumMoney(returns.map((item) => item.totalAmount), 'المرتجعات')
   const netSales = subtractSafeIntegers(grossSales, returnedSales, 'صافي المبيعات يتجاوز الحد الحسابي الآمن')
-  const saleLines = sales.flatMap((sale) => sale.lines)
+  const saleLines = inventorySales.flatMap((sale) => sale.lines)
   const soldCost = sumMoney(saleLines.map((line) => line.cost), 'تكلفة البضاعة المباعة')
   const unknownCostLineCount = saleLines.filter((line) => !line.costKnown).length
   const returnedCost = sumMoney(returns.flatMap((item) => item.lines).map((line) => line.cost), 'تكلفة المرتجعات')
@@ -107,7 +110,9 @@ export async function buildStoreReport(storeId: EntityId, period: ReportPeriod, 
   requireMoney(cashBalance, 'رصيد الصندوق')
   const currentCustomerDebt = sumMoney(customerDebts.map((debt) => debt.remainingAmount), 'ديون العملاء')
   const currentSupplierDebt = sumMoney(supplierDebts.map((debt) => debt.remainingAmount), 'ديون الموردين')
-  const profitBeforeExpenses = subtractSafeIntegers(netSales, costOfGoods, 'الربح يتجاوز الحد الحسابي الآمن')
+  const inventoryGrossSales = sumMoney(inventorySales.map((sale) => sale.total), 'مبيعات المنتجات ذات التكلفة المسجلة')
+  const inventoryNetSales = subtractSafeIntegers(inventoryGrossSales, returnedSales, 'صافي مبيعات المنتجات ذات التكلفة المسجلة غير صالح')
+  const profitBeforeExpenses = subtractSafeIntegers(inventoryNetSales, costOfGoods, 'الربح يتجاوز الحد الحسابي الآمن')
   const profitAfterExpenses = subtractSafeIntegers(profitBeforeExpenses, expenseTotal, 'الربح يتجاوز الحد الحسابي الآمن')
   const profit = subtractSafeIntegers(profitAfterExpenses, damageCost, 'الربح يتجاوز الحد الحسابي الآمن')
   const payrollExpense = payrollLedger === undefined ? null : calculatePeriodPayrollExpense(payrollLedger, storeId, range.start, range.end)
@@ -330,7 +335,8 @@ export async function buildStoreReport(storeId: EntityId, period: ReportPeriod, 
     returnedSales,
     costOfGoods,
     unknownCostLineCount,
-    hasUnknownCosts: unknownCostLineCount > 0,
+    hasUnknownCosts: unknownCostLineCount > 0 || restaurantSales.length > 0,
+    unknownCostSalesTotal,
     expenses: expenseTotal,
     damageCost,
     profit,
