@@ -75,6 +75,18 @@ jobs:
         uses: supabase/setup-cli@v1
         with:
           version: 3.5.0
+      - name: Prepare Stage 5 catalog replay migration in disposable checkout
+        run: |
+          set -Eeuo pipefail
+          supabase migration new --help
+          supabase migration new stage5_catalog_receipt_before_guard
+          migration="$(find supabase/migrations -maxdepth 1 -name '*_stage5_catalog_receipt_before_guard.sql' -type f)"
+          test -n "$migration"
+          test "$(printf '%s\n' "$migration" | wc -l)" -eq 1
+          cp supabase/diagnostics/stage5_catalog_receipt_before_guard.sql "$migration"
+          cp supabase/diagnostics/stage5_catalog_receipt_guard_test.sql supabase/tests/stage5_catalog_receipt_guard.test.sql
+          echo "STAGE5_GENERATED_MIGRATION=$migration" | tee -a "$GITHUB_STEP_SUMMARY"
+          sha256sum "$migration" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Start isolated local Supabase
         run: supabase start -x studio,mailpit,vector,logflare,edge-runtime
       - name: Apply every migration from an empty database
