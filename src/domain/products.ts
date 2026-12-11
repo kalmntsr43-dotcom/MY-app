@@ -120,9 +120,16 @@ export async function saveProduct(storeId: EntityId, input: ProductInput, id?: E
 }
 
 export async function archiveProduct(storeId: EntityId, id: EntityId): Promise<void> {
-  await db.transaction('rw', [db.products, db.syncOutbox], async () => {
+  await db.transaction('rw', [db.products, db.productVariants, db.syncOutbox], async () => {
     const product = await db.products.get(id)
     if (!product || product.storeId !== storeId) throw new Error('الصنف غير موجود')
+    const activeVariants = await db.productVariants
+      .where('[storeId+productId]').equals([storeId, id])
+      .filter((variant) => !variant.archived)
+      .toArray()
+    if (activeVariants.length > 0) {
+      throw new Error('أرشف خيارات المنتج أولاً بعد تصفير مخزون كل خيار؛ لا يمكن إخفاء منتج مرتبط بخيارات نشطة')
+    }
     const updatedAt = new Date().toISOString()
     const archived = { ...product, archived: true, updatedAt }
     await db.products.put(archived)
@@ -134,7 +141,6 @@ export async function archiveProduct(storeId: EntityId, id: EntityId): Promise<v
     })
   })
 }
-
 export interface CsvPreviewRow {
   line: number
   name: string
