@@ -430,6 +430,12 @@ export function RestaurantScreen({ store }: Props) {
             <div className="my-5 border-t border-slate-100" />
             <h3 className="mb-3 font-extrabold text-slate-800">تفاصيل الطلب</h3>
             <div className="grid gap-3 sm:grid-cols-2"><label className="space-y-1 text-sm font-bold text-slate-700">اسم العميل (اختياري)<input className={inputClass} disabled={busy} value={customerLabel} onChange={(event) => setCustomerLabel(event.target.value)} placeholder="اسم أو رقم مختصر" /></label><label className="space-y-1 text-sm font-bold text-slate-700">رقم الطاولة / السفري<input className={inputClass} disabled={busy} value={tableLabel} onChange={(event) => setTableLabel(event.target.value)} placeholder="مثال: طاولة 3 أو سفري" /></label></div>
+            <div className="mt-3 flex flex-wrap gap-2" aria-label="اختيار مكان الطلب">
+              {['سفري', 'توصيل', ...Array.from({ length: 6 }, (_, index) => 'طاولة ' + (index + 1))].map((label) => (
+                <button key={label} type="button" disabled={busy} aria-pressed={tableLabel === label} onClick={() => setTableLabel(label)} className={`min-h-10 rounded-lg border px-3 text-sm font-bold disabled:opacity-40 ${tableLabel === label ? 'border-orange-600 bg-orange-50 text-orange-900' : 'border-slate-200 text-slate-700'}`}>{label}</button>
+              ))}
+            </div>
+            <p className="mt-1 text-xs text-slate-500">اختر مكان الطلب أو اكتب رقم طاولة آخر في الحقل أعلاه.</p>
             <label className="mt-3 block space-y-1 text-sm font-bold text-slate-700">ملاحظات الطلب<textarea className="min-h-20 w-full rounded-xl border border-slate-200 p-3 text-sm outline-none focus:border-[#e8590c]" disabled={busy} value={orderNote} onChange={(event) => setOrderNote(event.target.value)} placeholder="ملاحظات للمطبخ أو للطلب (اختياري)" /></label>
             {orderError && <p role="alert" className="mt-3 rounded-xl bg-red-50 p-3 text-sm font-bold text-red-700">{orderError}</p>}
           </section>
