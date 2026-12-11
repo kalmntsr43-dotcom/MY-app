@@ -37,6 +37,7 @@ export function AuthScreen() {
   const [notice, setNotice] = useState('')
 
   async function startFreeTrial() {
+    if (busy || guestBusy) return
     setError('')
     setNotice('')
     setGuestBusy(true)
@@ -52,6 +53,7 @@ export function AuthScreen() {
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (busy || guestBusy) return
     setError('')
     setNotice('')
 
@@ -60,7 +62,7 @@ export function AuthScreen() {
       setError('أدخل بريدًا إلكترونيًا صحيحًا.')
       return
     }
-    if (password.length < 8) {
+    if (mode === 'signup' && password.length < 8) {
       setError('كلمة المرور يجب ألا تقل عن 8 أحرف.')
       return
     }
@@ -95,6 +97,7 @@ export function AuthScreen() {
   }
 
   function changeMode(nextMode: Mode) {
+    if (busy || guestBusy) return
     setMode(nextMode)
     setError('')
     setNotice('')
@@ -131,7 +134,7 @@ export function AuthScreen() {
                   <p className="auth-trial-title">جرّب التطبيق مجاناً الآن</p>
                   <p className="auth-trial-copy">دخول مباشر دون بريد إلكتروني أو كلمة مرور أو تأكيد حساب. التجربة مجانية لمدة 30 يوماً.</p>
                 </div>
-                <button type="button" onClick={() => void startFreeTrial()} disabled={guestBusy} className="auth-trial-button">
+                <button type="button" onClick={() => void startFreeTrial()} disabled={guestBusy || busy} className="auth-trial-button">
                   {guestBusy ? 'جارٍ فتح التجربة...' : 'دخول مجاني مباشر'} {!guestBusy && <ArrowLeft size={15} />}
                 </button>
               </section>
@@ -163,10 +166,10 @@ export function AuthScreen() {
                     type={showPassword ? 'text' : 'password'}
                     autoComplete={mode === 'signin' ? 'current-password' : 'new-password'}
                     required
-                    minLength={8}
+                    minLength={mode === 'signup' ? 8 : undefined}
                     value={password}
                     onChange={(event) => setPassword(event.target.value)}
-                    placeholder="8 أحرف على الأقل"
+                    placeholder={mode === 'signup' ? '8 أحرف على الأقل' : 'كلمة المرور'}
                     className="auth-input"
                     dir="ltr"
                   />
@@ -186,7 +189,7 @@ export function AuthScreen() {
               {error && <p role="alert" className="auth-message auth-message-error">{error}</p>}
               {notice && <p role="status" className="auth-message auth-message-success">{notice}</p>}
 
-              <button type="submit" disabled={busy} className="auth-primary-button">
+              <button type="submit" disabled={busy || guestBusy} className="auth-primary-button">
                 {busy ? 'جارٍ التنفيذ...' : mode === 'signin' ? 'دخول إلى حسابي' : 'إنشاء الحساب وبدء التجربة'}
                 {!busy && <ArrowLeft size={18} />}
               </button>
@@ -199,7 +202,7 @@ export function AuthScreen() {
                   <button type="button" onClick={() => changeMode('signin')} className="auth-text-link mr-2">سجّل الدخول</button>
                 </p>
               ) : (
-                <p>دفتر المحل الذكي · إدارة يومية أسهل</p>
+                <p>ليس لديك حساب؟ <button type="button" disabled={busy || guestBusy} onClick={() => changeMode('signup')} className="auth-text-link mr-2">إنشاء حساب</button></p>
               )}
             </div>
           </div>
