@@ -231,12 +231,17 @@ export default function App() {
     setActivationBusy(true);
     setActivationError("");
     redeemActivationCode(activationCode)
-      .then((state) => {
-        if (currentUserId.current !== userId) return;
+      .then(async (state) => {
+        const stillCurrent=()=>currentUserId.current===userId;
+        if (!stillCurrent()) return;
+        if(state.isAllowed){
+          const scope=await verifyOnlineWorkspaceDatabase(userId,stillCurrent);
+          if(!stillCurrent()||!scope.ready)return;
+          if(scope.legacyOwner)void issueOfflineLease(userId,stillCurrent);
+          else clearOfflineLease();
+        }else clearOfflineLease();
         setVerifiedUserId(userId);
         setAccess(state);
-        if (state.isAllowed) void issueOfflineLease(userId, () => currentUserId.current === userId);
-        else clearOfflineLease();
         setActivationCode("");
       })
       .catch((error: unknown) => { if (currentUserId.current === userId) setActivationError(getErrorMessage(error)); })

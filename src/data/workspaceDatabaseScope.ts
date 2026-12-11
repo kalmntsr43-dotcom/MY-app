@@ -14,7 +14,10 @@ export function readBootWorkspaceDatabaseName(storage?:Pick<Storage,'getItem'>):
     return validScope(stored)?stored:LEGACY
   }catch{return LEGACY}
 }
-export const bootWorkspaceDatabaseName=readBootWorkspaceDatabaseName(typeof sessionStorage==='undefined'?undefined:sessionStorage)
+export const bootWorkspaceDatabaseName=(()=>{
+  try{return readBootWorkspaceDatabaseName(typeof sessionStorage==='undefined'?undefined:sessionStorage)}
+  catch{return LEGACY}
+})()
 export const isLegacyOwnerDatabase=()=>bootWorkspaceDatabaseName===LEGACY
 
 /** Staff data is partitioned by verified account plus exact membership set,
