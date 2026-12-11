@@ -10,7 +10,9 @@ const dashboard = sourceFiles['./features/home/HomeDashboard.tsx'] as string
 describe('phase 4 — navigation, home and workspace layout modes', () => {
   it('offers a real phone/computer mode switch with a stable local preference', () => {
     expect(workspace).toContain("const LAYOUT_MODE_KEY = 'daftar-al-mahall-layout-mode-v1'")
-    expect(workspace).toContain("window.localStorage.getItem(LAYOUT_MODE_KEY) === 'desktop'")
+    expect(workspace).toContain("window.localStorage.getItem(LAYOUT_MODE_KEY)")
+    expect(workspace).toContain("saved === 'desktop' || saved === 'phone'")
+    expect(workspace).toContain("matchMedia('(min-width: 1024px)')")
     expect(workspace).toContain('window.localStorage.setItem(LAYOUT_MODE_KEY, layoutMode)')
     expect(workspace).toContain('data-layout-mode={layoutMode}')
     expect(workspace).toContain('التبديل إلى وضع الكمبيوتر')
@@ -32,7 +34,9 @@ describe('phase 4 — navigation, home and workspace layout modes', () => {
   })
 
   it('keeps core routes available in the mobile navigation and more-sections menu', () => {
-    expect(workspace).toContain("const mobilePrimary = ['/', '/pos', '/products', '/employees']")
+    expect(workspace).toContain("const retailMobilePrimary = ['/', '/pos', '/products', '/cash']")
+    expect(workspace).toContain("const restaurantMobilePrimary = ['/', '/cash', '/debts', '/reports']")
+    expect(workspace).toContain("store?.activity === 'restaurant' ? restaurantMobilePrimary : retailMobilePrimary")
     expect(workspace).toContain('grid-cols-5')
     for (const route of ["to: '/'", "to: '/pos'", "to: '/products'", "to: '/inventory'"]) {
       expect(workspace).toContain(route)
