@@ -64,4 +64,17 @@ describe('phase 4 — navigation, home and workspace layout modes', () => {
     expect(workspace).toContain('workspace-shell')
     expect(workspace).toContain('data-layout-mode={layoutMode}')
   })
+  it('scopes the active shop preference to the signed-in user', () => {
+    expect(workspace).toContain('`${ACTIVE_STORE_KEY}:${userResult.session.user.id}`')
+    expect(workspace).toContain('localStorage.getItem(activeStoreKey.current)')
+    expect(workspace).toContain('localStorage.setItem(activeStoreKey.current, active.id)')
+  })
+
+  it('shows connection state and does not promise offline restaurant order creation', () => {
+    expect(workspace).toContain("useState(() => navigator.onLine)")
+    expect(workspace).toContain("window.addEventListener('offline', update)")
+    expect(workspace).toContain("window.addEventListener('online', update)")
+    expect(workspace).toContain('حفظ طلبات المطعم يحتاج إلى الإنترنت حالياً')
+    expect(workspace).toContain('حالة المزامنة:')
+  })
 })
