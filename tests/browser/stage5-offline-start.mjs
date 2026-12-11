@@ -96,6 +96,68 @@ try{
     await new Promise(r=>setTimeout(r,300))
   }
   assert.equal(committed,true)
+  // Wait for the local worker's acknowledgement, not just the server commit.
+  await page.waitForFunction(()=>new Promise((resolve,reject)=>{
+    const request=indexedDB.open('daftar-al-mahall-v2')
+    request.onerror=()=>reject(request.error)
+    request.onsuccess=()=>{
+      const db=request.result
+      const transaction=db.transaction(['syncOutbox','operationIntents'],'readonly')
+      const events=transaction.objectStore('syncOutbox').count()
+      const intents=transaction.objectStore('operationIntents').count()
+      transaction.oncomplete=()=>{db.close();resolve(events.result===0&&intents.result===0)}
+      transaction.onerror=()=>{db.close();reject(transaction.error)}
+    }
+  }))
+  await page.goto(origin+'/settings')
+  await page.locator('.workspace-shell').waitFor()
+  const portableDownload=page.waitForEvent('download')
+  await page.getByRole('button',{name:'تصدير نسخة النقل',exact:true}).click()
+  const portable=await portableDownload
+  const portablePath=await portable.path()
+  assert.ok(portablePath)
+  const portableSection=page.locator('section').filter({has:page.getByRole('heading',{name:'نقل البيانات إلى جهاز آخر',exact:true})})
+  await portableSection.locator('input[type=file]').setInputFiles({name:'portable.json',mimeType:'application/json',buffer:await (await import('node:fs/promises')).readFile(portablePath)})
+  await page.getByRole('button',{name:'مقارنة بالمحل السحابي الحالي دون استيراد',exact:true}).click()
+  await page.getByText('تقرير الفحص — الربط ما زال متوقفاً',{exact:true}).waitFor()
+  const {count:afterComparison,error:comparisonError}=await admin.from('expenses').select('id',{count:'exact',head:true}).eq('store_id',store)
+  if(comparisonError)throw comparisonError
+  assert.equal(afterComparison,1)
+  console.log('PASS Stage 5: portable archive diagnostic against actual owned cloud snapshot; HOLD and no business mutations.')
+
+  const recoveryDownload=page.waitForEvent('download')
+  await page.getByRole('button',{name:'تصدير النسخة الاحتياطية',exact:true}).click()
+  const recovery=await recoveryDownload
+  const recoveryPath=await recovery.path()
+  assert.ok(recoveryPath)
+  const recoveryBytes=await (await import('node:fs/promises')).readFile(recoveryPath)
+  // Simulate loss of only the business database, not this browser's durable identity.
+  await page.goto(origin+'/favicon.svg')
+  await page.evaluate(()=>new Promise((resolve,reject)=>{
+    const request=indexedDB.deleteDatabase('daftar-al-mahall-v2')
+    request.onsuccess=()=>resolve(true)
+    request.onerror=()=>reject(request.error)
+    request.onblocked=()=>reject(new Error('business database deletion blocked in isolated test'))
+  }))
+  let hydrationRequests=0
+  const snapshotRoute='**/rest/v1/rpc/begin_store_snapshot'
+  await context.route(snapshotRoute,route=>{hydrationRequests++;return route.continue()})
+  await page.goto(origin+'/recover-device')
+  await page.getByRole('heading',{name:'استعادة بيانات الجهاز نفسه',exact:true}).waitFor()
+  assert.equal(hydrationRequests,0,'recovery entry must not start hydration')
+  await page.locator('input[type=file]').setInputFiles({name:'recovery.json',mimeType:'application/json',buffer:recoveryBytes})
+  await page.getByText('معاينة النسخة',{exact:true}).waitFor()
+  await page.getByRole('checkbox').check()
+  await page.getByRole('button',{name:'تأكيد الاستعادة',exact:true}).click()
+  await page.getByText('تمت استعادة',{exact:false}).waitFor()
+  assert.equal(hydrationRequests,0,'restoration must preserve its original cursor, without cloud download')
+  await page.goto(origin+'/cash')
+  await page.locator('.workspace-shell').waitFor()
+  await page.getByText(category,{exact:true}).first().waitFor()
+  assert.equal(hydrationRequests,0,'restored linked store needs no fresh snapshot')
+  await context.unroute(snapshotRoute)
+  await page.waitForFunction(key=>!!localStorage.getItem(key),cacheKey)
+  console.log('PASS Stage 5: same-device archive restored before cloud hydration after isolated business database loss; original expense and identity preserved.')
   await context.setOffline(true)
   await page.reload()
   await page.getByText('عمل محلي بتصريح مؤقت',{exact:false}).waitFor()
