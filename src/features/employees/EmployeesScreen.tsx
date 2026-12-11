@@ -98,7 +98,9 @@ export function EmployeesScreen({ store }: { store: Store }) {
     }
     window.addEventListener('focus', refreshWhenVisible)
     document.addEventListener('visibilitychange', refreshWhenVisible)
+    const refreshInterval = window.setInterval(refreshWhenVisible, 30_000)
     return () => {
+      window.clearInterval(refreshInterval)
       window.removeEventListener('focus', refreshWhenVisible)
       document.removeEventListener('visibilitychange', refreshWhenVisible)
     }
