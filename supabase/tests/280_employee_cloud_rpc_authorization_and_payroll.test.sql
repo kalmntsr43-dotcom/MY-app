@@ -106,11 +106,11 @@ select is(
 );
 
 select throws_ok(
-  $ select public.employee_cloud_set_pay_term(
+  $q$ select public.employee_cloud_set_pay_term(
     '10000000-0000-4000-8000-000000000281',
     current_setting('test.employee_id')::uuid,
     'weekly',11000,'day',5,date '2026-12-01','employee-pay-term-key-281'
-  ) $,
+  ) $q$,
   'P0001',
   'idempotency_payload_mismatch',
   'same pay-term key with a changed amount is rejected'
