@@ -174,18 +174,18 @@ begin
   v_definition := replace(v_definition,v_old,v_new);
   execute v_definition;
   v_definition := pg_get_functiondef('public.post_inventory_damage_variant(uuid,uuid,uuid,date,bigint,text,text)'::regprocedure);
-  v_old := $old$   update public.products set quantity=quantity-p_quantity,
-     stock_value=case when quantity-p_quantity<=0 then 0 else greatest(0,stock_value-v_known_cost::bigint) end,$old$;
-  v_new := $new$   update public.products set quantity=quantity-p_quantity,
-     stock_value=stock_value-least(v_variant.stock_value,v_known_cost::bigint),$new$;
+  v_old := $old$  update public.products set quantity=quantity-p_quantity,
+    stock_value=case when quantity-p_quantity<=0 then 0 else greatest(0,stock_value-v_known_cost::bigint) end,$old$;
+  v_new := $new$  update public.products set quantity=quantity-p_quantity,
+    stock_value=stock_value-least(v_variant.stock_value,v_known_cost::bigint),$new$;
   if strpos(v_definition,v_old)=0 then raise exception 'stage3_variant_baseline_mismatch: %',left(v_old,100); end if;
   v_definition := replace(v_definition,v_old,v_new);
   execute v_definition;
   v_definition := pg_get_functiondef('public.post_stock_count_variant(uuid,uuid,uuid,date,bigint,text,text)'::regprocedure);
-  v_old := $old$   update public.products set quantity=quantity+v_difference,
-     stock_value=case when quantity+v_difference=0 then 0 else greatest(0,stock_value+v_cost_impact::bigint) end,$old$;
-  v_new := $new$   update public.products set quantity=quantity+v_difference,
-     stock_value=stock_value+v_cost_impact::bigint,$new$;
+  v_old := $old$  update public.products set quantity=quantity+v_difference,
+    stock_value=case when quantity+v_difference=0 then 0 else greatest(0,stock_value+v_cost_impact::bigint) end,$old$;
+  v_new := $new$  update public.products set quantity=quantity+v_difference,
+    stock_value=stock_value+v_cost_impact::bigint,$new$;
   if strpos(v_definition,v_old)=0 then raise exception 'stage3_variant_baseline_mismatch: %',left(v_old,100); end if;
   v_definition := replace(v_definition,v_old,v_new);
   execute v_definition;
