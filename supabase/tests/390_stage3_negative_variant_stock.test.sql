@@ -41,10 +41,10 @@ select lives_ok($q$select public.post_stock_count_variant('10000000-0000-4000-80
 reset role;
 select is((select stock_value from public.products where id='20000000-0000-4000-8000-000000000390'),500::bigint,'parent carries both options');
 set local role authenticated;
-select lives_ok($q$select public.post_purchase_return('10000000-0000-4000-8000-000000000390',(select id from public.purchases where store_id='10000000-0000-4000-8000-000000000390' and idempotency_key='stage3-variant-deficit-purchase'),date '2026-12-08','credit',jsonb_build_array(jsonb_build_object('purchase_line_id','30000000-0000-4000-8000-000000000391','quantity',1)),'stage3-variant-purchase-return',null)$q$,'supplier return removes physical option value');
+select throws_ok($q$select public.post_purchase_return('10000000-0000-4000-8000-000000000390',(select id from public.purchases where store_id='10000000-0000-4000-8000-000000000390' and idempotency_key='stage3-variant-deficit-purchase'),date '2026-12-08','credit',jsonb_build_array(jsonb_build_object('purchase_line_id','30000000-0000-4000-8000-000000000391','quantity',1)),'stage3-variant-purchase-return',null)$q$,'P0001','purchase_lot_consumed_by_inventory_adjustment','ambiguous adjusted lot cannot be returned');
 reset role;
-select is((select quantity from public.products where id='20000000-0000-4000-8000-000000000390'),2::numeric,'parent final quantity');
-select is((select stock_value from public.products where id='20000000-0000-4000-8000-000000000390'),300::bigint,'parent final value');
+select is((select quantity from public.products where id='20000000-0000-4000-8000-000000000390'),3::numeric,'parent final quantity');
+select is((select stock_value from public.products where id='20000000-0000-4000-8000-000000000390'),500::bigint,'parent final value');
 select is((select stock_value from public.products where id='20000000-0000-4000-8000-000000000390'),(select sum(stock_value)::bigint from public.product_variants where product_id='20000000-0000-4000-8000-000000000390'),'parent value equals option sum');
 select * from finish();
 rollback;

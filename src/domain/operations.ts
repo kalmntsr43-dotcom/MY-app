@@ -1284,9 +1284,20 @@ export async function createSaleReturn(input: SaleReturnInput): Promise<SaleRetu
   })
 }
 
+// The server rejects a return when an adjustment may have consumed the original lot.
+// Local records do not yet identify exact lot allocations; fail closed consistently.
+async function assertPurchaseLotNotAdjusted(storeId: EntityId, purchaseDate: string, productId: EntityId, variantId?: EntityId, matchVariant = false): Promise<void> {
+  const matches = (item: { productId: EntityId; variantId?: EntityId; dateKey: string }) =>
+    item.productId === productId && item.dateKey >= purchaseDate &&
+    (!matchVariant || (item.variantId ?? null) === (variantId ?? null))
+  const damage = await db.damages.where('storeId').equals(storeId).filter(matches).first()
+  const count = await db.stockCounts.where('storeId').equals(storeId).filter(item => matches(item) && item.difference < 0).first()
+  if (damage || count) throw new Error('لا يمكن عكس توريد بعد تلف أو جرد بالنقص دون تحديد الدفعة الأصلية؛ راجع المخزون')
+}
+
 export async function createPurchaseReturn(input: PurchaseReturnInput): Promise<PurchaseReturn> {
   const operationDate = input.dateKey ?? adenDateKey()
-  return db.transaction('rw', [db.dayCloses, db.operations, db.purchaseReturns, db.purchases, db.products, db.productVariants, db.debts, db.suppliers, db.cashAccounts, db.cashMovements, db.audits, db.stockMovements, db.syncOutbox], async () => {
+  return db.transaction('rw', [db.dayCloses, db.operations, db.purchaseReturns, db.purchases, db.products, db.productVariants, db.debts, db.suppliers, db.cashAccounts, db.cashMovements, db.audits, db.stockMovements, db.damages, db.stockCounts, db.syncOutbox], async () => {
     const existing = await db.operations
       .where('[storeId+idempotencyKey]')
       .equals([input.storeId, input.idempotencyKey])
@@ -1368,6 +1379,7 @@ export async function createPurchaseReturn(input: PurchaseReturnInput): Promise<
       if (candidates.length > 1) throw new Error('الصنف مكرر في فاتورة الشراء؛ اختر سطر الفاتورة المحدد')
       const sourceLine = candidates[0]
       if (request.purchaseLineId && sourceLine.lineId !== request.purchaseLineId) throw new Error('مرجع سطر فاتورة الشراء غير مطابق')
+      await assertPurchaseLotNotAdjusted(input.storeId, purchase.dateKey, sourceLine.productId)
       const quantity = request.quantity
       const sourceLineKey = sourceLine.lineId ?? lineKey
       if (processedSourceLines.has(sourceLineKey)) throw new Error('لا يمكن تكرار سطر الفاتورة بمراجع مختلفة في المرتجع نفسه')
@@ -1919,7 +1931,7 @@ function debtHasSettlement(_saleDebtMarker: unknown, debts: Debt[]): boolean {
 
 export async function cancelPurchase(storeId: EntityId, purchaseId: EntityId, idempotencyKey: string, reason?: string, dateKey?: string): Promise<Purchase> {
   const operationDate = dateKey ?? adenDateKey()
-  return db.transaction('rw', [db.dayCloses, db.operations, db.purchases, db.purchaseReturns, db.debts, db.products, db.productVariants, db.suppliers, db.cashAccounts, db.cashMovements, db.audits, db.stockMovements, db.syncOutbox], async () => {
+  return db.transaction('rw', [db.dayCloses, db.operations, db.purchases, db.purchaseReturns, db.debts, db.products, db.productVariants, db.suppliers, db.cashAccounts, db.cashMovements, db.audits, db.stockMovements, db.damages, db.stockCounts, db.syncOutbox], async () => {
     const existing = await db.operations.where('[storeId+idempotencyKey]').equals([storeId, idempotencyKey]).first()
     if (existing) {
       const purchase = await db.purchases.get(existing.referenceId)
@@ -1957,6 +1969,7 @@ export async function cancelPurchase(storeId: EntityId, purchaseId: EntityId, id
     }
 
     for (const line of purchase.lines) {
+      await assertPurchaseLotNotAdjusted(storeId, purchase.dateKey, line.productId, line.variantId, true)
       const product = await db.products.get(line.productId)
       if (!product) throw new Error('الصنف غير موجود')
       if (product.storeId !== storeId) throw new Error('الصنف لا ينتمي لهذا المحل')

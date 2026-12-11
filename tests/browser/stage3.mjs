@@ -43,7 +43,18 @@ try {
   assert.equal(state.purchases.length, 1)
   assert.equal(state.cash.balance, 1100)
   await page.getByRole('link', { name: 'اختبار المخزون' }).click()
-  await page.locator('select').filter({ has: page.locator('option[value="stage3-product"]') }).selectOption('stage3-product')
+  const inventorySelect = page.locator('select').filter({ has: page.locator('option[value="stage3-product"]') })
+  await page.getByRole('heading', { name: 'اختيار صنف للجرد أو التلف' }).waitFor()
+  await inventorySelect.selectOption('stage3-product')
+  // Wait for the controlled React state and the resulting stock reload.
+  for (let i = 0; i < 20; i++) {
+    if (await inventorySelect.inputValue() === 'stage3-product' && await page.getByPlaceholder('الكمية الفعلية').inputValue() === '5') break
+    await inventorySelect.selectOption('')
+    await inventorySelect.selectOption('stage3-product')
+    await new Promise(resolve => setTimeout(resolve, 100))
+  }
+  assert.equal(await inventorySelect.inputValue(), 'stage3-product')
+  assert.equal(await page.getByPlaceholder('الكمية الفعلية').inputValue(), '5')
   await page.getByPlaceholder('الكمية الفعلية').fill('4')
   await page.getByRole('button', { name: 'حفظ الجرد' }).click()
   await page.getByRole('status').filter({ hasText: 'فرق الجرد:' }).waitFor()

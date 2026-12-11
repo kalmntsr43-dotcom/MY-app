@@ -2417,11 +2417,12 @@ describe('معاملات المرحلة 2A', () => {
     expect(await db.products.get(product.id)).toMatchObject({ quantity: 1, stockValue: 100 })
     await recordStockCount({ storeId: store.id, productId: product.id, variantId: a.id, actualQuantity: 2, idempotencyKey: 'variant-deficit-count' })
     expect(await db.products.get(product.id)).toMatchObject({ quantity: 3, stockValue: 500 })
-    await createPurchaseReturn({ storeId: store.id, purchaseId: receipt.id, lines: [{ productId: product.id, purchaseLineId: receipt.lines[0].lineId, quantity: 1 }], idempotencyKey: 'variant-deficit-purchase-return' })
-    expect(await db.products.get(product.id)).toMatchObject({ quantity: 2, stockValue: 300 })
+    await expect(createPurchaseReturn({ storeId: store.id, purchaseId: receipt.id, lines: [{ productId: product.id, purchaseLineId: receipt.lines[0].lineId, quantity: 1 }], idempotencyKey: 'variant-deficit-purchase-return' })).rejects.toThrow('دون تحديد الدفعة الأصلية')
+    await expect(cancelPurchase(store.id, receipt.id, 'variant-deficit-purchase-cancel')).rejects.toThrow('دون تحديد الدفعة الأصلية')
+    expect(await db.products.get(product.id)).toMatchObject({ quantity: 3, stockValue: 500 })
     const variants = await db.productVariants.where('productId').equals(product.id).toArray()
-    expect(variants.reduce((sum, v) => sum + v.quantity, 0)).toBe(2)
-    expect(variants.reduce((sum, v) => sum + v.stockValue, 0)).toBe(300)
+    expect(variants.reduce((sum, v) => sum + v.quantity, 0)).toBe(3)
+    expect(variants.reduce((sum, v) => sum + v.stockValue, 0)).toBe(500)
   })
 
   it('يمنع الجرد والتالف لصنف مؤرشف ويعامل المنتج كصنف عادي بعد أرشفة جميع خياراته', async () => {
