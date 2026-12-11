@@ -4,8 +4,7 @@ import { subtractSafeIntegers, sumSafeIntegers } from './money'
 import { calculatePeriodPayrollExpense } from './employeeLedger'
 import { historicalDebtBalances } from './historicalDebt'
 import { matchingPayrollLedger } from './reportPayroll'
-import type { EmployeeLedgerEntry } from './types'
-import type { EntityId, SaleReturn, PurchaseReturn } from './types'
+import type { Employee, EmployeeLedgerEntry, EntityId, SaleReturn, PurchaseReturn, StockMovement } from './types'
 
 export type ReportPeriod = 'today' | 'week' | 'month' | 'year' | 'custom'
 
@@ -66,7 +65,7 @@ export async function buildStoreReport(storeId: EntityId, period: ReportPeriod, 
   // Read all financial tables in one committed IndexedDB snapshot.
   return db.transaction('r', [
     db.sales, db.expenses, db.saleReturns, db.damages, db.cashMovements,
-    db.debts, db.cashAccounts, db.products, db.purchases, db.purchaseReturns, db.suppliers, db.stockMovements, db.audits, db.employeeLedgerEntries, db.payments, db.paymentAllocations, db.customers, db.syncCursors, db.syncEntityMappings,
+    db.debts, db.cashAccounts, db.products, db.purchases, db.purchaseReturns, db.suppliers, db.stockMovements, db.audits, db.employeeLedgerEntries, db.payments, db.paymentAllocations, db.customers, db.employees, db.syncCursors, db.syncEntityMappings,
   ], async () => {
     let ledger: EmployeeLedgerEntry[] | undefined
     let payrollSyncMismatch=false
@@ -154,7 +153,17 @@ async function buildReportFromSnapshot(storeId: EntityId, range: ReportRange, pa
   }
   const sumMoney = (values: number[], label: string) =>
     sumSafeIntegers(values.map((value) => requireMoney(value, label)), `إجمالي ${label} يتجاوز الحد الحسابي الآمن`)
-  const unknownCostSalesTotal = subtractSafeIntegers(sumMoney(restaurantSales.map(sale => sale.total), 'مبيعات المطاعم'), sumMoney(returns.filter(item => saleById.get(item.saleId)?.sourceType === 'restaurant').map(item => item.totalAmount), 'عكس مبيعات المطاعم'))
+  const restaurantReturns = returns.filter(item => saleById.get(item.saleId)?.sourceType === 'restaurant')
+  const restaurantGrossSales = sumMoney(restaurantSales.map(sale => sale.total), 'مبيعات المطاعم')
+  const restaurantReturnedSales = sumMoney(restaurantReturns.map(item => item.totalAmount), 'عكس مبيعات المطاعم')
+  const unknownCostSalesTotal = subtractSafeIntegers(restaurantGrossSales, restaurantReturnedSales)
+  const restaurantSummary = {
+    invoiceCount: new Set(restaurantSales.map(sale => sale.restaurantOrderId ?? sale.id)).size,
+    grossSales: restaurantGrossSales,
+    returnedSales: restaurantReturnedSales,
+    netSales: unknownCostSalesTotal,
+    returnCount: restaurantReturns.length,
+  }
 
   for (const movement of allCashMovements) {
     requireMoney(movement.amount, 'حركات الصندوق')
@@ -208,10 +217,95 @@ async function buildReportFromSnapshot(storeId: EntityId, range: ReportRange, pa
   const profit = subtractSafeIntegers(profitAfterExpenses, damageCost, 'الربح يتجاوز الحد الحسابي الآمن')
   const payrollExpense = payrollLedger === undefined ? null : calculatePeriodPayrollExpense(payrollLedger, storeId, range.start, range.end)
   const profitAfterPayroll = payrollExpense === null ? null : subtractSafeIntegers(profit, payrollExpense, 'الربح بعد الأجور يتجاوز الحد الحسابي الآمن')
+  const payrollEmployees = payrollLedger === undefined ? [] : await db.employees.where('storeId').equals(storeId).toArray()
+  const payrollEmployeeById = new Map<string, Employee>(payrollEmployees.map(employee => [employee.id, employee]))
+  const payrollByEmployee = payrollLedger === undefined ? null : (() => {
+    type EmployeePayrollBucket = {
+      employeeId: string; name: string; jobTitle: string; movementCount: number
+      earned: number; deductions: number; payrollExpense: number; paid: number
+      advancesIssued: number; advanceRepayments: number; advanceRecoveries: number
+    }
+    const buckets = new Map<string, EmployeePayrollBucket>()
+    const add = (current: number, value: number, label: string) =>
+      sumSafeIntegers([current, value], `إجمالي ${label} للموظف يتجاوز الحد الحسابي الآمن`)
+    const ledgerById = new Map(payrollLedger.map(row => [row.id, row]))
+    for (const row of payrollLedger) {
+      if (row.storeId !== storeId || !inRange(row.dateKey)) continue
+      const source = row.movementType === 'reversal' ? ledgerById.get(row.reversalOfId!) : row
+      if (!source) throw new Error('تعذر مطابقة عكس حركة أجور في التقرير.')
+      const employee = payrollEmployeeById.get(row.employeeId)
+      const bucket = buckets.get(row.employeeId) ?? {
+        employeeId: row.employeeId,
+        name: employee?.fullName ?? 'موظف محذوف أو غير متزامن',
+        jobTitle: employee?.jobTitle ?? '',
+        movementCount: 0,
+        earned: 0, deductions: 0, payrollExpense: 0, paid: 0,
+        advancesIssued: 0, advanceRepayments: 0, advanceRecoveries: 0,
+      }
+      const sign = row.movementType === 'reversal' ? -1 : 1
+      const amount = sign * source.amountYer
+      bucket.movementCount += 1
+      switch (source.movementType) {
+        case 'wage_accrual':
+        case 'bonus_accrual':
+          bucket.earned = add(bucket.earned, amount, 'استحقاقات الأجور')
+          bucket.payrollExpense = add(bucket.payrollExpense, amount, 'مصروف الأجور')
+          break
+        case 'deduction':
+          bucket.deductions = add(bucket.deductions, amount, 'خصومات الأجور')
+          bucket.payrollExpense = add(bucket.payrollExpense, -amount, 'مصروف الأجور')
+          break
+        case 'payment':
+          bucket.paid = add(bucket.paid, amount, 'المدفوع للموظف')
+          break
+        case 'advance_issued':
+          bucket.advancesIssued = add(bucket.advancesIssued, amount, 'السلف المصروفة')
+          break
+        case 'advance_repayment':
+          bucket.advanceRepayments = add(bucket.advanceRepayments, amount, 'تسويات السلف')
+          break
+        case 'advance_recovery':
+          bucket.advanceRecoveries = add(bucket.advanceRecoveries, amount, 'استرداد السلف')
+          break
+      }
+      buckets.set(row.employeeId, bucket)
+    }
+    return Array.from(buckets.values()).sort((a, b) => b.payrollExpense - a.payrollExpense || a.name.localeCompare(b.name, 'ar'))
+  })()
 
   const products = await db.products.where('storeId').equals(storeId).toArray()
 
   const productById = new Map(products.map((product) => [product.id, product]))
+  const stockMovementBuckets = new Map<string, {
+    productId: string; productName: string; movementCount: number; quantityChange: number; costImpact: number
+    byType: Record<StockMovement['type'], number>
+  }>()
+  const emptyMovementTypes = (): Record<StockMovement['type'], number> => ({
+    opening: 0, purchase: 0, sale: 0, sale_return: 0, purchase_return: 0,
+    damage: 0, count: 0, sale_cancel: 0, purchase_cancel: 0,
+  })
+  for (const movement of allStockMovements.filter(item => inRange(item.dateKey))) {
+    if (!Number.isSafeInteger(movement.quantityChange) || !Number.isSafeInteger(movement.costImpact)) {
+      throw new Error('توجد حركة مخزون بقيمة غير صحيحة؛ تعذر إعداد تقرير المخزون.')
+    }
+    const key = movement.productId
+    const product = productById.get(movement.productId)
+    const bucket = stockMovementBuckets.get(key) ?? {
+      productId: movement.productId,
+      productName: product?.name ?? 'صنف محذوف',
+      movementCount: 0,
+      quantityChange: 0,
+      costImpact: 0,
+      byType: emptyMovementTypes(),
+    }
+    bucket.movementCount += 1
+    bucket.quantityChange = sumSafeIntegers([bucket.quantityChange, movement.quantityChange], 'صافي حركة المخزون يتجاوز الحد الحسابي الآمن')
+    bucket.costImpact = sumSafeIntegers([bucket.costImpact, movement.costImpact], 'قيمة حركة المخزون تتجاوز الحد الحسابي الآمن')
+    bucket.byType[movement.type] = sumSafeIntegers([bucket.byType[movement.type], movement.quantityChange], 'حركة الصنف حسب النوع تتجاوز الحد الحسابي الآمن')
+    stockMovementBuckets.set(key, bucket)
+  }
+  const stockMovementAnalysis = Array.from(stockMovementBuckets.values())
+    .sort((a, b) => b.movementCount - a.movementCount || a.productName.localeCompare(b.productName, 'ar'))
   type ProfitBucket = {
     key: string; name: string; category: string; quantitySold: number; quantityReturned: number
     sales: number; returnedSales: number; cost: number; returnedCost: number; unknownCostLines: number
@@ -420,6 +514,115 @@ async function buildReportFromSnapshot(storeId: EntityId, range: ReportRange, pa
   })).sort((a, b) => b.netAmount - a.netAmount)
   costHistory.sort((a, b) => b.dateKey.localeCompare(a.dateKey))
 
+  const rangeStartMs = new Date(range.start + 'T00:00:00.000Z').getTime()
+  const rangeEndMs = new Date(range.end + 'T00:00:00.000Z').getTime()
+  const rangeDays = Math.floor((rangeEndMs - rangeStartMs) / 86400000) + 1
+  const trendInterval: 'day' | 'week' | 'month' = rangeDays <= 31 ? 'day' : rangeDays <= 180 ? 'week' : 'month'
+  type TrendBucket = {
+    key: string; label: string; start: string; end: string
+    grossSales: number; returns: number; restaurantGrossSales: number; restaurantReturns: number
+    inventoryGrossSales: number; inventoryReturns: number; costOfGoods: number; returnedCost: number
+    expenses: number; damageCost: number; purchaseAmount: number; purchaseReturns: number; invoiceCount: number
+  }
+  const trendBuckets = new Map<string, TrendBucket>()
+  const dateKeyFor = (date: Date) => date.toISOString().slice(0, 10)
+  const makeTrendBucket = (key: string, start: string, end: string, label: string): TrendBucket => ({
+    key, label, start, end, grossSales: 0, returns: 0, restaurantGrossSales: 0, restaurantReturns: 0,
+    inventoryGrossSales: 0, inventoryReturns: 0, costOfGoods: 0, returnedCost: 0,
+    expenses: 0, damageCost: 0, purchaseAmount: 0, purchaseReturns: 0, invoiceCount: 0,
+  })
+  if (trendInterval === 'day') {
+    for (let offset = 0; offset < rangeDays; offset += 1) {
+      const day = dateKeyFor(new Date(rangeStartMs + offset * 86400000))
+      trendBuckets.set(day, makeTrendBucket(day, day, day, day.slice(5)))
+    }
+  } else if (trendInterval === 'week') {
+    for (let offset = 0; offset < rangeDays; offset += 7) {
+      const start = dateKeyFor(new Date(rangeStartMs + offset * 86400000))
+      const end = dateKeyFor(new Date(Math.min(rangeEndMs, rangeStartMs + (offset + 6) * 86400000)))
+      trendBuckets.set(start, makeTrendBucket(start, start, end, start.slice(5) + ' – ' + end.slice(5)))
+    }
+  } else {
+    const first = new Date(rangeStartMs)
+    const cursor = new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth(), 1))
+    while (cursor.getTime() <= rangeEndMs) {
+      const monthStart = cursor.getTime()
+      const nextMonth = new Date(Date.UTC(cursor.getUTCFullYear(), cursor.getUTCMonth() + 1, 1))
+      const start = dateKeyFor(new Date(Math.max(monthStart, rangeStartMs)))
+      const end = dateKeyFor(new Date(Math.min(nextMonth.getTime() - 86400000, rangeEndMs)))
+      const key = start.slice(0, 7)
+      trendBuckets.set(key, makeTrendBucket(key, start, end, key))
+      cursor.setUTCMonth(cursor.getUTCMonth() + 1)
+    }
+  }
+  const trendBucketFor = (day: string) => {
+    if (!inRange(day)) return undefined
+    const key = trendInterval === 'day' ? day : trendInterval === 'month'
+      ? day.slice(0, 7)
+      : dateKeyFor(new Date(rangeStartMs + Math.floor((new Date(day + 'T00:00:00.000Z').getTime() - rangeStartMs) / (7 * 86400000)) * 7 * 86400000))
+    return trendBuckets.get(key)
+  }
+  const trendAdd = (bucket: TrendBucket, field: keyof Pick<TrendBucket,
+    'grossSales' | 'returns' | 'restaurantGrossSales' | 'restaurantReturns' | 'inventoryGrossSales' |
+    'inventoryReturns' | 'costOfGoods' | 'returnedCost' | 'expenses' | 'damageCost' |
+    'purchaseAmount' | 'purchaseReturns' | 'invoiceCount'>, value: number, label: string) => {
+    bucket[field] = sumSafeIntegers([bucket[field], value], `إجمالي ${label} في المخطط يتجاوز الحد الحسابي الآمن`)
+  }
+  for (const sale of sales) {
+    const bucket = trendBucketFor(sale.dateKey)
+    if (!bucket) continue
+    trendAdd(bucket, 'grossSales', sale.total, 'المبيعات')
+    trendAdd(bucket, 'invoiceCount', 1, 'عدد الفواتير')
+    if (sale.sourceType === 'restaurant') {
+      trendAdd(bucket, 'restaurantGrossSales', sale.total, 'مبيعات المطاعم')
+    } else {
+      trendAdd(bucket, 'inventoryGrossSales', sale.total, 'مبيعات الأصناف')
+      trendAdd(bucket, 'costOfGoods', sumMoney(sale.lines.map(line => line.cost), 'تكلفة البضاعة المباعة'), 'تكلفة البضاعة')
+    }
+  }
+  for (const returned of returns) {
+    const bucket = trendBucketFor(returned.dateKey)
+    if (!bucket) continue
+    trendAdd(bucket, 'returns', returned.totalAmount, 'المرتجعات')
+    if (saleById.get(returned.saleId)?.sourceType === 'restaurant') {
+      trendAdd(bucket, 'restaurantReturns', returned.totalAmount, 'مرتجعات المطاعم')
+    } else {
+      trendAdd(bucket, 'inventoryReturns', returned.totalAmount, 'مرتجعات الأصناف')
+      trendAdd(bucket, 'returnedCost', sumMoney(returned.lines.map(line => line.cost), 'تكلفة المرتجعات'), 'تكلفة المرتجعات')
+    }
+  }
+  for (const expense of expenses) {
+    const bucket = trendBucketFor(expense.dateKey)
+    if (bucket) trendAdd(bucket, 'expenses', expense.amount, 'المصروفات')
+  }
+  for (const damage of damages) {
+    const bucket = trendBucketFor(damage.dateKey)
+    if (bucket) trendAdd(bucket, 'damageCost', damage.cost, 'تكلفة التالف')
+  }
+  for (const purchase of purchases) {
+    const bucket = trendBucketFor(purchase.dateKey)
+    if (bucket) trendAdd(bucket, 'purchaseAmount', purchase.total, 'المشتريات')
+  }
+  for (const returned of purchaseReturns) {
+    const bucket = trendBucketFor(returned.dateKey)
+    if (bucket) trendAdd(bucket, 'purchaseReturns', returned.totalAmount, 'مرتجعات المشتريات')
+  }
+  const dailyTrend = Array.from(trendBuckets.values()).map(bucket => {
+    const netSales = subtractSafeIntegers(bucket.grossSales, bucket.returns, 'صافي مبيعات المخطط غير صالح')
+    const restaurantNetSales = subtractSafeIntegers(bucket.restaurantGrossSales, bucket.restaurantReturns, 'صافي مبيعات المطاعم في المخطط غير صالح')
+    const inventoryNetSales = subtractSafeIntegers(bucket.inventoryGrossSales, bucket.inventoryReturns, 'صافي مبيعات الأصناف في المخطط غير صالح')
+    const netCost = subtractSafeIntegers(bucket.costOfGoods, bucket.returnedCost, 'صافي تكلفة المخطط غير صالحة')
+    const profit = subtractSafeIntegers(subtractSafeIntegers(subtractSafeIntegers(inventoryNetSales, netCost), bucket.expenses), bucket.damageCost)
+    return {
+      ...bucket,
+      netSales,
+      restaurantNetSales,
+      inventoryNetSales,
+      netPurchaseAmount: subtractSafeIntegers(bucket.purchaseAmount, bucket.purchaseReturns, 'صافي المشتريات في المخطط غير صالح'),
+      profit,
+    }
+  })
+
     const productQuantities = Array.from(quantityByProduct.entries())
     .map(([productId, quantity]) => ({
       productId,
@@ -442,6 +645,10 @@ async function buildReportFromSnapshot(storeId: EntityId, range: ReportRange, pa
     cancelledPurchaseAmount: sumMoney(purchaseReversals.map(item => item.totalAmount), 'إلغاءات المشتريات'),
     unresolvedCancellationCount: unresolvedCancellations.size,
     unknownCostSalesTotal,
+    restaurantSummary,
+    dailyTrend,
+    stockMovementAnalysis,
+    payrollByEmployee,
     expenses: expenseTotal,
     damageCost,
     profit,
