@@ -132,6 +132,7 @@ function WorkspaceError({ message, retry }: { message: string; retry: () => void
 export default function ShopWorkspace() {
   const { dark, toggleDark, mode, setMode } = useWorkspaceTheme()
   const [store, setStore] = useState<StoreType | null>(null)
+  const activeStoreKey = useRef(ACTIVE_STORE_KEY)
   const [availableStores, setAvailableStores] = useState<StoreType[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -220,10 +221,11 @@ export default function ShopWorkspace() {
         userResult.session.user.id,
       )
       setAvailableStores(stores)
-      const preferredId = localStorage.getItem(ACTIVE_STORE_KEY)
+      activeStoreKey.current = `${ACTIVE_STORE_KEY}:${userResult.session.user.id}`
+      const preferredId = localStorage.getItem(activeStoreKey.current)
       const active = stores.find((item) => item.id === preferredId) ?? (stores.length === 1 ? stores[0] : null)
       setStore(active)
-      if (active) localStorage.setItem(ACTIVE_STORE_KEY, active.id)
+      if (active) localStorage.setItem(activeStoreKey.current, active.id)
     } catch (caught) {
       setError(
         isStaleDatabaseClientError(caught)
@@ -246,6 +248,8 @@ export default function ShopWorkspace() {
   }, [layoutMode])
 
   useEffect(() => {
+    setSyncNotice('')
+    setProductSyncConflict(null)
     if (!store?.id) return
 
     let active = true
@@ -388,7 +392,7 @@ export default function ShopWorkspace() {
           <FirstRunWizard onComplete={(created) => {
             setStore(created)
             setAvailableStores([created])
-            localStorage.setItem(ACTIVE_STORE_KEY, created.id)
+            localStorage.setItem(activeStoreKey.current, created.id)
           }} />
         </Suspense>
       </div>
@@ -422,7 +426,7 @@ export default function ShopWorkspace() {
             {availableStores.length > 1 && (
               <select aria-label="تبديل المحل" value={store.id} onChange={(event) => {
                 const selected = availableStores.find((item) => item.id === event.target.value)
-                if (selected) { setStore(selected); localStorage.setItem(ACTIVE_STORE_KEY, selected.id) }
+                if (selected) { setStore(selected); localStorage.setItem(activeStoreKey.current, selected.id) }
               }} className="max-w-32 rounded-xl border border-slate-200 bg-white px-2 py-2 text-xs font-bold text-[#0f2a47] sm:max-w-48 sm:px-3">
                 {availableStores.map((item) => (
                   <option key={item.id} value={item.id}>
@@ -526,7 +530,7 @@ export default function ShopWorkspace() {
               <Route path="/admin" element={isAdmin ? <AdminScreen /> : <Navigate to="/" replace />} />
               <Route path="/settings" element={<SettingsScreen store={store} themeMode={mode} onThemeChange={setMode} onStoreChange={(next) => {
                 setStore(next)
-                localStorage.setItem(ACTIVE_STORE_KEY, next.id)
+                localStorage.setItem(activeStoreKey.current, next.id)
               }} />} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
