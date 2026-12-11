@@ -28,10 +28,48 @@ Added `supabase/tests/292_restaurant_order_replay_guards.test.sql` for:
 - Single-order persistence and server-side add-on price snapshots.
 - Status update replay and rejected stage skipping.
 
-## Permission review still required
+## Permission model (updated in Phase 18)
 
-The current menu-save RPC checks store membership, not a manager/owner-only role. The UI also exposes menu management to every member who can open the restaurant screen. This is a real permission-policy decision; it has not been changed in this phase because changing staff permissions can affect live restaurant operations. Review the desired role matrix before tightening it.
+- Menu creation and edits are restricted at both the RPC and UI layers to `owner` and `manager`.
+- `owner`, `manager`, and `cashier` can create, advance, settle, and cancel unpaid restaurant orders.
+- Only `owner` and `manager` can cancel a financially settled sale and issue a refund.
+- A cashier cannot bypass these controls by calling the RPC directly.
 
 ## Data safety
 
 The production restaurant tables were empty at the pre-change check. Migration `20261211115956_phase17_restaurant_order_replay_guards.sql` was applied after the full isolated database workflow passed. A rollback-only production smoke test confirmed exact order replay, changed-payload rejection, server-priced add-on snapshots, status replay, and single-row persistence. The smoke test rolled back all synthetic records; no restaurant business rows were retained.
+
+
+# Phase 18 — restaurant financial settlement and refund integrity
+
+Status: **IMPLEMENTED ON MASTER / APPLIED TO APPROVED SUPABASE / CI PASSED / NOT PUBLISHED**
+
+## Financial workflow
+
+- A delivered restaurant order can be settled into one financial sale header through `settle_restaurant_order`.
+- Cash paid increases the store cash account and creates one incoming cash movement. The unpaid balance requires a valid customer and creates a customer debt; the customer balance is updated in the same transaction.
+- Settlement is idempotent by restaurant order. An exact retry returns the original sale; a changed payment/customer payload is rejected.
+- Restaurant sales remain separate from grocery inventory sale lines. No fake stock products are created and no grocery stock is decremented.
+- The restaurant sale is included in revenue and cash reporting. Since recipe/ingredient cost is not yet modeled, restaurant revenue is explicitly reported as unknown-cost revenue and excluded from estimated profit rather than overstating profit.
+- Invoice printout distinguishes a customer invoice from an unpaid order receipt. A separate kitchen preparation ticket can be printed.
+
+## Cancellation and refunds
+
+- Cancellation uses a required reason and an idempotency key.
+- Unsettled orders can be cancelled without a financial movement.
+- Settled sales can be refunded only by owner/manager. Cash actually collected (including subsequent debt payments) is returned through an outgoing cash movement; unpaid customer debt is cleared and the customer balance is reversed.
+- The sale and order are marked cancelled, and refund details are retained for the invoice/audit trail. Replays cannot issue a second refund.
+
+## Database safety and tests
+
+- Added a unique store/order sale relationship and a refund ledger table with row-level security.
+- Added supporting indexes for all Phase 18 foreign keys: `sales_store_restaurant_order_fk_idx`, `restaurant_order_refunds_store_sale_fk_idx`, and `restaurant_order_refunds_created_by_fk_idx`.
+- Updated server-side portion quantity validation and arithmetic to support quantities 1–999 safely.
+- Phase 18 SQL regression test: **18/18 assertions passed**, including cash/credit split, no inventory sale lines, exact settlement replay, changed-payload rejection, refund amount, balance reversal, no duplicate refund, menu-role enforcement, and quantity-priced add-ons.
+- Latest GitHub Actions run for the master head: **57/57 frontend test files, 547/547 frontend tests, lint with 0 errors (55 existing warnings), production build successful; 36 database test files / 533 tests passed; isolated database migration from empty database passed; tenant/concurrency checks passed.**
+- The Phase 18 financial settlement migration and the supporting-index migration were applied to the approved Supabase project. The three indexes were queried and confirmed present.
+- No app deployment or public release was performed.
+
+## Remaining product boundary
+
+Recipe/ingredient consumption and food cost accounting are intentionally not claimed as complete. They require a separate recipe/ingredient model and stock-consumption design. Until then the reports flag restaurant revenue as unknown-cost and do not count it as profit.
