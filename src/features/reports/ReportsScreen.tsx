@@ -23,42 +23,75 @@ const activityLabels: Record<Store['activity'], string> = {
 export function ReportsScreen({ store }: Props) {
   const [period, setPeriod] = useState<ReportPeriod>('today')
   const [customRange, setCustomRange] = useState<ReportRange>(() => { const today = adenDateKey(); return { start: today, end: today } })
-  const [report, setReport] = useState<Awaited<ReturnType<typeof buildStoreReport>> | null>(null)
-  const [previousReport, setPreviousReport] = useState<Awaited<ReturnType<typeof buildStoreReport>> | null>(null)
-  const [comparisonUnavailable, setComparisonUnavailable] = useState(false)
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState('')
+  type ReportSnapshot = Awaited<ReturnType<typeof buildStoreReport>>
+  type ReportLoadState = {
+    key: string
+    report: ReportSnapshot | null
+    previousReport: ReportSnapshot | null
+    comparisonUnavailable: boolean
+    error: string
+  }
+  const [loadState, setLoadState] = useState<ReportLoadState | null>(null)
+  const [actionErrorState, setActionErrorState] = useState<{ key: string; message: string } | null>(null)
   const [refreshKey, setRefreshKey] = useState(0)
+  const customStart = customRange.start
+  const customEnd = customRange.end
+  const requestKey = [store.id, store.role, store.syncStatus ?? '', period, customStart, customEnd, refreshKey].join('|')
+  const currentLoad = loadState?.key === requestKey ? loadState : null
+  const report = currentLoad?.report ?? null
+  const previousReport = currentLoad?.previousReport ?? null
+  const comparisonUnavailable = currentLoad?.comparisonUnavailable ?? false
+  const loading = currentLoad === null
+  const error = currentLoad?.error || (actionErrorState?.key === requestKey ? actionErrorState.message : '')
+  const setError = (message: string) => setActionErrorState({ key: requestKey, message })
 
   useEffect(() => {
     let active = true
-    setLoading(true)
-    setReport(null)
-    setPreviousReport(null)
-    setComparisonUnavailable(false)
-    setError('')
     const load = async () => {
-      const canReadPayroll = store.role === 'owner' || (store.syncStatus === 'linked' && store.role === 'manager')
-      const payroll = !canReadPayroll ? undefined : store.syncStatus === 'linked'
-        ? await loadEmployeeCloudBundle(store.id).then(bundle => ({linked:bundle.ledgerEntries})).catch(() => undefined)
-        : 'local' as const
-      const current = await buildStoreReport(store.id, period, new Date(), period === 'custom' ? customRange : undefined, payroll)
       try {
-        const previousRange = getPreviousReportRange(current.range)
-        const previous = await buildStoreReport(store.id, 'custom', new Date(), previousRange, payroll)
-        return { current, previous, comparisonUnavailable: false }
-      } catch {
-        return { current, previous: null, comparisonUnavailable: true }
+        const canReadPayroll = store.role === 'owner' || (store.syncStatus === 'linked' && store.role === 'manager')
+        const payroll = !canReadPayroll ? undefined : store.syncStatus === 'linked'
+          ? await loadEmployeeCloudBundle(store.id).then(bundle => ({ linked: bundle.ledgerEntries })).catch(() => undefined)
+          : 'local' as const
+        const current = await buildStoreReport(
+          store.id,
+          period,
+          new Date(),
+          period === 'custom' ? { start: customStart, end: customEnd } : undefined,
+          payroll,
+        )
+        let previous: ReportSnapshot | null = null
+        let nextComparisonUnavailable = false
+        try {
+          const previousRange = getPreviousReportRange(current.range)
+          previous = await buildStoreReport(store.id, 'custom', new Date(), previousRange, payroll)
+        } catch {
+          nextComparisonUnavailable = true
+        }
+        if (active) {
+          setLoadState({
+            key: requestKey,
+            report: current,
+            previousReport: previous,
+            comparisonUnavailable: nextComparisonUnavailable,
+            error: '',
+          })
+        }
+      } catch (caught: unknown) {
+        if (active) {
+          setLoadState({
+            key: requestKey,
+            report: null,
+            previousReport: null,
+            comparisonUnavailable: false,
+            error: caught instanceof Error ? caught.message : 'تعذر إعداد التقرير',
+          })
+        }
       }
     }
-    load()
-      .then((result) => { if (active) { setReport(result.current); setPreviousReport(result.previous); setComparisonUnavailable(result.comparisonUnavailable) } })
-      .catch((caught: unknown) => {
-        if (active) { setReport(null); setError(caught instanceof Error ? caught.message : 'تعذر إعداد التقرير') }
-      })
-      .finally(() => { if (active) setLoading(false) })
+    void load()
     return () => { active = false }
-  }, [store.id, store.role, store.syncStatus, period, customRange.start, customRange.end, refreshKey])
+  }, [requestKey, store.id, store.role, store.syncStatus, period, customStart, customEnd, refreshKey])
 
   const exportCsv = () => {
     if (!report || loading) return
