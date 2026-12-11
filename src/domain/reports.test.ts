@@ -256,3 +256,14 @@ it('reconciles net purchase averages with supplier returns from earlier invoices
   expect(report.productPurchaseAnalysis[0]).toMatchObject({ netQuantity: 8, netAmount: 7000, averageUnitCost: 875 })
   expect(report.productPurchaseAnalysis[0].supplierComparison[0]).toMatchObject({ netQuantity: 8, netAmount: 7000, averageUnitCost: 875 })
 })
+
+it('keeps return-only suppliers in financial totals but excludes them from price ranking', async () => {
+  const timestamp = new Date().toISOString()
+  const base = { storeId: 's1', createdAt: timestamp, updatedAt: timestamp }
+  await db.purchases.put({ ...base, id: 'prior-invoice', dateKey: '2026-12-05', supplierId: 'supplier-return-only', status: 'confirmed', idempotencyKey: 'prior-invoice-key', total: 500, cashPaid: 500, creditPaid: 0, lines: [{ productId: 'p1', quantity: 1, enteredQuantity: 1, enteredUnit: 'piece', unitCost: 500, lineTotal: 500 }] })
+  await db.purchaseReturns.put({ ...base, id: 'return-only', dateKey: '2026-12-06', purchaseId: 'prior-invoice', idempotencyKey: 'return-only-key', totalAmount: 500, lines: [{ productId: 'p1', quantity: 1, amount: 500 }] })
+  const report = await buildStoreReport('s1', 'today', new Date('2026-12-06T12:00:00+03:00'))
+  expect(report.netPurchaseAmount).toBe(-500)
+  expect(report.supplierPurchaseAnalysis[0]).toMatchObject({ supplierId: 'supplier-return-only', invoiceCount: 0, returnedAmount: 500, netPurchaseAmount: -500 })
+  expect(report.productPurchaseAnalysis[0]).toMatchObject({ netQuantity: -1, netAmount: -500, supplierComparison: [] })
+})
