@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { parseAccountAccessRows } from './accountAccessParser'
+import { isAccountExpiringSoon, parseAccountAccessRows, type AccountAccessRow } from './accountAccessParser'
 
 const validTrial = {
   user_id: '123e4567-e89b-42d3-a456-426614174000',
@@ -67,5 +67,12 @@ describe('subscription access boundaries', () => {
     expect(() => parseAccountAccessRows([{
       ...validTrial, access_mode: 'subscription', subscription_until: new Date(now).toISOString(),
     }], now)).toThrow('متعارضة')
+  })
+})
+
+describe('upcoming expiry reminder', () => {
+  it.each([['trial', 1, true], ['trial', 7, true], ['subscription', 7, true], ['subscription', 8, false], ['trial', 0, false], ['expired', 0, false], ['blocked', 3, false]] as const)('handles %s with %i days', (mode, days, expected) => {
+    const account: AccountAccessRow = { ...validTrial, status: mode === 'blocked' ? 'blocked' : 'active', access_mode: mode, remaining_days: days }
+    expect(isAccountExpiringSoon(account)).toBe(expected)
   })
 })
