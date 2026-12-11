@@ -78,7 +78,7 @@ export function ReportsScreen({ store }: Props) {
       `صافي مبيعات المطاعم: ${formatMoney(report.restaurantSummary.netSales)} (دون تكلفة الوصفات)`,
       ...(report.profitAfterPayroll === null ? [] : [`الربح التقديري بعد الأجور: ${formatMoney(report.profitAfterPayroll)}`]),
       'الأرقام تقديرية بحسب السجلات والتكاليف المسجلة داخل المحل.',
-    ].join('\\n')
+    ].join('\n')
     try {
       if (typeof navigator.share === 'function') await navigator.share({ title: 'تقرير دفتر المحل الذكي', text: summary })
       else if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(summary)
@@ -141,7 +141,7 @@ export function ReportsScreen({ store }: Props) {
           <h1 className="mt-1 text-3xl font-bold tracking-tight text-[#16324F] dark:text-slate-100">التقارير</h1>
           <p className="mt-2 max-w-xl text-sm leading-7 text-slate-500 dark:text-slate-400">افهم حركة البيع والنقد والربح من ملخص واحد، ثم راجع التفاصيل عند الحاجة.</p>
         </div>
-        <div className="flex flex-wrap gap-2 print:hidden">
+        <div className="report-actions flex flex-wrap gap-2 print:hidden">
           <button type="button" onClick={exportCsv} disabled={!report || loading} className="ui-button ui-button-secondary"><Download size={17}/> تصدير CSV</button>
           <button type="button" onClick={printReport} disabled={!report || loading} className="ui-button ui-button-secondary">طباعة التقرير</button>
           <button type="button" onClick={() => void shareReport()} disabled={!report || loading} className="ui-button ui-button-secondary">مشاركة الملخص</button>
