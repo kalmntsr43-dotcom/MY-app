@@ -367,8 +367,17 @@ export function RestaurantScreen({ store }: Props) {
             </div>
             <div className="mt-5 space-y-3">
               <div className="flex items-center justify-between"><h3 className="font-extrabold text-slate-800">أحجام الحصص وأسعارها</h3><button type="button" onClick={() => setPortions((items) => [...items, newOption()])} className="min-h-10 rounded-lg bg-orange-50 px-3 text-xs font-extrabold text-[#b9470b]"><Plus size={15} className="inline" /> إضافة حجم</button></div>
+              <div className="flex flex-wrap gap-2" aria-label="أحجام جاهزة">
+                {['نفر', 'نصف نفر', 'ربع نفر', 'وجبة', 'صغير', 'وسط', 'كبير'].map((label) => (
+                  <button key={label} type="button" disabled={busy || portions.some((portion) => portion.label.trim() === label)} onClick={() => setPortions((items) => {
+                    if (items.some((item) => item.label.trim() === label)) return items
+                    const empty = items.find((item) => !item.label.trim() && !item.price.trim())
+                    return empty ? items.map((item) => item.id === empty.id ? { ...item, label } : item) : [...items, { ...newOption(), label }]
+                  })} className="min-h-10 rounded-lg border border-slate-200 px-3 text-sm font-bold disabled:opacity-40">{label}</button>
+                ))}
+              </div>
               {portions.map((portion, index) => <div key={portion.id} className="grid grid-cols-[minmax(0,1fr)_minmax(100px,.55fr)_42px] gap-2"><input className={inputClass} value={portion.label} onChange={(event) => setPortions((items) => items.map((item) => item.id === portion.id ? { ...item, label: event.target.value } : item))} placeholder={index === 0 ? 'مثال: نفر' : 'اسم الحصة مثل نصف نفر'} /><input className={inputClass} inputMode="numeric" value={portion.price} onChange={(event) => setPortions((items) => items.map((item) => item.id === portion.id ? { ...item, price: event.target.value } : item))} placeholder="السعر" aria-label="سعر الحصة" /><button type="button" disabled={portions.length === 1} onClick={() => setPortions((items) => items.filter((item) => item.id !== portion.id))} className="flex min-h-12 items-center justify-center rounded-xl border border-slate-200 text-slate-500 disabled:opacity-30" aria-label="حذف حجم"><Trash2 size={17} /></button></div>)}
-              <p className="text-xs text-slate-500">أسماء مرنة: نفر، نصف نفر، ربع نفر، أو أي مسمى يكتبه صاحب المطعم.</p>
+              <p className="text-xs text-slate-500">اضغط على الحجم المناسب ثم اكتب سعره، أو اكتب حجماً خاصاً بك.</p>
             </div>
             <div className="mt-5 space-y-3">
               <div className="flex items-center justify-between"><h3 className="font-extrabold text-slate-800">الإضافات المرتبطة بهذا الصنف</h3><button type="button" onClick={() => setAddons((items) => [...items, newOption()])} className="min-h-10 rounded-lg bg-orange-50 px-3 text-xs font-extrabold text-[#b9470b]"><Plus size={15} className="inline" /> إضافة خيار</button></div>
