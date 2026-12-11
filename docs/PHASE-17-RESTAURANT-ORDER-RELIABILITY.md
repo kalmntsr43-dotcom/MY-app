@@ -28,6 +28,10 @@ Added `supabase/tests/292_restaurant_order_replay_guards.test.sql` for:
 - Single-order persistence and server-side add-on price snapshots.
 - Status update replay and rejected stage skipping.
 
+## Permission review still required
+
+The current menu-save RPC checks store membership, not a manager/owner-only role. The UI also exposes menu management to every member who can open the restaurant screen. This is a real permission-policy decision; it has not been changed in this phase because changing staff permissions can affect live restaurant operations. Review the desired role matrix before tightening it.
+
 ## Data safety
 
 The production restaurant tables were empty at the pre-change check. Migration `20261211115956_phase17_restaurant_order_replay_guards.sql` was applied after the full isolated database workflow passed. A rollback-only production smoke test confirmed exact order replay, changed-payload rejection, server-priced add-on snapshots, status replay, and single-row persistence. The smoke test rolled back all synthetic records; no restaurant business rows were retained.
