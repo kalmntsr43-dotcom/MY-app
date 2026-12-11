@@ -11,8 +11,14 @@ try {
   page.on('pageerror', error => errors.push(error.message))
   await page.goto('http://127.0.0.1:4173/tests/browser/')
   const snapshot = () => page.evaluate(() => window.stage3Snapshot())
-  const waitQuantity = quantity => page.waitForFunction(async quantity =>
-    (await window.stage3Snapshot()).product.quantity === quantity, quantity)
+  const waitQuantity = async quantity => {
+    for (let i = 0; i < 150; i++) {
+      const observed = await snapshot()
+      if (observed.product.quantity === quantity) return
+      await new Promise(resolve => setTimeout(resolve, 100))
+    }
+    assert.equal((await snapshot()).product.quantity, quantity, 'Persisted stock quantity')
+  }
   await page.getByLabel('بحث المنتجات بالاسم أو الباركود').fill('987654321')
   await page.getByRole('button', { name: 'إضافة صنف المتصفح إلى السلة' }).click()
   await page.getByLabel('كمية صنف المتصفح').fill('2')
@@ -40,11 +46,15 @@ try {
   await page.locator('select').filter({ has: page.locator('option[value="stage3-product"]') }).selectOption('stage3-product')
   await page.getByPlaceholder('الكمية الفعلية').fill('4')
   await page.getByRole('button', { name: 'حفظ الجرد' }).click()
+  await page.getByRole('status').filter({ hasText: 'فرق الجرد:' }).waitFor()
   await waitQuantity(4)
+  assert.equal((await snapshot()).movements.filter(m => m.type === 'count').length, 1)
   await page.getByRole('button', { name: 'حفظ الجرد' }).waitFor()
   await page.getByPlaceholder('الكمية التالفة').fill('1')
   await page.getByRole('button', { name: 'تسجيل التلف' }).click()
+  await page.getByRole('status').filter({ hasText: 'تم تسجيل التلف وتحديث المخزون' }).waitFor()
   await waitQuantity(3)
+  assert.equal((await snapshot()).movements.filter(m => m.type === 'damage').length, 1)
   await page.getByRole('link', { name: 'اختبار المرتجع' }).click()
   await page.locator('select').filter({ has: page.locator('option[value="' + state.sales[0].id + '"]') }).selectOption(state.sales[0].id)
   await page.locator('select').filter({ has: page.getByText('اختر سطر البيع المرتجع', { exact: true }) }).selectOption('0')
@@ -52,6 +62,7 @@ try {
   await page.getByRole('button', { name: 'مرتجع بيع', exact: true }).click()
   await waitQuantity(4)
   state = await snapshot()
+  assert.equal(state.product.quantity, 4)
   assert.equal(state.returns.length, 1)
   assert.equal(state.cash.balance, 950)
   assert.equal(state.product.stockValue, 400)
