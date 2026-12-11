@@ -31,7 +31,7 @@ export function ReportsScreen({ store }: Props) {
   }, [store.id, period, customRange.start, customRange.end, refreshKey])
 
   const exportCsv = () => {
-    if (!report) return
+    if (!report || loading) return
     const blob = new Blob([buildReportCsv(report)], { type: 'text/csv;charset=utf-8;' })
     const url = URL.createObjectURL(blob)
     const link = document.createElement('a')
@@ -48,7 +48,7 @@ export function ReportsScreen({ store }: Props) {
     { label: 'رصيد الصندوق الحالي', value: formatMoney(report.cashBalance), icon: Wallet, tone: 'navy' },
     { label: 'الداخل للصندوق', value: formatMoney(report.cashIn), icon: ArrowDownLeft, tone: 'green' },
     { label: 'الخارج من الصندوق', value: formatMoney(report.cashOut), icon: ArrowUpLeft, tone: 'amber' },
-    { label: 'صافي الحركة النقدية للفترة (دون الافتتاح)', value: formatMoney(report.netCashFlow), icon: Wallet, tone: 'neutral' },
+    { label: 'صافي الحركة النقدية للفترة (دون الافتتاح)', value: formatMoney(report.netCashFlow), icon: Wallet, tone: report.netCashFlow < 0 ? 'red' : report.netCashFlow > 0 ? 'green' : 'neutral' },
     { label: 'المصروفات', value: formatMoney(report.expenses), icon: Banknote, tone: 'neutral' },
     { label: 'تكلفة البضاعة المباعة', value: formatMoney(report.costOfGoods), icon: Package, tone: 'neutral' },
     { label: 'خسارة التالف', value: formatMoney(report.damageCost), icon: AlertTriangle, tone: 'red' },
