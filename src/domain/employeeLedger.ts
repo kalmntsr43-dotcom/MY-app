@@ -246,8 +246,8 @@ export async function approveWork(storeId: string, workEntryId: string): Promise
 }
 
 export async function postEmployeeMovement(input: { storeId: string; employeeId: string; movementType: Exclude<EmployeeMovementType, 'wage_accrual' | 'reversal'>; amountYer: number; dateKey: string; description: string; reason?: string; paymentChannel?: string; idempotencyKey?: string }): Promise<EmployeeLedgerEntry> {
-  if (!validMoney(input.amountYer)) throw new Error('أدخل مبلغاً صحيحاً موجباً بالريال اليمني.')
-  if (!input.description.trim()) throw new Error('اكتب وصف الحركة.')
+  if (!validMoney(input.amountYer)) throw new Error('اكتب مبلغاً أكبر من صفر بالريال اليمني، بدون كسور.')
+  if (!input.description.trim()) throw new Error('اكتب ملاحظة عن العملية.')
   const idempotencyKey = input.idempotencyKey?.trim() || id()
   if (idempotencyKey.length > 160) throw new Error('مفتاح الحركة أطول من الحد المسموح.')
   return db.transaction('rw', db.employees, db.employeeLedgerEntries, async () => {
@@ -275,7 +275,7 @@ export async function postEmployeeMovement(input: { storeId: string; employeeId:
         payableDelta = -input.amountYer; break
       case 'advance_issued': advanceBalanceDelta = input.amountYer; break
       case 'advance_repayment':
-        if (input.amountYer > balance.advanceBalance) throw new Error('المبلغ أكبر من رصيد السلف القائم.')
+        if (input.amountYer > balance.advanceBalance) throw new Error('المبلغ أكبر من باقي السلفة على العامل.')
         advanceBalanceDelta = -input.amountYer; break
       case 'advance_recovery':
         if (input.amountYer > balance.payable || input.amountYer > balance.advanceBalance) throw new Error('المبلغ أكبر من باقي الراتب أو باقي السلفة. راجع المبلغ قبل الحفظ.')
@@ -288,7 +288,7 @@ export async function postEmployeeMovement(input: { storeId: string; employeeId:
 }
 
 export async function reverseEmployeeMovement(storeId: string, employeeId: string, originalId: string, reason: string): Promise<EmployeeLedgerEntry> {
-  if (typeof reason !== 'string' || !reason.trim()) throw new Error('سبب العكس إلزامي لحماية كشف الحساب.')
+  if (typeof reason !== 'string' || !reason.trim()) throw new Error('اكتب سبب تصحيح العملية حتى يبقى حساب العامل واضحاً.')
   return db.transaction('rw', db.employeeLedgerEntries, db.employeeWorkEntries, async () => {
     const original = await db.employeeLedgerEntries.get(originalId)
     if (!original || original.storeId !== storeId || original.employeeId !== employeeId || original.movementType === 'reversal') throw new Error('الحركة الأصلية غير صالحة للعكس.')
