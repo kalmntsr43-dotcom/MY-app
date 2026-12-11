@@ -374,7 +374,7 @@ export function DebtScreen({ store }: Props) {
           <label className="text-xs font-bold text-slate-600 dark:text-slate-300">حد الدين · ر.ي
             <input inputMode="numeric" className="mt-1 min-h-12 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm transition focus:border-[#0B6B65] focus:outline-none focus:ring-2 focus:ring-[#0B6B65]/10 dark:border-slate-600 dark:bg-[#0B1D30] dark:text-slate-100" placeholder="0 يعني بلا حد" value={creditLimit} onChange={(event) => setCreditLimit(event.target.value)} />
           </label>
-          <button type="button" disabled={savingAction !== null} className="min-h-12 rounded-xl bg-[#0B6B65] px-4 font-bold text-white shadow-sm transition hover:bg-[#075B56] disabled:cursor-not-allowed disabled:opacity-50" onClick={addCustomer}>{savingAction === 'customer' ? 'جارٍ إضافة العميل...' : 'إضافة عميل'}</button>
+          <button type="button" disabled={savingAction !== null} aria-busy={savingAction === 'customer'} className="ui-button ui-button-primary " onClick={addCustomer}>{savingAction === 'customer' && <span className="ui-button-spinner" aria-hidden="true" />}{savingAction === 'customer' ? 'جارٍ إضافة العميل...' : 'إضافة عميل'}</button>
         </div>
       </section>
 
@@ -383,7 +383,7 @@ export function DebtScreen({ store }: Props) {
         <div className="grid gap-3 sm:grid-cols-3">
           <label className="text-xs font-bold text-slate-600 dark:text-slate-300">اسم المورد<input className="mt-1 min-h-12 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm dark:border-slate-600 dark:bg-[#0B1D30] dark:text-slate-100" placeholder="اسم المورد أو الشركة" value={supplierName} onChange={(event) => setSupplierName(event.target.value)} /></label>
           <label className="text-xs font-bold text-slate-600 dark:text-slate-300">رقم الهاتف<input type="tel" className="mt-1 min-h-12 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm dark:border-slate-600 dark:bg-[#0B1D30] dark:text-slate-100" placeholder="اختياري" value={supplierPhone} onChange={(event) => setSupplierPhone(event.target.value)} /></label>
-          <button type="button" disabled={savingAction !== null} onClick={() => void addSupplier()} className="min-h-12 self-end rounded-xl bg-[#0B6B65] px-4 font-bold text-white disabled:opacity-50">{savingAction === 'supplier' ? 'جارٍ الحفظ...' : 'إضافة المورد'}</button>
+          <button type="button" disabled={savingAction !== null} onClick={() => void addSupplier()} aria-busy={savingAction === 'supplier'} className="ui-button ui-button-primary self-end ">{savingAction === 'supplier' && <span className="ui-button-spinner" aria-hidden="true" />}{savingAction === 'supplier' ? 'جارٍ الحفظ...' : 'إضافة المورد'}</button>
         </div>
       </section>
       <section className="mt-6 grid gap-3 sm:grid-cols-3">
@@ -422,7 +422,7 @@ export function DebtScreen({ store }: Props) {
           <label className="text-xs font-bold text-slate-600 dark:text-slate-300">ملاحظة التسديد
             <input className="mt-1 min-h-12 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm dark:border-slate-600 dark:bg-[#0B1D30] dark:text-slate-100" placeholder="اختياري · رقم فاتورة أو ملاحظة" value={paymentNote} onChange={(event) => setPaymentNote(event.target.value)} />
           </label>
-          <button type="button" disabled={savingAction !== null} className="min-h-12 rounded-xl bg-[#0B6B65] font-bold text-white shadow-sm transition hover:bg-[#075B56] disabled:cursor-not-allowed disabled:opacity-50" onClick={pay}>{savingAction === 'payment' ? 'جارٍ تسجيل التسديد...' : 'تسديد'}</button>
+          <button type="button" disabled={savingAction !== null} aria-busy={savingAction === 'payment'} className="ui-button ui-button-primary " onClick={pay}>{savingAction === 'payment' && <span className="ui-button-spinner" aria-hidden="true" />}{savingAction === 'payment' ? 'جارٍ تسجيل التسديد...' : 'تسديد'}</button>
         </div>
 
         {selectedParty && (
