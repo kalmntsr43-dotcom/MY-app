@@ -110,7 +110,7 @@ select lives_ok(
 );
 
 select lives_ok(
-  $
+  $$
     select public.apply_catalog_sync_event_with_conflict_guard(
       '10000000-0000-4000-8000-000000000171',
       'product.updated',
@@ -136,12 +136,12 @@ select lives_ok(
         'reorderLevel',1,'archived',false
       )
     )
-  $,
+  $$,
   'lost acknowledgement replays the original receipt after a newer device edit'
 );
 
 select throws_ok(
-  $
+  $$
     select public.apply_catalog_sync_event_with_conflict_guard(
       '10000000-0000-4000-8000-000000000171',
       'product.updated',
@@ -167,7 +167,7 @@ select throws_ok(
         'reorderLevel',1,'archived',false
       )
     )
-  $,
+  $$,
   'P0001',
   'idempotency_key_reused_for_different_catalog_event',
   'same event key cannot authorize changed catalog contents'
@@ -189,7 +189,7 @@ select is(
 set local role authenticated;
 
 select throws_ok(
-  $
+  $$
     select public.apply_catalog_sync_event_with_conflict_guard(
       '10000000-0000-4000-8000-000000000171',
       'product.updated',
