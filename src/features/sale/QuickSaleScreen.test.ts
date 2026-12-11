@@ -35,4 +35,15 @@ describe('اعتمادية إتمام البيع وتحديث شاشة نقطة 
     expect(reloadBody).toContain('db.productVariants.where')
     expect(reloadBody).toContain('listPendingOperationIntents')
   })
+  it('لا يحذف السلة المعلقة إذا كان منتج أو خيار مفقوداً أو مؤرشفاً', () => {
+    const restoreStart = source.indexOf('async function restoreCart(cart: SuspendedCart)')
+    const restoreEnd = source.indexOf('async function reloadAfterSale()', restoreStart)
+    const restoreBody = source.slice(restoreStart, restoreEnd)
+    expect(restoreBody).toContain('product.storeId !== store.id || product.archived')
+    expect(restoreBody).toContain('variant.archived')
+    expect(restoreBody).toContain('احتفظنا بالسلة ولم نحذفها')
+    expect(restoreBody.indexOf('setLines(restored)')).toBeGreaterThan(restoreBody.indexOf('if (restored.length !== cart.lines.length)'))
+    expect(restoreBody.indexOf('db.suspendedCarts.delete(cart.id)')).toBeGreaterThan(restoreBody.indexOf('setLines(restored)'))
+  })
+
 })
