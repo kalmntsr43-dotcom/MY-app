@@ -188,6 +188,8 @@ async function buildReportFromSnapshot(storeId: EntityId, range: ReportRange, pa
   const cashOut = sumMoney(operatingCashMovements.filter((movement) => movement.direction === 'out').map((movement) => movement.amount), 'المدفوعات')
 
   const allDebts = await db.debts.where('storeId').equals(storeId).toArray()
+  const customers = await db.customers.where('storeId').equals(storeId).toArray()
+  const customerById = new Map(customers.map(customer => [customer.id, customer]))
   const customerDebts = allDebts.filter(debt => debt.partyType === 'customer' && !debt.settled)
   const supplierDebts = allDebts.filter(debt => debt.partyType === 'supplier' && !debt.settled)
   // The cash account is a store-wide running balance, not a daily account.
@@ -210,6 +212,41 @@ async function buildReportFromSnapshot(storeId: EntityId, range: ReportRange, pa
   const cashLedgerMatchesBalance = cashLedgerDifference === 0 && (cashAccounts.length === 1 || allCashMovements.length === 0)
   const currentCustomerDebt = sumMoney(customerDebts.map((debt) => debt.remainingAmount), 'ديون العملاء')
   const currentSupplierDebt = sumMoney(supplierDebts.map((debt) => debt.remainingAmount), 'ديون الموردين')
+  type CustomerSalesBucket = {
+    customerId: string; name: string; phone: string; invoiceCount: number
+    grossSales: number; returnedSales: number; creditSales: number; currentBalance: number
+  }
+  const customerBuckets = new Map<string, CustomerSalesBucket>()
+  const ensureCustomerBucket = (customerId: string) => {
+    const customer = customerById.get(customerId)
+    const bucket = customerBuckets.get(customerId) ?? {
+      customerId, name: customer?.name ?? 'عميل غير مسجل', phone: customer?.phone ?? '',
+      invoiceCount: 0, grossSales: 0, returnedSales: 0, creditSales: 0, currentBalance: 0,
+    }
+    customerBuckets.set(customerId, bucket)
+    return bucket
+  }
+  for (const sale of sales) {
+    if (!sale.customerId) continue
+    const bucket = ensureCustomerBucket(sale.customerId)
+    bucket.invoiceCount += 1
+    bucket.grossSales = sumSafeIntegers([bucket.grossSales, sale.total], 'مبيعات العميل تتجاوز الحد الحسابي الآمن')
+    bucket.creditSales = sumSafeIntegers([bucket.creditSales, sale.creditPaid], 'مبيعات العميل الآجلة تتجاوز الحد الحسابي الآمن')
+  }
+  for (const returned of returns) {
+    const customerId = saleById.get(returned.saleId)?.customerId
+    if (!customerId) continue
+    const bucket = ensureCustomerBucket(customerId)
+    bucket.returnedSales = sumSafeIntegers([bucket.returnedSales, returned.totalAmount], 'مرتجعات العميل تتجاوز الحد الحسابي الآمن')
+  }
+  for (const debt of customerDebts) {
+    const bucket = ensureCustomerBucket(debt.partyId)
+    bucket.currentBalance = sumSafeIntegers([bucket.currentBalance, debt.remainingAmount], 'رصيد العميل يتجاوز الحد الحسابي الآمن')
+  }
+  const customerSalesAnalysis = Array.from(customerBuckets.values()).map(bucket => ({
+    ...bucket,
+    netSales: subtractSafeIntegers(bucket.grossSales, bucket.returnedSales, 'صافي مبيعات العميل غير صالح'),
+  })).sort((a, b) => b.currentBalance - a.currentBalance || b.netSales - a.netSales || a.name.localeCompare(b.name, 'ar'))
   const inventoryGrossSales = sumMoney(inventorySales.map((sale) => sale.total), 'مبيعات المنتجات ذات التكلفة المسجلة')
   const inventoryNetSales = subtractSafeIntegers(inventoryGrossSales, sumMoney(inventoryReturns.map(item => item.totalAmount), 'عكس مبيعات المنتجات'), 'صافي مبيعات المنتجات ذات التكلفة المسجلة غير صالح')
   const profitBeforeExpenses = subtractSafeIntegers(inventoryNetSales, costOfGoods, 'الربح يتجاوز الحد الحسابي الآمن')
@@ -306,6 +343,15 @@ async function buildReportFromSnapshot(storeId: EntityId, range: ReportRange, pa
   }
   const stockMovementAnalysis = Array.from(stockMovementBuckets.values())
     .sort((a, b) => b.movementCount - a.movementCount || a.productName.localeCompare(b.productName, 'ar'))
+  const lowStockProducts = products.filter(product => !product.archived && product.reorderLevel > 0 && product.quantity <= product.reorderLevel)
+  const insights: Array<{ code: string; level: 'warning' | 'info'; title: string; detail: string }> = []
+  if (profit < 0) insights.push({ code: 'negative_profit', level: 'warning', title: 'الفترة سجلت خسارة تقديرية', detail: `الخسارة التقديرية قبل الأجور: ${Math.abs(profit).toLocaleString('en-US')} ر.ي.` })
+  if (profitAfterPayroll !== null && profitAfterPayroll < 0 && profit >= 0) insights.push({ code: 'payroll_turns_profit_negative', level: 'warning', title: 'الأجور تحول الربح إلى خسارة', detail: `النتيجة التقديرية بعد الأجور: ${Math.abs(profitAfterPayroll).toLocaleString('en-US')} ر.ي خسارة.` })
+  if (cashBalance < 0) insights.push({ code: 'negative_cash_balance', level: 'warning', title: 'رصيد الصندوق الحالي سالب', detail: `الرصيد الحالي: ${cashBalance.toLocaleString('en-US')} ر.ي.` })
+  if (netCashFlow < 0) insights.push({ code: 'negative_cash_flow', level: 'warning', title: 'المدفوعات تجاوزت المقبوضات', detail: `صافي الحركة النقدية للفترة: ${netCashFlow.toLocaleString('en-US')} ر.ي.` })
+  if (grossSales > 0 && returnedSales / grossSales >= 0.2) insights.push({ code: 'high_returns_ratio', level: 'info', title: 'نسبة المرتجعات والإلغاءات مرتفعة', detail: `بلغت ${(returnedSales / grossSales * 100).toFixed(1)}% من إجمالي المبيعات.` })
+  if (lowStockProducts.length > 0) insights.push({ code: 'low_stock', level: 'warning', title: 'أصناف وصلت إلى حد إعادة الطلب', detail: `يوجد ${lowStockProducts.length} صنفاً نشطاً عند حد إعادة الطلب أو دونه.` })
+  if (unknownCostLineCount > 0 || restaurantSummary.netSales !== 0) insights.push({ code: 'incomplete_costs', level: 'warning', title: 'تكاليف بعض المبيعات غير مكتملة', detail: 'راجع تكلفة الأصناف أو وصفات المطعم قبل الاعتماد على الربح التقديري.' })
   type ProfitBucket = {
     key: string; name: string; category: string; quantitySold: number; quantityReturned: number
     sales: number; returnedSales: number; cost: number; returnedCost: number; unknownCostLines: number
@@ -631,7 +677,7 @@ async function buildReportFromSnapshot(storeId: EntityId, range: ReportRange, pa
     }))
     .sort((a, b) => b.quantity - a.quantity)
 
-  const historicalDebt = historicalDebtBalances({storeId,end:range.end,debts:allDebts,payments:await db.payments.where('storeId').equals(storeId).toArray(),allocations:await db.paymentAllocations.where('storeId').equals(storeId).toArray(),sales:allSales,purchases:allPurchases,saleReturns:allSaleReturns,purchaseReturns:allPurchaseReturns,customers:await db.customers.where('storeId').equals(storeId).toArray(),suppliers,cashMovements:allCashMovements,cancelDate:cancellationDate})
+  const historicalDebt = historicalDebtBalances({storeId,end:range.end,debts:allDebts,payments:await db.payments.where('storeId').equals(storeId).toArray(),allocations:await db.paymentAllocations.where('storeId').equals(storeId).toArray(),sales:allSales,purchases:allPurchases,saleReturns:allSaleReturns,purchaseReturns:allPurchaseReturns,customers,suppliers,cashMovements:allCashMovements,cancelDate:cancellationDate})
   return {
     range,
     ...historicalDebt,
@@ -646,6 +692,8 @@ async function buildReportFromSnapshot(storeId: EntityId, range: ReportRange, pa
     unresolvedCancellationCount: unresolvedCancellations.size,
     unknownCostSalesTotal,
     restaurantSummary,
+    customerSalesAnalysis,
+    insights,
     dailyTrend,
     stockMovementAnalysis,
     payrollByEmployee,
