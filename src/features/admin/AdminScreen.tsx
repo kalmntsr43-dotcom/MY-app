@@ -100,6 +100,8 @@ export function AdminScreen() {
     }
   }
 
+  const counts = { trial: 0, subscription: 0, expired: 0, blocked: 0 }
+  for (const account of accounts) counts[account.access_mode] += 1
   const query = search.trim().toLowerCase()
   const visibleAccounts = accounts.filter(account =>
     (filter === 'all' || account.access_mode === filter) &&
@@ -156,6 +158,14 @@ export function AdminScreen() {
           </div>
           <button type="button" onClick={() => void reload()} disabled={loading} className="min-h-10 rounded-xl border border-slate-300 bg-white px-4 text-sm font-bold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50 dark:border-slate-600 dark:bg-[#102a40] dark:text-slate-200">تحديث القائمة</button>
         </div>
+        {!loading && !error && <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+          {([{ mode: 'trial', label: 'تجربة مجانية' }, { mode: 'subscription', label: 'اشتراك فعّال' }, { mode: 'expired', label: 'منتهي' }, { mode: 'blocked', label: 'موقوف' }] as const).map(item => (
+            <button key={item.mode} type="button" aria-pressed={filter === item.mode} onClick={() => setFilter(filter === item.mode ? 'all' : item.mode)} className="ui-button ui-button-secondary flex-col">
+              <strong className="text-xl tabular-nums">{counts[item.mode]}</strong>
+              <span>{item.label}</span>
+            </button>
+          ))}
+        </div>}
         <div className="mt-4 grid gap-3 sm:grid-cols-2">
           <label className="text-sm font-semibold">بحث بالبريد أو معرف الحساب
             <input type="search" value={search} onChange={event => setSearch(event.target.value)} className="mt-1 min-h-12 w-full rounded-xl border px-3" />
