@@ -347,8 +347,10 @@ export interface StockMovement extends BaseRecord {
   variantId?: EntityId
   type: 'opening' | 'purchase' | 'sale' | 'sale_return' | 'purchase_return' | 'damage' | 'count' | 'sale_cancel' | 'purchase_cancel'
   quantityChange: number
-  /** Signed change in stock value: positive adds value, negative removes it. */
+  /** Signed economic cost, including estimated cost of unavailable units. */
   costImpact: number
+  /** Actual signed carrying-value change; absent/null for unverified historical entries. */
+  carryingValueImpact?: number | null
   referenceId: EntityId
   note?: string
 }

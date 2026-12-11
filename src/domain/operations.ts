@@ -339,7 +339,7 @@ export async function createSale(input: SaleInput): Promise<Sale> {
     const allocations = proportionalAllocation(discount, lineGrossAmounts)
     const lineDiscounts = new Map<number, number>()
     allocations.forEach((amount, index) => lineDiscounts.set(index, amount))
-    const saleLineResults: Array<{ index: number; line: SaleLine }> = []
+    const saleLineResults: Array<{ index: number; line: SaleLine; carryingValueImpact: number }> = []
     for (const entry of grossLines) {
       const { product, lines, quantity } = entry
       const productVariants = await db.productVariants.where('productId').equals(product.id).filter((variant) => !variant.archived).toArray()
@@ -390,13 +390,19 @@ export async function createSale(input: SaleInput): Promise<Sale> {
           variant.updatedAt = new Date().toISOString()
           await db.productVariants.put(variant)
           aggregateCarryingValueRemoved += variantValueBefore - variant.stockValue
+          let remainingCarrying = variantValueBefore - variant.stockValue
+          let remainingPhysical = variant.quantity + variantQuantity
           let remainingCost = totalVariantCost
           let remainingQuantity = variantQuantity
           for (const item of variantLines) {
             const lineCost = allocateStockCost(remainingCost, remainingQuantity, item.stockQuantity)
             const variantLabelSnapshot = variantSnapshotLabel(variant)
+            remainingPhysical -= item.stockQuantity
+            const removed = remainingPhysical <= 0 ? remainingCarrying : Math.min(remainingCarrying, lineCost)
+            remainingCarrying -= removed
             saleLineResults.push({
               index: item.index,
+              carryingValueImpact: -removed,
               line: {
                 lineId: uuid(),
                 productId: product.id,
@@ -430,6 +436,7 @@ export async function createSale(input: SaleInput): Promise<Sale> {
       if (!Number.isSafeInteger(resultingQuantity)) throw new Error('كمية المخزون بعد البيع تتجاوز الحد المسموح')
       if (store.preventNegativeStock && resultingQuantity < 0) throw new Error(`لا يمكن بيع ${product.name} بكمية تتجاوز المخزون`)
 
+      const productValueBefore = product.stockValue
       let totalCost: number
       let costKnown: boolean
       if (product.quantity > 0) {
@@ -470,13 +477,19 @@ export async function createSale(input: SaleInput): Promise<Sale> {
       product.updatedAt = new Date().toISOString()
       await db.products.put(product)
 
+      let remainingCarrying = productValueBefore - product.stockValue
+      let remainingPhysical = product.quantity + quantity
       let remainingCost = totalCost
       let remainingQuantity = quantity
       for (const entryLine of lines) {
         const lineCost = allocateStockCost(remainingCost, remainingQuantity, entryLine.stockQuantity)
         const gross = entryLine.line.unitPrice * entryLine.line.quantity
+        remainingPhysical -= entryLine.stockQuantity
+        const removed = remainingPhysical <= 0 ? remainingCarrying : Math.min(remainingCarrying, lineCost)
+        remainingCarrying -= removed
         saleLineResults.push({
           index: entryLine.index,
+          carryingValueImpact: -removed,
           line: {
             lineId: uuid(),
             productId: entryLine.line.productId,
@@ -511,10 +524,10 @@ export async function createSale(input: SaleInput): Promise<Sale> {
       idempotencyKey: input.idempotencyKey,
     }
     await db.sales.put(sale)
-    for (const line of saleLines) {
+    for (const { line, carryingValueImpact } of saleLineResults) {
       await db.stockMovements.put({
         id: crypto.randomUUID(), storeId: input.storeId, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(),
-        dateKey, productId: line.productId, variantId: line.variantId, type: 'sale', quantityChange: -line.quantity, costImpact: -line.cost, referenceId: sale.id,
+        dateKey, productId: line.productId, variantId: line.variantId, type: 'sale', quantityChange: -line.quantity, costImpact: -line.cost, carryingValueImpact, referenceId: sale.id,
       })
     }
 
@@ -616,6 +629,7 @@ export async function createPurchase(input: PurchaseInput): Promise<Purchase> {
     }
 
     const persistedLines: PurchaseLine[] = []
+    const purchaseCarryingChanges: number[] = []
     for (let index = 0; index < input.lines.length; index += 1) {
       const line = input.lines[index]
       const lineTotal = lineTotals[index]
@@ -635,6 +649,7 @@ export async function createPurchase(input: PurchaseInput): Promise<Purchase> {
       const enteredUnit: SaleQuantityUnit = line.unit ?? product.unit
       const stockQuantity = normalizeStockQuantity(line.quantity, enteredUnit, product.unit, product.unitsPerCarton)
       if (!Number.isSafeInteger(product.quantity) || !Number.isSafeInteger(product.stockValue) || product.stockValue < 0 || (!variant && product.quantity <= 0 && product.stockValue !== 0)) throw new Error('رصيد مخزون الصنف غير صالح أو لا تتطابق كميته مع قيمته')
+      const priorCarryingValue = product.stockValue
       const nextQuantity = product.quantity + stockQuantity
       if (!Number.isSafeInteger(nextQuantity)) throw new Error('كمية المخزون تتجاوز الحد المسموح')
       if (variant) {
@@ -673,13 +688,14 @@ export async function createPurchase(input: PurchaseInput): Promise<Purchase> {
       product.lastKnownCost = calculateLastKnownCost(line.unitCost, enteredUnit, product.unit, product.unitsPerCarton)
       product.updatedAt = new Date().toISOString()
       await db.products.put(product)
+      purchaseCarryingChanges.push(product.stockValue - priorCarryingValue)
       persistedLines.push({ lineId: uuid(), productId: line.productId, variantId: variant?.id, variantLabelSnapshot: variant ? variantSnapshotLabel(variant) : undefined, quantity: stockQuantity, enteredQuantity: line.quantity, enteredUnit, conversionFactorSnapshot: enteredUnit === 'carton' ? product.unitsPerCarton : undefined, unitCost: line.unitCost, lineTotal })
     }
 
     const purchase: Purchase = { ...base(input.storeId), dateKey, supplierId: input.supplierId, lines: persistedLines, total, cashPaid: input.cashPaid, creditPaid: input.creditPaid, status: 'confirmed', idempotencyKey: input.idempotencyKey }
     await db.purchases.put(purchase)
-    for (const line of persistedLines) {
-      await db.stockMovements.put({ ...base(input.storeId), dateKey, productId: line.productId, variantId: line.variantId, type: 'purchase', quantityChange: line.quantity, costImpact: line.lineTotal, referenceId: purchase.id })
+    for (const [index, line] of persistedLines.entries()) {
+      await db.stockMovements.put({ ...base(input.storeId), dateKey, productId: line.productId, variantId: line.variantId, type: 'purchase', quantityChange: line.quantity, costImpact: line.lineTotal, carryingValueImpact: purchaseCarryingChanges[index], referenceId: purchase.id })
     }
 
     if (input.cashPaid > 0) {
@@ -1095,6 +1111,7 @@ export async function createSaleReturn(input: SaleReturnInput): Promise<SaleRetu
 
     const dateKey = operationDate
     const returnedLines: SaleReturn['lines'] = []
+    const returnCarryingChanges: number[] = []
     const reactivatedProductIds = new Set<EntityId>()
     const reactivatedVariantIds = new Set<EntityId>()
     let totalAmount = 0
@@ -1139,6 +1156,7 @@ export async function createSaleReturn(input: SaleReturnInput): Promise<SaleRetu
           !Number.isSafeInteger(product.stockValue + cost)) {
         throw new Error('تحديث المخزون يتجاوز الحد المسموح')
       }
+      const priorCarryingValue = product.stockValue
       if (sourceLine.variantId) {
         const variant = await db.productVariants.get(sourceLine.variantId)
         if (!variant || variant.storeId !== input.storeId || variant.productId !== product.id) {
@@ -1162,6 +1180,7 @@ export async function createSaleReturn(input: SaleReturnInput): Promise<SaleRetu
       if (product.archived) { product.archived = false; reactivatedProductIds.add(product.id) }
       await db.products.put(product)
       const variant = sourceLine.variantId ? await db.productVariants.get(sourceLine.variantId) : undefined
+      returnCarryingChanges.push(product.stockValue - priorCarryingValue)
       returnedLines[returnedLines.length - 1].variantId = sourceLine.variantId
       returnedLines[returnedLines.length - 1].categorySnapshot = sourceLine.categorySnapshot ?? product.category?.trim() ?? 'غير مصنف'
       returnedLines[returnedLines.length - 1].variantLabelSnapshot = sourceLine.variantLabelSnapshot ?? (variant ? variantSnapshotLabel(variant) : undefined)
@@ -1179,7 +1198,7 @@ export async function createSaleReturn(input: SaleReturnInput): Promise<SaleRetu
       idempotencyKey: input.idempotencyKey,
     }
     await db.saleReturns.put(saleReturn)
-    for (const line of returnedLines) {
+    for (const [index, line] of returnedLines.entries()) {
       await db.stockMovements.put({
         ...base(input.storeId),
         dateKey,
@@ -1188,6 +1207,7 @@ export async function createSaleReturn(input: SaleReturnInput): Promise<SaleRetu
         type: 'sale_return',
         quantityChange: line.quantity,
         costImpact: line.cost,
+        carryingValueImpact: returnCarryingChanges[index],
         referenceId: saleReturn.id,
       })
     }
@@ -1456,6 +1476,7 @@ export async function createPurchaseReturn(input: PurchaseReturnInput): Promise<
         type: 'purchase_return',
         quantityChange: -line.quantity,
         costImpact: -removedCost,
+        carryingValueImpact: -removedCost,
         referenceId: purchaseReturn.id,
       })
     }
@@ -1625,6 +1646,7 @@ export async function recordDamage(input: DamageInput): Promise<DamageRecord> {
       type: 'damage',
       quantityChange: -input.quantity,
       costImpact: -cost,
+      carryingValueImpact: -carryingValueRemoved,
       referenceId: damage.id,
       note: input.note,
     })
@@ -1763,6 +1785,7 @@ export async function recordStockCount(input: StockCountInput): Promise<StockCou
       type: 'count',
       quantityChange: difference,
       costImpact,
+      carryingValueImpact: costImpact,
       referenceId: count.id,
       note: input.note,
     })
@@ -1842,6 +1865,7 @@ export async function cancelSale(storeId: EntityId, saleId: EntityId, idempotenc
           !Number.isSafeInteger(product.stockValue + line.cost)) {
         throw new Error('بيانات إلغاء البيع غير صالحة')
       }
+      const priorCarryingValue = product.stockValue
       if (line.variantId) {
         const variant = await db.productVariants.get(line.variantId)
         if (!variant || variant.storeId !== storeId || variant.productId !== product.id) throw new Error('متغير فاتورة البيع غير موجود؛ تعذر الإلغاء بأمان')
@@ -1868,6 +1892,7 @@ export async function cancelSale(storeId: EntityId, saleId: EntityId, idempotenc
         type: 'sale_cancel',
         quantityChange: line.quantity,
         costImpact: line.cost,
+        carryingValueImpact: product.stockValue - priorCarryingValue,
         referenceId: sale.id,
       })
     }
@@ -2006,6 +2031,7 @@ export async function cancelPurchase(storeId: EntityId, purchaseId: EntityId, id
         type: 'purchase_cancel',
         quantityChange: -line.quantity,
         costImpact: -costToRemove,
+        carryingValueImpact: -costToRemove,
         referenceId: purchase.id,
       })
     }

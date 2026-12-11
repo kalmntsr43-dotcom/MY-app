@@ -2424,6 +2424,11 @@ describe('معاملات المرحلة 2A', () => {
     const variants = await db.productVariants.where('productId').equals(product.id).toArray()
     expect(variants.reduce((sum, v) => sum + v.quantity, 0)).toBe(3)
     expect(variants.reduce((sum, v) => sum + v.stockValue, 0)).toBe(500)
+    const movements = await db.stockMovements.where('productId').equals(product.id).toArray()
+    expect(movements.every(m => typeof m.carryingValueImpact === 'number')).toBe(true)
+    expect(200 + movements.reduce((sum, m) => sum + m.carryingValueImpact!, 0)).toBe(500)
+    expect(movements.find(m => m.referenceId === sale.id)?.carryingValueImpact).toBe(-100)
+    expect(movements.find(m => m.referenceId === receipt.id)?.carryingValueImpact).toBe(200)
   })
 
   it('يمنع الجرد والتالف لصنف مؤرشف ويعامل المنتج كصنف عادي بعد أرشفة جميع خياراته', async () => {

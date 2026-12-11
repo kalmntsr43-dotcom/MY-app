@@ -95,6 +95,7 @@ async function saveProductInTransaction(
       type: 'opening',
       quantityChange: product.quantity,
       costImpact: stockValue,
+      carryingValueImpact: stockValue,
       referenceId: product.id,
       note: 'رصيد مخزون افتتاحي عند إنشاء الصنف',
       createdAt: timestamp,

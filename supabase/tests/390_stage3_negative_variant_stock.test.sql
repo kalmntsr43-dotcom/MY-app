@@ -1,5 +1,5 @@
 begin;
-select plan(22);
+select plan(25);
 insert into auth.users(id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data,created_at,updated_at)
 values ('00000000-0000-4000-8000-000000000390','authenticated','authenticated','variant-deficit-390@example.test','',now(),'{}'::jsonb,'{}'::jsonb,now(),now());
 insert into public.stores(id,owner_user_id,name,activity,prevent_negative_stock) values ('10000000-0000-4000-8000-000000000390','00000000-0000-4000-8000-000000000390','Variant deficits','mixed',true);
@@ -46,5 +46,8 @@ reset role;
 select is((select quantity from public.products where id='20000000-0000-4000-8000-000000000390'),3::numeric,'parent final quantity');
 select is((select stock_value from public.products where id='20000000-0000-4000-8000-000000000390'),500::bigint,'parent final value');
 select is((select stock_value from public.products where id='20000000-0000-4000-8000-000000000390'),(select sum(stock_value)::bigint from public.product_variants where product_id='20000000-0000-4000-8000-000000000390'),'parent value equals option sum');
+select is((select 200+sum(carrying_value_impact)::bigint from public.stock_movements where product_id='20000000-0000-4000-8000-000000000390'),500::bigint,'carrying ledger reconciles independently from estimated economic cost');
+select is((select count(*) from public.stock_movements where product_id='20000000-0000-4000-8000-000000000390' and carrying_value_impact is null),0::bigint,'all new stock movements have verified carrying impact');
+select is(has_column_privilege('authenticated','public.stock_movements','carrying_value_impact','SELECT'),false,'carrying impact is not directly exposed');
 select * from finish();
 rollback;
