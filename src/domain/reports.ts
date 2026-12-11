@@ -402,7 +402,7 @@ async function buildReportFromSnapshot(storeId: EntityId, range: ReportRange, pa
   if (unknownCostLineCount > 0 || restaurantSummary.invoiceCount > 0 || restaurantSummary.returnCount > 0) {
     const details = [
       unknownCostLineCount > 0 ? `توجد ${unknownCostLineCount} أسطر بيع لأصناف دون تكلفة معروفة.` : '',
-      restaurantSummary.invoiceCount > 0 || restaurantSummary.returnCount > 0 ? `توجد حركات مطعم بصافي ${restaurantSummary.netSales.toLocaleString('en-US')} ر.ي دون تكلفة وصفات مسجلة.` : '',
+      restaurantSummary.invoiceCount > 0 || restaurantSummary.returnCount > 0 ? `توجد مبيعات أو مرتجعات إضافية بصافي ${restaurantSummary.netSales.toLocaleString('en-US')} ر.ي دون تكلفة مكتملة.` : '',
     ].filter(Boolean)
     insights.push({ code: 'incomplete_costs', level: 'warning', title: 'تكاليف بعض المبيعات غير مكتملة', detail: details.join(' ') + ' لا يُعتمد على ربح المحل الكلي حتى تكتمل تكاليف هذه المبيعات.' })
   }
