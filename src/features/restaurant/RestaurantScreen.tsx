@@ -325,6 +325,8 @@ export function RestaurantScreen({ store }: Props) {
   const cartTotal = cart.reduce((sum, line) => sum + line.lineTotalYer, 0)
   const ordersToday = workspace.orders.filter((order) => new Date(order.createdAt).toLocaleDateString('en-CA', { timeZone: 'Asia/Aden' }) === new Date(now).toLocaleDateString('en-CA', { timeZone: 'Asia/Aden' }))
   const orderTotalToday = ordersToday.filter((order) => order.status !== 'cancelled').reduce((sum, order) => sum + order.totalYer, 0)
+  const deliveredTotalToday = ordersToday.filter((order) => order.status === 'delivered').reduce((sum, order) => sum + order.totalYer, 0)
+  const openTotalToday = ordersToday.filter((order) => ['new', 'preparing', 'ready'].includes(order.status)).reduce((sum, order) => sum + order.totalYer, 0)
 
   return (
     <div dir="rtl" className="mx-auto w-full max-w-[1400px] space-y-4 p-3 pb-8 sm:p-5 lg:p-7">
@@ -339,6 +341,8 @@ export function RestaurantScreen({ store }: Props) {
         <div className="mt-5 grid grid-cols-2 gap-2 sm:max-w-lg">
           <div className="rounded-xl bg-white/10 p-3"><p className="text-xs text-white/70">طلبات اليوم</p><p className="mt-1 text-xl font-black tabular-nums">{ordersToday.length}</p></div>
           <div className="rounded-xl bg-white/10 p-3"><p className="text-xs text-white/70">قيمة الطلبات غير الملغاة (ليست إيراداً)</p><p className="mt-1 text-xl font-black tabular-nums">{money(orderTotalToday)}</p></div>
+          <div className="rounded-xl bg-white/10 p-3"><p className="text-xs text-white/70">قيمة طلبات اليوم المسلّمة (لا تعني التحصيل)</p><p className="mt-1 text-xl font-black tabular-nums">{money(deliveredTotalToday)}</p></div>
+          <div className="rounded-xl bg-white/10 p-3"><p className="text-xs text-white/70">قيمة طلبات اليوم المفتوحة</p><p className="mt-1 text-xl font-black tabular-nums">{money(openTotalToday)}</p></div>
         </div>
       </header>
 
