@@ -209,13 +209,13 @@ select throws_ok(
 
 
 select throws_ok(
-  $ select public.apply_product_variant_sync_event(
+  $$ select public.apply_product_variant_sync_event(
     '10000000-0000-4000-8000-000000000281',
     '22000000-0000-4000-8000-000000000286',
     '20000000-0000-4000-8000-000000000286',
     'variant-add-zero-parent-mismatch-281',
     'SHOE-48',null,'48',null,null,'{}'::jsonb,500,450,2
-  ) $,
+  ) $$,
   '23514',
   'variant_parent_stock_does_not_match_active_variant_aggregate',
   'variant stock is not allowed to hide behind a zero parent aggregate'
