@@ -3,6 +3,8 @@ import { AlertTriangle, ArrowDownLeft, ArrowUpLeft, Banknote, Download, Package,
 import { buildStoreReport, type ReportPeriod, type ReportRange } from '../../domain/reports'
 import { adenDateKey } from '../../domain/ledger'
 import { formatMoney } from '../../domain/money'
+import { db } from '../../data/db'
+import { loadEmployeeCloudBundle } from '../../data/employeeCloud'
 import type { Store } from '../../domain/types'
 import { buildReportCsv } from './reportCsv'
 
@@ -21,14 +23,21 @@ export function ReportsScreen({ store }: Props) {
     setLoading(true)
     setReport(null)
     setError('')
-    buildStoreReport(store.id, period, new Date(), period === 'custom' ? customRange : undefined)
+    const load = async () => {
+      const canReadPayroll = store.role === 'owner' || (store.syncStatus === 'linked' && store.role === 'manager')
+      const payroll = canReadPayroll ? await (store.syncStatus === 'linked'
+        ? loadEmployeeCloudBundle(store.id).then(bundle => bundle.ledgerEntries)
+        : db.employeeLedgerEntries.where('storeId').equals(store.id).toArray()).catch(() => undefined) : undefined
+      return buildStoreReport(store.id, period, new Date(), period === 'custom' ? customRange : undefined, payroll)
+    }
+    load()
       .then((result) => { if (active) setReport(result) })
       .catch((caught: unknown) => {
         if (active) { setReport(null); setError(caught instanceof Error ? caught.message : 'تعذر إعداد التقرير') }
       })
       .finally(() => { if (active) setLoading(false) })
     return () => { active = false }
-  }, [store.id, period, customRange.start, customRange.end, refreshKey])
+  }, [store.id, store.role, store.syncStatus, period, customRange.start, customRange.end, refreshKey])
 
   const exportCsv = () => {
     if (!report || loading) return
@@ -49,6 +58,10 @@ export function ReportsScreen({ store }: Props) {
     { label: 'الداخل للصندوق', value: formatMoney(report.cashIn), icon: ArrowDownLeft, tone: 'green' },
     { label: 'الخارج من الصندوق', value: formatMoney(report.cashOut), icon: ArrowUpLeft, tone: 'amber' },
     { label: 'صافي الحركة النقدية للفترة (دون الافتتاح)', value: formatMoney(report.netCashFlow), icon: Wallet, tone: report.netCashFlow < 0 ? 'red' : report.netCashFlow > 0 ? 'green' : 'neutral' },
+    ...(report.payrollExpense !== null && report.profitAfterPayroll !== null ? [
+      { label: 'صافي مصروف الأجور', value: formatMoney(report.payrollExpense), icon: Banknote, tone: 'neutral' },
+      { label: 'الربح التقديري بعد الأجور', value: formatMoney(report.profitAfterPayroll), icon: TrendingUp, tone: report.profitAfterPayroll < 0 ? 'red' : 'green' },
+    ] : []),
     { label: 'المصروفات', value: formatMoney(report.expenses), icon: Banknote, tone: 'neutral' },
     { label: 'تكلفة البضاعة المباعة', value: formatMoney(report.costOfGoods), icon: Package, tone: 'neutral' },
     { label: 'خسارة التالف', value: formatMoney(report.damageCost), icon: AlertTriangle, tone: 'red' },
