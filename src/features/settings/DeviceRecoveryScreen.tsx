@@ -28,6 +28,7 @@ export default function DeviceRecoveryScreen(){
   <h1 className="text-2xl font-bold">استعادة بيانات الجهاز نفسه</h1>
   <p className="text-sm leading-7">يمكنك استعادة نسخة الجهاز نفسه قبل بدء تنزيل المحلات من السحابة. لا تقبل هذه الصفحة ملف نقل جهاز آخر أو نسخة غير مطابقة لهوية هذا المتصفح. يلزم التحقق من حساب المالك؛ ولا تُحذف السجلات الأحدث أو المختلفة.</p>
   <a className="ui-button ui-button-secondary" href="/">العودة وفتح المحل من السحابة</a>
+  <a className="ui-button ui-button-secondary" href="/review-legacy">مراجعة نسخة نقل من جهاز آخر دون استيراد</a>
   <label className="block rounded-xl border p-4">ملف الاستعادة<input className="mt-2 block w-full" type="file" accept=".json,application/json" disabled={busy} onChange={event=>{const file=event.target.files?.[0];if(file)void read(file)}} /></label>
   {error&&<p role="alert" className="rounded-xl bg-red-50 p-3 text-red-800">{error}</p>}
   {backup&&<section className="space-y-3 rounded-xl border border-amber-300 bg-amber-50 p-4 text-slate-800">

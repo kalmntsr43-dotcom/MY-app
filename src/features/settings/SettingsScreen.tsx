@@ -377,6 +377,7 @@ export function SettingsScreen({ store, authorizedStores = [store], onStoreChang
 
       <section className="mt-5 rounded-2xl border border-sky-200 bg-white p-5 shadow-[0_10px_28px_rgba(16,36,58,0.04)] sm:p-6 dark:border-sky-900 dark:bg-[#0b2035]">
         <h2 className="font-bold">نقل البيانات إلى جهاز آخر</h2>
+        <a href="/review-legacy" className="mt-2 inline-block text-sm font-bold underline">فحص نسخة قديمة في صفحة مستقلة قبل تنزيل المحل</a>
         <p className="mt-2 text-sm leading-7 text-slate-600 dark:text-slate-300">هذا مسار مختلف عن استعادة الجهاز نفسه. يصدر الجداول التجارية الـ26 فقط، ولا ينقل هوية الجهاز أو أحداث Outbox أو خرائط المعرّفات أو مؤشرات المزامنة أو نوايا العمليات. قبل التصدير، حدّث الجهاز المصدر واتركه يكمل المزامنة والسحب. يفحص التطبيق خلو قائمة الإرسال والعمليات المعلقة محلياً، لكنه لا يستعلم من الخادم عن تغييرات لم تُسحب بعد.</p>
         <p className="mt-2 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-sm leading-6 text-amber-900">مهم: بعد الاستيراد تبقى بيانات المحل محلية على الجهاز الجديد، وتظل المزامنة متوقفة حتى تنفيذ إجراء ربط سحابي مستقل. لا تستخدم هذا المسار كطريقة لنسخ جهازين متزامنين بالتوازي.</p>
         <div className="mt-4 flex flex-wrap gap-2">

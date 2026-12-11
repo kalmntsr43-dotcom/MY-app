@@ -36,6 +36,12 @@ describe('account recovery and session isolation', () => {
     expect(app).toContain('clearOfflineLease()')
   })
 
+  it('routes archive review only after the online account gate and before ordinary workspace hydration', () => {
+    expect(app.indexOf('if (!access.isAllowed)')).toBeLessThan(app.indexOf('location.pathname === "/review-legacy"'))
+    expect(app.indexOf('location.pathname === "/review-legacy"')).toBeLessThan(app.indexOf('<ShopWorkspace key={sessionUserId} />'))
+    expect(app).toContain('<LegacyArchiveReviewScreen key={sessionUserId} />')
+  })
+
   it('does not render a shop workspace until access is verified for the current user', () => {
     expect(app).toContain('currentUserId.current')
     expect(app).toContain('verifiedUserId !== sessionUserId')

@@ -13,6 +13,7 @@ import { clearOfflineLease, issueOfflineLease, readOfflineLease } from "./data/o
 
 const ShopWorkspace = lazy(() => import("./ShopWorkspace"));
 const DeviceRecoveryScreen = lazy(() => import("./features/settings/DeviceRecoveryScreen"));
+const LegacyArchiveReviewScreen = lazy(() => import("./features/settings/LegacyArchiveReviewScreen"));
 
 function getErrorMessage(error: unknown): string {
   const raw = error instanceof Error ? error.message : "";
@@ -372,6 +373,9 @@ export default function App() {
 
   if (location.pathname === "/recover-device") {
     return <Suspense fallback={<LoadingScreen />}><DeviceRecoveryScreen key={sessionUserId} /></Suspense>;
+  }
+  if (location.pathname === "/review-legacy") {
+    return <Suspense fallback={<LoadingScreen />}><LegacyArchiveReviewScreen key={sessionUserId} /></Suspense>;
   }
 
   return (
