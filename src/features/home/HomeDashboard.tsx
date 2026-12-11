@@ -82,7 +82,7 @@ export function HomeDashboard({ store }: Props) {
   return (
     <div className="mx-auto w-full max-w-6xl px-3 py-5 sm:px-5 md:px-8 md:py-7">
       <section className="dashboard-hero relative overflow-hidden rounded-[28px] bg-gradient-to-br from-[#102b42] via-[#123c50] to-[#16554f] p-6 text-white shadow-[0_16px_40px_rgba(15,42,71,0.14)] sm:p-8 lg:p-10">
-        <svg aria-hidden="true" focusable="false" viewBox="0 0 240 180" className="pointer-events-none absolute -left-4 -top-4 h-44 w-60 text-white/5" fill="none"><path d="M20 90 90 20 160 90 90 160Z M90 90 160 20 230 90 160 160Z" stroke="currentColor" strokeWidth="2"/><circle cx="160" cy="90" r="42" stroke="currentColor" strokeWidth="2"/></svg>
+        <svg aria-hidden="true" focusable="false" viewBox="0 0 240 180" className="daftar-hero-art pointer-events-none absolute -left-4 -top-4 h-44 w-60 text-white/20" fill="none"><path d="M20 90 90 20 160 90 90 160Z M90 90 160 20 230 90 160 160Z" stroke="currentColor" strokeWidth="2"/><circle cx="160" cy="90" r="42" stroke="currentColor" strokeWidth="2"/></svg>
         <div className="relative flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
           <div className="min-w-0">
             <p className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1.5 text-xs font-bold text-slate-100">
@@ -147,10 +147,10 @@ export function HomeDashboard({ store }: Props) {
                 {cards.slice(0, 2).map((card) => {
                   const Icon = card.icon
                   return (
-                    <article key={card.label} className="dashboard-metric min-w-0 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_3px_14px_rgba(15,34,56,0.035)] sm:p-5">
+                    <article key={card.label} className="dashboard-metric daftar-metric-enter min-w-0 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_3px_14px_rgba(15,34,56,0.035)] sm:p-5">
                       <div className="flex items-center justify-between gap-3">
                         <p className="text-sm font-bold text-slate-600">{card.label}</p>
-                        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-orange-50 text-[#c94d0b]"><Icon size={19} /></span>
+                        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200"><Icon size={19} /></span>
                       </div>
                       <p className="mt-3 break-words text-2xl font-black tabular-nums text-[#0f2238] sm:text-[1.75rem]">{card.value}</p>
                       <p className="mt-1 text-xs leading-5 text-slate-500">{card.hint}</p>
