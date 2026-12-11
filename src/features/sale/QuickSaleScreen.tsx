@@ -73,6 +73,7 @@ export function QuickSaleScreen({ store }: Props) {
   const [cashPaid, setCashPaid] = useState('')
   const [creditPaid, setCreditPaid] = useState('')
   const [error, setError] = useState('')
+  const [refreshError, setRefreshError] = useState('')
   const [success, setSuccess] = useState<Sale | null>(null)
   const [suspendedName, setSuspendedName] = useState('')
   const [saving, setSaving] = useState(false)
@@ -282,9 +283,30 @@ export function QuickSaleScreen({ store }: Props) {
     setCarts((current) => current.filter((item) => item.id !== cart.id))
   }
 
+
+  async function reloadAfterSale() {
+    setRefreshError('')
+    try {
+      const [updatedProducts, updatedCustomers, updatedVariants, remainingIntents] = await Promise.all([
+        db.products.where('storeId').equals(store.id).filter((product) => !product.archived).toArray(),
+        db.customers.where('storeId').equals(store.id).toArray(),
+        db.productVariants.where('storeId').equals(store.id).filter((variant) => !variant.archived).toArray(),
+        listPendingOperationIntents(store.id, 'sale'),
+      ])
+      setProducts(updatedProducts)
+      setCustomers(updatedCustomers)
+      setProductVariants(updatedVariants)
+      setPendingIntents(remainingIntents)
+      if (remainingIntents.length > 0) setRecoveryRevision((value) => value + 1)
+    } catch {
+      setRefreshError('تم حفظ البيع بنجاح، لكن تعذر تحديث بيانات الشاشة. لم يتكرر البيع؛ أعد تحميل البيانات للمراجعة.')
+    }
+  }
+
   async function checkout() {
     if (checkoutLock.current) return
     setError('')
+    setRefreshError('')
     setSuccess(null)
     if (lines.length === 0) {
       setError('السلة فارغة')
@@ -327,17 +349,7 @@ export function QuickSaleScreen({ store }: Props) {
       setCustomerId('')
       setCashPaid('')
       setCreditPaid('')
-      const [updatedProducts, updatedCustomers] = await Promise.all([
-        db.products.where('storeId').equals(store.id).filter((product) => !product.archived).toArray(),
-        db.customers.where('storeId').equals(store.id).toArray(),
-      ])
-      const updatedVariants = await db.productVariants.where('storeId').equals(store.id).filter((variant) => !variant.archived).toArray()
-      setProducts(updatedProducts)
-      setCustomers(updatedCustomers)
-      setProductVariants(updatedVariants)
-      const remainingIntents = await listPendingOperationIntents(store.id, 'sale')
-      setPendingIntents(remainingIntents)
-      if (remainingIntents.length > 0) setRecoveryRevision((value) => value + 1)
+      await reloadAfterSale()
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'تعذر تنفيذ البيع')
     } finally {
@@ -622,6 +634,7 @@ export function QuickSaleScreen({ store }: Props) {
               {success && (
                 <div className="rounded-xl bg-emerald-50 px-3 py-2 text-sm">
                   تم حفظ الفاتورة
+                  {refreshError && <div className="mt-2 text-xs text-amber-800" role="alert">{refreshError}<button type="button" className="mr-2 underline" onClick={() => void reloadAfterSale()}>إعادة تحميل البيانات</button></div>}
                   <div className="mt-2 flex flex-wrap gap-3">
                     <button type="button" className="underline" onClick={() => printReceipt(success)}>طباعة / حفظ PDF</button>
                     <button type="button" className="underline" onClick={() => shareReceiptWhatsApp(success)}>إرسال ملخص واتساب</button>
