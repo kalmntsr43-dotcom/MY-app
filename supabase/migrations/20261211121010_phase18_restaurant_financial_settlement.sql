@@ -176,8 +176,9 @@ begin
   if p_store_id is null or not public.is_store_member(p_store_id) then raise exception 'store_access_denied'; end if;
   if not exists (select 1 from public.stores s where s.id=p_store_id and s.activity='restaurant') then raise exception 'restaurant_activity_required'; end if;
   if coalesce(public.current_store_role(p_store_id),'') not in ('owner','manager','cashier') then raise exception 'restaurant_order_role_not_allowed'; end if;
+  if coalesce(jsonb_typeof(p_lines),'') <> 'array' then raise exception 'invalid_restaurant_order'; end if;
+  if jsonb_array_length(p_lines)=0 then raise exception 'invalid_restaurant_order'; end if;
   if p_idempotency_key is null or length(p_idempotency_key) not between 8 and 160
-     or jsonb_typeof(p_lines) <> 'array' or jsonb_array_length(p_lines)=0
      or length(coalesce(p_customer_label,''))>160
      or length(coalesce(p_table_label,''))>80
      or length(coalesce(p_note,''))>2000 then raise exception 'invalid_restaurant_order'; end if;
