@@ -321,7 +321,7 @@ export function RestaurantScreen({ store }: Props) {
   }, [pendingOrderAttempt, store.id, attemptStorageKey])
 
   const cartTotal = cart.reduce((sum, line) => sum + line.lineTotalYer, 0)
-  const ordersToday = workspace.orders.filter((order) => order.createdAt.slice(0, 10) === new Date().toISOString().slice(0, 10))
+  const ordersToday = workspace.orders.filter((order) => new Date(order.createdAt).toLocaleDateString('en-CA', { timeZone: 'Asia/Aden' }) === new Date(now).toLocaleDateString('en-CA', { timeZone: 'Asia/Aden' }))
   const orderTotalToday = ordersToday.filter((order) => order.status !== 'cancelled').reduce((sum, order) => sum + order.totalYer, 0)
 
   return (
