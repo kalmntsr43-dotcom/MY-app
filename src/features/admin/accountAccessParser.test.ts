@@ -53,3 +53,19 @@ describe('parseAccountAccessRows', () => {
     expect(parseAccountAccessRows([row], Date.parse('2026-12-10T00:00:00.000Z'))[0].access_mode).toBe('subscription')
   })
 })
+
+describe('subscription access boundaries', () => {
+  const now = Date.parse('2026-12-31T00:00:00.000Z')
+  it('accepts an expired trial without treating the account as blocked', () => {
+    const row = { ...validTrial, remaining_days: 0, access_mode: 'expired' }
+    expect(parseAccountAccessRows([row], now)[0]).toEqual(row)
+  })
+  it('rejects a blocked account presented as an active trial', () => {
+    expect(() => parseAccountAccessRows([{ ...validTrial, status: 'blocked' }], now)).toThrow('متعارضة')
+  })
+  it('rejects an active subscription at its exact expiry boundary', () => {
+    expect(() => parseAccountAccessRows([{
+      ...validTrial, access_mode: 'subscription', subscription_until: new Date(now).toISOString(),
+    }], now)).toThrow('متعارضة')
+  })
+})
