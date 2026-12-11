@@ -216,10 +216,11 @@ describe('اعتماديات أحداث المزامنة', () => {
         reactivationSourceEventKey: 'sale-return-source-key',
       },
     }
+    const timestamp = new Date().toISOString()
     await db.syncOutbox.put({
       id: 'source-return-event', storeId: 'store-1', eventType: 'sale_return.created',
       idempotencyKey: 'sale-return-source-key', payload: { schemaVersion: 1 },
-      status: 'pending', attempts: 0, nextAttemptAt: now, createdAt: now, updatedAt: now,
+      status: 'pending', attempts: 0, nextAttemptAt: timestamp, createdAt: timestamp, updatedAt: timestamp,
     })
     expect(await getMissingSyncDependencies('store-1', event)).toEqual([
       { entityType: 'operation', localId: 'sale-return-source-key' },
