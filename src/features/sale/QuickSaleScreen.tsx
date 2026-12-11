@@ -7,7 +7,7 @@ import { PendingOperationIntents } from '../../components/PendingOperationIntent
 import { createSale } from '../../domain/operations'
 import { formatMoney, parseIntegerAmount } from '../../domain/money'
 import type { Customer, Product, ProductVariant, Sale, SaleQuantityUnit, Store, SuspendedCart } from '../../domain/types'
-import { cartSubtotal, type CartLine } from './cart'
+import { cartSubtotal, unitQuantity, type CartLine } from './cart'
 import { BarcodeScanner } from '../barcode/BarcodeScanner'
 import { findProductBarcodeMatch } from './barcodeLookup'
 import { filterPosProducts } from './posSearch'
@@ -268,19 +268,52 @@ export function QuickSaleScreen({ store }: Props) {
   }
 
   async function restoreCart(cart: SuspendedCart) {
-    const restored: CartLine[] = []
-    for (const line of cart.lines) {
-      const product = await db.products.get(line.productId)
-      if (product) {
+    setError('')
+    try {
+      const restored: CartLine[] = []
+      for (const line of cart.lines) {
+        const product = await db.products.get(line.productId)
+        if (!product || product.storeId !== store.id || product.archived) {
+          throw new Error('أحد أصناف السلة المعلقة لم يعد متاحاً في هذا المحل؛ احتفظنا بالسلة ولم نحذفها.')
+        }
+        if (!Number.isSafeInteger(line.quantity) || line.quantity <= 0 ||
+            !Number.isSafeInteger(line.unitPrice) || line.unitPrice < 0) {
+          throw new Error('تحتوي السلة المعلقة على كمية أو سعر غير صالح؛ احتفظنا بها للمراجعة.')
+        }
+        try {
+          unitQuantity(line.quantity, product, line.unit)
+        } catch {
+          throw new Error('تغيرت وحدة أحد الأصناف منذ تعليق السلة؛ احتفظنا بالسلة للمراجعة.')
+        }
+        const allProductVariants = await db.productVariants.where('productId').equals(product.id).toArray()
         const variant = line.variantId ? await db.productVariants.get(line.variantId) : undefined
-        restored.push({ product, variantId: variant?.id, variantLabel: variant ? variantDisplayLabel(variant) : undefined, quantity: line.quantity, unit: line.unit, unitPrice: line.unitPrice })
+        if (line.variantId) {
+          if (!variant || variant.storeId !== store.id || variant.productId !== product.id || variant.archived) {
+            throw new Error('أحد خيارات السلة المعلقة لم يعد نشطاً؛ احتفظنا بالسلة ولم نحذفها.')
+          }
+        } else if (allProductVariants.length > 0) {
+          throw new Error('أحد أصناف السلة أصبح يتطلب اختيار المقاس أو الخيار؛ احتفظنا بالسلة للمراجعة.')
+        }
+        restored.push({
+          product,
+          variantId: variant?.id,
+          variantLabel: variant ? variantDisplayLabel(variant) : undefined,
+          quantity: line.quantity,
+          unit: line.unit,
+          unitPrice: line.unitPrice,
+        })
       }
+      if (restored.length !== cart.lines.length) {
+        throw new Error('تعذر استعادة جميع أصناف السلة؛ احتفظنا بها ولم نحذفها.')
+      }
+      setLines(restored)
+      setDiscount(String(cart.discount))
+      setCustomerId(cart.customerId ?? '')
+      await db.suspendedCarts.delete(cart.id)
+      setCarts((current) => current.filter((item) => item.id !== cart.id))
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'تعذر استعادة السلة المعلقة؛ احتفظنا بها للمراجعة.')
     }
-    setLines(restored)
-    setDiscount(String(cart.discount))
-    setCustomerId(cart.customerId ?? '')
-    await db.suspendedCarts.delete(cart.id)
-    setCarts((current) => current.filter((item) => item.id !== cart.id))
   }
 
 
