@@ -227,7 +227,35 @@ export function QuickSaleScreen({ store }: Props) {
   }, [productVariants])
 
   function updateLine(index: number, patch: Partial<CartLine>) {
-    setLines((current) => current.map((line, lineIndex) => lineIndex === index ? { ...line, ...patch } : line))
+    const currentLine = lines[index]
+    if (!currentLine) return
+    const nextLine = { ...currentLine, ...patch }
+    if (!Number.isSafeInteger(nextLine.quantity) || nextLine.quantity <= 0) {
+      setError('كمية الصنف يجب أن تكون عدداً صحيحاً موجباً')
+      return
+    }
+    if (!Number.isSafeInteger(nextLine.unitPrice) || nextLine.unitPrice < 0) {
+      setError('سعر الوحدة يجب أن يكون عدداً صحيحاً غير سالب')
+      return
+    }
+    try {
+      const normalizedQuantity = unitQuantity(nextLine.quantity, nextLine.product, nextLine.unit)
+      if (!Number.isSafeInteger(normalizedQuantity) || normalizedQuantity <= 0) throw new Error('كمية غير صالحة')
+    } catch {
+      setError('الكمية أو وحدة البيع تتجاوز الحد المسموح لهذا الصنف')
+      return
+    }
+    const lineTotal = nextLine.quantity * nextLine.unitPrice
+    const grossTotal = lines.reduce((sum, line, lineIndex) => {
+      const candidate = lineIndex === index ? lineTotal : line.quantity * line.unitPrice
+      return Number.isSafeInteger(candidate) && Number.isSafeInteger(sum + candidate) ? sum + candidate : Number.NaN
+    }, 0)
+    if (!Number.isSafeInteger(lineTotal) || !Number.isSafeInteger(grossTotal)) {
+      setError('إجمالي سلة البيع يتجاوز الحد المالي الآمن')
+      return
+    }
+    setError('')
+    setLines((current) => current.map((line, lineIndex) => lineIndex === index ? nextLine : line))
   }
 
   const handleBarcode = useCallback((value: string) => {
