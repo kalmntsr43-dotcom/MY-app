@@ -156,6 +156,7 @@ export async function openCash(input: OpeningInput): Promise<CashAccount> {
 async function enqueueReactivatedStockEntities(
   storeId: EntityId,
   sourceKey: string,
+  sourceOperationEventKey: string,
   productIds: Set<EntityId>,
   variantIds: Set<EntityId>,
 ): Promise<void> {
@@ -169,7 +170,7 @@ async function enqueueReactivatedStockEntities(
       eventType: 'product.updated',
       idempotencyKey: `product:reactivate:${sourceKey}:${product.id}`,
       now: new Date(timestamp++),
-      payload: { schemaVersion: 1, product, openingMovement: null, baseProduct },
+      payload: { schemaVersion: 1, product, openingMovement: null, baseProduct, reactivationSourceEventKey: sourceOperationEventKey },
     })
   }
   for (const variantId of variantIds) {
@@ -181,7 +182,7 @@ async function enqueueReactivatedStockEntities(
       eventType: 'productVariant.updated',
       idempotencyKey: `product-variant:reactivate:${sourceKey}:${variant.id}`,
       now: new Date(timestamp++),
-      payload: { variant, baseVariant },
+      payload: { variant, baseVariant, reactivationSourceEventKey: sourceOperationEventKey },
     })
   }
 }
@@ -1244,7 +1245,7 @@ export async function createSaleReturn(input: SaleReturnInput): Promise<SaleRetu
     const cashAccount = await db.cashAccounts.where('storeId').equals(input.storeId).first()
     const stockMovements = await db.stockMovements.where('referenceId').equals(saleReturn.id).toArray()
     await enqueueSyncEvent({ storeId: input.storeId, eventType: 'sale_return.created', idempotencyKey: input.idempotencyKey, payload: { schemaVersion: 1, saleReturn, sale, products: affectedProducts.filter(Boolean), debts: relatedDebts, cashMovements, cashAccount, stockMovements, allowNegativeCash: input.allowNegativeCash ?? false, audit } })
-    await enqueueReactivatedStockEntities(input.storeId, saleReturn.id, reactivatedProductIds, reactivatedVariantIds)
+    await enqueueReactivatedStockEntities(input.storeId, saleReturn.id, input.idempotencyKey, reactivatedProductIds, reactivatedVariantIds)
     return saleReturn
   })
 }
@@ -1859,7 +1860,7 @@ export async function cancelSale(storeId: EntityId, saleId: EntityId, idempotenc
     const cashAccount = await db.cashAccounts.where('storeId').equals(storeId).first()
     const stockMovements = await db.stockMovements.where('storeId').equals(storeId).filter((movement) => movement.referenceId === sale.id).toArray()
     await enqueueSyncEvent({ storeId, eventType: 'sale.cancelled', idempotencyKey, payload: { schemaVersion: 1, sale, products: products.filter(Boolean), debts, cashMovements, cashAccount, stockMovements, audit } })
-    await enqueueReactivatedStockEntities(storeId, sale.id, reactivatedProductIds, reactivatedVariantIds)
+    await enqueueReactivatedStockEntities(storeId, sale.id, idempotencyKey, reactivatedProductIds, reactivatedVariantIds)
     return sale
   })
 }
