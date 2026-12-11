@@ -122,7 +122,7 @@ function assertStoreRow(row: SnapshotRow, storeId: string): Row {
 
 export async function hydrateEmptyStoreFromSnapshot(
   snapshot: StoreSnapshot,
-  options: { allowExistingEmptyStore?: boolean } = {},
+  options: { allowExistingEmptyStore?: boolean; cacheAccess?: NonNullable<Store['cacheAccess']> } = {},
 ): Promise<HydrationSummary> {
   if (!snapshot.storeId || snapshot.rows.length !== snapshot.totalRows ||
       !Number.isSafeInteger(snapshot.baseRevision) || snapshot.baseRevision < 0) {
@@ -240,6 +240,13 @@ export async function hydrateEmptyStoreFromSnapshot(
     return { ...cart, lines } as unknown as SuspendedCart
   })
 
+  const snapshotRole = text(storeRow.role, 'صلاحية العضوية')
+  if (snapshotRole !== 'owner' && snapshotRole !== 'manager' && snapshotRole !== 'cashier') {
+    throw new Error('صلاحية العضوية في النسخة السحابية غير صالحة.')
+  }
+  if (options.cacheAccess && (options.allowExistingEmptyStore || snapshotRole !== options.cacheAccess.role || !options.cacheAccess.userId)) {
+    throw new Error('لا تتطابق صلاحية النسخة السحابية مع العضوية الحالية.')
+  }
   const store: Store = {
     id: snapshot.storeId,
     storeId: snapshot.storeId,
@@ -250,7 +257,8 @@ export async function hydrateEmptyStoreFromSnapshot(
       return 'YER' as const
     })(),
     activity: text(storeRow.activity, 'نوع النشاط') as Store['activity'],
-    role: text(storeRow.role, 'صلاحية العضوية') as Store['role'],
+    role: snapshotRole,
+    ...(options.cacheAccess ? { cacheAccess: options.cacheAccess } : {}),
     ownerUserId: typeof storeRow.ownerUserId === 'string' ? storeRow.ownerUserId : undefined,
     syncStatus: 'linked',
     preventNegativeStock: storeRow.preventNegativeStock === true,

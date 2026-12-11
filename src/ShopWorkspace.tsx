@@ -12,7 +12,7 @@ import { createStoreRestoreRequestKey, downloadStoreSnapshot } from './data/stor
 import { getSyncQueueSummary } from './data/syncOutbox'
 import { hydrateEmptyStoreFromSnapshot } from './data/storeHydration'
 import { useWorkspaceTheme } from './components/AppShell'
-import { getAvailableWorkspaceStores, getOfflineOwnerStores } from './data/workspaceStores'
+import { assertWorkspaceCacheAccess, getAvailableWorkspaceStores, getOfflineOwnerStores, parseActiveWorkspaceRoles } from './data/workspaceStores'
 import type { OfflineLease } from './data/offlineLease'
 import { subscribeDatabaseLifecycleNotice, type DatabaseLifecycleNotice } from './data/databaseLifecycle'
 import { isStaleDatabaseClientError } from './data/databaseCompatibility'
@@ -227,13 +227,18 @@ export default function ShopWorkspace({ offlineAccess, onOfflineLock }: {
       setIsAdmin(!adminCheckError && adminFlag === true)
       const { data: memberships, error: membershipError } = await client
         .from('store_memberships')
-        .select('store_id')
+        .select('store_id,role')
         .eq('user_id', userResult.session.user.id)
         .eq('status', 'active')
       const localStoresBeforeRestore = await db.stores.toArray()
       if (membershipError && (navigator.onLine || !localStoresBeforeRestore.some((item) => item.syncStatus === 'pending_link' && item.ownerUserId === userResult.session.user.id))) throw membershipError
-      const allowedStoreIds = new Set((memberships ?? []).map((membership) => membership.store_id))
+      const userId = userResult.session.user.id
+      const roles = parseActiveWorkspaceRoles(membershipError ? [] : memberships ?? [])
+      const allowedStoreIds = new Set(roles.keys())
       const localStoreIds = new Set(localStoresBeforeRestore.map((item) => item.id))
+      for (const local of getAvailableWorkspaceStores(localStoresBeforeRestore, allowedStoreIds, userId)) {
+        assertWorkspaceCacheAccess(local, roles, userId)
+      }
 
       // A member signing in on a new device has a remote membership but no local
       // Dexie store. Restore only that empty-device case; never overwrite a local store.
@@ -244,7 +249,15 @@ export default function ShopWorkspace({ offlineAccess, onOfflineLock }: {
           storeId,
           createStoreRestoreRequestKey(),
         )
-        await hydrateEmptyStoreFromSnapshot(snapshot)
+        const role = roles.get(storeId)
+        const { data: current, error: sessionError } = await client.auth.getSession()
+        if (sessionError || current.session?.user.id !== userId || !role) throw new Error('تغير حساب الدخول أثناء تنزيل المحل.')
+        const { data: refreshed, error: refreshError } = await client.from('store_memberships')
+          .select('store_id,role').eq('user_id', userId).eq('store_id', storeId).eq('status', 'active')
+        if (refreshError || parseActiveWorkspaceRoles(refreshed ?? []).get(storeId) !== role) {
+          throw new Error('تغيرت صلاحية المحل أثناء تنزيل البيانات.')
+        }
+        await hydrateEmptyStoreFromSnapshot(snapshot, { cacheAccess: { userId, role } })
       }
 
       const stores = getAvailableWorkspaceStores(
@@ -256,6 +269,7 @@ export default function ShopWorkspace({ offlineAccess, onOfflineLock }: {
           item.syncStatus === 'pending_link' && !item.ownerUserId)) {
         throw new Error('توجد نسخة نقل محلية غير مربوطة للمحل السحابي. راجع ملف النقل واختر المتابعة من السحابة دون دمج قبل بدء العمل.')
       }
+      for (const local of stores) assertWorkspaceCacheAccess(local, roles, userId)
       setAvailableStores(stores)
       activeStoreKey.current = `${ACTIVE_STORE_KEY}:${userResult.session.user.id}`
       const preferredId = localStorage.getItem(activeStoreKey.current)
@@ -302,7 +316,7 @@ export default function ShopWorkspace({ offlineAccess, onOfflineLock }: {
           db.stores.get(store.id), getSyncQueueSummary(store.id), getProductSyncConflict(store.id),
         ])
         if (!active) return
-        if (refreshedStore && refreshedStore.syncStatus !== store.syncStatus) setStore(refreshedStore)
+        if (refreshedStore && refreshedStore.syncStatus !== store.syncStatus) setStore({ ...refreshedStore, role: store.role })
         setSyncNotice(result.blockedReason === 'legacy_relink_required'
           ? 'هذا المحل محفوظ محلياً بلا نقطة ربط أصلية موثقة؛ لم نرفع أو ننزّل بياناته. يلزم إجراء استعادة وربط آمن مستقل.'
           : queue.conflict ? `توجد ${queue.conflict} عملية محفوظة تحتاج مراجعة قبل إكمال المزامنة.` : '')
@@ -587,8 +601,9 @@ export default function ShopWorkspace({ offlineAccess, onOfflineLock }: {
               <Route path="/employees" element={offlineAccess ? <Navigate to="/" replace /> : <EmployeesScreen store={store} />} />
               <Route path="/admin" element={isAdmin ? <AdminScreen /> : <Navigate to="/" replace />} />
               <Route path="/settings" element={offlineAccess ? <Navigate to="/" replace /> : <SettingsScreen store={store} authorizedStores={availableStores} themeMode={mode} onThemeChange={setMode} onStoreChange={(next) => {
-                if (!availableStores.some(item => item.id === next.id)) return
-                setStore(next)
+                const authorized = availableStores.find(item => item.id === next.id)
+                if (!authorized) return
+                setStore(authorized)
                 localStorage.setItem(activeStoreKey.current, next.id)
               }} />} />
               <Route path="*" element={<Navigate to="/" replace />} />

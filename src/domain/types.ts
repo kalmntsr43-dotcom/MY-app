@@ -15,6 +15,8 @@ export interface Store extends BaseRecord {
   activity: 'grocery' | 'electronics' | 'clothing' | 'perfume' | 'household' | 'wholesale' | 'mixed' | 'restaurant'
   role: Role
   ownerUserId?: string
+  /** Identity and privilege that obtained a new cloud snapshot; not a server grant. */
+  cacheAccess?: { userId: string; role: Role }
   /** Local-only until a future approved RPC binds this stable ID to the cloud. */
   syncStatus?: 'pending_link' | 'linked'
   /** Durable first-link checkpoint; committed with the initial pull cursor. */

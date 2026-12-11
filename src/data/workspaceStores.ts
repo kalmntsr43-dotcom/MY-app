@@ -1,4 +1,4 @@
-import type { Store } from '../domain/types'
+import type { Role, Store } from '../domain/types'
 
 /**
  * Keep cloud-authorized stores and this user's unlinked local stores visible
@@ -22,4 +22,31 @@ export function getAvailableWorkspaceStores(
 export function getOfflineOwnerStores(localStores: Store[], permittedStoreIds: ReadonlySet<string>, userId: string, cursorStoreIds: ReadonlySet<string>): Store[] {
   return localStores.filter(store => store.onboardingCompleted === true && store.syncStatus === 'linked' &&
     store.ownerUserId === userId && store.role === 'owner' && permittedStoreIds.has(store.id) && cursorStoreIds.has(store.id))
+}
+
+/** Validate the membership response instead of trusting cached presentation roles. */
+export function parseActiveWorkspaceRoles(rows: readonly { store_id: unknown; role: unknown }[]): Map<string, Role> {
+  const roles = new Map<string, Role>()
+  for (const row of rows) {
+    if (typeof row.store_id !== 'string' || !row.store_id.trim() ||
+        (row.role !== 'owner' && row.role !== 'manager' && row.role !== 'cashier') || roles.has(row.store_id)) {
+      throw new Error('بيانات عضوية المحل من الخادم غير صالحة.')
+    }
+    roles.set(row.store_id, row.role)
+  }
+  return roles
+}
+
+/** Keep mismatched caches intact but inaccessible through workspace startup.
+ * Legacy owner caches have an explicit owner identity; legacy staff caches do not
+ * prove which actor populated them. Do not infer identity from role equality.
+ */
+export function assertWorkspaceCacheAccess(store: Store, roles: ReadonlyMap<string, Role>, userId: string): void {
+  const role = roles.get(store.id)
+  if (!role && store.syncStatus === 'pending_link' && store.ownerUserId === userId && store.role === 'owner') return
+  if (!role || store.role !== role ||
+      (store.cacheAccess ? store.cacheAccess.userId !== userId || store.cacheAccess.role !== role
+        : role !== 'owner' || store.ownerUserId !== userId)) {
+    throw new Error('لا تتطابق هوية الحساب أو صلاحياته الحالية مع النسخة المحلية للمحل. أبقينا البيانات والعمليات المحفوظة دون حذف أو رفع؛ يلزم فتح نسخة منفصلة آمنة أو مراجعة النسخة الحالية.')
+  }
 }

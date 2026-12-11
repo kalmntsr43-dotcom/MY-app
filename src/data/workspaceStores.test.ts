@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Store } from '../domain/types'
-import { getAvailableWorkspaceStores, getOfflineOwnerStores } from './workspaceStores'
+import { assertWorkspaceCacheAccess, getAvailableWorkspaceStores, getOfflineOwnerStores, parseActiveWorkspaceRoles } from './workspaceStores'
 
 const baseStore: Store = {
   id: 'cloud-store-id',
@@ -81,4 +81,33 @@ describe('workspace membership isolation', () => {
 it('does not activate an ownerless portable archive even if the ID matches a cloud membership',()=>{
  const imported:Store={...baseStore,syncStatus:'pending_link',ownerUserId:undefined}
  expect(getAvailableWorkspaceStores([imported],new Set([baseStore.id]),'current-user')).toEqual([])
+})
+
+
+describe('server membership and cached workspace boundary', () => {
+  it('rejects unknown roles and duplicate memberships', () => {
+    expect(() => parseActiveWorkspaceRoles([{store_id: baseStore.id, role: 'admin'}])).toThrow()
+    expect(() => parseActiveWorkspaceRoles([{store_id: baseStore.id, role: 'owner'}, {store_id: baseStore.id, role: 'cashier'}])).toThrow()
+    expect(parseActiveWorkspaceRoles([{store_id: baseStore.id, role: 'cashier'}]).get(baseStore.id)).toBe('cashier')
+  })
+  it('accepts the matching legacy owner but rejects a stale privileged cache or missing membership', () => {
+    expect(() => assertWorkspaceCacheAccess(baseStore, new Map([[baseStore.id, 'owner']]), 'current-user')).not.toThrow()
+    expect(() => assertWorkspaceCacheAccess(baseStore, new Map([[baseStore.id, 'cashier']]), 'employee')).toThrow()
+    expect(() => assertWorkspaceCacheAccess(baseStore, new Map([[baseStore.id, 'owner']]), 'other')).toThrow()
+    expect(() => assertWorkspaceCacheAccess(baseStore, new Map(), 'current-user')).toThrow()
+  })
+  it('rejects unscoped staff caches and same-role account switches', () => {
+    const staff: Store = {...baseStore, role: 'cashier'}
+    const roles = parseActiveWorkspaceRoles([{store_id: staff.id, role: 'cashier'}])
+    expect(() => assertWorkspaceCacheAccess(staff, roles, 'employee')).toThrow()
+    const scoped: Store = {...staff, cacheAccess: {userId: 'employee', role: 'cashier'}}
+    expect(() => assertWorkspaceCacheAccess(scoped, roles, 'employee')).not.toThrow()
+    expect(() => assertWorkspaceCacheAccess(scoped, roles, 'other-employee')).toThrow()
+    expect(() => assertWorkspaceCacheAccess(scoped, parseActiveWorkspaceRoles([{store_id: staff.id, role:'manager'}]), 'employee')).toThrow()
+  })
+  it('retains the matching pending local owner without treating it as a cloud membership', () => {
+    const pending: Store = {...baseStore, syncStatus: 'pending_link'}
+    expect(() => assertWorkspaceCacheAccess(pending, new Map(), 'current-user')).not.toThrow()
+    expect(() => assertWorkspaceCacheAccess(pending, new Map(), 'other')).toThrow()
+  })
 })

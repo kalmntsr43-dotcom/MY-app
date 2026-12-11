@@ -464,3 +464,21 @@ describe('استعادة سجلات الموظفين من اللقطة السح�
     expect(await db.employeeLedgerEntries.count()).toBe(0)
   })
 })
+
+
+describe('identity-scoped cloud hydration', () => {
+  beforeEach(async () => {
+    await db.delete()
+    await db.open()
+  })
+  it('rejects a mismatch before persisting snapshot records', async () => {
+    await expect(hydrateEmptyStoreFromSnapshot(minimalSnapshot(), {cacheAccess: {userId:'employee', role:'cashier'}})).rejects.toThrow('لا تتطابق صلاحية')
+    expect(await db.stores.count()).toBe(0)
+    expect(await db.products.count()).toBe(0)
+  })
+  it('stores the authenticated snapshot scope with the matching role', async () => {
+    const cacheAccess = {userId:'owner-141', role:'owner'} as const
+    await hydrateEmptyStoreFromSnapshot(minimalSnapshot(), {cacheAccess})
+    expect(await db.stores.get(storeId)).toMatchObject({cacheAccess, role:'owner'})
+  })
+})
