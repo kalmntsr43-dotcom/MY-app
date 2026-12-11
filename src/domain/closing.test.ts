@@ -86,12 +86,12 @@ describe('Stage 4 — atomic cash close and replay', () => {
   it('rejects new financial postings after close and replays completed requests', async () => {
     const opening = await seedFinance()
     const expense = { storeId: 's4', dateKey, amount: 10, category: 'كهرباء', idempotencyKey: 'stage4-expense-first' }
-    const withdrawal = { storeId: 's4', dateKey, amount: 20, idempotencyKey: 'stage4-withdraw-first' }
+    const withdrawal = { storeId: 's4', dateKey, amount: 20, note: 'سحب شخصي', idempotencyKey: 'stage4-withdraw-first' }
     const payment = { storeId: 's4', dateKey, amount: 30, partyType: 'customer' as const, partyId: 'c4', idempotencyKey: 'stage4-payment-first' }
     const e = await createExpense(expense)
     await createWithdrawal(withdrawal)
     const p = await createPayment(payment)
-    const close = await closeDay('s4', 100, undefined, dateKey, 'stage4-close-replay')
+    const close = await closeDay('s4', 100, undefined, dateKey, '00000000-0000-4000-8000-000000000410')
     expect(close.expectedCash).toBe(100)
     expect((await openCash(opening)).balance).toBe(100)
     expect((await createExpense(expense)).id).toBe(e.id)
@@ -107,7 +107,7 @@ describe('Stage 4 — atomic cash close and replay', () => {
   it('serializes close-first against a concurrent expense', async () => {
     await seedFinance()
     const results = await Promise.allSettled([
-      closeDay('s4', 100, undefined, dateKey, 'stage4-close-first'),
+      closeDay('s4', 100, undefined, dateKey, '00000000-0000-4000-8000-000000000411'),
       createExpense({ storeId: 's4', dateKey, amount: 20, category: 'تشغيل', idempotencyKey: 'stage4-expense-race' }),
     ])
     expect(results.map(r => r.status)).toEqual(['fulfilled','rejected'])
@@ -118,7 +118,7 @@ describe('Stage 4 — atomic cash close and replay', () => {
     await seedFinance()
     const [, close] = await Promise.all([
       createExpense({ storeId: 's4', dateKey, amount: 20, category: 'تشغيل', idempotencyKey: 'stage4-expense-first-race' }),
-      closeDay('s4', 80, undefined, dateKey, 'stage4-close-second'),
+      closeDay('s4', 80, undefined, dateKey, '00000000-0000-4000-8000-000000000412'),
     ])
     expect(close.expectedCash).toBe(80)
     expect(close.difference).toBe(0)
@@ -126,7 +126,7 @@ describe('Stage 4 — atomic cash close and replay', () => {
   it('cannot create opening cash on a closed empty day', async () => {
     const timestamp = new Date().toISOString()
     await db.stores.put({ id: 'empty', storeId: 'empty', createdAt: timestamp, updatedAt: timestamp, name: 'محل', activity: 'grocery', role: 'owner', preventNegativeStock: true })
-    await closeDay('empty', 0, undefined, dateKey, 'stage4-close-empty')
+    await closeDay('empty', 0, undefined, dateKey, '00000000-0000-4000-8000-000000000413')
     await expect(openCash({ storeId: 'empty', dateKey, openingBalance: 100, idempotencyKey: 'stage4-open-late' })).rejects.toThrow('تم إقفال هذا اليوم')
     expect(await db.cashAccounts.where('storeId').equals('empty').count()).toBe(0)
   })
