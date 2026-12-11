@@ -288,7 +288,6 @@ export function RestaurantScreen({ store }: Props) {
         await createRestaurantOrderCloud(store.id, input, pendingOrderAttempt.key)
         localStorage.removeItem(attemptStorageKey)
         if (!active) return
-        setPendingOrderAttempt(null)
         setCart([])
         setCustomerLabel('')
         setTableLabel('')
@@ -299,6 +298,7 @@ export function RestaurantScreen({ store }: Props) {
           const next = await loadRestaurantWorkspace(store.id)
           if (active) setWorkspace(next)
         } catch { /* Order is already confirmed. */ }
+        if (active) setPendingOrderAttempt(null)
       } catch {
         if (active) setOrderError('لم يتأكد حفظ الطلب المعلق. احتفظنا به لإعادة المحاولة.')
       } finally {
@@ -306,6 +306,7 @@ export function RestaurantScreen({ store }: Props) {
         if (active) setBusy(false)
       }
     }
+    void retry()
     window.addEventListener('online', retry)
     return () => {
       active = false
