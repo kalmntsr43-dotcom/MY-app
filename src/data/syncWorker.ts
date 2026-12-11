@@ -19,6 +19,7 @@ import { downloadStoreChanges } from './storeChanges'
 import { applyStoreChangeTransaction } from './applyStoreChanges'
 import { createStoreRestoreRequestKey, downloadStoreSnapshot } from './storeSnapshot'
 import { hydrateEmptyStoreFromSnapshot } from './storeHydration'
+import { WorkspaceAccessChangedError, type WorkspaceAccessCheck } from './workspaceStores'
 
 const OUTBOX_LEASE_MS = 30_000
 const OUTBOX_HEARTBEAT_MS = 10_000
@@ -237,7 +238,7 @@ function validateDocumentDebt(
   return localId
 }
 
-async function applyEvent(event: SyncOutboxRecord): Promise<void> {
+async function applyEvent(event: SyncOutboxRecord, verify?: WorkspaceAccessCheck): Promise<void> {
   const client = getSupabaseClient()
   const payload = asRecord(event.payload, 'الحدث')
   let functionName: string
@@ -815,7 +816,9 @@ async function applyEvent(event: SyncOutboxRecord): Promise<void> {
     throw new Error('نوع حدث المزامنة غير مدعوم في هذا الإصدار.')
   }
 
+  await verify?.()
   const { data, error } = await client.rpc(functionName, args)
+  await verify?.()
   if (error) throw error
   const result = asRecord(data, 'نتيجة الخادم')
   if (result.ok !== true) throw new Error('لم يؤكد الخادم حفظ حدث المزامنة.')
@@ -959,7 +962,9 @@ async function applyEvent(event: SyncOutboxRecord): Promise<void> {
 export async function processSyncQueue(
   storeId: string,
   limit = 20,
+  verify?: WorkspaceAccessCheck,
 ): Promise<SyncWorkerSummary> {
+  await verify?.()
   const events = await claimSyncEvents(
     storeId,
     limit,
@@ -1016,7 +1021,7 @@ export async function processSyncQueue(
         leaseValid = false
         throw new Error('انتهت مهلة حجز الحدث قبل إرساله؛ ستتم إعادة المحاولة بأمان.')
       }
-      await applyEvent(event)
+      await applyEvent(event, verify)
       clearInterval(heartbeat)
       if (renewalInFlight) await renewalInFlight
       if (!leaseValid) throw new Error('فقدت عملية المزامنة حجزها؛ لن يؤكد هذا العامل النتيجة.')
@@ -1027,6 +1032,11 @@ export async function processSyncQueue(
       clearInterval(heartbeat)
       if (renewalInFlight) await renewalInFlight
       // A stale worker must never release a lease that another worker reclaimed.
+      if (error instanceof WorkspaceAccessChangedError) {
+        if (leaseValid) await deferSyncEvent(event.id, leaseToken, error.message)
+        // Unprocessed leases expire naturally; do not dispatch any more events.
+        throw error
+      }
       if (leaseValid) await releaseSyncEvent(event.id, leaseToken, error)
       failed += 1
     }
@@ -1057,7 +1067,8 @@ export interface StoreSyncSummary {
  * transactions. A device without a cursor may bootstrap only when its local
  * store has no unsynced business rows; hydration enforces that condition.
  */
-export async function processStoreSync(storeId: string): Promise<StoreSyncSummary> {
+export async function processStoreSync(storeId: string, verify?: WorkspaceAccessCheck): Promise<StoreSyncSummary> {
+  await verify?.()
   const localStore = await db.stores.get(storeId)
   if (!localStore) {
     throw new Error('سجل المحل غير موجود على هذا الجهاز؛ أوقفنا المزامنة ولم نرسل أو نستقبل أي بيانات.')
@@ -1123,11 +1134,13 @@ export async function processStoreSync(storeId: string): Promise<StoreSyncSummar
           },
         })
       }
+      await verify?.()
       const checkpoint = await linkPendingCloudStore(
         localStore,
         setupOperation.idempotencyKey,
         expectedSnapshotRequestKey,
       )
+      await verify?.()
       const createdAt = new Date().toISOString()
       await db.transaction('rw', [db.stores, db.syncCursors], async () => {
         const currentStore = await db.stores.get(storeId)
@@ -1201,7 +1214,8 @@ export async function processStoreSync(storeId: string): Promise<StoreSyncSummar
     }
   }
 
-  const push = await processSyncQueue(storeId)
+  const push = await processSyncQueue(storeId, 20, verify)
+  await verify?.()
   if (push.remaining > 0) {
     const remainingEvents = await db.syncOutbox.where('storeId').equals(storeId).toArray()
     const activeEvents = remainingEvents.filter((event) => event.status !== 'conflict')
@@ -1223,6 +1237,7 @@ export async function processStoreSync(storeId: string): Promise<StoreSyncSummar
       storeId,
       createStoreRestoreRequestKey(),
     )
+    await verify?.()
     await hydrateEmptyStoreFromSnapshot(snapshot, { allowExistingEmptyStore: true })
     cursor = await db.syncCursors.get(storeId)
     if (!cursor) throw new Error('لم يتم حفظ مؤشر الاستعادة الأولية؛ أوقفنا السحب لحماية البيانات.')
@@ -1231,8 +1246,15 @@ export async function processStoreSync(storeId: string): Promise<StoreSyncSummar
 
   let pulledTransactions = 0
   let pulledChanges = 0
-  const downloaded = await downloadStoreChanges(client, storeId, cursor.revision, undefined, async (page) => {
+  const guardedClient = verify ? { rpc: async (name: string, args: Record<string, unknown>) => {
+    await verify()
+    const response = await client.rpc(name, args)
+    await verify()
+    return response
+  } } : client
+  const downloaded = await downloadStoreChanges(guardedClient, storeId, cursor.revision, undefined, async (page) => {
     for (const transaction of page) {
+      await verify?.()
       const result = await applyStoreChangeTransaction(storeId, transaction)
       if (result === 'applied') {
         pulledTransactions += 1
@@ -1311,7 +1333,9 @@ export async function resolveProductSyncConflict(
   storeId: string,
   eventId: string,
   resolution: ProductConflictResolution,
+  verify?: WorkspaceAccessCheck,
 ): Promise<void> {
+  await verify?.()
   const event = await db.syncOutbox.get(eventId)
   if (!event || event.storeId !== storeId || !isResolvableProductConflict(event)) {
     throw new Error('لم يعد تعارض المنتج المحدد موجوداً؛ حدّث حالة المزامنة وحاول مجدداً.')
@@ -1331,6 +1355,7 @@ export async function resolveProductSyncConflict(
     p_store_id: storeId,
     p_product_id: mapping.remoteId,
   })
+  await verify?.()
   if (error) throw new Error('تعذر قراءة نسخة المنتج السحابية: ' + (error.message || 'لم يسمح الخادم بالقراءة'))
   if (!data || data.id !== mapping.remoteId || data.store_id !== storeId) throw new Error('لم نعثر على النسخة الحالية المطابقة للمنتج في الخادم.')
 

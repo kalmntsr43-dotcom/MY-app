@@ -12,7 +12,8 @@ import { createStoreRestoreRequestKey, downloadStoreSnapshot } from './data/stor
 import { getSyncQueueSummary } from './data/syncOutbox'
 import { hydrateEmptyStoreFromSnapshot } from './data/storeHydration'
 import { useWorkspaceTheme } from './components/AppShell'
-import { assertWorkspaceCacheAccess, getAvailableWorkspaceStores, getOfflineOwnerStores, parseActiveWorkspaceRoles } from './data/workspaceStores'
+import { assertRunningWorkspaceAccess, assertWorkspaceCacheAccess, getAvailableWorkspaceStores, getOfflineOwnerStores, parseActiveWorkspaceRoles, WorkspaceAccessChangedError } from './data/workspaceStores'
+import { getAppAccess } from './accessGuard'
 import type { OfflineLease } from './data/offlineLease'
 import { subscribeDatabaseLifecycleNotice, type DatabaseLifecycleNotice } from './data/databaseLifecycle'
 import { isStaleDatabaseClientError } from './data/databaseCompatibility'
@@ -140,6 +141,8 @@ export default function ShopWorkspace({ offlineAccess, onOfflineLock }: {
   const { dark, toggleDark, mode, setMode } = useWorkspaceTheme()
   const [store, setStore] = useState<StoreType | null>(null)
   const activeStoreKey = useRef(ACTIVE_STORE_KEY)
+  const workspaceUserId = useRef<string | null>(null)
+  const workspaceEpoch = useRef(0)
   const [availableStores, setAvailableStores] = useState<StoreType[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -163,8 +166,37 @@ export default function ShopWorkspace({ offlineAccess, onOfflineLock }: {
   const moreCloseRef = useRef<HTMLButtonElement>(null)
   const location = useLocation()
 
+  async function verifyRunningWorkspace(target: StoreType, epoch: number) {
+    const expectedUserId = workspaceUserId.current
+    if (!expectedUserId || workspaceEpoch.current !== epoch || !navigator.onLine) throw new WorkspaceAccessChangedError()
+    try {
+      const client = getSupabaseClient()
+      const { data: before, error: sessionError } = await client.auth.getSession()
+      if (sessionError || before.session?.user.id !== expectedUserId) throw new WorkspaceAccessChangedError()
+      const { data: role, error: roleError } = await client.rpc('current_store_role', { p_store_id: target.id })
+      if (roleError) throw roleError
+      // current_store_role includes the account-access gate. An unlinked owner
+      // needs a separate entitlement check because no membership exists yet.
+      const allowed = role !== null || (target.syncStatus === 'pending_link' && (await getAppAccess()).isAllowed)
+      const { data: after, error: afterError } = await client.auth.getSession()
+      if (afterError || workspaceEpoch.current !== epoch) throw new WorkspaceAccessChangedError()
+      assertRunningWorkspaceAccess(target, expectedUserId, after.session?.user.id, role, allowed)
+    } catch {
+      throw new WorkspaceAccessChangedError()
+    }
+  }
+
+  function lockWorkspace() {
+    workspaceEpoch.current += 1
+    setStore(null)
+    setAvailableStores([])
+    setIsAdmin(false)
+    setError(new WorkspaceAccessChangedError().message)
+  }
+
   async function handleSignOut() {
     if (offlineAccess) { onOfflineLock?.(); return }
+    workspaceEpoch.current += 1
     const { error: signOutError } = await getSupabaseClient().auth.signOut()
     if (signOutError) setError('تعذر تسجيل الخروج. تحقق من الاتصال وحاول مجدداً.')
   }
@@ -172,8 +204,11 @@ export default function ShopWorkspace({ offlineAccess, onOfflineLock }: {
   async function handleResolveProductConflict(resolution: ProductConflictResolution) {
     if (offlineAccess || !store || !productSyncConflict) return
     try {
-      await resolveProductSyncConflict(store.id, productSyncConflict.id, resolution)
-      const result = await processStoreSync(store.id)
+      const epoch = workspaceEpoch.current
+      const verify = () => verifyRunningWorkspace(store, epoch)
+      await verify()
+      await resolveProductSyncConflict(store.id, productSyncConflict.id, resolution, verify)
+      const result = await processStoreSync(store.id, verify)
       const [queue, conflict] = await Promise.all([getSyncQueueSummary(store.id), getProductSyncConflict(store.id)])
       const product = conflict?.payload.product as Record<string, unknown> | undefined
       setProductSyncConflict(conflict ? { id: conflict.id, name: typeof product?.name === 'string' ? product.name : 'منتج' } : null)
@@ -181,6 +216,7 @@ export default function ShopWorkspace({ offlineAccess, onOfflineLock }: {
           ? 'هذا المحل محفوظ محلياً بلا نقطة ربط أصلية موثقة؛ لم نرفع أو ننزّل بياناته. يلزم إجراء استعادة وربط آمن مستقل.'
           : queue.conflict ? `توجد ${queue.conflict} عملية محفوظة تحتاج مراجعة قبل إكمال المزامنة.` : '')
     } catch (caught) {
+      if (caught instanceof WorkspaceAccessChangedError) { lockWorkspace(); return }
       setSyncNotice(caught instanceof Error ? caught.message : 'تعذر حل تعارض المنتج.')
       const nextConflict = await getProductSyncConflict(store.id)
       if (nextConflict) {
@@ -196,6 +232,7 @@ export default function ShopWorkspace({ offlineAccess, onOfflineLock }: {
   }
 
   async function loadStore() {
+    workspaceEpoch.current += 1
     setLoading(true)
     setError('')
     try {
@@ -233,6 +270,7 @@ export default function ShopWorkspace({ offlineAccess, onOfflineLock }: {
       const localStoresBeforeRestore = await db.stores.toArray()
       if (membershipError && (navigator.onLine || !localStoresBeforeRestore.some((item) => item.syncStatus === 'pending_link' && item.ownerUserId === userResult.session.user.id))) throw membershipError
       const userId = userResult.session.user.id
+      workspaceUserId.current = userId
       const roles = parseActiveWorkspaceRoles(membershipError ? [] : memberships ?? [])
       const allowedStoreIds = new Set(roles.keys())
       const localStoreIds = new Set(localStoresBeforeRestore.map((item) => item.id))
@@ -304,6 +342,18 @@ export default function ShopWorkspace({ offlineAccess, onOfflineLock }: {
 
     let active = true
     let running = false
+    const epoch = workspaceEpoch.current
+    const verify = async () => {
+      if (!active) throw new WorkspaceAccessChangedError()
+      // The pending link may have completed since the effect started.
+      const local = await db.stores.get(store.id)
+      if (!local || local.role !== store.role || !active) throw new WorkspaceAccessChangedError()
+      await verifyRunningWorkspace(local, epoch)
+      if (!active) throw new WorkspaceAccessChangedError()
+    }
+    const handleOffline = () => {
+      if (active && store.role !== 'owner') lockWorkspace()
+    }
 
     const syncSupportedEvents = async () => {
       if (!active || running || !navigator.onLine) return
@@ -311,7 +361,9 @@ export default function ShopWorkspace({ offlineAccess, onOfflineLock }: {
       try {
         // Push this device's durable outbox before pulling remote transactions.
         // The pull cursor advances only after each complete local transaction commits.
-        const result = await processStoreSync(store.id)
+        await verify()
+        const result = await processStoreSync(store.id, verify)
+        await verify()
         const [refreshedStore, queue, conflict] = await Promise.all([
           db.stores.get(store.id), getSyncQueueSummary(store.id), getProductSyncConflict(store.id),
         ])
@@ -326,6 +378,12 @@ export default function ShopWorkspace({ offlineAccess, onOfflineLock }: {
         // Keep local data and the durable outbox intact, but surface blocked sync
         // states so the owner knows the device is not yet synchronized.
         if (!active) return
+        if (caught instanceof WorkspaceAccessChangedError) {
+          // An owner already working locally retains the existing offline behavior;
+          // staff and online denials must immediately remove the workspace.
+          if (navigator.onLine || store.role !== 'owner') lockWorkspace()
+          return
+        }
         setSyncNotice(caught instanceof Error ? caught.message : 'تعذرت مزامنة بيانات المحل؛ ستتم إعادة المحاولة لاحقاً.')
         const conflict = await getProductSyncConflict(store.id)
         if (!active) return
@@ -350,15 +408,17 @@ export default function ShopWorkspace({ offlineAccess, onOfflineLock }: {
     void syncSupportedEvents()
     const intervalId = window.setInterval(() => void syncSupportedEvents(), 30_000)
     window.addEventListener('online', syncSupportedEvents)
+    window.addEventListener('offline', handleOffline)
     document.addEventListener('visibilitychange', handleVisibility)
 
     return () => {
       active = false
       window.clearInterval(intervalId)
       window.removeEventListener('online', syncSupportedEvents)
+      window.removeEventListener('offline', handleOffline)
       document.removeEventListener('visibilitychange', handleVisibility)
     }
-  }, [store?.id, offlineAccess])
+  }, [store?.id, store?.role, offlineAccess])
   useEffect(() => { setMoreOpen(false) }, [location.pathname])
   useEffect(() => {
     if (!moreOpen) return

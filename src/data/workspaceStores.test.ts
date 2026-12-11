@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Store } from '../domain/types'
-import { assertWorkspaceCacheAccess, getAvailableWorkspaceStores, getOfflineOwnerStores, parseActiveWorkspaceRoles } from './workspaceStores'
+import { assertRunningWorkspaceAccess, assertWorkspaceCacheAccess, getAvailableWorkspaceStores, getOfflineOwnerStores, parseActiveWorkspaceRoles, WorkspaceAccessChangedError } from './workspaceStores'
 
 const baseStore: Store = {
   id: 'cloud-store-id',
@@ -109,5 +109,20 @@ describe('server membership and cached workspace boundary', () => {
     const pending: Store = {...baseStore, syncStatus: 'pending_link'}
     expect(() => assertWorkspaceCacheAccess(pending, new Map(), 'current-user')).not.toThrow()
     expect(() => assertWorkspaceCacheAccess(pending, new Map(), 'other')).toThrow()
+  })
+})
+
+describe('running workspace authorization', () => {
+  const staff: Store = {...baseStore, role:'cashier', cacheAccess:{userId:'staff',role:'cashier'}}
+  it('accepts only the same active actor and role', () => {
+    expect(() => assertRunningWorkspaceAccess(staff, 'staff', 'staff', 'cashier', true)).not.toThrow()
+    for (const actor of ['other', undefined]) expect(() => assertRunningWorkspaceAccess(staff, 'staff', actor, 'cashier', true)).toThrow(WorkspaceAccessChangedError)
+    for (const role of ['manager', 'owner', null]) expect(() => assertRunningWorkspaceAccess(staff, 'staff', 'staff', role, true)).toThrow(WorkspaceAccessChangedError)
+    expect(() => assertRunningWorkspaceAccess(staff, 'staff', 'staff', 'cashier', false)).toThrow(WorkspaceAccessChangedError)
+  })
+  it('preserves the original pending link but denies a missing role after link', () => {
+    expect(() => assertRunningWorkspaceAccess({...baseStore,syncStatus:'pending_link'},'current-user','current-user',null,true)).not.toThrow()
+    expect(() => assertRunningWorkspaceAccess(baseStore,'current-user','current-user',null,true)).toThrow(WorkspaceAccessChangedError)
+    expect(() => assertRunningWorkspaceAccess({...baseStore,syncStatus:'pending_link'},'current-user','current-user','cashier',true)).toThrow(WorkspaceAccessChangedError)
   })
 })

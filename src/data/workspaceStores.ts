@@ -50,3 +50,26 @@ export function assertWorkspaceCacheAccess(store: Store, roles: ReadonlyMap<stri
     throw new Error('لا تتطابق هوية الحساب أو صلاحياته الحالية مع النسخة المحلية للمحل. أبقينا البيانات والعمليات المحفوظة دون حذف أو رفع؛ يلزم فتح نسخة منفصلة آمنة أو مراجعة النسخة الحالية.')
   }
 }
+
+/** A running workspace must not use a different actor or an outdated server role. */
+export class WorkspaceAccessChangedError extends Error {
+  constructor() {
+    super('تعذر التحقق من الحساب أو تغيرت صلاحية المحل. أوقفنا العمل والمزامنة واحتفظنا بالعمليات المحلية. أعد تسجيل الدخول أو تحقق من الاتصال.')
+    this.name = 'WorkspaceAccessChangedError'
+  }
+}
+export type WorkspaceAccessCheck = () => Promise<void>
+
+export function assertRunningWorkspaceAccess(
+  store: Store, expectedUserId: string, sessionUserId: string | undefined,
+  serverRole: unknown, accountAllowed: boolean,
+): void {
+  if (!expectedUserId || sessionUserId !== expectedUserId || !accountAllowed) throw new WorkspaceAccessChangedError()
+  const scope = store.cacheAccess ?? { userId: store.ownerUserId, role: 'owner' }
+  if (scope.userId !== expectedUserId || scope.role !== store.role) throw new WorkspaceAccessChangedError()
+  // Before initial cloud creation only the original local owner may proceed.
+  // The existing link RPC independently rejects any pre-existing association.
+  if (store.syncStatus === 'pending_link' && store.role === 'owner' &&
+      !store.syncBootstrap?.snapshotId && (serverRole === null || serverRole === 'owner')) return
+  if (serverRole !== store.role) throw new WorkspaceAccessChangedError()
+}
