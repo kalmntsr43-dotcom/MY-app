@@ -1,5 +1,8 @@
 -- Stage 8: read-only platform overview and bounded admin directories.
 begin;
+create index if not exists account_access_admin_page_idx on public.account_access(created_at desc,user_id desc);
+create index if not exists stores_admin_page_idx on public.stores(created_at desc,id desc);
+create index if not exists store_memberships_admin_active_idx on public.store_memberships(store_id) where status='active';
 create or replace function private.admin_platform_overview_impl()
 returns jsonb language plpgsql stable security definer set search_path=''
 as $$

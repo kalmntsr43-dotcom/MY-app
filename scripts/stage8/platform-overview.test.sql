@@ -1,5 +1,5 @@
 begin;
-select plan(20);
+select plan(23);
 insert into auth.users(id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data,created_at,updated_at)
 values ('00000000-0000-4000-8000-000000001801','authenticated','authenticated','stage8-admin@example.test','',now(),'{}','{}',now(),now()),
 ('00000000-0000-4000-8000-000000001802','authenticated','authenticated','stage8-merchant@example.test','',now(),'{}','{}',now(),now());
@@ -20,6 +20,9 @@ select is((public.admin_platform_overview()->'stores'->>'total')::bigint,(select
 select is((public.admin_platform_overview()->'accounts'->>'total')::bigint,(select accounts from expected_overview),'overview counts all entitlement rows');
 select is((select sum((item->>'total')::bigint)::bigint from jsonb_array_elements(public.admin_platform_overview()->'activities') item),(select stores from expected_overview),'activities reconcile to store count');
 select ok((public.admin_platform_overview()->'database'->>'size_bytes')::bigint>0,'database health returns nonzero size');
+select ok(exists(select 1 from pg_indexes where schemaname='public' and indexname='account_access_admin_page_idx'),'account pagination index exists');
+select ok(exists(select 1 from pg_indexes where schemaname='public' and indexname='stores_admin_page_idx'),'store pagination index exists');
+select ok(exists(select 1 from pg_indexes where schemaname='public' and indexname='store_memberships_admin_active_idx'),'active membership count index exists');
 select is((public.admin_list_platform_accounts(1,0,'','all')->>'total')::bigint,(select accounts from expected_overview),'account directory total matches account table');
 select is(jsonb_array_length(public.admin_list_platform_accounts(1,0,'','all')->'items'),1,'account directory respects page limit');
 select is((public.admin_list_platform_accounts(1,1,'','all')->>'offset')::int,1,'account directory offset is honored');

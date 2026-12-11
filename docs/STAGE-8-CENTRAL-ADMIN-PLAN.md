@@ -26,3 +26,6 @@ CI run 48873705531 applied the complete Stage 8 migration successfully, then exp
 
 ## Test fixture alignment
 Aligned Stage 8 directory acceptance fixtures with the live activity taxonomy (grocery/restaurant) and changed the store-name search to a common token present in both fixture names. No application logic change.
+
+## Pagination performance indexes
+Added deterministic descending page indexes for account_access and stores plus a partial active-membership index used by the store directory. Added three pgTAP index-presence assertions (23 total). All three jobs passed for the previous candidate in run 48874338704; this index-enhanced candidate requires a fresh full run before live promotion.
