@@ -183,7 +183,8 @@ export function PurchasesScreen({ store }: Props) {
     const count = tryParseAmount(line.quantity)
     const cost = tryParseAmount(line.unitCost)
     if (count === null || cost === null || count <= 0 || cost < 0) return sum
-    const lineTotal = calculatePurchaseLineTotal(count, cost, line.unit)
+    let lineTotal: number
+    try { lineTotal = calculatePurchaseLineTotal(count, cost, line.unit) } catch { return sum }
     const nextTotal = sum + lineTotal
     return Number.isSafeInteger(lineTotal) && Number.isSafeInteger(nextTotal) ? nextTotal : sum
   }, 0), [draftLines])
@@ -428,7 +429,7 @@ export function PurchasesScreen({ store }: Props) {
               const product = products.find((item) => item.id === line.productId)
               const count = tryParseAmount(line.quantity)
               const cost = tryParseAmount(line.unitCost)
-              const lineTotal = count !== null && cost !== null ? calculatePurchaseLineTotal(count, cost, line.unit) : Number.NaN
+              const lineTotal = count !== null && cost !== null ? (() => { try { return calculatePurchaseLineTotal(count, cost, line.unit) } catch { return Number.NaN } })() : Number.NaN
               return (
                 <article key={`${line.productId}-${line.unit}-${index}`} className="rounded-2xl border border-slate-200 bg-[#F5F7FA] p-4 dark:border-slate-700 dark:bg-[#0B1D30]">
                   <div className="flex flex-wrap items-center justify-between gap-2">
