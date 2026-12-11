@@ -53,8 +53,9 @@ export async function createProductVariant(storeId: EntityId, input: ProductVari
     const variantQuantity = activeVariants.reduce((sum, variant) => sum + variant.quantity, 0)
     const variantStockValue = activeVariants.reduce((sum, variant) => sum + variant.stockValue, 0)
     const hasValidVariantAggregate = activeVariants.length > 0 &&
-      activeVariants.every((variant) => Number.isSafeInteger(variant.quantity) && variant.quantity >= 0 &&
-        Number.isSafeInteger(variant.stockValue) && variant.stockValue >= 0) &&
+      activeVariants.every((variant) => Number.isSafeInteger(variant.quantity) &&
+        Number.isSafeInteger(variant.stockValue) && variant.stockValue >= 0 &&
+        (variant.quantity > 0 || variant.stockValue === 0)) &&
       Number.isSafeInteger(variantQuantity) && Number.isSafeInteger(variantStockValue) &&
       product.quantity === variantQuantity && product.stockValue === variantStockValue
     if (!hasValidVariantAggregate && (activeVariants.length > 0 || product.quantity !== 0 || product.stockValue !== 0)) {

@@ -312,7 +312,7 @@ export async function createSale(input: SaleInput): Promise<Sale> {
       if (!Number.isSafeInteger(product.quantity) ||
           !Number.isSafeInteger(product.stockValue) || product.stockValue < 0 ||
           !Number.isSafeInteger(product.lastKnownCost) || product.lastKnownCost < 0 ||
-          (product.quantity <= 0 && product.stockValue !== 0)) {
+          (!entries.some(({ line }) => line.variantId) && product.quantity <= 0 && product.stockValue !== 0)) {
         throw new Error('بيانات مخزون الصنف غير صالحة للبيع؛ راجع الكمية وقيمة المخزون والتكلفة')
       }
       const lines = entries.map(({ line, index }) => {
@@ -362,7 +362,8 @@ export async function createSale(input: SaleInput): Promise<Sale> {
             throw new Error('متغير المنتج غير موجود أو غير نشط')
           }
           if (!Number.isSafeInteger(variant.quantity) || !Number.isSafeInteger(variant.stockValue) ||
-              variant.stockValue < 0 || !Number.isSafeInteger(variant.unitCost) || variant.unitCost < 0) {
+              variant.stockValue < 0 || (variant.quantity <= 0 && variant.stockValue !== 0) ||
+              !Number.isSafeInteger(variant.unitCost) || variant.unitCost < 0) {
             throw new Error('بيانات مخزون المتغير غير صالحة')
           }
           const variantQuantity = variantLines.reduce((sum, item) => sum + item.stockQuantity, 0)
@@ -421,7 +422,6 @@ export async function createSale(input: SaleInput): Promise<Sale> {
         if (store.preventNegativeStock && resultingQuantity < 0) throw new Error(`لا يمكن بيع ${product.name} بكمية تتجاوز المخزون`)
         product.quantity = resultingQuantity
         product.stockValue = Math.max(0, product.stockValue - aggregateCarryingValueRemoved)
-        if (product.quantity === 0) product.stockValue = 0
         product.updatedAt = new Date().toISOString()
         await db.products.put(product)
         continue
@@ -634,7 +634,7 @@ export async function createPurchase(input: PurchaseInput): Promise<Purchase> {
       }
       const enteredUnit: SaleQuantityUnit = line.unit ?? product.unit
       const stockQuantity = normalizeStockQuantity(line.quantity, enteredUnit, product.unit, product.unitsPerCarton)
-      if (!Number.isSafeInteger(product.quantity) || !Number.isSafeInteger(product.stockValue) || product.stockValue < 0 || (product.quantity <= 0 && product.stockValue !== 0)) throw new Error('رصيد مخزون الصنف غير صالح أو لا تتطابق كميته مع قيمته')
+      if (!Number.isSafeInteger(product.quantity) || !Number.isSafeInteger(product.stockValue) || product.stockValue < 0 || (!variant && product.quantity <= 0 && product.stockValue !== 0)) throw new Error('رصيد مخزون الصنف غير صالح أو لا تتطابق كميته مع قيمته')
       const nextQuantity = product.quantity + stockQuantity
       if (!Number.isSafeInteger(nextQuantity)) throw new Error('كمية المخزون تتجاوز الحد المسموح')
       if (variant) {
@@ -643,18 +643,20 @@ export async function createPurchase(input: PurchaseInput): Promise<Purchase> {
           throw new Error('بيانات مخزون المتغير غير صالحة')
         }
         const nextVariantQuantity = variant.quantity + stockQuantity
-        const nextVariantValue = variant.stockValue + lineTotal
+        const nextVariantValue = restoredSimpleStockValue(variant.quantity, variant.stockValue, stockQuantity, lineTotal)
+        const addedVariantValue = nextVariantValue - variant.stockValue
         if (!Number.isSafeInteger(nextVariantQuantity) || !Number.isSafeInteger(nextVariantValue)) {
           throw new Error('مخزون المتغير يتجاوز الحد المسموح')
         }
         variant.quantity = nextVariantQuantity
         variant.stockValue = nextVariantValue
-        variant.unitCost = nextVariantQuantity > 0 ? Math.floor(nextVariantValue / nextVariantQuantity) : line.unitCost
+        variant.unitCost = nextVariantQuantity > 0 ? Math.floor(nextVariantValue / nextVariantQuantity)
+          : calculateLastKnownCost(line.unitCost, enteredUnit, product.unit, product.unitsPerCarton)
         variant.retailPrice = variant.retailPrice || product.retailPrice
         variant.wholesalePrice = variant.wholesalePrice || product.wholesalePrice
         variant.updatedAt = new Date().toISOString()
         await db.productVariants.put(variant)
-        const nextParentValue = product.stockValue + lineTotal
+        const nextParentValue = product.stockValue + addedVariantValue
         if (!Number.isSafeInteger(nextParentValue)) throw new Error('قيمة مخزون المنتج تتجاوز الحد المسموح')
         product.quantity = nextQuantity
         product.stockValue = nextParentValue
@@ -1130,7 +1132,7 @@ export async function createSaleReturn(input: SaleReturnInput): Promise<SaleRetu
       if (product.storeId !== input.storeId) throw new Error('الصنف لا ينتمي لهذا المحل')
       if (!Number.isSafeInteger(product.quantity) ||
           !Number.isSafeInteger(product.stockValue) || product.stockValue < 0 ||
-          (product.quantity <= 0 && product.stockValue !== 0)) {
+          (!sourceLine.variantId && product.quantity <= 0 && product.stockValue !== 0)) {
         throw new Error('قيمة أو كمية المخزون غير صالحة لتنفيذ مرتجع البيع')
       }
       if (!Number.isSafeInteger(product.quantity + quantity) ||
@@ -1145,15 +1147,16 @@ export async function createSaleReturn(input: SaleReturnInput): Promise<SaleRetu
         if (!Number.isSafeInteger(variant.quantity + quantity) || !Number.isSafeInteger(variant.stockValue + cost)) {
           throw new Error('رصيد المتغير بعد المرتجع يتجاوز الحد المسموح')
         }
+        const nextValue = restoredSimpleStockValue(variant.quantity, variant.stockValue, quantity, cost)
+        product.stockValue += nextValue - variant.stockValue
         variant.quantity += quantity
-        variant.stockValue += cost
+        variant.stockValue = nextValue
         variant.unitCost = variant.quantity > 0 ? Math.floor(variant.stockValue / variant.quantity) : variant.unitCost
         variant.updatedAt = new Date().toISOString()
         if (variant.archived) { variant.archived = false; reactivatedVariantIds.add(variant.id) }
         await db.productVariants.put(variant)
       }
-      product.stockValue = sourceLine.variantId ? product.stockValue + cost
-        : restoredSimpleStockValue(product.quantity, product.stockValue, quantity, cost)
+      if (!sourceLine.variantId) product.stockValue = restoredSimpleStockValue(product.quantity, product.stockValue, quantity, cost)
       product.quantity += quantity
       product.updatedAt = new Date().toISOString()
       if (product.archived) { product.archived = false; reactivatedProductIds.add(product.id) }
@@ -1384,11 +1387,11 @@ export async function createPurchaseReturn(input: PurchaseReturnInput): Promise<
       const product = await db.products.get(request.productId)
       if (!product) throw new Error('الصنف غير موجود')
       if (product.storeId !== input.storeId) throw new Error('الصنف لا ينتمي لهذا المحل')
-      if (!Number.isSafeInteger(product.quantity) || product.quantity <= 0 ||
+      if (!Number.isSafeInteger(product.quantity) || (!sourceLine.variantId && product.quantity <= 0) ||
           !Number.isSafeInteger(product.stockValue) || product.stockValue < 0) {
         throw new Error('قيمة أو كمية المخزون غير صالحة لتنفيذ مرتجع الشراء')
       }
-      if (product.quantity < quantity) throw new Error('كمية المرتجع تتجاوز المخزون الحالي')
+      if (!sourceLine.variantId && product.quantity < quantity) throw new Error('كمية المرتجع تتجاوز المخزون الحالي')
       const variant = sourceLine.variantId ? await db.productVariants.get(sourceLine.variantId) : undefined
       if (sourceLine.variantId && (!variant || variant.storeId !== input.storeId || variant.productId !== product.id)) {
         throw new Error('متغير سطر الشراء الأصلي غير موجود؛ تعذر إرجاع الكمية بأمان')
@@ -1412,7 +1415,7 @@ export async function createPurchaseReturn(input: PurchaseReturnInput): Promise<
         await db.productVariants.put(variant)
       }
       product.quantity -= quantity
-      product.stockValue = product.quantity === 0 ? 0 : product.stockValue - costRemoved
+      product.stockValue = !variant && product.quantity === 0 ? 0 : product.stockValue - costRemoved
       product.updatedAt = new Date().toISOString()
       await db.products.put(product)
       resultLines[resultLines.length - 1].variantId = sourceLine.variantId
@@ -1573,16 +1576,17 @@ export async function recordDamage(input: DamageInput): Promise<DamageRecord> {
 
     const resultingQuantity = product.quantity - input.quantity
     if (!Number.isSafeInteger(resultingQuantity)) throw new Error('كمية المخزون تتجاوز الحد المسموح')
+    const carryingValueRemoved = Math.min(stockValue, knownCost)
     if (variant) {
       variant.quantity -= input.quantity
-      variant.stockValue = Math.max(0, variant.stockValue - knownCost)
-      if (variant.quantity === 0) variant.stockValue = 0
+      variant.stockValue = Math.max(0, variant.stockValue - carryingValueRemoved)
+      if (variant.quantity <= 0) variant.stockValue = 0
       variant.updatedAt = new Date().toISOString()
       await db.productVariants.put(variant)
     }
     product.quantity = resultingQuantity
-    product.stockValue = Math.max(0, product.stockValue - knownCost)
-    if (product.quantity === 0) product.stockValue = 0
+    product.stockValue = Math.max(0, product.stockValue - carryingValueRemoved)
+    if (!variant && product.quantity <= 0) product.stockValue = 0
     product.updatedAt = new Date().toISOString()
     await db.products.put(product)
 
@@ -1830,15 +1834,16 @@ export async function cancelSale(storeId: EntityId, saleId: EntityId, idempotenc
         const variant = await db.productVariants.get(line.variantId)
         if (!variant || variant.storeId !== storeId || variant.productId !== product.id) throw new Error('متغير فاتورة البيع غير موجود؛ تعذر الإلغاء بأمان')
         if (!Number.isSafeInteger(variant.quantity + line.quantity) || !Number.isSafeInteger(variant.stockValue + line.cost)) throw new Error('مخزون المتغير يتجاوز الحد الحسابي الآمن')
+        const nextValue = restoredSimpleStockValue(variant.quantity, variant.stockValue, line.quantity, line.cost)
+        product.stockValue += nextValue - variant.stockValue
         variant.quantity += line.quantity
-        variant.stockValue += line.cost
+        variant.stockValue = nextValue
         variant.unitCost = variant.quantity > 0 ? Math.floor(variant.stockValue / variant.quantity) : variant.unitCost
         variant.updatedAt = new Date().toISOString()
         if (variant.archived) { variant.archived = false; reactivatedVariantIds.add(variant.id) }
         await db.productVariants.put(variant)
       }
-      product.stockValue = line.variantId ? product.stockValue + line.cost
-        : restoredSimpleStockValue(product.quantity, product.stockValue, line.quantity, line.cost)
+      if (!line.variantId) product.stockValue = restoredSimpleStockValue(product.quantity, product.stockValue, line.quantity, line.cost)
       product.quantity += line.quantity
       product.updatedAt = new Date().toISOString()
       if (product.archived) { product.archived = false; reactivatedProductIds.add(product.id) }
@@ -1977,7 +1982,7 @@ export async function cancelPurchase(storeId: EntityId, purchaseId: EntityId, id
         await db.productVariants.put(variant)
       }
       product.quantity -= line.quantity
-      product.stockValue = product.quantity === 0 ? 0 : Math.max(0, product.stockValue - costToRemove)
+      product.stockValue = !variant && product.quantity === 0 ? 0 : Math.max(0, product.stockValue - costToRemove)
       product.updatedAt = new Date().toISOString()
       await db.products.put(product)
       await db.stockMovements.put({

@@ -2391,6 +2391,39 @@ describe('معاملات المرحلة 2A', () => {
     expect((await db.cashAccounts.where('storeId').equals(store.id).first())?.balance).toBe(0)
   })
 
+
+  it('يحافظ على قيمة المقاس المتاح عند تعادل مجموع المخزون بسبب عجز مقاس آخر', async () => {
+    const { store, product } = await seedStore()
+    await db.stores.put({ ...store, preventNegativeStock: false })
+    await db.products.update(product.id, { quantity: 2, stockValue: 200, lastKnownCost: 100 })
+    const makeVariant = (id: string, quantity: number, stockValue: number): ProductVariant => ({
+      id, storeId: store.id, productId: product.id, size: id, attributes: {}, quantity, stockValue,
+      unitCost: 100, retailPrice: 150, wholesalePrice: 130, reorderLevel: 0, archived: false, createdAt: now, updatedAt: now,
+    })
+    const a = makeVariant('deficit-a', 1, 100)
+    const b = makeVariant('deficit-b', 1, 100)
+    await db.productVariants.bulkPut([a,b])
+    const sale = await createSale({ storeId: store.id, lines: [{ productId: product.id, variantId: a.id, quantity: 2, unitPrice: 150 }], cashPaid: 300, creditPaid: 0, idempotencyKey: 'variant-deficit-sale' })
+    expect(sale.lines[0].cost).toBe(200)
+    expect(await db.productVariants.get(a.id)).toMatchObject({ quantity: -1, stockValue: 0 })
+    expect(await db.products.get(product.id)).toMatchObject({ quantity: 0, stockValue: 100 })
+    const receipt = await createPurchase({ storeId: store.id, supplierId: 'supplier-1', lines: [{ productId: product.id, variantId: a.id, quantity: 2, unitCost: 200 }], cashPaid: 0, creditPaid: 400, idempotencyKey: 'variant-deficit-purchase' })
+    expect(await db.productVariants.get(a.id)).toMatchObject({ quantity: 1, stockValue: 200 })
+    expect(await db.products.get(product.id)).toMatchObject({ quantity: 2, stockValue: 300 })
+    await recordDamage({ storeId: store.id, productId: product.id, variantId: a.id, quantity: 2, idempotencyKey: 'variant-deficit-damage' })
+    expect(await db.products.get(product.id)).toMatchObject({ quantity: 0, stockValue: 100 })
+    await createSaleReturn({ storeId: store.id, saleId: sale.id, lines: [{ productId: product.id, saleLineId: sale.lines[0].lineId, quantity: 1 }], refundMode: 'cash', idempotencyKey: 'variant-deficit-return' })
+    expect(await db.productVariants.get(a.id)).toMatchObject({ quantity: 0, stockValue: 0 })
+    expect(await db.products.get(product.id)).toMatchObject({ quantity: 1, stockValue: 100 })
+    await recordStockCount({ storeId: store.id, productId: product.id, variantId: a.id, actualQuantity: 2, idempotencyKey: 'variant-deficit-count' })
+    expect(await db.products.get(product.id)).toMatchObject({ quantity: 3, stockValue: 500 })
+    await createPurchaseReturn({ storeId: store.id, purchaseId: receipt.id, lines: [{ productId: product.id, purchaseLineId: receipt.lines[0].lineId, quantity: 1 }], idempotencyKey: 'variant-deficit-purchase-return' })
+    expect(await db.products.get(product.id)).toMatchObject({ quantity: 2, stockValue: 300 })
+    const variants = await db.productVariants.where('productId').equals(product.id).toArray()
+    expect(variants.reduce((sum, v) => sum + v.quantity, 0)).toBe(2)
+    expect(variants.reduce((sum, v) => sum + v.stockValue, 0)).toBe(300)
+  })
+
   it('يمنع الجرد والتالف لصنف مؤرشف ويعامل المنتج كصنف عادي بعد أرشفة جميع خياراته', async () => {
     const { store, product } = await seedStore()
     await db.products.update(product.id, { quantity: 3, stockValue: 300, lastKnownCost: 100 })
