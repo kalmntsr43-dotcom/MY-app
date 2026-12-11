@@ -354,7 +354,7 @@ export default function App() {
     const message = isBlocked
       ? "يرجى التواصل مع المسؤول لإعادة تفعيل الحساب."
       : isExpired
-        ? "انتهت مدة التجربة المجانية أو الاشتراك. أدخل كود التفعيل الذي حصلت عليه لتجديد صلاحية الحساب. ستبقى بيانات محلك محفوظة."
+        ? "انتهت مدة التجربة المجانية أو الاشتراك. يمكنك تجديد الاشتراك شهريًا (30 يومًا) أو سنويًا (365 يومًا) بكود التفعيل الذي تحصل عليه من الإدارة. ستبقى بيانات محلك محفوظة."
         : "لا يمكن فتح التطبيق حالياً. تواصل مع إدارة التطبيق.";
 
     return (
@@ -412,6 +412,7 @@ export default function App() {
         <button type="button" onClick={() => { setShowActivation((value) => !value); setActivationError(""); }} className="text-sm font-bold text-[#0f2a47] underline underline-offset-4">
           {showActivation ? "إخفاء حقل كود التفعيل" : "لدي كود تفعيل أو أريد تمديد الاشتراك"}
         </button>
+        {showActivation && <p className="mt-2 text-sm">اشتراك شهري (30 يومًا) أو سنوي (365 يومًا). مدة الاشتراك يحددها الكود الصادر من الإدارة؛ لا يوجد خصم تلقائي.</p>}
         {showActivation && (
           <form onSubmit={(event) => { event.preventDefault(); activateSubscription(); }} className="mx-auto mt-3 flex w-full max-w-xl flex-col gap-2 sm:flex-row">
             <input

@@ -1,9 +1,21 @@
 import { useEffect, useState } from 'react'
-import { getSupabaseClient } from '../../supabaseClient'
+import { getActorBoundSupabaseClient, getSupabaseClient } from '../../supabaseClient'
+import { SUBSCRIPTION_PLANS, parseActivationDuration, subscriptionDurationLabel } from '../../domain/subscriptionPlans'
 import { filterAccountAccessRows, isAccountExpiringSoon, parseAccountAccessRows, type AccountAccessRow } from './accountAccessParser'
 
 type AccountRow = AccountAccessRow
-export function AdminScreen() {
+export function AdminScreen({userId}:{userId:string}) {
+  async function adminClient(){
+    const client=await getActorBoundSupabaseClient(userId)
+    const {data,error}=await client.rpc('is_current_user_app_admin')
+    if(error||data!==true)throw new Error('هذه العملية متاحة لمسؤول النظام فقط.')
+    return client
+  }
+  async function assertCurrentAdmin(){
+    const {data,error}=await getSupabaseClient().auth.getSession()
+    if(error||data.session?.user.id!==userId)throw new Error('تغير حساب الإدارة.')
+    await adminClient()
+  }
   const [listError, setListError] = useState('')
   const [search, setSearch] = useState('')
   const [filter, setFilter] = useState('all')
@@ -12,6 +24,7 @@ export function AdminScreen() {
   const [maxRedemptions, setMaxRedemptions] = useState('1')
   const [expiresOn, setExpiresOn] = useState('')
   const [generatedCode, setGeneratedCode] = useState('')
+  const [generatedDuration,setGeneratedDuration]=useState<number|null>(null)
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -21,8 +34,10 @@ export function AdminScreen() {
     setLoading(true)
     setListError('')
     try {
-      const { data, error: rpcError } = await getSupabaseClient().rpc('admin_list_account_access')
+      const client=await adminClient()
+      const { data, error: rpcError } = await client.rpc('admin_list_account_access')
       if (rpcError) throw rpcError
+      await assertCurrentAdmin()
       setAccounts(parseAccountAccessRows(data))
     } catch (caught) {
       setAccounts([])
@@ -38,12 +53,10 @@ export function AdminScreen() {
     setError('')
     setNotice('')
     setGeneratedCode('')
-    const days = Number(durationDays)
+    setGeneratedDuration(null)
+    let days:number
+    try {days=parseActivationDuration(durationDays)} catch(caught){setError(caught instanceof Error?caught.message:'مدة غير صالحة');return}
     const uses = Number(maxRedemptions)
-    if (!Number.isInteger(days) || days < 1 || days > 3650) {
-      setError('مدة الكود يجب أن تكون بين يوم واحد و3650 يوماً.')
-      return
-    }
     if (!Number.isInteger(uses) || uses < 1 || uses > 1000) {
       setError('عدد مرات الاستخدام يجب أن يكون بين 1 و1000.')
       return
@@ -56,14 +69,17 @@ export function AdminScreen() {
     const expiresAt = expiryTimestamp === null ? null : new Date(expiryTimestamp).toISOString()
     setBusy(true)
     try {
-      const { data, error: rpcError } = await getSupabaseClient().rpc('create_activation_code', {
+      const client=await adminClient()
+      const { data, error: rpcError } = await client.rpc('create_activation_code', {
         p_duration_days: days,
         p_max_redemptions: uses,
         p_expires_at: expiresAt,
       })
       if (rpcError) throw rpcError
       if (typeof data !== 'string' || !data) throw new Error('لم يرجع الخادم كود التفعيل.')
+      await assertCurrentAdmin()
       setGeneratedCode(data)
+      setGeneratedDuration(days)
       setNotice('تم إنشاء الكود. انسخه الآن واحفظه؛ لن يظهر كاملاً مرة أخرى.')
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'تعذر إنشاء كود التفعيل')
@@ -80,11 +96,13 @@ export function AdminScreen() {
     setNotice('')
     setBusy(true)
     try {
-      const { error: rpcError } = await getSupabaseClient().rpc('set_account_access_status', {
+      const client=await adminClient()
+      const { error: rpcError } = await client.rpc('set_account_access_status', {
         p_user_id: account.user_id,
         p_status: nextStatus,
       })
       if (rpcError) throw rpcError
+      await assertCurrentAdmin()
       setNotice(nextStatus === 'blocked' ? 'تم إيقاف الحساب.' : 'تم رفع الإيقاف عن الحساب. تبقى صلاحية الدخول مرتبطة بالتجربة أو الاشتراك.')
       await reload()
     } catch (caught) {
@@ -96,6 +114,7 @@ export function AdminScreen() {
 
   async function copyCode() {
     try {
+      await assertCurrentAdmin()
       await navigator.clipboard.writeText(generatedCode)
       setNotice('تم نسخ كود التفعيل.')
     } catch {
@@ -126,6 +145,10 @@ export function AdminScreen() {
           <h2 className="font-extrabold text-[#16324F] dark:text-slate-100">إنشاء كود تفعيل</h2>
           <p className="mt-1 text-xs leading-5 text-slate-500 dark:text-slate-400">حدد مدة الاشتراك وعدد مرات استخدام الكود. يظهر الكود كاملاً مرة واحدة فقط.</p>
         </div>
+        <div className="mt-4 grid grid-cols-2 gap-3" aria-label="باقات الاشتراك">
+          {SUBSCRIPTION_PLANS.map(plan=><button key={plan.id} type="button" aria-pressed={durationDays===String(plan.days)} disabled={busy} onClick={()=>setDurationDays(String(plan.days))} className="ui-button ui-button-secondary flex-col"><strong>{plan.label}</strong><span>{plan.days} يومًا</span></button>)}
+        </div>
+        <p className="mt-2 text-xs">اختر الشهري أو السنوي، أو مدة مخصصة. التفعيل بواسطة الكود وليس خصماً مالياً تلقائياً.</p>
         <div className="mt-4 grid gap-3 sm:grid-cols-[1fr_1fr_1fr_auto]">
           <label className="text-sm font-semibold text-slate-700">مدة الاشتراك بالأيام
             <input type="number" min="1" max="3650" value={durationDays} onChange={(event) => setDurationDays(event.target.value)} className="mt-1 min-h-12 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none transition focus:border-teal-600 focus:ring-4 focus:ring-teal-500/10 dark:border-slate-600 dark:bg-[#102a40] dark:text-slate-100" />
@@ -140,7 +163,7 @@ export function AdminScreen() {
         </div>
         {generatedCode && (
           <div className="mt-4 rounded-2xl border border-emerald-200 bg-emerald-50 p-4 dark:border-emerald-300/20 dark:bg-emerald-300/[0.06]">
-            <p className="text-sm font-extrabold text-emerald-900 dark:text-emerald-200">كود التفعيل الجديد</p>
+            <p className="text-sm font-extrabold text-emerald-900 dark:text-emerald-200">كود التفعيل الجديد{generatedDuration!==null?' · '+subscriptionDurationLabel(generatedDuration):''}</p>
             <div className="mt-2 flex flex-wrap items-center gap-2">
               <input readOnly value={generatedCode} dir="ltr" className="min-h-12 min-w-0 flex-1 rounded-xl border border-emerald-300 bg-white px-3 font-mono font-bold tracking-wider text-slate-900" />
               <button type="button" onClick={() => void copyCode()} className="min-h-12 rounded-xl border border-emerald-400 px-4 font-bold text-emerald-900">نسخ الكود</button>
@@ -205,7 +228,7 @@ export function AdminScreen() {
                   </div>
                   <div className="flex items-center gap-2">
                     <span className={account.status === 'blocked' ? 'rounded-full bg-red-100 px-3 py-1 text-xs font-bold text-red-800' : 'rounded-full bg-emerald-100 px-3 py-1 text-xs font-bold text-emerald-800'}>{account.status === 'blocked' ? 'موقوف' : account.access_mode === 'expired' ? 'غير موقوف · منتهي' : 'نشط'}</span>
-                    <button type="button" disabled={busy || loading} onClick={() => void changeAccountStatus(account)} className="min-h-10 rounded-xl border border-slate-300 bg-white px-3 text-xs font-bold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50 dark:border-slate-600 dark:bg-[#102a40] dark:text-slate-200">{account.status === 'blocked' ? 'رفع الإيقاف' : 'إيقاف الحساب'}</button>
+                    <button type="button" disabled={busy || loading || account.user_id===userId} onClick={() => void changeAccountStatus(account)} className="min-h-10 rounded-xl border border-slate-300 bg-white px-3 text-xs font-bold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50 dark:border-slate-600 dark:bg-[#102a40] dark:text-slate-200">{account.status === 'blocked' ? 'رفع الإيقاف' : 'إيقاف الحساب'}</button>
                   </div>
                 </div>
               </article>

@@ -15,3 +15,6 @@ Confirmed existing: account_access, app_admins, activation_codes (bcrypt hash), 
 
 ## Remaining
 Actual concurrent activation races (same code/last use/block), code management/revocation and audit, admin identity/last-admin recovery review, session expiry refresh, existing anonymous-trial conversion, real browser signup/expiry/renewal/admin acceptance, parity and hosted postchecks. Review existing controls before additions. Physical devices and release deferred.
+
+## Monthly and annual policy — approved by owner
+Monthly 30 days and annual 365 days use the existing duration_days code contract; no duplicate entitlement table or automatic charging. Preserve custom durations and legacy codes; renewals extend the later of trial expiry, current expiry and now. Admin preset buttons and user renewal descriptions are explicit. Actor-bound system-admin requests; monthly/annual SQL regression added. No prices assumed. CI pending.
