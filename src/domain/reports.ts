@@ -44,7 +44,7 @@ export function getReportRange(period: ReportPeriod, date = new Date(), custom?:
 
 export function getPreviousReportRange(range: ReportRange): ReportRange {
   const parseDate = (value: string) => {
-    if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(value)) throw new Error('فترة التقرير غير صالحة للمقارنة')
+    if (!/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(value)) throw new Error('فترة التقرير غير صالحة للمقارنة')
     const date = new Date(value + 'T00:00:00.000Z')
     if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== value) {
       throw new Error('فترة التقرير غير صالحة للمقارنة')
