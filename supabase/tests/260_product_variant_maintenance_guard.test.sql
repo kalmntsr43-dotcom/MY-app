@@ -1,6 +1,6 @@
 begin;
 
-select plan(8);
+select plan(10);
 
 insert into auth.users (
   id,aud,role,email,encrypted_password,email_confirmed_at,
@@ -176,6 +176,36 @@ select is(
    where id='21000000-0000-4000-8000-000000000260'),
   true,
   'archive status is persisted'
+);
+
+-- Simulate the stock restoration already committed by the sale-return/cancellation RPC.
+update public.product_variants
+set quantity=1, stock_value=100, unit_cost=100
+where id='21000000-0000-4000-8000-000000000260';
+
+set local role authenticated;
+select lives_ok(
+  $
+    select public.apply_product_variant_maintenance_sync_event(
+      '10000000-0000-4000-8000-000000000260',
+      '22000000-0000-4000-8000-000000000260',
+      '21000000-0000-4000-8000-000000000260',
+      '20000000-0000-4000-8000-000000000260',
+      'variant-reactivate-after-sale-return-260',
+      'productVariant.updated',
+      '{"id":"22000000-0000-4000-8000-000000000260","storeId":"10000000-0000-4000-8000-000000000260","productId":"20000000-0000-4000-8000-000000000260","sku":"SHOE-40-UPDATED","barcode":null,"size":"40","color":"أسود","model":null,"attributes":{"material":"جلد"},"quantity":1,"stockValue":100,"unitCost":100,"retailPrice":5500,"wholesalePrice":4700,"reorderLevel":3,"archived":true}'::jsonb,
+      '{"id":"22000000-0000-4000-8000-000000000260","storeId":"10000000-0000-4000-8000-000000000260","productId":"20000000-0000-4000-8000-000000000260","sku":"SHOE-40-UPDATED","barcode":null,"size":"40","color":"أسود","model":null,"attributes":{"material":"جلد"},"quantity":1,"stockValue":100,"unitCost":100,"retailPrice":5500,"wholesalePrice":4700,"reorderLevel":3,"archived":false}'::jsonb
+    )
+  $,
+  'archived variant reactivates only after stock has been restored'
+);
+
+reset role;
+select is(
+  (select archived from public.product_variants
+   where id='21000000-0000-4000-8000-000000000260'),
+  false,
+  'reactivation state is persisted'
 );
 
 set local role authenticated;
