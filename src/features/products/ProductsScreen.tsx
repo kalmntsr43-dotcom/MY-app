@@ -112,6 +112,8 @@ export function ProductsScreen({ store }: Props) {
   const [editingVariant, setEditingVariant] = useState<ProductVariant | null>(null)
   const [variantDraft, setVariantDraft] = useState({ size: '', color: '', model: '', sku: '', barcode: '', retailPrice: '', wholesalePrice: '' })
   const [variantAttributeDraft, setVariantAttributeDraft] = useState<Record<string, string>>({})
+  const [newVariantAttributeName, setNewVariantAttributeName] = useState('')
+  const [newVariantAttributeValue, setNewVariantAttributeValue] = useState('')
   const [variantBusy, setVariantBusy] = useState(false)
   const [draft, setDraft] = useState(defaultDraft)
   const [attributeDraft, setAttributeDraft] = useState<Record<string, string>>({})
@@ -289,6 +291,8 @@ export function ProductsScreen({ store }: Props) {
     setEditingVariant(null)
     setVariantDraft({ size: '', color: '', model: '', sku: '', barcode: '', retailPrice: '', wholesalePrice: '' })
     setVariantAttributeDraft({})
+    setNewVariantAttributeName('')
+    setNewVariantAttributeValue('')
     try {
       setProductVariants(await listProductVariants(store.id, product.id))
     } catch (caught) {
@@ -322,6 +326,8 @@ export function ProductsScreen({ store }: Props) {
       setEditingVariant(null)
       setVariantDraft({ size: '', color: '', model: '', sku: '', barcode: '', retailPrice: '', wholesalePrice: '' })
       setVariantAttributeDraft({})
+      setNewVariantAttributeName('')
+      setNewVariantAttributeValue('')
       setNotice(editingVariant ? 'تم تحديث بيانات الخيار مع الحفاظ على حركاته ومخزونه.' : 'تم إنشاء الخيار. سجّل كميته وتكلفته عبر فاتورة شراء.')
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'تعذر إنشاء الخيار')
@@ -338,6 +344,8 @@ export function ProductsScreen({ store }: Props) {
       retailPrice: String(variant.retailPrice), wholesalePrice: String(variant.wholesalePrice),
     })
     setVariantAttributeDraft(Object.fromEntries(Object.entries(variant.attributes ?? {}).map(([key, value]) => [key, String(value)])))
+    setNewVariantAttributeName('')
+    setNewVariantAttributeValue('')
     setError('')
     setNotice('تعديل بيانات الخيار لا يغيّر رصيده أو حركاته السابقة.')
   }
@@ -660,6 +668,30 @@ export function ProductsScreen({ store }: Props) {
                   onChange={(event) => setVariantAttributeDraft((current) => ({ ...current, [field.key]: event.target.value }))} />
               </label>
             ))}
+            <div className="sm:col-span-2 lg:col-span-3 rounded-xl border border-dashed border-slate-300 p-3 dark:border-slate-600">
+              <p className="mb-2 text-sm font-bold text-slate-700 dark:text-slate-200">خصائص مخصصة لهذا الخيار</p>
+              <p className="mb-3 text-xs text-slate-500 dark:text-slate-400">أضف مواصفات إضافية مثل السعة أو نوع القماش أو بلد المنشأ أو أي خاصية أخرى تميز هذا المقاس أو اللون أو الموديل.</p>
+              <div className="grid gap-2 sm:grid-cols-[1fr_1fr_auto]">
+                <input aria-label="اسم خاصية الخيار" className="min-h-11 rounded-xl border px-3 text-sm dark:border-slate-600 dark:bg-slate-900" placeholder="اسم الخاصية، مثل: سعة التخزين" value={newVariantAttributeName} onChange={(event) => setNewVariantAttributeName(event.target.value)} />
+                <input aria-label="قيمة خاصية الخيار" className="min-h-11 rounded-xl border px-3 text-sm dark:border-slate-600 dark:bg-slate-900" placeholder="القيمة، مثل: 256GB" value={newVariantAttributeValue} onChange={(event) => setNewVariantAttributeValue(event.target.value)} />
+                <button type="button" className="min-h-11 rounded-xl border border-[var(--control-focus)] px-4 text-sm font-bold text-[var(--control-focus)]" onClick={() => {
+                  const key = newVariantAttributeName.trim()
+                  const value = newVariantAttributeValue.trim()
+                  if (!key || !value) { setError('اكتب اسم الخاصية وقيمتها أولاً.'); return }
+                  if (Object.prototype.hasOwnProperty.call(variantAttributeDraft, key)) { setError('هذه الخاصية موجودة بالفعل؛ عدّل قيمتها من القائمة.'); return }
+                  setVariantAttributeDraft((current) => ({ ...current, [key]: value }))
+                  setNewVariantAttributeName('')
+                  setNewVariantAttributeValue('')
+                  setError('')
+                }}>إضافة خاصية</button>
+              </div>
+              {Object.entries(variantAttributeDraft).filter(([key]) => !(CATEGORY_VARIANT_FIELDS[variantProduct.category ?? ''] ?? []).some((field) => field.key === key)).map(([key, value]) => (
+                <div key={key} className="mt-2 flex items-center justify-between gap-3 rounded-lg bg-slate-50 px-3 py-2 text-sm dark:bg-slate-900">
+                  <span className="min-w-0 break-words"><strong>{key}:</strong> {String(value)}</span>
+                  <button type="button" aria-label={'حذف خاصية الخيار ' + key} className="shrink-0 rounded-lg px-2 py-1 text-xs font-bold text-red-700" onClick={() => setVariantAttributeDraft((current) => { const next = { ...current }; delete next[key]; return next })}>حذف</button>
+                </div>
+              ))}
+            </div>
             <input className="min-h-11 rounded-xl border px-3 dark:border-slate-700 dark:bg-[#0f2a47]" placeholder="رمز داخلي (اختياري)" value={variantDraft.sku} onChange={(e) => setVariantDraft({ ...variantDraft, sku: e.target.value })} />
             <input className="min-h-11 rounded-xl border px-3 dark:border-slate-700 dark:bg-[#0f2a47]" placeholder="باركود الخيار (اختياري)" value={variantDraft.barcode} onChange={(e) => setVariantDraft({ ...variantDraft, barcode: e.target.value })} />
             <input inputMode="numeric" className="min-h-11 rounded-xl border px-3 dark:border-slate-700 dark:bg-[#0f2a47]" placeholder="سعر التجزئة" value={variantDraft.retailPrice} onChange={(e) => setVariantDraft({ ...variantDraft, retailPrice: e.target.value })} />
