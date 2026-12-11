@@ -42,7 +42,7 @@ export async function listProductVariants(storeId: EntityId, productId: EntityId
 }
 
 export async function createProductVariant(storeId: EntityId, input: ProductVariantInput): Promise<ProductVariant> {
-  return db.transaction('rw', [db.products, db.productVariants, db.syncOutbox], async () => {
+  return db.transaction('rw', [db.products, db.productVariants, db.stores, db.syncOutbox], async () => {
     const product = await db.products.get(input.productId)
     if (!product || product.storeId !== storeId || product.archived) throw new Error('المنتج غير موجود أو غير نشط')
     if (product.unit !== 'piece') throw new Error('المتغيرات حالياً مخصصة للأصناف ذات الوحدات المنفصلة مثل الملابس والأحذية والجوالات والعطور')
@@ -98,7 +98,7 @@ export interface UpdateProductVariantInput extends ProductVariantInput {
 }
 
 export async function updateProductVariant(storeId: EntityId, input: UpdateProductVariantInput): Promise<ProductVariant> {
-  return db.transaction('rw', [db.products, db.productVariants, db.syncOutbox], async () => {
+  return db.transaction('rw', [db.products, db.productVariants, db.stores, db.syncOutbox], async () => {
     const current = await db.productVariants.get(input.variantId)
     if (!current || current.storeId !== storeId || current.productId !== input.productId || current.archived) {
       throw new Error('خيار المنتج غير موجود أو غير نشط')
@@ -139,7 +139,7 @@ export async function updateProductVariant(storeId: EntityId, input: UpdateProdu
 }
 
 export async function archiveProductVariant(storeId: EntityId, variantId: EntityId): Promise<void> {
-  await db.transaction('rw', [db.productVariants, db.stockMovements, db.syncOutbox], async () => {
+  await db.transaction('rw', [db.productVariants, db.stockMovements, db.stores, db.syncOutbox], async () => {
     const variant = await db.productVariants.get(variantId)
     if (!variant || variant.storeId !== storeId || variant.archived) throw new Error('خيار المنتج غير موجود أو مؤرشف')
     if (variant.quantity !== 0 || variant.stockValue !== 0) {

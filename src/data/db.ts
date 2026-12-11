@@ -111,6 +111,8 @@ export interface OperationIntentRecord {
 
 export interface SyncOutboxRecord {
   failureCategory?: 'business_conflict' | 'permanent'
+  /** Local provenance, never a server authorization grant. */
+  actorScope?: { userId: string; role: Store['role'] }
 
   id: string
   storeId: string

@@ -608,7 +608,7 @@ export async function hydrateEmptyStoreFromSnapshot(
       throw new Error('توجد بيانات محلية لهذا المحل؛ لن نستبدلها بالنسخة السحابية.')
     }
 
-    if (existingStore) await db.stores.put({ ...store, role: existingStore.role })
+    if (existingStore) await db.stores.put({ ...store, role: existingStore.role, cacheAccess: existingStore.cacheAccess, syncBootstrap: existingStore.syncBootstrap })
     else await db.stores.add(store)
     if (products.length) await db.products.bulkAdd(products)
     if (productVariants.length) await db.productVariants.bulkAdd(productVariants)

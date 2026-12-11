@@ -779,6 +779,10 @@ export async function applyStoreChangeTransaction(
           throw new Error('تعذر الحفاظ على صلاحية العضو الحالية أثناء تحديث بيانات المحل.')
         }
         normalized.role = existingStore.role
+        // Shared cloud rows never own device-local identity or bootstrap metadata.
+        if (existingStore.cacheAccess) normalized.cacheAccess = existingStore.cacheAccess
+        else delete normalized.cacheAccess
+        if (existingStore.syncBootstrap) normalized.syncBootstrap = existingStore.syncBootstrap
       }
       if (type === 'sale' || type === 'purchase') {
         const previous = await table.get(localId)

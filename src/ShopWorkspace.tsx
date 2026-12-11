@@ -12,7 +12,7 @@ import { createStoreRestoreRequestKey, downloadStoreSnapshot } from './data/stor
 import { getSyncQueueSummary } from './data/syncOutbox'
 import { hydrateEmptyStoreFromSnapshot } from './data/storeHydration'
 import { useWorkspaceTheme } from './components/AppShell'
-import { assertRunningWorkspaceAccess, assertWorkspaceCacheAccess, getAvailableWorkspaceStores, getOfflineOwnerStores, parseActiveWorkspaceRoles, WorkspaceAccessChangedError } from './data/workspaceStores'
+import { getLocalActorScope, assertRunningWorkspaceAccess, assertWorkspaceCacheAccess, getAvailableWorkspaceStores, getOfflineOwnerStores, parseActiveWorkspaceRoles, WorkspaceAccessChangedError } from './data/workspaceStores'
 import { getAppAccess } from './accessGuard'
 import type { OfflineLease } from './data/offlineLease'
 import { subscribeDatabaseLifecycleNotice, type DatabaseLifecycleNotice } from './data/databaseLifecycle'
@@ -210,8 +210,10 @@ export default function ShopWorkspace({ offlineAccess, onOfflineLock }: {
       const epoch = workspaceEpoch.current
       const verify = () => verifyRunningWorkspace(store, epoch)
       await verify()
-      await resolveProductSyncConflict(store.id, productSyncConflict.id, resolution, verify)
-      const result = await processStoreSync(store.id, verify)
+      const scope = getLocalActorScope(store)
+      if (!scope) throw new WorkspaceAccessChangedError()
+      await resolveProductSyncConflict(store.id, productSyncConflict.id, resolution, verify, scope)
+      const result = await processStoreSync(store.id, verify, scope)
       const [queue, conflict] = await Promise.all([getSyncQueueSummary(store.id), getProductSyncConflict(store.id)])
       const product = conflict?.payload.product as Record<string, unknown> | undefined
       setProductSyncConflict(conflict ? { id: conflict.id, name: typeof product?.name === 'string' ? product.name : 'منتج' } : null)
@@ -366,7 +368,9 @@ export default function ShopWorkspace({ offlineAccess, onOfflineLock }: {
         // Push this device's durable outbox before pulling remote transactions.
         // The pull cursor advances only after each complete local transaction commits.
         await verify()
-        const result = await processStoreSync(store.id, verify)
+        const scope = getLocalActorScope(store)
+        if (!scope) throw new WorkspaceAccessChangedError()
+        const result = await processStoreSync(store.id, verify, scope)
         await verify()
         const [refreshedStore, queue, conflict] = await Promise.all([
           db.stores.get(store.id), getSyncQueueSummary(store.id), getProductSyncConflict(store.id),

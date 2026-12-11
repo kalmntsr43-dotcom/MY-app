@@ -1,4 +1,5 @@
-import type { EntityTable } from 'dexie'
+import Dexie, { type EntityTable } from 'dexie'
+import { assertQueuedActor, getLocalActorScope, type LocalActorScope } from './workspaceStores'
 import { db, type SyncEventType, type SyncOutboxRecord } from './db'
 import { classifySyncFailure } from './syncErrors'
 import { syncCausalPredecessors } from './syncCausality'
@@ -10,6 +11,7 @@ export interface QueueSyncEventInput {
   idempotencyKey: string
   payload: Record<string, unknown>
   now?: Date
+  actorScope?: LocalActorScope
 }
 
 export interface SyncQueueSummary {
@@ -68,7 +70,8 @@ export async function enqueueSyncEventInTransaction(
     .equals([input.storeId, input.idempotencyKey])
     .first()
   if (existing) {
-    if (existing.eventType !== input.eventType || JSON.stringify(existing.payload) !== payloadJson) {
+    if (existing.eventType !== input.eventType || JSON.stringify(existing.payload) !== payloadJson ||
+        (input.actorScope && existing.actorScope && (input.actorScope.userId !== existing.actorScope.userId || input.actorScope.role !== existing.actorScope.role))) {
       throw new Error('مفتاح المزامنة مستخدم لعملية مختلفة.')
     }
     return existing
@@ -81,6 +84,7 @@ export async function enqueueSyncEventInTransaction(
     id: input.id ?? crypto.randomUUID(),
     storeId: input.storeId,
     eventType: input.eventType,
+    ...(input.actorScope ? { actorScope: input.actorScope } : {}),
     idempotencyKey: input.idempotencyKey,
     payload: JSON.parse(payloadJson) as Record<string, unknown>,
     ...(causalPredecessorKeys === undefined ? {} : { causalPredecessorKeys }),
@@ -99,9 +103,18 @@ export async function enqueueSyncEventInTransaction(
  * delivery must call enqueueSyncEventInTransaction inside their own transaction.
  */
 export async function enqueueSyncEvent(input: QueueSyncEventInput): Promise<SyncOutboxRecord> {
-  return db.transaction('rw', db.syncOutbox, () =>
-    enqueueSyncEventInTransaction(input, db.syncOutbox),
-  )
+  const parent = Dexie.currentTransaction
+  // Existing low-level outbox-only callers have no tenant metadata; never
+  // invent an actor for their records. All domain producers include stores.
+  const tables = parent && !parent.storeNames.includes('stores') ? [db.syncOutbox] : [db.stores, db.syncOutbox]
+  return db.transaction('rw', tables, async () => {
+    const store = tables.includes(db.stores) ? await db.stores.get(input.storeId) : undefined
+    const actorScope = store ? getLocalActorScope(store) : undefined
+    if (input.actorScope && (!actorScope || input.actorScope.userId !== actorScope.userId || input.actorScope.role !== actorScope.role)) {
+      throw new Error('لا تتطابق هوية العملية مع النسخة المحلية للمحل.')
+    }
+    return enqueueSyncEventInTransaction({ ...input, actorScope }, db.syncOutbox)
+  })
 }
 
 export async function claimSyncEvents(
@@ -110,6 +123,7 @@ export async function claimSyncEvents(
   leaseMs = 30_000,
   now = new Date(),
   eventTypes?: SyncEventType[],
+  actorScope?: LocalActorScope,
 ): Promise<SyncOutboxRecord[]> {
   assertText(storeId, 'المحل', 128)
   if (!Number.isInteger(limit) || limit < 1 || limit > MAX_BATCH_SIZE) {
@@ -122,7 +136,9 @@ export async function claimSyncEvents(
 
   return db.transaction('rw', db.syncOutbox, async () => {
     const nowIso = now.toISOString()
-    const candidates = (await db.syncOutbox.where('storeId').equals(storeId).toArray())
+    const all = await db.syncOutbox.where('storeId').equals(storeId).toArray()
+    if (actorScope) for (const event of all) assertQueuedActor(event, actorScope)
+    const candidates = all
       .filter((event) => !eventTypes || eventTypes.includes(event.eventType))
       .filter((event) => {
         if (event.status === 'pending') return event.nextAttemptAt <= nowIso

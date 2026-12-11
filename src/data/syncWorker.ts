@@ -19,7 +19,7 @@ import { downloadStoreChanges } from './storeChanges'
 import { applyStoreChangeTransaction } from './applyStoreChanges'
 import { createStoreRestoreRequestKey, downloadStoreSnapshot } from './storeSnapshot'
 import { hydrateEmptyStoreFromSnapshot } from './storeHydration'
-import { WorkspaceAccessChangedError, type WorkspaceAccessCheck } from './workspaceStores'
+import { assertQueuedActor, WorkspaceAccessChangedError, type LocalActorScope, type WorkspaceAccessCheck } from './workspaceStores'
 
 const OUTBOX_LEASE_MS = 30_000
 const OUTBOX_HEARTBEAT_MS = 10_000
@@ -963,6 +963,7 @@ export async function processSyncQueue(
   storeId: string,
   limit = 20,
   verify?: WorkspaceAccessCheck,
+  actorScope?: LocalActorScope,
 ): Promise<SyncWorkerSummary> {
   await verify?.()
   const events = await claimSyncEvents(
@@ -971,6 +972,7 @@ export async function processSyncQueue(
     30_000,
     new Date(),
     SUPPORTED_SYNC_EVENTS,
+    actorScope,
   )
   let synced = 0
   let failed = 0
@@ -1021,6 +1023,7 @@ export async function processSyncQueue(
         leaseValid = false
         throw new Error('انتهت مهلة حجز الحدث قبل إرساله؛ ستتم إعادة المحاولة بأمان.')
       }
+      if (actorScope) assertQueuedActor(event, actorScope)
       await applyEvent(event, verify)
       clearInterval(heartbeat)
       if (renewalInFlight) await renewalInFlight
@@ -1067,7 +1070,7 @@ export interface StoreSyncSummary {
  * transactions. A device without a cursor may bootstrap only when its local
  * store has no unsynced business rows; hydration enforces that condition.
  */
-export async function processStoreSync(storeId: string, verify?: WorkspaceAccessCheck): Promise<StoreSyncSummary> {
+export async function processStoreSync(storeId: string, verify?: WorkspaceAccessCheck, actorScope?: LocalActorScope): Promise<StoreSyncSummary> {
   await verify?.()
   const localStore = await db.stores.get(storeId)
   if (!localStore) {
@@ -1214,7 +1217,7 @@ export async function processStoreSync(storeId: string, verify?: WorkspaceAccess
     }
   }
 
-  const push = await processSyncQueue(storeId, 20, verify)
+  const push = await processSyncQueue(storeId, 20, verify, actorScope)
   await verify?.()
   if (push.remaining > 0) {
     const remainingEvents = await db.syncOutbox.where('storeId').equals(storeId).toArray()
@@ -1334,6 +1337,7 @@ export async function resolveProductSyncConflict(
   eventId: string,
   resolution: ProductConflictResolution,
   verify?: WorkspaceAccessCheck,
+  actorScope?: LocalActorScope,
 ): Promise<void> {
   await verify?.()
   const event = await db.syncOutbox.get(eventId)
@@ -1341,6 +1345,7 @@ export async function resolveProductSyncConflict(
     throw new Error('لم يعد تعارض المنتج المحدد موجوداً؛ حدّث حالة المزامنة وحاول مجدداً.')
   }
 
+  if (actorScope) assertQueuedActor(event, actorScope)
   const product = asRecord(event.payload.product, 'المنتج المحلي المتعارض')
   const localId = requiredString(product.id, 'معرّف المنتج المحلي')
   if (product.storeId !== storeId) throw new Error('المنتج المتعارض لا ينتمي للمحل الحالي.')

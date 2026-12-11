@@ -21,7 +21,8 @@ export function getAvailableWorkspaceStores(
 /** Cold offline start never grants a local role from an untrusted archive. */
 export function getOfflineOwnerStores(localStores: Store[], permittedStoreIds: ReadonlySet<string>, userId: string, cursorStoreIds: ReadonlySet<string>): Store[] {
   return localStores.filter(store => store.onboardingCompleted === true && store.syncStatus === 'linked' &&
-    store.ownerUserId === userId && store.role === 'owner' && permittedStoreIds.has(store.id) && cursorStoreIds.has(store.id))
+    store.ownerUserId === userId && store.role === 'owner' &&
+    (!store.cacheAccess || (store.cacheAccess.userId === userId && store.cacheAccess.role === 'owner')) && permittedStoreIds.has(store.id) && cursorStoreIds.has(store.id))
 }
 
 /** Validate the membership response instead of trusting cached presentation roles. */
@@ -43,7 +44,8 @@ export function parseActiveWorkspaceRoles(rows: readonly { store_id: unknown; ro
  */
 export function assertWorkspaceCacheAccess(store: Store, roles: ReadonlyMap<string, Role>, userId: string): void {
   const role = roles.get(store.id)
-  if (!role && store.syncStatus === 'pending_link' && store.ownerUserId === userId && store.role === 'owner') return
+  if (!role && store.syncStatus === 'pending_link' && store.ownerUserId === userId && store.role === 'owner' &&
+      (!store.cacheAccess || (store.cacheAccess.userId === userId && store.cacheAccess.role === 'owner'))) return
   if (!role || store.role !== role ||
       (store.cacheAccess ? store.cacheAccess.userId !== userId || store.cacheAccess.role !== role
         : role !== 'owner' || store.ownerUserId !== userId)) {
@@ -72,4 +74,26 @@ export function assertRunningWorkspaceAccess(
   if (store.syncStatus === 'pending_link' && store.role === 'owner' &&
       !store.syncBootstrap?.snapshotId && (serverRole === null || serverRole === 'owner')) return
   if (serverRole !== store.role) throw new WorkspaceAccessChangedError()
+}
+
+export type LocalActorScope = NonNullable<Store['cacheAccess']>
+export function getLocalActorScope(store: Store): LocalActorScope | undefined {
+  if (store.cacheAccess && store.cacheAccess.role === store.role && store.cacheAccess.userId) return store.cacheAccess
+  if (!store.cacheAccess && store.role === 'owner' && store.ownerUserId) return {userId:store.ownerUserId,role:'owner'}
+  return undefined
+}
+export class QueuedActorMismatchError extends WorkspaceAccessChangedError {
+  constructor() {
+    super()
+    this.name='QueuedActorMismatchError'
+    this.message='توجد عمليات محلية بهوية أو صلاحية مختلفة؛ أبقيناها دون إرسال. يلزم فتح النسخة الأصلية أو مراجعتها بأمان.'
+  }
+}
+/** Never relabel a staff operation. Legacy unscoped events remain usable only
+ * from an owner cache already verified by the workspace, to preserve the
+ * pre-Stage-6 single-owner workflow. They are not proven per-event attribution. */
+export function assertQueuedActor(event: {actorScope?:LocalActorScope}, expected:LocalActorScope):void {
+  if (!expected.userId || (event.actorScope ?
+    event.actorScope.userId!==expected.userId || event.actorScope.role!==expected.role
+    : expected.role!=='owner')) throw new QueuedActorMismatchError()
 }

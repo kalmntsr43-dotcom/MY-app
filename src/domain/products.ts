@@ -119,13 +119,13 @@ async function saveProductInTransaction(
 }
 
 export async function saveProduct(storeId: EntityId, input: ProductInput, id?: EntityId): Promise<Product> {
-  return db.transaction('rw', [db.products, db.productVariants, db.stockMovements, db.syncOutbox], () =>
+  return db.transaction('rw', [db.products, db.productVariants, db.stockMovements, db.stores, db.syncOutbox], () =>
     saveProductInTransaction(storeId, input, id),
   )
 }
 
 export async function archiveProduct(storeId: EntityId, id: EntityId): Promise<void> {
-  await db.transaction('rw', [db.products, db.productVariants, db.syncOutbox], async () => {
+  await db.transaction('rw', [db.products, db.productVariants, db.stores, db.syncOutbox], async () => {
     const product = await db.products.get(id)
     if (!product || product.storeId !== storeId) throw new Error('الصنف غير موجود')
     if (product.quantity !== 0 || product.stockValue !== 0) {
@@ -259,7 +259,7 @@ export async function importProductCsv(storeId: EntityId, text: string): Promise
   const preview = previewProductCsv(text)
   if (preview.length === 0) throw new Error('ملف CSV لا يحتوي على منتجات')
   if (preview.some((row) => row.error)) throw new Error('يوجد أخطاء في ملف CSV؛ لم يتم حفظ أي صف')
-  return db.transaction('rw', [db.products, db.productVariants, db.stockMovements, db.syncOutbox], async () => {
+  return db.transaction('rw', [db.products, db.productVariants, db.stockMovements, db.stores, db.syncOutbox], async () => {
     for (const row of preview) {
       await saveProductInTransaction(storeId, {
         name: row.name,

@@ -31,7 +31,7 @@ export async function createCustomer(input: CreateCustomerInput): Promise<Custom
     creditLimit,
     balance: 0,
   }
-  await db.transaction('rw', [db.customers, db.syncOutbox], async () => {
+  await db.transaction('rw', [db.customers, db.stores, db.syncOutbox], async () => {
     await db.customers.put(customer)
     await enqueueSyncEvent({
       storeId: input.storeId,
@@ -56,7 +56,7 @@ export async function createSupplier(input: CreateSupplierInput): Promise<Suppli
     phone: input.phone?.trim() || undefined,
     balance: 0,
   }
-  await db.transaction('rw', [db.suppliers, db.syncOutbox], async () => {
+  await db.transaction('rw', [db.suppliers, db.stores, db.syncOutbox], async () => {
     await db.suppliers.put(supplier)
     await enqueueSyncEvent({
       storeId: input.storeId,

@@ -595,3 +595,26 @@ describe('durable sync outbox queue', () => {
   })
 
 })
+
+
+describe('Stage 6 durable event actor scope',()=>{
+  const ownerScope={userId:'owner-a',role:'owner'} as const
+  const staffScope={userId:'staff-a',role:'cashier'} as const
+  const localStore={id:'actor-store',storeId:'actor-store',name:'محل',activity:'mixed',role:'owner',ownerUserId:'owner-a',syncStatus:'linked',onboardingCompleted:true,preventNegativeStock:true,createdAt:'2026-12-01T00:00:00Z',updatedAt:'2026-12-01T00:00:00Z'} as const
+  it('persists the cache actor atomically and blocks a different actor or role without claiming',async()=>{
+    await db.stores.put({...localStore,role:'cashier',cacheAccess:staffScope})
+    const event=await enqueueSyncEvent({storeId:localStore.id,eventType:'customer.created',idempotencyKey:'actor-key',payload:{customer:{id:'customer-a'}}})
+    expect(event.actorScope).toEqual(staffScope)
+    await expect(claimSyncEvents(localStore.id,20,30000,new Date(),undefined,ownerScope)).rejects.toThrow()
+    await expect(claimSyncEvents(localStore.id,20,30000,new Date(),undefined,{userId:staffScope.userId,role:'manager'})).rejects.toThrow()
+    expect(await db.syncOutbox.get(event.id)).toMatchObject({status:'pending',attempts:0,actorScope:staffScope})
+    expect(await claimSyncEvents(localStore.id,20,30000,new Date(),undefined,staffScope)).toHaveLength(1)
+  })
+  it('preserves legacy unscoped operations but never sends them as staff',async()=>{
+    const event=await enqueueSyncEvent({storeId:localStore.id,eventType:'customer.created',idempotencyKey:'legacy-key',payload:{}})
+    expect(event.actorScope).toBeUndefined()
+    await expect(claimSyncEvents(localStore.id,20,30000,new Date(),undefined,staffScope)).rejects.toThrow()
+    expect(await db.syncOutbox.get(event.id)).toMatchObject({status:'pending'})
+    expect(await claimSyncEvents(localStore.id,20,30000,new Date(),undefined,ownerScope)).toHaveLength(1)
+  })
+})
