@@ -13,6 +13,7 @@ import { getMissingSyncDependencies } from './syncDependencies'
 import { productIds } from './syncCausality'
 import { getSyncEntityMapping, saveSyncEntityMapping } from './syncEntityMap'
 import { db } from './db'
+import { planInvoiceMovements, resolveInvoiceMovementReceipts } from './invoiceMovementReceipts'
 import type { SyncEntityType, SyncEventType, SyncOutboxRecord } from './db'
 import { downloadStoreChanges } from './storeChanges'
 import { applyStoreChangeTransaction } from './applyStoreChanges'
@@ -244,6 +245,7 @@ async function applyEvent(event: SyncOutboxRecord): Promise<void> {
   let localId: string
   let entityType = expectedEntityType(event.eventType)
   let openingMovementId: string | undefined
+  let invoiceMovementPlan: ReturnType<typeof planInvoiceMovements> | undefined
 
   if (event.eventType === 'inventory.damage_created') {
     const damage = asRecord(payload.damage, 'سجل التلف')
@@ -605,6 +607,7 @@ async function applyEvent(event: SyncOutboxRecord): Promise<void> {
     const remoteCustomerId = sale.customerId
       ? await requireRemoteId(event.storeId, 'customer', requiredString(sale.customerId, 'معرّف العميل'), 'العميل')
       : null
+    invoiceMovementPlan = planInvoiceMovements('sale', event.storeId, sale, payload)
     entityType = 'sale'
     functionName = 'apply_sale_sync_event'
     args = {
@@ -633,6 +636,7 @@ async function applyEvent(event: SyncOutboxRecord): Promise<void> {
     const remoteSupplierId = purchase.supplierId
       ? await requireRemoteId(event.storeId, 'supplier', requiredString(purchase.supplierId, 'معرّف المورد'), 'المورد')
       : null
+    invoiceMovementPlan = planInvoiceMovements('purchase', event.storeId, purchase, payload)
     entityType = 'purchase'
     functionName = 'apply_purchase_sync_event'
     args = {
@@ -849,6 +853,11 @@ async function applyEvent(event: SyncOutboxRecord): Promise<void> {
     if (localTotal !== remoteTotal) {
       throw new Error('قيمة المرتجع في الخادم لا تطابق الدفتر المحلي؛ تم إيقاف تأكيد الحدث للمراجعة.')
     }
+  }
+
+  const movementMappings = invoiceMovementPlan ? resolveInvoiceMovementReceipts(invoiceMovementPlan, result) : []
+  for (const mapping of movementMappings) {
+    await saveSyncEntityMapping({ storeId: event.storeId, ...mapping })
   }
 
   if (entityType === 'dayClose') {

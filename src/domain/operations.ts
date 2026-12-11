@@ -528,7 +528,7 @@ export async function createSale(input: SaleInput): Promise<Sale> {
     for (const { line, carryingValueImpact } of saleLineResults) {
       await db.stockMovements.put({
         id: crypto.randomUUID(), storeId: input.storeId, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(),
-        dateKey, productId: line.productId, variantId: line.variantId, type: 'sale', quantityChange: -line.quantity, costImpact: -line.cost, carryingValueImpact, referenceId: sale.id,
+        dateKey, productId: line.productId, variantId: line.variantId, type: 'sale', quantityChange: -line.quantity, costImpact: -line.cost, carryingValueImpact, referenceId: sale.id, sourceLineId: line.lineId,
       })
     }
 
@@ -696,7 +696,7 @@ export async function createPurchase(input: PurchaseInput): Promise<Purchase> {
     const purchase: Purchase = { ...base(input.storeId), dateKey, supplierId: input.supplierId, lines: persistedLines, total, cashPaid: input.cashPaid, creditPaid: input.creditPaid, status: 'confirmed', idempotencyKey: input.idempotencyKey }
     await db.purchases.put(purchase)
     for (const [index, line] of persistedLines.entries()) {
-      await db.stockMovements.put({ ...base(input.storeId), dateKey, productId: line.productId, variantId: line.variantId, type: 'purchase', quantityChange: line.quantity, costImpact: line.lineTotal, carryingValueImpact: purchaseCarryingChanges[index], referenceId: purchase.id })
+      await db.stockMovements.put({ ...base(input.storeId), dateKey, productId: line.productId, variantId: line.variantId, type: 'purchase', quantityChange: line.quantity, costImpact: line.lineTotal, carryingValueImpact: purchaseCarryingChanges[index], referenceId: purchase.id, sourceLineId: line.lineId })
     }
 
     if (input.cashPaid > 0) {

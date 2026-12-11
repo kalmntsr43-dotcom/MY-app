@@ -265,6 +265,8 @@ try {
     assert.equal(value.sales.length, 1)
     assert.equal(value.purchases.length, 1)
     assert.equal(value.stockMovements.length, 2)
+    assert.equal(value.movements.filter(row => row.type === 'purchase').length, 1)
+    assert.equal(value.movements.filter(row => row.type === 'sale').length, 1)
     assert.equal(value.outbox.length, 0)
   }
   assert.equal(invoiceA.cursor.revision, invoiceB.cursor.revision)

@@ -344,6 +344,8 @@ export interface SuspendedCart extends BaseRecord {
 }
 
 export interface StockMovement extends BaseRecord {
+  /** Stable invoice line identity for stock movement receipts. */
+  sourceLineId?: EntityId
   dateKey: string
   productId: EntityId
   variantId?: EntityId

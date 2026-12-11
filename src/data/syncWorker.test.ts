@@ -181,6 +181,8 @@ function mockRpc() {
           localId: args.p_local_sale_id,
           remoteId: '80000000-0000-4000-8000-000000000001',
           debtRemoteId: '81000000-0000-4000-8000-000000000001',
+          stockMovementReceipts: (args.p_lines as Array<{line_id: string}>).map(l => ({lineId: l.line_id, remoteId: 'stock-' + l.line_id})),
+          cashMovementRemoteId: Number(args.p_cash_paid) > 0 ? 'cash-' + args.p_event_key : null,
         },
         error: null,
       }
@@ -193,6 +195,8 @@ function mockRpc() {
           localId: args.p_local_purchase_id,
           remoteId: '82000000-0000-4000-8000-000000000001',
           debtRemoteId: '83000000-0000-4000-8000-000000000001',
+          stockMovementReceipts: (args.p_lines as Array<{line_id: string}>).map(l => ({lineId: l.line_id, remoteId: 'stock-' + l.line_id})),
+          cashMovementRemoteId: Number(args.p_cash_paid) > 0 ? 'cash-' + args.p_event_key : null,
         },
         error: null,
       }
@@ -773,13 +777,13 @@ describe('ordered sync worker', () => {
         lineId, productId, variantId, variantLabelSnapshot: '40 / أسود',
         categorySnapshot: 'أحذية', quantity: 1, enteredQuantity: 1,
         enteredUnit: 'piece', conversionFactorSnapshot: 1,
-        unitPrice: 5000, lineTotal: 5000,
+        unitPrice: 5000, lineTotal: 5000, cost: 1000,
       }],
     }
     await enqueueSyncEvent({
       storeId: STORE_ID, eventType: 'sale.created',
       idempotencyKey: sale.idempotencyKey,
-      payload: { schemaVersion: 1, sale, debts: [], cashMovements: [] },
+      payload: { schemaVersion: 1, sale, debts: [], stockMovements: [{ id: 'variant-stock', storeId: STORE_ID, referenceId: saleId, sourceLineId: lineId, productId, variantId, type: 'sale', quantityChange: -1, costImpact: -1000 }], cashMovements: [{ id: 'variant-cash', storeId: STORE_ID, referenceId: saleId, type: 'sale', amount: 5000, direction: 'in' }] },
     })
 
     const result = await processSyncQueue(STORE_ID)
@@ -1585,7 +1589,8 @@ describe('ordered sync worker', () => {
         schemaVersion: 1,
         sale,
         debts: [debt],
-        cashMovements: [{ id: 'cash-movement-1' }],
+        stockMovements: [{ id: 'sale-stock-1', storeId: STORE_ID, referenceId: saleId, sourceLineId: lineId, productId, type: 'sale', quantityChange: -1, costImpact: -40 }],
+        cashMovements: [{ id: 'cash-movement-1', storeId: STORE_ID, referenceId: saleId, type: 'sale', amount: 50, direction: 'in' }],
         cashAccount: { id: cashId },
       },
     })
@@ -1615,6 +1620,8 @@ describe('ordered sync worker', () => {
       remoteId: '80000000-0000-4000-8000-000000000001',
     })
     expect(await getSyncEntityMapping(STORE_ID, 'saleLine', lineId)).toMatchObject({ remoteId: lineId })
+    expect(await getSyncEntityMapping(STORE_ID, 'stockMovement', 'sale-stock-1')).toMatchObject({ remoteId: 'stock-' + lineId })
+    expect(await getSyncEntityMapping(STORE_ID, 'cashMovement', 'cash-movement-1')).toMatchObject({ remoteId: 'cash-' + sale.idempotencyKey })
     expect(await getSyncEntityMapping(STORE_ID, 'debt', debtId)).toMatchObject({
       remoteId: '81000000-0000-4000-8000-000000000001',
     })
@@ -1732,7 +1739,7 @@ describe('ordered sync worker', () => {
       storeId: STORE_ID,
       eventType: 'purchase.created',
       idempotencyKey: purchase.idempotencyKey,
-      payload: { schemaVersion: 1, purchase, debts: [debt], cashMovements: [] },
+      payload: { schemaVersion: 1, purchase, debts: [debt], stockMovements: [{ id: 'purchase-stock-1', storeId: STORE_ID, referenceId: purchaseId, sourceLineId: lineId, productId, variantId, type: 'purchase', quantityChange: 2, costImpact: 200 }], cashMovements: [] },
     })
 
     const result = await processSyncQueue(STORE_ID)

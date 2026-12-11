@@ -83,3 +83,6 @@ Applied the exact tested catalog guard SQL to the approved live project through 
 
 ## Sixteenth checkpoint — real offline invoices
 Extend real two-device browser acceptance with an offline cash purchase of four units for 400 YER on A, then an offline cash sale of two units for 400 YER on B with intentionally dropped acknowledgement and same-key retry. Assert one cloud sale and purchase, two stock movements, equal quantity 2, carrying value 200, cash 825, empty outboxes and equal cursors. This is not yet a passed scenario until CI returns success; no live test data.
+
+## Stage 5 invoice movement identity gate
+Run 48839947251 reproduced a duplicate local stock movement (3 instead of 2) after offline purchase and sale, despite correct invoice counts, cash and stock values. Added sourceLineId for new invoice movements, strict local association validation and receipt mapping before acknowledgement. SQL candidate extends existing wrappers with movement identities scoped to store, invoice, operation key and invoice line. Old ambiguous movements remain queued for review; previously synchronized duplicate records are not automatically deleted. Candidate is generated and exercised in isolated CI only; do not apply to live before success. Browser also asserts one cash movement per invoice.

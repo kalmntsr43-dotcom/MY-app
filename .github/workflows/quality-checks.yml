@@ -75,6 +75,13 @@ jobs:
         uses: supabase/setup-cli@v1
         with:
           version: 3.5.0
+      - name: Generate Stage 5 invoice movement receipt migration in isolated checkout
+        run: |
+          supabase migration new stage5_invoice_movement_receipts
+          migration=$(find supabase/migrations -name '*_stage5_invoice_movement_receipts.sql' -print -quit)
+          test -n "$migration"
+          cp supabase/diagnostics/stage5_invoice_movement_receipts_candidate.sql "$migration"
+          echo "Candidate migration: $migration" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Start isolated local Supabase
         run: supabase start -x studio,mailpit,vector,logflare,edge-runtime
       - name: Apply every migration from an empty database
