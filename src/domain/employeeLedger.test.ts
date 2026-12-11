@@ -9,6 +9,7 @@ const timestamp = '2026-12-10T00:00:00.000Z'
 beforeEach(async () => {
   await db.delete()
   await db.open()
+  await db.cashAccounts.put({ id: 'cash-1', storeId: 'store-1', balance: 5000, openingBalance: 5000, openedDateKey: '2026-12-10', createdAt: timestamp, updatedAt: timestamp })
   await db.employees.put({
     id: 'employee-1',
     storeId: 'store-1',
@@ -204,5 +205,32 @@ describe('period payroll expense', () => {
     expect(calculatePeriodPayrollExpense(rows, 'store-1', '2026-12-10', '2026-12-10')).toBe(-5000)
     expect(calculatePeriodPayrollExpense(rows, 'store-1', '2026-12-09', '2026-12-10')).toBe(0)
     expect(() => calculatePeriodPayrollExpense([rows[1]], 'store-1', '2026-12-10', '2026-12-10')).toThrow()
+  })
+})
+
+describe('local employee cash integration', () => {
+  const base = { storeId: 'store-1', employeeId: 'employee-1', dateKey: '2026-12-10', description: 'test' }
+  it('posts cash once, reverses once, and does not charge accruals', async () => {
+    await postEmployeeMovement({...base, movementType: 'bonus_accrual', amountYer: 9000})
+    expect((await db.cashAccounts.get('cash-1'))?.balance).toBe(5000)
+    const input = {...base, movementType: 'payment' as const, amountYer: 2000, idempotencyKey: 'cash-pay'}
+    const payment = await postEmployeeMovement(input)
+    await postEmployeeMovement(input)
+    expect((await db.cashAccounts.get('cash-1'))?.balance).toBe(3000)
+    await reverseEmployeeMovement('store-1','employee-1',payment.id,'test')
+    await reverseEmployeeMovement('store-1','employee-1',payment.id,'test')
+    expect((await db.cashAccounts.get('cash-1'))?.balance).toBe(5000)
+    expect(await db.cashMovements.count()).toBe(2)
+  })
+  it('rejects insufficient cash without saving a ledger entry', async () => {
+    await expect(postEmployeeMovement({...base, movementType:'advance_issued', amountYer:6000})).rejects.toThrow('المبلغ أكبر من الموجود في الصندوق.')
+    expect(await db.employeeLedgerEntries.count()).toBe(0)
+    expect(await db.cashMovements.count()).toBe(0)
+    expect((await db.cashAccounts.get('cash-1'))?.balance).toBe(5000)
+  })
+  it('returns cash when an advance is repaid', async () => {
+    await postEmployeeMovement({...base, movementType:'advance_issued', amountYer:2000})
+    await postEmployeeMovement({...base, movementType:'advance_repayment', amountYer:1000})
+    expect((await db.cashAccounts.get('cash-1'))?.balance).toBe(4000)
   })
 })
