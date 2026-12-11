@@ -14,7 +14,7 @@ The dedicated employee cloud API already supports idempotent retries for employe
 - Serialized identical intents with a transaction-scoped advisory lock before checking the existing result.
 - Exact retries return the original pay-term ID; reuse of the same key with a changed employee, frequency, amount, unit, standard-units count, or effective date is rejected.
 - Preserved owner/manager authorization, employee-row locking, interval overlap checks, and atomic closure of the previous open agreement.
-- Updated the client to reuse a pending key for the same form intent and clear it only after a successful refresh.
+- Updated the client to reuse a pending key for the same form intent across reloads, storing only a one-way fingerprint plus the key in local storage; the pending key is cleared only after a successful refresh.
 - Expanded the employee SQL regression suite with exact-replay, changed-payload rejection, and single-row assertions.
 
 ## Production change
