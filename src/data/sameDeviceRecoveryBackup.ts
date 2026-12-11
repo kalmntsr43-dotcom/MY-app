@@ -360,6 +360,31 @@ export async function restoreSameDeviceRecoveryBackup(
         throw new Error('توجد عمليات محلية أحدث أو مختلفة عن النسخة؛ احتفظنا بها. صدّر نسخة حديثة وراجع العمليات قبل الاستعادة.')
       }
     }
+    // Acknowledged events no longer live in the Outbox. Also protect the
+    // durable cursor, mappings and every surviving business/audit row from
+    // rollback. An archive may fill missing rows, never replace a divergent
+    // surviving row or remove a store that was created after export.
+    const archivedCursors = new Map(backup.tables.syncCursors.map(raw => {
+      const row = raw as Record<string, unknown>
+      return [row.storeId, row.revision]
+    }))
+    for (const cursor of await db.syncCursors.toArray()) {
+      const revision = archivedCursors.get(cursor.storeId)
+      if (typeof revision !== 'number' || revision < cursor.revision) {
+        throw new Error('مؤشر المزامنة الحالي أحدث من النسخة أو غير موجود فيها؛ لم نغيّر البيانات.')
+      }
+    }
+    for (const name of tableNames) {
+      if (name === 'syncOutbox' || name === 'operationIntents' || name === 'syncCursors') continue
+      const archived = new Map(backup.tables[name].map(raw => {
+        const row = raw as Record<string, unknown>
+        return [row.id, canonicalJson(row)]
+      }))
+      const current = await db.table(name).toArray()
+      if (current.some(row => archived.get(row.id) !== canonicalJson(row))) {
+        throw new Error('توجد سجلات محلية أحدث أو مختلفة عن النسخة في ' + name + '؛ لم نغيّر البيانات.')
+      }
+    }
     for (const name of tableNames) await db.table(name).clear()
 
     for (const name of tableNames) {

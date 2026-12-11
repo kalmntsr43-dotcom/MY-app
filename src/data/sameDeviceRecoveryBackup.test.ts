@@ -43,6 +43,33 @@ describe('استعادة النسخة على الجهاز نفسه', () => {
     expect((await validateSameDeviceRecoveryBackup(backup, deviceId)).valid).toBe(true)
   })
 
+  it('rejects rollback of a newer acknowledged cursor even with an empty outbox', async () => {
+    await seedStore()
+    await db.syncCursors.put({storeId:'store-1',revision:7,updatedAt:timestamp})
+    const backup = await createSameDeviceRecoveryBackup(deviceId)
+    await db.syncCursors.put({storeId:'store-1',revision:8,updatedAt:timestamp})
+    await expect(restoreSameDeviceRecoveryBackup(backup,deviceId)).rejects.toThrow('مؤشر المزامنة الحالي أحدث')
+    expect(await db.syncCursors.get('store-1')).toMatchObject({revision:8})
+    expect(await db.syncOutbox.count()).toBe(0)
+  })
+
+  it('preserves acknowledged and legacy business rows absent from an old archive', async () => {
+    await seedStore()
+    const backup = await createSameDeviceRecoveryBackup(deviceId)
+    await db.customers.add({id:'new-customer',storeId:'store-1',name:'new',balance:0,creditLimit:0,createdAt:timestamp,updatedAt:timestamp})
+    await expect(restoreSameDeviceRecoveryBackup(backup,deviceId)).rejects.toThrow('سجلات محلية أحدث')
+    expect(await db.customers.get('new-customer')).toMatchObject({name:'new'})
+    expect(await db.stores.count()).toBe(1)
+  })
+
+  it('does not overwrite an edited surviving row with an older archive', async () => {
+    await seedStore()
+    const backup = await createSameDeviceRecoveryBackup(deviceId)
+    await db.stores.update('store-1',{name:'edited after export'})
+    await expect(restoreSameDeviceRecoveryBackup(backup,deviceId)).rejects.toThrow('سجلات محلية أحدث')
+    expect(await db.stores.get('store-1')).toMatchObject({name:'edited after export'})
+  })
+
   it('يرفض هوية جهاز مختلفة قبل أي تغيير في قاعدة البيانات', async () => {
     await seedStore()
     const backup = await createSameDeviceRecoveryBackup(deviceId)
