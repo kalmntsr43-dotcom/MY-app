@@ -267,3 +267,14 @@ it('keeps return-only suppliers in financial totals but excludes them from price
   expect(report.supplierPurchaseAnalysis[0]).toMatchObject({ supplierId: 'supplier-return-only', invoiceCount: 0, returnedAmount: 500, netPurchaseAmount: -500 })
   expect(report.productPurchaseAnalysis[0]).toMatchObject({ netQuantity: -1, netAmount: -500, supplierComparison: [] })
 })
+
+it('attributes legacy returns to the original variant and category even outside the report period', async () => {
+  const timestamp = new Date().toISOString()
+  const base = { storeId: 's1', createdAt: timestamp, updatedAt: timestamp }
+  await db.sales.put({...base,id:'legacy-sale',dateKey:'2026-12-05',status:'confirmed',idempotencyKey:'legacy-sale-key',subtotal:500,discount:0,total:500,cashPaid:500,creditPaid:0,lines:[{lineId:'legacy-line',productId:'p1',variantId:'v1',variantLabelSnapshot:'أحمر',categorySnapshot:'ملابس',quantity:1,enteredQuantity:1,enteredUnit:'piece',unitPrice:500,lineTotal:500,cost:300,costKnown:true}]})
+  await db.saleReturns.put({...base,id:'legacy-return',dateKey:'2026-12-06',saleId:'legacy-sale',lines:[{saleLineId:'legacy-line',productId:'p1',quantity:1,amount:500,cost:300}],totalAmount:500,refundMode:'cash',idempotencyKey:'legacy-return-key'})
+  const report = await buildStoreReport('s1','today',new Date('2026-12-06T12:00:00+03:00'))
+  expect(report.categoryProfitability.find(row=>row.category==='ملابس')?.netSales).toBe(-500)
+  expect(report.variantProfitability[0]).toMatchObject({netSales:-500,netCost:-300,grossProfit:-200})
+  expect(report.variantProfitability[0].name).toContain('أحمر')
+})
