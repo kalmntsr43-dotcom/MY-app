@@ -356,7 +356,7 @@ export default function ShopWorkspace() {
     const groups = navigationGroups.map((group) => ({
       ...group,
       items: group.items
-        .filter((item) => item.to !== '/restaurant')
+        .filter((item) => item.to !== '/restaurant' && !(store?.activity === 'restaurant' && item.to === '/pos'))
         .map((item) => item.to === '/' && store?.activity === 'restaurant'
           ? { ...item, label: 'المطعم والطلبات', mobile: 'المطعم', icon: ChefHat }
           : item),
@@ -531,7 +531,7 @@ export default function ShopWorkspace() {
           <Suspense fallback={<LoadingWorkspace />}>
             <Routes key={store.id}>
               <Route path="/" element={store.activity === 'restaurant' ? <RestaurantScreen key={store.id} store={store} /> : <HomeDashboard store={store} />} />
-              <Route path="/pos" element={<QuickSaleScreen store={store} />} />
+              <Route path="/pos" element={store.activity === 'restaurant' ? <Navigate to="/" replace /> : <QuickSaleScreen store={store} />} />
               <Route path="/restaurant" element={<Navigate to="/" replace />} />
               <Route path="/products" element={<ProductsScreen store={store} />} />
               <Route path="/purchases" element={<PurchasesScreen store={store} />} />
