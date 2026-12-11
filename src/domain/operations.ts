@@ -1040,7 +1040,7 @@ export async function createSaleReturn(input: SaleReturnInput): Promise<SaleRetu
       totalAmount += amount
       totalCost += cost
       if (!Number.isSafeInteger(totalAmount) || !Number.isSafeInteger(totalCost)) throw new Error('إجمالي المرتجع أكبر من الحد المسموح')
-      returnedLines.push({ saleLineId: sourceLine.lineId, productId: request.productId, quantity, amount, cost })
+      returnedLines.push({ saleLineId: sourceLine.lineId, productId: request.productId, variantId: sourceLine.variantId, quantity, amount, cost })
 
       const product = await db.products.get(request.productId)
       if (!product) throw new Error('الصنف غير موجود')
