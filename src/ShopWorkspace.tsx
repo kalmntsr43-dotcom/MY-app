@@ -529,7 +529,7 @@ export default function ShopWorkspace() {
 
         <main id="workspace-content" className="min-w-0 flex-1 pb-24 lg:pb-8">
           <Suspense fallback={<LoadingWorkspace />}>
-            <Routes>
+            <Routes key={store.id}>
               <Route path="/" element={store.activity === 'restaurant' ? <RestaurantScreen key={store.id} store={store} /> : <HomeDashboard store={store} />} />
               <Route path="/pos" element={<QuickSaleScreen store={store} />} />
               <Route path="/restaurant" element={<Navigate to="/" replace />} />
