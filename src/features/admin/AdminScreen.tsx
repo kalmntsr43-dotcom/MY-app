@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { getSupabaseClient } from '../../supabaseClient'
-import { parseAccountAccessRows, type AccountAccessRow } from './accountAccessParser'
+import { isAccountExpiringSoon, parseAccountAccessRows, type AccountAccessRow } from './accountAccessParser'
 
 type AccountRow = AccountAccessRow
 export function AdminScreen() {
@@ -105,11 +105,10 @@ export function AdminScreen() {
 
   const counts = { trial: 0, subscription: 0, expired: 0, blocked: 0 }
   for (const account of accounts) counts[account.access_mode] += 1
-  const isExpiringSoon = (account: AccountRow) => (account.access_mode === 'trial' || account.access_mode === 'subscription') && account.remaining_days > 0 && account.remaining_days <= 7
-  const expiringSoon = accounts.filter(isExpiringSoon).length
+  const expiringSoon = accounts.filter(isAccountExpiringSoon).length
   const query = search.trim().toLowerCase()
   const visibleAccounts = accounts.filter(account =>
-    (filter === 'all' || account.access_mode === filter || (filter === 'expiring' && isExpiringSoon(account))) &&
+    (filter === 'all' || account.access_mode === filter || (filter === 'expiring' && isAccountExpiringSoon(account))) &&
     (!query || (account.email ?? '').toLowerCase().includes(query) || account.user_id.toLowerCase().includes(query))
   )
 
@@ -206,7 +205,7 @@ export function AdminScreen() {
                           : account.access_mode === 'blocked' ? 'حساب موقوف'
                             : 'انتهت التجربة أو الاشتراك'}
                     </p>
-                    {isExpiringSoon(account) && <p className="mt-1 text-xs font-semibold text-amber-700 dark:text-amber-300">قريب الانتهاء — متبقي {account.remaining_days} أيام</p>}
+                    {isAccountExpiringSoon(account) && <p className="mt-1 text-xs font-semibold text-amber-700 dark:text-amber-300">قريب الانتهاء — متبقي {account.remaining_days} أيام</p>}
                   </div>
                   <div className="flex items-center gap-2">
                     <span className={account.status === 'blocked' ? 'rounded-full bg-red-100 px-3 py-1 text-xs font-bold text-red-800' : 'rounded-full bg-emerald-100 px-3 py-1 text-xs font-bold text-emerald-800'}>{account.status === 'blocked' ? 'موقوف' : account.access_mode === 'expired' ? 'غير موقوف · منتهي' : 'نشط'}</span>
