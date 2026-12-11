@@ -3,7 +3,7 @@ import { Check, ChefHat, ClipboardList, Menu, PackagePlus, Plus, Save, ShoppingB
 import { formatMoney } from '../../domain/money'
 import {
   calculateRestaurantLineTotal,
-  createRestaurantOrder,
+  calculateOrderTotal,
   parseRestaurantPrice,
   emptyRestaurantWorkspace,
   hasLegacyRestaurantWorkspace,
@@ -278,7 +278,7 @@ export function RestaurantScreen({ store }: Props) {
         note: orderNote.trim() || undefined,
         lines: cart,
       }
-      createRestaurantOrder(workspace, input)
+      calculateOrderTotal(input.lines)
       const fingerprint = JSON.stringify(input)
       if (pendingOrderAttempt && pendingOrderAttempt.fingerprint !== fingerprint) {
         throw new Error('يوجد طلب سابق غير مؤكد. أعد تفاصيله الأصلية وأرسله قبل تسجيل طلب جديد.')
@@ -341,6 +341,7 @@ export function RestaurantScreen({ store }: Props) {
       try {
         const input = JSON.parse(pendingOrderAttempt.fingerprint)
         if (!Array.isArray(input.lines) || !input.lines.length) throw new Error('تفاصيل الطلب المعلق غير صالحة.')
+        calculateOrderTotal(input.lines)
         await createRestaurantOrderCloud(store.id, input, pendingOrderAttempt.key)
         localStorage.removeItem(attemptStorageKey)
         if (!active) return
