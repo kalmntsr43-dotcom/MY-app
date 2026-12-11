@@ -1,0 +1,19 @@
+# Stage 5 — Offline durability, synchronization and recovery
+Status: OPEN — first remediation checkpoint; acceptance not yet established.
+Baseline: 9de66ca35427a81d4d4838da8b82d662775e45a5. Prior Stage 4 CI: 48832522556, all three jobs reported success.
+Live Supabase project verified ACTIVE_HEALTHY; read-only RPC inventory confirmed existing sync wrappers and snapshot functions. No live writes or migration required for this client-only patch.
+
+## Scope
+Reuse IndexedDB/Dexie, durable intents, outbox, leases, causal dependencies, entity mappings, snapshots, incremental feed, employee and restaurant sync, and existing backup/recovery paths. Verify actual coverage before adding functionality.
+Acceptance: offline local atomic persistence, retries after interruption/lost acknowledgement, idempotency, causal ordering, conflict retention/resolution, independent browser contexts and multi-device convergence, portable and same-device backup and safe legacy recovery, tenant/role isolation and full regression/isolated SQL checks. Physical devices and general security/release acceptance remain separate.
+
+## First verified gap and remediation
+The no-cursor preflight counted older tables but omitted product variants, four employee tables and durable operation intents. Hydration checked variants and employee tables but omitted operation intents. Include these records in preflight, and include intents in the atomic hydration transaction and empty-store check. Preserve existing records and stop before remote RPC on preflight failure. Seven regression cases added (six preflight tables, one hydration intent).
+Git-triggered Vercel deployments disabled through root vercel.json git.deploymentEnabled=false until release is authorized. Existing baseline commit had three Vercel rate-limit failures. Actual project settings are not accessible from this connection; verify deployment statuses after push.
+
+## Remaining gates
+- Audit and test queue leases, causal ordering, feed cursor/pagination and snapshot recovery.
+- Audit automatic retry and conflict resolution across financial/catalog/employee/restaurant paths.
+- Verify safe legacy import/relink, backup integrity and restoration across device identities.
+- Run independent browser contexts through offline/reconnect and multi-device conflicts with isolated backend, then full CI and read-only live schema comparison.
+- No live test records, no new branch, no Vercel release. Do not close Stage 5 until scoped acceptance passes.

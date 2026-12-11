@@ -177,6 +177,21 @@ beforeEach(async () => {
 })
 
 describe('استعادة محل إلى جهاز فارغ', () => {
+  it('preserves a pending operation intent and rejects snapshot hydration atomically', async () => {
+    const at = '2026-12-08T08:00:00.000Z'
+    const intent = {
+      id: crypto.randomUUID(), storeId, operationType: 'sale',
+      fingerprint: '{}', idempotencyKey: crypto.randomUUID(), payload: {},
+      executionState: 'executing' as const, createdAt: at, updatedAt: at,
+    }
+    await db.operationIntents.add(intent)
+    await expect(hydrateEmptyStoreFromSnapshot(minimalSnapshot())).rejects.toThrow('توجد بيانات محلية')
+    expect(await db.operationIntents.get(intent.id)).toEqual(intent)
+    expect(await db.stores.get(storeId)).toBeUndefined()
+    expect(await db.products.get(productId)).toBeUndefined()
+    expect(await db.syncCursors.get(storeId)).toBeUndefined()
+  })
+
   it('يستعيد تعريف المحل والكتالوج داخل معاملة محلية واحدة', async () => {
     const result = await hydrateEmptyStoreFromSnapshot(minimalSnapshot())
 

@@ -2063,6 +2063,25 @@ describe('ordered sync worker', () => {
     expect(await db.syncCursors.get(STORE_ID)).toBeUndefined()
   })
 
+  it.each([
+    'productVariants', 'employees', 'employeePayTerms', 'employeeWorkEntries',
+    'employeeLedgerEntries', 'operationIntents',
+  ])('blocks legacy bootstrap before any RPC when only %s contains local data', async (tableName) => {
+    const at = '2026-12-08T08:00:00.000Z'
+    await db.stores.add({
+      id: STORE_ID, storeId: STORE_ID, name: 'محل قديم', activity: 'mixed',
+      role: 'owner', preventNegativeStock: true, syncStatus: 'linked',
+      createdAt: at, updatedAt: at,
+    })
+    // An incomplete legacy record is intentionally sufficient to block bootstrap.
+    const row = { id: crypto.randomUUID(), storeId: STORE_ID, createdAt: at, updatedAt: at }
+    await db.table(tableName).add(row)
+    await expect(processStoreSync(STORE_ID)).rejects.toThrow('بلا مؤشر مزامنة')
+    expect(getSupabaseClient).not.toHaveBeenCalled()
+    expect(await db.table(tableName).get(row.id)).toEqual(row)
+    expect(await db.syncCursors.get(STORE_ID)).toBeUndefined()
+  })
+
   it('pulls committed server changes onto an already bootstrapped device', async () => {
     const rpc = mockRpc()
     const remoteProductId = '99000000-0000-4000-8000-000000000181'

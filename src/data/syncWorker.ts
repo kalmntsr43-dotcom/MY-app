@@ -1147,6 +1147,7 @@ export async function processStoreSync(storeId: string): Promise<StoreSyncSummar
     const [pendingOutbox, ...localCounts] = await Promise.all([
       db.syncOutbox.where('storeId').equals(storeId).count(),
       db.products.where('storeId').equals(storeId).count(),
+      db.productVariants.where('storeId').equals(storeId).count(),
       db.customers.where('storeId').equals(storeId).count(),
       db.suppliers.where('storeId').equals(storeId).count(),
       db.sales.where('storeId').equals(storeId).count(),
@@ -1167,6 +1168,11 @@ export async function processStoreSync(storeId: string): Promise<StoreSyncSummar
       db.syncEntityMappings.where('storeId').equals(storeId).count(),
       db.operations.where('storeId').equals(storeId).count(),
       db.audits.where('storeId').equals(storeId).count(),
+      db.employees.where('storeId').equals(storeId).count(),
+      db.employeePayTerms.where('storeId').equals(storeId).count(),
+      db.employeeWorkEntries.where('storeId').equals(storeId).count(),
+      db.employeeLedgerEntries.where('storeId').equals(storeId).count(),
+      db.operationIntents.where('storeId').equals(storeId).count(),
     ])
     if (pendingOutbox > 0 || localCounts.some((count) => count > 0)) {
       throw new Error('هذا الجهاز يحتوي على عمليات أو بيانات محلية بلا مؤشر مزامنة؛ أوقفنا الرفع والسحب حتى نجهز دمجاً آمناً للبيانات القديمة.')

@@ -552,7 +552,7 @@ export async function hydrateEmptyStoreFromSnapshot(
     db.expenses, db.saleReturns, db.purchaseReturns, db.damages, db.stockMovements,
     db.stockCounts, db.dayCloses, db.suspendedCarts, db.employees, db.employeePayTerms,
     db.employeeWorkEntries, db.employeeLedgerEntries, db.syncEntityMappings, db.syncOutbox,
-    db.syncCursors, db.operations, db.audits,
+    db.syncCursors, db.operations, db.audits, db.operationIntents,
   ]
 
   await db.transaction('rw', tables, async () => {
@@ -590,6 +590,7 @@ export async function hydrateEmptyStoreFromSnapshot(
       db.employeePayTerms.where('storeId').equals(snapshot.storeId).count(),
       db.employeeWorkEntries.where('storeId').equals(snapshot.storeId).count(),
       db.employeeLedgerEntries.where('storeId').equals(snapshot.storeId).count(),
+      db.operationIntents.where('storeId').equals(snapshot.storeId).count(),
     ])
     if (existingRows.some((count) => count > 0)) {
       throw new Error('توجد بيانات محلية لهذا المحل؛ لن نستبدلها بالنسخة السحابية.')
