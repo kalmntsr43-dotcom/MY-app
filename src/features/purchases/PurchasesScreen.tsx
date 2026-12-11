@@ -10,7 +10,7 @@ import { formatMoney, parseIntegerAmount } from '../../domain/money'
 import type { Product, ProductVariant, Purchase, SaleQuantityUnit, Store, Supplier } from '../../domain/types'
 import { NavLink } from 'react-router-dom'
 import { BarcodeScanner } from '../barcode/BarcodeScanner'
-import { calculatePurchaseDraftTotal, calculatePurchaseSettlement, getPurchaseUnits } from './purchaseDraft'
+import { calculatePurchaseDraftTotal, calculatePurchaseSettlement, calculatePurchaseLineTotal, getPurchaseUnits } from './purchaseDraft'
 
 interface Props { store: Store }
 interface DraftLine {
@@ -50,7 +50,7 @@ function defaultUnitCost(product: Product, unit: SaleQuantityUnit): number {
   }
   if (unit === 'half_kilogram') return Math.round(product.lastKnownCost / 2)
   if (unit === 'quarter_kilogram') return Math.round(product.lastKnownCost / 4)
-  if (unit === 'gram') return Math.round(product.lastKnownCost / 1000)
+  if (unit === 'gram') return product.lastKnownCost
   return product.lastKnownCost
 }
 
@@ -183,7 +183,7 @@ export function PurchasesScreen({ store }: Props) {
     const count = tryParseAmount(line.quantity)
     const cost = tryParseAmount(line.unitCost)
     if (count === null || cost === null || count <= 0 || cost < 0) return sum
-    const lineTotal = count * cost
+    const lineTotal = calculatePurchaseLineTotal(count, cost, line.unit)
     const nextTotal = sum + lineTotal
     return Number.isSafeInteger(lineTotal) && Number.isSafeInteger(nextTotal) ? nextTotal : sum
   }, 0), [draftLines])
@@ -293,7 +293,7 @@ export function PurchasesScreen({ store }: Props) {
       const lines = draftLines.map((line) => {
         const count = parseIntegerAmount(line.quantity)
         const cost = parseIntegerAmount(line.unitCost)
-        const lineTotal = count * cost
+        const lineTotal = calculatePurchaseLineTotal(count, cost, line.unit)
         if (!Number.isSafeInteger(lineTotal)) throw new Error('إجمالي أحد الأصناف يتجاوز الحد المالي المسموح')
         return { productId: line.productId, variantId: line.variantId, quantity: count, unit: line.unit, unitCost: cost, lineTotal }
       })
@@ -417,8 +417,8 @@ export function PurchasesScreen({ store }: Props) {
             ))}
           </select>
           </label>
-          <label className="block min-w-0 text-xs font-bold text-slate-600">تكلفة الوحدة · ر.ي
-          <input inputMode="numeric" className="mt-2 min-h-12 w-full min-w-0 rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm transition focus:border-[#0B6B65] focus:outline-none focus:ring-2 focus:ring-[#0B6B65]/10 dark:border-slate-600 dark:bg-[#0B1D30] dark:text-slate-100" aria-label="تكلفة وحدة الشراء" placeholder="أدخل التكلفة" value={unitCost} onChange={(event) => setUnitCost(event.target.value)} />
+          <label className="block min-w-0 text-xs font-bold text-slate-600">{unit === 'gram' ? 'تكلفة الكيلو · ر.ي' : 'تكلفة الوحدة · ر.ي'}
+          <input inputMode="numeric" className="mt-2 min-h-12 w-full min-w-0 rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm transition focus:border-[#0B6B65] focus:outline-none focus:ring-2 focus:ring-[#0B6B65]/10 dark:border-slate-600 dark:bg-[#0B1D30] dark:text-slate-100" aria-label={unit === 'gram' ? 'تكلفة الكيلو للشراء' : 'تكلفة وحدة الشراء'} placeholder="أدخل التكلفة" value={unitCost} onChange={(event) => setUnitCost(event.target.value)} />
           </label>
           <button type="button" onClick={addSelectedProduct} className="min-h-12 rounded-xl bg-[#0B6B65] px-5 font-bold text-white shadow-sm transition hover:bg-[#075B56] active:scale-[.99]">إضافة الصنف</button>
         </div>
@@ -428,7 +428,7 @@ export function PurchasesScreen({ store }: Props) {
               const product = products.find((item) => item.id === line.productId)
               const count = tryParseAmount(line.quantity)
               const cost = tryParseAmount(line.unitCost)
-              const lineTotal = count !== null && cost !== null ? count * cost : Number.NaN
+              const lineTotal = count !== null && cost !== null ? calculatePurchaseLineTotal(count, cost, line.unit) : Number.NaN
               return (
                 <article key={`${line.productId}-${line.unit}-${index}`} className="rounded-2xl border border-slate-200 bg-[#F5F7FA] p-4 dark:border-slate-700 dark:bg-[#0B1D30]">
                   <div className="flex flex-wrap items-center justify-between gap-2">
@@ -451,22 +451,12 @@ export function PurchasesScreen({ store }: Props) {
                           unitCost: product ? String(defaultUnitCost(product, nextUnit)) : line.unitCost,
                         })
                       }}>
-                        {product?.unit === 'gram' ? (
-                          <>
-                            <option value="kilogram">كيلو</option>
-                            <option value="half_kilogram">نصف كيلو</option>
-                            <option value="quarter_kilogram">ربع كيلو</option>
-                            <option value="gram">جرام</option>
-                          </>
-                        ) : (
-                          <>
-                            <option value="piece">حبة</option>
-                            <option value="carton">كرتون</option>
-                          </>
-                        )}
+                        {product && getPurchaseUnits(product.unit).map((purchaseUnit) => (
+                          <option key={purchaseUnit} value={purchaseUnit}>{unitLabel(purchaseUnit)}</option>
+                        ))}
                       </select>
                     </label>
-                    <label className="text-xs text-slate-500">تكلفة الوحدة
+                    <label className="text-xs text-slate-500">{line.unit === 'gram' ? 'تكلفة الكيلو' : 'تكلفة الوحدة'}
                       <input inputMode="numeric" className="mt-1 min-h-11 w-full rounded-lg border border-slate-200 bg-white px-2 text-sm text-slate-900" value={line.unitCost} onChange={(event) => updateLine(index, { unitCost: event.target.value })} />
                     </label>
                     <div className="flex flex-col justify-center rounded-lg bg-white px-3">
