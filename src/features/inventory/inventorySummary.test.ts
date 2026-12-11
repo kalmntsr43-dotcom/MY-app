@@ -9,12 +9,13 @@ const product: Product = {
 }
 
 function variant(overrides: Partial<ProductVariant> & Pick<ProductVariant, 'id'>): ProductVariant {
+  const { id, ...rest } = overrides
   return {
-    id: overrides.id, storeId: 's1', productId: 'p1',
+    id, storeId: 's1', productId: 'p1',
     createdAt: '2026-12-11T00:00:00.000Z', updatedAt: '2026-12-11T00:00:00.000Z',
     attributes: {}, quantity: 0, stockValue: 0, unitCost: 100,
     retailPrice: 150, wholesalePrice: 130, reorderLevel: 2, archived: false,
-    ...overrides,
+    ...rest,
   }
 }
 
