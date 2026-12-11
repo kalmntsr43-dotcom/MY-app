@@ -46,8 +46,19 @@ export async function createProductVariant(storeId: EntityId, input: ProductVari
     const product = await db.products.get(input.productId)
     if (!product || product.storeId !== storeId || product.archived) throw new Error('المنتج غير موجود أو غير نشط')
     if (product.unit !== 'piece') throw new Error('المتغيرات حالياً مخصصة للأصناف ذات الوحدات المنفصلة مثل الملابس والأحذية والجوالات والعطور')
-    if (product.quantity !== 0 || product.stockValue !== 0) {
-      throw new Error('قبل تفعيل المقاسات والخيارات، يجب أن يكون مخزون المنتج العام صفراً. سجّل المخزون الجديد عبر فاتورة شراء لكل خيار حتى لا تختلط الأرصدة القديمة.')
+    const activeVariants = await db.productVariants
+      .where('[storeId+productId]').equals([storeId, product.id])
+      .filter((variant) => !variant.archived)
+      .toArray()
+    const variantQuantity = activeVariants.reduce((sum, variant) => sum + variant.quantity, 0)
+    const variantStockValue = activeVariants.reduce((sum, variant) => sum + variant.stockValue, 0)
+    const hasValidVariantAggregate = activeVariants.length > 0 &&
+      activeVariants.every((variant) => Number.isSafeInteger(variant.quantity) && variant.quantity >= 0 &&
+        Number.isSafeInteger(variant.stockValue) && variant.stockValue >= 0) &&
+      Number.isSafeInteger(variantQuantity) && Number.isSafeInteger(variantStockValue) &&
+      product.quantity === variantQuantity && product.stockValue === variantStockValue
+    if ((product.quantity !== 0 || product.stockValue !== 0) && !hasValidVariantAggregate) {
+      throw new Error('لا يمكن إضافة خيار جديد لأن رصيد المنتج العام لا يطابق مجموع أرصدة خياراته الحالية. سوِّ المخزون أولاً حتى لا تختلط الأرصدة القديمة.')
     }
     const sku = input.sku?.trim() || undefined
     const barcode = input.barcode?.trim() || undefined
