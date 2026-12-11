@@ -63,3 +63,11 @@ The eight-activity filter/parser correction passed full CI run `48878007904` on 
 
 ## Final code acceptance — 2026-12-12
 Code commit `071ec58229649cd824a7d53cb94dfea127d608a2` passed full GitHub Actions run `48878007904`: `validate`, `browser-stage3`, and `database-integration` all succeeded. This includes the new all-eight-activities parser tests, lint/unit/build validation, all 23 Stage 8 pgTAP assertions, all-migrations-from-empty-database application, existing concurrency/tenant-isolation tests, Stage 5 offline persistence/two-device verification, and signed offline cold-start verification. No failure remains in the Stage 8 engineering candidate. No Vercel deployment.
+
+
+## Owner instruction — admin suspension remains in force (2026-12-12)
+- **Explicit owner decision:** do not lift, reverse, bypass, or otherwise change the suspension on the system administrator account at this time. Preserve the current blocked state exactly as-is.
+- Do not unblock the account, reset/replace its identity, grant or alter roles, create a substitute administrator to work around the suspension, or change authentication/security/database controls to regain access.
+- Record this as an **open operational blocker**, not an engineering defect: hosted administrator sign-in and real-operator UI acceptance remain unavailable while the only app-admin is blocked and has no active session.
+- The blocker may be reconsidered only after the owner gives a separate, explicit authorization for the account-recovery action. Until then, keep the account state unchanged and continue only work that does not require administrator access.
+- This instruction does not authorize a Vercel deployment or any unrelated production change.
