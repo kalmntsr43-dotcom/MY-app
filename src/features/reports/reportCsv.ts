@@ -30,6 +30,10 @@ export function buildReportCsv(report: ReportData): string {
     ['المشتريات الآجلة', report.purchaseCreditPaid],
   ]
   for (const [label, value] of summary) rows.push(['الملخص', label, '', '', value])
+  rows.push(['الملخص','ديون العملاء في نهاية الفترة','','',report.periodClosingCustomerDebt ?? 'غير متاح'])
+  rows.push(['الملخص','ديون الموردين في نهاية الفترة','','',report.periodClosingSupplierDebt ?? 'غير متاح'])
+  if(report.periodClosingCustomerDebt === null || report.periodClosingSupplierDebt === null) rows.push(['تنبيه','الديون التاريخية','','','','','','تعذر مطابقة سجل الديون التاريخية'])
+  if(report.payrollSyncMismatch) rows.push(['تنبيه','مزامنة الأجور','','','','','','سجل الأجور السحابي لا يطابق النسخة المالية المحلية'])
   if (report.payrollExpense !== null && report.profitAfterPayroll !== null) {
     rows.push(['الملخص', 'صافي مصروف الأجور', '', '', report.payrollExpense])
     rows.push(['الملخص', 'الربح التقديري بعد الأجور', '', '', report.profitAfterPayroll])

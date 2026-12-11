@@ -25,7 +25,7 @@ export function ReportsScreen({ store }: Props) {
     const load = async () => {
       const canReadPayroll = store.role === 'owner' || (store.syncStatus === 'linked' && store.role === 'manager')
       const payroll = !canReadPayroll ? undefined : store.syncStatus === 'linked'
-        ? await loadEmployeeCloudBundle(store.id).then(bundle => bundle.ledgerEntries).catch(() => undefined)
+        ? await loadEmployeeCloudBundle(store.id).then(bundle => ({linked:bundle.ledgerEntries})).catch(() => undefined)
         : 'local' as const
       return buildStoreReport(store.id, period, new Date(), period === 'custom' ? customRange : undefined, payroll)
     }
@@ -69,6 +69,8 @@ export function ReportsScreen({ store }: Props) {
     { label: 'خسارة التالف', value: formatMoney(report.damageCost), icon: AlertTriangle, tone: 'red' },
     { label: 'ديون العملاء الحالية', value: formatMoney(report.currentCustomerDebt), icon: Wallet, tone: 'amber' },
     { label: 'ديون الموردين الحالية', value: formatMoney(report.currentSupplierDebt), icon: Wallet, tone: 'neutral' },
+    { label: 'ديون العملاء في نهاية الفترة', value: report.periodClosingCustomerDebt === null ? 'غير متاح' : formatMoney(report.periodClosingCustomerDebt), icon: Wallet, tone: 'amber' },
+    { label: 'ديون الموردين في نهاية الفترة', value: report.periodClosingSupplierDebt === null ? 'غير متاح' : formatMoney(report.periodClosingSupplierDebt), icon: Wallet, tone: 'neutral' },
     { label: 'إجمالي المشتريات', value: formatMoney(report.purchaseAmount), icon: Package, tone: 'neutral' },
     { label: 'مرتجعات وإلغاءات المشتريات', value: formatMoney(report.purchaseReturnAmount), icon: ArrowUpLeft, tone: 'amber' },
     { label: 'منها إلغاءات المشتريات', value: formatMoney(report.cancelledPurchaseAmount), icon: ArrowUpLeft, tone: 'amber' },
@@ -133,6 +135,8 @@ export function ReportsScreen({ store }: Props) {
           </div>
 
           {report.unresolvedCancellationCount > 0 && <p role="alert" className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">تعذر تحديد تاريخ عكس {report.unresolvedCancellationCount} فاتورة ملغاة من السجلات. استُبعدت مؤقتاً من الأرقام؛ التقرير التاريخي يحتاج إلى مراجعة قبل الاعتماد.</p>}
+          {(report.periodClosingCustomerDebt === null || report.periodClosingSupplierDebt === null) && <p role="alert" className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">تعذر مطابقة بعض الديون التاريخية مع سجلاتها؛ الأرصدة غير المتاحة لم تُقدّر أو تستبدل بالرصيد الحالي.</p>}
+          {report.payrollSyncMismatch && <p role="alert" className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">سجل الأجور السحابي لا يطابق النسخة المالية المحلية بعد. زامن المحل وأعد تحميل التقرير؛ الربح بعد الأجور غير متاح مؤقتاً.</p>}
           {!report.cashLedgerMatchesBalance && <p role="alert" className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">رصيد الصندوق الحالي لا يتطابق مع سجل الحركات. فرق المطابقة: {formatMoney(report.cashLedgerDifference)}. الأرصدة التاريخية محسوبة من الحركات المسجلة وتحتاج إلى مراجعة قبل الاعتماد.</p>}
           <section className="mt-3 grid gap-3 lg:grid-cols-[1.35fr_1fr]">
             <article className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#16324F] via-[#1D4564] to-[#0B6B65] p-5 text-white shadow-[0_18px_42px_rgba(22,50,79,.16)] sm:p-7">

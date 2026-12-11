@@ -8,7 +8,7 @@ const report = {
   profit: 430, payrollExpense: null, profitAfterPayroll: null, cashIn: 1000, cashOut: 300, netCashFlow: 700, cashBalance: 5000,
   periodOpeningCash: 4300, openingCashInPeriod: 0, periodClosingCash: 5000, cashLedgerBalance: 5000, cashLedgerDifference: 0, cashLedgerMatchesBalance: true,
   cancelledSalesAmount: 0, cancelledPurchaseAmount: 0, unresolvedCancellationCount: 0,
-  currentCustomerDebt: 200, currentSupplierDebt: 300,
+  currentCustomerDebt: 200, currentSupplierDebt: 300, periodClosingCustomerDebt: 250, periodClosingSupplierDebt: 350, payrollSyncMismatch: false,
   purchaseAmount: 900, purchaseReturnAmount: 100, netPurchaseAmount: 800,
   purchaseCashPaid: 600, purchaseCreditPaid: 300,
   productQuantities: [{ productId: 'p1', name: 'قهوة', quantity: 4 }],
@@ -86,4 +86,11 @@ it('exports historical cash balances separately and flags ledger mismatches', ()
   expect(csv).toContain('"الملخص","رصيد نهاية الفترة (حسب الحركات)","","","4700"')
   expect(csv).toContain('"الملخص","فرق مطابقة الصندوق","","","-20"')
   expect(csv).toContain('الأرصدة التاريخية تحتاج إلى مراجعة')
+})
+
+it('distinguishes historical debt from current amounts and exports unavailable history explicitly',()=>{
+  expect(buildReportCsv(report)).toContain('"الملخص","ديون العملاء في نهاية الفترة","","","250"')
+  const csv=buildReportCsv({...report,periodClosingCustomerDebt:null,payrollSyncMismatch:true})
+  expect(csv).toContain('"الملخص","ديون العملاء في نهاية الفترة","","","غير متاح"')
+  expect(csv).toContain('سجل الأجور السحابي لا يطابق النسخة المالية المحلية')
 })

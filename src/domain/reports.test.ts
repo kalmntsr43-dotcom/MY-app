@@ -374,3 +374,43 @@ it('reads local payroll with the financial snapshot while distinguishing unavail
   expect(await buildStoreReport('s1','custom',new Date(),range)).toMatchObject({payrollExpense:null,profitAfterPayroll:null})
   expect(await buildStoreReport('s2','custom',new Date(),range,'local')).toMatchObject({payrollExpense:0,profitAfterPayroll:0})
 })
+
+it('reconstructs historical debt by allocation and actual refund rather than today balance',async()=>{
+  const timestamp='2026-12-05T00:00:00Z'
+  const b={storeId:'s1',createdAt:timestamp,updatedAt:timestamp}
+  await db.customers.put({...b,id:'customer',name:'عميل',creditLimit:500,balance:40})
+  await db.suppliers.put({...b,id:'supplier',name:'مورد',balance:70})
+  await db.sales.put({...b,id:'sale',customerId:'customer',dateKey:'2026-12-05',status:'confirmed',idempotencyKey:'sale',subtotal:100,discount:0,total:100,cashPaid:0,creditPaid:100,lines:[]})
+  await db.debts.bulkPut([
+    {...b,id:'customer-debt',partyType:'customer',partyId:'customer',referenceId:'sale',dateKey:'2026-12-05',originalAmount:100,remainingAmount:40,settled:false},
+    {...b,id:'supplier-debt',partyType:'supplier',partyId:'supplier',referenceId:'s1',dateKey:'2026-12-05',originalAmount:90,remainingAmount:70,settled:false},
+  ])
+  await db.payments.bulkPut([
+    {...b,id:'pay',partyType:'customer',partyId:'customer',dateKey:'2026-12-08',amount:40,idempotencyKey:'pay'},
+    {...b,id:'supplier-pay',partyType:'supplier',partyId:'supplier',dateKey:'2026-12-09',amount:20,idempotencyKey:'supplier-pay'},
+  ])
+  await db.paymentAllocations.bulkPut([
+    {...b,id:'allocation',paymentId:'pay',debtId:'customer-debt',allocationOrder:0,amount:40},
+    {...b,id:'supplier-allocation',paymentId:'supplier-pay',debtId:'supplier-debt',allocationOrder:0,amount:20},
+  ])
+  await db.saleReturns.put({...b,id:'return',saleId:'sale',dateKey:'2026-12-07',totalAmount:30,refundMode:'cash',idempotencyKey:'return',lines:[]})
+  await db.cashMovements.put({...b,id:'cash-refund',type:'sale_return',direction:'out',amount:10,referenceId:'return',dateKey:'2026-12-07',description:'refund'})
+  const report=(end:string)=>buildStoreReport('s1','custom',new Date(),{start:'2026-12-05',end})
+  expect(await report('2026-12-06')).toMatchObject({periodClosingCustomerDebt:100,periodClosingSupplierDebt:90,currentCustomerDebt:40,currentSupplierDebt:70})
+  expect(await report('2026-12-07')).toMatchObject({periodClosingCustomerDebt:80,periodClosingSupplierDebt:90})
+  expect(await report('2026-12-09')).toMatchObject({periodClosingCustomerDebt:40,periodClosingSupplierDebt:70})
+  await db.paymentAllocations.delete('allocation')
+  expect(await report('2026-12-06')).toMatchObject({periodClosingCustomerDebt:null,periodClosingSupplierDebt:90})
+})
+
+it('only combines linked payroll when its cloud and local ledger versions agree',async()=>{
+  const timestamp='2026-12-06T00:00:00Z'
+  const wage={id:'wage',storeId:'s1',employeeId:'employee',createdAt:timestamp,updatedAt:timestamp,dateKey:'2026-12-06',movementType:'bonus_accrual' as const,amountYer:75,payableDelta:75,advanceBalanceDelta:0,description:'bonus',idempotencyKey:'wage'}
+  await db.employeeLedgerEntries.put(wage)
+  await db.syncCursors.put({storeId:'s1',revision:5,updatedAt:timestamp})
+  const range={start:'2026-12-06',end:'2026-12-06'}
+  expect(await buildStoreReport('s1','custom',new Date(),range,{linked:[wage]})).toMatchObject({payrollExpense:75,profitAfterPayroll:-75,payrollSyncMismatch:false})
+  expect(await buildStoreReport('s1','custom',new Date(),range,{linked:[{...wage,amountYer:100,payableDelta:100}]})).toMatchObject({payrollExpense:null,profitAfterPayroll:null,payrollSyncMismatch:true})
+  await db.syncCursors.delete('s1')
+  expect(await buildStoreReport('s1','custom',new Date(),range,{linked:[wage]})).toMatchObject({payrollExpense:null,payrollSyncMismatch:true})
+})
