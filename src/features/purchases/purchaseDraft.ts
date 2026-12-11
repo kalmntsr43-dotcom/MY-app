@@ -8,9 +8,13 @@ export function getPurchaseUnits(stockUnit: Product['unit']): SaleQuantityUnit[]
 }
 
 export function calculatePurchaseLineTotal(quantity: number, unitCost: number, unit: SaleQuantityUnit = 'piece'): number {
-  return unit === 'gram'
-    ? calculatePerKilogramLineTotal(quantity, unitCost)
-    : calculatePackageLineTotal(quantity, unitCost)
+  try {
+    return unit === 'gram'
+      ? calculatePerKilogramLineTotal(quantity, unitCost)
+      : calculatePackageLineTotal(quantity, unitCost)
+  } catch {
+    throw new Error('إجمالي سطر الشراء يتجاوز الحد المالي المسموح')
+  }
 }
 
 export interface PurchaseDraftAmountLine {
