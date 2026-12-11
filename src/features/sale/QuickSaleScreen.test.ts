@@ -43,7 +43,8 @@ describe('اعتمادية إتمام البيع وتحديث شاشة نقطة 
     expect(restoreBody).toContain('variant.archived')
     expect(restoreBody).toContain('احتفظنا بالسلة ولم نحذفها')
     expect(restoreBody.indexOf('setLines(restored)')).toBeGreaterThan(restoreBody.indexOf('if (restored.length !== cart.lines.length)'))
-    expect(restoreBody.indexOf('db.suspendedCarts.delete(cart.id)')).toBeGreaterThan(restoreBody.indexOf('setLines(restored)'))
+    expect(restoreBody.indexOf('db.suspendedCarts.delete(cart.id)')).toBeGreaterThan(restoreBody.indexOf('if (restored.length !== cart.lines.length)'))
+    expect(restoreBody.indexOf('setLines(restored)')).toBeGreaterThan(restoreBody.indexOf('db.suspendedCarts.delete(cart.id)'))
   })
 
 })
