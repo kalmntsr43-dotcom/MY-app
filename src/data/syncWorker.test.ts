@@ -2637,6 +2637,7 @@ describe('guarded outbox actor boundary', () => {
       idempotencyKey: 'guarded-close-key',
       payload: { schemaVersion: 1, dayClose: {
         id: 'guarded-close', storeId: STORE_ID, dateKey: '2026-12-10',
+        idempotencyKey: 'guarded-close-key',
         expectedCash: 1200, actualCash: 1150, difference: -50,
         note: 'مراجعة الصندوق',
       } },
