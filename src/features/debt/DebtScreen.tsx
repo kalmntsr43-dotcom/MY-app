@@ -5,8 +5,9 @@ import type { OperationIntentRecord } from '../../data/db'
 import { PendingOperationIntents } from '../../components/PendingOperationIntents'
 import { createCustomer, createSupplier } from '../../domain/contacts'
 import { createPayment } from '../../domain/operations'
-import { formatMoney, parseIntegerAmount } from '../../domain/money'
-import type { Customer, Debt, Payment, PaymentAllocation, Purchase, PurchaseReturn, Store, Supplier } from '../../domain/types'
+import { formatMoney, parseIntegerAmount, sumSafeIntegers } from '../../domain/money'
+import { buildSupplierStatement } from '../../domain/supplierStatement'
+import type { CashMovement, StockMovement, Customer, Debt, Payment, PaymentAllocation, Purchase, PurchaseReturn, Store, Supplier } from '../../domain/types'
 import { normalizeYemenPhone } from '../../domain/phone'
 import { buildDebtReminderMessage, getDebtReminderTemplate } from '../../domain/debtReminderTemplate'
 import { createArabicPdf, sharePdfViaWhatsApp } from '../../domain/pdfShare'
@@ -32,6 +33,8 @@ export function DebtScreen({ store }: Props) {
   const [paymentAllocations, setPaymentAllocations] = useState<PaymentAllocation[]>([])
   const [purchases, setPurchases] = useState<Purchase[]>([])
   const [purchaseReturns, setPurchaseReturns] = useState<PurchaseReturn[]>([])
+  const [cashMovements, setCashMovements] = useState<CashMovement[]>([])
+  const [stockMovements, setStockMovements] = useState<StockMovement[]>([])
   const [supplierName, setSupplierName] = useState('')
   const [supplierPhone, setSupplierPhone] = useState('')
   const [partyType, setPartyType] = useState<'customer' | 'supplier'>('customer')
@@ -50,14 +53,19 @@ export function DebtScreen({ store }: Props) {
   const [recoveryRevision, setRecoveryRevision] = useState(0)
 
   async function reload() {
-    setCustomers(await db.customers.where('storeId').equals(store.id).toArray())
-    setSuppliers(await db.suppliers.where('storeId').equals(store.id).toArray())
-    const [nextDebts, nextPayments, nextAllocations, nextPurchases, nextReturns] = await Promise.all([db.debts.where('storeId').equals(store.id).toArray(), db.payments.where('storeId').equals(store.id).toArray(), db.paymentAllocations.where('storeId').equals(store.id).toArray(), db.purchases.where('storeId').equals(store.id).toArray(), db.purchaseReturns.where('storeId').equals(store.id).toArray()])
-    setDebts(nextDebts)
-    setPayments(nextPayments)
-    setPaymentAllocations(nextAllocations)
-    setPurchases(nextPurchases.filter((item) => item.status === 'confirmed'))
-    setPurchaseReturns(nextReturns)
+    const rows = await db.transaction('r', [db.customers, db.suppliers, db.debts, db.payments, db.paymentAllocations, db.purchases, db.purchaseReturns, db.cashMovements, db.stockMovements], async () => Promise.all([
+      db.customers.where('storeId').equals(store.id).toArray(),
+      db.suppliers.where('storeId').equals(store.id).toArray(),
+      db.debts.where('storeId').equals(store.id).toArray(),
+      db.payments.where('storeId').equals(store.id).toArray(),
+      db.paymentAllocations.where('storeId').equals(store.id).toArray(),
+      db.purchases.where('storeId').equals(store.id).toArray(),
+      db.purchaseReturns.where('storeId').equals(store.id).toArray(),
+      db.cashMovements.where('storeId').equals(store.id).toArray(),
+      db.stockMovements.where('storeId').equals(store.id).toArray(),
+    ]))
+    setCustomers(rows[0]); setSuppliers(rows[1]); setDebts(rows[2]); setPayments(rows[3]); setPaymentAllocations(rows[4])
+    setPurchases(rows[5]); setPurchaseReturns(rows[6]); setCashMovements(rows[7]); setStockMovements(rows[8])
   }
 
   useEffect(() => { void reload() }, [store.id])
@@ -119,48 +127,20 @@ export function DebtScreen({ store }: Props) {
     [debts, partyType, partyId],
   )
 
-  const supplierLedger = useMemo(() => {
-    if (partyType !== 'supplier' || !partyId) return []
-    const supplierDebts = debts.filter((item) => item.partyType === 'supplier' && item.partyId === partyId)
-    const supplierPurchases = purchases.filter((item) => item.supplierId === partyId)
-    const purchaseIds = new Set(supplierPurchases.map((item) => item.id))
-    const events: Array<{ id: string; dateKey: string; title: string; detail: string; increase: number; decrease: number; sort: number }> = []
-    for (const purchase of supplierPurchases) {
-      const debt = supplierDebts.find((item) => item.referenceId === purchase.id)
-      events.push({ id: 'purchase:' + purchase.id, dateKey: purchase.dateKey, title: 'فاتورة شراء', detail: 'فاتورة ' + purchase.id.slice(0, 8) + ' · الإجمالي ' + formatMoney(purchase.total) + ' · نقداً ' + formatMoney(purchase.cashPaid), increase: debt?.originalAmount ?? purchase.creditPaid, decrease: 0, sort: 0 })
-    }
-    const paidByDebt = new Map<string, number>()
-    for (const allocation of paymentAllocations) {
-      const debt = supplierDebts.find((item) => item.id === allocation.debtId)
-      if (debt) paidByDebt.set(debt.id, (paidByDebt.get(debt.id) ?? 0) + allocation.amount)
-    }
-    const returnsByPurchase = new Map<string, PurchaseReturn[]>()
-    for (const returned of purchaseReturns.filter((item) => purchaseIds.has(item.purchaseId))) {
-      const rows = returnsByPurchase.get(returned.purchaseId) ?? []
-      rows.push(returned)
-      returnsByPurchase.set(returned.purchaseId, rows)
-    }
-    for (const [purchaseId, rows] of returnsByPurchase) {
-      const linkedDebt = supplierDebts.find((item) => item.referenceId === purchaseId)
-      if (!linkedDebt) continue
-      const paid = paidByDebt.get(linkedDebt.id) ?? 0
-      let unappliedReturnCredit = Math.max(0, linkedDebt.originalAmount - paid - linkedDebt.remainingAmount)
-      rows.sort((a, b) => a.dateKey.localeCompare(b.dateKey))
-      for (const returned of rows) {
-        const applied = Math.min(returned.totalAmount, unappliedReturnCredit)
-        unappliedReturnCredit -= applied
-        if (applied > 0) events.push({ id: 'return:' + returned.id, dateKey: returned.dateKey, title: 'مرتجع شراء', detail: 'مرتجع فاتورة ' + returned.purchaseId.slice(0, 8) + ' · إجمالي المرتجع ' + formatMoney(returned.totalAmount), increase: 0, decrease: applied, sort: 1 })
-      }
-    }
-    for (const payment of payments.filter((item) => item.partyType === 'supplier' && item.partyId === partyId)) {
-      const allocations = paymentAllocations.filter((item) => item.paymentId === payment.id)
-      const invoiceIds = allocations.map((allocation) => supplierDebts.find((debt) => debt.id === allocation.debtId)?.referenceId).filter(Boolean)
-      events.push({ id: 'payment:' + payment.id, dateKey: payment.dateKey, title: 'تسديد للمورد', detail: (payment.channel || 'دون تحديد طريقة الدفع') + ' · ' + (payment.note || (invoiceIds.length ? 'توزيع على ' + new Set(invoiceIds).size + ' فاتورة' : 'تسديد')), increase: 0, decrease: payment.amount, sort: 2 })
-    }
-    events.sort((a, b) => a.dateKey.localeCompare(b.dateKey) || a.sort - b.sort || a.id.localeCompare(b.id))
-    let running = 0
-    return events.map((event) => { running += event.increase - event.decrease; return { ...event, balance: running } })
-  }, [partyType, partyId, debts, purchases, purchaseReturns, payments, paymentAllocations])
+  const supplierStatement = useMemo(() => partyType === 'supplier' && selectedParty
+    ? buildSupplierStatement({storeId:store.id,supplierId:partyId,balance:selectedParty.balance,debts,purchases,returns:purchaseReturns,payments,cashMovements,stockMovements})
+    : {rows:[],errors:[]}, [store.id,partyType,partyId,selectedParty,debts,purchases,purchaseReturns,payments,cashMovements,stockMovements])
+  const supplierLedger = supplierStatement.rows
+  const statementError = useMemo(() => {
+    if (!selectedParty) return ''
+    if (partyType === 'supplier') return supplierStatement.errors.join('؛ ')
+    try {
+      if (selectedDebts.some(d => !Number.isSafeInteger(d.originalAmount) || !Number.isSafeInteger(d.remainingAmount) || d.remainingAmount < 0 || d.remainingAmount > d.originalAmount || d.settled !== (d.remainingAmount === 0))
+        || !Number.isSafeInteger(selectedParty.balance) || selectedParty.balance < 0
+        || sumSafeIntegers(selectedDebts.map(d => d.remainingAmount)) !== selectedParty.balance) return 'الرصيد الحالي لا يطابق سجلات الديون'
+      return ''
+    } catch { return 'تعذر مطابقة الرصيد ضمن الحد الحسابي الآمن' }
+  },[selectedParty,partyType,selectedDebts,supplierStatement])
 
   const supplierTotals = useMemo(() => ({ count: suppliers.length, balance: suppliers.reduce((sum, item) => sum + item.balance, 0), withDebt: suppliers.filter((item) => item.balance > 0).length }), [suppliers])
 
@@ -249,6 +229,7 @@ export function DebtScreen({ store }: Props) {
 
   function printStatement() {
     if (!selectedParty) return
+    if (statementError) { setError(statementError); return }
     const win = window.open('', '_blank', 'width=700,height=600')
     if (!win) {
       setError('المتصفح منع فتح نافذة الكشف')
@@ -260,7 +241,7 @@ export function DebtScreen({ store }: Props) {
     win.document.write(`
       <html dir="rtl"><head><title>كشف حساب</title></head><body>
       <h2>${escapeHtml(store.name)}</h2><h3>كشف حساب ${escapeHtml(selectedParty.name)}</h3>
-      <table border="1" cellpadding="8"><thead><tr><th>التاريخ</th><th>البيان</th><th>عليه</th><th>له</th><th>الرصيد أو المتبقي</th></tr></thead><tbody>${rows}</tbody></table>
+      <table border="1" cellpadding="8"><thead><tr><th>التاريخ</th><th>البيان</th><th>${partyType === 'supplier' ? 'عليه' : 'الدين الأصلي'}</th><th>${partyType === 'supplier' ? 'له' : 'المتبقي'}</th><th>${partyType === 'supplier' ? 'الرصيد الجاري' : 'الحالة'}</th></tr></thead><tbody>${rows}</tbody></table>
       <h3>الرصيد الحالي: ${formatMoney(selectedParty.balance)}</h3>
       <button onclick="print();close()">طباعة</button>
       </body></html>
@@ -273,6 +254,7 @@ export function DebtScreen({ store }: Props) {
       setError('إرسال كشف الحساب PDF عبر واتساب متاح للعميل الذي لديه رقم هاتف.')
       return
     }
+    if (statementError) { setError(statementError); return }
     const phone = normalizeYemenPhone(selectedParty.phone)
     if (!phone) {
       setError('رقم هاتف العميل غير صالح. راجعه في بيانات العميل.')
@@ -315,6 +297,7 @@ export function DebtScreen({ store }: Props) {
       setError('رقم الهاتف غير مكتمل أو غير صالح. راجعه في بيانات العميل.')
       return null
     }
+    if (statementError) { setError(statementError); return null }
     const message = buildDebtReminderMessage(getDebtReminderTemplate(store.id), {
       customerName: selectedParty.name,
       storeName: store.name,
@@ -338,6 +321,7 @@ export function DebtScreen({ store }: Props) {
 
   return (
     <main className="page-debt mx-auto w-full max-w-6xl px-3 py-5 sm:px-5 md:px-8">
+      {statementError && <p role="alert" className="mb-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">كشف الحساب يحتاج إلى مراجعة: {statementError}. أوقفنا الطباعة والمشاركة حتى تتم المطابقة.</p>}
       <PendingOperationIntents intents={pendingIntents} onDiscard={discardPending} onAcknowledge={acknowledgeCompleted} />
       <header className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
         <div><p className="text-xs font-bold text-[#0B6B65]">إدارة الحسابات والتحصيل</p><h1 className="mt-1 text-3xl font-bold tracking-tight text-[#16324F] dark:text-slate-100">العملاء والديون</h1><p className="mt-2 max-w-xl text-sm leading-7 text-slate-500 dark:text-slate-400">اعرف المستحقات بسرعة، وسجّل التسديد، وتابع التواصل مع العملاء من مساحة واحدة.</p></div>
