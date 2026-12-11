@@ -125,6 +125,7 @@ function WorkspaceError({ message, retry }: { message: string; retry: () => void
         <h1 className="text-lg font-extrabold text-red-800">تعذّر فتح بيانات المحل</h1>
         <p className="mt-3 text-sm leading-7 text-slate-600">{message}</p>
         <button type="button" onClick={retry} className="mt-5 min-h-12 rounded-xl bg-[#0f2a47] px-6 font-bold text-white">إعادة المحاولة</button>
+        <a className="mt-4 block text-sm font-bold underline text-[#0f2a47]" href="/recover-device">استعادة نسخة الجهاز نفسه قبل التنزيل</a>
       </div>
     </div>
     </>

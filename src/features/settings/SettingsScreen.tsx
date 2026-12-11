@@ -2,8 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { db } from '../../data/db'
 import {
   createCurrentDeviceRecoveryBackup,
-  restoreCurrentDeviceRecoveryBackup,
-  validateCurrentDeviceRecoveryBackup,
+   validateCurrentDeviceRecoveryBackup,
   type SameDeviceRecoveryBackup,
 } from '../../data/sameDeviceRecoveryBackup'
 import {
@@ -15,6 +14,7 @@ import {
 import type { Role, Store } from '../../domain/types'
 import { comparePortableArchiveToOwnedCloud } from '../../data/legacyReconciliationRuntime'
 import type { LegacyComparisonReport } from '../../data/legacyReconciliation'
+import { restoreAuthorizedDeviceRecovery } from '../../data/deviceRecoveryRuntime'
 import { DEBT_REMINDER_DEFAULT_TEMPLATE, buildDebtReminderMessage, saveDebtReminderTemplate, getDebtReminderTemplate, validateDebtReminderTemplate } from '../../domain/debtReminderTemplate'
 
 import type { ThemeMode } from '../../components/AppShell'
@@ -290,7 +290,7 @@ export function SettingsScreen({ store, onStoreChange, themeMode, onThemeChange 
     setSuccess('')
     setRestoring(true)
     try {
-      const count = await restoreCurrentDeviceRecoveryBackup(preview)
+      const count = await restoreAuthorizedDeviceRecovery(preview)
       setPreview(null)
       setRestoreConfirmed(false)
       if (fileRef.current) fileRef.current.value = ''
@@ -452,7 +452,7 @@ export function SettingsScreen({ store, onStoreChange, themeMode, onThemeChange 
             <p className="mt-1 text-sm">إصدار الاستعادة: {preview.formatVersion} · تاريخ التصدير: {preview.exportedAt}</p>
             <p className="mt-1 text-sm">المحلات داخل النسخة: {preview.tables.stores.map((item) => String((item as { name?: unknown }).name ?? 'محل دون اسم')).join('، ') || 'لا توجد محلات'}</p>
             <p className="mt-1 text-sm">عدد السجلات: {Object.values(preview.tables).reduce((total, rows) => total + rows.length, 0)} · عدد الجداول: {Object.keys(preview.tables).length} · هوية الجهاز مطابقة</p>
-            <p className="mt-2 text-sm font-semibold text-red-800">تحذير: هذه عملية استبدال كاملة وغير قابلة للتراجع من داخل التطبيق. تأكد أنك حفظت نسخة حديثة من بياناتك الحالية، وأغلق التطبيق في التبويبات الأخرى قبل المتابعة. سترفض الاستعادة إذا كانت هناك مزامنة جارية أو عمليات محلية أحدث أو مختلفة عن النسخة.</p>
+            <p className="mt-2 text-sm font-semibold text-red-800">تحذير: تُستعاد الجداول كاملة في معاملة واحدة بعد التحقق من هوية الجهاز وملكية جميع المحلات. تُرفض النسخة إذا كانت هناك مزامنة جارية أو سجلات أو مؤشرات أحدث أو مختلفة. أغلق التبويبات الأخرى واحتفظ بنسخة حديثة.</p>
             <label className="mt-3 flex items-start gap-2 text-sm font-bold text-red-900"><input type="checkbox" checked={restoreConfirmed} onChange={(event) => setRestoreConfirmed(event.target.checked)} className="mt-1 h-4 w-4" />أفهم أن الاستعادة ستمسح بيانات قاعدة هذا المتصفح وتستبدلها بالكامل بالنسخة المحددة.</label>
             <button type="button" disabled={!restoreConfirmed || restoring} className="mt-3 min-h-11 rounded-xl border border-red-300 bg-red-700 px-4 font-bold text-white disabled:cursor-not-allowed disabled:opacity-40" onClick={() => void confirmImport()}>{restoring ? 'جارٍ استعادة البيانات...' : 'تأكيد الاستبدال الكامل واستعادة النسخة'}</button>
           </div>

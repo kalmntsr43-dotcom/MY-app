@@ -210,6 +210,7 @@ export function AuthScreen() {
                 <p>ليس لديك حساب؟ <button type="button" disabled={busy || guestBusy} onClick={() => changeMode('signup')} className="auth-text-link mr-2">إنشاء حساب</button></p>
               )}
             </div>
+            <p className="mt-4 text-center text-sm"><a className="auth-text-link" href="/recover-device">لدي نسخة استعادة للجهاز نفسه</a></p>
           </div>
         </div>
 

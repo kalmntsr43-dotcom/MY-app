@@ -19,11 +19,11 @@ export async function readOfflineLease(userId:string):Promise<OfflineLease|null>
   try {
     const saved=JSON.parse(localStorage.getItem(STORAGE_KEY)??'null') as {token:unknown;lastSeenAt:number}|null
     const now=Date.now()
-    if(!saved||!Number.isSafeInteger(saved.lastSeenAt)||saved.lastSeenAt>now)return null
+    if(!saved||!Number.isSafeInteger(saved.lastSeenAt)||saved.lastSeenAt>now){clearOfflineLease();return null}
     const lease=await verifyOfflineLease(saved.token,config.key,{aud:config.aud,userId,deviceId:await getStableDeviceId(),now})
     localStorage.setItem(STORAGE_KEY,JSON.stringify({...saved,lastSeenAt:now}))
     return lease
-  }catch{return null}
+  }catch{clearOfflineLease();return null}
 }
 export async function issueOfflineLease(userId:string,stillCurrent:()=>boolean):Promise<void>{
   const config=configuration()
@@ -31,7 +31,8 @@ export async function issueOfflineLease(userId:string,stillCurrent:()=>boolean):
   try {
     const deviceId=await getStableDeviceId()
     const {data,error}=await getSupabaseClient().functions.invoke('offline-owner-lease',{body:{deviceId}})
-    if(error||!data||!stillCurrent())return
+    if(!stillCurrent())return
+    if(error||!data){clearOfflineLease();return}
     const now=Date.now()
     await verifyOfflineLease(data.token,config.key,{aud:config.aud,userId,deviceId,now})
     if(stillCurrent())localStorage.setItem(STORAGE_KEY,JSON.stringify({token:data.token,lastSeenAt:now}))

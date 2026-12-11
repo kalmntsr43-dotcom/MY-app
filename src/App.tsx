@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { AuthScreen } from "./features/auth/AuthScreen";
+import { useLocation } from "react-router-dom";
 import { getSupabaseClient } from "./supabaseClient";
 import {
   getAppAccess,
@@ -11,6 +12,7 @@ import type { OfflineLease } from "./data/offlineLease";
 import { clearOfflineLease, issueOfflineLease, readOfflineLease } from "./data/offlineLeaseRuntime";
 
 const ShopWorkspace = lazy(() => import("./ShopWorkspace"));
+const DeviceRecoveryScreen = lazy(() => import("./features/settings/DeviceRecoveryScreen"));
 
 function getErrorMessage(error: unknown): string {
   const raw = error instanceof Error ? error.message : "";
@@ -38,6 +40,7 @@ function LoadingScreen() {
 
 
 export default function App() {
+  const location = useLocation();
   const [authLoading, setAuthLoading] = useState(true);
   const [recovering, setRecovering] = useState(false);
   const [newPassword, setNewPassword] = useState("");
@@ -365,6 +368,10 @@ export default function App() {
         </div>
       </div>
     );
+  }
+
+  if (location.pathname === "/recover-device") {
+    return <Suspense fallback={<LoadingScreen />}><DeviceRecoveryScreen key={sessionUserId} /></Suspense>;
   }
 
   return (
