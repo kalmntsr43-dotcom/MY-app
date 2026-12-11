@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Check, ChefHat, ClipboardList, Menu, PackagePlus, Plus, Save, ShoppingBag, Trash2 } from 'lucide-react'
 import { formatMoney } from '../../domain/money'
+import { adenDateKey } from '../../domain/ledger'
 import {
   calculateRestaurantLineTotal,
   calculateOrderTotal,
@@ -16,7 +17,7 @@ import {
   type RestaurantWorkspaceData,
 } from '../../domain/restaurantOrders'
 import type { Store } from '../../domain/types'
-import { createRestaurantOrderCloud, loadRestaurantWorkspace, saveRestaurantMenuItemCloud, setRestaurantOrderStatusCloud } from '../../data/restaurantCloud'
+import { cancelRestaurantOrderCloud, createRestaurantOrderCloud, loadRestaurantCustomers, loadRestaurantWorkspace, saveRestaurantMenuItemCloud, settleRestaurantOrderCloud, setRestaurantOrderStatusCloud, type RestaurantCustomer } from '../../data/restaurantCloud'
 
 interface Props { store: Store }
 type Tab = 'orders' | 'menu' | 'kitchen'
@@ -39,6 +40,10 @@ function newOption(): DraftOption { return { id: uid(), label: '', price: '' } }
 
 export function RestaurantScreen({ store }: Props) {
   const [workspace, setWorkspace] = useState<RestaurantWorkspaceData>(() => emptyRestaurantWorkspace())
+  const [customers, setCustomers] = useState<RestaurantCustomer[]>([])
+  const [settlementOrder, setSettlementOrder] = useState<RestaurantOrder | null>(null)
+  const [settlementCashPaid, setSettlementCashPaid] = useState('')
+  const [settlementCustomerId, setSettlementCustomerId] = useState('')
   const [loading, setLoading] = useState(true)
   const [kitchenRefreshFailed, setKitchenRefreshFailed] = useState(false)
   const [hasLegacyLocalData, setHasLegacyLocalData] = useState(false)
@@ -103,6 +108,14 @@ export function RestaurantScreen({ store }: Props) {
     restorePendingOrder()
     // Restore only on mount.
     // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [store.id])
+
+  useEffect(() => {
+    let active = true
+    loadRestaurantCustomers(store.id)
+      .then((next) => { if (active) setCustomers(next) })
+      .catch(() => { if (active) setCustomers([]) })
+    return () => { active = false }
   }, [store.id])
 
   const activeItems = useMemo(() => workspace.menuItems.filter((item) => item.active), [workspace.menuItems])
@@ -343,7 +356,7 @@ export function RestaurantScreen({ store }: Props) {
     }
   }
 
-  async function changeStatus(order: RestaurantOrder, status: 'preparing' | 'ready' | 'delivered' | 'cancelled') {
+  async function changeStatus(order: RestaurantOrder, status: 'preparing' | 'ready' | 'delivered') {
     if (actionLock.current) return
     if (status === 'cancelled' && !window.confirm(`هل تريد إلغاء الطلب #${order.orderNumber}؟`)) return
     actionLock.current = true
@@ -355,6 +368,57 @@ export function RestaurantScreen({ store }: Props) {
       setNotice(`تم تحديث حالة الطلب #${order.orderNumber} في قاعدة البيانات.`)
     } catch (caught) {
       setNotice(caught instanceof Error ? caught.message : 'تعذر تحديث حالة الطلب.')
+    } finally {
+      actionLock.current = false
+      setBusy(false)
+    }
+  }
+
+  async function settleOrder() {
+    if (!settlementOrder || actionLock.current) return
+    actionLock.current = true
+    setBusy(true)
+    setOrderError('')
+    try {
+      const cashPaid = parseRestaurantPrice(settlementCashPaid)
+      if (cashPaid > settlementOrder.totalYer) throw new Error('المبلغ النقدي أكبر من إجمالي الطلب.')
+      const creditPaid = settlementOrder.totalYer - cashPaid
+      if (creditPaid > 0 && !settlementCustomerId) throw new Error('اختر العميل قبل تسجيل أي مبلغ آجل.')
+      await settleRestaurantOrderCloud(
+        store.id,
+        settlementOrder.id,
+        adenDateKey(),
+        cashPaid,
+        settlementCustomerId || undefined,
+      )
+      setWorkspace(await loadRestaurantWorkspace(store.id))
+      setSettlementOrder(null)
+      setSettlementCashPaid('')
+      setSettlementCustomerId('')
+      setNotice('تم تحويل الطلب إلى فاتورة بيع وربط المقبوضات والآجل بالصندوق وحساب العميل.')
+    } catch (caught) {
+      setOrderError(caught instanceof Error ? caught.message : 'تعذر تسجيل تحصيل طلب المطعم.')
+    } finally {
+      actionLock.current = false
+      setBusy(false)
+    }
+  }
+
+  async function cancelOrder(order: RestaurantOrder) {
+    if (actionLock.current) return
+    const reason = window.prompt('اكتب سبب إلغاء الطلب أو استرداده (3 أحرف على الأقل):')
+    if (reason === null || reason.trim().length < 3) return
+    actionLock.current = true
+    setBusy(true)
+    setOrderError('')
+    try {
+      const result = await cancelRestaurantOrderCloud(store.id, order.id, reason.trim(), crypto.randomUUID())
+      setWorkspace(await loadRestaurantWorkspace(store.id))
+      setNotice(result.refundAmount > 0
+        ? 'تم إلغاء الطلب وتسجيل استرداد نقدي بقيمة ' + money(result.refundAmount) + '.'
+        : 'تم إلغاء الطلب. لم يكن هناك مبلغ محصل يحتاج إلى استرداد.')
+    } catch (caught) {
+      setOrderError(caught instanceof Error ? caught.message : 'تعذر إلغاء الطلب أو استرداده.')
     } finally {
       actionLock.current = false
       setBusy(false)
@@ -428,7 +492,7 @@ export function RestaurantScreen({ store }: Props) {
       </header>
 
       <div className="rounded-2xl border border-blue-200 bg-blue-50 p-3 text-sm leading-6 text-blue-900">
-        <strong>تنبيه محاسبي:</strong> قائمة المطعم والطلبات محفوظة الآن في قاعدة البيانات. تسجيل الطلب لا ينشئ بيعاً أو حركة صندوق؛ ربط التحصيل والفاتورة المحاسبية خطوة مستقلة لم تُفعّل بعد.
+        <strong>تنبيه محاسبي:</strong> الطلب لا يصبح إيراداً أو حركة صندوق بمجرد تسجيله أو تسليمه. سجّل التحصيل من الطلب المسلّم لتحويله إلى فاتورة وربط النقد والآجل. تكلفة مكونات الوجبات غير محسوبة من المخزون في هذه المرحلة.
       </div>
       {loading && <div role="status" className="rounded-xl bg-slate-100 p-3 text-sm font-bold text-slate-600">جارٍ تحميل قائمة المطعم وطلباته من قاعدة البيانات…</div>}
       {hasLegacyLocalData && <div role="status" className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm leading-6 text-amber-900"><strong>تنبيه حفظ البيانات القديمة:</strong> توجد بيانات مطعم سابقة محفوظة محلياً على هذا الجهاز. لم نحذفها ولم ننقلها تلقائياً؛ الشاشة تعرض بيانات قاعدة البيانات فقط حتى لا نكرر الطلبات أو ننقل بيانات تجريبية دون مراجعة.</div>}
@@ -561,14 +625,49 @@ export function RestaurantScreen({ store }: Props) {
           <div className="mt-3 space-y-1.5">{order.lines.map((line) => <div key={line.id} className="flex justify-between gap-2 text-sm"><span className="text-slate-700">{line.quantity} × {line.itemNameSnapshot} ({line.portionLabelSnapshot}){line.addons.length ? ` + ${line.addons.map((addon) => addon.labelSnapshot).join('، ')}` : ''}</span><strong className="shrink-0 tabular-nums">{money(line.lineTotalYer)}</strong></div>)}</div>
           {order.note && <p className="mt-2 rounded-lg bg-slate-50 p-2 text-xs text-slate-600">ملاحظة: {order.note}</p>}
           <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3"><strong className="text-lg font-black text-[#0f2a47]">{money(order.totalYer)}</strong><div className="flex flex-wrap gap-2">
-            <button type="button" disabled={busy || loading} onClick={() => setPrintOrder(order)} className="min-h-10 rounded-lg border border-slate-200 px-3 text-xs font-extrabold text-slate-700">طباعة إيصال الطلب</button>
+            <button type="button" disabled={busy || loading} onClick={() => setPrintOrder(order)} className="min-h-10 rounded-lg border border-slate-200 px-3 text-xs font-extrabold text-slate-700">{order.saleId ? 'طباعة الفاتورة' : 'طباعة إيصال الطلب'}</button>
+            {order.saleId && <span className={order.saleStatus === 'cancelled' ? 'rounded-lg bg-red-50 px-3 py-2 text-xs font-bold text-red-700' : 'rounded-lg bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-800'}>{order.saleStatus === 'cancelled' ? 'مسترد / ملغي' : order.creditPaid ? (order.cashPaid ? 'نقدي + آجل' : 'آجل') : 'مدفوع نقداً'}</span>}
+            {!order.saleId && order.status === 'delivered' && <button type="button" disabled={busy || loading} onClick={() => { setSettlementOrder(order); setSettlementCashPaid(String(order.totalYer)); setSettlementCustomerId(''); setOrderError('') }} className="min-h-10 rounded-lg bg-emerald-700 px-3 text-xs font-extrabold text-white">تسجيل التحصيل والفاتورة</button>}
             {order.status === 'new' && <button type="button" disabled={busy || loading} onClick={() => void changeStatus(order, 'preparing')} className="min-h-10 rounded-lg bg-blue-50 px-3 text-xs font-extrabold text-blue-800">بدء التجهيز</button>}
             {order.status === 'preparing' && <button type="button" disabled={busy || loading} onClick={() => void changeStatus(order, 'ready')} className="min-h-10 rounded-lg bg-emerald-50 px-3 text-xs font-extrabold text-emerald-800">جاهز</button>}
             {order.status === 'ready' && <button type="button" disabled={busy || loading} onClick={() => void changeStatus(order, 'delivered')} className="min-h-10 rounded-lg bg-slate-100 px-3 text-xs font-extrabold text-slate-700">تم التسليم</button>}
-            {['new','preparing','ready'].includes(order.status) && <button type="button" disabled={busy || loading} onClick={() => void changeStatus(order, 'cancelled')} className="min-h-10 rounded-lg border border-red-100 px-3 text-xs font-extrabold text-red-700">إلغاء الطلب</button>}
+            {['new','preparing','ready','delivered'].includes(order.status) && (!order.saleId || store.role === 'owner' || store.role === 'manager') && <button type="button" disabled={busy || loading} onClick={() => void cancelOrder(order)} className="min-h-10 rounded-lg border border-red-100 px-3 text-xs font-extrabold text-red-700">{order.saleId ? 'إلغاء واسترداد' : 'إلغاء الطلب'}</button>}
           </div></div>
         </article>)}
       </section>}
+      {settlementOrder && (
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/55 p-3 sm:items-center" role="presentation">
+          <section role="dialog" aria-modal="true" aria-labelledby="restaurant-settlement-title" className="w-full max-w-lg rounded-2xl bg-white p-5 shadow-2xl">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h2 id="restaurant-settlement-title" className="text-lg font-black text-[#0f2a47]">تحصيل فاتورة المطعم</h2>
+                <p className="mt-1 text-sm text-slate-500">الطلب #{settlementOrder.orderNumber} · الإجمالي {money(settlementOrder.totalYer)}</p>
+              </div>
+              <button type="button" disabled={busy} onClick={() => setSettlementOrder(null)} className="min-h-10 rounded-lg border border-slate-200 px-3 text-sm font-bold">إغلاق</button>
+            </div>
+            <label className="mt-4 block space-y-1 text-sm font-bold text-slate-700">المبلغ المستلم نقداً · ر.ي
+              <input className={inputClass} inputMode="numeric" value={settlementCashPaid} disabled={busy} onChange={(event) => setSettlementCashPaid(event.target.value)} />
+            </label>
+            <div className="mt-3 rounded-xl bg-slate-50 p-3 text-sm">
+              <div className="flex justify-between"><span>إجمالي الطلب</span><strong>{money(settlementOrder.totalYer)}</strong></div>
+              <div className="mt-1 flex justify-between"><span>المتبقي آجلاً</span><strong>{money(Math.max(0, settlementOrder.totalYer - (Number(settlementCashPaid.replace(/[^0-9٠-٩]/g, '').replace(/[٠-٩]/g, digit => String('٠١٢٣٤٥٦٧٨٩'.indexOf(digit))) || 0)))}</strong></div>
+            </div>
+            {Number(settlementCashPaid.replace(/[^0-9٠-٩]/g, '').replace(/[٠-٩]/g, digit => String('٠١٢٣٤٥٦٧٨٩'.indexOf(digit))) || 0) < settlementOrder.totalYer && (
+              <label className="mt-3 block space-y-1 text-sm font-bold text-slate-700">العميل المدين
+                <select className={inputClass} value={settlementCustomerId} disabled={busy} onChange={(event) => setSettlementCustomerId(event.target.value)}>
+                  <option value="">اختر العميل</option>
+                  {customers.map((customer) => <option key={customer.id} value={customer.id}>{customer.name}{customer.phone ? ' — ' + customer.phone : ''}</option>)}
+                </select>
+              </label>
+            )}
+            {orderError && <p role="alert" className="mt-3 rounded-xl bg-red-50 p-3 text-sm font-bold text-red-700">{orderError}</p>}
+            <div className="mt-4 flex flex-col-reverse gap-2 sm:flex-row">
+              <button type="button" disabled={busy} onClick={() => setSettlementOrder(null)} className="min-h-12 flex-1 rounded-xl border border-slate-200 px-4 font-bold text-slate-700">إلغاء</button>
+              <button type="button" disabled={busy} onClick={() => void settleOrder()} className="min-h-12 flex-1 rounded-xl bg-[#0f2a47] px-4 font-extrabold text-white">{busy ? 'جارٍ الحفظ…' : 'تأكيد التحصيل وإصدار الفاتورة'}</button>
+            </div>
+          </section>
+        </div>
+      )}
       {addonSelection && (
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/55 p-3 sm:items-center" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setAddonSelection(null) }}>
           <section role="dialog" aria-modal="true" aria-labelledby="restaurant-addon-title" className="w-full max-w-lg rounded-2xl bg-white p-5 shadow-2xl">
@@ -610,7 +709,7 @@ export function RestaurantScreen({ store }: Props) {
         <article className="restaurant-print-receipt hidden" dir="rtl">
           <header className="border-b-2 border-slate-900 pb-4 text-center">
             <h1 className="text-2xl font-black">{store.name}</h1>
-            <p className="mt-1 text-sm font-bold">إيصال طلب مطعم</p>
+            <p className="mt-1 text-sm font-bold">{printOrder.saleId ? (printOrder.saleStatus === 'cancelled' ? 'فاتورة ملغاة / مستردة' : 'فاتورة بيع مطعم') : 'إيصال طلب مطعم'}</p>
             <p className="mt-2 text-lg font-black">طلب رقم #{printOrder.orderNumber}</p>
           </header>
           <div className="grid grid-cols-2 gap-2 border-b border-slate-300 py-3 text-sm">
@@ -639,7 +738,7 @@ export function RestaurantScreen({ store }: Props) {
           <div className="mt-4 border-t-2 border-slate-900 pt-3 text-left">
             <p className="text-xl font-black">الإجمالي: {money(printOrder.totalYer)}</p>
           </div>
-          <p className="mt-6 border-t border-dashed border-slate-400 pt-3 text-center text-xs font-bold">هذا إيصال طلب فقط — لا يثبت استلام المبلغ ولا ينشئ حركة صندوق.</p>
+          {printOrder.saleId && <div className="mt-4 border-t border-slate-300 pt-3 text-sm"><p>المدفوع نقداً: {money(printOrder.cashPaid ?? 0)}</p><p>المدفوع آجلاً: {money(printOrder.creditPaid ?? 0)}</p><p className="font-bold">حالة الفاتورة: {printOrder.saleStatus === 'cancelled' ? 'ملغاة ومستردة' : printOrder.creditPaid ? 'يوجد رصيد آجل' : 'مدفوعة بالكامل'}</p></div>}{!printOrder.saleId && <p className="mt-6 border-t border-dashed border-slate-400 pt-3 text-center text-xs font-bold">هذا إيصال طلب فقط — لا يثبت استلام المبلغ ولا ينشئ حركة صندوق.</p>}
           <p className="mt-2 text-center text-xs">شكراً لزيارتكم</p>
         </article>
       )}
