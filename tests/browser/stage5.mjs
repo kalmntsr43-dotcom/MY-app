@@ -214,6 +214,66 @@ try {
   if (productError) throw productError
   assert.equal(currentProduct.retail_price, 200)
   console.log('PASS Stage 5: committed catalog receipt replay after another device edit does not overwrite the later price.')
+
+  const purchaseKey = randomUUID()
+  await a.context.setOffline(true)
+  await a.page.evaluate(({ store, id, key }) => window.stage5.purchase(store, id, key),
+    { store, id: product.id, key: purchaseKey })
+  const afterLocalPurchase = await state(a)
+  assert.equal(afterLocalPurchase.purchases.length, 1)
+  assert.equal(afterLocalPurchase.cash.balance, 425)
+  assert.equal(afterLocalPurchase.products[0].quantity, 4)
+  assert.equal(afterLocalPurchase.products[0].stockValue, 400)
+  assert.equal((await state(b)).products[0].quantity, 0)
+  await a.context.setOffline(false)
+  await sync(a)
+  await sync(b)
+  assert.equal((await state(b)).purchases.length, 1)
+  assert.equal((await state(b)).cash.balance, 425)
+  assert.equal((await state(b)).products[0].quantity, 4)
+
+  const saleKey = randomUUID()
+  await b.context.setOffline(true)
+  await b.page.evaluate(({ store, id, key }) => window.stage5.sale(store, id, key),
+    { store, id: product.id, key: saleKey })
+  assert.equal((await state(b)).cash.balance, 825)
+  assert.equal((await state(b)).products[0].quantity, 2)
+  await b.context.setOffline(false)
+  const saleRoute = '**/rest/v1/rpc/apply_sale_sync_event'
+  let saleCommitted = false
+  await b.page.route(saleRoute, async route => {
+    const response = await route.fetch()
+    if (!response.ok()) { await route.fulfill({ response }); return }
+    saleCommitted = true
+    await route.abort('failed')
+  }, { times: 1 })
+  await assert.rejects(sync(b), /لم تكتمل مزامنة/)
+  await b.page.unroute(saleRoute)
+  assert.equal(saleCommitted, true)
+  await sync(a)
+  assert.equal((await state(a)).sales.length, 1)
+  assert.equal((await state(a)).products[0].quantity, 2)
+  await waitForRetry(b, saleKey)
+  await sync(b)
+  await sync(a)
+  const invoiceA = await state(a)
+  const invoiceB = await state(b)
+  for (const value of [invoiceA, invoiceB]) {
+    assert.equal(value.cash.balance, 825)
+    assert.equal(value.products[0].quantity, 2)
+    assert.equal(value.products[0].stockValue, 200)
+    assert.equal(value.sales.length, 1)
+    assert.equal(value.purchases.length, 1)
+    assert.equal(value.stockMovements.length, 2)
+    assert.equal(value.outbox.length, 0)
+  }
+  assert.equal(invoiceA.cursor.revision, invoiceB.cursor.revision)
+  for (const table of ['sales', 'purchases']) {
+    const { count, error } = await admin.from(table).select('id', { count: 'exact', head: true }).eq('store_id', store)
+    if (error) throw error
+    assert.equal(count, 1, 'one cloud invoice after retry: ' + table)
+  }
+  console.log('PASS Stage 5: actual offline purchase and reverse-direction sale, lost sale acknowledgement, one invoice each, equal stock, carrying value, cash and cursors.')
 } finally {
   for (const context of contexts) await context.close()
   await browser.close()

@@ -5,7 +5,7 @@ import { createStoreRestoreRequestKey, downloadStoreSnapshot } from '../../src/d
 import { hydrateEmptyStoreFromSnapshot } from '../../src/data/storeHydration'
 import { processStoreSync, resolveProductSyncConflict } from '../../src/data/syncWorker'
 import { saveProduct } from '../../src/domain/products'
-import { createExpense, openCash } from '../../src/domain/operations'
+import { createExpense, createPurchase, createSale, openCash } from '../../src/domain/operations'
 import { createCustomer } from '../../src/domain/contacts'
 import { createSameDeviceRecoveryBackup, validateSameDeviceRecoveryBackup } from '../../src/data/sameDeviceRecoveryBackup'
 import { getStableDeviceId } from '../../src/data/deviceIdentity'
@@ -54,6 +54,14 @@ const api = {
   async keepRemote(storeId: string, eventId: string) {
     return resolveProductSyncConflict(storeId, eventId, 'keep_remote')
   },
+  purchase(storeId: string, productId: string, key: string) {
+    return createPurchase({ storeId, lines: [{ productId, quantity: 4, unitCost: 100 }],
+      cashPaid: 400, creditPaid: 0, idempotencyKey: key })
+  },
+  sale(storeId: string, productId: string, key: string) {
+    return createSale({ storeId, lines: [{ productId, quantity: 2, unitPrice: 200 }],
+      cashPaid: 400, creditPaid: 0, idempotencyKey: key })
+  },
   async state(storeId: string) {
     return {
       cash: await db.cashAccounts.where('storeId').equals(storeId).first(),
@@ -61,6 +69,9 @@ const api = {
       movements: await db.cashMovements.where('storeId').equals(storeId).toArray(),
       customers: await db.customers.where('storeId').equals(storeId).toArray(),
       products: await db.products.where('storeId').equals(storeId).toArray(),
+      sales: await db.sales.where('storeId').equals(storeId).toArray(),
+      purchases: await db.purchases.where('storeId').equals(storeId).toArray(),
+      stockMovements: await db.stockMovements.where('storeId').equals(storeId).toArray(),
       outbox: await db.syncOutbox.where('storeId').equals(storeId).toArray(),
       cursor: await db.syncCursors.get(storeId),
       deviceId: await getStableDeviceId(),
