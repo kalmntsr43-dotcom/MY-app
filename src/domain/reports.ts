@@ -204,7 +204,6 @@ export async function buildStoreReport(storeId: EntityId, period: ReportPeriod, 
   const supplierById = new Map(suppliers.map((supplier) => [supplier.id, supplier]))
   const allPurchases = await db.purchases.where('storeId').equals(storeId).toArray()
   const allPurchaseById = new Map(allPurchases.map((purchase) => [purchase.id, purchase]))
-  const purchaseLineById = new Map(allPurchases.flatMap((purchase) => purchase.lines.map((line) => [line.lineId, { purchase, line }] as const)).filter(([id]) => Boolean(id)))
   type SupplyBucket = {
     key: string; productId: string; productName: string; category: string; variantLabel: string
     quantity: number; returnedQuantity: number; amount: number; returnedAmount: number
@@ -269,8 +268,8 @@ export async function buildStoreReport(storeId: EntityId, period: ReportPeriod, 
     const purchase = allPurchaseById.get(returned.purchaseId)
     const supplierId = purchase?.supplierId
     for (const line of returned.lines) {
-      const source = line.purchaseLineId ? purchaseLineById.get(line.purchaseLineId) : undefined
-      const bucket = ensureSupply(line.productId, line.variantId, line.variantLabelSnapshot || source?.line.variantLabelSnapshot)
+      const source = line.purchaseLineId ? purchase?.lines.find(item => item.lineId === line.purchaseLineId && item.productId === line.productId) : undefined
+      const bucket = ensureSupply(line.productId, line.variantId ?? source?.variantId, line.variantLabelSnapshot || source?.variantLabelSnapshot)
       bucket.returnedQuantity = addSupplyAmount(bucket.returnedQuantity, line.quantity, 'كمية مرتجعات الشراء')
       bucket.returnedAmount = addSupplyAmount(bucket.returnedAmount, line.amount, 'قيمة مرتجعات الشراء')
       if (supplierId) {
