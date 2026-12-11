@@ -53,3 +53,18 @@ it('never allocates discount to zero-price lines or beyond line value', () => {
   expect(proportionalAllocation(3, [1, 1, 1, 1])).toEqual([0, 1, 1, 1])
   expect(proportionalAllocation(4, [1, 1, 1, 1, 0])).toEqual([1, 1, 1, 1, 0])
 })
+
+it('preserves invoice totals and nonnegative net lines across small discount combinations', () => {
+  for (let a = 0; a <= 5; a++) {
+    for (let b = 0; b <= 5; b++) {
+      for (let c = 0; c <= 5; c++) {
+        const weights = [a, b, c]
+        for (let discount = 0; discount <= a + b + c; discount++) {
+          const shares = proportionalAllocation(discount, weights)
+          expect(shares.reduce((sum, share) => sum + share, 0)).toBe(discount)
+          expect(shares.every((share, index) => share >= 0 && share <= weights[index])).toBe(true)
+        }
+      }
+    }
+  }
+})
