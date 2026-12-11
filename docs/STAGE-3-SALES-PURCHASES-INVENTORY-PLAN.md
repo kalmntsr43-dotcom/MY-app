@@ -177,3 +177,19 @@ A package is not complete until all relevant conditions pass:
 - Do not change stock quantities through product profile editing.
 - Do not claim mobile camera/device acceptance without physical device testing.
 - Do not deploy to Vercel in Stage 3.
+
+
+### 2026-12-11 continuation — verified results and latest gate
+
+- Purchase cancellation carrying value: commit `c5872378`, live migration `20261211154107`, 635 SQL assertions at that checkpoint.
+- Simple sale reversal with deficits: commit `5c78d21a`, live `20261211154541`, run `48816582272` (603 app tests; 649 SQL assertions).
+- Configurable simple negative sale: commit `25f77312`, live `20261211154917`, run `48817571632` (667 SQL assertions).
+- Variant deficit and aggregate carrying-value policy: commits `2db04adc` and `630a0017`, live `20261211155345`, run `48818330989` (689 SQL assertions).
+- Authorized negative-cash refund, idempotent retry, audit and close/purchase concurrency: commit `60b73303`, live `20261211155653`, run `48819039756` (704 SQL assertions); actual simultaneous database connections passed both close orders and purchase balance race.
+- Offline archive/reversal/reactivation causal predecessor metadata and stable topological ordering: `4669ee08`, `70496c20`, run `48820208204` succeeded.
+- Browser acceptance now exercises the real sale, purchase, inventory and return screens on a phone-sized Chromium viewport with isolated IndexedDB. Receipt action visibility after checkout was fixed. Sale double-submit, purchase, count, damage, sale return and reload reconciliation passed. Not equivalent to real device, camera, scanner, full sign-in route or live cloud UI testing.
+- Restored ten exact historical live-only SQL bodies under their original IDs, without running them on live: `a5b3d83d`. Clean rebuild revealed existing lot-consumption rejection; local purchase return/cancel now follows conservative existing server protection (`c85db9f3`); fixture ordering corrected (`b4cd979a`). Full run `48822236659`: 65 app files / 605 tests, 49 SQL files / 704 assertions, lint/build, browser, and concurrency all passed. This is the most recent complete verified checkpoint before the new carrying ledger.
+- Separate actual `carryingValueImpact` / `carrying_value_impact` from legacy estimated economic `costImpact`: `ee31e01b`, migration `20261211182000_stage3_stock_carrying_value_ledger.sql`, regression adds value-reconciliation and direct-access denial checks. Historical unknown impacts remain absent/null. Run `48822690053` must pass before applying the migration to live.
+- Latest migration history comparison: all five new previously applied migration bodies match exactly; ten historical live-only bodies restored. Two repo-only names, 33 existing version differences, 12 existing text differences and 11 missing historical bodies remain unresolved as provenance; effective live-vs-clean schema comparison still required. Do not bulk push or rewrite history blindly.
+- No Vercel deployment; no real business data was inserted to test. No physical Android/iPhone testing. Stage exit requires verification of newest carrying ledger, effective-schema audit, and remaining gate coverage; do not represent it as fully closed until then.
+

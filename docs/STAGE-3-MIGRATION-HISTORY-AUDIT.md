@@ -89,3 +89,8 @@ Live only:
 - `20261209123050_repair_purchase_expiry_and_lock_definer_grants`
 
 These are not all interchangeable by name. Preserve stored bodies, identify dependency order and later superseding definitions, reproduce in isolated clean database, compare tables/columns/constraints/triggers/functions/privileges/RLS policies and run behavior/concurrency tests. Do not replay data-affecting history or change existing migration IDs until the schema diff and migration plan are verified. The history reconciliation gate remains open. No live test records were inserted, and no deployment occurred.
+
+## 2026-12-11 follow-up
+
+At commit `a5b3d83d`, restored all ten previously live-only migration bodies verbatim under their original versions in the repository. They were already applied on live, so were not executed there again. Clean replay passed. Restored lot-adjustment guards revealed a real mismatch in local reversal policy; fixed local conservative return/cancel protection and regression scenarios at `c85db9f3` / `b4cd979a`. Run `48822236659` passed 49 SQL files / 704 assertions, 605 app tests, concurrency and browser.
+Five new Stage 3 applied migrations also matched the stored live SQL bodies exactly. Before the additional carrying ledger: 101 repository migration files and 99 live ledger entries, with no live-only names remaining; two repo-only names remain. Existing historical version/text differences and the 11 unavailable originals still require effective-schema evidence. No migration IDs were modified, and no bulk push was executed.
