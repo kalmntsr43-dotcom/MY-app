@@ -1,13 +1,14 @@
 import { describe, expect, it } from 'vitest'
-import { parseStaffMemberships } from './staffMemberships'
+import { isEditableStaffMembership, parseStaffMemberships } from './staffMemberships'
 
-const owner = {id:'m-owner',store_id:'shop-a',user_id:'owner-a',role:'owner',status:'active'}
-const staff = {id:'m-staff',store_id:'shop-a',user_id:'staff-a',role:'cashier',status:'invited'}
+const stamp = '2026-12-01T00:00:00Z'
+const owner = {id:'m-owner',store_id:'shop-a',user_id:'owner-a',role:'owner',status:'active',updated_at:stamp}
+const staff = {id:'m-staff',store_id:'shop-a',user_id:'staff-a',role:'cashier',status:'invited',updated_at:stamp}
 describe('owner-scoped staff membership response',()=>{
   it('parses only membership identity, role and state',()=>{
     expect(parseStaffMemberships([owner,{...staff,email:'not exposed'}],'shop-a','owner-a')).toEqual([
-      {id:'m-owner',userId:'owner-a',role:'owner',status:'active'},
-      {id:'m-staff',userId:'staff-a',role:'cashier',status:'invited'},
+      {id:'m-owner',userId:'owner-a',role:'owner',status:'active',updatedAt:stamp},
+      {id:'m-staff',userId:'staff-a',role:'cashier',status:'invited',updatedAt:stamp},
     ])
   })
   it('fails closed for missing owner, wrong tenant, duplicate user or invalid role',()=>{
@@ -15,4 +16,17 @@ describe('owner-scoped staff membership response',()=>{
       expect(()=>parseStaffMemberships(rows,'shop-a','owner-a')).toThrow()
     }
   })
+})
+
+it('does not offer edits for owner or unaccepted invitations',()=>{
+  const [o,s] = parseStaffMemberships([owner,staff],'shop-a','owner-a')
+  expect(isEditableStaffMembership(o)).toBe(false)
+  expect(isEditableStaffMembership(s)).toBe(false)
+  expect(isEditableStaffMembership({...s,status:'active'})).toBe(true)
+  expect(isEditableStaffMembership({...s,status:'suspended'})).toBe(true)
+})
+it('preserves the exact optimistic version and rejects invalid versions',()=>{
+  const version = '2026-12-01T00:00:00.123456+00:00'
+  expect(parseStaffMemberships([owner,{...staff,updated_at:version}],'shop-a','owner-a')[1].updatedAt).toBe(version)
+  expect(()=>parseStaffMemberships([owner,{...staff,updated_at:'bad'}],'shop-a','owner-a')).toThrow()
 })

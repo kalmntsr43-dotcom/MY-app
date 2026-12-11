@@ -72,6 +72,14 @@ revoke all on function public.update_staff_membership(uuid,uuid,timestamptz,text
 grant usage on schema private to authenticated;
 grant execute on function private.update_staff_membership_impl(uuid,uuid,timestamptz,text,text) to authenticated;
 grant execute on function public.update_staff_membership(uuid,uuid,timestamptz,text,text) to authenticated;
+create or replace function public.staff_membership_management_available(p_store_id uuid)
+returns boolean language sql stable security invoker set search_path = ''
+as $
+  select coalesce(public.current_store_role(p_store_id)='owner',false)
+    and not pg_catalog.has_table_privilege('authenticated','public.store_memberships','UPDATE');
+$;
+revoke all on function public.staff_membership_management_available(uuid) from public,anon,authenticated;
+grant execute on function public.staff_membership_management_available(uuid) to authenticated;
 -- The existing owner bootstrap trigger is privileged and unaffected. No client
 -- can bypass the audited mutation, promote itself, or create unaccepted accounts.
 revoke insert,update,delete on public.store_memberships from public,anon,authenticated;
