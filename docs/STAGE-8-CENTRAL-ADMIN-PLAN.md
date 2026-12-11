@@ -1,5 +1,5 @@
 # Stage 8 — Central platform administration
-Status: OPEN — initial implementation on master, candidate not live.
+Status: ENGINEERING ACCEPTANCE PASSED — canonical migration validated by full CI; hosted promotion pending.
 Baseline 3f826855501179bcaa40f02e4d3fcd6adb4750bf. Stage 7 engineering scope closed with both canonical migrations; hosted admin recovery, Google and SMTP release gates remain open. No Vercel deployment or live fixtures.
 ## Reuse audit
 Eight scoped old refs (backup, auth/onboarding, audit remediation, navigation, notifications, UX, master integration) compared by admin-related path and blob inventories. No missing admin source/migration path in those inventories. Existing AdminRoute/AdminScreen, entitlement states/search, monthly/annual codes, disable, audit, account block/unblock and actor-bound RPC checks reused. No duplicate admin page or entitlement table.
@@ -29,3 +29,6 @@ Aligned Stage 8 directory acceptance fixtures with the live activity taxonomy (g
 
 ## Pagination performance indexes
 Added deterministic descending page indexes for account_access and stores plus a partial active-membership index used by the store directory. Added three pgTAP index-presence assertions (23 total). All three jobs passed for the previous candidate in run 48874338704; this index-enhanced candidate requires a fresh full run before live promotion.
+
+## Full Stage 8 candidate acceptance — 2026-12-11
+Full run 48874971492 passed all three jobs: `validate`, `browser-stage3`, and `database-integration`. The database job successfully applied all migrations from an empty Supabase instance, passed all 23 Stage 8 pgTAP assertions (admin-only overview/directories, pagination, search/filter, database health, no financial/tenant records, anon denial, blocked-admin denial, read-only behavior and all three supporting indexes), all existing database/concurrency tests, and Stage 5 offline/two-device and signed cold-start browser tests. Static build/lint/unit tests passed; existing Stage 3 browser regressions passed. Canonical migration is stored at supabase/migrations/20261211211000_stage8_platform_overview.sql and CI now byte-compares it to the tested script before local reset. Production still unchanged; next step is exact hosted migration with before/after data and ACL verification. No Vercel deployment.
