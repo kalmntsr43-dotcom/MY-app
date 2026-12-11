@@ -328,6 +328,7 @@ export async function buildStoreReport(storeId: EntityId, period: ReportPeriod, 
     profit,
     cashIn,
     cashOut,
+    netCashFlow: subtractSafeIntegers(cashIn, cashOut),
     cashBalance,
     // These are current outstanding balances, not balances reconstructed at range.end.
     currentCustomerDebt,
