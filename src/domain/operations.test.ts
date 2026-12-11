@@ -2337,4 +2337,28 @@ describe('معاملات المرحلة 2A', () => {
     expect((await db.products.get(product.id))?.quantity).toBe(2)
     expect((await db.productVariants.get(archivedVariant.id))?.quantity).toBe(0)
   })
+  it('يرفض بيع كمية تتجاوز المخزون عندما تكون سياسة منع السالب مفعلة دون أي أثر جزئي', async () => {
+    const { store, product } = await seedStore()
+    await db.products.update(product.id, { quantity: 2, stockValue: 200, lastKnownCost: 100 })
+    await expect(createSale({
+      storeId: store.id, lines: [{ productId: product.id, quantity: 3, unitPrice: 150 }],
+      cashPaid: 450, creditPaid: 0, idempotencyKey: 'sale-negative-stock-blocked',
+    })).rejects.toThrow('لا يمكن بيع')
+    expect(await db.sales.count()).toBe(0)
+    expect(await db.stockMovements.count()).toBe(0)
+    expect(await db.products.get(product.id)).toMatchObject({ quantity: 2, stockValue: 200 })
+  })
+
+  it('يسجل تكلفة المخزون المتاح وتكلفة آخر شراء للكمية الزائدة عند السماح بالبيع بالسالب', async () => {
+    const { store, product } = await seedStore()
+    await db.products.update(product.id, { quantity: 2, stockValue: 200, lastKnownCost: 100 })
+    await db.stores.put({ ...store, preventNegativeStock: false })
+    const sale = await createSale({
+      storeId: store.id, lines: [{ productId: product.id, quantity: 3, unitPrice: 150 }],
+      cashPaid: 450, creditPaid: 0, idempotencyKey: 'sale-negative-stock-allowed',
+    })
+    expect(sale.lines[0].cost).toBe(300)
+    expect(await db.products.get(product.id)).toMatchObject({ quantity: -1, stockValue: 0 })
+    expect(await db.stockMovements.where('referenceId').equals(sale.id).count()).toBe(1)
+  })
 })
