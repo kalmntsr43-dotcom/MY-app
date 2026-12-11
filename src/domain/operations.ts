@@ -182,7 +182,7 @@ async function enqueueReactivatedStockEntities(
       eventType: 'productVariant.updated',
       idempotencyKey: `product-variant:reactivate:${sourceKey}:${variant.id}`,
       now: new Date(timestamp++),
-      payload: { variant, baseVariant, reactivationSourceEventKey: sourceOperationEventKey },
+      payload: { schemaVersion: 1, variant, baseVariant, reactivationSourceEventKey: sourceOperationEventKey },
     })
   }
 }
