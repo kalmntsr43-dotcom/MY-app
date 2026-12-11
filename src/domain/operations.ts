@@ -1444,7 +1444,8 @@ export async function recordDamage(input: DamageInput): Promise<DamageRecord> {
     const product = await db.products.get(input.productId)
     if (!product) throw new Error('الصنف غير موجود')
     if (product.storeId !== input.storeId) throw new Error('الصنف لا ينتمي لهذا المحل')
-    const variants = await db.productVariants.where('productId').equals(product.id).toArray()
+    if (product.archived) throw new Error('لا يمكن تسجيل تلف لصنف مؤرشف')
+    const variants = await db.productVariants.where('productId').equals(product.id).filter((variant) => !variant.archived).toArray()
     if (variants.length > 0 && !input.variantId) throw new Error('هذا الصنف له خيارات؛ حدد المقاس أو اللون قبل تسجيل التلف')
     const variant = input.variantId ? await db.productVariants.get(input.variantId) : undefined
     if (input.variantId && (!variant || variant.storeId !== input.storeId || variant.productId !== product.id || variant.archived)) {
@@ -1576,7 +1577,8 @@ export async function recordStockCount(input: StockCountInput): Promise<StockCou
     const product = await db.products.get(input.productId)
     if (!product) throw new Error('الصنف غير موجود')
     if (product.storeId !== input.storeId) throw new Error('الصنف لا ينتمي لهذا المحل')
-    const variants = await db.productVariants.where('productId').equals(product.id).toArray()
+    if (product.archived) throw new Error('لا يمكن جرد صنف مؤرشف')
+    const variants = await db.productVariants.where('productId').equals(product.id).filter((variant) => !variant.archived).toArray()
     if (variants.length > 0 && !input.variantId) throw new Error('هذا الصنف له خيارات؛ حدد المقاس أو اللون قبل تسوية الجرد')
     const variant = input.variantId ? await db.productVariants.get(input.variantId) : undefined
     if (input.variantId && (!variant || variant.storeId !== input.storeId || variant.productId !== product.id || variant.archived)) {
