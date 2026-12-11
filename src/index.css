@@ -1213,3 +1213,25 @@ input:focus, select:focus, textarea:focus {
 .daftar-metric-enter:nth-child(4) { animation-delay: 105ms; }
 @keyframes daftar-metric-in { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
 @media (prefers-reduced-motion: reduce) { .daftar-hero-art, .daftar-metric-enter { animation: none; } }
+
+/* Semantic palette for shared controls; legacy feature colors migrate separately. */
+:root {
+  --control-primary: #16554F;
+  --control-primary-hover: #103E39;
+  --control-on-primary: #FFFFFF;
+  --control-focus: #16796B;
+  --control-hover-surface: #E8F3EF;
+}
+:root.dark {
+  --control-primary: #A2DCC5;
+  --control-primary-hover: #BCEAD8;
+  --control-on-primary: #10382D;
+  --control-focus: #A2DCC5;
+  --control-hover-surface: #243D3A;
+}
+.ui-button-primary, .ui-button-primary:hover:not(:disabled) { color: var(--control-on-primary); box-shadow: none; }
+.ui-button-primary { background: var(--control-primary); border-color: var(--control-primary); }
+.ui-button-primary:hover:not(:disabled) { background: var(--control-primary-hover); border-color: var(--control-primary-hover); }
+.ui-button-secondary:hover:not(:disabled) { background: var(--control-hover-surface); border-color: var(--control-focus); }
+.ui-button:focus-visible, .ui-field:focus-visible { outline-color: var(--control-focus); }
+.ui-field:focus { border-color: var(--control-focus); box-shadow: none; }
