@@ -543,3 +543,37 @@ describe('التحليلات الزمنية والمطاعم والمخزون و
     ])
   })
 })
+
+
+it('يعرض تحليل العملاء والتنبيهات المبنية على المبيعات والديون والمخزون', async () => {
+  const timestamp = '2026-12-06T09:00:00.000Z'
+  const base = { storeId: 's1', createdAt: timestamp, updatedAt: timestamp }
+  await db.customers.put({ ...base, id: 'customer-1', name: 'ليلى', phone: '700000000', creditLimit: 1000, balance: 80 })
+  await db.products.put({ ...base, id: 'p1', name: 'قهوة', quantity: 1, unit: 'piece', unitsPerCarton: 1, stockValue: 50, lastKnownCost: 50, retailPrice: 100, wholesalePrice: 90, reorderLevel: 2, archived: false })
+  await db.sales.put({
+    ...base, id: 'customer-sale', dateKey: '2026-12-06', customerId: 'customer-1',
+    status: 'confirmed', idempotencyKey: 'customer-sale', subtotal: 100, discount: 0,
+    total: 100, cashPaid: 40, creditPaid: 60,
+    lines: [{ lineId: 'customer-sale-line', productId: 'p1', quantity: 1, enteredQuantity: 1, enteredUnit: 'piece', unitPrice: 100, lineTotal: 100, cost: 50, costKnown: true }],
+  })
+  await db.saleReturns.put({
+    ...base, id: 'customer-return', dateKey: '2026-12-06', saleId: 'customer-sale',
+    lines: [{ saleLineId: 'customer-sale-line', productId: 'p1', quantity: 1, amount: 10, cost: 5 }],
+    totalAmount: 10, refundMode: 'cash', idempotencyKey: 'customer-return',
+  })
+  await db.debts.put({
+    ...base, id: 'customer-debt', partyType: 'customer', partyId: 'customer-1',
+    referenceId: 'customer-sale', dateKey: '2026-12-06', originalAmount: 60,
+    remainingAmount: 80, settled: false,
+  })
+  await db.expenses.put({ ...base, id: 'large-expense', dateKey: '2026-12-06', amount: 200, category: 'تشغيل' })
+  await db.cashMovements.put({ ...base, id: 'cash-out', dateKey: '2026-12-06', type: 'withdrawal', direction: 'out', amount: 50, referenceId: 'cash', description: 'مصروف نقدي' })
+
+  const report = await buildStoreReport('s1', 'custom', new Date(), { start: '2026-12-06', end: '2026-12-06' })
+  expect(report.customerSalesAnalysis).toEqual([{
+    customerId: 'customer-1', name: 'ليلى', phone: '700000000',
+    invoiceCount: 1, grossSales: 100, returnedSales: 10, creditSales: 60,
+    currentBalance: 80, netSales: 90,
+  }])
+  expect(report.insights.map(item => item.code)).toEqual(expect.arrayContaining(['negative_profit', 'negative_cash_flow', 'low_stock']))
+})
