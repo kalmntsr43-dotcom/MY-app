@@ -2289,4 +2289,35 @@ describe('معاملات المرحلة 2A', () => {
     expect(await db.products.get(product.id)).toMatchObject({ quantity: 250, stockValue: 300, lastKnownCost: 1200 })
   })
 
+  it('يرفض بيع أو شراء صنف مؤرشف دون إنشاء أي أثر مخزني أو مالي', async () => {
+    const { store, product } = await seedStore()
+    await openCash({ storeId: store.id, openingBalance: 1000, idempotencyKey: 'archived-product-opening' })
+    await createPurchase({
+      storeId: store.id,
+      lines: [{ productId: product.id, quantity: 3, unitCost: 100 }],
+      cashPaid: 300,
+      creditPaid: 0,
+      idempotencyKey: 'archived-product-seed-stock',
+    })
+    await db.products.update(product.id, { archived: true })
+    await expect(createSale({
+      storeId: store.id,
+      lines: [{ productId: product.id, quantity: 1, unitPrice: 150 }],
+      cashPaid: 150,
+      creditPaid: 0,
+      idempotencyKey: 'archived-product-sale',
+    })).rejects.toThrow('لا يمكن بيع صنف مؤرشف')
+    await expect(createPurchase({
+      storeId: store.id,
+      lines: [{ productId: product.id, quantity: 1, unitCost: 100 }],
+      cashPaid: 100,
+      creditPaid: 0,
+      idempotencyKey: 'archived-product-purchase',
+    })).rejects.toThrow('لا يمكن شراء صنف مؤرشف')
+    expect((await db.products.get(product.id))?.quantity).toBe(3)
+    expect(await db.sales.count()).toBe(0)
+    expect(await db.purchases.count()).toBe(1)
+    expect(await db.stockMovements.where('productId').equals(product.id).count()).toBe(1)
+    expect((await db.cashAccounts.where('storeId').equals(store.id).first())?.balance).toBe(700)
+  })
 })
