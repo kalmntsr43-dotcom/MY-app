@@ -121,14 +121,19 @@ async function buildReportFromSnapshot(storeId: EntityId, range: ReportRange, pa
     })
     return (sale.status === 'confirmed' || day !== undefined) && inRange(sale.dateKey)
   })
-  const restaurantSales = sales.filter((sale) => sale.sourceType === 'restaurant')
-  const inventorySales = sales.filter((sale) => sale.sourceType !== 'restaurant')
+  // Legacy restaurant invoices may have an order link even if the sourceType discriminator is absent.
+  const isRestaurantSale = (sale: (typeof sales)[number]) => sale.sourceType === 'restaurant' || Boolean(sale.restaurantOrderId)
+  const restaurantSales = sales.filter(isRestaurantSale)
+  const inventorySales = sales.filter((sale) => !isRestaurantSale(sale))
   const expenses = (await db.expenses.where('storeId').equals(storeId).toArray())
     .filter((expense) => expense.dateKey >= range.start && expense.dateKey <= range.end)
   const allSaleReturns = await db.saleReturns.where('storeId').equals(storeId).toArray()
   const actualReturns = allSaleReturns.filter(item => inRange(item.dateKey))
   const returns = [...actualReturns, ...saleReversals]
-  const inventoryReturns = returns.filter(item => saleById.get(item.saleId)?.sourceType !== 'restaurant')
+  const inventoryReturns = returns.filter(item => {
+    const source = saleById.get(item.saleId)
+    return !source || !isRestaurantSale(source)
+  })
   const damages = (await db.damages.where('storeId').equals(storeId).toArray())
     .filter((item) => item.dateKey >= range.start && item.dateKey <= range.end)
   const movements = allCashMovements.filter((movement) => movement.dateKey >= range.start && movement.dateKey <= range.end)
@@ -153,7 +158,10 @@ async function buildReportFromSnapshot(storeId: EntityId, range: ReportRange, pa
   }
   const sumMoney = (values: number[], label: string) =>
     sumSafeIntegers(values.map((value) => requireMoney(value, label)), `إجمالي ${label} يتجاوز الحد الحسابي الآمن`)
-  const restaurantReturns = returns.filter(item => saleById.get(item.saleId)?.sourceType === 'restaurant')
+  const restaurantReturns = returns.filter(item => {
+    const source = saleById.get(item.saleId)
+    return source ? isRestaurantSale(source) : false
+  })
   const restaurantGrossSales = sumMoney(restaurantSales.map(sale => sale.total), 'مبيعات المطاعم')
   const restaurantReturnedSales = sumMoney(restaurantReturns.map(item => item.totalAmount), 'عكس مبيعات المطاعم')
   const unknownCostSalesTotal = subtractSafeIntegers(restaurantGrossSales, restaurantReturnedSales)
