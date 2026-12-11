@@ -2271,4 +2271,22 @@ describe('معاملات المرحلة 2A', () => {
     expect(await db.paymentAllocations.count()).toBe(0)
   })
 
+  it('يحسب شراء الجرام من تكلفة الكيلو بدقة دون تقريب تكلفة الجرام', async () => {
+    const { store, product } = await seedStore()
+    await db.products.put({ ...product, unit: 'gram', quantity: 0, stockValue: 0, lastKnownCost: 1200 })
+    await openCash({ storeId: store.id, openingBalance: 1000, idempotencyKey: 'gram-purchase-exact-opening' })
+
+    const purchase = await createPurchase({
+      storeId: store.id,
+      lines: [{ productId: product.id, quantity: 250, unit: 'gram', unitCost: 1200, lineTotal: 300 }],
+      cashPaid: 300,
+      creditPaid: 0,
+      idempotencyKey: 'gram-purchase-exact-cost',
+    })
+
+    expect(purchase.total).toBe(300)
+    expect(purchase.lines[0]).toMatchObject({ quantity: 250, enteredQuantity: 250, enteredUnit: 'gram', unitCost: 1200, lineTotal: 300 })
+    expect(await db.products.get(product.id)).toMatchObject({ quantity: 250, stockValue: 300, lastKnownCost: 1200 })
+  })
+
 })
