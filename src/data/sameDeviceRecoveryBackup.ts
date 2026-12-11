@@ -339,6 +339,27 @@ export async function restoreSameDeviceRecoveryBackup(
   const restoredRows = tableNames.reduce((total, name) => total + backup.tables[name].length, 0)
 
   await db.transaction('rw', db.tables as never, async () => {
+    // Explicit full replacement is not permission to silently discard a newer
+    // unsynchronized operation. Check within the same write transaction so a
+    // competing local writer cannot insert an event between check and clear.
+    const currentEvents = await db.syncOutbox.toArray()
+    const currentIntents = await db.operationIntents.toArray()
+    if (currentEvents.some(event => event.status === 'processing' &&
+        (!event.leaseExpiresAt || Date.parse(event.leaseExpiresAt) > Date.now()))) {
+      throw new Error('توجد مزامنة قيد التنفيذ؛ أوقفها قبل الاستعادة. لم نغيّر البيانات.')
+    }
+    for (const [name, current] of [
+      ['syncOutbox', currentEvents],
+      ['operationIntents', currentIntents],
+    ] as const) {
+      const archived = new Map(backup.tables[name].map(raw => {
+        const row = raw as Record<string, unknown>
+        return [row.id, canonicalJson(row)]
+      }))
+      if (current.some(row => archived.get(row.id) !== canonicalJson(row))) {
+        throw new Error('توجد عمليات محلية أحدث أو مختلفة عن النسخة؛ احتفظنا بها. صدّر نسخة حديثة وراجع العمليات قبل الاستعادة.')
+      }
+    }
     for (const name of tableNames) await db.table(name).clear()
 
     for (const name of tableNames) {

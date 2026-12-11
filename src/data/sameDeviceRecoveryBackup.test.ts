@@ -81,6 +81,49 @@ describe('استعادة النسخة على الجهاز نفسه', () => {
     expect(await db.stores.get('keep-store')).toBeDefined()
   })
 
+  it('refuses an older recovery archive that would discard a newly queued event', async () => {
+    await seedStore()
+    const backup = await createSameDeviceRecoveryBackup(deviceId)
+    const event = {
+      id: 'new-event', storeId: 'store-1', eventType: 'customer.created' as const,
+      idempotencyKey: 'new-event-key', payload: { customer: { id: 'new-customer' } },
+      status: 'pending' as const, attempts: 0, nextAttemptAt: timestamp,
+      createdAt: timestamp, updatedAt: timestamp,
+    }
+    await db.syncOutbox.add(event)
+    await expect(restoreSameDeviceRecoveryBackup(backup, deviceId)).rejects.toThrow('عمليات محلية أحدث')
+    expect(await db.syncOutbox.get(event.id)).toEqual(event)
+    expect(await db.stores.get('store-1')).toBeDefined()
+  })
+
+  it('refuses an older recovery archive that would discard a durable intent', async () => {
+    await seedStore()
+    const backup = await createSameDeviceRecoveryBackup(deviceId)
+    const intent = {
+      id: 'new-intent', storeId: 'store-1', operationType: 'sale',
+      idempotencyKey: 'new-intent-key', fingerprint: '{}', payload: {},
+      executionState: 'executing' as const, createdAt: timestamp, updatedAt: timestamp,
+    }
+    await db.operationIntents.add(intent)
+    await expect(restoreSameDeviceRecoveryBackup(backup, deviceId)).rejects.toThrow('عمليات محلية أحدث')
+    expect(await db.operationIntents.get(intent.id)).toEqual(intent)
+  })
+
+  it('refuses recovery while a live worker holds an unexpired lease even when archived', async () => {
+    await seedStore()
+    const event = {
+      id: 'active-event', storeId: 'store-1', eventType: 'customer.created' as const,
+      idempotencyKey: 'active-event-key', payload: { customer: { id: 'new-customer' } },
+      status: 'processing' as const, attempts: 0, nextAttemptAt: timestamp,
+      leaseToken: 'active-token', leaseExpiresAt: new Date(Date.now() + 60_000).toISOString(),
+      createdAt: timestamp, updatedAt: timestamp,
+    }
+    await db.syncOutbox.add(event)
+    const backup = await createSameDeviceRecoveryBackup(deviceId)
+    await expect(restoreSameDeviceRecoveryBackup(backup, deviceId)).rejects.toThrow('مزامنة قيد التنفيذ')
+    expect(await db.syncOutbox.get(event.id)).toEqual(event)
+  })
+
   it('يستعيد كل الجداول ويحافظ على هوية الأحداث ويعيد processing إلى pending', async () => {
     await seedStore()
     await db.products.put({
