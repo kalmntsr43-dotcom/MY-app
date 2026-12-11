@@ -52,4 +52,13 @@ describe('اعتمادية إتمام البيع وتحديث شاشة نقطة 
     expect(restoreBody.indexOf('setLines(restored)')).toBeGreaterThan(restoreBody.indexOf('db.suspendedCarts.delete(cart.id)'))
   })
 
+  it('يرفض تحديث كمية أو سعر غير آمن في سلة البيع قبل تغيير الحالة', () => {
+    const updateStart = source.indexOf('function updateLine(index: number, patch: Partial<CartLine>)')
+    const updateEnd = source.indexOf('const handleBarcode', updateStart)
+    const updateBody = source.slice(updateStart, updateEnd)
+    expect(updateBody).toContain('Number.isSafeInteger(nextLine.quantity)')
+    expect(updateBody).toContain('Number.isSafeInteger(nextLine.unitPrice)')
+    expect(updateBody).toContain('unitQuantity(nextLine.quantity, nextLine.product, nextLine.unit)')
+    expect(updateBody).toContain('Number.isSafeInteger(grossTotal)')
+  })
 })
