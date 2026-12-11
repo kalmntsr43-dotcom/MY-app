@@ -1,27 +1,39 @@
 begin;
-select plan(9);
+select plan(19);
 insert into auth.users(id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data,created_at,updated_at)
 values ('00000000-0000-4000-8000-000000001801','authenticated','authenticated','stage8-admin@example.test','',now(),'{}','{}',now(),now()),
 ('00000000-0000-4000-8000-000000001802','authenticated','authenticated','stage8-merchant@example.test','',now(),'{}','{}',now(),now());
 insert into public.app_admins(user_id) values('00000000-0000-4000-8000-000000001801');
-insert into public.stores(id,owner_user_id,name,activity) values('10000000-0000-4000-8000-000000001802','00000000-0000-4000-8000-000000001802','Stage8 store','mixed');
+insert into public.stores(id,owner_user_id,name,activity) values
+('10000000-0000-4000-8000-000000001802','00000000-0000-4000-8000-000000001802','Stage8 store','mixed'),
+('10000000-0000-4000-8000-000000001803','00000000-0000-4000-8000-000000001802','Stage8 second store','grocery');
 create temp table expected_overview as select (select count(*) from public.stores) as stores,(select count(*) from public.account_access) as accounts;
 grant select on expected_overview to authenticated;
 set local role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000001802',true);
 select throws_ok($$select public.admin_platform_overview()$$,'42501','subscription_admin_required','merchant denied global overview');
-select throws_ok($$select private.admin_platform_overview_impl()$$,'42501','subscription_admin_required','private helper enforces same guard');
+select throws_ok($$select public.admin_list_platform_accounts()$$,'42501','subscription_admin_required','merchant denied account directory');
+select throws_ok($$select public.admin_list_platform_stores()$$,'42501','subscription_admin_required','merchant denied store directory');
+select throws_ok($$select private.admin_platform_overview_impl()$$,'42501','subscription_admin_required','private overview helper enforces guard');
 select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000001801',true);
-select is((public.admin_platform_overview()->'stores'->>'total')::bigint,(select stores from expected_overview),'counts all stores without list truncation');
-select is((public.admin_platform_overview()->'accounts'->>'total')::bigint,(select accounts from expected_overview),'counts all entitlement rows');
+select is((public.admin_platform_overview()->'stores'->>'total')::bigint,(select stores from expected_overview),'overview counts all stores');
+select is((public.admin_platform_overview()->'accounts'->>'total')::bigint,(select accounts from expected_overview),'overview counts all entitlement rows');
 select is((select sum((item->>'total')::bigint)::bigint from jsonb_array_elements(public.admin_platform_overview()->'activities') item),(select stores from expected_overview),'activities reconcile to store count');
-select ok(not (public.admin_platform_overview() ? 'email') and not (public.admin_platform_overview() ? 'sales'),'aggregate excludes identity and financial data');
-select ok(not has_function_privilege('anon','public.admin_platform_overview()','execute'),'anonymous role cannot execute overview');
+select ok((public.admin_platform_overview()->'database'->>'size_bytes')::bigint>0,'database health returns nonzero size');
+select is((public.admin_list_platform_accounts(1,0,'','all')->>'total')::bigint,(select accounts from expected_overview),'account directory total matches account table');
+select is(jsonb_array_length(public.admin_list_platform_accounts(1,0,'','all')->'items'),1,'account directory respects page limit');
+select is((public.admin_list_platform_accounts(1,1,'','all')->>'offset')::int,1,'account directory offset is honored');
+select is((public.admin_list_platform_accounts(25,0,'stage8-merchant@example.test','all')->>'total')::bigint,1,'account directory search is server-side');
+select is((public.admin_list_platform_stores(25,0,'','mixed','all')->>'total')::bigint,1,'store activity filter is server-side');
+select is((public.admin_list_platform_stores(1,0,'stage8 store','','all')->>'total')::bigint,2,'store search returns matching names');
+select is(jsonb_array_length(public.admin_list_platform_stores(1,0,'','','all')->'items'),1,'store directory respects page limit');
+select ok(not (public.admin_platform_overview() ? 'email') and not (public.admin_platform_overview() ? 'sales'),'overview excludes identity and financial data');
+select ok(not has_function_privilege('anon','public.admin_platform_overview()','execute') and not has_function_privilege('anon','public.admin_list_platform_accounts(integer,integer,text,text)','execute') and not has_function_privilege('anon','public.admin_list_platform_stores(integer,integer,text,text,text)','execute'),'anonymous role cannot execute platform admin RPCs');
 reset role;
 update public.account_access set status='blocked' where user_id='00000000-0000-4000-8000-000000001801';
 set local role authenticated;
 select throws_ok($$select public.admin_platform_overview()$$,'42501','subscription_admin_required','blocked administrator denied');
 reset role;
-select is((select count(*)::int from public.stores where id='10000000-0000-4000-8000-000000001802'),1,'overview does not mutate stores');
+select is((select count(*)::int from public.stores where id in ('10000000-0000-4000-8000-000000001802','10000000-0000-4000-8000-000000001803')),2,'admin overview and directory are read-only');
 select * from finish();
 rollback;

@@ -8,3 +8,6 @@ Eight scoped old refs (backup, auth/onboarding, audit remediation, navigation, n
 2. Paginated store directory and account administration at scale; search/filter; no cross-tenant business ledger access. Reuse existing mutation RPCs.
 3. Platform operational health: scoped non-sensitive error metrics, diagnose existing logs before new telemetry; no secret payloads.
 4. Administrative permissions, regression and browser acceptance; reconcile aggregates with authoritative database counts; only apply exact green candidate after parity checks. Do not modify admin account state or assume new prices, quotas or roles.
+
+## Initial CI result and extended backend scope
+The initial Stage 8 overview candidate passed all jobs in run 48871171472, including isolated migration, nine pgTAP assertions, existing database regressions, build/type checks and browser regression. Expanded the same candidate (no duplicate migration) with bounded server-side account/store directories and non-sensitive PostgreSQL health counters. Added 19 pgTAP assertions covering admin-only access, filters, search, pagination, no PII/financial aggregates, anon denial, blocked-admin denial and read-only behavior. Next run pending.
