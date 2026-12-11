@@ -11,6 +11,7 @@ The dedicated employee cloud API already supports idempotent retries for employe
 - Added nullable `employee_pay_terms.idempotency_key` for backward compatibility with any existing rows.
 - Added a unique tenant-scoped partial index on `(store_id, idempotency_key)`.
 - Replaced the seven-argument `employee_cloud_set_pay_term` RPC with an eight-argument version requiring an idempotency key.
+- Retained the original seven-argument RPC as an authenticated-only compatibility wrapper for already-deployed clients; it derives a stable tenant-scoped key and delegates to the new server function.
 - Serialized identical intents with a transaction-scoped advisory lock before checking the existing result.
 - Exact retries return the original pay-term ID; reuse of the same key with a changed employee, frequency, amount, unit, standard-units count, or effective date is rejected.
 - Preserved owner/manager authorization, employee-row locking, interval overlap checks, and atomic closure of the previous open agreement.
