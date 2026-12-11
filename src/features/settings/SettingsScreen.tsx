@@ -13,6 +13,8 @@ import {
   type PortableOfflineBackup,
 } from '../../data/portableOfflineBackup'
 import type { Role, Store } from '../../domain/types'
+import { comparePortableArchiveToOwnedCloud } from '../../data/legacyReconciliationRuntime'
+import type { LegacyComparisonReport } from '../../data/legacyReconciliation'
 import { DEBT_REMINDER_DEFAULT_TEMPLATE, buildDebtReminderMessage, saveDebtReminderTemplate, getDebtReminderTemplate, validateDebtReminderTemplate } from '../../domain/debtReminderTemplate'
 
 import type { ThemeMode } from '../../components/AppShell'
@@ -49,6 +51,8 @@ export function SettingsScreen({ store, onStoreChange, themeMode, onThemeChange 
   const [portablePreview, setPortablePreview] = useState<PortableOfflineBackup | null>(null)
   const [portableConfirmed, setPortableConfirmed] = useState(false)
   const [portableRestoring, setPortableRestoring] = useState(false)
+  const [comparison, setComparison] = useState<LegacyComparisonReport | null>(null)
+  const [comparing, setComparing] = useState(false)
   const [newStoreName, setNewStoreName] = useState('')
   const [persistentStorage, setPersistentStorage] = useState(false)
   const [backupReminder, setBackupReminder] = useState(false)
@@ -228,6 +232,7 @@ export function SettingsScreen({ store, onStoreChange, themeMode, onThemeChange 
     setError('')
     setSuccess('')
     setPortablePreview(null)
+    setComparison(null)
     setPortableConfirmed(false)
     if (!file.size || file.size > 100 * 1024 * 1024 ||
         (!file.name.toLowerCase().endsWith('.json') && file.type !== 'application/json')) {
@@ -245,6 +250,16 @@ export function SettingsScreen({ store, onStoreChange, themeMode, onThemeChange 
     } catch {
       setError('تعذر قراءة ملف النقل؛ تحقق من أنه JSON صحيح.')
     }
+  }
+
+  async function comparePortable() {
+    if (!portablePreview || comparing) return
+    setComparing(true)
+    setComparison(null)
+    setError('')
+    try { setComparison(await comparePortableArchiveToOwnedCloud(portablePreview, store.id)) }
+    catch (caught) { setError(caught instanceof Error ? caught.message : 'تعذرت مقارنة النسخة') }
+    finally { setComparing(false) }
   }
 
   async function confirmPortableImport() {
@@ -358,6 +373,18 @@ export function SettingsScreen({ store, onStoreChange, themeMode, onThemeChange 
             <p className="mt-1 text-sm">المحلات: {portablePreview.tables.stores.map((item) => String((item as { name?: unknown }).name ?? 'محل دون اسم')).join('، ')}</p>
             <p className="mt-1 text-sm">الجداول: {Object.keys(portablePreview.tables).length} · السجلات: {Object.values(portablePreview.tables).reduce((total, rows) => total + rows.length, 0)}</p>
             <p className="mt-2 text-sm font-semibold text-red-800">سيُرفض الاستيراد إذا كانت قاعدة الجهاز الجديد تحتوي على أي سجل. لن يتم نقل حساب المالك أو ربط المزامنة من الجهاز المصدر.</p>
+            <button type="button" disabled={comparing || portableRestoring} className="ui-button ui-button-secondary mt-3" onClick={() => void comparePortable()}>{comparing ? 'جارٍ مقارنة النسخة...' : 'مقارنة بالمحل السحابي الحالي دون استيراد'}</button>
+            {comparison && comparison.storeId === store.id && comparison.checksum === portablePreview.checksum && <div className="mt-4 rounded-xl border bg-white p-3 text-slate-800">
+              <p className="font-bold">تقرير الفحص — الربط ما زال متوقفاً</p>
+              <p className="text-xs leading-6">نسخة {comparison.archiveExportedAt} · مراجعة الخادم {comparison.cloudRevision}. تطابق المعرّفات لا يثبت تطابق القيم أو صحة الدمج. لم تُعدّل السجلات المحلية أو السحابية.</p>
+              <div className="overflow-x-auto"><table className="w-full text-xs"><thead><tr>{['السجلات','محلي','سحابي','معرّف مطابق','محلي فقط','غير مطابق سحابياً','ملتبس'].map(label=><th key={label} className="p-2 text-right">{label}</th>)}</tr></thead><tbody>{comparison.families.map(item=><tr key={item.label} className="border-t">{[item.label,item.local,item.cloud,item.matched,item.localOnly,item.cloudOnly,item.ambiguous].map((value,index)=><td key={index} className="p-2">{value}</td>)}</tr>)}</tbody></table></div>
+              <h3 className="mt-3 font-bold">مجاميع للفحص بالريال اليمني</h3>
+              <p className="text-xs">هذه مجاميع خام وليست تقرير أرباح أو ترخيصاً بتسوية الأرصدة.</p>
+              <div className="overflow-x-auto"><table className="w-full text-xs"><thead><tr><th className="p-2 text-right">البند</th><th className="p-2">محلي</th><th className="p-2">سحابي</th></tr></thead><tbody>{comparison.totals.map(item=><tr className="border-t" key={item.label}><td className="p-2">{item.label}</td><td className="p-2">{item.local ?? 'غير متحقق'}</td><td className="p-2">{item.cloud ?? 'غير متحقق'}</td></tr>)}</tbody></table></div>
+              <p className="mt-2 text-xs font-semibold">سجلات غير مطابقة على مستوى الهوية الفردية:</p>
+              {comparison.excluded.map(item=><p key={item.label} className="text-xs">{item.label}: {item.local} محلي / {item.cloud ?? 'غير متاح'} سحابي</p>)}
+              <p className="mt-2 text-sm font-bold text-amber-900">لا يتضمن هذا الفحص دمجاً أو إنشاء مؤشر مزامنة. يجب اعتماد تسوية مستقلة عند وجود اختلاف.</p>
+            </div>}
             <label className="mt-3 flex items-start gap-2 text-sm font-bold text-red-900"><input type="checkbox" checked={portableConfirmed} onChange={(event) => setPortableConfirmed(event.target.checked)} className="mt-1 h-4 w-4" />أؤكد أنني أستورد إلى جهاز فارغ وأفهم أن المزامنة ستبقى متوقفة بعد النقل.</label>
             <button type="button" disabled={!portableConfirmed || portableRestoring} className="mt-3 min-h-11 rounded-xl border border-red-300 bg-red-700 px-4 font-bold text-white disabled:cursor-not-allowed disabled:opacity-40" onClick={() => void confirmPortableImport()}>{portableRestoring ? 'جارٍ نقل البيانات...' : 'تأكيد استيراد نسخة النقل'}</button>
           </div>
