@@ -41,7 +41,7 @@ describe('universal product variant attributes', () => {
 
   it('preserves variant properties when editing and saving a variant', () => {
     expect(source).toContain('Object.entries(variant.attributes ?? {})')
-    expect(source).toContain('attributes,')
+    expect(source).toContain('attributes: Object.fromEntries(Object.entries(variantAttributeDraft)')
     expect(source).toContain('حذف خاصية الخيار')
   })
 })
