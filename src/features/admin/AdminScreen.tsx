@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { getSupabaseClient } from '../../supabaseClient'
-import { isAccountExpiringSoon, parseAccountAccessRows, type AccountAccessRow } from './accountAccessParser'
+import { filterAccountAccessRows, isAccountExpiringSoon, parseAccountAccessRows, type AccountAccessRow } from './accountAccessParser'
 
 type AccountRow = AccountAccessRow
 export function AdminScreen() {
@@ -106,11 +106,7 @@ export function AdminScreen() {
   const counts = { trial: 0, subscription: 0, expired: 0, blocked: 0 }
   for (const account of accounts) counts[account.access_mode] += 1
   const expiringSoon = accounts.filter(isAccountExpiringSoon).length
-  const query = search.trim().toLowerCase()
-  const visibleAccounts = accounts.filter(account =>
-    (filter === 'all' || account.access_mode === filter || (filter === 'expiring' && isAccountExpiringSoon(account))) &&
-    (!query || (account.email ?? '').toLowerCase().includes(query) || account.user_id.toLowerCase().includes(query))
-  )
+  const visibleAccounts = filterAccountAccessRows(accounts, search, filter)
 
   return (
     <main className="page-admin mx-auto w-full max-w-6xl px-3 py-5 sm:px-5 md:px-8">
