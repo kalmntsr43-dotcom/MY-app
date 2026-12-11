@@ -907,6 +907,9 @@ export async function createPayment(input: PaymentInput): Promise<Payment> {
     }
     if (outstanding <= 0) throw new Error('لا توجد ديون مستحقة لهذا الحساب')
     if (input.amount > outstanding) throw new Error('مبلغ التسديد أكبر من إجمالي الدين المستحق')
+    const eligibleDebts = debts.filter(debt => debt.dateKey <= dateKey)
+    const eligibleOutstanding = eligibleDebts.reduce((sum,debt) => sum + debt.remainingAmount,0)
+    if (input.amount > eligibleOutstanding) throw new Error('مبلغ التسديد يتجاوز الديون المستحقة حتى تاريخ التسديد')
 
     const partyBalance = input.partyType === 'customer'
       ? (await db.customers.get(input.partyId))?.balance
@@ -939,7 +942,7 @@ export async function createPayment(input: PaymentInput): Promise<Payment> {
 
     let remaining = input.amount
     let allocationOrder = 0
-    for (const debt of debts) {
+    for (const debt of eligibleDebts) {
       if (remaining === 0) break
       const applied = Math.min(debt.remainingAmount, remaining)
       debt.remainingAmount -= applied

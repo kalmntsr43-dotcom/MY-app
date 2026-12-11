@@ -1761,6 +1761,19 @@ describe('معاملات المرحلة 2A', () => {
     expect((await db.cashMovements.toArray()).filter((movement) => movement.type === 'expense')).toHaveLength(0)
   })
 
+  it('does not allocate a dated payment to a debt created in the future', async () => {
+    const {store,product,customer} = await seedStore()
+    await db.products.update(product.id,{quantity:10,stockValue:1000,lastKnownCost:100})
+    for (const dateKey of ['2026-12-08','2026-12-10']) await createSale({storeId:store.id,customerId:customer.id,dateKey,lines:[{productId:product.id,quantity:1,unitPrice:100}],cashPaid:0,creditPaid:100,idempotencyKey:'stage4-chronology-sale-'+dateKey})
+    const input={storeId:store.id,partyType:'customer' as const,partyId:customer.id,dateKey:'2026-12-09',idempotencyKey:'stage4-chronology-pay'}
+    await expect(createPayment({...input,amount:150})).rejects.toThrow('حتى تاريخ التسديد')
+    expect(await db.payments.count()).toBe(0)
+    await createPayment({...input,amount:100})
+    const debts=await db.debts.where('storeId').equals(store.id).sortBy('dateKey')
+    expect(debts.map(d=>d.remainingAmount)).toEqual([0,100])
+    expect((await db.customers.get(customer.id))?.balance).toBe(100)
+  })
+
   it('يحفظ إيصال التسديد وتوزيعه على أقدم الديون دون تكرار', async () => {
     const { store, product, customer } = await seedStore()
     await db.products.put({ ...product, quantity: 10, stockValue: 1000 })

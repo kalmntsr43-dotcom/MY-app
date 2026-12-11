@@ -48,3 +48,6 @@ Existing supplier statement omitted opening debt and cancelled purchase history,
 
 ## Payroll precision and report snapshot
 Existing accrual/reversal/payments distinction retained. Replace floating-point intermediate wage calculation with exact BigInt half-up arithmetic; reject duplicate/unsafe payroll rows before reporting. For authorized local owners, read payroll ledger inside the same report transaction; linked employee bundle remains a separate cloud read and unavailable payroll remains null, not zero. Tests cover large proportional amount, overflow and local payroll availability. CI pending.
+
+## Debt chronology and concurrent supplier payment
+Preserve aggregate balance reconciliation against all debts, but allocate only debts existing on payment business date. Private cloud payment core rejects future-debt allocations after completed replay check. Existing request hashes and permissions unchanged. Reuse the current CI transaction race harness to exercise two supplier payments competing for cash, checking rejection leaves debt/party/allocation/cash/request untouched. CI and live migration pending.

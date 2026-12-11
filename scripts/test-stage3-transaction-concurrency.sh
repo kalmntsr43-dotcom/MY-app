@@ -110,3 +110,54 @@ if [[ "$counts" != "100:0:2:20:1:0:0" ]]; then
   exit 1
 fi
 echo "PASS: sale-first and close-first schedules serialize; concurrent purchases cannot overdraw cash; rejected operations leave no invoice, stock or request effect."
+
+# Two different suppliers compete for one cash balance. A failed payment must
+# roll back the party, allocation, debt, cash movement and request atomically.
+FIN_STORE="$(uuid)"
+SUP_A="$(uuid)"
+SUP_B="$(uuid)"
+FIN_PRODUCT="$(uuid)"
+FIN_LINE_A="$(uuid)"
+FIN_LINE_B="$(uuid)"
+ALLOC_A="$(uuid)"
+ALLOC_B="$(uuid)"
+psql -X "$DB_URL" -v ON_ERROR_STOP=1 -q <<SQL
+insert into public.stores(id,owner_user_id,name,activity) values ('$FIN_STORE','$USER_ID','Stage 4 payment race','mixed');
+insert into public.suppliers(id,store_id,name,balance) values ('$SUP_A','$FIN_STORE','A',0),('$SUP_B','$FIN_STORE','B',0);
+insert into public.products(id,store_id,name,unit,quantity,stock_value,last_known_cost,retail_price) values ('$FIN_PRODUCT','$FIN_STORE','Stock','piece',0,0,80,100);
+SQL
+run_sql "select public.open_cash_account('$FIN_STORE',date '2026-12-08',100,'stage4-race-cash-opening');" >/dev/null
+for pair in "$SUP_A:$FIN_LINE_A" "$SUP_B:$FIN_LINE_B"; do
+  supplier="${pair%%:*}"
+  line="${pair##*:}"
+  run_sql "select public.post_purchase('$FIN_STORE',date '2026-12-08',80,0,80,'stage4-credit-$line',jsonb_build_array(jsonb_build_object('line_id','$line','product_id','$FIN_PRODUCT','quantity',1,'entered_quantity',1,'entered_unit','piece','unit_cost',80,'line_total',80)),'$supplier');" >/dev/null
+done
+payment_sql() {
+  printf "select public.post_payment('%s',date '2026-12-08','supplier','%s',80,'%s',jsonb_build_array(jsonb_build_object('allocation_id','%s','allocation_order',1,'debt_id',(select id from public.debts where store_id='%s' and supplier_id='%s'),'amount',80)),null,null);" "$FIN_STORE" "$1" "$3" "$2" "$FIN_STORE" "$1"
+}
+: >"$OUT"
+hold_sql "$(payment_sql "$SUP_A" "$ALLOC_A" 'stage4-race-payment-first')" &
+pid=$!
+wait_marker
+if run_sql "$(payment_sql "$SUP_B" "$ALLOC_B" 'stage4-race-payment-second')" >"$ERR" 2>&1; then
+  wait "$pid"
+  echo "FAIL: second supplier payment overdrew cash"
+  exit 1
+fi
+wait "$pid"
+grep -q 'payment_cash_balance_insufficient_or_unsafe' "$ERR"
+counts="$(psql -X "$DB_URL" -v ON_ERROR_STOP=1 -qAt -c "
+ select (select balance from public.cash_accounts where store_id='$FIN_STORE')||':'||
+ (select count(*) from public.payments where store_id='$FIN_STORE')||':'||
+ (select count(*) from public.payment_allocations where store_id='$FIN_STORE')||':'||
+ (select balance from public.suppliers where id='$SUP_A')||':'||
+ (select balance from public.suppliers where id='$SUP_B')||':'||
+ (select remaining_amount from public.debts where store_id='$FIN_STORE' and supplier_id='$SUP_B')||':'||
+ (select count(*) from public.cash_movements where store_id='$FIN_STORE' and movement_type='supplier_payment')||':'||
+ (select count(*) from public.operation_requests where store_id='$FIN_STORE' and idempotency_key='stage4-race-payment-second');
+")"
+if [[ "$counts" != "20:1:1:0:80:80:1:0" ]]; then
+  echo "FAIL: supplier cash race reconciliation: $counts"
+  exit 1
+fi
+echo "PASS: Stage 4 concurrent supplier payments cannot overdraw cash; rejected payment leaves no party, debt, allocation, movement or request effect."
