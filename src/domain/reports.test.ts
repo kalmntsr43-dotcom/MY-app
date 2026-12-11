@@ -622,3 +622,21 @@ it('reports variant-level stock movements and reorder alerts for clothing and el
   }])
   expect(report.insights.find(item => item.code === 'low_stock')?.detail).toContain('0 صنفاً و1 خياراً')
 })
+
+
+it('does not report a false overall loss when restaurant revenue has no recipe cost', async () => {
+  const timestamp = '2026-12-06T09:00:00.000Z'
+  const base = { storeId: 's1', createdAt: timestamp, updatedAt: timestamp }
+  await db.sales.put({
+    ...base, id: 'restaurant-sale-only', dateKey: '2026-12-06', sourceType: 'restaurant',
+    status: 'confirmed', idempotencyKey: 'restaurant-sale-only', subtotal: 500, discount: 0,
+    total: 500, cashPaid: 500, creditPaid: 0,
+    lines: [{ productId: 'meal', quantity: 1, enteredQuantity: 1, enteredUnit: 'piece', unitPrice: 500, lineTotal: 500, cost: 0, costKnown: false }],
+  })
+  await db.expenses.put({ ...base, id: 'restaurant-expense', dateKey: '2026-12-06', amount: 900, category: 'تشغيل' })
+  const report = await buildStoreReport('s1', 'custom', new Date(), { start: '2026-12-06', end: '2026-12-06' })
+  expect(report.profitAvailable).toBe(false)
+  expect(report.profitAfterPayroll).toBeNull()
+  expect(report.insights.some(item => item.code === 'negative_profit')).toBe(false)
+  expect(report.insights.some(item => item.code === 'incomplete_costs')).toBe(true)
+})
