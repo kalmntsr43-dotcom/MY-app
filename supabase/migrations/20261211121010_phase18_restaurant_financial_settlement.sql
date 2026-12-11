@@ -468,7 +468,7 @@ begin
 
     if v_refund_amount > 0 then
       insert into public.cash_accounts(store_id,balance,opening_balance,opened_date_key)
-      values(p_store_id,-v_refund_amount,0,current_date)
+      values(p_store_id,-v_refund_amount,0,(now() at time zone 'Asia/Aden')::date)
       on conflict (store_id) do update
         set balance=public.cash_accounts.balance-excluded.balance*-1,
             updated_at=now();
@@ -477,7 +477,7 @@ begin
         store_id,date_key,movement_type,amount,direction,reference_id,
         description,idempotency_key,created_by
       ) values (
-        p_store_id,current_date,'sale_return',v_refund_amount,'out',v_sale.id,
+        p_store_id,(now() at time zone 'Asia/Aden')::date,'sale_return',v_refund_amount,'out',v_sale.id,
         'استرداد طلب مطعم #' || v_order.order_number,
         p_idempotency_key,v_user_id
       );
