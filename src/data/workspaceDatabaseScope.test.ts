@@ -31,3 +31,14 @@ describe('account and membership scoped database',()=>{
     expect(readBootWorkspaceDatabaseName({getItem:()=>'/invalid'})).toBe('daftar-al-mahall-v2')
   })
 })
+
+
+it('isolates staff restaurant drafts across accounts and role scopes without deleting legacy owner drafts',async()=>{
+  const {scopedWorkspaceStorageKey}=await import('./workspaceDatabaseScope')
+  const actorA='daftar-al-mahall-staff-v1:00000000-0000-4000-8000-000000000101:'+'a'.repeat(64)
+  const actorB='daftar-al-mahall-staff-v1:00000000-0000-4000-8000-000000000102:'+'a'.repeat(64)
+  const manager='daftar-al-mahall-staff-v1:00000000-0000-4000-8000-000000000101:'+'b'.repeat(64)
+  expect(scopedWorkspaceStorageKey('draft:','store','daftar-al-mahall-v2')).toBe('draft:store')
+  expect(scopedWorkspaceStorageKey('draft:','store',actorA)).not.toBe(scopedWorkspaceStorageKey('draft:','store',actorB))
+  expect(scopedWorkspaceStorageKey('draft:','store',actorA)).not.toBe(scopedWorkspaceStorageKey('draft:','store',manager))
+})

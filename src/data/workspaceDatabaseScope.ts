@@ -59,3 +59,9 @@ export async function verifyOnlineWorkspaceDatabase(userId:string,stillCurrent:(
   const ready=ensureWorkspaceDatabaseName(expected,sessionStorage,()=>window.location.reload())
   return {ready,legacyOwner:expected===LEGACY,hasMemberships:(data??[]).length>0}
 }
+
+/** Staff browser drafts must not share the old owner-only localStorage keys. */
+export function scopedWorkspaceStorageKey(base:string,storeId:string,databaseName=bootWorkspaceDatabaseName):string{
+  if(!validScope(databaseName))throw new Error('مساحة التخزين غير صالحة.')
+  return base+storeId+(databaseName===LEGACY?'':':'+databaseName)
+}

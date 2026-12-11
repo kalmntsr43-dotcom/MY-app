@@ -1,4 +1,14 @@
-import { getSupabaseClient } from '../supabaseClient'
+import { openVerifiedWorkspaceCloud } from './verifiedWorkspaceCloud'
+import type { Role } from '../domain/types'
+const MEMBER_ROLES:readonly Role[]=['owner','manager','cashier']
+const MANAGER_ROLES:readonly Role[]=['owner','manager']
+async function restaurantRpc(name:string,args:Row,roles:readonly Role[]=MEMBER_ROLES){
+  if(typeof args.p_store_id!=='string')throw new Error('معرّف المحل غير صالح.')
+  const {client,verify}=await openVerifiedWorkspaceCloud(args.p_store_id,roles)
+  const result=await client.rpc(name,args)
+  if(!result.error)await verify()
+  return result
+}
 import type {
   RestaurantAddon,
   RestaurantMenuItem,
@@ -31,7 +41,7 @@ function asNumber(value: unknown, label: string): number {
 function asBoolean(value: unknown): boolean { return value === true }
 
 export async function loadRestaurantWorkspace(storeId: string): Promise<RestaurantWorkspaceData> {
-  const client = getSupabaseClient()
+  const {client,verify}=await openVerifiedWorkspaceCloud(storeId,MEMBER_ROLES)
   const [itemsResult, portionsResult, addonsResult, ordersResult, linesResult, lineAddonsResult, salesResult, refundsResult] = await Promise.all([
     client.from('restaurant_menu_items').select('*').eq('store_id', storeId).order('created_at', { ascending: false }),
     client.from('restaurant_portions').select('*').eq('store_id', storeId).eq('active', true).order('sort_order'),
@@ -45,6 +55,7 @@ export async function loadRestaurantWorkspace(storeId: string): Promise<Restaura
   for (const result of [itemsResult, portionsResult, addonsResult, ordersResult, linesResult, lineAddonsResult, salesResult, refundsResult]) {
     if (result.error) throw result.error
   }
+  await verify()
   const portionsByItem = new Map<string, RestaurantPortion[]>()
   for (const row of asRows(portionsResult.data, 'الحصص')) {
     const itemId = asText(row.menu_item_id, 'معرّف الصنف')
@@ -136,7 +147,7 @@ export async function loadRestaurantWorkspace(storeId: string): Promise<Restaura
 }
 
 export async function saveRestaurantMenuItemCloud(storeId: string, item: RestaurantMenuItem): Promise<void> {
-  const { error } = await getSupabaseClient().rpc('save_restaurant_menu_item', {
+  const { error } = await restaurantRpc('save_restaurant_menu_item', {
     p_store_id: storeId,
     p_item_id: item.id,
     p_name: item.name,
@@ -144,7 +155,7 @@ export async function saveRestaurantMenuItemCloud(storeId: string, item: Restaur
     p_portions: item.portions.map((portion, sortOrder) => ({ id: portion.id, label: portion.label, priceYer: portion.priceYer, active: true, sortOrder })),
     p_addons: item.addons.map((addon, sortOrder) => ({ id: addon.id, label: addon.label, priceYer: addon.priceYer, active: true, sortOrder })),
     p_active: item.active,
-  })
+  },MANAGER_ROLES)
   if (error) throw error
 }
 
@@ -153,7 +164,7 @@ export async function createRestaurantOrderCloud(
   input: Pick<RestaurantOrder, 'customerLabel' | 'tableLabel' | 'note' | 'lines'>,
   idempotencyKey: string,
 ): Promise<void> {
-  const { error } = await getSupabaseClient().rpc('create_restaurant_order', {
+  const { error } = await restaurantRpc('create_restaurant_order', {
     p_store_id: storeId,
     p_idempotency_key: idempotencyKey,
     p_customer_label: input.customerLabel ?? null,
@@ -175,7 +186,7 @@ export async function setRestaurantOrderStatusCloud(
   orderId: string,
   status: 'preparing' | 'ready' | 'delivered' | 'cancelled',
 ): Promise<void> {
-  const { error } = await getSupabaseClient().rpc('set_restaurant_order_status', {
+  const { error } = await restaurantRpc('set_restaurant_order_status', {
     p_store_id: storeId,
     p_order_id: orderId,
     p_status: status,
@@ -185,12 +196,14 @@ export async function setRestaurantOrderStatusCloud(
 
 
 export async function loadRestaurantCustomers(storeId: string): Promise<RestaurantCustomer[]> {
-  const { data, error } = await getSupabaseClient()
+  const {client,verify}=await openVerifiedWorkspaceCloud(storeId,MEMBER_ROLES)
+  const { data, error } = await client
     .from('customers')
     .select('id,name,phone,balance')
     .eq('store_id', storeId)
     .order('name')
   if (error) throw error
+  await verify()
   return asRows(data, 'العملاء').map((row) => ({
     id: asText(row.id, 'العميل'),
     name: asText(row.name, 'اسم العميل'),
@@ -206,7 +219,7 @@ export async function settleRestaurantOrderCloud(
   cashPaid: number,
   customerId?: string,
 ): Promise<void> {
-  const { error } = await getSupabaseClient().rpc('settle_restaurant_order', {
+  const { error } = await restaurantRpc('settle_restaurant_order', {
     p_store_id: storeId,
     p_order_id: orderId,
     p_date_key: dateKey,
@@ -222,7 +235,7 @@ export async function cancelRestaurantOrderCloud(
   reason: string,
   idempotencyKey: string,
 ): Promise<{ refundAmount: number; replayed: boolean }> {
-  const { data, error } = await getSupabaseClient().rpc('cancel_restaurant_order', {
+  const { data, error } = await restaurantRpc('cancel_restaurant_order', {
     p_store_id: storeId,
     p_order_id: orderId,
     p_reason: reason,

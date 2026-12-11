@@ -1,7 +1,7 @@
 import type { Employee, EmployeeLedgerEntry, EmployeePayTerm, EmployeeWorkEntry } from '../domain/types'
 import type { EmployeeBalance } from '../domain/employeeLedger'
 import { summarizeEmployeeLedger } from '../domain/employeeLedger'
-import { getSupabaseClient } from '../supabaseClient'
+import { openVerifiedWorkspaceCloud } from './verifiedWorkspaceCloud'
 import { db } from './db'
 import { getSyncEntityMapping } from './syncEntityMap'
 
@@ -45,8 +45,11 @@ function rows<T>(value: unknown, label: string, storeId: string): T[] {
 }
 
 async function rpc<T>(name: string, args: Row): Promise<T> {
-  const { data, error } = await getSupabaseClient().rpc(name, args)
+  if(typeof args.p_store_id!=='string')throw new Error('معرّف المحل غير صالح.')
+  const {client,verify}=await openVerifiedWorkspaceCloud(args.p_store_id,['owner','manager'])
+  const { data, error } = await client.rpc(name, args)
   if (error) throw error
+  await verify()
   return data as T
 }
 

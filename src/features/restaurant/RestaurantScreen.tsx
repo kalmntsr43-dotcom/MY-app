@@ -17,6 +17,7 @@ import {
   type RestaurantWorkspaceData,
 } from '../../domain/restaurantOrders'
 import type { Store } from '../../domain/types'
+import { scopedWorkspaceStorageKey } from '../../data/workspaceDatabaseScope'
 import { cancelRestaurantOrderCloud, createRestaurantOrderCloud, loadRestaurantCustomers, loadRestaurantWorkspace, saveRestaurantMenuItemCloud, settleRestaurantOrderCloud, setRestaurantOrderStatusCloud, type RestaurantCustomer } from '../../data/restaurantCloud'
 
 interface Props { store: Store }
@@ -79,7 +80,8 @@ export function RestaurantScreen({ store }: Props) {
     window.print()
     return () => window.removeEventListener('afterprint', afterPrint)
   }, [printOrder])
-  const attemptStorageKey = 'daftar-restaurant-pending-v1:' + store.id
+  const attemptStorageKey = scopedWorkspaceStorageKey('daftar-restaurant-pending-v1:',store.id)
+  const menuStorageKey = scopedWorkspaceStorageKey('daftar-restaurant-menu-v1:',store.id)
   const [pendingOrderAttempt, setPendingOrderAttempt] = useState<{ key: string; fingerprint: string } | null>(() => {
     try {
       const raw = localStorage.getItem(attemptStorageKey)
@@ -130,14 +132,14 @@ export function RestaurantScreen({ store }: Props) {
         if (!active) return
         setWorkspace(next)
         try {
-          localStorage.setItem('daftar-restaurant-menu-v1:' + store.id, JSON.stringify(next.menuItems))
+          localStorage.setItem(menuStorageKey, JSON.stringify(next.menuItems))
         } catch { /* Cache failure must not invalidate the server response. */ }
       })
       .catch((error: unknown) => {
         if (!active) return
         if (!navigator.onLine) {
           try {
-            const raw = localStorage.getItem('daftar-restaurant-menu-v1:' + store.id)
+            const raw = localStorage.getItem(menuStorageKey)
             const menuItems = raw ? JSON.parse(raw) : null
             if (Array.isArray(menuItems)) {
               setWorkspace({ ...emptyRestaurantWorkspace(), menuItems })
