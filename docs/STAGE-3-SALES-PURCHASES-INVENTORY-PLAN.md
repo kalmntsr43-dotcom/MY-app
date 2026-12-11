@@ -52,6 +52,18 @@ Do not rewrite these paths blindly. Inspect, test, then close specific gaps.
 - A read-only check of the approved Supabase project confirmed `purchases = 0`, `purchase_lines = 0`, and `gram_purchase_lines = 0`. No historical gram purchase rows exist that could be reinterpreted by the clarified cost basis.
 - No Supabase schema migration or production data mutation was needed for these client/domain corrections.
 
+
+### POS lifecycle work — in progress
+5. Suspended-cart restoration now validates store ownership, customer ownership, active products and variants, unit compatibility, safe integer quantities/prices, line totals and discount bounds before deleting the stored cart. Any invalid line preserves the complete suspended cart; no partial restoration is accepted.
+6. Pending sale-intent recovery now validates product/variant activity, tenant ownership, unit conversion, quantities, prices, customer ownership and payment/discount reconciliation before restoring a draft. Invalid drafts are not partially restored or submitted.
+7. Sale and purchase domain commands reject archived products. Variant-management checks now consider active variants only, matching the POS selection behavior and allowing products whose variants have all been archived to behave as ordinary products.
+8. POS cart edits validate positive safe-integer quantities, safe-integer prices, normalized stock quantities and safe aggregate totals before updating UI state.
+9. Added acceptance coverage for archived products, archived variants, suspended-cart preservation, pending-sale recovery, safe cart edits and the configured negative-stock policy.
+
+### Current verification status
+- The POS and archived-product changes through commit `7faaed5d` passed application validation (64 test files, 582 tests) and lint/build; the associated isolated Supabase integration gate was still running at the time of this checkpoint.
+- The latest pending-sale recovery and negative-stock additions are being validated in subsequent GitHub Actions runs. Do not declare Stage 3 complete until the newest run passes both validation and database integration.
+
 ### Next implementation focus
 - Continue with POS checkout, cart quantity and price mapping, discounts, customer credit, negative-stock policy, scanner selection, duplicate submission and retry/conflict acceptance.
 
