@@ -88,3 +88,12 @@ export async function redeemActivationCode(code: string, expectedUserId?: string
   if (accessError) throw accessError
   return parseAccessState(data)
 }
+
+/** Only known server errors are exposed; never echo code text or arbitrary payloads. */
+export function activationFailureMessage(error:unknown):string|null{
+ if(!isRecord(error))return null
+ if(error.code==='23505')return 'سبق استخدام هذا الكود على هذا الحساب. حدّث حالة الاشتراك للتأكد من المدة.'
+ if(error.code==='22023')return 'كود التفعيل غير صحيح أو منتهي أو استُنفدت مرات استخدامه.'
+ if(error.code==='42501')return 'لا يمكن تفعيل الحساب حاليًا. تحقق من حالته أو تواصل مع الإدارة.'
+ return null
+}

@@ -11,7 +11,7 @@ vi.mock('./supabaseClient', () => ({
   getActorBoundSupabaseClient: supabaseMocks.getActorBoundSupabaseClient,
 }))
 
-import { getAppAccess, redeemActivationCode } from './accessGuard'
+import { activationFailureMessage, getAppAccess, redeemActivationCode } from './accessGuard'
 
 const NOW = '2026-12-08T12:00:00.000Z'
 
@@ -191,4 +191,12 @@ it('binds activation and its receipt to the same captured actor client',async()=
   await expect(redeemActivationCode('CODE','account-a')).resolves.toMatchObject({isAllowed:true})
   expect(supabaseMocks.getActorBoundSupabaseClient).toHaveBeenCalledWith('account-a')
   expect(rpc).toHaveBeenNthCalledWith(2,'get_my_account_access')
+})
+
+
+it('provides safe actionable activation failures without echoing code or server payload',()=>{
+ expect(activationFailureMessage({code:'23505',message:'secret code'})).toContain('سبق استخدام')
+ expect(activationFailureMessage({code:'22023',message:'secret code'})).not.toContain('secret code')
+ expect(activationFailureMessage({code:'42501'})).toContain('الإدارة')
+ expect(activationFailureMessage({code:'other',message:'secret'})).toBeNull()
 })

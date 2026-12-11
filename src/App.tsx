@@ -5,6 +5,7 @@ import { getSupabaseClient } from "./supabaseClient";
 import {
   getAppAccess,
   redeemActivationCode,
+  activationFailureMessage,
   type AccessState,
 } from "./accessGuard";
 
@@ -52,6 +53,8 @@ export default function App() {
   const [authenticated, setAuthenticated] = useState(false);
   const [sessionUserId, setSessionUserId] = useState<string | null>(null);
   const currentUserId = useRef<string | null>(null);
+  const accessGeneration=useRef(0);
+  const activationLock=useRef(false);
   const [authError, setAuthError] = useState("");
   const [loading, setLoading] = useState(false);
   const [access, setAccess] = useState<AccessState | null>(null);
@@ -91,6 +94,11 @@ export default function App() {
             setAccess(null);
           }
           if (currentUserId.current !== (session?.user.id ?? null)) {
+            accessGeneration.current+=1;
+            activationLock.current=false;
+            setActivationCode("");
+            setActivationError("");
+            setShowActivation(false);
             if (currentUserId.current !== null) clearOfflineLease();
             setOfflineLease(null);
             setActivationBusy(false);
@@ -136,8 +144,9 @@ export default function App() {
       return;
     }
     const userId = sessionUserId;
+    const generation=++accessGeneration.current;
     let active = true;
-    const stillCurrent = () => active && currentUserId.current === userId;
+    const stillCurrent = () => active && currentUserId.current === userId && accessGeneration.current===generation;
     setAccess(null);
     setOfflineLease(null);
     setLoading(true);
@@ -207,6 +216,39 @@ export default function App() {
     };
   }, [offlineLease]);
 
+  // Revalidate an already-open online account without remounting healthy
+  // workspaces every 30 seconds. Signed offline behavior remains Stage 5.
+  const onlineAllowed=access?.isAllowed===true;
+  useEffect(()=>{
+    if(!authenticated||recovering||!sessionUserId||!onlineAllowed||loading||activationBusy||offlineLease)return;
+    const userId=sessionUserId;
+    let active=true;
+    let checking=false;
+    async function recheck(){
+      if(checking||!navigator.onLine||activationLock.current)return;
+      const generation=accessGeneration.current;
+      const current=()=>active&&currentUserId.current===userId&&accessGeneration.current===generation&&!activationLock.current;
+      checking=true;
+      try{
+        const state=await getAppAccess(userId);
+        if(!current()||!navigator.onLine)return;
+        if(!state.isAllowed)clearOfflineLease();
+        setAccess(state);
+      }catch(error){
+        if(current()&&navigator.onLine){
+          clearOfflineLease();
+          setAccess(null);
+          setErrorMessage(getErrorMessage(error));
+        }
+      }finally{checking=false;}
+    }
+    const visible=()=>{if(document.visibilityState==='visible')void recheck();};
+    const timer=window.setInterval(()=>void recheck(),30000);
+    window.addEventListener('online',recheck);
+    document.addEventListener('visibilitychange',visible);
+    return()=>{active=false;window.clearInterval(timer);window.removeEventListener('online',recheck);document.removeEventListener('visibilitychange',visible);};
+  },[authenticated,recovering,sessionUserId,onlineAllowed,loading,activationBusy,offlineLease]);
+
   function signOut() {
     clearOfflineLease();
     setOfflineLease(null);
@@ -214,7 +256,7 @@ export default function App() {
   }
 
   function refreshAccessStatus() {
-    if (!currentUserId.current) return;
+    if (!currentUserId.current || activationLock.current) return;
     setLoading(true);
     setAccessEpoch(value => value + 1);
   }
@@ -227,12 +269,14 @@ export default function App() {
 
   function activateSubscription() {
     const userId = currentUserId.current;
-    if (!userId || activationBusy || !activationCode.trim()) return;
+    if (!userId || activationBusy || activationLock.current || !activationCode.trim()) return;
+    activationLock.current=true;
+    const generation=++accessGeneration.current;
+    const stillCurrent=()=>currentUserId.current===userId&&accessGeneration.current===generation;
     setActivationBusy(true);
     setActivationError("");
     redeemActivationCode(activationCode, userId)
       .then(async (state) => {
-        const stillCurrent=()=>currentUserId.current===userId;
         if (!stillCurrent()) return;
         if(state.isAllowed){
           const scope=await verifyOnlineWorkspaceDatabase(userId,stillCurrent);
@@ -244,8 +288,8 @@ export default function App() {
         setAccess(state);
         setActivationCode("");
       })
-      .catch((error: unknown) => { if (currentUserId.current === userId) setActivationError(getErrorMessage(error)); })
-      .finally(() => { if (currentUserId.current === userId) setActivationBusy(false); });
+      .catch((error: unknown) => { if (stillCurrent()) setActivationError(activationFailureMessage(error) ?? getErrorMessage(error)); })
+      .finally(() => { if (stillCurrent()) {activationLock.current=false;setActivationBusy(false);} });
   }
 
   async function completeRecovery() {

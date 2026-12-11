@@ -185,7 +185,7 @@ export default function ShopWorkspace({ offlineAccess, onOfflineLock }: {
       if (roleError) throw roleError
       // current_store_role includes the account-access gate. An unlinked owner
       // needs a separate entitlement check because no membership exists yet.
-      const allowed = role !== null || (target.syncStatus === 'pending_link' && (await getAppAccess()).isAllowed)
+      const allowed = role !== null || (target.syncStatus === 'pending_link' && (await getAppAccess(expectedUserId)).isAllowed)
       const { data: after, error: afterError } = await client.auth.getSession()
       if (afterError || workspaceEpoch.current !== epoch) throw new WorkspaceAccessChangedError()
       assertRunningWorkspaceAccess(target, expectedUserId, after.session?.user.id, role, allowed)
