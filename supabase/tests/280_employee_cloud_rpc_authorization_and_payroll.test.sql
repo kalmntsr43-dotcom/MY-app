@@ -62,7 +62,7 @@ select throws_ok(
 );
 
 select throws_ok(
-  $$$ select public.employee_cloud_bundle('10000000-0000-4000-8000-000000000281') $$$,
+  $$ select public.employee_cloud_bundle('10000000-0000-4000-8000-000000000281') $$,
   '42501',
   'employee_permission_denied',
   'cashier cannot read employee names, wages, or payroll ledger'
