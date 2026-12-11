@@ -27,6 +27,8 @@ export function ReturnsScreen({ store }: Props) {
   const [refundMode, setRefundMode] = useState<'cash' | 'credit'>('cash')
   const [reason, setReason] = useState('')
   const [error, setError] = useState('')
+  const [loadError, setLoadError] = useState('')
+  const [loading, setLoading] = useState(true)
   const [success, setSuccess] = useState('')
   const actionLock = useRef(false)
   const [savingAction, setSavingAction] = useState<'sale-return' | 'purchase-return' | 'sale-cancel' | 'purchase-cancel' | null>(null)
@@ -36,10 +38,24 @@ export function ReturnsScreen({ store }: Props) {
   const [pendingReturnAction, setPendingReturnAction] = useState<'sale-return' | 'purchase-return' | 'sale-cancel' | 'purchase-cancel' | null>(null)
 
   async function reload() {
-    setSales(await db.sales.where('storeId').equals(store.id).toArray())
-    setPurchases(await db.purchases.where('storeId').equals(store.id).toArray())
-    setProducts(await db.products.where('storeId').equals(store.id).toArray())
-    setAudits(await db.audits.where('storeId').equals(store.id).reverse().sortBy('createdAt'))
+    setLoading(true)
+    setLoadError('')
+    try {
+      const [nextSales, nextPurchases, nextProducts, nextAudits] = await Promise.all([
+        db.sales.where('storeId').equals(store.id).toArray(),
+        db.purchases.where('storeId').equals(store.id).toArray(),
+        db.products.where('storeId').equals(store.id).toArray(),
+        db.audits.where('storeId').equals(store.id).reverse().sortBy('createdAt'),
+      ])
+      setSales(nextSales)
+      setPurchases(nextPurchases)
+      setProducts(nextProducts)
+      setAudits(nextAudits)
+    } catch (caught) {
+      setLoadError(caught instanceof Error ? caught.message : 'تعذر تحميل فواتير المرتجعات وسجل التدقيق')
+    } finally {
+      setLoading(false)
+    }
   }
 
   useEffect(() => { void reload() }, [store.id])
@@ -256,7 +272,9 @@ export function ReturnsScreen({ store }: Props) {
           <button type="button" onClick={() => void reload()} className="min-h-10 rounded-xl border border-slate-200 bg-white px-3 text-xs font-bold text-slate-700 dark:border-slate-700 dark:bg-[#0b2035] dark:text-slate-200">تحديث الفواتير</button>
         </div>
       </header>
-      {(sales.length === 0 || purchases.length === 0) && (
+      {loading && <p className="mt-4 rounded-xl bg-slate-100 px-4 py-3 text-sm text-slate-600" role="status" aria-live="polite">جارٍ تحميل فواتير البيع والشراء وسجل التدقيق...</p>}
+      {loadError && <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800" role="alert"><span>تعذر تحديث بيانات المرتجعات. إذا ظهرت رسالة نجاح للعملية، فهي محفوظة ولم يتكرر تنفيذها.</span><button type="button" className="min-h-10 rounded-lg border border-red-300 px-3 font-bold" onClick={() => void reload()}>إعادة تحميل البيانات</button></div>}
+      {!loading && !loadError && (sales.length === 0 || purchases.length === 0) && (
         <div className="mt-4 rounded-2xl border border-blue-100 bg-blue-50/70 p-4 text-sm leading-6 text-blue-950">
           <strong>قبل تنفيذ المرتجع:</strong> اختر فاتورة مؤكدة أولاً، ثم اختر الصنف الموجود داخلها والكمية المراد إرجاعها. {sales.length === 0 ? 'لا توجد فواتير بيع مؤكدة حالياً. ' : ''}{purchases.length === 0 ? 'لا توجد فواتير شراء مؤكدة حالياً.' : ''}
         </div>
