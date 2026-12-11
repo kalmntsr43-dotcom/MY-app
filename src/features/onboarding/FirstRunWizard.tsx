@@ -128,7 +128,7 @@ export function FirstRunWizard({ onComplete }: Props) {
             <input
               autoFocus
               className="min-h-[52px] w-full rounded-xl border border-slate-200 bg-slate-50/70 px-4 text-sm outline-none transition hover:border-slate-300 focus:border-[#e8590c] focus:bg-white focus:ring-4 focus:ring-orange-500/10"
-              placeholder={activity === 'restaurant' ? 'مثال: مطعم المذاق' : 'مثال: بقالة النور'}
+              placeholder={({ grocery: 'مثال: أسواق النور', electronics: 'مثال: عالم الجوالات', clothing: 'مثال: أناقة', perfume: 'مثال: عبير للعطور', household: 'مثال: بيت الأدوات', wholesale: 'مثال: النور للجملة', mixed: 'مثال: متجر النور', restaurant: 'مثال: مطعم المذاق' } satisfies Record<Store['activity'], string>)[activity]}
               value={storeName}
               maxLength={160}
               onChange={(event) => setStoreName(event.target.value)}
