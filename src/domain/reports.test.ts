@@ -117,6 +117,23 @@ describe('التقارير', () => {
     expect(report.currentSupplierDebt).toBe(300)
   })
 
+
+  it('includes restaurant settlements in sales and cash but excludes unknown restaurant cost from estimated profit', async () => {
+    const timestamp = new Date().toISOString()
+    await db.sales.bulkPut([
+      { id: 'inventory-known', storeId: 's1', createdAt: timestamp, updatedAt: timestamp, dateKey: '2026-12-06', lines: [{ productId: 'p1', quantity: 1, enteredQuantity: 1, enteredUnit: 'piece', unitPrice: 500, lineTotal: 500, cost: 300, costKnown: true }], subtotal: 500, discount: 0, total: 500, cashPaid: 500, creditPaid: 0, status: 'confirmed', idempotencyKey: 'inventory-known-key' },
+      { id: 'restaurant-sale', storeId: 's1', createdAt: timestamp, updatedAt: timestamp, dateKey: '2026-12-06', lines: [], subtotal: 2000, discount: 0, total: 2000, cashPaid: 1500, creditPaid: 500, status: 'confirmed', idempotencyKey: 'restaurant-sale-key', sourceType: 'restaurant', restaurantOrderId: 'restaurant-order-1' },
+    ])
+    await db.cashMovements.put({ id: 'restaurant-cash', storeId: 's1', createdAt: timestamp, updatedAt: timestamp, dateKey: '2026-12-06', type: 'sale', amount: 1500, direction: 'in', referenceId: 'restaurant-sale', description: 'تحصيل مطعم' })
+    const report = await buildStoreReport('s1', 'today', new Date('2026-12-06T12:00:00+03:00'))
+    expect(report.sales).toBe(2500)
+    expect(report.cashIn).toBe(1500)
+    expect(report.unknownCostSalesTotal).toBe(2000)
+    expect(report.hasUnknownCosts).toBe(true)
+    expect(report.costOfGoods).toBe(300)
+    expect(report.profit).toBe(200)
+  })
+
   it('يرفض إعداد التقرير إذا تجاوز مجموع المبيعات حدود الحساب الآمن', async () => {
     const timestamp = new Date().toISOString()
     await db.sales.bulkPut([
