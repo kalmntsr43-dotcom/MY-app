@@ -197,6 +197,38 @@ describe('إدارة المنتجات', () => {
   })
 
 
+  it('يرفض باركود المنتج إذا كان مستخدماً لأحد متغيرات المنتجات في المحل نفسه', async () => {
+    const parent = await saveProduct('store-1', {
+      name: 'حذاء',
+      quantity: 0,
+      unit: 'piece',
+      unitsPerCarton: 1,
+      stockValue: 0,
+      lastKnownCost: 100,
+      retailPrice: 500,
+      wholesalePrice: 450,
+      reorderLevel: 0,
+      archived: false,
+    })
+    const { createProductVariant } = await import('./productVariants')
+    await createProductVariant('store-1', { productId: parent.id, size: '42', barcode: 'SHOE-42' })
+    await expect(saveProduct('store-1', {
+      name: 'منتج آخر',
+      barcode: 'SHOE-42',
+      unitBarcode: 'SHOE-42',
+      quantity: 0,
+      unit: 'piece',
+      unitsPerCarton: 1,
+      stockValue: 0,
+      lastKnownCost: 100,
+      retailPrice: 150,
+      wholesalePrice: 130,
+      reorderLevel: 0,
+      archived: false,
+    })).rejects.toThrow('خيارات المنتجات')
+    expect(await db.products.where('storeId').equals('store-1').count()).toBe(1)
+  })
+
   it('يحفظ باركود الحبة والكرتون بشكل منفصل ويمنع تكرارهما بين المنتجات', async () => {
     const base = {
       name: 'ماء',
