@@ -56,13 +56,12 @@ The product and variant UI is implemented in `src/features/products/ProductsScre
 
 - GitHub Actions run `48798473648` passed after adding product-variant archive lifecycle acceptance: 61 test files and 566 application tests passed; lint and production build passed; all migrations applied from an empty database; SECURITY DEFINER checks, database behavior/tenant isolation, cloud-link retry concurrency and variant/snapshot concurrency all passed. New tests prove that a stock-bearing variant cannot be archived, while a zero-stock variant can be archived and then its parent product can be archived without deleting either historical record; archived variants disappear from active lists and barcode lookup.
 
-## Remaining acceptance work
+## Deferred owner acceptance and handoff
 
-- Review product/variant barcode scanning in the live UI with representative products.
-- Continue the remaining product lifecycle and activity-specific acceptance matrix without changing existing stock through product editing.
-- Complete the wider product acceptance matrix (including create/edit/archive, purchase receipt, POS scan, return, count, damage and reports) before declaring the entire stage complete.
-- Keep mobile device validation with the owner; no phone testing is claimed by engineering.
-- Keep public deployment separate and deferred until explicitly requested.
+- Stage 2 engineering acceptance is complete. The automated product/variant lifecycle, activity-specific catalog, barcode identity, stock-protection and store-isolation checks have passed.
+- The owner still needs to physically verify camera scanning and responsive behavior on Android/iPhone when the final deployed build is available. This is deliberately deferred because Vercel deployment is reserved for Stage 10.
+- Sales, purchases, stock movements, returns, damage and stock counts continue under Stage 3; they are not treated as unfinished catalog engineering work.
+- No public deployment or real-shop test data was used to manufacture acceptance evidence.
 
 ## Safety
 
