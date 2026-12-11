@@ -640,3 +640,19 @@ it('does not report a false overall loss when restaurant revenue has no recipe c
   expect(report.insights.some(item => item.code === 'negative_profit')).toBe(false)
   expect(report.insights.some(item => item.code === 'incomplete_costs')).toBe(true)
 })
+
+
+it('recognizes legacy restaurant orders without sourceType and excludes their menu lines from retail stock quantities', async () => {
+  const timestamp = '2026-12-06T09:00:00.000Z'
+  await db.sales.put({
+    id: 'legacy-restaurant-sale', storeId: 's1', createdAt: timestamp, updatedAt: timestamp,
+    dateKey: '2026-12-06', restaurantOrderId: 'legacy-order-1',
+    status: 'confirmed', idempotencyKey: 'legacy-restaurant-sale',
+    subtotal: 300, discount: 0, total: 300, cashPaid: 300, creditPaid: 0,
+    lines: [{ productId: 'menu-meal', quantity: 1, enteredQuantity: 1, enteredUnit: 'piece', unitPrice: 300, lineTotal: 300, cost: 0, costKnown: false }],
+  })
+  const report = await buildStoreReport('s1', 'custom', new Date(), { start: '2026-12-06', end: '2026-12-06' })
+  expect(report.restaurantSummary).toMatchObject({ invoiceCount: 1, grossSales: 300, netSales: 300 })
+  expect(report.profitAvailable).toBe(false)
+  expect(report.productQuantities).toEqual([])
+})
