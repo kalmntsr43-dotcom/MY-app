@@ -5,11 +5,13 @@ const files = import.meta.glob([
   './data/sameDeviceRecoveryBackup.ts',
   './data/portableOfflineBackup.ts',
   './data/db.ts',
+  './index.css',
 ], { eager: true, query: '?raw', import: 'default' }) as Record<string, string>
 const settings = files['./features/settings/SettingsScreen.tsx']
 const recovery = files['./data/sameDeviceRecoveryBackup.ts']
 const portable = files['./data/portableOfflineBackup.ts']
 const database = files['./data/db.ts']
+const styles = files['./index.css']
 
 describe('phase 5 — settings center and access boundaries', () => {
   it('connects every settings shortcut to a real section or control', () => {
@@ -65,9 +67,11 @@ describe('phase 5 — settings center and access boundaries', () => {
     expect(settings).toContain('if (fileRef.current) fileRef.current.value =')
   })
 
-  it('keeps the settings page aligned with the approved navy-orange identity', () => {
+  it('uses shared theme-aware primary controls in settings', () => {
     expect(settings).not.toContain('teal-')
     expect(settings).not.toContain('#0B6B65')
-    expect(settings).toContain('bg-[#C94D0B]')
+    expect(settings).toContain('ui-button ui-button-primary')
+    expect(styles).toContain('.ui-button-primary { background:var(--control-primary)')
+    expect(settings).toContain('aria-pressed={palette === item.id}')
   })
 })
