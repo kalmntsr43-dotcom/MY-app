@@ -43,7 +43,7 @@ The product and variant UI is implemented in `src/features/products/ProductsScre
 - The first database-integration attempt found one test-fixture error: the cross-store reuse assertion accidentally used the same store ID. The trigger correctly rejected it.
 - The fixture was corrected to create and use a second store.
 - GitHub Actions run `48792738427` completed successfully: application tests, lint, production build, clean-database migration application, SECURITY DEFINER privilege checks, database behavior/tenant-isolation tests, concurrent cloud-link retries and concurrent product-variant/snapshot race checks all passed.
-- After the final scanner error-handling change, GitHub Actions run `48792874514` passed application tests, lint and production build. Its database job is still running; no database code or migration changed after the successful full database run above.
+- After the final scanner error-handling change, GitHub Actions run `48792874514` also completed successfully across both jobs: application tests, lint, production build, clean-database migration application, SECURITY DEFINER privilege checks, database behavior/tenant-isolation tests and both concurrency suites all passed.
 
 ## Remaining acceptance work
 
