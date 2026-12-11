@@ -1,4 +1,5 @@
 import type { buildStoreReport } from '../../domain/reports'
+import type { Store } from '../../domain/types'
 
 export type ReportData = Awaited<ReturnType<typeof buildStoreReport>>
 type CsvCell = string | number
@@ -14,13 +15,13 @@ function encodeCell(value: CsvCell): string {
   return '"' + text.replace(/"/g, '""') + '"'
 }
 
-export function buildReportCsv(report: ReportData): string {
+export function buildReportCsv(report: ReportData, activity?: Store['activity']): string {
   const rows: CsvCell[][] = [HEADERS, ['الفترة', report.range.start, '', '', report.range.end]]
-  const summary: Array<[string, number]> = [
+  const summary: Array<[string, number | string]> = [
     ['صافي المبيعات', report.sales], ['إجمالي المبيعات قبل المرتجعات', report.grossSales],
     ['مرتجعات وإلغاءات المبيعات', report.returnedSales], ['منها إلغاءات المبيعات', report.cancelledSalesAmount], ['تكلفة البضاعة المباعة', report.costOfGoods],
     ['المصروفات', report.expenses], ['تكلفة التالف', report.damageCost],
-    ['صافي الربح التقديري قبل الأجور', report.profit], ['المقبوضات', report.cashIn],
+    ['صافي الربح التقديري قبل الأجور', report.profitAvailable ? report.profit : 'غير متاح لوجود مبيعات دون تكلفة مكتملة'], ['المقبوضات', report.cashIn],
     ['المدفوعات', report.cashOut], ['صافي الحركة النقدية للفترة (دون الافتتاح)', report.netCashFlow], ['رصيد الصندوق الحالي', report.cashBalance],
     ['رصيد قبل بداية الفترة (حسب الحركات)', report.periodOpeningCash], ['الرصيد الافتتاحي المسجل خلال الفترة', report.openingCashInPeriod],
     ['رصيد نهاية الفترة (حسب الحركات)', report.periodClosingCash], ['فرق مطابقة الصندوق', report.cashLedgerDifference],
@@ -30,13 +31,18 @@ export function buildReportCsv(report: ReportData): string {
     ['المشتريات الآجلة', report.purchaseCreditPaid],
   ]
   for (const [label, value] of summary) rows.push(['الملخص', label, '', '', value])
-  rows.push(['المطاعم', 'عدد فواتير المطاعم', '', report.restaurantSummary.invoiceCount])
-  rows.push(['المطاعم', 'إجمالي مبيعات المطاعم', '', '', report.restaurantSummary.grossSales])
-  rows.push(['المطاعم', 'مرتجعات المطاعم', '', '', report.restaurantSummary.returnedSales])
-  rows.push(['المطاعم', 'صافي مبيعات المطاعم (دون تكلفة الوصفات)', '', '', report.restaurantSummary.netSales])
-  rows.push(['المطاعم', 'عدد المرتجعات والإلغاءات', '', report.restaurantSummary.returnCount])
+  if (activity === 'restaurant') {
+    rows.push(['المطاعم', 'عدد فواتير المطاعم', '', report.restaurantSummary.invoiceCount])
+    rows.push(['المطاعم', 'إجمالي مبيعات المطاعم', '', '', report.restaurantSummary.grossSales])
+    rows.push(['المطاعم', 'مرتجعات المطاعم', '', '', report.restaurantSummary.returnedSales])
+    rows.push(['المطاعم', 'صافي مبيعات المطاعم (دون تكلفة الوصفات)', '', '', report.restaurantSummary.netSales])
+    rows.push(['المطاعم', 'عدد المرتجعات والإلغاءات', '', report.restaurantSummary.returnCount])
+  }
   for (const item of report.customerSalesAnalysis) {
     rows.push(['تحليل العملاء', item.name, item.phone, item.invoiceCount, item.netSales, item.creditSales, '', 'إجمالي المبيعات: ' + item.grossSales + '؛ المرتجعات: ' + item.returnedSales + '؛ الرصيد الحالي: ' + item.currentBalance])
+  }
+  for (const item of report.lowStockAnalysis) {
+    rows.push(['إعادة الطلب', item.productName, item.variantLabel, item.quantity, item.reorderLevel, '', '', 'النقص عن حد إعادة الطلب: ' + item.shortage])
   }
   for (const item of report.insights) {
     rows.push(['مؤشرات وتنبيهات', item.title, item.code, '', '', '', '', item.level + '؛ ' + item.detail])
@@ -79,11 +85,15 @@ export function buildReportCsv(report: ReportData): string {
   }
   for (const item of report.dailyTrend) {
     rows.push(['الاتجاه الزمني', item.label, item.start + ' — ' + item.end, item.invoiceCount, item.netSales, item.costOfGoods, item.profit,
-      'مطاعم: ' + item.restaurantNetSales + '؛ مصروفات: ' + item.expenses + '؛ صافي المشتريات: ' + item.netPurchaseAmount])
+      (activity === 'restaurant' ? 'صافي مبيعات المطعم: ' + item.restaurantNetSales + '؛ ' : '') + 'مصروفات: ' + item.expenses + '؛ صافي المشتريات: ' + item.netPurchaseAmount])
   }
   for (const item of report.stockMovementAnalysis) {
     rows.push(['حركة المخزون', item.productName, '', item.movementCount, item.quantityChange, item.costImpact, '',
       'شراء: ' + item.byType.purchase + '؛ بيع: ' + item.byType.sale + '؛ مرتجع بيع: ' + item.byType.sale_return + '؛ تالف: ' + item.byType.damage + '؛ جرد: ' + item.byType.count])
+  }
+  for (const item of report.variantStockMovementAnalysis) {
+    rows.push(['حركة خيارات المخزون', item.productName, item.variantLabel, item.movementCount, item.quantityChange, item.costImpact, '',
+      'شراء: ' + item.byType.purchase + '؛ بيع: ' + item.byType.sale + '؛ مرتجع بيع: ' + item.byType.sale_return + '؛ مرتجع شراء: ' + item.byType.purchase_return + '؛ تالف: ' + item.byType.damage + '؛ جرد: ' + item.byType.count])
   }
   if (report.payrollByEmployee !== null) {
     for (const item of report.payrollByEmployee) {
