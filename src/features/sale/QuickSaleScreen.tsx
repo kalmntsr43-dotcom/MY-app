@@ -724,18 +724,19 @@ export function QuickSaleScreen({ store }: Props) {
                 <p className="text-xs font-bold text-slate-600 dark:text-slate-300">المبلغ المطلوب</p>
                 <p className="mt-1 text-2xl font-black tabular-nums text-[#0f2a47] dark:text-white">{formatMoney(total)}</p>
               </div>
-              {success && (
-                <div className="rounded-xl bg-emerald-50 px-3 py-2 text-sm">
-                  تم حفظ الفاتورة
-                  {refreshError && <div className="mt-2 text-xs text-amber-800" role="alert">{refreshError}<button type="button" className="mr-2 underline" onClick={() => void reloadAfterSale()}>إعادة تحميل البيانات</button></div>}
-                  <div className="mt-2 flex flex-wrap gap-3">
-                    <button type="button" className="underline" onClick={() => printReceipt(success)}>طباعة / حفظ PDF</button>
-                    <button type="button" className="underline" onClick={() => shareReceiptWhatsApp(success)}>إرسال ملخص واتساب</button>
-                    <button type="button" className="underline" onClick={() => void shareReceiptPdfWhatsApp(success)}>إرسال PDF عبر واتساب</button>
-                  </div>
-                </div>
-              )}
               <button type="button" disabled={saving} aria-busy={saving} className="quick-sale-checkout ui-button ui-button-primary min-h-[54px] w-full" onClick={checkout}>{saving && <span className="ui-button-spinner" aria-hidden="true" />}{saving ? 'جارٍ إتمام البيع…' : 'إتمام البيع وحفظ الفاتورة'}</button>
+            </div>
+          )}
+
+          {success && (
+            <div className="mt-4 rounded-xl bg-emerald-50 px-3 py-2 text-sm" role="status">
+              تم حفظ الفاتورة
+              {refreshError && <div className="mt-2 text-xs text-amber-800" role="alert">{refreshError}<button type="button" className="mr-2 underline" onClick={() => void reloadAfterSale()}>إعادة تحميل البيانات</button></div>}
+              <div className="mt-2 flex flex-wrap gap-3">
+                <button type="button" className="underline" onClick={() => printReceipt(success)}>طباعة / حفظ PDF</button>
+                <button type="button" className="underline" onClick={() => shareReceiptWhatsApp(success)}>إرسال ملخص واتساب</button>
+                <button type="button" className="underline" onClick={() => void shareReceiptPdfWhatsApp(success)}>إرسال PDF عبر واتساب</button>
+              </div>
             </div>
           )}
 

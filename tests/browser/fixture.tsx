@@ -1,0 +1,56 @@
+// Test-only Vite entry: never part of the production application build.
+import { createRoot } from 'react-dom/client'
+import { MemoryRouter, Routes, Route, Link } from 'react-router-dom'
+import { db } from '../../src/data/db'
+import { openCash } from '../../src/domain/operations'
+import type { Store, Product } from '../../src/domain/types'
+import { QuickSaleScreen } from '../../src/features/sale/QuickSaleScreen'
+import { PurchasesScreen } from '../../src/features/purchases/PurchasesScreen'
+import { InventoryScreen } from '../../src/features/inventory/InventoryScreen'
+import { ReturnsScreen } from '../../src/features/returns/ReturnsScreen'
+import '../../src/index.css'
+
+const timestamp = new Date().toISOString()
+const store: Store = {
+  id: 'stage3-browser', storeId: 'stage3-browser', name: 'متجر الاختبار المعزول',
+  activity: 'grocery', role: 'owner', preventNegativeStock: true,
+  createdAt: timestamp, updatedAt: timestamp,
+}
+const product: Product = {
+  id: 'stage3-product', storeId: store.id, name: 'صنف المتصفح',
+  unitBarcode: '987654321', quantity: 5, stockValue: 500, lastKnownCost: 100,
+  unit: 'piece', unitsPerCarton: 12, retailPrice: 150, wholesalePrice: 130,
+  reorderLevel: 2, archived: false, createdAt: timestamp, updatedAt: timestamp,
+}
+async function start() {
+  if (!await db.stores.get(store.id)) {
+    await db.stores.put(store)
+    await db.products.put(product)
+    await openCash({ storeId: store.id, openingBalance: 1000, idempotencyKey: 'browser-opening' })
+  }
+  Object.assign(window, { stage3Snapshot: async () => ({
+    product: await db.products.get(product.id),
+    sales: await db.sales.where('storeId').equals(store.id).toArray(),
+    purchases: await db.purchases.where('storeId').equals(store.id).toArray(),
+    returns: await db.saleReturns.where('storeId').equals(store.id).toArray(),
+    cash: await db.cashAccounts.where('storeId').equals(store.id).first(),
+    movements: await db.stockMovements.where('storeId').equals(store.id).toArray(),
+  }) })
+  createRoot(document.getElementById('root')!).render(
+    <MemoryRouter initialEntries={['/sales']}>
+      <nav aria-label="مسارات الاختبار" className="flex gap-4 p-3">
+        <Link to="/sales">اختبار البيع</Link>
+        <Link to="/purchases">اختبار الشراء</Link>
+        <Link to="/inventory">اختبار المخزون</Link>
+        <Link to="/returns">اختبار المرتجع</Link>
+      </nav>
+      <Routes>
+        <Route path="/sales" element={<QuickSaleScreen store={store} />} />
+        <Route path="/purchases" element={<PurchasesScreen store={store} />} />
+        <Route path="/inventory" element={<InventoryScreen store={store} />} />
+        <Route path="/returns" element={<ReturnsScreen store={store} />} />
+      </Routes>
+    </MemoryRouter>,
+  )
+}
+void start()
