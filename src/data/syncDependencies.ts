@@ -157,11 +157,17 @@ export function getSyncEventDependencies(event: Pick<SyncOutboxRecord, 'eventTyp
     case 'inventory.damage_created': {
       const damage = asRecord(payload.damage)
       addUnique(dependencies, 'product', damage?.productId, 'المنتج')
+      if (damage?.variantId !== undefined && damage?.variantId !== null) {
+        addUnique(dependencies, 'productVariant', damage.variantId, 'متغير المنتج')
+      }
       break
     }
     case 'inventory.stock_count_created': {
       const count = asRecord(payload.count)
       addUnique(dependencies, 'product', count?.productId, 'المنتج')
+      if (count?.variantId !== undefined && count?.variantId !== null) {
+        addUnique(dependencies, 'productVariant', count.variantId, 'متغير المنتج')
+      }
       break
     }
     case 'sale.cancelled': {
