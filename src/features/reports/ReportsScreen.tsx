@@ -362,7 +362,7 @@ export function ReportsScreen({ store }: Props) {
               <div className="overflow-x-auto">
                 <table className="min-w-[720px] w-full text-right text-sm">
                   <thead><tr className="bg-slate-50 text-xs text-slate-500 dark:bg-white/5 dark:text-slate-300">
-                    <th className="px-4 py-3 font-semibold">التاريخ</th><th className="px-4 py-3 font-semibold">الصنف والخيار</th><th className="px-4 py-3 font-semibold">المورد</th><th className="px-4 py-3 font-semibold">الكمية</th><th className="px-4 py-3 font-semibold">تكلفة الوحدة</th><th className="px-4 py-3 font-semibold">الإجمالي</th>
+                    <th className="px-4 py-3 font-semibold">التاريخ</th><th className="px-4 py-3 font-semibold">الصنف والخيار</th><th className="px-4 py-3 font-semibold">المورد</th><th className="px-4 py-3 font-semibold">الكمية</th><th className="px-4 py-3 font-semibold">تكلفة الوحدة (تكلفة الكيلو عند الشراء بالجرام)</th><th className="px-4 py-3 font-semibold">الإجمالي</th>
                   </tr></thead>
                   <tbody>{report.purchaseCostHistory.map((item) => (
                     <tr key={item.key} className="border-t border-slate-100 dark:border-slate-700">
@@ -370,7 +370,7 @@ export function ReportsScreen({ store }: Props) {
                       <td className="px-4 py-3.5 font-semibold text-slate-800 dark:text-slate-100">{item.productName}<span className="block text-xs font-normal text-slate-500">{item.variantLabel}</span></td>
                       <td className="px-4 py-3.5">{item.supplierName}</td>
                       <td className="px-4 py-3.5 tabular-nums">{item.enteredQuantity} {item.enteredUnit}</td>
-                      <td className="px-4 py-3.5 tabular-nums">{formatMoney(item.unitCost)}</td>
+                      <td className="px-4 py-3.5 tabular-nums">{formatMoney(item.unitCost)}{item.enteredUnit === 'gram' ? ' / كيلو' : ''}</td>
                       <td className="px-4 py-3.5 font-bold tabular-nums">{formatMoney(item.lineTotal)}</td>
                     </tr>
                   ))}</tbody>
