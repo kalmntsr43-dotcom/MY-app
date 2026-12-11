@@ -217,7 +217,7 @@ it('reconciles discounted category and variant revenue with invoice totals inclu
     lines: [100, 100, 100, 0].map((amount, index) => ({
       productId: 'p' + index, categorySnapshot: 'category' + index,
       quantity: 1, enteredQuantity: 1, enteredUnit: 'piece' as const,
-      unitPrice: amount, lineTotal: amount, cost: 0, costKnown: true,
+      unitPrice: amount, lineTotal: [67, 67, 66, 0][index], cost: 0, costKnown: true,
     })),
   })
   const report = await buildStoreReport('s1', 'today', new Date('2026-12-06T12:00:00+03:00'))
@@ -232,7 +232,7 @@ it('reconciles discounted sales and recorded refunds without deducting discounts
   const timestamp = new Date().toISOString()
   const base = { storeId: 's1', createdAt: timestamp, updatedAt: timestamp, dateKey: '2026-12-06' }
   await db.sales.put({ ...base, id: 'discounted-return-sale', status: 'confirmed', idempotencyKey: 'discounted-return-sale-key', subtotal: 1000, discount: 200, total: 800, cashPaid: 800, creditPaid: 0,
-    lines: [{ productId: 'p1', quantity: 2, enteredQuantity: 2, enteredUnit: 'piece', unitPrice: 500, lineTotal: 1000, cost: 400, costKnown: true }] })
+    lines: [{ productId: 'p1', quantity: 2, enteredQuantity: 2, enteredUnit: 'piece', unitPrice: 500, lineTotal: 800, cost: 400, costKnown: true }] })
   await db.saleReturns.put({ ...base, id: 'discounted-return', saleId: 'discounted-return-sale', lines: [{ productId: 'p1', quantity: 1, amount: 400, cost: 200 }], totalAmount: 400, refundMode: 'cash', idempotencyKey: 'discounted-return-key' })
   const report = await buildStoreReport('s1', 'today', new Date('2026-12-06T12:00:00+03:00'))
   expect(report.sales).toBe(400)
