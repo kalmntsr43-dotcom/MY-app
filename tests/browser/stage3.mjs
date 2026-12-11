@@ -5,6 +5,7 @@ const browser = await chromium.launch({ headless: true })
 try {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 } })
   const page = await context.newPage()
+  try {
   page.setDefaultTimeout(15000)
   const errors = []
   page.on('pageerror', error => errors.push(error.message))
@@ -17,7 +18,7 @@ try {
   await page.getByLabel('كمية صنف المتصفح').fill('2')
   const submit = page.getByRole('button', { name: 'إتمام البيع وحفظ الفاتورة' })
   await submit.evaluate(button => { button.click(); button.click() })
-  await page.getByText('تم حفظ الفاتورة', { exact: true }).waitFor()
+  await page.getByRole('status').filter({ hasText: 'تم حفظ الفاتورة' }).waitFor()
   await page.getByRole('button', { name: 'طباعة / حفظ PDF' }).waitFor()
   await waitQuantity(3)
   let state = await snapshot()
@@ -58,6 +59,10 @@ try {
   assert.equal((await snapshot()).product.quantity, 4)
   assert.equal((await snapshot()).sales.length, 1)
   assert.deepEqual(errors, [])
+  } catch (error) {
+    console.error('Browser fixture diagnostics:', await page.locator('body').innerText().catch(() => ''), await page.evaluate(() => window.stage3Snapshot?.()).catch(() => null))
+    throw error
+  }
   await context.close()
   console.log('Stage 3 browser journey passed: actual screens, duplicate click, receipts, purchase, count, damage, return, reload and IndexedDB reconciliation.')
 } finally { await browser.close() }
