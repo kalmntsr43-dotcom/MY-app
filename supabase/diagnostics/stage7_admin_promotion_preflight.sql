@@ -1,5 +1,6 @@
--- Read-only hosted promotion prerequisite. Aggregate counts only, no user identifiers.
--- A zero ready count blocks promotion; never auto-unblock or confirm a user.
+-- Read-only hosted operational readiness check. Aggregate counts only, no user identifiers.
+-- A zero ready count blocks admin usage/release; never auto-unblock or confirm a user.
+-- Schema promotion on 2026-12-11 was explicitly authorized with zero active sessions and a verified privileged operator recovery path.
 select count(*) as admin_count,
  count(*) filter(where aa.status='blocked') as blocked_admin_count,
  count(*) filter(where u.id is null or aa.user_id is null) as missing_identity_or_access_count,
