@@ -29,8 +29,7 @@ alter table public.sales
   on delete restrict;
 
 create unique index sales_restaurant_order_unique_idx
-  on public.sales(store_id,restaurant_order_id)
-  where restaurant_order_id is not null;
+  on public.sales(store_id,restaurant_order_id);
 
 create table public.restaurant_order_refunds (
   id uuid primary key default gen_random_uuid(),
