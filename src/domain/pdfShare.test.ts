@@ -101,12 +101,13 @@ describe('System PDF sharing', () => {
   })
 })
 
-describe('WhatsApp PDF sharing fallback', () => {
+describe('WhatsApp PDF sharing fallback', () => { {
   it('downloads the PDF and opens the customer WhatsApp chat when file sharing is unavailable', async () => {
     const click = vi.fn()
     const remove = vi.fn()
     const appendChild = vi.fn()
-    const open = vi.fn(() => ({}))
+    const chat = { opener: window }
+    const open = vi.fn(() => chat as unknown as Window)
     const revoke = vi.fn()
     const timeout = vi.fn()
     Object.defineProperty(globalThis, 'navigator', {
@@ -131,7 +132,8 @@ describe('WhatsApp PDF sharing fallback', () => {
     expect(appendChild).toHaveBeenCalledOnce()
     expect(click).toHaveBeenCalledOnce()
     expect(remove).toHaveBeenCalledOnce()
-    expect(open).toHaveBeenCalledWith(expect.stringContaining('https://wa.me/967777777777'), '_blank', 'noopener,noreferrer')
+    expect(open).toHaveBeenCalledWith(expect.stringContaining('https://wa.me/967777777777'), '_blank')
+    expect(chat.opener).toBeNull()
     expect(timeout).toHaveBeenCalledOnce()
   })
 

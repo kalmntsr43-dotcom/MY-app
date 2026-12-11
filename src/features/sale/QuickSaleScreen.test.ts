@@ -73,3 +73,21 @@ describe('اعتمادية إتمام البيع وتحديث شاشة نقطة 
     expect(restoreBody).toContain('لا تنفذها جزئياً')
   })
 })
+
+describe('المرحلة العاشرة — سجل فواتير البيع', () => {
+  it('loads recent sales only for the active store and excludes restaurant sales', () => {
+    expect(source).toContain("db.sales.where('storeId').equals(store.id)")
+    expect(source).toContain("item.sourceType !== 'restaurant'")
+    expect(source).toContain('سجل آخر')
+  })
+
+  it('provides reprint and PDF actions for saved sale records', () => {
+    expect(source).toContain('onClick={() => printReceipt(sale)}')
+    expect(source).toContain('onClick={() => void shareReceiptPdf(sale)}')
+  })
+
+  it('marks cancelled sale documents as cancelled', () => {
+    expect(source).toContain("sale.status === 'cancelled' ? 'فاتورة بيع ملغاة' : 'فاتورة بيع'")
+    expect(source).toContain('هذه الفاتورة ملغاة ولا تمثل عملية بيع سارية.')
+  })
+})

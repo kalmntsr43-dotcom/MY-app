@@ -76,6 +76,7 @@ export function QuickSaleScreen({ store }: Props) {
   const [error, setError] = useState('')
   const [refreshError, setRefreshError] = useState('')
   const [success, setSuccess] = useState<Sale | null>(null)
+  const [recentSales, setRecentSales] = useState<Sale[]>([])
   const [suspendedName, setSuspendedName] = useState('')
   const [saving, setSaving] = useState(false)
   const checkoutLock = useRef(false)
@@ -99,12 +100,14 @@ export function QuickSaleScreen({ store }: Props) {
       db.customers.where('storeId').equals(store.id).toArray(),
       db.suspendedCarts.where('storeId').equals(store.id).reverse().sortBy('suspendedAt'),
       db.productVariants.where('storeId').equals(store.id).filter((variant) => !variant.archived).toArray(),
-    ]).then(([nextProducts, nextCustomers, nextCarts, nextVariants]) => {
+      db.sales.where('storeId').equals(store.id).toArray().catch((): Sale[] => []),
+    ]).then(([nextProducts, nextCustomers, nextCarts, nextVariants, nextSales]) => {
       if (!active) return
       setProducts(nextProducts)
       setCustomers(nextCustomers)
       setCarts(nextCarts)
       setProductVariants(nextVariants)
+      setRecentSales(nextSales.filter((item) => item.sourceType !== 'restaurant').sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 20))
     }).catch((caught: unknown) => {
       if (active) setProductsLoadError(caught instanceof Error ? caught.message : 'تعذر تحميل بيانات البيع')
     }).finally(() => {
@@ -381,16 +384,18 @@ export function QuickSaleScreen({ store }: Props) {
   async function reloadAfterSale() {
     setRefreshError('')
     try {
-      const [updatedProducts, updatedCustomers, updatedVariants, remainingIntents] = await Promise.all([
+      const [updatedProducts, updatedCustomers, updatedVariants, remainingIntents, updatedSales] = await Promise.all([
         db.products.where('storeId').equals(store.id).filter((product) => !product.archived).toArray(),
         db.customers.where('storeId').equals(store.id).toArray(),
         db.productVariants.where('storeId').equals(store.id).filter((variant) => !variant.archived).toArray(),
         listPendingOperationIntents(store.id, 'sale'),
+        db.sales.where('storeId').equals(store.id).toArray().catch((): Sale[] => []),
       ])
       setProducts(updatedProducts)
       setCustomers(updatedCustomers)
       setProductVariants(updatedVariants)
       setPendingIntents(remainingIntents)
+      setRecentSales(updatedSales.filter((item) => item.sourceType !== 'restaurant').sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 20))
       if (remainingIntents.length > 0) setRecoveryRevision((value) => value + 1)
     } catch {
       setRefreshError('تم حفظ البيع بنجاح، لكن تعذر تحديث بيانات الشاشة. لم يتكرر البيع؛ أعد تحميل البيانات للمراجعة.')
@@ -457,12 +462,14 @@ export function QuickSaleScreen({ store }: Props) {
     const win = window.open('', '_blank', 'width=420,height=720')
     if (!win) { setError('المتصفح منع فتح نافذة الطباعة'); return }
     const printCss = buildReceiptPrintCss(getPrintPreferences(store.id))
+    const receiptTitle = sale.status === 'cancelled' ? 'فاتورة بيع ملغاة' : 'فاتورة بيع'
     const rows = sale.lines.map((line) => {
       const product = products.find((item) => item.id === line.productId)
       return `<tr><td>${escapeHtml(product?.name ?? line.productId)}${line.variantLabelSnapshot ? ` · ${escapeHtml(line.variantLabelSnapshot)}` : ''}</td><td>${line.enteredQuantity} ${saleUnitLabel(line.enteredUnit)}</td><td>${formatMoney(line.lineTotal)}</td></tr>`
     }).join('')
-    win.document.write(`<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>فاتورة بيع</title><style>${printCss}</style></head><body>
-      <h1>${escapeHtml(store.name)}</h1><p class="muted">فاتورة بيع · رقم ${escapeHtml(sale.id.slice(0, 8))}</p><p class="muted">التاريخ: ${escapeHtml(sale.dateKey)}</p>
+    win.document.write(`<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${receiptTitle}</title><style>${printCss}</style></head><body>
+      <h1>${escapeHtml(store.name)}</h1><p class="muted">${receiptTitle} · رقم ${escapeHtml(sale.id.slice(0, 8))}</p><p class="muted">التاريخ: ${escapeHtml(sale.dateKey)}</p>
+      ${sale.status === 'cancelled' ? '<p class="cancelled">هذه الفاتورة ملغاة ولا تمثل عملية بيع سارية.</p>' : ''}
       <table><thead><tr><th>الصنف</th><th>الكمية</th><th>الإجمالي</th></tr></thead><tbody>${rows}</tbody></table>
       <div class="totals"><div class="line"><span>الإجمالي قبل الخصم</span><strong>${formatMoney(sale.subtotal)}</strong></div><div class="line"><span>الخصم</span><strong>${formatMoney(sale.discount)}</strong></div><div class="line grand"><span>الصافي</span><strong>${formatMoney(sale.total)}</strong></div><div class="line"><span>المدفوع نقداً</span><strong>${formatMoney(sale.cashPaid)}</strong></div><div class="line"><span>المتبقي على الحساب</span><strong>${formatMoney(sale.creditPaid)}</strong></div></div>
       <p class="muted" style="text-align:center;margin-top:22px">شكراً لتعاملكم معنا</p><div class="actions"><button onclick="window.print()">طباعة / حفظ PDF</button><button onclick="window.close()">إغلاق</button></div>
@@ -476,13 +483,14 @@ export function QuickSaleScreen({ store }: Props) {
       return { label: product?.name ?? 'صنف', detail: `${line.enteredQuantity} ${saleUnitLabel(line.enteredUnit)}`, amount: formatMoney(line.lineTotal) }
     })
     return createArabicPdf({
-      storeName: store.name, title: 'فاتورة بيع', reference: sale.id.slice(0, 8), date: sale.dateKey, rows,
+      storeName: store.name, title: sale.status === 'cancelled' ? 'فاتورة بيع ملغاة' : 'فاتورة بيع', reference: sale.id.slice(0, 8), date: sale.dateKey, rows,
       totals: [
         { label: 'الإجمالي قبل الخصم', value: formatMoney(sale.subtotal) },
         { label: 'الخصم', value: formatMoney(sale.discount) },
         { label: 'الصافي', value: formatMoney(sale.total), emphasis: true },
         { label: 'المدفوع نقداً', value: formatMoney(sale.cashPaid) },
         { label: 'المتبقي على الحساب', value: formatMoney(sale.creditPaid), emphasis: true },
+        ...(sale.status === 'cancelled' ? [{ label: 'الحالة', value: 'ملغاة' }] : []),
       ],
     }, `فاتورة-${sale.id.slice(0, 8)}.pdf`)
   }
@@ -492,7 +500,7 @@ export function QuickSaleScreen({ store }: Props) {
     const phone = customer?.phone ? normalizeYemenPhone(customer.phone) : null
     if (!customer || !phone) { setError('لإرسال الفاتورة PDF عبر واتساب، اربط الفاتورة بعميل لديه رقم هاتف صحيح.'); return }
     const file = createSaleReceiptPdf(sale)
-    const message = `السلام عليكم ${customer.name}، نرسل لكم فاتورة الشراء من ${store.name}. شكراً لتعاملكم معنا.`
+    const message = `السلام عليكم ${customer.name}، نرسل لكم فاتورة البيع من ${store.name}. شكراً لتعاملكم معنا.`
     try {
       const result = await sharePdfViaWhatsApp(file, phone, message)
       setError(result === 'downloaded' ? 'تم تنزيل ملف PDF وفتح محادثة واتساب. أرفق الملف الذي تم تنزيله لإكمال الإرسال.' : 'تم تنزيل ملف PDF، لكن المتصفح منع فتح واتساب. افتح محادثة العميل وأرفق الملف يدوياً.')
@@ -504,7 +512,7 @@ export function QuickSaleScreen({ store }: Props) {
 
   async function shareReceiptPdf(sale: Sale) {
     try {
-      const result = await sharePdfViaSystem(createSaleReceiptPdf(sale), 'فاتورة بيع', `فاتورة بيع من ${store.name} · رقم ${sale.id.slice(0, 8)} · ${formatMoney(sale.total)}`)
+      const result = await sharePdfViaSystem(createSaleReceiptPdf(sale), sale.status === 'cancelled' ? 'فاتورة بيع ملغاة' : 'فاتورة بيع', `فاتورة بيع من ${store.name} · رقم ${sale.id.slice(0, 8)} · ${formatMoney(sale.total)}`)
       setError(result === 'downloaded' ? 'تم تنزيل الفاتورة PDF؛ يمكنك فتحها أو مشاركتها من ملفات الجهاز.' : '')
     } catch (caught) {
       if (caught instanceof Error && caught.name === 'AbortError') return
@@ -720,6 +728,28 @@ export function QuickSaleScreen({ store }: Props) {
                 <button type="button" className="underline" onClick={() => void shareReceiptPdfWhatsApp(success)}>إرسال PDF عبر واتساب</button>
               </div>
             </div>
+          )}
+
+          {recentSales.length > 0 && (
+            <details className="mt-5 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-[#10243A]">
+              <summary className="cursor-pointer font-bold text-[#16324F] dark:text-slate-100">سجل آخر {recentSales.length} فاتورة بيع</summary>
+              <div className="mt-3 max-h-80 space-y-2 overflow-y-auto">
+                {recentSales.map((sale) => (
+                  <article key={sale.id} className="rounded-xl border border-slate-100 p-3 dark:border-slate-700">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <p className="font-bold text-slate-800 dark:text-slate-100">#{sale.id.slice(0, 8)} · {sale.dateKey}</p>
+                        <p className="mt-1 text-xs text-slate-500">{sale.status === 'cancelled' ? 'ملغاة' : 'مؤكدة'} · {formatMoney(sale.total)}</p>
+                      </div>
+                      <div className="flex flex-wrap gap-2">
+                        <button type="button" className="min-h-9 rounded-lg border px-3 text-xs font-bold" onClick={() => printReceipt(sale)}>إعادة الطباعة</button>
+                        <button type="button" className="min-h-9 rounded-lg border px-3 text-xs font-bold" onClick={() => void shareReceiptPdf(sale)}>حفظ / مشاركة PDF</button>
+                      </div>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            </details>
           )}
 
           <div className="mt-5 border-t border-slate-200 pt-4 dark:border-slate-700">

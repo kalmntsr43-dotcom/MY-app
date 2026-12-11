@@ -136,6 +136,18 @@ export function SettingsScreen({ store, authorizedStores = [store], onStoreChang
     win.document.close()
   }
 
+  function resetPrintPreferences() {
+    const defaults = { ...DEFAULT_PRINT_PREFERENCES }
+    setPrintPreferences(defaults)
+    try {
+      savePrintPreferences(store.id, defaults)
+      setSuccess('تمت استعادة إعدادات الطباعة الافتراضية وحفظها لهذا الجهاز.')
+      setError('')
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'تعذر استعادة إعدادات الطباعة')
+    }
+  }
+
   async function addStore() {
     setError('')
     setSuccess('')
@@ -414,7 +426,7 @@ export function SettingsScreen({ store, authorizedStores = [store], onStoreChang
         <div className="mt-4 flex flex-wrap gap-2">
           <button type="button" className="ui-button ui-button-primary" onClick={saveCurrentPrintPreferences}>حفظ إعدادات الطباعة</button>
           <button type="button" className="ui-button ui-button-secondary" onClick={printTestReceipt}>طباعة نموذج تجريبي</button>
-          <button type="button" className="ui-button ui-button-secondary" onClick={() => setPrintPreferences({ ...DEFAULT_PRINT_PREFERENCES })}>إعادة الإعدادات الافتراضية</button>
+          <button type="button" className="ui-button ui-button-secondary" onClick={resetPrintPreferences}>إعادة الإعدادات الافتراضية</button>
         </div>
         <p className="mt-3 text-xs leading-6 text-slate-500">قارئ الباركود USB أو Bluetooth يعمل عند إقرانه بوضع لوحة المفاتيح (HID). أما الطابعة فتظهر ضمن خيارات الطباعة التي يوفرها نظام الهاتف أو الكمبيوتر؛ لا يرسل التطبيق أوامر تشغيل مباشرة إلى الطابعة.</p>
       </section>

@@ -183,6 +183,8 @@ export async function sharePdfViaWhatsApp(file: File, phone: string, message: st
   // wa.me cannot attach a local PDF, so download it and open only the customer's WhatsApp chat;
   // the user attaches the downloaded document manually.
   downloadPdfFile(file)
-  const chat = window.open(`https://wa.me/${phone}?text=${encodeURIComponent(message)}`, '_blank', 'noopener,noreferrer')
-  return chat ? 'downloaded' : 'downloaded-popup-blocked'
+  const chat = window.open(`https://wa.me/${phone}?text=${encodeURIComponent(message)}`, '_blank')
+  if (!chat) return 'downloaded-popup-blocked'
+  chat.opener = null
+  return 'downloaded'
 }
