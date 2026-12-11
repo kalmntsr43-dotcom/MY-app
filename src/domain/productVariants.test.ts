@@ -122,4 +122,14 @@ describe('سلامة باركود خيارات المنتجات', () => {
       .rejects.toThrow('لا يطابق مجموع أرصدة خياراته')
   })
 
+  it('يرفض إضافة خيار عندما توجد أرصدة خيارات غير منعكسة في رصيد المنتج الأب حتى لو كان رصيد الأب صفراً', async () => {
+    const parent = await createParent('store-1', 'حذاء')
+    const first = await createProductVariant('store-1', { productId: parent.id, size: '42' })
+    await db.productVariants.update(first.id, { quantity: 5, stockValue: 500, unitCost: 100 })
+
+    await expect(createProductVariant('store-1', { productId: parent.id, size: '43' }))
+      .rejects.toThrow('لا يطابق مجموع أرصدة خياراته')
+    expect(await db.productVariants.where('productId').equals(parent.id).count()).toBe(1)
+  })
+
 })
