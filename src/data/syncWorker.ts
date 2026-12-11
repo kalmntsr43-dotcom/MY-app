@@ -1040,6 +1040,7 @@ export interface StoreSyncSummary {
   pulledChanges: number
   revision: number | null
   bootstrapped: boolean
+  blockedReason?: 'legacy_relink_required'
 }
 
 /**
@@ -1071,6 +1072,7 @@ export async function processStoreSync(storeId: string): Promise<StoreSyncSummar
         pulledChanges: 0,
         revision: null,
         bootstrapped: false,
+        blockedReason: 'legacy_relink_required',
       }
     }
 

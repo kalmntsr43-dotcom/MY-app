@@ -23,6 +23,26 @@ beforeEach(async () => {
 })
 
 describe('durable sync outbox queue', () => {
+  it('keeps successive catalog edits in durable order even when event timestamps tie', async () => {
+    const storeId = 'store-a'
+    const product = { id: 'p1', storeId }
+    await saveSyncEntityMapping({ storeId, entityType: 'product', localId: 'p1', remoteId: 'p1' })
+    const first = await enqueueSyncEvent({ storeId, eventType: 'product.updated',
+      id: 'z-first', idempotencyKey: 'product-edit-first', payload: { schemaVersion: 1, product }, now: NOW })
+    const second = await enqueueSyncEvent({ storeId, eventType: 'product.updated',
+      id: 'a-second', idempotencyKey: 'product-edit-second', payload: { schemaVersion: 1, product }, now: NOW })
+    const unrelated = await enqueueSyncEvent({ storeId, eventType: 'product.updated',
+      id: 'u-third', idempotencyKey: 'other-product-edit',
+      payload: { schemaVersion: 1, product: { id: 'p2', storeId } }, now: NOW })
+    expect(second.causalPredecessorKeys).toEqual([first.idempotencyKey])
+    expect(unrelated.causalPredecessorKeys).toEqual([])
+    const batch = await claimSyncEvents(storeId, 10, 30_000, NOW)
+    expect(batch.findIndex(row => row.id === first.id)).toBeLessThan(batch.findIndex(row => row.id === second.id))
+    expect(await getMissingSyncDependencies(storeId, second)).toContainEqual({
+      entityType: 'operation', localId: 'source:' + first.idempotencyKey,
+    })
+  })
+
   it('keeps cash postings and day close in insertion order despite tied or reversed timestamps', async () => {
     const storeId = 'store-a'
     await saveSyncEntityMapping({ storeId, entityType: 'cashAccount', localId: 'cash-a', remoteId: 'remote-cash-a' })

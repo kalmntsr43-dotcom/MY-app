@@ -166,11 +166,13 @@ export default function ShopWorkspace() {
     if (!store || !productSyncConflict) return
     try {
       await resolveProductSyncConflict(store.id, productSyncConflict.id, resolution)
-      await processStoreSync(store.id)
+      const result = await processStoreSync(store.id)
       const [queue, conflict] = await Promise.all([getSyncQueueSummary(store.id), getProductSyncConflict(store.id)])
       const product = conflict?.payload.product as Record<string, unknown> | undefined
       setProductSyncConflict(conflict ? { id: conflict.id, name: typeof product?.name === 'string' ? product.name : 'منتج' } : null)
-      setSyncNotice(queue.conflict ? `توجد ${queue.conflict} عملية محفوظة تحتاج مراجعة قبل إكمال المزامنة.` : '')
+      setSyncNotice(result.blockedReason === 'legacy_relink_required'
+          ? 'هذا المحل محفوظ محلياً بلا نقطة ربط أصلية موثقة؛ لم نرفع أو ننزّل بياناته. يلزم إجراء استعادة وربط آمن مستقل.'
+          : queue.conflict ? `توجد ${queue.conflict} عملية محفوظة تحتاج مراجعة قبل إكمال المزامنة.` : '')
     } catch (caught) {
       setSyncNotice(caught instanceof Error ? caught.message : 'تعذر حل تعارض المنتج.')
       const nextConflict = await getProductSyncConflict(store.id)
@@ -264,13 +266,15 @@ export default function ShopWorkspace() {
       try {
         // Push this device's durable outbox before pulling remote transactions.
         // The pull cursor advances only after each complete local transaction commits.
-        await processStoreSync(store.id)
+        const result = await processStoreSync(store.id)
         const [refreshedStore, queue, conflict] = await Promise.all([
           db.stores.get(store.id), getSyncQueueSummary(store.id), getProductSyncConflict(store.id),
         ])
         if (!active) return
         if (refreshedStore && refreshedStore.syncStatus !== store.syncStatus) setStore(refreshedStore)
-        setSyncNotice(queue.conflict ? `توجد ${queue.conflict} عملية محفوظة تحتاج مراجعة قبل إكمال المزامنة.` : '')
+        setSyncNotice(result.blockedReason === 'legacy_relink_required'
+          ? 'هذا المحل محفوظ محلياً بلا نقطة ربط أصلية موثقة؛ لم نرفع أو ننزّل بياناته. يلزم إجراء استعادة وربط آمن مستقل.'
+          : queue.conflict ? `توجد ${queue.conflict} عملية محفوظة تحتاج مراجعة قبل إكمال المزامنة.` : '')
         const product = conflict?.payload.product as Record<string, unknown> | undefined
         setProductSyncConflict(conflict ? { id: conflict.id, name: typeof product?.name === 'string' ? product.name : 'منتج' } : null)
       } catch (caught) {

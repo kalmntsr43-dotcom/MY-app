@@ -332,6 +332,7 @@ describe('ordered sync worker', () => {
     const result = await processStoreSync(STORE_ID)
 
     expect(result.push).toMatchObject({ claimed: 0, synced: 0, failed: 0, remaining: 1 })
+    expect(result.blockedReason).toBe('legacy_relink_required')
     expect(rpc).not.toHaveBeenCalled()
     expect(await db.syncOutbox.where('storeId').equals(STORE_ID).count()).toBe(1)
   })

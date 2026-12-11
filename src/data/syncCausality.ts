@@ -28,6 +28,9 @@ export function productIds(event: Event): Set<string> {
   }
   return ids
 }
+function isCatalogMutation(event: Event): boolean {
+  return event.eventType.startsWith('product.') || event.eventType.startsWith('productVariant.')
+}
 function isLifecycleBarrier(event: Event): boolean {
   return event.eventType === 'product.archived' || event.eventType === 'productVariant.archived' ||
     ((event.eventType === 'product.updated' || event.eventType === 'productVariant.updated') &&
@@ -65,7 +68,8 @@ export function syncCausalPredecessors(event: Event, pending: SyncOutboxRecord[]
   if (ids.size === 0 && !financialEvents.has(event.eventType)) return undefined
   const candidates = pending.filter(prior =>
     financialBarrier(event, prior) ||
-    ((isLifecycleBarrier(event) || isLifecycleBarrier(prior)) &&
+    ((isLifecycleBarrier(event) || isLifecycleBarrier(prior) ||
+      (isCatalogMutation(event) && isCatalogMutation(prior))) &&
       [...productIds(prior)].some(id => ids.has(id))),
   )
   // A predecessor that is itself covered by another predecessor need not be
