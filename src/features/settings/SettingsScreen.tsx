@@ -9,7 +9,7 @@ import {
   validatePortableOfflineBackup,
   type PortableOfflineBackup,
 } from '../../data/portableOfflineBackup'
-import type { Role, Store } from '../../domain/types'
+import type { Store } from '../../domain/types'
 import { comparePortableArchiveToOwnedCloud, registerLegacyReview, type LegacyReviewReceipt } from '../../data/legacyReconciliationRuntime'
 import type { LegacyComparisonReport } from '../../data/legacyReconciliation'
 import { createAuthorizedRecoveryBackup, createAuthorizedPortableBackup, restoreAuthorizedDeviceRecovery } from '../../data/deviceRecoveryRuntime'
@@ -41,7 +41,6 @@ export function SettingsScreen({ store, authorizedStores = [store], onStoreChang
     try { localStorage.setItem('daftar-palette-v1', value) } catch { /* session only */ }
   }
   const [stores, setStores] = useState<Store[]>([])
-  const [role, setRole] = useState<Role>(store.role)
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
   const [preview, setPreview] = useState<SameDeviceRecoveryBackup | null>(null)
@@ -64,8 +63,7 @@ export function SettingsScreen({ store, authorizedStores = [store], onStoreChang
   const portableFileRef = useRef<HTMLInputElement>(null)
 
   async function reload() {
-    const ids = new Set(authorizedStores.map(item => item.id))
-    setStores((await db.stores.toArray()).filter((item) => item.onboardingCompleted === true && ids.has(item.id)))
+    setStores(authorizedStores.filter(item => item.onboardingCompleted === true))
   }
 
   useEffect(() => {
@@ -84,11 +82,11 @@ export function SettingsScreen({ store, authorizedStores = [store], onStoreChang
   }, [store.id])
 
   async function switchStore(next: Store) {
-    if (!authorizedStores.some(item => item.id === next.id)) return
-    setRole(next.role)
-    setDebtReminderTemplate(getDebtReminderTemplate(next.id))
+    const authorized = authorizedStores.find(item => item.id === next.id)
+    if (!authorized) return
+    setDebtReminderTemplate(getDebtReminderTemplate(authorized.id))
     setTemplateError('')
-    onStoreChange(next)
+    onStoreChange(authorized)
   }
 
   function saveReminderTemplate() {
@@ -105,13 +103,6 @@ export function SettingsScreen({ store, authorizedStores = [store], onStoreChang
     } catch (caught) {
       setTemplateError(caught instanceof Error ? caught.message : 'تعذر حفظ نص التذكير')
     }
-  }
-
-  async function setRoleForStore(nextRole: Role) {
-    const updated = { ...store, role: nextRole, updatedAt: new Date().toISOString() }
-    await db.stores.put(updated)
-    setRole(nextRole)
-    onStoreChange(updated)
   }
 
   async function addStore() {
@@ -350,8 +341,8 @@ export function SettingsScreen({ store, authorizedStores = [store], onStoreChang
       </nav>
 
       <section id="shop-settings" className="mt-5 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_10px_28px_rgba(16,36,58,0.04)] sm:p-6 dark:border-slate-700 dark:bg-[#0b2035]">
-        <div className="settings-section-heading"><h2 className="font-bold">المحل الحالي</h2><p>راجع المحل المحدد وإعدادات المعاينة المحلية.</p></div>
-        <p className="mt-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm leading-6 text-amber-900">تنبيه: تبديل الدور وإنشاء محل من هذه الشاشة يُحفظان محلياً على هذا الجهاز فقط حالياً. لا يمثل ذلك صلاحيات حساب آمنة أو إنشاء محل سحابي.</p>
+        <div className="settings-section-heading"><h2 className="font-bold">المحل الحالي</h2><p>راجع المحل المحدد والدور المسجل له.</p></div>
+        <p className="mt-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm leading-6 text-amber-900">تنبيه: لا يمكن تغيير دور الحساب من هذه الشاشة. إنشاء محل هنا محلي فقط ولا يمثل إنشاء محل سحابي.</p>
         <p className="mt-2 text-lg">{store.name}</p>
         <div className="mt-4 grid gap-3 sm:grid-cols-2">
           <select className="min-h-12 rounded-xl border border-slate-300 bg-white px-3 transition focus:border-[#C94D0B] focus:ring-4 focus:ring-orange-500/10 dark:border-slate-700 dark:bg-[#102b45]" value={store.id} onChange={(event) => {
@@ -360,14 +351,11 @@ export function SettingsScreen({ store, authorizedStores = [store], onStoreChang
           }}>
             {stores.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
           </select>
-          <label id="staff-access" className="block text-sm font-semibold text-slate-700">الدور المحلي لهذا المحل (يؤثر في عرض الواجهة فقط؛ ليس حساب موظف أو صلاحية خادمية)
-          <select className="mt-1 min-h-12 w-full rounded-xl border px-3" value={role} onChange={(event) => void setRoleForStore(event.target.value as Role)}>
-            <option value="owner">مالك</option>
-            <option value="manager">مدير</option>
-            <option value="cashier">كاشير</option>
-          </select>
-          <span className="mt-1 block text-xs leading-5 text-slate-500">يُحفظ هذا الدور في سجل المحل المحلي وقد يغيّر الشاشات الظاهرة. لا ينشئ مستخدماً ولا يمنح حماية فعلية لبيانات المتجر. إدارة الحسابات الفعلية غير مفعّلة من هذه الشاشة؛ ويتطلب التفويض الحقيقي عضوية صريحة في متجر محدد وصلاحيات خادمية لكل دور ولكل متجر. ديون العملاء والموردين أرصدة تجارية مستقلة.</span>
-          </label>
+          <div id="staff-access" className="block text-sm font-semibold text-slate-700">
+            <p>الدور المسجل للمحل</p>
+            <p className="mt-1 rounded-xl border px-3 py-3">{({ owner: 'مالك', manager: 'مدير', cashier: 'كاشير' })[store.role]}</p>
+            <span className="mt-1 block text-xs leading-5 text-slate-500">عرض فقط؛ لا يمكن تغيير صلاحيتك محلياً. الدور المعروض وحده ليس إثباتاً لصلاحية الحساب. يتطلب التفويض الحقيقي عضوية صريحة في متجر محدد وصلاحيات خادمية لكل دور ولكل متجر. إدارة الحسابات الفعلية غير مفعّلة بعد من هذه الشاشة.</span>
+          </div>
         </div>
         <div className="mt-4 flex gap-2">
           <input className="min-h-12 flex-1 rounded-xl border px-3" placeholder="اسم محل محلي جديد" value={newStoreName} onChange={(event) => setNewStoreName(event.target.value)} />

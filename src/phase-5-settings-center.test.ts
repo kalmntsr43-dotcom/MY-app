@@ -23,13 +23,15 @@ describe('phase 5 — settings center and access boundaries', () => {
     }
   })
 
-  it('clearly distinguishes the local display role from secure staff authorization', () => {
-    expect(settings).toContain('ليس حساب موظف أو صلاحية خادمية')
+  it('displays the workspace role without a local privilege mutation', () => {
+    expect(settings).toContain('لا يمكن تغيير صلاحيتك محلياً')
     expect(settings).toContain('إدارة الحسابات الفعلية غير مفعّلة')
     expect(settings).toContain('عضوية صريحة في متجر محدد')
     expect(settings).toContain('صلاحيات خادمية لكل دور ولكل متجر')
-    expect(settings).toContain('يُحفظ هذا الدور في سجل المحل المحلي')
-    expect(settings).toContain('await db.stores.put(updated)')
+    expect(settings).not.toContain('setRoleForStore')
+    expect(settings).not.toContain('await db.stores.put(updated)')
+    expect(settings).toContain('onStoreChange(authorized)')
+    expect(settings).not.toContain('onStoreChange(next)')
   })
 
   it('requires explicit confirmation before replacing the current device database', () => {
