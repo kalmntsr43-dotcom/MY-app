@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { db } from '../data/db'
-import { buildStoreReport, getReportRange } from './reports'
+import { buildStoreReport, getReportRange, getPreviousReportRange } from './reports'
 import { getStoreProfitSnapshot } from './operations'
 
 beforeEach(async () => {
@@ -453,4 +453,18 @@ it('matches linked payroll using canonical sync identity including reversal refe
   const range={start:'2026-12-07',end:'2026-12-07'}
   expect(await buildStoreReport('s1','custom',new Date(),range,{linked:remote})).toMatchObject({payrollExpense:-75,profitAfterPayroll:75,payrollSyncMismatch:false})
   expect(await buildStoreReport('s1','custom',new Date(),range,{linked:[remote[0],{...remote[1],reversalOfId:'other'}]})).toMatchObject({payrollExpense:null,payrollSyncMismatch:true})
+})
+
+
+describe('مقارنة الفترات الزمنية للتقارير', () => {
+  it('يحسب فترة سابقة مساوية في عدد الأيام دون تداخل مع الفترة الحالية', () => {
+    expect(getPreviousReportRange({start:'2026-12-01',end:'2026-12-07'})).toEqual({start:'2026-11-24',end:'2026-11-30'})
+    expect(getPreviousReportRange({start:'2026-03-01',end:'2026-03-01'})).toEqual({start:'2026-02-28',end:'2026-02-28'})
+    expect(getPreviousReportRange({start:'2024-03-01',end:'2024-03-02'})).toEqual({start:'2024-02-28',end:'2024-02-29'})
+  })
+
+  it('يرفض نطاقات المقارنة غير الصالحة', () => {
+    expect(() => getPreviousReportRange({start:'2026-02-30',end:'2026-03-01'})).toThrow('فترة التقرير غير صالحة للمقارنة')
+    expect(() => getPreviousReportRange({start:'2026-12-02',end:'2026-12-01'})).toThrow('فترة التقرير غير صالحة للمقارنة')
+  })
 })
