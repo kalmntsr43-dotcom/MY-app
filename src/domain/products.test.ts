@@ -14,10 +14,10 @@ describe('إدارة المنتجات', () => {
       name: 'شاحن',
       barcode: '123',
       category: 'إلكترونيات',
-      quantity: 10,
+      quantity: 0,
       unit: 'piece',
       unitsPerCarton: 1,
-      stockValue: 5000,
+      stockValue: 0,
       lastKnownCost: 500,
       retailPrice: 700,
       wholesalePrice: 650,
@@ -285,6 +285,25 @@ describe('إدارة المنتجات', () => {
     await expect(archiveProduct('store-1', product.id)).rejects.toThrow('أرشف خيارات المنتج أولاً')
     expect((await db.products.get(product.id))?.archived).toBe(false)
     expect((await db.productVariants.get(variant.id))?.archived).toBe(false)
+  })
+
+  it('يمنع أرشفة منتج عادي ما زال لديه مخزون متاح', async () => {
+    const product = await saveProduct('store-1', {
+      name: 'شاحن بمخزون',
+      quantity: 3,
+      unit: 'piece',
+      unitsPerCarton: 1,
+      stockValue: 1500,
+      lastKnownCost: 500,
+      retailPrice: 700,
+      wholesalePrice: 650,
+      reorderLevel: 1,
+      archived: false,
+    })
+
+    await expect(archiveProduct('store-1', product.id)).rejects.toThrow('لديه مخزون')
+    expect((await db.products.get(product.id))?.archived).toBe(false)
+    expect((await db.products.get(product.id))?.quantity).toBe(3)
   })
 
 })
