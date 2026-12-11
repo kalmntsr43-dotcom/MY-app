@@ -138,7 +138,7 @@ export function AdminScreen({userId}:{userId:string}) {
           <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500 dark:text-slate-400">متابعة حالة الحسابات وإصدار أكواد الاشتراك من لوحة تحكم واضحة.</p>
         </div>
         <div className="rounded-2xl border border-slate-200 bg-white px-4 py-3 text-xs font-bold text-slate-600 shadow-sm dark:border-slate-700 dark:bg-[#0b2035] dark:text-slate-300">
-          {loading || listError ? 'عدد الحسابات غير متاح حالياً' : `${accounts.length.toLocaleString('en-US')} حساب في القائمة`}
+          {loading || listError ? 'عدد الحسابات غير متاح حالياً' : `${accounts.length.toLocaleString('en-US')} حساب في الصفحة`}
         </div>
       </header>
 
