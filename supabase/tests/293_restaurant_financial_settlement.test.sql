@@ -1,6 +1,6 @@
 begin;
 
-select plan(18);
+select plan(20);
 
 insert into auth.users (
   id,aud,role,email,encrypted_password,email_confirmed_at,
@@ -135,6 +135,32 @@ select is(
   5000::bigint,
   'customer balance receives the credit portion'
 );
+select lives_ok(
+  $ select public.post_payment(
+    '10000000-0000-4000-8000-000000000294',
+    date '2026-12-11',
+    'customer',
+    '50000000-0000-4000-8000-000000000294',
+    2000,
+    'restaurant-credit-payment-294',
+    jsonb_build_array(jsonb_build_object(
+      'allocation_id','60000000-0000-4000-8000-000000000294',
+      'allocation_order',1,
+      'debt_id',(select id from public.debts where store_id='10000000-0000-4000-8000-000000000294' and reference_id=(current_setting('test.settlement')::jsonb->>'saleId')::uuid),
+      'amount',2000
+    )),
+    'cash',
+    'دفعة جزئية لاختبار استرداد المطعم'
+  ) $,
+  'customer can partially pay the restaurant credit balance'
+);
+
+select is(
+  (select balance from public.customers where store_id='10000000-0000-4000-8000-000000000294' and id='50000000-0000-4000-8000-000000000294'),
+  3000::bigint,
+  'partial customer payment reduces the outstanding restaurant debt'
+);
+
 select is(
   (public.settle_restaurant_order(
     '10000000-0000-4000-8000-000000000294',
@@ -167,8 +193,8 @@ select set_config(
 );
 select is(
   (current_setting('test.refund')::jsonb->>'refundAmount')::bigint,
-  7000::bigint,
-  'refund returns only cash actually collected; unpaid credit is cleared'
+  9000::bigint,
+  'refund returns original cash plus later debt payments; unpaid credit is cleared'
 );
 select is(
   (select balance from public.cash_accounts
