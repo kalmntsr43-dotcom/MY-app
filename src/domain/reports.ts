@@ -1,6 +1,8 @@
 import { db } from '../data/db'
 import { adenDateKey } from './ledger'
 import { subtractSafeIntegers, sumSafeIntegers } from './money'
+import { calculatePeriodPayrollExpense } from './employeeLedger'
+import type { EmployeeLedgerEntry } from './types'
 import type { EntityId } from './types'
 
 export type ReportPeriod = 'today' | 'week' | 'month' | 'year' | 'custom'
@@ -38,7 +40,7 @@ export function getReportRange(period: ReportPeriod, date = new Date(), custom?:
   return { start, end }
 }
 
-export async function buildStoreReport(storeId: EntityId, period: ReportPeriod, date = new Date(), custom?: ReportRange) {
+export async function buildStoreReport(storeId: EntityId, period: ReportPeriod, date = new Date(), custom?: ReportRange, payrollLedger?: EmployeeLedgerEntry[]) {
   const range = getReportRange(period, date, custom)
   const sales = (await db.sales.where('storeId').equals(storeId).toArray())
     .filter((sale) => sale.status === 'confirmed' && sale.dateKey >= range.start && sale.dateKey <= range.end)
@@ -107,6 +109,8 @@ export async function buildStoreReport(storeId: EntityId, period: ReportPeriod, 
   const profitBeforeExpenses = subtractSafeIntegers(netSales, costOfGoods, 'الربح يتجاوز الحد الحسابي الآمن')
   const profitAfterExpenses = subtractSafeIntegers(profitBeforeExpenses, expenseTotal, 'الربح يتجاوز الحد الحسابي الآمن')
   const profit = subtractSafeIntegers(profitAfterExpenses, damageCost, 'الربح يتجاوز الحد الحسابي الآمن')
+  const payrollExpense = payrollLedger === undefined ? null : calculatePeriodPayrollExpense(payrollLedger, storeId, range.start, range.end)
+  const profitAfterPayroll = payrollExpense === null ? null : subtractSafeIntegers(profit, payrollExpense, 'الربح بعد الأجور يتجاوز الحد الحسابي الآمن')
 
   const products = await db.products.where('storeId').equals(storeId).toArray()
 
@@ -328,6 +332,8 @@ export async function buildStoreReport(storeId: EntityId, period: ReportPeriod, 
     expenses: expenseTotal,
     damageCost,
     profit,
+    payrollExpense,
+    profitAfterPayroll,
     cashIn,
     cashOut,
     netCashFlow: subtractSafeIntegers(cashIn, cashOut),
