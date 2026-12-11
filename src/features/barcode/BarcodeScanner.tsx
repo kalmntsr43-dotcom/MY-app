@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { shouldAcceptCameraBarcode, type CameraBarcodeGate } from '../sale/posSearch'
 
 interface Props {
-  onResult: (value: string) => void
+  onResult: (value: string) => void | Promise<void>
   onError?: (message: string) => void
   label?: string
 }
@@ -16,6 +16,20 @@ export function BarcodeScanner({ onResult, onError, label = 'مسح بالكام
   const [open, setOpen] = useState(false)
   const [manual, setManual] = useState('')
   const [message, setMessage] = useState('')
+
+  function dispatchResult(value: string) {
+    try {
+      void Promise.resolve(onResultRef.current(value)).catch((caught: unknown) => {
+        const text = caught instanceof Error ? caught.message : 'تعذر معالجة الباركود'
+        setMessage(text)
+        onErrorRef.current?.(text)
+      })
+    } catch (caught) {
+      const text = caught instanceof Error ? caught.message : 'تعذر معالجة الباركود'
+      setMessage(text)
+      onErrorRef.current?.(text)
+    }
+  }
 
   // Keep the latest handlers without restarting an active camera session
   // whenever the parent renders (for example, after adding a scanned item).
@@ -59,7 +73,7 @@ export function BarcodeScanner({ onResult, onError, label = 'مسح بالكام
               const value = result.getText().trim()
               const decision = shouldAcceptCameraBarcode(value, gateRef.current)
               gateRef.current = decision.next
-              if (decision.accepted && value) onResultRef.current(value)
+              if (decision.accepted && value) dispatchResult(value)
               return
             }
 
@@ -108,7 +122,7 @@ export function BarcodeScanner({ onResult, onError, label = 'مسح بالكام
 
       if (event.key === 'Enter') {
         const value = buffer.trim()
-        if (value.length >= 3) onResultRef.current(value)
+        if (value.length >= 3) dispatchResult(value)
         buffer = ''
         if (timer) window.clearTimeout(timer)
         return
@@ -129,7 +143,7 @@ export function BarcodeScanner({ onResult, onError, label = 'مسح بالكام
   function submitManual() {
     const value = manual.trim()
     if (!value) return
-    onResultRef.current(value)
+    dispatchResult(value)
     setManual('')
   }
 
