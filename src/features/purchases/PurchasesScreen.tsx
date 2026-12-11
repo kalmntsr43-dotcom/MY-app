@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { db } from '../../data/db'
 import { acknowledgeCompletedOperationIntent, discardPendingOperationIntent, executeWithOperationIntent, listPendingOperationIntents } from '../../data/operationIntents'
@@ -84,6 +84,7 @@ export function PurchasesScreen({ store }: Props) {
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
   const [saving, setSaving] = useState(false)
+  const actionLock = useRef(false)
   const [savingSupplier, setSavingSupplier] = useState(false)
   const [pendingIntents, setPendingIntents] = useState<OperationIntentRecord[]>([])
   const [recoveryRevision, setRecoveryRevision] = useState(0)
@@ -242,12 +243,13 @@ export function PurchasesScreen({ store }: Props) {
 
   async function addSupplier() {
     setError('')
-    if (savingSupplier || saving) return
+    if (actionLock.current) return
     if (!supplierName.trim()) {
       setError('يرجى إدخال اسم المورد')
       return
     }
     try {
+      actionLock.current = true
       setSavingSupplier(true)
       const supplier = await createSupplier({
         storeId: store.id,
@@ -262,6 +264,7 @@ export function PurchasesScreen({ store }: Props) {
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'تعذرت إضافة المورد')
     } finally {
+      actionLock.current = false
       setSavingSupplier(false)
     }
   }
@@ -269,12 +272,13 @@ export function PurchasesScreen({ store }: Props) {
   async function savePurchase() {
     setError('')
     setSuccess('')
-    if (saving || savingSupplier) return
+    if (actionLock.current) return
     if (draftLines.length === 0) {
       setError('أضف صنفاً واحداً على الأقل إلى فاتورة الشراء')
       return
     }
     try {
+      actionLock.current = true
       setSaving(true)
       const lines = draftLines.map((line) => {
         const count = parseIntegerAmount(line.quantity)
@@ -314,6 +318,7 @@ export function PurchasesScreen({ store }: Props) {
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'تعذر حفظ فاتورة الشراء')
     } finally {
+      actionLock.current = false
       setSaving(false)
     }
   }
