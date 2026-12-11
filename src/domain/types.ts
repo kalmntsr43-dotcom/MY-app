@@ -133,6 +133,8 @@ export interface Sale extends BaseRecord {
   creditPaid: number
   status: 'confirmed' | 'cancelled'
   idempotencyKey: string
+  sourceType?: 'inventory' | 'restaurant'
+  restaurantOrderId?: EntityId
 }
 
 export interface PurchaseLineInput {
