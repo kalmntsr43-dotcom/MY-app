@@ -127,21 +127,15 @@ export async function buildStoreReport(storeId: EntityId, period: ReportPeriod, 
   }
   const categoryName = (productId: string) => productById.get(productId)?.category?.trim() || 'غير مصنف'
   for (const sale of sales) {
-    const subtotal = sumMoney(sale.lines.map(line => line.lineTotal), 'أسطر المبيعات')
-    let cumulative = 0n
-    let allocated = 0n
+    // Sale lines already contain their allocated invoice discount.
     for (const line of sale.lines) {
-      cumulative += BigInt(line.lineTotal)
-      const next = subtotal > 0 ? BigInt(sale.total) * cumulative / BigInt(subtotal) : 0n
-      const netLineSales = Number(next - allocated)
-      allocated = next
       const product = productById.get(line.productId)
       const category = line.categorySnapshot?.trim() || categoryName(line.productId)
       const variantName = line.variantLabelSnapshot?.trim() || (line.variantId ? 'خيار بدون وصف محفوظ' : 'منتج بدون خيارات')
       const categoryBucket = categoryBuckets.get(category) ?? makeBucket(category, category, category)
       categoryBuckets.set(category, categoryBucket)
       addMetric(categoryBucket, 'quantitySold', line.quantity, 'كمية المبيعات')
-      addMetric(categoryBucket, 'sales', netLineSales, 'قيمة المبيعات')
+      addMetric(categoryBucket, 'sales', line.lineTotal, 'قيمة المبيعات')
       addMetric(categoryBucket, 'cost', line.cost, 'تكلفة المبيعات')
       if (!line.costKnown) addMetric(categoryBucket, 'unknownCostLines', 1, 'الأسطر ذات التكلفة المجهولة')
       const variantKey = line.variantId ? `variant:${line.variantId}` : `product:${line.productId}:base`
@@ -152,7 +146,7 @@ export async function buildStoreReport(storeId: EntityId, period: ReportPeriod, 
       )
       variantBuckets.set(variantKey, variantBucket)
       addMetric(variantBucket, 'quantitySold', line.quantity, 'كمية الخيار المباعة')
-      addMetric(variantBucket, 'sales', netLineSales, 'مبيعات الخيار')
+      addMetric(variantBucket, 'sales', line.lineTotal, 'مبيعات الخيار')
       addMetric(variantBucket, 'cost', line.cost, 'تكلفة الخيار')
       if (!line.costKnown) addMetric(variantBucket, 'unknownCostLines', 1, 'أسطر الخيار مجهولة التكلفة')
     }
