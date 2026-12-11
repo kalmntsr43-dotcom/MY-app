@@ -68,3 +68,6 @@ Run 48837488611 passed 764 pgTAP assertions and the financial browser scenario, 
 
 ## Test harness correction
 Run 48838243022 failed in Dexie initialization because the newly introduced domain import preceded fake-indexeddb/auto in two test modules. Restore fixture initialization order before evaluating the domain import. This is a test harness correction, not a relaxation of the product validation or database assertions.
+
+## Thirteenth checkpoint — actual interrupted pull passed; authorized conflict read
+Run 48838243022 printed PASS for the actual financial two-device scenario and interrupted paginated download after reload, but failed during keep-remote catalog resolution. Live read-only privilege check confirms authenticated users cannot wildcard-select products due to restricted last_known_cost and stock_value. Existing read_product_sync_base RPC already checks owner/manager membership and tenant, and is executable by authenticated but not anon. Reuse that RPC instead of direct table read; preserve current identity checks, event fencing and safe conflict guards. Update existing conflict test mocks. No new database privilege or live migration. The run also failed unit test fixture import ordering, separately corrected.

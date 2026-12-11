@@ -1314,13 +1314,13 @@ export async function resolveProductSyncConflict(
     throw new Error('تعذر ربط المنتج المحلي بنسخته السحابية؛ لم نعد محاولة الرفع.')
   }
 
-  const { data, error } = await getSupabaseClient()
-    .from('products')
-    .select('*')
-    .eq('id', mapping.remoteId)
-    .eq('store_id', storeId)
-    .single()
-  if (error) throw error
+  // Reuse the existing manager/owner-only read RPC. Direct wildcard SELECT
+  // is intentionally denied for protected cost columns.
+  const { data, error } = await getSupabaseClient().rpc('read_product_sync_base', {
+    p_store_id: storeId,
+    p_product_id: mapping.remoteId,
+  })
+  if (error) throw new Error('تعذر قراءة نسخة المنتج السحابية: ' + (error.message || 'لم يسمح الخادم بالقراءة'))
   if (!data || data.id !== mapping.remoteId || data.store_id !== storeId) throw new Error('لم نعثر على النسخة الحالية المطابقة للمنتج في الخادم.')
 
   const baseProduct = normalizeProductOptionals(Object.fromEntries(
