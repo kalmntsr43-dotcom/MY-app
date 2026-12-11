@@ -24,3 +24,5 @@ Monthly 30 days and annual 365 days use the existing duration_days code contract
 - Running online entitlement is rechecked every 30 seconds, on reconnect and visible-page return without remounting valid workspaces; explicit deny or online verification error locks the account, clears lease and preserves rows. Activation is serialized in UI and stale response ignored on identity change. Existing signed offline behavior retained. Known code errors now get safe actionable Arabic text. CI pending.
 
 - Monthly/annual preset run 48864425860 passed all jobs, including 30-day renewal stacked onto 365-day entitlement. Added independent concurrent sessions for last code use, same-account duplicate use, and a committed block winning before redemption. No test writes to hosted data. New run pending.
+
+- Added real browser acceptance for admin monthly/annual code issuance, disable unused code, expired merchant renewal, stacking an annual renewal on a monthly subscription, remote block/unblock, preserved shop and system audit. Uses local-only fixture; no live accounts, codes or merchant records. New result pending.
