@@ -20,7 +20,7 @@ select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000961'
 select set_config('request.jwt.claim.role','authenticated',true);
 
 select is(public.staff_membership_management_available('10000000-0000-4000-8000-000000000961'),true,'owner can use management capability');
-select throws_ok($update public.store_memberships set role='manager' where id='60000000-0000-4000-8000-000000000963'$$,'42501','permission denied for table store_memberships','owner cannot bypass audit by direct update');
+select throws_ok($$update public.store_memberships set role='manager' where id='60000000-0000-4000-8000-000000000963'$$,'42501','permission denied for table store_memberships','owner cannot bypass audit by direct update');
 select throws_ok($$select public.update_staff_membership('10000000-0000-4000-8000-000000000961','60000000-0000-4000-8000-000000000963','2026-12-01','owner','active')$$,'22023','staff_membership_invalid_input','cannot promote to owner');
 select throws_ok($$select public.update_staff_membership('10000000-0000-4000-8000-000000000962','60000000-0000-4000-8000-000000000964','2026-12-01','cashier','active')$$,'42501','staff_owner_required','cannot manage another store');
 select throws_ok($$select public.update_staff_membership('10000000-0000-4000-8000-000000000961','60000000-0000-4000-8000-000000000964','2026-12-01','cashier','active')$$,'42501','staff_membership_not_manageable','cannot substitute another store membership ID');
