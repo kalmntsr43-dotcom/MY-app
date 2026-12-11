@@ -87,6 +87,7 @@ export function ReportsScreen({ store }: Props) {
       `صافي المشتريات: ${formatMoney(report.netPurchaseAmount)}`,
       `صافي الحركة النقدية: ${formatMoney(report.netCashFlow)}`,
       ...(store.activity === 'restaurant' ? [`صافي مبيعات المطاعم: ${formatMoney(report.restaurantSummary.netSales)} (دون تكلفة الوصفات)`] : []),
+      ...(report.payrollExpense === null ? [] : [`مصروف الأجور للفترة: ${formatMoney(report.payrollExpense)}`]),
       ...(report.profitAfterPayroll === null ? [] : [`الربح التقديري بعد الأجور: ${formatMoney(report.profitAfterPayroll)}`]),
       ...(report.hasUnknownCosts ? ['تنبيه: توجد تكاليف غير مكتملة؛ تعامل مع الربح كتقدير يحتاج إلى مراجعة.'] : []),
       'الأرقام تقديرية بحسب السجلات والتكاليف المسجلة داخل المحل.',
@@ -116,9 +117,9 @@ export function ReportsScreen({ store }: Props) {
     { label: 'الداخل للصندوق', value: formatMoney(report.cashIn), icon: ArrowDownLeft, tone: 'green' },
     { label: 'الخارج من الصندوق', value: formatMoney(report.cashOut), icon: ArrowUpLeft, tone: 'amber' },
     { label: 'صافي الحركة النقدية للفترة (دون الافتتاح)', value: formatMoney(report.netCashFlow), icon: Wallet, tone: report.netCashFlow < 0 ? 'red' : report.netCashFlow > 0 ? 'green' : 'neutral' },
-    ...(report.payrollExpense !== null && report.profitAfterPayroll !== null ? [
+    ...(report.payrollExpense !== null ? [
       { label: 'صافي مصروف الأجور', value: formatMoney(report.payrollExpense), icon: Banknote, tone: 'neutral' },
-      { label: report.profitAfterPayroll < 0 ? 'الخسارة التقديرية بعد الأجور' : 'الربح التقديري بعد الأجور', value: formatMoney(report.profitAfterPayroll), icon: TrendingUp, tone: report.profitAfterPayroll < 0 ? 'red' : 'green' },
+      ...(report.profitAfterPayroll === null ? [] : [{ label: report.profitAfterPayroll < 0 ? 'الخسارة التقديرية بعد الأجور' : 'الربح التقديري بعد الأجور', value: formatMoney(report.profitAfterPayroll), icon: TrendingUp, tone: report.profitAfterPayroll < 0 ? 'red' : 'green' }]),
     ] : []),
     { label: 'المصروفات', value: formatMoney(report.expenses), icon: Banknote, tone: 'neutral' },
     { label: 'تكلفة البضاعة المباعة', value: formatMoney(report.costOfGoods), icon: Package, tone: 'neutral' },
