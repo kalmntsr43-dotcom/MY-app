@@ -2361,4 +2361,24 @@ describe('معاملات المرحلة 2A', () => {
     expect(await db.products.get(product.id)).toMatchObject({ quantity: -1, stockValue: 0 })
     expect(await db.stockMovements.where('referenceId').equals(sale.id).count()).toBe(1)
   })
+  it('يمنع الجرد والتالف لصنف مؤرشف ويعامل المنتج كصنف عادي بعد أرشفة جميع خياراته', async () => {
+    const { store, product } = await seedStore()
+    await db.products.update(product.id, { quantity: 3, stockValue: 300, lastKnownCost: 100 })
+    const archivedVariant: ProductVariant = {
+      id: 'archived-inventory-variant', storeId: store.id, productId: product.id, createdAt: now, updatedAt: now,
+      size: 'قديم', attributes: {}, quantity: 0, stockValue: 0, unitCost: 100,
+      retailPrice: 150, wholesalePrice: 130, reorderLevel: 0, archived: true,
+    }
+    await db.productVariants.put(archivedVariant)
+    const count = await recordStockCount({ storeId: store.id, productId: product.id, actualQuantity: 2, idempotencyKey: 'archived-variant-stock-count' })
+    expect(count.difference).toBe(-1)
+    const damage = await recordDamage({ storeId: store.id, productId: product.id, quantity: 1, idempotencyKey: 'archived-variant-damage' })
+    expect(damage.variantId).toBeUndefined()
+    expect(await db.products.get(product.id)).toMatchObject({ quantity: 1, stockValue: 100 })
+    await db.products.update(product.id, { archived: true })
+    await expect(recordStockCount({ storeId: store.id, productId: product.id, actualQuantity: 1, idempotencyKey: 'archived-parent-count' })).rejects.toThrow('لا يمكن جرد صنف مؤرشف')
+    await expect(recordDamage({ storeId: store.id, productId: product.id, quantity: 1, idempotencyKey: 'archived-parent-damage' })).rejects.toThrow('لا يمكن تسجيل تلف لصنف مؤرشف')
+    expect(await db.stockCounts.count()).toBe(1)
+    expect(await db.damages.count()).toBe(1)
+  })
 })
