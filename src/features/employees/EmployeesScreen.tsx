@@ -43,13 +43,44 @@ export function EmployeesScreen({ store }: { store: Store }) {
   const pendingKeys = useRef(new Map<string, { fingerprint: string; key: string }>())
   const cloudEnabled = store.syncStatus === 'linked'
   function getActionKey(slot: string, fingerprint: string) {
+    let digest = 14695981039346656037n
+    for (let index = 0; index < fingerprint.length; index += 1) {
+      digest ^= BigInt(fingerprint.charCodeAt(index))
+      digest = BigInt.asUintN(64, digest * 1099511628211n)
+    }
+    const fingerprintHash = digest.toString(16)
     const existing = pendingKeys.current.get(slot)
-    if (existing?.fingerprint === fingerprint) return existing.key
+    if (existing?.fingerprint === fingerprintHash) return existing.key
+
+    const storageKey = `employee-pending:${store.id}:${slot}`
+    try {
+      const saved = localStorage.getItem(storageKey)
+      if (saved) {
+        const parsed = JSON.parse(saved) as { fingerprint?: unknown; key?: unknown }
+        if (parsed.fingerprint === fingerprintHash && typeof parsed.key === 'string' && parsed.key) {
+          pendingKeys.current.set(slot, { fingerprint: fingerprintHash, key: parsed.key })
+          return parsed.key
+        }
+      }
+    } catch {
+      // In-memory idempotency remains available when browser storage is unavailable.
+    }
+
     const key = 'employee-' + slot + ':' + crypto.randomUUID()
-    pendingKeys.current.set(slot, { fingerprint, key })
+    pendingKeys.current.set(slot, { fingerprint: fingerprintHash, key })
+    try {
+      localStorage.setItem(storageKey, JSON.stringify({ fingerprint: fingerprintHash, key }))
+    } catch {
+      // The server still enforces idempotency for the lifetime of this screen.
+    }
     return key
   }
-  function clearActionKey(slot: string) { pendingKeys.current.delete(slot) }
+  function clearActionKey(slot: string) {
+    pendingKeys.current.delete(slot)
+    try { localStorage.removeItem(`employee-pending:${store.id}:${slot}`) } catch {
+      // Ignore storage cleanup failures; the server-side result remains authoritative.
+    }
+  }
 
   const selected = employees.find(item => item.id === selectedId) ?? null
   const canManage = cloudEnabled ? store.role === 'owner' || store.role === 'manager' : store.role === 'owner'
