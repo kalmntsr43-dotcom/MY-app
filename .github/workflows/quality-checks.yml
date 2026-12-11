@@ -119,7 +119,7 @@ jobs:
           shopt -s nullglob
           files=(supabase/migrations/*_stage8_platform_overview.sql)
           test "${#files[@]}" -eq 1
-          test "${files[0]}" = "supabase/migrations/20261211211000_stage8_platform_overview.sql"
+          test "${files[0]}" = "supabase/migrations/20261211210730_stage8_platform_overview.sql"
           cmp scripts/stage8/platform-overview.sql "${files[0]}"
           cp scripts/stage8/platform-overview.test.sql supabase/tests/495_stage8_platform_overview.test.sql
 
