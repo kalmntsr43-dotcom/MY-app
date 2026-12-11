@@ -308,8 +308,10 @@ export function RestaurantScreen({ store }: Props) {
     }
     void retry()
     window.addEventListener('online', retry)
+    const retryTimer = window.setInterval(() => void retry(), 30_000)
     return () => {
       active = false
+      window.clearInterval(retryTimer)
       window.removeEventListener('online', retry)
     }
   }, [pendingOrderAttempt, store.id, attemptStorageKey])
