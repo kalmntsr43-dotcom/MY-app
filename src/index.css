@@ -1236,3 +1236,23 @@ input:focus, select:focus, textarea:focus {
 :root[data-palette="ocean"] .dashboard-hero { background:linear-gradient(125deg,#102B42,#24578A) !important; }
 :root[data-palette="violet"] .dashboard-hero { background:linear-gradient(125deg,#29243F,#65438A) !important; }
 :root[data-palette="copper"] .dashboard-hero { background:linear-gradient(125deg,#352B29,#93451D) !important; }
+
+
+.restaurant-print-receipt { display:none; }
+@media print {
+  @page { margin: 10mm; }
+  body { background:#fff !important; }
+  body * { visibility:hidden !important; }
+  .restaurant-print-receipt,
+  .restaurant-print-receipt * { visibility:visible !important; }
+  .restaurant-print-receipt {
+    display:block !important;
+    position:absolute !important;
+    inset:0 auto auto 0 !important;
+    width:100% !important;
+    padding:0 !important;
+    color:#111 !important;
+    background:#fff !important;
+    font-family:Arial,sans-serif !important;
+  }
+}
