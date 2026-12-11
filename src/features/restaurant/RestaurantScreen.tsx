@@ -56,6 +56,7 @@ export function RestaurantScreen({ store }: Props) {
   const [orderNote, setOrderNote] = useState('')
   const [cart, setCart] = useState<RestaurantOrderLine[]>([])
   const [addonSelection, setAddonSelection] = useState<{ item: RestaurantMenuItem; portion: RestaurantMenuItem['portions'][number]; selectedIds: string[] } | null>(null)
+  const [printOrder, setPrintOrder] = useState<RestaurantOrder | null>(null)
   const [orderError, setOrderError] = useState('')
   const [busy, setBusy] = useState(false)
   const actionLock = useRef(false)
@@ -64,6 +65,14 @@ export function RestaurantScreen({ store }: Props) {
     const timer = window.setInterval(() => setNow(Date.now()), 60_000)
     return () => window.clearInterval(timer)
   }, [])
+
+  useEffect(() => {
+    if (!printOrder) return
+    const afterPrint = () => setPrintOrder(null)
+    window.addEventListener('afterprint', afterPrint)
+    window.print()
+    return () => window.removeEventListener('afterprint', afterPrint)
+  }, [printOrder])
   const attemptStorageKey = 'daftar-restaurant-pending-v1:' + store.id
   const [pendingOrderAttempt, setPendingOrderAttempt] = useState<{ key: string; fingerprint: string } | null>(() => {
     try {
@@ -552,6 +561,7 @@ export function RestaurantScreen({ store }: Props) {
           <div className="mt-3 space-y-1.5">{order.lines.map((line) => <div key={line.id} className="flex justify-between gap-2 text-sm"><span className="text-slate-700">{line.quantity} × {line.itemNameSnapshot} ({line.portionLabelSnapshot}){line.addons.length ? ` + ${line.addons.map((addon) => addon.labelSnapshot).join('، ')}` : ''}</span><strong className="shrink-0 tabular-nums">{money(line.lineTotalYer)}</strong></div>)}</div>
           {order.note && <p className="mt-2 rounded-lg bg-slate-50 p-2 text-xs text-slate-600">ملاحظة: {order.note}</p>}
           <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3"><strong className="text-lg font-black text-[#0f2a47]">{money(order.totalYer)}</strong><div className="flex flex-wrap gap-2">
+            <button type="button" disabled={busy || loading} onClick={() => setPrintOrder(order)} className="min-h-10 rounded-lg border border-slate-200 px-3 text-xs font-extrabold text-slate-700">طباعة إيصال الطلب</button>
             {order.status === 'new' && <button type="button" disabled={busy || loading} onClick={() => void changeStatus(order, 'preparing')} className="min-h-10 rounded-lg bg-blue-50 px-3 text-xs font-extrabold text-blue-800">بدء التجهيز</button>}
             {order.status === 'preparing' && <button type="button" disabled={busy || loading} onClick={() => void changeStatus(order, 'ready')} className="min-h-10 rounded-lg bg-emerald-50 px-3 text-xs font-extrabold text-emerald-800">جاهز</button>}
             {order.status === 'ready' && <button type="button" disabled={busy || loading} onClick={() => void changeStatus(order, 'delivered')} className="min-h-10 rounded-lg bg-slate-100 px-3 text-xs font-extrabold text-slate-700">تم التسليم</button>}
@@ -595,6 +605,43 @@ export function RestaurantScreen({ store }: Props) {
             </div>
           </section>
         </div>
+      )}
+      {printOrder && (
+        <article className="restaurant-print-receipt hidden" dir="rtl">
+          <header className="border-b-2 border-slate-900 pb-4 text-center">
+            <h1 className="text-2xl font-black">{store.name}</h1>
+            <p className="mt-1 text-sm font-bold">إيصال طلب مطعم</p>
+            <p className="mt-2 text-lg font-black">طلب رقم #{printOrder.orderNumber}</p>
+          </header>
+          <div className="grid grid-cols-2 gap-2 border-b border-slate-300 py-3 text-sm">
+            <p>التاريخ: {new Date(printOrder.createdAt).toLocaleString('ar-YE')}</p>
+            <p>الحالة: {statusLabel[printOrder.status]}</p>
+            <p>العميل: {printOrder.customerLabel || '—'}</p>
+            <p>المكان: {printOrder.tableLabel || '—'}</p>
+          </div>
+          <table className="mt-4 w-full border-collapse text-sm">
+            <thead><tr className="border-b-2 border-slate-900 text-right"><th className="py-2">الصنف والحصة</th><th className="py-2 text-center">العدد</th><th className="py-2 text-left">الإجمالي</th></tr></thead>
+            <tbody>
+              {printOrder.lines.map((line) => (
+                <tr key={line.id} className="border-b border-slate-200 align-top">
+                  <td className="py-3">
+                    <p className="font-bold">{line.itemNameSnapshot} — {line.portionLabelSnapshot}</p>
+                    <p className="mt-1 text-xs">سعر الحصة: {money(line.unitPriceYer)}</p>
+                    {line.addons.map((addon) => <p key={addon.addonId} className="text-xs">+ {addon.labelSnapshot}: {money(addon.unitPriceYer)}</p>)}
+                  </td>
+                  <td className="py-3 text-center tabular-nums">{line.quantity}</td>
+                  <td className="py-3 text-left font-bold tabular-nums">{money(line.lineTotalYer)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {printOrder.note && <p className="mt-3 border-t border-slate-300 pt-3 text-sm">ملاحظات: {printOrder.note}</p>}
+          <div className="mt-4 border-t-2 border-slate-900 pt-3 text-left">
+            <p className="text-xl font-black">الإجمالي: {money(printOrder.totalYer)}</p>
+          </div>
+          <p className="mt-6 border-t border-dashed border-slate-400 pt-3 text-center text-xs font-bold">هذا إيصال طلب فقط — لا يثبت استلام المبلغ ولا ينشئ حركة صندوق.</p>
+          <p className="mt-2 text-center text-xs">شكراً لزيارتكم</p>
+        </article>
       )}
     </div>
   )
