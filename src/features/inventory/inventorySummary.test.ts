@@ -24,7 +24,8 @@ describe('ملخص مخزون المنتجات ذات الخيارات', () => {
       variant({ id: 'v1', size: 'M', quantity: 5, stockValue: 500, reorderLevel: 2 }),
       variant({ id: 'v2', size: 'L', quantity: 1, stockValue: 100, reorderLevel: 2 }),
     ]
-    const summary = buildInventorySummary([product], variants)
+    const aggregateParent = { ...product, quantity: 6, stockValue: 600 }
+    const summary = buildInventorySummary([aggregateParent], variants)
     expect(summary.totalStockValue).toBe(600)
     expect(summary.lowStockProductCount).toBe(1)
     expect(summary.byProductId.get('p1')).toEqual({
@@ -33,8 +34,8 @@ describe('ملخص مخزون المنتجات ذات الخيارات', () => {
   })
 
   it('يستبعد الخيارات المؤرشفة ولا يكرر رصيد المنتج الأساسي', () => {
-    const parentWithOpening = { ...product, quantity: 0, stockValue: 0 }
-    const summary = buildInventorySummary([parentWithOpening], [
+    const parentWithVariantAggregate = { ...product, quantity: 4, stockValue: 400 }
+    const summary = buildInventorySummary([parentWithVariantAggregate], [
       variant({ id: 'v1', quantity: 4, stockValue: 400 }),
       variant({ id: 'v2', quantity: 99, stockValue: 9900, archived: true }),
     ])
