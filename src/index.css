@@ -1188,3 +1188,21 @@ input:focus, select:focus, textarea:focus {
     transition-duration: .01ms !important;
   }
 }
+
+
+/* Workflow refinement: accessible shared controls, without changing ledger behavior. */
+:root { --action-700: #B74408; --action-800: #963607; --focus-ring: 0 0 0 3px #B74408; color-scheme: light; }
+:root.dark { color-scheme: dark; --focus-ring: 0 0 0 3px #FDBA74; }
+.ui-button:focus-visible { outline: 2px solid transparent; box-shadow: var(--focus-ring); outline-offset: 3px; }
+.ui-button:not(:disabled):active { transform: scale(.98); }
+.ui-button[aria-busy="true"] { cursor: wait; }
+.ui-button-spinner { width: 16px; height: 16px; flex: none; border: 2px solid currentColor; border-inline-end-color: transparent; border-radius: 50%; animation: ui-spin .8s linear infinite; }
+@keyframes ui-spin { to { transform: rotate(360deg); } }
+:root.dark .ui-button-secondary { color: var(--ink); }
+:root.dark .ui-page-heading__eyebrow { color: #FDBA74; }
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .ui-button, .mobile-menu-sheet { transition: none !important; animation: none !important; }
+  .ui-button-spinner { animation: none; }
+  .ui-button:not(:disabled):active { transform: none; }
+}
