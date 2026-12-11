@@ -1,6 +1,6 @@
 # F14-46 — Portable import cloud re-link and reconciliation protocol
 
-**Status: DESIGN ONLY — NOT IMPLEMENTED.**  
+**Status: partial implementation in Stage 5; divergent-ledger import remains DESIGN ONLY / HOLD.**  
 **Branch:** `feature/phase-14-financial-stock-concurrency-2026-12-10`  
 **Required base:** `6fb9c4a05ec6709485b6fbd39ad181248fc30252`  
 **Scope:** Read-only protocol design. No SQL, migration, Supabase project, production data, `src/domain/`, or runtime sync behavior is changed by this work.
@@ -205,3 +205,6 @@ No test is executed against production. A future implementation must pass all of
 - Do not synthesize a setup-opening operation, setup idempotency key, snapshot request key, or cursor to bypass the guard.
 - Do not add SQL/migrations or change production Supabase without a separately authorized implementation task.
 - Phase 14 remains **NOT VERIFIED / HOLD** pending implementation, isolated database tests, multi-session concurrency proof, and final acceptance review.
+
+## Stage 5 implementation update
+The pre-hydration `/review-legacy` route and Settings provide checksum validation, owned-store comparison, bounded per-record diagnostics, report export and explicit cloud-only continuation while the original archive remains separate. A private RLS-enabled durable review-case registry now exists on the approved live database (migration ledger 20261211183454); it is owner/account scoped, revision-bound, expiry-limited, idempotent including concurrent aliases, and returns `allowsImport=false`. The actual PWA export/compare/receipt and same-device recovery scenarios passed run 48847839656, and concurrent registration passed in run 48848509065. This registry does not upload staged business rows, validate every historical ledger reference, merge divergent records, approve import, create a destination cursor or activate historical synchronization. Sections 5 C–F and unresolved authority/identity/history choices still apply to any future divergent-ledger import. No automatic historical replay or destructive replacement is authorized by this update.
