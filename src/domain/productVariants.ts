@@ -15,6 +15,26 @@ export interface ProductVariantInput {
   reorderLevel?: number
 }
 
+export async function findProductVariantByBarcode(storeId: EntityId, rawBarcode: string): Promise<ProductVariant | undefined> {
+  const barcode = rawBarcode.trim()
+  if (!barcode) return undefined
+  return db.productVariants.where('storeId').equals(storeId)
+    .filter((variant) => !variant.archived && variant.barcode?.trim() === barcode)
+    .first()
+}
+
+async function assertVariantBarcodeAvailable(storeId: EntityId, barcode: string | undefined, excludingVariantId?: EntityId) {
+  if (!barcode) return
+  const productConflict = await db.products.where('storeId').equals(storeId).filter((product) =>
+    [product.barcode, product.unitBarcode, product.cartonBarcode].some((value) => value?.trim() === barcode)
+  ).first()
+  if (productConflict) throw new Error('باركود الخيار مستخدم كرمز لأحد المنتجات في هذا المحل')
+  const variantConflict = await db.productVariants.where('storeId').equals(storeId).filter((variant) =>
+    variant.id !== excludingVariantId && variant.barcode?.trim() === barcode
+  ).first()
+  if (variantConflict) throw new Error('باركود الخيار مستخدم مسبقاً')
+}
+
 export async function listProductVariants(storeId: EntityId, productId: EntityId): Promise<ProductVariant[]> {
   return db.productVariants.where('[storeId+productId]').equals([storeId, productId]).toArray()
     .then((items) => items.filter((item) => !item.archived)
@@ -34,9 +54,7 @@ export async function createProductVariant(storeId: EntityId, input: ProductVari
     if (sku && await db.productVariants.where('storeId').equals(storeId).filter((v) => v.sku?.toLowerCase() === sku.toLowerCase()).first()) {
       throw new Error('رمز الخيار مستخدم لهذا المنتج')
     }
-    if (barcode && await db.productVariants.where('storeId').equals(storeId).filter((v) => v.barcode === barcode).first()) {
-      throw new Error('باركود الخيار مستخدم مسبقاً')
-    }
+    await assertVariantBarcodeAvailable(storeId, barcode)
     if ([input.retailPrice, input.wholesalePrice, input.reorderLevel].some((n) => n !== undefined && (!Number.isSafeInteger(n) || n < 0))) {
       throw new Error('تحقق من الأسعار وحد التنبيه')
     }
@@ -78,9 +96,8 @@ export async function updateProductVariant(storeId: EntityId, input: UpdateProdu
     const sku = input.sku?.trim() || undefined
     const barcode = input.barcode?.trim() || undefined
     const duplicateSku = sku && await db.productVariants.where('storeId').equals(storeId).filter((v) => v.id !== current.id && v.sku?.toLowerCase() === sku.toLowerCase()).first()
-    const duplicateBarcode = barcode && await db.productVariants.where('storeId').equals(storeId).filter((v) => v.id !== current.id && v.barcode === barcode).first()
     if (duplicateSku) throw new Error('رمز الخيار مستخدم مسبقاً')
-    if (duplicateBarcode) throw new Error('باركود الخيار مستخدم مسبقاً')
+    await assertVariantBarcodeAvailable(storeId, barcode, current.id)
     if ([input.retailPrice, input.wholesalePrice, input.reorderLevel].some((n) => n !== undefined && (!Number.isSafeInteger(n) || n < 0))) {
       throw new Error('تحقق من الأسعار وحد التنبيه')
     }
