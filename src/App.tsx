@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { AuthScreen } from "./features/auth/AuthScreen";
+import { TrialIdentityPanel } from "./features/auth/TrialIdentityPanel";
 import { useLocation } from "react-router-dom";
 import { getSupabaseClient } from "./supabaseClient";
 import {
@@ -52,6 +53,7 @@ export default function App() {
   const [recoveryError, setRecoveryError] = useState("");
   const [authenticated, setAuthenticated] = useState(false);
   const [sessionUserId, setSessionUserId] = useState<string | null>(null);
+  const [anonymousUser,setAnonymousUser]=useState(false);
   const currentUserId = useRef<string | null>(null);
   const accessGeneration=useRef(0);
   const activationLock=useRef(false);
@@ -105,6 +107,7 @@ export default function App() {
           }
           currentUserId.current = session?.user.id ?? null;
           setSessionUserId(currentUserId.current);
+          setAnonymousUser(session?.user.is_anonymous===true);
           setAuthenticated(Boolean(session));
           setAuthLoading(false);
           setAuthError("");
@@ -117,6 +120,7 @@ export default function App() {
         if (error) throw error;
         currentUserId.current = data.session?.user.id ?? null;
         setSessionUserId(currentUserId.current);
+        setAnonymousUser(data.session?.user.is_anonymous===true);
         setAuthenticated(Boolean(data.session));
         setAuthLoading(false);
       }).catch((error: unknown) => {
@@ -406,6 +410,7 @@ export default function App() {
         <div className="w-full max-w-sm space-y-4 rounded-2xl border border-slate-200/80 bg-white p-6 shadow-[0_18px_48px_rgba(15,34,56,0.08)]">
           <h2 className="text-lg font-bold text-gray-900">{title}</h2>
           <p className="text-sm leading-relaxed text-gray-600">{message}</p>
+          {isExpired&&sessionUserId&&<TrialIdentityPanel key={sessionUserId} userId={sessionUserId} isAnonymous={anonymousUser} />}
           {access.accessMode === "expired" && (
             <div className="space-y-2 text-right">
               <label className="block text-sm font-bold text-slate-700" htmlFor="activation-code">كود التفعيل</label>
@@ -437,6 +442,7 @@ export default function App() {
 
   return (
     <>
+      {sessionUserId&&<TrialIdentityPanel key={sessionUserId} userId={sessionUserId} isAnonymous={anonymousUser} />}
       {access.accessMode === "trial" && (
         <div dir="rtl" className="border-b border-emerald-200/80 bg-emerald-50/90 px-4 py-2.5 text-center text-sm font-bold text-emerald-900">
           تجربتك المجانية فعّالة · متبقي {access.remainingDays} يوماً

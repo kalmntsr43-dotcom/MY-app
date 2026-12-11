@@ -1,4 +1,4 @@
-import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { createClient, type SupabaseClient, type User } from "@supabase/supabase-js";
 
 const REQUEST_TIMEOUT_MS = 15_000;
 let supabaseClient: SupabaseClient | null = null;
@@ -85,4 +85,49 @@ export async function getActorBoundSupabaseClient(expectedUserId: string): Promi
     accessToken: async () => token,
     global: { fetch: fetchWithTimeout },
   });
+}
+
+/** Self-service Auth identity changes must use the same verified user's JWT.
+ * Unlike the mutable singleton's auth.updateUser, this fixed-token request
+ * cannot accidentally change a newly signed-in account after an await.
+ * Supabase Auth's documented PUT /user endpoint, never a service-role key.
+ */
+async function verifiedSelfSession(expectedUserId:string) {
+  if(!navigator.onLine)throw new Error("يتطلب تثبيت الحساب اتصالاً بالإنترنت.");
+  const auth=getSupabaseClient().auth;
+  const {data,error}=await auth.getSession();
+  const session=data.session;
+  if(error||!session||session.user.id!==expectedUserId||!session.access_token)throw new Error("تغير الحساب المفتوح.");
+  const {data:verified,error:verifyError}=await auth.getUser(session.access_token);
+  if(verifyError||verified.user?.id!==expectedUserId)throw new Error("تعذر تأكيد هوية الحساب.");
+  const {data:current,error:currentError}=await auth.getSession();
+  if(currentError||current.session?.user.id!==expectedUserId)throw new Error("تغير الحساب المفتوح.");
+  return {user:verified.user,token:session.access_token};
+}
+export async function readVerifiedSelf(expectedUserId:string):Promise<User>{
+  return (await verifiedSelfSession(expectedUserId)).user;
+}
+export async function updateVerifiedTrialIdentity(expectedUserId:string,change:{email:string}|{password:string}):Promise<void>{
+  const {user,token}=await verifiedSelfSession(expectedUserId);
+  if("email" in change){
+    if(user.is_anonymous!==true||user.email_confirmed_at)throw new Error("هذا الحساب ليس تجربة مجهولة قابلة للربط.");
+  }else if(!user.email||!user.email_confirmed_at||user.is_anonymous===true){
+    throw new Error("أكد بريدك الإلكتروني أولاً قبل تعيين كلمة المرور.");
+  }
+  const {supabaseUrl,supabaseKey}=getSupabaseConfig();
+  const url=new URL(supabaseUrl.replace(/\/$/,"")+"/auth/v1/user");
+  if("email" in change)url.searchParams.set("redirect_to",window.location.origin);
+  const response=await fetchWithTimeout(url.toString(),{
+    method:"PUT",headers:{apikey:supabaseKey,Authorization:"Bearer "+token,"Content-Type":"application/json"},
+    body:JSON.stringify(change),
+  });
+  if(!response.ok){
+    if(response.status===422||response.status===409)throw new Error("تعذر الربط. تأكد من أن البريد غير مستخدم بحساب آخر، أو من استيفاء شروط كلمة المرور.");
+    if(response.status===429)throw new Error("محاولات كثيرة. انتظر ثم أعد المحاولة.");
+    throw new Error("لم يؤكد الخادم تغيير بيانات الحساب. حدّث الحالة وأعد المحاولة عند الحاجة.");
+  }
+  const result=await response.json() as {id?:unknown};
+  if(result.id!==expectedUserId)throw new Error("لم يؤكد الخادم هوية الحساب بعد التغيير.");
+  const {data,error}=await getSupabaseClient().auth.getSession();
+  if(error||data.session?.user.id!==expectedUserId)throw new Error("تغير الحساب المفتوح. لم ننقل بياناته.");
 }

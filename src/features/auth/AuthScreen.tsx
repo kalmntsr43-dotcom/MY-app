@@ -136,7 +136,7 @@ export function AuthScreen() {
               <section className="auth-trial-card">
                 <div>
                   <p className="auth-trial-title">جرّب التطبيق مجاناً الآن</p>
-                  <p className="auth-trial-copy">دخول مباشر دون بريد إلكتروني أو كلمة مرور أو تأكيد حساب. التجربة مجانية لمدة 30 يوماً.</p>
+                  <p className="auth-trial-copy">دخول مباشر دون بريد إلكتروني أو كلمة مرور. التجربة مجانية لمدة 30 يوماً. ثبّت حسابك بالبريد المؤكد قبل تسجيل الخروج حتى تستطيع الدخول لاحقاً.</p>
                 </div>
                 <button type="button" onClick={() => void startFreeTrial()} disabled={guestBusy || busy} className="auth-trial-button">
                   {guestBusy ? 'جارٍ فتح التجربة...' : 'دخول مجاني مباشر'} {!guestBusy && <ArrowLeft size={15} />}
