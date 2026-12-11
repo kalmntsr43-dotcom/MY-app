@@ -169,6 +169,7 @@ declare
   v_order_no bigint;
   v_qty integer;
   v_line_count integer := 0;
+  v_seen_addons uuid[] := array[]::uuid[];
   v_request_hash text;
 begin
   if auth.uid() is null then raise exception 'authentication_required'; end if;
@@ -220,12 +221,15 @@ begin
     if v_qty < 1 or v_qty > 999 then raise exception 'invalid_restaurant_portion_quantity'; end if;
     v_addon_total:=0;
     if jsonb_typeof(coalesce(v_line->'addons','[]'::jsonb))<>'array' then raise exception 'invalid_restaurant_addons'; end if;
+    v_seen_addons := array[]::uuid[];
     for v_addon in select value from jsonb_array_elements(coalesce(v_line->'addons','[]'::jsonb))
     loop
       select * into v_addon_row from public.restaurant_addons
        where id=(v_addon->>'addonId')::uuid and store_id=p_store_id
          and menu_item_id=v_item.id and active for share;
       if not found then raise exception 'restaurant_addon_unavailable'; end if;
+      if v_addon_row.id = any(v_seen_addons) then raise exception 'duplicate_restaurant_order_addon'; end if;
+      v_seen_addons := array_append(v_seen_addons,v_addon_row.id);
       v_addon_total:=v_addon_total+v_addon_row.price_yer;
       if v_addon_total>9000000000000000 then raise exception 'restaurant_total_overflow'; end if;
     end loop;
