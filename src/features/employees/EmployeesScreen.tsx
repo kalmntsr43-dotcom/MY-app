@@ -21,6 +21,7 @@ export function EmployeesScreen({ store }: { store: Store }) {
   const [localOnlyCount, setLocalOnlyCount] = useState(0)
   const [busy, setBusy] = useState(false)
   const actionLock = useRef(false)
+  const refreshSequence = useRef(0)
   const [name, setName] = useState('')
   const [phone, setPhone] = useState('')
   const [jobTitle, setJobTitle] = useState('')
@@ -54,9 +55,11 @@ export function EmployeesScreen({ store }: { store: Store }) {
   const canManage = cloudEnabled ? store.role === 'owner' || store.role === 'manager' : store.role === 'owner'
 
   async function refresh(nextId = selectedId) {
+    const sequence = ++refreshSequence.current
     if (cloudEnabled) {
       const bundle = await loadEmployeeCloudBundle(store.id)
       const localEmployees = await db.employees.where('storeId').equals(store.id).toArray()
+      if (sequence !== refreshSequence.current) return
       const remoteIds = new Set(bundle.employees.map((item) => item.id))
       setLocalOnlyCount(localEmployees.filter((item) => !remoteIds.has(item.id)).length)
       const all = bundle.employees.sort((a,b) => a.fullName.localeCompare(b.fullName, 'ar'))
@@ -73,6 +76,7 @@ export function EmployeesScreen({ store }: { store: Store }) {
       return
     }
     const all = await listEmployees(store.id)
+    if (sequence !== refreshSequence.current) return
     setEmployees(all.sort((a,b) => a.fullName.localeCompare(b.fullName, 'ar')))
     const activeId = all.some(item => item.id === nextId) ? nextId : all[0]?.id ?? ''
     setSelectedId(activeId)
@@ -83,6 +87,7 @@ export function EmployeesScreen({ store }: { store: Store }) {
       db.employeeLedgerEntries.where('[storeId+employeeId+dateKey]').between([store.id,activeId,'0000-01-01'],[store.id,activeId,'\\uffff']).toArray(),
       getEmployeeBalance(store.id,activeId),
     ])
+    if (sequence !== refreshSequence.current) return
     setTerms(nextTerms.sort((a,b)=>b.effectiveFrom.localeCompare(a.effectiveFrom)))
     setWork(nextWork.sort((a,b)=>b.workDate.localeCompare(a.workDate)))
     setLedger(nextLedger.sort((a,b)=>b.dateKey.localeCompare(a.dateKey) || b.createdAt.localeCompare(a.createdAt)))
@@ -135,7 +140,7 @@ export function EmployeesScreen({ store }: { store: Store }) {
       <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
         <h2 className="text-lg font-black text-[#0F2A47]">قائمة الموظفين</h2>
         <div className="mt-3 space-y-2">
-          {employees.map(employee=><button type="button" key={employee.id} disabled={busy} onClick={()=>{if(employee.id===selectedId)return;setMovementAmount('');setMovementDescription('');setMovementReason('');setSelectedId(employee.id)}} className={`flex min-h-12 w-full items-center justify-between rounded-xl border px-3 text-right ${selectedId===employee.id?'border-[#0F2A47] bg-[#0F2A47] text-white':'border-slate-200 bg-white text-slate-800'}`}><span className="font-bold">{employee.fullName}</span><span className="text-xs">{employee.status==='active'?'نشط':'موقوف'}</span></button>)}
+          {employees.map(employee=><button type="button" key={employee.id} disabled={busy} onClick={()=>{if(employee.id===selectedId)return;refreshSequence.current++;setTerms([]);setWork([]);setLedger([]);setBalance(null);setPayTermId('');setMovementAmount('');setMovementDescription('');setMovementReason('');setSelectedId(employee.id)}} className={`flex min-h-12 w-full items-center justify-between rounded-xl border px-3 text-right ${selectedId===employee.id?'border-[#0F2A47] bg-[#0F2A47] text-white':'border-slate-200 bg-white text-slate-800'}`}><span className="font-bold">{employee.fullName}</span><span className="text-xs">{employee.status==='active'?'نشط':'موقوف'}</span></button>)}
           {!employees.length && <p className="rounded-xl bg-slate-50 p-3 text-sm text-slate-500">لا يوجد موظفون مسجلون لهذا المحل.</p>}
         </div>
         <details className="mt-4 rounded-xl border border-slate-200 p-3" open={!employees.length}>
