@@ -160,7 +160,7 @@ function mockRpc() {
         error: null,
       }
     }
-    if (name === 'apply_payment_sync_event') {
+    if (name === 'apply_payment_sync_event' || name === 'apply_payment_sync_event_with_negative_cash') {
       const allocations = Array.isArray(args.p_allocations) ? args.p_allocations : []
       return {
         data: {
@@ -1434,7 +1434,7 @@ describe('ordered sync worker', () => {
     })
   })
 
-  it('syncs a payment using mapped debt IDs and preserves allocation order', async () => {
+  it.each([false, true])('syncs a payment preserving debt mapping and explicit cash policy %s', async (allowNegativeCash) => {
     const rpc = mockRpc()
     const customerId = '88000000-0000-4000-8000-000000000001'
     const paymentId = '88000000-0000-4000-8000-000000000002'
@@ -1443,7 +1443,7 @@ describe('ordered sync worker', () => {
     const allocationOne = '88000000-0000-4000-8000-000000000005'
     const allocationTwo = '88000000-0000-4000-8000-000000000006'
     const cashId = '88000000-0000-4000-8000-000000000007'
-    await saveSyncEntityMapping({ storeId: STORE_ID, entityType: 'customer', localId: customerId, remoteId: customerId })
+    await saveSyncEntityMapping({ storeId: STORE_ID, entityType: allowNegativeCash ? 'supplier' : 'customer', localId: customerId, remoteId: customerId })
     await saveSyncEntityMapping({ storeId: STORE_ID, entityType: 'debt', localId: debtOne, remoteId: '89000000-0000-4000-8000-000000000001' })
     await saveSyncEntityMapping({ storeId: STORE_ID, entityType: 'debt', localId: debtTwo, remoteId: '89000000-0000-4000-8000-000000000002' })
     await saveSyncEntityMapping({ storeId: STORE_ID, entityType: 'cashAccount', localId: cashId, remoteId: cashId })
@@ -1452,7 +1452,7 @@ describe('ordered sync worker', () => {
       id: paymentId,
       storeId: STORE_ID,
       dateKey: '2026-12-08',
-      partyType: 'customer',
+      partyType: allowNegativeCash ? 'supplier' : 'customer',
       partyId: customerId,
       amount: 150,
       channel: 'cash',
@@ -1472,6 +1472,7 @@ describe('ordered sync worker', () => {
         schemaVersion: 1,
         payment,
         party,
+        ...(allowNegativeCash ? { allowNegativeCash: true } : {}),
         allocations,
         debts: [],
         cashMovements: [{ id: 'payment-cash-movement' }],
@@ -1482,7 +1483,7 @@ describe('ordered sync worker', () => {
     const result = await processSyncQueue(STORE_ID)
 
     expect(result).toMatchObject({ synced: 1, failed: 0, remaining: 0 })
-    expect(rpc).toHaveBeenCalledWith('apply_payment_sync_event', expect.objectContaining({
+    expect(rpc).toHaveBeenCalledWith(allowNegativeCash ? 'apply_payment_sync_event_with_negative_cash' : 'apply_payment_sync_event', expect.objectContaining({
       p_local_payment_id: paymentId,
       p_party_id: customerId,
       p_amount: 150,
