@@ -78,7 +78,14 @@ jobs:
         with:
           version: 3.5.0
       - name: Start isolated local Supabase
-        run: supabase start -x studio,mailpit,vector,logflare,edge-runtime
+        run: supabase start -x studio,vector,logflare,edge-runtime
+      - name: Verify local mail service before Auth tests
+        run: |
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:54324/api/v1/messages >/dev/null; then exit 0; fi
+            sleep 1
+          done
+          echo 'Local Mailpit not ready'; exit 1
       - name: Verify canonical Stage 6 migration and prepare pgTAP
         run: |
           set -Eeuo pipefail
@@ -158,6 +165,7 @@ jobs:
           node tests/browser/stage6-staff.mjs
           node tests/browser/stage7-subscriptions.mjs
           node tests/browser/stage7-trial-conversion.mjs
+          node tests/browser/stage7-google.mjs
       - name: Verify signed offline cold-start in production PWA bundle
         env:
           STAGE5_PLAYWRIGHT: ${{ runner.temp }}/stage5-browser/node_modules/playwright/index.mjs

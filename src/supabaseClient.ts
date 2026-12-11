@@ -1,4 +1,5 @@
 import { createClient, type SupabaseClient, type User } from "@supabase/supabase-js";
+import { checkedOAuthUrl, googleEnabled } from "./features/auth/googleAuth";
 
 const REQUEST_TIMEOUT_MS = 15_000;
 let supabaseClient: SupabaseClient | null = null;
@@ -130,4 +131,24 @@ export async function updateVerifiedTrialIdentity(expectedUserId:string,change:{
   if(result.id!==expectedUserId)throw new Error("لم يؤكد الخادم هوية الحساب بعد التغيير.");
   const {data,error}=await getSupabaseClient().auth.getSession();
   if(error||data.session?.user.id!==expectedUserId)throw new Error("تغير الحساب المفتوح. لم ننقل بياناته.");
+}
+
+/** Google login is delegated to Supabase OAuth. No provider secrets in the bundle,
+ * and no new identity is opened from an existing guest session. */
+export async function startGoogleSignIn():Promise<void>{
+ if(!navigator.onLine)throw new Error("يتطلب الدخول عبر Google اتصالاً بالإنترنت.");
+ const auth=getSupabaseClient().auth;
+ const {data:initial,error:initialError}=await auth.getSession();
+ if(initialError||initial.session)throw new Error("يوجد حساب مفتوح. ثبّت حساب التجربة الحالي بدلاً من فتح حساب آخر.");
+ const {supabaseUrl,supabaseKey}=getSupabaseConfig();
+ const response=await fetchWithTimeout(supabaseUrl.replace(/\/$/,"")+"/auth/v1/settings",{headers:{apikey:supabaseKey}});
+ if(!response.ok)throw new Error("تعذر التحقق من توفر الدخول عبر Google.");
+ if(!googleEnabled(await response.json()))throw new Error("الدخول عبر Google لم يُفعّل على الخادم بعد. يمكنك المتابعة بالبريد أو التجربة المجانية.");
+ const {data:current,error:sessionError}=await auth.getSession();
+ if(sessionError||current.session)throw new Error("تغير الحساب المفتوح. لم نفتح حسابًا آخر.");
+ const {data,error}=await auth.signInWithOAuth({provider:"google",options:{redirectTo:window.location.origin,skipBrowserRedirect:true,queryParams:{prompt:"select_account"}}});
+ if(error||!data.url)throw new Error("تعذر بدء الدخول عبر Google. جرّب مجددًا أو استخدم البريد.");
+ const {data:after,error:afterError}=await auth.getSession();
+ if(afterError||after.session)throw new Error("تغير الحساب المفتوح. لم نفتح حسابًا آخر.");
+ window.location.assign(checkedOAuthUrl(data.url,supabaseUrl));
 }
