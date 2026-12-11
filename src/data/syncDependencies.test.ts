@@ -217,15 +217,28 @@ describe('اعتماديات أحداث المزامنة', () => {
       },
     }
     const timestamp = new Date().toISOString()
-    await db.syncOutbox.put({
-      id: 'source-return-event', storeId: 'store-1', eventType: 'sale_return.created',
-      idempotencyKey: 'sale-return-source-key', payload: { schemaVersion: 1 },
-      status: 'pending', attempts: 0, nextAttemptAt: timestamp, createdAt: timestamp, updatedAt: timestamp,
-    })
+    await db.syncOutbox.bulkPut([
+      {
+        id: 'source-return-event', storeId: 'store-1', eventType: 'sale_return.created',
+        idempotencyKey: 'sale-return-source-key', payload: { schemaVersion: 1 },
+        status: 'pending', attempts: 0, nextAttemptAt: timestamp, createdAt: timestamp, updatedAt: timestamp,
+      },
+      {
+        id: 'archive-variant-event', storeId: 'store-1', eventType: 'productVariant.archived',
+        idempotencyKey: 'variant-archive-source-key',
+        payload: { schemaVersion: 1, variant: { id: 'variant-local' } },
+        status: 'pending', attempts: 0, nextAttemptAt: timestamp, createdAt: timestamp, updatedAt: timestamp,
+      },
+    ])
     expect(await getMissingSyncDependencies('store-1', event)).toEqual([
-      { entityType: 'operation', localId: 'sale-return-source-key' },
+      { entityType: 'operation', localId: 'source:sale-return-source-key' },
+      { entityType: 'operation', localId: 'productVariant.archived:variant-local' },
     ])
     await db.syncOutbox.delete('source-return-event')
+    expect(await getMissingSyncDependencies('store-1', event)).toEqual([
+      { entityType: 'operation', localId: 'productVariant.archived:variant-local' },
+    ])
+    await db.syncOutbox.delete('archive-variant-event')
     expect(await getMissingSyncDependencies('store-1', event)).toEqual([])
   })
 })
