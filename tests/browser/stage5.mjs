@@ -131,6 +131,38 @@ try {
   assert.equal((await state(b)).customers.length, 1)
   console.log('PASS Stage 5: isolated real Supabase, two distinct browser contexts, offline local expense, durable reload, lost server acknowledgement, same-key retry, one cloud expense, equal balance/cursors, reverse-direction customer sync, cross-device backup rejection.')
 
+  // Force a genuinely paginated read from the isolated server, then interrupt
+  // the next request. The real worker must have committed the first revision.
+  const beforeDownload = (await state(a)).cursor.revision
+  await b.page.evaluate(id => window.stage5.customer(id, 'Stage 5 download first'), store)
+  await b.page.evaluate(id => window.stage5.customer(id, 'Stage 5 download second'), store)
+  await sync(b)
+  const downloadRoute = '**/rest/v1/rpc/read_store_changes'
+  const requestedRevisions = []
+  await a.page.route(downloadRoute, async route => {
+    const args = route.request().postDataJSON()
+    requestedRevisions.push(args.p_after_revision)
+    if (requestedRevisions.length === 1) {
+      const response = await route.fetch({ postData: { ...args, p_transaction_limit: 1 } })
+      await route.fulfill({ response })
+    } else {
+      await route.abort('failed')
+    }
+  })
+  await assert.rejects(sync(a))
+  await a.page.unroute(downloadRoute)
+  const interrupted = await state(a)
+  assert.equal(interrupted.cursor.revision, beforeDownload + 1)
+  assert.equal(interrupted.customers.length, 2)
+  assert.deepEqual(requestedRevisions.slice(0, 2), [beforeDownload, beforeDownload + 1])
+  await a.page.reload()
+  await a.page.waitForFunction(() => Boolean(window.stage5))
+  assert.equal((await state(a)).cursor.revision, beforeDownload + 1)
+  await sync(a)
+  assert.equal((await state(a)).customers.length, 3)
+  assert.equal((await state(a)).cursor.revision, (await state(b)).cursor.revision)
+  console.log('PASS Stage 5: real paginated download survives interrupted next page and browser reload; durable cursor resumes without duplicates.')
+
   const product = await a.page.evaluate(id => window.stage5.product(id), store)
   await sync(a)
   await sync(b)
