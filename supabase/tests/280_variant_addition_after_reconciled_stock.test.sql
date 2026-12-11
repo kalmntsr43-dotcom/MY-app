@@ -1,6 +1,6 @@
 begin;
 
-select plan(9);
+select plan(10);
 
 insert into auth.users (
   id,aud,role,email,encrypted_password,email_confirmed_at,
@@ -40,6 +40,11 @@ insert into public.products(
   '20000000-0000-4000-8000-000000000284',
   '10000000-0000-4000-8000-000000000281',
   'حذاء بمخزون قديم','piece',3,300,100,500
+),
+(
+  '20000000-0000-4000-8000-000000000285',
+  '10000000-0000-4000-8000-000000000281',
+  'حذاء بكمية كسرية','piece',5.5,550,100,500
 );
 
 insert into public.product_variants(
@@ -63,6 +68,12 @@ insert into public.product_variants(
   '10000000-0000-4000-8000-000000000281',
   '20000000-0000-4000-8000-000000000283',
   '40',5,500,100,500,450,0,false
+),
+(
+  '21000000-0000-4000-8000-000000000285',
+  '10000000-0000-4000-8000-000000000281',
+  '20000000-0000-4000-8000-000000000285',
+  '45',5.5,550,100,500,450,0,false
 );
 
 set local role authenticated;
@@ -165,6 +176,20 @@ select throws_ok(
   '23514',
   'variant_parent_stock_does_not_match_active_variant_aggregate',
   'legacy unallocated parent stock remains blocked'
+);
+
+
+select throws_ok(
+  $ select public.apply_product_variant_sync_event(
+    '10000000-0000-4000-8000-000000000281',
+    '22000000-0000-4000-8000-000000000285',
+    '20000000-0000-4000-8000-000000000285',
+    'variant-add-fractional-piece-281',
+    'SHOE-47',null,'47',null,null,'{}'::jsonb,500,450,2
+  ) $,
+  '23514',
+  'variant_parent_stock_does_not_match_active_variant_aggregate',
+  'fractional piece quantities are rejected even when parent and variant totals match'
 );
 
 select * from finish();
