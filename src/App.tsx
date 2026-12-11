@@ -115,6 +115,7 @@ export default function App() {
   }
 
   function activateSubscription() {
+    if (activationBusy || !activationCode.trim()) return;
     setActivationBusy(true);
     setActivationError("");
     redeemActivationCode(activationCode)
@@ -183,7 +184,7 @@ export default function App() {
     const message = isBlocked
       ? "يرجى التواصل مع المسؤول لإعادة تفعيل الحساب."
       : isExpired
-        ? "انتهت مدة التجربة المجانية. أدخل كود التفعيل الذي حصلت عليه لتجديد صلاحية الحساب. ستبقى بيانات محلك محفوظة."
+        ? "انتهت مدة التجربة المجانية أو الاشتراك. أدخل كود التفعيل الذي حصلت عليه لتجديد صلاحية الحساب. ستبقى بيانات محلك محفوظة."
         : "لا يمكن فتح التطبيق حالياً. تواصل مع إدارة التطبيق.";
 
     return (
@@ -220,6 +221,11 @@ export default function App() {
       {access.accessMode === "subscription" && access.subscriptionUntil && (
         <div dir="rtl" className="border-b border-slate-200 bg-white px-4 py-2.5 text-center text-sm text-slate-700">
           الاشتراك فعّال حتى {new Date(access.subscriptionUntil).toLocaleDateString("ar-YE")}
+        </div>
+      )}
+      {access.remainingDays > 0 && access.remainingDays <= 7 && (access.accessMode === "trial" || access.accessMode === "subscription") && (
+        <div dir="rtl" role="status" className="border-b border-amber-300 bg-amber-50 px-4 py-2.5 text-center text-sm font-semibold text-amber-900">
+          تنتهي صلاحية حسابك خلال {access.remainingDays} أيام. يمكنك تمديد الاشتراك بكود التفعيل قبل انتهائه.
         </div>
       )}
       <div dir="rtl" className="border-b border-slate-200 bg-white px-4 py-3 text-center shadow-[0_2px_8px_rgba(15,34,56,0.025)]">
