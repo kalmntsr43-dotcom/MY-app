@@ -71,7 +71,9 @@ export function ReportsScreen({ store }: Props) {
     { label: 'ديون العملاء الحالية', value: formatMoney(report.currentCustomerDebt), icon: Wallet, tone: 'amber' },
     { label: 'ديون الموردين الحالية', value: formatMoney(report.currentSupplierDebt), icon: Wallet, tone: 'neutral' },
     { label: 'إجمالي المشتريات', value: formatMoney(report.purchaseAmount), icon: Package, tone: 'neutral' },
-    { label: 'مرتجعات المشتريات', value: formatMoney(report.purchaseReturnAmount), icon: ArrowUpLeft, tone: 'amber' },
+    { label: 'مرتجعات وإلغاءات المشتريات', value: formatMoney(report.purchaseReturnAmount), icon: ArrowUpLeft, tone: 'amber' },
+    { label: 'منها إلغاءات المشتريات', value: formatMoney(report.cancelledPurchaseAmount), icon: ArrowUpLeft, tone: 'amber' },
+    { label: 'إلغاءات المبيعات', value: formatMoney(report.cancelledSalesAmount), icon: ArrowUpLeft, tone: 'amber' },
     { label: 'صافي المشتريات', value: formatMoney(report.netPurchaseAmount), icon: TrendingUp, tone: 'navy' },
     { label: 'المشتريات الآجلة', value: formatMoney(report.purchaseCreditPaid), icon: Wallet, tone: 'amber' },
   ] : []
@@ -131,6 +133,7 @@ export function ReportsScreen({ store }: Props) {
             الفترة من {report.range.start} إلى {report.range.end}
           </div>
 
+          {report.unresolvedCancellationCount > 0 && <p role="alert" className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">تعذر تحديد تاريخ عكس {report.unresolvedCancellationCount} فاتورة ملغاة من السجلات. استُبعدت مؤقتاً من الأرقام؛ التقرير التاريخي يحتاج إلى مراجعة قبل الاعتماد.</p>}
           {!report.cashLedgerMatchesBalance && <p role="alert" className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">رصيد الصندوق الحالي لا يتطابق مع سجل الحركات. فرق المطابقة: {formatMoney(report.cashLedgerDifference)}. الأرصدة التاريخية محسوبة من الحركات المسجلة وتحتاج إلى مراجعة قبل الاعتماد.</p>}
           <section className="mt-3 grid gap-3 lg:grid-cols-[1.35fr_1fr]">
             <article className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#16324F] via-[#1D4564] to-[#0B6B65] p-5 text-white shadow-[0_18px_42px_rgba(22,50,79,.16)] sm:p-7">
@@ -144,7 +147,7 @@ export function ReportsScreen({ store }: Props) {
                 <p className="mt-3 max-w-sm text-xs leading-6 text-white/70">قيمة تقديرية للفترة المحددة، تعتمد على تكاليف الأصناف المسجلة.</p>
                 <div className="mt-6 flex flex-wrap gap-x-6 gap-y-2 border-t border-white/15 pt-4">
                   <div><p className="text-[11px] text-white/65">المبيعات الصافية</p><p className="mt-1 text-lg font-bold tabular-nums">{formatMoney(report.sales)}</p></div>
-                  <div><p className="text-[11px] text-white/65">قبل المرتجعات</p><p className="mt-1 text-lg font-bold tabular-nums">{formatMoney(report.grossSales)}</p></div>
+                  <div><p className="text-[11px] text-white/65">قبل المرتجعات والإلغاءات</p><p className="mt-1 text-lg font-bold tabular-nums">{formatMoney(report.grossSales)}</p></div>
                 </div>
               </div>
             </article>
@@ -154,7 +157,7 @@ export function ReportsScreen({ store }: Props) {
                 <span className="grid h-12 w-12 place-items-center rounded-2xl bg-[#E8F4F2] text-[#0B6B65] dark:bg-emerald-400/10"><Banknote size={22}/></span>
               </div>
               <div className="mt-6 grid grid-cols-2 gap-3 border-t border-slate-100 pt-4 dark:border-slate-700">
-                <div><p className="text-xs text-slate-500">المرتجعات</p><p className="mt-1 font-bold tabular-nums text-slate-800 dark:text-slate-100">{formatMoney(report.returnedSales)}</p></div>
+                <div><p className="text-xs text-slate-500">المرتجعات والإلغاءات</p><p className="mt-1 font-bold tabular-nums text-slate-800 dark:text-slate-100">{formatMoney(report.returnedSales)}</p></div>
                 <div><p className="text-xs text-slate-500">رصيد الصندوق</p><p className="mt-1 font-bold tabular-nums text-slate-800 dark:text-slate-100">{formatMoney(report.cashBalance)}</p></div>
               </div>
             </article>

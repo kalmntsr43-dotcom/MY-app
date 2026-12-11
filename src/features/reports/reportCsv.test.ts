@@ -7,6 +7,7 @@ const report = {
   unknownCostLineCount: 1, hasUnknownCosts: true, expenses: 100, damageCost: 20,
   profit: 430, payrollExpense: null, profitAfterPayroll: null, cashIn: 1000, cashOut: 300, netCashFlow: 700, cashBalance: 5000,
   periodOpeningCash: 4300, openingCashInPeriod: 0, periodClosingCash: 5000, cashLedgerBalance: 5000, cashLedgerDifference: 0, cashLedgerMatchesBalance: true,
+  cancelledSalesAmount: 0, cancelledPurchaseAmount: 0, unresolvedCancellationCount: 0,
   currentCustomerDebt: 200, currentSupplierDebt: 300,
   purchaseAmount: 900, purchaseReturnAmount: 100, netPurchaseAmount: 800,
   purchaseCashPaid: 600, purchaseCreditPaid: 300,

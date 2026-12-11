@@ -18,14 +18,14 @@ export function buildReportCsv(report: ReportData): string {
   const rows: CsvCell[][] = [HEADERS, ['الفترة', report.range.start, '', '', report.range.end]]
   const summary: Array<[string, number]> = [
     ['صافي المبيعات', report.sales], ['إجمالي المبيعات قبل المرتجعات', report.grossSales],
-    ['مرتجعات المبيعات', report.returnedSales], ['تكلفة البضاعة المباعة', report.costOfGoods],
+    ['مرتجعات وإلغاءات المبيعات', report.returnedSales], ['منها إلغاءات المبيعات', report.cancelledSalesAmount], ['تكلفة البضاعة المباعة', report.costOfGoods],
     ['المصروفات', report.expenses], ['تكلفة التالف', report.damageCost],
     ['صافي الربح التقديري قبل الأجور', report.profit], ['المقبوضات', report.cashIn],
     ['المدفوعات', report.cashOut], ['صافي الحركة النقدية للفترة (دون الافتتاح)', report.netCashFlow], ['رصيد الصندوق الحالي', report.cashBalance],
     ['رصيد قبل بداية الفترة (حسب الحركات)', report.periodOpeningCash], ['الرصيد الافتتاحي المسجل خلال الفترة', report.openingCashInPeriod],
     ['رصيد نهاية الفترة (حسب الحركات)', report.periodClosingCash], ['فرق مطابقة الصندوق', report.cashLedgerDifference],
     ['ديون العملاء الحالية', report.currentCustomerDebt], ['ديون الموردين الحالية', report.currentSupplierDebt],
-    ['إجمالي المشتريات', report.purchaseAmount], ['مرتجعات المشتريات', report.purchaseReturnAmount],
+    ['إجمالي المشتريات', report.purchaseAmount], ['مرتجعات وإلغاءات المشتريات', report.purchaseReturnAmount], ['منها إلغاءات المشتريات', report.cancelledPurchaseAmount],
     ['صافي المشتريات', report.netPurchaseAmount], ['مدفوع المشتريات نقداً', report.purchaseCashPaid],
     ['المشتريات الآجلة', report.purchaseCreditPaid],
   ]
@@ -36,6 +36,7 @@ export function buildReportCsv(report: ReportData): string {
   } else {
     rows.push(['تنبيه', 'استحقاقات الموظفين', '', '', '', '', '', 'الربح لا يشمل استحقاقات سجل الأجور المستقل'])
   }
+  if (report.unresolvedCancellationCount > 0) rows.push(['تنبيه', 'تواريخ الإلغاءات', '', report.unresolvedCancellationCount, '', '', '', 'تعذر تحديد تاريخ العكس؛ التقرير يحتاج إلى مراجعة'])
   if (!report.cashLedgerMatchesBalance) rows.push(['تنبيه', 'مطابقة الصندوق', '', '', '', '', '', 'رصيد الصندوق الحالي لا يطابق سجل الحركات؛ الأرصدة التاريخية تحتاج إلى مراجعة'])
   if (report.hasUnknownCosts) rows.push(['تنبيه', 'تكاليف شراء غير معروفة', '', report.unknownCostLineCount, '', '', '', 'الربح تقديري'])
   for (const item of report.productQuantities) rows.push(['كميات المنتجات', item.name, '', item.quantity])

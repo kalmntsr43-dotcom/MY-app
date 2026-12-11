@@ -3,7 +3,7 @@ import { adenDateKey } from './ledger'
 import { subtractSafeIntegers, sumSafeIntegers } from './money'
 import { calculatePeriodPayrollExpense } from './employeeLedger'
 import type { EmployeeLedgerEntry } from './types'
-import type { EntityId } from './types'
+import type { EntityId, SaleReturn, PurchaseReturn } from './types'
 
 export type ReportPeriod = 'today' | 'week' | 'month' | 'year' | 'custom'
 
@@ -45,23 +45,59 @@ export async function buildStoreReport(storeId: EntityId, period: ReportPeriod, 
   // Read all financial tables in one committed IndexedDB snapshot.
   return db.transaction('r', [
     db.sales, db.expenses, db.saleReturns, db.damages, db.cashMovements,
-    db.debts, db.cashAccounts, db.products, db.purchases, db.purchaseReturns, db.suppliers,
+    db.debts, db.cashAccounts, db.products, db.purchases, db.purchaseReturns, db.suppliers, db.stockMovements, db.audits,
   ], () => buildReportFromSnapshot(storeId, range, payrollLedger))
 }
 
 async function buildReportFromSnapshot(storeId: EntityId, range: ReportRange, payrollLedger?: EmployeeLedgerEntry[]) {
   const allSales = await db.sales.where('storeId').equals(storeId).toArray()
   const saleById = new Map(allSales.map(sale => [sale.id, sale]))
-  const sales = allSales.filter((sale) => sale.status === 'confirmed' && sale.dateKey >= range.start && sale.dateKey <= range.end)
+  // Existing reversal entries carry business dates, unlike updatedAt (a sync timestamp).
+  const allCashMovements = await db.cashMovements.where('storeId').equals(storeId).toArray()
+  const allStockMovements = await db.stockMovements.where('storeId').equals(storeId).toArray()
+  const audits = await db.audits.where('storeId').equals(storeId).toArray()
+  const cancellationDates = new Map<string, Set<string>>()
+  const recordCancellation = (type: string, id: string, dateKey: string) => {
+    if (type !== 'sale_cancel' && type !== 'purchase_cancel') return
+    const key = type + ':' + id
+    const dates = cancellationDates.get(key) ?? new Set<string>()
+    dates.add(dateKey)
+    cancellationDates.set(key, dates)
+  }
+  for (const movement of [...allCashMovements, ...allStockMovements]) recordCancellation(movement.type, movement.referenceId, movement.dateKey)
+  for (const audit of audits) recordCancellation(audit.action, audit.referenceId, audit.dateKey)
+  const unresolvedCancellations = new Set<string>()
+  const cancellationDate = (kind: 'sale' | 'purchase', invoice: {id: string; dateKey: string; status: string}) => {
+    if (invoice.status !== 'cancelled') return undefined
+    const key = kind + '_cancel:' + invoice.id
+    const dates = cancellationDates.get(key)
+    const day = dates?.size === 1 ? [...dates][0] : undefined
+    if (!day || !/^\d{4}-\d{2}-\d{2}$/.test(day) || day < invoice.dateKey) {
+      if (invoice.dateKey <= range.end) unresolvedCancellations.add(key)
+      return undefined
+    }
+    return day
+  }
+  const inRange = (day: string) => day >= range.start && day <= range.end
+  const saleReversals: SaleReturn[] = []
+  const sales = allSales.filter(sale => {
+    const day = cancellationDate('sale', sale)
+    if (day && inRange(day)) saleReversals.push({
+      id: 'report-reversal:' + sale.id, storeId, createdAt: sale.createdAt, updatedAt: sale.updatedAt,
+      dateKey: day, saleId: sale.id, totalAmount: sale.total, refundMode: 'cash', idempotencyKey: 'report-reversal:' + sale.id,
+      lines: sale.lines.map(line => ({saleLineId: line.lineId, productId: line.productId, variantId: line.variantId, variantLabelSnapshot: line.variantLabelSnapshot, categorySnapshot: line.categorySnapshot, quantity: line.quantity, amount: line.lineTotal, cost: line.cost})),
+    })
+    return (sale.status === 'confirmed' || day !== undefined) && inRange(sale.dateKey)
+  })
   const restaurantSales = sales.filter((sale) => sale.sourceType === 'restaurant')
   const inventorySales = sales.filter((sale) => sale.sourceType !== 'restaurant')
   const expenses = (await db.expenses.where('storeId').equals(storeId).toArray())
     .filter((expense) => expense.dateKey >= range.start && expense.dateKey <= range.end)
-  const returns = (await db.saleReturns.where('storeId').equals(storeId).toArray())
-    .filter((item) => item.dateKey >= range.start && item.dateKey <= range.end)
+  const actualReturns = (await db.saleReturns.where('storeId').equals(storeId).toArray()).filter(item => inRange(item.dateKey))
+  const returns = [...actualReturns, ...saleReversals]
+  const inventoryReturns = returns.filter(item => saleById.get(item.saleId)?.sourceType !== 'restaurant')
   const damages = (await db.damages.where('storeId').equals(storeId).toArray())
     .filter((item) => item.dateKey >= range.start && item.dateKey <= range.end)
-  const allCashMovements = await db.cashMovements.where('storeId').equals(storeId).toArray()
   const movements = allCashMovements.filter((movement) => movement.dateKey >= range.start && movement.dateKey <= range.end)
 
   const quantityByProduct = new Map<string, number>()
@@ -84,7 +120,7 @@ async function buildReportFromSnapshot(storeId: EntityId, range: ReportRange, pa
   }
   const sumMoney = (values: number[], label: string) =>
     sumSafeIntegers(values.map((value) => requireMoney(value, label)), `إجمالي ${label} يتجاوز الحد الحسابي الآمن`)
-  const unknownCostSalesTotal = sumMoney(restaurantSales.map((sale) => sale.total), 'مبيعات المطاعم ذات التكلفة غير المسجلة')
+  const unknownCostSalesTotal = subtractSafeIntegers(sumMoney(restaurantSales.map(sale => sale.total), 'مبيعات المطاعم'), sumMoney(returns.filter(item => saleById.get(item.saleId)?.sourceType === 'restaurant').map(item => item.totalAmount), 'عكس مبيعات المطاعم'))
 
   for (const movement of allCashMovements) {
     requireMoney(movement.amount, 'حركات الصندوق')
@@ -98,8 +134,8 @@ async function buildReportFromSnapshot(storeId: EntityId, range: ReportRange, pa
   const netSales = subtractSafeIntegers(grossSales, returnedSales, 'صافي المبيعات يتجاوز الحد الحسابي الآمن')
   const saleLines = inventorySales.flatMap((sale) => sale.lines)
   const soldCost = sumMoney(saleLines.map((line) => line.cost), 'تكلفة البضاعة المباعة')
-  const unknownCostLineCount = saleLines.filter((line) => !line.costKnown).length
-  const returnedCost = sumMoney(returns.flatMap((item) => item.lines).map((line) => line.cost), 'تكلفة المرتجعات')
+  const unknownCostLineCount = saleLines.filter(line => !line.costKnown).length + inventoryReturns.flatMap(item => item.lines.map(line => ({line, source: saleById.get(item.saleId)}))).filter(({line,source}) => source?.lines.some(original => (line.saleLineId ? original.lineId === line.saleLineId : original.productId === line.productId) && !original.costKnown)).length
+  const returnedCost = sumMoney(inventoryReturns.flatMap((item) => item.lines).map((line) => line.cost), 'تكلفة المرتجعات والإلغاءات')
   const costOfGoods = subtractSafeIntegers(soldCost, returnedCost, 'صافي تكلفة البضاعة يتجاوز الحد الحسابي الآمن')
   const expenseTotal = sumMoney(expenses.map((item) => item.amount), 'المصروفات')
   const damageCost = sumMoney(damages.map((item) => item.cost), 'تكلفة التالف')
@@ -133,7 +169,7 @@ async function buildReportFromSnapshot(storeId: EntityId, range: ReportRange, pa
   const currentCustomerDebt = sumMoney(customerDebts.map((debt) => debt.remainingAmount), 'ديون العملاء')
   const currentSupplierDebt = sumMoney(supplierDebts.map((debt) => debt.remainingAmount), 'ديون الموردين')
   const inventoryGrossSales = sumMoney(inventorySales.map((sale) => sale.total), 'مبيعات المنتجات ذات التكلفة المسجلة')
-  const inventoryNetSales = subtractSafeIntegers(inventoryGrossSales, returnedSales, 'صافي مبيعات المنتجات ذات التكلفة المسجلة غير صالح')
+  const inventoryNetSales = subtractSafeIntegers(inventoryGrossSales, sumMoney(inventoryReturns.map(item => item.totalAmount), 'عكس مبيعات المنتجات'), 'صافي مبيعات المنتجات ذات التكلفة المسجلة غير صالح')
   const profitBeforeExpenses = subtractSafeIntegers(inventoryNetSales, costOfGoods, 'الربح يتجاوز الحد الحسابي الآمن')
   const profitAfterExpenses = subtractSafeIntegers(profitBeforeExpenses, expenseTotal, 'الربح يتجاوز الحد الحسابي الآمن')
   const profit = subtractSafeIntegers(profitAfterExpenses, damageCost, 'الربح يتجاوز الحد الحسابي الآمن')
@@ -158,7 +194,7 @@ async function buildReportFromSnapshot(storeId: EntityId, range: ReportRange, pa
     bucket[field] = sumSafeIntegers([bucket[field], value], `إجمالي ${label} يتجاوز الحد الحسابي الآمن`)
   }
   const categoryName = (productId: string) => productById.get(productId)?.category?.trim() || 'غير مصنف'
-  for (const sale of sales) {
+  for (const sale of inventorySales) {
     // Sale lines already contain their allocated invoice discount.
     for (const line of sale.lines) {
       const product = productById.get(line.productId)
@@ -183,7 +219,7 @@ async function buildReportFromSnapshot(storeId: EntityId, range: ReportRange, pa
       if (!line.costKnown) addMetric(variantBucket, 'unknownCostLines', 1, 'أسطر الخيار مجهولة التكلفة')
     }
   }
-  for (const returned of returns) {
+  for (const returned of inventoryReturns) {
     for (const line of returned.lines) {
       const source = line.saleLineId ? saleById.get(returned.saleId)?.lines.find(item => item.lineId === line.saleLineId && item.productId === line.productId) : undefined
       const variantId = line.variantId ?? source?.variantId
@@ -223,13 +259,21 @@ async function buildReportFromSnapshot(storeId: EntityId, range: ReportRange, pa
   const variantProfitability = Array.from(variantBuckets.values()).map(presentProfit)
     .sort((a, b) => b.grossProfit - a.grossProfit)
 
-  const purchases = (await db.purchases.where('storeId').equals(storeId).toArray())
-    .filter((purchase) => purchase.status === 'confirmed' && purchase.dateKey >= range.start && purchase.dateKey <= range.end)
-  const purchaseReturns = (await db.purchaseReturns.where('storeId').equals(storeId).toArray())
-    .filter((item) => item.dateKey >= range.start && item.dateKey <= range.end)
+  const allPurchases = await db.purchases.where('storeId').equals(storeId).toArray()
+  const purchaseReversals: PurchaseReturn[] = []
+  const purchases = allPurchases.filter(purchase => {
+    const day = cancellationDate('purchase', purchase)
+    if (day && inRange(day)) purchaseReversals.push({
+      id: 'report-reversal:' + purchase.id, storeId, createdAt: purchase.createdAt, updatedAt: purchase.updatedAt,
+      dateKey: day, purchaseId: purchase.id, totalAmount: purchase.total, idempotencyKey: 'report-reversal:' + purchase.id,
+      lines: purchase.lines.map(line => ({purchaseLineId: line.lineId, productId: line.productId, variantId: line.variantId, variantLabelSnapshot: line.variantLabelSnapshot, quantity: line.quantity, amount: line.lineTotal})),
+    })
+    return (purchase.status === 'confirmed' || day !== undefined) && inRange(purchase.dateKey)
+  })
+  const actualPurchaseReturns = (await db.purchaseReturns.where('storeId').equals(storeId).toArray()).filter(item => inRange(item.dateKey))
+  const purchaseReturns = [...actualPurchaseReturns, ...purchaseReversals]
   const suppliers = await db.suppliers.where('storeId').equals(storeId).toArray()
   const supplierById = new Map(suppliers.map((supplier) => [supplier.id, supplier]))
-  const allPurchases = await db.purchases.where('storeId').equals(storeId).toArray()
   const allPurchaseById = new Map(allPurchases.map((purchase) => [purchase.id, purchase]))
   type SupplyBucket = {
     key: string; productId: string; productName: string; category: string; variantLabel: string
@@ -357,7 +401,10 @@ async function buildReportFromSnapshot(storeId: EntityId, range: ReportRange, pa
     returnedSales,
     costOfGoods,
     unknownCostLineCount,
-    hasUnknownCosts: unknownCostLineCount > 0 || restaurantSales.length > 0,
+    hasUnknownCosts: unknownCostLineCount > 0 || restaurantSales.length > 0 || returns.some(item => saleById.get(item.saleId)?.sourceType === 'restaurant'),
+    cancelledSalesAmount: sumMoney(saleReversals.map(item => item.totalAmount), 'إلغاءات المبيعات'),
+    cancelledPurchaseAmount: sumMoney(purchaseReversals.map(item => item.totalAmount), 'إلغاءات المشتريات'),
+    unresolvedCancellationCount: unresolvedCancellations.size,
     unknownCostSalesTotal,
     expenses: expenseTotal,
     damageCost,

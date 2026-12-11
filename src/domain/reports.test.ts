@@ -335,3 +335,33 @@ it('separates historical cash cutoffs from the current balance and excludes open
   const mismatch = await buildStoreReport('s1','custom',new Date(),{start:'2026-12-06',end:'2026-12-06'})
   expect(mismatch).toMatchObject({periodClosingCash:130,cashLedgerBalance:170,cashLedgerDifference:1,cashLedgerMatchesBalance:false})
 })
+
+it('posts inventory cancellations on their reversal date without rewriting an earlier period', async () => {
+  const timestamp = new Date().toISOString()
+  const b = {storeId:'s1',createdAt:timestamp,updatedAt:timestamp}
+  await db.sales.put({...b,id:'cancel-sale',dateKey:'2026-12-05',status:'cancelled',idempotencyKey:'sale',subtotal:150,discount:0,total:150,cashPaid:0,creditPaid:150,lines:[{lineId:'sl',productId:'p1',quantity:1,enteredQuantity:1,enteredUnit:'piece',unitPrice:150,lineTotal:150,cost:100,costKnown:true}]})
+  await db.purchases.put({...b,id:'cancel-purchase',dateKey:'2026-12-05',status:'cancelled',idempotencyKey:'purchase',total:100,cashPaid:0,creditPaid:100,supplierId:'supplier',lines:[{lineId:'pl',productId:'p1',quantity:1,enteredQuantity:1,enteredUnit:'piece',unitCost:100,lineTotal:100}]})
+  await db.stockMovements.bulkPut([
+    {...b,id:'sr',dateKey:'2026-12-06',type:'sale_cancel',productId:'p1',referenceId:'cancel-sale',quantityChange:1,costImpact:100},
+    {...b,id:'pr',dateKey:'2026-12-06',type:'purchase_cancel',productId:'p1',referenceId:'cancel-purchase',quantityChange:-1,costImpact:-100},
+  ])
+  const report = (start:string,end=start) => buildStoreReport('s1','custom',new Date(),{start,end})
+  expect(await report('2026-12-05')).toMatchObject({sales:150,costOfGoods:100,profit:50,netPurchaseAmount:100,cancelledSalesAmount:0,cancelledPurchaseAmount:0,unresolvedCancellationCount:0})
+  const reversal = await report('2026-12-06')
+  expect(reversal).toMatchObject({sales:-150,costOfGoods:-100,profit:-50,netPurchaseAmount:-100,cancelledSalesAmount:150,cancelledPurchaseAmount:100})
+  expect(reversal.categoryProfitability[0]).toMatchObject({netSales:-150,netCost:-100,netQuantity:-1})
+  expect(reversal.productPurchaseAnalysis[0]).toMatchObject({netAmount:-100,netQuantity:-1})
+  expect(await report('2026-12-05','2026-12-06')).toMatchObject({sales:0,costOfGoods:0,profit:0,netPurchaseAmount:0})
+  await db.stockMovements.delete('sr')
+  expect(await report('2026-12-05')).toMatchObject({unresolvedCancellationCount:1,sales:0})
+})
+
+it('does not include restaurant cancellation revenue in inventory profit or item profitability', async () => {
+  const timestamp = new Date().toISOString()
+  const b = {storeId:'s1',createdAt:timestamp,updatedAt:timestamp}
+  await db.sales.put({...b,id:'restaurant-cancel',sourceType:'restaurant',dateKey:'2026-12-05',status:'cancelled',idempotencyKey:'restaurant',subtotal:200,discount:0,total:200,cashPaid:200,creditPaid:0,lines:[{productId:'menu',quantity:1,enteredQuantity:1,enteredUnit:'piece',unitPrice:200,lineTotal:200,cost:0,costKnown:false}]})
+  await db.cashMovements.put({...b,id:'restaurant-reverse',dateKey:'2026-12-06',type:'sale_cancel',direction:'out',amount:200,referenceId:'restaurant-cancel',description:'cancel'})
+  const report = await buildStoreReport('s1','custom',new Date(),{start:'2026-12-06',end:'2026-12-06'})
+  expect(report).toMatchObject({sales:-200,costOfGoods:0,profit:0,unknownCostSalesTotal:-200,hasUnknownCosts:true,cancelledSalesAmount:200})
+  expect(report.categoryProfitability).toEqual([])
+})
