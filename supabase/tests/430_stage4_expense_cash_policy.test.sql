@@ -1,0 +1,33 @@
+begin;
+select plan(15);
+insert into auth.users(id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data,created_at,updated_at) values
+('00000000-0000-4000-8000-000000000430','authenticated','authenticated','stage4-expense-owner@example.test','',now(),'{}','{}',now(),now()),
+('00000000-0000-4000-8000-000000000431','authenticated','authenticated','stage4-expense-cashier@example.test','',now(),'{}','{}',now(),now());
+insert into public.stores(id,owner_user_id,name,activity) values ('10000000-0000-4000-8000-000000000430','00000000-0000-4000-8000-000000000430','Expense policy','mixed');
+insert into public.store_memberships(store_id,user_id,role,status) values ('10000000-0000-4000-8000-000000000430','00000000-0000-4000-8000-000000000431','cashier','active');
+set local role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000430',true);
+select set_config('request.jwt.claim.role','authenticated',true);
+select lives_ok($q$select public.open_cash_account('10000000-0000-4000-8000-000000000430',date '2026-12-08',10,'stage4-expense-opening-430')$q$,'open cash');
+select throws_ok($q$select public.post_expense('10000000-0000-4000-8000-000000000430',date '2026-12-08',20,'transport','stage4-expense-denied-430',null)$q$,'P0001','insufficient_cash_balance','strict expense blocks deficit');
+select lives_ok($q$select public.apply_expense_sync_event_with_negative_cash('10000000-0000-4000-8000-000000000430','22000000-0000-4000-8000-000000000430','23000000-0000-4000-8000-000000000430','stage4-expense-explicit-430',date '2026-12-08',20,'transport',null)$q$,'explicit expense deficit');
+select lives_ok($q$select public.apply_expense_sync_event_with_negative_cash('10000000-0000-4000-8000-000000000430','22000000-0000-4000-8000-000000000430','23000000-0000-4000-8000-000000000430','stage4-expense-explicit-430',date '2026-12-08',20,'transport',null)$q$,'same explicit request replays');
+select throws_ok($q$select public.post_expense('10000000-0000-4000-8000-000000000430',date '2026-12-08',20,'transport','stage4-expense-explicit-430',null)$q$,'P0001','idempotency_key_reused_with_different_payload','policy change rejected');
+select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000431',true);
+select throws_ok($q$select public.apply_expense_sync_event_with_negative_cash('10000000-0000-4000-8000-000000000430','22000000-0000-4000-8000-000000000430','23000000-0000-4000-8000-000000000430','stage4-expense-explicit-430',date '2026-12-08',20,'transport',null)$q$,'P0001','expense_role_not_allowed','cashier cannot use explicit override even on replay');
+reset role;
+select is((select balance from public.cash_accounts where store_id='10000000-0000-4000-8000-000000000430'),-10::bigint,'cash deficit exactly once');
+select is((select count(*)::integer from public.expenses where store_id='10000000-0000-4000-8000-000000000430'),1,'one expense');
+select is((select count(*)::integer from public.cash_movements where store_id='10000000-0000-4000-8000-000000000430' and movement_type='expense'),1,'one expense movement');
+select is((select count(*)::integer from public.operation_requests where store_id='10000000-0000-4000-8000-000000000430' and idempotency_key='stage4-expense-denied-430'),0,'rejected request rolled back');
+select is(has_function_privilege('authenticated','phase10_private.stage4_post_expense(uuid,date,bigint,text,text,text,boolean)','EXECUTE'),false,'internal core not exposed');
+select is(has_function_privilege('anon','public.apply_expense_sync_event_with_negative_cash(uuid,uuid,uuid,text,date,bigint,text,text)','EXECUTE'),false,'anonymous override denied');
+update public.cash_accounts set balance=9007199254740991 where store_id='10000000-0000-4000-8000-000000000430';
+set local role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000430',true);
+select throws_ok($q$select public.post_cash_adjustment('10000000-0000-4000-8000-000000000430',date '2026-12-08','in',1,'deposit','stage4-overflow-legacy-430')$q$,'P0001','cash_balance_out_of_safe_range','legacy cash adjustment blocks overflow');
+select throws_ok($q$select public.post_cash_adjustment_with_policy('10000000-0000-4000-8000-000000000430',date '2026-12-08','in',1,'deposit','stage4-overflow-policy-430',false)$q$,'P0001','cash_balance_out_of_safe_range','policy adjustment blocks overflow');
+reset role;
+select is((select balance from public.cash_accounts where store_id='10000000-0000-4000-8000-000000000430'),9007199254740991::bigint,'overflow leaves cash unchanged');
+select * from finish();
+rollback;

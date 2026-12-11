@@ -517,7 +517,8 @@ async function applyEvent(event: SyncOutboxRecord): Promise<void> {
         movement.amount !== expense.amount) {
       throw new Error('حركة الصندوق لا تطابق بيانات المصروف.')
     }
-    functionName = 'apply_expense_sync_event'
+    if (payload.allowNegativeCash !== undefined && typeof payload.allowNegativeCash !== 'boolean') throw new Error('سياسة الصندوق في المصروف غير صالحة.')
+    functionName = payload.allowNegativeCash === true ? 'apply_expense_sync_event_with_negative_cash' : 'apply_expense_sync_event'
     args = {
       p_store_id: event.storeId,
       p_local_expense_id: localId,

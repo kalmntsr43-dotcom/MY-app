@@ -481,6 +481,27 @@ describe('معاملات المرحلة 2A', () => {
     expect((await db.cashAccounts.where('storeId').equals(store.id).first())?.balance).toBe(900)
   })
 
+  it('preserves explicit cash deficit policy on financial retries and sync events', async () => {
+    const { store, product, supplier } = await seedStore()
+    await openCash({ storeId: store.id, openingBalance: 10, idempotencyKey: 'stage4-expense-policy-opening' })
+    const expense = { storeId: store.id, amount: 20, category: 'نقل', idempotencyKey: 'stage4-expense-policy', allowNegativeCash: true }
+    await createExpense(expense)
+    await createExpense(expense)
+    await expect(createExpense({ ...expense, allowNegativeCash: false })).rejects.toThrow('مفتاح المصروف')
+    const withdrawal = { storeId: store.id, amount: 5, note: 'سحب', idempotencyKey: 'stage4-withdraw-policy', allowNegativeCash: true }
+    await createWithdrawal(withdrawal)
+    await expect(createWithdrawal({ ...withdrawal, allowNegativeCash: false })).rejects.toThrow('مفتاح السحب')
+    await createPurchase({ storeId: store.id, supplierId: supplier.id, lines: [{ productId: product.id, quantity: 1, unitCost: 100 }], cashPaid: 0, creditPaid: 100, idempotencyKey: 'stage4-policy-purchase' })
+    const payment = { storeId: store.id, partyType: 'supplier' as const, partyId: supplier.id, amount: 5, idempotencyKey: 'stage4-payment-policy', allowNegativeCash: true }
+    await createPayment(payment)
+    await expect(createPayment({ ...payment, allowNegativeCash: false })).rejects.toThrow('مفتاح التسديد')
+    expect(await db.expenses.count()).toBe(1)
+    expect(await db.payments.count()).toBe(1)
+    expect((await db.cashAccounts.where('storeId').equals(store.id).first())?.balance).toBe(-20)
+    const queued = await db.syncOutbox.where('[storeId+idempotencyKey]').equals([store.id, expense.idempotencyKey]).first()
+    expect(queued?.payload).toMatchObject({ allowNegativeCash: true })
+  })
+
   it('يرفض إعادة استخدام مفاتيح البيع والشراء والمصروف بتاريخ صريح مختلف', async () => {
     const { store, product } = await seedStore()
     await openCash({ storeId: store.id, openingBalance: 5000, idempotencyKey: 'date-replay-opening' })

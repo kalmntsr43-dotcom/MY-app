@@ -148,7 +148,7 @@ function mockRpc() {
         error: null,
       }
     }
-    if (name === 'apply_expense_sync_event') {
+    if (name === 'apply_expense_sync_event' || name === 'apply_expense_sync_event_with_negative_cash') {
       return {
         data: {
           ok: true,
@@ -1371,7 +1371,7 @@ describe('ordered sync worker', () => {
     })
   })
 
-  it('syncs an expense and maps its cash movement', async () => {
+  it.each([false, true])('syncs an expense with cash policy %s and maps its cash movement', async (allowNegativeCash) => {
     const rpc = mockRpc()
     const cashId = '87000000-0000-4000-8000-000000000001'
     const expenseId = '87000000-0000-4000-8000-000000000002'
@@ -1410,6 +1410,7 @@ describe('ordered sync worker', () => {
       payload: {
         schemaVersion: 1,
         expense,
+        ...(allowNegativeCash ? { allowNegativeCash: true } : {}),
         cashMovements: [movement],
         cashAccount: { id: cashId },
         operation,
@@ -1419,7 +1420,7 @@ describe('ordered sync worker', () => {
     const result = await processSyncQueue(STORE_ID)
 
     expect(result).toMatchObject({ synced: 1, failed: 0, remaining: 0 })
-    expect(rpc).toHaveBeenCalledWith('apply_expense_sync_event', expect.objectContaining({
+    expect(rpc).toHaveBeenCalledWith(allowNegativeCash ? 'apply_expense_sync_event_with_negative_cash' : 'apply_expense_sync_event', expect.objectContaining({
       p_local_expense_id: expenseId,
       p_local_cash_movement_id: movementId,
       p_amount: 75,

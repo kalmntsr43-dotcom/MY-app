@@ -227,6 +227,8 @@ export interface OperationLog extends BaseRecord {
   idempotencyKey: string
   /** SHA-256 of the normalized local first-run payload; absent on legacy records. */
   setupFingerprint?: string
+  /** Explicit cash-deficit authorization; absent on legacy operations. */
+  allowNegativeCash?: boolean
   referenceId: EntityId
 }
 

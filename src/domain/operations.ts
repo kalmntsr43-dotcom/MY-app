@@ -765,6 +765,7 @@ export async function createWithdrawal(input: WithdrawalInput): Promise<void> {
           previous.storeId !== input.storeId ||
           previous.type !== 'withdrawal' ||
           previous.amount !== input.amount ||
+          (existing.allowNegativeCash ?? false) !== (input.allowNegativeCash === true) ||
           previous.description !== (input.note || 'سحب شخصي') ||
           previous.dateKey !== (input.dateKey ?? existing.dateKey)) {
         throw new Error('مفتاح السحب مستخدم لطلب مختلف؛ أنشئ مفتاحاً جديداً')
@@ -791,7 +792,7 @@ export async function createWithdrawal(input: WithdrawalInput): Promise<void> {
       description: input.note || 'سحب شخصي',
     }
     await db.cashMovements.put(movement)
-    const operationLog: OperationLog = { ...base(input.storeId), dateKey, operation: 'withdrawal', idempotencyKey: input.idempotencyKey, referenceId: movement.id }
+    const operationLog: OperationLog = { ...base(input.storeId), dateKey, operation: 'withdrawal', idempotencyKey: input.idempotencyKey, allowNegativeCash: input.allowNegativeCash === true, referenceId: movement.id }
     await db.operations.put(operationLog)
     await enqueueSyncEvent({ storeId: input.storeId, eventType: 'cash.withdrawal_created', idempotencyKey: input.idempotencyKey, payload: { schemaVersion: 1, movement, cashAccount: cash, allowNegativeCash: input.allowNegativeCash ?? false, operation: operationLog } })
   })
@@ -808,6 +809,7 @@ export async function createExpense(input: ExpenseInput): Promise<Expense> {
       const existing = await db.expenses.get(existingOperation.referenceId)
       if (existingOperation.operation !== 'expense' || !existing) throw new Error('مفتاح العملية مستخدم لنوع عملية مختلف أو تعذر استعادة المصروف')
       if (existing.amount !== input.amount ||
+          (existingOperation.allowNegativeCash ?? false) !== (input.allowNegativeCash === true) ||
           existing.category !== input.category ||
           (existing.note ?? '') !== (input.note ?? '') ||
           (input.dateKey !== undefined && existing.dateKey !== input.dateKey)) {
@@ -842,10 +844,10 @@ export async function createExpense(input: ExpenseInput): Promise<Expense> {
       referenceId: expense.id,
       description: input.category,
     })
-    const operationLog: OperationLog = { ...base(input.storeId), dateKey, operation: 'expense', idempotencyKey: input.idempotencyKey, referenceId: expense.id }
+    const operationLog: OperationLog = { ...base(input.storeId), dateKey, operation: 'expense', idempotencyKey: input.idempotencyKey, allowNegativeCash: input.allowNegativeCash === true, referenceId: expense.id }
     await db.operations.put(operationLog)
     const cashMovements = await db.cashMovements.where('referenceId').equals(expense.id).toArray()
-    await enqueueSyncEvent({ storeId: input.storeId, eventType: 'expense.created', idempotencyKey: input.idempotencyKey, payload: { schemaVersion: 1, expense, cashMovements, cashAccount: await db.cashAccounts.where('storeId').equals(input.storeId).first(), operation: operationLog } })
+    await enqueueSyncEvent({ storeId: input.storeId, eventType: 'expense.created', idempotencyKey: input.idempotencyKey, payload: { schemaVersion: 1, expense, cashMovements, cashAccount: await db.cashAccounts.where('storeId').equals(input.storeId).first(), allowNegativeCash: input.allowNegativeCash === true, operation: operationLog } })
     return expense
   })
 }
@@ -868,6 +870,7 @@ export async function createPayment(input: PaymentInput): Promise<Payment> {
           existingPayment.partyType !== input.partyType ||
           existingPayment.partyId !== input.partyId ||
           existingPayment.amount !== input.amount ||
+          (existingOperation.allowNegativeCash ?? false) !== (input.partyType === 'supplier' && input.allowNegativeCash === true) ||
           (input.dateKey !== undefined && existingPayment.dateKey !== input.dateKey) ||
           (existingPayment.channel ?? '') !== (input.channel ?? '') ||
           (existingPayment.note ?? '') !== (input.note ?? '')) {
@@ -993,7 +996,7 @@ export async function createPayment(input: PaymentInput): Promise<Payment> {
 
     cash.updatedAt = new Date().toISOString()
     await db.cashAccounts.put(cash)
-    const operationLog: OperationLog = { ...base(input.storeId), dateKey, operation: input.partyType === 'customer' ? 'customer_payment' : 'supplier_payment', idempotencyKey: input.idempotencyKey, referenceId: payment.id }
+    const operationLog: OperationLog = { ...base(input.storeId), dateKey, operation: input.partyType === 'customer' ? 'customer_payment' : 'supplier_payment', idempotencyKey: input.idempotencyKey, allowNegativeCash: input.partyType === 'supplier' && input.allowNegativeCash === true, referenceId: payment.id }
     await db.operations.put(operationLog)
     const allocations = await db.paymentAllocations.where('paymentId').equals(payment.id).toArray()
     const relatedDebts = await db.debts.where('storeId').equals(input.storeId).filter((debt) => allocations.some((allocation) => allocation.debtId === debt.id)).toArray()
