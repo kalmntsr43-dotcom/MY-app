@@ -10,7 +10,7 @@ import {
   type CsvPreviewRow,
 } from '../../domain/products'
 import type { Product, ProductVariant, Store } from '../../domain/types'
-import { archiveProductVariant, createProductVariant, listProductVariants, updateProductVariant } from '../../domain/productVariants'
+import { archiveProductVariant, createProductVariant, findProductVariantByBarcode, listProductVariants, updateProductVariant } from '../../domain/productVariants'
 import { calculatePerKilogramLineTotal } from '../../domain/quantity'
 import { formatMoney, parseIntegerAmount } from '../../domain/money'
 import { ChoiceOrCreate } from '../../components/ChoiceOrCreate'
@@ -201,8 +201,40 @@ export function ProductsScreen({ store }: Props) {
     setNotice('')
   }
 
-  const handleBarcode = useCallback((barcode: string) => {
-    const existing = products.find((product) => [product.barcode, product.unitBarcode, product.cartonBarcode].includes(barcode))
+  const handleBarcode = useCallback(async (rawBarcode: string) => {
+    const barcode = rawBarcode.trim()
+    if (!barcode) return
+    const variant = await findProductVariantByBarcode(store.id, barcode)
+    if (variant) {
+      const parent = products.find((product) => product.id === variant.productId)
+      if (!parent) {
+        setError('هذا الباركود مرتبط بخيار منتج مؤرشف أو غير متاح في قائمة المحل.')
+        return
+      }
+      const siblings = await listProductVariants(store.id, parent.id)
+      setVariantProduct(parent)
+      setProductVariants(siblings)
+      setEditingVariant(variant)
+      setVariantDraft({
+        size: variant.size ?? '',
+        color: variant.color ?? '',
+        model: variant.model ?? '',
+        sku: variant.sku ?? '',
+        barcode: variant.barcode ?? '',
+        retailPrice: String(variant.retailPrice),
+        wholesalePrice: String(variant.wholesalePrice),
+      })
+      setVariantAttributeDraft(Object.fromEntries(Object.entries(variant.attributes ?? {}).map(([key, value]) => [key, String(value ?? '')])))
+      setNewVariantAttributeName('')
+      setNewVariantAttributeValue('')
+      setFormOpen(false)
+      setError('')
+      setNotice('تم العثور على باركود خيار المنتج؛ يمكنك مراجعة بياناته وتعديلها.')
+      return
+    }
+    const existing = products.find((product) =>
+      [product.barcode, product.unitBarcode, product.cartonBarcode].some((value) => value?.trim() === barcode)
+    )
     if (existing) {
       openEdit(existing)
       setError('تم العثور على المنتج؛ راجع حقول الباركود ثم احفظ التعديل عند الحاجة')
@@ -220,7 +252,7 @@ export function ProductsScreen({ store }: Props) {
     setError(barcodeTarget === 'carton'
       ? 'تم وضع الباركود في خانة الكرتون؛ أدخل عدد الحبات داخل الكرتون'
       : 'تم وضع الباركود في خانة الحبة؛ أكمل بيانات المنتج')
-  }, [products, barcodeTarget])
+  }, [products, barcodeTarget, store.id])
 
   async function save() {
     setError('')
