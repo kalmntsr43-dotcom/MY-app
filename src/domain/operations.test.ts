@@ -2583,4 +2583,36 @@ describe('معاملات المرحلة 2A', () => {
     expect(await db.operations.where('[storeId+idempotencyKey]').equals([store.id, 'credit-limit-rejected-sale']).count()).toBe(0)
   })
 
+  it('يمنع إلغاء البيع والشراء بعد تسديد جزئي ويحافظ على جميع الأرصدة', async () => {
+    const { store, product, customer, supplier } = await seedStore()
+    await openCash({ storeId: store.id, openingBalance: 1000, idempotencyKey: 'settled-cancel-opening' })
+    const purchase = await createPurchase({
+      storeId: store.id, supplierId: supplier.id,
+      lines: [{ productId: product.id, quantity: 10, unitCost: 100 }],
+      cashPaid: 400, creditPaid: 600, idempotencyKey: 'settled-cancel-purchase',
+    })
+    const sale = await createSale({
+      storeId: store.id, customerId: customer.id,
+      lines: [{ productId: product.id, quantity: 2, unitPrice: 150 }],
+      cashPaid: 100, creditPaid: 200, idempotencyKey: 'settled-cancel-sale',
+    })
+    await createPayment({ storeId: store.id, partyType: 'customer', partyId: customer.id, amount: 50, idempotencyKey: 'settled-cancel-customer-payment' })
+    await createPayment({ storeId: store.id, partyType: 'supplier', partyId: supplier.id, amount: 100, idempotencyKey: 'settled-cancel-supplier-payment' })
+    const snapshot = async () => ({
+      products: await db.products.toArray(), sales: await db.sales.toArray(),
+      purchases: await db.purchases.toArray(), debts: await db.debts.toArray(),
+      customers: await db.customers.toArray(), suppliers: await db.suppliers.toArray(),
+      cash: await db.cashAccounts.toArray(), movements: await db.cashMovements.toArray(),
+      stock: await db.stockMovements.toArray(), operations: await db.operations.toArray(),
+      outbox: await db.syncOutbox.toArray(), audits: await db.audits.toArray(),
+      payments: await db.payments.toArray(), allocations: await db.paymentAllocations.toArray(),
+    })
+    const before = await snapshot()
+    await expect(cancelSale(store.id, sale.id, 'settled-cancel-sale-rejected')).rejects.toThrow('تسديدات')
+    await expect(cancelPurchase(store.id, purchase.id, 'settled-cancel-purchase-rejected')).rejects.toThrow('تسديدات')
+    expect(await snapshot()).toEqual(before)
+    expect(await db.customers.get(customer.id)).toMatchObject({ balance: 150 })
+    expect(await db.suppliers.get(supplier.id)).toMatchObject({ balance: 500 })
+  })
+
 })
