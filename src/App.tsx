@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { AuthScreen } from "./features/auth/AuthScreen";
 import { getSupabaseClient } from "./supabaseClient";
 import {
@@ -43,6 +43,7 @@ export default function App() {
   const [recoveryError, setRecoveryError] = useState("");
   const [authenticated, setAuthenticated] = useState(false);
   const [sessionUserId, setSessionUserId] = useState<string | null>(null);
+  const currentUserId = useRef<string | null>(null);
   const [authError, setAuthError] = useState("");
   const [loading, setLoading] = useState(false);
   const [access, setAccess] = useState<AccessState | null>(null);
@@ -73,7 +74,9 @@ export default function App() {
             setShowActivation(false);
             setAccess(null);
           }
-          setSessionUserId(session?.user.id ?? null);
+          if (currentUserId.current !== (session?.user.id ?? null)) setActivationBusy(false);
+          currentUserId.current = session?.user.id ?? null;
+          setSessionUserId(currentUserId.current);
           setAuthenticated(Boolean(session));
           setAuthLoading(false);
           setAuthError("");
@@ -84,7 +87,8 @@ export default function App() {
       void client.auth.getSession().then(({ data, error }) => {
         if (!active) return;
         if (error) throw error;
-        setSessionUserId(data.session?.user.id ?? null);
+        currentUserId.current = data.session?.user.id ?? null;
+        setSessionUserId(currentUserId.current);
         setAuthenticated(Boolean(data.session));
         setAuthLoading(false);
       }).catch((error: unknown) => {
@@ -128,25 +132,30 @@ export default function App() {
   }
 
   function refreshAccessStatus() {
+    const userId = currentUserId.current;
+    if (!userId) return;
     setLoading(true);
     setErrorMessage(null);
     getAppAccess()
-      .then(setAccess)
-      .catch((error: unknown) => setErrorMessage(getErrorMessage(error)))
-      .finally(() => setLoading(false));
+      .then(state => { if (currentUserId.current === userId) { setAccess(state); setVerifiedUserId(userId); } })
+      .catch((error: unknown) => { if (currentUserId.current === userId) setErrorMessage(getErrorMessage(error)); })
+      .finally(() => { if (currentUserId.current === userId) setLoading(false); });
   }
 
   function activateSubscription() {
-    if (activationBusy || !activationCode.trim()) return;
+    const userId = currentUserId.current;
+    if (!userId || activationBusy || !activationCode.trim()) return;
     setActivationBusy(true);
     setActivationError("");
     redeemActivationCode(activationCode)
       .then((state) => {
+        if (currentUserId.current !== userId) return;
+        setVerifiedUserId(userId);
         setAccess(state);
         setActivationCode("");
       })
-      .catch((error: unknown) => setActivationError(getErrorMessage(error)))
-      .finally(() => setActivationBusy(false));
+      .catch((error: unknown) => { if (currentUserId.current === userId) setActivationError(getErrorMessage(error)); })
+      .finally(() => { if (currentUserId.current === userId) setActivationBusy(false); });
   }
 
   async function completeRecovery() {
