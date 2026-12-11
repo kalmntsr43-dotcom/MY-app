@@ -1193,13 +1193,11 @@ input:focus, select:focus, textarea:focus {
 /* Workflow refinement: accessible shared controls, without changing ledger behavior. */
 :root { --action-700: #B74408; --action-800: #963607; --focus-ring: 0 0 0 3px #B74408; color-scheme: light; }
 :root.dark { color-scheme: dark; --focus-ring: 0 0 0 3px #FDBA74; }
-.ui-button:focus-visible { outline: 2px solid transparent; box-shadow: var(--focus-ring); outline-offset: 3px; }
 .ui-button:not(:disabled):active { transform: scale(.98); }
 .ui-button[aria-busy="true"] { cursor: wait; }
 .ui-button-spinner { width: 16px; height: 16px; flex: none; border: 2px solid currentColor; border-inline-end-color: transparent; border-radius: 50%; animation: ui-spin .8s linear infinite; }
 @keyframes ui-spin { to { transform: rotate(360deg); } }
 :root.dark .ui-button-secondary { color: var(--ink); }
-:root.dark .ui-page-heading__eyebrow { color: #FDBA74; }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   .ui-button, .mobile-menu-sheet { transition: none !important; animation: none !important; }
@@ -1210,7 +1208,7 @@ input:focus, select:focus, textarea:focus {
 /* Shared semantic controls: independent of activity and financial state. */
 :root { --control-primary:#16554F; --control-hover:#103E39; --control-ink:#FFFFFF; --control-focus:#16796B; --control-soft:#E8F3EF; --motion-control:120ms; }
 :root.dark { --control-primary:#A2DCC5; --control-hover:#BCEAD8; --control-ink:#10382D; --control-focus:#A2DCC5; --control-soft:#243D3A; }
-.ui-button { transition-duration:var(--motion-control); }
+.ui-button { min-height:48px; transition-duration:var(--motion-control); }
 .ui-button-primary { background:var(--control-primary); border-color:var(--control-primary); color:var(--control-ink); box-shadow:none; }
 .ui-button-primary:hover:not(:disabled) { background:var(--control-hover); border-color:var(--control-hover); color:var(--control-ink); }
 .ui-button-secondary:hover:not(:disabled) { background:var(--control-soft); border-color:var(--control-focus); }
@@ -1218,7 +1216,6 @@ input:focus, select:focus, textarea:focus {
 .ui-field:focus { border-color:var(--control-focus); box-shadow:none; }
 .ui-page-heading__eyebrow,:root.dark .ui-page-heading__eyebrow { color:var(--control-focus); }
 .workspace-shell[data-layout-mode="phone"] .workspace-more-overlay { display:block !important; }
-@media(prefers-reduced-motion:reduce) { .ui-button { transition:none !important; } }
 
 /* User-selected accent palettes; semantic warning and danger colors remain unchanged. */
 :root[data-palette="ocean"] { --control-primary:#24578A; --control-hover:#183F68; --control-focus:#24578A; --control-soft:#E7F0FA; }
