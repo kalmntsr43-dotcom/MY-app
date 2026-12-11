@@ -40,6 +40,7 @@ The product and variant UI is implemented in `src/features/products/ProductsScre
 - The shared trigger function is SECURITY DEFINER with a fixed `pg_catalog, public` search path; direct EXECUTE privileges are revoked from API roles.
 - A transaction-scoped live verification exercised product/variant duplicate inserts and updates, cross-store reuse, and rollback. The transaction was rolled back; no test records remain.
 - Initial live catalog row counts were zero. No existing product or variant rows were changed.
+- Supabase migration `allow_variant_addition_after_reconciled_stock` was applied and recorded as version `20261211134943`. Post-apply verification confirms the aggregate guard is installed, `anon` cannot execute the RPC, `authenticated` can execute it, and product/variant row counts remain zero.
 
 ## Automated verification
 
@@ -48,7 +49,8 @@ The product and variant UI is implemented in `src/features/products/ProductsScre
 - The fixture was corrected to create and use a second store.
 - GitHub Actions run `48792738427` completed successfully: application tests, lint, production build, clean-database migration application, SECURITY DEFINER privilege checks, database behavior/tenant-isolation tests, concurrent cloud-link retries and concurrent product-variant/snapshot race checks all passed.
 - After the final scanner error-handling change, GitHub Actions run `48792874514` completed successfully across both jobs: application tests, lint, production build, clean-database migration application, SECURITY DEFINER privilege checks, database behavior/tenant-isolation tests and both concurrency suites all passed.
-- GitHub Actions run `48794157415` completed successfully across both jobs for the latest variant lifecycle test commit: 60 test files, 559 application tests, lint, production build, clean-database migration application, SECURITY DEFINER privilege checks, database behavior/tenant-isolation tests and both concurrency suites all passed.
+- GitHub Actions run `48794157415` completed successfully across both jobs for the earlier variant lifecycle test commit: 60 test files, 559 application tests, lint, production build, clean-database migration application, SECURITY DEFINER privilege checks, database behavior/tenant-isolation tests and both concurrency suites all passed.
+- GitHub Actions run `48795682742` completed successfully for the reconciled-stock variant-addition change: 60 test files, 562 application tests, lint, production build, all migrations from an empty database, SECURITY DEFINER privilege checks, database behavior/tenant-isolation tests, cloud-link retry concurrency and product-variant/snapshot concurrency all passed. Its SQL test includes successful addition, exact replay, unchanged aggregate stock, mismatch rejection, legacy-stock rejection and fractional piece-stock rejection.
 
 ## Remaining acceptance work
 
