@@ -18,7 +18,7 @@ import type { Store } from '../../domain/types'
 import { createRestaurantOrderCloud, loadRestaurantWorkspace, saveRestaurantMenuItemCloud, setRestaurantOrderStatusCloud } from '../../data/restaurantCloud'
 
 interface Props { store: Store }
-type Tab = 'orders' | 'menu'
+type Tab = 'orders' | 'menu' | 'kitchen'
 type DraftOption = { id: string; label: string; price: string }
 
 const uid = () => crypto.randomUUID()
@@ -265,6 +265,7 @@ export function RestaurantScreen({ store }: Props) {
 
   async function changeStatus(order: RestaurantOrder, status: 'preparing' | 'ready' | 'delivered' | 'cancelled') {
     if (actionLock.current) return
+    if (status === 'cancelled' && !window.confirm(`هل تريد إلغاء الطلب #${order.orderNumber}؟`)) return
     actionLock.current = true
     setBusy(true)
     try {
@@ -353,8 +354,9 @@ export function RestaurantScreen({ store }: Props) {
       </div>}
       {notice && <div role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-bold text-emerald-800">{notice}</div>}
 
-      <div className="grid grid-cols-2 gap-2 rounded-xl border border-slate-200 bg-white p-1.5">
+      <div className="grid grid-cols-3 gap-2 rounded-xl border border-slate-200 bg-white p-1.5">
         <button type="button" onClick={() => setTab('orders')} className={`${buttonClass} ${tab === 'orders' ? 'bg-[#0f2a47] text-white' : 'text-slate-600 hover:bg-slate-50'}`}><ClipboardList size={17} /> تسجيل الطلبات</button>
+        <button type="button" onClick={() => { setOrderFilter('active'); setTab('kitchen') }} className={`${buttonClass} ${tab === 'kitchen' ? 'bg-[#0f2a47] text-white' : 'text-slate-600 hover:bg-slate-50'}`}><ChefHat size={17} /> المطبخ</button>
         <button type="button" onClick={() => setTab('menu')} className={`${buttonClass} ${tab === 'menu' ? 'bg-[#0f2a47] text-white' : 'text-slate-600 hover:bg-slate-50'}`}><Menu size={17} /> إدارة القائمة</button>
       </div>
 
@@ -410,7 +412,7 @@ export function RestaurantScreen({ store }: Props) {
             </article>)}
           </section>
         </div>
-      ) : (
+      ) : tab === 'orders' ? (
         <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1.1fr)_minmax(320px,.9fr)]">
           <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
             <div className="mb-4 flex items-center gap-2"><ShoppingBag size={20} className="text-[#e8590c]" /><h2 className="text-lg font-black text-[#0f2a47]">طلب جديد</h2></div>
@@ -456,9 +458,9 @@ export function RestaurantScreen({ store }: Props) {
             <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"><h3 className="font-black text-[#0f2a47]">حركة الطلبات</h3><div className="mt-3 space-y-2">{(['new','preparing','ready'] as const).map((status) => <div key={status} className="flex items-center justify-between text-sm"><span className="text-slate-600">{statusLabel[status]}</span><strong className="tabular-nums">{workspace.orders.filter((order) => order.status === status).length}</strong></div>)}</div></div>
           </section>
         </div>
-      )}
+      ) : null}
 
-      {tab === 'orders' && <section className="space-y-3">
+      {(tab === 'orders' || tab === 'kitchen') && <section className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-lg font-black text-[#0f2a47]">الطلبات المسجلة</h2><span className="text-xs text-slate-500">{workspace.orders.length} طلب مسجل في قاعدة البيانات</span></div>
         <div className="flex flex-wrap gap-2" aria-label="تصفية الطلبات">
           {(['active', 'new', 'preparing', 'ready', 'delivered', 'cancelled', 'all'] as const).map((status) => (
