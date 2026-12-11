@@ -151,6 +151,7 @@ export default function ShopWorkspace({ offlineAccess, onOfflineLock }: {
   const [availableStores, setAvailableStores] = useState<StoreType[]>([])
   const [loading, setLoading] = useState(true)
   const [invitationGate,setInvitationGate] = useState<InvitationGate>('checking')
+  const [hasMemberships,setHasMemberships]=useState(false)
   const [error, setError] = useState('')
   const [moreOpen, setMoreOpen] = useState(false)
   const [layoutMode, setLayoutMode] = useState<WorkspaceLayoutMode>(readLayoutMode)
@@ -274,6 +275,7 @@ export default function ShopWorkspace({ offlineAccess, onOfflineLock }: {
         const epoch=workspaceEpoch.current
         const scope=await verifyOnlineWorkspaceDatabase(userId,()=>workspaceEpoch.current===epoch)
         if(!scope.ready)return
+        setHasMemberships(scope.hasMemberships)
       }
       const { data: adminFlag, error: adminCheckError } = await client.rpc('is_current_user_app_admin')
       setIsAdmin(!adminCheckError && adminFlag === true)
@@ -539,7 +541,8 @@ export default function ShopWorkspace({ offlineAccess, onOfflineLock }: {
           </button>
         </div>
         {workspaceUserId.current && <StaffInvitationsPanel userId={workspaceUserId.current} onGate={setInvitationGate} onChanged={()=>window.location.reload()} />}
-        {invitationGate==='clear' && <Suspense fallback={<LoadingWorkspace />}>
+        {invitationGate==='clear' && hasMemberships && <p role="status" className="mx-auto mt-4 max-w-xl rounded-xl border bg-white p-4 text-center text-sm">لا توجد عضوية نشطة تتيح فتح محل لهذا الحساب. راجع مالك المحل أو حدّث صلاحية العضوية. لم ننشئ محلاً جديداً ولم نحذف أي بيانات.</p>}
+        {invitationGate==='clear' && !hasMemberships && <Suspense fallback={<LoadingWorkspace />}>
           <FirstRunWizard onComplete={(created) => {
             setStore(created)
             setAvailableStores([created])

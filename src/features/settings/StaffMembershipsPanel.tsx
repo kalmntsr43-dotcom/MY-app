@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { StaffMembershipAuditPanel } from './StaffMembershipAuditPanel'
 import type { Store } from '../../domain/types'
 import { cancelStaffInvitation, createStaffInvitation, canManageStaffMemberships, isEditableStaffMembership, readStaffMemberships, updateStaffMembership, type StaffMembership, type StaffEditableRole, type StaffEditableStatus } from '../../data/staffMemberships'
 
@@ -125,6 +126,7 @@ export function StaffMembershipsPanel({store}: {store: Store}) {
         </div>
         <button type="button" className="ui-button ui-button-primary mt-3" disabled={saving||!inviteUserId.trim()} onClick={()=>void manageInvitation('create')}>إرسال الدعوة</button>
       </div>}
+      {canManage && !loading && !error && <StaffMembershipAuditPanel key={store.id+':'+revision} store={store} />}
       {selected && canManage && !loading && !error && <div className="mt-4 rounded-xl border p-4">
         <h3 className="font-bold">تعديل عضوية الموظف</h3>
         <p dir="ltr" className="mt-1 break-all text-xs">{selected.userId}</p>

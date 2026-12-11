@@ -172,3 +172,47 @@ export async function cancelStaffInvitation(store:Store,row:StaffMembership):Pro
   await sendInvitationResponse(ownerId,store.id,row.id,row.updatedAt,'cancel',row.userId)
   await verifyOwner()
 }
+
+export type StaffAuditAction='staff_membership_updated'|'staff_invitation_created'|'staff_invitation_accept'|'staff_invitation_decline'|'staff_invitation_cancel'
+export interface StaffAuditEntry{
+  id:string
+  actorUserId:string
+  action:StaffAuditAction
+  entityId:string
+  targetUserId:string
+  createdAt:string
+  role?:StaffEditableRole
+  previousRole?:StaffEditableRole
+  status?:StaffEditableStatus
+  previousStatus?:StaffEditableStatus
+}
+const AUDIT_ACTIONS:StaffAuditAction[]=['staff_membership_updated','staff_invitation_created','staff_invitation_accept','staff_invitation_decline','staff_invitation_cancel']
+export function parseStaffAuditEntries(value:unknown,storeId:string):StaffAuditEntry[]{
+  if(!Array.isArray(value))throw new Error('سجل تغييرات العضويات غير صالح.')
+  const seen=new Set<string>()
+  return value.map((item:unknown)=>{
+    if(!item||typeof item!=='object')throw new Error('سجل تغييرات العضويات غير صالح.')
+    const row=item as Record<string,unknown>
+    const details=row.details as Record<string,unknown>|null
+    if(row.store_id!==storeId||row.entity_type!=='store_membership'||typeof row.id!=='string'||!AUTH_UUID.test(row.id)||seen.has(row.id)||
+      typeof row.actor_user_id!=='string'||!AUTH_UUID.test(row.actor_user_id)||typeof row.entity_id!=='string'||!AUTH_UUID.test(row.entity_id)||
+      !AUDIT_ACTIONS.includes(row.action as StaffAuditAction)||typeof row.created_at!=='string'||!Number.isFinite(Date.parse(row.created_at))||
+      !details||typeof details.user_id!=='string'||!AUTH_UUID.test(details.user_id))throw new Error('سجل عضوية غير متطابق مع المحل.')
+    seen.add(row.id)
+    const role=details.role==='manager'||details.role==='cashier'?details.role:undefined
+    const previousRole=details.previous_role==='manager'||details.previous_role==='cashier'?details.previous_role:undefined
+    const status=details.status==='active'||details.status==='suspended'?details.status:undefined
+    const previousStatus=details.previous_status==='active'||details.previous_status==='suspended'?details.previous_status:undefined
+    return {id:row.id,actorUserId:row.actor_user_id,action:row.action as StaffAuditAction,entityId:row.entity_id,targetUserId:details.user_id,createdAt:row.created_at,role,previousRole,status,previousStatus}
+  })
+}
+export async function readStaffAuditEntries(store:Store):Promise<StaffAuditEntry[]>{
+  const {client,verifyOwner}=await verifiedStaffOwner(store)
+  const {data,error}=await client.from('audit_logs')
+    .select('id,store_id,actor_user_id,action,entity_type,entity_id,details,created_at')
+    .eq('store_id',store.id).eq('entity_type','store_membership').in('action',AUDIT_ACTIONS)
+    .order('created_at',{ascending:false}).limit(50)
+  if(error)throw new Error('تعذر قراءة سجل العضويات.')
+  await verifyOwner()
+  return parseStaffAuditEntries(data,store.id)
+}

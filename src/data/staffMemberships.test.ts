@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { isEditableStaffMembership, parseStaffInvitations, parseStaffMemberships } from './staffMemberships'
+import { isEditableStaffMembership, parseStaffInvitations, parseStaffMemberships, parseStaffAuditEntries } from './staffMemberships'
 
 const stamp = '2026-12-01T00:00:00Z'
 const owner = {id:'m-owner',store_id:'shop-a',user_id:'owner-a',role:'owner',status:'active',updated_at:stamp}
@@ -35,4 +35,12 @@ it('parses invitation identity, role and exact expiration, rejects duplicate or 
   const row={id:'60000000-0000-4000-8000-000000000973',store_id:'10000000-0000-4000-8000-000000000971',store_name:'محل',role:'cashier',updated_at:'2026-12-01T00:00:00.123456Z',expires_at:'2026-12-08T00:00:00.123456Z'}
   expect(parseStaffInvitations([row])).toEqual([{id:row.id,storeId:row.store_id,storeName:row.store_name,role:row.role,updatedAt:row.updated_at,expiresAt:row.expires_at}])
   for(const rows of [[row,row],[{...row,role:'owner'}],[{...row,expires_at:row.updated_at}],[{...row,id:'unknown'}]]) expect(()=>parseStaffInvitations(rows)).toThrow()
+})
+
+it('parses owner audit entries without exposing stored session identifiers or unknown details',()=>{
+  const row={id:'70000000-0000-4000-8000-000000000971',store_id:'shop-a',actor_user_id:'00000000-0000-4000-8000-000000000971',entity_id:'60000000-0000-4000-8000-000000000973',entity_type:'store_membership',action:'staff_membership_updated',created_at:'2026-12-01T00:00:00Z',details:{user_id:'00000000-0000-4000-8000-000000000973',role:'cashier',previous_role:'manager',status:'suspended',session_id:'internal'}}
+  const [entry]=parseStaffAuditEntries([row],'shop-a')
+  expect(entry).toMatchObject({role:'cashier',previousRole:'manager',status:'suspended'})
+  expect(JSON.stringify(entry)).not.toContain('internal')
+  expect(()=>parseStaffAuditEntries([row],'shop-b')).toThrow()
 })

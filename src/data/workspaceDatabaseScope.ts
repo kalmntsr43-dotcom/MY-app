@@ -49,13 +49,13 @@ export function ensureWorkspaceDatabaseName(expected:string,storage:Pick<Storage
   reload()
   return false
 }
-export async function verifyOnlineWorkspaceDatabase(userId:string,stillCurrent:()=>boolean):Promise<{ready:boolean;legacyOwner:boolean}> {
+export async function verifyOnlineWorkspaceDatabase(userId:string,stillCurrent:()=>boolean):Promise<{ready:boolean;legacyOwner:boolean;hasMemberships:boolean}> {
   const client=getSupabaseClient()
   const {data,error}=await client.from('store_memberships').select('store_id,role,status').eq('user_id',userId)
   if(error)throw error
   const expected=await deriveWorkspaceDatabaseName(userId,data??[])
   const {data:session,error:sessionError}=await client.auth.getSession()
-  if(sessionError||!stillCurrent()||session.session?.user.id!==userId)return {ready:false,legacyOwner:false}
+  if(sessionError||!stillCurrent()||session.session?.user.id!==userId)return {ready:false,legacyOwner:false,hasMemberships:false}
   const ready=ensureWorkspaceDatabaseName(expected,sessionStorage,()=>window.location.reload())
-  return {ready,legacyOwner:expected===LEGACY}
+  return {ready,legacyOwner:expected===LEGACY,hasMemberships:(data??[]).length>0}
 }

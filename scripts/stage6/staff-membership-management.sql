@@ -51,6 +51,7 @@ begin
       values(p_store_id,v_actor,'staff_membership_updated','store_membership',v_before.id,
         pg_catalog.jsonb_build_object(
           'user_id',v_before.user_id,
+          'session_id',auth.jwt()->>'session_id',
           'previous_role',v_before.role,'role',v_after.role,
           'previous_status',v_before.status,'status',v_after.status));
   end if;
@@ -129,7 +130,7 @@ begin
     values(p_store_id,p_user_id,p_role,'invited') returning * into v_invite;
   insert into public.audit_logs(store_id,actor_user_id,action,entity_type,entity_id,details)
     values(p_store_id,v_actor,'staff_invitation_created','store_membership',v_invite.id,
-      pg_catalog.jsonb_build_object('user_id',p_user_id,'role',p_role));
+      pg_catalog.jsonb_build_object('user_id',p_user_id,'role',p_role,'session_id',auth.jwt()->>'session_id'));
   return pg_catalog.jsonb_build_object('id',v_invite.id,'store_id',v_invite.store_id,'user_id',v_invite.user_id,'role',v_invite.role,'status',v_invite.status,'updated_at',v_invite.updated_at);
 end;
 $$;
@@ -197,7 +198,7 @@ begin
   end if;
   insert into public.audit_logs(store_id,actor_user_id,action,entity_type,entity_id,details)
     values(p_store_id,v_actor,'staff_invitation_'||p_action,'store_membership',v_invite.id,
-      pg_catalog.jsonb_build_object('user_id',v_invite.user_id,'role',v_invite.role));
+      pg_catalog.jsonb_build_object('user_id',v_invite.user_id,'role',v_invite.role,'session_id',auth.jwt()->>'session_id'));
   return pg_catalog.jsonb_build_object('id',v_invite.id,'store_id',p_store_id,
     'user_id',v_invite.user_id,'outcome',p_action);
 end;
