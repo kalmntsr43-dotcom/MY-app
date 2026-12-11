@@ -117,3 +117,11 @@ export async function isDayClosed(storeId: EntityId, dateKey: string): Promise<b
     .filter((close) => close.dateKey === dateKey)
     .first())
 }
+
+/** A close freezes the ledger prefix through its date. Earlier postings
+ * would otherwise silently change the already-certified expected balance. */
+export async function isPostingDateClosed(storeId: EntityId, dateKey: string): Promise<boolean> {
+  validateDateKey(dateKey)
+  return Boolean(await db.dayCloses.where('[storeId+dateKey]')
+    .between([storeId,dateKey],[storeId,'9999-12-31'],true,true).first())
+}

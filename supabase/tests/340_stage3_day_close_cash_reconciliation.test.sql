@@ -1,5 +1,5 @@
 begin;
-select plan(15);
+select plan(18);
 insert into auth.users(id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data,created_at,updated_at)
 values ('00000000-0000-4000-8000-000000000340','authenticated','authenticated','close-cash-340@example.test','',now(),'{}'::jsonb,'{}'::jsonb,now(),now());
 insert into public.stores(id,owner_user_id,name,activity) values ('10000000-0000-4000-8000-000000000340','00000000-0000-4000-8000-000000000340','Close cash ledger','mixed');
@@ -15,6 +15,9 @@ select throws_ok($q$select public.apply_day_close_sync_event('10000000-0000-4000
 select lives_ok($q$select public.apply_day_close_sync_event('10000000-0000-4000-8000-000000000340','50000000-0000-4000-8000-000000000340',date '2026-12-08',1100,1090,-10,null,'stage3-close-340')$q$,'close using historical ledger and report discrepancy');
 select lives_ok($q$select public.apply_day_close_sync_event('10000000-0000-4000-8000-000000000340','50000000-0000-4000-8000-000000000340',date '2026-12-08',1100,1090,-10,null,'stage3-close-340')$q$,'exact close replay remains valid');
 select throws_ok($q$select public.post_inventory_damage('10000000-0000-4000-8000-000000000340','20000000-0000-4000-8000-000000000340',date '2026-12-08',1,'stage3-close-damage-340',null)$q$,'P0001','inventory_day_closed','damage rejected on closed date');
+select throws_ok($q$select public.post_inventory_damage('10000000-0000-4000-8000-000000000340','20000000-0000-4000-8000-000000000340',date '2026-12-07',1,'stage4-prefix-damage-340',null)$q$,'P0001','inventory_day_closed','earlier damage rejected by closed prefix');
+select throws_ok($q$select public.post_expense('10000000-0000-4000-8000-000000000340',date '2026-12-07',10,'transport','stage4-prefix-expense-340',null)$q$,'P0001','inventory_day_closed','earlier expense rejected by closed prefix');
+select is((select count(*)::integer from public.expenses where store_id='10000000-0000-4000-8000-000000000340'),0,'prefix rejection rolls back expense');
 select throws_ok($q$select public.post_stock_count('10000000-0000-4000-8000-000000000340','20000000-0000-4000-8000-000000000340',date '2026-12-08',2,'stage3-close-count-340',null)$q$,'P0001','inventory_day_closed','count rejected on closed date');
 select throws_ok($q$select public.cancel_sale('10000000-0000-4000-8000-000000000340',(select id from public.sales where store_id='10000000-0000-4000-8000-000000000340' and idempotency_key='stage3-close-sale-340'),date '2026-12-08','test cancellation','stage3-close-cancel-340')$q$,'P0001','inventory_day_closed','sale cancellation rejected on closed date');
 select throws_ok($q$select public.post_sale_return('10000000-0000-4000-8000-000000000340',(select id from public.sales where store_id='10000000-0000-4000-8000-000000000340' and idempotency_key='stage3-close-sale-340'),date '2026-12-08','cash',jsonb_build_array(jsonb_build_object('sale_line_id','30000000-0000-4000-8000-000000000340','quantity',1)),'stage3-close-return-340',null)$q$,'P0001','inventory_day_closed','sale return rejected on closed date');

@@ -239,3 +239,12 @@ it('rounds large proportional wages exactly without intermediate floating point 
   expect(calculateEmployeeWage({frequency:'weekly',amountYer:Number.MAX_SAFE_INTEGER,standardUnitsPerPeriod:5},2)).toBe(3602879701896396)
   expect(() => calculateEmployeeWage({frequency:'daily',amountYer:Number.MAX_SAFE_INTEGER,standardUnitsPerPeriod:1},2)).toThrow('النطاق الآمن')
 })
+
+it('blocks employee cash postings into a previously closed ledger prefix', async () => {
+  await postEmployeeMovement({storeId:'store-1',employeeId:'employee-1',movementType:'bonus_accrual',amountYer:1000,dateKey:'2026-12-07',description:'bonus'})
+  await db.dayCloses.put({id:'closed',storeId:'store-1',dateKey:'2026-12-09',createdAt:timestamp,updatedAt:timestamp,expectedCash:5000,actualCash:5000,difference:0,idempotencyKey:'closed'})
+  await expect(postEmployeeMovement({storeId:'store-1',employeeId:'employee-1',movementType:'payment',amountYer:500,dateKey:'2026-12-08',description:'pay'})).rejects.toThrow('تم إقفال هذا اليوم')
+  expect(await db.employeeLedgerEntries.count()).toBe(1)
+  expect(await db.cashMovements.count()).toBe(0)
+  expect((await db.cashAccounts.get('cash-1'))?.balance).toBe(5000)
+})

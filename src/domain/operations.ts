@@ -1,7 +1,7 @@
 import { db } from '../data/db'
 import { enqueueSyncEvent } from '../data/syncOutbox'
 import { adenDateKey } from './ledger'
-import { isDayClosed } from './closing'
+import { isPostingDateClosed } from './closing'
 import { proportionalAllocation } from './money'
 import { buildStoreReport } from './reports'
 import { allocateStockCost, calculateLastKnownCost, calculatePerKilogramLineTotal, normalizeStockQuantity } from './quantity'
@@ -234,8 +234,8 @@ function restoredSimpleStockValue(currentQuantity: number, currentValue: number,
 
 async function assertDayOpen(storeId: EntityId, dateKey?: string) {
   const resolved = dateKey ?? adenDateKey()
-  if (await isDayClosed(storeId, resolved)) {
-    throw new Error('تم إقفال هذا اليوم؛ نفذ التصحيح بقيد بتاريخ اليوم الحالي')
+  if (await isPostingDateClosed(storeId, resolved)) {
+    throw new Error('تم إقفال هذا اليوم أو فترة لاحقة؛ نفذ التصحيح بقيد في فترة مفتوحة')
   }
 }
 

@@ -1,5 +1,6 @@
 import { db } from '../data/db'
 import { sumSafeIntegers } from './money'
+import { isPostingDateClosed } from './closing'
 import type { CashMovement, Employee, EmployeeLedgerEntry, EmployeeMovementType, EmployeePayTerm, EmployeeWorkEntry, EmployeeWorkUnit } from './types'
 
 const nowIso = () => new Date().toISOString()
@@ -247,6 +248,7 @@ export async function approveWork(storeId: string, workEntryId: string): Promise
 }
 
 async function postEmployeeCash(entry: EmployeeLedgerEntry, type: CashMovement['type'], direction: CashMovement['direction']) {
+  if (await isPostingDateClosed(entry.storeId,entry.dateKey)) throw new Error('تم إقفال هذا اليوم أو فترة لاحقة؛ لا يمكن تسجيل حركة نقدية للموظف')
   const cash = await db.cashAccounts.where('storeId').equals(entry.storeId).first()
   if (!cash) throw new Error('افتح الصندوق أولاً قبل تسجيل حركة نقدية.')
   if (!Number.isSafeInteger(cash.balance)) throw new Error('رصيد الصندوق غير صالح.')
@@ -262,7 +264,7 @@ export async function postEmployeeMovement(input: { storeId: string; employeeId:
   if (!input.description.trim()) throw new Error('اكتب ملاحظة عن العملية.')
   const idempotencyKey = input.idempotencyKey?.trim() || id()
   if (idempotencyKey.length > 160) throw new Error('مفتاح الحركة أطول من الحد المسموح.')
-  return db.transaction('rw', [db.employees, db.employeeLedgerEntries, db.cashAccounts, db.cashMovements], async () => {
+  return db.transaction('rw', [db.employees, db.employeeLedgerEntries, db.cashAccounts, db.cashMovements, db.dayCloses], async () => {
     const employee = await db.employees.get(input.employeeId)
     if (!employee || employee.storeId !== input.storeId || employee.status !== 'active') throw new Error('الموظف غير نشط أو لا يتبع هذا المحل.')
     const duplicate = await db.employeeLedgerEntries.where('[storeId+idempotencyKey]').equals([input.storeId, idempotencyKey]).first()
@@ -304,7 +306,7 @@ export async function postEmployeeMovement(input: { storeId: string; employeeId:
 
 export async function reverseEmployeeMovement(storeId: string, employeeId: string, originalId: string, reason: string): Promise<EmployeeLedgerEntry> {
   if (typeof reason !== 'string' || !reason.trim()) throw new Error('اكتب سبب تصحيح العملية حتى يبقى حساب العامل واضحاً.')
-  return db.transaction('rw', [db.employeeLedgerEntries, db.employeeWorkEntries, db.cashAccounts, db.cashMovements], async () => {
+  return db.transaction('rw', [db.employeeLedgerEntries, db.employeeWorkEntries, db.cashAccounts, db.cashMovements, db.dayCloses], async () => {
     const original = await db.employeeLedgerEntries.get(originalId)
     if (!original || original.storeId !== storeId || original.employeeId !== employeeId || original.movementType === 'reversal') throw new Error('الحركة الأصلية غير صالحة للعكس.')
     const already = await db.employeeLedgerEntries.where('reversalOfId').equals(originalId).first()

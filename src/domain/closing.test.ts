@@ -131,3 +131,14 @@ describe('Stage 4 — atomic cash close and replay', () => {
     expect(await db.cashAccounts.where('storeId').equals('empty').count()).toBe(0)
   })
 })
+
+it('freezes the historical cash prefix, but permits a new later-date transaction', async () => {
+  const timestamp=new Date().toISOString()
+  await db.stores.put({id:'prefix',storeId:'prefix',createdAt:timestamp,updatedAt:timestamp,name:'محل',activity:'grocery',role:'owner',preventNegativeStock:true})
+  await openCash({storeId:'prefix',openingBalance:100,dateKey:'2026-12-05',idempotencyKey:'stage4-prefix-opening'})
+  await closeDay('prefix',100,undefined,'2026-12-08','00000000-0000-4000-8000-000000000450')
+  await expect(createExpense({storeId:'prefix',amount:10,category:'نقل',dateKey:'2026-12-07',idempotencyKey:'stage4-prefix-blocked'})).rejects.toThrow('تم إقفال هذا اليوم')
+  await createExpense({storeId:'prefix',amount:10,category:'نقل',dateKey:'2026-12-09',idempotencyKey:'stage4-prefix-open'})
+  expect((await db.cashAccounts.where('storeId').equals('prefix').first())?.balance).toBe(90)
+  expect((await db.dayCloses.where('storeId').equals('prefix').first())?.expectedCash).toBe(100)
+})

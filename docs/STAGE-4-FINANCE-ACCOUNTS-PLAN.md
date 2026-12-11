@@ -54,3 +54,6 @@ Preserve aggregate balance reconciliation against all debts, but allocate only d
 
 ## Finance browser acceptance
 Extend the existing phone-sized Chromium fixture and journey with the actual cash, debt and report screens: expense double click, withdrawal, customer and supplier settlement, supplier opening balance, CSV download, exact day close and rejected post-close expense. Test-only fixture; no production data or UI routes added. CI pending.
+
+## Closed ledger prefix policy
+Engineering decision: a dated close certifies cash through its business date; later backdating would invalidate that certificate. Reuse the existing local and cloud day-close guards to reject new postings on or before any later close, not just exact same date. Keep completed replays, original close values and later-date transactions. Employee cash movements use the same local guard inside their write transaction; payroll accrual itself does not change cash. SQL and local regression tests cover earlier rejection and later allowed posting. Existing data not rewritten. CI/live migration pending.
