@@ -70,6 +70,23 @@ export function RestaurantScreen({ store }: Props) {
     } catch { return null }
   })
 
+  useEffect(() => {
+    if (!pendingOrderAttempt) return
+    try {
+      const draft = JSON.parse(pendingOrderAttempt.fingerprint)
+      if (!Array.isArray(draft.lines) || draft.lines.length === 0) return
+      setCart(draft.lines)
+      setCustomerLabel(typeof draft.customerLabel === 'string' ? draft.customerLabel : '')
+      setTableLabel(typeof draft.tableLabel === 'string' ? draft.tableLabel : '')
+      setOrderNote(typeof draft.note === 'string' ? draft.note : '')
+      setNotice('تم استعادة طلب معلق. أعد إرسال الطلب نفسه للتحقق من حفظه دون تكرار.')
+    } catch {
+      setOrderError('تعذر استعادة تفاصيل الطلب المعلق.')
+    }
+    // Restore only when this store's screen mounts, not during a submission.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [store.id])
+
   const activeItems = useMemo(() => workspace.menuItems.filter((item) => item.active), [workspace.menuItems])
 
   useEffect(() => {
@@ -189,6 +206,9 @@ export function RestaurantScreen({ store }: Props) {
       }
       createRestaurantOrder(workspace, input)
       const fingerprint = JSON.stringify(input)
+      if (pendingOrderAttempt && pendingOrderAttempt.fingerprint !== fingerprint) {
+        throw new Error('يوجد طلب سابق غير مؤكد. أعد تفاصيله الأصلية وأرسله قبل تسجيل طلب جديد.')
+      }
       const idempotencyKey = pendingOrderAttempt?.fingerprint === fingerprint
         ? pendingOrderAttempt.key
         : crypto.randomUUID()
