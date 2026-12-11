@@ -1231,3 +1231,15 @@ input:focus, select:focus, textarea:focus {
 .workspace-layout-option { color:var(--muted); transition:background-color 120ms ease,color 120ms ease; }
 .workspace-layout-option[aria-pressed="true"] { background:var(--control-primary); color:var(--control-ink); }
 .workspace-layout-option:focus-visible { outline:2px solid var(--control-focus); outline-offset:2px; }
+
+/* Appearance preferences and palette-aware dashboard. */
+.appearance-preference { display:flex; align-items:center; justify-content:space-between; gap:16px; min-height:48px; border-top:1px solid var(--line); padding-block:12px; }
+.appearance-preference input { width:22px; height:22px; accent-color:var(--control-primary); }
+:root[data-text-size="large"] { font-size:112.5%; }
+.dashboard-orbit { animation:dashboard-orbit-spin 8s linear infinite; transform-origin:0 0; }
+@keyframes dashboard-orbit-spin { to { transform:rotate(360deg); } }
+:root[data-motion="off"] .dashboard-orbit { animation:none; }
+@media(prefers-reduced-motion:reduce) { .dashboard-orbit { animation:none; } }
+:root[data-palette="ocean"] .dashboard-hero { background:linear-gradient(125deg,#102B42,#24578A) !important; }
+:root[data-palette="violet"] .dashboard-hero { background:linear-gradient(125deg,#29243F,#65438A) !important; }
+:root[data-palette="copper"] .dashboard-hero { background:linear-gradient(125deg,#352B29,#93451D) !important; }
