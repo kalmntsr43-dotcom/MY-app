@@ -113,6 +113,10 @@ try {
   assert.equal(state.cash.balance,820)
   await page.getByRole('link',{name:'اختبار التقارير'}).click()
   await page.getByText('رصيد نهاية الفترة (حسب الحركات)',{exact:true}).waitFor()
+  for (const label of ['ديون العملاء في نهاية الفترة','ديون الموردين في نهاية الفترة']) {
+    const card = page.getByText(label,{exact:true}).locator('..')
+    assert.match(await card.innerText(), /40/)
+  }
   assert.equal(await page.getByText('رصيد الصندوق الحالي لا يتطابق مع سجل الحركات.',{exact:false}).count(),0)
   const download=page.waitForEvent('download')
   await page.getByRole('button',{name:'تصدير CSV'}).click()

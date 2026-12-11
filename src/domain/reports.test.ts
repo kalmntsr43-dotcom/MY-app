@@ -414,3 +414,43 @@ it('only combines linked payroll when its cloud and local ledger versions agree'
   await db.syncCursors.delete('s1')
   expect(await buildStoreReport('s1','custom',new Date(),range,{linked:[wage]})).toMatchObject({payrollExpense:null,payrollSyncMismatch:true})
 })
+
+it('keeps cancelled credit invoices outstanding until their actual reversal date',async()=>{
+  const timestamp='2026-12-05T00:00:00Z'
+  const b={storeId:'s1',createdAt:timestamp,updatedAt:timestamp}
+  await db.customers.put({...b,id:'c',name:'عميل',creditLimit:500,balance:0})
+  await db.suppliers.put({...b,id:'s',name:'مورد',balance:0})
+  await db.sales.put({...b,id:'sale',customerId:'c',dateKey:'2026-12-05',status:'cancelled',idempotencyKey:'sale',subtotal:100,discount:0,total:100,cashPaid:0,creditPaid:100,lines:[]})
+  await db.purchases.put({...b,id:'purchase',supplierId:'s',dateKey:'2026-12-05',status:'cancelled',idempotencyKey:'purchase',total:80,cashPaid:0,creditPaid:80,lines:[]})
+  await db.debts.bulkPut([
+    {...b,id:'c-debt',partyType:'customer',partyId:'c',referenceId:'sale',dateKey:'2026-12-05',originalAmount:100,remainingAmount:0,settled:true},
+    {...b,id:'s-debt',partyType:'supplier',partyId:'s',referenceId:'purchase',dateKey:'2026-12-05',originalAmount:80,remainingAmount:0,settled:true},
+  ])
+  await db.stockMovements.bulkPut([
+    {...b,id:'sale-cancel',dateKey:'2026-12-07',type:'sale_cancel',referenceId:'sale',productId:'p',quantityChange:1,costImpact:0},
+    {...b,id:'purchase-cancel',dateKey:'2026-12-08',type:'purchase_cancel',referenceId:'purchase',productId:'p',quantityChange:-1,costImpact:0},
+  ])
+  const report=(end:string)=>buildStoreReport('s1','custom',new Date(),{start:'2026-12-05',end})
+  expect(await report('2026-12-06')).toMatchObject({periodClosingCustomerDebt:100,periodClosingSupplierDebt:80})
+  expect(await report('2026-12-07')).toMatchObject({periodClosingCustomerDebt:0,periodClosingSupplierDebt:80})
+  expect(await report('2026-12-08')).toMatchObject({periodClosingCustomerDebt:0,periodClosingSupplierDebt:0})
+  await db.stockMovements.delete('purchase-cancel')
+  expect(await report('2026-12-06')).toMatchObject({periodClosingCustomerDebt:100,periodClosingSupplierDebt:null})
+})
+
+it('matches linked payroll using canonical sync identity including reversal references',async()=>{
+  const timestamp='2026-12-06T00:00:00Z'
+  const wage={id:'local-wage',storeId:'s1',employeeId:'local-employee',createdAt:timestamp,updatedAt:timestamp,dateKey:'2026-12-06',movementType:'bonus_accrual' as const,amountYer:75,payableDelta:75,advanceBalanceDelta:0,description:'bonus',idempotencyKey:'wage'}
+  const reversal={...wage,id:'local-reversal',movementType:'reversal' as const,dateKey:'2026-12-07',payableDelta:-75,reversalOfId:'local-wage',idempotencyKey:'reversal'}
+  await db.employeeLedgerEntries.bulkPut([wage,reversal])
+  await db.syncCursors.put({storeId:'s1',revision:5,updatedAt:timestamp})
+  await db.syncEntityMappings.bulkPut([
+    {id:'m1',storeId:'s1',entityType:'employeeLedgerEntry',localId:'local-wage',remoteId:'cloud-wage',createdAt:timestamp,updatedAt:timestamp},
+    {id:'m2',storeId:'s1',entityType:'employeeLedgerEntry',localId:'local-reversal',remoteId:'cloud-reversal',createdAt:timestamp,updatedAt:timestamp},
+    {id:'m3',storeId:'s1',entityType:'employee',localId:'local-employee',remoteId:'cloud-employee',createdAt:timestamp,updatedAt:timestamp},
+  ])
+  const remote=[{...wage,id:'cloud-wage',employeeId:'cloud-employee'},{...reversal,id:'cloud-reversal',employeeId:'cloud-employee',reversalOfId:'cloud-wage'}]
+  const range={start:'2026-12-07',end:'2026-12-07'}
+  expect(await buildStoreReport('s1','custom',new Date(),range,{linked:remote})).toMatchObject({payrollExpense:-75,profitAfterPayroll:75,payrollSyncMismatch:false})
+  expect(await buildStoreReport('s1','custom',new Date(),range,{linked:[remote[0],{...remote[1],reversalOfId:'other'}]})).toMatchObject({payrollExpense:null,payrollSyncMismatch:true})
+})
