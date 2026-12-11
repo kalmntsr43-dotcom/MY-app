@@ -1,6 +1,6 @@
 import { db } from '../data/db'
 import { sumSafeIntegers } from './money'
-import type { Employee, EmployeeLedgerEntry, EmployeeMovementType, EmployeePayTerm, EmployeeWorkEntry, EmployeeWorkUnit } from './types'
+import type { CashMovement, Employee, EmployeeLedgerEntry, EmployeeMovementType, EmployeePayTerm, EmployeeWorkEntry, EmployeeWorkUnit } from './types'
 
 const nowIso = () => new Date().toISOString()
 const dateKey = () => nowIso().slice(0, 10)
@@ -245,12 +245,23 @@ export async function approveWork(storeId: string, workEntryId: string): Promise
   })
 }
 
+async function postEmployeeCash(entry: EmployeeLedgerEntry, type: CashMovement['type'], direction: CashMovement['direction']) {
+  const cash = await db.cashAccounts.where('storeId').equals(entry.storeId).first()
+  if (!cash) throw new Error('افتح الصندوق أولاً قبل تسجيل حركة نقدية.')
+  if (!Number.isSafeInteger(cash.balance)) throw new Error('رصيد الصندوق غير صالح.')
+  const balance = cash.balance + (direction === 'in' ? entry.amountYer : -entry.amountYer)
+  if (!Number.isSafeInteger(balance)) throw new Error('المبلغ يتجاوز الحد الحسابي.')
+  if (balance < 0) throw new Error('المبلغ أكبر من الموجود في الصندوق.')
+  await db.cashAccounts.put({ ...cash, balance, updatedAt: entry.updatedAt })
+  await db.cashMovements.add({ id: id(), storeId: entry.storeId, createdAt: entry.createdAt, updatedAt: entry.updatedAt, dateKey: entry.dateKey, type, direction, amount: entry.amountYer, referenceId: entry.id, description: entry.description })
+}
+
 export async function postEmployeeMovement(input: { storeId: string; employeeId: string; movementType: Exclude<EmployeeMovementType, 'wage_accrual' | 'reversal'>; amountYer: number; dateKey: string; description: string; reason?: string; paymentChannel?: string; idempotencyKey?: string }): Promise<EmployeeLedgerEntry> {
   if (!validMoney(input.amountYer)) throw new Error('اكتب مبلغاً أكبر من صفر بالريال اليمني، بدون كسور.')
   if (!input.description.trim()) throw new Error('اكتب ملاحظة عن العملية.')
   const idempotencyKey = input.idempotencyKey?.trim() || id()
   if (idempotencyKey.length > 160) throw new Error('مفتاح الحركة أطول من الحد المسموح.')
-  return db.transaction('rw', db.employees, db.employeeLedgerEntries, async () => {
+  return db.transaction('rw', [db.employees, db.employeeLedgerEntries, db.cashAccounts, db.cashMovements], async () => {
     const employee = await db.employees.get(input.employeeId)
     if (!employee || employee.storeId !== input.storeId || employee.status !== 'active') throw new Error('الموظف غير نشط أو لا يتبع هذا المحل.')
     const duplicate = await db.employeeLedgerEntries.where('[storeId+idempotencyKey]').equals([input.storeId, idempotencyKey]).first()
@@ -282,6 +293,9 @@ export async function postEmployeeMovement(input: { storeId: string; employeeId:
         payableDelta = -input.amountYer; advanceBalanceDelta = -input.amountYer; break
     }
     const ledger = makeLedger({ storeId: input.storeId, employeeId: input.employeeId, movementType: input.movementType, amountYer: input.amountYer, payableDelta, advanceBalanceDelta, dateKey: input.dateKey, description: input.description.trim(), ...(input.reason?.trim() ? { reason: input.reason.trim() } : {}), ...(input.paymentChannel ? { paymentChannel: input.paymentChannel } : {}), idempotencyKey })
+    if (input.movementType === 'payment') await postEmployeeCash(ledger, 'employee_payment', 'out')
+    if (input.movementType === 'advance_issued') await postEmployeeCash(ledger, 'employee_advance_issued', 'out')
+    if (input.movementType === 'advance_repayment') await postEmployeeCash(ledger, 'employee_advance_repayment', 'in')
     await db.employeeLedgerEntries.add(ledger)
     return ledger
   })
@@ -289,7 +303,7 @@ export async function postEmployeeMovement(input: { storeId: string; employeeId:
 
 export async function reverseEmployeeMovement(storeId: string, employeeId: string, originalId: string, reason: string): Promise<EmployeeLedgerEntry> {
   if (typeof reason !== 'string' || !reason.trim()) throw new Error('اكتب سبب تصحيح العملية حتى يبقى حساب العامل واضحاً.')
-  return db.transaction('rw', db.employeeLedgerEntries, db.employeeWorkEntries, async () => {
+  return db.transaction('rw', [db.employeeLedgerEntries, db.employeeWorkEntries, db.cashAccounts, db.cashMovements], async () => {
     const original = await db.employeeLedgerEntries.get(originalId)
     if (!original || original.storeId !== storeId || original.employeeId !== employeeId || original.movementType === 'reversal') throw new Error('الحركة الأصلية غير صالحة للعكس.')
     const already = await db.employeeLedgerEntries.where('reversalOfId').equals(originalId).first()
@@ -303,6 +317,8 @@ export async function reverseEmployeeMovement(storeId: string, employeeId: strin
     }
     const timestamp = nowIso()
     const reversal = makeLedger({ storeId, employeeId, movementType: 'reversal', amountYer: original.amountYer, payableDelta: -original.payableDelta, advanceBalanceDelta: -original.advanceBalanceDelta, dateKey: dateKey(), relatedEntryId: original.id, reversalOfId: original.id, description: 'عكس حركة سابقة', reason: reason.trim(), idempotencyKey: id() })
+    const originalCash = await db.cashMovements.where('referenceId').equals(original.id).filter(row => row.storeId === storeId && ['employee_payment', 'employee_advance_issued', 'employee_advance_repayment'].includes(row.type)).first()
+    if (originalCash) await postEmployeeCash(reversal, 'employee_reversal', originalCash.direction === 'in' ? 'out' : 'in')
     await db.employeeLedgerEntries.add(reversal)
     if (original.workEntryId) await db.employeeWorkEntries.update(original.workEntryId, { status: 'reversed', reversedByEntryId: reversal.id, updatedAt: timestamp })
     return reversal
