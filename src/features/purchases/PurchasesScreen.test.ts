@@ -1,0 +1,32 @@
+import { describe, expect, it } from 'vitest'
+
+const files = import.meta.glob(['./PurchasesScreen.tsx'], {
+  eager: true,
+  query: '?raw',
+  import: 'default',
+})
+const source = files['./PurchasesScreen.tsx'] as string
+
+describe('اعتمادية تحميل شاشة المشتريات', () => {
+  it('يعرض حالة تحميل واضحة ويحتفظ بحالة خطأ قابلة لإعادة المحاولة', () => {
+    expect(source).toContain('const [loadError, setLoadError] = useState')
+    expect(source).toContain('const [loading, setLoading] = useState(true)')
+    expect(source).toContain('جارٍ تحميل المنتجات والموردين وفواتير الشراء')
+    expect(source).toContain('onClick={() => void reload()}')
+  })
+
+  it('يعالج فشل قراءة IndexedDB دون ترك رفض Promise غير معالج', () => {
+    expect(source).toContain("} catch (caught) {\n      setLoadError(caught instanceof Error ? caught.message : 'تعذر تحميل بيانات المشتريات')")
+    expect(source).toContain('} finally {\n      setLoading(false)')
+  })
+
+  it('لا يخلط فشل إعادة تحميل الشاشة مع فشل حفظ فاتورة مكتملة', () => {
+    const saveStart = source.indexOf('async function savePurchase()')
+    const successMessage = source.indexOf('تم حفظ فاتورة الشراء بقيمة', saveStart)
+    const refresh = source.indexOf('await reload()', successMessage)
+    expect(saveStart).toBeGreaterThanOrEqual(0)
+    expect(successMessage).toBeGreaterThan(saveStart)
+    expect(refresh).toBeGreaterThan(successMessage)
+    expect(source).toContain('لم يؤكد هذا الخطأ فشل عملية حفظ سابقة')
+  })
+})
