@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { getActorBoundSupabaseClient, getSupabaseClient } from '../../supabaseClient'
 import { SUBSCRIPTION_PLANS, parseActivationDuration, subscriptionDurationLabel } from '../../domain/subscriptionPlans'
 import { ActivationManagementPanel } from './ActivationManagementPanel'
+import { PlatformOverviewPanel } from './PlatformOverviewPanel'
 import { filterAccountAccessRows, isAccountExpiringSoon, parseAccountAccessRows, type AccountAccessRow } from './accountAccessParser'
 
 type AccountRow = AccountAccessRow
@@ -144,6 +145,7 @@ export function AdminScreen({userId}:{userId:string}) {
         </div>
       </header>
 
+      <PlatformOverviewPanel userId={userId} revision={managementRevision} />
       <section className="mt-5 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_10px_28px_rgba(16,36,58,0.04)] sm:p-6 dark:border-slate-700 dark:bg-[#0b2035]">
         <div className="mb-4">
           <h2 className="font-extrabold text-[#16324F] dark:text-slate-100">إنشاء كود تفعيل</h2>

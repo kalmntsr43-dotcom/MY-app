@@ -113,6 +113,15 @@ jobs:
           cmp scripts/stage7/subscription-admin-management.sql "${admin[0]}"
           cp scripts/stage7/account-entitlement-guard.test.sql supabase/tests/493_stage7_account_entitlement_guard.test.sql
           cp scripts/stage7/activation-management.test.sql supabase/tests/494_stage7_activation_management.test.sql
+      - name: Prepare Stage 8 platform overview candidate and isolated tests
+        run: |
+          set -Eeuo pipefail
+          shopt -s nullglob
+          supabase migration new stage8_platform_overview
+          files=(supabase/migrations/*_stage8_platform_overview.sql)
+          test "${#files[@]}" -eq 1
+          cp scripts/stage8/platform-overview.sql "${files[0]}"
+          cp scripts/stage8/platform-overview.test.sql supabase/tests/495_stage8_platform_overview.test.sql
       - name: Apply every migration from an empty database
         run: supabase db reset --local
       - name: Report SECURITY DEFINER privileges on isolated local database

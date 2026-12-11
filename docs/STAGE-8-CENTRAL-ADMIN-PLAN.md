@@ -1,0 +1,10 @@
+# Stage 8 — Central platform administration
+Status: OPEN — initial implementation on master, candidate not live.
+Baseline 3f826855501179bcaa40f02e4d3fcd6adb4750bf. Stage 7 engineering scope closed with both canonical migrations; hosted admin recovery, Google and SMTP release gates remain open. No Vercel deployment or live fixtures.
+## Reuse audit
+Eight scoped old refs (backup, auth/onboarding, audit remediation, navigation, notifications, UX, master integration) compared by admin-related path and blob inventories. No missing admin source/migration path in those inventories. Existing AdminRoute/AdminScreen, entitlement states/search, monthly/annual codes, disable, audit, account block/unblock and actor-bound RPC checks reused. No duplicate admin page or entitlement table.
+## Scope and acceptance
+1. Authoritative platform overview: all stores, new in last 30 days, completed setup, counts by owner entitlement and activity; account totals; issued/available codes and redemption counts by duration. Do not infer current subscription plan from cumulative code usage. No financial totals or individual merchant data in aggregate. Read-only RPC guarded by system-admin permission, deny non-admin and anon, strict client parser, responsive view and error states. Candidate and 9 pgTAP assertions and unit tests authored. CI pending.
+2. Paginated store directory and account administration at scale; search/filter; no cross-tenant business ledger access. Reuse existing mutation RPCs.
+3. Platform operational health: scoped non-sensitive error metrics, diagnose existing logs before new telemetry; no secret payloads.
+4. Administrative permissions, regression and browser acceptance; reconcile aggregates with authoritative database counts; only apply exact green candidate after parity checks. Do not modify admin account state or assume new prices, quotas or roles.
