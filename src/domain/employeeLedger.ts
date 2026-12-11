@@ -1,4 +1,5 @@
 import { db } from '../data/db'
+import { sumSafeIntegers } from './money'
 import type { Employee, EmployeeLedgerEntry, EmployeeMovementType, EmployeePayTerm, EmployeeWorkEntry, EmployeeWorkUnit } from './types'
 
 const nowIso = () => new Date().toISOString()
@@ -91,6 +92,20 @@ export function summarizeEmployeeLedger(rows: EmployeeLedgerEntry[]): EmployeeBa
     sum.advanceBalance += row.advanceBalanceDelta;
     return sum;
   }, empty);
+}
+
+/** Period payroll expense, using complete ledger history to resolve reversals. */
+export function calculatePeriodPayrollExpense(rows: EmployeeLedgerEntry[], storeId: string, start: string, end: string): number {
+  const scoped = rows.filter(row => row.storeId === storeId)
+  summarizeEmployeeLedger(scoped)
+  const byId = new Map(scoped.map(row => [row.id, row]))
+  return sumSafeIntegers(scoped.filter(row => row.dateKey >= start && row.dateKey <= end).map(row => {
+    const source = row.movementType === 'reversal' ? byId.get(row.reversalOfId!)! : row
+    const sign = row.movementType === 'reversal' ? -1 : 1
+    if (source.movementType === 'wage_accrual' || source.movementType === 'bonus_accrual') return sign * source.amountYer
+    if (source.movementType === 'deduction') return -sign * source.amountYer
+    return 0
+  }))
 }
 
 export async function listEmployees(storeId: string): Promise<Employee[]> {
