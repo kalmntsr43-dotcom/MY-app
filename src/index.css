@@ -1452,7 +1452,7 @@ textarea.ui-field { resize:vertical; }
 @keyframes report-line-reveal { from { stroke-dashoffset: 1200; opacity: .3; } to { stroke-dashoffset: 0; opacity: 1; } }
 :root.dark .report-chart-panel { background: radial-gradient(ellipse at 92% 0%, rgba(143,200,179,.08), transparent 42%), var(--ds-surface) !important; }
 :root[data-motion="off"] .report-trend-svg polyline { animation:none !important; }
-:root[data-motion="off"] :is(.report-series-toggle,.report-trend-svg circle) { transition:none !important; transform:none !important; }
+:root[data-motion="off"] :is(.report-series-toggle,.report-trend-svg circle,.report-cash-bar) { transition:none !important; transform:none !important; }
 @media (prefers-reduced-motion: reduce) {
   .report-trend-svg polyline { animation: none !important; }
   .report-series-toggle, .report-trend-svg circle { transition: none !important; transform:none !important; }
