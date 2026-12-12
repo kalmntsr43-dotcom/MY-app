@@ -221,13 +221,13 @@ export function CashScreen({ store }: Props) {
         </div>
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-[1fr_1fr_1.2fr_auto]">
           <label className="text-xs font-semibold text-slate-600 dark:text-slate-300">المبلغ · ر.ي
-            <input inputMode="numeric" className="mt-2 min-h-12 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm dark:border-slate-600 dark:bg-[#0B1D30]" placeholder="أدخل المبلغ" value={amount} onChange={(event) => setAmount(event.target.value)} />
+            <input inputMode="numeric" className="ui-field mt-2 text-sm" placeholder="أدخل المبلغ" value={amount} onChange={(event) => setAmount(event.target.value)} />
           </label>
           <label className="text-xs font-semibold text-slate-600 dark:text-slate-300">تصنيف المصروف
-            <input className="mt-2 min-h-12 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm dark:border-slate-600 dark:bg-[#0B1D30]" placeholder="مثلاً: كهرباء أو نقل" value={category} onChange={(event) => setCategory(event.target.value)} />
+            <input className="ui-field mt-2 text-sm" placeholder="مثلاً: كهرباء أو نقل" value={category} onChange={(event) => setCategory(event.target.value)} />
           </label>
           <label className="text-xs font-semibold text-slate-600 dark:text-slate-300">ملاحظة (اختياري)
-            <input className="mt-2 min-h-12 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm dark:border-slate-600 dark:bg-[#0B1D30]" placeholder="تفاصيل إضافية" value={note} onChange={(event) => setNote(event.target.value)} />
+            <input className="ui-field mt-2 text-sm" placeholder="تفاصيل إضافية" value={note} onChange={(event) => setNote(event.target.value)} />
           </label>
           <div className="grid grid-cols-2 gap-2 self-end">
             <button type="button" disabled={savingAction !== null} aria-busy={savingAction === 'expense'} className="ui-button ui-button-primary " onClick={() => void addExpense(false)}>{savingAction === 'expense' && <span className="ui-button-spinner" aria-hidden="true" />}{savingAction === 'expense' ? 'جارٍ الحفظ...' : 'تسجيل مصروف'}</button>
@@ -250,10 +250,10 @@ export function CashScreen({ store }: Props) {
         ) : (
           <div className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-[1fr_1.3fr_auto]">
             <label className="text-xs font-semibold text-slate-600 dark:text-slate-300">النقد الفعلي الموجود · ر.ي
-              <input inputMode="numeric" className="mt-2 min-h-12 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm dark:border-slate-600 dark:bg-[#0B1D30]" placeholder="عدّ النقد وأدخل المبلغ" value={actual} onChange={(event) => setActual(event.target.value)} />
+              <input inputMode="numeric" className="ui-field mt-2 text-sm" placeholder="عدّ النقد وأدخل المبلغ" value={actual} onChange={(event) => setActual(event.target.value)} />
             </label>
             <label className="text-xs font-semibold text-slate-600 dark:text-slate-300">ملاحظة الإقفال
-              <input className="mt-2 min-h-12 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm dark:border-slate-600 dark:bg-[#0B1D30]" placeholder="ملاحظة اختيارية" value={closeNote} onChange={(event) => setCloseNote(event.target.value)} />
+              <input className="ui-field mt-2 text-sm" placeholder="ملاحظة اختيارية" value={closeNote} onChange={(event) => setCloseNote(event.target.value)} />
             </label>
             <button type="button" disabled={savingAction !== null} aria-busy={savingAction === 'close'} className="ui-button ui-button-primary self-end " onClick={closeToday}>{savingAction === 'close' && <span className="ui-button-spinner" aria-hidden="true" />}{savingAction === 'close' ? 'جارٍ إقفال اليوم...' : 'مطابقة وإقفال اليوم'}</button>
           </div>
