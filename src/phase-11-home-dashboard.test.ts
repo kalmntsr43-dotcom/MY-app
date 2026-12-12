@@ -16,7 +16,7 @@ describe('phase 11 home dashboard experience', () => {
   })
 
   it('keeps daily actions permission-filtered and ahead of the financial summary', () => {
-    for (const route of ['/pos', '/pos?payment=credit', '/debts#collect-payment', '/cash#record-expense', '/purchases', '/returns#record-return', '/products', '/inventory']) {
+    for (const route of ['/pos', '/pos?payment=credit', '/debts#collect-payment', '/cash#record-expense', '/purchases#purchase-items', '/returns#record-return', '/products', '/inventory']) {
       expect(dashboard).toContain(`to: '${route}'`)
     }
     expect(dashboard).toContain('canOpenWorkspaceRoute(store.role, action.route)')
