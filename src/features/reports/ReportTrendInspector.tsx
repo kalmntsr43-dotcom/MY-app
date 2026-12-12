@@ -37,7 +37,7 @@ export function ReportTrendInspector({ points, selectedIndex, onSelect, profitAv
     <div className="mt-3 grid gap-2 sm:grid-cols-3" aria-live="polite" aria-atomic="true">
       <p className="text-xs text-[var(--ds-muted)] sm:col-span-3">من {point.start} إلى {point.end}</p>
       {metrics.map(({label,value,Icon,color}) => <article key={label} className="min-w-0 rounded-xl border border-[var(--ds-line)] bg-[var(--ds-surface)] p-3">
-        <div className="flex items-center gap-2"><span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-[var(--ds-surface-soft)] shadow-sm" style={{color}}><Icon size={19} aria-hidden="true"/></span><p className="text-xs font-semibold text-[var(--ds-muted)]">{label}</p></div>
+        <div className="flex items-center gap-2"><span className="ui-depth-icon ui-depth-icon--metric" data-kind={color === "var(--report-sales)" ? "collect" : color === "var(--report-expenses)" ? "expense" : "menu"} aria-hidden="true"><Icon /></span><p className="text-xs font-semibold text-[var(--ds-muted)]">{label}</p></div>
         <p className="mt-2 break-words text-lg font-black tabular-nums text-[var(--ds-ink)]">{value}</p>
       </article>)}
     </div>

@@ -18,26 +18,7 @@
 .daily-gateway-card--primary .daily-gateway-description { color:inherit; }
 .daily-gateway-arrow { flex:none; align-self:center; margin-inline-start:auto; }
 .daily-gateway-card:not(.daily-gateway-card--primary) .daily-gateway-arrow { display:none; }
-.daily-gateway-icon {
-  --icon-top:#e0f4eb; --icon-bottom:#a2d9c3; --icon-depth:#7ebda7; --icon-ink:#195a49;
-  position:relative; display:grid; place-items:center; flex:none; width:54px; height:54px;
-  border-radius:16px; isolation:isolate; background:linear-gradient(150deg,var(--icon-top) 8%,var(--icon-bottom) 86%);
-  border:1px solid var(--icon-depth); box-shadow:0 3px 0 var(--icon-depth),inset 0 1px 1px #fff9,0 6px 10px #102b3620;
-  color:var(--icon-ink);
-}
-.daily-gateway-icon::before { content:""; position:absolute; inset:5px 6px auto; height:43%; border-radius:12px 12px 65% 65%; background:linear-gradient(#ffffff90,#ffffff00); z-index:-1; pointer-events:none; }
-.daily-gateway-icon svg { width:29px; height:29px; stroke-width:2.05; filter:drop-shadow(0 1px 0 #ffffffa0) drop-shadow(0 2px 1px #102b3630); }
-.daily-gateway-icon[data-kind="credit"] { --icon-top:#fff1ce; --icon-bottom:#ebcd83; --icon-depth:#bd9345; --icon-ink:#704e0a; }
-.daily-gateway-icon[data-kind="collect"] { --icon-top:#d9f7e4; --icon-bottom:#94d6ae; --icon-depth:#68b48a; --icon-ink:#155837; }
-.daily-gateway-icon[data-kind="expense"] { --icon-top:#ffebe5; --icon-bottom:#efb4a8; --icon-depth:#ca8b80; --icon-ink:#873529; }
-.daily-gateway-icon[data-kind="purchase"] { --icon-top:#e3efff; --icon-bottom:#a9c8ee; --icon-depth:#80a5d3; --icon-ink:#254e83; }
-.daily-gateway-icon[data-kind="stock"] { --icon-top:#f0e7ff; --icon-bottom:#cbb5ec; --icon-depth:#aa91d0; --icon-ink:#52377e; }
-.daily-gateway-icon[data-kind="return"] { --icon-top:#eef1f5; --icon-bottom:#bccbdc; --icon-depth:#99aabe; --icon-ink:#344c64; }
-.daily-gateway-icon[data-kind="kitchen"] { --icon-top:#ffeeda; --icon-bottom:#e8bb8d; --icon-depth:#c39465; --icon-ink:#754013; }
-.daily-gateway-icon[data-kind="menu"] { --icon-top:#e7edff; --icon-bottom:#b7c3ea; --icon-depth:#899bc9; --icon-ink:#334a80; }
-.daily-gateway-icon[data-kind="products"] { --icon-top:#e4f5f7; --icon-bottom:#a4d6df; --icon-depth:#77b5c4; --icon-ink:#245c69; }
-.daily-gateway-card--primary .daily-gateway-icon { width:62px; height:62px; }
-.daily-gateway-card--primary .daily-gateway-icon svg { width:33px; height:33px; }
+.daily-gateway-card--primary .daily-gateway-icon { --depth-icon-size:62px; --depth-glyph-size:33px; }
 .daily-gateway-card:focus-visible { outline:2px solid var(--control-focus); outline-offset:3px; }
 .daily-gateway-card:active { transform:scale(.98); box-shadow:var(--ds-shadow-1); }
 @media (hover:hover) and (pointer:fine) { .daily-gateway-card:hover { border-color:var(--control-focus); box-shadow:var(--ds-shadow-2); } .daily-gateway-card--primary:hover { background:var(--control-hover); border-color:var(--control-hover); } }

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { ScanBarcode, X } from 'lucide-react'
 import { shouldAcceptCameraBarcode, type CameraBarcodeGate } from '../sale/posSearch'
 
 interface Props {
@@ -150,15 +151,15 @@ export function BarcodeScanner({ onResult, onError, label = 'مسح بالكام
   return (
     <div className="space-y-2">
       <div className="flex flex-col gap-2 sm:flex-row">
-        <button type="button" aria-pressed={open} className="min-h-12 flex-1 rounded-xl border border-[#e8590c] px-3 font-bold" onClick={() => {
+        <button type="button" aria-pressed={open} className="ui-button ui-button-secondary flex-1" onClick={() => {
           setMessage('')
           setOpen((value) => !value)
         }}>
-          {open ? 'إغلاق الكاميرا' : label}
+          {open ? <X size={19} aria-hidden="true" /> : <ScanBarcode size={19} aria-hidden="true" />}{open ? 'إغلاق الكاميرا' : label}
         </button>
         <div className="flex min-w-0 flex-1 gap-2">
           <input
-            className="min-h-12 min-w-0 flex-1 rounded-xl border px-3"
+            className="ui-field min-w-0 flex-1" dir="ltr" autoComplete="off"
             placeholder="امسح بالقارئ أو أدخل الباركود"
             aria-label="الباركود اليدوي أو قارئ USB وBluetooth"
             value={manual}
@@ -170,7 +171,7 @@ export function BarcodeScanner({ onResult, onError, label = 'مسح بالكام
               }
             }}
           />
-          <button type="button" className="min-h-12 rounded-xl bg-[#0f2a47] px-4 font-bold text-white" onClick={submitManual}>إضافة</button>
+          <button type="button" className="ui-button ui-button-primary shrink-0" disabled={!manual.trim()} onClick={submitManual}>إضافة</button>
         </div>
       </div>
       {open && (
@@ -179,7 +180,7 @@ export function BarcodeScanner({ onResult, onError, label = 'مسح بالكام
           <p className="bg-slate-950/90 px-3 py-2 text-center text-xs text-white">المسح مستمر — لا تغلق الكاميرا بين المنتجات</p>
         </div>
       )}
-      {message && <p className="rounded-xl bg-slate-100 px-3 py-2 text-sm text-slate-700" role="status">{message}</p>}
+      {message && <p className="rounded-xl border border-[var(--ds-line)] bg-[var(--ds-surface-soft)] px-3 py-2 text-sm text-[var(--ds-ink)]" role="status">{message}</p>}
     </div>
   )
 }

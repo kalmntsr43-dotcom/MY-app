@@ -36,6 +36,12 @@ const SettingsScreen = lazy(() => import('./features/settings/SettingsScreen').t
 const EmployeesScreen = lazy(() => import('./features/employees/EmployeesScreen').then((module) => ({ default: module.EmployeesScreen })))
 const RestaurantScreen = lazy(() => import('./features/restaurant/RestaurantScreen').then((module) => ({ default: module.RestaurantScreen })))
 
+const navigationIconKinds: Record<string, string> = {
+  '/': 'brand', '/pos': 'sale', '/restaurant': 'kitchen', '/products': 'products',
+  '/purchases': 'purchase', '/inventory': 'stock', '/returns': 'return',
+  '/debts': 'credit', '/cash': 'collect', '/reports': 'menu',
+  '/employees': 'menu', '/staff-invitations': 'purchase', '/settings': 'brand',
+}
 const ACTIVE_STORE_KEY = 'daftar-al-mahall-active-store-v1'
 const LAYOUT_MODE_KEY = 'daftar-al-mahall-layout-mode-v1'
 type WorkspaceLayoutMode = 'phone' | 'desktop'
@@ -644,7 +650,7 @@ export default function ShopWorkspace({ offlineAccess, onOfflineLock }: {
                     const Icon = item.icon
                     return (
                       <NavLink key={item.to} to={item.to} end={item.to === '/'} className={({ isActive }) => `flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-bold transition ${isActive ? 'workspace-nav-link bg-[#0f2a47] text-white shadow-sm' : 'workspace-nav-link text-slate-600 hover:bg-slate-100 hover:text-[#0f2a47]'}`}>
-                        <Icon size={18} strokeWidth={2.1} aria-hidden="true" className="shrink-0" />
+                        <span className="ui-depth-icon ui-depth-icon--nav" data-kind={navigationIconKinds[item.to] ?? "brand"} aria-hidden="true"><Icon /></span>
                         <span className="min-w-0 break-words">{item.label}</span>
                         {'primary' in item && item.primary && <span className="ms-auto shrink-0 rounded-full bg-[#0F766E] px-2 py-0.5 text-[10px] font-extrabold text-white">ابدأ</span>}
                       </NavLink>
@@ -693,13 +699,13 @@ export default function ShopWorkspace({ offlineAccess, onOfflineLock }: {
             const Icon = item.icon
             return (
               <NavLink key={item.to} to={item.to} end={item.to === '/'} className={({ isActive }) => `flex min-w-0 min-h-14 flex-col items-center justify-center gap-1 rounded-xl px-1 text-center text-[10px] font-extrabold transition ${isActive ? 'mobile-nav-link bg-[#0f2a47] text-white' : 'mobile-nav-link text-slate-500 hover:bg-slate-50'}`}>
-                <Icon size={19} strokeWidth={2.2} aria-hidden="true" />
+                <span className="ui-depth-icon ui-depth-icon--nav" data-kind={navigationIconKinds[item.to] ?? "brand"} aria-hidden="true"><Icon /></span>
                 <span className="min-w-0 break-words">{item.mobile}</span>
               </NavLink>
             )
           })}
           <button ref={moreTriggerRef} type="button" onClick={() => setMoreOpen((value) => !value)} aria-haspopup="dialog" aria-expanded={moreVisible} data-section-active={hasMoreActive} aria-controls={moreVisible ? "mobile-more-menu" : undefined} className={`flex min-w-0 min-h-14 flex-col items-center justify-center gap-1 rounded-xl px-1 text-center text-[10px] font-extrabold transition ${moreVisible || hasMoreActive ? 'bg-[#0f2a47] text-white' : 'text-slate-500 hover:bg-slate-50'}`}>
-            {moreVisible ? <X size={19} aria-hidden="true" /> : <Menu size={19} aria-hidden="true" />}
+            <span className="ui-depth-icon ui-depth-icon--nav" data-kind="brand" aria-hidden="true">{moreVisible ? <X /> : <Menu />}</span>
             المزيد
           </button>
         </div>
@@ -732,7 +738,7 @@ export default function ShopWorkspace({ offlineAccess, onOfflineLock }: {
                             end={item.to === '/'}
                             className={({ isActive }) => `flex min-w-0 min-h-14 items-center gap-2 rounded-xl border px-3 text-sm font-bold transition ${isActive ? 'border-[#0f2a47] bg-[#0f2a47] text-white shadow-sm' : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50'}`}
                           >
-                            <Icon size={18} aria-hidden="true" className="shrink-0" /><span className="min-w-0 break-words">{item.mobile}</span><ChevronLeft size={15} className="ms-auto shrink-0 opacity-50" aria-hidden="true" />
+                            <span className="ui-depth-icon ui-depth-icon--nav" data-kind={navigationIconKinds[item.to] ?? "brand"} aria-hidden="true"><Icon /></span><span className="min-w-0 break-words">{item.mobile}</span><ChevronLeft size={15} className="ms-auto shrink-0 opacity-50" aria-hidden="true" />
                           </NavLink>
                         )
                       })}

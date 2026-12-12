@@ -99,7 +99,7 @@ export function OpeningDebtForm({ store, customers, suppliers, target, busy, act
 
   return <section id="opening-debt" tabIndex={-1} aria-labelledby="opening-debt-title" style={{ scrollMarginTop: 'calc(var(--workspace-header-height, 68px) + 16px)' }} className="ui-surface mt-5 rounded-3xl p-4 sm:p-6">
     <div className="flex items-start gap-3">
-      <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-teal-100 text-teal-800 dark:bg-teal-900/40 dark:text-teal-200"><PlusCircle size={25} aria-hidden="true" /></span>
+      <span className="ui-depth-icon" data-kind="credit" aria-hidden="true"><PlusCircle /></span>
       <div><h2 id="opening-debt-title" className="text-lg font-black text-[var(--ds-ink)]">إضافة دين سابق / نقل من الدفتر</h2>
       <p className="mt-1 text-sm leading-6 text-[var(--ds-muted)]">سجّل المبلغ المتبقي من حساب قديم دون فاتورة بيع أو شراء. لا يتغير الصندوق أو المخزون أو أرباح المبيعات.</p></div>
     </div>

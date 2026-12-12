@@ -1,0 +1,27 @@
+import { describe, expect, it } from 'vitest'
+const files = import.meta.glob(['../index.css','../ShopWorkspace.tsx','../features/home/dailyGateway.css','../features/home/HomeDashboard.tsx','../features/barcode/BarcodeScanner.tsx','../features/reports/ReportTrendInspector.tsx','../features/debt/OpeningDebtForm.tsx'], { eager:true, query:'?raw', import:'default' })
+const source = (path:string) => files[path] as string
+describe('shared workspace visual language', () => {
+  it('shares the existing icon depth rules rather than duplicating semantic palettes', () => {
+    expect(source('../index.css')).toContain('.ui-depth-icon[data-kind="credit"]')
+    expect(source('../features/home/dailyGateway.css')).not.toContain('--icon-top:')
+    expect(source('../features/home/HomeDashboard.tsx')).toContain('ui-depth-icon daily-gateway-icon')
+    expect(source('../ShopWorkspace.tsx').match(/ui-depth-icon ui-depth-icon--nav/g)).toHaveLength(4)
+    expect(source('../features/reports/ReportTrendInspector.tsx')).toContain('ui-depth-icon ui-depth-icon--metric')
+    expect(source('../features/debt/OpeningDebtForm.tsx')).toContain('className="ui-depth-icon"')
+  })
+  it('keeps barcode actions real and uses shared theme controls', () => {
+    const scanner=source('../features/barcode/BarcodeScanner.tsx')
+    expect(scanner).toContain('ui-button ui-button-secondary flex-1')
+    expect(scanner).toContain('ui-field min-w-0 flex-1')
+    expect(scanner).toContain('disabled={!manual.trim()} onClick={submitManual}')
+    expect(scanner).toContain('controlsRef.current?.stop()')
+  })
+  it('respects system and app motion preferences with keyboard and touch affordances', () => {
+    const css=source('../index.css')
+    expect(css).toContain('touch-action:manipulation; min-height:48px')
+    expect(css).toContain(':root[data-motion="off"]')
+    expect(css).toContain('@media (prefers-reduced-motion:reduce)')
+    expect(css).toContain('scroll-margin-block-start:calc(var(--workspace-header-height,68px) + 16px)')
+  })
+})

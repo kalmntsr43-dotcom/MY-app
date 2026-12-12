@@ -119,7 +119,7 @@ export function HomeDashboard({ store }: Props) {
             return (
               <li key={action.id}>
                 <NavLink to={action.to} className={`daily-gateway-card ${action.id === 'sale' ? 'daily-gateway-card--primary' : ''}`}>
-                  <span className="daily-gateway-icon" data-kind={action.id} aria-hidden="true"><Icon /></span>
+                  <span className="ui-depth-icon daily-gateway-icon" data-kind={action.id} aria-hidden="true"><Icon /></span>
                   <span className="daily-gateway-copy">
                     <span className="daily-gateway-title">{action.title}</span>
                     <span className="daily-gateway-description">{action.detail}</span>
