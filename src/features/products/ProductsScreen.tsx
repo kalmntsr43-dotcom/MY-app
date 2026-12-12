@@ -495,7 +495,7 @@ export function ProductsScreen({ store }: Props) {
           <h1 className="mt-1 text-2xl font-black tracking-tight text-[#16324F] dark:text-slate-100 sm:text-[1.75rem]">المنتجات</h1>
           <p className="mt-2 max-w-xl text-sm leading-6 text-slate-500 dark:text-slate-400">كل الأصناف وأسعارها وأكوادها في مساحة واحدة واضحة وسهلة البحث.</p>
         </div>
-        <button type="button" className="inline-flex min-h-12 shrink-0 items-center justify-center gap-2 rounded-xl bg-[#0F766E] px-5 font-extrabold text-white shadow-[0_8px_18px_rgba(15,118,110,0.18)] transition duration-200 hover:-translate-y-0.5 hover:bg-[#115E59] active:translate-y-0 active:scale-[0.98]" onClick={openNew}><span aria-hidden="true" className="text-xl leading-none">＋</span> إضافة منتج</button>
+        <button type="button" className="ui-button ui-button-primary shrink-0" onClick={openNew}><span aria-hidden="true" className="text-xl leading-none">＋</span> إضافة منتج</button>
       </header>
 
       {(error || notice) && <p className={`mt-4 rounded-xl px-4 py-3 text-sm ${error ? 'border border-red-200 bg-red-50 text-red-800' : 'border border-emerald-200 bg-emerald-50 text-emerald-800'}`} role={error ? 'alert' : 'status'}>{error || notice}</p>}
@@ -554,7 +554,7 @@ export function ProductsScreen({ store }: Props) {
       )}
 
       {loading && <p className="mt-4 rounded-xl bg-slate-100 px-4 py-3 text-sm text-slate-600" role="status" aria-live="polite">جارٍ تحميل المنتجات...</p>}
-      {!loading && error && <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800" role="alert"><span>تعذر تحديث قائمة المنتجات. يمكنك إعادة المحاولة.</span><button type="button" className="min-h-10 rounded-lg border border-red-300 px-3 font-bold" onClick={() => void reload()}>إعادة تحميل المنتجات</button></div>}
+      {!loading && error && <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800 dark:border-red-800 dark:bg-red-950/40 dark:text-red-200" role="alert"><span>تعذر تحديث قائمة المنتجات. يمكنك إعادة المحاولة.</span><button type="button" className="ui-button ui-button-secondary" onClick={() => void reload()}>إعادة تحميل المنتجات</button></div>}
       <aside className="mt-3 flex gap-3 rounded-2xl border border-teal-100 bg-teal-50/70 px-4 py-3 text-sm leading-6 text-teal-950 dark:border-teal-300/15 dark:bg-teal-300/[0.06] dark:text-teal-100">
         <span className="mt-0.5 shrink-0 font-black" aria-hidden="true">i</span>
         <p><strong>مثال توضيحي:</strong> إذا احتوى الكرتون على 24 حبة، سجّل العدد 24 وضع باركود الكرتون في خانته. يبقى المخزون محسوباً بالحبات.</p>
@@ -686,8 +686,8 @@ export function ProductsScreen({ store }: Props) {
           </details>
 
           <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row">
-            <button type="button" disabled={busy !== null} className="min-h-12 rounded-xl bg-[#0F766E] px-6 font-bold text-white disabled:cursor-not-allowed disabled:opacity-50 sm:min-w-32" onClick={save}>{busy === 'save' ? 'جارٍ الحفظ...' : 'حفظ المنتج'}</button>
-            <button type="button" disabled={busy !== null} className="min-h-12 rounded-xl border border-[#DCE3EA] px-6 font-bold text-slate-600 disabled:opacity-50 dark:border-slate-700 dark:text-slate-200" onClick={() => { setEditing(null); setFormOpen(false); setDraft(defaultDraft); setError('') }}>إلغاء</button>
+            <button type="button" disabled={busy !== null} aria-busy={busy === 'save'} className="ui-button ui-button-primary sm:min-w-32" onClick={save}>{busy === 'save' && <span className="ui-button-spinner" aria-hidden="true" />}{busy === 'save' ? 'جارٍ الحفظ...' : 'حفظ المنتج'}</button>
+            <button type="button" disabled={busy !== null} className="ui-button ui-button-secondary" onClick={() => { setEditing(null); setFormOpen(false); setDraft(defaultDraft); setError('') }}>إلغاء</button>
           </div>
         </section>
       ) : null}
@@ -698,14 +698,14 @@ export function ProductsScreen({ store }: Props) {
             <div className="rounded-3xl border border-dashed border-slate-300 bg-white p-7 text-center">
               <p className="text-base font-extrabold text-slate-900">ابدأ بتسجيل أول صنف في محلك</p>
               <p className="mt-2 text-sm leading-6 text-slate-500">أضف الاسم وسعر البيع والتكلفة والكمية الافتتاحية. ويمكنك مسح الباركود بالكاميرا بدلاً من كتابته.</p>
-              <button type="button" onClick={openNew} className="mt-4 min-h-11 rounded-xl bg-[#0f2a47] px-5 font-bold text-white">إضافة أول منتج</button>
+              <button type="button" onClick={openNew} className="ui-button ui-button-primary mt-4">إضافة أول منتج</button>
               <NavLink to="/purchases" className="mr-2 inline-flex min-h-11 items-center rounded-xl border px-4 text-sm font-bold text-slate-700">تسجيل مشتريات</NavLink>
             </div>
           ) : (
             <div className="rounded-3xl border border-dashed border-slate-300 p-8 text-center">
               <p className="font-bold text-slate-700">لا توجد منتجات مطابقة للبحث</p>
               <p className="mt-1 text-sm text-slate-500">جرّب اسماً أقصر أو ابحث بالباركود أو التصنيف.</p>
-              <button type="button" onClick={() => setSearch('')} className="mt-3 min-h-10 rounded-xl border px-4 text-sm font-bold">مسح البحث</button>
+              <button type="button" onClick={() => setSearch('')} className="ui-button ui-button-secondary mt-3">مسح البحث</button>
             </div>
           )
         ) : (
@@ -795,7 +795,7 @@ export function ProductsScreen({ store }: Props) {
             <input inputMode="numeric" className="min-h-11 rounded-xl border px-3 dark:border-slate-700 dark:bg-[#0f2a47]" placeholder="سعر التجزئة" value={variantDraft.retailPrice} onChange={(e) => setVariantDraft({ ...variantDraft, retailPrice: e.target.value })} />
             <input inputMode="numeric" className="min-h-11 rounded-xl border px-3 dark:border-slate-700 dark:bg-[#0f2a47]" placeholder="سعر الجملة" value={variantDraft.wholesalePrice} onChange={(e) => setVariantDraft({ ...variantDraft, wholesalePrice: e.target.value })} />
           </div>
-          <button type="button" disabled={variantBusy} onClick={() => void saveVariant()} className="mt-3 min-h-11 rounded-xl bg-[#0F766E] px-5 font-bold text-white disabled:opacity-50">{variantBusy ? 'جارٍ الحفظ...' : editingVariant ? 'حفظ التعديلات' : 'حفظ اللون أو المقاس وإضافة آخر'}</button>
+          <button type="button" disabled={variantBusy} onClick={() => void saveVariant()} aria-busy={variantBusy} className="ui-button ui-button-primary mt-3">{variantBusy ? 'جارٍ الحفظ...' : editingVariant ? 'حفظ التعديلات' : 'حفظ اللون أو المقاس وإضافة آخر'}</button>
           <NavLink to="/purchases" className="mt-3 mr-2 inline-flex min-h-11 items-center rounded-xl border px-4 font-bold">تسجيل كميات وأسعار الشراء</NavLink>
           <div className="mt-4 space-y-2">
             {productVariants.length === 0 ? <p className="rounded-xl bg-slate-50 p-3 text-sm text-slate-500">لم تُضف خيارات لهذا المنتج بعد.</p> : productVariants.map((variant) => (
@@ -823,13 +823,13 @@ export function ProductsScreen({ store }: Props) {
         {csvPreview.length > 0 && (
           <>
             <div className="mt-4 overflow-x-auto">
-              <table className="min-w-full text-right text-sm">
+              <table className="min-w-full text-start text-sm">
                 <tbody>{csvPreview.map((row) => (
                   <tr key={row.line} className="border-b"><td>{row.line}</td><td>{row.name}</td><td>{row.quantity}</td><td>{row.cost}</td><td className="text-red-700">{row.error || 'صحيح'}</td></tr>
                 ))}</tbody>
               </table>
             </div>
-            <button type="button" disabled={busy !== null || csvPreview.some((row) => row.error)} className="mt-4 min-h-12 rounded-2xl bg-[#0F766E] px-5 font-bold text-white shadow-sm transition hover:bg-[#115E59] disabled:opacity-40" onClick={confirmCsvImport}>{busy === 'import' ? 'جارٍ استيراد المنتجات...' : 'حفظ الاستيراد'}</button>
+            <button type="button" disabled={busy !== null || csvPreview.some((row) => row.error)} aria-busy={busy === 'import'} className="ui-button ui-button-primary mt-4" onClick={confirmCsvImport}>{busy === 'import' ? 'جارٍ استيراد المنتجات...' : 'حفظ الاستيراد'}</button>
           </>
         )}
       </section>
