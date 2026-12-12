@@ -1187,8 +1187,8 @@ input:focus, select:focus, textarea:focus {
 
 
 /* Workflow refinement: accessible shared controls, without changing ledger behavior. */
-:root { --action-700: #B74408; --action-800: #963607; --focus-ring: 0 0 0 3px #B74408; color-scheme: light; }
-:root.dark { color-scheme: dark; --focus-ring: 0 0 0 3px #FDBA74; }
+:root { --action-700: #6D5CE8; --action-800: #5546C7; --focus-ring: 0 0 0 3px rgba(109,92,232,.24); color-scheme: light; }
+:root.dark { color-scheme: dark; --focus-ring: 0 0 0 3px rgba(181,167,255,.30); }
 .ui-button:not(:disabled):active { transform: scale(.98); }
 .ui-button[aria-busy="true"] { cursor: wait; }
 .ui-button-spinner { width: 16px; height: 16px; flex: none; border: 2px solid currentColor; border-inline-end-color: transparent; border-radius: 50%; animation: ui-spin .8s linear infinite; }
@@ -2499,4 +2499,56 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
   .mobile-bottom-nav .mobile-nav-link,.mobile-menu-sheet a { transition:none !important; }
   .workspace-header > div > div:first-child > a:hover,
   .mobile-menu-sheet a:active { transform:none !important; }
+}
+
+
+/* Final global consistency pass: remove legacy warm action override across every feature. */
+:root {
+  --action-700:#6D5CE8;
+  --action-800:#5546C7;
+  --accent-700:var(--control-primary);
+  --accent-100:var(--control-soft);
+  --focus-ring:0 0 0 3px color-mix(in srgb,var(--control-focus) 24%,transparent);
+}
+:root.dark {
+  --focus-ring:0 0 0 3px color-mix(in srgb,var(--control-focus) 30%,transparent);
+}
+#workspace-content [role="dialog"] {
+  border-radius:22px;
+  background:var(--ds-surface);
+  color:var(--ds-ink);
+  backdrop-filter:blur(16px);
+}
+#workspace-content [role="dialog"] :where(h1,h2,h3) { color:var(--ds-ink); }
+#workspace-content :where(input,select,textarea):disabled {
+  opacity:.68;
+  cursor:not-allowed;
+  background:var(--ds-surface-soft);
+}
+#workspace-content :where(button,a):focus-visible {
+  outline:2px solid var(--control-focus);
+  outline-offset:3px;
+}
+#workspace-content table {
+  border-collapse:separate;
+  border-spacing:0;
+  overflow:hidden;
+  border-radius:14px;
+}
+#workspace-content table thead th { padding-block:13px; }
+#workspace-content table tbody td { padding-block:12px; }
+#workspace-content table tbody tr:last-child td { border-bottom:0; }
+:root.dark #workspace-content [role="dialog"] {
+  background:linear-gradient(145deg,rgba(22,34,60,.98),rgba(13,24,45,.98));
+  border-color:var(--ds-line);
+  box-shadow:0 30px 90px rgba(0,0,0,.42),inset 0 1px 0 rgba(255,255,255,.06);
+}
+:root.dark #workspace-content :where(input,select,textarea):disabled {
+  background:rgba(10,19,37,.72);
+}
+@media (hover:hover) {
+  #workspace-content table tbody tr:hover { transition:background-color 140ms ease; }
+}
+@media (prefers-reduced-motion:reduce) {
+  #workspace-content table tbody tr { transition:none !important; }
 }
