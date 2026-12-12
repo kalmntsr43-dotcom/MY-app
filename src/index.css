@@ -2552,3 +2552,62 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 @media (prefers-reduced-motion:reduce) {
   #workspace-content table tbody tr { transition:none !important; }
 }
+
+
+/* Retail POS only: progressive disclosure keeps the normal cash sale uncluttered. */
+.quick-sale-page .quick-sale-optional-options,
+.quick-sale-page .quick-sale-suspended-options {
+  overflow:hidden;
+  border-color:var(--ds-line);
+  background:linear-gradient(145deg,var(--ds-surface),var(--ds-surface-soft));
+}
+.quick-sale-page .quick-sale-optional-options[open],
+.quick-sale-page .quick-sale-suspended-options[open] {
+  box-shadow:var(--ds-shadow-1),inset 0 1px 0 rgba(255,255,255,.7);
+}
+.quick-sale-page .quick-sale-optional-options > summary,
+.quick-sale-page .quick-sale-suspended-options > summary {
+  -webkit-tap-highlight-color:transparent;
+  user-select:none;
+}
+.quick-sale-page .quick-sale-optional-options > summary::-webkit-details-marker,
+.quick-sale-page .quick-sale-suspended-options > summary::-webkit-details-marker { display:none; }
+.quick-sale-page .quick-sale-details-chevron {
+  display:grid;
+  width:30px;
+  height:30px;
+  flex:none;
+  place-items:center;
+  border:1px solid var(--ds-line);
+  border-radius:10px;
+  background:var(--ds-surface);
+  transition:transform 180ms ease,background 180ms ease;
+}
+.quick-sale-page .quick-sale-optional-options[open] .quick-sale-details-chevron,
+.quick-sale-page .quick-sale-suspended-options[open] .quick-sale-details-chevron {
+  transform:rotate(180deg);
+  background:var(--ds-brand-soft);
+  color:var(--ds-brand);
+}
+.quick-sale-page .quick-sale-optional-options :where(input,select),
+.quick-sale-page .quick-sale-suspended-options :where(input) {
+  border-color:var(--ds-line);
+  background:var(--ds-surface);
+  color:var(--ds-ink);
+}
+.quick-sale-page .quick-sale-optional-options :where(input,select):focus-visible,
+.quick-sale-page .quick-sale-suspended-options :where(input):focus-visible {
+  outline:2px solid var(--ds-brand);
+  outline-offset:2px;
+}
+:root.dark .quick-sale-page .quick-sale-optional-options,
+:root.dark .quick-sale-page .quick-sale-suspended-options {
+  background:linear-gradient(145deg,rgba(25,40,69,.88),rgba(17,29,53,.92));
+}
+:root.dark .quick-sale-page .quick-sale-optional-options[open],
+:root.dark .quick-sale-page .quick-sale-suspended-options[open] {
+  box-shadow:var(--ds-shadow-1),inset 0 1px 0 rgba(255,255,255,.05);
+}
+@media (prefers-reduced-motion:reduce) {
+  .quick-sale-page .quick-sale-details-chevron { transition:none !important; }
+}
