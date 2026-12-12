@@ -593,29 +593,29 @@ export function ProductsScreen({ store }: Props) {
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="block">
               <span className="mb-1.5 block text-sm font-bold text-[#172B3A] dark:text-slate-200">اسم المنتج</span>
-              <input autoFocus={!editing} className="min-h-12 w-full rounded-xl border border-[#DCE3EA] bg-white px-3 text-sm dark:border-slate-700 dark:bg-[#0f2a47]" placeholder={({ 'مواد غذائية وبقالة': 'مثال: أرز بسمتي', 'ملابس': 'مثال: قميص قطني', 'أحذية': 'مثال: حذاء رياضي', 'إكسسوارات': 'مثال: سوار', 'جوالات وإلكترونيات': 'مثال: شاحن USB-C', 'عطور وتجميل': 'مثال: عطر 50 مل', 'أدوات منزلية': 'مثال: طقم أكواب' } as Record<string, string>)[draft.category] ?? 'مثال: اسم الصنف'} value={draft.name} onChange={(event) => setDraft({ ...draft, name: event.target.value })} />
+              <input autoFocus={!editing} className="ui-field text-sm" placeholder={({ 'مواد غذائية وبقالة': 'مثال: أرز بسمتي', 'ملابس': 'مثال: قميص قطني', 'أحذية': 'مثال: حذاء رياضي', 'إكسسوارات': 'مثال: سوار', 'جوالات وإلكترونيات': 'مثال: شاحن USB-C', 'عطور وتجميل': 'مثال: عطر 50 مل', 'أدوات منزلية': 'مثال: طقم أكواب' } as Record<string, string>)[draft.category] ?? 'مثال: اسم الصنف'} value={draft.name} onChange={(event) => setDraft({ ...draft, name: event.target.value })} />
             </label>
             <label className="block">
               <span className="mb-1.5 block text-sm font-bold text-[#172B3A] dark:text-slate-200">كيف تبيع الصنف؟</span>
-              <select disabled={Boolean(editing)} className="min-h-12 w-full rounded-xl border border-[#DCE3EA] bg-white px-3 text-sm dark:border-slate-700 dark:bg-[#0f2a47] disabled:opacity-60" value={draft.unit} onChange={(event) => setDraft({ ...draft, unit: event.target.value as Product['unit'] })}>
+              <select disabled={Boolean(editing)} className="ui-field text-sm" value={draft.unit} onChange={(event) => setDraft({ ...draft, unit: event.target.value as Product['unit'] })}>
                 <option value="piece">بالقطعة</option><option value="gram">بالوزن (جرام / كيلو)</option>
               </select>
             </label>
             <label className="block">
               <span className="mb-1.5 block text-sm font-bold text-[#172B3A] dark:text-slate-200">{editing ? 'المخزون الحالي' : 'كم معك من الصنف؟'}</span>
-              <input disabled={Boolean(editing)} inputMode="numeric" className="min-h-12 w-full rounded-xl border border-[#DCE3EA] bg-white px-3 text-sm dark:border-slate-700 dark:bg-[#0f2a47] disabled:opacity-60" placeholder="0" value={draft.quantity} onChange={(event) => setDraft({ ...draft, quantity: event.target.value })} />
+              <input disabled={Boolean(editing)} inputMode="numeric" className="ui-field text-sm" placeholder="0" value={draft.quantity} onChange={(event) => setDraft({ ...draft, quantity: event.target.value })} />
             </label>
             <label className="block">
               <span className="mb-1.5 block text-sm font-bold text-[#172B3A] dark:text-slate-200">{draft.unit === 'gram' ? 'تكلفة الكيلو (ر.ي)' : 'تكلفة الوحدة (ر.ي)'}</span>
-              <input inputMode="numeric" className="min-h-12 w-full rounded-xl border border-[#DCE3EA] bg-white px-3 text-sm dark:border-slate-700 dark:bg-[#0f2a47]" placeholder="0" value={draft.cost} onChange={(event) => setDraft({ ...draft, cost: event.target.value })} />
+              <input inputMode="numeric" className="ui-field text-sm" placeholder="0" value={draft.cost} onChange={(event) => setDraft({ ...draft, cost: event.target.value })} />
             </label>
             <label className="block">
               <span className="mb-1.5 block text-sm font-bold text-[#172B3A] dark:text-slate-200">{draft.unit === 'gram' ? 'سعر بيع الكيلو (ر.ي)' : 'سعر بيع الوحدة (ر.ي)'}</span>
-              <input inputMode="numeric" className="min-h-12 w-full rounded-xl border border-[#DCE3EA] bg-white px-3 text-sm dark:border-slate-700 dark:bg-[#0f2a47]" placeholder="0" value={draft.retailPrice} onChange={(event) => setDraft({ ...draft, retailPrice: event.target.value })} />
+              <input inputMode="numeric" className="ui-field text-sm" placeholder="0" value={draft.retailPrice} onChange={(event) => setDraft({ ...draft, retailPrice: event.target.value })} />
             </label>
             <label className="block">
               <span className="mb-1.5 block text-sm font-bold text-[#172B3A] dark:text-slate-200">سعر الجملة (اختياري، ر.ي)</span>
-              <input inputMode="numeric" className="min-h-12 w-full rounded-xl border border-[#DCE3EA] bg-white px-3 text-sm dark:border-slate-700 dark:bg-[#0f2a47]" placeholder="0" value={draft.wholesalePrice} onChange={(event) => setDraft({ ...draft, wholesalePrice: event.target.value })} />
+              <input inputMode="numeric" className="ui-field text-sm" placeholder="0" value={draft.wholesalePrice} onChange={(event) => setDraft({ ...draft, wholesalePrice: event.target.value })} />
             </label>
           </div>
 
@@ -632,10 +632,10 @@ export function ProductsScreen({ store }: Props) {
                 <ChoiceOrCreate scopeId={store.id} fieldKey="product-scent-type" label="نوع العطر أو المنتج" value={draft.color} options={['شرقي','زهري','خشبي','حمضي','مائي']} onChange={(value) => setDraft({ ...draft, color: value })} />
               </>}
               {draft.category === 'جوالات وإلكترونيات' && <>
-                <label className="block"><span className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-300">الموديل أو السعة</span><input className="min-h-12 w-full rounded-xl border border-[#DCE3EA] px-3 dark:border-slate-700 dark:bg-[#0f2a47]" value={draft.size} onChange={(event) => setDraft({ ...draft, size: event.target.value })} /></label>
-                <label className="block"><span className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-300">الرقم التسلسلي</span><input className="min-h-12 w-full rounded-xl border border-[#DCE3EA] px-3 dark:border-slate-700 dark:bg-[#0f2a47]" value={draft.serialNumber} onChange={(event) => setDraft({ ...draft, serialNumber: event.target.value })} /></label>
+                <label className="block"><span className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-300">الموديل أو السعة</span><input className="ui-field text-sm" value={draft.size} onChange={(event) => setDraft({ ...draft, size: event.target.value })} /></label>
+                <label className="block"><span className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-300">الرقم التسلسلي</span><input className="ui-field text-sm" value={draft.serialNumber} onChange={(event) => setDraft({ ...draft, serialNumber: event.target.value })} /></label>
                 <ChoiceOrCreate scopeId={store.id} fieldKey="product-color" label="اللون" value={draft.color} options={['أسود','أبيض','أزرق','ذهبي','فضي']} onChange={(value) => setDraft({ ...draft, color: value })} />
-                <label className="block"><span className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-300">مدة الضمان</span><input className="min-h-12 w-full rounded-xl border border-[#DCE3EA] px-3 dark:border-slate-700 dark:bg-[#0f2a47]" value={draft.warranty} onChange={(event) => setDraft({ ...draft, warranty: event.target.value })} /></label>
+                <label className="block"><span className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-300">مدة الضمان</span><input className="ui-field text-sm" value={draft.warranty} onChange={(event) => setDraft({ ...draft, warranty: event.target.value })} /></label>
               </>}
               {(CATEGORY_ATTRIBUTE_FIELDS[draft.category] ?? []).map((field) => (
                 <ChoiceOrCreate key={field.key} scopeId={store.id} fieldKey={field.key} label={field.label} placeholder={field.placeholder} value={attributeDraft[field.key] ?? ''} onChange={(value) => setAttributeDraft((current) => ({ ...current, [field.key]: value }))} />
@@ -650,12 +650,12 @@ export function ProductsScreen({ store }: Props) {
             <div className="grid gap-3 border-t border-[#DCE3EA] p-3 sm:grid-cols-2 sm:p-4 dark:border-slate-700">
               <label className="block">
                 <span className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-300">باركود الحبة (اختياري)</span>
-                <input className="min-h-12 w-full rounded-xl border border-[#DCE3EA] px-3 dark:border-slate-700 dark:bg-[#0f2a47]" placeholder="امسح أو أدخل باركود الحبة" value={draft.unitBarcode} onChange={(event) => setDraft({ ...draft, unitBarcode: event.target.value, barcode: event.target.value })} />
+                <input className="ui-field text-sm" placeholder="امسح أو أدخل باركود الحبة" value={draft.unitBarcode} onChange={(event) => setDraft({ ...draft, unitBarcode: event.target.value, barcode: event.target.value })} />
               </label>
-              {draft.unit === 'piece' && <label className="block"><span className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-300">باركود الكرتون (اختياري)</span><input className="min-h-12 w-full rounded-xl border border-[#DCE3EA] px-3 dark:border-slate-700 dark:bg-[#0f2a47]" placeholder="امسح أو أدخل باركود الكرتون" value={draft.cartonBarcode} onChange={(event) => setDraft({ ...draft, cartonBarcode: event.target.value })} /></label>}
-              {draft.unit === 'piece' && <label className="block"><span className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-300">عدد الحبات في الكرتون</span><input inputMode="numeric" className="min-h-12 w-full rounded-xl border border-[#DCE3EA] px-3 dark:border-slate-700 dark:bg-[#0f2a47]" value={draft.unitsPerCarton} onChange={(event) => setDraft({ ...draft, unitsPerCarton: event.target.value })} /></label>}
-              {draft.unit === 'gram' && <><label className="block"><span className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-300">سعر نصف كيلو (اختياري)</span><input inputMode="numeric" className="min-h-12 w-full rounded-xl border border-[#DCE3EA] px-3 dark:border-slate-700 dark:bg-[#0f2a47]" value={draft.halfKgPrice} onChange={(event) => setDraft({ ...draft, halfKgPrice: event.target.value })} /></label><label className="block"><span className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-300">سعر ربع كيلو (اختياري)</span><input inputMode="numeric" className="min-h-12 w-full rounded-xl border border-[#DCE3EA] px-3 dark:border-slate-700 dark:bg-[#0f2a47]" value={draft.quarterKgPrice} onChange={(event) => setDraft({ ...draft, quarterKgPrice: event.target.value })} /></label></>}
-              <label className="block"><span className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-300">حد تنبيه نقص المخزون</span><input inputMode="numeric" className="min-h-12 w-full rounded-xl border border-[#DCE3EA] px-3 dark:border-slate-700 dark:bg-[#0f2a47]" value={draft.reorderLevel} onChange={(event) => setDraft({ ...draft, reorderLevel: event.target.value })} /></label>
+              {draft.unit === 'piece' && <label className="block"><span className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-300">باركود الكرتون (اختياري)</span><input className="ui-field text-sm" placeholder="امسح أو أدخل باركود الكرتون" value={draft.cartonBarcode} onChange={(event) => setDraft({ ...draft, cartonBarcode: event.target.value })} /></label>}
+              {draft.unit === 'piece' && <label className="block"><span className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-300">عدد الحبات في الكرتون</span><input inputMode="numeric" className="ui-field text-sm" value={draft.unitsPerCarton} onChange={(event) => setDraft({ ...draft, unitsPerCarton: event.target.value })} /></label>}
+              {draft.unit === 'gram' && <><label className="block"><span className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-300">سعر نصف كيلو (اختياري)</span><input inputMode="numeric" className="ui-field text-sm" value={draft.halfKgPrice} onChange={(event) => setDraft({ ...draft, halfKgPrice: event.target.value })} /></label><label className="block"><span className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-300">سعر ربع كيلو (اختياري)</span><input inputMode="numeric" className="ui-field text-sm" value={draft.quarterKgPrice} onChange={(event) => setDraft({ ...draft, quarterKgPrice: event.target.value })} /></label></>}
+              <label className="block"><span className="mb-1 block text-xs font-bold text-slate-600 dark:text-slate-300">حد تنبيه نقص المخزون</span><input inputMode="numeric" className="ui-field text-sm" value={draft.reorderLevel} onChange={(event) => setDraft({ ...draft, reorderLevel: event.target.value })} /></label>
               {draft.category === 'جملة وتوزيع' && <p className="sm:col-span-2 rounded-xl bg-amber-50 p-3 text-xs leading-5 text-amber-900 dark:bg-amber-950 dark:text-amber-100">يمكنك تحديد عدد الوحدات في الكرتون وإدخال سعري التجزئة والجملة. المخزون يُسجّل بوحدة المنتج الأساسية.</p>}
               {draft.category === 'مواد غذائية وبقالة' && draft.unit === 'gram' && <p className="sm:col-span-2 rounded-xl bg-teal-50 p-3 text-xs leading-5 text-teal-900 dark:bg-teal-950 dark:text-teal-100">أدخل التكلفة وسعر البيع للكيلوغرام، ويمكنك تحديد سعري نصف وربع كيلو.</p>}
               <div className="sm:col-span-2 rounded-xl border border-dashed border-slate-300 p-3 dark:border-slate-600">
