@@ -154,9 +154,9 @@ export function EmployeesScreen({ store }: { store: Store }) {
 
   if (!canManage) return <div className="mx-auto max-w-4xl p-4 sm:p-6"><section className="rounded-2xl border border-amber-200 bg-amber-50 p-5 text-amber-950"><h1 className="text-xl font-black">بيانات الموظفين للمالك فقط</h1><p className="mt-2 text-sm leading-7">الدور المحلي لهذا المحل ليس تفويضاً خادمياً. لا تعرض هذه الشاشة بيانات الأجور إلا عند اختيار دور المالك، لكن هذا القيد على الواجهة وحدها ولا يُعد حماية أمنية على الخادم.</p></section></div>
 
-  return <main className="mx-auto w-full max-w-6xl space-y-4 px-3 py-5 sm:px-5 md:px-8">
+  return <main className="employees-premium-page mx-auto w-full max-w-6xl space-y-4 px-3 py-5 sm:px-5 md:px-8">
     <header className="flex flex-wrap items-center justify-between gap-3 rounded-3xl bg-[#0F2A47] p-5 text-white shadow-sm sm:p-6">
-      <p className="text-xs font-bold text-orange-200">إدارة العاملين والأجور</p>
+      <p className="text-xs font-bold text-teal-200">إدارة العاملين والأجور</p>
       <h1 className="mt-1 text-2xl font-black">الموظفون</h1>
       <p className="mt-2 text-sm leading-7 text-slate-200">اعرف كم للعامل، وكم استلم، وكم باقي له. سجل أيام العمل والراتب والسلف من هنا.</p>
       <button type="button" disabled={busy} onClick={()=>void refresh(selectedId).catch((caught)=>setError(caught instanceof Error?caught.message:'تعذر تحديث البيانات.'))} className="min-h-11 rounded-xl border border-white/30 px-4 text-sm font-bold text-white disabled:opacity-50">تحديث البيانات</button>
@@ -175,7 +175,7 @@ export function EmployeesScreen({ store }: { store: Store }) {
           {!employees.length && <p className="rounded-xl bg-slate-50 p-3 text-sm text-slate-500">لا يوجد موظفون مسجلون لهذا المحل.</p>}
         </div>
         <details className="mt-4 rounded-xl border border-slate-200 p-3" open={!employees.length}>
-          <summary className="min-h-10 cursor-pointer py-2 font-extrabold text-[#C94D0B]">إضافة موظف</summary>
+          <summary className="min-h-10 cursor-pointer py-2 font-extrabold text-[#0F766E]">إضافة موظف</summary>
           <form className="mt-3 space-y-2" onSubmit={e=>{e.preventDefault();const fingerprint=JSON.stringify([name,phone,jobTitle,startedOn]);const key=getActionKey('create',fingerprint);let createdEmployeeId=selectedId;void run(async()=>{if(cloudEnabled){createdEmployeeId=await createCloudEmployee({storeId:store.id,fullName:name,phone,jobTitle,startedOn,idempotencyKey:key})}else{const item=await createEmployee({storeId:store.id,fullName:name,phone,jobTitle,startedOn});createdEmployeeId=item.id}},'تم تسجيل الموظف.',()=>{clearActionKey('create');setName('');setPhone('');setJobTitle('')},()=>createdEmployeeId)}}>
             <input required value={name} onChange={e=>setName(e.target.value)} placeholder="اسم الموظف *" className="min-h-12 w-full rounded-xl border px-3"/>
             <input value={phone} onChange={e=>setPhone(e.target.value)} placeholder="رقم الهاتف (اختياري)" className="min-h-12 w-full rounded-xl border px-3"/>
@@ -189,7 +189,7 @@ export function EmployeesScreen({ store }: { store: Store }) {
       <section className="min-w-0 space-y-4">
         {selected && <>
           <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
-            <div className="flex flex-wrap items-start justify-between gap-3"><div><p className="text-xs font-bold text-[#C94D0B]">ملف الموظف</p><h2 className="text-xl font-black text-[#0F2A47]">{selected.fullName}</h2><p className="mt-1 text-sm text-slate-500">{selected.jobTitle || 'بدون مسمى'}{selected.phone ? ' · '+selected.phone : ''}</p></div><button type="button" disabled={busy} onClick={()=>void run(()=>cloudEnabled?setCloudEmployeeStatus(store.id,selected.id,selected.status==='active'?'inactive':'active'):setEmployeeStatus(store.id,selected.id,selected.status==='active'?'inactive':'active'),selected.status==='active'?'تم إيقاف الموظف.':'تم إعادة تفعيل الموظف.')} className="min-h-11 rounded-xl border border-slate-300 px-3 text-sm font-bold">{selected.status==='active'?'إيقاف الموظف':'إعادة التفعيل'}</button></div>
+            <div className="flex flex-wrap items-start justify-between gap-3"><div><p className="text-xs font-bold text-[#0F766E]">ملف الموظف</p><h2 className="text-xl font-black text-[#0F2A47]">{selected.fullName}</h2><p className="mt-1 text-sm text-slate-500">{selected.jobTitle || 'بدون مسمى'}{selected.phone ? ' · '+selected.phone : ''}</p></div><button type="button" disabled={busy} onClick={()=>void run(()=>cloudEnabled?setCloudEmployeeStatus(store.id,selected.id,selected.status==='active'?'inactive':'active'):setEmployeeStatus(store.id,selected.id,selected.status==='active'?'inactive':'active'),selected.status==='active'?'تم إيقاف الموظف.':'تم إعادة تفعيل الموظف.')} className="min-h-11 rounded-xl border border-slate-300 px-3 text-sm font-bold">{selected.status==='active'?'إيقاف الموظف':'إعادة التفعيل'}</button></div>
             <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
               {[['إجمالي الراتب والمكافآت',balance?.earned??0],['المدفوع',balance?.paid??0],['الخصومات',balance?.deductions??0],['باقي للعامل',balance?.payable??0],['السلف التي أخذها',balance?.advancesIssued??0],['السلف التي رجّعها أو خُصمت',((balance?.advancesRepaid??0)+(balance?.advancesRecovered??0))],['باقي السلف عليه',balance?.advanceBalance??0]].map(([label,value])=><div key={String(label)} className="rounded-xl bg-slate-50 p-3"><p className="text-[11px] font-bold text-slate-500">{label}</p><p className="mt-1 break-words text-sm font-black tabular-nums text-[#0F2A47]">{balance ? money(Number(value)) : '—'}</p></div>)}
             </div>
