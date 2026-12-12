@@ -548,7 +548,7 @@ export function RestaurantScreen({ store }: Props) {
                     if (items.some((item) => item.label.trim() === label)) return items
                     const empty = items.find((item) => !item.label.trim() && !item.price.trim())
                     return empty ? items.map((item) => item.id === empty.id ? { ...item, label } : item) : [...items, { ...newOption(), label }]
-                  })} className="min-h-10 rounded-lg border border-slate-200 px-3 text-sm font-bold disabled:opacity-40">{label}</button>
+                  })} className="ui-button ui-button-secondary text-sm disabled:opacity-40">{label}</button>
                 ))}
               </div>
               {portions.map((portion, index) => <div key={portion.id} className="grid grid-cols-[minmax(0,1fr)_minmax(100px,.55fr)_42px] gap-2"><input className={inputClass} value={portion.label} onChange={(event) => setPortions((items) => items.map((item) => item.id === portion.id ? { ...item, label: event.target.value } : item))} placeholder={index === 0 ? 'مثال: نفر' : 'اسم الحصة مثل نصف نفر'} /><input className={inputClass} inputMode="numeric" value={portion.price} onChange={(event) => setPortions((items) => items.map((item) => item.id === portion.id ? { ...item, price: event.target.value } : item))} placeholder="السعر" aria-label="سعر الحصة" /><button type="button" disabled={portions.length === 1} onClick={() => setPortions((items) => items.filter((item) => item.id !== portion.id))} className="flex min-h-12 items-center justify-center rounded-xl border border-slate-200 text-slate-500 disabled:opacity-30" aria-label="حذف حجم"><Trash2 size={17} /></button></div>)}
@@ -563,13 +563,13 @@ export function RestaurantScreen({ store }: Props) {
                     if (items.some((item) => item.label.trim() === label)) return items
                     const empty = items.find((item) => !item.label.trim() && !item.price.trim())
                     return empty ? items.map((item) => item.id === empty.id ? { ...item, label } : item) : [...items, { ...newOption(), label }]
-                  })} className="min-h-10 rounded-lg border border-slate-200 px-3 text-sm font-bold disabled:opacity-40">{label}</button>
+                  })} className="ui-button ui-button-secondary text-sm disabled:opacity-40">{label}</button>
                 ))}
               </div>
               <p className="text-xs text-slate-500">اختر الإضافة واكتب سعرها، أو اترك السعر فارغاً إذا كانت مجانية.</p>
               {addons.map((addon) => <div key={addon.id} className="grid grid-cols-[minmax(0,1fr)_minmax(100px,.55fr)_42px] gap-2"><input className={inputClass} value={addon.label} onChange={(event) => setAddons((items) => items.map((item) => item.id === addon.id ? { ...item, label: event.target.value } : item))} placeholder="مثال: زيادة لحم" /><input className={inputClass} inputMode="numeric" value={addon.price} onChange={(event) => setAddons((items) => items.map((item) => item.id === addon.id ? { ...item, price: event.target.value } : item))} placeholder="السعر" aria-label="سعر الإضافة" /><button type="button" onClick={() => setAddons((items) => items.filter((item) => item.id !== addon.id))} className="flex min-h-12 items-center justify-center rounded-xl border border-slate-200 text-slate-500" aria-label="حذف إضافة"><Trash2 size={17} /></button></div>)}
             </div>
-            {menuError && <p role="alert" className="mt-4 rounded-xl bg-red-50 p-3 text-sm font-bold text-red-700">{menuError}</p>}
+            {menuError && <p role="alert" className="mt-4 rounded-xl bg-red-50 p-3 text-sm font-bold text-red-700 dark:bg-red-950/40 dark:text-red-200">{menuError}</p>}
             <button type="button" disabled={busy || loading} aria-busy={busy} onClick={() => void saveMenuItem()} className="ui-button ui-button-primary mt-5 w-full"><Save size={17} /> حفظ الصنف والأحجام والإضافات</button>
           </section>
 
@@ -622,7 +622,7 @@ export function RestaurantScreen({ store }: Props) {
             </div>
             <p className="mt-1 text-xs text-slate-500">اختر مكان الطلب أو اكتب رقم طاولة آخر في الحقل أعلاه.</p>
             <label className="mt-3 block space-y-1 text-sm font-bold text-slate-700">ملاحظات الطلب<textarea className="min-h-20 w-full rounded-xl border border-slate-200 p-3 text-sm outline-none focus:border-[#0F766E]" disabled={busy} value={orderNote} onChange={(event) => setOrderNote(event.target.value)} placeholder="ملاحظات للمطبخ أو للطلب (اختياري)" /></label>
-            {orderError && <p role="alert" className="mt-3 rounded-xl bg-red-50 p-3 text-sm font-bold text-red-700">{orderError}</p>}
+            {orderError && <p role="alert" className="mt-3 rounded-xl bg-red-50 p-3 text-sm font-bold text-red-700 dark:bg-red-950/40 dark:text-red-200">{orderError}</p>}
           </section>
 
           <section className="space-y-3 lg:sticky lg:top-4">
@@ -672,7 +672,7 @@ export function RestaurantScreen({ store }: Props) {
                 <h2 id="restaurant-settlement-title" className="text-lg font-black text-[#0f2a47]">تحصيل فاتورة المطعم</h2>
                 <p className="mt-1 text-sm text-slate-500">الطلب #{settlementOrder.orderNumber} · الإجمالي {money(settlementOrder.totalYer)}</p>
               </div>
-              <button type="button" disabled={busy} onClick={() => setSettlementOrder(null)} className="min-h-10 rounded-lg border border-slate-200 px-3 text-sm font-bold">إغلاق</button>
+              <button type="button" disabled={busy} onClick={() => setSettlementOrder(null)} className="ui-button ui-button-secondary text-sm">إغلاق</button>
             </div>
             <label className="mt-4 block space-y-1 text-sm font-bold text-slate-700">المبلغ المستلم نقداً · ر.ي
               <input className={inputClass} inputMode="numeric" value={settlementCashPaid} disabled={busy} onChange={(event) => setSettlementCashPaid(event.target.value)} />
@@ -689,10 +689,10 @@ export function RestaurantScreen({ store }: Props) {
                 </select>
               </label>
             )}
-            {orderError && <p role="alert" className="mt-3 rounded-xl bg-red-50 p-3 text-sm font-bold text-red-700">{orderError}</p>}
+            {orderError && <p role="alert" className="mt-3 rounded-xl bg-red-50 p-3 text-sm font-bold text-red-700 dark:bg-red-950/40 dark:text-red-200">{orderError}</p>}
             <div className="mt-4 flex flex-col-reverse gap-2 sm:flex-row">
-              <button type="button" disabled={busy} onClick={() => setSettlementOrder(null)} className="min-h-12 flex-1 rounded-xl border border-slate-200 px-4 font-bold text-slate-700">إلغاء</button>
-              <button type="button" disabled={busy} onClick={() => void settleOrder()} className="min-h-12 flex-1 rounded-xl bg-[#0f2a47] px-4 font-extrabold text-white">{busy ? 'جارٍ الحفظ…' : 'تأكيد التحصيل وإصدار الفاتورة'}</button>
+              <button type="button" disabled={busy} onClick={() => setSettlementOrder(null)} className="ui-button ui-button-secondary flex-1">إلغاء</button>
+              <button type="button" disabled={busy} aria-busy={busy} onClick={() => void settleOrder()} className="ui-button ui-button-primary flex-1">{busy ? 'جارٍ الحفظ…' : 'تأكيد التحصيل وإصدار الفاتورة'}</button>
             </div>
           </section>
         </div>
@@ -705,7 +705,7 @@ export function RestaurantScreen({ store }: Props) {
                 <h2 id="restaurant-addon-title" className="text-lg font-black text-[#0f2a47]">إضافات الطلب</h2>
                 <p className="mt-1 text-sm text-slate-500">{addonSelection.item.name} — {addonSelection.portion.label}</p>
               </div>
-              <button type="button" onClick={() => setAddonSelection(null)} className="min-h-10 rounded-lg border border-slate-200 px-3 text-sm font-bold">إغلاق</button>
+              <button type="button" onClick={() => setAddonSelection(null)} className="ui-button ui-button-secondary text-sm">إغلاق</button>
             </div>
             <p className="mt-4 text-sm font-bold text-slate-700">اختر الإضافات المطلوبة (اختياري):</p>
             <div className="mt-2 max-h-[45vh] space-y-2 overflow-y-auto">
@@ -728,8 +728,8 @@ export function RestaurantScreen({ store }: Props) {
               })}
             </div>
             <div className="mt-4 flex flex-col-reverse gap-2 sm:flex-row">
-              <button type="button" onClick={() => setAddonSelection(null)} className="min-h-12 flex-1 rounded-xl border border-slate-200 px-4 font-bold text-slate-700">إلغاء</button>
-              <button type="button" onClick={confirmAddonSelection} className="min-h-12 flex-1 rounded-xl bg-[#0f2a47] px-4 font-extrabold text-white">إضافة إلى الطلب</button>
+              <button type="button" onClick={() => setAddonSelection(null)} className="ui-button ui-button-secondary flex-1">إلغاء</button>
+              <button type="button" onClick={confirmAddonSelection} className="ui-button ui-button-primary flex-1">إضافة إلى الطلب</button>
             </div>
           </section>
         </div>
