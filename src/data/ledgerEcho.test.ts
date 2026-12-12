@@ -131,3 +131,29 @@ it.each(['sale_return','purchase_return','sale_cancel','purchase_cancel'] as con
       expect((await db.stockMovements.get('stock-' + n))?.sourceLineId).toBe('line-' + n)
     }
   })
+
+it('rejects two different server IDs for the same local entry in a single revision', async () => {
+  await setup()
+  const change = echo('remote-a', {})
+  change.changes.push({ ...echo('remote-b', {}).changes[0], sequenceNo: 2 })
+  await expect(applyStoreChangeTransaction(storeId, change)).rejects.toThrow()
+  expect(await db.cashMovements.count()).toBe(1)
+  expect(await db.syncEntityMappings.count()).toBe(1)
+  expect((await db.syncCursors.get(storeId))?.revision).toBe(0)
+})
+
+it('requires the confirmed account even when there is no local zero entry', async () => {
+  await setup(0)
+  const change = echo('remote', { amount: 0, reference_id: 'unrelated' })
+  await expect(applyStoreChangeTransaction(storeId, change)).rejects.toThrow()
+  expect(await db.cashMovements.count()).toBe(0)
+  expect((await db.syncCursors.get(storeId))?.revision).toBe(0)
+})
+
+it('does not import the same client payment key with an unrelated parent', async () => {
+  await db.operations.add({ ...base, id: 'op', operation: 'customer_payment', idempotencyKey: 'same', dateKey: day, referenceId: 'local' })
+  const change = echo('remote', { reference_id: 'unrelated', idempotency_key: 'same', movement_type: 'customer_payment' })
+  await expect(applyStoreChangeTransaction(storeId, change)).rejects.toThrow()
+  expect(await db.cashMovements.count()).toBe(0)
+  expect((await db.syncCursors.get(storeId))?.revision).toBe(0)
+})

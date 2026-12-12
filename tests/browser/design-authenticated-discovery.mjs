@@ -75,10 +75,13 @@ try{
     })
     const snapshot=await page.evaluate(async()=>{
       const {db}=await import('/src/data/db.ts')
-      const stores=await db.stores.toArray()
-      const cash=await db.cashAccounts.toArray()
-      const movements=await db.cashMovements.toArray()
-      return {stores,cash,movements}
+      return db.transaction('r',[db.stores,db.cashAccounts,db.cashMovements,db.syncEntityMappings],async()=>{
+        const stores=await db.stores.toArray()
+        const cash=await db.cashAccounts.toArray()
+        const movements=await db.cashMovements.toArray()
+        const mappings=await db.syncEntityMappings.where('entityType').equals('cashMovement').toArray()
+        return {stores,cash,movements,mappings}
+      })
     })
     assert.equal(snapshot.stores.length,1)
     const store=snapshot.stores[0]
@@ -99,11 +102,11 @@ try{
     assert.equal(remote.length,1)
     assert.equal(remote[0].amount,amount)
     assert.equal(remote[0].movement_type,'opening')
-    const mapping=await page.evaluate(async id=>{
-      const {db}=await import('/src/data/db.ts')
-      return db.syncEntityMappings.where('remoteId').equals(id).first()
-    },remote[0].id)
+    assert.equal(snapshot.mappings.length,1)
+    const [mapping]=snapshot.mappings
+    assert.equal(mapping.storeId,store.id)
     assert.equal(mapping.localId,movement.id)
+    assert.equal(mapping.remoteId,remote[0].id)
     assert.deepEqual(errors,[])
     await context.close()
   }

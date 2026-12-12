@@ -338,6 +338,104 @@ try {
     assert.equal(count,1)
   }
   console.log('PASS Stage 5: explicit owner-authorized discard of exact portable copy, fresh cloud hydration, no historical replay or linked-store deletion.')
+  // Only use the originating device for the operation. The peer must import
+  // the server movement, while the origin must retain its original ID.
+  const checkLedgers = async (origin, peer, type, balance, quantity, expected = 1) => {
+    const before = await state(origin)
+    const ids = rows => rows.filter(x => x.type === type).map(x => x.id).sort()
+    assert.equal(ids(before.movements).length, expected, type)
+    await sync(origin)
+    await sync(peer)
+    await sync(origin)
+    const after = await state(origin)
+    assert.deepEqual(ids(after.movements), ids(before.movements), type)
+    assert.deepEqual(ids(after.stockMovements), ids(before.stockMovements), type)
+    for (const s of [after, await state(peer)]) {
+      assert.equal(s.outbox.length, 0, type)
+      assert.equal(ids(s.movements).length, expected, type)
+      assert.equal(s.cash.balance, balance, type)
+      assert.equal(s.movements.reduce((total, m) => total + (m.direction === 'in' ? m.amount : -m.amount), 0), balance, type)
+      assert.equal(s.products[0].quantity, quantity, type)
+      assert.equal(s.stockMovements.reduce((total, m) => total + m.quantityChange, 0), quantity, type)
+      assert.equal(s.products[0].stockValue, quantity * 100, type)
+    }
+  }
+  await b.page.evaluate(async storeId => {
+    const { createSaleReturn } = await import('/src/domain/operations.ts')
+    const [sale] = (await window.stage5.state(storeId)).sales
+    const [{ productId, lineId }] = sale.lines
+    await createSaleReturn({ storeId, saleId: sale.id, refundMode: 'cash', idempotencyKey: crypto.randomUUID(),
+      lines: [{ productId, saleLineId: lineId, quantity: 1 }] })
+  }, store)
+  await checkLedgers(b, a, 'sale_return', 625, 3)
+  await a.page.evaluate(async storeId => {
+    const { createPurchaseReturn } = await import('/src/domain/operations.ts')
+    const [purchase] = (await window.stage5.state(storeId)).purchases
+    const [{ productId, lineId }] = purchase.lines
+    await createPurchaseReturn({ storeId, purchaseId: purchase.id, idempotencyKey: crypto.randomUUID(),
+      lines: [{ productId, purchaseLineId: lineId, quantity: 2 }] })
+  }, store)
+  await checkLedgers(a, b, 'purchase_return', 825, 1)
+  console.log('PASS two-device partial cash refunds and stock reversals.')
+
+  const voidSale = await a.page.evaluate(async storeId => {
+    const { createSale } = await import('/src/domain/operations.ts')
+    const productId = (await window.stage5.state(storeId)).products[0].id
+    return createSale({ storeId, cashPaid: 200, creditPaid: 0, idempotencyKey: crypto.randomUUID(),
+      lines: [{ productId, unitPrice: 200, quantity: 1 }] })
+  }, store)
+  await sync(a)
+  await sync(b)
+  await a.page.evaluate(async sale => {
+    const { cancelSale } = await import('/src/domain/operations.ts')
+    await cancelSale(sale.storeId, sale.id, crypto.randomUUID(), 'اختبار إلغاء بيع')
+  }, voidSale)
+  await checkLedgers(a, b, 'sale_cancel', 825, 1)
+  const voidPurchase = await a.page.evaluate(({ store, productId }) =>
+    window.stage5.purchase(store, productId, crypto.randomUUID()), { store, productId: product.id })
+  await sync(a)
+  await sync(b)
+  await a.page.evaluate(async purchase => {
+    const { cancelPurchase } = await import('/src/domain/operations.ts')
+    await cancelPurchase(purchase.storeId, purchase.id, crypto.randomUUID(), 'اختبار إلغاء شراء')
+  }, voidPurchase)
+  await checkLedgers(a, b, 'purchase_cancel', 825, 1)
+  console.log('PASS two-device sale and purchase cancellations.')
+
+  const parties = await a.page.evaluate(async storeId => {
+    const { createSupplier, createCustomer } = await import('/src/domain/contacts.ts')
+    const customer = await createCustomer({ storeId, name: 'عميل دفعتين' })
+    const supplier = await createSupplier({ storeId, name: 'مورد دفعتين' })
+    return { customer: customer.id, supplier: supplier.id }
+  }, store)
+  await sync(a)
+  await a.page.evaluate(async ({ storeId, productId, parties }) => {
+    const { createSale, createPurchase } = await import('/src/domain/operations.ts')
+    await createSale({ storeId, customerId: parties.customer, cashPaid: 0, creditPaid: 200, idempotencyKey: crypto.randomUUID(),
+      lines: [{ productId, unitPrice: 200, quantity: 1 }] })
+    await createPurchase({ storeId, supplierId: parties.supplier, cashPaid: 0, creditPaid: 200, idempotencyKey: crypto.randomUUID(),
+      lines: [{ productId, unitCost: 100, quantity: 2 }] })
+  }, { storeId: store, productId: product.id, parties })
+  await sync(a)
+  await sync(b)
+  for (const partyType of ['customer', 'supplier']) {
+    for (const n of [1, 2]) {
+      await a.page.evaluate(async args => {
+        const { createPayment } = await import('/src/domain/operations.ts')
+        await createPayment({ ...args, amount: 100, idempotencyKey: crypto.randomUUID() })
+      }, { storeId: store, partyType, partyId: parties[partyType] })
+      await checkLedgers(a, b, partyType + '_payment', partyType === 'customer' ? 825 + n * 100 : 1025 - n * 100, 2, n)
+    }
+  }
+  for (const device of [a, b]) {
+    const debtBalances = await device.page.evaluate(async id => {
+      const { db } = await import('/src/data/db.ts')
+      return (await db.debts.where('storeId').equals(id).toArray()).map(d => d.remainingAmount)
+    }, store)
+    assert.deepEqual(debtBalances, [0, 0])
+  }
+  console.log('PASS two distinct equal payments in each direction, both debts settled and cash reconciled.')
+
   const close = await a.page.evaluate(async id => {
     const {closeDay} = await import('/src/domain/closing.ts')
     return closeDay(id,825)

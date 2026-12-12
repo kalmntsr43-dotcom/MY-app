@@ -27,9 +27,6 @@ export async function localLedgerEcho(
     .filter(op => op.storeId === storeId && op.operation === type).toArray()
   let setup: OperationLog | undefined
   if (type === 'opening') {
-    const account = await db.cashAccounts.get(referenceId)
-    if (account && account.storeId !== storeId) mismatch()
-    if (account && (account.openingBalance !== row.amount || account.openedDateKey !== dateKey)) mismatch()
     const setups = await db.operations.where('referenceId').equals(storeId)
       .filter(op => op.storeId === 'setup' && op.operation === 'opening').toArray()
     if (setups.length > 1) mismatch()
@@ -37,7 +34,22 @@ export async function localLedgerEcho(
   }
   if (operations.length + Number(Boolean(setup)) > 1) mismatch()
   const op = setup ?? operations[0]
-  if (!op) return
+  if (!op) {
+    // Missing reference mappings must not turn our own acknowledgement into
+    // an independent movement. Only the final colon separates a stock line.
+    if (typeof idempotencyKey === 'string') {
+      const suffix = idempotencyKey.lastIndexOf(':')
+      const candidate = stock && suffix > 0 ? idempotencyKey.slice(0, suffix) : idempotencyKey
+      const claimed = await db.operations.where('[storeId+idempotencyKey]').equals([storeId, candidate]).first()
+      if (claimed) mismatch()
+    }
+    return
+  }
+  if (type === 'opening') {
+    const account = await db.cashAccounts.get(referenceId)
+    if (!account || account.storeId !== storeId ||
+        account.openingBalance !== row.amount || account.openedDateKey !== dateKey) mismatch()
+  }
   const key = setup ? `setup:${op.idempotencyKey}:cash-opening` : op.idempotencyKey
   if (dateKey !== op.dateKey || typeof idempotencyKey !== 'string' || !key) mismatch()
 
