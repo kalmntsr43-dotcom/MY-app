@@ -112,6 +112,8 @@ try {
   assert.equal(state.allocations.length,2)
   assert.equal(state.cash.balance,820)
   await page.getByRole('link',{name:'اختبار التقارير'}).click()
+  await page.getByRole('button',{name:'إعدادات التقرير'}).click()
+  await page.getByLabel('عرض التفاصيل المالية والمخزون المتقدمة').check()
   await page.getByText('رصيد نهاية الفترة (حسب الحركات)',{exact:true}).waitFor()
   for (const label of ['ديون العملاء في نهاية الفترة','ديون الموردين في نهاية الفترة']) {
     const card = page.locator('article').filter({has:page.getByText(label,{exact:true})})
