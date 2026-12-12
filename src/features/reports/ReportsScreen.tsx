@@ -257,19 +257,19 @@ export function ReportsScreen({ store }: Props) {
             الفترة من {report.range.start} إلى {report.range.end}
           </div>
 
-          <section className="mt-4 rounded-2xl border border-orange-200 bg-orange-50/70 p-3 dark:border-orange-900/60 dark:bg-orange-950/20">
+          <section className="mt-4 rounded-2xl border border-teal-200 bg-teal-50/70 p-3 dark:border-teal-900/60 dark:bg-teal-950/20">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h2 className="text-sm font-extrabold text-[#0f2a47] dark:text-slate-100">طريقة عرض التقرير</h2>
                 <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">ابدأ بالملخص السهل. يمكنك إظهار الحسابات والتفاصيل الإضافية متى احتجت إليها.</p>
               </div>
-              <button type="button" aria-expanded={reportOptionsOpen} onClick={() => setReportOptionsOpen(value => !value)} className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-orange-300 bg-white px-3 text-xs font-bold text-[#9a3d0a] dark:border-orange-800 dark:bg-[#10243A] dark:text-orange-200">
+              <button type="button" aria-expanded={reportOptionsOpen} onClick={() => setReportOptionsOpen(value => !value)} className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-teal-300 bg-white px-3 text-xs font-bold text-teal-800 dark:border-teal-800 dark:bg-[#10243A] dark:text-teal-200">
                 <Settings2 size={16}/> إعدادات التقرير
               </button>
             </div>
             {reportOptionsOpen && (
-              <label className="mt-3 flex min-h-12 cursor-pointer items-center gap-3 rounded-xl border border-orange-200 bg-white px-3 py-2 text-sm font-bold text-slate-800 dark:border-orange-900 dark:bg-[#10243A] dark:text-slate-100">
-                <input type="checkbox" checked={showAdvancedReports} onChange={event => setShowAdvancedReports(event.target.checked)} className="h-5 w-5 accent-[#e8590c]"/>
+              <label className="mt-3 flex min-h-12 cursor-pointer items-center gap-3 rounded-xl border border-teal-200 bg-white px-3 py-2 text-sm font-bold text-slate-800 dark:border-orange-900 dark:bg-[#10243A] dark:text-slate-100">
+                <input type="checkbox" checked={showAdvancedReports} onChange={event => setShowAdvancedReports(event.target.checked)} className="h-5 w-5 accent-[#0F766E]"/>
                 عرض التفاصيل المالية والمخزون المتقدمة
               </label>
             )}
@@ -350,7 +350,7 @@ export function ReportsScreen({ store }: Props) {
                 </div>
                 <div>
                   <div className="mb-2 flex items-center justify-between gap-2 text-xs"><span className="font-bold text-slate-600 dark:text-slate-300">الخارج من الصندوق</span><strong className="tabular-nums text-amber-700 dark:text-amber-200">{formatMoney(report.cashOut)}</strong></div>
-                  <div className="h-3 overflow-hidden rounded-full bg-slate-100 dark:bg-white/10" role="img" aria-label={`الخارج من الصندوق ${formatMoney(report.cashOut)}`}><div className="h-full rounded-full bg-[#C18A48] transition-[width] duration-500" style={{width:(report.cashOut/cashMovementMax*100)+'%'}}/></div>
+                  <div className="h-3 overflow-hidden rounded-full bg-slate-100 dark:bg-white/10" role="img" aria-label={`الخارج من الصندوق ${formatMoney(report.cashOut)}`}><div className="h-full rounded-full bg-[#6D5CE8] transition-[width] duration-500" style={{width:(report.cashOut/cashMovementMax*100)+'%'}}/></div>
                 </div>
               </div>
               <div className="mt-5 flex items-center justify-between gap-3 rounded-xl bg-slate-50 p-3 dark:bg-white/5">
