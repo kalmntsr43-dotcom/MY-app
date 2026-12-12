@@ -2715,3 +2715,12 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 .retail-layout-refined :is(button[aria-pressed]) { min-height:44px; }
 @media (min-width:640px) { .retail-layout-refined { --retail-panel-padding:1.5rem; } }
 @media print { .retail-layout-refined { --retail-section-gap:1rem; --retail-panel-padding:1rem; } }
+
+/* Retail action hierarchy: selected state must not rely on color alone. */
+:is(.retail-layout-refined,.retail-report-refined,.quick-sale-page) .ui-button { min-height:48px; gap:.5rem; white-space:normal; line-height:1.5; }
+:is(.retail-layout-refined,.retail-report-refined,.quick-sale-page) .ui-button svg { flex-shrink:0; }
+:is(.retail-layout-refined,.retail-report-refined,.quick-sale-page) .ui-button-secondary[aria-pressed="true"] { border-color:var(--control-focus); background:var(--control-soft); box-shadow:inset 0 0 0 1px var(--control-focus); font-weight:800; }
+:is(.retail-layout-refined,.retail-report-refined,.quick-sale-page) .ui-button:disabled { box-shadow:none; cursor:not-allowed; }
+:is(.retail-layout-refined,.retail-report-refined,.quick-sale-page) button[aria-pressed]:focus-visible { outline:2px solid var(--control-focus); outline-offset:3px; }
+:root[data-motion="off"] :is(.retail-layout-refined,.retail-report-refined,.quick-sale-page) :is(.ui-button,.report-series-toggle,.ui-button-spinner) { transition:none !important; animation:none !important; transform:none !important; }
+@media (prefers-reduced-motion:reduce) { :is(.retail-layout-refined,.retail-report-refined,.quick-sale-page) :is(.ui-button,.report-series-toggle) { transform:none !important; } }
