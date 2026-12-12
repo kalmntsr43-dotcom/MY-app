@@ -45,11 +45,11 @@ describe('phase 6.1 merchant navigation and home experience', () => {
     expect(dashboard).toContain('نظرة سريعة على المحل')
   })
 
-  it('shows real operational follow-ups only when the corresponding balances exist', () => {
-    expect(dashboard).toContain('data.lowStock > 0')
-    expect(dashboard).toContain('data.customerDebt > 0')
-    expect(dashboard).toContain('data.supplierDebt > 0')
-    expect(dashboard).toContain('أمور تستحق المتابعة')
+  it('keeps advanced financial figures out of the primary dashboard and available on demand', () => {
+    expect(dashboard).toContain('تفاصيل إضافية لمن يحتاجها')
+    expect(dashboard).toContain("['الربح التقديري اليوم', 'ديون العملاء', 'مستحقات الموردين']")
+    expect(dashboard).toContain('إدارة الديون والمستحقات')
+    expect(dashboard).not.toContain('أمور تستحق المتابعة')
   })
 
   it('provides a working retry path if the dashboard summary fails to load', () => {
