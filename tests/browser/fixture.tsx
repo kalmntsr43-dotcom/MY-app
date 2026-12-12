@@ -5,6 +5,8 @@ import { db } from '../../src/data/db'
 import { openCash } from '../../src/domain/operations'
 import type { Store, Product } from '../../src/domain/types'
 import { QuickSaleScreen } from '../../src/features/sale/QuickSaleScreen'
+import { HomeDashboard } from '../../src/features/home/HomeDashboard'
+import { ProductsScreen } from '../../src/features/products/ProductsScreen'
 import { PurchasesScreen } from '../../src/features/purchases/PurchasesScreen'
 import { InventoryScreen } from '../../src/features/inventory/InventoryScreen'
 import { ReturnsScreen } from '../../src/features/returns/ReturnsScreen'
@@ -56,7 +58,9 @@ async function start() {
   }) })
   createRoot(document.getElementById('root')!).render(
     <MemoryRouter initialEntries={['/sales']}>
-      <nav aria-label="مسارات الاختبار" className="flex gap-4 p-3">
+      <nav aria-label="مسارات الاختبار" className="flex flex-wrap gap-4 p-3">
+        <Link to="/home">اختبار الرئيسية</Link>
+        <Link to="/products">اختبار المنتجات</Link>
         <Link to="/sales">اختبار البيع</Link>
         <Link to="/purchases">اختبار الشراء</Link>
         <Link to="/inventory">اختبار المخزون</Link>
@@ -66,6 +70,8 @@ async function start() {
         <Link to="/reports">اختبار التقارير</Link>
       </nav>
       <Routes>
+        <Route path="/home" element={<HomeDashboard store={store} />} />
+        <Route path="/products" element={<ProductsScreen store={store} />} />
         <Route path="/sales" element={<QuickSaleScreen store={store} />} />
         <Route path="/purchases" element={<PurchasesScreen store={store} />} />
         <Route path="/inventory" element={<InventoryScreen store={store} />} />
