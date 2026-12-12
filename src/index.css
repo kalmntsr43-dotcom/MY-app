@@ -885,10 +885,10 @@ input:focus, select:focus, textarea:focus {
   border-color: rgba(15,118,110,.34) !important;
   box-shadow: 0 11px 24px rgba(16,36,58,.085) !important;
 }
-.quick-sale-product-card > button[aria-label^="إضافة"] {
+.quick-sale-product-card > .quick-sale-add-product {
   border-radius: 12px;
 }
-.quick-sale-product-card > button[aria-label^="إضافة"]:active {
+.quick-sale-product-card > .quick-sale-add-product:active {
   transform: scale(.985);
 }
 .quick-sale-cart {
