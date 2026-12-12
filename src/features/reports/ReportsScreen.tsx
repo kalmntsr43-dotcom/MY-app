@@ -257,6 +257,11 @@ export function ReportsScreen({ store }: Props) {
             الفترة من {report.range.start} إلى {report.range.end}
           </div>
 
+          {store.activity !== 'restaurant' && (
+            <nav aria-label="أقسام التقرير" className="mt-4 flex flex-wrap gap-2 print:hidden">
+              {([{ id: 'report-financial-summary', label: 'الملخص المالي' }, ...(showAdvancedReports ? [{ id: 'report-trends', label: 'اتجاه المبيعات' }, { id: 'report-cashflow', label: 'حركة النقد' }] : [])]).map((item) => <button key={item.id} type="button" className="ui-button ui-button-secondary" onClick={() => { const target = document.getElementById(item.id); target?.scrollIntoView({ block: 'start' }); target?.focus({ preventScroll: true }) }}>{item.label}</button>)}
+            </nav>
+          )}
           <section className="mt-4 rounded-2xl border border-teal-200 bg-teal-50/70 p-3 dark:border-teal-900/60 dark:bg-teal-950/20">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
@@ -301,7 +306,7 @@ export function ReportsScreen({ store }: Props) {
             )}
           </section>
 
-          <section className="report-chart-panel mt-6 overflow-hidden rounded-[26px] border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-700 dark:bg-[#10243A] sm:p-6">
+          <section id="report-trends" tabIndex={-1} className="report-chart-panel mt-6 overflow-hidden rounded-[26px] border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-700 dark:bg-[#10243A] sm:p-6">
             <div className="flex flex-wrap items-start justify-between gap-4">
               <div>
                 <p className="text-[11px] font-extrabold tracking-[.14em] text-[var(--ds-brand)]">تحليل الأداء</p>
@@ -337,7 +342,7 @@ export function ReportsScreen({ store }: Props) {
             </div>
           </section>
 
-          <section className="mt-6 grid gap-4 xl:grid-cols-2" aria-label="تحليلات مالية مرئية">
+          <section id="report-cashflow" tabIndex={-1} className="mt-6 grid gap-4 xl:grid-cols-2" aria-label="تحليلات مالية مرئية">
             <article className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-700 dark:bg-[#10243A] sm:p-5">
               <div className="flex items-start justify-between gap-3">
                 <div><h2 className="font-bold text-[#16324F] dark:text-slate-100">حركة النقد</h2><p className="mt-1 text-xs leading-6 text-slate-500">مقارنة المقبوضات والمدفوعات التشغيلية خلال الفترة، دون رصيد الافتتاح.</p></div>
@@ -429,7 +434,7 @@ export function ReportsScreen({ store }: Props) {
           {(report.periodClosingCustomerDebt === null || report.periodClosingSupplierDebt === null) && <p role="alert" className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">تعذر مطابقة بعض الديون التاريخية مع سجلاتها؛ الأرصدة غير المتاحة لم تُقدّر أو تستبدل بالرصيد الحالي.</p>}
           {report.payrollSyncMismatch && <p role="alert" className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">سجل الأجور السحابي لا يطابق النسخة المالية المحلية بعد. زامن المحل وأعد تحميل التقرير؛ الربح بعد الأجور غير متاح مؤقتاً.</p>}
           {!report.cashLedgerMatchesBalance && <p role="alert" className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">رصيد الصندوق الحالي لا يتطابق مع سجل الحركات. فرق المطابقة: {formatMoney(report.cashLedgerDifference)}. الأرصدة التاريخية محسوبة من الحركات المسجلة وتحتاج إلى مراجعة قبل الاعتماد.</p>}
-          <section className="mt-3 grid gap-3 lg:grid-cols-[1.35fr_1fr]">
+          <section id="report-financial-summary" tabIndex={-1} className="mt-3 grid gap-3 lg:grid-cols-[1.35fr_1fr]">
             <article className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#16324F] via-[#1D4564] to-[#0B6B65] p-5 text-white shadow-[0_18px_42px_rgba(22,50,79,.16)] sm:p-7">
               <div className="absolute -left-12 -top-16 h-48 w-48 rounded-full border border-white/10"/>
               <div className="absolute -bottom-24 right-1/3 h-56 w-56 rounded-full border border-white/10"/>
