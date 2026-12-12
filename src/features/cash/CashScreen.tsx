@@ -176,7 +176,7 @@ export function CashScreen({ store }: Props) {
   const displayedMovements = movements.filter((movement) => store.activity === 'restaurant' || movementFilter === 'all' || movement.direction === movementFilter)
 
   return (
-    <main className="page-cash premium-finance-page mx-auto w-full max-w-6xl px-3 py-5 sm:px-5 md:px-8">
+    <main className={`page-cash premium-finance-page mx-auto w-full max-w-6xl px-3 py-5 sm:px-5 md:px-8 ${store.activity !== 'restaurant' ? 'retail-layout-refined' : ''}`}>
       <PendingOperationIntents intents={pendingIntents} onDiscard={discardPending} onAcknowledge={acknowledgeCompleted} />
       <header className="premium-page-header flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
         <div>
