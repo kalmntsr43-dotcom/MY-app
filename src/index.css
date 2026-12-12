@@ -1922,3 +1922,28 @@ input:focus, select:focus, textarea:focus {
 }
 @media (hover:none) { .restaurant-premium-page section article:hover { transform:none; } }
 @media (prefers-reduced-motion:reduce) { .restaurant-premium-page section article { transition:none !important; } .restaurant-premium-page section article:hover { transform:none !important; } }
+
+
+/* Finance and settlement pages inherit the same measured surface hierarchy. */
+.premium-finance-page > header,.premium-finance-page > .premium-page-header {
+  position:relative; isolation:isolate;
+  border-color:var(--ds-line) !important;
+  background:
+    radial-gradient(ellipse at 94% 0%,rgba(109,92,232,.085),transparent 42%),
+    linear-gradient(135deg,var(--ds-surface),var(--ds-surface-soft)) !important;
+  box-shadow:var(--ds-shadow-1),inset 0 1px 0 rgba(255,255,255,.84) !important;
+}
+.premium-finance-page > header h1,.premium-finance-page > .premium-page-header h1 { color:var(--ds-ink) !important; }
+.premium-finance-page > section > article,
+.premium-finance-page > section > div > article {
+  border-color:var(--ds-line);
+  box-shadow:var(--ds-shadow-1);
+  transition:transform 170ms ease,box-shadow 170ms ease;
+}
+.premium-finance-page > section > article:hover { transform:translateY(-2px); box-shadow:var(--ds-shadow-2); }
+:root.dark .premium-finance-page > header,:root.dark .premium-finance-page > .premium-page-header {
+  background:radial-gradient(ellipse at 94% 0%,rgba(109,92,232,.14),transparent 42%),linear-gradient(145deg,rgba(25,40,69,.96),rgba(17,29,53,.96)) !important;
+}
+:root.dark .premium-finance-page > section > article { background:linear-gradient(145deg,rgba(25,40,69,.96),rgba(17,29,53,.96)); border-color:var(--ds-line); }
+@media (hover:none) { .premium-finance-page > section > article:hover { transform:none; } }
+@media (prefers-reduced-motion:reduce) { .premium-finance-page > section > article { transition:none !important; } .premium-finance-page > section > article:hover { transform:none !important; } }
