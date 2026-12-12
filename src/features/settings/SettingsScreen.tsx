@@ -452,18 +452,18 @@ export function SettingsScreen({ store, authorizedStores = [store], onStoreChang
             <p className="mt-1 text-sm">المحلات: {portablePreview.tables.stores.map((item) => String((item as { name?: unknown }).name ?? 'محل دون اسم')).join('، ')}</p>
             <p className="mt-1 text-sm">الجداول: {Object.keys(portablePreview.tables).length} · السجلات: {Object.values(portablePreview.tables).reduce((total, rows) => total + rows.length, 0)}</p>
             <p className="mt-2 text-sm font-semibold text-red-800">سيُرفض الاستيراد إذا كانت قاعدة الجهاز الجديد تحتوي على أي سجل. لن يتم نقل حساب المالك أو ربط المزامنة من الجهاز المصدر.</p>
-            <button type="button" disabled={comparing || portableRestoring} className="ui-button ui-button-secondary mt-3" onClick={() => void comparePortable()}>{comparing ? 'جارٍ مقارنة النسخة...' : 'مقارنة بالمحل السحابي الحالي دون استيراد'}</button>
+            <button type="button" disabled={comparing || portableRestoring} aria-busy={comparing} className="ui-button ui-button-secondary mt-3" onClick={() => void comparePortable()}>{comparing ? 'جارٍ مقارنة النسخة...' : 'مقارنة بالمحل السحابي الحالي دون استيراد'}</button>
             {comparison && comparison.storeId === store.id && comparison.checksum === portablePreview.checksum && <div className="mt-4 rounded-xl border bg-white p-3 text-slate-800">
               <p className="font-bold">تقرير الفحص — الربط ما زال متوقفاً</p>
               <p className="text-xs leading-6">نسخة {comparison.archiveExportedAt} · مراجعة الخادم {comparison.cloudRevision}. تطابق المعرّفات لا يثبت تطابق القيم أو صحة الدمج. لم تُعدّل السجلات المحلية أو السحابية.</p>
-              <div className="overflow-x-auto"><table className="w-full text-xs"><thead><tr>{['السجلات','محلي','سحابي','معرّف مطابق','محلي فقط','غير مطابق سحابياً','ملتبس'].map(label=><th key={label} className="p-2 text-right">{label}</th>)}</tr></thead><tbody>{comparison.families.map(item=><tr key={item.label} className="border-t">{[item.label,item.local,item.cloud,item.matched,item.localOnly,item.cloudOnly,item.ambiguous].map((value,index)=><td key={index} className="p-2">{value}</td>)}</tr>)}</tbody></table></div>
+              <div className="overflow-x-auto"><table className="w-full text-xs"><thead><tr>{['السجلات','محلي','سحابي','معرّف مطابق','محلي فقط','غير مطابق سحابياً','ملتبس'].map(label=><th key={label} className="p-2 text-start">{label}</th>)}</tr></thead><tbody>{comparison.families.map(item=><tr key={item.label} className="border-t">{[item.label,item.local,item.cloud,item.matched,item.localOnly,item.cloudOnly,item.ambiguous].map((value,index)=><td key={index} className="p-2">{value}</td>)}</tr>)}</tbody></table></div>
               <h3 className="mt-3 font-bold">مجاميع للفحص بالريال اليمني</h3>
               <p className="text-xs">هذه مجاميع خام وليست تقرير أرباح أو ترخيصاً بتسوية الأرصدة.</p>
-              <div className="overflow-x-auto"><table className="w-full text-xs"><thead><tr><th className="p-2 text-right">البند</th><th className="p-2">محلي</th><th className="p-2">سحابي</th></tr></thead><tbody>{comparison.totals.map(item=><tr className="border-t" key={item.label}><td className="p-2">{item.label}</td><td className="p-2">{item.local ?? 'غير متحقق'}</td><td className="p-2">{item.cloud ?? 'غير متحقق'}</td></tr>)}</tbody></table></div>
+              <div className="overflow-x-auto"><table className="w-full text-xs"><thead><tr><th className="p-2 text-start">البند</th><th className="p-2">محلي</th><th className="p-2">سحابي</th></tr></thead><tbody>{comparison.totals.map(item=><tr className="border-t" key={item.label}><td className="p-2">{item.label}</td><td className="p-2">{item.local ?? 'غير متحقق'}</td><td className="p-2">{item.cloud ?? 'غير متحقق'}</td></tr>)}</tbody></table></div>
               <details className="mt-3 rounded-lg border p-2">
                 <summary className="cursor-pointer text-sm font-bold">تفاصيل الاختلافات ({comparison.totalFindings})</summary>
                 <p className="mt-2 text-xs">فحص حقول محددة فقط. تطابقها لا يثبت صحة التاريخ المالي كاملاً. يعرض أول 100 نتيجة؛ يحتوي التقرير القابل للحفظ على أول 1000 نتيجة.</p>
-                <div className="overflow-x-auto"><table className="w-full text-xs"><thead><tr>{['النوع','معرّف محلي','معرّف سحابي','نتيجة الفحص','الحقول'].map(label=><th key={label} className="p-2 text-right">{label}</th>)}</tr></thead><tbody>
+                <div className="overflow-x-auto"><table className="w-full text-xs"><thead><tr>{['النوع','معرّف محلي','معرّف سحابي','نتيجة الفحص','الحقول'].map(label=><th key={label} className="p-2 text-start">{label}</th>)}</tr></thead><tbody>
                   {comparison.findings.slice(0,100).map((item,index)=><tr key={index} className="border-t">{[item.family,item.localId??'—',item.cloudId??'—',({local_only:'محلي فقط',cloud_only:'سحابي فقط',ambiguous:'هوية ملتبسة',different_fields:'قيم مختلفة',unverified_fields:'حقول غير متحققة'})[item.kind],item.fields?.join('، ')??'—'].map((value,column)=><td key={column} className="max-w-52 break-all p-2">{value}</td>)}</tr>)}
                 </tbody></table></div>
                 <button type="button" className="ui-button ui-button-secondary mt-2" onClick={()=>{
@@ -475,7 +475,7 @@ export function SettingsScreen({ store, authorizedStores = [store], onStoreChang
               <p className="mt-2 text-xs font-semibold">سجلات غير مطابقة على مستوى الهوية الفردية:</p>
               {comparison.excluded.map(item=><p key={item.label} className="text-xs">{item.label}: {item.local} محلي / {item.cloud ?? 'غير متاح'} سحابي</p>)}
               <p className="mt-2 text-sm font-bold text-amber-900">لا يتضمن هذا الفحص دمجاً أو إنشاء مؤشر مزامنة. يجب اعتماد تسوية مستقلة عند وجود اختلاف.</p>
-              <button type="button" className="ui-button ui-button-secondary mt-2" disabled={registeringReview || comparing} onClick={()=>void saveReviewCase()}>{registeringReview?'جارٍ تسجيل المراجعة...':'تسجيل حالة مراجعة سحابية دون دمج'}</button>
+              <button type="button" className="ui-button ui-button-secondary mt-2" disabled={registeringReview || comparing} aria-busy={registeringReview} onClick={()=>void saveReviewCase()}>{registeringReview?'جارٍ تسجيل المراجعة...':'تسجيل حالة مراجعة سحابية دون دمج'}</button>
               {reviewReceipt && reviewReceipt.storeId === comparison.storeId && reviewReceipt.archiveChecksum === comparison.checksum && reviewReceipt.snapshotRevision === comparison.cloudRevision && <p role="status" className="mt-2 text-sm">حالة المراجعة: {reviewReceipt.caseId} · {reviewReceipt.stale?'تغيّرت السحابة؛ أعد الفحص':'موقوفة بانتظار التسوية'} · ينتهي الإيصال {new Date(reviewReceipt.expiresAt).toLocaleString('ar-YE')}. لا يسمح هذا الإيصال باستيراد السجلات.</p>}
             </div>}
             <label className="mt-3 flex items-start gap-2 text-sm font-bold text-red-900"><input type="checkbox" checked={portableConfirmed} onChange={(event) => setPortableConfirmed(event.target.checked)} className="mt-1 h-4 w-4" />أؤكد أنني أستورد إلى جهاز فارغ وأفهم أن المزامنة ستبقى متوقفة بعد النقل.</label>
@@ -510,7 +510,7 @@ export function SettingsScreen({ store, authorizedStores = [store], onStoreChang
 
         <div className="mt-3 flex flex-wrap gap-2">
           <button type="button" className="ui-button ui-button-primary" onClick={saveReminderTemplate}>حفظ نص التذكير</button>
-          <button type="button" className="min-h-11 rounded-xl border border-slate-300 px-4 font-bold text-[#0f2a47] transition hover:border-[#0F766E] hover:bg-slate-50" onClick={() => {
+          <button type="button" className="ui-button ui-button-secondary" onClick={() => {
             setDebtReminderTemplate(DEBT_REMINDER_DEFAULT_TEMPLATE)
             saveDebtReminderTemplate(store.id, DEBT_REMINDER_DEFAULT_TEMPLATE)
             setTemplateError('')
@@ -567,7 +567,7 @@ export function SettingsScreen({ store, authorizedStores = [store], onStoreChang
         </button>
       </section>
 
-      {error && <p className="mt-4 rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">{error}</p>}
+      {error && <p className="mt-4 rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-950/40 dark:text-red-200" role="alert">{error}</p>}
       {success && <p className="mt-4 rounded-xl bg-emerald-50 px-3 py-2 text-sm text-emerald-800">{success}</p>}
     </main>
   )
