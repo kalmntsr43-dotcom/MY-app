@@ -8,9 +8,18 @@ const sourceFiles = import.meta.glob('./features/home/HomeDashboard.tsx', {
 const dashboard = sourceFiles['./features/home/HomeDashboard.tsx'] as string
 
 describe('phase 11 home dashboard experience', () => {
-  it('keeps the direct sale action prominent', () => {
+  it('keeps the direct sale action prominent and avoids duplicating it in shortcuts', () => {
     expect(dashboard).toContain('to="/pos"')
     expect(dashboard).toContain('ابدأ البيع الآن')
+    expect(dashboard).not.toContain('بيع جديد')
+  })
+
+  it('keeps the home screen focused on three essential actions', () => {
+    expect(dashboard).toContain("title: 'الأصناف'")
+    expect(dashboard).toContain("title: 'المشتريات'")
+    expect(dashboard).toContain("title: 'الديون'")
+    expect(dashboard).not.toContain("title: 'تقارير المحل'")
+    expect(dashboard).not.toContain("title: 'الصندوق وإقفال اليوم'")
   })
 
   it('announces loading state accessibly without changing report calculations', () => {
@@ -36,11 +45,19 @@ describe('phase 11 home dashboard experience', () => {
     expect(dashboard).toContain('لم تُسجّل مبيعات صافية اليوم بعد')
   })
 
-  it('keeps daily task shortcuts available in a predictable order', () => {
-    const destinations = ["to: '/purchases'", "to: '/inventory'", "to: '/debts'", "to: '/reports'"]
-    const positions = destinations.map((destination) => dashboard.indexOf(destination))
-    expect(positions.every((position) => position >= 0)).toBe(true)
-    expect(positions).toEqual([...positions].sort((a, b) => a - b))
+  it('keeps the three most useful figures visible and puts advanced figures behind an opt-in disclosure', () => {
+    expect(dashboard).toContain('نظرة سريعة على المحل')
+    expect(dashboard).toContain("['مبيعات اليوم', 'رصيد الصندوق الحالي', 'أصناف تحتاج متابعة']")
+    expect(dashboard).toContain('<details className="dashboard-advanced-details')
+    expect(dashboard).toContain('تفاصيل إضافية لمن يحتاجها')
+    expect(dashboard).toContain("['الربح التقديري اليوم', 'ديون العملاء', 'مستحقات الموردين']")
+    expect(dashboard).toContain('فتح التقارير التفصيلية')
+  })
+
+  it('keeps debt and report navigation available inside advanced details rather than on the primary dashboard', () => {
+    expect(dashboard).toContain('إدارة الديون والمستحقات')
+    expect(dashboard).toContain('فتح التقارير التفصيلية')
+    expect(dashboard).not.toContain('التقرير التفصيلي <ArrowLeft')
   })
 
   it('continues to display report values from the existing report fields', () => {
