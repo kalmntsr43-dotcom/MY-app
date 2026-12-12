@@ -174,13 +174,15 @@ export function AuthScreen() {
               <label className="auth-field">
                 <span className="auth-field-label">البريد الإلكتروني</span>
                 <span className="auth-input-wrap">
-                  <Mail size={18} className="auth-input-icon" />
+                  <Mail size={18} aria-hidden="true" className="auth-input-icon" />
                   <input
                     type="email"
+                    aria-invalid={error === 'أدخل بريدًا إلكترونيًا صحيحًا.'}
+                    aria-describedby={error === 'أدخل بريدًا إلكترونيًا صحيحًا.' ? 'auth-form-error' : undefined}
                     autoComplete="email"
                     required
                     value={email}
-                    onChange={(event) => setEmail(event.target.value)}
+                    onChange={(event) => { setEmail(event.target.value); if (error === 'أدخل بريدًا إلكترونيًا صحيحًا.') setError('') }}
                     placeholder="name@example.com"
                     className="auth-input"
                     dir="ltr"
@@ -191,14 +193,16 @@ export function AuthScreen() {
               {mode !== 'reset' && <label className="auth-field">
                 <span className="auth-field-label">كلمة المرور</span>
                 <span className="auth-input-wrap">
-                  <LockKeyhole size={18} className="auth-input-icon" />
+                  <LockKeyhole size={18} aria-hidden="true" className="auth-input-icon" />
                   <input
                     type={showPassword ? 'text' : 'password'}
+                    aria-invalid={error === 'كلمة المرور يجب ألا تقل عن 8 أحرف.'}
+                    aria-describedby={error === 'كلمة المرور يجب ألا تقل عن 8 أحرف.' ? 'auth-form-error' : undefined}
                     autoComplete={mode === 'signin' ? 'current-password' : 'new-password'}
                     required
                     minLength={mode === 'signup' ? 8 : undefined}
                     value={password}
-                    onChange={(event) => setPassword(event.target.value)}
+                    onChange={(event) => { setPassword(event.target.value); if (error === 'كلمة المرور يجب ألا تقل عن 8 أحرف.') setError('') }}
                     placeholder={mode === 'signup' ? '8 أحرف على الأقل' : 'كلمة المرور'}
                     className="auth-input"
                     dir="ltr"
@@ -217,7 +221,7 @@ export function AuthScreen() {
               </label>}
               {mode === 'signin' && <button type="button" disabled={busy || guestBusy || googleBusy} onClick={() => changeMode('reset')} className="auth-text-link mb-3">نسيت كلمة المرور؟</button>}
 
-              {error && <p role="alert" className="auth-message auth-message-error">{error}</p>}
+              {error && <p id="auth-form-error" role="alert" className="auth-message auth-message-error">{error}</p>}
               {notice && <p role="status" className="auth-message auth-message-success">{notice}</p>}
 
               <button type="submit" disabled={busy || guestBusy || googleBusy} aria-busy={busy} className="auth-primary-button">
