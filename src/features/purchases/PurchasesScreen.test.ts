@@ -35,10 +35,19 @@ describe('اعتمادية تحميل شاشة المشتريات', () => {
   it('links the three invoice sections and preserves restaurant layout', () => {
     expect(source).toContain("store.activity !== 'restaurant' && (")
     for (const id of ['purchase-items', 'purchase-supplier', 'purchase-payment']) {
-      expect(source).toContain('href="#' + id + '"')
+      expect(source).toContain("document.getElementById('" + id + "')")
       expect(source).toContain('id="' + id + '"')
     }
     expect(source).toContain('{draftLines.length}')
     expect(source).toContain('{formatMoney(draftTotal)}')
+  })
+})
+
+ describe('retail payment shortcuts', () => {
+  it('uses the existing cash input semantics for full cash and full credit', () => {
+    expect(source).toContain("onClick={() => setCashPaid('')}")
+    expect(source).toContain("onClick={() => setCashPaid('0')}")
+    expect(source).toContain("supplierId ? 'محدد' : impliedCredit > 0 ? 'مطلوب' : 'اختياري'")
+    expect(source).toContain("target?.focus({ preventScroll: true })")
   })
 })
