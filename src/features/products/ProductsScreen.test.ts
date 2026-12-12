@@ -75,3 +75,11 @@ describe('تحسين كتالوج المتاجر غير المطاعم', () => {
     expect(source).toContain('BarcodeScanner onResult={handleBarcode}')
   })
 })
+
+describe('ملخص الكتالوج عند عرض الأرشيف', () => {
+  it('keeps archived products out of active, low-stock and out-of-stock totals', () => {
+    expect(source).toContain('archived: products.filter((product) => product.archived).length')
+    expect(source).toContain('const active = products.filter((product) => !product.archived)')
+    expect(source).toContain('checked={showArchived}')
+  })
+})
