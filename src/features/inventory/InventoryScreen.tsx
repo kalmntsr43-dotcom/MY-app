@@ -287,7 +287,7 @@ export function InventoryScreen({ store }: Props) {
           {store.activity !== 'restaurant' && (
             <div className="mt-5 space-y-3 rounded-2xl border border-slate-200 bg-white p-3 dark:border-slate-700 dark:bg-[#10243A]">
               <label className="block text-sm font-bold">البحث في المخزون
-                <input type="search" value={stockQuery} onChange={(event) => setStockQuery(event.target.value)} placeholder="اسم الصنف" className="mt-2 min-h-11 w-full rounded-xl border border-slate-300 bg-transparent px-3 dark:border-slate-600" />
+                <input type="search" value={stockQuery} onChange={(event) => setStockQuery(event.target.value)} placeholder="اسم الصنف" className="ui-field mt-2" />
               </label>
               <div className="flex flex-wrap gap-2" aria-label="حالة المخزون">
                 {([{ id: 'all', label: 'الكل' }, { id: 'low', label: 'تحتاج إعادة طلب' }, { id: 'empty', label: 'نفد المخزون' }] as const).map((filter) => (
