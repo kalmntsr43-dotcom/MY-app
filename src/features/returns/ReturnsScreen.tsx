@@ -342,8 +342,8 @@ export function ReturnsScreen({ store }: Props) {
           <input className="mt-1 min-h-11 w-full rounded-xl border border-red-200 bg-white px-3 dark:border-red-300/20 dark:bg-[#102a40]" placeholder="اكتب سبب الإلغاء" value={reason} onChange={(event) => setReason(event.target.value)} />
           </label>
           <div className="mt-3 flex gap-2">
-            <button type="button" className="ui-button border border-red-200 text-red-700 hover:bg-red-50 dark:border-red-300/20 dark:text-red-300 dark:hover:bg-red-950/40" disabled={savingAction !== null || !saleId} aria-busy={savingAction === 'sale-cancel'} onClick={cancelSelectedSale}>{savingAction === 'sale-cancel' ? 'جارٍ الإلغاء...' : 'إلغاء فاتورة بيع'}</button>
-            <button type="button" className="ui-button border border-red-200 text-red-700 hover:bg-red-50 dark:border-red-300/20 dark:text-red-300 dark:hover:bg-red-950/40" disabled={savingAction !== null || !purchaseId} aria-busy={savingAction === 'purchase-cancel'} onClick={cancelSelectedPurchase}>{savingAction === 'purchase-cancel' ? 'جارٍ الإلغاء...' : 'إلغاء فاتورة شراء'}</button>
+            <button type="button" className="ui-button ui-button-danger" disabled={savingAction !== null || !saleId} aria-busy={savingAction === 'sale-cancel'} onClick={cancelSelectedSale}>{savingAction === 'sale-cancel' ? 'جارٍ الإلغاء...' : 'إلغاء فاتورة بيع'}</button>
+            <button type="button" className="ui-button ui-button-danger" disabled={savingAction !== null || !purchaseId} aria-busy={savingAction === 'purchase-cancel'} onClick={cancelSelectedPurchase}>{savingAction === 'purchase-cancel' ? 'جارٍ الإلغاء...' : 'إلغاء فاتورة شراء'}</button>
           </div>
         </div>
         {error && <p className="mt-4 rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-950/40 dark:text-red-200" role="alert">{error}</p>}
