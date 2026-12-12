@@ -268,7 +268,7 @@ export function ReportsScreen({ store }: Props) {
               </button>
             </div>
             {reportOptionsOpen && (
-              <label className="mt-3 flex min-h-12 cursor-pointer items-center gap-3 rounded-xl border border-teal-200 bg-white px-3 py-2 text-sm font-bold text-slate-800 dark:border-orange-900 dark:bg-[#10243A] dark:text-slate-100">
+              <label className="mt-3 flex min-h-12 cursor-pointer items-center gap-3 rounded-xl border border-teal-200 bg-white px-3 py-2 text-sm font-bold text-slate-800 dark:border-teal-900 dark:bg-[#10243A] dark:text-slate-100">
                 <input type="checkbox" checked={showAdvancedReports} onChange={event => setShowAdvancedReports(event.target.checked)} className="h-5 w-5 accent-[#0F766E]"/>
                 عرض التفاصيل المالية والمخزون المتقدمة
               </label>
