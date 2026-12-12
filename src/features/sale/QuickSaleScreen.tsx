@@ -638,17 +638,17 @@ export function QuickSaleScreen({ store }: Props) {
           )}
         </section>
 
-        <aside id="quick-sale-cart" tabIndex={-1} className="quick-sale-cart scroll-mt-24 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_8px_28px_rgba(15,34,56,0.055)] lg:sticky lg:top-24 lg:self-start dark:border-slate-700 dark:bg-[#0b2035]">
+        <aside id="quick-sale-cart" tabIndex={-1} className="quick-sale-cart min-w-0 scroll-mt-24 border p-4 lg:sticky lg:top-24 lg:self-start">
           <div className="flex items-center justify-between gap-3">
-            <h2 className="text-base font-black text-[#0f2a47] dark:text-white">سلة البيع</h2>
-            <span className="rounded-lg bg-teal-50 px-3 py-1.5 text-xs font-extrabold text-[#115E59] dark:bg-teal-300/10 dark:text-teal-200">{lines.length} أصناف</span>
+            <h2 className="text-base font-black text-[var(--ds-ink)]">سلة البيع</h2>
+            <span className="rounded-lg bg-[var(--control-soft)] px-3 py-1.5 text-xs font-extrabold text-[var(--control-primary)]">{lines.length} أصناف</span>
           </div>
           {lines.length === 0 ? (
-            <p className="mt-3 rounded-xl border border-dashed border-slate-200 bg-slate-50/80 py-9 text-center text-sm text-slate-500 dark:border-slate-700 dark:bg-white/[0.03] dark:text-slate-400">السلة فارغة</p>
+            <p className="mt-3 rounded-xl border border-dashed border-[var(--ds-line)] bg-[var(--ds-surface-soft)] py-9 text-center text-sm text-[var(--ds-muted)]">السلة فارغة</p>
           ) : (
             <div className="mt-3 space-y-3">
               {lines.map((line, index) => (
-                <div key={`${line.product.id}:${line.variantId ?? 'base'}:${line.unit}`} className="rounded-xl border border-slate-200/80 bg-slate-50/40 p-3 dark:border-slate-700 dark:bg-white/[0.02]">
+                <div key={`${line.product.id}:${line.variantId ?? 'base'}:${line.unit}`} className="rounded-xl border border-[var(--ds-line)] bg-[var(--ds-surface-soft)] p-3">
                   <div className="flex items-start justify-between gap-2">
                     <span className="min-w-0 break-words text-sm font-extrabold text-slate-900 dark:text-slate-100">{line.product.name}{line.variantLabel ? <span className="mt-1 block text-xs font-bold text-[var(--control-primary)]">{line.variantLabel}</span> : null}{!line.variantId && line.product.attributes && Object.keys(line.product.attributes).length > 0 ? <span className="mt-1 block text-[10px] font-medium text-slate-500">{formatAttributeEntries(line.product.attributes).join(' · ')}</span> : null}</span>
                     <button type="button" className="ui-button ui-button-danger shrink-0 !min-h-11 !px-2 text-xs" onClick={() => setLines((current) => current.filter((_, lineIndex) => lineIndex !== index))}>حذف</button>
