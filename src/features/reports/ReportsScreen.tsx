@@ -513,23 +513,23 @@ export function ReportsScreen({ store }: Props) {
           {showAdvancedReports && (
             <>
           {store.activity === 'restaurant' && (report.restaurantSummary.invoiceCount > 0 || report.restaurantSummary.returnCount > 0) && (
-            <section className="mt-6 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-[#10243A]">
+            <section className="ui-surface mt-6 min-w-0 rounded-2xl p-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div><h2 className="font-bold text-[#16324F] dark:text-slate-100">تحليل مبيعات المطعم</h2><p className="mt-1 text-xs text-slate-500">الفواتير المرتبطة بطلبات المطعم فقط، مع فصل المرتجعات والإلغاءات.</p></div>
-                <span className="text-xs text-slate-500">{report.restaurantSummary.invoiceCount} فاتورة</span>
+                <div><h2 className="font-bold text-[#16324F] dark:text-slate-100">تحليل مبيعات المطعم</h2><p className="mt-1 text-xs text-[var(--ds-muted)]">الفواتير المرتبطة بطلبات المطعم فقط، مع فصل المرتجعات والإلغاءات.</p></div>
+                <span className="text-xs text-[var(--ds-muted)]">{report.restaurantSummary.invoiceCount} فاتورة</span>
               </div>
               <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-                <div className="rounded-xl bg-slate-50 p-3 dark:bg-white/5"><p className="text-xs text-slate-500">إجمالي مبيعات المطعم</p><p className="mt-1 font-bold tabular-nums">{formatMoney(report.restaurantSummary.grossSales)}</p></div>
-                <div className="rounded-xl bg-slate-50 p-3 dark:bg-white/5"><p className="text-xs text-slate-500">مرتجعات وإلغاءات المطعم</p><p className="mt-1 font-bold tabular-nums">{formatMoney(report.restaurantSummary.returnedSales)}</p></div>
-                <div className="rounded-xl bg-slate-50 p-3 dark:bg-white/5"><p className="text-xs text-slate-500">صافي مبيعات المطعم</p><p className="mt-1 font-bold tabular-nums">{formatMoney(report.restaurantSummary.netSales)}</p></div>
-                <div className="rounded-xl bg-slate-50 p-3 dark:bg-white/5"><p className="text-xs text-slate-500">عدد حركات الإرجاع</p><p className="mt-1 font-bold tabular-nums">{report.restaurantSummary.returnCount}</p></div>
+                <div className="min-w-0 rounded-xl border border-[var(--ds-line)] bg-[var(--ds-surface-soft)] p-3"><p className="text-xs text-[var(--ds-muted)]">إجمالي مبيعات المطعم</p><p className="mt-1 break-words font-bold tabular-nums text-[var(--ds-ink)]">{formatMoney(report.restaurantSummary.grossSales)}</p></div>
+                <div className="min-w-0 rounded-xl border border-[var(--ds-line)] bg-[var(--ds-surface-soft)] p-3"><p className="text-xs text-[var(--ds-muted)]">مرتجعات وإلغاءات المطعم</p><p className="mt-1 break-words font-bold tabular-nums text-[var(--ds-ink)]">{formatMoney(report.restaurantSummary.returnedSales)}</p></div>
+                <div className="min-w-0 rounded-xl border border-[var(--ds-line)] bg-[var(--ds-surface-soft)] p-3"><p className="text-xs text-[var(--ds-muted)]">صافي مبيعات المطعم</p><p className="mt-1 break-words font-bold tabular-nums text-[var(--ds-ink)]">{formatMoney(report.restaurantSummary.netSales)}</p></div>
+                <div className="min-w-0 rounded-xl border border-[var(--ds-line)] bg-[var(--ds-surface-soft)] p-3"><p className="text-xs text-[var(--ds-muted)]">عدد حركات الإرجاع</p><p className="mt-1 break-words font-bold tabular-nums text-[var(--ds-ink)]">{report.restaurantSummary.returnCount}</p></div>
               </div>
               <p className="mt-3 text-xs leading-6 text-amber-700 dark:text-amber-300">صافي مبيعات المطعم لا يدخل في ربح الأصناف؛ يلزم تسجيل تكلفة المكونات أو الوصفات قبل احتساب ربح المطعم.</p>
             </section>
           )}
 
           <section className="mt-6">
-            <div className="mb-3 flex items-center justify-between gap-3">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
               <h2 className="text-base font-bold text-[#16324F] dark:text-slate-100">تفاصيل الحركة المالية</h2>
               <span className="text-xs text-slate-400">حسب الفترة المحددة</span>
             </div>
@@ -541,12 +541,12 @@ export function ReportsScreen({ store }: Props) {
                       : tone === 'navy' ? 'bg-[#EAF0F5] text-[#16324F] dark:bg-slate-400/10 dark:text-slate-200'
                         : 'bg-slate-100 text-slate-600 dark:bg-white/5 dark:text-slate-300'
                 return (
-                  <article key={label} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-[0_3px_14px_rgba(22,50,79,.035)] transition duration-150 hover:-translate-y-0.5 hover:shadow-md dark:border-slate-700 dark:bg-[#10243A]">
+                  <article key={label} className="ui-surface min-w-0 rounded-2xl p-4">
                     <div className="flex items-center justify-between gap-3">
                       <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">{label}</p>
-                      <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-xl ${toneClasses}`}><Icon size={17}/></span>
+                      <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-xl ${toneClasses}`}><Icon size={17} aria-hidden="true"/></span>
                     </div>
-                    <p className="mt-4 text-lg font-bold tabular-nums tracking-tight text-[#172033] dark:text-slate-100">{value}</p>
+                    <p className="mt-4 break-words text-lg font-bold tabular-nums tracking-tight text-[var(--ds-ink)]">{value}</p>
                   </article>
                 )
               })}
