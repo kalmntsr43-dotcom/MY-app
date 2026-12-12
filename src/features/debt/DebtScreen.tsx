@@ -46,6 +46,8 @@ export function DebtScreen({ store }: Props) {
   const [paymentChannel, setPaymentChannel] = useState('نقد كاش')
   const [paymentNote, setPaymentNote] = useState('')
   const [customerName, setCustomerName] = useState('')
+  const [customerQuery, setCustomerQuery] = useState('')
+  const [outstandingOnly, setOutstandingOnly] = useState(false)
   const [customerPhone, setCustomerPhone] = useState('')
   const [creditLimit, setCreditLimit] = useState('0')
   const [error, setError] = useState('')
@@ -345,18 +347,27 @@ export function DebtScreen({ store }: Props) {
         <div className="flex items-center gap-2 rounded-2xl border border-slate-200 bg-white px-4 py-3 text-xs font-semibold text-slate-600 shadow-sm dark:border-slate-700 dark:bg-[#10243A] dark:text-slate-300"><span className="h-2 w-2 rounded-full bg-[#0B6B65]"/> حسابات العملاء والموردين</div>
       </header>
 
+      {store.activity !== 'restaurant' && customers.length > 0 && (
+        <section className="mt-5 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-[#10243A]" aria-label="البحث في حسابات العملاء">
+          <label className="block text-sm font-bold">البحث عن عميل
+            <input type="search" value={customerQuery} onChange={(event) => setCustomerQuery(event.target.value)} placeholder="الاسم أو رقم الهاتف" className="mt-2 min-h-11 w-full rounded-xl border border-slate-300 bg-transparent px-3 dark:border-slate-600" />
+          </label>
+          <label className="mt-3 flex min-h-11 items-center gap-2 text-sm font-bold"><input type="checkbox" checked={outstandingOnly} onChange={(event) => setOutstandingOnly(event.target.checked)} /> عرض العملاء الذين عليهم رصيد فقط</label>
+        </section>
+      )}
       {customers.length === 0 && (
         <div className="mt-5 rounded-2xl border border-dashed border-slate-300 bg-white p-5 dark:border-slate-700 dark:bg-[#0b2035]">
           <p className="font-extrabold text-slate-800 dark:text-slate-100">لا يوجد عملاء مسجلون بعد</p>
           <p className="mt-1 text-sm leading-6 text-slate-500 dark:text-slate-400">يمكنك إضافة العميل هنا عند الحاجة للبيع الآجل. البيع النقدي لا يحتاج إلى تسجيل عميل.</p>
         </div>
       )}
+      {store.activity !== 'restaurant' && customers.length > 0 && customers.filter((customer) => store.activity === 'restaurant' || ((!outstandingOnly || customer.balance > 0) && (customer.name.toLocaleLowerCase().includes(customerQuery.trim().toLocaleLowerCase()) || (customer.phone || '').includes(customerQuery.trim())))).length === 0 && <p role="status" className="mt-4 rounded-xl border border-dashed p-4 text-sm text-slate-500">لا يوجد عملاء مطابقون للبحث.</p>}
       <section className="mt-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-        {customers.map((customer) => (
+        {customers.filter((customer) => store.activity === 'restaurant' || ((!outstandingOnly || customer.balance > 0) && (customer.name.toLocaleLowerCase().includes(customerQuery.trim().toLocaleLowerCase()) || (customer.phone || '').includes(customerQuery.trim())))).map((customer) => (
           <article key={customer.id} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-[0_4px_18px_rgba(22,50,79,.045)] transition duration-150 hover:-translate-y-0.5 hover:shadow-md dark:border-slate-700 dark:bg-[#10243A]">
             <h2 className="break-words font-extrabold text-slate-900 dark:text-slate-100">{customer.name}</h2>
             <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{customer.phone || 'بدون هاتف'}</p>
-            <p className="mt-3 mt-3 text-xl font-bold tabular-nums tracking-tight text-[#16324F] dark:text-slate-100">الرصيد: {formatMoney(customer.balance)}</p>
+            <p className="mt-3 mt-3 text-xl font-bold tabular-nums tracking-tight text-[#16324F] dark:text-slate-100">{store.activity === 'restaurant' ? 'الرصيد:' : customer.balance > 0 ? 'مستحق للمحل:' : 'الرصيد:'} {formatMoney(customer.balance)}</p>
             <p className="text-sm">حد الدين: {customer.creditLimit ? `${formatMoney(customer.creditLimit)}` : 'غير محدود'}</p>
           </article>
         ))}
