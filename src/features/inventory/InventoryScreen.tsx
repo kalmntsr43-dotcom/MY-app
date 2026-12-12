@@ -322,7 +322,7 @@ export function InventoryScreen({ store }: Props) {
 
       <section className="inventory-adjustment-panel mt-6 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6 dark:border-slate-700 dark:bg-[#10243A]">
         <p className="text-xs font-bold text-[#0B6B65]">تحديث الكميات</p><h2 className="mt-1 font-bold text-[#16324F] dark:text-slate-100">اختيار صنف للجرد أو التلف</h2>
-        <select className="mt-3 min-h-12 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 transition focus:border-[#0B6B65] focus:outline-none focus:ring-2 focus:ring-[#0B6B65]/10 dark:border-slate-600 dark:bg-[#0B1D30] dark:text-slate-100" value={productId} onChange={(event) => {
+        <select className="ui-field mt-3" value={productId} onChange={(event) => {
           const value = event.target.value
           setVariantId('')
           setProductId(value)
@@ -334,7 +334,7 @@ export function InventoryScreen({ store }: Props) {
         </select>
         {variants.some((variant) => !variant.archived) && (
           <label className="mt-3 block text-sm font-bold text-slate-700 dark:text-slate-200">المقاس / اللون / الموديل
-            <select className="mt-2 min-h-12 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 dark:border-slate-600 dark:bg-[#0B1D30] dark:text-slate-100" value={variantId} onChange={(event) => {
+            <select className="ui-field mt-2" value={variantId} onChange={(event) => {
               const id = event.target.value
               setVariantId(id)
               const variant = variants.find((item) => item.id === id)
@@ -349,7 +349,7 @@ export function InventoryScreen({ store }: Props) {
           <div className="rounded-2xl border border-slate-200 bg-[#F5F7FA] p-4 shadow-sm dark:border-slate-700 dark:bg-[#0B1D30]">
             <h3 className="font-bold">الجرد</h3>
             {store.activity !== 'restaurant' && <p className="mt-2 text-xs leading-6 text-slate-500 dark:text-slate-400">أدخل الكمية الموجودة فعلياً، وليس مقدار الزيادة أو النقص.</p>}
-            <input inputMode="numeric" className="mt-3 min-h-12 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 transition focus:border-[#0B6B65] focus:outline-none focus:ring-2 focus:ring-[#0B6B65]/10 dark:border-slate-600 dark:bg-[#0B1D30] dark:text-slate-100" placeholder="الكمية الفعلية" value={actualQuantity} onChange={(event) => setActualQuantity(event.target.value)} />
+            <input inputMode="numeric" className="ui-field mt-3" placeholder="الكمية الفعلية" value={actualQuantity} onChange={(event) => setActualQuantity(event.target.value)} />
             {store.activity !== 'restaurant' && currentCountQuantity !== undefined && (
               <div className="mt-3 rounded-xl border border-slate-200 bg-white p-3 text-sm dark:border-slate-600 dark:bg-slate-800" aria-live="polite">
                 <p>الرصيد المسجل: <strong>{currentCountQuantity.toLocaleString('en-US')}</strong></p>
@@ -360,8 +360,8 @@ export function InventoryScreen({ store }: Props) {
           </div>
           <div className="rounded-2xl border border-slate-200 p-4 shadow-sm dark:border-slate-700">
             <h3 className="font-bold">تسجيل تالف</h3>
-            <input inputMode="numeric" className="mt-3 min-h-12 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 transition focus:border-[#0B6B65] focus:outline-none focus:ring-2 focus:ring-[#0B6B65]/10 dark:border-slate-600 dark:bg-[#0B1D30] dark:text-slate-100" placeholder="الكمية التالفة" value={damageQuantity} onChange={(event) => setDamageQuantity(event.target.value)} />
-            <input className="mt-3 min-h-12 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 transition focus:border-[#0B6B65] focus:outline-none focus:ring-2 focus:ring-[#0B6B65]/10 dark:border-slate-600 dark:bg-[#0B1D30] dark:text-slate-100" placeholder="ملاحظة" value={damageNote} onChange={(event) => setDamageNote(event.target.value)} />
+            <input inputMode="numeric" className="ui-field mt-3" placeholder="الكمية التالفة" value={damageQuantity} onChange={(event) => setDamageQuantity(event.target.value)} />
+            <input className="ui-field mt-3" placeholder="ملاحظة" value={damageNote} onChange={(event) => setDamageNote(event.target.value)} />
             <button type="button" disabled={savingAction !== null || loading} aria-busy={savingAction === 'damage'} className="ui-button ui-button-danger mt-3" onClick={damage}>{savingAction === 'damage' && <span className="ui-button-spinner" aria-hidden="true" />}{savingAction === 'damage' ? 'جارٍ تسجيل التلف...' : 'تسجيل التلف'}</button>
           </div>
         </div>
