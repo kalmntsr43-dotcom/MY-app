@@ -2,7 +2,7 @@ import { useOperationTarget } from '../../components/useOperationTarget'
 import { useEffect, useRef, useState } from 'react'
 import { RotateCcw, Package, Truck, AlertTriangle } from 'lucide-react'
 import { db } from '../../data/db'
-import { acknowledgeCompletedOperationIntent, discardPendingOperationIntent, executeWithOperationIntent, listPendingOperationIntents } from '../../data/operationIntents'
+import { acknowledgeCompletedOperationIntent, discardPendingOperationIntent, executeWithOperationIntent, findPendingOperationIntent, listPendingOperationIntents } from '../../data/operationIntents'
 import type { OperationIntentRecord } from '../../data/db'
 import { PendingOperationIntents } from '../../components/PendingOperationIntents'
 import { formatMoney, parseIntegerAmount } from '../../domain/money'
@@ -93,6 +93,7 @@ export function ReturnsScreen({ store }: Props) {
 
   useEffect(() => {
     let active = true
+    setRecoveryReady(false)
     async function restorePendingReturns() {
       const types = ['sale-return', 'purchase-return', 'sale-cancel', 'purchase-cancel']
       const all = (await listPendingOperationIntents(store.id)).filter((intent) => types.includes(intent.operationType))
@@ -139,19 +140,21 @@ export function ReturnsScreen({ store }: Props) {
       }
       if (active) setError('تمت استعادة مسودة مرتجع أو إلغاء غير مكتملة. راجع البيانات ثم أعد المحاولة أو تجاهلها.')
     }
-    void restorePendingReturns().catch((caught) => {
+    void restorePendingReturns().then(() => { if (active) setRecoveryReady(true) }).catch((caught) => {
       if (active) setError(caught instanceof Error ? caught.message : 'تعذرت استعادة مسودة المرتجع')
     })
     return () => { active = false }
   }, [store.id, recoveryRevision])
 
   async function refreshPendingReturns() {
+    setRecoveryReady(false)
     const types = ['sale-return', 'purchase-return', 'sale-cancel', 'purchase-cancel']
     const pending = (await listPendingOperationIntents(store.id)).filter((intent) => types.includes(intent.operationType))
     setPendingIntents(pending)
     const latest = pending.filter(intent => intent.executionState !== 'completed').at(-1)
     setPendingReturnAction(latest ? latest.operationType as 'sale-return' | 'purchase-return' | 'sale-cancel' | 'purchase-cancel' : null)
     if (latest) setRecoveryRevision((value) => value + 1)
+    else setRecoveryReady(true)
   }
 
   async function acknowledgeCompleted(intent: OperationIntentRecord) {
@@ -180,6 +183,8 @@ export function ReturnsScreen({ store }: Props) {
   const selectedSaleLine = saleProductId === '' ? undefined : selectedSale?.lines[Number(saleProductId)]
   const selectedPurchaseLine = purchaseProductId === '' ? undefined : selectedPurchase?.lines[Number(purchaseProductId)]
   const dataReady = !loading && !loadError
+  const [recoveryReady, setRecoveryReady] = useState(false)
+  const canSubmit = dataReady && recoveryReady
   const busy = savingAction !== null
   const confirmedSales = sales.filter(sale => sale.status === 'confirmed')
   const confirmedPurchases = purchases.filter(purchase => purchase.status === 'confirmed')
@@ -197,10 +202,27 @@ export function ReturnsScreen({ store }: Props) {
     setPurchaseId(id); setPurchaseProductId(''); setPurchaseQuantity('1'); setReason(''); setError(''); setSuccess('')
   }
 
+  // Never create a second intent from edited data while an uncertain return exists.
+  async function assertOriginalIntent(operationType: string, payload: unknown) {
+    const latest = pendingIntents.filter(intent => intent.executionState !== 'completed').at(-1)
+    if (!latest) return
+    const original = await findPendingOperationIntent({ storeId: store.id, operationType, payload })
+    if (original?.id !== latest.id || original.executionState === 'completed') {
+      throw new Error('تختلف البيانات عن المسودة المحفوظة. استعد البيانات الأصلية أو احذف المسودة بعد التحقق قبل بدء عملية جديدة.')
+    }
+  }
+
+  async function refreshAfterFailure() {
+    await refreshPendingReturns().catch(() => {
+      setRecoveryReady(false)
+      setError('تعذر التحقق من حالة المسودات. أعد تحميل المسودات قبل متابعة العمليات.')
+    })
+  }
+
   async function saleReturn() {
     setError('')
     setSuccess('')
-    if (actionLock.current || !dataReady) return
+    if (actionLock.current || !canSubmit) return
     if (pendingReturnAction && pendingReturnAction !== 'sale-return') { setError('أكمل المسودة المحفوظة أولاً أو تجاهلها قبل بدء نوع آخر'); return }
     actionLock.current = true
     setSavingAction('sale-return')
@@ -213,6 +235,7 @@ export function ReturnsScreen({ store }: Props) {
         lines: [{ productId: selectedSaleLine.productId, saleLineId: selectedSaleLine.lineId, quantity: parseIntegerAmount(saleQuantity) }],
         refundMode,
       }
+      await assertOriginalIntent('sale-return', command)
       await executeWithOperationIntent(
         { storeId: store.id, operationType: 'sale-return', payload: command },
         (idempotencyKey) => createSaleReturn({ ...command, idempotencyKey }),
@@ -223,6 +246,7 @@ export function ReturnsScreen({ store }: Props) {
       await reload()
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'تعذر مرتجع البيع')
+      await refreshAfterFailure()
     } finally {
       actionLock.current = false
       setSavingAction(null)
@@ -232,7 +256,7 @@ export function ReturnsScreen({ store }: Props) {
   async function purchaseReturn() {
     setError('')
     setSuccess('')
-    if (actionLock.current || !dataReady) return
+    if (actionLock.current || !canSubmit) return
     if (pendingReturnAction && pendingReturnAction !== 'purchase-return') { setError('أكمل المسودة المحفوظة أولاً أو تجاهلها قبل بدء نوع آخر'); return }
     actionLock.current = true
     setSavingAction('purchase-return')
@@ -244,6 +268,7 @@ export function ReturnsScreen({ store }: Props) {
         purchaseId,
         lines: [{ productId: selectedPurchaseLine.productId, purchaseLineId: selectedPurchaseLine.lineId, quantity: parseIntegerAmount(purchaseQuantity) }],
       }
+      await assertOriginalIntent('purchase-return', command)
       await executeWithOperationIntent(
         { storeId: store.id, operationType: 'purchase-return', payload: command },
         (idempotencyKey) => createPurchaseReturn({ ...command, idempotencyKey }),
@@ -254,6 +279,7 @@ export function ReturnsScreen({ store }: Props) {
       await reload()
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'تعذر مرتجع الشراء')
+      await refreshAfterFailure()
     } finally {
       actionLock.current = false
       setSavingAction(null)
@@ -263,7 +289,7 @@ export function ReturnsScreen({ store }: Props) {
   async function cancelSelectedSale() {
     setError('')
     setSuccess('')
-    if (actionLock.current || !dataReady) return
+    if (actionLock.current || !canSubmit) return
     if (pendingReturnAction && pendingReturnAction !== 'sale-cancel') { setError('أكمل المسودة المحفوظة أولاً أو تجاهلها قبل بدء نوع آخر'); return }
     if (!saleId || !saleCanCancel) { setError('اختر فاتورة البيع المؤكدة'); return }
     if (!window.confirm('سيتم إنشاء قيد عكسي لإلغاء فاتورة البيع. هل تريد المتابعة؟')) return
@@ -272,6 +298,7 @@ export function ReturnsScreen({ store }: Props) {
     try {
       if (!saleId) throw new Error('اختر فاتورة البيع')
       const command = { saleId, reason }
+      await assertOriginalIntent('sale-cancel', command)
       await executeWithOperationIntent(
         { storeId: store.id, operationType: 'sale-cancel', payload: command },
         (idempotencyKey) => cancelSale(store.id, saleId, idempotencyKey, reason),
@@ -282,6 +309,7 @@ export function ReturnsScreen({ store }: Props) {
       await reload()
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'تعذر إلغاء فاتورة البيع')
+      await refreshAfterFailure()
     } finally {
       actionLock.current = false
       setSavingAction(null)
@@ -291,7 +319,7 @@ export function ReturnsScreen({ store }: Props) {
   async function cancelSelectedPurchase() {
     setError('')
     setSuccess('')
-    if (actionLock.current || !dataReady) return
+    if (actionLock.current || !canSubmit) return
     if (pendingReturnAction && pendingReturnAction !== 'purchase-cancel') { setError('أكمل المسودة المحفوظة أولاً أو تجاهلها قبل بدء نوع آخر'); return }
     if (!purchaseId || !purchaseCanCancel) { setError('اختر فاتورة الشراء المؤكدة'); return }
     if (!window.confirm('سيتم إنشاء قيد عكسي لإلغاء فاتورة الشراء. هل تريد المتابعة؟')) return
@@ -300,6 +328,7 @@ export function ReturnsScreen({ store }: Props) {
     try {
       if (!purchaseId) throw new Error('اختر فاتورة الشراء')
       const command = { purchaseId, reason }
+      await assertOriginalIntent('purchase-cancel', command)
       await executeWithOperationIntent(
         { storeId: store.id, operationType: 'purchase-cancel', payload: command },
         (idempotencyKey) => cancelPurchase(store.id, purchaseId, idempotencyKey, reason),
@@ -310,6 +339,7 @@ export function ReturnsScreen({ store }: Props) {
       await reload()
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'تعذر إلغاء فاتورة الشراء')
+      await refreshAfterFailure()
     } finally {
       actionLock.current = false
       setSavingAction(null)
@@ -338,6 +368,7 @@ export function ReturnsScreen({ store }: Props) {
           <strong>قبل تنفيذ المرتجع:</strong> اختر فاتورة مؤكدة أولاً، ثم اختر الصنف الموجود داخلها والكمية المراد إرجاعها. {confirmedSales.length === 0 ? 'لا توجد فواتير بيع مؤكدة حالياً. ' : ''}{confirmedPurchases.length === 0 ? 'لا توجد فواتير شراء مؤكدة حالياً.' : ''}
         </div>
       )}
+      {!recoveryReady && <div role="status" className="mt-4 flex flex-wrap items-center gap-2 rounded-xl border border-[var(--ds-line)] p-3 text-sm text-[var(--ds-muted)]"><span className="flex-1">يلزم التحقق من المسودات المحفوظة قبل تنفيذ العمليات.</span><button type="button" disabled={busy} className="ui-button ui-button-secondary" onClick={() => setRecoveryRevision(value => value + 1)}>إعادة تحميل المسودات</button></div>}
       <section id="record-return" tabIndex={-1} aria-labelledby="record-return-title" style={{ scrollMarginTop: 'calc(var(--workspace-header-height, 68px) + 16px)' }} className="ui-surface mt-5 min-w-0 rounded-2xl p-4 sm:p-6">
         <div className="mb-4">
           <div className="flex items-start gap-3 border-b border-slate-100 pb-4 dark:border-slate-700"><span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-teal-50 text-lg text-[#0B6B65] dark:bg-teal-300/10 dark:text-teal-200" aria-hidden="true"><RotateCcw size={21} /></span><div><h2 id="record-return-title" className="font-extrabold text-[var(--ds-ink)]">سجّل مرتجعاً</h2><p className="mt-1 text-xs leading-5 text-slate-500 dark:text-slate-400">كل مرتجع مرتبط بسطر محدد من فاتورته الأصلية.</p></div></div>
@@ -373,7 +404,7 @@ export function ReturnsScreen({ store }: Props) {
             <option value="credit">رصيد للعميل</option>
           </select>
               </label>
-              <button type="button" className="ui-button ui-button-primary w-full" aria-busy={savingAction === 'sale-return'} disabled={busy || !dataReady || !saleQuantityValid || (pendingReturnAction !== null && pendingReturnAction !== 'sale-return')} onClick={saleReturn}>{savingAction === 'sale-return' && <span className="ui-button-spinner" aria-hidden="true" />}{savingAction === 'sale-return' ? 'جارٍ التنفيذ...' : 'مرتجع بيع'}</button>
+              <button type="button" className="ui-button ui-button-primary w-full" aria-busy={savingAction === 'sale-return'} disabled={busy || !canSubmit || !saleQuantityValid || (pendingReturnAction !== null && pendingReturnAction !== 'sale-return')} onClick={saleReturn}>{savingAction === 'sale-return' && <span className="ui-button-spinner" aria-hidden="true" />}{savingAction === 'sale-return' ? 'جارٍ التنفيذ...' : 'مرتجع بيع'}</button>
             </div>
           </div>
           <div className="min-w-0 rounded-2xl border border-[var(--ds-line)] bg-[var(--ds-surface-soft)] p-4" aria-labelledby="purchase-return-title">
@@ -400,7 +431,7 @@ export function ReturnsScreen({ store }: Props) {
             {selectedPurchaseLine && <span className="mt-2 block rounded-lg bg-[var(--ds-surface)] p-2 text-xs leading-6 text-[var(--ds-muted)]">أدخل الكمية بوحدة المخزون: <strong className="text-[var(--ds-ink)]">{stockUnitLabel(selectedPurchaseLine.enteredUnit)}</strong>. الكمية الأصلية: {selectedPurchaseLine.quantity} {stockUnitLabel(selectedPurchaseLine.enteredUnit)}. يحدد النظام المتبقي القابل للإرجاع عند التنفيذ.</span>}
             {selectedPurchaseLine && !purchaseQuantityValid && <span className="mt-1 block text-xs text-[var(--danger)]">الكمية يجب أن تكون موجبة ولا تتجاوز الكمية الأصلية.</span>}
           </label>
-              <button type="button" className="ui-button ui-button-primary w-full" aria-busy={savingAction === 'purchase-return'} disabled={busy || !dataReady || !purchaseQuantityValid || (pendingReturnAction !== null && pendingReturnAction !== 'purchase-return')} onClick={purchaseReturn}>{savingAction === 'purchase-return' && <span className="ui-button-spinner" aria-hidden="true" />}{savingAction === 'purchase-return' ? 'جارٍ التنفيذ...' : 'مرتجع شراء'}</button>
+              <button type="button" className="ui-button ui-button-primary w-full" aria-busy={savingAction === 'purchase-return'} disabled={busy || !canSubmit || !purchaseQuantityValid || (pendingReturnAction !== null && pendingReturnAction !== 'purchase-return')} onClick={purchaseReturn}>{savingAction === 'purchase-return' && <span className="ui-button-spinner" aria-hidden="true" />}{savingAction === 'purchase-return' ? 'جارٍ التنفيذ...' : 'مرتجع شراء'}</button>
             </div>
           </div>
         </div>
@@ -412,8 +443,8 @@ export function ReturnsScreen({ store }: Props) {
           <input className="ui-field mt-1 text-sm" placeholder="اكتب سبب الإلغاء" value={reason} disabled={busy || !dataReady || (pendingReturnAction !== null && !pendingReturnAction.endsWith('-cancel'))} onChange={(event) => setReason(event.target.value)} />
           </label>
           <div className="mt-3 grid gap-2 sm:grid-cols-2">
-            <button type="button" className="ui-button ui-button-danger" disabled={busy || !dataReady || !saleCanCancel || (pendingReturnAction !== null && pendingReturnAction !== 'sale-cancel')} aria-busy={savingAction === 'sale-cancel'} onClick={cancelSelectedSale}>{savingAction === 'sale-cancel' ? 'جارٍ الإلغاء...' : 'إلغاء فاتورة بيع'}</button>
-            <button type="button" className="ui-button ui-button-danger" disabled={busy || !dataReady || !purchaseCanCancel || (pendingReturnAction !== null && pendingReturnAction !== 'purchase-cancel')} aria-busy={savingAction === 'purchase-cancel'} onClick={cancelSelectedPurchase}>{savingAction === 'purchase-cancel' ? 'جارٍ الإلغاء...' : 'إلغاء فاتورة شراء'}</button>
+            <button type="button" className="ui-button ui-button-danger" disabled={busy || !canSubmit || !saleCanCancel || (pendingReturnAction !== null && pendingReturnAction !== 'sale-cancel')} aria-busy={savingAction === 'sale-cancel'} onClick={cancelSelectedSale}>{savingAction === 'sale-cancel' ? 'جارٍ الإلغاء...' : 'إلغاء فاتورة بيع'}</button>
+            <button type="button" className="ui-button ui-button-danger" disabled={busy || !canSubmit || !purchaseCanCancel || (pendingReturnAction !== null && pendingReturnAction !== 'purchase-cancel')} aria-busy={savingAction === 'purchase-cancel'} onClick={cancelSelectedPurchase}>{savingAction === 'purchase-cancel' ? 'جارٍ الإلغاء...' : 'إلغاء فاتورة شراء'}</button>
           </div>
         </div>
         {error && <p className="mt-4 rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-950/40 dark:text-red-200" role="alert">{error}</p>}

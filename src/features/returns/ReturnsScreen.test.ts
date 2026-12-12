@@ -48,3 +48,15 @@ describe('returns form clarity and validation', () => {
     expect(source).toContain('cancelPurchase(store.id, purchaseId, idempotencyKey, reason)')
   })
 })
+
+describe('return intent retry safety', () => {
+  it('requires recovery readiness and an exact original intent before any retry', () => {
+    expect(source).toContain('const canSubmit = dataReady && recoveryReady')
+    expect(source).toContain('findPendingOperationIntent({ storeId: store.id, operationType, payload })')
+    expect(source).toContain("original?.id !== latest.id || original.executionState === 'completed'")
+    for (const type of ['sale-return', 'purchase-return', 'sale-cancel', 'purchase-cancel']) {
+      expect(source).toContain("await assertOriginalIntent('" + type + "', command)")
+    }
+    expect(source.match(/await refreshAfterFailure\(\)/g)).toHaveLength(4)
+  })
+})
