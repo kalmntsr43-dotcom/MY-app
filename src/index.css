@@ -1071,10 +1071,10 @@ input:focus, select:focus, textarea:focus {
 
 
 /* Phase 2 — canonical design-system primitives */
-.ui-surface { background:var(--surface); border:1px solid var(--line); border-radius:var(--radius-card); box-shadow:var(--shadow-card); }
+.ui-surface { background:var(--ds-surface); border:1px solid var(--ds-line); border-radius:var(--radius-card); box-shadow:var(--ds-shadow-1); }
 .ui-button { min-height:48px; display:inline-flex; align-items:center; justify-content:center; gap:8px; border-radius:var(--radius-control); padding:0 18px; font:inherit; font-weight:700; transition:color 150ms ease,background-color 150ms ease,border-color 150ms ease,box-shadow 150ms ease,transform 150ms ease; }
 .ui-button-primary { border:1px solid var(--control-primary); }
-.ui-button-secondary { color:var(--brand-900); background:var(--surface); border:1px solid var(--line); }
+.ui-button-secondary { color:var(--ds-ink); background:var(--ds-surface); border:1px solid var(--ds-line); }
 .ui-button:disabled { cursor:not-allowed; opacity:.55; box-shadow:none; }
 .ui-page-heading { display:flex; align-items:end; justify-content:space-between; gap:16px; margin-bottom:20px; }
 .ui-page-heading__eyebrow { margin:0 0 4px; color:var(--action-700); font-size:13px; font-weight:700; }
@@ -1517,7 +1517,7 @@ input:focus, select:focus, textarea:focus {
   --ds-shadow-2: 0 20px 48px rgba(18,33,61,.14);
 }
 :root[data-palette="emerald"] {
-  --ds-brand: #0F766E; --ds-brand-strong: #115E59; --ds-accent: #6D5CE8;
+  --ds-brand: #087F79; --ds-brand-strong: #09635F; --ds-accent: #087F79;
 }
 :root[data-palette="ocean"] {
   --ds-brand: #24578A; --ds-brand-strong: #183F68; --ds-accent: #6D5CE8;
@@ -1566,7 +1566,7 @@ input:focus, select:focus, textarea:focus {
   animation: none;
 }
 .workspace-header {
-  background:rgba(250,252,255,.82) !important;
+  background:var(--ds-surface) !important;
   border-color:rgba(174,190,216,.58) !important;
   box-shadow:0 8px 28px rgba(20,33,61,.055);
 }
@@ -1674,7 +1674,7 @@ input:focus, select:focus, textarea:focus {
     radial-gradient(circle at 12% 18%,rgba(15,118,110,.15),transparent 19rem),
     radial-gradient(circle at 88% 76%,rgba(109,92,232,.16),transparent 23rem);
 }
-:root.dark .workspace-header { background:rgba(10,18,37,.82) !important; border-color:rgba(145,165,205,.17) !important; }
+:root.dark .workspace-header { background:var(--ds-surface) !important; border-color:rgba(145,165,205,.17) !important; }
 :root.dark .workspace-sidebar { background:rgba(11,20,40,.88) !important; border-color:rgba(145,165,205,.14) !important; }
 :root.dark .dashboard-shortcut,:root.dark .dashboard-metric {
   background:linear-gradient(145deg,rgba(25,40,69,.96),rgba(17,29,53,.96)) !important;
