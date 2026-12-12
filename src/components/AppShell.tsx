@@ -105,7 +105,7 @@ export function AppShell({
                 `workspace-nav-link group flex min-h-12 items-center gap-3 rounded-2xl px-3 text-sm font-bold transition ${
                   isActive
                     ? 'bg-[#0f2a47] text-white shadow-[0_8px_18px_rgba(15,42,71,0.16)]'
-                    : 'text-slate-600 hover:bg-orange-50 hover:text-[#0f2a47] dark:text-slate-300 dark:hover:bg-white/[0.06] dark:hover:text-orange-100'
+                    : 'text-slate-600 hover:bg-teal-50 hover:text-[#0f2a47] dark:text-slate-300 dark:hover:bg-white/[0.06] dark:hover:text-teal-100'
                 }`
               }
             >
@@ -117,8 +117,8 @@ export function AppShell({
           ))}
         </nav>
 
-        <div className="mt-auto rounded-2xl border border-orange-200 bg-orange-50/70 p-3 dark:border-orange-300/10 dark:bg-orange-300/[0.06]">
-          <p className="text-xs font-bold text-orange-800 dark:text-orange-200">نوع النشاط التجاري</p>
+        <div className="mt-auto rounded-2xl border border-teal-200 bg-teal-50/70 p-3 dark:border-orange-300/10 dark:bg-orange-300/[0.06]">
+          <p className="text-xs font-bold text-teal-800 dark:text-teal-200">نوع النشاط التجاري</p>
           <p className="mt-1 text-sm font-black text-[#0f2a47] dark:text-white">
             {colorLabels[store.activity]}
           </p>
@@ -129,7 +129,7 @@ export function AppShell({
         <header className="workspace-header sticky top-0 z-40 border-b border-slate-200 bg-white/90 backdrop-blur-xl dark:border-white/[0.07] dark:bg-[#0b2034]/90">
           <div className="mx-auto flex h-16 max-w-[1180px] items-center justify-between px-4 md:h-[72px] md:px-8">
             <div className="min-w-0 md:hidden">
-              <p className="truncate text-sm font-black text-[#0f2a47] dark:text-orange-100">
+              <p className="truncate text-sm font-black text-[#0f2a47] dark:text-teal-100">
                 {store.name}
               </p>
               <p className="mt-0.5 text-[11px] font-bold text-slate-500 dark:text-slate-400">
@@ -137,7 +137,7 @@ export function AppShell({
               </p>
             </div>
             <div className="hidden items-center gap-3 md:flex">
-              <span className="rounded-full border border-orange-200 bg-orange-50 px-3 py-1.5 text-xs font-black text-orange-900 dark:border-orange-300/15 dark:bg-orange-300/[0.08] dark:text-orange-200">
+              <span className="rounded-full border border-teal-200 bg-orange-50 px-3 py-1.5 text-xs font-black text-teal-900 dark:border-orange-300/15 dark:bg-orange-300/[0.08] dark:text-teal-200">
                 مساحة العمل
               </span>
             </div>
@@ -145,7 +145,7 @@ export function AppShell({
             <button
               type="button"
               onClick={onToggleDark}
-              className="grid size-12 place-items-center rounded-2xl border border-slate-200 bg-white text-lg text-[#0f2a47] shadow-sm transition hover:border-orange-200 hover:bg-orange-50 active:scale-95 dark:border-white/10 dark:bg-white/[0.06] dark:text-orange-100 dark:hover:bg-white/10"
+              className="grid size-12 place-items-center rounded-2xl border border-slate-200 bg-white text-lg text-[#0f2a47] shadow-sm transition hover:border-teal-200 hover:bg-teal-50 active:scale-95 dark:border-white/10 dark:bg-white/[0.06] dark:text-teal-100 dark:hover:bg-white/10"
               aria-label={dark ? 'تفعيل الوضع النهاري' : 'تفعيل الوضع الليلي'}
               title={dark ? 'الوضع النهاري' : 'الوضع الليلي'}
             >
@@ -172,7 +172,7 @@ export function AppShell({
               `mobile-nav-link flex min-w-0 flex-col items-center justify-center gap-1 rounded-[18px] text-[10px] font-black transition ${
                 isActive
                   ? 'bg-[#0f2a47] text-white'
-                  : 'text-slate-500 hover:bg-orange-50 hover:text-[#0f2a47] dark:text-slate-300 dark:hover:bg-white/[0.06]'
+                  : 'text-slate-500 hover:bg-teal-50 hover:text-[#0f2a47] dark:text-slate-300 dark:hover:bg-white/[0.06]'
               }`
             }
           >
