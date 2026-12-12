@@ -2712,6 +2712,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 .retail-report-refined :where(section[tabindex="-1"]) { scroll-margin-top:6rem; }
 .retail-report-refined :where(section[tabindex="-1"]):focus-visible { outline:2px solid var(--control-focus); outline-offset:3px; }
 :root[data-motion="off"] .retail-report-refined :where([class*="transition-"]) { transition:none !important; }
+:root[data-motion="off"] .retail-report-refined :where(.animate-pulse,.motion-safe\\:animate-pulse) { animation:none !important; }
 
 /* Retail-only layout rhythm; do not change shared restaurant screens. */
 .retail-layout-refined { --retail-section-gap:1.5rem; --retail-panel-padding:1rem; --retail-readable-muted:#53627A; }
