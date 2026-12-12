@@ -70,6 +70,45 @@ export function RestaurantScreen({ store }: Props) {
   const [orderError, setOrderError] = useState('')
   const [busy, setBusy] = useState(false)
   const actionLock = useRef(false)
+  const settlementDialogRef = useRef<HTMLElement>(null)
+  const addonDialogRef = useRef<HTMLElement>(null)
+  const activeDialog = settlementOrder ? 'settlement' : addonSelection ? 'addon' : null
+  useEffect(() => {
+    if (!activeDialog) return
+    const dialog = activeDialog === 'settlement' ? settlementDialogRef.current : addonDialogRef.current
+    if (!dialog) return
+    const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    const previousOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    const controls = () => Array.from(dialog.querySelectorAll<HTMLElement>('button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), a[href], [tabindex="0"]')).filter(element => element.getClientRects().length > 0)
+    ;(controls()[0] ?? dialog).focus({ preventScroll: true })
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault()
+        event.stopPropagation()
+        if (activeDialog === 'settlement') {
+          if (!actionLock.current && !dialog.querySelector('button:disabled')) setSettlementOrder(null)
+        } else setAddonSelection(null)
+        return
+      }
+      if (event.key !== 'Tab') return
+      const items = controls()
+      const first = items[0]
+      const last = items[items.length - 1]
+      if (!first || !last) { event.preventDefault(); dialog.focus(); return }
+      if (!dialog.contains(document.activeElement) || (event.shiftKey && document.activeElement === first) || (!event.shiftKey && document.activeElement === last)) {
+        event.preventDefault()
+        ;(event.shiftKey ? last : first).focus()
+      }
+    }
+    document.addEventListener('keydown', onKeyDown, true)
+    return () => {
+      document.removeEventListener('keydown', onKeyDown, true)
+      document.body.style.overflow = previousOverflow
+      if (previousFocus?.isConnected) previousFocus.focus({ preventScroll: true })
+    }
+  }, [activeDialog])
+
   const [now, setNow] = useState(Date.now)
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 60_000)
@@ -666,7 +705,7 @@ export function RestaurantScreen({ store }: Props) {
       </section>}
       {settlementOrder && (
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/55 p-3 sm:items-center" role="presentation">
-          <section role="dialog" aria-modal="true" aria-labelledby="restaurant-settlement-title" className="ui-dialog p-5">
+          <section ref={settlementDialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="restaurant-settlement-title" className="ui-dialog p-5">
             <div className="flex items-start justify-between gap-3">
               <div>
                 <h2 id="restaurant-settlement-title" className="text-lg font-black text-[var(--ds-ink)]">تحصيل فاتورة المطعم</h2>
@@ -699,7 +738,7 @@ export function RestaurantScreen({ store }: Props) {
       )}
       {addonSelection && (
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/55 p-3 sm:items-center" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setAddonSelection(null) }}>
-          <section role="dialog" aria-modal="true" aria-labelledby="restaurant-addon-title" className="ui-dialog p-5">
+          <section ref={addonDialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="restaurant-addon-title" className="ui-dialog p-5">
             <div className="flex items-start justify-between gap-3">
               <div>
                 <h2 id="restaurant-addon-title" className="text-lg font-black text-[var(--ds-ink)]">إضافات الطلب</h2>
