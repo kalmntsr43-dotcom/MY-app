@@ -92,7 +92,7 @@ function DatabaseLifecycleNoticeBanner() {
   const blocked = notice.type === 'blocked'
   return (
     <div dir="rtl" role="alert" aria-live="assertive" className="mx-auto w-full max-w-[1600px] px-3 pt-3 sm:px-5 lg:px-7">
-      <div className="rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm leading-7 text-amber-950">
+      <div className="rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm leading-7 text-amber-950 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-100">
         <p className="font-extrabold">{blocked ? 'هناك تبويب آخر يمنع تحديث قاعدة البيانات' : 'تم إغلاق اتصال قاعدة البيانات القديم بأمان'}</p>
         <p className="mt-1">
           {blocked
@@ -106,15 +106,15 @@ function DatabaseLifecycleNoticeBanner() {
     </div>
   )
 }
-function LoadingWorkspace() {
+function LoadingWorkspace({ showDatabaseNotice = true }: { showDatabaseNotice?: boolean } = {}) {
   return (
     <>
-      <DatabaseLifecycleNoticeBanner />
+      {showDatabaseNotice && <DatabaseLifecycleNoticeBanner />}
     <div dir="rtl" role="status" aria-live="polite" className="flex min-h-[55vh] items-center justify-center p-6">
-      <div className="w-full max-w-sm rounded-3xl border border-slate-200 bg-white p-6 text-center shadow-sm">
+      <div className="ui-surface w-full max-w-sm rounded-3xl p-6 text-center">
         <div aria-hidden="true" className="mx-auto mb-4 h-9 w-9 workspace-loading-spinner motion-safe:animate-spin rounded-full border-4 border-[var(--ds-line)] border-t-[var(--control-primary)]" />
-        <p className="font-bold text-slate-800">نجهّز مساحة المحل...</p>
-        <p className="mt-1 text-sm text-slate-500">لحظات ونفتح لك بيانات محلك</p>
+        <p className="font-bold text-[var(--ds-ink)]">نجهّز مساحة المحل...</p>
+        <p className="mt-1 text-sm text-[var(--ds-muted)]">لحظات ونفتح لك بيانات محلك</p>
       </div>
     </div>
     </>
@@ -125,14 +125,14 @@ function WorkspaceError({ message, retry, signOut }: { message: string; retry: (
   return (
     <>
       <DatabaseLifecycleNoticeBanner />
-    <div dir="rtl" className="flex min-h-screen items-center justify-center bg-slate-50 p-6">
-      <div className="w-full max-w-md rounded-3xl border border-red-100 bg-white p-6 text-center shadow-sm">
-        <h1 className="text-lg font-extrabold text-red-800">تعذّر فتح بيانات المحل</h1>
-        <p className="mt-3 text-sm leading-7 text-slate-600">{message}</p>
+    <div dir="rtl" className="flex min-h-screen items-center justify-center bg-[var(--ds-surface-soft)] p-6">
+      <div className="ui-surface w-full max-w-md rounded-3xl p-6 text-center">
+        <h1 className="text-lg font-extrabold text-[var(--danger)]">تعذّر فتح بيانات المحل</h1>
+        <p className="mt-3 break-words text-sm leading-7 text-[var(--ds-muted)]" role="alert">{message}</p>
         <button type="button" onClick={retry} className="ui-button ui-button-primary mt-5">إعادة المحاولة</button>
         {signOut && <button type="button" onClick={signOut} className="ui-button ui-button-secondary mt-3 w-full">تسجيل الخروج</button>}
-        <a className="mt-4 block text-sm font-bold underline text-[#0f2a47]" href="/recover-device">استعادة نسخة الجهاز نفسه قبل التنزيل</a>
-        <a className="mt-4 block text-sm font-bold underline text-[#0f2a47]" href="/review-legacy">مراجعة نسخة النقل وفتح المحل السحابي</a>
+        <a className="mt-4 block break-words text-sm font-bold underline text-[var(--ds-ink)]" href="/recover-device">استعادة نسخة الجهاز نفسه قبل التنزيل</a>
+        <a className="mt-4 block break-words text-sm font-bold underline text-[var(--ds-ink)]" href="/review-legacy">مراجعة نسخة النقل وفتح المحل السحابي</a>
       </div>
     </div>
     </>
@@ -660,7 +660,7 @@ export default function ShopWorkspace({ offlineAccess, onOfflineLock }: {
         </aside>
 
         <main id="workspace-content" className="min-w-0 flex-1 pb-24 lg:pb-8">
-          <Suspense fallback={<LoadingWorkspace />}>
+          <Suspense fallback={<LoadingWorkspace showDatabaseNotice={false} />}>
             {!canOpenWorkspaceRoute(store.role,location.pathname) ? <Navigate to={store.role==='cashier'&&store.activity!=='restaurant'?'/pos':'/'} replace /> : <Routes key={store.id + ':' + store.role}>
               <Route path="/" element={store.activity === 'restaurant' ? <RestaurantScreen key={store.id} store={store} /> : store.role==='cashier' ? <Navigate to="/pos" replace /> : <HomeDashboard store={store} />} />
               <Route path="/pos" element={store.activity === 'restaurant' ? <RestaurantScreen key={store.id} store={store} /> : <QuickSaleScreen store={store} />} />
