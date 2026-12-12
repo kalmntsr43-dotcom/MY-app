@@ -41,3 +41,9 @@ it('blocks payment before loading and recovery and uses the durable retry guard'
   expect(screen).toContain('requireOriginalPending: true')
   expect(screen).toContain('إعادة تحميل الحسابات')
 })
+
+it('gives account selection and payment amount explicit accessible names', () => {
+  expect(screen).toContain('aria-label="نوع الحساب"')
+  expect(screen).toContain("aria-label={partyType === 'customer' ? 'العميل' : 'المورد'}")
+  expect(screen).toContain('aria-label="مبلغ التسديد · ر.ي"')
+})

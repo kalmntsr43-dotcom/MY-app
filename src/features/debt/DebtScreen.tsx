@@ -132,6 +132,7 @@ export function DebtScreen({ store }: Props) {
   }, [store.id, recoveryRevision,supplierAccess])
 
   async function acknowledgeCompleted(intent: OperationIntentRecord) {
+    if (actionLock.current) throw new Error('توجد عملية قيد الحفظ')
     await acknowledgeCompletedOperationIntent(intent.id)
     const remaining = (await listPendingOperationIntents(store.id, 'payment')).filter(intent=>supplierAccess||(intent.payload as {partyType?:unknown})?.partyType==='customer')
     setPendingIntents(remaining)
@@ -139,6 +140,7 @@ export function DebtScreen({ store }: Props) {
   }
 
   async function discardPending(intent: OperationIntentRecord) {
+    if (actionLock.current) throw new Error('توجد عملية قيد الحفظ')
     await discardPendingOperationIntent(intent.id)
     const remaining = (await listPendingOperationIntents(store.id, 'payment')).filter(intent=>supplierAccess||(intent.payload as {partyType?:unknown})?.partyType==='customer')
     setPendingIntents(remaining)
@@ -367,7 +369,7 @@ export function DebtScreen({ store }: Props) {
       setError('رقم الهاتف غير مكتمل أو غير صالح. راجعه في بيانات العميل.')
       return null
     }
-    if (!dataReady) { setError('أعد تحميل الحسابات أولاً'); return }
+    if (!dataReady) { setError('أعد تحميل الحسابات أولاً'); return null }
     if (statementError) { setError(statementError); return null }
     const message = buildDebtReminderMessage(getDebtReminderTemplate(store.id), {
       customerName: selectedParty.name,
@@ -468,19 +470,19 @@ export function DebtScreen({ store }: Props) {
         <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{partyType === 'customer' ? 'اختر العميل، ثم أدخل المبلغ المستلم وطريقة الدفع.' : 'اختر المورد، ثم أدخل المبلغ المدفوع وطريقة الدفع.'}</p>
         <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
           <label className="text-xs font-bold text-slate-600 dark:text-slate-300">نوع الحساب
-          <select className="ui-field mt-1 text-sm" value={partyType} disabled={savingAction !== null || hasRecoveredPayment || !dataReady || !recoveryReady} onChange={(event) => selectPaymentParty(event.target.value === 'supplier' && supplierAccess ? 'supplier' : 'customer', '')}>
+          <select aria-label="نوع الحساب" className="ui-field mt-1 text-sm" value={partyType} disabled={savingAction !== null || hasRecoveredPayment || !dataReady || !recoveryReady} onChange={(event) => selectPaymentParty(event.target.value === 'supplier' && supplierAccess ? 'supplier' : 'customer', '')}>
             <option value="customer">عميل</option>
             {supplierAccess && <option value="supplier">مورد</option>}
           </select>
           </label>
           <label className="text-xs font-bold text-slate-600 dark:text-slate-300">{partyType === 'customer' ? 'العميل' : 'المورد'}
-          <select aria-required="true" className="ui-field mt-1 text-sm" value={partyId} disabled={savingAction !== null || hasRecoveredPayment || !dataReady || !recoveryReady} onChange={(event) => selectPaymentParty(partyType, event.target.value)}>
+          <select aria-label={partyType === 'customer' ? 'العميل' : 'المورد'} aria-required="true" className="ui-field mt-1 text-sm" value={partyId} disabled={savingAction !== null || hasRecoveredPayment || !dataReady || !recoveryReady} onChange={(event) => selectPaymentParty(partyType, event.target.value)}>
             <option value="">اختر {partyType === 'customer' ? 'العميل' : 'المورد'}</option>
             {parties.map((party) => <option key={party.id} value={party.id}>{party.name} · {formatMoney(party.balance)}</option>)}
           </select>
           </label>
           <label className="text-xs font-bold text-slate-600 dark:text-slate-300">مبلغ التسديد · ر.ي
-          <input inputMode="numeric" className="ui-field mt-1 text-sm" placeholder="أدخل المبلغ" value={amount} disabled={savingAction !== null} onChange={(event) => setAmount(event.target.value)} />
+          <input aria-label="مبلغ التسديد · ر.ي" inputMode="numeric" className="ui-field mt-1 text-sm" placeholder="أدخل المبلغ" value={amount} disabled={savingAction !== null} onChange={(event) => setAmount(event.target.value)} />
           </label>
           <label className="text-xs font-bold text-slate-600 dark:text-slate-300">طريقة الدفع
           <select className="ui-field mt-1 text-sm" value={paymentChannel} disabled={savingAction !== null} onChange={(event) => setPaymentChannel(event.target.value)}>

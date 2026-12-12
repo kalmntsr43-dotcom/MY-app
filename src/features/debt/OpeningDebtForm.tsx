@@ -85,7 +85,7 @@ export function OpeningDebtForm({ store, customers, suppliers, target, busy, act
       const latestRows = await listPendingOperationIntents(store.id, 'opening-debt')
       const latest = latestRows.find(intent => intent.executionState !== 'completed')
       if (latest?.id !== unresolved?.id) throw new Error('تغيرت حالة المسودات؛ راجع العملية الأصلية قبل المتابعة')
-      const debt = await executeWithOperationIntent({ storeId: store.id, operationType: 'opening-debt', payload: command }, key => createOpeningDebt({ ...command, idempotencyKey: key }))
+      const debt = await executeWithOperationIntent({ storeId: store.id, operationType: 'opening-debt', payload: command }, key => createOpeningDebt({ ...command, idempotencyKey: key }), { requireOriginalPending: true })
       setAmount('')
       setSuccess('تم تسجيل الدين السابق: ' + formatMoney(debt.originalAmount) + ' · حُفظ محلياً وتنتظر المزامنة حسب حالة الاتصال.')
       await onSaved().catch(() => setError('تم الحفظ، لكن تعذر تحديث قائمة الحسابات. أعد فتح الشاشة.'))

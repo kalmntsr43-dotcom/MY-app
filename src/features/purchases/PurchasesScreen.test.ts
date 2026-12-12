@@ -55,7 +55,7 @@ describe('اعتمادية تحميل شاشة المشتريات', () => {
 describe('purchase settlement interface', () => {
   it('uses the validated preview and blocks invalid or unavailable saves', () => {
     expect(source).toContain('previewPurchaseDraft(draftLines, cashPaid, Boolean(supplierId))')
-    expect(source).toContain('disabled={purchaseBusy || loading || Boolean(loadError) || !preview.ready}')
+    expect(source).toContain('disabled={purchaseBusy || loading || Boolean(loadError) || !recoveryReady || !preview.ready}')
     expect(source).toContain('if (!preview.ready)')
     expect(source).toContain('preview.settlement ? formatMoney(preview.settlement.cashPaid)')
     expect(source).toContain('preview.settlement ? formatMoney(preview.settlement.creditPaid)')
