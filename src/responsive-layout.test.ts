@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest'
 
-const sourceFiles = import.meta.glob('./ShopWorkspace.tsx', {
+const sourceFiles = import.meta.glob(['./ShopWorkspace.tsx', './components/useDialogFocus.ts'], {
   eager: true,
   query: '?raw',
   import: 'default',
 })
 const workspace = sourceFiles['./ShopWorkspace.tsx'] as string
+const dialog = sourceFiles['./components/useDialogFocus.ts'] as string
 
 describe('active ShopWorkspace responsive layout contracts', () => {
   it('keeps the desktop sidebar hidden below the large breakpoint', () => {
@@ -40,9 +41,11 @@ describe('active ShopWorkspace responsive layout contracts', () => {
   })
 
   it('contains keyboard focus inside the more menu and restores it on close', () => {
-    expect(workspace).toContain("event.key === 'Escape'")
-    expect(workspace).toContain('focusIsInsideDialog')
-    expect(workspace).toContain('moreTriggerRef.current?.focus()')
-    expect(workspace).toContain('moreCloseRef.current?.focus()')
+    expect(workspace).toContain('useDialogFocus(moreVisible')
+    expect(workspace).toContain('() => moreTriggerRef.current')
+    expect(dialog).toContain("event.key === 'Escape'")
+    expect(dialog).toContain('items.includes(document.activeElement as HTMLElement)')
+    expect(dialog).toContain('previousFocus.focus({ preventScroll: true })')
+    expect(dialog).toContain('(controls()[0] ?? dialog).focus')
   })
 })
