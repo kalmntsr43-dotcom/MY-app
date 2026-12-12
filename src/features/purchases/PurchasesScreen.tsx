@@ -1,3 +1,4 @@
+import { useOperationTarget } from '../../components/useOperationTarget'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { db } from '../../data/db'
@@ -74,6 +75,7 @@ function unitLabel(unit: SaleQuantityUnit): string {
 }
 
 export function PurchasesScreen({ store }: Props) {
+  useOperationTarget('purchase-items')
   const navigate = useNavigate()
   const [products, setProducts] = useState<Product[]>([])
   const [suppliers, setSuppliers] = useState<Supplier[]>([])
@@ -428,7 +430,7 @@ export function PurchasesScreen({ store }: Props) {
           <button type="button" onClick={() => { const target = document.getElementById('purchase-payment'); target?.scrollIntoView({ block: 'start' }); target?.focus({ preventScroll: true }) }} className="min-w-0 rounded-xl bg-slate-50 p-3 text-xs font-bold text-slate-700 dark:bg-slate-800 dark:text-slate-100"><span className="block truncate text-sm">{formatMoney(draftTotal)}</span>٣. التسوية</button>
         </nav>
       )}
-      <section id="purchase-items" tabIndex={-1} className="mt-5 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6 dark:border-slate-700 dark:bg-[#10243A]">
+      <section id="purchase-items" tabIndex={-1} style={{ scrollMarginTop: 'calc(var(--workspace-header-height, 68px) + 16px)' }} className="mt-5 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6 dark:border-slate-700 dark:bg-[#10243A]">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div><p className="text-xs font-bold text-[#0B6B65]">بنود الفاتورة</p><h2 className="mt-1 font-bold text-[#16324F] dark:text-slate-100">إضافة أصناف للفاتورة</h2></div>
           <span className="text-xs text-slate-500">يمكنك جمع أكثر من صنف في فاتورة واحدة</span>
@@ -544,7 +546,7 @@ export function PurchasesScreen({ store }: Props) {
       </section>
 
       <section className="mt-5 grid gap-4 lg:grid-cols-[1fr_1fr]">
-        <div id="purchase-supplier" tabIndex={-1} className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6 dark:border-slate-700 dark:bg-[#10243A]">
+        <div id="purchase-supplier" tabIndex={-1} style={{ scrollMarginTop: 'calc(var(--workspace-header-height, 68px) + 16px)' }} className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6 dark:border-slate-700 dark:bg-[#10243A]">
           <p className="text-xs font-bold text-[#0B6B65]">جهة التوريد</p><h2 className="mt-1 font-bold text-[#16324F] dark:text-slate-100">بيانات المورد</h2>
           <select className="mt-3 min-h-12 w-full rounded-xl border border-slate-200 bg-white px-3" value={supplierId} onChange={(event) => setSupplierId(event.target.value)}>
             <option value="">مورد غير مسجل / شراء نقدي</option>
@@ -560,7 +562,7 @@ export function PurchasesScreen({ store }: Props) {
           </details>
         </div>
 
-        <div id="purchase-payment" tabIndex={-1} className="rounded-3xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+        <div id="purchase-payment" tabIndex={-1} style={{ scrollMarginTop: 'calc(var(--workspace-header-height, 68px) + 16px)' }} className="rounded-3xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
           <p className="text-xs font-bold text-[#0B6B65]">مراجعة المبلغ</p><h2 className="mt-1 font-bold text-[#16324F] dark:text-slate-100">تسوية فاتورة الشراء</h2>
           {store.activity !== 'restaurant' && (
             <div className="mt-3 rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-slate-600 dark:bg-slate-800">
