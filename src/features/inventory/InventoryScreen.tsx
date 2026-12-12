@@ -247,8 +247,8 @@ export function InventoryScreen({ store }: Props) {
           <p className="mt-1 text-2xl font-bold">{products.length.toLocaleString('en-US')}</p>
         </article>
         <article className="inventory-overview-card inventory-overview-card--attention rounded-2xl border border-amber-200 bg-amber-50 p-5 dark:border-amber-900 dark:bg-amber-950/30">
-          <p className="text-sm text-amber-800">أصناف تحتاج إعادة طلب</p>
-          <p className="mt-1 text-2xl font-bold text-amber-800">{lowStockCount.toLocaleString('en-US')}</p>
+          <p className="text-sm text-amber-800 dark:text-amber-200">أصناف تحتاج إعادة طلب</p>
+          <p className="mt-1 text-2xl font-bold text-amber-800 dark:text-amber-200">{lowStockCount.toLocaleString('en-US')}</p>
         </article>
         <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-[#10243A]">
           <p className="text-sm text-slate-500">قيمة المخزون بالتكلفة</p>
@@ -257,10 +257,10 @@ export function InventoryScreen({ store }: Props) {
       </section>
 
       {products.length === 0 && !loading && (store.activity === 'restaurant' || !loadError) && (
-        <div className="mt-5 rounded-3xl border border-dashed border-slate-300 bg-white p-7 text-center">
-          <p className="font-extrabold text-slate-900">المخزون فارغ حالياً</p>
-          <p className="mt-2 text-sm leading-6 text-slate-500">ابدأ بإضافة الأصناف، ثم سجّل فاتورة الشراء لتظهر الكميات وقيمة المخزون هنا.</p>
-          <NavLink to="/products" className="mt-4 inline-flex min-h-11 items-center rounded-xl bg-[#0B6B65] px-5 font-bold text-white shadow-sm transition hover:bg-[#075B56]">إضافة صنف</NavLink>
+        <div className="mt-5 rounded-3xl border border-dashed border-[var(--ds-line)] bg-[var(--ds-surface)] p-7 text-center">
+          <p className="font-extrabold text-[var(--ds-ink)]">المخزون فارغ حالياً</p>
+          <p className="mt-2 text-sm leading-6 text-[var(--ds-muted)]">ابدأ بإضافة الأصناف، ثم سجّل فاتورة الشراء لتظهر الكميات وقيمة المخزون هنا.</p>
+          <NavLink to="/products" className="ui-button ui-button-primary mt-4">إضافة صنف</NavLink>
         </div>
       )}
       {products.length > 0 && (
@@ -312,7 +312,7 @@ export function InventoryScreen({ store }: Props) {
                   <h3 className="font-bold">{product.name}</h3>
                   <p className="mt-2 text-lg">{quantity.toLocaleString('en-US')} {unitLabel(product.unit)}</p>
                   {hasVariants && <p className="mt-1 text-xs text-slate-500">{stock?.variantCount} خيار نشط · قيمة المخزون {formatMoney(stock?.stockValue ?? 0)}</p>}
-                  {stock?.isLowStock && <p className="mt-1 text-sm font-bold text-amber-700">تنبيه نقص المخزون{hasVariants ? ` · ${stock.lowStockVariantCount} خيار يحتاج إعادة طلب` : ''}</p>}
+                  {stock?.isLowStock && <p className="mt-1 text-sm font-bold text-[var(--warning)]">تنبيه نقص المخزون{hasVariants ? ` · ${stock.lowStockVariantCount} خيار يحتاج إعادة طلب` : ''}</p>}
                 </article>
               )
             })}
@@ -322,7 +322,7 @@ export function InventoryScreen({ store }: Props) {
 
       <section className="inventory-adjustment-panel mt-6 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6 dark:border-slate-700 dark:bg-[#10243A]">
         <p className="text-xs font-bold text-[#0B6B65]">تحديث الكميات</p><h2 className="mt-1 font-bold text-[#16324F] dark:text-slate-100">اختيار صنف للجرد أو التلف</h2>
-        <select className="ui-field mt-3" value={productId} onChange={(event) => {
+        <select aria-label="اختيار صنف للجرد أو التلف" className="ui-field mt-3" value={productId} onChange={(event) => {
           const value = event.target.value
           setVariantId('')
           setProductId(value)
@@ -376,7 +376,7 @@ export function InventoryScreen({ store }: Props) {
         ) : movements.map((movement) => (
           <article key={movement.id} className="inventory-movement-card mb-2 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-700 dark:bg-[#10243A]">
             <div className="flex justify-between gap-3">
-              <span>{movementLabel(movement.type)}{movement.variantId && variants.find((variant) => variant.id === movement.variantId) ? <small className="mr-2 font-semibold text-teal-700">· {[variants.find((variant) => variant.id === movement.variantId)?.size, variants.find((variant) => variant.id === movement.variantId)?.color, variants.find((variant) => variant.id === movement.variantId)?.model].filter(Boolean).join(' / ')}</small> : null}</span>
+              <span>{movementLabel(movement.type)}{movement.variantId && variants.find((variant) => variant.id === movement.variantId) ? <small className="ms-2 font-semibold text-[var(--control-primary)]">· {[variants.find((variant) => variant.id === movement.variantId)?.size, variants.find((variant) => variant.id === movement.variantId)?.color, variants.find((variant) => variant.id === movement.variantId)?.model].filter(Boolean).join(' / ')}</small> : null}</span>
               <span>{movement.quantityChange > 0 ? '+' : ''}{movement.quantityChange.toLocaleString('en-US')} {products.find((product) => product.id === movement.productId) ? unitLabel(products.find((product) => product.id === movement.productId)!.unit) : ''}</span>
             </div>
             {movement.note && <p className="mt-1 text-sm text-slate-500">{movement.note}</p>}
