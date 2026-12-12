@@ -113,6 +113,33 @@ try{
     assert.equal(mapping.storeId,store.id)
     assert.equal(mapping.localId,movement.id)
     assert.equal(mapping.remoteId,remote[0].id)
+    if(activity==='grocery'||activity==='restaurant'){
+      phase='empty store, one shortcut and browser back'
+      const geometry=await page.evaluate(()=>{
+        const shell=document.querySelector('.workspace-shell')
+        const footer=document.querySelector('.mobile-bottom-nav')
+        const available=footer?.getBoundingClientRect().height ? footer.getBoundingClientRect().top : innerHeight
+        const links=[...document.querySelectorAll('.daily-gateway-list a')].map(a=>a.getBoundingClientRect())
+        return {mode:shell.dataset.layoutMode,overflow:document.documentElement.scrollWidth-innerWidth,
+          visible:links.filter(r=>r.top>=0 && r.bottom<=available).length,
+          first:Math.round(links[0].top),minHeight:Math.min(...links.map(r=>r.height))}
+      })
+      console.log('Home geometry',activity,width,JSON.stringify(geometry))
+      assert.equal(geometry.mode,width>=1024?'desktop':'phone')
+      assert.equal(geometry.overflow,0)
+      assert.ok(geometry.minHeight>=44)
+      await dashboard.locator('.daily-gateway-list a[href="/pos"]').click()
+      await page.getByRole('heading',{level:1,name:activity==='restaurant'?'المطعم والطلبات':'البيع السريع',exact:true}).waitFor()
+      if(activity==='grocery') await page.getByText('لا توجد منتجات في هذا المحل بعد',{exact:true}).waitFor()
+      await page.goBack()
+      await dashboard.getByRole('heading',{name,exact:true}).waitFor()
+      const after=await page.evaluate(async()=>{
+        const {db}=await import('/src/data/db.ts')
+        return [await db.sales.count(),await db.purchases.count(),await db.stockMovements.count(),
+          await db.cashMovements.count(),(await db.cashAccounts.toArray())[0].balance,await db.syncOutbox.count()]
+      })
+      assert.deepEqual(after,[0,0,0,1,amount,0])
+    }
     assert.deepEqual(errors,[])
     await context.close()
   }

@@ -1,3 +1,4 @@
+import { merchantViewports } from './merchant-viewports.mjs'
 // Discovery baseline: real UI, isolated browser storage, no production account or API.
 import assert from 'node:assert/strict'
 import { mkdir, writeFile } from 'node:fs/promises'
@@ -21,7 +22,7 @@ try {
   await rootPage.screenshot({path:join(output,'root-unconfigured.png'),fullPage:true,animations:'disabled'})
   assert.deepEqual(rootErrors,[])
   await root.close()
-  for (const [width,height] of [[320,740],[768,1024],[1440,900]]) {
+  for (const [width,height] of merchantViewports) {
     const context = await browser.newContext({viewport:{width,height},reducedMotion:'reduce'})
     const page = await context.newPage()
     const errors = []
@@ -53,7 +54,12 @@ try {
       assert.equal(await heading.innerText(),title,'Rendered screen must match screenshot identity')
       const measurement = await page.evaluate(()=>{
         const root = document.documentElement
-        return {viewport:root.clientWidth,documentWidth:root.scrollWidth,overflow:Math.max(0,root.scrollWidth-root.clientWidth),heading:document.querySelector('h1')?.textContent?.trim(),direction:getComputedStyle(document.querySelector('main')??document.querySelector('.dashboard-page')??root).direction}
+        const start=document.querySelector('h1').closest('main') ?? document.querySelector('h1')
+        const bodyTop=start.getBoundingClientRect().top+scrollY
+        const entry=document.querySelector('.daily-gateway-list a, main input:not([type="hidden"])')
+        return {height:innerHeight,contentHeight:Math.round(root.scrollHeight-bodyTop),
+          firstControlOffset:entry ? Math.round(entry.getBoundingClientRect().top+scrollY-bodyTop) : null,
+          viewport:root.clientWidth,documentWidth:root.scrollWidth,overflow:Math.max(0,root.scrollWidth-root.clientWidth),heading:document.querySelector('h1')?.textContent?.trim(),direction:getComputedStyle(document.querySelector('main')??document.querySelector('.dashboard-page')??root).direction}
       })
       assert.equal(measurement.heading,title,'Measured screen must match screenshot identity')
       if (id==='home') {
@@ -105,7 +111,7 @@ try {
   await writeFile(join(output,'measurements.json'),JSON.stringify(observations,null,2))
   await browser.close()
 }
-assert.equal(observations.length,27,'Every screen and width must be measured')
+assert.equal(observations.length,merchantViewports.length * 9,'Every screen and width must be measured')
 assert.deepEqual(observations.filter(item=>item.direction !== 'rtl'),[],'All tested screens must preserve RTL')
 assert.deepEqual(observations.filter(item=>item.overflow > 0),[],'No document-level horizontal overflow at tested widths')
-console.log('Design discovery baseline captured: 27 RTL and overflow checks; 24 actual home shortcut navigations; no business record mutations.')
+console.log('Design discovery baseline captured: 36 RTL and overflow checks; 32 actual home shortcut navigations; no business record mutations.')

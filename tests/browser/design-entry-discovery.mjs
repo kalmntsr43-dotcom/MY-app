@@ -1,3 +1,4 @@
+import { merchantViewports } from './merchant-viewports.mjs'
 // Entry-screen discovery only: no account or network authentication is simulated.
 import assert from 'node:assert/strict'
 import { writeFile } from 'node:fs/promises'
@@ -9,7 +10,7 @@ if (!output) throw new Error('DESIGN_BASELINE_DIR required')
 const browser = await chromium.launch({headless:true})
 const observations = []
 try {
-  for (const [width,height] of [[320,740],[768,1024],[1440,900]]) {
+  for (const [width,height] of merchantViewports) {
     const context = await browser.newContext({viewport:{width,height},reducedMotion:'reduce'})
     const external = []
     await context.route('**/*',route=>{
@@ -28,7 +29,11 @@ try {
       await page.evaluate(async()=>{await document.fonts.ready; await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))})
       const measurement = await page.evaluate(()=>{
         const root=document.documentElement
-        return {heading:document.querySelector('h1')?.textContent?.trim(),overflow:Math.max(0,root.scrollWidth-root.clientWidth),direction:getComputedStyle(document.querySelector('main')).direction}
+        const wizard=document.querySelector('.page-onboarding')
+        const opening=wizard?.querySelector('input[inputmode="numeric"]')
+        const submit=wizard?.querySelector('button.ui-button-primary')
+        const offset=el=>el ? Math.round(el.getBoundingClientRect().top-wizard.getBoundingClientRect().top) : null
+        return {height:innerHeight,openingOffset:offset(opening),submitOffset:offset(submit),heading:document.querySelector('h1')?.textContent?.trim(),overflow:Math.max(0,root.scrollWidth-root.clientWidth),direction:getComputedStyle(document.querySelector('main')).direction}
       })
       assert.equal(measurement.heading,title)
       assert.equal(measurement.direction,'rtl')
@@ -136,6 +141,6 @@ try {
   await writeFile(join(output,'entry-measurements.json'),JSON.stringify(observations,null,2))
   await browser.close()
 }
-assert.equal(observations.length,15)
+assert.equal(observations.length,merchantViewports.length * 5)
 assert.deepEqual(observations.filter(item=>item.overflow>0),[],'No document overflow in entry screens')
-console.log('Entry discovery: 15 captures, form validation, eight activities, draft restoration, and refusal without credentials; no actual sign-in or account creation asserted.')
+console.log('Entry discovery: 20 captures, form validation, eight activities, draft restoration, and refusal without credentials; no actual sign-in or account creation asserted.')
