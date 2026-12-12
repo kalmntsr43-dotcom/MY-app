@@ -66,23 +66,29 @@ try{
     const hrefs=await dashboard.locator('.daily-gateway-list a').evaluateAll(nodes=>nodes.map(node=>node.getAttribute('href')))
     assert.deepEqual(hrefs,activity==='restaurant'?['/pos','/pos?view=kitchen','/pos?view=menu','/debts#collect-payment','/cash#record-expense','/purchases#purchase-items','/returns#record-return','/products','/inventory']:['/pos','/pos?payment=credit','/debts#collect-payment','/cash#record-expense','/purchases#purchase-items','/returns#record-return','/products','/inventory'])
     phase='verify persisted setup and correct identity'
-    // Reading just after mount can miss a duplicate that arrives with the first pull.
-    await page.waitForFunction(async()=>{
-      const {db}=await import('/src/data/db.ts')
-      const [store]=await db.stores.toArray()
-      return store?.syncStatus==='linked' && await db.syncOutbox.count()===0 &&
-        await db.syncEntityMappings.where('entityType').equals('cashMovement').count()===1
-    })
-    const snapshot=await page.evaluate(async()=>{
-      const {db}=await import('/src/data/db.ts')
-      return db.transaction('r',[db.stores,db.cashAccounts,db.cashMovements,db.syncEntityMappings],async()=>{
-        const stores=await db.stores.toArray()
-        const cash=await db.cashAccounts.toArray()
-        const movements=await db.cashMovements.toArray()
-        const mappings=await db.syncEntityMappings.where('entityType').equals('cashMovement').toArray()
-        return {stores,cash,movements,mappings}
+    // With the pinned runner waitForFunction(async () => false) resolves on
+    // its first poll. Test the resolved IndexedDB data in Node instead.
+    const deadline=Date.now()+45000
+    let snapshot
+    do {
+      snapshot=await page.evaluate(async()=>{
+        const {db}=await import('/src/data/db.ts')
+        return db.transaction('r',[db.stores,db.cashAccounts,db.cashMovements,db.syncEntityMappings,db.syncOutbox],async()=>{
+          const stores=await db.stores.toArray()
+          const cash=await db.cashAccounts.toArray()
+          const movements=await db.cashMovements.toArray()
+          const mappings=await db.syncEntityMappings.where('entityType').equals('cashMovement').toArray()
+          const pending=await db.syncOutbox.count()
+          return {stores,cash,movements,mappings,pending}
+        })
       })
-    })
+      if(snapshot.stores[0]?.syncStatus==='linked' && snapshot.pending===0) break
+      if(Date.now()>=deadline){
+        throw new Error('Setup not linked: '+JSON.stringify({activity,width,status:snapshot.stores[0]?.syncStatus,
+          pending:snapshot.pending,movements:snapshot.movements.length,mappings:snapshot.mappings.length}))
+      }
+      await new Promise(resolve=>setTimeout(resolve,100))
+    } while(true)
     assert.equal(snapshot.stores.length,1)
     const store=snapshot.stores[0]
     assert.equal(store.ownerUserId,user.id)
