@@ -296,14 +296,7 @@ input:focus, select:focus, textarea:focus {
   .auth-title { font-size: 27px; }
 }
 @media (max-width: 767px) { body { padding-bottom: env(safe-area-inset-bottom); } }
-@media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
-    scroll-behavior: auto !important;
-    animation-duration: .01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: .01ms !important;
-  }
-}
+
 
 
 /* Dashboard and point-of-sale surfaces */
@@ -2622,7 +2615,15 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 :where(.workspace-shell,.auth-page) :is(h1,h2,h3,h4) { letter-spacing:normal !important; overflow-wrap:anywhere; }
 @media (max-width:640px) { .ui-field { font-size:16px; } }
 :root[data-motion="off"] :is(.ui-button,.ui-field,.ui-button-spinner,.mobile-menu-sheet,.dashboard-orbit,.workspace-loading-spinner) { animation:none !important; transition:none !important; transform:none !important; }
-:root[data-motion="off"] { scroll-behavior:auto; }
+:root[data-motion="off"],
+:root[data-motion="off"] *,
+:root[data-motion="off"] *::before,
+:root[data-motion="off"] *::after {
+  scroll-behavior: auto !important;
+  animation-duration: .01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: .01ms !important;
+}
 @media (prefers-reduced-motion:reduce) { :is(.ui-button,.ui-field,.ui-button-spinner,.mobile-menu-sheet,.dashboard-orbit,.workspace-loading-spinner) { animation:none !important; transition:none !important; transform:none !important; } }
 
 /* Touch devices do not retain decorative hover lifts after tapping. */
