@@ -30,3 +30,15 @@ describe('اعتمادية تحميل شاشة المشتريات', () => {
     expect(source).toContain('لم يؤكد هذا الخطأ فشل عملية حفظ سابقة')
   })
 })
+
+ describe('retail purchase navigation', () => {
+  it('links the three invoice sections and preserves restaurant layout', () => {
+    expect(source).toContain("store.activity !== 'restaurant' && (")
+    for (const id of ['purchase-items', 'purchase-supplier', 'purchase-payment']) {
+      expect(source).toContain('href="#' + id + '"')
+      expect(source).toContain('id="' + id + '"')
+    }
+    expect(source).toContain('{draftLines.length}')
+    expect(source).toContain('{formatMoney(draftTotal)}')
+  })
+})
