@@ -83,12 +83,12 @@ try{
         })
       })
       if(snapshot.stores[0]?.syncStatus==='linked' && snapshot.pending===0) break
-      if(Date.now()>=deadline){
-        throw new Error('Setup not linked: '+JSON.stringify({activity,width,status:snapshot.stores[0]?.syncStatus,
-          pending:snapshot.pending,movements:snapshot.movements.length,mappings:snapshot.mappings.length}))
-      }
       await new Promise(resolve=>setTimeout(resolve,100))
-    } while(true)
+    } while(Date.now()<deadline)
+    if(snapshot.stores[0]?.syncStatus!=='linked' || snapshot.pending!==0){
+      throw new Error('Setup not linked: '+JSON.stringify({activity,width,status:snapshot.stores[0]?.syncStatus,
+        pending:snapshot.pending,movements:snapshot.movements.length,mappings:snapshot.mappings.length}))
+    }
     assert.equal(snapshot.stores.length,1)
     const store=snapshot.stores[0]
     assert.equal(store.ownerUserId,user.id)
