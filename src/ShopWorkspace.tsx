@@ -79,7 +79,7 @@ const navigationGroups = [
   },
 ]
 const retailMobilePrimary = ['/', '/pos', '/products', '/cash']
-const restaurantMobilePrimary = ['/', '/cash', '/debts', '/reports']
+const restaurantMobilePrimary = ['/', '/pos', '/cash', '/reports']
 
 function DatabaseLifecycleNoticeBanner() {
   const [notice, setNotice] = useState<DatabaseLifecycleNotice | null>(null)
@@ -508,7 +508,7 @@ export default function ShopWorkspace({ offlineAccess, onOfflineLock }: {
       ...group,
       title: store?.activity === 'restaurant' && group.title === 'إدارة البضاعة' ? 'مخزون ومستلزمات المطعم' : store?.activity === 'restaurant' && group.title === 'الرئيسية والبيع' ? 'إدارة المطعم' : group.title,
       items: group.items
-        .filter((item) => item.to !== '/restaurant' && !(store?.activity === 'restaurant' && item.to === '/pos') &&
+        .filter((item) => item.to !== '/restaurant' &&
           !(offlineAccess && (item.to === '/settings' || item.to === '/employees' || item.to === '/staff-invitations')) &&
           (!store || canOpenWorkspaceRoute(store.role,item.to)))
         .map((item) => store?.activity === 'restaurant'
@@ -524,7 +524,7 @@ export default function ShopWorkspace({ offlineAccess, onOfflineLock }: {
     () => visibleNavigation.find((item) => item.to === location.pathname) ?? visibleNavigation[0],
     [location.pathname, visibleNavigation],
   )
-  const mobilePrimary = store?.role==='cashier' ? (store.activity==='restaurant'?['/','/debts','/staff-invitations']:['/pos','/debts','/staff-invitations']) : store?.activity === 'restaurant' ? restaurantMobilePrimary : retailMobilePrimary
+  const mobilePrimary = store?.role==='cashier' ? (store.activity==='restaurant'?['/pos','/','/debts','/staff-invitations']:['/pos','/debts','/staff-invitations']) : store?.activity === 'restaurant' ? restaurantMobilePrimary : retailMobilePrimary
   const hasMoreActive = visibleNavigation.some((item) => !mobilePrimary.includes(item.to) && item.to === location.pathname)
 
   if (loading) return <LoadingWorkspace />
@@ -689,7 +689,7 @@ export default function ShopWorkspace({ offlineAccess, onOfflineLock }: {
           <Suspense fallback={<LoadingWorkspace />}>
             {!canOpenWorkspaceRoute(store.role,location.pathname) ? <Navigate to={store.role==='cashier'&&store.activity!=='restaurant'?'/pos':'/'} replace /> : <Routes key={store.id + ':' + store.role}>
               <Route path="/" element={store.activity === 'restaurant' ? <RestaurantScreen key={store.id} store={store} /> : store.role==='cashier' ? <Navigate to="/pos" replace /> : <HomeDashboard store={store} />} />
-              <Route path="/pos" element={store.activity === 'restaurant' ? <Navigate to="/" replace /> : <QuickSaleScreen store={store} />} />
+              <Route path="/pos" element={store.activity === 'restaurant' ? <RestaurantScreen key={store.id} store={store} /> : <QuickSaleScreen store={store} />} />
               <Route path="/restaurant" element={<Navigate to="/" replace />} />
               <Route path="/products" element={<ProductsScreen store={store} />} />
               <Route path="/purchases" element={<PurchasesScreen store={store} />} />
