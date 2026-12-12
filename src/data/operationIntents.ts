@@ -113,6 +113,7 @@ export async function acknowledgeCompletedOperationIntent(id: string): Promise<v
       sale: ['sale'],
       purchase: ['purchase'],
       payment: ['customer_payment', 'supplier_payment'],
+      'opening-debt': ['opening'],
       expense: ['expense'],
       withdrawal: ['withdrawal'],
       'sale-return': ['sale_return'],

@@ -11,6 +11,7 @@ const labels: Record<string, string> = {
   sale: 'بيع سريع',
   purchase: 'فاتورة شراء',
   payment: 'تسديد دين',
+  'opening-debt': 'إضافة دين سابق',
   expense: 'مصروف',
   withdrawal: 'سحب شخصي',
   'sale-return': 'مرتجع بيع',

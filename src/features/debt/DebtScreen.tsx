@@ -6,6 +6,7 @@ import { acknowledgeCompletedOperationIntent, discardPendingOperationIntent, exe
 import type { OperationIntentRecord } from '../../data/db'
 import { PendingOperationIntents } from '../../components/PendingOperationIntents'
 import { createCustomer, createSupplier } from '../../domain/contacts'
+import { OpeningDebtForm } from './OpeningDebtForm'
 import { createPayment } from '../../domain/operations'
 import { formatMoney, parseIntegerAmount, sumSafeIntegers } from '../../domain/money'
 import { buildSupplierStatement } from '../../domain/supplierStatement'
@@ -55,7 +56,8 @@ export function DebtScreen({ store }: Props) {
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
   const actionLock = useRef(false)
-  const [savingAction, setSavingAction] = useState<'customer' | 'supplier' | 'payment' | null>(null)
+  const [savingAction, setSavingAction] = useState<'customer' | 'supplier' | 'payment' | 'opening-debt' | null>(null)
+  const [openingTarget, setOpeningTarget] = useState<{ partyType: 'customer' | 'supplier'; partyId: string; revision: number } | null>(null)
   const [pendingIntents, setPendingIntents] = useState<OperationIntentRecord[]>([])
   const [recoveryRevision, setRecoveryRevision] = useState(0)
 
@@ -181,6 +183,12 @@ export function DebtScreen({ store }: Props) {
 
   const supplierTotals = useMemo(() => ({ count: suppliers.length, balance: suppliers.reduce((sum, item) => sum + item.balance, 0), withDebt: suppliers.filter((item) => item.balance > 0).length }), [suppliers])
 
+  function openDebtFor(type: 'customer' | 'supplier', id: string) {
+    setOpeningTarget(previous => ({ partyType: type, partyId: id, revision: (previous?.revision ?? 0) + 1 }))
+    const target = document.getElementById('opening-debt')
+    target?.scrollIntoView({ block: 'start' }); target?.focus({ preventScroll: true })
+  }
+
   async function addCustomer() {
     setError('')
     setSuccess('')
@@ -189,7 +197,7 @@ export function DebtScreen({ store }: Props) {
     setSavingAction('customer')
     try {
       if (!customerName.trim()) throw new Error('يرجى إدخال اسم العميل')
-      await createCustomer({
+      const customer = await createCustomer({
         storeId: store.id,
         name: customerName,
         phone: customerPhone,
@@ -198,6 +206,7 @@ export function DebtScreen({ store }: Props) {
       setCustomerName('')
       setCustomerPhone('')
       setCreditLimit('0')
+      if (supplierAccess && !hasRecoveredPayment) selectPaymentParty('customer', customer.id)
       setSuccess('تم إضافة العميل')
       await reload()
     } catch (caught) {
@@ -393,6 +402,7 @@ export function DebtScreen({ store }: Props) {
             <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{customer.phone || 'بدون هاتف'}</p>
             <p className="mt-3 mt-3 text-xl font-bold tabular-nums tracking-tight text-[#16324F] dark:text-slate-100">{store.activity === 'restaurant' ? 'الرصيد:' : customer.balance > 0 ? 'مستحق للمحل:' : 'الرصيد:'} {formatMoney(customer.balance)}</p>
             <p className="text-sm">حد الدين: {customer.creditLimit ? `${formatMoney(customer.creditLimit)}` : 'غير محدود'}</p>
+            {supplierAccess && <button type="button" disabled={savingAction !== null} className="ui-button ui-button-primary mt-3 w-full" onClick={() => openDebtFor('customer', customer.id)}>إضافة دين سابق</button>}
           </article>
         ))}
       </section>
@@ -427,6 +437,8 @@ export function DebtScreen({ store }: Props) {
         <article className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-[#10243A]"><p className="text-xs text-slate-500">موردون لديهم رصيد</p><p className="mt-2 text-2xl font-black tabular-nums">{supplierTotals.withDebt}</p></article>
         <article className="rounded-2xl border border-amber-200 bg-amber-50 p-4 dark:border-amber-300/20 dark:bg-amber-300/[0.06]"><p className="text-xs text-amber-800 dark:text-amber-200">إجمالي مستحقات الموردين</p><p className="mt-2 text-2xl font-black tabular-nums text-amber-950 dark:text-amber-100">{formatMoney(supplierTotals.balance)}</p></article>
       </section></>}
+
+      {supplierAccess && <OpeningDebtForm store={store} customers={customers} suppliers={suppliers} target={openingTarget} busy={savingAction !== null} actionLock={actionLock} onSaving={saving => setSavingAction(saving ? 'opening-debt' : null)} onSaved={reload} />}
 
       <section id="collect-payment" tabIndex={-1} aria-labelledby="collect-payment-title" style={{ scrollMarginTop: 'calc(var(--workspace-header-height, 68px) + 16px)' }} className="ui-surface mt-6 min-w-0 rounded-3xl p-4 sm:p-6">
         <div className="mb-5"><p className="text-xs font-bold text-[var(--ds-muted)]">تحصيل المستحقات</p><h2 id="collect-payment-title" className="mt-1 text-lg font-bold text-[var(--ds-ink)]">{partyType === 'customer' ? 'تحصيل دين من عميل' : 'تسديد مستحقات مورد'}</h2></div>
@@ -491,11 +503,12 @@ export function DebtScreen({ store }: Props) {
         {selectedDebts.length > 0 && (
           <div className="mt-5 overflow-x-auto">
             <table className="min-w-full text-start text-sm">
-              <thead><tr className="border-b"><th>التاريخ</th><th>الأصل</th><th>المتبقي</th><th>الحالة</th></tr></thead>
+              <thead><tr className="border-b"><th>التاريخ</th><th>البيان</th><th>الأصل</th><th>المتبقي</th><th>الحالة</th></tr></thead>
               <tbody>
                 {selectedDebts.map((debt) => (
                   <tr key={debt.id} className="border-b">
                     <td className="p-2">{debt.dateKey}</td>
+                    <td className="p-2">{debt.referenceId === store.id ? 'دين سابق / رصيد افتتاحي' : 'دين فاتورة'}</td>
                     <td className="p-2">{formatMoney(debt.originalAmount)}</td>
                     <td className="p-2">{formatMoney(debt.remainingAmount)}</td>
                     <td className="p-2">{debt.settled ? 'مسدد' : 'مفتوح'}</td>
