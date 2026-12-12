@@ -608,13 +608,13 @@ export function QuickSaleScreen({ store }: Props) {
             <p className="text-sm font-bold text-slate-700">{search.trim() ? 'نتائج البحث' : 'منتجات المحل'} <span id="pos-product-count" className="font-normal text-slate-500" aria-live="polite" aria-atomic="true">({filtered.length})</span></p>
           </div>
           {productsLoading ? (
-            <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500" role="status">جارٍ تحميل المنتجات...</div>
+            <div className="rounded-2xl border border-[var(--ds-line)] bg-[var(--ds-surface)] p-8 text-center text-sm text-[var(--ds-muted)]" role="status">جارٍ تحميل المنتجات...</div>
           ) : productsLoadError ? (
             <div className="rounded-2xl border border-red-200 bg-red-50 p-5 text-sm text-red-800 dark:border-red-800 dark:bg-red-950/40 dark:text-red-200" role="alert">{productsLoadError}</div>
           ) : filtered.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center">
-              <p className="font-bold text-slate-800">{search.trim() ? 'لا توجد منتجات مطابقة' : 'لا توجد منتجات في هذا المحل بعد'}</p>
-              <p className="mt-2 text-sm text-slate-500">{search.trim() ? 'جرّب اسماً آخر أو امسح البحث.' : 'أضف منتجاتك أولاً لتظهر هنا وتبدأ البيع.'}</p>
+            <div className="rounded-2xl border border-dashed border-[var(--ds-line)] bg-[var(--ds-surface)] p-8 text-center">
+              <p className="font-bold text-[var(--ds-ink)]">{search.trim() ? 'لا توجد منتجات مطابقة' : 'لا توجد منتجات في هذا المحل بعد'}</p>
+              <p className="mt-2 text-sm text-[var(--ds-muted)]">{search.trim() ? 'جرّب اسماً آخر أو امسح البحث.' : 'أضف منتجاتك أولاً لتظهر هنا وتبدأ البيع.'}</p>
               {!search.trim() && <button type="button" className="ui-button ui-button-primary mt-3" onClick={() => navigate('/products')}>إضافة منتج</button>}
             </div>
           ) : (
@@ -622,9 +622,9 @@ export function QuickSaleScreen({ store }: Props) {
           <div id="pos-product-results" className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
             {filtered.slice(0, visibleProductCount).map((product) => (
               <article key={product.id} className="quick-sale-product-card group relative rounded-2xl border border-slate-200/80 bg-white p-3 shadow-[0_2px_10px_rgba(15,34,56,0.035)] transition hover:-translate-y-0.5 hover:border-[#6D5CE8]/55 hover:shadow-md dark:border-slate-700 dark:bg-[#0b2035]">
-                <button type="button" className="absolute left-2 top-2 grid size-8 place-items-center rounded-lg text-lg text-amber-500 transition hover:bg-amber-50" aria-label={favorites.includes(product.id) ? 'إزالة من المفضلة' : 'إضافة إلى المفضلة'} aria-pressed={favorites.includes(product.id)} onClick={() => toggleFavorite(product.id)}>{favorites.includes(product.id) ? '★' : '☆'}</button>
+                <button type="button" className="ui-button ui-button-secondary absolute end-2 top-2 !size-11 !min-h-11 !p-0 !text-lg !text-amber-600 dark:!text-amber-300" aria-label={favorites.includes(product.id) ? 'إزالة من المفضلة' : 'إضافة إلى المفضلة'} aria-pressed={favorites.includes(product.id)} onClick={() => toggleFavorite(product.id)}>{favorites.includes(product.id) ? '★' : '☆'}</button>
                 <button type="button" aria-label={`إضافة ${product.name} إلى السلة`} className="min-h-24 w-full rounded-xl px-1 pt-2 text-start focus-visible:outline-offset-4" onClick={() => addProduct(product)}>
-                  <span className="block min-h-10 pl-7 text-sm font-extrabold leading-6 text-[#0f2238] dark:text-slate-100">{product.name}</span>
+                  <span className="block min-h-10 pe-12 text-sm font-extrabold leading-6 text-[#0f2238] dark:text-slate-100">{product.name}</span>
                   <span className="mt-2 block text-base font-black tabular-nums text-[#0F766E]">{formatMoney(product.retailPrice)}</span>
                   {product.attributes && Object.keys(product.attributes).length > 0 && <span className="mt-1 block line-clamp-2 text-[10px] leading-4 text-slate-500">{formatAttributeEntries(product.attributes).join(' · ')}</span>}
                   <span className="mt-1 block text-[11px] text-slate-500">المتاح: {product.quantity.toLocaleString('en-US')} {product.unit === 'gram' ? 'جرام' : 'حبة'}</span>
@@ -651,7 +651,7 @@ export function QuickSaleScreen({ store }: Props) {
                 <div key={`${line.product.id}:${line.variantId ?? 'base'}:${line.unit}`} className="rounded-xl border border-slate-200/80 bg-slate-50/40 p-3 dark:border-slate-700 dark:bg-white/[0.02]">
                   <div className="flex items-start justify-between gap-2">
                     <span className="min-w-0 break-words text-sm font-extrabold text-slate-900 dark:text-slate-100">{line.product.name}{line.variantLabel ? <span className="mt-1 block text-xs font-bold text-teal-700">{line.variantLabel}</span> : null}{!line.variantId && line.product.attributes && Object.keys(line.product.attributes).length > 0 ? <span className="mt-1 block text-[10px] font-medium text-slate-500">{formatAttributeEntries(line.product.attributes).join(' · ')}</span> : null}</span>
-                    <button type="button" className="shrink-0 rounded-lg px-2 py-1 text-xs font-bold text-red-600 hover:bg-red-50 dark:hover:bg-red-300/10" onClick={() => setLines((current) => current.filter((_, lineIndex) => lineIndex !== index))}>حذف</button>
+                    <button type="button" className="ui-button ui-button-danger shrink-0 !min-h-11 !px-2 text-xs" onClick={() => setLines((current) => current.filter((_, lineIndex) => lineIndex !== index))}>حذف</button>
                   </div>
                   <div className="mt-3 grid grid-cols-3 gap-2">
                     <label className="min-w-0 text-[10px] font-bold text-slate-500 dark:text-slate-400">الكمية
