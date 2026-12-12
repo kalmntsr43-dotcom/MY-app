@@ -12,6 +12,7 @@ import { createStoreRestoreRequestKey, downloadStoreSnapshot } from './data/stor
 import { getSyncQueueSummary } from './data/syncOutbox'
 import { hydrateEmptyStoreFromSnapshot } from './data/storeHydration'
 import { useWorkspaceTheme } from './components/AppShell'
+import { useDialogFocus } from './components/useDialogFocus'
 import { isCompletedWorkspaceCache, getLocalActorScope, assertRunningWorkspaceAccess, assertWorkspaceCacheAccess, getAvailableWorkspaceStores, getOfflineOwnerStores, parseActiveWorkspaceRoles, WorkspaceAccessChangedError } from './data/workspaceStores'
 import { getAppAccess } from './accessGuard'
 import type { OfflineLease } from './data/offlineLease'
@@ -170,7 +171,6 @@ export default function ShopWorkspace({ offlineAccess, onOfflineLock }: {
   const [productSyncConflict, setProductSyncConflict] = useState<{ id: string; name: string } | null>(null)
   const moreTriggerRef = useRef<HTMLButtonElement>(null)
   const moreDialogRef = useRef<HTMLElement>(null)
-  const moreCloseRef = useRef<HTMLButtonElement>(null)
   const location = useLocation()
 
   async function verifyRunningWorkspace(target: StoreType, epoch: number) {
@@ -456,52 +456,8 @@ export default function ShopWorkspace({ offlineAccess, onOfflineLock }: {
     }
   }, [store?.id, store?.role, offlineAccess])
   useEffect(() => { setMoreOpen(false) }, [location.pathname])
-  useEffect(() => {
-    if (!moreOpen) return
+  useDialogFocus(moreOpen && !loading && !error && store ? 'workspace-more' : null, () => moreDialogRef.current, () => setMoreOpen(false), () => moreTriggerRef.current)
 
-    const previousOverflow = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
-    moreCloseRef.current?.focus()
-
-    const keepFocusInsideDialog = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        event.preventDefault()
-        setMoreOpen(false)
-        return
-      }
-
-      if (event.key !== 'Tab') return
-      const focusable = moreDialogRef.current?.querySelectorAll<HTMLElement>(
-        'a[href]:not([aria-disabled="true"]), button:not([disabled]), [tabindex]:not([tabindex="-1"])',
-      )
-      if (!focusable?.length) {
-        event.preventDefault()
-        return
-      }
-
-      const first = focusable[0]
-      const last = focusable[focusable.length - 1]
-      const focusIsInsideDialog = moreDialogRef.current?.contains(document.activeElement) ?? false
-      if (!focusIsInsideDialog) {
-        event.preventDefault()
-        const target = event.shiftKey ? last : first
-        target.focus()
-      } else if (event.shiftKey && document.activeElement === first) {
-        event.preventDefault()
-        last.focus()
-      } else if (!event.shiftKey && document.activeElement === last) {
-        event.preventDefault()
-        first.focus()
-      }
-    }
-
-    window.addEventListener('keydown', keepFocusInsideDialog)
-    return () => {
-      window.removeEventListener('keydown', keepFocusInsideDialog)
-      document.body.style.overflow = previousOverflow
-      moreTriggerRef.current?.focus()
-    }
-  }, [moreOpen])
 
   const visibleNavigationGroups = useMemo(() => {
     const groups = navigationGroups.map((group) => ({
@@ -748,13 +704,13 @@ export default function ShopWorkspace({ offlineAccess, onOfflineLock }: {
 
       {moreOpen && (
         <div className="workspace-more-overlay fixed inset-0 z-50 bg-slate-950/35 lg:hidden" onClick={() => setMoreOpen(false)}>
-          <section ref={moreDialogRef} id="mobile-more-menu" role="dialog" aria-modal="true" aria-labelledby="mobile-more-title" className="mobile-menu-sheet absolute inset-x-3 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] max-h-[72vh] supports-[height:100dvh]:max-h-[72dvh] overflow-y-auto rounded-[24px] border border-slate-200 bg-white p-4 shadow-[0_18px_55px_rgba(15,34,56,0.18)]" onClick={(event) => event.stopPropagation()}>
+          <section ref={moreDialogRef} tabIndex={-1} id="mobile-more-menu" role="dialog" aria-modal="true" aria-labelledby="mobile-more-title" className="mobile-menu-sheet absolute inset-x-3 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] max-h-[72vh] supports-[height:100dvh]:max-h-[72dvh] overflow-y-auto rounded-[24px] border border-slate-200 bg-white p-4 shadow-[0_18px_55px_rgba(15,34,56,0.18)]" onClick={(event) => event.stopPropagation()}>
             <div className="mb-3 flex items-center justify-between gap-3">
               <div>
                 <h2 id="mobile-more-title" className="break-words font-black text-[var(--ds-ink)]">كل أقسام المحل</h2>
                 <p className="mt-1 text-xs text-[var(--ds-muted)]">اختر القسم الذي تريد العمل فيه</p>
               </div>
-              <button ref={moreCloseRef} type="button" onClick={() => setMoreOpen(false)} aria-label="إغلاق قائمة الأقسام" className="ui-button ui-button-secondary w-12 shrink-0 !px-0"><X size={18} aria-hidden="true" /></button>
+              <button type="button" onClick={() => setMoreOpen(false)} aria-label="إغلاق قائمة الأقسام" className="ui-button ui-button-secondary w-12 shrink-0 !px-0"><X size={18} aria-hidden="true" /></button>
             </div>
             <div className="space-y-5">
               {visibleNavigationGroups.map((group) => {
