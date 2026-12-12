@@ -456,7 +456,9 @@ export default function ShopWorkspace({ offlineAccess, onOfflineLock }: {
     }
   }, [store?.id, store?.role, offlineAccess])
   useEffect(() => { setMoreOpen(false) }, [location.pathname])
-  useDialogFocus(moreOpen && !loading && !error && store ? 'workspace-more' : null, () => moreDialogRef.current, () => setMoreOpen(false), () => moreTriggerRef.current)
+  useEffect(() => { if (layoutMode !== 'phone') setMoreOpen(false) }, [layoutMode])
+  const moreVisible = moreOpen && layoutMode === 'phone'
+  useDialogFocus(moreVisible && !loading && !error && store ? 'workspace-more' : null, () => moreDialogRef.current, () => setMoreOpen(false), () => moreTriggerRef.current)
 
 
   const visibleNavigationGroups = useMemo(() => {
@@ -695,14 +697,14 @@ export default function ShopWorkspace({ offlineAccess, onOfflineLock }: {
               </NavLink>
             )
           })}
-          <button ref={moreTriggerRef} type="button" onClick={() => setMoreOpen((value) => !value)} aria-haspopup="dialog" aria-expanded={moreOpen} data-section-active={hasMoreActive} aria-controls={moreOpen ? "mobile-more-menu" : undefined} className={`flex min-w-0 min-h-14 flex-col items-center justify-center gap-1 rounded-xl px-1 text-center text-[10px] font-extrabold transition ${moreOpen || hasMoreActive ? 'bg-[#0f2a47] text-white' : 'text-slate-500 hover:bg-slate-50'}`}>
-            {moreOpen ? <X size={19} aria-hidden="true" /> : <Menu size={19} aria-hidden="true" />}
+          <button ref={moreTriggerRef} type="button" onClick={() => setMoreOpen((value) => !value)} aria-haspopup="dialog" aria-expanded={moreVisible} data-section-active={hasMoreActive} aria-controls={moreVisible ? "mobile-more-menu" : undefined} className={`flex min-w-0 min-h-14 flex-col items-center justify-center gap-1 rounded-xl px-1 text-center text-[10px] font-extrabold transition ${moreVisible || hasMoreActive ? 'bg-[#0f2a47] text-white' : 'text-slate-500 hover:bg-slate-50'}`}>
+            {moreVisible ? <X size={19} aria-hidden="true" /> : <Menu size={19} aria-hidden="true" />}
             المزيد
           </button>
         </div>
       </nav>
 
-      {moreOpen && (
+      {moreVisible && (
         <div className="workspace-more-overlay fixed inset-0 z-50 bg-slate-950/35 lg:hidden" onClick={() => setMoreOpen(false)}>
           <section ref={moreDialogRef} tabIndex={-1} id="mobile-more-menu" role="dialog" aria-modal="true" aria-labelledby="mobile-more-title" className="mobile-menu-sheet absolute inset-x-3 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] max-h-[72vh] supports-[height:100dvh]:max-h-[72dvh] overflow-y-auto rounded-[24px] border border-slate-200 bg-white p-4 shadow-[0_18px_55px_rgba(15,34,56,0.18)]" onClick={(event) => event.stopPropagation()}>
             <div className="mb-3 flex items-center justify-between gap-3">
