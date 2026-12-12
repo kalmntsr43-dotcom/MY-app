@@ -2630,3 +2630,47 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
     linear-gradient(135deg,var(--ds-surface-soft),var(--ds-surface)) !important;
   border-color:color-mix(in srgb,var(--ds-brand) 24%,var(--ds-line)) !important;
 }
+
+
+/* Retail product catalog: quick stock signals and a compact, optional scanner entry. */
+.page-products .products-barcode-panel {
+  overflow:hidden;
+  border-color:var(--ds-line);
+  background:linear-gradient(145deg,var(--ds-surface),var(--ds-surface-soft));
+}
+.page-products .products-barcode-panel > summary {
+  -webkit-tap-highlight-color:transparent;
+  user-select:none;
+}
+.page-products .products-barcode-panel > summary::-webkit-details-marker { display:none; }
+.page-products .products-barcode-chevron {
+  background:var(--ds-surface);
+  transition:transform 180ms ease,background 180ms ease;
+}
+.page-products .products-barcode-panel[open] .products-barcode-chevron {
+  transform:rotate(180deg);
+  background:var(--ds-brand-soft);
+  color:var(--ds-brand);
+}
+.page-products .products-stock-metric {
+  border-color:var(--ds-line);
+  background:linear-gradient(145deg,var(--ds-surface),var(--ds-surface-soft));
+  box-shadow:var(--ds-shadow-1),inset 0 1px 0 rgba(255,255,255,.72);
+}
+.page-products .products-stock-metric--warning {
+  border-color:color-mix(in srgb,#D69B32 28%,var(--ds-line));
+  background:linear-gradient(145deg,color-mix(in srgb,#D69B32 8%,var(--ds-surface)),var(--ds-surface));
+}
+.page-products .products-stock-metric--empty {
+  border-color:color-mix(in srgb,#DC6262 24%,var(--ds-line));
+  background:linear-gradient(145deg,color-mix(in srgb,#DC6262 7%,var(--ds-surface)),var(--ds-surface));
+}
+:root.dark .page-products .products-stock-metric--warning {
+  background:linear-gradient(145deg,rgba(115,82,25,.22),var(--ds-surface));
+}
+:root.dark .page-products .products-stock-metric--empty {
+  background:linear-gradient(145deg,rgba(112,43,50,.20),var(--ds-surface));
+}
+@media (prefers-reduced-motion:reduce) {
+  .page-products .products-barcode-chevron { transition:none !important; }
+}
