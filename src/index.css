@@ -1363,7 +1363,7 @@ input:focus, select:focus, textarea:focus {
   --ds-brand-strong: #103A35;
   --ds-accent: #6D5CE8;
   --ds-positive: #21845B;
-  --ds-warning: #A96722;
+  --ds-warning: #9A7900;
   --ds-danger: #B54747;
   --ds-shadow-1: 0 2px 8px rgba(20, 57, 48, .035), 0 10px 28px rgba(20, 57, 48, .045);
   --ds-shadow-2: 0 16px 42px rgba(20, 57, 48, .11);
@@ -1375,11 +1375,11 @@ input:focus, select:focus, textarea:focus {
   --ds-positive: #27816E;
 }
 :root[data-palette="violet"] {
-  --ds-brand: #554779; --ds-brand-strong: #3D315D; --ds-accent: #B87942;
+  --ds-brand: #554779; --ds-brand-strong: #3D315D; --ds-accent: #6D5CE8;
   --ds-positive: #32806D;
 }
 :root[data-palette="sapphire"] {
-  --ds-brand: #785039; --ds-brand-strong: #503625; --ds-accent: #B66B3D;
+  --ds-brand: #3B5CCC; --ds-brand-strong: #263E9C; --ds-accent: #0F9F9A;
   --ds-positive: #32806D;
 }
 :root.dark {
@@ -1392,7 +1392,7 @@ input:focus, select:focus, textarea:focus {
   --ds-line: #29413D;
   --ds-brand: #8FC8B3;
   --ds-brand-strong: #B1DCCB;
-  --ds-accent: #E0A477;
+  --ds-accent: #B5A7FF;
   --ds-shadow-1: 0 5px 18px rgba(0,0,0,.16);
   --ds-shadow-2: 0 18px 44px rgba(0,0,0,.28);
 }
