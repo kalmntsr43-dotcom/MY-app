@@ -2649,7 +2649,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 }
 .page-products .products-barcode-panel[open] .products-barcode-chevron {
   transform:rotate(180deg);
-  background:var(--ds-brand-soft);
+  background:color-mix(in srgb,var(--ds-brand) 10%,var(--ds-surface));
   color:var(--ds-brand);
 }
 .page-products .products-stock-metric {
