@@ -1229,7 +1229,7 @@ input:focus, select:focus, textarea:focus {
 .appearance-preference { display:flex; align-items:center; justify-content:space-between; gap:16px; min-height:48px; border-top:1px solid var(--line); padding-block:12px; }
 .appearance-preference input { width:22px; height:22px; accent-color:var(--control-primary); }
 :root[data-text-size="large"] { font-size:112.5%; }
-.dashboard-orbit { animation:dashboard-orbit-spin 8s linear infinite; transform-origin:0 0; }
+.dashboard-orbit { animation:none; transform-origin:0 0; }
 @keyframes dashboard-orbit-spin { to { transform:rotate(360deg); } }
 :root[data-motion="off"] .dashboard-orbit { animation:none; }
 @media(prefers-reduced-motion:reduce) { .dashboard-orbit { animation:none; } }
@@ -1323,7 +1323,7 @@ input:focus, select:focus, textarea:focus {
 .dashboard-metric:active { transform: translateY(0) scale(.99); }
 .dashboard-shortcut { min-height: 104px; }
 .dashboard-shortcut:active { transform: scale(.985); }
-.dashboard-orbit { transform-origin: center; animation: dashboard-orbit 24s linear infinite; }
+.dashboard-orbit { transform-origin: center; animation:none; }
 @keyframes dashboard-orbit { to { transform: rotate(360deg); } }
 
 :root.dark .dashboard-hero--signature {
@@ -1367,8 +1367,8 @@ input:focus, select:focus, textarea:focus {
   --ds-danger: #B54747;
   --ds-shadow-1: 0 2px 8px rgba(20, 57, 48, .035), 0 10px 28px rgba(20, 57, 48, .045);
   --ds-shadow-2: 0 16px 42px rgba(20, 57, 48, .11);
-  --ds-radius-card: 20px;
-  --ds-radius-panel: 28px;
+  --ds-radius-card: var(--radius-card);
+  --ds-radius-panel: var(--radius-panel);
 }
 :root[data-palette="ocean"] {
   --ds-brand: #205778; --ds-brand-strong: #163F5A; --ds-accent: #6D5CE8;
@@ -1612,12 +1612,12 @@ input:focus, select:focus, textarea:focus {
   opacity:.58;
   background:linear-gradient(112deg,transparent 18%,rgba(255,255,255,.10) 48%,transparent 70%);
   background-size:220% 100%;
-  animation:premium-glass-sheen 12s ease-in-out infinite;
+  animation:none;
 }
 .dashboard-hero-art {
   opacity:.92;
   transform:translateZ(34px);
-  animation:premium-art-float 9s ease-in-out infinite alternate;
+  animation:none;
 }
 .dashboard-hero-art svg { filter:drop-shadow(0 14px 24px rgba(0,0,0,.14)); }
 .dashboard-primary-action {
@@ -1638,7 +1638,7 @@ input:focus, select:focus, textarea:focus {
   width:35%;
   transform:rotate(22deg);
   background:linear-gradient(90deg,transparent,rgba(255,255,255,.62),transparent);
-  animation:premium-button-glint 7s ease-in-out infinite;
+  animation:none;
 }
 .dashboard-shortcut,.dashboard-metric {
   transform-style:preserve-3d;
@@ -2110,7 +2110,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 .workspace-header::after {
   content:"";position:absolute;inset-inline:0;bottom:-1px;height:1px;pointer-events:none;
   background:linear-gradient(90deg,transparent,rgba(109,92,232,.48),rgba(15,118,110,.55),transparent);
-  background-size:220% 100%;animation:workspace-edge-flow 18s linear infinite;
+  background-size:100% 100%;animation:none;
 }
 .workspace-header > div { min-height:72px; }
 .workspace-sidebar {
