@@ -323,7 +323,7 @@ export function ReportsScreen({ store }: Props) {
             )}
           </section>
 
-          <section id="report-trends" tabIndex={-1} className="report-chart-panel mt-6 overflow-hidden rounded-[26px] border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-700 dark:bg-[#10243A] sm:p-6">
+          <section id="report-trends" tabIndex={-1} className="report-chart-panel ui-surface mt-6 min-w-0 overflow-hidden rounded-[26px] p-4 sm:p-6">
             <div className="flex flex-wrap items-start justify-between gap-4">
               <div>
                 <p className="text-[11px] font-extrabold tracking-[.14em] text-[var(--ds-brand)]">تحليل الأداء</p>
@@ -349,7 +349,7 @@ export function ReportsScreen({ store }: Props) {
                   {visibleTrend.sales && <><polygon points={`${chartX(0)},${chartZeroY} ${chartLine(trendPoints.map(item=>item.netSales))} ${chartX(trendPoints.length-1)},${chartZeroY}`} fill="var(--report-sales)" opacity=".12"/><polyline points={chartLine(trendPoints.map(item=>item.netSales))} fill="none" stroke="var(--report-sales)" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round"/>{trendPoints.map((item,index)=>showTrendMarker(index) ? <g key={'s'+item.key}><circle cx={chartX(index)} cy={chartY(item.netSales)} r="5" fill="var(--report-sales)" stroke="var(--ds-surface)" strokeWidth="2"><title>{item.label} — المبيعات: {formatMoney(item.netSales)}</title></circle></g> : null)}</>}
                   {visibleTrend.expenses && <><polyline points={chartLine(trendPoints.map(item=>item.expenses))} fill="none" stroke="var(--report-expenses)" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" strokeDasharray="7 5"/>{trendPoints.map((item,index)=>showTrendMarker(index) ? <g key={'e'+item.key}><circle cx={chartX(index)} cy={chartY(item.expenses)} r="4" fill="var(--report-expenses)"><title>{item.label} — المصروفات: {formatMoney(item.expenses)}</title></circle></g> : null)}</>}
                   {profitTrendVisible && <>{profitSegments.map((segment,index) => <polyline key={index} points={segment.join(' ')} fill="none" stroke="var(--report-profit)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" strokeDasharray="3 5"/>)}{trendPoints.map((item,index)=>item.profitAvailable && (showTrendMarker(index) || !trendPoints[index - 1]?.profitAvailable || !trendPoints[index + 1]?.profitAvailable) ? <circle key={'p'+item.key} cx={chartX(index)} cy={chartY(item.profit)} r="3.5" fill="var(--report-profit)"><title>{item.label} — الربح التقديري: {formatMoney(item.profit)}</title></circle> : null)}</>}
-                  {trendPoints.map((item,index)=>index !== 0 && index !== trendPoints.length - 1 && index % chartLabelStep !== 0 ? null : <text key={item.key} x={chartX(index)} y="210" textAnchor="middle" fontSize="10" fill="currentColor" opacity=".65">{item.label}</text>)}
+                  {trendPoints.map((item,index)=>index !== 0 && index !== trendPoints.length - 1 && (index % chartLabelStep !== 0 || trendPoints.length - 1 - index < chartLabelStep) ? null : <text key={item.key} x={chartX(index)} y="210" textAnchor="middle" fontSize="11" fill="var(--ds-muted)">{item.label}</text>)}
                 </svg>
               </div>
             )}
