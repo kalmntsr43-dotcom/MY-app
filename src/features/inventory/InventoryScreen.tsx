@@ -16,17 +16,17 @@ function unitLabel(unit: Product['unit']): string {
   return unit === 'gram' ? 'جرام' : 'حبة'
 }
 
-const CATEGORY_VISUALS: Record<string, { icon: string; color: string; iconBg: string; selected: string }> = {
-  'مواد غذائية وبقالة': { icon: '🛒', color: 'text-emerald-800 dark:text-emerald-200', iconBg: 'bg-emerald-100 dark:bg-emerald-900/50', selected: 'border-emerald-500 ring-2 ring-emerald-100 dark:ring-emerald-900/60' },
-  'ملابس': { icon: '👕', color: 'text-blue-800 dark:text-blue-200', iconBg: 'bg-blue-100 dark:bg-blue-900/50', selected: 'border-blue-500 ring-2 ring-blue-100 dark:ring-blue-900/60' },
-  'ملابس وأحذية': { icon: '👕', color: 'text-blue-800 dark:text-blue-200', iconBg: 'bg-blue-100 dark:bg-blue-900/50', selected: 'border-blue-500 ring-2 ring-blue-100 dark:ring-blue-900/60' },
-  'أحذية': { icon: '👟', color: 'text-violet-800 dark:text-violet-200', iconBg: 'bg-violet-100 dark:bg-violet-900/50', selected: 'border-violet-500 ring-2 ring-violet-100 dark:ring-violet-900/60' },
-  'عطور وتجميل': { icon: '🧴', color: 'text-pink-800 dark:text-pink-200', iconBg: 'bg-pink-100 dark:bg-pink-900/50', selected: 'border-pink-500 ring-2 ring-pink-100 dark:ring-pink-900/60' },
-  'جوالات وإلكترونيات': { icon: '📱', color: 'text-cyan-800 dark:text-cyan-200', iconBg: 'bg-cyan-100 dark:bg-cyan-900/50', selected: 'border-cyan-500 ring-2 ring-cyan-100 dark:ring-cyan-900/60' },
-  'أدوات منزلية': { icon: '🏠', color: 'text-amber-800 dark:text-amber-200', iconBg: 'bg-amber-100 dark:bg-amber-900/50', selected: 'border-amber-500 ring-2 ring-amber-100 dark:ring-amber-900/60' },
-  'إكسسوارات': { icon: '💍', color: 'text-violet-800 dark:text-violet-200', iconBg: 'bg-violet-100 dark:bg-violet-900/50', selected: 'border-violet-500 ring-2 ring-violet-100 dark:ring-violet-900/60' },
-  'جملة وتوزيع': { icon: '📦', color: 'text-teal-800 dark:text-teal-200', iconBg: 'bg-teal-100 dark:bg-teal-900/50', selected: 'border-teal-500 ring-2 ring-teal-100 dark:ring-teal-900/60' },
-  'غير مصنف': { icon: '🗂️', color: 'text-slate-700 dark:text-slate-200', iconBg: 'bg-slate-100 dark:bg-slate-800', selected: 'border-slate-500 ring-2 ring-slate-200 dark:ring-slate-700' },
+const CATEGORY_VISUALS: Record<string, { icon: string; color: string; iconBg: string }> = {
+  'مواد غذائية وبقالة': { icon: '🛒', color: 'text-emerald-800 dark:text-emerald-200', iconBg: 'bg-emerald-100 dark:bg-emerald-900/50' },
+  'ملابس': { icon: '👕', color: 'text-blue-800 dark:text-blue-200', iconBg: 'bg-blue-100 dark:bg-blue-900/50' },
+  'ملابس وأحذية': { icon: '👕', color: 'text-blue-800 dark:text-blue-200', iconBg: 'bg-blue-100 dark:bg-blue-900/50' },
+  'أحذية': { icon: '👟', color: 'text-violet-800 dark:text-violet-200', iconBg: 'bg-violet-100 dark:bg-violet-900/50' },
+  'عطور وتجميل': { icon: '🧴', color: 'text-pink-800 dark:text-pink-200', iconBg: 'bg-pink-100 dark:bg-pink-900/50' },
+  'جوالات وإلكترونيات': { icon: '📱', color: 'text-cyan-800 dark:text-cyan-200', iconBg: 'bg-cyan-100 dark:bg-cyan-900/50' },
+  'أدوات منزلية': { icon: '🏠', color: 'text-amber-800 dark:text-amber-200', iconBg: 'bg-amber-100 dark:bg-amber-900/50' },
+  'إكسسوارات': { icon: '💍', color: 'text-violet-800 dark:text-violet-200', iconBg: 'bg-violet-100 dark:bg-violet-900/50' },
+  'جملة وتوزيع': { icon: '📦', color: 'text-teal-800 dark:text-teal-200', iconBg: 'bg-teal-100 dark:bg-teal-900/50' },
+  'غير مصنف': { icon: '🗂️', color: 'text-slate-700 dark:text-slate-200', iconBg: 'bg-slate-100 dark:bg-slate-800' },
 }
 
 function movementLabel(type: StockMovement['type']): string {
@@ -270,16 +270,16 @@ export function InventoryScreen({ store }: Props) {
             <span className="text-xs text-slate-500">{categories.length} تصنيفات نشطة</span>
           </div>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-            <button type="button" onClick={() => { setSelectedCategory('الكل'); setProductId('') }} aria-pressed={selectedCategory === 'الكل'} className={`inventory-category-card flex min-h-28 items-center gap-3 rounded-2xl border bg-white p-4 text-start shadow-sm transition hover:-translate-y-0.5 hover:shadow-md dark:bg-[#10243A] ${selectedCategory === 'الكل' ? 'border-[#0B6B65] ring-2 ring-[#0B6B65]/15' : 'border-slate-200 dark:border-slate-700'}`}>
-              <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-slate-100 text-2xl dark:bg-slate-800">▦</span>
+            <button type="button" onClick={() => { setSelectedCategory('الكل'); setProductId('') }} aria-pressed={selectedCategory === 'الكل'} className="inventory-category-card flex min-w-0 min-h-28 items-center gap-2 rounded-2xl border p-3 text-start sm:gap-3 sm:p-4">
+              <span aria-hidden="true" className="flex size-10 shrink-0 items-center justify-center rounded-2xl bg-slate-100 text-2xl sm:size-14 dark:bg-slate-800">▦</span>
               <span className="min-w-0"><span className="block font-extrabold text-slate-900 dark:text-slate-100">كل المخزون</span><span className="mt-1 block text-sm text-slate-500">{products.length} صنف</span></span>
             </button>
             {categories.map((category) => {
-              const visual = CATEGORY_VISUALS[category.name] ?? { icon: '🗂️', color: 'text-slate-700 dark:text-slate-200', iconBg: 'bg-slate-100 dark:bg-slate-800', selected: 'border-[#0B6B65] ring-2 ring-[#0B6B65]/15' }
+              const visual = CATEGORY_VISUALS[category.name] ?? { icon: '🗂️', color: 'text-slate-700 dark:text-slate-200', iconBg: 'bg-slate-100 dark:bg-slate-800' }
               return (
-                <button key={category.name} type="button" onClick={() => { setSelectedCategory(category.name); setProductId('') }} aria-pressed={selectedCategory === category.name} className={`inventory-category-card flex min-h-28 items-center gap-3 rounded-2xl border bg-white p-4 text-start shadow-sm transition hover:-translate-y-0.5 hover:shadow-md dark:bg-[#10243A] ${selectedCategory === category.name ? visual.selected : 'border-slate-200 dark:border-slate-700'}`}>
-                  <span className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl text-3xl ${visual.iconBg}`}>{visual.icon}</span>
-                  <span className="min-w-0"><span className={`block font-extrabold ${visual.color}`}>{category.name}</span><span className="mt-1 block text-sm text-slate-500">{category.count} صنف</span></span>
+                <button key={category.name} type="button" onClick={() => { setSelectedCategory(category.name); setProductId('') }} aria-pressed={selectedCategory === category.name} className="inventory-category-card flex min-w-0 min-h-28 items-center gap-2 rounded-2xl border p-3 text-start sm:gap-3 sm:p-4">
+                  <span aria-hidden="true" className={`flex size-10 shrink-0 items-center justify-center rounded-2xl text-2xl sm:size-14 sm:text-3xl ${visual.iconBg}`}>{visual.icon}</span>
+                  <span className="min-w-0"><span className={`block break-words font-extrabold ${visual.color}`}>{category.name}</span><span className="mt-1 block text-sm text-slate-500">{category.count} صنف</span></span>
                 </button>
               )
             })}
