@@ -193,6 +193,13 @@ export function ReportsScreen({ store }: Props) {
   const chartY = (value: number) => 34 + (chartMax - value) / chartSpan * 150
   const chartZeroY = chartY(0)
   const chartLine = (values: number[]) => values.map((value, index) => `${chartX(index)},${chartY(value)}`).join(' ')
+  const cashMovementMax = Math.max(1, report?.cashIn ?? 0, report?.cashOut ?? 0)
+  const categoryChartItems = (report?.categoryProfitability ?? []).slice(0, 6)
+  const categoryProfitValues = categoryChartItems.map(item => item.grossProfit)
+  const categoryProfitMin = Math.min(0, ...categoryProfitValues)
+  const categoryProfitMax = Math.max(1, ...categoryProfitValues)
+  const categoryProfitSpan = Math.max(1, categoryProfitMax - categoryProfitMin)
+  const categoryZeroPercent = categoryProfitMin === 0 ? 0 : categoryProfitMax / categoryProfitSpan * 100
 
   return (
     <main className="page-reports mx-auto w-full max-w-6xl px-3 py-5 sm:px-5 md:px-8">
@@ -300,6 +307,51 @@ export function ReportsScreen({ store }: Props) {
               <span>{report.profitAvailable ? 'الربح التقديري بعد تكلفة البضاعة والمصروفات والتالف وقبل الأجور.' : 'الربح الكلي غير متاح لعدم اكتمال تكاليف بعض الحركات؛ لم نعرض قيمة جزئية مضللة.'}</span>
               <span>مرّر المؤشر فوق النقاط لعرض القيمة · الأرقام لا تمثل رصيد الصندوق</span>
             </div>
+          </section>
+
+          <section className="mt-6 grid gap-4 xl:grid-cols-2" aria-label="تحليلات مالية مرئية">
+            <article className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-700 dark:bg-[#10243A] sm:p-5">
+              <div className="flex items-start justify-between gap-3">
+                <div><h2 className="font-bold text-[#16324F] dark:text-slate-100">حركة النقد</h2><p className="mt-1 text-xs leading-6 text-slate-500">مقارنة المقبوضات والمدفوعات التشغيلية خلال الفترة، دون رصيد الافتتاح.</p></div>
+                <Wallet size={19} className="shrink-0 text-[#174B43] dark:text-emerald-200"/>
+              </div>
+              <div className="mt-5 space-y-4">
+                <div>
+                  <div className="mb-2 flex items-center justify-between gap-2 text-xs"><span className="font-bold text-slate-600 dark:text-slate-300">الداخل للصندوق</span><strong className="tabular-nums text-[#174B43] dark:text-emerald-200">{formatMoney(report.cashIn)}</strong></div>
+                  <div className="h-3 overflow-hidden rounded-full bg-slate-100 dark:bg-white/10" role="img" aria-label={`الداخل للصندوق ${formatMoney(report.cashIn)}`}><div className="h-full rounded-full bg-[#2C8B72] transition-[width] duration-500" style={{width:(report.cashIn/cashMovementMax*100)+'%'}}/></div>
+                </div>
+                <div>
+                  <div className="mb-2 flex items-center justify-between gap-2 text-xs"><span className="font-bold text-slate-600 dark:text-slate-300">الخارج من الصندوق</span><strong className="tabular-nums text-amber-700 dark:text-amber-200">{formatMoney(report.cashOut)}</strong></div>
+                  <div className="h-3 overflow-hidden rounded-full bg-slate-100 dark:bg-white/10" role="img" aria-label={`الخارج من الصندوق ${formatMoney(report.cashOut)}`}><div className="h-full rounded-full bg-[#C18A48] transition-[width] duration-500" style={{width:(report.cashOut/cashMovementMax*100)+'%'}}/></div>
+                </div>
+              </div>
+              <div className="mt-5 flex items-center justify-between gap-3 rounded-xl bg-slate-50 p-3 dark:bg-white/5">
+                <span className="text-xs font-semibold text-slate-500">صافي الحركة النقدية</span>
+                <strong className={`text-sm tabular-nums ${report.netCashFlow < 0 ? 'text-red-700 dark:text-red-300' : 'text-[#174B43] dark:text-emerald-200'}`}>{formatMoney(report.netCashFlow)}</strong>
+              </div>
+            </article>
+            <article className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-700 dark:bg-[#10243A] sm:p-5">
+              <div className="flex items-start justify-between gap-3">
+                <div><h2 className="font-bold text-[#16324F] dark:text-slate-100">ربحية التصنيفات</h2><p className="mt-1 text-xs leading-6 text-slate-500">أعلى ستة تصنيفات حسب مجمل الربح المسجل قبل المصروفات العامة.</p></div>
+                <TrendingUp size={19} className="shrink-0 text-[#174B43] dark:text-emerald-200"/>
+              </div>
+              {categoryChartItems.length === 0 ? <p className="mt-5 rounded-xl border border-dashed border-slate-300 p-5 text-center text-xs text-slate-500 dark:border-slate-600">لا توجد بيانات ربحية للتصنيفات في هذه الفترة.</p> : (
+                <div className="mt-5 space-y-4">
+                  {categoryChartItems.map(item => {
+                    const width = Math.abs(item.grossProfit) / categoryProfitSpan * 100
+                    const left = item.grossProfit >= 0 ? categoryZeroPercent : categoryZeroPercent - width
+                    return <div key={item.key}>
+                      <div className="mb-2 flex items-center justify-between gap-3 text-xs"><span className="min-w-0 truncate font-bold text-slate-700 dark:text-slate-200">{item.name}</span><strong className={`shrink-0 tabular-nums ${item.grossProfit < 0 ? 'text-red-700 dark:text-red-300' : 'text-[#174B43] dark:text-emerald-200'}`}>{formatMoney(item.grossProfit)}</strong></div>
+                      <div className="relative h-3 overflow-hidden rounded-full bg-slate-100 dark:bg-white/10" style={{direction:'ltr'}} role="img" aria-label={`مجمل ربح ${item.name}: ${formatMoney(item.grossProfit)}`}>
+                        <span className="absolute inset-y-0 w-px bg-slate-400/70 dark:bg-slate-300/50" style={{left:categoryZeroPercent+'%'}}/>
+                        {item.grossProfit !== 0 && <span className={`absolute inset-y-0 rounded-full ${item.grossProfit < 0 ? 'bg-[#C75B54]' : 'bg-[#2C8B72]'}`} style={{left:left+'%',width:width+'%'}}/>}
+                      </div>
+                    </div>
+                  })}
+                </div>
+              )}
+              <p className="mt-4 text-[10px] leading-5 text-slate-500">القيم السالبة تظهر يسار خط الصفر. لا يشمل هذا المؤشر توزيع المصروفات العامة على التصنيفات.</p>
+            </article>
           </section>
 
           <section className="mt-6 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-[#10243A]">
