@@ -116,3 +116,19 @@ describe('واجهة البيع المبسطة للمتاجر غير المطا�
     expect(source).toContain("item.sourceType !== 'restaurant'")
   })
 })
+
+
+describe('retail checkout visibility', () => {
+  it('keeps payment details outside collapsed options', () => {
+    const summary = source.indexOf('توزيع دفع يدوي — راجع المبالغ')
+    const options = source.indexOf('<details className="quick-sale-optional-options')
+    expect(summary).toBeGreaterThan(-1)
+    expect(options).toBeGreaterThan(summary)
+    expect(source).toContain("الخصم المدخل: {discount}")
+  })
+  it('offers mobile navigation to a focusable cart', () => {
+    expect(source).toContain('id="quick-sale-cart" tabIndex={-1}')
+    expect(source).toContain("document.getElementById('quick-sale-cart')")
+    expect(source).toContain('cart?.focus({ preventScroll: true })')
+  })
+})
