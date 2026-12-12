@@ -54,6 +54,8 @@ export function RestaurantScreen({ store }: Props) {
   const [editingId, setEditingId] = useState<string | null>(null)
   const [itemName, setItemName] = useState('')
   const [category, setCategory] = useState('')
+  const [posCategory, setPosCategory] = useState<string | null>(null)
+  const [posSearch, setPosSearch] = useState('')
   const [portions, setPortions] = useState<DraftOption[]>([newOption()])
   const [addons, setAddons] = useState<DraftOption[]>([])
   const [menuError, setMenuError] = useState('')
@@ -130,6 +132,8 @@ export function RestaurantScreen({ store }: Props) {
   }, [store.id])
 
   const activeItems = useMemo(() => workspace.menuItems.filter((item) => item.active), [workspace.menuItems])
+  const posCategories = [...new Set(activeItems.map(item => item.category.trim()))]
+  const posItems = activeItems.filter(item => (posCategory === null || item.category.trim() === posCategory) && (item.name + ' ' + item.category).toLowerCase().includes(posSearch.trim().toLowerCase()))
 
   useEffect(() => {
     let active = true
@@ -523,7 +527,7 @@ export function RestaurantScreen({ store }: Props) {
       {notice && <div role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-bold text-emerald-800">{notice}</div>}
 
       <div className={`grid ${store.role === "owner" || store.role === "manager" ? "grid-cols-3" : "grid-cols-2"} gap-2 rounded-xl border border-slate-200 bg-white p-1.5`}>
-        <button type="button" onClick={() => setTab('orders')} className={`${buttonClass} ${tab === 'orders' ? 'bg-[#0f2a47] text-white' : 'text-slate-600 hover:bg-slate-50'}`}><ClipboardList size={17} /> تسجيل الطلبات</button>
+        <button type="button" onClick={() => setTab('orders')} className={`${buttonClass} ${tab === 'orders' ? 'bg-[#0f2a47] text-white' : 'text-slate-600 hover:bg-slate-50'}`}><ClipboardList size={17} /> البيع السريع / الكاشير</button>
         <button type="button" onClick={() => { setOrderFilter('active'); setTab('kitchen') }} className={`${buttonClass} ${tab === 'kitchen' ? 'bg-[#0f2a47] text-white' : 'text-slate-600 hover:bg-slate-50'}`}><ChefHat size={17} /> المطبخ</button>
         {(store.role === 'owner' || store.role === 'manager') && <button type="button" onClick={() => setTab('menu')} className={`${buttonClass} ${tab === 'menu' ? 'bg-[#0f2a47] text-white' : 'text-slate-600 hover:bg-slate-50'}`}><Menu size={17} /> إدارة القائمة</button>}
       </div>
@@ -581,13 +585,18 @@ export function RestaurantScreen({ store }: Props) {
           </section>
         </div>
       ) : tab === 'orders' ? (
-        <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1.1fr)_minmax(320px,.9fr)]">
+        <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(300px,1fr)]">
           <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
-            <div className="mb-4 flex items-center gap-2"><ShoppingBag size={20} className="text-[#0F766E]" /><h2 className="text-lg font-black text-[#0f2a47]">طلب جديد</h2></div>
+            <div className="mb-4 flex items-center gap-2"><ShoppingBag size={20} className="text-[#0F766E]" /><h2 className="text-lg font-black text-[#0f2a47]">البيع السريع للمطعم</h2></div>
             {activeItems.length === 0 ? <div className="rounded-xl bg-amber-50 p-4 text-sm leading-6 text-amber-900">لا توجد أصناف نشطة. أضف أصناف المطعم وأحجامها أولاً من «إدارة القائمة».</div> : <>
               <div className="mb-3 rounded-xl bg-teal-50 p-3 text-sm font-bold leading-6 text-teal-900">اضغط على الحصة المطلوبة لإضافتها مباشرة إلى السلة. لا توجد كميات مخزون أو عدّ للقطع في بيع المطعم.</div>
-              <div className="space-y-4">
-                {activeItems.map((item) => <article key={item.id} className="rounded-2xl border border-slate-200 p-3">
+              <input className={inputClass} aria-label="بحث في أصناف المطعم" placeholder="ابحث عن صنف..." value={posSearch} onChange={event => setPosSearch(event.target.value)} />
+              <div className="my-3 flex flex-wrap gap-2" aria-label="تصنيفات القائمة">
+                {[null, ...posCategories].map(value => <button key={value === null ? 'all' : 'category:' + value} type="button" aria-pressed={posCategory === value} onClick={() => setPosCategory(value)} className={`min-h-11 rounded-xl border px-3 text-sm font-bold ${posCategory === value ? 'bg-teal-800 text-white' : 'border-slate-200 text-slate-700'}`}>{value === null ? 'الكل' : value || 'بدون تصنيف'}</button>)}
+              </div>
+              {posItems.length === 0 && <p role="status" className="p-4 text-sm text-slate-500">لا توجد أصناف مطابقة.</p>}
+              <div className="grid gap-3 sm:grid-cols-2">
+                {posItems.map((item) => <article key={item.id} className="rounded-2xl border border-slate-200 p-3">
                   <div className="mb-3 flex items-center justify-between gap-2"><div><h3 className="font-black text-[#0f2a47]">{item.name}</h3>{item.category && <p className="mt-0.5 text-xs text-slate-500">{item.category}</p>}</div><span className="text-xs font-bold text-slate-400">{item.portions.length} حصص</span></div>
                   <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                     {item.portions.map((portion) => <button key={portion.id} type="button" disabled={busy} onClick={() => choosePortion(item, portion)} className="flex min-h-[76px] flex-col items-center justify-center gap-1 rounded-xl border border-emerald-200 bg-emerald-50/60 p-2 text-center transition hover:border-emerald-700 hover:bg-emerald-100 active:scale-[.98] disabled:opacity-50 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-100">
@@ -616,9 +625,9 @@ export function RestaurantScreen({ store }: Props) {
             {orderError && <p role="alert" className="mt-3 rounded-xl bg-red-50 p-3 text-sm font-bold text-red-700">{orderError}</p>}
           </section>
 
-          <section className="space-y-3">
+          <section className="space-y-3 lg:sticky lg:top-4">
             <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-              <h2 className="mb-3 text-lg font-black text-[#0f2a47]">سلة الطلب ({cart.length})</h2>
+              <h2 className="mb-3 text-lg font-black text-[#0f2a47]">الفاتورة الحالية / الطلب ({cart.length})</h2>
               {cart.length === 0 ? <p className="rounded-xl bg-slate-50 p-5 text-center text-sm text-slate-500">لم تضف أصنافاً بعد.</p> : <div className="space-y-2">{cart.map((line) => <div key={line.id} className="rounded-xl border border-slate-100 p-3"><div className="flex justify-between gap-2"><div className="min-w-0"><p className="font-extrabold text-slate-800">{line.itemNameSnapshot} — {line.portionLabelSnapshot}</p><p className="mt-1 text-xs text-slate-500">{line.addons.length ? line.addons.map((addon) => addon.labelSnapshot).join('، ') : ''}</p></div><strong className="shrink-0 text-sm tabular-nums">{money(line.lineTotalYer)}</strong></div><div className="mt-2 flex items-center gap-3"><button type="button" aria-label="إنقاص الكمية" disabled={busy || !!pendingOrderAttempt || line.quantity <= 1} onClick={() => changeCartQuantity(line.id, -1)} className="min-h-10 min-w-10 rounded-lg border disabled:opacity-40">−</button><strong className="tabular-nums">{line.quantity}</strong><button type="button" aria-label="زيادة الكمية" disabled={busy || !!pendingOrderAttempt || line.quantity >= 999} onClick={() => changeCartQuantity(line.id, 1)} className="min-h-10 min-w-10 rounded-lg border disabled:opacity-40">+</button></div><button type="button" disabled={busy || !!pendingOrderAttempt} onClick={() => setCart((current) => current.filter((item) => item.id !== line.id))} className="mt-2 text-xs font-bold text-red-600">إزالة السطر</button></div>)}</div>}
               <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-3"><span className="font-bold text-slate-600">الإجمالي</span><strong className="text-xl font-black text-[#0f2a47] tabular-nums">{money(cartTotal)}</strong></div>
               <button type="button" disabled={cart.length === 0 || busy || loading} aria-busy={busy} onClick={() => void placeOrder()} className="ui-button ui-button-primary mt-4 w-full">{busy ? <span className="ui-button-spinner" aria-hidden="true" /> : <Check size={18} />} {busy ? 'جارٍ تنفيذ العملية…' : 'تسجيل الطلب'}</button>
