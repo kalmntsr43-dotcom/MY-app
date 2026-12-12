@@ -1,5 +1,5 @@
 begin;
-select plan(17);
+select plan(18);
 insert into auth.users(id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data,created_at,updated_at)
 select ('00000000-0000-4000-8000-00000000100'||n)::uuid,'authenticated','authenticated','stage7-code-'||n||'@example.test','',now(),'{}','{}',now(),now() from generate_series(1,4) n;
 insert into public.app_admins(user_id) values('00000000-0000-4000-8000-000000001001'),('00000000-0000-4000-8000-000000001004');
@@ -25,8 +25,11 @@ select throws_ok($$select public.redeem_activation_code((select code from stage7
 select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000001002',true);
 select is((select subscription_until from public.get_my_account_access()),now()+interval '60 days','disabling code does not revoke granted time');
 select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000001001',true);
-select throws_ok($$select public.set_account_access_status('00000000-0000-4000-8000-000000001001','blocked')$$,'42501','لا يمكن لمسؤول النظام إيقاف حسابه بنفسه.','administrator cannot block own account');
-select public.set_account_access_status('00000000-0000-4000-8000-000000001004','blocked');
+select throws_ok($$select public.set_account_access_status('00000000-0000-4000-8000-000000001001','blocked')$$,'42501','حساب مسؤول النظام محمي من الإيقاف.','administrator cannot block own account');
+select throws_ok($select public.set_account_access_status('00000000-0000-4000-8000-000000001004','blocked')$,'42501','حساب مسؤول النظام محمي من الإيقاف.','administrator cannot block another administrator');
+reset role;
+update public.account_access set status='blocked' where user_id='00000000-0000-4000-8000-000000001004';
+set local role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000001004',true);
 select is(public.is_current_user_app_admin(),false,'blocked administrator loses admin capability');
 select throws_ok($$select public.create_activation_code(30,1,null)$$,'42501','هذه العملية متاحة لمسؤول النظام فقط.','blocked administrator cannot issue codes');
