@@ -1,5 +1,6 @@
 import { useOperationTarget } from '../../components/useOperationTarget'
 import { useEffect, useRef, useState } from 'react'
+import { RotateCcw, Package, Truck, AlertTriangle } from 'lucide-react'
 import { db } from '../../data/db'
 import { acknowledgeCompletedOperationIntent, discardPendingOperationIntent, executeWithOperationIntent, listPendingOperationIntents } from '../../data/operationIntents'
 import type { OperationIntentRecord } from '../../data/db'
@@ -11,9 +12,34 @@ import {
   createPurchaseReturn,
   createSaleReturn,
 } from '../../domain/operations'
-import type { AuditRecord, Product, Purchase, Sale, Store } from '../../domain/types'
+import type { AuditRecord, Product, Purchase, Sale, Store, SaleQuantityUnit } from '../../domain/types'
 
 interface Props { store: Store }
+
+const auditLabels: Record<AuditRecord['action'], string> = {
+  sale_cancel: 'إلغاء فاتورة بيع', purchase_cancel: 'إلغاء فاتورة شراء',
+  sale_return: 'مرتجع بيع', purchase_return: 'مرتجع شراء',
+  damage: 'تسجيل تالف', stock_count: 'تسوية جرد',
+}
+
+function stockUnitLabel(unit: SaleQuantityUnit): string {
+  return unit === 'piece' || unit === 'carton' ? 'حبة' : 'جرام'
+}
+
+function invoiceUnitLabel(unit: SaleQuantityUnit): string {
+  const labels: Record<SaleQuantityUnit, string> = {
+    piece: 'حبة', carton: 'كرتون', gram: 'جرام', kilogram: 'كيلو',
+    half_kilogram: 'نصف كيلو', quarter_kilogram: 'ربع كيلو',
+  }
+  return labels[unit]
+}
+
+function validReturnQuantity(value: string, originalQuantity: number): boolean {
+  try {
+    const amount = parseIntegerAmount(value)
+    return Number.isSafeInteger(originalQuantity) && amount > 0 && amount <= originalQuantity
+  } catch { return false }
+}
 
 export function ReturnsScreen({ store }: Props) {
   useOperationTarget('record-return')
@@ -33,6 +59,7 @@ export function ReturnsScreen({ store }: Props) {
   const [loading, setLoading] = useState(true)
   const [success, setSuccess] = useState('')
   const actionLock = useRef(false)
+  const loadRevision = useRef(0)
   const [savingAction, setSavingAction] = useState<'sale-return' | 'purchase-return' | 'sale-cancel' | 'purchase-cancel' | null>(null)
   const [audits, setAudits] = useState<AuditRecord[]>([])
   const [pendingIntents, setPendingIntents] = useState<OperationIntentRecord[]>([])
@@ -40,27 +67,29 @@ export function ReturnsScreen({ store }: Props) {
   const [pendingReturnAction, setPendingReturnAction] = useState<'sale-return' | 'purchase-return' | 'sale-cancel' | 'purchase-cancel' | null>(null)
 
   async function reload() {
+    const revision = ++loadRevision.current
     setLoading(true)
     setLoadError('')
     try {
-      const [nextSales, nextPurchases, nextProducts, nextAudits] = await Promise.all([
+      const [nextSales, nextPurchases, nextProducts, nextAudits] = await db.transaction('r', [db.sales, db.purchases, db.products, db.audits], () => Promise.all([
         db.sales.where('storeId').equals(store.id).toArray(),
         db.purchases.where('storeId').equals(store.id).toArray(),
         db.products.where('storeId').equals(store.id).toArray(),
         db.audits.where('storeId').equals(store.id).reverse().sortBy('createdAt'),
-      ])
+      ]))
+      if (revision !== loadRevision.current) return
       setSales(nextSales)
       setPurchases(nextPurchases)
       setProducts(nextProducts)
       setAudits(nextAudits)
     } catch (caught) {
-      setLoadError(caught instanceof Error ? caught.message : 'تعذر تحميل فواتير المرتجعات وسجل التدقيق')
+      if (revision === loadRevision.current) setLoadError(caught instanceof Error ? caught.message : 'تعذر تحميل فواتير المرتجعات وسجل التدقيق')
     } finally {
-      setLoading(false)
+      if (revision === loadRevision.current) setLoading(false)
     }
   }
 
-  useEffect(() => { void reload() }, [store.id])
+  useEffect(() => { void reload(); return () => { loadRevision.current += 1 } }, [store.id])
 
   useEffect(() => {
     let active = true
@@ -70,11 +99,12 @@ export function ReturnsScreen({ store }: Props) {
       if (!active) return
       setPendingIntents(all)
       const latest = all.filter((intent) => intent.executionState !== 'completed').slice(-1)[0]
-      if (!latest) return
+      if (!latest) { setPendingReturnAction(null); return }
       const command = latest.payload as Record<string, unknown>
       setPendingReturnAction(latest.operationType as 'sale-return' | 'purchase-return' | 'sale-cancel' | 'purchase-cancel')
       if (latest.operationType === 'sale-return') {
         const sale = await db.sales.get(String(command.saleId))
+        if (!active) return
         if (!sale || sale.storeId !== store.id) { setError('فاتورة البيع المرتبطة بالمسودة غير متاحة لهذا المحل.'); return }
         const line = (command.lines as Array<{ saleLineId: string; quantity: number }> | undefined)?.[0]
         setSaleId(String(command.saleId ?? ''))
@@ -85,6 +115,7 @@ export function ReturnsScreen({ store }: Props) {
         setRefundMode(command.refundMode === 'credit' ? 'credit' : 'cash')
       } else if (latest.operationType === 'purchase-return') {
         const purchase = await db.purchases.get(String(command.purchaseId))
+        if (!active) return
         if (!purchase || purchase.storeId !== store.id) { setError('فاتورة الشراء المرتبطة بالمسودة غير متاحة لهذا المحل.'); return }
         const line = (command.lines as Array<{ purchaseLineId: string; quantity: number }> | undefined)?.[0]
         setPurchaseId(String(command.purchaseId ?? ''))
@@ -96,10 +127,12 @@ export function ReturnsScreen({ store }: Props) {
         setReason(String(command.reason ?? ''))
         if (latest.operationType === 'sale-cancel') {
           const sale = await db.sales.get(String(command.saleId))
+        if (!active) return
           if (!sale || sale.storeId !== store.id) { setError('فاتورة البيع المرتبطة بمسودة الإلغاء غير متاحة لهذا المحل.'); return }
           setSaleId(sale.id)
         } else {
           const purchase = await db.purchases.get(String(command.purchaseId))
+        if (!active) return
           if (!purchase || purchase.storeId !== store.id) { setError('فاتورة الشراء المرتبطة بمسودة الإلغاء غير متاحة لهذا المحل.'); return }
           setPurchaseId(purchase.id)
         }
@@ -116,8 +149,9 @@ export function ReturnsScreen({ store }: Props) {
     const types = ['sale-return', 'purchase-return', 'sale-cancel', 'purchase-cancel']
     const pending = (await listPendingOperationIntents(store.id)).filter((intent) => types.includes(intent.operationType))
     setPendingIntents(pending)
-    if (pending.length === 0) setPendingReturnAction(null)
-    if (pending.length > 0) setRecoveryRevision((value) => value + 1)
+    const latest = pending.filter(intent => intent.executionState !== 'completed').at(-1)
+    setPendingReturnAction(latest ? latest.operationType as 'sale-return' | 'purchase-return' | 'sale-cancel' | 'purchase-cancel' : null)
+    if (latest) setRecoveryRevision((value) => value + 1)
   }
 
   async function acknowledgeCompleted(intent: OperationIntentRecord) {
@@ -145,16 +179,34 @@ export function ReturnsScreen({ store }: Props) {
   const selectedPurchase = purchases.find((purchase) => purchase.id === purchaseId)
   const selectedSaleLine = saleProductId === '' ? undefined : selectedSale?.lines[Number(saleProductId)]
   const selectedPurchaseLine = purchaseProductId === '' ? undefined : selectedPurchase?.lines[Number(purchaseProductId)]
+  const dataReady = !loading && !loadError
+  const busy = savingAction !== null
+  const confirmedSales = sales.filter(sale => sale.status === 'confirmed')
+  const confirmedPurchases = purchases.filter(purchase => purchase.status === 'confirmed')
+  const saleQuantityValid = Boolean(selectedSaleLine && validReturnQuantity(saleQuantity, selectedSaleLine.quantity))
+  const purchaseQuantityValid = Boolean(selectedPurchaseLine && validReturnQuantity(purchaseQuantity, selectedPurchaseLine.quantity))
+  const saleCanCancel = selectedSale?.status === 'confirmed' || (pendingReturnAction === 'sale-cancel' && Boolean(selectedSale))
+  const purchaseCanCancel = selectedPurchase?.status === 'confirmed' || (pendingReturnAction === 'purchase-cancel' && Boolean(selectedPurchase))
+
+  function changeSaleInvoice(id: string) {
+    if (id === saleId) return
+    setSaleId(id); setSaleProductId(''); setSaleQuantity('1'); setRefundMode('cash'); setReason(''); setError(''); setSuccess('')
+  }
+  function changePurchaseInvoice(id: string) {
+    if (id === purchaseId) return
+    setPurchaseId(id); setPurchaseProductId(''); setPurchaseQuantity('1'); setReason(''); setError(''); setSuccess('')
+  }
 
   async function saleReturn() {
     setError('')
     setSuccess('')
-    if (actionLock.current) return
+    if (actionLock.current || !dataReady) return
     if (pendingReturnAction && pendingReturnAction !== 'sale-return') { setError('أكمل المسودة المحفوظة أولاً أو تجاهلها قبل بدء نوع آخر'); return }
     actionLock.current = true
     setSavingAction('sale-return')
     try {
       if (!saleId || saleProductId === '' || !selectedSaleLine) throw new Error('اختر فاتورة البيع وسطر الصنف المرتجع')
+      if (!saleQuantityValid) throw new Error('أدخل كمية صحيحة لا تتجاوز الكمية الأصلية بوحدة المخزون')
       const command = {
         storeId: store.id,
         saleId,
@@ -165,8 +217,9 @@ export function ReturnsScreen({ store }: Props) {
         { storeId: store.id, operationType: 'sale-return', payload: command },
         (idempotencyKey) => createSaleReturn({ ...command, idempotencyKey }),
       )
-      await refreshPendingReturns()
+      setSaleProductId(''); setSaleQuantity('1')
       setSuccess('تم تنفيذ مرتجع البيع وإعادة المخزون')
+      await refreshPendingReturns().catch(() => setError('حُفظت العملية، لكن تعذر تحديث حالة المسودات. أعد فتح الشاشة قبل إعادة المحاولة.'))
       await reload()
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'تعذر مرتجع البيع')
@@ -179,12 +232,13 @@ export function ReturnsScreen({ store }: Props) {
   async function purchaseReturn() {
     setError('')
     setSuccess('')
-    if (actionLock.current) return
+    if (actionLock.current || !dataReady) return
     if (pendingReturnAction && pendingReturnAction !== 'purchase-return') { setError('أكمل المسودة المحفوظة أولاً أو تجاهلها قبل بدء نوع آخر'); return }
     actionLock.current = true
     setSavingAction('purchase-return')
     try {
       if (!purchaseId || purchaseProductId === '' || !selectedPurchaseLine) throw new Error('اختر فاتورة الشراء وسطر الصنف المرتجع')
+      if (!purchaseQuantityValid) throw new Error('أدخل كمية صحيحة لا تتجاوز الكمية الأصلية بوحدة المخزون')
       const command = {
         storeId: store.id,
         purchaseId,
@@ -194,8 +248,9 @@ export function ReturnsScreen({ store }: Props) {
         { storeId: store.id, operationType: 'purchase-return', payload: command },
         (idempotencyKey) => createPurchaseReturn({ ...command, idempotencyKey }),
       )
-      await refreshPendingReturns()
+      setPurchaseProductId(''); setPurchaseQuantity('1')
       setSuccess('تم تنفيذ مرتجع الشراء')
+      await refreshPendingReturns().catch(() => setError('حُفظت العملية، لكن تعذر تحديث حالة المسودات. أعد فتح الشاشة قبل إعادة المحاولة.'))
       await reload()
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'تعذر مرتجع الشراء')
@@ -208,9 +263,9 @@ export function ReturnsScreen({ store }: Props) {
   async function cancelSelectedSale() {
     setError('')
     setSuccess('')
-    if (actionLock.current) return
+    if (actionLock.current || !dataReady) return
     if (pendingReturnAction && pendingReturnAction !== 'sale-cancel') { setError('أكمل المسودة المحفوظة أولاً أو تجاهلها قبل بدء نوع آخر'); return }
-    if (!saleId) { setError('اختر فاتورة البيع'); return }
+    if (!saleId || !saleCanCancel) { setError('اختر فاتورة البيع المؤكدة'); return }
     if (!window.confirm('سيتم إنشاء قيد عكسي لإلغاء فاتورة البيع. هل تريد المتابعة؟')) return
     actionLock.current = true
     setSavingAction('sale-cancel')
@@ -221,8 +276,9 @@ export function ReturnsScreen({ store }: Props) {
         { storeId: store.id, operationType: 'sale-cancel', payload: command },
         (idempotencyKey) => cancelSale(store.id, saleId, idempotencyKey, reason),
       )
-      await refreshPendingReturns()
+      setSaleId(''); setSaleProductId(''); setSaleQuantity('1'); setReason('')
       setSuccess('تم إلغاء فاتورة البيع بقيد عكسي')
+      await refreshPendingReturns().catch(() => setError('حُفظت العملية، لكن تعذر تحديث حالة المسودات. أعد فتح الشاشة قبل إعادة المحاولة.'))
       await reload()
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'تعذر إلغاء فاتورة البيع')
@@ -235,9 +291,9 @@ export function ReturnsScreen({ store }: Props) {
   async function cancelSelectedPurchase() {
     setError('')
     setSuccess('')
-    if (actionLock.current) return
+    if (actionLock.current || !dataReady) return
     if (pendingReturnAction && pendingReturnAction !== 'purchase-cancel') { setError('أكمل المسودة المحفوظة أولاً أو تجاهلها قبل بدء نوع آخر'); return }
-    if (!purchaseId) { setError('اختر فاتورة الشراء'); return }
+    if (!purchaseId || !purchaseCanCancel) { setError('اختر فاتورة الشراء المؤكدة'); return }
     if (!window.confirm('سيتم إنشاء قيد عكسي لإلغاء فاتورة الشراء. هل تريد المتابعة؟')) return
     actionLock.current = true
     setSavingAction('purchase-cancel')
@@ -248,8 +304,9 @@ export function ReturnsScreen({ store }: Props) {
         { storeId: store.id, operationType: 'purchase-cancel', payload: command },
         (idempotencyKey) => cancelPurchase(store.id, purchaseId, idempotencyKey, reason),
       )
-      await refreshPendingReturns()
+      setPurchaseId(''); setPurchaseProductId(''); setPurchaseQuantity('1'); setReason('')
       setSuccess('تم إلغاء فاتورة الشراء بقيد عكسي')
+      await refreshPendingReturns().catch(() => setError('حُفظت العملية، لكن تعذر تحديث حالة المسودات. أعد فتح الشاشة قبل إعادة المحاولة.'))
       await reload()
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'تعذر إلغاء فاتورة الشراء')
@@ -260,7 +317,7 @@ export function ReturnsScreen({ store }: Props) {
   }
 
   return (
-    <main className="page-returns premium-finance-page mx-auto w-full max-w-6xl px-3 py-5 sm:px-5 md:px-8">
+    <main dir="rtl" className="page-returns premium-finance-page mx-auto w-full max-w-6xl px-3 py-5 sm:px-5 md:px-8">
       <PendingOperationIntents intents={pendingIntents} onDiscard={discardPending} onAcknowledge={acknowledgeCompleted} />
       <header className="premium-page-header flex flex-col gap-4 rounded-[1.6rem] border border-slate-200/80 bg-white p-5 shadow-[0_12px_32px_rgba(16,36,58,0.045)] sm:flex-row sm:items-end sm:justify-between sm:p-6 dark:border-slate-700 dark:bg-[#0b2035]">
         <div>
@@ -269,90 +326,94 @@ export function ReturnsScreen({ store }: Props) {
           <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500 dark:text-slate-400">نفّذ المرتجع من الفاتورة الأصلية، أو ألغِ الفاتورة كاملة مع الاحتفاظ بسجلها.</p>
         </div>
         <div className="flex flex-wrap items-center gap-2 text-xs font-bold">
-          <span className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-slate-600 dark:border-slate-700 dark:bg-[#0b2035] dark:text-slate-300">{sales.filter((sale) => sale.status === 'confirmed').length} فواتير بيع</span>
-          <span className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-slate-600 dark:border-slate-700 dark:bg-[#0b2035] dark:text-slate-300">{purchases.filter((purchase) => purchase.status === 'confirmed').length} فواتير شراء</span>
-          <button type="button" onClick={() => void reload()} className="ui-button ui-button-secondary text-xs">تحديث الفواتير</button>
+          <span className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-slate-600 dark:border-slate-700 dark:bg-[#0b2035] dark:text-slate-300">{dataReady ? confirmedSales.length : '—'} فواتير بيع</span>
+          <span className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-slate-600 dark:border-slate-700 dark:bg-[#0b2035] dark:text-slate-300">{dataReady ? confirmedPurchases.length : '—'} فواتير شراء</span>
+          <button type="button" disabled={busy || loading} onClick={() => void reload()} className="ui-button ui-button-secondary text-xs">تحديث الفواتير</button>
         </div>
       </header>
       {loading && <p className="mt-4 rounded-xl bg-slate-100 px-4 py-3 text-sm text-slate-600" role="status" aria-live="polite">جارٍ تحميل فواتير البيع والشراء وسجل التدقيق...</p>}
       {loadError && <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800 dark:border-red-800 dark:bg-red-950/40 dark:text-red-200" role="alert"><span>تعذر تحديث بيانات المرتجعات. إذا ظهرت رسالة نجاح للعملية، فهي محفوظة ولم يتكرر تنفيذها.</span><button type="button" className="ui-button ui-button-secondary" onClick={() => void reload()}>إعادة تحميل البيانات</button></div>}
-      {!loading && !loadError && (sales.length === 0 || purchases.length === 0) && (
+      {dataReady && (confirmedSales.length === 0 || confirmedPurchases.length === 0) && (
         <div className="mt-4 rounded-2xl border border-blue-100 bg-blue-50/70 p-4 text-sm leading-6 text-blue-950">
-          <strong>قبل تنفيذ المرتجع:</strong> اختر فاتورة مؤكدة أولاً، ثم اختر الصنف الموجود داخلها والكمية المراد إرجاعها. {sales.length === 0 ? 'لا توجد فواتير بيع مؤكدة حالياً. ' : ''}{purchases.length === 0 ? 'لا توجد فواتير شراء مؤكدة حالياً.' : ''}
+          <strong>قبل تنفيذ المرتجع:</strong> اختر فاتورة مؤكدة أولاً، ثم اختر الصنف الموجود داخلها والكمية المراد إرجاعها. {confirmedSales.length === 0 ? 'لا توجد فواتير بيع مؤكدة حالياً. ' : ''}{confirmedPurchases.length === 0 ? 'لا توجد فواتير شراء مؤكدة حالياً.' : ''}
         </div>
       )}
       <section id="record-return" tabIndex={-1} aria-labelledby="record-return-title" style={{ scrollMarginTop: 'calc(var(--workspace-header-height, 68px) + 16px)' }} className="ui-surface mt-5 min-w-0 rounded-2xl p-4 sm:p-6">
         <div className="mb-4">
-          <div className="flex items-start gap-3 border-b border-slate-100 pb-4 dark:border-slate-700"><span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-teal-50 text-lg text-[#0B6B65] dark:bg-teal-300/10 dark:text-teal-200" aria-hidden="true">↶</span><div><h2 id="record-return-title" className="font-extrabold text-[var(--ds-ink)]">سجّل مرتجعاً</h2><p className="mt-1 text-xs leading-5 text-slate-500 dark:text-slate-400">كل مرتجع مرتبط بسطر محدد من فاتورته الأصلية.</p></div></div>
+          <div className="flex items-start gap-3 border-b border-slate-100 pb-4 dark:border-slate-700"><span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-teal-50 text-lg text-[#0B6B65] dark:bg-teal-300/10 dark:text-teal-200" aria-hidden="true"><RotateCcw size={21} /></span><div><h2 id="record-return-title" className="font-extrabold text-[var(--ds-ink)]">سجّل مرتجعاً</h2><p className="mt-1 text-xs leading-5 text-slate-500 dark:text-slate-400">كل مرتجع مرتبط بسطر محدد من فاتورته الأصلية.</p></div></div>
         </div>
         <div className="grid min-w-0 gap-4 lg:grid-cols-2">
           <div className="min-w-0 rounded-2xl border border-[var(--ds-line)] bg-[var(--ds-surface-soft)] p-4" aria-labelledby="sale-return-title">
-            <h3 id="sale-return-title" className="font-extrabold text-[var(--ds-ink)]">مرتجع من عميل</h3>
+            <h3 id="sale-return-title" className="flex items-center gap-2 font-extrabold text-[var(--ds-ink)]"><Package size={20} className="shrink-0 text-[var(--control-focus)]" aria-hidden="true" />مرتجع من عميل</h3>
             <p className="mt-1 text-xs leading-6 text-[var(--ds-muted)]">اختر فاتورة البيع والصنف والكمية، ثم طريقة رد القيمة.</p>
             <div className="mt-3 grid gap-3">
               <label className="block text-xs font-bold text-[var(--ds-ink)]">فاتورة البيع
-          <select className="ui-field mt-1 text-sm" value={saleId} onChange={(event) => { setSaleId(event.target.value); setSaleProductId("") }}>
+          <select className="ui-field mt-1 text-sm" value={saleId} disabled={busy || !dataReady || (pendingReturnAction !== null && pendingReturnAction !== 'sale-return' && pendingReturnAction !== 'sale-cancel')} onChange={(event) => changeSaleInvoice(event.target.value)}>
             <option value="">اختر فاتورة بيع</option>
-            {sales.filter((sale) => sale.status === 'confirmed').map((sale) => <option key={sale.id} value={sale.id}>{sale.id.slice(0, 8)} · {formatMoney(sale.total)} · {sale.dateKey}</option>)}
+            {sales.filter(sale => sale.status === 'confirmed' || (pendingReturnAction === 'sale-cancel' && sale.id === saleId)).map((sale) => <option key={sale.id} value={sale.id}>{sale.id.slice(0, 8)} · {formatMoney(sale.total)} · {sale.dateKey}</option>)}
           </select>
           </label>
               <label className="block text-xs font-bold text-[var(--ds-ink)]">الصنف المرتجع من البيع
-          <select className="ui-field mt-1 text-sm" value={saleProductId} onChange={(event) => setSaleProductId(event.target.value)} disabled={!selectedSale}>
+          <select className="ui-field mt-1 text-sm" value={saleProductId} onChange={(event) => { setSaleProductId(event.target.value); setSaleQuantity('1') }} disabled={busy || !dataReady || !selectedSale || (pendingReturnAction !== null && pendingReturnAction !== 'sale-return')}>
             <option value="">اختر سطر البيع المرتجع</option>
             {(selectedSale?.lines ?? []).map((line, index) => {
               const product = products.find((item) => item.id === line.productId)
-              return <option key={line.lineId ?? `sale-line-${index}`} value={String(index)}>{product?.name ?? 'صنف محذوف'}{line.variantLabelSnapshot ? ` · ${line.variantLabelSnapshot}` : ''} · {line.enteredQuantity} {line.enteredUnit} · {formatMoney(line.unitPrice)}</option>
+              return <option key={line.lineId ?? `sale-line-${index}`} value={String(index)}>{product?.name ?? 'صنف محذوف'}{line.variantLabelSnapshot ? ` · ${line.variantLabelSnapshot}` : ''} · {line.enteredQuantity} {invoiceUnitLabel(line.enteredUnit)} · {formatMoney(line.unitPrice)}</option>
             })}
           </select>
           </label>
               <label className="block text-xs font-bold text-[var(--ds-ink)]">كمية مرتجع البيع
-          <input inputMode="numeric" className="ui-field mt-1 text-sm" placeholder="أدخل الكمية" value={saleQuantity} onChange={(event) => setSaleQuantity(event.target.value)} />
+          <input inputMode="numeric" className="ui-field mt-1 text-sm" placeholder="أدخل الكمية" value={saleQuantity} disabled={busy || !dataReady || !selectedSaleLine || (pendingReturnAction !== null && pendingReturnAction !== 'sale-return')} aria-invalid={Boolean(selectedSaleLine && !saleQuantityValid)} onChange={(event) => setSaleQuantity(event.target.value)} />
+            {selectedSaleLine && <span className="mt-2 block rounded-lg bg-[var(--ds-surface)] p-2 text-xs leading-6 text-[var(--ds-muted)]">أدخل الكمية بوحدة المخزون: <strong className="text-[var(--ds-ink)]">{stockUnitLabel(selectedSaleLine.enteredUnit)}</strong>. الكمية الأصلية: {selectedSaleLine.quantity} {stockUnitLabel(selectedSaleLine.enteredUnit)}. يحدد النظام المتبقي القابل للإرجاع عند التنفيذ.</span>}
+            {selectedSaleLine && !saleQuantityValid && <span className="mt-1 block text-xs text-[var(--danger)]">الكمية يجب أن تكون موجبة ولا تتجاوز الكمية الأصلية.</span>}
           </label>
               <label className="block text-xs font-bold text-[var(--ds-ink)]">طريقة تسوية مرتجع البيع
-                <select className="ui-field mt-1 text-sm" value={refundMode} onChange={(event) => setRefundMode(event.target.value as 'cash' | 'credit')}>
+                <select className="ui-field mt-1 text-sm" value={refundMode} disabled={busy || !dataReady || (pendingReturnAction !== null && pendingReturnAction !== 'sale-return')} onChange={(event) => setRefundMode(event.target.value as 'cash' | 'credit')}>
             <option value="cash">رد نقدي بعد خصم الدين</option>
             <option value="credit">رصيد للعميل</option>
           </select>
               </label>
-              <button type="button" className="ui-button ui-button-primary w-full" aria-busy={savingAction === 'sale-return'} disabled={savingAction !== null || !selectedSaleLine || (pendingReturnAction !== null && pendingReturnAction !== 'sale-return')} onClick={saleReturn}>{savingAction === 'sale-return' && <span className="ui-button-spinner" aria-hidden="true" />}{savingAction === 'sale-return' ? 'جارٍ التنفيذ...' : 'مرتجع بيع'}</button>
+              <button type="button" className="ui-button ui-button-primary w-full" aria-busy={savingAction === 'sale-return'} disabled={busy || !dataReady || !saleQuantityValid || (pendingReturnAction !== null && pendingReturnAction !== 'sale-return')} onClick={saleReturn}>{savingAction === 'sale-return' && <span className="ui-button-spinner" aria-hidden="true" />}{savingAction === 'sale-return' ? 'جارٍ التنفيذ...' : 'مرتجع بيع'}</button>
             </div>
           </div>
           <div className="min-w-0 rounded-2xl border border-[var(--ds-line)] bg-[var(--ds-surface-soft)] p-4" aria-labelledby="purchase-return-title">
-            <h3 id="purchase-return-title" className="font-extrabold text-[var(--ds-ink)]">مرتجع إلى مورد</h3>
+            <h3 id="purchase-return-title" className="flex items-center gap-2 font-extrabold text-[var(--ds-ink)]"><Truck size={20} className="shrink-0 text-[var(--control-focus)]" aria-hidden="true" />مرتجع إلى مورد</h3>
             <p className="mt-1 text-xs leading-6 text-[var(--ds-muted)]">اختر فاتورة الشراء والصنف والكمية المراد إرجاعها.</p>
             <div className="mt-3 grid gap-3">
               <label className="block text-xs font-bold text-[var(--ds-ink)]">فاتورة الشراء
-          <select className="ui-field mt-1 text-sm" value={purchaseId} onChange={(event) => { setPurchaseId(event.target.value); setPurchaseProductId("") }}>
+          <select className="ui-field mt-1 text-sm" value={purchaseId} disabled={busy || !dataReady || (pendingReturnAction !== null && pendingReturnAction !== 'purchase-return' && pendingReturnAction !== 'purchase-cancel')} onChange={(event) => changePurchaseInvoice(event.target.value)}>
             <option value="">اختر فاتورة شراء</option>
-            {purchases.filter((purchase) => purchase.status === 'confirmed').map((purchase) => <option key={purchase.id} value={purchase.id}>{purchase.id.slice(0, 8)} · {formatMoney(purchase.total)} · {purchase.dateKey}</option>)}
+            {purchases.filter(purchase => purchase.status === 'confirmed' || (pendingReturnAction === 'purchase-cancel' && purchase.id === purchaseId)).map((purchase) => <option key={purchase.id} value={purchase.id}>{purchase.id.slice(0, 8)} · {formatMoney(purchase.total)} · {purchase.dateKey}</option>)}
           </select>
           </label>
               <label className="block text-xs font-bold text-[var(--ds-ink)]">الصنف المرتجع من الشراء
-          <select className="ui-field mt-1 text-sm" value={purchaseProductId} onChange={(event) => setPurchaseProductId(event.target.value)} disabled={!selectedPurchase}>
+          <select className="ui-field mt-1 text-sm" value={purchaseProductId} onChange={(event) => { setPurchaseProductId(event.target.value); setPurchaseQuantity('1') }} disabled={busy || !dataReady || !selectedPurchase || (pendingReturnAction !== null && pendingReturnAction !== 'purchase-return')}>
             <option value="">اختر سطر الشراء المرتجع</option>
             {(selectedPurchase?.lines ?? []).map((line, index) => {
               const product = products.find((item) => item.id === line.productId)
-              return <option key={line.lineId ?? `purchase-line-${index}`} value={String(index)}>{product?.name ?? 'صنف محذوف'}{line.variantLabelSnapshot ? ` · ${line.variantLabelSnapshot}` : ''} · {line.enteredQuantity} {line.enteredUnit} · {formatMoney(line.unitCost)}</option>
+              return <option key={line.lineId ?? `purchase-line-${index}`} value={String(index)}>{product?.name ?? 'صنف محذوف'}{line.variantLabelSnapshot ? ` · ${line.variantLabelSnapshot}` : ''} · {line.enteredQuantity} {invoiceUnitLabel(line.enteredUnit)} · {formatMoney(line.unitCost)}</option>
             })}
           </select>
           </label>
               <label className="block text-xs font-bold text-[var(--ds-ink)]">كمية مرتجع الشراء
-          <input inputMode="numeric" className="ui-field mt-1 text-sm" placeholder="أدخل الكمية" value={purchaseQuantity} onChange={(event) => setPurchaseQuantity(event.target.value)} />
+          <input inputMode="numeric" className="ui-field mt-1 text-sm" placeholder="أدخل الكمية" value={purchaseQuantity} disabled={busy || !dataReady || !selectedPurchaseLine || (pendingReturnAction !== null && pendingReturnAction !== 'purchase-return')} aria-invalid={Boolean(selectedPurchaseLine && !purchaseQuantityValid)} onChange={(event) => setPurchaseQuantity(event.target.value)} />
+            {selectedPurchaseLine && <span className="mt-2 block rounded-lg bg-[var(--ds-surface)] p-2 text-xs leading-6 text-[var(--ds-muted)]">أدخل الكمية بوحدة المخزون: <strong className="text-[var(--ds-ink)]">{stockUnitLabel(selectedPurchaseLine.enteredUnit)}</strong>. الكمية الأصلية: {selectedPurchaseLine.quantity} {stockUnitLabel(selectedPurchaseLine.enteredUnit)}. يحدد النظام المتبقي القابل للإرجاع عند التنفيذ.</span>}
+            {selectedPurchaseLine && !purchaseQuantityValid && <span className="mt-1 block text-xs text-[var(--danger)]">الكمية يجب أن تكون موجبة ولا تتجاوز الكمية الأصلية.</span>}
           </label>
-              <button type="button" className="ui-button ui-button-primary w-full" aria-busy={savingAction === 'purchase-return'} disabled={savingAction !== null || !selectedPurchaseLine || (pendingReturnAction !== null && pendingReturnAction !== 'purchase-return')} onClick={purchaseReturn}>{savingAction === 'purchase-return' && <span className="ui-button-spinner" aria-hidden="true" />}{savingAction === 'purchase-return' ? 'جارٍ التنفيذ...' : 'مرتجع شراء'}</button>
+              <button type="button" className="ui-button ui-button-primary w-full" aria-busy={savingAction === 'purchase-return'} disabled={busy || !dataReady || !purchaseQuantityValid || (pendingReturnAction !== null && pendingReturnAction !== 'purchase-return')} onClick={purchaseReturn}>{savingAction === 'purchase-return' && <span className="ui-button-spinner" aria-hidden="true" />}{savingAction === 'purchase-return' ? 'جارٍ التنفيذ...' : 'مرتجع شراء'}</button>
             </div>
           </div>
         </div>
 
         <div className="mt-5 rounded-2xl border border-red-200/80 bg-red-50/60 p-4 dark:border-red-300/15 dark:bg-red-300/[0.04]">
-          <p className="text-sm font-extrabold text-red-800 dark:text-red-200">إلغاء فاتورة بالكامل</p>
+          <p className="flex items-center gap-2 text-sm font-extrabold text-red-800 dark:text-red-200"><AlertTriangle size={19} aria-hidden="true" />إلغاء فاتورة بالكامل</p>
           <p className="mt-1 text-xs leading-5 text-red-700/80 dark:text-red-200/70">استخدم الإلغاء عند الحاجة لإبطال الفاتورة كاملة. سيُسجل التطبيق قيداً عكسياً مع الاحتفاظ بأثر العملية.</p>
           <label className="mt-3 block text-xs font-bold text-slate-600 dark:text-slate-300">سبب الإلغاء
-          <input className="ui-field mt-1 text-sm" placeholder="اكتب سبب الإلغاء" value={reason} onChange={(event) => setReason(event.target.value)} />
+          <input className="ui-field mt-1 text-sm" placeholder="اكتب سبب الإلغاء" value={reason} disabled={busy || !dataReady || (pendingReturnAction !== null && !pendingReturnAction.endsWith('-cancel'))} onChange={(event) => setReason(event.target.value)} />
           </label>
-          <div className="mt-3 flex flex-wrap gap-2">
-            <button type="button" className="ui-button ui-button-danger" disabled={savingAction !== null || !saleId} aria-busy={savingAction === 'sale-cancel'} onClick={cancelSelectedSale}>{savingAction === 'sale-cancel' ? 'جارٍ الإلغاء...' : 'إلغاء فاتورة بيع'}</button>
-            <button type="button" className="ui-button ui-button-danger" disabled={savingAction !== null || !purchaseId} aria-busy={savingAction === 'purchase-cancel'} onClick={cancelSelectedPurchase}>{savingAction === 'purchase-cancel' ? 'جارٍ الإلغاء...' : 'إلغاء فاتورة شراء'}</button>
+          <div className="mt-3 grid gap-2 sm:grid-cols-2">
+            <button type="button" className="ui-button ui-button-danger" disabled={busy || !dataReady || !saleCanCancel || (pendingReturnAction !== null && pendingReturnAction !== 'sale-cancel')} aria-busy={savingAction === 'sale-cancel'} onClick={cancelSelectedSale}>{savingAction === 'sale-cancel' ? 'جارٍ الإلغاء...' : 'إلغاء فاتورة بيع'}</button>
+            <button type="button" className="ui-button ui-button-danger" disabled={busy || !dataReady || !purchaseCanCancel || (pendingReturnAction !== null && pendingReturnAction !== 'purchase-cancel')} aria-busy={savingAction === 'purchase-cancel'} onClick={cancelSelectedPurchase}>{savingAction === 'purchase-cancel' ? 'جارٍ الإلغاء...' : 'إلغاء فاتورة شراء'}</button>
           </div>
         </div>
         {error && <p className="mt-4 rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-950/40 dark:text-red-200" role="alert">{error}</p>}
@@ -365,13 +426,13 @@ export function ReturnsScreen({ store }: Props) {
             <h2 className="font-extrabold text-[#16324F] dark:text-slate-100">سجل التدقيق</h2>
             <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">سجل محفوظ للمرتجعات والإلغاءات وأسبابها.</p>
           </div>
-          <span className="rounded-lg bg-slate-100 px-3 py-1 text-xs font-bold text-slate-600 dark:bg-white/[0.06] dark:text-slate-300">{audits.length} عملية</span>
+          <span className="rounded-lg bg-slate-100 px-3 py-1 text-xs font-bold text-slate-600 dark:bg-white/[0.06] dark:text-slate-300">{dataReady ? audits.length : '—'} عملية</span>
         </div>
-        {audits.length === 0 ? (
+        {!dataReady ? <p className="mt-2 text-sm text-[var(--ds-muted)]">سجل التدقيق غير متاح حتى يكتمل تحميل البيانات.</p> : audits.length === 0 ? (
           <p className="mt-2 text-sm text-slate-500">لا توجد عمليات تدقيق مسجلة بعد.</p>
         ) : audits.map((audit) => (
           <article key={audit.id} className="mt-2 rounded-xl border p-3">
-            <div className="flex justify-between gap-3"><strong>{audit.action}</strong><span className="text-xs text-slate-500">{audit.dateKey}</span></div>
+            <div className="flex justify-between gap-3"><strong className="min-w-0 break-words text-[var(--ds-ink)]">{auditLabels[audit.action] ?? audit.action}</strong><span className="text-xs text-slate-500">{audit.dateKey}</span></div>
             <p className="mt-1 text-sm">{audit.details}</p>
             {audit.reason && <p className="mt-1 text-xs text-red-700">السبب: {audit.reason}</p>}
           </article>

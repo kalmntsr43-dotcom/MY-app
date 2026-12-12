@@ -14,11 +14,37 @@ describe('اعتمادية شاشة المرتجعات والإلغاءات', ()
 
   it('يستخدم إعادة تحميل محمية لا ترفع فشل القراءة إلى معالج فشل المعاملة', () => {
     const start = source.indexOf('async function reload()')
-    const end = source.indexOf('useEffect(() => { void reload() }', start)
+    const end = source.indexOf('useEffect(() => { void reload();', start)
     const body = source.slice(start, end)
     expect(body).toContain('Promise.all([')
     expect(body).toContain('} catch (caught) {')
-    expect(body).toContain('} finally {\n      setLoading(false)')
-    expect(source).toContain('setSuccess(\'تم تنفيذ مرتجع البيع وإعادة المخزون\')\n      await reload()')
+    expect(body).toContain('} finally {\n      if (revision === loadRevision.current) setLoading(false)')
+    expect(source).toContain('setSuccess(\'تم تنفيذ مرتجع البيع وإعادة المخزون\')')
+  })
+})
+
+describe('returns form clarity and validation', () => {
+  it('labels canonical inventory units independently of invoice units', () => {
+    expect(source).toContain("unit === 'piece' || unit === 'carton' ? 'حبة' : 'جرام'")
+    expect(source).toContain('stockUnitLabel(selectedSaleLine.enteredUnit)')
+    expect(source).toContain('stockUnitLabel(selectedPurchaseLine.enteredUnit)')
+    expect(source).toContain('amount > 0 && amount <= originalQuantity')
+  })
+  it('clears the old line, quantity and cancellation reason on invoice changes', () => {
+    expect(source).toContain("setSaleId(id); setSaleProductId(''); setSaleQuantity('1'); setRefundMode('cash'); setReason('')")
+    expect(source).toContain("setPurchaseId(id); setPurchaseProductId(''); setPurchaseQuantity('1'); setReason('')")
+  })
+  it('guards action handlers and buttons when data is unavailable', () => {
+    expect(source.match(/if \(actionLock.current \|\| !dataReady\) return/g)).toHaveLength(4)
+    expect(source).toContain("!saleQuantityValid")
+    expect(source).toContain("!purchaseQuantityValid")
+    expect(source).toContain("!saleCanCancel")
+    expect(source).toContain("!purchaseCanCancel")
+  })
+  it('retains the real return and reversal commands', () => {
+    expect(source).toContain('createSaleReturn({ ...command, idempotencyKey })')
+    expect(source).toContain('createPurchaseReturn({ ...command, idempotencyKey })')
+    expect(source).toContain('cancelSale(store.id, saleId, idempotencyKey, reason)')
+    expect(source).toContain('cancelPurchase(store.id, purchaseId, idempotencyKey, reason)')
   })
 })
