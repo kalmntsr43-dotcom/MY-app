@@ -1,3 +1,4 @@
+import { useOperationTarget } from '../../components/useOperationTarget'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { db } from '../../data/db'
 import { canManageSuppliers } from '../../domain/workspacePermissions'
@@ -28,6 +29,7 @@ function escapeHtml(value: string): string {
 interface Props { store: Store }
 
 export function DebtScreen({ store }: Props) {
+  useOperationTarget('collect-payment')
   const supplierAccess=canManageSuppliers(store.role)
   const [customers, setCustomers] = useState<Customer[]>([])
   const [suppliers, setSuppliers] = useState<Supplier[]>([])
@@ -413,7 +415,7 @@ export function DebtScreen({ store }: Props) {
         <article className="rounded-2xl border border-amber-200 bg-amber-50 p-4 dark:border-amber-300/20 dark:bg-amber-300/[0.06]"><p className="text-xs text-amber-800 dark:text-amber-200">إجمالي مستحقات الموردين</p><p className="mt-2 text-2xl font-black tabular-nums text-amber-950 dark:text-amber-100">{formatMoney(supplierTotals.balance)}</p></article>
       </section></>}
 
-      <section className="mt-6 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6 dark:border-slate-700 dark:bg-[#10243A]">
+      <section id="collect-payment" tabIndex={-1} style={{ scrollMarginTop: 'calc(var(--workspace-header-height, 68px) + 16px)' }} className="mt-6 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6 dark:border-slate-700 dark:bg-[#10243A]">
         <div className="mb-5"><p className="text-xs font-bold text-[#0B6B65]">تحصيل المستحقات</p><h2 className="mt-1 text-lg font-bold text-[#16324F] dark:text-slate-100">تسجيل تسديد</h2></div>
         <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">اختر العميل أو المورد، ثم أدخل المبلغ وطريقة الدفع.</p>
         <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
