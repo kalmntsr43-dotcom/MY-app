@@ -387,13 +387,13 @@ export function DebtScreen({ store }: Props) {
         <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">أدخل بيانات العميل عند البيع الآجل أو متابعة رصيده.</p>
         <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <label className="text-xs font-bold text-slate-600 dark:text-slate-300">اسم العميل
-            <input className="mt-1 min-h-12 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm transition focus:border-[#0B6B65] focus:outline-none focus:ring-2 focus:ring-[#0B6B65]/10 dark:border-slate-600 dark:bg-[#0B1D30] dark:text-slate-100" placeholder="مثلاً: أحمد محمد" value={customerName} onChange={(event) => setCustomerName(event.target.value)} />
+            <input className="ui-field mt-1 text-sm" placeholder="مثلاً: أحمد محمد" value={customerName} onChange={(event) => setCustomerName(event.target.value)} />
           </label>
           <label className="text-xs font-bold text-slate-600 dark:text-slate-300">رقم الهاتف
-            <input type="tel" className="mt-1 min-h-12 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm transition focus:border-[#0B6B65] focus:outline-none focus:ring-2 focus:ring-[#0B6B65]/10 dark:border-slate-600 dark:bg-[#0B1D30] dark:text-slate-100" placeholder="7XXXXXXXX" value={customerPhone} onChange={(event) => setCustomerPhone(event.target.value)} />
+            <input type="tel" className="ui-field mt-1 text-sm" placeholder="7XXXXXXXX" value={customerPhone} onChange={(event) => setCustomerPhone(event.target.value)} />
           </label>
           <label className="text-xs font-bold text-slate-600 dark:text-slate-300">حد الدين · ر.ي
-            <input inputMode="numeric" className="mt-1 min-h-12 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm transition focus:border-[#0B6B65] focus:outline-none focus:ring-2 focus:ring-[#0B6B65]/10 dark:border-slate-600 dark:bg-[#0B1D30] dark:text-slate-100" placeholder="0 يعني بلا حد" value={creditLimit} onChange={(event) => setCreditLimit(event.target.value)} />
+            <input inputMode="numeric" className="ui-field mt-1 text-sm" placeholder="0 يعني بلا حد" value={creditLimit} onChange={(event) => setCreditLimit(event.target.value)} />
           </label>
           <button type="button" disabled={savingAction !== null} aria-busy={savingAction === 'customer'} className="ui-button ui-button-primary " onClick={addCustomer}>{savingAction === 'customer' && <span className="ui-button-spinner" aria-hidden="true" />}{savingAction === 'customer' ? 'جارٍ إضافة العميل...' : 'إضافة عميل'}</button>
         </div>
@@ -402,8 +402,8 @@ export function DebtScreen({ store }: Props) {
       {supplierAccess && <><section className="mt-6 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6 dark:border-slate-700 dark:bg-[#10243A]">
         <div className="mb-4"><p className="text-xs font-bold text-[#0B6B65]">دليل الموردين</p><h2 className="mt-1 text-lg font-bold text-[#16324F] dark:text-slate-100">تسجيل مورد جديد</h2><p className="mt-1 text-xs text-slate-500">سجّل المورد مرة واحدة، ثم اربط به فواتير الشراء والتسديدات والمرتجعات.</p></div>
         <div className="grid gap-3 sm:grid-cols-3">
-          <label className="text-xs font-bold text-slate-600 dark:text-slate-300">اسم المورد<input className="mt-1 min-h-12 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm dark:border-slate-600 dark:bg-[#0B1D30] dark:text-slate-100" placeholder="اسم المورد أو الشركة" value={supplierName} onChange={(event) => setSupplierName(event.target.value)} /></label>
-          <label className="text-xs font-bold text-slate-600 dark:text-slate-300">رقم الهاتف<input type="tel" className="mt-1 min-h-12 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm dark:border-slate-600 dark:bg-[#0B1D30] dark:text-slate-100" placeholder="اختياري" value={supplierPhone} onChange={(event) => setSupplierPhone(event.target.value)} /></label>
+          <label className="text-xs font-bold text-slate-600 dark:text-slate-300">اسم المورد<input className="ui-field mt-1 text-sm" placeholder="اسم المورد أو الشركة" value={supplierName} onChange={(event) => setSupplierName(event.target.value)} /></label>
+          <label className="text-xs font-bold text-slate-600 dark:text-slate-300">رقم الهاتف<input type="tel" className="ui-field mt-1 text-sm" placeholder="اختياري" value={supplierPhone} onChange={(event) => setSupplierPhone(event.target.value)} /></label>
           <button type="button" disabled={savingAction !== null} onClick={() => void addSupplier()} aria-busy={savingAction === 'supplier'} className="ui-button ui-button-primary self-end ">{savingAction === 'supplier' && <span className="ui-button-spinner" aria-hidden="true" />}{savingAction === 'supplier' ? 'جارٍ الحفظ...' : 'إضافة المورد'}</button>
         </div>
       </section>
@@ -418,22 +418,22 @@ export function DebtScreen({ store }: Props) {
         <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">اختر العميل أو المورد، ثم أدخل المبلغ وطريقة الدفع.</p>
         <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
           <label className="text-xs font-bold text-slate-600 dark:text-slate-300">نوع الحساب
-          <select className="mt-1 min-h-12 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm transition focus:border-[#0B6B65] focus:outline-none focus:ring-2 focus:ring-[#0B6B65]/10 dark:border-slate-600 dark:bg-[#0B1D30] dark:text-slate-100" value={partyType} onChange={(event) => { setPartyType(event.target.value as 'customer' | 'supplier'); setPartyId('') }}>
+          <select className="ui-field mt-1 text-sm" value={partyType} onChange={(event) => { setPartyType(event.target.value as 'customer' | 'supplier'); setPartyId('') }}>
             <option value="customer">عميل</option>
             {supplierAccess && <option value="supplier">مورد</option>}
           </select>
           </label>
           <label className="text-xs font-bold text-slate-600 dark:text-slate-300">العميل أو المورد
-          <select className="mt-1 min-h-12 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm transition focus:border-[#0B6B65] focus:outline-none focus:ring-2 focus:ring-[#0B6B65]/10 dark:border-slate-600 dark:bg-[#0B1D30] dark:text-slate-100" value={partyId} onChange={(event) => setPartyId(event.target.value)}>
+          <select className="ui-field mt-1 text-sm" value={partyId} onChange={(event) => setPartyId(event.target.value)}>
             <option value="">اختر {partyType === 'customer' ? 'العميل' : 'المورد'}</option>
             {parties.map((party) => <option key={party.id} value={party.id}>{party.name} · {formatMoney(party.balance)}</option>)}
           </select>
           </label>
           <label className="text-xs font-bold text-slate-600 dark:text-slate-300">مبلغ التسديد · ر.ي
-          <input inputMode="numeric" className="mt-1 min-h-12 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm transition focus:border-[#0B6B65] focus:outline-none focus:ring-2 focus:ring-[#0B6B65]/10 dark:border-slate-600 dark:bg-[#0B1D30] dark:text-slate-100" placeholder="أدخل المبلغ" value={amount} onChange={(event) => setAmount(event.target.value)} />
+          <input inputMode="numeric" className="ui-field mt-1 text-sm" placeholder="أدخل المبلغ" value={amount} onChange={(event) => setAmount(event.target.value)} />
           </label>
           <label className="text-xs font-bold text-slate-600 dark:text-slate-300">طريقة الدفع
-          <select className="mt-1 min-h-12 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm transition focus:border-[#0B6B65] focus:outline-none focus:ring-2 focus:ring-[#0B6B65]/10 dark:border-slate-600 dark:bg-[#0B1D30] dark:text-slate-100" value={paymentChannel} onChange={(event) => setPaymentChannel(event.target.value)}>
+          <select className="ui-field mt-1 text-sm" value={paymentChannel} onChange={(event) => setPaymentChannel(event.target.value)}>
             <option>نقد كاش</option>
             <option>جيب</option>
             <option>جوالي</option>
@@ -441,7 +441,7 @@ export function DebtScreen({ store }: Props) {
           </select>
           </label>
           <label className="text-xs font-bold text-slate-600 dark:text-slate-300">ملاحظة التسديد
-            <input className="mt-1 min-h-12 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm dark:border-slate-600 dark:bg-[#0B1D30] dark:text-slate-100" placeholder="اختياري · رقم فاتورة أو ملاحظة" value={paymentNote} onChange={(event) => setPaymentNote(event.target.value)} />
+            <input className="ui-field mt-1 text-sm" placeholder="اختياري · رقم فاتورة أو ملاحظة" value={paymentNote} onChange={(event) => setPaymentNote(event.target.value)} />
           </label>
           <button type="button" disabled={savingAction !== null} aria-busy={savingAction === 'payment'} className="ui-button ui-button-primary " onClick={pay}>{savingAction === 'payment' && <span className="ui-button-spinner" aria-hidden="true" />}{savingAction === 'payment' ? 'جارٍ تسجيل التسديد...' : 'تسديد'}</button>
         </div>
