@@ -60,6 +60,28 @@ try {
       await page.screenshot({path:join(output,id+'-'+width+'.png'),fullPage:true,animations:'disabled'})
       assert.equal(await heading.isVisible(),true,'Screen must remain mounted after capture')
     }
+    // Exercise actual home shortcuts, not just the fixture navigation.
+    const shortcuts = [
+      ['/pos','البيع السريع'],
+      ['/pos?payment=credit','تسجيل بيع آجل'],
+      ['/debts#collect-payment','العملاء والديون','collect-payment'],
+      ['/cash#record-expense','الصندوق','record-expense'],
+      ['/purchases#purchase-items','المشتريات والموردون','purchase-items'],
+      ['/returns#record-return','المرتجعات والإلغاء','record-return'],
+      ['/products','المنتجات'],
+      ['/inventory','المخزون والجرد'],
+    ]
+    for (const [href,title,target] of shortcuts) {
+      await page.getByRole('link',{name:'اختبار الرئيسية',exact:true}).click()
+      await page.getByRole('heading',{level:1,name:'متجر الاختبار المعزول',exact:true}).waitFor()
+      const link = page.locator('.daily-gateway-list').locator('a[href="'+href+'"]')
+      await link.click()
+      await page.getByRole('heading',{level:1,name:title,exact:true}).waitFor()
+      if (target) {
+        await page.locator('#'+target).waitFor({state:'visible'})
+        await page.waitForFunction(id => document.activeElement?.id === id,target)
+      }
+    }
     assert.deepEqual(await page.evaluate(()=>window.stage3Snapshot()),initial,'Discovery must not mutate seeded business records')
     assert.deepEqual(errors,[])
     await context.close()
@@ -68,4 +90,7 @@ try {
   await writeFile(join(output,'measurements.json'),JSON.stringify(observations,null,2))
   await browser.close()
 }
-console.log('Design discovery baseline captured (measurements are observations, not visual acceptance).')
+assert.equal(observations.length,27,'Every screen and width must be measured')
+assert.deepEqual(observations.filter(item=>item.direction !== 'rtl'),[],'All tested screens must preserve RTL')
+assert.deepEqual(observations.filter(item=>item.overflow > 0),[],'No document-level horizontal overflow at tested widths')
+console.log('Design discovery baseline captured: 27 RTL and overflow checks; 24 actual home shortcut navigations; no business record mutations.')

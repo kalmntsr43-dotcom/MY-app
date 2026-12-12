@@ -57,27 +57,27 @@ async function start() {
     closes: await db.dayCloses.where('storeId').equals(store.id).toArray(),
   }) })
   createRoot(document.getElementById('root')!).render(
-    <MemoryRouter initialEntries={['/sales']}>
+    <MemoryRouter initialEntries={['/pos']}>
       <nav aria-label="مسارات الاختبار" className="flex flex-wrap gap-4 p-3">
-        <Link to="/home">اختبار الرئيسية</Link>
+        <Link to="/">اختبار الرئيسية</Link>
         <Link to="/products">اختبار المنتجات</Link>
-        <Link to="/sales">اختبار البيع</Link>
+        <Link to="/pos">اختبار البيع</Link>
         <Link to="/purchases">اختبار الشراء</Link>
         <Link to="/inventory">اختبار المخزون</Link>
         <Link to="/returns">اختبار المرتجع</Link>
         <Link to="/cash">اختبار الصندوق</Link>
-        <Link to="/debt">اختبار الديون</Link>
+        <Link to="/debts">اختبار الديون</Link>
         <Link to="/reports">اختبار التقارير</Link>
       </nav>
       <Routes>
-        <Route path="/home" element={<HomeDashboard store={store} />} />
+        <Route path="/" element={<HomeDashboard store={store} />} />
         <Route path="/products" element={<ProductsScreen store={store} />} />
-        <Route path="/sales" element={<QuickSaleScreen store={store} />} />
+        <Route path="/pos" element={<QuickSaleScreen store={store} />} />
         <Route path="/purchases" element={<PurchasesScreen store={store} />} />
         <Route path="/inventory" element={<InventoryScreen store={store} />} />
         <Route path="/returns" element={<ReturnsScreen store={store} />} />
         <Route path="/cash" element={<CashScreen store={store} />} />
-        <Route path="/debt" element={<DebtScreen store={store} />} />
+        <Route path="/debts" element={<DebtScreen store={store} />} />
         <Route path="/reports" element={<ReportsScreen store={store} />} />
       </Routes>
     </MemoryRouter>,

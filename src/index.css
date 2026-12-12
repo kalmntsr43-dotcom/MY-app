@@ -1452,7 +1452,8 @@ textarea.ui-field { resize:vertical; }
   content:"";
   position:absolute;
   z-index:-1;
-  inset:-18px -10px 0;
+  /* Decorative background must not enlarge the document scroll area. */
+  inset:0;
   border-radius:34px;
   pointer-events:none;
   background:
