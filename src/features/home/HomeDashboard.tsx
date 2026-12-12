@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
 import { NavLink } from 'react-router-dom'
 import {
   AlertTriangle, ArrowLeft, CircleDollarSign,
@@ -33,6 +33,7 @@ const shortcuts = [
 ]
 
 export function HomeDashboard({ store }: Props) {
+  const heroGradientId = useId()
   const [data, setData] = useState<DashboardData>(emptyData)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -82,13 +83,13 @@ export function HomeDashboard({ store }: Props) {
         <div aria-hidden="true" className="dashboard-hero-art pointer-events-none absolute inset-y-0 left-0 w-[48%] overflow-hidden">
           <svg focusable="false" viewBox="0 0 520 300" className="h-full w-full" fill="none">
             <defs>
-              <linearGradient id="dashboard-glass" x1="0" y1="0" x2="1" y2="1"><stop stopColor="#D8F5E9" stopOpacity=".26"/><stop offset="1" stopColor="#D8F5E9" stopOpacity=".02"/></linearGradient>
+              <linearGradient id={heroGradientId} x1="0" y1="0" x2="1" y2="1"><stop stopColor="#D8F5E9" stopOpacity=".26"/><stop offset="1" stopColor="#D8F5E9" stopOpacity=".02"/></linearGradient>
             </defs>
             <circle cx="390" cy="145" r="118" stroke="#D8F5E9" strokeOpacity=".13"/>
             <circle cx="390" cy="145" r="88" stroke="#D8F5E9" strokeOpacity=".18" strokeDasharray="3 9"/>
             <path d="M260 240 330 190 380 210 455 112 520 135" stroke="#B8E8D6" strokeWidth="2" strokeOpacity=".38"/>
-            <path d="M260 240 330 190 380 210 455 112 520 135V300H260Z" fill="url(#dashboard-glass)"/>
-            <rect x="350" y="72" width="94" height="126" rx="18" fill="url(#dashboard-glass)" stroke="#D8F5E9" strokeOpacity=".35"/>
+            <path d="M260 240 330 190 380 210 455 112 520 135V300H260Z" fill={`url(#${heroGradientId})`}/>
+            <rect x="350" y="72" width="94" height="126" rx="18" fill={`url(#${heroGradientId})`} stroke="#D8F5E9" strokeOpacity=".35"/>
             <path d="M370 165V143 M397 165V121 M424 165V101" stroke="#D8F5E9" strokeWidth="8" strokeLinecap="round"/>
             <circle cx="455" cy="112" r="5" fill="#8EDDF2"/>
           </svg>
@@ -101,10 +102,10 @@ export function HomeDashboard({ store }: Props) {
             <h1 className="mt-4 max-w-2xl text-3xl font-black leading-tight tracking-tight sm:text-4xl lg:text-[2.7rem]">{store.name}</h1>
             <p className="mt-2 max-w-xl text-sm leading-7 text-white/70">كل حركة محلك المهمة، واضحة وفي متناول يدك.</p>
           </div>
-          <NavLink to="/pos" className="dashboard-primary-action group inline-flex min-h-14 shrink-0 items-center justify-center gap-3 rounded-2xl bg-gradient-to-br from-[#D9F8F2] via-[#BCEAF4] to-[#DCD6FF] px-6 text-base font-black text-[#14213D] shadow-[0_12px_28px_rgba(0,0,0,.16)] transition hover:-translate-y-1 hover:bg-white focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-white">
-            <span className="grid h-8 w-8 place-items-center rounded-xl bg-[#14213D] text-white"><ShoppingCart size={17}/></span>
+          <NavLink to="/pos" className="dashboard-primary-action group inline-flex min-h-14 shrink-0 items-center justify-center gap-3 rounded-2xl bg-gradient-to-br from-[#D9F8F2] via-[#C5F0E5] to-[#A9E6D6] px-6 text-base font-black text-[#14213D] shadow-[0_12px_28px_rgba(0,0,0,.16)] transition hover:-translate-y-1 hover:bg-white focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-white">
+            <span className="grid h-8 w-8 place-items-center rounded-xl bg-[#14213D] text-white"><ShoppingCart size={17} aria-hidden="true" /></span>
             ابدأ البيع الآن
-            <ArrowLeft size={18} className="transition-transform group-hover:-translate-x-1"/>
+            <ArrowLeft size={18} aria-hidden="true" className="transition-transform group-hover:-translate-x-1"/>
           </NavLink>
         </div>
         <div className="dashboard-hero-footer relative z-10 mt-7 flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-white/15 pt-4 text-xs font-semibold text-white/65">
