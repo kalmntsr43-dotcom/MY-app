@@ -398,9 +398,9 @@ export function PurchasesScreen({ store }: Props) {
   }
 
   return (
-    <main className="page-purchases mx-auto w-full max-w-6xl px-3 py-5 sm:px-5 md:px-8">
+    <main className="page-purchases premium-finance-page mx-auto w-full max-w-6xl px-3 py-5 sm:px-5 md:px-8">
       <PendingOperationIntents intents={pendingIntents} onDiscard={discardPending} onAcknowledge={acknowledgeCompleted} />
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="premium-page-header flex flex-wrap items-center justify-between gap-3">
         <div>
           <p className="text-xs font-bold text-[#0B6B65]">التوريد وإدارة تكلفة البضاعة</p>
           <h1 className="mt-1 text-3xl font-bold tracking-tight text-[#16324F] dark:text-slate-100">المشتريات والموردون</h1>
