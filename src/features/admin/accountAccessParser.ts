@@ -1,4 +1,6 @@
 export interface AccountAccessRow {
+  is_test_account?: boolean
+  is_admin?: boolean
   user_id: string
   email: string
   status: 'active' | 'blocked'
@@ -71,7 +73,10 @@ export function parseAccountAccessRows(value: unknown, now = Date.now()): Accoun
       throw new Error(`حالة صلاحية الحساب رقم ${index + 1} متعارضة.`)
     }
 
+    if ((item.is_test_account !== undefined && typeof item.is_test_account !== 'boolean') || (item.is_admin !== undefined && typeof item.is_admin !== 'boolean')) throw new Error('تصنيف الحساب غير صالح.')
     return {
+      ...(typeof item.is_test_account === 'boolean' ? { is_test_account: item.is_test_account } : {}),
+      ...(typeof item.is_admin === 'boolean' ? { is_admin: item.is_admin } : {}),
       user_id: userId,
       email,
       status,
