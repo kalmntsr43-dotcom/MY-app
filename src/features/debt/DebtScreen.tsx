@@ -97,6 +97,7 @@ export function DebtScreen({ store }: Props) {
       const party = command.partyType === 'customer'
         ? await db.customers.get(command.partyId)
         : await db.suppliers.get(command.partyId)
+      if (!active) return
       if (!party || party.storeId !== store.id) {
         setError('العميل أو المورد المرتبط بمسودة التسديد غير متاح لهذا المحل.')
         return
@@ -415,9 +416,9 @@ export function DebtScreen({ store }: Props) {
         <article className="rounded-2xl border border-amber-200 bg-amber-50 p-4 dark:border-amber-300/20 dark:bg-amber-300/[0.06]"><p className="text-xs text-amber-800 dark:text-amber-200">إجمالي مستحقات الموردين</p><p className="mt-2 text-2xl font-black tabular-nums text-amber-950 dark:text-amber-100">{formatMoney(supplierTotals.balance)}</p></article>
       </section></>}
 
-      <section id="collect-payment" tabIndex={-1} style={{ scrollMarginTop: 'calc(var(--workspace-header-height, 68px) + 16px)' }} className="mt-6 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6 dark:border-slate-700 dark:bg-[#10243A]">
-        <div className="mb-5"><p className="text-xs font-bold text-[#0B6B65]">تحصيل المستحقات</p><h2 className="mt-1 text-lg font-bold text-[#16324F] dark:text-slate-100">تسجيل تسديد</h2></div>
-        <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">اختر العميل أو المورد، ثم أدخل المبلغ وطريقة الدفع.</p>
+      <section id="collect-payment" tabIndex={-1} aria-labelledby="collect-payment-title" style={{ scrollMarginTop: 'calc(var(--workspace-header-height, 68px) + 16px)' }} className="ui-surface mt-6 min-w-0 rounded-3xl p-4 sm:p-6">
+        <div className="mb-5"><p className="text-xs font-bold text-[var(--ds-muted)]">تحصيل المستحقات</p><h2 id="collect-payment-title" className="mt-1 text-lg font-bold text-[var(--ds-ink)]">{partyType === 'customer' ? 'تحصيل دين من عميل' : 'تسديد مستحقات مورد'}</h2></div>
+        <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{partyType === 'customer' ? 'اختر العميل، ثم أدخل المبلغ المستلم وطريقة الدفع.' : 'اختر المورد، ثم أدخل المبلغ المدفوع وطريقة الدفع.'}</p>
         <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
           <label className="text-xs font-bold text-slate-600 dark:text-slate-300">نوع الحساب
           <select className="ui-field mt-1 text-sm" value={partyType} onChange={(event) => { setPartyType(event.target.value as 'customer' | 'supplier'); setPartyId('') }}>
@@ -425,8 +426,8 @@ export function DebtScreen({ store }: Props) {
             {supplierAccess && <option value="supplier">مورد</option>}
           </select>
           </label>
-          <label className="text-xs font-bold text-slate-600 dark:text-slate-300">العميل أو المورد
-          <select className="ui-field mt-1 text-sm" value={partyId} onChange={(event) => setPartyId(event.target.value)}>
+          <label className="text-xs font-bold text-slate-600 dark:text-slate-300">{partyType === 'customer' ? 'العميل' : 'المورد'}
+          <select aria-required="true" className="ui-field mt-1 text-sm" value={partyId} onChange={(event) => setPartyId(event.target.value)}>
             <option value="">اختر {partyType === 'customer' ? 'العميل' : 'المورد'}</option>
             {parties.map((party) => <option key={party.id} value={party.id}>{party.name} · {formatMoney(party.balance)}</option>)}
           </select>
