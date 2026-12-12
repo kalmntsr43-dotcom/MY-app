@@ -98,7 +98,7 @@ function DatabaseLifecycleNoticeBanner() {
             ? 'أغلق أو حدّث التبويبات الأخرى المفتوحة للتطبيق حتى تكتمل الترقية. سيواصل هذا التبويب الانتظار تلقائياً؛ لا تمسح بيانات المتصفح ولا تحذف التخزين.'
             : 'يحتاج التطبيق إلى إعادة تحميل بعد اكتمال الترقية. بيانات المحل لم تُحذف.'}
         </p>
-        <button type="button" onClick={() => window.location.reload()} className="mt-3 min-h-10 rounded-xl bg-[#0f2a47] px-4 font-bold text-white">
+        <button type="button" onClick={() => window.location.reload()} className="ui-button ui-button-primary mt-3">
           إعادة تحميل التطبيق
         </button>
       </div>
@@ -111,7 +111,7 @@ function LoadingWorkspace() {
       <DatabaseLifecycleNoticeBanner />
     <div dir="rtl" role="status" aria-live="polite" className="flex min-h-[55vh] items-center justify-center p-6">
       <div className="w-full max-w-sm rounded-3xl border border-slate-200 bg-white p-6 text-center shadow-sm">
-        <div aria-hidden="true" className="mx-auto mb-4 h-9 w-9 animate-spin rounded-full border-4 border-slate-200 border-t-[#0F766E]" />
+        <div aria-hidden="true" className="mx-auto mb-4 h-9 w-9 motion-safe:animate-spin rounded-full border-4 border-[var(--ds-line)] border-t-[var(--control-primary)]" />
         <p className="font-bold text-slate-800">نجهّز مساحة المحل...</p>
         <p className="mt-1 text-sm text-slate-500">لحظات ونفتح لك بيانات محلك</p>
       </div>
@@ -128,8 +128,8 @@ function WorkspaceError({ message, retry, signOut }: { message: string; retry: (
       <div className="w-full max-w-md rounded-3xl border border-red-100 bg-white p-6 text-center shadow-sm">
         <h1 className="text-lg font-extrabold text-red-800">تعذّر فتح بيانات المحل</h1>
         <p className="mt-3 text-sm leading-7 text-slate-600">{message}</p>
-        <button type="button" onClick={retry} className="mt-5 min-h-12 rounded-xl bg-[#0f2a47] px-6 font-bold text-white">إعادة المحاولة</button>
-        {signOut && <button type="button" onClick={signOut} className="mt-3 block w-full rounded-xl border px-4 py-3 font-bold">تسجيل الخروج</button>}
+        <button type="button" onClick={retry} className="ui-button ui-button-primary mt-5">إعادة المحاولة</button>
+        {signOut && <button type="button" onClick={signOut} className="ui-button ui-button-secondary mt-3 w-full">تسجيل الخروج</button>}
         <a className="mt-4 block text-sm font-bold underline text-[#0f2a47]" href="/recover-device">استعادة نسخة الجهاز نفسه قبل التنزيل</a>
         <a className="mt-4 block text-sm font-bold underline text-[#0f2a47]" href="/review-legacy">مراجعة نسخة النقل وفتح المحل السحابي</a>
       </div>
@@ -607,7 +607,7 @@ export default function ShopWorkspace({ offlineAccess, onOfflineLock }: {
                 ))}
               </select>
             )}
-            <button type="button" onClick={toggleDark} aria-label={dark ? "تفعيل الوضع النهاري" : "تفعيل الوضع الليلي"} aria-pressed={dark} title={dark ? "الوضع النهاري" : "الوضع الليلي"} className="flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 bg-white text-[#0f2a47] transition hover:bg-slate-50 dark:border-slate-600 dark:bg-slate-800 dark:text-teal-200 dark:hover:bg-slate-700">{dark ? <Sun size={18} /> : <Moon size={18} />}</button>
+            <button type="button" onClick={toggleDark} aria-label={dark ? "تفعيل الوضع النهاري" : "تفعيل الوضع الليلي"} aria-pressed={dark} title={dark ? "الوضع النهاري" : "الوضع الليلي"} className="flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 bg-white text-[#0f2a47] transition hover:bg-slate-50 dark:border-slate-600 dark:bg-slate-800 dark:text-teal-200 dark:hover:bg-slate-700">{dark ? <Sun size={18} aria-hidden="true" /> : <Moon size={18} aria-hidden="true" />}</button>
             {!offlineAccess && <NavLink to="/settings" aria-label="إعدادات المحل" className="flex min-h-10 items-center gap-2 rounded-xl border border-slate-200 px-3 text-xs font-bold text-slate-700 transition hover:bg-slate-50">
               <Settings size={16} /><span className="hidden sm:inline">الإعدادات</span>
             </NavLink>}
@@ -723,7 +723,7 @@ export default function ShopWorkspace({ offlineAccess, onOfflineLock }: {
               </NavLink>
             )
           })}
-          <button ref={moreTriggerRef} type="button" onClick={() => setMoreOpen((value) => !value)} aria-haspopup="dialog" aria-expanded={moreOpen} aria-controls="mobile-more-menu" className={`flex min-h-14 flex-col items-center justify-center gap-1 rounded-xl text-[10px] font-extrabold transition ${moreOpen || hasMoreActive ? 'bg-[#0f2a47] text-white' : 'text-slate-500 hover:bg-slate-50'}`}>
+          <button ref={moreTriggerRef} type="button" onClick={() => setMoreOpen((value) => !value)} aria-haspopup="dialog" aria-expanded={moreOpen} aria-controls={moreOpen ? "mobile-more-menu" : undefined} className={`flex min-h-14 flex-col items-center justify-center gap-1 rounded-xl text-[10px] font-extrabold transition ${moreOpen || hasMoreActive ? 'bg-[#0f2a47] text-white' : 'text-slate-500 hover:bg-slate-50'}`}>
             {moreOpen ? <X size={19} /> : <Menu size={19} />}
             المزيد
           </button>
@@ -732,13 +732,13 @@ export default function ShopWorkspace({ offlineAccess, onOfflineLock }: {
 
       {moreOpen && (
         <div className="workspace-more-overlay fixed inset-0 z-50 bg-slate-950/35 lg:hidden" onClick={() => setMoreOpen(false)}>
-          <section ref={moreDialogRef} id="mobile-more-menu" role="dialog" aria-modal="true" aria-labelledby="mobile-more-title" className="mobile-menu-sheet absolute inset-x-3 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] max-h-[72vh] overflow-y-auto rounded-[24px] border border-slate-200 bg-white p-4 shadow-[0_18px_55px_rgba(15,34,56,0.18)]" onClick={(event) => event.stopPropagation()}>
+          <section ref={moreDialogRef} id="mobile-more-menu" role="dialog" aria-modal="true" aria-labelledby="mobile-more-title" className="mobile-menu-sheet absolute inset-x-3 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] max-h-[72vh] max-h-[72dvh] overflow-y-auto rounded-[24px] border border-slate-200 bg-white p-4 shadow-[0_18px_55px_rgba(15,34,56,0.18)]" onClick={(event) => event.stopPropagation()}>
             <div className="mb-3 flex items-center justify-between">
               <div>
                 <h2 id="mobile-more-title" className="font-black text-slate-900">كل أقسام المحل</h2>
                 <p className="mt-1 text-xs text-slate-500">اختر القسم الذي تريد العمل فيه</p>
               </div>
-              <button ref={moreCloseRef} type="button" onClick={() => setMoreOpen(false)} aria-label="إغلاق قائمة الأقسام" className="flex h-10 w-10 items-center justify-center rounded-xl bg-slate-100 text-slate-600"><X size={18} /></button>
+              <button ref={moreCloseRef} type="button" onClick={() => setMoreOpen(false)} aria-label="إغلاق قائمة الأقسام" className="flex h-10 w-10 items-center justify-center rounded-xl bg-slate-100 text-slate-600"><X size={18} aria-hidden="true" /></button>
             </div>
             <div className="space-y-5">
               {visibleNavigationGroups.map((group) => {
