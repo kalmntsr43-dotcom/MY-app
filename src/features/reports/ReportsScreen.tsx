@@ -443,10 +443,10 @@ export function ReportsScreen({ store }: Props) {
               <div className="report-table-scroll min-w-0 max-w-full overflow-x-auto" tabIndex={0} role="region" aria-label="جدول الأصناف التي تحتاج إعادة طلب، قابل للتمرير أفقياً">
                 <table className="min-w-[620px] w-full text-start text-sm">
                   <thead><tr className="bg-amber-50 text-xs text-amber-900 dark:bg-amber-950/30 dark:text-amber-100">
-                    <th className="px-4 py-3 font-semibold">الصنف / الخيار</th><th className="px-4 py-3 font-semibold">الرصيد الحالي</th><th className="px-4 py-3 font-semibold">حد إعادة الطلب</th><th className="px-4 py-3 font-semibold">النقص</th>
+                    <th scope="col" className="px-4 py-3 font-semibold">الصنف / الخيار</th><th scope="col" className="px-4 py-3 font-semibold">الرصيد الحالي</th><th scope="col" className="px-4 py-3 font-semibold">حد إعادة الطلب</th><th scope="col" className="px-4 py-3 font-semibold">النقص</th>
                   </tr></thead>
                   <tbody>{report.lowStockAnalysis.map(item => (
-                    <tr key={item.key} className="border-t border-slate-100 dark:border-slate-700">
+                    <tr key={item.key} className="border-t border-[var(--ds-line)]">
                       <td className="px-4 py-3 font-bold">{item.productName}{item.variantLabel && <span className="block text-xs font-normal text-slate-500">{item.variantLabel}</span>}</td>
                       <td className="px-4 py-3 tabular-nums">{item.quantity}</td><td className="px-4 py-3 tabular-nums">{item.reorderLevel}</td><td className="px-4 py-3 font-bold tabular-nums text-amber-700 dark:text-amber-300">{item.shortage}</td>
                     </tr>
@@ -554,8 +554,8 @@ export function ReportsScreen({ store }: Props) {
           </section>
 
           {report.payrollByEmployee !== null && (
-            <section className="mt-7 overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-[#10243A]">
-              <div className="border-b border-slate-100 px-5 py-4 dark:border-slate-700">
+            <section className="ui-surface mt-7 min-w-0 overflow-hidden rounded-3xl">
+              <div className="border-b border-[var(--ds-line)] px-5 py-4">
                 <h2 className="font-bold text-[#16324F] dark:text-slate-100">تفصيل أجور الموظفين</h2>
                 <p className="mt-1 text-xs leading-6 text-slate-500">مصروف الأجور = الاستحقاقات والمكافآت ناقص الخصومات. المدفوعات والسلف تعرض منفصلة ولا تضاف مرة ثانية إلى المصروف.</p>
                 <p className="mt-2 text-sm font-bold">إجمالي مصروف الأجور للفترة: {formatMoney(report.payrollExpense ?? 0)}</p>
@@ -565,12 +565,12 @@ export function ReportsScreen({ store }: Props) {
               ) : (
                 <div className="report-table-scroll min-w-0 max-w-full overflow-x-auto" tabIndex={0} role="region" aria-label="جدول أجور الموظفين، قابل للتمرير أفقياً">
                   <table className="min-w-[900px] w-full text-start text-sm">
-                    <thead><tr className="bg-slate-50 text-xs text-slate-500 dark:bg-white/5 dark:text-slate-300">
-                      <th className="px-4 py-3 font-semibold">الموظف</th><th className="px-4 py-3 font-semibold">الاستحقاقات</th><th className="px-4 py-3 font-semibold">الخصومات</th><th className="px-4 py-3 font-semibold">مصروف الأجور</th><th className="px-4 py-3 font-semibold">المدفوع</th><th className="px-4 py-3 font-semibold">السلف المصروفة</th><th className="px-4 py-3 font-semibold">تسويات السلف</th><th className="px-4 py-3 font-semibold">حركات</th>
+                    <thead><tr className="bg-[var(--ds-surface-soft)] text-xs text-[var(--ds-muted)]">
+                      <th scope="col" className="px-4 py-3 font-semibold">الموظف</th><th scope="col" className="px-4 py-3 font-semibold">الاستحقاقات</th><th scope="col" className="px-4 py-3 font-semibold">الخصومات</th><th scope="col" className="px-4 py-3 font-semibold">مصروف الأجور</th><th scope="col" className="px-4 py-3 font-semibold">المدفوع</th><th scope="col" className="px-4 py-3 font-semibold">السلف المصروفة</th><th scope="col" className="px-4 py-3 font-semibold">تسويات السلف</th><th scope="col" className="px-4 py-3 font-semibold">حركات</th>
                     </tr></thead>
                     <tbody>{report.payrollByEmployee.map((item) => (
-                      <tr key={item.employeeId} className="border-t border-slate-100 dark:border-slate-700">
-                        <td className="px-4 py-3.5 font-bold">{item.name}{item.jobTitle && <span className="block text-xs font-normal text-slate-500">{item.jobTitle}</span>}</td>
+                      <tr key={item.employeeId} className="border-t border-[var(--ds-line)]">
+                        <th scope="row" className="px-4 py-3.5 text-start font-bold">{item.name}{item.jobTitle && <span className="block text-xs font-normal text-slate-500">{item.jobTitle}</span>}</th>
                         <td className="px-4 py-3.5 tabular-nums">{formatMoney(item.earned)}</td>
                         <td className="px-4 py-3.5 tabular-nums">{formatMoney(item.deductions)}</td>
                         <td className="px-4 py-3.5 font-bold tabular-nums">{formatMoney(item.payrollExpense)}</td>
@@ -586,20 +586,20 @@ export function ReportsScreen({ store }: Props) {
             </section>
           )}
 
-          <section className="mt-7 overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-[#10243A]">
-            <div className="flex items-center justify-between gap-3 border-b border-slate-100 px-5 py-4 dark:border-slate-700">
+          <section className="ui-surface mt-7 min-w-0 overflow-hidden rounded-3xl">
+            <div className="flex items-center justify-between gap-3 border-b border-[var(--ds-line)] px-5 py-4">
               <div><h2 className="font-bold text-[#16324F] dark:text-slate-100">الكمية المباعة لكل صنف</h2><p className="mt-1 text-xs text-slate-500">الكميات المباعة بعد خصم المرتجعات؛ تفاصيل الخيارات تظهر في تحليل المقاسات والألوان والموديلات</p></div>
-              <span className="grid h-10 w-10 place-items-center rounded-xl bg-[#EAF0F5] text-[#16324F] dark:bg-white/5 dark:text-slate-200"><Package size={19}/></span>
+              <span className="grid h-10 w-10 place-items-center rounded-xl bg-[#EAF0F5] text-[#16324F] dark:bg-white/5 dark:text-slate-200"><Package size={19} aria-hidden="true"/></span>
             </div>
             {report.productQuantities.length === 0 ? (
               <p className="m-4 rounded-2xl border border-dashed border-slate-300 p-8 text-center text-sm text-slate-500 dark:border-slate-600">لا توجد مبيعات في هذه الفترة</p>
             ) : (
               <div className="report-table-scroll min-w-0 max-w-full overflow-x-auto" tabIndex={0} role="region" aria-label="جدول كميات المنتجات المباعة، قابل للتمرير أفقياً">
                 <table className="min-w-full text-start text-sm">
-                  <thead><tr className="bg-slate-50 text-xs text-slate-500 dark:bg-white/5 dark:text-slate-300"><th className="px-5 py-3 font-semibold">المنتج</th><th className="px-5 py-3 font-semibold">الكمية الصافية</th></tr></thead>
+                  <thead><tr className="bg-[var(--ds-surface-soft)] text-xs text-[var(--ds-muted)]"><th scope="col" className="px-5 py-3 font-semibold">المنتج</th><th scope="col" className="px-5 py-3 font-semibold">الكمية الصافية</th></tr></thead>
                   <tbody>
                     {report.productQuantities.map((item) => (
-                      <tr key={item.productId} className="border-t border-slate-100 dark:border-slate-700"><td className="px-5 py-3.5 font-medium text-slate-700 dark:text-slate-200">{item.name}</td><td className="px-5 py-3.5 font-bold tabular-nums text-[#16324F] dark:text-slate-100">{item.quantity}</td></tr>
+                      <tr key={item.productId} className="border-t border-[var(--ds-line)]"><td className="px-5 py-3.5 font-medium text-slate-700 dark:text-slate-200">{item.name}</td><td className="px-5 py-3.5 font-bold tabular-nums text-[#16324F] dark:text-slate-100">{item.quantity}</td></tr>
                     ))}
                   </tbody>
                 </table>
@@ -615,11 +615,11 @@ export function ReportsScreen({ store }: Props) {
               </div>
               <div className="report-table-scroll min-w-0 max-w-full overflow-x-auto" tabIndex={0} role="region" aria-label="جدول حركة المخزون حسب الصنف، قابل للتمرير أفقياً">
                 <table className="min-w-[1120px] w-full text-start text-sm">
-                  <thead><tr className="bg-slate-50 text-xs text-slate-500 dark:bg-white/5 dark:text-slate-300">
-                    <th className="px-3 py-3 font-semibold">الصنف</th><th className="px-3 py-3 font-semibold">افتتاحي</th><th className="px-3 py-3 font-semibold">شراء</th><th className="px-3 py-3 font-semibold">بيع</th><th className="px-3 py-3 font-semibold">مرتجع بيع</th><th className="px-3 py-3 font-semibold">مرتجع شراء</th><th className="px-3 py-3 font-semibold">تالف</th><th className="px-3 py-3 font-semibold">جرد</th><th className="px-3 py-3 font-semibold">إلغاء بيع</th><th className="px-3 py-3 font-semibold">إلغاء شراء</th><th className="px-3 py-3 font-semibold">صافي التغير</th><th className="px-3 py-3 font-semibold">أثر التكلفة</th>
+                  <thead><tr className="bg-[var(--ds-surface-soft)] text-xs text-[var(--ds-muted)]">
+                    <th scope="col" className="px-3 py-3 font-semibold">الصنف</th><th scope="col" className="px-3 py-3 font-semibold">افتتاحي</th><th scope="col" className="px-3 py-3 font-semibold">شراء</th><th scope="col" className="px-3 py-3 font-semibold">بيع</th><th scope="col" className="px-3 py-3 font-semibold">مرتجع بيع</th><th scope="col" className="px-3 py-3 font-semibold">مرتجع شراء</th><th scope="col" className="px-3 py-3 font-semibold">تالف</th><th scope="col" className="px-3 py-3 font-semibold">جرد</th><th scope="col" className="px-3 py-3 font-semibold">إلغاء بيع</th><th scope="col" className="px-3 py-3 font-semibold">إلغاء شراء</th><th scope="col" className="px-3 py-3 font-semibold">صافي التغير</th><th scope="col" className="px-3 py-3 font-semibold">أثر التكلفة</th>
                   </tr></thead>
                   <tbody>{report.stockMovementAnalysis.map((item) => (
-                    <tr key={item.productId} className="border-t border-slate-100 dark:border-slate-700">
+                    <tr key={item.productId} className="border-t border-[var(--ds-line)]">
                       <td className="px-3 py-3.5 font-bold">{item.productName}<span className="block text-[10px] font-normal text-slate-500">{item.movementCount} حركة</span></td>
                       <td className="px-3 py-3.5 tabular-nums">{item.byType.opening}</td><td className="px-3 py-3.5 tabular-nums">{item.byType.purchase}</td><td className="px-3 py-3.5 tabular-nums">{item.byType.sale}</td>
                       <td className="px-3 py-3.5 tabular-nums">{item.byType.sale_return}</td><td className="px-3 py-3.5 tabular-nums">{item.byType.purchase_return}</td><td className="px-3 py-3.5 tabular-nums">{item.byType.damage}</td>
@@ -640,11 +640,11 @@ export function ReportsScreen({ store }: Props) {
               </div>
               <div className="report-table-scroll min-w-0 max-w-full overflow-x-auto" tabIndex={0} role="region" aria-label="جدول حركة المخزون حسب الخيارات، قابل للتمرير أفقياً">
                 <table className="min-w-[980px] w-full text-start text-sm">
-                  <thead><tr className="bg-slate-50 text-xs text-slate-500 dark:bg-white/5 dark:text-slate-300">
-                    <th className="px-4 py-3 font-semibold">المنتج والخيار</th><th className="px-4 py-3 font-semibold">شراء</th><th className="px-4 py-3 font-semibold">بيع</th><th className="px-4 py-3 font-semibold">مرتجع بيع</th><th className="px-4 py-3 font-semibold">مرتجع شراء</th><th className="px-4 py-3 font-semibold">تالف</th><th className="px-4 py-3 font-semibold">جرد</th><th className="px-4 py-3 font-semibold">صافي التغير</th><th className="px-4 py-3 font-semibold">أثر التكلفة</th>
+                  <thead><tr className="bg-[var(--ds-surface-soft)] text-xs text-[var(--ds-muted)]">
+                    <th scope="col" className="px-4 py-3 font-semibold">المنتج والخيار</th><th scope="col" className="px-4 py-3 font-semibold">شراء</th><th scope="col" className="px-4 py-3 font-semibold">بيع</th><th scope="col" className="px-4 py-3 font-semibold">مرتجع بيع</th><th scope="col" className="px-4 py-3 font-semibold">مرتجع شراء</th><th scope="col" className="px-4 py-3 font-semibold">تالف</th><th scope="col" className="px-4 py-3 font-semibold">جرد</th><th scope="col" className="px-4 py-3 font-semibold">صافي التغير</th><th scope="col" className="px-4 py-3 font-semibold">أثر التكلفة</th>
                   </tr></thead>
                   <tbody>{report.variantStockMovementAnalysis.map(item => (
-                    <tr key={item.variantId} className="border-t border-slate-100 dark:border-slate-700">
+                    <tr key={item.variantId} className="border-t border-[var(--ds-line)]">
                       <td className="px-4 py-3 font-bold">{item.productName}<span className="block text-xs font-normal text-slate-500">{item.variantLabel} · {item.movementCount} حركة</span></td>
                       <td className="px-4 py-3 tabular-nums">{item.byType.purchase}</td><td className="px-4 py-3 tabular-nums">{item.byType.sale}</td><td className="px-4 py-3 tabular-nums">{item.byType.sale_return}</td>
                       <td className="px-4 py-3 tabular-nums">{item.byType.purchase_return}</td><td className="px-4 py-3 tabular-nums">{item.byType.damage}</td><td className="px-4 py-3 tabular-nums">{item.byType.count}</td>
@@ -666,11 +666,11 @@ export function ReportsScreen({ store }: Props) {
             ) : (
               <div className="report-table-scroll min-w-0 max-w-full overflow-x-auto" tabIndex={0} role="region" aria-label="جدول الربحية حسب التصنيف، قابل للتمرير أفقياً">
                 <table className="min-w-[760px] w-full text-start text-sm">
-                  <thead><tr className="bg-slate-50 text-xs text-slate-500 dark:bg-white/5 dark:text-slate-300">
-                    <th className="px-4 py-3 font-semibold">التصنيف</th><th className="px-4 py-3 font-semibold">صافي الكمية</th><th className="px-4 py-3 font-semibold">صافي المبيعات</th><th className="px-4 py-3 font-semibold">صافي التكلفة</th><th className="px-4 py-3 font-semibold">مجمل الربح</th>
+                  <thead><tr className="bg-[var(--ds-surface-soft)] text-xs text-[var(--ds-muted)]">
+                    <th scope="col" className="px-4 py-3 font-semibold">التصنيف</th><th scope="col" className="px-4 py-3 font-semibold">صافي الكمية</th><th scope="col" className="px-4 py-3 font-semibold">صافي المبيعات</th><th scope="col" className="px-4 py-3 font-semibold">صافي التكلفة</th><th scope="col" className="px-4 py-3 font-semibold">مجمل الربح</th>
                   </tr></thead>
                   <tbody>{report.categoryProfitability.map((item) => (
-                    <tr key={item.key} className="border-t border-slate-100 dark:border-slate-700">
+                    <tr key={item.key} className="border-t border-[var(--ds-line)]">
                       <td className="px-4 py-3.5 font-bold text-slate-800 dark:text-slate-100">{item.name}{item.unknownCostLines > 0 && <span className="mr-2 rounded-full bg-amber-100 px-2 py-1 text-[10px] text-amber-800 dark:bg-amber-400/10 dark:text-amber-200">تكلفة ناقصة</span>}</td>
                       <td className="px-4 py-3.5 tabular-nums">{item.netQuantity}</td>
                       <td className="px-4 py-3.5 font-semibold tabular-nums">{formatMoney(item.netSales)}</td>
@@ -693,11 +693,11 @@ export function ReportsScreen({ store }: Props) {
             ) : (
               <div className="report-table-scroll min-w-0 max-w-full overflow-x-auto" tabIndex={0} role="region" aria-label="جدول ربحية الخيارات، قابل للتمرير أفقياً">
                 <table className="min-w-[850px] w-full text-start text-sm">
-                  <thead><tr className="bg-slate-50 text-xs text-slate-500 dark:bg-white/5 dark:text-slate-300">
-                    <th className="px-4 py-3 font-semibold">المنتج والخيار</th><th className="px-4 py-3 font-semibold">التصنيف</th><th className="px-4 py-3 font-semibold">صافي الكمية</th><th className="px-4 py-3 font-semibold">صافي المبيعات</th><th className="px-4 py-3 font-semibold">صافي التكلفة</th><th className="px-4 py-3 font-semibold">مجمل الربح</th>
+                  <thead><tr className="bg-[var(--ds-surface-soft)] text-xs text-[var(--ds-muted)]">
+                    <th scope="col" className="px-4 py-3 font-semibold">المنتج والخيار</th><th scope="col" className="px-4 py-3 font-semibold">التصنيف</th><th scope="col" className="px-4 py-3 font-semibold">صافي الكمية</th><th scope="col" className="px-4 py-3 font-semibold">صافي المبيعات</th><th scope="col" className="px-4 py-3 font-semibold">صافي التكلفة</th><th scope="col" className="px-4 py-3 font-semibold">مجمل الربح</th>
                   </tr></thead>
                   <tbody>{report.variantProfitability.map((item) => (
-                    <tr key={item.key} className="border-t border-slate-100 dark:border-slate-700">
+                    <tr key={item.key} className="border-t border-[var(--ds-line)]">
                       <td className="px-4 py-3.5 font-semibold text-slate-800 dark:text-slate-100">{item.name}{item.unknownCostLines > 0 && <span className="mr-2 rounded-full bg-amber-100 px-2 py-1 text-[10px] text-amber-800 dark:bg-amber-400/10 dark:text-amber-200">تكلفة ناقصة</span>}</td>
                       <td className="px-4 py-3.5 text-slate-500">{item.category}</td>
                       <td className="px-4 py-3.5 tabular-nums">{item.netQuantity}</td>
@@ -721,11 +721,11 @@ export function ReportsScreen({ store }: Props) {
             ) : (
               <div className="report-table-scroll min-w-0 max-w-full overflow-x-auto" tabIndex={0} role="region" aria-label="جدول تحليل الموردين، قابل للتمرير أفقياً">
                 <table className="min-w-[850px] w-full text-start text-sm">
-                  <thead><tr className="bg-slate-50 text-xs text-slate-500 dark:bg-white/5 dark:text-slate-300">
-                    <th className="px-4 py-3 font-semibold">المورد</th><th className="px-4 py-3 font-semibold">الفواتير</th><th className="px-4 py-3 font-semibold">إجمالي الشراء</th><th className="px-4 py-3 font-semibold">المرتجعات</th><th className="px-4 py-3 font-semibold">الصافي</th><th className="px-4 py-3 font-semibold">نقداً</th><th className="px-4 py-3 font-semibold">آجل</th>
+                  <thead><tr className="bg-[var(--ds-surface-soft)] text-xs text-[var(--ds-muted)]">
+                    <th scope="col" className="px-4 py-3 font-semibold">المورد</th><th scope="col" className="px-4 py-3 font-semibold">الفواتير</th><th scope="col" className="px-4 py-3 font-semibold">إجمالي الشراء</th><th scope="col" className="px-4 py-3 font-semibold">المرتجعات</th><th scope="col" className="px-4 py-3 font-semibold">الصافي</th><th scope="col" className="px-4 py-3 font-semibold">نقداً</th><th scope="col" className="px-4 py-3 font-semibold">آجل</th>
                   </tr></thead>
                   <tbody>{report.supplierPurchaseAnalysis.map((item) => (
-                    <tr key={item.supplierId} className="border-t border-slate-100 dark:border-slate-700">
+                    <tr key={item.supplierId} className="border-t border-[var(--ds-line)]">
                       <td className="px-4 py-3.5 font-bold text-slate-800 dark:text-slate-100">{item.name}</td>
                       <td className="px-4 py-3.5 tabular-nums">{item.invoiceCount}</td>
                       <td className="px-4 py-3.5 tabular-nums">{formatMoney(item.purchaseAmount)}</td>
@@ -750,11 +750,11 @@ export function ReportsScreen({ store }: Props) {
             ) : (
               <div className="report-table-scroll min-w-0 max-w-full overflow-x-auto" tabIndex={0} role="region" aria-label="جدول تحليل العملاء والمبيعات الآجلة، قابل للتمرير أفقياً">
                 <table className="min-w-[900px] w-full text-start text-sm">
-                  <thead><tr className="bg-slate-50 text-xs text-slate-500 dark:bg-white/5 dark:text-slate-300">
-                    <th className="px-4 py-3 font-semibold">العميل</th><th className="px-4 py-3 font-semibold">الفواتير</th><th className="px-4 py-3 font-semibold">إجمالي المبيعات</th><th className="px-4 py-3 font-semibold">المرتجعات</th><th className="px-4 py-3 font-semibold">الصافي</th><th className="px-4 py-3 font-semibold">مبيعات آجلة</th><th className="px-4 py-3 font-semibold">الرصيد الحالي</th>
+                  <thead><tr className="bg-[var(--ds-surface-soft)] text-xs text-[var(--ds-muted)]">
+                    <th scope="col" className="px-4 py-3 font-semibold">العميل</th><th scope="col" className="px-4 py-3 font-semibold">الفواتير</th><th scope="col" className="px-4 py-3 font-semibold">إجمالي المبيعات</th><th scope="col" className="px-4 py-3 font-semibold">المرتجعات</th><th scope="col" className="px-4 py-3 font-semibold">الصافي</th><th scope="col" className="px-4 py-3 font-semibold">مبيعات آجلة</th><th scope="col" className="px-4 py-3 font-semibold">الرصيد الحالي</th>
                   </tr></thead>
                   <tbody>{report.customerSalesAnalysis.map((item) => (
-                    <tr key={item.customerId} className="border-t border-slate-100 dark:border-slate-700">
+                    <tr key={item.customerId} className="border-t border-[var(--ds-line)]">
                       <td className="px-4 py-3.5 font-bold">{item.name}{item.phone && <span className="block text-xs font-normal text-slate-500">{item.phone}</span>}</td>
                       <td className="px-4 py-3.5 tabular-nums">{item.invoiceCount}</td>
                       <td className="px-4 py-3.5 tabular-nums">{formatMoney(item.grossSales)}</td>
@@ -825,11 +825,11 @@ export function ReportsScreen({ store }: Props) {
             ) : (
               <div className="report-table-scroll min-w-0 max-w-full overflow-x-auto" tabIndex={0} role="region" aria-label="جدول سجل تغيّر تكلفة الشراء، قابل للتمرير أفقياً">
                 <table className="min-w-[720px] w-full text-start text-sm">
-                  <thead><tr className="bg-slate-50 text-xs text-slate-500 dark:bg-white/5 dark:text-slate-300">
-                    <th className="px-4 py-3 font-semibold">التاريخ</th><th className="px-4 py-3 font-semibold">الصنف والخيار</th><th className="px-4 py-3 font-semibold">المورد</th><th className="px-4 py-3 font-semibold">الكمية</th><th className="px-4 py-3 font-semibold">تكلفة الوحدة (تكلفة الكيلو عند الشراء بالجرام)</th><th className="px-4 py-3 font-semibold">الإجمالي</th>
+                  <thead><tr className="bg-[var(--ds-surface-soft)] text-xs text-[var(--ds-muted)]">
+                    <th scope="col" className="px-4 py-3 font-semibold">التاريخ</th><th scope="col" className="px-4 py-3 font-semibold">الصنف والخيار</th><th scope="col" className="px-4 py-3 font-semibold">المورد</th><th scope="col" className="px-4 py-3 font-semibold">الكمية</th><th scope="col" className="px-4 py-3 font-semibold">تكلفة الوحدة (تكلفة الكيلو عند الشراء بالجرام)</th><th scope="col" className="px-4 py-3 font-semibold">الإجمالي</th>
                   </tr></thead>
                   <tbody>{report.purchaseCostHistory.map((item) => (
-                    <tr key={item.key} className="border-t border-slate-100 dark:border-slate-700">
+                    <tr key={item.key} className="border-t border-[var(--ds-line)]">
                       <td className="px-4 py-3.5 tabular-nums">{item.dateKey}</td>
                       <td className="px-4 py-3.5 font-semibold text-slate-800 dark:text-slate-100">{item.productName}<span className="block text-xs font-normal text-slate-500">{item.variantLabel}</span></td>
                       <td className="px-4 py-3.5">{item.supplierName}</td>
