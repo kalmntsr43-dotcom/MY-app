@@ -96,7 +96,7 @@ export function AdminScreen({userId}:{userId:string}) {
 
   async function changeAccountStatus(account: AccountRow) {
     if (busy || loading) return
-    if (account.user_id === userId) {
+    if (account.user_id === userId || (account.is_admin && account.status !== 'blocked')) {
       setNotice('')
       setError('حساب الإدارة الحالي محمي من تغيير حالة الإيقاف من هذه الشاشة.')
       return
@@ -218,6 +218,7 @@ export function AdminScreen({userId}:{userId:string}) {
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="min-w-0">
                     <p className="break-all font-bold text-[#16324F] dark:text-slate-100">{account.email || 'بدون بريد ظاهر'}</p>
+                    {account.is_test_account && <p className="mt-1 text-xs font-semibold text-slate-600 dark:text-slate-300">حساب تجريبي · مستبعد من إحصائيات العملاء</p>}
                     <p className="mt-1 break-all font-mono text-xs text-slate-500 dark:text-slate-400">{account.user_id}</p>
                     <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">
                       {account.access_mode === 'trial' ? `تجربة مجانية · متبقي ${account.remaining_days} يوماً`
@@ -229,7 +230,7 @@ export function AdminScreen({userId}:{userId:string}) {
                   </div>
                   <div className="flex items-center gap-2">
                     <span className={account.status === 'blocked' ? 'rounded-full bg-red-100 px-3 py-1 text-xs font-bold text-red-800' : 'rounded-full bg-emerald-100 px-3 py-1 text-xs font-bold text-emerald-800'}>{account.status === 'blocked' ? 'موقوف' : account.access_mode === 'expired' ? 'غير موقوف · منتهي' : 'نشط'}</span>
-                    <button type="button" disabled={busy || loading || account.user_id===userId} onClick={() => void changeAccountStatus(account)} className="min-h-10 rounded-xl border border-slate-300 bg-white px-3 text-xs font-bold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50 dark:border-slate-600 dark:bg-[#102a40] dark:text-slate-200">{account.user_id === userId ? 'حساب الإدارة الحالي · محمي' : account.status === 'blocked' ? 'رفع الإيقاف' : 'إيقاف الحساب'}</button>
+                    <button type="button" disabled={busy || loading || account.user_id===userId || (account.is_admin && account.status !== 'blocked')} onClick={() => void changeAccountStatus(account)} className="min-h-10 rounded-xl border border-slate-300 bg-white px-3 text-xs font-bold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50 dark:border-slate-600 dark:bg-[#102a40] dark:text-slate-200">{account.user_id === userId || (account.is_admin && account.status !== 'blocked') ? 'حساب إدارة · محمي' : account.status === 'blocked' ? 'رفع الإيقاف' : 'إيقاف الحساب'}</button>
                   </div>
                 </div>
               </article>
