@@ -46,12 +46,14 @@ function dailyActions(store: Store) {
 export function HomeDashboard({ store }: Props) {
   const restaurant = store.activity === 'restaurant'
   const actions = dailyActions(store)
+  const canViewSummary = canOpenWorkspaceRoute(store.role, '/reports')
   const [data, setData] = useState<DashboardData>(emptyData)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [reloadKey, setReloadKey] = useState(0)
 
   useEffect(() => {
+    if (!canViewSummary) return
     let active = true
     setLoading(true)
     setData(emptyData)
@@ -79,7 +81,7 @@ export function HomeDashboard({ store }: Props) {
       if (active) setLoading(false)
     })
     return () => { active = false }
-  }, [store.id, reloadKey])
+  }, [store.id, reloadKey, canViewSummary])
 
   const cards = [
     { label: 'مبيعات اليوم', value: formatMoney(data.sales), hint: 'صافي المبيعات بعد المرتجعات', icon: ShoppingCart, accent: 'border-r-[#0F766E]' },
@@ -91,10 +93,10 @@ export function HomeDashboard({ store }: Props) {
   ]
 
   return (
-    <div className="dashboard-page mx-auto w-full max-w-[1380px] px-3 py-5 sm:px-5 md:px-8 md:py-7">
+    <div dir="rtl" className="dashboard-page mx-auto w-full max-w-[1380px] px-3 py-5 sm:px-5 md:px-8 md:py-7">
       <header className="flex min-w-0 items-center justify-between gap-3 pb-3">
         <div className="min-w-0">
-          <p className="text-xs font-semibold text-[var(--ds-muted)]">أهلاً بك في مساحة عملك</p>
+          <p className="text-xs font-semibold text-[var(--ds-muted)]">أهلاً بك</p>
           <h1 className="mt-1 break-words text-lg font-black text-[var(--ds-ink)] sm:text-xl">{store.name}</h1>
         </div>
         <span className="shrink-0 rounded-full border border-[var(--ds-line)] bg-[var(--ds-surface)] px-3 py-1 text-xs font-bold text-[var(--ds-muted)]">{restaurant ? 'المطعم' : 'المحل'}</span>
@@ -119,18 +121,18 @@ export function HomeDashboard({ store }: Props) {
           })}
         </ul>
       </section>
-      {!restaurant && !loading && !error && data.productCount === 0 && (
+      {canViewSummary && !restaurant && !loading && !error && data.productCount === 0 && (
         <section className="mt-4 rounded-2xl border border-[var(--warning)] bg-[var(--ds-surface)] p-4" aria-labelledby="first-steps-title">
           <h2 id="first-steps-title" className="font-extrabold text-[var(--ds-ink)]">محلك جديد؟ ابدأ بتجهيزه</h2>
           <p className="mt-1 text-sm leading-6 text-[var(--ds-muted)]">من البطاقات أعلاه أدر الأصناف أولاً، ثم سجّل شراء البضاعة عند الحاجة، وبعدها ابدأ البيع.</p>
         </section>
       )}
 
-      <section className="mt-6" aria-labelledby="today-summary-title" aria-busy={loading}>
+      {canViewSummary && <section className="mt-6" aria-labelledby="today-summary-title" aria-busy={loading}>
         <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
           <div>
             <h2 id="today-summary-title" className="text-lg font-black text-[var(--ds-ink)]">ملخص حركة اليوم</h2>
-            <p className="mt-1 text-xs leading-5 text-slate-500">المبيعات والأرصدة الحالية من عملياتك المسجلة</p>
+            <p className="mt-1 text-xs leading-5 text-[var(--ds-muted)]">المبيعات والأرصدة الحالية من عملياتك المسجلة</p>
           </div>
         </div>
 
@@ -171,8 +173,8 @@ export function HomeDashboard({ store }: Props) {
                 )
               })}
             </div>
-            <details className="dashboard-advanced-details group rounded-2xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900">
-              <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 rounded-2xl px-4 py-3 text-sm font-bold text-slate-700 transition hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--control-focus)] dark:text-slate-100 dark:hover:bg-slate-800">
+            <details className="dashboard-advanced-details group ui-surface rounded-2xl">
+              <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 rounded-2xl px-4 py-3 text-sm font-bold text-[var(--ds-ink)] transition hover:bg-[var(--control-soft)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--control-focus)]">
                 <span>تفاصيل إضافية لمن يحتاجها</span>
                 <ChevronDown size={18} className="dashboard-details-chevron shrink-0 text-slate-400 group-open:rotate-180" aria-hidden="true" />
               </summary>
@@ -205,9 +207,9 @@ export function HomeDashboard({ store }: Props) {
             </details>
           </div>
         )}
-      </section>
+      </section>}
 
-      {!loading && !error && data.productCount > 0 && data.sales === 0 && (
+      {canViewSummary && !loading && !error && data.productCount > 0 && data.sales === 0 && (
         <p className="mt-4 rounded-xl border border-[var(--ds-line)] bg-[var(--ds-surface)] px-4 py-3 text-sm leading-6 text-[var(--ds-muted)]" role="status">
           لم تُسجّل مبيعات صافية اليوم بعد. يمكنك البدء من العملية الأولى أعلاه.
         </p>
