@@ -563,7 +563,7 @@ export function ProductsScreen({ store }: Props) {
         <label className="relative block">
           <span className="sr-only">البحث في المنتجات</span>
           <span aria-hidden="true" className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-lg text-slate-400">⌕</span>
-          <input aria-label="البحث في المنتجات بالاسم أو الباركود أو التصنيف" className="min-h-13 w-full rounded-xl border border-slate-200 bg-white py-3 pr-11 pl-4 text-sm shadow-[0_3px_12px_rgba(16,36,58,0.035)] outline-none transition placeholder:text-slate-400 focus:border-teal-600 focus:ring-4 focus:ring-teal-500/10 dark:border-slate-700 dark:bg-[#0b2035]" placeholder="ابحث بالاسم أو الباركود أو التصنيف..." value={search} onChange={(event) => setSearch(event.target.value)} />
+          <input aria-label="البحث في المنتجات بالاسم أو الباركود أو التصنيف" className="ui-field !min-h-13 !py-3 !ps-11 !pe-4 text-sm" placeholder="ابحث بالاسم أو الباركود أو التصنيف..." value={search} onChange={(event) => setSearch(event.target.value)} />
         </label>
         <label className="flex min-h-13 items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 shadow-[0_3px_12px_rgba(16,36,58,0.025)] dark:border-slate-700 dark:bg-[#0b2035] dark:text-slate-200">
           <input type="checkbox" checked={showArchived} onChange={(event) => setShowArchived(event.target.checked)} />
