@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { NavLink } from 'react-router-dom'
 import {
   AlertTriangle, ArrowLeft, ChevronDown, CircleDollarSign,
-  HandCoins, Package, ShoppingCart, TrendingUp, Wallet, BookOpen, RotateCcw, Truck, ChefHat, Boxes,
+  HandCoins, Package, ShoppingCart, TrendingUp, Wallet, BookOpen, RotateCcw, Truck, ChefHat, Boxes, ClipboardList, Menu,
 } from 'lucide-react'
 import { db } from '../../data/db'
 import { buildStoreReport } from '../../domain/reports'
@@ -33,8 +33,11 @@ const emptyData: DashboardData = {
 function dailyActions(store: Store) {
   const restaurant = store.activity === 'restaurant'
   return [
-    { id: 'sale', route: '/pos', to: '/pos', title: restaurant ? 'أدر الطلبات' : 'سجّل بيعاً', detail: restaurant ? 'الطلبات والمطبخ والتسوية' : 'ابدأ فاتورة بيع جديدة', icon: restaurant ? ChefHat : ShoppingCart },
-    ...(!restaurant ? [{ id: 'credit', route: '/pos', to: '/pos?payment=credit', title: 'سجّل بيعاً آجلاً', detail: 'أضف قيمة البيع على حساب العميل', icon: BookOpen }] : []),
+    { id: 'sale', route: '/pos', to: '/pos', title: restaurant ? 'سجّل طلباً' : 'سجّل بيعاً', detail: restaurant ? 'اختر الطعام وابدأ طلباً جديداً' : 'ابدأ فاتورة بيع جديدة', icon: restaurant ? ClipboardList : ShoppingCart },
+    ...(!restaurant ? [{ id: 'credit', route: '/pos', to: '/pos?payment=credit', title: 'سجّل بيعاً آجلاً', detail: 'أضف قيمة البيع على حساب العميل', icon: BookOpen }] : [
+      { id: 'kitchen', route: '/pos', to: '/pos?view=kitchen', title: 'تابع المطبخ', detail: 'راجع الطلبات المفتوحة وحالتها', icon: ChefHat },
+      ...((store.role === 'owner' || store.role === 'manager') ? [{ id: 'menu', route: '/pos', to: '/pos?view=menu', title: 'أدر قائمة الطعام', detail: 'الأطباق والحصص والإضافات', icon: Menu }] : []),
+    ]),
     { id: 'collect', route: '/debts', to: '/debts#collect-payment', title: 'حصّل ديناً', detail: 'سجّل مبلغاً استلمته من عميل', icon: HandCoins },
     { id: 'expense', route: '/cash', to: '/cash#record-expense', title: 'سجّل مصروفاً', detail: 'أدخل مبلغاً خرج من الصندوق', icon: Wallet },
     { id: 'purchase', route: '/purchases', to: '/purchases#purchase-items', title: 'سجّل شراءً', detail: 'أدخل فاتورة توريد جديدة', icon: Truck },
