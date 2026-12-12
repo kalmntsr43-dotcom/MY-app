@@ -2611,3 +2611,22 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 @media (prefers-reduced-motion:reduce) {
   .quick-sale-page .quick-sale-details-chevron { transition:none !important; }
 }
+
+
+/* POS action palette correction: no legacy orange border; follow the active deep theme. */
+.quick-sale-page .quick-sale-checkout {
+  border:1px solid color-mix(in srgb,var(--ds-brand) 34%,transparent) !important;
+  background:linear-gradient(135deg,var(--ds-brand),var(--ds-brand-strong)) !important;
+  color:var(--control-ink) !important;
+  box-shadow:0 12px 28px color-mix(in srgb,var(--ds-brand) 24%,transparent),inset 0 1px 0 rgba(255,255,255,.16) !important;
+}
+.quick-sale-page .quick-sale-checkout:hover {
+  background:linear-gradient(135deg,var(--ds-brand-strong),var(--ds-brand)) !important;
+  box-shadow:0 16px 32px color-mix(in srgb,var(--ds-brand) 28%,transparent),inset 0 1px 0 rgba(255,255,255,.18) !important;
+}
+.quick-sale-page .quick-sale-total {
+  background:
+    radial-gradient(ellipse at 100% 0%,color-mix(in srgb,var(--ds-accent) 16%,transparent),transparent 52%),
+    linear-gradient(135deg,var(--ds-surface-soft),var(--ds-surface)) !important;
+  border-color:color-mix(in srgb,var(--ds-brand) 24%,var(--ds-line)) !important;
+}
