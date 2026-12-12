@@ -197,10 +197,11 @@ export function ReportsScreen({ store }: Props) {
   const retailMarkerStep = Math.max(1, Math.ceil(trendPoints.length / 120))
   const showTrendMarker = (index: number) => store.activity === 'restaurant' || index === 0 || index === trendPoints.length - 1 || index % retailMarkerStep === 0
   const chartHeight = 228
+  const profitTrendVisible = visibleTrend.profit && Boolean(report?.profitAvailable)
   const chartValues = trendPoints.flatMap(item => [
     ...(visibleTrend.sales ? [item.netSales] : []),
     ...(visibleTrend.expenses ? [item.expenses] : []),
-    ...(visibleTrend.profit && item.profitAvailable ? [item.profit] : []),
+    ...(profitTrendVisible && item.profitAvailable ? [item.profit] : []),
   ])
   const chartMax = Math.max(1, ...chartValues)
   const chartMin = Math.min(0, ...chartValues)
@@ -212,7 +213,7 @@ export function ReportsScreen({ store }: Props) {
   const chartZeroY = chartY(0)
   const chartLine = (values: number[]) => values.map((value, index) => `${chartX(index)},${chartY(value)}`).join(' ')
   // Missing costs are gaps, not zero profit. Preserve the restaurant rendering.
-  const profitSegments = (visibleTrend.profit ? trendPoints : []).reduce<string[][]>((segments, item, index) => {
+  const profitSegments = (profitTrendVisible ? trendPoints : []).reduce<string[][]>((segments, item, index) => {
     if (!item.profitAvailable) { if (segments.at(-1)?.length) segments.push([]); return segments }
     segments[segments.length - 1].push(`${chartX(index)},${chartY(item.profit)}`)
     return segments
@@ -336,9 +337,9 @@ export function ReportsScreen({ store }: Props) {
               </div>
             </div>
             <div className="mt-5 flex flex-wrap gap-2 print:hidden" role="group" aria-label="إظهار خطوط الرسم">
-              <button type="button" aria-pressed={visibleTrend.sales} disabled={visibleTrend.sales && !visibleTrend.expenses && !visibleTrend.profit} onClick={() => setVisibleTrend(value => ({ ...value, sales: !value.sales }))} className={`report-series-toggle ${visibleTrend.sales ? 'is-active report-series-sales' : ''}`}><span aria-hidden="true"/>المبيعات</button>
-              <button type="button" aria-pressed={visibleTrend.expenses} disabled={visibleTrend.expenses && !visibleTrend.sales && !visibleTrend.profit} onClick={() => setVisibleTrend(value => ({ ...value, expenses: !value.expenses }))} className={`report-series-toggle ${visibleTrend.expenses ? 'is-active report-series-expenses' : ''}`}><span aria-hidden="true"/>المصروفات</button>
-              <button type="button" aria-pressed={visibleTrend.profit} disabled={!report.profitAvailable || (visibleTrend.profit && !visibleTrend.sales && !visibleTrend.expenses)} onClick={() => setVisibleTrend(value => ({ ...value, profit: !value.profit }))} className={`report-series-toggle ${visibleTrend.profit ? 'is-active report-series-profit' : ''}`}><span aria-hidden="true"/>الربح التقديري</button>
+              <button type="button" aria-pressed={visibleTrend.sales} disabled={visibleTrend.sales && !visibleTrend.expenses && !profitTrendVisible} onClick={() => setVisibleTrend(value => ({ ...value, sales: !value.sales }))} className={`report-series-toggle ${visibleTrend.sales ? 'is-active report-series-sales' : ''}`}><span aria-hidden="true"/>المبيعات</button>
+              <button type="button" aria-pressed={visibleTrend.expenses} disabled={visibleTrend.expenses && !visibleTrend.sales && !profitTrendVisible} onClick={() => setVisibleTrend(value => ({ ...value, expenses: !value.expenses }))} className={`report-series-toggle ${visibleTrend.expenses ? 'is-active report-series-expenses' : ''}`}><span aria-hidden="true"/>المصروفات</button>
+              <button type="button" aria-pressed={profitTrendVisible} disabled={!report.profitAvailable || (visibleTrend.profit && !visibleTrend.sales && !visibleTrend.expenses)} onClick={() => setVisibleTrend(value => ({ ...value, profit: !value.profit }))} className={`report-series-toggle ${profitTrendVisible ? 'is-active report-series-profit' : ''}`}><span aria-hidden="true"/>الربح التقديري</button>
             </div>
             {trendPoints.length === 0 ? (
               <p className="mt-5 rounded-2xl border border-dashed border-[var(--ds-line)] p-8 text-center text-sm text-[var(--ds-muted)]">لا توجد بيانات زمنية لهذه الفترة.</p>
@@ -348,7 +349,7 @@ export function ReportsScreen({ store }: Props) {
                   {[0, 1, 2, 3].map(index => { const value = chartMax - chartSpan * index / 3; const y = 34 + index * 50; return <g key={index}><line x1={chartLeft - 6} x2={chartWidth-24} y1={y} y2={y} stroke="currentColor" opacity=".10" strokeDasharray={index===3 ? '0' : '3 6'}/><text x={chartLeft - 12} y={y+4} textAnchor="end" fontSize="11" fill="currentColor" opacity=".85">{formatMoney(Math.round(value))}</text></g> })}
                   {visibleTrend.sales && <><polygon points={`${chartX(0)},${chartZeroY} ${chartLine(trendPoints.map(item=>item.netSales))} ${chartX(trendPoints.length-1)},${chartZeroY}`} fill="var(--report-sales)" opacity=".12"/><polyline points={chartLine(trendPoints.map(item=>item.netSales))} fill="none" stroke="var(--report-sales)" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round"/>{trendPoints.map((item,index)=>showTrendMarker(index) ? <g key={'s'+item.key}><circle cx={chartX(index)} cy={chartY(item.netSales)} r="5" fill="var(--report-sales)" stroke="var(--ds-surface)" strokeWidth="2"><title>{item.label} — المبيعات: {formatMoney(item.netSales)}</title></circle></g> : null)}</>}
                   {visibleTrend.expenses && <><polyline points={chartLine(trendPoints.map(item=>item.expenses))} fill="none" stroke="var(--report-expenses)" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" strokeDasharray="7 5"/>{trendPoints.map((item,index)=>showTrendMarker(index) ? <g key={'e'+item.key}><circle cx={chartX(index)} cy={chartY(item.expenses)} r="4" fill="var(--report-expenses)"><title>{item.label} — المصروفات: {formatMoney(item.expenses)}</title></circle></g> : null)}</>}
-                  {visibleTrend.profit && report.profitAvailable && <>{profitSegments.map((segment,index) => <polyline key={index} points={segment.join(' ')} fill="none" stroke="var(--report-profit)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" strokeDasharray="3 5"/>)}{trendPoints.map((item,index)=>item.profitAvailable && (showTrendMarker(index) || !trendPoints[index - 1]?.profitAvailable || !trendPoints[index + 1]?.profitAvailable) ? <circle key={'p'+item.key} cx={chartX(index)} cy={chartY(item.profit)} r="3.5" fill="var(--report-profit)"><title>{item.label} — الربح التقديري: {formatMoney(item.profit)}</title></circle> : null)}</>}
+                  {profitTrendVisible && <>{profitSegments.map((segment,index) => <polyline key={index} points={segment.join(' ')} fill="none" stroke="var(--report-profit)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" strokeDasharray="3 5"/>)}{trendPoints.map((item,index)=>item.profitAvailable && (showTrendMarker(index) || !trendPoints[index - 1]?.profitAvailable || !trendPoints[index + 1]?.profitAvailable) ? <circle key={'p'+item.key} cx={chartX(index)} cy={chartY(item.profit)} r="3.5" fill="var(--report-profit)"><title>{item.label} — الربح التقديري: {formatMoney(item.profit)}</title></circle> : null)}</>}
                   {trendPoints.map((item,index)=>retailChart && index !== 0 && index !== trendPoints.length - 1 && index % retailLabelStep !== 0 ? null : <text key={item.key} x={chartX(index)} y="210" textAnchor="middle" fontSize="10" fill="currentColor" opacity=".65">{item.label}</text>)}
                 </svg>
               </div>
