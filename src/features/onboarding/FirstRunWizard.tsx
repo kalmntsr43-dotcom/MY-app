@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Boxes, ChefHat, House, Shirt, ShoppingBasket, Smartphone, Sparkles, Store as StoreIcon } from 'lucide-react'
+import { Boxes, Check, ChefHat, House, Shirt, ShoppingBasket, Smartphone, Sparkles, Store as StoreIcon } from 'lucide-react'
 import { completeFirstRun } from '../../domain/setup'
 import { getSupabaseClient } from '../../supabaseClient'
 import type { Store } from '../../domain/types'
@@ -156,13 +156,14 @@ export function FirstRunWizard({ onComplete }: Props) {
                     type="button"
                     aria-pressed={selected}
                     onClick={() => setActivity(value)}
-                    className={`flex min-h-[104px] flex-col items-start rounded-2xl border p-3 text-right transition focus-visible:outline focus-visible:outline-4 focus-visible:outline-orange-200 ${selected ? 'border-[#0f2a47] bg-[#eef4f7] shadow-[inset_0_0_0_1px_#0f2a47]' : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50'}`}
+                    className="onboarding-activity"
                   >
-                    <span className={`mb-2 flex size-9 items-center justify-center rounded-xl ${selected ? 'bg-[#0f2a47] text-white' : 'bg-slate-100 text-slate-600'}`}>
-                      <Icon size={18} strokeWidth={2.1} />
+                    <span className="onboarding-activity-icons" aria-hidden="true">
+                      <span className="onboarding-activity-icon"><Icon size={18} strokeWidth={2.1} /></span>
+                      {selected && <Check className="onboarding-activity-check" size={20} />}
                     </span>
-                    <span className="text-xs font-extrabold leading-5 text-[#0f2238]">{label}</span>
-                    <span className="mt-0.5 text-[10px] leading-4 text-slate-500">{hint}</span>
+                    <span className="onboarding-activity-title">{label}</span>
+                    <span className="onboarding-activity-hint">{hint}</span>
                   </button>
                 )
               })}
@@ -195,7 +196,7 @@ export function FirstRunWizard({ onComplete }: Props) {
           <button
             type="button"
             disabled={saving || storeName.trim().length < 2 || !/^[0-9٠-٩۰-۹]+$/.test(openingCash.trim())}
-            className="min-h-[54px] w-full rounded-xl bg-[#e8590c] px-5 py-3 text-base font-black text-white shadow-[0_10px_24px_rgba(232,89,12,0.18)] transition hover:-translate-y-0.5 hover:bg-[#cf4e0b] hover:shadow-lg focus-visible:outline focus-visible:outline-4 focus-visible:outline-orange-200 disabled:cursor-not-allowed disabled:opacity-50"
+            className="ui-button ui-button-primary min-h-[54px] w-full px-5 py-3 text-base font-black"
             onClick={save}
           >
             {saving ? 'جارٍ حفظ المحل...' : 'حفظ المحل والدخول'}

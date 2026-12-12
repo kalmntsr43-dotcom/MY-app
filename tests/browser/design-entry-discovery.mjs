@@ -63,10 +63,35 @@ try {
     assert.equal(await save.isDisabled(),true)
     const activities=page.locator('fieldset button')
     assert.equal(await activities.count(),8)
+    // Inspect rendered colors, not merely class names: the former broad CSS rule
+    // painted all choices teal and made the labels hard to read.
+    const inspectActivities = () => activities.evaluateAll(buttons => {
+      function luminance(color) {
+        const rgb = color.match(/[\d.]+/g)?.slice(0,3).map(Number)
+        if (!rgb || rgb.length !== 3 || !color.startsWith('rgb')) throw new Error('Unexpected computed color: '+color)
+        const linear = rgb.map(value => { const n=value/255; return n<=.04045?n/12.92:((n+.055)/1.055)**2.4 })
+        return linear[0]*.2126+linear[1]*.7152+linear[2]*.0722
+      }
+      const contrast = (fg,bg) => { const a=luminance(fg),b=luminance(bg); return (Math.max(a,b)+.05)/(Math.min(a,b)+.05) }
+      return buttons.map(button => {
+        const background = getComputedStyle(button).backgroundColor
+        return {
+          selected:button.getAttribute('aria-pressed')==='true',
+          background,
+          mark:Boolean(button.querySelector('.onboarding-activity-check')),
+          contrasts:[...button.querySelectorAll('.onboarding-activity-title,.onboarding-activity-hint')].map(text=>contrast(getComputedStyle(text).color,background)),
+        }
+      })
+    })
     for(let i=0;i<8;i++){
       await activities.nth(i).click()
       assert.equal(await activities.nth(i).getAttribute('aria-pressed'),'true')
       assert.equal(await page.locator('fieldset button[aria-pressed="true"]').count(),1)
+      const visual = await inspectActivities()
+      assert.equal(visual.filter(item=>item.mark).length,1)
+      assert.ok(visual[i].mark && visual[i].selected)
+      assert.ok(visual.every(item=>item.contrasts.length===2 && item.contrasts.every(value=>value>=4.5)), 'Activity text contrast must reach 4.5:1')
+      assert.ok(visual.filter(item=>!item.selected).every(item=>item.background!==visual[i].background), 'Selected activity must have a distinct surface')
     }
     await activities.filter({hasText:/^مطعم/}).click()
     const name=page.getByLabel('اسم المطعم',{exact:true})
@@ -101,4 +126,5 @@ try {
   await browser.close()
 }
 assert.equal(observations.length,15)
+assert.deepEqual(observations.filter(item=>item.overflow>0),[],'No document overflow in entry screens')
 console.log('Entry discovery: 15 captures, form validation, eight activities, draft restoration, and refusal without credentials; no actual sign-in or account creation asserted.')

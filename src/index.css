@@ -449,12 +449,31 @@ input:focus, select:focus, textarea:focus {
   border-radius: 13px !important;
   background: #FBFCFD !important;
 }
-.page-onboarding button[type="button"] {
-  background: var(--accent-700) !important;
-  border-radius: 14px !important;
-  box-shadow: 0 10px 24px rgba(15,118,110,.17) !important;
+/* Activity choices are selection controls, not primary submit actions.
+   Keep their text legible and the selection apparent without relying on color alone. */
+.page-onboarding .onboarding-activity {
+  display:flex; align-items:flex-start; flex-direction:column; gap:4px;
+  min-width:0; min-height:104px; padding:12px;
+  border:1px solid var(--ds-line); border-radius:14px;
+  background:var(--ds-surface); color:var(--ds-ink);
+  text-align:start; overflow-wrap:anywhere; box-shadow:none;
+  transition:background-color var(--motion-control) ease,border-color var(--motion-control) ease;
 }
-.page-onboarding button[type="button"]:hover { background: #115E59 !important; transform: translateY(-1px); }
+.page-onboarding .onboarding-activity[aria-pressed="true"] {
+  border-color:var(--control-focus); background:var(--control-soft);
+  box-shadow:inset 0 0 0 1px var(--control-focus);
+}
+.onboarding-activity-icons { display:flex; align-items:center; justify-content:space-between; width:100%; gap:4px; margin-block-end:4px; }
+.onboarding-activity-icon { display:grid; place-items:center; flex:none; width:36px; height:36px; border-radius:10px; color:var(--control-focus); background:var(--ds-surface-soft); }
+.onboarding-activity-check { flex:none; color:var(--control-focus); }
+.onboarding-activity-title { font-size:.875rem; font-weight:800; line-height:1.5; color:var(--ds-ink); }
+.onboarding-activity-hint { font-size:.75rem; line-height:1.65; color:var(--ds-ink); }
+.page-onboarding .onboarding-activity:focus-visible { outline:2px solid var(--control-focus); outline-offset:3px; }
+@media (hover:hover) and (pointer:fine) {
+  .page-onboarding .onboarding-activity:not([aria-pressed="true"]):hover { border-color:var(--control-focus); }
+}
+@media (prefers-reduced-motion:reduce) { .page-onboarding .onboarding-activity { transition:none; } }
+:root[data-motion="off"] .page-onboarding .onboarding-activity { transition:none; }
 @keyframes page-enter {
   from { opacity: .0; transform: translateY(5px); }
   to { opacity: 1; transform: translateY(0); }
