@@ -389,7 +389,7 @@ export function SettingsScreen({ store, authorizedStores = [store], onStoreChang
         <p className="mt-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm leading-6 text-amber-900">تنبيه: لا يمكن تغيير دور الحساب من هذه الشاشة. إنشاء محل هنا محلي فقط ولا يمثل إنشاء محل سحابي.</p>
         <p className="mt-2 text-lg">{store.name}</p>
         <div className="mt-4 grid gap-3 sm:grid-cols-2">
-          <select className="min-h-12 rounded-xl border border-slate-300 bg-white px-3 transition focus:border-[#0F766E] focus:ring-4 focus:ring-slate-500/10 dark:border-slate-700 dark:bg-[#102b45]" value={store.id} onChange={(event) => {
+          <select className="ui-field" value={store.id} onChange={(event) => {
             const next = stores.find((item) => item.id === event.target.value)
             if (next) void switchStore(next)
           }}>
@@ -402,7 +402,7 @@ export function SettingsScreen({ store, authorizedStores = [store], onStoreChang
           </div>
         </div>
         <div className="mt-4 flex gap-2">
-          <input className="min-h-12 flex-1 rounded-xl border px-3" placeholder="اسم محل محلي جديد" value={newStoreName} onChange={(event) => setNewStoreName(event.target.value)} />
+          <input className="ui-field flex-1" placeholder="اسم محل محلي جديد" value={newStoreName} onChange={(event) => setNewStoreName(event.target.value)} />
           <button type="button" className="ui-button ui-button-secondary" onClick={addStore}>إنشاء محل محلي</button>
         </div>
       </section>
@@ -413,12 +413,12 @@ export function SettingsScreen({ store, authorizedStores = [store], onStoreChang
         <p className="mt-2 rounded-xl border border-sky-200 bg-sky-50 px-3 py-2 text-sm leading-6 text-sky-900">هذه تفضيلات محلية لهذا الجهاز والمحل؛ لا تُرفع إلى قاعدة بيانات المحل لأن نوع الورق والطابعة قد يختلفان من جهاز لآخر. الطباعة تتم عبر نافذة الطباعة في المتصفح بعد توصيل الطابعة أو إقرانها بنظام الجهاز.</p>
         <div className="mt-4 grid gap-3 sm:grid-cols-2">
           <label className="block text-sm font-bold">عرض ورق الإيصال
-            <select className="mt-2 min-h-12 w-full rounded-xl border border-slate-300 bg-white px-3 dark:border-slate-700 dark:bg-[#102b45]" value={printPreferences.paperWidth} onChange={(event) => setPrintPreferences((current) => ({ ...current, paperWidth: event.target.value as PrintPreferences['paperWidth'] }))}>
+            <select className="ui-field mt-2" value={printPreferences.paperWidth} onChange={(event) => setPrintPreferences((current) => ({ ...current, paperWidth: event.target.value as PrintPreferences['paperWidth'] }))}>
               <option value="58mm">حراري 58 مم</option><option value="80mm">حراري 80 مم</option><option value="a4">ورق A4</option>
             </select>
           </label>
           <label className="block text-sm font-bold">حجم خط الإيصال
-            <select className="mt-2 min-h-12 w-full rounded-xl border border-slate-300 bg-white px-3 dark:border-slate-700 dark:bg-[#102b45]" value={printPreferences.fontSize} onChange={(event) => setPrintPreferences((current) => ({ ...current, fontSize: event.target.value as PrintPreferences['fontSize'] }))}>
+            <select className="ui-field mt-2" value={printPreferences.fontSize} onChange={(event) => setPrintPreferences((current) => ({ ...current, fontSize: event.target.value as PrintPreferences['fontSize'] }))}>
               <option value="small">صغير</option><option value="normal">متوسط</option><option value="large">كبير</option>
             </select>
           </label>
@@ -496,7 +496,7 @@ export function SettingsScreen({ store, authorizedStores = [store], onStoreChang
           <p className="mt-1 text-xs text-slate-500">يمكنك تغيير التحية وطريقة الكلام، لكن هذه المتغيرات تبقى ضرورية حتى لا تُرسل رسالة ناقصة.</p>
         </div>
         <textarea
-          className="mt-3 min-h-32 w-full rounded-xl border border-slate-300 p-3 text-sm leading-7 dark:border-slate-600 dark:bg-[#102b45]"
+          className="ui-field mt-3 !min-h-32 text-sm leading-7"
           value={debtReminderTemplate}
           onChange={(event) => { setDebtReminderTemplate(event.target.value); setTemplateError('') }}
           aria-label="نص تذكير الديون"
