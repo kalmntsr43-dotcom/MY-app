@@ -1,6 +1,6 @@
 import { useDialogFocus } from '../../components/useDialogFocus'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { db } from '../../data/db'
 import { acknowledgeCompletedOperationIntent, discardPendingOperationIntent, executeWithOperationIntent, listPendingOperationIntents } from '../../data/operationIntents'
 import type { OperationIntentRecord } from '../../data/db'
@@ -60,6 +60,7 @@ function saleUnitLabel(unit: SaleQuantityUnit): string {
 
 export function QuickSaleScreen({ store }: Props) {
   const navigate = useNavigate()
+  const creditEntry = new URLSearchParams(useLocation().search).get('payment') === 'credit'
   const [products, setProducts] = useState<Product[]>([])
   const [productVariants, setProductVariants] = useState<ProductVariant[]>([])
   const [variantPickerProduct, setVariantPickerProduct] = useState<Product | null>(null)
@@ -429,6 +430,7 @@ export function QuickSaleScreen({ store }: Props) {
         ? (creditPaid ? parseIntegerAmount(creditPaid) : 0)
         : 0
       if (cash < 0 || credit < 0) throw new Error('قيمة الدفع لا يمكن أن تكون سالبة')
+      if (creditEntry && (credit <= 0 || !customerId)) throw new Error('للبيع الآجل اختر العميل وأدخل مبلغاً آجلاً أكبر من صفر. للمتابعة نقداً افتح البيع العادي.')
 
       const saleCommand = {
         storeId: store.id,
@@ -572,8 +574,9 @@ export function QuickSaleScreen({ store }: Props) {
       <header className="premium-page-header flex flex-wrap items-end justify-between gap-3">
         <div>
           <p className="text-xs font-extrabold text-[#0F766E]">نقطة البيع</p>
-          <h1 className="mt-1 text-2xl font-black text-[#0f2a47] dark:text-slate-100">البيع السريع</h1>
-          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">ابحث عن الصنف أو امسح الباركود، ثم أضفه إلى السلة.</p>
+          <h1 className="mt-1 text-2xl font-black text-[#0f2a47] dark:text-slate-100">{creditEntry ? 'تسجيل بيع آجل' : 'البيع السريع'}</h1>
+          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{creditEntry ? 'أضف الأصناف، ثم اختر العميل وحدد النقد والآجل في خيارات الدفع.' : 'ابحث عن الصنف أو امسح الباركود، ثم أضفه إلى السلة.'}</p>
+          {creditEntry && <button type="button" className="ui-button ui-button-secondary mt-2 text-xs" onClick={() => navigate('/pos', { replace: true })}>الانتقال إلى البيع العادي</button>}
         </div>
         <div className="quick-sale-summary flex items-center gap-3 rounded-2xl border border-slate-200/80 bg-white px-4 py-3 shadow-[0_3px_14px_rgba(15,34,56,0.04)] dark:border-slate-700 dark:bg-[#0b2035]">
           <div className="text-start">
@@ -701,12 +704,12 @@ export function QuickSaleScreen({ store }: Props) {
           {lines.length > 0 && (
             <div className="mt-4 space-y-3">
               <div className="rounded-xl border border-[var(--ds-line)] bg-[var(--ds-surface)] p-3 text-xs leading-6 text-[var(--ds-ink)]" aria-live="polite">
-                <p className="font-bold">{cashPaid !== '' || creditPaid !== '' ? 'توزيع دفع يدوي — راجع المبالغ' : 'دفع نقدي بالكامل'}</p>
+                <p className="font-bold">{cashPaid !== '' || creditPaid !== '' ? 'توزيع دفع يدوي — راجع المبالغ' : creditEntry ? 'حدد مبلغ الآجل والعميل قبل حفظ الفاتورة' : 'دفع نقدي بالكامل'}</p>
                 {(cashPaid !== '' || creditPaid !== '') && <p>نقداً: {cashPaid || '0'} · آجل: {creditPaid || '0'} ر.ي</p>}
                 {discount !== '' && discount !== '0' && <p>الخصم المدخل: {discount} ر.ي</p>}
                 {customerId && <p>العميل: {customers.find((customer) => customer.id === customerId)?.name ?? 'راجع اختيار العميل'}</p>}
               </div>
-              <details className="quick-sale-optional-options rounded-2xl border border-[var(--ds-line)] bg-[var(--ds-surface-soft)] p-3">
+              <details open={creditEntry || undefined} className="quick-sale-optional-options rounded-2xl border border-[var(--ds-line)] bg-[var(--ds-surface-soft)] p-3">
                 <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 rounded-xl px-1 text-sm font-extrabold text-slate-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--control-focus)] dark:text-slate-100">
                   <span>خيارات إضافية <span className="text-xs font-medium text-slate-500">· خصم، عميل، بيع آجل</span></span>
                   <span className="quick-sale-details-chevron text-lg text-slate-400" aria-hidden="true">⌄</span>
