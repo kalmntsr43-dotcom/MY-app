@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest'
+import { readFileSync } from 'node:fs'
 
-const files = import.meta.glob(['./QuickSaleScreen.tsx', '../../index.css'], {
+const files = import.meta.glob(['./QuickSaleScreen.tsx'], {
   eager: true,
   query: '?raw',
   import: 'default',
 })
 const source = files['./QuickSaleScreen.tsx'] as string
-const css = files['../../index.css'] as string
+const css = readFileSync(new URL('../../index.css', import.meta.url), 'utf8')
 
 describe('اعتمادية إتمام البيع وتحديث شاشة نقطة البيع', () => {
   it('يعرض نجاح البيع بعد اكتمال أمر البيع ثم يعالج تحديث البيانات بشكل مستقل', () => {
