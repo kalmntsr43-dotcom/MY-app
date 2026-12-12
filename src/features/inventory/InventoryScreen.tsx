@@ -240,7 +240,7 @@ export function InventoryScreen({ store }: Props) {
       <header className="premium-page-header"><p className="text-xs font-bold text-[#0B6B65]">متابعة الأصناف والكميات</p><h1 className="mt-1 text-3xl font-bold tracking-tight text-[#16324F] dark:text-slate-100">المخزون والجرد</h1><p className="mt-2 max-w-xl text-sm leading-7 text-slate-500 dark:text-slate-400">صورة واضحة لما تملكه في المحل، وما يحتاج إلى إعادة طلب أو مراجعة.</p></header>
 
       {loading && <p className="mt-4 rounded-xl bg-slate-100 px-4 py-3 text-sm text-slate-600" role="status" aria-live="polite">جارٍ تحميل بيانات المخزون...</p>}
-      {!loading && loadError && <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800" role="alert"><span>تعذر تحميل بيانات المخزون: {loadError}. أعد المحاولة لتحديث الكميات والحركات.</span><button type="button" className="min-h-10 rounded-lg border border-red-300 px-3 font-bold" onClick={() => void reload()}>إعادة تحميل المخزون</button></div>}
+      {!loading && loadError && <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800 dark:border-red-800 dark:bg-red-950/40 dark:text-red-200" role="alert"><span>تعذر تحميل بيانات المخزون: {loadError}. أعد المحاولة لتحديث الكميات والحركات.</span><button type="button" className="ui-button ui-button-secondary" onClick={() => void reload()}>إعادة تحميل المخزون</button></div>}
       <section className="inventory-overview-grid mt-5 grid gap-3 sm:grid-cols-3">
         <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-[#10243A]">
           <p className="text-sm text-slate-500">عدد الأصناف النشطة</p>
@@ -270,14 +270,14 @@ export function InventoryScreen({ store }: Props) {
             <span className="text-xs text-slate-500">{categories.length} تصنيفات نشطة</span>
           </div>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-            <button type="button" onClick={() => { setSelectedCategory('الكل'); setProductId('') }} aria-pressed={selectedCategory === 'الكل'} className={`inventory-category-card flex min-h-28 items-center gap-3 rounded-2xl border bg-white p-4 text-right shadow-sm transition hover:-translate-y-0.5 hover:shadow-md dark:bg-[#10243A] ${selectedCategory === 'الكل' ? 'border-[#0B6B65] ring-2 ring-[#0B6B65]/15' : 'border-slate-200 dark:border-slate-700'}`}>
+            <button type="button" onClick={() => { setSelectedCategory('الكل'); setProductId('') }} aria-pressed={selectedCategory === 'الكل'} className={`inventory-category-card flex min-h-28 items-center gap-3 rounded-2xl border bg-white p-4 text-start shadow-sm transition hover:-translate-y-0.5 hover:shadow-md dark:bg-[#10243A] ${selectedCategory === 'الكل' ? 'border-[#0B6B65] ring-2 ring-[#0B6B65]/15' : 'border-slate-200 dark:border-slate-700'}`}>
               <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-slate-100 text-2xl dark:bg-slate-800">▦</span>
               <span className="min-w-0"><span className="block font-extrabold text-slate-900 dark:text-slate-100">كل المخزون</span><span className="mt-1 block text-sm text-slate-500">{products.length} صنف</span></span>
             </button>
             {categories.map((category) => {
               const visual = CATEGORY_VISUALS[category.name] ?? { icon: '🗂️', color: 'text-slate-700 dark:text-slate-200', iconBg: 'bg-slate-100 dark:bg-slate-800', selected: 'border-[#0B6B65] ring-2 ring-[#0B6B65]/15' }
               return (
-                <button key={category.name} type="button" onClick={() => { setSelectedCategory(category.name); setProductId('') }} aria-pressed={selectedCategory === category.name} className={`inventory-category-card flex min-h-28 items-center gap-3 rounded-2xl border bg-white p-4 text-right shadow-sm transition hover:-translate-y-0.5 hover:shadow-md dark:bg-[#10243A] ${selectedCategory === category.name ? visual.selected : 'border-slate-200 dark:border-slate-700'}`}>
+                <button key={category.name} type="button" onClick={() => { setSelectedCategory(category.name); setProductId('') }} aria-pressed={selectedCategory === category.name} className={`inventory-category-card flex min-h-28 items-center gap-3 rounded-2xl border bg-white p-4 text-start shadow-sm transition hover:-translate-y-0.5 hover:shadow-md dark:bg-[#10243A] ${selectedCategory === category.name ? visual.selected : 'border-slate-200 dark:border-slate-700'}`}>
                   <span className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl text-3xl ${visual.iconBg}`}>{visual.icon}</span>
                   <span className="min-w-0"><span className={`block font-extrabold ${visual.color}`}>{category.name}</span><span className="mt-1 block text-sm text-slate-500">{category.count} صنف</span></span>
                 </button>
@@ -362,10 +362,10 @@ export function InventoryScreen({ store }: Props) {
             <h3 className="font-bold">تسجيل تالف</h3>
             <input inputMode="numeric" className="mt-3 min-h-12 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 transition focus:border-[#0B6B65] focus:outline-none focus:ring-2 focus:ring-[#0B6B65]/10 dark:border-slate-600 dark:bg-[#0B1D30] dark:text-slate-100" placeholder="الكمية التالفة" value={damageQuantity} onChange={(event) => setDamageQuantity(event.target.value)} />
             <input className="mt-3 min-h-12 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 transition focus:border-[#0B6B65] focus:outline-none focus:ring-2 focus:ring-[#0B6B65]/10 dark:border-slate-600 dark:bg-[#0B1D30] dark:text-slate-100" placeholder="ملاحظة" value={damageNote} onChange={(event) => setDamageNote(event.target.value)} />
-            <button type="button" disabled={savingAction !== null || loading} className="mt-3 min-h-11 rounded-xl border border-red-300 px-4 text-red-700 disabled:cursor-not-allowed disabled:opacity-50" onClick={damage}>{savingAction === 'damage' ? 'جارٍ تسجيل التلف...' : 'تسجيل التلف'}</button>
+            <button type="button" disabled={savingAction !== null || loading} aria-busy={savingAction === 'damage'} className="ui-button mt-3 border border-red-300 text-red-700 dark:border-red-800 dark:text-red-300" onClick={damage}>{savingAction === 'damage' && <span className="ui-button-spinner" aria-hidden="true" />}{savingAction === 'damage' ? 'جارٍ تسجيل التلف...' : 'تسجيل التلف'}</button>
           </div>
         </div>
-        {error && <p className="mt-4 rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">{error}</p>}
+        {error && <p className="mt-4 rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-950/40 dark:text-red-200" role="alert">{error}</p>}
         {success && <p className="mt-4 rounded-xl bg-emerald-50 px-3 py-2 text-sm text-emerald-800" role="status">{success}</p>}
       </section>
 
