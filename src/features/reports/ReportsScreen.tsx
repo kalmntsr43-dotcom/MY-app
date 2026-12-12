@@ -464,40 +464,40 @@ export function ReportsScreen({ store }: Props) {
           {report.payrollSyncMismatch && <p role="alert" className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">سجل الأجور السحابي لا يطابق النسخة المالية المحلية بعد. زامن المحل وأعد تحميل التقرير؛ الربح بعد الأجور غير متاح مؤقتاً.</p>}
           {!report.cashLedgerMatchesBalance && <p role="alert" className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">رصيد الصندوق الحالي لا يتطابق مع سجل الحركات. فرق المطابقة: {formatMoney(report.cashLedgerDifference)}. الأرصدة التاريخية محسوبة من الحركات المسجلة وتحتاج إلى مراجعة قبل الاعتماد.</p>}
           <section id="report-financial-summary" tabIndex={-1} className="mt-3 grid gap-3 lg:grid-cols-[1.35fr_1fr]">
-            <article className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#16324F] via-[#1D4564] to-[#0B6B65] p-5 text-white shadow-[0_18px_42px_rgba(22,50,79,.16)] sm:p-7">
-              <div className="absolute -left-12 -top-16 h-48 w-48 rounded-full border border-white/10"/>
-              <div className="absolute -bottom-24 right-1/3 h-56 w-56 rounded-full border border-white/10"/>
+            <article className="relative min-w-0 overflow-hidden rounded-3xl bg-gradient-to-br from-[#16324F] via-[#1D4564] to-[#0B6B65] p-5 text-white shadow-[0_18px_42px_rgba(22,50,79,.16)] sm:p-7">
+              <div aria-hidden="true" className="pointer-events-none absolute -start-12 -top-16 h-48 w-48 rounded-full border border-white/10"/>
+              <div aria-hidden="true" className="pointer-events-none absolute -bottom-24 end-1/3 h-56 w-56 rounded-full border border-white/10"/>
               <div className="relative">
-                <div className="flex items-center gap-2 text-sm font-semibold text-white/75"><TrendingUp size={17}/> {report.profitAvailable ? 'صافي الربح التقديري قبل الأجور' : 'الربح الكلي غير متاح حالياً'}</div>
-                <p className="mt-4 text-3xl font-bold tracking-tight tabular-nums sm:text-4xl">{report.profitAvailable ? formatMoney(report.profit) : 'غير متاح'}</p>
+                <div className="flex items-center gap-2 text-sm font-semibold text-white/75"><TrendingUp size={17} aria-hidden="true" className="shrink-0"/> {report.profitAvailable ? 'صافي الربح التقديري قبل الأجور' : 'الربح الكلي غير متاح حالياً'}</div>
+                <p className="mt-4 break-words text-3xl font-bold tracking-tight tabular-nums sm:text-4xl">{report.profitAvailable ? formatMoney(report.profit) : 'غير متاح'}</p>
                 <p className="mt-2 text-xs text-white/75">{report.profitAvailable ? 'لا يشمل استحقاقات أجور الموظفين من سجل الأجور المستقل.' : 'توجد مبيعات أو مرتجعات لا تتوفر لها تكلفة موثقة؛ لن نعرض ربحاً أو خسارة كلية غير دقيقة.'}</p>
                 {report.profitAfterPayroll !== null && report.profitAfterPayroll < 0 && <p role="status" className="mt-2 rounded-lg bg-white/15 p-2 text-sm">بعد احتساب الأجور توجد خسارة تقديرية قدرها {formatMoney(Math.abs(report.profitAfterPayroll))}. هذا الحساب لا يصرف أي مبلغ من الصندوق.</p>}
                 <p className="mt-3 max-w-sm text-xs leading-6 text-white/70">{report.profitAvailable ? 'قيمة تقديرية للفترة المحددة، تعتمد على تكاليف الأصناف والمصروفات المسجلة.' : store.activity === 'restaurant' ? 'أكمل تسجيل تكاليف الوصفات والمكونات حتى يصبح حساب الربح الكلي ممكناً.' : 'راجع تكاليف الأصناف المسجلة حتى يصبح تقدير الربح أكثر دقة.'}</p>
                 <div className="mt-6 flex flex-wrap gap-x-6 gap-y-2 border-t border-white/15 pt-4">
-                  <div><p className="text-[11px] text-white/65">المبيعات الصافية</p><p className="mt-1 text-lg font-bold tabular-nums">{formatMoney(report.sales)}</p></div>
-                  <div><p className="text-[11px] text-white/65">قبل المرتجعات والإلغاءات</p><p className="mt-1 text-lg font-bold tabular-nums">{formatMoney(report.grossSales)}</p></div>
+                  <div><p className="text-[11px] text-white/65">المبيعات الصافية</p><p className="mt-1 break-words text-lg font-bold tabular-nums">{formatMoney(report.sales)}</p></div>
+                  <div><p className="text-[11px] text-white/65">قبل المرتجعات والإلغاءات</p><p className="mt-1 break-words text-lg font-bold tabular-nums">{formatMoney(report.grossSales)}</p></div>
                 </div>
               </div>
             </article>
-            <article className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-[#10243A] sm:p-6">
+            <article className="ui-surface min-w-0 rounded-3xl p-5 sm:p-6">
               <div className="flex items-center justify-between gap-3">
-                <div><p className="text-sm font-semibold text-slate-500 dark:text-slate-400">حركة المبيعات</p><p className="mt-2 text-2xl font-bold tabular-nums text-[#16324F] dark:text-slate-100">{formatMoney(report.sales)}</p></div>
-                <span className="grid h-12 w-12 place-items-center rounded-2xl bg-[#E8F4F2] text-[#0B6B65] dark:bg-emerald-400/10"><Banknote size={22}/></span>
+                <div><p className="text-sm font-semibold text-slate-500 dark:text-slate-400">حركة المبيعات</p><p className="mt-2 break-words text-2xl font-bold tabular-nums text-[var(--ds-ink)]">{formatMoney(report.sales)}</p></div>
+                <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-[var(--control-soft)] text-[var(--control-primary)]"><Banknote size={22} aria-hidden="true"/></span>
               </div>
               <div className="mt-6 grid grid-cols-2 gap-3 border-t border-slate-100 pt-4 dark:border-slate-700">
-                <div><p className="text-xs text-slate-500">المرتجعات والإلغاءات</p><p className="mt-1 font-bold tabular-nums text-slate-800 dark:text-slate-100">{formatMoney(report.returnedSales)}</p></div>
-                <div><p className="text-xs text-slate-500">رصيد الصندوق</p><p className="mt-1 font-bold tabular-nums text-slate-800 dark:text-slate-100">{formatMoney(report.cashBalance)}</p></div>
+                <div><p className="text-xs text-slate-500">المرتجعات والإلغاءات</p><p className="mt-1 break-words font-bold tabular-nums text-[var(--ds-ink)]">{formatMoney(report.returnedSales)}</p></div>
+                <div><p className="text-xs text-slate-500">رصيد الصندوق</p><p className="mt-1 break-words font-bold tabular-nums text-[var(--ds-ink)]">{formatMoney(report.cashBalance)}</p></div>
               </div>
             </article>
           </section>
 
-          <section className="mt-6 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-[#10243A]">
+          <section className="ui-surface mt-6 min-w-0 rounded-2xl p-4">
             <h2 className="text-base font-bold">ملخص الوضع المالي الحالي</h2>
             <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">هذه أرصدة اليوم وليست أرباح الفترة المحددة.</p>
             <div className="mt-4 grid gap-3 sm:grid-cols-3">
-              <div><p className="text-sm">النقد الموجود في الصندوق</p><p className="font-bold tabular-nums">{formatMoney(report.cashBalance)}</p></div>
-              <div><p className="text-sm">فلوس لك عند العملاء</p><p className="font-bold tabular-nums">{formatMoney(report.currentCustomerDebt)}</p></div>
-              <div><p className="text-sm">فلوس عليك للموردين</p><p className="font-bold tabular-nums">{formatMoney(report.currentSupplierDebt)}</p></div>
+              <div><p className="text-sm">النقد الموجود في الصندوق</p><p className="break-words font-bold tabular-nums text-[var(--ds-ink)]">{formatMoney(report.cashBalance)}</p></div>
+              <div><p className="text-sm">فلوس لك عند العملاء</p><p className="break-words font-bold tabular-nums text-[var(--ds-ink)]">{formatMoney(report.currentCustomerDebt)}</p></div>
+              <div><p className="text-sm">فلوس عليك للموردين</p><p className="break-words font-bold tabular-nums text-[var(--ds-ink)]">{formatMoney(report.currentSupplierDebt)}</p></div>
             </div>
             {report.currentSupplierDebt > report.cashBalance && <p className="mt-3 text-sm text-amber-700 dark:text-amber-300">النقد الحالي لا يكفي لسداد جميع ديون الموردين دفعة واحدة.</p>}
             <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">ديون العملاء ليست نقداً متاحاً للصرف. هذا الملخص لا يشمل جميع الالتزامات مثل الأجور المستحقة، ولا يحدد مبلغاً آمناً للسحب.</p>
