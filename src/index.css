@@ -1044,7 +1044,7 @@ input:focus, select:focus, textarea:focus {
   background: var(--surface);
   color: var(--brand-900);
 }
-:root.dark .ui-button-secondary { color: var(--ink); }
+:root.dark .ui-button-secondary { color: var(--ds-ink); }
 .ui-page-heading {
   display: flex;
   align-items: end;
@@ -1193,7 +1193,7 @@ input:focus, select:focus, textarea:focus {
 .ui-button[aria-busy="true"] { cursor: wait; }
 .ui-button-spinner { width: 16px; height: 16px; flex: none; border: 2px solid currentColor; border-inline-end-color: transparent; border-radius: 50%; animation: ui-spin .8s linear infinite; }
 @keyframes ui-spin { to { transform: rotate(360deg); } }
-:root.dark .ui-button-secondary { color: var(--ink); }
+:root.dark .ui-button-secondary { color: var(--ds-ink); }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   .ui-button, .mobile-menu-sheet { transition: none !important; animation: none !important; }
@@ -2616,12 +2616,12 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 /* POS action palette correction: no legacy orange border; follow the active deep theme. */
 .quick-sale-page .quick-sale-checkout {
   border:1px solid color-mix(in srgb,var(--ds-brand) 34%,transparent) !important;
-  background:linear-gradient(135deg,var(--ds-brand),var(--ds-brand-strong)) !important;
+  background:linear-gradient(135deg,var(--control-primary),var(--control-hover)) !important;
   color:var(--control-ink) !important;
   box-shadow:0 12px 28px color-mix(in srgb,var(--ds-brand) 24%,transparent),inset 0 1px 0 rgba(255,255,255,.16) !important;
 }
-.quick-sale-page .quick-sale-checkout:hover {
-  background:linear-gradient(135deg,var(--ds-brand-strong),var(--ds-brand)) !important;
+.quick-sale-page .quick-sale-checkout:hover:not(:disabled) {
+  background:linear-gradient(135deg,var(--control-hover),var(--control-primary)) !important;
   box-shadow:0 16px 32px color-mix(in srgb,var(--ds-brand) 28%,transparent),inset 0 1px 0 rgba(255,255,255,.18) !important;
 }
 .quick-sale-page .quick-sale-total {
