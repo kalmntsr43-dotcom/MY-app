@@ -38,6 +38,7 @@ function cashMovementLabel(type: CashMovement['type']): string {
 export function CashScreen({ store }: Props) {
   const [cash, setCash] = useState<CashAccount | null>(null)
   const [movements, setMovements] = useState<CashMovement[]>([])
+  const [movementFilter, setMovementFilter] = useState<'all' | 'in' | 'out'>('all')
   const [expenses, setExpenses] = useState<Expense[]>([])
   const [amount, setAmount] = useState('')
   const [category, setCategory] = useState('')
@@ -172,6 +173,8 @@ export function CashScreen({ store }: Props) {
     }
   }
 
+  const displayedMovements = movements.filter((movement) => store.activity === 'restaurant' || movementFilter === 'all' || movement.direction === movementFilter)
+
   return (
     <main className="page-cash premium-finance-page mx-auto w-full max-w-6xl px-3 py-5 sm:px-5 md:px-8">
       <PendingOperationIntents intents={pendingIntents} onDiscard={discardPending} onAcknowledge={acknowledgeCompleted} />
@@ -263,13 +266,18 @@ export function CashScreen({ store }: Props) {
       <section className="mt-7">
         <div className="mb-3 flex items-center justify-between gap-3">
           <div><h2 className="font-bold text-[#16324F] dark:text-slate-100">حركات الصندوق</h2><p className="mt-1 text-xs text-slate-500 dark:text-slate-400">سجل واضح لكل مبلغ دخل أو خرج</p></div>
-          <div className="flex items-center gap-2"><span className="rounded-full bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-600 dark:bg-white/5 dark:text-slate-300">{movements.length} حركة</span><button type="button" onClick={() => void reload()} className="min-h-10 rounded-lg border border-slate-200 px-3 text-xs font-bold dark:border-slate-700">تحديث الحركات</button></div>
+          <div className="flex items-center gap-2"><span className="rounded-full bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-600 dark:bg-white/5 dark:text-slate-300">{displayedMovements.length} حركة</span><button type="button" onClick={() => void reload()} className="min-h-10 rounded-lg border border-slate-200 px-3 text-xs font-bold dark:border-slate-700">تحديث الحركات</button></div>
         </div>
-        {movements.length === 0 ? (
+        {store.activity !== 'restaurant' && movements.length > 0 && (
+          <div className="mb-3 flex flex-wrap gap-2" role="group" aria-label="تصفية حركات الصندوق">
+            {([{ id: 'all', label: 'كل الحركات' }, { id: 'in', label: 'الأموال الداخلة' }, { id: 'out', label: 'الأموال الخارجة' }] as const).map((item) => <button key={item.id} type="button" aria-pressed={movementFilter === item.id} onClick={() => setMovementFilter(item.id)} className={`ui-button ${movementFilter === item.id ? 'ui-button-primary' : 'ui-button-secondary'}`}>{item.label}</button>)}
+          </div>
+        )}
+        {movements.length > 0 && displayedMovements.length === 0 ? <p role="status" className="rounded-xl border border-dashed p-4 text-sm text-slate-500">لا توجد حركات مطابقة.</p> : movements.length === 0 ? (
           <p className="rounded-2xl border border-dashed border-slate-300 bg-white p-7 text-center text-sm leading-7 text-slate-500 dark:border-slate-700 dark:bg-[#10243A]">لم تُسجل حركات بعد. ستظهر هنا المبيعات النقدية والمشتريات والمصروفات والتسديدات والسحوبات.</p>
         ) : (
           <div className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-[#10243A]">
-            {movements.map((movement, index) => (
+            {displayedMovements.map((movement, index) => (
               <article key={movement.id} className={`flex items-center justify-between gap-3 px-4 py-4 sm:px-5 ${index ? 'border-t border-slate-100 dark:border-slate-700' : ''}`}>
                 <div className="flex min-w-0 items-center gap-3">
                   <span className={movement.direction === 'in' ? 'grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-emerald-50 text-emerald-700 dark:bg-emerald-400/10 dark:text-emerald-300' : 'grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-rose-50 text-rose-700 dark:bg-rose-400/10 dark:text-rose-300'}>
