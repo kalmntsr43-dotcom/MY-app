@@ -256,7 +256,7 @@ export function InventoryScreen({ store }: Props) {
         </article>
       </section>
 
-      {products.length === 0 && !loading && (
+      {products.length === 0 && !loading && (store.activity === 'restaurant' || !loadError) && (
         <div className="mt-5 rounded-3xl border border-dashed border-slate-300 bg-white p-7 text-center">
           <p className="font-extrabold text-slate-900">المخزون فارغ حالياً</p>
           <p className="mt-2 text-sm leading-6 text-slate-500">ابدأ بإضافة الأصناف، ثم سجّل فاتورة الشراء لتظهر الكميات وقيمة المخزون هنا.</p>
@@ -301,7 +301,7 @@ export function InventoryScreen({ store }: Props) {
             <h2 className="font-bold text-[#16324F] dark:text-slate-100">{selectedCategory === 'الكل' ? 'جميع الأصناف' : `مخزون ${selectedCategory}`}</h2>
             <span className="text-xs text-slate-500">{displayedProducts.length} صنف</span>
           </div>
-          {store.activity !== 'restaurant' && displayedProducts.length === 0 && <p role="status" className="rounded-xl border border-dashed border-slate-300 p-4 text-sm text-slate-500">لا توجد أصناف مطابقة. غيّر البحث أو حالة المخزون.</p>}
+          {store.activity !== 'restaurant' && !loading && !loadError && displayedProducts.length === 0 && <p role="status" className="rounded-xl border border-dashed border-slate-300 p-4 text-sm text-slate-500">لا توجد أصناف مطابقة. غيّر البحث أو حالة المخزون.</p>}
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {displayedProducts.map((product) => {
               const stock = inventorySummary.byProductId.get(product.id)
@@ -356,7 +356,7 @@ export function InventoryScreen({ store }: Props) {
                 {countDifference !== undefined && <p className="mt-1 font-bold">{countDifference === 0 ? 'لا يوجد فرق' : countDifference > 0 ? 'زيادة: ' + countDifference.toLocaleString('en-US') : 'نقص: ' + Math.abs(countDifference).toLocaleString('en-US')}</p>}
               </div>
             )}
-            <button type="button" disabled={savingAction !== null || loading} aria-busy={savingAction === 'count'} className="ui-button ui-button-primary mt-3 " onClick={count}>{savingAction === 'count' && <span className="ui-button-spinner" aria-hidden="true" />}{savingAction === 'count' ? 'جارٍ حفظ الجرد...' : 'حفظ الجرد'}</button>
+            <button type="button" disabled={savingAction !== null || loading || (store.activity !== 'restaurant' && !!loadError)} aria-busy={savingAction === 'count'} className="ui-button ui-button-primary mt-3 " onClick={count}>{savingAction === 'count' && <span className="ui-button-spinner" aria-hidden="true" />}{savingAction === 'count' ? 'جارٍ حفظ الجرد...' : 'حفظ الجرد'}</button>
           </div>
           <div className="rounded-2xl border border-slate-200 p-4 shadow-sm dark:border-slate-700">
             <h3 className="font-bold">تسجيل تالف</h3>
