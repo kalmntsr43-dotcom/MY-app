@@ -242,8 +242,8 @@ export function ReportsScreen({ store }: Props) {
           {periodOptions.map((option) => (
             <button key={option.value} type="button" aria-pressed={period === option.value} onClick={() => setPeriod(option.value)}
               className={period === option.value
-                ? 'min-h-10 rounded-xl bg-[#16324F] px-3.5 text-xs font-bold text-white shadow-sm'
-                : 'min-h-10 rounded-xl px-3.5 text-xs font-semibold text-slate-600 transition hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-white/10'}>
+                ? 'ui-button ui-button-primary text-xs'
+                : 'ui-button ui-button-secondary text-xs'}>
               {option.label}
             </button>
           ))}
@@ -310,11 +310,11 @@ export function ReportsScreen({ store }: Props) {
                 {comparisonRows.map((item) => {
                   const difference = item.current - item.previous
                   const percentage = item.previous === 0 ? null : difference / Math.abs(item.previous) * 100
-                  return <article key={item.label} className="rounded-xl bg-slate-50 p-3 dark:bg-white/5">
+                  return <article key={item.label} className="min-w-0 rounded-xl border border-[var(--ds-line)] bg-[var(--ds-surface-soft)] p-3">
                     <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">{item.label}</p>
-                    <p className="mt-2 font-bold tabular-nums">{formatMoney(item.current)}</p>
-                    <p className="mt-1 text-xs text-slate-500">السابق: {formatMoney(item.previous)}</p>
-                    <p className={'mt-2 text-xs font-bold tabular-nums ' + (difference > 0 ? 'text-emerald-700 dark:text-emerald-300' : difference < 0 ? 'text-amber-700 dark:text-amber-300' : 'text-slate-500')}>
+                    <p className="mt-2 break-words font-bold tabular-nums text-[var(--ds-ink)]">{formatMoney(item.current)}</p>
+                    <p className="mt-1 break-words text-xs text-[var(--ds-muted)]">السابق: {formatMoney(item.previous)}</p>
+                    <p className={'mt-2 text-xs font-bold tabular-nums ' + 'text-[var(--ds-ink)]'}>
                       {difference > 0 ? 'زيادة ' : difference < 0 ? 'انخفاض ' : 'دون تغيير '}{formatMoney(Math.abs(difference))}{percentage === null ? ' · لا توجد نسبة أساس' : ' · ' + (percentage > 0 ? '+' : '') + percentage.toFixed(1) + '%'}
                     </p>
                   </article>
@@ -330,9 +330,9 @@ export function ReportsScreen({ store }: Props) {
                 <h2 className="mt-1 text-xl font-black text-[#16324F] dark:text-slate-100">نبض التجارة</h2>
                 <p className="mt-1 text-xs leading-6 text-slate-500 dark:text-slate-400">قارن حركة المبيعات والمصروفات والربح التقديري ضمن الفترة المختارة.</p>
               </div>
-              <div className="rounded-2xl bg-slate-50 px-4 py-2 text-left dark:bg-white/5">
+              <div className="min-w-0 rounded-2xl bg-[var(--ds-surface-soft)] px-4 py-2 text-end">
                 <p className="text-[10px] font-bold text-slate-500">إجمالي المبيعات الصافية</p>
-                <p className="mt-1 text-lg font-black tabular-nums text-[#174B43] dark:text-emerald-200">{formatMoney(report.sales)}</p>
+                <p className="mt-1 break-words text-lg font-black tabular-nums text-[var(--report-sales)]">{formatMoney(report.sales)}</p>
               </div>
             </div>
             <div className="mt-5 flex flex-wrap gap-2 print:hidden" role="group" aria-label="إظهار خطوط الرسم">
