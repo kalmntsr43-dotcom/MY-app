@@ -1549,7 +1549,7 @@ input:focus, select:focus, textarea:focus {
   position: relative;
   isolation: isolate;
   background:
-    radial-gradient(ellipse at 7% 4%, rgba(109,92,232,.075), transparent 30rem),
+    radial-gradient(ellipse at 7% 4%, rgba(8,127,121,.055), transparent 30rem),
     radial-gradient(ellipse at 94% 22%, rgba(14,165,233,.075), transparent 34rem),
     linear-gradient(145deg,#F5F8F8 0%,#EDF4F3 52%,#F7FAFA 100%) !important;
 }
@@ -1562,7 +1562,7 @@ input:focus, select:focus, textarea:focus {
   opacity:.46;
   background:
     radial-gradient(circle at 12% 18%, rgba(15,118,110,.10), transparent 19rem),
-    radial-gradient(circle at 88% 76%, rgba(109,92,232,.09), transparent 23rem);
+    radial-gradient(circle at 88% 76%, rgba(8,127,121,.07), transparent 23rem);
   animation: none;
 }
 .workspace-header {
@@ -1672,7 +1672,7 @@ input:focus, select:focus, textarea:focus {
   opacity:.62;
   background:
     radial-gradient(circle at 12% 18%,rgba(15,118,110,.15),transparent 19rem),
-    radial-gradient(circle at 88% 76%,rgba(109,92,232,.16),transparent 23rem);
+    radial-gradient(circle at 88% 76%,rgba(8,127,121,.12),transparent 23rem);
 }
 :root.dark .workspace-header { background:var(--ds-surface) !important; border-color:rgba(145,165,205,.17) !important; }
 :root.dark .workspace-sidebar { background:rgba(11,20,40,.88) !important; border-color:rgba(145,165,205,.14) !important; }
