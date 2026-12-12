@@ -609,23 +609,13 @@ input:focus, select:focus, textarea:focus {
   background: #1B344D !important;
   color: #F1F5F9 !important;
 }
-.dark .workspace-nav-link[aria-current="page"] {
-  background: #123A3B !important;
-  color: #A9F0E7 !important;
-  box-shadow: inset -3px 0 0 #6EE7D8;
-}
 .dark .mobile-bottom-nav {
   background: rgba(16, 27, 42, .96) !important;
   border-color: #2B4055 !important;
   box-shadow: 0 -8px 26px rgba(0,0,0,.22);
 }
 .dark .mobile-nav-link:not([aria-current="page"]),
-.dark .mobile-bottom-nav button:not([aria-expanded="true"]) { color: #B3C1CF !important; }
-.dark .mobile-nav-link[aria-current="page"],
-.dark .mobile-bottom-nav button[aria-expanded="true"] {
-  background: #123A3B !important;
-  color: #A9F0E7 !important;
-}
+.dark .mobile-bottom-nav button:not([aria-expanded="true"]):not([data-section-active="true"]) { color: #B3C1CF !important; }
 .dark .mobile-menu-sheet {
   background: #122337 !important;
   border-color: #38516B !important;
@@ -637,11 +627,6 @@ input:focus, select:focus, textarea:focus {
 .dark .mobile-menu-sheet .text-slate-700 { color: #D2DCE7 !important; }
 .dark .mobile-menu-sheet .bg-slate-100 { background: #20364D !important; }
 .dark .mobile-menu-sheet a:not([aria-current="page"]):hover { background: #1B344D !important; }
-.dark .mobile-menu-sheet a[aria-current="page"] {
-  background: #123A3B !important;
-  border-color: #6D5CE8 !important;
-  color: #FFD5B8 !important;
-}
 .dark .workspace-shell .text-\[\#0f2a47\],
 .dark .workspace-shell .text-\[\#14213D\] { color: #EDF3F8 !important; }
 .dark .workspace-shell .text-\[\#e8590c\] { color: #6EE7D8 !important; }
@@ -2349,9 +2334,9 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 .mobile-bottom-nav .mobile-nav-link[aria-current="page"] {
   border-color:rgba(255,255,255,.15);
 }
-.mobile-bottom-nav > div > button[aria-expanded="true"] {
-  background:linear-gradient(135deg,#14213D,#176F83);
-  color:#fff;
+.mobile-bottom-nav > div > button:is([aria-expanded="true"],[data-section-active="true"]) {
+  background:linear-gradient(135deg,#14213D,#176F83) !important;
+  color:#fff !important;
   box-shadow:0 7px 18px rgba(20,55,86,.18),inset 0 1px 0 rgba(255,255,255,.16);
 }
 .workspace-more-overlay { backdrop-filter:blur(5px); }
