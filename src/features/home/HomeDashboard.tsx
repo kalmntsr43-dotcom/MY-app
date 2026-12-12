@@ -15,6 +15,7 @@ interface Props { store: Store }
 interface DashboardData {
   sales: number
   profit: number
+  profitAvailable: boolean
   cash: number
   customerDebt: number
   supplierDebt: number
@@ -24,14 +25,14 @@ interface DashboardData {
 }
 
 const emptyData: DashboardData = {
-  sales: 0, profit: 0, cash: 0, customerDebt: 0, supplierDebt: 0,
+  sales: 0, profit: 0, profitAvailable: false, cash: 0, customerDebt: 0, supplierDebt: 0,
   productCount: 0, lowStock: 0, topProduct: '',
 }
 
 function dailyActions(store: Store) {
   const restaurant = store.activity === 'restaurant'
   return [
-    { id: 'sale', route: '/pos', to: '/pos', title: restaurant ? 'افتح طلباً' : 'سجّل بيعاً', detail: restaurant ? 'الطلبات والمطبخ والتسوية' : 'ابدأ فاتورة بيع جديدة', icon: restaurant ? ChefHat : ShoppingCart },
+    { id: 'sale', route: '/pos', to: '/pos', title: restaurant ? 'أدر الطلبات' : 'سجّل بيعاً', detail: restaurant ? 'الطلبات والمطبخ والتسوية' : 'ابدأ فاتورة بيع جديدة', icon: restaurant ? ChefHat : ShoppingCart },
     ...(!restaurant ? [{ id: 'credit', route: '/pos', to: '/pos?payment=credit', title: 'سجّل بيعاً آجلاً', detail: 'أضف قيمة البيع على حساب العميل', icon: BookOpen }] : []),
     { id: 'collect', route: '/debts', to: '/debts#collect-payment', title: 'حصّل ديناً', detail: 'سجّل مبلغاً استلمته من عميل', icon: HandCoins },
     { id: 'expense', route: '/cash', to: '/cash#record-expense', title: 'سجّل مصروفاً', detail: 'أدخل مبلغاً خرج من الصندوق', icon: Wallet },
@@ -63,6 +64,7 @@ export function HomeDashboard({ store }: Props) {
       setData({
         sales: report.sales,
         profit: report.profit,
+        profitAvailable: report.profitAvailable,
         cash: report.cashBalance,
         customerDebt: report.currentCustomerDebt,
         supplierDebt: report.currentSupplierDebt,
@@ -81,7 +83,7 @@ export function HomeDashboard({ store }: Props) {
 
   const cards = [
     { label: 'مبيعات اليوم', value: formatMoney(data.sales), hint: 'صافي المبيعات بعد المرتجعات', icon: ShoppingCart, accent: 'border-r-[#0F766E]' },
-    { label: 'الربح التقديري اليوم', value: formatMoney(data.profit), hint: 'تقدير حسب التكاليف المسجلة', icon: TrendingUp, accent: 'border-r-emerald-600' },
+    { label: 'الربح التقديري اليوم', value: data.profitAvailable ? formatMoney(data.profit) : 'غير متاح', hint: data.profitAvailable ? 'تقدير حسب التكاليف المسجلة' : 'لا يتوفر تقدير موثوق للتكاليف في هذه الفترة', icon: TrendingUp, accent: 'border-r-emerald-600' },
     { label: 'رصيد الصندوق الحالي', value: formatMoney(data.cash), hint: 'الرصيد المسجل في الصندوق', icon: Wallet, accent: 'border-r-[#0f2a47]' },
     { label: 'ديون العملاء', value: formatMoney(data.customerDebt), hint: 'مبالغ لم تُحصّل بعد', icon: HandCoins, accent: 'border-r-amber-500' },
     { label: 'مستحقات الموردين', value: formatMoney(data.supplierDebt), hint: 'مبالغ متبقية للموردين', icon: CircleDollarSign, accent: 'border-r-slate-400' },
