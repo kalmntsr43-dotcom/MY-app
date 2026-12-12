@@ -2724,3 +2724,12 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 :is(.retail-layout-refined,.retail-report-refined,.quick-sale-page) button[aria-pressed]:focus-visible { outline:2px solid var(--control-focus); outline-offset:3px; }
 :root[data-motion="off"] :is(.retail-layout-refined,.retail-report-refined,.quick-sale-page) :is(.ui-button,.report-series-toggle,.ui-button-spinner) { transition:none !important; animation:none !important; transform:none !important; }
 @media (prefers-reduced-motion:reduce) { :is(.retail-layout-refined,.retail-report-refined,.quick-sale-page) :is(.ui-button,.report-series-toggle) { transform:none !important; } }
+
+/* The retail variant dialog is a sibling of the POS page, not its descendant. */
+.quick-sale-variant-dialog button:focus-visible { outline:2px solid var(--control-focus); outline-offset:2px; }
+.quick-sale-variant-dialog :is(h2,button span) { overflow-wrap:anywhere; }
+:root[data-motion="off"] .quick-sale-variant-dialog *,
+:root[data-motion="off"] .quick-sale-variant-dialog { transition:none !important; animation:none !important; scroll-behavior:auto !important; }
+@media (prefers-reduced-motion:reduce) {
+  .quick-sale-variant-dialog *, .quick-sale-variant-dialog { transition:none !important; animation:none !important; scroll-behavior:auto !important; }
+}
