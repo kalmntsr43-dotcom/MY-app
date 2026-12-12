@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest'
 
-const files = import.meta.glob(['./QuickSaleScreen.tsx'], {
+const files = import.meta.glob(['./QuickSaleScreen.tsx', '../../index.css'], {
   eager: true,
   query: '?raw',
   import: 'default',
 })
 const source = files['./QuickSaleScreen.tsx'] as string
+const css = files['../../index.css'] as string
 
 describe('اعتمادية إتمام البيع وتحديث شاشة نقطة البيع', () => {
   it('يعرض نجاح البيع بعد اكتمال أمر البيع ثم يعالج تحديث البيانات بشكل مستقل', () => {
@@ -102,7 +103,7 @@ describe('واجهة البيع المبسطة للمتاجر غير المطا�
     expect(source).toContain('value={customerId}')
     expect(source).toContain('value={cashPaid}')
     expect(source).toContain('value={creditPaid}')
-    expect(source).not.toContain('quick-sale-optional-options open')
+    expect(source).toContain('open={creditEntry || undefined}')
   })
 
   it('keeps suspended-cart save and restore actions available in a separate collapsed section', () => {
@@ -121,7 +122,7 @@ describe('واجهة البيع المبسطة للمتاجر غير المطا�
 describe('retail checkout visibility', () => {
   it('keeps payment details outside collapsed options', () => {
     const summary = source.indexOf('توزيع دفع يدوي — راجع المبالغ')
-    const options = source.indexOf('<details className="quick-sale-optional-options')
+    const options = source.indexOf('<details open={creditEntry || undefined} className="quick-sale-optional-options')
     expect(summary).toBeGreaterThan(-1)
     expect(options).toBeGreaterThan(summary)
     expect(source).toContain("الخصم المدخل: {discount}")
@@ -141,11 +142,25 @@ describe('retail variant dialog responsive layout', () => {
     const dialog = source.slice(start, end)
     expect(start).toBeGreaterThan(-1)
     expect(end).toBeGreaterThan(start)
-    expect(dialog).toContain('max-h-[85dvh]')
+    expect(dialog).toContain('quick-sale-variant-dialog ui-dialog')
+    expect(css).toMatch(/\.ui-dialog\s*\{[^}]*max-height:min\(88dvh,760px\)/)
     expect(dialog).toContain('overflow-y-auto')
     expect(dialog).toContain('grid-cols-1')
     expect(dialog).toContain('sm:grid-cols-2')
     expect(dialog.indexOf('onClick={() => setVariantPickerProduct(null)}')).toBeGreaterThan(-1)
     expect(dialog.indexOf('onClick={() => setVariantPickerProduct(null)}')).toBeLessThan(dialog.indexOf('overflow-y-auto'))
+  })
+})
+
+
+describe('direct credit sale entry', () => {
+  it('opens payment details and guards credit checkout before committing any sale', () => {
+    expect(source).toContain("get('payment') === 'credit'")
+    expect(source).toContain('open={creditEntry || undefined}')
+    const start = source.indexOf('async function checkout()')
+    const guard = source.indexOf('if (creditEntry && (credit <= 0 || !customerId))', start)
+    const commit = source.indexOf('const sale = await executeWithOperationIntent(', start)
+    expect(guard).toBeGreaterThan(start)
+    expect(commit).toBeGreaterThan(guard)
   })
 })
