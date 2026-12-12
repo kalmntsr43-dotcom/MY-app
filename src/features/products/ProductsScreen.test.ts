@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { summarizeCatalogStock } from './ProductsScreen'
 
 const files = import.meta.glob(['./ProductsScreen.tsx'], {
   eager: true,
@@ -92,5 +93,21 @@ describe('ملخص الكتالوج عند عرض الأرشيف', () => {
     for (const metric of ['active', 'low', 'out']) {
       expect(source).toContain(`overviewReady ? stockOverview.${metric}.toLocaleString('en-US') : '—'`)
     }
+  })
+})
+
+ describe('catalog stock classification behavior', () => {
+  const product = (id: string, quantity: number, archived = false) => ({ id, quantity, archived, reorderLevel: 2 })
+  const variant = (productId: string, quantity: number, archived = false) => ({ productId, quantity, archived, reorderLevel: 2 })
+  it('counts a low variant once without double counting the parent balance', () => {
+    const result = summarizeCatalogStock([product('a', 10), product('b', 0), product('c', 1), product('d', 1, true)], [variant('a', 1), variant('a', 1), variant('b', 0), variant('d', 0)])
+    expect(result).toEqual({ active: 3, low: 2, out: 1, archived: 1, lowIds: new Set(['a', 'c']) })
+  })
+  it('ignores archived variants and falls back to the parent threshold', () => {
+    const result = summarizeCatalogStock([product('a', 10), product('b', 2)], [variant('a', 0, true), variant('b', 0, true)])
+    expect(result.lowIds).toEqual(new Set(['b']))
+  })
+  it('returns empty counts for an empty catalog', () => {
+    expect(summarizeCatalogStock([], [])).toEqual({ active: 0, low: 0, out: 0, archived: 0, lowIds: new Set() })
   })
 })
