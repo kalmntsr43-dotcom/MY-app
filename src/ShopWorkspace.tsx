@@ -577,7 +577,7 @@ export default function ShopWorkspace({ offlineAccess, onOfflineLock }: {
       <header className="workspace-header sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur dark:border-slate-700 dark:bg-[#0b2034]/95">
         <div className="mx-auto flex min-h-[68px] max-w-[1600px] items-center justify-between gap-3 px-3 sm:px-5 lg:px-7">
           <div className="flex min-w-0 items-center gap-3">
-            <NavLink to="/" aria-label="العودة إلى الرئيسية" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-[#214668] to-[#0F2A47] text-white shadow-[0_7px_18px_rgba(15,42,71,.2)] ring-1 ring-white/20">
+            <NavLink to="/" aria-label="العودة إلى الرئيسية" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-[#2D4778] to-[#14213D] text-white shadow-[0_7px_18px_rgba(15,42,71,.2)] ring-1 ring-white/20">
               <Store size={21} />
             </NavLink>
             <div className="min-w-0">
@@ -671,7 +671,7 @@ export default function ShopWorkspace({ offlineAccess, onOfflineLock }: {
                       <NavLink key={item.to} to={item.to} end={item.to === '/'} className={({ isActive }) => `flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-bold transition ${isActive ? 'workspace-nav-link bg-[#0f2a47] text-white shadow-sm' : 'workspace-nav-link text-slate-600 hover:bg-slate-100 hover:text-[#0f2a47]'}`}>
                         <Icon size={18} strokeWidth={2.1} />
                         <span>{item.label}</span>
-                        {'primary' in item && item.primary && <span className="mr-auto rounded-full bg-[#e8590c] px-2 py-0.5 text-[10px] font-extrabold text-white">ابدأ</span>}
+                        {'primary' in item && item.primary && <span className="mr-auto rounded-full bg-[#0F766E] px-2 py-0.5 text-[10px] font-extrabold text-white">ابدأ</span>}
                       </NavLink>
                     )
                   })}
