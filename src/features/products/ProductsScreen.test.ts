@@ -59,7 +59,9 @@ describe('تحسين كتالوج المتاجر غير المطاعم', () => {
 
   it('counts only active products and distinguishes low stock from zero stock', () => {
     expect(source).toContain('products.filter((product) => !product.archived)')
-    expect(source).toContain('product.reorderLevel > 0 && product.quantity > 0 && product.quantity <= product.reorderLevel')
+    expect(source).toContain('product.quantity > 0 && (variantParents.has(product.id) ? lowVariantParents.has(product.id) : product.quantity <= product.reorderLevel)')
+    expect(source).toContain('variant.quantity <= variant.reorderLevel')
+    expect(source).toContain('filter(variant => !variant.archived)')
     expect(source).toContain('active.filter((product) => product.quantity <= 0)')
   })
 
@@ -81,5 +83,14 @@ describe('ملخص الكتالوج عند عرض الأرشيف', () => {
     expect(source).toContain('archived: products.filter((product) => product.archived).length')
     expect(source).toContain('const active = products.filter((product) => !product.archived)')
     expect(source).toContain('checked={showArchived}')
+  })
+})
+ describe('retail overview loading safety', () => {
+  it('does not present unloaded totals as zero', () => {
+    expect(source).toContain('setOverviewReady(false)')
+    expect(source).toContain('setOverviewReady(true)')
+    for (const metric of ['active', 'low', 'out']) {
+      expect(source).toContain(`overviewReady ? stockOverview.${metric}.toLocaleString('en-US') : '—'`)
+    }
   })
 })
