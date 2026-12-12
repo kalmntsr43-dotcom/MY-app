@@ -1139,7 +1139,7 @@ input:focus, select:focus, textarea:focus {
 :root { --action-700: #087F79; --action-800: #09635F; --focus-ring: 0 0 0 3px rgba(8,127,121,.24); color-scheme: light; }
 :root.dark { color-scheme: dark; --focus-ring: 0 0 0 3px rgba(181,167,255,.30); }
 .ui-button:not(:disabled):active { transform: scale(.98); }
-.ui-button[aria-busy="true"] { cursor: wait; }
+.ui-button[aria-busy="true"]:not(:disabled) { cursor:wait; }
 .ui-button-spinner { width: 16px; height: 16px; flex: none; border: 2px solid currentColor; border-inline-end-color: transparent; border-radius: 50%; animation: ui-spin .8s linear infinite; }
 @keyframes ui-spin { to { transform: rotate(360deg); } }
 :root.dark .ui-button-secondary { color: var(--ds-ink); }
@@ -1153,7 +1153,7 @@ input:focus, select:focus, textarea:focus {
 /* Shared semantic controls: independent of activity and financial state. */
 :root { --control-primary:#087F79; --control-hover:#09635F; --control-ink:#FFFFFF; --control-focus:#087F79; --control-soft:#E5F4F0; --motion-control:120ms; --control-primary-hover:var(--control-hover); --control-on-primary:var(--control-ink); --control-hover-surface:var(--control-soft); }
 :root.dark { --control-primary:#A2DCC5; --control-hover:#BCEAD8; --control-ink:#10382D; --control-focus:#A2DCC5; --control-soft:#243D3A; --control-primary-hover:var(--control-hover); --control-on-primary:var(--control-ink); --control-hover-surface:var(--control-soft); }
-.ui-button { min-height:48px; transition-duration:var(--motion-control); }
+.ui-button { transition-duration:var(--motion-control); }
 .ui-button-primary { background:var(--control-primary); border:1px solid var(--control-primary); color:var(--control-ink); box-shadow:none; }
 .ui-button-primary:hover:not(:disabled) { background:var(--control-hover); border-color:var(--control-hover); color:var(--control-ink); }
 .ui-button-secondary:hover:not(:disabled) { background:var(--control-soft); border-color:var(--control-focus); }
@@ -2696,7 +2696,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 }
 
 /* Shared mobile design contract: logical layout, readable Arabic and bounded motion. */
-.ui-button { min-width:0; white-space:normal; line-height:1.5; text-align:center; }
+.ui-button { min-width:0; max-width:100%; white-space:normal; overflow-wrap:anywhere; line-height:1.5; text-align:center; }
 .ui-button svg { flex-shrink:0; }
 :where(.workspace-shell,.auth-page) :is(h1,h2,h3,h4) { letter-spacing:normal !important; overflow-wrap:anywhere; }
 @media (max-width:640px) { .ui-field { font-size:16px; } }
