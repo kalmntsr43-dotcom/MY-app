@@ -155,7 +155,7 @@ export function AdminScreen({userId}:{userId:string}) {
           <p className="mt-1 text-xs leading-5 text-slate-500 dark:text-slate-400">حدد مدة الاشتراك وعدد مرات استخدام الكود. يظهر الكود كاملاً مرة واحدة فقط.</p>
         </div>
         <div className="mt-4 grid grid-cols-2 gap-3" aria-label="باقات الاشتراك">
-          {SUBSCRIPTION_PLANS.map(plan=><button key={plan.id} type="button" aria-pressed={durationDays===String(plan.days)} disabled={busy} onClick={()=>setDurationDays(String(plan.days))} className="ui-button ui-button-secondary flex-col"><strong>{plan.label}</strong><span>{plan.days} يومًا</span></button>)}
+          {SUBSCRIPTION_PLANS.map(plan=><button key={plan.id} type="button" aria-pressed={durationDays===String(plan.days)} disabled={busy} onClick={()=>setDurationDays(String(plan.days))} className={`ui-button flex-col ${durationDays===String(plan.days)?'ui-button-primary':'ui-button-secondary'}`}><strong>{plan.label}</strong><span>{plan.days} يومًا</span></button>)}
         </div>
         <p className="mt-2 text-xs">اختر الشهري أو السنوي، أو مدة مخصصة. التفعيل بواسطة الكود وليس خصماً مالياً تلقائياً.</p>
         <div className="mt-4 grid gap-3 sm:grid-cols-[1fr_1fr_1fr_auto]">
@@ -168,14 +168,14 @@ export function AdminScreen({userId}:{userId:string}) {
           <label className="text-sm font-semibold text-slate-700">انتهاء صلاحية الكود (اختياري)
             <input type="date" value={expiresOn} onChange={(event) => setExpiresOn(event.target.value)} className="mt-1 min-h-12 w-full rounded-xl border border-slate-300 px-3" />
           </label>
-          <button type="button" disabled={busy} onClick={() => void createCode()} className="min-h-12 self-end rounded-xl bg-[#0B6B65] px-5 font-extrabold text-white shadow-sm transition duration-200 hover:-translate-y-0.5 hover:bg-[#095a55] disabled:cursor-not-allowed disabled:opacity-50">{busy ? 'جارٍ التنفيذ...' : 'إنشاء كود'}</button>
+          <button type="button" disabled={busy} onClick={() => void createCode()} aria-busy={busy} className="ui-button ui-button-primary self-end">{busy ? 'جارٍ التنفيذ...' : 'إنشاء كود'}</button>
         </div>
         {generatedCode && (
           <div className="mt-4 rounded-2xl border border-emerald-200 bg-emerald-50 p-4 dark:border-emerald-300/20 dark:bg-emerald-300/[0.06]">
             <p className="text-sm font-extrabold text-emerald-900 dark:text-emerald-200">كود التفعيل الجديد{generatedDuration!==null?' · '+subscriptionDurationLabel(generatedDuration):''}</p>
             <div className="mt-2 flex flex-wrap items-center gap-2">
               <input readOnly value={generatedCode} dir="ltr" className="min-h-12 min-w-0 flex-1 rounded-xl border border-emerald-300 bg-white px-3 font-mono font-bold tracking-wider text-slate-900" />
-              <button type="button" onClick={() => void copyCode()} className="min-h-12 rounded-xl border border-emerald-400 px-4 font-bold text-emerald-900">نسخ الكود</button>
+              <button type="button" onClick={() => void copyCode()} className="ui-button ui-button-secondary">نسخ الكود</button>
             </div>
             <p className="mt-2 text-xs text-emerald-800">يُخزّن الخادم بصمة مشفّرة للكود، ويظهر النص الكامل مرة واحدة فقط عند الإنشاء.</p>
           </div>
@@ -188,7 +188,7 @@ export function AdminScreen({userId}:{userId:string}) {
             <h2 className="font-extrabold text-[#16324F] dark:text-slate-100">حسابات المستخدمين</h2>
             <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">حالة التجربة والاشتراك وإمكانية الدخول لكل حساب.</p>
           </div>
-          <button type="button" onClick={() => void reload()} disabled={loading || busy} className="min-h-10 rounded-xl border border-slate-300 bg-white px-4 text-sm font-bold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50 dark:border-slate-600 dark:bg-[#102a40] dark:text-slate-200">تحديث القائمة</button>
+          <button type="button" onClick={() => void reload()} disabled={loading || busy} aria-busy={loading} className="ui-button ui-button-secondary">تحديث القائمة</button>
         </div>
 
         <div className="mt-4 grid gap-3 sm:grid-cols-2">
