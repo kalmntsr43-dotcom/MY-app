@@ -80,7 +80,7 @@ export function HomeDashboard({ store }: Props) {
   ]
 
   return (
-    <div className="mx-auto w-full max-w-6xl px-3 py-5 sm:px-5 md:px-8 md:py-7">
+    <div className="dashboard-page mx-auto w-full max-w-[1380px] px-3 py-5 sm:px-5 md:px-8 md:py-7">
       <section className="dashboard-hero dashboard-hero--signature relative isolate overflow-hidden rounded-[30px] p-5 text-white sm:p-7 lg:p-8">
         <div aria-hidden="true" className="dashboard-hero-art pointer-events-none absolute inset-y-0 left-0 w-[48%] overflow-hidden">
           <svg focusable="false" viewBox="0 0 520 300" className="h-full w-full" fill="none">
@@ -135,7 +135,7 @@ export function HomeDashboard({ store }: Props) {
           <span className="text-[11px] font-semibold text-slate-400">اختر المهمة للبدء</span>
         </div>
         <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 xl:grid-cols-6">
-          <NavLink to="/pos" className="group flex min-h-24 flex-col justify-between rounded-2xl border border-[#0f2a47] bg-[#0f2a47] p-3 text-white shadow-sm transition hover:-translate-y-0.5 hover:shadow-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0f2a47]">
+          <NavLink to="/pos" className="dashboard-shortcut dashboard-shortcut--primary group flex min-h-24 flex-col justify-between rounded-2xl border border-[#0f2a47] bg-[#0f2a47] p-3 text-white shadow-sm transition hover:-translate-y-0.5 hover:shadow-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0f2a47]">
             <ShoppingCart size={21} />
             <span className="text-sm font-extrabold">بيع جديد</span>
             <span className="text-[11px] text-white/70">ابدأ عملية بيع</span>
@@ -143,7 +143,7 @@ export function HomeDashboard({ store }: Props) {
           {shortcuts.map((item) => {
             const Icon = item.icon
             return (
-              <NavLink key={item.to} to={item.to} title={item.detail} className="group flex min-h-24 flex-col justify-between rounded-2xl border border-slate-200 bg-white p-3 shadow-[0_2px_10px_rgba(15,34,56,0.03)] transition hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-400">
+              <NavLink key={item.to} to={item.to} title={item.detail} className="dashboard-shortcut group flex min-h-24 flex-col justify-between rounded-2xl border border-slate-200 bg-white p-3 shadow-[0_2px_10px_rgba(15,34,56,0.03)] transition hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-400">
                 <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-slate-100 text-[#0f2a47] transition group-hover:bg-[#e8f0f3]"><Icon size={18} /></span>
                 <span className="text-sm font-bold leading-5 text-slate-800">{item.title}</span>
               </NavLink>
@@ -191,7 +191,7 @@ export function HomeDashboard({ store }: Props) {
                 {cards.slice(0, 2).map((card) => {
                   const Icon = card.icon
                   return (
-                    <article key={card.label} className="dashboard-metric min-w-0 dark:border-slate-700 dark:bg-slate-900 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_3px_14px_rgba(15,34,56,0.035)] sm:p-5">
+                    <article key={card.label} className={`dashboard-metric dashboard-metric--${card.label === "مبيعات اليوم" ? "sales" : "profit"} min-w-0 dark:border-slate-700 dark:bg-slate-900 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_3px_14px_rgba(15,34,56,0.035)] sm:p-5` }>
                       <div className="flex items-center justify-between gap-3">
                         <p className="text-sm font-bold text-slate-600">{card.label}</p>
                         <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--control-soft)] text-[var(--control-focus)]"><Icon size={19} /></span>
@@ -213,7 +213,7 @@ export function HomeDashboard({ store }: Props) {
                 {cards.slice(2).map((card) => {
                   const Icon = card.icon
                   return (
-                    <article key={card.label} className="dashboard-metric min-w-0 dark:border-slate-700 dark:bg-slate-900 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_3px_14px_rgba(15,34,56,0.035)]">
+                    <article key={card.label} className="dashboard-metric dashboard-metric--compact min-w-0 dark:border-slate-700 dark:bg-slate-900 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_3px_14px_rgba(15,34,56,0.035)]">
                       <div className="flex items-center justify-between gap-2">
                         <p className="text-xs font-bold leading-5 text-slate-600">{card.label}</p>
                         <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-slate-50 text-[#0f2a47]"><Icon size={18} /></span>
