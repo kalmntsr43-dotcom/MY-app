@@ -253,10 +253,10 @@ export function ReportsScreen({ store }: Props) {
       {period === 'custom' && (
         <section className="mt-5 grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:grid-cols-2 dark:border-slate-700 dark:bg-[#10243A]">
           <label className="text-sm font-semibold text-slate-700 dark:text-slate-200">من تاريخ
-            <input type="date" className="mt-2 min-h-12 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 dark:border-slate-600 dark:bg-[#0B1D30]" value={customRange.start} onChange={(event) => setCustomRange((current) => ({ ...current, start: event.target.value }))} />
+            <input type="date" className="ui-field mt-2" value={customRange.start} onChange={(event) => setCustomRange((current) => ({ ...current, start: event.target.value }))} />
           </label>
           <label className="text-sm font-semibold text-slate-700 dark:text-slate-200">إلى تاريخ
-            <input type="date" className="mt-2 min-h-12 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 dark:border-slate-600 dark:bg-[#0B1D30]" value={customRange.end} onChange={(event) => setCustomRange((current) => ({ ...current, end: event.target.value }))} />
+            <input type="date" className="ui-field mt-2" value={customRange.end} onChange={(event) => setCustomRange((current) => ({ ...current, end: event.target.value }))} />
           </label>
         </section>
       )}
