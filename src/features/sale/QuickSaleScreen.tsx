@@ -62,6 +62,7 @@ export function QuickSaleScreen({ store }: Props) {
   const [products, setProducts] = useState<Product[]>([])
   const [productVariants, setProductVariants] = useState<ProductVariant[]>([])
   const [variantPickerProduct, setVariantPickerProduct] = useState<Product | null>(null)
+  const pickerVariants = useMemo(() => variantPickerProduct ? productVariants.filter(variant => variant.productId === variantPickerProduct.id && !variant.archived) : [], [productVariants, variantPickerProduct])
   const variantDialogRef = useRef<HTMLDivElement>(null)
   const variantTriggerRef = useRef<HTMLElement | null>(null)
   useEffect(() => {
@@ -574,14 +575,15 @@ export function QuickSaleScreen({ store }: Props) {
   return (
     <>
     {variantPickerProduct && (
-      <div ref={variantDialogRef} className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4" role="dialog" aria-modal="true" aria-label="اختيار مقاس أو لون المنتج">
+      <div ref={variantDialogRef} className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4" role="dialog" aria-modal="true" aria-labelledby="quick-sale-variant-title">
         <section className="quick-sale-variant-dialog flex max-h-[85dvh] w-full max-w-lg flex-col overflow-hidden rounded-2xl bg-white p-4 shadow-xl dark:bg-[#0b2035] sm:p-5">
-          <div className="flex items-center justify-between gap-3"><div><p className="text-xs font-bold text-teal-700">اختر الخيار المطلوب</p><h2 className="text-lg font-black text-[#0f2a47] dark:text-white">{variantPickerProduct.name}</h2></div><button type="button" className="min-h-11 shrink-0 rounded-lg border px-3 text-sm" onClick={() => setVariantPickerProduct(null)}>إغلاق</button></div>
+          <div className="flex items-center justify-between gap-3"><div className="min-w-0"><p className="text-xs font-bold text-teal-700 dark:text-teal-300">اختر الخيار المطلوب</p><h2 id="quick-sale-variant-title" className="break-words text-lg font-black text-[#0f2a47] dark:text-white">{variantPickerProduct.name}</h2></div><button type="button" className="min-h-11 shrink-0 rounded-lg border border-slate-300 px-3 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-600 dark:border-slate-600" onClick={() => setVariantPickerProduct(null)}>إغلاق</button></div>
           <div className="mt-4 grid min-h-0 grid-cols-1 gap-2 overflow-y-auto overscroll-contain p-1 sm:grid-cols-2">
-            {productVariants.filter((variant) => variant.productId === variantPickerProduct.id && !variant.archived).map((variant) => (
-              <button key={variant.id} type="button" onClick={() => addVariant(variantPickerProduct, variant)} className="min-h-16 rounded-xl border border-slate-200 p-3 text-right transition hover:border-[#0F766E] dark:border-slate-700">
+            {pickerVariants.length === 0 && <p role="status" className="col-span-full rounded-xl border border-dashed border-slate-300 p-4 text-sm text-slate-600 dark:border-slate-600 dark:text-slate-300">لا توجد خيارات نشطة لهذا المنتج حالياً. أغلق النافذة واختر منتجاً آخر.</p>}
+            {pickerVariants.map((variant) => (
+              <button key={variant.id} type="button" onClick={() => addVariant(variantPickerProduct, variant)} className="min-h-16 rounded-xl border border-slate-200 p-3 text-right transition-colors motion-reduce:transition-none hover:border-[#0F766E] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-600 dark:border-slate-700">
                 <span className="block font-bold">{variantDisplayLabel(variant) || 'خيار المنتج'}</span>
-                <span className="mt-1 block text-xs text-slate-500">المتاح: {variant.quantity} · {formatMoney(variant.retailPrice)}</span>
+                <span className="mt-1 block text-xs leading-6 text-slate-600 dark:text-slate-300">المتاح: {variant.quantity} · {formatMoney(variant.retailPrice)}</span>
               </button>
             ))}
           </div>
