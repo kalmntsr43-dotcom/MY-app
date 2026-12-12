@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest'
 
-const sourceFiles = import.meta.glob('./features/home/HomeDashboard.tsx', {
+const sourceFiles = import.meta.glob(['./features/home/HomeDashboard.tsx', './features/inventory/InventoryScreen.tsx', './features/restaurant/RestaurantScreen.tsx'], {
   eager: true,
   query: '?raw',
   import: 'default',
 })
 const dashboard = sourceFiles['./features/home/HomeDashboard.tsx'] as string
+const inventory = sourceFiles['./features/inventory/InventoryScreen.tsx'] as string
+const restaurant = sourceFiles['./features/restaurant/RestaurantScreen.tsx'] as string
 
 describe('phase 11 home dashboard experience', () => {
   it('keeps the direct sale action prominent and avoids duplicating it in shortcuts', () => {
@@ -69,5 +71,24 @@ describe('phase 11 home dashboard experience', () => {
     }
     expect(dashboard).toContain('formatMoney(data.sales)')
     expect(dashboard).toContain('formatMoney(data.profit)')
+  })
+})
+
+
+describe('direct inventory and restaurant gateway destinations', () => {
+  it('links low stock to a filter backed by the shared variant-aware inventory summary', () => {
+    expect(dashboard).toContain('to="/inventory?stock=low"')
+    expect(dashboard).toContain('buildInventorySummary(products, variants).lowStockProductCount')
+    expect(inventory).toContain("stockParams.get('stock')")
+    expect(inventory).toContain("stockFilter === 'low' && Boolean(stock?.isLowStock)")
+  })
+
+  it('routes kitchen and menu shortcuts to actual tabs and rejects menu access for cashiers', () => {
+    expect(dashboard).toContain("to: '/pos?view=kitchen'")
+    expect(dashboard).toContain("to: '/pos?view=menu'")
+    expect(restaurant).toContain("tabParams.get('view')")
+    expect(restaurant).toContain("requestedTab === 'menu' && canManageMenu")
+    expect(restaurant).toContain("const canManageMenu = store.role === 'owner' || store.role === 'manager'")
+    expect(restaurant).toContain("if (nextTab === 'menu' && !canManageMenu) return")
   })
 })
