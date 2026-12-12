@@ -178,7 +178,6 @@ export function ReportsScreen({ store }: Props) {
     { value: 'custom', label: 'مخصص' },
   ]
 
-  const trendMax = report ? Math.max(1, ...report.dailyTrend.map(item => Math.max(0, item.netSales, item.expenses))) : 1
   const trendPoints = report?.dailyTrend ?? []
   const chartWidth = Math.max(640, trendPoints.length * 76)
   const chartHeight = 228
