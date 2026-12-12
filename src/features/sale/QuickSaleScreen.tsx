@@ -688,6 +688,12 @@ export function QuickSaleScreen({ store }: Props) {
 
           {lines.length > 0 && (
             <div className="mt-4 space-y-3">
+              <div className="rounded-xl border border-slate-200 bg-white p-3 text-xs leading-6 dark:border-slate-700 dark:bg-white/5" aria-live="polite">
+                <p className="font-bold">{cashPaid !== '' || creditPaid !== '' ? 'توزيع دفع يدوي — راجع المبالغ' : 'دفع نقدي بالكامل'}</p>
+                {(cashPaid !== '' || creditPaid !== '') && <p>نقداً: {cashPaid || '0'} · آجل: {creditPaid || '0'} ر.ي</p>}
+                {discount !== '' && discount !== '0' && <p>الخصم المدخل: {discount} ر.ي</p>}
+                {customerId && <p>العميل: {customers.find((customer) => customer.id === customerId)?.name ?? 'راجع اختيار العميل'}</p>}
+              </div>
               <details className="quick-sale-optional-options rounded-2xl border border-slate-200 bg-slate-50/70 p-3 dark:border-slate-700 dark:bg-white/[0.025]">
                 <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 rounded-xl px-1 text-sm font-extrabold text-slate-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--control-focus)] dark:text-slate-100">
                   <span>خيارات إضافية <span className="text-xs font-medium text-slate-500">· خصم، عميل، بيع آجل</span></span>
@@ -722,6 +728,7 @@ export function QuickSaleScreen({ store }: Props) {
                 <p className="text-xs font-bold text-slate-600 dark:text-slate-300">المبلغ المطلوب</p>
                 <p className="mt-1 text-2xl font-black tabular-nums text-[#0f2a47] dark:text-white">{formatMoney(total)}</p>
               </div>
+              {error && <p className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800 dark:border-red-900 dark:bg-red-950/30 dark:text-red-200">{error}</p>}
               <button type="button" disabled={saving} aria-busy={saving} className="quick-sale-checkout ui-button ui-button-primary min-h-[54px] w-full" onClick={checkout}>{saving && <span className="ui-button-spinner" aria-hidden="true" />}{saving ? 'جارٍ إتمام البيع…' : 'إتمام البيع وحفظ الفاتورة'}</button>
             </div>
           )}
