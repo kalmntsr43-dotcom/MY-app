@@ -151,6 +151,16 @@ export function ProductsScreen({ store }: Props) {
     return () => { reloadSequence.current += 1 }
   }, [reload])
 
+  const stockOverview = useMemo(() => {
+    const active = products.filter((product) => !product.archived)
+    return {
+      active: active.length,
+      low: active.filter((product) => product.reorderLevel > 0 && product.quantity > 0 && product.quantity <= product.reorderLevel).length,
+      out: active.filter((product) => product.quantity <= 0).length,
+      archived: products.filter((product) => product.archived).length,
+    }
+  }, [products])
+
   const filtered = useMemo(() => {
     const needle = search.trim().toLowerCase()
     if (!needle) return products
@@ -474,18 +484,58 @@ export function ProductsScreen({ store }: Props) {
 
       {(error || notice) && <p className={`mt-4 rounded-xl px-4 py-3 text-sm ${error ? 'border border-red-200 bg-red-50 text-red-800' : 'border border-emerald-200 bg-emerald-50 text-emerald-800'}`} role={error ? 'alert' : 'status'}>{error || notice}</p>}
 
-      <section className="mt-5 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_8px_24px_rgba(16,36,58,0.04)] sm:p-5 dark:border-slate-700 dark:bg-[#0b2035]">
-        <div className="mb-4 flex items-start gap-3">
-          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-teal-50 text-lg text-[#0F766E] dark:bg-teal-300/10 dark:text-teal-200" aria-hidden="true">▦</span>
-          <div><p className="text-sm font-extrabold text-[#16324F] dark:text-slate-100">إضافة بالباركود</p><p className="mt-1 text-xs leading-5 text-slate-500 dark:text-slate-400">حدد نوع الملصق قبل المسح حتى يُحفظ الرقم في الخانة الصحيحة.</p></div>
-        </div>
-        <div className="mb-3 grid grid-cols-2 gap-2 rounded-xl bg-slate-100 p-1 dark:bg-slate-800">
-          <button type="button" aria-pressed={barcodeTarget === 'unit'} onClick={() => setBarcodeTarget('unit')} className={`min-h-10 rounded-lg px-2 text-xs font-extrabold transition sm:text-sm ${barcodeTarget === 'unit' ? 'bg-white text-[#0f2a47] shadow-sm dark:bg-slate-700 dark:text-white' : 'text-slate-500'}`}>باركود الحبة</button>
-          <button type="button" aria-pressed={barcodeTarget === 'carton'} onClick={() => setBarcodeTarget('carton')} className={`min-h-10 rounded-lg px-2 text-xs font-extrabold transition sm:text-sm ${barcodeTarget === 'carton' ? 'bg-white text-[#0f2a47] shadow-sm dark:bg-slate-700 dark:text-white' : 'text-slate-500'}`}>باركود الكرتون</button>
-        </div>
-        <p className="mb-3 text-xs leading-5 text-slate-500">{barcodeTarget === 'carton' ? 'اختر هذا الخيار عند مسح ملصق الكرتون. لن يُسجَّل هذا الرقم كأنه باركود الحبة.' : 'اختر هذا الخيار لمسح باركود الوحدة التي تبيعها بالحبة.'}</p>
-        <BarcodeScanner onResult={handleBarcode} onError={(message) => setError(message)} label={barcodeTarget === 'carton' ? 'مسح باركود الكرتون' : 'مسح باركود الحبة'} />
-      </section>
+      {store.activity === 'restaurant' ? (
+        <section className="mt-5 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_8px_24px_rgba(16,36,58,0.04)] sm:p-5 dark:border-slate-700 dark:bg-[#0b2035]">
+          <div className="mb-4 flex items-start gap-3">
+            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-teal-50 text-lg text-[#0F766E] dark:bg-teal-300/10 dark:text-teal-200" aria-hidden="true">▦</span>
+            <div><p className="text-sm font-extrabold text-[#16324F] dark:text-slate-100">إضافة بالباركود</p><p className="mt-1 text-xs leading-5 text-slate-500 dark:text-slate-400">حدد نوع الملصق قبل المسح حتى يُحفظ الرقم في الخانة الصحيحة.</p></div>
+          </div>
+          <div className="mb-3 grid grid-cols-2 gap-2 rounded-xl bg-slate-100 p-1 dark:bg-slate-800">
+            <button type="button" aria-pressed={barcodeTarget === 'unit'} onClick={() => setBarcodeTarget('unit')} className={`min-h-10 rounded-lg px-2 text-xs font-extrabold transition sm:text-sm ${barcodeTarget === 'unit' ? 'bg-white text-[#0f2a47] shadow-sm dark:bg-slate-700 dark:text-white' : 'text-slate-500'}`}>باركود الحبة</button>
+            <button type="button" aria-pressed={barcodeTarget === 'carton'} onClick={() => setBarcodeTarget('carton')} className={`min-h-10 rounded-lg px-2 text-xs font-extrabold transition sm:text-sm ${barcodeTarget === 'carton' ? 'bg-white text-[#0f2a47] shadow-sm dark:bg-slate-700 dark:text-white' : 'text-slate-500'}`}>باركود الكرتون</button>
+          </div>
+          <p className="mb-3 text-xs leading-5 text-slate-500">{barcodeTarget === 'carton' ? 'اختر هذا الخيار عند مسح ملصق الكرتون. لن يُسجَّل هذا الرقم كأنه باركود الحبة.' : 'اختر هذا الخيار لمسح باركود الوحدة التي تبيعها بالحبة.'}</p>
+          <BarcodeScanner onResult={handleBarcode} onError={(message) => setError(message)} label={barcodeTarget === 'carton' ? 'مسح باركود الكرتون' : 'مسح باركود الحبة'} />
+        </section>
+      ) : (
+        <details className="products-barcode-panel mt-5 rounded-2xl border border-slate-200/80 bg-white shadow-[0_8px_24px_rgba(16,36,58,0.04)] dark:border-slate-700 dark:bg-[#0b2035]">
+          <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 sm:px-5">
+            <span className="flex min-w-0 items-center gap-3">
+              <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-teal-50 text-lg text-[#0F766E] dark:bg-teal-300/10 dark:text-teal-200" aria-hidden="true">▦</span>
+              <span><span className="block text-sm font-extrabold text-[#16324F] dark:text-slate-100">إضافة بالباركود</span><span className="mt-1 block text-xs text-slate-500 dark:text-slate-400">افتح الماسح عند إضافة صنف أو ربط ملصق.</span></span>
+            </span>
+            <span className="products-barcode-chevron grid size-9 shrink-0 place-items-center rounded-xl border border-slate-200 text-lg text-slate-500 dark:border-slate-700" aria-hidden="true">⌄</span>
+          </summary>
+          <div className="border-t border-slate-100 p-4 dark:border-slate-700 sm:p-5">
+            <p className="mb-3 text-xs leading-5 text-slate-500">حدد نوع الملصق قبل المسح حتى يُحفظ الرقم في الخانة الصحيحة.</p>
+            <div className="mb-3 grid grid-cols-2 gap-2 rounded-xl bg-slate-100 p-1 dark:bg-slate-800">
+              <button type="button" aria-pressed={barcodeTarget === 'unit'} onClick={() => setBarcodeTarget('unit')} className={`min-h-10 rounded-lg px-2 text-xs font-extrabold transition sm:text-sm ${barcodeTarget === 'unit' ? 'bg-white text-[#0f2a47] shadow-sm dark:bg-slate-700 dark:text-white' : 'text-slate-500'}`}>باركود الحبة</button>
+              <button type="button" aria-pressed={barcodeTarget === 'carton'} onClick={() => setBarcodeTarget('carton')} className={`min-h-10 rounded-lg px-2 text-xs font-extrabold transition sm:text-sm ${barcodeTarget === 'carton' ? 'bg-white text-[#0f2a47] shadow-sm dark:bg-slate-700 dark:text-white' : 'text-slate-500'}`}>باركود الكرتون</button>
+            </div>
+            <p className="mb-3 text-xs leading-5 text-slate-500">{barcodeTarget === 'carton' ? 'اختر هذا الخيار عند مسح ملصق الكرتون. لن يُسجَّل هذا الرقم كأنه باركود الحبة.' : 'اختر هذا الخيار لمسح باركود الوحدة التي تبيعها بالحبة.'}</p>
+            <BarcodeScanner onResult={handleBarcode} onError={(message) => setError(message)} label={barcodeTarget === 'carton' ? 'مسح باركود الكرتون' : 'مسح باركود الحبة'} />
+          </div>
+        </details>
+      )}
+      {store.activity !== 'restaurant' && (
+        <section className="products-stock-overview mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3" aria-label="ملخص مخزون المنتجات" aria-live="polite">
+          <article className="products-stock-metric rounded-2xl border p-4">
+            <span className="text-xs font-bold text-slate-500 dark:text-slate-400">الأصناف النشطة</span>
+            <strong className="mt-2 block text-2xl font-black tabular-nums text-[#16324F] dark:text-white">{stockOverview.active.toLocaleString('en-US')}</strong>
+            <span className="mt-1 block text-[11px] text-slate-500">ضمن هذا المحل</span>
+          </article>
+          <article className="products-stock-metric products-stock-metric--warning rounded-2xl border p-4">
+            <span className="text-xs font-bold text-slate-500 dark:text-slate-400">تحتاج إعادة طلب</span>
+            <strong className="mt-2 block text-2xl font-black tabular-nums text-amber-700 dark:text-amber-300">{stockOverview.low.toLocaleString('en-US')}</strong>
+            <span className="mt-1 block text-[11px] text-slate-500">بلغت حد التنبيه وما زال لها رصيد</span>
+          </article>
+          <article className="products-stock-metric products-stock-metric--empty col-span-2 rounded-2xl border p-4 sm:col-span-1">
+            <span className="text-xs font-bold text-slate-500 dark:text-slate-400">نفد المخزون</span>
+            <strong className="mt-2 block text-2xl font-black tabular-nums text-red-700 dark:text-red-300">{stockOverview.out.toLocaleString('en-US')}</strong>
+            <span className="mt-1 block text-[11px] text-slate-500">أصناف تحتاج إلى توريد</span>
+          </article>
+        </section>
+      )}
 
       {loading && <p className="mt-4 rounded-xl bg-slate-100 px-4 py-3 text-sm text-slate-600" role="status" aria-live="polite">جارٍ تحميل المنتجات...</p>}
       {!loading && error && <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800" role="alert"><span>تعذر تحديث قائمة المنتجات. يمكنك إعادة المحاولة.</span><button type="button" className="min-h-10 rounded-lg border border-red-300 px-3 font-bold" onClick={() => void reload()}>إعادة تحميل المنتجات</button></div>}
