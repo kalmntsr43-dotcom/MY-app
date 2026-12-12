@@ -41,7 +41,7 @@ describe('direct opening debts', () => {
     await expect(createOpeningDebt({...cmd,amount:0,idempotencyKey:crypto.randomUUID()})).rejects.toThrow()
     await expect(createOpeningDebt({...cmd,partyId:'foreign',idempotencyKey:crypto.randomUUID()})).rejects.toThrow()
     await db.stores.update(store.id,{role:'cashier'})
-    await expect(createOpeningDebt({...cmd,idempotencyKey:crypto.randomUUID()})).rejects.toThrow('المالك والمدير')
+    await expect(createOpeningDebt({...cmd,idempotencyKey:crypto.randomUUID()})).rejects.toThrow('إضافة الدين السابق متاحة للمالك والمدير فقط')
     expect((await db.suppliers.get(supplier.id))?.balance).toBe(7000)
   })
 })
