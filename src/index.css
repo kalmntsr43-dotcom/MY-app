@@ -1202,7 +1202,7 @@ input:focus, select:focus, textarea:focus {
 }
 
 /* Shared semantic controls: independent of activity and financial state. */
-:root { --control-primary:#16554F; --control-hover:#103E39; --control-ink:#FFFFFF; --control-focus:#16796B; --control-soft:#E8F3EF; --motion-control:120ms; --control-primary-hover:var(--control-hover); --control-on-primary:var(--control-ink); --control-hover-surface:var(--control-soft); }
+:root { --control-primary:#087F79; --control-hover:#09635F; --control-ink:#FFFFFF; --control-focus:#087F79; --control-soft:#E5F4F0; --motion-control:120ms; --control-primary-hover:var(--control-hover); --control-on-primary:var(--control-ink); --control-hover-surface:var(--control-soft); }
 :root.dark { --control-primary:#A2DCC5; --control-hover:#BCEAD8; --control-ink:#10382D; --control-focus:#A2DCC5; --control-soft:#243D3A; --control-primary-hover:var(--control-hover); --control-on-primary:var(--control-ink); --control-hover-surface:var(--control-soft); }
 .ui-button { min-height:48px; transition-duration:var(--motion-control); }
 .ui-button-primary { background:var(--control-primary); border-color:var(--control-primary); color:var(--control-ink); box-shadow:none; }
@@ -1504,15 +1504,15 @@ input:focus, select:focus, textarea:focus {
 
 /* Premium depth layer — deep midnight, mineral teal, sapphire and violet. */
 :root {
-  --ds-canvas: #F2F6FC;
-  --ds-surface: rgba(255,255,255,.94);
-  --ds-surface-soft: #F5F8FF;
-  --ds-ink: #17233F;
-  --ds-muted: #66738D;
-  --ds-line: #DCE5F2;
-  --ds-brand: #14213D;
-  --ds-brand-strong: #10192E;
-  --ds-accent: #6D5CE8;
+  --ds-canvas: #F0F5F5;
+  --ds-surface: #FFFFFF;
+  --ds-surface-soft: #F5F8F8;
+  --ds-ink: #172D38;
+  --ds-muted: #526873;
+  --ds-line: #DCE7E7;
+  --ds-brand: #092B39;
+  --ds-brand-strong: #071F2A;
+  --ds-accent: #087F79;
   --ds-shadow-1: 0 2px 8px rgba(18,33,61,.04), 0 12px 30px rgba(18,33,61,.065);
   --ds-shadow-2: 0 20px 48px rgba(18,33,61,.14);
 }
@@ -1529,15 +1529,15 @@ input:focus, select:focus, textarea:focus {
   --ds-brand: #3B5CCC; --ds-brand-strong: #263E9C; --ds-accent: #0F9F9A;
 }
 :root.dark {
-  --ds-canvas: #080F20;
-  --ds-surface: rgba(18,29,53,.94);
-  --ds-surface-soft: #172440;
-  --ds-ink: #EEF3FF;
-  --ds-muted: #A9B6D0;
+  --ds-canvas: #081B25;
+  --ds-surface: #102B36;
+  --ds-surface-soft: #173743;
+  --ds-ink: #EDF6F6;
+  --ds-muted: #B4CDD2;
   --ds-line: rgba(161,181,220,.16);
   --ds-brand: #83D8D0;
   --ds-brand-strong: #B5EAE3;
-  --ds-accent: #B5A7FF;
+  --ds-accent: #65E5C3;
   --ds-shadow-1: 0 6px 20px rgba(0,0,0,.2), 0 16px 36px rgba(0,0,0,.16);
   --ds-shadow-2: 0 24px 58px rgba(0,0,0,.34);
 }
@@ -1551,7 +1551,7 @@ input:focus, select:focus, textarea:focus {
   background:
     radial-gradient(ellipse at 7% 4%, rgba(109,92,232,.075), transparent 30rem),
     radial-gradient(ellipse at 94% 22%, rgba(14,165,233,.075), transparent 34rem),
-    linear-gradient(145deg,#F5F8FD 0%,#EEF3FA 52%,#F7F9FE 100%) !important;
+    linear-gradient(145deg,#F5F8F8 0%,#EDF4F3 52%,#F7FAFA 100%) !important;
 }
 .workspace-shell::before {
   content:"";
@@ -1563,7 +1563,7 @@ input:focus, select:focus, textarea:focus {
   background:
     radial-gradient(circle at 12% 18%, rgba(15,118,110,.10), transparent 19rem),
     radial-gradient(circle at 88% 76%, rgba(109,92,232,.09), transparent 23rem);
-  animation: premium-ambient-drift 26s ease-in-out infinite alternate;
+  animation: none;
 }
 .workspace-header {
   background:rgba(250,252,255,.82) !important;
