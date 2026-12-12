@@ -1182,6 +1182,11 @@ textarea.ui-field { resize:vertical; }
   .page-reports th,
   .page-reports td { color:#111 !important; border-color:#ddd !important; }
   .page-reports .bg-gradient-to-br { background:#fff !important; color:#111 !important; }
+  .page-reports .bg-gradient-to-br :is(p,span,div,svg) { color:#111 !important; }
+  .page-reports { --ds-surface:#fff; --ds-surface-soft:#f5f5f5; --ds-ink:#111; --ds-muted:#444; --ds-line:#ddd; }
+  .page-reports section:has(table) { break-inside:auto; overflow:visible !important; }
+  .page-reports thead { display:table-header-group; }
+  .page-reports tr { break-inside:avoid; }
   .page-reports .bg-slate-50,
   .page-reports .bg-white { background:#fff !important; }
 }
