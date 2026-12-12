@@ -626,7 +626,7 @@ export function QuickSaleScreen({ store }: Props) {
               </button>
             )}
           </div>
-          <div className="flex items-center gap-2"><input id="pos-product-search" className="quick-sale-search min-h-[58px] min-w-0 flex-1 rounded-xl border border-slate-200 bg-white px-4 text-sm shadow-[0_2px_8px_rgba(15,34,56,0.035)] outline-none transition placeholder:text-slate-400 focus:border-[#0F766E] focus:ring-4 focus:ring-teal-500/10 dark:border-slate-700 dark:bg-[#0b2035] dark:text-white" placeholder="بحث عن منتج أو باركود..." aria-label="بحث المنتجات بالاسم أو الباركود" aria-controls="pos-product-results" aria-describedby="pos-product-count" value={search} onChange={(event) => { setSearch(event.target.value); setVisibleProductCount(24) }} />{search && <button type="button" className="ui-button ui-button-secondary shrink-0" onClick={() => { setSearch(""); setVisibleProductCount(24) }} aria-label="مسح البحث">مسح</button>}</div>
+          <div className="flex items-center gap-2"><input id="pos-product-search" className="quick-sale-search ui-field !min-h-[58px] flex-1 text-sm" placeholder="بحث عن منتج أو باركود..." aria-label="بحث المنتجات بالاسم أو الباركود" aria-controls="pos-product-results" aria-describedby="pos-product-count" value={search} onChange={(event) => { setSearch(event.target.value); setVisibleProductCount(24) }} />{search && <button type="button" className="ui-button ui-button-secondary shrink-0" onClick={() => { setSearch(""); setVisibleProductCount(24) }} aria-label="مسح البحث">مسح</button>}</div>
           <div className="mb-3 mt-4 flex items-center justify-between gap-2 px-1">
             <p className="text-sm font-bold text-slate-700">{search.trim() ? 'نتائج البحث' : 'منتجات المحل'} <span id="pos-product-count" className="font-normal text-slate-500" aria-live="polite" aria-atomic="true">({filtered.length})</span></p>
           </div>
@@ -681,7 +681,7 @@ export function QuickSaleScreen({ store }: Props) {
                     <input type="number" min="1" aria-label={`كمية ${line.product.name}`} className="ui-field mt-1 text-sm" value={line.quantity} onChange={(event) => updateLine(index, { quantity: Math.max(1, Number(event.target.value) || 1) })} />
                     </label>
                     <label className="min-w-0 text-[10px] font-bold text-slate-500 dark:text-slate-400">الوحدة
-                    <select disabled={Boolean(line.variantId)} className="mt-1 min-h-11 w-full rounded-xl border border-slate-200 bg-white px-1 text-xs text-slate-900 disabled:opacity-60 dark:border-slate-600 dark:bg-[#102a40] dark:text-slate-100" value={line.unit} onChange={(event) => {
+                    <select disabled={Boolean(line.variantId)} className="ui-field mt-1 text-xs" value={line.unit} onChange={(event) => {
                       const unit = event.target.value as SaleQuantityUnit
                       const price = line.product.unit === 'gram'
                         ? unit === 'half_kilogram'
