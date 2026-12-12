@@ -111,7 +111,7 @@ function LoadingWorkspace() {
       <DatabaseLifecycleNoticeBanner />
     <div dir="rtl" role="status" aria-live="polite" className="flex min-h-[55vh] items-center justify-center p-6">
       <div className="w-full max-w-sm rounded-3xl border border-slate-200 bg-white p-6 text-center shadow-sm">
-        <div aria-hidden="true" className="mx-auto mb-4 h-9 w-9 animate-spin rounded-full border-4 border-slate-200 border-t-[#e8590c]" />
+        <div aria-hidden="true" className="mx-auto mb-4 h-9 w-9 animate-spin rounded-full border-4 border-slate-200 border-t-[#0F766E]" />
         <p className="font-bold text-slate-800">نجهّز مساحة المحل...</p>
         <p className="mt-1 text-sm text-slate-500">لحظات ونفتح لك بيانات محلك</p>
       </div>
@@ -582,7 +582,7 @@ export default function ShopWorkspace({ offlineAccess, onOfflineLock }: {
             </NavLink>
             <div className="min-w-0">
               <p className="truncate text-sm font-black text-[#0f2a47] sm:text-base">دفتر المحل الذكي</p>
-              <p className="truncate text-xs text-slate-500">{store.name} {store.activity === 'restaurant' ? <span className="mx-1 rounded-full bg-orange-50 px-2 py-0.5 text-[10px] font-extrabold text-orange-700">مطعم</span> : null} <span className="mx-1 text-slate-300">/</span> {activeNavigation.label}{store.syncStatus === 'pending_link' ? ' · بانتظار الربط السحابي' : ''}</p>
+              <p className="truncate text-xs text-slate-500">{store.name} {store.activity === 'restaurant' ? <span className="mx-1 rounded-full bg-teal-50 px-2 py-0.5 text-[10px] font-extrabold text-teal-800">مطعم</span> : null} <span className="mx-1 text-slate-300">/</span> {activeNavigation.label}{store.syncStatus === 'pending_link' ? ' · بانتظار الربط السحابي' : ''}</p>
             </div>
           </div>
           <div className="hidden items-center gap-2 rounded-full border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-600 sm:flex">
@@ -607,7 +607,7 @@ export default function ShopWorkspace({ offlineAccess, onOfflineLock }: {
                 ))}
               </select>
             )}
-            <button type="button" onClick={toggleDark} aria-label={dark ? "تفعيل الوضع النهاري" : "تفعيل الوضع الليلي"} aria-pressed={dark} title={dark ? "الوضع النهاري" : "الوضع الليلي"} className="flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 bg-white text-[#0f2a47] transition hover:bg-slate-50 dark:border-slate-600 dark:bg-slate-800 dark:text-orange-200 dark:hover:bg-slate-700">{dark ? <Sun size={18} /> : <Moon size={18} />}</button>
+            <button type="button" onClick={toggleDark} aria-label={dark ? "تفعيل الوضع النهاري" : "تفعيل الوضع الليلي"} aria-pressed={dark} title={dark ? "الوضع النهاري" : "الوضع الليلي"} className="flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 bg-white text-[#0f2a47] transition hover:bg-slate-50 dark:border-slate-600 dark:bg-slate-800 dark:text-teal-200 dark:hover:bg-slate-700">{dark ? <Sun size={18} /> : <Moon size={18} />}</button>
             {!offlineAccess && <NavLink to="/settings" aria-label="إعدادات المحل" className="flex min-h-10 items-center gap-2 rounded-xl border border-slate-200 px-3 text-xs font-bold text-slate-700 transition hover:bg-slate-50">
               <Settings size={16} /><span className="hidden sm:inline">الإعدادات</span>
             </NavLink>}
@@ -615,7 +615,7 @@ export default function ShopWorkspace({ offlineAccess, onOfflineLock }: {
               <LogOut size={16} /><span className="hidden sm:inline">{offlineAccess ? 'قفل' : 'خروج'}</span>
             </button>
             {layoutMode === 'desktop' && (
-              <button type="button" onClick={() => setLayoutMode('phone')} aria-label="العودة السريعة إلى وضع الهاتف" className="workspace-mode-return fixed bottom-[max(1rem,env(safe-area-inset-bottom))] left-3 z-[60] hidden min-h-12 items-center gap-2 rounded-full border border-[#C94D0B]/20 bg-white px-4 text-sm font-extrabold text-[#A33E08] shadow-[0_8px_24px_rgba(16,36,58,.18)]">
+              <button type="button" onClick={() => setLayoutMode('phone')} aria-label="العودة السريعة إلى وضع الهاتف" className="workspace-mode-return fixed bottom-[max(1rem,env(safe-area-inset-bottom))] left-3 z-[60] hidden min-h-12 items-center gap-2 rounded-full border border-[#0F766E]/20 bg-white px-4 text-sm font-extrabold text-[#0F766E] shadow-[0_8px_24px_rgba(16,36,58,.18)]">
                 <Smartphone size={18} /> وضع الهاتف
               </button>
             )}
