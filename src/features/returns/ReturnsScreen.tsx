@@ -269,11 +269,11 @@ export function ReturnsScreen({ store }: Props) {
         <div className="flex flex-wrap items-center gap-2 text-xs font-bold">
           <span className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-slate-600 dark:border-slate-700 dark:bg-[#0b2035] dark:text-slate-300">{sales.filter((sale) => sale.status === 'confirmed').length} فواتير بيع</span>
           <span className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-slate-600 dark:border-slate-700 dark:bg-[#0b2035] dark:text-slate-300">{purchases.filter((purchase) => purchase.status === 'confirmed').length} فواتير شراء</span>
-          <button type="button" onClick={() => void reload()} className="min-h-10 rounded-xl border border-slate-200 bg-white px-3 text-xs font-bold text-slate-700 dark:border-slate-700 dark:bg-[#0b2035] dark:text-slate-200">تحديث الفواتير</button>
+          <button type="button" onClick={() => void reload()} className="ui-button ui-button-secondary text-xs">تحديث الفواتير</button>
         </div>
       </header>
       {loading && <p className="mt-4 rounded-xl bg-slate-100 px-4 py-3 text-sm text-slate-600" role="status" aria-live="polite">جارٍ تحميل فواتير البيع والشراء وسجل التدقيق...</p>}
-      {loadError && <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800" role="alert"><span>تعذر تحديث بيانات المرتجعات. إذا ظهرت رسالة نجاح للعملية، فهي محفوظة ولم يتكرر تنفيذها.</span><button type="button" className="min-h-10 rounded-lg border border-red-300 px-3 font-bold" onClick={() => void reload()}>إعادة تحميل البيانات</button></div>}
+      {loadError && <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800 dark:border-red-800 dark:bg-red-950/40 dark:text-red-200" role="alert"><span>تعذر تحديث بيانات المرتجعات. إذا ظهرت رسالة نجاح للعملية، فهي محفوظة ولم يتكرر تنفيذها.</span><button type="button" className="ui-button ui-button-secondary" onClick={() => void reload()}>إعادة تحميل البيانات</button></div>}
       {!loading && !loadError && (sales.length === 0 || purchases.length === 0) && (
         <div className="mt-4 rounded-2xl border border-blue-100 bg-blue-50/70 p-4 text-sm leading-6 text-blue-950">
           <strong>قبل تنفيذ المرتجع:</strong> اختر فاتورة مؤكدة أولاً، ثم اختر الصنف الموجود داخلها والكمية المراد إرجاعها. {sales.length === 0 ? 'لا توجد فواتير بيع مؤكدة حالياً. ' : ''}{purchases.length === 0 ? 'لا توجد فواتير شراء مؤكدة حالياً.' : ''}
@@ -342,11 +342,11 @@ export function ReturnsScreen({ store }: Props) {
           <input className="mt-1 min-h-11 w-full rounded-xl border border-red-200 bg-white px-3 dark:border-red-300/20 dark:bg-[#102a40]" placeholder="اكتب سبب الإلغاء" value={reason} onChange={(event) => setReason(event.target.value)} />
           </label>
           <div className="mt-3 flex gap-2">
-            <button type="button" className="min-h-11 rounded-xl border border-red-200 bg-white px-4 font-bold text-red-700 shadow-sm transition hover:bg-red-50 dark:border-red-300/20 dark:bg-[#102a40] disabled:opacity-50" disabled={savingAction !== null || !saleId} onClick={cancelSelectedSale}>{savingAction === 'sale-cancel' ? 'جارٍ الإلغاء...' : 'إلغاء فاتورة بيع'}</button>
-            <button type="button" className="min-h-11 rounded-xl border border-red-200 bg-white px-4 font-bold text-red-700 shadow-sm transition hover:bg-red-50 dark:border-red-300/20 dark:bg-[#102a40] disabled:opacity-50" disabled={savingAction !== null || !purchaseId} onClick={cancelSelectedPurchase}>{savingAction === 'purchase-cancel' ? 'جارٍ الإلغاء...' : 'إلغاء فاتورة شراء'}</button>
+            <button type="button" className="ui-button border border-red-200 text-red-700 hover:bg-red-50 dark:border-red-300/20 dark:text-red-300 dark:hover:bg-red-950/40" disabled={savingAction !== null || !saleId} aria-busy={savingAction === 'sale-cancel'} onClick={cancelSelectedSale}>{savingAction === 'sale-cancel' ? 'جارٍ الإلغاء...' : 'إلغاء فاتورة بيع'}</button>
+            <button type="button" className="ui-button border border-red-200 text-red-700 hover:bg-red-50 dark:border-red-300/20 dark:text-red-300 dark:hover:bg-red-950/40" disabled={savingAction !== null || !purchaseId} aria-busy={savingAction === 'purchase-cancel'} onClick={cancelSelectedPurchase}>{savingAction === 'purchase-cancel' ? 'جارٍ الإلغاء...' : 'إلغاء فاتورة شراء'}</button>
           </div>
         </div>
-        {error && <p className="mt-4 rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">{error}</p>}
+        {error && <p className="mt-4 rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-950/40 dark:text-red-200" role="alert">{error}</p>}
         {success && <p className="mt-4 rounded-xl bg-emerald-50 px-3 py-2 text-sm text-emerald-800" role="status">{success}</p>}
       </section>
 
