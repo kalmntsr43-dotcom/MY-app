@@ -10,9 +10,9 @@
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  --brand-950: #0B2038;
-  --brand-900: #0F2A47;
-  --brand-800: #1B3D5D;
+  --brand-950: #10192E;
+  --brand-900: #14213D;
+  --brand-800: #23365D;
   --action-700: #0F766E;
   --action-800: #115E59;
   --action-soft: #E6F4F2;
@@ -22,8 +22,8 @@
   --ink: #172B3A;
   --muted: #536477;
   --line: #DCE3EA;
-  --info: #245F8F;
-  --success: #15803D;
+  --info: #0EA5E9;
+  --success: #16A34A;
   --warning: #B45309;
   --danger: #B42318;
 
@@ -71,7 +71,7 @@ input, select, textarea { border-radius: 12px; }
   scrollbar-color: rgba(22, 50, 79, 0.22) transparent;
 }
 
-::selection { background: rgba(15, 118, 110, 0.16); color: #0F2A47; }
+::selection { background: rgba(15, 118, 110, 0.16); color: #14213D; }
 
 /* Global visual language: consistent surfaces, type and controls across every feature. */
 .bg-\[\#f3f6f9\] { background-color: var(--canvas) !important; }
@@ -148,7 +148,7 @@ input:focus, select:focus, textarea:focus {
   overflow: hidden;
   position: relative;
   background:
-    radial-gradient(circle at 8% 8%, rgba(201,77,11,.08), transparent 28rem),
+    radial-gradient(circle at 8% 8%, rgba(15,118,110,.08), transparent 28rem),
     radial-gradient(circle at 92% 92%, rgba(22,50,79,.07), transparent 30rem),
     #F4F6F8;
 }
@@ -182,8 +182,8 @@ input:focus, select:focus, textarea:focus {
   padding: 44px;
   color: #FFFFFF;
   background:
-    radial-gradient(circle at 8% 88%, rgba(201,77,11,.34), transparent 19rem),
-    linear-gradient(145deg, #1A3B59 0%, #0F2A47 55%, #10283F 100%);
+    radial-gradient(circle at 8% 88%, rgba(15,118,110,.34), transparent 19rem),
+    linear-gradient(145deg, #1A3B59 0%, #14213D 55%, #10283F 100%);
 }
 .auth-story-panel::before, .auth-story-panel::after {
   content: "";
@@ -257,7 +257,7 @@ input:focus, select:focus, textarea:focus {
 .auth-input[dir="ltr"] { text-align: left; padding-left: 14px; padding-right: 46px; }
 .auth-input::placeholder { color: #98A2B3; }
 .auth-input:hover { border-color: #B7C3D1; }
-.auth-input:focus { border-color: var(--accent-700); background: #FFFFFF; box-shadow: 0 0 0 4px rgba(201,77,11,.09); }
+.auth-input:focus { border-color: var(--accent-700); background: #FFFFFF; box-shadow: 0 0 0 4px rgba(15,118,110,.09); }
 .auth-password-toggle {
   position: absolute; left: 7px; top: 50%; transform: translateY(-50%);
   width: 38px; height: 38px; display: grid; place-items: center;
@@ -268,7 +268,7 @@ input:focus, select:focus, textarea:focus {
   width: 100%; min-height: 54px; display: flex; align-items: center; justify-content: center; gap: 10px;
   margin-top: 23px; border: 0; border-radius: 14px; background: var(--accent-700);
   color: #FFFFFF; font-size: 15px; font-weight: 700;
-  box-shadow: 0 9px 22px rgba(201,77,11,.18);
+  box-shadow: 0 9px 22px rgba(15,118,110,.18);
 }
 .auth-primary-button:disabled { opacity: .62; }
 .auth-message { margin-top: 16px; padding: 12px 14px; border-radius: 12px; font-size: 12px; line-height: 1.8; }
@@ -309,7 +309,7 @@ input:focus, select:focus, textarea:focus {
 
 /* Dashboard and point-of-sale surfaces */
 .dashboard-hero {
-  background: linear-gradient(118deg, #0F2A47 0%, #1B3D5D 68%, #8F4A22 100%) !important;
+  background: linear-gradient(118deg, #14213D 0%, #23365D 68%, #6D5CE8 100%) !important;
   border: 1px solid rgba(255,255,255,.10);
   box-shadow: 0 18px 42px rgba(22,50,79,.14) !important;
 }
@@ -343,7 +343,7 @@ input:focus, select:focus, textarea:focus {
 }
 .quick-sale-product-card:hover {
   transform: translateY(-2px);
-  border-color: #E5B28F !important;
+  border-color: #8DD3CA !important;
   box-shadow: 0 12px 24px rgba(22,50,79,.075) !important;
 }
 .quick-sale-cart {
@@ -352,16 +352,16 @@ input:focus, select:focus, textarea:focus {
   box-shadow: 0 12px 34px rgba(22,50,79,.065) !important;
 }
 .quick-sale-total {
-  background: linear-gradient(135deg, #E6F4F2, #F6FAF9) !important;
+  background: linear-gradient(135deg, #E6F4F2, #F4F7FB) !important;
   border-color: #BFE3DE !important;
 }
 .quick-sale-checkout {
   min-height: 56px;
   border-radius: 14px !important;
-  box-shadow: 0 10px 22px rgba(201,77,11,.18) !important;
+  box-shadow: 0 10px 22px rgba(15,118,110,.18) !important;
   font-weight: 700 !important;
 }
-.quick-sale-checkout:hover { transform: translateY(-1px); box-shadow: 0 14px 26px rgba(201,77,11,.22) !important; }
+.quick-sale-checkout:hover { transform: translateY(-1px); box-shadow: 0 14px 26px rgba(15,118,110,.22) !important; }
 @media (max-width: 1023px) {
   .quick-sale-cart { position: relative; top: auto; }
 }
@@ -469,7 +469,7 @@ input:focus, select:focus, textarea:focus {
 }
 .page-onboarding {
   background:
-    radial-gradient(circle at 8% 8%, rgba(201,77,11,.10), transparent 26rem),
+    radial-gradient(circle at 8% 8%, rgba(15,118,110,.10), transparent 26rem),
     radial-gradient(circle at 92% 92%, rgba(22,50,79,.08), transparent 30rem),
     #F4F6F8 !important;
 }
@@ -487,7 +487,7 @@ input:focus, select:focus, textarea:focus {
 .page-onboarding button[type="button"] {
   background: var(--accent-700) !important;
   border-radius: 14px !important;
-  box-shadow: 0 10px 24px rgba(201,77,11,.17) !important;
+  box-shadow: 0 10px 24px rgba(15,118,110,.17) !important;
 }
 .page-onboarding button[type="button"]:hover { background: #115E59 !important; transform: translateY(-1px); }
 @keyframes page-enter {
@@ -560,7 +560,7 @@ input:focus, select:focus, textarea:focus {
 }
 .mobile-nav-link { min-height: 58px; border-radius: 13px; }
 .mobile-nav-link[aria-current="page"] {
-  box-shadow: inset 0 0 0 1px rgba(201,77,11,.10);
+  box-shadow: inset 0 0 0 1px rgba(15,118,110,.10);
 }
 .workspace-header > div { min-height: 72px; }
 @media (max-width: 640px) {
@@ -609,7 +609,7 @@ input:focus, select:focus, textarea:focus {
 
 /* Workspace dark theme: keep the application frame coherent with dark feature pages. */
 :root.dark {
-  --brand-950: #071321; --brand-900: #0F2A47; --brand-800: #1B3D5D;
+  --brand-950: #0B1428; --brand-900: #14213D; --brand-800: #23365D;
   --action-700: #0F766E; --action-800: #115E59; --action-soft: #123A3B;
   --accent-700: var(--action-700); --accent-100: var(--action-soft);
   --canvas: #0B1623; --surface: #122337; --surface-muted: #192E43;
@@ -624,7 +624,7 @@ input:focus, select:focus, textarea:focus {
   box-shadow: 0 4px 22px rgba(0,0,0,.16);
 }
 .dark .workspace-header .text-\[\#0f2a47\],
-.dark .workspace-header .text-\[\#0F2A47\] { color: #EDF3F8 !important; }
+.dark .workspace-header .text-\[\#14213D\] { color: #EDF3F8 !important; }
 .dark .workspace-header .text-slate-500 { color: #B3C1CF !important; }
 .dark .workspace-header .border-slate-200 {
   border-color: #38516B !important;
@@ -647,7 +647,7 @@ input:focus, select:focus, textarea:focus {
   color: #F1F5F9 !important;
 }
 .dark .workspace-nav-link[aria-current="page"] {
-  background: #3A241A !important;
+  background: #123A3B !important;
   color: #FFC39A !important;
   box-shadow: inset -3px 0 0 #6EE7D8;
 }
@@ -660,7 +660,7 @@ input:focus, select:focus, textarea:focus {
 .dark .mobile-bottom-nav button:not([aria-expanded="true"]) { color: #B3C1CF !important; }
 .dark .mobile-nav-link[aria-current="page"],
 .dark .mobile-bottom-nav button[aria-expanded="true"] {
-  background: #3A241A !important;
+  background: #123A3B !important;
   color: #FFC39A !important;
 }
 .dark .mobile-menu-sheet {
@@ -675,12 +675,12 @@ input:focus, select:focus, textarea:focus {
 .dark .mobile-menu-sheet .bg-slate-100 { background: #20364D !important; }
 .dark .mobile-menu-sheet a:not([aria-current="page"]):hover { background: #1B344D !important; }
 .dark .mobile-menu-sheet a[aria-current="page"] {
-  background: #3A241A !important;
-  border-color: #8F4A22 !important;
+  background: #123A3B !important;
+  border-color: #6D5CE8 !important;
   color: #FFD5B8 !important;
 }
 .dark .workspace-shell .text-\[\#0f2a47\],
-.dark .workspace-shell .text-\[\#0F2A47\] { color: #EDF3F8 !important; }
+.dark .workspace-shell .text-\[\#14213D\] { color: #EDF3F8 !important; }
 .dark .workspace-shell .text-\[\#e8590c\] { color: #6EE7D8 !important; }
 .dark .workspace-shell .bg-slate-50 { background-color: #172B41 !important; }
 .dark .workspace-shell .bg-slate-100 { background-color: #20364D !important; }
@@ -701,7 +701,7 @@ input:focus, select:focus, textarea:focus {
 .mobile-bottom-nav a[href="/pos"] {
   background: #0F766E !important;
   color: #FFFFFF !important;
-  box-shadow: 0 6px 16px rgba(201,77,11,.20);
+  box-shadow: 0 6px 16px rgba(15,118,110,.20);
 }
 .mobile-bottom-nav a[href="/pos"]:hover {
   background: #115E59 !important;
@@ -718,7 +718,7 @@ input:focus, select:focus, textarea:focus {
 /* Fintech UI refinement — consistent details across the existing workspace */
 .workspace-shell {
   background:
-    radial-gradient(ellipse at 92% 0%, rgba(201,77,11,.045), transparent 34rem),
+    radial-gradient(ellipse at 92% 0%, rgba(15,118,110,.045), transparent 34rem),
     var(--canvas);
 }
 .workspace-header {
@@ -738,7 +738,7 @@ input:focus, select:focus, textarea:focus {
 .workspace-nav-link[aria-current="page"] {
   background: linear-gradient(100deg, #E6F4F2 0%, #FFF7F2 100%) !important;
   color: #115E59 !important;
-  border-color: rgba(201,77,11,.10);
+  border-color: rgba(15,118,110,.10);
   box-shadow: inset -3px 0 0 #0F766E;
 }
 .mobile-bottom-nav {
@@ -757,7 +757,7 @@ input:focus, select:focus, textarea:focus {
 }
 .dashboard-hero {
   background:
-    radial-gradient(circle at 8% 100%, rgba(201,77,11,.34), transparent 19rem),
+    radial-gradient(circle at 8% 100%, rgba(15,118,110,.34), transparent 19rem),
     radial-gradient(circle at 95% 0%, rgba(255,255,255,.10), transparent 17rem),
     linear-gradient(128deg, #10283F 0%, #163B59 58%, #134E4A 100%) !important;
   border: 1px solid rgba(255,255,255,.10);
@@ -794,12 +794,12 @@ input:focus, select:focus, textarea:focus {
   position: absolute;
   inset: 0 0 auto;
   height: 3px;
-  background: linear-gradient(90deg, rgba(201,77,11,.0), rgba(201,77,11,.34), rgba(201,77,11,.0));
+  background: linear-gradient(90deg, rgba(15,118,110,.0), rgba(15,118,110,.34), rgba(15,118,110,.0));
   opacity: .75;
 }
 .dashboard-metric:hover {
   transform: translateY(-2px);
-  border-color: #E5B28F !important;
+  border-color: #8DD3CA !important;
   box-shadow: 0 12px 26px rgba(16,36,58,.075) !important;
 }
 .dashboard-metric [class*="tabular-nums"] {
@@ -873,7 +873,7 @@ input:focus, select:focus, textarea:focus {
 }
 .quick-sale-search:focus {
   border-color: #0F766E !important;
-  box-shadow: 0 0 0 4px rgba(201,77,11,.10), 0 7px 20px rgba(16,36,58,.045) !important;
+  box-shadow: 0 0 0 4px rgba(15,118,110,.10), 0 7px 20px rgba(16,36,58,.045) !important;
 }
 .quick-sale-product-card {
   border-radius: 17px !important;
@@ -882,7 +882,7 @@ input:focus, select:focus, textarea:focus {
   transition: transform 160ms ease, box-shadow 160ms ease, border-color 160ms ease !important;
 }
 .quick-sale-product-card:hover {
-  border-color: rgba(201,77,11,.34) !important;
+  border-color: rgba(15,118,110,.34) !important;
   box-shadow: 0 11px 24px rgba(16,36,58,.085) !important;
 }
 .quick-sale-product-card > button[aria-label^="إضافة"] {
@@ -897,14 +897,14 @@ input:focus, select:focus, textarea:focus {
   box-shadow: 0 12px 34px rgba(16,36,58,.075) !important;
 }
 .quick-sale-total {
-  border-color: rgba(201,77,11,.16) !important;
+  border-color: rgba(15,118,110,.16) !important;
   background: linear-gradient(135deg, #E6F4F2, #FFFAF6) !important;
 }
 .quick-sale-checkout {
   background: linear-gradient(135deg, #0F766E, #115E59) !important;
   border: 1px solid rgba(163,62,8,.22);
   border-radius: 15px !important;
-  box-shadow: 0 9px 20px rgba(201,77,11,.17) !important;
+  box-shadow: 0 9px 20px rgba(15,118,110,.17) !important;
 }
 .quick-sale-checkout:hover {
   background: linear-gradient(135deg, #115E59, #134E4A) !important;
@@ -995,9 +995,9 @@ input:focus, select:focus, textarea:focus {
 
 /* Phase 2 shared design tokens and primitives, reconciled on top of current master. */
 :root {
-  --brand-950: #0B2038;
-  --brand-900: #0F2A47;
-  --brand-800: #1B3D5D;
+  --brand-950: #10192E;
+  --brand-900: #14213D;
+  --brand-800: #23365D;
   --action-700: #0F766E;
   --action-800: #115E59;
   --action-soft: #E6F4F2;
@@ -1017,7 +1017,7 @@ input:focus, select:focus, textarea:focus {
   --ink: #EDF3F8;
   --muted: #B3C1CF;
   --line: #2B4055;
-  --action-soft: #3A241A;
+  --action-soft: #123A3B;
 }
 .ui-surface {
   border: 1px solid var(--line);
