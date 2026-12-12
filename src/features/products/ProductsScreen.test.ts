@@ -46,3 +46,32 @@ describe('universal product variant attributes', () => {
     expect(source).toContain("Object.entries(variant.attributes).map(([key, value]) => key + ': ' + String(value))")
   })
 })
+
+
+describe('تحسين كتالوج المتاجر غير المطاعم', () => {
+  it('shows the stock overview only outside restaurant activity', () => {
+    expect(source).toContain('stockOverview.active')
+    expect(source).toContain('stockOverview.low')
+    expect(source).toContain('stockOverview.out')
+    expect(source).toContain("store.activity !== 'restaurant' && (")
+    expect(source).toContain('ملخص مخزون المنتجات')
+  })
+
+  it('counts only active products and distinguishes low stock from zero stock', () => {
+    expect(source).toContain('products.filter((product) => !product.archived)')
+    expect(source).toContain('product.reorderLevel > 0 && product.quantity > 0 && product.quantity <= product.reorderLevel')
+    expect(source).toContain('active.filter((product) => product.quantity <= 0)')
+  })
+
+  it('keeps the restaurant barcode scanner section in its original expanded layout', () => {
+    expect(source).toContain("store.activity === 'restaurant' ? (")
+    expect(source).toContain('<section className="mt-5 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_8px_24px_rgba(16,36,58,0.04)] sm:p-5 dark:border-slate-700 dark:bg-[#0b2035]">')
+    expect(source).toContain('products-barcode-panel')
+  })
+
+  it('keeps barcode unit and carton targets available after progressive disclosure', () => {
+    expect(source).toContain("setBarcodeTarget('unit')")
+    expect(source).toContain("setBarcodeTarget('carton')")
+    expect(source).toContain('BarcodeScanner onResult={handleBarcode}')
+  })
+})
