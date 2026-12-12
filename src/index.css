@@ -2573,6 +2573,10 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 }
 .quick-sale-page .quick-sale-optional-options > summary::-webkit-details-marker,
 .quick-sale-page .quick-sale-suspended-options > summary::-webkit-details-marker { display:none; }
+.quick-sale-page :is(.quick-sale-optional-options,.quick-sale-suspended-options) > summary:focus-visible {
+  outline:2px solid var(--control-focus);
+  outline-offset:-3px;
+}
 .quick-sale-page .quick-sale-details-chevron {
   display:grid;
   width:30px;
@@ -2644,6 +2648,10 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
   user-select:none;
 }
 .page-products .products-barcode-panel > summary::-webkit-details-marker { display:none; }
+.page-products .products-barcode-panel > summary:focus-visible {
+  outline:2px solid var(--control-focus);
+  outline-offset:-3px;
+}
 .page-products .products-barcode-chevron {
   background:var(--ds-surface);
   transition:transform 180ms ease,background 180ms ease;
@@ -2678,7 +2686,8 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 
 /* Retail POS accessibility: respect the application motion setting and avoid clipped focus. */
 :root[data-motion="off"] .quick-sale-page .quick-sale-details-chevron,
-:root[data-motion="off"] .quick-sale-page .quick-sale-checkout { transition:none !important; animation:none !important; }
+:root[data-motion="off"] .quick-sale-page .quick-sale-checkout,
+:root[data-motion="off"] .page-products .products-barcode-chevron { transition:none !important; animation:none !important; }
 .quick-sale-page .quick-sale-cart:focus-visible {
   outline:2px solid var(--control-focus);
   outline-offset:3px;
