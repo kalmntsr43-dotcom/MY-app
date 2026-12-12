@@ -335,13 +335,6 @@ input:focus, select:focus, textarea:focus {
   background: #FFFFFF !important;
   box-shadow: 0 5px 18px rgba(22,50,79,.045) !important;
 }
-.quick-sale-checkout {
-  min-height: 56px;
-  border-radius: 14px !important;
-  box-shadow: 0 10px 22px rgba(15,118,110,.18) !important;
-  font-weight: 700 !important;
-}
-.quick-sale-checkout:hover { transform: translateY(-1px); box-shadow: 0 14px 26px rgba(15,118,110,.22) !important; }
 @media (max-width: 1023px) {
   .quick-sale-cart { position: relative; top: auto; }
 }
@@ -868,17 +861,6 @@ input:focus, select:focus, textarea:focus {
 @media (prefers-reduced-motion:reduce) {
   .quick-sale-product-card > .quick-sale-add-product:active { transform:none !important; }
 }
-.quick-sale-checkout {
-  background: linear-gradient(135deg, #0F766E, #115E59) !important;
-  border: 1px solid rgba(163,62,8,.22);
-  border-radius: 15px !important;
-  box-shadow: 0 9px 20px rgba(15,118,110,.17) !important;
-}
-.quick-sale-checkout:hover {
-  background: linear-gradient(135deg, #115E59, #134E4A) !important;
-  transform: translateY(-1px);
-}
-.quick-sale-checkout:active { transform: scale(.99); }
 @media (min-width: 1024px) {
   .quick-sale-cart { top: 88px !important; }
 }
@@ -1792,7 +1774,7 @@ textarea.ui-field { resize:vertical; }
   box-shadow:var(--ds-shadow-2),inset 0 1px 0 rgba(255,255,255,.8) !important;
 }
 
-.quick-sale-page .quick-sale-checkout { box-shadow:0 12px 26px rgba(15,118,110,.22); }
+
 :root.dark .quick-sale-page > .premium-page-header,
 :root.dark .quick-sale-page .quick-sale-summary,
 :root.dark .quick-sale-page .quick-sale-product-card {
@@ -2546,6 +2528,8 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 
 /* POS action palette correction: no legacy orange border; follow the active deep theme. */
 .quick-sale-page .quick-sale-checkout {
+  min-height:56px;
+  border-radius:var(--radius-control);
   border:1px solid color-mix(in srgb,var(--ds-brand) 34%,transparent) !important;
   background:linear-gradient(135deg,var(--control-primary),var(--control-hover)) !important;
   color:var(--control-ink) !important;
