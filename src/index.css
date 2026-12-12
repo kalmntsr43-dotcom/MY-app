@@ -1770,17 +1770,17 @@ input:focus, select:focus, textarea:focus {
 .page-reports section article { transition:transform 180ms ease,box-shadow 180ms ease,border-color 180ms ease; }
 .page-reports section article:hover { transform:translateY(-2px); box-shadow:var(--ds-shadow-1); }
 .inventory-overview-grid { perspective:1100px; }
-.inventory-overview-card {
+.inventory-overview-grid > article,.inventory-overview-card {
   position:relative; overflow:hidden; border-color:var(--ds-line) !important;
   background:linear-gradient(145deg,var(--ds-surface),var(--ds-surface-soft)) !important;
   box-shadow:var(--ds-shadow-1),inset 0 1px 0 rgba(255,255,255,.82) !important;
   transition:transform 180ms ease,box-shadow 180ms ease;
 }
-.inventory-overview-card::after {
+.inventory-overview-grid > article::after,.inventory-overview-card::after {
   content:""; position:absolute; inset-inline-start:0; top:0; bottom:0; width:3px;
   background:linear-gradient(180deg,var(--ds-brand),var(--ds-accent)); opacity:.82;
 }
-.inventory-overview-card:hover { transform:translateY(-3px); box-shadow:var(--ds-shadow-2) !important; }
+.inventory-overview-grid > article:hover,.inventory-overview-card:hover { transform:translateY(-3px); box-shadow:var(--ds-shadow-2) !important; }
 .inventory-overview-card--attention { background:linear-gradient(145deg,#FFFDF4,#FFF8DE) !important; border-color:#E9DFAF !important; }
 .inventory-category-card {
   background:linear-gradient(145deg,var(--ds-surface),var(--ds-surface-soft)) !important;
@@ -1805,14 +1805,14 @@ input:focus, select:focus, textarea:focus {
   background:radial-gradient(ellipse at 92% 0%,rgba(109,92,232,.14),transparent 42%),linear-gradient(145deg,rgba(25,40,69,.96),rgba(17,29,53,.96)) !important;
   box-shadow:var(--ds-shadow-1),inset 0 1px 0 rgba(255,255,255,.055);
 }
-:root.dark .inventory-overview-card,:root.dark .inventory-category-card,:root.dark .inventory-product-card,:root.dark .inventory-movement-card {
+:root.dark .inventory-overview-grid > article,:root.dark .inventory-overview-card,:root.dark .inventory-category-card,:root.dark .inventory-product-card,:root.dark .inventory-movement-card {
   background:linear-gradient(145deg,rgba(25,40,69,.96),rgba(17,29,53,.96)) !important;
   border-color:var(--ds-line) !important; box-shadow:var(--ds-shadow-1),inset 0 1px 0 rgba(255,255,255,.055) !important;
 }
 :root.dark .inventory-overview-card--attention { background:linear-gradient(145deg,#302B16,#272313) !important; border-color:#75652B !important; }
 :root.dark .inventory-adjustment-panel > div > div { background:rgba(12,23,43,.72) !important; }
-@media (hover:none) { .inventory-overview-card:hover,.inventory-category-card:hover,.inventory-product-card:hover,.page-reports section article:hover { transform:none; } }
+@media (hover:none) { .inventory-overview-grid > article:hover,.inventory-overview-card:hover,.inventory-category-card:hover,.inventory-product-card:hover,.page-reports section article:hover { transform:none; } }
 @media (prefers-reduced-motion:reduce) {
   .inventory-overview-card,.inventory-category-card,.inventory-product-card,.page-reports section article { transition:none !important; }
-  .inventory-overview-card:hover,.inventory-category-card:hover,.inventory-product-card:hover,.page-reports section article:hover { transform:none !important; }
+  .inventory-overview-grid > article:hover,.inventory-overview-card:hover,.inventory-category-card:hover,.inventory-product-card:hover,.page-reports section article:hover { transform:none !important; }
 }
