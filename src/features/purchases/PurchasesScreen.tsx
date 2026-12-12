@@ -421,7 +421,14 @@ export function PurchasesScreen({ store }: Props) {
           <NavLink to="/products" className="mt-3 inline-flex min-h-10 items-center rounded-xl bg-amber-900 px-4 text-sm font-bold text-white">إضافة المنتجات</NavLink>
         </div>
       )}
-      <section className="mt-5 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6 dark:border-slate-700 dark:bg-[#10243A]">
+      {store.activity !== 'restaurant' && (
+        <nav aria-label="خطوات فاتورة الشراء" className="mt-5 grid grid-cols-3 gap-2 rounded-2xl border border-slate-200 bg-white p-3 dark:border-slate-700 dark:bg-[#10243A]">
+          <a href="#purchase-items" className="min-w-0 rounded-xl bg-teal-50 p-3 text-xs font-bold text-teal-900 dark:bg-teal-900/30 dark:text-teal-100"><span className="block text-lg tabular-nums">{draftLines.length}</span>١. الأصناف</a>
+          <a href="#purchase-supplier" className="min-w-0 rounded-xl bg-slate-50 p-3 text-xs font-bold text-slate-700 dark:bg-slate-800 dark:text-slate-100"><span className="block truncate text-sm">{supplierId ? 'محدد' : 'اختياري'}</span>٢. المورد</a>
+          <a href="#purchase-payment" className="min-w-0 rounded-xl bg-slate-50 p-3 text-xs font-bold text-slate-700 dark:bg-slate-800 dark:text-slate-100"><span className="block truncate text-sm">{formatMoney(draftTotal)}</span>٣. التسوية</a>
+        </nav>
+      )}
+      <section id="purchase-items" className="mt-5 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6 dark:border-slate-700 dark:bg-[#10243A]">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div><p className="text-xs font-bold text-[#0B6B65]">بنود الفاتورة</p><h2 className="mt-1 font-bold text-[#16324F] dark:text-slate-100">إضافة أصناف للفاتورة</h2></div>
           <span className="text-xs text-slate-500">يمكنك جمع أكثر من صنف في فاتورة واحدة</span>
@@ -537,7 +544,7 @@ export function PurchasesScreen({ store }: Props) {
       </section>
 
       <section className="mt-5 grid gap-4 lg:grid-cols-[1fr_1fr]">
-        <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6 dark:border-slate-700 dark:bg-[#10243A]">
+        <div id="purchase-supplier" className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6 dark:border-slate-700 dark:bg-[#10243A]">
           <p className="text-xs font-bold text-[#0B6B65]">جهة التوريد</p><h2 className="mt-1 font-bold text-[#16324F] dark:text-slate-100">بيانات المورد</h2>
           <select className="mt-3 min-h-12 w-full rounded-xl border border-slate-200 bg-white px-3" value={supplierId} onChange={(event) => setSupplierId(event.target.value)}>
             <option value="">مورد غير مسجل / شراء نقدي</option>
@@ -553,7 +560,7 @@ export function PurchasesScreen({ store }: Props) {
           </details>
         </div>
 
-        <div className="rounded-3xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+        <div id="purchase-payment" className="rounded-3xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
           <p className="text-xs font-bold text-[#0B6B65]">مراجعة المبلغ</p><h2 className="mt-1 font-bold text-[#16324F] dark:text-slate-100">تسوية فاتورة الشراء</h2>
           <label className="mt-3 block text-sm text-slate-600">المدفوع نقداً
             <input inputMode="numeric" className="mt-2 min-h-12 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-base transition focus:border-[#0B6B65] focus:outline-none focus:ring-2 focus:ring-[#0B6B65]/10 dark:border-slate-600 dark:bg-[#0B1D30] dark:text-slate-100" placeholder="اتركه فارغاً إذا دفعت كامل الفاتورة" value={cashPaid} onChange={(event) => setCashPaid(event.target.value)} />
