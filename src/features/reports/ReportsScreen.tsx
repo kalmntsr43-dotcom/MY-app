@@ -341,7 +341,7 @@ export function ReportsScreen({ store }: Props) {
               <button type="button" aria-pressed={visibleTrend.profit} disabled={!report.profitAvailable || (visibleTrend.profit && !visibleTrend.sales && !visibleTrend.expenses)} onClick={() => setVisibleTrend(value => ({ ...value, profit: !value.profit }))} className={`report-series-toggle ${visibleTrend.profit ? 'is-active report-series-profit' : ''}`}><span aria-hidden="true"/>الربح التقديري</button>
             </div>
             {trendPoints.length === 0 ? (
-              <p className="mt-5 rounded-2xl border border-dashed border-slate-300 p-8 text-center text-sm text-slate-500">لا توجد بيانات زمنية لهذه الفترة.</p>
+              <p className="mt-5 rounded-2xl border border-dashed border-[var(--ds-line)] p-8 text-center text-sm text-[var(--ds-muted)]">لا توجد بيانات زمنية لهذه الفترة.</p>
             ) : (
               <div className="report-chart-scroll mt-4 min-w-0 max-w-full overflow-x-auto" tabIndex={0} role="region" aria-label="منطقة الرسم البياني القابلة للتمرير">
                 <svg role="img" aria-label="رسم بياني تفاعلي لاتجاه المبيعات والمصروفات والربح التقديري" viewBox={`0 0 ${chartWidth} ${chartHeight}`} width="100%" style={{ minWidth: chartWidth + 'px' }} className="report-trend-svg block" direction={retailChart ? "ltr" : undefined}>
@@ -353,9 +353,9 @@ export function ReportsScreen({ store }: Props) {
                 </svg>
               </div>
             )}
-            {store.activity !== 'restaurant' && trendPoints.length > 0 && (
+            {trendPoints.length > 0 && (
               <details open={trendDetailsOpen} onToggle={event => setTrendDetailsOpen(event.currentTarget.open)} className="mt-4 rounded-xl border border-slate-200 p-3 dark:border-slate-700">
-                <summary className="min-h-11 cursor-pointer py-3 text-sm font-bold">قراءة الأرقام الدقيقة للرسم ({trendPoints.length})</summary>
+                <summary className="report-trend-summary min-h-11 cursor-pointer py-3 text-sm font-bold">قراءة الأرقام الدقيقة للرسم ({trendPoints.length})</summary>
                 {trendDetailsOpen && <div className="report-table-scroll min-w-0 max-w-full overflow-x-auto" tabIndex={0} role="region" aria-label="جدول تقرير قابل للتمرير أفقياً">
                   <table className="w-full text-start text-xs tabular-nums">
                     <caption className="sr-only">قيم المبيعات والمصروفات والربح حسب الفترة</caption>
@@ -367,7 +367,7 @@ export function ReportsScreen({ store }: Props) {
             )}
             <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3 text-[11px] text-slate-500 dark:border-slate-700">
               <span>{report.profitAvailable ? 'الربح التقديري بعد تكلفة البضاعة والمصروفات والتالف وقبل الأجور.' : 'الربح الكلي غير متاح لعدم اكتمال تكاليف بعض الحركات؛ لم نعرض قيمة جزئية مضللة.'}</span>
-              <span>مرّر المؤشر فوق النقاط لعرض القيمة · الأرقام لا تمثل رصيد الصندوق</span>
+              <span>مرّر المؤشر فوق النقاط أو افتح جدول الأرقام الدقيقة · الأرقام لا تمثل رصيد الصندوق</span>
             </div>
           </section>
 
