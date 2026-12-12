@@ -1076,14 +1076,14 @@ input:focus, select:focus, textarea:focus {
 .ui-button-primary { border:1px solid var(--control-primary); }
 .ui-button-secondary { color:var(--ds-ink); background:var(--ds-surface); border:1px solid var(--ds-line); }
 .ui-button:disabled { cursor:not-allowed; opacity:.55; box-shadow:none; }
-.ui-page-heading { display:flex; align-items:end; justify-content:space-between; gap:16px; margin-bottom:20px; }
+.ui-page-heading { display:flex; flex-wrap:wrap; align-items:end; justify-content:space-between; gap:16px; margin-bottom:20px; }
 .ui-page-heading__eyebrow { margin:0 0 4px; color:var(--action-700); font-size:13px; font-weight:700; }
 .ui-page-heading__title { margin:0; color:var(--brand-900); font-size:clamp(24px,2.3vw,29px); line-height:1.4; font-weight:700; }
 .dark .ui-page-heading__title { color:var(--ink); }
 .ui-field { min-height:48px; width:100%; min-width:0; max-width:100%; border:1px solid var(--ds-line); border-radius:var(--radius-control); background:var(--ds-surface); color:var(--ds-ink); padding:10px 12px; text-align:start; }
-.ui-field::placeholder { color:var(--muted); opacity:.82; }
+.ui-field::placeholder { color:var(--ds-muted); opacity:1; }
 .ui-table-wrap { width:100%; overflow-x:auto; border:1px solid var(--line); border-radius:var(--radius-card); background:var(--surface); }
-.ui-table { width:100%; border-collapse:collapse; text-align:right; }
+.ui-table { width:100%; border-collapse:collapse; text-align:start; }
 .ui-table th { background:var(--surface-muted); color:var(--muted); font-size:12px; font-weight:700; white-space:nowrap; }
 .ui-table th,.ui-table td { padding:12px 14px; border-bottom:1px solid var(--line); }
 .ui-table td { color:var(--ink); font-size:14px; }
@@ -2748,7 +2748,6 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 /* Shared mobile design contract: logical layout, readable Arabic and bounded motion. */
 .ui-button { min-width:0; white-space:normal; line-height:1.5; text-align:center; }
 .ui-button svg { flex-shrink:0; }
-.ui-field::placeholder { color:var(--ds-muted); opacity:1; }
 .ui-button:disabled { cursor:not-allowed; box-shadow:none; }
 :where(.workspace-shell,.auth-page) :is(h1,h2,h3,h4) { letter-spacing:normal !important; overflow-wrap:anywhere; }
 @media (max-width:640px) { .ui-field { font-size:16px; } }
