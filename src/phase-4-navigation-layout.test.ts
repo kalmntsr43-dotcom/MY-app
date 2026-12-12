@@ -35,7 +35,7 @@ describe('phase 4 — navigation, home and workspace layout modes', () => {
   })
 
   it('keeps core routes available in the mobile navigation and more-sections menu', () => {
-    expect(workspace).toContain("const retailMobilePrimary = ['/', '/pos', '/products', '/cash']")
+    expect(workspace).toContain("const retailMobilePrimary = ['/', '/pos', '/debts', '/cash']")
     expect(workspace).toContain("const restaurantMobilePrimary = ['/', '/pos', '/cash', '/reports']")
     expect(workspace).toContain("store?.activity === 'restaurant' ? restaurantMobilePrimary : retailMobilePrimary")
     expect(workspace).toContain('grid-cols-5')
@@ -45,9 +45,9 @@ describe('phase 4 — navigation, home and workspace layout modes', () => {
   })
 
   it('keeps the main sale action and real low-stock follow-up visible on the dashboard', () => {
-    expect(dashboard).toContain('ابدأ البيع الآن')
-    expect(dashboard).toContain('to="/pos"')
-    expect(dashboard).toContain('dashboard-primary-action')
+    expect(dashboard).toContain('سجّل بيعاً')
+    expect(dashboard).toContain("id: 'sale', route: '/pos', to: '/pos'")
+    expect(dashboard).toContain('daily-gateway-card--primary')
     expect(dashboard).not.toContain('#0B6B65')
     expect(dashboard).toContain('data.lowStock > 0')
     expect(dashboard).toContain('to="/inventory"')
