@@ -381,7 +381,7 @@ export function SettingsScreen({ store, authorizedStores = [store], onStoreChang
           ['#daily-reminders', 'التذكيرات'],
           ['#backup-center', 'النسخ والاستيراد'],
           ['#data-protection', 'حماية البيانات'],
-        ].map(([href, label]) => <a key={href} href={href} className="flex min-h-12 items-center justify-center rounded-xl border border-slate-200 bg-white px-3 text-center text-xs font-bold text-[#0F2A47] transition hover:border-[#0F766E] hover:bg-slate-50 sm:text-sm">{label}</a>)}
+        ].map(([href, label]) => store.activity === 'restaurant' ? <a key={href} href={href} className="flex min-h-12 items-center justify-center rounded-xl border border-slate-200 bg-white px-3 text-center text-xs font-bold text-[#0F2A47] transition hover:border-[#0F766E] hover:bg-slate-50 sm:text-sm">{label}</a> : <button key={href} type="button" onClick={() => { const target = document.getElementById(href.slice(1)); if (!target) return; if (target instanceof HTMLDetailsElement) target.open = true; target.scrollIntoView({ block: 'start' }); target.setAttribute('tabindex', '-1'); target.focus({ preventScroll: true }) }} className="flex min-h-12 items-center justify-center rounded-xl border border-slate-200 bg-white px-3 text-center text-xs font-bold text-[#0F2A47] transition hover:border-[#0F766E] hover:bg-slate-50 sm:text-sm dark:border-slate-700 dark:bg-[#10243A] dark:text-slate-100">{label}</button>)}
       </nav>
 
       <section id="shop-settings" className="mt-5 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_10px_28px_rgba(16,36,58,0.04)] sm:p-6 dark:border-slate-700 dark:bg-[#0b2035]">
