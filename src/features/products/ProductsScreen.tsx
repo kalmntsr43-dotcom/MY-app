@@ -102,6 +102,21 @@ const defaultDraft = {
   warranty: '',
 }
 
+export function summarizeCatalogStock(products: Pick<Product, 'id' | 'archived' | 'quantity' | 'reorderLevel'>[], variants: Pick<ProductVariant, 'productId' | 'archived' | 'quantity' | 'reorderLevel'>[]) {
+  const active = products.filter((product) => !product.archived)
+  const activeVariants = variants.filter(variant => !variant.archived)
+  const variantParents = new Set(activeVariants.map(variant => variant.productId))
+  const lowVariantParents = new Set(activeVariants.filter(variant => variant.quantity <= variant.reorderLevel).map(variant => variant.productId))
+  const lowIds = new Set(active.filter(product => product.quantity > 0 && (variantParents.has(product.id) ? lowVariantParents.has(product.id) : product.quantity <= product.reorderLevel)).map(product => product.id))
+  return {
+    lowIds,
+    active: active.length,
+    low: lowIds.size,
+    out: active.filter((product) => product.quantity <= 0).length,
+    archived: products.filter((product) => product.archived).length,
+  }
+}
+
 export function ProductsScreen({ store }: Props) {
   const [products, setProducts] = useState<Product[]>([])
   const [overviewVariants, setOverviewVariants] = useState<ProductVariant[]>([])
@@ -158,19 +173,7 @@ export function ProductsScreen({ store }: Props) {
     return () => { reloadSequence.current += 1 }
   }, [reload])
 
-  const stockOverview = useMemo(() => {
-    const active = products.filter((product) => !product.archived)
-    const variantParents = new Set(overviewVariants.map(variant => variant.productId))
-    const lowVariantParents = new Set(overviewVariants.filter(variant => variant.quantity <= variant.reorderLevel).map(variant => variant.productId))
-    const lowIds = new Set(active.filter(product => product.quantity > 0 && (variantParents.has(product.id) ? lowVariantParents.has(product.id) : product.quantity <= product.reorderLevel)).map(product => product.id))
-    return {
-      lowIds,
-      active: active.length,
-      low: lowIds.size,
-      out: active.filter((product) => product.quantity <= 0).length,
-      archived: products.filter((product) => product.archived).length,
-    }
-  }, [products, overviewVariants])
+  const stockOverview = useMemo(() => summarizeCatalogStock(products, overviewVariants), [products, overviewVariants])
 
   const filtered = useMemo(() => {
     const needle = search.trim().toLowerCase()
