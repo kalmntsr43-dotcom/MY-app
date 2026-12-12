@@ -582,6 +582,11 @@ export function QuickSaleScreen({ store }: Props) {
       </header>
       <div className="mt-5 grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_390px] xl:gap-5">
         <section>
+          {lines.length > 0 && (
+            <button type="button" className="ui-button ui-button-secondary mb-3 w-full lg:hidden" onClick={() => { const cart = document.getElementById('quick-sale-cart'); cart?.scrollIntoView({ block: 'start' }); cart?.focus({ preventScroll: true }) }}>
+              مراجعة السلة · {lines.length} بند · {formatMoney(total)}
+            </button>
+          )}
           <div className="mb-3">
             <BarcodeScanner onResult={handleBarcode} onError={(message) => setError(message)} />
             {error && <p className="mt-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800" role="alert">{error}</p>}
@@ -626,7 +631,7 @@ export function QuickSaleScreen({ store }: Props) {
           )}
         </section>
 
-        <aside className="quick-sale-cart rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_8px_28px_rgba(15,34,56,0.055)] lg:sticky lg:top-24 lg:self-start dark:border-slate-700 dark:bg-[#0b2035]">
+        <aside id="quick-sale-cart" tabIndex={-1} className="quick-sale-cart scroll-mt-24 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_8px_28px_rgba(15,34,56,0.055)] lg:sticky lg:top-24 lg:self-start dark:border-slate-700 dark:bg-[#0b2035]">
           <div className="flex items-center justify-between gap-3">
             <h2 className="text-base font-black text-[#0f2a47] dark:text-white">سلة البيع</h2>
             <span className="rounded-lg bg-teal-50 px-3 py-1.5 text-xs font-extrabold text-[#115E59] dark:bg-teal-300/10 dark:text-teal-200">{lines.length} أصناف</span>
