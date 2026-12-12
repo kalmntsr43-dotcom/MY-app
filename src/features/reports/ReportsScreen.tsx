@@ -181,7 +181,11 @@ export function ReportsScreen({ store }: Props) {
   const trendPoints = report?.dailyTrend ?? []
   const chartWidth = Math.max(640, trendPoints.length * 76)
   const chartHeight = 228
-  const chartValues = trendPoints.flatMap(item => [item.netSales, item.expenses, item.profitAvailable ? item.profit : 0])
+  const chartValues = trendPoints.flatMap(item => [
+    ...(visibleTrend.sales ? [item.netSales] : []),
+    ...(visibleTrend.expenses ? [item.expenses] : []),
+    ...(visibleTrend.profit && item.profitAvailable ? [item.profit] : []),
+  ])
   const chartMax = Math.max(1, ...chartValues)
   const chartMin = Math.min(0, ...chartValues)
   const chartSpan = Math.max(1, chartMax - chartMin)
