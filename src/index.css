@@ -1434,9 +1434,12 @@ textarea.ui-field { resize:vertical; }
 .report-series-toggle > span { width: 8px; height: 8px; border-radius: 50%; background: currentColor; opacity: .45; }
 .report-series-toggle.is-active { color: var(--ds-ink); border-color: color-mix(in srgb, var(--ds-brand) 32%, var(--ds-line)); background: var(--ds-surface-soft); }
 .report-series-toggle.is-active > span { opacity: 1; }
-.report-series-sales > span { background: #2C8B72; }
-.report-series-expenses > span { background: #6D5CE8; }
-.report-series-profit > span { background: #6379B5; }
+:root { --report-sales:#2C8B72; --report-expenses:#6D5CE8; --report-profit:#6379B5; }
+:root.dark { --report-sales:#61C9A7; --report-expenses:#A99BFF; --report-profit:#A1B5EF; }
+.report-series-sales > span { background:var(--report-sales); }
+.report-series-expenses > span { background:var(--report-expenses); }
+.report-series-profit > span { background:var(--report-profit); }
+.report-trend-summary:focus-visible { outline:2px solid var(--control-focus); outline-offset:2px; border-radius:var(--radius-control); }
 .report-series-toggle:not(:disabled):active { transform: scale(.97); }
 .report-series-toggle:focus-visible { outline: 2px solid var(--control-focus); outline-offset: 3px; }
 .report-series-toggle:disabled { opacity: .42; cursor: not-allowed; }
