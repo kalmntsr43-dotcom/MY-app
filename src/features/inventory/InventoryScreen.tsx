@@ -25,7 +25,7 @@ const CATEGORY_VISUALS: Record<string, { icon: string; color: string; iconBg: st
   'جوالات وإلكترونيات': { icon: '📱', color: 'text-cyan-800 dark:text-cyan-200', iconBg: 'bg-cyan-100 dark:bg-cyan-900/50', selected: 'border-cyan-500 ring-2 ring-cyan-100 dark:ring-cyan-900/60' },
   'أدوات منزلية': { icon: '🏠', color: 'text-amber-800 dark:text-amber-200', iconBg: 'bg-amber-100 dark:bg-amber-900/50', selected: 'border-amber-500 ring-2 ring-amber-100 dark:ring-amber-900/60' },
   'إكسسوارات': { icon: '💍', color: 'text-violet-800 dark:text-violet-200', iconBg: 'bg-violet-100 dark:bg-violet-900/50', selected: 'border-violet-500 ring-2 ring-violet-100 dark:ring-violet-900/60' },
-  'جملة وتوزيع': { icon: '📦', color: 'text-orange-800 dark:text-orange-200', iconBg: 'bg-orange-100 dark:bg-orange-900/50', selected: 'border-orange-500 ring-2 ring-orange-100 dark:ring-orange-900/60' },
+  'جملة وتوزيع': { icon: '📦', color: 'text-teal-800 dark:text-teal-200', iconBg: 'bg-teal-100 dark:bg-teal-900/50', selected: 'border-teal-500 ring-2 ring-teal-100 dark:ring-teal-900/60' },
   'غير مصنف': { icon: '🗂️', color: 'text-slate-700 dark:text-slate-200', iconBg: 'bg-slate-100 dark:bg-slate-800', selected: 'border-slate-500 ring-2 ring-slate-200 dark:ring-slate-700' },
 }
 
