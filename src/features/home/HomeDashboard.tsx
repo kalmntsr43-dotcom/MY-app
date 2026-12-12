@@ -157,12 +157,12 @@ export function HomeDashboard({ store }: Props) {
             {cards.filter((card) => ['مبيعات اليوم', 'رصيد الصندوق الحالي', 'أصناف تحتاج متابعة'].includes(card.label)).map((card) => <div key={card.label} aria-hidden="true" className="h-28 motion-safe:animate-pulse rounded-2xl border border-slate-200/80 bg-white dark:border-slate-700 dark:bg-slate-900" />)}
           </div>
         ) : error ? (
-          <div className="rounded-2xl border border-red-100 bg-white p-5" role="alert">
+          <div className="rounded-2xl border border-[var(--danger)] bg-[var(--ds-surface)] p-5" role="alert">
             <div className="flex items-start gap-3">
-              <AlertTriangle className="mt-0.5 shrink-0 text-red-600" size={20} />
+              <AlertTriangle className="mt-0.5 shrink-0 text-[var(--danger)]" size={20} aria-hidden="true" />
               <div className="min-w-0">
-                <p className="font-bold text-red-800">لم نتمكن من تحميل ملخص المحل</p>
-                <p className="mt-1 text-sm leading-6 text-slate-600">{error}</p>
+                <p className="font-bold text-[var(--danger)]">لم نتمكن من تحميل ملخص المحل</p>
+                <p className="mt-1 break-words text-sm leading-6 text-[var(--ds-muted)]">{error}</p>
                 <button type="button" onClick={() => setReloadKey((value) => value + 1)} className="ui-button ui-button-primary mt-3 text-sm">إعادة تحميل الملخص</button>
               </div>
             </div>
@@ -174,13 +174,13 @@ export function HomeDashboard({ store }: Props) {
                 const Icon = card.icon
                 const isAttention = card.label === 'أصناف تحتاج متابعة' && data.lowStock > 0
                 return (
-                  <article key={card.label} className={`dashboard-metric dashboard-metric--compact min-w-0 rounded-2xl border p-4 shadow-[0_3px_14px_rgba(15,34,56,0.035)] sm:p-5 ${isAttention ? 'border-amber-200 bg-amber-50/80' : 'border-slate-200/80 bg-white dark:border-slate-700 dark:bg-slate-900'}`}>
+                  <article key={card.label} className={`dashboard-metric dashboard-metric--compact min-w-0 rounded-2xl border p-4 shadow-[0_3px_14px_rgba(15,34,56,0.035)] sm:p-5 ${isAttention ? 'border-[var(--warning)] bg-[var(--ds-surface)]' : 'border-[var(--ds-line)] bg-[var(--ds-surface)]'}`}>
                     <div className="flex items-center justify-between gap-2">
-                      <p className="text-sm font-bold leading-5 text-slate-600">{card.label}</p>
+                      <p className="min-w-0 break-words text-sm font-bold leading-5 text-[var(--ds-muted)]">{card.label}</p>
                       <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--control-soft)] text-[var(--control-focus)]"><Icon size={18} aria-hidden="true" /></span>
                     </div>
-                    <p className="mt-3 break-words text-xl font-black tabular-nums text-[#0f2238] dark:text-slate-100">{card.value}</p>
-                    <p className="mt-1 text-[11px] leading-5 text-slate-500">{card.hint}</p>
+                    <p className="mt-3 break-words text-xl font-black tabular-nums text-[var(--ds-ink)]">{card.value}</p>
+                    <p className="mt-1 text-xs leading-5 text-[var(--ds-muted)]">{card.hint}</p>
                     {card.label === 'أصناف تحتاج متابعة' && data.lowStock > 0 && (
                       <NavLink to="/inventory" className="ui-button ui-button-secondary mt-3 text-xs">مراجعة النواقص</NavLink>
                     )}
@@ -197,20 +197,20 @@ export function HomeDashboard({ store }: Props) {
                 {cards.filter((card) => ['الربح التقديري اليوم', 'ديون العملاء', 'مستحقات الموردين'].includes(card.label)).map((card) => {
                   const Icon = card.icon
                   return (
-                    <article key={card.label} className="min-w-0 rounded-xl border border-slate-100 bg-slate-50/80 p-4 dark:border-slate-700 dark:bg-slate-800/70">
+                    <article key={card.label} className="min-w-0 rounded-xl border border-[var(--ds-line)] bg-[var(--ds-surface-soft)] p-4">
                       <div className="flex items-center gap-2">
-                        <Icon size={17} className="shrink-0 text-[var(--control-focus)]" />
+                        <Icon size={17} aria-hidden="true" className="shrink-0 text-[var(--control-focus)]" />
                         <p className="text-xs font-bold leading-5 text-slate-600 dark:text-slate-300">{card.label}</p>
                       </div>
-                      <p className="mt-2 break-words text-lg font-black tabular-nums text-[#0f2238] dark:text-slate-100">{card.value}</p>
-                      <p className="mt-1 text-[11px] leading-5 text-slate-500 dark:text-slate-400">{card.hint}</p>
+                      <p className="mt-2 break-words text-lg font-black tabular-nums text-[var(--ds-ink)]">{card.value}</p>
+                      <p className="mt-1 text-xs leading-5 text-[var(--ds-muted)]">{card.hint}</p>
                     </article>
                   )
                 })}
                 {data.topProduct && (
-                  <div className="rounded-xl border border-slate-100 bg-slate-50/80 p-4 dark:border-slate-700 dark:bg-slate-800/70 sm:col-span-3">
+                  <div className="rounded-xl border border-[var(--ds-line)] bg-[var(--ds-surface-soft)] p-4 sm:col-span-3">
                     <p className="text-xs font-bold text-slate-500 dark:text-slate-400">الصنف الأكثر حركة اليوم</p>
-                    <p className="mt-1 text-sm font-extrabold text-slate-900 dark:text-slate-100">{data.topProduct}</p>
+                    <p className="mt-1 break-words text-sm font-extrabold text-[var(--ds-ink)]">{data.topProduct}</p>
                   </div>
                 )}
                 <div className="grid gap-2 sm:col-span-3 sm:grid-cols-2">
@@ -228,7 +228,7 @@ export function HomeDashboard({ store }: Props) {
       </section>
 
       {!loading && !error && data.productCount > 0 && data.sales === 0 && (
-        <p className="mt-4 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm leading-6 text-slate-600" role="status">
+        <p className="mt-4 rounded-xl border border-[var(--ds-line)] bg-[var(--ds-surface)] px-4 py-3 text-sm leading-6 text-[var(--ds-muted)]" role="status">
           لم تُسجّل مبيعات صافية اليوم بعد. يمكنك البدء من زر البيع السريع.
         </p>
       )}
