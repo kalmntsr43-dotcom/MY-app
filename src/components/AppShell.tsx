@@ -13,7 +13,7 @@ export function useWorkspaceTheme() {
       document.documentElement.dataset.motion = localStorage.getItem('daftar-display-motion') === 'off' ? 'off' : 'on'
       document.documentElement.dataset.textSize = localStorage.getItem('daftar-display-textSize') === 'large' ? 'large' : 'normal'
       const saved = localStorage.getItem('daftar-palette-v1')
-      document.documentElement.dataset.palette = saved && ['emerald','ocean','violet','copper'].includes(saved) ? saved : 'emerald'
+      document.documentElement.dataset.palette = saved && ['emerald','ocean','violet','sapphire'].includes(saved) ? saved : 'emerald'
     } catch { /* default palette */ }
   }, [])
   const [mode, setMode] = useState<ThemeMode>(() => {
@@ -80,11 +80,11 @@ export function AppShell({
       <aside className="workspace-sidebar hidden w-[256px] shrink-0 border-l border-slate-200 bg-white px-4 py-5 md:flex md:flex-col dark:border-white/[0.08] dark:bg-[#0b2034]">
         <div className="mb-6 px-2">
           <div className="flex items-center gap-3">
-            <div className="grid size-11 place-items-center rounded-2xl bg-[#0f2a47] text-lg font-black text-orange-300 shadow-sm">
+            <div className="grid size-11 place-items-center rounded-2xl bg-[#0f2a47] text-lg font-black text-teal-200 shadow-sm">
               د
             </div>
             <div className="min-w-0">
-              <p className="truncate text-sm font-black text-[#0f2a47] dark:text-orange-100">
+              <p className="truncate text-sm font-black text-[#0f2a47] dark:text-teal-100">
                 دفتر المحل الذكي
               </p>
               <p className="mt-0.5 truncate text-xs text-slate-500 dark:text-slate-400">
