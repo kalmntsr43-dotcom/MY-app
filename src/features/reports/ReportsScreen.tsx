@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { AlertTriangle, ArrowDownLeft, ArrowUpLeft, Banknote, Download, Package, TrendingUp, Wallet } from 'lucide-react'
+import { AlertTriangle, ArrowDownLeft, ArrowUpLeft, Banknote, Download, Package, Settings2, TrendingUp, Wallet } from 'lucide-react'
 import { buildStoreReport, getPreviousReportRange, type ReportPeriod, type ReportRange } from '../../domain/reports'
 import { adenDateKey } from '../../domain/ledger'
 import { formatMoney } from '../../domain/money'
@@ -35,6 +35,13 @@ export function ReportsScreen({ store }: Props) {
   const [actionErrorState, setActionErrorState] = useState<{ key: string; message: string } | null>(null)
   const [refreshKey, setRefreshKey] = useState(0)
   const [visibleTrend, setVisibleTrend] = useState({ sales: true, expenses: true, profit: false })
+  const [showAdvancedReports, setShowAdvancedReports] = useState(() => {
+    try { return window.localStorage.getItem('daftar-report-details-v1:' + store.id) === 'true' } catch { return false }
+  })
+  const [reportOptionsOpen, setReportOptionsOpen] = useState(false)
+  useEffect(() => {
+    try { window.localStorage.setItem('daftar-report-details-v1:' + store.id, String(showAdvancedReports)) } catch { /* Keep the report usable when storage is unavailable. */ }
+  }, [store.id, showAdvancedReports])
   const customStart = customRange.start
   const customEnd = customRange.end
   const requestKey = [store.id, store.role, store.syncStatus ?? '', period, customStart, customEnd, refreshKey].join('|')
@@ -250,6 +257,27 @@ export function ReportsScreen({ store }: Props) {
             الفترة من {report.range.start} إلى {report.range.end}
           </div>
 
+          <section className="mt-4 rounded-2xl border border-orange-200 bg-orange-50/70 p-3 dark:border-orange-900/60 dark:bg-orange-950/20">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="text-sm font-extrabold text-[#0f2a47] dark:text-slate-100">طريقة عرض التقرير</h2>
+                <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">ابدأ بالملخص السهل. يمكنك إظهار الحسابات والتفاصيل الإضافية متى احتجت إليها.</p>
+              </div>
+              <button type="button" aria-expanded={reportOptionsOpen} onClick={() => setReportOptionsOpen(value => !value)} className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-orange-300 bg-white px-3 text-xs font-bold text-[#9a3d0a] dark:border-orange-800 dark:bg-[#10243A] dark:text-orange-200">
+                <Settings2 size={16}/> إعدادات التقرير
+              </button>
+            </div>
+            {reportOptionsOpen && (
+              <label className="mt-3 flex min-h-12 cursor-pointer items-center gap-3 rounded-xl border border-orange-200 bg-white px-3 py-2 text-sm font-bold text-slate-800 dark:border-orange-900 dark:bg-[#10243A] dark:text-slate-100">
+                <input type="checkbox" checked={showAdvancedReports} onChange={event => setShowAdvancedReports(event.target.checked)} className="h-5 w-5 accent-[#e8590c]"/>
+                عرض التفاصيل المالية والمخزون المتقدمة
+              </label>
+            )}
+            {!showAdvancedReports && <p className="mt-2 text-[11px] text-slate-500 dark:text-slate-400">التفاصيل مثل الداخل والخارج والمقارنات وحركة المخزون مخفية حالياً لتبقى الشاشة سهلة.</p>}
+          </section>
+
+          {showAdvancedReports && (
+            <>
           <section className="mt-5 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-[#10243A]">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div><h2 className="font-bold text-[#16324F] dark:text-slate-100">مقارنة بالفترة السابقة</h2><p className="mt-1 text-xs text-slate-500 dark:text-slate-400">فترة مساوية في عدد الأيام وتنتهي قبل بداية الفترة الحالية مباشرة.</p></div>
@@ -394,6 +422,9 @@ export function ReportsScreen({ store }: Props) {
             </section>
           )}
 
+            </>
+          )}
+
           {report.unresolvedCancellationCount > 0 && <p role="alert" className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">تعذر تحديد تاريخ عكس {report.unresolvedCancellationCount} فاتورة ملغاة من السجلات. استُبعدت مؤقتاً من الأرقام؛ التقرير التاريخي يحتاج إلى مراجعة قبل الاعتماد.</p>}
           {(report.periodClosingCustomerDebt === null || report.periodClosingSupplierDebt === null) && <p role="alert" className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">تعذر مطابقة بعض الديون التاريخية مع سجلاتها؛ الأرصدة غير المتاحة لم تُقدّر أو تستبدل بالرصيد الحالي.</p>}
           {report.payrollSyncMismatch && <p role="alert" className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">سجل الأجور السحابي لا يطابق النسخة المالية المحلية بعد. زامن المحل وأعد تحميل التقرير؛ الربح بعد الأجور غير متاح مؤقتاً.</p>}
@@ -445,6 +476,8 @@ export function ReportsScreen({ store }: Props) {
             </div>
           )}
 
+          {showAdvancedReports && (
+            <>
           {store.activity === 'restaurant' && (report.restaurantSummary.invoiceCount > 0 || report.restaurantSummary.returnCount > 0) && (
             <section className="mt-6 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-[#10243A]">
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -775,6 +808,8 @@ export function ReportsScreen({ store }: Props) {
               </div>
             )}
           </section>
+            </>
+          )}
         </>
       ) : null}
     </main>
