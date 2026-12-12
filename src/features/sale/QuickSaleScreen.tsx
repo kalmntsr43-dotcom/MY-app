@@ -63,11 +63,12 @@ export function QuickSaleScreen({ store }: Props) {
   const [productVariants, setProductVariants] = useState<ProductVariant[]>([])
   const [variantPickerProduct, setVariantPickerProduct] = useState<Product | null>(null)
   const variantDialogRef = useRef<HTMLDivElement>(null)
+  const variantTriggerRef = useRef<HTMLElement | null>(null)
   useEffect(() => {
     if (!variantPickerProduct) return
     const dialog = variantDialogRef.current
     if (!dialog) return
-    const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    const previousFocus = variantTriggerRef.current
     const focusable = () => Array.from(dialog.querySelectorAll<HTMLElement>('button:not(:disabled), [href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex="0"]'))
     focusable()[0]?.focus()
     const onKeyDown = (event: KeyboardEvent) => {
@@ -263,6 +264,7 @@ export function QuickSaleScreen({ store }: Props) {
   const addProduct = useCallback((product: Product, unit: SaleQuantityUnit = product.unit === 'gram' ? 'kilogram' : 'piece') => {
     const variants = productVariants.filter((variant) => variant.productId === product.id && !variant.archived)
     if (variants.length > 0) {
+      variantTriggerRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
       setVariantPickerProduct(product)
       return
     }
@@ -586,7 +588,7 @@ export function QuickSaleScreen({ store }: Props) {
         </section>
       </div>
     )}
-    <main className="quick-sale-page mx-auto w-full max-w-[1500px] px-3 py-5 sm:px-5 md:px-7 lg:px-8">
+    <main className="quick-sale-page mx-auto w-full max-w-[1500px] px-3 py-5 sm:px-5 md:px-7 lg:px-8" inert={!!variantPickerProduct}>
       <PendingOperationIntents intents={pendingIntents} onDiscard={discardPending} onAcknowledge={acknowledgeCompleted} />
       <header className="premium-page-header flex flex-wrap items-end justify-between gap-3">
         <div>
