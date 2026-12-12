@@ -356,7 +356,7 @@ export function ReportsScreen({ store }: Props) {
             {trendPoints.length > 0 && (
               <details open={trendDetailsOpen} onToggle={event => setTrendDetailsOpen(event.currentTarget.open)} className="mt-4 rounded-xl border border-slate-200 p-3 dark:border-slate-700">
                 <summary className="report-trend-summary min-h-11 cursor-pointer py-3 text-sm font-bold">قراءة الأرقام الدقيقة للرسم ({trendPoints.length})</summary>
-                {trendDetailsOpen && <div className="report-table-scroll min-w-0 max-w-full overflow-x-auto" tabIndex={0} role="region" aria-label="جدول تقرير قابل للتمرير أفقياً">
+                {trendDetailsOpen && <div className="report-table-scroll min-w-0 max-w-full overflow-x-auto" tabIndex={0} role="region" aria-label="جدول الأرقام الدقيقة للرسم، قابل للتمرير أفقياً">
                   <table className="w-full text-start text-xs tabular-nums">
                     <caption className="sr-only">قيم المبيعات والمصروفات والربح حسب الفترة</caption>
                     <thead><tr className="border-b dark:border-slate-700"><th scope="col" className="p-2">الفترة</th><th scope="col" className="p-2">المبيعات</th><th scope="col" className="p-2">المصروفات</th><th scope="col" className="p-2">الربح التقديري</th></tr></thead>
@@ -440,7 +440,7 @@ export function ReportsScreen({ store }: Props) {
                 <h2 className="font-bold text-[#16324F] dark:text-slate-100">الأصناف والخيارات التي تحتاج إعادة طلب</h2>
                 <p className="mt-1 text-xs text-slate-500">يقارن الرصيد الحالي بحد التنبيه المسجل لكل صنف أو خيار مثل المقاس واللون والموديل.</p>
               </div>
-              <div className="report-table-scroll min-w-0 max-w-full overflow-x-auto" tabIndex={0} role="region" aria-label="جدول تقرير قابل للتمرير أفقياً">
+              <div className="report-table-scroll min-w-0 max-w-full overflow-x-auto" tabIndex={0} role="region" aria-label="جدول الأصناف التي تحتاج إعادة طلب، قابل للتمرير أفقياً">
                 <table className="min-w-[620px] w-full text-start text-sm">
                   <thead><tr className="bg-amber-50 text-xs text-amber-900 dark:bg-amber-950/30 dark:text-amber-100">
                     <th className="px-4 py-3 font-semibold">الصنف / الخيار</th><th className="px-4 py-3 font-semibold">الرصيد الحالي</th><th className="px-4 py-3 font-semibold">حد إعادة الطلب</th><th className="px-4 py-3 font-semibold">النقص</th>
@@ -563,7 +563,7 @@ export function ReportsScreen({ store }: Props) {
               {report.payrollByEmployee.length === 0 ? (
                 <p className="m-4 rounded-2xl border border-dashed border-slate-300 p-7 text-center text-sm text-slate-500">لا توجد حركات أجور معتمدة في هذه الفترة.</p>
               ) : (
-                <div className="report-table-scroll min-w-0 max-w-full overflow-x-auto" tabIndex={0} role="region" aria-label="جدول تقرير قابل للتمرير أفقياً">
+                <div className="report-table-scroll min-w-0 max-w-full overflow-x-auto" tabIndex={0} role="region" aria-label="جدول أجور الموظفين، قابل للتمرير أفقياً">
                   <table className="min-w-[900px] w-full text-start text-sm">
                     <thead><tr className="bg-slate-50 text-xs text-slate-500 dark:bg-white/5 dark:text-slate-300">
                       <th className="px-4 py-3 font-semibold">الموظف</th><th className="px-4 py-3 font-semibold">الاستحقاقات</th><th className="px-4 py-3 font-semibold">الخصومات</th><th className="px-4 py-3 font-semibold">مصروف الأجور</th><th className="px-4 py-3 font-semibold">المدفوع</th><th className="px-4 py-3 font-semibold">السلف المصروفة</th><th className="px-4 py-3 font-semibold">تسويات السلف</th><th className="px-4 py-3 font-semibold">حركات</th>
@@ -594,7 +594,7 @@ export function ReportsScreen({ store }: Props) {
             {report.productQuantities.length === 0 ? (
               <p className="m-4 rounded-2xl border border-dashed border-slate-300 p-8 text-center text-sm text-slate-500 dark:border-slate-600">لا توجد مبيعات في هذه الفترة</p>
             ) : (
-              <div className="report-table-scroll min-w-0 max-w-full overflow-x-auto" tabIndex={0} role="region" aria-label="جدول تقرير قابل للتمرير أفقياً">
+              <div className="report-table-scroll min-w-0 max-w-full overflow-x-auto" tabIndex={0} role="region" aria-label="جدول كميات المنتجات المباعة، قابل للتمرير أفقياً">
                 <table className="min-w-full text-start text-sm">
                   <thead><tr className="bg-slate-50 text-xs text-slate-500 dark:bg-white/5 dark:text-slate-300"><th className="px-5 py-3 font-semibold">المنتج</th><th className="px-5 py-3 font-semibold">الكمية الصافية</th></tr></thead>
                   <tbody>
@@ -613,7 +613,7 @@ export function ReportsScreen({ store }: Props) {
                 <h2 className="font-bold text-[#16324F] dark:text-slate-100">حركة المخزون حسب الصنف</h2>
                 <p className="mt-1 text-xs leading-6 text-slate-500">صافي تغير الكمية والأثر المسجل في دفتر الحركة خلال الفترة؛ لا يمثل هذا الجدول رصيد المخزون الحالي.</p>
               </div>
-              <div className="report-table-scroll min-w-0 max-w-full overflow-x-auto" tabIndex={0} role="region" aria-label="جدول تقرير قابل للتمرير أفقياً">
+              <div className="report-table-scroll min-w-0 max-w-full overflow-x-auto" tabIndex={0} role="region" aria-label="جدول حركة المخزون حسب الصنف، قابل للتمرير أفقياً">
                 <table className="min-w-[1120px] w-full text-start text-sm">
                   <thead><tr className="bg-slate-50 text-xs text-slate-500 dark:bg-white/5 dark:text-slate-300">
                     <th className="px-3 py-3 font-semibold">الصنف</th><th className="px-3 py-3 font-semibold">افتتاحي</th><th className="px-3 py-3 font-semibold">شراء</th><th className="px-3 py-3 font-semibold">بيع</th><th className="px-3 py-3 font-semibold">مرتجع بيع</th><th className="px-3 py-3 font-semibold">مرتجع شراء</th><th className="px-3 py-3 font-semibold">تالف</th><th className="px-3 py-3 font-semibold">جرد</th><th className="px-3 py-3 font-semibold">إلغاء بيع</th><th className="px-3 py-3 font-semibold">إلغاء شراء</th><th className="px-3 py-3 font-semibold">صافي التغير</th><th className="px-3 py-3 font-semibold">أثر التكلفة</th>
@@ -638,7 +638,7 @@ export function ReportsScreen({ store }: Props) {
                 <h2 className="font-bold text-[#16324F] dark:text-slate-100">حركة المخزون حسب المقاس واللون والموديل</h2>
                 <p className="mt-1 text-xs leading-6 text-slate-500">تفصيل مستقل لكل خيار مسجل للمنتج؛ الأرقام تمثل الحركات خلال الفترة ولا تمثل الرصيد الحالي.</p>
               </div>
-              <div className="report-table-scroll min-w-0 max-w-full overflow-x-auto" tabIndex={0} role="region" aria-label="جدول تقرير قابل للتمرير أفقياً">
+              <div className="report-table-scroll min-w-0 max-w-full overflow-x-auto" tabIndex={0} role="region" aria-label="جدول حركة المخزون حسب الخيارات، قابل للتمرير أفقياً">
                 <table className="min-w-[980px] w-full text-start text-sm">
                   <thead><tr className="bg-slate-50 text-xs text-slate-500 dark:bg-white/5 dark:text-slate-300">
                     <th className="px-4 py-3 font-semibold">المنتج والخيار</th><th className="px-4 py-3 font-semibold">شراء</th><th className="px-4 py-3 font-semibold">بيع</th><th className="px-4 py-3 font-semibold">مرتجع بيع</th><th className="px-4 py-3 font-semibold">مرتجع شراء</th><th className="px-4 py-3 font-semibold">تالف</th><th className="px-4 py-3 font-semibold">جرد</th><th className="px-4 py-3 font-semibold">صافي التغير</th><th className="px-4 py-3 font-semibold">أثر التكلفة</th>
@@ -664,7 +664,7 @@ export function ReportsScreen({ store }: Props) {
             {report.categoryProfitability.length === 0 ? (
               <p className="m-4 rounded-2xl border border-dashed border-slate-300 p-7 text-center text-sm text-slate-500 dark:border-slate-600">لا توجد حركة أصناف في هذه الفترة</p>
             ) : (
-              <div className="report-table-scroll min-w-0 max-w-full overflow-x-auto" tabIndex={0} role="region" aria-label="جدول تقرير قابل للتمرير أفقياً">
+              <div className="report-table-scroll min-w-0 max-w-full overflow-x-auto" tabIndex={0} role="region" aria-label="جدول الربحية حسب التصنيف، قابل للتمرير أفقياً">
                 <table className="min-w-[760px] w-full text-start text-sm">
                   <thead><tr className="bg-slate-50 text-xs text-slate-500 dark:bg-white/5 dark:text-slate-300">
                     <th className="px-4 py-3 font-semibold">التصنيف</th><th className="px-4 py-3 font-semibold">صافي الكمية</th><th className="px-4 py-3 font-semibold">صافي المبيعات</th><th className="px-4 py-3 font-semibold">صافي التكلفة</th><th className="px-4 py-3 font-semibold">مجمل الربح</th>
@@ -691,7 +691,7 @@ export function ReportsScreen({ store }: Props) {
             {report.variantProfitability.length === 0 ? (
               <p className="m-4 rounded-2xl border border-dashed border-slate-300 p-7 text-center text-sm text-slate-500 dark:border-slate-600">لا توجد مبيعات أو مرتجعات أصناف في هذه الفترة</p>
             ) : (
-              <div className="report-table-scroll min-w-0 max-w-full overflow-x-auto" tabIndex={0} role="region" aria-label="جدول تقرير قابل للتمرير أفقياً">
+              <div className="report-table-scroll min-w-0 max-w-full overflow-x-auto" tabIndex={0} role="region" aria-label="جدول ربحية الخيارات، قابل للتمرير أفقياً">
                 <table className="min-w-[850px] w-full text-start text-sm">
                   <thead><tr className="bg-slate-50 text-xs text-slate-500 dark:bg-white/5 dark:text-slate-300">
                     <th className="px-4 py-3 font-semibold">المنتج والخيار</th><th className="px-4 py-3 font-semibold">التصنيف</th><th className="px-4 py-3 font-semibold">صافي الكمية</th><th className="px-4 py-3 font-semibold">صافي المبيعات</th><th className="px-4 py-3 font-semibold">صافي التكلفة</th><th className="px-4 py-3 font-semibold">مجمل الربح</th>
@@ -719,7 +719,7 @@ export function ReportsScreen({ store }: Props) {
             {report.supplierPurchaseAnalysis.length === 0 ? (
               <p className="m-4 rounded-2xl border border-dashed border-slate-300 p-7 text-center text-sm text-slate-500 dark:border-slate-600">لا توجد فواتير شراء مرتبطة بموردين في هذه الفترة</p>
             ) : (
-              <div className="report-table-scroll min-w-0 max-w-full overflow-x-auto" tabIndex={0} role="region" aria-label="جدول تقرير قابل للتمرير أفقياً">
+              <div className="report-table-scroll min-w-0 max-w-full overflow-x-auto" tabIndex={0} role="region" aria-label="جدول تحليل الموردين، قابل للتمرير أفقياً">
                 <table className="min-w-[850px] w-full text-start text-sm">
                   <thead><tr className="bg-slate-50 text-xs text-slate-500 dark:bg-white/5 dark:text-slate-300">
                     <th className="px-4 py-3 font-semibold">المورد</th><th className="px-4 py-3 font-semibold">الفواتير</th><th className="px-4 py-3 font-semibold">إجمالي الشراء</th><th className="px-4 py-3 font-semibold">المرتجعات</th><th className="px-4 py-3 font-semibold">الصافي</th><th className="px-4 py-3 font-semibold">نقداً</th><th className="px-4 py-3 font-semibold">آجل</th>
@@ -748,7 +748,7 @@ export function ReportsScreen({ store }: Props) {
             {report.customerSalesAnalysis.length === 0 ? (
               <p className="m-4 rounded-2xl border border-dashed border-slate-300 p-7 text-center text-sm text-slate-500">لا توجد مبيعات آجلة أو أرصدة عملاء مسجلة في هذه الفترة.</p>
             ) : (
-              <div className="report-table-scroll min-w-0 max-w-full overflow-x-auto" tabIndex={0} role="region" aria-label="جدول تقرير قابل للتمرير أفقياً">
+              <div className="report-table-scroll min-w-0 max-w-full overflow-x-auto" tabIndex={0} role="region" aria-label="جدول تحليل العملاء والمبيعات الآجلة، قابل للتمرير أفقياً">
                 <table className="min-w-[900px] w-full text-start text-sm">
                   <thead><tr className="bg-slate-50 text-xs text-slate-500 dark:bg-white/5 dark:text-slate-300">
                     <th className="px-4 py-3 font-semibold">العميل</th><th className="px-4 py-3 font-semibold">الفواتير</th><th className="px-4 py-3 font-semibold">إجمالي المبيعات</th><th className="px-4 py-3 font-semibold">المرتجعات</th><th className="px-4 py-3 font-semibold">الصافي</th><th className="px-4 py-3 font-semibold">مبيعات آجلة</th><th className="px-4 py-3 font-semibold">الرصيد الحالي</th>
@@ -823,7 +823,7 @@ export function ReportsScreen({ store }: Props) {
             {report.purchaseCostHistory.length === 0 ? (
               <p className="m-4 rounded-2xl border border-dashed border-slate-300 p-7 text-center text-sm text-slate-500 dark:border-slate-600">لا يوجد سجل تكلفة لهذه الفترة</p>
             ) : (
-              <div className="report-table-scroll min-w-0 max-w-full overflow-x-auto" tabIndex={0} role="region" aria-label="جدول تقرير قابل للتمرير أفقياً">
+              <div className="report-table-scroll min-w-0 max-w-full overflow-x-auto" tabIndex={0} role="region" aria-label="جدول سجل تغيّر تكلفة الشراء، قابل للتمرير أفقياً">
                 <table className="min-w-[720px] w-full text-start text-sm">
                   <thead><tr className="bg-slate-50 text-xs text-slate-500 dark:bg-white/5 dark:text-slate-300">
                     <th className="px-4 py-3 font-semibold">التاريخ</th><th className="px-4 py-3 font-semibold">الصنف والخيار</th><th className="px-4 py-3 font-semibold">المورد</th><th className="px-4 py-3 font-semibold">الكمية</th><th className="px-4 py-3 font-semibold">تكلفة الوحدة (تكلفة الكيلو عند الشراء بالجرام)</th><th className="px-4 py-3 font-semibold">الإجمالي</th>
