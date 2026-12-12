@@ -215,25 +215,25 @@ export function CashScreen({ store }: Props) {
         </article>
       </section>
 
-      <section id="record-expense" tabIndex={-1} style={{ scrollMarginTop: 'calc(var(--workspace-header-height, 68px) + 16px)' }} className="mt-6 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-[#10243A] sm:p-6">
+      <section id="record-expense" tabIndex={-1} aria-labelledby="record-expense-title" style={{ scrollMarginTop: 'calc(var(--workspace-header-height, 68px) + 16px)' }} className="ui-surface mt-6 min-w-0 rounded-3xl p-4 sm:p-6">
         <div className="mb-5">
-          <p className="text-xs font-bold text-[#0B6B65]">إدخال حركة جديدة</p>
-          <h2 className="mt-1 text-lg font-bold text-[#16324F] dark:text-slate-100">مصروف أو سحب شخصي</h2>
-          <p className="mt-1 text-xs leading-6 text-slate-500 dark:text-slate-400">أدخل المبلغ والتفاصيل، ثم اختر نوع الحركة.</p>
+          <p className="text-xs font-bold text-[var(--ds-muted)]">إدخال حركة جديدة</p>
+          <h2 id="record-expense-title" className="mt-1 text-lg font-bold text-[var(--ds-ink)]">تسجيل مصروف أو سحب شخصي</h2>
+          <p className="mt-1 text-xs leading-6 text-[var(--ds-muted)]">سجّل مصروف المحل من الزر الرئيسي، أو اختر السحب الشخصي إذا كان المبلغ لا يخص مصروفات النشاط.</p>
         </div>
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-[1fr_1fr_1.2fr_auto]">
-          <label className="text-xs font-semibold text-slate-600 dark:text-slate-300">المبلغ · ر.ي
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.2fr)]">
+          <label className="text-xs font-semibold text-[var(--ds-ink)]">المبلغ · ر.ي
             <input inputMode="numeric" className="ui-field mt-2 text-sm" placeholder="أدخل المبلغ" value={amount} onChange={(event) => setAmount(event.target.value)} />
           </label>
-          <label className="text-xs font-semibold text-slate-600 dark:text-slate-300">تصنيف المصروف
+          <label className="text-xs font-semibold text-[var(--ds-ink)]">تصنيف المصروف
             <input className="ui-field mt-2 text-sm" placeholder="مثلاً: كهرباء أو نقل" value={category} onChange={(event) => setCategory(event.target.value)} />
           </label>
-          <label className="text-xs font-semibold text-slate-600 dark:text-slate-300">ملاحظة (اختياري)
+          <label className="text-xs font-semibold text-[var(--ds-ink)]">ملاحظة (اختياري)
             <input className="ui-field mt-2 text-sm" placeholder="تفاصيل إضافية" value={note} onChange={(event) => setNote(event.target.value)} />
           </label>
-          <div className="grid grid-cols-2 gap-2 self-end">
-            <button type="button" disabled={savingAction !== null} aria-busy={savingAction === 'expense'} className="ui-button ui-button-primary " onClick={() => void addExpense(false)}>{savingAction === 'expense' && <span className="ui-button-spinner" aria-hidden="true" />}{savingAction === 'expense' ? 'جارٍ الحفظ...' : 'تسجيل مصروف'}</button>
-            <button type="button" disabled={savingAction !== null} aria-busy={savingAction === 'withdrawal'} className="ui-button ui-button-danger" onClick={() => void addExpense(true)}>{savingAction === 'withdrawal' && <span className="ui-button-spinner" aria-hidden="true" />}{savingAction === 'withdrawal' ? 'جارٍ الحفظ...' : 'سحب شخصي'}</button>
+          <div className="grid grid-cols-1 gap-2 sm:col-span-2 sm:grid-cols-2 xl:col-span-3">
+            <button type="button" disabled={savingAction !== null || pendingCashAction === 'withdrawal'} aria-busy={savingAction === 'expense'} className="ui-button ui-button-primary" onClick={() => void addExpense(false)}>{savingAction === 'expense' && <span className="ui-button-spinner" aria-hidden="true" />}{savingAction === 'expense' ? 'جارٍ الحفظ...' : 'تسجيل مصروف'}</button>
+            <button type="button" disabled={savingAction !== null || pendingCashAction === 'expense'} aria-busy={savingAction === 'withdrawal'} className="ui-button ui-button-danger" onClick={() => void addExpense(true)}>{savingAction === 'withdrawal' && <span className="ui-button-spinner" aria-hidden="true" />}{savingAction === 'withdrawal' ? 'جارٍ الحفظ...' : 'سحب شخصي'}</button>
           </div>
         </div>
       </section>
