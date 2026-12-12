@@ -231,7 +231,7 @@ export function CashScreen({ store }: Props) {
           </label>
           <div className="grid grid-cols-2 gap-2 self-end">
             <button type="button" disabled={savingAction !== null} aria-busy={savingAction === 'expense'} className="ui-button ui-button-primary " onClick={() => void addExpense(false)}>{savingAction === 'expense' && <span className="ui-button-spinner" aria-hidden="true" />}{savingAction === 'expense' ? 'جارٍ الحفظ...' : 'تسجيل مصروف'}</button>
-            <button type="button" disabled={savingAction !== null} aria-busy={savingAction === 'withdrawal'} className="ui-button border border-red-200 bg-red-50 text-red-700 hover:bg-red-100 dark:border-red-900/50 dark:bg-red-950/30 dark:text-red-200" onClick={() => void addExpense(true)}>{savingAction === 'withdrawal' && <span className="ui-button-spinner" aria-hidden="true" />}{savingAction === 'withdrawal' ? 'جارٍ الحفظ...' : 'سحب شخصي'}</button>
+            <button type="button" disabled={savingAction !== null} aria-busy={savingAction === 'withdrawal'} className="ui-button ui-button-danger" onClick={() => void addExpense(true)}>{savingAction === 'withdrawal' && <span className="ui-button-spinner" aria-hidden="true" />}{savingAction === 'withdrawal' ? 'جارٍ الحفظ...' : 'سحب شخصي'}</button>
           </div>
         </div>
       </section>
