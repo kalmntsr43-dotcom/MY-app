@@ -581,7 +581,7 @@ export function QuickSaleScreen({ store }: Props) {
           <div className="mt-4 grid min-h-0 grid-cols-1 gap-2 overflow-y-auto overscroll-contain p-1 sm:grid-cols-2">
             {pickerVariants.length === 0 && <p role="status" className="col-span-full rounded-xl border border-dashed border-slate-300 p-4 text-sm text-slate-600 dark:border-slate-600 dark:text-slate-300">لا توجد خيارات نشطة لهذا المنتج حالياً. أغلق النافذة واختر منتجاً آخر.</p>}
             {pickerVariants.map((variant) => (
-              <button key={variant.id} type="button" onClick={() => addVariant(variantPickerProduct, variant)} className="min-h-16 rounded-xl border border-slate-200 p-3 text-right transition-colors motion-reduce:transition-none hover:border-[#0F766E] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-600 dark:border-slate-700">
+              <button key={variant.id} type="button" onClick={() => addVariant(variantPickerProduct, variant)} className="min-h-16 rounded-xl border border-slate-200 p-3 text-start transition-colors motion-reduce:transition-none hover:border-[#0F766E] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-600 dark:border-slate-700">
                 <span className="block font-bold">{variantDisplayLabel(variant) || 'خيار المنتج'}</span>
                 <span className="mt-1 block text-xs leading-6 text-slate-600 dark:text-slate-300">المتاح: {variant.quantity} · {formatMoney(variant.retailPrice)}</span>
               </button>
@@ -599,12 +599,12 @@ export function QuickSaleScreen({ store }: Props) {
           <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">ابحث عن الصنف أو امسح الباركود، ثم أضفه إلى السلة.</p>
         </div>
         <div className="quick-sale-summary flex items-center gap-3 rounded-2xl border border-slate-200/80 bg-white px-4 py-3 shadow-[0_3px_14px_rgba(15,34,56,0.04)] dark:border-slate-700 dark:bg-[#0b2035]">
-          <div className="text-right">
+          <div className="text-start">
             <p className="text-[11px] font-bold text-slate-500">أصناف السلة</p>
             <p id="quick-sale-header-line-count" className="text-lg font-black tabular-nums text-[#0f2a47] dark:text-white" aria-live="polite" aria-atomic="true">{lines.length.toLocaleString('en-US')}</p>
           </div>
           <span className="h-9 w-px bg-slate-200 dark:bg-slate-700" />
-          <div className="text-right">
+          <div className="text-start">
             <p className="text-[11px] font-bold text-slate-500">الإجمالي الحالي</p>
             <p className="text-lg font-black tabular-nums text-[#0F766E]">{formatMoney(total)}</p>
           </div>
@@ -619,26 +619,26 @@ export function QuickSaleScreen({ store }: Props) {
           )}
           <div className="mb-3">
             <BarcodeScanner onResult={handleBarcode} onError={(message) => setError(message)} />
-            {error && <p className="mt-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800" role="alert">{error}</p>}
+            {error && <p className="mt-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800 dark:border-red-800 dark:bg-red-950/40 dark:text-red-200" role="alert">{error}</p>}
             {error.startsWith('الباركود غير معروف') && (
               <button type="button" className="mt-2 min-h-11 rounded-xl border border-amber-300 px-3 text-amber-900" onClick={() => navigate('/products')}>
                 إضافة هذا الباركود كمنتج
               </button>
             )}
           </div>
-          <div className="flex items-center gap-2"><input id="pos-product-search" className="quick-sale-search min-h-[58px] min-w-0 flex-1 rounded-xl border border-slate-200 bg-white px-4 text-sm shadow-[0_2px_8px_rgba(15,34,56,0.035)] outline-none transition placeholder:text-slate-400 focus:border-[#0F766E] focus:ring-4 focus:ring-teal-500/10 dark:border-slate-700 dark:bg-[#0b2035] dark:text-white" placeholder="بحث عن منتج أو باركود..." aria-label="بحث المنتجات بالاسم أو الباركود" aria-controls="pos-product-results" aria-describedby="pos-product-count" value={search} onChange={(event) => { setSearch(event.target.value); setVisibleProductCount(24) }} />{search && <button type="button" className="min-h-[48px] shrink-0 rounded-xl border border-slate-200 bg-white px-3 text-sm font-bold text-slate-600 dark:border-slate-700 dark:bg-[#102a40] dark:text-slate-200" onClick={() => { setSearch(""); setVisibleProductCount(24) }} aria-label="مسح البحث">مسح</button>}</div>
+          <div className="flex items-center gap-2"><input id="pos-product-search" className="quick-sale-search min-h-[58px] min-w-0 flex-1 rounded-xl border border-slate-200 bg-white px-4 text-sm shadow-[0_2px_8px_rgba(15,34,56,0.035)] outline-none transition placeholder:text-slate-400 focus:border-[#0F766E] focus:ring-4 focus:ring-teal-500/10 dark:border-slate-700 dark:bg-[#0b2035] dark:text-white" placeholder="بحث عن منتج أو باركود..." aria-label="بحث المنتجات بالاسم أو الباركود" aria-controls="pos-product-results" aria-describedby="pos-product-count" value={search} onChange={(event) => { setSearch(event.target.value); setVisibleProductCount(24) }} />{search && <button type="button" className="ui-button ui-button-secondary shrink-0" onClick={() => { setSearch(""); setVisibleProductCount(24) }} aria-label="مسح البحث">مسح</button>}</div>
           <div className="mb-3 mt-4 flex items-center justify-between gap-2 px-1">
             <p className="text-sm font-bold text-slate-700">{search.trim() ? 'نتائج البحث' : 'منتجات المحل'} <span id="pos-product-count" className="font-normal text-slate-500" aria-live="polite" aria-atomic="true">({filtered.length})</span></p>
           </div>
           {productsLoading ? (
             <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500" role="status">جارٍ تحميل المنتجات...</div>
           ) : productsLoadError ? (
-            <div className="rounded-2xl border border-red-200 bg-red-50 p-5 text-sm text-red-800" role="alert">{productsLoadError}</div>
+            <div className="rounded-2xl border border-red-200 bg-red-50 p-5 text-sm text-red-800 dark:border-red-800 dark:bg-red-950/40 dark:text-red-200" role="alert">{productsLoadError}</div>
           ) : filtered.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center">
               <p className="font-bold text-slate-800">{search.trim() ? 'لا توجد منتجات مطابقة' : 'لا توجد منتجات في هذا المحل بعد'}</p>
               <p className="mt-2 text-sm text-slate-500">{search.trim() ? 'جرّب اسماً آخر أو امسح البحث.' : 'أضف منتجاتك أولاً لتظهر هنا وتبدأ البيع.'}</p>
-              {!search.trim() && <button type="button" className="mt-3 min-h-11 rounded-xl bg-[#0f2a47] px-4 text-sm font-bold text-white" onClick={() => navigate('/products')}>إضافة منتج</button>}
+              {!search.trim() && <button type="button" className="ui-button ui-button-primary mt-3" onClick={() => navigate('/products')}>إضافة منتج</button>}
             </div>
           ) : (
           <>
@@ -646,7 +646,7 @@ export function QuickSaleScreen({ store }: Props) {
             {filtered.slice(0, visibleProductCount).map((product) => (
               <article key={product.id} className="quick-sale-product-card group relative rounded-2xl border border-slate-200/80 bg-white p-3 shadow-[0_2px_10px_rgba(15,34,56,0.035)] transition hover:-translate-y-0.5 hover:border-[#6D5CE8]/55 hover:shadow-md dark:border-slate-700 dark:bg-[#0b2035]">
                 <button type="button" className="absolute left-2 top-2 grid size-8 place-items-center rounded-lg text-lg text-amber-500 transition hover:bg-amber-50" aria-label={favorites.includes(product.id) ? 'إزالة من المفضلة' : 'إضافة إلى المفضلة'} aria-pressed={favorites.includes(product.id)} onClick={() => toggleFavorite(product.id)}>{favorites.includes(product.id) ? '★' : '☆'}</button>
-                <button type="button" aria-label={`إضافة ${product.name} إلى السلة`} className="min-h-24 w-full rounded-xl px-1 pt-2 text-right focus-visible:outline-offset-4" onClick={() => addProduct(product)}>
+                <button type="button" aria-label={`إضافة ${product.name} إلى السلة`} className="min-h-24 w-full rounded-xl px-1 pt-2 text-start focus-visible:outline-offset-4" onClick={() => addProduct(product)}>
                   <span className="block min-h-10 pl-7 text-sm font-extrabold leading-6 text-[#0f2238] dark:text-slate-100">{product.name}</span>
                   <span className="mt-2 block text-base font-black tabular-nums text-[#0F766E]">{formatMoney(product.retailPrice)}</span>
                   {product.attributes && Object.keys(product.attributes).length > 0 && <span className="mt-1 block line-clamp-2 text-[10px] leading-4 text-slate-500">{formatAttributeEntries(product.attributes).join(' · ')}</span>}
@@ -656,7 +656,7 @@ export function QuickSaleScreen({ store }: Props) {
               </article>
             ))}
           </div>
-          {filtered.length > visibleProductCount && <button type="button" className="mt-3 min-h-11 w-full rounded-xl border border-slate-300 bg-white text-sm font-bold text-[#0f2a47]" onClick={() => setVisibleProductCount((count) => count + 24)}>عرض المزيد من المنتجات ({filtered.length - visibleProductCount} متبقية)</button>}
+          {filtered.length > visibleProductCount && <button type="button" className="ui-button ui-button-secondary mt-3 w-full" onClick={() => setVisibleProductCount((count) => count + 24)}>عرض المزيد من المنتجات ({filtered.length - visibleProductCount} متبقية)</button>}
           </>
           )}
         </section>
@@ -771,7 +771,7 @@ export function QuickSaleScreen({ store }: Props) {
           {success && (
             <div className="mt-4 rounded-xl bg-emerald-50 px-3 py-2 text-sm" role="status">
               تم حفظ الفاتورة
-              {refreshError && <div className="mt-2 text-xs text-amber-800" role="alert">{refreshError}<button type="button" className="mr-2 underline" onClick={() => void reloadAfterSale()}>إعادة تحميل البيانات</button></div>}
+              {refreshError && <div className="mt-2 text-xs text-amber-800 dark:text-amber-200" role="alert">{refreshError}<button type="button" className="ms-2 underline" onClick={() => void reloadAfterSale()}>إعادة تحميل البيانات</button></div>}
               <div className="mt-2 flex flex-wrap gap-3">
                 <button type="button" className="underline" onClick={() => printReceipt(success)}>طباعة / حفظ PDF</button>
                 <button type="button" className="underline" onClick={() => void shareReceiptPdf(success)}>مشاركة PDF</button>
@@ -793,8 +793,8 @@ export function QuickSaleScreen({ store }: Props) {
                         <p className="mt-1 text-xs text-slate-500">{sale.status === 'cancelled' ? 'ملغاة' : 'مؤكدة'} · {formatMoney(sale.total)}</p>
                       </div>
                       <div className="flex flex-wrap gap-2">
-                        <button type="button" className="min-h-9 rounded-lg border px-3 text-xs font-bold" onClick={() => printReceipt(sale)}>إعادة الطباعة</button>
-                        <button type="button" className="min-h-9 rounded-lg border px-3 text-xs font-bold" onClick={() => void shareReceiptPdf(sale)}>حفظ / مشاركة PDF</button>
+                        <button type="button" className="ui-button ui-button-secondary text-xs" onClick={() => printReceipt(sale)}>إعادة الطباعة</button>
+                        <button type="button" className="ui-button ui-button-secondary text-xs" onClick={() => void shareReceiptPdf(sale)}>حفظ / مشاركة PDF</button>
                       </div>
                     </div>
                   </article>
@@ -812,9 +812,9 @@ export function QuickSaleScreen({ store }: Props) {
               <label className="block text-xs font-bold text-slate-600 dark:text-slate-300">اسم السلة
                 <input className="mt-1 min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm dark:border-slate-600 dark:bg-[#102a40] dark:text-slate-100" placeholder="مثلاً: العميل المنتظر" value={suspendedName} onChange={(event) => setSuspendedName(event.target.value)} />
               </label>
-              <button type="button" disabled={lines.length === 0} className="min-h-11 w-full rounded-xl border border-slate-200 bg-white font-bold text-[#0f2a47] transition hover:border-[#0f2a47] disabled:cursor-not-allowed disabled:opacity-40 dark:border-slate-700 dark:bg-transparent dark:text-slate-200" onClick={suspendCart}>تعليق السلة للعودة إليها لاحقاً</button>
+              <button type="button" disabled={lines.length === 0} className="ui-button ui-button-secondary w-full" onClick={suspendCart}>تعليق السلة للعودة إليها لاحقاً</button>
               {carts.map((cart) => (
-                <button type="button" key={cart.id} className="block min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-right text-sm font-semibold text-slate-700 transition hover:border-[#0F766E] dark:border-slate-700 dark:bg-[#102a40] dark:text-slate-200" onClick={() => void restoreCart(cart)}>
+                <button type="button" key={cart.id} className="block min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-start text-sm font-semibold text-slate-700 transition hover:border-[#0F766E] dark:border-slate-700 dark:bg-[#102a40] dark:text-slate-200" onClick={() => void restoreCart(cart)}>
                   {cart.name} · {cart.lines.length} أصناف
                 </button>
               ))}
