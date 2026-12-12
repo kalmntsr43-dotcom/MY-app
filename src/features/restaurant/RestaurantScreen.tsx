@@ -36,7 +36,7 @@ const statusLabel = {
 } as const
 
 const inputClass = 'ui-field text-base font-semibold'
-const buttonClass = 'inline-flex min-h-12 items-center justify-center gap-2 rounded-xl px-4 text-sm font-extrabold transition disabled:cursor-not-allowed disabled:opacity-50'
+const buttonClass = 'ui-button text-sm'
 
 function newOption(): DraftOption { return { id: uid(), label: '', price: '' } }
 
@@ -566,9 +566,9 @@ export function RestaurantScreen({ store }: Props) {
       {notice && <div role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-bold text-emerald-800">{notice}</div>}
 
       <div className={`grid ${store.role === "owner" || store.role === "manager" ? "grid-cols-3" : "grid-cols-2"} gap-2 rounded-xl border border-slate-200 bg-white p-1.5`}>
-        <button type="button" onClick={() => setTab('orders')} className={`${buttonClass} ${tab === 'orders' ? 'bg-[#0f2a47] text-white' : 'text-slate-600 hover:bg-slate-50'}`}><ClipboardList size={17} /> البيع السريع / الكاشير</button>
-        <button type="button" onClick={() => { setOrderFilter('active'); setTab('kitchen') }} className={`${buttonClass} ${tab === 'kitchen' ? 'bg-[#0f2a47] text-white' : 'text-slate-600 hover:bg-slate-50'}`}><ChefHat size={17} /> المطبخ</button>
-        {(store.role === 'owner' || store.role === 'manager') && <button type="button" onClick={() => setTab('menu')} className={`${buttonClass} ${tab === 'menu' ? 'bg-[#0f2a47] text-white' : 'text-slate-600 hover:bg-slate-50'}`}><Menu size={17} /> إدارة القائمة</button>}
+        <button type="button" onClick={() => setTab('orders')} aria-pressed={tab === 'orders'} className={`${buttonClass} ${tab === 'orders' ? 'ui-button-primary' : 'ui-button-secondary'}`}><ClipboardList size={17} aria-hidden="true" /> البيع السريع / الكاشير</button>
+        <button type="button" onClick={() => { setOrderFilter('active'); setTab('kitchen') }} aria-pressed={tab === 'kitchen'} className={`${buttonClass} ${tab === 'kitchen' ? 'ui-button-primary' : 'ui-button-secondary'}`}><ChefHat size={17} aria-hidden="true" /> المطبخ</button>
+        {(store.role === 'owner' || store.role === 'manager') && <button type="button" onClick={() => setTab('menu')} aria-pressed={tab === 'menu'} className={`${buttonClass} ${tab === 'menu' ? 'ui-button-primary' : 'ui-button-secondary'}`}><Menu size={17} aria-hidden="true" /> إدارة القائمة</button>}
       </div>
 
       {tab === 'menu' ? (
