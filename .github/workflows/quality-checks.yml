@@ -40,6 +40,8 @@ jobs:
       - name: Run lint
         run: npm run lint
       - name: Build production bundle
+        env:
+          DESIGN_DISCOVERY_BUILD: '1'
         run: npm run build
 
   browser-stage3:
@@ -74,6 +76,7 @@ jobs:
           curl -fsS http://127.0.0.1:4173/ >/dev/null
           node tests/browser/design-baseline.mjs
           node tests/browser/stage3.mjs
+          node tests/browser/design-entry-discovery.mjs
       - name: Preserve isolated design baseline
         if: always()
         uses: actions/upload-artifact@v4

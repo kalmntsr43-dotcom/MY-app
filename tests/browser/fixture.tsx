@@ -6,6 +6,8 @@ import { openCash } from '../../src/domain/operations'
 import type { Store, Product } from '../../src/domain/types'
 import { QuickSaleScreen } from '../../src/features/sale/QuickSaleScreen'
 import { HomeDashboard } from '../../src/features/home/HomeDashboard'
+import { AuthScreen } from '../../src/features/auth/AuthScreen'
+import { FirstRunWizard } from '../../src/features/onboarding/FirstRunWizard'
 import { ProductsScreen } from '../../src/features/products/ProductsScreen'
 import { PurchasesScreen } from '../../src/features/purchases/PurchasesScreen'
 import { InventoryScreen } from '../../src/features/inventory/InventoryScreen'
@@ -42,6 +44,7 @@ async function start() {
     ])
   }
   Object.assign(window, { stage3Snapshot: async () => ({
+    stores: await db.stores.toArray(),
     product: await db.products.get(product.id),
     sales: await db.sales.where('storeId').equals(store.id).toArray(),
     purchases: await db.purchases.where('storeId').equals(store.id).toArray(),
@@ -68,6 +71,8 @@ async function start() {
         <Link to="/cash">اختبار الصندوق</Link>
         <Link to="/debts">اختبار الديون</Link>
         <Link to="/reports">اختبار التقارير</Link>
+        <Link to="/test-auth">اختبار الدخول</Link>
+        <Link to="/test-onboarding">اختبار التهيئة</Link>
       </nav>
       <Routes>
         <Route path="/" element={<HomeDashboard store={store} />} />
@@ -79,6 +84,8 @@ async function start() {
         <Route path="/cash" element={<CashScreen store={store} />} />
         <Route path="/debts" element={<DebtScreen store={store} />} />
         <Route path="/reports" element={<ReportsScreen store={store} />} />
+        <Route path="/test-auth" element={<AuthScreen />} />
+        <Route path="/test-onboarding" element={<FirstRunWizard onComplete={() => { throw new Error("Unauthenticated discovery must not create a store") }} />} />
       </Routes>
     </MemoryRouter>,
   )
