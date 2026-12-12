@@ -289,9 +289,9 @@ export function InventoryScreen({ store }: Props) {
               <label className="block text-sm font-bold">البحث في المخزون
                 <input type="search" value={stockQuery} onChange={(event) => setStockQuery(event.target.value)} placeholder="اسم الصنف" className="ui-field mt-2" />
               </label>
-              <div className="flex flex-wrap gap-2" aria-label="حالة المخزون">
+              <div role="group" className="flex flex-wrap gap-2" aria-label="حالة المخزون">
                 {([{ id: 'all', label: 'الكل' }, { id: 'low', label: 'تحتاج إعادة طلب' }, { id: 'empty', label: 'نفد المخزون' }] as const).map((filter) => (
-                  <button key={filter.id} type="button" aria-pressed={stockFilter === filter.id} onClick={() => setStockFilter(filter.id)} className={`min-h-11 rounded-xl border px-3 text-sm font-bold ${stockFilter === filter.id ? 'border-teal-700 bg-teal-700 text-white' : 'border-slate-300 dark:border-slate-600'}`}>{filter.label}{filter.id === 'empty' ? ` · ${emptyStockCount}` : ''}</button>
+                  <button key={filter.id} type="button" aria-pressed={stockFilter === filter.id} onClick={() => setStockFilter(filter.id)} className={`ui-button text-sm ${stockFilter === filter.id ? 'ui-button-primary' : 'ui-button-secondary'}`}>{filter.label}{filter.id === 'empty' ? ` · ${emptyStockCount}` : ''}</button>
                 ))}
               </div>
               <p className="text-xs text-slate-500">يمكن الجمع بين التصنيف والبحث وحالة المخزون.</p>
@@ -301,7 +301,7 @@ export function InventoryScreen({ store }: Props) {
             <h2 className="font-bold text-[#16324F] dark:text-slate-100">{selectedCategory === 'الكل' ? 'جميع الأصناف' : `مخزون ${selectedCategory}`}</h2>
             <span className="text-xs text-slate-500">{displayedProducts.length} صنف</span>
           </div>
-          {store.activity !== 'restaurant' && !loading && !loadError && displayedProducts.length === 0 && <p role="status" className="rounded-xl border border-dashed border-slate-300 p-4 text-sm text-slate-500">لا توجد أصناف مطابقة. غيّر البحث أو حالة المخزون.</p>}
+          {store.activity !== 'restaurant' && !loading && !loadError && displayedProducts.length === 0 && <p role="status" className="rounded-xl border border-dashed border-[var(--ds-line)] p-4 text-sm text-[var(--ds-muted)]">لا توجد أصناف مطابقة. غيّر البحث أو حالة المخزون.</p>}
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {displayedProducts.map((product) => {
               const stock = inventorySummary.byProductId.get(product.id)
@@ -346,10 +346,10 @@ export function InventoryScreen({ store }: Props) {
           </label>
         )}
         <div className="mt-4 grid gap-3 sm:grid-cols-2">
-          <div className="rounded-2xl border border-slate-200 bg-[#F5F7FA] p-4 shadow-sm dark:border-slate-700 dark:bg-[#0B1D30]">
+          <div className="rounded-2xl border border-[var(--ds-line)] bg-[var(--ds-surface-soft)] p-4">
             <h3 className="font-bold">الجرد</h3>
             {store.activity !== 'restaurant' && <p className="mt-2 text-xs leading-6 text-slate-500 dark:text-slate-400">أدخل الكمية الموجودة فعلياً، وليس مقدار الزيادة أو النقص.</p>}
-            <input inputMode="numeric" className="ui-field mt-3" placeholder="الكمية الفعلية" value={actualQuantity} onChange={(event) => setActualQuantity(event.target.value)} />
+            <input inputMode="numeric" className="ui-field mt-3" aria-label="الكمية الفعلية للجرد" placeholder="الكمية الفعلية" value={actualQuantity} onChange={(event) => setActualQuantity(event.target.value)} />
             {store.activity !== 'restaurant' && currentCountQuantity !== undefined && (
               <div className="mt-3 rounded-xl border border-slate-200 bg-white p-3 text-sm dark:border-slate-600 dark:bg-slate-800" aria-live="polite">
                 <p>الرصيد المسجل: <strong>{currentCountQuantity.toLocaleString('en-US')}</strong></p>
@@ -358,15 +358,15 @@ export function InventoryScreen({ store }: Props) {
             )}
             <button type="button" disabled={savingAction !== null || loading || (store.activity !== 'restaurant' && !!loadError)} aria-busy={savingAction === 'count'} className="ui-button ui-button-primary mt-3 " onClick={count}>{savingAction === 'count' && <span className="ui-button-spinner" aria-hidden="true" />}{savingAction === 'count' ? 'جارٍ حفظ الجرد...' : 'حفظ الجرد'}</button>
           </div>
-          <div className="rounded-2xl border border-slate-200 p-4 shadow-sm dark:border-slate-700">
+          <div className="rounded-2xl border border-[var(--ds-line)] bg-[var(--ds-surface)] p-4">
             <h3 className="font-bold">تسجيل تالف</h3>
-            <input inputMode="numeric" className="ui-field mt-3" placeholder="الكمية التالفة" value={damageQuantity} onChange={(event) => setDamageQuantity(event.target.value)} />
-            <input className="ui-field mt-3" placeholder="ملاحظة" value={damageNote} onChange={(event) => setDamageNote(event.target.value)} />
+            <input inputMode="numeric" className="ui-field mt-3" aria-label="الكمية التالفة" placeholder="الكمية التالفة" value={damageQuantity} onChange={(event) => setDamageQuantity(event.target.value)} />
+            <input className="ui-field mt-3" aria-label="ملاحظة التلف" placeholder="ملاحظة" value={damageNote} onChange={(event) => setDamageNote(event.target.value)} />
             <button type="button" disabled={savingAction !== null || loading} aria-busy={savingAction === 'damage'} className="ui-button ui-button-danger mt-3" onClick={damage}>{savingAction === 'damage' && <span className="ui-button-spinner" aria-hidden="true" />}{savingAction === 'damage' ? 'جارٍ تسجيل التلف...' : 'تسجيل التلف'}</button>
           </div>
         </div>
         {error && <p className="mt-4 rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-950/40 dark:text-red-200" role="alert">{error}</p>}
-        {success && <p className="mt-4 rounded-xl bg-emerald-50 px-3 py-2 text-sm text-emerald-800" role="status">{success}</p>}
+        {success && <p className="mt-4 rounded-xl bg-emerald-50 px-3 py-2 text-sm text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200" role="status">{success}</p>}
       </section>
 
       <section className="mt-6">
@@ -375,7 +375,7 @@ export function InventoryScreen({ store }: Props) {
           <p className="rounded-2xl border border-dashed p-6 text-center text-sm leading-6 text-slate-500">ستظهر هنا حركات الشراء والبيع والجرد والتالف بعد تسجيل أول عملية على الصنف.</p>
         ) : movements.map((movement) => (
           <article key={movement.id} className="inventory-movement-card mb-2 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-700 dark:bg-[#10243A]">
-            <div className="flex justify-between gap-3">
+            <div className="flex flex-wrap justify-between gap-3">
               <span>{movementLabel(movement.type)}{movement.variantId && variants.find((variant) => variant.id === movement.variantId) ? <small className="ms-2 font-semibold text-[var(--control-primary)]">· {[variants.find((variant) => variant.id === movement.variantId)?.size, variants.find((variant) => variant.id === movement.variantId)?.color, variants.find((variant) => variant.id === movement.variantId)?.model].filter(Boolean).join(' / ')}</small> : null}</span>
               <span>{movement.quantityChange > 0 ? '+' : ''}{movement.quantityChange.toLocaleString('en-US')} {products.find((product) => product.id === movement.productId) ? unitLabel(products.find((product) => product.id === movement.productId)!.unit) : ''}</span>
             </div>
