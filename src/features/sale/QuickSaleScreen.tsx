@@ -736,9 +736,9 @@ export function QuickSaleScreen({ store }: Props) {
   
                 </div>
               </details>
-              <div className="quick-sale-total rounded-2xl border border-teal-200 bg-teal-50/70 p-4 dark:border-teal-300/10 dark:bg-teal-300/[0.06]">
+              <div className="quick-sale-total min-w-0 border p-4">
                 <p className="text-xs font-bold text-slate-600 dark:text-slate-300">المبلغ المطلوب</p>
-                <p className="mt-1 text-2xl font-black tabular-nums text-[#0f2a47] dark:text-white">{formatMoney(total)}</p>
+                <p className="mt-1 break-words text-2xl font-black tabular-nums text-[var(--ds-ink)]">{formatMoney(total)}</p>
               </div>
               {error && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800 dark:border-red-900 dark:bg-red-950/30 dark:text-red-200">{error}</p>}
               <button type="button" disabled={saving} aria-busy={saving} className="quick-sale-checkout ui-button ui-button-primary min-h-[54px] w-full" onClick={checkout}>{saving && <span className="ui-button-spinner" aria-hidden="true" />}{saving ? 'جارٍ إتمام البيع…' : 'إتمام البيع وحفظ الفاتورة'}</button>
@@ -759,15 +759,15 @@ export function QuickSaleScreen({ store }: Props) {
           )}
 
           {recentSales.length > 0 && (
-            <details className="mt-5 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-[#10243A]">
-              <summary className="cursor-pointer font-bold text-[#16324F] dark:text-slate-100">سجل آخر {recentSales.length} فاتورة بيع</summary>
-              <div className="mt-3 max-h-80 space-y-2 overflow-y-auto">
+            <details className="mt-5 rounded-2xl border border-[var(--ds-line)] bg-[var(--ds-surface)] p-4">
+              <summary className="min-h-11 cursor-pointer rounded-lg py-2 font-bold text-[var(--ds-ink)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--control-focus)]">سجل آخر {recentSales.length} فاتورة بيع</summary>
+              <div className="mt-3 max-h-80 space-y-2 overflow-y-auto overscroll-contain">
                 {recentSales.map((sale) => (
-                  <article key={sale.id} className="rounded-xl border border-slate-100 p-3 dark:border-slate-700">
+                  <article key={sale.id} className="rounded-xl border border-[var(--ds-line)] p-3">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div>
                         <p className="font-bold text-slate-800 dark:text-slate-100">#{sale.id.slice(0, 8)} · {sale.dateKey}</p>
-                        <p className="mt-1 text-xs text-slate-500">{sale.status === 'cancelled' ? 'ملغاة' : 'مؤكدة'} · {formatMoney(sale.total)}</p>
+                        <p className="mt-1 text-xs text-[var(--ds-muted)]">{sale.status === 'cancelled' ? 'ملغاة' : 'مؤكدة'} · {formatMoney(sale.total)}</p>
                       </div>
                       <div className="flex flex-wrap gap-2">
                         <button type="button" className="ui-button ui-button-secondary text-xs" onClick={() => printReceipt(sale)}>إعادة الطباعة</button>
@@ -780,18 +780,18 @@ export function QuickSaleScreen({ store }: Props) {
             </details>
           )}
 
-          <details className="quick-sale-suspended-options mt-5 border-t border-slate-200 pt-4 dark:border-slate-700">
+          <details className="quick-sale-suspended-options mt-5 border-t border-[var(--ds-line)] pt-4">
             <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 rounded-xl px-1 text-sm font-bold text-slate-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--control-focus)] dark:text-slate-300">
               <span>السلال المعلقة {carts.length > 0 ? `· ${carts.length}` : ''}</span>
               <span className="quick-sale-details-chevron text-lg text-slate-400" aria-hidden="true">⌄</span>
             </summary>
             <div className="mt-3 space-y-2">
               <label className="block text-xs font-bold text-slate-600 dark:text-slate-300">اسم السلة
-                <input className="mt-1 min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm dark:border-slate-600 dark:bg-[#102a40] dark:text-slate-100" placeholder="مثلاً: العميل المنتظر" value={suspendedName} onChange={(event) => setSuspendedName(event.target.value)} />
+                <input className="ui-field mt-1 text-sm" placeholder="مثلاً: العميل المنتظر" value={suspendedName} onChange={(event) => setSuspendedName(event.target.value)} />
               </label>
               <button type="button" disabled={lines.length === 0} className="ui-button ui-button-secondary w-full" onClick={suspendCart}>تعليق السلة للعودة إليها لاحقاً</button>
               {carts.map((cart) => (
-                <button type="button" key={cart.id} className="block min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-start text-sm font-semibold text-slate-700 transition hover:border-[#0F766E] dark:border-slate-700 dark:bg-[#102a40] dark:text-slate-200" onClick={() => void restoreCart(cart)}>
+                <button type="button" key={cart.id} className="ui-button ui-button-secondary w-full !justify-start !text-start text-sm" onClick={() => void restoreCart(cart)}>
                   {cart.name} · {cart.lines.length} أصناف
                 </button>
               ))}
