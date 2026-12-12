@@ -536,19 +536,19 @@ export function ProductsScreen({ store }: Props) {
       {store.activity !== 'restaurant' && (
         <section className="products-stock-overview mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3" aria-label="ملخص مخزون المنتجات" aria-live="polite">
           <article className="products-stock-metric rounded-2xl border p-4">
-            <span className="text-xs font-bold text-slate-500 dark:text-slate-400">الأصناف النشطة</span>
-            <strong className="mt-2 block text-2xl font-black tabular-nums text-[#16324F] dark:text-white">{overviewReady ? stockOverview.active.toLocaleString('en-US') : '—'}</strong>
-            <span className="mt-1 block text-[11px] text-slate-500">ضمن هذا المحل</span>
+            <span className="text-xs font-bold text-[var(--ds-muted)]">الأصناف النشطة</span>
+            <strong className="mt-2 block break-words text-2xl font-black tabular-nums text-[var(--ds-ink)]">{overviewReady ? stockOverview.active.toLocaleString('en-US') : '—'}</strong>
+            <span className="mt-1 block text-xs leading-5 text-[var(--ds-muted)]">ضمن هذا المحل</span>
           </article>
           <article className="products-stock-metric products-stock-metric--warning rounded-2xl border p-4">
-            <span className="text-xs font-bold text-slate-500 dark:text-slate-400">تحتاج إعادة طلب</span>
-            <strong className="mt-2 block text-2xl font-black tabular-nums text-amber-700 dark:text-amber-300">{overviewReady ? stockOverview.low.toLocaleString('en-US') : '—'}</strong>
-            <span className="mt-1 block text-[11px] text-slate-500">لها رصيد إجمالي، لكن الصنف أو أحد خياراته بلغ حد التنبيه</span>
+            <span className="text-xs font-bold text-[var(--ds-muted)]">تحتاج إعادة طلب</span>
+            <strong className="mt-2 block break-words text-2xl font-black tabular-nums text-[var(--warning)]">{overviewReady ? stockOverview.low.toLocaleString('en-US') : '—'}</strong>
+            <span className="mt-1 block text-xs leading-5 text-[var(--ds-muted)]">لها رصيد إجمالي، لكن الصنف أو أحد خياراته بلغ حد التنبيه</span>
           </article>
           <article className="products-stock-metric products-stock-metric--empty col-span-2 rounded-2xl border p-4 sm:col-span-1">
-            <span className="text-xs font-bold text-slate-500 dark:text-slate-400">نفد المخزون</span>
-            <strong className="mt-2 block text-2xl font-black tabular-nums text-red-700 dark:text-red-300">{overviewReady ? stockOverview.out.toLocaleString('en-US') : '—'}</strong>
-            <span className="mt-1 block text-[11px] text-slate-500">أصناف تحتاج إلى توريد</span>
+            <span className="text-xs font-bold text-[var(--ds-muted)]">نفد المخزون</span>
+            <strong className="mt-2 block break-words text-2xl font-black tabular-nums text-[var(--danger)]">{overviewReady ? stockOverview.out.toLocaleString('en-US') : '—'}</strong>
+            <span className="mt-1 block text-xs leading-5 text-[var(--ds-muted)]">أصناف تحتاج إلى توريد</span>
           </article>
         </section>
       )}
