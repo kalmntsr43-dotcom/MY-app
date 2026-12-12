@@ -1,7 +1,7 @@
 import { useEffect, useId, useState } from 'react'
 import { NavLink } from 'react-router-dom'
 import {
-  AlertTriangle, ArrowLeft, CircleDollarSign,
+  AlertTriangle, ArrowLeft, ChevronDown, CircleDollarSign,
   HandCoins, Package, ShoppingCart, TrendingUp, Wallet,
 } from 'lucide-react'
 import { db } from '../../data/db'
@@ -129,12 +129,12 @@ export function HomeDashboard({ store }: Props) {
           <h2 id="work-shortcuts-title" className="text-lg font-black text-[#0f2238]">أعمال أساسية</h2>
           <p className="mt-1 text-xs text-slate-500">اختر ما تريد إنجازه</p>
         </div>
-        <div className="grid grid-cols-3 gap-2.5 sm:gap-3">
+        <div className="grid grid-cols-1 gap-2.5 min-[360px]:grid-cols-3 sm:gap-3">
           {shortcuts.map((item) => {
             const Icon = item.icon
             return (
-              <NavLink key={item.to} to={item.to} title={item.detail} className="dashboard-shortcut group flex min-h-24 flex-col justify-between rounded-2xl border border-slate-200 bg-white p-3 shadow-[0_2px_10px_rgba(15,34,56,0.03)] transition hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-400">
-                <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-slate-100 text-[#0f2a47] transition group-hover:bg-[#e8f0f3]"><Icon size={18} /></span>
+              <NavLink key={item.to} to={item.to} title={item.detail} className="dashboard-shortcut group flex min-w-0 min-h-24 flex-col justify-between rounded-2xl border border-slate-200 bg-white p-3 shadow-[0_2px_10px_rgba(15,34,56,0.03)] transition hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-400">
+                <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-slate-100 text-[#0f2a47] transition group-hover:bg-[#e8f0f3]"><Icon size={18} aria-hidden="true" /></span>
                 <span className="text-sm font-bold leading-5 text-slate-800">{item.title}</span>
                 <span className="text-[11px] leading-4 text-slate-500">{item.detail}</span>
               </NavLink>
@@ -152,9 +152,9 @@ export function HomeDashboard({ store }: Props) {
         </div>
 
         {loading ? (
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3" role="status" aria-label="جارٍ تحميل ملخص المحل">
+          <div className="grid gap-3 sm:grid-cols-3" role="status" aria-label="جارٍ تحميل ملخص المحل">
             <span className="sr-only">جارٍ تحميل ملخص المحل</span>
-            {cards.map((card) => <div key={card.label} className="h-28 animate-pulse rounded-2xl border border-slate-200/80 bg-white" />)}
+            {cards.filter((card) => ['مبيعات اليوم', 'رصيد الصندوق الحالي', 'أصناف تحتاج متابعة'].includes(card.label)).map((card) => <div key={card.label} aria-hidden="true" className="h-28 motion-safe:animate-pulse rounded-2xl border border-slate-200/80 bg-white dark:border-slate-700 dark:bg-slate-900" />)}
           </div>
         ) : error ? (
           <div className="rounded-2xl border border-red-100 bg-white p-5" role="alert">
@@ -177,7 +177,7 @@ export function HomeDashboard({ store }: Props) {
                   <article key={card.label} className={`dashboard-metric dashboard-metric--compact min-w-0 rounded-2xl border p-4 shadow-[0_3px_14px_rgba(15,34,56,0.035)] sm:p-5 ${isAttention ? 'border-amber-200 bg-amber-50/80' : 'border-slate-200/80 bg-white dark:border-slate-700 dark:bg-slate-900'}`}>
                     <div className="flex items-center justify-between gap-2">
                       <p className="text-sm font-bold leading-5 text-slate-600">{card.label}</p>
-                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--control-soft)] text-[var(--control-focus)]"><Icon size={18} /></span>
+                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--control-soft)] text-[var(--control-focus)]"><Icon size={18} aria-hidden="true" /></span>
                     </div>
                     <p className="mt-3 break-words text-xl font-black tabular-nums text-[#0f2238] dark:text-slate-100">{card.value}</p>
                     <p className="mt-1 text-[11px] leading-5 text-slate-500">{card.hint}</p>
@@ -188,10 +188,10 @@ export function HomeDashboard({ store }: Props) {
                 )
               })}
             </div>
-            <details className="dashboard-advanced-details rounded-2xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900">
+            <details className="dashboard-advanced-details group rounded-2xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900">
               <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 rounded-2xl px-4 py-3 text-sm font-bold text-slate-700 transition hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--control-focus)] dark:text-slate-100 dark:hover:bg-slate-800">
                 <span>تفاصيل إضافية لمن يحتاجها</span>
-                <span className="dashboard-details-chevron text-lg text-slate-400" aria-hidden="true">⌄</span>
+                <ChevronDown size={18} className="dashboard-details-chevron shrink-0 text-slate-400 group-open:rotate-180" aria-hidden="true" />
               </summary>
               <div className="grid gap-3 border-t border-slate-100 p-3 dark:border-slate-700 sm:grid-cols-3">
                 {cards.filter((card) => ['الربح التقديري اليوم', 'ديون العملاء', 'مستحقات الموردين'].includes(card.label)).map((card) => {
@@ -209,16 +209,16 @@ export function HomeDashboard({ store }: Props) {
                 })}
                 {data.topProduct && (
                   <div className="rounded-xl border border-slate-100 bg-slate-50/80 p-4 dark:border-slate-700 dark:bg-slate-800/70 sm:col-span-3">
-                    <p className="text-xs font-bold text-slate-500">الصنف الأكثر حركة اليوم</p>
+                    <p className="text-xs font-bold text-slate-500 dark:text-slate-400">الصنف الأكثر حركة اليوم</p>
                     <p className="mt-1 text-sm font-extrabold text-slate-900 dark:text-slate-100">{data.topProduct}</p>
                   </div>
                 )}
                 <div className="grid gap-2 sm:col-span-3 sm:grid-cols-2">
                   <NavLink to="/debts" className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-xs font-bold text-slate-700 transition hover:border-[var(--control-focus)] hover:text-[var(--control-focus)] dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200">
-                    إدارة الديون والمستحقات <ArrowLeft size={15} />
+                    إدارة الديون والمستحقات <ArrowLeft size={15} aria-hidden="true" />
                   </NavLink>
                   <NavLink to="/reports" className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-xs font-bold text-slate-700 transition hover:border-[var(--control-focus)] hover:text-[var(--control-focus)] dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200">
-                    فتح التقارير التفصيلية <ArrowLeft size={15} />
+                    فتح التقارير التفصيلية <ArrowLeft size={15} aria-hidden="true" />
                   </NavLink>
                 </div>
               </div>
