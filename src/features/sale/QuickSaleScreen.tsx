@@ -621,7 +621,7 @@ export function QuickSaleScreen({ store }: Props) {
           <>
           <div id="pos-product-results" className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
             {filtered.slice(0, visibleProductCount).map((product) => (
-              <article key={product.id} className="quick-sale-product-card group relative rounded-2xl border border-slate-200/80 bg-white p-3 shadow-[0_2px_10px_rgba(15,34,56,0.035)] transition hover:-translate-y-0.5 hover:border-[#6D5CE8]/55 hover:shadow-md dark:border-slate-700 dark:bg-[#0b2035]">
+              <article key={product.id} className="quick-sale-product-card group relative min-w-0 border p-3">
                 <button type="button" className="ui-button ui-button-secondary absolute end-2 top-2 !size-11 !min-h-11 !p-0 !text-lg !text-amber-600 dark:!text-amber-300" aria-label={favorites.includes(product.id) ? 'إزالة من المفضلة' : 'إضافة إلى المفضلة'} aria-pressed={favorites.includes(product.id)} onClick={() => toggleFavorite(product.id)}>{favorites.includes(product.id) ? '★' : '☆'}</button>
                 <button type="button" aria-label={`إضافة ${product.name} إلى السلة`} className="quick-sale-add-product min-h-24 w-full rounded-xl px-1 pt-2 text-start focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--control-focus)]" onClick={() => addProduct(product)}>
                   <span className="block min-h-10 pe-12 text-sm font-extrabold leading-6 text-[var(--ds-ink)]">{product.name}</span>
