@@ -1,13 +1,15 @@
-import { useEffect, useId, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { NavLink } from 'react-router-dom'
 import {
   AlertTriangle, ArrowLeft, ChevronDown, CircleDollarSign,
-  HandCoins, Package, ShoppingCart, TrendingUp, Wallet,
+  HandCoins, Package, ShoppingCart, TrendingUp, Wallet, BookOpen, RotateCcw, Truck, ChefHat, Boxes,
 } from 'lucide-react'
 import { db } from '../../data/db'
 import { buildStoreReport } from '../../domain/reports'
 import { formatMoney } from '../../domain/money'
 import type { Store } from '../../domain/types'
+import { canOpenWorkspaceRoute } from '../../domain/workspacePermissions'
+import './dailyGateway.css'
 
 interface Props { store: Store }
 interface DashboardData {
@@ -26,14 +28,23 @@ const emptyData: DashboardData = {
   productCount: 0, lowStock: 0, topProduct: '',
 }
 
-const shortcuts = [
-  { to: '/products', title: 'الأصناف', detail: 'أضف صنفاً أو عدّل بياناته', icon: Package },
-  { to: '/purchases', title: 'المشتريات', detail: 'سجّل فاتورة شراء جديدة', icon: ShoppingCart },
-  { to: '/debts', title: 'الديون', detail: 'تابع المبالغ المستحقة', icon: HandCoins },
-]
+function dailyActions(store: Store) {
+  const restaurant = store.activity === 'restaurant'
+  return [
+    { id: 'sale', route: '/pos', to: '/pos', title: restaurant ? 'افتح طلباً' : 'سجّل بيعاً', detail: restaurant ? 'الطلبات والمطبخ والتسوية' : 'ابدأ فاتورة بيع جديدة', icon: restaurant ? ChefHat : ShoppingCart },
+    ...(!restaurant ? [{ id: 'credit', route: '/pos', to: '/pos?payment=credit', title: 'سجّل بيعاً آجلاً', detail: 'أضف قيمة البيع على حساب العميل', icon: BookOpen }] : []),
+    { id: 'collect', route: '/debts', to: '/debts#collect-payment', title: 'حصّل ديناً', detail: 'سجّل مبلغاً استلمته من عميل', icon: HandCoins },
+    { id: 'expense', route: '/cash', to: '/cash#record-expense', title: 'سجّل مصروفاً', detail: 'أدخل مبلغاً خرج من الصندوق', icon: Wallet },
+    { id: 'purchase', route: '/purchases', to: '/purchases', title: 'سجّل شراءً', detail: 'أدخل فاتورة توريد جديدة', icon: Truck },
+    { id: 'return', route: '/returns', to: '/returns#record-return', title: 'سجّل مرتجعاً', detail: 'اختر الفاتورة والصنف المرتجع', icon: RotateCcw },
+    { id: 'products', route: '/products', to: '/products', title: restaurant ? 'أدر المكونات' : 'أدر الأصناف', detail: restaurant ? 'مكونات ومستلزمات المطعم' : 'أضف الأصناف وعدّل أسعارها', icon: Package },
+    { id: 'stock', route: '/inventory', to: '/inventory', title: 'راجع المخزون', detail: 'الكميات والنواقص والجرد', icon: Boxes },
+  ].filter(action => canOpenWorkspaceRoute(store.role, action.route))
+}
 
 export function HomeDashboard({ store }: Props) {
-  const heroGradientId = useId()
+  const restaurant = store.activity === 'restaurant'
+  const actions = dailyActions(store)
   const [data, setData] = useState<DashboardData>(emptyData)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -79,75 +90,45 @@ export function HomeDashboard({ store }: Props) {
 
   return (
     <div className="dashboard-page mx-auto w-full max-w-[1380px] px-3 py-5 sm:px-5 md:px-8 md:py-7">
-      <section className="dashboard-hero dashboard-hero--signature relative isolate overflow-hidden rounded-[30px] p-5 text-white sm:p-7 lg:p-8">
-        <div aria-hidden="true" className="dashboard-hero-art pointer-events-none absolute inset-y-0 left-0 w-[48%] overflow-hidden">
-          <svg focusable="false" viewBox="0 0 520 300" className="h-full w-full" fill="none">
-            <defs>
-              <linearGradient id={heroGradientId} x1="0" y1="0" x2="1" y2="1"><stop stopColor="#D8F5E9" stopOpacity=".26"/><stop offset="1" stopColor="#D8F5E9" stopOpacity=".02"/></linearGradient>
-            </defs>
-            <circle cx="390" cy="145" r="118" stroke="#D8F5E9" strokeOpacity=".13"/>
-            <circle cx="390" cy="145" r="88" stroke="#D8F5E9" strokeOpacity=".18" strokeDasharray="3 9"/>
-            <path d="M260 240 330 190 380 210 455 112 520 135" stroke="#B8E8D6" strokeWidth="2" strokeOpacity=".38"/>
-            <path d="M260 240 330 190 380 210 455 112 520 135V300H260Z" fill={`url(#${heroGradientId})`}/>
-            <rect x="350" y="72" width="94" height="126" rx="18" fill={`url(#${heroGradientId})`} stroke="#D8F5E9" strokeOpacity=".35"/>
-            <path d="M370 165V143 M397 165V121 M424 165V101" stroke="#D8F5E9" strokeWidth="8" strokeLinecap="round"/>
-            <circle cx="455" cy="112" r="5" fill="#8EDDF2"/>
-          </svg>
+      <header className="flex min-w-0 items-center justify-between gap-3 pb-3">
+        <div className="min-w-0">
+          <p className="text-xs font-semibold text-[var(--ds-muted)]">أهلاً بك في مساحة عملك</p>
+          <h1 className="mt-1 break-words text-lg font-black text-[var(--ds-ink)] sm:text-xl">{store.name}</h1>
         </div>
-        <div className="relative z-10 flex flex-col gap-7 sm:flex-row sm:items-end sm:justify-between">
-          <div className="min-w-0">
-            <p className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1.5 text-xs font-bold text-white/85 backdrop-blur-sm">
-              <span className="h-2 w-2 rounded-full bg-[#9DE2C4] shadow-[0_0_0_4px_rgba(157,226,196,.13)]" /> مساحة العمل
-            </p>
-            <h1 className="mt-4 max-w-2xl text-3xl font-black leading-tight tracking-tight sm:text-4xl lg:text-[2.7rem]">{store.name}</h1>
-            <p className="mt-2 max-w-xl text-sm leading-7 text-white/70">كل حركة محلك المهمة، واضحة وفي متناول يدك.</p>
-          </div>
-          <NavLink to="/pos" className="dashboard-primary-action group inline-flex min-h-14 shrink-0 items-center justify-center gap-3 rounded-2xl bg-gradient-to-br from-[#D9F8F2] via-[#C5F0E5] to-[#A9E6D6] px-6 text-base font-black text-[#14213D] shadow-[0_12px_28px_rgba(0,0,0,.16)] transition hover:-translate-y-1 hover:bg-white focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-white">
-            <span className="grid h-8 w-8 place-items-center rounded-xl bg-[#14213D] text-white"><ShoppingCart size={17} aria-hidden="true" /></span>
-            ابدأ البيع الآن
-            <ArrowLeft size={18} aria-hidden="true" className="transition-transform group-hover:-translate-x-1"/>
-          </NavLink>
-        </div>
-        <div className="dashboard-hero-footer relative z-10 mt-7 flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-white/15 pt-4 text-xs font-semibold text-white/65">
-          <span>لوحة متابعة المحل</span><span className="h-1 w-1 rounded-full bg-white/35"/><span>ملخص اليوم والأرصدة الحالية</span>
-        </div>
-      </section>
-
-      {!loading && !error && data.productCount === 0 && (
-        <section className="mt-5 rounded-3xl border border-amber-200 bg-amber-50/80 p-5" aria-labelledby="first-steps-title">
-          <h2 id="first-steps-title" className="font-extrabold text-amber-950">لنبدأ بتجهيز محلك</h2>
-          <p className="mt-1 text-sm leading-6 text-amber-900">اتبع هذه الخطوات بالترتيب حتى تصبح بيانات البيع والمخزون والتقارير صحيحة.</p>
-          <ol className="mt-4 grid gap-2 sm:grid-cols-3">
-            <li className="min-w-0 rounded-xl border border-[var(--ds-line)] bg-[var(--ds-surface)] p-3"><strong className="block break-words text-sm text-[var(--ds-ink)]">١. أضف الأصناف</strong><span className="mt-1 block break-words text-xs leading-5 text-[var(--ds-muted)]">أدخل أسماء المنتجات وأسعارها وكمياتها.</span><NavLink to="/products" className="ui-button ui-button-primary mt-3 text-xs">إضافة الأصناف</NavLink></li>
-            <li className="min-w-0 rounded-xl border border-[var(--ds-line)] bg-[var(--ds-surface)] p-3"><strong className="block break-words text-sm text-[var(--ds-ink)]">٢. سجّل المشتريات</strong><span className="mt-1 block break-words text-xs leading-5 text-[var(--ds-muted)]">أدخل فواتير التوريد لتحديث المخزون والتكلفة.</span><NavLink to="/purchases" className="ui-button ui-button-secondary mt-3 text-xs">تسجيل شراء</NavLink></li>
-            <li className="min-w-0 rounded-xl border border-[var(--ds-line)] bg-[var(--ds-surface)] p-3"><strong className="block break-words text-sm text-[var(--ds-ink)]">٣. ابدأ البيع</strong><span className="mt-1 block break-words text-xs leading-5 text-[var(--ds-muted)]">بعد تجهيز الأصناف، ابدأ تسجيل مبيعاتك.</span><NavLink to="/pos" className="ui-button ui-button-secondary mt-3 text-xs">فتح البيع</NavLink></li>
-          </ol>
-        </section>
-      )}
-      <section className="mt-6" aria-labelledby="work-shortcuts-title">
-        <div className="mb-3">
-          <h2 id="work-shortcuts-title" className="text-lg font-black text-[#0f2238]">أعمال أساسية</h2>
-          <p className="mt-1 text-xs text-slate-500">اختر ما تريد إنجازه</p>
-        </div>
-        <div className="grid grid-cols-1 gap-2.5 min-[360px]:grid-cols-3 sm:gap-3">
-          {shortcuts.map((item) => {
-            const Icon = item.icon
+        <span className="shrink-0 rounded-full border border-[var(--ds-line)] bg-[var(--ds-surface)] px-3 py-1 text-xs font-bold text-[var(--ds-muted)]">{restaurant ? 'المطعم' : 'المحل'}</span>
+      </header>
+      <section className="daily-gateway" aria-labelledby="work-shortcuts-title">
+        <h2 id="work-shortcuts-title" className="mb-3 text-xl font-black leading-8 sm:text-2xl">ماذا تريد أن تفعل الآن؟</h2>
+        <ul className="daily-gateway-list">
+          {actions.map((action) => {
+            const Icon = action.icon
             return (
-              <NavLink key={item.to} to={item.to} title={item.detail} className="dashboard-shortcut group flex min-w-0 min-h-24 flex-col justify-between rounded-2xl border border-slate-200 bg-white p-3 shadow-[0_2px_10px_rgba(15,34,56,0.03)] transition hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-400">
-                <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-slate-100 text-[#0f2a47] transition group-hover:bg-[#e8f0f3]"><Icon size={18} aria-hidden="true" /></span>
-                <span className="text-sm font-bold leading-5 text-slate-800">{item.title}</span>
-                <span className="text-[11px] leading-4 text-slate-500">{item.detail}</span>
-              </NavLink>
+              <li key={action.id}>
+                <NavLink to={action.to} className={`daily-gateway-card ${action.id === 'sale' ? 'daily-gateway-card--primary' : ''}`}>
+                  <span className="daily-gateway-icon" data-kind={action.id} aria-hidden="true"><Icon /></span>
+                  <span className="daily-gateway-copy">
+                    <span className="daily-gateway-title">{action.title}</span>
+                    <span className="daily-gateway-description">{action.detail}</span>
+                  </span>
+                  <ArrowLeft className="daily-gateway-arrow" size={20} aria-hidden="true" />
+                </NavLink>
+              </li>
             )
           })}
-        </div>
+        </ul>
       </section>
+      {!restaurant && !loading && !error && data.productCount === 0 && (
+        <section className="mt-4 rounded-2xl border border-[var(--warning)] bg-[var(--ds-surface)] p-4" aria-labelledby="first-steps-title">
+          <h2 id="first-steps-title" className="font-extrabold text-[var(--ds-ink)]">محلك جديد؟ ابدأ بتجهيزه</h2>
+          <p className="mt-1 text-sm leading-6 text-[var(--ds-muted)]">من البطاقات أعلاه أدر الأصناف أولاً، ثم سجّل شراء البضاعة عند الحاجة، وبعدها ابدأ البيع.</p>
+        </section>
+      )}
 
       <section className="mt-6" aria-labelledby="today-summary-title" aria-busy={loading}>
         <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
           <div>
-            <h2 id="today-summary-title" className="text-lg font-black tracking-tight text-[#0f2238]">نظرة سريعة على المحل</h2>
-            <p className="mt-1 text-xs leading-5 text-slate-500">ملخص اليوم والأرصدة الحالية من عملياتك المسجلة</p>
+            <h2 id="today-summary-title" className="text-lg font-black text-[var(--ds-ink)]">ملخص حركة اليوم</h2>
+            <p className="mt-1 text-xs leading-5 text-slate-500">المبيعات والأرصدة الحالية من عملياتك المسجلة</p>
           </div>
         </div>
 
@@ -193,7 +174,7 @@ export function HomeDashboard({ store }: Props) {
                 <span>تفاصيل إضافية لمن يحتاجها</span>
                 <ChevronDown size={18} className="dashboard-details-chevron shrink-0 text-slate-400 group-open:rotate-180" aria-hidden="true" />
               </summary>
-              <div className="grid gap-3 border-t border-slate-100 p-3 dark:border-slate-700 sm:grid-cols-3">
+              <div className="grid gap-3 border-t border-[var(--ds-line)] p-3 sm:grid-cols-3">
                 {cards.filter((card) => ['الربح التقديري اليوم', 'ديون العملاء', 'مستحقات الموردين'].includes(card.label)).map((card) => {
                   const Icon = card.icon
                   return (
@@ -207,16 +188,13 @@ export function HomeDashboard({ store }: Props) {
                     </article>
                   )
                 })}
-                {data.topProduct && (
+                {!restaurant && data.topProduct && (
                   <div className="rounded-xl border border-[var(--ds-line)] bg-[var(--ds-surface-soft)] p-4 sm:col-span-3">
                     <p className="text-xs font-bold text-slate-500 dark:text-slate-400">الصنف الأكثر حركة اليوم</p>
                     <p className="mt-1 break-words text-sm font-extrabold text-[var(--ds-ink)]">{data.topProduct}</p>
                   </div>
                 )}
-                <div className="grid gap-2 sm:col-span-3 sm:grid-cols-2">
-                  <NavLink to="/debts" className="ui-button ui-button-secondary text-xs">
-                    إدارة الديون والمستحقات <ArrowLeft size={15} aria-hidden="true" />
-                  </NavLink>
+                <div className="grid gap-2 sm:col-span-3">
                   <NavLink to="/reports" className="ui-button ui-button-secondary text-xs">
                     فتح التقارير التفصيلية <ArrowLeft size={15} aria-hidden="true" />
                   </NavLink>
@@ -229,7 +207,7 @@ export function HomeDashboard({ store }: Props) {
 
       {!loading && !error && data.productCount > 0 && data.sales === 0 && (
         <p className="mt-4 rounded-xl border border-[var(--ds-line)] bg-[var(--ds-surface)] px-4 py-3 text-sm leading-6 text-[var(--ds-muted)]" role="status">
-          لم تُسجّل مبيعات صافية اليوم بعد. يمكنك البدء من زر البيع السريع.
+          لم تُسجّل مبيعات صافية اليوم بعد. يمكنك البدء من العملية الأولى أعلاه.
         </p>
       )}
 
