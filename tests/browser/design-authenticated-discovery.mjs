@@ -11,12 +11,19 @@ const must=async promise=>{const {data,error}=await promise;if(error)throw error
 const {chromium}=await import(pathToFileURL(process.env.STAGE5_PLAYWRIGHT).href)
 const browser=await chromium.launch({headless:true})
 const contexts=[]
-let phase='initialization'
+let phase='initialization', testedActivity='none'
 try{
   for(const [width,height,activity,activityLabel,heading] of [
     [390,844,'grocery','بقالة وسوبرماركت','لنجهّز محلك في خطوات بسيطة'],
     [768,1024,'restaurant','مطعم','لنجهّز مطعمك في خطوات بسيطة'],
+    [390,844,'electronics','إلكترونيات وجوالات','لنجهّز محلك في خطوات بسيطة'],
+    [768,1024,'clothing','ملابس وأحذية','لنجهّز محلك في خطوات بسيطة'],
+    [390,844,'perfume','عطور وتجميل','لنجهّز محلك في خطوات بسيطة'],
+    [768,1024,'household','أدوات منزلية','لنجهّز محلك في خطوات بسيطة'],
+    [390,844,'wholesale','جملة وتجزئة','لنجهّز محلك في خطوات بسيطة'],
+    [768,1024,'mixed','نشاط متنوع','لنجهّز محلك في خطوات بسيطة'],
   ]){
+    testedActivity=activity
     phase='create disposable confirmed account'
     const email='design-discovery-'+randomUUID()+'@example.test'
     const password=randomUUID()+randomUUID()
@@ -40,6 +47,7 @@ try{
     await page.getByRole('button',{name:'دخول إلى حسابي',exact:true}).click()
     const wizard=page.locator('.page-onboarding')
     await wizard.waitFor()
+    assert.equal(await wizard.locator('fieldset button').count(),8,'Keep all existing store activities')
     phase='choose activity and save real setup'
     await wizard.locator('fieldset button').filter({hasText:new RegExp('^'+activityLabel)}).click()
     await wizard.getByRole('heading',{name:heading,exact:true}).waitFor()
@@ -70,9 +78,9 @@ try{
     assert.deepEqual(errors,[])
     await context.close()
   }
-  console.log('PASS authenticated design discovery: actual sign-in, grocery/restaurant first-run setup, duplicate click, owner identity and persisted opening cash.')
+  console.log('PASS authenticated design discovery: actual sign-in, all eight existing activities, first-run setup, duplicate click, owner identity and persisted opening cash.')
 }catch(error){
-  console.error('Authenticated design discovery failed at: '+phase)
+  console.error('Authenticated design discovery failed at: '+phase+' / '+testedActivity)
   throw error
 }finally{
   await Promise.all(contexts.map(c=>c.close()))

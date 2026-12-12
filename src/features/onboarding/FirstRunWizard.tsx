@@ -137,17 +137,17 @@ export function FirstRunWizard({ onComplete }: Props) {
 
           <fieldset className="min-w-0">
             <legend className="mb-2 block text-sm font-bold text-[#0f2238]">اختر نوع النشاط التجاري</legend>
-            <p className="mb-3 text-xs leading-6 text-slate-500">{activity === 'restaurant' ? 'سيظهر لك قسم المطعم والطلبات وقائمة الطعام بدلاً من إظهاره للأنشطة الأخرى.' : 'اختر النشاط الأقرب لمحلك. جميع الأنشطة غير المطاعم تحصل على نفس الميزات، ويمكنك بيع أي نوع من البضاعة.'}</p>
+            <p className="mb-3 text-xs leading-6 text-slate-500">{activity === 'restaurant' ? 'سيظهر لك قسم المطعم والطلبات وقائمة الطعام بدلاً من إظهاره للأنشطة الأخرى.' : 'اختر النشاط الأقرب لمحلك. جميع الأنشطة غير المطاعم تحصل على نفس الميزات، ويمكنك بيع أي نوع من البضاعة. للإكسسوارات أو القرطاسية أو أي نشاط غير مذكور، اختر نشاطاً متنوعاً، ثم اختر تصنيفات البضاعة أو أضف تصنيفك الخاص من المنتجات.'}</p>
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
               {([
                 { value: 'restaurant', label: 'مطعم', hint: 'قائمة طعام وطلبات وطاولات', Icon: ChefHat },
                 { value: 'grocery', label: 'بقالة وسوبرماركت', hint: 'مواد غذائية وأي بضاعة أخرى', Icon: ShoppingBasket },
-                { value: 'electronics', label: 'إلكترونيات وجوالات', hint: 'أجهزة وملحقات', Icon: Smartphone },
+                { value: 'electronics', label: 'إلكترونيات وجوالات', hint: 'أجهزة وملحقات وإكسسوارات الجوال', Icon: Smartphone },
                 { value: 'clothing', label: 'ملابس وأحذية', hint: 'ملابس ومقاسات', Icon: Shirt },
                 { value: 'perfume', label: 'عطور وتجميل', hint: 'عطور وعناية شخصية', Icon: Sparkles },
                 { value: 'household', label: 'أدوات منزلية', hint: 'مستلزمات البيت', Icon: House },
                 { value: 'wholesale', label: 'جملة وتجزئة', hint: 'بيع كميات ومفرق', Icon: Boxes },
-                { value: 'mixed', label: 'نشاط متنوع', hint: 'أي أنواع من البضاعة دون قيود', Icon: StoreIcon },
+                { value: 'mixed', label: 'نشاط متنوع', hint: 'إكسسوارات، قرطاسية، وأي أنواع أخرى دون قيود', Icon: StoreIcon },
               ] as const).map(({ value, label, hint, Icon }) => {
                 const selected = activity === value
                 return (

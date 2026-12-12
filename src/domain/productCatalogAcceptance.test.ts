@@ -172,3 +172,28 @@ describe('قبول كتالوج المنتجات للأنشطة المختلطة
     expect(movements.filter((movement) => movement.productId === perfume.id).every((movement) => !movement.variantId || movement.variantId === perfumeVariant.id)).toBe(true)
   })
 })
+
+describe('الكتالوج لا يقيّد أنواع البضاعة بنشاط المحل', () => {
+  it.each(['grocery','electronics','clothing','perfume','household','wholesale','mixed'] as const)('يحفظ الإكسسوارات والتصنيفات المخصصة في نشاط %s', async activity => {
+    const store: Store = {
+      id: 'open-catalog-'+activity, storeId: 'open-catalog-'+activity,
+      createdAt: timestamp, updatedAt: timestamp, name: 'متجر الاختبار',
+      activity, role: 'owner', preventNegativeStock: true,
+    }
+    await db.stores.put(store)
+    const accessory = await saveProduct(store.id, productInput({
+      name:'سوار', category:'إكسسوارات', unit:'piece',
+      attributes:{ model:'سوار', material:'معدن' },
+    }))
+    const variant = await createProductVariant(store.id, {
+      productId:accessory.id, size:'متوسط', color:'فضي', barcode:'ACCESSORY-'+activity,
+      attributes:{ material:'معدن' },
+    })
+    const custom = await saveProduct(store.id, productInput({
+      name:'دفتر مدرسي', category:'قرطاسية', unit:'piece',
+    }))
+    expect(await db.products.get(accessory.id)).toMatchObject({storeId:store.id,category:'إكسسوارات',attributes:{model:'سوار',material:'معدن'}})
+    expect(await db.productVariants.get(variant.id)).toMatchObject({productId:accessory.id,color:'فضي'})
+    expect(await db.products.get(custom.id)).toMatchObject({storeId:store.id,category:'قرطاسية'})
+  })
+})
