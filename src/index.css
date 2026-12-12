@@ -1441,6 +1441,8 @@ textarea.ui-field { resize:vertical; }
 .report-series-toggle:focus-visible { outline: 2px solid var(--control-focus); outline-offset: 3px; }
 .report-series-toggle:disabled { opacity: .42; cursor: not-allowed; }
 .report-trend-svg { overflow: visible; color: var(--ds-muted); }
+:is(.report-table-scroll,.report-chart-scroll):focus-visible { outline:2px solid var(--control-focus); outline-offset:-2px; }
+.report-table-scroll { overscroll-behavior-inline:contain; }
 .report-trend-svg polyline { stroke-dasharray: 1200; stroke-dashoffset: 0; animation: report-line-reveal 850ms var(--ease-out-premium) both; }
 .report-trend-svg circle { transition: r 140ms ease, opacity 140ms ease; cursor: crosshair; }
 .report-trend-svg circle:hover { r: 7px; }
