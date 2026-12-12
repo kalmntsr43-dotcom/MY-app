@@ -321,6 +321,8 @@ export function QuickSaleScreen({ store }: Props) {
     setLines([])
     setDiscount('0')
     setCustomerId('')
+    setCashPaid('')
+    setCreditPaid('')
     setSuspendedName('')
   }
 
@@ -381,6 +383,8 @@ export function QuickSaleScreen({ store }: Props) {
       setLines(restored)
       setDiscount(String(cart.discount))
       setCustomerId(cart.customerId ?? '')
+      setCashPaid('')
+      setCreditPaid('')
       setCarts((current) => current.filter((item) => item.id !== cart.id))
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'تعذر استعادة السلة المعلقة؛ احتفظنا بها للمراجعة.')
@@ -430,6 +434,8 @@ export function QuickSaleScreen({ store }: Props) {
         ? (creditPaid ? parseIntegerAmount(creditPaid) : 0)
         : 0
       if (cash < 0 || credit < 0) throw new Error('قيمة الدفع لا يمكن أن تكون سالبة')
+      if (!Number.isSafeInteger(cash + credit) || cash + credit !== total) throw new Error('يجب أن يساوي مجموع النقد والآجل صافي الفاتورة.')
+      if (credit > 0 && !customerId) throw new Error('اختر العميل قبل تسجيل أي مبلغ آجل.')
       if (creditEntry && (credit <= 0 || !customerId)) throw new Error('للبيع الآجل اختر العميل وأدخل مبلغاً آجلاً أكبر من صفر. للمتابعة نقداً افتح البيع العادي.')
 
       const saleCommand = {
@@ -719,8 +725,8 @@ export function QuickSaleScreen({ store }: Props) {
                   <input inputMode="numeric" className="ui-field mt-1 text-sm" placeholder="0" value={discount} onChange={(event) => setDiscount(event.target.value)} />
                 </label>
                 <label className="block text-xs font-bold text-slate-600 dark:text-slate-300">العميل
-                <select className="ui-field mt-1 text-sm" value={customerId} onChange={(event) => setCustomerId(event.target.value)}>
-                  <option value="">عميل نقدي — بدون تسجيل اسم</option>
+                <select aria-required={creditEntry} className="ui-field mt-1 text-sm" value={customerId} onChange={(event) => setCustomerId(event.target.value)}>
+                  <option value="">{creditEntry ? 'اختر العميل (مطلوب للبيع الآجل)' : 'عميل نقدي — بدون تسجيل اسم'}</option>
                   {customers.map((customer) => <option key={customer.id} value={customer.id}>{customer.name}</option>)}
                 </select>
                 </label>
@@ -734,7 +740,8 @@ export function QuickSaleScreen({ store }: Props) {
                       <input inputMode="numeric" className="ui-field mt-1 text-sm" placeholder="0" value={creditPaid} onChange={(event) => setCreditPaid(event.target.value)} />
                     </label>
                   </div>
-                  <p className="mt-2 text-[11px] leading-5 text-slate-500 dark:text-slate-400">اترك حقلي الدفع فارغين لتسجيل المبلغ نقداً بالكامل. وللبيع الآجل، وزّع المبلغ بين النقدي والآجل؛ ويجب أن يساوي مجموعهما المبلغ المطلوب، مع اختيار العميل.</p>
+                  {creditEntry && <button type="button" className="ui-button ui-button-secondary mt-3 w-full text-xs" disabled={saving || parsedDiscount === null || total <= 0} onClick={() => { setCashPaid('0'); setCreditPaid(String(total)) }}>اجعل كامل المبلغ آجلاً</button>}
+                  <p className="mt-2 text-xs leading-5 text-[var(--ds-muted)]">{creditEntry ? 'اختر العميل وحدد مبلغ الآجل، أو استخدم زر كامل المبلغ آجلاً. يجب أن يساوي مجموع النقد والآجل صافي الفاتورة.' : 'اترك حقلي الدفع فارغين لتسجيل المبلغ نقداً بالكامل. وللبيع الآجل، وزّع المبلغ بين النقدي والآجل؛ ويجب أن يساوي مجموعهما المبلغ المطلوب، مع اختيار العميل.'}</p>
                 </div>
   
                 </div>
