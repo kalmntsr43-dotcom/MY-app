@@ -163,6 +163,11 @@ export function InventoryScreen({ store }: Props) {
   const inventorySummary = buildInventorySummary(products, allVariants)
   const totalStockValue = inventorySummary.totalStockValue
   const lowStockCount = inventorySummary.lowStockProductCount
+  const selectedStockProduct = products.find((product) => product.id === productId)
+  const selectedStockVariant = allVariants.find((variant) => variant.id === variantId && variant.productId === productId && !variant.archived)
+  const requiresStockVariant = allVariants.some((variant) => variant.productId === productId && !variant.archived)
+  const currentCountQuantity = requiresStockVariant ? selectedStockVariant?.quantity : selectedStockProduct?.quantity
+  const countDifference = currentCountQuantity !== undefined && /^\d+$/.test(actualQuantity.trim()) && Number.isSafeInteger(Number(actualQuantity)) ? Number(actualQuantity) - currentCountQuantity : undefined
   const emptyStockCount = products.filter((product) => (inventorySummary.byProductId.get(product.id)?.quantity ?? product.quantity) <= 0).length
   const displayedProducts = store.activity === 'restaurant' ? visibleProducts : visibleProducts.filter((product) => {
     const stock = inventorySummary.byProductId.get(product.id)
@@ -343,7 +348,14 @@ export function InventoryScreen({ store }: Props) {
         <div className="mt-4 grid gap-3 sm:grid-cols-2">
           <div className="rounded-2xl border border-slate-200 bg-[#F5F7FA] p-4 shadow-sm dark:border-slate-700 dark:bg-[#0B1D30]">
             <h3 className="font-bold">الجرد</h3>
+            {store.activity !== 'restaurant' && <p className="mt-2 text-xs leading-6 text-slate-500 dark:text-slate-400">أدخل الكمية الموجودة فعلياً، وليس مقدار الزيادة أو النقص.</p>}
             <input inputMode="numeric" className="mt-3 min-h-12 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 transition focus:border-[#0B6B65] focus:outline-none focus:ring-2 focus:ring-[#0B6B65]/10 dark:border-slate-600 dark:bg-[#0B1D30] dark:text-slate-100" placeholder="الكمية الفعلية" value={actualQuantity} onChange={(event) => setActualQuantity(event.target.value)} />
+            {store.activity !== 'restaurant' && currentCountQuantity !== undefined && (
+              <div className="mt-3 rounded-xl border border-slate-200 bg-white p-3 text-sm dark:border-slate-600 dark:bg-slate-800" aria-live="polite">
+                <p>الرصيد المسجل: <strong>{currentCountQuantity.toLocaleString('en-US')}</strong></p>
+                {countDifference !== undefined && <p className="mt-1 font-bold">{countDifference === 0 ? 'لا يوجد فرق' : countDifference > 0 ? 'زيادة: ' + countDifference.toLocaleString('en-US') : 'نقص: ' + Math.abs(countDifference).toLocaleString('en-US')}</p>}
+              </div>
+            )}
             <button type="button" disabled={savingAction !== null || loading} aria-busy={savingAction === 'count'} className="ui-button ui-button-primary mt-3 " onClick={count}>{savingAction === 'count' && <span className="ui-button-spinner" aria-hidden="true" />}{savingAction === 'count' ? 'جارٍ حفظ الجرد...' : 'حفظ الجرد'}</button>
           </div>
           <div className="rounded-2xl border border-slate-200 p-4 shadow-sm dark:border-slate-700">
