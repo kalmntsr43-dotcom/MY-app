@@ -151,12 +151,12 @@ export function AuthScreen() {
             </div>
 
             {mode !== 'reset' && <div className="my-4 space-y-3">
-              <button type="button" disabled={busy||guestBusy||googleBusy} onClick={()=>void continueWithGoogle()} className="flex min-h-12 w-full items-center justify-center gap-3 rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm font-bold text-slate-800 shadow-sm transition hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 disabled:opacity-60">
+              <button type="button" disabled={busy||guestBusy||googleBusy} onClick={()=>void continueWithGoogle()} className="auth-google-button flex min-h-12 w-full items-center justify-center gap-3 rounded-xl border px-4 py-3 text-sm font-bold transition disabled:opacity-60">
                 <svg viewBox="0 0 48 48" width="21" height="21" aria-hidden="true"><path fill="#4285F4" d="M43.6 24.5c0-1.4-.1-2.8-.4-4.1H24v7.8h11a9.4 9.4 0 0 1-4.1 6.2v5.2h6.7c3.9-3.6 6-8.9 6-15.1Z"/><path fill="#34A853" d="M24 44c5.5 0 10.1-1.8 13.5-4.9l-6.7-5.2a12.2 12.2 0 0 1-18.2-6.4H5.7v5.4A20.1 20.1 0 0 0 24 44Z"/><path fill="#FBBC05" d="M12.6 27.5a12 12 0 0 1 0-7V15H5.7a20 20 0 0 0 0 18l6.9-5.5Z"/><path fill="#EA4335" d="M24 12c3 0 5.7 1 7.8 3l5.9-5.8A20 20 0 0 0 5.7 15l6.9 5.5A12 12 0 0 1 24 12Z"/></svg>
                 {googleBusy?'جارٍ فتح Google...':mode==='signup'?'إنشاء حساب عبر Google':'تسجيل الدخول عبر Google'}
               </button>
               <p className="text-center text-xs leading-5 text-slate-500">استخدم حساب Google للدخول أو بدء تجربة جديدة. إذا كنت تستخدم تجربة حالية، ثبّت حسابها أولاً من داخل المحل.</p>
-              <div className="flex items-center gap-3 text-xs text-slate-500"><span className="h-px flex-1 bg-slate-200"/><span>أو باستخدام البريد الإلكتروني</span><span className="h-px flex-1 bg-slate-200"/></div>
+              <div className="auth-divider flex items-center gap-3 text-xs"><span className="h-px flex-1"/><span>أو باستخدام البريد الإلكتروني</span><span className="h-px flex-1"/></div>
             </div>}
             {mode === 'signin' && (
               <section className="auth-trial-card">
@@ -262,7 +262,7 @@ export function AuthScreen() {
                 <span className="auth-preview-dots"><i /><i /><i /></span>
               </div>
               <div className="auth-preview-grid">
-                {benefits.slice(0, 2).map(({ icon: Icon, title, detail }) => (
+                {benefits.map(({ icon: Icon, title, detail }) => (
                   <div className="auth-preview-tile" key={title}>
                     <span className="auth-preview-icon"><Icon size={17} /></span>
                     <span><span className="auth-preview-label block">{title}</span><span className="auth-preview-hint block">{detail}</span></span>
