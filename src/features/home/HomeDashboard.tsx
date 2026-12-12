@@ -81,29 +81,37 @@ export function HomeDashboard({ store }: Props) {
 
   return (
     <div className="mx-auto w-full max-w-6xl px-3 py-5 sm:px-5 md:px-8 md:py-7">
-      <section className="dashboard-hero relative overflow-hidden rounded-[28px] bg-gradient-to-br from-[#102b42] via-[#123c50] to-[#16554f] p-6 text-white shadow-[0_16px_40px_rgba(15,42,71,0.14)] sm:p-8 lg:p-10">
-        <svg aria-hidden="true" focusable="false" viewBox="0 0 240 180" className="pointer-events-none absolute -left-8 -top-5 h-52 w-64 opacity-30 sm:opacity-60" fill="none">
-          <g transform="translate(120 90)">
-            <circle r="76" stroke="#A2DCC5" strokeOpacity=".25" />
-            <g className="dashboard-orbit">
-              <path d="M0 -76 A76 76 0 0 1 76 0" stroke="#A2DCC5" strokeWidth="5" strokeLinecap="round" />
-              <path d="M0 76 A76 76 0 0 1 -76 0" stroke="#A2DCC5" strokeWidth="2" strokeLinecap="round" />
-            </g>
-            <rect x="-36" y="-42" width="72" height="84" rx="14" fill="#A2DCC5" fillOpacity=".12" stroke="#A2DCC5" />
-            <path d="M-19 22V5 M0 22V-8 M19 22V-23" stroke="#A2DCC5" strokeWidth="7" strokeLinecap="round" />
-          </g>
-        </svg>
-        <div className="relative flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
+      <section className="dashboard-hero dashboard-hero--signature relative isolate overflow-hidden rounded-[30px] p-5 text-white sm:p-7 lg:p-8">
+        <div aria-hidden="true" className="dashboard-hero-art pointer-events-none absolute inset-y-0 left-0 w-[48%] overflow-hidden">
+          <svg focusable="false" viewBox="0 0 520 300" className="h-full w-full" fill="none">
+            <defs>
+              <linearGradient id="dashboard-glass" x1="0" y1="0" x2="1" y2="1"><stop stopColor="#D8F5E9" stopOpacity=".26"/><stop offset="1" stopColor="#D8F5E9" stopOpacity=".02"/></linearGradient>
+            </defs>
+            <circle cx="390" cy="145" r="118" stroke="#D8F5E9" strokeOpacity=".13"/>
+            <circle cx="390" cy="145" r="88" stroke="#D8F5E9" strokeOpacity=".18" strokeDasharray="3 9"/>
+            <path d="M260 240 330 190 380 210 455 112 520 135" stroke="#B8E8D6" strokeWidth="2" strokeOpacity=".38"/>
+            <path d="M260 240 330 190 380 210 455 112 520 135V300H260Z" fill="url(#dashboard-glass)"/>
+            <rect x="350" y="72" width="94" height="126" rx="18" fill="url(#dashboard-glass)" stroke="#D8F5E9" strokeOpacity=".35"/>
+            <path d="M370 165V143 M397 165V121 M424 165V101" stroke="#D8F5E9" strokeWidth="8" strokeLinecap="round"/>
+            <circle cx="455" cy="112" r="5" fill="#F6C49E"/>
+          </svg>
+        </div>
+        <div className="relative z-10 flex flex-col gap-7 sm:flex-row sm:items-end sm:justify-between">
           <div className="min-w-0">
-            <p className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1.5 text-xs font-bold text-slate-100">
-              <span className="h-2 w-2 rounded-full bg-slate-300" /> إدارة المحل
+            <p className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1.5 text-xs font-bold text-white/85 backdrop-blur-sm">
+              <span className="h-2 w-2 rounded-full bg-[#9DE2C4] shadow-[0_0_0_4px_rgba(157,226,196,.13)]" /> مساحة العمل
             </p>
-            <h1 className="mt-3 text-[1.8rem] font-bold leading-tight tracking-tight sm:text-4xl">{store.name}</h1>
-            <p className="mt-2 max-w-xl text-sm leading-7 text-slate-200">أهلاً بك. من هنا تتابع محلك وتصل بسرعة إلى أهم أعمالك اليومية.</p>
+            <h1 className="mt-4 max-w-2xl text-3xl font-black leading-tight tracking-tight sm:text-4xl lg:text-[2.7rem]">{store.name}</h1>
+            <p className="mt-2 max-w-xl text-sm leading-7 text-white/70">كل حركة محلك المهمة، واضحة وفي متناول يدك.</p>
           </div>
-          <NavLink to="/pos" className="dashboard-primary-action inline-flex min-h-14 shrink-0 items-center justify-center gap-3 rounded-xl bg-white px-6 text-base font-bold text-[#123c50] shadow-sm transition hover:bg-[#e5f4ef] focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-white">
-            <ShoppingCart size={21} /> ابدأ البيع الآن <ArrowLeft size={18} />
+          <NavLink to="/pos" className="dashboard-primary-action group inline-flex min-h-14 shrink-0 items-center justify-center gap-3 rounded-2xl bg-[#F7E8D9] px-6 text-base font-black text-[#183A42] shadow-[0_12px_28px_rgba(0,0,0,.16)] transition hover:-translate-y-1 hover:bg-white focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-white">
+            <span className="grid h-8 w-8 place-items-center rounded-xl bg-[#183A42] text-white"><ShoppingCart size={17}/></span>
+            بيع جديد
+            <ArrowLeft size={18} className="transition-transform group-hover:-translate-x-1"/>
           </NavLink>
+        </div>
+        <div className="dashboard-hero-footer relative z-10 mt-7 flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-white/15 pt-4 text-xs font-semibold text-white/65">
+          <span>لوحة متابعة المحل</span><span className="h-1 w-1 rounded-full bg-white/35"/><span>ملخص اليوم والأرصدة الحالية</span>
         </div>
       </section>
 
