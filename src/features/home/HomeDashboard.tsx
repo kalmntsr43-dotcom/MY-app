@@ -148,9 +148,6 @@ export function HomeDashboard({ store }: Props) {
             <h2 id="today-summary-title" className="text-lg font-black tracking-tight text-[#0f2238]">نظرة سريعة على المحل</h2>
             <p className="mt-1 text-xs leading-5 text-slate-500">ملخص اليوم والأرصدة الحالية من عملياتك المسجلة</p>
           </div>
-          <NavLink to="/reports" className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-xs font-bold text-slate-700 transition hover:border-[#0f2a47] hover:text-[#0f2a47]">
-            التقرير التفصيلي <ArrowLeft size={15} />
-          </NavLink>
         </div>
 
         {loading ? (
@@ -215,9 +212,14 @@ export function HomeDashboard({ store }: Props) {
                     <p className="mt-1 text-sm font-extrabold text-slate-900 dark:text-slate-100">{data.topProduct}</p>
                   </div>
                 )}
-                <NavLink to="/reports" className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-xs font-bold text-slate-700 transition hover:border-[var(--control-focus)] hover:text-[var(--control-focus)] dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200 sm:col-span-3">
-                  فتح التقارير التفصيلية <ArrowLeft size={15} />
-                </NavLink>
+                <div className="grid gap-2 sm:col-span-3 sm:grid-cols-2">
+                  <NavLink to="/debts" className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-xs font-bold text-slate-700 transition hover:border-[var(--control-focus)] hover:text-[var(--control-focus)] dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200">
+                    إدارة الديون والمستحقات <ArrowLeft size={15} />
+                  </NavLink>
+                  <NavLink to="/reports" className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-xs font-bold text-slate-700 transition hover:border-[var(--control-focus)] hover:text-[var(--control-focus)] dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200">
+                    فتح التقارير التفصيلية <ArrowLeft size={15} />
+                  </NavLink>
+                </div>
               </div>
             </details>
           </div>
@@ -230,43 +232,7 @@ export function HomeDashboard({ store }: Props) {
         </p>
       )}
 
-      {!loading && !error && (data.lowStock > 0 || data.customerDebt > 0 || data.supplierDebt > 0) && (
-        <section className="mt-6" aria-labelledby="follow-up-title">
-          <h2 id="follow-up-title" className="mb-3 text-base font-black text-[#0f2238]">أمور تستحق المتابعة</h2>
-          <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
-            {data.lowStock > 0 && (
-              <NavLink to="/inventory" className="flex min-h-16 items-center gap-3 rounded-2xl border border-amber-200 bg-amber-50/70 p-3 transition hover:bg-amber-50">
-                <AlertTriangle className="shrink-0 text-amber-700" size={20} />
-                <span className="min-w-0"><strong className="block text-sm text-amber-950">{data.lowStock} أصناف تحتاج مراجعة</strong><span className="text-xs text-amber-800">افتح المخزون لمتابعة الكميات</span></span>
-                <ArrowLeft className="mr-auto shrink-0 text-amber-700" size={16} />
-              </NavLink>
-            )}
-            {data.customerDebt > 0 && (
-              <NavLink to="/debts" className="flex min-h-16 items-center gap-3 rounded-2xl border border-slate-200 bg-white p-3 transition hover:border-[#0f2a47]">
-                <HandCoins className="shrink-0 text-[#0f2a47]" size={20} />
-                <span className="min-w-0"><strong className="block text-sm text-slate-900">ديون عملاء تحتاج متابعة</strong><span className="text-xs text-slate-500">{formatMoney(data.customerDebt)} مستحقات العملاء</span></span>
-                <ArrowLeft className="mr-auto shrink-0 text-slate-400" size={16} />
-              </NavLink>
-            )}
-            {data.supplierDebt > 0 && (
-              <NavLink to="/debts" className="flex min-h-16 items-center gap-3 rounded-2xl border border-slate-200 bg-white p-3 transition hover:border-[#0f2a47]">
-                <CircleDollarSign className="shrink-0 text-[#0f2a47]" size={20} />
-                <span className="min-w-0"><strong className="block text-sm text-slate-900">مستحقات الموردين</strong><span className="text-xs text-slate-500">{formatMoney(data.supplierDebt)} متبقية للموردين</span></span>
-                <ArrowLeft className="mr-auto shrink-0 text-slate-400" size={16} />
-              </NavLink>
-            )}
-          </div>
-        </section>
-      )}
 
-
-
-      {!loading && !error && data.topProduct && (
-        <section className="mt-5 flex items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4">
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700"><TrendingUp size={19} /></span>
-          <div className="min-w-0"><p className="text-xs font-bold text-slate-500">الأكثر حركة في المبيعات اليوم</p><p className="mt-1 truncate text-sm font-extrabold text-slate-900">{data.topProduct}</p></div>
-        </section>
-      )}
     </div>
   )
 }
