@@ -35,7 +35,7 @@ const statusLabel = {
   cancelled: 'ملغي',
 } as const
 
-const inputClass = 'min-h-12 w-full rounded-xl border border-slate-200 bg-white px-3 text-base font-semibold text-slate-800 outline-none focus:border-[#e8590c] focus:ring-2 focus:ring-orange-100'
+const inputClass = 'min-h-12 w-full rounded-xl border border-slate-200 bg-white px-3 text-base font-semibold text-slate-800 outline-none focus:border-[#0F766E] focus:ring-2 focus:ring-teal-100'
 const buttonClass = 'inline-flex min-h-12 items-center justify-center gap-2 rounded-xl px-4 text-sm font-extrabold transition disabled:cursor-not-allowed disabled:opacity-50'
 
 function newOption(): DraftOption { return { id: uid(), label: '', price: '' } }
@@ -493,8 +493,8 @@ export function RestaurantScreen({ store }: Props) {
   const openTotalToday = ordersToday.filter((order) => ['new', 'preparing', 'ready'].includes(order.status)).reduce((sum, order) => sum + order.totalYer, 0)
 
   return (
-    <div dir="rtl" className="mx-auto w-full max-w-[1400px] space-y-4 p-3 pb-8 sm:p-5 lg:p-7">
-      <header className="rounded-2xl bg-gradient-to-l from-[#0f2a47] to-[#214668] p-4 text-white shadow-sm sm:p-6">
+    <div dir="rtl" className="restaurant-premium-page mx-auto w-full max-w-[1400px] space-y-4 p-3 pb-8 sm:p-5 lg:p-7">
+      <header className="restaurant-premium-header rounded-2xl bg-gradient-to-l from-[#0f2a47] to-[#214668] p-4 text-white shadow-sm sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white/10"><ChefHat size={25} /></span>
@@ -537,7 +537,7 @@ export function RestaurantScreen({ store }: Props) {
               <label className="space-y-1.5 text-sm font-bold text-slate-700">القسم<input className={inputClass} list="restaurant-categories" value={category} onChange={(event) => setCategory(event.target.value)} placeholder="اختر أو اكتب قسماً" /><datalist id="restaurant-categories"><option value="وجبات رئيسية" /><option value="مشويات" /><option value="مقبلات" /><option value="مشروبات" /><option value="حلويات" /></datalist></label>
             </div>
             <div className="mt-5 space-y-3">
-              <div className="flex items-center justify-between"><h3 className="font-extrabold text-slate-800">أحجام الحصص وأسعارها</h3><button type="button" onClick={() => setPortions((items) => [...items, newOption()])} className="min-h-10 rounded-lg bg-orange-50 px-3 text-xs font-extrabold text-[#b9470b]"><Plus size={15} className="inline" /> إضافة حجم</button></div>
+              <div className="flex items-center justify-between"><h3 className="font-extrabold text-slate-800">أحجام الحصص وأسعارها</h3><button type="button" onClick={() => setPortions((items) => [...items, newOption()])} className="min-h-10 rounded-lg bg-teal-50 px-3 text-xs font-extrabold text-[#115E59]"><Plus size={15} className="inline" /> إضافة حجم</button></div>
               <div className="flex flex-wrap gap-2" aria-label="أحجام جاهزة">
                 {['نفر', 'نصف نفر', 'ربع نفر', 'وجبة', 'صغير', 'وسط', 'كبير'].map((label) => (
                   <button key={label} type="button" disabled={busy || portions.some((portion) => portion.label.trim() === label)} onClick={() => setPortions((items) => {
@@ -551,7 +551,7 @@ export function RestaurantScreen({ store }: Props) {
               <p className="text-xs text-slate-500">اضغط على الحجم المناسب ثم اكتب سعره، أو اكتب حجماً خاصاً بك.</p>
             </div>
             <div className="mt-5 space-y-3">
-              <div className="flex items-center justify-between"><h3 className="font-extrabold text-slate-800">الإضافات المرتبطة بهذا الصنف</h3><button type="button" onClick={() => setAddons((items) => [...items, newOption()])} className="min-h-10 rounded-lg bg-orange-50 px-3 text-xs font-extrabold text-[#b9470b]"><Plus size={15} className="inline" /> إضافة خيار</button></div>
+              <div className="flex items-center justify-between"><h3 className="font-extrabold text-slate-800">الإضافات المرتبطة بهذا الصنف</h3><button type="button" onClick={() => setAddons((items) => [...items, newOption()])} className="min-h-10 rounded-lg bg-teal-50 px-3 text-xs font-extrabold text-[#115E59]"><Plus size={15} className="inline" /> إضافة خيار</button></div>
               {addons.length === 0 && <p className="rounded-xl bg-slate-50 p-3 text-sm text-slate-500">لا توجد إضافات لهذا الصنف حالياً.</p>}
               <div className="flex flex-wrap gap-2" aria-label="إضافات جاهزة">
                 {['زيادة لحم', 'زيادة دجاج', 'جبن', 'صلصة', 'خبز', 'أرز إضافي'].map((label) => (
@@ -583,15 +583,15 @@ export function RestaurantScreen({ store }: Props) {
       ) : tab === 'orders' ? (
         <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1.1fr)_minmax(320px,.9fr)]">
           <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
-            <div className="mb-4 flex items-center gap-2"><ShoppingBag size={20} className="text-[#e8590c]" /><h2 className="text-lg font-black text-[#0f2a47]">طلب جديد</h2></div>
+            <div className="mb-4 flex items-center gap-2"><ShoppingBag size={20} className="text-[#0F766E]" /><h2 className="text-lg font-black text-[#0f2a47]">طلب جديد</h2></div>
             {activeItems.length === 0 ? <div className="rounded-xl bg-amber-50 p-4 text-sm leading-6 text-amber-900">لا توجد أصناف نشطة. أضف أصناف المطعم وأحجامها أولاً من «إدارة القائمة».</div> : <>
-              <div className="mb-3 rounded-xl bg-orange-50 p-3 text-sm font-bold leading-6 text-orange-900">اضغط على الحصة المطلوبة لإضافتها مباشرة إلى السلة. لا توجد كميات مخزون أو عدّ للقطع في بيع المطعم.</div>
+              <div className="mb-3 rounded-xl bg-teal-50 p-3 text-sm font-bold leading-6 text-teal-900">اضغط على الحصة المطلوبة لإضافتها مباشرة إلى السلة. لا توجد كميات مخزون أو عدّ للقطع في بيع المطعم.</div>
               <div className="space-y-4">
                 {activeItems.map((item) => <article key={item.id} className="rounded-2xl border border-slate-200 p-3">
                   <div className="mb-3 flex items-center justify-between gap-2"><div><h3 className="font-black text-[#0f2a47]">{item.name}</h3>{item.category && <p className="mt-0.5 text-xs text-slate-500">{item.category}</p>}</div><span className="text-xs font-bold text-slate-400">{item.portions.length} حصص</span></div>
                   <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                     {item.portions.map((portion) => <button key={portion.id} type="button" disabled={busy} onClick={() => choosePortion(item, portion)} className="flex min-h-[76px] flex-col items-center justify-center gap-1 rounded-xl border border-emerald-200 bg-emerald-50/60 p-2 text-center transition hover:border-emerald-700 hover:bg-emerald-100 active:scale-[.98] disabled:opacity-50 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-100">
-                      <span className="font-extrabold text-[#0f2a47]">{portion.label}</span><strong className="text-sm tabular-nums text-[#c94d0b]">{money(portion.priceYer)}</strong><span className="text-[11px] font-bold text-slate-500">+ أضف للسلة</span>
+                      <span className="font-extrabold text-[#0f2a47]">{portion.label}</span><strong className="text-sm tabular-nums text-[#0F766E]">{money(portion.priceYer)}</strong><span className="text-[11px] font-bold text-slate-500">+ أضف للسلة</span>
                     </button>)}
                   </div>
                 </article>)}
@@ -605,14 +605,14 @@ export function RestaurantScreen({ store }: Props) {
               {['سفري', 'توصيل', ...Array.from({ length: 6 }, (_, index) => 'طاولة ' + (index + 1))].map((label) => {
                 const activeCount = label.startsWith('طاولة ') ? workspace.orders.filter((order) => order.tableLabel?.trim() === label && ['new', 'preparing', 'ready'].includes(order.status)).length : 0
                 return (
-                  <button key={label} type="button" disabled={busy} aria-pressed={tableLabel === label} onClick={() => setTableLabel(label)} className={`min-h-10 rounded-lg border px-3 text-sm font-bold disabled:opacity-40 ${tableLabel === label ? 'border-orange-600 bg-orange-50 text-orange-900' : 'border-slate-200 text-slate-700'}`}>
+                  <button key={label} type="button" disabled={busy} aria-pressed={tableLabel === label} onClick={() => setTableLabel(label)} className={`min-h-10 rounded-lg border px-3 text-sm font-bold disabled:opacity-40 ${tableLabel === label ? 'border-teal-600 bg-teal-50 text-teal-900' : 'border-slate-200 text-slate-700'}`}>
                     {label}{activeCount > 0 && <span className="mr-1 text-xs text-amber-700">({activeCount} طلب مفتوح)</span>}
                   </button>
                 )
               })}
             </div>
             <p className="mt-1 text-xs text-slate-500">اختر مكان الطلب أو اكتب رقم طاولة آخر في الحقل أعلاه.</p>
-            <label className="mt-3 block space-y-1 text-sm font-bold text-slate-700">ملاحظات الطلب<textarea className="min-h-20 w-full rounded-xl border border-slate-200 p-3 text-sm outline-none focus:border-[#e8590c]" disabled={busy} value={orderNote} onChange={(event) => setOrderNote(event.target.value)} placeholder="ملاحظات للمطبخ أو للطلب (اختياري)" /></label>
+            <label className="mt-3 block space-y-1 text-sm font-bold text-slate-700">ملاحظات الطلب<textarea className="min-h-20 w-full rounded-xl border border-slate-200 p-3 text-sm outline-none focus:border-[#0F766E]" disabled={busy} value={orderNote} onChange={(event) => setOrderNote(event.target.value)} placeholder="ملاحظات للمطبخ أو للطلب (اختياري)" /></label>
             {orderError && <p role="alert" className="mt-3 rounded-xl bg-red-50 p-3 text-sm font-bold text-red-700">{orderError}</p>}
           </section>
 
@@ -633,7 +633,7 @@ export function RestaurantScreen({ store }: Props) {
         <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-lg font-black text-[#0f2a47]">الطلبات المسجلة</h2><span className="text-xs text-slate-500">{workspace.orders.length} طلب مسجل في قاعدة البيانات</span></div>
         <div className="flex flex-wrap gap-2" aria-label="تصفية الطلبات">
           {(['active', 'new', 'preparing', 'ready', 'delivered', 'cancelled', 'all'] as const).map((status) => (
-            <button key={status} type="button" aria-pressed={orderFilter === status} onClick={() => setOrderFilter(status)} className={`min-h-10 rounded-lg border px-3 text-sm font-bold ${orderFilter === status ? 'border-orange-600 bg-orange-50 text-orange-900' : 'border-slate-200 text-slate-700'}`}>{status === 'active' ? 'طلبات المطبخ المفتوحة' : status === 'all' ? 'كل الطلبات' : statusLabel[status]}</button>
+            <button key={status} type="button" aria-pressed={orderFilter === status} onClick={() => setOrderFilter(status)} className={`min-h-10 rounded-lg border px-3 text-sm font-bold ${orderFilter === status ? 'border-teal-600 bg-teal-50 text-teal-900' : 'border-slate-200 text-slate-700'}`}>{status === 'active' ? 'طلبات المطبخ المفتوحة' : status === 'all' ? 'كل الطلبات' : statusLabel[status]}</button>
           ))}
         </div>
         {workspace.orders.length > 0 && !workspace.orders.some((order) => orderFilter === 'all' || (orderFilter === 'active' ? ['new', 'preparing', 'ready'].includes(order.status) : order.status === orderFilter)) && <p className="rounded-xl bg-slate-50 p-4 text-sm text-slate-600">لا توجد طلبات في هذه الحالة.</p>}
@@ -645,7 +645,7 @@ export function RestaurantScreen({ store }: Props) {
           {order.note && <p className="mt-2 rounded-lg bg-slate-50 p-2 text-xs text-slate-600">ملاحظة: {order.note}</p>}
           <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3"><strong className="text-lg font-black text-[#0f2a47]">{money(order.totalYer)}</strong><div className="flex flex-wrap gap-2">
             <button type="button" disabled={busy || loading} onClick={() => { setPrintKind(order.saleId ? 'invoice' : 'receipt'); setPrintOrder(order) }} className="min-h-10 rounded-lg border border-slate-200 px-3 text-xs font-extrabold text-slate-700">{order.saleId ? 'طباعة الفاتورة' : 'طباعة إيصال الطلب'}</button>
-                        <button type="button" disabled={busy || loading} onClick={() => { setPrintKind('kitchen'); setPrintOrder(order) }} className="min-h-10 rounded-lg border border-orange-200 bg-orange-50 px-3 text-xs font-extrabold text-orange-800">طباعة تذكرة المطبخ</button>
+                        <button type="button" disabled={busy || loading} onClick={() => { setPrintKind('kitchen'); setPrintOrder(order) }} className="min-h-10 rounded-lg border border-teal-200 bg-teal-50 px-3 text-xs font-extrabold text-teal-800">طباعة تذكرة المطبخ</button>
 {order.saleId && <span className={order.saleStatus === 'cancelled' ? 'rounded-lg bg-red-50 px-3 py-2 text-xs font-bold text-red-700' : 'rounded-lg bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-800'}>{order.saleStatus === 'cancelled' ? 'مسترد / ملغي' : order.creditPaid ? (order.cashPaid ? 'نقدي + آجل' : 'آجل') : 'مدفوع نقداً'}</span>}
             {!order.saleId && order.status === 'delivered' && <button type="button" disabled={busy || loading} onClick={() => { setSettlementOrder(order); setSettlementCashPaid(String(order.totalYer)); setSettlementCustomerId(''); setOrderError('') }} className="min-h-10 rounded-lg bg-emerald-700 px-3 text-xs font-extrabold text-white">تسجيل التحصيل والفاتورة</button>}
             {order.status === 'new' && <button type="button" disabled={busy || loading} onClick={() => void changeStatus(order, 'preparing')} className="min-h-10 rounded-lg bg-blue-50 px-3 text-xs font-extrabold text-blue-800">بدء التجهيز</button>}
@@ -713,7 +713,7 @@ export function RestaurantScreen({ store }: Props) {
                       } : current)} />
                       <span className="font-bold text-slate-800">{addon.label}</span>
                     </span>
-                    <strong className="shrink-0 text-sm tabular-nums text-[#c94d0b]">{addon.priceYer ? '+ ' + money(addon.priceYer) : 'مجاناً'}</strong>
+                    <strong className="shrink-0 text-sm tabular-nums text-[#0F766E]">{addon.priceYer ? '+ ' + money(addon.priceYer) : 'مجاناً'}</strong>
                   </label>
                 )
               })}
