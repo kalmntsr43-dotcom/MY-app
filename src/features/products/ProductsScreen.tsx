@@ -575,7 +575,7 @@ export function ProductsScreen({ store }: Props) {
         <section className="mt-5 rounded-2xl border border-[#DCE3EA] bg-white p-4 shadow-[0_10px_28px_rgba(16,36,58,0.045)] sm:p-6 dark:border-slate-700 dark:bg-[#0b2035]">
           <div className="mb-5 flex items-center justify-between gap-3 border-b border-slate-100 pb-4 dark:border-slate-700">
             <div><p className="text-xs font-bold text-[#0F766E]">{editing ? 'تحديث بيانات الصنف' : 'كتالوج الأصناف'}</p><h2 className="mt-1 text-lg font-black text-[#0F2A47] dark:text-slate-100">{editing ? 'تعديل المنتج' : 'إضافة منتج جديد'}</h2></div>
-            <button type="button" className="min-h-10 rounded-lg px-3 text-sm font-bold text-slate-500 hover:bg-slate-100" onClick={() => { setFormOpen(false); setEditing(null); setDraft(defaultDraft); setError('') }}>إغلاق</button>
+            <button type="button" className="ui-button ui-button-secondary text-sm" onClick={() => { setFormOpen(false); setEditing(null); setDraft(defaultDraft); setError('') }}>إغلاق</button>
           </div>
           {editing && <p className="mb-3 rounded-xl bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-950 dark:text-slate-100">تعديل بيانات الصنف لا يغيّر رصيد المخزون أو وحدة التخزين. استخدم فاتورة شراء أو تسوية الجرد لتعديل الكمية.</p>}
           <div className="mb-4">
@@ -664,7 +664,7 @@ export function ProductsScreen({ store }: Props) {
                 <div className="grid gap-2 sm:grid-cols-[1fr_1fr_auto]">
                   <input aria-label="اسم الخاصية الإضافية" className="min-h-11 rounded-xl border border-slate-300 bg-white px-3 text-sm dark:border-slate-600 dark:bg-slate-900" placeholder="اسم الخاصية، مثل: بلد المنشأ" value={newAttributeName} onChange={(event) => setNewAttributeName(event.target.value)} />
                   <input aria-label="قيمة الخاصية الإضافية" className="min-h-11 rounded-xl border border-slate-300 bg-white px-3 text-sm dark:border-slate-600 dark:bg-slate-900" placeholder="القيمة، مثل: الصين" value={newAttributeValue} onChange={(event) => setNewAttributeValue(event.target.value)} />
-                  <button type="button" className="min-h-11 rounded-xl border border-[var(--control-focus)] px-4 text-sm font-bold text-[var(--control-focus)]" onClick={() => {
+                  <button type="button" className="ui-button ui-button-secondary text-sm" onClick={() => {
                     const key = newAttributeName.trim()
                     const value = newAttributeValue.trim()
                     if (!key || !value) { setError('اكتب اسم الخاصية وقيمتها أولاً.'); return }
@@ -678,7 +678,7 @@ export function ProductsScreen({ store }: Props) {
                 {Object.entries(attributeDraft).filter(([key]) => !(CATEGORY_ATTRIBUTE_FIELDS[draft.category] ?? []).some((field) => field.key === key)).map(([key, value]) => (
                   <div key={key} className="mt-2 flex items-center justify-between gap-3 rounded-lg bg-white px-3 py-2 text-sm dark:bg-slate-900">
                     <span className="min-w-0 break-words"><strong>{key}:</strong> {value}</span>
-                    <button type="button" aria-label={'حذف الخاصية ' + key} className="shrink-0 rounded-lg px-2 py-1 text-xs font-bold text-red-700" onClick={() => setAttributeDraft((current) => { const next = { ...current }; delete next[key]; return next })}>حذف</button>
+                    <button type="button" aria-label={'حذف الخاصية ' + key} className="ui-button ui-button-danger shrink-0 text-xs" onClick={() => setAttributeDraft((current) => { const next = { ...current }; delete next[key]; return next })}>حذف</button>
                   </div>
                 ))}
               </div>
@@ -699,7 +699,7 @@ export function ProductsScreen({ store }: Props) {
               <p className="text-base font-extrabold text-slate-900">ابدأ بتسجيل أول صنف في محلك</p>
               <p className="mt-2 text-sm leading-6 text-slate-500">أضف الاسم وسعر البيع والتكلفة والكمية الافتتاحية. ويمكنك مسح الباركود بالكاميرا بدلاً من كتابته.</p>
               <button type="button" onClick={openNew} className="ui-button ui-button-primary mt-4">إضافة أول منتج</button>
-              <NavLink to="/purchases" className="mr-2 inline-flex min-h-11 items-center rounded-xl border px-4 text-sm font-bold text-slate-700">تسجيل مشتريات</NavLink>
+              <NavLink to="/purchases" className="ui-button ui-button-secondary ms-2 text-sm">تسجيل مشتريات</NavLink>
             </div>
           ) : (
             <div className="rounded-3xl border border-dashed border-slate-300 p-8 text-center">
@@ -737,9 +737,9 @@ export function ProductsScreen({ store }: Props) {
                     {(store.activity === 'restaurant' ? product.quantity <= product.reorderLevel : overviewReady && (stockOverview.lowIds.has(product.id) || (!product.archived && product.quantity <= 0))) && <p className="mt-1 text-sm font-bold text-amber-700">تنبيه نقص المخزون</p>}
                   </div>
                   <div className="flex gap-2">
-                    <button type="button" className="min-h-11 rounded-xl border px-3" onClick={() => openEdit(product)}>تعديل</button>
-                    <button type="button" className="min-h-11 rounded-xl border border-teal-200 px-3 font-bold text-teal-800" onClick={() => void openVariants(product)}>المقاسات والخيارات</button>
-                    {!product.archived && <button type="button" disabled={busy !== null} className="min-h-11 rounded-xl border border-red-300 px-3 text-red-700 disabled:opacity-50" onClick={() => void archive(product)}>أرشفة</button>}
+                    <button type="button" className="ui-button ui-button-secondary" onClick={() => openEdit(product)}>تعديل</button>
+                    <button type="button" className="ui-button ui-button-secondary" onClick={() => void openVariants(product)}>المقاسات والخيارات</button>
+                    {!product.archived && <button type="button" disabled={busy !== null} className="ui-button ui-button-danger" onClick={() => void archive(product)}>أرشفة</button>}
                   </div>
                 </div>
               </article>
@@ -752,7 +752,7 @@ export function ProductsScreen({ store }: Props) {
         <section className="mt-5 rounded-2xl border border-teal-200 bg-white p-5 shadow-lg dark:border-teal-900 dark:bg-[#0b2035]" aria-label="إدارة خيارات المنتج">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div><p className="text-xs font-bold text-teal-700">الألوان والمقاسات والأنواع</p><h2 className="text-lg font-black text-[#16324F] dark:text-white">{variantProduct.name}</h2><p className="mt-1 text-xs text-slate-500">مثال: قميص أحمر مقاس M وقميص أزرق مقاس L. أضف كل نوع على حدة، ثم سجّل كميته وتكلفته من فاتورة الشراء.</p></div>
-            <button type="button" className="min-h-10 rounded-lg border px-3 text-sm font-bold" onClick={() => setVariantProduct(null)}>إغلاق</button>
+            <button type="button" className="ui-button ui-button-secondary text-sm" onClick={() => setVariantProduct(null)}>إغلاق</button>
           </div>
           <div className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
             <input className="min-h-11 rounded-xl border px-3 dark:border-slate-700 dark:bg-[#0f2a47]" placeholder={variantProduct.category === 'أحذية' ? 'مقاس الحذاء (مثل 40 أو 42)' : variantProduct.category === 'ملابس' || variantProduct.category === 'ملابس وأحذية' ? 'مقاس الملابس (S أو M أو XL)' : variantProduct.category === 'عطور وتجميل' ? 'حجم العبوة (30 أو 50 أو 100 مل)' : variantProduct.category === 'جوالات وإلكترونيات' ? 'السعة أو المواصفة' : 'الحجم أو المقاس'} value={variantDraft.size} onChange={(e) => setVariantDraft({ ...variantDraft, size: e.target.value })} />
@@ -772,7 +772,7 @@ export function ProductsScreen({ store }: Props) {
               <div className="grid gap-2 sm:grid-cols-[1fr_1fr_auto]">
                 <input aria-label="اسم خاصية الخيار" className="min-h-11 rounded-xl border px-3 text-sm dark:border-slate-600 dark:bg-slate-900" placeholder="اسم الخاصية، مثل: سعة التخزين" value={newVariantAttributeName} onChange={(event) => setNewVariantAttributeName(event.target.value)} />
                 <input aria-label="قيمة خاصية الخيار" className="min-h-11 rounded-xl border px-3 text-sm dark:border-slate-600 dark:bg-slate-900" placeholder="القيمة، مثل: 256GB" value={newVariantAttributeValue} onChange={(event) => setNewVariantAttributeValue(event.target.value)} />
-                <button type="button" className="min-h-11 rounded-xl border border-[var(--control-focus)] px-4 text-sm font-bold text-[var(--control-focus)]" onClick={() => {
+                <button type="button" className="ui-button ui-button-secondary text-sm" onClick={() => {
                   const key = newVariantAttributeName.trim()
                   const value = newVariantAttributeValue.trim()
                   if (!key || !value) { setError('اكتب اسم الخاصية وقيمتها أولاً.'); return }
@@ -786,7 +786,7 @@ export function ProductsScreen({ store }: Props) {
               {Object.entries(variantAttributeDraft).filter(([key]) => !(CATEGORY_VARIANT_FIELDS[variantProduct.category ?? ''] ?? []).some((field) => field.key === key)).map(([key, value]) => (
                 <div key={key} className="mt-2 flex items-center justify-between gap-3 rounded-lg bg-slate-50 px-3 py-2 text-sm dark:bg-slate-900">
                   <span className="min-w-0 break-words"><strong>{key}:</strong> {String(value)}</span>
-                  <button type="button" aria-label={'حذف خاصية الخيار ' + key} className="shrink-0 rounded-lg px-2 py-1 text-xs font-bold text-red-700" onClick={() => setVariantAttributeDraft((current) => { const next = { ...current }; delete next[key]; return next })}>حذف</button>
+                  <button type="button" aria-label={'حذف خاصية الخيار ' + key} className="ui-button ui-button-danger shrink-0 text-xs" onClick={() => setVariantAttributeDraft((current) => { const next = { ...current }; delete next[key]; return next })}>حذف</button>
                 </div>
               ))}
             </div>
@@ -796,15 +796,15 @@ export function ProductsScreen({ store }: Props) {
             <input inputMode="numeric" className="min-h-11 rounded-xl border px-3 dark:border-slate-700 dark:bg-[#0f2a47]" placeholder="سعر الجملة" value={variantDraft.wholesalePrice} onChange={(e) => setVariantDraft({ ...variantDraft, wholesalePrice: e.target.value })} />
           </div>
           <button type="button" disabled={variantBusy} onClick={() => void saveVariant()} aria-busy={variantBusy} className="ui-button ui-button-primary mt-3">{variantBusy ? 'جارٍ الحفظ...' : editingVariant ? 'حفظ التعديلات' : 'حفظ اللون أو المقاس وإضافة آخر'}</button>
-          <NavLink to="/purchases" className="mt-3 mr-2 inline-flex min-h-11 items-center rounded-xl border px-4 font-bold">تسجيل كميات وأسعار الشراء</NavLink>
+          <NavLink to="/purchases" className="ui-button ui-button-secondary mt-3 ms-2">تسجيل كميات وأسعار الشراء</NavLink>
           <div className="mt-4 space-y-2">
             {productVariants.length === 0 ? <p className="rounded-xl bg-slate-50 p-3 text-sm text-slate-500">لم تُضف خيارات لهذا المنتج بعد.</p> : productVariants.map((variant) => (
               <div key={variant.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 p-3 dark:border-slate-700">
                 <div><p className="font-bold">{[variant.size, variant.color, variant.model].filter(Boolean).join(' / ')}</p><p className="text-xs text-slate-500">{variant.sku || variant.barcode || 'بدون رمز'}</p>{Object.keys(variant.attributes ?? {}).length > 0 && <p className="mt-1 max-w-xl text-xs leading-5 text-slate-500">{Object.entries(variant.attributes).map(([key, value]) => key + ': ' + String(value)).join(' · ')}</p>}</div>
                 <div className="flex flex-wrap items-center gap-2">
                   <div className="text-sm font-bold tabular-nums">المخزون: {variant.quantity} · {formatMoney(variant.retailPrice)}</div>
-                  <button type="button" onClick={() => editVariant(variant)} className="min-h-9 rounded-lg border border-slate-200 px-3 text-xs font-bold text-[#16324F] dark:border-slate-600 dark:text-slate-200">تعديل</button>
-                  <button type="button" disabled={variantBusy} onClick={() => void archiveVariant(variant)} className="min-h-9 rounded-lg border border-red-200 px-3 text-xs font-bold text-red-700 disabled:opacity-50">أرشفة</button>
+                  <button type="button" onClick={() => editVariant(variant)} className="ui-button ui-button-secondary text-xs">تعديل</button>
+                  <button type="button" disabled={variantBusy} onClick={() => void archiveVariant(variant)} className="ui-button ui-button-danger text-xs">أرشفة</button>
                 </div>
               </div>
             ))}
