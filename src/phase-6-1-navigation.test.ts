@@ -19,7 +19,7 @@ describe('phase 6.1 merchant navigation and home experience', () => {
 
   it('keeps the most-used destinations directly available on mobile', () => {
     expect(workspace).toContain("const retailMobilePrimary = ['/', '/pos', '/products', '/cash']")
-    expect(workspace).toContain("const restaurantMobilePrimary = ['/', '/cash', '/debts', '/reports']")
+    expect(workspace).toContain("const restaurantMobilePrimary = ['/', '/pos', '/cash', '/reports']")
     expect(workspace).toContain("store?.activity === 'restaurant' ? restaurantMobilePrimary : retailMobilePrimary")
     expect(workspace).toContain('aria-label="التنقل السريع"')
     expect(workspace).toContain('grid-cols-5')
