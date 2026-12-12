@@ -35,7 +35,7 @@ const statusLabel = {
   cancelled: 'ملغي',
 } as const
 
-const inputClass = 'min-h-12 w-full rounded-xl border border-slate-200 bg-white px-3 text-base font-semibold text-slate-800 outline-none focus:border-[#0F766E] focus:ring-2 focus:ring-teal-100'
+const inputClass = 'ui-field text-base font-semibold'
 const buttonClass = 'inline-flex min-h-12 items-center justify-center gap-2 rounded-xl px-4 text-sm font-extrabold transition disabled:cursor-not-allowed disabled:opacity-50'
 
 function newOption(): DraftOption { return { id: uid(), label: '', price: '' } }
