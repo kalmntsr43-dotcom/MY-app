@@ -1,3 +1,5 @@
+import { DepthIcon } from '../../components/ui'
+import { Boxes, Package, AlertTriangle, Wallet } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { NavLink, useSearchParams } from 'react-router-dom'
 import { db } from '../../data/db'
@@ -243,28 +245,28 @@ export function InventoryScreen({ store }: Props) {
   }
 
   return (
-    <main className={`page-inventory premium-inventory-page mx-auto w-full max-w-6xl px-3 py-5 sm:px-5 md:px-8 ${store.activity !== 'restaurant' ? 'retail-layout-refined' : ''}`}>
+    <main dir="rtl" className={`page-inventory premium-inventory-page mx-auto w-full max-w-6xl px-3 py-5 sm:px-5 md:px-8 ${store.activity !== 'restaurant' ? 'retail-layout-refined' : ''}`}>
       <PendingOperationIntents intents={pendingIntents} onDiscard={discardPending} onAcknowledge={acknowledgeCompleted} />
-      <header className="premium-page-header"><p className="text-xs font-bold text-[#0B6B65]">متابعة الأصناف والكميات</p><h1 className="mt-1 text-3xl font-bold tracking-tight text-[#16324F] dark:text-slate-100">المخزون والجرد</h1><p className="mt-2 max-w-xl text-sm leading-7 text-slate-500 dark:text-slate-400">صورة واضحة لما تملكه في المحل، وما يحتاج إلى إعادة طلب أو مراجعة.</p></header>
+      <header className="premium-page-header"><div className="flex min-w-0 items-start gap-3"><DepthIcon icon={Boxes} kind="stock" size="feature" /><div className="min-w-0"><p className="text-xs font-bold text-[#0B6B65]">متابعة الأصناف والكميات</p><h1 className="mt-1 text-3xl font-bold tracking-tight text-[#16324F] dark:text-slate-100">المخزون والجرد</h1><p className="mt-2 max-w-xl text-sm leading-7 text-slate-500 dark:text-slate-400">صورة واضحة لما تملكه في المحل، وما يحتاج إلى إعادة طلب أو مراجعة.</p></div></div></header>
 
       {loading && <p className="mt-4 rounded-xl bg-slate-100 px-4 py-3 text-sm text-slate-600" role="status" aria-live="polite">جارٍ تحميل بيانات المخزون...</p>}
       {!loading && loadError && <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800 dark:border-red-800 dark:bg-red-950/40 dark:text-red-200" role="alert"><span>تعذر تحميل بيانات المخزون: {loadError}. أعد المحاولة لتحديث الكميات والحركات.</span><button type="button" className="ui-button ui-button-secondary" onClick={() => void reload()}>إعادة تحميل المخزون</button></div>}
       <section className="inventory-overview-grid mt-5 grid gap-3 sm:grid-cols-3">
         <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-[#10243A]">
-          <p className="text-sm text-slate-500">عدد الأصناف النشطة</p>
-          <p className="mt-1 text-2xl font-bold">{products.length.toLocaleString('en-US')}</p>
+          <div className="flex items-center gap-2"><DepthIcon icon={Package} kind="products" size="metric" /><p className="text-sm text-slate-500">عدد الأصناف النشطة</p></div>
+          <p className="mt-1 text-2xl font-bold">{loading || loadError ? '—' : products.length.toLocaleString('en-US')}</p>
         </article>
         <article className="inventory-overview-card inventory-overview-card--attention rounded-2xl border border-amber-200 bg-amber-50 p-5 dark:border-amber-900 dark:bg-amber-950/30">
-          <p className="text-sm text-amber-800 dark:text-amber-200">أصناف تحتاج إعادة طلب</p>
-          <p className="mt-1 text-2xl font-bold text-amber-800 dark:text-amber-200">{lowStockCount.toLocaleString('en-US')}</p>
+          <div className="flex items-center gap-2"><DepthIcon icon={AlertTriangle} kind="credit" size="metric" /><p className="text-sm text-amber-800 dark:text-amber-200">أصناف تحتاج إعادة طلب</p></div>
+          <p className="mt-1 text-2xl font-bold text-amber-800 dark:text-amber-200">{loading || loadError ? '—' : lowStockCount.toLocaleString('en-US')}</p>
         </article>
         <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-[#10243A]">
-          <p className="text-sm text-slate-500">قيمة المخزون بالتكلفة</p>
-          <p className="mt-1 text-xl font-bold">{formatMoney(totalStockValue)}</p>
+          <div className="flex items-center gap-2"><DepthIcon icon={Wallet} kind="stock" size="metric" /><p className="text-sm text-slate-500">قيمة المخزون بالتكلفة</p></div>
+          <p className="mt-1 text-xl font-bold">{loading || loadError ? '—' : formatMoney(totalStockValue)}</p>
         </article>
       </section>
 
-      {products.length === 0 && !loading && (store.activity === 'restaurant' || !loadError) && (
+      {products.length === 0 && !loading && !loadError && (
         <div className="mt-5 rounded-3xl border border-dashed border-[var(--ds-line)] bg-[var(--ds-surface)] p-7 text-center">
           <p className="font-extrabold text-[var(--ds-ink)]">المخزون فارغ حالياً</p>
           <p className="mt-2 text-sm leading-6 text-[var(--ds-muted)]">ابدأ بإضافة الأصناف، ثم سجّل فاتورة الشراء لتظهر الكميات وقيمة المخزون هنا.</p>

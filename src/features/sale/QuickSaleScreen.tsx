@@ -1,3 +1,5 @@
+import { DepthIcon } from '../../components/ui'
+import { ShoppingCart, Wallet } from 'lucide-react'
 import { useDialogFocus } from '../../components/useDialogFocus'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
@@ -575,15 +577,15 @@ export function QuickSaleScreen({ store }: Props) {
         </section>
       </div>
     )}
-    <main className="quick-sale-page mx-auto w-full max-w-[1500px] px-3 py-5 sm:px-5 md:px-7 lg:px-8" inert={!!variantPickerProduct}>
+    <main dir="rtl" className="quick-sale-page mx-auto w-full max-w-[1500px] px-3 py-5 sm:px-5 md:px-7 lg:px-8" inert={!!variantPickerProduct}>
       <PendingOperationIntents intents={pendingIntents} onDiscard={discardPending} onAcknowledge={acknowledgeCompleted} />
       <header className="premium-page-header flex flex-wrap items-end justify-between gap-3">
-        <div>
+        <div className="flex min-w-0 items-start gap-3"><DepthIcon icon={ShoppingCart} kind="sale" size="feature" /><div className="min-w-0">
           <p className="text-xs font-extrabold text-[#0F766E]">نقطة البيع</p>
           <h1 className="mt-1 text-2xl font-black text-[#0f2a47] dark:text-slate-100">{creditEntry ? 'تسجيل بيع آجل' : 'البيع السريع'}</h1>
           <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{creditEntry ? 'أضف الأصناف، ثم اختر العميل وحدد النقد والآجل في خيارات الدفع.' : 'ابحث عن الصنف أو امسح الباركود، ثم أضفه إلى السلة.'}</p>
           {creditEntry && <button type="button" className="ui-button ui-button-secondary mt-2 text-xs" onClick={() => navigate('/pos', { replace: true })}>الانتقال إلى البيع العادي</button>}
-        </div>
+        </div></div>
         <div className="quick-sale-summary flex items-center gap-3 rounded-2xl border border-slate-200/80 bg-white px-4 py-3 shadow-[0_3px_14px_rgba(15,34,56,0.04)] dark:border-slate-700 dark:bg-[#0b2035]">
           <div className="text-start">
             <p className="text-[11px] font-bold text-slate-500">أصناف السلة</p>
@@ -649,7 +651,7 @@ export function QuickSaleScreen({ store }: Props) {
 
         <aside id="quick-sale-cart" tabIndex={-1} className="quick-sale-cart min-w-0 scroll-mt-24 border p-4 lg:sticky lg:top-24 lg:self-start">
           <div className="flex items-center justify-between gap-3">
-            <h2 className="text-base font-black text-[var(--ds-ink)]">سلة البيع</h2>
+            <h2 className="flex items-center gap-2 text-base font-black text-[var(--ds-ink)]"><DepthIcon icon={Wallet} kind="collect" size="metric" />سلة البيع</h2>
             <span className="rounded-lg bg-[var(--control-soft)] px-3 py-1.5 text-xs font-extrabold text-[var(--control-primary)]">{lines.length} أصناف</span>
           </div>
           {lines.length === 0 ? (

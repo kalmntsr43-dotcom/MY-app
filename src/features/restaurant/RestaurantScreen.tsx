@@ -1,3 +1,4 @@
+import { DepthIcon } from '../../components/ui'
 import { useSearchParams } from 'react-router-dom'
 import { useDialogFocus } from '../../components/useDialogFocus'
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -523,7 +524,7 @@ export function RestaurantScreen({ store }: Props) {
       <header className="restaurant-premium-header rounded-2xl bg-gradient-to-l from-[#0f2a47] to-[#214668] p-4 text-white shadow-sm sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white/10"><ChefHat size={25} /></span>
+            <DepthIcon icon={ChefHat} kind="kitchen" size="feature" />
             <div><h1 className="text-xl font-black sm:text-2xl">المطعم والطلبات</h1><p className="mt-1 text-sm text-white/75">قائمة الطعام، الحصص، الإضافات، والطلبات اليومية</p></div>
           </div>
           <div className="rounded-xl border border-white/15 bg-white/10 px-3 py-2 text-xs font-bold">الريال اليمني · ر.ي</div>
@@ -536,7 +537,7 @@ export function RestaurantScreen({ store }: Props) {
         </div>
       </header>
 
-      <div className="rounded-2xl border border-blue-200 bg-blue-50 p-3 text-sm leading-6 text-blue-900">
+      <div className="rounded-2xl border border-blue-200 bg-blue-50 p-3 text-sm leading-6 text-blue-900 dark:border-blue-800 dark:bg-blue-950/30 dark:text-blue-200">
         <strong>تنبيه محاسبي:</strong> الطلب لا يصبح إيراداً أو حركة صندوق بمجرد تسجيله أو تسليمه. سجّل التحصيل من الطلب المسلّم لتحويله إلى فاتورة وربط النقد والآجل. تكلفة مكونات الوجبات غير محسوبة من المخزون في هذه المرحلة.
       </div>
       {loading && <div role="status" className="rounded-xl bg-slate-100 p-3 text-sm font-bold text-slate-600">جارٍ تحميل قائمة المطعم وطلباته من قاعدة البيانات…</div>}
@@ -548,7 +549,7 @@ export function RestaurantScreen({ store }: Props) {
       </div>}
       {notice && <div role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-bold text-emerald-800">{notice}</div>}
 
-      <div className={`grid ${canManageMenu ? "grid-cols-3" : "grid-cols-2"} gap-2 rounded-xl border border-slate-200 bg-white p-1.5`}>
+      <div className={`grid ${canManageMenu ? "grid-cols-3" : "grid-cols-2"} gap-2 rounded-xl border border-[var(--ds-line)] bg-[var(--ds-surface)] p-1.5`}>
         <button type="button" onClick={() => setTab('orders')} aria-pressed={tab === 'orders'} className={`${buttonClass} ${tab === 'orders' ? 'ui-button-primary' : 'ui-button-secondary'}`}><ClipboardList size={17} aria-hidden="true" /> البيع السريع / الكاشير</button>
         <button type="button" onClick={() => { setOrderFilter('active'); setTab('kitchen') }} aria-pressed={tab === 'kitchen'} className={`${buttonClass} ${tab === 'kitchen' ? 'ui-button-primary' : 'ui-button-secondary'}`}><ChefHat size={17} aria-hidden="true" /> المطبخ</button>
         {canManageMenu && <button type="button" onClick={() => setTab('menu')} aria-pressed={tab === 'menu'} className={`${buttonClass} ${tab === 'menu' ? 'ui-button-primary' : 'ui-button-secondary'}`}><Menu size={17} aria-hidden="true" /> إدارة القائمة</button>}
@@ -609,7 +610,7 @@ export function RestaurantScreen({ store }: Props) {
       ) : tab === 'orders' ? (
         <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(300px,1fr)]">
           <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
-            <div className="mb-4 flex items-center gap-2"><ShoppingBag size={20} className="text-[#0F766E]" /><h2 className="text-lg font-black text-[#0f2a47]">البيع السريع للمطعم</h2></div>
+            <div className="mb-4 flex items-center gap-2"><DepthIcon icon={ShoppingBag} kind="sale" size="metric" /><h2 className="text-lg font-black text-[#0f2a47]">البيع السريع للمطعم</h2></div>
             {activeItems.length === 0 ? <div className="rounded-xl bg-amber-50 p-4 text-sm leading-6 text-amber-900">لا توجد أصناف نشطة. أضف أصناف المطعم وأحجامها أولاً من «إدارة القائمة».</div> : <>
               <div className="mb-3 rounded-xl bg-teal-50 p-3 text-sm font-bold leading-6 text-teal-900">اضغط على الحصة المطلوبة لإضافتها مباشرة إلى السلة. لا توجد كميات مخزون أو عدّ للقطع في بيع المطعم.</div>
               <input className={inputClass} aria-label="بحث في أصناف المطعم" placeholder="ابحث عن صنف..." value={posSearch} onChange={event => setPosSearch(event.target.value)} />

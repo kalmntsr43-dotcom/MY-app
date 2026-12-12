@@ -1,3 +1,5 @@
+import { DepthIcon } from '../../components/ui'
+import { Package, ScanBarcode, Upload, AlertTriangle, PackageX, ChevronDown } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { NavLink } from 'react-router-dom'
 import { BarcodeScanner } from '../barcode/BarcodeScanner'
@@ -489,13 +491,13 @@ export function ProductsScreen({ store }: Props) {
   }
 
   return (
-    <main className="page-products mx-auto w-full max-w-6xl px-3 py-5 sm:px-5 md:px-8">
+    <main dir="rtl" className="page-products mx-auto w-full max-w-6xl px-3 py-5 sm:px-5 md:px-8">
       <header className="premium-page-header flex flex-col gap-4 rounded-[1.6rem] border border-slate-200/80 bg-white p-5 shadow-[0_12px_32px_rgba(16,36,58,0.045)] sm:flex-row sm:items-center sm:justify-between sm:p-6 dark:border-slate-700 dark:bg-[#0b2035]">
-        <div className="min-w-0">
+        <div className="flex min-w-0 items-start gap-3"><DepthIcon icon={Package} kind="products" size="feature" /><div className="min-w-0">
           <p className="text-xs font-extrabold tracking-wide text-[#0F766E] dark:text-teal-300">{store.activity === 'restaurant' ? 'مخزون المطعم' : 'كتالوج المحل'}</p>
           <h1 className="mt-1 text-2xl font-black tracking-tight text-[#16324F] dark:text-slate-100 sm:text-[1.75rem]">{store.activity === 'restaurant' ? 'المكونات والمستلزمات' : 'المنتجات'}</h1>
           <p className="mt-2 max-w-xl text-sm leading-6 text-slate-500 dark:text-slate-400">كل الأصناف وأسعارها وأكوادها في مساحة واحدة واضحة وسهلة البحث.</p>
-        </div>
+        </div></div>
         <button type="button" className="ui-button ui-button-primary shrink-0" disabled={busy !== null || formOpen} aria-expanded={formOpen} aria-controls={formOpen ? 'product-editor' : undefined} onClick={openNew}><span aria-hidden="true" className="text-xl leading-none">＋</span> {store.activity === 'restaurant' ? 'إضافة مكوّن أو مستلزم' : 'إضافة منتج'}</button>
       </header>
 
@@ -504,7 +506,7 @@ export function ProductsScreen({ store }: Props) {
       {store.activity === 'restaurant' ? (
         <section className="mt-5 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_8px_24px_rgba(16,36,58,0.04)] sm:p-5 dark:border-slate-700 dark:bg-[#0b2035]">
           <div className="mb-4 flex items-start gap-3">
-            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-teal-50 text-lg text-[#0F766E] dark:bg-teal-300/10 dark:text-teal-200" aria-hidden="true">▦</span>
+            <DepthIcon icon={ScanBarcode} kind="products" size="metric" />
             <div><p className="text-sm font-extrabold text-[#16324F] dark:text-slate-100">إضافة بالباركود</p><p className="mt-1 text-xs leading-5 text-slate-500 dark:text-slate-400">حدد نوع الملصق قبل المسح حتى يُحفظ الرقم في الخانة الصحيحة.</p></div>
           </div>
           <div className="mb-3 grid grid-cols-2 gap-2 rounded-xl bg-slate-100 p-1 dark:bg-slate-800">
@@ -518,10 +520,10 @@ export function ProductsScreen({ store }: Props) {
         <details className="products-barcode-panel mt-5 rounded-2xl border border-slate-200/80 bg-white shadow-[0_8px_24px_rgba(16,36,58,0.04)] dark:border-slate-700 dark:bg-[#0b2035]">
           <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 sm:px-5">
             <span className="flex min-w-0 items-center gap-3">
-              <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-teal-50 text-lg text-[#0F766E] dark:bg-teal-300/10 dark:text-teal-200" aria-hidden="true">▦</span>
+              <DepthIcon icon={ScanBarcode} kind="products" size="metric" />
               <span><span className="block text-sm font-extrabold text-[#16324F] dark:text-slate-100">إضافة بالباركود</span><span className="mt-1 block text-xs text-slate-500 dark:text-slate-400">افتح الماسح عند إضافة صنف أو ربط ملصق.</span></span>
             </span>
-            <span className="products-barcode-chevron grid size-9 shrink-0 place-items-center rounded-xl border border-slate-200 text-lg text-slate-500 dark:border-slate-700" aria-hidden="true">⌄</span>
+            <span className="products-barcode-chevron grid size-9 shrink-0 place-items-center rounded-xl border border-slate-200 text-lg text-slate-500 dark:border-slate-700" aria-hidden="true"><ChevronDown size={19} /></span>
           </summary>
           <div className="border-t border-slate-100 p-4 dark:border-slate-700 sm:p-5">
             <p className="mb-3 text-xs leading-5 text-slate-500">حدد نوع الملصق قبل المسح حتى يُحفظ الرقم في الخانة الصحيحة.</p>
@@ -537,17 +539,17 @@ export function ProductsScreen({ store }: Props) {
       {store.activity !== 'restaurant' && (
         <section className="products-stock-overview mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3" aria-label="ملخص مخزون المنتجات" aria-live="polite">
           <article className="products-stock-metric rounded-2xl border p-4">
-            <span className="text-xs font-bold text-[var(--ds-muted)]">الأصناف النشطة</span>
+            <div className="flex flex-wrap items-center gap-2"><DepthIcon icon={Package} kind="products" size="metric" /><span className="text-xs font-bold text-[var(--ds-muted)]">الأصناف النشطة</span></div>
             <strong className="mt-2 block break-words text-2xl font-black tabular-nums text-[var(--ds-ink)]">{overviewReady ? stockOverview.active.toLocaleString('en-US') : '—'}</strong>
             <span className="mt-1 block text-xs leading-5 text-[var(--ds-muted)]">ضمن هذا المحل</span>
           </article>
           <article className="products-stock-metric products-stock-metric--warning rounded-2xl border p-4">
-            <span className="text-xs font-bold text-[var(--ds-muted)]">تحتاج إعادة طلب</span>
+            <div className="flex flex-wrap items-center gap-2"><DepthIcon icon={AlertTriangle} kind="credit" size="metric" /><span className="text-xs font-bold text-[var(--ds-muted)]">تحتاج إعادة طلب</span></div>
             <strong className="mt-2 block break-words text-2xl font-black tabular-nums text-[var(--warning)]">{overviewReady ? stockOverview.low.toLocaleString('en-US') : '—'}</strong>
             <span className="mt-1 block text-xs leading-5 text-[var(--ds-muted)]">لها رصيد إجمالي، لكن الصنف أو أحد خياراته بلغ حد التنبيه</span>
           </article>
           <article className="products-stock-metric products-stock-metric--empty col-span-2 rounded-2xl border p-4 sm:col-span-1">
-            <span className="text-xs font-bold text-[var(--ds-muted)]">نفد المخزون</span>
+            <div className="flex flex-wrap items-center gap-2"><DepthIcon icon={PackageX} kind="expense" size="metric" /><span className="text-xs font-bold text-[var(--ds-muted)]">نفد المخزون</span></div>
             <strong className="mt-2 block break-words text-2xl font-black tabular-nums text-[var(--danger)]">{overviewReady ? stockOverview.out.toLocaleString('en-US') : '—'}</strong>
             <span className="mt-1 block text-xs leading-5 text-[var(--ds-muted)]">أصناف تحتاج إلى توريد</span>
           </article>
@@ -814,7 +816,7 @@ export function ProductsScreen({ store }: Props) {
       )}
 
       <section className="mt-6 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_8px_24px_rgba(16,36,58,0.035)] sm:p-6 dark:border-slate-700 dark:bg-[#0b2035]">
-        <div className="flex items-start gap-3"><span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-slate-100 text-lg text-[#16324F] dark:bg-white/[0.06] dark:text-slate-200" aria-hidden="true">⇧</span><div><h2 className="font-extrabold text-[#16324F] dark:text-slate-100">استيراد المنتجات من ملف CSV</h2><p className="mt-1 text-xs leading-5 text-slate-500 dark:text-slate-400">أضف مجموعة أصناف دفعة واحدة بعد مراجعة البيانات قبل الحفظ.</p></div></div>
+        <div className="flex items-start gap-3"><DepthIcon icon={Upload} kind="purchase" size="metric" /><div><h2 className="font-extrabold text-[#16324F] dark:text-slate-100">استيراد المنتجات من ملف CSV</h2><p className="mt-1 text-xs leading-5 text-slate-500 dark:text-slate-400">أضف مجموعة أصناف دفعة واحدة بعد مراجعة البيانات قبل الحفظ.</p></div></div>
         <p className="mt-1 text-sm text-slate-500">الأعمدة: الاسم، الكمية، التكلفة، سعر التجزئة، سعر الجملة، الباركود، التصنيف</p>
         <input ref={fileRef} type="file" accept=".csv,text/csv" aria-label="اختيار ملف CSV للمنتجات" className="ui-field mt-4 block file:me-3 file:rounded-lg file:border-0 file:bg-[var(--control-soft)] file:px-3 file:py-2 file:text-[var(--control-primary)]" onChange={(event) => {
           const file = event.target.files?.[0]

@@ -1,4 +1,5 @@
 import type { ButtonHTMLAttributes, ReactNode } from 'react'
+import type { LucideIcon } from 'lucide-react'
 
 export function Surface({ children, className = '' }: { children: ReactNode; className?: string }) {
   return <section className={`ui-surface min-w-0 p-4 sm:p-5 ${className}`}>{children}</section>
@@ -35,4 +36,8 @@ export function PageHeading({ eyebrow, title, action }: { eyebrow?: string; titl
       {action}
     </div>
   )
+}
+
+export function DepthIcon({ icon: Icon, kind = 'brand', size = 'metric' }: { icon: LucideIcon; kind?: 'brand' | 'sale' | 'credit' | 'collect' | 'expense' | 'purchase' | 'stock' | 'return' | 'kitchen' | 'menu' | 'products'; size?: 'metric' | 'nav' | 'feature' }) {
+  return <span className={`ui-depth-icon ui-depth-icon--${size}`} data-kind={kind} aria-hidden="true"><Icon /></span>
 }

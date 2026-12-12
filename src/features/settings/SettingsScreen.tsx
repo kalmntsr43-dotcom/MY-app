@@ -1,3 +1,5 @@
+import { DepthIcon } from '../../components/ui'
+import { Settings, Printer, ShieldCheck, Palette, Store as StoreIcon, Users, MessageCircle, HardDriveDownload } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { db } from '../../data/db'
 import {
@@ -362,8 +364,8 @@ export function SettingsScreen({ store, authorizedStores = [store], onStoreChang
   }
 
   return (
-    <main className={`page-settings mx-auto w-full max-w-6xl px-3 py-5 sm:px-5 md:px-8 ${store.activity !== 'restaurant' ? 'retail-layout-refined' : ''}`}>
-      <header className="rounded-[1.6rem] border border-slate-200/80 bg-white p-5 shadow-[0_12px_32px_rgba(16,36,58,0.045)] sm:p-6 dark:border-slate-700 dark:bg-[#0b2035]"><p className="text-xs font-extrabold tracking-wide text-[#0F766E]">مركز التحكم</p><h1 className="mt-1 text-2xl font-black tracking-tight text-[#0F2A47] dark:text-slate-100 sm:text-[1.75rem]">الإعدادات</h1><p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500 dark:text-slate-400">إعدادات المحل اليومية منفصلة عن حسابات الموظفين وإجراءات حماية البيانات الحساسة.</p></header>
+    <main dir="rtl" className={`page-settings mx-auto w-full max-w-6xl px-3 py-5 sm:px-5 md:px-8 ${store.activity !== 'restaurant' ? 'retail-layout-refined' : ''}`}>
+      <header className="rounded-[1.6rem] border border-slate-200/80 bg-white p-5 shadow-[0_12px_32px_rgba(16,36,58,0.045)] sm:p-6 dark:border-slate-700 dark:bg-[#0b2035]"><div className="flex min-w-0 items-start gap-3"><DepthIcon icon={Settings} kind="brand" size="feature" /><div className="min-w-0"><p className="text-xs font-extrabold tracking-wide text-[#0F766E]">مركز التحكم</p><h1 className="mt-1 text-2xl font-black tracking-tight text-[#0F2A47] dark:text-slate-100 sm:text-[1.75rem]">الإعدادات</h1><p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500 dark:text-slate-400">إعدادات المحل اليومية منفصلة عن حسابات الموظفين وإجراءات حماية البيانات الحساسة.</p></div></div></header>
       <details id="appearance-settings" className="ui-surface p-5 space-y-4">
         <summary className="cursor-pointer font-bold">المظهر والتخصيص <span className="block mt-1 text-xs font-normal text-slate-500 dark:text-slate-400">الألوان، الوضع الليلي والنهاري</span></summary>
         {onThemeChange && <fieldset><legend className="mb-2 text-sm font-bold">وضع الألوان</legend><div className="grid grid-cols-3 gap-2">{(['light','dark','system'] as const).map(value => <button key={value} type="button" aria-pressed={themeMode === value} onClick={() => onThemeChange(value)} className={`ui-button ${themeMode === value ? 'ui-button-primary' : 'ui-button-secondary'}`}>{({light:'نهاري',dark:'ليلي',system:'تلقائي'})[value]}</button>)}</div></fieldset>}
@@ -373,15 +375,15 @@ export function SettingsScreen({ store, authorizedStores = [store], onStoreChang
         <button type="button" className="ui-button ui-button-secondary" onClick={() => { choosePalette('emerald'); chooseDisplay('motion','on'); chooseDisplay('textSize','normal'); onThemeChange?.('system') }}>استعادة المظهر الافتراضي</button>
       </details>
       <nav aria-label="أقسام الإعدادات" className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
-        {[
-          ['#appearance-settings', 'المظهر'],
-          ['#shop-settings', 'المحل'],
-          ['#print-settings', 'الطباعة والأجهزة'],
-          ['#staff-access', 'الموظفون والصلاحيات'],
-          ['#daily-reminders', 'التذكيرات'],
-          ['#backup-center', 'النسخ والاستيراد'],
-          ['#data-protection', 'حماية البيانات'],
-        ].map(([href, label]) => store.activity === 'restaurant' ? <a key={href} href={href} className="flex min-h-12 items-center justify-center rounded-xl border border-slate-200 bg-white px-3 text-center text-xs font-bold text-[#0F2A47] transition hover:border-[#0F766E] hover:bg-slate-50 sm:text-sm">{label}</a> : <button key={href} type="button" onClick={() => { const target = document.getElementById(href.slice(1)); if (!target) return; if (target instanceof HTMLDetailsElement) target.open = true; target.scrollIntoView({ block: 'start' }); target.setAttribute('tabindex', '-1'); target.focus({ preventScroll: true }) }} className="flex min-h-12 items-center justify-center rounded-xl border border-slate-200 bg-white px-3 text-center text-xs font-bold text-[#0F2A47] transition hover:border-[#0F766E] hover:bg-slate-50 sm:text-sm dark:border-slate-700 dark:bg-[#10243A] dark:text-slate-100">{label}</button>)}
+        {([
+          ['#appearance-settings', 'المظهر', Palette, 'brand'],
+          ['#shop-settings', 'المحل', StoreIcon, 'products'],
+          ['#print-settings', 'الطباعة والأجهزة', Printer, 'purchase'],
+          ['#staff-access', 'الموظفون والصلاحيات', Users, 'menu'],
+          ['#daily-reminders', 'التذكيرات', MessageCircle, 'credit'],
+          ['#backup-center', 'النسخ والاستيراد', HardDriveDownload, 'stock'],
+          ['#data-protection', 'حماية البيانات', ShieldCheck, 'collect'],
+        ] as const).map(([href, label, Icon, kind]) => <button key={href} type="button" onClick={() => { const target = document.getElementById(href.slice(1)); if (!target) return; if (target instanceof HTMLDetailsElement) target.open = true; target.setAttribute('tabindex', '-1'); target.scrollIntoView({ block: 'start' }); target.focus({ preventScroll: true }) }} className="ui-button ui-button-secondary !justify-start text-start text-xs sm:text-sm"><DepthIcon icon={Icon} kind={kind} size="nav" /><span className="min-w-0 break-words">{label}</span></button>)}
       </nav>
 
       <section id="shop-settings" className="mt-5 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_10px_28px_rgba(16,36,58,0.04)] sm:p-6 dark:border-slate-700 dark:bg-[#0b2035]">

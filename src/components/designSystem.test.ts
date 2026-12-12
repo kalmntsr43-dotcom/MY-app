@@ -1,6 +1,9 @@
+/// <reference types="node" />
 import { describe, expect, it } from 'vitest'
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 const files = import.meta.glob(['../index.css','../ShopWorkspace.tsx','../features/home/dailyGateway.css','../features/home/HomeDashboard.tsx','../features/barcode/BarcodeScanner.tsx','../features/reports/ReportTrendInspector.tsx','../features/debt/OpeningDebtForm.tsx'], { eager:true, query:'?raw', import:'default' })
-const source = (path:string) => files[path] as string
+const source = (path:string) => path.endsWith('.css') ? readFileSync(resolve(process.cwd(), 'src/components', path), 'utf8') : files[path] as string
 describe('shared workspace visual language', () => {
   it('shares the existing icon depth rules rather than duplicating semantic palettes', () => {
     expect(source('../index.css')).toContain('.ui-depth-icon[data-kind="credit"]')
@@ -24,4 +27,14 @@ describe('shared workspace visual language', () => {
     expect(css).toContain('@media (prefers-reduced-motion:reduce)')
     expect(css).toContain('scroll-margin-block-start:calc(var(--workspace-header-height,68px) + 16px)')
   })
+})
+
+it('uses one reusable icon component across the remaining workspace screens', () => {
+  for (const path of ['sale/QuickSaleScreen','products/ProductsScreen','inventory/InventoryScreen','restaurant/RestaurantScreen','employees/EmployeesScreen','settings/SettingsScreen']) {
+    const screen = readFileSync(resolve(process.cwd(), 'src/features', path + '.tsx'), 'utf8')
+    expect(screen).toContain("import { DepthIcon } from '../../components/ui'")
+    expect(screen).toContain('<DepthIcon icon=')
+  }
+  const inventory = readFileSync(resolve(process.cwd(), 'src/features/inventory/InventoryScreen.tsx'), 'utf8')
+  expect(inventory).toContain("loading || loadError ? '—' : formatMoney(totalStockValue)")
 })

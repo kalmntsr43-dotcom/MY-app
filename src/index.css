@@ -2664,6 +2664,8 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 
 .ui-depth-icon--nav { --depth-icon-size:32px; --depth-glyph-size:18px; --depth-icon-radius:10px; }
 .ui-depth-icon--metric { --depth-icon-size:40px; --depth-glyph-size:20px; --depth-icon-radius:12px; }
+.ui-depth-icon--feature { --depth-icon-size:52px; --depth-glyph-size:27px; --depth-icon-radius:15px; }
+@media (max-width:360px) { .ui-depth-icon--feature { --depth-icon-size:44px; --depth-glyph-size:23px; } }
 .mobile-bottom-nav .ui-depth-icon--nav { --depth-icon-size:26px; --depth-glyph-size:16px; --depth-icon-radius:8px; }
 .ui-depth-icon--nav::before,.ui-depth-icon--metric::before { inset:3px 4px auto; }
 .ui-depth-icon[data-kind="brand"] {
@@ -2680,7 +2682,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
   .ui-depth-icon::before { display:none; }
   .ui-depth-icon svg { filter:none; }
 }
-#workspace-content :where(section[id][tabindex="-1"],div[id][tabindex="-1"]) {
+#workspace-content :where(section[id][tabindex="-1"],div[id][tabindex="-1"],details[id][tabindex="-1"]) {
   scroll-margin-block-start:calc(var(--workspace-header-height,68px) + 16px);
 }
 #workspace-content :where(section[id][tabindex="-1"],div[id][tabindex="-1"]):focus-visible {
