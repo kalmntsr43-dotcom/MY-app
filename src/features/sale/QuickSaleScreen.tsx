@@ -690,9 +690,9 @@ export function QuickSaleScreen({ store }: Props) {
                     </label>
                   </div>
                   {line.unit === (line.product.unit === 'gram' ? 'kilogram' : 'piece') && line.unitPrice < line.product.lastKnownCost && (
-                    <p className="mt-2 text-xs font-bold text-red-700">تحذير: سعر البيع أقل من التكلفة المعروفة</p>
+                    <p className="mt-2 text-xs font-bold text-[var(--danger)]">تحذير: سعر البيع أقل من التكلفة المعروفة</p>
                   )}
-                  {line.quantity * line.unitPrice === 0 && <p className="mt-1 text-xs text-amber-700">يجب التأكد من السعر والكمية</p>}
+                  {line.quantity * line.unitPrice === 0 && <p className="mt-1 text-xs text-[var(--warning)]">يجب التأكد من السعر والكمية</p>}
                 </div>
               ))}
             </div>
@@ -700,18 +700,18 @@ export function QuickSaleScreen({ store }: Props) {
 
           {lines.length > 0 && (
             <div className="mt-4 space-y-3">
-              <div className="rounded-xl border border-slate-200 bg-white p-3 text-xs leading-6 dark:border-slate-700 dark:bg-white/5" aria-live="polite">
+              <div className="rounded-xl border border-[var(--ds-line)] bg-[var(--ds-surface)] p-3 text-xs leading-6 text-[var(--ds-ink)]" aria-live="polite">
                 <p className="font-bold">{cashPaid !== '' || creditPaid !== '' ? 'توزيع دفع يدوي — راجع المبالغ' : 'دفع نقدي بالكامل'}</p>
                 {(cashPaid !== '' || creditPaid !== '') && <p>نقداً: {cashPaid || '0'} · آجل: {creditPaid || '0'} ر.ي</p>}
                 {discount !== '' && discount !== '0' && <p>الخصم المدخل: {discount} ر.ي</p>}
                 {customerId && <p>العميل: {customers.find((customer) => customer.id === customerId)?.name ?? 'راجع اختيار العميل'}</p>}
               </div>
-              <details className="quick-sale-optional-options rounded-2xl border border-slate-200 bg-slate-50/70 p-3 dark:border-slate-700 dark:bg-white/[0.025]">
+              <details className="quick-sale-optional-options rounded-2xl border border-[var(--ds-line)] bg-[var(--ds-surface-soft)] p-3">
                 <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 rounded-xl px-1 text-sm font-extrabold text-slate-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--control-focus)] dark:text-slate-100">
                   <span>خيارات إضافية <span className="text-xs font-medium text-slate-500">· خصم، عميل، بيع آجل</span></span>
                   <span className="quick-sale-details-chevron text-lg text-slate-400" aria-hidden="true">⌄</span>
                 </summary>
-                <div className="mt-3 space-y-3 border-t border-slate-200 pt-3 dark:border-slate-700">
+                <div className="mt-3 space-y-3 border-t border-[var(--ds-line)] pt-3">
                 <label className="block text-xs font-bold text-slate-600 dark:text-slate-300">خصم الفاتورة · ر.ي
                   <input inputMode="numeric" className="ui-field mt-1 text-sm" placeholder="0" value={discount} onChange={(event) => setDiscount(event.target.value)} />
                 </label>
@@ -721,7 +721,7 @@ export function QuickSaleScreen({ store }: Props) {
                   {customers.map((customer) => <option key={customer.id} value={customer.id}>{customer.name}</option>)}
                 </select>
                 </label>
-                <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3 dark:border-slate-700 dark:bg-white/[0.025]">
+                <div className="rounded-2xl border border-[var(--ds-line)] bg-[var(--ds-surface)] p-3">
                   <p className="mb-2 text-xs font-extrabold text-slate-700 dark:text-slate-200">توزيع المبلغ المستحق</p>
                   <div className="grid grid-cols-2 gap-2">
                     <label className="text-xs font-bold text-slate-500 dark:text-slate-400">نقداً · ر.ي
@@ -740,20 +740,20 @@ export function QuickSaleScreen({ store }: Props) {
                 <p className="text-xs font-bold text-slate-600 dark:text-slate-300">المبلغ المطلوب</p>
                 <p className="mt-1 text-2xl font-black tabular-nums text-[#0f2a47] dark:text-white">{formatMoney(total)}</p>
               </div>
-              {error && <p className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800 dark:border-red-900 dark:bg-red-950/30 dark:text-red-200">{error}</p>}
+              {error && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800 dark:border-red-900 dark:bg-red-950/30 dark:text-red-200">{error}</p>}
               <button type="button" disabled={saving} aria-busy={saving} className="quick-sale-checkout ui-button ui-button-primary min-h-[54px] w-full" onClick={checkout}>{saving && <span className="ui-button-spinner" aria-hidden="true" />}{saving ? 'جارٍ إتمام البيع…' : 'إتمام البيع وحفظ الفاتورة'}</button>
             </div>
           )}
 
           {success && (
-            <div className="mt-4 rounded-xl bg-emerald-50 px-3 py-2 text-sm" role="status">
+            <div className="mt-4 rounded-xl bg-emerald-50 px-3 py-2 text-sm text-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200" role="status">
               تم حفظ الفاتورة
-              {refreshError && <div className="mt-2 text-xs text-amber-800 dark:text-amber-200" role="alert">{refreshError}<button type="button" className="ms-2 underline" onClick={() => void reloadAfterSale()}>إعادة تحميل البيانات</button></div>}
+              {refreshError && <div className="mt-2 text-xs text-amber-800 dark:text-amber-200" role="alert">{refreshError}<button type="button" className="ui-button ui-button-secondary ms-2 text-xs" onClick={() => void reloadAfterSale()}>إعادة تحميل البيانات</button></div>}
               <div className="mt-2 flex flex-wrap gap-3">
-                <button type="button" className="underline" onClick={() => printReceipt(success)}>طباعة / حفظ PDF</button>
-                <button type="button" className="underline" onClick={() => void shareReceiptPdf(success)}>مشاركة PDF</button>
-                <button type="button" className="underline" onClick={() => shareReceiptWhatsApp(success)}>إرسال ملخص واتساب</button>
-                <button type="button" className="underline" onClick={() => void shareReceiptPdfWhatsApp(success)}>إرسال PDF عبر واتساب</button>
+                <button type="button" className="ui-button ui-button-secondary text-xs" onClick={() => printReceipt(success)}>طباعة / حفظ PDF</button>
+                <button type="button" className="ui-button ui-button-secondary text-xs" onClick={() => void shareReceiptPdf(success)}>مشاركة PDF</button>
+                <button type="button" className="ui-button ui-button-secondary text-xs" onClick={() => shareReceiptWhatsApp(success)}>إرسال ملخص واتساب</button>
+                <button type="button" className="ui-button ui-button-secondary text-xs" onClick={() => void shareReceiptPdfWhatsApp(success)}>إرسال PDF عبر واتساب</button>
               </div>
             </div>
           )}
