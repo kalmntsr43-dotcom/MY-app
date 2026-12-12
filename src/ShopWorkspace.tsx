@@ -526,6 +526,22 @@ export default function ShopWorkspace({ offlineAccess, onOfflineLock }: {
   )
   const mobilePrimary = store?.role==='cashier' ? (store.activity==='restaurant'?['/pos','/','/debts','/staff-invitations']:['/pos','/debts','/staff-invitations']) : store?.activity === 'restaurant' ? restaurantMobilePrimary : retailMobilePrimary
   const hasMoreActive = visibleNavigation.some((item) => !mobilePrimary.includes(item.to) && item.to === location.pathname)
+  const headerRef = useRef<HTMLElement>(null)
+  useEffect(() => {
+    const header = headerRef.current
+    const shell = header?.closest<HTMLElement>(".workspace-shell")
+    if (!header || !shell) return
+    const update = () => shell.style.setProperty("--workspace-header-height", `${header.offsetHeight}px`)
+    update()
+    const observer = typeof ResizeObserver !== "undefined" ? new ResizeObserver(update) : null
+    observer?.observe(header)
+    window.addEventListener("resize", update)
+    return () => {
+      observer?.disconnect()
+      window.removeEventListener("resize", update)
+      shell.style.removeProperty("--workspace-header-height")
+    }
+  }, [loading, error, store])
 
   if (loading) return <LoadingWorkspace />
   if (error) return <WorkspaceError message={error} retry={() => void loadStore()} signOut={() => void handleSignOut()} />
@@ -574,7 +590,7 @@ export default function ShopWorkspace({ offlineAccess, onOfflineLock }: {
   return (
     <div dir="rtl" data-layout-mode={layoutMode} className="workspace-shell min-h-screen bg-[#f3f6f9] text-[#0f2238] dark:bg-[#081a2b] dark:text-slate-100">
       <DatabaseLifecycleNoticeBanner />
-      <header className="workspace-header sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur dark:border-slate-700 dark:bg-[#0b2034]/95">
+      <header ref={headerRef} className="workspace-header sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur dark:border-slate-700 dark:bg-[#0b2034]/95">
         <div className="workspace-header-row mx-auto flex min-h-[68px] max-w-[1600px] items-center justify-between gap-3 px-3 sm:px-5 lg:px-7">
           <div className="flex min-w-0 items-center gap-3">
             <NavLink to="/" aria-label="العودة إلى الرئيسية" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-[#2D4778] to-[#14213D] text-white shadow-[0_7px_18px_rgba(15,42,71,.2)] ring-1 ring-white/20">
@@ -655,7 +671,7 @@ export default function ShopWorkspace({ offlineAccess, onOfflineLock }: {
       )}
 
       <div className="mx-auto flex max-w-[1600px]">
-        <aside className="workspace-sidebar sticky top-[68px] hidden h-[calc(100vh-68px)] w-[272px] shrink-0 flex-col overflow-y-auto border-e border-slate-200 bg-white px-3 py-4 lg:flex">
+        <aside className="workspace-sidebar sticky top-[var(--workspace-header-height,68px)] hidden h-[calc(100vh-var(--workspace-header-height,68px))] w-[272px] shrink-0 flex-col overflow-y-auto border-e border-slate-200 bg-white px-3 py-4 lg:flex">
           <div className="mb-5 rounded-2xl border border-slate-100 bg-gradient-to-br from-[#F5F8FA] to-[#EAF2F4] p-3.5">
             <p className="text-xs font-bold text-[var(--ds-muted)]">المحل الحالي</p>
             <p className="mt-1 break-words text-sm font-black text-[var(--ds-ink)]">{store.name}</p>
