@@ -1,3 +1,4 @@
+import { useOperationTarget } from '../../components/useOperationTarget'
 import { useEffect, useRef, useState } from 'react'
 import { ArrowDownLeft, ArrowUpLeft, Banknote, CheckCircle2, Clock3, Wallet } from 'lucide-react'
 import { db } from '../../data/db'
@@ -36,6 +37,7 @@ function cashMovementLabel(type: CashMovement['type']): string {
 }
 
 export function CashScreen({ store }: Props) {
+  useOperationTarget('record-expense')
   const [cash, setCash] = useState<CashAccount | null>(null)
   const [movements, setMovements] = useState<CashMovement[]>([])
   const [movementFilter, setMovementFilter] = useState<'all' | 'in' | 'out'>('all')
@@ -213,7 +215,7 @@ export function CashScreen({ store }: Props) {
         </article>
       </section>
 
-      <section className="mt-6 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-[#10243A] sm:p-6">
+      <section id="record-expense" tabIndex={-1} style={{ scrollMarginTop: 'calc(var(--workspace-header-height, 68px) + 16px)' }} className="mt-6 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-[#10243A] sm:p-6">
         <div className="mb-5">
           <p className="text-xs font-bold text-[#0B6B65]">إدخال حركة جديدة</p>
           <h2 className="mt-1 text-lg font-bold text-[#16324F] dark:text-slate-100">مصروف أو سحب شخصي</h2>
