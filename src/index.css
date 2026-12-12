@@ -2702,11 +2702,12 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 @media (max-width:640px) { .ui-field { font-size:16px; } }
 :root[data-motion="off"] :is(.ui-button,.ui-field,.ui-button-spinner,.mobile-menu-sheet,.dashboard-orbit,.workspace-loading-spinner) { animation:none !important; transition:none !important; transform:none !important; }
 :root[data-motion="off"] { scroll-behavior:auto; }
-@media (prefers-reduced-motion:reduce) { :is(.ui-button,.ui-field,.ui-button-spinner,.mobile-menu-sheet,.dashboard-orbit) { animation:none !important; transition:none !important; transform:none !important; } }
+@media (prefers-reduced-motion:reduce) { :is(.ui-button,.ui-field,.ui-button-spinner,.mobile-menu-sheet,.dashboard-orbit,.workspace-loading-spinner) { animation:none !important; transition:none !important; transform:none !important; } }
 
 /* Touch devices do not retain decorative hover lifts after tapping. */
 @media (hover:none) { .dashboard-shortcut:hover,.dashboard-metric:hover,.dashboard-primary-action:hover { transform:none !important; } }
 :root[data-motion="off"] :is(.dashboard-shortcut,.dashboard-metric,.dashboard-primary-action) { transition:none !important; transform:none !important; }
+:root[data-motion="off"] :is(.inventory-overview-grid > article,.inventory-overview-card,.inventory-category-card,.inventory-product-card,.page-reports section article) { transition:none !important; transform:none !important; }
 :root[data-motion="off"] .dashboard-page :is(.animate-pulse,.motion-safe\\:animate-pulse) { animation:none !important; }
 :root[data-motion="off"] .dashboard-page :is(.dashboard-primary-action,.dashboard-shortcut,.dashboard-advanced-details) :where(svg,span,summary) { transition:none !important; }
 @media (prefers-reduced-motion:reduce) {
