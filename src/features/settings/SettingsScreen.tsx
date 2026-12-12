@@ -363,7 +363,7 @@ export function SettingsScreen({ store, authorizedStores = [store], onStoreChang
 
   return (
     <main className="page-settings mx-auto w-full max-w-6xl px-3 py-5 sm:px-5 md:px-8">
-      <header className="rounded-[1.6rem] border border-slate-200/80 bg-white p-5 shadow-[0_12px_32px_rgba(16,36,58,0.045)] sm:p-6 dark:border-slate-700 dark:bg-[#0b2035]"><p className="text-xs font-extrabold tracking-wide text-[#C94D0B]">مركز التحكم</p><h1 className="mt-1 text-2xl font-black tracking-tight text-[#0F2A47] dark:text-slate-100 sm:text-[1.75rem]">الإعدادات</h1><p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500 dark:text-slate-400">إعدادات المحل اليومية منفصلة عن حسابات الموظفين وإجراءات حماية البيانات الحساسة.</p></header>
+      <header className="rounded-[1.6rem] border border-slate-200/80 bg-white p-5 shadow-[0_12px_32px_rgba(16,36,58,0.045)] sm:p-6 dark:border-slate-700 dark:bg-[#0b2035]"><p className="text-xs font-extrabold tracking-wide text-[#0F766E]">مركز التحكم</p><h1 className="mt-1 text-2xl font-black tracking-tight text-[#0F2A47] dark:text-slate-100 sm:text-[1.75rem]">الإعدادات</h1><p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500 dark:text-slate-400">إعدادات المحل اليومية منفصلة عن حسابات الموظفين وإجراءات حماية البيانات الحساسة.</p></header>
       <details id="appearance-settings" className="ui-surface p-5 space-y-4">
         <summary className="cursor-pointer font-bold">المظهر والتخصيص <span className="block mt-1 text-xs font-normal text-slate-500 dark:text-slate-400">الألوان، الوضع الليلي والنهاري</span></summary>
         {onThemeChange && <fieldset><legend className="mb-2 text-sm font-bold">وضع الألوان</legend><div className="grid grid-cols-3 gap-2">{(['light','dark','system'] as const).map(value => <button key={value} type="button" aria-pressed={themeMode === value} onClick={() => onThemeChange(value)} className={`ui-button ${themeMode === value ? 'ui-button-primary' : 'ui-button-secondary'}`}>{({light:'نهاري',dark:'ليلي',system:'تلقائي'})[value]}</button>)}</div></fieldset>}
@@ -381,7 +381,7 @@ export function SettingsScreen({ store, authorizedStores = [store], onStoreChang
           ['#daily-reminders', 'التذكيرات'],
           ['#backup-center', 'النسخ والاستيراد'],
           ['#data-protection', 'حماية البيانات'],
-        ].map(([href, label]) => <a key={href} href={href} className="flex min-h-12 items-center justify-center rounded-xl border border-slate-200 bg-white px-3 text-center text-xs font-bold text-[#0F2A47] transition hover:border-[#C94D0B] hover:bg-orange-50 sm:text-sm">{label}</a>)}
+        ].map(([href, label]) => <a key={href} href={href} className="flex min-h-12 items-center justify-center rounded-xl border border-slate-200 bg-white px-3 text-center text-xs font-bold text-[#0F2A47] transition hover:border-[#0F766E] hover:bg-teal-50 sm:text-sm">{label}</a>)}
       </nav>
 
       <section id="shop-settings" className="mt-5 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_10px_28px_rgba(16,36,58,0.04)] sm:p-6 dark:border-slate-700 dark:bg-[#0b2035]">
@@ -389,7 +389,7 @@ export function SettingsScreen({ store, authorizedStores = [store], onStoreChang
         <p className="mt-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm leading-6 text-amber-900">تنبيه: لا يمكن تغيير دور الحساب من هذه الشاشة. إنشاء محل هنا محلي فقط ولا يمثل إنشاء محل سحابي.</p>
         <p className="mt-2 text-lg">{store.name}</p>
         <div className="mt-4 grid gap-3 sm:grid-cols-2">
-          <select className="min-h-12 rounded-xl border border-slate-300 bg-white px-3 transition focus:border-[#C94D0B] focus:ring-4 focus:ring-orange-500/10 dark:border-slate-700 dark:bg-[#102b45]" value={store.id} onChange={(event) => {
+          <select className="min-h-12 rounded-xl border border-slate-300 bg-white px-3 transition focus:border-[#0F766E] focus:ring-4 focus:ring-teal-500/10 dark:border-slate-700 dark:bg-[#102b45]" value={store.id} onChange={(event) => {
             const next = stores.find((item) => item.id === event.target.value)
             if (next) void switchStore(next)
           }}>
@@ -510,7 +510,7 @@ export function SettingsScreen({ store, authorizedStores = [store], onStoreChang
 
         <div className="mt-3 flex flex-wrap gap-2">
           <button type="button" className="ui-button ui-button-primary" onClick={saveReminderTemplate}>حفظ نص التذكير</button>
-          <button type="button" className="min-h-11 rounded-xl border border-slate-300 px-4 font-bold text-[#0f2a47] transition hover:border-[#e8590c] hover:bg-orange-50" onClick={() => {
+          <button type="button" className="min-h-11 rounded-xl border border-slate-300 px-4 font-bold text-[#0f2a47] transition hover:border-[#0F766E] hover:bg-teal-50" onClick={() => {
             setDebtReminderTemplate(DEBT_REMINDER_DEFAULT_TEMPLATE)
             saveDebtReminderTemplate(store.id, DEBT_REMINDER_DEFAULT_TEMPLATE)
             setTemplateError('')
@@ -560,7 +560,7 @@ export function SettingsScreen({ store, authorizedStores = [store], onStoreChang
         <button
           type="button"
           disabled={persistentStorage}
-          className="mt-3 min-h-12 rounded-xl border border-[#e8590c] px-5 disabled:opacity-40"
+          className="mt-3 min-h-12 rounded-xl border border-[#0F766E] px-5 disabled:opacity-40"
           onClick={requestPersistentStorage}
         >
           طلب التخزين الدائم
