@@ -65,7 +65,7 @@ export function PendingOperationIntents({ intents, onDiscard, onAcknowledge }: P
               {intent.executionState === 'completed' ? (
                 <button type="button" aria-busy={discardingId === intent.id} disabled={discardingId === intent.id} onClick={() => { void acknowledge(intent) }} className="ui-button ui-button-secondary text-sm">{discardingId === intent.id ? 'جارٍ التأكيد…' : 'تأكيد استلام النتيجة'}</button>
               ) : (
-                <button type="button" aria-busy={discardingId === intent.id} disabled={discardingId === intent.id || intent.executionState !== 'needs_review'} onClick={() => { void discard(intent) }} className="ui-button border border-red-300 text-sm text-red-700 hover:bg-red-50 dark:border-red-800 dark:text-red-300 dark:hover:bg-red-950/40">{discardingId === intent.id ? 'جارٍ التحقق…' : 'حذف بعد التحقق'}</button>
+                <button type="button" aria-busy={discardingId === intent.id} disabled={discardingId === intent.id || intent.executionState !== 'needs_review'} onClick={() => { void discard(intent) }} className="ui-button ui-button-danger text-sm">{discardingId === intent.id ? 'جارٍ التحقق…' : 'حذف بعد التحقق'}</button>
               )}
             </div>
           </li>
