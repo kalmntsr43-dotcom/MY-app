@@ -79,7 +79,7 @@ const navigationGroups = [
     ],
   },
 ]
-const retailMobilePrimary = ['/', '/pos', '/products', '/cash']
+const retailMobilePrimary = ['/', '/pos', '/debts', '/cash']
 const restaurantMobilePrimary = ['/', '/pos', '/cash', '/reports']
 
 function DatabaseLifecycleNoticeBanner() {
@@ -467,10 +467,11 @@ export default function ShopWorkspace({ offlineAccess, onOfflineLock }: {
       title: store?.activity === 'restaurant' && group.title === 'إدارة البضاعة' ? 'مخزون ومستلزمات المطعم' : store?.activity === 'restaurant' && group.title === 'الرئيسية والبيع' ? 'إدارة المطعم' : group.title,
       items: group.items
         .filter((item) => item.to !== '/restaurant' &&
+          !(store?.role === 'cashier' && item.to === '/') &&
           !(offlineAccess && (item.to === '/settings' || item.to === '/employees' || item.to === '/staff-invitations')) &&
           (!store || canOpenWorkspaceRoute(store.role,item.to)))
         .map((item) => store?.activity === 'restaurant'
-          ? { ...item, ...(item.to === '/' ? { label: 'المطعم والطلبات', mobile: 'المطعم', icon: ChefHat } : item.to === '/products' ? { label: 'مكونات ومستلزمات المطعم', mobile: 'المكونات' } : item.to === '/purchases' ? { label: 'مشتريات المطعم' } : item.to === '/settings' ? { label: 'إعدادات المطعم' } : {}) }
+          ? { ...item, ...(item.to === '/' ? { label: 'الرئيسية', mobile: 'الرئيسية', icon: Home } : item.to === '/pos' ? { label: 'المطعم والطلبات', mobile: 'الطلبات', icon: ChefHat } : item.to === '/products' ? { label: 'مكونات ومستلزمات المطعم', mobile: 'المكونات' } : item.to === '/purchases' ? { label: 'مشتريات المطعم' } : item.to === '/settings' ? { label: 'إعدادات المطعم' } : {}) }
           : item),
     }))
     return isAdmin
@@ -482,7 +483,7 @@ export default function ShopWorkspace({ offlineAccess, onOfflineLock }: {
     () => visibleNavigation.find((item) => item.to === location.pathname) ?? visibleNavigation[0],
     [location.pathname, visibleNavigation],
   )
-  const mobilePrimary = store?.role==='cashier' ? (store.activity==='restaurant'?['/pos','/','/debts','/staff-invitations']:['/pos','/debts','/staff-invitations']) : store?.activity === 'restaurant' ? restaurantMobilePrimary : retailMobilePrimary
+  const mobilePrimary = store?.role==='cashier' ? ['/pos','/debts','/staff-invitations'] : store?.activity === 'restaurant' ? restaurantMobilePrimary : retailMobilePrimary
   const hasMoreActive = visibleNavigation.some((item) => !mobilePrimary.includes(item.to) && item.to === location.pathname)
   const headerRef = useRef<HTMLElement>(null)
   useEffect(() => {
@@ -662,9 +663,9 @@ export default function ShopWorkspace({ offlineAccess, onOfflineLock }: {
         <main id="workspace-content" className="min-w-0 flex-1 pb-24 lg:pb-8">
           <Suspense fallback={<LoadingWorkspace showDatabaseNotice={false} />}>
             {!canOpenWorkspaceRoute(store.role,location.pathname) ? <Navigate to={store.role==='cashier'&&store.activity!=='restaurant'?'/pos':'/'} replace /> : <Routes key={store.id + ':' + store.role}>
-              <Route path="/" element={store.activity === 'restaurant' ? <RestaurantScreen key={store.id} store={store} /> : store.role==='cashier' ? <Navigate to="/pos" replace /> : <HomeDashboard store={store} />} />
+              <Route path="/" element={store.role === 'cashier' ? <Navigate to="/pos" replace /> : <HomeDashboard key={store.id} store={store} />} />
               <Route path="/pos" element={store.activity === 'restaurant' ? <RestaurantScreen key={store.id} store={store} /> : <QuickSaleScreen store={store} />} />
-              <Route path="/restaurant" element={<Navigate to="/" replace />} />
+              <Route path="/restaurant" element={<Navigate to="/pos" replace />} />
               <Route path="/products" element={<ProductsScreen store={store} />} />
               <Route path="/purchases" element={<PurchasesScreen store={store} />} />
               <Route path="/inventory" element={<InventoryScreen store={store} />} />
