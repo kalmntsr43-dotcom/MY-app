@@ -1,6 +1,6 @@
 import { useOperationTarget } from '../../components/useOperationTarget'
 import { useEffect, useRef, useState } from 'react'
-import { ArrowDownLeft, ArrowUpLeft, Banknote, CheckCircle2, Clock3, Wallet } from 'lucide-react'
+import { ArrowDownLeft, ArrowUpLeft, Banknote, CheckCircle2, Clock3, Wallet, AlertTriangle } from 'lucide-react'
 import { db } from '../../data/db'
 import { acknowledgeCompletedOperationIntent, discardPendingOperationIntent, executeWithOperationIntent, listPendingOperationIntents } from '../../data/operationIntents'
 import type { OperationIntentRecord } from '../../data/db'
@@ -39,6 +39,9 @@ function cashMovementLabel(type: CashMovement['type']): string {
 export function CashScreen({ store }: Props) {
   useOperationTarget('record-expense')
   const [cash, setCash] = useState<CashAccount | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState('')
+  const loadRevision = useRef(0)
   const [movements, setMovements] = useState<CashMovement[]>([])
   const [movementFilter, setMovementFilter] = useState<'all' | 'in' | 'out'>('all')
   const [expenses, setExpenses] = useState<Expense[]>([])
@@ -57,17 +60,42 @@ export function CashScreen({ store }: Props) {
   const [recoveryRevision, setRecoveryRevision] = useState(0)
 
   async function reload() {
-    setCash(await db.cashAccounts.where('storeId').equals(store.id).first() ?? null)
-    setMovements(await db.cashMovements.where('storeId').equals(store.id).reverse().sortBy('createdAt'))
-    setExpenses(await db.expenses.where('storeId').equals(store.id).reverse().sortBy('createdAt'))
-    setClose(await db.dayCloses.where('storeId').equals(store.id).filter((item) => item.dateKey === adenDateKey()).first() ?? null)
+    const revision = ++loadRevision.current
+    const dateKey = adenDateKey()
+    setLoading(true)
+    setLoadError('')
+    try {
+      const [nextCash, nextMovements, nextExpenses, nextClose] = await db.transaction(
+        'r', [db.cashAccounts, db.cashMovements, db.expenses, db.dayCloses],
+        () => Promise.all([
+          db.cashAccounts.where('storeId').equals(store.id).first(),
+          db.cashMovements.where('storeId').equals(store.id).reverse().sortBy('createdAt'),
+          db.expenses.where('storeId').equals(store.id).reverse().sortBy('createdAt'),
+          db.dayCloses.where('storeId').equals(store.id).filter((item) => item.dateKey === dateKey).first(),
+        ]),
+      )
+      if (revision !== loadRevision.current) return
+      setCash(nextCash ?? null)
+      setMovements(nextMovements)
+      setExpenses(nextExpenses)
+      setClose(nextClose ?? null)
+    } catch (caught) {
+      if (revision === loadRevision.current) setLoadError(caught instanceof Error ? caught.message : 'تعذر تحميل بيانات الصندوق')
+    } finally {
+      if (revision === loadRevision.current) setLoading(false)
+    }
   }
 
   useEffect(() => {
-    void reload().catch((caught: unknown) => {
-      setError(caught instanceof Error ? caught.message : 'تعذر تحميل بيانات الصندوق')
-    })
+    void reload()
+    return () => { loadRevision.current += 1 }
   }, [store.id])
+
+  const dataReady = !loading && !loadError
+  const busy = savingAction !== null
+  const closingStatus = !dataReady ? (loading ? 'جارٍ التحقق' : 'غير متاح') : close ? 'تم إقفال اليوم' : 'اليوم مفتوح'
+  const balanceLabel = dataReady && cash ? formatMoney(cash.balance) : '—'
+  const openingLabel = dataReady && cash ? formatMoney(cash.openingBalance) : '—'
 
   useEffect(() => {
     let active = true
@@ -113,7 +141,8 @@ export function CashScreen({ store }: Props) {
   async function addExpense(withdrawal = false) {
     setError('')
     setSuccess('')
-    if (cashActionLock.current) return
+    if (cashActionLock.current || !dataReady) return
+    if (close && !pendingCashAction) { setError('اليوم مقفل؛ لا يمكن إضافة حركة جديدة لهذا اليوم'); return }
     if (pendingCashAction && pendingCashAction !== (withdrawal ? 'withdrawal' : 'expense')) {
       setError('أكمل نوع الحركة المحفوظة نفسه أو تجاهل المسودة أولاً')
       return
@@ -139,10 +168,10 @@ export function CashScreen({ store }: Props) {
       setCategory('')
       setNote('')
       setPendingCashAction(null)
+      setSuccess(withdrawal ? 'تم تسجيل السحب الشخصي' : 'تم تسجيل المصروف')
       const remainingIntents = (await listPendingOperationIntents(store.id)).filter((intent) => intent.operationType === 'expense' || intent.operationType === 'withdrawal')
       setPendingIntents(remainingIntents)
       if (remainingIntents.length > 0) setRecoveryRevision((value) => value + 1)
-      setSuccess(withdrawal ? 'تم تسجيل السحب الشخصي' : 'تم تسجيل المصروف')
       await reload()
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'تعذر حفظ العملية')
@@ -155,7 +184,7 @@ export function CashScreen({ store }: Props) {
   async function closeToday() {
     setError('')
     setSuccess('')
-    if (cashActionLock.current) return
+    if (cashActionLock.current || !dataReady || close || pendingCashAction) return
     if (!actual.trim()) {
       setError('أدخل النقد الفعلي بعد العد، حتى لو كان صفراً')
       return
@@ -165,6 +194,8 @@ export function CashScreen({ store }: Props) {
     try {
       const result = await closeDay(store.id, parseIntegerAmount(actual), closeNote)
       setClose(result)
+      setActual('')
+      setCloseNote('')
       setSuccess(`تم إقفال اليوم؛ الفرق ${formatMoney(result.difference)}`)
       await reload()
     } catch (caught) {
@@ -178,7 +209,7 @@ export function CashScreen({ store }: Props) {
   const displayedMovements = movements.filter((movement) => store.activity === 'restaurant' || movementFilter === 'all' || movement.direction === movementFilter)
 
   return (
-    <main className={`page-cash premium-finance-page mx-auto w-full max-w-6xl px-3 py-5 sm:px-5 md:px-8 ${store.activity !== 'restaurant' ? 'retail-layout-refined' : ''}`}>
+    <main dir="rtl" className={`page-cash premium-finance-page mx-auto w-full max-w-6xl px-3 py-5 sm:px-5 md:px-8 ${store.activity !== 'restaurant' ? 'retail-layout-refined' : ''}`}>
       <PendingOperationIntents intents={pendingIntents} onDiscard={discardPending} onAcknowledge={acknowledgeCompleted} />
       <header className="premium-page-header flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
         <div>
@@ -186,32 +217,38 @@ export function CashScreen({ store }: Props) {
           <h1 className="mt-1 text-3xl font-bold tracking-tight text-[#16324F] dark:text-slate-100">الصندوق</h1>
           <p className="mt-2 text-sm leading-7 text-slate-500 dark:text-slate-400">تابع الرصيد، سجّل المصروفات والسحوبات، وطابق النقد قبل نهاية اليوم.</p>
         </div>
-        <span className={close ? 'inline-flex w-fit items-center gap-2 rounded-full bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-700 dark:bg-emerald-400/10 dark:text-emerald-300' : 'inline-flex w-fit items-center gap-2 rounded-full bg-amber-50 px-3 py-2 text-xs font-bold text-amber-800 dark:bg-amber-400/10 dark:text-amber-300'}>
-          {close ? <CheckCircle2 size={15}/> : <Clock3 size={15}/>}
-          {close ? 'تم إقفال اليوم' : 'اليوم مفتوح'}
+        <span role="status" className={dataReady && close ? 'inline-flex w-fit items-center gap-2 rounded-full bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-700 dark:bg-emerald-400/10 dark:text-emerald-300' : 'inline-flex w-fit items-center gap-2 rounded-full bg-amber-50 px-3 py-2 text-xs font-bold text-amber-800 dark:bg-amber-400/10 dark:text-amber-300'}>
+          {dataReady && close ? <CheckCircle2 size={15} aria-hidden="true"/> : <Clock3 size={15} aria-hidden="true"/>}
+          {closingStatus}
         </span>
       </header>
 
-      <section className="mt-6 grid gap-3 md:grid-cols-[1.35fr_1fr_1fr]">
+      {loading && <p role="status" className="mt-4 rounded-xl border border-[var(--ds-line)] bg-[var(--ds-surface)] p-3 text-sm text-[var(--ds-muted)]">جارٍ تحميل أرصدة الصندوق وحركاته...</p>}
+      {loadError && <div role="alert" className="mt-4 flex flex-wrap items-center gap-3 rounded-xl border border-[var(--danger)] bg-[var(--ds-surface)] p-4">
+        <AlertTriangle size={20} className="shrink-0 text-[var(--danger)]" aria-hidden="true" />
+        <div className="min-w-0 flex-1"><p className="font-bold text-[var(--ds-ink)]">تعذر تحديث بيانات الصندوق</p><p className="mt-1 text-xs leading-6 text-[var(--ds-muted)]">لم يؤكد هذا الخطأ فشل أي عملية حفظ سابقة. أعد تحميل البيانات قبل المتابعة.</p></div>
+        <button type="button" disabled={busy || loading} onClick={() => void reload()} className="ui-button ui-button-secondary text-sm">إعادة تحميل البيانات</button>
+      </div>}
+      <section aria-label="ملخص الصندوق" aria-busy={loading} className="mt-6 grid gap-3 md:grid-cols-[1.35fr_1fr_1fr]">
         <article className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#16324F] to-[#0B6B65] p-5 text-white shadow-[0_16px_38px_rgba(22,50,79,.14)] sm:p-6">
           <div className="absolute -left-10 -top-16 h-44 w-44 rounded-full border border-white/10"/>
           <div className="relative">
             <div className="flex items-center gap-2 text-sm font-semibold text-white/75"><Wallet size={17}/> الرصيد الحالي في الصندوق</div>
-            <p className="mt-5 text-3xl font-bold tracking-tight tabular-nums">{formatMoney(cash?.balance ?? 0)}</p>
-            <p className="mt-2 text-xs text-white/65">الرصيد المتاح وفق الحركات المسجلة</p>
+            <p className="mt-5 break-words text-3xl font-black tracking-tight tabular-nums">{balanceLabel}</p>
+            <p className="mt-2 text-xs text-white/65">{dataReady && !cash ? 'لا يوجد حساب صندوق مسجل بعد' : 'الرصيد وفق الحركات المسجلة'}</p>
           </div>
         </article>
         <article className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-[#10243A]">
           <div className="grid h-10 w-10 place-items-center rounded-xl bg-[#EAF0F5] text-[#16324F] dark:bg-white/5 dark:text-slate-200"><Banknote size={19}/></div>
           <p className="mt-4 text-xs font-semibold text-slate-500 dark:text-slate-400">الرصيد الافتتاحي</p>
-          <p className="mt-2 text-xl font-bold tabular-nums text-[#16324F] dark:text-slate-100">{formatMoney(cash?.openingBalance ?? 0)}</p>
+          <p className="mt-2 break-words text-xl font-bold tabular-nums text-[var(--ds-ink)]">{openingLabel}</p>
         </article>
         <article className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-[#10243A]">
-          <div className={close ? 'grid h-10 w-10 place-items-center rounded-xl bg-emerald-50 text-emerald-700 dark:bg-emerald-400/10 dark:text-emerald-300' : 'grid h-10 w-10 place-items-center rounded-xl bg-amber-50 text-amber-700 dark:bg-amber-400/10 dark:text-amber-300'}>
-            {close ? <CheckCircle2 size={19}/> : <Clock3 size={19}/>}
+          <div className={dataReady && close ? 'grid h-10 w-10 place-items-center rounded-xl bg-emerald-50 text-emerald-700 dark:bg-emerald-400/10 dark:text-emerald-300' : 'grid h-10 w-10 place-items-center rounded-xl bg-amber-50 text-amber-700 dark:bg-amber-400/10 dark:text-amber-300'}>
+            {dataReady && close ? <CheckCircle2 size={19} aria-hidden="true"/> : <Clock3 size={19} aria-hidden="true"/>}
           </div>
           <p className="mt-4 text-xs font-semibold text-slate-500 dark:text-slate-400">إقفال اليوم</p>
-          <p className="mt-2 text-xl font-bold text-[#16324F] dark:text-slate-100">{close ? 'مكتمل' : 'بانتظار المطابقة'}</p>
+          <p className="mt-2 text-xl font-bold text-[#16324F] dark:text-slate-100">{!dataReady ? '—' : close ? 'مكتمل' : 'بانتظار المطابقة'}</p>
         </article>
       </section>
 
@@ -221,29 +258,31 @@ export function CashScreen({ store }: Props) {
           <h2 id="record-expense-title" className="mt-1 text-lg font-bold text-[var(--ds-ink)]">تسجيل مصروف أو سحب شخصي</h2>
           <p className="mt-1 text-xs leading-6 text-[var(--ds-muted)]">سجّل مصروف المحل من الزر الرئيسي، أو اختر السحب الشخصي إذا كان المبلغ لا يخص مصروفات النشاط.</p>
         </div>
+        {dataReady && close && !pendingCashAction && <p role="status" className="mb-3 rounded-xl bg-[var(--ds-surface-soft)] p-3 text-sm text-[var(--ds-muted)]">اليوم مقفل؛ لا يمكن إضافة حركة جديدة لهذا اليوم.</p>}
+        {pendingCashAction && <p role="status" className="mb-3 rounded-xl border border-[var(--warning)] bg-[var(--ds-surface)] p-3 text-sm text-[var(--ds-ink)]">عملية معلقة: {pendingCashAction === 'expense' ? 'مصروف' : 'سحب شخصي'}. راجع المسودة قبل إعادة المحاولة.</p>}
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.2fr)]">
           <label className="text-xs font-semibold text-[var(--ds-ink)]">المبلغ · ر.ي
-            <input inputMode="numeric" className="ui-field mt-2 text-sm" placeholder="أدخل المبلغ" value={amount} onChange={(event) => setAmount(event.target.value)} />
+            <input inputMode="numeric" className="ui-field mt-2 text-sm" placeholder="أدخل المبلغ" value={amount} disabled={busy || !dataReady} onChange={(event) => setAmount(event.target.value)} />
           </label>
           <label className="text-xs font-semibold text-[var(--ds-ink)]">تصنيف المصروف
-            <input className="ui-field mt-2 text-sm" placeholder="مثلاً: كهرباء أو نقل" value={category} onChange={(event) => setCategory(event.target.value)} />
+            <input className="ui-field mt-2 text-sm" placeholder="مثلاً: كهرباء أو نقل" value={category} disabled={busy || !dataReady || pendingCashAction === 'withdrawal'} onChange={(event) => setCategory(event.target.value)} />
           </label>
           <label className="text-xs font-semibold text-[var(--ds-ink)]">ملاحظة (اختياري)
-            <input className="ui-field mt-2 text-sm" placeholder="تفاصيل إضافية" value={note} onChange={(event) => setNote(event.target.value)} />
+            <input className="ui-field mt-2 text-sm" placeholder="تفاصيل إضافية" value={note} disabled={busy || !dataReady} onChange={(event) => setNote(event.target.value)} />
           </label>
           <div className="grid grid-cols-1 gap-2 sm:col-span-2 sm:grid-cols-2 xl:col-span-3">
-            <button type="button" disabled={savingAction !== null || pendingCashAction === 'withdrawal'} aria-busy={savingAction === 'expense'} className="ui-button ui-button-primary" onClick={() => void addExpense(false)}>{savingAction === 'expense' && <span className="ui-button-spinner" aria-hidden="true" />}{savingAction === 'expense' ? 'جارٍ الحفظ...' : 'تسجيل مصروف'}</button>
-            <button type="button" disabled={savingAction !== null || pendingCashAction === 'expense'} aria-busy={savingAction === 'withdrawal'} className="ui-button ui-button-danger" onClick={() => void addExpense(true)}>{savingAction === 'withdrawal' && <span className="ui-button-spinner" aria-hidden="true" />}{savingAction === 'withdrawal' ? 'جارٍ الحفظ...' : 'سحب شخصي'}</button>
+            <button type="button" disabled={busy || !dataReady || (Boolean(close) && !pendingCashAction) || pendingCashAction === 'withdrawal'} aria-busy={savingAction === 'expense'} className="ui-button ui-button-primary" onClick={() => void addExpense(false)}>{savingAction === 'expense' && <span className="ui-button-spinner" aria-hidden="true" />}{savingAction === 'expense' ? 'جارٍ الحفظ...' : 'تسجيل مصروف'}</button>
+            <button type="button" disabled={busy || !dataReady || (Boolean(close) && !pendingCashAction) || pendingCashAction === 'expense'} aria-busy={savingAction === 'withdrawal'} className="ui-button ui-button-danger" onClick={() => void addExpense(true)}>{savingAction === 'withdrawal' && <span className="ui-button-spinner" aria-hidden="true" />}{savingAction === 'withdrawal' ? 'جارٍ الحفظ...' : 'سحب شخصي'}</button>
           </div>
         </div>
       </section>
 
-      <section className="mt-5 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-[#10243A] sm:p-6">
+      <section className="ui-surface mt-5 min-w-0 rounded-3xl p-4 sm:p-6" aria-labelledby="cash-close-title">
         <div className="flex items-start gap-3">
           <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#E8F4F2] text-[#0B6B65] dark:bg-emerald-400/10"><CheckCircle2 size={19}/></span>
-          <div><h2 className="font-bold text-[#16324F] dark:text-slate-100">مطابقة وإقفال اليوم</h2><p className="mt-1 text-xs leading-6 text-slate-500 dark:text-slate-400">قارن الرصيد المتوقع بالنقد الموجود فعلياً في الصندوق.</p></div>
+          <div><h2 id="cash-close-title" className="font-bold text-[var(--ds-ink)]">مطابقة وإقفال اليوم</h2><p className="mt-1 text-xs leading-6 text-slate-500 dark:text-slate-400">قارن الرصيد المتوقع بالنقد الموجود فعلياً في الصندوق.</p></div>
         </div>
-        {close ? (
+        {!dataReady ? <p className="mt-4 text-sm text-[var(--ds-muted)]">تظهر تفاصيل الإقفال بعد تحميل البيانات.</p> : close ? (
           <div className="mt-5 grid gap-3 sm:grid-cols-3">
             {[['الرصيد المتوقع', close.expectedCash], ['الرصيد الفعلي', close.actualCash], ['الفرق', close.difference]].map(([label, value]) => (
               <div key={String(label)} className="rounded-2xl bg-slate-50 p-4 dark:bg-white/5"><p className="text-xs text-slate-500 dark:text-slate-400">{label}</p><p className="mt-2 font-bold tabular-nums text-[#16324F] dark:text-slate-100">{formatMoney(Number(value))}</p></div>
@@ -252,12 +291,12 @@ export function CashScreen({ store }: Props) {
         ) : (
           <div className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-[1fr_1.3fr_auto]">
             <label className="text-xs font-semibold text-slate-600 dark:text-slate-300">النقد الفعلي الموجود · ر.ي
-              <input inputMode="numeric" className="ui-field mt-2 text-sm" placeholder="عدّ النقد وأدخل المبلغ" value={actual} onChange={(event) => setActual(event.target.value)} />
+              <input inputMode="numeric" className="ui-field mt-2 text-sm" placeholder="عدّ النقد وأدخل المبلغ" value={actual} disabled={busy || !dataReady || Boolean(pendingCashAction)} onChange={(event) => setActual(event.target.value)} />
             </label>
             <label className="text-xs font-semibold text-slate-600 dark:text-slate-300">ملاحظة الإقفال
-              <input className="ui-field mt-2 text-sm" placeholder="ملاحظة اختيارية" value={closeNote} onChange={(event) => setCloseNote(event.target.value)} />
+              <input className="ui-field mt-2 text-sm" placeholder="ملاحظة اختيارية" value={closeNote} disabled={busy || !dataReady || Boolean(pendingCashAction)} onChange={(event) => setCloseNote(event.target.value)} />
             </label>
-            <button type="button" disabled={savingAction !== null} aria-busy={savingAction === 'close'} className="ui-button ui-button-primary self-end " onClick={closeToday}>{savingAction === 'close' && <span className="ui-button-spinner" aria-hidden="true" />}{savingAction === 'close' ? 'جارٍ إقفال اليوم...' : 'مطابقة وإقفال اليوم'}</button>
+            <button type="button" disabled={busy || !dataReady || Boolean(pendingCashAction)} aria-busy={savingAction === 'close'} className="ui-button ui-button-primary self-end " onClick={closeToday}>{savingAction === 'close' && <span className="ui-button-spinner" aria-hidden="true" />}{savingAction === 'close' ? 'جارٍ إقفال اليوم...' : 'مطابقة وإقفال اليوم'}</button>
           </div>
         )}
       </section>
@@ -266,16 +305,16 @@ export function CashScreen({ store }: Props) {
       {success && <p className="mt-4 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm leading-7 text-emerald-800 dark:border-emerald-900/50 dark:bg-emerald-950/30 dark:text-emerald-200" role="status">{success}</p>}
 
       <section className="mt-7">
-        <div className="mb-3 flex items-center justify-between gap-3">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
           <div><h2 className="font-bold text-[#16324F] dark:text-slate-100">حركات الصندوق</h2><p className="mt-1 text-xs text-slate-500 dark:text-slate-400">سجل واضح لكل مبلغ دخل أو خرج</p></div>
-          <div className="flex items-center gap-2"><span className="rounded-full bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-600 dark:bg-white/5 dark:text-slate-300">{displayedMovements.length} حركة</span><button type="button" onClick={() => void reload()} className="ui-button ui-button-secondary text-xs">تحديث الحركات</button></div>
+          <div className="flex items-center gap-2"><span className="rounded-full bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-600 dark:bg-white/5 dark:text-slate-300">{dataReady ? `${displayedMovements.length} حركة` : '—'}</span><button type="button" disabled={busy || loading} onClick={() => void reload()} className="ui-button ui-button-secondary text-xs">تحديث الحركات</button></div>
         </div>
-        {store.activity !== 'restaurant' && movements.length > 0 && (
+        {dataReady && store.activity !== 'restaurant' && movements.length > 0 && (
           <div className="mb-3 flex flex-wrap gap-2" role="group" aria-label="تصفية حركات الصندوق">
             {([{ id: 'all', label: 'كل الحركات' }, { id: 'in', label: 'الأموال الداخلة' }, { id: 'out', label: 'الأموال الخارجة' }] as const).map((item) => <button key={item.id} type="button" aria-pressed={movementFilter === item.id} onClick={() => setMovementFilter(item.id)} className={`ui-button ${movementFilter === item.id ? 'ui-button-primary' : 'ui-button-secondary'}`}>{item.label}</button>)}
           </div>
         )}
-        {movements.length > 0 && displayedMovements.length === 0 ? <p role="status" className="rounded-xl border border-dashed p-4 text-sm text-slate-500">لا توجد حركات مطابقة.</p> : movements.length === 0 ? (
+        {!dataReady ? <p className="rounded-xl border border-[var(--ds-line)] p-4 text-sm text-[var(--ds-muted)]">سجل الحركات غير متاح حتى يكتمل تحميل البيانات.</p> : movements.length > 0 && displayedMovements.length === 0 ? <p role="status" className="rounded-xl border border-dashed p-4 text-sm text-slate-500">لا توجد حركات مطابقة.</p> : movements.length === 0 ? (
           <p className="rounded-2xl border border-dashed border-slate-300 bg-white p-7 text-center text-sm leading-7 text-slate-500 dark:border-slate-700 dark:bg-[#10243A]">لم تُسجل حركات بعد. ستظهر هنا المبيعات النقدية والمشتريات والمصروفات والتسديدات والسحوبات.</p>
         ) : (
           <div className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-[#10243A]">
@@ -285,7 +324,7 @@ export function CashScreen({ store }: Props) {
                   <span className={movement.direction === 'in' ? 'grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-emerald-50 text-emerald-700 dark:bg-emerald-400/10 dark:text-emerald-300' : 'grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-rose-50 text-rose-700 dark:bg-rose-400/10 dark:text-rose-300'}>
                     {movement.direction === 'in' ? <ArrowDownLeft size={18}/> : <ArrowUpLeft size={18}/>}
                   </span>
-                  <div className="min-w-0"><p className="truncate text-sm font-semibold text-slate-800 dark:text-slate-100">{movement.description}</p><p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{movement.dateKey} · {cashMovementLabel(movement.type)}</p></div>
+                  <div className="min-w-0"><p className="break-words text-sm font-semibold text-[var(--ds-ink)]">{movement.description}</p><p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{movement.dateKey} · {cashMovementLabel(movement.type)}</p></div>
                 </div>
                 <p className={movement.direction === 'in' ? 'shrink-0 text-sm font-bold tabular-nums text-emerald-700 dark:text-emerald-300' : 'shrink-0 text-sm font-bold tabular-nums text-rose-700 dark:text-rose-300'}>{movement.direction === 'in' ? '+' : '−'}{formatMoney(movement.amount)}</p>
               </article>
@@ -294,7 +333,7 @@ export function CashScreen({ store }: Props) {
         )}
       </section>
 
-      {expenses.length > 0 && (
+      {dataReady && expenses.length > 0 && (
         <section className="mt-7">
           <div className="mb-3"><h2 className="font-bold text-[#16324F] dark:text-slate-100">المصروفات المسجلة</h2><p className="mt-1 text-xs text-slate-500 dark:text-slate-400">تفاصيل المصروفات التي أُدخلت للمحل</p></div>
           <div className="grid gap-2 sm:grid-cols-2">
