@@ -2,9 +2,11 @@ import { describe, expect, it } from 'vitest'
 
 const sourceFiles = import.meta.glob([
   './ShopWorkspace.tsx',
+  './components/useDialogFocus.ts',
   './features/home/HomeDashboard.tsx',
 ], { eager: true, query: '?raw', import: 'default' })
 const workspace = sourceFiles['./ShopWorkspace.tsx'] as string
+const dialog = sourceFiles['./components/useDialogFocus.ts'] as string
 const dashboard = sourceFiles['./features/home/HomeDashboard.tsx'] as string
 
 describe('phase 6.1 merchant navigation and home experience', () => {
@@ -18,7 +20,7 @@ describe('phase 6.1 merchant navigation and home experience', () => {
   })
 
   it('keeps the most-used destinations directly available on mobile', () => {
-    expect(workspace).toContain("const retailMobilePrimary = ['/', '/pos', '/products', '/cash']")
+    expect(workspace).toContain("const retailMobilePrimary = ['/', '/pos', '/debts', '/cash']")
     expect(workspace).toContain("const restaurantMobilePrimary = ['/', '/pos', '/cash', '/reports']")
     expect(workspace).toContain("store?.activity === 'restaurant' ? restaurantMobilePrimary : retailMobilePrimary")
     expect(workspace).toContain('aria-label="التنقل السريع"')
@@ -27,11 +29,12 @@ describe('phase 6.1 merchant navigation and home experience', () => {
   })
 
   it('provides an accessible, dismissible more-sections menu', () => {
-    expect(workspace).toContain('aria-expanded={moreOpen}')
-    expect(workspace).toContain('aria-controls="mobile-more-menu"')
+    expect(workspace).toContain('aria-expanded={moreVisible}')
+    expect(workspace).toContain('aria-controls={moreVisible ? "mobile-more-menu" : undefined}')
     expect(workspace).toContain('role="dialog"')
     expect(workspace).toContain('aria-modal="true"')
-    expect(workspace).toContain("event.key === 'Escape'")
+    expect(workspace).toContain('useDialogFocus(moreVisible')
+    expect(dialog).toContain("event.key === 'Escape'")
     expect(workspace).toContain('aria-label="إغلاق قائمة الأقسام"')
   })
 
@@ -40,15 +43,15 @@ describe('phase 6.1 merchant navigation and home experience', () => {
   })
 
   it('keeps the primary sale action prominent on the home screen', () => {
-    expect(dashboard).toContain('ابدأ البيع الآن')
-    expect(dashboard).toContain('to="/pos"')
-    expect(dashboard).toContain('نظرة سريعة على المحل')
+    expect(dashboard).toContain('سجّل بيعاً')
+    expect(dashboard).toContain("id: 'sale', route: '/pos', to: '/pos'")
+    expect(dashboard).toContain('ملخص حركة اليوم')
   })
 
   it('keeps advanced financial figures out of the primary dashboard and available on demand', () => {
     expect(dashboard).toContain('تفاصيل إضافية لمن يحتاجها')
     expect(dashboard).toContain("['الربح التقديري اليوم', 'ديون العملاء', 'مستحقات الموردين']")
-    expect(dashboard).toContain('إدارة الديون والمستحقات')
+    expect(dashboard).toContain('فتح التقارير التفصيلية')
     expect(dashboard).not.toContain('أمور تستحق المتابعة')
   })
 
