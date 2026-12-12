@@ -6,6 +6,7 @@ import { formatMoney } from '../../domain/money'
 import { loadEmployeeCloudBundle } from '../../data/employeeCloud'
 import type { Store } from '../../domain/types'
 import { buildReportCsv } from './reportCsv'
+import { ReportTrendInspector } from './ReportTrendInspector'
 
 interface Props { store: Store }
 
@@ -40,6 +41,7 @@ export function ReportsScreen({ store }: Props) {
   })
   const [reportOptionsOpen, setReportOptionsOpen] = useState(false)
   const [trendDetailsOpen, setTrendDetailsOpen] = useState(false)
+  const [trendSelection, setTrendSelection] = useState<{ request: string; key: string } | null>(null)
   useEffect(() => {
     try { window.localStorage.setItem('daftar-report-details-v1:' + store.id, String(showAdvancedReports)) } catch { /* Keep the report usable when storage is unavailable. */ }
   }, [store.id, showAdvancedReports])
@@ -192,6 +194,12 @@ export function ReportsScreen({ store }: Props) {
     }
   }, [store.activity, report])
   const trendPoints = report?.dailyTrend ?? []
+  const selectedTrendIndex = Math.max(0, trendSelection?.request === requestKey ? trendPoints.findIndex(item => item.key === trendSelection.key) : trendPoints.length - 1)
+  const selectedTrend = trendPoints[selectedTrendIndex]
+  const selectTrend = (index: number) => {
+    const point = trendPoints[index]
+    if (point) setTrendSelection({ request: requestKey, key: point.key })
+  }
   const chartWidth = Math.max(640, Math.min(2400, trendPoints.length * 76))
   const chartLabelStep = Math.max(1, Math.ceil(trendPoints.length / Math.max(1, Math.floor((chartWidth - 146) / 100))))
   const retailMarkerStep = Math.max(1, Math.ceil(trendPoints.length / 120))
@@ -226,7 +234,7 @@ export function ReportsScreen({ store }: Props) {
   const categoryZeroPercent = categoryProfitMin === 0 ? 0 : categoryProfitMax / categoryProfitSpan * 100
 
   return (
-    <main className={`page-reports mx-auto w-full max-w-6xl px-3 py-5 sm:px-5 md:px-8 ${store.activity !== 'restaurant' ? 'retail-report-refined' : ''}`}>
+    <main dir="rtl" className={`page-reports mx-auto w-full max-w-6xl px-3 py-5 sm:px-5 md:px-8 ${store.activity !== 'restaurant' ? 'retail-report-refined' : ''}`}>
       <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="text-xs font-bold tracking-wide text-[#0B6B65]">الصورة المالية للمحل · {store.name} · {activityLabels[store.activity]}</p>
@@ -276,7 +284,7 @@ export function ReportsScreen({ store }: Props) {
 
           {store.activity !== 'restaurant' && (
             <nav aria-label="أقسام التقرير" className="mt-4 flex flex-wrap gap-2 print:hidden">
-              {([{ id: 'report-financial-summary', label: 'الملخص المالي' }, ...(showAdvancedReports ? [{ id: 'report-trends', label: 'اتجاه المبيعات' }, { id: 'report-cashflow', label: 'حركة النقد' }] : [])]).map((item) => <button key={item.id} type="button" className="ui-button ui-button-secondary" onClick={() => { const target = document.getElementById(item.id); const reduceMotion = document.documentElement.dataset.motion === 'off' || window.matchMedia('(prefers-reduced-motion: reduce)').matches; target?.scrollIntoView({ block: 'start', behavior: reduceMotion ? 'instant' : 'auto' }); target?.focus({ preventScroll: true }) }}>{item.label}</button>)}
+              {([{ id: 'report-financial-summary', label: 'الملخص المالي' }, { id: 'report-trends', label: 'اتجاه المبيعات' }, ...(showAdvancedReports ? [{ id: 'report-cashflow', label: 'حركة النقد' }] : [])]).map((item) => <button key={item.id} type="button" className="ui-button ui-button-secondary" onClick={() => { const target = document.getElementById(item.id); const reduceMotion = document.documentElement.dataset.motion === 'off' || window.matchMedia('(prefers-reduced-motion: reduce)').matches; target?.scrollIntoView({ block: 'start', behavior: reduceMotion ? 'instant' : 'auto' }); target?.focus({ preventScroll: true }) }}>{item.label}</button>)}
             </nav>
           )}
           <section className="mt-4 rounded-2xl border border-teal-200 bg-teal-50/70 p-3 dark:border-teal-900/60 dark:bg-teal-950/20">
@@ -295,7 +303,101 @@ export function ReportsScreen({ store }: Props) {
                 عرض التفاصيل المالية والمخزون المتقدمة
               </label>
             )}
-            {!showAdvancedReports && <p className="mt-2 text-[11px] text-slate-500 dark:text-slate-400">التفاصيل مثل الداخل والخارج والمقارنات وحركة المخزون مخفية حالياً لتبقى الشاشة سهلة.</p>}
+            {!showAdvancedReports && <p className="mt-2 text-[11px] text-slate-500 dark:text-slate-400">الرسم الأساسي والملخص المالي متاحان دائماً. يمكنك إظهار المقارنات وحركة النقد والمخزون من الإعدادات.</p>}
+          </section>
+
+          {report.unresolvedCancellationCount > 0 && <p role="alert" className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">تعذر تحديد تاريخ عكس {report.unresolvedCancellationCount} فاتورة ملغاة من السجلات. استُبعدت مؤقتاً من الأرقام؛ التقرير التاريخي يحتاج إلى مراجعة قبل الاعتماد.</p>}
+          {(report.periodClosingCustomerDebt === null || report.periodClosingSupplierDebt === null) && <p role="alert" className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">تعذر مطابقة بعض الديون التاريخية مع سجلاتها؛ الأرصدة غير المتاحة لم تُقدّر أو تستبدل بالرصيد الحالي.</p>}
+          {report.payrollSyncMismatch && <p role="alert" className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">سجل الأجور السحابي لا يطابق النسخة المالية المحلية بعد. زامن المحل وأعد تحميل التقرير؛ الربح بعد الأجور غير متاح مؤقتاً.</p>}
+          {!report.cashLedgerMatchesBalance && <p role="alert" className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">رصيد الصندوق الحالي لا يتطابق مع سجل الحركات. فرق المطابقة: {formatMoney(report.cashLedgerDifference)}. الأرصدة التاريخية محسوبة من الحركات المسجلة وتحتاج إلى مراجعة قبل الاعتماد.</p>}
+          <section id="report-financial-summary" tabIndex={-1} className="mt-3 grid gap-3 lg:grid-cols-[1.35fr_1fr]">
+            <article className="relative min-w-0 overflow-hidden rounded-3xl bg-gradient-to-br from-[#16324F] via-[#1D4564] to-[#0B6B65] p-5 text-white shadow-[0_18px_42px_rgba(22,50,79,.16)] sm:p-7">
+              <div aria-hidden="true" className="pointer-events-none absolute -start-12 -top-16 h-48 w-48 rounded-full border border-white/10"/>
+              <div aria-hidden="true" className="pointer-events-none absolute -bottom-24 end-1/3 h-56 w-56 rounded-full border border-white/10"/>
+              <div className="relative">
+                <div className="flex items-center gap-2 text-sm font-semibold text-white/75"><TrendingUp size={17} aria-hidden="true" className="shrink-0"/> {report.profitAvailable ? 'صافي الربح التقديري قبل الأجور' : 'الربح الكلي غير متاح حالياً'}</div>
+                <p className="mt-4 break-words text-3xl font-bold tracking-tight tabular-nums sm:text-4xl">{report.profitAvailable ? formatMoney(report.profit) : 'غير متاح'}</p>
+                <p className="mt-2 text-xs text-white/75">{report.profitAvailable ? 'لا يشمل استحقاقات أجور الموظفين من سجل الأجور المستقل.' : 'توجد مبيعات أو مرتجعات لا تتوفر لها تكلفة موثقة؛ لن نعرض ربحاً أو خسارة كلية غير دقيقة.'}</p>
+                {report.profitAfterPayroll !== null && report.profitAfterPayroll < 0 && <p role="status" className="mt-2 rounded-lg bg-white/15 p-2 text-sm">بعد احتساب الأجور توجد خسارة تقديرية قدرها {formatMoney(Math.abs(report.profitAfterPayroll))}. هذا الحساب لا يصرف أي مبلغ من الصندوق.</p>}
+                <p className="mt-3 max-w-sm text-xs leading-6 text-white/70">{report.profitAvailable ? 'قيمة تقديرية للفترة المحددة، تعتمد على تكاليف الأصناف والمصروفات المسجلة.' : store.activity === 'restaurant' ? 'أكمل تسجيل تكاليف الوصفات والمكونات حتى يصبح حساب الربح الكلي ممكناً.' : 'راجع تكاليف الأصناف المسجلة حتى يصبح تقدير الربح أكثر دقة.'}</p>
+                <div className="mt-6 flex flex-wrap gap-x-6 gap-y-2 border-t border-white/15 pt-4">
+                  <div><p className="text-[11px] text-white/65">المبيعات الصافية</p><p className="mt-1 break-words text-lg font-bold tabular-nums">{formatMoney(report.sales)}</p></div>
+                  <div><p className="text-[11px] text-white/65">قبل المرتجعات والإلغاءات</p><p className="mt-1 break-words text-lg font-bold tabular-nums">{formatMoney(report.grossSales)}</p></div>
+                </div>
+              </div>
+            </article>
+            <article className="ui-surface min-w-0 rounded-3xl p-5 sm:p-6">
+              <div className="flex items-center justify-between gap-3">
+                <div><p className="text-sm font-semibold text-slate-500 dark:text-slate-400">حركة المبيعات</p><p className="mt-2 break-words text-2xl font-bold tabular-nums text-[var(--ds-ink)]">{formatMoney(report.sales)}</p></div>
+                <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-[var(--control-soft)] text-[var(--control-primary)]"><Banknote size={22} aria-hidden="true"/></span>
+              </div>
+              <div className="mt-6 grid grid-cols-2 gap-3 border-t border-slate-100 pt-4 dark:border-slate-700">
+                <div><p className="text-xs text-slate-500">المرتجعات والإلغاءات</p><p className="mt-1 break-words font-bold tabular-nums text-[var(--ds-ink)]">{formatMoney(report.returnedSales)}</p></div>
+                <div><p className="text-xs text-slate-500">رصيد الصندوق</p><p className="mt-1 break-words font-bold tabular-nums text-[var(--ds-ink)]">{formatMoney(report.cashBalance)}</p></div>
+              </div>
+            </article>
+          </section>
+
+          <section className="ui-surface mt-6 min-w-0 rounded-2xl p-4">
+            <h2 className="text-base font-bold">ملخص الوضع المالي الحالي</h2>
+            <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">هذه أرصدة اليوم وليست أرباح الفترة المحددة.</p>
+            <div className="mt-4 grid gap-3 sm:grid-cols-3">
+              <div><p className="text-sm">النقد الموجود في الصندوق</p><p className="break-words font-bold tabular-nums text-[var(--ds-ink)]">{formatMoney(report.cashBalance)}</p></div>
+              <div><p className="text-sm">فلوس لك عند العملاء</p><p className="break-words font-bold tabular-nums text-[var(--ds-ink)]">{formatMoney(report.currentCustomerDebt)}</p></div>
+              <div><p className="text-sm">فلوس عليك للموردين</p><p className="break-words font-bold tabular-nums text-[var(--ds-ink)]">{formatMoney(report.currentSupplierDebt)}</p></div>
+            </div>
+            {report.currentSupplierDebt > report.cashBalance && <p className="mt-3 text-sm text-amber-700 dark:text-amber-300">النقد الحالي لا يكفي لسداد جميع ديون الموردين دفعة واحدة.</p>}
+            <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">ديون العملاء ليست نقداً متاحاً للصرف. هذا الملخص لا يشمل جميع الالتزامات مثل الأجور المستحقة، ولا يحدد مبلغاً آمناً للسحب.</p>
+          </section>
+
+          <section id="report-trends" tabIndex={-1} aria-labelledby="report-trend-title" className="report-chart-panel ui-surface mt-6 min-w-0 overflow-hidden rounded-[26px] p-4 sm:p-6">
+            <div className="flex flex-wrap items-start justify-between gap-4">
+              <div>
+                <p className="text-[11px] font-extrabold tracking-[.14em] text-[var(--ds-brand)]">تحليل الأداء</p>
+                <h2 id="report-trend-title" className="mt-1 text-xl font-black text-[#16324F] dark:text-slate-100">نبض التجارة</h2>
+                <p className="mt-1 text-xs leading-6 text-slate-500 dark:text-slate-400">قارن حركة المبيعات والمصروفات والربح التقديري ضمن الفترة المختارة.</p>
+              </div>
+              <div className="min-w-0 rounded-2xl bg-[var(--ds-surface-soft)] px-4 py-2 text-end">
+                <p className="text-[10px] font-bold text-slate-500">إجمالي المبيعات الصافية</p>
+                <p className="mt-1 break-words text-lg font-black tabular-nums text-[var(--report-sales)]">{formatMoney(report.sales)}</p>
+              </div>
+            </div>
+            <div className="mt-5 flex flex-wrap gap-2 print:hidden" role="group" aria-label="إظهار خطوط الرسم">
+              <button type="button" aria-pressed={visibleTrend.sales} disabled={visibleTrend.sales && !visibleTrend.expenses && !profitTrendVisible} onClick={() => setVisibleTrend(value => ({ ...value, sales: !value.sales }))} className={`report-series-toggle ${visibleTrend.sales ? 'is-active report-series-sales' : ''}`}><span aria-hidden="true"/>المبيعات</button>
+              <button type="button" aria-pressed={visibleTrend.expenses} disabled={visibleTrend.expenses && !visibleTrend.sales && !profitTrendVisible} onClick={() => setVisibleTrend(value => ({ ...value, expenses: !value.expenses }))} className={`report-series-toggle ${visibleTrend.expenses ? 'is-active report-series-expenses' : ''}`}><span aria-hidden="true"/>المصروفات</button>
+              <button type="button" aria-pressed={profitTrendVisible} disabled={!report.profitAvailable || (visibleTrend.profit && !visibleTrend.sales && !visibleTrend.expenses)} onClick={() => setVisibleTrend(value => ({ ...value, profit: !value.profit }))} className={`report-series-toggle ${profitTrendVisible ? 'is-active report-series-profit' : ''}`}><span aria-hidden="true"/>الربح التقديري</button>
+            </div>
+            {trendPoints.length === 0 ? (
+              <p className="mt-5 rounded-2xl border border-dashed border-[var(--ds-line)] p-8 text-center text-sm text-[var(--ds-muted)]">لا توجد بيانات زمنية لهذه الفترة.</p>
+            ) : (
+              <div className="report-chart-scroll mt-4 min-w-0 max-w-full overflow-x-auto" tabIndex={0} role="region" aria-label="منطقة الرسم البياني القابلة للتمرير">
+                <svg role="img" aria-label="اتجاه المبيعات والمصروفات والربح التقديري؛ اختر الفترة من أدوات القراءة أسفل الرسم" aria-describedby="report-trend-description" viewBox={`0 0 ${chartWidth} ${chartHeight}`} width="100%" style={{ minWidth: chartWidth + 'px' }} className="report-trend-svg block" direction="ltr">
+                  {[0, 1, 2, 3].map(index => { const value = chartMax - chartSpan * index / 3; const y = 34 + index * 50; return <g key={index}><line x1={chartLeft - 6} x2={chartWidth-24} y1={y} y2={y} stroke="currentColor" opacity=".10" strokeDasharray={index===3 ? '0' : '3 6'}/><text x={chartLeft - 12} y={y+4} textAnchor="end" fontSize="11" fill="currentColor" opacity=".85">{formatMoney(Math.round(value))}</text></g> })}
+                  {visibleTrend.sales && <><polygon points={`${chartX(0)},${chartZeroY} ${chartLine(trendPoints.map(item=>item.netSales))} ${chartX(trendPoints.length-1)},${chartZeroY}`} fill="var(--report-sales)" opacity=".12"/><polyline points={chartLine(trendPoints.map(item=>item.netSales))} fill="none" stroke="var(--report-sales)" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round"/>{trendPoints.map((item,index)=>showTrendMarker(index) ? <g key={'s'+item.key}><circle cx={chartX(index)} cy={chartY(item.netSales)} r="5" fill="var(--report-sales)" stroke="var(--ds-surface)" strokeWidth="2"><title>{item.label} — المبيعات: {formatMoney(item.netSales)}</title></circle></g> : null)}</>}
+                  {visibleTrend.expenses && <><polyline points={chartLine(trendPoints.map(item=>item.expenses))} fill="none" stroke="var(--report-expenses)" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" strokeDasharray="7 5"/>{trendPoints.map((item,index)=>showTrendMarker(index) ? <g key={'e'+item.key}><circle cx={chartX(index)} cy={chartY(item.expenses)} r="4" fill="var(--report-expenses)"><title>{item.label} — المصروفات: {formatMoney(item.expenses)}</title></circle></g> : null)}</>}
+                  {profitTrendVisible && <>{profitSegments.map((segment,index) => <polyline key={index} points={segment.join(' ')} fill="none" stroke="var(--report-profit)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" strokeDasharray="3 5"/>)}{trendPoints.map((item,index)=>item.profitAvailable && (showTrendMarker(index) || !trendPoints[index - 1]?.profitAvailable || !trendPoints[index + 1]?.profitAvailable) ? <circle key={'p'+item.key} cx={chartX(index)} cy={chartY(item.profit)} r="3.5" fill="var(--report-profit)"><title>{item.label} — الربح التقديري: {formatMoney(item.profit)}</title></circle> : null)}</>}
+                  {selectedTrend && <g aria-hidden="true" pointerEvents="none"><line x1={chartX(selectedTrendIndex)} x2={chartX(selectedTrendIndex)} y1="25" y2="190" stroke="var(--control-focus)" strokeWidth="1.5" strokeDasharray="4 4"/>{visibleTrend.sales && <circle cx={chartX(selectedTrendIndex)} cy={chartY(selectedTrend.netSales)} r="7" fill="var(--ds-surface)" stroke="var(--report-sales)" strokeWidth="3"/>}{visibleTrend.expenses && <circle cx={chartX(selectedTrendIndex)} cy={chartY(selectedTrend.expenses)} r="6" fill="var(--ds-surface)" stroke="var(--report-expenses)" strokeWidth="3"/>}{profitTrendVisible && selectedTrend.profitAvailable && <circle cx={chartX(selectedTrendIndex)} cy={chartY(selectedTrend.profit)} r="6" fill="var(--ds-surface)" stroke="var(--report-profit)" strokeWidth="3"/>}</g>}
+                  {trendPoints.map((item,index)=>index !== 0 && index !== trendPoints.length - 1 && (index % chartLabelStep !== 0 || trendPoints.length - 1 - index < chartLabelStep) ? null : <text key={item.key} x={chartX(index)} y="210" textAnchor="middle" fontSize="11" fill="var(--ds-muted)">{item.label}</text>)}
+                </svg>
+              </div>
+            )}
+            {selectedTrend && <ReportTrendInspector points={trendPoints} selectedIndex={selectedTrendIndex} onSelect={selectTrend} profitAvailable={report.profitAvailable} />}
+            {trendPoints.length > 0 && (
+              <details open={trendDetailsOpen} onToggle={event => setTrendDetailsOpen(event.currentTarget.open)} className="mt-4 rounded-xl border border-slate-200 p-3 dark:border-slate-700">
+                <summary className="report-trend-summary min-h-11 cursor-pointer py-3 text-sm font-bold">قراءة الأرقام الدقيقة للرسم ({trendPoints.length})</summary>
+                {trendDetailsOpen && <div className="report-table-scroll min-w-0 max-w-full overflow-x-auto" tabIndex={0} role="region" aria-label="جدول الأرقام الدقيقة للرسم، قابل للتمرير أفقياً">
+                  <table className="w-full text-start text-xs tabular-nums">
+                    <caption className="sr-only">قيم المبيعات والمصروفات والربح حسب الفترة</caption>
+                    <thead><tr className="border-b dark:border-slate-700"><th scope="col" className="p-2">الفترة</th><th scope="col" className="p-2">المبيعات</th><th scope="col" className="p-2">المصروفات</th><th scope="col" className="p-2">الربح التقديري</th></tr></thead>
+                    <tbody>{trendPoints.map(item => <tr key={item.key} className="border-b dark:border-slate-700"><th scope="row" className="p-2 font-medium">{item.label}</th><td className="p-2">{formatMoney(item.netSales)}</td><td className="p-2">{formatMoney(item.expenses)}</td><td className="p-2">{report.profitAvailable && item.profitAvailable ? formatMoney(item.profit) : 'غير متاح'}</td></tr>)}</tbody>
+                  </table>
+                </div>}
+              </details>
+            )}
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3 text-[11px] text-slate-500 dark:border-slate-700">
+              <span>{report.profitAvailable ? 'الربح التقديري بعد تكلفة البضاعة والمصروفات والتالف وقبل الأجور.' : 'الربح الكلي غير متاح لعدم اكتمال تكاليف بعض الحركات؛ لم نعرض قيمة جزئية مضللة.'}</span>
+              <span id="report-trend-description">اختر الفترة من أدوات القراءة أو افتح جدول الأرقام الدقيقة · الأرقام لا تمثل رصيد الصندوق</span>
+            </div>
           </section>
 
           {showAdvancedReports && (
@@ -321,54 +423,6 @@ export function ReportsScreen({ store }: Props) {
                 })}
               </div>
             )}
-          </section>
-
-          <section id="report-trends" tabIndex={-1} className="report-chart-panel ui-surface mt-6 min-w-0 overflow-hidden rounded-[26px] p-4 sm:p-6">
-            <div className="flex flex-wrap items-start justify-between gap-4">
-              <div>
-                <p className="text-[11px] font-extrabold tracking-[.14em] text-[var(--ds-brand)]">تحليل الأداء</p>
-                <h2 className="mt-1 text-xl font-black text-[#16324F] dark:text-slate-100">نبض التجارة</h2>
-                <p className="mt-1 text-xs leading-6 text-slate-500 dark:text-slate-400">قارن حركة المبيعات والمصروفات والربح التقديري ضمن الفترة المختارة.</p>
-              </div>
-              <div className="min-w-0 rounded-2xl bg-[var(--ds-surface-soft)] px-4 py-2 text-end">
-                <p className="text-[10px] font-bold text-slate-500">إجمالي المبيعات الصافية</p>
-                <p className="mt-1 break-words text-lg font-black tabular-nums text-[var(--report-sales)]">{formatMoney(report.sales)}</p>
-              </div>
-            </div>
-            <div className="mt-5 flex flex-wrap gap-2 print:hidden" role="group" aria-label="إظهار خطوط الرسم">
-              <button type="button" aria-pressed={visibleTrend.sales} disabled={visibleTrend.sales && !visibleTrend.expenses && !profitTrendVisible} onClick={() => setVisibleTrend(value => ({ ...value, sales: !value.sales }))} className={`report-series-toggle ${visibleTrend.sales ? 'is-active report-series-sales' : ''}`}><span aria-hidden="true"/>المبيعات</button>
-              <button type="button" aria-pressed={visibleTrend.expenses} disabled={visibleTrend.expenses && !visibleTrend.sales && !profitTrendVisible} onClick={() => setVisibleTrend(value => ({ ...value, expenses: !value.expenses }))} className={`report-series-toggle ${visibleTrend.expenses ? 'is-active report-series-expenses' : ''}`}><span aria-hidden="true"/>المصروفات</button>
-              <button type="button" aria-pressed={profitTrendVisible} disabled={!report.profitAvailable || (visibleTrend.profit && !visibleTrend.sales && !visibleTrend.expenses)} onClick={() => setVisibleTrend(value => ({ ...value, profit: !value.profit }))} className={`report-series-toggle ${profitTrendVisible ? 'is-active report-series-profit' : ''}`}><span aria-hidden="true"/>الربح التقديري</button>
-            </div>
-            {trendPoints.length === 0 ? (
-              <p className="mt-5 rounded-2xl border border-dashed border-[var(--ds-line)] p-8 text-center text-sm text-[var(--ds-muted)]">لا توجد بيانات زمنية لهذه الفترة.</p>
-            ) : (
-              <div className="report-chart-scroll mt-4 min-w-0 max-w-full overflow-x-auto" tabIndex={0} role="region" aria-label="منطقة الرسم البياني القابلة للتمرير">
-                <svg role="img" aria-label="رسم بياني تفاعلي لاتجاه المبيعات والمصروفات والربح التقديري" aria-describedby="report-trend-description" viewBox={`0 0 ${chartWidth} ${chartHeight}`} width="100%" style={{ minWidth: chartWidth + 'px' }} className="report-trend-svg block" direction="ltr">
-                  {[0, 1, 2, 3].map(index => { const value = chartMax - chartSpan * index / 3; const y = 34 + index * 50; return <g key={index}><line x1={chartLeft - 6} x2={chartWidth-24} y1={y} y2={y} stroke="currentColor" opacity=".10" strokeDasharray={index===3 ? '0' : '3 6'}/><text x={chartLeft - 12} y={y+4} textAnchor="end" fontSize="11" fill="currentColor" opacity=".85">{formatMoney(Math.round(value))}</text></g> })}
-                  {visibleTrend.sales && <><polygon points={`${chartX(0)},${chartZeroY} ${chartLine(trendPoints.map(item=>item.netSales))} ${chartX(trendPoints.length-1)},${chartZeroY}`} fill="var(--report-sales)" opacity=".12"/><polyline points={chartLine(trendPoints.map(item=>item.netSales))} fill="none" stroke="var(--report-sales)" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round"/>{trendPoints.map((item,index)=>showTrendMarker(index) ? <g key={'s'+item.key}><circle cx={chartX(index)} cy={chartY(item.netSales)} r="5" fill="var(--report-sales)" stroke="var(--ds-surface)" strokeWidth="2"><title>{item.label} — المبيعات: {formatMoney(item.netSales)}</title></circle></g> : null)}</>}
-                  {visibleTrend.expenses && <><polyline points={chartLine(trendPoints.map(item=>item.expenses))} fill="none" stroke="var(--report-expenses)" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" strokeDasharray="7 5"/>{trendPoints.map((item,index)=>showTrendMarker(index) ? <g key={'e'+item.key}><circle cx={chartX(index)} cy={chartY(item.expenses)} r="4" fill="var(--report-expenses)"><title>{item.label} — المصروفات: {formatMoney(item.expenses)}</title></circle></g> : null)}</>}
-                  {profitTrendVisible && <>{profitSegments.map((segment,index) => <polyline key={index} points={segment.join(' ')} fill="none" stroke="var(--report-profit)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" strokeDasharray="3 5"/>)}{trendPoints.map((item,index)=>item.profitAvailable && (showTrendMarker(index) || !trendPoints[index - 1]?.profitAvailable || !trendPoints[index + 1]?.profitAvailable) ? <circle key={'p'+item.key} cx={chartX(index)} cy={chartY(item.profit)} r="3.5" fill="var(--report-profit)"><title>{item.label} — الربح التقديري: {formatMoney(item.profit)}</title></circle> : null)}</>}
-                  {trendPoints.map((item,index)=>index !== 0 && index !== trendPoints.length - 1 && (index % chartLabelStep !== 0 || trendPoints.length - 1 - index < chartLabelStep) ? null : <text key={item.key} x={chartX(index)} y="210" textAnchor="middle" fontSize="11" fill="var(--ds-muted)">{item.label}</text>)}
-                </svg>
-              </div>
-            )}
-            {trendPoints.length > 0 && (
-              <details open={trendDetailsOpen} onToggle={event => setTrendDetailsOpen(event.currentTarget.open)} className="mt-4 rounded-xl border border-slate-200 p-3 dark:border-slate-700">
-                <summary className="report-trend-summary min-h-11 cursor-pointer py-3 text-sm font-bold">قراءة الأرقام الدقيقة للرسم ({trendPoints.length})</summary>
-                {trendDetailsOpen && <div className="report-table-scroll min-w-0 max-w-full overflow-x-auto" tabIndex={0} role="region" aria-label="جدول الأرقام الدقيقة للرسم، قابل للتمرير أفقياً">
-                  <table className="w-full text-start text-xs tabular-nums">
-                    <caption className="sr-only">قيم المبيعات والمصروفات والربح حسب الفترة</caption>
-                    <thead><tr className="border-b dark:border-slate-700"><th scope="col" className="p-2">الفترة</th><th scope="col" className="p-2">المبيعات</th><th scope="col" className="p-2">المصروفات</th><th scope="col" className="p-2">الربح التقديري</th></tr></thead>
-                    <tbody>{trendPoints.map(item => <tr key={item.key} className="border-b dark:border-slate-700"><th scope="row" className="p-2 font-medium">{item.label}</th><td className="p-2">{formatMoney(item.netSales)}</td><td className="p-2">{formatMoney(item.expenses)}</td><td className="p-2">{report.profitAvailable && item.profitAvailable ? formatMoney(item.profit) : 'غير متاح'}</td></tr>)}</tbody>
-                  </table>
-                </div>}
-              </details>
-            )}
-            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3 text-[11px] text-slate-500 dark:border-slate-700">
-              <span>{report.profitAvailable ? 'الربح التقديري بعد تكلفة البضاعة والمصروفات والتالف وقبل الأجور.' : 'الربح الكلي غير متاح لعدم اكتمال تكاليف بعض الحركات؛ لم نعرض قيمة جزئية مضللة.'}</span>
-              <span id="report-trend-description">مرّر المؤشر فوق النقاط أو افتح جدول الأرقام الدقيقة · الأرقام لا تمثل رصيد الصندوق</span>
-            </div>
           </section>
 
           <section id="report-cashflow" tabIndex={-1} className="mt-6 grid gap-4 xl:grid-cols-2" aria-label="تحليلات مالية مرئية">
@@ -458,50 +512,6 @@ export function ReportsScreen({ store }: Props) {
 
             </>
           )}
-
-          {report.unresolvedCancellationCount > 0 && <p role="alert" className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">تعذر تحديد تاريخ عكس {report.unresolvedCancellationCount} فاتورة ملغاة من السجلات. استُبعدت مؤقتاً من الأرقام؛ التقرير التاريخي يحتاج إلى مراجعة قبل الاعتماد.</p>}
-          {(report.periodClosingCustomerDebt === null || report.periodClosingSupplierDebt === null) && <p role="alert" className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">تعذر مطابقة بعض الديون التاريخية مع سجلاتها؛ الأرصدة غير المتاحة لم تُقدّر أو تستبدل بالرصيد الحالي.</p>}
-          {report.payrollSyncMismatch && <p role="alert" className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">سجل الأجور السحابي لا يطابق النسخة المالية المحلية بعد. زامن المحل وأعد تحميل التقرير؛ الربح بعد الأجور غير متاح مؤقتاً.</p>}
-          {!report.cashLedgerMatchesBalance && <p role="alert" className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">رصيد الصندوق الحالي لا يتطابق مع سجل الحركات. فرق المطابقة: {formatMoney(report.cashLedgerDifference)}. الأرصدة التاريخية محسوبة من الحركات المسجلة وتحتاج إلى مراجعة قبل الاعتماد.</p>}
-          <section id="report-financial-summary" tabIndex={-1} className="mt-3 grid gap-3 lg:grid-cols-[1.35fr_1fr]">
-            <article className="relative min-w-0 overflow-hidden rounded-3xl bg-gradient-to-br from-[#16324F] via-[#1D4564] to-[#0B6B65] p-5 text-white shadow-[0_18px_42px_rgba(22,50,79,.16)] sm:p-7">
-              <div aria-hidden="true" className="pointer-events-none absolute -start-12 -top-16 h-48 w-48 rounded-full border border-white/10"/>
-              <div aria-hidden="true" className="pointer-events-none absolute -bottom-24 end-1/3 h-56 w-56 rounded-full border border-white/10"/>
-              <div className="relative">
-                <div className="flex items-center gap-2 text-sm font-semibold text-white/75"><TrendingUp size={17} aria-hidden="true" className="shrink-0"/> {report.profitAvailable ? 'صافي الربح التقديري قبل الأجور' : 'الربح الكلي غير متاح حالياً'}</div>
-                <p className="mt-4 break-words text-3xl font-bold tracking-tight tabular-nums sm:text-4xl">{report.profitAvailable ? formatMoney(report.profit) : 'غير متاح'}</p>
-                <p className="mt-2 text-xs text-white/75">{report.profitAvailable ? 'لا يشمل استحقاقات أجور الموظفين من سجل الأجور المستقل.' : 'توجد مبيعات أو مرتجعات لا تتوفر لها تكلفة موثقة؛ لن نعرض ربحاً أو خسارة كلية غير دقيقة.'}</p>
-                {report.profitAfterPayroll !== null && report.profitAfterPayroll < 0 && <p role="status" className="mt-2 rounded-lg bg-white/15 p-2 text-sm">بعد احتساب الأجور توجد خسارة تقديرية قدرها {formatMoney(Math.abs(report.profitAfterPayroll))}. هذا الحساب لا يصرف أي مبلغ من الصندوق.</p>}
-                <p className="mt-3 max-w-sm text-xs leading-6 text-white/70">{report.profitAvailable ? 'قيمة تقديرية للفترة المحددة، تعتمد على تكاليف الأصناف والمصروفات المسجلة.' : store.activity === 'restaurant' ? 'أكمل تسجيل تكاليف الوصفات والمكونات حتى يصبح حساب الربح الكلي ممكناً.' : 'راجع تكاليف الأصناف المسجلة حتى يصبح تقدير الربح أكثر دقة.'}</p>
-                <div className="mt-6 flex flex-wrap gap-x-6 gap-y-2 border-t border-white/15 pt-4">
-                  <div><p className="text-[11px] text-white/65">المبيعات الصافية</p><p className="mt-1 break-words text-lg font-bold tabular-nums">{formatMoney(report.sales)}</p></div>
-                  <div><p className="text-[11px] text-white/65">قبل المرتجعات والإلغاءات</p><p className="mt-1 break-words text-lg font-bold tabular-nums">{formatMoney(report.grossSales)}</p></div>
-                </div>
-              </div>
-            </article>
-            <article className="ui-surface min-w-0 rounded-3xl p-5 sm:p-6">
-              <div className="flex items-center justify-between gap-3">
-                <div><p className="text-sm font-semibold text-slate-500 dark:text-slate-400">حركة المبيعات</p><p className="mt-2 break-words text-2xl font-bold tabular-nums text-[var(--ds-ink)]">{formatMoney(report.sales)}</p></div>
-                <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-[var(--control-soft)] text-[var(--control-primary)]"><Banknote size={22} aria-hidden="true"/></span>
-              </div>
-              <div className="mt-6 grid grid-cols-2 gap-3 border-t border-slate-100 pt-4 dark:border-slate-700">
-                <div><p className="text-xs text-slate-500">المرتجعات والإلغاءات</p><p className="mt-1 break-words font-bold tabular-nums text-[var(--ds-ink)]">{formatMoney(report.returnedSales)}</p></div>
-                <div><p className="text-xs text-slate-500">رصيد الصندوق</p><p className="mt-1 break-words font-bold tabular-nums text-[var(--ds-ink)]">{formatMoney(report.cashBalance)}</p></div>
-              </div>
-            </article>
-          </section>
-
-          <section className="ui-surface mt-6 min-w-0 rounded-2xl p-4">
-            <h2 className="text-base font-bold">ملخص الوضع المالي الحالي</h2>
-            <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">هذه أرصدة اليوم وليست أرباح الفترة المحددة.</p>
-            <div className="mt-4 grid gap-3 sm:grid-cols-3">
-              <div><p className="text-sm">النقد الموجود في الصندوق</p><p className="break-words font-bold tabular-nums text-[var(--ds-ink)]">{formatMoney(report.cashBalance)}</p></div>
-              <div><p className="text-sm">فلوس لك عند العملاء</p><p className="break-words font-bold tabular-nums text-[var(--ds-ink)]">{formatMoney(report.currentCustomerDebt)}</p></div>
-              <div><p className="text-sm">فلوس عليك للموردين</p><p className="break-words font-bold tabular-nums text-[var(--ds-ink)]">{formatMoney(report.currentSupplierDebt)}</p></div>
-            </div>
-            {report.currentSupplierDebt > report.cashBalance && <p className="mt-3 text-sm text-amber-700 dark:text-amber-300">النقد الحالي لا يكفي لسداد جميع ديون الموردين دفعة واحدة.</p>}
-            <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">ديون العملاء ليست نقداً متاحاً للصرف. هذا الملخص لا يشمل جميع الالتزامات مثل الأجور المستحقة، ولا يحدد مبلغاً آمناً للسحب.</p>
-          </section>
 
           {report.hasUnknownCosts && (
             <div className="mt-4 flex items-start gap-3 rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm leading-7 text-amber-950 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-100" role="status">
