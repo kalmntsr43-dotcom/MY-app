@@ -678,7 +678,7 @@ export function QuickSaleScreen({ store }: Props) {
                   </div>
                   <div className="mt-3 grid grid-cols-3 gap-2">
                     <label className="min-w-0 text-[10px] font-bold text-slate-500 dark:text-slate-400">الكمية
-                    <input type="number" min="1" aria-label={`كمية ${line.product.name}`} className="mt-1 min-h-11 w-full rounded-xl border border-slate-200 bg-white px-2 text-sm text-slate-900 dark:border-slate-600 dark:bg-[#102a40] dark:text-slate-100" value={line.quantity} onChange={(event) => updateLine(index, { quantity: Math.max(1, Number(event.target.value) || 1) })} />
+                    <input type="number" min="1" aria-label={`كمية ${line.product.name}`} className="ui-field mt-1 text-sm" value={line.quantity} onChange={(event) => updateLine(index, { quantity: Math.max(1, Number(event.target.value) || 1) })} />
                     </label>
                     <label className="min-w-0 text-[10px] font-bold text-slate-500 dark:text-slate-400">الوحدة
                     <select disabled={Boolean(line.variantId)} className="mt-1 min-h-11 w-full rounded-xl border border-slate-200 bg-white px-1 text-xs text-slate-900 disabled:opacity-60 dark:border-slate-600 dark:bg-[#102a40] dark:text-slate-100" value={line.unit} onChange={(event) => {
@@ -709,7 +709,7 @@ export function QuickSaleScreen({ store }: Props) {
                     </select>
                     </label>
                     <label className="min-w-0 text-[10px] font-bold text-slate-500 dark:text-slate-400">سعر الوحدة · ر.ي
-                    <input inputMode="numeric" aria-label={`سعر وحدة ${line.product.name}`} className="mt-1 min-h-11 w-full rounded-xl border border-slate-200 bg-white px-2 text-sm text-slate-900 dark:border-slate-600 dark:bg-[#102a40] dark:text-slate-100" value={line.unitPrice} onChange={(event) => updateLine(index, { unitPrice: (() => { try { return parseIntegerAmount(event.target.value) } catch { return 0 } })() })} />
+                    <input inputMode="numeric" aria-label={`سعر وحدة ${line.product.name}`} className="ui-field mt-1 text-sm" value={line.unitPrice} onChange={(event) => updateLine(index, { unitPrice: (() => { try { return parseIntegerAmount(event.target.value) } catch { return 0 } })() })} />
                     </label>
                   </div>
                   {line.unit === (line.product.unit === 'gram' ? 'kilogram' : 'piece') && line.unitPrice < line.product.lastKnownCost && (
@@ -736,10 +736,10 @@ export function QuickSaleScreen({ store }: Props) {
                 </summary>
                 <div className="mt-3 space-y-3 border-t border-slate-200 pt-3 dark:border-slate-700">
                 <label className="block text-xs font-bold text-slate-600 dark:text-slate-300">خصم الفاتورة · ر.ي
-                  <input inputMode="numeric" className="mt-1 min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 dark:border-slate-600 dark:bg-[#102a40] dark:text-slate-100" placeholder="0" value={discount} onChange={(event) => setDiscount(event.target.value)} />
+                  <input inputMode="numeric" className="ui-field mt-1 text-sm" placeholder="0" value={discount} onChange={(event) => setDiscount(event.target.value)} />
                 </label>
                 <label className="block text-xs font-bold text-slate-600 dark:text-slate-300">العميل
-                <select className="mt-1 min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 dark:border-slate-600 dark:bg-[#102a40] dark:text-slate-100" value={customerId} onChange={(event) => setCustomerId(event.target.value)}>
+                <select className="ui-field mt-1 text-sm" value={customerId} onChange={(event) => setCustomerId(event.target.value)}>
                   <option value="">عميل نقدي — بدون تسجيل اسم</option>
                   {customers.map((customer) => <option key={customer.id} value={customer.id}>{customer.name}</option>)}
                 </select>
@@ -748,10 +748,10 @@ export function QuickSaleScreen({ store }: Props) {
                   <p className="mb-2 text-xs font-extrabold text-slate-700 dark:text-slate-200">توزيع المبلغ المستحق</p>
                   <div className="grid grid-cols-2 gap-2">
                     <label className="text-xs font-bold text-slate-500 dark:text-slate-400">نقداً · ر.ي
-                      <input inputMode="numeric" className="mt-1 min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 dark:border-slate-600 dark:bg-[#102a40] dark:text-slate-100" placeholder="0" value={cashPaid} onChange={(event) => setCashPaid(event.target.value)} />
+                      <input inputMode="numeric" className="ui-field mt-1 text-sm" placeholder="0" value={cashPaid} onChange={(event) => setCashPaid(event.target.value)} />
                     </label>
                     <label className="text-xs font-bold text-slate-500 dark:text-slate-400">آجل · ر.ي
-                      <input inputMode="numeric" className="mt-1 min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 dark:border-slate-600 dark:bg-[#102a40] dark:text-slate-100" placeholder="0" value={creditPaid} onChange={(event) => setCreditPaid(event.target.value)} />
+                      <input inputMode="numeric" className="ui-field mt-1 text-sm" placeholder="0" value={creditPaid} onChange={(event) => setCreditPaid(event.target.value)} />
                     </label>
                   </div>
                   <p className="mt-2 text-[11px] leading-5 text-slate-500 dark:text-slate-400">اترك حقلي الدفع فارغين لتسجيل المبلغ نقداً بالكامل. وللبيع الآجل، وزّع المبلغ بين النقدي والآجل؛ ويجب أن يساوي مجموعهما المبلغ المطلوب، مع اختيار العميل.</p>
