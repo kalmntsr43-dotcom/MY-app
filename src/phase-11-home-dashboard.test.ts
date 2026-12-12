@@ -1,3 +1,6 @@
+/// <reference types="node" />
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 const sourceFiles = import.meta.glob(['./features/home/HomeDashboard.tsx', './features/inventory/InventoryScreen.tsx', './features/restaurant/RestaurantScreen.tsx'], {
@@ -90,5 +93,20 @@ describe('direct inventory and restaurant gateway destinations', () => {
     expect(restaurant).toContain("requestedTab === 'menu' && canManageMenu")
     expect(restaurant).toContain("const canManageMenu = store.role === 'owner' || store.role === 'manager'")
     expect(restaurant).toContain("if (nextTab === 'menu' && !canManageMenu) return")
+  })
+})
+
+describe('calm home action directory', () => {
+  it('uses compact horizontal rows in a single surface without staggered entrances or hovering cards', () => {
+    const css = readFileSync(resolve(process.cwd(), 'src/features/home/dailyGateway.css'), 'utf8')
+    expect(css).toContain('grid-template-columns:minmax(0,1fr)')
+    expect(css).toContain('flex-direction:row; align-items:center')
+    expect(css).toContain('.daily-gateway-row { border-block-start:1px solid var(--ds-line); }')
+    expect(css).not.toContain('daily-gateway-enter')
+    expect(css).not.toContain('transform:scale')
+    expect(css).not.toContain('min-height:142px')
+    expect(dashboard).toContain('home-summary-panel')
+    expect(dashboard).not.toContain('dashboard-metric--compact')
+    expect(dashboard).toContain('to={action.to}')
   })
 })

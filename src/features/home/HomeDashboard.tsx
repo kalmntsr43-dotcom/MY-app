@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { NavLink } from 'react-router-dom'
 import {
-  AlertTriangle, ArrowLeft, ChevronDown, CircleDollarSign,
+  AlertTriangle, ArrowLeft, ChevronDown, CircleDollarSign, ChevronLeft,
   HandCoins, Package, ShoppingCart, TrendingUp, Wallet, BookOpen, RotateCcw, Truck, ChefHat, Boxes, ClipboardList, Menu,
 } from 'lucide-react'
 import { db } from '../../data/db'
@@ -112,19 +112,19 @@ export function HomeDashboard({ store }: Props) {
         <span className="shrink-0 rounded-full border border-[var(--ds-line)] bg-[var(--ds-surface)] px-3 py-1 text-xs font-bold text-[var(--ds-muted)]">{restaurant ? 'المطعم' : 'المحل'}</span>
       </header>
       <section className="daily-gateway" aria-labelledby="work-shortcuts-title">
-        <h2 id="work-shortcuts-title" className="mb-3 text-xl font-black leading-8 sm:text-2xl">ماذا تريد أن تفعل الآن؟</h2>
+        <div className="daily-gateway-heading"><h2 id="work-shortcuts-title">عمليات المحل</h2><p>اختر العملية التي تحتاجها</p></div>
         <ul className="daily-gateway-list">
           {actions.map((action) => {
             const Icon = action.icon
             return (
-              <li key={action.id}>
+              <li key={action.id} className={action.id === 'sale' ? 'daily-gateway-primary-row' : 'daily-gateway-row'}>
                 <NavLink to={action.to} className={`daily-gateway-card ${action.id === 'sale' ? 'daily-gateway-card--primary' : ''}`}>
                   <span className="ui-depth-icon daily-gateway-icon" data-kind={action.id} aria-hidden="true"><Icon /></span>
                   <span className="daily-gateway-copy">
                     <span className="daily-gateway-title">{action.title}</span>
                     <span className="daily-gateway-description">{action.detail}</span>
                   </span>
-                  <ArrowLeft className="daily-gateway-arrow" size={20} aria-hidden="true" />
+                  {action.id === 'sale' ? <ArrowLeft className="daily-gateway-arrow" size={21} aria-hidden="true" /> : <ChevronLeft className="daily-gateway-arrow" size={18} aria-hidden="true" />}
                 </NavLink>
               </li>
             )
@@ -134,7 +134,7 @@ export function HomeDashboard({ store }: Props) {
       {canViewSummary && !restaurant && !loading && !error && data.productCount === 0 && (
         <section className="mt-4 rounded-2xl border border-[var(--warning)] bg-[var(--ds-surface)] p-4" aria-labelledby="first-steps-title">
           <h2 id="first-steps-title" className="font-extrabold text-[var(--ds-ink)]">محلك جديد؟ ابدأ بتجهيزه</h2>
-          <p className="mt-1 text-sm leading-6 text-[var(--ds-muted)]">من البطاقات أعلاه أدر الأصناف أولاً، ثم سجّل شراء البضاعة عند الحاجة، وبعدها ابدأ البيع.</p>
+          <p className="mt-1 text-sm leading-6 text-[var(--ds-muted)]">من العمليات أعلاه أدر الأصناف أولاً، ثم سجّل شراء البضاعة عند الحاجة، وبعدها ابدأ البيع.</p>
         </section>
       )}
 
@@ -147,9 +147,9 @@ export function HomeDashboard({ store }: Props) {
         </div>
 
         {loading ? (
-          <div className="grid gap-3 sm:grid-cols-3" role="status" aria-label="جارٍ تحميل ملخص المحل">
+          <div className="home-summary-panel" role="status" aria-label="جارٍ تحميل ملخص المحل">
             <span className="sr-only">جارٍ تحميل ملخص المحل</span>
-            {cards.filter((card) => ['مبيعات اليوم', 'رصيد الصندوق الحالي', 'أصناف تحتاج متابعة'].includes(card.label)).map((card) => <div key={card.label} aria-hidden="true" className="h-28 motion-safe:animate-pulse rounded-2xl border border-slate-200/80 bg-white dark:border-slate-700 dark:bg-slate-900" />)}
+            {cards.filter((card) => ['مبيعات اليوم', 'رصيد الصندوق الحالي', 'أصناف تحتاج متابعة'].includes(card.label)).map((card) => <div key={card.label} aria-hidden="true" className="home-summary-placeholder" />)}
           </div>
         ) : error ? (
           <div className="rounded-2xl border border-[var(--danger)] bg-[var(--ds-surface)] p-5" role="alert">
@@ -164,20 +164,19 @@ export function HomeDashboard({ store }: Props) {
           </div>
         ) : (
           <div className="space-y-4">
-            <div className="grid gap-3 sm:grid-cols-3">
+            <div className="home-summary-panel">
               {cards.filter((card) => ['مبيعات اليوم', 'رصيد الصندوق الحالي', 'أصناف تحتاج متابعة'].includes(card.label)).map((card) => {
                 const Icon = card.icon
                 const isAttention = card.label === 'أصناف تحتاج متابعة' && data.lowStock > 0
                 return (
-                  <article key={card.label} className={`dashboard-metric dashboard-metric--compact min-w-0 rounded-2xl border p-4 shadow-[0_3px_14px_rgba(15,34,56,0.035)] sm:p-5 ${isAttention ? 'border-[var(--warning)] bg-[var(--ds-surface)]' : 'border-[var(--ds-line)] bg-[var(--ds-surface)]'}`}>
-                    <div className="flex items-center justify-between gap-2">
-                      <p className="min-w-0 break-words text-sm font-bold leading-5 text-[var(--ds-muted)]">{card.label}</p>
-                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--control-soft)] text-[var(--control-focus)]"><Icon size={18} aria-hidden="true" /></span>
+                  <article key={card.label} className="home-summary-row" data-attention={isAttention || undefined}>
+                    <div className="home-summary-label">
+                      <span className="home-summary-icon"><Icon size={19} aria-hidden="true" /></span>
+                      <div className="min-w-0"><p className="home-summary-title">{card.label}</p><p className="home-summary-hint">{card.hint}</p></div>
                     </div>
-                    <p className="mt-3 break-words text-xl font-black tabular-nums text-[var(--ds-ink)]">{card.value}</p>
-                    <p className="mt-1 text-xs leading-5 text-[var(--ds-muted)]">{card.hint}</p>
+                    <p className="home-summary-value tabular-nums">{card.value}</p>
                     {card.label === 'أصناف تحتاج متابعة' && data.lowStock > 0 && (
-                      <NavLink to="/inventory?stock=low" className="ui-button ui-button-secondary mt-3 text-xs">مراجعة النواقص</NavLink>
+                      <NavLink to="/inventory?stock=low" className="home-summary-link">مراجعة النواقص <ChevronLeft size={16} aria-hidden="true" /></NavLink>
                     )}
                   </article>
                 )
