@@ -9,6 +9,7 @@ import { buildStoreReport } from '../../domain/reports'
 import { formatMoney } from '../../domain/money'
 import type { Store } from '../../domain/types'
 import { canOpenWorkspaceRoute } from '../../domain/workspacePermissions'
+import { buildInventorySummary } from '../inventory/inventorySummary'
 import './dailyGateway.css'
 
 interface Props { store: Store }
@@ -60,8 +61,14 @@ export function HomeDashboard({ store }: Props) {
     setError('')
     Promise.all([
       buildStoreReport(store.id, 'today'),
-      db.products.where('storeId').equals(store.id).filter((item) => !item.archived).toArray(),
-    ]).then(([report, products]) => {
+      db.transaction('r', [db.products, db.productVariants], async () => {
+        const [products, variants] = await Promise.all([
+          db.products.where('storeId').equals(store.id).filter((item) => !item.archived).toArray(),
+          db.productVariants.where('storeId').equals(store.id).toArray(),
+        ])
+        return { productCount: products.length, lowStock: buildInventorySummary(products, variants).lowStockProductCount }
+      }),
+    ]).then(([report, inventory]) => {
       if (!active) return
       setData({
         sales: report.sales,
@@ -70,8 +77,8 @@ export function HomeDashboard({ store }: Props) {
         cash: report.cashBalance,
         customerDebt: report.currentCustomerDebt,
         supplierDebt: report.currentSupplierDebt,
-        productCount: products.length,
-        lowStock: products.filter((product) => product.quantity <= product.reorderLevel).length,
+        productCount: inventory.productCount,
+        lowStock: inventory.lowStock,
         topProduct: report.productQuantities[0]?.name ?? '',
       })
       setError('')
@@ -167,7 +174,7 @@ export function HomeDashboard({ store }: Props) {
                     <p className="mt-3 break-words text-xl font-black tabular-nums text-[var(--ds-ink)]">{card.value}</p>
                     <p className="mt-1 text-xs leading-5 text-[var(--ds-muted)]">{card.hint}</p>
                     {card.label === 'أصناف تحتاج متابعة' && data.lowStock > 0 && (
-                      <NavLink to="/inventory" className="ui-button ui-button-secondary mt-3 text-xs">مراجعة النواقص</NavLink>
+                      <NavLink to="/inventory?stock=low" className="ui-button ui-button-secondary mt-3 text-xs">مراجعة النواقص</NavLink>
                     )}
                   </article>
                 )
