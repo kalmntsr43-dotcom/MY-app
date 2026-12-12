@@ -2702,3 +2702,16 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 .retail-report-refined :where(section[tabindex="-1"]) { scroll-margin-top:6rem; }
 .retail-report-refined :where(section[tabindex="-1"]):focus-visible { outline:2px solid var(--control-focus); outline-offset:3px; }
 :root[data-motion="off"] .retail-report-refined :where([class*="transition-"]) { transition:none !important; }
+
+/* Retail-only layout rhythm; do not change shared restaurant screens. */
+.retail-layout-refined { --retail-section-gap:1.5rem; --retail-panel-padding:1rem; --retail-readable-muted:#53627A; }
+:root.dark .retail-layout-refined { --retail-readable-muted:#A9B6D0; }
+.retail-layout-refined > :is(section,header) { min-width:0; }
+.retail-layout-refined > section:is(.mt-5,.mt-6,.mt-7) { margin-block-start:var(--retail-section-gap); }
+.retail-layout-refined > section:is(.rounded-2xl,.rounded-3xl) { padding:var(--retail-panel-padding); }
+.retail-layout-refined :is(.text-slate-500,.text-slate-400) { color:var(--retail-readable-muted); }
+.retail-layout-refined :is(h1,h2,h3) { letter-spacing:normal; overflow-wrap:anywhere; }
+.retail-layout-refined :is(input,select,textarea) { min-width:0; max-width:100%; }
+.retail-layout-refined :is(button[aria-pressed]) { min-height:44px; }
+@media (min-width:640px) { .retail-layout-refined { --retail-panel-padding:1.5rem; } }
+@media print { .retail-layout-refined { --retail-section-gap:1rem; --retail-panel-padding:1rem; } }
