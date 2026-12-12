@@ -504,7 +504,7 @@ export function PurchasesScreen({ store }: Props) {
                       {line.variantId && <p className="mt-1 text-xs font-semibold text-teal-700">{line.variantLabel || 'خيار المنتج'}</p>}
                       <p className="mt-1 text-xs text-slate-500">المخزون الحالي: {product?.quantity ?? '—'}</p>
                     </div>
-                    <button type="button" onClick={() => setDraftLines((current) => current.filter((_, lineIndex) => lineIndex !== index))} className="ui-button text-xs text-red-700 hover:bg-red-50 dark:text-red-300 dark:hover:bg-red-950/40">إزالة</button>
+                    <button type="button" onClick={() => setDraftLines((current) => current.filter((_, lineIndex) => lineIndex !== index))} className="ui-button ui-button-danger text-xs">إزالة</button>
                   </div>
                   <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
                     <label className="text-xs text-slate-500">الكمية
