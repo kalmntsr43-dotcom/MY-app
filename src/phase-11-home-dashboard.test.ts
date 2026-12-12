@@ -20,7 +20,7 @@ describe('phase 11 home dashboard experience', () => {
     expect(dashboard.match(/id: 'sale'/g)).toHaveLength(1)
   })
 
-  it('keeps daily actions permission-filtered and ahead of the financial summary', () => {
+  it('keeps frequent actions permission-filtered and ahead of the financial summary', () => {
     for (const route of ['/pos', '/pos?payment=credit', '/debts#collect-payment', '/cash#record-expense', '/purchases#purchase-items', '/returns#record-return', '/products', '/inventory']) {
       expect(dashboard).toContain(`to: '${route}'`)
     }
@@ -109,4 +109,12 @@ describe('calm home action directory', () => {
     expect(dashboard).not.toContain('dashboard-metric--compact')
     expect(dashboard).toContain('to={action.to}')
   })
+})
+
+it('keeps management links after the summary without duplicating the action renderer', () => {
+  expect(dashboard).toContain("const managementWork = actions.filter(action => !dailyWork.includes(action))")
+  expect(dashboard).toContain('<DailyActionList actions={dailyWork} />')
+  expect(dashboard).toContain('<DailyActionList actions={managementWork} />')
+  expect(dashboard.indexOf('aria-labelledby="today-summary-title"')).toBeLessThan(dashboard.indexOf('aria-labelledby="management-shortcuts-title"'))
+  expect(dashboard.match(/to=\{action.to\}/g)).toHaveLength(1)
 })

@@ -56,6 +56,18 @@ try {
         return {viewport:root.clientWidth,documentWidth:root.scrollWidth,overflow:Math.max(0,root.scrollWidth-root.clientWidth),heading:document.querySelector('h1')?.textContent?.trim(),direction:getComputedStyle(document.querySelector('main')??document.querySelector('.dashboard-page')??root).direction}
       })
       assert.equal(measurement.heading,title,'Measured screen must match screenshot identity')
+      if (id==='home') {
+        const groups = await page.evaluate(()=>{
+          const links = id=>[...document.querySelectorAll('section[aria-labelledby="'+id+'"] a')].map(a=>a.getAttribute('href'))
+          const sections = [...document.querySelectorAll('.dashboard-page > section')].map(section=>section.getAttribute('aria-labelledby'))
+          return {daily:links('work-shortcuts-title'),management:links('management-shortcuts-title'),sections}
+        })
+        assert.deepEqual(groups.daily,['/pos','/pos?payment=credit','/debts#collect-payment','/cash#record-expense'])
+        assert.deepEqual(groups.management,['/purchases#purchase-items','/returns#record-return','/products','/inventory'])
+        assert.ok(groups.sections.indexOf('work-shortcuts-title')<groups.sections.indexOf('today-summary-title'))
+        assert.ok(groups.sections.indexOf('today-summary-title')<groups.sections.indexOf('management-shortcuts-title'))
+        assert.equal(new Set([...groups.daily,...groups.management]).size,8)
+      }
       observations.push({id,width,...measurement})
       await page.screenshot({path:join(output,id+'-'+width+'.png'),fullPage:true,animations:'disabled'})
       assert.equal(await heading.isVisible(),true,'Screen must remain mounted after capture')

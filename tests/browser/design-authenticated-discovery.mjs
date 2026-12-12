@@ -57,6 +57,15 @@ try{
     const save=wizard.getByRole('button',{name:'حفظ المحل والدخول',exact:true})
     await save.evaluate(button=>{button.click();button.click()})
     await page.locator('.workspace-shell').waitFor()
+    phase='verify actual home task groups'
+    const dashboard=page.locator('.dashboard-page')
+    await dashboard.getByRole('heading',{name,exact:true}).waitFor()
+    assert.equal(await page.locator('.workspace-header a[href="/settings"]').count(),1,'Owner retains settings shortcut')
+    const daily=dashboard.locator('section[aria-labelledby="work-shortcuts-title"] a')
+    const management=dashboard.locator('section[aria-labelledby="management-shortcuts-title"] a')
+    const hrefs=links=>links.evaluateAll(nodes=>nodes.map(node=>node.getAttribute('href')))
+    assert.deepEqual(await hrefs(daily),activity==='restaurant'?['/pos','/pos?view=kitchen','/debts#collect-payment','/cash#record-expense']:['/pos','/pos?payment=credit','/debts#collect-payment','/cash#record-expense'])
+    assert.deepEqual(await hrefs(management),activity==='restaurant'?['/pos?view=menu','/purchases#purchase-items','/returns#record-return','/products','/inventory']:['/purchases#purchase-items','/returns#record-return','/products','/inventory'])
     phase='verify persisted setup and correct identity'
     const snapshot=await page.evaluate(async()=>{
       const {db}=await import('/src/data/db.ts')

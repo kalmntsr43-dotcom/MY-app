@@ -596,7 +596,7 @@ export default function ShopWorkspace({ offlineAccess, onOfflineLock }: {
               </select>
             )}
             <button type="button" onClick={toggleDark} aria-label={dark ? "تفعيل الوضع النهاري" : "تفعيل الوضع الليلي"} aria-pressed={dark} title={dark ? "الوضع النهاري" : "الوضع الليلي"} className="ui-button ui-button-secondary w-12 shrink-0 !px-0">{dark ? <Sun size={18} aria-hidden="true" /> : <Moon size={18} aria-hidden="true" />}</button>
-            {!offlineAccess && <NavLink to="/settings" aria-label="إعدادات المحل" className="ui-button ui-button-secondary !px-3 text-xs">
+            {!offlineAccess && canOpenWorkspaceRoute(store.role, '/settings') && <NavLink to="/settings" aria-label="إعدادات المحل" className="ui-button ui-button-secondary !px-3 text-xs">
               <Settings size={16} aria-hidden="true" /><span className="hidden sm:inline">الإعدادات</span>
             </NavLink>}
             <button type="button" onClick={() => void handleSignOut()} aria-label={offlineAccess ? 'قفل العمل المحلي' : 'تسجيل الخروج'} className="ui-button ui-button-secondary !px-3 text-xs">
