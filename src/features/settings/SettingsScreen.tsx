@@ -381,7 +381,7 @@ export function SettingsScreen({ store, authorizedStores = [store], onStoreChang
           ['#daily-reminders', 'التذكيرات'],
           ['#backup-center', 'النسخ والاستيراد'],
           ['#data-protection', 'حماية البيانات'],
-        ].map(([href, label]) => <a key={href} href={href} className="flex min-h-12 items-center justify-center rounded-xl border border-slate-200 bg-white px-3 text-center text-xs font-bold text-[#0F2A47] transition hover:border-[#0F766E] hover:bg-teal-50 sm:text-sm">{label}</a>)}
+        ].map(([href, label]) => <a key={href} href={href} className="flex min-h-12 items-center justify-center rounded-xl border border-slate-200 bg-white px-3 text-center text-xs font-bold text-[#0F2A47] transition hover:border-[#0F766E] hover:bg-slate-50 sm:text-sm">{label}</a>)}
       </nav>
 
       <section id="shop-settings" className="mt-5 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_10px_28px_rgba(16,36,58,0.04)] sm:p-6 dark:border-slate-700 dark:bg-[#0b2035]">
@@ -389,7 +389,7 @@ export function SettingsScreen({ store, authorizedStores = [store], onStoreChang
         <p className="mt-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm leading-6 text-amber-900">تنبيه: لا يمكن تغيير دور الحساب من هذه الشاشة. إنشاء محل هنا محلي فقط ولا يمثل إنشاء محل سحابي.</p>
         <p className="mt-2 text-lg">{store.name}</p>
         <div className="mt-4 grid gap-3 sm:grid-cols-2">
-          <select className="min-h-12 rounded-xl border border-slate-300 bg-white px-3 transition focus:border-[#0F766E] focus:ring-4 focus:ring-teal-500/10 dark:border-slate-700 dark:bg-[#102b45]" value={store.id} onChange={(event) => {
+          <select className="min-h-12 rounded-xl border border-slate-300 bg-white px-3 transition focus:border-[#0F766E] focus:ring-4 focus:ring-slate-500/10 dark:border-slate-700 dark:bg-[#102b45]" value={store.id} onChange={(event) => {
             const next = stores.find((item) => item.id === event.target.value)
             if (next) void switchStore(next)
           }}>
@@ -510,7 +510,7 @@ export function SettingsScreen({ store, authorizedStores = [store], onStoreChang
 
         <div className="mt-3 flex flex-wrap gap-2">
           <button type="button" className="ui-button ui-button-primary" onClick={saveReminderTemplate}>حفظ نص التذكير</button>
-          <button type="button" className="min-h-11 rounded-xl border border-slate-300 px-4 font-bold text-[#0f2a47] transition hover:border-[#0F766E] hover:bg-teal-50" onClick={() => {
+          <button type="button" className="min-h-11 rounded-xl border border-slate-300 px-4 font-bold text-[#0f2a47] transition hover:border-[#0F766E] hover:bg-slate-50" onClick={() => {
             setDebtReminderTemplate(DEBT_REMINDER_DEFAULT_TEMPLATE)
             saveDebtReminderTemplate(store.id, DEBT_REMINDER_DEFAULT_TEMPLATE)
             setTemplateError('')
