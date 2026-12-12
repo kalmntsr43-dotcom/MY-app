@@ -281,25 +281,23 @@ export function ReturnsScreen({ store }: Props) {
           <strong>قبل تنفيذ المرتجع:</strong> اختر فاتورة مؤكدة أولاً، ثم اختر الصنف الموجود داخلها والكمية المراد إرجاعها. {sales.length === 0 ? 'لا توجد فواتير بيع مؤكدة حالياً. ' : ''}{purchases.length === 0 ? 'لا توجد فواتير شراء مؤكدة حالياً.' : ''}
         </div>
       )}
-      <section id="record-return" tabIndex={-1} style={{ scrollMarginTop: 'calc(var(--workspace-header-height, 68px) + 16px)' }} className="mt-5 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_10px_28px_rgba(16,36,58,0.045)] sm:p-6 dark:border-slate-700 dark:bg-[#0b2035]">
+      <section id="record-return" tabIndex={-1} aria-labelledby="record-return-title" style={{ scrollMarginTop: 'calc(var(--workspace-header-height, 68px) + 16px)' }} className="ui-surface mt-5 min-w-0 rounded-2xl p-4 sm:p-6">
         <div className="mb-4">
-          <div className="flex items-start gap-3 border-b border-slate-100 pb-4 dark:border-slate-700"><span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-teal-50 text-lg text-[#0B6B65] dark:bg-teal-300/10 dark:text-teal-200" aria-hidden="true">↶</span><div><h2 className="font-extrabold text-[#16324F] dark:text-slate-100">اختيار الفواتير والأصناف</h2><p className="mt-1 text-xs leading-5 text-slate-500 dark:text-slate-400">كل مرتجع مرتبط بسطر محدد من فاتورته الأصلية.</p></div></div>
+          <div className="flex items-start gap-3 border-b border-slate-100 pb-4 dark:border-slate-700"><span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-teal-50 text-lg text-[#0B6B65] dark:bg-teal-300/10 dark:text-teal-200" aria-hidden="true">↶</span><div><h2 id="record-return-title" className="font-extrabold text-[var(--ds-ink)]">سجّل مرتجعاً</h2><p className="mt-1 text-xs leading-5 text-slate-500 dark:text-slate-400">كل مرتجع مرتبط بسطر محدد من فاتورته الأصلية.</p></div></div>
         </div>
-        <div className="mt-3 grid gap-3 sm:grid-cols-2">
-          <label className="block text-xs font-bold text-slate-600 dark:text-slate-300">فاتورة البيع
-          <select className="mt-1 min-h-12 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm shadow-sm outline-none transition focus:border-teal-600 focus:ring-4 focus:ring-teal-500/10 dark:border-slate-600 dark:bg-[#102a40]" value={saleId} onChange={(event) => { setSaleId(event.target.value); setSaleProductId("") }}>
+        <div className="grid min-w-0 gap-4 lg:grid-cols-2">
+          <div className="min-w-0 rounded-2xl border border-[var(--ds-line)] bg-[var(--ds-surface-soft)] p-4" aria-labelledby="sale-return-title">
+            <h3 id="sale-return-title" className="font-extrabold text-[var(--ds-ink)]">مرتجع من عميل</h3>
+            <p className="mt-1 text-xs leading-6 text-[var(--ds-muted)]">اختر فاتورة البيع والصنف والكمية، ثم طريقة رد القيمة.</p>
+            <div className="mt-3 grid gap-3">
+              <label className="block text-xs font-bold text-[var(--ds-ink)]">فاتورة البيع
+          <select className="ui-field mt-1 text-sm" value={saleId} onChange={(event) => { setSaleId(event.target.value); setSaleProductId("") }}>
             <option value="">اختر فاتورة بيع</option>
             {sales.filter((sale) => sale.status === 'confirmed').map((sale) => <option key={sale.id} value={sale.id}>{sale.id.slice(0, 8)} · {formatMoney(sale.total)} · {sale.dateKey}</option>)}
           </select>
           </label>
-          <label className="block text-xs font-bold text-slate-600 dark:text-slate-300">فاتورة الشراء
-          <select className="mt-1 min-h-12 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm shadow-sm outline-none transition focus:border-teal-600 focus:ring-4 focus:ring-teal-500/10 dark:border-slate-600 dark:bg-[#102a40]" value={purchaseId} onChange={(event) => { setPurchaseId(event.target.value); setPurchaseProductId("") }}>
-            <option value="">اختر فاتورة شراء</option>
-            {purchases.filter((purchase) => purchase.status === 'confirmed').map((purchase) => <option key={purchase.id} value={purchase.id}>{purchase.id.slice(0, 8)} · {formatMoney(purchase.total)} · {purchase.dateKey}</option>)}
-          </select>
-          </label>
-          <label className="block text-xs font-bold text-slate-600 dark:text-slate-300">الصنف المرتجع من البيع
-          <select className="mt-1 min-h-12 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm shadow-sm outline-none transition focus:border-teal-600 focus:ring-4 focus:ring-teal-500/10 dark:border-slate-600 dark:bg-[#102a40]" value={saleProductId} onChange={(event) => setSaleProductId(event.target.value)} disabled={!selectedSale}>
+              <label className="block text-xs font-bold text-[var(--ds-ink)]">الصنف المرتجع من البيع
+          <select className="ui-field mt-1 text-sm" value={saleProductId} onChange={(event) => setSaleProductId(event.target.value)} disabled={!selectedSale}>
             <option value="">اختر سطر البيع المرتجع</option>
             {(selectedSale?.lines ?? []).map((line, index) => {
               const product = products.find((item) => item.id === line.productId)
@@ -307,11 +305,30 @@ export function ReturnsScreen({ store }: Props) {
             })}
           </select>
           </label>
-          <label className="block text-xs font-bold text-slate-600 dark:text-slate-300">كمية مرتجع البيع
-          <input inputMode="numeric" className="mt-1 min-h-12 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm shadow-sm outline-none transition focus:border-teal-600 focus:ring-4 focus:ring-teal-500/10 dark:border-slate-600 dark:bg-[#102a40]" placeholder="أدخل الكمية" value={saleQuantity} onChange={(event) => setSaleQuantity(event.target.value)} />
+              <label className="block text-xs font-bold text-[var(--ds-ink)]">كمية مرتجع البيع
+          <input inputMode="numeric" className="ui-field mt-1 text-sm" placeholder="أدخل الكمية" value={saleQuantity} onChange={(event) => setSaleQuantity(event.target.value)} />
           </label>
-          <label className="block text-xs font-bold text-slate-600 dark:text-slate-300">الصنف المرتجع من الشراء
-          <select className="mt-1 min-h-12 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm shadow-sm outline-none transition focus:border-teal-600 focus:ring-4 focus:ring-teal-500/10 dark:border-slate-600 dark:bg-[#102a40]" value={purchaseProductId} onChange={(event) => setPurchaseProductId(event.target.value)} disabled={!selectedPurchase}>
+              <label className="block text-xs font-bold text-[var(--ds-ink)]">طريقة تسوية مرتجع البيع
+                <select className="ui-field mt-1 text-sm" value={refundMode} onChange={(event) => setRefundMode(event.target.value as 'cash' | 'credit')}>
+            <option value="cash">رد نقدي بعد خصم الدين</option>
+            <option value="credit">رصيد للعميل</option>
+          </select>
+              </label>
+              <button type="button" className="ui-button ui-button-primary w-full" aria-busy={savingAction === 'sale-return'} disabled={savingAction !== null || !selectedSaleLine || (pendingReturnAction !== null && pendingReturnAction !== 'sale-return')} onClick={saleReturn}>{savingAction === 'sale-return' && <span className="ui-button-spinner" aria-hidden="true" />}{savingAction === 'sale-return' ? 'جارٍ التنفيذ...' : 'مرتجع بيع'}</button>
+            </div>
+          </div>
+          <div className="min-w-0 rounded-2xl border border-[var(--ds-line)] bg-[var(--ds-surface-soft)] p-4" aria-labelledby="purchase-return-title">
+            <h3 id="purchase-return-title" className="font-extrabold text-[var(--ds-ink)]">مرتجع إلى مورد</h3>
+            <p className="mt-1 text-xs leading-6 text-[var(--ds-muted)]">اختر فاتورة الشراء والصنف والكمية المراد إرجاعها.</p>
+            <div className="mt-3 grid gap-3">
+              <label className="block text-xs font-bold text-[var(--ds-ink)]">فاتورة الشراء
+          <select className="ui-field mt-1 text-sm" value={purchaseId} onChange={(event) => { setPurchaseId(event.target.value); setPurchaseProductId("") }}>
+            <option value="">اختر فاتورة شراء</option>
+            {purchases.filter((purchase) => purchase.status === 'confirmed').map((purchase) => <option key={purchase.id} value={purchase.id}>{purchase.id.slice(0, 8)} · {formatMoney(purchase.total)} · {purchase.dateKey}</option>)}
+          </select>
+          </label>
+              <label className="block text-xs font-bold text-[var(--ds-ink)]">الصنف المرتجع من الشراء
+          <select className="ui-field mt-1 text-sm" value={purchaseProductId} onChange={(event) => setPurchaseProductId(event.target.value)} disabled={!selectedPurchase}>
             <option value="">اختر سطر الشراء المرتجع</option>
             {(selectedPurchase?.lines ?? []).map((line, index) => {
               const product = products.find((item) => item.id === line.productId)
@@ -319,21 +336,11 @@ export function ReturnsScreen({ store }: Props) {
             })}
           </select>
           </label>
-          <label className="block text-xs font-bold text-slate-600 dark:text-slate-300">كمية مرتجع الشراء
-          <input inputMode="numeric" className="mt-1 min-h-12 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm shadow-sm outline-none transition focus:border-teal-600 focus:ring-4 focus:ring-teal-500/10 dark:border-slate-600 dark:bg-[#102a40]" placeholder="أدخل الكمية" value={purchaseQuantity} onChange={(event) => setPurchaseQuantity(event.target.value)} />
+              <label className="block text-xs font-bold text-[var(--ds-ink)]">كمية مرتجع الشراء
+          <input inputMode="numeric" className="ui-field mt-1 text-sm" placeholder="أدخل الكمية" value={purchaseQuantity} onChange={(event) => setPurchaseQuantity(event.target.value)} />
           </label>
-        </div>
-
-        <div className="mt-5 rounded-2xl border border-teal-100 bg-teal-50/50 p-4 dark:border-teal-300/15 dark:bg-teal-300/[0.04]">
-          <p className="text-xs font-extrabold text-slate-700 dark:text-slate-200">طريقة تسوية مرتجع البيع</p>
-          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">حدد كيف تتم إعادة قيمة المرتجع للعميل.</p>
-          <div className="mt-2 flex flex-wrap gap-2">
-          <select className="min-h-11 rounded-xl border border-slate-200 bg-white px-3 text-sm shadow-sm outline-none transition focus:border-teal-600 focus:ring-4 focus:ring-teal-500/10 dark:border-slate-600 dark:bg-[#102a40]" value={refundMode} onChange={(event) => setRefundMode(event.target.value as 'cash' | 'credit')}>
-            <option value="cash">رد نقدي بعد خصم الدين</option>
-            <option value="credit">رصيد للعميل</option>
-          </select>
-          <button type="button" className="ui-button ui-button-secondary" aria-busy={savingAction === 'sale-return'} disabled={savingAction !== null || !selectedSaleLine} onClick={saleReturn}>{savingAction === 'sale-return' && <span className="ui-button-spinner" aria-hidden="true" />}{savingAction === 'sale-return' ? 'جارٍ التنفيذ...' : 'مرتجع بيع'}</button>
-          <button type="button" className="ui-button ui-button-secondary" aria-busy={savingAction === 'purchase-return'} disabled={savingAction !== null || !selectedPurchaseLine} onClick={purchaseReturn}>{savingAction === 'purchase-return' && <span className="ui-button-spinner" aria-hidden="true" />}{savingAction === 'purchase-return' ? 'جارٍ التنفيذ...' : 'مرتجع شراء'}</button>
+              <button type="button" className="ui-button ui-button-primary w-full" aria-busy={savingAction === 'purchase-return'} disabled={savingAction !== null || !selectedPurchaseLine || (pendingReturnAction !== null && pendingReturnAction !== 'purchase-return')} onClick={purchaseReturn}>{savingAction === 'purchase-return' && <span className="ui-button-spinner" aria-hidden="true" />}{savingAction === 'purchase-return' ? 'جارٍ التنفيذ...' : 'مرتجع شراء'}</button>
+            </div>
           </div>
         </div>
 
@@ -341,15 +348,15 @@ export function ReturnsScreen({ store }: Props) {
           <p className="text-sm font-extrabold text-red-800 dark:text-red-200">إلغاء فاتورة بالكامل</p>
           <p className="mt-1 text-xs leading-5 text-red-700/80 dark:text-red-200/70">استخدم الإلغاء عند الحاجة لإبطال الفاتورة كاملة. سيُسجل التطبيق قيداً عكسياً مع الاحتفاظ بأثر العملية.</p>
           <label className="mt-3 block text-xs font-bold text-slate-600 dark:text-slate-300">سبب الإلغاء
-          <input className="mt-1 min-h-11 w-full rounded-xl border border-red-200 bg-white px-3 dark:border-red-300/20 dark:bg-[#102a40]" placeholder="اكتب سبب الإلغاء" value={reason} onChange={(event) => setReason(event.target.value)} />
+          <input className="ui-field mt-1 text-sm" placeholder="اكتب سبب الإلغاء" value={reason} onChange={(event) => setReason(event.target.value)} />
           </label>
-          <div className="mt-3 flex gap-2">
+          <div className="mt-3 flex flex-wrap gap-2">
             <button type="button" className="ui-button ui-button-danger" disabled={savingAction !== null || !saleId} aria-busy={savingAction === 'sale-cancel'} onClick={cancelSelectedSale}>{savingAction === 'sale-cancel' ? 'جارٍ الإلغاء...' : 'إلغاء فاتورة بيع'}</button>
             <button type="button" className="ui-button ui-button-danger" disabled={savingAction !== null || !purchaseId} aria-busy={savingAction === 'purchase-cancel'} onClick={cancelSelectedPurchase}>{savingAction === 'purchase-cancel' ? 'جارٍ الإلغاء...' : 'إلغاء فاتورة شراء'}</button>
           </div>
         </div>
         {error && <p className="mt-4 rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-950/40 dark:text-red-200" role="alert">{error}</p>}
-        {success && <p className="mt-4 rounded-xl bg-emerald-50 px-3 py-2 text-sm text-emerald-800" role="status">{success}</p>}
+        {success && <p className="mt-4 rounded-xl bg-emerald-50 px-3 py-2 text-sm text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-100" role="status">{success}</p>}
       </section>
 
       <section className="mt-5 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_8px_24px_rgba(16,36,58,0.035)] sm:p-6 dark:border-slate-700 dark:bg-[#0b2035]">
