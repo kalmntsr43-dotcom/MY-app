@@ -1,0 +1,80 @@
+// Actual App sign-in -> first-run wizard -> local workspace. Disposable local Supabase only.
+import assert from 'node:assert/strict'
+import {randomUUID} from 'node:crypto'
+import {pathToFileURL} from 'node:url'
+import {createClient} from '@supabase/supabase-js'
+assert.equal(process.env.API_URL,'http://127.0.0.1:54321')
+assert.ok(process.env.SERVICE_ROLE_KEY && process.env.ANON_KEY)
+const base='http://127.0.0.1:4175'
+const service=createClient(process.env.API_URL,process.env.SERVICE_ROLE_KEY,{auth:{persistSession:false,autoRefreshToken:false}})
+const must=async promise=>{const {data,error}=await promise;if(error)throw error;return data}
+const {chromium}=await import(pathToFileURL(process.env.STAGE5_PLAYWRIGHT).href)
+const browser=await chromium.launch({headless:true})
+const contexts=[]
+let phase='initialization'
+try{
+  for(const [width,height,activity,activityLabel,heading] of [
+    [390,844,'grocery','بقالة وسوبرماركت','لنجهّز محلك في خطوات بسيطة'],
+    [768,1024,'restaurant','مطعم','لنجهّز مطعمك في خطوات بسيطة'],
+  ]){
+    phase='create disposable confirmed account'
+    const email='design-discovery-'+randomUUID()+'@example.test'
+    const password=randomUUID()+randomUUID()
+    const {user}=await must(service.auth.admin.createUser({email,password,email_confirm:true}))
+    assert.equal((await must(service.from('stores').select('id').eq('owner_user_id',user.id))).length,0)
+    const context=await browser.newContext({viewport:{width,height},serviceWorkers:'block'})
+    contexts.push(context)
+    await context.route('**/*',route=>{
+      const origin=new URL(route.request().url()).origin
+      return [base,process.env.API_URL].includes(origin)?route.continue():route.abort()
+    })
+    const page=await context.newPage()
+    page.setDefaultTimeout(45000)
+    const errors=[]
+    page.on('pageerror',e=>errors.push(e.message))
+    phase='sign in through actual App'
+    await page.goto(base+'/')
+    await page.getByRole('heading',{name:'تسجيل الدخول',exact:true}).waitFor()
+    await page.locator('input[autocomplete="email"]').fill(email)
+    await page.locator('input[autocomplete="current-password"]').fill(password)
+    await page.getByRole('button',{name:'دخول إلى حسابي',exact:true}).click()
+    const wizard=page.locator('.page-onboarding')
+    await wizard.waitFor()
+    phase='choose activity and save real setup'
+    await wizard.locator('fieldset button').filter({hasText:new RegExp('^'+activityLabel)}).click()
+    await wizard.getByRole('heading',{name:heading,exact:true}).waitFor()
+    const name='متجر اكتشاف '+activity+' '+randomUUID().slice(0,8)
+    await wizard.getByLabel(activity==='restaurant'?'اسم المطعم':'اسم المحل',{exact:true}).fill(name)
+    await wizard.getByLabel('رصيد الصندوق عند البداية (ر.ي)',{exact:false}).fill('١٢٣٤')
+    const save=wizard.getByRole('button',{name:'حفظ المحل والدخول',exact:true})
+    await save.evaluate(button=>{button.click();button.click()})
+    await page.locator('.workspace-shell').waitFor()
+    phase='verify persisted setup and correct identity'
+    const snapshot=await page.evaluate(async()=>{
+      const {db}=await import('/src/data/db.ts')
+      const stores=await db.stores.toArray()
+      const cash=await db.cashAccounts.toArray()
+      const movements=await db.cashMovements.toArray()
+      return {stores,cash,movements}
+    })
+    assert.equal(snapshot.stores.length,1)
+    const store=snapshot.stores[0]
+    assert.equal(store.ownerUserId,user.id)
+    assert.equal(store.name,name)
+    assert.equal(store.activity,activity)
+    assert.equal(snapshot.cash.filter(x=>x.storeId===store.id).length,1)
+    const cash=snapshot.cash.find(x=>x.storeId===store.id)
+    assert.equal(cash.openingBalance,1234)
+    assert.equal(cash.balance,1234)
+    assert.equal(snapshot.movements.filter(x=>x.storeId===store.id).length,1)
+    assert.deepEqual(errors,[])
+    await context.close()
+  }
+  console.log('PASS authenticated design discovery: actual sign-in, grocery/restaurant first-run setup, duplicate click, owner identity and persisted opening cash.')
+}catch(error){
+  console.error('Authenticated design discovery failed at: '+phase)
+  throw error
+}finally{
+  await Promise.all(contexts.map(c=>c.close()))
+  await browser.close()
+}

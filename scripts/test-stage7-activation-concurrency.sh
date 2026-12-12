@@ -70,12 +70,15 @@ test "$(counts "$denied")" = '0:0'
 test "$(psql -X "$DB" -v ON_ERROR_STOP=1 -qAt -c "select (subscription_until is null)::int from public.account_access where user_id='$blocked'")" = 1
 echo 'PASS Stage 7: last-use race, same-account duplicate race, and blocked-account serialization preserve counters and subscription time'
 
-# Two system admins attempting reciprocal blocking must not both succeed.
+# Current canonical migration 20261212091706 protects ALL platform admins.
+# Both reciprocal block requests must be refused, not merely serialized.
 rpc "$admin" "select pg_sleep(0.1);select public.set_account_access_status('$admin2','blocked');" >"$tmp/a" 2>"$tmp/ea" & pa=$!
 rpc "$admin2" "select pg_sleep(0.1);select public.set_account_access_status('$admin','blocked');" >"$tmp/b" 2>"$tmp/eb" & pb=$!
 set +e; wait "$pa"; sa=$?; wait "$pb"; sb=$?; set -e
-if [ "$sa" -eq 0 ] && [ "$sb" -ne 0 ]; then grep -q 'هذه العملية متاحة لمسؤول النظام فقط' "$tmp/eb"
-elif [ "$sb" -eq 0 ] && [ "$sa" -ne 0 ]; then grep -q 'هذه العملية متاحة لمسؤول النظام فقط' "$tmp/ea"
-else echo 'Expected one reciprocal administrator block to win'; exit 1; fi
-test "$(psql -X "$DB" -v ON_ERROR_STOP=1 -qAt -c "select count(*) from public.app_admins a join public.account_access aa on aa.user_id=a.user_id where a.user_id in ('$admin','$admin2') and aa.status='active'")" = 1
-echo 'PASS Stage 7: concurrent reciprocal administrator block leaves one authorized administrator active'
+if [ "$sa" -eq 0 ] || [ "$sb" -eq 0 ]; then
+  echo 'Unexpected success: a platform administrator was not protected from suspension'; exit 1
+fi
+grep -q 'حساب مسؤول النظام محمي من الإيقاف' "$tmp/ea"
+grep -q 'حساب مسؤول النظام محمي من الإيقاف' "$tmp/eb"
+test "$(psql -X "$DB" -v ON_ERROR_STOP=1 -qAt -c "select count(*) from public.app_admins a join public.account_access aa on aa.user_id=a.user_id where a.user_id in ('$admin','$admin2') and aa.status='active'")" = 2
+echo 'PASS Stage 7: both reciprocal administrator block requests refused; both administrators remain active'

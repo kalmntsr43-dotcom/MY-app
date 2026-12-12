@@ -195,6 +195,7 @@ jobs:
             if curl -fsS http://127.0.0.1:4175/tests/browser/stage5.html >/dev/null; then break; fi
             sleep 1
           done
+          node tests/browser/design-authenticated-discovery.mjs
           node tests/browser/stage5.mjs
           node tests/browser/stage6-staff.mjs
           node tests/browser/stage7-subscriptions.mjs
