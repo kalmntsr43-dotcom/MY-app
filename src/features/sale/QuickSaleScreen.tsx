@@ -741,7 +741,7 @@ export function QuickSaleScreen({ store }: Props) {
                 <p className="mt-1 break-words text-2xl font-black tabular-nums text-[var(--ds-ink)]">{formatMoney(total)}</p>
               </div>
               {error && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800 dark:border-red-900 dark:bg-red-950/30 dark:text-red-200">{error}</p>}
-              <button type="button" disabled={saving} aria-busy={saving} className="quick-sale-checkout ui-button ui-button-primary min-h-[54px] w-full" onClick={checkout}>{saving && <span className="ui-button-spinner" aria-hidden="true" />}{saving ? 'جارٍ إتمام البيع…' : 'إتمام البيع وحفظ الفاتورة'}</button>
+              <button type="button" disabled={saving} aria-busy={saving} className="quick-sale-checkout ui-button ui-button-primary w-full" onClick={checkout}>{saving && <span className="ui-button-spinner" aria-hidden="true" />}{saving ? 'جارٍ إتمام البيع…' : 'إتمام البيع وحفظ الفاتورة'}</button>
             </div>
           )}
 
