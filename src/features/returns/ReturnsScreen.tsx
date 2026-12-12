@@ -258,9 +258,9 @@ export function ReturnsScreen({ store }: Props) {
   }
 
   return (
-    <main className="page-returns mx-auto w-full max-w-6xl px-3 py-5 sm:px-5 md:px-8">
+    <main className="page-returns premium-finance-page mx-auto w-full max-w-6xl px-3 py-5 sm:px-5 md:px-8">
       <PendingOperationIntents intents={pendingIntents} onDiscard={discardPending} onAcknowledge={acknowledgeCompleted} />
-      <header className="flex flex-col gap-4 rounded-[1.6rem] border border-slate-200/80 bg-white p-5 shadow-[0_12px_32px_rgba(16,36,58,0.045)] sm:flex-row sm:items-end sm:justify-between sm:p-6 dark:border-slate-700 dark:bg-[#0b2035]">
+      <header className="premium-page-header flex flex-col gap-4 rounded-[1.6rem] border border-slate-200/80 bg-white p-5 shadow-[0_12px_32px_rgba(16,36,58,0.045)] sm:flex-row sm:items-end sm:justify-between sm:p-6 dark:border-slate-700 dark:bg-[#0b2035]">
         <div>
           <p className="text-xs font-extrabold tracking-wide text-[#0B6B65] dark:text-teal-300">تسويات موثّقة</p>
           <h1 className="mt-1 text-2xl font-black tracking-tight text-[#16324F] dark:text-slate-100 sm:text-[1.75rem]">المرتجعات والإلغاء</h1>
