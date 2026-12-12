@@ -553,7 +553,7 @@ export function ProductsScreen({ store }: Props) {
         </section>
       )}
 
-      {loading && <p className="mt-4 rounded-xl bg-slate-100 px-4 py-3 text-sm text-slate-600" role="status" aria-live="polite">جارٍ تحميل المنتجات...</p>}
+      {loading && <p className="mt-4 rounded-xl bg-[var(--ds-surface-soft)] px-4 py-3 text-sm text-[var(--ds-muted)]" role="status" aria-live="polite">جارٍ تحميل المنتجات...</p>}
       {!loading && error && <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800 dark:border-red-800 dark:bg-red-950/40 dark:text-red-200" role="alert"><span>تعذر تحديث قائمة المنتجات. يمكنك إعادة المحاولة.</span><button type="button" className="ui-button ui-button-secondary" onClick={() => void reload()}>إعادة تحميل المنتجات</button></div>}
       <aside className="mt-3 flex gap-3 rounded-2xl border border-teal-100 bg-teal-50/70 px-4 py-3 text-sm leading-6 text-teal-950 dark:border-teal-300/15 dark:bg-teal-300/[0.06] dark:text-teal-100">
         <span className="mt-0.5 shrink-0 font-black" aria-hidden="true">i</span>
@@ -711,7 +711,7 @@ export function ProductsScreen({ store }: Props) {
         ) : (
           <div className="grid gap-3">
             {filtered.map((product) => (
-              <article key={product.id} className="group rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_5px_18px_rgba(16,36,58,0.035)] transition duration-200 hover:-translate-y-0.5 hover:border-teal-200 hover:shadow-[0_12px_26px_rgba(16,36,58,0.07)] dark:border-slate-700 dark:bg-[#0b2035] dark:hover:border-teal-800">
+              <article key={product.id} className="group ui-surface min-w-0 rounded-2xl p-4">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
                     <h2 className="text-base font-extrabold text-[#16324F] dark:text-slate-100">{product.name}</h2>
@@ -815,17 +815,18 @@ export function ProductsScreen({ store }: Props) {
       <section className="mt-6 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_8px_24px_rgba(16,36,58,0.035)] sm:p-6 dark:border-slate-700 dark:bg-[#0b2035]">
         <div className="flex items-start gap-3"><span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-slate-100 text-lg text-[#16324F] dark:bg-white/[0.06] dark:text-slate-200" aria-hidden="true">⇧</span><div><h2 className="font-extrabold text-[#16324F] dark:text-slate-100">استيراد المنتجات من ملف CSV</h2><p className="mt-1 text-xs leading-5 text-slate-500 dark:text-slate-400">أضف مجموعة أصناف دفعة واحدة بعد مراجعة البيانات قبل الحفظ.</p></div></div>
         <p className="mt-1 text-sm text-slate-500">الأعمدة: الاسم، الكمية، التكلفة، سعر التجزئة، سعر الجملة، الباركود، التصنيف</p>
-        <input ref={fileRef} type="file" accept=".csv,text/csv" className="mt-4 block w-full" onChange={(event) => {
+        <input ref={fileRef} type="file" accept=".csv,text/csv" aria-label="اختيار ملف CSV للمنتجات" className="ui-field mt-4 block file:me-3 file:rounded-lg file:border-0 file:bg-[var(--control-soft)] file:px-3 file:py-2 file:text-[var(--control-primary)]" onChange={(event) => {
           const file = event.target.files?.[0]
           if (file) void readCsv(file)
         }} />
         {csvName && <p className="mt-3 text-sm font-semibold">{csvName}</p>}
         {csvPreview.length > 0 && (
           <>
-            <div className="mt-4 overflow-x-auto">
-              <table className="min-w-full text-start text-sm">
+            <div className="report-table-scroll mt-4 min-w-0 overflow-x-auto" tabIndex={0} role="region" aria-label="معاينة استيراد المنتجات">
+              <table className="ui-table min-w-full text-sm">
+                <thead><tr>{["السطر", "الاسم", "الكمية", "التكلفة", "الحالة"].map((heading) => <th key={heading} scope="col" className="p-2">{heading}</th>)}</tr></thead>
                 <tbody>{csvPreview.map((row) => (
-                  <tr key={row.line} className="border-b"><td>{row.line}</td><td>{row.name}</td><td>{row.quantity}</td><td>{row.cost}</td><td className="text-red-700">{row.error || 'صحيح'}</td></tr>
+                  <tr key={row.line} className="border-b"><td>{row.line}</td><td>{row.name}</td><td>{row.quantity}</td><td>{row.cost}</td><td className={row.error ? "text-[var(--danger)]" : "text-[var(--ds-ink)]"}>{row.error || 'صحيح'}</td></tr>
                 ))}</tbody>
               </table>
             </div>
