@@ -1735,6 +1735,6 @@ input:focus, select:focus, textarea:focus {
 .border-amber-300 { border-color:#E4CB63 !important; }
 .text-amber-950,.text-amber-900 { color:#715B00 !important; }
 .text-amber-800,.text-amber-700 { color:#8A6D00 !important; }
-:root.dark .dark\\:bg-amber-950,.dark .bg-amber-950 { background-color:#302B16 !important; }
-:root.dark .dark\\:text-amber-100,.dark .text-amber-100 { color:#F4E7A3 !important; }
-:root.dark .dark\\:border-amber-800,.dark .border-amber-800 { border-color:#75652B !important; }
+:root.dark [class~="dark:bg-amber-950"],.dark .bg-amber-950 { background-color:#302B16 !important; }
+:root.dark [class~="dark:text-amber-100"],.dark .text-amber-100 { color:#F4E7A3 !important; }
+:root.dark [class~="dark:border-amber-800"],.dark .border-amber-800 { border-color:#75652B !important; }
