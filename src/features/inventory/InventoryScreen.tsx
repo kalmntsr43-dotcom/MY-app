@@ -48,6 +48,8 @@ export function InventoryScreen({ store }: Props) {
   const [products, setProducts] = useState<Product[]>([])
   const [allVariants, setAllVariants] = useState<ProductVariant[]>([])
   const [selectedCategory, setSelectedCategory] = useState('الكل')
+  const [stockFilter, setStockFilter] = useState<'all' | 'low' | 'empty'>('all')
+  const [stockQuery, setStockQuery] = useState('')
   const [productId, setProductId] = useState('')
   const [variants, setVariants] = useState<ProductVariant[]>([])
   const [variantId, setVariantId] = useState('')
@@ -161,6 +163,13 @@ export function InventoryScreen({ store }: Props) {
   const inventorySummary = buildInventorySummary(products, allVariants)
   const totalStockValue = inventorySummary.totalStockValue
   const lowStockCount = inventorySummary.lowStockProductCount
+  const emptyStockCount = products.filter((product) => (inventorySummary.byProductId.get(product.id)?.quantity ?? product.quantity) <= 0).length
+  const displayedProducts = store.activity === 'restaurant' ? visibleProducts : visibleProducts.filter((product) => {
+    const stock = inventorySummary.byProductId.get(product.id)
+    const quantity = stock?.quantity ?? product.quantity
+    return product.name.toLocaleLowerCase().includes(stockQuery.trim().toLocaleLowerCase())
+      && (stockFilter === 'all' || (stockFilter === 'low' && Boolean(stock?.isLowStock)) || (stockFilter === 'empty' && quantity <= 0))
+  })
 
   async function count() {
     setError('')
@@ -270,12 +279,26 @@ export function InventoryScreen({ store }: Props) {
               )
             })}
           </div>
+          {store.activity !== 'restaurant' && (
+            <div className="mt-5 space-y-3 rounded-2xl border border-slate-200 bg-white p-3 dark:border-slate-700 dark:bg-[#10243A]">
+              <label className="block text-sm font-bold">البحث في المخزون
+                <input type="search" value={stockQuery} onChange={(event) => setStockQuery(event.target.value)} placeholder="اسم الصنف" className="mt-2 min-h-11 w-full rounded-xl border border-slate-300 bg-transparent px-3 dark:border-slate-600" />
+              </label>
+              <div className="flex flex-wrap gap-2" aria-label="حالة المخزون">
+                {([{ id: 'all', label: 'الكل' }, { id: 'low', label: 'تحتاج إعادة طلب' }, { id: 'empty', label: 'نفد المخزون' }] as const).map((filter) => (
+                  <button key={filter.id} type="button" aria-pressed={stockFilter === filter.id} onClick={() => setStockFilter(filter.id)} className={`min-h-11 rounded-xl border px-3 text-sm font-bold ${stockFilter === filter.id ? 'border-teal-700 bg-teal-700 text-white' : 'border-slate-300 dark:border-slate-600'}`}>{filter.label}{filter.id === 'empty' ? ` · ${emptyStockCount}` : ''}</button>
+                ))}
+              </div>
+              <p className="text-xs text-slate-500">يمكن الجمع بين التصنيف والبحث وحالة المخزون.</p>
+            </div>
+          )}
           <div className="mb-3 mt-6 flex items-center justify-between gap-3">
             <h2 className="font-bold text-[#16324F] dark:text-slate-100">{selectedCategory === 'الكل' ? 'جميع الأصناف' : `مخزون ${selectedCategory}`}</h2>
-            <span className="text-xs text-slate-500">{visibleProducts.length} صنف</span>
+            <span className="text-xs text-slate-500">{displayedProducts.length} صنف</span>
           </div>
+          {store.activity !== 'restaurant' && displayedProducts.length === 0 && <p role="status" className="rounded-xl border border-dashed border-slate-300 p-4 text-sm text-slate-500">لا توجد أصناف مطابقة. غيّر البحث أو حالة المخزون.</p>}
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-            {visibleProducts.map((product) => {
+            {displayedProducts.map((product) => {
               const stock = inventorySummary.byProductId.get(product.id)
               const quantity = stock?.quantity ?? product.quantity
               const hasVariants = (stock?.variantCount ?? 0) > 0
