@@ -2687,3 +2687,14 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
   opacity:.65;
   box-shadow:none !important;
 }
+
+/* Non-restaurant readability: relative sizes preserve the user's large-text preference. */
+.retail-report-refined :where(.text-slate-500,.text-slate-400),
+.quick-sale-page :where(.text-slate-500,.text-slate-400) { color:var(--ds-muted); }
+.retail-report-refined :where(.text-\[10px\],.text-\[11px\]) { font-size:.75rem; line-height:1.65; }
+.retail-report-refined :where(h1,h2,h3),
+.quick-sale-page :where(h1,h2,h3) { letter-spacing:normal; overflow-wrap:anywhere; }
+.retail-report-refined :where(.report-series-toggle) { min-height:44px; }
+.retail-report-refined :where(section[tabindex="-1"]) { scroll-margin-top:6rem; }
+.retail-report-refined :where(section[tabindex="-1"]):focus-visible { outline:2px solid var(--control-focus); outline-offset:3px; }
+:root[data-motion="off"] .retail-report-refined :where([class*="transition-"]) { transition:none !important; }
