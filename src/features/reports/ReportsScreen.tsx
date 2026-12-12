@@ -380,11 +380,11 @@ export function ReportsScreen({ store }: Props) {
               <div className="mt-5 space-y-4">
                 <div>
                   <div className="mb-2 flex items-center justify-between gap-2 text-xs"><span className="font-bold text-slate-600 dark:text-slate-300">الداخل للصندوق</span><strong className="tabular-nums text-[#174B43] dark:text-emerald-200">{formatMoney(report.cashIn)}</strong></div>
-                  <div className="h-3 overflow-hidden rounded-full bg-slate-100 dark:bg-white/10" role="img" aria-label={`الداخل للصندوق ${formatMoney(report.cashIn)}`}><div className="h-full rounded-full bg-[#2C8B72] motion-safe:transition-[width] duration-500" style={{width:(report.cashIn/cashMovementMax*100)+'%'}}/></div>
+                  <div className="h-3 overflow-hidden rounded-full bg-slate-100 dark:bg-white/10" role="img" aria-label={`الداخل للصندوق ${formatMoney(report.cashIn)}`}><div className="h-full rounded-full report-cash-bar bg-[var(--report-sales)] motion-safe:transition-[width] duration-500" style={{width:(report.cashIn/cashMovementMax*100)+'%'}}/></div>
                 </div>
                 <div>
                   <div className="mb-2 flex items-center justify-between gap-2 text-xs"><span className="font-bold text-slate-600 dark:text-slate-300">الخارج من الصندوق</span><strong className="tabular-nums text-amber-700 dark:text-amber-200">{formatMoney(report.cashOut)}</strong></div>
-                  <div className="h-3 overflow-hidden rounded-full bg-slate-100 dark:bg-white/10" role="img" aria-label={`الخارج من الصندوق ${formatMoney(report.cashOut)}`}><div className="h-full rounded-full bg-[#6D5CE8] motion-safe:transition-[width] duration-500" style={{width:(report.cashOut/cashMovementMax*100)+'%'}}/></div>
+                  <div className="h-3 overflow-hidden rounded-full bg-slate-100 dark:bg-white/10" role="img" aria-label={`الخارج من الصندوق ${formatMoney(report.cashOut)}`}><div className="h-full rounded-full report-cash-bar bg-[var(--report-expenses)] motion-safe:transition-[width] duration-500" style={{width:(report.cashOut/cashMovementMax*100)+'%'}}/></div>
                 </div>
               </div>
               <div className="mt-5 flex items-center justify-between gap-3 rounded-xl bg-slate-50 p-3 dark:bg-white/5">
@@ -406,7 +406,7 @@ export function ReportsScreen({ store }: Props) {
                       <div className="mb-2 flex items-center justify-between gap-3 text-xs"><span className="min-w-0 truncate font-bold text-slate-700 dark:text-slate-200">{item.name}</span><strong className={`shrink-0 tabular-nums ${item.grossProfit < 0 ? 'text-red-700 dark:text-red-300' : 'text-[#174B43] dark:text-emerald-200'}`}>{formatMoney(item.grossProfit)}</strong></div>
                       <div className="relative h-3 overflow-hidden rounded-full bg-slate-100 dark:bg-white/10" style={{direction:'ltr'}} role="img" aria-label={`مجمل ربح ${item.name}: ${formatMoney(item.grossProfit)}`}>
                         <span className="absolute inset-y-0 w-px bg-slate-400/70 dark:bg-slate-300/50" style={{left:categoryZeroPercent+'%'}}/>
-                        {item.grossProfit !== 0 && <span className={`absolute inset-y-0 rounded-full ${item.grossProfit < 0 ? 'bg-[#C75B54]' : 'bg-[#2C8B72]'}`} style={{left:left+'%',width:width+'%'}}/>}
+                        {item.grossProfit !== 0 && <span className={`absolute inset-y-0 rounded-full ${item.grossProfit < 0 ? 'bg-[var(--danger)]' : 'bg-[var(--report-sales)]'}`} style={{left:left+'%',width:width+'%'}}/>}
                       </div>
                     </div>
                   })}
