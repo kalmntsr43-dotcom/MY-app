@@ -35,7 +35,7 @@ describe('returns form clarity and validation', () => {
     expect(source).toContain("setPurchaseId(id); setPurchaseProductId(''); setPurchaseQuantity('1'); setReason('')")
   })
   it('guards action handlers and buttons when data is unavailable', () => {
-    expect(source.match(/if \(actionLock.current \|\| !dataReady\) return/g)).toHaveLength(4)
+    expect(source.match(/if \(actionLock.current \|\| !canSubmit\) return/g)).toHaveLength(4)
     expect(source).toContain("!saleQuantityValid")
     expect(source).toContain("!purchaseQuantityValid")
     expect(source).toContain("!saleCanCancel")
