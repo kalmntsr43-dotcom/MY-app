@@ -891,6 +891,13 @@ input:focus, select:focus, textarea:focus {
 .quick-sale-product-card > .quick-sale-add-product:active {
   transform: scale(.985);
 }
+
+:root[data-motion="off"] .quick-sale-product-card > .quick-sale-add-product:active {
+  transform:none !important;
+}
+@media (prefers-reduced-motion:reduce) {
+  .quick-sale-product-card > .quick-sale-add-product:active { transform:none !important; }
+}
 .quick-sale-cart {
   border-radius: 21px !important;
   border-color: #DCE5EB !important;
