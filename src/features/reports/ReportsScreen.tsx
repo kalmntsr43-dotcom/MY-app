@@ -181,9 +181,13 @@ export function ReportsScreen({ store }: Props) {
   const trendPoints = report?.dailyTrend ?? []
   const chartWidth = Math.max(640, trendPoints.length * 76)
   const chartHeight = 228
-  const chartMax = Math.max(1, ...trendPoints.flatMap(item => [item.netSales, item.expenses, item.profitAvailable ? item.profit : 0].map(value => Math.max(0, value))))
+  const chartValues = trendPoints.flatMap(item => [item.netSales, item.expenses, item.profitAvailable ? item.profit : 0])
+  const chartMax = Math.max(1, ...chartValues)
+  const chartMin = Math.min(0, ...chartValues)
+  const chartSpan = Math.max(1, chartMax - chartMin)
   const chartX = (index: number) => 34 + (trendPoints.length <= 1 ? 0 : index * (chartWidth - 68) / (trendPoints.length - 1))
-  const chartY = (value: number) => 184 - Math.max(0, value) / chartMax * 150
+  const chartY = (value: number) => 34 + (chartMax - value) / chartSpan * 150
+  const chartZeroY = chartY(0)
   const chartLine = (values: number[]) => values.map((value, index) => `${chartX(index)},${chartY(value)}`).join(' ')
 
   return (
@@ -280,8 +284,8 @@ export function ReportsScreen({ store }: Props) {
             ) : (
               <div className="report-chart-scroll mt-4 overflow-x-auto">
                 <svg role="img" aria-label="رسم بياني تفاعلي لاتجاه المبيعات والمصروفات والربح التقديري" viewBox={`0 0 ${chartWidth} ${chartHeight}`} width="100%" style={{ minWidth: chartWidth + 'px' }} className="report-trend-svg block">
-                  {[34, 84, 134, 184].map((y, index) => <g key={y}><line x1="28" x2={chartWidth-24} y1={y} y2={y} stroke="currentColor" opacity=".10" strokeDasharray={index===3 ? '0' : '3 6'}/><text x="22" y={y+4} textAnchor="end" fontSize="9" fill="currentColor" opacity=".48">{formatMoney(chartMax * (3-index) / 3)}</text></g>)}
-                  {visibleTrend.sales && <><polygon points={`34,184 ${chartLine(trendPoints.map(item=>item.netSales))} ${chartX(trendPoints.length-1)},184`} fill="#2C8B72" opacity=".12"/><polyline points={chartLine(trendPoints.map(item=>item.netSales))} fill="none" stroke="#2C8B72" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round"/>{trendPoints.map((item,index)=><g key={'s'+item.key}><circle cx={chartX(index)} cy={chartY(item.netSales)} r="5" fill="#2C8B72" stroke="white" strokeWidth="2"><title>{item.label} — المبيعات: {formatMoney(item.netSales)}</title></circle></g>)}</>}
+                  {[0, 1, 2, 3].map(index => { const value = chartMax - chartSpan * index / 3; const y = 34 + index * 50; return <g key={index}><line x1="28" x2={chartWidth-24} y1={y} y2={y} stroke="currentColor" opacity=".10" strokeDasharray={index===3 ? '0' : '3 6'}/><text x="22" y={y+4} textAnchor="end" fontSize="9" fill="currentColor" opacity=".48">{formatMoney(Math.round(value))}</text></g> })}
+                  {visibleTrend.sales && <><polygon points={`${chartX(0)},${chartZeroY} ${chartLine(trendPoints.map(item=>item.netSales))} ${chartX(trendPoints.length-1)},${chartZeroY}`} fill="#2C8B72" opacity=".12"/><polyline points={chartLine(trendPoints.map(item=>item.netSales))} fill="none" stroke="#2C8B72" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round"/>{trendPoints.map((item,index)=><g key={'s'+item.key}><circle cx={chartX(index)} cy={chartY(item.netSales)} r="5" fill="#2C8B72" stroke="white" strokeWidth="2"><title>{item.label} — المبيعات: {formatMoney(item.netSales)}</title></circle></g>)}</>}
                   {visibleTrend.expenses && <><polyline points={chartLine(trendPoints.map(item=>item.expenses))} fill="none" stroke="#C18A48" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" strokeDasharray="7 5"/>{trendPoints.map((item,index)=><g key={'e'+item.key}><circle cx={chartX(index)} cy={chartY(item.expenses)} r="4" fill="#C18A48"><title>{item.label} — المصروفات: {formatMoney(item.expenses)}</title></circle></g>)}</>}
                   {visibleTrend.profit && report.profitAvailable && <><polyline points={chartLine(trendPoints.map(item=>item.profitAvailable ? item.profit : 0))} fill="none" stroke="#6379B5" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" strokeDasharray="3 5"/>{trendPoints.map((item,index)=>item.profitAvailable ? <circle key={'p'+item.key} cx={chartX(index)} cy={chartY(item.profit)} r="3.5" fill="#6379B5"><title>{item.label} — الربح التقديري: {formatMoney(item.profit)}</title></circle> : null)}</>}
                   {trendPoints.map((item,index)=><text key={item.key} x={chartX(index)} y="210" textAnchor="middle" fontSize="10" fill="currentColor" opacity=".65">{item.label}</text>)}
