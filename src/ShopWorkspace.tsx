@@ -592,14 +592,14 @@ export default function ShopWorkspace({ offlineAccess, onOfflineLock }: {
           <div className="flex shrink-0 items-center gap-1 sm:gap-2">
             <div role="group" aria-label="هيئة العرض" className="workspace-layout-switch inline-flex shrink-0 gap-1 rounded-xl border border-slate-200 bg-slate-50 p-1 dark:border-slate-700 dark:bg-slate-900">
               {(['phone','desktop'] as const).map(value => <button key={value} type="button" aria-pressed={layoutMode === value} aria-label={value === 'phone' ? 'هيئة الهاتف' : 'هيئة الكمبيوتر'} title={value === 'phone' ? 'هيئة الهاتف' : 'هيئة الكمبيوتر'} onClick={() => setLayoutMode(value)} className="workspace-layout-option flex min-h-10 min-w-10 items-center justify-center gap-1 rounded-lg px-2 text-xs font-bold">
-                {value === 'phone' ? <Smartphone size={17} /> : <Monitor size={17} />}<span className="hidden xl:inline">{value === 'phone' ? 'هاتف' : 'كمبيوتر'}</span>
+                {value === 'phone' ? <Smartphone size={17} aria-hidden="true" /> : <Monitor size={17} aria-hidden="true" />}<span className="hidden xl:inline">{value === 'phone' ? 'هاتف' : 'كمبيوتر'}</span>
               </button>)}
             </div>
             {availableStores.length > 1 && (
               <select aria-label="تبديل المحل" value={store.id} onChange={(event) => {
                 const selected = availableStores.find((item) => item.id === event.target.value)
                 if (selected) { setStore(selected); localStorage.setItem(activeStoreKey.current, selected.id) }
-              }} className="max-w-32 rounded-xl border border-slate-200 bg-white px-2 py-2 text-xs font-bold text-[#0f2a47] sm:max-w-48 sm:px-3">
+              }} className="ui-field max-w-32 text-xs font-bold sm:max-w-48">
                 {availableStores.map((item) => (
                   <option key={item.id} value={item.id}>
                     {item.syncStatus === 'pending_link' ? `${item.name} · محلي (بانتظار الربط)` : `${item.name} · سحابي`}
@@ -607,12 +607,12 @@ export default function ShopWorkspace({ offlineAccess, onOfflineLock }: {
                 ))}
               </select>
             )}
-            <button type="button" onClick={toggleDark} aria-label={dark ? "تفعيل الوضع النهاري" : "تفعيل الوضع الليلي"} aria-pressed={dark} title={dark ? "الوضع النهاري" : "الوضع الليلي"} className="flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 bg-white text-[#0f2a47] transition hover:bg-slate-50 dark:border-slate-600 dark:bg-slate-800 dark:text-teal-200 dark:hover:bg-slate-700">{dark ? <Sun size={18} aria-hidden="true" /> : <Moon size={18} aria-hidden="true" />}</button>
-            {!offlineAccess && <NavLink to="/settings" aria-label="إعدادات المحل" className="flex min-h-10 items-center gap-2 rounded-xl border border-slate-200 px-3 text-xs font-bold text-slate-700 transition hover:bg-slate-50">
-              <Settings size={16} /><span className="hidden sm:inline">الإعدادات</span>
+            <button type="button" onClick={toggleDark} aria-label={dark ? "تفعيل الوضع النهاري" : "تفعيل الوضع الليلي"} aria-pressed={dark} title={dark ? "الوضع النهاري" : "الوضع الليلي"} className="ui-button ui-button-secondary w-12 shrink-0 !px-0">{dark ? <Sun size={18} aria-hidden="true" /> : <Moon size={18} aria-hidden="true" />}</button>
+            {!offlineAccess && <NavLink to="/settings" aria-label="إعدادات المحل" className="ui-button ui-button-secondary !px-3 text-xs">
+              <Settings size={16} aria-hidden="true" /><span className="hidden sm:inline">الإعدادات</span>
             </NavLink>}
-            <button type="button" onClick={() => void handleSignOut()} aria-label={offlineAccess ? 'قفل العمل المحلي' : 'تسجيل الخروج'} className="flex min-h-10 items-center gap-2 rounded-xl border border-slate-200 px-3 text-xs font-bold text-slate-700 transition hover:bg-slate-50">
-              <LogOut size={16} /><span className="hidden sm:inline">{offlineAccess ? 'قفل' : 'خروج'}</span>
+            <button type="button" onClick={() => void handleSignOut()} aria-label={offlineAccess ? 'قفل العمل المحلي' : 'تسجيل الخروج'} className="ui-button ui-button-secondary !px-3 text-xs">
+              <LogOut size={16} aria-hidden="true" /><span className="hidden sm:inline">{offlineAccess ? 'قفل' : 'خروج'}</span>
             </button>
             {layoutMode === 'desktop' && (
               <button type="button" onClick={() => setLayoutMode('phone')} aria-label="العودة السريعة إلى وضع الهاتف" className="workspace-mode-return fixed bottom-[max(1rem,env(safe-area-inset-bottom))] left-3 z-[60] hidden min-h-12 items-center gap-2 rounded-full border border-[#0F766E]/20 bg-white px-4 text-sm font-extrabold text-[#0F766E] shadow-[0_8px_24px_rgba(16,36,58,.18)]">
@@ -718,13 +718,13 @@ export default function ShopWorkspace({ offlineAccess, onOfflineLock }: {
             const Icon = item.icon
             return (
               <NavLink key={item.to} to={item.to} end={item.to === '/'} className={({ isActive }) => `flex min-h-14 flex-col items-center justify-center gap-1 rounded-xl text-[10px] font-extrabold transition ${isActive ? 'mobile-nav-link bg-[#0f2a47] text-white' : 'mobile-nav-link text-slate-500 hover:bg-slate-50'}`}>
-                <Icon size={19} strokeWidth={2.2} />
+                <Icon size={19} strokeWidth={2.2} aria-hidden="true" />
                 {item.mobile}
               </NavLink>
             )
           })}
           <button ref={moreTriggerRef} type="button" onClick={() => setMoreOpen((value) => !value)} aria-haspopup="dialog" aria-expanded={moreOpen} aria-controls={moreOpen ? "mobile-more-menu" : undefined} className={`flex min-h-14 flex-col items-center justify-center gap-1 rounded-xl text-[10px] font-extrabold transition ${moreOpen || hasMoreActive ? 'bg-[#0f2a47] text-white' : 'text-slate-500 hover:bg-slate-50'}`}>
-            {moreOpen ? <X size={19} /> : <Menu size={19} />}
+            {moreOpen ? <X size={19} aria-hidden="true" /> : <Menu size={19} aria-hidden="true" />}
             المزيد
           </button>
         </div>
@@ -738,7 +738,7 @@ export default function ShopWorkspace({ offlineAccess, onOfflineLock }: {
                 <h2 id="mobile-more-title" className="font-black text-slate-900">كل أقسام المحل</h2>
                 <p className="mt-1 text-xs text-slate-500">اختر القسم الذي تريد العمل فيه</p>
               </div>
-              <button ref={moreCloseRef} type="button" onClick={() => setMoreOpen(false)} aria-label="إغلاق قائمة الأقسام" className="flex h-10 w-10 items-center justify-center rounded-xl bg-slate-100 text-slate-600"><X size={18} aria-hidden="true" /></button>
+              <button ref={moreCloseRef} type="button" onClick={() => setMoreOpen(false)} aria-label="إغلاق قائمة الأقسام" className="ui-button ui-button-secondary w-12 shrink-0 !px-0"><X size={18} aria-hidden="true" /></button>
             </div>
             <div className="space-y-5">
               {visibleNavigationGroups.map((group) => {
@@ -757,7 +757,7 @@ export default function ShopWorkspace({ offlineAccess, onOfflineLock }: {
                             end={item.to === '/'}
                             className={({ isActive }) => `flex min-h-14 items-center gap-2 rounded-xl border px-3 text-sm font-bold transition ${isActive ? 'border-[#0f2a47] bg-[#0f2a47] text-white shadow-sm' : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50'}`}
                           >
-                            <Icon size={18} /><span className="min-w-0 truncate">{item.mobile}</span><ChevronLeft size={15} className="mr-auto shrink-0 opacity-50" />
+                            <Icon size={18} /><span className="min-w-0 truncate">{item.mobile}</span><ChevronLeft size={15} className="ms-auto shrink-0 opacity-50" aria-hidden="true" />
                           </NavLink>
                         )
                       })}
