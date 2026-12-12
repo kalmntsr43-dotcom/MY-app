@@ -575,21 +575,21 @@ export default function ShopWorkspace({ offlineAccess, onOfflineLock }: {
     <div dir="rtl" data-layout-mode={layoutMode} className="workspace-shell min-h-screen bg-[#f3f6f9] text-[#0f2238] dark:bg-[#081a2b] dark:text-slate-100">
       <DatabaseLifecycleNoticeBanner />
       <header className="workspace-header sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur dark:border-slate-700 dark:bg-[#0b2034]/95">
-        <div className="mx-auto flex min-h-[68px] max-w-[1600px] items-center justify-between gap-3 px-3 sm:px-5 lg:px-7">
+        <div className="workspace-header-row mx-auto flex min-h-[68px] max-w-[1600px] items-center justify-between gap-3 px-3 sm:px-5 lg:px-7">
           <div className="flex min-w-0 items-center gap-3">
             <NavLink to="/" aria-label="العودة إلى الرئيسية" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-[#2D4778] to-[#14213D] text-white shadow-[0_7px_18px_rgba(15,42,71,.2)] ring-1 ring-white/20">
-              <Store size={21} />
+              <Store size={21} aria-hidden="true" />
             </NavLink>
             <div className="min-w-0">
-              <p className="truncate text-sm font-black text-[#0f2a47] sm:text-base">دفتر المحل الذكي</p>
-              <p className="truncate text-xs text-slate-500">{store.name} {store.activity === 'restaurant' ? <span className="mx-1 rounded-full bg-teal-50 px-2 py-0.5 text-[10px] font-extrabold text-teal-800">مطعم</span> : null} <span className="mx-1 text-slate-300">/</span> {activeNavigation.label}{store.syncStatus === 'pending_link' ? ' · بانتظار الربط السحابي' : ''}</p>
+              <p className="truncate text-sm font-black text-[var(--ds-ink)] sm:text-base">دفتر المحل الذكي</p>
+              <p className="truncate text-xs text-[var(--ds-muted)]">{store.name} {store.activity === 'restaurant' ? <span className="mx-1 rounded-full bg-teal-50 px-2 py-0.5 text-[10px] font-extrabold text-teal-800">مطعم</span> : null} <span className="mx-1 text-slate-300">/</span> {activeNavigation.label}{store.syncStatus === 'pending_link' ? ' · بانتظار الربط السحابي' : ''}</p>
             </div>
           </div>
-          <div className="hidden items-center gap-2 rounded-full border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-600 sm:flex">
-            <span className="h-2 w-2 rounded-full bg-slate-400" />
+          <div className="hidden min-w-0 items-center gap-2 rounded-full border border-[var(--ds-line)] bg-[var(--ds-surface-soft)] px-3 py-2 text-xs font-semibold text-[var(--ds-muted)] xl:flex">
+            <span aria-hidden="true" className="h-2 w-2 shrink-0 rounded-full bg-[var(--ds-muted)]" />
             {store.syncStatus === 'pending_link' ? 'محفوظ على هذا الجهاز · بانتظار الربط السحابي' : 'إدارة المحل'}
           </div>
-          <div className="flex shrink-0 items-center gap-1 sm:gap-2">
+          <div className="workspace-header-actions flex min-w-0 shrink-0 items-center gap-1 sm:gap-2">
             <div role="group" aria-label="هيئة العرض" className="workspace-layout-switch inline-flex shrink-0 gap-1 rounded-xl border border-slate-200 bg-slate-50 p-1 dark:border-slate-700 dark:bg-slate-900">
               {(['phone','desktop'] as const).map(value => <button key={value} type="button" aria-pressed={layoutMode === value} aria-label={value === 'phone' ? 'هيئة الهاتف' : 'هيئة الكمبيوتر'} title={value === 'phone' ? 'هيئة الهاتف' : 'هيئة الكمبيوتر'} onClick={() => setLayoutMode(value)} className="workspace-layout-option flex min-h-10 min-w-10 items-center justify-center gap-1 rounded-lg px-2 text-xs font-bold">
                 {value === 'phone' ? <Smartphone size={17} aria-hidden="true" /> : <Monitor size={17} aria-hidden="true" />}<span className="hidden xl:inline">{value === 'phone' ? 'هاتف' : 'كمبيوتر'}</span>
@@ -599,7 +599,7 @@ export default function ShopWorkspace({ offlineAccess, onOfflineLock }: {
               <select aria-label="تبديل المحل" value={store.id} onChange={(event) => {
                 const selected = availableStores.find((item) => item.id === event.target.value)
                 if (selected) { setStore(selected); localStorage.setItem(activeStoreKey.current, selected.id) }
-              }} className="ui-field max-w-32 text-xs font-bold sm:max-w-48">
+              }} className="ui-field workspace-store-select text-xs font-bold">
                 {availableStores.map((item) => (
                   <option key={item.id} value={item.id}>
                     {item.syncStatus === 'pending_link' ? `${item.name} · محلي (بانتظار الربط)` : `${item.name} · سحابي`}
@@ -616,7 +616,7 @@ export default function ShopWorkspace({ offlineAccess, onOfflineLock }: {
             </button>
             {layoutMode === 'desktop' && (
               <button type="button" onClick={() => setLayoutMode('phone')} aria-label="العودة السريعة إلى وضع الهاتف" className="workspace-mode-return fixed bottom-[max(1rem,env(safe-area-inset-bottom))] left-3 z-[60] hidden min-h-12 items-center gap-2 rounded-full border border-[#0F766E]/20 bg-white px-4 text-sm font-extrabold text-[#0F766E] shadow-[0_8px_24px_rgba(16,36,58,.18)]">
-                <Smartphone size={18} /> وضع الهاتف
+                <Smartphone size={18} aria-hidden="true" /> وضع الهاتف
               </button>
             )}
           </div>
