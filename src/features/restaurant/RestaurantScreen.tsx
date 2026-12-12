@@ -1,3 +1,4 @@
+import { useSearchParams } from 'react-router-dom'
 import { useDialogFocus } from '../../components/useDialogFocus'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Check, ChefHat, ClipboardList, Menu, PackagePlus, Plus, Save, ShoppingBag, Trash2 } from 'lucide-react'
@@ -50,7 +51,17 @@ export function RestaurantScreen({ store }: Props) {
   const [loading, setLoading] = useState(true)
   const [kitchenRefreshFailed, setKitchenRefreshFailed] = useState(false)
   const [hasLegacyLocalData, setHasLegacyLocalData] = useState(false)
-  const [tab, setTab] = useState<Tab>('orders')
+  const [tabParams, setTabParams] = useSearchParams()
+  const canManageMenu = store.role === 'owner' || store.role === 'manager'
+  const requestedTab = tabParams.get('view')
+  const tab: Tab = requestedTab === 'kitchen' ? 'kitchen' : requestedTab === 'menu' && canManageMenu ? 'menu' : 'orders'
+  function setTab(nextTab: Tab) {
+    if (nextTab === 'menu' && !canManageMenu) return
+    const next = new URLSearchParams(tabParams)
+    if (nextTab === 'orders') next.delete('view')
+    else next.set('view', nextTab)
+    setTabParams(next, { replace: true })
+  }
   const [orderFilter, setOrderFilter] = useState<'all' | 'active' | keyof typeof statusLabel>('active')
   const [editingId, setEditingId] = useState<string | null>(null)
   const [itemName, setItemName] = useState('')
@@ -231,7 +242,7 @@ export function RestaurantScreen({ store }: Props) {
   }
 
   async function saveMenuItem() {
-    if (actionLock.current) return
+    if (!canManageMenu || actionLock.current) return
     actionLock.current = true
     setBusy(true)
     setMenuError('')
@@ -267,7 +278,7 @@ export function RestaurantScreen({ store }: Props) {
   }
 
   async function toggleMenuItem(item: RestaurantMenuItem) {
-    if (actionLock.current) return
+    if (!canManageMenu || actionLock.current) return
     actionLock.current = true
     setBusy(true)
     const nextItem = { ...item, active: !item.active, updatedAt: new Date().toISOString() }
@@ -537,10 +548,10 @@ export function RestaurantScreen({ store }: Props) {
       </div>}
       {notice && <div role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-bold text-emerald-800">{notice}</div>}
 
-      <div className={`grid ${store.role === "owner" || store.role === "manager" ? "grid-cols-3" : "grid-cols-2"} gap-2 rounded-xl border border-slate-200 bg-white p-1.5`}>
+      <div className={`grid ${canManageMenu ? "grid-cols-3" : "grid-cols-2"} gap-2 rounded-xl border border-slate-200 bg-white p-1.5`}>
         <button type="button" onClick={() => setTab('orders')} aria-pressed={tab === 'orders'} className={`${buttonClass} ${tab === 'orders' ? 'ui-button-primary' : 'ui-button-secondary'}`}><ClipboardList size={17} aria-hidden="true" /> البيع السريع / الكاشير</button>
         <button type="button" onClick={() => { setOrderFilter('active'); setTab('kitchen') }} aria-pressed={tab === 'kitchen'} className={`${buttonClass} ${tab === 'kitchen' ? 'ui-button-primary' : 'ui-button-secondary'}`}><ChefHat size={17} aria-hidden="true" /> المطبخ</button>
-        {(store.role === 'owner' || store.role === 'manager') && <button type="button" onClick={() => setTab('menu')} aria-pressed={tab === 'menu'} className={`${buttonClass} ${tab === 'menu' ? 'ui-button-primary' : 'ui-button-secondary'}`}><Menu size={17} aria-hidden="true" /> إدارة القائمة</button>}
+        {canManageMenu && <button type="button" onClick={() => setTab('menu')} aria-pressed={tab === 'menu'} className={`${buttonClass} ${tab === 'menu' ? 'ui-button-primary' : 'ui-button-secondary'}`}><Menu size={17} aria-hidden="true" /> إدارة القائمة</button>}
       </div>
 
       {tab === 'menu' ? (
