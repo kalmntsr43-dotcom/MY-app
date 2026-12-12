@@ -438,7 +438,7 @@ export function PurchasesScreen({ store }: Props) {
         </div>
         <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,1.5fr)_minmax(120px,.7fr)_minmax(130px,.8fr)_minmax(140px,.9fr)_auto]">
           <label className="block min-w-0 text-xs font-bold text-slate-600">الصنف
-          <select className="mt-2 min-h-12 w-full min-w-0 rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm transition focus:border-[#0B6B65] focus:outline-none focus:ring-2 focus:ring-[#0B6B65]/10 dark:border-slate-600 dark:bg-[#0B1D30] dark:text-slate-100" value={selectedId} onChange={(event) => {
+          <select className="ui-field mt-2 text-sm" value={selectedId} onChange={(event) => {
             const product = products.find((item) => item.id === event.target.value)
             setSelectedId(event.target.value)
             if (product) {
@@ -471,10 +471,10 @@ export function PurchasesScreen({ store }: Props) {
             </label>
           )}
           <label className="block text-xs font-bold text-slate-600">الكمية
-          <input inputMode="numeric" className="mt-2 min-h-12 w-full min-w-0 rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm transition focus:border-[#0B6B65] focus:outline-none focus:ring-2 focus:ring-[#0B6B65]/10 dark:border-slate-600 dark:bg-[#0B1D30] dark:text-slate-100" aria-label="الكمية" placeholder="أدخل الكمية" value={quantity} onChange={(event) => setQuantity(event.target.value)} />
+          <input inputMode="numeric" className="ui-field mt-2 text-sm" aria-label="الكمية" placeholder="أدخل الكمية" value={quantity} onChange={(event) => setQuantity(event.target.value)} />
           </label>
           <label className="block min-w-0 text-xs font-bold text-slate-600">وحدة الشراء
-          <select className="mt-2 min-h-12 w-full min-w-0 rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm transition focus:border-[#0B6B65] focus:outline-none focus:ring-2 focus:ring-[#0B6B65]/10 dark:border-slate-600 dark:bg-[#0B1D30] dark:text-slate-100" aria-label="وحدة الشراء" value={unit} onChange={(event) => {
+          <select className="ui-field mt-2 text-sm" aria-label="وحدة الشراء" value={unit} onChange={(event) => {
             const nextUnit = event.target.value as SaleQuantityUnit
             setUnit(nextUnit)
             if (selectedProduct) setUnitCost(String(defaultUnitCost(selectedProduct, nextUnit)))
@@ -485,7 +485,7 @@ export function PurchasesScreen({ store }: Props) {
           </select>
           </label>
           <label className="block min-w-0 text-xs font-bold text-slate-600">{unit === 'gram' ? 'تكلفة الكيلو · ر.ي' : 'تكلفة الوحدة · ر.ي'}
-          <input inputMode="numeric" className="mt-2 min-h-12 w-full min-w-0 rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm transition focus:border-[#0B6B65] focus:outline-none focus:ring-2 focus:ring-[#0B6B65]/10 dark:border-slate-600 dark:bg-[#0B1D30] dark:text-slate-100" aria-label={unit === 'gram' ? 'تكلفة الكيلو للشراء' : 'تكلفة وحدة الشراء'} placeholder="أدخل التكلفة" value={unitCost} onChange={(event) => setUnitCost(event.target.value)} />
+          <input inputMode="numeric" className="ui-field mt-2 text-sm" aria-label={unit === 'gram' ? 'تكلفة الكيلو للشراء' : 'تكلفة وحدة الشراء'} placeholder="أدخل التكلفة" value={unitCost} onChange={(event) => setUnitCost(event.target.value)} />
           </label>
           <button type="button" onClick={addSelectedProduct} className="ui-button ui-button-primary">إضافة الصنف</button>
         </div>
@@ -508,10 +508,10 @@ export function PurchasesScreen({ store }: Props) {
                   </div>
                   <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
                     <label className="text-xs text-slate-500">الكمية
-                      <input inputMode="numeric" className="mt-1 min-h-11 w-full rounded-lg border border-slate-200 bg-white px-2 text-sm text-slate-900" value={line.quantity} onChange={(event) => updateLine(index, { quantity: event.target.value })} />
+                      <input inputMode="numeric" className="ui-field mt-1 text-sm" value={line.quantity} onChange={(event) => updateLine(index, { quantity: event.target.value })} />
                     </label>
                     <label className="text-xs text-slate-500">الوحدة
-                      <select disabled={Boolean(line.variantId)} className="mt-1 min-h-11 w-full rounded-lg border border-slate-200 bg-white px-2 text-sm text-slate-900 disabled:opacity-60" value={line.unit} onChange={(event) => {
+                      <select disabled={Boolean(line.variantId)} className="ui-field mt-1 text-sm" value={line.unit} onChange={(event) => {
                         const nextUnit = event.target.value as SaleQuantityUnit
                         updateLine(index, {
                           unit: nextUnit,
@@ -524,7 +524,7 @@ export function PurchasesScreen({ store }: Props) {
                       </select>
                     </label>
                     <label className="text-xs text-slate-500">{line.unit === 'gram' ? 'تكلفة الكيلو' : 'تكلفة الوحدة'}
-                      <input inputMode="numeric" className="mt-1 min-h-11 w-full rounded-lg border border-slate-200 bg-white px-2 text-sm text-slate-900" value={line.unitCost} onChange={(event) => updateLine(index, { unitCost: event.target.value })} />
+                      <input inputMode="numeric" className="ui-field mt-1 text-sm" value={line.unitCost} onChange={(event) => updateLine(index, { unitCost: event.target.value })} />
                     </label>
                     <div className="flex flex-col justify-center rounded-lg bg-white px-3">
                       <span className="text-[11px] text-slate-500">إجمالي السطر</span>
