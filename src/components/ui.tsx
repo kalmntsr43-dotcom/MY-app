@@ -1,7 +1,7 @@
 import type { ButtonHTMLAttributes, ReactNode } from 'react'
 
 export function Surface({ children, className = '' }: { children: ReactNode; className?: string }) {
-  return <section className={`ui-surface p-4 sm:p-5 ${className}`}>{children}</section>
+  return <section className={`ui-surface min-w-0 p-4 sm:p-5 ${className}`}>{children}</section>
 }
 
 type ActionButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
@@ -30,7 +30,7 @@ export function PageHeading({ eyebrow, title, action }: { eyebrow?: string; titl
     <div className="ui-page-heading">
       <div className="min-w-0">
         {eyebrow && <p className="ui-page-heading__eyebrow">{eyebrow}</p>}
-        <h1 className="ui-page-heading__title">{title}</h1>
+        <h1 className="ui-page-heading__title break-words">{title}</h1>
       </div>
       {action}
     </div>
