@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { NavLink } from 'react-router-dom'
+import { NavLink, useSearchParams } from 'react-router-dom'
 import { db } from '../../data/db'
 import { acknowledgeCompletedOperationIntent, discardPendingOperationIntent, executeWithOperationIntent, listPendingOperationIntents } from '../../data/operationIntents'
 import type { OperationIntentRecord } from '../../data/db'
@@ -48,7 +48,15 @@ export function InventoryScreen({ store }: Props) {
   const [products, setProducts] = useState<Product[]>([])
   const [allVariants, setAllVariants] = useState<ProductVariant[]>([])
   const [selectedCategory, setSelectedCategory] = useState('الكل')
-  const [stockFilter, setStockFilter] = useState<'all' | 'low' | 'empty'>('all')
+  const [stockParams, setStockParams] = useSearchParams()
+  const requestedFilter = stockParams.get('stock')
+  const stockFilter = requestedFilter === 'low' || requestedFilter === 'empty' ? requestedFilter : 'all'
+  function setStockFilter(filter: 'all' | 'low' | 'empty') {
+    const next = new URLSearchParams(stockParams)
+    if (filter === 'all') next.delete('stock')
+    else next.set('stock', filter)
+    setStockParams(next, { replace: true })
+  }
   const [stockQuery, setStockQuery] = useState('')
   const [productId, setProductId] = useState('')
   const [variants, setVariants] = useState<ProductVariant[]>([])
@@ -169,7 +177,7 @@ export function InventoryScreen({ store }: Props) {
   const currentCountQuantity = requiresStockVariant ? selectedStockVariant?.quantity : selectedStockProduct?.quantity
   const countDifference = currentCountQuantity !== undefined && /^\d+$/.test(actualQuantity.trim()) && Number.isSafeInteger(Number(actualQuantity)) ? Number(actualQuantity) - currentCountQuantity : undefined
   const emptyStockCount = products.filter((product) => (inventorySummary.byProductId.get(product.id)?.quantity ?? product.quantity) <= 0).length
-  const displayedProducts = store.activity === 'restaurant' ? visibleProducts : visibleProducts.filter((product) => {
+  const displayedProducts = visibleProducts.filter((product) => {
     const stock = inventorySummary.byProductId.get(product.id)
     const quantity = stock?.quantity ?? product.quantity
     return product.name.toLocaleLowerCase().includes(stockQuery.trim().toLocaleLowerCase())
@@ -284,8 +292,7 @@ export function InventoryScreen({ store }: Props) {
               )
             })}
           </div>
-          {store.activity !== 'restaurant' && (
-            <div className="mt-5 space-y-3 rounded-2xl border border-slate-200 bg-white p-3 dark:border-slate-700 dark:bg-[#10243A]">
+          <div className="ui-surface mt-5 space-y-3 rounded-2xl p-3">
               <label className="block text-sm font-bold">البحث في المخزون
                 <input type="search" value={stockQuery} onChange={(event) => setStockQuery(event.target.value)} placeholder="اسم الصنف" className="ui-field mt-2" />
               </label>
@@ -295,13 +302,12 @@ export function InventoryScreen({ store }: Props) {
                 ))}
               </div>
               <p className="text-xs text-slate-500">يمكن الجمع بين التصنيف والبحث وحالة المخزون.</p>
-            </div>
-          )}
-          <div className="mb-3 mt-6 flex items-center justify-between gap-3">
+          </div>
+          <div className="mb-3 mt-6 flex flex-wrap items-center justify-between gap-3">
             <h2 className="font-bold text-[#16324F] dark:text-slate-100">{selectedCategory === 'الكل' ? 'جميع الأصناف' : `مخزون ${selectedCategory}`}</h2>
             <span className="text-xs text-slate-500">{displayedProducts.length} صنف</span>
           </div>
-          {store.activity !== 'restaurant' && !loading && !loadError && displayedProducts.length === 0 && <p role="status" className="rounded-xl border border-dashed border-[var(--ds-line)] p-4 text-sm text-[var(--ds-muted)]">لا توجد أصناف مطابقة. غيّر البحث أو حالة المخزون.</p>}
+          {!loading && !loadError && displayedProducts.length === 0 && <p role="status" className="rounded-xl border border-dashed border-[var(--ds-line)] p-4 text-sm text-[var(--ds-muted)]">لا توجد أصناف مطابقة. غيّر البحث أو حالة المخزون.</p>}
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {displayedProducts.map((product) => {
               const stock = inventorySummary.byProductId.get(product.id)
