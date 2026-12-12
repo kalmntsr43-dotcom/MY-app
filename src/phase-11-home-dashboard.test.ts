@@ -20,7 +20,7 @@ describe('phase 11 home dashboard experience', () => {
     expect(dashboard.match(/id: 'sale'/g)).toHaveLength(1)
   })
 
-  it('keeps frequent actions permission-filtered and ahead of the financial summary', () => {
+  it('keeps daily actions permission-filtered and ahead of the financial summary', () => {
     for (const route of ['/pos', '/pos?payment=credit', '/debts#collect-payment', '/cash#record-expense', '/purchases#purchase-items', '/returns#record-return', '/products', '/inventory']) {
       expect(dashboard).toContain(`to: '${route}'`)
     }
@@ -111,10 +111,11 @@ describe('calm home action directory', () => {
   })
 })
 
-it('keeps management links after the summary without duplicating the action renderer', () => {
-  expect(dashboard).toContain("const managementWork = actions.filter(action => !dailyWork.includes(action))")
-  expect(dashboard).toContain('<DailyActionList actions={dailyWork} />')
-  expect(dashboard).toContain('<DailyActionList actions={managementWork} />')
-  expect(dashboard.indexOf('aria-labelledby="today-summary-title"')).toBeLessThan(dashboard.indexOf('aria-labelledby="management-shortcuts-title"'))
-  expect(dashboard.match(/to=\{action.to\}/g)).toHaveLength(1)
+it('keeps the familiar single operation directory and legible descriptions', () => {
+  const css = readFileSync(resolve(process.cwd(), 'src/features/home/dailyGateway.css'), 'utf8')
+  expect(dashboard.match(/<ul className="daily-gateway-list">/g)).toHaveLength(1)
+  expect(dashboard).not.toContain('management-shortcuts-title')
+  expect(css).toContain('.daily-gateway-description { font-size:.875rem')
+  expect(css).toContain('.home-summary-hint { color:var(--ds-ink); font-size:.875rem')
+  expect(css).toContain('.daily-gateway-card--primary .daily-gateway-description { color:inherit; opacity:1; }')
 })

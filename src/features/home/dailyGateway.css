@@ -11,7 +11,6 @@
 }
 .daily-gateway-list > li { min-width:0; }
 .daily-gateway-row { border-block-start:1px solid var(--ds-line); }
-.daily-gateway-list:not([data-primary="true"]) > .daily-gateway-row:first-child { border-block-start:0; }
 .daily-gateway-primary-row { padding:10px; }
 .daily-gateway-card {
   display:flex; flex-direction:row; align-items:center; gap:12px;
@@ -26,9 +25,9 @@
 }
 .daily-gateway-copy { display:flex; flex:1; min-width:0; flex-direction:column; gap:2px; overflow-wrap:anywhere; }
 .daily-gateway-title { font-size:.98rem; font-weight:800; line-height:1.55; }
-.daily-gateway-description { font-size:.76rem; line-height:1.65; color:var(--ds-muted); }
+.daily-gateway-description { font-size:.875rem; line-height:1.6; color:var(--ds-ink); opacity:.82; }
 .daily-gateway-card--primary .daily-gateway-title { font-size:1.15rem; }
-.daily-gateway-card--primary .daily-gateway-description { color:inherit; }
+.daily-gateway-card--primary .daily-gateway-description { color:inherit; opacity:1; }
 .daily-gateway-arrow { flex:none; margin-inline-start:auto; color:var(--ds-muted); }
 .daily-gateway-card--primary .daily-gateway-arrow { color:inherit; }
 /* Smaller, quieter tiles: no raised shadow on secondary rows. */
@@ -48,11 +47,8 @@
 @container (min-width:720px) {
   .daily-gateway-list { grid-template-columns:repeat(2,minmax(0,1fr)); }
   .daily-gateway-primary-row { grid-column:1 / -1; }
-  .daily-gateway-list[data-primary="true"] > .daily-gateway-row:nth-child(odd),
-  .daily-gateway-list:not([data-primary="true"]) > .daily-gateway-row:nth-child(even) { border-inline-start:1px solid var(--ds-line); }
-  .daily-gateway-list:not([data-primary="true"]) > .daily-gateway-row:nth-child(2) { border-block-start:0; }
-  .daily-gateway-list[data-primary="true"] > .daily-gateway-row:last-child:nth-child(even),
-  .daily-gateway-list:not([data-primary="true"]) > .daily-gateway-row:last-child:nth-child(odd) { grid-column:1 / -1; }
+  .daily-gateway-row:nth-child(odd) { border-inline-start:1px solid var(--ds-line); }
+  .daily-gateway-row:last-child:nth-child(even) { grid-column:1 / -1; }
   .daily-gateway-row:last-child .daily-gateway-card { border-radius:0; }
 }
 @container (max-width:320px) {
@@ -69,8 +65,8 @@
 .home-summary-label { display:flex; align-items:center; gap:10px; min-width:0; }
 .home-summary-icon { display:grid; flex:none; place-items:center; width:34px; height:34px; border-radius:10px; color:var(--control-focus); background:var(--control-soft); }
 .home-summary-title { color:var(--ds-ink); font-weight:750; font-size:.9rem; overflow-wrap:anywhere; }
-.home-summary-hint { color:var(--ds-muted); font-size:.73rem; line-height:1.65; overflow-wrap:anywhere; }
-.home-summary-value { font-size:1.05rem; font-weight:850; color:var(--ds-ink); overflow-wrap:anywhere; text-align:end; }
+.home-summary-hint { color:var(--ds-ink); font-size:.875rem; line-height:1.6; overflow-wrap:anywhere; }
+.home-summary-value { font-size:1.125rem; font-weight:850; color:var(--ds-ink); overflow-wrap:anywhere; text-align:end; }
 .home-summary-row[data-attention="true"] .home-summary-icon,.home-summary-row[data-attention="true"] .home-summary-value { color:var(--warning); }
 .home-summary-link { grid-column:1 / -1; display:inline-flex; align-items:center; gap:4px; justify-self:start; min-height:44px; padding-inline:8px; color:var(--control-focus); font-weight:750; font-size:.8rem; }
 .home-summary-link:focus-visible { outline:2px solid var(--control-focus); outline-offset:2px; }
@@ -78,3 +74,5 @@
 .home-summary-placeholder:first-of-type { border-start-start-radius:18px; border-start-end-radius:18px; }
 .home-summary-placeholder:last-child { border-end-start-radius:18px; border-end-end-radius:18px; }
 @media (max-width:360px) { .home-summary-row { grid-template-columns:minmax(0,1fr); } .home-summary-value { text-align:start; padding-inline-start:44px; } }
+
+.home-activity-label { flex:none; border:1px solid var(--ds-line); border-radius:999px; background:var(--ds-surface); padding:6px 12px; font-size:.875rem; font-weight:700; color:var(--ds-ink); }

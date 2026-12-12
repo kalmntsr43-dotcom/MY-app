@@ -57,15 +57,12 @@ try{
     const save=wizard.getByRole('button',{name:'حفظ المحل والدخول',exact:true})
     await save.evaluate(button=>{button.click();button.click()})
     await page.locator('.workspace-shell').waitFor()
-    phase='verify actual home task groups'
+    phase='verify existing home actions'
     const dashboard=page.locator('.dashboard-page')
     await dashboard.getByRole('heading',{name,exact:true}).waitFor()
     assert.equal(await page.locator('.workspace-header a[href="/settings"]').count(),1,'Owner retains settings shortcut')
-    const daily=dashboard.locator('section[aria-labelledby="work-shortcuts-title"] a')
-    const management=dashboard.locator('section[aria-labelledby="management-shortcuts-title"] a')
-    const hrefs=links=>links.evaluateAll(nodes=>nodes.map(node=>node.getAttribute('href')))
-    assert.deepEqual(await hrefs(daily),activity==='restaurant'?['/pos','/pos?view=kitchen','/debts#collect-payment','/cash#record-expense']:['/pos','/pos?payment=credit','/debts#collect-payment','/cash#record-expense'])
-    assert.deepEqual(await hrefs(management),activity==='restaurant'?['/pos?view=menu','/purchases#purchase-items','/returns#record-return','/products','/inventory']:['/purchases#purchase-items','/returns#record-return','/products','/inventory'])
+    const hrefs=await dashboard.locator('.daily-gateway-list a').evaluateAll(nodes=>nodes.map(node=>node.getAttribute('href')))
+    assert.deepEqual(hrefs,activity==='restaurant'?['/pos','/pos?view=kitchen','/pos?view=menu','/debts#collect-payment','/cash#record-expense','/purchases#purchase-items','/returns#record-return','/products','/inventory']:['/pos','/pos?payment=credit','/debts#collect-payment','/cash#record-expense','/purchases#purchase-items','/returns#record-return','/products','/inventory'])
     phase='verify persisted setup and correct identity'
     const snapshot=await page.evaluate(async()=>{
       const {db}=await import('/src/data/db.ts')
@@ -83,7 +80,10 @@ try{
     const cash=snapshot.cash.find(x=>x.storeId===store.id)
     assert.equal(cash.openingBalance,1234)
     assert.equal(cash.balance,1234)
-    assert.equal(snapshot.movements.filter(x=>x.storeId===store.id).length,1)
+    const movements=snapshot.movements.filter(x=>x.storeId===store.id)
+    // Preserve the strict one-opening-movement invariant, even during sync.
+    // Report only synthetic movement types and account-link relationship on failure.
+    assert.equal(movements.length,1,'Opening movement count; diagnostic: '+JSON.stringify(movements.map(x=>({type:x.type,direction:x.direction,amount:x.amount,referenceMatchesAccount:x.referenceId===cash.id}))))
     assert.deepEqual(errors,[])
     await context.close()
   }

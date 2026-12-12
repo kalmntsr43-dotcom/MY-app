@@ -47,34 +47,9 @@ function dailyActions(store: Store) {
   ].filter(action => canOpenWorkspaceRoute(store.role, action.route))
 }
 
-// The same real links and icon renderer serve both task groups.
-function DailyActionList({ actions }: { actions: ReturnType<typeof dailyActions> }) {
-  return (
-    <ul className="daily-gateway-list" data-primary={actions.some(action => action.id === 'sale') || undefined}>
-      {actions.map((action) => {
-        const Icon = action.icon
-        return (
-          <li key={action.id} className={action.id === 'sale' ? 'daily-gateway-primary-row' : 'daily-gateway-row'}>
-            <NavLink to={action.to} className={`daily-gateway-card ${action.id === 'sale' ? 'daily-gateway-card--primary' : ''}`}>
-              <span className="ui-depth-icon daily-gateway-icon" data-kind={action.id} aria-hidden="true"><Icon /></span>
-              <span className="daily-gateway-copy">
-                <span className="daily-gateway-title">{action.title}</span>
-                <span className="daily-gateway-description">{action.detail}</span>
-              </span>
-              {action.id === 'sale' ? <ArrowLeft className="daily-gateway-arrow" size={21} aria-hidden="true" /> : <ChevronLeft className="daily-gateway-arrow" size={18} aria-hidden="true" />}
-            </NavLink>
-          </li>
-        )
-      })}
-    </ul>
-  )
-}
-
 export function HomeDashboard({ store }: Props) {
   const restaurant = store.activity === 'restaurant'
   const actions = dailyActions(store)
-  const dailyWork = actions.filter(action => ['sale', 'credit', 'kitchen', 'collect', 'expense'].includes(action.id))
-  const managementWork = actions.filter(action => !dailyWork.includes(action))
   const canViewSummary = canOpenWorkspaceRoute(store.role, '/reports')
   const [data, setData] = useState<DashboardData>(emptyData)
   const [loading, setLoading] = useState(true)
@@ -134,16 +109,32 @@ export function HomeDashboard({ store }: Props) {
           <p className="text-xs font-semibold text-[var(--ds-muted)]">أهلاً بك</p>
           <h1 className="mt-1 break-words text-lg font-black text-[var(--ds-ink)] sm:text-xl">{store.name}</h1>
         </div>
-        <span className="shrink-0 rounded-full border border-[var(--ds-line)] bg-[var(--ds-surface)] px-3 py-1 text-xs font-bold text-[var(--ds-muted)]">{restaurant ? 'المطعم' : 'المحل'}</span>
+        <span className="home-activity-label">{restaurant ? 'المطعم' : 'المحل'}</span>
       </header>
       <section className="daily-gateway" aria-labelledby="work-shortcuts-title">
-        <div className="daily-gateway-heading"><h2 id="work-shortcuts-title">العمل اليومي</h2><p>البيع والتحصيل وحركة الصندوق</p></div>
-        <DailyActionList actions={dailyWork} />
+        <div className="daily-gateway-heading"><h2 id="work-shortcuts-title">عمليات المحل</h2><p>اختر العملية التي تحتاجها</p></div>
+        <ul className="daily-gateway-list">
+          {actions.map((action) => {
+            const Icon = action.icon
+            return (
+              <li key={action.id} className={action.id === 'sale' ? 'daily-gateway-primary-row' : 'daily-gateway-row'}>
+                <NavLink to={action.to} className={`daily-gateway-card ${action.id === 'sale' ? 'daily-gateway-card--primary' : ''}`}>
+                  <span className="ui-depth-icon daily-gateway-icon" data-kind={action.id} aria-hidden="true"><Icon /></span>
+                  <span className="daily-gateway-copy">
+                    <span className="daily-gateway-title">{action.title}</span>
+                    <span className="daily-gateway-description">{action.detail}</span>
+                  </span>
+                  {action.id === 'sale' ? <ArrowLeft className="daily-gateway-arrow" size={21} aria-hidden="true" /> : <ChevronLeft className="daily-gateway-arrow" size={18} aria-hidden="true" />}
+                </NavLink>
+              </li>
+            )
+          })}
+        </ul>
       </section>
       {canViewSummary && !restaurant && !loading && !error && data.productCount === 0 && (
         <section className="mt-4 rounded-2xl border border-[var(--warning)] bg-[var(--ds-surface)] p-4" aria-labelledby="first-steps-title">
           <h2 id="first-steps-title" className="font-extrabold text-[var(--ds-ink)]">محلك جديد؟ ابدأ بتجهيزه</h2>
-          <p className="mt-1 text-sm leading-6 text-[var(--ds-muted)]">من قسم إدارة المحل أدر الأصناف أولاً، ثم سجّل شراء البضاعة عند الحاجة، وبعدها ابدأ البيع.</p>
+          <p className="mt-1 text-sm leading-6 text-[var(--ds-muted)]">من العمليات أعلاه أدر الأصناف أولاً، ثم سجّل شراء البضاعة عند الحاجة، وبعدها ابدأ البيع.</p>
         </section>
       )}
 
@@ -151,7 +142,7 @@ export function HomeDashboard({ store }: Props) {
         <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
           <div>
             <h2 id="today-summary-title" className="text-lg font-black text-[var(--ds-ink)]">ملخص حركة اليوم</h2>
-            <p className="mt-1 text-xs leading-5 text-[var(--ds-muted)]">المبيعات والأرصدة الحالية من عملياتك المسجلة</p>
+            <p className="mt-1 text-sm leading-6 text-[var(--ds-muted)]">المبيعات والأرصدة الحالية من عملياتك المسجلة</p>
           </div>
         </div>
 
@@ -225,11 +216,6 @@ export function HomeDashboard({ store }: Props) {
             </details>
           </div>
         )}
-      </section>}
-
-      {managementWork.length > 0 && <section className="daily-gateway mt-6" aria-labelledby="management-shortcuts-title">
-        <div className="daily-gateway-heading"><h2 id="management-shortcuts-title">إدارة المحل</h2><p>{restaurant ? 'قائمة الطعام والمكونات والتوريد' : 'الأصناف والمخزون والتوريد والمرتجعات'}</p></div>
-        <DailyActionList actions={managementWork} />
       </section>}
 
       {canViewSummary && !loading && !error && data.productCount > 0 && data.sales === 0 && (

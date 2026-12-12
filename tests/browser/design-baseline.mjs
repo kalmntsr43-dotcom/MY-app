@@ -57,16 +57,19 @@ try {
       })
       assert.equal(measurement.heading,title,'Measured screen must match screenshot identity')
       if (id==='home') {
-        const groups = await page.evaluate(()=>{
-          const links = id=>[...document.querySelectorAll('section[aria-labelledby="'+id+'"] a')].map(a=>a.getAttribute('href'))
-          const sections = [...document.querySelectorAll('.dashboard-page > section')].map(section=>section.getAttribute('aria-labelledby'))
-          return {daily:links('work-shortcuts-title'),management:links('management-shortcuts-title'),sections}
+        const home = await page.evaluate(()=>{
+          const list=document.querySelector('.daily-gateway-list')
+          const links=[...list.querySelectorAll('a')].map(a=>a.getAttribute('href'))
+          const descriptions=[...list.querySelectorAll('.daily-gateway-description')].map(el=>parseFloat(getComputedStyle(el).fontSize))
+          const summaryHints=[...document.querySelectorAll('.home-summary-hint')].map(el=>parseFloat(getComputedStyle(el).fontSize))
+          return {links,descriptions,summaryHints,lists:document.querySelectorAll('.daily-gateway-list').length}
         })
-        assert.deepEqual(groups.daily,['/pos','/pos?payment=credit','/debts#collect-payment','/cash#record-expense'])
-        assert.deepEqual(groups.management,['/purchases#purchase-items','/returns#record-return','/products','/inventory'])
-        assert.ok(groups.sections.indexOf('work-shortcuts-title')<groups.sections.indexOf('today-summary-title'))
-        assert.ok(groups.sections.indexOf('today-summary-title')<groups.sections.indexOf('management-shortcuts-title'))
-        assert.equal(new Set([...groups.daily,...groups.management]).size,8)
+        assert.equal(home.lists,1)
+        assert.deepEqual(home.links,['/pos','/pos?payment=credit','/debts#collect-payment','/cash#record-expense','/purchases#purchase-items','/returns#record-return','/products','/inventory'])
+        assert.equal(home.descriptions.length,8)
+        assert.ok(home.descriptions.every(size=>size>=14))
+        assert.equal(home.summaryHints.length,3)
+        assert.ok(home.summaryHints.every(size=>size>=14))
       }
       observations.push({id,width,...measurement})
       await page.screenshot({path:join(output,id+'-'+width+'.png'),fullPage:true,animations:'disabled'})
