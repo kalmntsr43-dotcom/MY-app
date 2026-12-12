@@ -1980,7 +1980,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
   background:
     radial-gradient(ellipse at 4% 12%,rgba(109,92,232,.15),transparent 34rem),
     radial-gradient(ellipse at 96% 88%,rgba(14,165,233,.13),transparent 34rem),
-    linear-gradient(135deg,#EAF0FA 0%,#F4F7FC 48%,#E9F2F5 100%) !important;
+    linear-gradient(135deg,#EAF3F2 0%,#F4F8F8 48%,#E9F2F5 100%) !important;
 }
 .auth-page::before,.auth-page::after {
   content:"";position:absolute;z-index:-1;pointer-events:none;border-radius:50%;
@@ -1988,13 +1988,13 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 }
 .auth-page::before {
   width:380px;height:380px;top:-190px;right:-110px;
-  background:radial-gradient(circle,rgba(109,92,232,.18),rgba(109,92,232,0) 70%);
-  animation:auth-orb-drift 24s ease-in-out infinite alternate;
+  background:radial-gradient(circle,rgba(8,127,121,.12),rgba(8,127,121,0) 70%);
+  animation:none;
 }
 .auth-page::after {
   width:440px;height:440px;bottom:-230px;left:-140px;
   background:radial-gradient(circle,rgba(15,118,110,.16),rgba(15,118,110,0) 70%);
-  animation:auth-orb-drift 30s ease-in-out infinite alternate-reverse;
+  animation:none;
 }
 .auth-layout {
   position:relative;isolation:isolate;
@@ -2015,8 +2015,8 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
     radial-gradient(ellipse at 10% 92%,rgba(109,92,232,.32),transparent 42%),
     linear-gradient(132deg,#080F20 0%,#14213D 48%,#124D5B 100%) !important;
 }
-.auth-story-panel::before { animation:auth-ring-drift 32s linear infinite; }
-.auth-story-panel::after { animation:auth-ring-drift 42s linear infinite reverse; }
+.auth-story-panel::before { animation:none; }
+.auth-story-panel::after { animation:none; }
 .auth-brand-mark {
   border-radius:17px;
   background:linear-gradient(145deg,rgba(255,255,255,.22),rgba(255,255,255,.07)) !important;
@@ -2033,7 +2033,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
   border-color:rgba(197,216,255,.22);
   background:linear-gradient(145deg,rgba(255,255,255,.13),rgba(255,255,255,.045));
   box-shadow:0 22px 54px rgba(0,0,0,.20),inset 0 1px 0 rgba(255,255,255,.12);
-  animation:auth-preview-hover 8s ease-in-out infinite;
+  animation:none;
 }
 .auth-preview-tile {
   border-color:rgba(197,216,255,.16);
@@ -2068,7 +2068,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 .auth-primary-button::after,.auth-trial-button::after {
   content:"";position:absolute;inset:-70% auto -70% -45%;width:32%;z-index:-1;
   transform:rotate(22deg);background:linear-gradient(90deg,transparent,rgba(255,255,255,.34),transparent);
-  animation:premium-button-glint 8s ease-in-out infinite;
+  animation:none;
 }
 .auth-primary-button:hover,.auth-trial-button:hover { transform:translateY(-2px);filter:saturate(1.12);box-shadow:0 17px 34px rgba(15,88,112,.28) !important; }
 .auth-primary-button:active,.auth-trial-button:active { transform:translateY(0) scale(.99); }
