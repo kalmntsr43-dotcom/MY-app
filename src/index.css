@@ -2178,6 +2178,8 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
   color:#EEF3FF;background:rgba(8,17,34,.78) !important;border-color:rgba(161,181,220,.22) !important;
 }
 :root.dark .auth-input:focus { background:rgba(8,17,34,.96) !important;border-color:var(--control-focus) !important; }
+.auth-input[aria-invalid="true"],:root.dark .auth-input[aria-invalid="true"] { border-color:var(--danger) !important; }
+.auth-input[aria-invalid="true"]:focus-visible { outline:2px solid var(--danger); outline-offset:2px; box-shadow:none; }
 :root.dark .auth-trial-card {
   background:linear-gradient(115deg,rgba(15,118,110,.20),rgba(59,92,204,.20),rgba(109,92,232,.18));
   border-color:rgba(142,221,242,.20);
