@@ -142,6 +142,7 @@ export function ProductsScreen({ store }: Props) {
   const reloadSequence = useRef(0)
   const [busy, setBusy] = useState<'save' | 'archive' | 'import' | null>(null)
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState('')
   const [csvPreview, setCsvPreview] = useState<CsvPreviewRow[]>([])
   const [csvName, setCsvName] = useState('')
   const [csvText, setCsvText] = useState('')
@@ -152,7 +153,7 @@ export function ProductsScreen({ store }: Props) {
     const requestId = ++reloadSequence.current
     setLoading(true)
     setOverviewReady(false)
-    setError('')
+    setLoadError('')
     try {
       const [nextProducts, nextVariants] = await Promise.all([
         listProducts(store.id, showArchived),
@@ -161,7 +162,7 @@ export function ProductsScreen({ store }: Props) {
       if (requestId === reloadSequence.current) { setProducts(nextProducts); setOverviewVariants(nextVariants); setOverviewReady(true) }
     } catch (caught) {
       if (requestId === reloadSequence.current) {
-        setError(caught instanceof Error ? caught.message : 'تعذر تحميل المنتجات')
+        setLoadError(caught instanceof Error ? caught.message : 'تعذر تحميل المنتجات')
       }
     } finally {
       if (requestId === reloadSequence.current) setLoading(false)
@@ -491,11 +492,11 @@ export function ProductsScreen({ store }: Props) {
     <main className="page-products mx-auto w-full max-w-6xl px-3 py-5 sm:px-5 md:px-8">
       <header className="premium-page-header flex flex-col gap-4 rounded-[1.6rem] border border-slate-200/80 bg-white p-5 shadow-[0_12px_32px_rgba(16,36,58,0.045)] sm:flex-row sm:items-center sm:justify-between sm:p-6 dark:border-slate-700 dark:bg-[#0b2035]">
         <div className="min-w-0">
-          <p className="text-xs font-extrabold tracking-wide text-[#0F766E] dark:text-teal-300">كتالوج المحل</p>
-          <h1 className="mt-1 text-2xl font-black tracking-tight text-[#16324F] dark:text-slate-100 sm:text-[1.75rem]">المنتجات</h1>
+          <p className="text-xs font-extrabold tracking-wide text-[#0F766E] dark:text-teal-300">{store.activity === 'restaurant' ? 'مخزون المطعم' : 'كتالوج المحل'}</p>
+          <h1 className="mt-1 text-2xl font-black tracking-tight text-[#16324F] dark:text-slate-100 sm:text-[1.75rem]">{store.activity === 'restaurant' ? 'المكونات والمستلزمات' : 'المنتجات'}</h1>
           <p className="mt-2 max-w-xl text-sm leading-6 text-slate-500 dark:text-slate-400">كل الأصناف وأسعارها وأكوادها في مساحة واحدة واضحة وسهلة البحث.</p>
         </div>
-        <button type="button" className="ui-button ui-button-primary shrink-0" onClick={openNew}><span aria-hidden="true" className="text-xl leading-none">＋</span> إضافة منتج</button>
+        <button type="button" className="ui-button ui-button-primary shrink-0" disabled={busy !== null || formOpen} aria-expanded={formOpen} aria-controls={formOpen ? 'product-editor' : undefined} onClick={openNew}><span aria-hidden="true" className="text-xl leading-none">＋</span> {store.activity === 'restaurant' ? 'إضافة مكوّن أو مستلزم' : 'إضافة منتج'}</button>
       </header>
 
       {(error || notice) && <p className={`mt-4 rounded-xl px-4 py-3 text-sm ${error ? 'border border-red-200 bg-red-50 text-red-800' : 'border border-emerald-200 bg-emerald-50 text-emerald-800'}`} role={error ? 'alert' : 'status'}>{error || notice}</p>}
@@ -554,7 +555,7 @@ export function ProductsScreen({ store }: Props) {
       )}
 
       {loading && <p className="mt-4 rounded-xl bg-[var(--ds-surface-soft)] px-4 py-3 text-sm text-[var(--ds-muted)]" role="status" aria-live="polite">جارٍ تحميل المنتجات...</p>}
-      {!loading && error && <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800 dark:border-red-800 dark:bg-red-950/40 dark:text-red-200" role="alert"><span>تعذر تحديث قائمة المنتجات. يمكنك إعادة المحاولة.</span><button type="button" className="ui-button ui-button-secondary" onClick={() => void reload()}>إعادة تحميل المنتجات</button></div>}
+      {!loading && loadError && <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800 dark:border-red-800 dark:bg-red-950/40 dark:text-red-200" role="alert"><span className="min-w-0 break-words">{loadError}</span><button type="button" className="ui-button ui-button-secondary" onClick={() => void reload()}>إعادة تحميل المنتجات</button></div>}
       <aside className="mt-3 flex gap-3 rounded-2xl border border-teal-100 bg-teal-50/70 px-4 py-3 text-sm leading-6 text-teal-950 dark:border-teal-300/15 dark:bg-teal-300/[0.06] dark:text-teal-100">
         <span className="mt-0.5 shrink-0 font-black" aria-hidden="true">i</span>
         <p><strong>مثال توضيحي:</strong> إذا احتوى الكرتون على 24 حبة، سجّل العدد 24 وضع باركود الكرتون في خانته. يبقى المخزون محسوباً بالحبات.</p>
@@ -572,9 +573,9 @@ export function ProductsScreen({ store }: Props) {
       </div>
 
       {formOpen ? (
-        <section className="mt-5 rounded-2xl border border-[#DCE3EA] bg-white p-4 shadow-[0_10px_28px_rgba(16,36,58,0.045)] sm:p-6 dark:border-slate-700 dark:bg-[#0b2035]">
+        <section id="product-editor" aria-labelledby="product-editor-title" className="ui-surface mt-5 min-w-0 rounded-2xl p-4 sm:p-6">
           <div className="mb-5 flex items-center justify-between gap-3 border-b border-slate-100 pb-4 dark:border-slate-700">
-            <div><p className="text-xs font-bold text-[#0F766E]">{editing ? 'تحديث بيانات الصنف' : 'كتالوج الأصناف'}</p><h2 className="mt-1 text-lg font-black text-[#0F2A47] dark:text-slate-100">{editing ? 'تعديل المنتج' : 'إضافة منتج جديد'}</h2></div>
+            <div><p className="text-xs font-bold text-[#0F766E]">{editing ? 'تحديث بيانات الصنف' : 'كتالوج الأصناف'}</p><h2 id="product-editor-title" className="mt-1 text-lg font-black text-[var(--ds-ink)]">{editing ? 'تعديل المنتج' : 'إضافة منتج جديد'}</h2></div>
             <button type="button" className="ui-button ui-button-secondary text-sm" onClick={() => { setFormOpen(false); setEditing(null); setDraft(defaultDraft); setError('') }}>إغلاق</button>
           </div>
           {editing && <p className="mb-3 rounded-xl bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-950 dark:text-slate-100">تعديل بيانات الصنف لا يغيّر رصيد المخزون أو وحدة التخزين. استخدم فاتورة شراء أو تسوية الجرد لتعديل الكمية.</p>}
@@ -693,12 +694,12 @@ export function ProductsScreen({ store }: Props) {
       ) : null}
 
       <section className="mt-5">
-        {filtered.length === 0 ? (
+        {loading || loadError ? null : filtered.length === 0 ? (
           products.length === 0 && !search && !showArchived ? (
-            <div className="rounded-3xl border border-dashed border-slate-300 bg-white p-7 text-center">
-              <p className="text-base font-extrabold text-slate-900">ابدأ بتسجيل أول صنف في محلك</p>
+            <div className="rounded-3xl border border-dashed border-[var(--ds-line)] bg-[var(--ds-surface)] p-7 text-center">
+              <p className="text-base font-extrabold text-[var(--ds-ink)]">ابدأ بتسجيل أول صنف في محلك</p>
               <p className="mt-2 text-sm leading-6 text-slate-500">أضف الاسم وسعر البيع والتكلفة والكمية الافتتاحية. ويمكنك مسح الباركود بالكاميرا بدلاً من كتابته.</p>
-              <button type="button" onClick={openNew} className="ui-button ui-button-primary mt-4">إضافة أول منتج</button>
+              <button type="button" onClick={openNew} className="ui-button ui-button-primary mt-4" disabled={formOpen || busy !== null}>إضافة أول منتج</button>
               <NavLink to="/purchases" className="ui-button ui-button-secondary ms-2 text-sm">تسجيل مشتريات</NavLink>
             </div>
           ) : (
