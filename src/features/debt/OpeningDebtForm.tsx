@@ -1,4 +1,4 @@
-import { useEffect, useState, type MutableRefObject } from 'react'
+import { useEffect, useRef, useState, type MutableRefObject } from 'react'
 import { PlusCircle, Wallet } from 'lucide-react'
 import { adenDateKey } from '../../domain/ledger'
 import { formatMoney, parseIntegerAmount, sumSafeIntegers } from '../../domain/money'
@@ -28,6 +28,7 @@ export function OpeningDebtForm({ store, customers, suppliers, target, busy, act
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
   const [revision, setRevision] = useState(0)
+  const appliedTarget = useRef<number | undefined>(undefined)
   const unresolved = pending.find(intent => intent.executionState !== 'completed')
   const blocked = !ready || busy || Boolean(unresolved)
   const parties = partyType === 'customer' ? customers : suppliers
@@ -55,9 +56,10 @@ export function OpeningDebtForm({ store, customers, suppliers, target, busy, act
   }, [store.id, revision])
 
   useEffect(() => {
-    if (!target || blocked) return
+    if (!target || blocked || appliedTarget.current === target.revision) return
+    appliedTarget.current = target.revision
     setPartyType(target.partyType); setPartyId(target.partyId); setAmount(''); setError(''); setSuccess('')
-  }, [target]) // Selection is an explicit user action, not a background refresh.
+  }, [target, blocked]) // Apply each explicit selection at most once.
 
   async function refreshPending() {
     setReady(false)
@@ -80,6 +82,9 @@ export function OpeningDebtForm({ store, customers, suppliers, target, busy, act
     actionLock.current = true
     onSaving(true)
     try {
+      const latestRows = await listPendingOperationIntents(store.id, 'opening-debt')
+      const latest = latestRows.find(intent => intent.executionState !== 'completed')
+      if (latest?.id !== unresolved?.id) throw new Error('تغيرت حالة المسودات؛ راجع العملية الأصلية قبل المتابعة')
       const debt = await executeWithOperationIntent({ storeId: store.id, operationType: 'opening-debt', payload: command }, key => createOpeningDebt({ ...command, idempotencyKey: key }))
       setAmount('')
       setSuccess('تم تسجيل الدين السابق: ' + formatMoney(debt.originalAmount) + ' · حُفظ محلياً وتنتظر المزامنة حسب حالة الاتصال.')

@@ -5,6 +5,7 @@ import { completeFirstRun } from './setup'
 import { createOpeningDebt } from './openingDebt'
 import { createPayment } from './operations'
 import { adenDateKey } from './ledger'
+import { executeWithOperationIntent, acknowledgeCompletedOperationIntent, listPendingOperationIntents } from '../data/operationIntents'
 
 beforeEach(async () => { await db.delete(); await db.open() })
 
@@ -43,4 +44,16 @@ describe('direct opening debts', () => {
     await expect(createOpeningDebt({...cmd,idempotencyKey:crypto.randomUUID()})).rejects.toThrow('المالك والمدير')
     expect((await db.suppliers.get(supplier.id))?.balance).toBe(7000)
   })
+})
+
+it('records a recoverable receipt and acknowledges it without changing the debt balance', async () => {
+  const {store,customer} = await fixture()
+  const command = {storeId:store.id,partyType:'customer' as const,partyId:customer.id,amount:10000,dateKey:adenDateKey()}
+  const debt = await executeWithOperationIntent({storeId:store.id,operationType:'opening-debt',payload:command}, key => createOpeningDebt({...command,idempotencyKey:key}))
+  const [intent] = await listPendingOperationIntents(store.id,'opening-debt')
+  expect(intent.executionState).toBe('completed')
+  await acknowledgeCompletedOperationIntent(intent.id)
+  expect(await listPendingOperationIntents(store.id,'opening-debt')).toHaveLength(0)
+  expect((await db.debts.get(debt.id))?.remainingAmount).toBe(10000)
+  expect((await db.customers.get(customer.id))?.balance).toBe(11000)
 })
