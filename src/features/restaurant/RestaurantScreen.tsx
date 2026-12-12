@@ -1,3 +1,4 @@
+import { useDialogFocus } from '../../components/useDialogFocus'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Check, ChefHat, ClipboardList, Menu, PackagePlus, Plus, Save, ShoppingBag, Trash2 } from 'lucide-react'
 import { formatMoney } from '../../domain/money'
@@ -74,41 +75,11 @@ export function RestaurantScreen({ store }: Props) {
   const settlementCloseRef = useRef<HTMLButtonElement>(null)
   const addonDialogRef = useRef<HTMLElement>(null)
   const activeDialog = settlementOrder ? 'settlement' : addonSelection ? 'addon' : null
-  useEffect(() => {
-    if (!activeDialog) return
-    const dialog = activeDialog === 'settlement' ? settlementDialogRef.current : addonDialogRef.current
-    if (!dialog) return
-    const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null
-    const previousOverflow = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
-    const controls = () => Array.from(dialog.querySelectorAll<HTMLElement>('button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), a[href], [tabindex="0"]')).filter(element => element.getClientRects().length > 0)
-    ;(controls()[0] ?? dialog).focus({ preventScroll: true })
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        event.preventDefault()
-        event.stopPropagation()
-        if (activeDialog === 'settlement') {
-          if (!actionLock.current && settlementCloseRef.current?.disabled === false) setSettlementOrder(null)
-        } else setAddonSelection(null)
-        return
-      }
-      if (event.key !== 'Tab') return
-      const items = controls()
-      const first = items[0]
-      const last = items[items.length - 1]
-      if (!first || !last) { event.preventDefault(); dialog.focus(); return }
-      if (!dialog.contains(document.activeElement) || (event.shiftKey && document.activeElement === first) || (!event.shiftKey && document.activeElement === last)) {
-        event.preventDefault()
-        ;(event.shiftKey ? last : first).focus()
-      }
-    }
-    document.addEventListener('keydown', onKeyDown, true)
-    return () => {
-      document.removeEventListener('keydown', onKeyDown, true)
-      document.body.style.overflow = previousOverflow
-      if (previousFocus?.isConnected) previousFocus.focus({ preventScroll: true })
-    }
-  }, [activeDialog])
+  useDialogFocus(activeDialog, () => activeDialog === 'settlement' ? settlementDialogRef.current : addonDialogRef.current, () => {
+    if (activeDialog === 'settlement') {
+      if (!actionLock.current && settlementCloseRef.current?.disabled === false) setSettlementOrder(null)
+    } else setAddonSelection(null)
+  })
 
   const [now, setNow] = useState(Date.now)
   useEffect(() => {
