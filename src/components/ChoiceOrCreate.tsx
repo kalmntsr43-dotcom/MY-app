@@ -76,6 +76,8 @@ export function ChoiceOrCreate({
   onChange,
 }: Props) {
   const selectId = useId()
+  const createId = `${selectId}-create`
+  const manageId = `${selectId}-manage`
   const [savedChoices, setSavedChoices] = useState<string[]>(() => readSavedChoices(scopeId, fieldKey))
   const [creating, setCreating] = useState(false)
   const [newChoice, setNewChoice] = useState('')
@@ -166,7 +168,7 @@ export function ChoiceOrCreate({
       <label htmlFor={selectId} className="mb-1.5 block text-sm font-bold text-[#172B3A] dark:text-slate-200">{label}</label>
       <select
         id={selectId}
-        className="min-h-12 w-full rounded-xl border border-[#DCE3EA] bg-white px-3 text-sm text-[#172B3A] outline-none transition focus:border-[#C94D0B] focus:ring-4 focus:ring-orange-500/10 dark:border-slate-700 dark:bg-[#0f2a47] dark:text-slate-100"
+        className="ui-field text-sm"
         value={value}
         onChange={(event) => { onChange(event.target.value); setError('') }}
       >
@@ -175,21 +177,22 @@ export function ChoiceOrCreate({
       </select>
 
       <div className="mt-2 flex flex-wrap gap-2">
-        <button type="button" onClick={() => { setCreating((current) => !current); setNewChoice(''); setError('') }} className="min-h-12 rounded-lg border border-dashed border-[#C94D0B]/50 bg-[#FFF1E8]/60 px-3 text-xs font-bold text-[#A33E08] dark:border-orange-300/30 dark:bg-orange-300/5 dark:text-orange-200">
+        <button type="button" aria-expanded={creating} aria-controls={creating ? createId : undefined} onClick={() => { setCreating((current) => !current); setNewChoice(''); setError('') }} className="ui-button ui-button-secondary border-dashed text-xs">
           {creating ? 'إغلاق إضافة خيار' : '＋ إضافة خيار جديد'}
         </button>
         {savedChoices.length > 0 && (
-          <button type="button" onClick={() => { setManaging((current) => !current); setEditingChoice(null); setError('') }} className="min-h-12 rounded-lg border border-[#DCE3EA] bg-white px-3 text-xs font-bold text-slate-600 dark:border-slate-700 dark:bg-[#0f2a47] dark:text-slate-200">
+          <button type="button" aria-expanded={managing} aria-controls={managing ? manageId : undefined} onClick={() => { setManaging((current) => !current); setEditingChoice(null); setError('') }} className="ui-button ui-button-secondary text-xs">
             {managing ? 'إغلاق إدارة الخيارات' : `إدارة الخيارات المحفوظة (${savedChoices.length})`}
           </button>
         )}
       </div>
 
       {creating && (
-        <div className="mt-2 rounded-xl border border-dashed border-[#C94D0B]/40 bg-[#FFF1E8]/60 p-3 dark:border-orange-300/30 dark:bg-orange-300/5">
+        <div id={createId} className="mt-2 rounded-xl border border-dashed border-[var(--ds-line)] bg-[var(--control-soft)] p-3">
           <input
             autoFocus
-            className="min-h-12 w-full rounded-lg border border-[#DCE3EA] bg-white px-3 text-sm text-[#172B3A] outline-none focus:border-[#C94D0B] dark:border-slate-700 dark:bg-[#0b2035] dark:text-slate-100"
+            aria-label={`إضافة ${label}`}
+            className="ui-field text-sm"
             value={newChoice}
             maxLength={80}
             placeholder={`اكتب ${label} الجديد`}
@@ -197,29 +200,29 @@ export function ChoiceOrCreate({
             onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); saveChoice() } }}
           />
           <div className="mt-2 flex flex-wrap gap-2">
-            <button type="button" onClick={saveChoice} className="min-h-12 rounded-lg bg-[#C94D0B] px-4 text-xs font-bold text-white">حفظ واستخدام</button>
-            <button type="button" onClick={() => { setCreating(false); setNewChoice(''); setError('') }} className="min-h-12 rounded-lg border border-[#DCE3EA] bg-white px-4 text-xs font-bold text-slate-600 dark:border-slate-700 dark:bg-[#0f2a47] dark:text-slate-200">إلغاء</button>
+            <button type="button" onClick={saveChoice} className="ui-button ui-button-primary text-xs">حفظ واستخدام</button>
+            <button type="button" onClick={() => { setCreating(false); setNewChoice(''); setError('') }} className="ui-button ui-button-secondary text-xs">إلغاء</button>
           </div>
           <p className="mt-2 text-[11px] leading-5 text-slate-500 dark:text-slate-400">يُحفظ الخيار على هذا الجهاز لهذا المحل وهذا الحقل فقط.</p>
         </div>
       )}
 
       {managing && (
-        <div className="mt-2 rounded-xl border border-[#DCE3EA] bg-[#F7F9FB] p-3 dark:border-slate-700 dark:bg-[#122337]">
+        <div id={manageId} className="mt-2 rounded-xl border border-[var(--ds-line)] bg-[var(--ds-surface-soft)] p-3">
           <p className="mb-2 text-xs font-bold text-[#0F2A47] dark:text-slate-100">الخيارات المخصصة المحفوظة</p>
           <ul className="space-y-2">
             {savedChoices.map((choice) => (
               <li key={choice} className="flex flex-wrap items-center gap-2 rounded-lg bg-white p-2 dark:bg-[#0b2035]">
                 {editingChoice === choice ? (
                   <>
-                    <input aria-label={`تعديل ${choice}`} className="min-h-12 min-w-0 flex-1 rounded-lg border border-[#DCE3EA] bg-white px-2 text-sm dark:border-slate-700 dark:bg-[#0f2a47] dark:text-slate-100" maxLength={80} value={editingValue} onChange={(event) => { setEditingValue(event.target.value); setError('') }} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); renameChoice(choice) } }} />
-                    <button type="button" onClick={() => renameChoice(choice)} className="min-h-12 rounded-lg bg-[#C94D0B] px-3 text-xs font-bold text-white">حفظ</button>
-                    <button type="button" onClick={() => { setEditingChoice(null); setEditingValue(''); setError('') }} className="min-h-12 rounded-lg border border-[#DCE3EA] px-3 text-xs font-bold text-slate-600 dark:border-slate-700 dark:text-slate-200">إلغاء</button>
+                    <input aria-label={`تعديل ${choice}`} className="ui-field min-w-0 flex-1 text-sm" maxLength={80} value={editingValue} onChange={(event) => { setEditingValue(event.target.value); setError('') }} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); renameChoice(choice) } }} />
+                    <button type="button" onClick={() => renameChoice(choice)} className="ui-button ui-button-primary text-xs">حفظ</button>
+                    <button type="button" onClick={() => { setEditingChoice(null); setEditingValue(''); setError('') }} className="ui-button ui-button-secondary text-xs">إلغاء</button>
                   </>
                 ) : (
                   <>
                     <span className="min-w-0 flex-1 break-words text-sm text-[#172B3A] dark:text-slate-100">{choice}</span>
-                    <button type="button" onClick={() => { setEditingChoice(choice); setEditingValue(choice); setError('') }} className="min-h-12 rounded-lg border border-[#DCE3EA] px-3 text-xs font-bold text-slate-600 dark:border-slate-700 dark:text-slate-200">تعديل</button>
+                    <button type="button" onClick={() => { setEditingChoice(choice); setEditingValue(choice); setError('') }} className="ui-button ui-button-secondary text-xs">تعديل</button>
                     <button type="button" onClick={() => deleteChoice(choice)} className="min-h-12 rounded-lg border border-red-200 px-3 text-xs font-bold text-red-700 dark:border-red-900 dark:text-red-300">حذف</button>
                   </>
                 )}
