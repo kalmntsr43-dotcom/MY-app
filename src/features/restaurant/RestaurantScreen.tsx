@@ -666,23 +666,23 @@ export function RestaurantScreen({ store }: Props) {
       </section>}
       {settlementOrder && (
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/55 p-3 sm:items-center" role="presentation">
-          <section role="dialog" aria-modal="true" aria-labelledby="restaurant-settlement-title" className="w-full max-w-lg rounded-2xl bg-white p-5 shadow-2xl">
+          <section role="dialog" aria-modal="true" aria-labelledby="restaurant-settlement-title" className="ui-dialog p-5">
             <div className="flex items-start justify-between gap-3">
               <div>
-                <h2 id="restaurant-settlement-title" className="text-lg font-black text-[#0f2a47]">تحصيل فاتورة المطعم</h2>
-                <p className="mt-1 text-sm text-slate-500">الطلب #{settlementOrder.orderNumber} · الإجمالي {money(settlementOrder.totalYer)}</p>
+                <h2 id="restaurant-settlement-title" className="text-lg font-black text-[var(--ds-ink)]">تحصيل فاتورة المطعم</h2>
+                <p className="mt-1 text-sm text-[var(--ds-muted)]">الطلب #{settlementOrder.orderNumber} · الإجمالي {money(settlementOrder.totalYer)}</p>
               </div>
               <button type="button" disabled={busy} onClick={() => setSettlementOrder(null)} className="ui-button ui-button-secondary text-sm">إغلاق</button>
             </div>
-            <label className="mt-4 block space-y-1 text-sm font-bold text-slate-700">المبلغ المستلم نقداً · ر.ي
+            <label className="mt-4 block space-y-1 text-sm font-bold text-[var(--ds-ink)]">المبلغ المستلم نقداً · ر.ي
               <input className={inputClass} inputMode="numeric" value={settlementCashPaid} disabled={busy} onChange={(event) => setSettlementCashPaid(event.target.value)} />
             </label>
-            <div className="mt-3 rounded-xl bg-slate-50 p-3 text-sm">
+            <div className="mt-3 rounded-xl bg-[var(--ds-surface-soft)] p-3 text-sm">
               <div className="flex justify-between"><span>إجمالي الطلب</span><strong>{money(settlementOrder.totalYer)}</strong></div>
               <div className="mt-1 flex justify-between"><span>المتبقي آجلاً</span><strong>{money(settlementCreditPreview)}</strong></div>
             </div>
             {settlementCreditPreview > 0 && (
-              <label className="mt-3 block space-y-1 text-sm font-bold text-slate-700">العميل المدين
+              <label className="mt-3 block space-y-1 text-sm font-bold text-[var(--ds-ink)]">العميل المدين
                 <select className={inputClass} value={settlementCustomerId} disabled={busy} onChange={(event) => setSettlementCustomerId(event.target.value)}>
                   <option value="">اختر العميل</option>
                   {customers.map((customer) => <option key={customer.id} value={customer.id}>{customer.name}{customer.phone ? ' — ' + customer.phone : ''}</option>)}
@@ -699,20 +699,20 @@ export function RestaurantScreen({ store }: Props) {
       )}
       {addonSelection && (
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/55 p-3 sm:items-center" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setAddonSelection(null) }}>
-          <section role="dialog" aria-modal="true" aria-labelledby="restaurant-addon-title" className="w-full max-w-lg rounded-2xl bg-white p-5 shadow-2xl">
+          <section role="dialog" aria-modal="true" aria-labelledby="restaurant-addon-title" className="ui-dialog p-5">
             <div className="flex items-start justify-between gap-3">
               <div>
-                <h2 id="restaurant-addon-title" className="text-lg font-black text-[#0f2a47]">إضافات الطلب</h2>
-                <p className="mt-1 text-sm text-slate-500">{addonSelection.item.name} — {addonSelection.portion.label}</p>
+                <h2 id="restaurant-addon-title" className="text-lg font-black text-[var(--ds-ink)]">إضافات الطلب</h2>
+                <p className="mt-1 text-sm text-[var(--ds-muted)]">{addonSelection.item.name} — {addonSelection.portion.label}</p>
               </div>
               <button type="button" onClick={() => setAddonSelection(null)} className="ui-button ui-button-secondary text-sm">إغلاق</button>
             </div>
-            <p className="mt-4 text-sm font-bold text-slate-700">اختر الإضافات المطلوبة (اختياري):</p>
+            <p className="mt-4 text-sm font-bold text-[var(--ds-ink)]">اختر الإضافات المطلوبة (اختياري):</p>
             <div className="mt-2 max-h-[45vh] space-y-2 overflow-y-auto">
               {addonSelection.item.addons.map((addon) => {
                 const checked = addonSelection.selectedIds.includes(addon.id)
                 return (
-                  <label key={addon.id} className="flex min-h-12 cursor-pointer items-center justify-between gap-3 rounded-xl border border-slate-200 px-3 py-2">
+                  <label key={addon.id} className="flex min-h-12 cursor-pointer items-center justify-between gap-3 rounded-xl border border-[var(--ds-line)] px-3 py-2">
                     <span className="flex min-w-0 items-center gap-3">
                       <input type="checkbox" checked={checked} onChange={(event) => setAddonSelection((current) => current ? {
                         ...current,
@@ -720,7 +720,7 @@ export function RestaurantScreen({ store }: Props) {
                           ? [...current.selectedIds, addon.id]
                           : current.selectedIds.filter((id) => id !== addon.id),
                       } : current)} />
-                      <span className="font-bold text-slate-800">{addon.label}</span>
+                      <span className="font-bold text-[var(--ds-ink)]">{addon.label}</span>
                     </span>
                     <strong className="shrink-0 text-sm tabular-nums text-[#0F766E]">{addon.priceYer ? '+ ' + money(addon.priceYer) : 'مجاناً'}</strong>
                   </label>
