@@ -34,6 +34,7 @@ export function ReportsScreen({ store }: Props) {
   const [loadState, setLoadState] = useState<ReportLoadState | null>(null)
   const [actionErrorState, setActionErrorState] = useState<{ key: string; message: string } | null>(null)
   const [refreshKey, setRefreshKey] = useState(0)
+  const [visibleTrend, setVisibleTrend] = useState({ sales: true, expenses: true, profit: false })
   const customStart = customRange.start
   const customEnd = customRange.end
   const requestKey = [store.id, store.role, store.syncStatus ?? '', period, customStart, customEnd, refreshKey].join('|')
@@ -178,6 +179,13 @@ export function ReportsScreen({ store }: Props) {
   ]
 
   const trendMax = report ? Math.max(1, ...report.dailyTrend.map(item => Math.max(0, item.netSales, item.expenses))) : 1
+  const trendPoints = report?.dailyTrend ?? []
+  const chartWidth = Math.max(640, trendPoints.length * 76)
+  const chartHeight = 228
+  const chartMax = Math.max(1, ...trendPoints.flatMap(item => [item.netSales, item.expenses, item.profitAvailable ? item.profit : 0].map(value => Math.max(0, value))))
+  const chartX = (index: number) => 34 + (trendPoints.length <= 1 ? 0 : index * (chartWidth - 68) / (trendPoints.length - 1))
+  const chartY = (value: number) => 184 - Math.max(0, value) / chartMax * 150
+  const chartLine = (values: number[]) => values.map((value, index) => `${chartX(index)},${chartY(value)}`).join(' ')
 
   return (
     <main className="page-reports mx-auto w-full max-w-6xl px-3 py-5 sm:px-5 md:px-8">
@@ -251,37 +259,40 @@ export function ReportsScreen({ store }: Props) {
             )}
           </section>
 
-          <section className="mt-6 overflow-hidden rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-[#10243A]">
-            <div className="flex flex-wrap items-center justify-between gap-2">
+          <section className="report-chart-panel mt-6 overflow-hidden rounded-[26px] border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-700 dark:bg-[#10243A] sm:p-6">
+            <div className="flex flex-wrap items-start justify-between gap-4">
               <div>
-                <h2 className="font-bold text-[#16324F] dark:text-slate-100">الاتجاه الزمني للمبيعات والمصروفات</h2>
-                <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">يعرض النظام الأيام أو الأسابيع أو الأشهر بحسب طول الفترة المحددة.</p>
+                <p className="text-[11px] font-extrabold tracking-[.14em] text-[var(--ds-brand)]">تحليل الأداء</p>
+                <h2 className="mt-1 text-xl font-black text-[#16324F] dark:text-slate-100">نبض التجارة</h2>
+                <p className="mt-1 text-xs leading-6 text-slate-500 dark:text-slate-400">قارن حركة المبيعات والمصروفات والربح التقديري ضمن الفترة المختارة.</p>
               </div>
-              <div className="flex flex-wrap gap-3 text-xs text-slate-500">
-                <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm bg-[#0B6B65]"/> المبيعات الصافية</span>
-                <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm bg-amber-500"/> المصروفات</span>
+              <div className="rounded-2xl bg-slate-50 px-4 py-2 text-left dark:bg-white/5">
+                <p className="text-[10px] font-bold text-slate-500">إجمالي المبيعات الصافية</p>
+                <p className="mt-1 text-lg font-black tabular-nums text-[#174B43] dark:text-emerald-200">{formatMoney(report.sales)}</p>
               </div>
             </div>
-            {report.dailyTrend.length === 0 ? (
-              <p className="mt-4 rounded-xl border border-dashed border-slate-300 p-6 text-center text-sm text-slate-500">لا توجد بيانات زمنية لهذه الفترة.</p>
+            <div className="mt-5 flex flex-wrap gap-2 print:hidden" role="group" aria-label="إظهار خطوط الرسم">
+              <button type="button" aria-pressed={visibleTrend.sales} onClick={() => setVisibleTrend(value => ({ ...value, sales: !value.sales }))} className={`report-series-toggle ${visibleTrend.sales ? 'is-active report-series-sales' : ''}`}><span/>المبيعات</button>
+              <button type="button" aria-pressed={visibleTrend.expenses} onClick={() => setVisibleTrend(value => ({ ...value, expenses: !value.expenses }))} className={`report-series-toggle ${visibleTrend.expenses ? 'is-active report-series-expenses' : ''}`}><span/>المصروفات</button>
+              <button type="button" aria-pressed={visibleTrend.profit} disabled={!report.profitAvailable} onClick={() => setVisibleTrend(value => ({ ...value, profit: !value.profit }))} className={`report-series-toggle ${visibleTrend.profit ? 'is-active report-series-profit' : ''}`}><span/>الربح التقديري</button>
+            </div>
+            {trendPoints.length === 0 ? (
+              <p className="mt-5 rounded-2xl border border-dashed border-slate-300 p-8 text-center text-sm text-slate-500">لا توجد بيانات زمنية لهذه الفترة.</p>
             ) : (
-              <div className="mt-5 overflow-x-auto">
-                <div className="flex min-w-max items-end gap-3 px-1 pb-2">
-                  {report.dailyTrend.map((item) => (
-                    <div key={item.key} className="w-20 shrink-0 text-center">
-                      <div className="flex h-32 items-end justify-center gap-1.5">
-                        <div title={'المبيعات الصافية: ' + formatMoney(item.netSales)} className="w-6 rounded-t-md bg-[#0B6B65]" style={{ height: (Math.max(0, item.netSales) / trendMax * 100) + '%' }}/>
-                        <div title={'المصروفات: ' + formatMoney(item.expenses)} className="w-6 rounded-t-md bg-amber-500" style={{ height: (Math.max(0, item.expenses) / trendMax * 100) + '%' }}/>
-                      </div>
-                      <p className="mt-2 text-xs font-bold text-slate-600 dark:text-slate-300">{item.label}</p>
-                      <p className="mt-1 text-[10px] tabular-nums text-slate-500">{formatMoney(item.netSales)}</p>
-                      <p className="mt-1 text-[10px] tabular-nums text-slate-500">{item.profitAvailable ? 'الربح التقديري: ' + formatMoney(item.profit) : 'الربح غير متاح'}</p>
-                    </div>
-                  ))}
-                </div>
+              <div className="report-chart-scroll mt-4 overflow-x-auto">
+                <svg role="img" aria-label="رسم بياني تفاعلي لاتجاه المبيعات والمصروفات والربح التقديري" viewBox={`0 0 ${chartWidth} ${chartHeight}`} width="100%" style={{ minWidth: chartWidth + 'px' }} className="report-trend-svg block">
+                  {[34, 84, 134, 184].map((y, index) => <g key={y}><line x1="28" x2={chartWidth-24} y1={y} y2={y} stroke="currentColor" opacity=".10" strokeDasharray={index===3 ? '0' : '3 6'}/><text x="22" y={y+4} textAnchor="end" fontSize="9" fill="currentColor" opacity=".48">{formatMoney(chartMax * (3-index) / 3)}</text></g>)}
+                  {visibleTrend.sales && <><polygon points={`34,184 ${chartLine(trendPoints.map(item=>item.netSales))} ${chartX(trendPoints.length-1)},184`} fill="#2C8B72" opacity=".12"/><polyline points={chartLine(trendPoints.map(item=>item.netSales))} fill="none" stroke="#2C8B72" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round"/>{trendPoints.map((item,index)=><g key={'s'+item.key}><circle cx={chartX(index)} cy={chartY(item.netSales)} r="5" fill="#2C8B72" stroke="white" strokeWidth="2"><title>{item.label} — المبيعات: {formatMoney(item.netSales)}</title></circle></g>)}</>}
+                  {visibleTrend.expenses && <><polyline points={chartLine(trendPoints.map(item=>item.expenses))} fill="none" stroke="#C18A48" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" strokeDasharray="7 5"/>{trendPoints.map((item,index)=><g key={'e'+item.key}><circle cx={chartX(index)} cy={chartY(item.expenses)} r="4" fill="#C18A48"><title>{item.label} — المصروفات: {formatMoney(item.expenses)}</title></circle></g>)}</>}
+                  {visibleTrend.profit && report.profitAvailable && <><polyline points={chartLine(trendPoints.map(item=>item.profitAvailable ? item.profit : 0))} fill="none" stroke="#6379B5" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" strokeDasharray="3 5"/>{trendPoints.map((item,index)=>item.profitAvailable ? <circle key={'p'+item.key} cx={chartX(index)} cy={chartY(item.profit)} r="3.5" fill="#6379B5"><title>{item.label} — الربح التقديري: {formatMoney(item.profit)}</title></circle> : null)}</>}
+                  {trendPoints.map((item,index)=><text key={item.key} x={chartX(index)} y="210" textAnchor="middle" fontSize="10" fill="currentColor" opacity=".65">{item.label}</text>)}
+                </svg>
               </div>
             )}
-            <p className="mt-3 text-[11px] leading-6 text-slate-500 dark:text-slate-400">{report.profitAvailable ? 'الربح الزمني تقديري بعد تكلفة البضاعة والمصروفات والتالف وقبل الأجور.' : 'لا يظهر ربح كلي للفترة لوجود مبيعات أو مرتجعات لا تتوفر لها تكلفة مكتملة؛ لا يُفترض أن النتيجة الجزئية تمثل ربح المحل.'} لا تمثل الأعمدة رصيد الصندوق.</p>
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3 text-[11px] text-slate-500 dark:border-slate-700">
+              <span>{report.profitAvailable ? 'الربح التقديري بعد تكلفة البضاعة والمصروفات والتالف وقبل الأجور.' : 'الربح الكلي غير متاح لعدم اكتمال تكاليف بعض الحركات؛ لم نعرض قيمة جزئية مضللة.'}</span>
+              <span>مرّر المؤشر فوق النقاط لعرض القيمة · الأرقام لا تمثل رصيد الصندوق</span>
+            </div>
           </section>
 
           <section className="mt-6 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-[#10243A]">
