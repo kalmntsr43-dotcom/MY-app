@@ -92,3 +92,19 @@ describe('subscriber dashboard filtering', () => {
     expect(filterAccountAccessRows(rows, '', 'all')).toEqual(rows)
   })
 })
+
+
+describe('account classification safety', () => {
+  const now = Date.parse('2026-12-10T00:00:00.000Z')
+  it.each([true, false])('preserves explicit classification %s', flag => {
+    const row = { ...validTrial, is_test_account: flag, is_admin: flag }
+    expect(parseAccountAccessRows([row], now)).toEqual([row])
+  })
+  it.each(['is_test_account', 'is_admin'])('rejects non-boolean %s', field => {
+    expect(() => parseAccountAccessRows([{ ...validTrial, [field]: 'false' }], now)).toThrow('تصنيف الحساب غير صالح.')
+  })
+  it('does not invent classifications for legacy responses', () => {
+    expect(parseAccountAccessRows([validTrial], now)[0]).not.toHaveProperty('is_admin')
+    expect(parseAccountAccessRows([validTrial], now)[0]).not.toHaveProperty('is_test_account')
+  })
+})
