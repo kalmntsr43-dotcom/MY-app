@@ -36,7 +36,7 @@ describe('phase 4 — navigation, home and workspace layout modes', () => {
 
   it('keeps core routes available in the mobile navigation and more-sections menu', () => {
     expect(workspace).toContain("const retailMobilePrimary = ['/', '/pos', '/products', '/cash']")
-    expect(workspace).toContain("const restaurantMobilePrimary = ['/', '/cash', '/debts', '/reports']")
+    expect(workspace).toContain("const restaurantMobilePrimary = ['/', '/pos', '/cash', '/reports']")
     expect(workspace).toContain("store?.activity === 'restaurant' ? restaurantMobilePrimary : retailMobilePrimary")
     expect(workspace).toContain('grid-cols-5')
     for (const route of ["to: '/'", "to: '/pos'", "to: '/products'", "to: '/inventory'"]) {
