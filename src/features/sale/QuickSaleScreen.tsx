@@ -70,6 +70,8 @@ export function QuickSaleScreen({ store }: Props) {
     const dialog = variantDialogRef.current
     if (!dialog) return
     const previousFocus = variantTriggerRef.current
+    const previousOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
     const focusable = () => Array.from(dialog.querySelectorAll<HTMLElement>('button:not(:disabled), [href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex="0"]'))
     focusable()[0]?.focus()
     const onKeyDown = (event: KeyboardEvent) => {
@@ -87,6 +89,7 @@ export function QuickSaleScreen({ store }: Props) {
     document.addEventListener('keydown', onKeyDown, true)
     return () => {
       document.removeEventListener('keydown', onKeyDown, true)
+      document.body.style.overflow = previousOverflow
       if (previousFocus?.isConnected) previousFocus.focus({ preventScroll: true })
     }
   }, [variantPickerProduct])
