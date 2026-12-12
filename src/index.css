@@ -1080,7 +1080,7 @@ input:focus, select:focus, textarea:focus {
 .ui-page-heading__eyebrow { margin:0 0 4px; color:var(--action-700); font-size:13px; font-weight:700; }
 .ui-page-heading__title { margin:0; color:var(--brand-900); font-size:clamp(24px,2.3vw,29px); line-height:1.4; font-weight:700; }
 .dark .ui-page-heading__title { color:var(--ink); }
-.ui-field { min-height:48px; width:100%; border:1px solid var(--line); border-radius:var(--radius-control); background:var(--surface); color:var(--ink); padding:10px 12px; }
+.ui-field { min-height:48px; width:100%; min-width:0; max-width:100%; border:1px solid var(--ds-line); border-radius:var(--radius-control); background:var(--ds-surface); color:var(--ds-ink); padding:10px 12px; text-align:start; }
 .ui-field::placeholder { color:var(--muted); opacity:.82; }
 .ui-table-wrap { width:100%; overflow-x:auto; border:1px solid var(--line); border-radius:var(--radius-card); background:var(--surface); }
 .ui-table { width:100%; border-collapse:collapse; text-align:right; }
@@ -1187,7 +1187,7 @@ input:focus, select:focus, textarea:focus {
 
 
 /* Workflow refinement: accessible shared controls, without changing ledger behavior. */
-:root { --action-700: #6D5CE8; --action-800: #5546C7; --focus-ring: 0 0 0 3px rgba(109,92,232,.24); color-scheme: light; }
+:root { --action-700: #087F79; --action-800: #09635F; --focus-ring: 0 0 0 3px rgba(8,127,121,.24); color-scheme: light; }
 :root.dark { color-scheme: dark; --focus-ring: 0 0 0 3px rgba(181,167,255,.30); }
 .ui-button:not(:disabled):active { transform: scale(.98); }
 .ui-button[aria-busy="true"] { cursor: wait; }
@@ -1965,8 +1965,8 @@ html,body,#root { min-height:100%; }
   font-family:var(--font-arabic-ui);
   font-feature-settings:"kern" 1,"liga" 1;
 }
-body { letter-spacing:-.012em; }
-h1,h2,h3,h4 { text-wrap:balance; letter-spacing:-.035em; }
+body { letter-spacing:normal; }
+h1,h2,h3,h4 { text-wrap:balance; letter-spacing:normal; }
 p { text-wrap:pretty; }
 button,a,input,select,textarea { -webkit-tap-highlight-color:transparent; }
 button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible {
@@ -2504,8 +2504,8 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 
 /* Final global consistency pass: remove legacy warm action override across every feature. */
 :root {
-  --action-700:#6D5CE8;
-  --action-800:#5546C7;
+  --action-700:var(--control-primary);
+  --action-800:var(--control-hover);
   --accent-700:var(--control-primary);
   --accent-100:var(--control-soft);
   --focus-ring:0 0 0 3px color-mix(in srgb,var(--control-focus) 24%,transparent);
@@ -2733,3 +2733,14 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 @media (prefers-reduced-motion:reduce) {
   .quick-sale-variant-dialog *, .quick-sale-variant-dialog { transition:none !important; animation:none !important; scroll-behavior:auto !important; }
 }
+
+/* Shared mobile design contract: logical layout, readable Arabic and bounded motion. */
+.ui-button { min-width:0; white-space:normal; line-height:1.5; text-align:center; }
+.ui-button svg { flex-shrink:0; }
+.ui-field::placeholder { color:var(--ds-muted); opacity:1; }
+.ui-button:disabled { cursor:not-allowed; box-shadow:none; }
+:where(.workspace-shell,.auth-page) :is(h1,h2,h3,h4) { letter-spacing:normal !important; overflow-wrap:anywhere; }
+@media (max-width:640px) { .ui-field { font-size:16px; } }
+:root[data-motion="off"] :is(.ui-button,.ui-field,.ui-button-spinner,.mobile-menu-sheet,.dashboard-orbit) { animation:none !important; transition:none !important; transform:none !important; }
+:root[data-motion="off"] { scroll-behavior:auto; }
+@media (prefers-reduced-motion:reduce) { :is(.ui-button,.ui-field,.ui-button-spinner,.mobile-menu-sheet,.dashboard-orbit) { animation:none !important; transition:none !important; transform:none !important; } }
