@@ -2689,9 +2689,13 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 }
 
 /* Non-restaurant readability: relative sizes preserve the user's large-text preference. */
-.retail-report-refined :where(.text-slate-500,.text-slate-400),
-.quick-sale-page :where(.text-slate-500,.text-slate-400) { color:var(--ds-muted); }
-.retail-report-refined :where(.text-\[10px\],.text-\[11px\]) { font-size:.75rem; line-height:1.65; }
+.retail-report-refined,
+.quick-sale-page { --retail-readable-muted:#53627A; }
+:root.dark .retail-report-refined,
+:root.dark .quick-sale-page { --retail-readable-muted:#A9B6D0; }
+.retail-report-refined :is(.text-slate-500,.text-slate-400),
+.quick-sale-page :is(.text-slate-500,.text-slate-400) { color:var(--retail-readable-muted); }
+.retail-report-refined :is(.text-\[10px\],.text-\[11px\]) { font-size:.75rem; line-height:1.65; }
 .retail-report-refined :where(h1,h2,h3),
 .quick-sale-page :where(h1,h2,h3) { letter-spacing:normal; overflow-wrap:anywhere; }
 .retail-report-refined :where(.report-series-toggle) { min-height:44px; }
