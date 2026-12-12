@@ -139,7 +139,7 @@ describe('retail checkout visibility', () => {
 describe('retail variant dialog responsive layout', () => {
   it('bounds dialog height and keeps the close control outside the scrollable options', () => {
     const start = source.indexOf('{variantPickerProduct && (')
-    const end = source.indexOf('<main className="quick-sale-page', start)
+    const end = source.indexOf('<main dir="rtl" className="quick-sale-page', start)
     const dialog = source.slice(start, end)
     expect(start).toBeGreaterThan(-1)
     expect(end).toBeGreaterThan(start)
