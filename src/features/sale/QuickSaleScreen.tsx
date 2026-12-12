@@ -1,3 +1,4 @@
+import { useDialogFocus } from '../../components/useDialogFocus'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { db } from '../../data/db'
@@ -65,34 +66,7 @@ export function QuickSaleScreen({ store }: Props) {
   const pickerVariants = useMemo(() => variantPickerProduct ? productVariants.filter(variant => variant.productId === variantPickerProduct.id && !variant.archived) : [], [productVariants, variantPickerProduct])
   const variantDialogRef = useRef<HTMLDivElement>(null)
   const variantTriggerRef = useRef<HTMLElement | null>(null)
-  useEffect(() => {
-    if (!variantPickerProduct) return
-    const dialog = variantDialogRef.current
-    if (!dialog) return
-    const previousFocus = variantTriggerRef.current
-    const previousOverflow = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
-    const focusable = () => Array.from(dialog.querySelectorAll<HTMLElement>('button:not(:disabled), [href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex="0"]'))
-    focusable()[0]?.focus()
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); setVariantPickerProduct(null); return }
-      if (event.key !== 'Tab') return
-      const controls = focusable()
-      const first = controls[0]
-      const last = controls[controls.length - 1]
-      if (!first || !last) { event.preventDefault(); return }
-      if (!dialog.contains(document.activeElement) || (event.shiftKey && document.activeElement === first) || (!event.shiftKey && document.activeElement === last)) {
-        event.preventDefault()
-        ;(event.shiftKey ? last : first).focus()
-      }
-    }
-    document.addEventListener('keydown', onKeyDown, true)
-    return () => {
-      document.removeEventListener('keydown', onKeyDown, true)
-      document.body.style.overflow = previousOverflow
-      if (previousFocus?.isConnected) previousFocus.focus({ preventScroll: true })
-    }
-  }, [variantPickerProduct])
+  useDialogFocus(variantPickerProduct?.id ?? null, () => variantDialogRef.current, () => setVariantPickerProduct(null), () => variantTriggerRef.current)
   const [productsLoading, setProductsLoading] = useState(true)
   const [productsLoadError, setProductsLoadError] = useState('')
   const [visibleProductCount, setVisibleProductCount] = useState(24)
@@ -578,7 +552,7 @@ export function QuickSaleScreen({ store }: Props) {
   return (
     <>
     {variantPickerProduct && (
-      <div ref={variantDialogRef} className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4" role="dialog" aria-modal="true" aria-labelledby="quick-sale-variant-title">
+      <div ref={variantDialogRef} tabIndex={-1} className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4" role="dialog" aria-modal="true" aria-labelledby="quick-sale-variant-title">
         <section className="quick-sale-variant-dialog ui-dialog flex !max-w-lg flex-col !overflow-hidden p-4 sm:p-5">
           <div className="flex items-center justify-between gap-3"><div className="min-w-0"><p className="text-xs font-bold text-teal-700 dark:text-teal-300">اختر الخيار المطلوب</p><h2 id="quick-sale-variant-title" className="break-words text-lg font-black text-[#0f2a47] dark:text-white">{variantPickerProduct.name}</h2></div><button type="button" className="ui-button ui-button-secondary shrink-0 text-sm" onClick={() => setVariantPickerProduct(null)}>إغلاق</button></div>
           <div className="mt-4 grid min-h-0 grid-cols-1 gap-2 overflow-y-auto overscroll-contain p-1 sm:grid-cols-2">
