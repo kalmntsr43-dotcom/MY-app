@@ -282,7 +282,7 @@ select throws_ok(
     )
   $$,
   '42501',
-  'لا يمكن لمسؤول النظام إيقاف حسابه بنفسه.',
+  'حساب مسؤول النظام محمي من الإيقاف.',
   'system admin cannot block their own account'
 );
 
