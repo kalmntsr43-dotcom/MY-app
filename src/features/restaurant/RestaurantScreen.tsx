@@ -748,7 +748,7 @@ export function RestaurantScreen({ store }: Props) {
               <button type="button" onClick={() => setAddonSelection(null)} className="ui-button ui-button-secondary text-sm">إغلاق</button>
             </div>
             <p className="mt-4 text-sm font-bold text-[var(--ds-ink)]">اختر الإضافات المطلوبة (اختياري):</p>
-            <div className="mt-2 max-h-[45vh] space-y-2 overflow-y-auto">
+            <div className="mt-2 max-h-[45vh] space-y-2 overflow-y-auto overscroll-contain supports-[height:100dvh]:max-h-[45dvh]">
               {addonSelection.item.addons.map((addon) => {
                 const checked = addonSelection.selectedIds.includes(addon.id)
                 return (
