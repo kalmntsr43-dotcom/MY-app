@@ -397,7 +397,7 @@ export function ReportsScreen({ store }: Props) {
                 <div><h2 className="font-bold text-[#16324F] dark:text-slate-100">ربحية التصنيفات</h2><p className="mt-1 text-xs leading-6 text-slate-500">أعلى ستة تصنيفات حسب مجمل الربح المسجل قبل المصروفات العامة.</p></div>
                 <TrendingUp aria-hidden="true" size={19} className="shrink-0 text-[#174B43] dark:text-emerald-200"/>
               </div>
-              {categoryChartItems.length === 0 ? <p className="mt-5 rounded-xl border border-dashed border-slate-300 p-5 text-center text-xs text-slate-500 dark:border-slate-600">لا توجد بيانات ربحية للتصنيفات في هذه الفترة.</p> : (
+              {categoryChartItems.length === 0 ? <p className="mt-5 rounded-xl border border-dashed border-[var(--ds-line)] p-5 text-center text-xs text-[var(--ds-muted)]">لا توجد بيانات ربحية للتصنيفات في هذه الفترة.</p> : (
                 <div className="mt-5 space-y-4">
                   {categoryChartItems.map(item => {
                     const width = Math.abs(item.grossProfit) / categoryProfitSpan * 100
@@ -561,7 +561,7 @@ export function ReportsScreen({ store }: Props) {
                 <p className="mt-2 text-sm font-bold">إجمالي مصروف الأجور للفترة: {formatMoney(report.payrollExpense ?? 0)}</p>
               </div>
               {report.payrollByEmployee.length === 0 ? (
-                <p className="m-4 rounded-2xl border border-dashed border-slate-300 p-7 text-center text-sm text-slate-500">لا توجد حركات أجور معتمدة في هذه الفترة.</p>
+                <p className="m-4 rounded-2xl border border-dashed border-[var(--ds-line)] p-7 text-center text-sm text-[var(--ds-muted)]">لا توجد حركات أجور معتمدة في هذه الفترة.</p>
               ) : (
                 <div className="report-table-scroll min-w-0 max-w-full overflow-x-auto" tabIndex={0} role="region" aria-label="جدول أجور الموظفين، قابل للتمرير أفقياً">
                   <table className="min-w-[900px] w-full text-start text-sm">
@@ -592,7 +592,7 @@ export function ReportsScreen({ store }: Props) {
               <span className="grid h-10 w-10 place-items-center rounded-xl bg-[#EAF0F5] text-[#16324F] dark:bg-white/5 dark:text-slate-200"><Package size={19} aria-hidden="true"/></span>
             </div>
             {report.productQuantities.length === 0 ? (
-              <p className="m-4 rounded-2xl border border-dashed border-slate-300 p-8 text-center text-sm text-slate-500 dark:border-slate-600">لا توجد مبيعات في هذه الفترة</p>
+              <p className="m-4 rounded-2xl border border-dashed border-[var(--ds-line)] p-8 text-center text-sm text-[var(--ds-muted)]">لا توجد مبيعات في هذه الفترة</p>
             ) : (
               <div className="report-table-scroll min-w-0 max-w-full overflow-x-auto" tabIndex={0} role="region" aria-label="جدول كميات المنتجات المباعة، قابل للتمرير أفقياً">
                 <table className="min-w-full text-start text-sm">
@@ -662,7 +662,7 @@ export function ReportsScreen({ store }: Props) {
               <p className="mt-1 text-xs leading-6 text-slate-500">تُحسب بعد خصم مرتجعات البيع وتكلفة البضاعة المرتجعة. الربح هنا قبل توزيع المصروفات العامة على التصنيفات.</p>
             </div>
             {report.categoryProfitability.length === 0 ? (
-              <p className="m-4 rounded-2xl border border-dashed border-slate-300 p-7 text-center text-sm text-slate-500 dark:border-slate-600">لا توجد حركة أصناف في هذه الفترة</p>
+              <p className="m-4 rounded-2xl border border-dashed border-[var(--ds-line)] p-7 text-center text-sm text-[var(--ds-muted)]">لا توجد حركة أصناف في هذه الفترة</p>
             ) : (
               <div className="report-table-scroll min-w-0 max-w-full overflow-x-auto" tabIndex={0} role="region" aria-label="جدول الربحية حسب التصنيف، قابل للتمرير أفقياً">
                 <table className="min-w-[760px] w-full text-start text-sm">
@@ -689,7 +689,7 @@ export function ReportsScreen({ store }: Props) {
               <p className="mt-1 text-xs leading-6 text-slate-500">يعرض كل خيار بصورة مستقلة، ويجمع مبيعاته ومرتجعاته وتكلفته خلال الفترة المحددة. المنتجات التي ليس لها خيارات تظهر كسطر مستقل.</p>
             </div>
             {report.variantProfitability.length === 0 ? (
-              <p className="m-4 rounded-2xl border border-dashed border-slate-300 p-7 text-center text-sm text-slate-500 dark:border-slate-600">لا توجد مبيعات أو مرتجعات أصناف في هذه الفترة</p>
+              <p className="m-4 rounded-2xl border border-dashed border-[var(--ds-line)] p-7 text-center text-sm text-[var(--ds-muted)]">لا توجد مبيعات أو مرتجعات أصناف في هذه الفترة</p>
             ) : (
               <div className="report-table-scroll min-w-0 max-w-full overflow-x-auto" tabIndex={0} role="region" aria-label="جدول ربحية الخيارات، قابل للتمرير أفقياً">
                 <table className="min-w-[850px] w-full text-start text-sm">
@@ -717,7 +717,7 @@ export function ReportsScreen({ store }: Props) {
               <p className="mt-1 text-xs leading-6 text-slate-500">قيمة الفواتير والمرتجعات والمدفوع والآجل خلال الفترة المحددة، مرتبة حسب صافي التوريد.</p>
             </div>
             {report.supplierPurchaseAnalysis.length === 0 ? (
-              <p className="m-4 rounded-2xl border border-dashed border-slate-300 p-7 text-center text-sm text-slate-500 dark:border-slate-600">لا توجد فواتير شراء مرتبطة بموردين في هذه الفترة</p>
+              <p className="m-4 rounded-2xl border border-dashed border-[var(--ds-line)] p-7 text-center text-sm text-[var(--ds-muted)]">لا توجد فواتير شراء مرتبطة بموردين في هذه الفترة</p>
             ) : (
               <div className="report-table-scroll min-w-0 max-w-full overflow-x-auto" tabIndex={0} role="region" aria-label="جدول تحليل الموردين، قابل للتمرير أفقياً">
                 <table className="min-w-[850px] w-full text-start text-sm">
@@ -746,7 +746,7 @@ export function ReportsScreen({ store }: Props) {
               <p className="mt-1 text-xs leading-6 text-slate-500">المبيعات والمرتجعات تخص الفترة المحددة؛ الرصيد الحالي يعرض ما تبقى على العميل الآن، وليس رصيده التاريخي في نهاية الفترة.</p>
             </div>
             {report.customerSalesAnalysis.length === 0 ? (
-              <p className="m-4 rounded-2xl border border-dashed border-slate-300 p-7 text-center text-sm text-slate-500">لا توجد مبيعات آجلة أو أرصدة عملاء مسجلة في هذه الفترة.</p>
+              <p className="m-4 rounded-2xl border border-dashed border-[var(--ds-line)] p-7 text-center text-sm text-[var(--ds-muted)]">لا توجد مبيعات آجلة أو أرصدة عملاء مسجلة في هذه الفترة.</p>
             ) : (
               <div className="report-table-scroll min-w-0 max-w-full overflow-x-auto" tabIndex={0} role="region" aria-label="جدول تحليل العملاء والمبيعات الآجلة، قابل للتمرير أفقياً">
                 <table className="min-w-[900px] w-full text-start text-sm">
@@ -775,7 +775,7 @@ export function ReportsScreen({ store }: Props) {
               <p className="mt-1 text-xs leading-6 text-slate-500">متوسط تكلفة الوحدة محسوب من إجمالي قيمة السطر على الكمية المخزنية، مع فصل كل مقاس أو لون أو موديل. المقارنة مبنية على الموردين الذين سُجلت فواتيرهم في الفترة.</p>
             </div>
             {report.productPurchaseAnalysis.length === 0 ? (
-              <p className="m-4 rounded-2xl border border-dashed border-slate-300 p-7 text-center text-sm text-slate-500 dark:border-slate-600">لا توجد مشتريات أصناف في هذه الفترة</p>
+              <p className="m-4 rounded-2xl border border-dashed border-[var(--ds-line)] p-7 text-center text-sm text-[var(--ds-muted)]">لا توجد مشتريات أصناف في هذه الفترة</p>
             ) : (
               <div className="divide-y divide-slate-100 dark:divide-slate-700">
                 {report.productPurchaseAnalysis.map((item) => (
@@ -821,7 +821,7 @@ export function ReportsScreen({ store }: Props) {
               <p className="mt-1 text-xs leading-6 text-slate-500">آخر 100 سطر شراء ضمن الفترة، من الأحدث إلى الأقدم، مع المورد والتكلفة الفعلية للوحدة المخزنية.</p>
             </div>
             {report.purchaseCostHistory.length === 0 ? (
-              <p className="m-4 rounded-2xl border border-dashed border-slate-300 p-7 text-center text-sm text-slate-500 dark:border-slate-600">لا يوجد سجل تكلفة لهذه الفترة</p>
+              <p className="m-4 rounded-2xl border border-dashed border-[var(--ds-line)] p-7 text-center text-sm text-[var(--ds-muted)]">لا يوجد سجل تكلفة لهذه الفترة</p>
             ) : (
               <div className="report-table-scroll min-w-0 max-w-full overflow-x-auto" tabIndex={0} role="region" aria-label="جدول سجل تغيّر تكلفة الشراء، قابل للتمرير أفقياً">
                 <table className="min-w-[720px] w-full text-start text-sm">
