@@ -111,7 +111,7 @@ function LoadingWorkspace() {
       <DatabaseLifecycleNoticeBanner />
     <div dir="rtl" role="status" aria-live="polite" className="flex min-h-[55vh] items-center justify-center p-6">
       <div className="w-full max-w-sm rounded-3xl border border-slate-200 bg-white p-6 text-center shadow-sm">
-        <div aria-hidden="true" className="mx-auto mb-4 h-9 w-9 motion-safe:animate-spin rounded-full border-4 border-[var(--ds-line)] border-t-[var(--control-primary)]" />
+        <div aria-hidden="true" className="mx-auto mb-4 h-9 w-9 workspace-loading-spinner motion-safe:animate-spin rounded-full border-4 border-[var(--ds-line)] border-t-[var(--control-primary)]" />
         <p className="font-bold text-slate-800">نجهّز مساحة المحل...</p>
         <p className="mt-1 text-sm text-slate-500">لحظات ونفتح لك بيانات محلك</p>
       </div>
@@ -732,7 +732,7 @@ export default function ShopWorkspace({ offlineAccess, onOfflineLock }: {
 
       {moreOpen && (
         <div className="workspace-more-overlay fixed inset-0 z-50 bg-slate-950/35 lg:hidden" onClick={() => setMoreOpen(false)}>
-          <section ref={moreDialogRef} id="mobile-more-menu" role="dialog" aria-modal="true" aria-labelledby="mobile-more-title" className="mobile-menu-sheet absolute inset-x-3 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] max-h-[72vh] max-h-[72dvh] overflow-y-auto rounded-[24px] border border-slate-200 bg-white p-4 shadow-[0_18px_55px_rgba(15,34,56,0.18)]" onClick={(event) => event.stopPropagation()}>
+          <section ref={moreDialogRef} id="mobile-more-menu" role="dialog" aria-modal="true" aria-labelledby="mobile-more-title" className="mobile-menu-sheet absolute inset-x-3 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] max-h-[72vh] supports-[height:100dvh]:max-h-[72dvh] overflow-y-auto rounded-[24px] border border-slate-200 bg-white p-4 shadow-[0_18px_55px_rgba(15,34,56,0.18)]" onClick={(event) => event.stopPropagation()}>
             <div className="mb-3 flex items-center justify-between">
               <div>
                 <h2 id="mobile-more-title" className="font-black text-slate-900">كل أقسام المحل</h2>
