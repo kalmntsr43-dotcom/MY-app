@@ -38,8 +38,8 @@ export function StaffInvitationsPanel({userId,onChanged,onGate}: {userId:string;
       if(epoch.current===current){setNotice(caught instanceof Error?caught.message:'تعذر تأكيد الإجراء.');setRevision(v=>v+1)}
     }finally{lock.current=false;setBusy(false)}
   }
-  return <section className="mx-auto mt-4 max-w-3xl rounded-2xl border border-slate-200 bg-white p-4 text-right dark:border-slate-700 dark:bg-[#0b2035]" aria-label="دعوات المحلات" dir="rtl">
-    <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="font-bold">دعوات المحلات</h2><button type="button" disabled={loading||busy} className="ui-button ui-button-secondary" onClick={()=>{setNotice('');setRevision(v=>v+1)}}>تحديث الدعوات</button></div>
+  return <section className="mx-auto mt-4 max-w-3xl rounded-2xl border border-slate-200 bg-white p-4 text-right dark:border-slate-700 dark:bg-[#0b2035]" aria-label="دعوات الانضمام" dir="rtl">
+    <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="font-bold">دعوات الانضمام</h2><button type="button" disabled={loading||busy} className="ui-button ui-button-secondary" onClick={()=>{setNotice('');setRevision(v=>v+1)}}>تحديث الدعوات</button></div>
     <p className="mt-2 text-sm">معرّف حسابك لمشاركته مع مالك المحل:</p>
     <p dir="ltr" className="mt-1 select-all break-all rounded-lg border p-2 text-sm">{userId}</p>
     <p className="mt-1 text-xs">لا تشارك كلمة المرور أو رموز الدخول. قبول الدعوة لا يغيّر اشتراك الحساب.</p>
