@@ -534,7 +534,7 @@ export default function ShopWorkspace({ offlineAccess, onOfflineLock }: {
       <main dir="rtl" className="mx-auto max-w-xl space-y-4 p-6">
         <h1 className="text-xl font-bold">اختر المحل الذي تريد فتحه</h1>
         {availableStores.map(item => (
-          <button key={item.id} type="button" className="block w-full rounded-xl border bg-white p-4 text-right font-bold" onClick={() => {
+          <button key={item.id} type="button" className="ui-button ui-button-secondary w-full !justify-start text-start" onClick={() => {
             setStore(item)
             localStorage.setItem(activeStoreKey.current, item.id)
           }}>{item.name}</button>
@@ -657,8 +657,8 @@ export default function ShopWorkspace({ offlineAccess, onOfflineLock }: {
       <div className="mx-auto flex max-w-[1600px]">
         <aside className="workspace-sidebar sticky top-[68px] hidden h-[calc(100vh-68px)] w-[272px] shrink-0 flex-col overflow-y-auto border-e border-slate-200 bg-white px-3 py-4 lg:flex">
           <div className="mb-5 rounded-2xl border border-slate-100 bg-gradient-to-br from-[#F5F8FA] to-[#EAF2F4] p-3.5">
-            <p className="text-[11px] font-bold text-slate-500">المحل الحالي</p>
-            <p className="mt-1 truncate text-sm font-black text-[#0f2a47]">{store.name}</p>
+            <p className="text-xs font-bold text-[var(--ds-muted)]">المحل الحالي</p>
+            <p className="mt-1 break-words text-sm font-black text-[var(--ds-ink)]">{store.name}</p>
           </div>
           <nav aria-label="القائمة الرئيسية" className="space-y-6">
             {visibleNavigationGroups.map((group) => (
@@ -680,8 +680,8 @@ export default function ShopWorkspace({ offlineAccess, onOfflineLock }: {
             ))}
           </nav>
           <div className="mt-auto rounded-2xl border border-slate-200/80 bg-gradient-to-br from-white to-slate-50 p-3.5 shadow-[0_4px_16px_rgba(16,36,58,.035)]">
-            <p className="text-xs font-bold text-[#0f2a47]">العملة المعتمدة</p>
-            <p className="mt-1 text-xs text-slate-500">الريال اليمني · ر.ي</p>
+            <p className="text-xs font-bold text-[var(--ds-ink)]">العملة المعتمدة</p>
+            <p className="mt-1 text-xs text-[var(--ds-muted)]">الريال اليمني · ر.ي</p>
           </div>
         </aside>
 
@@ -717,13 +717,13 @@ export default function ShopWorkspace({ offlineAccess, onOfflineLock }: {
           {visibleNavigation.filter((item) => mobilePrimary.includes(item.to)).map((item) => {
             const Icon = item.icon
             return (
-              <NavLink key={item.to} to={item.to} end={item.to === '/'} className={({ isActive }) => `flex min-h-14 flex-col items-center justify-center gap-1 rounded-xl text-[10px] font-extrabold transition ${isActive ? 'mobile-nav-link bg-[#0f2a47] text-white' : 'mobile-nav-link text-slate-500 hover:bg-slate-50'}`}>
+              <NavLink key={item.to} to={item.to} end={item.to === '/'} className={({ isActive }) => `flex min-w-0 min-h-14 flex-col items-center justify-center gap-1 rounded-xl px-1 text-center text-[10px] font-extrabold transition ${isActive ? 'mobile-nav-link bg-[#0f2a47] text-white' : 'mobile-nav-link text-slate-500 hover:bg-slate-50'}`}>
                 <Icon size={19} strokeWidth={2.2} aria-hidden="true" />
-                {item.mobile}
+                <span className="min-w-0 break-words">{item.mobile}</span>
               </NavLink>
             )
           })}
-          <button ref={moreTriggerRef} type="button" onClick={() => setMoreOpen((value) => !value)} aria-haspopup="dialog" aria-expanded={moreOpen} aria-controls={moreOpen ? "mobile-more-menu" : undefined} className={`flex min-h-14 flex-col items-center justify-center gap-1 rounded-xl text-[10px] font-extrabold transition ${moreOpen || hasMoreActive ? 'bg-[#0f2a47] text-white' : 'text-slate-500 hover:bg-slate-50'}`}>
+          <button ref={moreTriggerRef} type="button" onClick={() => setMoreOpen((value) => !value)} aria-haspopup="dialog" aria-expanded={moreOpen} aria-controls={moreOpen ? "mobile-more-menu" : undefined} className={`flex min-w-0 min-h-14 flex-col items-center justify-center gap-1 rounded-xl px-1 text-center text-[10px] font-extrabold transition ${moreOpen || hasMoreActive ? 'bg-[#0f2a47] text-white' : 'text-slate-500 hover:bg-slate-50'}`}>
             {moreOpen ? <X size={19} aria-hidden="true" /> : <Menu size={19} aria-hidden="true" />}
             المزيد
           </button>
@@ -733,10 +733,10 @@ export default function ShopWorkspace({ offlineAccess, onOfflineLock }: {
       {moreOpen && (
         <div className="workspace-more-overlay fixed inset-0 z-50 bg-slate-950/35 lg:hidden" onClick={() => setMoreOpen(false)}>
           <section ref={moreDialogRef} id="mobile-more-menu" role="dialog" aria-modal="true" aria-labelledby="mobile-more-title" className="mobile-menu-sheet absolute inset-x-3 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] max-h-[72vh] supports-[height:100dvh]:max-h-[72dvh] overflow-y-auto rounded-[24px] border border-slate-200 bg-white p-4 shadow-[0_18px_55px_rgba(15,34,56,0.18)]" onClick={(event) => event.stopPropagation()}>
-            <div className="mb-3 flex items-center justify-between">
+            <div className="mb-3 flex items-center justify-between gap-3">
               <div>
-                <h2 id="mobile-more-title" className="font-black text-slate-900">كل أقسام المحل</h2>
-                <p className="mt-1 text-xs text-slate-500">اختر القسم الذي تريد العمل فيه</p>
+                <h2 id="mobile-more-title" className="break-words font-black text-[var(--ds-ink)]">كل أقسام المحل</h2>
+                <p className="mt-1 text-xs text-[var(--ds-muted)]">اختر القسم الذي تريد العمل فيه</p>
               </div>
               <button ref={moreCloseRef} type="button" onClick={() => setMoreOpen(false)} aria-label="إغلاق قائمة الأقسام" className="ui-button ui-button-secondary w-12 shrink-0 !px-0"><X size={18} aria-hidden="true" /></button>
             </div>
@@ -755,7 +755,7 @@ export default function ShopWorkspace({ offlineAccess, onOfflineLock }: {
                             key={item.to}
                             to={item.to}
                             end={item.to === '/'}
-                            className={({ isActive }) => `flex min-h-14 items-center gap-2 rounded-xl border px-3 text-sm font-bold transition ${isActive ? 'border-[#0f2a47] bg-[#0f2a47] text-white shadow-sm' : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50'}`}
+                            className={({ isActive }) => `flex min-w-0 min-h-14 items-center gap-2 rounded-xl border px-3 text-sm font-bold transition ${isActive ? 'border-[#0f2a47] bg-[#0f2a47] text-white shadow-sm' : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50'}`}
                           >
                             <Icon size={18} aria-hidden="true" className="shrink-0" /><span className="min-w-0 break-words">{item.mobile}</span><ChevronLeft size={15} className="ms-auto shrink-0 opacity-50" aria-hidden="true" />
                           </NavLink>
