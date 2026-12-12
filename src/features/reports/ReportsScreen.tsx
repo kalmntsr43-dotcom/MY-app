@@ -207,6 +207,12 @@ export function ReportsScreen({ store }: Props) {
   const chartY = (value: number) => 34 + (chartMax - value) / chartSpan * 150
   const chartZeroY = chartY(0)
   const chartLine = (values: number[]) => values.map((value, index) => `${chartX(index)},${chartY(value)}`).join(' ')
+  // Missing costs are gaps, not zero profit. Preserve the restaurant rendering.
+  const retailProfitSegments = trendPoints.reduce<string[][]>((segments, item, index) => {
+    if (!item.profitAvailable) { if (segments.at(-1)?.length) segments.push([]); return segments }
+    segments[segments.length - 1].push(`${chartX(index)},${chartY(item.profit)}`)
+    return segments
+  }, [[]]).filter(segment => segment.length > 1)
   const cashMovementMax = Math.max(1, report?.cashIn ?? 0, report?.cashOut ?? 0)
   const categoryChartItems = (report?.categoryProfitability ?? []).slice(0, 6)
   const categoryProfitValues = categoryChartItems.map(item => item.grossProfit)
@@ -334,11 +340,11 @@ export function ReportsScreen({ store }: Props) {
               <p className="mt-5 rounded-2xl border border-dashed border-slate-300 p-8 text-center text-sm text-slate-500">لا توجد بيانات زمنية لهذه الفترة.</p>
             ) : (
               <div className="report-chart-scroll mt-4 overflow-x-auto">
-                <svg role="img" aria-label="رسم بياني تفاعلي لاتجاه المبيعات والمصروفات والربح التقديري" viewBox={`0 0 ${chartWidth} ${chartHeight}`} width="100%" style={{ minWidth: chartWidth + 'px' }} className="report-trend-svg block">
+                <svg role="img" aria-label="رسم بياني تفاعلي لاتجاه المبيعات والمصروفات والربح التقديري" viewBox={`0 0 ${chartWidth} ${chartHeight}`} width="100%" style={{ minWidth: chartWidth + 'px' }} className="report-trend-svg block" direction={retailChart ? "ltr" : undefined}>
                   {[0, 1, 2, 3].map(index => { const value = chartMax - chartSpan * index / 3; const y = 34 + index * 50; return <g key={index}><line x1={retailChart ? chartLeft - 6 : 28} x2={chartWidth-24} y1={y} y2={y} stroke="currentColor" opacity=".10" strokeDasharray={index===3 ? '0' : '3 6'}/><text x={retailChart ? chartLeft - 12 : 22} y={y+4} textAnchor="end" fontSize={retailChart ? "11" : "9"} fill="currentColor" opacity={retailChart ? ".85" : ".48"}>{formatMoney(Math.round(value))}</text></g> })}
                   {visibleTrend.sales && <><polygon points={`${chartX(0)},${chartZeroY} ${chartLine(trendPoints.map(item=>item.netSales))} ${chartX(trendPoints.length-1)},${chartZeroY}`} fill="#2C8B72" opacity=".12"/><polyline points={chartLine(trendPoints.map(item=>item.netSales))} fill="none" stroke="#2C8B72" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round"/>{trendPoints.map((item,index)=><g key={'s'+item.key}><circle cx={chartX(index)} cy={chartY(item.netSales)} r="5" fill="#2C8B72" stroke="white" strokeWidth="2"><title>{item.label} — المبيعات: {formatMoney(item.netSales)}</title></circle></g>)}</>}
                   {visibleTrend.expenses && <><polyline points={chartLine(trendPoints.map(item=>item.expenses))} fill="none" stroke="#6D5CE8" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" strokeDasharray="7 5"/>{trendPoints.map((item,index)=><g key={'e'+item.key}><circle cx={chartX(index)} cy={chartY(item.expenses)} r="4" fill="#6D5CE8"><title>{item.label} — المصروفات: {formatMoney(item.expenses)}</title></circle></g>)}</>}
-                  {visibleTrend.profit && report.profitAvailable && <><polyline points={chartLine(trendPoints.map(item=>item.profitAvailable ? item.profit : 0))} fill="none" stroke="#6379B5" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" strokeDasharray="3 5"/>{trendPoints.map((item,index)=>item.profitAvailable ? <circle key={'p'+item.key} cx={chartX(index)} cy={chartY(item.profit)} r="3.5" fill="#6379B5"><title>{item.label} — الربح التقديري: {formatMoney(item.profit)}</title></circle> : null)}</>}
+                  {visibleTrend.profit && report.profitAvailable && <>{retailChart ? retailProfitSegments.map((segment,index) => <polyline key={index} points={segment.join(' ')} fill="none" stroke="#6379B5" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" strokeDasharray="3 5"/>) : <polyline points={chartLine(trendPoints.map(item=>item.profitAvailable ? item.profit : 0))} fill="none" stroke="#6379B5" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" strokeDasharray="3 5"/>}{trendPoints.map((item,index)=>item.profitAvailable ? <circle key={'p'+item.key} cx={chartX(index)} cy={chartY(item.profit)} r="3.5" fill="#6379B5"><title>{item.label} — الربح التقديري: {formatMoney(item.profit)}</title></circle> : null)}</>}
                   {trendPoints.map((item,index)=><text key={item.key} x={chartX(index)} y="210" textAnchor="middle" fontSize="10" fill="currentColor" opacity=".65">{item.label}</text>)}
                 </svg>
               </div>
