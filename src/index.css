@@ -2700,7 +2700,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 .ui-button svg { flex-shrink:0; }
 :where(.workspace-shell,.auth-page) :is(h1,h2,h3,h4) { letter-spacing:normal !important; overflow-wrap:anywhere; }
 @media (max-width:640px) { .ui-field { font-size:16px; } }
-:root[data-motion="off"] :is(.ui-button,.ui-field,.ui-button-spinner,.mobile-menu-sheet,.dashboard-orbit) { animation:none !important; transition:none !important; transform:none !important; }
+:root[data-motion="off"] :is(.ui-button,.ui-field,.ui-button-spinner,.mobile-menu-sheet,.dashboard-orbit,.workspace-loading-spinner) { animation:none !important; transition:none !important; transform:none !important; }
 :root[data-motion="off"] { scroll-behavior:auto; }
 @media (prefers-reduced-motion:reduce) { :is(.ui-button,.ui-field,.ui-button-spinner,.mobile-menu-sheet,.dashboard-orbit) { animation:none !important; transition:none !important; transform:none !important; } }
 
