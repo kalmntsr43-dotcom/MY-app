@@ -688,27 +688,36 @@ export function QuickSaleScreen({ store }: Props) {
 
           {lines.length > 0 && (
             <div className="mt-4 space-y-3">
-              <label className="block text-xs font-bold text-slate-600 dark:text-slate-300">خصم الفاتورة · ر.ي
-                <input inputMode="numeric" className="mt-1 min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 dark:border-slate-600 dark:bg-[#102a40] dark:text-slate-100" placeholder="0" value={discount} onChange={(event) => setDiscount(event.target.value)} />
-              </label>
-              <label className="block text-xs font-bold text-slate-600 dark:text-slate-300">العميل
-              <select className="mt-1 min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 dark:border-slate-600 dark:bg-[#102a40] dark:text-slate-100" value={customerId} onChange={(event) => setCustomerId(event.target.value)}>
-                <option value="">عميل نقدي — بدون تسجيل اسم</option>
-                {customers.map((customer) => <option key={customer.id} value={customer.id}>{customer.name}</option>)}
-              </select>
-              </label>
-              <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3 dark:border-slate-700 dark:bg-white/[0.025]">
-                <p className="mb-2 text-xs font-extrabold text-slate-700 dark:text-slate-200">توزيع المبلغ المستحق</p>
-                <div className="grid grid-cols-2 gap-2">
-                  <label className="text-xs font-bold text-slate-500 dark:text-slate-400">نقداً · ر.ي
-                    <input inputMode="numeric" className="mt-1 min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 dark:border-slate-600 dark:bg-[#102a40] dark:text-slate-100" placeholder="0" value={cashPaid} onChange={(event) => setCashPaid(event.target.value)} />
-                  </label>
-                  <label className="text-xs font-bold text-slate-500 dark:text-slate-400">آجل · ر.ي
-                    <input inputMode="numeric" className="mt-1 min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 dark:border-slate-600 dark:bg-[#102a40] dark:text-slate-100" placeholder="0" value={creditPaid} onChange={(event) => setCreditPaid(event.target.value)} />
-                  </label>
+              <details className="quick-sale-optional-options rounded-2xl border border-slate-200 bg-slate-50/70 p-3 dark:border-slate-700 dark:bg-white/[0.025]">
+                <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 rounded-xl px-1 text-sm font-extrabold text-slate-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--control-focus)] dark:text-slate-100">
+                  <span>خيارات إضافية <span className="text-xs font-medium text-slate-500">· خصم، عميل، بيع آجل</span></span>
+                  <span className="quick-sale-details-chevron text-lg text-slate-400" aria-hidden="true">⌄</span>
+                </summary>
+                <div className="mt-3 space-y-3 border-t border-slate-200 pt-3 dark:border-slate-700">
+                <label className="block text-xs font-bold text-slate-600 dark:text-slate-300">خصم الفاتورة · ر.ي
+                  <input inputMode="numeric" className="mt-1 min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 dark:border-slate-600 dark:bg-[#102a40] dark:text-slate-100" placeholder="0" value={discount} onChange={(event) => setDiscount(event.target.value)} />
+                </label>
+                <label className="block text-xs font-bold text-slate-600 dark:text-slate-300">العميل
+                <select className="mt-1 min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 dark:border-slate-600 dark:bg-[#102a40] dark:text-slate-100" value={customerId} onChange={(event) => setCustomerId(event.target.value)}>
+                  <option value="">عميل نقدي — بدون تسجيل اسم</option>
+                  {customers.map((customer) => <option key={customer.id} value={customer.id}>{customer.name}</option>)}
+                </select>
+                </label>
+                <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3 dark:border-slate-700 dark:bg-white/[0.025]">
+                  <p className="mb-2 text-xs font-extrabold text-slate-700 dark:text-slate-200">توزيع المبلغ المستحق</p>
+                  <div className="grid grid-cols-2 gap-2">
+                    <label className="text-xs font-bold text-slate-500 dark:text-slate-400">نقداً · ر.ي
+                      <input inputMode="numeric" className="mt-1 min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 dark:border-slate-600 dark:bg-[#102a40] dark:text-slate-100" placeholder="0" value={cashPaid} onChange={(event) => setCashPaid(event.target.value)} />
+                    </label>
+                    <label className="text-xs font-bold text-slate-500 dark:text-slate-400">آجل · ر.ي
+                      <input inputMode="numeric" className="mt-1 min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 dark:border-slate-600 dark:bg-[#102a40] dark:text-slate-100" placeholder="0" value={creditPaid} onChange={(event) => setCreditPaid(event.target.value)} />
+                    </label>
+                  </div>
+                  <p className="mt-2 text-[11px] leading-5 text-slate-500 dark:text-slate-400">اترك حقلي الدفع فارغين لتسجيل المبلغ نقداً بالكامل. وللبيع الآجل، وزّع المبلغ بين النقدي والآجل؛ ويجب أن يساوي مجموعهما المبلغ المطلوب، مع اختيار العميل.</p>
                 </div>
-                <p className="mt-2 text-[11px] leading-5 text-slate-500 dark:text-slate-400">اترك حقلي الدفع فارغين لتسجيل المبلغ نقداً بالكامل. وللبيع الآجل، وزّع المبلغ بين النقدي والآجل؛ ويجب أن يساوي مجموعهما المبلغ المطلوب، مع اختيار العميل.</p>
-              </div>
+  
+                </div>
+              </details>
               <div className="quick-sale-total rounded-2xl border border-teal-200 bg-teal-50/70 p-4 dark:border-teal-300/10 dark:bg-teal-300/[0.06]">
                 <p className="text-xs font-bold text-slate-600 dark:text-slate-300">المبلغ المطلوب</p>
                 <p className="mt-1 text-2xl font-black tabular-nums text-[#0f2a47] dark:text-white">{formatMoney(total)}</p>
@@ -752,17 +761,23 @@ export function QuickSaleScreen({ store }: Props) {
             </details>
           )}
 
-          <div className="mt-5 border-t border-slate-200 pt-4 dark:border-slate-700">
-            <label className="block text-xs font-bold text-slate-600 dark:text-slate-300">اسم السلة المعلقة
-              <input className="mt-1 min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm dark:border-slate-600 dark:bg-[#102a40] dark:text-slate-100" placeholder="مثلاً: العميل المنتظر" value={suspendedName} onChange={(event) => setSuspendedName(event.target.value)} />
-            </label>
-            <button type="button" disabled={lines.length === 0} className="mt-2 min-h-11 w-full rounded-xl border border-slate-200 bg-white font-bold text-[#0f2a47] transition hover:border-[#0f2a47] disabled:cursor-not-allowed disabled:opacity-40 dark:border-slate-700 dark:bg-transparent dark:text-slate-200" onClick={suspendCart}>تعليق السلة للعودة إليها لاحقاً</button>
-            {carts.map((cart) => (
-              <button type="button" key={cart.id} className="mt-2 block min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-right text-sm font-semibold text-slate-700 transition hover:border-[#0F766E] dark:border-slate-700 dark:bg-[#102a40] dark:text-slate-200" onClick={() => void restoreCart(cart)}>
-                {cart.name} · {cart.lines.length} أصناف
-              </button>
-            ))}
-          </div>
+          <details className="quick-sale-suspended-options mt-5 border-t border-slate-200 pt-4 dark:border-slate-700">
+            <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 rounded-xl px-1 text-sm font-bold text-slate-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--control-focus)] dark:text-slate-300">
+              <span>السلال المعلقة {carts.length > 0 ? `· ${carts.length}` : ''}</span>
+              <span className="quick-sale-details-chevron text-lg text-slate-400" aria-hidden="true">⌄</span>
+            </summary>
+            <div className="mt-3 space-y-2">
+              <label className="block text-xs font-bold text-slate-600 dark:text-slate-300">اسم السلة
+                <input className="mt-1 min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm dark:border-slate-600 dark:bg-[#102a40] dark:text-slate-100" placeholder="مثلاً: العميل المنتظر" value={suspendedName} onChange={(event) => setSuspendedName(event.target.value)} />
+              </label>
+              <button type="button" disabled={lines.length === 0} className="min-h-11 w-full rounded-xl border border-slate-200 bg-white font-bold text-[#0f2a47] transition hover:border-[#0f2a47] disabled:cursor-not-allowed disabled:opacity-40 dark:border-slate-700 dark:bg-transparent dark:text-slate-200" onClick={suspendCart}>تعليق السلة للعودة إليها لاحقاً</button>
+              {carts.map((cart) => (
+                <button type="button" key={cart.id} className="block min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-right text-sm font-semibold text-slate-700 transition hover:border-[#0F766E] dark:border-slate-700 dark:bg-[#102a40] dark:text-slate-200" onClick={() => void restoreCart(cart)}>
+                  {cart.name} · {cart.lines.length} أصناف
+                </button>
+              ))}
+            </div>
+          </details>
         </aside>
       </div>
     </main>
