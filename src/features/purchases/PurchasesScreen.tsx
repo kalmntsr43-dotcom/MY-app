@@ -11,7 +11,8 @@ import { formatMoney, parseIntegerAmount } from '../../domain/money'
 import type { Product, ProductVariant, Purchase, SaleQuantityUnit, Store, Supplier } from '../../domain/types'
 import { NavLink } from 'react-router-dom'
 import { BarcodeScanner } from '../barcode/BarcodeScanner'
-import { calculatePurchaseDraftTotal, calculatePurchaseSettlement, calculatePurchaseLineTotal, getPurchaseUnits } from './purchaseDraft'
+import { calculatePurchaseDraftTotal, calculatePurchaseSettlement, calculatePurchaseLineTotal, getPurchaseUnits, previewPurchaseDraft } from './purchaseDraft'
+import { Package, Truck, Wallet } from 'lucide-react'
 import { createArabicPdf, sharePdfViaSystem } from '../../domain/pdfShare'
 import { buildReceiptPrintCss, getPrintPreferences } from '../../domain/printPreferences'
 
@@ -189,17 +190,9 @@ export function PurchasesScreen({ store }: Props) {
       .catch(() => { if (active) setSelectedVariants([]) })
     return () => { active = false }
   }, [store.id, selectedId])
-  const draftTotal = useMemo(() => draftLines.reduce((sum, line) => {
-    const count = tryParseAmount(line.quantity)
-    const cost = tryParseAmount(line.unitCost)
-    if (count === null || cost === null || count <= 0 || cost < 0) return sum
-    let lineTotal: number
-    try { lineTotal = calculatePurchaseLineTotal(count, cost, line.unit) } catch { return sum }
-    const nextTotal = sum + lineTotal
-    return Number.isSafeInteger(lineTotal) && Number.isSafeInteger(nextTotal) ? nextTotal : sum
-  }, 0), [draftLines])
-  const enteredCash = cashPaid.trim() === '' ? draftTotal : tryParseAmount(cashPaid)
-  const impliedCredit = Math.max(0, draftTotal - (enteredCash ?? 0))
+  const preview = useMemo(() => previewPurchaseDraft(draftLines, cashPaid, Boolean(supplierId)), [draftLines, cashPaid, supplierId])
+  const draftTotalLabel = preview.total === null ? '—' : formatMoney(preview.total)
+  const purchaseBusy = saving || savingSupplier
   const supplierNames = useMemo(() => new Map(suppliers.map((supplier) => [supplier.id, supplier.name])), [suppliers])
 
   function addProductToDraft(product: Product, chosenUnit = defaultPurchaseUnit(product), chosenQuantity = '1', chosenCost = defaultUnitCost(product, chosenUnit), variantId?: string, variantRecord?: ProductVariant) {
@@ -293,11 +286,12 @@ export function PurchasesScreen({ store }: Props) {
   async function savePurchase() {
     setError('')
     setSuccess('')
-    if (actionLock.current) return
+    if (actionLock.current || loading || loadError) return
     if (draftLines.length === 0) {
       setError('أضف صنفاً واحداً على الأقل إلى فاتورة الشراء')
       return
     }
+    if (!preview.ready) { setError(preview.error || 'تحقق من بيانات الفاتورة'); return }
     try {
       actionLock.current = true
       setSaving(true)
@@ -400,7 +394,7 @@ export function PurchasesScreen({ store }: Props) {
   }
 
   return (
-    <main className="page-purchases premium-finance-page mx-auto w-full max-w-6xl px-3 py-5 sm:px-5 md:px-8">
+    <main dir="rtl" className="page-purchases premium-finance-page mx-auto w-full max-w-6xl px-3 py-5 sm:px-5 md:px-8">
       <PendingOperationIntents intents={pendingIntents} onDiscard={discardPending} onAcknowledge={acknowledgeCompleted} />
       <div className="premium-page-header flex flex-wrap items-center justify-between gap-3">
         <div>
@@ -408,9 +402,9 @@ export function PurchasesScreen({ store }: Props) {
           <h1 className="mt-1 text-3xl font-bold tracking-tight text-[#16324F] dark:text-slate-100">المشتريات والموردون</h1>
           <p className="mt-2 max-w-xl text-sm leading-7 text-slate-500 dark:text-slate-400">أنشئ فاتورة واضحة، راجع تكاليف الأصناف، ثم طابق المدفوع والمتبقي للمورد.</p>
         </div>
-        <div className="rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-sm dark:border-slate-700 dark:bg-[#10243A]">
-          <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">إجمالي الفاتورة الحالية</p>
-          <p className="mt-1 text-xl font-bold tabular-nums text-[#16324F] dark:text-slate-100">{formatMoney(draftTotal)}</p>
+        <div className="min-w-0 rounded-2xl border border-[var(--ds-line)] bg-[var(--ds-surface)] px-4 py-3 shadow-sm" aria-live="polite">
+          <p className="text-xs font-semibold text-[var(--ds-muted)]">إجمالي الفاتورة الحالية</p>
+          <p className="mt-1 break-words text-xl font-black tabular-nums text-[var(--ds-ink)]">{draftTotalLabel}</p>
         </div>
       </div>
 
@@ -425,9 +419,9 @@ export function PurchasesScreen({ store }: Props) {
       )}
       {store.activity !== 'restaurant' && (
         <nav aria-label="خطوات فاتورة الشراء" className="mt-5 grid grid-cols-3 gap-2 rounded-2xl border border-slate-200 bg-white p-3 dark:border-slate-700 dark:bg-[#10243A]">
-          <button type="button" onClick={() => { const target = document.getElementById('purchase-items'); target?.scrollIntoView({ block: 'start' }); target?.focus({ preventScroll: true }) }} className="min-w-0 rounded-xl bg-teal-50 p-3 text-xs font-bold text-teal-900 dark:bg-teal-900/30 dark:text-teal-100"><span className="block text-lg tabular-nums">{draftLines.length}</span>١. الأصناف</button>
-          <button type="button" onClick={() => { const target = document.getElementById('purchase-supplier'); target?.scrollIntoView({ block: 'start' }); target?.focus({ preventScroll: true }) }} className="min-w-0 rounded-xl bg-slate-50 p-3 text-xs font-bold text-slate-700 dark:bg-slate-800 dark:text-slate-100"><span className="block truncate text-sm">{supplierId ? 'محدد' : impliedCredit > 0 ? 'مطلوب' : 'اختياري'}</span>٢. المورد</button>
-          <button type="button" onClick={() => { const target = document.getElementById('purchase-payment'); target?.scrollIntoView({ block: 'start' }); target?.focus({ preventScroll: true }) }} className="min-w-0 rounded-xl bg-slate-50 p-3 text-xs font-bold text-slate-700 dark:bg-slate-800 dark:text-slate-100"><span className="block truncate text-sm">{formatMoney(draftTotal)}</span>٣. التسوية</button>
+          <button type="button" onClick={() => { const target = document.getElementById('purchase-items'); target?.scrollIntoView({ block: 'start' }); target?.focus({ preventScroll: true }) }} className="ui-button min-w-0 flex-col gap-1 rounded-xl bg-[var(--control-soft)] p-3 text-xs text-[var(--ds-ink)]"><Package size={22} aria-hidden="true" /><span className="block text-lg tabular-nums">{draftLines.length}</span>١. الأصناف</button>
+          <button type="button" onClick={() => { const target = document.getElementById('purchase-supplier'); target?.scrollIntoView({ block: 'start' }); target?.focus({ preventScroll: true }) }} className="ui-button ui-button-secondary min-w-0 flex-col gap-1 p-3 text-xs"><Truck size={22} aria-hidden="true" /><span className="block break-words text-sm">{supplierId ? 'محدد' : preview.requiresSupplier ? 'مطلوب' : 'اختياري'}</span>٢. المورد</button>
+          <button type="button" onClick={() => { const target = document.getElementById('purchase-payment'); target?.scrollIntoView({ block: 'start' }); target?.focus({ preventScroll: true }) }} className="ui-button ui-button-secondary min-w-0 flex-col gap-1 p-3 text-xs"><Wallet size={22} aria-hidden="true" /><span className="block break-words text-sm tabular-nums">{draftTotalLabel}</span>٣. التسوية</button>
         </nav>
       )}
       <section id="purchase-items" tabIndex={-1} style={{ scrollMarginTop: 'calc(var(--workspace-header-height, 68px) + 16px)' }} className="mt-5 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6 dark:border-slate-700 dark:bg-[#10243A]">
@@ -497,13 +491,13 @@ export function PurchasesScreen({ store }: Props) {
               const product = products.find((item) => item.id === line.productId)
               const count = tryParseAmount(line.quantity)
               const cost = tryParseAmount(line.unitCost)
-              const lineTotal = count !== null && cost !== null ? (() => { try { return calculatePurchaseLineTotal(count, cost, line.unit) } catch { return Number.NaN } })() : Number.NaN
+              const lineTotal = count !== null && cost !== null && count > 0 && cost >= 0 ? (() => { try { return calculatePurchaseLineTotal(count, cost, line.unit) } catch { return Number.NaN } })() : Number.NaN
               return (
                 <article key={`${line.productId}-${line.unit}-${index}`} className="rounded-2xl border border-slate-200 bg-[#F5F7FA] p-4 dark:border-slate-700 dark:bg-[#0B1D30]">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="min-w-0">
-                      <p className="truncate font-bold text-slate-900">{product?.name ?? 'صنف غير موجود'}</p>
-                      {line.variantId && <p className="mt-1 text-xs font-semibold text-teal-700">{line.variantLabel || 'خيار المنتج'}</p>}
+                      <p className="break-words font-bold text-[var(--ds-ink)]">{product?.name ?? 'صنف غير موجود'}</p>
+                      {line.variantId && <p className="mt-1 break-words text-xs font-semibold text-[var(--control-focus)]">{line.variantLabel || 'خيار المنتج'}</p>}
                       <p className="mt-1 text-xs text-slate-500">المخزون الحالي: {product?.quantity ?? '—'}</p>
                     </div>
                     <button type="button" onClick={() => setDraftLines((current) => current.filter((_, lineIndex) => lineIndex !== index))} className="ui-button ui-button-danger text-xs">إزالة</button>
@@ -528,9 +522,9 @@ export function PurchasesScreen({ store }: Props) {
                     <label className="text-xs text-slate-500">{line.unit === 'gram' ? 'تكلفة الكيلو' : 'تكلفة الوحدة'}
                       <input inputMode="numeric" className="ui-field mt-1 text-sm" value={line.unitCost} onChange={(event) => updateLine(index, { unitCost: event.target.value })} />
                     </label>
-                    <div className="flex flex-col justify-center rounded-lg bg-white px-3">
+                    <div className="min-w-0 flex flex-col justify-center rounded-lg bg-[var(--ds-surface)] px-3 py-2">
                       <span className="text-[11px] text-slate-500">إجمالي السطر</span>
-                      <strong className="mt-1 text-sm tabular-nums text-slate-900">{Number.isSafeInteger(lineTotal) ? formatMoney(lineTotal) : '—'}</strong>
+                      <strong className="mt-1 break-words text-sm tabular-nums text-[var(--ds-ink)]">{Number.isSafeInteger(lineTotal) ? formatMoney(lineTotal) : '—'}</strong>
                     </div>
                   </div>
                 </article>
@@ -548,47 +542,54 @@ export function PurchasesScreen({ store }: Props) {
       <section className="mt-5 grid gap-4 lg:grid-cols-[1fr_1fr]">
         <div id="purchase-supplier" tabIndex={-1} style={{ scrollMarginTop: 'calc(var(--workspace-header-height, 68px) + 16px)' }} className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6 dark:border-slate-700 dark:bg-[#10243A]">
           <p className="text-xs font-bold text-[#0B6B65]">جهة التوريد</p><h2 className="mt-1 font-bold text-[#16324F] dark:text-slate-100">بيانات المورد</h2>
-          <select className="mt-3 min-h-12 w-full rounded-xl border border-slate-200 bg-white px-3" value={supplierId} onChange={(event) => setSupplierId(event.target.value)}>
+          <select aria-label="المورد" className="ui-field mt-3 text-sm" disabled={purchaseBusy} value={supplierId} onChange={(event) => setSupplierId(event.target.value)}>
             <option value="">مورد غير مسجل / شراء نقدي</option>
             {suppliers.map((supplier) => <option key={supplier.id} value={supplier.id}>{supplier.name} · رصيده {formatMoney(supplier.balance)}</option>)}
           </select>
           <details className="mt-3 rounded-xl border border-slate-200 p-3">
             <summary className="cursor-pointer text-sm font-bold text-slate-700">إضافة مورد جديد</summary>
             <div className="mt-3 grid gap-2 sm:grid-cols-2">
-              <input className="min-h-11 rounded-lg border border-slate-200 px-3" placeholder="اسم المورد" value={supplierName} onChange={(event) => setSupplierName(event.target.value)} />
-              <input className="min-h-11 rounded-lg border border-slate-200 px-3" placeholder="رقم الهاتف (اختياري)" value={supplierPhone} onChange={(event) => setSupplierPhone(event.target.value)} />
+              <input aria-label="اسم المورد" className="ui-field text-sm" placeholder="اسم المورد" value={supplierName} onChange={(event) => setSupplierName(event.target.value)} />
+              <input type="tel" aria-label="رقم هاتف المورد" className="ui-field text-sm" placeholder="رقم الهاتف (اختياري)" value={supplierPhone} onChange={(event) => setSupplierPhone(event.target.value)} />
             </div>
             <button type="button" disabled={savingSupplier || saving} aria-busy={savingSupplier} className="ui-button ui-button-secondary mt-2 " onClick={() => void addSupplier()}>{savingSupplier && <span className="ui-button-spinner" aria-hidden="true" />}{savingSupplier ? 'جارٍ حفظ المورد...' : 'حفظ المورد'}</button>
           </details>
         </div>
 
-        <div id="purchase-payment" tabIndex={-1} style={{ scrollMarginTop: 'calc(var(--workspace-header-height, 68px) + 16px)' }} className="rounded-3xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
-          <p className="text-xs font-bold text-[#0B6B65]">مراجعة المبلغ</p><h2 className="mt-1 font-bold text-[#16324F] dark:text-slate-100">تسوية فاتورة الشراء</h2>
+        <div id="purchase-payment" tabIndex={-1} style={{ scrollMarginTop: 'calc(var(--workspace-header-height, 68px) + 16px)' }} className="ui-surface min-w-0 rounded-3xl p-4 sm:p-5">
+          <p className="text-xs font-bold text-[var(--control-focus)]">مراجعة المبلغ</p><h2 className="mt-1 font-bold text-[#16324F] dark:text-slate-100">تسوية فاتورة الشراء</h2>
           {store.activity !== 'restaurant' && (
             <div className="mt-3 rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-slate-600 dark:bg-slate-800">
               <p className="text-xs font-bold text-slate-600 dark:text-slate-300">طريقة الدفع</p>
               <div className="mt-2 grid grid-cols-2 gap-2">
-                <button type="button" aria-pressed={cashPaid.trim() === ''} onClick={() => setCashPaid('')} className="ui-button ui-button-secondary min-h-11">نقداً بالكامل</button>
-                <button type="button" aria-pressed={cashPaid.trim() === '0'} onClick={() => setCashPaid('0')} className="ui-button ui-button-secondary min-h-11">آجل بالكامل</button>
+                <button type="button" disabled={purchaseBusy} aria-pressed={cashPaid.trim() === ''} onClick={() => setCashPaid('')} className="ui-button ui-button-secondary min-h-11">نقداً بالكامل</button>
+                <button type="button" disabled={purchaseBusy} aria-pressed={cashPaid.trim() === '0'} onClick={() => setCashPaid('0')} className="ui-button ui-button-secondary min-h-11">آجل بالكامل</button>
               </div>
               <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">للدفع الجزئي، أدخل المبلغ المدفوع أدناه.</p>
             </div>
           )}
           <label className="mt-3 block text-sm text-slate-600">المدفوع نقداً
-            <input inputMode="numeric" className="mt-2 min-h-12 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-base transition focus:border-[#0B6B65] focus:outline-none focus:ring-2 focus:ring-[#0B6B65]/10 dark:border-slate-600 dark:bg-[#0B1D30] dark:text-slate-100" placeholder="اتركه فارغاً إذا دفعت كامل الفاتورة" value={cashPaid} onChange={(event) => setCashPaid(event.target.value)} />
+            <input inputMode="numeric" className="mt-2 min-h-12 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-base transition focus:border-[#0B6B65] focus:outline-none focus:ring-2 focus:ring-[#0B6B65]/10 dark:border-slate-600 dark:bg-[#0B1D30] dark:text-slate-100" placeholder="اتركه فارغاً إذا دفعت كامل الفاتورة" value={cashPaid} disabled={purchaseBusy} aria-invalid={preview.total !== null && preview.settlement === null} onChange={(event) => setCashPaid(event.target.value)} />
           </label>
-          <div className="mt-3 grid grid-cols-2 gap-2">
-            <div className="rounded-xl bg-slate-50 p-3">
-              <p className="text-xs text-slate-500">نقداً</p>
-              <p className="mt-1 font-black tabular-nums">{formatMoney(enteredCash ?? 0)}</p>
+          <div className="mt-4 rounded-2xl border border-[var(--ds-line)] bg-[var(--ds-surface-soft)] p-3" aria-live="polite">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--ds-line)] pb-3">
+              <span className="text-sm font-bold text-[var(--ds-muted)]">إجمالي الفاتورة</span>
+              <strong className="min-w-0 break-words text-lg tabular-nums text-[var(--ds-ink)]">{draftTotalLabel}</strong>
             </div>
-            <div className="rounded-xl bg-amber-50 p-3">
-              <p className="text-xs text-amber-800">آجل للمورد</p>
-              <p className="mt-1 font-black tabular-nums text-amber-950">{formatMoney(impliedCredit)}</p>
+            <div className="mt-3 grid grid-cols-2 gap-2">
+              <div className="min-w-0 rounded-xl bg-[var(--ds-surface)] p-3">
+                <p className="text-xs text-[var(--ds-muted)]">نقداً</p>
+                <p className="mt-1 break-words font-black tabular-nums text-[var(--ds-ink)]">{preview.settlement ? formatMoney(preview.settlement.cashPaid) : '—'}</p>
+              </div>
+              <div className="min-w-0 rounded-xl border border-[var(--ds-line)] bg-[var(--ds-surface)] p-3">
+                <p className="text-xs text-[var(--ds-muted)]">آجل للمورد</p>
+                <p className="mt-1 break-words font-black tabular-nums text-[var(--ds-ink)]">{preview.settlement ? formatMoney(preview.settlement.creditPaid) : '—'}</p>
+              </div>
             </div>
+            {preview.error && <p className="mt-3 text-sm font-bold leading-6 text-[var(--danger)]" role="status">{preview.error}</p>}
+            {!draftLines.length && <p className="mt-3 text-xs text-[var(--ds-muted)]">أضف الأصناف لعرض المبالغ.</p>}
           </div>
-          {impliedCredit > 0 && !supplierId && <p className="mt-2 text-xs font-bold text-red-700">اختر المورد لتسجيل الدين عليه.</p>}
-          <button type="button" disabled={saving || draftLines.length === 0} onClick={() => void savePurchase()} aria-busy={saving} className="ui-button ui-button-primary w-full mt-4 ">{saving && <span className="ui-button-spinner" aria-hidden="true" />}{saving ? 'جارٍ حفظ الفاتورة...' : 'حفظ فاتورة الشراء وتحديث المخزون'}</button>
+          <button type="button" disabled={purchaseBusy || loading || Boolean(loadError) || !preview.ready} onClick={() => void savePurchase()} aria-busy={saving} className="ui-button ui-button-primary w-full mt-4 ">{saving && <span className="ui-button-spinner" aria-hidden="true" />}{saving ? 'جارٍ حفظ الفاتورة...' : 'حفظ فاتورة الشراء وتحديث المخزون'}</button>
         </div>
       </section>
 

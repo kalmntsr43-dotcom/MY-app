@@ -1,4 +1,5 @@
 import type { Product, SaleQuantityUnit } from '../../domain/types'
+import { parseIntegerAmount } from '../../domain/money'
 import { calculatePackageLineTotal, calculatePerKilogramLineTotal } from '../../domain/quantity'
 
 export function getPurchaseUnits(stockUnit: Product['unit']): SaleQuantityUnit[] {
@@ -62,4 +63,29 @@ export function calculatePurchaseSettlement(
     throw new Error('الشراء الآجل يحتاج إلى مورد')
   }
   return { cashPaid, creditPaid, total }
+}
+
+/** The preview never substitutes zero for an invalid amount or skips a line. */
+export function previewPurchaseDraft(
+  lines: readonly { quantity: string; unitCost: string; unit: SaleQuantityUnit }[],
+  cashInput: string,
+  hasSupplier: boolean,
+): { total: number | null; settlement: PurchaseSettlement | null; error: string; requiresSupplier: boolean; ready: boolean } {
+  if (!lines.length) return { total: null, settlement: null, error: '', requiresSupplier: false, ready: false }
+  let total: number
+  try {
+    total = calculatePurchaseDraftTotal(lines.map(line => ({
+      quantity: parseIntegerAmount(line.quantity), unitCost: parseIntegerAmount(line.unitCost), unit: line.unit,
+    })))
+  } catch (caught) {
+    return { total: null, settlement: null, error: caught instanceof Error ? caught.message : 'تحقق من بنود الفاتورة', requiresSupplier: false, ready: false }
+  }
+  try {
+    // Calculate amounts even before a supplier is selected, but do not enable saving.
+    const settlement = calculatePurchaseSettlement(total, cashInput.trim() === '' ? null : parseIntegerAmount(cashInput), true)
+    const requiresSupplier = settlement.creditPaid > 0 && !hasSupplier
+    return { total, settlement, error: requiresSupplier ? 'اختر المورد لتسجيل الدين عليه.' : '', requiresSupplier, ready: !requiresSupplier }
+  } catch (caught) {
+    return { total, settlement: null, error: caught instanceof Error ? caught.message : 'تحقق من مبلغ التسديد', requiresSupplier: false, ready: false }
+  }
 }

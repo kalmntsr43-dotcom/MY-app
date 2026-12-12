@@ -39,7 +39,7 @@ describe('اعتمادية تحميل شاشة المشتريات', () => {
       expect(source).toContain('id="' + id + '"')
     }
     expect(source).toContain('{draftLines.length}')
-    expect(source).toContain('{formatMoney(draftTotal)}')
+    expect(source).toContain('{draftTotalLabel}')
   })
 })
 
@@ -47,7 +47,18 @@ describe('اعتمادية تحميل شاشة المشتريات', () => {
   it('uses the existing cash input semantics for full cash and full credit', () => {
     expect(source).toContain("onClick={() => setCashPaid('')}")
     expect(source).toContain("onClick={() => setCashPaid('0')}")
-    expect(source).toContain("supplierId ? 'محدد' : impliedCredit > 0 ? 'مطلوب' : 'اختياري'")
+    expect(source).toContain("supplierId ? 'محدد' : preview.requiresSupplier ? 'مطلوب' : 'اختياري'")
     expect(source).toContain("target?.focus({ preventScroll: true })")
+  })
+})
+
+describe('purchase settlement interface', () => {
+  it('uses the validated preview and blocks invalid or unavailable saves', () => {
+    expect(source).toContain('previewPurchaseDraft(draftLines, cashPaid, Boolean(supplierId))')
+    expect(source).toContain('disabled={purchaseBusy || loading || Boolean(loadError) || !preview.ready}')
+    expect(source).toContain('if (!preview.ready)')
+    expect(source).toContain('preview.settlement ? formatMoney(preview.settlement.cashPaid)')
+    expect(source).toContain('preview.settlement ? formatMoney(preview.settlement.creditPaid)')
+    expect(source).not.toContain('formatMoney(enteredCash ?? 0)')
   })
 })

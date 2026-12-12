@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { calculatePurchaseDraftTotal, calculatePurchaseSettlement, calculatePurchaseLineTotal, getPurchaseUnits } from './purchaseDraft'
+import { calculatePurchaseDraftTotal, calculatePurchaseSettlement, calculatePurchaseLineTotal, getPurchaseUnits, previewPurchaseDraft } from './purchaseDraft'
 
 describe('إجمالي فاتورة الشراء متعددة الأصناف', () => {
   it('يجمع إجماليات عدة أصناف بدقة', () => {
@@ -62,5 +62,27 @@ describe('تسوية فاتورة الشراء', () => {
     expect(() => calculatePurchaseSettlement(900, -1, true)).toThrow('المبلغ النقدي')
     expect(() => calculatePurchaseSettlement(900, 901, true)).toThrow('المبلغ النقدي')
     expect(() => calculatePurchaseSettlement(900, 10.5, true)).toThrow('المبلغ النقدي')
+  })
+})
+
+describe('purchase preview uses the same financial rules as saving', () => {
+  const line = { quantity: '٢', unitCost: '٥٠٠', unit: 'piece' as const }
+  it('shows a valid full cash or partial settlement using Arabic digits', () => {
+    expect(previewPurchaseDraft([line], '', false)).toMatchObject({ total: 1000, settlement: { cashPaid: 1000, creditPaid: 0 }, ready: true })
+    expect(previewPurchaseDraft([line], '٤٠٠', true)).toMatchObject({ total: 1000, settlement: { cashPaid: 400, creditPaid: 600 }, ready: true })
+  })
+  it('never shows a partial total after an invalid line or overflow', () => {
+    for (const quantity of ['', '0', '-1', '1.5', String(Number.MAX_SAFE_INTEGER)]) {
+      expect(previewPurchaseDraft([line, { ...line, quantity }], '', true)).toMatchObject({ total: null, settlement: null, ready: false })
+    }
+  })
+  it('does not silently turn invalid cash into debt or allow overpayment', () => {
+    for (const cash of ['abc', '-1', '1001']) {
+      expect(previewPurchaseDraft([line], cash, true)).toMatchObject({ total: 1000, settlement: null, ready: false })
+    }
+  })
+  it('previews credit but requires a supplier and does not enable empty invoices', () => {
+    expect(previewPurchaseDraft([line], '0', false)).toMatchObject({ requiresSupplier: true, settlement: { cashPaid: 0, creditPaid: 1000 }, ready: false })
+    expect(previewPurchaseDraft([], '', true)).toMatchObject({ total: null, ready: false })
   })
 })
