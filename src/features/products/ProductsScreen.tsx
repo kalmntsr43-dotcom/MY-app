@@ -13,6 +13,7 @@ import type { Product, ProductVariant, Store } from '../../domain/types'
 import { archiveProductVariant, createProductVariant, findProductVariantByBarcode, listProductVariants, updateProductVariant } from '../../domain/productVariants'
 import { calculatePerKilogramLineTotal } from '../../domain/quantity'
 import { formatMoney, parseIntegerAmount } from '../../domain/money'
+import { db } from '../../data/db'
 import { ChoiceOrCreate } from '../../components/ChoiceOrCreate'
 
 interface Props {
@@ -103,6 +104,8 @@ const defaultDraft = {
 
 export function ProductsScreen({ store }: Props) {
   const [products, setProducts] = useState<Product[]>([])
+  const [overviewVariants, setOverviewVariants] = useState<ProductVariant[]>([])
+  const [overviewReady, setOverviewReady] = useState(false)
   const [search, setSearch] = useState('')
   const [showArchived, setShowArchived] = useState(false)
   const [editing, setEditing] = useState<Product | null>(null)
@@ -133,10 +136,14 @@ export function ProductsScreen({ store }: Props) {
   const reload = useCallback(async () => {
     const requestId = ++reloadSequence.current
     setLoading(true)
+    setOverviewReady(false)
     setError('')
     try {
-      const nextProducts = await listProducts(store.id, showArchived)
-      if (requestId === reloadSequence.current) setProducts(nextProducts)
+      const [nextProducts, nextVariants] = await Promise.all([
+        listProducts(store.id, showArchived),
+        store.activity === 'restaurant' ? Promise.resolve([] as ProductVariant[]) : db.productVariants.where('storeId').equals(store.id).filter(variant => !variant.archived).toArray(),
+      ])
+      if (requestId === reloadSequence.current) { setProducts(nextProducts); setOverviewVariants(nextVariants); setOverviewReady(true) }
     } catch (caught) {
       if (requestId === reloadSequence.current) {
         setError(caught instanceof Error ? caught.message : 'تعذر تحميل المنتجات')
@@ -144,7 +151,7 @@ export function ProductsScreen({ store }: Props) {
     } finally {
       if (requestId === reloadSequence.current) setLoading(false)
     }
-  }, [store.id, showArchived])
+  }, [store.id, store.activity, showArchived])
 
   useEffect(() => {
     void reload()
@@ -153,13 +160,17 @@ export function ProductsScreen({ store }: Props) {
 
   const stockOverview = useMemo(() => {
     const active = products.filter((product) => !product.archived)
+    const variantParents = new Set(overviewVariants.map(variant => variant.productId))
+    const lowVariantParents = new Set(overviewVariants.filter(variant => variant.quantity <= variant.reorderLevel).map(variant => variant.productId))
+    const lowIds = new Set(active.filter(product => product.quantity > 0 && (variantParents.has(product.id) ? lowVariantParents.has(product.id) : product.quantity <= product.reorderLevel)).map(product => product.id))
     return {
+      lowIds,
       active: active.length,
-      low: active.filter((product) => product.reorderLevel > 0 && product.quantity > 0 && product.quantity <= product.reorderLevel).length,
+      low: lowIds.size,
       out: active.filter((product) => product.quantity <= 0).length,
       archived: products.filter((product) => product.archived).length,
     }
-  }, [products])
+  }, [products, overviewVariants])
 
   const filtered = useMemo(() => {
     const needle = search.trim().toLowerCase()
@@ -370,6 +381,7 @@ export function ProductsScreen({ store }: Props) {
       setVariantAttributeDraft({})
       setNewVariantAttributeName('')
       setNewVariantAttributeValue('')
+      if (store.activity !== 'restaurant') await reload()
       setNotice(editingVariant ? 'تم تحديث بيانات الخيار مع الحفاظ على حركاته ومخزونه.' : 'تم إنشاء الخيار. سجّل كميته وتكلفته عبر فاتورة شراء.')
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'تعذر إنشاء الخيار')
@@ -401,6 +413,7 @@ export function ProductsScreen({ store }: Props) {
       await archiveProductVariant(store.id, variant.id)
       setProductVariants((items) => items.filter((item) => item.id !== variant.id))
       if (editingVariant?.id === variant.id) setEditingVariant(null)
+      if (store.activity !== 'restaurant') await reload()
       setNotice('تمت أرشفة الخيار مع الاحتفاظ بسجلاته السابقة.')
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'تعذرت أرشفة الخيار')
@@ -521,17 +534,17 @@ export function ProductsScreen({ store }: Props) {
         <section className="products-stock-overview mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3" aria-label="ملخص مخزون المنتجات" aria-live="polite">
           <article className="products-stock-metric rounded-2xl border p-4">
             <span className="text-xs font-bold text-slate-500 dark:text-slate-400">الأصناف النشطة</span>
-            <strong className="mt-2 block text-2xl font-black tabular-nums text-[#16324F] dark:text-white">{stockOverview.active.toLocaleString('en-US')}</strong>
+            <strong className="mt-2 block text-2xl font-black tabular-nums text-[#16324F] dark:text-white">{overviewReady ? stockOverview.active.toLocaleString('en-US') : '—'}</strong>
             <span className="mt-1 block text-[11px] text-slate-500">ضمن هذا المحل</span>
           </article>
           <article className="products-stock-metric products-stock-metric--warning rounded-2xl border p-4">
             <span className="text-xs font-bold text-slate-500 dark:text-slate-400">تحتاج إعادة طلب</span>
-            <strong className="mt-2 block text-2xl font-black tabular-nums text-amber-700 dark:text-amber-300">{stockOverview.low.toLocaleString('en-US')}</strong>
-            <span className="mt-1 block text-[11px] text-slate-500">بلغت حد التنبيه وما زال لها رصيد</span>
+            <strong className="mt-2 block text-2xl font-black tabular-nums text-amber-700 dark:text-amber-300">{overviewReady ? stockOverview.low.toLocaleString('en-US') : '—'}</strong>
+            <span className="mt-1 block text-[11px] text-slate-500">لها رصيد إجمالي، لكن الصنف أو أحد خياراته بلغ حد التنبيه</span>
           </article>
           <article className="products-stock-metric products-stock-metric--empty col-span-2 rounded-2xl border p-4 sm:col-span-1">
             <span className="text-xs font-bold text-slate-500 dark:text-slate-400">نفد المخزون</span>
-            <strong className="mt-2 block text-2xl font-black tabular-nums text-red-700 dark:text-red-300">{stockOverview.out.toLocaleString('en-US')}</strong>
+            <strong className="mt-2 block text-2xl font-black tabular-nums text-red-700 dark:text-red-300">{overviewReady ? stockOverview.out.toLocaleString('en-US') : '—'}</strong>
             <span className="mt-1 block text-[11px] text-slate-500">أصناف تحتاج إلى توريد</span>
           </article>
         </section>
@@ -718,7 +731,7 @@ export function ProductsScreen({ store }: Props) {
                         {product.cartonBarcode ? ` · باركود الكرتون: ${product.cartonBarcode}` : ''}
                       </p>
                     )}
-                    {product.quantity <= product.reorderLevel && <p className="mt-1 text-sm font-bold text-amber-700">تنبيه نقص المخزون</p>}
+                    {(store.activity === 'restaurant' ? product.quantity <= product.reorderLevel : overviewReady && (stockOverview.lowIds.has(product.id) || (!product.archived && product.quantity <= 0))) && <p className="mt-1 text-sm font-bold text-amber-700">تنبيه نقص المخزون</p>}
                   </div>
                   <div className="flex gap-2">
                     <button type="button" className="min-h-11 rounded-xl border px-3" onClick={() => openEdit(product)}>تعديل</button>
