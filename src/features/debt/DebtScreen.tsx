@@ -133,6 +133,13 @@ export function DebtScreen({ store }: Props) {
 
   const parties = partyType === 'customer' ? customers : suppliers
   const selectedParty = parties.find((party) => party.id === partyId)
+  const paymentPreview = (() => {
+    if (!selectedParty || !amount.trim()) return undefined
+    try {
+      const value = parseIntegerAmount(amount)
+      return value > 0 && value <= selectedParty.balance ? selectedParty.balance - value : undefined
+    } catch { return undefined }
+  })()
   const selectedDebts = useMemo(
     () => debts
       .filter((debt) => debt.partyType === partyType && debt.partyId === partyId)
@@ -437,6 +444,16 @@ export function DebtScreen({ store }: Props) {
           <button type="button" disabled={savingAction !== null} aria-busy={savingAction === 'payment'} className="ui-button ui-button-primary " onClick={pay}>{savingAction === 'payment' && <span className="ui-button-spinner" aria-hidden="true" />}{savingAction === 'payment' ? 'جارٍ تسجيل التسديد...' : 'تسديد'}</button>
         </div>
 
+        {store.activity !== 'restaurant' && selectedParty && (
+          <div className="mt-4 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-[#10243A]" aria-live="polite">
+            <p className="text-sm font-bold">{partyType === 'customer' ? 'تحصيل من العميل' : 'دفع للمورد'} · {selectedParty.name}</p>
+            <div className="mt-3 grid grid-cols-2 gap-3">
+              <div><p className="text-xs text-slate-500">الرصيد قبل التسديد</p><p className="mt-1 font-black tabular-nums">{formatMoney(selectedParty.balance)}</p></div>
+              <div><p className="text-xs text-slate-500">المتبقي بعد التسديد المتوقع</p><p className="mt-1 font-black tabular-nums">{paymentPreview === undefined ? '—' : formatMoney(paymentPreview)}</p></div>
+            </div>
+            <button type="button" disabled={savingAction !== null || selectedParty.balance <= 0} onClick={() => setAmount(String(selectedParty.balance))} className="ui-button ui-button-secondary mt-3">تعبئة كامل الرصيد</button>
+          </div>
+        )}
         {selectedParty && (
           <div className="mt-5 rounded-2xl border border-slate-200 bg-[#F5F7FA] p-4 dark:border-slate-700 dark:bg-[#0B1D30]">
             <p className="mb-2 text-xs font-extrabold text-slate-700 dark:text-slate-200">كشف الحساب والتذكير بالديون</p>
