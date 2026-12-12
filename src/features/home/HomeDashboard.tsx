@@ -118,9 +118,9 @@ export function HomeDashboard({ store }: Props) {
           <h2 id="first-steps-title" className="font-extrabold text-amber-950">لنبدأ بتجهيز محلك</h2>
           <p className="mt-1 text-sm leading-6 text-amber-900">اتبع هذه الخطوات بالترتيب حتى تصبح بيانات البيع والمخزون والتقارير صحيحة.</p>
           <ol className="mt-4 grid gap-2 sm:grid-cols-3">
-            <li className="rounded-xl bg-white/80 p-3"><strong className="block text-sm text-slate-900">١. أضف الأصناف</strong><span className="mt-1 block text-xs leading-5 text-slate-600">أدخل أسماء المنتجات وأسعارها وكمياتها.</span><NavLink to="/products" className="mt-3 inline-flex min-h-9 items-center rounded-lg bg-[#0f2a47] px-3 text-xs font-bold text-white">إضافة الأصناف</NavLink></li>
-            <li className="rounded-xl bg-white/80 p-3"><strong className="block text-sm text-slate-900">٢. سجّل المشتريات</strong><span className="mt-1 block text-xs leading-5 text-slate-600">أدخل فواتير التوريد لتحديث المخزون والتكلفة.</span><NavLink to="/purchases" className="mt-3 inline-flex min-h-9 items-center rounded-lg border px-3 text-xs font-bold text-slate-700">تسجيل شراء</NavLink></li>
-            <li className="rounded-xl bg-white/80 p-3"><strong className="block text-sm text-slate-900">٣. ابدأ البيع</strong><span className="mt-1 block text-xs leading-5 text-slate-600">بعد تجهيز الأصناف، ابدأ تسجيل مبيعاتك.</span><NavLink to="/pos" className="mt-3 inline-flex min-h-9 items-center rounded-lg border px-3 text-xs font-bold text-slate-700">فتح البيع</NavLink></li>
+            <li className="min-w-0 rounded-xl border border-[var(--ds-line)] bg-[var(--ds-surface)] p-3"><strong className="block break-words text-sm text-[var(--ds-ink)]">١. أضف الأصناف</strong><span className="mt-1 block break-words text-xs leading-5 text-[var(--ds-muted)]">أدخل أسماء المنتجات وأسعارها وكمياتها.</span><NavLink to="/products" className="ui-button ui-button-primary mt-3 text-xs">إضافة الأصناف</NavLink></li>
+            <li className="min-w-0 rounded-xl border border-[var(--ds-line)] bg-[var(--ds-surface)] p-3"><strong className="block break-words text-sm text-[var(--ds-ink)]">٢. سجّل المشتريات</strong><span className="mt-1 block break-words text-xs leading-5 text-[var(--ds-muted)]">أدخل فواتير التوريد لتحديث المخزون والتكلفة.</span><NavLink to="/purchases" className="ui-button ui-button-secondary mt-3 text-xs">تسجيل شراء</NavLink></li>
+            <li className="min-w-0 rounded-xl border border-[var(--ds-line)] bg-[var(--ds-surface)] p-3"><strong className="block break-words text-sm text-[var(--ds-ink)]">٣. ابدأ البيع</strong><span className="mt-1 block break-words text-xs leading-5 text-[var(--ds-muted)]">بعد تجهيز الأصناف، ابدأ تسجيل مبيعاتك.</span><NavLink to="/pos" className="ui-button ui-button-secondary mt-3 text-xs">فتح البيع</NavLink></li>
           </ol>
         </section>
       )}
@@ -163,7 +163,7 @@ export function HomeDashboard({ store }: Props) {
               <div className="min-w-0">
                 <p className="font-bold text-red-800">لم نتمكن من تحميل ملخص المحل</p>
                 <p className="mt-1 text-sm leading-6 text-slate-600">{error}</p>
-                <button type="button" onClick={() => setReloadKey((value) => value + 1)} className="mt-3 min-h-10 rounded-xl bg-[#0f2a47] px-4 text-sm font-bold text-white">إعادة تحميل الملخص</button>
+                <button type="button" onClick={() => setReloadKey((value) => value + 1)} className="ui-button ui-button-primary mt-3 text-sm">إعادة تحميل الملخص</button>
               </div>
             </div>
           </div>
@@ -182,7 +182,7 @@ export function HomeDashboard({ store }: Props) {
                     <p className="mt-3 break-words text-xl font-black tabular-nums text-[#0f2238] dark:text-slate-100">{card.value}</p>
                     <p className="mt-1 text-[11px] leading-5 text-slate-500">{card.hint}</p>
                     {card.label === 'أصناف تحتاج متابعة' && data.lowStock > 0 && (
-                      <NavLink to="/inventory" className="mt-3 inline-flex min-h-9 items-center rounded-lg border border-amber-300 bg-white/80 px-3 text-xs font-bold text-amber-900">مراجعة النواقص</NavLink>
+                      <NavLink to="/inventory" className="ui-button ui-button-secondary mt-3 text-xs">مراجعة النواقص</NavLink>
                     )}
                   </article>
                 )
@@ -214,10 +214,10 @@ export function HomeDashboard({ store }: Props) {
                   </div>
                 )}
                 <div className="grid gap-2 sm:col-span-3 sm:grid-cols-2">
-                  <NavLink to="/debts" className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-xs font-bold text-slate-700 transition hover:border-[var(--control-focus)] hover:text-[var(--control-focus)] dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200">
+                  <NavLink to="/debts" className="ui-button ui-button-secondary text-xs">
                     إدارة الديون والمستحقات <ArrowLeft size={15} aria-hidden="true" />
                   </NavLink>
-                  <NavLink to="/reports" className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-xs font-bold text-slate-700 transition hover:border-[var(--control-focus)] hover:text-[var(--control-focus)] dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200">
+                  <NavLink to="/reports" className="ui-button ui-button-secondary text-xs">
                     فتح التقارير التفصيلية <ArrowLeft size={15} aria-hidden="true" />
                   </NavLink>
                 </div>
