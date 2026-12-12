@@ -114,3 +114,23 @@ The eight formatting-only function differences were checked by comparing SQL tok
 Variant table privilege difference corrected by `20261211183000_stage3_schema_access_alignment.sql`: no direct API insert/update/delete; authenticated safe-column SELECT remains; anonymous read and sensitive value SELECT denied. Its conditional employee index reconciliation adds only if coverage is missing. Read-only FK coverage query returned no missing public FK indexes; redundant clean-only indexes were not manufactured on live. Both legacy tables (`app_access`, `movements`) remain RLS-enabled and inaccessible to anon/authenticated; no deletion.
 
 The effective-schema gate is satisfied for the measured managed Stage 3 scope; historical provenance remains qualified, not falsified: 11 original SQL bodies unavailable, two repo-only names and historical version/body discrepancies. No rewriting migration history or replaying old data-affecting SQL. The fingerprint does not certify unmeasured private/platform settings or all column grants. Security advisor findings remain a project-wide hardening concern. Physical owner device and live release acceptance deferred; automated Stage 3 engineering checks passed.
+
+## 2026-12-12 — Phase 0 read-only comparison
+
+The baseline at `7cdf8aa4` and the first client fix at `5302e168` produced identical results for all 1,410 objects in the clean CI database. Evidence comes from jobs [150757999309](https://github.com/kalmntsr43-dotcom/MY-app/actions/runs/49013469025/job/150757999309) and [150781389044](https://github.com/kalmntsr43-dotcom/MY-app/actions/runs/49020703700/job/150781389044). The SQL steps in both jobs completed before the browser failures. The live side used only catalog metadata and the migration ledger in the approved project. No live business rows were sampled.
+
+119 tracked migration files correspond to 117 live names. All live names are accounted for. 69 have the same version, 48 have differing versions. Comparing the trimmed file contents and newline-joined recorded statements with CR line endings normalized gave 94 matching bodies, 12 differing bodies and 11 empty historical arrays. The two names found only in the repository remain `202612080018_product_variants_canonical_foundation` and `202612090014_phase6_employee_payroll_ledger`. This does not establish that either migration should be run. The active schema already contains the variant and payroll objects.
+
+| Public objects | Clean CI | Live | Same identity and digest |
+| --- | ---: | ---: | ---: |
+| Tables | 50 | 52 | 50 |
+| Columns | 516 | 530 | 516 |
+| Constraints | 358 | 360 | 358 |
+| Functions | 110 | 110 | 105 |
+| Indexes | 251 | 244 | 242 |
+| Policies | 73 | 73 | 73 |
+| Triggers | 52 | 52 | 52 |
+
+Compared sorted (kind, identity, digest) rows from `supabase/diagnostics/stage3_schema_fingerprint.sql`. 1,396 exact matches include the cash opening, change feed, sale, purchase, repayment, refund, cancellation and close functions. The 20 additional live objects are the legacy `app_access` and `movements` tables, their columns, primary keys and indexes. The nine clean-only indexes relate to employee tables.
+
+Inspected the definitions returned by `supabase/diagnostics/stage3_function_drift.sql` for the five differing digests. The SQL tokens and API execution grants agreed for `add_store_owner_membership`, `archive_product_variant_sync_event`, `guard_catalog_barcode_uniqueness`, `is_store_manager_or_owner` and `update_product_variant_sync_event`. Token comparison ignored comments, whitespace and unquoted identifier case, retaining quoted values and operators. Both private Stage 4 payment and expense definitions also matched. This is a comparison of the measured contract on this date. It does not cover all private schemas, platform settings or client data. No schema, CRUD, grant or migration history change was performed on the live project. Recompare before proposing any migration.
