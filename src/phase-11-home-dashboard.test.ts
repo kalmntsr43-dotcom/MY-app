@@ -9,17 +9,18 @@ const dashboard = sourceFiles['./features/home/HomeDashboard.tsx'] as string
 
 describe('phase 11 home dashboard experience', () => {
   it('keeps the direct sale action prominent and avoids duplicating it in shortcuts', () => {
-    expect(dashboard).toContain('to="/pos"')
-    expect(dashboard).toContain('ابدأ البيع الآن')
-    expect(dashboard).not.toContain('بيع جديد')
+    expect(dashboard).toContain("id: 'sale', route: '/pos', to: '/pos'")
+    expect(dashboard).toContain('سجّل بيعاً')
+    expect(dashboard).toContain("action.id === 'sale' ? 'daily-gateway-card--primary'")
+    expect(dashboard.match(/id: 'sale'/g)).toHaveLength(1)
   })
 
-  it('keeps the home screen focused on three essential actions', () => {
-    expect(dashboard).toContain("title: 'الأصناف'")
-    expect(dashboard).toContain("title: 'المشتريات'")
-    expect(dashboard).toContain("title: 'الديون'")
-    expect(dashboard).not.toContain("title: 'تقارير المحل'")
-    expect(dashboard).not.toContain("title: 'الصندوق وإقفال اليوم'")
+  it('keeps daily actions permission-filtered and ahead of the financial summary', () => {
+    for (const route of ['/pos', '/pos?payment=credit', '/debts#collect-payment', '/cash#record-expense', '/purchases', '/returns#record-return', '/products', '/inventory']) {
+      expect(dashboard).toContain(`to: '${route}'`)
+    }
+    expect(dashboard).toContain('canOpenWorkspaceRoute(store.role, action.route)')
+    expect(dashboard.indexOf('aria-labelledby="work-shortcuts-title"')).toBeLessThan(dashboard.indexOf('aria-labelledby="today-summary-title"'))
   })
 
   it('announces loading state accessibly without changing report calculations', () => {
@@ -36,8 +37,8 @@ describe('phase 11 home dashboard experience', () => {
 
   it('guides a store with no active products through first setup', () => {
     expect(dashboard).toContain('data.productCount === 0')
-    expect(dashboard).toContain('لنبدأ بتجهيز محلك')
-    expect(dashboard).toContain('إضافة الأصناف')
+    expect(dashboard).toContain('محلك جديد؟ ابدأ بتجهيزه')
+    expect(dashboard).toContain('أدر الأصناف')
   })
 
   it('distinguishes a store with products but no net sales today', () => {
@@ -46,7 +47,7 @@ describe('phase 11 home dashboard experience', () => {
   })
 
   it('keeps the three most useful figures visible and puts advanced figures behind an opt-in disclosure', () => {
-    expect(dashboard).toContain('نظرة سريعة على المحل')
+    expect(dashboard).toContain('ملخص حركة اليوم')
     expect(dashboard).toContain("['مبيعات اليوم', 'رصيد الصندوق الحالي', 'أصناف تحتاج متابعة']")
     expect(dashboard).toContain('<details className="dashboard-advanced-details')
     expect(dashboard).toContain('تفاصيل إضافية لمن يحتاجها')
@@ -54,8 +55,10 @@ describe('phase 11 home dashboard experience', () => {
     expect(dashboard).toContain('فتح التقارير التفصيلية')
   })
 
-  it('keeps debt and report navigation available inside advanced details rather than on the primary dashboard', () => {
-    expect(dashboard).toContain('إدارة الديون والمستحقات')
+  it('keeps debt collection direct and detailed reports after the daily operations', () => {
+    expect(dashboard).toContain("to: '/debts#collect-payment'")
+    expect(dashboard).toContain("canOpenWorkspaceRoute(store.role, '/reports')")
+    expect(dashboard).toContain('{canViewSummary && <section')
     expect(dashboard).toContain('فتح التقارير التفصيلية')
     expect(dashboard).not.toContain('التقرير التفصيلي <ArrowLeft')
   })
