@@ -261,7 +261,7 @@ export function ReportsScreen({ store }: Props) {
         </section>
       )}
 
-      {error && <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm leading-7 text-red-700 dark:border-red-900/50 dark:bg-red-950/30 dark:text-red-200" role="alert"><span>{error}</span><button type="button" onClick={() => setRefreshKey((current) => current + 1)} className="min-h-10 rounded-lg border border-red-300 px-3 font-bold dark:border-red-800">إعادة المحاولة</button></div>}
+      {error && <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm leading-7 text-red-700 dark:border-red-900/50 dark:bg-red-950/30 dark:text-red-200" role="alert"><span>{error}</span><button type="button" onClick={() => setRefreshKey((current) => current + 1)} className="ui-button ui-button-secondary">إعادة المحاولة</button></div>}
 
       {loading ? (
         <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4" role="status" aria-label="جارٍ تحميل التقرير" aria-live="polite">
@@ -285,13 +285,13 @@ export function ReportsScreen({ store }: Props) {
                 <h2 className="text-sm font-extrabold text-[#0f2a47] dark:text-slate-100">طريقة عرض التقرير</h2>
                 <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">ابدأ بالملخص السهل. يمكنك إظهار الحسابات والتفاصيل الإضافية متى احتجت إليها.</p>
               </div>
-              <button type="button" aria-expanded={reportOptionsOpen} onClick={() => setReportOptionsOpen(value => !value)} className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-teal-300 bg-white px-3 text-xs font-bold text-teal-800 dark:border-teal-800 dark:bg-[#10243A] dark:text-teal-200">
-                <Settings2 size={16}/> إعدادات التقرير
+              <button type="button" aria-expanded={reportOptionsOpen} aria-controls={reportOptionsOpen ? "report-display-options" : undefined} onClick={() => setReportOptionsOpen(value => !value)} className="ui-button ui-button-secondary text-xs">
+                <Settings2 size={16} aria-hidden="true"/> إعدادات التقرير
               </button>
             </div>
             {reportOptionsOpen && (
-              <label className="mt-3 flex min-h-12 cursor-pointer items-center gap-3 rounded-xl border border-teal-200 bg-white px-3 py-2 text-sm font-bold text-slate-800 dark:border-teal-900 dark:bg-[#10243A] dark:text-slate-100">
-                <input type="checkbox" checked={showAdvancedReports} onChange={event => setShowAdvancedReports(event.target.checked)} className="h-5 w-5 accent-[#0F766E]"/>
+              <label id="report-display-options" className="mt-3 flex min-h-12 cursor-pointer items-center gap-3 rounded-xl border border-[var(--ds-line)] bg-[var(--ds-surface)] px-3 py-2 text-sm font-bold text-[var(--ds-ink)]">
+                <input type="checkbox" checked={showAdvancedReports} onChange={event => setShowAdvancedReports(event.target.checked)} className="h-5 w-5 shrink-0 accent-[var(--control-primary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--control-focus)]"/>
                 عرض التفاصيل المالية والمخزون المتقدمة
               </label>
             )}
@@ -460,8 +460,8 @@ export function ReportsScreen({ store }: Props) {
           )}
 
           {report.unresolvedCancellationCount > 0 && <p role="alert" className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">تعذر تحديد تاريخ عكس {report.unresolvedCancellationCount} فاتورة ملغاة من السجلات. استُبعدت مؤقتاً من الأرقام؛ التقرير التاريخي يحتاج إلى مراجعة قبل الاعتماد.</p>}
-          {(report.periodClosingCustomerDebt === null || report.periodClosingSupplierDebt === null) && <p role="alert" className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">تعذر مطابقة بعض الديون التاريخية مع سجلاتها؛ الأرصدة غير المتاحة لم تُقدّر أو تستبدل بالرصيد الحالي.</p>}
-          {report.payrollSyncMismatch && <p role="alert" className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">سجل الأجور السحابي لا يطابق النسخة المالية المحلية بعد. زامن المحل وأعد تحميل التقرير؛ الربح بعد الأجور غير متاح مؤقتاً.</p>}
+          {(report.periodClosingCustomerDebt === null || report.periodClosingSupplierDebt === null) && <p role="alert" className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">تعذر مطابقة بعض الديون التاريخية مع سجلاتها؛ الأرصدة غير المتاحة لم تُقدّر أو تستبدل بالرصيد الحالي.</p>}
+          {report.payrollSyncMismatch && <p role="alert" className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">سجل الأجور السحابي لا يطابق النسخة المالية المحلية بعد. زامن المحل وأعد تحميل التقرير؛ الربح بعد الأجور غير متاح مؤقتاً.</p>}
           {!report.cashLedgerMatchesBalance && <p role="alert" className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">رصيد الصندوق الحالي لا يتطابق مع سجل الحركات. فرق المطابقة: {formatMoney(report.cashLedgerDifference)}. الأرصدة التاريخية محسوبة من الحركات المسجلة وتحتاج إلى مراجعة قبل الاعتماد.</p>}
           <section id="report-financial-summary" tabIndex={-1} className="mt-3 grid gap-3 lg:grid-cols-[1.35fr_1fr]">
             <article className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#16324F] via-[#1D4564] to-[#0B6B65] p-5 text-white shadow-[0_18px_42px_rgba(22,50,79,.16)] sm:p-7">
