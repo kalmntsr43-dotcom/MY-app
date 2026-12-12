@@ -71,7 +71,7 @@ export function HomeDashboard({ store }: Props) {
   }, [store.id, reloadKey])
 
   const cards = [
-    { label: 'مبيعات اليوم', value: formatMoney(data.sales), hint: 'صافي المبيعات بعد المرتجعات', icon: ShoppingCart, accent: 'border-r-[#e8590c]' },
+    { label: 'مبيعات اليوم', value: formatMoney(data.sales), hint: 'صافي المبيعات بعد المرتجعات', icon: ShoppingCart, accent: 'border-r-[#0F766E]' },
     { label: 'الربح التقديري اليوم', value: formatMoney(data.profit), hint: 'تقدير حسب التكاليف المسجلة', icon: TrendingUp, accent: 'border-r-emerald-600' },
     { label: 'رصيد الصندوق الحالي', value: formatMoney(data.cash), hint: 'الرصيد المسجل في الصندوق', icon: Wallet, accent: 'border-r-[#0f2a47]' },
     { label: 'ديون العملاء', value: formatMoney(data.customerDebt), hint: 'مبالغ لم تُحصّل بعد', icon: HandCoins, accent: 'border-r-amber-500' },
@@ -93,7 +93,7 @@ export function HomeDashboard({ store }: Props) {
             <path d="M260 240 330 190 380 210 455 112 520 135V300H260Z" fill="url(#dashboard-glass)"/>
             <rect x="350" y="72" width="94" height="126" rx="18" fill="url(#dashboard-glass)" stroke="#D8F5E9" strokeOpacity=".35"/>
             <path d="M370 165V143 M397 165V121 M424 165V101" stroke="#D8F5E9" strokeWidth="8" strokeLinecap="round"/>
-            <circle cx="455" cy="112" r="5" fill="#F6C49E"/>
+            <circle cx="455" cy="112" r="5" fill="#8EDDF2"/>
           </svg>
         </div>
         <div className="relative z-10 flex flex-col gap-7 sm:flex-row sm:items-end sm:justify-between">
@@ -104,8 +104,8 @@ export function HomeDashboard({ store }: Props) {
             <h1 className="mt-4 max-w-2xl text-3xl font-black leading-tight tracking-tight sm:text-4xl lg:text-[2.7rem]">{store.name}</h1>
             <p className="mt-2 max-w-xl text-sm leading-7 text-white/70">كل حركة محلك المهمة، واضحة وفي متناول يدك.</p>
           </div>
-          <NavLink to="/pos" className="dashboard-primary-action group inline-flex min-h-14 shrink-0 items-center justify-center gap-3 rounded-2xl bg-[#F7E8D9] px-6 text-base font-black text-[#183A42] shadow-[0_12px_28px_rgba(0,0,0,.16)] transition hover:-translate-y-1 hover:bg-white focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-white">
-            <span className="grid h-8 w-8 place-items-center rounded-xl bg-[#183A42] text-white"><ShoppingCart size={17}/></span>
+          <NavLink to="/pos" className="dashboard-primary-action group inline-flex min-h-14 shrink-0 items-center justify-center gap-3 rounded-2xl bg-gradient-to-br from-[#D9F8F2] via-[#BCEAF4] to-[#DCD6FF] px-6 text-base font-black text-[#14213D] shadow-[0_12px_28px_rgba(0,0,0,.16)] transition hover:-translate-y-1 hover:bg-white focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-white">
+            <span className="grid h-8 w-8 place-items-center rounded-xl bg-[#14213D] text-white"><ShoppingCart size={17}/></span>
             ابدأ البيع الآن
             <ArrowLeft size={18} className="transition-transform group-hover:-translate-x-1"/>
           </NavLink>
@@ -183,7 +183,7 @@ export function HomeDashboard({ store }: Props) {
           <div className="space-y-6">
             <div>
               <div className="mb-3 flex items-center gap-2">
-                <span className="h-5 w-1 rounded-full bg-[#e8590c]" />
+                <span className="h-5 w-1 rounded-full bg-[#6D5CE8]" />
                 <h3 className="text-sm font-extrabold text-[#0f2a47]">أداء اليوم</h3>
                 <span className="text-[11px] text-slate-400">حركة البيع والربح</span>
               </div>
