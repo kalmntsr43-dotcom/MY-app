@@ -2428,15 +2428,15 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 }
 .workspace-header button:not(:disabled):active,.workspace-header a:active { transform:scale(.97); }
 .workspace-header button[aria-pressed="true"] {
-  border-color:rgba(109,92,232,.25);
-  background:linear-gradient(145deg,#EEF0FF,#E8F7F5);
-  color:#263A69;
+  border-color:var(--control-focus);
+  background:var(--control-soft);
+  color:var(--ds-ink);
 }
 .workspace-sidebar nav > div > p {
   margin-top:2px;
   color:#8290A8;
-  font-size:10px;
-  letter-spacing:.045em;
+  font-size:.75rem;
+  letter-spacing:normal;
 }
 .workspace-sidebar > div:last-child {
   border-color:var(--ds-line) !important;
@@ -2468,20 +2468,21 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 .mobile-menu-sheet a:active { transform:scale(.985); }
 :root.dark .workspace-header select {
   border-color:var(--ds-line);
-  background:rgba(15,26,48,.94);
-  color:#E7EEFC;
+  background:var(--ds-surface);
+  color:var(--ds-ink);
   box-shadow:inset 0 1px 0 rgba(255,255,255,.045);
 }
 :root.dark .workspace-header button[aria-pressed="true"] {
-  border-color:rgba(181,167,255,.25);
-  background:linear-gradient(145deg,rgba(66,57,119,.45),rgba(20,89,92,.42));
-  color:#E5E7FF;
+  border-color:var(--control-focus);
+  background:var(--control-soft);
+  color:var(--ds-ink);
 }
 :root.dark .workspace-sidebar nav > div > p { color:#91A2C0; }
 :root.dark .workspace-nav-link[aria-current="page"] svg { color:#A9F0E7; }
 :root.dark .mobile-menu-sheet a[aria-current="page"] {
-  border-color:rgba(181,167,255,.32) !important;
-  background:linear-gradient(135deg,#243A68,#245B75) !important;
+  border-color:var(--control-focus) !important;
+  background:var(--control-soft) !important;
+  color:var(--ds-ink) !important;
 }
 @media (max-width:640px) {
   .workspace-header > div { gap:8px; padding-inline:10px; }
@@ -2492,7 +2493,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
   .workspace-header > div > div:last-child > a { min-width:38px;padding-inline:8px; }
   .mobile-bottom-nav { padding-inline:6px; }
   .mobile-bottom-nav > div { gap:3px; }
-  .mobile-bottom-nav .mobile-nav-link { font-size:9px; }
+  .mobile-bottom-nav .mobile-nav-link { font-size:.6875rem; line-height:1.4; overflow-wrap:anywhere; }
 }
 @media (prefers-reduced-motion:reduce) {
   .workspace-header > div > div:first-child > a,
@@ -2539,12 +2540,12 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 #workspace-content table tbody td { padding-block:12px; }
 #workspace-content table tbody tr:last-child td { border-bottom:0; }
 :root.dark #workspace-content [role="dialog"] {
-  background:linear-gradient(145deg,rgba(22,34,60,.98),rgba(13,24,45,.98));
+  background:var(--ds-surface);
   border-color:var(--ds-line);
   box-shadow:0 30px 90px rgba(0,0,0,.42),inset 0 1px 0 rgba(255,255,255,.06);
 }
 :root.dark #workspace-content :where(input,select,textarea):disabled {
-  background:rgba(10,19,37,.72);
+  background:var(--ds-surface-soft);
 }
 @media (hover:hover) {
   #workspace-content table tbody tr:hover { transition:background-color 140ms ease; }
@@ -2748,3 +2749,8 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 /* Touch devices do not retain decorative hover lifts after tapping. */
 @media (hover:none) { .dashboard-shortcut:hover,.dashboard-metric:hover,.dashboard-primary-action:hover { transform:none !important; } }
 :root[data-motion="off"] :is(.dashboard-shortcut,.dashboard-metric,.dashboard-primary-action) { transition:none !important; transform:none !important; }
+
+/* Keyboard and motion parity for navigation outside workspace content. */
+:is(.workspace-header,.workspace-sidebar,.mobile-bottom-nav,.mobile-menu-sheet) :is(a,button,select):focus-visible { outline:2px solid var(--control-focus); outline-offset:2px; }
+:root[data-motion="off"] :is(.workspace-header,.workspace-sidebar,.mobile-bottom-nav,.mobile-menu-sheet) :is(a,button,select) { transition:none !important; transform:none !important; }
+@media (prefers-reduced-motion:reduce) { :is(.workspace-header,.workspace-sidebar,.mobile-bottom-nav,.mobile-menu-sheet) :is(a,button,select) { transition:none !important; transform:none !important; } }
