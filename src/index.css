@@ -1349,7 +1349,7 @@ textarea.ui-field { resize:vertical; }
 .report-series-toggle > span { width: 8px; height: 8px; border-radius: 50%; background: currentColor; opacity: .45; }
 .report-series-toggle.is-active { color: var(--ds-ink); border-color: color-mix(in srgb, var(--ds-brand) 32%, var(--ds-line)); background: var(--ds-surface-soft); }
 .report-series-toggle.is-active > span { opacity: 1; }
-:root { --report-sales:#2C8B72; --report-expenses:#6D5CE8; --report-profit:#6379B5; }
+:root { --report-sales:#20745E; --report-expenses:#5948C7; --report-profit:#50669F; }
 :root.dark { --report-sales:#61C9A7; --report-expenses:#A99BFF; --report-profit:#A1B5EF; }
 .report-series-sales > span { background:var(--report-sales); }
 .report-series-expenses > span { background:var(--report-expenses); }
