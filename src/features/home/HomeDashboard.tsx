@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
 import { NavLink } from 'react-router-dom'
 import {
-  AlertTriangle, ArrowLeft, BarChart3, Boxes, CircleDollarSign,
-  HandCoins, Package, Plus, ShoppingCart, TrendingUp, Wallet,
+  AlertTriangle, ArrowLeft, CircleDollarSign,
+  HandCoins, Package, ShoppingCart, TrendingUp, Wallet,
 } from 'lucide-react'
 import { db } from '../../data/db'
 import { buildStoreReport } from '../../domain/reports'
@@ -27,12 +27,9 @@ const emptyData: DashboardData = {
 }
 
 const shortcuts = [
-  { to: '/cash', title: 'الصندوق وإقفال اليوم', detail: 'راجع النقد والمصروفات وطابق الرصيد', icon: Wallet },
-  { to: '/products', title: 'إدارة الأصناف', detail: 'راجع الأسعار والباركود ووحدات التعبئة وتفاصيل الأصناف', icon: Package },
-  { to: '/purchases', title: 'تسجيل مشتريات', detail: 'أضف فاتورة توريد جديدة', icon: Plus },
-  { to: '/inventory', title: 'مراجعة المخزون', detail: 'تابع الكميات والنواقص والجرد', icon: Boxes },
-  { to: '/debts', title: 'متابعة الديون', detail: 'تحصيل العملاء وسداد الموردين', icon: HandCoins },
-  { to: '/reports', title: 'تقارير المحل', detail: 'راجع نتائج العمل والحركة المالية', icon: BarChart3 },
+  { to: '/products', title: 'الأصناف', detail: 'أضف صنفاً أو عدّل بياناته', icon: Package },
+  { to: '/purchases', title: 'المشتريات', detail: 'سجّل فاتورة شراء جديدة', icon: ShoppingCart },
+  { to: '/debts', title: 'الديون', detail: 'تابع المبالغ المستحقة', icon: HandCoins },
 ]
 
 export function HomeDashboard({ store }: Props) {
@@ -127,25 +124,18 @@ export function HomeDashboard({ store }: Props) {
         </section>
       )}
       <section className="mt-6" aria-labelledby="work-shortcuts-title">
-        <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
-          <div>
-            <h2 id="work-shortcuts-title" className="text-lg font-black text-[#0f2238]">الوصول السريع</h2>
-            <p className="mt-1 text-xs text-slate-500">أهم أعمال المحل في مكان واحد</p>
-          </div>
-          <span className="text-[11px] font-semibold text-slate-400">اختر المهمة للبدء</span>
+        <div className="mb-3">
+          <h2 id="work-shortcuts-title" className="text-lg font-black text-[#0f2238]">أعمال أساسية</h2>
+          <p className="mt-1 text-xs text-slate-500">اختر ما تريد إنجازه</p>
         </div>
-        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 xl:grid-cols-6">
-          <NavLink to="/pos" className="dashboard-shortcut dashboard-shortcut--primary group flex min-h-24 flex-col justify-between rounded-2xl border border-[#0f2a47] bg-[#0f2a47] p-3 text-white shadow-sm transition hover:-translate-y-0.5 hover:shadow-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0f2a47]">
-            <ShoppingCart size={21} />
-            <span className="text-sm font-extrabold">بيع جديد</span>
-            <span className="text-[11px] text-white/70">ابدأ عملية بيع</span>
-          </NavLink>
+        <div className="grid grid-cols-3 gap-2.5 sm:gap-3">
           {shortcuts.map((item) => {
             const Icon = item.icon
             return (
               <NavLink key={item.to} to={item.to} title={item.detail} className="dashboard-shortcut group flex min-h-24 flex-col justify-between rounded-2xl border border-slate-200 bg-white p-3 shadow-[0_2px_10px_rgba(15,34,56,0.03)] transition hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-400">
                 <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-slate-100 text-[#0f2a47] transition group-hover:bg-[#e8f0f3]"><Icon size={18} /></span>
                 <span className="text-sm font-bold leading-5 text-slate-800">{item.title}</span>
+                <span className="text-[11px] leading-4 text-slate-500">{item.detail}</span>
               </NavLink>
             )
           })}
@@ -180,51 +170,56 @@ export function HomeDashboard({ store }: Props) {
             </div>
           </div>
         ) : (
-          <div className="space-y-6">
-            <div>
-              <div className="mb-3 flex items-center gap-2">
-                <span className="h-5 w-1 rounded-full bg-[#6D5CE8]" />
-                <h3 className="text-sm font-extrabold text-[#0f2a47]">أداء اليوم</h3>
-                <span className="text-[11px] text-slate-400">حركة البيع والربح</span>
-              </div>
-              <div className="grid gap-3 sm:grid-cols-2">
-                {cards.slice(0, 2).map((card) => {
+          <div className="space-y-4">
+            <div className="grid gap-3 sm:grid-cols-3">
+              {cards.filter((card) => ['مبيعات اليوم', 'رصيد الصندوق الحالي', 'أصناف تحتاج متابعة'].includes(card.label)).map((card) => {
+                const Icon = card.icon
+                const isAttention = card.label === 'أصناف تحتاج متابعة' && data.lowStock > 0
+                return (
+                  <article key={card.label} className={`dashboard-metric dashboard-metric--compact min-w-0 rounded-2xl border p-4 shadow-[0_3px_14px_rgba(15,34,56,0.035)] sm:p-5 ${isAttention ? 'border-amber-200 bg-amber-50/80' : 'border-slate-200/80 bg-white dark:border-slate-700 dark:bg-slate-900'}`}>
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="text-sm font-bold leading-5 text-slate-600">{card.label}</p>
+                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--control-soft)] text-[var(--control-focus)]"><Icon size={18} /></span>
+                    </div>
+                    <p className="mt-3 break-words text-xl font-black tabular-nums text-[#0f2238] dark:text-slate-100">{card.value}</p>
+                    <p className="mt-1 text-[11px] leading-5 text-slate-500">{card.hint}</p>
+                    {card.label === 'أصناف تحتاج متابعة' && data.lowStock > 0 && (
+                      <NavLink to="/inventory" className="mt-3 inline-flex min-h-9 items-center rounded-lg border border-amber-300 bg-white/80 px-3 text-xs font-bold text-amber-900">مراجعة النواقص</NavLink>
+                    )}
+                  </article>
+                )
+              })}
+            </div>
+            <details className="dashboard-advanced-details rounded-2xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900">
+              <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 rounded-2xl px-4 py-3 text-sm font-bold text-slate-700 transition hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--control-focus)] dark:text-slate-100 dark:hover:bg-slate-800">
+                <span>تفاصيل إضافية لمن يحتاجها</span>
+                <span className="dashboard-details-chevron text-lg text-slate-400" aria-hidden="true">⌄</span>
+              </summary>
+              <div className="grid gap-3 border-t border-slate-100 p-3 dark:border-slate-700 sm:grid-cols-3">
+                {cards.filter((card) => ['الربح التقديري اليوم', 'ديون العملاء', 'مستحقات الموردين'].includes(card.label)).map((card) => {
                   const Icon = card.icon
                   return (
-                    <article key={card.label} className={`dashboard-metric dashboard-metric--${card.label === "مبيعات اليوم" ? "sales" : "profit"} min-w-0 dark:border-slate-700 dark:bg-slate-900 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_3px_14px_rgba(15,34,56,0.035)] sm:p-5` }>
-                      <div className="flex items-center justify-between gap-3">
-                        <p className="text-sm font-bold text-slate-600">{card.label}</p>
-                        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--control-soft)] text-[var(--control-focus)]"><Icon size={19} /></span>
+                    <article key={card.label} className="min-w-0 rounded-xl border border-slate-100 bg-slate-50/80 p-4 dark:border-slate-700 dark:bg-slate-800/70">
+                      <div className="flex items-center gap-2">
+                        <Icon size={17} className="shrink-0 text-[var(--control-focus)]" />
+                        <p className="text-xs font-bold leading-5 text-slate-600 dark:text-slate-300">{card.label}</p>
                       </div>
-                      <p className="mt-3 break-words text-2xl font-black tabular-nums text-[#0f2238] dark:text-slate-100 sm:text-[1.75rem]">{card.value}</p>
-                      <p className="mt-1 text-xs leading-5 text-slate-500">{card.hint}</p>
+                      <p className="mt-2 break-words text-lg font-black tabular-nums text-[#0f2238] dark:text-slate-100">{card.value}</p>
+                      <p className="mt-1 text-[11px] leading-5 text-slate-500 dark:text-slate-400">{card.hint}</p>
                     </article>
                   )
                 })}
+                {data.topProduct && (
+                  <div className="rounded-xl border border-slate-100 bg-slate-50/80 p-4 dark:border-slate-700 dark:bg-slate-800/70 sm:col-span-3">
+                    <p className="text-xs font-bold text-slate-500">الصنف الأكثر حركة اليوم</p>
+                    <p className="mt-1 text-sm font-extrabold text-slate-900 dark:text-slate-100">{data.topProduct}</p>
+                  </div>
+                )}
+                <NavLink to="/reports" className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-xs font-bold text-slate-700 transition hover:border-[var(--control-focus)] hover:text-[var(--control-focus)] dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200 sm:col-span-3">
+                  فتح التقارير التفصيلية <ArrowLeft size={15} />
+                </NavLink>
               </div>
-            </div>
-            <div>
-              <div className="mb-3 flex items-center gap-2">
-                <span className="h-5 w-1 rounded-full bg-[#0f2a47]" />
-                <h3 className="text-sm font-extrabold text-[#0f2a47]">الأرصدة والمخزون</h3>
-                <span className="text-[11px] text-slate-400">الوضع الحالي للمحل</span>
-              </div>
-              <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-                {cards.slice(2).map((card) => {
-                  const Icon = card.icon
-                  return (
-                    <article key={card.label} className="dashboard-metric dashboard-metric--compact min-w-0 dark:border-slate-700 dark:bg-slate-900 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_3px_14px_rgba(15,34,56,0.035)]">
-                      <div className="flex items-center justify-between gap-2">
-                        <p className="text-xs font-bold leading-5 text-slate-600">{card.label}</p>
-                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-slate-50 text-[#0f2a47]"><Icon size={18} /></span>
-                      </div>
-                      <p className="mt-3 break-words text-xl font-black tabular-nums text-[#0f2238] dark:text-slate-100">{card.value}</p>
-                      <p className="mt-1 text-[11px] leading-5 text-slate-500">{card.hint}</p>
-                    </article>
-                  )
-                })}
-              </div>
-            </div>
+            </details>
           </div>
         )}
       </section>
