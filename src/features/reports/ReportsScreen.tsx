@@ -192,8 +192,8 @@ export function ReportsScreen({ store }: Props) {
     }
   }, [store.activity, report])
   const trendPoints = report?.dailyTrend ?? []
-  const chartWidth = Math.max(640, store.activity !== 'restaurant' ? Math.min(2400, trendPoints.length * 76) : trendPoints.length * 76)
-  const retailLabelStep = Math.max(1, Math.ceil(trendPoints.length / Math.max(1, Math.floor((chartWidth - 146) / 100))))
+  const chartWidth = Math.max(640, Math.min(2400, trendPoints.length * 76))
+  const chartLabelStep = Math.max(1, Math.ceil(trendPoints.length / Math.max(1, Math.floor((chartWidth - 146) / 100))))
   const retailMarkerStep = Math.max(1, Math.ceil(trendPoints.length / 120))
   const showTrendMarker = (index: number) => store.activity === 'restaurant' || index === 0 || index === trendPoints.length - 1 || index % retailMarkerStep === 0
   const chartHeight = 228
@@ -206,7 +206,6 @@ export function ReportsScreen({ store }: Props) {
   const chartMax = Math.max(1, ...chartValues)
   const chartMin = Math.min(0, ...chartValues)
   const chartSpan = Math.max(1, chartMax - chartMin)
-  const retailChart = store.activity !== 'restaurant'
   const chartLeft = 112
   const chartX = (index: number) => trendPoints.length <= 1 ? (chartLeft + chartWidth - 34) / 2 : chartLeft + index * (chartWidth - chartLeft - 34) / (trendPoints.length - 1)
   const chartY = (value: number) => 34 + (chartMax - value) / chartSpan * 150
@@ -277,7 +276,7 @@ export function ReportsScreen({ store }: Props) {
 
           {store.activity !== 'restaurant' && (
             <nav aria-label="أقسام التقرير" className="mt-4 flex flex-wrap gap-2 print:hidden">
-              {([{ id: 'report-financial-summary', label: 'الملخص المالي' }, ...(showAdvancedReports ? [{ id: 'report-trends', label: 'اتجاه المبيعات' }, { id: 'report-cashflow', label: 'حركة النقد' }] : [])]).map((item) => <button key={item.id} type="button" className="ui-button ui-button-secondary" onClick={() => { const target = document.getElementById(item.id); target?.scrollIntoView({ block: 'start' }); target?.focus({ preventScroll: true }) }}>{item.label}</button>)}
+              {([{ id: 'report-financial-summary', label: 'الملخص المالي' }, ...(showAdvancedReports ? [{ id: 'report-trends', label: 'اتجاه المبيعات' }, { id: 'report-cashflow', label: 'حركة النقد' }] : [])]).map((item) => <button key={item.id} type="button" className="ui-button ui-button-secondary" onClick={() => { const target = document.getElementById(item.id); const reduceMotion = document.documentElement.dataset.motion === 'off' || window.matchMedia('(prefers-reduced-motion: reduce)').matches; target?.scrollIntoView({ block: 'start', behavior: reduceMotion ? 'instant' : 'auto' }); target?.focus({ preventScroll: true }) }}>{item.label}</button>)}
             </nav>
           )}
           <section className="mt-4 rounded-2xl border border-teal-200 bg-teal-50/70 p-3 dark:border-teal-900/60 dark:bg-teal-950/20">
@@ -350,7 +349,7 @@ export function ReportsScreen({ store }: Props) {
                   {visibleTrend.sales && <><polygon points={`${chartX(0)},${chartZeroY} ${chartLine(trendPoints.map(item=>item.netSales))} ${chartX(trendPoints.length-1)},${chartZeroY}`} fill="var(--report-sales)" opacity=".12"/><polyline points={chartLine(trendPoints.map(item=>item.netSales))} fill="none" stroke="var(--report-sales)" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round"/>{trendPoints.map((item,index)=>showTrendMarker(index) ? <g key={'s'+item.key}><circle cx={chartX(index)} cy={chartY(item.netSales)} r="5" fill="var(--report-sales)" stroke="var(--ds-surface)" strokeWidth="2"><title>{item.label} — المبيعات: {formatMoney(item.netSales)}</title></circle></g> : null)}</>}
                   {visibleTrend.expenses && <><polyline points={chartLine(trendPoints.map(item=>item.expenses))} fill="none" stroke="var(--report-expenses)" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" strokeDasharray="7 5"/>{trendPoints.map((item,index)=>showTrendMarker(index) ? <g key={'e'+item.key}><circle cx={chartX(index)} cy={chartY(item.expenses)} r="4" fill="var(--report-expenses)"><title>{item.label} — المصروفات: {formatMoney(item.expenses)}</title></circle></g> : null)}</>}
                   {profitTrendVisible && <>{profitSegments.map((segment,index) => <polyline key={index} points={segment.join(' ')} fill="none" stroke="var(--report-profit)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" strokeDasharray="3 5"/>)}{trendPoints.map((item,index)=>item.profitAvailable && (showTrendMarker(index) || !trendPoints[index - 1]?.profitAvailable || !trendPoints[index + 1]?.profitAvailable) ? <circle key={'p'+item.key} cx={chartX(index)} cy={chartY(item.profit)} r="3.5" fill="var(--report-profit)"><title>{item.label} — الربح التقديري: {formatMoney(item.profit)}</title></circle> : null)}</>}
-                  {trendPoints.map((item,index)=>retailChart && index !== 0 && index !== trendPoints.length - 1 && index % retailLabelStep !== 0 ? null : <text key={item.key} x={chartX(index)} y="210" textAnchor="middle" fontSize="10" fill="currentColor" opacity=".65">{item.label}</text>)}
+                  {trendPoints.map((item,index)=>index !== 0 && index !== trendPoints.length - 1 && index % chartLabelStep !== 0 ? null : <text key={item.key} x={chartX(index)} y="210" textAnchor="middle" fontSize="10" fill="currentColor" opacity=".65">{item.label}</text>)}
                 </svg>
               </div>
             )}
