@@ -33,7 +33,18 @@ try {
       assert.equal(measurement.heading,title)
       assert.equal(measurement.direction,'rtl')
       observations.push({id,width,...measurement})
-      await page.screenshot({path:join(output,id+'-'+width+'.png'),fullPage:true,animations:'disabled'})
+      // Under reduced motion avoid interrupting the compositor on focused form fields.
+      // Preserve the full-page artifact and fail if a fresh frame also times out.
+      const options={path:join(output,id+'-'+width+'.png'),fullPage:true,animations:'allow'}
+      try {
+        await page.screenshot(options)
+      } catch (error) {
+        if (error.name!=='TimeoutError') throw error
+        console.warn('Retrying full-page capture after timeout',id,width)
+        await page.getByRole('heading',{level:1,name:title,exact:true}).waitFor()
+        await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(resolve)))
+        await page.screenshot(options)
+      }
     }
     await page.getByRole('link',{name:'اختبار الدخول',exact:true}).click()
     await capture('auth-signin','تسجيل الدخول')

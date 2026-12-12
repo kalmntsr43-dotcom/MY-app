@@ -13,7 +13,7 @@ const browser=await chromium.launch({headless:true})
 const contexts=[]
 let phase='initialization', testedActivity='none'
 try{
-  for(const [width,height,activity,activityLabel,heading] of [
+  for(const [width,height,activity,activityLabel,heading,amount=1234] of [
     [390,844,'grocery','بقالة وسوبرماركت','لنجهّز محلك في خطوات بسيطة'],
     [768,1024,'restaurant','مطعم','لنجهّز مطعمك في خطوات بسيطة'],
     [390,844,'electronics','إلكترونيات وجوالات','لنجهّز محلك في خطوات بسيطة'],
@@ -21,6 +21,8 @@ try{
     [390,844,'perfume','عطور وتجميل','لنجهّز محلك في خطوات بسيطة'],
     [768,1024,'household','أدوات منزلية','لنجهّز محلك في خطوات بسيطة'],
     [390,844,'wholesale','جملة وتجزئة','لنجهّز محلك في خطوات بسيطة'],
+    [320,740,'grocery','بقالة وسوبرماركت','لنجهّز محلك في خطوات بسيطة',0],
+    [1440,900,'grocery','بقالة وسوبرماركت','لنجهّز محلك في خطوات بسيطة'],
     [768,1024,'mixed','نشاط متنوع','لنجهّز محلك في خطوات بسيطة'],
   ]){
     testedActivity=activity
@@ -53,7 +55,7 @@ try{
     await wizard.getByRole('heading',{name:heading,exact:true}).waitFor()
     const name='متجر اكتشاف '+activity+' '+randomUUID().slice(0,8)
     await wizard.getByLabel(activity==='restaurant'?'اسم المطعم':'اسم المحل',{exact:true}).fill(name)
-    await wizard.getByLabel('رصيد الصندوق عند البداية (ر.ي)',{exact:false}).fill('١٢٣٤')
+    await wizard.getByLabel('رصيد الصندوق عند البداية (ر.ي)',{exact:false}).fill(amount===0?'٠':'١٢٣٤')
     const save=wizard.getByRole('button',{name:'حفظ المحل والدخول',exact:true})
     await save.evaluate(button=>{button.click();button.click()})
     await page.locator('.workspace-shell').waitFor()
@@ -64,6 +66,13 @@ try{
     const hrefs=await dashboard.locator('.daily-gateway-list a').evaluateAll(nodes=>nodes.map(node=>node.getAttribute('href')))
     assert.deepEqual(hrefs,activity==='restaurant'?['/pos','/pos?view=kitchen','/pos?view=menu','/debts#collect-payment','/cash#record-expense','/purchases#purchase-items','/returns#record-return','/products','/inventory']:['/pos','/pos?payment=credit','/debts#collect-payment','/cash#record-expense','/purchases#purchase-items','/returns#record-return','/products','/inventory'])
     phase='verify persisted setup and correct identity'
+    // Reading just after mount can miss a duplicate that arrives with the first pull.
+    await page.waitForFunction(async()=>{
+      const {db}=await import('/src/data/db.ts')
+      const [store]=await db.stores.toArray()
+      return store?.syncStatus==='linked' && await db.syncOutbox.count()===0 &&
+        await db.syncEntityMappings.where('entityType').equals('cashMovement').count()===1
+    })
     const snapshot=await page.evaluate(async()=>{
       const {db}=await import('/src/data/db.ts')
       const stores=await db.stores.toArray()
@@ -78,12 +87,23 @@ try{
     assert.equal(store.activity,activity)
     assert.equal(snapshot.cash.filter(x=>x.storeId===store.id).length,1)
     const cash=snapshot.cash.find(x=>x.storeId===store.id)
-    assert.equal(cash.openingBalance,1234)
-    assert.equal(cash.balance,1234)
+    assert.equal(cash.openingBalance,amount)
+    assert.equal(cash.balance,amount)
     const movements=snapshot.movements.filter(x=>x.storeId===store.id)
     // Preserve the strict one-opening-movement invariant, even during sync.
     // Report only synthetic movement types and account-link relationship on failure.
     assert.equal(movements.length,1,'Opening movement count; diagnostic: '+JSON.stringify(movements.map(x=>({type:x.type,direction:x.direction,amount:x.amount,referenceMatchesAccount:x.referenceId===cash.id}))))
+    const [movement]=movements
+    assert.deepEqual([movement.type,movement.direction,movement.referenceId,movement.amount],['opening','in',cash.id,amount])
+    const remote=await must(service.from('cash_movements').select('id,amount,movement_type').eq('store_id',store.id))
+    assert.equal(remote.length,1)
+    assert.equal(remote[0].amount,amount)
+    assert.equal(remote[0].movement_type,'opening')
+    const mapping=await page.evaluate(async id=>{
+      const {db}=await import('/src/data/db.ts')
+      return db.syncEntityMappings.where('remoteId').equals(id).first()
+    },remote[0].id)
+    assert.equal(mapping.localId,movement.id)
     assert.deepEqual(errors,[])
     await context.close()
   }

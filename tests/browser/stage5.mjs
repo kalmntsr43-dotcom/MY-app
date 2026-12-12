@@ -45,9 +45,52 @@ try {
   }
   await a.page.evaluate(({ store, key }) => window.stage5.link(store, key), { store, key: randomUUID() })
   await a.page.evaluate(id => window.stage5.hydrate(id), store)
-  await a.page.evaluate(({ store, key }) => window.stage5.open(store, key), { store, key: randomUUID() })
-  await sync(a)
+  // Honor actual retry backoff instead of forcing a fresh idempotency key.
+  const waitForRetry = async (device, key) => {
+    const retryDeadline = Date.now() + 20000
+    let eligible = false
+    while (Date.now() < retryDeadline) {
+      eligible = await device.page.evaluate(async ({ store, key }) => {
+        const s = await window.stage5.state(store)
+        const event = s.outbox.find(row => row.idempotencyKey === key)
+        return event?.status === 'pending' && Date.parse(event.nextAttemptAt) <= Date.now()
+      }, { store, key })
+      if (eligible) break
+      await new Promise(resolve => setTimeout(resolve, 100))
+    }
+    assert.equal(eligible, true, 'durable event must become eligible after actual backoff')
+  }
+  const openingKey = randomUUID()
+  await a.page.evaluate(({ store, key }) => window.stage5.open(store, key), { store, key: openingKey })
+  const [localOpening] = (await state(a)).movements
+  let lostOpeningAck = false
+  const openingRoute = '**/rest/v1/rpc/apply_cash_opening_sync_event'
+  await a.page.route(openingRoute, async route => {
+    const response = await route.fetch()
+    if (!response.ok()) return route.fulfill({ response })
+    lostOpeningAck = true
+    await route.abort('failed')
+  }, { times: 1 })
+  await assert.rejects(sync(a), /لم تكتمل مزامنة/)
+  assert.equal(lostOpeningAck, true)
+  await a.page.reload()
+  await a.page.waitForFunction(() => Boolean(window.stage5))
+  assert.equal((await state(a)).outbox[0].idempotencyKey, openingKey)
   await b.page.evaluate(id => window.stage5.hydrate(id), store)
+  await waitForRetry(a, openingKey)
+  await sync(a)
+  await sync(b)
+  await sync(a)
+  assert.equal((await state(a)).movements[0].id, localOpening.id)
+  for (const device of [a,b]) {
+    const current = await state(device)
+    assert.equal(current.outbox.length, 0)
+    assert.equal(current.movements.length, 1)
+    assert.equal(current.movements[0].amount, 1000)
+    assert.equal(current.movements[0].referenceId, current.cash.id)
+    assert.equal(current.movements[0].type, 'opening')
+  }
+  console.log('PASS opening on two devices after lost acknowledgement, reload and repeated sync')
   assert.equal((await state(b)).cash.balance, 1000)
   assert.notEqual((await state(a)).deviceId, (await state(b)).deviceId)
 
@@ -93,21 +136,6 @@ try {
   await sync(b)
   assert.equal((await state(b)).cash.balance, 825)
   assert.equal((await state(b)).expenses.length, 1)
-  // Honor actual retry backoff instead of forcing a fresh idempotency key.
-  const waitForRetry = async (device, key) => {
-    const retryDeadline = Date.now() + 20000
-    let eligible = false
-    while (Date.now() < retryDeadline) {
-      eligible = await device.page.evaluate(async ({ store, key }) => {
-        const s = await window.stage5.state(store)
-        const event = s.outbox.find(row => row.idempotencyKey === key)
-        return event?.status === 'pending' && Date.parse(event.nextAttemptAt) <= Date.now()
-      }, { store, key })
-      if (eligible) break
-      await new Promise(resolve => setTimeout(resolve, 100))
-    }
-    assert.equal(eligible, true, 'durable event must become eligible after actual backoff')
-  }
   await waitForRetry(a, expenseKey)
   await sync(a)
   await sync(b)
@@ -115,6 +143,8 @@ try {
   const finalB = await state(b)
   for (const value of [finalA, finalB]) {
     assert.equal(value.outbox.length, 0)
+    assert.equal(value.movements.filter(row => row.type === 'opening').length, 1)
+    assert.equal(value.movements.reduce((sum,m)=>sum+(m.direction==='in'?m.amount:-m.amount),0),value.cash.balance)
     assert.equal(value.cash.balance, 825)
     assert.equal(value.expenses.length, 1)
     assert.equal(value.movements.filter(row => row.type === 'expense').length, 1)
@@ -259,6 +289,8 @@ try {
   const invoiceA = await state(a)
   const invoiceB = await state(b)
   for (const value of [invoiceA, invoiceB]) {
+    assert.equal(value.movements.filter(row => row.type === 'opening').length, 1)
+    assert.equal(value.movements.reduce((sum,m)=>sum+(m.direction==='in'?m.amount:-m.amount),0),value.cash.balance)
     assert.equal(value.cash.balance, 825)
     assert.equal(value.products[0].quantity, 2)
     assert.equal(value.products[0].stockValue, 200)
@@ -306,6 +338,23 @@ try {
     assert.equal(count,1)
   }
   console.log('PASS Stage 5: explicit owner-authorized discard of exact portable copy, fresh cloud hydration, no historical replay or linked-store deletion.')
+  const close = await a.page.evaluate(async id => {
+    const {closeDay} = await import('/src/domain/closing.ts')
+    return closeDay(id,825)
+  },store)
+  assert.equal(close.difference,0)
+  await sync(a)
+  await sync(b)
+  for (const device of [a,b]) {
+    const closes = await device.page.evaluate(async id => {
+      const {db} = await import('/src/data/db.ts')
+      return db.dayCloses.where('storeId').equals(id).toArray()
+    },store)
+    assert.equal(closes.length,1)
+    assert.equal(closes[0].expectedCash,825)
+    assert.equal(closes[0].difference,0)
+  }
+  console.log('PASS two-device ledger reconciliation and closing after lost opening, expense and sale responses.')
 } finally {
   for (const context of contexts) await context.close()
   await browser.close()

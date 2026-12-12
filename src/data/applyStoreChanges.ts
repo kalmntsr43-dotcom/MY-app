@@ -1,3 +1,4 @@
+import { localLedgerEcho } from './ledgerEcho'
 import { normalizeProductOptionals } from '../domain/productOptionals'
 import { db, type SyncEntityMapping, type SyncEntityType } from './db'
 import type { StoreChange, StoreChangeTransaction, StoreChangeEntityType } from './storeChanges'
@@ -16,7 +17,7 @@ const TABLES = [
   db.expenses, db.saleReturns, db.purchaseReturns, db.damages, db.stockMovements,
   db.stockCounts, db.dayCloses, db.suspendedCarts, db.employees, db.employeePayTerms,
   db.employeeWorkEntries, db.employeeLedgerEntries, db.syncEntityMappings,
-  db.syncCursors, db.syncOutbox,
+  db.syncCursors, db.syncOutbox, db.operations,
 ]
 
 const ENTITY_TO_TABLE: Partial<Record<StoreChangeEntityType, TableName>> = {
@@ -688,13 +689,28 @@ export async function applyStoreChangeTransaction(
     // Resolve every identity before applying rows so foreign keys are independent
     // of trigger order inside the remote transaction.
     const resolvedIds = new Map<string, string>()
-    for (const change of transaction.changes) {
+    const movement = (change: StoreChange) => change.entityType === 'cashMovement' || change.entityType === 'stockMovement'
+    const identityOrder = [...transaction.changes.filter(change => !movement(change)), ...transaction.changes.filter(movement)]
+    for (const change of identityOrder) {
       if (change.operation === 'delete' && change.entityType !== 'suspendedCart') {
         throw new Error('وصل حذف لسجل مالي أو مرجعي؛ أوقفنا المزامنة لحماية البيانات.')
       }
       const type = change.entityType
       const remoteId = requiredText(change.entityId, 'معرّف السجل')
-      const localId = await chooseLocalId(storeId, type, remoteId, ENTITY_TO_TABLE[type])
+      let localId = await chooseLocalId(storeId, type, remoteId, ENTITY_TO_TABLE[type])
+      if (type === 'cashMovement' || type === 'stockMovement') {
+        if (change.rowData.store_id !== storeId || change.rowData.id !== remoteId) {
+          throw new Error('هوية الحركة أو المحل غير مطابقة للتغيير.')
+        }
+        // Parent mappings were durably saved before acknowledging our outbox.
+        // A remote-only transaction may have its parents later in the feed.
+        const linked = mappings.get(mapKey(type, remoteId))
+        const echo = await localLedgerEcho(storeId, type, normalizeRecord(change, storeId, localId, mappings))
+        if (echo) {
+          if (linked && linked !== echo) throw new Error('هوية الحركة السحابية مرتبطة بحركة أخرى.')
+          localId = echo
+        }
+      }
       resolvedIds.set(mapKey(type, remoteId), localId)
       if (MAPPABLE_TYPES.has(type)) {
         const existing = await db.syncEntityMappings
@@ -787,6 +803,10 @@ export async function applyStoreChangeTransaction(
         if (existingStore.cacheAccess) normalized.cacheAccess = existingStore.cacheAccess
         else delete normalized.cacheAccess
         if (existingStore.syncBootstrap) normalized.syncBootstrap = existingStore.syncBootstrap
+      }
+      if (type === 'stockMovement') {
+        const previous = await db.stockMovements.get(localId)
+        if (previous?.sourceLineId) normalized.sourceLineId = previous.sourceLineId
       }
       if (type === 'sale' || type === 'purchase') {
         const previous = await table.get(localId)
