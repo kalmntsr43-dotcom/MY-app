@@ -6,6 +6,11 @@ export interface OperationIntentInput<TPayload> {
   payload: TPayload
 }
 
+interface OperationIntentOptions {
+  requireOriginalPending?: boolean
+  pendingScope?: (intent: OperationIntentRecord) => boolean
+}
+
 function stableSerialize(value: unknown): string {
   if (value === null || typeof value !== 'object') return JSON.stringify(value) ?? 'null'
   if (Array.isArray(value)) return `[${value.map(stableSerialize).join(',')}]`
@@ -15,6 +20,7 @@ function stableSerialize(value: unknown): string {
 
 async function getOrCreateIntent<TPayload>(
   input: OperationIntentInput<TPayload>,
+  options: OperationIntentOptions,
 ): Promise<OperationIntentRecord> {
   const fingerprint = stableSerialize(input.payload)
   return db.transaction('rw', db.operationIntents, async () => {
@@ -22,6 +28,13 @@ async function getOrCreateIntent<TPayload>(
       .where('[storeId+operationType+fingerprint]')
       .equals([input.storeId, input.operationType, fingerprint])
       .first()
+    if (options.requireOriginalPending) {
+      const pending = await db.operationIntents.where('storeId').equals(input.storeId)
+        .filter(intent => intent.operationType === input.operationType && intent.executionState !== 'completed' && (!options.pendingScope || options.pendingScope(intent))).toArray()
+      if (pending.length && !pending.some(intent => intent.id === existing?.id)) {
+        throw new Error('توجد مسودة غير مؤكدة. استعد بياناتها الأصلية أو تجاهلها بعد التحقق قبل تسجيل عملية مختلفة.')
+      }
+    }
     const now = new Date().toISOString()
     if (existing) {
       if (existing.executionState === 'completed') {
@@ -50,13 +63,14 @@ async function getOrCreateIntent<TPayload>(
  * Persists the exact command snapshot before domain execution. A rejected or
  * interrupted attempt leaves the same key available for an identical retry.
  * A confirmed local result remains until the UI explicitly acknowledges it.
- * Changed payloads are distinct.
+ * Changed payloads are distinct unless the caller requires resolving the original pending intent first.
  */
 export async function executeWithOperationIntent<TPayload, TResult>(
   input: OperationIntentInput<TPayload>,
   execute: (idempotencyKey: string) => Promise<TResult>,
+  options: OperationIntentOptions = {},
 ): Promise<TResult> {
-  const intent = await getOrCreateIntent(input)
+  const intent = await getOrCreateIntent(input, options)
   let result: TResult
   try {
     result = await execute(intent.idempotencyKey)

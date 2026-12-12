@@ -21,9 +21,9 @@ describe('debt payment account selection wiring', () => {
 
   it('guards account changes during saving and recovered operations across activities', () => {
     expect(screen).toContain("const hasRecoveredPayment = pendingIntents.some(intent => intent.executionState !== 'completed')")
-    expect(screen.match(/disabled=\{savingAction !== null \|\| hasRecoveredPayment\}/g)).toHaveLength(3)
+    expect(screen.match(/disabled=\{savingAction !== null \|\| hasRecoveredPayment \|\| !dataReady \|\| !recoveryReady\}/g)).toHaveLength(3)
     expect(screen).toContain("if (!hasRecoveredPayment) selectPaymentParty('supplier', supplier.id)")
-    expect(screen).toContain('disabled={savingAction !== null || selectedParty.balance <= 0 || hasRecoveredPayment}')
+    expect(screen).toContain('disabled={savingAction !== null || selectedParty.balance <= 0 || hasRecoveredPayment || !dataReady || !recoveryReady}')
     expect(screen).toContain('createPayment({ ...paymentCommand, idempotencyKey })')
   })
 })
@@ -34,4 +34,10 @@ describe('direct debt transfer form', () => {
     expect(screen).toContain('{supplierAccess && <OpeningDebtForm')
     expect(screen).toContain("debt.referenceId === store.id ? 'دين سابق / رصيد افتتاحي' : 'دين فاتورة'")
   })
+})
+
+it('blocks payment before loading and recovery and uses the durable retry guard', () => {
+  expect(screen).toContain('if (actionLock.current || !dataReady || !recoveryReady || !selectedParty) return')
+  expect(screen).toContain('requireOriginalPending: true')
+  expect(screen).toContain('إعادة تحميل الحسابات')
 })

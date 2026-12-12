@@ -158,3 +158,24 @@ describe('F14-20/F14-21/F14-22 — durable operation intent lifecycle', () => {
     expect(await listPendingOperationIntents(input.storeId, 'sale')).toHaveLength(0)
   })
 })
+
+describe('financial draft retry guard', () => {
+  it.each(['sale','purchase','payment'])('blocks changed %s commands before execution and reuses the original key', async operationType => {
+    const input = {storeId:'guarded-store',operationType,payload:{partyId:'p1',amount:100}}
+    const options = {requireOriginalPending:true}
+    let originalKey = ''
+    await expect(executeWithOperationIntent(input, async key => { originalKey = key; throw new Error('interrupted') }, options)).rejects.toThrow('interrupted')
+    let executed = false
+    await expect(executeWithOperationIntent({...input,payload:{partyId:'p1',amount:200}}, async () => { executed = true }, options)).rejects.toThrow('توجد مسودة غير مؤكدة')
+    expect(executed).toBe(false)
+    expect(await listPendingOperationIntents(input.storeId,operationType)).toHaveLength(1)
+    expect(await executeWithOperationIntent(input, async key => key, options)).toBe(originalKey)
+  })
+  it('keeps guarded pending checks scoped to a store and permitted account type', async () => {
+    const input = {storeId:'a',operationType:'payment',payload:{partyType:'supplier',amount:100}}
+    await expect(executeWithOperationIntent(input, async () => { throw new Error('interrupted') })).rejects.toThrow('interrupted')
+    const options = {requireOriginalPending:true,pendingScope:(intent: {payload:unknown}) => (intent.payload as {partyType?:string}).partyType==='customer'}
+    expect(await executeWithOperationIntent({...input,payload:{partyType:'customer',amount:100}}, async () => 'customer', options)).toBe('customer')
+    expect(await executeWithOperationIntent({...input,storeId:'b'}, async () => 'other store', {requireOriginalPending:true})).toBe('other store')
+  })
+})

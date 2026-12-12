@@ -90,6 +90,7 @@ export function QuickSaleScreen({ store }: Props) {
   const checkoutLock = useRef(false)
   const [pendingIntents, setPendingIntents] = useState<OperationIntentRecord[]>([])
   const [recoveryRevision, setRecoveryRevision] = useState(0)
+  const [recoveryReady, setRecoveryReady] = useState(false)
   const [favorites, setFavorites] = useState<string[]>(() => {
     try {
       return JSON.parse(localStorage.getItem(`favorites-${store.id}`) ?? '[]') as string[]
@@ -131,6 +132,7 @@ export function QuickSaleScreen({ store }: Props) {
 
   useEffect(() => {
     let active = true
+    setRecoveryReady(false)
     async function restorePendingSale() {
       const pending = await listPendingOperationIntents(store.id, 'sale')
       if (!active) return
@@ -186,13 +188,14 @@ export function QuickSaleScreen({ store }: Props) {
       setCreditPaid(String(command.creditPaid ?? 0))
       setError('تمت استعادة مسودة بيع غير مكتملة. راجعها ثم أعد المحاولة أو تجاهلها.')
     }
-    void restorePendingSale().catch((caught) => {
-      if (active) setProductsLoadError(caught instanceof Error ? caught.message : 'تعذرت استعادة مسودة البيع')
+    void restorePendingSale().then(() => { if (active) setRecoveryReady(true) }).catch((caught) => {
+      if (active) setError(caught instanceof Error ? caught.message : 'تعذرت استعادة مسودة البيع')
     })
     return () => { active = false }
   }, [store.id, recoveryRevision])
 
   async function acknowledgeCompleted(intent: OperationIntentRecord) {
+    if (checkoutLock.current) throw new Error('توجد عملية قيد الحفظ')
     await acknowledgeCompletedOperationIntent(intent.id)
     const remaining = await listPendingOperationIntents(store.id, 'sale')
     setPendingIntents(remaining)
@@ -200,6 +203,7 @@ export function QuickSaleScreen({ store }: Props) {
   }
 
   async function discardPending(intent: OperationIntentRecord) {
+    if (checkoutLock.current) throw new Error('توجد عملية قيد الحفظ')
     await discardPendingOperationIntent(intent.id)
     const remaining = await listPendingOperationIntents(store.id, 'sale')
     setPendingIntents(remaining)
@@ -416,7 +420,7 @@ export function QuickSaleScreen({ store }: Props) {
   }
 
   async function checkout() {
-    if (checkoutLock.current) return
+    if (checkoutLock.current || productsLoading || productsLoadError || refreshError || !recoveryReady) return
     setError('')
     setRefreshError('')
     setSuccess(null)
@@ -457,6 +461,7 @@ export function QuickSaleScreen({ store }: Props) {
       const sale = await executeWithOperationIntent(
         { storeId: store.id, operationType: 'sale', payload: saleCommand },
         (idempotencyKey) => createSale({ ...saleCommand, idempotencyKey }),
+        { requireOriginalPending: true },
       )
       setSuccess(sale)
       setLines([])
@@ -467,6 +472,7 @@ export function QuickSaleScreen({ store }: Props) {
       await reloadAfterSale()
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'تعذر تنفيذ البيع')
+      setRecoveryReady(false); setRecoveryRevision(value => value + 1)
     } finally {
       checkoutLock.current = false
       setSaving(false)
@@ -579,6 +585,7 @@ export function QuickSaleScreen({ store }: Props) {
     )}
     <main dir="rtl" className="quick-sale-page mx-auto w-full max-w-[1500px] px-3 py-5 sm:px-5 md:px-7 lg:px-8" inert={!!variantPickerProduct}>
       <PendingOperationIntents intents={pendingIntents} onDiscard={discardPending} onAcknowledge={acknowledgeCompleted} />
+      {!recoveryReady && <button type="button" disabled={saving} onClick={() => setRecoveryRevision(value => value + 1)} className="ui-button ui-button-secondary">إعادة التحقق من المسودات</button>}
       <header className="premium-page-header flex flex-wrap items-end justify-between gap-3">
         <div className="flex min-w-0 items-start gap-3"><DepthIcon icon={ShoppingCart} kind="sale" size="feature" /><div className="min-w-0">
           <p className="text-xs font-extrabold text-[#0F766E]">نقطة البيع</p>
@@ -753,7 +760,7 @@ export function QuickSaleScreen({ store }: Props) {
                 <p className="mt-1 break-words text-2xl font-black tabular-nums text-[var(--ds-ink)]">{formatMoney(total)}</p>
               </div>
               {error && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800 dark:border-red-900 dark:bg-red-950/30 dark:text-red-200">{error}</p>}
-              <button type="button" disabled={saving} aria-busy={saving} className="quick-sale-checkout ui-button ui-button-primary w-full" onClick={checkout}>{saving && <span className="ui-button-spinner" aria-hidden="true" />}{saving ? 'جارٍ إتمام البيع…' : 'إتمام البيع وحفظ الفاتورة'}</button>
+              <button type="button" disabled={saving || productsLoading || Boolean(productsLoadError) || Boolean(refreshError) || !recoveryReady || lines.length === 0} aria-busy={saving} className="quick-sale-checkout ui-button ui-button-primary w-full" onClick={checkout}>{saving && <span className="ui-button-spinner" aria-hidden="true" />}{saving ? 'جارٍ إتمام البيع…' : 'إتمام البيع وحفظ الفاتورة'}</button>
             </div>
           )}
 

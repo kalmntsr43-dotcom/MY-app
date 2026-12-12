@@ -101,6 +101,7 @@ export function PurchasesScreen({ store }: Props) {
   const [savingSupplier, setSavingSupplier] = useState(false)
   const [pendingIntents, setPendingIntents] = useState<OperationIntentRecord[]>([])
   const [recoveryRevision, setRecoveryRevision] = useState(0)
+  const [recoveryReady, setRecoveryReady] = useState(false)
 
   async function reload() {
     setLoading(true)
@@ -125,6 +126,7 @@ export function PurchasesScreen({ store }: Props) {
 
   useEffect(() => {
     let active = true
+    setRecoveryReady(false)
     async function restorePendingPurchase() {
       const pending = await listPendingOperationIntents(store.id, 'purchase')
       if (!active) return
@@ -150,13 +152,14 @@ export function PurchasesScreen({ store }: Props) {
       setCashPaid(String(command.cashPaid ?? ''))
       setError('تمت استعادة مسودة شراء غير مكتملة. راجعها ثم أعد المحاولة أو تجاهلها.')
     }
-    void restorePendingPurchase().catch((caught) => {
+    void restorePendingPurchase().then(() => { if (active) setRecoveryReady(true) }).catch((caught) => {
       if (active) setError(caught instanceof Error ? caught.message : 'تعذرت استعادة مسودة الشراء')
     })
     return () => { active = false }
   }, [store.id, recoveryRevision])
 
   async function acknowledgeCompleted(intent: OperationIntentRecord) {
+    if (actionLock.current) throw new Error('توجد عملية قيد الحفظ')
     await acknowledgeCompletedOperationIntent(intent.id)
     const remaining = await listPendingOperationIntents(store.id, 'purchase')
     setPendingIntents(remaining)
@@ -164,6 +167,7 @@ export function PurchasesScreen({ store }: Props) {
   }
 
   async function discardPending(intent: OperationIntentRecord) {
+    if (actionLock.current) throw new Error('توجد عملية قيد الحفظ')
     await discardPendingOperationIntent(intent.id)
     const remaining = await listPendingOperationIntents(store.id, 'purchase')
     setPendingIntents(remaining)
@@ -286,7 +290,7 @@ export function PurchasesScreen({ store }: Props) {
   async function savePurchase() {
     setError('')
     setSuccess('')
-    if (actionLock.current || loading || loadError) return
+    if (actionLock.current || loading || loadError || !recoveryReady) return
     if (draftLines.length === 0) {
       setError('أضف صنفاً واحداً على الأقل إلى فاتورة الشراء')
       return
@@ -319,6 +323,7 @@ export function PurchasesScreen({ store }: Props) {
       await executeWithOperationIntent(
         { storeId: store.id, operationType: 'purchase', payload: purchaseCommand },
         (idempotencyKey) => createPurchase({ ...purchaseCommand, idempotencyKey }),
+        { requireOriginalPending: true },
       )
       setSuccess(`تم حفظ فاتورة الشراء بقيمة ${formatMoney(total)} وتحديث المخزون`)
       setDraftLines([])
@@ -332,6 +337,7 @@ export function PurchasesScreen({ store }: Props) {
       await reload()
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'تعذر حفظ فاتورة الشراء')
+      setRecoveryReady(false); setRecoveryRevision(value => value + 1)
     } finally {
       actionLock.current = false
       setSaving(false)
@@ -396,6 +402,7 @@ export function PurchasesScreen({ store }: Props) {
   return (
     <main dir="rtl" className="page-purchases premium-finance-page mx-auto w-full max-w-6xl px-3 py-5 sm:px-5 md:px-8">
       <PendingOperationIntents intents={pendingIntents} onDiscard={discardPending} onAcknowledge={acknowledgeCompleted} />
+      {!recoveryReady && <button type="button" disabled={saving} onClick={() => setRecoveryRevision(value => value + 1)} className="ui-button ui-button-secondary">إعادة التحقق من المسودات</button>}
       <div className="premium-page-header flex flex-wrap items-center justify-between gap-3">
         <div>
           <p className="text-xs font-bold text-[#0B6B65]">التوريد وإدارة تكلفة البضاعة</p>
@@ -589,7 +596,7 @@ export function PurchasesScreen({ store }: Props) {
             {preview.error && <p className="mt-3 text-sm font-bold leading-6 text-[var(--danger)]" role="status">{preview.error}</p>}
             {!draftLines.length && <p className="mt-3 text-xs text-[var(--ds-muted)]">أضف الأصناف لعرض المبالغ.</p>}
           </div>
-          <button type="button" disabled={purchaseBusy || loading || Boolean(loadError) || !preview.ready} onClick={() => void savePurchase()} aria-busy={saving} className="ui-button ui-button-primary w-full mt-4 ">{saving && <span className="ui-button-spinner" aria-hidden="true" />}{saving ? 'جارٍ حفظ الفاتورة...' : 'حفظ فاتورة الشراء وتحديث المخزون'}</button>
+          <button type="button" disabled={purchaseBusy || loading || Boolean(loadError) || !recoveryReady || !preview.ready} onClick={() => void savePurchase()} aria-busy={saving} className="ui-button ui-button-primary w-full mt-4 ">{saving && <span className="ui-button-spinner" aria-hidden="true" />}{saving ? 'جارٍ حفظ الفاتورة...' : 'حفظ فاتورة الشراء وتحديث المخزون'}</button>
         </div>
       </section>
 

@@ -60,13 +60,22 @@ export function DebtScreen({ store }: Props) {
   const [openingTarget, setOpeningTarget] = useState<{ partyType: 'customer' | 'supplier'; partyId: string; revision: number } | null>(null)
   const [pendingIntents, setPendingIntents] = useState<OperationIntentRecord[]>([])
   const [recoveryRevision, setRecoveryRevision] = useState(0)
+  const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState('')
+  const [recoveryReady, setRecoveryReady] = useState(false)
+  const loadRevision = useRef(0)
+  const dataReady = !loading && !loadError
 
   async function reload() {
+    const revision = ++loadRevision.current
+    setLoading(true); setLoadError('')
+    try {
     if(!supplierAccess) {
       const [customerRows,debtRows]=await db.transaction('r',[db.customers,db.debts],async()=>Promise.all([
         db.customers.where('storeId').equals(store.id).toArray(),
         db.debts.where('storeId').equals(store.id).filter(row=>row.partyType==='customer').toArray(),
       ]))
+      if (revision !== loadRevision.current) return
       setCustomers(customerRows);setDebts(debtRows);setSuppliers([]);setPayments([]);setPaymentAllocations([]);setPurchases([]);setPurchaseReturns([]);setCashMovements([]);setStockMovements([])
       return
     }
@@ -81,14 +90,19 @@ export function DebtScreen({ store }: Props) {
       db.cashMovements.where('storeId').equals(store.id).toArray(),
       db.stockMovements.where('storeId').equals(store.id).toArray(),
     ]))
+    if (revision !== loadRevision.current) return
     setCustomers(rows[0]); setSuppliers(rows[1]); setDebts(rows[2]); setPayments(rows[3]); setPaymentAllocations(rows[4])
     setPurchases(rows[5]); setPurchaseReturns(rows[6]); setCashMovements(rows[7]); setStockMovements(rows[8])
+    } catch (caught) {
+      if (revision === loadRevision.current) setLoadError(caught instanceof Error ? caught.message : 'تعذر تحميل حسابات الديون')
+    } finally { if (revision === loadRevision.current) setLoading(false) }
   }
 
-  useEffect(() => { void reload() }, [store.id, supplierAccess])
+  useEffect(() => { void reload(); return () => { loadRevision.current += 1 } }, [store.id, supplierAccess])
 
   useEffect(() => {
     let active = true
+    setRecoveryReady(false)
     async function restorePendingPayment() {
       const pending = (await listPendingOperationIntents(store.id, 'payment')).filter(intent=>supplierAccess||(intent.payload as {partyType?:unknown})?.partyType==='customer')
       if (!active) return
@@ -111,7 +125,7 @@ export function DebtScreen({ store }: Props) {
       setPaymentNote(command.note ?? '')
       setError('تمت استعادة مسودة تسديد غير مكتملة. راجعها ثم أعد المحاولة أو تجاهلها.')
     }
-    void restorePendingPayment().catch((caught) => {
+    void restorePendingPayment().then(() => { if (active) setRecoveryReady(true) }).catch((caught) => {
       if (active) setError(caught instanceof Error ? caught.message : 'تعذرت استعادة مسودة التسديد')
     })
     return () => { active = false }
@@ -238,9 +252,9 @@ export function DebtScreen({ store }: Props) {
   }
 
   async function pay() {
+    if (actionLock.current || !dataReady || !recoveryReady || !selectedParty) return
     setError('')
     setSuccess('')
-    if (actionLock.current) return
     actionLock.current = true
     setSavingAction('payment')
     try {
@@ -258,6 +272,7 @@ export function DebtScreen({ store }: Props) {
       const receipt = await executeWithOperationIntent(
         { storeId: store.id, operationType: 'payment', payload: paymentCommand },
         (idempotencyKey) => createPayment({ ...paymentCommand, idempotencyKey }),
+        { requireOriginalPending: true, pendingScope: intent => supplierAccess || (intent.payload as {partyType?:unknown})?.partyType === 'customer' },
       )
       setAmount('')
       setPaymentNote('')
@@ -268,6 +283,7 @@ export function DebtScreen({ store }: Props) {
       await reload()
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'تعذر التسديد')
+      setRecoveryReady(false); setRecoveryRevision(value => value + 1)
     } finally {
       actionLock.current = false
       setSavingAction(null)
@@ -291,6 +307,7 @@ export function DebtScreen({ store }: Props) {
 
   function printStatement() {
     if (!selectedParty) return
+    if (!dataReady) { setError('أعد تحميل الحسابات أولاً'); return }
     if (statementError) { setError(statementError); return }
     const win = window.open('', '_blank', 'width=700,height=600')
     if (!win) { setError('المتصفح منع فتح نافذة الكشف'); return }
@@ -308,6 +325,7 @@ export function DebtScreen({ store }: Props) {
 
   async function shareStatementPdf() {
     if (!selectedParty) return
+    if (!dataReady) { setError('أعد تحميل الحسابات أولاً'); return }
     if (statementError) { setError(statementError); return }
     try {
       const result = await sharePdfViaSystem(createStatementPdfFile(), `كشف حساب ${selectedParty.name}`, `كشف حساب ${selectedParty.name} من ${store.name} · الرصيد الحالي ${formatMoney(selectedParty.balance)}`)
@@ -320,6 +338,7 @@ export function DebtScreen({ store }: Props) {
 
   async function shareStatementPdfWhatsApp() {
     if (partyType !== 'customer' || !selectedParty || !('phone' in selectedParty) || !selectedParty.phone) { setError('إرسال كشف الحساب PDF عبر واتساب متاح للعميل الذي لديه رقم هاتف.'); return }
+    if (!dataReady) { setError('أعد تحميل الحسابات أولاً'); return }
     if (statementError) { setError(statementError); return }
     const phone = normalizeYemenPhone(selectedParty.phone)
     if (!phone) { setError('رقم هاتف العميل غير صالح. راجعه في بيانات العميل.'); return }
@@ -348,6 +367,7 @@ export function DebtScreen({ store }: Props) {
       setError('رقم الهاتف غير مكتمل أو غير صالح. راجعه في بيانات العميل.')
       return null
     }
+    if (!dataReady) { setError('أعد تحميل الحسابات أولاً'); return }
     if (statementError) { setError(statementError); return null }
     const message = buildDebtReminderMessage(getDebtReminderTemplate(store.id), {
       customerName: selectedParty.name,
@@ -371,7 +391,10 @@ export function DebtScreen({ store }: Props) {
   }
 
   return (
-    <main className={`page-debt premium-finance-page mx-auto w-full max-w-6xl px-3 py-5 sm:px-5 md:px-8 ${store.activity !== 'restaurant' ? 'retail-layout-refined' : ''}`}>
+    <main dir="rtl" className={`page-debt premium-finance-page mx-auto w-full max-w-6xl px-3 py-5 sm:px-5 md:px-8 ${store.activity !== 'restaurant' ? 'retail-layout-refined' : ''}`}>
+      {loading && <p role="status" className="ui-surface p-3 text-sm text-[var(--ds-muted)]">جارٍ تحميل الحسابات...</p>}
+      {loadError && <div role="alert" className="ui-surface p-3 text-sm"><p>تعذر تحديث الحسابات. لا يعني ذلك فشل عملية حفظ سابقة.</p><button type="button" disabled={savingAction !== null} onClick={() => void reload()} className="ui-button ui-button-secondary mt-2">إعادة تحميل الحسابات</button></div>}
+      {!recoveryReady && <button type="button" disabled={savingAction !== null} onClick={() => setRecoveryRevision(value => value + 1)} className="ui-button ui-button-secondary">إعادة التحقق من مسودات التسديد</button>}
       {statementError && <p role="alert" className="mb-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">كشف الحساب يحتاج إلى مراجعة: {statementError}. أوقفنا الطباعة والمشاركة حتى تتم المطابقة.</p>}
       <PendingOperationIntents intents={pendingIntents} onDiscard={discardPending} onAcknowledge={acknowledgeCompleted} />
       {hasRecoveredPayment && <p className="mt-3 rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-200" role="status">توجد عملية تسديد معلقة. راجع بياناتها قبل المتابعة؛ تم تعطيل تبديل الحساب واختصارات تعبئة كامل الرصيد مؤقتاً.</p>}
@@ -388,7 +411,7 @@ export function DebtScreen({ store }: Props) {
           <label className="mt-3 flex min-h-11 items-center gap-2 text-sm font-bold"><input type="checkbox" checked={outstandingOnly} onChange={(event) => setOutstandingOnly(event.target.checked)} /> عرض العملاء الذين عليهم رصيد فقط</label>
         </section>
       )}
-      {customers.length === 0 && (
+      {dataReady && customers.length === 0 && (
         <div className="mt-5 rounded-2xl border border-dashed border-slate-300 bg-white p-5 dark:border-slate-700 dark:bg-[#0b2035]">
           <p className="font-extrabold text-slate-800 dark:text-slate-100">لا يوجد عملاء مسجلون بعد</p>
           <p className="mt-1 text-sm leading-6 text-slate-500 dark:text-slate-400">يمكنك إضافة العميل هنا عند الحاجة للبيع الآجل. البيع النقدي لا يحتاج إلى تسجيل عميل.</p>
@@ -438,20 +461,20 @@ export function DebtScreen({ store }: Props) {
         <article className="rounded-2xl border border-amber-200 bg-amber-50 p-4 dark:border-amber-300/20 dark:bg-amber-300/[0.06]"><p className="text-xs text-amber-800 dark:text-amber-200">إجمالي مستحقات الموردين</p><p className="mt-2 text-2xl font-black tabular-nums text-amber-950 dark:text-amber-100">{formatMoney(supplierTotals.balance)}</p></article>
       </section></>}
 
-      {supplierAccess && <OpeningDebtForm store={store} customers={customers} suppliers={suppliers} target={openingTarget} busy={savingAction !== null} actionLock={actionLock} onSaving={saving => setSavingAction(saving ? 'opening-debt' : null)} onSaved={reload} />}
+      {supplierAccess && <OpeningDebtForm store={store} customers={customers} suppliers={suppliers} target={openingTarget} busy={savingAction !== null || !dataReady} actionLock={actionLock} onSaving={saving => setSavingAction(saving ? 'opening-debt' : null)} onSaved={reload} />}
 
       <section id="collect-payment" tabIndex={-1} aria-labelledby="collect-payment-title" style={{ scrollMarginTop: 'calc(var(--workspace-header-height, 68px) + 16px)' }} className="ui-surface mt-6 min-w-0 rounded-3xl p-4 sm:p-6">
         <div className="mb-5"><p className="text-xs font-bold text-[var(--ds-muted)]">تحصيل المستحقات</p><h2 id="collect-payment-title" className="mt-1 text-lg font-bold text-[var(--ds-ink)]">{partyType === 'customer' ? 'تحصيل دين من عميل' : 'تسديد مستحقات مورد'}</h2></div>
         <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{partyType === 'customer' ? 'اختر العميل، ثم أدخل المبلغ المستلم وطريقة الدفع.' : 'اختر المورد، ثم أدخل المبلغ المدفوع وطريقة الدفع.'}</p>
         <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
           <label className="text-xs font-bold text-slate-600 dark:text-slate-300">نوع الحساب
-          <select className="ui-field mt-1 text-sm" value={partyType} disabled={savingAction !== null || hasRecoveredPayment} onChange={(event) => selectPaymentParty(event.target.value === 'supplier' && supplierAccess ? 'supplier' : 'customer', '')}>
+          <select className="ui-field mt-1 text-sm" value={partyType} disabled={savingAction !== null || hasRecoveredPayment || !dataReady || !recoveryReady} onChange={(event) => selectPaymentParty(event.target.value === 'supplier' && supplierAccess ? 'supplier' : 'customer', '')}>
             <option value="customer">عميل</option>
             {supplierAccess && <option value="supplier">مورد</option>}
           </select>
           </label>
           <label className="text-xs font-bold text-slate-600 dark:text-slate-300">{partyType === 'customer' ? 'العميل' : 'المورد'}
-          <select aria-required="true" className="ui-field mt-1 text-sm" value={partyId} disabled={savingAction !== null || hasRecoveredPayment} onChange={(event) => selectPaymentParty(partyType, event.target.value)}>
+          <select aria-required="true" className="ui-field mt-1 text-sm" value={partyId} disabled={savingAction !== null || hasRecoveredPayment || !dataReady || !recoveryReady} onChange={(event) => selectPaymentParty(partyType, event.target.value)}>
             <option value="">اختر {partyType === 'customer' ? 'العميل' : 'المورد'}</option>
             {parties.map((party) => <option key={party.id} value={party.id}>{party.name} · {formatMoney(party.balance)}</option>)}
           </select>
@@ -470,7 +493,7 @@ export function DebtScreen({ store }: Props) {
           <label className="text-xs font-bold text-slate-600 dark:text-slate-300">ملاحظة التسديد
             <input className="ui-field mt-1 text-sm" placeholder="اختياري · رقم فاتورة أو ملاحظة" value={paymentNote} disabled={savingAction !== null} onChange={(event) => setPaymentNote(event.target.value)} />
           </label>
-          <button type="button" disabled={savingAction !== null} aria-busy={savingAction === 'payment'} className="ui-button ui-button-primary " onClick={pay}>{savingAction === 'payment' && <span className="ui-button-spinner" aria-hidden="true" />}{savingAction === 'payment' ? 'جارٍ تسجيل التسديد...' : 'تسديد'}</button>
+          <button type="button" disabled={savingAction !== null || !dataReady || !recoveryReady || !selectedParty} aria-busy={savingAction === 'payment'} className="ui-button ui-button-primary " onClick={pay}>{savingAction === 'payment' && <span className="ui-button-spinner" aria-hidden="true" />}{savingAction === 'payment' ? 'جارٍ تسجيل التسديد...' : 'تسديد'}</button>
         </div>
 
         {store.activity !== 'restaurant' && selectedParty && (
@@ -480,7 +503,7 @@ export function DebtScreen({ store }: Props) {
               <div><p className="text-xs text-slate-500">الرصيد قبل التسديد</p><p className="mt-1 font-black tabular-nums">{formatMoney(selectedParty.balance)}</p></div>
               <div><p className="text-xs text-slate-500">المتبقي بعد التسديد المتوقع</p><p className="mt-1 font-black tabular-nums">{paymentPreview === undefined ? '—' : formatMoney(paymentPreview)}</p></div>
             </div>
-            <button type="button" disabled={savingAction !== null || selectedParty.balance <= 0 || hasRecoveredPayment} onClick={() => setAmount(String(selectedParty.balance))} className="ui-button ui-button-secondary mt-3">تعبئة كامل الرصيد</button>
+            <button type="button" disabled={savingAction !== null || selectedParty.balance <= 0 || hasRecoveredPayment || !dataReady || !recoveryReady} onClick={() => setAmount(String(selectedParty.balance))} className="ui-button ui-button-secondary mt-3">تعبئة كامل الرصيد</button>
           </div>
         )}
         {selectedParty && (
@@ -525,9 +548,9 @@ export function DebtScreen({ store }: Props) {
       {supplierAccess && partyType === 'supplier' && (
         <section className="mt-6 space-y-4">
           <div className="flex flex-wrap items-end justify-between gap-2"><div><p className="text-xs font-bold text-[#0B6B65]">إدارة الحسابات التجارية</p><h2 className="mt-1 text-lg font-bold text-[#16324F] dark:text-slate-100">دليل الموردين وكشوف حساباتهم</h2></div><div className="flex items-center gap-2"><span className="text-xs text-slate-500">اختر مورداً لعرض كشفه التفصيلي</span><button type="button" onClick={() => void reload()} className="ui-button ui-button-secondary text-xs">تحديث الحسابات</button></div></div>
-          {suppliers.length === 0 ? <p className="rounded-2xl border border-dashed p-5 text-sm text-slate-500">ابدأ بإضافة المورد أعلاه، أو سجّل فاتورة شراء باسمه.</p> : <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{suppliers.map((supplier) => <button type="button" key={supplier.id} onClick={() => selectPaymentParty('supplier', supplier.id)} disabled={savingAction !== null || hasRecoveredPayment} aria-pressed={partyId === supplier.id} className={'rounded-2xl border p-4 text-start transition ' + (partyId === supplier.id ? 'border-[#0B6B65] bg-[#0B6B65]/5 ring-2 ring-[#0B6B65]/10' : 'border-slate-200 bg-white dark:border-slate-700 dark:bg-[#10243A]')}><span className="block font-extrabold text-slate-900 dark:text-slate-100">{supplier.name}</span><span className="mt-1 block text-xs text-slate-500">{supplier.phone || 'بدون رقم هاتف'}</span><span className="mt-3 block text-lg font-black tabular-nums">{formatMoney(supplier.balance)}</span><span className="text-[11px] text-slate-500">الرصيد المستحق للمورد</span></button>)}</div>}
+          {suppliers.length === 0 ? <p className="rounded-2xl border border-dashed p-5 text-sm text-slate-500">ابدأ بإضافة المورد أعلاه، أو سجّل فاتورة شراء باسمه.</p> : <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{suppliers.map((supplier) => <button type="button" key={supplier.id} onClick={() => selectPaymentParty('supplier', supplier.id)} disabled={savingAction !== null || hasRecoveredPayment || !dataReady || !recoveryReady} aria-pressed={partyId === supplier.id} className={'rounded-2xl border p-4 text-start transition ' + (partyId === supplier.id ? 'border-[#0B6B65] bg-[#0B6B65]/5 ring-2 ring-[#0B6B65]/10' : 'border-slate-200 bg-white dark:border-slate-700 dark:bg-[#10243A]')}><span className="block font-extrabold text-slate-900 dark:text-slate-100">{supplier.name}</span><span className="mt-1 block text-xs text-slate-500">{supplier.phone || 'بدون رقم هاتف'}</span><span className="mt-3 block text-lg font-black tabular-nums">{formatMoney(supplier.balance)}</span><span className="text-[11px] text-slate-500">الرصيد المستحق للمورد</span></button>)}</div>}
           {selectedParty && partyType === 'supplier' && <div className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-[#10243A]">
-            <div className="border-b border-slate-100 p-5 dark:border-slate-700"><div className="flex flex-wrap items-center justify-between gap-3"><div><p className="text-xs font-bold text-[#0B6B65]">كشف حساب المورد</p><h3 className="mt-1 text-xl font-black text-slate-900 dark:text-slate-100">{selectedParty.name}</h3><p className="mt-1 text-xs text-slate-500">{'phone' in selectedParty ? selectedParty.phone || 'بدون رقم هاتف' : ''}</p></div><div className="text-end"><p className="text-xs text-slate-500">الرصيد الحالي</p><p className="text-2xl font-black tabular-nums text-amber-700">{formatMoney(selectedParty.balance)}</p></div></div><div className="mt-4 flex flex-wrap gap-2"><button type="button" onClick={printStatement} className="ui-button ui-button-secondary">طباعة كشف الحساب</button><button type="button" onClick={() => { setAmount(String(selectedParty.balance)); setError('') }} disabled={savingAction !== null || selectedParty.balance <= 0 || hasRecoveredPayment} className="ui-button ui-button-primary">تسديد كامل الرصيد</button></div></div>
+            <div className="border-b border-slate-100 p-5 dark:border-slate-700"><div className="flex flex-wrap items-center justify-between gap-3"><div><p className="text-xs font-bold text-[#0B6B65]">كشف حساب المورد</p><h3 className="mt-1 text-xl font-black text-slate-900 dark:text-slate-100">{selectedParty.name}</h3><p className="mt-1 text-xs text-slate-500">{'phone' in selectedParty ? selectedParty.phone || 'بدون رقم هاتف' : ''}</p></div><div className="text-end"><p className="text-xs text-slate-500">الرصيد الحالي</p><p className="text-2xl font-black tabular-nums text-amber-700">{formatMoney(selectedParty.balance)}</p></div></div><div className="mt-4 flex flex-wrap gap-2"><button type="button" onClick={printStatement} className="ui-button ui-button-secondary">طباعة كشف الحساب</button><button type="button" onClick={() => { setAmount(String(selectedParty.balance)); setError('') }} disabled={savingAction !== null || selectedParty.balance <= 0 || hasRecoveredPayment || !dataReady || !recoveryReady} className="ui-button ui-button-primary">تسديد كامل الرصيد</button></div></div>
             <div className="grid gap-3 p-5 sm:grid-cols-3"><div className="rounded-xl bg-slate-50 p-3 dark:bg-white/5"><p className="text-xs text-slate-500">فواتير الشراء</p><p className="mt-1 font-bold tabular-nums">{purchases.filter((item) => item.supplierId === selectedParty.id).length}</p></div><div className="rounded-xl bg-slate-50 p-3 dark:bg-white/5"><p className="text-xs text-slate-500">التسديدات</p><p className="mt-1 font-bold tabular-nums">{payments.filter((item) => item.partyType === 'supplier' && item.partyId === selectedParty.id).length}</p></div><div className="rounded-xl bg-slate-50 p-3 dark:bg-white/5"><p className="text-xs text-slate-500">المرتجعات</p><p className="mt-1 font-bold tabular-nums">{purchaseReturns.filter((item) => purchases.some((purchase) => purchase.id === item.purchaseId && purchase.supplierId === selectedParty.id)).length}</p></div></div>
             <div className="overflow-x-auto px-5 pb-5"><h4 className="mb-3 font-bold text-slate-800 dark:text-slate-100">الحركة المالية للمورد</h4>{supplierLedger.length === 0 ? <p className="rounded-xl bg-slate-50 p-5 text-center text-sm text-slate-500 dark:bg-white/5">لا توجد حركات آجلة مسجلة لهذا المورد حتى الآن.</p> : <table className="min-w-[720px] w-full text-start text-sm"><thead><tr className="bg-slate-50 text-xs text-slate-500 dark:bg-white/5"><th className="p-3">التاريخ</th><th className="p-3">البيان</th><th className="p-3">عليه</th><th className="p-3">له</th><th className="p-3">الرصيد الجاري</th></tr></thead><tbody>{supplierLedger.map((item) => <tr key={item.id} className="border-t border-slate-100 dark:border-slate-700"><td className="p-3 tabular-nums">{item.dateKey}</td><td className="p-3"><strong>{item.title}</strong><span className="block text-xs text-slate-500">{item.detail}</span></td><td className="p-3 tabular-nums">{item.increase ? formatMoney(item.increase) : '—'}</td><td className="p-3 tabular-nums">{item.decrease ? formatMoney(item.decrease) : '—'}</td><td className="p-3 font-bold tabular-nums">{formatMoney(item.balance)}</td></tr>)}</tbody></table>}</div>
           </div>}
