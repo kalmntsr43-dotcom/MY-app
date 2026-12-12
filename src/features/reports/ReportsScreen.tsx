@@ -39,6 +39,7 @@ export function ReportsScreen({ store }: Props) {
     try { return window.localStorage.getItem('daftar-report-details-v1:' + store.id) === 'true' } catch { return false }
   })
   const [reportOptionsOpen, setReportOptionsOpen] = useState(false)
+  const [trendDetailsOpen, setTrendDetailsOpen] = useState(false)
   useEffect(() => {
     try { window.localStorage.setItem('daftar-report-details-v1:' + store.id, String(showAdvancedReports)) } catch { /* Keep the report usable when storage is unavailable. */ }
   }, [store.id, showAdvancedReports])
@@ -353,15 +354,15 @@ export function ReportsScreen({ store }: Props) {
               </div>
             )}
             {store.activity !== 'restaurant' && trendPoints.length > 0 && (
-              <details className="mt-4 rounded-xl border border-slate-200 p-3 dark:border-slate-700">
-                <summary className="min-h-11 cursor-pointer py-3 text-sm font-bold">قراءة الأرقام الدقيقة للرسم</summary>
-                <div className="overflow-x-auto">
+              <details open={trendDetailsOpen} onToggle={event => setTrendDetailsOpen(event.currentTarget.open)} className="mt-4 rounded-xl border border-slate-200 p-3 dark:border-slate-700">
+                <summary className="min-h-11 cursor-pointer py-3 text-sm font-bold">قراءة الأرقام الدقيقة للرسم ({trendPoints.length})</summary>
+                {trendDetailsOpen && <div className="overflow-x-auto">
                   <table className="w-full text-right text-xs tabular-nums">
                     <caption className="sr-only">قيم المبيعات والمصروفات والربح حسب الفترة</caption>
                     <thead><tr className="border-b dark:border-slate-700"><th scope="col" className="p-2">الفترة</th><th scope="col" className="p-2">المبيعات</th><th scope="col" className="p-2">المصروفات</th><th scope="col" className="p-2">الربح التقديري</th></tr></thead>
                     <tbody>{trendPoints.map(item => <tr key={item.key} className="border-b dark:border-slate-700"><th scope="row" className="p-2 font-medium">{item.label}</th><td className="p-2">{formatMoney(item.netSales)}</td><td className="p-2">{formatMoney(item.expenses)}</td><td className="p-2">{report.profitAvailable && item.profitAvailable ? formatMoney(item.profit) : 'غير متاح'}</td></tr>)}</tbody>
                   </table>
-                </div>
+                </div>}
               </details>
             )}
             <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3 text-[11px] text-slate-500 dark:border-slate-700">
