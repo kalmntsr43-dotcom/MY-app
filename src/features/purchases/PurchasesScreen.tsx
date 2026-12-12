@@ -413,7 +413,7 @@ export function PurchasesScreen({ store }: Props) {
       </div>
 
       {loading && <p className="mt-4 rounded-xl bg-slate-100 px-4 py-3 text-sm text-slate-600" role="status" aria-live="polite">جارٍ تحميل المنتجات والموردين وفواتير الشراء...</p>}
-      {loadError && <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800" role="alert"><span>تعذر تحديث بيانات المشتريات. لم يؤكد هذا الخطأ فشل عملية حفظ سابقة.</span><button type="button" className="min-h-10 rounded-lg border border-red-300 px-3 font-bold" onClick={() => void reload()}>إعادة تحميل البيانات</button></div>}
+      {loadError && <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800 dark:border-red-800 dark:bg-red-950/40 dark:text-red-200" role="alert"><span>تعذر تحديث بيانات المشتريات. لم يؤكد هذا الخطأ فشل عملية حفظ سابقة.</span><button type="button" className="ui-button ui-button-secondary" onClick={() => void reload()}>إعادة تحميل البيانات</button></div>}
       {products.length === 0 && !loading && !loadError && (
         <div className="mt-5 rounded-2xl border border-amber-200 bg-amber-50 p-4">
           <p className="font-bold text-amber-950">لا توجد أصناف لإضافتها إلى فاتورة الشراء</p>
@@ -487,7 +487,7 @@ export function PurchasesScreen({ store }: Props) {
           <label className="block min-w-0 text-xs font-bold text-slate-600">{unit === 'gram' ? 'تكلفة الكيلو · ر.ي' : 'تكلفة الوحدة · ر.ي'}
           <input inputMode="numeric" className="mt-2 min-h-12 w-full min-w-0 rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm transition focus:border-[#0B6B65] focus:outline-none focus:ring-2 focus:ring-[#0B6B65]/10 dark:border-slate-600 dark:bg-[#0B1D30] dark:text-slate-100" aria-label={unit === 'gram' ? 'تكلفة الكيلو للشراء' : 'تكلفة وحدة الشراء'} placeholder="أدخل التكلفة" value={unitCost} onChange={(event) => setUnitCost(event.target.value)} />
           </label>
-          <button type="button" onClick={addSelectedProduct} className="min-h-12 rounded-xl bg-[#0B6B65] px-5 font-bold text-white shadow-sm transition hover:bg-[#075B56] active:scale-[.99]">إضافة الصنف</button>
+          <button type="button" onClick={addSelectedProduct} className="ui-button ui-button-primary">إضافة الصنف</button>
         </div>
         {draftLines.length > 0 ? (
           <div className="mt-5 space-y-2">
@@ -504,7 +504,7 @@ export function PurchasesScreen({ store }: Props) {
                       {line.variantId && <p className="mt-1 text-xs font-semibold text-teal-700">{line.variantLabel || 'خيار المنتج'}</p>}
                       <p className="mt-1 text-xs text-slate-500">المخزون الحالي: {product?.quantity ?? '—'}</p>
                     </div>
-                    <button type="button" onClick={() => setDraftLines((current) => current.filter((_, lineIndex) => lineIndex !== index))} className="min-h-9 rounded-lg px-3 text-xs font-bold text-red-700 hover:bg-red-50">إزالة</button>
+                    <button type="button" onClick={() => setDraftLines((current) => current.filter((_, lineIndex) => lineIndex !== index))} className="ui-button text-xs text-red-700 hover:bg-red-50 dark:text-red-300 dark:hover:bg-red-950/40">إزالة</button>
                   </div>
                   <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
                     <label className="text-xs text-slate-500">الكمية
@@ -590,7 +590,7 @@ export function PurchasesScreen({ store }: Props) {
         </div>
       </section>
 
-      {error && <p className="mt-4 rounded-xl border border-red-100 bg-red-50 px-4 py-3 text-sm font-bold text-red-700" role="alert">{error}</p>}
+      {error && <p className="mt-4 rounded-xl border border-red-100 bg-red-50 px-4 py-3 text-sm font-bold text-red-700 dark:border-red-800 dark:bg-red-950/40 dark:text-red-200" role="alert">{error}</p>}
       {error.startsWith('الباركود غير مرتبط') && (
         <button type="button" onClick={() => navigate('/products')} className="mt-2 min-h-11 rounded-xl border border-amber-300 bg-white px-4 text-sm font-bold text-amber-900">
           إضافة الصنف والباركود إلى المنتجات
@@ -601,7 +601,7 @@ export function PurchasesScreen({ store }: Props) {
       <section className="mt-7">
         <div className="mb-3 flex items-center justify-between gap-3">
           <h2 className="font-bold text-[#16324F] dark:text-slate-100">سجل فواتير الشراء</h2>
-          <div className="flex items-center gap-2"><span className="text-xs text-slate-500">{purchases.length} فاتورة</span><button type="button" onClick={() => void reload()} className="min-h-10 rounded-lg border border-slate-200 px-3 text-xs font-bold text-slate-700 transition hover:border-[#0B6B65] hover:text-[#075B56] dark:border-slate-700 dark:text-slate-200">تحديث السجل</button></div>
+          <div className="flex items-center gap-2"><span className="text-xs text-slate-500">{purchases.length} فاتورة</span><button type="button" onClick={() => void reload()} className="ui-button ui-button-secondary text-xs">تحديث السجل</button></div>
         </div>
         {purchases.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-6 text-center">
