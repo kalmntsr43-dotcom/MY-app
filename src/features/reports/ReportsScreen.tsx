@@ -216,7 +216,7 @@ export function ReportsScreen({ store }: Props) {
   const categoryZeroPercent = categoryProfitMin === 0 ? 0 : categoryProfitMax / categoryProfitSpan * 100
 
   return (
-    <main className="page-reports mx-auto w-full max-w-6xl px-3 py-5 sm:px-5 md:px-8">
+    <main className={`page-reports mx-auto w-full max-w-6xl px-3 py-5 sm:px-5 md:px-8 ${store.activity !== 'restaurant' ? 'retail-report-refined' : ''}`}>
       <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="text-xs font-bold tracking-wide text-[#0B6B65]">الصورة المالية للمحل · {store.name} · {activityLabels[store.activity]}</p>
