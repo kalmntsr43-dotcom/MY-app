@@ -2758,6 +2758,12 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 /* Touch devices do not retain decorative hover lifts after tapping. */
 @media (hover:none) { .dashboard-shortcut:hover,.dashboard-metric:hover,.dashboard-primary-action:hover { transform:none !important; } }
 :root[data-motion="off"] :is(.dashboard-shortcut,.dashboard-metric,.dashboard-primary-action) { transition:none !important; transform:none !important; }
+:root[data-motion="off"] .dashboard-page :is(.animate-pulse,.motion-safe\\:animate-pulse) { animation:none !important; }
+:root[data-motion="off"] .dashboard-page :is(.dashboard-primary-action,.dashboard-shortcut,.dashboard-advanced-details) :where(svg,span,summary) { transition:none !important; }
+@media (prefers-reduced-motion:reduce) {
+  .dashboard-page :is(.dashboard-primary-action,.dashboard-shortcut,.dashboard-advanced-details) :where(svg,span,summary) { transition:none !important; }
+}
+
 
 /* Keyboard and motion parity for navigation outside workspace content. */
 :is(.workspace-header,.workspace-sidebar,.mobile-bottom-nav,.mobile-menu-sheet) :is(a,button,select):focus-visible { outline:2px solid var(--control-focus); outline-offset:2px; }
