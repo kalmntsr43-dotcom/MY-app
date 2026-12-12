@@ -223,7 +223,7 @@ export function ChoiceOrCreate({
                   <>
                     <span className="min-w-0 flex-1 break-words text-sm text-[#172B3A] dark:text-slate-100">{choice}</span>
                     <button type="button" onClick={() => { setEditingChoice(choice); setEditingValue(choice); setError('') }} className="ui-button ui-button-secondary text-xs">تعديل</button>
-                    <button type="button" onClick={() => deleteChoice(choice)} className="min-h-12 rounded-lg border border-red-200 px-3 text-xs font-bold text-red-700 dark:border-red-900 dark:text-red-300">حذف</button>
+                    <button type="button" onClick={() => deleteChoice(choice)} className="ui-button ui-button-danger text-xs">حذف</button>
                   </>
                 )}
               </li>
