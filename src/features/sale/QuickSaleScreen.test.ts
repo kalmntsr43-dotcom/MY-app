@@ -91,3 +91,28 @@ describe('المرحلة العاشرة — سجل فواتير البيع', () 
     expect(source).toContain('هذه الفاتورة ملغاة ولا تمثل عملية بيع سارية.')
   })
 })
+
+
+describe('واجهة البيع المبسطة للمتاجر غير المطاعم', () => {
+  it('keeps discount, customer and split-payment fields available but collapsed by default', () => {
+    expect(source).toContain('quick-sale-optional-options')
+    expect(source).toContain('خيارات إضافية')
+    expect(source).toContain('خصم، عميل، بيع آجل')
+    expect(source).toContain('value={discount}')
+    expect(source).toContain('value={customerId}')
+    expect(source).toContain('value={cashPaid}')
+    expect(source).toContain('value={creditPaid}')
+    expect(source).not.toContain('quick-sale-optional-options open')
+  })
+
+  it('keeps suspended-cart save and restore actions available in a separate collapsed section', () => {
+    expect(source).toContain('quick-sale-suspended-options')
+    expect(source).toContain('السلال المعلقة')
+    expect(source).toContain('onClick={suspendCart}')
+    expect(source).toContain('onClick={() => void restoreCart(cart)}')
+  })
+
+  it('keeps restaurant sales excluded from the retail point-of-sale history', () => {
+    expect(source).toContain("item.sourceType !== 'restaurant'")
+  })
+})
