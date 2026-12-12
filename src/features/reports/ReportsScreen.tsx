@@ -191,8 +191,8 @@ export function ReportsScreen({ store }: Props) {
     }
   }, [store.activity, report])
   const trendPoints = report?.dailyTrend ?? []
-  const chartWidth = Math.max(640, trendPoints.length * 76)
-  const retailLabelStep = Math.max(1, Math.ceil(trendPoints.length / 24))
+  const chartWidth = Math.max(640, store.activity !== 'restaurant' ? Math.min(2400, trendPoints.length * 76) : trendPoints.length * 76)
+  const retailLabelStep = Math.max(1, Math.ceil(trendPoints.length / Math.max(1, Math.floor((chartWidth - 146) / 100))))
   const chartHeight = 228
   const chartValues = trendPoints.flatMap(item => [
     ...(visibleTrend.sales ? [item.netSales] : []),
