@@ -76,6 +76,7 @@ export function ChoiceOrCreate({
   onChange,
 }: Props) {
   const selectId = useId()
+  const errorId = `${selectId}-error`
   const createId = `${selectId}-create`
   const manageId = `${selectId}-manage`
   const [savedChoices, setSavedChoices] = useState<string[]>(() => readSavedChoices(scopeId, fieldKey))
@@ -85,6 +86,9 @@ export function ChoiceOrCreate({
   const [editingChoice, setEditingChoice] = useState<string | null>(null)
   const [editingValue, setEditingValue] = useState('')
   const [error, setError] = useState('')
+  const createInvalid = error === 'اكتب الخيار أولاً.'
+  const renameInvalid = error === 'لا يمكن حفظ خيار فارغ.' || error.startsWith('هذا الاسم مستخدم بالفعل ضمن القائمة:')
+  const existingNotice = error === 'هذا الخيار موجود بالفعل؛ تم اختياره دون إنشاء نسخة مكررة.'
 
   useEffect(() => {
     setSavedChoices(readSavedChoices(scopeId, fieldKey))
@@ -192,6 +196,8 @@ export function ChoiceOrCreate({
           <input
             autoFocus
             aria-label={`إضافة ${label}`}
+            aria-invalid={createInvalid}
+            aria-describedby={createInvalid ? errorId : undefined}
             className="ui-field text-sm"
             value={newChoice}
             maxLength={80}
@@ -215,7 +221,7 @@ export function ChoiceOrCreate({
               <li key={choice} className="flex flex-wrap items-center gap-2 rounded-lg bg-white p-2 dark:bg-[#0b2035]">
                 {editingChoice === choice ? (
                   <>
-                    <input aria-label={`تعديل ${choice}`} className="ui-field min-w-0 flex-1 text-sm" maxLength={80} value={editingValue} onChange={(event) => { setEditingValue(event.target.value); setError('') }} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); renameChoice(choice) } }} />
+                    <input aria-label={`تعديل ${choice}`} aria-invalid={renameInvalid} aria-describedby={renameInvalid ? errorId : undefined} className="ui-field min-w-0 flex-1 text-sm" maxLength={80} value={editingValue} onChange={(event) => { setEditingValue(event.target.value); setError('') }} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); renameChoice(choice) } }} />
                     <button type="button" onClick={() => renameChoice(choice)} className="ui-button ui-button-primary text-xs">حفظ</button>
                     <button type="button" onClick={() => { setEditingChoice(null); setEditingValue(''); setError('') }} className="ui-button ui-button-secondary text-xs">إلغاء</button>
                   </>
@@ -233,7 +239,7 @@ export function ChoiceOrCreate({
         </div>
       )}
 
-      {error && <p role="alert" className="mt-2 text-xs font-semibold text-red-700 dark:text-red-300">{error}</p>}
+      {error && <p id={errorId} role={existingNotice ? "status" : "alert"} className={`mt-2 text-xs font-semibold ${existingNotice ? "text-[var(--ds-ink)]" : "text-red-700 dark:text-red-300"}`}>{error}</p>}
     </div>
   )
 }
