@@ -117,7 +117,7 @@ export function AppShell({
           ))}
         </nav>
 
-        <div className="mt-auto rounded-2xl border border-teal-200 bg-teal-50/70 p-3 dark:border-orange-300/10 dark:bg-orange-300/[0.06]">
+        <div className="mt-auto rounded-2xl border border-teal-200 bg-teal-50/70 p-3 dark:border-teal-300/10 dark:bg-teal-300/[0.06]">
           <p className="text-xs font-bold text-teal-800 dark:text-teal-200">نوع النشاط التجاري</p>
           <p className="mt-1 text-sm font-black text-[#0f2a47] dark:text-white">
             {colorLabels[store.activity]}
@@ -137,7 +137,7 @@ export function AppShell({
               </p>
             </div>
             <div className="hidden items-center gap-3 md:flex">
-              <span className="rounded-full border border-teal-200 bg-orange-50 px-3 py-1.5 text-xs font-black text-teal-900 dark:border-orange-300/15 dark:bg-orange-300/[0.08] dark:text-teal-200">
+              <span className="rounded-full border border-teal-200 bg-teal-50 px-3 py-1.5 text-xs font-black text-teal-900 dark:border-teal-300/15 dark:bg-teal-300/[0.08] dark:text-teal-200">
                 مساحة العمل
               </span>
             </div>
