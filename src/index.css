@@ -947,8 +947,8 @@ input:focus, select:focus, textarea:focus {
 .ui-table th,.ui-table td { padding:12px 14px; border-bottom:1px solid var(--line); }
 .ui-table td { color:var(--ink); font-size:14px; }
 .ui-table tr:last-child td { border-bottom:0; }
-.ui-dialog-backdrop { position:fixed; inset:0; z-index:80; display:grid; place-items:center; padding:16px; background:rgba(7,19,33,.54); }
-.ui-dialog { width:min(560px,100%); max-height:min(88vh,760px); max-height:min(88dvh,760px); overflow:auto; border:1px solid var(--line); border-radius:var(--radius-dialog); background:var(--surface); color:var(--ink); box-shadow:var(--shadow-floating); }
+.ui-dialog-backdrop { position:fixed; inset:0; z-index:80; display:grid; place-items:center; padding:16px; padding-block-start:max(16px,env(safe-area-inset-top)); padding-block-end:max(16px,env(safe-area-inset-bottom)); background:rgba(7,19,33,.54); }
+.ui-dialog { width:min(560px,100%); min-width:0; max-width:100%; max-height:min(88vh,760px); max-height:min(88dvh,760px); overflow:auto; overscroll-behavior:contain; border:1px solid var(--ds-line); border-radius:var(--radius-dialog); background:var(--ds-surface); color:var(--ds-ink); box-shadow:var(--shadow-floating); }
 @media(max-width:639px) { .ui-page-heading { align-items:start; flex-direction:column; gap:12px; } .ui-button { min-height:48px; } }
 
 
@@ -1070,6 +1070,7 @@ input:focus, select:focus, textarea:focus {
 .ui-field:focus { border-color:var(--control-focus); box-shadow:none; }
 .ui-field:disabled { cursor:not-allowed; opacity:.65; }
 .ui-field[aria-invalid="true"] { border-color:var(--danger); }
+.ui-field[aria-invalid="true"]:focus { border-color:var(--danger); }
 .ui-field[aria-invalid="true"]:focus-visible { outline-color:var(--danger); }
 textarea.ui-field { resize:vertical; }
 .ui-button-danger { color:var(--danger); border:1px solid var(--danger); background:var(--ds-surface); }
