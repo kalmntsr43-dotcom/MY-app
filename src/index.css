@@ -1159,6 +1159,12 @@ input:focus, select:focus, textarea:focus {
 .ui-button-secondary:hover:not(:disabled) { background:var(--control-soft); border-color:var(--control-focus); }
 .ui-button:focus-visible,.ui-field:focus-visible { outline:2px solid var(--control-focus); outline-offset:3px; box-shadow:none; }
 .ui-field:focus { border-color:var(--control-focus); box-shadow:none; }
+.ui-field:disabled { cursor:not-allowed; opacity:.65; }
+.ui-field[aria-invalid="true"] { border-color:var(--danger); }
+.ui-field[aria-invalid="true"]:focus-visible { outline-color:var(--danger); }
+textarea.ui-field { resize:vertical; }
+.ui-button-danger { color:var(--danger); border:1px solid var(--danger); background:var(--ds-surface); }
+.ui-button-danger:hover:not(:disabled) { background:color-mix(in srgb,var(--danger) 10%,var(--ds-surface)); }
 .ui-page-heading__eyebrow,:root.dark .ui-page-heading__eyebrow { color:var(--control-focus); }
 .workspace-shell[data-layout-mode="phone"] .workspace-more-overlay { display:block !important; }
 
