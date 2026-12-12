@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useEffectEvent } from 'react'
 
 export function useDialogFocus(
   openKey: string | null,
@@ -6,21 +6,24 @@ export function useDialogFocus(
   onEscape: () => void,
   getPreviousFocus?: () => HTMLElement | null,
 ) {
-  // Callbacks capture stable refs and state setters; the key identifies the dialog session.
+  const resolveDialog = useEffectEvent(getDialog)
+  const dismiss = useEffectEvent(onEscape)
+  const resolvePreviousFocus = useEffectEvent(() => getPreviousFocus?.())
+  // The key identifies the dialog session; callbacks read the latest committed state.
   useEffect(() => {
     if (!openKey) return
-    const dialog = getDialog()
+    const dialog = resolveDialog()
     if (!dialog) return
-    const previousFocus = getPreviousFocus?.() ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null)
+    const previousFocus = resolvePreviousFocus() ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null)
     const previousOverflow = document.body.style.overflow
     document.body.style.overflow = 'hidden'
-    const controls = () => Array.from(dialog.querySelectorAll<HTMLElement>('button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), a[href], [tabindex="0"]')).filter(element => element.tabIndex >= 0 && !element.matches(':disabled') && element.getClientRects().length > 0)
+    const controls = () => Array.from(dialog.querySelectorAll<HTMLElement>('button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), a[href], [tabindex="0"]')).filter(element => element.tabIndex >= 0 && !element.matches(':disabled') && element.getClientRects().length > 0 && getComputedStyle(element).visibility === 'visible' && !element.closest('[inert]'))
     ;(controls()[0] ?? dialog).focus({ preventScroll: true })
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         event.preventDefault()
         event.stopPropagation()
-        onEscape()
+        dismiss()
         return
       }
       if (event.key !== 'Tab') return
@@ -39,6 +42,5 @@ export function useDialogFocus(
       document.body.style.overflow = previousOverflow
       if (previousFocus?.isConnected) previousFocus.focus({ preventScroll: true })
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [openKey])
 }
