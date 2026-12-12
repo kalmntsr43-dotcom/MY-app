@@ -29,16 +29,36 @@ try {
     await page.goto('http://127.0.0.1:4173/tests/browser/')
     await page.waitForFunction(()=>typeof window.stage3Snapshot==='function')
     const initial = await page.evaluate(()=>window.stage3Snapshot())
-    for (const [id,label] of [['home','الرئيسية'],['products','المنتجات'],['sales','البيع'],['purchases','الشراء'],['inventory','المخزون'],['returns','المرتجع'],['cash','الصندوق'],['debt','الديون'],['reports','التقارير']]) {
+    // Wait for the destination heading, not a heading left over from the previous route.
+    const screens = [
+      ['home','الرئيسية','متجر الاختبار المعزول'],
+      ['products','المنتجات','المنتجات'],
+      ['sales','البيع','البيع السريع'],
+      ['purchases','الشراء','المشتريات والموردون'],
+      ['inventory','المخزون','المخزون والجرد'],
+      ['returns','المرتجع','المرتجعات والإلغاء'],
+      ['cash','الصندوق','الصندوق'],
+      ['debt','الديون','العملاء والديون'],
+      ['reports','التقارير','التقارير'],
+    ]
+    for (const [id,label,title] of screens) {
       await page.getByRole('link',{name:'اختبار '+label,exact:true}).click()
-      await page.getByRole('heading',{level:1}).waitFor()
-      await page.evaluate(()=>document.fonts.ready.then(()=>undefined))
+      const heading = page.getByRole('heading',{level:1,name:title,exact:true})
+      await heading.waitFor({state:'visible'})
+      await page.waitForFunction(() => !document.querySelector('[aria-busy="true"]') &&
+        !Array.from(document.querySelectorAll('[role="status"]')).some(element =>
+          /جار[ٍي]?\s*(?:تحميل|التحقق)/.test(element.textContent??'') ||
+          /تحميل/.test(element.getAttribute('aria-label')??'')))
+      await page.evaluate(async()=>{await document.fonts.ready; await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))})
+      assert.equal(await heading.innerText(),title,'Rendered screen must match screenshot identity')
       const measurement = await page.evaluate(()=>{
         const root = document.documentElement
         return {viewport:root.clientWidth,documentWidth:root.scrollWidth,overflow:Math.max(0,root.scrollWidth-root.clientWidth),heading:document.querySelector('h1')?.textContent?.trim(),direction:getComputedStyle(document.querySelector('main')??document.querySelector('.dashboard-page')??root).direction}
       })
+      assert.equal(measurement.heading,title,'Measured screen must match screenshot identity')
       observations.push({id,width,...measurement})
       await page.screenshot({path:join(output,id+'-'+width+'.png'),fullPage:true,animations:'disabled'})
+      assert.equal(await heading.isVisible(),true,'Screen must remain mounted after capture')
     }
     assert.deepEqual(await page.evaluate(()=>window.stage3Snapshot()),initial,'Discovery must not mutate seeded business records')
     assert.deepEqual(errors,[])

@@ -2580,7 +2580,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 .retail-report-refined :where(section[tabindex="-1"]) { scroll-margin-top:6rem; }
 .retail-report-refined :where(section[tabindex="-1"]):focus-visible { outline:2px solid var(--control-focus); outline-offset:3px; }
 :root[data-motion="off"] .retail-report-refined :where([class*="transition-"]) { transition:none !important; }
-:root[data-motion="off"] .retail-report-refined :where(.animate-pulse,.motion-safe\\:animate-pulse) { animation:none !important; }
+:root[data-motion="off"] .retail-report-refined :where(.animate-pulse,[class~="motion-safe:animate-pulse"]) { animation:none !important; }
 
 /* Retail-only layout rhythm; do not change shared restaurant screens. */
 .retail-layout-refined { --retail-section-gap:1.5rem; --retail-panel-padding:1rem; --retail-readable-muted:#53627A; }
@@ -2630,7 +2630,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 @media (hover:none) { .dashboard-shortcut:hover,.dashboard-metric:hover,.dashboard-primary-action:hover { transform:none !important; } }
 :root[data-motion="off"] :is(.dashboard-shortcut,.dashboard-metric,.dashboard-primary-action) { transition:none !important; transform:none !important; }
 :root[data-motion="off"] :is(.inventory-overview-grid > article,.inventory-overview-card,.inventory-category-card,.inventory-product-card,.page-reports section article) { transition:none !important; transform:none !important; }
-:root[data-motion="off"] .dashboard-page :is(.animate-pulse,.motion-safe\\:animate-pulse) { animation:none !important; }
+:root[data-motion="off"] .dashboard-page :is(.animate-pulse,[class~="motion-safe:animate-pulse"]) { animation:none !important; }
 :root[data-motion="off"] .dashboard-page :is(.dashboard-primary-action,.dashboard-shortcut,.dashboard-advanced-details) :where(svg,span,summary) { transition:none !important; }
 @media (prefers-reduced-motion:reduce) {
   .dashboard-page :is(.dashboard-primary-action,.dashboard-shortcut,.dashboard-advanced-details) :where(svg,span,summary) { transition:none !important; }

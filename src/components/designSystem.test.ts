@@ -47,3 +47,9 @@ it('measures the mobile navigation clearance instead of duplicating padding on n
   expect(css).toContain('.workspace-shell[data-layout-mode="phone"] #workspace-content')
   expect(css).not.toContain('.workspace-shell[data-layout-mode="phone"] main {')
 })
+
+it('matches the Tailwind motion-safe class without parsing it as a pseudo-class', () => {
+  const css = source('../index.css')
+  expect(css.match(/\[class~="motion-safe:animate-pulse"\]/g)).toHaveLength(2)
+  expect(css).not.toContain(String.raw`.motion-safe\\:animate-pulse`)
+})
