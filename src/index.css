@@ -1598,8 +1598,8 @@ input:focus, select:focus, textarea:focus {
   transform-style:preserve-3d;
   background:
     radial-gradient(ellipse at 82% 0%,rgba(142,221,242,.30),transparent 34%),
-    radial-gradient(ellipse at 12% 100%,rgba(109,92,232,.38),transparent 42%),
-    linear-gradient(118deg,#0B1428 0%,#14213D 42%,#145B66 76%,#174D62 100%) !important;
+    radial-gradient(ellipse at 12% 100%,rgba(8,127,121,.25),transparent 42%),
+    linear-gradient(118deg,#071F2A 0%,#092B39 42%,#145B66 76%,#174D62 100%) !important;
   border:1px solid rgba(206,229,255,.24);
   box-shadow:0 26px 65px rgba(12,25,54,.24), inset 0 1px 0 rgba(255,255,255,.18) !important;
 }
@@ -1624,7 +1624,7 @@ input:focus, select:focus, textarea:focus {
   position:relative;
   overflow:hidden;
   border:1px solid rgba(255,255,255,.7);
-  background:linear-gradient(135deg,#E2FBF6 0%,#BFEAF6 52%,#DAD5FF 100%) !important;
+  background:linear-gradient(135deg,#E2FBF6 0%,#C5F0E5 52%,#A9E6D6 100%) !important;
   box-shadow:0 12px 30px rgba(3,12,32,.22),inset 0 1px 0 rgba(255,255,255,.92) !important;
   transform:translateZ(26px);
 }
@@ -1644,7 +1644,7 @@ input:focus, select:focus, textarea:focus {
   transform-style:preserve-3d;
   backface-visibility:hidden;
   border-color:rgba(174,190,216,.62) !important;
-  background:linear-gradient(145deg,rgba(255,255,255,.98),rgba(244,248,255,.90)) !important;
+  background:linear-gradient(145deg,var(--ds-surface),var(--ds-surface-soft)) !important;
   box-shadow:0 3px 8px rgba(20,33,61,.035),0 13px 28px rgba(20,33,61,.07),inset 0 1px 0 rgba(255,255,255,.95) !important;
 }
 .dashboard-shortcut:hover,.dashboard-metric:hover {
@@ -1677,7 +1677,7 @@ input:focus, select:focus, textarea:focus {
 :root.dark .workspace-header { background:var(--ds-surface) !important; border-color:rgba(145,165,205,.17) !important; }
 :root.dark .workspace-sidebar { background:rgba(11,20,40,.88) !important; border-color:rgba(145,165,205,.14) !important; }
 :root.dark .dashboard-shortcut,:root.dark .dashboard-metric {
-  background:linear-gradient(145deg,rgba(25,40,69,.96),rgba(17,29,53,.96)) !important;
+  background:linear-gradient(145deg,var(--ds-surface),var(--ds-surface-soft)) !important;
   border-color:rgba(151,173,216,.19) !important;
   box-shadow:0 8px 22px rgba(0,0,0,.20),inset 0 1px 0 rgba(255,255,255,.055) !important;
 }
@@ -1687,8 +1687,8 @@ input:focus, select:focus, textarea:focus {
 :root.dark .dashboard-hero--signature {
   background:
     radial-gradient(ellipse at 82% 0%,rgba(142,221,242,.18),transparent 34%),
-    radial-gradient(ellipse at 12% 100%,rgba(109,92,232,.28),transparent 42%),
-    linear-gradient(118deg,#060D1B 0%,#101B35 44%,#10424F 100%) !important;
+    radial-gradient(ellipse at 12% 100%,rgba(8,127,121,.18),transparent 42%),
+    linear-gradient(118deg,#06151D 0%,#092B39 44%,#10424F 100%) !important;
 }
 @keyframes premium-ambient-drift {
   0% { transform:translate3d(-1%,0,0) scale(1); }
@@ -2744,3 +2744,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 :root[data-motion="off"] :is(.ui-button,.ui-field,.ui-button-spinner,.mobile-menu-sheet,.dashboard-orbit) { animation:none !important; transition:none !important; transform:none !important; }
 :root[data-motion="off"] { scroll-behavior:auto; }
 @media (prefers-reduced-motion:reduce) { :is(.ui-button,.ui-field,.ui-button-spinner,.mobile-menu-sheet,.dashboard-orbit) { animation:none !important; transition:none !important; transform:none !important; } }
+
+/* Touch devices do not retain decorative hover lifts after tapping. */
+@media (hover:none) { .dashboard-shortcut:hover,.dashboard-metric:hover,.dashboard-primary-action:hover { transform:none !important; } }
+:root[data-motion="off"] :is(.dashboard-shortcut,.dashboard-metric,.dashboard-primary-action) { transition:none !important; transform:none !important; }
