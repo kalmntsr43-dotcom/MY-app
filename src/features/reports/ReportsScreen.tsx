@@ -279,9 +279,9 @@ export function ReportsScreen({ store }: Props) {
               </div>
             </div>
             <div className="mt-5 flex flex-wrap gap-2 print:hidden" role="group" aria-label="إظهار خطوط الرسم">
-              <button type="button" aria-pressed={visibleTrend.sales} onClick={() => setVisibleTrend(value => ({ ...value, sales: !value.sales }))} className={`report-series-toggle ${visibleTrend.sales ? 'is-active report-series-sales' : ''}`}><span/>المبيعات</button>
-              <button type="button" aria-pressed={visibleTrend.expenses} onClick={() => setVisibleTrend(value => ({ ...value, expenses: !value.expenses }))} className={`report-series-toggle ${visibleTrend.expenses ? 'is-active report-series-expenses' : ''}`}><span/>المصروفات</button>
-              <button type="button" aria-pressed={visibleTrend.profit} disabled={!report.profitAvailable} onClick={() => setVisibleTrend(value => ({ ...value, profit: !value.profit }))} className={`report-series-toggle ${visibleTrend.profit ? 'is-active report-series-profit' : ''}`}><span/>الربح التقديري</button>
+              <button type="button" aria-pressed={visibleTrend.sales} disabled={visibleTrend.sales && !visibleTrend.expenses && !visibleTrend.profit} onClick={() => setVisibleTrend(value => ({ ...value, sales: !value.sales }))} className={`report-series-toggle ${visibleTrend.sales ? 'is-active report-series-sales' : ''}`}><span/>المبيعات</button>
+              <button type="button" aria-pressed={visibleTrend.expenses} disabled={visibleTrend.expenses && !visibleTrend.sales && !visibleTrend.profit} onClick={() => setVisibleTrend(value => ({ ...value, expenses: !value.expenses }))} className={`report-series-toggle ${visibleTrend.expenses ? 'is-active report-series-expenses' : ''}`}><span/>المصروفات</button>
+              <button type="button" aria-pressed={visibleTrend.profit} disabled={!report.profitAvailable || (visibleTrend.profit && !visibleTrend.sales && !visibleTrend.expenses)} onClick={() => setVisibleTrend(value => ({ ...value, profit: !value.profit }))} className={`report-series-toggle ${visibleTrend.profit ? 'is-active report-series-profit' : ''}`}><span/>الربح التقديري</button>
             </div>
             {trendPoints.length === 0 ? (
               <p className="mt-5 rounded-2xl border border-dashed border-slate-300 p-8 text-center text-sm text-slate-500">لا توجد بيانات زمنية لهذه الفترة.</p>
