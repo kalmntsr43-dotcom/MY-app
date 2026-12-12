@@ -71,6 +71,7 @@ export function RestaurantScreen({ store }: Props) {
   const [busy, setBusy] = useState(false)
   const actionLock = useRef(false)
   const settlementDialogRef = useRef<HTMLElement>(null)
+  const settlementCloseRef = useRef<HTMLButtonElement>(null)
   const addonDialogRef = useRef<HTMLElement>(null)
   const activeDialog = settlementOrder ? 'settlement' : addonSelection ? 'addon' : null
   useEffect(() => {
@@ -87,7 +88,7 @@ export function RestaurantScreen({ store }: Props) {
         event.preventDefault()
         event.stopPropagation()
         if (activeDialog === 'settlement') {
-          if (!actionLock.current && !dialog.querySelector('button:disabled')) setSettlementOrder(null)
+          if (!actionLock.current && settlementCloseRef.current?.disabled === false) setSettlementOrder(null)
         } else setAddonSelection(null)
         return
       }
@@ -705,13 +706,13 @@ export function RestaurantScreen({ store }: Props) {
       </section>}
       {settlementOrder && (
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/55 p-3 sm:items-center" role="presentation">
-          <section ref={settlementDialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="restaurant-settlement-title" className="ui-dialog p-5">
+          <section ref={settlementDialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="restaurant-settlement-title" aria-describedby="restaurant-settlement-description" className="ui-dialog p-5">
             <div className="flex items-start justify-between gap-3">
               <div>
                 <h2 id="restaurant-settlement-title" className="text-lg font-black text-[var(--ds-ink)]">تحصيل فاتورة المطعم</h2>
-                <p className="mt-1 text-sm text-[var(--ds-muted)]">الطلب #{settlementOrder.orderNumber} · الإجمالي {money(settlementOrder.totalYer)}</p>
+                <p id="restaurant-settlement-description" className="mt-1 text-sm text-[var(--ds-muted)]">الطلب #{settlementOrder.orderNumber} · الإجمالي {money(settlementOrder.totalYer)}</p>
               </div>
-              <button type="button" disabled={busy} onClick={() => setSettlementOrder(null)} className="ui-button ui-button-secondary text-sm">إغلاق</button>
+              <button ref={settlementCloseRef} type="button" disabled={busy} onClick={() => setSettlementOrder(null)} className="ui-button ui-button-secondary text-sm">إغلاق</button>
             </div>
             <label className="mt-4 block space-y-1 text-sm font-bold text-[var(--ds-ink)]">المبلغ المستلم نقداً · ر.ي
               <input className={inputClass} inputMode="numeric" value={settlementCashPaid} disabled={busy} onChange={(event) => setSettlementCashPaid(event.target.value)} />
@@ -738,11 +739,11 @@ export function RestaurantScreen({ store }: Props) {
       )}
       {addonSelection && (
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/55 p-3 sm:items-center" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setAddonSelection(null) }}>
-          <section ref={addonDialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="restaurant-addon-title" className="ui-dialog p-5">
+          <section ref={addonDialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="restaurant-addon-title" aria-describedby="restaurant-addon-description" className="ui-dialog p-5">
             <div className="flex items-start justify-between gap-3">
               <div>
                 <h2 id="restaurant-addon-title" className="text-lg font-black text-[var(--ds-ink)]">إضافات الطلب</h2>
-                <p className="mt-1 text-sm text-[var(--ds-muted)]">{addonSelection.item.name} — {addonSelection.portion.label}</p>
+                <p id="restaurant-addon-description" className="mt-1 text-sm text-[var(--ds-muted)]">{addonSelection.item.name} — {addonSelection.portion.label}</p>
               </div>
               <button type="button" onClick={() => setAddonSelection(null)} className="ui-button ui-button-secondary text-sm">إغلاق</button>
             </div>
