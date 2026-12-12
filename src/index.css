@@ -1030,9 +1030,10 @@ input:focus, select:focus, textarea:focus {
 .workspace-shell[data-layout-mode="desktop"] .workspace-sidebar {
   display: flex !important;
   position: sticky;
-  top: 68px;
+  top: var(--workspace-header-height,68px);
   width: 272px;
-  height: calc(100vh - 68px);
+  height: calc(100vh - var(--workspace-header-height,68px));
+  height: calc(100dvh - var(--workspace-header-height,68px));
   flex: 0 0 272px;
 }
 .workspace-shell[data-layout-mode="desktop"] .mobile-bottom-nav {
