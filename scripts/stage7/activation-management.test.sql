@@ -26,7 +26,7 @@ select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000001002'
 select is((select subscription_until from public.get_my_account_access()),now()+interval '60 days','disabling code does not revoke granted time');
 select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000001001',true);
 select throws_ok($$select public.set_account_access_status('00000000-0000-4000-8000-000000001001','blocked')$$,'42501','حساب مسؤول النظام محمي من الإيقاف.','administrator cannot block own account');
-select throws_ok($select public.set_account_access_status('00000000-0000-4000-8000-000000001004','blocked')$,'42501','حساب مسؤول النظام محمي من الإيقاف.','administrator cannot block another administrator');
+select throws_ok($sql$select public.set_account_access_status('00000000-0000-4000-8000-000000001004','blocked')$sql$,'42501','حساب مسؤول النظام محمي من الإيقاف.','administrator cannot block another administrator');
 reset role;
 update public.account_access set status='blocked' where user_id='00000000-0000-4000-8000-000000001004';
 set local role authenticated;
