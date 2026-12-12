@@ -106,7 +106,7 @@ export function HomeDashboard({ store }: Props) {
           </div>
           <NavLink to="/pos" className="dashboard-primary-action group inline-flex min-h-14 shrink-0 items-center justify-center gap-3 rounded-2xl bg-[#F7E8D9] px-6 text-base font-black text-[#183A42] shadow-[0_12px_28px_rgba(0,0,0,.16)] transition hover:-translate-y-1 hover:bg-white focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-white">
             <span className="grid h-8 w-8 place-items-center rounded-xl bg-[#183A42] text-white"><ShoppingCart size={17}/></span>
-            بيع جديد
+            ابدأ البيع الآن
             <ArrowLeft size={18} className="transition-transform group-hover:-translate-x-1"/>
           </NavLink>
         </div>
