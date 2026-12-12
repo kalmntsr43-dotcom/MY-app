@@ -308,7 +308,7 @@ export function InventoryScreen({ store }: Props) {
               const quantity = stock?.quantity ?? product.quantity
               const hasVariants = (stock?.variantCount ?? 0) > 0
               return (
-                <article key={product.id} className={`inventory-product-card rounded-2xl border bg-white p-5 shadow-sm transition duration-150 hover:-translate-y-0.5 hover:shadow-md dark:bg-[#10243A] ${stock?.isLowStock ? 'border-amber-400 bg-amber-50 dark:bg-amber-950/20' : 'border-slate-200 dark:border-slate-700'}`}>
+                <article key={product.id} data-low-stock={stock?.isLowStock ? "true" : undefined} className="inventory-product-card min-w-0 rounded-2xl border p-5">
                   <h3 className="font-bold">{product.name}</h3>
                   <p className="mt-2 text-lg">{quantity.toLocaleString('en-US')} {unitLabel(product.unit)}</p>
                   {hasVariants && <p className="mt-1 text-xs text-slate-500">{stock?.variantCount} خيار نشط · قيمة المخزون {formatMoney(stock?.stockValue ?? 0)}</p>}
