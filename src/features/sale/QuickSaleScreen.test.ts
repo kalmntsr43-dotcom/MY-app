@@ -132,3 +132,20 @@ describe('retail checkout visibility', () => {
     expect(source).toContain('cart?.focus({ preventScroll: true })')
   })
 })
+
+
+describe('retail variant dialog responsive layout', () => {
+  it('bounds dialog height and keeps the close control outside the scrollable options', () => {
+    const start = source.indexOf('{variantPickerProduct && (')
+    const end = source.indexOf('<main className="quick-sale-page', start)
+    const dialog = source.slice(start, end)
+    expect(start).toBeGreaterThan(-1)
+    expect(end).toBeGreaterThan(start)
+    expect(dialog).toContain('max-h-[85dvh]')
+    expect(dialog).toContain('overflow-y-auto')
+    expect(dialog).toContain('grid-cols-1')
+    expect(dialog).toContain('sm:grid-cols-2')
+    expect(dialog.indexOf('onClick={() => setVariantPickerProduct(null)}')).toBeGreaterThan(-1)
+    expect(dialog.indexOf('onClick={() => setVariantPickerProduct(null)}')).toBeLessThan(dialog.indexOf('overflow-y-auto'))
+  })
+})
