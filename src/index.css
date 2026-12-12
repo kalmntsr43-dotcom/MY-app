@@ -1459,3 +1459,44 @@ input:focus, select:focus, textarea:focus {
   .dashboard-shortcut, .dashboard-metric { transition: none !important; }
   .dashboard-shortcut:hover, .dashboard-metric:hover { transform: none !important; }
 }
+
+
+/* Reports — interactive editorial chart language. */
+.report-chart-panel {
+  background:
+    radial-gradient(ellipse at 92% 0%, color-mix(in srgb, var(--ds-brand) 7%, transparent), transparent 42%),
+    var(--ds-surface) !important;
+  border-color: var(--ds-line) !important;
+  box-shadow: var(--ds-shadow-1) !important;
+}
+.report-series-toggle {
+  display: inline-flex; min-height: 38px; align-items: center; gap: 8px;
+  border: 1px solid var(--ds-line); border-radius: 999px;
+  padding: 0 13px; color: var(--ds-muted); background: var(--ds-surface);
+  font-size: 12px; font-weight: 750;
+  transition: background-color var(--motion-fast) ease, border-color var(--motion-fast) ease, color var(--motion-fast) ease, transform var(--motion-fast) ease;
+}
+.report-series-toggle > span { width: 8px; height: 8px; border-radius: 50%; background: currentColor; opacity: .45; }
+.report-series-toggle.is-active { color: var(--ds-ink); border-color: color-mix(in srgb, var(--ds-brand) 32%, var(--ds-line)); background: var(--ds-surface-soft); }
+.report-series-toggle.is-active > span { opacity: 1; }
+.report-series-sales > span { background: #2C8B72; }
+.report-series-expenses > span { background: #C18A48; }
+.report-series-profit > span { background: #6379B5; }
+.report-series-toggle:active { transform: scale(.97); }
+.report-series-toggle:focus-visible { outline: 2px solid var(--ds-brand); outline-offset: 3px; }
+.report-series-toggle:disabled { opacity: .42; cursor: not-allowed; }
+.report-trend-svg { overflow: visible; color: var(--ds-muted); }
+.report-trend-svg polyline { stroke-dasharray: 1200; stroke-dashoffset: 0; animation: report-line-reveal 850ms var(--ease-out-premium) both; }
+.report-trend-svg circle { transition: r 140ms ease, opacity 140ms ease; cursor: crosshair; }
+.report-trend-svg circle:hover { r: 7px; }
+@keyframes report-line-reveal { from { stroke-dashoffset: 1200; opacity: .3; } to { stroke-dashoffset: 0; opacity: 1; } }
+:root.dark .report-chart-panel { background: radial-gradient(ellipse at 92% 0%, rgba(143,200,179,.08), transparent 42%), var(--ds-surface) !important; }
+@media (prefers-reduced-motion: reduce) {
+  .report-trend-svg polyline { animation: none !important; }
+  .report-series-toggle, .report-trend-svg circle { transition: none !important; }
+}
+@media print {
+  .report-series-toggle { display: none !important; }
+  .report-chart-scroll { overflow: visible !important; }
+  .report-trend-svg { min-width: 0 !important; }
+}
