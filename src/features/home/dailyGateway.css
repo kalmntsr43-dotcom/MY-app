@@ -33,6 +33,8 @@
 .daily-gateway-icon[data-kind="purchase"] { --icon-top:#e3efff; --icon-bottom:#a9c8ee; --icon-depth:#80a5d3; --icon-ink:#254e83; }
 .daily-gateway-icon[data-kind="stock"] { --icon-top:#f0e7ff; --icon-bottom:#cbb5ec; --icon-depth:#aa91d0; --icon-ink:#52377e; }
 .daily-gateway-icon[data-kind="return"] { --icon-top:#eef1f5; --icon-bottom:#bccbdc; --icon-depth:#99aabe; --icon-ink:#344c64; }
+.daily-gateway-icon[data-kind="kitchen"] { --icon-top:#ffeeda; --icon-bottom:#e8bb8d; --icon-depth:#c39465; --icon-ink:#754013; }
+.daily-gateway-icon[data-kind="menu"] { --icon-top:#e7edff; --icon-bottom:#b7c3ea; --icon-depth:#899bc9; --icon-ink:#334a80; }
 .daily-gateway-icon[data-kind="products"] { --icon-top:#e4f5f7; --icon-bottom:#a4d6df; --icon-depth:#77b5c4; --icon-ink:#245c69; }
 .daily-gateway-card--primary .daily-gateway-icon { width:62px; height:62px; }
 .daily-gateway-card--primary .daily-gateway-icon svg { width:33px; height:33px; }
