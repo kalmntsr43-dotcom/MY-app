@@ -231,7 +231,7 @@ export function CashScreen({ store }: Props) {
           </label>
           <div className="grid grid-cols-2 gap-2 self-end">
             <button type="button" disabled={savingAction !== null} aria-busy={savingAction === 'expense'} className="ui-button ui-button-primary " onClick={() => void addExpense(false)}>{savingAction === 'expense' && <span className="ui-button-spinner" aria-hidden="true" />}{savingAction === 'expense' ? 'جارٍ الحفظ...' : 'تسجيل مصروف'}</button>
-            <button type="button" disabled={savingAction !== null} className="min-h-12 rounded-xl border border-red-200 bg-red-50 px-4 text-sm font-bold text-red-700 transition hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-50 dark:border-red-900/50 dark:bg-red-950/30 dark:text-red-200" onClick={() => void addExpense(true)}>{savingAction === 'withdrawal' ? 'جارٍ الحفظ...' : 'سحب شخصي'}</button>
+            <button type="button" disabled={savingAction !== null} aria-busy={savingAction === 'withdrawal'} className="ui-button border border-red-200 bg-red-50 text-red-700 hover:bg-red-100 dark:border-red-900/50 dark:bg-red-950/30 dark:text-red-200" onClick={() => void addExpense(true)}>{savingAction === 'withdrawal' && <span className="ui-button-spinner" aria-hidden="true" />}{savingAction === 'withdrawal' ? 'جارٍ الحفظ...' : 'سحب شخصي'}</button>
           </div>
         </div>
       </section>
@@ -266,7 +266,7 @@ export function CashScreen({ store }: Props) {
       <section className="mt-7">
         <div className="mb-3 flex items-center justify-between gap-3">
           <div><h2 className="font-bold text-[#16324F] dark:text-slate-100">حركات الصندوق</h2><p className="mt-1 text-xs text-slate-500 dark:text-slate-400">سجل واضح لكل مبلغ دخل أو خرج</p></div>
-          <div className="flex items-center gap-2"><span className="rounded-full bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-600 dark:bg-white/5 dark:text-slate-300">{displayedMovements.length} حركة</span><button type="button" onClick={() => void reload()} className="min-h-10 rounded-lg border border-slate-200 px-3 text-xs font-bold dark:border-slate-700">تحديث الحركات</button></div>
+          <div className="flex items-center gap-2"><span className="rounded-full bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-600 dark:bg-white/5 dark:text-slate-300">{displayedMovements.length} حركة</span><button type="button" onClick={() => void reload()} className="ui-button ui-button-secondary text-xs">تحديث الحركات</button></div>
         </div>
         {store.activity !== 'restaurant' && movements.length > 0 && (
           <div className="mb-3 flex flex-wrap gap-2" role="group" aria-label="تصفية حركات الصندوق">
