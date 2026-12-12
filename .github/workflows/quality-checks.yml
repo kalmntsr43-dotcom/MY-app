@@ -43,6 +43,8 @@ jobs:
         env:
           DESIGN_DISCOVERY_BUILD: '1'
         run: npm run build
+      - name: Measure legacy source influence on generated CSS (temporary copy only)
+        run: node scripts/design-legacy-css-audit.mjs | tee -a "$GITHUB_STEP_SUMMARY"
 
   browser-stage3:
     runs-on: ubuntu-24.04
