@@ -59,13 +59,13 @@ export function PendingOperationIntents({ intents, onDiscard, onAcknowledge }: P
       <ul className="mt-3 space-y-2">
         {intents.map((intent) => (
           <li key={intent.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-white/80 p-3 dark:bg-slate-900/60">
-            <span className="text-sm font-semibold text-slate-800 dark:text-slate-100">{labels[intent.operationType] ?? intent.operationType} · {new Date(intent.updatedAt).toLocaleString('ar')}</span>
-            <div className="flex items-center gap-2">
-              <span className="text-xs text-slate-500">{intent.executionState === 'completed' ? 'حُفظت محلياً' : intent.executionState === 'needs_review' ? 'المحاولة أعادت خطأ؛ يلزم التحقق قبل الحذف' : 'حالة غير مؤكدة؛ أعد المحاولة بالمفتاح الأصلي'}</span>
+            <span className="min-w-0 break-words text-sm font-semibold text-[var(--ds-ink)]">{labels[intent.operationType] ?? intent.operationType} · {new Date(intent.updatedAt).toLocaleString('ar')}</span>
+            <div className="flex min-w-0 flex-wrap items-center gap-2">
+              <span className="min-w-0 break-words text-xs leading-5 text-[var(--ds-muted)]">{intent.executionState === 'completed' ? 'حُفظت محلياً' : intent.executionState === 'needs_review' ? 'المحاولة أعادت خطأ؛ يلزم التحقق قبل الحذف' : 'حالة غير مؤكدة؛ أعد المحاولة بالمفتاح الأصلي'}</span>
               {intent.executionState === 'completed' ? (
-                <button type="button" disabled={discardingId === intent.id} onClick={() => { void acknowledge(intent) }} className="min-h-9 rounded-lg border border-emerald-300 px-3 text-sm font-bold text-emerald-800 disabled:opacity-40 dark:border-emerald-800 dark:text-emerald-300">{discardingId === intent.id ? 'جارٍ التأكيد…' : 'تأكيد استلام النتيجة'}</button>
+                <button type="button" aria-busy={discardingId === intent.id} disabled={discardingId === intent.id} onClick={() => { void acknowledge(intent) }} className="ui-button ui-button-secondary text-sm">{discardingId === intent.id ? 'جارٍ التأكيد…' : 'تأكيد استلام النتيجة'}</button>
               ) : (
-                <button type="button" disabled={discardingId === intent.id || intent.executionState !== 'needs_review'} onClick={() => { void discard(intent) }} className="min-h-9 rounded-lg border border-red-300 px-3 text-sm font-bold text-red-700 disabled:cursor-not-allowed disabled:opacity-40 hover:bg-red-50 dark:border-red-800 dark:text-red-300">{discardingId === intent.id ? 'جارٍ التحقق…' : 'حذف بعد التحقق'}</button>
+                <button type="button" aria-busy={discardingId === intent.id} disabled={discardingId === intent.id || intent.executionState !== 'needs_review'} onClick={() => { void discard(intent) }} className="ui-button border border-red-300 text-sm text-red-700 hover:bg-red-50 dark:border-red-800 dark:text-red-300 dark:hover:bg-red-950/40">{discardingId === intent.id ? 'جارٍ التحقق…' : 'حذف بعد التحقق'}</button>
               )}
             </div>
           </li>
