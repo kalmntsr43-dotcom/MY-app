@@ -38,3 +38,12 @@ it('uses one reusable icon component across the remaining workspace screens', ()
   const inventory = readFileSync(resolve(process.cwd(), 'src/features/inventory/InventoryScreen.tsx'), 'utf8')
   expect(inventory).toContain("loading || loadError ? '—' : formatMoney(totalStockValue)")
 })
+
+it('measures the mobile navigation clearance instead of duplicating padding on nested screens', () => {
+  const workspace = source('../ShopWorkspace.tsx')
+  const css = source('../index.css')
+  expect(workspace).toContain('observer?.observe(bottomNav)')
+  expect(workspace).toContain('--workspace-bottom-height')
+  expect(css).toContain('.workspace-shell[data-layout-mode="phone"] #workspace-content')
+  expect(css).not.toContain('.workspace-shell[data-layout-mode="phone"] main {')
+})

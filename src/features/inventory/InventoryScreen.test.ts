@@ -31,3 +31,21 @@ describe('فصل أخطاء تحميل المخزون عن أخطاء عمليا
     expect(source).toContain("filter((variant) => !variant.archived)")
   })
 })
+
+describe('inventory interaction safeguards', () => {
+  it('locks account selection and quantities during recovery or save', () => {
+    expect(source).toContain('const draftLocked = busy || !dataReady || !recoveryReady || Boolean(pendingInventoryAction)')
+    expect(source).toContain('disabled={draftLocked} value={productId}')
+    expect(source).toContain('disabled={draftLocked} value={variantId}')
+    expect(source).toContain("await assertOriginalInventoryIntent('stock-count', command)")
+    expect(source).toContain("await assertOriginalInventoryIntent('inventory-damage', command)")
+    expect(source).toContain('original?.id !== latest.id')
+  })
+  it('guards both actions with real data and selected stock unit', () => {
+    expect(source).toContain('if (actionLock.current || !canCount) return')
+    expect(source).toContain('if (actionLock.current || !canDamage) return')
+    expect(source).toContain('disabled={!canCount}')
+    expect(source).toContain('disabled={!canDamage}')
+    expect(source).toContain('if (revision !== loadRevision.current) return')
+  })
+})

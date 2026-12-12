@@ -967,9 +967,9 @@ input:focus, select:focus, textarea:focus {
 .workspace-shell[data-layout-mode="phone"] .mobile-bottom-nav > div {
   grid-template-columns: repeat(5, minmax(0, 1fr));
 }
-.workspace-shell[data-layout-mode="phone"] main {
+.workspace-shell[data-layout-mode="phone"] #workspace-content {
   min-width: 0;
-  padding-bottom: calc(6rem + env(safe-area-inset-bottom));
+  padding-bottom: max(calc(6rem + env(safe-area-inset-bottom)),calc(var(--workspace-bottom-height,0px) + 1rem));
 }
 .workspace-shell[data-layout-mode="desktop"] {
   width: 100%;
@@ -992,7 +992,7 @@ input:focus, select:focus, textarea:focus {
 .workspace-shell[data-layout-mode="desktop"] .mobile-bottom-nav {
   display: none !important;
 }
-.workspace-shell[data-layout-mode="desktop"] main {
+.workspace-shell[data-layout-mode="desktop"] #workspace-content {
   flex: 1 1 0%;
   min-width: 0;
   padding-bottom: 2rem;
@@ -1007,7 +1007,7 @@ input:focus, select:focus, textarea:focus {
   overflow-x: auto;
 }
 @media (max-width: 1023px) {
-  .workspace-shell[data-layout-mode="desktop"] main {
+  .workspace-shell[data-layout-mode="desktop"] #workspace-content {
     padding-bottom: calc(6rem + env(safe-area-inset-bottom));
   }
 }
@@ -2685,7 +2685,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 #workspace-content :where(section[id][tabindex="-1"],div[id][tabindex="-1"],details[id][tabindex="-1"]) {
   scroll-margin-block-start:calc(var(--workspace-header-height,68px) + 16px);
 }
-#workspace-content :where(section[id][tabindex="-1"],div[id][tabindex="-1"]):focus-visible {
+#workspace-content :where(section[id][tabindex="-1"],div[id][tabindex="-1"],details[id][tabindex="-1"]):focus-visible {
   outline:2px solid var(--control-focus); outline-offset:3px;
 }
 @media (prefers-reduced-motion:reduce) {

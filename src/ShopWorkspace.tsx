@@ -492,21 +492,28 @@ export default function ShopWorkspace({ offlineAccess, onOfflineLock }: {
   const mobilePrimary = store?.role==='cashier' ? ['/pos','/debts','/staff-invitations'] : store?.activity === 'restaurant' ? restaurantMobilePrimary : retailMobilePrimary
   const hasMoreActive = visibleNavigation.some((item) => !mobilePrimary.includes(item.to) && item.to === location.pathname)
   const headerRef = useRef<HTMLElement>(null)
+  const bottomNavRef = useRef<HTMLElement>(null)
   useEffect(() => {
     const header = headerRef.current
     const shell = header?.closest<HTMLElement>(".workspace-shell")
     if (!header || !shell) return
-    const update = () => shell.style.setProperty("--workspace-header-height", `${header.offsetHeight}px`)
+    const bottomNav = bottomNavRef.current
+    const update = () => {
+      shell.style.setProperty("--workspace-header-height", `${header.offsetHeight}px`)
+      shell.style.setProperty("--workspace-bottom-height", `${bottomNav?.offsetHeight ?? 0}px`)
+    }
     update()
     const observer = typeof ResizeObserver !== "undefined" ? new ResizeObserver(update) : null
     observer?.observe(header)
+    if (bottomNav) observer?.observe(bottomNav)
     window.addEventListener("resize", update)
     return () => {
       observer?.disconnect()
       window.removeEventListener("resize", update)
       shell.style.removeProperty("--workspace-header-height")
+      shell.style.removeProperty("--workspace-bottom-height")
     }
-  }, [loading, error, store])
+  }, [loading, error, store, layoutMode])
 
   if (loading) return <LoadingWorkspace />
   if (error) return <WorkspaceError message={error} retry={() => void loadStore()} signOut={() => void handleSignOut()} />
@@ -693,7 +700,7 @@ export default function ShopWorkspace({ offlineAccess, onOfflineLock }: {
         </main>
       </div>
 
-      <nav aria-label="التنقل السريع" className="mobile-bottom-nav fixed inset-x-0 bottom-0 z-40 border-t border-slate-200/90 bg-white/95 px-2 pb-[max(env(safe-area-inset-bottom),8px)] pt-2 backdrop-blur lg:hidden">
+      <nav ref={bottomNavRef} aria-label="التنقل السريع" className="mobile-bottom-nav fixed inset-x-0 bottom-0 z-40 border-t border-slate-200/90 bg-white/95 px-2 pb-[max(env(safe-area-inset-bottom),8px)] pt-2 backdrop-blur lg:hidden">
         <div className="mx-auto grid max-w-xl grid-cols-5 gap-1">
           {visibleNavigation.filter((item) => mobilePrimary.includes(item.to)).map((item) => {
             const Icon = item.icon
@@ -713,7 +720,7 @@ export default function ShopWorkspace({ offlineAccess, onOfflineLock }: {
 
       {moreVisible && (
         <div className="workspace-more-overlay fixed inset-0 z-50 bg-slate-950/35 lg:hidden" onClick={() => setMoreOpen(false)}>
-          <section ref={moreDialogRef} tabIndex={-1} id="mobile-more-menu" role="dialog" aria-modal="true" aria-labelledby="mobile-more-title" className="mobile-menu-sheet absolute inset-x-3 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] max-h-[72vh] supports-[height:100dvh]:max-h-[72dvh] overflow-y-auto rounded-[24px] border border-slate-200 bg-white p-4 shadow-[0_18px_55px_rgba(15,34,56,0.18)]" onClick={(event) => event.stopPropagation()}>
+          <section ref={moreDialogRef} tabIndex={-1} id="mobile-more-menu" role="dialog" aria-modal="true" aria-labelledby="mobile-more-title" className="mobile-menu-sheet absolute inset-x-3 bottom-[calc(var(--workspace-bottom-height,5.5rem)+0.75rem)] max-h-[72vh] supports-[height:100dvh]:max-h-[72dvh] overflow-y-auto rounded-[24px] border border-slate-200 bg-white p-4 shadow-[0_18px_55px_rgba(15,34,56,0.18)]" onClick={(event) => event.stopPropagation()}>
             <div className="mb-3 flex items-center justify-between gap-3">
               <div>
                 <h2 id="mobile-more-title" className="break-words font-black text-[var(--ds-ink)]">كل أقسام المحل</h2>
