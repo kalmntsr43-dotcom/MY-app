@@ -74,7 +74,7 @@ const navigationGroups = [
       { to: '/reports', label: 'التقارير', mobile: 'التقارير', icon: BarChart3 },
       { to: '/employees', label: 'الموظفون والأجور', mobile: 'الموظفون', icon: Users },
       { to: '/settings', label: 'إعدادات المحل', mobile: 'الإعدادات', icon: Settings },
-      { to: '/staff-invitations', label: 'دعوات المحلات', mobile: 'الدعوات', icon: Users },
+      { to: '/staff-invitations', label: 'دعوات الانضمام', mobile: 'الدعوات', icon: Users },
     ],
   },
 ]
