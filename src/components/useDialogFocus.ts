@@ -1,5 +1,8 @@
 import { useEffect, useEffectEvent } from 'react'
 
+const dialogStack: HTMLElement[] = []
+let originalBodyOverflow = ''
+
 export function useDialogFocus(
   openKey: string | null,
   getDialog: () => HTMLElement | null,
@@ -15,11 +18,13 @@ export function useDialogFocus(
     const dialog = resolveDialog()
     if (!dialog) return
     const previousFocus = resolvePreviousFocus() ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null)
-    const previousOverflow = document.body.style.overflow
+    if (dialogStack.length === 0) originalBodyOverflow = document.body.style.overflow
+    dialogStack.push(dialog)
     document.body.style.overflow = 'hidden'
-    const controls = () => Array.from(dialog.querySelectorAll<HTMLElement>('button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), a[href], [tabindex="0"]')).filter(element => element.tabIndex >= 0 && !element.matches(':disabled') && element.getClientRects().length > 0 && getComputedStyle(element).visibility === 'visible' && !element.closest('[inert]'))
+    const controls = () => Array.from(dialog.querySelectorAll<HTMLElement>('button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), a[href], summary, [contenteditable="true"], [tabindex]')).filter(element => element.tabIndex >= 0 && !element.matches(':disabled') && element.getClientRects().length > 0 && getComputedStyle(element).visibility === 'visible' && !element.closest('[inert]'))
     ;(controls()[0] ?? dialog).focus({ preventScroll: true })
     const onKeyDown = (event: KeyboardEvent) => {
+      if (dialogStack[dialogStack.length - 1] !== dialog || event.defaultPrevented || event.isComposing) return
       if (event.key === 'Escape') {
         event.preventDefault()
         event.stopPropagation()
@@ -39,8 +44,17 @@ export function useDialogFocus(
     document.addEventListener('keydown', onKeyDown, true)
     return () => {
       document.removeEventListener('keydown', onKeyDown, true)
-      document.body.style.overflow = previousOverflow
-      if (previousFocus?.isConnected) previousFocus.focus({ preventScroll: true })
+      const index = dialogStack.lastIndexOf(dialog)
+      const wasTop = index === dialogStack.length - 1
+      if (index >= 0) dialogStack.splice(index, 1)
+      if (dialogStack.length === 0) document.body.style.overflow = originalBodyOverflow
+      if (!wasTop) return
+      const nextDialog = dialogStack[dialogStack.length - 1]
+      if (previousFocus?.isConnected && (!nextDialog || nextDialog.contains(previousFocus))) {
+        previousFocus.focus({ preventScroll: true })
+      } else if (nextDialog?.isConnected) {
+        nextDialog.focus({ preventScroll: true })
+      }
     }
   }, [openKey])
 }
