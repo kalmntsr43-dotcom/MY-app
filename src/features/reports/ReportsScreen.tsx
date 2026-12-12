@@ -234,7 +234,7 @@ export function ReportsScreen({ store }: Props) {
           <p className="mt-2 max-w-xl text-sm leading-7 text-slate-500 dark:text-slate-400">افهم حركة البيع والنقد والربح من ملخص واحد، ثم راجع التفاصيل عند الحاجة.</p>
         </div>
         <div className="report-actions flex flex-wrap gap-2 print:hidden">
-          <button type="button" onClick={exportCsv} disabled={!report || loading} className="ui-button ui-button-secondary"><Download size={17}/> تصدير CSV</button>
+          <button type="button" onClick={exportCsv} disabled={!report || loading} className="ui-button ui-button-secondary"><Download size={17} aria-hidden="true"/> تصدير CSV</button>
           <button type="button" onClick={printReport} disabled={!report || loading} className="ui-button ui-button-secondary">طباعة التقرير</button>
           <button type="button" onClick={() => void shareReport()} disabled={!report || loading} className="ui-button ui-button-secondary">مشاركة الملخص</button>
         </div>
@@ -265,7 +265,7 @@ export function ReportsScreen({ store }: Props) {
 
       {loading ? (
         <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4" role="status" aria-label="جارٍ تحميل التقرير" aria-live="polite">
-          {[1, 2, 3, 4].map((item) => <div key={item} className="h-28 animate-pulse rounded-2xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-[#10243A]"/> )}
+          {[1, 2, 3, 4].map((item) => <div key={item} aria-hidden="true" className="h-28 motion-safe:animate-pulse rounded-2xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-[#10243A]"/> )}
         </div>
       ) : report ? (
         <>
@@ -336,9 +336,9 @@ export function ReportsScreen({ store }: Props) {
               </div>
             </div>
             <div className="mt-5 flex flex-wrap gap-2 print:hidden" role="group" aria-label="إظهار خطوط الرسم">
-              <button type="button" aria-pressed={visibleTrend.sales} disabled={visibleTrend.sales && !visibleTrend.expenses && !visibleTrend.profit} onClick={() => setVisibleTrend(value => ({ ...value, sales: !value.sales }))} className={`report-series-toggle ${visibleTrend.sales ? 'is-active report-series-sales' : ''}`}><span/>المبيعات</button>
-              <button type="button" aria-pressed={visibleTrend.expenses} disabled={visibleTrend.expenses && !visibleTrend.sales && !visibleTrend.profit} onClick={() => setVisibleTrend(value => ({ ...value, expenses: !value.expenses }))} className={`report-series-toggle ${visibleTrend.expenses ? 'is-active report-series-expenses' : ''}`}><span/>المصروفات</button>
-              <button type="button" aria-pressed={visibleTrend.profit} disabled={!report.profitAvailable || (visibleTrend.profit && !visibleTrend.sales && !visibleTrend.expenses)} onClick={() => setVisibleTrend(value => ({ ...value, profit: !value.profit }))} className={`report-series-toggle ${visibleTrend.profit ? 'is-active report-series-profit' : ''}`}><span/>الربح التقديري</button>
+              <button type="button" aria-pressed={visibleTrend.sales} disabled={visibleTrend.sales && !visibleTrend.expenses && !visibleTrend.profit} onClick={() => setVisibleTrend(value => ({ ...value, sales: !value.sales }))} className={`report-series-toggle ${visibleTrend.sales ? 'is-active report-series-sales' : ''}`}><span aria-hidden="true"/>المبيعات</button>
+              <button type="button" aria-pressed={visibleTrend.expenses} disabled={visibleTrend.expenses && !visibleTrend.sales && !visibleTrend.profit} onClick={() => setVisibleTrend(value => ({ ...value, expenses: !value.expenses }))} className={`report-series-toggle ${visibleTrend.expenses ? 'is-active report-series-expenses' : ''}`}><span aria-hidden="true"/>المصروفات</button>
+              <button type="button" aria-pressed={visibleTrend.profit} disabled={!report.profitAvailable || (visibleTrend.profit && !visibleTrend.sales && !visibleTrend.expenses)} onClick={() => setVisibleTrend(value => ({ ...value, profit: !value.profit }))} className={`report-series-toggle ${visibleTrend.profit ? 'is-active report-series-profit' : ''}`}><span aria-hidden="true"/>الربح التقديري</button>
             </div>
             {trendPoints.length === 0 ? (
               <p className="mt-5 rounded-2xl border border-dashed border-slate-300 p-8 text-center text-sm text-slate-500">لا توجد بيانات زمنية لهذه الفترة.</p>
@@ -380,11 +380,11 @@ export function ReportsScreen({ store }: Props) {
               <div className="mt-5 space-y-4">
                 <div>
                   <div className="mb-2 flex items-center justify-between gap-2 text-xs"><span className="font-bold text-slate-600 dark:text-slate-300">الداخل للصندوق</span><strong className="tabular-nums text-[#174B43] dark:text-emerald-200">{formatMoney(report.cashIn)}</strong></div>
-                  <div className="h-3 overflow-hidden rounded-full bg-slate-100 dark:bg-white/10" role="img" aria-label={`الداخل للصندوق ${formatMoney(report.cashIn)}`}><div className="h-full rounded-full bg-[#2C8B72] transition-[width] duration-500" style={{width:(report.cashIn/cashMovementMax*100)+'%'}}/></div>
+                  <div className="h-3 overflow-hidden rounded-full bg-slate-100 dark:bg-white/10" role="img" aria-label={`الداخل للصندوق ${formatMoney(report.cashIn)}`}><div className="h-full rounded-full bg-[#2C8B72] motion-safe:transition-[width] duration-500" style={{width:(report.cashIn/cashMovementMax*100)+'%'}}/></div>
                 </div>
                 <div>
                   <div className="mb-2 flex items-center justify-between gap-2 text-xs"><span className="font-bold text-slate-600 dark:text-slate-300">الخارج من الصندوق</span><strong className="tabular-nums text-amber-700 dark:text-amber-200">{formatMoney(report.cashOut)}</strong></div>
-                  <div className="h-3 overflow-hidden rounded-full bg-slate-100 dark:bg-white/10" role="img" aria-label={`الخارج من الصندوق ${formatMoney(report.cashOut)}`}><div className="h-full rounded-full bg-[#6D5CE8] transition-[width] duration-500" style={{width:(report.cashOut/cashMovementMax*100)+'%'}}/></div>
+                  <div className="h-3 overflow-hidden rounded-full bg-slate-100 dark:bg-white/10" role="img" aria-label={`الخارج من الصندوق ${formatMoney(report.cashOut)}`}><div className="h-full rounded-full bg-[#6D5CE8] motion-safe:transition-[width] duration-500" style={{width:(report.cashOut/cashMovementMax*100)+'%'}}/></div>
                 </div>
               </div>
               <div className="mt-5 flex items-center justify-between gap-3 rounded-xl bg-slate-50 p-3 dark:bg-white/5">
