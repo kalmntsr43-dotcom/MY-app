@@ -24,7 +24,7 @@
   --line: #DCE3EA;
   --info: #0EA5E9;
   --success: #16A34A;
-  --warning: #B45309;
+  --warning: #9A7900;
   --danger: #B42318;
 
   --accent-700: var(--action-700);
@@ -1725,3 +1725,16 @@ input:focus, select:focus, textarea:focus {
   .dashboard-hero-art { opacity:.44; }
   .dashboard-hero--signature { border-radius:24px !important; }
 }
+
+
+/* Warnings use clear golden-yellow semantics, never orange branding. */
+:root { --warning: #9A7900; --ds-warning: #9A7900; }
+.bg-amber-50,[class~="bg-amber-50/70"] { background-color:#FFF9DB !important; }
+.bg-amber-100 { background-color:#FFF3BF !important; }
+.border-amber-200 { border-color:#F0DE93 !important; }
+.border-amber-300 { border-color:#E4CB63 !important; }
+.text-amber-950,.text-amber-900 { color:#715B00 !important; }
+.text-amber-800,.text-amber-700 { color:#8A6D00 !important; }
+:root.dark .dark\\:bg-amber-950,.dark .bg-amber-950 { background-color:#302B16 !important; }
+:root.dark .dark\\:text-amber-100,.dark .text-amber-100 { color:#F4E7A3 !important; }
+:root.dark .dark\\:border-amber-800,.dark .border-amber-800 { border-color:#75652B !important; }
