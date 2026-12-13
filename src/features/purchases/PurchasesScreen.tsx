@@ -1,3 +1,4 @@
+import { useScopedFlag } from '../../components/useScopedFlag'
 import { FeatureTitle } from '../../components/ui'
 import { useOperationTarget } from '../../components/useOperationTarget'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -102,7 +103,8 @@ export function PurchasesScreen({ store }: Props) {
   const [savingSupplier, setSavingSupplier] = useState(false)
   const [pendingIntents, setPendingIntents] = useState<OperationIntentRecord[]>([])
   const [recoveryRevision, setRecoveryRevision] = useState(0)
-  const [recoveryReady, setRecoveryReady] = useState(false)
+  const recoveryScope = JSON.stringify([store.id, recoveryRevision])
+  const [recoveryReady, setRecoveryReady] = useScopedFlag(recoveryScope)
 
   async function reload() {
     setLoading(true)
@@ -127,7 +129,6 @@ export function PurchasesScreen({ store }: Props) {
 
   useEffect(() => {
     let active = true
-    setRecoveryReady(false)
     async function restorePendingPurchase() {
       const pending = await listPendingOperationIntents(store.id, 'purchase')
       if (!active) return
@@ -157,7 +158,7 @@ export function PurchasesScreen({ store }: Props) {
       if (active) setError(caught instanceof Error ? caught.message : 'تعذرت استعادة مسودة الشراء')
     })
     return () => { active = false }
-  }, [store.id, recoveryRevision])
+  }, [store.id, recoveryRevision, setRecoveryReady])
 
   async function acknowledgeCompleted(intent: OperationIntentRecord) {
     if (actionLock.current) throw new Error('توجد عملية قيد الحفظ')

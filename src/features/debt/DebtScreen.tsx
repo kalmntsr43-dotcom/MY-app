@@ -1,3 +1,4 @@
+import { useScopedFlag } from '../../components/useScopedFlag'
 import { debtSourceLabel, debtStatementLabel } from '../../domain/debtPresentation'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { HandCoins, Plus, UserPlus, Truck } from 'lucide-react'
@@ -69,9 +70,10 @@ export function DebtScreen({ store }: Props) {
   const [openingTarget, setOpeningTarget] = useState<{ partyType: 'customer' | 'supplier'; partyId: string; revision: number } | null>(null)
   const [pendingIntents, setPendingIntents] = useState<OperationIntentRecord[]>([])
   const [recoveryRevision, setRecoveryRevision] = useState(0)
+  const recoveryScope = JSON.stringify([store.id, recoveryRevision, supplierAccess])
+  const [recoveryReady, setRecoveryReady] = useScopedFlag(recoveryScope)
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState('')
-  const [recoveryReady, setRecoveryReady] = useState(false)
   const loadRevision = useRef(0)
   const dataReady = !loading && !loadError
 
@@ -111,7 +113,6 @@ export function DebtScreen({ store }: Props) {
 
   useEffect(() => {
     let active = true
-    setRecoveryReady(false)
     async function restorePendingPayment() {
       const pending = (await listPendingOperationIntents(store.id, 'payment')).filter(intent=>supplierAccess||(intent.payload as {partyType?:unknown})?.partyType==='customer')
       if (!active) return
@@ -138,7 +139,7 @@ export function DebtScreen({ store }: Props) {
       if (active) setError(caught instanceof Error ? caught.message : 'تعذرت استعادة مسودة التسديد')
     })
     return () => { active = false }
-  }, [store.id, recoveryRevision,supplierAccess])
+  }, [store.id, recoveryRevision, supplierAccess, setRecoveryReady])
 
   async function acknowledgeCompleted(intent: OperationIntentRecord) {
     if (actionLock.current) throw new Error('توجد عملية قيد الحفظ')

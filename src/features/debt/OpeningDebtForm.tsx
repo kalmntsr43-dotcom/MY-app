@@ -1,3 +1,4 @@
+import { useScopedFlag } from '../../components/useScopedFlag'
 import { useEffect, useRef, useState } from 'react'
 import './debt.css'
 import { PlusCircle, Wallet, X } from 'lucide-react'
@@ -37,10 +38,10 @@ export function OpeningDebtForm({ store, customers, suppliers, target, open, onO
   const [personPhone, setPersonPhone] = useState('')
   const [createdPerson, setCreatedPerson] = useState<{ type: 'customer' | 'supplier'; row: Customer | Supplier } | null>(null)
   const [pending, setPending] = useState<OperationIntentRecord[]>([])
-  const [ready, setReady] = useState(false)
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
   const [revision, setRevision] = useState(0)
+  const [ready, setReady] = useScopedFlag(JSON.stringify([store.id, revision]))
   const appliedTarget = useRef<number | undefined>(undefined)
   const unresolved = pending.find(intent => intent.executionState !== 'completed')
   const blocked = !ready || busy || Boolean(unresolved)
@@ -55,7 +56,6 @@ export function OpeningDebtForm({ store, customers, suppliers, target, open, onO
 
   useEffect(() => {
     let active = true
-    setReady(false)
     void listPendingOperationIntents(store.id, 'opening-debt').then(rows => {
       if (!active) return
       setPending(rows)
@@ -67,7 +67,7 @@ export function OpeningDebtForm({ store, customers, suppliers, target, open, onO
       setReady(true)
     }).catch(() => { if (active) setError('تعذر التحقق من المسودات؛ أعد المحاولة قبل التسجيل') })
     return () => { active = false }
-  }, [store.id, revision])
+  }, [store.id, revision, setReady])
 
   useEffect(() => {
     if (!target) { appliedTarget.current = undefined; return }

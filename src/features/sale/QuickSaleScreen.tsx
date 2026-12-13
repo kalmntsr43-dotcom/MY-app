@@ -1,3 +1,4 @@
+import { useScopedFlag } from '../../components/useScopedFlag'
 import { activityPresentation } from '../../components/activityPresentation'
 import { canOpenWorkspaceRoute } from '../../domain/workspacePermissions'
 import { CategoryIcon } from '../../components/CategoryIcon'
@@ -93,7 +94,8 @@ export function QuickSaleScreen({ store }: Props) {
   const checkoutLock = useRef(false)
   const [pendingIntents, setPendingIntents] = useState<OperationIntentRecord[]>([])
   const [recoveryRevision, setRecoveryRevision] = useState(0)
-  const [recoveryReady, setRecoveryReady] = useState(false)
+  const recoveryScope = JSON.stringify([store.id, recoveryRevision])
+  const [recoveryReady, setRecoveryReady] = useScopedFlag(recoveryScope)
   const [favorites, setFavorites] = useState<string[]>(() => {
     try {
       return JSON.parse(localStorage.getItem(`favorites-${store.id}`) ?? '[]') as string[]
@@ -135,7 +137,6 @@ export function QuickSaleScreen({ store }: Props) {
 
   useEffect(() => {
     let active = true
-    setRecoveryReady(false)
     async function restorePendingSale() {
       const pending = await listPendingOperationIntents(store.id, 'sale')
       if (!active) return
@@ -195,7 +196,7 @@ export function QuickSaleScreen({ store }: Props) {
       if (active) setError(caught instanceof Error ? caught.message : 'تعذرت استعادة مسودة البيع')
     })
     return () => { active = false }
-  }, [store.id, recoveryRevision])
+  }, [store.id, recoveryRevision, setRecoveryReady])
 
   async function acknowledgeCompleted(intent: OperationIntentRecord) {
     if (checkoutLock.current) throw new Error('توجد عملية قيد الحفظ')

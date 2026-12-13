@@ -1,7 +1,8 @@
+import { useScopedFlag } from '../../components/useScopedFlag'
 import { CategoryIcon } from '../../components/CategoryIcon'
 import { DepthIcon } from '../../components/ui'
 import { Boxes, Package, AlertTriangle, Wallet } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { NavLink, useSearchParams } from 'react-router-dom'
 import { db } from '../../data/db'
 import { acknowledgeCompletedOperationIntent, discardPendingOperationIntent, executeWithOperationIntent, findPendingOperationIntent, listPendingOperationIntents } from '../../data/operationIntents'
@@ -11,7 +12,7 @@ import { recordDamage } from '../../domain/operations'
 import { getStockMovements, recordStockCount } from '../../domain/inventory'
 import { formatMoney, parseIntegerAmount } from '../../domain/money'
 import type { Product, ProductVariant, StockMovement, Store } from '../../domain/types'
-import { buildInventorySummary } from './inventorySummary'
+import { buildInventorySummary, groupInventoryCategories } from './inventorySummary'
 
 interface Props { store: Store }
 
@@ -49,7 +50,7 @@ export function InventoryScreen({ store }: Props) {
   }
   const [stockQuery, setStockQuery] = useState('')
   const [productId, setProductId] = useState('')
-  const variants = allVariants.filter(variant => variant.productId === productId && !variant.archived)
+  const variants = useMemo(() => allVariants.filter(variant => variant.productId === productId && !variant.archived), [allVariants, productId])
   const [variantId, setVariantId] = useState('')
   const [actualQuantity, setActualQuantity] = useState('0')
   const [damageQuantity, setDamageQuantity] = useState('1')
@@ -63,8 +64,9 @@ export function InventoryScreen({ store }: Props) {
   const [pendingIntents, setPendingIntents] = useState<OperationIntentRecord[]>([])
   const [pendingInventoryAction, setPendingInventoryAction] = useState<'count' | 'damage' | null>(null)
   const [recoveryRevision, setRecoveryRevision] = useState(0)
-  const [recoveryReady, setRecoveryReady] = useState(false)
-  const [recoveryInvalid, setRecoveryInvalid] = useState(false)
+  const recoveryScope = JSON.stringify([store.id, recoveryRevision])
+  const [recoveryReady, setRecoveryReady] = useScopedFlag(recoveryScope)
+  const [recoveryInvalid, setRecoveryInvalid] = useScopedFlag(recoveryScope)
   const actionLock = useRef(false)
   const loadRevision = useRef(0)
 
@@ -96,8 +98,6 @@ export function InventoryScreen({ store }: Props) {
 
   useEffect(() => {
     let active = true
-    setRecoveryReady(false)
-    setRecoveryInvalid(false)
     async function restorePendingInventory() {
       const pending = (await listPendingOperationIntents(store.id)).filter((intent) => intent.operationType === 'stock-count' || intent.operationType === 'inventory-damage')
       if (!active) return
@@ -130,7 +130,7 @@ export function InventoryScreen({ store }: Props) {
       if (active) setError(caught instanceof Error ? caught.message : 'تعذرت استعادة مسودة المخزون')
     })
     return () => { active = false }
-  }, [store.id, recoveryRevision])
+  }, [store.id, recoveryRevision, setRecoveryReady, setRecoveryInvalid])
 
   async function acknowledgeCompleted(intent: OperationIntentRecord) {
     if (actionLock.current) throw new Error('توجد عملية قيد الحفظ')
@@ -158,10 +158,9 @@ export function InventoryScreen({ store }: Props) {
     }
   }
 
-  const categoryNames = Array.from(new Set(products.map((product) => product.category?.trim() || 'غير مصنف')))
-  const categories = categoryNames.map((name) => ({ name, count: products.filter((product) => (product.category?.trim() || 'غير مصنف') === name).length }))
-  const visibleProducts = selectedCategory === 'الكل' ? products : products.filter((product) => (product.category?.trim() || 'غير مصنف') === selectedCategory)
-  const inventorySummary = buildInventorySummary(products, allVariants)
+  const categories = useMemo(() => groupInventoryCategories(products), [products])
+  const visibleProducts = useMemo(() => selectedCategory === 'الكل' ? products : products.filter((product) => (product.category?.trim() || 'غير مصنف') === selectedCategory), [products, selectedCategory])
+  const inventorySummary = useMemo(() => buildInventorySummary(products, allVariants), [products, allVariants])
   const totalStockValue = inventorySummary.totalStockValue
   const lowStockCount = inventorySummary.lowStockProductCount
   const selectedStockProduct = products.find((product) => product.id === productId)

@@ -1,3 +1,4 @@
+import { useScopedFlag } from '../../components/useScopedFlag'
 import { FeatureTitle } from '../../components/ui'
 import { useOperationTarget } from '../../components/useOperationTarget'
 import { useEffect, useRef, useState } from 'react'
@@ -65,6 +66,8 @@ export function ReturnsScreen({ store }: Props) {
   const [audits, setAudits] = useState<AuditRecord[]>([])
   const [pendingIntents, setPendingIntents] = useState<OperationIntentRecord[]>([])
   const [recoveryRevision, setRecoveryRevision] = useState(0)
+  const recoveryScope = JSON.stringify([store.id, recoveryRevision])
+  const [recoveryReady, setRecoveryReady] = useScopedFlag(recoveryScope)
   const [pendingReturnAction, setPendingReturnAction] = useState<'sale-return' | 'purchase-return' | 'sale-cancel' | 'purchase-cancel' | null>(null)
 
   async function reload() {
@@ -94,7 +97,6 @@ export function ReturnsScreen({ store }: Props) {
 
   useEffect(() => {
     let active = true
-    setRecoveryReady(false)
     async function restorePendingReturns() {
       const types = ['sale-return', 'purchase-return', 'sale-cancel', 'purchase-cancel']
       const all = (await listPendingOperationIntents(store.id)).filter((intent) => types.includes(intent.operationType))
@@ -145,7 +147,7 @@ export function ReturnsScreen({ store }: Props) {
       if (active) setError(caught instanceof Error ? caught.message : 'تعذرت استعادة مسودة المرتجع')
     })
     return () => { active = false }
-  }, [store.id, recoveryRevision])
+  }, [store.id, recoveryRevision, setRecoveryReady])
 
   async function refreshPendingReturns() {
     setRecoveryReady(false)
@@ -184,7 +186,6 @@ export function ReturnsScreen({ store }: Props) {
   const selectedSaleLine = saleProductId === '' ? undefined : selectedSale?.lines[Number(saleProductId)]
   const selectedPurchaseLine = purchaseProductId === '' ? undefined : selectedPurchase?.lines[Number(purchaseProductId)]
   const dataReady = !loading && !loadError
-  const [recoveryReady, setRecoveryReady] = useState(false)
   const canSubmit = dataReady && recoveryReady
   const busy = savingAction !== null
   const confirmedSales = sales.filter(sale => sale.status === 'confirmed')

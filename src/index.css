@@ -993,7 +993,6 @@ textarea.ui-field { resize:vertical; }
 .report-series-toggle.is-active { color: var(--ds-ink); border-color: color-mix(in srgb, var(--ds-brand) 32%, var(--ds-line)); background: var(--ds-surface-soft); }
 .report-series-toggle.is-active > span { opacity: 1; }
 :root { --report-sales:var(--turquoise); --report-expenses:var(--violet); --report-profit:var(--azure); }
-:root.dark { --report-sales:var(--turquoise); --report-expenses:var(--violet); --report-profit:var(--azure); }
 .report-series-sales > span { background:var(--report-sales); }
 .report-series-expenses > span { background:var(--report-expenses); }
 .report-series-profit > span { background:var(--report-profit); }
@@ -1768,9 +1767,9 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 
 /* Non-restaurant readability: relative sizes preserve the user's large-text preference. */
 .retail-report-refined,
-.quick-sale-page { --retail-readable-muted:#53627A; }
+.quick-sale-page,.retail-layout-refined { --retail-readable-muted:#53627A; }
 :root.dark .retail-report-refined,
-:root.dark .quick-sale-page { --retail-readable-muted:#A9B6D0; }
+:root.dark .quick-sale-page,:root.dark .retail-layout-refined { --retail-readable-muted:#A9B6D0; }
 .retail-report-refined :is(.text-slate-500,.text-slate-400),
 .quick-sale-page :is(.text-slate-500,.text-slate-400) { color:var(--retail-readable-muted); }
 .retail-report-refined :is(.text-\[10px\],.text-\[11px\]) { font-size:.75rem; line-height:1.65; }
@@ -1782,8 +1781,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 :root[data-motion="off"] .retail-report-refined :where(.animate-pulse,[class~="motion-safe:animate-pulse"]) { animation:none !important; }
 
 /* Retail-only layout rhythm; do not change shared restaurant screens. */
-.retail-layout-refined { --retail-section-gap:1.5rem; --retail-panel-padding:1rem; --retail-readable-muted:#53627A; }
-:root.dark .retail-layout-refined { --retail-readable-muted:#A9B6D0; }
+.retail-layout-refined { --retail-section-gap:1.5rem; --retail-panel-padding:1rem; }
 .retail-layout-refined > :is(section,header) { min-width:0; }
 .retail-layout-refined > section:is(.mt-5,.mt-6,.mt-7) { margin-block-start:var(--retail-section-gap); }
 .retail-layout-refined > section:is(.rounded-2xl,.rounded-3xl) { padding:var(--retail-panel-padding); }

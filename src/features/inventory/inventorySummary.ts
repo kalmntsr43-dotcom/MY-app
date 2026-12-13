@@ -80,3 +80,13 @@ export function buildInventorySummary(products: Product[], variants: ProductVari
 
   return { totalStockValue, lowStockProductCount: catalog.low, outOfStockProductCount: catalog.out, attentionProductCount: catalog.low + catalog.out, byProductId }
 }
+
+/** Presentation grouping; same labels and insertion order, one pass instead of one filter per category. */
+export function groupInventoryCategories(products: readonly Pick<Product, 'category'>[]) {
+  const counts = new Map<string, number>()
+  for (const product of products) {
+    const name = product.category?.trim() || 'غير مصنف'
+    counts.set(name, (counts.get(name) ?? 0) + 1)
+  }
+  return Array.from(counts, ([name, count]) => ({ name, count }))
+}
