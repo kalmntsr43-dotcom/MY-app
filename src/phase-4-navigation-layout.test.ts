@@ -50,9 +50,9 @@ describe('phase 4 — navigation, home and workspace layout modes', () => {
     expect(dashboard).toContain("id: 'sale', route: '/pos', to: '/pos'")
     expect(dashboard).toContain('daily-gateway-card--primary')
     expect(dashboard).not.toContain('#0B6B65')
-    expect(dashboard).toContain('data.lowStock > 0')
-    expect(dashboard).toContain('to="/inventory?stock=low"')
-    expect(dashboard).toContain('buildInventorySummary(products, variants).lowStockProductCount')
+    expect(dashboard).toContain('data.lowStock + data.emptyStock > 0')
+    expect(dashboard).toContain('to="/inventory?stock=attention"')
+    expect(dashboard).toContain('const summary = buildInventorySummary(products, variants)')
   })
 
   it('keeps header controls compact and safe-area aware on narrow phones', () => {
