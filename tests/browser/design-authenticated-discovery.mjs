@@ -57,9 +57,12 @@ try{
     phase='choose activity and save real setup'
     await wizard.locator('fieldset button').filter({hasText:new RegExp('^'+activityLabel)}).click()
     await wizard.getByRole('heading',{name:heading,exact:true}).waitFor()
+    await wizard.getByRole('button',{name:'متابعة إلى بيانات المحل',exact:true}).click()
     const name='متجر اكتشاف '+activity+' '+randomUUID().slice(0,8)
     await wizard.getByLabel(activity==='pharmacy'?'اسم الصيدلية':activity==='restaurant'?'اسم المطعم':'اسم المحل',{exact:true}).fill(name)
     await wizard.getByLabel('رصيد الصندوق عند البداية (ر.ي)',{exact:false}).fill(amount===0?'٠':'١٢٣٤')
+    await wizard.getByRole('button',{name:'مراجعة البيانات',exact:true}).click()
+    await wizard.getByRole('heading',{name:'راجع معلوماتك قبل الحفظ',exact:true}).waitFor()
     const save=wizard.getByRole('button',{name:'حفظ المحل والدخول',exact:true})
     await save.evaluate(button=>{button.click();button.click()})
     await page.locator('.workspace-shell').waitFor()
