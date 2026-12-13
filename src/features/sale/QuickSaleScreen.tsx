@@ -1,4 +1,4 @@
-import { useSaleLayout } from '../../components/saleLayoutPreference'
+import { useSaleLayout, useProductPageSize } from '../../components/saleLayoutPreference'
 import { escapeHtml } from '../../components/escapeHtml'
 import { useScopedFlag } from '../../components/useScopedFlag'
 import { activityPresentation } from '../../components/activityPresentation'
@@ -61,6 +61,7 @@ export function QuickSaleScreen(props: Props) {
 
 function ScopedQuickSaleScreen({ store }: Props) {
   const saleLayout = useSaleLayout(store.id)
+  const productPageSize = useProductPageSize(store.id)
   const navigate = useNavigate()
   const creditEntry = new URLSearchParams(useLocation().search).get('payment') === 'credit'
   const [products, setProducts] = useState<Product[]>([])
@@ -72,7 +73,8 @@ function ScopedQuickSaleScreen({ store }: Props) {
   useDialogFocus(variantPickerProduct?.id ?? null, () => variantDialogRef.current, () => setVariantPickerProduct(null), () => variantTriggerRef.current)
   const [productsLoading, setProductsLoading] = useState(true)
   const [productsLoadError, setProductsLoadError] = useState('')
-  const [visibleProductCount, setVisibleProductCount] = useState(24)
+  const [visiblePages, setVisiblePages] = useState(1)
+  const visibleProductCount = visiblePages * productPageSize
   const [customers, setCustomers] = useState<Customer[]>([])
   const [carts, setCarts] = useState<SuspendedCart[]>([])
   const [search, setSearch] = useState('')
@@ -613,7 +615,7 @@ function ScopedQuickSaleScreen({ store }: Props) {
               </button>
             )}
           </div>
-          <div className="sale-search flex items-center gap-2"><Search size={20} aria-hidden="true" /><input id="pos-product-search" className="quick-sale-search ui-field !min-h-[58px] flex-1 text-sm" placeholder="بحث عن منتج أو باركود..." aria-label="بحث المنتجات بالاسم أو الباركود" aria-controls="pos-product-results" aria-describedby="pos-product-count" value={search} onChange={(event) => { setSearch(event.target.value); setVisibleProductCount(24) }} />{search && <button type="button" className="ui-button ui-button-secondary shrink-0" onClick={() => { setSearch(""); setVisibleProductCount(24) }} aria-label="مسح البحث">مسح</button>}</div>
+          <div className="sale-search flex items-center gap-2"><Search size={20} aria-hidden="true" /><input id="pos-product-search" className="quick-sale-search ui-field !min-h-[58px] flex-1 text-sm" placeholder="بحث عن منتج أو باركود..." aria-label="بحث المنتجات بالاسم أو الباركود" aria-controls="pos-product-results" aria-describedby="pos-product-count" value={search} onChange={(event) => { setSearch(event.target.value); setVisiblePages(1) }} />{search && <button type="button" className="ui-button ui-button-secondary shrink-0" onClick={() => { setSearch(""); setVisiblePages(1) }} aria-label="مسح البحث">مسح</button>}</div>
           <div className="mb-3 mt-4 flex items-center justify-between gap-2 px-1">
             <p className="text-sm font-bold text-slate-700">{search.trim() ? 'نتائج البحث' : 'منتجات المحل'} <span id="pos-product-count" className="font-normal text-slate-500" aria-live="polite" aria-atomic="true">({filtered.length})</span></p>
           </div>
@@ -644,7 +646,7 @@ function ScopedQuickSaleScreen({ store }: Props) {
               </article>
             ))}
           </div>
-          {filtered.length > visibleProductCount && <button type="button" className="ui-button ui-button-secondary mt-3 w-full" onClick={() => setVisibleProductCount((count) => count + 24)}>عرض المزيد من المنتجات ({filtered.length - visibleProductCount} متبقية)</button>}
+          {filtered.length > visibleProductCount && <button type="button" className="ui-button ui-button-secondary mt-3 w-full" onClick={() => setVisiblePages((count) => count + 1)}>عرض المزيد من المنتجات ({filtered.length - visibleProductCount} متبقية)</button>}
           </>
           )}
         </section>
