@@ -53,6 +53,33 @@ try {
     }
     await page.getByRole('link',{name:'اختبار الدخول',exact:true}).click()
     await capture('auth-signin','تسجيل الدخول')
+    // Validate the real balanced layout in both themes, without calling any authentication endpoint.
+    for (const dark of [false,true]) {
+      await page.evaluate(value=>document.documentElement.classList.toggle('dark',value),dark)
+      const brand=page.locator('.auth-pulse-mark:visible')
+      assert.equal(await brand.count(),1)
+      await brand.evaluate(img=>img.decode())
+      const layout=await page.evaluate(()=>{
+        const main=document.querySelector('.auth-page')
+        const action=main.querySelector('.auth-primary-button')
+        const field=main.querySelector('.auth-input')
+        const trial=main.querySelector('.auth-trial-button')
+        const rgb=color=>color.match(/[\d.]+/g).slice(0,3).map(Number)
+        const lum=color=>rgb(color).map(v=>{const n=v/255;return n<=.04045?n/12.92:((n+.055)/1.055)**2.4}).reduce((sum,v,i)=>sum+v*[.2126,.7152,.0722][i],0)
+        const contrast=(fg,bg)=>{const a=lum(fg),b=lum(bg);return (Math.max(a,b)+.05)/(Math.min(a,b)+.05)}
+        const buttonStyle=getComputedStyle(action)
+        const inputStyle=getComputedStyle(field)
+        const root=document.documentElement
+        return {overflow:root.scrollWidth-root.clientWidth,buttonHeight:action.getBoundingClientRect().height,fieldHeight:field.getBoundingClientRect().height,trialHeight:trial.getBoundingClientRect().height,buttonContrast:contrast(buttonStyle.color,buttonStyle.backgroundColor),fieldContrast:contrast(inputStyle.color,inputStyle.backgroundColor)}
+      })
+      assert.ok(layout.overflow<=0,'No horizontal overflow in balanced theme')
+      assert.ok(layout.buttonHeight>=44 && layout.fieldHeight>=44 && layout.trialHeight>=44)
+      assert.ok(layout.buttonContrast>=4.5 && layout.fieldContrast>=4.5,'Entry contrast at least 4.5:1')
+      assert.equal(await page.getByRole('button',{name:'تسجيل الدخول عبر Google',exact:true}).isVisible(),true)
+      assert.equal(await page.getByRole('button',{name:'دخول مجاني مباشر',exact:true}).isVisible(),true)
+      assert.equal(await page.getByRole('link',{name:'لدي نسخة استعادة للجهاز نفسه',exact:true}).isVisible(),true)
+    }
+    await page.evaluate(()=>document.documentElement.classList.remove('dark'))
     const email=page.locator('input[autocomplete="email"]')
     const password=page.locator('input[autocomplete="current-password"]')
     await email.fill('invalid-email')

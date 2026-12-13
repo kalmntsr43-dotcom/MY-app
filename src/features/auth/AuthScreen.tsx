@@ -1,9 +1,7 @@
-import { StoreMark } from '../../components/StoreMark'
-import { Storefront } from '../../components/Storefront'
 import './auth.css'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import {
-  ArrowLeft, BarChart3, Eye, EyeOff, LockKeyhole, Mail,
+  ArrowLeft, BarChart3, CalendarCheck, Eye, EyeOff, LockKeyhole, Mail,
   Package, ShieldCheck, ShoppingCart, Wallet,
 } from 'lucide-react'
 import { getSupabaseClient, startGoogleSignIn } from '../../supabaseClient'
@@ -29,6 +27,21 @@ const benefits = [
   { icon: Wallet, title: 'حسابات مرتبة', detail: 'الديون والصندوق والمصروفات' },
   { icon: BarChart3, title: 'تقارير مفهومة', detail: 'صورة أوضح عن أداء المحل' },
 ]
+
+function BalancedBrandArt() {
+  return (
+    <svg className="auth-brand-art" viewBox="0 0 400 230" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">
+      <g fill="none" stroke="#64dcc1" strokeWidth="1.2" opacity=".11">
+        <circle cx="200" cy="79" r="65" /><circle cx="200" cy="79" r="84" /><circle cx="200" cy="79" r="105" />
+        <path d="M-20 186H50L75 159L98 177L135 138M267 55L294 29L318 49L371 0H410" strokeWidth="2" />
+      </g>
+    </svg>
+  )
+}
+
+function BalancedBrandMark() {
+  return <img src="/connected-pulse.svg" className="auth-pulse-mark" width="92" height="92" alt="" aria-hidden="true" />
+}
 
 export function AuthScreen() {
   const [mode, setMode] = useState<Mode>('signin')
@@ -136,7 +149,8 @@ export function AuthScreen() {
         <div className="auth-form-panel">
           <div className="auth-form-card">
             <div className="auth-mobile-brand">
-              <span className="store-mark"><StoreMark /></span>
+              <BalancedBrandArt />
+              <BalancedBrandMark />
               <span>
                 <span className="auth-brand-title block">دفتر المحل الذكي</span>
                 <span className="auth-brand-subtitle block">نبض تجارتك، كل يوم</span>
@@ -144,11 +158,10 @@ export function AuthScreen() {
             </div>
 
             <div>
-              <p className="auth-kicker">{mode === 'signin' ? 'مرحباً بعودتك' : 'بداية أكثر تنظيماً لمتجرك'}</p>
               <h1 className="auth-title">{mode === 'reset' ? 'استعادة كلمة المرور' : mode === 'signin' ? 'تسجيل الدخول' : 'إنشاء حساب المالك'}</h1>
               <p className="auth-description">
                 {mode === 'reset' ? 'أدخل بريد حسابك لإرسال رابط إعادة تعيين كلمة المرور.' : mode === 'signin'
-                  ? 'أدخل بيانات حسابك للمتابعة إلى مساحة عمل محلك.'
+                  ? 'مرحباً بعودتك، تابع إدارة محلك.'
                   : 'أنشئ حسابك وابدأ تجربة مجانية لمدة 30 يوماً تلقائياً، دون انتظار موافقة إدارية.'}
               </p>
             </div>
@@ -200,7 +213,7 @@ export function AuthScreen() {
                     {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
                   </button>
                 </span>
-                {mode === 'signup' && <span className="mt-2 block text-xs text-slate-500">استخدم 8 أحرف على الأقل.</span>}
+                {mode === 'signup' && <span className="auth-password-hint">استخدم 8 أحرف على الأقل.</span>}
               </label>}
               {mode === 'signin' && <button type="button" disabled={busy || guestBusy || googleBusy} onClick={() => changeMode('reset')} className="auth-text-link mb-3">نسيت كلمة المرور؟</button>}
 
@@ -219,7 +232,7 @@ export function AuthScreen() {
                 <svg viewBox="0 0 48 48" width="21" height="21" aria-hidden="true"><path fill="#4285F4" d="M43.6 24.5c0-1.4-.1-2.8-.4-4.1H24v7.8h11a9.4 9.4 0 0 1-4.1 6.2v5.2h6.7c3.9-3.6 6-8.9 6-15.1Z"/><path fill="#34A853" d="M24 44c5.5 0 10.1-1.8 13.5-4.9l-6.7-5.2a12.2 12.2 0 0 1-18.2-6.4H5.7v5.4A20.1 20.1 0 0 0 24 44Z"/><path fill="#FBBC05" d="M12.6 27.5a12 12 0 0 1 0-7V15H5.7a20 20 0 0 0 0 18l6.9-5.5Z"/><path fill="#EA4335" d="M24 12c3 0 5.7 1 7.8 3l5.9-5.8A20 20 0 0 0 5.7 15l6.9 5.5A12 12 0 0 1 24 12Z"/></svg>
                 {googleBusy?'جارٍ فتح Google...':mode==='signup'?'إنشاء حساب عبر Google':'تسجيل الدخول عبر Google'}
               </button>
-              <p className="text-center text-xs leading-5 text-[var(--ds-muted)]">لديك تجربة حالية؟ ثبّت حسابها من داخل المحل أولاً قبل استخدام Google.</p>
+              <p className="auth-google-hint">لديك تجربة حالية؟ ثبّت حسابها من داخل المحل أولاً قبل استخدام Google.</p>
 
             </div>}
 
@@ -235,23 +248,28 @@ export function AuthScreen() {
             </div>
             {mode === 'signin' && (
               <section className="auth-trial-card">
-                <div>
-                  <p className="auth-trial-title">جرّب التطبيق مجاناً الآن</p>
-                  <p className="auth-trial-copy">دخول مباشر دون بريد إلكتروني أو كلمة مرور. التجربة مجانية لمدة 30 يوماً. ثبّت حسابك بالبريد المؤكد قبل تسجيل الخروج حتى تستطيع الدخول لاحقاً.</p>
+                <div className="auth-trial-head">
+                  <CalendarCheck size={24} aria-hidden="true" />
+                  <div>
+                    <p className="auth-trial-title">تجربة مجانية لمدة 30 يوماً</p>
+                    <p className="auth-trial-subtitle">ابدأ إدارة محلك اليوم</p>
+                  </div>
                 </div>
+                <p className="auth-trial-copy">دخول مباشر دون بريد إلكتروني أو كلمة مرور. ثبّت حسابك بالبريد المؤكد قبل تسجيل الخروج حتى تستطيع الدخول لاحقاً.</p>
                 <button type="button" onClick={() => void startFreeTrial()} disabled={guestBusy || busy || googleBusy} aria-busy={guestBusy} className="auth-trial-button">
                   {guestBusy ? 'جارٍ فتح التجربة...' : 'دخول مجاني مباشر'} {!guestBusy && <ArrowLeft size={15} />}
                 </button>
               </section>
             )}
 
-            <p className="mt-4 text-center text-sm"><a className="auth-text-link" href="/recover-device">لدي نسخة استعادة للجهاز نفسه</a></p>
+            <p className="auth-recovery"><a className="auth-text-link" href="/recover-device">لدي نسخة استعادة للجهاز نفسه</a></p>
           </div>
         </div>
 
         <aside className="auth-story-panel">
+          <BalancedBrandArt />
           <div className="auth-brand">
-            <span className="store-mark"><StoreMark /></span>
+            <BalancedBrandMark />
             <span>
               <span className="auth-brand-title block">دفتر المحل الذكي</span>
               <span className="auth-brand-subtitle block">نبض تجارتك، كل يوم</span>
@@ -259,13 +277,7 @@ export function AuthScreen() {
           </div>
 
           <div className="auth-story-content">
-            <p className="auth-eyebrow">إدارة يومية أبسط لصاحب المحل</p>
-            <h2 className="auth-story-title">كل تفاصيل محلك،<span>في صورة واحدة.</span></h2>
-            <p className="auth-story-copy">
-              سجّل مبيعاتك، تابع مخزونك، راجع الديون والمصروفات، واعرف وضع محلك دون تعقيد أو دفاتر متفرقة.
-            </p>
-
-            <Storefront />
+            <h2 className="auth-story-title">كل ما يحتاجه محلك<br />في مساحة عمل واحدة.</h2>
             <div className="auth-preview" aria-label="عرض توضيحي لأقسام التطبيق">
               <div className="auth-preview-head">
                 <span>مساحة عمل المحل</span>
