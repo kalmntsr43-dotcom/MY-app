@@ -1,3 +1,4 @@
+import { TrendChart } from './TrendChart'
 import { useEffect, useState } from 'react'
 import { AlertTriangle, ArrowDownLeft, ArrowUpLeft, Banknote, Download, Package, Settings2, TrendingUp, Wallet } from 'lucide-react'
 import { buildStoreReport, getPreviousReportRange, type ReportPeriod, type ReportRange } from '../../domain/reports'
@@ -200,38 +201,14 @@ export function ReportsScreen({ store }: Props) {
     const point = trendPoints[index]
     if (point) setTrendSelection({ request: requestKey, key: point.key })
   }
-  const chartWidth = Math.max(640, Math.min(2400, trendPoints.length * 76))
-  const chartLabelStep = Math.max(1, Math.ceil(trendPoints.length / Math.max(1, Math.floor((chartWidth - 146) / 100))))
-  const retailMarkerStep = Math.max(1, Math.ceil(trendPoints.length / 120))
-  const showTrendMarker = (index: number) => store.activity === 'restaurant' || index === 0 || index === trendPoints.length - 1 || index % retailMarkerStep === 0
-  const chartHeight = 228
   const profitTrendVisible = visibleTrend.profit && Boolean(report?.profitAvailable)
-  const chartValues = trendPoints.flatMap(item => [
-    ...(visibleTrend.sales ? [item.netSales] : []),
-    ...(visibleTrend.expenses ? [item.expenses] : []),
-    ...(profitTrendVisible && item.profitAvailable ? [item.profit] : []),
-  ])
-  const chartMax = Math.max(1, ...chartValues)
-  const chartMin = Math.min(0, ...chartValues)
-  const chartSpan = Math.max(1, chartMax - chartMin)
-  const chartLeft = 112
-  const chartX = (index: number) => trendPoints.length <= 1 ? (chartLeft + chartWidth - 34) / 2 : chartLeft + index * (chartWidth - chartLeft - 34) / (trendPoints.length - 1)
-  const chartY = (value: number) => 34 + (chartMax - value) / chartSpan * 150
-  const chartZeroY = chartY(0)
-  const chartLine = (values: number[]) => values.map((value, index) => `${chartX(index)},${chartY(value)}`).join(' ')
-  // Missing costs are gaps, not zero profit. Preserve the restaurant rendering.
-  const profitSegments = (profitTrendVisible ? trendPoints : []).reduce<string[][]>((segments, item, index) => {
-    if (!item.profitAvailable) { if (segments.at(-1)?.length) segments.push([]); return segments }
-    segments[segments.length - 1].push(`${chartX(index)},${chartY(item.profit)}`)
-    return segments
-  }, [[]]).filter(segment => segment.length > 1)
   const cashMovementMax = Math.max(1, report?.cashIn ?? 0, report?.cashOut ?? 0)
   const categoryChartItems = (report?.categoryProfitability ?? []).slice(0, 6)
   const categoryProfitValues = categoryChartItems.map(item => item.grossProfit)
   const categoryProfitMin = Math.min(0, ...categoryProfitValues)
-  const categoryProfitMax = Math.max(1, ...categoryProfitValues)
+  const categoryProfitMax = Math.max(0, ...categoryProfitValues)
   const categoryProfitSpan = Math.max(1, categoryProfitMax - categoryProfitMin)
-  const categoryZeroPercent = categoryProfitMin === 0 ? 0 : categoryProfitMax / categoryProfitSpan * 100
+  const categoryZeroPercent = Math.abs(categoryProfitMin) / categoryProfitSpan * 100
 
   return (
     <main dir="rtl" className={`page-reports mx-auto w-full max-w-6xl px-3 py-5 sm:px-5 md:px-8 ${store.activity !== 'restaurant' ? 'retail-report-refined' : ''}`}>
@@ -370,16 +347,8 @@ export function ReportsScreen({ store }: Props) {
             {trendPoints.length === 0 ? (
               <p className="mt-5 rounded-2xl border border-dashed border-[var(--ds-line)] p-8 text-center text-sm text-[var(--ds-muted)]">لا توجد بيانات زمنية لهذه الفترة.</p>
             ) : (
-              <div className="report-chart-scroll mt-4 min-w-0 max-w-full overflow-x-auto" tabIndex={0} role="region" aria-label="منطقة الرسم البياني القابلة للتمرير">
-                <svg role="img" aria-label="اتجاه المبيعات والمصروفات والربح التقديري؛ اختر الفترة من أدوات القراءة أسفل الرسم" aria-describedby="report-trend-description" viewBox={`0 0 ${chartWidth} ${chartHeight}`} width="100%" style={{ minWidth: chartWidth + 'px' }} className="report-trend-svg block" direction="ltr">
-                  {[0, 1, 2, 3].map(index => { const value = chartMax - chartSpan * index / 3; const y = 34 + index * 50; return <g key={index}><line x1={chartLeft - 6} x2={chartWidth-24} y1={y} y2={y} stroke="currentColor" opacity=".10" strokeDasharray={index===3 ? '0' : '3 6'}/><text x={chartLeft - 12} y={y+4} textAnchor="end" fontSize="11" fill="currentColor" opacity=".85">{formatMoney(Math.round(value))}</text></g> })}
-                  {visibleTrend.sales && <><polygon points={`${chartX(0)},${chartZeroY} ${chartLine(trendPoints.map(item=>item.netSales))} ${chartX(trendPoints.length-1)},${chartZeroY}`} fill="var(--report-sales)" opacity=".12"/><polyline points={chartLine(trendPoints.map(item=>item.netSales))} fill="none" stroke="var(--report-sales)" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round"/>{trendPoints.map((item,index)=>showTrendMarker(index) ? <g key={'s'+item.key}><circle cx={chartX(index)} cy={chartY(item.netSales)} r="5" fill="var(--report-sales)" stroke="var(--ds-surface)" strokeWidth="2"><title>{item.label} — المبيعات: {formatMoney(item.netSales)}</title></circle></g> : null)}</>}
-                  {visibleTrend.expenses && <><polyline points={chartLine(trendPoints.map(item=>item.expenses))} fill="none" stroke="var(--report-expenses)" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" strokeDasharray="7 5"/>{trendPoints.map((item,index)=>showTrendMarker(index) ? <g key={'e'+item.key}><circle cx={chartX(index)} cy={chartY(item.expenses)} r="4" fill="var(--report-expenses)"><title>{item.label} — المصروفات: {formatMoney(item.expenses)}</title></circle></g> : null)}</>}
-                  {profitTrendVisible && <>{profitSegments.map((segment,index) => <polyline key={index} points={segment.join(' ')} fill="none" stroke="var(--report-profit)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" strokeDasharray="3 5"/>)}{trendPoints.map((item,index)=>item.profitAvailable && (showTrendMarker(index) || !trendPoints[index - 1]?.profitAvailable || !trendPoints[index + 1]?.profitAvailable) ? <circle key={'p'+item.key} cx={chartX(index)} cy={chartY(item.profit)} r="3.5" fill="var(--report-profit)"><title>{item.label} — الربح التقديري: {formatMoney(item.profit)}</title></circle> : null)}</>}
-                  {selectedTrend && <g aria-hidden="true" pointerEvents="none"><line x1={chartX(selectedTrendIndex)} x2={chartX(selectedTrendIndex)} y1="25" y2="190" stroke="var(--control-focus)" strokeWidth="1.5" strokeDasharray="4 4"/>{visibleTrend.sales && <circle cx={chartX(selectedTrendIndex)} cy={chartY(selectedTrend.netSales)} r="7" fill="var(--ds-surface)" stroke="var(--report-sales)" strokeWidth="3"/>}{visibleTrend.expenses && <circle cx={chartX(selectedTrendIndex)} cy={chartY(selectedTrend.expenses)} r="6" fill="var(--ds-surface)" stroke="var(--report-expenses)" strokeWidth="3"/>}{profitTrendVisible && selectedTrend.profitAvailable && <circle cx={chartX(selectedTrendIndex)} cy={chartY(selectedTrend.profit)} r="6" fill="var(--ds-surface)" stroke="var(--report-profit)" strokeWidth="3"/>}</g>}
-                  {trendPoints.map((item,index)=>index !== 0 && index !== trendPoints.length - 1 && (index % chartLabelStep !== 0 || trendPoints.length - 1 - index < chartLabelStep) ? null : <text key={item.key} x={chartX(index)} y="210" textAnchor="middle" fontSize="11" fill="var(--ds-muted)">{item.label}</text>)}
-                </svg>
-              </div>
+              <TrendChart key={requestKey} points={trendPoints} selectedIndex={selectedTrendIndex}
+                onSelect={selectTrend} visible={{ ...visibleTrend, profit: profitTrendVisible }} />
             )}
             {selectedTrend && <ReportTrendInspector points={trendPoints} selectedIndex={selectedTrendIndex} onSelect={selectTrend} profitAvailable={report.profitAvailable} />}
             {trendPoints.length > 0 && (
@@ -396,7 +365,7 @@ export function ReportsScreen({ store }: Props) {
             )}
             <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3 text-[11px] text-slate-500 dark:border-slate-700">
               <span>{report.profitAvailable ? 'الربح التقديري بعد تكلفة البضاعة والمصروفات والتالف وقبل الأجور.' : 'الربح الكلي غير متاح لعدم اكتمال تكاليف بعض الحركات؛ لم نعرض قيمة جزئية مضللة.'}</span>
-              <span id="report-trend-description">اختر الفترة من أدوات القراءة أو افتح جدول الأرقام الدقيقة · الأرقام لا تمثل رصيد الصندوق</span>
+              <span id="report-trend-description">المس الرسم أو استخدم الأسهم لتحديد الفترة. افتح الجدول لقراءة الأرقام الدقيقة · الأرقام لا تمثل رصيد الصندوق</span>
             </div>
           </section>
 
@@ -432,14 +401,14 @@ export function ReportsScreen({ store }: Props) {
                 <Wallet aria-hidden="true" size={19} className="shrink-0 text-[#174B43] dark:text-emerald-200"/>
               </div>
               <div className="mt-5 space-y-4">
-                <div>
+                <details className="report-bar"><summary>
                   <div className="mb-2 flex items-center justify-between gap-2 text-xs"><span className="font-bold text-slate-600 dark:text-slate-300">الداخل للصندوق</span><strong className="break-words tabular-nums text-[var(--report-sales)]">{formatMoney(report.cashIn)}</strong></div>
                   <div className="h-3 overflow-hidden rounded-full bg-[var(--ds-surface-soft)]" role="img" aria-label={`الداخل للصندوق ${formatMoney(report.cashIn)}`}><div className="h-full rounded-full report-cash-bar bg-[var(--report-sales)] motion-safe:transition-[width] duration-500" style={{width:(report.cashIn/cashMovementMax*100)+'%'}}/></div>
-                </div>
-                <div>
+                </summary><p>المقبوضات التشغيلية دون رصيد الافتتاح · {report.range.start} — {report.range.end}</p></details>
+                <details className="report-bar"><summary>
                   <div className="mb-2 flex items-center justify-between gap-2 text-xs"><span className="font-bold text-slate-600 dark:text-slate-300">الخارج من الصندوق</span><strong className="break-words tabular-nums text-[var(--report-expenses)]">{formatMoney(report.cashOut)}</strong></div>
                   <div className="h-3 overflow-hidden rounded-full bg-[var(--ds-surface-soft)]" role="img" aria-label={`الخارج من الصندوق ${formatMoney(report.cashOut)}`}><div className="h-full rounded-full report-cash-bar bg-[var(--report-expenses)] motion-safe:transition-[width] duration-500" style={{width:(report.cashOut/cashMovementMax*100)+'%'}}/></div>
-                </div>
+                </summary><p>المدفوعات التشغيلية دون رصيد الافتتاح · {report.range.start} — {report.range.end}</p></details>
               </div>
               <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-[var(--ds-surface-soft)] p-3">
                 <span className="text-xs font-semibold text-slate-500">صافي الحركة النقدية</span>
@@ -456,13 +425,17 @@ export function ReportsScreen({ store }: Props) {
                   {categoryChartItems.map(item => {
                     const width = Math.abs(item.grossProfit) / categoryProfitSpan * 100
                     const left = item.grossProfit >= 0 ? categoryZeroPercent : categoryZeroPercent - width
-                    return <div key={item.key}>
+                    return <details className="report-bar" key={item.key}><summary>
                       <div className="mb-2 flex flex-wrap items-center justify-between gap-3 text-xs"><span className="min-w-0 break-words font-bold text-slate-700 dark:text-slate-200">{item.name}</span><strong className={`min-w-0 break-words tabular-nums ${item.grossProfit < 0 ? 'text-[var(--danger)]' : 'text-[var(--report-sales)]'}`}>{formatMoney(item.grossProfit)}</strong></div>
                       <div className="relative h-3 overflow-hidden rounded-full bg-[var(--ds-surface-soft)]" style={{direction:'ltr'}} role="img" aria-label={`مجمل ربح ${item.name}: ${formatMoney(item.grossProfit)}`}>
                         <span className="absolute inset-y-0 w-px bg-slate-400/70 dark:bg-slate-300/50" style={{left:categoryZeroPercent+'%'}}/>
                         {item.grossProfit !== 0 && <span className={`absolute inset-y-0 rounded-full ${item.grossProfit < 0 ? 'bg-[var(--danger)]' : 'bg-[var(--report-sales)]'}`} style={{left:left+'%',width:width+'%'}}/>}
                       </div>
-                    </div>
+                    </summary>
+                      <p>صافي المبيعات {formatMoney(item.netSales)} · صافي التكلفة {formatMoney(item.netCost)} · الكمية {item.netQuantity}
+                        {item.unknownCostLines > 0 && ' · الربح تقديري لنقص بعض التكاليف'}
+                      </p>
+                    </details>
                   })}
                 </div>
               )}

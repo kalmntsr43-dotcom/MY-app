@@ -1,0 +1,26 @@
+.trend-plot { margin-block-start:16px; padding:10px; background:var(--ds-surface); border:1px solid var(--ds-line); border-radius:19px; }
+.trend-caption,.trend-breakdown,.trend-readout { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; font-size:.81rem; }
+.trend-caption { color:var(--ds-muted); padding:4px; }
+.trend-caption bdi { font-weight:800; font-variant-numeric:tabular-nums; color:var(--ds-ink); }
+.trend-plot .report-trend-svg { display:block; direction:ltr; touch-action:pan-y pinch-zoom; cursor:crosshair; user-select:none; }
+.trend-plot svg:focus-visible { outline:2px solid var(--control-focus); border-radius:10px; }
+.trend-plot text { font-size:11px; fill:var(--ds-muted); }
+.trend-plot svg > * { pointer-events:none; }
+.trend-readout > div { flex:1 1 74px; min-width:0; border-inline-start:3px solid currentColor; padding-inline:8px; font-weight:650; }
+.trend-readout strong { display:block; font-size:1rem; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+.trend-breakdown { width:100%; margin-block-start:10px; min-height:44px; padding:10px; background:var(--control-soft); color:var(--ds-ink); }
+.trend-breakdown bdi { font-weight:800; }
+.trend-breakdown span:last-child { margin-inline-start:auto; font-size:1.35rem; }
+.report-bar summary { min-height:48px; cursor:pointer; list-style:none; }
+.report-bar summary::-webkit-details-marker { display:none; }
+.report-bar summary > div:first-child::after { content:"＋"; color:var(--control-focus); font-size:1rem; }
+.report-bar summary strong { margin-inline-start:auto; }
+.report-bar[open] summary > div:first-child::after { content:"−"; }
+.report-bar[open] > p { color:var(--ds-muted); background:var(--ds-surface-soft); padding:10px; border-radius:12px; font-size:.86rem; }
+.report-bar [role="img"] > :last-child:not(.w-px) { background-image:linear-gradient(180deg,#fff3,transparent); box-shadow:inset 0 -2px 0 #09214220; }
+@media screen and (prefers-reduced-motion:no-preference) {
+  :root:not([data-motion="off"]) .trend-marker { transition:cx .12s ease-out,cy .12s ease-out; }
+  :root:not([data-motion="off"]) .trend-breakdown { animation:ui-reveal .16s ease-out; }
+  :root:not([data-motion="off"]) .report-bar [role="img"] > :last-child:not(.w-px) { animation:report-fill .32s ease-out; transform-origin:right; }
+}
+@keyframes report-fill { from { transform:scaleX(0); } }
