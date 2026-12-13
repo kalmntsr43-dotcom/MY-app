@@ -725,6 +725,10 @@ function ScopedRestaurantScreen({ store }: Props) {
               </div>
               <button ref={settlementCloseRef} type="button" disabled={busy} onClick={() => setSettlementOrder(null)} className="ui-button ui-button-secondary text-sm">إغلاق</button>
             </div>
+            <div className="mt-3 grid grid-cols-2 gap-2" aria-label="اختيار الدفع">
+              <button type="button" disabled={busy || !!pendingSettlement} aria-pressed={settlementCashPreview === settlementOrder.totalYer} className="ui-button ui-button-secondary" onClick={() => setSettlementCashPaid(String(settlementOrder.totalYer))}>نقداً بالكامل</button>
+              <button type="button" disabled={busy || !!pendingSettlement} aria-pressed={settlementCashPreview === 0} className="ui-button ui-button-secondary" onClick={() => setSettlementCashPaid('0')}>آجل بالكامل</button>
+            </div>
             <label className="mt-4 block space-y-1 text-sm font-bold text-[var(--ds-ink)]">المبلغ المستلم نقداً · ر.ي
               <input className={inputClass} inputMode="numeric" value={settlementCashPaid} disabled={busy || !!pendingSettlement} onChange={(event) => setSettlementCashPaid(event.target.value)} />
             </label>
