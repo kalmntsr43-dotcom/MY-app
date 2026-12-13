@@ -876,7 +876,7 @@ input:focus, select:focus, textarea:focus {
 .ui-button:focus-visible,.ui-field:focus-visible { outline:2px solid var(--control-focus); outline-offset:3px; box-shadow:none; }
 .ui-field:focus { border-color:var(--control-focus); box-shadow:none; }
 .ui-field:disabled { cursor:not-allowed; opacity:.65; }
-.ui-field[aria-invalid="true"] { border-color:var(--danger); }
+.ui-field[aria-invalid="true"],
 .ui-field[aria-invalid="true"]:focus { border-color:var(--danger); }
 .ui-field[aria-invalid="true"]:focus-visible { outline-color:var(--danger); }
 textarea.ui-field { resize:vertical; }
@@ -1444,8 +1444,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
   .workspace-nav-link:hover { transform:none !important; }
 }
 @media (max-width:640px) {
-  .workspace-header { min-height:64px; }
-  .workspace-header > div { min-height:64px; }
+  .workspace-header,.workspace-header > div { min-height:64px; }
   #workspace-content { padding-inline:0; }
   #workspace-content h1 { font-size:clamp(1.5rem,6vw,1.9rem); }
 }
@@ -2245,8 +2244,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
   .page-settings .settings-directory button { font-size:.8rem; }
 }
 @container station (min-width:640px) {
-  .restaurant-totals,.employee-balances,.palette-options { grid-template-columns:repeat(4,minmax(0,1fr)); }
-  .settings-directory { grid-template-columns:repeat(4,minmax(0,1fr)); }
+  .restaurant-totals,.employee-balances,.palette-options,.settings-directory { grid-template-columns:repeat(4,minmax(0,1fr)); }
   .page-settings .settings-directory button:last-child { grid-column:span 2; }
 }
 @container station (min-width:850px) {

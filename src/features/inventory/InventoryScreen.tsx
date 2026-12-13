@@ -1,3 +1,5 @@
+import { useReadSnapshot } from '../../components/useReadSnapshot'
+import { loadInventorySnapshot, emptyInventorySnapshot } from './loadInventorySnapshot'
 import { useScopedFlag } from '../../components/useScopedFlag'
 import { CategoryIcon } from '../../components/CategoryIcon'
 import { DepthIcon } from '../../components/ui'
@@ -9,9 +11,9 @@ import { acknowledgeCompletedOperationIntent, discardPendingOperationIntent, exe
 import type { OperationIntentRecord } from '../../data/db'
 import { PendingOperationIntents } from '../../components/PendingOperationIntents'
 import { recordDamage } from '../../domain/operations'
-import { getStockMovements, recordStockCount } from '../../domain/inventory'
+import { recordStockCount } from '../../domain/inventory'
 import { formatMoney, parseIntegerAmount } from '../../domain/money'
-import type { Product, ProductVariant, StockMovement, Store } from '../../domain/types'
+import type { Product, StockMovement, Store } from '../../domain/types'
 import { buildInventorySummary, groupInventoryCategories } from './inventorySummary'
 
 interface Props { store: Store }
@@ -36,8 +38,6 @@ function movementLabel(type: StockMovement['type']): string {
 }
 
 export function InventoryScreen({ store }: Props) {
-  const [products, setProducts] = useState<Product[]>([])
-  const [allVariants, setAllVariants] = useState<ProductVariant[]>([])
   const [selectedCategory, setSelectedCategory] = useState('الكل')
   const [stockParams, setStockParams] = useSearchParams()
   const requestedFilter = stockParams.get('stock')
@@ -50,16 +50,15 @@ export function InventoryScreen({ store }: Props) {
   }
   const [stockQuery, setStockQuery] = useState('')
   const [productId, setProductId] = useState('')
+  const load = useCallback(() => loadInventorySnapshot(store.id, productId), [store.id, productId])
+  const { data: { products, allVariants, movements }, loading, loadError, reload } = useReadSnapshot(store.id, emptyInventorySnapshot, load, 'تعذر تحميل بيانات المخزون', productId)
   const variants = useMemo(() => allVariants.filter(variant => variant.productId === productId && !variant.archived), [allVariants, productId])
   const [variantId, setVariantId] = useState('')
   const [actualQuantity, setActualQuantity] = useState('0')
   const [damageQuantity, setDamageQuantity] = useState('1')
   const [damageNote, setDamageNote] = useState('')
-  const [movements, setMovements] = useState<StockMovement[]>([])
   const [error, setError] = useState('')
-  const [loadError, setLoadError] = useState('')
   const [success, setSuccess] = useState('')
-  const [loading, setLoading] = useScopedFlag(JSON.stringify([store.id, productId]), true)
   const [savingAction, setSavingAction] = useState<'count' | 'damage' | null>(null)
   const [pendingIntents, setPendingIntents] = useState<OperationIntentRecord[]>([])
   const [pendingInventoryAction, setPendingInventoryAction] = useState<'count' | 'damage' | null>(null)
@@ -68,38 +67,8 @@ export function InventoryScreen({ store }: Props) {
   const [recoveryReady, setRecoveryReady] = useScopedFlag(recoveryScope)
   const [recoveryInvalid, setRecoveryInvalid] = useScopedFlag(recoveryScope)
   const actionLock = useRef(false)
-  const loadRevision = useRef(0)
 
-  const read = useCallback(async () => {
-    const revision = ++loadRevision.current
-    try {
-      const [items, storeVariants, stockMovements] = await Promise.all([
-        db.products.where('storeId').equals(store.id).filter((item) => !item.archived).toArray(),
-        db.productVariants.where('storeId').equals(store.id).toArray(),
-        getStockMovements(store.id, productId || undefined),
-      ])
-      if (revision !== loadRevision.current) return
-      setLoadError('')
-      setProducts(items)
-      setAllVariants(storeVariants)
-      setMovements(stockMovements)
-    } catch (caught) {
-      if (revision === loadRevision.current) setLoadError(caught instanceof Error ? caught.message : 'تعذر تحميل بيانات المخزون')
-    } finally {
-      if (revision === loadRevision.current) setLoading(false)
-    }
-  }, [store.id, productId, setLoading])
 
-  async function reload() {
-    setLoading(true)
-    setLoadError('')
-    await read()
-  }
-
-  useEffect(() => {
-    void read()
-    return () => { loadRevision.current += 1 }
-  }, [read])
 
   useEffect(() => {
     let active = true
