@@ -25,6 +25,21 @@ try {
       'none',
     )
     assert.equal(await page.locator('.ph-bars button').count(), 7)
+    assert.equal(await page.locator('.ph-home-metrics a').count(), 4)
+    assert.deepEqual(await page.locator('.ph-home-metrics strong').allTextContents(), ['0','0','—','—'])
+    assert.equal(await page.locator('.ph-home-sale').getAttribute('href'), '/pos')
+    assert.equal(await page.locator('.ph-trend-line').count(), 1)
+    await page.locator('.ph-bars button').first().click()
+    assert.equal(await page.locator('.ph-bars button').first().getAttribute('aria-pressed'), 'true')
+    assert.equal(await page.locator('.ph-bars button').last().getAttribute('aria-pressed'), 'false')
+    const layoutCheck = await page.evaluate(() => {
+      const hero=document.querySelector('.ph-hero'), metrics=document.querySelector('.ph-home-metrics'), sale=document.querySelector('.ph-home-sale'), actions=document.querySelector('.ph-actions')
+      return hero.getBoundingClientRect().bottom <= metrics.getBoundingClientRect().top &&
+        metrics.getBoundingClientRect().bottom <= sale.getBoundingClientRect().top &&
+        sale.getBoundingClientRect().bottom <= actions.getBoundingClientRect().top &&
+        Math.abs(sale.getBoundingClientRect().width - metrics.getBoundingClientRect().width)<2
+    })
+    assert.ok(layoutCheck,'Approved dashboard order and full-width quick sale')
     for (const route of ['/', '/products', '/purchases', '/pos', '/inventory', '/returns', '/reports']) {
       await page
         .locator('nav a')
