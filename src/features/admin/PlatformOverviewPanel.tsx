@@ -1,17 +1,11 @@
-import {useEffect,useState} from 'react'
+import {useCallback,useState} from 'react'
+import {useOnlineRead} from '../../components/useOnlineRead'
 import {loadPlatformOverview,type PlatformOverview} from './platformOverview'
 const number=(v:number)=>v.toLocaleString('ar-YE')
 export function PlatformOverviewPanel({userId,revision}:{userId:string;revision:number}){
- const [data,setData]=useState<PlatformOverview|null>(null),[loading,setLoading]=useState(true),[error,setError]=useState(''),[refresh,setRefresh]=useState(0)
- useEffect(()=>{
-  let active=true
-  const lock=()=>{active=false;setData(null);setLoading(false);setError('يتطلب الملخص اتصالاً بالإنترنت.')}
-  setData(null);setLoading(true);setError('')
-  if(!navigator.onLine){lock();return}
-  window.addEventListener('offline',lock)
-  void loadPlatformOverview(userId).then(result=>{if(active)setData(result)}).catch(()=>{if(active)setError('تعذر تحميل ملخص المنصة. أعد المحاولة.')}).finally(()=>{if(active)setLoading(false)})
-  return()=>{active=false;window.removeEventListener('offline',lock)}
- },[userId,revision,refresh])
+ const [refresh,setRefresh]=useState(0)
+ const load=useCallback(()=>loadPlatformOverview(userId),[userId])
+ const {data,loading,error}=useOnlineRead<PlatformOverview|null>(JSON.stringify([userId,revision,refresh]),null,load,'تعذر تحميل ملخص المنصة. أعد المحاولة.','يتطلب الملخص اتصالاً بالإنترنت.')
  return <section aria-label="ملخص المنصة" className="mt-5 rounded-2xl border border-slate-200 bg-white p-4 sm:p-6 dark:border-slate-700 dark:bg-ds-surface">
   <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="font-extrabold">نظرة عامة على المنصة</h2><p className="mt-1 text-xs text-slate-500">إحصائيات خادمية لجميع المحلات، لا تعتمد على حجم قائمة الحسابات.</p></div><button type="button" disabled={loading} className="ui-button ui-button-secondary" onClick={()=>setRefresh(v=>v+1)}>تحديث الملخص</button></div>
   {loading?<p role="status" className="mt-4 text-sm">جارٍ تحميل الملخص...</p>:error?<p role="alert" className="mt-4 text-sm text-red-700">{error}</p>:!data?<p className="mt-4 text-sm">ملخص المنصة لم يُفعّل على الخادم الحالي بعد.</p>:<>

@@ -422,9 +422,7 @@ input:focus, select:focus, textarea:focus {
 .dark .page-purchases h1, .dark .page-debt h1,
 .dark .page-cash h1, .dark .page-reports h1,
 .dark .page-returns h1, .dark .page-settings h1,
-.dark .page-admin h1 {
-  color: #E8EEF5 !important;
-}
+.dark .page-admin h1,
 .dark .page-products .text-slate-900, .dark .page-inventory .text-slate-900,
 .dark .page-purchases .text-slate-900, .dark .page-debt .text-slate-900,
 .dark .page-cash .text-slate-900, .dark .page-reports .text-slate-900,
@@ -2259,7 +2257,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 @media screen {
   :root { color-scheme:light; --ds-text-secondary:var(--ds-muted); --ds-text-strong:var(--ds-ink); }
   :root.dark { color-scheme:dark; }
-  :root .text-slate-400 { color:var(--ds-text-secondary) !important; }
+  :root .text-slate-400,
   :root.dark :is(.workspace-shell,.dashboard-page,.quick-sale-page,.page-products,.page-inventory,.page-purchases,.page-returns,.page-cash,.page-debt,.page-reports,.page-settings,.page-admin,.employees-premium-page,.restaurant-premium-page,.page-onboarding,.auth-page)
     :is(.text-slate-400,.text-slate-500,.text-slate-600) { color:var(--ds-text-secondary) !important; }
   :root.dark :is(.workspace-shell,.dashboard-page,.quick-sale-page,.page-products,.page-inventory,.page-purchases,.page-returns,.page-cash,.page-debt,.page-reports,.page-settings,.page-admin,.employees-premium-page,.restaurant-premium-page)

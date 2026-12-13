@@ -1,22 +1,16 @@
-import {useEffect,useState} from 'react'
+import {useCallback,useState} from 'react'
+import {useOnlineRead} from '../../components/useOnlineRead'
 import type {Store} from '../../domain/types'
 import {readStaffAuditEntries,type StaffAuditEntry} from '../../data/staffMemberships'
 const LABELS={staff_membership_updated:'تعديل العضوية',staff_invitation_created:'إنشاء دعوة',staff_invitation_accept:'قبول الدعوة',staff_invitation_decline:'رفض الدعوة',staff_invitation_cancel:'إلغاء الدعوة'}
 const ROLE={manager:'مدير',cashier:'كاشير'}
 const STATUS={active:'نشط',suspended:'موقوف'}
+const EMPTY_AUDIT: StaffAuditEntry[]=[]
 export function StaffMembershipAuditPanel({store}:{store:Store}){
-  const [entries,setEntries]=useState<StaffAuditEntry[]>([])
-  const [loading,setLoading]=useState(true)
-  const [error,setError]=useState('')
   const [revision,setRevision]=useState(0)
-  useEffect(()=>{
-    let active=true
-    setEntries([]);setLoading(true);setError('')
-    void readStaffAuditEntries(store).then(rows=>{if(active)setEntries(rows)}).catch((caught:unknown)=>{if(active)setError(caught instanceof Error?caught.message:'تعذر قراءة السجل.')}).finally(()=>{if(active)setLoading(false)})
-    const clear=()=>{active=false;setEntries([]);setLoading(false);setError('أعد الاتصال ثم حدّث السجل.')}
-    window.addEventListener('offline',clear)
-    return()=>{active=false;window.removeEventListener('offline',clear)}
-  },[store.id,store.ownerUserId,revision])
+  const load=useCallback(()=>readStaffAuditEntries(store),[store])
+  const key=JSON.stringify([store.id,store.ownerUserId,store.role,store.syncStatus,store.cacheAccess?.userId,store.cacheAccess?.role,revision])
+  const {data:entries,loading,error}=useOnlineRead(key,EMPTY_AUDIT,load,'تعذر قراءة السجل.','أعد الاتصال ثم حدّث السجل.',true)
   return <section className="mt-4 rounded-xl border p-4" aria-label="سجل تدقيق العضويات">
     <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="font-bold">سجل تغييرات العضويات</h3><button type="button" disabled={loading} className="ui-button ui-button-secondary" onClick={()=>setRevision(v=>v+1)}>تحديث السجل</button></div>
     <p className="mt-1 text-xs">آخر 50 إجراءً مؤكداً من الخادم، دون عرض رموز الجلسات أو كلمات المرور.</p>
