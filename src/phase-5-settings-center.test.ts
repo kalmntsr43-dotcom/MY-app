@@ -17,7 +17,7 @@ const styles = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf8')
 
 describe('phase 5 — settings center and access boundaries', () => {
   it('connects every settings shortcut to a real section or control', () => {
-    for (const id of ['appearance-settings', 'shop-settings', 'print-settings', 'staff-access', 'report-details-settings', 'daily-reminders', 'sync-settings', 'backup-center', 'data-protection', 'account-settings']) {
+    for (const id of ['appearance-settings', 'shop-settings', 'sale-settings', 'print-settings', 'staff-access', 'report-details-settings', 'daily-reminders', 'sync-settings', 'backup-center', 'data-protection', 'account-settings']) {
       expect(settings).toContain(`id="${id}"`)
       expect(settings).toContain(`id: '${id}'`)
       expect(settings).toContain(`activeSection !== '${id}'`)
