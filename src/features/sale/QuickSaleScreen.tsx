@@ -22,7 +22,7 @@ import { findProductBarcodeMatch } from './barcodeLookup'
 import { filterPosProducts } from './posSearch'
 import { normalizeYemenPhone } from '../../domain/phone'
 import { createArabicPdf, sharePdfViaSystem, sharePdfViaWhatsApp } from '../../domain/pdfShare'
-import { buildReceiptPrintCss, getPrintPreferences } from '../../domain/printPreferences'
+import { buildReceiptPrintCss, getPrintPreferences, receiptFooter, defaultReceiptFooter } from '../../domain/printPreferences'
 
 function formatAttributeEntries(attributes?: Record<string, unknown>): string[] {
   if (!attributes) return []
@@ -477,7 +477,9 @@ function ScopedQuickSaleScreen({ store }: Props) {
   function printReceipt(sale: Sale) {
     const win = window.open('', '_blank', 'width=420,height=720')
     if (!win) { setError('المتصفح منع فتح نافذة الطباعة'); return }
-    const printCss = buildReceiptPrintCss(getPrintPreferences(store.id))
+    const preferences = getPrintPreferences(store.id)
+    const printCss = buildReceiptPrintCss(preferences)
+    const footer = receiptFooter(preferences, defaultReceiptFooter(store.activity))
     const receiptTitle = sale.status === 'cancelled' ? 'فاتورة بيع ملغاة' : 'فاتورة بيع'
     const rows = sale.lines.map((line) => {
       const product = products.find((item) => item.id === line.productId)
@@ -488,7 +490,7 @@ function ScopedQuickSaleScreen({ store }: Props) {
       ${sale.status === 'cancelled' ? '<p class="cancelled">هذه الفاتورة ملغاة ولا تمثل عملية بيع سارية.</p>' : ''}
       <table><thead><tr><th>الصنف</th><th>الكمية</th><th>الإجمالي</th></tr></thead><tbody>${rows}</tbody></table>
       <div class="totals"><div class="line"><span>الإجمالي قبل الخصم</span><strong>${formatMoney(sale.subtotal)}</strong></div><div class="line"><span>الخصم</span><strong>${formatMoney(sale.discount)}</strong></div><div class="line grand"><span>الصافي</span><strong>${formatMoney(sale.total)}</strong></div><div class="line"><span>المدفوع نقداً</span><strong>${formatMoney(sale.cashPaid)}</strong></div><div class="line"><span>المتبقي على الحساب</span><strong>${formatMoney(sale.creditPaid)}</strong></div></div>
-      <p class="muted" style="text-align:center;margin-top:22px">شكراً لتعاملكم معنا</p><div class="actions"><button onclick="window.print()">طباعة / حفظ PDF</button><button onclick="window.close()">إغلاق</button></div>
+      ${footer ? `<p class="muted receipt-custom-footer">${escapeHtml(footer)}</p>` : ''}<div class="actions"><button onclick="window.print()">طباعة / حفظ PDF</button><button onclick="window.close()">إغلاق</button></div>
     </body></html>`)
     win.document.close()
   }
