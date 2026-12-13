@@ -84,3 +84,12 @@
   .page-settings .settings-palette-preview { grid-template-columns:repeat(2,minmax(0,1fr)); }
   .page-settings .settings-directory-action { gap:8px; }
 }
+
+.page-settings .settings-choice-list { display:grid; gap:10px; }
+.page-settings .settings-choice-row { display:flex; align-items:center; gap:12px; min-height:72px; padding:13px; border:1px solid var(--ds-line); border-radius:14px; cursor:pointer; background:var(--ds-surface); }
+.page-settings .settings-choice-row:has(input:checked) { border-color:var(--control-focus); background:var(--control-soft); }
+.page-settings .settings-choice-row input { flex:none; width:20px; height:20px; accent-color:var(--control-focus); }
+.page-settings .settings-choice-row > span { display:grid; gap:4px; min-width:0; }
+.page-settings .settings-choice-row strong { color:var(--ds-ink); font-weight:750; }
+.page-settings .settings-choice-row small { color:var(--ds-muted); font-size:.875rem; line-height:1.6; }
+.page-settings .settings-choice-row:focus-within { outline:2px solid var(--control-focus); outline-offset:2px; }
