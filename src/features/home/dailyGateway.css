@@ -152,8 +152,8 @@
   padding:8px 18px 18px; border-radius:0 0 22px 22px;
   background:var(--home-hero); color:var(--home-hero-ink);
 }
+:root .dashboard-page[data-home-layout="simple"] .home-day h2,
 #workspace-content .dashboard-page[data-home-layout="simple"] .home-day h2,
-:root.dark .dashboard-page[data-home-layout="simple"] .home-day h2,
 .dashboard-page[data-home-layout="simple"] .home-day .home-summary-hint { color:var(--home-hero-muted) !important; }
 .dashboard-page[data-home-layout="simple"] .home-day .home-summary-value { color:var(--home-hero-ink); margin-block:3px 5px; font-size:clamp(1.65rem,6cqi,2.2rem); }
 .dashboard-page[data-home-layout="simple"] .home-day .ui-button { background:var(--home-hero-ink); color:var(--home-hero); border-color:var(--home-hero-ink); }
