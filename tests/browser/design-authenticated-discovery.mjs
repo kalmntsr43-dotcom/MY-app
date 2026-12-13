@@ -19,6 +19,7 @@ try{
   for(const [width,height,activity,activityLabel,heading,amount=1234] of [
     [390,844,'grocery','بقالة وسوبرماركت','لنجهّز محلك في خطوات بسيطة'],
     [768,1024,'restaurant','مطعم','لنجهّز مطعمك في خطوات بسيطة'],
+    [390,844,'pharmacy','صيدلية','لنجهّز محلك في خطوات بسيطة'],
     [390,844,'electronics','إلكترونيات وجوالات','لنجهّز محلك في خطوات بسيطة'],
     [768,1024,'clothing','ملابس وأحذية','لنجهّز محلك في خطوات بسيطة'],
     [390,844,'perfume','عطور وتجميل','لنجهّز محلك في خطوات بسيطة'],
@@ -57,18 +58,24 @@ try{
     await wizard.locator('fieldset button').filter({hasText:new RegExp('^'+activityLabel)}).click()
     await wizard.getByRole('heading',{name:heading,exact:true}).waitFor()
     const name='متجر اكتشاف '+activity+' '+randomUUID().slice(0,8)
-    await wizard.getByLabel(activity==='restaurant'?'اسم المطعم':'اسم المحل',{exact:true}).fill(name)
+    await wizard.getByLabel(activity==='pharmacy'?'اسم الصيدلية':activity==='restaurant'?'اسم المطعم':'اسم المحل',{exact:true}).fill(name)
     await wizard.getByLabel('رصيد الصندوق عند البداية (ر.ي)',{exact:false}).fill(amount===0?'٠':'١٢٣٤')
     const save=wizard.getByRole('button',{name:'حفظ المحل والدخول',exact:true})
     await save.evaluate(button=>{button.click();button.click()})
     await page.locator('.workspace-shell').waitFor()
     phase='verify existing home actions'
     const dashboard=page.locator('.dashboard-page')
-    await dashboard.getByRole('heading',{name,exact:true}).waitFor()
     assert.equal(await page.locator('.workspace-header a[href="/settings"]').count(),1,'Owner retains settings shortcut')
-    const hrefs=await dashboard.locator('.daily-gateway-list a').evaluateAll(nodes=>nodes.map(node=>node.getAttribute('href')))
-    assert.deepEqual(hrefs,activity==='restaurant'?['/pos','/debts#collect-payment','/debts#opening-debt','/cash#record-expense','/purchases#purchase-items','/returns#record-return','/cash#close-day','/inventory','/products','/pos?view=kitchen','/pos?view=menu','/reports']:['/pos','/debts#collect-payment','/debts#opening-debt','/cash#record-expense','/purchases#purchase-items','/returns#record-return','/cash#close-day','/inventory','/products','/pos?payment=credit','/reports'])
-    assert.equal(await dashboard.locator('[data-activity-label]').innerText(),activityLabel)
+    if(activity==='pharmacy'){
+      await page.locator('.ph-hero').waitFor()
+      const paths=await page.locator('.ph-actions a').evaluateAll(nodes=>nodes.map(n=>n.getAttribute('href')))
+      assert.deepEqual(paths,['/pos','/products','/purchases','/inventory'])
+    }else{
+      await dashboard.getByRole('heading',{name,exact:true}).waitFor()
+      const hrefs=await dashboard.locator('.daily-gateway-list a').evaluateAll(nodes=>nodes.map(node=>node.getAttribute('href')))
+      assert.deepEqual(hrefs,activity==='restaurant'?['/pos','/debts#collect-payment','/debts#opening-debt','/cash#record-expense','/purchases#purchase-items','/returns#record-return','/cash#close-day','/inventory','/products','/pos?view=kitchen','/pos?view=menu','/reports']:['/pos','/debts#collect-payment','/debts#opening-debt','/cash#record-expense','/purchases#purchase-items','/returns#record-return','/cash#close-day','/inventory','/products','/pos?payment=credit','/reports'])
+      assert.equal(await dashboard.locator('[data-activity-label]').innerText(),activityLabel)
+    }
     phase='verify persisted setup and correct identity'
     // With the pinned runner waitForFunction(async () => false) resolves on
     // its first poll. Test the resolved IndexedDB data in Node instead.
@@ -117,6 +124,50 @@ try{
     assert.equal(mapping.storeId,store.id)
     assert.equal(mapping.localId,movement.id)
     assert.equal(mapping.remoteId,remote[0].id)
+    if(activity==='pharmacy'){
+      phase='pharmacy authenticated onboarding, restore and synchronized catalog'
+      assert.deepEqual(await must(service.from('stores').select('activity').eq('id',store.id)),[{activity:'pharmacy'}])
+      const ph=page.locator('.ph')
+      await ph.getByText(/تاريخ الخادم/).waitFor()
+      await ph.locator('.ph-actions a[href="/products"]').click()
+      await ph.getByLabel('الاسم التجاري',{exact:true}).fill('صنف اختبار')
+      await ph.getByLabel('التصنيف').selectOption('عام')
+      await ph.getByLabel('سعر الوحدة الأساسية',{exact:true}).fill('100')
+      await ph.getByRole('button',{name:'حفظ الصنف'}).click()
+      await ph.getByText(/حُفظ التعريف/).waitFor()
+      await ph.getByRole('button',{name:'تحديث',exact:true}).waitFor()
+      assert.deepEqual(await must(service.from('products').select('name,quantity').eq('store_id',store.id)),[{name:'صنف اختبار',quantity:0}])
+      await page.goto(base+'/')
+      await ph.getByText(/تاريخ الخادم/).waitFor()
+      await ph.locator('.ph-actions a[href="/purchases"]').click()
+      phase='pharmacy receipt and sale on isolated Supabase'
+      await ph.getByText('صنف اختبار').first().click()
+      await ph.getByLabel(/تكلفة الوحدة/).fill('50')
+      await ph.getByLabel('الكمية',{exact:true}).fill('10')
+      await ph.getByLabel('رقم التشغيلة',{exact:true}).fill('T1')
+      await ph.getByLabel('الصلاحية',{exact:true}).fill('2098-09-30')
+      await ph.getByText('إضافة للفاتورة',{exact:true}).click()
+      await ph.getByLabel('رقم فاتورة المورد').fill('P1')
+      await ph.getByText('إضافة مورد',{exact:true}).click()
+      await ph.getByPlaceholder('الاسم',{exact:true}).fill('مورد اختبار')
+      await ph.getByText('حفظ الاسم',{exact:true}).click()
+      await ph.getByRole('button',{name:/تأكيد التوريد/}).click()
+      await ph.getByText(/أكّد الخادم/).waitFor()
+      await ph.getByRole('button',{name:'تحديث',exact:true}).waitFor()
+      await page.goto(base+'/pos')
+      await ph.getByText(/تاريخ الخادم/).waitFor()
+      await ph.getByText('صنف اختبار',{exact:true}).click()
+      await ph.getByText('إضافة للفاتورة',{exact:true}).click()
+      await ph.getByRole('button',{name:/إتمام البيع/}).click()
+      await ph.getByRole('button',{name:/طباعة الفاتورة/}).waitFor()
+      assert.deepEqual(await must(service.from('products').select('quantity').eq('store_id',store.id)),[{quantity:9}])
+      assert.deepEqual(await must(service.from('cash_accounts').select('balance').eq('store_id',store.id)),[{balance:amount-500+100}])
+      assert.equal((await must(service.from('sales').select('id').eq('store_id',store.id))).length,1)
+      assert.deepEqual(errors,[])
+      await context.close()
+      console.log('PASS authenticated pharmacy setup, sync, restore, purchase and sale with matching stock and cash.')
+      continue
+    }
     if(activity==='grocery'||activity==='restaurant'){
       phase='empty store, one shortcut and browser back'
       const geometry=await page.evaluate(()=>{
@@ -321,7 +372,11 @@ try{
         await route.abort('failed')
       },{times:1})
       await page.getByRole('button',{name:'إعادة إرسال المحاولة الأصلية',exact:true}).click()
-      await page.getByRole('alert').filter({hasText:/تعذر تأكيد الطلب|Failed to fetch|fetch/}).waitFor()
+      const networkAlert=page.getByRole('alert').filter({hasText:'تعذر الاتصال بخادم المطعم أو انقطع الرد'})
+      await networkAlert.waitFor()
+      const message=await networkAlert.innerText()
+      assert.match(message,/لا يمكن تأكيد نتيجة العملية الآن/)
+      assert.doesNotMatch(message,/fetch|TypeError/i)
       assert.equal(lostOrderAck,true)
       assert.deepEqual(await readAttempt(),repriced)
       const committed=(await orderRows()).filter(row=>row.idempotency_key===original.key)
@@ -393,7 +448,7 @@ try{
     assert.deepEqual(errors,[])
     await context.close()
   }
-  console.log('PASS authenticated design discovery: actual sign-in, all eight existing activities, first-run setup, duplicate click, owner identity and persisted opening cash.')
+  console.log('PASS authenticated design discovery: actual sign-in, all nine activities including pharmacy, first-run setup, duplicate click, owner identity and persisted opening cash.')
 }catch(error){
   console.error('Authenticated design discovery failed at: '+phase+' / '+testedActivity)
   throw error
