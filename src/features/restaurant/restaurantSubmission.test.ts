@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { decodeRestaurantDraft, resolveRestaurantAttempt, prepareRestaurantAttempt, readRestaurantAttempt, prepareSettlementAttempt, readSettlementAttempt, repriceRestaurantLines } from './restaurantSubmission'
+import { decodeRestaurantDraft, resolveRestaurantAttempt, prepareRestaurantAttempt, readRestaurantAttempt, prepareSettlementAttempt, readSettlementAttempt, repriceRestaurantLines, restaurantFailureMessage } from './restaurantSubmission'
 describe('restaurant order confirmation boundary', () => {
   it('does not create a new key or accept a pending attempt offline', () => {
     const make=vi.fn(()=> 'new-key')
@@ -58,4 +58,30 @@ it('restores only the original validated restaurant draft, without repricing or 
   expect(decodeRestaurantDraft({...pending,fingerprint:JSON.stringify({lines,customerLabel:3})})).toEqual({lines,customerLabel:'',tableLabel:'',note:''})
   expect(()=>decodeRestaurantDraft({...pending,fingerprint:JSON.stringify({lines:[]})})).toThrow()
   expect(()=>decodeRestaurantDraft({...pending,fingerprint:JSON.stringify({lines:[{...lines[0],lineTotalYer:99}]})})).toThrow()
+})
+
+describe('restaurant failure diagnostics', () => {
+  const fallback = 'تعذر تأكيد الطلب؛ احتفظ بالمحاولة الأصلية.'
+  it.each(['PGRST202','42883'])('identifies unavailable server function %s', code => {
+    expect(restaurantFailureMessage({code,message:'internal signature',details:'private'},fallback)).toContain('غير متاحة على الخادم')
+    expect(restaurantFailureMessage({code,message:'internal signature',details:'private'},fallback)).toContain(code)
+  })
+  it.each(['42501','PGRST301','PGRST303'])('explains authorization rejection %s without exposing server data', code => {
+    const message=restaurantFailureMessage({code,message:'private customer',details:'secret'},fallback)
+    expect(message).toContain('صلاحية العملية')
+    expect(message).not.toContain('private')
+    expect(message).not.toContain('secret')
+  })
+  it('does not claim the operation failed to commit when a response is lost', () => {
+    expect(restaurantFailureMessage({message:'TypeError: Failed to fetch'},fallback)).toContain('لا يمكن تأكيد نتيجة العملية الآن')
+    expect(restaurantFailureMessage(new Error('Failed to fetch'),fallback)).toContain('المحاولة الأصلية')
+  })
+  it('keeps known price conflicts and local validation errors specific', () => {
+    expect(restaurantFailureMessage({message:'restaurant_order_price_conflict_uncommitted'},fallback)).toContain('راجع الأسعار')
+    expect(restaurantFailureMessage(new Error('اختر العميل'),fallback)).toBe('اختر العميل')
+  })
+  it('preserves unknown server code but not raw message, details or hint', () => {
+    expect(restaurantFailureMessage({code:'P0001',message:'secret token',details:'private',hint:'private'},fallback)).toBe(fallback+' (رمز الخادم: P0001)')
+    expect(restaurantFailureMessage(null,fallback)).toBe(fallback)
+  })
 })
