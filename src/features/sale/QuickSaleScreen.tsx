@@ -1,3 +1,4 @@
+import { activityPresentation } from '../../components/activityPresentation'
 import { CategoryIcon } from '../../components/CategoryIcon'
 import { DepthIcon } from '../../components/ui'
 import { Plus, Search, ShoppingBasket, ShoppingCart, Star, Wallet } from 'lucide-react'
@@ -591,7 +592,7 @@ export function QuickSaleScreen({ store }: Props) {
         <div className="flex min-w-0 items-start gap-3"><DepthIcon icon={ShoppingCart} kind="sale" size="feature" /><div className="min-w-0">
           <p className="text-xs font-extrabold text-ds-action">نقطة البيع</p>
           <h1 className="mt-1 text-2xl font-black text-ds-ink dark:text-slate-100">{creditEntry ? 'تسجيل بيع آجل' : 'البيع السريع'}</h1>
-          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{creditEntry ? 'أضف الأصناف، ثم اختر العميل وحدد النقد والآجل في خيارات الدفع.' : 'ابحث عن الصنف أو امسح الباركود، ثم أضفه إلى السلة.'}</p>
+          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{creditEntry ? 'أضف الأصناف، ثم اختر العميل وحدد النقد والآجل في خيارات الدفع.' : activityPresentation[store.activity].saleHint}</p>
           {creditEntry && <button type="button" className="ui-button ui-button-secondary mt-2 text-xs" onClick={() => navigate('/pos', { replace: true })}>الانتقال إلى البيع العادي</button>}
         </div></div>
         <div className="quick-sale-summary flex items-center gap-3 rounded-2xl border border-slate-200/80 bg-white px-4 py-3 shadow-[0_3px_14px_rgba(15,34,56,0.04)] dark:border-slate-700 dark:bg-ds-surface">

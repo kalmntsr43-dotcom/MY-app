@@ -1,5 +1,6 @@
 import { BarChart3, Boxes, ChefHat, HandCoins, Home, Package, RotateCcw, Settings, ShoppingCart, Truck, Users, Wallet, ShieldCheck, Plus, ChartNoAxesCombined, BookOpen, ClipboardList, Menu, CheckCircle2 } from 'lucide-react'
 import type { Store } from '../domain/types'
+import { activityPresentation } from './activityPresentation'
 import { canManageSuppliers, canOpenWorkspaceRoute } from '../domain/workspacePermissions'
 
 // Shared presentation registry; the domain and route guards remain authoritative.
@@ -51,7 +52,7 @@ export function getWorkspaceNavigation(store: Pick<Store, 'activity' | 'role'> |
           (!store || canOpenWorkspaceRoute(store.role,item.to)))
         .map((item) => store?.activity === 'restaurant'
           ? { ...item, ...(item.to === '/' ? { label: 'الرئيسية', mobile: 'الرئيسية', icon: Home } : item.to === '/pos' ? { label: 'المطعم والطلبات', mobile: 'الطلبات', icon: ChefHat } : item.to === '/products' ? { label: 'مكونات ومستلزمات المطعم', mobile: 'المكونات' } : item.to === '/purchases' ? { label: 'مشتريات المطعم' } : item.to === '/settings' ? { label: 'إعدادات المطعم' } : {}) }
-          : item),
+          : store && item.to === '/products' ? { ...item, label: activityPresentation[store.activity].products } : item),
     }))
     const nonempty = groups.filter(group => group.items.length > 0)
     return isAdmin
@@ -67,8 +68,9 @@ export function getMobilePrimary(store: Pick<Store, 'role'> | undefined | null) 
 
 export function dailyActions(store: Pick<Store, 'activity' | 'role'>) {
   const restaurant = store.activity === 'restaurant'
+  const profile = activityPresentation[store.activity]
   return [
-    { id: 'sale', route: '/pos', to: '/pos', title: restaurant ? 'طلب جديد' : 'بيع جديد', detail: restaurant ? 'ابدأ طلب المطعم' : 'سجّل بيعاً جديداً', icon: restaurant ? ClipboardList : ShoppingCart },
+    { id: 'sale', route: '/pos', to: '/pos', title: restaurant ? 'طلب جديد' : 'بيع جديد', detail: restaurant ? profile.saleHint : store.activity === 'grocery' ? 'سجّل بيعاً جديداً' : profile.saleHint, icon: restaurant ? ClipboardList : ShoppingCart },
     { id: 'collect', route: '/debts', to: '/debts#collect-payment', title: 'تحصيل دين', detail: 'استلام مبلغ من عميل', icon: HandCoins },
     ...(canManageSuppliers(store.role) ? [
       { id: 'debt', route: '/debts', to: '/debts#opening-debt', title: 'إضافة دين', detail: 'تسجيل رصيد بلا فاتورة', icon: Plus },
@@ -78,7 +80,7 @@ export function dailyActions(store: Pick<Store, 'activity' | 'role'>) {
     { id: 'return', route: '/returns', to: '/returns#record-return', title: 'تسجيل مرتجع', detail: 'اختر الفاتورة والصنف المرتجع', icon: RotateCcw },
     { id: 'close', route: '/cash', to: '/cash#close-day', title: 'إقفال اليوم', detail: 'طابق النقد وأنهِ اليوم', icon: CheckCircle2 },
     { id: 'stock', route: '/inventory', to: '/inventory', title: 'المخزون', detail: 'الكميات والنواقص والجرد', icon: Boxes },
-    { id: 'products', route: '/products', to: '/products', title: restaurant ? 'أدر المكونات' : 'أدر الأصناف', detail: restaurant ? 'مكونات ومستلزمات المطعم' : 'أضف الأصناف وعدّل أسعارها', icon: Package },
+    { id: 'products', route: '/products', to: '/products', title: profile.productAction, detail: profile.productHint, icon: Package },
     ...(!restaurant ? [{ id: 'credit', route: '/pos', to: '/pos?payment=credit', title: 'بيع آجل', detail: 'أضف قيمة البيع على حساب العميل', icon: BookOpen }] : [
       { id: 'kitchen', route: '/pos', to: '/pos?view=kitchen', title: 'تابع المطبخ', detail: 'راجع الطلبات المفتوحة وحالتها', icon: ChefHat },
       ...((store.role === 'owner' || store.role === 'manager') ? [{ id: 'menu', route: '/pos', to: '/pos?view=menu', title: 'أدر قائمة الطعام', detail: 'الأطباق والحصص والإضافات', icon: Menu }] : []),

@@ -65,6 +65,7 @@ try{
     assert.equal(await page.locator('.workspace-header a[href="/settings"]').count(),1,'Owner retains settings shortcut')
     const hrefs=await dashboard.locator('.daily-gateway-list a').evaluateAll(nodes=>nodes.map(node=>node.getAttribute('href')))
     assert.deepEqual(hrefs,activity==='restaurant'?['/pos','/debts#collect-payment','/debts#opening-debt','/cash#record-expense','/purchases#purchase-items','/returns#record-return','/cash#close-day','/inventory','/products','/pos?view=kitchen','/pos?view=menu','/reports']:['/pos','/debts#collect-payment','/debts#opening-debt','/cash#record-expense','/purchases#purchase-items','/returns#record-return','/cash#close-day','/inventory','/products','/pos?payment=credit','/reports'])
+    assert.equal(await dashboard.locator('[data-activity-label]').innerText(),activityLabel)
     phase='verify persisted setup and correct identity'
     // With the pinned runner waitForFunction(async () => false) resolves on
     // its first poll. Test the resolved IndexedDB data in Node instead.
@@ -139,6 +140,59 @@ try{
           await db.cashMovements.count(),(await db.cashAccounts.toArray())[0].balance,await db.syncOutbox.count()]
       })
       assert.deepEqual(after,[0,0,0,1,amount,0])
+    }
+    phase='verify activity-specific catalog without restriction'
+    await dashboard.locator('.daily-gateway-list a[href="/products"]').click()
+    await page.getByRole('button',{name:activity==='restaurant'?'إضافة مكوّن أو مستلزم':'إضافة منتج',exact:false}).click()
+    const choices=page.getByLabel('ما نوع البضاعة؟')
+    const options=await choices.locator('option').evaluateAll(nodes=>nodes.map(n=>n.value))
+    assert.equal(options[0],'')
+    const categories=['مواد غذائية وبقالة','ملابس','أحذية','عطور وتجميل','جوالات وإلكترونيات','أدوات منزلية','إكسسوارات','جملة وتوزيع']
+    assert.deepEqual(new Set(options.slice(1)),new Set(categories))
+    const preferred={grocery:'مواد غذائية وبقالة',restaurant:'مواد غذائية وبقالة',electronics:'جوالات وإلكترونيات',clothing:'ملابس',perfume:'عطور وتجميل',household:'أدوات منزلية',wholesale:'جملة وتوزيع',mixed:'مواد غذائية وبقالة'}
+    assert.equal(options[1],preferred[activity])
+    await choices.selectOption('إكسسوارات')
+    assert.equal(await choices.inputValue(),'إكسسوارات')
+    await page.locator('#product-editor').getByRole('button',{name:'إغلاق',exact:true}).click()
+    if(activity==='restaurant'){
+      phase='restaurant online receipt replay and manual confirmation'
+      await page.goBack()
+      await dashboard.locator('.daily-gateway-list a[href="/pos"]').click()
+      await page.getByRole('heading',{level:1,name:'المطعم والطلبات',exact:true}).waitFor()
+      // Use the actual verified cloud adapter, and seed one already-confirmed order
+      // on this disposable store to model a lost acknowledgement.
+      const seeded=await page.evaluate(async storeId=>{
+        const {saveRestaurantMenuItemCloud,createRestaurantOrderCloud}=await import('/src/data/restaurantCloud.ts')
+        const {scopedWorkspaceStorageKey}=await import('/src/data/workspaceDatabaseScope.ts')
+        const id=crypto.randomUUID(), portionId=crypto.randomUUID(), key=crypto.randomUUID(), now=new Date().toISOString()
+        await saveRestaurantMenuItemCloud(storeId,{id,name:'وجبة اختبار',category:'وجبات',portions:[{id:portionId,label:'حصة',priceYer:500}],addons:[],active:true,createdAt:now,updatedAt:now})
+        const input={customerLabel:'اختبار إعادة الإرسال',lines:[{id:crypto.randomUUID(),menuItemId:id,itemNameSnapshot:'وجبة اختبار',portionId,portionLabelSnapshot:'حصة',quantity:1,unitPriceYer:500,addons:[],lineTotalYer:500}]}
+        await createRestaurantOrderCloud(storeId,input,key)
+        const storageKey=scopedWorkspaceStorageKey('daftar-restaurant-pending-v1:',storeId)
+        localStorage.setItem(storageKey,JSON.stringify({key,fingerprint:JSON.stringify(input)}))
+        return {key,storageKey}
+      },store.id)
+      const beforeOrders=await must(service.from('restaurant_orders').select('id,idempotency_key,total_yer').eq('store_id',store.id))
+      assert.equal(beforeOrders.length,1)
+      assert.equal(beforeOrders[0].idempotency_key,seeded.key)
+      let attempts=0
+      await page.route('**/rest/v1/rpc/create_restaurant_order',route=>{attempts++;return route.continue()})
+      await page.reload()
+      await page.getByRole('button',{name:'استعادة الطلب المعلق',exact:true}).waitFor()
+      await page.getByRole('button',{name:'إعادة إرسال المحاولة الأصلية',exact:true}).waitFor()
+      // Allow mount effects to run. A pending receipt must not cause a new RPC.
+      assert.equal(attempts,0)
+      assert.equal(await page.getByLabel('اسم العميل (اختياري)').isDisabled(),true)
+      const retry=page.getByRole('button',{name:'إعادة إرسال المحاولة الأصلية',exact:true})
+      await retry.click()
+      await page.waitForFunction(key=>localStorage.getItem(key)===null,seeded.storageKey)
+      assert.equal(attempts,1)
+      const afterOrders=await must(service.from('restaurant_orders').select('id,idempotency_key,total_yer').eq('store_id',store.id))
+      assert.deepEqual(afterOrders,beforeOrders)
+      assert.equal((await must(service.from('sales').select('id').eq('store_id',store.id))).length,0)
+      const afterCash=await must(service.from('cash_movements').select('id,amount,movement_type').eq('store_id',store.id))
+      assert.deepEqual(afterCash,remote)
+      console.log('PASS Stage 4: manual restaurant retry of confirmed receipt; no automatic replay, duplicate order, sale or cash movement.')
     }
     assert.deepEqual(errors,[])
     await context.close()

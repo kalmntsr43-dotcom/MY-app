@@ -1,3 +1,4 @@
+import { activityPresentation, orderedProductCategories } from './activityPresentation'
 import { describe, expect, it } from 'vitest'
 import { dailyActions, getMobilePrimary, getWorkspaceNavigation } from './workspaceNavigation'
 import { canOpenWorkspaceRoute } from '../domain/workspacePermissions'
@@ -38,4 +39,24 @@ describe('stage 1 daily gateway and navigation', () => {
     expect(cashScreen).toContain('closeDay(store.id, parseIntegerAmount(actual), closeNote)')
     expect(cashScreen).toContain('if (cashActionLock.current || !dataReady || close || pendingCashAction) return')
   })
+})
+
+describe('stage 4 activity presentation without feature restrictions', () => {
+  const activities = Object.keys(activityPresentation) as (keyof typeof activityPresentation)[]
+  it('keeps all eight activities and distinct labels and product hints', () => {
+    expect(activities).toHaveLength(8)
+    expect(new Set(activities.map(a => activityPresentation[a].label)).size).toBe(8)
+    expect(new Set(activities.map(a => activityPresentation[a].productHint)).size).toBe(8)
+  })
+  for (const activity of activities) {
+    it('preserves all categories and existing custom values for '+activity, () => {
+      const categories = orderedProductCategories(activity,'تصنيف خاص')
+      expect(categories).toHaveLength(9)
+      expect(categories.slice(0,activityPresentation[activity].preferredCategories.length)).toEqual(activityPresentation[activity].preferredCategories)
+      expect(new Set(categories)).toEqual(new Set(orderedProductCategories('mixed','تصنيف خاص')))
+      const actions=dailyActions({activity,role:'owner'})
+      expect(actions.find(action=>action.id==='products')?.title).toBe(activityPresentation[activity].productAction)
+      expect(getWorkspaceNavigation({activity,role:'owner'},false,false).flatMap(g=>g.items).find(item=>item.to==='/products')?.label).toBe(activityPresentation[activity].products)
+    })
+  }
 })

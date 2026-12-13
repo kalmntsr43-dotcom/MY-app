@@ -1,3 +1,4 @@
+import { activityPresentation, orderedProductCategories } from '../../components/activityPresentation'
 import { CategoryIcon } from '../../components/CategoryIcon'
 import { DepthIcon } from '../../components/ui'
 import { Package, ScanBarcode, Upload, AlertTriangle, PackageX, ChevronDown } from 'lucide-react'
@@ -483,9 +484,9 @@ export function ProductsScreen({ store }: Props) {
     <main dir="rtl" className="page-products mx-auto w-full max-w-6xl px-3 py-5 sm:px-5 md:px-8">
       <header className="premium-page-header flex flex-col gap-4 rounded-[1.6rem] border border-slate-200/80 bg-white p-5 shadow-[0_12px_32px_rgba(16,36,58,0.045)] sm:flex-row sm:items-center sm:justify-between sm:p-6 dark:border-slate-700 dark:bg-ds-surface">
         <div className="flex min-w-0 items-start gap-3"><DepthIcon icon={Package} kind="products" size="feature" /><div className="min-w-0">
-          <p className="text-xs font-extrabold tracking-wide text-ds-action dark:text-teal-300">{store.activity === 'restaurant' ? 'مخزون المطعم' : 'كتالوج المحل'}</p>
-          <h1 className="mt-1 text-2xl font-black tracking-tight text-ds-ink dark:text-slate-100 sm:text-[1.75rem]">{store.activity === 'restaurant' ? 'المكونات والمستلزمات' : 'المنتجات'}</h1>
-          <p className="mt-2 max-w-xl text-sm leading-6 text-slate-500 dark:text-slate-400">كل الأصناف وأسعارها وأكوادها في مساحة واحدة واضحة وسهلة البحث.</p>
+          <p className="text-xs font-extrabold tracking-wide text-ds-action dark:text-teal-300">{store.activity === 'restaurant' ? 'مخزون المطعم' : activityPresentation[store.activity].label}</p>
+          <h1 className="mt-1 text-2xl font-black tracking-tight text-ds-ink dark:text-slate-100 sm:text-[1.75rem]">{store.activity === 'restaurant' ? 'المكونات والمستلزمات' : activityPresentation[store.activity].products}</h1>
+          <p className="mt-2 max-w-xl text-sm leading-6 text-slate-500 dark:text-slate-400">{activityPresentation[store.activity].productHint}. جميع التصنيفات متاحة.</p>
         </div></div>
         <button type="button" className="ui-button ui-button-primary shrink-0" disabled={busy !== null || formOpen} aria-expanded={formOpen} aria-controls={formOpen ? 'product-editor' : undefined} onClick={openNew}><span aria-hidden="true" className="text-xl leading-none">＋</span> {store.activity === 'restaurant' ? 'إضافة مكوّن أو مستلزم' : 'إضافة منتج'}</button>
       </header>
@@ -576,11 +577,11 @@ export function ProductsScreen({ store }: Props) {
                 fieldKey="product-category"
                 label="ما نوع البضاعة؟"
                 value={draft.category}
-                options={['مواد غذائية وبقالة', 'ملابس', 'أحذية', 'عطور وتجميل', 'جوالات وإلكترونيات', 'أدوات منزلية', 'إكسسوارات', 'جملة وتوزيع', ...(draft.category ? [draft.category] : [])]}
+                options={orderedProductCategories(store.activity, draft.category)}
                 placeholder="اختر تصنيف المنتج"
                 onChange={(value) => { setDraft((current) => ({ ...current, category: value })); if (!editing) setAttributeDraft({}) }}
               />
-              <p className="mt-1.5 text-xs leading-5 text-slate-500 dark:text-slate-400">اختر تصنيفاً جاهزاً أو اكتب تصنيف محلك واحفظه ليظهر لك لاحقاً. يمكنك إضافة أي نوع بضاعة مهما كان نشاط محلك.</p>
+              <p className="mt-1.5 text-xs leading-5 text-slate-500 dark:text-slate-400">تظهر التصنيفات الأقرب لنشاطك أولاً دون اختيار تلقائي. اختر أي تصنيف أو أضف تصنيفك الخاص، مهما كان نشاط محلك.</p>
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="block">

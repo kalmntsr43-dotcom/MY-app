@@ -1,3 +1,4 @@
+import { activityPresentation } from './components/activityPresentation'
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { Navigate, NavLink, Route, Routes, useLocation } from 'react-router-dom'
 import { ChevronLeft, LogOut, Menu, Monitor, Moon, Pause, Play, Settings, Smartphone, Store, Sun, X } from 'lucide-react'
@@ -518,7 +519,7 @@ export default function ShopWorkspace({ offlineAccess, onOfflineLock }: {
             </NavLink>
             <div className="min-w-0">
               <p className="truncate text-sm font-black text-[var(--ds-ink)] sm:text-base">دفتر المحل الذكي</p>
-              <p className="truncate text-xs text-[var(--ds-muted)]">{store.name} {store.activity === 'restaurant' ? <span className="mx-1 rounded-full bg-teal-50 px-2 py-0.5 text-[10px] font-extrabold text-teal-800">مطعم</span> : null} <span className="mx-1 text-slate-300">/</span> {activeNavigation.label}{store.syncStatus === 'pending_link' ? ' · بانتظار الربط السحابي' : ''}</p>
+              <p className="truncate text-xs text-[var(--ds-muted)]">{store.name} <span className="mx-1 rounded-full bg-ds-action-soft px-2 py-0.5 text-[10px] font-extrabold text-ds-action">{activityPresentation[store.activity].label}</span> <span className="mx-1 text-slate-300">/</span> {activeNavigation.label}{store.syncStatus === 'pending_link' ? ' · بانتظار الربط السحابي' : ''}</p>
             </div>
           </div>
           <div className="hidden min-w-0 items-center gap-2 rounded-full border border-[var(--ds-line)] bg-[var(--ds-surface-soft)] px-3 py-2 text-xs font-semibold text-[var(--ds-muted)] xl:flex">
@@ -564,7 +565,7 @@ export default function ShopWorkspace({ offlineAccess, onOfflineLock }: {
         </div>
       </header>
 
-      {!online && <div role="status" className="mx-3 mt-2 rounded-xl border border-notice-300 bg-notice-50 px-3 py-2 text-sm text-notice-950 dark:border-notice-800 dark:bg-notice-950 dark:text-notice-100">{store.activity === 'restaurant' ? 'لا يوجد اتصال. حفظ طلبات المطعم يحتاج إلى الإنترنت حالياً.' : 'لا يوجد اتصال. العمليات التي تدعم الحفظ المحلي ستبقى على الجهاز حتى عودة الاتصال.'}</div>}
+      {!online && <div role="status" className="mx-3 mt-2 rounded-xl border border-notice-300 bg-notice-50 px-3 py-2 text-sm text-notice-950 dark:border-notice-800 dark:bg-notice-950 dark:text-notice-100">{store.activity === 'restaurant' ? 'لا يوجد اتصال. طلبات المطعم تحتاج إلى تأكيد الخادم؛ المحاولة غير المؤكدة لا تُرسل تلقائياً.' : 'لا يوجد اتصال. العمليات التي تدعم الحفظ المحلي ستبقى على الجهاز حتى عودة الاتصال.'}</div>}
       {(syncNotice || productSyncConflict) && (
         <div role="status" aria-live="polite" className="mx-auto mt-3 max-w-[1600px] px-3 sm:px-5 lg:px-7">
           <div className="rounded-xl border border-notice-200 bg-notice-50 px-4 py-3 text-sm font-semibold leading-6 text-notice-900 dark:border-notice-800 dark:bg-notice-950/40 dark:text-notice-100">

@@ -1,3 +1,4 @@
+import { activityPresentation } from '../../components/activityPresentation'
 import { useEffect, useState } from 'react'
 import { liveQuery } from 'dexie'
 import { adenDateKey } from '../../domain/ledger'
@@ -119,7 +120,7 @@ export function HomeDashboard({ store }: Props) {
     <div dir="rtl" className="dashboard-page">
       <header className="home-welcome">
         <div className="min-w-0">
-          <p>{restaurant ? 'أهلاً بك في مطعمك' : 'أهلاً بك في محلك'}</p>
+          <p>{restaurant ? 'أهلاً بك في مطعمك' : 'أهلاً بك في محلك'} · <span data-activity-label>{activityPresentation[store.activity].label}</span></p>
           <h1>{store.name}</h1>
         </div>
         <span><CalendarDays size={17} aria-hidden="true" />{today}</span>
