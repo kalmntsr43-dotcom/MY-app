@@ -61,3 +61,4 @@ try{
   await browser.close()
 }
 assert.equal(results.length,60)
+assert.ok(results.filter(row=>row.ms<=200).length>=57,'At least 95% of local interactions must render within 200ms')

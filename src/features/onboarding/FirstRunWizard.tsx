@@ -49,7 +49,7 @@ export function FirstRunWizard({ onComplete }: Props) {
     } catch {
       // The setup remains usable online even if this browser blocks local storage.
     }
-  }, [storeName, activity, openingCash])
+  }, [identity, storeName, activity, openingCash])
 
   async function save() {
     setError('')

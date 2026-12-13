@@ -17,7 +17,7 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
       - name: Reject unresolved Git merge markers
         run: |
           if git grep -n -E '^(<<<<<<< |=======|>>>>>>> )' -- . ':!package-lock.json'; then
@@ -25,7 +25,7 @@ jobs:
             exit 1
           fi
       - name: Set up Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v5
         with:
           node-version: 24
           cache: npm
@@ -50,8 +50,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: 24
           cache: npm
@@ -86,7 +86,7 @@ jobs:
           node tests/browser/stage4-performance.mjs
       - name: Preserve isolated design baseline
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: design-discovery-baseline
           path: ${{ runner.temp }}/design-baseline
@@ -98,7 +98,7 @@ jobs:
     timeout-minutes: 25
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
       - name: Set up Supabase CLI
         uses: supabase/setup-cli@v1
         with:
@@ -173,7 +173,7 @@ jobs:
       - name: Verify concurrent activation redemptions and account blocking
         run: bash scripts/test-stage7-activation-concurrency.sh
       - name: Set up Node for Stage 5 browser sync
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v5
         with:
           node-version: 24
           cache: npm
@@ -221,7 +221,7 @@ jobs:
           node tests/browser/stage5-offline-start.mjs
       - name: Preserve authenticated visual evidence
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: visual-authenticated
           path: ${{ runner.temp }}/visual-authenticated

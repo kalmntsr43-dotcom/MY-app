@@ -22,7 +22,7 @@ jobs:
       PHASE14_EVIDENCE_DIR: artifacts/phase14-15
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Set up Supabase CLI
         uses: supabase/setup-cli@v1
@@ -217,7 +217,7 @@ jobs:
 
       - name: Upload verification evidence
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: phase14-15-isolated-verification-${{ github.run_id }}-${{ github.run_attempt }}
           path: artifacts/phase14-15/
