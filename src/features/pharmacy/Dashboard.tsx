@@ -16,6 +16,7 @@ import {
   Truck,
   Wallet,
 } from 'lucide-react'
+import { useExpiryNoticeDays } from '../../components/pharmacyExpiryPreference'
 import { useReportDetails } from '../../components/reportDetails'
 import { formatMoney as money } from '../../domain/money'
 import { filterLot, inventory, title, type Workspace } from './workspace'
@@ -42,6 +43,7 @@ const reminders = [
 ]
 export function Dashboard({ w }: { w: Workspace }) {
   const { lots, low } = inventory(w)
+  const expiryDays = useExpiryNoticeDays(w.store.id)
   const [selected, pick] = useState(6)
   const trend = Array.from({ length: 7 }, (_, i) => {
     const day = new Date(Date.parse(w.today) + (i - 6) * 86400000).toISOString().slice(0, 10)
@@ -58,7 +60,7 @@ export function Dashboard({ w }: { w: Workspace }) {
   const metrics = [
     { to: '/products', label: 'الأدوية المسجلة', value: w.products.filter(p => p.category === 'دواء').length, Icon: Pill, tone: 'medicine' },
     { to: '/inventory?filter=low', label: w.snapshot ? 'مخزون منخفض' : 'نواقص دفترية', value: low.length, Icon: Boxes, tone: 'stock' },
-    { to: '/inventory?filter=30', label: 'قريبة الانتهاء · 30 يوماً', value: w.snapshot ? lots.filter(l => filterLot(l, w.today, '30')).length : '—', Icon: CalendarClock, tone: 'expiry' },
+    { to: '/inventory?filter=' + expiryDays, label: 'قريبة الانتهاء · ' + expiryDays + ' يوماً', value: w.snapshot ? lots.filter(l => filterLot(l, w.today, String(expiryDays))).length : '—', Icon: CalendarClock, tone: 'expiry' },
     { to: '/inventory?filter=expired', label: 'منتهية الصلاحية', value: w.snapshot ? lots.filter(l => filterLot(l, w.today, 'expired')).length : '—', Icon: ShieldAlert, tone: 'danger' },
   ]
   const attention = reminders.map(([key, label]) => ({
@@ -112,7 +114,7 @@ export function Dashboard({ w }: { w: Workspace }) {
       <section aria-labelledby="ph-actions-title">
         <h2 id="ph-actions-title" className="ph-home-heading">العمليات اليومية</h2>
         <div className="ph-actions">
-          {links.filter(link => can(link.to)).map(({to, label, Icon}) => (
+          {links.map(link=>link.to==='/inventory?filter=30'?{...link,to:'/inventory?filter='+expiryDays}:link).filter(link => can(link.to)).map(({to, label, Icon}) => (
             <Link key={to} to={to}><Icon size={23} aria-hidden="true" />{label}</Link>
           ))}
         </div>
@@ -182,6 +184,7 @@ export function Dashboard({ w }: { w: Workspace }) {
 
 export function PharmacyReports({ w }: { w: Workspace }) {
   const [advanced, toggle] = useReportDetails(w.store.id)
+  const expiryDays = useExpiryNoticeDays(w.store.id)
   const totals = new Map<string, { quantity: number; amount: number }>()
   for (const p of w.products) if (p.category === 'دواء') totals.set(p.id, { quantity: 0, amount: 0 })
   for (const s of w.sales)
@@ -212,7 +215,7 @@ export function PharmacyReports({ w }: { w: Workspace }) {
         </div>
         <div className="ph-tabs">
           <Link to="/inventory">حسب التشغيلة</Link>
-          <Link to="/inventory?filter=30">قريبة الانتهاء</Link>
+          <Link to={'/inventory?filter='+expiryDays}>قريبة الانتهاء</Link>
           <Link to="/inventory?filter=expired">منتهية</Link>
           <Link to="/inventory?filter=low">النواقص</Link>
         </div>
