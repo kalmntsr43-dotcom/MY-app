@@ -462,3 +462,12 @@
   }
   :root[data-motion="off"] .ph .ph-home :is(a,button) { transition:none; transform:none; }
 }
+
+@media screen {
+  .ph .ph-split[data-sale-layout="stack"] { grid-template-columns:minmax(0,1fr); }
+  .ph .ph-split[data-sale-layout="stack"] .ph-bill { position:static; }
+  @container pharmacy (min-width:680px) {
+    .ph .ph-split[data-sale-layout="split"] { grid-template-columns:minmax(0,1fr) minmax(300px,42%); gap:12px; }
+    .ph .ph-split[data-sale-layout="split"] .ph-bill { position:sticky; top:90px; }
+  }
+}
