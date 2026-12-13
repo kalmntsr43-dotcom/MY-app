@@ -519,7 +519,7 @@ export default function ShopWorkspace({ offlineAccess, onOfflineLock }: {
             </NavLink>
             <div className="min-w-0">
               <p className="truncate text-sm font-black text-[var(--ds-ink)] sm:text-base">دفتر المحل الذكي</p>
-              <p className="truncate text-xs text-[var(--ds-muted)]">{store.name} <span className="mx-1 rounded-full bg-ds-action-soft px-2 py-0.5 text-[10px] font-extrabold text-ds-action">{activityPresentation[store.activity].label}</span> <span className="mx-1 text-slate-300">/</span> {activeNavigation.label}{store.syncStatus === 'pending_link' ? ' · بانتظار الربط السحابي' : ''}</p>
+              <p className="truncate text-xs text-[var(--ds-muted)]">{store.name} <span className="mx-1 rounded-full bg-ds-action-soft px-2 py-0.5 text-[10px] font-extrabold text-ds-action">{activityPresentation[store.activity].label}</span> <span className="mx-1 text-[var(--ds-muted)]" aria-hidden="true">/</span> {activeNavigation.label}{store.syncStatus === 'pending_link' ? ' · بانتظار الربط السحابي' : ''}</p>
             </div>
           </div>
           <div className="hidden min-w-0 items-center gap-2 rounded-full border border-[var(--ds-line)] bg-[var(--ds-surface-soft)] px-3 py-2 text-xs font-semibold text-[var(--ds-muted)] xl:flex">

@@ -28,10 +28,11 @@ try{
         await page.getByRole('heading',{name:title,exact:true}).first().waitFor()
         await page.waitForFunction(()=>!document.querySelector('[aria-busy="true"]')&&![...document.querySelectorAll('[role="status"]')].some(e=>/جار[ٍي]?\s*(?:تحميل|التحقق)/.test(e.textContent||'')))
         await page.evaluate(async()=>{await document.fonts.ready;await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))})
-        const screen=await measureContrast(page)
-        cases.push(...screen.map(row=>({...row,screen:id,dark,width})))
         const file=id+'-'+width+'-'+(dark?'dark':'light')+'.png'
         await page.screenshot({path:join(output,file),fullPage:true,animations:'disabled'})
+        const screen=await measureContrast(page)
+        assert.equal(await page.evaluate(()=>document.documentElement.classList.contains('dark')),dark)
+        cases.push(...screen.map(row=>({...row,screen:id,dark,width})))
         const geometry=await page.evaluate(()=>({rtl:getComputedStyle(document.documentElement).direction,overflow:document.documentElement.scrollWidth-document.documentElement.clientWidth}))
         captures.push({file,...geometry})
         assert.equal(geometry.rtl,'rtl');assert.equal(geometry.overflow,0,file)

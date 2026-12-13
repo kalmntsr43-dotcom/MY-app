@@ -229,19 +229,32 @@ try{
         await mkdir(output,{recursive:true})
         const cases=[]
         await page.emulateMedia({reducedMotion:'reduce'})
+        // Change the actual React-owned workspace preference, not just its
+        // root class. Freeze finite presentation effects before measuring.
+        const selectTheme=async dark=>{
+          const current=await page.evaluate(()=>document.documentElement.classList.contains('dark'))
+          if(current!==dark)await page.getByRole('button',{name:dark?'تفعيل الوضع الليلي':'تفعيل الوضع النهاري',exact:true}).click()
+          await page.waitForFunction(dark=>document.documentElement.classList.contains('dark')===dark,dark)
+          await page.getByRole('button',{name:dark?'تفعيل الوضع النهاري':'تفعيل الوضع الليلي',exact:true}).waitFor()
+          await page.evaluate(async()=>{await document.fonts.ready;await new Promise(resolve=>setTimeout(resolve,250));await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))})
+        }
+        // Restore the theme managed by React if the earlier legacy probe
+        // temporarily changed the root CSS class.
+        const currentTheme=await page.getByRole('button',{name:'تفعيل الوضع النهاري',exact:true}).count()===1
+        await page.evaluate(dark=>document.documentElement.classList.toggle('dark',dark),currentTheme)
         for(const [width,height] of [[390,844],[1440,900]])for(const dark of [false,true]){
           await page.setViewportSize({width,height})
-          await page.evaluate(dark=>document.documentElement.classList.toggle('dark',dark),dark)
-          await page.evaluate(async()=>{await document.fonts.ready;await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))})
-          const rows=await measureContrast(page)
-          cases.push(...rows.map(row=>({...row,screen:'restaurant',width,dark})))
+          await selectTheme(dark)
           await page.screenshot({path:join(output,'restaurant-'+width+'-'+(dark?'dark':'light')+'.png'),fullPage:true,animations:'disabled'})
+          const rows=await measureContrast(page)
+          assert.equal(await page.evaluate(()=>document.documentElement.classList.contains('dark')),dark)
+          cases.push(...rows.map(row=>({...row,screen:'restaurant',width,dark})))
         }
         const report=reportContrast(cases)
         await writeFile(join(output,'restaurant-contrast.json'),JSON.stringify({...report,cases},null,2))
         console.log('VISUAL-RESTAURANT '+JSON.stringify({...report.totals,methods:report.methods,unresolvedReasons:report.unresolvedReasons}))
         for(const row of report.failures.slice(0,30))console.log('VISUAL-RESTAURANT-FAIL '+JSON.stringify(row))
-        await page.evaluate(dark=>document.documentElement.classList.toggle('dark',dark),originalDark)
+        await selectTheme(originalDark)
         await page.emulateMedia({reducedMotion:'no-preference'})
       }
       phase='E18 offline draft, explicit price review and lost acknowledgement'
