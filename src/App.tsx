@@ -453,7 +453,7 @@ export default function App() {
         </div>
       )}
       {access.accessMode === "subscription" && access.subscriptionUntil && (
-        <div dir="rtl" className="border-b border-slate-200 bg-white px-4 py-2.5 text-center text-sm text-slate-700">
+        <div dir="rtl" className="border-b border-[var(--ds-line)] bg-ds-surface px-4 py-2.5 text-center text-sm text-[var(--ds-muted)]">
           الاشتراك فعّال حتى {new Date(access.subscriptionUntil).toLocaleDateString("ar-YE")}
         </div>
       )}
@@ -462,7 +462,7 @@ export default function App() {
           تنتهي صلاحية حسابك خلال {access.remainingDays} أيام. يمكنك تمديد الاشتراك بكود التفعيل قبل انتهائه.
         </div>
       )}
-      <div dir="rtl" className="border-b border-slate-200 bg-white px-4 py-3 text-center shadow-[0_2px_8px_rgba(15,34,56,0.025)]">
+      <div dir="rtl" className="border-b border-[var(--ds-line)] bg-ds-surface px-4 py-3 text-center text-ds-ink shadow-[0_2px_8px_rgba(15,34,56,0.025)]">
         <button type="button" onClick={() => { setShowActivation((value) => !value); setActivationError(""); }} className="text-sm font-bold text-ds-ink underline underline-offset-4">
           {showActivation ? "إخفاء حقل كود التفعيل" : "لدي كود تفعيل أو أريد تمديد الاشتراك"}
         </button>
@@ -474,7 +474,7 @@ export default function App() {
               onChange={(event) => { setActivationCode(event.target.value); setActivationError(""); }}
               dir="ltr"
               autoComplete="off"
-              className="min-h-11 min-w-0 flex-1 rounded-xl border border-slate-300 px-3 text-left font-mono"
+              className="ui-field min-h-11 min-w-0 flex-1 text-left font-mono"
               placeholder="أدخل كود التفعيل"
               aria-label="كود التفعيل"
             />

@@ -64,3 +64,6 @@ try{
   await browser.close()
 }
 assert.equal(captures.length,52)
+const finalReport=reportContrast(cases)
+assert.equal(finalReport.totals.fail,0,'Visual contrast below threshold')
+assert.equal(finalReport.totals.unresolved,0,'Visual contrast unresolved')

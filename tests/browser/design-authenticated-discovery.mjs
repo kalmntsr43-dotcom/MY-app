@@ -249,6 +249,13 @@ try{
           const rows=await measureContrast(page)
           assert.equal(await page.evaluate(()=>document.documentElement.classList.contains('dark')),dark)
           cases.push(...rows.map(row=>({...row,screen:'restaurant',width,dark})))
+          const activation=page.getByRole('button',{name:'لدي كود تفعيل أو أريد تمديد الاشتراك',exact:true})
+          await activation.click()
+          await page.getByRole('textbox',{name:'كود التفعيل',exact:true}).waitFor()
+          const activationRows=await measureContrast(page)
+          cases.push(...activationRows.map(row=>({...row,screen:'restaurant-activation-open',width,dark})))
+          await page.screenshot({path:join(output,'activation-'+width+'-'+(dark?'dark':'light')+'.png'),fullPage:true,animations:'disabled'})
+          await page.getByRole('button',{name:'إخفاء حقل كود التفعيل',exact:true}).click()
         }
         const report=reportContrast(cases)
         await writeFile(join(output,'restaurant-contrast.json'),JSON.stringify({...report,cases},null,2))
@@ -256,6 +263,8 @@ try{
         for(const row of report.failures.slice(0,30))console.log('VISUAL-RESTAURANT-FAIL '+JSON.stringify(row))
         await selectTheme(originalDark)
         await page.emulateMedia({reducedMotion:'no-preference'})
+        assert.equal(report.totals.fail,0,'Authenticated visual contrast below threshold')
+        assert.equal(report.totals.unresolved,0,'Authenticated visual contrast unresolved')
       }
       phase='E18 offline draft, explicit price review and lost acknowledgement'
       await page.setViewportSize({width:768,height:1024})
