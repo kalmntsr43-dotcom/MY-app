@@ -50,6 +50,28 @@ try{
           assert.equal(expandedGeometry.rtl,'rtl');assert.equal(expandedGeometry.overflow,0)
           await barcode.locator('summary').click()
         }
+        if(id==='settings'){
+          // Each detail screen is now opened explicitly. Keep contrast coverage
+          // for the controls formerly visible on the single long page.
+          const settingsSections=[
+            ['appearance','المظهر والواجهة'],['shop','إدارة المحل'],['print','الطباعة والأجهزة'],
+            ['staff','الموظفون والصلاحيات'],['report','عرض التقارير'],['reminders','التذكيرات'],
+            ['sync','المزامنة والاتصال'],['backup','النسخ والاستيراد'],['data','حماية البيانات'],
+            ['account','الحساب والأمان']
+          ]
+          for(const [section,sectionLabel] of settingsSections){
+            await page.getByRole('navigation',{name:'أقسام الإعدادات'}).getByRole('button',{name:sectionLabel,exact:true}).click()
+            await page.evaluate(async()=>{await document.fonts.ready;await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))})
+            const detailFile='settings-'+section+'-'+width+'-'+(dark?'dark':'light')+'.png'
+            await page.screenshot({path:join(output,detailFile),fullPage:true,animations:'disabled'})
+            const detail=await measureContrast(page)
+            cases.push(...detail.map(row=>({...row,screen:'settings-'+section,dark,width})))
+            const detailGeometry=await page.evaluate(()=>({rtl:getComputedStyle(document.documentElement).direction,overflow:document.documentElement.scrollWidth-document.documentElement.clientWidth}))
+            captures.push({file:detailFile,...detailGeometry})
+            assert.equal(detailGeometry.rtl,'rtl');assert.equal(detailGeometry.overflow,0,detailFile)
+            await page.getByRole('button',{name:'جميع الإعدادات',exact:true}).click()
+          }
+        }
       }
     }
     assert.deepEqual(await page.evaluate(()=>window.stage3Snapshot()),initial)
@@ -63,7 +85,7 @@ try{
   for(const failure of report.failures.slice(0,70))console.log('VISUAL-FAIL '+JSON.stringify(failure))
   await browser.close()
 }
-assert.equal(captures.length,52)
+assert.equal(captures.length,92)
 const finalReport=reportContrast(cases)
 assert.equal(finalReport.totals.fail,0,'Visual contrast below threshold')
 assert.equal(finalReport.totals.unresolved,0,'Visual contrast unresolved')
