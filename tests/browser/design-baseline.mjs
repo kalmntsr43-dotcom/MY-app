@@ -83,6 +83,8 @@ try {
           const probe=document.createElement('button')
           probe.className='bg-ds-action text-ds-on-action'
           probe.style.cssText='position:fixed;inset:0 auto auto 0;pointer-events:none;opacity:0'
+          probe.style.setProperty('transition','none','important')
+          probe.style.setProperty('animation','none','important')
           document.body.append(probe)
           const luminance=color=>{
             const channels=color.match(/[\d.]+/g)?.slice(0,3).map(Number)
@@ -104,7 +106,7 @@ try {
         })
         assert.equal(themeChecks.length,8)
         assert.ok(themeChecks.every(item=>item.ratio>=4.5),JSON.stringify(themeChecks))
-        assert.equal(new Set(themeChecks.map(item=>item.background)).size,8)
+        assert.deepEqual(themeChecks.map(item=>item.background),['rgb(23, 107, 101)','rgb(36, 87, 138)','rgb(101, 67, 138)','rgb(59, 92, 204)','rgb(138, 208, 183)','rgb(168, 210, 255)','rgb(215, 188, 250)','rgb(175, 192, 255)'],JSON.stringify(themeChecks))
         const ledger=page.locator('.home-day .day-ledger-art')
         await ledger.waitFor({state:'visible'})
         assert.equal(await ledger.getAttribute('aria-hidden'),'true')

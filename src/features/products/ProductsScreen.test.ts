@@ -68,7 +68,7 @@ describe('تحسين كتالوج المتاجر غير المطاعم', () => {
 
   it('keeps the restaurant barcode scanner section in its original expanded layout', () => {
     expect(source).toContain("store.activity === 'restaurant' ? (")
-    expect(source).toContain('<section className="mt-5 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_8px_24px_rgba(16,36,58,0.04)] sm:p-5 dark:border-slate-700 dark:bg-[#0b2035]">')
+    expect(source).toContain('<section className="mt-5 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_8px_24px_rgba(16,36,58,0.04)] sm:p-5 dark:border-slate-700 dark:bg-ds-surface">')
     expect(source).toContain('products-barcode-panel')
   })
 
