@@ -1,3 +1,4 @@
+import { LatestRead } from '../../components/latestRead'
 import { useEffect, useRef, useState } from 'react'
 import { readMyStaffInvitations, respondToMyStaffInvitation, type StaffInvitation } from '../../data/staffMemberships'
 
@@ -11,31 +12,32 @@ export function StaffInvitationsPanel({userId,onChanged,onGate}: {userId:string;
   const [revision,setRevision]=useState(0)
   const [busy,setBusy]=useState(false)
   const lock=useRef(false)
-  const epoch=useRef(0)
+  const [epoch]=useState(()=>new LatestRead())
   useEffect(()=>{
-    const current=++epoch.current
+    epoch.invalidate()
+    const stillCurrent=epoch.captureCurrent()
     setRows([]);setLoading(true);setAvailable(false);setError('')
     onGate?.('checking')
     void readMyStaffInvitations(userId).then(value=>{
-      if(epoch.current!==current)return
+      if(!stillCurrent())return
       setRows(value.rows);setAvailable(value.available);onGate?.(value.rows.length?'pending':'clear')
     }).catch((caught:unknown)=>{
-      if(epoch.current!==current)return
+      if(!stillCurrent())return
       setError(caught instanceof Error?caught.message:'تعذر قراءة الدعوات.');onGate?.('error')
-    }).finally(()=>{if(epoch.current===current)setLoading(false)})
-    const offline=()=>{++epoch.current;setRows([]);setAvailable(false);setLoading(false);setError('أعد الاتصال للتحقق من الدعوات.');onGate?.('error')}
+    }).finally(()=>{if(stillCurrent())setLoading(false)})
+    const offline=()=>{epoch.invalidate();setRows([]);setAvailable(false);setLoading(false);setError('أعد الاتصال للتحقق من الدعوات.');onGate?.('error')}
     window.addEventListener('offline',offline)
-    return()=>{++epoch.current;window.removeEventListener('offline',offline)}
-  },[userId,revision,onGate])
+    return()=>{epoch.invalidate();window.removeEventListener('offline',offline)}
+  },[userId,revision,onGate,epoch])
   async function respond(row:StaffInvitation,action:'accept'|'decline'){
     if(!available||lock.current||!navigator.onLine)return
     lock.current=true;setBusy(true);setNotice('')
-    const current=epoch.current
+    const stillCurrent=epoch.captureCurrent()
     try {
       await respondToMyStaffInvitation(userId,row,action)
-      if(epoch.current===current){setNotice(action==='accept'?'تم قبول العضوية.':'تم رفض الدعوة.');onChanged();setRevision(v=>v+1)}
+      if(stillCurrent()){setNotice(action==='accept'?'تم قبول العضوية.':'تم رفض الدعوة.');onChanged();setRevision(v=>v+1)}
     }catch(caught:unknown){
-      if(epoch.current===current){setNotice(caught instanceof Error?caught.message:'تعذر تأكيد الإجراء.');setRevision(v=>v+1)}
+      if(stillCurrent()){setNotice(caught instanceof Error?caught.message:'تعذر تأكيد الإجراء.');setRevision(v=>v+1)}
     }finally{lock.current=false;setBusy(false)}
   }
   return <section className="mx-auto mt-4 max-w-3xl rounded-2xl border border-slate-200 bg-white p-4 text-right dark:border-slate-700 dark:bg-ds-surface" aria-label="دعوات الانضمام" dir="rtl">

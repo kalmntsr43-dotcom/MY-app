@@ -765,12 +765,13 @@ export function DaftarAlMahallMobile() {
   const currentTheme =
     THEME_PRESETS[session.themeId] ?? THEME_PRESETS.emerald_gold;
   const currentCart = useMemo(() => carts[activeCartIndex] ?? [], [carts, activeCartIndex]);
-  const activeCartCheckout = getCartCheckoutDetails(
+  const defaultCustomerId = initialData.customers[0]?.id || "";
+  const activeCartCheckout = useMemo(() => getCartCheckoutDetails(
     cartCheckoutDetails,
     activeCartIndex,
-    initialData.customers[0]?.id || "",
+    defaultCustomerId,
     defaultSelectedWallet
-  );
+  ), [cartCheckoutDetails, activeCartIndex, defaultCustomerId, defaultSelectedWallet]);
   const discountInput = activeCartCheckout.discountInput;
   const selectedWallet = activeCartCheckout.selectedWallet;
   const settlementType = activeCartCheckout.settlementType;
@@ -830,16 +831,14 @@ export function DaftarAlMahallMobile() {
     return calculatePosCheckoutTotals({
       subtotal: subtotalYer,
       cost: totalCostYer,
-      discount: discountInput,
-      paid: paidAmountInput,
-      settlementType,
+      discount: activeCartCheckout.discountInput,
+      paid: activeCartCheckout.paidAmountInput,
+      settlementType: activeCartCheckout.settlementType,
       allowDiscount,
     });
   }, [
     currentCart,
-    discountInput,
-    settlementType,
-    paidAmountInput,
+    activeCartCheckout,
     allowDiscount,
   ]);
 

@@ -1,3 +1,4 @@
+import { LatestRead } from '../../components/latestRead'
 import { useEffect, useRef, useState } from 'react'
 import { StaffMembershipAuditPanel } from './StaffMembershipAuditPanel'
 import type { Store } from '../../domain/types'
@@ -20,10 +21,10 @@ export function StaffMembershipsPanel({store}: {store: Store}) {
   const [inviteUserId,setInviteUserId] = useState('')
   const [inviteRole,setInviteRole] = useState<StaffEditableRole>('cashier')
   const saveLock = useRef(false)
-  const epoch = useRef(0)
+  const [epoch] = useState(() => new LatestRead())
   useEffect(() => {
-    const current = ++epoch.current
-    const active = () => epoch.current === current
+    epoch.invalidate()
+    const active = epoch.captureCurrent()
     setRows([])
     setSelected(null)
     setCanManage(false)
@@ -38,10 +39,10 @@ export function StaffMembershipsPanel({store}: {store: Store}) {
     }).finally(() => {
       if (active()) setLoading(false)
     })
-    const clear = () => { ++epoch.current; setRows([]); setSelected(null); setCanManage(false); setLoading(false); setError('اتصل بالإنترنت ثم حدّث العضويات.') }
+    const clear = () => { epoch.invalidate(); setRows([]); setSelected(null); setCanManage(false); setLoading(false); setError('اتصل بالإنترنت ثم حدّث العضويات.') }
     window.addEventListener('offline',clear)
-    return () => { ++epoch.current; window.removeEventListener('offline',clear) }
-  },[store.id, store.ownerUserId, store.role, revision])
+    return () => { epoch.invalidate(); window.removeEventListener('offline',clear) }
+  },[store.id, store.ownerUserId, store.role, revision, epoch])
 
   function edit(row:StaffMembership) {
     if (!canManage || saving || !isEditableStaffMembership(row)) return
@@ -55,16 +56,16 @@ export function StaffMembershipsPanel({store}: {store: Store}) {
     if (selected.role === role && selected.status === status) return
     saveLock.current = true
     setSaving(true)
-    const current = epoch.current
+    const stillCurrent = epoch.captureCurrent()
     try {
       await updateStaffMembership(store,selected,role,status)
-      if (epoch.current === current) {
+      if (stillCurrent()) {
         setNotice('تم حفظ تغيير العضوية. قد يحتاج الموظف إلى إعادة تسجيل الدخول.')
         setSelected(null)
         setRevision(v=>v+1)
       }
     } catch(caught:unknown) {
-      if (epoch.current === current) {
+      if (stillCurrent()) {
         setNotice(caught instanceof Error ? caught.message:'تعذر تأكيد التغيير. حدّث العضويات.')
         setSelected(null)
         setRevision(v=>v+1)
@@ -80,17 +81,17 @@ export function StaffMembershipsPanel({store}: {store: Store}) {
     saveLock.current=true
     setSaving(true)
     setNotice('')
-    const current=epoch.current
+    const stillCurrent=epoch.captureCurrent()
     try {
       if(action==='create') await createStaffInvitation(store,inviteUserId,inviteRole)
       else if(row) await cancelStaffInvitation(store,row)
-      if(epoch.current===current) {
+      if(stillCurrent()) {
         setNotice(action==='create'?'تم إرسال الدعوة إلى حساب الموظف. يلزم قبولها من حسابه.':'تم إلغاء الدعوة.')
         setInviteUserId('')
         setRevision(v=>v+1)
       }
     } catch(caught:unknown) {
-      if(epoch.current===current) setNotice(caught instanceof Error?caught.message:'تعذر تأكيد إجراء الدعوة.')
+      if(stillCurrent()) setNotice(caught instanceof Error?caught.message:'تعذر تأكيد إجراء الدعوة.')
     } finally {
       saveLock.current=false
       setSaving(false)
