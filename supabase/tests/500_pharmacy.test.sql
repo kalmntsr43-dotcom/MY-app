@@ -44,6 +44,28 @@ select throws_ok($$select pg_temp.run(pg_temp.sell('A',1))$$,'P0001','pharmacy_d
 reset role;
 update public.products set attributes=attributes||'{"rule":"مسموح دون وصفة"}'::jsonb where store_id=pg_temp.shop();
 set local role authenticated;
+savepoint serial_checks;
+reset role;
+update public.products set barcode='fixture-only' where store_id=pg_temp.shop();
+set local role authenticated;
+create function pg_temp.serial_receipt(invoice text, serial text) returns jsonb language sql as $$
+ select jsonb_build_object('kind','purchase','invoice',invoice,'payment','cash','party','30000000-0000-4000-8000-000000000500',
+ 'lines',jsonb_build_array(jsonb_build_object('number','S','productId','20000000-0000-4000-8000-000000000500','expires',pg_temp.today()+5,
+ 'quantity',1,'factor',30,'price',10,'scan',jsonb_build_object('barcode','fixture-only','number','S','serial',serial))))$$;
+select throws_ok($$select pg_temp.run(jsonb_set(pg_temp.serial_receipt('test','X'),'{lines,0,scan,number}','"wrong"'))$$,
+ 'P0001','pharmacy_scan_mismatch','receipt must agree with encoded batch');
+select pg_temp.run(pg_temp.serial_receipt('first','X'));
+select is(pg_temp.lot('S')->>'serial','X','serialized receipt stored');
+select throws_ok($$select pg_temp.run(pg_temp.serial_receipt('second','X'))$$,'P0001','pharmacy_serial_used','serial cannot arrive twice');
+create function pg_temp.serial_sale() returns jsonb language sql as $$
+ select jsonb_set(jsonb_set(pg_temp.sell('S',3),'{lines,0,factor}','30'),'{lines,0,quantity}','1')$$;
+select throws_ok($$select pg_temp.run(pg_temp.serial_sale())$$,'P0001','pharmacy_scan_mismatch','manual sale cannot bypass serial');
+select throws_ok($$select pg_temp.run(jsonb_set(pg_temp.serial_sale(),'{lines,0,scan}','{"barcode":"fixture-only","serial":"Y"}'))$$,
+ 'P0001','pharmacy_scan_mismatch','incorrect serial refused');
+select pg_temp.run(jsonb_set(pg_temp.serial_sale(),'{lines,0,scan}','{"barcode":"fixture-only","serial":"X"}'));
+select is(pg_temp.lot('S')->>'quantity','0','matching pack sold exactly once');
+select throws_ok($$select pg_temp.run(pg_temp.serial_receipt('third','X'))$$,'P0001','pharmacy_serial_used','sold serial cannot reenter stock');
+rollback to serial_checks;
 select pg_temp.receive('B',100);
 select pg_temp.receive('A',10);
 select is((pg_temp.lot('A')->>'quantity')::int,30,'one box received as thirty pieces');
@@ -94,6 +116,8 @@ select throws_ok($$select pg_temp.run(pg_temp.sell('B',1))$$,'P0001','pharmacy_r
 select throws_ok($$select pg_temp.run(jsonb_build_object('kind','purchase','invoice','new','party','30000000-0000-4000-8000-000000000500','payment','cash',
  'lines',jsonb_build_array(jsonb_build_object('number','B','productId','20000000-0000-4000-8000-000000000500',
  'expires',pg_temp.today()+100,'quantity',1,'factor',30,'price',10))))$$,'P0001','pharmacy_lot_conflict','new invoice cannot reopen a recall');
+select pg_temp.adjust('B','damage',30);
+select is(pg_temp.lot('B')->>'status','recalled','destroying the last pack cannot lift a recall');
 rollback to recall;
 savepoint closed;
 select public.apply_day_close_sync_event(pg_temp.shop(),gen_random_uuid(),pg_temp.today(),9400,9400,0,null,'pharmacy-close-day');

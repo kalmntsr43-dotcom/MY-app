@@ -160,6 +160,7 @@ export async function submitPharmacy(store: Store, command: Command): Promise<Re
         pharmacy_dispensing_blocked: 'متطلبات الصرف غير مستوفاة',
         inventory_day_closed: 'اليوم مغلق',
         pharmacy_return_limit: 'تجاوزت الكمية المتبقية للمرتجع',
+        pharmacy_serial_used: 'سُجل الرقم التسلسلي مسبقاً',
         pharmacy_scan_mismatch: 'الرمز لا يطابق التشغيلة المخصصة',
       }
       throw new Error(

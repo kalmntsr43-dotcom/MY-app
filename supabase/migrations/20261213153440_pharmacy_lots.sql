@@ -27,12 +27,15 @@ create table private.pharmacy_lots (
   purchase_line_id uuid not null references public.purchase_lines(id),
   invoice text not null,
   location text,
+  inbound_serial text check(length(inbound_serial) between 1 and 20),
   original uuid,
   unique(store_id,product_id,id),
   foreign key(store_id,product_id) references public.products(store_id,id),
   foreign key(store_id,product_id,original) references private.pharmacy_lots(store_id,product_id,id),
   check(original is null or status <> 'active')
 );
+create unique index pharmacy_serial_received on private.pharmacy_lots(store_id,product_id,inbound_serial)
+  where inbound_serial is not null;
 create index pharmacy_fefo on private.pharmacy_lots(store_id,product_id,expires,id) where status='active' and quantity>0;
 create index pharmacy_batch on private.pharmacy_lots(store_id,product_id,lower(lot_number));
 create unique index pharmacy_receiving on private.pharmacy_lots(purchase_line_id) where original is null;
@@ -149,7 +152,7 @@ declare manager boolean:=private.pharmacy_role(s)<>'cashier';
 begin
  return jsonb_build_object('storeId',s,'today',(statement_timestamp() at time zone 'Asia/Aden')::date,
  'lots',coalesce((select jsonb_agg(jsonb_build_object('id',l.id,'productId',l.product_id,'number',l.lot_number,
-    'made',l.made,'expires',l.expires,'status',l.status,'quantity',l.quantity,'location',l.location,'original',l.original)
+    'made',l.made,'serial',l.inbound_serial,'expires',l.expires,'status',l.status,'quantity',l.quantity,'location',l.location,'original',l.original)
     || case when manager then jsonb_build_object('purchaseId',p.id,'purchaseLineId',pl.id,'supplierId',p.supplier_id,
     'invoice',l.invoice,'cost',pl.unit_cost) else '{}'::jsonb end order by l.expires,l.id)
     from private.pharmacy_lots l join public.purchase_lines pl on pl.id=l.purchase_line_id and pl.store_id=s

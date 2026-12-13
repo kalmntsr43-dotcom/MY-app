@@ -119,7 +119,10 @@ export function Lots({ w }: { w: Workspace }) {
   const byId = new Map(w.products.map((p) => [p.id, p]))
   const shown = lots.filter((l) => {
     const p = byId.get(l.productId)
-    return filterLot(l, w.today, key) && (l.number.includes(query) || (!!p && matches(p, query)))
+    return (
+      filterLot(l, w.today, key) &&
+      (l.number.includes(query) || l.serial?.includes(query) || (!!p && matches(p, query)))
+    )
   })
   return (
     <section className="ph-panel ph-stack">
@@ -192,6 +195,11 @@ export function Lots({ w }: { w: Workspace }) {
                   الوحدة {formatMoney(l.cost!)} · الإنتاج {l.made || 'غير مسجّل'} · الموقع{' '}
                   {l.location || p?.attributes?.shelf || 'غير محدد'}
                 </p>
+                {l.serial && (
+                  <p>
+                    الرقم التسلسلي <bdi>{l.serial}</bdi>
+                  </p>
+                )}
                 {l.original && <p>رصيد معزول من التشغيلة {l.number}</p>}
                 {l.status !== 'damaged' && <Adjustment w={w} lot={l} />}
               </details>

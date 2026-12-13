@@ -33,6 +33,7 @@ export type Lot = {
   number: string
   expires: string
   made?: string
+  serial?: string | null
   status: 'active' | 'held' | 'recalled' | 'damaged'
   quantity: number
   cost?: number
@@ -155,10 +156,18 @@ export function allocate(
   const picks: Picked[] = []
   const sorted = lots
     .filter((l) => l.productId === p.id && eligible(l, today))
-    .sort((a, b) => a.expires.localeCompare(b.expires) || a.id.localeCompare(b.id))
+    .sort(
+      (a, b) =>
+        a.expires.localeCompare(b.expires) ||
+        (scan?.serial ? Number(b.serial === scan.serial) - Number(a.serial === scan.serial) : 0) ||
+        a.id.localeCompare(b.id),
+    )
+  const tracked = scan?.serial && lots.find((l) => l.productId === p.id && l.serial === scan.serial)
   for (const lot of sorted) {
     const take = Math.min(remaining, Math.floor(lot.quantity / factor) * factor)
     if (!take) continue
+    if ((lot.serial && lot.serial !== scan?.serial) || (tracked && tracked.id !== lot.id))
+      throw new Error('امسح الرقم التسلسلي للعبوة المخصصة قبل صرفها')
     if (
       scan &&
       (scan.barcode !== p.barcode ||

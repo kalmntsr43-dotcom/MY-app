@@ -26,6 +26,8 @@ declare
   total bigint:=0;
   cash bigint;
   label text;
+  scanned_serial text;
+  serial_lot uuid;
   note text:=nullif(btrim(body->>'note'),'');
   party uuid:=(body->>'party')::uuid;
   invoice text:=btrim(body->>'invoice');
@@ -69,19 +71,31 @@ begin
       -- Base units keep the existing piece/cost/return contract exact. Entered
       -- pack and label are kept with the immutable allocation.
 
+      scanned_serial:=item#>>'{scan,serial}';
+      serial_lot:=null;
+      if item ? 'scan' and (prod.barcode is null or item#>>'{scan,barcode}' is distinct from prod.barcode
+          or (scanned_serial is not null and (qty<>prod.units_per_carton or factor<>qty
+              or length(btrim(scanned_serial)) not between 1 and 20))) then raise exception 'pharmacy_scan_mismatch'; end if;
+      if scanned_serial is not null then
+        select id into serial_lot from private.pharmacy_lots
+          where store_id=s and product_id=prod.id and inbound_serial=scanned_serial;
+        if (action='purchase' and serial_lot is not null) or exists(
+          select from private.pharmacy_events where store_id=s and product_id=prod.id and serial=scanned_serial
+        ) then raise exception 'pharmacy_serial_used'; end if;
+      end if;
       if action='sale' then
         if price<>prod.retail_price then raise exception 'pharmacy_price_changed'; end if;
         if prod.category='دواء' and (prod.attributes->>'rule' is distinct from 'مسموح دون وصفة'
            or coalesce(btrim(prod.attributes->>'source'),'')='') then raise exception 'pharmacy_dispensing_blocked'; end if;
-        if item ? 'scan' and (item#>>'{scan,barcode}' is distinct from prod.barcode or
-           (item#>>'{scan,serial}' is not null and (qty<>prod.units_per_carton or factor<>qty
-           or length(item#>>'{scan,serial}') not between 1 and 20))) then raise exception 'pharmacy_scan_mismatch'; end if;
         needed:=qty;
         picks:='[]';
         for lot in select * from private.pharmacy_lots where store_id=s and product_id=prod.id and status='active'
-            and expires>today and quantity>=factor order by expires,id for update loop
+            and expires>today and quantity>=factor
+            order by expires, coalesce(inbound_serial=scanned_serial,false) desc, id for update loop
           take:=least(needed,(lot.quantity/factor)*factor);
-          if (item#>>'{scan,number}' is not null and item#>>'{scan,number}'<>lot.lot_number)
+          if (lot.inbound_serial is not null and lot.inbound_serial is distinct from scanned_serial)
+            or (serial_lot is not null and serial_lot<>lot.id)
+            or (item#>>'{scan,number}' is not null and item#>>'{scan,number}'<>lot.lot_number)
             or (item#>>'{scan,expires}' is not null and item#>>'{scan,expires}'<>lot.expires::text) then
             raise exception 'pharmacy_scan_mismatch';
           end if;
@@ -99,6 +113,10 @@ begin
         end loop;
         if needed<>0 or picks is distinct from item->'picks' then raise exception 'pharmacy_refresh_required'; end if;
       else
+        if (item#>>'{scan,number}' is not null and item#>>'{scan,number}' is distinct from btrim(item->>'number'))
+          or (item#>>'{scan,expires}' is not null and item#>>'{scan,expires}' is distinct from item->>'expires') then
+          raise exception 'pharmacy_scan_mismatch';
+        end if;
         if nullif(btrim(item->>'number'),'') is null or (item->>'expires')::date is null
           or (item->>'expires')::date<=today or nullif(item->>'made','')::date>today then raise exception 'pharmacy_invalid_lot'; end if;
         lines:=lines||jsonb_build_object('line_id',line,'product_id',prod.id,'quantity',qty,'entered_quantity',qty,
@@ -121,9 +139,9 @@ begin
            or (l.made is not null and l.made<>nullif(item#>>'{item,made}','')::date))) then
           raise exception 'pharmacy_lot_conflict';
         end if;
-        insert into private.pharmacy_lots(store_id,product_id,lot_number,made,expires,quantity,status,purchase_line_id,invoice,location)
+        insert into private.pharmacy_lots(store_id,product_id,lot_number,made,expires,quantity,status,purchase_line_id,invoice,location,inbound_serial)
         values(s,(item#>>'{item,productId}')::uuid,btrim(item#>>'{item,number}'),nullif(item#>>'{item,made}','')::date,
-          (item#>>'{item,expires}')::date,(item->>'quantity')::bigint,'active',line,invoice,item#>>'{item,location}') returning * into lot;
+          (item#>>'{item,expires}')::date,(item->>'quantity')::bigint,'active',line,invoice,item#>>'{item,location}',item#>>'{item,scan,serial}') returning * into lot;
         insert into private.pharmacy_events(store_id,product_id,request_id,lot_id,delta,factor,unit_label)
           values(s,lot.product_id,request,lot.id,lot.quantity,(item#>>'{item,factor}')::bigint,item->>'label');
       else
@@ -197,7 +215,7 @@ begin
         returning id into new_lot;
     elsif qty<0 then
       update private.pharmacy_lots set quantity=quantity+qty,
-        status=case when action='damage' and quantity+qty=0 then 'damaged' else status end where id=lot.id;
+        status=case when action='damage' and quantity+qty=0 and status<>'recalled' then 'damaged' else status end where id=lot.id;
     end if;
     insert into private.pharmacy_events(store_id,product_id,request_id,lot_id,delta,sale_line_id)
       values(s,prod.id,request,new_lot,qty,line);

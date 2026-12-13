@@ -147,6 +147,16 @@ describe('Pharmacy catalog and dispensing', () => {
     expect(() => decodeScan('(01)' + barcode + '(17)270229')).toThrow()
     expect(() => decodeScan('(01)00000000000001')).toThrow()
   })
+  it('requires the received serial and uses it only to break ties on the FEFO date', () => {
+    const pack = { ...lot, serial: 'TEST-2' }
+    const first = { ...lot, id: 'first', serial: 'TEST-1' }
+    const product = { ...p, barcode: 'test' }
+    const scan = { barcode: 'test', serial: 'TEST-2' }
+    expect(() => allocate(product, [pack], today, 1, 30)).toThrow(/التسلسلي/)
+    expect(() => allocate(product, [first], today, 1, 30, scan)).toThrow(/التسلسلي/)
+    expect(() => allocate(product, [earlier, pack], today, 1, 30, scan)).toThrow(/التسلسلي/)
+    expect(allocate(product, [first, pack], today, 1, 30, scan)).toEqual([{ lot: pack.id, quantity: 30 }])
+  })
   it('searches comparable products by all pharmacy keys', () => {
     const item = {
       ...p,
