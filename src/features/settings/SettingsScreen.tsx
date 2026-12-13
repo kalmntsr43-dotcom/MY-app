@@ -57,14 +57,14 @@ const sections = [
   { id: 'shop-settings', label: 'إدارة المحل', description: 'المحل الحالي والمحلات المتاحة والنشاط', Icon: StoreIcon, kind: 'products' },
   { id: 'sale-settings', label: 'البيع والكاشير', description: 'موضع الفاتورة وطريقة عرض الأصناف أثناء البيع', Icon: ShoppingCart, kind: 'sale' },
   { id: 'inventory-settings', label: 'المخزون والجرد', description: 'عرض النواقص وترتيب الأصناف وحد التنبيه المقترح', Icon: Boxes, kind: 'stock' },
-  { id: 'print-settings', label: 'الطباعة والأجهزة', description: 'مقاس الإيصال وبيانات التواصل والتذييل وتجربة الطباعة', Icon: Printer, kind: 'purchase' },
+  { id: 'print-settings', label: 'الطباعة والأجهزة', description: 'مقاس الإيصال والشعار وبيانات التواصل والتذييل واختبار الطابعة والباركود', Icon: Printer, kind: 'purchase' },
   { id: 'staff-access', label: 'الموظفون والصلاحيات', description: 'الدور والعضويات ودعوات الانضمام', Icon: Users, kind: 'menu' },
   { id: 'report-details-settings', label: 'عرض التقارير', description: 'الملخصات والتفاصيل المالية والمخزون', Icon: BarChart3, kind: 'menu' },
-  { id: 'daily-reminders', label: 'التذكيرات', description: 'نص رسائل الديون عبر واتساب أو SMS', Icon: MessageCircle, kind: 'credit' },
+  { id: 'daily-reminders', label: 'التذكيرات', description: 'رسائل الديون عبر واتساب وSMS ومتابعة الصلاحية للصيدليات', Icon: MessageCircle, kind: 'credit' },
   { id: 'sync-settings', label: 'المزامنة والاتصال', description: 'حالة الربط والعمليات المعلقة والتعارضات', Icon: Cloud, kind: 'stock' },
   { id: 'backup-center', label: 'النسخ والاستيراد', description: 'نسخ الجهاز والنقل الآمن ومعاينة الاستعادة', Icon: HardDriveDownload, kind: 'stock' },
   { id: 'data-protection', label: 'حماية البيانات', description: 'حالة التخزين الدائم لهذا المتصفح', Icon: ShieldCheck, kind: 'collect' },
-  { id: 'account-settings', label: 'الحساب والأمان', description: 'الدور الحالي وإنهاء الجلسة', Icon: UserRound, kind: 'brand' },
+  { id: 'account-settings', label: 'الحساب والأمان', description: 'حالة الاشتراك والتفعيل والدور الحالي وإنهاء الجلسة', Icon: UserRound, kind: 'brand' },
 ] as const
 
 type SectionId = typeof sections[number]['id']
@@ -106,7 +106,7 @@ function SyncStatusPanel({ store }: { store: Store }) {
 
 function ScopedSettingsScreen({ store, authorizedStores = [store], onStoreChange, onMembershipChanged, themeMode, onThemeChange, layoutMode, onLayoutModeChange, onSignOut, accountAccess, onOpenActivation }: Props) {
   const inventoryPreferences = useInventoryPreferences(store.id)
-  const availableSections = sections.filter(section=>section.id !== 'inventory-settings' || store.activity !== 'pharmacy')
+  const availableSections = sections.filter(section=>section.id !== 'inventory-settings' || store.activity !== 'pharmacy').map(section=>section.id==='daily-reminders' && store.activity!=='pharmacy'?{...section,description:'نص رسائل الديون عبر واتساب أو SMS'}:section)
   const saleLayout = useSaleLayout(store.id)
   const expiryNoticeDays = useExpiryNoticeDays(store.id)
   const productPageSize = useProductPageSize(store.id)

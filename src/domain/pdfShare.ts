@@ -197,9 +197,15 @@ export async function sharePdfViaSystem(file: File, title: string, text: string)
   if (typeof navigator !== 'undefined' && typeof navigator.canShare === 'function') {
     try { canShareFiles = navigator.canShare({ files: [file] }) } catch { canShareFiles = false }
   }
-  if (typeof navigator !== 'undefined' && typeof navigator.share === 'function' && canShareFiles) {
-    await navigator.share({ files: [file], title, text })
-    return 'shared'
+  if (typeof navigator !== 'undefined' && typeof navigator.share === 'function' && canShareFiles && navigator.userActivation?.isActive !== false) {
+    try {
+      await navigator.share({ files: [file], title, text })
+      return 'shared'
+    } catch (caught) {
+      // Decoding a local receipt logo may consume the transient user gesture.
+      // Only fall back for a denied share; cancellation must never download.
+      if (!(caught instanceof Error) || caught.name !== 'NotAllowedError') throw caught
+    }
   }
   downloadPdfFile(file)
   return 'downloaded'
