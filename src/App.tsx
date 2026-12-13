@@ -254,10 +254,20 @@ export default function App() {
     return()=>{active=false;window.clearInterval(timer);window.removeEventListener('online',recheck);document.removeEventListener('visibilitychange',visible);};
   },[authenticated,recovering,sessionUserId,onlineAllowed,loading,activationBusy,offlineLease]);
 
-  function signOut() {
+  async function signOut() {
+    const expectedUserId = currentUserId.current;
     clearOfflineLease();
     setOfflineLease(null);
-    void getSupabaseClient().auth.signOut();
+    try {
+      const { error } = await getSupabaseClient().auth.signOut();
+      if (error) throw error;
+    } catch {
+      // A late failure must not overwrite the state of a signed-out/new actor.
+      if (!expectedUserId || currentUserId.current !== expectedUserId) return;
+      const message = "تعذر تأكيد تسجيل الخروج. تحقق من الاتصال ثم أعد المحاولة. لم نحذف بيانات المحل.";
+      if (recovering) setRecoveryError(message);
+      else setAuthError(message);
+    }
   }
 
   function refreshAccessStatus() {
@@ -344,6 +354,7 @@ export default function App() {
           <button type="button" onClick={() => window.location.reload()} className="min-h-12 w-full rounded-xl bg-ds-brand-deep px-4 py-3 text-sm font-bold text-white transition hover:bg-ds-brand-mid">
             إعادة المحاولة
           </button>
+          {authenticated && <button type="button" onClick={() => void signOut()} className="ui-button ui-button-secondary w-full">إعادة محاولة تسجيل الخروج</button>}
         </div>
       </div>
     );
