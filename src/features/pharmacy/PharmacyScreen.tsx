@@ -12,7 +12,7 @@ import {
   type Snapshot,
 } from '../../data/pharmacyCloud'
 import { localData, type Workspace } from './workspace'
-import { Catalog } from './Catalog'
+import { Catalog } from './PharmacyCatalog'
 import { Invoice } from './Invoice'
 import { Lots, Returns } from './Lots'
 import { Dashboard, PharmacyReports } from './Dashboard'
