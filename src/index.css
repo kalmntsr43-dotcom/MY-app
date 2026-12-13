@@ -666,7 +666,7 @@ input:focus, select:focus, textarea:focus {
   letter-spacing: .01em;
 }
 :root.dark :is(.page-products,.page-inventory,.page-purchases,.page-debt,.page-cash,.page-reports,.page-returns,.page-settings) article:hover {
-  border-color: rgba(255,195,154,.28);
+  border-color: var(--ds-line);
 }
 @media (max-width: 639px) {
   :is(.page-products,.page-inventory,.page-purchases,.page-debt,.page-cash,.page-reports,.page-returns,.page-settings) {
@@ -2272,4 +2272,56 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
     animation:page-enter var(--motion-transition) cubic-bezier(.2,.75,.25,1) both;
   }
   :root:not([data-motion="off"]) .report-cash-bar { transition-property:width; transition-duration:var(--motion-transition); }
+}
+
+/* Compact storefront identity — one palette for the dashboard and feature headers.
+   Screen-only rules: transaction controls, state colors and print layouts retain
+   their own semantic styling. */
+:root {
+  --storefront-hero:#092D35; --storefront-on-hero:#FFFFFF;
+  --storefront-hero-muted:#C5E6DE; --storefront-graphic:#6ECFBA;
+}
+:root[data-palette="ocean"] { --storefront-hero:#142F4D; --storefront-hero-muted:#D5E8FA; --storefront-graphic:#A8D2FF; }
+:root[data-palette="violet"] { --storefront-hero:#38234F; --storefront-hero-muted:#EBDDF8; --storefront-graphic:#D7BCFA; }
+:root[data-palette="sapphire"] { --storefront-hero:#202E63; --storefront-hero-muted:#DCE3FF; --storefront-graphic:#AFC0FF; }
+@media screen {
+  :is(.page-products,.page-inventory,.page-purchases,.page-debt,.page-cash,.page-reports,.page-returns,.page-settings,.quick-sale-page,.restaurant-premium-page,.employees-premium-page) {
+    --radius-card:18px;
+  }
+  :is(.page-products,.page-inventory,.page-purchases,.page-debt,.page-cash,.page-reports,.page-returns,.page-settings,.quick-sale-page,.restaurant-premium-page,.employees-premium-page) .ui-depth-icon {
+    border-radius:12px;
+    box-shadow:none;
+  }
+  :root :is(.page-products,.page-inventory,.page-purchases,.page-debt,.page-cash,.page-returns,.page-settings,.quick-sale-page) > :is(header,.premium-page-header),
+  :root .page-reports > .report-heading,
+  :root .restaurant-premium-page > .restaurant-premium-header,
+  :root .employees-premium-page > header {
+    border-radius:18px; background:var(--storefront-hero) !important;
+    border-color:var(--storefront-hero) !important; color:var(--storefront-on-hero);
+    box-shadow:var(--ds-shadow-1) !important;
+  }
+  :root :is(.page-products,.page-inventory,.page-purchases,.page-debt,.page-cash,.page-returns,.page-settings,.quick-sale-page,.page-reports) > :is(header,.premium-page-header) h1 {
+    color:var(--storefront-on-hero) !important;
+  }
+  :root :is(.page-products,.page-inventory,.page-settings,.quick-sale-page) > header > div:first-child > div.min-w-0 > p,
+  :root :is(.page-purchases,.page-debt,.page-cash,.page-returns,.page-reports) > :is(header,.premium-page-header) .ui-feature-title :is(.ui-page-heading__eyebrow,.ui-feature-description) {
+    color:var(--storefront-hero-muted) !important;
+  }
+  :root :is(.page-products,.page-inventory,.page-settings,.quick-sale-page,.employees-premium-page) > header > div:first-child > .ui-depth-icon,
+  :root :is(.page-purchases,.page-debt,.page-cash,.page-returns,.page-reports) > :is(header,.premium-page-header) .ui-feature-title > .ui-depth-icon,
+  :root .restaurant-premium-page > .restaurant-premium-header > div:first-child .ui-depth-icon {
+    color:var(--storefront-hero-muted); background:#ffffff14; border:1px solid #ffffff38;
+  }
+  :root :is(.page-products,.page-inventory,.page-purchases,.page-debt,.page-cash,.page-returns,.quick-sale-page) > .premium-page-header::after {
+    display:none;
+  }
+  :is(.page-products,.page-inventory) .stock-stats > article,
+  .stock-categories .inventory-category-card,
+  .quick-sale-page .quick-sale-product-card,
+  .page-settings .settings-directory button,
+  .purchase-amount {
+    border-radius:16px;
+  }
+  .page-settings .settings-directory button { min-height:68px; font-size:.875rem; }
+  .page-settings .settings-directory .ui-depth-icon { background:var(--control-soft); color:var(--control-focus); }
 }

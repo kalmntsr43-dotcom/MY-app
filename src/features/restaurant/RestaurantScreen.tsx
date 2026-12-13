@@ -1,4 +1,4 @@
-import { decodeRestaurantDraft, readRestaurantAttempt, prepareRestaurantAttempt, readSettlementAttempt, prepareSettlementAttempt, withRestaurantAttemptLock, repriceRestaurantLines, type RestaurantAttempt, type SettlementAttempt } from './restaurantSubmission'
+import { decodeRestaurantDraft, readRestaurantAttempt, prepareRestaurantAttempt, readSettlementAttempt, prepareSettlementAttempt, withRestaurantAttemptLock, repriceRestaurantLines, restaurantFailureMessage, type RestaurantAttempt, type SettlementAttempt } from './restaurantSubmission'
 import { getLocalActorScope } from '../../data/workspaceStores'
 import { formatPortionCount } from './restaurantPresentation'
 import { DepthIcon } from '../../components/ui'
@@ -207,7 +207,7 @@ function ScopedRestaurantScreen({ store }: Props) {
             }
           } catch { /* No usable cached menu. */ }
         }
-        setNotice(error instanceof Error ? error.message : 'تعذر تحميل بيانات المطعم من الخادم.')
+        setNotice(restaurantFailureMessage(error, 'تعذر تحميل بيانات المطعم من الخادم.'))
       })
       .finally(() => { if (active) setLoading(false) })
     return () => { active = false }
@@ -295,7 +295,7 @@ function ScopedRestaurantScreen({ store }: Props) {
       resetItemForm()
       setNotice(existing ? 'تم تحديث الصنف في قاعدة البيانات.' : 'تم حفظ الصنف في قاعدة البيانات.')
     } catch (caught) {
-      setMenuError(caught instanceof Error ? caught.message : 'تعذر حفظ الصنف في قاعدة البيانات.')
+      setMenuError(restaurantFailureMessage(caught, 'تعذر حفظ الصنف في قاعدة البيانات.'))
     } finally {
       actionLock.current = false
       setBusy(false)
@@ -312,7 +312,7 @@ function ScopedRestaurantScreen({ store }: Props) {
       setWorkspace((current) => ({ ...current, menuItems: current.menuItems.map((entry) => entry.id === item.id ? nextItem : entry) }))
       setNotice(nextItem.active ? 'تم تفعيل الصنف.' : 'تم إيقاف الصنف.')
     } catch (caught) {
-      setNotice(caught instanceof Error ? caught.message : 'تعذر تحديث الصنف.')
+      setNotice(restaurantFailureMessage(caught, 'تعذر تحديث الصنف.'))
     } finally {
       actionLock.current = false
       setBusy(false)
@@ -440,7 +440,7 @@ function ScopedRestaurantScreen({ store }: Props) {
         catch { setNotice('تم تأكيد الطلب، وتعذر تحديث القائمة. أعد فتح الشاشة.') }
       })
     } catch (caught) {
-      setOrderError(caught instanceof Error ? caught.message : 'تعذر تأكيد الطلب؛ احتفظ بالمحاولة الأصلية.')
+      setOrderError(restaurantFailureMessage(caught, 'تعذر تأكيد الطلب؛ احتفظ بالمحاولة الأصلية.'))
     } finally {
       actionLock.current = false
       setBusy(false)
@@ -457,7 +457,7 @@ function ScopedRestaurantScreen({ store }: Props) {
       setWorkspace(await loadRestaurantWorkspace(store.id))
       setNotice(`تم تحديث حالة الطلب #${order.orderNumber} في قاعدة البيانات.`)
     } catch (caught) {
-      setNotice(caught instanceof Error ? caught.message : 'تعذر تحديث حالة الطلب.')
+      setNotice(restaurantFailureMessage(caught, 'تعذر تحديث حالة الطلب.'))
     } finally {
       actionLock.current = false
       setBusy(false)
@@ -493,7 +493,7 @@ function ScopedRestaurantScreen({ store }: Props) {
         catch { setNotice('تم تأكيد التحصيل وتعذر تحديث القائمة. أعد فتح الشاشة.') }
       })
     } catch (caught) {
-      setOrderError(caught instanceof Error ? caught.message : 'تعذر تسجيل تحصيل طلب المطعم.')
+      setOrderError(restaurantFailureMessage(caught, 'تعذر تسجيل تحصيل طلب المطعم.'))
     } finally {
       actionLock.current = false
       setBusy(false)
@@ -514,7 +514,7 @@ function ScopedRestaurantScreen({ store }: Props) {
         ? 'تم إلغاء الطلب وتسجيل استرداد نقدي بقيمة ' + money(result.refundAmount) + '.'
         : 'تم إلغاء الطلب. لم يكن هناك مبلغ محصل يحتاج إلى استرداد.')
     } catch (caught) {
-      setOrderError(caught instanceof Error ? caught.message : 'تعذر إلغاء الطلب أو استرداده.')
+      setOrderError(restaurantFailureMessage(caught, 'تعذر إلغاء الطلب أو استرداده.'))
     } finally {
       actionLock.current = false
       setBusy(false)

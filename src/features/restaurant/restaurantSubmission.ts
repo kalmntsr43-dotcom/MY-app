@@ -84,3 +84,20 @@ export function decodeRestaurantDraft(attempt: RestaurantAttempt) {
     note: typeof draft.note === 'string' ? draft.note : '',
   }
 }
+
+// PostgREST failures are often plain objects, not Error instances. Classify only
+// known codes and safe domain markers; never expose raw database details or tokens.
+export function restaurantFailureMessage(caught: unknown, fallback: string): string {
+  if (!caught || typeof caught !== 'object') return fallback
+  const value = caught as { code?: unknown; message?: unknown; name?: unknown }
+  const code = typeof value.code === 'string' ? value.code : ''
+  const message = typeof value.message === 'string' ? value.message : ''
+  if (code === 'PGRST202' || code === '42883') return 'وظيفة المطعم المطلوبة غير متاحة على الخادم. يلزم التحقق من توافق نسخة التطبيق مع قاعدة البيانات. (' + code + ')'
+  if (code === '42501' || code === 'PGRST301' || code === 'PGRST303') return 'رفض الخادم صلاحية العملية أو جلسة الحساب. تحقق من المحل والحساب المفتوح. (' + code + ')'
+  if (code === '23503' || code === '23505' || code === '23514' || code === '23502') return 'رفض الخادم العملية بسبب عدم تطابق البيانات أو وجود تعارض. يلزم مراجعة الطلب وبيانات القائمة. (' + code + ')'
+  if (code === '40001' || code === '40P01') return 'حدث تعارض أثناء تنفيذ العملية. راجع الحالة قبل إعادة المحاولة الأصلية. (' + code + ')'
+  if (message === 'restaurant_order_price_conflict_uncommitted') return 'تغيرت أسعار القائمة. لم يُنشأ الطلب؛ راجع الأسعار قبل الإرسال.'
+  if (/failed to fetch|networkerror|network request failed|load failed|fetch failed|aborterror/i.test(message) || value.name === 'AbortError') return 'تعذر الاتصال بخادم المطعم أو انقطع الرد. لا يمكن تأكيد نتيجة العملية الآن؛ تحقق من الاتصال وحالة المحاولة الأصلية.'
+  if (caught instanceof Error && !code) return caught.message || fallback
+  return /^[0-9A-Z]{5,10}$/.test(code) ? fallback + ' (رمز الخادم: ' + code + ')' : fallback
+}

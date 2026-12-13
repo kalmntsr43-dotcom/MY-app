@@ -3,8 +3,8 @@ import { useState } from 'react'
 import { useDashboardSummary } from './useDashboardSummary'
 import { useReportDetails } from '../../components/reportDetails'
 import { Link, NavLink } from 'react-router-dom'
-import { ArrowLeft, ChevronDown, CircleDollarSign, ChevronLeft, HandCoins, Package, ShoppingCart, TrendingUp, Wallet, CalendarDays } from 'lucide-react'
-import { DayLedgerArt, OperationArt } from './DayArtwork'
+import { ArrowLeft, ChevronDown, CircleDollarSign, ChevronLeft, HandCoins, Package, ShoppingCart, TrendingUp, Wallet, CalendarDays, Plus } from 'lucide-react'
+import { DayLedgerArt } from './DayArtwork'
 import { formatMoney } from '../../domain/money'
 import type { Store } from '../../domain/types'
 import { canOpenWorkspaceRoute } from '../../domain/workspacePermissions'
@@ -31,11 +31,11 @@ export function HomeDashboard({ store }: Props) {
   ]
 
   const [salesCard, ...balances] = cards.filter(card =>
-    ['مبيعات اليوم', 'رصيد الصندوق الحالي', 'أصناف تحتاج متابعة'].includes(card.label))
+    ['مبيعات اليوم', 'الربح التقديري اليوم', 'رصيد الصندوق الحالي', 'ديون العملاء', 'أصناف تحتاج متابعة'].includes(card.label))
   const hasSummary = canViewSummary && !loading && !error
 
   return (
-    <div dir="rtl" className="dashboard-page">
+    <div dir="rtl" className="dashboard-page" data-home-layout="simple">
       <header className="home-welcome">
         <div className="min-w-0">
           <p>{restaurant ? 'أهلاً بك في مطعمك' : 'أهلاً بك في محلك'} · <span data-activity-label>{activityPresentation[store.activity].label}</span></p>
@@ -44,36 +44,9 @@ export function HomeDashboard({ store }: Props) {
         <span><CalendarDays size={17} aria-hidden="true" />{today}</span>
       </header>
       <div className="home-layout">
-        <section className="daily-gateway" data-hints={showHints} aria-labelledby="work-shortcuts-title">
-          <h2 id="work-shortcuts-title" className="daily-gateway-title">{restaurant ? 'عمليات المطعم' : 'عمليات المحل'}</h2>
-          <ul className="daily-gateway-list">
-            {actions.map(action => {
-              const Icon = action.icon
-              const featured = action.id === 'sale' || action.id === 'collect'
-              const quick = ['debt', 'expense', 'purchase', 'return'].includes(action.id)
-              return (
-                <li key={action.id} className={featured ? 'daily-feature' : quick ? 'daily-mini' : action.id === 'close' ? 'daily-gateway-row daily-close' : 'daily-gateway-row'}>
-                  <Link to={action.to} data-operation={action.id} className={`daily-gateway-card ${action.id === 'sale' ? 'daily-gateway-card--primary' : ''}`}>
-                    {featured ? <OperationArt collect={action.id === 'collect'} /> :
-                      <span className="ui-depth-icon daily-gateway-icon" data-kind={action.id === 'debt' ? 'credit' : action.id === 'close' ? 'collect' : action.id} aria-hidden="true"><Icon /></span>}
-                    <span className="daily-gateway-copy">
-                      <strong>{action.title}</strong>
-                      <span className="daily-gateway-description">{action.detail}</span>
-                    </span>
-                    {!featured && !quick && <ChevronLeft className="daily-gateway-arrow" size={17} aria-hidden="true" />}
-                  </Link>
-                </li>
-              )
-            })}
-          </ul>
-          <button type="button" className="home-hint-toggle" aria-expanded={showHints} onClick={() => setShowHints(value => !value)}>
-            {showHints ? 'إخفاء الشرح' : 'عرض الشرح'} <ChevronDown size={16} aria-hidden="true" />
-          </button>
-        </section>
-
         {canViewSummary && <section className="home-day" aria-labelledby="today-summary-title" aria-busy={loading}>
           <div className="day-copy">
-            <h2 id="today-summary-title"><span className="sr-only">ملخص </span>حركة اليوم</h2>
+            <h2 id="today-summary-title"><span className="sr-only">ملخص حركة اليوم: </span>مبيعات اليوم</h2>
             {loading ? (
               <div role="status" aria-label="جارٍ تحميل ملخص المحل">جارٍ تحميل ملخص المحل…</div>
             ) : error ? (
@@ -86,11 +59,17 @@ export function HomeDashboard({ store }: Props) {
               <>
                 <strong className="home-summary-value"><bdi>{salesCard.value}</bdi></strong>
                 <p className="home-summary-hint">{salesCard.hint}</p>
-                {data.sales !== data.grossSales && <p>الصافي بعد المرتجعات <bdi>{formatMoney(data.sales)}</bdi></p>}
+                {data.sales !== data.grossSales && (data.grossSales <= 0 || data.sales < 0 || data.sales > data.grossSales) && <p>الصافي بعد المرتجعات <bdi>{formatMoney(data.sales)}</bdi></p>}
               </>
             )}
           </div>
-          {!error && <DayLedgerArt />}
+          {hasSummary && data.grossSales > 0 && data.sales >= 0 && data.sales <= data.grossSales && (
+            <figure className="home-sales-breakdown" aria-label="صافي المبيعات مقارنة بإجمالي اليوم">
+              <div className="home-sales-track" aria-hidden="true"><span style={{ width: `${data.sales / data.grossSales * 100}%` }} /></div>
+              <figcaption>الصافي بعد المرتجعات <bdi>{formatMoney(data.sales)}</bdi> من إجمالي <bdi>{salesCard.value}</bdi></figcaption>
+            </figure>
+          )}
+          {hasSummary && <DayLedgerArt />}
         </section>}
 
         {hasSummary && <section className="home-finances" aria-label="ملخص حركة اليوم">
@@ -110,13 +89,48 @@ export function HomeDashboard({ store }: Props) {
               )
             })}
           </div>
+        </section>}
+        <section className="daily-gateway" data-hints={showHints} aria-labelledby="work-shortcuts-title">
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+            <h2 id="work-shortcuts-title" className="daily-gateway-title !mb-0">{restaurant ? 'عمليات المطعم' : 'العمليات اليومية'}</h2>
+            {canOpenWorkspaceRoute(store.role, '/products') && (restaurant || !hasSummary || data.productCount > 0) && (
+              <Link to="/products?create=1" className="ui-button ui-button-secondary text-sm">
+                <Plus size={18} aria-hidden="true" />{restaurant ? 'إضافة مكوّن أو مستلزم' : 'إضافة منتج'}
+              </Link>
+            )}
+          </div>
+          <ul className="daily-gateway-list">
+            {actions.map(action => {
+              const Icon = action.icon
+              const featured = action.id === 'sale'
+              const quick = ['debt', 'expense', 'purchase', 'return'].includes(action.id)
+              return (
+                <li key={action.id} className={featured ? 'daily-feature daily-sale' : quick ? 'daily-mini' : action.id === 'close' ? 'daily-gateway-row daily-close' : 'daily-gateway-row'}>
+                  <Link to={action.to} data-operation={action.id} className={`daily-gateway-card ${action.id === 'sale' ? 'daily-gateway-card--primary' : ''}`}>
+                    <span className="ui-depth-icon daily-gateway-icon" data-kind={action.id === 'debt' ? 'credit' : action.id === 'close' ? 'collect' : action.id} aria-hidden="true"><Icon /></span>
+                    <span className="daily-gateway-copy">
+                      <strong>{featured && !restaurant ? 'بيع سريع' : action.title}</strong>
+                      <span className="daily-gateway-description">{action.detail}</span>
+                    </span>
+                    {(featured || !quick) && <ChevronLeft className="daily-gateway-arrow" size={17} aria-hidden="true" />}
+                  </Link>
+                </li>
+              )
+            })}
+          </ul>
+          <button type="button" className="home-hint-toggle" aria-expanded={showHints} onClick={() => setShowHints(value => !value)}>
+            {showHints ? 'إخفاء الشرح' : 'عرض الشرح'} <ChevronDown size={16} aria-hidden="true" />
+          </button>
+        </section>
+
+        {hasSummary && <section className="home-finances" aria-label="تفاصيل إضافية">
             <details className="dashboard-advanced-details group ui-surface rounded-2xl" open={showAdvancedReports} onToggle={event => { if (event.currentTarget.open !== showAdvancedReports) setShowAdvancedReports(event.currentTarget.open) }}>
               <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 rounded-2xl px-4 py-3 text-sm font-bold text-[var(--ds-ink)] transition hover:bg-[var(--control-soft)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--control-focus)]">
                 <span>تفاصيل إضافية لمن يحتاجها</span>
                 <ChevronDown size={18} className="dashboard-details-chevron shrink-0 text-slate-400 group-open:rotate-180" aria-hidden="true" />
               </summary>
               <div className="grid gap-3 border-t border-[var(--ds-line)] p-3 sm:grid-cols-3">
-                {cards.filter((card) => ['الربح التقديري اليوم', 'ديون العملاء', 'مستحقات الموردين'].includes(card.label)).map((card) => {
+                {cards.filter((card) => card.label === 'مستحقات الموردين').map((card) => {
                   const Icon = card.icon
                   return (
                     <article key={card.label} className="min-w-0 rounded-xl border border-[var(--ds-line)] bg-[var(--ds-surface-soft)] p-4">

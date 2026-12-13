@@ -50,9 +50,10 @@ describe('phase 6.1 merchant navigation and home experience', () => {
     expect(dashboard).toContain('ملخص حركة اليوم')
   })
 
-  it('keeps advanced financial figures out of the primary dashboard and available on demand', () => {
+  it('keeps supplier dues and detailed financial reports available on demand', () => {
     expect(dashboard).toContain('تفاصيل إضافية لمن يحتاجها')
-    expect(dashboard).toContain("['الربح التقديري اليوم', 'ديون العملاء', 'مستحقات الموردين']")
+    expect(dashboard).toContain("card.label === 'مستحقات الموردين'")
+    expect(dashboard).toContain("['مبيعات اليوم', 'الربح التقديري اليوم', 'رصيد الصندوق الحالي', 'ديون العملاء', 'أصناف تحتاج متابعة']")
     expect(dashboard).toContain('فتح التقارير التفصيلية')
     expect(dashboard).not.toContain('أمور تستحق المتابعة')
   })
