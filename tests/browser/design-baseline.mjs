@@ -70,13 +70,23 @@ try {
           const links=[...list.querySelectorAll('a')].map(a=>a.getAttribute('href'))
           const descriptions=[...list.querySelectorAll('.daily-gateway-description')].map(el=>parseFloat(getComputedStyle(el).fontSize))
           const summaryHints=[...document.querySelectorAll('.home-summary-hint')].map(el=>parseFloat(getComputedStyle(el).fontSize))
-          return {links,descriptions,summaryHints,lists:document.querySelectorAll('.daily-gateway-list').length}
+          const panels=[...document.querySelectorAll('.home-summary-panel .home-summary-row')]
+          const sale=list.querySelector('[data-operation="sale"]')
+          return {links,descriptions,summaryHints,lists:document.querySelectorAll('.daily-gateway-list').length,
+            metricLabels:panels.map(el=>el.querySelector('.home-summary-label').textContent.trim()),
+            summaryFirst:document.querySelector('.home-day').getBoundingClientRect().top < list.getBoundingClientRect().top,
+            saleFullWidth:Math.abs(sale.getBoundingClientRect().width-list.getBoundingClientRect().width)<2,
+            targetHeight:sale.getBoundingClientRect().height}
         })
         assert.equal(home.lists,1)
         assert.deepEqual(home.links,['/pos','/debts#collect-payment','/debts#opening-debt','/cash#record-expense','/purchases#purchase-items','/returns#record-return','/cash#close-day','/inventory','/products','/pos?payment=credit','/reports'])
         assert.equal(home.descriptions.length,11)
         assert.ok(home.descriptions.every(size=>size>=14))
-        assert.equal(home.summaryHints.length,3)
+        assert.equal(home.summaryHints.length,5)
+        assert.deepEqual(home.metricLabels,['الربح التقديري اليوم','رصيد الصندوق الحالي','ديون العملاء','أصناف تحتاج متابعة'])
+        assert.equal(home.summaryFirst,true)
+        assert.equal(home.saleFullWidth,true)
+        assert.ok(home.targetHeight>=44)
         assert.ok(home.summaryHints.every(size=>size>=14))
         // Exercise the rendered theme tokens, not just source strings.
         const themeChecks = await page.evaluate(() => {
@@ -115,12 +125,14 @@ try {
         assert.equal(await page.locator('.home-day .day-wave').count(),0)
         assert.equal(await ledger.locator('.art-face').evaluate(el=>getComputedStyle(el).animationName),'none')
         const shapes=await page.locator('.daily-mini .daily-gateway-card').evaluateAll(nodes=>nodes.map(el=>getComputedStyle(el).borderRadius))
-        assert.equal(new Set(shapes).size,4)
+        assert.equal(shapes.length,4)
+        assert.equal(new Set(shapes).size,1,'Daily shortcut cards use one consistent shape')
+        assert.ok(shapes.every(radius=>parseFloat(radius)>=12))
         if(width===390){
           await page.emulateMedia({reducedMotion:'no-preference'})
-          const art=page.locator('.operation-art').first()
+          const art=ledger
           await art.scrollIntoViewIfNeeded()
-          await page.waitForFunction(()=>document.querySelector('.operation-art')?.hasAttribute('data-visible'))
+          await page.waitForFunction(()=>document.querySelector('.home-day .day-ledger-art')?.hasAttribute('data-visible'))
           assert.equal(await art.locator('.art-face').evaluate(el=>getComputedStyle(el).animationDuration),'4s')
           await page.evaluate(()=>document.documentElement.dataset.motion='off')
           assert.equal(await art.locator('.art-face').evaluate(el=>getComputedStyle(el).animationName),'none')
