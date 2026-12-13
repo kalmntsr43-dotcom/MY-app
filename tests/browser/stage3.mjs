@@ -173,6 +173,7 @@ try {
     await view.getByText('نفد المخزون',{exact:true}).waitFor()
 
     await view.getByRole('link',{name:'اختبار الإعدادات',exact:true}).click()
+    await view.getByRole('navigation',{name:'أقسام الإعدادات'}).getByRole('button',{name:'عرض التقارير',exact:true}).click()
     await view.getByLabel('إظهار التفاصيل المالية والمخزون المتقدمة').check()
     await view.getByRole('link',{name:'اختبار الرئيسية',exact:true}).click()
     await view.waitForFunction(()=>document.querySelector('.dashboard-advanced-details')?.open===true)
@@ -181,6 +182,7 @@ try {
     assert.equal(await view.getByLabel('عرض التفاصيل المالية والمخزون المتقدمة').isChecked(),true)
     await view.getByLabel('عرض التفاصيل المالية والمخزون المتقدمة').uncheck()
     await view.getByRole('link',{name:'اختبار الإعدادات',exact:true}).click()
+    await view.getByRole('navigation',{name:'أقسام الإعدادات'}).getByRole('button',{name:'عرض التقارير',exact:true}).click()
     assert.equal(await view.getByLabel('إظهار التفاصيل المالية والمخزون المتقدمة').isChecked(),false)
     assert.equal(await view.evaluate(()=>localStorage.getItem('daftar-report-details-v1:stage3-browser')),'false')
 
