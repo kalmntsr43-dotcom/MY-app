@@ -390,3 +390,75 @@
     flex-basis: 222px;
   }
 }
+
+/* Approved compact storefront identity: shared palette, meaningful indicators
+   and one dominant action. Do not change receipt or transaction styles. */
+@media screen {
+  .ph { --ph-gap: 12px; --radius-card:18px; }
+  .ph .ph-screen-header {
+    padding:16px; border-radius:18px; background:var(--storefront-hero);
+    color:var(--storefront-on-hero);
+  }
+  :root .ph .ph-screen-header h1 { color:var(--storefront-on-hero); }
+  .ph .ph-screen-header small { color:var(--storefront-hero-muted); }
+  .ph .ph-home-header { padding:0 4px; }
+  .ph .ph-home { gap:12px; }
+  .ph .ph-home .ph-hero {
+    background:var(--storefront-hero); color:var(--storefront-on-hero);
+    border-radius:22px; padding:18px; gap:10px;
+  }
+  .ph .ph-home .ph-hero::before { display:none; }
+  .ph .ph-home .ph-hero > .ph-stack { gap:4px; }
+  .ph .ph-home .ph-hero .ph-eyebrow,
+  .ph .ph-home .ph-hero .ph-local-label { color:var(--storefront-hero-muted); font-size:.875rem; }
+  :root .ph .ph-home .ph-hero .ph-store-name,
+  #workspace-content .ph .ph-home .ph-hero .ph-store-name { color:var(--storefront-on-hero); font-size:1.3rem; }
+  .ph .ph-home .ph-amount { font-size:clamp(1.75rem,5cqi,2.3rem); overflow-wrap:anywhere; line-height:1.5; }
+  .ph .ph-home .ph-trend { padding:0; border:0; background:none; font-size:.875rem; color:var(--storefront-hero-muted); }
+  .ph .ph-trend-line { width:100%; height:76px; display:block; }
+  .ph .ph-trend-days { gap:2px; }
+  .ph .ph-trend-days button { min-height:44px; place-items:center; border:1px solid transparent; border-radius:8px; color:var(--storefront-on-hero); }
+  .ph .ph-trend-days button[aria-pressed="true"] { border-color:var(--storefront-graphic); font-weight:800; }
+  .ph .ph-home-metrics,.ph .ph-home-finances {
+    display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px;
+  }
+  .ph .ph-home-metric {
+    --metric-tone:var(--turquoise); display:grid; align-content:start; gap:6px;
+    min-width:0; min-height:90px; padding:12px; background:var(--ds-surface);
+    border:1px solid var(--ds-line); border-radius:16px; color:var(--ds-ink);
+    box-shadow:var(--ds-shadow-1); font-size:.875rem;
+  }
+  .ph .ph-home-metric[data-tone="stock"] { --metric-tone:var(--azure); }
+  .ph .ph-home-metric[data-tone="expiry"] { --metric-tone:var(--violet); }
+  .ph .ph-home-metric[data-tone="danger"] { --metric-tone:var(--danger); }
+  .ph .ph-home-metric .ph-metric-icon {
+    display:grid; place-items:center; width:36px; height:36px; border-radius:10px;
+    background:color-mix(in srgb,var(--metric-tone) 10%,var(--ds-surface)); color:var(--metric-tone);
+  }
+  .ph .ph-home-metric strong { font-size:clamp(1.2rem,4cqi,1.55rem); color:var(--metric-tone); font-variant-numeric:tabular-nums; }
+  .ph .ph-home-sale {
+    display:flex; gap:12px; align-items:center; min-height:76px; padding:12px;
+    border-radius:18px; background:var(--control-primary); color:var(--control-ink);
+  }
+  .ph .ph-home-sale .ph-sale-icon { width:44px; height:44px; display:grid; place-items:center; border-radius:12px; border:1px solid currentColor; flex:none; }
+  .ph .ph-home-sale > span:nth-child(2) { flex:1; min-width:0; }
+  .ph .ph-home-sale strong { font-size:1.15rem; }
+  .ph .ph-home-sale small { color:var(--control-ink); font-size:.875rem; }
+  .ph .ph-home-heading { margin-block-end:10px; }
+  .ph .ph-home .ph-actions { grid-template-columns:repeat(3,minmax(0,1fr)); gap:9px; }
+  .ph .ph-home .ph-actions a { flex-direction:column; justify-content:center; text-align:center; min-height:78px; padding:9px 5px; font-size:.875rem; border-radius:15px; }
+  .ph .ph-home .ph-actions a svg:last-child { display:block; margin:0; }
+  .ph .ph-home :is(a,button):focus-visible { outline:2px solid var(--control-focus); outline-offset:3px; }
+  .ph .ph-home .ph-hero button:focus-visible { outline-color:var(--storefront-graphic); }
+  @container pharmacy (min-width:740px) {
+    .ph .ph-home-metrics,.ph .ph-home .ph-actions { grid-template-columns:repeat(4,minmax(0,1fr)); }
+    .ph .ph-home .ph-hero { grid-template-columns:1fr 1fr; }
+  }
+  @container pharmacy (max-width:300px) {
+    .ph .ph-home .ph-actions { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  }
+  @media (prefers-reduced-motion:reduce) {
+    .ph .ph-home :is(a,button) { transition:none; transform:none; }
+  }
+  :root[data-motion="off"] .ph .ph-home :is(a,button) { transition:none; transform:none; }
+}
