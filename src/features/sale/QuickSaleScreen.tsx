@@ -14,6 +14,7 @@ import { acknowledgeCompletedOperationIntent, discardPendingOperationIntent, exe
 import type { OperationIntentRecord } from '../../data/db'
 import { PendingOperationIntents } from '../../components/PendingOperationIntents'
 import { createSale } from '../../domain/operations'
+import { createCustomer } from '../../domain/contacts'
 import { formatMoney, parseIntegerAmount } from '../../domain/money'
 import type { Customer, Product, ProductVariant, Sale, SaleQuantityUnit, Store, SuspendedCart } from '../../domain/types'
 import { cartSubtotal, unitQuantity, type CartLine } from './cart'
@@ -90,6 +91,19 @@ function ScopedQuickSaleScreen({ store }: Props) {
   const [suspendedName, setSuspendedName] = useState('')
   const [saving, setSaving] = useState(false)
   const checkoutLock = useRef(false)
+  const [paymentOpen, setPaymentOpen] = useState(false)
+  const [paymentMode, setPaymentMode] = useState<'cash' | 'credit' | 'split'>('cash')
+  const [addingCustomer, setAddingCustomer] = useState(false)
+  const [showCustomer, setShowCustomer] = useState(false)
+  const [newCustomerName, setNewCustomerName] = useState('')
+  const [newCustomerPhone, setNewCustomerPhone] = useState('')
+  const [customerSaving, setCustomerSaving] = useState(false)
+  const customerLock = useRef(false)
+  const paymentDialogRef = useRef<HTMLDivElement>(null)
+  const paymentTriggerRef = useRef<HTMLButtonElement>(null)
+  useDialogFocus(paymentOpen ? 'payment' : null, () => paymentDialogRef.current, () => {
+    if (!checkoutLock.current && !customerLock.current) setPaymentOpen(false)
+  }, () => paymentTriggerRef.current)
   const [pendingIntents, setPendingIntents] = useState<OperationIntentRecord[]>([])
   const [recoveryRevision, setRecoveryRevision] = useState(0)
   const recoveryScope = JSON.stringify([store.id, recoveryRevision])
@@ -413,8 +427,49 @@ function ScopedQuickSaleScreen({ store }: Props) {
     }
   }
 
+  function openPayment() {
+    if (checkoutLock.current || customerLock.current || !recoveryReady || lines.length === 0) return
+    setError('')
+    setAddingCustomer(false)
+    setShowCustomer(Boolean(customerId))
+    if (cashPaid !== '' || creditPaid !== '') {
+      setPaymentMode(Number(creditPaid) > 0 ? Number(cashPaid) > 0 ? 'split' : 'credit' : 'cash')
+    } else if (creditEntry) {
+      setPaymentMode('credit')
+      setCashPaid('0'); setCreditPaid(String(total))
+    } else setPaymentMode('cash')
+    setPaymentOpen(true)
+  }
+
+  function choosePayment(mode: 'cash' | 'credit' | 'split') {
+    if (checkoutLock.current || customerLock.current) return
+    setPaymentMode(mode)
+    setError('')
+    setAddingCustomer(false)
+    if (mode === 'cash') { setCashPaid(''); setCreditPaid('') }
+    else if (mode === 'credit') { setCashPaid('0'); setCreditPaid(String(total)) }
+  }
+
+  async function addPaymentCustomer() {
+    if (customerLock.current || checkoutLock.current || !canOpenWorkspaceRoute(store.role, '/debts')) return
+    customerLock.current = true
+    setCustomerSaving(true)
+    setError('')
+    try {
+      const customer = await createCustomer({ storeId: store.id, name: newCustomerName, phone: newCustomerPhone })
+      setCustomers(current => [...current, customer])
+      setCustomerId(customer.id)
+      setNewCustomerName(''); setNewCustomerPhone(''); setAddingCustomer(false)
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'تعذر إضافة العميل')
+    } finally {
+      customerLock.current = false
+      setCustomerSaving(false)
+    }
+  }
+
   async function checkout() {
-    if (checkoutLock.current || productsLoading || productsLoadError || refreshError || !recoveryReady) return
+    if (checkoutLock.current || customerLock.current || productsLoading || productsLoadError || refreshError || !recoveryReady) return
     setError('')
     setRefreshError('')
     setSuccess(null)
@@ -426,7 +481,7 @@ function ScopedQuickSaleScreen({ store }: Props) {
     try {
       setSaving(true)
       if (parsedDiscount === null) throw new Error('قيمة الخصم يجب أن تكون عدداً صحيحاً')
-      const hasExplicitSplit = cashPaid !== '' || creditPaid !== ''
+      const hasExplicitSplit = paymentMode === 'split' || cashPaid !== '' || creditPaid !== ''
       const cash = hasExplicitSplit
         ? (cashPaid ? parseIntegerAmount(cashPaid) : 0)
         : total
@@ -458,6 +513,7 @@ function ScopedQuickSaleScreen({ store }: Props) {
         { requireOriginalPending: true },
       )
       setSuccess(sale)
+      setPaymentOpen(false)
       setLines([])
       setDiscount('0')
       setCustomerId('')
@@ -581,7 +637,45 @@ function ScopedQuickSaleScreen({ store }: Props) {
         </section>
       </div>
     )}
-    <main dir="rtl" className="quick-sale-page mx-auto w-full max-w-[1500px] px-3 py-5 sm:px-5 md:px-7 lg:px-8" inert={!!variantPickerProduct}>
+    {paymentOpen && (
+      <div dir="rtl" ref={paymentDialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="pos-payment-title" className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/45 p-3">
+        <section className="ui-dialog w-full !max-w-md rounded-2xl bg-[var(--ds-surface)] p-4">
+          <div className="flex items-center justify-between gap-2">
+            <div><h2 id="pos-payment-title" className="font-black text-ds-ink">إتمام البيع</h2><p className="text-2xl font-black tabular-nums text-ds-action">{formatMoney(total)}</p></div>
+            <button type="button" disabled={saving || customerSaving} className="ui-button ui-button-secondary" onClick={() => setPaymentOpen(false)}>رجوع</button>
+          </div>
+          <fieldset disabled={saving || customerSaving} className="mt-3 min-w-0 space-y-3">
+            <div className="grid grid-cols-3 gap-2" aria-label="طريقة الدفع">
+              {([['cash', 'نقداً'], ['credit', 'آجل'], ['split', 'نقد وآجل']] as const).map(([mode, label]) => (
+                <button type="button" key={mode} aria-pressed={paymentMode === mode} disabled={creditEntry && mode === 'cash'} className={`ui-button !px-1 text-xs ${paymentMode === mode ? 'ui-button-primary' : 'ui-button-secondary'}`} onClick={() => choosePayment(mode)}>{label}</button>
+              ))}
+            </div>
+            <details className="quick-sale-optional-options"><summary className="cursor-pointer text-sm font-bold">خصم الفاتورة</summary><label className="block text-xs">الخصم · ر.ي<input inputMode="numeric" className="ui-field mt-1" value={discount} onChange={(event) => {
+              const next = event.target.value
+              setDiscount(next)
+              if (paymentMode === 'credit') {
+                try { setCreditPaid(String(cartSubtotal(lines, parseIntegerAmount(next || '0')))) } catch { /* checkout validates invalid discounts */ }
+              }
+            }} /></label></details>
+            {paymentMode === 'split' && <div className="grid grid-cols-2 gap-2">
+              <label className="text-xs">نقداً · ر.ي<input inputMode="numeric" className="ui-field mt-1" value={cashPaid} onChange={(event) => setCashPaid(event.target.value)} /></label>
+              <label className="text-xs">آجل · ر.ي<input inputMode="numeric" className="ui-field mt-1" value={creditPaid} onChange={(event) => setCreditPaid(event.target.value)} /></label>
+            </div>}
+            {(paymentMode !== 'cash' || customerId || addingCustomer || showCustomer) ? <div className="space-y-2">
+              <label className="block text-xs font-bold">العميل<select className="ui-field mt-1" value={customerId} onChange={(event) => setCustomerId(event.target.value)}><option value="">اختر العميل</option>{customers.map(customer => <option key={customer.id} value={customer.id}>{customer.name}</option>)}</select></label>
+              {canOpenWorkspaceRoute(store.role, '/debts') && (addingCustomer ? <div className="space-y-2">
+                <input aria-label="اسم العميل" placeholder="اسم العميل" className="ui-field" value={newCustomerName} onChange={(event) => setNewCustomerName(event.target.value)} />
+                <input aria-label="رقم الهاتف" placeholder="الهاتف (اختياري)" type="tel" className="ui-field" value={newCustomerPhone} onChange={(event) => setNewCustomerPhone(event.target.value)} />
+                <div className="grid grid-cols-2 gap-2"><button type="button" className="ui-button ui-button-primary text-xs" disabled={!newCustomerName.trim()} onClick={() => void addPaymentCustomer()}>حفظ العميل</button><button type="button" className="ui-button ui-button-secondary text-xs" onClick={() => setAddingCustomer(false)}>إلغاء</button></div>
+              </div> : <button type="button" className="ui-button ui-button-secondary w-full text-xs" onClick={() => setAddingCustomer(true)}>+ إضافة عميل</button>)}
+            </div> : <button type="button" className="ui-button ui-button-secondary w-full text-xs" onClick={() => setShowCustomer(true)} disabled={!canOpenWorkspaceRoute(store.role, '/debts')}>اختيار عميل (اختياري)</button>}
+          </fieldset>
+          {error && <p role="alert" className="mt-2 text-sm text-[var(--danger)]">{error}</p>}
+          <button type="button" disabled={saving || customerSaving || addingCustomer || !recoveryReady || (paymentMode === 'credit' && !customerId)} aria-busy={saving} className="ui-button ui-button-primary mt-3 w-full" onClick={() => void checkout()}>{saving ? 'جارٍ إتمام البيع…' : 'إتمام البيع وحفظ الفاتورة'}</button>
+        </section>
+      </div>
+    )}
+    <main dir="rtl" className="quick-sale-page mx-auto w-full max-w-[1500px] px-3 py-5 sm:px-5 md:px-7 lg:px-8" inert={!!variantPickerProduct || paymentOpen}>
       <PendingOperationIntents intents={pendingIntents} onDiscard={discardPending} onAcknowledge={acknowledgeCompleted} />
       {!recoveryReady && <button type="button" disabled={saving} onClick={() => setRecoveryRevision(value => value + 1)} className="ui-button ui-button-secondary">إعادة التحقق من المسودات</button>}
       <header className="premium-page-header flex flex-wrap items-end justify-between gap-3">
@@ -611,7 +705,7 @@ function ScopedQuickSaleScreen({ store }: Props) {
             </button>
           )}
           <div className="mb-3">
-            <BarcodeScanner onResult={handleBarcode} onError={(message) => setError(message)} />
+            {!paymentOpen && <BarcodeScanner label="تصوير الباركود" onResult={handleBarcode} onError={(message) => setError(message)} />}
             {error && <p className="mt-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800 dark:border-red-800 dark:bg-red-950/40 dark:text-red-200" role="alert">{error}</p>}
             {error.startsWith('الباركود غير معروف') && canOpenWorkspaceRoute(store.role, '/products') && (
               <button type="button" className="mt-2 min-h-11 rounded-xl border border-notice-300 px-3 text-notice-900" onClick={() => navigate('/products')}>
@@ -717,49 +811,12 @@ function ScopedQuickSaleScreen({ store }: Props) {
 
           {lines.length > 0 && (
             <div className="mt-4 space-y-3">
-              <div className="rounded-xl border border-[var(--ds-line)] bg-[var(--ds-surface)] p-3 text-xs leading-6 text-[var(--ds-ink)]" aria-live="polite">
-                <p className="font-bold">{cashPaid !== '' || creditPaid !== '' ? 'توزيع دفع يدوي — راجع المبالغ' : creditEntry ? 'حدد مبلغ الآجل والعميل قبل حفظ الفاتورة' : 'دفع نقدي بالكامل'}</p>
-                {(cashPaid !== '' || creditPaid !== '') && <p>نقداً: {cashPaid || '0'} · آجل: {creditPaid || '0'} ر.ي</p>}
-                {discount !== '' && discount !== '0' && <p>الخصم المدخل: {discount} ر.ي</p>}
-                {customerId && <p>العميل: {customers.find((customer) => customer.id === customerId)?.name ?? 'راجع اختيار العميل'}</p>}
-              </div>
-              <details open={creditEntry || undefined} className="quick-sale-optional-options rounded-2xl border border-[var(--ds-line)] bg-[var(--ds-surface-soft)] p-3">
-                <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 rounded-xl px-1 text-sm font-extrabold text-slate-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--control-focus)] dark:text-slate-100">
-                  <span>خيارات إضافية <span className="text-xs font-medium text-slate-500">· خصم، عميل، بيع آجل</span></span>
-                  <span className="quick-sale-details-chevron text-lg text-slate-400" aria-hidden="true">⌄</span>
-                </summary>
-                <div className="mt-3 space-y-3 border-t border-[var(--ds-line)] pt-3">
-                <label className="block text-xs font-bold text-slate-600 dark:text-slate-300">خصم الفاتورة · ر.ي
-                  <input inputMode="numeric" className="ui-field mt-1 text-sm" placeholder="0" value={discount} onChange={(event) => setDiscount(event.target.value)} />
-                </label>
-                <label className="block text-xs font-bold text-slate-600 dark:text-slate-300">العميل
-                <select aria-required={creditEntry} className="ui-field mt-1 text-sm" value={customerId} onChange={(event) => setCustomerId(event.target.value)}>
-                  <option value="">{creditEntry ? 'اختر العميل (مطلوب للبيع الآجل)' : 'عميل نقدي — بدون تسجيل اسم'}</option>
-                  {customers.map((customer) => <option key={customer.id} value={customer.id}>{customer.name}</option>)}
-                </select>
-                </label>
-                <div className="rounded-2xl border border-[var(--ds-line)] bg-[var(--ds-surface)] p-3">
-                  <p className="mb-2 text-xs font-extrabold text-slate-700 dark:text-slate-200">توزيع المبلغ المستحق</p>
-                  <div className="grid grid-cols-2 gap-2">
-                    <label className="text-xs font-bold text-slate-500 dark:text-slate-400">نقداً · ر.ي
-                      <input inputMode="numeric" className="ui-field mt-1 text-sm" placeholder="0" value={cashPaid} onChange={(event) => setCashPaid(event.target.value)} />
-                    </label>
-                    <label className="text-xs font-bold text-slate-500 dark:text-slate-400">آجل · ر.ي
-                      <input inputMode="numeric" className="ui-field mt-1 text-sm" placeholder="0" value={creditPaid} onChange={(event) => setCreditPaid(event.target.value)} />
-                    </label>
-                  </div>
-                  {creditEntry && <button type="button" className="ui-button ui-button-secondary mt-3 w-full text-xs" disabled={saving || parsedDiscount === null || total <= 0} onClick={() => { setCashPaid('0'); setCreditPaid(String(total)) }}>اجعل كامل المبلغ آجلاً</button>}
-                  <p className="mt-2 text-xs leading-5 text-[var(--ds-muted)]">{creditEntry ? 'اختر العميل وحدد مبلغ الآجل، أو استخدم زر كامل المبلغ آجلاً. يجب أن يساوي مجموع النقد والآجل صافي الفاتورة.' : 'اترك حقلي الدفع فارغين لتسجيل المبلغ نقداً بالكامل. وللبيع الآجل، وزّع المبلغ بين النقدي والآجل؛ ويجب أن يساوي مجموعهما المبلغ المطلوب، مع اختيار العميل.'}</p>
-                </div>
-  
-                </div>
-              </details>
               <div className="quick-sale-total min-w-0 border p-4">
                 <p className="text-xs font-bold text-slate-600 dark:text-slate-300">المبلغ المطلوب</p>
                 <p className="mt-1 break-words text-2xl font-black tabular-nums text-[var(--ds-ink)]">{formatMoney(total)}</p>
               </div>
               {error && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800 dark:border-red-900 dark:bg-red-950/30 dark:text-red-200">{error}</p>}
-              <button type="button" disabled={saving || productsLoading || Boolean(productsLoadError) || Boolean(refreshError) || !recoveryReady || lines.length === 0} aria-busy={saving} className="quick-sale-checkout ui-button ui-button-primary w-full" onClick={checkout}>{saving && <span className="ui-button-spinner" aria-hidden="true" />}{saving ? 'جارٍ إتمام البيع…' : 'إتمام البيع وحفظ الفاتورة'}</button>
+              <button type="button" disabled={saving || productsLoading || Boolean(productsLoadError) || Boolean(refreshError) || !recoveryReady || lines.length === 0} aria-busy={saving} ref={paymentTriggerRef} className="quick-sale-checkout ui-button ui-button-primary w-full" onClick={openPayment}>إتمام البيع</button>
             </div>
           )}
 
