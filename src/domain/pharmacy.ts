@@ -118,7 +118,7 @@ export function decodeScan(raw: string): Scan {
   const fields: Record<string,string> = {}
   const invalid = () => new Error('رمز GS1 غير مكتمل أو غير مدعوم')
   while (s) {
-    s = s.replace(/^\x1d/,'')
+    if (s.startsWith('\x1d')) s = s.slice(1)
     const ai = s.slice(0,2)
     s = s.slice(2)
     if (fields[ai] || !['01','10','17','21'].includes(ai)) throw invalid()

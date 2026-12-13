@@ -24,6 +24,8 @@ import { canOpenWorkspaceRoute } from './domain/workspacePermissions'
 import { getWorkspaceNavigation, getMobilePrimary, navigationIconKinds } from './components/workspaceNavigation'
 import { verifyOnlineWorkspaceDatabase } from './data/workspaceDatabaseScope'
 
+const PharmacyScreen = lazy(() => import('./features/pharmacy/PharmacyScreen'))
+const pharmacyPaths = new Set(['/','/pos','/products','/purchases','/inventory','/returns','/reports'])
 const FirstRunWizard = lazy(() => import('./features/onboarding/FirstRunWizard').then((module) => ({ default: module.FirstRunWizard })))
 const HomeDashboard = lazy(() => import('./features/home/HomeDashboard').then((module) => ({ default: module.HomeDashboard })))
 const QuickSaleScreen = lazy(() => import('./features/sale/QuickSaleScreen').then((module) => ({ default: module.QuickSaleScreen })))
@@ -628,7 +630,10 @@ export default function ShopWorkspace({ offlineAccess, onOfflineLock }: {
 
         <main id="workspace-content" className="min-w-0 flex-1 pb-24 lg:pb-8">
           <Suspense fallback={<LoadingWorkspace showDatabaseNotice={false} />}>
-            {!canOpenWorkspaceRoute(store.role,location.pathname) ? <Navigate to={store.role==='cashier'&&store.activity!=='restaurant'?'/pos':'/'} replace /> : <Routes key={store.id + ':' + store.role}>
+            {!canOpenWorkspaceRoute(store.role,location.pathname) ? <Navigate to={store.role==='cashier'&&store.activity!=='restaurant'?'/pos':'/'} replace /> :
+              store.activity === 'pharmacy' && pharmacyPaths.has(location.pathname) && !(store.role === 'cashier' && location.pathname === '/') ?
+                <PharmacyScreen key={store.id + ':' + store.role} store={store} offline={Boolean(offlineAccess)} /> :
+              <Routes key={store.id + ':' + store.role}>
               <Route path="/" element={store.role === 'cashier' ? <Navigate to="/pos" replace /> : <HomeDashboard key={store.id} store={store} />} />
               <Route path="/pos" element={store.activity === 'restaurant' ? <RestaurantScreen key={store.id} store={store} /> : <QuickSaleScreen store={store} />} />
               <Route path="/restaurant" element={<Navigate to="/pos" replace />} />

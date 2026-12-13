@@ -78,7 +78,7 @@ try {
     const save=page.getByRole('button',{name:'حفظ المحل والدخول',exact:true})
     assert.equal(await save.isDisabled(),true)
     const activities=page.locator('fieldset button')
-    assert.equal(await activities.count(),8)
+    assert.equal(await activities.count(),9)
     // Inspect rendered colors, not merely class names: the former broad CSS rule
     // painted all choices teal and made the labels hard to read.
     const inspectActivities = () => activities.evaluateAll(buttons => {
@@ -99,7 +99,7 @@ try {
         }
       })
     })
-    for(let i=0;i<8;i++){
+    for(let i=0;i<9;i++){
       await activities.nth(i).click()
       assert.equal(await activities.nth(i).getAttribute('aria-pressed'),'true')
       assert.equal(await page.locator('fieldset button[aria-pressed="true"]').count(),1)
@@ -143,4 +143,4 @@ try {
 }
 assert.equal(observations.length,merchantViewports.length * 5)
 assert.deepEqual(observations.filter(item=>item.overflow>0),[],'No document overflow in entry screens')
-console.log('Entry discovery: 20 captures, form validation, eight activities, draft restoration, and refusal without credentials; no actual sign-in or account creation asserted.')
+console.log('Entry discovery: 20 captures, form validation, nine activities, draft restoration, and refusal without credentials; no actual sign-in or account creation asserted.')
