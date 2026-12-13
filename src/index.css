@@ -59,15 +59,8 @@
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  --brand-950: #10192E;
-  --brand-900:var(--legacy-brand-deep);
-  --brand-800: #23365D;
-  --action-700: #0F766E;
-  --action-800: #115E59;
-  --action-soft: #E6F4F2;
   --canvas: #F4F6F8;
   --surface: #FFFFFF;
-  --surface-muted: #F7F9FB;
   --ink: #172B3A;
   --muted: #536477;
   --line: #DCE3EA;
@@ -75,15 +68,11 @@
   --success: #19734D;
   --warning:var(--violet);
   --danger: #B42318;
-
   --accent-700: var(--action-700);
   --accent-100: var(--action-soft);
   --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px;
   --space-5: 20px; --space-6: 24px; --space-8: 32px;
-  --radius-control: 12px; --radius-card: 18px; --radius-panel: 24px; --radius-dialog: 24px;
-  --shadow-card: 0 6px 22px rgba(15, 42, 71, .045);
-  --shadow-floating: 0 16px 40px rgba(15, 42, 71, .12);
-  --focus-ring: 0 0 0 4px rgba(15, 118, 110, .16);
+ --radius-dialog: 24px;
 }
 :root.dark { color: var(--compat-dark-ink); background: #0B1623; }
 
@@ -453,10 +442,9 @@ input:focus, select:focus, textarea:focus {
 /* Workspace dark theme: keep the application frame coherent with dark feature pages. */
 :root.dark {
   --brand-950: #0B1428; --brand-900:var(--legacy-brand-deep); --brand-800: #23365D;
-  --action-700: #0F766E; --action-800: #115E59; --action-soft: #123A3B;
+  --action-700: #0F766E; --action-800: #115E59;
   --accent-700: var(--action-700); --accent-100: var(--action-soft);
-  --canvas: #0B1623; --surface: #122337; --surface-muted: #192E43;
-  --ink: var(--compat-dark-ink); --muted: var(--compat-dark-muted); --line: var(--compat-dark-line); --info: #79B7E5;
+ --info: #79B7E5;
   --success: #4ADE80; --warning:var(--violet); --danger: #F87171;
 }
 .dark body { background: var(--canvas); color: var(--ink); }

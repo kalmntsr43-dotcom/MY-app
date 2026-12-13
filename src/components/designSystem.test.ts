@@ -108,3 +108,22 @@ it('uses bounded touch, navigation, dialog and report transitions',()=>{
   expect(workspace).toContain('useDialogFocus(moreVisible')
   expect(workspace).not.toContain('useEffect(() => { setMoreOpen(false) }')
 })
+
+ it('keeps repeated root token declarations at their original final cascade position', () => {
+  const css=source('../index.css')
+  const later=css.slice(css.indexOf('/* Phase 2 shared design tokens and primitives'),css.indexOf('/* Phase 2 — canonical design-system primitives'))
+  const initialRoot=css.match(/:root \{\n  font-family:[\s\S]*?\n\}/)?.[0] ?? ''
+  const initialDark=css.match(/:root\.dark \{\n  --brand-950:[\s\S]*?\n\}/)?.[0] ?? ''
+  expect(initialRoot).not.toBe('')
+  expect(initialDark).not.toBe('')
+  const normalize=(value:string)=>value.replace(/\s+/g,'')
+  const declarations=(value:string)=>[...value.matchAll(/--[\w-]+\s*:\s*[^;{}]+;/g)].map(row=>normalize(row[0]))
+  for (const [original,final] of [[initialRoot,later.match(/:root \{([\s\S]*?)\}/)?.[1] ?? ''],[initialDark,later.match(/:root\.dark \{([\s\S]*?)\}/)?.[1] ?? '']]) {
+    expect(final).not.toBe('')
+    expect(declarations(original).filter(value=>declarations(final).includes(value))).toEqual([])
+  }
+  expect(initialRoot).toContain('--info: #0EA5E9;')
+  expect(later).toContain('--info: #245F8F;')
+  expect(later).toContain('--canvas: #0B1623;')
+  expect(later).toContain('--ink: var(--compat-dark-ink);')
+})
