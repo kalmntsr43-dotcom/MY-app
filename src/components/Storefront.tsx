@@ -1,11 +1,12 @@
 import { useId } from 'react'
 
-// A small isometric shop, shared by the sign-in screen and the daily action.
+import { useVisibleArt } from './useVisibleArt'
 export function Storefront({ restaurant = false }: { restaurant?: boolean }) {
+  const ref = useVisibleArt()
   const id = useId()
   const fill = (name: string) => `url(#${id}-${name})`
   return (
-    <svg className="storefront" viewBox="0 0 312 218" fill="none" aria-hidden="true" focusable="false">
+    <svg ref={ref} className="storefront" viewBox="0 0 312 218" fill="none" aria-hidden="true" focusable="false">
       <defs>
         {[
           ['slab', '#9fa6ff', '#4c4eae'], ['base', '#6468d1', '#242f72'],

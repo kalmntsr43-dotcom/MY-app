@@ -71,8 +71,8 @@ try {
           return {links,descriptions,summaryHints,lists:document.querySelectorAll('.daily-gateway-list').length}
         })
         assert.equal(home.lists,1)
-        assert.deepEqual(home.links,['/pos','/pos?payment=credit','/debts#collect-payment','/cash#record-expense','/purchases#purchase-items','/returns#record-return','/products','/inventory'])
-        assert.equal(home.descriptions.length,8)
+        assert.deepEqual(home.links,['/pos','/debts#collect-payment','/debts#opening-debt','/inventory','/reports','/pos?payment=credit','/cash#record-expense','/purchases#purchase-items','/returns#record-return','/products'])
+        assert.equal(home.descriptions.length,10)
         assert.ok(home.descriptions.every(size=>size>=14))
         assert.equal(home.summaryHints.length,3)
         assert.ok(home.summaryHints.every(size=>size>=14))
@@ -91,6 +91,8 @@ try {
       ['/returns#record-return','المرتجعات والإلغاء','record-return'],
       ['/products','المنتجات'],
       ['/inventory','المخزون والجرد'],
+      ['/reports','التقارير'],
+      ['/debts#opening-debt','العملاء والديون'],
     ]
     for (const [href,title,target] of shortcuts) {
       await page.getByRole('link',{name:'اختبار الرئيسية',exact:true}).click()
@@ -98,6 +100,12 @@ try {
       const link = page.locator('.daily-gateway-list').locator('a[href="'+href+'"]')
       await link.click()
       await page.getByRole('heading',{level:1,name:title,exact:true}).waitFor()
+      if (href === '/debts#opening-debt') {
+        const modal = page.getByRole('dialog', { name: 'إضافة دين مستقل' })
+        await modal.waitFor()
+        await modal.getByRole('button', { name: 'إلغاء' }).click()
+        await modal.waitFor({state:'hidden'})
+      }
       if (target) {
         await page.locator('#'+target).waitFor({state:'visible'})
         await page.waitForFunction(id => document.activeElement?.id === id,target)
@@ -114,4 +122,4 @@ try {
 assert.equal(observations.length,merchantViewports.length * 9,'Every screen and width must be measured')
 assert.deepEqual(observations.filter(item=>item.direction !== 'rtl'),[],'All tested screens must preserve RTL')
 assert.deepEqual(observations.filter(item=>item.overflow > 0),[],'No document-level horizontal overflow at tested widths')
-console.log('Design discovery baseline captured: 36 RTL and overflow checks; 32 actual home shortcut navigations; no business record mutations.')
+console.log('Design discovery baseline captured: 36 RTL and overflow checks; 40 actual home shortcut navigations; no business record mutations.')

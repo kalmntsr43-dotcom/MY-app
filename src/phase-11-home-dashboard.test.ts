@@ -20,12 +20,15 @@ describe('phase 11 home dashboard experience', () => {
     expect(dashboard.match(/id: 'sale'/g)).toHaveLength(1)
   })
 
-  it('keeps daily actions permission-filtered and ahead of the financial summary', () => {
-    for (const route of ['/pos', '/pos?payment=credit', '/debts#collect-payment', '/cash#record-expense', '/purchases#purchase-items', '/returns#record-return', '/products', '/inventory']) {
+  it('shows the authorized day total first and keeps all shortcuts permission-filtered', () => {
+    for (const route of ['/pos', '/pos?payment=credit', '/debts#collect-payment', '/debts#opening-debt', '/reports', '/cash#record-expense', '/purchases#purchase-items', '/returns#record-return', '/products', '/inventory']) {
       expect(dashboard).toContain(`to: '${route}'`)
     }
     expect(dashboard).toContain('canOpenWorkspaceRoute(store.role, action.route)')
-    expect(dashboard.indexOf('aria-labelledby="work-shortcuts-title"')).toBeLessThan(dashboard.indexOf('aria-labelledby="today-summary-title"'))
+    expect(dashboard).toContain('canManageSuppliers(store.role)')
+    expect(dashboard).toContain('grossSales: report.grossSales')
+    expect(dashboard).toContain('aria-labelledby="today-summary-title"')
+    expect(dashboard.indexOf('aria-labelledby="today-summary-title"')).toBeLessThan(dashboard.indexOf('aria-labelledby="work-shortcuts-title"'))
   })
 
   it('announces loading state accessibly without changing report calculations', () => {
@@ -103,7 +106,9 @@ describe('calm home action directory', () => {
     expect(css).toContain('flex-direction:row; align-items:center')
     expect(css).toContain('.daily-gateway-row { border-block-start:1px solid var(--ds-line); }')
     expect(css).not.toContain('daily-gateway-enter')
-    expect(css).not.toContain('transform:scale')
+    expect(css).toContain('.daily-gateway-card:active { transform:scale(.97)')
+    expect(css).toContain('prefers-reduced-motion:no-preference')
+    expect(css).toContain('.operation-art[data-visible] .art-face')
     expect(css).not.toContain('min-height:142px')
     expect(dashboard).toContain('home-summary-panel')
     expect(dashboard).not.toContain('dashboard-metric--compact')
@@ -117,5 +122,7 @@ it('keeps the familiar single operation directory and legible descriptions', () 
   expect(dashboard).not.toContain('management-shortcuts-title')
   expect(css).toContain('.daily-gateway-description { font-size:.875rem')
   expect(css).toContain('.home-summary-hint { color:var(--ds-ink); font-size:.875rem')
-  expect(css).toContain('.daily-gateway-card--primary .daily-gateway-description { color:inherit; opacity:1; }')
+  expect(css).toContain('.daily-feature .daily-gateway-card--primary')
+  expect(css).toContain('color:var(--ds-muted)')
+  expect(css).not.toContain('.daily-feature .daily-gateway-description { display:none')
 })

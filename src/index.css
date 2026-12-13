@@ -1961,9 +1961,9 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 
 .storefront { display:block; flex:none; pointer-events:none; }
 @media screen and (prefers-reduced-motion:no-preference) {
-  :root:not([data-motion="off"]) .storefront { animation:shop-float 7s ease-in-out infinite; }
+  :root:not([data-motion="off"]) .storefront[data-visible] { animation:shop-float 4s ease-in-out infinite; }
 }
-@keyframes shop-float { 50% { transform:translateY(-4px); } }
+@keyframes shop-float { 50% { transform:translateY(-5px); } }
 
 /* Retail layouts respond to their allocated workspace, including forced phone mode. */
 @media screen {
