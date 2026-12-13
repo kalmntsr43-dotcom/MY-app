@@ -1,4 +1,4 @@
-import { useSaleLayout } from '../../components/saleLayoutPreference'
+import { useSaleLayout, useTableShortcutCount } from '../../components/saleLayoutPreference'
 import { decodeRestaurantDraft, readRestaurantAttempt, prepareRestaurantAttempt, readSettlementAttempt, prepareSettlementAttempt, withRestaurantAttemptLock, repriceRestaurantLines, restaurantFailureMessage, type RestaurantAttempt, type SettlementAttempt } from './restaurantSubmission'
 import { getLocalActorScope } from '../../data/workspaceStores'
 import { formatPortionCount } from './restaurantPresentation'
@@ -53,6 +53,7 @@ export function RestaurantScreen(props: Props) {
 
 function ScopedRestaurantScreen({ store }: Props) {
   const saleLayout = useSaleLayout(store.id)
+  const tableShortcutCount = useTableShortcutCount(store.id)
   const attemptStorageKey = scopedWorkspaceStorageKey('daftar-restaurant-pending-v1:',store.id)
   const menuStorageKey = scopedWorkspaceStorageKey('daftar-restaurant-menu-v1:',store.id)
   const actor = getLocalActorScope(store)
@@ -661,7 +662,7 @@ function ScopedRestaurantScreen({ store }: Props) {
             <h3 className="mb-3 font-extrabold text-slate-800">تفاصيل الطلب</h3>
             <div className="grid gap-3 sm:grid-cols-2"><label className="space-y-1 text-sm font-bold text-slate-700">اسم العميل (اختياري)<input className={inputClass} disabled={busy || !!pendingOrderAttempt} value={customerLabel} onChange={(event) => setCustomerLabel(event.target.value)} placeholder="اسم أو رقم مختصر" /></label><label className="space-y-1 text-sm font-bold text-slate-700">رقم الطاولة / السفري<input className={inputClass} disabled={busy || !!pendingOrderAttempt} value={tableLabel} onChange={(event) => setTableLabel(event.target.value)} placeholder="مثال: طاولة 3 أو سفري" /></label></div>
             <div className="order-places" aria-label="اختيار مكان الطلب">
-              {['سفري', 'توصيل', ...Array.from({ length: 6 }, (_, index) => 'طاولة ' + (index + 1))].map((label) => {
+              {['سفري', 'توصيل', ...Array.from({ length: tableShortcutCount }, (_, index) => 'طاولة ' + (index + 1))].map((label) => {
                 const activeCount = label.startsWith('طاولة ') ? workspace.orders.filter((order) => order.tableLabel?.trim() === label && ['new', 'preparing', 'ready'].includes(order.status)).length : 0
                 return (
                   <button key={label} type="button" disabled={busy || !!pendingOrderAttempt} aria-pressed={tableLabel === label} onClick={() => setTableLabel(label)} className={`min-h-10 rounded-lg border px-3 text-sm font-bold disabled:opacity-40 ${tableLabel === label ? 'border-teal-600 bg-teal-50 text-teal-900' : 'border-slate-200 text-slate-700'}`}>
