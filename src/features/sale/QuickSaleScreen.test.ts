@@ -96,15 +96,25 @@ describe('المرحلة العاشرة — سجل فواتير البيع', () 
 
 
 describe('واجهة البيع المبسطة للمتاجر غير المطاعم', () => {
-  it('keeps discount, customer and split-payment fields available but collapsed by default', () => {
-    expect(source).toContain('quick-sale-optional-options')
-    expect(source).toContain('خيارات إضافية')
-    expect(source).toContain('خصم، عميل، بيع آجل')
-    expect(source).toContain('value={discount}')
-    expect(source).toContain('value={customerId}')
-    expect(source).toContain('value={cashPaid}')
-    expect(source).toContain('value={creditPaid}')
-    expect(source).toContain('open={creditEntry || undefined}')
+  it('keeps discount, customer and split-payment fields within a closed-by-default checkout dialog', () => {
+    expect(source).toContain('const [paymentOpen, setPaymentOpen] = useState(false)')
+    expect(source).toContain('onClick={openPayment}')
+    const start = source.indexOf('{paymentOpen && (')
+    const end = source.indexOf('<main dir="rtl" className="quick-sale-page', start)
+    expect(start).toBeGreaterThan(-1)
+    expect(end).toBeGreaterThan(start)
+    const dialog = source.slice(start, end)
+    expect(dialog).toContain('role="dialog" aria-modal="true"')
+    expect(dialog).toContain('quick-sale-optional-options')
+    expect(dialog).toContain('value={discount}')
+    expect(dialog).toContain('value={customerId}')
+    expect(dialog).toContain('value={cashPaid}')
+    expect(dialog).toContain('value={creditPaid}')
+    expect(dialog).toContain("paymentMode === 'split'")
+    expect(dialog).toContain('onClick={() => void checkout()}')
+    expect(source.slice(end)).not.toContain('onClick={() => void checkout()}')
+    expect(source.slice(end)).not.toContain('value={cashPaid}')
+    expect(source.slice(end)).not.toContain('value={creditPaid}')
   })
 
   it('keeps suspended-cart save and restore actions available in a separate collapsed section', () => {
@@ -121,12 +131,29 @@ describe('واجهة البيع المبسطة للمتاجر غير المطا�
 
 
 describe('retail checkout visibility', () => {
-  it('keeps payment details outside collapsed options', () => {
-    const summary = source.indexOf('توزيع دفع يدوي — راجع المبالغ')
-    const options = source.indexOf('<details open={creditEntry || undefined} className="quick-sale-optional-options')
-    expect(summary).toBeGreaterThan(-1)
-    expect(options).toBeGreaterThan(summary)
-    expect(source).toContain("الخصم المدخل: {discount}")
+  it('keeps existing payment amounts and discount visible before opening checkout', () => {
+    const paybar = source.indexOf('className="quick-sale-paybar')
+    const summary = source.indexOf('توزيع دفع يدوي — راجع المبالغ', paybar)
+    const trigger = source.indexOf('onClick={openPayment}', paybar)
+    expect(paybar).toBeGreaterThan(-1)
+    expect(summary).toBeGreaterThan(paybar)
+    expect(trigger).toBeGreaterThan(summary)
+    expect(source.slice(paybar, trigger)).toContain("الخصم المدخل: {discount}")
+    expect(source.slice(paybar, trigger)).toContain("{cashPaid || '0'}")
+    expect(source.slice(paybar, trigger)).toContain("{creditPaid || '0'}")
+  })
+  it('preserves the original recovered command and exposes its payment fields for review', () => {
+    const start = source.indexOf('async function restorePendingSale()')
+    const end = source.indexOf('return () => { active = false }', start)
+    const restore = source.slice(start, end)
+    expect(restore).toContain("setPaymentMode('split')")
+    expect(restore).toContain('setRecoveryReady(ready === true)')
+    expect(restore).toContain('return false')
+    const choose = source.slice(source.indexOf('function choosePayment('), source.indexOf('async function addPaymentCustomer()'))
+    expect(choose).toContain('|| hasPendingSale) return')
+    expect(source).toContain('disabled={saving || customerSaving || hasPendingSale || !recoveryReady}')
+    expect(source).toContain('requireOriginalPending: true')
+    expect(source).toContain('if (paymentOpen || checkoutLock.current || customerLock.current || hasPendingSale) return')
   })
   it('offers mobile navigation to a focusable cart', () => {
     expect(source).toContain('id="quick-sale-cart" tabIndex={-1}')
@@ -157,7 +184,12 @@ describe('retail variant dialog responsive layout', () => {
 describe('direct credit sale entry', () => {
   it('opens payment details and guards credit checkout before committing any sale', () => {
     expect(source).toContain("get('payment') === 'credit'")
-    expect(source).toContain('open={creditEntry || undefined}')
+    const open = source.slice(source.indexOf('function openPayment()'), source.indexOf('function choosePayment('))
+    expect(open).toContain('else if (creditEntry)')
+    expect(open).toContain("setPaymentMode('credit')")
+    expect(open).toContain("setCashPaid('0'); setCreditPaid(String(total))")
+    expect(open).toContain('setPaymentOpen(true)')
+    expect(source).toContain("disabled={creditEntry && mode === 'cash'}")
     const start = source.indexOf('async function checkout()')
     const guard = source.indexOf('if (creditEntry && (credit <= 0 || !customerId))', start)
     const commit = source.indexOf('const sale = await executeWithOperationIntent(', start)
