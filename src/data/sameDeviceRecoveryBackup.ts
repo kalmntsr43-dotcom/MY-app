@@ -1,4 +1,5 @@
 import { db } from './db'
+import { normalizeDebtNote } from '../domain/debtNote'
 import { getStableDeviceId } from './deviceIdentity'
 import {
   BACKUP_TABLE_MANIFEST_VERSION,
@@ -123,6 +124,10 @@ function validateRows(tables: Record<string, unknown[]>): string | null {
         return `يحتوي جدول ${tableName} على سجل تابع لمحل غير موجود`
       }
     }
+  }
+
+  for (const debt of tables.debts as Array<Record<string, unknown>>) {
+    try { normalizeDebtNote(debt.note) } catch { return 'ملاحظة دين غير صالحة في النسخة' }
   }
 
   const findOwned = (tableName: string, id: unknown, storeId: unknown) =>

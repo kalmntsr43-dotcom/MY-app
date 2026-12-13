@@ -206,3 +206,16 @@ describe('النقل المحمول دون هوية الجهاز المصدر', 
     expect(await db.products.count()).toBe(1)
   })
 })
+
+it('E13 retains note and legacy absence through portable transfer', async () => {
+    await seedLinkedStore()
+    await db.customers.add({id:'note-customer',storeId:'store-1',name:'عميل',balance:50,creditLimit:0,createdAt:timestamp,updatedAt:timestamp})
+    await db.debts.add({id:'note-debt',storeId:'store-1',partyType:'customer',partyId:'note-customer',referenceId:'store-1',originalAmount:30,remainingAmount:30,dateKey:'2026-12-10',settled:false,note:'ملاحظة محفوظة',createdAt:timestamp,updatedAt:timestamp})
+    await db.debts.add({id:'legacy-debt',storeId:'store-1',partyType:'customer',partyId:'note-customer',referenceId:'store-1',originalAmount:20,remainingAmount:20,dateKey:'2026-12-10',settled:false,createdAt:timestamp,updatedAt:timestamp})
+    const backup = await createPortableOfflineBackup()
+    await db.delete(); await db.open()
+    await restorePortableOfflineBackup(backup)
+    expect(await db.debts.get('note-debt')).toMatchObject({note:'ملاحظة محفوظة',remainingAmount:30})
+    expect((await db.debts.get('legacy-debt'))?.note).toBeUndefined()
+    expect((await db.customers.get('note-customer'))?.balance).toBe(50)
+})

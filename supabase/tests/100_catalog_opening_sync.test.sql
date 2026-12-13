@@ -1,6 +1,6 @@
 begin;
 
-select plan(25);
+select plan(33);
 
 insert into auth.users (
   id,aud,role,email,encrypted_password,email_confirmed_at,
@@ -452,6 +452,33 @@ select is(
   0,
   'cash account mapping conflict rolls back cash account creation'
 );
+
+-- E13: reuse the existing isolated customer and record a note without altering cash or stock.
+select lives_ok($
+  select public.apply_opening_debt_note_sync_event(
+    '10000000-0000-4000-8000-000000000101','opening-note-e13-101','customer','40000000-0000-4000-8000-000000000101',
+    '{"id":"23000000-0000-4000-8000-000000000103","storeId":"10000000-0000-4000-8000-000000000101","partyType":"customer","partyId":"40000000-0000-4000-8000-000000000101","referenceId":"10000000-0000-4000-8000-000000000101","originalAmount":15,"remainingAmount":15,"dateKey":"2026-12-08","settled":false,"note":"ملاحظة اختبار"}'::jsonb)
+$,'opening debt with note is accepted');
+
+select is((select note from public.debts where id='23000000-0000-4000-8000-000000000103'),'ملاحظة اختبار','note is stored');
+select is((select note from public.debts where id='23000000-0000-4000-8000-000000000101'),null::text,'old debt remains compatible');
+select is((select balance from public.customers where id='40000000-0000-4000-8000-000000000101'),85::bigint,'only original debt amount changes balance');
+select lives_ok($
+  select public.apply_opening_debt_note_sync_event(
+    '10000000-0000-4000-8000-000000000101','opening-note-e13-101','customer','40000000-0000-4000-8000-000000000101',
+    '{"id":"23000000-0000-4000-8000-000000000103","storeId":"10000000-0000-4000-8000-000000000101","partyType":"customer","partyId":"40000000-0000-4000-8000-000000000101","referenceId":"10000000-0000-4000-8000-000000000101","originalAmount":15,"remainingAmount":15,"dateKey":"2026-12-08","settled":false,"note":"ملاحظة اختبار"}'::jsonb)
+$,'same note replay succeeds');
+select is((select balance from public.customers where id='40000000-0000-4000-8000-000000000101'),85::bigint,'note replay cannot duplicate debt');
+select throws_ok($
+  select public.apply_opening_debt_note_sync_event(
+    '10000000-0000-4000-8000-000000000101','opening-note-e13-101','customer','40000000-0000-4000-8000-000000000101',
+    '{"id":"23000000-0000-4000-8000-000000000103","storeId":"10000000-0000-4000-8000-000000000101","partyType":"customer","partyId":"40000000-0000-4000-8000-000000000101","referenceId":"10000000-0000-4000-8000-000000000101","originalAmount":15,"remainingAmount":15,"dateKey":"2026-12-08","settled":false,"note":"ملاحظة مختلفة"}'::jsonb)
+$,'P0001','idempotency_key_reused_for_different_opening_debt','changed note cannot reuse the original key');
+select throws_ok($
+  select public.apply_opening_debt_note_sync_event(
+    '10000000-0000-4000-8000-000000000101','opening-note-e13-102','customer','40000000-0000-4000-8000-000000000101',
+    jsonb_build_object('note',repeat('x',501)))
+$,'P0001','invalid_debt_note','overlong note rejected before any posting');
 
 select * from finish();
 rollback;
