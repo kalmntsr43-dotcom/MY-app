@@ -52,7 +52,7 @@ try{
     await page.getByRole('button',{name:'دخول إلى حسابي',exact:true}).click()
     const wizard=page.locator('.page-onboarding')
     await wizard.waitFor()
-    assert.equal(await wizard.locator('fieldset button').count(),8,'Keep all existing store activities')
+    assert.equal(await wizard.locator('fieldset button').count(),9,'Keep all existing activities alongside pharmacy')
     phase='choose activity and save real setup'
     await wizard.locator('fieldset button').filter({hasText:new RegExp('^'+activityLabel)}).click()
     await wizard.getByRole('heading',{name:heading,exact:true}).waitFor()

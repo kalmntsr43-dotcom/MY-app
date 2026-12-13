@@ -34,6 +34,7 @@ create table private.pharmacy_lots (
   check(original is null or status <> 'active')
 );
 create index pharmacy_fefo on private.pharmacy_lots(store_id,product_id,expires,id) where status='active' and quantity>0;
+create index pharmacy_batch on private.pharmacy_lots(store_id,product_id,lower(lot_number));
 create unique index pharmacy_receiving on private.pharmacy_lots(purchase_line_id) where original is null;
 
 create table private.pharmacy_events (
@@ -60,24 +61,43 @@ alter table private.pharmacy_lots enable row level security;
 alter table private.pharmacy_events enable row level security;
 revoke all on private.pharmacy_operations,private.pharmacy_lots,private.pharmacy_events from public,anon,authenticated;
 
+-- The owner can edit ordinary store metadata via RLS. Switching activity in
+-- place would detach live stock from its traceability controls.
+create function private.pharmacy_store_guard() returns trigger
+language plpgsql security invoker set search_path=pg_catalog as $$
+begin
+  if tg_op='UPDATE' and old.activity is distinct from new.activity
+     and 'pharmacy' in (old.activity,new.activity) then raise exception 'pharmacy_activity_locked'; end if;
+  if new.activity='pharmacy' and new.prevent_negative_stock is not true then raise exception 'pharmacy_negative_stock_denied'; end if;
+  return new;
+end $$;
+revoke all on function private.pharmacy_store_guard() from public,anon,authenticated;
+create trigger pharmacy_activity before insert or update of activity,prevent_negative_stock on public.stores
+  for each row execute function private.pharmacy_store_guard();
+
 -- A transaction can enter an inventory path only while its own private receipt
 -- is open. No client-supplied flag or session variable authorizes a movement.
 create function private.pharmacy_guard() returns trigger
 language plpgsql security definer set search_path=pg_catalog as $$
 declare a jsonb; k numeric; n numeric;
 begin
+  if tg_op='UPDATE' and old.store_id<>new.store_id and exists(
+    select from public.stores where id in (old.store_id,new.store_id) and activity='pharmacy'
+  ) then raise exception 'pharmacy_store_locked'; end if;
   if not exists(select 1 from public.stores where id=new.store_id and activity='pharmacy') then return new; end if;
   if tg_table_name='products' then
     a:=new.attributes;
     k:=coalesce((a->>'factor')::numeric,1);
     n:=coalesce((a->>'count')::numeric,1);
-    if a->>'pharmacy' is distinct from '1' or new.unit<>'piece' or new.retail_price<=0
+    if exists(select from jsonb_each(a) x where jsonb_typeof(x.value)<>'string' or length(x.value#>>'{}')>160)
+      or a->>'pharmacy' is distinct from '1' or new.unit<>'piece' or new.retail_price<=0
       or coalesce(new.category,'') not in ('دواء','مستلزمات طبية','عناية شخصية','تجميل','عام')
       or coalesce(a->>'split','') not in ('نعم','لا') or coalesce(btrim(a->>'base'),'')=''
       or (a->>'split'='نعم' and coalesce(btrim(a->>'source'),'')='')
       or (new.category='دواء' and (coalesce(a->>'rule','') not in ('غير متحقق','يتطلب وصفة','مسموح دون وصفة')
           or (a->>'rule'<>'غير متحقق' and coalesce(btrim(a->>'source'),'')='')))
       or (new.category<>'دواء' and a->>'rule' is distinct from 'منتج عام')
+      or a->>'base' in (a->>'middle',a->>'pack') or a->>'middle'=a->>'pack'
       or (a ? 'factor')<>(a ? 'middle') or (a ? 'count')<>(a ? 'pack')
       or (a ? 'factor' and (coalesce(a->>'factor','') !~ '^[0-9]+$' or k<2 or coalesce(btrim(a->>'middle'),'')=''))
       or (a ? 'count' and (coalesce(a->>'count','') !~ '^[0-9]+$' or n<2 or coalesce(btrim(a->>'pack'),'')=''))
@@ -88,6 +108,7 @@ begin
       if new.quantity<>0 or new.stock_value<>0 then raise exception 'pharmacy_receipt_required'; end if;
       return new;
     end if;
+    if new.archived and new.quantity>0 then raise exception 'pharmacy_stock_in_use'; end if;
     if (old.category,old.name,old.attributes,old.units_per_carton,old.barcode)
        is distinct from (new.category,new.name,new.attributes,new.units_per_carton,new.barcode)
        and exists(select 1 from private.pharmacy_lots where store_id=new.store_id and product_id=new.id) then

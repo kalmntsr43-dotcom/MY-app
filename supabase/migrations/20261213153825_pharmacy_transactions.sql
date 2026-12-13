@@ -31,6 +31,7 @@ declare
   invoice text:=btrim(body->>'invoice');
   payment text:=body->>'payment';
   result jsonb;
+  adjustment jsonb;
 begin
   if request is null or action is null or (r='cashier' and action<>'sale')
      or octet_length(body::text)>262144 then raise exception 'invalid_pharmacy_operation'; end if;
@@ -114,6 +115,12 @@ begin
     for item in select value from jsonb_array_elements(trace) loop
       line:=(item->>'line')::uuid;
       if action='purchase' then
+        if exists(select from private.pharmacy_lots l where l.store_id=s and l.product_id=(item#>>'{item,productId}')::uuid
+          and lower(l.lot_number)=lower(btrim(item#>>'{item,number}')) and
+          (l.status='recalled' or l.expires<>(item#>>'{item,expires}')::date
+           or (l.made is not null and l.made<>nullif(item#>>'{item,made}','')::date))) then
+          raise exception 'pharmacy_lot_conflict';
+        end if;
         insert into private.pharmacy_lots(store_id,product_id,lot_number,made,expires,quantity,status,purchase_line_id,invoice,location)
         values(s,(item#>>'{item,productId}')::uuid,btrim(item#>>'{item,number}'),nullif(item#>>'{item,made}','')::date,
           (item#>>'{item,expires}')::date,(item->>'quantity')::bigint,'active',line,invoice,item#>>'{item,location}') returning * into lot;
@@ -160,7 +167,27 @@ begin
     else
       qty:=0;
       if lot.status='recalled' or (action='hold' and lot.status<>'active') then raise exception 'pharmacy_status_locked'; end if;
-      update private.pharmacy_lots set status=case when action='recall' then 'recalled' else 'held' end where id=lot.id;
+      if action='recall' then
+        -- One physical batch can have multiple receipts at different costs.
+        insert into private.pharmacy_events(store_id,product_id,request_id,lot_id,delta)
+          select s,prod.id,request,l.id,0 from private.pharmacy_lots l
+          where l.store_id=s and l.product_id=prod.id and lower(l.lot_number)=lower(lot.lot_number)
+          and l.id<>lot.id and l.status in ('active','held');
+        update private.pharmacy_lots set status='recalled' where store_id=s and product_id=prod.id
+          and lower(lot_number)=lower(lot.lot_number) and status in ('active','held');
+      else
+        update private.pharmacy_lots set status='held' where id=lot.id;
+      end if;
+    end if;
+    if action in ('damage','count') and qty<0 and lot.original is null then
+      adjustment:=jsonb_build_array(jsonb_build_object('purchase_line_id',lot.purchase_line_id,
+        'purchase_id',(select purchase_id from public.purchase_lines where id=lot.purchase_line_id and store_id=s),'quantity',-qty));
+      perform public.assert_inventory_lot_allocations(s,prod.id,null,adjustment,-qty,null,null);
+      if action='damage' then
+        update public.damages set lot_allocations=adjustment where id=doc and store_id=s;
+      else
+        update public.stock_counts set lot_allocations=adjustment where id=doc and store_id=s;
+      end if;
     end if;
     new_lot:=lot.id;
     if qty>0 then

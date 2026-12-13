@@ -12,6 +12,8 @@ create function pg_temp.run(b jsonb,k uuid default gen_random_uuid()) returns js
 create function pg_temp.lot(n text) returns jsonb language sql as $$
   select x from jsonb_array_elements(public.pharmacy_snapshot(pg_temp.shop())->'lots') x where x->>'number'=n and x->>'original' is null$$;
 select is(public.pharmacy_snapshot(pg_temp.shop())->>'today', pg_temp.today()::text,'trusted Aden date');
+select throws_ok($$update public.stores set activity='mixed' where id=pg_temp.shop()$$,'P0001','pharmacy_activity_locked','store metadata cannot detach lot controls');
+select throws_ok($$update public.stores set prevent_negative_stock=false where id=pg_temp.shop()$$,'P0001','pharmacy_negative_stock_denied','pharmacy cannot enable deficits');
 select public.apply_cash_opening_sync_event(pg_temp.shop(),'ph-cash-start',gen_random_uuid(),10000,pg_temp.today());
 select public.apply_catalog_sync_event(pg_temp.shop(),'product.created','20000000-0000-4000-8000-000000000500','ph-product-1',
   jsonb_build_object('id','20000000-0000-4000-8000-000000000500','storeId',pg_temp.shop(),'name','اختبار','category','دواء','quantity',0,
@@ -30,6 +32,18 @@ create function pg_temp.sell(n text,q int,p text default 'cash') returns jsonb l
  select jsonb_build_object('kind','sale','payment',p,'party',case when p='credit' then '40000000-0000-4000-8000-000000000500' end,
  'lines',jsonb_build_array(jsonb_build_object('productId','20000000-0000-4000-8000-000000000500','quantity',q,'factor',10,'price',20,
  'picks',jsonb_build_array(jsonb_build_object('lot',pg_temp.lot(n)->>'id','quantity',q*10)))))$$;
+reset role;
+update public.products set attributes=attributes||'{"rule":"يتطلب وصفة","split":"لا"}'::jsonb where store_id=pg_temp.shop();
+set local role authenticated;
+select throws_ok($$select pg_temp.run(pg_temp.sell('A',1))$$,'P0001','pharmacy_invalid_pack','strip blocked for sealed packs');
+select throws_ok($$select pg_temp.run(jsonb_set(pg_temp.sell('A',1),'{lines,0,factor}','30'))$$,'P0001','pharmacy_dispensing_blocked','prescription gate');
+reset role;
+update public.products set attributes=attributes||'{"rule":"غير متحقق","split":"نعم"}'::jsonb where store_id=pg_temp.shop();
+set local role authenticated;
+select throws_ok($$select pg_temp.run(pg_temp.sell('A',1))$$,'P0001','pharmacy_dispensing_blocked','unknown rules stop dispensing');
+reset role;
+update public.products set attributes=attributes||'{"rule":"مسموح دون وصفة"}'::jsonb where store_id=pg_temp.shop();
+set local role authenticated;
 select pg_temp.receive('B',100);
 select pg_temp.receive('A',10);
 select is((pg_temp.lot('A')->>'quantity')::int,30,'one box received as thirty pieces');
@@ -57,11 +71,35 @@ select pg_temp.adjust('A','return',10);
 select is((select sum((x->>'quantity')::int) from jsonb_array_elements(public.pharmacy_snapshot(pg_temp.shop())->'lots') x
  where x->>'original'=pg_temp.lot('A')->>'id' and x->>'status'='held'),10::bigint,'original returned lot quarantined');
 select throws_ok($$select pg_temp.adjust('A','return',10)$$,'P0001','pharmacy_return_limit','cannot restore twice');
+savepoint multi_lot;
+select pg_temp.run(jsonb_set(pg_temp.sell('A',3),'{lines,0,picks}',jsonb_build_array(
+ jsonb_build_object('lot',pg_temp.lot('A')->>'id','quantity',10),jsonb_build_object('lot',pg_temp.lot('B')->>'id','quantity',20))));
+select is((pg_temp.lot('B')->>'quantity')::int,10,'FEFO splits a sale across batches');
+reset role;
+select is((select count(*) from public.sale_lines where store_id=pg_temp.shop() and jsonb_array_length(lot_allocations)=1),4::bigint,'each sale line has exact purchase allocation');
+select is((select sum(quantity) from public.sale_return_lines where store_id=pg_temp.shop() and jsonb_array_length(lot_allocations)=1),10::numeric,'return restores exact purchase reference');
+rollback to multi_lot;
 select pg_temp.adjust('A','hold',0);
 select throws_ok($$select pg_temp.run(pg_temp.sell('A',1))$$,'P0001','pharmacy_refresh_required','held lot excluded');
 select pg_temp.adjust('A','damage',5);
 select pg_temp.adjust('A','count',3);
 select is((pg_temp.lot('A')->>'quantity')::int,3,'count after damage');
+savepoint supplier_return;
+select pg_temp.adjust('B','supplierReturn',10);
+select is((pg_temp.lot('B')->>'quantity')::int,20,'supplier return debits its own lot after another lot was damaged');
+rollback to supplier_return;
+savepoint recall;
+select pg_temp.adjust('B','recall',0);
+select throws_ok($$select pg_temp.run(pg_temp.sell('B',1))$$,'P0001','pharmacy_refresh_required','recalled stock unavailable');
+select throws_ok($$select pg_temp.run(jsonb_build_object('kind','purchase','invoice','new','party','30000000-0000-4000-8000-000000000500','payment','cash',
+ 'lines',jsonb_build_array(jsonb_build_object('number','B','productId','20000000-0000-4000-8000-000000000500',
+ 'expires',pg_temp.today()+100,'quantity',1,'factor',30,'price',10))))$$,'P0001','pharmacy_lot_conflict','new invoice cannot reopen a recall');
+rollback to recall;
+savepoint closed;
+select public.apply_day_close_sync_event(pg_temp.shop(),gen_random_uuid(),pg_temp.today(),9400,9400,0,null,'pharmacy-close-day');
+select throws_ok($$select pg_temp.run(pg_temp.sell('B',1))$$,'P0001','inventory_day_closed','sale after close blocked');
+select throws_ok($$select pg_temp.adjust('B','count',1)$$,'P0001','inventory_day_closed','stock count after close blocked');
+rollback to closed;
 reset role;
 update private.pharmacy_lots set expires=pg_temp.today()-1 where lot_number='B' and store_id=pg_temp.shop();
 set local role authenticated;
@@ -75,5 +113,10 @@ select throws_ok($$select * from private.pharmacy_lots$$,'42501',null,'no direct
 reset role;
 select is((select sum(quantity) from private.pharmacy_lots where store_id=pg_temp.shop()),
  (select sum(quantity_change) from public.stock_movements where store_id=pg_temp.shop()),'lots and ledger reconcile');
+update public.account_access set status='blocked' where user_id='00000000-0000-4000-8000-000000000500';
+set local role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000500',true);
+select throws_ok($$select public.pharmacy_snapshot(pg_temp.shop())$$,'42501','pharmacy_access_denied','blocked synthetic owner cannot read');
+select throws_ok($$select pg_temp.receive('Y',80)$$,'42501','pharmacy_access_denied','blocked synthetic owner cannot commit');
 select * from finish();
 rollback;

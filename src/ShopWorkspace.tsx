@@ -377,6 +377,9 @@ export default function ShopWorkspace({ offlineAccess, onOfflineLock }: {
           db.stores.get(store.id), getSyncQueueSummary(store.id), getProductSyncConflict(store.id),
         ])
         if (!active) return
+        if (store.activity === 'pharmacy') {
+          window.dispatchEvent(new CustomEvent('daftar:pharmacy-sync', { detail: store.id }))
+        }
         if (refreshedStore && refreshedStore.syncStatus !== store.syncStatus) setStore({ ...refreshedStore, role: store.role })
         setSyncNotice(result.blockedReason === 'legacy_relink_required'
           ? 'هذا المحل محفوظ محلياً بلا نقطة ربط أصلية موثقة؛ لم نرفع أو ننزّل بياناته. يلزم إجراء استعادة وربط آمن مستقل.'
@@ -427,7 +430,7 @@ export default function ShopWorkspace({ offlineAccess, onOfflineLock }: {
       window.removeEventListener('offline', handleOffline)
       document.removeEventListener('visibilitychange', handleVisibility)
     }
-  }, [store?.id, store?.role, offlineAccess])
+  }, [store?.id, store?.role, store?.activity, offlineAccess])
   const moreVisible = moreOpen && layoutMode === 'phone'
   useDialogFocus(moreVisible && !loading && !error && store ? 'workspace-more' : null, () => moreDialogRef.current, () => setMoreOpen(false), () => moreTriggerRef.current)
 

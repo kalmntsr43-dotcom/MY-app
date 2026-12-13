@@ -166,3 +166,9 @@ describe('ربط المحل المحلي بالسحابة', () => {
     expect(rpcClient.rpc).toHaveBeenCalledTimes(1)
   })
 })
+
+it('links pharmacy through the original idempotent cloud protocol',async()=>{
+  const {rpc}=configureClient([{data:linkedResponse,error:null},{data:snapshotResponse,error:null}])
+  await linkPendingCloudStore({...store,activity:'pharmacy'},SETUP_KEY)
+  expect(rpc).toHaveBeenNthCalledWith(1,'link_pending_store_for_current_user',expect.objectContaining({p_activity:'pharmacy',p_store_id:STORE_ID,p_idempotency_key:SETUP_KEY}))
+})
