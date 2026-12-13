@@ -40,6 +40,8 @@ try {
   await value.fill('0')
   assert.equal(await save.isDisabled(), true)
   await value.fill('25')
+  const debtNote='ملاحظة E13 <اختبار> & حفظ'
+  await dialog.getByLabel('ملاحظة الدين (اختيارية)').fill(debtNote)
   assert.match(await dialog.locator('.debt-preview').innerText(), /125/)
   await page.setViewportSize({ width: 320, height: 640 })
   await page.evaluate(() => {
@@ -58,6 +60,32 @@ try {
   await page.reload()
   await page.waitForFunction(() => typeof window.stage3Snapshot === 'function')
   assert.equal((await snapshot()).customer.balance, 125)
+  await page.getByLabel('العميل',{exact:true}).selectOption('stage4-customer')
+  await page.getByText(debtNote,{exact:true}).waitFor()
+  const popupPromise=page.waitForEvent('popup')
+  await page.getByRole('button',{name:'طباعة كشف الحساب',exact:true}).click()
+  const popup=await popupPromise
+  await popup.locator('tbody').getByText(debtNote,{exact:false}).waitFor()
+  assert.equal(await popup.locator('tbody اختبار').count(),0,'Note must be text, never HTML')
+  await popup.close()
+  // Observe actual canvas rendering and the actual PDF file, without opening
+  // an external share destination or relying on PDF text extraction (raster PDF).
+  await page.evaluate(()=>{
+    window.e13PdfText=[]
+    const original=CanvasRenderingContext2D.prototype.fillText
+    CanvasRenderingContext2D.prototype.fillText=function(text,...args){window.e13PdfText.push(text);return original.call(this,text,...args)}
+    Object.defineProperty(navigator,'canShare',{configurable:true,value:()=>true})
+    Object.defineProperty(navigator,'share',{configurable:true,value:async ({files})=>{
+      const bytes=new Uint8Array(await files[0].arrayBuffer())
+      window.e13PdfHeader=new TextDecoder().decode(bytes.slice(0,8))
+      window.e13PdfSize=bytes.length
+    }})
+  })
+  await page.getByRole('button',{name:'مشاركة كشف PDF',exact:true}).click()
+  await page.waitForFunction(()=>window.e13PdfHeader==='%PDF-1.4')
+  assert.ok(await page.evaluate(note=>window.e13PdfText.some(text=>text.includes(note)),debtNote))
+  assert.ok(await page.evaluate(()=>window.e13PdfSize>1000))
+  console.log('PASS E13: actual debt form, persisted note, statement, escaped print and rendered PDF content.')
   assert.deepEqual(errors, [])
   console.log('Independent debt preview, cancellation, contact selection, duplicate save, balances and reload passed.')
 } finally {

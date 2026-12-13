@@ -436,6 +436,53 @@ try {
   }
   console.log('PASS two distinct equal payments in each direction, both debts settled and cash reconciled.')
 
+  // E13: real offline note, committed response lost, original key replay and
+  // independent device hydration. Keep all prior ledger and close assertions.
+  const debtKey=randomUUID()
+  const debtNote='ملاحظة دين E13 <اختبار> & حفظ'
+  const beforeDebt=await state(a)
+  await a.context.setOffline(true)
+  const noteDebt=await a.page.evaluate(async ({store,partyId,key,note})=>{
+    const {createOpeningDebt}=await import('/src/domain/openingDebt.ts')
+    const {adenDateKey}=await import('/src/domain/ledger.ts')
+    return createOpeningDebt({storeId:store,partyType:'customer',partyId,amount:37,dateKey:adenDateKey(),note,idempotencyKey:key})
+  },{store,partyId:parties.customer,key:debtKey,note:debtNote})
+  assert.equal(noteDebt.note,debtNote)
+  assert.equal((await state(a)).outbox.find(row=>row.idempotencyKey===debtKey)?.payload.debt.note,debtNote)
+  await a.context.setOffline(false)
+  await a.page.reload()
+  await a.page.waitForFunction(()=>Boolean(window.stage5))
+  const debtRoute='**/rest/v1/rpc/apply_opening_debt_note_sync_event'
+  let noteCommitted=false
+  await a.page.route(debtRoute,async route=>{
+    const response=await route.fetch()
+    if(!response.ok())return route.fulfill({response})
+    noteCommitted=true
+    await route.abort('failed')
+  },{times:1})
+  await assert.rejects(sync(a),/لم تكتمل مزامنة/)
+  assert.equal(noteCommitted,true)
+  await sync(b)
+  await waitForRetry(a,debtKey)
+  await sync(a)
+  await sync(b)
+  for(const device of [a,b]){
+    const records=await device.page.evaluate(async ({store,partyId})=>{
+      const {db}=await import('/src/data/db.ts')
+      return {debts:await db.debts.where('storeId').equals(store).filter(d=>d.partyId===partyId).toArray(),party:await db.customers.get(partyId)}
+    },{store,partyId:parties.customer})
+    assert.equal(records.debts.filter(d=>d.note===debtNote).length,1)
+    assert.equal(records.debts.find(d=>d.note===debtNote).remainingAmount,37)
+    assert.equal(records.party.balance,37)
+    assert.equal(records.debts.filter(d=>d.note==null).length,1)
+    const after=await state(device)
+    for(const field of ['cash','movements','sales','purchases','stockMovements'])assert.deepEqual(after[field],beforeDebt[field],field)
+    assert.equal(after.outbox.length,0)
+  }
+  const remoteNotes=await admin.from('debts').select('note,remaining_amount').eq('store_id',store).eq('note',debtNote)
+  if(remoteNotes.error)throw remoteNotes.error
+  assert.deepEqual(remoteNotes.data,[{note:debtNote,remaining_amount:37}])
+  console.log('PASS E13: actual two-device note sync, offline save, lost acknowledgement, replay, old debt and unchanged cash/stock.')
   const close = await a.page.evaluate(async id => {
     const {closeDay} = await import('/src/domain/closing.ts')
     return closeDay(id,825)

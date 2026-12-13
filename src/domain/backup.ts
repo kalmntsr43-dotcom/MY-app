@@ -1,4 +1,5 @@
 import { db } from '../data/db'
+import { DEBT_NOTE_MAX_LENGTH, hasInvalidDebtNoteControls } from './debtNote'
 
 const SCHEMA_VERSION = 3
 
@@ -229,7 +230,7 @@ export function validateBackup(value: unknown): { valid: boolean; message: strin
     }
   }
   for (const debt of rows.debts) {
-    if (debt.note != null && (typeof debt.note !== 'string' || debt.note.length > 500 || /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(debt.note))) return invalidReference('ملاحظة الدين في النسخة غير صالحة')
+    if (debt.note != null && (typeof debt.note !== 'string' || debt.note.length > DEBT_NOTE_MAX_LENGTH || hasInvalidDebtNoteControls(debt.note))) return invalidReference('ملاحظة الدين في النسخة غير صالحة')
     if (!Number.isSafeInteger(debt.originalAmount) || (debt.originalAmount as number) <= 0 ||
         !Number.isSafeInteger(debt.remainingAmount) || (debt.remainingAmount as number) < 0 ||
         (debt.remainingAmount as number) > (debt.originalAmount as number) ||
