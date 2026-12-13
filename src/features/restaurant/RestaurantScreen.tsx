@@ -1,3 +1,4 @@
+import { useSaleLayout } from '../../components/saleLayoutPreference'
 import { decodeRestaurantDraft, readRestaurantAttempt, prepareRestaurantAttempt, readSettlementAttempt, prepareSettlementAttempt, withRestaurantAttemptLock, repriceRestaurantLines, restaurantFailureMessage, type RestaurantAttempt, type SettlementAttempt } from './restaurantSubmission'
 import { getLocalActorScope } from '../../data/workspaceStores'
 import { formatPortionCount } from './restaurantPresentation'
@@ -51,6 +52,7 @@ export function RestaurantScreen(props: Props) {
 }
 
 function ScopedRestaurantScreen({ store }: Props) {
+  const saleLayout = useSaleLayout(store.id)
   const attemptStorageKey = scopedWorkspaceStorageKey('daftar-restaurant-pending-v1:',store.id)
   const menuStorageKey = scopedWorkspaceStorageKey('daftar-restaurant-menu-v1:',store.id)
   const actor = getLocalActorScope(store)
@@ -632,7 +634,7 @@ function ScopedRestaurantScreen({ store }: Props) {
           </section>
         </div>
       ) : tab === 'orders' ? (
-        <div className="restaurant-register">
+        <div className="restaurant-register" data-sale-layout={saleLayout}>
           <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
             <div className="mb-4 flex items-center gap-2"><DepthIcon icon={ShoppingBag} kind="sale" size="metric" /><h2 className="text-lg font-black text-ds-ink">البيع السريع للمطعم</h2></div>
             {cart.length > 0 && <button type="button" className="ui-button ui-button-secondary mb-3 w-full" onClick={() => { const bill = document.getElementById("restaurant-current-bill"); bill?.focus({ preventScroll: true }); bill?.scrollIntoView({ block: "start", behavior: "instant" }) }}>مراجعة الطلب · {cart.length} بند</button>}
