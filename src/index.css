@@ -2274,22 +2274,54 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
   :root:not([data-motion="off"]) .report-cash-bar { transition-property:width; transition-duration:var(--motion-transition); }
 }
 
-/* Compact storefront identity shared by existing workspace screens.
-   Only presentation: no route, form, transaction or print layout changes. */
+/* Compact storefront identity — one palette for the dashboard and feature headers.
+   Screen-only rules: transaction controls, state colors and print layouts retain
+   their own semantic styling. */
+:root {
+  --storefront-hero:#092D35; --storefront-on-hero:#FFFFFF;
+  --storefront-hero-muted:#C5E6DE; --storefront-graphic:#6ECFBA;
+}
+:root[data-palette="ocean"] { --storefront-hero:#142F4D; --storefront-hero-muted:#D5E8FA; --storefront-graphic:#A8D2FF; }
+:root[data-palette="violet"] { --storefront-hero:#38234F; --storefront-hero-muted:#EBDDF8; --storefront-graphic:#D7BCFA; }
+:root[data-palette="sapphire"] { --storefront-hero:#202E63; --storefront-hero-muted:#DCE3FF; --storefront-graphic:#AFC0FF; }
 @media screen {
-  #workspace-content :is(.page-products,.page-inventory,.page-purchases,.page-debt,.page-cash,.page-reports,.page-returns,.page-settings,.quick-sale-page,.restaurant-premium-page,.employees-premium-page) {
+  :is(.page-products,.page-inventory,.page-purchases,.page-debt,.page-cash,.page-reports,.page-returns,.page-settings,.quick-sale-page,.restaurant-premium-page,.employees-premium-page) {
     --radius-card:18px;
   }
-  #workspace-content :is(.page-products,.page-inventory,.page-purchases,.page-debt,.page-cash,.page-reports,.page-returns,.page-settings,.quick-sale-page,.restaurant-premium-page,.employees-premium-page) .ui-depth-icon {
+  :is(.page-products,.page-inventory,.page-purchases,.page-debt,.page-cash,.page-reports,.page-returns,.page-settings,.quick-sale-page,.restaurant-premium-page,.employees-premium-page) .ui-depth-icon {
     border-radius:12px;
-    background:var(--face);
     box-shadow:none;
   }
-  #workspace-content :is(.page-products,.page-inventory,.page-purchases,.page-debt,.page-cash,.page-returns,.page-settings,.employees-premium-page) .premium-page-header,
-  #workspace-content .page-reports .report-heading {
-    border-radius:18px;
+  :root :is(.page-products,.page-inventory,.page-purchases,.page-debt,.page-cash,.page-returns,.page-settings,.quick-sale-page) > :is(header,.premium-page-header),
+  :root .page-reports > .report-heading,
+  :root .restaurant-premium-page > .restaurant-premium-header,
+  :root .employees-premium-page > header {
+    border-radius:18px; background:var(--storefront-hero) !important;
+    border-color:var(--storefront-hero) !important; color:var(--storefront-on-hero);
+    box-shadow:var(--ds-shadow-1) !important;
   }
-  #workspace-content .restaurant-premium-page .restaurant-premium-header {
-    border-radius:18px;
+  :root :is(.page-products,.page-inventory,.page-purchases,.page-debt,.page-cash,.page-returns,.page-settings,.quick-sale-page,.page-reports) > :is(header,.premium-page-header) h1 {
+    color:var(--storefront-on-hero) !important;
   }
+  :root :is(.page-products,.page-inventory,.page-settings,.quick-sale-page) > header > div:first-child > div.min-w-0 > p,
+  :root :is(.page-purchases,.page-debt,.page-cash,.page-returns,.page-reports) > :is(header,.premium-page-header) .ui-feature-title :is(.ui-page-heading__eyebrow,.ui-feature-description) {
+    color:var(--storefront-hero-muted) !important;
+  }
+  :root :is(.page-products,.page-inventory,.page-settings,.quick-sale-page,.employees-premium-page) > header > div:first-child > .ui-depth-icon,
+  :root :is(.page-purchases,.page-debt,.page-cash,.page-returns,.page-reports) > :is(header,.premium-page-header) .ui-feature-title > .ui-depth-icon,
+  :root .restaurant-premium-page > .restaurant-premium-header > div:first-child .ui-depth-icon {
+    color:var(--storefront-hero-muted); background:#ffffff14; border:1px solid #ffffff38;
+  }
+  :root :is(.page-products,.page-inventory,.page-purchases,.page-debt,.page-cash,.page-returns,.quick-sale-page) > .premium-page-header::after {
+    display:none;
+  }
+  :is(.page-products,.page-inventory) .stock-stats > article,
+  .stock-categories .inventory-category-card,
+  .quick-sale-page .quick-sale-product-card,
+  .page-settings .settings-directory button,
+  .purchase-amount {
+    border-radius:16px;
+  }
+  .page-settings .settings-directory button { min-height:68px; font-size:.875rem; }
+  .page-settings .settings-directory .ui-depth-icon { background:var(--control-soft); color:var(--control-focus); }
 }
