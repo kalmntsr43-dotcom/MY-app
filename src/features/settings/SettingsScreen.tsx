@@ -2,9 +2,13 @@ import { escapeHtml } from '../../components/escapeHtml'
 import { useReportDetails } from '../../components/reportDetails'
 import { setMotionEnabled, useMotionEnabled } from '../../components/appearance'
 import { DepthIcon } from '../../components/ui'
-import { Sun, Moon, Monitor, Check, Settings, Printer, ShieldCheck, Palette, Store as StoreIcon, Users, MessageCircle, HardDriveDownload } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { Sun, Moon, Monitor, Check, Settings, Printer, ShieldCheck, Palette, Store as StoreIcon, Users, MessageCircle, HardDriveDownload, ChevronLeft, ArrowRight, Search, Smartphone, Cloud, UserRound, BarChart3 } from 'lucide-react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { db } from '../../data/db'
+import { liveQuery } from 'dexie'
+import { getSyncQueueSummary, type SyncQueueSummary } from '../../data/syncOutbox'
+import { activityPresentation } from '../../components/activityPresentation'
+import './settingsCenter.css'
 import {
    validateCurrentDeviceRecoveryBackup,
   type SameDeviceRecoveryBackup,
@@ -33,13 +37,89 @@ interface Props {
   authorizedStores?: Store[]
   onStoreChange: (store: Store) => void
   onMembershipChanged?: () => void
+  layoutMode?: 'phone' | 'desktop'
+  onLayoutModeChange?: (mode: 'phone' | 'desktop') => void
+  onSignOut?: () => void
 }
 
 export function SettingsScreen(props: Props) {
   return <ScopedSettingsScreen key={props.store.id} {...props} />
 }
 
-function ScopedSettingsScreen({ store, authorizedStores = [store], onStoreChange, onMembershipChanged, themeMode, onThemeChange }: Props) {
+const sections = [
+  { id: 'appearance-settings', label: 'المظهر والواجهة', description: 'الألوان والخط والحركة وطريقة العرض', Icon: Palette, kind: 'brand' },
+  { id: 'shop-settings', label: 'إدارة المحل', description: 'المحل الحالي والمحلات المتاحة والنشاط', Icon: StoreIcon, kind: 'products' },
+  { id: 'print-settings', label: 'الطباعة والأجهزة', description: 'مقاس الإيصال وحجم الخط وتجربة الطباعة', Icon: Printer, kind: 'purchase' },
+  { id: 'staff-access', label: 'الموظفون والصلاحيات', description: 'الدور والعضويات ودعوات الانضمام', Icon: Users, kind: 'menu' },
+  { id: 'report-details-settings', label: 'عرض التقارير', description: 'الملخصات والتفاصيل المالية والمخزون', Icon: BarChart3, kind: 'menu' },
+  { id: 'daily-reminders', label: 'التذكيرات', description: 'نص رسائل الديون عبر واتساب أو SMS', Icon: MessageCircle, kind: 'credit' },
+  { id: 'sync-settings', label: 'المزامنة والاتصال', description: 'حالة الربط والعمليات المعلقة والتعارضات', Icon: Cloud, kind: 'stock' },
+  { id: 'backup-center', label: 'النسخ والاستيراد', description: 'نسخ الجهاز والنقل الآمن ومعاينة الاستعادة', Icon: HardDriveDownload, kind: 'stock' },
+  { id: 'data-protection', label: 'حماية البيانات', description: 'حالة التخزين الدائم لهذا المتصفح', Icon: ShieldCheck, kind: 'collect' },
+  { id: 'account-settings', label: 'الحساب والأمان', description: 'الدور الحالي وإنهاء الجلسة', Icon: UserRound, kind: 'brand' },
+] as const
+
+type SectionId = typeof sections[number]['id']
+
+function SyncStatusPanel({ store }: { store: Store }) {
+  const [summary, setSummary] = useState<SyncQueueSummary | null>(null)
+  const [cursorDate, setCursorDate] = useState<string | null>(null)
+  const [failed, setFailed] = useState(false)
+  const [online, setOnline] = useState(() => navigator.onLine)
+  useEffect(() => {
+    const connection = () => setOnline(navigator.onLine)
+    window.addEventListener('online', connection)
+    window.addEventListener('offline', connection)
+    const subscription = liveQuery(async () => {
+      const [queue, cursor] = await Promise.all([getSyncQueueSummary(store.id), db.syncCursors.get(store.id)])
+      return { queue, date: cursor?.updatedAt ?? null }
+    }).subscribe({
+      next: ({queue, date}) => { setSummary(queue); setCursorDate(date); setFailed(false) },
+      error: () => { setSummary(null); setCursorDate(null); setFailed(true) },
+    })
+    return () => { subscription.unsubscribe(); window.removeEventListener('online', connection); window.removeEventListener('offline', connection) }
+  }, [store.id])
+  return <section className="ui-surface settings-detail-panel p-4">
+    <h2 className="font-bold">حالة المزامنة</h2>
+    <p className="mt-2 text-sm text-[var(--ds-muted)]">عرض حالة هذا المحل على الجهاز؛ لا يبدأ عملية إرسال أو استعادة.</p>
+    <dl className="settings-status-grid mt-4">
+      <div><dt>اتصال المتصفح</dt><dd>{online ? 'متصل بالشبكة' : 'غير متصل'}</dd></div>
+      <div><dt>ربط المحل</dt><dd>{store.syncStatus === 'linked' ? 'مرتبط' : 'بانتظار الربط'}</dd></div>
+      <div><dt>بانتظار الإرسال</dt><dd>{summary?.pending ?? '—'}</dd></div>
+      <div><dt>قيد المعالجة</dt><dd>{summary?.processing ?? '—'}</dd></div>
+      <div><dt>التعارضات</dt><dd>{summary?.conflict ?? '—'}</dd></div>
+      <div><dt>إجمالي قائمة الإرسال المحلية</dt><dd>{summary?.total ?? '—'}</dd></div>
+    </dl>
+    <p className="mt-3 text-sm">آخر تحديث لمؤشر المزامنة المحلي: {cursorDate && Number.isFinite(Date.parse(cursorDate)) ? new Date(cursorDate).toLocaleString('ar-YE') : 'غير متاح'}</p>
+    {failed && <p role="alert" className="mt-2 text-sm">تعذر قراءة حالة المزامنة المحلية.</p>}
+    <p className="mt-2 text-sm text-[var(--ds-muted)]">لا يثبت اتصال الشبكة أو خلو القائمة اكتمال المزامنة السحابية. راجع شريط حالة المزامنة في مساحة العمل عند الحاجة.</p>
+  </section>
+}
+
+function ScopedSettingsScreen({ store, authorizedStores = [store], onStoreChange, onMembershipChanged, themeMode, onThemeChange, layoutMode, onLayoutModeChange, onSignOut }: Props) {
+  const [activeSection, setActiveSection] = useState<SectionId | null>(null)
+  const [settingsSearch, setSettingsSearch] = useState('')
+  const focusTarget = useRef<string | null>(null)
+  const activeInfo = sections.find(section => section.id === activeSection)
+  function openSection(id: SectionId) {
+    focusTarget.current = id
+    setActiveSection(id)
+  }
+  function returnToDirectory() {
+    focusTarget.current = 'settings-search'
+    setActiveSection(null)
+  }
+  useLayoutEffect(() => {
+    const id = focusTarget.current
+    if (!id) return
+    focusTarget.current = null
+    const target = document.getElementById(id)
+    if (!target) return
+    if (target instanceof HTMLDetailsElement) target.open = true
+    if (!(target instanceof HTMLInputElement)) target.setAttribute('tabindex', '-1')
+    target.scrollIntoView({ block: 'start' })
+    target.focus({ preventScroll: true })
+  }, [activeSection])
   const [showAdvancedReports, setShowAdvancedReports] = useReportDetails(store.id)
   const [palette, setPalette] = useState(() => document.documentElement.dataset.palette || 'emerald')
   const motion = useMotionEnabled()
@@ -358,20 +438,31 @@ function ScopedSettingsScreen({ store, authorizedStores = [store], onStoreChange
 
   return (
     <main dir="rtl" className={`page-settings mx-auto w-full max-w-6xl px-3 py-5 sm:px-5 md:px-8 ${store.activity !== 'restaurant' ? 'retail-layout-refined' : ''}`}>
-      <header className="rounded-[1.6rem] border border-slate-200/80 bg-white p-5 shadow-[0_12px_32px_rgba(16,36,58,0.045)] sm:p-6 dark:border-slate-700 dark:bg-ds-surface"><div className="flex min-w-0 items-start gap-3"><DepthIcon icon={Settings} kind="brand" size="feature" /><div className="min-w-0"><p className="text-xs font-extrabold tracking-wide text-ds-action">مركز التحكم</p><h1 className="mt-1 text-2xl font-black tracking-tight text-ds-ink dark:text-slate-100 sm:text-[1.75rem]">الإعدادات</h1><p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500 dark:text-slate-400">إعدادات المحل اليومية منفصلة عن حسابات الموظفين وإجراءات حماية البيانات الحساسة.</p></div></div></header>
-      <nav aria-label="أقسام الإعدادات" className="settings-directory">
-        {([
-          ['#appearance-settings', 'المظهر', Palette, 'brand'],
-          ['#report-details-settings', 'عرض التقارير', Palette, 'menu'],
-          ['#shop-settings', 'المحل', StoreIcon, 'products'],
-          ['#print-settings', 'الطباعة والأجهزة', Printer, 'purchase'],
-          ['#staff-access', 'الموظفون والصلاحيات', Users, 'menu'],
-          ['#daily-reminders', 'التذكيرات', MessageCircle, 'credit'],
-          ['#backup-center', 'النسخ والاستيراد', HardDriveDownload, 'stock'],
-          ['#data-protection', 'حماية البيانات', ShieldCheck, 'collect'],
-        ] as const).map(([href, label, Icon, kind]) => <button key={href} type="button" onClick={() => { const target = document.getElementById(href.slice(1)); if (!target) return; if (target instanceof HTMLDetailsElement) target.open = true; target.setAttribute('tabindex', '-1'); target.scrollIntoView({ block: 'start' }); target.focus({ preventScroll: true }) }} className="ui-button ui-button-secondary !justify-start text-start text-xs sm:text-sm"><DepthIcon icon={Icon} kind={kind} size="nav" /><span className="min-w-0 break-words">{label}</span></button>)}
-      </nav>
-
+      <header className="settings-center-hero">
+        <DepthIcon icon={Settings} kind="brand" size="feature" />
+        <div className="min-w-0"><p>دفتر المحل الذكي · مركز التحكم</p><h1>الإعدادات</h1><p>خصص تطبيقك كما تريد</p></div>
+      </header>
+      {!activeSection ? <>
+        <div className="settings-current-store"><StoreIcon size={19} aria-hidden="true" /><div><strong>{store.name}</strong><span>{activityPresentation[store.activity].label} · {({owner:'مالك',manager:'مدير',cashier:'كاشير'})[store.role]}</span></div></div>
+        <label className="settings-search-label" htmlFor="settings-search"><Search size={19} aria-hidden="true" /><input id="settings-search" type="search" value={settingsSearch} onChange={event=>setSettingsSearch(event.target.value)} placeholder="ابحث في الإعدادات" aria-label="ابحث في الإعدادات" /></label>
+        <nav aria-label="أقسام الإعدادات" className="settings-directory settings-center-directory">
+          {sections.filter(section=>!settingsSearch.trim() || (section.label+' '+section.description).includes(settingsSearch.trim())).map(({id,label,description,Icon,kind})=><div key={id} className="settings-directory-card">
+            <button type="button" aria-label={label} aria-controls={id} onClick={()=>openSection(id)} className="settings-directory-action">
+              <DepthIcon icon={Icon} kind={kind} size="nav" />
+              <span className="settings-directory-copy"><strong>{label}</strong><span>{description}</span></span>
+              <ChevronLeft className="settings-directory-arrow" size={19} aria-hidden="true" />
+            </button>
+            {id === 'appearance-settings' && <div className="settings-palette-preview" role="group" aria-label="اختيار لون الهوية مباشرة">
+              {([{id:'emerald',label:'زمردي'},{id:'ocean',label:'أزرق محيطي'},{id:'violet',label:'بنفسجي'},{id:'sapphire',label:'ياقوتي'}] as const).map(item=><button key={item.id} type="button" aria-label={'لون '+item.label} aria-pressed={palette===item.id} onClick={()=>choosePalette(item.id)}><span style={{backgroundColor:'var(--palette-'+item.id+')'}}>{palette===item.id && <Check size={19} aria-hidden="true" />}</span><small>{item.label}</small></button>)}
+            </div>}
+          </div>)}
+        </nav>
+        {sections.every(section=>!(section.label+' '+section.description).includes(settingsSearch.trim())) && <p role="status" className="ui-surface p-4">لا توجد إعدادات مطابقة. جرّب كلمة أخرى.</p>}
+      </> : <div className="settings-detail-heading">
+        <button type="button" className="ui-button ui-button-secondary" onClick={returnToDirectory}><ArrowRight size={18} aria-hidden="true" /> جميع الإعدادات</button>
+        <span>{activeInfo?.label}</span>
+      </div>}
+      <div className="settings-detail" hidden={activeSection !== 'appearance-settings'}>
       <details id="appearance-settings" className="ui-surface mt-4 p-4 space-y-4">
         <summary className="appearance-heading">
           <DepthIcon icon={Palette} kind="menu" />
@@ -384,16 +475,24 @@ function ScopedSettingsScreen({ store, authorizedStores = [store], onStoreChange
           <span className="palette-swatch" style={{backgroundColor:`var(--palette-${item.id})`}} aria-hidden="true">
             {palette === item.id && <Check size={17} />}
           </span>{item.label}</button>)}</div></fieldset>
+        {layoutMode && onLayoutModeChange && <fieldset><legend className="mb-2 text-sm font-bold">هيئة العرض على هذا الجهاز</legend><div className="settings-layout-options">
+          <button type="button" aria-pressed={layoutMode==='phone'} className={'ui-button '+(layoutMode==='phone'?'ui-button-primary':'ui-button-secondary')} onClick={()=>onLayoutModeChange('phone')}><Smartphone size={18} aria-hidden="true" />هاتف</button>
+          <button type="button" aria-pressed={layoutMode==='desktop'} className={'ui-button '+(layoutMode==='desktop'?'ui-button-primary':'ui-button-secondary')} onClick={()=>onLayoutModeChange('desktop')}><Monitor size={18} aria-hidden="true" />كمبيوتر</button>
+        </div></fieldset>}
+        <p className="text-sm text-[var(--ds-muted)]">تفضيلات المظهر والعرض محفوظة على هذا الجهاز.</p>
         <div className="appearance-preference"><label htmlFor="appearance-motion">الحركات الفنية</label><input id="appearance-motion" type="checkbox" checked={motion} onChange={event => chooseDisplay('motion', event.target.checked ? 'on' : 'off')} /></div>
         <div className="appearance-preference"><label htmlFor="appearance-text">تكبير النصوص</label><input id="appearance-text" type="checkbox" checked={largeText} onChange={event => chooseDisplay('textSize', event.target.checked ? 'large' : 'normal')} /></div>
         <button type="button" className="ui-button ui-button-secondary" onClick={() => { choosePalette('emerald'); chooseDisplay('motion','on'); chooseDisplay('textSize','normal'); onThemeChange?.('system') }}>استعادة المظهر الافتراضي</button>
       </details>
+      </div>
+      <div className="settings-detail" hidden={activeSection !== 'report-details-settings'}>
       <section id="report-details-settings" className="ui-surface mt-4 p-4">
         <h2 className="font-bold">عرض التقارير والملخصات</h2>
         <div className="appearance-preference mt-3"><label htmlFor="advanced-report-details">إظهار التفاصيل المالية والمخزون المتقدمة</label><input id="advanced-report-details" type="checkbox" checked={showAdvancedReports} onChange={event => setShowAdvancedReports(event.target.checked)} /></div>
         <p className="mt-2 text-xs text-[var(--ds-muted)]">يطبق الاختيار على الرئيسية والتقارير لهذا المحل على هذا الجهاز. تبقى الملخصات الأساسية متاحة.</p>
       </section>
-
+      </div>
+      <div className="settings-detail" hidden={activeSection !== 'shop-settings'}>
       <section id="shop-settings" className="mt-5 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_10px_28px_rgba(16,36,58,0.04)] sm:p-6 dark:border-slate-700 dark:bg-ds-surface">
         <div className="settings-section-heading"><h2 className="font-bold">المحل الحالي</h2><p>راجع المحل المحدد والدور المسجل له.</p></div>
         <p className="mt-2 rounded-xl border border-notice-200 bg-notice-50 px-3 py-2 text-sm leading-6 text-notice-900">تنبيه: لا يمكن تغيير دور الحساب من هذه الشاشة. إنشاء محل هنا محلي فقط ولا يمثل إنشاء محل سحابي.</p>
@@ -405,7 +504,7 @@ function ScopedSettingsScreen({ store, authorizedStores = [store], onStoreChange
           }}>
             {stores.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
           </select>
-          <div id="staff-access" className="block text-sm font-semibold text-slate-700">
+          <div className="block text-sm font-semibold text-slate-700">
             <p>الدور المسجل للمحل</p>
             <p className="mt-1 rounded-xl border px-3 py-3">{({ owner: 'مالك', manager: 'مدير', cashier: 'كاشير' })[store.role]}</p>
             <span className="mt-1 block text-xs leading-5 text-slate-500">عرض فقط؛ لا يمكن تغيير صلاحيتك محلياً. الدور المعروض وحده ليس إثباتاً لصلاحية الحساب. يتطلب التفويض الحقيقي عضوية صريحة في متجر محدد وصلاحيات خادمية لكل دور ولكل متجر. إدارة الحسابات الفعلية غير مفعّلة بعد من هذه الشاشة.</span>
@@ -416,8 +515,8 @@ function ScopedSettingsScreen({ store, authorizedStores = [store], onStoreChange
           <button type="button" className="ui-button ui-button-secondary" onClick={addStore}>إنشاء محل محلي</button>
         </div>
       </section>
-
-
+      </div>
+      <div className="settings-detail" hidden={activeSection !== 'print-settings'}>
       <section id="print-settings" className="mt-5 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_10px_28px_rgba(16,36,58,0.04)] sm:p-6 dark:border-slate-700 dark:bg-ds-surface">
         <div className="settings-section-heading"><h2 className="font-bold">الطباعة والأجهزة</h2><p>اضبط مقاس ورق الإيصال وحجم الخط للطابعة المستخدمة على هذا الجهاز.</p></div>
         <p className="mt-2 rounded-xl border border-sky-200 bg-sky-50 px-3 py-2 text-sm leading-6 text-sky-900">هذه تفضيلات محلية لهذا الجهاز والمحل؛ لا تُرفع إلى قاعدة بيانات المحل لأن نوع الورق والطابعة قد يختلفان من جهاز لآخر. الطباعة تتم عبر نافذة الطباعة في المتصفح بعد توصيل الطابعة أو إقرانها بنظام الجهاز.</p>
@@ -440,9 +539,14 @@ function ScopedSettingsScreen({ store, authorizedStores = [store], onStoreChange
         </div>
         <p className="mt-3 text-xs leading-6 text-slate-500">قارئ الباركود USB أو Bluetooth يعمل عند إقرانه بوضع لوحة المفاتيح (HID). أما الطابعة فتظهر ضمن خيارات الطباعة التي يوفرها نظام الهاتف أو الكمبيوتر؛ لا يرسل التطبيق أوامر تشغيل مباشرة إلى الطابعة.</p>
       </section>
+      </div>
+      <div className="settings-detail" hidden={activeSection !== 'staff-access'}>
+      <section id="staff-access" className="ui-surface p-4"><h2 className="font-bold">الموظفون والصلاحيات</h2><p className="mt-2 text-sm">دورك في المحل: {({owner:'مالك',manager:'مدير',cashier:'كاشير'})[store.role]}</p><p className="mt-2 text-sm text-[var(--ds-muted)]">تغيير العضوية يخضع للتحقق من الخادم، ولا يمكن تعديل دور الحساب محلياً.</p></section>
       {store.syncStatus === 'linked' && store.role === 'owner' && <StaffMembershipsPanel key={store.id} store={store} />}
       {onMembershipChanged && (store.cacheAccess?.userId ?? store.ownerUserId) && <StaffInvitationsPanel userId={(store.cacheAccess?.userId ?? store.ownerUserId)!} onChanged={onMembershipChanged} />}
 
+      </div>
+      <div className="settings-detail" hidden={activeSection !== 'backup-center'}>
       <section className="mt-5 rounded-2xl border border-sky-200 bg-white p-5 shadow-[0_10px_28px_rgba(16,36,58,0.04)] sm:p-6 dark:border-sky-900 dark:bg-ds-surface">
         <h2 className="font-bold">نقل البيانات إلى جهاز آخر</h2>
         <a href="/review-legacy" className="mt-2 inline-block text-sm font-bold underline">فحص نسخة قديمة في صفحة مستقلة قبل تنزيل المحل</a>
@@ -493,6 +597,8 @@ function ScopedSettingsScreen({ store, authorizedStores = [store], onStoreChange
           </div>
         )}
       </section>
+      </div>
+      <div className="settings-detail" hidden={activeSection !== 'daily-reminders'}>
       <section id="daily-reminders" className="mt-5 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_10px_28px_rgba(16,36,58,0.04)] sm:p-6 dark:border-slate-700 dark:bg-ds-surface">
         <div className="settings-section-heading"><h2 className="font-bold">رسائل تذكير الديون</h2><p>خصص صياغة التذكير وراجع معاينته قبل الحفظ.</p></div>
         <p className="mt-2 text-sm leading-6 text-slate-500">اكتب أسلوب الرسالة الذي يناسبك. سيستخدم النص نفسه عند تجهيز تذكير واتساب أو SMS، مع إدراج بيانات العميل والمحل والمبلغ تلقائياً.</p>
@@ -530,6 +636,8 @@ function ScopedSettingsScreen({ store, authorizedStores = [store], onStoreChange
         </div>
       </section>
 
+      </div>
+      <div className="settings-detail" hidden={activeSection !== 'backup-center'}>
       <section id="backup-center" className="mt-5 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_10px_28px_rgba(16,36,58,0.04)] sm:p-6 dark:border-slate-700 dark:bg-ds-surface">
         <div className="settings-section-heading"><h2 className="font-bold">النسخ الاحتياطي</h2><p>صدّر نسخة آمنة أو افحص ملفاً قبل استيراده.</p></div>
         {backupReminder && (
@@ -562,6 +670,8 @@ function ScopedSettingsScreen({ store, authorizedStores = [store], onStoreChange
         )}
       </section>
 
+      </div>
+      <div className="settings-detail" hidden={activeSection !== 'data-protection'}>
       <section id="data-protection" className="mt-5 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_10px_28px_rgba(16,36,58,0.04)] sm:p-6 dark:border-slate-700 dark:bg-ds-surface">
         <div className="settings-section-heading"><h2 className="font-bold">حماية تخزين البيانات</h2><p>تحقق من دعم المتصفح للتخزين الدائم على هذا الجهاز.</p></div>
         <p className="mt-2 text-sm text-slate-500">
@@ -577,6 +687,16 @@ function ScopedSettingsScreen({ store, authorizedStores = [store], onStoreChange
         </button>
       </section>
 
+      </div>
+      <div className="settings-detail" id="sync-settings" hidden={activeSection !== 'sync-settings'}>
+        {activeSection === 'sync-settings' && <SyncStatusPanel store={store} />}
+      </div>
+      <section className="settings-detail ui-surface p-4" id="account-settings" hidden={activeSection !== 'account-settings'}>
+        <h2 className="font-bold">الحساب والأمان</h2>
+        <p className="mt-2 text-sm">{store.name} · {({owner:'مالك',manager:'مدير',cashier:'كاشير'})[store.role]}</p>
+        <p className="mt-2 text-sm text-[var(--ds-muted)]">إدارة صلاحية الحساب والاشتراك تتم عبر مسار التحقق المعتمد. لا يمكن تغيير صلاحية الحساب محلياً.</p>
+        {onSignOut && <button type="button" className="ui-button ui-button-secondary mt-4 w-full" onClick={onSignOut}>إنهاء الجلسة وتسجيل الخروج</button>}
+      </section>
       {error && <p className="mt-4 rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-950/40 dark:text-red-200" role="alert">{error}</p>}
       {success && <p className="mt-4 rounded-xl bg-emerald-50 px-3 py-2 text-sm text-emerald-800">{success}</p>}
     </main>
