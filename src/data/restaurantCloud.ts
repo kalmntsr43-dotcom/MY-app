@@ -163,8 +163,8 @@ export async function createRestaurantOrderCloud(
   storeId: string,
   input: Pick<RestaurantOrder, 'customerLabel' | 'tableLabel' | 'note' | 'lines'>,
   idempotencyKey: string,
-): Promise<void> {
-  const { error } = await restaurantRpc('create_restaurant_order', {
+): Promise<{totalYer:number;priceConflict:boolean}> {
+  const { data,error } = await restaurantRpc('create_restaurant_order_checked', {
     p_store_id: storeId,
     p_idempotency_key: idempotencyKey,
     p_customer_label: input.customerLabel ?? null,
@@ -177,8 +177,15 @@ export async function createRestaurantOrderCloud(
       quantity: line.quantity,
       addons: line.addons.map((addon) => ({ addonId: addon.addonId })),
     })),
+    p_expected_lines: input.lines.map(line=>({menuItemId:line.menuItemId,portionId:line.portionId,quantity:line.quantity,unitPriceYer:line.unitPriceYer,addons:line.addons.map(addon=>({addonId:addon.addonId,unitPriceYer:addon.unitPriceYer})).sort((a,b)=>a.addonId.localeCompare(b.addonId))})),
   })
-  if (error) throw error
+  if (error) {
+    if (error.message === 'restaurant_order_price_conflict_uncommitted') throw new Error('تغيرت أسعار القائمة. لم يُنشأ الطلب ولم تُغير بياناته. يلزم مراجعة السعر قبل الإرسال.')
+    throw error
+  }
+  const receipt = data as Row | null
+  if (!receipt || receipt.ok !== true || typeof receipt.orderId !== 'string' || typeof receipt.priceConflict !== 'boolean') throw new Error('لم يصل تأكيد صالح للطلب.')
+  return {totalYer:asNumber(receipt.totalYer,'إجمالي الطلب'),priceConflict:receipt.priceConflict}
 }
 
 export async function setRestaurantOrderStatusCloud(

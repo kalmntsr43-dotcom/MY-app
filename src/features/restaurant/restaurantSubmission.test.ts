@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { resolveRestaurantAttempt } from './restaurantSubmission'
+import { resolveRestaurantAttempt, prepareRestaurantAttempt, readRestaurantAttempt, prepareSettlementAttempt, readSettlementAttempt } from './restaurantSubmission'
 describe('restaurant order confirmation boundary', () => {
   it('does not create a new key or accept a pending attempt offline', () => {
     const make=vi.fn(()=> 'new-key')
@@ -16,5 +16,28 @@ describe('restaurant order confirmation boundary', () => {
     expect(make).not.toHaveBeenCalled()
     expect(resolveRestaurantAttempt(true,'new',null,make)).toEqual({key:'new-key',fingerprint:'new'})
     expect(make).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('E18 durable local attempts',()=>{
+  const actor={userId:'owner-a',role:'owner' as const}
+  const fingerprint=JSON.stringify({lines:[{id:'line'}]})
+  it('persists an unconfirmed offline key and recovers the same payload',()=>{
+    const pending=prepareRestaurantAttempt(fingerprint,null,actor,()=> 'offline-key')
+    const restored=readRestaurantAttempt(JSON.stringify(pending),actor)
+    expect(prepareRestaurantAttempt(fingerprint,restored,actor,()=> 'different')).toEqual(pending)
+    expect(()=>prepareRestaurantAttempt('changed',restored,actor,()=> 'different')).toThrow()
+  })
+  it('blocks corrupt and differently attributed receipts',()=>{
+    const pending=prepareRestaurantAttempt(fingerprint,null,actor,()=> 'offline-key')
+    expect(()=>readRestaurantAttempt(JSON.stringify(pending),{...actor,userId:'another'})).toThrow()
+    expect(()=>readRestaurantAttempt('{invalid',actor)).toThrow()
+  })
+  it('retains settlement amount, customer and original posting date',()=>{
+    const pending={orderId:'order-1',dateKey:'2026-12-13',cashPaid:500,customerId:'customer-a',actorScope:actor}
+    const restored=readSettlementAttempt(JSON.stringify(pending),actor)
+    expect(prepareSettlementAttempt({...pending,dateKey:'2026-12-14'},restored)).toEqual(pending)
+    expect(()=>prepareSettlementAttempt({...pending,cashPaid:600},restored)).toThrow()
+    expect(()=>readSettlementAttempt(JSON.stringify(pending),{...actor,role:'cashier'})).toThrow()
   })
 })

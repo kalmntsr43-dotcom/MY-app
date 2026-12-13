@@ -1,8 +1,53 @@
 // Existing attempt keys are recovery receipts, not confirmed orders or an offline queue.
-export interface RestaurantAttempt { key: string; fingerprint: string }
+import type { Role } from '../../domain/types'
+export interface RestaurantActor { userId: string; role: Role }
+export interface RestaurantAttempt { key: string; fingerprint: string; actorScope?: RestaurantActor }
+export interface SettlementAttempt { orderId: string; dateKey: string; cashPaid: number; customerId?: string; actorScope: RestaurantActor }
 
 export function resolveRestaurantAttempt(online: boolean, fingerprint: string, pending: RestaurantAttempt | null, createKey: () => string): RestaurantAttempt {
   if (!online) throw new Error('تسجيل الطلب يحتاج إلى الإنترنت. السلة غير مؤكدة ولم تُسجل في المطعم.')
   if (pending && pending.fingerprint !== fingerprint) throw new Error('يوجد طلب سابق غير مؤكد. استعد تفاصيله الأصلية وأعد إرساله قبل تسجيل طلب جديد.')
   return pending ?? { key: createKey(), fingerprint }
+}
+
+export function checkRestaurantActor(expected: RestaurantActor | undefined, actual?: RestaurantActor): asserts expected is RestaurantActor {
+  if (!expected?.userId || !['owner','manager','cashier'].includes(expected.role) ||
+    (actual ? actual.userId !== expected.userId || actual.role !== expected.role : expected.role !== 'owner'))
+    throw new Error('تعذر التحقق من هوية وصلاحية العملية المعلقة.')
+}
+
+export function readRestaurantAttempt(raw: string | null, actor: RestaurantActor | undefined): RestaurantAttempt | null {
+  if (raw === null) return null
+  const value = JSON.parse(raw) as RestaurantAttempt
+  if (!value || typeof value.key !== 'string' || !value.key || typeof value.fingerprint !== 'string') throw new Error('بيانات الطلب المعلق غير صالحة.')
+  checkRestaurantActor(actor,value.actorScope)
+  const draft = JSON.parse(value.fingerprint)
+  if (!draft || !Array.isArray(draft.lines) || !draft.lines.length) throw new Error('بيانات الطلب المعلق غير صالحة.')
+  return value
+}
+
+export function prepareRestaurantAttempt(fingerprint: string, pending: RestaurantAttempt | null, actor: RestaurantActor | undefined, createKey: () => string): RestaurantAttempt {
+  if (!actor) throw new Error('هوية المستخدم غير متاحة.')
+  checkRestaurantActor(actor,pending?.actorScope ?? (pending ? undefined : actor))
+  return {...resolveRestaurantAttempt(true,fingerprint,pending,createKey), actorScope: actor}
+}
+
+export function readSettlementAttempt(raw: string | null, actor: RestaurantActor | undefined): SettlementAttempt | null {
+  if (raw === null) return null
+  const value = JSON.parse(raw) as SettlementAttempt
+  if (!value || !value.actorScope || typeof value.orderId !== 'string' || !value.orderId || !/^\d{4}-\d{2}-\d{2}$/.test(value.dateKey) || !Number.isSafeInteger(value.cashPaid) || value.cashPaid < 0 || (value.customerId !== undefined && typeof value.customerId !== 'string')) throw new Error('بيانات التحصيل المعلق غير صالحة.')
+  checkRestaurantActor(actor,value.actorScope)
+  return value
+}
+
+export function prepareSettlementAttempt(next: SettlementAttempt, pending: SettlementAttempt | null): SettlementAttempt {
+  checkRestaurantActor(next.actorScope,pending?.actorScope ?? next.actorScope)
+  if (pending && (pending.orderId !== next.orderId || pending.cashPaid !== next.cashPaid || pending.customerId !== next.customerId))
+    throw new Error('استعد التحصيل المعلق بتفاصيله الأصلية قبل بدء تحصيل آخر.')
+  return pending ?? next
+}
+
+export async function withRestaurantAttemptLock<T>(key: string, operation: () => Promise<T>): Promise<T> {
+  if (!navigator.locks) throw new Error('لا تتوفر حماية العمليات المتزامنة في هذا المتصفح.')
+  return navigator.locks.request('restaurant-attempt:' + key, operation)
 }

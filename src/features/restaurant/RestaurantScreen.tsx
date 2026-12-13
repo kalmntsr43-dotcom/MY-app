@@ -1,4 +1,5 @@
-import { resolveRestaurantAttempt, type RestaurantAttempt } from './restaurantSubmission'
+import { readRestaurantAttempt, prepareRestaurantAttempt, readSettlementAttempt, prepareSettlementAttempt, withRestaurantAttemptLock, type RestaurantAttempt, type SettlementAttempt } from './restaurantSubmission'
+import { getLocalActorScope } from '../../data/workspaceStores'
 import { formatPortionCount } from './restaurantPresentation'
 import { DepthIcon } from '../../components/ui'
 import { useSearchParams } from 'react-router-dom'
@@ -124,20 +125,34 @@ export function RestaurantScreen({ store }: Props) {
   }, [printOrder, store.id])
   const attemptStorageKey = scopedWorkspaceStorageKey('daftar-restaurant-pending-v1:',store.id)
   const menuStorageKey = scopedWorkspaceStorageKey('daftar-restaurant-menu-v1:',store.id)
-  const [pendingOrderAttempt, setPendingOrderAttempt] = useState<RestaurantAttempt | null>(() => {
-    try {
-      const raw = localStorage.getItem(attemptStorageKey)
-      if (!raw) return null
-      const value = JSON.parse(raw)
-      return typeof value.key === 'string' && typeof value.fingerprint === 'string' ? value : null
-    } catch { return null }
+  const actor = getLocalActorScope(store)
+  const settlementStorageKey = scopedWorkspaceStorageKey('daftar-restaurant-settlement-v1:',store.id)
+  const [attemptState,setAttemptState] = useState<{attempt:RestaurantAttempt|null;error:string}>(() => {
+    try { return {attempt:readRestaurantAttempt(localStorage.getItem(attemptStorageKey),actor),error:''} }
+    catch { return {attempt:null,error:'تعذر قراءة الطلب المعلق أو التحقق من هويته. لم تُحذف البيانات.'} }
   })
+  const pendingOrderAttempt = attemptState.attempt
+  const setPendingOrderAttempt = (attempt: RestaurantAttempt|null) => setAttemptState({attempt,error:''})
+  const [settlementState,setSettlementState] = useState<{attempt:SettlementAttempt|null;error:string}>(() => {
+    try { return {attempt:readSettlementAttempt(localStorage.getItem(settlementStorageKey),actor),error:''} }
+    catch { return {attempt:null,error:'تعذر قراءة التحصيل المعلق أو التحقق من هويته. لم تُحذف البيانات.'} }
+  })
+  const pendingSettlement = settlementState.attempt
+  function restoreSettlement() {
+    if (!pendingSettlement || actionLock.current) return
+    const order = workspace.orders.find(order => order.id === pendingSettlement.orderId)
+    if (!order) { setOrderError('الطلب المعلق غير موجود في القائمة الحالية. حدّث بيانات المطعم أولاً.'); return }
+    setSettlementOrder(order)
+    setSettlementCashPaid(String(pendingSettlement.cashPaid))
+    setSettlementCustomerId(pendingSettlement.customerId ?? '')
+  }
 
   function restorePendingOrder() {
     if (!pendingOrderAttempt || actionLock.current) return
     try {
       const draft = JSON.parse(pendingOrderAttempt.fingerprint)
       if (!Array.isArray(draft.lines) || draft.lines.length === 0) throw new Error('invalid draft')
+      calculateOrderTotal(draft.lines)
       setCart(draft.lines)
       setCustomerLabel(typeof draft.customerLabel === 'string' ? draft.customerLabel : '')
       setTableLabel(typeof draft.tableLabel === 'string' ? draft.tableLabel : '')
@@ -359,37 +374,38 @@ export function RestaurantScreen({ store }: Props) {
 
   async function placeOrder() {
     setOrderError('')
-    if (actionLock.current) return
+    if (actionLock.current || attemptState.error) return
     actionLock.current = true
     setBusy(true)
     try {
-      const input = {
-        customerLabel: customerLabel.trim() || undefined,
-        tableLabel: tableLabel.trim() || undefined,
-        note: orderNote.trim() || undefined,
-        lines: cart,
-      }
+      const input = {customerLabel:customerLabel.trim() || undefined,tableLabel:tableLabel.trim() || undefined,note:orderNote.trim() || undefined,lines:cart}
       calculateOrderTotal(input.lines)
-      const fingerprint = JSON.stringify(input)
-      const attempt = resolveRestaurantAttempt(navigator.onLine, fingerprint, pendingOrderAttempt, () => crypto.randomUUID())
-      // Persist before RPC to recover a lost acknowledgement. Never create an offline order.
-      localStorage.setItem(attemptStorageKey, JSON.stringify(attempt))
-      setPendingOrderAttempt(attempt)
-      await createRestaurantOrderCloud(store.id, input, attempt.key)
-      localStorage.removeItem(attemptStorageKey)
-      setPendingOrderAttempt(null)
-      setCart([])
-      setCustomerLabel('')
-      setTableLabel('')
-      setOrderNote('')
-      setNotice('تم تسجيل الطلب في قاعدة البيانات.')
-      try {
-        setWorkspace(await loadRestaurantWorkspace(store.id))
-      } catch {
-        setNotice('تم تسجيل الطلب بنجاح، لكن تعذر تحديث القائمة. أعد فتح الشاشة لتحديثها.')
-      }
+      if (store.syncStatus !== 'linked') throw new Error('يلزم محل مرتبط ومصرح به.')
+      await withRestaurantAttemptLock(attemptStorageKey,async () => {
+        const saved = readRestaurantAttempt(localStorage.getItem(attemptStorageKey),actor)
+        if (pendingOrderAttempt && saved?.key !== pendingOrderAttempt.key) throw new Error('تغير الطلب المعلق في نافذة أخرى. أعد فتح الشاشة.')
+        if (!pendingOrderAttempt && saved) throw new Error('يوجد طلب محفوظ في نافذة أخرى. أعد فتح الشاشة.')
+        const attempt = prepareRestaurantAttempt(JSON.stringify(input),saved,actor,()=>crypto.randomUUID())
+        localStorage.setItem(attemptStorageKey,JSON.stringify(attempt))
+        setPendingOrderAttempt(attempt)
+        if (!navigator.onLine) {
+          setNotice('حُفظ الطلب محلياً دون تأكيد أو تحصيل. أعد إرساله عند عودة الاتصال.')
+          return
+        }
+        const receipt = await createRestaurantOrderCloud(store.id,input,attempt.key)
+        if (receipt.priceConflict && !window.confirm('هذا الطلب مسجل سابقاً بسعر مختلف. إجمالي الخادم: ' + money(receipt.totalYer) + '. هل تقر باستعادة الطلب المسجل دون إنشاء طلب جديد؟')) return
+        localStorage.removeItem(attemptStorageKey)
+        setPendingOrderAttempt(null)
+        setCart([])
+        setCustomerLabel('')
+        setTableLabel('')
+        setOrderNote('')
+        setNotice('تم تأكيد الطلب في قاعدة البيانات.')
+        try { setWorkspace(await loadRestaurantWorkspace(store.id)) }
+        catch { setNotice('تم تأكيد الطلب، وتعذر تحديث القائمة. أعد فتح الشاشة.') }
+      })
     } catch (caught) {
-      setOrderError(caught instanceof Error ? caught.message : 'تعذر تسجيل الطلب. إذا بقيت محاولة غير مؤكدة، استعدها وأعد إرسالها بنفس المفتاح.')
+      setOrderError(caught instanceof Error ? caught.message : 'تعذر تأكيد الطلب؛ احتفظ بالمحاولة الأصلية.')
     } finally {
       actionLock.current = false
       setBusy(false)
@@ -423,18 +439,24 @@ export function RestaurantScreen({ store }: Props) {
       if (cashPaid > settlementOrder.totalYer) throw new Error('المبلغ النقدي أكبر من إجمالي الطلب.')
       const creditPaid = settlementOrder.totalYer - cashPaid
       if (creditPaid > 0 && !settlementCustomerId) throw new Error('اختر العميل قبل تسجيل أي مبلغ آجل.')
-      await settleRestaurantOrderCloud(
-        store.id,
-        settlementOrder.id,
-        adenDateKey(),
-        cashPaid,
-        settlementCustomerId || undefined,
-      )
-      setWorkspace(await loadRestaurantWorkspace(store.id))
-      setSettlementOrder(null)
-      setSettlementCashPaid('')
-      setSettlementCustomerId('')
-      setNotice('تم تحويل الطلب إلى فاتورة بيع وربط المقبوضات والآجل بالصندوق وحساب العميل.')
+      if (!actor || settlementState.error) throw new Error('تعذر التحقق من هوية التحصيل.')
+      await withRestaurantAttemptLock(settlementStorageKey,async () => {
+        const saved = readSettlementAttempt(localStorage.getItem(settlementStorageKey),actor)
+        if (pendingSettlement && !saved) throw new Error('تغير التحصيل في نافذة أخرى. أعد فتح الشاشة.')
+        if (!pendingSettlement && saved) throw new Error('يوجد تحصيل معلق في نافذة أخرى. أعد فتح الشاشة.')
+        const attempt = prepareSettlementAttempt({orderId:settlementOrder.id,dateKey:adenDateKey(),cashPaid,customerId:settlementCustomerId || undefined,actorScope:actor},saved)
+        localStorage.setItem(settlementStorageKey,JSON.stringify(attempt))
+        setSettlementState({attempt,error:''})
+        await settleRestaurantOrderCloud(store.id,attempt.orderId,attempt.dateKey,attempt.cashPaid,attempt.customerId)
+        localStorage.removeItem(settlementStorageKey)
+        setSettlementState({attempt:null,error:''})
+        setSettlementOrder(null)
+        setSettlementCashPaid('')
+        setSettlementCustomerId('')
+        setNotice('تم تأكيد التحصيل دون تكرار.')
+        try { setWorkspace(await loadRestaurantWorkspace(store.id)) }
+        catch { setNotice('تم تأكيد التحصيل وتعذر تحديث القائمة. أعد فتح الشاشة.') }
+      })
     } catch (caught) {
       setOrderError(caught instanceof Error ? caught.message : 'تعذر تسجيل تحصيل طلب المطعم.')
     } finally {
@@ -506,9 +528,11 @@ export function RestaurantScreen({ store }: Props) {
       {loading && <div role="status" className="rounded-xl bg-slate-100 p-3 text-sm font-bold text-slate-600">جارٍ تحميل قائمة المطعم وطلباته من قاعدة البيانات…</div>}
       {hasLegacyLocalData && <div role="status" className="rounded-xl border border-notice-200 bg-notice-50 p-3 text-sm leading-6 text-notice-900"><strong>تنبيه حفظ البيانات القديمة:</strong> توجد بيانات مطعم سابقة محفوظة محلياً على هذا الجهاز. لم نحذفها ولم ننقلها تلقائياً؛ الشاشة تعرض بيانات قاعدة البيانات فقط حتى لا نكرر الطلبات أو ننقل بيانات تجريبية دون مراجعة.</div>}
 
-      {!online && <p role="status" className="ui-surface p-3 text-sm font-bold">لا يوجد اتصال: السلة مسودة على الشاشة وليست طلباً مؤكداً. لا يمكن تسجيل طلب أو تحديثه أو تحصيله حتى عودة الاتصال. يمكن طباعة المستندات المؤكدة المعروضة.</p>}
+      {!online && <p role="status" className="ui-surface p-3 text-sm font-bold">لا يوجد اتصال: يمكنك حفظ طلب معلق محلياً دون تأكيد. لا يمكن تحديث الطلبات أو تحصيلها حتى عودة الاتصال. يمكن طباعة المستندات المؤكدة المعروضة.</p>}
+      {(attemptState.error || settlementState.error) && <p role="alert">{attemptState.error || settlementState.error}</p>}
+      {pendingSettlement && <div role="status" className="ui-surface p-3">يوجد تحصيل غير مؤكد محفوظ. <button type="button" disabled={busy || !online} onClick={restoreSettlement}>استعادة التحصيل الأصلي</button></div>}
       {pendingOrderAttempt && <div role="status" className="rounded-xl border border-notice-300 bg-notice-50 p-3 text-sm text-notice-950 dark:bg-notice-950 dark:text-notice-100">
-        توجد محاولة طلب غير مؤكدة؛ قد تكون سُجلت بالفعل. استعد تفاصيلها الأصلية ثم أعد الإرسال يدوياً بنفس المفتاح. إذا لم تُسجل سابقاً، فقد يطبق الخادم أسعار القائمة الحالية. لن تُرسل تلقائياً.
+        توجد محاولة طلب غير مؤكدة؛ قد تكون سُجلت بالفعل. استعد تفاصيلها الأصلية ثم أعد الإرسال يدوياً بنفس المفتاح. يُرفض اختلاف الأسعار للطلب غير المسجل، ولن يُرسل تلقائياً.
         <button type="button" disabled={busy} onClick={() => { restorePendingOrder(); setTab('orders') }} className="mt-2 block min-h-10 rounded-lg border border-current px-3 font-bold">استعادة الطلب المعلق</button>
       </div>}
       {notice && <div role="status" className="restaurant-notice ui-surface px-4 py-3 text-sm font-bold">{notice}</div>}
@@ -618,7 +642,7 @@ export function RestaurantScreen({ store }: Props) {
               <h2 className="mb-3 text-lg font-black text-ds-ink">الفاتورة الحالية / الطلب ({cart.length})</h2>
               {cart.length === 0 ? <p className="rounded-xl bg-slate-50 p-5 text-center text-sm text-slate-500">لم تضف أصنافاً بعد.</p> : <div className="space-y-2">{cart.map((line) => <div key={line.id} className="rounded-xl border border-slate-100 p-3"><div className="flex justify-between gap-2"><div className="min-w-0"><p className="font-extrabold text-slate-800">{line.itemNameSnapshot} — {line.portionLabelSnapshot}</p><p className="mt-1 text-xs text-slate-500">{line.addons.length ? line.addons.map((addon) => addon.labelSnapshot).join('، ') : ''}</p></div><strong className="shrink-0 text-sm tabular-nums">{money(line.lineTotalYer)}</strong></div><div className="mt-2 flex items-center gap-3"><button type="button" aria-label="إنقاص الكمية" disabled={busy || !!pendingOrderAttempt || line.quantity <= 1} onClick={() => changeCartQuantity(line.id, -1)} className="min-h-10 min-w-10 rounded-lg border disabled:opacity-40">−</button><strong className="tabular-nums">{line.quantity}</strong><button type="button" aria-label="زيادة الكمية" disabled={busy || !!pendingOrderAttempt || line.quantity >= 999} onClick={() => changeCartQuantity(line.id, 1)} className="min-h-10 min-w-10 rounded-lg border disabled:opacity-40">+</button></div><button type="button" disabled={busy || !!pendingOrderAttempt} onClick={() => setCart((current) => current.filter((item) => item.id !== line.id))} className="ui-button ui-button-danger mt-2 text-xs">إزالة السطر</button></div>)}</div>}
               <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-3"><span className="font-bold text-slate-600">الإجمالي</span><strong className="text-xl font-black text-ds-ink tabular-nums">{money(cartTotal)}</strong></div>
-              <button type="button" disabled={cart.length === 0 || busy || loading || !online} aria-busy={busy} onClick={() => void placeOrder()} className="ui-button ui-button-primary mt-4 w-full">{busy ? <span className="ui-button-spinner" aria-hidden="true" /> : <Check size={18} />} {busy ? 'جارٍ تنفيذ العملية…' : !online ? 'التسجيل يحتاج إلى اتصال' : pendingOrderAttempt ? 'إعادة إرسال المحاولة الأصلية' : 'تسجيل الطلب'}</button>
+              <button type="button" disabled={cart.length === 0 || busy || loading || !!attemptState.error} aria-busy={busy} onClick={() => void placeOrder()} className="ui-button ui-button-primary mt-4 w-full">{busy ? <span className="ui-button-spinner" aria-hidden="true" /> : <Check size={18} />} {busy ? 'جارٍ تنفيذ العملية…' : !online ? 'حفظ طلب معلق محلياً' : pendingOrderAttempt ? 'إعادة إرسال المحاولة الأصلية' : 'تسجيل الطلب'}</button>
             </div>
             <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"><h3 className="font-black text-ds-ink">حركة الطلبات</h3><div className="mt-3 space-y-2">{(['new','preparing','ready'] as const).map((status) => <div key={status} className="flex items-center justify-between text-sm"><span className="text-slate-600">{statusLabel[status]}</span><strong className="tabular-nums">{workspace.orders.filter((order) => order.status === status).length}</strong></div>)}</div></div>
           </section>
@@ -644,7 +668,7 @@ export function RestaurantScreen({ store }: Props) {
             <button type="button" disabled={busy || loading} onClick={() => { setPrintKind(order.saleId ? 'invoice' : 'receipt'); setPrintOrder(order) }} className="min-h-10 rounded-lg border border-slate-200 px-3 text-xs font-extrabold text-slate-700">{order.saleId ? 'طباعة الفاتورة' : 'طباعة إيصال الطلب'}</button>
                         <button type="button" disabled={busy || loading} onClick={() => { setPrintKind('kitchen'); setPrintOrder(order) }} className="min-h-10 rounded-lg border border-teal-200 bg-teal-50 px-3 text-xs font-extrabold text-teal-800">طباعة تذكرة المطبخ</button>
 {order.saleId && <span className={order.saleStatus === 'cancelled' ? 'rounded-lg bg-red-50 px-3 py-2 text-xs font-bold text-red-700' : 'rounded-lg bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-800'}>{order.saleStatus === 'cancelled' ? 'مسترد / ملغي' : order.creditPaid ? (order.cashPaid ? 'نقدي + آجل' : 'آجل') : 'مدفوع نقداً'}</span>}
-            {!order.saleId && order.status === 'delivered' && <button type="button" disabled={busy || loading || !online} onClick={() => { setSettlementOrder(order); setSettlementCashPaid(String(order.totalYer)); setSettlementCustomerId(''); setOrderError('') }} className="min-h-10 rounded-lg bg-emerald-700 px-3 text-xs font-extrabold text-white">تسجيل التحصيل والفاتورة</button>}
+            {!order.saleId && order.status === 'delivered' && <button type="button" disabled={busy || loading || !online || !!pendingSettlement || !!settlementState.error} onClick={() => { setSettlementOrder(order); setSettlementCashPaid(String(order.totalYer)); setSettlementCustomerId(''); setOrderError('') }} className="min-h-10 rounded-lg bg-emerald-700 px-3 text-xs font-extrabold text-white">تسجيل التحصيل والفاتورة</button>}
             {order.status === 'new' && <button type="button" disabled={busy || loading || !online} onClick={() => void changeStatus(order, 'preparing')} className="min-h-10 rounded-lg bg-blue-50 px-3 text-xs font-extrabold text-blue-800">بدء التجهيز</button>}
             {order.status === 'preparing' && <button type="button" disabled={busy || loading || !online} onClick={() => void changeStatus(order, 'ready')} className="min-h-10 rounded-lg bg-emerald-50 px-3 text-xs font-extrabold text-emerald-800">جاهز</button>}
             {order.status === 'ready' && <button type="button" disabled={busy || loading || !online} onClick={() => void changeStatus(order, 'delivered')} className="min-h-10 rounded-lg bg-slate-100 px-3 text-xs font-extrabold text-slate-700">تم التسليم</button>}
@@ -663,7 +687,7 @@ export function RestaurantScreen({ store }: Props) {
               <button ref={settlementCloseRef} type="button" disabled={busy} onClick={() => setSettlementOrder(null)} className="ui-button ui-button-secondary text-sm">إغلاق</button>
             </div>
             <label className="mt-4 block space-y-1 text-sm font-bold text-[var(--ds-ink)]">المبلغ المستلم نقداً · ر.ي
-              <input className={inputClass} inputMode="numeric" value={settlementCashPaid} disabled={busy} onChange={(event) => setSettlementCashPaid(event.target.value)} />
+              <input className={inputClass} inputMode="numeric" value={settlementCashPaid} disabled={busy || !!pendingSettlement} onChange={(event) => setSettlementCashPaid(event.target.value)} />
             </label>
             <div className="mt-3 rounded-xl bg-[var(--ds-surface-soft)] p-3 text-sm">
               <div className="flex justify-between"><span>إجمالي الطلب</span><strong>{money(settlementOrder.totalYer)}</strong></div>
@@ -671,7 +695,7 @@ export function RestaurantScreen({ store }: Props) {
             </div>
             {settlementCreditPreview > 0 && (
               <label className="mt-3 block space-y-1 text-sm font-bold text-[var(--ds-ink)]">العميل المدين
-                <select className={inputClass} value={settlementCustomerId} disabled={busy} onChange={(event) => setSettlementCustomerId(event.target.value)}>
+                <select className={inputClass} value={settlementCustomerId} disabled={busy || !!pendingSettlement} onChange={(event) => setSettlementCustomerId(event.target.value)}>
                   <option value="">اختر العميل</option>
                   {customers.map((customer) => <option key={customer.id} value={customer.id}>{customer.name}{customer.phone ? ' — ' + customer.phone : ''}</option>)}
                 </select>

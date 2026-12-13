@@ -1,6 +1,6 @@
 begin;
 
-select plan(9);
+select plan(12);
 
 insert into auth.users (
   id,aud,role,email,encrypted_password,email_confirmed_at,
@@ -125,5 +125,8 @@ select throws_ok(
   'order cannot skip the ready stage'
 );
 
+select is((public.create_restaurant_order_checked('10000000-0000-4000-8000-000000000292','restaurant-order-key-292',null,'طاولة 1',null,'[{"menuItemId":"20000000-0000-4000-8000-000000000292","portionId":"30000000-0000-4000-8000-000000000292","quantity":1,"addons":[{"addonId":"40000000-0000-4000-8000-000000000292"}]}]'::jsonb,'[{"menuItemId":"20000000-0000-4000-8000-000000000292","portionId":"30000000-0000-4000-8000-000000000292","quantity":1,"unitPriceYer":5000,"addons":[{"addonId":"40000000-0000-4000-8000-000000000292","unitPriceYer":1000}]}]'::jsonb)->>'priceConflict')::boolean,false,'checked retry acknowledges original snapshot');
+select throws_ok($q$ select public.create_restaurant_order_checked('10000000-0000-4000-8000-000000000292','restaurant-offline-price-conflict-292',null,null,null,'[{"menuItemId":"20000000-0000-4000-8000-000000000292","portionId":"30000000-0000-4000-8000-000000000292","quantity":1,"addons":[{"addonId":"40000000-0000-4000-8000-000000000292"}]}]'::jsonb,'[{"menuItemId":"20000000-0000-4000-8000-000000000292","portionId":"30000000-0000-4000-8000-000000000292","quantity":1,"unitPriceYer":4000,"addons":[{"addonId":"40000000-0000-4000-8000-000000000292","unitPriceYer":1000}]}]'::jsonb) $q$,'P0001','restaurant_order_price_conflict_uncommitted','stale price cannot create a new order');
+select is((select count(*) from public.restaurant_orders where store_id='10000000-0000-4000-8000-000000000292'),1::bigint,'price conflict leaves no new order');
 select * from finish();
 rollback;
