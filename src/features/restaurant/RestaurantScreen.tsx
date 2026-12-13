@@ -26,7 +26,7 @@ import {
 import type { Store } from '../../domain/types'
 import { scopedWorkspaceStorageKey } from '../../data/workspaceDatabaseScope'
 import { RestaurantPriceConflictError, cancelRestaurantOrderCloud, createRestaurantOrderCloud, loadRestaurantCustomers, loadRestaurantWorkspace, saveRestaurantMenuItemCloud, settleRestaurantOrderCloud, setRestaurantOrderStatusCloud, type RestaurantCustomer } from '../../data/restaurantCloud'
-import { buildReceiptPrintCss, getPrintPreferences, receiptFooter, defaultReceiptFooter, receiptContactLines } from '../../domain/printPreferences'
+import { buildReceiptPrintCss, getPrintPreferences, receiptFooter, defaultReceiptFooter, receiptContactLines, receiptLogo } from '../../domain/printPreferences'
 
 interface Props { store: Store }
 type Tab = 'orders' | 'menu' | 'kitchen'
@@ -788,6 +788,7 @@ function ScopedRestaurantScreen({ store }: Props) {
       {printOrder && (
         <article className="restaurant-print-receipt hidden" dir="rtl">
           <header className="border-b-2 border-slate-900 pb-4 text-center">
+            {printKind !== 'kitchen' && receiptLogo(getPrintPreferences(store.id)) && <img className="receipt-logo mx-auto mb-2 h-[72px] w-[96px] object-contain" src={receiptLogo(getPrintPreferences(store.id))} alt="شعار المحل" />}
             <h1 className="text-2xl font-black">{store.name}</h1>
             {printKind !== 'kitchen' && receiptContactLines(getPrintPreferences(store.id)).map((line,index)=><p key={index} className="mt-1 text-sm break-words">{line}</p>)}
             <p className="mt-1 text-sm font-bold">{printKind === 'kitchen' ? 'تذكرة المطبخ' : printOrder.saleId ? (printOrder.saleStatus === 'cancelled' ? 'فاتورة ملغاة / مستردة' : 'فاتورة بيع مطعم') : 'إيصال طلب مطعم'}</p>

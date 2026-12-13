@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { DEFAULT_PRINT_PREFERENCES, buildA4StatementPrintCss, buildReceiptPrintCss, getPrintPreferences, savePrintPreferences, receiptFooter, defaultReceiptFooter, receiptContactLines } from './printPreferences'
+import { DEFAULT_PRINT_PREFERENCES, buildA4StatementPrintCss, buildReceiptPrintCss, getPrintPreferences, savePrintPreferences, receiptFooter, defaultReceiptFooter, receiptContactLines, receiptLogo } from './printPreferences'
 const originalLocalStorage = globalThis.localStorage
 beforeEach(() => {
   const values = new Map<string, string>()
@@ -73,5 +73,21 @@ describe('customer receipt contact details',()=>{
     expect(getPrintPreferences('a').receiptPhone).toBe('777123456')
     savePrintPreferences('a',DEFAULT_PRINT_PREFERENCES)
     expect(receiptContactLines(getPrintPreferences('a'))).toEqual([])
+  })
+})
+
+describe('optional receipt logo',()=>{
+  it('keeps legacy defaults and accepts only bounded raster data URLs',()=>{
+    const image='data:image/jpeg;base64,/9j/2Q=='
+    expect(receiptLogo(DEFAULT_PRINT_PREFERENCES)).toBe('')
+    savePrintPreferences('a',{...DEFAULT_PRINT_PREFERENCES,receiptLogo:image})
+    expect(receiptLogo(getPrintPreferences('a'))).toBe(image)
+    expect(receiptLogo(getPrintPreferences('b'))).toBe('')
+    for(const value of ['https://example.com/logo.jpg','data:image/svg+xml,<svg/>','data:image/jpeg;base64,invalid','data:image/jpeg;base64,/9j/'+ 'A'.repeat(160000)]){
+      expect(()=>savePrintPreferences('a',{...DEFAULT_PRINT_PREFERENCES,receiptLogo:value})).toThrow()
+    }
+    expect(receiptLogo(getPrintPreferences('a'))).toBe(image)
+    savePrintPreferences('a',DEFAULT_PRINT_PREFERENCES)
+    expect(receiptLogo(getPrintPreferences('a'))).toBe('')
   })
 })

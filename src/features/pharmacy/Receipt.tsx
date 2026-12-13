@@ -1,7 +1,7 @@
 import { createRoot } from 'react-dom/client'
 import { Printer } from 'lucide-react'
 import type { Receipt } from '../../data/pharmacyCloud'
-import { buildReceiptPrintCss, getPrintPreferences, receiptFooter, defaultReceiptFooter, receiptContactLines } from '../../domain/printPreferences'
+import { buildReceiptPrintCss, getPrintPreferences, receiptFooter, defaultReceiptFooter, receiptContactLines, receiptLogo } from '../../domain/printPreferences'
 import { formatMoney } from '../../domain/money'
 import { title, type Workspace } from './workspace'
 
@@ -28,6 +28,7 @@ function print(w: Workspace, bill: Printable) {
   win.document.head.append(css)
   createRoot(win.document.body).render(
     <>
+      {receiptLogo(preferences) && <img className="receipt-logo" src={receiptLogo(preferences)} alt="شعار المحل" />}
       <h1>{w.store.name}</h1>
       {receiptContactLines(preferences).map((line,index)=><p key={index} className="muted">{line}</p>)}
       <p>

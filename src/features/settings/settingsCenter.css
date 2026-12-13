@@ -107,3 +107,5 @@
 .page-settings .settings-receipt-sample :is(p,b,strong,span) { color:#16324f; }
 .page-settings .settings-receipt-line { display:flex; align-items:start; justify-content:space-between; gap:6px; text-align:start; border-block-start:1px dashed #b8cdd8; padding-block-start:8px; }
 .page-settings .settings-receipt-footer { white-space:pre-wrap; }
+
+.page-settings .settings-receipt-logo { display:block; width:96px; height:72px; max-width:100%; object-fit:contain; margin-inline:auto; }

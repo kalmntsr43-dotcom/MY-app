@@ -38,13 +38,15 @@ describe('account recovery and session isolation', () => {
 
   it('routes archive review only after the online account gate and before ordinary workspace hydration', () => {
     expect(app.indexOf('if (!access.isAllowed)')).toBeLessThan(app.indexOf('location.pathname === "/review-legacy"'))
-    expect(app.indexOf('location.pathname === "/review-legacy"')).toBeLessThan(app.indexOf('<ShopWorkspace key={sessionUserId} />'))
+    expect(app.indexOf('location.pathname === "/review-legacy"')).toBeLessThan(app.indexOf('<ShopWorkspace key={sessionUserId} accountAccess={access}'))
     expect(app).toContain('<LegacyArchiveReviewScreen key={sessionUserId} />')
   })
 
   it('does not render a shop workspace until access is verified for the current user', () => {
     expect(app).toContain('currentUserId.current')
     expect(app).toContain('verifiedUserId !== sessionUserId')
-    expect(app).toContain('<ShopWorkspace key={sessionUserId} />')
+    expect(app.indexOf('verifiedUserId !== sessionUserId')).toBeLessThan(app.indexOf('<ShopWorkspace key={sessionUserId} accountAccess={access}'))
+    expect(app.indexOf('if (!access.isAllowed)')).toBeLessThan(app.indexOf('<ShopWorkspace key={sessionUserId} accountAccess={access}'))
+    expect(app).toContain('<ShopWorkspace key={sessionUserId} accountAccess={access}')
   })
 })

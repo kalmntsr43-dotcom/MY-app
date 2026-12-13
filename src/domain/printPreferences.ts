@@ -1,10 +1,16 @@
 export type ReceiptPaperWidth = '58mm' | '80mm' | 'a4'
 export type ReceiptFontSize = 'small' | 'normal' | 'large'
-export interface PrintPreferences { paperWidth: ReceiptPaperWidth; fontSize: ReceiptFontSize; receiptFooter?: string; receiptPhone?: string; receiptAddress?: string }
+export interface PrintPreferences { paperWidth: ReceiptPaperWidth; fontSize: ReceiptFontSize; receiptFooter?: string; receiptPhone?: string; receiptAddress?: string; receiptLogo?: string }
 export const DEFAULT_PRINT_PREFERENCES: PrintPreferences = { paperWidth: '80mm', fontSize: 'normal' }
 export const MAX_RECEIPT_FOOTER_LENGTH = 120
 function validFooter(value: unknown): value is string {
   return typeof value === 'string' && value.length <= MAX_RECEIPT_FOOTER_LENGTH && !/[\u0000-\u001f\u007f]/.test(value)
+}
+// Only bounded, locally encoded raster images are accepted; no SVG or remote URLs.
+export const MAX_RECEIPT_LOGO_LENGTH = 160000
+export function receiptLogo(preferences: PrintPreferences): string {
+  const value = preferences.receiptLogo
+  return typeof value === 'string' && value.length <= MAX_RECEIPT_LOGO_LENGTH && /^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]*={0,2}$/.test(value) ? value : ''
 }
 export const MAX_RECEIPT_PHONE_LENGTH = 40
 export const MAX_RECEIPT_ADDRESS_LENGTH = 100
@@ -31,6 +37,7 @@ function normalize(value: unknown): PrintPreferences {
   return {
     paperWidth: PAPER_WIDTHS.has(candidate.paperWidth as ReceiptPaperWidth) ? candidate.paperWidth as ReceiptPaperWidth : DEFAULT_PRINT_PREFERENCES.paperWidth,
     fontSize: FONT_SIZES.has(candidate.fontSize as ReceiptFontSize) ? candidate.fontSize as ReceiptFontSize : DEFAULT_PRINT_PREFERENCES.fontSize,
+    ...(receiptLogo(candidate as PrintPreferences) ? { receiptLogo: receiptLogo(candidate as PrintPreferences) } : {}),
     ...(validFooter(candidate.receiptFooter) ? { receiptFooter: candidate.receiptFooter.trim() } : {}),
     ...(validContact(candidate.receiptPhone, MAX_RECEIPT_PHONE_LENGTH) ? { receiptPhone: candidate.receiptPhone.trim() } : {}),
     ...(validContact(candidate.receiptAddress, MAX_RECEIPT_ADDRESS_LENGTH) ? { receiptAddress: candidate.receiptAddress.trim() } : {}),
@@ -47,6 +54,7 @@ export function savePrintPreferences(storeId: string, preferences: PrintPreferen
   if (!PAPER_WIDTHS.has(preferences.paperWidth) || !FONT_SIZES.has(preferences.fontSize)) throw new Error('إعدادات الطباعة غير صالحة.')
   if (preferences.receiptFooter !== undefined && !validFooter(preferences.receiptFooter)) throw new Error('عبارة الفاتورة غير صالحة؛ اكتب عبارة من سطر واحد لا تتجاوز 120 حرفاً.')
   if ((preferences.receiptPhone !== undefined && !validContact(preferences.receiptPhone, MAX_RECEIPT_PHONE_LENGTH)) || (preferences.receiptAddress !== undefined && !validContact(preferences.receiptAddress, MAX_RECEIPT_ADDRESS_LENGTH))) throw new Error('راجع بيانات التواصل؛ يجب أن يكون كل حقل سطراً واحداً ضمن الحد المسموح.')
+  if (preferences.receiptLogo && !receiptLogo(preferences)) throw new Error('شعار الفاتورة غير صالح أو يتجاوز الحجم المسموح.')
   localStorage.setItem(storageKey(storeId), JSON.stringify(normalize(preferences)))
 }
 export function buildReceiptPrintCss(preferences: PrintPreferences): string {
@@ -73,6 +81,7 @@ export function buildReceiptPrintCss(preferences: PrintPreferences): string {
     .grand { color: #0f2a47; font-size: 1.2em; font-weight: 800; }
     .actions { display: flex; gap: 8px; margin-top: 18px; }
     .actions button { border: 0; border-radius: 8px; background: #0f2a47; color: #fff; padding: 9px 14px; font-weight: 700; }
+    .receipt-logo { display:block; max-width:100%; width:96px; height:72px; object-fit:contain; margin:0 auto 8px; break-inside:avoid; }
     .receipt-custom-footer { text-align:center; margin-top:16px; overflow-wrap:anywhere; white-space:pre-wrap; }
     .cancelled { border: 1px solid #b91c1c; color: #991b1b; padding: 8px; font-weight: 800; }
     @media print {

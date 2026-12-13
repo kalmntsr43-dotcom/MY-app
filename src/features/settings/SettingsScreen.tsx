@@ -27,7 +27,7 @@ import { comparePortableArchiveToOwnedCloud, registerLegacyReview, type LegacyRe
 import type { LegacyComparisonReport } from '../../data/legacyReconciliation'
 import { createAuthorizedRecoveryBackup, createAuthorizedPortableBackup, restoreAuthorizedDeviceRecovery } from '../../data/deviceRecoveryRuntime'
 import { DEBT_REMINDER_DEFAULT_TEMPLATE, buildDebtReminderMessage, saveDebtReminderTemplate, getDebtReminderTemplate, validateDebtReminderTemplate } from '../../domain/debtReminderTemplate'
-import { buildReceiptPrintCss, DEFAULT_PRINT_PREFERENCES, getPrintPreferences, savePrintPreferences, receiptFooter, defaultReceiptFooter, MAX_RECEIPT_FOOTER_LENGTH, MAX_RECEIPT_PHONE_LENGTH, MAX_RECEIPT_ADDRESS_LENGTH, receiptContactLines, type PrintPreferences } from '../../domain/printPreferences'
+import { buildReceiptPrintCss, DEFAULT_PRINT_PREFERENCES, getPrintPreferences, savePrintPreferences, receiptFooter, defaultReceiptFooter, MAX_RECEIPT_FOOTER_LENGTH, MAX_RECEIPT_PHONE_LENGTH, MAX_RECEIPT_ADDRESS_LENGTH, receiptContactLines, receiptLogo, type PrintPreferences } from '../../domain/printPreferences'
 
 import type { ThemeMode } from '../../components/appearance'
 import { StaffMembershipsPanel } from './StaffMembershipsPanel'
@@ -185,6 +185,9 @@ function ScopedSettingsScreen({ store, authorizedStores = [store], onStoreChange
     } catch { return true }
   })
   const [debtReminderTemplate, setDebtReminderTemplate] = useState(() => getDebtReminderTemplate(store.id))
+  const [logoBusy,setLogoBusy] = useState(false)
+  const [scannerSample,setScannerSample] = useState('')
+  const [scannerResult,setScannerResult] = useState('')
   const [printPreferences, setPrintPreferences] = useState<PrintPreferences>(() => getPrintPreferences(store.id))
   const [templateError, setTemplateError] = useState('')
   const fileRef = useRef<HTMLInputElement>(null)
@@ -224,6 +227,27 @@ function ScopedSettingsScreen({ store, authorizedStores = [store], onStoreChange
   }
 
 
+  async function chooseReceiptLogo(file: File) {
+    if (logoBusy) return
+    setLogoBusy(true);setError('');setSuccess('')
+    let bitmap: ImageBitmap | undefined
+    try {
+      if (!['image/png','image/jpeg','image/webp'].includes(file.type) || file.size>2*1024*1024) throw new Error('اختر صورة PNG أو JPEG أو WebP لا تتجاوز 2 ميجابايت.')
+      bitmap=await createImageBitmap(file)
+      if (!bitmap.width || !bitmap.height) throw new Error('تعذر قراءة أبعاد الصورة.')
+      const scale=Math.min(1,320/Math.max(bitmap.width,bitmap.height))
+      const canvas=document.createElement('canvas')
+      canvas.width=Math.max(1,Math.round(bitmap.width*scale));canvas.height=Math.max(1,Math.round(bitmap.height*scale))
+      const ctx=canvas.getContext('2d')
+      if(!ctx)throw new Error('تعذر تجهيز الشعار على هذا الجهاز.')
+      ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(bitmap,0,0,canvas.width,canvas.height)
+      const logo=canvas.toDataURL('image/jpeg',0.82)
+      if(!receiptLogo({...DEFAULT_PRINT_PREFERENCES,receiptLogo:logo}))throw new Error('تعذر تجهيز الشعار بالحجم المسموح.')
+      setPrintPreferences(current=>({...current,receiptLogo:logo}))
+      setSuccess('تم تجهيز الشعار للمعاينة. اضغط حفظ إعدادات الطباعة لاعتماده.')
+    } catch(caught){setError(caught instanceof Error?caught.message:'تعذر قراءة الصورة؛ لم يتغير الشعار المحفوظ.')}
+    finally{bitmap?.close();setLogoBusy(false)}
+  }
   function saveCurrentPrintPreferences() {
     try { savePrintPreferences(store.id, printPreferences); setSuccess('تم حفظ إعدادات الطباعة لهذا المحل على هذا الجهاز.'); setError('') }
     catch (caught) { setError(caught instanceof Error ? caught.message : 'تعذر حفظ إعدادات الطباعة') }
@@ -234,7 +258,7 @@ function ScopedSettingsScreen({ store, authorizedStores = [store], onStoreChange
     const printCss = buildReceiptPrintCss(printPreferences)
     const footer = receiptFooter(printPreferences, defaultReceiptFooter(store.activity))
     win.document.write(`<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>نموذج طباعة</title><style>${printCss}</style></head><body>
-      <h1>${escapeHtml(store.name)}</h1>${receiptContactLines(printPreferences).map(line=>`<p class="muted">${escapeHtml(line)}</p>`).join('')}<p class="muted">نموذج تجريبي لإعداد الطابعة</p>
+      ${receiptLogo(printPreferences) ? `<img class="receipt-logo" alt="شعار المحل" src="${receiptLogo(printPreferences)}">` : ''}<h1>${escapeHtml(store.name)}</h1>${receiptContactLines(printPreferences).map(line=>`<p class="muted">${escapeHtml(line)}</p>`).join('')}<p class="muted">نموذج تجريبي لإعداد الطابعة</p>
       <table><thead><tr><th>البيان</th><th>الكمية</th><th>المبلغ</th></tr></thead><tbody><tr><td>صنف تجريبي</td><td>1 حبة</td><td>1,000 ر.ي</td></tr></tbody></table>
       <div class="totals"><div class="line grand"><span>الإجمالي</span><strong>1,000 ر.ي</strong></div></div>
       ${footer ? `<p class="muted receipt-custom-footer">${escapeHtml(footer)}</p>` : ''}
@@ -629,6 +653,15 @@ function ScopedSettingsScreen({ store, authorizedStores = [store], onStoreChange
           </label>
         </div>
         <div className="settings-extra-control">
+          <h3 className="font-bold">شعار الفاتورة</h3>
+          <p className="text-sm text-[var(--ds-muted)]">صورة محلية لفواتير العملاء المطبوعة أو المحفوظة من نافذة الطباعة، لا تغير شعار التطبيق أو هوية المحل. لا تشمل ملف PDF المباشر للمشاركة أو تذكرة المطبخ.</p>
+          <label className="block font-bold">اختيار شعار الفاتورة
+            <input type="file" accept="image/png,image/jpeg,image/webp" className="ui-field mt-2" disabled={logoBusy} onChange={event=>{const file=event.target.files?.[0];event.target.value='';if(file)void chooseReceiptLogo(file)}} />
+          </label>
+          {logoBusy && <p role="status">جارٍ تجهيز الصورة...</p>}
+          <button type="button" className="ui-button ui-button-secondary" disabled={logoBusy || !receiptLogo(printPreferences)} onClick={()=>setPrintPreferences(current=>({...current,receiptLogo:undefined}))}>إزالة الشعار</button>
+        </div>
+        <div className="settings-extra-control">
           <h3 className="font-bold">بيانات التواصل على الفاتورة</h3>
           <p className="text-sm text-[var(--ds-muted)]">بيانات اختيارية لفواتير العملاء المطبوعة على هذا الجهاز، وتظهر عند مشاركة فاتورة البيع العامة بصيغة PDF. لا تغير اسم المحل أو هوية الحساب المعتمدة. تترك الحقول الفارغة مخفية.</p>
           <label className="block font-bold">هاتف المحل على الفاتورة
@@ -648,7 +681,7 @@ function ScopedSettingsScreen({ store, authorizedStores = [store], onStoreChange
           <div className="settings-receipt-stage">
             <p className="text-sm font-bold">معاينة تجريبية · {printPreferences.paperWidth === 'a4' ? 'A4' : printPreferences.paperWidth === '58mm' ? '58 مم' : '80 مم'}</p>
             <div className="settings-receipt-sample" data-paper={printPreferences.paperWidth} data-font={printPreferences.fontSize}>
-              <strong>{store.name}</strong>{receiptContactLines(printPreferences).map((line,index)=><p key={index} className="settings-receipt-contact">{line}</p>)}<p>فاتورة تجريبية</p>
+              {receiptLogo(printPreferences) && <img className="settings-receipt-logo" src={receiptLogo(printPreferences)} alt="شعار المحل" />}<strong>{store.name}</strong>{receiptContactLines(printPreferences).map((line,index)=><p key={index} className="settings-receipt-contact">{line}</p>)}<p>فاتورة تجريبية</p>
               <div className="settings-receipt-line"><span>صنف تجريبي × 1</span><b>1,000 ر.ي</b></div>
               <div className="settings-receipt-line"><b>الإجمالي</b><b>1,000 ر.ي</b></div>
               {receiptFooter(printPreferences,defaultReceiptFooter(store.activity)) && <p className="settings-receipt-footer">{receiptFooter(printPreferences,defaultReceiptFooter(store.activity))}</p>}
@@ -657,10 +690,22 @@ function ScopedSettingsScreen({ store, authorizedStores = [store], onStoreChange
           </div>
         </div>
         <div className="mt-4 flex flex-wrap gap-2">
-          <button type="button" className="ui-button ui-button-primary" onClick={saveCurrentPrintPreferences}>حفظ إعدادات الطباعة</button>
+          <button type="button" className="ui-button ui-button-primary" disabled={logoBusy} onClick={saveCurrentPrintPreferences}>حفظ إعدادات الطباعة</button>
           <button type="button" className="ui-button ui-button-secondary" onClick={printTestReceipt}>طباعة نموذج تجريبي</button>
-          <button type="button" className="ui-button ui-button-secondary" onClick={resetPrintPreferences}>إعادة الإعدادات الافتراضية</button>
+          <button type="button" className="ui-button ui-button-secondary" disabled={logoBusy} onClick={resetPrintPreferences}>إعادة الإعدادات الافتراضية</button>
         </div>
+        <form className="settings-extra-control" onSubmit={event=>{event.preventDefault();setScannerResult(scannerSample.trim())}}>
+          <h3 className="font-bold">اختبار قراءة الباركود</h3>
+          <p className="text-sm text-[var(--ds-muted)]">ضع المؤشر داخل الحقل واقرأ رمزاً بالماسح المقترن كلوحة مفاتيح، أو أدخله يدوياً ثم اضغط اختبار القراءة. هذا الاختبار لا يضيف صنفاً ولا يسجل بيعاً ولا يثبت اتصال جهاز فعلي.</p>
+          <label className="block font-bold">رمز اختبار القارئ
+            <input className="ui-field mt-2" dir="ltr" maxLength={200} autoComplete="off" value={scannerSample} onChange={event=>{setScannerSample(event.target.value);setScannerResult('')}} />
+          </label>
+          <div className="flex flex-wrap gap-2">
+            <button type="submit" className="ui-button ui-button-primary" disabled={!scannerSample.trim()}>اختبار القراءة</button>
+            <button type="button" className="ui-button ui-button-secondary" onClick={()=>{setScannerSample('');setScannerResult('')}}>مسح الاختبار</button>
+          </div>
+          {scannerResult && <p role="status" className="break-all">النص المستلم: <bdi>{scannerResult}</bdi> · {scannerResult.length} حرفاً</p>}
+        </form>
         <p className="mt-3 text-xs leading-6 text-slate-500">قارئ الباركود USB أو Bluetooth يعمل عند إقرانه بوضع لوحة المفاتيح (HID). أما الطابعة فتظهر ضمن خيارات الطباعة التي يوفرها نظام الهاتف أو الكمبيوتر؛ لا يرسل التطبيق أوامر تشغيل مباشرة إلى الطابعة.</p>
       </section>
       </div>
