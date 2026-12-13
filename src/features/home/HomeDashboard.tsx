@@ -69,7 +69,7 @@ export function HomeDashboard({ store }: Props) {
               <figcaption>الصافي بعد المرتجعات <bdi>{formatMoney(data.sales)}</bdi> من إجمالي <bdi>{salesCard.value}</bdi></figcaption>
             </figure>
           )}
-          {hasSummary && data.grossSales === 0 && <DayLedgerArt />}
+          {hasSummary && <DayLedgerArt />}
         </section>}
 
         {hasSummary && <section className="home-finances" aria-label="ملخص حركة اليوم">
