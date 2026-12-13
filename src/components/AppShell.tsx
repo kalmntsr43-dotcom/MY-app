@@ -17,6 +17,7 @@ export interface SectionLink {
 }
 
 const colorLabels: Record<Store['activity'], string> = {
+  pharmacy: 'صيدلية',
   grocery: 'بقالة',
   restaurant: 'مطعم',
   electronics: 'إلكترونيات وجوالات',

@@ -43,10 +43,11 @@ describe('stage 1 daily gateway and navigation', () => {
 
 describe('stage 4 activity presentation without feature restrictions', () => {
   const activities = Object.keys(activityPresentation) as (keyof typeof activityPresentation)[]
-  it('keeps all eight activities and distinct labels and product hints', () => {
-    expect(activities).toHaveLength(8)
-    expect(new Set(activities.map(a => activityPresentation[a].label)).size).toBe(8)
-    expect(new Set(activities.map(a => activityPresentation[a].productHint)).size).toBe(8)
+  it('keeps all nine activities and distinct labels and product hints', () => {
+    expect(activities).toHaveLength(9)
+    expect(activities.slice().sort()).toEqual(['grocery','electronics','clothing','perfume','household','wholesale','mixed','restaurant','pharmacy'].sort())
+    expect(new Set(activities.map(a => activityPresentation[a].label)).size).toBe(9)
+    expect(new Set(activities.map(a => activityPresentation[a].productHint)).size).toBe(9)
   })
   for (const activity of activities) {
     it('preserves all categories and existing custom values for '+activity, () => {

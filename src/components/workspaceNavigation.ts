@@ -50,7 +50,9 @@ export function getWorkspaceNavigation(store: Pick<Store, 'activity' | 'role'> |
           !(store?.role === 'cashier' && item.to === '/') &&
           !(offlineAccess && (item.to === '/settings' || item.to === '/employees' || item.to === '/staff-invitations')) &&
           (!store || canOpenWorkspaceRoute(store.role,item.to)))
-        .map((item) => store?.activity === 'restaurant'
+        .map((item) => store?.activity === 'pharmacy' && item.to === '/inventory'
+          ? { ...item, label: 'التشغيلات والصلاحية والجرد', mobile: 'التشغيلات' }
+          : store?.activity === 'restaurant'
           ? { ...item, ...(item.to === '/' ? { label: 'الرئيسية', mobile: 'الرئيسية', icon: Home } : item.to === '/pos' ? { label: 'المطعم والطلبات', mobile: 'الطلبات', icon: ChefHat } : item.to === '/products' ? { label: 'مكونات ومستلزمات المطعم', mobile: 'المكونات' } : item.to === '/purchases' ? { label: 'مشتريات المطعم' } : item.to === '/settings' ? { label: 'إعدادات المطعم' } : {}) }
           : store && item.to === '/products' ? { ...item, label: activityPresentation[store.activity].products } : item),
     }))

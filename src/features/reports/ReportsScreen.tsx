@@ -13,6 +13,7 @@ import { ReportTrendInspector } from './ReportTrendInspector'
 interface Props { store: Store }
 
 const activityLabels: Record<Store['activity'], string> = {
+  pharmacy: 'صيدلية',
   grocery: 'بقالة وسوبرماركت',
   electronics: 'إلكترونيات وجوالات',
   clothing: 'ملابس وأحذية',

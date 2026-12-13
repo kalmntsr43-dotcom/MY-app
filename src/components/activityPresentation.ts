@@ -11,6 +11,7 @@ interface ActivityPresentation {
   preferredCategories: readonly string[]
 }
 export const activityPresentation: Record<Store['activity'], ActivityPresentation> = {
+  pharmacy: { label:'صيدلية', products:'الأدوية والمنتجات', productAction:'سجّل صنفاً', productHint:'الأدوية والمستلزمات والعناية الشخصية', saleHint:'ابحث بالاسم أو المادة الفعالة أو امسح الباركود.', preferredCategories:['عطور وتجميل'] },
   grocery: { label:'بقالة وسوبرماركت', products:'المنتجات', productAction:'أدر الأصناف', productHint:'الباركود والحبة والكرتون وأسعار البضاعة', saleHint:'ابحث عن الصنف أو امسح الباركود، ثم أضفه إلى السلة.', preferredCategories:['مواد غذائية وبقالة'] },
   electronics: { label:'إلكترونيات وجوالات', products:'الأجهزة والملحقات', productAction:'أدر الأجهزة والملحقات', productHint:'الموديلات والخصائص والضمان وملحقات الجوال', saleHint:'ابحث عن الجهاز أو الملحق بالاسم أو الباركود، واختر الخيار المسجل إن وجد.', preferredCategories:['جوالات وإلكترونيات','إكسسوارات'] },
   clothing: { label:'ملابس وأحذية', products:'الملابس والأحذية', productAction:'أدر الملابس والأحذية', productHint:'المقاسات والألوان وخيارات الصنف', saleHint:'ابحث عن الملابس أو الأحذية واختر المقاس واللون المسجلين إن وجدا.', preferredCategories:['ملابس','أحذية'] },

@@ -292,3 +292,16 @@ describe('معالج أول تشغيل', () => {
     })).rejects.toThrow('رصيد الصندوق الافتتاحي لا يمكن أن يكون سالباً')
   })
 })
+
+it('يستعيد الصيدلية دون مخزون مجهول التشغيلات', async () => {
+  const input = {
+    storeName: 'صيدلية اختبار', activity: 'pharmacy' as const, openingCash: 0,
+    storeId: crypto.randomUUID(), ownerUserId: crypto.randomUUID(),
+    idempotencyKey: crypto.randomUUID(), inventory: [], customerDebts: [], supplierDebts: [],
+  }
+  await completeFirstRun(input)
+  db.close()
+  await db.open()
+  expect(await completeFirstRun(input)).toMatchObject({ activity: 'pharmacy', preventNegativeStock: true })
+  await expect(completeFirstRun({ ...input, inventory: [{ name: 'اختبار', quantity: 1, costPerUnit: 1 }] })).rejects.toThrow('تشغيلة')
+})

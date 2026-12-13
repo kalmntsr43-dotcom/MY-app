@@ -118,6 +118,9 @@ export function normalizeInteger(value: string | number): number {
 }
 
 export async function completeFirstRun(input: SetupInput): Promise<Store> {
+  if (input.activity === 'pharmacy' && (input.inventory.length || input.preventNegativeStock === false)) {
+    throw new Error('مخزون الصيدلية يتطلب توريداً مرتبطاً بتشغيلة ولا يسمح برصيد سالب')
+  }
   const storeName = input.storeName.trim()
   if (storeName.length < 2) throw new Error('يرجى إدخال اسم المحل')
 

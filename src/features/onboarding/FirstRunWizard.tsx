@@ -1,6 +1,6 @@
 import { StoreMark } from '../../components/StoreMark'
 import { useEffect, useState } from 'react'
-import { Boxes, Check, ChefHat, House, Shirt, ShoppingBasket, Smartphone, Sparkles, Store as StoreIcon } from 'lucide-react'
+import { Boxes, Pill, Check, ChefHat, House, Shirt, ShoppingBasket, Smartphone, Sparkles, Store as StoreIcon } from 'lucide-react'
 import { completeFirstRun } from '../../domain/setup'
 import { getSupabaseClient } from '../../supabaseClient'
 import type { Store } from '../../domain/types'
@@ -125,11 +125,11 @@ export function FirstRunWizard({ onComplete }: Props) {
 
         <section className="space-y-5 rounded-[24px] border border-slate-200/90 bg-white p-4 shadow-[0_14px_42px_rgba(15,42,71,0.07)] sm:p-6 md:p-7">
           <label className="block">
-            <span className="mb-2 block text-sm font-bold text-ds-ink">{activity === 'restaurant' ? 'اسم المطعم' : 'اسم المحل'}</span>
+            <span className="mb-2 block text-sm font-bold text-ds-ink">{activity === 'pharmacy' ? 'اسم الصيدلية' : activity === 'restaurant' ? 'اسم المطعم' : 'اسم المحل'}</span>
             <input
               autoFocus
               className="min-h-[52px] w-full rounded-xl border border-slate-200 bg-slate-50/70 px-4 text-sm outline-none transition hover:border-slate-300 focus:border-[var(--control-focus)] focus:bg-white focus:ring-4 focus:ring-teal-500/10"
-              placeholder={({ grocery: 'مثال: أسواق النور', electronics: 'مثال: عالم الجوالات', clothing: 'مثال: أناقة', perfume: 'مثال: عبير للعطور', household: 'مثال: بيت الأدوات', wholesale: 'مثال: النور للجملة', mixed: 'مثال: متجر النور', restaurant: 'مثال: مطعم المذاق' } satisfies Record<Store['activity'], string>)[activity]}
+              placeholder={({ pharmacy: 'اسم الصيدلية', grocery: 'مثال: أسواق النور', electronics: 'مثال: عالم الجوالات', clothing: 'مثال: أناقة', perfume: 'مثال: عبير للعطور', household: 'مثال: بيت الأدوات', wholesale: 'مثال: النور للجملة', mixed: 'مثال: متجر النور', restaurant: 'مثال: مطعم المذاق' } satisfies Record<Store['activity'], string>)[activity]}
               value={storeName}
               maxLength={160}
               onChange={(event) => setStoreName(event.target.value)}
@@ -138,9 +138,10 @@ export function FirstRunWizard({ onComplete }: Props) {
 
           <fieldset className="min-w-0">
             <legend className="mb-2 block text-sm font-bold text-ds-ink">اختر نوع النشاط التجاري</legend>
-            <p className="mb-3 text-xs leading-6 text-slate-500">{activity === 'restaurant' ? 'سيظهر لك قسم المطعم والطلبات وقائمة الطعام بدلاً من إظهاره للأنشطة الأخرى.' : 'اختر النشاط الأقرب لمحلك. جميع الأنشطة غير المطاعم تحصل على نفس الميزات، ويمكنك بيع أي نوع من البضاعة. للإكسسوارات أو القرطاسية أو أي نشاط غير مذكور، اختر نشاطاً متنوعاً، ثم اختر تصنيفات البضاعة أو أضف تصنيفك الخاص من المنتجات.'}</p>
+            <p className="mb-3 text-xs leading-6 text-slate-500">{activity === 'restaurant' ? 'سيظهر لك قسم المطعم والطلبات وقائمة الطعام بدلاً من إظهاره للأنشطة الأخرى.' : 'اختر النشاط الأقرب لمحلك. للصيدلية كتالوج متخصص وصرف متصل بالخادم. للإكسسوارات أو القرطاسية أو أي نشاط غير مذكور، اختر نشاطاً متنوعاً، ثم اختر تصنيفات البضاعة أو أضف تصنيفك الخاص من المنتجات.'}</p>
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
               {([
+                { value: 'pharmacy', label: 'صيدلية', hint: 'أدوية وتشغيلات وتتبع الصلاحية', Icon: Pill },
                 { value: 'restaurant', label: 'مطعم', hint: 'قائمة طعام وطلبات وطاولات', Icon: ChefHat },
                 { value: 'grocery', label: 'بقالة وسوبرماركت', hint: 'مواد غذائية وأي بضاعة أخرى', Icon: ShoppingBasket },
                 { value: 'electronics', label: 'إلكترونيات وجوالات', hint: 'أجهزة وملحقات وإكسسوارات الجوال', Icon: Smartphone },
