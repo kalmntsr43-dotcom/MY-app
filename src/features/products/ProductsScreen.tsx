@@ -18,7 +18,6 @@ import type { Product, ProductVariant, Store } from '../../domain/types'
 import { archiveProductVariant, createProductVariant, findProductVariantByBarcode, listProductVariants, updateProductVariant } from '../../domain/productVariants'
 import { calculatePerKilogramLineTotal } from '../../domain/quantity'
 import { formatMoney, parseIntegerAmount } from '../../domain/money'
-import { db } from '../../data/db'
 import { ChoiceOrCreate } from '../../components/ChoiceOrCreate'
 import { summarizeCatalogStock } from '../inventory/inventorySummary'
 
