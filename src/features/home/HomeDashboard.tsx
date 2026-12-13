@@ -59,6 +59,7 @@ export function HomeDashboard({ store }: Props) {
   const [data, setData] = useState<DashboardData>(emptyData)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [showHints, setShowHints] = useState(false)
   const [today] = useState(() => dayLabel.format(new Date()))
   const [reloadKey, setReloadKey] = useState(0)
 
@@ -118,8 +119,15 @@ export function HomeDashboard({ store }: Props) {
         <span className="home-activity-label"><CalendarDays size={17} aria-hidden="true" />{today}</span>
       </header>
       <div className="home-layout">
-      <section className="daily-gateway" aria-labelledby="work-shortcuts-title">
-        <div className="daily-gateway-heading"><h2 id="work-shortcuts-title"><LayoutGrid size={19} aria-hidden="true" />{restaurant ? 'عمليات المطعم' : 'عمليات المحل'}</h2></div>
+      <section className="daily-gateway" data-hints={showHints} aria-labelledby="work-shortcuts-title">
+        <div className="daily-gateway-heading">
+          <h2 id="work-shortcuts-title"><LayoutGrid size={19} aria-hidden="true" />{restaurant ? 'عمليات المطعم' : 'عمليات المحل'}</h2>
+          {actions.length > 1 && (
+            <button type="button" className="home-hint-toggle" aria-expanded={showHints} onClick={() => setShowHints(value => !value)}>
+              {showHints ? 'إخفاء الشرح' : 'عرض الشرح'} <ChevronDown size={16} aria-hidden="true" />
+            </button>
+          )}
+        </div>
         <ul className="daily-gateway-list">
           {actions.map((action) => {
             const Icon = action.icon
