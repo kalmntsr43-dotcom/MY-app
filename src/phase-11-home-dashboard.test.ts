@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import navigation from './components/workspaceNavigation?raw'
+import { activityPresentation } from './components/activityPresentation'
 
 const sourceFiles = import.meta.glob(['./features/home/HomeDashboard.tsx', './features/inventory/InventoryScreen.tsx', './features/restaurant/RestaurantScreen.tsx'], {
   eager: true,
@@ -47,7 +48,8 @@ describe('phase 11 home dashboard experience', () => {
   it('guides a store with no active products through first setup', () => {
     expect(dashboard).toContain('data.productCount === 0')
     expect(dashboard).toContain('محلك جديد؟ ابدأ بتجهيزه')
-    expect(dashboard).toContain('أدر الأصناف')
+    expect(navigation).toContain('title: profile.productAction')
+    expect(activityPresentation.grocery.productAction).toBe('أدر الأصناف')
   })
 
   it('distinguishes a store with products but no net sales today', () => {

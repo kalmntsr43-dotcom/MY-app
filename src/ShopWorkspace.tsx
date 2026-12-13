@@ -565,7 +565,7 @@ export default function ShopWorkspace({ offlineAccess, onOfflineLock }: {
         </div>
       </header>
 
-      {!online && <div role="status" className="mx-3 mt-2 rounded-xl border border-notice-300 bg-notice-50 px-3 py-2 text-sm text-notice-950 dark:border-notice-800 dark:bg-notice-950 dark:text-notice-100">{store.activity === 'restaurant' ? 'لا يوجد اتصال. طلبات المطعم تحتاج إلى تأكيد الخادم؛ المحاولة غير المؤكدة لا تُرسل تلقائياً.' : 'لا يوجد اتصال. العمليات التي تدعم الحفظ المحلي ستبقى على الجهاز حتى عودة الاتصال.'}</div>}
+      {!online && <div role="status" className="mx-3 mt-2 rounded-xl border border-notice-300 bg-notice-50 px-3 py-2 text-sm text-notice-950 dark:border-notice-800 dark:bg-notice-950 dark:text-notice-100">{store.activity === 'restaurant' ? 'لا يوجد اتصال. حفظ طلبات المطعم يحتاج إلى الإنترنت حالياً وتأكيد الخادم؛ المحاولة غير المؤكدة لا تُرسل تلقائياً.' : 'لا يوجد اتصال. العمليات التي تدعم الحفظ المحلي ستبقى على الجهاز حتى عودة الاتصال.'}</div>}
       {(syncNotice || productSyncConflict) && (
         <div role="status" aria-live="polite" className="mx-auto mt-3 max-w-[1600px] px-3 sm:px-5 lg:px-7">
           <div className="rounded-xl border border-notice-200 bg-notice-50 px-4 py-3 text-sm font-semibold leading-6 text-notice-900 dark:border-notice-800 dark:bg-notice-950/40 dark:text-notice-100">

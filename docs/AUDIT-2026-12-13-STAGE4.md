@@ -5,3 +5,5 @@ E18: existing UI persisted a pending order in localStorage and automatically sub
 Regression: pure policy tests, activity/role tests, authenticated catalog options in isolated CI. No real production writes; Vercel git deployment stays disabled. Stage 5 not started.
 
 Isolated authenticated browser scenario also seeds one verified online order, restores the original receipt on reload, checks no auto-submission, explicitly retries the same key, and verifies one order and unchanged sales/cash. No physical printer or full offline workflow is claimed.
+
+Initial CI found two static checks for the old product shortcut and exact offline notice. Preserve the connectivity warning and verify grocery label via the actual shared profile. No permission or financial assertion was removed.
