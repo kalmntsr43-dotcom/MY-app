@@ -27,7 +27,7 @@ function drawPage(input: PdfDocumentInput, rows: PdfLine[], page: number, pageCo
   context.fillStyle = '#0f2a47'
   context.font = 'bold 54px Tahoma, Arial, sans-serif'
   context.fillText(input.storeName, 1160, 120)
-  context.fillStyle = '#e8590c'
+  context.fillStyle = '#00756f'
   context.fillRect(80, 155, 1080, 8)
   context.fillStyle = '#0f2a47'
   context.font = 'bold 42px Tahoma, Arial, sans-serif'

@@ -2,26 +2,11 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { NavLink } from 'react-router-dom'
 import type { Store } from '../domain/types'
 
-// The active application frame is ShopWorkspace. This shared hook keeps its
-// theme preference and the document-level dark class in one place.
-const THEME_STORAGE_KEY = 'daftar-al-mahall-theme-v1'
+import { preferredTheme, THEME_STORAGE_KEY, type ThemeMode } from './appearance'
+export type { ThemeMode } from './appearance'
 
-export type ThemeMode = 'light' | 'dark' | 'system'
 export function useWorkspaceTheme() {
-  useEffect(() => {
-    try {
-      document.documentElement.dataset.motion = localStorage.getItem('daftar-display-motion') === 'off' ? 'off' : 'on'
-      document.documentElement.dataset.textSize = localStorage.getItem('daftar-display-textSize') === 'large' ? 'large' : 'normal'
-      const saved = localStorage.getItem('daftar-palette-v1')
-      document.documentElement.dataset.palette = saved && ['emerald','ocean','violet','sapphire'].includes(saved) ? saved : 'emerald'
-    } catch { /* default palette */ }
-  }, [])
-  const [mode, setMode] = useState<ThemeMode>(() => {
-    try {
-      const saved = window.localStorage.getItem(THEME_STORAGE_KEY)
-      return saved === 'dark' || saved === 'light' ? saved : 'system'
-    } catch { return 'system' }
-  })
+  const [mode, setMode] = useState<ThemeMode>(preferredTheme)
   const [systemDark, setSystemDark] = useState(() => window.matchMedia('(prefers-color-scheme: dark)').matches)
   const dark = mode === 'system' ? systemDark : mode === 'dark'
   useEffect(() => {
