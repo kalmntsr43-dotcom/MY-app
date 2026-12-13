@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { getActorBoundSupabaseClient, getSupabaseClient } from '../../supabaseClient'
 import { SUBSCRIPTION_PLANS, parseActivationDuration, subscriptionDurationLabel } from '../../domain/subscriptionPlans'
 import { ActivationManagementPanel } from './ActivationManagementPanel'
@@ -38,7 +38,7 @@ export function AdminScreen({userId}:{userId:string}) {
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
 
-  async function reload() {
+  const reload = useCallback(async () => {
     const sequence=++reloadSequence.current
     setLoading(true)
     setListError('')
@@ -50,9 +50,9 @@ export function AdminScreen({userId}:{userId:string}) {
     } finally {
       if(sequence===reloadSequence.current)setLoading(false)
     }
-  }
+  }, [userId, accountOffset, search, filter])
 
-  useEffect(() => { const timer=window.setTimeout(()=>void reload(),search?250:0); return()=>{window.clearTimeout(timer);reloadSequence.current+=1} }, [userId,search,filter,accountOffset,managementRevision])
+  useEffect(() => { const timer=window.setTimeout(()=>void reload(),search?250:0); return()=>{window.clearTimeout(timer);reloadSequence.current+=1} }, [reload,search,managementRevision])
 
   async function createCode() {
     setError('')

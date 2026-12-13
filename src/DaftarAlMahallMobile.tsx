@@ -710,9 +710,7 @@ export function DaftarAlMahallMobile() {
     setSettingsActivity(session.activity);
     setSettingsCloseTime(session.closeTime);
     setSettingsCashierPinInput(session.cashierPin);
-    if (!supMerchantName.trim() && session.storeName) {
-      setSupMerchantName(session.storeName);
-    }
+    setSupMerchantName(previous => !previous.trim() && session.storeName ? session.storeName : previous);
   }, [
     session.storeName,
     session.governorate,
@@ -766,7 +764,7 @@ export function DaftarAlMahallMobile() {
   const isOwner = session.role === "owner";
   const currentTheme =
     THEME_PRESETS[session.themeId] ?? THEME_PRESETS.emerald_gold;
-  const currentCart = carts[activeCartIndex] ?? [];
+  const currentCart = useMemo(() => carts[activeCartIndex] ?? [], [carts, activeCartIndex]);
   const activeCartCheckout = getCartCheckoutDetails(
     cartCheckoutDetails,
     activeCartIndex,
@@ -816,6 +814,7 @@ export function DaftarAlMahallMobile() {
 
   // All point-of-sale amounts are integer Yemeni rials (YER).
 
+  const allowDiscount = isOwner || session.cashierPermissions.allowDiscount;
   const cartSummary = useMemo(() => {
     const subtotalYer = currentCart.reduce((sum, item) => {
       const linePrice = getLineUnitPriceYer(item);
@@ -834,15 +833,14 @@ export function DaftarAlMahallMobile() {
       discount: discountInput,
       paid: paidAmountInput,
       settlementType,
-      allowDiscount: isOwner || session.cashierPermissions.allowDiscount,
+      allowDiscount,
     });
   }, [
     currentCart,
     discountInput,
     settlementType,
     paidAmountInput,
-    isOwner,
-    session.cashierPermissions.allowDiscount,
+    allowDiscount,
   ]);
 
 
