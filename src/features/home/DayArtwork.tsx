@@ -1,15 +1,12 @@
 import { useVisibleArt } from '../../components/useVisibleArt'
 
-// A ledger illustration, deliberately not a data chart or trend indicator.
+// Decorative connected-pulse linework, deliberately not a data chart or trend indicator.
 export function DayLedgerArt() {
   const ref = useVisibleArt()
   return (
     <svg ref={ref} className="day-ledger-art" viewBox="0 0 120 100" aria-hidden="true" focusable="false">
-      <ellipse cx="60" cy="84" rx="39" ry="6" fill="currentColor" opacity=".14" />
-      <g className="art-face" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M20 24 Q42 16 60 28 Q78 16 100 24 V73 Q78 65 60 77 Q42 65 20 73 Z" fill="currentColor" fillOpacity=".12" />
-        <path d="M60 28 V77 M30 37 L49 40 M30 48 L49 51 M71 40 L90 37 M71 51 L90 48" />
-        <path d="M20 79 Q42 71 60 83 Q78 71 100 79" opacity=".5" />
+      <g className="art-face" fill="none" stroke="currentColor" strokeWidth="1.1" strokeLinecap="round" strokeLinejoin="round">
+        {Array.from({ length: 7 }, (_, i) => <path key={i} d="M-8 13L16 30L44 5L75 24L128 -13" transform={`translate(0 ${i * 8})`} />)}
       </g>
     </svg>
   )

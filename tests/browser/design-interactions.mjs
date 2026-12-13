@@ -23,12 +23,12 @@ try {
   assert.equal(saved.sales[0].total, 150)
 
   await navigate('/')
-  const hints = page.getByRole('button', { name: 'عرض الشرح' })
   const firstHint = page.locator('.daily-gateway-row .daily-gateway-description').first()
-  await hints.tap()
   assert.ok(await firstHint.evaluate(el => el.offsetHeight > 1))
   await page.getByRole('button', { name: 'إخفاء الشرح' }).tap()
   assert.equal(await firstHint.evaluate(el => el.offsetHeight), 1)
+  await page.getByRole('button', { name: 'عرض الشرح' }).tap()
+  assert.ok(await firstHint.evaluate(el => el.offsetHeight > 1))
   assert.match(await page.locator('.home-summary-value').first().innerText(), /150|١٥٠/)
 
   await navigate('/reports')

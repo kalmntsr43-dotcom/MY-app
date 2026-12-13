@@ -22,11 +22,12 @@ interface DashboardData {
   lowStock: number
   emptyStock: number
   topProduct: string
+  dayClosed: boolean | null
 }
 
 const emptyData: DashboardData = {
   grossSales: 0, sales: 0, profit: 0, profitAvailable: false, cash: 0, customerDebt: 0, supplierDebt: 0,
-  productCount: 0, lowStock: 0, emptyStock: 0, topProduct: '',
+  productCount: 0, lowStock: 0, emptyStock: 0, topProduct: '', dayClosed: null,
 }
 
 
@@ -51,6 +52,7 @@ export function useDashboardSummary(store: Pick<Store,'id'|'role'>, canViewSumma
     let active = true
     const subscription = liveQuery(() => Promise.all([
       buildStoreReport(store.id, 'today'),
+      db.dayCloses.where('[storeId+dateKey]').equals([store.id, dayKey]).first(),
       db.transaction('r', [db.products, db.productVariants], async () => {
         const [products, variants] = await Promise.all([
           db.products.where('storeId').equals(store.id).filter((item) => !item.archived).toArray(),
@@ -59,7 +61,7 @@ export function useDashboardSummary(store: Pick<Store,'id'|'role'>, canViewSumma
         const summary = buildInventorySummary(products, variants)
         return { productCount: products.length, lowStock: summary.lowStockProductCount, emptyStock: summary.outOfStockProductCount }
       }),
-    ])).subscribe({ next: ([report, inventory]) => {
+    ])).subscribe({ next: ([report, close, inventory]) => {
       if (!active) return
       setResult({ scope, error:'', today:dayLabel.format(new Date(report.range.start + 'T12:00:00Z')), data:{
         grossSales: report.grossSales,
@@ -73,6 +75,7 @@ export function useDashboardSummary(store: Pick<Store,'id'|'role'>, canViewSumma
         lowStock: inventory.lowStock,
         emptyStock: inventory.emptyStock,
         topProduct: report.productQuantities[0]?.name ?? '',
+        dayClosed: report.range.start === dayKey ? Boolean(close) : null,
       } })
     }, error: (caught: unknown) => {
       if (active) setResult({ scope, data:emptyData, today:dayLabel.format(new Date(dayKey + 'T12:00:00Z')), error:caught instanceof Error ? caught.message : 'تعذر تحميل ملخص المحل' })

@@ -18,14 +18,14 @@ export function HomeDashboard({ store }: Props) {
   const actions = dailyActions(store)
   const canViewSummary = canOpenWorkspaceRoute(store.role, '/reports')
   const { data, loading, error, today, retry } = useDashboardSummary(store, canViewSummary)
-  const [showHints, setShowHints] = useState(false)
+  const [showHints, setShowHints] = useState(true)
   const [showAdvancedReports, setShowAdvancedReports] = useReportDetails(store.id)
 
   const cards = [
     { label: 'مبيعات اليوم', value: formatMoney(data.grossSales), hint: 'إجمالي المبيعات', icon: ShoppingCart },
     { label: 'الربح التقديري اليوم', value: data.profitAvailable ? formatMoney(data.profit) : 'غير متاح', hint: data.profitAvailable ? 'تقدير حسب التكاليف المسجلة' : 'لا يتوفر تقدير موثوق للتكاليف في هذه الفترة', icon: TrendingUp },
     { label: 'رصيد الصندوق الحالي', value: formatMoney(data.cash), hint: 'الرصيد المسجل في الصندوق', icon: Wallet },
-    { label: 'ديون العملاء', value: formatMoney(data.customerDebt), hint: 'مبالغ لم تُحصّل بعد', icon: HandCoins },
+    { label: 'ديون العملاء', value: formatMoney(data.customerDebt), hint: 'إجمالي الرصيد غير المسدد', icon: HandCoins },
     { label: 'مستحقات الموردين', value: formatMoney(data.supplierDebt), hint: 'مبالغ متبقية للموردين', icon: CircleDollarSign },
     { label: 'أصناف تحتاج متابعة', value: String(data.lowStock + data.emptyStock), hint: `${data.lowStock} ناقصة · ${data.emptyStock} نافدة · من أصل ${data.productCount} صنف نشط`, icon: Package },
   ]
@@ -33,12 +33,49 @@ export function HomeDashboard({ store }: Props) {
   const [salesCard, ...balances] = cards.filter(card =>
     ['مبيعات اليوم', 'الربح التقديري اليوم', 'رصيد الصندوق الحالي', 'ديون العملاء', 'أصناف تحتاج متابعة'].includes(card.label))
   const hasSummary = canViewSummary && !loading && !error
+  const dailyOrder = ['sale','debt','collect','purchase','expense','reports','return']
+  const daily = dailyOrder.flatMap(id => actions.filter(action => action.id === id))
+  const management = actions.filter(action => !dailyOrder.includes(action.id) && action.id !== 'close')
+  const closeAction = actions.find(action => action.id === 'close')
+  const titles: Record<string, string> = { sale: restaurant ? 'طلب جديد' : 'تسجيل بيع', debt: 'تسجيل دين', collect: 'استلام مبلغ من عميل', credit: 'بيع بالدين', close: 'مراجعة وإقفال اليوم' }
+  const descriptions: Record<string, string> = { debt: 'إضافة دين دون فاتورة', collect: 'تسديد من حساب العميل', purchase: 'فاتورة توريد جديدة', expense: 'مصروف المحل', reports: 'تفاصيل الأداء', return: 'إرجاع بضاعة', close: 'الانتقال إلى قسم المطابقة والإقفال' }
+
+  function renderAction(action: (typeof actions)[number]) {
+    const Icon = action.icon
+    return (
+      <Link to={action.to} data-operation={action.id} className={`daily-gateway-card ${action.id === 'sale' ? 'daily-gateway-card--primary' : ''}`}>
+        <span className="ui-depth-icon daily-gateway-icon" data-kind={action.id === 'debt' ? 'credit' : action.id === 'close' ? 'collect' : action.id} aria-hidden="true"><Icon /></span>
+        <span className="daily-gateway-copy">
+          <strong>{titles[action.id] ?? action.title}</strong>
+          <span className="daily-gateway-description">{descriptions[action.id] ?? action.detail}</span>
+        </span>
+        <ChevronLeft className="daily-gateway-arrow" size={17} aria-hidden="true" />
+      </Link>
+    )
+  }
+
+  function renderBalance(card: (typeof balances)[number]) {
+    const Icon = card.icon
+    const attention = card.label === 'أصناف تحتاج متابعة'
+    const debt = card.label === 'ديون العملاء'
+    return (
+      <article key={card.label} className="home-summary-row" data-attention={attention && data.lowStock + data.emptyStock > 0 || undefined}>
+        <div className="home-summary-label"><Icon size={20} aria-hidden="true" />{card.label}</div>
+        <strong className="home-summary-value"><bdi>{card.value}</bdi></strong>
+        <p className="home-summary-hint">{card.hint}</p>
+        {card.label === 'أصناف تحتاج متابعة' && data.lowStock + data.emptyStock > 0 && canOpenWorkspaceRoute(store.role, '/inventory') && (
+          <NavLink to="/inventory?stock=attention" className="home-summary-link">مراجعة النواقص <ChevronLeft size={16} aria-hidden="true" /></NavLink>
+        )}
+        {debt && canOpenWorkspaceRoute(store.role, '/debts') && <NavLink to="/debts" className="home-summary-link">عرض ديون العملاء <ChevronLeft size={16} aria-hidden="true" /></NavLink>}
+      </article>
+    )
+  }
 
   return (
-    <div dir="rtl" className="dashboard-page" data-home-layout="simple">
+    <div dir="rtl" className="dashboard-page" data-home-layout="simple" data-home-design="integrated">
       <header className="home-welcome">
         <div className="min-w-0">
-          <p>{restaurant ? 'أهلاً بك في مطعمك' : 'أهلاً بك في محلك'} · <span data-activity-label>{activityPresentation[store.activity].label}</span></p>
+          <p>نظرة على تجارتك · <span data-activity-label>{activityPresentation[store.activity].label}</span></p>
           <h1>{store.name}</h1>
         </div>
         <span><CalendarDays size={17} aria-hidden="true" />{today}</span>
@@ -70,54 +107,50 @@ export function HomeDashboard({ store }: Props) {
             </figure>
           )}
           {hasSummary && <DayLedgerArt />}
+          {hasSummary && <>
+            <div className="home-summary-panel home-hero-balances" aria-label="ملخص حركة اليوم">
+              {balances.slice(0, 2).reverse().map(renderBalance)}
+            </div>
+            <div className="home-day-footer">
+              <span>{data.dayClosed === null ? 'حالة اليوم غير متاحة' : data.dayClosed ? 'اليوم مغلق في السجل المحلي' : 'اليوم مفتوح في السجل المحلي'}</span>
+              <NavLink to="/reports">عرض التفاصيل <ChevronLeft size={16} aria-hidden="true" /></NavLink>
+            </div>
+          </>}
         </section>}
 
-        {hasSummary && <section className="home-finances" aria-label="ملخص حركة اليوم">
-          <div className="home-summary-panel">
-            {balances.map(card => {
-              const Icon = card.icon
-              const isAttention = card.label === 'أصناف تحتاج متابعة' && data.lowStock + data.emptyStock > 0
-              return (
-                <article key={card.label} className="home-summary-row" data-attention={isAttention || undefined}>
-                  <div className="home-summary-label"><Icon size={20} aria-hidden="true" />{card.label}</div>
-                  <strong className="home-summary-value"><bdi>{card.value}</bdi></strong>
-                  <p className="home-summary-hint">{card.hint}</p>
-                  {card.label === 'أصناف تحتاج متابعة' && data.lowStock + data.emptyStock > 0 && (
-                    <NavLink to="/inventory?stock=attention" className="home-summary-link">مراجعة النواقص <ChevronLeft size={16} aria-hidden="true" /></NavLink>
-                  )}
-                </article>
-              )
-            })}
-          </div>
-        </section>}
         <section className="daily-gateway" data-hints={showHints} aria-labelledby="work-shortcuts-title">
-          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+          <div className="home-section-head">
             <h2 id="work-shortcuts-title" className="daily-gateway-title !mb-0">{restaurant ? 'عمليات المطعم' : 'العمليات اليومية'}</h2>
-            {canOpenWorkspaceRoute(store.role, '/products') && (restaurant || !hasSummary || data.productCount > 0) && (
-              <Link to="/products?create=1" className="ui-button ui-button-secondary text-sm">
-                <Plus size={18} aria-hidden="true" />{restaurant ? 'إضافة مكوّن أو مستلزم' : 'إضافة منتج'}
-              </Link>
-            )}
+            <span>اختصارات مباشرة</span>
           </div>
           <ul className="daily-gateway-list">
-            {actions.map(action => {
-              const Icon = action.icon
-              const featured = action.id === 'sale'
-              const quick = ['debt', 'expense', 'purchase', 'return'].includes(action.id)
-              return (
-                <li key={action.id} className={featured ? 'daily-feature daily-sale' : quick ? 'daily-mini' : action.id === 'close' ? 'daily-gateway-row daily-close' : 'daily-gateway-row'}>
-                  <Link to={action.to} data-operation={action.id} className={`daily-gateway-card ${action.id === 'sale' ? 'daily-gateway-card--primary' : ''}`}>
-                    <span className="ui-depth-icon daily-gateway-icon" data-kind={action.id === 'debt' ? 'credit' : action.id === 'close' ? 'collect' : action.id} aria-hidden="true"><Icon /></span>
-                    <span className="daily-gateway-copy">
-                      <strong>{featured && !restaurant ? 'بيع سريع' : action.title}</strong>
-                      <span className="daily-gateway-description">{action.detail}</span>
-                    </span>
-                    {(featured || !quick) && <ChevronLeft className="daily-gateway-arrow" size={17} aria-hidden="true" />}
-                  </Link>
-                </li>
-              )
-            })}
+            {daily.filter(action => action.id === 'sale').map(action => <li key={action.id} className="daily-feature daily-sale">{renderAction(action)}</li>)}
+            {daily.some(action => action.id !== 'sale') && <li className="daily-core">
+              <ul className="integrated-operations">
+                {daily.filter(action => action.id !== 'sale').map(action => (
+                  <li key={action.id} className={['debt','expense','purchase','return'].includes(action.id) ? 'daily-mini' : 'daily-gateway-row'}>{renderAction(action)}</li>
+                ))}
+              </ul>
+            </li>}
           </ul>
+          {hasSummary && <section className="home-finances home-attention" aria-labelledby="home-attention-title">
+            <div className="home-section-head"><h2 id="home-attention-title">يحتاج متابعتك</h2><span>متابعة المحل</span></div>
+            <div className="home-summary-panel">
+              {balances.slice(2).reverse().map(renderBalance)}
+            </div>
+          </section>}
+          {(management.length > 0 || canOpenWorkspaceRoute(store.role, '/products')) && <details className="home-management">
+            <summary><strong>إدارة المحل</strong><span>المنتجات والمخزون والمزيد</span><ChevronDown size={18} aria-hidden="true" /></summary>
+            <div className="home-management-links">
+              {management.map(action => <div className="daily-gateway-row" key={action.id}>{renderAction(action)}</div>)}
+              {canOpenWorkspaceRoute(store.role, '/products') && (restaurant || !hasSummary || data.productCount > 0) && (
+                <Link to="/products?create=1" className="ui-button ui-button-secondary text-sm">
+                  <Plus size={18} aria-hidden="true" />{restaurant ? 'إضافة مكوّن أو مستلزم' : 'إضافة منتج'}
+                </Link>
+              )}
+            </div>
+          </details>}
+          {closeAction && <div className="daily-close daily-gateway-row">{renderAction(closeAction)}</div>}
           <button type="button" className="home-hint-toggle" aria-expanded={showHints} onClick={() => setShowHints(value => !value)}>
             {showHints ? 'إخفاء الشرح' : 'عرض الشرح'} <ChevronDown size={16} aria-hidden="true" />
           </button>

@@ -77,8 +77,8 @@ try{
       assert.equal(await page.locator('.ph-home-metrics a').count(),4)
     }else{
       await dashboard.getByRole('heading',{name,exact:true}).waitFor()
-      const hrefs=await dashboard.locator('.daily-gateway-list a').evaluateAll(nodes=>nodes.map(node=>node.getAttribute('href')))
-      assert.deepEqual(hrefs,activity==='restaurant'?['/pos','/debts#collect-payment','/debts#opening-debt','/cash#record-expense','/purchases#purchase-items','/returns#record-return','/cash#close-day','/inventory','/products','/pos?view=kitchen','/pos?view=menu','/reports']:['/pos','/debts#collect-payment','/debts#opening-debt','/cash#record-expense','/purchases#purchase-items','/returns#record-return','/cash#close-day','/inventory','/products','/pos?payment=credit','/reports'])
+      const hrefs=await dashboard.locator('.daily-gateway a[data-operation]').evaluateAll(nodes=>nodes.map(node=>node.getAttribute('href')))
+      assert.deepEqual(hrefs,activity==='restaurant'?['/pos','/debts#opening-debt','/debts#collect-payment','/purchases#purchase-items','/cash#record-expense','/reports','/returns#record-return','/inventory','/products','/pos?view=kitchen','/pos?view=menu','/cash#close-day']:['/pos','/debts#opening-debt','/debts#collect-payment','/purchases#purchase-items','/cash#record-expense','/reports','/returns#record-return','/inventory','/products','/pos?payment=credit','/cash#close-day'])
       assert.equal(await dashboard.locator('[data-activity-label]').innerText(),activityLabel)
     }
     if(activity==='grocery'){

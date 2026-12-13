@@ -67,8 +67,8 @@ try {
       if (id==='home') {
         const home = await page.evaluate(()=>{
           const list=document.querySelector('.daily-gateway-list')
-          const links=[...list.querySelectorAll('a')].map(a=>a.getAttribute('href'))
-          const descriptions=[...list.querySelectorAll('.daily-gateway-description')].map(el=>parseFloat(getComputedStyle(el).fontSize))
+          const links=[...document.querySelectorAll('.daily-gateway a[data-operation]')].map(a=>a.getAttribute('href'))
+          const descriptions=[...document.querySelectorAll('.daily-gateway .daily-gateway-description')].map(el=>parseFloat(getComputedStyle(el).fontSize))
           const summaryHints=[...document.querySelectorAll('.home-summary-hint')].map(el=>parseFloat(getComputedStyle(el).fontSize))
           const panels=[...document.querySelectorAll('.home-summary-panel .home-summary-row')]
           const sale=list.querySelector('[data-operation="sale"]')
@@ -79,11 +79,11 @@ try {
             targetHeight:sale.getBoundingClientRect().height}
         })
         assert.equal(home.lists,1)
-        assert.deepEqual(home.links,['/pos','/debts#collect-payment','/debts#opening-debt','/cash#record-expense','/purchases#purchase-items','/returns#record-return','/cash#close-day','/inventory','/products','/pos?payment=credit','/reports'])
+        assert.deepEqual(home.links,['/pos','/debts#opening-debt','/debts#collect-payment','/purchases#purchase-items','/cash#record-expense','/reports','/returns#record-return','/inventory','/products','/pos?payment=credit','/cash#close-day'])
         assert.equal(home.descriptions.length,11)
         assert.ok(home.descriptions.every(size=>size>=14))
         assert.equal(home.summaryHints.length,5)
-        assert.deepEqual(home.metricLabels,['الربح التقديري اليوم','رصيد الصندوق الحالي','ديون العملاء','أصناف تحتاج متابعة'])
+        assert.deepEqual(home.metricLabels,['رصيد الصندوق الحالي','الربح التقديري اليوم','أصناف تحتاج متابعة','ديون العملاء'])
         assert.equal(home.summaryFirst,true)
         assert.equal(home.saleFullWidth,true)
         assert.ok(home.targetHeight>=44)
@@ -124,10 +124,10 @@ try {
         assert.equal(await ledger.getAttribute('aria-hidden'),'true')
         assert.equal(await page.locator('.home-day .day-wave').count(),0)
         assert.equal(await ledger.locator('.art-face').evaluate(el=>getComputedStyle(el).animationName),'none')
-        const shapes=await page.locator('.daily-mini .daily-gateway-card').evaluateAll(nodes=>nodes.map(el=>getComputedStyle(el).borderRadius))
-        assert.equal(shapes.length,4)
-        assert.equal(new Set(shapes).size,1,'Daily shortcut cards use one consistent shape')
-        assert.ok(shapes.every(radius=>parseFloat(radius)>=12))
+        const cells=await page.locator('.integrated-operations .daily-gateway-card').evaluateAll(nodes=>nodes.map(el=>el.getBoundingClientRect().height))
+        assert.equal(cells.length,6)
+        assert.ok(cells.every(height=>height>=44),'Every daily operation keeps an accessible touch target')
+        assert.ok(await page.locator('.integrated-operations').evaluate(el=>parseFloat(getComputedStyle(el).borderRadius)>=12))
         if(width===390){
           await page.emulateMedia({reducedMotion:'no-preference'})
           const art=ledger
@@ -162,7 +162,8 @@ try {
     for (const [href,title,target] of shortcuts) {
       await page.getByRole('link',{name:'اختبار الرئيسية',exact:true}).click()
       await page.getByRole('heading',{level:1,name:'متجر الاختبار المعزول',exact:true}).waitFor()
-      const link = page.locator('.daily-gateway-list').locator('a[href="'+href+'"]')
+      const link = page.locator('.daily-gateway').locator('a[data-operation][href="'+href+'"]')
+      if (!await link.isVisible()) await page.locator('.home-management summary').click()
       await link.click()
       await page.getByRole('heading',{level:1,name:title,exact:true}).waitFor()
       if (href === '/debts#opening-debt') {
