@@ -189,6 +189,8 @@ function ScopedSettingsScreen({ store, authorizedStores = [store], onStoreChange
   const [scannerSample,setScannerSample] = useState('')
   const [scannerResult,setScannerResult] = useState('')
   const [printPreferences, setPrintPreferences] = useState<PrintPreferences>(() => getPrintPreferences(store.id))
+  const [savedPrintPreferences,setSavedPrintPreferences] = useState<PrintPreferences>(()=>getPrintPreferences(store.id))
+  const printDraftChanged = JSON.stringify(printPreferences) !== JSON.stringify(savedPrintPreferences)
   const [templateError, setTemplateError] = useState('')
   const fileRef = useRef<HTMLInputElement>(null)
   const portableFileRef = useRef<HTMLInputElement>(null)
@@ -205,7 +207,9 @@ function ScopedSettingsScreen({ store, authorizedStores = [store], onStoreChange
     const authorized = authorizedStores.find(item => item.id === next.id)
     if (!authorized) return
     setDebtReminderTemplate(getDebtReminderTemplate(authorized.id))
-    setPrintPreferences(getPrintPreferences(authorized.id))
+    const preferences=getPrintPreferences(authorized.id)
+    setPrintPreferences(preferences)
+    setSavedPrintPreferences(preferences)
     setTemplateError('')
     onStoreChange(authorized)
   }
@@ -249,8 +253,13 @@ function ScopedSettingsScreen({ store, authorizedStores = [store], onStoreChange
     finally{bitmap?.close();setLogoBusy(false)}
   }
   function saveCurrentPrintPreferences() {
-    try { savePrintPreferences(store.id, printPreferences); setSuccess('تم حفظ إعدادات الطباعة لهذا المحل على هذا الجهاز.'); setError('') }
-    catch (caught) { setError(caught instanceof Error ? caught.message : 'تعذر حفظ إعدادات الطباعة') }
+    setSuccess('');setError('')
+    try {
+      savePrintPreferences(store.id, printPreferences)
+      const saved=getPrintPreferences(store.id)
+      setSavedPrintPreferences(saved);setPrintPreferences(saved)
+      setSuccess('تم حفظ إعدادات الطباعة لهذا المحل على هذا الجهاز.')
+    } catch (caught) { setError(caught instanceof Error ? caught.message : 'تعذر حفظ إعدادات الطباعة') }
   }
   function printTestReceipt() {
     const win = window.open('', '_blank', 'width=420,height=640')
@@ -272,6 +281,7 @@ function ScopedSettingsScreen({ store, authorizedStores = [store], onStoreChange
     try {
       savePrintPreferences(store.id, defaults)
       setPrintPreferences(defaults)
+      setSavedPrintPreferences(defaults)
       setSuccess('تمت استعادة إعدادات الطباعة الافتراضية وحفظها لهذا الجهاز.')
       setError('')
     } catch (caught) {
@@ -690,7 +700,9 @@ function ScopedSettingsScreen({ store, authorizedStores = [store], onStoreChange
           </div>
         </div>
         <div className="mt-4 flex flex-wrap gap-2">
+          <p className="w-full text-sm text-[var(--ds-muted)]" role="status">{printDraftChanged?'توجد تعديلات غير محفوظة. المعاينة تعرض المسودة، والفواتير الفعلية تستخدم آخر إعداد محفوظ.':'إعدادات الطباعة المعروضة مطابقة للإعدادات المحفوظة.'}</p>
           <button type="button" className="ui-button ui-button-primary" disabled={logoBusy} onClick={saveCurrentPrintPreferences}>حفظ إعدادات الطباعة</button>
+          <button type="button" className="ui-button ui-button-secondary" disabled={logoBusy || !printDraftChanged} onClick={()=>{setPrintPreferences(savedPrintPreferences);setError('');setSuccess('تم تجاهل مسودة الطباعة دون تغيير الإعدادات المحفوظة.')}}>تجاهل تعديلات الطباعة غير المحفوظة</button>
           <button type="button" className="ui-button ui-button-secondary" onClick={printTestReceipt}>طباعة نموذج تجريبي</button>
           <button type="button" className="ui-button ui-button-secondary" disabled={logoBusy} onClick={resetPrintPreferences}>إعادة الإعدادات الافتراضية</button>
         </div>
@@ -808,11 +820,15 @@ function ScopedSettingsScreen({ store, authorizedStores = [store], onStoreChange
         <div className="mt-3 flex flex-wrap gap-2">
           <button type="button" className="ui-button ui-button-primary" onClick={saveReminderTemplate}>حفظ نص التذكير</button>
           <button type="button" className="ui-button ui-button-secondary" onClick={() => {
-            setDebtReminderTemplate(DEBT_REMINDER_DEFAULT_TEMPLATE)
-            saveDebtReminderTemplate(store.id, DEBT_REMINDER_DEFAULT_TEMPLATE)
-            setTemplateError('')
-            setSuccess('تمت استعادة رسالة التذكير الافتراضية وحفظها لهذا المحل')
-            setError('')
+            setSuccess('');setError('')
+            try {
+              saveDebtReminderTemplate(store.id, DEBT_REMINDER_DEFAULT_TEMPLATE)
+              setDebtReminderTemplate(DEBT_REMINDER_DEFAULT_TEMPLATE)
+              setTemplateError('')
+              setSuccess('تمت استعادة رسالة التذكير الافتراضية وحفظها لهذا المحل')
+            } catch(caught) {
+              setTemplateError(caught instanceof Error?caught.message:'تعذر استعادة رسالة التذكير. لم تتغير الرسالة المحفوظة.')
+            }
           }}>استعادة رسالة «السلام عليكم» الافتراضية</button>
         </div>
       </section>
@@ -889,7 +905,7 @@ function ScopedSettingsScreen({ store, authorizedStores = [store], onStoreChange
         {onSignOut && <button type="button" className="ui-button ui-button-secondary mt-4 w-full" onClick={onSignOut}>إنهاء الجلسة وتسجيل الخروج</button>}
       </section>
       {error && <p className="mt-4 rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-950/40 dark:text-red-200" role="alert">{error}</p>}
-      {success && <p className="mt-4 rounded-xl bg-emerald-50 px-3 py-2 text-sm text-emerald-800">{success}</p>}
+      {success && <p role="status" className="mt-4 rounded-xl bg-emerald-50 px-3 py-2 text-sm text-emerald-800">{success}</p>}
     </main>
   )
 }

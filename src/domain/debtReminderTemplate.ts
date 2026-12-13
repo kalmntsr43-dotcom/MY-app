@@ -10,7 +10,9 @@ function storageKey(storeId: string): string {
 
 export function getDebtReminderTemplate(storeId: string): string {
   try {
-    return localStorage.getItem(storageKey(storeId)) || DEBT_REMINDER_DEFAULT_TEMPLATE
+    if (!storeId.trim()) return DEBT_REMINDER_DEFAULT_TEMPLATE
+    const saved=localStorage.getItem(storageKey(storeId))
+    return saved && !validateDebtReminderTemplate(saved) ? saved : DEBT_REMINDER_DEFAULT_TEMPLATE
   } catch {
     return DEBT_REMINDER_DEFAULT_TEMPLATE
   }
@@ -30,6 +32,7 @@ export function validateDebtReminderTemplate(template: string): string | null {
 }
 
 export function saveDebtReminderTemplate(storeId: string, template: string): void {
+  if (!storeId.trim()) throw new Error('معرف المحل غير صالح؛ لم نحفظ نص التذكير.')
   const error = validateDebtReminderTemplate(template)
   if (error) throw new Error(error)
   localStorage.setItem(storageKey(storeId), template.trim())
@@ -40,8 +43,6 @@ export function buildDebtReminderMessage(template: string, values: {
   storeName: string
   balance: string
 }): string {
-  return template
-    .replaceAll('{customerName}', values.customerName)
-    .replaceAll('{storeName}', values.storeName)
-    .replaceAll('{balance}', values.balance)
+  // Substitute only the original template tokens, never tokens appearing in customer or shop names.
+  return template.replace(/\{(customerName|storeName|balance)\}/g,(_token,key: keyof typeof values)=>values[key])
 }

@@ -48,6 +48,15 @@ describe('debt reminder templates', () => {
     expect(validateDebtReminderTemplate(`{customerName} {storeName} {balance} ${'كلمة '.repeat(110)}`)).toContain('500 حرف')
   })
 
+  it('ignores invalid persisted text and rejects a missing store scope',()=>{
+    values.set('daftar-debt-reminder-template:store-1','رسالة بلا مبلغ')
+    expect(getDebtReminderTemplate('store-1')).toBe(DEBT_REMINDER_DEFAULT_TEMPLATE)
+    expect(()=>saveDebtReminderTemplate('',DEBT_REMINDER_DEFAULT_TEMPLATE)).toThrow()
+    expect(getDebtReminderTemplate('')).toBe(DEBT_REMINDER_DEFAULT_TEMPLATE)
+  })
+  it('does not substitute tokens inside actual names',()=>{
+    expect(buildDebtReminderMessage('{customerName} - {storeName} - {balance}',{customerName:'اسم {balance}',storeName:'متجر {customerName}',balance:'100'})).toBe('اسم {balance} - متجر {customerName} - 100')
+  })
   it('fills the fixed tokens without changing the merchant wording', () => {
     expect(buildDebtReminderMessage('أهلاً {customerName}، من {storeName}: {balance}', {
       customerName: 'أحمد', storeName: 'متجر النور', balance: '5,000 ر.ي',
