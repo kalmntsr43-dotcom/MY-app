@@ -151,7 +151,7 @@ export default function PharmacyScreen({ store, offline = false }: { store: Stor
   return (
     <div className="ph" dir="rtl">
       <div className="ph-stack">
-        <header className="ph-row">
+        <header className={`ph-row ${pathname === '/' ? 'ph-home-header' : 'ph-screen-header'}`}>
           <div>
             <h1>{headings[pathname]}</h1>
             <small>
