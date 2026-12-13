@@ -473,7 +473,7 @@ export default function App() {
           تنتهي صلاحية حسابك خلال {access.remainingDays} أيام. يمكنك تمديد الاشتراك بكود التفعيل قبل انتهائه.
         </div>
       )}
-      <div dir="rtl" className="border-b border-[var(--ds-line)] bg-ds-surface px-4 py-3 text-center text-ds-ink shadow-[0_2px_8px_rgba(15,34,56,0.025)]">
+      <div id="account-activation-panel" dir="rtl" className="border-b border-[var(--ds-line)] bg-ds-surface px-4 py-3 text-center text-ds-ink shadow-[0_2px_8px_rgba(15,34,56,0.025)]">
         <button type="button" onClick={() => { setShowActivation((value) => !value); setActivationError(""); }} className="text-sm font-bold text-ds-ink underline underline-offset-4">
           {showActivation ? "إخفاء حقل كود التفعيل" : "لدي كود تفعيل أو أريد تمديد الاشتراك"}
         </button>
@@ -496,7 +496,7 @@ export default function App() {
         )}
         {showActivation && activationError && <p role="alert" className="mx-auto mt-2 max-w-xl rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">{activationError}</p>}
       </div>
-      <Suspense fallback={<LoadingScreen />}><ShopWorkspace key={sessionUserId} /></Suspense>
+      <Suspense fallback={<LoadingScreen />}><ShopWorkspace key={sessionUserId} accountAccess={access} onOpenActivation={()=>{setShowActivation(true);setActivationError("");document.getElementById("account-activation-panel")?.scrollIntoView({block:"start"})}} /></Suspense>
     </>
   );
 }

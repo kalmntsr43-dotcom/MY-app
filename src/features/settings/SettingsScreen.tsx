@@ -21,6 +21,7 @@ import {
   validatePortableOfflineBackup,
   type PortableOfflineBackup,
 } from '../../data/portableOfflineBackup'
+import type { AccessState } from '../../accessGuard'
 import type { Store } from '../../domain/types'
 import { comparePortableArchiveToOwnedCloud, registerLegacyReview, type LegacyReviewReceipt } from '../../data/legacyReconciliationRuntime'
 import type { LegacyComparisonReport } from '../../data/legacyReconciliation'
@@ -43,6 +44,8 @@ interface Props {
   layoutMode?: 'phone' | 'desktop'
   onLayoutModeChange?: (mode: 'phone' | 'desktop') => void
   onSignOut?: () => void
+  accountAccess?: AccessState
+  onOpenActivation?: () => void
 }
 
 export function SettingsScreen(props: Props) {
@@ -101,7 +104,7 @@ function SyncStatusPanel({ store }: { store: Store }) {
   </section>
 }
 
-function ScopedSettingsScreen({ store, authorizedStores = [store], onStoreChange, onMembershipChanged, themeMode, onThemeChange, layoutMode, onLayoutModeChange, onSignOut }: Props) {
+function ScopedSettingsScreen({ store, authorizedStores = [store], onStoreChange, onMembershipChanged, themeMode, onThemeChange, layoutMode, onLayoutModeChange, onSignOut, accountAccess, onOpenActivation }: Props) {
   const inventoryPreferences = useInventoryPreferences(store.id)
   const availableSections = sections.filter(section=>section.id !== 'inventory-settings' || store.activity !== 'pharmacy')
   const saleLayout = useSaleLayout(store.id)
@@ -818,6 +821,16 @@ function ScopedSettingsScreen({ store, authorizedStores = [store], onStoreChange
         <h2 className="font-bold">الحساب والأمان</h2>
         <p className="mt-2 text-sm">{store.name} · {({owner:'مالك',manager:'مدير',cashier:'كاشير'})[store.role]}</p>
         <p className="mt-2 text-sm text-[var(--ds-muted)]">إدارة صلاحية الحساب والاشتراك تتم عبر مسار التحقق المعتمد. لا يمكن تغيير صلاحية الحساب محلياً.</p>
+        <div className="settings-extra-control">
+          <h3 className="font-bold">الاشتراك والتجربة</h3>
+          {accountAccess?.isAllowed ? <dl className="settings-status-grid">
+            <div><dt>آخر حالة متحقق منها</dt><dd>{accountAccess.accessMode==='trial'?'تجربة مجانية':'اشتراك فعّال'}</dd></div>
+            <div><dt>الأيام المتبقية عند التحقق</dt><dd>{accountAccess.remainingDays}</dd></div>
+            {accountAccess.subscriptionUntil && <div><dt>نهاية الاشتراك</dt><dd>{new Date(accountAccess.subscriptionUntil).toLocaleDateString('ar-YE')}</dd></div>}
+          </dl> : <p className="text-sm text-[var(--ds-muted)]">حالة الاشتراك غير متاحة هنا. لا يُستنتج منها السماح بالدخول.</p>}
+          {onOpenActivation && <button type="button" className="ui-button ui-button-primary" onClick={onOpenActivation}>تفعيل أو تمديد الاشتراك</button>}
+          <p className="text-sm text-[var(--ds-muted)]">الاشتراك الشهري 30 يوماً والسنوي 365 يوماً حسب الكود الصادر من الإدارة. لا يوجد خصم تلقائي، ولا يتم تعديل الصلاحية من إعدادات الجهاز.</p>
+        </div>
         {onSignOut && <button type="button" className="ui-button ui-button-secondary mt-4 w-full" onClick={onSignOut}>إنهاء الجلسة وتسجيل الخروج</button>}
       </section>
       {error && <p className="mt-4 rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-950/40 dark:text-red-200" role="alert">{error}</p>}
