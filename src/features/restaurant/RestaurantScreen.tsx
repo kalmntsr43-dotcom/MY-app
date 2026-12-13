@@ -1,4 +1,5 @@
 import { resolveRestaurantAttempt, type RestaurantAttempt } from './restaurantSubmission'
+import { formatPortionCount } from './restaurantPresentation'
 import { DepthIcon } from '../../components/ui'
 import { useSearchParams } from 'react-router-dom'
 import { useDialogFocus } from '../../components/useDialogFocus'
@@ -583,7 +584,7 @@ export function RestaurantScreen({ store }: Props) {
               {posItems.length === 0 && <p role="status" className="p-4 text-sm text-slate-500">لا توجد أصناف مطابقة.</p>}
               <div className="menu-items">
                 {posItems.map((item) => <article key={item.id} className="rounded-2xl border border-slate-200 p-3">
-                  <div className="mb-3 flex items-center justify-between gap-2"><div><h3 className="font-black text-ds-ink">{item.name}</h3>{item.category && <p className="mt-0.5 text-xs text-slate-500">{item.category}</p>}</div><span className="text-xs font-bold text-slate-400">{item.portions.length} حصص</span></div>
+                  <div className="mb-3 flex items-center justify-between gap-2"><div><h3 className="font-black text-ds-ink">{item.name}</h3>{item.category && <p className="mt-0.5 text-xs text-slate-500">{item.category}</p>}</div><span className="text-xs font-bold text-[var(--ds-muted)]">{formatPortionCount(item.portions.length)}</span></div>
                   <div className="portion-choices">
                     {item.portions.map((portion) => <button key={portion.id} type="button" disabled={busy || !!pendingOrderAttempt} onClick={() => choosePortion(item, portion)} className="flex min-h-[76px] flex-col items-center justify-center gap-1 rounded-xl border border-emerald-200 bg-emerald-50/60 p-2 text-center transition hover:border-emerald-700 hover:bg-emerald-100 active:scale-[.98] disabled:opacity-50 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-100">
                       <span className="font-extrabold text-ds-ink">{portion.label}</span><strong className="text-sm tabular-nums text-ds-action">{money(portion.priceYer)}</strong><span className="text-[11px] font-bold text-slate-500">+ أضف للسلة</span>

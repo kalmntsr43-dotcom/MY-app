@@ -193,6 +193,25 @@ try{
       const afterCash=await must(service.from('cash_movements').select('id,amount,movement_type').eq('store_id',store.id))
       assert.deepEqual(afterCash,remote)
       console.log('PASS Stage 4: manual restaurant retry of confirmed receipt; no automatic replay, duplicate order, sale or cash movement.')
+      phase='mobile restaurant portion count contrast'
+      await page.setViewportSize({width:390,height:844})
+      const countLabel=page.getByText('حصة واحدة',{exact:true})
+      await countLabel.waitFor()
+      const originalDark=await page.evaluate(()=>document.documentElement.classList.contains('dark'))
+      for(const dark of [false,true]){
+        await page.evaluate(dark=>document.documentElement.classList.toggle('dark',dark),dark)
+        const result=await countLabel.evaluate(el=>{
+          const rgb=s=>{const m=s.match(/^rgb\((\d+),\s*(\d+),\s*(\d+)\)$/);if(!m)throw Error('Expected opaque RGB: '+s);return m.slice(1).map(Number)}
+          const lum=a=>a.map(x=>x/255).map(x=>x<=0.04045?x/12.92:((x+0.055)/1.055)**2.4).reduce((s,x,i)=>s+x*[0.2126,0.7152,0.0722][i],0)
+          const fg=lum(rgb(getComputedStyle(el).color))
+          const backgrounds=['--ds-canvas','--ds-surface','--ds-surface-soft'].map(token=>lum(rgb((()=>{const probe=document.createElement('span');probe.style.color='var('+token+')';document.body.append(probe);const c=getComputedStyle(probe).color;probe.remove();return c})())))
+          return {dark:document.documentElement.classList.contains('dark'),ratio:Math.min(...backgrounds.map(bg=>(Math.max(fg,bg)+0.05)/(Math.min(fg,bg)+0.05)))}
+        })
+        assert.equal(result.dark,dark)
+        assert.ok(result.ratio>=4.5,JSON.stringify(result))
+        console.log('PASS mobile restaurant portion label contrast',JSON.stringify(result))
+      }
+      await page.evaluate(dark=>document.documentElement.classList.toggle('dark',dark),originalDark)
     }
     assert.deepEqual(errors,[])
     await context.close()
