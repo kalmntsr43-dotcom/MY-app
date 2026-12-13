@@ -433,7 +433,7 @@ function ScopedQuickSaleScreen({ store }: Props) {
     setAddingCustomer(false)
     setShowCustomer(Boolean(customerId))
     if (cashPaid !== '' || creditPaid !== '') {
-      setPaymentMode(Number(creditPaid) > 0 ? Number(cashPaid) > 0 ? 'split' : 'credit' : 'cash')
+      setPaymentMode(Number(creditPaid) > 0 && Number(cashPaid) === 0 && Number(creditPaid) === total ? 'credit' : 'split')
     } else if (creditEntry) {
       setPaymentMode('credit')
       setCashPaid('0'); setCreditPaid(String(total))
@@ -697,13 +697,7 @@ function ScopedQuickSaleScreen({ store }: Props) {
           </div>
         </div>
       </header>
-      <div className="sale-layout" data-sale-layout={saleLayout}>
-        <section>
-          {lines.length > 0 && (
-            <button type="button" className="sale-review ui-button ui-button-secondary mb-3 w-full" onClick={() => { const cart = document.getElementById('quick-sale-cart'); cart?.scrollIntoView({ block: 'start' }); cart?.focus({ preventScroll: true }) }}>
-              مراجعة السلة · {lines.length} بند · {formatMoney(total)}
-            </button>
-          )}
+      <div className="quick-sale-toolbar mt-3">
           <div className="mb-3">
             {!paymentOpen && <BarcodeScanner label="تصوير الباركود" onResult={handleBarcode} onError={(message) => setError(message)} />}
             {error && <p className="mt-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800 dark:border-red-800 dark:bg-red-950/40 dark:text-red-200" role="alert">{error}</p>}
@@ -714,6 +708,14 @@ function ScopedQuickSaleScreen({ store }: Props) {
             )}
           </div>
           <div className="sale-search flex items-center gap-2"><Search size={20} aria-hidden="true" /><input id="pos-product-search" className="quick-sale-search ui-field !min-h-[58px] flex-1 text-sm" placeholder="بحث عن منتج أو باركود..." aria-label="بحث المنتجات بالاسم أو الباركود" aria-controls="pos-product-results" aria-describedby="pos-product-count" value={search} onChange={(event) => { setSearch(event.target.value); setVisiblePages(1) }} />{search && <button type="button" className="ui-button ui-button-secondary shrink-0" onClick={() => { setSearch(""); setVisiblePages(1) }} aria-label="مسح البحث">مسح</button>}</div>
+      </div>
+      <div className="sale-layout" data-sale-layout={saleLayout}>
+        <section className="quick-sale-catalog-pane">
+          {lines.length > 0 && (
+            <button type="button" className="sale-review ui-button ui-button-secondary mb-3 w-full" onClick={() => { const cart = document.getElementById('quick-sale-cart'); cart?.scrollIntoView({ block: 'start' }); cart?.focus({ preventScroll: true }) }}>
+              مراجعة السلة · {lines.length} بند · {formatMoney(total)}
+            </button>
+          )}
           <div className="mb-3 mt-4 flex items-center justify-between gap-2 px-1">
             <p className="text-sm font-bold text-slate-700">{search.trim() ? 'نتائج البحث' : 'منتجات المحل'} <span id="pos-product-count" className="font-normal text-slate-500" aria-live="polite" aria-atomic="true">({filtered.length})</span></p>
           </div>
@@ -751,20 +753,20 @@ function ScopedQuickSaleScreen({ store }: Props) {
 
         <aside id="quick-sale-cart" tabIndex={-1} className="quick-sale-cart min-w-0 scroll-mt-24 border p-4 lg:sticky lg:top-24 lg:self-start">
           <div className="flex items-center justify-between gap-3">
-            <h2 className="flex items-center gap-2 text-base font-black text-[var(--ds-ink)]"><DepthIcon icon={Wallet} kind="collect" size="metric" />سلة البيع</h2>
+            <h2 className="flex items-center gap-2 text-base font-black text-[var(--ds-ink)]"><DepthIcon icon={Wallet} kind="collect" size="metric" />الفاتورة</h2>
             <span className="rounded-lg bg-[var(--control-soft)] px-3 py-1.5 text-xs font-extrabold text-[var(--control-primary)]">{lines.length} أصناف</span>
           </div>
           {lines.length === 0 ? (
             <p className="mt-3 rounded-xl border border-dashed border-[var(--ds-line)] bg-[var(--ds-surface-soft)] py-9 text-center text-sm text-[var(--ds-muted)]"><ShoppingBasket className="mx-auto mb-2" size={28} aria-hidden="true" />السلة فارغة</p>
           ) : (
-            <div className="mt-3 space-y-3">
+            <div className="quick-sale-lines mt-3 space-y-3">
               {lines.map((line, index) => (
-                <div key={`${line.product.id}:${line.variantId ?? 'base'}:${line.unit}`} className="rounded-xl border border-[var(--ds-line)] bg-[var(--ds-surface-soft)] p-3">
+                <div key={`${line.product.id}:${line.variantId ?? 'base'}:${line.unit}`} className="quick-sale-line rounded-xl border border-[var(--ds-line)] bg-[var(--ds-surface-soft)] p-3">
                   <div className="flex items-start justify-between gap-2">
                     <span className="min-w-0 break-words text-sm font-extrabold text-slate-900 dark:text-slate-100">{line.product.name}{line.variantLabel ? <span className="mt-1 block text-xs font-bold text-[var(--control-primary)]">{line.variantLabel}</span> : null}{!line.variantId && line.product.attributes && Object.keys(line.product.attributes).length > 0 ? <span className="mt-1 block text-[10px] font-medium text-slate-500">{formatAttributeEntries(line.product.attributes).join(' · ')}</span> : null}</span>
                     <button type="button" className="ui-button ui-button-danger shrink-0 !min-h-11 !px-2 text-xs" onClick={() => setLines((current) => current.filter((_, lineIndex) => lineIndex !== index))}>حذف</button>
                   </div>
-                  <div className="mt-3 grid grid-cols-3 gap-2">
+                  <div className="quick-sale-line-fields mt-3 grid grid-cols-3 gap-2">
                     <label className="min-w-0 text-[10px] font-bold text-slate-500 dark:text-slate-400">الكمية
                     <input type="number" min="1" aria-label={`كمية ${line.product.name}`} className="ui-field mt-1 text-sm" value={line.quantity} onChange={(event) => updateLine(index, { quantity: Math.max(1, Number(event.target.value) || 1) })} />
                     </label>
@@ -800,6 +802,7 @@ function ScopedQuickSaleScreen({ store }: Props) {
                     <input inputMode="numeric" aria-label={`سعر وحدة ${line.product.name}`} className="ui-field mt-1 text-sm" value={line.unitPrice} onChange={(event) => updateLine(index, { unitPrice: (() => { try { return parseIntegerAmount(event.target.value) } catch { return 0 } })() })} />
                     </label>
                   </div>
+                  <p className="mt-2 text-sm font-extrabold tabular-nums text-ds-ink">{formatMoney(line.quantity * line.unitPrice)}</p>
                   {line.unit === (line.product.unit === 'gram' ? 'kilogram' : 'piece') && line.unitPrice < line.product.lastKnownCost && (
                     <p className="mt-2 text-xs font-bold text-[var(--danger)]">تحذير: سعر البيع أقل من التكلفة المعروفة</p>
                   )}
@@ -810,7 +813,7 @@ function ScopedQuickSaleScreen({ store }: Props) {
           )}
 
           {lines.length > 0 && (
-            <div className="mt-4 space-y-3">
+            <div className="quick-sale-paybar mt-4 space-y-3">
               <div className="quick-sale-total min-w-0 border p-4">
                 <p className="text-xs font-bold text-slate-600 dark:text-slate-300">المبلغ المطلوب</p>
                 <p className="mt-1 break-words text-2xl font-black tabular-nums text-[var(--ds-ink)]">{formatMoney(total)}</p>
