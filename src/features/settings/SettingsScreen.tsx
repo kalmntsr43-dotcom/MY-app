@@ -27,7 +27,7 @@ import { comparePortableArchiveToOwnedCloud, registerLegacyReview, type LegacyRe
 import type { LegacyComparisonReport } from '../../data/legacyReconciliation'
 import { createAuthorizedRecoveryBackup, createAuthorizedPortableBackup, restoreAuthorizedDeviceRecovery } from '../../data/deviceRecoveryRuntime'
 import { DEBT_REMINDER_DEFAULT_TEMPLATE, buildDebtReminderMessage, saveDebtReminderTemplate, getDebtReminderTemplate, validateDebtReminderTemplate } from '../../domain/debtReminderTemplate'
-import { buildReceiptPrintCss, DEFAULT_PRINT_PREFERENCES, getPrintPreferences, savePrintPreferences, receiptFooter, defaultReceiptFooter, MAX_RECEIPT_FOOTER_LENGTH, type PrintPreferences } from '../../domain/printPreferences'
+import { buildReceiptPrintCss, DEFAULT_PRINT_PREFERENCES, getPrintPreferences, savePrintPreferences, receiptFooter, defaultReceiptFooter, MAX_RECEIPT_FOOTER_LENGTH, MAX_RECEIPT_PHONE_LENGTH, MAX_RECEIPT_ADDRESS_LENGTH, receiptContactLines, type PrintPreferences } from '../../domain/printPreferences'
 
 import type { ThemeMode } from '../../components/appearance'
 import { StaffMembershipsPanel } from './StaffMembershipsPanel'
@@ -57,7 +57,7 @@ const sections = [
   { id: 'shop-settings', label: 'إدارة المحل', description: 'المحل الحالي والمحلات المتاحة والنشاط', Icon: StoreIcon, kind: 'products' },
   { id: 'sale-settings', label: 'البيع والكاشير', description: 'موضع الفاتورة وطريقة عرض الأصناف أثناء البيع', Icon: ShoppingCart, kind: 'sale' },
   { id: 'inventory-settings', label: 'المخزون والجرد', description: 'عرض النواقص وترتيب الأصناف وحد التنبيه المقترح', Icon: Boxes, kind: 'stock' },
-  { id: 'print-settings', label: 'الطباعة والأجهزة', description: 'مقاس الإيصال وحجم الخط وتجربة الطباعة', Icon: Printer, kind: 'purchase' },
+  { id: 'print-settings', label: 'الطباعة والأجهزة', description: 'مقاس الإيصال وبيانات التواصل والتذييل وتجربة الطباعة', Icon: Printer, kind: 'purchase' },
   { id: 'staff-access', label: 'الموظفون والصلاحيات', description: 'الدور والعضويات ودعوات الانضمام', Icon: Users, kind: 'menu' },
   { id: 'report-details-settings', label: 'عرض التقارير', description: 'الملخصات والتفاصيل المالية والمخزون', Icon: BarChart3, kind: 'menu' },
   { id: 'daily-reminders', label: 'التذكيرات', description: 'نص رسائل الديون عبر واتساب أو SMS', Icon: MessageCircle, kind: 'credit' },
@@ -234,7 +234,7 @@ function ScopedSettingsScreen({ store, authorizedStores = [store], onStoreChange
     const printCss = buildReceiptPrintCss(printPreferences)
     const footer = receiptFooter(printPreferences, defaultReceiptFooter(store.activity))
     win.document.write(`<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>نموذج طباعة</title><style>${printCss}</style></head><body>
-      <h1>${escapeHtml(store.name)}</h1><p class="muted">نموذج تجريبي لإعداد الطابعة</p>
+      <h1>${escapeHtml(store.name)}</h1>${receiptContactLines(printPreferences).map(line=>`<p class="muted">${escapeHtml(line)}</p>`).join('')}<p class="muted">نموذج تجريبي لإعداد الطابعة</p>
       <table><thead><tr><th>البيان</th><th>الكمية</th><th>المبلغ</th></tr></thead><tbody><tr><td>صنف تجريبي</td><td>1 حبة</td><td>1,000 ر.ي</td></tr></tbody></table>
       <div class="totals"><div class="line grand"><span>الإجمالي</span><strong>1,000 ر.ي</strong></div></div>
       ${footer ? `<p class="muted receipt-custom-footer">${escapeHtml(footer)}</p>` : ''}
@@ -629,6 +629,16 @@ function ScopedSettingsScreen({ store, authorizedStores = [store], onStoreChange
           </label>
         </div>
         <div className="settings-extra-control">
+          <h3 className="font-bold">بيانات التواصل على الفاتورة</h3>
+          <p className="text-sm text-[var(--ds-muted)]">بيانات اختيارية لفواتير العملاء المطبوعة على هذا الجهاز، لا تغير اسم المحل أو هوية الحساب المعتمدة. تترك الحقول الفارغة مخفية.</p>
+          <label className="block font-bold">هاتف المحل على الفاتورة
+            <input className="ui-field mt-2" type="tel" dir="ltr" maxLength={MAX_RECEIPT_PHONE_LENGTH} value={printPreferences.receiptPhone??''} onChange={event=>setPrintPreferences(current=>({...current,receiptPhone:event.target.value}))} />
+          </label>
+          <label className="block font-bold">عنوان المحل على الفاتورة
+            <input className="ui-field mt-2" maxLength={MAX_RECEIPT_ADDRESS_LENGTH} value={printPreferences.receiptAddress??''} onChange={event=>setPrintPreferences(current=>({...current,receiptAddress:event.target.value}))} />
+          </label>
+        </div>
+        <div className="settings-extra-control">
           <h3 className="font-bold">عبارة أسفل الفاتورة</h3>
           <p className="text-sm text-[var(--ds-muted)]">تظهر العبارة في فواتير البيع المطبوعة وإيصال المطعم للعميل. اتركها فارغة لإخفائها. لا تغير مستندات الحسابات أو تذاكر المطبخ أو ملفات PDF التي تُنشأ للمشاركة مباشرة.</p>
           <label className="block font-bold">نص تذييل الفاتورة
@@ -638,7 +648,7 @@ function ScopedSettingsScreen({ store, authorizedStores = [store], onStoreChange
           <div className="settings-receipt-stage">
             <p className="text-sm font-bold">معاينة تجريبية · {printPreferences.paperWidth === 'a4' ? 'A4' : printPreferences.paperWidth === '58mm' ? '58 مم' : '80 مم'}</p>
             <div className="settings-receipt-sample" data-paper={printPreferences.paperWidth} data-font={printPreferences.fontSize}>
-              <strong>{store.name}</strong><p>فاتورة تجريبية</p>
+              <strong>{store.name}</strong>{receiptContactLines(printPreferences).map((line,index)=><p key={index} className="settings-receipt-contact">{line}</p>)}<p>فاتورة تجريبية</p>
               <div className="settings-receipt-line"><span>صنف تجريبي × 1</span><b>1,000 ر.ي</b></div>
               <div className="settings-receipt-line"><b>الإجمالي</b><b>1,000 ر.ي</b></div>
               {receiptFooter(printPreferences,defaultReceiptFooter(store.activity)) && <p className="settings-receipt-footer">{receiptFooter(printPreferences,defaultReceiptFooter(store.activity))}</p>}

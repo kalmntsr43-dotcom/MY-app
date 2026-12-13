@@ -1,10 +1,20 @@
 export type ReceiptPaperWidth = '58mm' | '80mm' | 'a4'
 export type ReceiptFontSize = 'small' | 'normal' | 'large'
-export interface PrintPreferences { paperWidth: ReceiptPaperWidth; fontSize: ReceiptFontSize; receiptFooter?: string }
+export interface PrintPreferences { paperWidth: ReceiptPaperWidth; fontSize: ReceiptFontSize; receiptFooter?: string; receiptPhone?: string; receiptAddress?: string }
 export const DEFAULT_PRINT_PREFERENCES: PrintPreferences = { paperWidth: '80mm', fontSize: 'normal' }
 export const MAX_RECEIPT_FOOTER_LENGTH = 120
 function validFooter(value: unknown): value is string {
   return typeof value === 'string' && value.length <= MAX_RECEIPT_FOOTER_LENGTH && !/[\u0000-\u001f\u007f]/.test(value)
+}
+export const MAX_RECEIPT_PHONE_LENGTH = 40
+export const MAX_RECEIPT_ADDRESS_LENGTH = 100
+function validContact(value: unknown, limit: number): value is string {
+  return typeof value === 'string' && value.length <= limit && !/[\u0000-\u001f\u007f]/.test(value)
+}
+export function receiptContactLines(preferences: PrintPreferences): string[] {
+  const phone = validContact(preferences.receiptPhone, MAX_RECEIPT_PHONE_LENGTH) ? preferences.receiptPhone.trim() : ''
+  const address = validContact(preferences.receiptAddress, MAX_RECEIPT_ADDRESS_LENGTH) ? preferences.receiptAddress.trim() : ''
+  return [phone ? 'هاتف: '+phone : '',address ? 'العنوان: '+address : ''].filter(Boolean)
 }
 export function receiptFooter(preferences: PrintPreferences, fallback: string): string {
   return validFooter(preferences.receiptFooter) ? preferences.receiptFooter.trim() : fallback
@@ -22,6 +32,8 @@ function normalize(value: unknown): PrintPreferences {
     paperWidth: PAPER_WIDTHS.has(candidate.paperWidth as ReceiptPaperWidth) ? candidate.paperWidth as ReceiptPaperWidth : DEFAULT_PRINT_PREFERENCES.paperWidth,
     fontSize: FONT_SIZES.has(candidate.fontSize as ReceiptFontSize) ? candidate.fontSize as ReceiptFontSize : DEFAULT_PRINT_PREFERENCES.fontSize,
     ...(validFooter(candidate.receiptFooter) ? { receiptFooter: candidate.receiptFooter.trim() } : {}),
+    ...(validContact(candidate.receiptPhone, MAX_RECEIPT_PHONE_LENGTH) ? { receiptPhone: candidate.receiptPhone.trim() } : {}),
+    ...(validContact(candidate.receiptAddress, MAX_RECEIPT_ADDRESS_LENGTH) ? { receiptAddress: candidate.receiptAddress.trim() } : {}),
   }
 }
 /** Printer width is device-specific, so preferences stay local to this device and store. */
@@ -34,6 +46,7 @@ export function savePrintPreferences(storeId: string, preferences: PrintPreferen
   if (!storeId.trim()) throw new Error('معرف المحل غير صالح؛ لم نحفظ إعدادات الطباعة.')
   if (!PAPER_WIDTHS.has(preferences.paperWidth) || !FONT_SIZES.has(preferences.fontSize)) throw new Error('إعدادات الطباعة غير صالحة.')
   if (preferences.receiptFooter !== undefined && !validFooter(preferences.receiptFooter)) throw new Error('عبارة الفاتورة غير صالحة؛ اكتب عبارة من سطر واحد لا تتجاوز 120 حرفاً.')
+  if ((preferences.receiptPhone !== undefined && !validContact(preferences.receiptPhone, MAX_RECEIPT_PHONE_LENGTH)) || (preferences.receiptAddress !== undefined && !validContact(preferences.receiptAddress, MAX_RECEIPT_ADDRESS_LENGTH))) throw new Error('راجع بيانات التواصل؛ يجب أن يكون كل حقل سطراً واحداً ضمن الحد المسموح.')
   localStorage.setItem(storageKey(storeId), JSON.stringify(normalize(preferences)))
 }
 export function buildReceiptPrintCss(preferences: PrintPreferences): string {

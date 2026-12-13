@@ -22,7 +22,7 @@ import { findProductBarcodeMatch } from './barcodeLookup'
 import { filterPosProducts } from './posSearch'
 import { normalizeYemenPhone } from '../../domain/phone'
 import { createArabicPdf, sharePdfViaSystem, sharePdfViaWhatsApp } from '../../domain/pdfShare'
-import { buildReceiptPrintCss, getPrintPreferences, receiptFooter, defaultReceiptFooter } from '../../domain/printPreferences'
+import { buildReceiptPrintCss, getPrintPreferences, receiptFooter, defaultReceiptFooter, receiptContactLines } from '../../domain/printPreferences'
 
 function formatAttributeEntries(attributes?: Record<string, unknown>): string[] {
   if (!attributes) return []
@@ -486,7 +486,7 @@ function ScopedQuickSaleScreen({ store }: Props) {
       return `<tr><td>${escapeHtml(product?.name ?? line.productId)}${line.variantLabelSnapshot ? ` · ${escapeHtml(line.variantLabelSnapshot)}` : ''}</td><td>${line.enteredQuantity} ${saleUnitLabel(line.enteredUnit)}</td><td>${formatMoney(line.lineTotal)}</td></tr>`
     }).join('')
     win.document.write(`<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${receiptTitle}</title><style>${printCss}</style></head><body>
-      <h1>${escapeHtml(store.name)}</h1><p class="muted">${receiptTitle} · رقم ${escapeHtml(sale.id.slice(0, 8))}</p><p class="muted">التاريخ: ${escapeHtml(sale.dateKey)}</p>
+      <h1>${escapeHtml(store.name)}</h1>${receiptContactLines(preferences).map(line=>`<p class="muted">${escapeHtml(line)}</p>`).join('')}<p class="muted">${receiptTitle} · رقم ${escapeHtml(sale.id.slice(0, 8))}</p><p class="muted">التاريخ: ${escapeHtml(sale.dateKey)}</p>
       ${sale.status === 'cancelled' ? '<p class="cancelled">هذه الفاتورة ملغاة ولا تمثل عملية بيع سارية.</p>' : ''}
       <table><thead><tr><th>الصنف</th><th>الكمية</th><th>الإجمالي</th></tr></thead><tbody>${rows}</tbody></table>
       <div class="totals"><div class="line"><span>الإجمالي قبل الخصم</span><strong>${formatMoney(sale.subtotal)}</strong></div><div class="line"><span>الخصم</span><strong>${formatMoney(sale.discount)}</strong></div><div class="line grand"><span>الصافي</span><strong>${formatMoney(sale.total)}</strong></div><div class="line"><span>المدفوع نقداً</span><strong>${formatMoney(sale.cashPaid)}</strong></div><div class="line"><span>المتبقي على الحساب</span><strong>${formatMoney(sale.creditPaid)}</strong></div></div>

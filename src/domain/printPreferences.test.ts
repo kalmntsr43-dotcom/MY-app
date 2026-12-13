@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { DEFAULT_PRINT_PREFERENCES, buildA4StatementPrintCss, buildReceiptPrintCss, getPrintPreferences, savePrintPreferences, receiptFooter, defaultReceiptFooter } from './printPreferences'
+import { DEFAULT_PRINT_PREFERENCES, buildA4StatementPrintCss, buildReceiptPrintCss, getPrintPreferences, savePrintPreferences, receiptFooter, defaultReceiptFooter, receiptContactLines } from './printPreferences'
 const originalLocalStorage = globalThis.localStorage
 beforeEach(() => {
   const values = new Map<string, string>()
@@ -59,5 +59,19 @@ describe('customer receipt footer', () => {
   it('ignores malformed stored footer values rather than hiding the legacy default', () => {
     localStorage.setItem('daftar-print-preferences-v1:shop',JSON.stringify({...DEFAULT_PRINT_PREFERENCES,receiptFooter:42}))
     expect(receiptFooter(getPrintPreferences('shop'),'default')).toBe('default')
+  })
+})
+
+describe('customer receipt contact details',()=>{
+  it('preserves old receipts and saves optional contact fields separately by shop',()=>{
+    expect(receiptContactLines(getPrintPreferences('a'))).toEqual([])
+    savePrintPreferences('a',{...DEFAULT_PRINT_PREFERENCES,receiptPhone:' 777123456 ',receiptAddress:' صنعاء - شارع تجريبي '})
+    expect(receiptContactLines(getPrintPreferences('a'))).toEqual(['هاتف: 777123456','العنوان: صنعاء - شارع تجريبي'])
+    expect(receiptContactLines(getPrintPreferences('b'))).toEqual([])
+    expect(()=>savePrintPreferences('a',{...DEFAULT_PRINT_PREFERENCES,receiptAddress:'x'.repeat(101)})).toThrow()
+    expect(()=>savePrintPreferences('a',{...DEFAULT_PRINT_PREFERENCES,receiptPhone:'x\ny'})).toThrow()
+    expect(getPrintPreferences('a').receiptPhone).toBe('777123456')
+    savePrintPreferences('a',DEFAULT_PRINT_PREFERENCES)
+    expect(receiptContactLines(getPrintPreferences('a'))).toEqual([])
   })
 })
