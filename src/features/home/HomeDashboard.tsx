@@ -59,6 +59,7 @@ export function HomeDashboard({ store }: Props) {
   const [data, setData] = useState<DashboardData>(emptyData)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [today] = useState(() => dayLabel.format(new Date()))
   const [reloadKey, setReloadKey] = useState(0)
 
   useEffect(() => {
@@ -114,7 +115,7 @@ export function HomeDashboard({ store }: Props) {
           <p className="text-xs font-semibold text-[var(--ds-muted)]">أهلاً بك في {restaurant ? 'مطعمك' : 'محلك'}</p>
           <h1 className="mt-1 break-words text-lg font-black text-[var(--ds-ink)] sm:text-xl">{store.name}</h1>
         </div>
-        <span className="home-activity-label"><CalendarDays size={17} aria-hidden="true" />{dayLabel.format(new Date())}</span>
+        <span className="home-activity-label"><CalendarDays size={17} aria-hidden="true" />{today}</span>
       </header>
       <div className="home-layout">
       <section className="daily-gateway" aria-labelledby="work-shortcuts-title">
