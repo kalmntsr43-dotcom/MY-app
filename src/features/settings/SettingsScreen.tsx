@@ -2,12 +2,13 @@ import { escapeHtml } from '../../components/escapeHtml'
 import { useReportDetails } from '../../components/reportDetails'
 import { setMotionEnabled, useMotionEnabled } from '../../components/appearance'
 import { DepthIcon } from '../../components/ui'
-import { Sun, Moon, Monitor, Check, Settings, Printer, ShieldCheck, Palette, Store as StoreIcon, Users, MessageCircle, HardDriveDownload, ChevronLeft, ArrowRight, Search, Smartphone, Cloud, UserRound, BarChart3 } from 'lucide-react'
+import { Sun, Moon, Monitor, Check, Settings, Printer, ShieldCheck, Palette, Store as StoreIcon, Users, MessageCircle, HardDriveDownload, ChevronLeft, ArrowRight, Search, Smartphone, Cloud, UserRound, BarChart3, ShoppingCart } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { db } from '../../data/db'
 import { liveQuery } from 'dexie'
 import { getSyncQueueSummary, type SyncQueueSummary } from '../../data/syncOutbox'
 import { activityPresentation } from '../../components/activityPresentation'
+import { useSaleLayout, saveSaleLayout, type SaleLayout } from '../../components/saleLayoutPreference'
 import './settingsCenter.css'
 import {
    validateCurrentDeviceRecoveryBackup,
@@ -49,6 +50,7 @@ export function SettingsScreen(props: Props) {
 const sections = [
   { id: 'appearance-settings', label: 'المظهر والواجهة', description: 'الألوان والخط والحركة وطريقة العرض', Icon: Palette, kind: 'brand' },
   { id: 'shop-settings', label: 'إدارة المحل', description: 'المحل الحالي والمحلات المتاحة والنشاط', Icon: StoreIcon, kind: 'products' },
+  { id: 'sale-settings', label: 'البيع والكاشير', description: 'موضع الفاتورة وطريقة عرض الأصناف أثناء البيع', Icon: ShoppingCart, kind: 'sale' },
   { id: 'print-settings', label: 'الطباعة والأجهزة', description: 'مقاس الإيصال وحجم الخط وتجربة الطباعة', Icon: Printer, kind: 'purchase' },
   { id: 'staff-access', label: 'الموظفون والصلاحيات', description: 'الدور والعضويات ودعوات الانضمام', Icon: Users, kind: 'menu' },
   { id: 'report-details-settings', label: 'عرض التقارير', description: 'الملخصات والتفاصيل المالية والمخزون', Icon: BarChart3, kind: 'menu' },
@@ -97,6 +99,15 @@ function SyncStatusPanel({ store }: { store: Store }) {
 }
 
 function ScopedSettingsScreen({ store, authorizedStores = [store], onStoreChange, onMembershipChanged, themeMode, onThemeChange, layoutMode, onLayoutModeChange, onSignOut }: Props) {
+  const saleLayout = useSaleLayout(store.id)
+  function changeSaleLayout(value: SaleLayout) {
+    setError('')
+    setSuccess('')
+    try {
+      saveSaleLayout(store.id, value)
+      setSuccess('تم حفظ طريقة عرض البيع لهذا المحل على هذا الجهاز.')
+    } catch { setError('تعذر حفظ طريقة العرض على الجهاز. لم يتغير الاختيار المحفوظ.') }
+  }
   const [activeSection, setActiveSection] = useState<SectionId | null>(null)
   const [settingsSearch, setSettingsSearch] = useState('')
   const focusTarget = useRef<string | null>(null)
@@ -516,6 +527,23 @@ function ScopedSettingsScreen({ store, authorizedStores = [store], onStoreChange
         </div>
       </section>
       </div>
+      <section id="sale-settings" className="settings-detail ui-surface p-4 mt-4" hidden={activeSection !== 'sale-settings'}>
+        <h2 className="font-bold">طريقة عرض البيع</h2>
+        <p className="mt-2 text-sm text-[var(--ds-muted)]">اختر الطريقة التي تسهل إضافة الأصناف ومراجعة الفاتورة. يُحفظ الاختيار لهذا المحل على هذا الجهاز فقط.</p>
+        <fieldset className="settings-choice-list mt-4">
+          <legend className="sr-only">تخطيط شاشة البيع</legend>
+          {([
+            ['auto','تلقائي (التصميم الحالي)','يحافظ على طريقة العرض الحالية حسب المساحة.'],
+            ['split','عرض متجاور','الأصناف والفاتورة جنباً إلى جنب عندما تتوفر مساحة كافية.'],
+            ['stack','عرض متتابع','الأصناف أولاً، ثم الفاتورة أسفلها.'],
+          ] as const).map(([value,label,description])=><label key={value} className="settings-choice-row">
+            <input type="radio" name="sale-layout" value={value} checked={saleLayout===value} onChange={()=>changeSaleLayout(value)} />
+            <span><strong>{label}</strong><small>{description}</small></span>
+          </label>)}
+        </fieldset>
+        <p className="mt-3 text-sm text-[var(--ds-muted)]">على الهاتف الضيق يبقى العرض متتابعاً لضمان قراءة الأسعار واستخدام الأزرار. لا يغيّر هذا الإعداد الأسعار أو الدفع أو ضوابط حفظ الفواتير.</p>
+        <button type="button" className="ui-button ui-button-secondary mt-4" disabled={saleLayout==='auto'} onClick={()=>changeSaleLayout('auto')}>استعادة العرض الافتراضي</button>
+      </section>
       <div className="settings-detail" hidden={activeSection !== 'print-settings'}>
       <section id="print-settings" className="mt-5 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_10px_28px_rgba(16,36,58,0.04)] sm:p-6 dark:border-slate-700 dark:bg-ds-surface">
         <div className="settings-section-heading"><h2 className="font-bold">الطباعة والأجهزة</h2><p>اضبط مقاس ورق الإيصال وحجم الخط للطابعة المستخدمة على هذا الجهاز.</p></div>
