@@ -7,6 +7,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { db } from '../../data/db'
 import { liveQuery } from 'dexie'
 import { getSyncQueueSummary, type SyncQueueSummary } from '../../data/syncOutbox'
+import { useExpiryNoticeDays, saveExpiryNoticeDays, EXPIRY_NOTICE_DAYS, type ExpiryNoticeDays } from '../../components/pharmacyExpiryPreference'
 import { activityPresentation } from '../../components/activityPresentation'
 import { useSaleLayout, saveSaleLayout, type SaleLayout, useProductPageSize, saveProductPageSize, PRODUCT_PAGE_SIZES, type ProductPageSize, useTableShortcutCount, saveTableShortcutCount, TABLE_SHORTCUT_COUNTS, type TableShortcutCount } from '../../components/saleLayoutPreference'
 import './settingsCenter.css'
@@ -100,6 +101,7 @@ function SyncStatusPanel({ store }: { store: Store }) {
 
 function ScopedSettingsScreen({ store, authorizedStores = [store], onStoreChange, onMembershipChanged, themeMode, onThemeChange, layoutMode, onLayoutModeChange, onSignOut }: Props) {
   const saleLayout = useSaleLayout(store.id)
+  const expiryNoticeDays = useExpiryNoticeDays(store.id)
   const productPageSize = useProductPageSize(store.id)
   const tableShortcutCount = useTableShortcutCount(store.id)
   function saveDisplayOption(work: () => void) {
@@ -674,6 +676,18 @@ function ScopedSettingsScreen({ store, authorizedStores = [store], onStoreChange
       </div>
       <div className="settings-detail" hidden={activeSection !== 'daily-reminders'}>
       <section id="daily-reminders" className="mt-5 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_10px_28px_rgba(16,36,58,0.04)] sm:p-6 dark:border-slate-700 dark:bg-ds-surface">
+        {store.activity === 'pharmacy' && <div className="mb-5">
+          <h2 className="font-bold">متابعة صلاحية الأدوية</h2>
+          <p className="mt-2 text-sm text-[var(--ds-muted)]">حدد مدة مؤشر قرب انتهاء الصلاحية في الرئيسية ورابط متابعة التشغيلات. تبقى جميع الفلاتر والتنبيهات المتعلقة بالمنتهي والمحجوز متاحة، ولا يتغير السماح بالصرف.</p>
+          <label className="block font-bold mt-3">مدة متابعة قرب انتهاء الصلاحية
+            <select className="ui-field mt-2" value={expiryNoticeDays} onChange={event=>saveDisplayOption(()=>saveExpiryNoticeDays(store.id,Number(event.target.value) as ExpiryNoticeDays))}>
+              {EXPIRY_NOTICE_DAYS.map(value=><option key={value} value={value}>{value} يوماً</option>)}
+            </select>
+          </label>
+          <button type="button" className="ui-button ui-button-secondary mt-3" disabled={expiryNoticeDays===30} onClick={()=>saveDisplayOption(()=>saveExpiryNoticeDays(store.id,30))}>استعادة مدة 30 يوماً</button>
+          <p className="mt-2 text-sm text-[var(--ds-muted)]">هذا تخصيص للعرض داخل التطبيق، وليس إرسال تنبيه خارجي تلقائي.</p>
+          <hr className="my-5 border-[var(--ds-line)]" />
+        </div>}
         <div className="settings-section-heading"><h2 className="font-bold">رسائل تذكير الديون</h2><p>خصص صياغة التذكير وراجع معاينته قبل الحفظ.</p></div>
         <p className="mt-2 text-sm leading-6 text-slate-500">اكتب أسلوب الرسالة الذي يناسبك. سيستخدم النص نفسه عند تجهيز تذكير واتساب أو SMS، مع إدراج بيانات العميل والمحل والمبلغ تلقائياً.</p>
         <div className="mt-3 rounded-xl border border-slate-200/80 bg-ds-surface-soft p-3 text-sm leading-7 text-ds-ink">
