@@ -1,6 +1,9 @@
 // Actual App sign-in -> first-run wizard -> local workspace. Disposable local Supabase only.
 import assert from 'node:assert/strict'
 import {randomUUID} from 'node:crypto'
+import {mkdir,writeFile} from 'node:fs/promises'
+import {join} from 'node:path'
+import {measureContrast,reportContrast} from './visual-contrast.mjs'
 import {pathToFileURL} from 'node:url'
 import {createClient} from '@supabase/supabase-js'
 assert.equal(process.env.API_URL,'http://127.0.0.1:54321')
@@ -220,6 +223,27 @@ try{
         assert.equal(geometry.direction,'rtl')
       }
       console.log('PASS restaurant actual workspace: six widths, RTL and no document overflow.')
+      if(process.env.VISUAL_AUTH_DIR){
+        phase='visual audit restaurant, authenticated actual workspace'
+        const output=process.env.VISUAL_AUTH_DIR
+        await mkdir(output,{recursive:true})
+        const cases=[]
+        await page.emulateMedia({reducedMotion:'reduce'})
+        for(const [width,height] of [[390,844],[1440,900]])for(const dark of [false,true]){
+          await page.setViewportSize({width,height})
+          await page.evaluate(dark=>document.documentElement.classList.toggle('dark',dark),dark)
+          await page.evaluate(async()=>{await document.fonts.ready;await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))})
+          const rows=await measureContrast(page)
+          cases.push(...rows.map(row=>({...row,screen:'restaurant',width,dark})))
+          await page.screenshot({path:join(output,'restaurant-'+width+'-'+(dark?'dark':'light')+'.png'),fullPage:true,animations:'disabled'})
+        }
+        const report=reportContrast(cases)
+        await writeFile(join(output,'restaurant-contrast.json'),JSON.stringify({...report,cases},null,2))
+        console.log('VISUAL-RESTAURANT '+JSON.stringify({...report.totals,methods:report.methods,unresolvedReasons:report.unresolvedReasons}))
+        for(const row of report.failures.slice(0,30))console.log('VISUAL-RESTAURANT-FAIL '+JSON.stringify(row))
+        await page.evaluate(dark=>document.documentElement.classList.toggle('dark',dark),originalDark)
+        await page.emulateMedia({reducedMotion:'no-preference'})
+      }
       phase='E18 offline draft, explicit price review and lost acknowledgement'
       await page.setViewportSize({width:768,height:1024})
       await page.unroute('**/rest/v1/rpc/create_restaurant_order_checked')

@@ -183,6 +183,7 @@ jobs:
           "$RUNNER_TEMP/stage5-browser/node_modules/.bin/playwright" install --with-deps chromium
       - name: Verify offline persistence and two independent browser devices against local Supabase
         env:
+          VISUAL_AUTH_DIR: ${{ runner.temp }}/visual-authenticated
           STAGE5_PLAYWRIGHT: ${{ runner.temp }}/stage5-browser/node_modules/playwright/index.mjs
         run: |
           set -Eeuo pipefail
@@ -217,6 +218,14 @@ jobs:
           source "$RUNNER_TEMP/stage5-cold-supabase.env"
           set +a
           node tests/browser/stage5-offline-start.mjs
+      - name: Preserve authenticated visual evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: visual-authenticated
+          path: ${{ runner.temp }}/visual-authenticated
+          if-no-files-found: warn
+          retention-days: 7
       - name: Stop local Supabase
         if: always()
         run: supabase stop --no-backup

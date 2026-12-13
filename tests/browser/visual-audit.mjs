@@ -44,7 +44,7 @@ try{
 }finally{
   const report=reportContrast(cases)
   await writeFile(join(output,'contrast.json'),JSON.stringify({captures,...report,cases},null,2))
-  console.log('VISUAL-AUDIT '+JSON.stringify({captures:captures.length,...report.totals}))
+  console.log('VISUAL-AUDIT '+JSON.stringify({captures:captures.length,...report.totals,methods:report.methods,unresolvedReasons:report.unresolvedReasons}))
   for(const failure of report.failures.slice(0,70))console.log('VISUAL-FAIL '+JSON.stringify(failure))
   await browser.close()
 }

@@ -2277,7 +2277,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
   :root.dark .page-reports .report-chart-panel { background:var(--ds-surface) !important; }
   .trend-plot text { fill:var(--ds-text-secondary); }
   .report-series-toggle,.trend-caption { font-size:.875rem; }
-  .ui-field::placeholder,.auth-input::placeholder { color:var(--ds-text-secondary); opacity:1; }
+  :root :is(input,textarea)::placeholder { color:var(--ds-text-secondary); opacity:1; }
   :where(.workspace-shell,.auth-page,.page-onboarding) :is(h1,h2,h3,h4) { letter-spacing:normal !important; }
 }
 @media screen and (prefers-reduced-motion:no-preference) {
@@ -2288,8 +2288,8 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
   :root:not([data-motion="off"]) :is(.ui-dialog,.mobile-menu-sheet,[role="dialog"]:not(.fixed)) {
     animation-duration:var(--motion-dialog);
   }
-  :root:not([data-motion="off"]) :is(.page-products,.page-inventory,.page-purchases,.page-debt,.page-cash,.page-reports,.page-returns,.page-settings,.page-admin) {
-    animation-duration:var(--motion-transition);
+  :root:not([data-motion="off"]) :is(.page-products,.page-inventory,.page-purchases,.page-debt,.page-cash,.page-reports,.page-returns,.page-settings,.page-admin,.dashboard-page,.quick-sale-page,.restaurant-premium-page,.employees-premium-page) {
+    animation:page-enter var(--motion-transition) cubic-bezier(.2,.75,.25,1) both;
   }
   :root:not([data-motion="off"]) .report-cash-bar { transition-property:width; transition-duration:var(--motion-transition); }
 }

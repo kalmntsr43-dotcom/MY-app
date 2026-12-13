@@ -506,7 +506,7 @@ export function SettingsScreen({ store, authorizedStores = [store], onStoreChang
       <section id="daily-reminders" className="mt-5 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_10px_28px_rgba(16,36,58,0.04)] sm:p-6 dark:border-slate-700 dark:bg-ds-surface">
         <div className="settings-section-heading"><h2 className="font-bold">رسائل تذكير الديون</h2><p>خصص صياغة التذكير وراجع معاينته قبل الحفظ.</p></div>
         <p className="mt-2 text-sm leading-6 text-slate-500">اكتب أسلوب الرسالة الذي يناسبك. سيستخدم النص نفسه عند تجهيز تذكير واتساب أو SMS، مع إدراج بيانات العميل والمحل والمبلغ تلقائياً.</p>
-        <div className="mt-3 rounded-xl border border-slate-200/80 bg-slate-50/80 p-3 text-sm leading-7 text-slate-700">
+        <div className="mt-3 rounded-xl border border-slate-200/80 bg-ds-surface-soft p-3 text-sm leading-7 text-ds-ink">
           <p className="font-bold">قواعد ثابتة لا تحذفها من النص:</p>
           <ul className="mt-1 list-inside list-disc">
             <li><code>{'{customerName}'}</code> اسم العميل</li>
@@ -523,7 +523,7 @@ export function SettingsScreen({ store, authorizedStores = [store], onStoreChang
           placeholder={DEBT_REMINDER_DEFAULT_TEMPLATE}
         />
         {templateError && <p className="mt-2 text-sm text-red-700" role="alert">{templateError}</p>}
-        <div className="mt-3 rounded-xl border border-slate-200/80 bg-slate-50/80 p-3">
+        <div className="mt-3 rounded-xl border border-slate-200/80 bg-ds-surface-soft p-3">
           <p className="text-xs font-bold text-slate-500">معاينة شكل الرسالة</p>
           <p className="mt-2 whitespace-pre-wrap text-sm leading-7 text-slate-800">{buildDebtReminderMessage(debtReminderTemplate || DEBT_REMINDER_DEFAULT_TEMPLATE, { customerName: 'أحمد', storeName: store.name, balance: '5,000 ر.ي' })}</p>
         </div>
