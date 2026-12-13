@@ -161,7 +161,7 @@ export interface CsvPreviewRow {
   error?: string
 }
 
-function csvRows(text: string): string[][] {
+export function csvRows(text: string): string[][] {
   const rows: string[][] = []
   let row: string[] = []
   let value = ''

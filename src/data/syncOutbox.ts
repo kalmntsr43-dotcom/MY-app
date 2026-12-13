@@ -111,6 +111,18 @@ export async function enqueueSyncEvent(input: QueueSyncEventInput): Promise<Sync
   const tables = parent && !parent.storeNames.includes('stores') ? [db.syncOutbox] : [db.stores, db.syncOutbox]
   return db.transaction('rw', tables, async () => {
     const store = tables.includes(db.stores) ? await db.stores.get(input.storeId) : undefined
+    if (store?.activity === 'pharmacy') {
+      // Any error here aborts the enclosing Dexie business transaction as well.
+      if (/^(sale|purchase|sale_return|purchase_return|inventory|productVariant)\./.test(input.eventType)) {
+        throw new Error('تتطلب حركة مخزون الصيدلية التحقق من التشغيلات عبر الخادم')
+      }
+      if (input.eventType.startsWith('product.')) {
+        const product = input.payload.product as { attributes?: Record<string,string>; quantity?: number }
+        if (product?.attributes?.pharmacy !== '1' || (input.eventType === 'product.created' && product.quantity !== 0)) {
+          throw new Error('استخدم تعريفات الصيدلية والتوريد بتشغيلة')
+        }
+      }
+    }
     const actorScope = store ? getLocalActorScope(store) : undefined
     if (input.actorScope && (!actorScope || input.actorScope.userId !== actorScope.userId || input.actorScope.role !== actorScope.role)) {
       throw new Error('لا تتطابق هوية العملية مع النسخة المحلية للمحل.')
