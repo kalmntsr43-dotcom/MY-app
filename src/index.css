@@ -2349,7 +2349,68 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
    column, as promised by the existing cashier settings; wider workspaces
    use adjacent panes. Only the item lists scroll locally. */
 @media screen {
-  .quick-sale-page .quick-sale-toolbar { min-width:0; }
+  .quick-sale-page .quick-sale-toolbar {
+    min-width:0; display:grid; gap:10px; padding:10px;
+    border:1px solid var(--ds-line); border-radius:16px; background:var(--ds-surface);
+  }
+  .quick-sale-page .quick-sale-toolbar > div:first-child { margin-bottom:0; min-width:0; }
+  .quick-sale-page .quick-sale-toolbar .sale-search { min-width:0; }
+  .quick-sale-page .quick-sale-toolbar .quick-sale-search { min-width:0; }
+  .quick-sale-page .quick-sale-cart {
+    border-color:var(--ds-line); border-radius:18px 18px 26px 18px;
+    background:var(--ds-surface); box-shadow:var(--ds-shadow-1);
+  }
+  .quick-sale-page .quick-sale-line { background:var(--ds-surface); }
+  .quick-sale-page .quick-sale-line-fields .ui-field { min-width:0; min-height:44px; }
+  .quick-sale-page .quick-sale-total {
+    border-color:var(--ds-line); border-radius:14px; background:var(--control-soft);
+  }
+  .quick-sale-page .quick-sale-checkout { min-height:48px; border-radius:13px; }
+  .quick-sale-page .quick-sale-add-product { min-height:100px; }
+  .quick-sale-page .quick-sale-product-card { background:var(--ds-surface); border-color:var(--ds-line); }
+  .quick-sale-page .sale-price { color:var(--control-focus); }
+  .quick-sale-page .sale-favorite:focus-visible { outline:2px solid var(--control-focus); outline-offset:2px; }
+  [role="dialog"][aria-labelledby="pos-payment-title"] > .ui-dialog {
+    display:flex; flex-direction:column; min-width:0; max-height:min(88dvh,760px);
+    overflow:hidden; border:1px solid var(--ds-line); border-radius:18px 18px 28px 18px;
+    box-shadow:var(--ds-shadow-2);
+  }
+  [role="dialog"][aria-labelledby="pos-payment-title"] > .ui-dialog > div:first-child {
+    flex:none; padding-block-end:10px; border-block-end:1px solid var(--ds-line);
+  }
+  [role="dialog"][aria-labelledby="pos-payment-title"] #pos-payment-title { font-size:1.125rem; }
+  [role="dialog"][aria-labelledby="pos-payment-title"] fieldset {
+    flex:0 1 auto; min-height:0; overflow-y:auto; overscroll-behavior:contain;
+    padding:2px 2px 6px; scrollbar-width:thin;
+  }
+  [role="dialog"][aria-labelledby="pos-payment-title"] fieldset > [aria-label="طريقة الدفع"] .ui-button {
+    min-width:0; min-height:48px; white-space:normal; overflow-wrap:anywhere; border-radius:12px;
+  }
+  [role="dialog"][aria-labelledby="pos-payment-title"] fieldset > [aria-label="طريقة الدفع"] [aria-pressed="true"] {
+    outline:2px solid var(--control-focus); outline-offset:-3px;
+  }
+  [role="dialog"][aria-labelledby="pos-payment-title"] .quick-sale-optional-options {
+    border:1px solid var(--ds-line); border-radius:12px; padding:0 10px 4px;
+  }
+  [role="dialog"][aria-labelledby="pos-payment-title"] .quick-sale-optional-options summary {
+    min-height:44px; display:flex; align-items:center; color:var(--ds-ink);
+  }
+  [role="dialog"][aria-labelledby="pos-payment-title"] .quick-sale-optional-options summary::after {
+    content:"+"; margin-inline-start:auto; font-size:1.125rem; color:var(--control-focus);
+  }
+  [role="dialog"][aria-labelledby="pos-payment-title"] .quick-sale-optional-options[open] summary::after { content:"−"; }
+  [role="dialog"][aria-labelledby="pos-payment-title"] > .ui-dialog > button:last-child { flex:none; min-height:48px; border-radius:13px; }
+  @container catalog (max-width:419px) {
+    .quick-sale-page .premium-page-header { gap:8px; }
+    .quick-sale-page .premium-page-header > div:first-child { flex-basis:100%; }
+    .quick-sale-page .premium-page-header h1 { font-size:1.35rem; }
+    :root .quick-sale-page .premium-page-header .quick-sale-summary { flex-basis:100%; max-width:none; padding:8px 12px; }
+    .quick-sale-page .quick-sale-summary > span { height:28px; }
+    .quick-sale-page .quick-sale-toolbar { gap:8px; padding:8px; }
+    .quick-sale-page .quick-sale-toolbar .quick-sale-search { min-height:48px !important; }
+    .quick-sale-page .sale-layout { margin-block-start:12px; gap:12px; }
+    .quick-sale-page .quick-sale-cart { padding:12px; }
+  }
   .quick-sale-page .sale-layout:not([data-sale-layout="stack"]) { align-items:start; }
   @container catalog (min-width:420px) {
     .quick-sale-page .sale-layout:not([data-sale-layout="stack"]) {
