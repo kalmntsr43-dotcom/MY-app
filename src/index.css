@@ -2325,3 +2325,20 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
   .page-settings .settings-directory button { min-height:68px; font-size:.875rem; }
   .page-settings .settings-directory .ui-depth-icon { background:var(--control-soft); color:var(--control-focus); }
 }
+
+/* Optional cashier layout; the existing automatic layout remains the default.
+   Never force two narrow columns on a phone. This does not change transaction logic. */
+@media screen {
+  .quick-sale-page .sale-layout[data-sale-layout="stack"],
+  .restaurant-register[data-sale-layout="stack"] { grid-template-columns:minmax(0,1fr); }
+  .quick-sale-page .sale-layout[data-sale-layout="stack"] .quick-sale-cart { position:static; }
+  .quick-sale-page .sale-layout[data-sale-layout="stack"] .sale-review { display:flex; }
+  @container catalog (min-width:680px) {
+    .sale-layout[data-sale-layout="split"] { grid-template-columns:minmax(0,1fr) minmax(300px,42%); gap:12px; }
+    .sale-layout[data-sale-layout="split"] .quick-sale-cart { position:sticky; top:calc(var(--workspace-header-height,68px) + 16px); }
+    .sale-layout[data-sale-layout="split"] .sale-review { display:none; }
+  }
+  @container station (min-width:680px) {
+    .restaurant-register[data-sale-layout="split"] { grid-template-columns:minmax(0,1fr) minmax(300px,42%); gap:12px; }
+  }
+}
