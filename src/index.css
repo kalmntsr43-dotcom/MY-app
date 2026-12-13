@@ -2345,11 +2345,13 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 
 
 /* Approved touch register: two panes within the allocated workspace, with an
-   explicit stacked accessibility option. Only the item lists scroll locally. */
+   explicit stacked accessibility option. Keep narrow phones in a safe single
+   column, as promised by the existing cashier settings; wider workspaces
+   use adjacent panes. Only the item lists scroll locally. */
 @media screen {
   .quick-sale-page .quick-sale-toolbar { min-width:0; }
   .quick-sale-page .sale-layout:not([data-sale-layout="stack"]) { align-items:start; }
-  @container catalog (min-width:320px) {
+  @container catalog (min-width:420px) {
     .quick-sale-page .sale-layout:not([data-sale-layout="stack"]) {
       grid-template-columns:minmax(0,1.08fr) minmax(0,1fr); gap:8px;
     }
@@ -2367,7 +2369,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
       background:var(--ds-surface); border-radius:12px;
     }
   }
-  @container catalog (min-width:320px) and (max-width:679px) {
+  @container catalog (min-width:420px) and (max-width:679px) {
     .quick-sale-page .sale-layout:not([data-sale-layout="stack"]) #pos-product-results { grid-template-columns:minmax(0,1fr); gap:6px; }
     .quick-sale-page .sale-layout:not([data-sale-layout="stack"]) .quick-sale-product-card { padding:5px; border-radius:12px; }
     .quick-sale-page .sale-layout:not([data-sale-layout="stack"]) .quick-sale-add-product { min-height:84px; }
