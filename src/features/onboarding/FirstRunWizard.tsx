@@ -1,3 +1,4 @@
+import { StoreMark } from '../../components/StoreMark'
 import { useEffect, useState } from 'react'
 import { Boxes, Check, ChefHat, House, Shirt, ShoppingBasket, Smartphone, Sparkles, Store as StoreIcon } from 'lucide-react'
 import { completeFirstRun } from '../../domain/setup'
@@ -108,12 +109,12 @@ export function FirstRunWizard({ onComplete }: Props) {
 
   return (
     <main dir="rtl" className="page-onboarding relative min-h-screen overflow-hidden bg-[#f3f6f9] px-4 py-8 sm:py-12">
-      <div aria-hidden="true" className="pointer-events-none absolute -right-24 -top-24 size-72 rounded-full bg-orange-100/70 blur-3xl" />
+      <div aria-hidden="true" className="pointer-events-none absolute -right-24 -top-24 size-72 rounded-full bg-violet-100/50 blur-3xl" />
       <div aria-hidden="true" className="pointer-events-none absolute -bottom-32 -left-24 size-80 rounded-full bg-slate-200/70 blur-3xl" />
       <div className="relative mx-auto max-w-xl">
         <header className="mb-6 text-center">
-          <div className="mx-auto mb-4 grid size-14 place-items-center rounded-2xl bg-[#0f2a47] text-2xl font-black text-orange-300 shadow-lg shadow-slate-900/10">د</div>
-          <p className="text-sm font-bold text-[#e8590c]">دفتر المحل الذكي</p>
+          <div className="store-mark mx-auto mb-4"><StoreMark /></div>
+          <p className="text-sm font-bold text-[var(--control-focus)]">دفتر المحل الذكي</p>
           <h1 className="mt-2 text-[1.7rem] font-black tracking-tight text-[#0f2a47] sm:text-3xl">{activity === 'restaurant' ? 'لنجهّز مطعمك في خطوات بسيطة' : 'لنجهّز محلك في خطوات بسيطة'}</h1>
           <p className="mx-auto mt-2 max-w-lg text-sm leading-7 text-slate-600">{activity === 'restaurant' ? 'اختر نشاط المطعم، ثم جهّز قائمة الطعام والطلبات بعد الدخول.' : 'أدخل المعلومات الأساسية الآن، ويمكنك إكمال بقية تفاصيل المحل لاحقاً.'}</p>
           <div className="mx-auto mt-4 inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-600">
@@ -127,7 +128,7 @@ export function FirstRunWizard({ onComplete }: Props) {
             <span className="mb-2 block text-sm font-bold text-[#0f2238]">{activity === 'restaurant' ? 'اسم المطعم' : 'اسم المحل'}</span>
             <input
               autoFocus
-              className="min-h-[52px] w-full rounded-xl border border-slate-200 bg-slate-50/70 px-4 text-sm outline-none transition hover:border-slate-300 focus:border-[#e8590c] focus:bg-white focus:ring-4 focus:ring-orange-500/10"
+              className="min-h-[52px] w-full rounded-xl border border-slate-200 bg-slate-50/70 px-4 text-sm outline-none transition hover:border-slate-300 focus:border-[var(--control-focus)] focus:bg-white focus:ring-4 focus:ring-teal-500/10"
               placeholder={({ grocery: 'مثال: أسواق النور', electronics: 'مثال: عالم الجوالات', clothing: 'مثال: أناقة', perfume: 'مثال: عبير للعطور', household: 'مثال: بيت الأدوات', wholesale: 'مثال: النور للجملة', mixed: 'مثال: متجر النور', restaurant: 'مثال: مطعم المذاق' } satisfies Record<Store['activity'], string>)[activity]}
               value={storeName}
               maxLength={160}
@@ -174,7 +175,7 @@ export function FirstRunWizard({ onComplete }: Props) {
             <span className="mb-2 block text-sm font-bold text-[#0f2238]">رصيد الصندوق عند البداية (ر.ي)</span>
             <input
               inputMode="numeric"
-              className="min-h-12 w-full rounded-xl border border-slate-300 px-4 outline-none focus:border-[#e8590c] focus:ring-2 focus:ring-orange-100"
+              className="min-h-12 w-full rounded-xl border border-slate-300 px-4 outline-none focus:border-[var(--control-focus)] focus:ring-2 focus:ring-teal-100"
               placeholder="0"
               value={openingCash}
               onChange={(event) => setOpeningCash(event.target.value)}

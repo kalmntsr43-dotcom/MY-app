@@ -4,6 +4,7 @@ import {
   BarChart3, Boxes, ChefHat, ChevronLeft, HandCoins, Home,
   LogOut, Menu, Monitor, Moon, Package, RotateCcw, Settings, ShoppingCart, Smartphone, Store, Sun, Truck, Users, Wallet, X, ShieldCheck,
 } from 'lucide-react'
+import { StoreMark } from './components/StoreMark'
 import { db } from './data/db'
 import { getActorBoundSupabaseClient, getSupabaseClient } from './supabaseClient'
 import type { Store as StoreType } from './domain/types'
@@ -565,8 +566,8 @@ export default function ShopWorkspace({ offlineAccess, onOfflineLock }: {
       <header ref={headerRef} className="workspace-header sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur dark:border-slate-700 dark:bg-[#0b2034]/95">
         <div className="workspace-header-row mx-auto flex min-h-[68px] max-w-[1600px] items-center justify-between gap-3 px-3 sm:px-5 lg:px-7">
           <div className="flex min-w-0 items-center gap-3">
-            <NavLink to="/" aria-label="العودة إلى الرئيسية" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-[#2D4778] to-[#14213D] text-white shadow-[0_7px_18px_rgba(15,42,71,.2)] ring-1 ring-white/20">
-              <Store size={21} aria-hidden="true" />
+            <NavLink to="/" aria-label="العودة إلى الرئيسية" className="store-mark">
+              <StoreMark />
             </NavLink>
             <div className="min-w-0">
               <p className="truncate text-sm font-black text-[var(--ds-ink)] sm:text-base">دفتر المحل الذكي</p>
