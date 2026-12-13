@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { BrowserMultiFormatReader } from "@zxing/browser";
 import { calculatePosCheckoutTotals, calculateRequiredStockUnits, createInvoiceId, createSaleSubmissionSignature, filterPosProducts, findInsufficientStockProduct, getCartCheckoutDetails, shouldAcceptCameraBarcode, updateCartCheckoutDetails } from "./features/sale/posSearch";
 import {
@@ -777,21 +777,21 @@ export function DaftarAlMahallMobile() {
   const settlementType = activeCartCheckout.settlementType;
   const paidAmountInput = activeCartCheckout.paidAmountInput;
   const selectedCustomerId = activeCartCheckout.selectedCustomerId;
-  const updateActiveCartCheckout = (patch: Partial<CartCheckoutDetails>) => {
+  const updateActiveCartCheckout = useCallback((patch: Partial<CartCheckoutDetails>) => {
     setCartCheckoutDetails((previous) =>
       updateCartCheckoutDetails(
         previous,
         activeCartIndex,
         patch,
-        initialData.customers[0]?.id || "",
+        defaultCustomerId,
         defaultSelectedWallet
       )
     );
-  };
+  }, [activeCartIndex, defaultCustomerId, defaultSelectedWallet]);
   const setSelectedWallet = (value: string) => updateActiveCartCheckout({ selectedWallet: value });
-  const setDiscountInput = (value: number) => updateActiveCartCheckout({ discountInput: value });
-  const setSettlementType = (value: SettlementType) => updateActiveCartCheckout({ settlementType: value });
-  const setPaidAmountInput = (value: number) => updateActiveCartCheckout({ paidAmountInput: value });
+  const setDiscountInput = useCallback((value: number) => updateActiveCartCheckout({ discountInput: value }), [updateActiveCartCheckout]);
+  const setSettlementType = useCallback((value: SettlementType) => updateActiveCartCheckout({ settlementType: value }), [updateActiveCartCheckout]);
+  const setPaidAmountInput = useCallback((value: number) => updateActiveCartCheckout({ paidAmountInput: value }), [updateActiveCartCheckout]);
   const setSelectedCustomerId = (value: string) => updateActiveCartCheckout({ selectedCustomerId: value });
 
   const visiblePosProducts = useMemo(
@@ -852,7 +852,7 @@ export function DaftarAlMahallMobile() {
     ) {
       setDiscountInput(0);
     }
-  }, [isOwner, session.cashierPermissions.allowDiscount, discountInput]);
+  }, [isOwner, session.cashierPermissions.allowDiscount, discountInput, setDiscountInput]);
 
   useEffect(() => {
     if (
@@ -862,15 +862,17 @@ export function DaftarAlMahallMobile() {
     ) {
       setSettlementType("نقد");
     }
-  }, [isOwner, session.cashierPermissions.allowCreditSale, settlementType]);
+  }, [isOwner, session.cashierPermissions.allowCreditSale, settlementType, setSettlementType]);
 
   useEffect(() => {
+    // A cash cart must match its total; an unpaid credit balance must not be negative.
+    // Skip identical writes so the complete dependency list cannot create a render loop.
     if (settlementType === "نقد") {
-      setPaidAmountInput(cartSummary.totalDisplay);
+      if (paidAmountInput !== cartSummary.totalDisplay) setPaidAmountInput(cartSummary.totalDisplay);
     } else if (paidAmountInput > cartSummary.totalDisplay) {
       setPaidAmountInput(cartSummary.totalDisplay);
     }
-  }, [settlementType, cartSummary.totalDisplay]);
+  }, [settlementType, cartSummary.totalDisplay, paidAmountInput, setPaidAmountInput]);
 
   const handleAddCustomWallet = () => {
     const name = customWalletInput.trim();
