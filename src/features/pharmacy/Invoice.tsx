@@ -1,3 +1,4 @@
+import { useSaleLayout } from '../../components/saleLayoutPreference'
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { Plus, Search, ShoppingBag, X } from 'lucide-react'
@@ -20,6 +21,7 @@ import { Editor } from './PharmacyCatalog'
 import { inventory, title, type Workspace } from './workspace'
 
 export function Invoice({ w, buy }: { w: Workspace; buy: boolean }) {
+  const saleLayout = useSaleLayout(w.store.id)
   const [params] = useSearchParams()
   const [cart, setCart] = useState<Line[]>([])
   const [query, setQuery] = useState('')
@@ -139,7 +141,7 @@ export function Invoice({ w, buy }: { w: Workspace; buy: boolean }) {
     }
   }
   return (
-    <div className="ph-split">
+    <div className="ph-split" data-sale-layout={buy ? undefined : saleLayout}>
       <div className="ph-stack">
         <section className="ph-panel ph-stack">
           <h2>
