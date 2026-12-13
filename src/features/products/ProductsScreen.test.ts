@@ -1,4 +1,5 @@
 import stockSource from '../inventory/inventorySummary?raw'
+import readModel from '../../components/useReadSnapshot?raw'
 import { describe, expect, it } from 'vitest'
 import { summarizeCatalogStock } from '../inventory/inventorySummary'
 
@@ -89,8 +90,10 @@ describe('ملخص الكتالوج عند عرض الأرشيف', () => {
 })
  describe('retail overview loading safety', () => {
   it('does not present unloaded totals as zero', () => {
-    expect(source).toContain('setOverviewReady(false)')
-    expect(source).toContain('setOverviewReady(true)')
+    expect(source).toContain('const overviewReady = !loading && !loadError')
+    expect(readModel).toContain('loading: true, error:')
+    expect(readModel).toContain("data: result.data, loading: false, error: ''")
+    expect(readModel).toContain('loading: false, error: result.error')
     for (const metric of ['active', 'low', 'out']) {
       expect(source).toContain(`overviewReady ? stockOverview.${metric}.toLocaleString('en-US') : '—'`)
     }

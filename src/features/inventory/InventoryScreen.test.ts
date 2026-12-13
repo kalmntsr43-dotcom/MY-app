@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest'
+import readModel from '../../components/useReadSnapshot?raw'
+import latestRead from '../../components/latestRead?raw'
 
 const files = import.meta.glob(['./InventoryScreen.tsx'], {
   eager: true,
@@ -9,8 +11,9 @@ const source = files['./InventoryScreen.tsx'] as string
 
 describe('فصل أخطاء تحميل المخزون عن أخطاء عمليات الجرد والتالف', () => {
   it('يحتفظ برسالة مستقلة لفشل تحميل بيانات المخزون مع إعادة المحاولة', () => {
-    expect(source).toContain('const [loadError, setLoadError] = useState')
-    expect(source).toContain('setLoadError(caught instanceof Error ? caught.message : \'تعذر تحميل بيانات المخزون\')')
+    expect(source).toContain("loading, loadError, reload } = useReadSnapshot(store.id, emptyInventorySnapshot, load, 'تعذر تحميل بيانات المخزون', productId)")
+    expect(readModel).toContain('loading: false, error: result.error')
+    expect(latestRead).toContain('caught instanceof Error ? caught.message : fallback')
     expect(source).toContain('تعذر تحميل بيانات المخزون: {loadError}')
     expect(source).toContain('onClick={() => void reload()}')
   })
@@ -46,6 +49,8 @@ describe('inventory interaction safeguards', () => {
     expect(source).toContain('if (actionLock.current || !canDamage) return')
     expect(source).toContain('disabled={!canCount}')
     expect(source).toContain('disabled={!canDamage}')
-    expect(source).toContain('if (revision !== loadRevision.current) return')
+    expect(latestRead).toContain('if (revision === this.revision) publish(result)')
+    expect(readModel).toContain('previous.scope !== scope || previous.generation !== generation')
+    expect(readModel).toContain('return () => gate.invalidate()')
   })
 })
