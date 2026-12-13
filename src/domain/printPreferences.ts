@@ -1,7 +1,17 @@
 export type ReceiptPaperWidth = '58mm' | '80mm' | 'a4'
 export type ReceiptFontSize = 'small' | 'normal' | 'large'
-export interface PrintPreferences { paperWidth: ReceiptPaperWidth; fontSize: ReceiptFontSize }
+export interface PrintPreferences { paperWidth: ReceiptPaperWidth; fontSize: ReceiptFontSize; receiptFooter?: string }
 export const DEFAULT_PRINT_PREFERENCES: PrintPreferences = { paperWidth: '80mm', fontSize: 'normal' }
+export const MAX_RECEIPT_FOOTER_LENGTH = 120
+function validFooter(value: unknown): value is string {
+  return typeof value === 'string' && value.length <= MAX_RECEIPT_FOOTER_LENGTH && !/[\u0000-\u001f\u007f]/.test(value)
+}
+export function receiptFooter(preferences: PrintPreferences, fallback: string): string {
+  return validFooter(preferences.receiptFooter) ? preferences.receiptFooter.trim() : fallback
+}
+export function defaultReceiptFooter(activity: string): string {
+  return activity === 'restaurant' ? 'شكراً لزيارتكم' : activity === 'pharmacy' ? '' : 'شكراً لتعاملكم معنا'
+}
 const PAPER_WIDTHS = new Set<ReceiptPaperWidth>(['58mm', '80mm', 'a4'])
 const FONT_SIZES = new Set<ReceiptFontSize>(['small', 'normal', 'large'])
 function storageKey(storeId: string): string { return `daftar-print-preferences-v1:${storeId}` }
@@ -11,6 +21,7 @@ function normalize(value: unknown): PrintPreferences {
   return {
     paperWidth: PAPER_WIDTHS.has(candidate.paperWidth as ReceiptPaperWidth) ? candidate.paperWidth as ReceiptPaperWidth : DEFAULT_PRINT_PREFERENCES.paperWidth,
     fontSize: FONT_SIZES.has(candidate.fontSize as ReceiptFontSize) ? candidate.fontSize as ReceiptFontSize : DEFAULT_PRINT_PREFERENCES.fontSize,
+    ...(validFooter(candidate.receiptFooter) ? { receiptFooter: candidate.receiptFooter.trim() } : {}),
   }
 }
 /** Printer width is device-specific, so preferences stay local to this device and store. */
@@ -22,6 +33,7 @@ export function getPrintPreferences(storeId: string): PrintPreferences {
 export function savePrintPreferences(storeId: string, preferences: PrintPreferences): void {
   if (!storeId.trim()) throw new Error('معرف المحل غير صالح؛ لم نحفظ إعدادات الطباعة.')
   if (!PAPER_WIDTHS.has(preferences.paperWidth) || !FONT_SIZES.has(preferences.fontSize)) throw new Error('إعدادات الطباعة غير صالحة.')
+  if (preferences.receiptFooter !== undefined && !validFooter(preferences.receiptFooter)) throw new Error('عبارة الفاتورة غير صالحة؛ اكتب عبارة من سطر واحد لا تتجاوز 120 حرفاً.')
   localStorage.setItem(storageKey(storeId), JSON.stringify(normalize(preferences)))
 }
 export function buildReceiptPrintCss(preferences: PrintPreferences): string {
@@ -48,6 +60,7 @@ export function buildReceiptPrintCss(preferences: PrintPreferences): string {
     .grand { color: #0f2a47; font-size: 1.2em; font-weight: 800; }
     .actions { display: flex; gap: 8px; margin-top: 18px; }
     .actions button { border: 0; border-radius: 8px; background: #0f2a47; color: #fff; padding: 9px 14px; font-weight: 700; }
+    .receipt-custom-footer { text-align:center; margin-top:16px; overflow-wrap:anywhere; white-space:pre-wrap; }
     .cancelled { border: 1px solid #b91c1c; color: #991b1b; padding: 8px; font-weight: 800; }
     @media print {
       body { width: 100%; max-width: none; margin: 0; padding: 0; }
