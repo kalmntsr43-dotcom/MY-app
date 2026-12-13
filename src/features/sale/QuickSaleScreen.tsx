@@ -105,6 +105,7 @@ function ScopedQuickSaleScreen({ store }: Props) {
     if (!checkoutLock.current && !customerLock.current) setPaymentOpen(false)
   }, () => paymentTriggerRef.current)
   const [pendingIntents, setPendingIntents] = useState<OperationIntentRecord[]>([])
+  const hasPendingSale = pendingIntents.some(intent => intent.executionState !== 'completed')
   const [recoveryRevision, setRecoveryRevision] = useState(0)
   const recoveryScope = JSON.stringify([store.id, recoveryRevision])
   const [recoveryReady, setRecoveryReady] = useScopedFlag(recoveryScope)
@@ -146,7 +147,7 @@ function ScopedQuickSaleScreen({ store }: Props) {
       if (!active) return
       setPendingIntents(pending)
       const latest = pending.filter((intent) => intent.executionState !== 'completed').at(-1)
-      if (!latest) return
+      if (!latest) return true
       const command = latest.payload as {
         customerId?: string
         lines: Array<{ productId: string; variantId?: string; quantity: number; unit: CartLine['unit']; unitPrice: number }>
@@ -187,16 +188,19 @@ function ScopedQuickSaleScreen({ store }: Props) {
       if (command.discount > grossTotal || command.cashPaid + command.creditPaid !== grossTotal - command.discount ||
           !Number.isSafeInteger(command.cashPaid + command.creditPaid) || invalidReference || restored.length !== (command.lines ?? []).length) {
         setError('تعذر استعادة جميع أصناف مسودة البيع. لا تنفذها جزئياً؛ راجع الأصناف أو احذف المسودة المحلية بعد التأكد من نتيجة المحاولة السابقة.')
-        return
+        return false
       }
       setLines(restored)
       setDiscount(String(command.discount ?? 0))
       setCustomerId(command.customerId ?? '')
       setCashPaid(String(command.cashPaid ?? 0))
       setCreditPaid(String(command.creditPaid ?? 0))
+      setPaymentMode('split')
+      setAddingCustomer(false)
       setError('تمت استعادة مسودة بيع غير مكتملة. راجعها ثم أعد المحاولة أو تجاهلها.')
+      return true
     }
-    void restorePendingSale().then(() => { if (active) setRecoveryReady(true) }).catch((caught) => {
+    void restorePendingSale().then((ready) => { if (active) setRecoveryReady(ready === true) }).catch((caught) => {
       if (active) setError(caught instanceof Error ? caught.message : 'تعذرت استعادة مسودة البيع')
     })
     return () => { active = false }
@@ -222,6 +226,9 @@ function ScopedQuickSaleScreen({ store }: Props) {
       setCustomerId('')
       setCashPaid('')
       setCreditPaid('')
+      setPaymentMode('cash')
+      setError('')
+      setRecoveryReady(true)
     }
   }
 
@@ -270,6 +277,7 @@ function ScopedQuickSaleScreen({ store }: Props) {
   }, [productVariants])
 
   function updateLine(index: number, patch: Partial<CartLine>) {
+    if (hasPendingSale || checkoutLock.current) return
     const currentLine = lines[index]
     if (!currentLine) return
     const nextLine = { ...currentLine, ...patch }
@@ -302,6 +310,7 @@ function ScopedQuickSaleScreen({ store }: Props) {
   }
 
   const handleBarcode = useCallback((value: string) => {
+    if (paymentOpen || checkoutLock.current || customerLock.current || hasPendingSale) return
     const variant = productVariants.find((item) => item.barcode?.trim() === value.trim())
     if (variant) {
       const product = products.find((item) => item.id === variant.productId)
@@ -314,10 +323,10 @@ function ScopedQuickSaleScreen({ store }: Props) {
     }
     addProduct(match.product, match.unit)
     setError('')
-  }, [products, productVariants, addProduct, addVariant])
+  }, [products, productVariants, addProduct, addVariant, paymentOpen, hasPendingSale])
 
   async function suspendCart() {
-    if (lines.length === 0) return
+    if (lines.length === 0 || hasPendingSale || checkoutLock.current) return
     const timestamp = new Date().toISOString()
     const cart: SuspendedCart = {
       id: crypto.randomUUID(),
@@ -341,6 +350,7 @@ function ScopedQuickSaleScreen({ store }: Props) {
   }
 
   async function restoreCart(cart: SuspendedCart) {
+    if (hasPendingSale || checkoutLock.current) return
     setError('')
     try {
       if (cart.storeId !== store.id) throw new Error('هذه السلة لا تخص المحل الحالي؛ احتفظنا بها دون تعديل.')
@@ -432,7 +442,9 @@ function ScopedQuickSaleScreen({ store }: Props) {
     setError('')
     setAddingCustomer(false)
     setShowCustomer(Boolean(customerId))
-    if (cashPaid !== '' || creditPaid !== '') {
+    if (hasPendingSale) {
+      setPaymentMode('split')
+    } else if (cashPaid !== '' || creditPaid !== '') {
       setPaymentMode(Number(creditPaid) > 0 && Number(cashPaid) === 0 && Number(creditPaid) === total ? 'credit' : 'split')
     } else if (creditEntry) {
       setPaymentMode('credit')
@@ -442,7 +454,7 @@ function ScopedQuickSaleScreen({ store }: Props) {
   }
 
   function choosePayment(mode: 'cash' | 'credit' | 'split') {
-    if (checkoutLock.current || customerLock.current) return
+    if (checkoutLock.current || customerLock.current || hasPendingSale) return
     setPaymentMode(mode)
     setError('')
     setAddingCustomer(false)
@@ -451,7 +463,7 @@ function ScopedQuickSaleScreen({ store }: Props) {
   }
 
   async function addPaymentCustomer() {
-    if (customerLock.current || checkoutLock.current || !canOpenWorkspaceRoute(store.role, '/debts')) return
+    if (customerLock.current || checkoutLock.current || hasPendingSale || !recoveryReady || !canOpenWorkspaceRoute(store.role, '/debts')) return
     customerLock.current = true
     setCustomerSaving(true)
     setError('')
@@ -644,12 +656,14 @@ function ScopedQuickSaleScreen({ store }: Props) {
             <div><h2 id="pos-payment-title" className="font-black text-ds-ink">إتمام البيع</h2><p className="text-2xl font-black tabular-nums text-ds-action">{formatMoney(total)}</p></div>
             <button type="button" disabled={saving || customerSaving} className="ui-button ui-button-secondary" onClick={() => setPaymentOpen(false)}>رجوع</button>
           </div>
-          <fieldset disabled={saving || customerSaving} className="mt-3 min-w-0 space-y-3">
+          {hasPendingSale && <p role="status" className="mt-2 text-xs font-bold text-[var(--ds-ink)]">مسودة مستعادة: أعد المحاولة بالمبالغ والعميل الأصليين، أو ارجع لمراجعة المسودة.</p>}
+          <fieldset disabled={saving || customerSaving || hasPendingSale || !recoveryReady} className="mt-3 min-w-0 space-y-3">
             <div className="grid grid-cols-3 gap-2" aria-label="طريقة الدفع">
               {([['cash', 'نقداً'], ['credit', 'آجل'], ['split', 'نقد وآجل']] as const).map(([mode, label]) => (
                 <button type="button" key={mode} aria-pressed={paymentMode === mode} disabled={creditEntry && mode === 'cash'} className={`ui-button !px-1 text-xs ${paymentMode === mode ? 'ui-button-primary' : 'ui-button-secondary'}`} onClick={() => choosePayment(mode)}>{label}</button>
               ))}
             </div>
+            {discount !== '' && discount !== '0' && <p className="text-xs">الخصم المدخل: {discount} ر.ي</p>}
             <details className="quick-sale-optional-options"><summary className="cursor-pointer text-sm font-bold">خصم الفاتورة</summary><label className="block text-xs">الخصم · ر.ي<input inputMode="numeric" className="ui-field mt-1" value={discount} onChange={(event) => {
               const next = event.target.value
               setDiscount(next)
@@ -671,7 +685,7 @@ function ScopedQuickSaleScreen({ store }: Props) {
             </div> : <button type="button" className="ui-button ui-button-secondary w-full text-xs" onClick={() => setShowCustomer(true)} disabled={!canOpenWorkspaceRoute(store.role, '/debts')}>اختيار عميل (اختياري)</button>}
           </fieldset>
           {error && <p role="alert" className="mt-2 text-sm text-[var(--danger)]">{error}</p>}
-          <button type="button" disabled={saving || customerSaving || addingCustomer || !recoveryReady || (paymentMode === 'credit' && !customerId)} aria-busy={saving} className="ui-button ui-button-primary mt-3 w-full" onClick={() => void checkout()}>{saving ? 'جارٍ إتمام البيع…' : 'إتمام البيع وحفظ الفاتورة'}</button>
+          <button type="button" disabled={saving || customerSaving || addingCustomer || !recoveryReady || productsLoading || Boolean(productsLoadError) || Boolean(refreshError) || (paymentMode === 'credit' && !customerId)} aria-busy={saving} className="ui-button ui-button-primary mt-3 w-full" onClick={() => void checkout()}>{saving ? 'جارٍ إتمام البيع…' : 'إتمام البيع وحفظ الفاتورة'}</button>
         </section>
       </div>
     )}
@@ -735,7 +749,7 @@ function ScopedQuickSaleScreen({ store }: Props) {
             {filtered.slice(0, visibleProductCount).map((product) => (
               <article key={product.id} className="quick-sale-product-card group relative min-w-0 border p-3">
                 <button type="button" className="sale-favorite" aria-label={favorites.includes(product.id) ? 'إزالة من المفضلة' : 'إضافة إلى المفضلة'} aria-pressed={favorites.includes(product.id)} onClick={() => toggleFavorite(product.id)}><Star aria-hidden="true" size={20} fill={favorites.includes(product.id) ? 'currentColor' : 'none'} /></button>
-                <button type="button" aria-label={`إضافة ${product.name} إلى السلة`} className="quick-sale-add-product min-h-24 w-full rounded-xl px-1 pt-2 text-start focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--control-focus)]" onClick={() => addProduct(product)}>
+                <button type="button" aria-label={`إضافة ${product.name} إلى السلة`} className="quick-sale-add-product min-h-24 w-full rounded-xl px-1 pt-2 text-start focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--control-focus)]" disabled={hasPendingSale || saving} onClick={() => addProduct(product)}>
                   <CategoryIcon name={product.category} />
                   <span className="mt-3 block text-sm font-extrabold leading-6 text-[var(--ds-ink)]">{product.name}</span>
                   <span className="sale-price">{formatMoney(product.retailPrice)} <Plus size={18} aria-hidden="true" /></span>
@@ -764,14 +778,14 @@ function ScopedQuickSaleScreen({ store }: Props) {
                 <div key={`${line.product.id}:${line.variantId ?? 'base'}:${line.unit}`} className="quick-sale-line rounded-xl border border-[var(--ds-line)] bg-[var(--ds-surface-soft)] p-3">
                   <div className="flex items-start justify-between gap-2">
                     <span className="min-w-0 break-words text-sm font-extrabold text-slate-900 dark:text-slate-100">{line.product.name}{line.variantLabel ? <span className="mt-1 block text-xs font-bold text-[var(--control-primary)]">{line.variantLabel}</span> : null}{!line.variantId && line.product.attributes && Object.keys(line.product.attributes).length > 0 ? <span className="mt-1 block text-[10px] font-medium text-slate-500">{formatAttributeEntries(line.product.attributes).join(' · ')}</span> : null}</span>
-                    <button type="button" className="ui-button ui-button-danger shrink-0 !min-h-11 !px-2 text-xs" onClick={() => setLines((current) => current.filter((_, lineIndex) => lineIndex !== index))}>حذف</button>
+                    <button type="button" className="ui-button ui-button-danger shrink-0 !min-h-11 !px-2 text-xs" disabled={hasPendingSale || saving} onClick={() => setLines((current) => current.filter((_, lineIndex) => lineIndex !== index))}>حذف</button>
                   </div>
                   <div className="quick-sale-line-fields mt-3 grid grid-cols-3 gap-2">
                     <label className="min-w-0 text-[10px] font-bold text-slate-500 dark:text-slate-400">الكمية
-                    <input type="number" min="1" aria-label={`كمية ${line.product.name}`} className="ui-field mt-1 text-sm" value={line.quantity} onChange={(event) => updateLine(index, { quantity: Math.max(1, Number(event.target.value) || 1) })} />
+                    <input type="number" min="1" disabled={hasPendingSale || saving} aria-label={`كمية ${line.product.name}`} className="ui-field mt-1 text-sm" value={line.quantity} onChange={(event) => updateLine(index, { quantity: Math.max(1, Number(event.target.value) || 1) })} />
                     </label>
                     <label className="min-w-0 text-[10px] font-bold text-slate-500 dark:text-slate-400">الوحدة
-                    <select disabled={Boolean(line.variantId)} className="ui-field mt-1 text-xs" value={line.unit} onChange={(event) => {
+                    <select disabled={Boolean(line.variantId) || hasPendingSale || saving} className="ui-field mt-1 text-xs" value={line.unit} onChange={(event) => {
                       const unit = event.target.value as SaleQuantityUnit
                       const price = line.product.unit === 'gram'
                         ? unit === 'half_kilogram'
@@ -799,7 +813,7 @@ function ScopedQuickSaleScreen({ store }: Props) {
                     </select>
                     </label>
                     <label className="min-w-0 text-[10px] font-bold text-slate-500 dark:text-slate-400">سعر الوحدة · ر.ي
-                    <input inputMode="numeric" aria-label={`سعر وحدة ${line.product.name}`} className="ui-field mt-1 text-sm" value={line.unitPrice} onChange={(event) => updateLine(index, { unitPrice: (() => { try { return parseIntegerAmount(event.target.value) } catch { return 0 } })() })} />
+                    <input inputMode="numeric" disabled={hasPendingSale || saving} aria-label={`سعر وحدة ${line.product.name}`} className="ui-field mt-1 text-sm" value={line.unitPrice} onChange={(event) => updateLine(index, { unitPrice: (() => { try { return parseIntegerAmount(event.target.value) } catch { return 0 } })() })} />
                     </label>
                   </div>
                   <p className="mt-2 text-sm font-extrabold tabular-nums text-ds-ink">{formatMoney(line.quantity * line.unitPrice)}</p>
@@ -814,6 +828,11 @@ function ScopedQuickSaleScreen({ store }: Props) {
 
           {lines.length > 0 && (
             <div className="quick-sale-paybar mt-4 space-y-3">
+              {!paymentOpen && (cashPaid !== '' || creditPaid !== '' || (discount !== '' && discount !== '0') || customerId) && <div className="text-xs leading-5 text-[var(--ds-ink)]" aria-live="polite">
+                {(cashPaid !== '' || creditPaid !== '') && <p>توزيع دفع يدوي — راجع المبالغ: نقداً {cashPaid || '0'} · آجل {creditPaid || '0'}</p>}
+                {discount !== '' && discount !== '0' && <p>الخصم المدخل: {discount} ر.ي</p>}
+                {customerId && <p>العميل: {customers.find(customer => customer.id === customerId)?.name ?? 'راجع اختيار العميل'}</p>}
+              </div>}
               <div className="quick-sale-total min-w-0 border p-4">
                 <p className="text-xs font-bold text-slate-600 dark:text-slate-300">المبلغ المطلوب</p>
                 <p className="mt-1 break-words text-2xl font-black tabular-nums text-[var(--ds-ink)]">{formatMoney(total)}</p>
@@ -867,9 +886,9 @@ function ScopedQuickSaleScreen({ store }: Props) {
               <label className="block text-xs font-bold text-slate-600 dark:text-slate-300">اسم السلة
                 <input className="ui-field mt-1 text-sm" placeholder="مثلاً: العميل المنتظر" value={suspendedName} onChange={(event) => setSuspendedName(event.target.value)} />
               </label>
-              <button type="button" disabled={lines.length === 0} className="ui-button ui-button-secondary w-full" onClick={suspendCart}>تعليق السلة للعودة إليها لاحقاً</button>
+              <button type="button" disabled={lines.length === 0 || hasPendingSale || saving} className="ui-button ui-button-secondary w-full" onClick={suspendCart}>تعليق السلة للعودة إليها لاحقاً</button>
               {carts.map((cart) => (
-                <button type="button" key={cart.id} className="ui-button ui-button-secondary w-full !justify-start !text-start text-sm" onClick={() => void restoreCart(cart)}>
+                <button type="button" key={cart.id} disabled={hasPendingSale || saving} className="ui-button ui-button-secondary w-full !justify-start !text-start text-sm" onClick={() => void restoreCart(cart)}>
                   {cart.name} · {cart.lines.length} أصناف
                 </button>
               ))}
