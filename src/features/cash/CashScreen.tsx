@@ -1,3 +1,4 @@
+import { FeatureTitle } from '../../components/ui'
 import { useOperationTarget } from '../../components/useOperationTarget'
 import { useEffect, useRef, useState } from 'react'
 import { ArrowDownLeft, ArrowUpLeft, Banknote, CheckCircle2, Clock3, Wallet, AlertTriangle } from 'lucide-react'
@@ -212,11 +213,9 @@ export function CashScreen({ store }: Props) {
     <main dir="rtl" className={`page-cash premium-finance-page mx-auto w-full max-w-6xl px-3 py-5 sm:px-5 md:px-8 ${store.activity !== 'restaurant' ? 'retail-layout-refined' : ''}`}>
       <PendingOperationIntents intents={pendingIntents} onDiscard={discardPending} onAcknowledge={acknowledgeCompleted} />
       <header className="premium-page-header flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <p className="text-xs font-bold text-[#0B6B65]">إدارة النقد اليومي</p>
-          <h1 className="mt-1 text-3xl font-bold tracking-tight text-[#16324F] dark:text-slate-100">الصندوق</h1>
-          <p className="mt-2 text-sm leading-7 text-slate-500 dark:text-slate-400">تابع الرصيد، سجّل المصروفات والسحوبات، وطابق النقد قبل نهاية اليوم.</p>
-        </div>
+        <FeatureTitle icon={Wallet} kind="collect" eyebrow="إدارة النقد اليومي" title="الصندوق">
+          تابع الرصيد، سجّل المصروفات والسحوبات، وطابق النقد قبل نهاية اليوم.
+        </FeatureTitle>
         <span role="status" className={dataReady && close ? 'inline-flex w-fit items-center gap-2 rounded-full bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-700 dark:bg-emerald-400/10 dark:text-emerald-300' : 'inline-flex w-fit items-center gap-2 rounded-full bg-amber-50 px-3 py-2 text-xs font-bold text-amber-800 dark:bg-amber-400/10 dark:text-amber-300'}>
           {dataReady && close ? <CheckCircle2 size={15} aria-hidden="true"/> : <Clock3 size={15} aria-hidden="true"/>}
           {closingStatus}
@@ -229,8 +228,8 @@ export function CashScreen({ store }: Props) {
         <div className="min-w-0 flex-1"><p className="font-bold text-[var(--ds-ink)]">تعذر تحديث بيانات الصندوق</p><p className="mt-1 text-xs leading-6 text-[var(--ds-muted)]">لم يؤكد هذا الخطأ فشل أي عملية حفظ سابقة. أعد تحميل البيانات قبل المتابعة.</p></div>
         <button type="button" disabled={busy || loading} onClick={() => void reload()} className="ui-button ui-button-secondary text-sm">إعادة تحميل البيانات</button>
       </div>}
-      <section aria-label="ملخص الصندوق" aria-busy={loading} className="mt-6 grid gap-3 md:grid-cols-[1.35fr_1fr_1fr]">
-        <article className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#16324F] to-[#0B6B65] p-5 text-white shadow-[0_16px_38px_rgba(22,50,79,.14)] sm:p-6">
+      <section aria-label="ملخص الصندوق" aria-busy={loading} className="cash-overview">
+        <article className="balance-feature relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#16324F] to-[#0B6B65] p-5 text-white shadow-[0_16px_38px_rgba(22,50,79,.14)] sm:p-6">
           <div className="absolute -left-10 -top-16 h-44 w-44 rounded-full border border-white/10"/>
           <div className="relative">
             <div className="flex items-center gap-2 text-sm font-semibold text-white/75"><Wallet size={17}/> الرصيد الحالي في الصندوق</div>
@@ -319,7 +318,7 @@ export function CashScreen({ store }: Props) {
         ) : (
           <div className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-[#10243A]">
             {displayedMovements.map((movement, index) => (
-              <article key={movement.id} className={`flex items-center justify-between gap-3 px-4 py-4 sm:px-5 ${index ? 'border-t border-slate-100 dark:border-slate-700' : ''}`}>
+              <article key={movement.id} className={`cash-entry flex items-center justify-between gap-3 px-4 py-4 sm:px-5 ${index ? 'border-t border-slate-100 dark:border-slate-700' : ''}`}>
                 <div className="flex min-w-0 items-center gap-3">
                   <span className={movement.direction === 'in' ? 'grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-emerald-50 text-emerald-700 dark:bg-emerald-400/10 dark:text-emerald-300' : 'grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-rose-50 text-rose-700 dark:bg-rose-400/10 dark:text-rose-300'}>
                     {movement.direction === 'in' ? <ArrowDownLeft size={18}/> : <ArrowUpLeft size={18}/>}

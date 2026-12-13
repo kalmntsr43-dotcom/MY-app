@@ -1,3 +1,4 @@
+import { FeatureTitle } from '../../components/ui'
 import { TrendChart } from './TrendChart'
 import { useEffect, useState } from 'react'
 import { AlertTriangle, ArrowDownLeft, ArrowUpLeft, Banknote, Download, Package, Settings2, TrendingUp, Wallet } from 'lucide-react'
@@ -212,12 +213,10 @@ export function ReportsScreen({ store }: Props) {
 
   return (
     <main dir="rtl" className={`page-reports mx-auto w-full max-w-6xl px-3 py-5 sm:px-5 md:px-8 ${store.activity !== 'restaurant' ? 'retail-report-refined' : ''}`}>
-      <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <p className="text-xs font-bold tracking-wide text-[#0B6B65]">الصورة المالية للمحل · {store.name} · {activityLabels[store.activity]}</p>
-          <h1 className="mt-1 text-3xl font-bold tracking-tight text-[#16324F] dark:text-slate-100">التقارير</h1>
-          <p className="mt-2 max-w-xl text-sm leading-7 text-slate-500 dark:text-slate-400">افهم حركة البيع والنقد والربح من ملخص واحد، ثم راجع التفاصيل عند الحاجة.</p>
-        </div>
+      <header className="report-heading">
+        <FeatureTitle icon={TrendingUp} kind="menu" eyebrow={<> الصورة المالية للمحل · {store.name} · {activityLabels[store.activity]} </>} title="التقارير">
+          افهم حركة البيع والنقد والربح من ملخص واحد، ثم راجع التفاصيل عند الحاجة.
+        </FeatureTitle>
         <div className="report-actions flex flex-wrap gap-2 print:hidden">
           <button type="button" onClick={exportCsv} disabled={!report || loading} className="ui-button ui-button-secondary"><Download size={17} aria-hidden="true"/> تصدير CSV</button>
           <button type="button" onClick={printReport} disabled={!report || loading} className="ui-button ui-button-secondary">طباعة التقرير</button>
@@ -288,7 +287,7 @@ export function ReportsScreen({ store }: Props) {
           {report.payrollSyncMismatch && <p role="alert" className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">سجل الأجور السحابي لا يطابق النسخة المالية المحلية بعد. زامن المحل وأعد تحميل التقرير؛ الربح بعد الأجور غير متاح مؤقتاً.</p>}
           {!report.cashLedgerMatchesBalance && <p role="alert" className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">رصيد الصندوق الحالي لا يتطابق مع سجل الحركات. فرق المطابقة: {formatMoney(report.cashLedgerDifference)}. الأرصدة التاريخية محسوبة من الحركات المسجلة وتحتاج إلى مراجعة قبل الاعتماد.</p>}
           <section id="report-financial-summary" tabIndex={-1} className="mt-3 grid gap-3 lg:grid-cols-[1.35fr_1fr]">
-            <article className="relative min-w-0 overflow-hidden rounded-3xl bg-gradient-to-br from-[#16324F] via-[#1D4564] to-[#0B6B65] p-5 text-white shadow-[0_18px_42px_rgba(22,50,79,.16)] sm:p-7">
+            <article className="balance-feature relative min-w-0 overflow-hidden rounded-3xl bg-gradient-to-br from-[#16324F] via-[#1D4564] to-[#0B6B65] p-5 text-white shadow-[0_18px_42px_rgba(22,50,79,.16)] sm:p-7">
               <div aria-hidden="true" className="pointer-events-none absolute -start-12 -top-16 h-48 w-48 rounded-full border border-white/10"/>
               <div aria-hidden="true" className="pointer-events-none absolute -bottom-24 end-1/3 h-56 w-56 rounded-full border border-white/10"/>
               <div className="relative">

@@ -1,3 +1,5 @@
+import { HandCoins } from 'lucide-react'
+import { FeatureTitle } from '../../components/ui'
 import { useOperationTarget } from '../../components/useOperationTarget'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { db } from '../../data/db'
@@ -401,7 +403,9 @@ export function DebtScreen({ store }: Props) {
       <PendingOperationIntents intents={pendingIntents} onDiscard={discardPending} onAcknowledge={acknowledgeCompleted} />
       {hasRecoveredPayment && <p className="mt-3 rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-200" role="status">توجد عملية تسديد معلقة. راجع بياناتها قبل المتابعة؛ تم تعطيل تبديل الحساب واختصارات تعبئة كامل الرصيد مؤقتاً.</p>}
       <header className="premium-page-header flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
-        <div><p className="text-xs font-bold text-[#0B6B65]">إدارة الحسابات والتحصيل</p><h1 className="mt-1 text-3xl font-bold tracking-tight text-[#16324F] dark:text-slate-100">العملاء والديون</h1><p className="mt-2 max-w-xl text-sm leading-7 text-slate-500 dark:text-slate-400">اعرف المستحقات بسرعة، وسجّل التسديد، وتابع التواصل مع العملاء من مساحة واحدة.</p></div>
+        <FeatureTitle icon={HandCoins} kind="credit" eyebrow="إدارة الحسابات والتحصيل" title="العملاء والديون">
+          اعرف المستحقات بسرعة، وسجّل التسديد، وتابع التواصل مع العملاء من مساحة واحدة.
+        </FeatureTitle>
         <div className="flex items-center gap-2 rounded-2xl border border-slate-200 bg-white px-4 py-3 text-xs font-semibold text-slate-600 shadow-sm dark:border-slate-700 dark:bg-[#10243A] dark:text-slate-300"><span className="h-2 w-2 rounded-full bg-[#0B6B65]"/> حسابات العملاء والموردين</div>
       </header>
 
@@ -420,12 +424,17 @@ export function DebtScreen({ store }: Props) {
         </div>
       )}
       {store.activity !== 'restaurant' && customers.length > 0 && customers.filter((customer) => store.activity === 'restaurant' || ((!outstandingOnly || customer.balance > 0) && (customer.name.toLocaleLowerCase().includes(customerQuery.trim().toLocaleLowerCase()) || (customer.phone || '').includes(customerQuery.trim())))).length === 0 && <p role="status" className="mt-4 rounded-xl border border-dashed p-4 text-sm text-slate-500">لا يوجد عملاء مطابقون للبحث.</p>}
-      <section className="mt-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+      <section className="debt-accounts mt-5">
         {customers.filter((customer) => store.activity === 'restaurant' || ((!outstandingOnly || customer.balance > 0) && (customer.name.toLocaleLowerCase().includes(customerQuery.trim().toLocaleLowerCase()) || (customer.phone || '').includes(customerQuery.trim())))).map((customer) => (
           <article key={customer.id} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-[0_4px_18px_rgba(22,50,79,.045)] transition duration-150 hover:-translate-y-0.5 hover:shadow-md dark:border-slate-700 dark:bg-[#10243A]">
-            <h2 className="break-words font-extrabold text-slate-900 dark:text-slate-100">{customer.name}</h2>
-            <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{customer.phone || 'بدون هاتف'}</p>
-            <p className="mt-3 mt-3 text-xl font-bold tabular-nums tracking-tight text-[#16324F] dark:text-slate-100">{store.activity === 'restaurant' ? 'الرصيد:' : customer.balance > 0 ? 'مستحق للمحل:' : 'الرصيد:'} {formatMoney(customer.balance)}</p>
+            <div className="flex items-center gap-3">
+              <span className="ui-initial" aria-hidden="true">{Array.from(customer.name.trim())[0]}</span>
+              <div className="min-w-0">
+                <h2 className="break-words font-extrabold text-[var(--ds-ink)]">{customer.name}</h2>
+                <p className="text-sm text-[var(--ds-muted)]"><bdi>{customer.phone || 'بدون هاتف'}</bdi></p>
+              </div>
+            </div>
+            <p className="debt-balance mt-3 text-xl font-bold tabular-nums tracking-tight text-[#16324F] dark:text-slate-100">{store.activity === 'restaurant' ? 'الرصيد:' : customer.balance > 0 ? 'مستحق للمحل:' : 'الرصيد:'} {formatMoney(customer.balance)}</p>
             <p className="text-sm">حد الدين: {customer.creditLimit ? `${formatMoney(customer.creditLimit)}` : 'غير محدود'}</p>
             {supplierAccess && <button type="button" disabled={savingAction !== null} className="ui-button ui-button-primary mt-3 w-full" onClick={() => openDebtFor('customer', customer.id)}>إضافة دين سابق</button>}
           </article>
@@ -457,7 +466,7 @@ export function DebtScreen({ store }: Props) {
           <button type="button" disabled={savingAction !== null} onClick={() => void addSupplier()} aria-busy={savingAction === 'supplier'} className="ui-button ui-button-primary self-end ">{savingAction === 'supplier' && <span className="ui-button-spinner" aria-hidden="true" />}{savingAction === 'supplier' ? 'جارٍ الحفظ...' : 'إضافة المورد'}</button>
         </div>
       </section>
-      <section className="mt-6 grid gap-3 sm:grid-cols-3">
+      <section className="supplier-totals mt-5 grid gap-3 sm:grid-cols-3">
         <article className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-[#10243A]"><p className="text-xs text-slate-500">عدد الموردين</p><p className="mt-2 text-2xl font-black tabular-nums">{supplierTotals.count}</p></article>
         <article className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-[#10243A]"><p className="text-xs text-slate-500">موردون لديهم رصيد</p><p className="mt-2 text-2xl font-black tabular-nums">{supplierTotals.withDebt}</p></article>
         <article className="rounded-2xl border border-amber-200 bg-amber-50 p-4 dark:border-amber-300/20 dark:bg-amber-300/[0.06]"><p className="text-xs text-amber-800 dark:text-amber-200">إجمالي مستحقات الموردين</p><p className="mt-2 text-2xl font-black tabular-nums text-amber-950 dark:text-amber-100">{formatMoney(supplierTotals.balance)}</p></article>

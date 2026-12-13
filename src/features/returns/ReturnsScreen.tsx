@@ -1,3 +1,4 @@
+import { FeatureTitle } from '../../components/ui'
 import { useOperationTarget } from '../../components/useOperationTarget'
 import { useEffect, useRef, useState } from 'react'
 import { RotateCcw, Package, Truck, AlertTriangle } from 'lucide-react'
@@ -350,11 +351,9 @@ export function ReturnsScreen({ store }: Props) {
     <main dir="rtl" className="page-returns premium-finance-page mx-auto w-full max-w-6xl px-3 py-5 sm:px-5 md:px-8">
       <PendingOperationIntents intents={pendingIntents} onDiscard={discardPending} onAcknowledge={acknowledgeCompleted} />
       <header className="premium-page-header flex flex-col gap-4 rounded-[1.6rem] border border-slate-200/80 bg-white p-5 shadow-[0_12px_32px_rgba(16,36,58,0.045)] sm:flex-row sm:items-end sm:justify-between sm:p-6 dark:border-slate-700 dark:bg-[#0b2035]">
-        <div>
-          <p className="text-xs font-extrabold tracking-wide text-[#0B6B65] dark:text-teal-300">تسويات موثّقة</p>
-          <h1 className="mt-1 text-2xl font-black tracking-tight text-[#16324F] dark:text-slate-100 sm:text-[1.75rem]">المرتجعات والإلغاء</h1>
-          <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500 dark:text-slate-400">نفّذ المرتجع من الفاتورة الأصلية، أو ألغِ الفاتورة كاملة مع الاحتفاظ بسجلها.</p>
-        </div>
+        <FeatureTitle icon={RotateCcw} kind="return" eyebrow="تسويات موثّقة" title="المرتجعات والإلغاء">
+          نفّذ المرتجع من الفاتورة الأصلية، أو ألغِ الفاتورة كاملة مع الاحتفاظ بسجلها.
+        </FeatureTitle>
         <div className="flex flex-wrap items-center gap-2 text-xs font-bold">
           <span className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-slate-600 dark:border-slate-700 dark:bg-[#0b2035] dark:text-slate-300">{dataReady ? confirmedSales.length : '—'} فواتير بيع</span>
           <span className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-slate-600 dark:border-slate-700 dark:bg-[#0b2035] dark:text-slate-300">{dataReady ? confirmedPurchases.length : '—'} فواتير شراء</span>
@@ -373,7 +372,7 @@ export function ReturnsScreen({ store }: Props) {
         <div className="mb-4">
           <div className="flex items-start gap-3 border-b border-slate-100 pb-4 dark:border-slate-700"><span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-teal-50 text-lg text-[#0B6B65] dark:bg-teal-300/10 dark:text-teal-200" aria-hidden="true"><RotateCcw size={21} /></span><div><h2 id="record-return-title" className="font-extrabold text-[var(--ds-ink)]">سجّل مرتجعاً</h2><p className="mt-1 text-xs leading-5 text-slate-500 dark:text-slate-400">كل مرتجع مرتبط بسطر محدد من فاتورته الأصلية.</p></div></div>
         </div>
-        <div className="grid min-w-0 gap-4 lg:grid-cols-2">
+        <div className="return-options grid min-w-0 gap-4">
           <div className="min-w-0 rounded-2xl border border-[var(--ds-line)] bg-[var(--ds-surface-soft)] p-4" aria-labelledby="sale-return-title">
             <h3 id="sale-return-title" className="flex items-center gap-2 font-extrabold text-[var(--ds-ink)]"><Package size={20} className="shrink-0 text-[var(--control-focus)]" aria-hidden="true" />مرتجع من عميل</h3>
             <p className="mt-1 text-xs leading-6 text-[var(--ds-muted)]">اختر فاتورة البيع والصنف والكمية، ثم طريقة رد القيمة.</p>
@@ -462,7 +461,7 @@ export function ReturnsScreen({ store }: Props) {
         {!dataReady ? <p className="mt-2 text-sm text-[var(--ds-muted)]">سجل التدقيق غير متاح حتى يكتمل تحميل البيانات.</p> : audits.length === 0 ? (
           <p className="mt-2 text-sm text-slate-500">لا توجد عمليات تدقيق مسجلة بعد.</p>
         ) : audits.map((audit) => (
-          <article key={audit.id} className="mt-2 rounded-xl border p-3">
+          <article key={audit.id} className="return-entry mt-2 rounded-xl border p-3">
             <div className="flex justify-between gap-3"><strong className="min-w-0 break-words text-[var(--ds-ink)]">{auditLabels[audit.action] ?? audit.action}</strong><span className="text-xs text-slate-500">{audit.dateKey}</span></div>
             <p className="mt-1 text-sm">{audit.details}</p>
             {audit.reason && <p className="mt-1 text-xs text-red-700">السبب: {audit.reason}</p>}

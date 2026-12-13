@@ -1,3 +1,4 @@
+import { FeatureTitle } from '../../components/ui'
 import { useOperationTarget } from '../../components/useOperationTarget'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
@@ -404,12 +405,10 @@ export function PurchasesScreen({ store }: Props) {
       <PendingOperationIntents intents={pendingIntents} onDiscard={discardPending} onAcknowledge={acknowledgeCompleted} />
       {!recoveryReady && <button type="button" disabled={saving} onClick={() => setRecoveryRevision(value => value + 1)} className="ui-button ui-button-secondary">إعادة التحقق من المسودات</button>}
       <div className="premium-page-header flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <p className="text-xs font-bold text-[#0B6B65]">التوريد وإدارة تكلفة البضاعة</p>
-          <h1 className="mt-1 text-3xl font-bold tracking-tight text-[#16324F] dark:text-slate-100">المشتريات والموردون</h1>
-          <p className="mt-2 max-w-xl text-sm leading-7 text-slate-500 dark:text-slate-400">أنشئ فاتورة واضحة، راجع تكاليف الأصناف، ثم طابق المدفوع والمتبقي للمورد.</p>
-        </div>
-        <div className="min-w-0 rounded-2xl border border-[var(--ds-line)] bg-[var(--ds-surface)] px-4 py-3 shadow-sm" aria-live="polite">
+        <FeatureTitle icon={Truck} kind="purchase" eyebrow="التوريد وإدارة تكلفة البضاعة" title="المشتريات والموردون">
+          أنشئ فاتورة واضحة، راجع تكاليف الأصناف، ثم طابق المدفوع والمتبقي للمورد.
+        </FeatureTitle>
+        <div className="purchase-amount" aria-live="polite">
           <p className="text-xs font-semibold text-[var(--ds-muted)]">إجمالي الفاتورة الحالية</p>
           <p className="mt-1 break-words text-xl font-black tabular-nums text-[var(--ds-ink)]">{draftTotalLabel}</p>
         </div>
@@ -425,7 +424,7 @@ export function PurchasesScreen({ store }: Props) {
         </div>
       )}
       {store.activity !== 'restaurant' && (
-        <nav aria-label="خطوات فاتورة الشراء" className="mt-5 grid grid-cols-3 gap-2 rounded-2xl border border-slate-200 bg-white p-3 dark:border-slate-700 dark:bg-[#10243A]">
+        <nav aria-label="خطوات فاتورة الشراء" className="purchase-steps mt-5 grid grid-cols-3 gap-2 rounded-2xl border border-slate-200 bg-white p-3 dark:border-slate-700 dark:bg-[#10243A]">
           <button type="button" onClick={() => { const target = document.getElementById('purchase-items'); target?.scrollIntoView({ block: 'start' }); target?.focus({ preventScroll: true }) }} className="ui-button min-w-0 flex-col gap-1 rounded-xl bg-[var(--control-soft)] p-3 text-xs text-[var(--ds-ink)]"><Package size={22} aria-hidden="true" /><span className="block text-lg tabular-nums">{draftLines.length}</span>١. الأصناف</button>
           <button type="button" onClick={() => { const target = document.getElementById('purchase-supplier'); target?.scrollIntoView({ block: 'start' }); target?.focus({ preventScroll: true }) }} className="ui-button ui-button-secondary min-w-0 flex-col gap-1 p-3 text-xs"><Truck size={22} aria-hidden="true" /><span className="block break-words text-sm">{supplierId ? 'محدد' : preview.requiresSupplier ? 'مطلوب' : 'اختياري'}</span>٢. المورد</button>
           <button type="button" onClick={() => { const target = document.getElementById('purchase-payment'); target?.scrollIntoView({ block: 'start' }); target?.focus({ preventScroll: true }) }} className="ui-button ui-button-secondary min-w-0 flex-col gap-1 p-3 text-xs"><Wallet size={22} aria-hidden="true" /><span className="block break-words text-sm tabular-nums">{draftTotalLabel}</span>٣. التسوية</button>
@@ -439,7 +438,7 @@ export function PurchasesScreen({ store }: Props) {
         <div className="mt-3">
           <BarcodeScanner onResult={handleBarcode} onError={setError} label="مسح باركود الصنف" />
         </div>
-        <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,1.5fr)_minmax(120px,.7fr)_minmax(130px,.8fr)_minmax(140px,.9fr)_auto]">
+        <div className="purchase-line mt-4">
           <label className="block min-w-0 text-xs font-bold text-slate-600">الصنف
           <select className="ui-field mt-2 text-sm" value={selectedId} onChange={(event) => {
             const product = products.find((item) => item.id === event.target.value)
@@ -621,7 +620,7 @@ export function PurchasesScreen({ store }: Props) {
         ) : (
           <div className="space-y-2">
             {purchases.slice(0, 20).map((purchase) => (
-              <article key={purchase.id} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-[#10243A]">
+              <article key={purchase.id} className="purchase-record rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-[#10243A]">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <p className="font-bold text-slate-900">{supplierNames.get(purchase.supplierId ?? '') ?? 'مورد غير مسجل'}</p>

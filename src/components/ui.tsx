@@ -41,3 +41,20 @@ export function PageHeading({ eyebrow, title, action }: { eyebrow?: string; titl
 export function DepthIcon({ icon: Icon, kind = 'brand', size = 'metric' }: { icon: LucideIcon; kind?: 'brand' | 'sale' | 'credit' | 'collect' | 'expense' | 'purchase' | 'stock' | 'return' | 'kitchen' | 'menu' | 'products'; size?: 'metric' | 'nav' | 'feature' }) {
   return <span className={`ui-depth-icon ui-depth-icon--${size}`} data-kind={kind} aria-hidden="true"><Icon /></span>
 }
+
+export function FeatureTitle({ icon, kind, eyebrow, title, children }: {
+  icon: LucideIcon
+  kind: 'credit' | 'collect' | 'return' | 'purchase' | 'menu'
+  eyebrow: ReactNode
+  title: string
+  children: ReactNode
+}) {
+  return <div className="ui-feature-title">
+    <DepthIcon icon={icon} kind={kind} size="feature" />
+    <div className="min-w-0">
+      <p className="ui-page-heading__eyebrow">{eyebrow}</p>
+      <h1>{title}</h1>
+    </div>
+    <p className="ui-feature-description">{children}</p>
+  </div>
+}
