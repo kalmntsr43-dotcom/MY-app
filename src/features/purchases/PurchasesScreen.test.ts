@@ -10,14 +10,16 @@ const source = files['./PurchasesScreen.tsx'] as string
 describe('اعتمادية تحميل شاشة المشتريات', () => {
   it('يعرض حالة تحميل واضحة ويحتفظ بحالة خطأ قابلة لإعادة المحاولة', () => {
     expect(source).toContain('const [loadError, setLoadError] = useState')
-    expect(source).toContain('const [loading, setLoading] = useState(true)')
+    expect(source).toContain('const [loading, setLoading] = useScopedFlag(store.id, true)')
     expect(source).toContain('جارٍ تحميل المنتجات والموردين وفواتير الشراء')
     expect(source).toContain('onClick={() => void reload()}')
   })
 
   it('يعالج فشل قراءة IndexedDB دون ترك رفض Promise غير معالج', () => {
-    expect(source).toContain("} catch (caught) {\n      setLoadError(caught instanceof Error ? caught.message : 'تعذر تحميل بيانات المشتريات')")
-    expect(source).toContain('} finally {\n      setLoading(false)')
+    expect(source).toContain("} catch (caught) {\n      if (revision === loadRevision.current) setLoadError(caught instanceof Error ? caught.message : 'تعذر تحميل بيانات المشتريات')")
+    expect(source).toContain('} finally {\n      if (revision === loadRevision.current) setLoading(false)')
+    expect(source).toContain('if (revision !== loadRevision.current) return')
+    expect(source).toContain('async function reload() {\n    setLoading(true)\n    setLoadError(\'\')\n    await read()')
   })
 
   it('لا يخلط فشل إعادة تحميل الشاشة مع فشل حفظ فاتورة مكتملة', () => {
