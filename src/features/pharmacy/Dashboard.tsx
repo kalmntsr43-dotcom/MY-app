@@ -2,7 +2,13 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
   Activity,
-  ArrowUpLeft,
+  ChevronLeft,
+  Boxes,
+  CalendarClock,
+  ShieldAlert,
+  BarChart3,
+  RotateCcw,
+  HandCoins,
   CalendarDays,
   PackagePlus,
   Pill,
@@ -13,13 +19,18 @@ import {
 import { useReportDetails } from '../../components/reportDetails'
 import { formatMoney as money } from '../../domain/money'
 import { filterLot, inventory, title, type Workspace } from './workspace'
+import { canOpenWorkspaceRoute } from '../../domain/workspacePermissions'
 import { ReportsScreen } from '../reports/ReportsScreen'
 
 const links = [
-  { to: '/pos', label: 'بيع سريع', Icon: ScanBarcode },
   { to: '/products', label: 'إضافة صنف', Icon: PackagePlus },
-  { to: '/purchases', label: 'توريد', Icon: Truck },
-  { to: '/inventory', label: 'التشغيلات', Icon: CalendarDays },
+  { to: '/purchases', label: 'المشتريات', Icon: Truck },
+  { to: '/inventory?filter=30', label: 'الصلاحية', Icon: CalendarDays },
+  { to: '/inventory', label: 'التشغيلات', Icon: Boxes },
+  { to: '/debts', label: 'العملاء والديون', Icon: HandCoins },
+  { to: '/reports', label: 'التقارير', Icon: BarChart3 },
+  { to: '/returns', label: 'المرتجعات', Icon: RotateCcw },
+  { to: '/cash', label: 'الصندوق', Icon: Wallet },
 ]
 const reminders = [
   ['expired', 'منتهية'],
@@ -39,64 +50,81 @@ export function Dashboard({ w }: { w: Workspace }) {
       w.returns.filter((s) => s.dateKey === day).reduce((sum, s) => sum + s.totalAmount, 0)
     return { day, amount }
   })
-  const max = Math.max(...trend.map((t) => Math.abs(t.amount)), 1)
+  const min = Math.min(0, ...trend.map(t => t.amount))
+  const max = Math.max(0, ...trend.map(t => t.amount))
+  const points = trend.map((t, i) => [8 + i * 47, 8 + (max - t.amount) / Math.max(max - min, 1) * 54])
+  const zeroY = 8 + max / Math.max(max - min, 1) * 54
+  const can = (to: string) => canOpenWorkspaceRoute(w.store.role, to.split('?')[0])
+  const metrics = [
+    { to: '/products', label: 'الأدوية المسجلة', value: w.products.filter(p => p.category === 'دواء').length, Icon: Pill, tone: 'medicine' },
+    { to: '/inventory?filter=low', label: w.snapshot ? 'مخزون منخفض' : 'نواقص دفترية', value: low.length, Icon: Boxes, tone: 'stock' },
+    { to: '/inventory?filter=30', label: 'قريبة الانتهاء · 30 يوماً', value: w.snapshot ? lots.filter(l => filterLot(l, w.today, '30')).length : '—', Icon: CalendarClock, tone: 'expiry' },
+    { to: '/inventory?filter=expired', label: 'منتهية الصلاحية', value: w.snapshot ? lots.filter(l => filterLot(l, w.today, 'expired')).length : '—', Icon: ShieldAlert, tone: 'danger' },
+  ]
   const attention = reminders.map(([key, label]) => ({
     key,
     label,
     n: lots.filter((l) => filterLot(l, w.today, key)).length,
   }))
   return (
-    <div className="ph-stack">
-      <div className="ph-hero">
+    <div className="ph-stack ph-home">
+      <section className="ph-hero" aria-label="ملخص مبيعات الصيدلية">
         <div className="ph-stack">
-          <span className="ph-eyebrow">
-            <Activity size={19} /> صافي مبيعات اليوم
-          </span>
-          <strong className="ph-amount">{money(w.stats!.sales)}</strong>
-          <div className="ph-vitals">
-            <Link to="/reports">
-              ربح اليوم<b>{money(w.stats!.profit)}</b>
-            </Link>
-            <Link to="/cash">
-              <Wallet size={15} /> الصندوق · {w.closed ? 'مغلق' : 'مفتوح'}
-              <b>{money(w.stats!.cash)}</b>
-            </Link>
-          </div>
+          <span className="ph-eyebrow"><Activity size={19} aria-hidden="true" /> دفتر المحل الذكي</span>
+          <h2 className="ph-store-name">{w.store.name}</h2>
+          <span>صافي مبيعات اليوم</span>
+          <strong className="ph-amount"><bdi>{w.stats ? money(w.stats.sales) : '—'}</bdi></strong>
+          {!w.snapshot && <span className="ph-local-label">البيانات المالية من السجل المحلي</span>}
         </div>
         <div className="ph-trend">
           <div className="ph-row">
             <span>صافي المبيعات · {trend[selected].day.slice(5)}</span>
-            <b>{money(trend[selected].amount)}</b>
+            <b><bdi>{money(trend[selected].amount)}</bdi></b>
           </div>
-          <div className="ph-bars" dir="ltr">
+          <svg className="ph-trend-line" viewBox="0 0 298 70" role="img" aria-label="اتجاه صافي المبيعات في آخر سبعة أيام">
+            <line x1="8" y1={zeroY} x2="290" y2={zeroY} stroke="currentColor" opacity=".4" strokeDasharray="4 4" />
+            <polyline points={points.map(p => p.join(',')).join(' ')} fill="none" stroke="var(--storefront-graphic)" strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" />
+            {points.map(([x,y], i) => <circle key={i} cx={x} cy={y} r={i === selected ? 4 : 2.5} fill={i === selected ? 'white' : 'var(--storefront-graphic)'} />)}
+          </svg>
+          <div className="ph-bars ph-trend-days" dir="ltr">
             {trend.map(({ day, amount }, i) => (
-              <button
-                key={day}
-                aria-label={day + ' ' + money(amount)}
-                aria-pressed={i === selected}
-                onClick={() => pick(i)}
-              >
-                <span>
-                  <i
-                    style={{ height: (Math.abs(amount) / max) * 100 + '%' }}
-                    className={amount < 0 ? 'ph-negative' : ''}
-                  />
-                </span>
+              <button key={day} type="button" aria-label={day + ' ' + money(amount)} aria-pressed={i === selected} onClick={() => pick(i)}>
                 {day.slice(-2)}
               </button>
             ))}
           </div>
         </div>
-      </div>
-      <div className="ph-actions">
-        {links.map(({ to, label, Icon }) => (
-          <Link key={to} to={to}>
-            <Icon size={22} />
-            {label}
-            <ArrowUpLeft size={15} />
+      </section>
+      <section className="ph-home-metrics" aria-label="مؤشرات الصيدلية">
+        {metrics.filter(m => can(m.to)).map(({to, label, value, Icon, tone}) => (
+          <Link key={to} to={to} className="ph-home-metric" data-tone={tone}>
+            <span className="ph-metric-icon"><Icon size={23} aria-hidden="true" /></span>
+            <span>{label}</span>
+            <strong>{value}</strong>
           </Link>
         ))}
-      </div>
+      </section>
+      {can('/pos') && <Link className="ph-home-sale" to="/pos">
+        <span className="ph-sale-icon"><ScanBarcode size={27} aria-hidden="true" /></span>
+        <span><strong>بيع سريع</strong><small>ابحث عن الدواء أو امسح الباركود</small></span>
+        <ChevronLeft size={20} aria-hidden="true" />
+      </Link>}
+      <section aria-labelledby="ph-actions-title">
+        <h2 id="ph-actions-title" className="ph-home-heading">العمليات اليومية</h2>
+        <div className="ph-actions">
+          {links.filter(link => can(link.to)).map(({to, label, Icon}) => (
+            <Link key={to} to={to}><Icon size={23} aria-hidden="true" />{label}</Link>
+          ))}
+        </div>
+      </section>
+      <section className="ph-home-finances" aria-label="الملخص المالي">
+        {can('/reports') && <Link to="/reports" className="ph-home-metric" data-tone="medicine">
+          <span>ربح اليوم المسجل</span><strong><bdi>{w.stats ? money(w.stats.profit) : '—'}</bdi></strong>
+        </Link>}
+        {can('/cash') && <Link to="/cash" className="ph-home-metric" data-tone="stock">
+          <span>رصيد الصندوق · {w.closed ? 'مغلق' : 'مفتوح'}</span><strong><bdi>{w.stats ? money(w.stats.cash) : '—'}</bdi></strong>
+        </Link>}
+      </section>
       <div className="ph-split">
         <section className="ph-panel">
           <h2>
