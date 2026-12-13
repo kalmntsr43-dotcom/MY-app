@@ -39,6 +39,7 @@ function cashMovementLabel(type: CashMovement['type']): string {
 
 export function CashScreen({ store }: Props) {
   useOperationTarget('record-expense')
+  useOperationTarget('close-day')
   const [cash, setCash] = useState<CashAccount | null>(null)
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState('')
@@ -276,7 +277,7 @@ export function CashScreen({ store }: Props) {
         </div>
       </section>
 
-      <section className="ui-surface mt-5 min-w-0 rounded-3xl p-4 sm:p-6" aria-labelledby="cash-close-title">
+      <section id="close-day" tabIndex={-1} style={{ scrollMarginTop: 'calc(var(--workspace-header-height, 68px) + 16px)' }} className="ui-surface mt-5 min-w-0 rounded-3xl p-4 sm:p-6" aria-labelledby="cash-close-title">
         <div className="flex items-start gap-3">
           <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#E8F4F2] text-[#0B6B65] dark:bg-emerald-400/10"><CheckCircle2 size={19}/></span>
           <div><h2 id="cash-close-title" className="font-bold text-[var(--ds-ink)]">مطابقة وإقفال اليوم</h2><p className="mt-1 text-xs leading-6 text-slate-500 dark:text-slate-400">قارن الرصيد المتوقع بالنقد الموجود فعلياً في الصندوق.</p></div>

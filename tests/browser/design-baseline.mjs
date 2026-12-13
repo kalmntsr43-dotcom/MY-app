@@ -71,8 +71,8 @@ try {
           return {links,descriptions,summaryHints,lists:document.querySelectorAll('.daily-gateway-list').length}
         })
         assert.equal(home.lists,1)
-        assert.deepEqual(home.links,['/pos','/debts#collect-payment','/debts#opening-debt','/inventory','/reports','/pos?payment=credit','/cash#record-expense','/purchases#purchase-items','/returns#record-return','/products'])
-        assert.equal(home.descriptions.length,10)
+        assert.deepEqual(home.links,['/pos','/debts#collect-payment','/debts#opening-debt','/cash#record-expense','/purchases#purchase-items','/returns#record-return','/cash#close-day','/inventory','/products','/pos?payment=credit','/reports'])
+        assert.equal(home.descriptions.length,11)
         assert.ok(home.descriptions.every(size=>size>=14))
         assert.equal(home.summaryHints.length,3)
         assert.ok(home.summaryHints.every(size=>size>=14))
@@ -87,6 +87,7 @@ try {
       ['/pos?payment=credit','تسجيل بيع آجل'],
       ['/debts#collect-payment','العملاء والديون','collect-payment'],
       ['/cash#record-expense','الصندوق','record-expense'],
+      ['/cash#close-day','الصندوق','close-day'],
       ['/purchases#purchase-items','المشتريات والموردون','purchase-items'],
       ['/returns#record-return','المرتجعات والإلغاء','record-return'],
       ['/products','المنتجات'],
@@ -122,4 +123,4 @@ try {
 assert.equal(observations.length,merchantViewports.length * 9,'Every screen and width must be measured')
 assert.deepEqual(observations.filter(item=>item.direction !== 'rtl'),[],'All tested screens must preserve RTL')
 assert.deepEqual(observations.filter(item=>item.overflow > 0),[],'No document-level horizontal overflow at tested widths')
-console.log('Design discovery baseline captured: 36 RTL and overflow checks; 40 actual home shortcut navigations; no business record mutations.')
+console.log('Design discovery baseline captured: 36 RTL and overflow checks; 44 actual home shortcut navigations; no business record mutations.')

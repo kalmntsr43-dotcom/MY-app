@@ -1,9 +1,6 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { Navigate, NavLink, Route, Routes, useLocation } from 'react-router-dom'
-import {
-  BarChart3, Boxes, ChefHat, ChevronLeft, HandCoins, Home,
-  LogOut, Menu, Monitor, Moon, Pause, Play, Package, RotateCcw, Settings, ShoppingCart, Smartphone, Store, Sun, Truck, Users, Wallet, X, ShieldCheck,
-} from 'lucide-react'
+import { ChevronLeft, LogOut, Menu, Monitor, Moon, Pause, Play, Settings, Smartphone, Store, Sun, X } from 'lucide-react'
 import { setMotionEnabled, useMotionEnabled } from './components/appearance'
 import { StoreMark } from './components/StoreMark'
 import { db } from './data/db'
@@ -22,6 +19,7 @@ import { subscribeDatabaseLifecycleNotice, type DatabaseLifecycleNotice } from '
 import { isStaleDatabaseClientError } from './data/databaseCompatibility'
 import { StaffInvitationsPanel, type InvitationGate } from './features/settings/StaffInvitationsPanel'
 import { canOpenWorkspaceRoute } from './domain/workspacePermissions'
+import { getWorkspaceNavigation, getMobilePrimary, navigationIconKinds } from './components/workspaceNavigation'
 import { verifyOnlineWorkspaceDatabase } from './data/workspaceDatabaseScope'
 
 const FirstRunWizard = lazy(() => import('./features/onboarding/FirstRunWizard').then((module) => ({ default: module.FirstRunWizard })))
@@ -38,12 +36,6 @@ const SettingsScreen = lazy(() => import('./features/settings/SettingsScreen').t
 const EmployeesScreen = lazy(() => import('./features/employees/EmployeesScreen').then((module) => ({ default: module.EmployeesScreen })))
 const RestaurantScreen = lazy(() => import('./features/restaurant/RestaurantScreen').then((module) => ({ default: module.RestaurantScreen })))
 
-const navigationIconKinds: Record<string, string> = {
-  '/': 'brand', '/pos': 'sale', '/restaurant': 'kitchen', '/products': 'products',
-  '/purchases': 'purchase', '/inventory': 'stock', '/returns': 'return',
-  '/debts': 'credit', '/cash': 'collect', '/reports': 'menu',
-  '/employees': 'menu', '/staff-invitations': 'purchase', '/settings': 'brand',
-}
 const ACTIVE_STORE_KEY = 'daftar-al-mahall-active-store-v1'
 const LAYOUT_MODE_KEY = 'daftar-al-mahall-layout-mode-v1'
 type WorkspaceLayoutMode = 'phone' | 'desktop'
@@ -57,38 +49,6 @@ function readLayoutMode(): WorkspaceLayoutMode {
     return 'phone'
   }
 }
-
-const navigationGroups = [
-  {
-    title: 'الرئيسية والبيع',
-    items: [
-      { to: '/', label: 'الرئيسية', mobile: 'الرئيسية', icon: Home },
-      { to: '/pos', label: 'البيع السريع', mobile: 'البيع', icon: ShoppingCart, primary: true },
-    ],
-  },
-  {
-    title: 'إدارة البضاعة',
-    items: [
-      { to: '/products', label: 'المنتجات', mobile: 'المنتجات', icon: Package },
-      { to: '/purchases', label: 'المشتريات', mobile: 'المشتريات', icon: Truck },
-      { to: '/inventory', label: 'المخزون والجرد', mobile: 'المخزون', icon: Boxes },
-      { to: '/returns', label: 'المرتجعات', mobile: 'المرتجعات', icon: RotateCcw },
-    ],
-  },
-  {
-    title: 'الحسابات والتقارير',
-    items: [
-      { to: '/debts', label: 'الديون والعملاء', mobile: 'الديون', icon: HandCoins },
-      { to: '/cash', label: 'الصندوق والمصاريف', mobile: 'الصندوق', icon: Wallet },
-      { to: '/reports', label: 'التقارير', mobile: 'التقارير', icon: BarChart3 },
-      { to: '/employees', label: 'الموظفون والأجور', mobile: 'الموظفون', icon: Users },
-      { to: '/settings', label: 'إعدادات المحل', mobile: 'الإعدادات', icon: Settings },
-      { to: '/staff-invitations', label: 'دعوات الانضمام', mobile: 'الدعوات', icon: Users },
-    ],
-  },
-]
-const retailMobilePrimary = ['/', '/pos', '/debts', '/cash']
-const restaurantMobilePrimary = ['/', '/pos', '/cash', '/reports']
 
 function DatabaseLifecycleNoticeBanner() {
   const [notice, setNotice] = useState<DatabaseLifecycleNotice | null>(null)
@@ -470,29 +430,14 @@ export default function ShopWorkspace({ offlineAccess, onOfflineLock }: {
   useDialogFocus(moreVisible && !loading && !error && store ? 'workspace-more' : null, () => moreDialogRef.current, () => setMoreOpen(false), () => moreTriggerRef.current)
 
 
-  const visibleNavigationGroups = useMemo(() => {
-    const groups = navigationGroups.map((group) => ({
-      ...group,
-      title: store?.activity === 'restaurant' && group.title === 'إدارة البضاعة' ? 'مخزون ومستلزمات المطعم' : store?.activity === 'restaurant' && group.title === 'الرئيسية والبيع' ? 'إدارة المطعم' : group.title,
-      items: group.items
-        .filter((item) => item.to !== '/restaurant' &&
-          !(store?.role === 'cashier' && item.to === '/') &&
-          !(offlineAccess && (item.to === '/settings' || item.to === '/employees' || item.to === '/staff-invitations')) &&
-          (!store || canOpenWorkspaceRoute(store.role,item.to)))
-        .map((item) => store?.activity === 'restaurant'
-          ? { ...item, ...(item.to === '/' ? { label: 'الرئيسية', mobile: 'الرئيسية', icon: Home } : item.to === '/pos' ? { label: 'المطعم والطلبات', mobile: 'الطلبات', icon: ChefHat } : item.to === '/products' ? { label: 'مكونات ومستلزمات المطعم', mobile: 'المكونات' } : item.to === '/purchases' ? { label: 'مشتريات المطعم' } : item.to === '/settings' ? { label: 'إعدادات المطعم' } : {}) }
-          : item),
-    }))
-    return isAdmin
-      ? [...groups, { title: 'إدارة التطبيق', items: [{ to: '/admin', label: 'إدارة النظام', mobile: 'الإدارة', icon: ShieldCheck }] }]
-      : groups
-  }, [isAdmin, store?.activity, store?.role, offlineAccess])
+  const visibleNavigationGroups = useMemo(() => getWorkspaceNavigation(store, isAdmin, Boolean(offlineAccess)), [isAdmin, store, offlineAccess])
   const visibleNavigation = useMemo(() => visibleNavigationGroups.flatMap((group) => group.items), [visibleNavigationGroups])
   const activeNavigation = useMemo(
     () => visibleNavigation.find((item) => item.to === location.pathname) ?? visibleNavigation[0],
     [location.pathname, visibleNavigation],
   )
-  const mobilePrimary = store?.role==='cashier' ? ['/pos','/debts','/staff-invitations'] : store?.activity === 'restaurant' ? restaurantMobilePrimary : retailMobilePrimary
+  const mobilePrimary = getMobilePrimary(store)
+  const mobileNavigation = visibleNavigation.filter(item => mobilePrimary.includes(item.to))
   const hasMoreActive = visibleNavigation.some((item) => !mobilePrimary.includes(item.to) && item.to === location.pathname)
   const headerRef = useRef<HTMLElement>(null)
   const bottomNavRef = useRef<HTMLElement>(null)
@@ -568,7 +513,7 @@ export default function ShopWorkspace({ offlineAccess, onOfflineLock }: {
       <header ref={headerRef} className="workspace-header sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur dark:border-slate-700 dark:bg-[#0b2034]/95">
         <div className="workspace-header-row mx-auto flex min-h-[68px] max-w-[1600px] items-center justify-between gap-3 px-3 sm:px-5 lg:px-7">
           <div className="flex min-w-0 items-center gap-3">
-            <NavLink to="/" aria-label="العودة إلى الرئيسية" className="store-mark">
+            <NavLink to={store.role === 'cashier' ? '/pos' : '/'} aria-label={store.role === 'cashier' ? 'العودة إلى البيع والطلبات' : 'العودة إلى الرئيسية'} className="store-mark">
               <StoreMark />
             </NavLink>
             <div className="min-w-0">
@@ -709,8 +654,8 @@ export default function ShopWorkspace({ offlineAccess, onOfflineLock }: {
       </div>
 
       <nav ref={bottomNavRef} aria-label="التنقل السريع" className="mobile-bottom-nav fixed inset-x-0 bottom-0 z-40 border-t border-slate-200/90 bg-white/95 px-2 pb-[max(env(safe-area-inset-bottom),8px)] pt-2 backdrop-blur lg:hidden">
-        <div className="mx-auto grid max-w-xl grid-cols-5 gap-1">
-          {visibleNavigation.filter((item) => mobilePrimary.includes(item.to)).map((item) => {
+        <div className="mx-auto grid max-w-xl gap-1" style={{ gridTemplateColumns: `repeat(${mobileNavigation.length + 1}, minmax(0, 1fr))` }}>
+          {mobileNavigation.map((item) => {
             const Icon = item.icon
             return (
               <NavLink key={item.to} to={item.to} end={item.to === '/'} className={({ isActive }) => `flex min-w-0 min-h-14 flex-col items-center justify-center gap-1 rounded-xl px-1 text-center text-[10px] font-extrabold transition ${isActive ? 'mobile-nav-link bg-[#0f2a47] text-white' : 'mobile-nav-link text-slate-500 hover:bg-slate-50'}`}>

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import navigation from './components/workspaceNavigation?raw'
 
 const sourceFiles = import.meta.glob([
   './main.tsx',
@@ -10,7 +11,7 @@ const sourceFiles = import.meta.glob([
 ], { eager: true, query: '?raw', import: 'default' })
 const entry = sourceFiles['./main.tsx'] as string
 const app = sourceFiles['./App.tsx'] as string
-const workspace = sourceFiles['./ShopWorkspace.tsx'] as string
+const workspace = (sourceFiles['./ShopWorkspace.tsx'] as string) + navigation
 const dialog = sourceFiles['./components/useDialogFocus.ts'] as string
 const sale = sourceFiles['./features/sale/QuickSaleScreen.tsx'] as string
 const scanner = sourceFiles['./features/barcode/BarcodeScanner.tsx'] as string

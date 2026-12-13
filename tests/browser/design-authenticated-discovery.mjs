@@ -64,7 +64,7 @@ try{
     await dashboard.getByRole('heading',{name,exact:true}).waitFor()
     assert.equal(await page.locator('.workspace-header a[href="/settings"]').count(),1,'Owner retains settings shortcut')
     const hrefs=await dashboard.locator('.daily-gateway-list a').evaluateAll(nodes=>nodes.map(node=>node.getAttribute('href')))
-    assert.deepEqual(hrefs,activity==='restaurant'?['/pos','/debts#collect-payment','/debts#opening-debt','/inventory','/reports','/pos?view=kitchen','/pos?view=menu','/cash#record-expense','/purchases#purchase-items','/returns#record-return','/products']:['/pos','/debts#collect-payment','/debts#opening-debt','/inventory','/reports','/pos?payment=credit','/cash#record-expense','/purchases#purchase-items','/returns#record-return','/products'])
+    assert.deepEqual(hrefs,activity==='restaurant'?['/pos','/debts#collect-payment','/debts#opening-debt','/cash#record-expense','/purchases#purchase-items','/returns#record-return','/cash#close-day','/inventory','/products','/pos?view=kitchen','/pos?view=menu','/reports']:['/pos','/debts#collect-payment','/debts#opening-debt','/cash#record-expense','/purchases#purchase-items','/returns#record-return','/cash#close-day','/inventory','/products','/pos?payment=credit','/reports'])
     phase='verify persisted setup and correct identity'
     // With the pinned runner waitForFunction(async () => false) resolves on
     // its first poll. Test the resolved IndexedDB data in Node instead.

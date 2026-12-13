@@ -1,13 +1,14 @@
 import { describe, expect, it } from 'vitest'
+import navigation from './components/workspaceNavigation?raw'
 
 const sourceFiles = import.meta.glob([
   './ShopWorkspace.tsx',
   './components/useDialogFocus.ts',
   './features/home/HomeDashboard.tsx',
 ], { eager: true, query: '?raw', import: 'default' })
-const workspace = sourceFiles['./ShopWorkspace.tsx'] as string
+const workspace = (sourceFiles['./ShopWorkspace.tsx'] as string) + navigation
 const dialog = sourceFiles['./components/useDialogFocus.ts'] as string
-const dashboard = sourceFiles['./features/home/HomeDashboard.tsx'] as string
+const dashboard = (sourceFiles['./features/home/HomeDashboard.tsx'] as string) + navigation
 
 describe('phase 6.1 merchant navigation and home experience', () => {
   it('groups every shop section by a clear work purpose', () => {
@@ -20,11 +21,11 @@ describe('phase 6.1 merchant navigation and home experience', () => {
   })
 
   it('keeps the most-used destinations directly available on mobile', () => {
-    expect(workspace).toContain("const retailMobilePrimary = ['/', '/pos', '/debts', '/cash']")
-    expect(workspace).toContain("const restaurantMobilePrimary = ['/', '/pos', '/cash', '/reports']")
-    expect(workspace).toContain("store?.activity === 'restaurant' ? restaurantMobilePrimary : retailMobilePrimary")
+    expect(workspace).toContain("['/', '/pos', '/debts', '/cash']")
+    expect(workspace).toContain("['/pos', '/debts']")
+    expect(workspace).toContain('getMobilePrimary(store)')
     expect(workspace).toContain('aria-label="التنقل السريع"')
-    expect(workspace).toContain('grid-cols-5')
+    expect(workspace).toContain('mobileNavigation.length + 1')
     expect(workspace).toContain('pb-[max(env(safe-area-inset-bottom),8px)]')
   })
 

@@ -2,13 +2,14 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import navigation from './components/workspaceNavigation?raw'
 
 const sourceFiles = import.meta.glob(['./features/home/HomeDashboard.tsx', './features/inventory/InventoryScreen.tsx', './features/restaurant/RestaurantScreen.tsx'], {
   eager: true,
   query: '?raw',
   import: 'default',
 })
-const dashboard = sourceFiles['./features/home/HomeDashboard.tsx'] as string
+const dashboard = (sourceFiles['./features/home/HomeDashboard.tsx'] as string) + navigation
 const inventory = sourceFiles['./features/inventory/InventoryScreen.tsx'] as string
 const restaurant = sourceFiles['./features/restaurant/RestaurantScreen.tsx'] as string
 
@@ -20,15 +21,15 @@ describe('phase 11 home dashboard experience', () => {
     expect(dashboard.match(/id: 'sale'/g)).toHaveLength(1)
   })
 
-  it('shows the authorized day total first and keeps all shortcuts permission-filtered', () => {
-    for (const route of ['/pos', '/pos?payment=credit', '/debts#collect-payment', '/debts#opening-debt', '/reports', '/cash#record-expense', '/purchases#purchase-items', '/returns#record-return', '/products', '/inventory']) {
+  it('shows daily operations first and keeps all shortcuts permission-filtered', () => {
+    for (const route of ['/pos', '/pos?payment=credit', '/debts#collect-payment', '/debts#opening-debt', '/reports', '/cash#record-expense', '/cash#close-day', '/purchases#purchase-items', '/returns#record-return', '/products', '/inventory']) {
       expect(dashboard).toContain(`to: '${route}'`)
     }
     expect(dashboard).toContain('canOpenWorkspaceRoute(store.role, action.route)')
     expect(dashboard).toContain('canManageSuppliers(store.role)')
     expect(dashboard).toContain('grossSales: report.grossSales')
     expect(dashboard).toContain('aria-labelledby="today-summary-title"')
-    expect(dashboard.indexOf('aria-labelledby="today-summary-title"')).toBeLessThan(dashboard.indexOf('aria-labelledby="work-shortcuts-title"'))
+    expect(dashboard.indexOf('aria-labelledby="work-shortcuts-title"')).toBeLessThan(dashboard.indexOf('aria-labelledby="today-summary-title"'))
   })
 
   it('announces loading state accessibly without changing report calculations', () => {

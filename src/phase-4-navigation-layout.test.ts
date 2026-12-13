@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest'
+import navigation from './components/workspaceNavigation?raw'
 
 const sourceFiles = import.meta.glob([
   './ShopWorkspace.tsx',
   './features/home/HomeDashboard.tsx',
 ], { eager: true, query: '?raw', import: 'default' })
-const workspace = sourceFiles['./ShopWorkspace.tsx'] as string
-const dashboard = sourceFiles['./features/home/HomeDashboard.tsx'] as string
+const workspace = (sourceFiles['./ShopWorkspace.tsx'] as string) + navigation
+const dashboard = (sourceFiles['./features/home/HomeDashboard.tsx'] as string) + navigation
 
 describe('phase 4 — navigation, home and workspace layout modes', () => {
   it('offers a real phone/computer mode switch with a stable local preference', () => {
@@ -35,10 +36,10 @@ describe('phase 4 — navigation, home and workspace layout modes', () => {
   })
 
   it('keeps core routes available in the mobile navigation and more-sections menu', () => {
-    expect(workspace).toContain("const retailMobilePrimary = ['/', '/pos', '/debts', '/cash']")
-    expect(workspace).toContain("const restaurantMobilePrimary = ['/', '/pos', '/cash', '/reports']")
-    expect(workspace).toContain("store?.activity === 'restaurant' ? restaurantMobilePrimary : retailMobilePrimary")
-    expect(workspace).toContain('grid-cols-5')
+    expect(workspace).toContain("['/', '/pos', '/debts', '/cash']")
+    expect(workspace).toContain("['/pos', '/debts']")
+    expect(workspace).toContain('getMobilePrimary(store)')
+    expect(workspace).toContain('mobileNavigation.length + 1')
     for (const route of ["to: '/'", "to: '/pos'", "to: '/products'", "to: '/inventory'"]) {
       expect(workspace).toContain(route)
     }
