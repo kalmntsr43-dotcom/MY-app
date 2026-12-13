@@ -78,6 +78,18 @@ try{
       assert.deepEqual(hrefs,activity==='restaurant'?['/pos','/debts#collect-payment','/debts#opening-debt','/cash#record-expense','/purchases#purchase-items','/returns#record-return','/cash#close-day','/inventory','/products','/pos?view=kitchen','/pos?view=menu','/reports']:['/pos','/debts#collect-payment','/debts#opening-debt','/cash#record-expense','/purchases#purchase-items','/returns#record-return','/cash#close-day','/inventory','/products','/pos?payment=credit','/reports'])
       assert.equal(await dashboard.locator('[data-activity-label]').innerText(),activityLabel)
     }
+    if(activity==='grocery'){
+      phase='verified account access in settings'
+      await page.locator('.workspace-header a[href="/settings"]').click()
+      await page.getByRole('navigation',{name:'أقسام الإعدادات'}).getByRole('button',{name:'الحساب والأمان',exact:true}).click()
+      await page.locator('#account-settings').getByText('تجربة مجانية',{exact:true}).waitFor()
+      await page.locator('#account-settings').getByText('الأيام المتبقية عند التحقق',{exact:true}).waitFor()
+      await page.getByRole('button',{name:'تفعيل أو تمديد الاشتراك',exact:true}).click()
+      await page.getByRole('textbox',{name:'كود التفعيل',exact:true}).waitFor()
+      await page.getByRole('button',{name:'إخفاء حقل كود التفعيل',exact:true}).click()
+      await page.locator('.workspace-header').getByRole('link',{name:'الرئيسية',exact:true}).count().then(async count=>{if(count===1)await page.locator('.workspace-header').getByRole('link',{name:'الرئيسية',exact:true}).click();else await page.goto(base+'/')})
+      await dashboard.getByRole('heading',{name,exact:true}).waitFor()
+    }
     phase='verify persisted setup and correct identity'
     // With the pinned runner waitForFunction(async () => false) resolves on
     // its first poll. Test the resolved IndexedDB data in Node instead.

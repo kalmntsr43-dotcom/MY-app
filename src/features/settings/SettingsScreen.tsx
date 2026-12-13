@@ -630,7 +630,7 @@ function ScopedSettingsScreen({ store, authorizedStores = [store], onStoreChange
         </div>
         <div className="settings-extra-control">
           <h3 className="font-bold">بيانات التواصل على الفاتورة</h3>
-          <p className="text-sm text-[var(--ds-muted)]">بيانات اختيارية لفواتير العملاء المطبوعة على هذا الجهاز، لا تغير اسم المحل أو هوية الحساب المعتمدة. تترك الحقول الفارغة مخفية.</p>
+          <p className="text-sm text-[var(--ds-muted)]">بيانات اختيارية لفواتير العملاء المطبوعة على هذا الجهاز، وتظهر عند مشاركة فاتورة البيع العامة بصيغة PDF. لا تغير اسم المحل أو هوية الحساب المعتمدة. تترك الحقول الفارغة مخفية.</p>
           <label className="block font-bold">هاتف المحل على الفاتورة
             <input className="ui-field mt-2" type="tel" dir="ltr" maxLength={MAX_RECEIPT_PHONE_LENGTH} value={printPreferences.receiptPhone??''} onChange={event=>setPrintPreferences(current=>({...current,receiptPhone:event.target.value}))} />
           </label>
@@ -640,7 +640,7 @@ function ScopedSettingsScreen({ store, authorizedStores = [store], onStoreChange
         </div>
         <div className="settings-extra-control">
           <h3 className="font-bold">عبارة أسفل الفاتورة</h3>
-          <p className="text-sm text-[var(--ds-muted)]">تظهر العبارة في فواتير البيع المطبوعة وإيصال المطعم للعميل. اتركها فارغة لإخفائها. لا تغير مستندات الحسابات أو تذاكر المطبخ أو ملفات PDF التي تُنشأ للمشاركة مباشرة.</p>
+          <p className="text-sm text-[var(--ds-muted)]">تظهر العبارة في فواتير البيع المطبوعة وإيصال المطعم للعميل. اتركها فارغة لإخفائها. تظهر العبارة المخصصة أيضاً في ملف PDF لفاتورة البيع العامة. لا تغير مستندات الحسابات أو تذاكر المطبخ.</p>
           <label className="block font-bold">نص تذييل الفاتورة
             <input className="ui-field mt-2" maxLength={MAX_RECEIPT_FOOTER_LENGTH} value={printPreferences.receiptFooter ?? defaultReceiptFooter(store.activity)} onChange={event=>setPrintPreferences(current=>({...current,receiptFooter:event.target.value}))} />
           </label>

@@ -12,6 +12,8 @@ export interface PdfDocumentInput {
   rows: PdfLine[]
   totals: Array<{ label: string; value: string; emphasis?: boolean }>
   columns?: { label: string; detail: string; amount: string }
+  receiptContact?: string[]
+  receiptFooter?: string
 }
 
 function drawPage(input: PdfDocumentInput, rows: PdfLine[], page: number, pageCount: number): string {
@@ -36,6 +38,9 @@ function drawPage(input: PdfDocumentInput, rows: PdfLine[], page: number, pageCo
   context.font = '26px Tahoma, Arial, sans-serif'
   context.fillText(`رقم المستند: ${input.reference}`, 1160, 305)
   context.fillText(`التاريخ: ${input.date}`, 1160, 350)
+
+  const contact = input.receiptContact?.filter(Boolean).join(' · ')
+  if (contact) { context.font = '22px Tahoma, Arial, sans-serif'; context.fillText(contact,1160,385,1080) }
 
   let y = 440
   const rowHeight = 52
@@ -84,6 +89,7 @@ function drawPage(input: PdfDocumentInput, rows: PdfLine[], page: number, pageCo
   context.fillStyle = '#64748b'
   context.font = '20px Tahoma, Arial, sans-serif'
   context.textAlign = 'center'
+  if (page === pageCount - 1 && input.receiptFooter) context.fillText(input.receiptFooter,620,1628,1080)
   context.fillText(`دفتر المحل الذكي · صفحة ${page + 1} من ${pageCount}`, 620, 1680)
   return canvas.toDataURL('image/jpeg', 0.9)
 }
@@ -107,7 +113,8 @@ function joinBytes(parts: Uint8Array[]): Uint8Array {
 }
 
 export function createArabicPdf(input: PdfDocumentInput, filename: string): File {
-  const rowsPerPage = 15
+  // Reserve space for customer footer without changing statement pagination.
+  const rowsPerPage = input.receiptFooter ? Math.max(1,Math.min(13,Math.floor((1628-60-547-Math.max(0,input.totals.length-1)*54)/52))) : 15
   const pageCount = Math.max(1, Math.ceil(input.rows.length / rowsPerPage))
   const encoder = new TextEncoder()
   const objects: Uint8Array[] = []

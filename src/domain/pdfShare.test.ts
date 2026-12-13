@@ -4,6 +4,7 @@ import { createArabicPdf, sharePdfViaSystem, sharePdfViaWhatsApp, type PdfDocume
 const originalDocument = globalThis.document
 const originalWindow = globalThis.window
 const originalNavigator = globalThis.navigator
+const drawnText = vi.fn()
 const input: PdfDocumentInput = {
   storeName: 'متجر النور',
   title: 'فاتورة بيع',
@@ -14,13 +15,14 @@ const input: PdfDocumentInput = {
 }
 
 beforeEach(() => {
+  drawnText.mockClear()
   const context = {
     fillStyle: '',
     font: '',
     textAlign: 'right',
     direction: 'rtl',
     fillRect: () => undefined,
-    fillText: () => undefined,
+    fillText: drawnText,
     beginPath: () => undefined,
     moveTo: () => undefined,
     lineTo: () => undefined,
@@ -59,6 +61,15 @@ describe('Arabic PDF generation', () => {
     expect(content).toContain('%%EOF')
   })
 
+  it('renders configured contact and footer on sale PDFs with space for the existing totals',async()=>{
+    const rows = Array.from({length:15},()=>input.rows[0])
+    const totals=Array.from({length:6},(_,i)=>({label:'إجمالي '+i,value:'100'}))
+    const file=createArabicPdf({...input,rows,totals,receiptContact:['هاتف: 777123456'],receiptFooter:'شكراً لكم'},'receipt.pdf')
+    expect(await file.text()).toContain('/Count 2')
+    expect(drawnText.mock.calls.filter(call=>call[0]==='هاتف: 777123456')).toHaveLength(2)
+    expect(drawnText.mock.calls.filter(call=>call[0]==='شكراً لكم')).toEqual([['شكراً لكم',620,1628,1080]])
+    expect(drawnText.mock.calls.find(call=>call[0]==='إجمالي 5')?.[2]).toBeLessThan(1628)
+  })
   it('splits long statements into multiple PDF pages', async () => {
     const rows = Array.from({ length: 16 }, (_, index) => ({
       label: `صنف ${index + 1}`,

@@ -496,12 +496,14 @@ function ScopedQuickSaleScreen({ store }: Props) {
   }
 
   function createSaleReceiptPdf(sale: Sale): File {
+    const preferences = getPrintPreferences(store.id)
     const rows = sale.lines.map((line) => {
       const product = products.find((item) => item.id === line.productId)
       return { label: product?.name ?? 'صنف', detail: `${line.enteredQuantity} ${saleUnitLabel(line.enteredUnit)}`, amount: formatMoney(line.lineTotal) }
     })
     return createArabicPdf({
       storeName: store.name, title: sale.status === 'cancelled' ? 'فاتورة بيع ملغاة' : 'فاتورة بيع', reference: sale.id.slice(0, 8), date: sale.dateKey, rows,
+      receiptContact: receiptContactLines(preferences), receiptFooter: receiptFooter(preferences,''),
       totals: [
         { label: 'الإجمالي قبل الخصم', value: formatMoney(sale.subtotal) },
         { label: 'الخصم', value: formatMoney(sale.discount) },
