@@ -1,6 +1,7 @@
+import { useScopedFlag } from '../../components/useScopedFlag'
 import { FeatureTitle } from '../../components/ui'
 import { useOperationTarget } from '../../components/useOperationTarget'
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { ArrowDownLeft, ArrowUpLeft, Banknote, CheckCircle2, Clock3, Wallet, AlertTriangle } from 'lucide-react'
 import { db } from '../../data/db'
 import { acknowledgeCompletedOperationIntent, discardPendingOperationIntent, executeWithOperationIntent, listPendingOperationIntents } from '../../data/operationIntents'
@@ -41,7 +42,7 @@ export function CashScreen({ store }: Props) {
   useOperationTarget('record-expense')
   useOperationTarget('close-day')
   const [cash, setCash] = useState<CashAccount | null>(null)
-  const [loading, setLoading] = useState(true)
+  const [loading, setLoading] = useScopedFlag(store.id, true)
   const [loadError, setLoadError] = useState('')
   const loadRevision = useRef(0)
   const [movements, setMovements] = useState<CashMovement[]>([])
@@ -61,11 +62,9 @@ export function CashScreen({ store }: Props) {
   const [pendingCashAction, setPendingCashAction] = useState<'expense' | 'withdrawal' | null>(null)
   const [recoveryRevision, setRecoveryRevision] = useState(0)
 
-  async function reload() {
+  const read = useCallback(async () => {
     const revision = ++loadRevision.current
     const dateKey = adenDateKey()
-    setLoading(true)
-    setLoadError('')
     try {
       const [nextCash, nextMovements, nextExpenses, nextClose] = await db.transaction(
         'r', [db.cashAccounts, db.cashMovements, db.expenses, db.dayCloses],
@@ -77,6 +76,7 @@ export function CashScreen({ store }: Props) {
         ]),
       )
       if (revision !== loadRevision.current) return
+      setLoadError('')
       setCash(nextCash ?? null)
       setMovements(nextMovements)
       setExpenses(nextExpenses)
@@ -86,12 +86,18 @@ export function CashScreen({ store }: Props) {
     } finally {
       if (revision === loadRevision.current) setLoading(false)
     }
+  }, [store.id, setLoading])
+
+  async function reload() {
+    setLoading(true)
+    setLoadError('')
+    await read()
   }
 
   useEffect(() => {
-    void reload()
+    void read()
     return () => { loadRevision.current += 1 }
-  }, [store.id])
+  }, [read])
 
   const dataReady = !loading && !loadError
   const busy = savingAction !== null

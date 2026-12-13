@@ -1,3 +1,4 @@
+import { useScopedFlag } from '../../components/useScopedFlag'
 import { activityPresentation, orderedProductCategories } from '../../components/activityPresentation'
 import { CategoryIcon } from '../../components/CategoryIcon'
 import { DepthIcon } from '../../components/ui'
@@ -111,7 +112,6 @@ const defaultDraft = {
 export function ProductsScreen({ store }: Props) {
   const [products, setProducts] = useState<Product[]>([])
   const [overviewVariants, setOverviewVariants] = useState<ProductVariant[]>([])
-  const [overviewReady, setOverviewReady] = useState(false)
   const [search, setSearch] = useState('')
   const [showArchived, setShowArchived] = useState(false)
   const [editing, setEditing] = useState<Product | null>(null)
@@ -145,7 +145,9 @@ export function ProductsScreen({ store }: Props) {
   const [notice, setNotice] = useState('')
   const reloadSequence = useRef(0)
   const [busy, setBusy] = useState<'save' | 'archive' | 'import' | null>(null)
-  const [loading, setLoading] = useState(true)
+  const loadScope = JSON.stringify([store.id, showArchived])
+  const [loading, setLoading] = useScopedFlag(loadScope, true)
+  const [overviewReady, setOverviewReady] = useScopedFlag(loadScope)
   const [loadError, setLoadError] = useState('')
   const [csvPreview, setCsvPreview] = useState<CsvPreviewRow[]>([])
   const [csvName, setCsvName] = useState('')
@@ -153,17 +155,14 @@ export function ProductsScreen({ store }: Props) {
   const [barcodeTarget, setBarcodeTarget] = useState<'unit' | 'carton'>('unit')
   const fileRef = useRef<HTMLInputElement>(null)
 
-  const reload = useCallback(async () => {
+  const read = useCallback(async () => {
     const requestId = ++reloadSequence.current
-    setLoading(true)
-    setOverviewReady(false)
-    setLoadError('')
     try {
       const [nextProducts, nextVariants] = await Promise.all([
         listProducts(store.id, showArchived),
         db.productVariants.where('storeId').equals(store.id).filter(variant => !variant.archived).toArray(),
       ])
-      if (requestId === reloadSequence.current) { setProducts(nextProducts); setOverviewVariants(nextVariants); setOverviewReady(true) }
+      if (requestId === reloadSequence.current) { setProducts(nextProducts); setOverviewVariants(nextVariants); setOverviewReady(true); setLoadError('') }
     } catch (caught) {
       if (requestId === reloadSequence.current) {
         setLoadError(caught instanceof Error ? caught.message : 'تعذر تحميل المنتجات')
@@ -171,12 +170,19 @@ export function ProductsScreen({ store }: Props) {
     } finally {
       if (requestId === reloadSequence.current) setLoading(false)
     }
-  }, [store.id, showArchived])
+  }, [store.id, showArchived, setLoading, setOverviewReady])
+
+  const reload = useCallback(async () => {
+    setLoading(true)
+    setOverviewReady(false)
+    setLoadError('')
+    await read()
+  }, [read, setLoading, setOverviewReady])
 
   useEffect(() => {
-    void reload()
+    void read()
     return () => { reloadSequence.current += 1 }
-  }, [reload])
+  }, [read])
 
   const stockOverview = useMemo(() => summarizeCatalogStock(products, overviewVariants), [products, overviewVariants])
 

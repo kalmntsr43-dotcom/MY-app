@@ -1,7 +1,7 @@
 import { useScopedFlag } from '../../components/useScopedFlag'
 import { FeatureTitle } from '../../components/ui'
 import { useOperationTarget } from '../../components/useOperationTarget'
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { RotateCcw, Package, Truck, AlertTriangle } from 'lucide-react'
 import { db } from '../../data/db'
 import { acknowledgeCompletedOperationIntent, discardPendingOperationIntent, executeWithOperationIntent, findPendingOperationIntent, listPendingOperationIntents } from '../../data/operationIntents'
@@ -58,7 +58,7 @@ export function ReturnsScreen({ store }: Props) {
   const [reason, setReason] = useState('')
   const [error, setError] = useState('')
   const [loadError, setLoadError] = useState('')
-  const [loading, setLoading] = useState(true)
+  const [loading, setLoading] = useScopedFlag(store.id, true)
   const [success, setSuccess] = useState('')
   const actionLock = useRef(false)
   const loadRevision = useRef(0)
@@ -70,10 +70,8 @@ export function ReturnsScreen({ store }: Props) {
   const [recoveryReady, setRecoveryReady] = useScopedFlag(recoveryScope)
   const [pendingReturnAction, setPendingReturnAction] = useState<'sale-return' | 'purchase-return' | 'sale-cancel' | 'purchase-cancel' | null>(null)
 
-  async function reload() {
+  const read = useCallback(async () => {
     const revision = ++loadRevision.current
-    setLoading(true)
-    setLoadError('')
     try {
       const [nextSales, nextPurchases, nextProducts, nextAudits] = await db.transaction('r', [db.sales, db.purchases, db.products, db.audits], () => Promise.all([
         db.sales.where('storeId').equals(store.id).toArray(),
@@ -82,6 +80,7 @@ export function ReturnsScreen({ store }: Props) {
         db.audits.where('storeId').equals(store.id).reverse().sortBy('createdAt'),
       ]))
       if (revision !== loadRevision.current) return
+      setLoadError('')
       setSales(nextSales)
       setPurchases(nextPurchases)
       setProducts(nextProducts)
@@ -91,9 +90,15 @@ export function ReturnsScreen({ store }: Props) {
     } finally {
       if (revision === loadRevision.current) setLoading(false)
     }
+  }, [store.id, setLoading])
+
+  async function reload() {
+    setLoading(true)
+    setLoadError('')
+    await read()
   }
 
-  useEffect(() => { void reload(); return () => { loadRevision.current += 1 } }, [store.id])
+  useEffect(() => { void read(); return () => { loadRevision.current += 1 } }, [read])
 
   useEffect(() => {
     let active = true

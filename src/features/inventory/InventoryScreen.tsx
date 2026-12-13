@@ -2,7 +2,7 @@ import { useScopedFlag } from '../../components/useScopedFlag'
 import { CategoryIcon } from '../../components/CategoryIcon'
 import { DepthIcon } from '../../components/ui'
 import { Boxes, Package, AlertTriangle, Wallet } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { NavLink, useSearchParams } from 'react-router-dom'
 import { db } from '../../data/db'
 import { acknowledgeCompletedOperationIntent, discardPendingOperationIntent, executeWithOperationIntent, findPendingOperationIntent, listPendingOperationIntents } from '../../data/operationIntents'
@@ -59,7 +59,7 @@ export function InventoryScreen({ store }: Props) {
   const [error, setError] = useState('')
   const [loadError, setLoadError] = useState('')
   const [success, setSuccess] = useState('')
-  const [loading, setLoading] = useState(true)
+  const [loading, setLoading] = useScopedFlag(JSON.stringify([store.id, productId]), true)
   const [savingAction, setSavingAction] = useState<'count' | 'damage' | null>(null)
   const [pendingIntents, setPendingIntents] = useState<OperationIntentRecord[]>([])
   const [pendingInventoryAction, setPendingInventoryAction] = useState<'count' | 'damage' | null>(null)
@@ -70,10 +70,8 @@ export function InventoryScreen({ store }: Props) {
   const actionLock = useRef(false)
   const loadRevision = useRef(0)
 
-  async function reload() {
+  const read = useCallback(async () => {
     const revision = ++loadRevision.current
-    setLoading(true)
-    setLoadError('')
     try {
       const [items, storeVariants, stockMovements] = await Promise.all([
         db.products.where('storeId').equals(store.id).filter((item) => !item.archived).toArray(),
@@ -81,6 +79,7 @@ export function InventoryScreen({ store }: Props) {
         getStockMovements(store.id, productId || undefined),
       ])
       if (revision !== loadRevision.current) return
+      setLoadError('')
       setProducts(items)
       setAllVariants(storeVariants)
       setMovements(stockMovements)
@@ -89,12 +88,18 @@ export function InventoryScreen({ store }: Props) {
     } finally {
       if (revision === loadRevision.current) setLoading(false)
     }
+  }, [store.id, productId, setLoading])
+
+  async function reload() {
+    setLoading(true)
+    setLoadError('')
+    await read()
   }
 
   useEffect(() => {
-    void reload()
+    void read()
     return () => { loadRevision.current += 1 }
-  }, [store.id, productId])
+  }, [read])
 
   useEffect(() => {
     let active = true

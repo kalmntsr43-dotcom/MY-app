@@ -96,7 +96,8 @@ export function PurchasesScreen({ store }: Props) {
   const [cashPaid, setCashPaid] = useState('')
   const [error, setError] = useState('')
   const [loadError, setLoadError] = useState('')
-  const [loading, setLoading] = useState(true)
+  const [loading, setLoading] = useScopedFlag(store.id, true)
+  const loadRevision = useRef(0)
   const [success, setSuccess] = useState('')
   const [saving, setSaving] = useState(false)
   const actionLock = useRef(false)
@@ -106,26 +107,33 @@ export function PurchasesScreen({ store }: Props) {
   const recoveryScope = JSON.stringify([store.id, recoveryRevision])
   const [recoveryReady, setRecoveryReady] = useScopedFlag(recoveryScope)
 
-  async function reload() {
-    setLoading(true)
-    setLoadError('')
+  const read = useCallback(async () => {
+    const revision = ++loadRevision.current
     try {
       const [nextProducts, nextSuppliers, nextPurchases] = await Promise.all([
         db.products.where('storeId').equals(store.id).filter((item) => !item.archived).toArray(),
         db.suppliers.where('storeId').equals(store.id).toArray(),
         db.purchases.where('storeId').equals(store.id).reverse().sortBy('createdAt'),
       ])
+      if (revision !== loadRevision.current) return
+      setLoadError('')
       setProducts(nextProducts)
       setSuppliers(nextSuppliers)
       setPurchases(nextPurchases)
     } catch (caught) {
-      setLoadError(caught instanceof Error ? caught.message : 'تعذر تحميل بيانات المشتريات')
+      if (revision === loadRevision.current) setLoadError(caught instanceof Error ? caught.message : 'تعذر تحميل بيانات المشتريات')
     } finally {
-      setLoading(false)
+      if (revision === loadRevision.current) setLoading(false)
     }
+  }, [store.id, setLoading])
+
+  async function reload() {
+    setLoading(true)
+    setLoadError('')
+    await read()
   }
 
-  useEffect(() => { void reload() }, [store.id])
+  useEffect(() => { void read(); return () => { loadRevision.current += 1 } }, [read])
 
   useEffect(() => {
     let active = true
@@ -201,7 +209,7 @@ export function PurchasesScreen({ store }: Props) {
   const purchaseBusy = saving || savingSupplier
   const supplierNames = useMemo(() => new Map(suppliers.map((supplier) => [supplier.id, supplier.name])), [suppliers])
 
-  function addProductToDraft(product: Product, chosenUnit = defaultPurchaseUnit(product), chosenQuantity = '1', chosenCost = defaultUnitCost(product, chosenUnit), variantId?: string, variantRecord?: ProductVariant) {
+  const addProductToDraft = useCallback((product: Product, chosenUnit = defaultPurchaseUnit(product), chosenQuantity = '1', chosenCost = defaultUnitCost(product, chosenUnit), variantId?: string, variantRecord?: ProductVariant) => {
     setDraftLines((current) => {
       const existing = current.find((line) => line.productId === product.id && line.variantId === variantId && line.unit === chosenUnit && line.unitCost === String(chosenCost))
       if (existing) {
@@ -220,7 +228,7 @@ export function PurchasesScreen({ store }: Props) {
     })
     setError('')
     setSuccess('')
-  }
+  }, [selectedVariants])
 
   function addSelectedProduct() {
     if (!selectedProduct) {
@@ -259,7 +267,7 @@ export function PurchasesScreen({ store }: Props) {
       return
     }
     addProductToDraft(product)
-  }, [products, store.id])
+  }, [products, store.id, addProductToDraft])
 
   async function addSupplier() {
     setError('')
