@@ -1,3 +1,4 @@
+import { escapeHtml } from '../../components/escapeHtml'
 import { useReportDetails } from '../../components/reportDetails'
 import { setMotionEnabled, useMotionEnabled } from '../../components/appearance'
 import { DepthIcon } from '../../components/ui'
@@ -24,11 +25,6 @@ import type { ThemeMode } from '../../components/appearance'
 import { StaffMembershipsPanel } from './StaffMembershipsPanel'
 import { StaffInvitationsPanel } from './StaffInvitationsPanel'
 
-
-function escapeHtml(value: string): string {
-  const replacements: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }
-  return value.replace(/[&<>"']/g, (character) => replacements[character] ?? character)
-}
 
 interface Props {
   themeMode?: ThemeMode
@@ -76,8 +72,10 @@ function ScopedSettingsScreen({ store, authorizedStores = [store], onStoreChange
   const [newStoreName, setNewStoreName] = useState('')
   const [persistentStorage, setPersistentStorage] = useState(false)
   const [backupReminder, setBackupReminder] = useState(() => {
-    const lastBackup = localStorage.getItem('last-backup-date')
-    return !lastBackup || Date.now() - new Date(lastBackup).getTime() > 7 * 24 * 60 * 60 * 1000
+    try {
+      const lastBackup = localStorage.getItem('last-backup-date')
+      return !lastBackup || Date.now() - new Date(lastBackup).getTime() > 7 * 24 * 60 * 60 * 1000
+    } catch { return true }
   })
   const [debtReminderTemplate, setDebtReminderTemplate] = useState(() => getDebtReminderTemplate(store.id))
   const [printPreferences, setPrintPreferences] = useState<PrintPreferences>(() => getPrintPreferences(store.id))

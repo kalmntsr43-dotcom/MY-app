@@ -1,3 +1,4 @@
+import { escapeHtml } from '../../components/escapeHtml'
 import { useScopedFlag } from '../../components/useScopedFlag'
 import { activityPresentation } from '../../components/activityPresentation'
 import { canOpenWorkspaceRoute } from '../../domain/workspacePermissions'
@@ -21,17 +22,6 @@ import { filterPosProducts } from './posSearch'
 import { normalizeYemenPhone } from '../../domain/phone'
 import { createArabicPdf, sharePdfViaSystem, sharePdfViaWhatsApp } from '../../domain/pdfShare'
 import { buildReceiptPrintCss, getPrintPreferences } from '../../domain/printPreferences'
-
-function escapeHtml(value: string): string {
-  const replacements: Record<string, string> = {
-    '&': '&amp;',
-    '<': '&lt;',
-    '>': '&gt;',
-    '"': '&quot;',
-    "'": '&#39;',
-  }
-  return value.replace(/[&<>"']/g, (character) => replacements[character] ?? character)
-}
 
 function formatAttributeEntries(attributes?: Record<string, unknown>): string[] {
   if (!attributes) return []

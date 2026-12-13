@@ -1,3 +1,4 @@
+import { escapeHtml } from '../../components/escapeHtml'
 import { useScopedFlag } from '../../components/useScopedFlag'
 import { debtSourceLabel, debtStatementLabel } from '../../domain/debtPresentation'
 import { useLocation, useNavigate } from 'react-router-dom'
@@ -20,17 +21,6 @@ import { normalizeYemenPhone } from '../../domain/phone'
 import { buildDebtReminderMessage, getDebtReminderTemplate } from '../../domain/debtReminderTemplate'
 import { createArabicPdf, sharePdfViaSystem, sharePdfViaWhatsApp } from '../../domain/pdfShare'
 import { buildA4StatementPrintCss } from '../../domain/printPreferences'
-
-function escapeHtml(value: string): string {
-  const replacements: Record<string, string> = {
-    '&': '&amp;',
-    '<': '&lt;',
-    '>': '&gt;',
-    '"': '&quot;',
-    "'": '&#39;',
-  }
-  return value.replace(/[&<>"']/g, (character) => replacements[character] ?? character)
-}
 
 interface Props { store: Store }
 
