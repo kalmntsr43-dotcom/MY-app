@@ -120,6 +120,7 @@ try{
   assert.equal(quiescent,true,'local operations must be durably acknowledged before export')
   await page.goto(origin+'/settings')
   await page.locator('.workspace-shell').waitFor()
+  await page.getByRole('navigation',{name:'أقسام الإعدادات'}).getByRole('button',{name:'النسخ والاستيراد',exact:true}).click()
   const downloadOrError=async button=>{
     const result=Promise.race([
       page.waitForEvent('download').then(download=>({download})),
