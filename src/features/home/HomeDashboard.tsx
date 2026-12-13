@@ -2,8 +2,9 @@ import { useEffect, useState } from 'react'
 import { NavLink } from 'react-router-dom'
 import {
   AlertTriangle, ArrowLeft, ChevronDown, CircleDollarSign, ChevronLeft,
-  HandCoins, Package, ShoppingCart, TrendingUp, Wallet, BookOpen, RotateCcw, Truck, ChefHat, Boxes, ClipboardList, Menu,
+  HandCoins, Package, ShoppingCart, TrendingUp, Wallet, BookOpen, RotateCcw, Truck, ChefHat, Boxes, ClipboardList, Menu, CalendarDays, LayoutGrid, ChartNoAxesCombined,
 } from 'lucide-react'
+import { Storefront } from '../../components/Storefront'
 import { db } from '../../data/db'
 import { buildStoreReport } from '../../domain/reports'
 import { formatMoney } from '../../domain/money'
@@ -11,6 +12,10 @@ import type { Store } from '../../domain/types'
 import { canOpenWorkspaceRoute } from '../../domain/workspacePermissions'
 import { buildInventorySummary } from '../inventory/inventorySummary'
 import './dailyGateway.css'
+
+const dayLabel = new Intl.DateTimeFormat('ar-YE', {
+  timeZone: 'Asia/Aden', weekday: 'long', day: 'numeric', month: 'long',
+})
 
 interface Props { store: Store }
 interface DashboardData {
@@ -94,56 +99,49 @@ export function HomeDashboard({ store }: Props) {
   }, [store.id, reloadKey, canViewSummary])
 
   const cards = [
-    { label: 'مبيعات اليوم', value: formatMoney(data.sales), hint: 'صافي المبيعات بعد المرتجعات', icon: ShoppingCart, accent: 'border-r-[#0F766E]' },
-    { label: 'الربح التقديري اليوم', value: data.profitAvailable ? formatMoney(data.profit) : 'غير متاح', hint: data.profitAvailable ? 'تقدير حسب التكاليف المسجلة' : 'لا يتوفر تقدير موثوق للتكاليف في هذه الفترة', icon: TrendingUp, accent: 'border-r-emerald-600' },
-    { label: 'رصيد الصندوق الحالي', value: formatMoney(data.cash), hint: 'الرصيد المسجل في الصندوق', icon: Wallet, accent: 'border-r-[#0f2a47]' },
-    { label: 'ديون العملاء', value: formatMoney(data.customerDebt), hint: 'مبالغ لم تُحصّل بعد', icon: HandCoins, accent: 'border-r-amber-500' },
-    { label: 'مستحقات الموردين', value: formatMoney(data.supplierDebt), hint: 'مبالغ متبقية للموردين', icon: CircleDollarSign, accent: 'border-r-slate-400' },
-    { label: 'أصناف تحتاج متابعة', value: String(data.lowStock), hint: `من أصل ${data.productCount} صنف نشط`, icon: Package, accent: data.lowStock > 0 ? 'border-r-amber-500' : 'border-r-emerald-600' },
+    { label: 'مبيعات اليوم', value: formatMoney(data.sales), hint: 'صافي المبيعات بعد المرتجعات', icon: ShoppingCart },
+    { label: 'الربح التقديري اليوم', value: data.profitAvailable ? formatMoney(data.profit) : 'غير متاح', hint: data.profitAvailable ? 'تقدير حسب التكاليف المسجلة' : 'لا يتوفر تقدير موثوق للتكاليف في هذه الفترة', icon: TrendingUp },
+    { label: 'رصيد الصندوق الحالي', value: formatMoney(data.cash), hint: 'الرصيد المسجل في الصندوق', icon: Wallet },
+    { label: 'ديون العملاء', value: formatMoney(data.customerDebt), hint: 'مبالغ لم تُحصّل بعد', icon: HandCoins },
+    { label: 'مستحقات الموردين', value: formatMoney(data.supplierDebt), hint: 'مبالغ متبقية للموردين', icon: CircleDollarSign },
+    { label: 'أصناف تحتاج متابعة', value: String(data.lowStock), hint: `من أصل ${data.productCount} صنف نشط`, icon: Package },
   ]
 
   return (
-    <div dir="rtl" className="dashboard-page mx-auto w-full max-w-[1380px] px-3 py-5 sm:px-5 md:px-8 md:py-7">
-      <header className="flex min-w-0 items-center justify-between gap-3 pb-3">
+    <div dir="rtl" className="dashboard-page mx-auto w-full max-w-[1380px] px-3 py-4 sm:px-5 md:px-7 md:py-6">
+      <header className="home-welcome">
         <div className="min-w-0">
-          <p className="text-xs font-semibold text-[var(--ds-muted)]">أهلاً بك</p>
+          <p className="text-xs font-semibold text-[var(--ds-muted)]">أهلاً بك في {restaurant ? 'مطعمك' : 'محلك'}</p>
           <h1 className="mt-1 break-words text-lg font-black text-[var(--ds-ink)] sm:text-xl">{store.name}</h1>
         </div>
-        <span className="home-activity-label">{restaurant ? 'المطعم' : 'المحل'}</span>
+        <span className="home-activity-label"><CalendarDays size={17} aria-hidden="true" />{dayLabel.format(new Date())}</span>
       </header>
+      <div className="home-layout">
       <section className="daily-gateway" aria-labelledby="work-shortcuts-title">
-        <div className="daily-gateway-heading"><h2 id="work-shortcuts-title">عمليات المحل</h2><p>اختر العملية التي تحتاجها</p></div>
+        <div className="daily-gateway-heading"><h2 id="work-shortcuts-title"><LayoutGrid size={19} aria-hidden="true" />{restaurant ? 'عمليات المطعم' : 'عمليات المحل'}</h2></div>
         <ul className="daily-gateway-list">
           {actions.map((action) => {
             const Icon = action.icon
             return (
               <li key={action.id} className={action.id === 'sale' ? 'daily-gateway-primary-row' : 'daily-gateway-row'}>
                 <NavLink to={action.to} className={`daily-gateway-card ${action.id === 'sale' ? 'daily-gateway-card--primary' : ''}`}>
-                  <span className="ui-depth-icon daily-gateway-icon" data-kind={action.id} aria-hidden="true"><Icon /></span>
+                  {action.id !== 'sale' && <span className="ui-depth-icon daily-gateway-icon" data-kind={action.id} aria-hidden="true"><Icon /></span>}
                   <span className="daily-gateway-copy">
-                    <span className="daily-gateway-title">{action.title}</span>
+                    <span className="daily-gateway-title">{action.id === 'sale' && <Icon size={23} aria-hidden="true" />}{action.title}</span>
                     <span className="daily-gateway-description">{action.detail}</span>
+                    {action.id === 'sale' && <span className="home-sale-cta">ابدأ الآن <ArrowLeft size={18} aria-hidden="true" /></span>}
                   </span>
-                  {action.id === 'sale' ? <ArrowLeft className="daily-gateway-arrow" size={21} aria-hidden="true" /> : <ChevronLeft className="daily-gateway-arrow" size={18} aria-hidden="true" />}
+                  {action.id === 'sale' ? <Storefront restaurant={restaurant} /> : <ChevronLeft className="daily-gateway-arrow" size={17} aria-hidden="true" />}
                 </NavLink>
               </li>
             )
           })}
         </ul>
       </section>
-      {canViewSummary && !restaurant && !loading && !error && data.productCount === 0 && (
-        <section className="mt-4 rounded-2xl border border-[var(--warning)] bg-[var(--ds-surface)] p-4" aria-labelledby="first-steps-title">
-          <h2 id="first-steps-title" className="font-extrabold text-[var(--ds-ink)]">محلك جديد؟ ابدأ بتجهيزه</h2>
-          <p className="mt-1 text-sm leading-6 text-[var(--ds-muted)]">من العمليات أعلاه أدر الأصناف أولاً، ثم سجّل شراء البضاعة عند الحاجة، وبعدها ابدأ البيع.</p>
-        </section>
-      )}
-
-      {canViewSummary && <section className="mt-6" aria-labelledby="today-summary-title" aria-busy={loading}>
-        <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <h2 id="today-summary-title" className="text-lg font-black text-[var(--ds-ink)]">ملخص حركة اليوم</h2>
-            <p className="mt-1 text-sm leading-6 text-[var(--ds-muted)]">المبيعات والأرصدة الحالية من عملياتك المسجلة</p>
-          </div>
+      {canViewSummary && <section className="home-finances" aria-labelledby="today-summary-title" aria-busy={loading}>
+        <div className="daily-gateway-heading">
+          <h2 id="today-summary-title"><ChartNoAxesCombined size={20} aria-hidden="true" />ملخص حركة اليوم</h2>
+          <NavLink className="home-summary-link" to="/reports">التقارير <ArrowLeft size={16} aria-hidden="true" /></NavLink>
         </div>
 
         {loading ? (
@@ -171,10 +169,11 @@ export function HomeDashboard({ store }: Props) {
                 return (
                   <article key={card.label} className="home-summary-row" data-attention={isAttention || undefined}>
                     <div className="home-summary-label">
-                      <span className="home-summary-icon"><Icon size={19} aria-hidden="true" /></span>
-                      <div className="min-w-0"><p className="home-summary-title">{card.label}</p><p className="home-summary-hint">{card.hint}</p></div>
+                      <span className="home-summary-icon"><Icon size={21} aria-hidden="true" /></span>
+                      <p className="home-summary-title">{card.label}</p>
                     </div>
-                    <p className="home-summary-value tabular-nums">{card.value}</p>
+                    <p className="home-summary-value tabular-nums"><bdi>{card.value}</bdi></p>
+                    <p className="home-summary-hint">{card.hint}</p>
                     {card.label === 'أصناف تحتاج متابعة' && data.lowStock > 0 && (
                       <NavLink to="/inventory?stock=low" className="home-summary-link">مراجعة النواقص <ChevronLeft size={16} aria-hidden="true" /></NavLink>
                     )}
@@ -217,10 +216,18 @@ export function HomeDashboard({ store }: Props) {
           </div>
         )}
       </section>}
+      </div>
+      {canViewSummary && !restaurant && !loading && !error && data.productCount === 0 && (
+        <section className="home-setup ui-surface mt-4 p-4" aria-labelledby="first-steps-title">
+          <h2 id="first-steps-title" className="font-extrabold text-[var(--ds-ink)]">محلك جديد؟ ابدأ بتجهيزه</h2>
+          <p className="mt-1 text-sm leading-6 text-[var(--ds-muted)]">أضف أصنافك، ثم سجّل شراء البضاعة عند الحاجة لتبدأ البيع.</p>
+        </section>
+      )}
+
 
       {canViewSummary && !loading && !error && data.productCount > 0 && data.sales === 0 && (
         <p className="mt-4 rounded-xl border border-[var(--ds-line)] bg-[var(--ds-surface)] px-4 py-3 text-sm leading-6 text-[var(--ds-muted)]" role="status">
-          لم تُسجّل مبيعات صافية اليوم بعد. يمكنك البدء من العملية الأولى أعلاه.
+          لم تُسجّل مبيعات صافية اليوم بعد. يمكنك البدء من قائمة العمليات.
         </p>
       )}
 

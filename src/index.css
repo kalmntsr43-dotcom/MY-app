@@ -1313,7 +1313,6 @@ textarea.ui-field { resize:vertical; }
 .dashboard-metric--compact { min-height: 132px; }
 .dashboard-metric:hover { transform: translateY(-2px); box-shadow: var(--ds-shadow-2) !important; }
 .dashboard-page h2 { letter-spacing: -.025em; }
-.dashboard-page [aria-labelledby="today-summary-title"] > div:first-child { padding-bottom: 13px; border-bottom: 1px solid var(--ds-line); }
 .dashboard-page .dashboard-metric p:first-child { color: var(--ds-muted); }
 .dashboard-page .dashboard-metric p.tabular-nums { letter-spacing: -.035em; }
 :root.dark .dashboard-shortcut { color: var(--ds-ink); border-color: var(--ds-line) !important; background: var(--ds-surface) !important; }
@@ -1325,7 +1324,6 @@ textarea.ui-field { resize:vertical; }
 @media (max-width: 639px) {
   .dashboard-shortcut { min-height: 104px; border-radius: 16px !important; }
   .dashboard-metric--compact { min-height: 122px; }
-  .dashboard-page [aria-labelledby="today-summary-title"] > div:first-child { align-items: flex-start; }
 }
 @media (prefers-reduced-motion: reduce) {
   .dashboard-shortcut, .dashboard-metric { transition: none !important; }
@@ -1436,25 +1434,6 @@ textarea.ui-field { resize:vertical; }
   background:rgba(250,252,255,.88) !important;
   border-color:rgba(174,190,216,.48) !important;
   backdrop-filter:blur(22px);
-}
-.dashboard-page {
-  position:relative;
-  isolation:isolate;
-  perspective:1400px;
-}
-.dashboard-page::before {
-  content:"";
-  position:absolute;
-  z-index:-1;
-  /* Decorative background must not enlarge the document scroll area. */
-  inset:0;
-  border-radius:34px;
-  pointer-events:none;
-  background:
-    radial-gradient(ellipse at 4% 6%,rgba(109,92,232,.10),transparent 28rem),
-    radial-gradient(ellipse at 96% 22%,rgba(14,165,233,.10),transparent 31rem),
-    radial-gradient(ellipse at 50% 100%,rgba(15,118,110,.065),transparent 34rem);
-  filter:blur(2px);
 }
 .dashboard-hero--signature {
   position:relative;
@@ -2726,3 +2705,9 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 }
 @keyframes ui-confirm { from { scale:.82; } 65% { scale:1.08; } }
 @keyframes ui-reveal { from { opacity:.45; translate:0 -3px; } }
+
+.storefront { display:block; flex:none; pointer-events:none; }
+@media screen and (prefers-reduced-motion:no-preference) {
+  :root:not([data-motion="off"]) .storefront { animation:shop-float 7s ease-in-out infinite; }
+}
+@keyframes shop-float { 50% { transform:translateY(-4px); } }
