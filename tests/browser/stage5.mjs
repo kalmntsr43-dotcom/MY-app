@@ -440,7 +440,7 @@ try {
   // independent device hydration. Keep all prior ledger and close assertions.
   const debtKey=randomUUID()
   const debtNote='ملاحظة دين E13 <اختبار> & حفظ'
-  const beforeDebt=await state(a)
+  const beforeDebt=new Map([[a,await state(a)],[b,await state(b)]])
   await a.context.setOffline(true)
   const noteDebt=await a.page.evaluate(async ({store,partyId,key,note})=>{
     const {createOpeningDebt}=await import('/src/domain/openingDebt.ts')
@@ -476,7 +476,7 @@ try {
     assert.equal(records.party.balance,37)
     assert.equal(records.debts.filter(d=>d.note==null).length,1)
     const after=await state(device)
-    for(const field of ['cash','movements','sales','purchases','stockMovements'])assert.deepEqual(after[field],beforeDebt[field],field)
+    for(const field of ['cash','movements','sales','purchases','stockMovements'])assert.deepEqual(after[field],beforeDebt.get(device)[field],field)
     assert.equal(after.outbox.length,0)
   }
   const remoteNotes=await admin.from('debts').select('note,remaining_amount').eq('store_id',store).eq('note',debtNote)

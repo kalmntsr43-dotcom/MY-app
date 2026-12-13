@@ -60,7 +60,9 @@ try {
   await page.reload()
   await page.waitForFunction(() => typeof window.stage3Snapshot === 'function')
   assert.equal((await snapshot()).customer.balance, 125)
-  await page.getByLabel('العميل',{exact:true}).selectOption('stage4-customer')
+  // The fixture uses MemoryRouter, so reload returns to /pos.
+  await page.locator('nav a[href="/debts"]').click()
+  await page.locator('#collect-payment').getByLabel('العميل',{exact:true}).selectOption('stage4-customer')
   await page.getByText(debtNote,{exact:true}).waitFor()
   const popupPromise=page.waitForEvent('popup')
   await page.getByRole('button',{name:'طباعة كشف الحساب',exact:true}).click()
