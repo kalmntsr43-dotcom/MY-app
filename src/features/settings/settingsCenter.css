@@ -93,3 +93,6 @@
 .page-settings .settings-choice-row strong { color:var(--ds-ink); font-weight:750; }
 .page-settings .settings-choice-row small { color:var(--ds-muted); font-size:.875rem; line-height:1.6; }
 .page-settings .settings-choice-row:focus-within { outline:2px solid var(--control-focus); outline-offset:2px; }
+
+.page-settings .settings-extra-control { display:grid; gap:10px; padding-block-start:18px; margin-block-start:20px; border-block-start:1px solid var(--ds-line); }
+.page-settings .settings-extra-control > button { justify-self:start; }
