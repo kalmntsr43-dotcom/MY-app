@@ -24,7 +24,7 @@ import { comparePortableArchiveToOwnedCloud, registerLegacyReview, type LegacyRe
 import type { LegacyComparisonReport } from '../../data/legacyReconciliation'
 import { createAuthorizedRecoveryBackup, createAuthorizedPortableBackup, restoreAuthorizedDeviceRecovery } from '../../data/deviceRecoveryRuntime'
 import { DEBT_REMINDER_DEFAULT_TEMPLATE, buildDebtReminderMessage, saveDebtReminderTemplate, getDebtReminderTemplate, validateDebtReminderTemplate } from '../../domain/debtReminderTemplate'
-import { buildReceiptPrintCss, DEFAULT_PRINT_PREFERENCES, getPrintPreferences, savePrintPreferences, type PrintPreferences } from '../../domain/printPreferences'
+import { buildReceiptPrintCss, DEFAULT_PRINT_PREFERENCES, getPrintPreferences, savePrintPreferences, receiptFooter, defaultReceiptFooter, MAX_RECEIPT_FOOTER_LENGTH, type PrintPreferences } from '../../domain/printPreferences'
 
 import type { ThemeMode } from '../../components/appearance'
 import { StaffMembershipsPanel } from './StaffMembershipsPanel'
@@ -223,10 +223,12 @@ function ScopedSettingsScreen({ store, authorizedStores = [store], onStoreChange
     const win = window.open('', '_blank', 'width=420,height=640')
     if (!win) { setError('المتصفح منع فتح نموذج الطباعة التجريبي'); return }
     const printCss = buildReceiptPrintCss(printPreferences)
+    const footer = receiptFooter(printPreferences, defaultReceiptFooter(store.activity))
     win.document.write(`<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>نموذج طباعة</title><style>${printCss}</style></head><body>
       <h1>${escapeHtml(store.name)}</h1><p class="muted">نموذج تجريبي لإعداد الطابعة</p>
       <table><thead><tr><th>البيان</th><th>الكمية</th><th>المبلغ</th></tr></thead><tbody><tr><td>صنف تجريبي</td><td>1 حبة</td><td>1,000 ر.ي</td></tr></tbody></table>
       <div class="totals"><div class="line grand"><span>الإجمالي</span><strong>1,000 ر.ي</strong></div></div>
+      ${footer ? `<p class="muted receipt-custom-footer">${escapeHtml(footer)}</p>` : ''}
       <div class="actions"><button onclick="window.print()">طباعة النموذج</button><button onclick="window.close()">إغلاق</button></div>
     </body></html>`)
     win.document.close()
@@ -234,9 +236,9 @@ function ScopedSettingsScreen({ store, authorizedStores = [store], onStoreChange
 
   function resetPrintPreferences() {
     const defaults = { ...DEFAULT_PRINT_PREFERENCES }
-    setPrintPreferences(defaults)
     try {
       savePrintPreferences(store.id, defaults)
+      setPrintPreferences(defaults)
       setSuccess('تمت استعادة إعدادات الطباعة الافتراضية وحفظها لهذا الجهاز.')
       setError('')
     } catch (caught) {
@@ -585,6 +587,24 @@ function ScopedSettingsScreen({ store, authorizedStores = [store], onStoreChange
               <option value="small">صغير</option><option value="normal">متوسط</option><option value="large">كبير</option>
             </select>
           </label>
+        </div>
+        <div className="settings-extra-control">
+          <h3 className="font-bold">عبارة أسفل الفاتورة</h3>
+          <p className="text-sm text-[var(--ds-muted)]">تظهر العبارة في فواتير البيع المطبوعة وإيصال المطعم للعميل. اتركها فارغة لإخفائها. لا تغير مستندات الحسابات أو تذاكر المطبخ أو ملفات PDF التي تُنشأ للمشاركة مباشرة.</p>
+          <label className="block font-bold">نص تذييل الفاتورة
+            <input className="ui-field mt-2" maxLength={MAX_RECEIPT_FOOTER_LENGTH} value={printPreferences.receiptFooter ?? defaultReceiptFooter(store.activity)} onChange={event=>setPrintPreferences(current=>({...current,receiptFooter:event.target.value}))} />
+          </label>
+          <button type="button" className="ui-button ui-button-secondary" onClick={()=>setPrintPreferences(current=>({...current,receiptFooter:defaultReceiptFooter(store.activity)}))}>استعادة العبارة الافتراضية</button>
+          <div className="settings-receipt-stage">
+            <p className="text-sm font-bold">معاينة تجريبية · {printPreferences.paperWidth === 'a4' ? 'A4' : printPreferences.paperWidth === '58mm' ? '58 مم' : '80 مم'}</p>
+            <div className="settings-receipt-sample" data-paper={printPreferences.paperWidth} data-font={printPreferences.fontSize}>
+              <strong>{store.name}</strong><p>فاتورة تجريبية</p>
+              <div className="settings-receipt-line"><span>صنف تجريبي × 1</span><b>1,000 ر.ي</b></div>
+              <div className="settings-receipt-line"><b>الإجمالي</b><b>1,000 ر.ي</b></div>
+              {receiptFooter(printPreferences,defaultReceiptFooter(store.activity)) && <p className="settings-receipt-footer">{receiptFooter(printPreferences,defaultReceiptFooter(store.activity))}</p>}
+            </div>
+            <p className="text-sm text-[var(--ds-muted)]">معاينة تقريبية؛ استخدم طباعة النموذج للتحقق من المقاس الفعلي.</p>
+          </div>
         </div>
         <div className="mt-4 flex flex-wrap gap-2">
           <button type="button" className="ui-button ui-button-primary" onClick={saveCurrentPrintPreferences}>حفظ إعدادات الطباعة</button>
