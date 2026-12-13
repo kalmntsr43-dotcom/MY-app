@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type MutableRefObject } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import './debt.css'
 import { PlusCircle, Wallet, X } from 'lucide-react'
 import { adenDateKey } from '../../domain/ledger'
@@ -19,12 +19,13 @@ interface Props {
   onOpen: () => void
   onDismiss: (destination?: string) => void
   busy: boolean
-  actionLock: MutableRefObject<boolean>
-  onSaving: (saving: boolean) => void
+  isActionLocked: () => boolean
+  tryBeginAction: () => boolean
+  endAction: () => void
   onSaved: () => Promise<void>
 }
 
-export function OpeningDebtForm({ store, customers, suppliers, target, open, onOpen, onDismiss, busy, actionLock, onSaving, onSaved }: Props) {
+export function OpeningDebtForm({ store, customers, suppliers, target, open, onOpen, onDismiss, busy, isActionLocked, tryBeginAction, endAction, onSaved }: Props) {
   const dialog = useRef<HTMLDialogElement>(null)
   const [partyType, setPartyType] = useState<'customer' | 'supplier'>('customer')
   const [partyId, setPartyId] = useState('')
@@ -81,7 +82,7 @@ export function OpeningDebtForm({ store, customers, suppliers, target, open, onO
   }, [open])
 
   function dismiss(destination?: string) {
-    if (actionLock.current) return
+    if (isActionLocked()) return
     if (!unresolved) {
       setPartyId(''); setAmount(''); setSuccess(''); setError('')
     }
@@ -98,15 +99,14 @@ export function OpeningDebtForm({ store, customers, suppliers, target, open, onO
   }
 
   async function addPerson() {
-    if (actionLock.current || blocked || (store.role !== 'owner' && store.role !== 'manager')) return
+    if (isActionLocked() || blocked || (store.role !== 'owner' && store.role !== 'manager')) return
     const name = personName.trim()
     if (!name) { setError('اكتب اسم الشخص'); return }
     if (parties.some(row => row.name.trim().toLocaleLowerCase() === name.toLocaleLowerCase())) {
       setError('يوجد حساب بهذا الاسم؛ اختره من القائمة، أو اكتب اسماً مميزاً للشخص الآخر.')
       return
     }
-    actionLock.current = true
-    onSaving(true)
+    if (!tryBeginAction()) return
     setError('')
     try {
       const row = partyType === 'customer'
@@ -118,13 +118,12 @@ export function OpeningDebtForm({ store, customers, suppliers, target, open, onO
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'تعذر حفظ الشخص')
     } finally {
-      actionLock.current = false
-      onSaving(false)
+      endAction()
     }
   }
 
   async function save() {
-    if (actionLock.current || !ready || creatingPerson || (store.role !== 'owner' && store.role !== 'manager')) return
+    if (isActionLocked() || !ready || creatingPerson || (store.role !== 'owner' && store.role !== 'manager')) return
     setError(''); setSuccess('')
     let command: OpeningDebtCommand
     if (unresolved) command = unresolved.payload as OpeningDebtCommand
@@ -133,8 +132,7 @@ export function OpeningDebtForm({ store, customers, suppliers, target, open, onO
       command = { storeId: store.id, partyType, partyId, amount: parseIntegerAmount(amount), dateKey: adenDateKey() }
     }
     if (command.storeId !== store.id) { setError('المسودة لا تنتمي لهذا المحل'); return }
-    actionLock.current = true
-    onSaving(true)
+    if (!tryBeginAction()) return
     try {
       const latestRows = await listPendingOperationIntents(store.id, 'opening-debt')
       const latest = latestRows.find(intent => intent.executionState !== 'completed')
@@ -146,8 +144,7 @@ export function OpeningDebtForm({ store, customers, suppliers, target, open, onO
     } catch (caught) { setError(caught instanceof Error ? caught.message : 'تعذر تسجيل الدين') }
     finally {
       await refreshPending()
-      actionLock.current = false
-      onSaving(false)
+      endAction()
     }
   }
 
@@ -164,7 +161,7 @@ export function OpeningDebtForm({ store, customers, suppliers, target, open, onO
         <button type="button" className="debt-dismiss" aria-label="إغلاق" onClick={() => dismiss()}><X aria-hidden="true" /></button>
       </div>
       <p id="debt-help">سجّل رصيداً مستحقاً بلا فاتورة (إثبات رصيد فقط). لا تسجّل هنا قرضاً نقدياً أو بيعاً أو شراءً؛ لا يتغيّر الصندوق أو المخزون أو ربح المبيعات.</p>
-      <PendingOperationIntents intents={pending} onDiscard={async intent => { if (actionLock.current) throw new Error('توجد عملية قيد الحفظ'); await discardPendingOperationIntent(intent.id); setAmount(''); await refreshPending() }} onAcknowledge={async intent => { if (actionLock.current) throw new Error('توجد عملية قيد الحفظ'); await acknowledgeCompletedOperationIntent(intent.id); await refreshPending() }} />
+      <PendingOperationIntents intents={pending} onDiscard={async intent => { if (isActionLocked()) throw new Error('توجد عملية قيد الحفظ'); await discardPendingOperationIntent(intent.id); setAmount(''); await refreshPending() }} onAcknowledge={async intent => { if (isActionLocked()) throw new Error('توجد عملية قيد الحفظ'); await acknowledgeCompletedOperationIntent(intent.id); await refreshPending() }} />
     {!ready && <button type="button" disabled={busy} onClick={() => setRevision(value => value + 1)} className="ui-button ui-button-secondary mt-3">إعادة تحميل المسودات</button>}
     {unresolved && <p role="status" className="mt-3 text-sm text-[var(--ds-muted)]">توجد مسودة غير مؤكدة. أعد المحاولة بالبيانات الأصلية أو احذفها بعد التحقق.</p>}
       <div className="debt-fields">

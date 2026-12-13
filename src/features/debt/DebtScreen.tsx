@@ -429,8 +429,11 @@ export function DebtScreen({ store }: Props) {
       </nav>
       {supplierAccess && <OpeningDebtForm store={store} customers={customers} suppliers={suppliers} target={openingTarget}
         open={debtOpen} onOpen={() => void navigate('#opening-debt')} onDismiss={closeDebtForm}
-        busy={savingAction !== null || !dataReady} actionLock={actionLock}
-        onSaving={saving => setSavingAction(saving ? 'opening-debt' : null)} onSaved={reload} />}
+        busy={savingAction !== null || !dataReady}
+        isActionLocked={() => actionLock.current}
+        tryBeginAction={() => { if (actionLock.current) return false; actionLock.current = true; setSavingAction('opening-debt'); return true }}
+        endAction={() => { actionLock.current = false; setSavingAction(null) }}
+        onSaved={reload} />}
 
       {store.activity !== 'restaurant' && customers.length > 0 && (
         <section className="mt-5 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-ds-surface-soft" aria-label="البحث في حسابات العملاء">
