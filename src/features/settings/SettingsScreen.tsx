@@ -8,7 +8,7 @@ import { db } from '../../data/db'
 import { liveQuery } from 'dexie'
 import { getSyncQueueSummary, type SyncQueueSummary } from '../../data/syncOutbox'
 import { activityPresentation } from '../../components/activityPresentation'
-import { useSaleLayout, saveSaleLayout, type SaleLayout } from '../../components/saleLayoutPreference'
+import { useSaleLayout, saveSaleLayout, type SaleLayout, useProductPageSize, saveProductPageSize, PRODUCT_PAGE_SIZES, type ProductPageSize, useTableShortcutCount, saveTableShortcutCount, TABLE_SHORTCUT_COUNTS, type TableShortcutCount } from '../../components/saleLayoutPreference'
 import './settingsCenter.css'
 import {
    validateCurrentDeviceRecoveryBackup,
@@ -100,6 +100,13 @@ function SyncStatusPanel({ store }: { store: Store }) {
 
 function ScopedSettingsScreen({ store, authorizedStores = [store], onStoreChange, onMembershipChanged, themeMode, onThemeChange, layoutMode, onLayoutModeChange, onSignOut }: Props) {
   const saleLayout = useSaleLayout(store.id)
+  const productPageSize = useProductPageSize(store.id)
+  const tableShortcutCount = useTableShortcutCount(store.id)
+  function saveDisplayOption(work: () => void) {
+    setError(''); setSuccess('')
+    try { work(); setSuccess('تم حفظ تفضيل العرض لهذا المحل على هذا الجهاز.') }
+    catch { setError('تعذر حفظ تفضيل العرض. لم يتغير الاختيار المحفوظ.') }
+  }
   function changeSaleLayout(value: SaleLayout) {
     setError('')
     setSuccess('')
@@ -543,6 +550,25 @@ function ScopedSettingsScreen({ store, authorizedStores = [store], onStoreChange
         </fieldset>
         <p className="mt-3 text-sm text-[var(--ds-muted)]">على الهاتف الضيق يبقى العرض متتابعاً لضمان قراءة الأسعار واستخدام الأزرار. لا يغيّر هذا الإعداد الأسعار أو الدفع أو ضوابط حفظ الفواتير.</p>
         <button type="button" className="ui-button ui-button-secondary mt-4" disabled={saleLayout==='auto'} onClick={()=>changeSaleLayout('auto')}>استعادة العرض الافتراضي</button>
+        {store.activity === 'restaurant' ? <div className="settings-extra-control">
+          <h3 className="font-bold">اختصارات الطاولات</h3>
+          <p className="text-sm text-[var(--ds-muted)]">حدد عدد أزرار الطاولات السريعة. يبقى إدخال أي رقم طاولة يدوياً والسفري والتوصيل متاحاً، ولا يتغير أي طلب محفوظ.</p>
+          <label className="block font-bold">عدد اختصارات الطاولات
+            <select className="ui-field mt-2" value={tableShortcutCount} onChange={event=>saveDisplayOption(()=>saveTableShortcutCount(store.id,Number(event.target.value) as TableShortcutCount))}>
+              {TABLE_SHORTCUT_COUNTS.map(value=><option key={value} value={value}>{value} طاولات</option>)}
+            </select>
+          </label>
+          <button type="button" className="ui-button ui-button-secondary" disabled={tableShortcutCount===6} onClick={()=>saveDisplayOption(()=>saveTableShortcutCount(store.id,6))}>استعادة 6 طاولات سريعة</button>
+        </div> : store.activity !== 'pharmacy' && <div className="settings-extra-control">
+          <h3 className="font-bold">عرض قائمة المنتجات</h3>
+          <p className="text-sm text-[var(--ds-muted)]">اختر عدد المنتجات المعروضة في الدفعة الأولى وعند الضغط على عرض المزيد. البحث يشمل كل المنتجات مهما كان العدد المختار.</p>
+          <label className="block font-bold">عدد المنتجات في كل دفعة
+            <select className="ui-field mt-2" value={productPageSize} onChange={event=>saveDisplayOption(()=>saveProductPageSize(store.id,Number(event.target.value) as ProductPageSize))}>
+              {PRODUCT_PAGE_SIZES.map(value=><option key={value} value={value}>{value} صنفاً</option>)}
+            </select>
+          </label>
+          <button type="button" className="ui-button ui-button-secondary" disabled={productPageSize===24} onClick={()=>saveDisplayOption(()=>saveProductPageSize(store.id,24))}>استعادة 24 صنفاً</button>
+        </div>}
       </section>
       <div className="settings-detail" hidden={activeSection !== 'print-settings'}>
       <section id="print-settings" className="mt-5 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_10px_28px_rgba(16,36,58,0.04)] sm:p-6 dark:border-slate-700 dark:bg-ds-surface">
