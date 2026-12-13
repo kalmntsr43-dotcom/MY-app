@@ -1,3 +1,4 @@
+import { useSaleLayout } from '../../components/saleLayoutPreference'
 import { escapeHtml } from '../../components/escapeHtml'
 import { useScopedFlag } from '../../components/useScopedFlag'
 import { activityPresentation } from '../../components/activityPresentation'
@@ -59,6 +60,7 @@ export function QuickSaleScreen(props: Props) {
 }
 
 function ScopedQuickSaleScreen({ store }: Props) {
+  const saleLayout = useSaleLayout(store.id)
   const navigate = useNavigate()
   const creditEntry = new URLSearchParams(useLocation().search).get('payment') === 'credit'
   const [products, setProducts] = useState<Product[]>([])
@@ -595,7 +597,7 @@ function ScopedQuickSaleScreen({ store }: Props) {
           </div>
         </div>
       </header>
-      <div className="sale-layout">
+      <div className="sale-layout" data-sale-layout={saleLayout}>
         <section>
           {lines.length > 0 && (
             <button type="button" className="sale-review ui-button ui-button-secondary mb-3 w-full" onClick={() => { const cart = document.getElementById('quick-sale-cart'); cart?.scrollIntoView({ block: 'start' }); cart?.focus({ preventScroll: true }) }}>
