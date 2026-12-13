@@ -1,3 +1,4 @@
+import { CategoryIcon } from '../../components/CategoryIcon'
 import { DepthIcon } from '../../components/ui'
 import { Package, ScanBarcode, Upload, AlertTriangle, PackageX, ChevronDown } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -537,7 +538,7 @@ export function ProductsScreen({ store }: Props) {
         </details>
       )}
       {store.activity !== 'restaurant' && (
-        <section className="products-stock-overview mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3" aria-label="ملخص مخزون المنتجات" aria-live="polite">
+        <section className="products-stock-overview stock-stats mt-4" aria-label="ملخص مخزون المنتجات" aria-live="polite">
           <article className="products-stock-metric rounded-2xl border p-4">
             <div className="flex flex-wrap items-center gap-2"><DepthIcon icon={Package} kind="products" size="metric" /><span className="text-xs font-bold text-[var(--ds-muted)]">الأصناف النشطة</span></div>
             <strong className="mt-2 block break-words text-2xl font-black tabular-nums text-[var(--ds-ink)]">{overviewReady ? stockOverview.active.toLocaleString('en-US') : '—'}</strong>
@@ -712,13 +713,18 @@ export function ProductsScreen({ store }: Props) {
             </div>
           )
         ) : (
-          <div className="grid gap-3">
+          <div className="catalog-list">
             {filtered.map((product) => (
-              <article key={product.id} className="group ui-surface min-w-0 rounded-2xl p-4">
+              <article key={product.id} className="catalog-item group ui-surface min-w-0 rounded-2xl p-4">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
-                    <h2 className="text-base font-extrabold text-[#16324F] dark:text-slate-100">{product.name}</h2>
-                    <p className="mt-1 text-xs font-medium text-slate-500 dark:text-slate-400">{product.category || 'بدون تصنيف'}</p>
+                    <div className="flex items-center gap-3">
+                      <CategoryIcon name={product.category} />
+                      <div className="min-w-0">
+                        <h2 className="text-base font-extrabold text-[var(--ds-ink)]">{product.name}</h2>
+                        <p className="text-sm text-[var(--ds-muted)]">{product.category || 'بدون تصنيف'}</p>
+                      </div>
+                    </div>
                     <div className="mt-3 flex flex-wrap gap-2">
                       <span className="rounded-lg bg-slate-100 px-3 py-2 text-xs font-bold text-slate-700 dark:bg-white/[0.06] dark:text-slate-200">المخزون: {product.quantity}</span>
                       <span className="rounded-lg bg-teal-50 px-3 py-2 text-xs font-bold text-teal-800 dark:bg-teal-300/10 dark:text-teal-200">التجزئة: {formatMoney(product.retailPrice)}</span>
@@ -739,7 +745,7 @@ export function ProductsScreen({ store }: Props) {
                     )}
                     {(store.activity === 'restaurant' ? product.quantity <= product.reorderLevel : overviewReady && (stockOverview.lowIds.has(product.id) || (!product.archived && product.quantity <= 0))) && <p className="mt-1 text-sm font-bold text-amber-700">تنبيه نقص المخزون</p>}
                   </div>
-                  <div className="flex gap-2">
+                  <div className="catalog-actions">
                     <button type="button" className="ui-button ui-button-secondary" onClick={() => openEdit(product)}>تعديل</button>
                     <button type="button" className="ui-button ui-button-secondary" onClick={() => void openVariants(product)}>المقاسات والخيارات</button>
                     {!product.archived && <button type="button" disabled={busy !== null} className="ui-button ui-button-danger" onClick={() => void archive(product)}>أرشفة</button>}

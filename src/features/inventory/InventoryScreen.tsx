@@ -1,3 +1,4 @@
+import { CategoryIcon } from '../../components/CategoryIcon'
 import { DepthIcon } from '../../components/ui'
 import { Boxes, Package, AlertTriangle, Wallet } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
@@ -16,19 +17,6 @@ interface Props { store: Store }
 
 function unitLabel(unit: Product['unit']): string {
   return unit === 'gram' ? 'جرام' : 'حبة'
-}
-
-const CATEGORY_VISUALS: Record<string, { icon: string; color: string; iconBg: string }> = {
-  'مواد غذائية وبقالة': { icon: '🛒', color: 'text-emerald-800 dark:text-emerald-200', iconBg: 'bg-emerald-100 dark:bg-emerald-900/50' },
-  'ملابس': { icon: '👕', color: 'text-blue-800 dark:text-blue-200', iconBg: 'bg-blue-100 dark:bg-blue-900/50' },
-  'ملابس وأحذية': { icon: '👕', color: 'text-blue-800 dark:text-blue-200', iconBg: 'bg-blue-100 dark:bg-blue-900/50' },
-  'أحذية': { icon: '👟', color: 'text-violet-800 dark:text-violet-200', iconBg: 'bg-violet-100 dark:bg-violet-900/50' },
-  'عطور وتجميل': { icon: '🧴', color: 'text-pink-800 dark:text-pink-200', iconBg: 'bg-pink-100 dark:bg-pink-900/50' },
-  'جوالات وإلكترونيات': { icon: '📱', color: 'text-cyan-800 dark:text-cyan-200', iconBg: 'bg-cyan-100 dark:bg-cyan-900/50' },
-  'أدوات منزلية': { icon: '🏠', color: 'text-amber-800 dark:text-amber-200', iconBg: 'bg-amber-100 dark:bg-amber-900/50' },
-  'إكسسوارات': { icon: '💍', color: 'text-violet-800 dark:text-violet-200', iconBg: 'bg-violet-100 dark:bg-violet-900/50' },
-  'جملة وتوزيع': { icon: '📦', color: 'text-teal-800 dark:text-teal-200', iconBg: 'bg-teal-100 dark:bg-teal-900/50' },
-  'غير مصنف': { icon: '🗂️', color: 'text-slate-700 dark:text-slate-200', iconBg: 'bg-slate-100 dark:bg-slate-800' },
 }
 
 function movementLabel(type: StockMovement['type']): string {
@@ -286,7 +274,7 @@ export function InventoryScreen({ store }: Props) {
 
       {loading && <p className="mt-4 rounded-xl bg-slate-100 px-4 py-3 text-sm text-slate-600" role="status" aria-live="polite">جارٍ تحميل بيانات المخزون...</p>}
       {!loading && loadError && <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800 dark:border-red-800 dark:bg-red-950/40 dark:text-red-200" role="alert"><span>تعذر تحميل بيانات المخزون: {loadError}. أعد المحاولة لتحديث الكميات والحركات.</span><button type="button" className="ui-button ui-button-secondary" onClick={() => void reload()}>إعادة تحميل المخزون</button></div>}
-      <section className="inventory-overview-grid mt-5 grid gap-3 sm:grid-cols-3">
+      <section className="inventory-overview-grid stock-stats mt-4">
         <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-[#10243A]">
           <div className="flex items-center gap-2"><DepthIcon icon={Package} kind="products" size="metric" /><p className="text-sm text-slate-500">عدد الأصناف النشطة</p></div>
           <p className="mt-1 text-2xl font-bold">{loading || loadError ? '—' : products.length.toLocaleString('en-US')}</p>
@@ -314,17 +302,16 @@ export function InventoryScreen({ store }: Props) {
             <div><p className="text-xs font-bold text-[#0B6B65]">تصفح حسب النوع</p><h2 className="mt-1 text-lg font-extrabold text-[#16324F] dark:text-slate-100">تصنيفات المخزون</h2></div>
             <span className="text-xs text-slate-500">{categories.length} تصنيفات نشطة</span>
           </div>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+          <div className="stock-categories">
             <button type="button" disabled={draftLocked} onClick={() => { setSelectedCategory('الكل'); setProductId(''); setVariantId(''); setActualQuantity('0'); setDamageQuantity('1'); setDamageNote('') }} aria-pressed={selectedCategory === 'الكل'} className="inventory-category-card flex min-w-0 min-h-28 items-center gap-2 rounded-2xl border p-3 text-start sm:gap-3 sm:p-4">
-              <span aria-hidden="true" className="flex size-10 shrink-0 items-center justify-center rounded-2xl bg-slate-100 text-2xl sm:size-14 dark:bg-slate-800">▦</span>
+              <DepthIcon icon={Boxes} kind="stock" />
               <span className="min-w-0"><span className="block font-extrabold text-slate-900 dark:text-slate-100">كل المخزون</span><span className="mt-1 block text-sm text-slate-500">{products.length} صنف</span></span>
             </button>
             {categories.map((category) => {
-              const visual = CATEGORY_VISUALS[category.name] ?? { icon: '🗂️', color: 'text-slate-700 dark:text-slate-200', iconBg: 'bg-slate-100 dark:bg-slate-800' }
               return (
                 <button key={category.name} type="button" disabled={draftLocked} onClick={() => { setSelectedCategory(category.name); setProductId(''); setVariantId(''); setActualQuantity('0'); setDamageQuantity('1'); setDamageNote('') }} aria-pressed={selectedCategory === category.name} className="inventory-category-card flex min-w-0 min-h-28 items-center gap-2 rounded-2xl border p-3 text-start sm:gap-3 sm:p-4">
-                  <span aria-hidden="true" className={`flex size-10 shrink-0 items-center justify-center rounded-2xl text-2xl sm:size-14 sm:text-3xl ${visual.iconBg}`}>{visual.icon}</span>
-                  <span className="min-w-0"><span className={`block break-words font-extrabold ${visual.color}`}>{category.name}</span><span className="mt-1 block text-sm text-slate-500">{category.count} صنف</span></span>
+                  <CategoryIcon name={category.name} />
+                  <span className="min-w-0"><span className="block break-words font-extrabold">{category.name}</span><span className="mt-1 block text-sm text-slate-500">{category.count} صنف</span></span>
                 </button>
               )
             })}
@@ -352,7 +339,7 @@ export function InventoryScreen({ store }: Props) {
               const hasVariants = (stock?.variantCount ?? 0) > 0
               return (
                 <article key={product.id} data-low-stock={stock?.isLowStock ? "true" : undefined} className="inventory-product-card min-w-0 rounded-2xl border p-5">
-                  <h3 className="font-bold">{product.name}</h3>
+                  <h3 className="flex items-center gap-3 font-bold"><CategoryIcon name={product.category} />{product.name}</h3>
                   <p className="mt-2 text-lg">{quantity.toLocaleString('en-US')} {unitLabel(product.unit)}</p>
                   {hasVariants && <p className="mt-1 text-xs text-slate-500">{stock?.variantCount} خيار نشط · قيمة المخزون {formatMoney(stock?.stockValue ?? 0)}</p>}
                   {stock?.isLowStock && <p className="mt-1 text-sm font-bold text-[var(--warning)]">تنبيه نقص المخزون{hasVariants ? ` · ${stock.lowStockVariantCount} خيار يحتاج إعادة طلب` : ''}</p>}

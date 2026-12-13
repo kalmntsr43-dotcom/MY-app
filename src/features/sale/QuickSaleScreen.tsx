@@ -1,5 +1,6 @@
+import { CategoryIcon } from '../../components/CategoryIcon'
 import { DepthIcon } from '../../components/ui'
-import { ShoppingCart, Wallet } from 'lucide-react'
+import { Plus, Search, ShoppingBasket, ShoppingCart, Star, Wallet } from 'lucide-react'
 import { useDialogFocus } from '../../components/useDialogFocus'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
@@ -605,10 +606,10 @@ export function QuickSaleScreen({ store }: Props) {
           </div>
         </div>
       </header>
-      <div className="mt-5 grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_390px] xl:gap-5">
+      <div className="sale-layout">
         <section>
           {lines.length > 0 && (
-            <button type="button" className="ui-button ui-button-secondary mb-3 w-full lg:hidden" onClick={() => { const cart = document.getElementById('quick-sale-cart'); cart?.scrollIntoView({ block: 'start' }); cart?.focus({ preventScroll: true }) }}>
+            <button type="button" className="sale-review ui-button ui-button-secondary mb-3 w-full" onClick={() => { const cart = document.getElementById('quick-sale-cart'); cart?.scrollIntoView({ block: 'start' }); cart?.focus({ preventScroll: true }) }}>
               مراجعة السلة · {lines.length} بند · {formatMoney(total)}
             </button>
           )}
@@ -621,7 +622,7 @@ export function QuickSaleScreen({ store }: Props) {
               </button>
             )}
           </div>
-          <div className="flex items-center gap-2"><input id="pos-product-search" className="quick-sale-search ui-field !min-h-[58px] flex-1 text-sm" placeholder="بحث عن منتج أو باركود..." aria-label="بحث المنتجات بالاسم أو الباركود" aria-controls="pos-product-results" aria-describedby="pos-product-count" value={search} onChange={(event) => { setSearch(event.target.value); setVisibleProductCount(24) }} />{search && <button type="button" className="ui-button ui-button-secondary shrink-0" onClick={() => { setSearch(""); setVisibleProductCount(24) }} aria-label="مسح البحث">مسح</button>}</div>
+          <div className="sale-search flex items-center gap-2"><Search size={20} aria-hidden="true" /><input id="pos-product-search" className="quick-sale-search ui-field !min-h-[58px] flex-1 text-sm" placeholder="بحث عن منتج أو باركود..." aria-label="بحث المنتجات بالاسم أو الباركود" aria-controls="pos-product-results" aria-describedby="pos-product-count" value={search} onChange={(event) => { setSearch(event.target.value); setVisibleProductCount(24) }} />{search && <button type="button" className="ui-button ui-button-secondary shrink-0" onClick={() => { setSearch(""); setVisibleProductCount(24) }} aria-label="مسح البحث">مسح</button>}</div>
           <div className="mb-3 mt-4 flex items-center justify-between gap-2 px-1">
             <p className="text-sm font-bold text-slate-700">{search.trim() ? 'نتائج البحث' : 'منتجات المحل'} <span id="pos-product-count" className="font-normal text-slate-500" aria-live="polite" aria-atomic="true">({filtered.length})</span></p>
           </div>
@@ -637,13 +638,14 @@ export function QuickSaleScreen({ store }: Props) {
             </div>
           ) : (
           <>
-          <div id="pos-product-results" className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
+          <div id="pos-product-results" className="mt-4 grid grid-cols-2 gap-3">
             {filtered.slice(0, visibleProductCount).map((product) => (
               <article key={product.id} className="quick-sale-product-card group relative min-w-0 border p-3">
-                <button type="button" className="ui-button ui-button-secondary absolute end-2 top-2 !size-11 !min-h-11 !p-0 !text-lg !text-amber-600 dark:!text-amber-300" aria-label={favorites.includes(product.id) ? 'إزالة من المفضلة' : 'إضافة إلى المفضلة'} aria-pressed={favorites.includes(product.id)} onClick={() => toggleFavorite(product.id)}>{favorites.includes(product.id) ? '★' : '☆'}</button>
+                <button type="button" className="sale-favorite" aria-label={favorites.includes(product.id) ? 'إزالة من المفضلة' : 'إضافة إلى المفضلة'} aria-pressed={favorites.includes(product.id)} onClick={() => toggleFavorite(product.id)}><Star aria-hidden="true" size={20} fill={favorites.includes(product.id) ? 'currentColor' : 'none'} /></button>
                 <button type="button" aria-label={`إضافة ${product.name} إلى السلة`} className="quick-sale-add-product min-h-24 w-full rounded-xl px-1 pt-2 text-start focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--control-focus)]" onClick={() => addProduct(product)}>
-                  <span className="block min-h-10 pe-12 text-sm font-extrabold leading-6 text-[var(--ds-ink)]">{product.name}</span>
-                  <span className="mt-2 block text-base font-black tabular-nums text-[var(--control-primary)]">{formatMoney(product.retailPrice)}</span>
+                  <CategoryIcon name={product.category} />
+                  <span className="mt-3 block text-sm font-extrabold leading-6 text-[var(--ds-ink)]">{product.name}</span>
+                  <span className="sale-price">{formatMoney(product.retailPrice)} <Plus size={18} aria-hidden="true" /></span>
                   {product.attributes && Object.keys(product.attributes).length > 0 && <span className="mt-1 block line-clamp-2 text-xs leading-5 text-[var(--ds-muted)]">{formatAttributeEntries(product.attributes).join(' · ')}</span>}
                   <span className="mt-1 block text-xs text-[var(--ds-muted)]">المتاح: {product.quantity.toLocaleString('en-US')} {product.unit === 'gram' ? 'جرام' : 'حبة'}</span>
                   {product.quantity <= product.reorderLevel && <span className="mt-2 inline-flex rounded-full bg-amber-50 px-2 py-1 text-xs font-bold text-amber-800 dark:bg-amber-950/40 dark:text-amber-200">مخزون منخفض</span>}
@@ -662,7 +664,7 @@ export function QuickSaleScreen({ store }: Props) {
             <span className="rounded-lg bg-[var(--control-soft)] px-3 py-1.5 text-xs font-extrabold text-[var(--control-primary)]">{lines.length} أصناف</span>
           </div>
           {lines.length === 0 ? (
-            <p className="mt-3 rounded-xl border border-dashed border-[var(--ds-line)] bg-[var(--ds-surface-soft)] py-9 text-center text-sm text-[var(--ds-muted)]">السلة فارغة</p>
+            <p className="mt-3 rounded-xl border border-dashed border-[var(--ds-line)] bg-[var(--ds-surface-soft)] py-9 text-center text-sm text-[var(--ds-muted)]"><ShoppingBasket className="mx-auto mb-2" size={28} aria-hidden="true" />السلة فارغة</p>
           ) : (
             <div className="mt-3 space-y-3">
               {lines.map((line, index) => (
