@@ -1,4 +1,4 @@
-import { debtSourceLabel } from '../../domain/debtPresentation'
+import { debtSourceLabel, debtStatementLabel } from '../../domain/debtPresentation'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { HandCoins, Plus, UserPlus, Truck } from 'lucide-react'
 import { FeatureTitle } from '../../components/ui'
@@ -310,7 +310,7 @@ export function DebtScreen({ store }: Props) {
     if (!selectedParty) throw new Error('اختر الحساب أولاً.')
     const rows = partyType === 'supplier'
       ? supplierLedger.map((item) => ({ label: `${item.dateKey} · ${item.title}`, detail: item.detail, amount: `+${formatMoney(item.increase)} / -${formatMoney(item.decrease)} · ${formatMoney(item.balance)}` }))
-      : selectedDebts.map((debt) => ({ label: debt.dateKey, detail: `${debtSourceLabel(debt, store.id)} · أصل ${formatMoney(debt.originalAmount)} · ${debt.settled ? 'مسدد' : 'مفتوح'}`, amount: formatMoney(debt.remainingAmount) }))
+      : selectedDebts.map((debt) => ({ label: debt.dateKey, detail: `${debtStatementLabel(debt, store.id)} · أصل ${formatMoney(debt.originalAmount)} · ${debt.settled ? 'مسدد' : 'مفتوح'}`, amount: formatMoney(debt.remainingAmount) }))
     const safeName = selectedParty.name.trim().replaceAll(' ', '-') || 'account'
     return createArabicPdf({
       storeName: store.name, title: `كشف حساب ${selectedParty.name}`, reference: selectedParty.id.slice(0, 8),
@@ -328,7 +328,7 @@ export function DebtScreen({ store }: Props) {
     if (!win) { setError('المتصفح منع فتح نافذة الكشف'); return }
     const rows = partyType === 'supplier'
       ? supplierLedger.map((item) => `<tr><td>${escapeHtml(item.dateKey)}</td><td>${escapeHtml(item.title)} · ${escapeHtml(item.detail)}</td><td>${formatMoney(item.increase)}</td><td>${formatMoney(item.decrease)}</td><td>${formatMoney(item.balance)}</td></tr>`).join('')
-      : selectedDebts.map((debt) => `<tr><td>${escapeHtml(debt.dateKey)}</td><td>${escapeHtml(debtSourceLabel(debt, store.id))}</td><td>${formatMoney(debt.originalAmount)}</td><td>${formatMoney(debt.remainingAmount)}</td><td>${debt.settled ? 'مسدد' : 'مفتوح'}</td></tr>`).join('')
+      : selectedDebts.map((debt) => `<tr><td>${escapeHtml(debt.dateKey)}</td><td>${escapeHtml(debtStatementLabel(debt, store.id))}</td><td>${formatMoney(debt.originalAmount)}</td><td>${formatMoney(debt.remainingAmount)}</td><td>${debt.settled ? 'مسدد' : 'مفتوح'}</td></tr>`).join('')
     win.document.write(`
       <!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>كشف حساب</title><style>${buildA4StatementPrintCss()}</style></head><body>
       <h2>${escapeHtml(store.name)}</h2><h3>كشف حساب ${escapeHtml(selectedParty.name)}</h3>
@@ -568,7 +568,7 @@ export function DebtScreen({ store }: Props) {
                 {selectedDebts.map((debt) => (
                   <tr key={debt.id} className="border-b">
                     <td className="p-2">{debt.dateKey}</td>
-                    <td className="p-2">{debtSourceLabel(debt, store.id)}</td>
+                    <td className="p-2">{debtSourceLabel(debt, store.id)}{debt.note && <span className="block whitespace-pre-wrap break-words text-xs">{debt.note}</span>}</td>
                     <td className="p-2">{formatMoney(debt.originalAmount)}</td>
                     <td className="p-2">{formatMoney(debt.remainingAmount)}</td>
                     <td className="p-2">{debt.settled ? 'مسدد' : 'مفتوح'}</td>

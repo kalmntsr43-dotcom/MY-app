@@ -217,7 +217,7 @@ export function validateBackup(value: unknown): { valid: boolean; message: strin
     const sourceTable = debt.partyType === 'customer' ? 'sales' : debt.partyType === 'supplier' ? 'purchases' : ''
     if (!partyTable || !sourceTable ||
         !sameStoreReference(partyTable, debt.partyId, debt.storeId) ||
-        !sameStoreReference(sourceTable, debt.referenceId, debt.storeId)) {
+        (debt.referenceId !== debt.storeId && !sameStoreReference(sourceTable, debt.referenceId, debt.storeId))) {
       return invalidReference('تحتوي النسخة على دين مرتبط بحساب أو فاتورة غير صحيحة')
     }
   }
@@ -229,6 +229,7 @@ export function validateBackup(value: unknown): { valid: boolean; message: strin
     }
   }
   for (const debt of rows.debts) {
+    if (debt.note != null && (typeof debt.note !== 'string' || debt.note.length > 500 || /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(debt.note))) return invalidReference('ملاحظة الدين في النسخة غير صالحة')
     if (!Number.isSafeInteger(debt.originalAmount) || (debt.originalAmount as number) <= 0 ||
         !Number.isSafeInteger(debt.remainingAmount) || (debt.remainingAmount as number) < 0 ||
         (debt.remainingAmount as number) > (debt.originalAmount as number) ||
@@ -301,7 +302,8 @@ export function validateBackup(value: unknown): { valid: boolean; message: strin
   }
   for (const operation of rows.operations) {
     const target = operationTargets[String(operation.operation)]
-    if (!target || !sameStoreReference(target, operation.referenceId, operation.storeId)) {
+    const openingDebt = operation.operation === 'opening' && rows.debts.some(debt => debt.id === operation.referenceId && debt.storeId === operation.storeId && debt.referenceId === debt.storeId)
+    if (!openingDebt && (!target || !sameStoreReference(target, operation.referenceId, operation.storeId))) {
       return invalidReference('يحتوي سجل العمليات على مرجع غير موجود أو تابع لمحل آخر')
     }
   }

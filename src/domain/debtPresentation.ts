@@ -6,3 +6,8 @@ export function debtSourceLabel(debt: Pick<Debt, 'referenceId' | 'partyType'>, s
   if (debt.referenceId === storeId) return 'رصيد مستقل بلا فاتورة'
   return debt.partyType === 'customer' ? 'دين فاتورة بيع' : 'دين فاتورة شراء'
 }
+
+export function debtStatementLabel(debt: Pick<Debt, 'referenceId' | 'partyType' | 'note'>, storeId: string): string {
+  const source = debtSourceLabel(debt, storeId)
+  return debt.note ? source + ' · ' + debt.note : source
+}

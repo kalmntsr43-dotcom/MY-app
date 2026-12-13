@@ -3,6 +3,7 @@ import { enqueueSyncEvent } from '../data/syncOutbox'
 import { isPostingDateClosed } from './closing'
 import { adenDateKey } from './ledger'
 import { sumSafeIntegers } from './money'
+import { normalizeDebtNote } from './debtNote'
 import type { Debt } from './types'
 
 export interface OpeningDebtCommand {
@@ -11,10 +12,12 @@ export interface OpeningDebtCommand {
   partyId: string
   amount: number
   dateKey: string
+  note?: string
 }
 
 /** Transfer a pre-existing balance without creating a sale, purchase or cash movement. */
 export async function createOpeningDebt(input: OpeningDebtCommand & { idempotencyKey: string }): Promise<Debt> {
+  const note = normalizeDebtNote(input.note)
   if (input.partyType !== 'customer' && input.partyType !== 'supplier') throw new Error('نوع الحساب غير صالح')
   if (!Number.isSafeInteger(input.amount) || input.amount <= 0) throw new Error('أدخل مبلغ دين صحيحاً موجباً')
   if (!input.idempotencyKey.trim()) throw new Error('مفتاح العملية غير صالح')
@@ -25,7 +28,7 @@ export async function createOpeningDebt(input: OpeningDebtCommand & { idempotenc
     if (existing) {
       const debt = await db.debts.get(existing.referenceId)
       if (existing.operation !== 'opening' || !debt || debt.storeId !== input.storeId || debt.referenceId !== input.storeId ||
-          debt.partyType !== input.partyType || debt.partyId !== input.partyId || debt.originalAmount !== input.amount || debt.dateKey !== input.dateKey) {
+          debt.partyType !== input.partyType || debt.partyId !== input.partyId || debt.originalAmount !== input.amount || debt.dateKey !== input.dateKey || normalizeDebtNote(debt.note) !== note) {
         throw new Error('مفتاح العملية مستخدم لدين مختلف')
       }
       return debt
@@ -43,6 +46,7 @@ export async function createOpeningDebt(input: OpeningDebtCommand & { idempotenc
       id: crypto.randomUUID(), storeId: input.storeId, partyType: input.partyType, partyId: input.partyId,
       referenceId: input.storeId, originalAmount: input.amount, remainingAmount: input.amount,
       dateKey: input.dateKey, settled: false, createdAt: timestamp, updatedAt: timestamp,
+      ...(note ? { note } : {}),
     }
     if (input.partyType === 'customer') await db.customers.update(party.id, { balance, updatedAt: timestamp })
     else await db.suppliers.update(party.id, { balance, updatedAt: timestamp })

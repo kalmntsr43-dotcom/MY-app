@@ -182,6 +182,7 @@ export interface Debt extends BaseRecord {
   remainingAmount: number
   dateKey: string
   settled: boolean
+  note?: string | null
 }
 
 export interface Payment extends BaseRecord {

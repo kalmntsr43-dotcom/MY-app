@@ -768,7 +768,7 @@ async function applyEvent(event: SyncOutboxRecord, verify?: WorkspaceAccessCheck
     if (partyType !== 'customer' && partyType !== 'supplier') {
       throw new Error('نوع طرف الدين غير مدعوم.')
     }
-    functionName = 'apply_opening_debt_sync_event'
+    functionName = debt.note == null ? 'apply_opening_debt_sync_event' : 'apply_opening_debt_note_sync_event'
     args = {
       p_store_id: event.storeId,
       p_event_key: event.idempotencyKey,

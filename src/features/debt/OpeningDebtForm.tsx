@@ -4,6 +4,7 @@ import { PlusCircle, Wallet, X } from 'lucide-react'
 import { adenDateKey } from '../../domain/ledger'
 import { formatMoney, parseIntegerAmount, sumSafeIntegers } from '../../domain/money'
 import { createOpeningDebt, type OpeningDebtCommand } from '../../domain/openingDebt'
+import { DEBT_NOTE_MAX_LENGTH, normalizeDebtNote } from '../../domain/debtNote'
 import { createCustomer, createSupplier } from '../../domain/contacts'
 import { acknowledgeCompletedOperationIntent, discardPendingOperationIntent, executeWithOperationIntent, listPendingOperationIntents } from '../../data/operationIntents'
 import type { OperationIntentRecord } from '../../data/db'
@@ -30,6 +31,7 @@ export function OpeningDebtForm({ store, customers, suppliers, target, open, onO
   const [partyType, setPartyType] = useState<'customer' | 'supplier'>('customer')
   const [partyId, setPartyId] = useState('')
   const [amount, setAmount] = useState('')
+  const [note, setNote] = useState('')
   const [creatingPerson, setCreatingPerson] = useState(false)
   const [personName, setPersonName] = useState('')
   const [personPhone, setPersonPhone] = useState('')
@@ -60,7 +62,7 @@ export function OpeningDebtForm({ store, customers, suppliers, target, open, onO
       const latest = rows.find(row => row.executionState !== 'completed')
       if (latest) {
         const command = latest.payload as OpeningDebtCommand
-        setPartyType(command.partyType); setPartyId(command.partyId); setAmount(String(command.amount))
+        setPartyType(command.partyType); setPartyId(command.partyId); setAmount(String(command.amount)); setNote(command.note ?? '')
       }
       setReady(true)
     }).catch(() => { if (active) setError('تعذر التحقق من المسودات؛ أعد المحاولة قبل التسجيل') })
@@ -71,7 +73,7 @@ export function OpeningDebtForm({ store, customers, suppliers, target, open, onO
     if (!target) { appliedTarget.current = undefined; return }
     if (blocked || appliedTarget.current === target.revision) return
     appliedTarget.current = target.revision
-    setPartyType(target.partyType); setPartyId(target.partyId); setAmount(''); setError(''); setSuccess('')
+    setPartyType(target.partyType); setPartyId(target.partyId); setAmount(''); setNote(''); setError(''); setSuccess('')
   }, [target, blocked]) // Apply each explicit selection at most once.
 
   useEffect(() => {
@@ -84,7 +86,7 @@ export function OpeningDebtForm({ store, customers, suppliers, target, open, onO
   function dismiss(destination?: string) {
     if (isActionLocked()) return
     if (!unresolved) {
-      setPartyId(''); setAmount(''); setSuccess(''); setError('')
+      setPartyId(''); setAmount(''); setNote(''); setSuccess(''); setError('')
     }
     setCreatingPerson(false); setPersonName(''); setPersonPhone(''); setCreatedPerson(null)
     onDismiss(destination)
@@ -129,7 +131,10 @@ export function OpeningDebtForm({ store, customers, suppliers, target, open, onO
     if (unresolved) command = unresolved.payload as OpeningDebtCommand
     else {
       if (!party || nextBalance === undefined) return
-      command = { storeId: store.id, partyType, partyId, amount: parseIntegerAmount(amount), dateKey: adenDateKey() }
+      try {
+        const normalized = normalizeDebtNote(note)
+        command = { storeId: store.id, partyType, partyId, amount: parseIntegerAmount(amount), dateKey: adenDateKey(), ...(normalized ? { note: normalized } : {}) }
+      } catch (caught) { setError(caught instanceof Error ? caught.message : 'ملاحظة غير صالحة'); return }
     }
     if (command.storeId !== store.id) { setError('المسودة لا تنتمي لهذا المحل'); return }
     if (!tryBeginAction()) return
@@ -138,7 +143,7 @@ export function OpeningDebtForm({ store, customers, suppliers, target, open, onO
       const latest = latestRows.find(intent => intent.executionState !== 'completed')
       if (latest?.id !== unresolved?.id) throw new Error('تغيرت حالة المسودات؛ راجع العملية الأصلية قبل المتابعة')
       const debt = await executeWithOperationIntent({ storeId: store.id, operationType: 'opening-debt', payload: command }, key => createOpeningDebt({ ...command, idempotencyKey: key }), { requireOriginalPending: true })
-      setAmount('')
+      setAmount(''); setNote('')
       setSuccess('تم تسجيل الدين بمبلغ ' + formatMoney(debt.originalAmount) + ' · حُفظ محلياً وتنتظر المزامنة حسب حالة الاتصال.')
       await onSaved().catch(() => setError('تم الحفظ، لكن تعذر تحديث قائمة الحسابات. أعد فتح الشاشة.'))
     } catch (caught) { setError(caught instanceof Error ? caught.message : 'تعذر تسجيل الدين') }
@@ -161,14 +166,14 @@ export function OpeningDebtForm({ store, customers, suppliers, target, open, onO
         <button type="button" className="debt-dismiss" aria-label="إغلاق" onClick={() => dismiss()}><X aria-hidden="true" /></button>
       </div>
       <p id="debt-help">سجّل رصيداً مستحقاً بلا فاتورة (إثبات رصيد فقط). لا تسجّل هنا قرضاً نقدياً أو بيعاً أو شراءً؛ لا يتغيّر الصندوق أو المخزون أو ربح المبيعات.</p>
-      <PendingOperationIntents intents={pending} onDiscard={async intent => { if (isActionLocked()) throw new Error('توجد عملية قيد الحفظ'); await discardPendingOperationIntent(intent.id); setAmount(''); await refreshPending() }} onAcknowledge={async intent => { if (isActionLocked()) throw new Error('توجد عملية قيد الحفظ'); await acknowledgeCompletedOperationIntent(intent.id); await refreshPending() }} />
+      <PendingOperationIntents intents={pending} onDiscard={async intent => { if (isActionLocked()) throw new Error('توجد عملية قيد الحفظ'); await discardPendingOperationIntent(intent.id); setAmount(''); setNote(''); await refreshPending() }} onAcknowledge={async intent => { if (isActionLocked()) throw new Error('توجد عملية قيد الحفظ'); await acknowledgeCompletedOperationIntent(intent.id); await refreshPending() }} />
     {!ready && <button type="button" disabled={busy} onClick={() => setRevision(value => value + 1)} className="ui-button ui-button-secondary mt-3">إعادة تحميل المسودات</button>}
     {unresolved && <p role="status" className="mt-3 text-sm text-[var(--ds-muted)]">توجد مسودة غير مؤكدة. أعد المحاولة بالبيانات الأصلية أو احذفها بعد التحقق.</p>}
       <div className="debt-fields">
         <label>نوع الدين
           <select className="ui-field" value={partyType} disabled={blocked} onChange={e => {
             setPartyType(e.target.value === 'supplier' ? 'supplier' : 'customer')
-            setPartyId(''); setAmount(''); setSuccess(''); setError(''); setCreatingPerson(false); setPersonName(''); setPersonPhone('')
+            setPartyId(''); setAmount(''); setNote(''); setSuccess(''); setError(''); setCreatingPerson(false); setPersonName(''); setPersonPhone('')
           }}>
             <option value="customer">لي عنده · حساب مدين</option>
             <option value="supplier">له عندي · حساب دائن</option>
@@ -176,7 +181,7 @@ export function OpeningDebtForm({ store, customers, suppliers, target, open, onO
         </label>
         <label>اسم الشخص
           <select className="ui-field" value={partyId} disabled={blocked} onChange={e => {
-            setPartyId(e.target.value); setAmount(''); setSuccess(''); setError('')
+            setPartyId(e.target.value); setAmount(''); setNote(''); setSuccess(''); setError('')
           }}>
             <option value="">اختر اسم الشخص</option>
             {parties.map(row => <option key={row.id} value={row.id}>{row.name} · {formatMoney(row.balance)}</option>)}
@@ -193,6 +198,9 @@ export function OpeningDebtForm({ store, customers, suppliers, target, open, onO
         <label>المبلغ · ر.ي
           <input className="ui-field" inputMode="numeric" value={amount} disabled={blocked} placeholder="مثلاً 10000"
             onChange={e => { setAmount(e.target.value); setSuccess(''); setError('') }} />
+        </label>
+        <label>ملاحظة الدين (اختيارية)
+          <textarea className="ui-field" value={note} maxLength={DEBT_NOTE_MAX_LENGTH} disabled={blocked} onChange={event => { setNote(event.target.value); setError(''); setSuccess('') }} />
         </label>
       </div>
       <div className="debt-preview" aria-live="polite">

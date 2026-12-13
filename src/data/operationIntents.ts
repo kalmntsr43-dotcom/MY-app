@@ -141,9 +141,9 @@ export async function acknowledgeCompletedOperationIntent(id: string): Promise<v
       throw new Error('لا يوجد سجل عملية محلي مطابق يؤكد اكتمال هذه النية؛ احتفظ بها وأعد المحاولة بالمفتاح الأصلي.')
     }
     if (intent.operationType === 'opening-debt') {
-      const command = intent.payload as { partyType?: unknown; partyId?: unknown; amount?: unknown; dateKey?: unknown }
+      const command = intent.payload as { partyType?: unknown; partyId?: unknown; amount?: unknown; dateKey?: unknown; note?: unknown }
       const debt = await db.debts.get(operation.referenceId)
-      if (!debt || debt.storeId !== intent.storeId || debt.referenceId !== intent.storeId || debt.partyType !== command.partyType || debt.partyId !== command.partyId || debt.originalAmount !== command.amount || debt.dateKey !== command.dateKey) {
+      if (!debt || debt.storeId !== intent.storeId || debt.referenceId !== intent.storeId || debt.partyType !== command.partyType || debt.partyId !== command.partyId || debt.originalAmount !== command.amount || debt.dateKey !== command.dateKey || (debt.note ?? '') !== (command.note ?? '')) {
         throw new Error('لا يوجد دين افتتاحي مطابق يؤكد نتيجة العملية المحفوظة.')
       }
     }

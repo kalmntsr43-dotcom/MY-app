@@ -57,3 +57,19 @@ it('records a recoverable receipt and acknowledges it without changing the debt 
   expect((await db.debts.get(debt.id))?.remainingAmount).toBe(10000)
   expect((await db.customers.get(customer.id))?.balance).toBe(11000)
 })
+
+it('preserves optional debt notes in the local record and outbox, and rejects altered retries', async () => {
+  const {store,customer} = await fixture()
+  const command = {storeId:store.id,partyType:'customer' as const,partyId:customer.id,amount:1000,dateKey:adenDateKey(),idempotencyKey:crypto.randomUUID(),note:'  بضاعة سابقة  '}
+  const debt = await createOpeningDebt(command)
+  expect(debt.note).toBe('بضاعة سابقة')
+  expect((await db.debts.get(debt.id))?.note).toBe(debt.note)
+  const event = await db.syncOutbox.where('[storeId+idempotencyKey]').equals([store.id,command.idempotencyKey]).first()
+  expect(event?.payload).toMatchObject({ debt: {note:'بضاعة سابقة'} })
+  expect((await createOpeningDebt(command)).id).toBe(debt.id)
+  await expect(createOpeningDebt({...command,note:'مختلفة'})).rejects.toThrow()
+  await expect(createOpeningDebt({...command,idempotencyKey:crypto.randomUUID(),note:'x'.repeat(501)})).rejects.toThrow()
+  expect((await db.customers.get(customer.id))?.balance).toBe(2000)
+  expect(await db.cashMovements.count()).toBe(0)
+  expect(await db.stockMovements.count()).toBe(0)
+})
