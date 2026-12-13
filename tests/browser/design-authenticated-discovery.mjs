@@ -231,7 +231,12 @@ try{
       assert.deepEqual(after,[0,0,0,1,amount,0])
     }
     phase='verify activity-specific catalog without restriction'
-    await dashboard.locator('.daily-gateway-list a[href="/products"]').click()
+    const management=dashboard.locator('.home-management')
+    await management.locator('summary').click()
+    assert.equal(await management.evaluate(el=>el.open),true,'The existing management directory must expand')
+    const productsLink=management.locator('a[href="/products"]')
+    assert.equal(await productsLink.count(),1,'The products directory must have one management link')
+    await productsLink.click()
     await page.getByRole('button',{name:activity==='restaurant'?'إضافة مكوّن أو مستلزم':'إضافة منتج',exact:false}).click()
     const choices=page.getByLabel('ما نوع البضاعة؟')
     const options=await choices.locator('option').evaluateAll(nodes=>nodes.map(n=>n.value))
