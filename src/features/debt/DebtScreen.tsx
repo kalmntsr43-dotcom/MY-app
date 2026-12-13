@@ -463,7 +463,7 @@ export function DebtScreen({ store }: Props) {
             <p className="debt-balance mt-3 text-xl font-bold tabular-nums tracking-tight text-ds-ink dark:text-slate-100">{store.activity === 'restaurant' ? 'الرصيد:' : customer.balance > 0 ? 'مستحق للمحل:' : 'الرصيد:'} {formatMoney(customer.balance)}</p>
             <p className="text-sm">حد الدين: {customer.creditLimit ? `${formatMoney(customer.creditLimit)}` : 'غير محدود'}</p>
             {supplierAccess && <button type="button" disabled={savingAction !== null} className="ui-button ui-button-primary mt-3 w-full" onClick={() => openDebtFor('customer', customer.id)}>إضافة دين</button>}
-            {customer.balance > 0 && <button type="button" disabled={savingAction !== null || hasRecoveredPayment || !dataReady || !recoveryReady} aria-label={`تحصيل من ${customer.name}`} className="ui-button ui-button-secondary mt-2 w-full" onClick={() => { if (actionLock.current || hasRecoveredPayment) return; selectPaymentParty('customer', customer.id); void navigate('#collect-payment') }}>تحصيل هذا الحساب</button>}
+            {customer.balance > 0 && <button type="button" disabled={savingAction !== null || hasRecoveredPayment || !dataReady || !recoveryReady} aria-label={`تحصيل من ${customer.name}`} className="ui-button ui-button-secondary mt-2 w-full" onClick={() => { if (actionLock.current || savingAction !== null || hasRecoveredPayment || !dataReady || !recoveryReady) return; selectPaymentParty('customer', customer.id); void navigate('#collect-payment') }}>تحصيل هذا الحساب</button>}
           </article>
         ))}
       </section>

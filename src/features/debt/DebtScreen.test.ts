@@ -21,7 +21,11 @@ describe('debt payment account selection wiring', () => {
 
   it('guards account changes during saving and recovered operations across activities', () => {
     expect(screen).toContain("const hasRecoveredPayment = pendingIntents.some(intent => intent.executionState !== 'completed')")
-    expect(screen.match(/disabled=\{savingAction !== null \|\| hasRecoveredPayment \|\| !dataReady \|\| !recoveryReady\}/g)).toHaveLength(3)
+    expect(screen.match(/disabled=\{savingAction !== null \|\| hasRecoveredPayment \|\| !dataReady \|\| !recoveryReady\}/g)).toHaveLength(4)
+    const direct = screen.split('\n').find(line => line.includes('تحصيل من ${customer.name}')) ?? ''
+    expect(direct).toContain('disabled={savingAction !== null || hasRecoveredPayment || !dataReady || !recoveryReady}')
+    expect(direct).toContain('if (actionLock.current || savingAction !== null || hasRecoveredPayment || !dataReady || !recoveryReady) return')
+    expect(direct).toContain("selectPaymentParty('customer', customer.id)")
     expect(screen).toContain("if (!hasRecoveredPayment) selectPaymentParty('supplier', supplier.id)")
     expect(screen).toContain('disabled={savingAction !== null || selectedParty.balance <= 0 || hasRecoveredPayment || !dataReady || !recoveryReady}')
     expect(screen).toContain('createPayment({ ...paymentCommand, idempotencyKey })')

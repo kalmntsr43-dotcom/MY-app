@@ -30,9 +30,9 @@ describe('returns form clarity and validation', () => {
     expect(source).toContain('stockUnitLabel(selectedPurchaseLine.enteredUnit)')
     expect(source).toContain('amount > 0 && amount <= originalQuantity')
   })
-  it('clears the old line, quantity and cancellation reason on invoice changes', () => {
-    expect(source).toContain("setSaleId(id); setSaleProductId(''); setSaleQuantity('1'); setRefundMode('cash'); setReason('')")
-    expect(source).toContain("setPurchaseId(id); setPurchaseProductId(''); setPurchaseQuantity('1'); setReason('')")
+  it('clears old draft fields and selects only an unambiguous single line after recovery', () => {
+    expect(source).toContain("setSaleId(id); setSaleProductId(!pendingReturnAction && recoveryReady && invoice?.lines.length === 1 ? '0' : ''); setSaleQuantity('1'); setRefundMode('cash'); setReason('')")
+    expect(source).toContain("setPurchaseId(id); setPurchaseProductId(!pendingReturnAction && recoveryReady && invoice?.lines.length === 1 ? '0' : ''); setPurchaseQuantity('1'); setReason('')")
   })
   it('guards action handlers and buttons when data is unavailable', () => {
     expect(source.match(/if \(actionLock.current \|\| !canSubmit\) return/g)).toHaveLength(4)

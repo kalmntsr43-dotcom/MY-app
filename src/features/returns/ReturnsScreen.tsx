@@ -196,11 +196,13 @@ export function ReturnsScreen({ store }: Props) {
 
   function changeSaleInvoice(id: string) {
     if (id === saleId) return
-    setSaleId(id); setSaleProductId(''); setSaleQuantity('1'); setRefundMode('cash'); setReason(''); setError(''); setSuccess('')
+    const invoice = confirmedSales.find(sale => sale.id === id)
+    setSaleId(id); setSaleProductId(!pendingReturnAction && recoveryReady && invoice?.lines.length === 1 ? '0' : ''); setSaleQuantity('1'); setRefundMode('cash'); setReason(''); setError(''); setSuccess('')
   }
   function changePurchaseInvoice(id: string) {
     if (id === purchaseId) return
-    setPurchaseId(id); setPurchaseProductId(''); setPurchaseQuantity('1'); setReason(''); setError(''); setSuccess('')
+    const invoice = confirmedPurchases.find(purchase => purchase.id === id)
+    setPurchaseId(id); setPurchaseProductId(!pendingReturnAction && recoveryReady && invoice?.lines.length === 1 ? '0' : ''); setPurchaseQuantity('1'); setReason(''); setError(''); setSuccess('')
   }
 
   // Never create a second intent from edited data while an uncertain return exists.
@@ -395,6 +397,7 @@ export function ReturnsScreen({ store }: Props) {
             })}
           </select>
           </label>
+              {selectedSale?.lines.length === 1 && selectedSaleLine && !pendingReturnAction && <p className="text-xs leading-6 text-[var(--ds-muted)]">الصنف الوحيد في الفاتورة محدد. راجع الكمية وطريقة التسوية قبل التنفيذ.</p>}
               <label className="block text-xs font-bold text-[var(--ds-ink)]">كمية مرتجع البيع
           <input inputMode="numeric" className="ui-field mt-1 text-sm" placeholder="أدخل الكمية" value={saleQuantity} disabled={busy || !dataReady || !selectedSaleLine || (pendingReturnAction !== null && pendingReturnAction !== 'sale-return')} aria-invalid={Boolean(selectedSaleLine && !saleQuantityValid)} onChange={(event) => setSaleQuantity(event.target.value)} />
             {selectedSaleLine && <span className="mt-2 block rounded-lg bg-[var(--ds-surface)] p-2 text-xs leading-6 text-[var(--ds-muted)]">أدخل الكمية بوحدة المخزون: <strong className="text-[var(--ds-ink)]">{stockUnitLabel(selectedSaleLine.enteredUnit)}</strong>. الكمية الأصلية: {selectedSaleLine.quantity} {stockUnitLabel(selectedSaleLine.enteredUnit)}. يحدد النظام المتبقي القابل للإرجاع عند التنفيذ.</span>}
@@ -428,6 +431,7 @@ export function ReturnsScreen({ store }: Props) {
             })}
           </select>
           </label>
+              {selectedPurchase?.lines.length === 1 && selectedPurchaseLine && !pendingReturnAction && <p className="text-xs leading-6 text-[var(--ds-muted)]">الصنف الوحيد في الفاتورة محدد. راجع الكمية قبل التنفيذ.</p>}
               <label className="block text-xs font-bold text-[var(--ds-ink)]">كمية مرتجع الشراء
           <input inputMode="numeric" className="ui-field mt-1 text-sm" placeholder="أدخل الكمية" value={purchaseQuantity} disabled={busy || !dataReady || !selectedPurchaseLine || (pendingReturnAction !== null && pendingReturnAction !== 'purchase-return')} aria-invalid={Boolean(selectedPurchaseLine && !purchaseQuantityValid)} onChange={(event) => setPurchaseQuantity(event.target.value)} />
             {selectedPurchaseLine && <span className="mt-2 block rounded-lg bg-[var(--ds-surface)] p-2 text-xs leading-6 text-[var(--ds-muted)]">أدخل الكمية بوحدة المخزون: <strong className="text-[var(--ds-ink)]">{stockUnitLabel(selectedPurchaseLine.enteredUnit)}</strong>. الكمية الأصلية: {selectedPurchaseLine.quantity} {stockUnitLabel(selectedPurchaseLine.enteredUnit)}. يحدد النظام المتبقي القابل للإرجاع عند التنفيذ.</span>}
