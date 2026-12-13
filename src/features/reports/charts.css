@@ -19,8 +19,8 @@
 .report-bar[open] > p { color:var(--ds-muted); background:var(--ds-surface-soft); padding:10px; border-radius:12px; font-size:.86rem; }
 .report-bar [role="img"] > :last-child:not(.w-px) { background-image:linear-gradient(180deg,#fff3,transparent); box-shadow:inset 0 -2px 0 #09214220; }
 @media screen and (prefers-reduced-motion:no-preference) {
-  :root:not([data-motion="off"]) .trend-marker { transition:cx .12s ease-out,cy .12s ease-out; }
-  :root:not([data-motion="off"]) .trend-breakdown { animation:ui-reveal .16s ease-out; }
-  :root:not([data-motion="off"]) .report-bar [role="img"] > :last-child:not(.w-px) { animation:report-fill .32s ease-out; transform-origin:right; }
+  :root:not([data-motion="off"]) .trend-marker { transition:cx var(--motion-touch) ease-out,cy var(--motion-touch) ease-out; }
+  :root:not([data-motion="off"]) .trend-breakdown { animation:ui-reveal var(--motion-transition) ease-out; }
+  :root:not([data-motion="off"]) .report-bar [role="img"] > :last-child:not(.w-px) { animation:report-fill var(--motion-transition) ease-out; transform-origin:right; }
 }
 @keyframes report-fill { from { transform:scaleX(0); } }

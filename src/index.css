@@ -26,7 +26,7 @@
   --color-notice-900:#422c76; --color-notice-950:#28194e;
 }
 :root {
-  --motion-touch:160ms; --motion-transition:180ms; --motion-art:4s;
+  --motion-touch:120ms; --motion-transition:180ms; --motion-dialog:200ms; --motion-art:4s;
   --hero-end:#0B6B65; --art-on-dark:#EAF4FA;
   --compat-dark-line:#2B4055; --compat-dark-ink:#EDF3F8; --compat-dark-muted:#B3C1CF;
   --legacy-brand-deep:#14213D;
@@ -132,7 +132,7 @@ input, select, textarea { border-radius: 12px; }
 .text-slate-700 { color: #344054 !important; }
 .text-slate-600 { color: #475467 !important; }
 .text-slate-500 { color: #536477 !important; }
-.text-slate-400 { color: #98A2B3 !important; }
+.text-slate-400 { color:var(--ds-muted) !important; }
 .border-slate-100 { border-color: #EEF1F5 !important; }
 .border-slate-200, .border-slate-200\/80 { border-color: var(--line) !important; }
 .border-slate-300 { border-color: #D0D7E2 !important; }
@@ -143,7 +143,7 @@ input, select, textarea { border-radius: 12px; }
 
 button, a, input, select, textarea {
   transition-property: color, background-color, border-color, box-shadow, transform, opacity;
-  transition-duration: 160ms;
+  transition-duration:var(--motion-touch);
   transition-timing-function: cubic-bezier(.2,.75,.25,1);
 }
 
@@ -158,7 +158,7 @@ input:focus, select:focus, textarea:focus {
 
 
 /* Workspace frame */
-.mobile-menu-sheet { transform-origin: bottom center; animation: sheet-in 190ms cubic-bezier(.2,.8,.2,1) both; }
+.mobile-menu-sheet { transform-origin: bottom center; animation: sheet-in var(--motion-dialog) cubic-bezier(.2,.8,.2,1) both; }
 @keyframes sheet-in {
   from { opacity: 0; transform: translateY(14px) scale(.985); }
   to { opacity: 1; transform: translateY(0) scale(1); }
@@ -190,7 +190,7 @@ input:focus, select:focus, textarea:focus {
 .page-cash, .page-reports, .page-returns, .page-settings, .page-admin {
   padding-top: 30px !important;
   padding-bottom: 44px !important;
-  animation: page-enter 180ms cubic-bezier(.2,.75,.25,1) both;
+  animation: page-enter var(--motion-transition) cubic-bezier(.2,.75,.25,1) both;
 }
 .page-products h1, .page-inventory h1, .page-purchases h1,
 .page-debt h1, .page-cash h1, .page-reports h1, .page-returns h1,
@@ -1004,9 +1004,9 @@ textarea.ui-field { resize:vertical; }
 .report-trend-svg { overflow: visible; color: var(--ds-muted); }
 :is(.report-table-scroll,.report-chart-scroll):focus-visible { outline:2px solid var(--control-focus); outline-offset:-2px; }
 .report-table-scroll { overscroll-behavior-inline:contain; }
-.report-trend-svg polyline:not([stroke-dasharray]) { animation: report-series-fade 850ms var(--ease-out-premium) both; }
-.report-trend-svg polyline[stroke-dasharray] { animation: report-series-fade 350ms var(--ease-out-premium) both; }
-@keyframes report-series-fade { from { opacity:.3; } to { opacity:1; } }
+.report-trend-svg polyline:not([stroke-dasharray]) { animation: report-series-fade var(--motion-transition) var(--ease-out-premium) both; }
+.report-trend-svg polyline[stroke-dasharray] { animation: report-series-fade var(--motion-transition) var(--ease-out-premium) both; }
+@keyframes report-series-fade { from { opacity:.85; } to { opacity:1; } }
 .report-trend-svg circle { transition: r 140ms ease, opacity 140ms ease; cursor: crosshair; }
 .report-trend-svg circle:hover { r: 7px; }
 :root.dark .report-chart-panel { background: radial-gradient(ellipse at 92% 0%, rgba(143,200,179,.08), transparent 42%), var(--ds-surface) !important; }
@@ -1027,7 +1027,7 @@ textarea.ui-field { resize:vertical; }
 :root {
   --day-panel:#D8E8EE; --sale-panel:#DCE8F4; --collection-panel:#D8EDE6;
   --surface-glint:#ffffffcc; --ds-canvas:#F0F5F8; --ds-surface:#fff; --ds-surface-soft:#F0F5F8;
-  --ds-ink:#16324F; --ds-muted:#476477; --ds-line:#B8CDD8;
+  --ds-ink:#16324F; --ds-muted:#43576B; --ds-line:#B8CDD8;
   --violet:#6751c5; --azure:#275ab0; --turquoise:#176B65; --berry:#a53975;
   --ds-shadow-1:0 1px 2px #12255208,0 8px 22px -10px #1a376522;
   --ds-shadow-2:0 18px 52px -12px #101d4842;
@@ -1037,7 +1037,7 @@ textarea.ui-field { resize:vertical; }
 :root.dark {
   --day-panel:#124A50; --sale-panel:#203A55; --collection-panel:#163E3D;
   --surface-glint:#ffffff0b; --ds-canvas:#091B2B; --ds-surface:#172D43; --ds-surface-soft:#102538;
-  --ds-ink:#EAF4FA; --ds-muted:#B9CDDD; --ds-line:#294254;
+  --ds-ink:#EAF4FA; --ds-muted:#C1D0DF; --ds-line:#294254;
   --violet:#b8a7ff; --azure:#91beff; --turquoise:#8AD0B7; --berry:#fea2cf;
   --ds-shadow-1:0 6px 18px -6px #01071966,inset 0 1px 0 #ffffff08;
   --ds-shadow-2:0 16px 40px #03071188; --danger:#ff97a6;
@@ -1931,15 +1931,15 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 }
 @media screen and (prefers-reduced-motion:no-preference) {
   :root:not([data-motion="off"]) :is(.ui-dialog,.mobile-menu-sheet,[role="dialog"]:not(.fixed)) {
-    animation:sheet-in .2s cubic-bezier(.2,.8,.2,1);
+    animation:sheet-in var(--motion-dialog) cubic-bezier(.2,.8,.2,1);
   }
   :root:not([data-motion="off"]) :is(.ui-button,.workspace-layout-option,[role="tab"]):active:not(:disabled) {
     translate:0 1px; box-shadow:none;
   }
   :root:not([data-motion="off"]) :is(button[aria-pressed="true"],[aria-selected="true"],[role="status"]) > svg:first-child {
-    animation:ui-confirm .22s ease-out;
+    animation:ui-confirm var(--motion-touch) ease-out;
   }
-  :root:not([data-motion="off"]) details[open] > :not(summary) { animation:ui-reveal .18s ease-out; }
+  :root:not([data-motion="off"]) details[open] > :not(summary) { animation:ui-reveal var(--motion-transition) ease-out; }
 }
 @keyframes ui-confirm { from { scale:.82; } 65% { scale:1.08; } }
 @keyframes ui-reveal { from { opacity:.45; translate:0 -3px; } }
@@ -2256,4 +2256,40 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
   .restaurant-editor { grid-template-columns:minmax(0,1fr) minmax(340px,.8fr); }
   .restaurant-bill { position:sticky; top:calc(var(--workspace-header-height,68px) + 16px); }
   .employee-layout { grid-template-columns:minmax(270px,.8fr) minmax(0,1.8fr); }
+}
+
+/* Stage 3: shared text hierarchy and motion budget. Screen-only: printed
+   receipts and statements retain their original fixed high-contrast palette. */
+@media screen {
+  :root { color-scheme:light; --ds-text-secondary:var(--ds-muted); --ds-text-strong:var(--ds-ink); }
+  :root.dark { color-scheme:dark; }
+  :root .text-slate-400 { color:var(--ds-text-secondary) !important; }
+  :root.dark :is(.workspace-shell,.dashboard-page,.quick-sale-page,.page-products,.page-inventory,.page-purchases,.page-returns,.page-cash,.page-debt,.page-reports,.page-settings,.page-admin,.employees-premium-page,.restaurant-premium-page,.page-onboarding,.auth-page)
+    :is(.text-slate-400,.text-slate-500,.text-slate-600) { color:var(--ds-text-secondary) !important; }
+  :root.dark :is(.workspace-shell,.dashboard-page,.quick-sale-page,.page-products,.page-inventory,.page-purchases,.page-returns,.page-cash,.page-debt,.page-reports,.page-settings,.page-admin,.employees-premium-page,.restaurant-premium-page)
+    :is(.text-slate-700,.text-slate-800,.text-slate-900) { color:var(--ds-text-strong) !important; }
+  :root.dark :is(.dashboard-page,.quick-sale-page,.page-products,.page-inventory,.page-purchases,.page-returns,.page-cash,.page-debt,.page-reports,.page-settings,.page-admin,.employees-premium-page,.restaurant-premium-page)
+    .bg-white:not([aria-pressed="true"]) { background-color:var(--ds-surface) !important; }
+  :root.dark :is(.dashboard-page,.quick-sale-page,.page-products,.page-inventory,.page-purchases,.page-returns,.page-cash,.page-debt,.page-reports,.page-settings,.page-admin,.employees-premium-page,.restaurant-premium-page)
+    :is(.bg-slate-50,.bg-slate-100) { background-color:var(--ds-surface-soft) !important; }
+  :is(.page-reports,.restaurant-premium-page,.employees-premium-page) :where(p,span,label).text-xs { line-height:1.65; }
+  .page-reports .report-chart-panel { background:var(--ds-surface) !important; box-shadow:var(--ds-shadow-1); }
+  :root.dark .page-reports .report-chart-panel { background:var(--ds-surface) !important; }
+  .trend-plot text { fill:var(--ds-text-secondary); }
+  .report-series-toggle,.trend-caption { font-size:.875rem; }
+  .ui-field::placeholder,.auth-input::placeholder { color:var(--ds-text-secondary); opacity:1; }
+  :where(.workspace-shell,.auth-page,.page-onboarding) :is(h1,h2,h3,h4) { letter-spacing:normal !important; }
+}
+@media screen and (prefers-reduced-motion:no-preference) {
+  :root:not([data-motion="off"]) :is(button,a,input,select,textarea,summary,.daily-gateway-card,.workspace-nav-link,.mobile-nav-link,.workspace-layout-option) {
+    transition-duration:var(--motion-touch) !important;
+    transition-delay:0ms !important;
+  }
+  :root:not([data-motion="off"]) :is(.ui-dialog,.mobile-menu-sheet,[role="dialog"]:not(.fixed)) {
+    animation-duration:var(--motion-dialog);
+  }
+  :root:not([data-motion="off"]) :is(.page-products,.page-inventory,.page-purchases,.page-debt,.page-cash,.page-reports,.page-returns,.page-settings,.page-admin) {
+    animation-duration:var(--motion-transition);
+  }
+  :root:not([data-motion="off"]) .report-cash-bar { transition-property:width; transition-duration:var(--motion-transition); }
 }

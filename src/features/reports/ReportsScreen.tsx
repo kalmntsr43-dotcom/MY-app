@@ -399,11 +399,11 @@ export function ReportsScreen({ store }: Props) {
               <div className="mt-5 space-y-4">
                 <details className="report-bar"><summary>
                   <div className="mb-2 flex items-center justify-between gap-2 text-xs"><span className="font-bold text-slate-600 dark:text-slate-300">الداخل للصندوق</span><strong className="break-words tabular-nums text-[var(--report-sales)]">{formatMoney(report.cashIn)}</strong></div>
-                  <div className="h-3 overflow-hidden rounded-full bg-[var(--ds-surface-soft)]" role="img" aria-label={`الداخل للصندوق ${formatMoney(report.cashIn)}`}><div className="h-full rounded-full report-cash-bar bg-[var(--report-sales)] motion-safe:transition-[width] duration-500" style={{width:(report.cashIn/cashMovementMax*100)+'%'}}/></div>
+                  <div className="h-3 overflow-hidden rounded-full bg-[var(--ds-surface-soft)]" role="img" aria-label={`الداخل للصندوق ${formatMoney(report.cashIn)}`}><div className="h-full rounded-full report-cash-bar bg-[var(--report-sales)] motion-safe:transition-[width] duration-[var(--motion-transition)]" style={{width:(report.cashIn/cashMovementMax*100)+'%'}}/></div>
                 </summary><p>المقبوضات التشغيلية دون رصيد الافتتاح · {report.range.start} — {report.range.end}</p></details>
                 <details className="report-bar"><summary>
                   <div className="mb-2 flex items-center justify-between gap-2 text-xs"><span className="font-bold text-slate-600 dark:text-slate-300">الخارج من الصندوق</span><strong className="break-words tabular-nums text-[var(--report-expenses)]">{formatMoney(report.cashOut)}</strong></div>
-                  <div className="h-3 overflow-hidden rounded-full bg-[var(--ds-surface-soft)]" role="img" aria-label={`الخارج من الصندوق ${formatMoney(report.cashOut)}`}><div className="h-full rounded-full report-cash-bar bg-[var(--report-expenses)] motion-safe:transition-[width] duration-500" style={{width:(report.cashOut/cashMovementMax*100)+'%'}}/></div>
+                  <div className="h-3 overflow-hidden rounded-full bg-[var(--ds-surface-soft)]" role="img" aria-label={`الخارج من الصندوق ${formatMoney(report.cashOut)}`}><div className="h-full rounded-full report-cash-bar bg-[var(--report-expenses)] motion-safe:transition-[width] duration-[var(--motion-transition)]" style={{width:(report.cashOut/cashMovementMax*100)+'%'}}/></div>
                 </summary><p>المدفوعات التشغيلية دون رصيد الافتتاح · {report.range.start} — {report.range.end}</p></details>
               </div>
               <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-[var(--ds-surface-soft)] p-3">

@@ -113,6 +113,6 @@
   .auth-primary-button:hover:not(:disabled) { background:var(--control-hover); }
 }
 @media (prefers-reduced-motion:no-preference) {
-  :root:not([data-motion="off"]) .auth-form-card { animation:ui-reveal .2s ease-out; }
+  :root:not([data-motion="off"]) .auth-form-card { animation:ui-reveal var(--motion-transition) ease-out; }
   :root:not([data-motion="off"]) .auth-page button:active:not(:disabled) { transform:translateY(1px); }
 }

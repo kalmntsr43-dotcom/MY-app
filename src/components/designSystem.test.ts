@@ -66,7 +66,7 @@ describe('stage 2 semantic identity', () => {
     expect(css).toContain('--color-ds-action:var(--control-primary)')
     expect(css).toContain('--color-ds-on-action:var(--control-ink)')
     for (const palette of ['emerald','ocean','violet','sapphire']) expect(css).toContain('--palette-'+palette+':')
-    expect(css).toContain('--motion-touch:160ms; --motion-transition:180ms; --motion-art:4s')
+    expect(css).toContain('--motion-touch:120ms; --motion-transition:180ms; --motion-dialog:200ms; --motion-art:4s')
   })
   it('distinguishes financial numbers from non-data ledger illustration and keeps visible-only motion', () => {
     const artwork=readFileSync(resolve(process.cwd(),'src/features/home/DayArtwork.tsx'),'utf8')
@@ -91,4 +91,12 @@ describe('stage 5 retained source and shared style boundaries', () => {
     expect(source('../ShopWorkspace.tsx')).not.toContain("from './components/AppShell'")
     expect(css.match(/\.page-admin > header,\.page-admin > section\[class\*="bg-white"\]/g)).toHaveLength(1)
   })
+})
+
+it('uses bounded touch, navigation, dialog and report transitions',()=>{
+  const css=source('../index.css')
+  expect(css).toContain('animation: report-series-fade var(--motion-transition)')
+  expect(css).not.toMatch(/report-series-fade (?:850|350)ms/)
+  expect(css).toContain('transition-duration:var(--motion-touch) !important')
+  expect(css).toContain('animation-duration:var(--motion-dialog)')
 })

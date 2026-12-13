@@ -38,7 +38,7 @@
   min-width:0; height:100%; min-height:56px; touch-action:manipulation;
   padding:10px; background:var(--ds-surface); color:var(--ds-ink);
   border-radius:14px; border:1px solid var(--ds-line);
-  transition:transform var(--motion-touch) ease,box-shadow var(--motion-transition) ease,border-color var(--motion-transition) ease;
+  transition:transform var(--motion-touch) ease,box-shadow var(--motion-touch) ease,border-color var(--motion-touch) ease;
 }
 .daily-gateway-card[data-operation="sale"] { border-color:color-mix(in srgb,var(--control-primary) 50%,var(--ds-line)); }
 .daily-gateway-card:focus-visible,.home-hint-toggle:focus-visible { outline:2px solid var(--control-focus); outline-offset:3px; }
