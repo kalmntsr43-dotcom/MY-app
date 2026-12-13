@@ -54,7 +54,7 @@ try{
           // Each detail screen is now opened explicitly. Keep contrast coverage
           // for the controls formerly visible on the single long page.
           const settingsSections=[
-            ['appearance','المظهر والواجهة'],['shop','إدارة المحل'],['sale','البيع والكاشير'],['print','الطباعة والأجهزة'],
+            ['appearance','المظهر والواجهة'],['shop','إدارة المحل'],['sale','البيع والكاشير'],['inventory','المخزون والجرد'],['print','الطباعة والأجهزة'],
             ['staff','الموظفون والصلاحيات'],['report','عرض التقارير'],['reminders','التذكيرات'],
             ['sync','المزامنة والاتصال'],['backup','النسخ والاستيراد'],['data','حماية البيانات'],
             ['account','الحساب والأمان']
@@ -85,7 +85,7 @@ try{
   for(const failure of report.failures.slice(0,70))console.log('VISUAL-FAIL '+JSON.stringify(failure))
   await browser.close()
 }
-assert.equal(captures.length,96)
+assert.equal(captures.length,100)
 const finalReport=reportContrast(cases)
 assert.equal(finalReport.totals.fail,0,'Visual contrast below threshold')
 assert.equal(finalReport.totals.unresolved,0,'Visual contrast unresolved')

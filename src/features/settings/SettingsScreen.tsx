@@ -1,8 +1,9 @@
 import { escapeHtml } from '../../components/escapeHtml'
+import { useInventoryPreferences, saveInventoryPreferences, MAX_SUGGESTED_REORDER, type StockFilter, type StockSort } from '../../components/inventoryPreferences'
 import { useReportDetails } from '../../components/reportDetails'
 import { setMotionEnabled, useMotionEnabled } from '../../components/appearance'
 import { DepthIcon } from '../../components/ui'
-import { Sun, Moon, Monitor, Check, Settings, Printer, ShieldCheck, Palette, Store as StoreIcon, Users, MessageCircle, HardDriveDownload, ChevronLeft, ArrowRight, Search, Smartphone, Cloud, UserRound, BarChart3, ShoppingCart } from 'lucide-react'
+import { Sun, Moon, Monitor, Check, Settings, Printer, ShieldCheck, Palette, Store as StoreIcon, Users, MessageCircle, HardDriveDownload, ChevronLeft, ArrowRight, Search, Smartphone, Cloud, UserRound, BarChart3, ShoppingCart, Boxes } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { db } from '../../data/db'
 import { liveQuery } from 'dexie'
@@ -52,6 +53,7 @@ const sections = [
   { id: 'appearance-settings', label: 'المظهر والواجهة', description: 'الألوان والخط والحركة وطريقة العرض', Icon: Palette, kind: 'brand' },
   { id: 'shop-settings', label: 'إدارة المحل', description: 'المحل الحالي والمحلات المتاحة والنشاط', Icon: StoreIcon, kind: 'products' },
   { id: 'sale-settings', label: 'البيع والكاشير', description: 'موضع الفاتورة وطريقة عرض الأصناف أثناء البيع', Icon: ShoppingCart, kind: 'sale' },
+  { id: 'inventory-settings', label: 'المخزون والجرد', description: 'عرض النواقص وترتيب الأصناف وحد التنبيه المقترح', Icon: Boxes, kind: 'stock' },
   { id: 'print-settings', label: 'الطباعة والأجهزة', description: 'مقاس الإيصال وحجم الخط وتجربة الطباعة', Icon: Printer, kind: 'purchase' },
   { id: 'staff-access', label: 'الموظفون والصلاحيات', description: 'الدور والعضويات ودعوات الانضمام', Icon: Users, kind: 'menu' },
   { id: 'report-details-settings', label: 'عرض التقارير', description: 'الملخصات والتفاصيل المالية والمخزون', Icon: BarChart3, kind: 'menu' },
@@ -100,6 +102,8 @@ function SyncStatusPanel({ store }: { store: Store }) {
 }
 
 function ScopedSettingsScreen({ store, authorizedStores = [store], onStoreChange, onMembershipChanged, themeMode, onThemeChange, layoutMode, onLayoutModeChange, onSignOut }: Props) {
+  const inventoryPreferences = useInventoryPreferences(store.id)
+  const availableSections = sections.filter(section=>section.id !== 'inventory-settings' || store.activity !== 'pharmacy')
   const saleLayout = useSaleLayout(store.id)
   const expiryNoticeDays = useExpiryNoticeDays(store.id)
   const productPageSize = useProductPageSize(store.id)
@@ -468,7 +472,7 @@ function ScopedSettingsScreen({ store, authorizedStores = [store], onStoreChange
         <div className="settings-current-store"><StoreIcon size={19} aria-hidden="true" /><div><strong>{store.name}</strong><span>{activityPresentation[store.activity].label} · {({owner:'مالك',manager:'مدير',cashier:'كاشير'})[store.role]}</span></div></div>
         <label className="settings-search-label" htmlFor="settings-search"><Search size={19} aria-hidden="true" /><input id="settings-search" type="search" value={settingsSearch} onChange={event=>setSettingsSearch(event.target.value)} placeholder="ابحث في الإعدادات" aria-label="ابحث في الإعدادات" /></label>
         <nav aria-label="أقسام الإعدادات" className="settings-directory settings-center-directory">
-          {sections.filter(section=>!settingsSearch.trim() || (section.label+' '+section.description).includes(settingsSearch.trim())).map(({id,label,description,Icon,kind})=><div key={id} className="settings-directory-card">
+          {availableSections.filter(section=>!settingsSearch.trim() || (section.label+' '+section.description).includes(settingsSearch.trim())).map(({id,label,description,Icon,kind})=><div key={id} className="settings-directory-card">
             <button type="button" aria-label={label} aria-controls={id} onClick={()=>openSection(id)} className="settings-directory-action">
               <DepthIcon icon={Icon} kind={kind} size="nav" />
               <span className="settings-directory-copy"><strong>{label}</strong><span>{description}</span></span>
@@ -479,7 +483,7 @@ function ScopedSettingsScreen({ store, authorizedStores = [store], onStoreChange
             </div>}
           </div>)}
         </nav>
-        {sections.every(section=>!(section.label+' '+section.description).includes(settingsSearch.trim())) && <p role="status" className="ui-surface p-4">لا توجد إعدادات مطابقة. جرّب كلمة أخرى.</p>}
+        {availableSections.every(section=>!(section.label+' '+section.description).includes(settingsSearch.trim())) && <p role="status" className="ui-surface p-4">لا توجد إعدادات مطابقة. جرّب كلمة أخرى.</p>}
       </> : <div className="settings-detail-heading">
         <button type="button" className="ui-button ui-button-secondary" onClick={returnToDirectory}><ArrowRight size={18} aria-hidden="true" /> جميع الإعدادات</button>
         <span>{activeInfo?.label}</span>
@@ -574,6 +578,37 @@ function ScopedSettingsScreen({ store, authorizedStores = [store], onStoreChange
           <button type="button" className="ui-button ui-button-secondary" disabled={productPageSize===24} onClick={()=>saveDisplayOption(()=>saveProductPageSize(store.id,24))}>استعادة 24 صنفاً</button>
         </div>}
       </section>
+      {store.activity !== 'pharmacy' && <section id="inventory-settings" className="settings-detail ui-surface p-4 mt-4" hidden={activeSection !== 'inventory-settings'}>
+        <h2 className="font-bold">المخزون والجرد</h2>
+        <p className="mt-2 text-sm text-[var(--ds-muted)]">تفضيلات محلية لهذا المحل على هذا الجهاز. لا تتغير أرصدة المخزون أو أسعار التكلفة أو الأصناف المحفوظة.</p>
+        <div className="settings-extra-control">
+          <label className="block font-bold">عرض المخزون عند فتحه
+            <select className="ui-field mt-2" value={inventoryPreferences.filter} onChange={event=>saveDisplayOption(()=>saveInventoryPreferences(store.id,{filter:event.target.value as StockFilter}))}>
+              <option value="all">جميع الأصناف</option><option value="attention">الأصناف التي تحتاج متابعة</option><option value="low">الأصناف الناقصة</option><option value="empty">الأصناف النافدة</option>
+            </select>
+          </label>
+          <p className="text-sm text-[var(--ds-muted)]">يمكنك اختيار أي فلتر آخر داخل المخزون. روابط النواقص تظل تعمل وفق الفلتر المطلوب.</p>
+          <label className="block font-bold">ترتيب قائمة المخزون
+            <select className="ui-field mt-2" value={inventoryPreferences.sort} onChange={event=>saveDisplayOption(()=>saveInventoryPreferences(store.id,{sort:event.target.value as StockSort}))}>
+              <option value="original">الترتيب الحالي</option><option value="name">حسب الاسم</option><option value="attention">النافد ثم الناقص ثم باقي الأصناف</option>
+            </select>
+          </label>
+        </div>
+        <form className="settings-extra-control" key={inventoryPreferences.reorder} onSubmit={event=>{
+          event.preventDefault()
+          const raw=String(new FormData(event.currentTarget).get('suggested-reorder')??'').trim()
+          if (!/^\d+$/.test(raw) || Number(raw)>MAX_SUGGESTED_REORDER) {setError('أدخل حداً صحيحاً من صفر إلى مليون. لم يتغير الحد المحفوظ.');setSuccess('');return}
+          saveDisplayOption(()=>saveInventoryPreferences(store.id,{reorder:Number(raw)}))
+        }}>
+          <h3 className="font-bold">حد تنبيه النقص المقترح</h3>
+          <label className="block font-bold">حد النقص الافتراضي للأصناف الجديدة
+            <input name="suggested-reorder" type="number" min={0} max={MAX_SUGGESTED_REORDER} step={1} required className="ui-field mt-2" defaultValue={inventoryPreferences.reorder} />
+          </label>
+          <p className="text-sm text-[var(--ds-muted)]">يملأ الحد المقترح في نموذج الصنف الجديد بالوحدة الأساسية (حبة أو جرام). راجعه قبل حفظ الصنف. لا يعدل حدود الأصناف الموجودة أو الاستيراد.</p>
+          <button type="submit" className="ui-button ui-button-primary">حفظ حد النقص المقترح</button>
+        </form>
+        <button type="button" className="ui-button ui-button-secondary mt-4" onClick={()=>saveDisplayOption(()=>saveInventoryPreferences(store.id,{filter:'all',sort:'original',reorder:0}))}>استعادة إعدادات المخزون الافتراضية</button>
+      </section>}
       <div className="settings-detail" hidden={activeSection !== 'print-settings'}>
       <section id="print-settings" className="mt-5 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_10px_28px_rgba(16,36,58,0.04)] sm:p-6 dark:border-slate-700 dark:bg-ds-surface">
         <div className="settings-section-heading"><h2 className="font-bold">الطباعة والأجهزة</h2><p>اضبط مقاس ورق الإيصال وحجم الخط للطابعة المستخدمة على هذا الجهاز.</p></div>

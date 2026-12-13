@@ -1,3 +1,4 @@
+import { useInventoryPreferences, resolveStockFilter, sortInventoryView, type StockFilter } from '../../components/inventoryPreferences'
 import { useReadSnapshot } from '../../components/useReadSnapshot'
 import { loadInventorySnapshot, emptyInventorySnapshot } from './loadInventorySnapshot'
 import { useScopedFlag } from '../../components/useScopedFlag'
@@ -40,11 +41,11 @@ function movementLabel(type: StockMovement['type']): string {
 export function InventoryScreen({ store }: Props) {
   const [selectedCategory, setSelectedCategory] = useState('الكل')
   const [stockParams, setStockParams] = useSearchParams()
-  const requestedFilter = stockParams.get('stock')
-  const stockFilter = requestedFilter === 'low' || requestedFilter === 'empty' || requestedFilter === 'attention' ? requestedFilter : 'all'
-  function setStockFilter(filter: 'all' | 'low' | 'empty' | 'attention') {
+  const inventoryPreferences = useInventoryPreferences(store.id)
+  const stockFilter = resolveStockFilter(stockParams.get('stock'), inventoryPreferences.filter)
+  function setStockFilter(filter: StockFilter) {
     const next = new URLSearchParams(stockParams)
-    if (filter === 'all') next.delete('stock')
+    if (filter === 'all' && inventoryPreferences.filter === 'all') next.delete('stock')
     else next.set('stock', filter)
     setStockParams(next, { replace: true })
   }
@@ -175,10 +176,13 @@ export function InventoryScreen({ store }: Props) {
     setRecoveryRevision(value => value + 1)
   }
   const emptyStockCount = inventorySummary.outOfStockProductCount
-  const displayedProducts = visibleProducts.filter((product) => {
+  const displayedProducts = sortInventoryView(visibleProducts.filter((product) => {
     const stock = inventorySummary.byProductId.get(product.id)
     return product.name.toLocaleLowerCase().includes(stockQuery.trim().toLocaleLowerCase())
       && (stockFilter === 'all' || (stockFilter === 'low' && Boolean(stock?.isLowStock)) || (stockFilter === 'empty' && Boolean(stock?.isOutOfStock)) || (stockFilter === 'attention' && Boolean(stock?.isLowStock || stock?.isOutOfStock)))
+  }), inventoryPreferences.sort, product => {
+    const stock = inventorySummary.byProductId.get(product.id)
+    return stock?.isOutOfStock ? 0 : stock?.isLowStock ? 1 : 2
   })
 
   async function count() {

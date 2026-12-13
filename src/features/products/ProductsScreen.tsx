@@ -4,6 +4,7 @@ import { activityPresentation, orderedProductCategories } from '../../components
 import { CategoryIcon } from '../../components/CategoryIcon'
 import { DepthIcon } from '../../components/ui'
 import { Package, ScanBarcode, Upload, AlertTriangle, PackageX, ChevronDown } from 'lucide-react'
+import { getInventoryPreferences } from '../../components/inventoryPreferences'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { NavLink, useSearchParams } from 'react-router-dom'
 import { BarcodeScanner } from '../barcode/BarcodeScanner'
@@ -108,6 +109,10 @@ const defaultDraft = {
 }
 
 
+function newProductDraft(storeId: string) {
+  return {...defaultDraft,reorderLevel:String(getInventoryPreferences(storeId).reorder)}
+}
+
 export function ProductsScreen({ store }: Props) {
   const [search, setSearch] = useState('')
   const [showArchived, setShowArchived] = useState(false)
@@ -137,7 +142,7 @@ export function ProductsScreen({ store }: Props) {
   const [newVariantAttributeName, setNewVariantAttributeName] = useState('')
   const [newVariantAttributeValue, setNewVariantAttributeValue] = useState('')
   const [variantBusy, setVariantBusy] = useState(false)
-  const [draft, setDraft] = useState(defaultDraft)
+  const [draft, setDraft] = useState(() => newProductDraft(store.id))
   const [attributeDraft, setAttributeDraft] = useState<Record<string, string>>({})
   const [newAttributeName, setNewAttributeName] = useState('')
   const [newAttributeValue, setNewAttributeValue] = useState('')
@@ -164,7 +169,7 @@ export function ProductsScreen({ store }: Props) {
   function openNew() {
     setEditing(null)
     setFormOpen(true)
-    setDraft(defaultDraft)
+    setDraft(newProductDraft(store.id))
     setAttributeDraft({})
     setNewAttributeName('')
     setNewAttributeValue('')
@@ -245,7 +250,7 @@ export function ProductsScreen({ store }: Props) {
     setFormOpen(true)
     setAttributeDraft({})
     setDraft({
-      ...defaultDraft,
+      ...newProductDraft(store.id),
       ...(barcodeTarget === 'carton'
         ? { cartonBarcode: barcode }
         : { barcode, unitBarcode: barcode }),
@@ -306,7 +311,7 @@ export function ProductsScreen({ store }: Props) {
       }, editing?.id)
       setEditing(null)
       setFormOpen(false)
-      setDraft(defaultDraft)
+      setDraft(newProductDraft(store.id))
       setNotice(editing ? 'تم تحديث بيانات المنتج.' : 'تم حفظ المنتج بنجاح.')
       await reload()
     } catch (caught) {
@@ -552,7 +557,7 @@ export function ProductsScreen({ store }: Props) {
         <section id="product-editor" tabIndex={-1} style={{ scrollMarginTop: "calc(var(--workspace-header-height, 68px) + 16px)" }} aria-labelledby="product-editor-title" className="ui-surface mt-5 min-w-0 rounded-2xl p-4 sm:p-6">
           <div className="mb-5 flex items-center justify-between gap-3 border-b border-slate-100 pb-4 dark:border-slate-700">
             <div><p className="text-xs font-bold text-ds-action">{editing ? 'تحديث بيانات الصنف' : 'كتالوج الأصناف'}</p><h2 id="product-editor-title" className="mt-1 text-lg font-black text-[var(--ds-ink)]">{editing ? 'تعديل المنتج' : 'إضافة منتج جديد'}</h2></div>
-            <button type="button" className="ui-button ui-button-secondary text-sm" onClick={() => { setFormOpen(false); setEditing(null); setDraft(defaultDraft); setError('') }}>إغلاق</button>
+            <button type="button" className="ui-button ui-button-secondary text-sm" onClick={() => { setFormOpen(false); setEditing(null); setDraft(newProductDraft(store.id)); setError('') }}>إغلاق</button>
           </div>
           {editing && <p className="mb-3 rounded-xl bg-notice-50 p-3 text-sm text-notice-900 dark:bg-notice-950 dark:text-slate-100">تعديل بيانات الصنف لا يغيّر رصيد المخزون أو وحدة التخزين. استخدم فاتورة شراء أو تسوية الجرد لتعديل الكمية.</p>}
           <div className="mb-4">
@@ -664,7 +669,7 @@ export function ProductsScreen({ store }: Props) {
 
           <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row">
             <button type="button" disabled={busy !== null} aria-busy={busy === 'save'} className="ui-button ui-button-primary sm:min-w-32" onClick={save}>{busy === 'save' && <span className="ui-button-spinner" aria-hidden="true" />}{busy === 'save' ? 'جارٍ الحفظ...' : 'حفظ المنتج'}</button>
-            <button type="button" disabled={busy !== null} className="ui-button ui-button-secondary" onClick={() => { setEditing(null); setFormOpen(false); setDraft(defaultDraft); setError('') }}>إلغاء</button>
+            <button type="button" disabled={busy !== null} className="ui-button ui-button-secondary" onClick={() => { setEditing(null); setFormOpen(false); setDraft(newProductDraft(store.id)); setError('') }}>إلغاء</button>
           </div>
         </section>
       ) : null}
