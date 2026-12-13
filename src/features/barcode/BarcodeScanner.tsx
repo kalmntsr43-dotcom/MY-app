@@ -41,20 +41,13 @@ export function BarcodeScanner({ onResult, onError, label = 'مسح بالكام
 
   useEffect(() => {
     if (!open) return
-    if (!navigator.mediaDevices?.getUserMedia) {
-      const text = 'مسح الكاميرا غير مدعوم في هذا المتصفح'
-      setMessage(text)
-      onErrorRef.current?.(text)
-      return
-    }
+    if (!navigator.mediaDevices?.getUserMedia) return
 
     let active = true
     const video = videoRef.current
     if (!video) return
 
     gateRef.current = { lastCode: '', emptyFrames: 0 }
-    setMessage('وجّه الكاميرا نحو الباركود؛ ستبقى مفتوحة لمسح المنتجات بالتتابع.')
-
     const startCamera = async () => {
       try {
         // Keep the large camera decoder out of the initial POS bundle.
@@ -152,8 +145,15 @@ export function BarcodeScanner({ onResult, onError, label = 'مسح بالكام
     <div className="space-y-2">
       <div className="flex flex-col gap-2 sm:flex-row">
         <button type="button" aria-pressed={open} className="ui-button ui-button-secondary flex-1" onClick={() => {
-          setMessage('')
-          setOpen((value) => !value)
+          if (open) { setMessage(''); setOpen(false); return }
+          if (!navigator.mediaDevices?.getUserMedia) {
+            const text = 'مسح الكاميرا غير مدعوم في هذا المتصفح'
+            setMessage(text)
+            onErrorRef.current?.(text)
+          } else {
+            setMessage('وجّه الكاميرا نحو الباركود؛ ستبقى مفتوحة لمسح المنتجات بالتتابع.')
+          }
+          setOpen(true)
         }}>
           {open ? <X size={19} aria-hidden="true" /> : <ScanBarcode size={19} aria-hidden="true" />}{open ? 'إغلاق الكاميرا' : label}
         </button>

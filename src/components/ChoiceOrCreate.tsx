@@ -36,14 +36,14 @@ function uniqueChoices(values: unknown[]): string[] {
   return result
 }
 
-function readSavedChoices(scopeId: string, fieldKey: string): string[] {
+function readSavedChoices(scopeId: string, fieldKey: string, repair = false): string[] {
   try {
     const raw = window.localStorage.getItem(storageKey(scopeId, fieldKey))
     if (!raw) return []
     const parsed: unknown = JSON.parse(raw)
     if (!Array.isArray(parsed)) return []
     const cleaned = uniqueChoices(parsed)
-    if (JSON.stringify(parsed) !== JSON.stringify(cleaned)) {
+    if (repair && JSON.stringify(parsed) !== JSON.stringify(cleaned)) {
       try { window.localStorage.setItem(storageKey(scopeId, fieldKey), JSON.stringify(cleaned)) } catch { /* Keep the cleaned in-memory list if storage is read-only. */ }
     }
     return cleaned
@@ -66,7 +66,11 @@ const COMMON_SUGGESTIONS: Record<string, string[]> = {
   warrantyProvider: ['ضمان الوكيل', 'ضمان المحل', 'بدون ضمان'],
 }
 
-export function ChoiceOrCreate({
+export function ChoiceOrCreate(props: Props) {
+  return <ScopedChoiceOrCreate key={JSON.stringify([props.scopeId, props.fieldKey])} {...props} />
+}
+
+function ScopedChoiceOrCreate({
   scopeId,
   fieldKey,
   label,
@@ -91,12 +95,9 @@ export function ChoiceOrCreate({
   const existingNotice = error === 'هذا الخيار موجود بالفعل؛ تم اختياره دون إنشاء نسخة مكررة.'
 
   useEffect(() => {
-    setSavedChoices(readSavedChoices(scopeId, fieldKey))
-    setCreating(false)
-    setNewChoice('')
-    setManaging(false)
-    setEditingChoice(null)
-    setError('')
+    // Normalize persisted legacy suggestions outside render. The keyed child
+    // initializes its own draft, so a different field never sees stale choices.
+    readSavedChoices(scopeId, fieldKey, true)
   }, [scopeId, fieldKey])
 
   const allChoices = useMemo(() => {

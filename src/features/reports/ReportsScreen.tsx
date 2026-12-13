@@ -1,12 +1,11 @@
 import { FeatureTitle } from '../../components/ui'
 import { TrendChart } from './TrendChart'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
+import { useReportSnapshot } from './useReportSnapshot'
 import { useReportDetails } from '../../components/reportDetails'
 import { AlertTriangle, ArrowDownLeft, ArrowUpLeft, Banknote, Download, Package, Settings2, TrendingUp, Wallet } from 'lucide-react'
-import { buildStoreReport, getPreviousReportRange, type ReportPeriod, type ReportRange } from '../../domain/reports'
-import { adenDateKey } from '../../domain/ledger'
+import type { ReportPeriod } from '../../domain/reports'
 import { formatMoney } from '../../domain/money'
-import { loadEmployeeCloudBundle } from '../../data/employeeCloud'
 import type { Store } from '../../domain/types'
 import { buildReportCsv } from './reportCsv'
 import { ReportTrendInspector } from './ReportTrendInspector'
@@ -25,82 +24,11 @@ const activityLabels: Record<Store['activity'], string> = {
 }
 
 export function ReportsScreen({ store }: Props) {
-  const [period, setPeriod] = useState<ReportPeriod>('today')
-  const [customRange, setCustomRange] = useState<ReportRange>(() => { const today = adenDateKey(); return { start: today, end: today } })
-  type ReportSnapshot = Awaited<ReturnType<typeof buildStoreReport>>
-  type ReportLoadState = {
-    key: string
-    report: ReportSnapshot | null
-    previousReport: ReportSnapshot | null
-    comparisonUnavailable: boolean
-    error: string
-  }
-  const [loadState, setLoadState] = useState<ReportLoadState | null>(null)
-  const [actionErrorState, setActionErrorState] = useState<{ key: string; message: string } | null>(null)
-  const [refreshKey, setRefreshKey] = useState(0)
-  const [visibleTrend, setVisibleTrend] = useState({ sales: true, expenses: true, profit: false })
+  const { period, setPeriod, customRange, setCustomRange, report, previousReport, comparisonUnavailable, loading, error, setError, setRefreshKey, visibleTrend, setVisibleTrend, requestKey } = useReportSnapshot(store)
   const [showAdvancedReports, setShowAdvancedReports] = useReportDetails(store.id)
   const [reportOptionsOpen, setReportOptionsOpen] = useState(false)
   const [trendDetailsOpen, setTrendDetailsOpen] = useState(false)
   const [trendSelection, setTrendSelection] = useState<{ request: string; key: string } | null>(null)
-  const customStart = customRange.start
-  const customEnd = customRange.end
-  const requestKey = [store.id, store.role, store.syncStatus ?? '', period, customStart, customEnd, refreshKey].join('|')
-  const currentLoad = loadState?.key === requestKey ? loadState : null
-  const report = currentLoad?.report ?? null
-  const previousReport = currentLoad?.previousReport ?? null
-  const comparisonUnavailable = currentLoad?.comparisonUnavailable ?? false
-  const loading = currentLoad === null
-  const error = currentLoad?.error || (actionErrorState?.key === requestKey ? actionErrorState.message : '')
-  const setError = (message: string) => setActionErrorState({ key: requestKey, message })
-
-  useEffect(() => {
-    let active = true
-    const load = async () => {
-      try {
-        const canReadPayroll = store.role === 'owner' || (store.syncStatus === 'linked' && store.role === 'manager')
-        const payroll = !canReadPayroll ? undefined : store.syncStatus === 'linked'
-          ? await loadEmployeeCloudBundle(store.id).then(bundle => ({ linked: bundle.ledgerEntries })).catch(() => undefined)
-          : 'local' as const
-        const current = await buildStoreReport(
-          store.id,
-          period,
-          new Date(),
-          period === 'custom' ? { start: customStart, end: customEnd } : undefined,
-          payroll,
-        )
-        let previous: ReportSnapshot | null = null
-        let nextComparisonUnavailable = false
-        try {
-          const previousRange = getPreviousReportRange(current.range)
-          previous = await buildStoreReport(store.id, 'custom', new Date(), previousRange, payroll)
-        } catch {
-          nextComparisonUnavailable = true
-        }
-        if (active) {
-          setLoadState({
-            key: requestKey,
-            report: current,
-            previousReport: previous,
-            comparisonUnavailable: nextComparisonUnavailable,
-            error: '',
-          })
-        }
-      } catch (caught: unknown) {
-        if (active) {
-          setLoadState({
-            key: requestKey,
-            report: null,
-            previousReport: null,
-            comparisonUnavailable: false,
-            error: caught instanceof Error ? caught.message : 'تعذر إعداد التقرير',
-          })
-        }
-      }
-    }
-    void load()
-    return () => { active = false }
-  }, [requestKey, store.id, store.role, store.syncStatus, period, customStart, customEnd, refreshKey])
 
   const exportCsv = () => {
     if (!report || loading) return
@@ -186,11 +114,6 @@ export function ReportsScreen({ store }: Props) {
     { value: 'custom', label: 'مخصص' },
   ]
 
-  useEffect(() => {
-    if (store.activity !== 'restaurant' && report && !report.profitAvailable) {
-      setVisibleTrend(value => value.profit ? { ...value, profit: false, sales: value.sales || !value.expenses } : value)
-    }
-  }, [store.activity, report])
   const trendPoints = report?.dailyTrend ?? []
   const selectedTrendIndex = Math.max(0, trendSelection?.request === requestKey ? trendPoints.findIndex(item => item.key === trendSelection.key) : trendPoints.length - 1)
   const selectedTrend = trendPoints[selectedTrendIndex]

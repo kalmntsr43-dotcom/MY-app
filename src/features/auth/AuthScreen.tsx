@@ -39,16 +39,16 @@ export function AuthScreen() {
   const [guestBusy, setGuestBusy] = useState(false)
   const [googleBusy,setGoogleBusy]=useState(false)
   const googleLock=useRef(false)
-  const [error, setError] = useState('')
+  const [callbackFailed] = useState(() => oauthCallbackFailed(window.location.search, window.location.hash))
+  const [error, setError] = useState(() => callbackFailed ? 'لم يكتمل تسجيل الدخول. جرّب مجددًا أو تابع بالبريد الإلكتروني.' : '')
   const [notice, setNotice] = useState('')
 
   useEffect(()=>{
-    if(oauthCallbackFailed(window.location.search,window.location.hash)){
-      setError('لم يكتمل تسجيل الدخول. جرّب مجددًا أو تابع بالبريد الإلكتروني.')
+    if(callbackFailed){
       // Do not display raw callback errors or retain callback credentials in the URL.
       window.history.replaceState(null,'',window.location.pathname)
     }
-  },[])
+  },[callbackFailed])
 
   async function continueWithGoogle(){
     if(busy||guestBusy||googleLock.current)return
