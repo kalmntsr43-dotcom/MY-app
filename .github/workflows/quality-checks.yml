@@ -81,6 +81,7 @@ jobs:
           node tests/browser/design-debt.mjs
           node tests/browser/merchant-shortcuts.mjs
           node tests/browser/design-entry-discovery.mjs
+          node tests/browser/visual-audit.mjs
       - name: Preserve isolated design baseline
         if: always()
         uses: actions/upload-artifact@v4
