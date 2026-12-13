@@ -177,8 +177,12 @@ export default function ShopWorkspace({ offlineAccess, onOfflineLock }: {
   async function handleSignOut() {
     if (offlineAccess) { onOfflineLock?.(); return }
     workspaceEpoch.current += 1
-    const { error: signOutError } = await getSupabaseClient().auth.signOut()
-    if (signOutError) setError('تعذر تسجيل الخروج. تحقق من الاتصال وحاول مجدداً.')
+    try {
+      const { error: signOutError } = await getSupabaseClient().auth.signOut()
+      if (signOutError) throw signOutError
+    } catch {
+      setError('تعذر تأكيد تسجيل الخروج. تحقق من الاتصال وحاول مجدداً. بيانات المحل محفوظة.')
+    }
   }
 
   async function handleResolveProductConflict(resolution: ProductConflictResolution) {
