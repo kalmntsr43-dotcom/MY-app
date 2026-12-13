@@ -163,17 +163,20 @@ export function EmployeesScreen({ store }: { store: Store }) {
       <p className="mt-2 text-sm leading-7 text-slate-200">اعرف كم للعامل، وكم استلم، وكم باقي له. سجل أيام العمل والراتب والسلف من هنا.</p></div></div>
       <button type="button" disabled={busy} onClick={()=>void refresh(selectedId).catch((caught)=>setError(caught instanceof Error?caught.message:'تعذر تحديث البيانات.'))} className="min-h-11 rounded-xl border border-white/30 px-4 text-sm font-bold text-white disabled:opacity-50">تحديث البيانات</button>
     </header>
-    <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm leading-6 text-amber-950">
+    <div className="employee-notice rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm leading-6 text-amber-950">
       {cloudEnabled ? <><strong>اتصال سحابي مباشر:</strong> تُحمّل بيانات الموظفين من الخادم، وتُنفذ العمليات الحساسة عبر إجراءات خادمية بصلاحيات المالك أو المدير. لا تُرسل بيانات الرواتب إلى مزامنة الكاشير العامة. يلزم اتصال بالإنترنت للحفظ والتحديث.</> : <><strong>وضع محلي:</strong> بيانات الموظفين محفوظة على هذا الجهاز فقط حتى يكتمل ربط المحل السحابي. لا تعتمد عليها بين الأجهزة حالياً.</>}
     </div>
-    {cloudEnabled && localOnlyCount > 0 && <p className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm leading-6 text-amber-950">يوجد {localOnlyCount} موظفاً محفوظاً محلياً من استخدام سابق. لم نرفع هذه السجلات أو نحذفها؛ البيانات المعروضة الآن هي السجلات السحابية فقط، ويجب مراجعة السجلات المحلية قبل نقلها يدوياً.</p>}
+    {cloudEnabled && localOnlyCount > 0 && <p className="employee-notice rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm leading-6 text-amber-950">يوجد {localOnlyCount} موظفاً محفوظاً محلياً من استخدام سابق. لم نرفع هذه السجلات أو نحذفها؛ البيانات المعروضة الآن هي السجلات السحابية فقط، ويجب مراجعة السجلات المحلية قبل نقلها يدوياً.</p>}
     {error && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800 dark:border-red-800 dark:bg-red-950/40 dark:text-red-200">{error}</p>}
     {success && <p role="status" className="rounded-xl border border-green-200 bg-green-50 p-3 text-sm text-green-800">{success}</p>}
-    <div className="grid gap-4 lg:grid-cols-[minmax(260px,0.8fr)_minmax(0,1.7fr)]">
+    <div className="employee-layout">
       <section className="ui-surface min-w-0 rounded-2xl p-4 sm:p-5">
         <h2 className="text-lg font-black text-[var(--ds-ink)]">قائمة الموظفين</h2>
         <div className="mt-3 space-y-2">
-          {employees.map(employee=><button type="button" key={employee.id} disabled={busy} aria-pressed={selectedId===employee.id} onClick={()=>{if(employee.id===selectedId)return;refreshSequence.current++;setTerms([]);setWork([]);setLedger([]);setBalance(null);setPayTermId('');setMovementAmount('');setMovementDescription('');setMovementReason('');setSelectedId(employee.id)}} className={`flex min-h-12 w-full items-center justify-between rounded-xl border px-3 text-start ${selectedId===employee.id?'border-[#0F2A47] bg-[#0F2A47] text-white':'border-slate-200 bg-white text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100'}`}><span className="font-bold">{employee.fullName}</span><span className="text-xs">{employee.status==='active'?'نشط':'موقوف'}</span></button>)}
+          {employees.map(employee=><button type="button" key={employee.id} disabled={busy} aria-pressed={selectedId===employee.id} onClick={()=>{if(employee.id===selectedId)return;refreshSequence.current++;setTerms([]);setWork([]);setLedger([]);setBalance(null);setPayTermId('');setMovementAmount('');setMovementDescription('');setMovementReason('');setSelectedId(employee.id)}} className={`employee-select flex min-h-12 w-full items-center justify-between rounded-xl border px-3 text-start ${selectedId===employee.id?'border-[#0F2A47] bg-[#0F2A47] text-white':'border-slate-200 bg-white text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100'}`}>
+            <span className="ui-initial" aria-hidden="true">{Array.from(employee.fullName.trim())[0]}</span>
+            <span className="min-w-0 flex-1 font-bold">{employee.fullName}</span>
+            <span className="text-xs">{employee.status==='active'?'نشط':'موقوف'}</span></button>)}
           {!employees.length && <p className="rounded-xl bg-slate-50 p-3 text-sm text-slate-500">لا يوجد موظفون مسجلون لهذا المحل.</p>}
         </div>
         <details className="mt-4 rounded-xl border border-slate-200 p-3" open={!employees.length}>
@@ -192,11 +195,11 @@ export function EmployeesScreen({ store }: { store: Store }) {
         {selected && <>
           <div className="ui-surface min-w-0 rounded-2xl p-4 sm:p-5">
             <div className="flex flex-wrap items-start justify-between gap-3"><div><p className="text-xs font-bold text-[#0F766E]">ملف الموظف</p><h2 className="text-xl font-black text-[#0F2A47] dark:text-slate-100">{selected.fullName}</h2><p className="mt-1 text-sm text-slate-500">{selected.jobTitle || 'بدون مسمى'}{selected.phone ? ' · '+selected.phone : ''}</p></div><button type="button" disabled={busy} onClick={()=>void run(()=>cloudEnabled?setCloudEmployeeStatus(store.id,selected.id,selected.status==='active'?'inactive':'active'):setEmployeeStatus(store.id,selected.id,selected.status==='active'?'inactive':'active'),selected.status==='active'?'تم إيقاف الموظف.':'تم إعادة تفعيل الموظف.')} className="min-h-11 rounded-xl border border-slate-300 px-3 text-sm font-bold">{selected.status==='active'?'إيقاف الموظف':'إعادة التفعيل'}</button></div>
-            <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
+            <div className="employee-balances">
               {[['إجمالي الراتب والمكافآت',balance?.earned??0],['المدفوع',balance?.paid??0],['الخصومات',balance?.deductions??0],['باقي للعامل',balance?.payable??0],['السلف التي أخذها',balance?.advancesIssued??0],['السلف التي رجّعها أو خُصمت',((balance?.advancesRepaid??0)+(balance?.advancesRecovered??0))],['باقي السلف عليه',balance?.advanceBalance??0]].map(([label,value])=><div key={String(label)} className="rounded-xl bg-slate-50 p-3"><p className="text-[11px] font-bold text-slate-500">{label}</p><p className="mt-1 break-words text-sm font-black tabular-nums text-[#0F2A47]">{balance ? money(Number(value)) : '—'}</p></div>)}
             </div>
           </div>
-          <div className="grid gap-3 md:grid-cols-2">
+          <div className="employee-forms">
             <form onSubmit={e=>{e.preventDefault();const fingerprint=JSON.stringify([selected.id,frequency,amount,workUnit,standardUnits,effectiveFrom]);const key=getActionKey('payTerm',fingerprint);void run(()=>cloudEnabled?createCloudPayTerm({storeId:store.id,employeeId:selected.id,frequency,amountYer:Number(amount),workUnit,standardUnitsPerPeriod:Number(standardUnits),effectiveFrom,idempotencyKey:key}):createPayTerm({storeId:store.id,employeeId:selected.id,frequency,amountYer:Number(amount),workUnit,standardUnitsPerPeriod:Number(standardUnits),effectiveFrom}), 'تم حفظ اتفاق الأجر الجديد.',()=>clearActionKey('payTerm'))}} className="space-y-3 ui-surface min-w-0 rounded-2xl p-4">
               <h3 className="flex items-center gap-2 font-black text-[var(--ds-ink)]"><DepthIcon icon={Wallet} kind="collect" size="metric" />اتفاق الأجر</h3>
               <select value={frequency} onChange={e=>{const v=e.target.value as typeof frequency;setFrequency(v);if(v==='daily')setStandardUnits('1')}} className="ui-field"><option value="daily">يومي</option><option value="weekly">أسبوعي</option><option value="monthly">شهري</option></select>

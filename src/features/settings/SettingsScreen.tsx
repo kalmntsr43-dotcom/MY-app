@@ -1,5 +1,5 @@
 import { DepthIcon } from '../../components/ui'
-import { Settings, Printer, ShieldCheck, Palette, Store as StoreIcon, Users, MessageCircle, HardDriveDownload } from 'lucide-react'
+import { Sun, Moon, Monitor, Check, Settings, Printer, ShieldCheck, Palette, Store as StoreIcon, Users, MessageCircle, HardDriveDownload } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { db } from '../../data/db'
 import {
@@ -366,15 +366,23 @@ export function SettingsScreen({ store, authorizedStores = [store], onStoreChang
   return (
     <main dir="rtl" className={`page-settings mx-auto w-full max-w-6xl px-3 py-5 sm:px-5 md:px-8 ${store.activity !== 'restaurant' ? 'retail-layout-refined' : ''}`}>
       <header className="rounded-[1.6rem] border border-slate-200/80 bg-white p-5 shadow-[0_12px_32px_rgba(16,36,58,0.045)] sm:p-6 dark:border-slate-700 dark:bg-[#0b2035]"><div className="flex min-w-0 items-start gap-3"><DepthIcon icon={Settings} kind="brand" size="feature" /><div className="min-w-0"><p className="text-xs font-extrabold tracking-wide text-[#0F766E]">مركز التحكم</p><h1 className="mt-1 text-2xl font-black tracking-tight text-[#0F2A47] dark:text-slate-100 sm:text-[1.75rem]">الإعدادات</h1><p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500 dark:text-slate-400">إعدادات المحل اليومية منفصلة عن حسابات الموظفين وإجراءات حماية البيانات الحساسة.</p></div></div></header>
-      <details id="appearance-settings" className="ui-surface p-5 space-y-4">
-        <summary className="cursor-pointer font-bold">المظهر والتخصيص <span className="block mt-1 text-xs font-normal text-slate-500 dark:text-slate-400">الألوان، الوضع الليلي والنهاري</span></summary>
-        {onThemeChange && <fieldset><legend className="mb-2 text-sm font-bold">وضع الألوان</legend><div className="grid grid-cols-3 gap-2">{(['light','dark','system'] as const).map(value => <button key={value} type="button" aria-pressed={themeMode === value} onClick={() => onThemeChange(value)} className={`ui-button ${themeMode === value ? 'ui-button-primary' : 'ui-button-secondary'}`}>{({light:'نهاري',dark:'ليلي',system:'تلقائي'})[value]}</button>)}</div></fieldset>}
-        <fieldset><legend className="mb-2 text-sm font-bold">لون الهوية</legend><div className="grid grid-cols-2 gap-2">{[{id:'emerald',label:'زمردي',color:'#16554F'},{id:'ocean',label:'أزرق محيطي',color:'#24578A'},{id:'violet',label:'بنفسجي',color:'#65438A'},{id:'sapphire',label:'ياقوتي',color:'#3B5CCC'}].map(item => <button key={item.id} type="button" aria-pressed={palette === item.id} onClick={() => choosePalette(item.id)} className={`ui-button ui-button-secondary ${palette === item.id ? 'ring-2 ring-current' : ''}`}><span className="size-5 rounded-full" style={{backgroundColor:item.color}} aria-hidden="true" />{item.label}</button>)}</div></fieldset>
+      <details id="appearance-settings" className="ui-surface mt-4 p-4 space-y-4">
+        <summary className="appearance-heading">
+          <DepthIcon icon={Palette} kind="menu" />
+          <span>المظهر والتخصيص<span className="block text-xs font-normal text-[var(--ds-muted)]">الألوان، الوضع الليلي والنهاري، النص والحركة</span></span>
+        </summary>
+        {onThemeChange && <fieldset><legend className="mb-2 text-sm font-bold">وضع الألوان</legend><div className="mode-options">{(['light','dark','system'] as const).map(value => <button key={value} type="button" aria-pressed={themeMode === value} onClick={() => onThemeChange(value)} className={`ui-button ${themeMode === value ? 'ui-button-primary' : 'ui-button-secondary'}`}>
+          {value === 'light' ? <Sun aria-hidden="true" size={19} /> : value === 'dark' ? <Moon aria-hidden="true" size={19} /> : <Monitor aria-hidden="true" size={19} />}
+          {({light:'نهاري',dark:'ليلي',system:'تلقائي'})[value]}</button>)}</div></fieldset>}
+        <fieldset><legend className="mb-2 text-sm font-bold">لون الهوية</legend><div className="palette-options">{[{id:'emerald',label:'زمردي',color:'#00756f'},{id:'ocean',label:'أزرق محيطي',color:'#24578A'},{id:'violet',label:'بنفسجي',color:'#65438A'},{id:'sapphire',label:'ياقوتي',color:'#3B5CCC'}].map(item => <button key={item.id} type="button" aria-pressed={palette === item.id} onClick={() => choosePalette(item.id)} className="ui-button ui-button-secondary">
+          <span className="palette-swatch" style={{backgroundColor:item.color}} aria-hidden="true">
+            {palette === item.id && <Check size={17} />}
+          </span>{item.label}</button>)}</div></fieldset>
         <div className="appearance-preference"><label htmlFor="appearance-motion">الحركات الفنية</label><input id="appearance-motion" type="checkbox" checked={motion} onChange={event => chooseDisplay('motion', event.target.checked ? 'on' : 'off')} /></div>
         <div className="appearance-preference"><label htmlFor="appearance-text">تكبير النصوص</label><input id="appearance-text" type="checkbox" checked={largeText} onChange={event => chooseDisplay('textSize', event.target.checked ? 'large' : 'normal')} /></div>
         <button type="button" className="ui-button ui-button-secondary" onClick={() => { choosePalette('emerald'); chooseDisplay('motion','on'); chooseDisplay('textSize','normal'); onThemeChange?.('system') }}>استعادة المظهر الافتراضي</button>
       </details>
-      <nav aria-label="أقسام الإعدادات" className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
+      <nav aria-label="أقسام الإعدادات" className="settings-directory">
         {([
           ['#appearance-settings', 'المظهر', Palette, 'brand'],
           ['#shop-settings', 'المحل', StoreIcon, 'products'],
