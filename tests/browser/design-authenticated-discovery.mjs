@@ -176,7 +176,7 @@ try{
       assert.equal(beforeOrders.length,1)
       assert.equal(beforeOrders[0].idempotency_key,seeded.key)
       let attempts=0
-      await page.route('**/rest/v1/rpc/create_restaurant_order',route=>{attempts++;return route.continue()})
+      await page.route('**/rest/v1/rpc/create_restaurant_order_checked',route=>{attempts++;return route.continue()})
       await page.reload()
       await page.getByRole('button',{name:'استعادة الطلب المعلق',exact:true}).waitFor()
       await page.getByRole('button',{name:'إعادة إرسال المحاولة الأصلية',exact:true}).waitFor()
