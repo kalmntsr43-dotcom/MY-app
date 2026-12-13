@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import navigation from './components/workspaceNavigation?raw'
+import dashboardSummary from './features/home/useDashboardSummary?raw'
 
 const sourceFiles = import.meta.glob([
   './ShopWorkspace.tsx',
@@ -57,7 +58,9 @@ describe('phase 6.1 merchant navigation and home experience', () => {
   })
 
   it('provides a working retry path if the dashboard summary fails to load', () => {
-    expect(dashboard).toContain('setReloadKey((value) => value + 1)')
+    expect(dashboardSummary).toContain('setReloadKey((value) => value + 1)')
+    expect(dashboard).toContain('onClick={retry}')
+    expect(dashboard).toContain('useDashboardSummary(store, canViewSummary)')
     expect(dashboard).toContain('إعادة تحميل الملخص')
   })
 })
