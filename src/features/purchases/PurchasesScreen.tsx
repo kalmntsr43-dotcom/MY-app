@@ -192,11 +192,7 @@ export function PurchasesScreen({ store }: Props) {
   const selectedProduct = products.find((item) => item.id === selectedId) ?? null
   useEffect(() => {
     let active = true
-    setSelectedVariantId('')
-    if (!selectedId) {
-      setSelectedVariants([])
-      return () => { active = false }
-    }
+    if (!selectedId) return () => { active = false }
     db.productVariants.where('[storeId+productId]').equals([store.id, selectedId])
       .filter((variant) => !variant.archived)
       .toArray()
@@ -339,6 +335,8 @@ export function PurchasesScreen({ store }: Props) {
       setDraftLines([])
       setCashPaid('')
       setSelectedId('')
+      setSelectedVariantId('')
+      setSelectedVariants([])
       setQuantity('1')
       setUnitCost('0')
       const remainingIntents = await listPendingOperationIntents(store.id, 'purchase')
@@ -451,6 +449,8 @@ export function PurchasesScreen({ store }: Props) {
           <label className="block min-w-0 text-xs font-bold text-slate-600">الصنف
           <select className="ui-field mt-2 text-sm" value={selectedId} onChange={(event) => {
             const product = products.find((item) => item.id === event.target.value)
+            setSelectedVariantId('')
+            setSelectedVariants([])
             setSelectedId(event.target.value)
             if (product) {
               const nextUnit = defaultPurchaseUnit(product)

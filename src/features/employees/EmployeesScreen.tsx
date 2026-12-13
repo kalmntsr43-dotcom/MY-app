@@ -1,6 +1,6 @@
 import { DepthIcon } from '../../components/ui'
 import { Users, Wallet, ClipboardList, Banknote } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Employee, EmployeeLedgerEntry, EmployeePayTerm, EmployeeWorkEntry, Store } from '../../domain/types'
 import { createEmployee, createPayTerm, getEmployeeBalance, listEmployees, postEmployeeMovement, recordWork, approveWork, reverseEmployeeMovement, setEmployeeStatus, summarizeEmployeeLedger, type EmployeeBalance } from '../../domain/employeeLedger'
 import { db } from '../../data/db'
@@ -27,21 +27,21 @@ export function EmployeesScreen({ store }: { store: Store }) {
   const [name, setName] = useState('')
   const [phone, setPhone] = useState('')
   const [jobTitle, setJobTitle] = useState('')
-  const [startedOn, setStartedOn] = useState(today())
+  const [startedOn, setStartedOn] = useState(today)
   const [frequency, setFrequency] = useState<'daily'|'weekly'|'monthly'>('daily')
   const [amount, setAmount] = useState('')
   const [workUnit, setWorkUnit] = useState<'day'|'shift'|'hour'>('day')
   const [standardUnits, setStandardUnits] = useState('1')
-  const [effectiveFrom, setEffectiveFrom] = useState(today())
+  const [effectiveFrom, setEffectiveFrom] = useState(today)
   const [payTermId, setPayTermId] = useState('')
-  const [workDate, setWorkDate] = useState(today())
+  const [workDate, setWorkDate] = useState(today)
   const [quantity, setQuantity] = useState('1')
   const [workNote, setWorkNote] = useState('')
   const [movementType, setMovementType] = useState<'bonus_accrual'|'advance_issued'|'payment'|'deduction'|'advance_recovery'|'advance_repayment'>('payment')
   const [movementAmount, setMovementAmount] = useState('')
   const [movementDescription, setMovementDescription] = useState('')
   const [movementReason, setMovementReason] = useState('')
-  const [movementDate, setMovementDate] = useState(today())
+  const [movementDate, setMovementDate] = useState(today)
   const pendingKeys = useRef(new Map<string, { fingerprint: string; key: string }>())
   const cloudEnabled = store.syncStatus === 'linked'
   function getActionKey(slot: string, fingerprint: string) {
@@ -87,7 +87,7 @@ export function EmployeesScreen({ store }: { store: Store }) {
   const selected = employees.find(item => item.id === selectedId) ?? null
   const canManage = cloudEnabled ? store.role === 'owner' || store.role === 'manager' : store.role === 'owner'
 
-  async function refresh(nextId = selectedId) {
+  const refresh = useCallback(async (nextId: string) => {
     const sequence = ++refreshSequence.current
     if (cloudEnabled) {
       const bundle = await loadEmployeeCloudBundle(store.id)
@@ -126,10 +126,12 @@ export function EmployeesScreen({ store }: { store: Store }) {
     setLedger(nextLedger.sort((a,b)=>b.dateKey.localeCompare(a.dateKey) || b.createdAt.localeCompare(a.createdAt)))
     setBalance(nextBalance)
     setPayTermId(nextTerms.find(t=>!t.effectiveTo)?.id ?? nextTerms[0]?.id ?? '')
-  }
+  }, [store.id, cloudEnabled])
 
-  useEffect(() => { void refresh('').catch((caught) => setError(caught instanceof Error ? caught.message : 'تعذر تحميل بيانات الموظفين.')) }, [store.id, cloudEnabled])
-  useEffect(() => { if (selectedId) void refresh(selectedId).catch((caught) => setError(caught instanceof Error ? caught.message : 'تعذر تحديث بيانات الموظف.')) }, [selectedId])
+  useEffect(() => {
+    void refresh('').catch((caught) => setError(caught instanceof Error ? caught.message : 'تعذر تحميل بيانات الموظفين.'))
+    return () => { refreshSequence.current += 1 }
+  }, [refresh])
   useEffect(() => {
     if (!cloudEnabled) return
     const refreshWhenVisible = () => {
@@ -143,7 +145,7 @@ export function EmployeesScreen({ store }: { store: Store }) {
       window.removeEventListener('focus', refreshWhenVisible)
       document.removeEventListener('visibilitychange', refreshWhenVisible)
     }
-  }, [cloudEnabled, selectedId, store.id])
+  }, [cloudEnabled, selectedId, refresh])
 
   async function run(action: () => Promise<unknown>, message: string, afterSuccess?: () => void, refreshId: string | (() => string) = selectedId) {
     if (actionLock.current) return
@@ -174,7 +176,7 @@ export function EmployeesScreen({ store }: { store: Store }) {
       <section className="ui-surface min-w-0 rounded-2xl p-4 sm:p-5">
         <h2 className="text-lg font-black text-[var(--ds-ink)]">قائمة الموظفين</h2>
         <div className="mt-3 space-y-2">
-          {employees.map(employee=><button type="button" key={employee.id} disabled={busy} aria-pressed={selectedId===employee.id} onClick={()=>{if(employee.id===selectedId)return;refreshSequence.current++;setTerms([]);setWork([]);setLedger([]);setBalance(null);setPayTermId('');setMovementAmount('');setMovementDescription('');setMovementReason('');setSelectedId(employee.id)}} className={`employee-select flex min-h-12 w-full items-center justify-between rounded-xl border px-3 text-start ${selectedId===employee.id?'border-ds-brand-deep bg-ds-brand-deep text-white':'border-slate-200 bg-white text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100'}`}>
+          {employees.map(employee=><button type="button" key={employee.id} disabled={busy} aria-pressed={selectedId===employee.id} onClick={()=>{if(employee.id===selectedId)return;refreshSequence.current++;setTerms([]);setWork([]);setLedger([]);setBalance(null);setPayTermId('');setMovementAmount('');setMovementDescription('');setMovementReason('');setSelectedId(employee.id);void refresh(employee.id).catch(caught=>setError(caught instanceof Error?caught.message:'تعذر تحديث بيانات الموظف.'))}} className={`employee-select flex min-h-12 w-full items-center justify-between rounded-xl border px-3 text-start ${selectedId===employee.id?'border-ds-brand-deep bg-ds-brand-deep text-white':'border-slate-200 bg-white text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100'}`}>
             <span className="ui-initial" aria-hidden="true">{Array.from(employee.fullName.trim())[0]}</span>
             <span className="min-w-0 flex-1 font-bold">{employee.fullName}</span>
             <span className="text-xs">{employee.status==='active'?'نشط':'موقوف'}</span></button>)}

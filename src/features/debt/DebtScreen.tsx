@@ -4,7 +4,7 @@ import { useLocation, useNavigate } from 'react-router-dom'
 import { HandCoins, Plus, UserPlus, Truck } from 'lucide-react'
 import { FeatureTitle } from '../../components/ui'
 import { useOperationTarget } from '../../components/useOperationTarget'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { db } from '../../data/db'
 import { canManageSuppliers } from '../../domain/workspacePermissions'
 import { acknowledgeCompletedOperationIntent, discardPendingOperationIntent, executeWithOperationIntent, listPendingOperationIntents } from '../../data/operationIntents'
@@ -72,13 +72,14 @@ export function DebtScreen({ store }: Props) {
   const [recoveryRevision, setRecoveryRevision] = useState(0)
   const recoveryScope = JSON.stringify([store.id, recoveryRevision, supplierAccess])
   const [recoveryReady, setRecoveryReady] = useScopedFlag(recoveryScope)
-  const [loading, setLoading] = useScopedFlag(JSON.stringify([store.id, supplierAccess]), true)
+  const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState('')
   const loadRevision = useRef(0)
   const dataReady = !loading && !loadError
 
-  const read = useCallback(async () => {
+  async function reload() {
     const revision = ++loadRevision.current
+    setLoading(true); setLoadError('')
     try {
     if(!supplierAccess) {
       const [customerRows,debtRows]=await db.transaction('r',[db.customers,db.debts],async()=>Promise.all([
@@ -86,7 +87,6 @@ export function DebtScreen({ store }: Props) {
         db.debts.where('storeId').equals(store.id).filter(row=>row.partyType==='customer').toArray(),
       ]))
       if (revision !== loadRevision.current) return
-      setLoadError('')
       setCustomers(customerRows);setDebts(debtRows);setSuppliers([]);setPayments([]);setPaymentAllocations([]);setPurchases([]);setPurchaseReturns([]);setCashMovements([]);setStockMovements([])
       return
     }
@@ -102,21 +102,14 @@ export function DebtScreen({ store }: Props) {
       db.stockMovements.where('storeId').equals(store.id).toArray(),
     ]))
     if (revision !== loadRevision.current) return
-      setLoadError('')
     setCustomers(rows[0]); setSuppliers(rows[1]); setDebts(rows[2]); setPayments(rows[3]); setPaymentAllocations(rows[4])
     setPurchases(rows[5]); setPurchaseReturns(rows[6]); setCashMovements(rows[7]); setStockMovements(rows[8])
     } catch (caught) {
       if (revision === loadRevision.current) setLoadError(caught instanceof Error ? caught.message : 'تعذر تحميل حسابات الديون')
     } finally { if (revision === loadRevision.current) setLoading(false) }
-  }, [store.id, supplierAccess, setLoading])
-
-  async function reload() {
-    setLoading(true)
-    setLoadError('')
-    await read()
   }
 
-  useEffect(() => { void read(); return () => { loadRevision.current += 1 } }, [read])
+  useEffect(() => { void reload(); return () => { loadRevision.current += 1 } }, [store.id, supplierAccess])
 
   useEffect(() => {
     let active = true

@@ -20,7 +20,7 @@ import { createAuthorizedRecoveryBackup, createAuthorizedPortableBackup, restore
 import { DEBT_REMINDER_DEFAULT_TEMPLATE, buildDebtReminderMessage, saveDebtReminderTemplate, getDebtReminderTemplate, validateDebtReminderTemplate } from '../../domain/debtReminderTemplate'
 import { buildReceiptPrintCss, DEFAULT_PRINT_PREFERENCES, getPrintPreferences, savePrintPreferences, type PrintPreferences } from '../../domain/printPreferences'
 
-import type { ThemeMode } from '../../components/AppShell'
+import type { ThemeMode } from '../../components/appearance'
 import { StaffMembershipsPanel } from './StaffMembershipsPanel'
 import { StaffInvitationsPanel } from './StaffInvitationsPanel'
 
@@ -39,7 +39,11 @@ interface Props {
   onMembershipChanged?: () => void
 }
 
-export function SettingsScreen({ store, authorizedStores = [store], onStoreChange, onMembershipChanged, themeMode, onThemeChange }: Props) {
+export function SettingsScreen(props: Props) {
+  return <ScopedSettingsScreen key={props.store.id} {...props} />
+}
+
+function ScopedSettingsScreen({ store, authorizedStores = [store], onStoreChange, onMembershipChanged, themeMode, onThemeChange }: Props) {
   const [showAdvancedReports, setShowAdvancedReports] = useReportDetails(store.id)
   const [palette, setPalette] = useState(() => document.documentElement.dataset.palette || 'emerald')
   const motion = useMotionEnabled()
@@ -55,7 +59,7 @@ export function SettingsScreen({ store, authorizedStores = [store], onStoreChang
     document.documentElement.dataset.palette = value
     try { localStorage.setItem('daftar-palette-v1', value) } catch { /* session only */ }
   }
-  const [stores, setStores] = useState<Store[]>([])
+  const stores = authorizedStores.filter(item => item.onboardingCompleted === true)
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
   const [preview, setPreview] = useState<SameDeviceRecoveryBackup | null>(null)
@@ -71,32 +75,23 @@ export function SettingsScreen({ store, authorizedStores = [store], onStoreChang
   const reviewKey = useRef<string | null>(null)
   const [newStoreName, setNewStoreName] = useState('')
   const [persistentStorage, setPersistentStorage] = useState(false)
-  const [backupReminder, setBackupReminder] = useState(false)
-  const [debtReminderTemplate, setDebtReminderTemplate] = useState('')
-  const [printPreferences, setPrintPreferences] = useState<PrintPreferences>({ ...DEFAULT_PRINT_PREFERENCES })
+  const [backupReminder, setBackupReminder] = useState(() => {
+    const lastBackup = localStorage.getItem('last-backup-date')
+    return !lastBackup || Date.now() - new Date(lastBackup).getTime() > 7 * 24 * 60 * 60 * 1000
+  })
+  const [debtReminderTemplate, setDebtReminderTemplate] = useState(() => getDebtReminderTemplate(store.id))
+  const [printPreferences, setPrintPreferences] = useState<PrintPreferences>(() => getPrintPreferences(store.id))
   const [templateError, setTemplateError] = useState('')
   const fileRef = useRef<HTMLInputElement>(null)
   const portableFileRef = useRef<HTMLInputElement>(null)
 
-  async function reload() {
-    setStores(authorizedStores.filter(item => item.onboardingCompleted === true))
-  }
-
   useEffect(() => {
-    void reload()
-    setDebtReminderTemplate(getDebtReminderTemplate(store.id))
-    setPrintPreferences(getPrintPreferences(store.id))
+    let active = true
     if (navigator.storage?.persisted) {
-      void navigator.storage.persisted().then(setPersistentStorage)
+      void navigator.storage.persisted().then(value => { if (active) setPersistentStorage(value) }).catch(() => { /* No persistence status available. */ })
     }
-    const lastBackup = localStorage.getItem('last-backup-date')
-    if (!lastBackup) {
-      setBackupReminder(true)
-    } else {
-      const elapsed = Date.now() - new Date(lastBackup).getTime()
-      setBackupReminder(elapsed > 7 * 24 * 60 * 60 * 1000)
-    }
-  }, [store.id])
+    return () => { active = false }
+  }, [])
 
   async function switchStore(next: Store) {
     const authorized = authorizedStores.find(item => item.id === next.id)
@@ -176,7 +171,6 @@ export function SettingsScreen({ store, authorizedStores = [store], onStoreChang
     await db.stores.put(next)
     setNewStoreName('')
     setSuccess(`تم إنشاء المحل ${next.name}`)
-    await reload()
   }
 
   async function requestPersistentStorage() {
@@ -335,8 +329,7 @@ export function SettingsScreen({ store, authorizedStores = [store], onStoreChang
       setPortableConfirmed(false)
       if (portableFileRef.current) portableFileRef.current.value = ''
       setSuccess(`تم نقل ${count} سجلاً إلى هذا الجهاز. بقيت المزامنة متوقفة عمداً حتى إتمام ربط سحابي مستقل وآمن.`)
-      await reload()
-      window.setTimeout(() => window.location.reload(), 1200)
+        window.setTimeout(() => window.location.reload(), 1200)
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'تعذر استيراد نسخة النقل')
     } finally {
@@ -357,8 +350,7 @@ export function SettingsScreen({ store, authorizedStores = [store], onStoreChang
       const restoredStores = (await db.stores.toArray()).filter((item) => item.onboardingCompleted === true)
       const active = restoredStores.find((item) => item.id === store.id)
       if (active && authorizedStores.some(item => item.id === active.id)) onStoreChange(active)
-      await reload()
-      window.setTimeout(() => window.location.reload(), 1200)
+        window.setTimeout(() => window.location.reload(), 1200)
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'تعذرت استعادة النسخة')
     } finally {

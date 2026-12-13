@@ -64,7 +64,11 @@ function saleUnitLabel(unit: SaleQuantityUnit): string {
   }
 }
 
-export function QuickSaleScreen({ store }: Props) {
+export function QuickSaleScreen(props: Props) {
+  return <ScopedQuickSaleScreen key={props.store.id} {...props} />
+}
+
+function ScopedQuickSaleScreen({ store }: Props) {
   const navigate = useNavigate()
   const creditEntry = new URLSearchParams(useLocation().search).get('payment') === 'credit'
   const [products, setProducts] = useState<Product[]>([])
@@ -106,9 +110,6 @@ export function QuickSaleScreen({ store }: Props) {
 
   useEffect(() => {
     let active = true
-    setProductsLoading(true)
-    setProductsLoadError('')
-    setError('')
     Promise.all([
       db.products.where('storeId').equals(store.id).filter((product) => !product.archived).toArray(),
       db.customers.where('storeId').equals(store.id).toArray(),
@@ -127,11 +128,6 @@ export function QuickSaleScreen({ store }: Props) {
     }).finally(() => {
       if (active) setProductsLoading(false)
     })
-    try {
-      setFavorites(JSON.parse(localStorage.getItem(`favorites-${store.id}`) ?? '[]') as string[])
-    } catch {
-      setFavorites([])
-    }
     return () => { active = false }
   }, [store.id])
 
