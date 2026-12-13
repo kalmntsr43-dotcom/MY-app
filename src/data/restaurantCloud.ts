@@ -159,6 +159,10 @@ export async function saveRestaurantMenuItemCloud(storeId: string, item: Restaur
   if (error) throw error
 }
 
+export class RestaurantPriceConflictError extends Error {
+  constructor() { super('تغيرت أسعار القائمة. لم يُنشأ الطلب؛ راجع الأسعار قبل الإرسال.'); this.name='RestaurantPriceConflictError' }
+}
+
 export async function createRestaurantOrderCloud(
   storeId: string,
   input: Pick<RestaurantOrder, 'customerLabel' | 'tableLabel' | 'note' | 'lines'>,
@@ -180,7 +184,7 @@ export async function createRestaurantOrderCloud(
     p_expected_lines: input.lines.map(line=>({menuItemId:line.menuItemId,portionId:line.portionId,quantity:line.quantity,unitPriceYer:line.unitPriceYer,addons:line.addons.map(addon=>({addonId:addon.addonId,unitPriceYer:addon.unitPriceYer})).sort((a,b)=>a.addonId.localeCompare(b.addonId))})),
   })
   if (error) {
-    if (error.message === 'restaurant_order_price_conflict_uncommitted') throw new Error('تغيرت أسعار القائمة. لم يُنشأ الطلب ولم تُغير بياناته. يلزم مراجعة السعر قبل الإرسال.')
+    if (error.message === 'restaurant_order_price_conflict_uncommitted') throw new RestaurantPriceConflictError()
     throw error
   }
   const receipt = data as Row | null

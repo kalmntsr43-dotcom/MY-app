@@ -1,5 +1,6 @@
 // Existing attempt keys are recovery receipts, not confirmed orders or an offline queue.
 import type { Role } from '../../domain/types'
+import { calculateOrderTotal, calculateRestaurantLineTotal, type RestaurantMenuItem, type RestaurantOrderLine } from '../../domain/restaurantOrders'
 export interface RestaurantActor { userId: string; role: Role }
 export interface RestaurantAttempt { key: string; fingerprint: string; actorScope?: RestaurantActor }
 export interface SettlementAttempt { orderId: string; dateKey: string; cashPaid: number; customerId?: string; actorScope: RestaurantActor }
@@ -50,4 +51,22 @@ export function prepareSettlementAttempt(next: SettlementAttempt, pending: Settl
 export async function withRestaurantAttemptLock<T>(key: string, operation: () => Promise<T>): Promise<T> {
   if (!navigator.locks) throw new Error('لا تتوفر حماية العمليات المتزامنة في هذا المتصفح.')
   return navigator.locks.request('restaurant-attempt:' + key, operation)
+}
+
+/** Reprice only the same item, portion, quantity and add-on identities. No replacements. */
+export function repriceRestaurantLines(lines: RestaurantOrderLine[], menu: RestaurantMenuItem[]): RestaurantOrderLine[] {
+  calculateOrderTotal(lines)
+  const repriced = lines.map(line=>{
+    const item=menu.find(item=>item.active && item.id===line.menuItemId)
+    const portion=item?.portions.find(portion=>portion.id===line.portionId)
+    if (!item || !portion) throw new Error('صنف أو حصة لم تعد متاحة. احتفظ بالطلب الأصلي للمراجعة.')
+    const addons=line.addons.map(addon=>{
+      const current=item.addons.find(current=>current.id===addon.addonId)
+      if (!current) throw new Error('إضافة لم تعد متاحة. احتفظ بالطلب الأصلي للمراجعة.')
+      return {...addon,unitPriceYer:current.priceYer}
+    })
+    return {...line,unitPriceYer:portion.priceYer,addons,lineTotalYer:calculateRestaurantLineTotal(portion.priceYer,line.quantity,addons.map(a=>({priceYer:a.unitPriceYer})))}
+  })
+  calculateOrderTotal(repriced)
+  return repriced
 }

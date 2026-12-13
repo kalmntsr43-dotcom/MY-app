@@ -1,4 +1,4 @@
-import { readRestaurantAttempt, prepareRestaurantAttempt, readSettlementAttempt, prepareSettlementAttempt, withRestaurantAttemptLock, type RestaurantAttempt, type SettlementAttempt } from './restaurantSubmission'
+import { readRestaurantAttempt, prepareRestaurantAttempt, readSettlementAttempt, prepareSettlementAttempt, withRestaurantAttemptLock, repriceRestaurantLines, type RestaurantAttempt, type SettlementAttempt } from './restaurantSubmission'
 import { getLocalActorScope } from '../../data/workspaceStores'
 import { formatPortionCount } from './restaurantPresentation'
 import { DepthIcon } from '../../components/ui'
@@ -24,7 +24,7 @@ import {
 } from '../../domain/restaurantOrders'
 import type { Store } from '../../domain/types'
 import { scopedWorkspaceStorageKey } from '../../data/workspaceDatabaseScope'
-import { cancelRestaurantOrderCloud, createRestaurantOrderCloud, loadRestaurantCustomers, loadRestaurantWorkspace, saveRestaurantMenuItemCloud, settleRestaurantOrderCloud, setRestaurantOrderStatusCloud, type RestaurantCustomer } from '../../data/restaurantCloud'
+import { RestaurantPriceConflictError, cancelRestaurantOrderCloud, createRestaurantOrderCloud, loadRestaurantCustomers, loadRestaurantWorkspace, saveRestaurantMenuItemCloud, settleRestaurantOrderCloud, setRestaurantOrderStatusCloud, type RestaurantCustomer } from '../../data/restaurantCloud'
 import { buildReceiptPrintCss, getPrintPreferences } from '../../domain/printPreferences'
 
 interface Props { store: Store }
@@ -132,6 +132,7 @@ export function RestaurantScreen({ store }: Props) {
     catch { return {attempt:null,error:'تعذر قراءة الطلب المعلق أو التحقق من هويته. لم تُحذف البيانات.'} }
   })
   const pendingOrderAttempt = attemptState.attempt
+  const [priceConflictKey,setPriceConflictKey] = useState<string|null>(null)
   const setPendingOrderAttempt = (attempt: RestaurantAttempt|null) => setAttemptState({attempt,error:''})
   const [settlementState,setSettlementState] = useState<{attempt:SettlementAttempt|null;error:string}>(() => {
     try { return {attempt:readSettlementAttempt(localStorage.getItem(settlementStorageKey),actor),error:''} }
@@ -372,6 +373,38 @@ export function RestaurantScreen({ store }: Props) {
     }
   }
 
+  async function reviewPendingPrices() {
+    if (!pendingOrderAttempt || priceConflictKey !== pendingOrderAttempt.key || actionLock.current || !navigator.onLine) return
+    actionLock.current=true
+    setBusy(true)
+    setOrderError('')
+    try {
+      await withRestaurantAttemptLock(attemptStorageKey,async ()=>{
+        const saved=readRestaurantAttempt(localStorage.getItem(attemptStorageKey),actor)
+        if (!saved || saved.key!==priceConflictKey || saved.fingerprint!==pendingOrderAttempt.fingerprint) throw new Error('تغير الطلب المعلق. أعد فتح الشاشة.')
+        const draft=JSON.parse(saved.fingerprint) as Pick<RestaurantOrder,'customerLabel'|'tableLabel'|'note'|'lines'>
+        const latest=await loadRestaurantWorkspace(store.id)
+        const lines=repriceRestaurantLines(draft.lines,latest.menuItems)
+        const changes=lines.map((line,i)=>{
+          const previous=draft.lines[i]
+          return line.itemNameSnapshot+' / '+line.portionLabelSnapshot+': '+money(previous.unitPriceYer)+' ← '+money(line.unitPriceYer)+'؛ '+line.addons.map((a,j)=>a.labelSnapshot+': '+money(previous.addons[j].unitPriceYer)+' ← '+money(a.unitPriceYer)).join('، ')
+        }).join('\n')
+        if (!window.confirm('راجع الأسعار الأصلية ← الحالية:\n'+changes+'\nالإجمالي: '+money(calculateOrderTotal(draft.lines))+' ← '+money(calculateOrderTotal(lines))+'\nاعتماد الأسعار الجديدة للطلب المعلق؟ لن يُرسل الآن.')) return
+        const updated={...saved,fingerprint:JSON.stringify({...draft,lines})}
+        localStorage.setItem(attemptStorageKey,JSON.stringify(updated))
+        setPendingOrderAttempt(updated)
+        setCart(lines)
+        setCustomerLabel(draft.customerLabel ?? '')
+        setTableLabel(draft.tableLabel ?? '')
+        setOrderNote(draft.note ?? '')
+        setWorkspace(latest)
+        setPriceConflictKey(null)
+        setNotice('تم اعتماد الأسعار في المسودة فقط. أعد الإرسال بنفس المفتاح للتأكيد.')
+      })
+    } catch(error) { setOrderError(error instanceof Error ? error.message : 'تعذرت مراجعة الأسعار.') }
+    finally { actionLock.current=false;setBusy(false) }
+  }
+
   async function placeOrder() {
     setOrderError('')
     if (actionLock.current || attemptState.error) return
@@ -392,10 +425,13 @@ export function RestaurantScreen({ store }: Props) {
           setNotice('حُفظ الطلب محلياً دون تأكيد أو تحصيل. أعد إرساله عند عودة الاتصال.')
           return
         }
-        const receipt = await createRestaurantOrderCloud(store.id,input,attempt.key)
+        let receipt: Awaited<ReturnType<typeof createRestaurantOrderCloud>>
+        try { receipt = await createRestaurantOrderCloud(store.id,input,attempt.key) }
+        catch (error) { if (error instanceof RestaurantPriceConflictError) setPriceConflictKey(attempt.key); throw error }
         if (receipt.priceConflict && !window.confirm('هذا الطلب مسجل سابقاً بسعر مختلف. إجمالي الخادم: ' + money(receipt.totalYer) + '. هل تقر باستعادة الطلب المسجل دون إنشاء طلب جديد؟')) return
         localStorage.removeItem(attemptStorageKey)
         setPendingOrderAttempt(null)
+        setPriceConflictKey(null)
         setCart([])
         setCustomerLabel('')
         setTableLabel('')
@@ -534,6 +570,7 @@ export function RestaurantScreen({ store }: Props) {
       {pendingOrderAttempt && <div role="status" className="rounded-xl border border-notice-300 bg-notice-50 p-3 text-sm text-notice-950 dark:bg-notice-950 dark:text-notice-100">
         توجد محاولة طلب غير مؤكدة؛ قد تكون سُجلت بالفعل. استعد تفاصيلها الأصلية ثم أعد الإرسال يدوياً بنفس المفتاح. يُرفض اختلاف الأسعار للطلب غير المسجل، ولن يُرسل تلقائياً.
         <button type="button" disabled={busy} onClick={() => { restorePendingOrder(); setTab('orders') }} className="mt-2 block min-h-10 rounded-lg border border-current px-3 font-bold">استعادة الطلب المعلق</button>
+        {priceConflictKey === pendingOrderAttempt.key && <button type="button" disabled={busy || !online} onClick={()=>void reviewPendingPrices()} className="ui-button ui-button-secondary mt-2">مراجعة الأسعار واعتمادها</button>}
       </div>}
       {notice && <div role="status" className="restaurant-notice ui-surface px-4 py-3 text-sm font-bold">{notice}</div>}
 

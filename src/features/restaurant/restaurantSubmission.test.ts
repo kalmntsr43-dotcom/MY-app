@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { resolveRestaurantAttempt, prepareRestaurantAttempt, readRestaurantAttempt, prepareSettlementAttempt, readSettlementAttempt } from './restaurantSubmission'
+import { resolveRestaurantAttempt, prepareRestaurantAttempt, readRestaurantAttempt, prepareSettlementAttempt, readSettlementAttempt, repriceRestaurantLines } from './restaurantSubmission'
 describe('restaurant order confirmation boundary', () => {
   it('does not create a new key or accept a pending attempt offline', () => {
     const make=vi.fn(()=> 'new-key')
@@ -40,4 +40,12 @@ describe('E18 durable local attempts',()=>{
     expect(()=>prepareSettlementAttempt({...pending,cashPaid:600},restored)).toThrow()
     expect(()=>readSettlementAttempt(JSON.stringify(pending),{...actor,role:'cashier'})).toThrow()
   })
+})
+
+it('E18 reprices identical items without changing the original draft',()=>{
+  const lines=[{id:'line',menuItemId:'item',itemNameSnapshot:'Meal',portionId:'portion',portionLabelSnapshot:'One',quantity:2,unitPriceYer:500,addons:[{addonId:'addon',labelSnapshot:'Extra',unitPriceYer:100}],lineTotalYer:1200}]
+  const menu=[{id:'item',name:'Meal',category:'Food',active:true,createdAt:'',updatedAt:'',portions:[{id:'portion',label:'One',priceYer:700}],addons:[{id:'addon',label:'Extra',priceYer:200}]}]
+  expect(repriceRestaurantLines(lines,menu)[0]).toMatchObject({id:'line',quantity:2,unitPriceYer:700,lineTotalYer:1800})
+  expect(lines[0].lineTotalYer).toBe(1200)
+  expect(()=>repriceRestaurantLines(lines,[])).toThrow()
 })
