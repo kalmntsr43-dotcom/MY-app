@@ -1,10 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createArabicPdf, sharePdfViaSystem, sharePdfViaWhatsApp, type PdfDocumentInput } from './pdfShare'
+import { createArabicPdf, createArabicReceiptPdf, sharePdfViaSystem, sharePdfViaWhatsApp, type PdfDocumentInput } from './pdfShare'
 
 const originalDocument = globalThis.document
 const originalWindow = globalThis.window
 const originalNavigator = globalThis.navigator
 const drawnText = vi.fn()
+const drawnImage = vi.fn()
 const input: PdfDocumentInput = {
   storeName: 'متجر النور',
   title: 'فاتورة بيع',
@@ -16,6 +17,7 @@ const input: PdfDocumentInput = {
 
 beforeEach(() => {
   drawnText.mockClear()
+  drawnImage.mockClear()
   const context = {
     fillStyle: '',
     font: '',
@@ -23,6 +25,7 @@ beforeEach(() => {
     direction: 'rtl',
     fillRect: () => undefined,
     fillText: drawnText,
+    drawImage: drawnImage,
     beginPath: () => undefined,
     moveTo: () => undefined,
     lineTo: () => undefined,
@@ -69,6 +72,26 @@ describe('Arabic PDF generation', () => {
     expect(drawnText.mock.calls.filter(call=>call[0]==='هاتف: 777123456')).toHaveLength(2)
     expect(drawnText.mock.calls.filter(call=>call[0]==='شكراً لكم')).toEqual([['شكراً لكم',620,1628,1080]])
     expect(drawnText.mock.calls.find(call=>call[0]==='إجمالي 5')?.[2]).toBeLessThan(1628)
+  })
+  it('draws a bounded decoded logo on each sale receipt page and keeps the store name',async()=>{
+    class TestImage {
+      src=''
+      naturalWidth=80
+      naturalHeight=40
+      async decode() {}
+    }
+    vi.stubGlobal('Image',TestImage)
+    const file=await createArabicReceiptPdf({...input,rows:Array.from({length:16},()=>input.rows[0])},'logo.pdf','data:image/jpeg;base64,/9j/2Q==')
+    expect(await file.text()).toContain('/Count 2')
+    expect(drawnImage).toHaveBeenCalledTimes(2)
+    expect(drawnImage.mock.calls[0].slice(1)).toEqual([80,40,160,80])
+    expect(drawnText.mock.calls.filter(call=>call[0]===input.storeName)).toEqual([[input.storeName,1160,120,880],[input.storeName,1160,120,880]])
+  })
+  it('does not fetch remote logos or silently produce a receipt with a failed logo',async()=>{
+    await expect(createArabicReceiptPdf(input,'logo.pdf','https://example.com/logo.jpg')).rejects.toThrow('شعار الفاتورة غير صالح')
+    vi.stubGlobal('Image',class {src='';async decode(){throw Error('bad image')}})
+    await expect(createArabicReceiptPdf(input,'logo.pdf','data:image/jpeg;base64,/9j/2Q==')).rejects.toThrow('تعذر قراءة شعار الفاتورة')
+    expect(drawnImage).not.toHaveBeenCalled()
   })
   it('splits long statements into multiple PDF pages', async () => {
     const rows = Array.from({ length: 16 }, (_, index) => ({

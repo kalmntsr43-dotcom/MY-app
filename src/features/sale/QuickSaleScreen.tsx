@@ -21,7 +21,7 @@ import { BarcodeScanner } from '../barcode/BarcodeScanner'
 import { findProductBarcodeMatch } from './barcodeLookup'
 import { filterPosProducts } from './posSearch'
 import { normalizeYemenPhone } from '../../domain/phone'
-import { createArabicPdf, sharePdfViaSystem, sharePdfViaWhatsApp } from '../../domain/pdfShare'
+import { createArabicReceiptPdf, sharePdfViaSystem, sharePdfViaWhatsApp } from '../../domain/pdfShare'
 import { buildReceiptPrintCss, getPrintPreferences, receiptFooter, defaultReceiptFooter, receiptContactLines, receiptLogo } from '../../domain/printPreferences'
 
 function formatAttributeEntries(attributes?: Record<string, unknown>): string[] {
@@ -495,13 +495,13 @@ function ScopedQuickSaleScreen({ store }: Props) {
     win.document.close()
   }
 
-  function createSaleReceiptPdf(sale: Sale): File {
+  function createSaleReceiptPdf(sale: Sale): Promise<File> {
     const preferences = getPrintPreferences(store.id)
     const rows = sale.lines.map((line) => {
       const product = products.find((item) => item.id === line.productId)
       return { label: product?.name ?? 'صنف', detail: `${line.enteredQuantity} ${saleUnitLabel(line.enteredUnit)}`, amount: formatMoney(line.lineTotal) }
     })
-    return createArabicPdf({
+    return createArabicReceiptPdf({
       storeName: store.name, title: sale.status === 'cancelled' ? 'فاتورة بيع ملغاة' : 'فاتورة بيع', reference: sale.id.slice(0, 8), date: sale.dateKey, rows,
       receiptContact: receiptContactLines(preferences), receiptFooter: receiptFooter(preferences,''),
       totals: [
@@ -512,16 +512,16 @@ function ScopedQuickSaleScreen({ store }: Props) {
         { label: 'المتبقي على الحساب', value: formatMoney(sale.creditPaid), emphasis: true },
         ...(sale.status === 'cancelled' ? [{ label: 'الحالة', value: 'ملغاة' }] : []),
       ],
-    }, `فاتورة-${sale.id.slice(0, 8)}.pdf`)
+    }, `فاتورة-${sale.id.slice(0, 8)}.pdf`, receiptLogo(preferences))
   }
 
   async function shareReceiptPdfWhatsApp(sale: Sale) {
     const customer = customers.find((item) => item.id === sale.customerId)
     const phone = customer?.phone ? normalizeYemenPhone(customer.phone) : null
     if (!customer || !phone) { setError('لإرسال الفاتورة PDF عبر واتساب، اربط الفاتورة بعميل لديه رقم هاتف صحيح.'); return }
-    const file = createSaleReceiptPdf(sale)
     const message = `السلام عليكم ${customer.name}، نرسل لكم فاتورة البيع من ${store.name}. شكراً لتعاملكم معنا.`
     try {
+      const file = await createSaleReceiptPdf(sale)
       const result = await sharePdfViaWhatsApp(file, phone, message)
       setError(result === 'downloaded' ? 'تم تنزيل ملف PDF وفتح محادثة واتساب. أرفق الملف الذي تم تنزيله لإكمال الإرسال.' : 'تم تنزيل ملف PDF، لكن المتصفح منع فتح واتساب. افتح محادثة العميل وأرفق الملف يدوياً.')
     } catch (caught) {
@@ -532,7 +532,7 @@ function ScopedQuickSaleScreen({ store }: Props) {
 
   async function shareReceiptPdf(sale: Sale) {
     try {
-      const result = await sharePdfViaSystem(createSaleReceiptPdf(sale), sale.status === 'cancelled' ? 'فاتورة بيع ملغاة' : 'فاتورة بيع', `فاتورة بيع من ${store.name} · رقم ${sale.id.slice(0, 8)} · ${formatMoney(sale.total)}`)
+      const result = await sharePdfViaSystem(await createSaleReceiptPdf(sale), sale.status === 'cancelled' ? 'فاتورة بيع ملغاة' : 'فاتورة بيع', `فاتورة بيع من ${store.name} · رقم ${sale.id.slice(0, 8)} · ${formatMoney(sale.total)}`)
       setError(result === 'downloaded' ? 'تم تنزيل الفاتورة PDF؛ يمكنك فتحها أو مشاركتها من ملفات الجهاز.' : '')
     } catch (caught) {
       if (caught instanceof Error && caught.name === 'AbortError') return

@@ -91,3 +91,14 @@ describe('optional receipt logo',()=>{
     expect(receiptLogo(getPrintPreferences('a'))).toBe('')
   })
 })
+
+describe('receipt text control characters',()=>{
+  it('rejects every previously forbidden control character in all three text fields',()=>{
+    for(const code of [...Array.from({length:32},(_,i)=>i),127]){
+      const value='a'+String.fromCharCode(code)+'b'
+      for(const key of ['receiptPhone','receiptAddress','receiptFooter'] as const){
+        expect(()=>savePrintPreferences('a',{...DEFAULT_PRINT_PREFERENCES,[key]:value})).toThrow()
+      }
+    }
+  })
+})

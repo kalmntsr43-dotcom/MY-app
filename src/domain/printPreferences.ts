@@ -3,8 +3,11 @@ export type ReceiptFontSize = 'small' | 'normal' | 'large'
 export interface PrintPreferences { paperWidth: ReceiptPaperWidth; fontSize: ReceiptFontSize; receiptFooter?: string; receiptPhone?: string; receiptAddress?: string; receiptLogo?: string }
 export const DEFAULT_PRINT_PREFERENCES: PrintPreferences = { paperWidth: '80mm', fontSize: 'normal' }
 export const MAX_RECEIPT_FOOTER_LENGTH = 120
+function containsControlCharacter(value: string): boolean {
+  return Array.from(value).some(character=>{const code=character.charCodeAt(0);return code<=31 || code===127})
+}
 function validFooter(value: unknown): value is string {
-  return typeof value === 'string' && value.length <= MAX_RECEIPT_FOOTER_LENGTH && !/[\u0000-\u001f\u007f]/.test(value)
+  return typeof value === 'string' && value.length <= MAX_RECEIPT_FOOTER_LENGTH && !containsControlCharacter(value)
 }
 // Only bounded, locally encoded raster images are accepted; no SVG or remote URLs.
 export const MAX_RECEIPT_LOGO_LENGTH = 160000
@@ -15,7 +18,7 @@ export function receiptLogo(preferences: PrintPreferences): string {
 export const MAX_RECEIPT_PHONE_LENGTH = 40
 export const MAX_RECEIPT_ADDRESS_LENGTH = 100
 function validContact(value: unknown, limit: number): value is string {
-  return typeof value === 'string' && value.length <= limit && !/[\u0000-\u001f\u007f]/.test(value)
+  return typeof value === 'string' && value.length <= limit && !containsControlCharacter(value)
 }
 export function receiptContactLines(preferences: PrintPreferences): string[] {
   const phone = validContact(preferences.receiptPhone, MAX_RECEIPT_PHONE_LENGTH) ? preferences.receiptPhone.trim() : ''

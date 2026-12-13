@@ -664,7 +664,7 @@ function ScopedSettingsScreen({ store, authorizedStores = [store], onStoreChange
         </div>
         <div className="settings-extra-control">
           <h3 className="font-bold">شعار الفاتورة</h3>
-          <p className="text-sm text-[var(--ds-muted)]">صورة محلية لفواتير العملاء المطبوعة أو المحفوظة من نافذة الطباعة، لا تغير شعار التطبيق أو هوية المحل. لا تشمل ملف PDF المباشر للمشاركة أو تذكرة المطبخ.</p>
+          <p className="text-sm text-[var(--ds-muted)]">صورة محلية لفواتير العملاء المطبوعة أو المحفوظة من نافذة الطباعة، لا تغير شعار التطبيق أو هوية المحل. تشمل ملف PDF المباشر لفاتورة البيع العامة، ولا تشمل تذكرة المطبخ.</p>
           <label className="block font-bold">اختيار شعار الفاتورة
             <input type="file" accept="image/png,image/jpeg,image/webp" className="ui-field mt-2" disabled={logoBusy} onChange={event=>{const file=event.target.files?.[0];event.target.value='';if(file)void chooseReceiptLogo(file)}} />
           </label>

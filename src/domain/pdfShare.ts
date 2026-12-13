@@ -1,3 +1,5 @@
+import { receiptLogo, DEFAULT_PRINT_PREFERENCES } from './printPreferences'
+
 export interface PdfLine {
   label: string
   detail: string
@@ -16,7 +18,7 @@ export interface PdfDocumentInput {
   receiptFooter?: string
 }
 
-function drawPage(input: PdfDocumentInput, rows: PdfLine[], page: number, pageCount: number): string {
+function drawPage(input: PdfDocumentInput, rows: PdfLine[], page: number, pageCount: number, logo?: HTMLImageElement): string {
   const canvas = document.createElement('canvas')
   canvas.width = 1240
   canvas.height = 1754
@@ -28,7 +30,12 @@ function drawPage(input: PdfDocumentInput, rows: PdfLine[], page: number, pageCo
   context.textAlign = 'right'
   context.fillStyle = '#0f2a47'
   context.font = 'bold 54px Tahoma, Arial, sans-serif'
-  context.fillText(input.storeName, 1160, 120)
+  if (logo) {
+    const scale=Math.min(160/logo.naturalWidth,100/logo.naturalHeight)
+    const width=logo.naturalWidth*scale, height=logo.naturalHeight*scale
+    context.drawImage(logo,80+(160-width)/2,30+(100-height)/2,width,height)
+    context.fillText(input.storeName,1160,120,880)
+  } else context.fillText(input.storeName, 1160, 120)
   context.fillStyle = '#00756f'
   context.fillRect(80, 155, 1080, 8)
   context.fillStyle = '#0f2a47'
@@ -113,6 +120,21 @@ function joinBytes(parts: Uint8Array[]): Uint8Array {
 }
 
 export function createArabicPdf(input: PdfDocumentInput, filename: string): File {
+  return renderArabicPdf(input,filename)
+}
+
+/** Customer sale receipt only. Decode locally, never request a remote image. */
+export async function createArabicReceiptPdf(input: PdfDocumentInput, filename: string, logoData: string): Promise<File> {
+  if (!logoData) return createArabicPdf(input,filename)
+  if (!receiptLogo({...DEFAULT_PRINT_PREFERENCES,receiptLogo:logoData})) throw new Error('شعار الفاتورة غير صالح. راجع إعدادات الطباعة.')
+  const logo=new Image()
+  logo.src=logoData
+  try { await logo.decode() } catch { throw new Error('تعذر قراءة شعار الفاتورة. راجع إعدادات الطباعة أو أزل الشعار ثم أعد المحاولة.') }
+  if (!logo.naturalWidth || !logo.naturalHeight) throw new Error('أبعاد شعار الفاتورة غير صالحة.')
+  return renderArabicPdf(input,filename,logo)
+}
+
+function renderArabicPdf(input: PdfDocumentInput, filename: string, logo?: HTMLImageElement): File {
   // Reserve space for customer footer without changing statement pagination.
   const rowsPerPage = input.receiptFooter ? Math.max(1,Math.min(13,Math.floor((1628-60-547-Math.max(0,input.totals.length-1)*54)/52))) : 15
   const pageCount = Math.max(1, Math.ceil(input.rows.length / rowsPerPage))
@@ -135,7 +157,7 @@ export function createArabicPdf(input: PdfDocumentInput, filename: string): File
     const contentId = pageId + 1
     const imageId = pageId + 2
     const pageRows = input.rows.slice(page * rowsPerPage, (page + 1) * rowsPerPage)
-    const jpeg = base64ToBytes(drawPage(input, pageRows, page, pageCount))
+    const jpeg = base64ToBytes(drawPage(input, pageRows, page, pageCount, logo))
     addObject(pageId, encoder.encode(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /XObject << /Im0 ${imageId} 0 R >> >> /Contents ${contentId} 0 R >>`))
     const stream = encoder.encode('q\n595 0 0 842 0 0 cm\n/Im0 Do\nQ')
     addObject(contentId, joinBytes([encoder.encode(`<< /Length ${stream.length} >>\nstream\n`), stream, encoder.encode('\nendstream')]))
