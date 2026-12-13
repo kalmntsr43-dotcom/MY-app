@@ -1,3 +1,4 @@
+import { setMotionEnabled, useMotionEnabled } from '../../components/appearance'
 import { DepthIcon } from '../../components/ui'
 import { Sun, Moon, Monitor, Check, Settings, Printer, ShieldCheck, Palette, Store as StoreIcon, Users, MessageCircle, HardDriveDownload } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
@@ -39,13 +40,13 @@ interface Props {
 
 export function SettingsScreen({ store, authorizedStores = [store], onStoreChange, onMembershipChanged, themeMode, onThemeChange }: Props) {
   const [palette, setPalette] = useState(() => document.documentElement.dataset.palette || 'emerald')
-  const [motion, setMotion] = useState(() => document.documentElement.dataset.motion !== 'off')
+  const motion = useMotionEnabled()
   const [largeText, setLargeText] = useState(() => document.documentElement.dataset.textSize === 'large')
   function chooseDisplay(key: 'motion' | 'textSize', value: string) {
+    if (key === 'motion') return setMotionEnabled(value !== 'off')
     document.documentElement.dataset[key] = value
     try { localStorage.setItem('daftar-display-' + key, value) } catch { /* session only */ }
-    if (key === 'motion') setMotion(value !== 'off')
-    else setLargeText(value === 'large')
+    setLargeText(value === 'large')
   }
   function choosePalette(value: string) {
     setPalette(value)
@@ -374,7 +375,7 @@ export function SettingsScreen({ store, authorizedStores = [store], onStoreChang
         {onThemeChange && <fieldset><legend className="mb-2 text-sm font-bold">وضع الألوان</legend><div className="mode-options">{(['light','dark','system'] as const).map(value => <button key={value} type="button" aria-pressed={themeMode === value} onClick={() => onThemeChange(value)} className={`ui-button ${themeMode === value ? 'ui-button-primary' : 'ui-button-secondary'}`}>
           {value === 'light' ? <Sun aria-hidden="true" size={19} /> : value === 'dark' ? <Moon aria-hidden="true" size={19} /> : <Monitor aria-hidden="true" size={19} />}
           {({light:'نهاري',dark:'ليلي',system:'تلقائي'})[value]}</button>)}</div></fieldset>}
-        <fieldset><legend className="mb-2 text-sm font-bold">لون الهوية</legend><div className="palette-options">{[{id:'emerald',label:'زمردي',color:'#00756f'},{id:'ocean',label:'أزرق محيطي',color:'#24578A'},{id:'violet',label:'بنفسجي',color:'#65438A'},{id:'sapphire',label:'ياقوتي',color:'#3B5CCC'}].map(item => <button key={item.id} type="button" aria-pressed={palette === item.id} onClick={() => choosePalette(item.id)} className="ui-button ui-button-secondary">
+        <fieldset><legend className="mb-2 text-sm font-bold">لون الهوية</legend><div className="palette-options">{[{id:'emerald',label:'زمردي',color:'#176B65'},{id:'ocean',label:'أزرق محيطي',color:'#24578A'},{id:'violet',label:'بنفسجي',color:'#65438A'},{id:'sapphire',label:'ياقوتي',color:'#3B5CCC'}].map(item => <button key={item.id} type="button" aria-pressed={palette === item.id} onClick={() => choosePalette(item.id)} className="ui-button ui-button-secondary">
           <span className="palette-swatch" style={{backgroundColor:item.color}} aria-hidden="true">
             {palette === item.id && <Check size={17} />}
           </span>{item.label}</button>)}</div></fieldset>

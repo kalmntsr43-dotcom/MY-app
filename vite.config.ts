@@ -39,8 +39,8 @@ export default defineConfig({
         description: 'إدارة المحلات الصغيرة باللغة العربية',
         lang: 'ar',
         dir: 'rtl',
-        theme_color: '#101E40',
-        background_color: '#F2F5FB',
+        theme_color: '#091B2B',
+        background_color: '#F0F5F8',
         display: 'standalone',
         start_url: '/',
         icons: [

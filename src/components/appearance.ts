@@ -1,3 +1,5 @@
+import { useSyncExternalStore } from 'react'
+
 export const THEME_STORAGE_KEY = 'daftar-al-mahall-theme-v1'
 export type ThemeMode = 'light' | 'dark' | 'system'
 
@@ -19,4 +21,22 @@ export function restoreAppearance() {
     const saved = localStorage.getItem('daftar-palette-v1')
     root.dataset.palette = saved && ['emerald','ocean','violet','sapphire'].includes(saved) ? saved : 'emerald'
   } catch { /* CSS defaults when device storage is unavailable. */ }
+}
+
+// The toolbar and settings share a device-level preference, including in offline mode.
+const appearanceChange = 'daftar:motion'
+function subscribeMotion(listener: () => void) {
+  window.addEventListener(appearanceChange, listener)
+  return () => window.removeEventListener(appearanceChange, listener)
+}
+
+export function useMotionEnabled() {
+  return useSyncExternalStore(subscribeMotion, () => document.documentElement.dataset.motion !== 'off', () => false)
+}
+
+export function setMotionEnabled(enabled: boolean) {
+  const value = enabled ? 'on' : 'off'
+  document.documentElement.dataset.motion = value
+  try { localStorage.setItem('daftar-display-motion', value) } catch { /* session only */ }
+  window.dispatchEvent(new Event(appearanceChange))
 }

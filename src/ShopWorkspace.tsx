@@ -2,8 +2,9 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { Navigate, NavLink, Route, Routes, useLocation } from 'react-router-dom'
 import {
   BarChart3, Boxes, ChefHat, ChevronLeft, HandCoins, Home,
-  LogOut, Menu, Monitor, Moon, Package, RotateCcw, Settings, ShoppingCart, Smartphone, Store, Sun, Truck, Users, Wallet, X, ShieldCheck,
+  LogOut, Menu, Monitor, Moon, Pause, Play, Package, RotateCcw, Settings, ShoppingCart, Smartphone, Store, Sun, Truck, Users, Wallet, X, ShieldCheck,
 } from 'lucide-react'
+import { setMotionEnabled, useMotionEnabled } from './components/appearance'
 import { StoreMark } from './components/StoreMark'
 import { db } from './data/db'
 import { getActorBoundSupabaseClient, getSupabaseClient } from './supabaseClient'
@@ -151,6 +152,7 @@ export default function ShopWorkspace({ offlineAccess, onOfflineLock }: {
   onOfflineLock?: () => void
 } = {}) {
   const { dark, toggleDark, mode, setMode } = useWorkspaceTheme()
+  const motionEnabled = useMotionEnabled()
   const [store, setStore] = useState<StoreType | null>(null)
   const activeStoreKey = useRef(ACTIVE_STORE_KEY)
   const workspaceUserId = useRef<string | null>(null)
@@ -596,6 +598,11 @@ export default function ShopWorkspace({ offlineAccess, onOfflineLock }: {
                 ))}
               </select>
             )}
+            <button type="button" className="motion-preference ui-button ui-button-secondary w-12 shrink-0 !px-0"
+              aria-label="تقليل الحركة" aria-pressed={!motionEnabled} title={motionEnabled ? 'تقليل الحركة' : 'تشغيل الحركة'}
+              onClick={() => setMotionEnabled(!motionEnabled)}>
+              {motionEnabled ? <Pause size={18} aria-hidden="true" /> : <Play size={18} aria-hidden="true" />}
+            </button>
             <button type="button" onClick={toggleDark} aria-label={dark ? "تفعيل الوضع النهاري" : "تفعيل الوضع الليلي"} aria-pressed={dark} title={dark ? "الوضع النهاري" : "الوضع الليلي"} className="ui-button ui-button-secondary w-12 shrink-0 !px-0">{dark ? <Sun size={18} aria-hidden="true" /> : <Moon size={18} aria-hidden="true" />}</button>
             {!offlineAccess && canOpenWorkspaceRoute(store.role, '/settings') && <NavLink to="/settings" aria-label="إعدادات المحل" className="ui-button ui-button-secondary !px-3 text-xs">
               <Settings size={16} aria-hidden="true" /><span className="hidden sm:inline">الإعدادات</span>
