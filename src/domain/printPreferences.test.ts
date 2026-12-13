@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { DEFAULT_PRINT_PREFERENCES, buildA4StatementPrintCss, buildReceiptPrintCss, getPrintPreferences, savePrintPreferences } from './printPreferences'
+import { DEFAULT_PRINT_PREFERENCES, buildA4StatementPrintCss, buildReceiptPrintCss, getPrintPreferences, savePrintPreferences, receiptFooter, defaultReceiptFooter } from './printPreferences'
 const originalLocalStorage = globalThis.localStorage
 beforeEach(() => {
   const values = new Map<string, string>()
@@ -35,5 +35,29 @@ describe('device print preferences', () => {
     expect(css).toContain('@page { size: A4 portrait; margin: 12mm; }')
     expect(css).toContain('display: table-header-group')
     expect(css).toContain('break-inside: avoid')
+  })
+})
+
+describe('customer receipt footer', () => {
+  it('preserves the old defaults for each activity and permits an intentionally empty footer', () => {
+    expect(receiptFooter(getPrintPreferences('shop'),defaultReceiptFooter('grocery'))).toBe('شكراً لتعاملكم معنا')
+    expect(defaultReceiptFooter('restaurant')).toBe('شكراً لزيارتكم')
+    expect(defaultReceiptFooter('pharmacy')).toBe('')
+    savePrintPreferences('shop',{...DEFAULT_PRINT_PREFERENCES,receiptFooter:''})
+    expect(receiptFooter(getPrintPreferences('shop'),'default')).toBe('')
+  })
+  it('persists a validated footer for one store without changing width, font or other stores', () => {
+    savePrintPreferences('shop',{paperWidth:'58mm',fontSize:'large',receiptFooter:'  أهلاً بكم  '})
+    expect(getPrintPreferences('shop')).toEqual({paperWidth:'58mm',fontSize:'large',receiptFooter:'أهلاً بكم'})
+    expect(getPrintPreferences('other')).toEqual(DEFAULT_PRINT_PREFERENCES)
+    expect(()=>savePrintPreferences('shop',{...DEFAULT_PRINT_PREFERENCES,receiptFooter:'x'.repeat(121)})).toThrow()
+    expect(()=>savePrintPreferences('shop',{...DEFAULT_PRINT_PREFERENCES,receiptFooter:'line\nline'})).toThrow()
+    expect(getPrintPreferences('shop').receiptFooter).toBe('أهلاً بكم')
+    savePrintPreferences('shop',DEFAULT_PRINT_PREFERENCES)
+    expect(getPrintPreferences('shop')).toEqual(DEFAULT_PRINT_PREFERENCES)
+  })
+  it('ignores malformed stored footer values rather than hiding the legacy default', () => {
+    localStorage.setItem('daftar-print-preferences-v1:shop',JSON.stringify({...DEFAULT_PRINT_PREFERENCES,receiptFooter:42}))
+    expect(receiptFooter(getPrintPreferences('shop'),'default')).toBe('default')
   })
 })
