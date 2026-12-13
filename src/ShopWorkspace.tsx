@@ -653,7 +653,7 @@ export default function ShopWorkspace({ offlineAccess, onOfflineLock }: {
               <Route path="/reports" element={<ReportsScreen store={store} />} />
               <Route path="/employees" element={offlineAccess ? <Navigate to="/" replace /> : <EmployeesScreen store={store} />} />
               <Route path="/staff-invitations" element={offlineAccess || !workspaceUserId.current ? <Navigate to="/" replace /> : <StaffInvitationsPanel userId={workspaceUserId.current} onChanged={()=>window.location.reload()} />} />
-              <Route path="/settings" element={offlineAccess ? <Navigate to="/" replace /> : <SettingsScreen store={store} authorizedStores={availableStores} themeMode={mode} onThemeChange={setMode} onMembershipChanged={()=>window.location.reload()} onStoreChange={(next) => {
+              <Route path="/settings" element={offlineAccess ? <Navigate to="/" replace /> : <SettingsScreen store={store} authorizedStores={availableStores} themeMode={mode} onThemeChange={setMode} layoutMode={layoutMode} onLayoutModeChange={setLayoutMode} onSignOut={()=>void handleSignOut()} onMembershipChanged={()=>window.location.reload()} onStoreChange={(next) => {
                 const authorized = availableStores.find(item => item.id === next.id)
                 if (!authorized) return
                 setStore(authorized)
