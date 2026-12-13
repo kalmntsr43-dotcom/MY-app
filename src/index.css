@@ -666,7 +666,7 @@ input:focus, select:focus, textarea:focus {
   letter-spacing: .01em;
 }
 :root.dark :is(.page-products,.page-inventory,.page-purchases,.page-debt,.page-cash,.page-reports,.page-returns,.page-settings) article:hover {
-  border-color: rgba(255,195,154,.28);
+  border-color: var(--ds-line);
 }
 @media (max-width: 639px) {
   :is(.page-products,.page-inventory,.page-purchases,.page-debt,.page-cash,.page-reports,.page-returns,.page-settings) {
@@ -2272,4 +2272,24 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
     animation:page-enter var(--motion-transition) cubic-bezier(.2,.75,.25,1) both;
   }
   :root:not([data-motion="off"]) .report-cash-bar { transition-property:width; transition-duration:var(--motion-transition); }
+}
+
+/* Compact storefront identity shared by existing workspace screens.
+   Only presentation: no route, form, transaction or print layout changes. */
+@media screen {
+  #workspace-content :is(.page-products,.page-inventory,.page-purchases,.page-debt,.page-cash,.page-reports,.page-returns,.page-settings,.quick-sale-page,.restaurant-premium-page,.employees-premium-page) {
+    --radius-card:18px;
+  }
+  #workspace-content :is(.page-products,.page-inventory,.page-purchases,.page-debt,.page-cash,.page-reports,.page-returns,.page-settings,.quick-sale-page,.restaurant-premium-page,.employees-premium-page) .ui-depth-icon {
+    border-radius:12px;
+    background:var(--face);
+    box-shadow:none;
+  }
+  #workspace-content :is(.page-products,.page-inventory,.page-purchases,.page-debt,.page-cash,.page-returns,.page-settings,.employees-premium-page) .premium-page-header,
+  #workspace-content .page-reports .report-heading {
+    border-radius:18px;
+  }
+  #workspace-content .restaurant-premium-page .restaurant-premium-header {
+    border-radius:18px;
+  }
 }
