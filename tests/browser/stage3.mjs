@@ -102,7 +102,7 @@ try {
   await page.getByRole('status').filter({hasText:'تم تسديد دين العميل'}).waitFor()
   await paymentForm.getByLabel('نوع الحساب',{exact:true}).selectOption('supplier')
   await paymentForm.getByLabel('المورد',{exact:true}).selectOption('stage4-supplier')
-  await page.getByText('رصيد افتتاحي',{exact:true}).waitFor()
+  await page.locator('table').getByText('رصيد مستقل بلا فاتورة',{exact:true}).first().waitFor()
   await paymentForm.getByLabel('مبلغ التسديد · ر.ي').fill('40')
   await page.getByRole('button',{name:'تسديد',exact:true}).click()
   await page.getByRole('status').filter({hasText:'تم تسديد دين المورد'}).waitFor()
@@ -147,5 +147,64 @@ try {
     throw error
   }
   await context.close()
+
+  // Separate storage from the existing accounting acceptance journey.
+  const clarity = await browser.newContext({viewport:{width:390,height:844}})
+  const view = await clarity.newPage()
+  try {
+    const failures=[]
+    view.on('pageerror',error=>failures.push(error.message))
+    await view.goto('http://127.0.0.1:4173/tests/browser/')
+    await view.waitForFunction(()=>typeof window.stage3Snapshot==='function')
+    await view.getByRole('link',{name:'اختبار الرئيسية',exact:true}).click()
+    const attention=view.locator('.home-summary-row').filter({hasText:'أصناف تحتاج متابعة'})
+    await attention.waitFor()
+    assert.match(await attention.innerText(),/0 ناقصة · 0 نافدة/)
+    // Commit a stock projection update in the isolated DB while Home remains mounted.
+    await view.evaluate(async()=>{
+      const {db}=await import('/src/data/db.ts')
+      await db.products.update('stage3-product',{quantity:0,stockValue:0})
+    })
+    await attention.getByText('0 ناقصة · 1 نافدة',{exact:false}).waitFor()
+    await attention.getByRole('link',{name:'مراجعة النواقص'}).click()
+    await view.getByRole('button',{name:'تحتاج متابعة · 1',exact:true}).waitFor()
+    await view.getByText('نفد المخزون',{exact:true}).waitFor()
+
+    await view.getByRole('link',{name:'اختبار الإعدادات',exact:true}).click()
+    await view.getByLabel('إظهار التفاصيل المالية والمخزون المتقدمة').check()
+    await view.getByRole('link',{name:'اختبار الرئيسية',exact:true}).click()
+    await view.waitForFunction(()=>document.querySelector('.dashboard-advanced-details')?.open===true)
+    await view.getByRole('link',{name:'اختبار التقارير',exact:true}).click()
+    await view.getByRole('button',{name:'إعدادات التقرير'}).click()
+    assert.equal(await view.getByLabel('عرض التفاصيل المالية والمخزون المتقدمة').isChecked(),true)
+    await view.getByLabel('عرض التفاصيل المالية والمخزون المتقدمة').uncheck()
+    await view.getByRole('link',{name:'اختبار الإعدادات',exact:true}).click()
+    assert.equal(await view.getByLabel('إظهار التفاصيل المالية والمخزون المتقدمة').isChecked(),false)
+    assert.equal(await view.evaluate(()=>localStorage.getItem('daftar-report-details-v1:stage3-browser')),'false')
+
+    await view.getByRole('link',{name:'اختبار الديون',exact:true}).click()
+    await view.getByRole('button',{name:'إضافة دين',exact:true}).first().click()
+    const modal=view.getByRole('dialog',{name:'إضافة دين مستقل'})
+    await modal.getByRole('button',{name:'تسجيل شخص جديد',exact:true}).click()
+    await modal.getByLabel('اسم الشخص الجديد').fill('شخص اختبار مستقل')
+    await modal.getByRole('button',{name:'حفظ واختيار الشخص'}).click()
+    await view.waitForFunction(()=>document.querySelectorAll('#opening-debt select')[1]?.selectedOptions[0]?.textContent?.includes('شخص اختبار مستقل'))
+    const before=await view.evaluate(()=>window.stage3Snapshot())
+    await modal.getByLabel('المبلغ · ر.ي').fill('75')
+    await modal.getByRole('button',{name:'حفظ الدين',exact:true}).click()
+    await modal.getByRole('status').filter({hasText:'تم تسجيل الدين'}).waitFor()
+    const after=await view.evaluate(()=>window.stage3Snapshot())
+    for(const key of ['sales','purchases','product','movements','cash','cashMovements','payments','closes']) assert.deepEqual(after[key],before[key],key)
+    const result=await view.evaluate(async()=>{
+      const {db}=await import('/src/data/db.ts')
+      const person=await db.customers.where('storeId').equals('stage3-browser').filter(row=>row.name==='شخص اختبار مستقل').first()
+      return {balance:person?.balance,debt:await db.debts.where('storeId').equals('stage3-browser').filter(row=>row.partyId===person?.id).first()}
+    })
+    assert.equal(result.balance,75)
+    assert.equal(result.debt.originalAmount,75)
+    assert.equal(result.debt.referenceId,'stage3-browser')
+    assert.deepEqual(failures,[])
+    console.log('Stage 3 clarity passed: live stock update, disjoint stock filters, shared report preference, inline contact and independent debt without cash or stock movements.')
+  } finally { await clarity.close() }
   console.log('Stage 3 and 4 browser journey passed: actual screens, duplicate submission, inventory, expense, withdrawal, customer and supplier payments, statement opening balance, CSV, close and rollback.')
 } finally { await browser.close() }

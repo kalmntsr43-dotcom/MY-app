@@ -40,8 +40,8 @@ export function InventoryScreen({ store }: Props) {
   const [selectedCategory, setSelectedCategory] = useState('الكل')
   const [stockParams, setStockParams] = useSearchParams()
   const requestedFilter = stockParams.get('stock')
-  const stockFilter = requestedFilter === 'low' || requestedFilter === 'empty' ? requestedFilter : 'all'
-  function setStockFilter(filter: 'all' | 'low' | 'empty') {
+  const stockFilter = requestedFilter === 'low' || requestedFilter === 'empty' || requestedFilter === 'attention' ? requestedFilter : 'all'
+  function setStockFilter(filter: 'all' | 'low' | 'empty' | 'attention') {
     const next = new URLSearchParams(stockParams)
     if (filter === 'all') next.delete('stock')
     else next.set('stock', filter)
@@ -193,12 +193,11 @@ export function InventoryScreen({ store }: Props) {
     setRecoveryReady(false)
     setRecoveryRevision(value => value + 1)
   }
-  const emptyStockCount = products.filter((product) => (inventorySummary.byProductId.get(product.id)?.quantity ?? product.quantity) <= 0).length
+  const emptyStockCount = inventorySummary.outOfStockProductCount
   const displayedProducts = visibleProducts.filter((product) => {
     const stock = inventorySummary.byProductId.get(product.id)
-    const quantity = stock?.quantity ?? product.quantity
     return product.name.toLocaleLowerCase().includes(stockQuery.trim().toLocaleLowerCase())
-      && (stockFilter === 'all' || (stockFilter === 'low' && Boolean(stock?.isLowStock)) || (stockFilter === 'empty' && quantity <= 0))
+      && (stockFilter === 'all' || (stockFilter === 'low' && Boolean(stock?.isLowStock)) || (stockFilter === 'empty' && Boolean(stock?.isOutOfStock)) || (stockFilter === 'attention' && Boolean(stock?.isLowStock || stock?.isOutOfStock)))
   })
 
   async function count() {
@@ -280,7 +279,7 @@ export function InventoryScreen({ store }: Props) {
           <p className="mt-1 text-2xl font-bold">{loading || loadError ? '—' : products.length.toLocaleString('en-US')}</p>
         </article>
         <article className="inventory-overview-card inventory-overview-card--attention rounded-2xl border border-notice-200 bg-notice-50 p-5 dark:border-notice-900 dark:bg-notice-950/30">
-          <div className="flex items-center gap-2"><DepthIcon icon={AlertTriangle} kind="credit" size="metric" /><p className="text-sm text-notice-800 dark:text-notice-200">أصناف تحتاج إعادة طلب</p></div>
+          <div className="flex items-center gap-2"><DepthIcon icon={AlertTriangle} kind="credit" size="metric" /><p className="text-sm text-notice-800 dark:text-notice-200">أصناف ناقصة (غير نافدة)</p></div>
           <p className="mt-1 text-2xl font-bold text-notice-800 dark:text-notice-200">{loading || loadError ? '—' : lowStockCount.toLocaleString('en-US')}</p>
         </article>
         <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-ds-surface-soft">
@@ -321,8 +320,8 @@ export function InventoryScreen({ store }: Props) {
                 <input type="search" value={stockQuery} onChange={(event) => setStockQuery(event.target.value)} placeholder="اسم الصنف" className="ui-field mt-2" />
               </label>
               <div role="group" className="flex flex-wrap gap-2" aria-label="حالة المخزون">
-                {([{ id: 'all', label: 'الكل' }, { id: 'low', label: 'تحتاج إعادة طلب' }, { id: 'empty', label: 'نفد المخزون' }] as const).map((filter) => (
-                  <button key={filter.id} type="button" aria-pressed={stockFilter === filter.id} onClick={() => setStockFilter(filter.id)} className={`ui-button text-sm ${stockFilter === filter.id ? 'ui-button-primary' : 'ui-button-secondary'}`}>{filter.label}{filter.id === 'empty' ? ` · ${emptyStockCount}` : ''}</button>
+                {([{ id: 'all', label: 'الكل' }, { id: 'attention', label: 'تحتاج متابعة' }, { id: 'low', label: 'ناقصة' }, { id: 'empty', label: 'نفد المخزون' }] as const).map((filter) => (
+                  <button key={filter.id} type="button" aria-pressed={stockFilter === filter.id} onClick={() => setStockFilter(filter.id)} className={`ui-button text-sm ${stockFilter === filter.id ? 'ui-button-primary' : 'ui-button-secondary'}`}>{filter.label}{filter.id === 'empty' ? ` · ${emptyStockCount}` : filter.id === 'low' ? ` · ${lowStockCount}` : filter.id === 'attention' ? ` · ${inventorySummary.attentionProductCount}` : ''}</button>
                 ))}
               </div>
               <p className="text-xs text-slate-500">يمكن الجمع بين التصنيف والبحث وحالة المخزون.</p>
@@ -342,6 +341,7 @@ export function InventoryScreen({ store }: Props) {
                   <h3 className="flex items-center gap-3 font-bold"><CategoryIcon name={product.category} />{product.name}</h3>
                   <p className="mt-2 text-lg">{quantity.toLocaleString('en-US')} {unitLabel(product.unit)}</p>
                   {hasVariants && <p className="mt-1 text-xs text-slate-500">{stock?.variantCount} خيار نشط · قيمة المخزون {formatMoney(stock?.stockValue ?? 0)}</p>}
+                  {stock?.isOutOfStock && <p className="mt-1 text-sm font-bold text-[var(--danger)]">نفد المخزون</p>}
                   {stock?.isLowStock && <p className="mt-1 text-sm font-bold text-[var(--warning)]">تنبيه نقص المخزون{hasVariants ? ` · ${stock.lowStockVariantCount} خيار يحتاج إعادة طلب` : ''}</p>}
                 </article>
               )

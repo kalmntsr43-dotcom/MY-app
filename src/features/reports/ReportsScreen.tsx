@@ -1,6 +1,7 @@
 import { FeatureTitle } from '../../components/ui'
 import { TrendChart } from './TrendChart'
 import { useEffect, useState } from 'react'
+import { useReportDetails } from '../../components/reportDetails'
 import { AlertTriangle, ArrowDownLeft, ArrowUpLeft, Banknote, Download, Package, Settings2, TrendingUp, Wallet } from 'lucide-react'
 import { buildStoreReport, getPreviousReportRange, type ReportPeriod, type ReportRange } from '../../domain/reports'
 import { adenDateKey } from '../../domain/ledger'
@@ -38,15 +39,10 @@ export function ReportsScreen({ store }: Props) {
   const [actionErrorState, setActionErrorState] = useState<{ key: string; message: string } | null>(null)
   const [refreshKey, setRefreshKey] = useState(0)
   const [visibleTrend, setVisibleTrend] = useState({ sales: true, expenses: true, profit: false })
-  const [showAdvancedReports, setShowAdvancedReports] = useState(() => {
-    try { return window.localStorage.getItem('daftar-report-details-v1:' + store.id) === 'true' } catch { return false }
-  })
+  const [showAdvancedReports, setShowAdvancedReports] = useReportDetails(store.id)
   const [reportOptionsOpen, setReportOptionsOpen] = useState(false)
   const [trendDetailsOpen, setTrendDetailsOpen] = useState(false)
   const [trendSelection, setTrendSelection] = useState<{ request: string; key: string } | null>(null)
-  useEffect(() => {
-    try { window.localStorage.setItem('daftar-report-details-v1:' + store.id, String(showAdvancedReports)) } catch { /* Keep the report usable when storage is unavailable. */ }
-  }, [store.id, showAdvancedReports])
   const customStart = customRange.start
   const customEnd = customRange.end
   const requestKey = [store.id, store.role, store.syncStatus ?? '', period, customStart, customEnd, refreshKey].join('|')

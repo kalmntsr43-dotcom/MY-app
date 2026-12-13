@@ -1,3 +1,4 @@
+import stockSource from '../inventory/inventorySummary?raw'
 import { describe, expect, it } from 'vitest'
 import { summarizeCatalogStock } from './ProductsScreen'
 
@@ -59,11 +60,11 @@ describe('تحسين كتالوج المتاجر غير المطاعم', () => {
   })
 
   it('counts only active products and distinguishes low stock from zero stock', () => {
-    expect(source).toContain('products.filter((product) => !product.archived)')
-    expect(source).toContain('product.quantity > 0 && (variantParents.has(product.id) ? lowVariantParents.has(product.id) : product.quantity <= product.reorderLevel)')
-    expect(source).toContain('variant.quantity <= variant.reorderLevel')
-    expect(source).toContain('filter(variant => !variant.archived)')
-    expect(source).toContain('active.filter((product) => product.quantity <= 0)')
+    expect(stockSource).toContain('products.filter(product => !product.archived)')
+    expect(stockSource).toContain('product.quantity > 0 && (variantParents.has(product.id) ? lowVariantParents.has(product.id) : product.quantity <= product.reorderLevel)')
+    expect(stockSource).toContain('variant.quantity <= variant.reorderLevel')
+    expect(stockSource).toContain('filter(variant => !variant.archived)')
+    expect(stockSource).toContain('active.filter(product => product.quantity <= 0)')
   })
 
   it('keeps the restaurant barcode scanner section in its original expanded layout', () => {
@@ -81,8 +82,8 @@ describe('تحسين كتالوج المتاجر غير المطاعم', () => {
 
 describe('ملخص الكتالوج عند عرض الأرشيف', () => {
   it('keeps archived products out of active, low-stock and out-of-stock totals', () => {
-    expect(source).toContain('archived: products.filter((product) => product.archived).length')
-    expect(source).toContain('const active = products.filter((product) => !product.archived)')
+    expect(stockSource).toContain('archived: products.length - active.length')
+    expect(stockSource).toContain('const active = products.filter(product => !product.archived)')
     expect(source).toContain('checked={showArchived}')
   })
 })

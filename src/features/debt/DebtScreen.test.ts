@@ -32,7 +32,7 @@ describe('direct debt transfer form', () => {
   it('exposes the existing account action and renders the form only for authorized roles', () => {
     expect(screen).toContain("onClick={() => openDebtFor('customer', customer.id)}")
     expect(screen).toContain('{supplierAccess && <OpeningDebtForm')
-    expect(screen).toContain("debt.referenceId === store.id ? 'دين سابق / رصيد افتتاحي' : 'دين فاتورة'")
+    expect(screen).toContain("debtSourceLabel(debt, store.id)")
   })
 })
 

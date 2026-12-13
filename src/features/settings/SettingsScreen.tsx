@@ -1,3 +1,4 @@
+import { useReportDetails } from '../../components/reportDetails'
 import { setMotionEnabled, useMotionEnabled } from '../../components/appearance'
 import { DepthIcon } from '../../components/ui'
 import { Sun, Moon, Monitor, Check, Settings, Printer, ShieldCheck, Palette, Store as StoreIcon, Users, MessageCircle, HardDriveDownload } from 'lucide-react'
@@ -39,6 +40,7 @@ interface Props {
 }
 
 export function SettingsScreen({ store, authorizedStores = [store], onStoreChange, onMembershipChanged, themeMode, onThemeChange }: Props) {
+  const [showAdvancedReports, setShowAdvancedReports] = useReportDetails(store.id)
   const [palette, setPalette] = useState(() => document.documentElement.dataset.palette || 'emerald')
   const motion = useMotionEnabled()
   const [largeText, setLargeText] = useState(() => document.documentElement.dataset.textSize === 'large')
@@ -383,6 +385,11 @@ export function SettingsScreen({ store, authorizedStores = [store], onStoreChang
         <div className="appearance-preference"><label htmlFor="appearance-text">تكبير النصوص</label><input id="appearance-text" type="checkbox" checked={largeText} onChange={event => chooseDisplay('textSize', event.target.checked ? 'large' : 'normal')} /></div>
         <button type="button" className="ui-button ui-button-secondary" onClick={() => { choosePalette('emerald'); chooseDisplay('motion','on'); chooseDisplay('textSize','normal'); onThemeChange?.('system') }}>استعادة المظهر الافتراضي</button>
       </details>
+      <section id="report-details-settings" className="ui-surface mt-4 p-4">
+        <h2 className="font-bold">عرض التقارير والملخصات</h2>
+        <div className="appearance-preference mt-3"><label htmlFor="advanced-report-details">إظهار التفاصيل المالية والمخزون المتقدمة</label><input id="advanced-report-details" type="checkbox" checked={showAdvancedReports} onChange={event => setShowAdvancedReports(event.target.checked)} /></div>
+        <p className="mt-2 text-xs text-[var(--ds-muted)]">يطبق الاختيار على الرئيسية والتقارير لهذا المحل على هذا الجهاز. تبقى الملخصات الأساسية متاحة.</p>
+      </section>
       <nav aria-label="أقسام الإعدادات" className="settings-directory">
         {([
           ['#appearance-settings', 'المظهر', Palette, 'brand'],

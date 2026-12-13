@@ -1,16 +1,31 @@
 import type { Product, ProductVariant } from '../../domain/types'
 
+type StockProduct = Pick<Product, 'id' | 'archived' | 'quantity' | 'reorderLevel'>
+type StockVariant = Pick<ProductVariant, 'productId' | 'archived' | 'quantity' | 'reorderLevel'>
+
+export function summarizeCatalogStock(products: StockProduct[], variants: StockVariant[]) {
+  const active = products.filter(product => !product.archived)
+  const activeVariants = variants.filter(variant => !variant.archived)
+  const variantParents = new Set(activeVariants.map(variant => variant.productId))
+  const lowVariantParents = new Set(activeVariants.filter(variant => variant.quantity <= variant.reorderLevel).map(variant => variant.productId))
+  const lowIds = new Set(active.filter(product => product.quantity > 0 && (variantParents.has(product.id) ? lowVariantParents.has(product.id) : product.quantity <= product.reorderLevel)).map(product => product.id))
+  return { lowIds, active: active.length, low: lowIds.size, out: active.filter(product => product.quantity <= 0).length, archived: products.length - active.length }
+}
+
 export interface ProductInventorySummary {
   quantity: number
   stockValue: number
   variantCount: number
   lowStockVariantCount: number
   isLowStock: boolean
+  isOutOfStock: boolean
 }
 
 export interface InventorySummary {
   totalStockValue: number
   lowStockProductCount: number
+  outOfStockProductCount: number
+  attentionProductCount: number
   byProductId: Map<string, ProductInventorySummary>
 }
 
@@ -34,9 +49,10 @@ export function buildInventorySummary(products: Product[], variants: ProductVari
 
   const byProductId = new Map<string, ProductInventorySummary>()
   let totalStockValue = 0
-  let lowStockProductCount = 0
+  const catalog = summarizeCatalogStock(products, variants)
 
   for (const product of products) {
+    if (product.archived) continue
     const productVariants = activeByProduct.get(product.id) ?? []
     // Parent product quantity/value are maintained as the aggregate projection
     // by purchase, sale, return and damage transactions. Adding variant balances
@@ -49,11 +65,8 @@ export function buildInventorySummary(products: Product[], variants: ProductVari
       if (variant.quantity <= variant.reorderLevel) lowStockVariantCount += 1
     }
 
-    const isLowStock = productVariants.length > 0
-      ? lowStockVariantCount > 0
-      : product.quantity <= product.reorderLevel
-
-    if (isLowStock) lowStockProductCount += 1
+    const isLowStock = catalog.lowIds.has(product.id)
+    const isOutOfStock = product.quantity <= 0
     totalStockValue = addSafe(totalStockValue, stockValue, 'إجمالي قيمة المخزون')
     byProductId.set(product.id, {
       quantity,
@@ -61,8 +74,9 @@ export function buildInventorySummary(products: Product[], variants: ProductVari
       variantCount: productVariants.length,
       lowStockVariantCount,
       isLowStock,
+      isOutOfStock,
     })
   }
 
-  return { totalStockValue, lowStockProductCount, byProductId }
+  return { totalStockValue, lowStockProductCount: catalog.low, outOfStockProductCount: catalog.out, attentionProductCount: catalog.low + catalog.out, byProductId }
 }

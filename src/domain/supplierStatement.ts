@@ -1,3 +1,4 @@
+import { debtSourceLabel } from './debtPresentation'
 import { sumSafeIntegers, subtractSafeIntegers, formatMoney } from './money'
 import type { Debt, Payment, PaymentAllocation, Purchase, PurchaseReturn, CashMovement, StockMovement } from './types'
 
@@ -26,7 +27,7 @@ export function buildSupplierStatement(input: {
       if (!money(debt.originalAmount) || !money(debt.remainingAmount) || debt.remainingAmount > debt.originalAmount || debt.settled !== (debt.remainingAmount === 0)) errors.push('بيانات دين غير متطابقة')
       if (!ids.has(debt.referenceId)) {
         if (debt.referenceId !== input.storeId) { errors.push('مصدر دين غير متاح'); continue }
-        add({id:'opening:'+debt.id,dateKey:debt.dateKey,title:'رصيد افتتاحي',detail:'دين قبل بدء استخدام الدفتر',increase:debt.originalAmount,decrease:0,sort:0})
+        add({id:'opening:'+debt.id,dateKey:debt.dateKey,title:debtSourceLabel(debt,input.storeId),detail:'إثبات رصيد بلا فاتورة، دون حركة نقدية جديدة',increase:debt.originalAmount,decrease:0,sort:0})
       }
     }
     for (const purchase of purchases) {

@@ -18,6 +18,8 @@ import { calculatePerKilogramLineTotal } from '../../domain/quantity'
 import { formatMoney, parseIntegerAmount } from '../../domain/money'
 import { db } from '../../data/db'
 import { ChoiceOrCreate } from '../../components/ChoiceOrCreate'
+import { summarizeCatalogStock } from '../inventory/inventorySummary'
+export { summarizeCatalogStock } from '../inventory/inventorySummary'
 
 interface Props {
   store: Store
@@ -105,20 +107,6 @@ const defaultDraft = {
   warranty: '',
 }
 
-export function summarizeCatalogStock(products: Pick<Product, 'id' | 'archived' | 'quantity' | 'reorderLevel'>[], variants: Pick<ProductVariant, 'productId' | 'archived' | 'quantity' | 'reorderLevel'>[]) {
-  const active = products.filter((product) => !product.archived)
-  const activeVariants = variants.filter(variant => !variant.archived)
-  const variantParents = new Set(activeVariants.map(variant => variant.productId))
-  const lowVariantParents = new Set(activeVariants.filter(variant => variant.quantity <= variant.reorderLevel).map(variant => variant.productId))
-  const lowIds = new Set(active.filter(product => product.quantity > 0 && (variantParents.has(product.id) ? lowVariantParents.has(product.id) : product.quantity <= product.reorderLevel)).map(product => product.id))
-  return {
-    lowIds,
-    active: active.length,
-    low: lowIds.size,
-    out: active.filter((product) => product.quantity <= 0).length,
-    archived: products.filter((product) => product.archived).length,
-  }
-}
 
 export function ProductsScreen({ store }: Props) {
   const [products, setProducts] = useState<Product[]>([])
@@ -160,7 +148,7 @@ export function ProductsScreen({ store }: Props) {
     try {
       const [nextProducts, nextVariants] = await Promise.all([
         listProducts(store.id, showArchived),
-        store.activity === 'restaurant' ? Promise.resolve([] as ProductVariant[]) : db.productVariants.where('storeId').equals(store.id).filter(variant => !variant.archived).toArray(),
+        db.productVariants.where('storeId').equals(store.id).filter(variant => !variant.archived).toArray(),
       ])
       if (requestId === reloadSequence.current) { setProducts(nextProducts); setOverviewVariants(nextVariants); setOverviewReady(true) }
     } catch (caught) {
@@ -170,7 +158,7 @@ export function ProductsScreen({ store }: Props) {
     } finally {
       if (requestId === reloadSequence.current) setLoading(false)
     }
-  }, [store.id, store.activity, showArchived])
+  }, [store.id, showArchived])
 
   useEffect(() => {
     void reload()
@@ -743,7 +731,7 @@ export function ProductsScreen({ store }: Props) {
                         {product.cartonBarcode ? ` · باركود الكرتون: ${product.cartonBarcode}` : ''}
                       </p>
                     )}
-                    {(store.activity === 'restaurant' ? product.quantity <= product.reorderLevel : overviewReady && (stockOverview.lowIds.has(product.id) || (!product.archived && product.quantity <= 0))) && <p className="mt-1 text-sm font-bold text-notice-700">تنبيه نقص المخزون</p>}
+                    {!product.archived && (product.quantity <= 0 || (overviewReady && stockOverview.lowIds.has(product.id))) && <p className="mt-1 text-sm font-bold text-notice-700">{product.quantity <= 0 ? 'نفد المخزون' : 'تنبيه نقص المخزون'}</p>}
                   </div>
                   <div className="catalog-actions">
                     <button type="button" className="ui-button ui-button-secondary" onClick={() => openEdit(product)}>تعديل</button>

@@ -1,4 +1,7 @@
 import { useEffect, useState } from 'react'
+import { liveQuery } from 'dexie'
+import { adenDateKey } from '../../domain/ledger'
+import { useReportDetails } from '../../components/reportDetails'
 import { Link, NavLink } from 'react-router-dom'
 import { ArrowLeft, ChevronDown, CircleDollarSign, ChevronLeft, HandCoins, Package, ShoppingCart, TrendingUp, Wallet, CalendarDays } from 'lucide-react'
 import { DayLedgerArt, OperationArt } from './DayArtwork'
@@ -26,12 +29,13 @@ interface DashboardData {
   supplierDebt: number
   productCount: number
   lowStock: number
+  emptyStock: number
   topProduct: string
 }
 
 const emptyData: DashboardData = {
   grossSales: 0, sales: 0, profit: 0, profitAvailable: false, cash: 0, customerDebt: 0, supplierDebt: 0,
-  productCount: 0, lowStock: 0, topProduct: '',
+  productCount: 0, lowStock: 0, emptyStock: 0, topProduct: '',
 }
 
 export function HomeDashboard({ store }: Props) {
@@ -39,11 +43,23 @@ export function HomeDashboard({ store }: Props) {
   const actions = dailyActions(store)
   const canViewSummary = canOpenWorkspaceRoute(store.role, '/reports')
   const [data, setData] = useState<DashboardData>(emptyData)
-  const [loading, setLoading] = useState(true)
+  const [isLoading, setLoading] = useState(true)
+  const [loadedScope, setLoadedScope] = useState('')
   const [error, setError] = useState('')
   const [showHints, setShowHints] = useState(false)
   const [today, setToday] = useState(() => dayLabel.format(new Date()))
   const [reloadKey, setReloadKey] = useState(0)
+  const [dayKey, setDayKey] = useState(adenDateKey)
+  const [showAdvancedReports, setShowAdvancedReports] = useReportDetails(store.id)
+  const scope = `${store.id}:${store.role}:${dayKey}:${reloadKey}`
+  const loading = isLoading || loadedScope !== scope
+
+  useEffect(() => {
+    const checkDay = () => setDayKey(adenDateKey())
+    const interval = window.setInterval(checkDay, 30_000)
+    document.addEventListener('visibilitychange', checkDay)
+    return () => { window.clearInterval(interval); document.removeEventListener('visibilitychange', checkDay) }
+  }, [])
 
   useEffect(() => {
     if (!canViewSummary) return
@@ -51,16 +67,17 @@ export function HomeDashboard({ store }: Props) {
     setLoading(true)
     setData(emptyData)
     setError('')
-    Promise.all([
+    const subscription = liveQuery(() => Promise.all([
       buildStoreReport(store.id, 'today'),
       db.transaction('r', [db.products, db.productVariants], async () => {
         const [products, variants] = await Promise.all([
           db.products.where('storeId').equals(store.id).filter((item) => !item.archived).toArray(),
           db.productVariants.where('storeId').equals(store.id).toArray(),
         ])
-        return { productCount: products.length, lowStock: buildInventorySummary(products, variants).lowStockProductCount }
+        const summary = buildInventorySummary(products, variants)
+        return { productCount: products.length, lowStock: summary.lowStockProductCount, emptyStock: summary.outOfStockProductCount }
       }),
-    ]).then(([report, inventory]) => {
+    ])).subscribe({ next: ([report, inventory]) => {
       if (!active) return
       setToday(dayLabel.format(new Date(report.range.start + 'T12:00:00Z')))
       setData({
@@ -73,16 +90,17 @@ export function HomeDashboard({ store }: Props) {
         supplierDebt: report.currentSupplierDebt,
         productCount: inventory.productCount,
         lowStock: inventory.lowStock,
+        emptyStock: inventory.emptyStock,
         topProduct: report.productQuantities[0]?.name ?? '',
       })
       setError('')
-    }).catch((caught: unknown) => {
-      if (active) setError(caught instanceof Error ? caught.message : 'تعذر تحميل ملخص المحل')
-    }).finally(() => {
-      if (active) setLoading(false)
-    })
-    return () => { active = false }
-  }, [store.id, reloadKey, canViewSummary])
+      setLoadedScope(scope)
+      setLoading(false)
+    }, error: (caught: unknown) => {
+      if (active) { setError(caught instanceof Error ? caught.message : 'تعذر تحميل ملخص المحل'); setLoadedScope(scope); setLoading(false) }
+    } })
+    return () => { active = false; subscription.unsubscribe() }
+  }, [store.id, canViewSummary, scope])
 
   const cards = [
     { label: 'مبيعات اليوم', value: formatMoney(data.grossSales), hint: 'إجمالي المبيعات', icon: ShoppingCart },
@@ -90,7 +108,7 @@ export function HomeDashboard({ store }: Props) {
     { label: 'رصيد الصندوق الحالي', value: formatMoney(data.cash), hint: 'الرصيد المسجل في الصندوق', icon: Wallet },
     { label: 'ديون العملاء', value: formatMoney(data.customerDebt), hint: 'مبالغ لم تُحصّل بعد', icon: HandCoins },
     { label: 'مستحقات الموردين', value: formatMoney(data.supplierDebt), hint: 'مبالغ متبقية للموردين', icon: CircleDollarSign },
-    { label: 'أصناف تحتاج متابعة', value: String(data.lowStock), hint: `من أصل ${data.productCount} صنف نشط`, icon: Package },
+    { label: 'أصناف تحتاج متابعة', value: String(data.lowStock + data.emptyStock), hint: `${data.lowStock} ناقصة · ${data.emptyStock} نافدة · من أصل ${data.productCount} صنف نشط`, icon: Package },
   ]
 
   const [salesCard, ...balances] = cards.filter(card =>
@@ -160,20 +178,20 @@ export function HomeDashboard({ store }: Props) {
           <div className="home-summary-panel">
             {balances.map(card => {
               const Icon = card.icon
-              const isAttention = card.label === 'أصناف تحتاج متابعة' && data.lowStock > 0
+              const isAttention = card.label === 'أصناف تحتاج متابعة' && data.lowStock + data.emptyStock > 0
               return (
                 <article key={card.label} className="home-summary-row" data-attention={isAttention || undefined}>
                   <div className="home-summary-label"><Icon size={20} aria-hidden="true" />{card.label}</div>
                   <strong className="home-summary-value"><bdi>{card.value}</bdi></strong>
                   <p className="home-summary-hint">{card.hint}</p>
-                  {card.label === 'أصناف تحتاج متابعة' && data.lowStock > 0 && (
-                    <NavLink to="/inventory?stock=low" className="home-summary-link">مراجعة النواقص <ChevronLeft size={16} aria-hidden="true" /></NavLink>
+                  {card.label === 'أصناف تحتاج متابعة' && data.lowStock + data.emptyStock > 0 && (
+                    <NavLink to="/inventory?stock=attention" className="home-summary-link">مراجعة النواقص <ChevronLeft size={16} aria-hidden="true" /></NavLink>
                   )}
                 </article>
               )
             })}
           </div>
-            <details className="dashboard-advanced-details group ui-surface rounded-2xl">
+            <details className="dashboard-advanced-details group ui-surface rounded-2xl" open={showAdvancedReports} onToggle={event => { if (event.currentTarget.open !== showAdvancedReports) setShowAdvancedReports(event.currentTarget.open) }}>
               <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 rounded-2xl px-4 py-3 text-sm font-bold text-[var(--ds-ink)] transition hover:bg-[var(--control-soft)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--control-focus)]">
                 <span>تفاصيل إضافية لمن يحتاجها</span>
                 <ChevronDown size={18} className="dashboard-details-chevron shrink-0 text-slate-400 group-open:rotate-180" aria-hidden="true" />

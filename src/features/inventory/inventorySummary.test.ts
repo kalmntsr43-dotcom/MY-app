@@ -30,7 +30,7 @@ describe('ملخص مخزون المنتجات ذات الخيارات', () => {
     expect(summary.totalStockValue).toBe(600)
     expect(summary.lowStockProductCount).toBe(1)
     expect(summary.byProductId.get('p1')).toEqual({
-      quantity: 6, stockValue: 600, variantCount: 2, lowStockVariantCount: 1, isLowStock: true,
+      quantity: 6, stockValue: 600, variantCount: 2, lowStockVariantCount: 1, isLowStock: true, isOutOfStock: false,
     })
   })
 
@@ -58,4 +58,16 @@ describe('ملخص مخزون المنتجات ذات الخيارات', () => {
     const another = { ...product, id: 'p2', stockValue: 1 }
     expect(() => buildInventorySummary([invalid, another], [])).toThrow('إجمالي قيمة المخزون')
   })
+})
+
+it('classifies active positive shortages and empty stock separately, including variants and archived rows', () => {
+  const items = [{...product,id:'empty'}, {...product,id:'low',quantity:1}, {...product,id:'healthy',quantity:8}, {...product,id:'archived',archived:true}]
+  const summary=buildInventorySummary(items, [])
+  expect(summary.lowStockProductCount).toBe(1)
+  expect(summary.outOfStockProductCount).toBe(1)
+  expect(summary.attentionProductCount).toBe(2)
+  expect(summary.byProductId.get('empty')).toMatchObject({isLowStock:false,isOutOfStock:true})
+  expect(summary.byProductId.has('archived')).toBe(false)
+  const mixed=buildInventorySummary([{...product,quantity:5}], [variant({id:'v1',quantity:5}),variant({id:'v2',quantity:0})])
+  expect(mixed.byProductId.get('p1')).toMatchObject({isLowStock:true,isOutOfStock:false})
 })

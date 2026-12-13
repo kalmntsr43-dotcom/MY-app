@@ -84,10 +84,13 @@ describe('phase 11 home dashboard experience', () => {
 
 describe('direct inventory and restaurant gateway destinations', () => {
   it('links low stock to a filter backed by the shared variant-aware inventory summary', () => {
-    expect(dashboard).toContain('to="/inventory?stock=low"')
-    expect(dashboard).toContain('buildInventorySummary(products, variants).lowStockProductCount')
+    expect(dashboard).toContain('to="/inventory?stock=attention"')
+    expect(dashboard).toContain('const summary = buildInventorySummary(products, variants)')
     expect(inventory).toContain("stockParams.get('stock')")
     expect(inventory).toContain("stockFilter === 'low' && Boolean(stock?.isLowStock)")
+    expect(inventory).toContain("stockFilter === 'attention' && Boolean(stock?.isLowStock || stock?.isOutOfStock)")
+    expect(dashboard).toContain('liveQuery(() => Promise.all([')
+    expect(dashboard).toContain('subscription.unsubscribe()')
   })
 
   it('routes kitchen and menu shortcuts to actual tabs and rejects menu access for cashiers', () => {
