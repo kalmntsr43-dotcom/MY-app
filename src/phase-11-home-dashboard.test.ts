@@ -23,7 +23,7 @@ describe('phase 11 home dashboard experience', () => {
     expect(dashboard.match(/id: 'sale'/g)).toHaveLength(1)
   })
 
-  it('shows daily operations first and keeps all shortcuts permission-filtered', () => {
+  it('shows the live summary first and keeps all shortcuts permission-filtered', () => {
     for (const route of ['/pos', '/pos?payment=credit', '/debts#collect-payment', '/debts#opening-debt', '/reports', '/cash#record-expense', '/cash#close-day', '/purchases#purchase-items', '/returns#record-return', '/products', '/inventory']) {
       expect(dashboard).toContain(`to: '${route}'`)
     }
@@ -31,7 +31,9 @@ describe('phase 11 home dashboard experience', () => {
     expect(dashboard).toContain('canManageSuppliers(store.role)')
     expect(dashboard).toContain('grossSales: report.grossSales')
     expect(dashboard).toContain('aria-labelledby="today-summary-title"')
-    expect(dashboard.indexOf('aria-labelledby="work-shortcuts-title"')).toBeLessThan(dashboard.indexOf('aria-labelledby="today-summary-title"'))
+    expect(dashboard.indexOf('aria-labelledby="today-summary-title"')).toBeLessThan(dashboard.indexOf('aria-labelledby="work-shortcuts-title"'))
+    expect(dashboard.indexOf('aria-label="ملخص حركة اليوم"')).toBeLessThan(dashboard.indexOf('aria-labelledby="work-shortcuts-title"'))
+    expect(dashboard.indexOf('aria-labelledby="work-shortcuts-title"')).toBeLessThan(dashboard.indexOf('<details className="dashboard-advanced-details'))
   })
 
   it('announces loading state accessibly without changing report calculations', () => {
@@ -58,12 +60,14 @@ describe('phase 11 home dashboard experience', () => {
     expect(dashboard).toContain('لم تُسجّل مبيعات صافية اليوم بعد')
   })
 
-  it('keeps the three most useful figures visible and puts advanced figures behind an opt-in disclosure', () => {
+  it('shows sales and four live figures, with supplier dues and detail reports on demand', () => {
     expect(dashboard).toContain('ملخص حركة اليوم')
-    expect(dashboard).toContain("['مبيعات اليوم', 'رصيد الصندوق الحالي', 'أصناف تحتاج متابعة']")
+    expect(dashboard).toContain("['مبيعات اليوم', 'الربح التقديري اليوم', 'رصيد الصندوق الحالي', 'ديون العملاء', 'أصناف تحتاج متابعة']")
     expect(dashboard).toContain('<details className="dashboard-advanced-details')
     expect(dashboard).toContain('تفاصيل إضافية لمن يحتاجها')
-    expect(dashboard).toContain("['الربح التقديري اليوم', 'ديون العملاء', 'مستحقات الموردين']")
+    expect(dashboard).toContain("card.label === 'مستحقات الموردين'")
+    expect(dashboard).toContain('data.profitAvailable ? formatMoney(data.profit) : \'غير متاح\'')
+    expect(dashboard).toContain('data.sales / data.grossSales * 100')
     expect(dashboard).toContain('فتح التقارير التفصيلية')
   })
 
