@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { resolveRestaurantAttempt, prepareRestaurantAttempt, readRestaurantAttempt, prepareSettlementAttempt, readSettlementAttempt, repriceRestaurantLines } from './restaurantSubmission'
+import { decodeRestaurantDraft, resolveRestaurantAttempt, prepareRestaurantAttempt, readRestaurantAttempt, prepareSettlementAttempt, readSettlementAttempt, repriceRestaurantLines } from './restaurantSubmission'
 describe('restaurant order confirmation boundary', () => {
   it('does not create a new key or accept a pending attempt offline', () => {
     const make=vi.fn(()=> 'new-key')
@@ -48,4 +48,14 @@ it('E18 reprices identical items without changing the original draft',()=>{
   expect(repriceRestaurantLines(lines,menu)[0]).toMatchObject({id:'line',quantity:2,unitPriceYer:700,lineTotalYer:1800})
   expect(lines[0].lineTotalYer).toBe(1200)
   expect(()=>repriceRestaurantLines(lines,[])).toThrow()
+})
+
+it('restores only the original validated restaurant draft, without repricing or key changes', () => {
+  const lines=[{id:'line',menuItemId:'item',itemNameSnapshot:'Meal',portionId:'portion',portionLabelSnapshot:'One',quantity:2,unitPriceYer:500,addons:[{addonId:'addon',labelSnapshot:'Extra',unitPriceYer:100}],lineTotalYer:1200}]
+  const pending={key:'original',fingerprint:JSON.stringify({lines,customerLabel:'عميل',tableLabel:'سفري',note:'ملاحظة'})}
+  expect(decodeRestaurantDraft(pending)).toEqual({lines,customerLabel:'عميل',tableLabel:'سفري',note:'ملاحظة'})
+  expect(pending.key).toBe('original')
+  expect(decodeRestaurantDraft({...pending,fingerprint:JSON.stringify({lines,customerLabel:3})})).toEqual({lines,customerLabel:'',tableLabel:'',note:''})
+  expect(()=>decodeRestaurantDraft({...pending,fingerprint:JSON.stringify({lines:[]})})).toThrow()
+  expect(()=>decodeRestaurantDraft({...pending,fingerprint:JSON.stringify({lines:[{...lines[0],lineTotalYer:99}]})})).toThrow()
 })

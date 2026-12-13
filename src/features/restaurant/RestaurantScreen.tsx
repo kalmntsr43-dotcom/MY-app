@@ -1,4 +1,4 @@
-import { readRestaurantAttempt, prepareRestaurantAttempt, readSettlementAttempt, prepareSettlementAttempt, withRestaurantAttemptLock, repriceRestaurantLines, type RestaurantAttempt, type SettlementAttempt } from './restaurantSubmission'
+import { decodeRestaurantDraft, readRestaurantAttempt, prepareRestaurantAttempt, readSettlementAttempt, prepareSettlementAttempt, withRestaurantAttemptLock, repriceRestaurantLines, type RestaurantAttempt, type SettlementAttempt } from './restaurantSubmission'
 import { getLocalActorScope } from '../../data/workspaceStores'
 import { formatPortionCount } from './restaurantPresentation'
 import { DepthIcon } from '../../components/ui'
@@ -46,7 +46,25 @@ const buttonClass = 'ui-button text-sm'
 
 function newOption(): DraftOption { return { id: uid(), label: '', price: '' } }
 
-export function RestaurantScreen({ store }: Props) {
+export function RestaurantScreen(props: Props) {
+  return <ScopedRestaurantScreen key={JSON.stringify([props.store.id, props.store.role])} {...props} />
+}
+
+function ScopedRestaurantScreen({ store }: Props) {
+  const attemptStorageKey = scopedWorkspaceStorageKey('daftar-restaurant-pending-v1:',store.id)
+  const menuStorageKey = scopedWorkspaceStorageKey('daftar-restaurant-menu-v1:',store.id)
+  const actor = getLocalActorScope(store)
+  const settlementStorageKey = scopedWorkspaceStorageKey('daftar-restaurant-settlement-v1:',store.id)
+  const [attemptState,setAttemptState] = useState<{attempt:RestaurantAttempt|null;error:string}>(() => {
+    try { return {attempt:readRestaurantAttempt(localStorage.getItem(attemptStorageKey),actor),error:''} }
+    catch { return {attempt:null,error:'تعذر قراءة الطلب المعلق أو التحقق من هويته. لم تُحذف البيانات.'} }
+  })
+  const pendingOrderAttempt = attemptState.attempt
+  const [initialDraft] = useState(() => {
+    if (!pendingOrderAttempt) return { draft: null, error: '' }
+    try { return { draft: decodeRestaurantDraft(pendingOrderAttempt), error: '' } }
+    catch { return { draft: null, error: 'تعذر استعادة تفاصيل الطلب المعلق.' } }
+  })
   const [workspace, setWorkspace] = useState<RestaurantWorkspaceData>(() => emptyRestaurantWorkspace())
   const [customers, setCustomers] = useState<RestaurantCustomer[]>([])
   const [settlementOrder, setSettlementOrder] = useState<RestaurantOrder | null>(null)
@@ -54,7 +72,7 @@ export function RestaurantScreen({ store }: Props) {
   const [settlementCustomerId, setSettlementCustomerId] = useState('')
   const [loading, setLoading] = useState(true)
   const [kitchenRefreshFailed, setKitchenRefreshFailed] = useState(false)
-  const [hasLegacyLocalData, setHasLegacyLocalData] = useState(false)
+  const [hasLegacyLocalData] = useState(() => hasLegacyRestaurantWorkspace(store.id))
   const [tabParams, setTabParams] = useSearchParams()
   const canManageMenu = store.role === 'owner' || store.role === 'manager'
   const requestedTab = tabParams.get('view')
@@ -72,18 +90,18 @@ export function RestaurantScreen({ store }: Props) {
   const [category, setCategory] = useState('')
   const [posCategory, setPosCategory] = useState<string | null>(null)
   const [posSearch, setPosSearch] = useState('')
-  const [portions, setPortions] = useState<DraftOption[]>([newOption()])
+  const [portions, setPortions] = useState<DraftOption[]>(() => [newOption()])
   const [addons, setAddons] = useState<DraftOption[]>([])
   const [menuError, setMenuError] = useState('')
-  const [notice, setNotice] = useState('')
-  const [customerLabel, setCustomerLabel] = useState('')
-  const [tableLabel, setTableLabel] = useState('')
-  const [orderNote, setOrderNote] = useState('')
-  const [cart, setCart] = useState<RestaurantOrderLine[]>([])
+  const [notice, setNotice] = useState(() => initialDraft.draft ? 'تم استعادة تفاصيل محاولة غير مؤكدة. أعد إرسالها بنفس المفتاح عند الاتصال؛ الخادم هو المرجع للأسعار وحالة الطلب.' : '')
+  const [customerLabel, setCustomerLabel] = useState(() => initialDraft.draft?.customerLabel ?? '')
+  const [tableLabel, setTableLabel] = useState(() => initialDraft.draft?.tableLabel ?? '')
+  const [orderNote, setOrderNote] = useState(() => initialDraft.draft?.note ?? '')
+  const [cart, setCart] = useState<RestaurantOrderLine[]>(() => initialDraft.draft?.lines ?? [])
   const [addonSelection, setAddonSelection] = useState<{ item: RestaurantMenuItem; portion: RestaurantMenuItem['portions'][number]; selectedIds: string[] } | null>(null)
   const [printOrder, setPrintOrder] = useState<RestaurantOrder | null>(null)
   const [printKind, setPrintKind] = useState<'receipt' | 'invoice' | 'kitchen'>('receipt')
-  const [orderError, setOrderError] = useState('')
+  const [orderError, setOrderError] = useState(initialDraft.error)
   const [busy, setBusy] = useState(false)
   const [online, setOnline] = useState(() => navigator.onLine)
   useEffect(() => {
@@ -123,15 +141,6 @@ export function RestaurantScreen({ store }: Props) {
       printStyle.remove()
     }
   }, [printOrder, store.id])
-  const attemptStorageKey = scopedWorkspaceStorageKey('daftar-restaurant-pending-v1:',store.id)
-  const menuStorageKey = scopedWorkspaceStorageKey('daftar-restaurant-menu-v1:',store.id)
-  const actor = getLocalActorScope(store)
-  const settlementStorageKey = scopedWorkspaceStorageKey('daftar-restaurant-settlement-v1:',store.id)
-  const [attemptState,setAttemptState] = useState<{attempt:RestaurantAttempt|null;error:string}>(() => {
-    try { return {attempt:readRestaurantAttempt(localStorage.getItem(attemptStorageKey),actor),error:''} }
-    catch { return {attempt:null,error:'تعذر قراءة الطلب المعلق أو التحقق من هويته. لم تُحذف البيانات.'} }
-  })
-  const pendingOrderAttempt = attemptState.attempt
   const [priceConflictKey,setPriceConflictKey] = useState<string|null>(null)
   const setPendingOrderAttempt = (attempt: RestaurantAttempt|null) => setAttemptState({attempt,error:''})
   const [settlementState,setSettlementState] = useState<{attempt:SettlementAttempt|null;error:string}>(() => {
@@ -151,25 +160,17 @@ export function RestaurantScreen({ store }: Props) {
   function restorePendingOrder() {
     if (!pendingOrderAttempt || actionLock.current) return
     try {
-      const draft = JSON.parse(pendingOrderAttempt.fingerprint)
-      if (!Array.isArray(draft.lines) || draft.lines.length === 0) throw new Error('invalid draft')
-      calculateOrderTotal(draft.lines)
+      const draft = decodeRestaurantDraft(pendingOrderAttempt)
       setCart(draft.lines)
-      setCustomerLabel(typeof draft.customerLabel === 'string' ? draft.customerLabel : '')
-      setTableLabel(typeof draft.tableLabel === 'string' ? draft.tableLabel : '')
-      setOrderNote(typeof draft.note === 'string' ? draft.note : '')
+      setCustomerLabel(draft.customerLabel)
+      setTableLabel(draft.tableLabel)
+      setOrderNote(draft.note)
       setOrderError('')
       setNotice('تم استعادة تفاصيل محاولة غير مؤكدة. أعد إرسالها بنفس المفتاح عند الاتصال؛ الخادم هو المرجع للأسعار وحالة الطلب.')
     } catch {
       setOrderError('تعذر استعادة تفاصيل الطلب المعلق.')
     }
   }
-
-  useEffect(() => {
-    restorePendingOrder()
-    // Restore only on mount.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [store.id])
 
   useEffect(() => {
     let active = true
@@ -180,13 +181,11 @@ export function RestaurantScreen({ store }: Props) {
   }, [store.id])
 
   const activeItems = useMemo(() => workspace.menuItems.filter((item) => item.active), [workspace.menuItems])
-  const posCategories = [...new Set(activeItems.map(item => item.category.trim()))]
-  const posItems = activeItems.filter(item => (posCategory === null || item.category.trim() === posCategory) && (item.name + ' ' + item.category).toLowerCase().includes(posSearch.trim().toLowerCase()))
+  const posCategories = useMemo(() => [...new Set(activeItems.map(item => item.category.trim()))], [activeItems])
+  const posItems = useMemo(() => activeItems.filter(item => (posCategory === null || item.category.trim() === posCategory) && (item.name + ' ' + item.category).toLowerCase().includes(posSearch.trim().toLowerCase())), [activeItems, posCategory, posSearch])
 
   useEffect(() => {
     let active = true
-    setLoading(true)
-    setHasLegacyLocalData(hasLegacyRestaurantWorkspace(store.id))
     loadRestaurantWorkspace(store.id)
       .then((next) => {
         if (!active) return
@@ -212,7 +211,7 @@ export function RestaurantScreen({ store }: Props) {
       })
       .finally(() => { if (active) setLoading(false) })
     return () => { active = false }
-  }, [store.id])
+  }, [store.id, menuStorageKey])
 
   useEffect(() => {
     if (tab !== 'kitchen' || loading) return

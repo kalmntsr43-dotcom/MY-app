@@ -70,3 +70,17 @@ export function repriceRestaurantLines(lines: RestaurantOrderLine[], menu: Resta
   calculateOrderTotal(repriced)
   return repriced
 }
+
+/** Restore the stored payload for display, using the original total validator.
+ * It never sends a request, generates a key, or changes prices. */
+export function decodeRestaurantDraft(attempt: RestaurantAttempt) {
+  const draft = JSON.parse(attempt.fingerprint)
+  if (!Array.isArray(draft.lines) || draft.lines.length === 0) throw new Error('invalid draft')
+  calculateOrderTotal(draft.lines)
+  return {
+    lines: draft.lines as RestaurantOrderLine[],
+    customerLabel: typeof draft.customerLabel === 'string' ? draft.customerLabel : '',
+    tableLabel: typeof draft.tableLabel === 'string' ? draft.tableLabel : '',
+    note: typeof draft.note === 'string' ? draft.note : '',
+  }
+}
