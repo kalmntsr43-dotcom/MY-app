@@ -26,7 +26,7 @@ import {
 import type { Store } from '../../domain/types'
 import { scopedWorkspaceStorageKey } from '../../data/workspaceDatabaseScope'
 import { RestaurantPriceConflictError, cancelRestaurantOrderCloud, createRestaurantOrderCloud, loadRestaurantCustomers, loadRestaurantWorkspace, saveRestaurantMenuItemCloud, settleRestaurantOrderCloud, setRestaurantOrderStatusCloud, type RestaurantCustomer } from '../../data/restaurantCloud'
-import { buildReceiptPrintCss, getPrintPreferences } from '../../domain/printPreferences'
+import { buildReceiptPrintCss, getPrintPreferences, receiptFooter, defaultReceiptFooter } from '../../domain/printPreferences'
 
 interface Props { store: Store }
 type Tab = 'orders' | 'menu' | 'kitchen'
@@ -817,7 +817,7 @@ function ScopedRestaurantScreen({ store }: Props) {
           {printOrder.note && <p className="mt-3 border-t border-slate-300 pt-3 text-sm">ملاحظات: {printOrder.note}</p>}
           {printKind !== 'kitchen' && <div className="mt-4 border-t-2 border-slate-900 pt-3 text-left"><p className="text-xl font-black">الإجمالي: {money(printOrder.totalYer)}</p></div>}
           {printKind !== 'kitchen' && printOrder.saleId && <div className="mt-4 border-t border-slate-300 pt-3 text-sm"><p>المدفوع نقداً: {money(printOrder.cashPaid ?? 0)}</p><p>المدفوع آجلاً: {money(printOrder.creditPaid ?? 0)}</p><p className="font-bold">حالة الفاتورة: {printOrder.saleStatus === 'cancelled' ? 'ملغاة ومستردة' : printOrder.creditPaid ? 'يوجد رصيد آجل' : 'مدفوعة بالكامل'}</p>{printOrder.saleStatus === 'cancelled' && <p className="font-bold">المبلغ المسترد نقداً: {money(printOrder.refundAmount ?? 0)}</p>}</div>}{printKind !== 'kitchen' && !printOrder.saleId && <p className="mt-6 border-t border-dashed border-slate-400 pt-3 text-center text-xs font-bold">هذا إيصال طلب فقط — لا يثبت استلام المبلغ ولا ينشئ حركة صندوق.</p>}
-          <p className="mt-2 text-center text-xs">شكراً لزيارتكم</p>
+          {printKind === 'kitchen' ? <p className="mt-2 text-center text-xs">شكراً لزيارتكم</p> : <p className="mt-2 text-center text-xs receipt-custom-footer">{receiptFooter(getPrintPreferences(store.id), defaultReceiptFooter(store.activity))}</p>}
         </article>
       )}
     </div>
