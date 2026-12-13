@@ -96,3 +96,14 @@
 
 .page-settings .settings-extra-control { display:grid; gap:10px; padding-block-start:18px; margin-block-start:20px; border-block-start:1px solid var(--ds-line); }
 .page-settings .settings-extra-control > button { justify-self:start; }
+
+.page-settings .settings-receipt-stage { display:grid; justify-items:center; gap:12px; padding:14px; background:var(--ds-surface-soft); border:1px solid var(--ds-line); border-radius:14px; }
+.page-settings .settings-receipt-sample { display:grid; gap:10px; padding:12px; width:min(100%,240px); background:#fff; color:#16324f; border:1px solid #b8cdd8; border-radius:5px; text-align:center; overflow-wrap:anywhere; }
+.page-settings .settings-receipt-sample[data-paper="58mm"] { width:min(100%,190px); }
+.page-settings .settings-receipt-sample[data-paper="a4"] { width:100%; }
+.page-settings .settings-receipt-sample[data-font="small"] { font-size:11px; }
+.page-settings .settings-receipt-sample[data-font="normal"] { font-size:13px; }
+.page-settings .settings-receipt-sample[data-font="large"] { font-size:15px; }
+.page-settings .settings-receipt-sample :is(p,b,strong,span) { color:#16324f; }
+.page-settings .settings-receipt-line { display:flex; align-items:start; justify-content:space-between; gap:6px; text-align:start; border-block-start:1px dashed #b8cdd8; padding-block-start:8px; }
+.page-settings .settings-receipt-footer { white-space:pre-wrap; }
