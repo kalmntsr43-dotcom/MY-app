@@ -12,6 +12,8 @@ try {
   await page.goto('http://127.0.0.1:4173/tests/browser/')
   await page.locator('nav a[href="/debts"]').click()
   const snapshot = () => page.evaluate(() => window.stage3Snapshot())
+  await page.waitForFunction(() => typeof window.stage3Snapshot === 'function')
+  await page.locator('.debt-accounts').getByRole('button', { name: 'إضافة دين' }).waitFor()
   const initial = await snapshot()
   const dialog = page.getByRole('dialog', { name: 'إضافة دين مستقل' })
   const party = dialog.getByLabel('اسم الشخص')

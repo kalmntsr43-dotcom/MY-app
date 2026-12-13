@@ -1,4 +1,8 @@
 @import "tailwindcss";
+/* Preserved compatibility sources are not part of the live route graph. */
+@source not "./DaftarAlMahallMobile.tsx";
+@source not "./App.css";
+@source not "./components/AppShell.tsx";
 
 /* Named utility colors are bound to the same theme tokens as shared controls. */
 @theme inline {
@@ -24,6 +28,8 @@
 :root {
   --motion-touch:160ms; --motion-transition:180ms; --motion-art:4s;
   --hero-end:#0B6B65; --art-on-dark:#EAF4FA;
+  --compat-dark-line:#2B4055; --compat-dark-ink:#EDF3F8; --compat-dark-muted:#B3C1CF;
+  --legacy-brand-deep:#14213D;
   --palette-emerald:#176B65; --palette-ocean:#24578A; --palette-violet:#65438A; --palette-sapphire:#3B5CCC;
 }
 
@@ -54,7 +60,7 @@
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   --brand-950: #10192E;
-  --brand-900: #14213D;
+  --brand-900:var(--legacy-brand-deep);
   --brand-800: #23365D;
   --action-700: #0F766E;
   --action-800: #115E59;
@@ -79,7 +85,7 @@
   --shadow-floating: 0 16px 40px rgba(15, 42, 71, .12);
   --focus-ring: 0 0 0 4px rgba(15, 118, 110, .16);
 }
-:root.dark { color: #EDF3F8; background: #0B1623; }
+:root.dark { color: var(--compat-dark-ink); background: #0B1623; }
 
 html {
   direction: rtl;
@@ -150,23 +156,6 @@ input:focus, select:focus, textarea:focus {
   box-shadow: 0 0 0 4px rgba(15, 118, 110, 0.09);
 }
 
-@media screen {
-  .page-admin > header,.page-admin > section[class*="bg-white"] {
-    background:var(--ds-surface) !important; color:var(--ds-ink);
-    border:1px solid var(--ds-line) !important; box-shadow:var(--ds-shadow-1) !important;
-    border-radius:var(--radius-card) var(--radius-card) 12px var(--radius-card) !important;
-  }
-  .page-admin > header {
-    background:linear-gradient(130deg,color-mix(in srgb,var(--violet) 9%,var(--ds-surface)),var(--ds-surface)) !important;
-    border-inline-start:4px solid var(--control-primary) !important;
-  }
-  .page-admin > header > div:last-child { background:var(--ds-surface); border-color:var(--ds-line); }
-  .page-admin :is(select,textarea,input:not([type="checkbox"])) {
-    background:var(--ds-surface-soft) !important; color:var(--ds-ink) !important;
-    border-color:var(--ds-line) !important; border-radius:var(--radius-control);
-  }
-  .page-admin :is(select,input,textarea):focus-visible { outline:2px solid var(--control-focus); outline-offset:2px; }
-}
 
 /* Workspace frame */
 .mobile-menu-sheet { transform-origin: bottom center; animation: sheet-in 190ms cubic-bezier(.2,.8,.2,1) both; }
@@ -379,14 +368,14 @@ input:focus, select:focus, textarea:focus {
 .dark .page-settings section[class*="bg-white"],
 .dark .page-admin section[class*="bg-white"] {
   background-color:var(--ds-surface) !important;
-  border-color: #2B4055 !important;
+  border-color: var(--compat-dark-line) !important;
   box-shadow: 0 8px 26px rgba(0,0,0,.14) !important;
 }
 .dark .page-products h2, .dark .page-inventory h2,
 .dark .page-purchases h2, .dark .page-debt h2,
 .dark .page-cash h2, .dark .page-reports h2,
 .dark .page-returns h2, .dark .page-settings h2,
-.dark .page-admin h2 { color: #EDF3F8 !important; }
+.dark .page-admin h2 { color: var(--compat-dark-ink) !important; }
 .dark .page-products input:not([type="checkbox"]),
 .dark .page-products select, .dark .page-products textarea,
 .dark .page-inventory input:not([type="checkbox"]),
@@ -407,7 +396,7 @@ input:focus, select:focus, textarea:focus {
 .dark .page-admin select, .dark .page-admin textarea {
   background-color:var(--ds-canvas) !important;
   border-color: #38516B !important;
-  color: #EDF3F8 !important;
+  color: var(--compat-dark-ink) !important;
 }
 .dark .page-products input::placeholder, .dark .page-inventory input::placeholder,
 .dark .page-purchases input::placeholder, .dark .page-debt input::placeholder,
@@ -423,7 +412,7 @@ input:focus, select:focus, textarea:focus {
   .workspace-header > div { min-height: 64px; }
 }
 .dark .workspace-sidebar > div:first-child {
-  border-color: #2B4055;
+  border-color: var(--compat-dark-line);
   background: linear-gradient(135deg, #142C45, #10243A) !important;
 }
 
@@ -465,22 +454,22 @@ input:focus, select:focus, textarea:focus {
 
 /* Workspace dark theme: keep the application frame coherent with dark feature pages. */
 :root.dark {
-  --brand-950: #0B1428; --brand-900: #14213D; --brand-800: #23365D;
+  --brand-950: #0B1428; --brand-900:var(--legacy-brand-deep); --brand-800: #23365D;
   --action-700: #0F766E; --action-800: #115E59; --action-soft: #123A3B;
   --accent-700: var(--action-700); --accent-100: var(--action-soft);
   --canvas: #0B1623; --surface: #122337; --surface-muted: #192E43;
-  --ink: #EDF3F8; --muted: #B3C1CF; --line: #2B4055; --info: #79B7E5;
+  --ink: var(--compat-dark-ink); --muted: var(--compat-dark-muted); --line: var(--compat-dark-line); --info: #79B7E5;
   --success: #4ADE80; --warning:var(--violet); --danger: #F87171;
 }
 .dark body { background: var(--canvas); color: var(--ink); }
 .dark .workspace-shell { background: var(--canvas) !important; color: var(--ink) !important; }
 .dark .workspace-header {
   background: rgba(16, 27, 42, .94) !important;
-  border-color: #2B4055 !important;
+  border-color: var(--compat-dark-line) !important;
   box-shadow: 0 4px 22px rgba(0,0,0,.16);
 }
-.dark .workspace-header .text-\[\#14213D\] { color: #EDF3F8 !important; }
-.dark .workspace-header .text-slate-500 { color: #B3C1CF !important; }
+.dark .workspace-header .text-\[\#14213D\] { color: var(--compat-dark-ink) !important; }
+.dark .workspace-header .text-slate-500 { color: var(--compat-dark-muted) !important; }
 .dark .workspace-header .border-slate-200 {
   border-color: #38516B !important;
   color: #D2DCE7 !important;
@@ -488,45 +477,45 @@ input:focus, select:focus, textarea:focus {
 .dark .workspace-header .bg-slate-50 { background: #172B41 !important; }
 .dark .workspace-sidebar {
   background: #122337 !important;
-  border-color: #2B4055 !important;
+  border-color: var(--compat-dark-line) !important;
   box-shadow: -8px 0 28px rgba(0,0,0,.12);
 }
 .dark .workspace-sidebar .text-slate-400 { color: #91A2B6 !important; }
-.dark .workspace-sidebar .text-slate-500 { color: #B3C1CF !important; }
+.dark .workspace-sidebar .text-slate-500 { color: var(--compat-dark-muted) !important; }
 .dark .workspace-sidebar .text-slate-600 { color: #C0CBD8 !important; }
 .dark .workspace-sidebar .bg-slate-50 { background: #172B41 !important; }
-.dark .workspace-sidebar .border-slate-100 { border-color: #2B4055 !important; }
+.dark .workspace-sidebar .border-slate-100 { border-color: var(--compat-dark-line) !important; }
 .dark .workspace-nav-link:not([aria-current="page"]):hover {
   background: #1B344D !important;
   color: #F1F5F9 !important;
 }
 .dark .mobile-bottom-nav {
   background: rgba(16, 27, 42, .96) !important;
-  border-color: #2B4055 !important;
+  border-color: var(--compat-dark-line) !important;
   box-shadow: 0 -8px 26px rgba(0,0,0,.22);
 }
 .dark .mobile-nav-link:not([aria-current="page"]),
-.dark .mobile-bottom-nav button:not([aria-expanded="true"]):not([data-section-active="true"]) { color: #B3C1CF !important; }
+.dark .mobile-bottom-nav button:not([aria-expanded="true"]):not([data-section-active="true"]) { color: var(--compat-dark-muted) !important; }
 .dark .mobile-menu-sheet {
   background: #122337 !important;
   border-color: #38516B !important;
   box-shadow: 0 18px 55px rgba(0,0,0,.38);
 }
-.dark .mobile-menu-sheet h2 { color: #EDF3F8 !important; }
-.dark .mobile-menu-sheet p { color: #B3C1CF !important; }
+.dark .mobile-menu-sheet h2 { color: var(--compat-dark-ink) !important; }
+.dark .mobile-menu-sheet p { color: var(--compat-dark-muted) !important; }
 .dark .mobile-menu-sheet .border-slate-200 { border-color: #38516B !important; }
 .dark .mobile-menu-sheet .text-slate-700 { color: #D2DCE7 !important; }
 .dark .mobile-menu-sheet .bg-slate-100 { background: #20364D !important; }
 .dark .mobile-menu-sheet a:not([aria-current="page"]):hover { background: #1B344D !important; }
-.dark .workspace-shell .text-\[\#14213D\] { color: #EDF3F8 !important; }
+.dark .workspace-shell .text-\[\#14213D\] { color: var(--compat-dark-ink) !important; }
 .dark .workspace-shell .bg-slate-50 { background-color:var(--ds-surface-soft) !important; }
 .dark .workspace-shell .bg-slate-100 { background-color: #20364D !important; }
-.dark .workspace-shell .text-slate-900 { color: #EDF3F8 !important; }
+.dark .workspace-shell .text-slate-900 { color: var(--compat-dark-ink) !important; }
 .dark .workspace-shell .text-slate-800 { color: #D7E0EA !important; }
 .dark .workspace-shell .text-slate-700 { color: #C4D0DD !important; }
 .dark .workspace-shell .text-slate-600 { color: #B5C2D0 !important; }
-.dark .workspace-shell .text-slate-500 { color: #B3C1CF !important; }
-.dark .workspace-shell .border-slate-200 { border-color: #2B4055 !important; }
+.dark .workspace-shell .text-slate-500 { color: var(--compat-dark-muted) !important; }
+.dark .workspace-shell .border-slate-200 { border-color: var(--compat-dark-line) !important; }
 .dark .workspace-shell .border-slate-100 { border-color: #233B53 !important; }
 .dark .workspace-shell .bg-white:not([aria-pressed="true"]) { background-color:var(--ds-surface) !important; }
 .dark .workspace-shell .hover\:bg-slate-50:hover { background-color: #1B344D !important; }
@@ -724,7 +713,7 @@ input:focus, select:focus, textarea:focus {
 /* Phase 2 shared design tokens and primitives, reconciled on top of current master. */
 :root {
   --brand-950: #10192E;
-  --brand-900: #14213D;
+  --brand-900:var(--legacy-brand-deep);
   --brand-800: #23365D;
   --action-700: #0F766E;
   --action-800: #115E59;
@@ -742,9 +731,9 @@ input:focus, select:focus, textarea:focus {
   --canvas: #0B1623;
   --surface: #122337;
   --surface-muted: #192E43;
-  --ink: #EDF3F8;
-  --muted: #B3C1CF;
-  --line: #2B4055;
+  --ink: var(--compat-dark-ink);
+  --muted: var(--compat-dark-muted);
+  --line: var(--compat-dark-line);
   --action-soft: #123A3B;
 }
 /* Phase 2 — canonical design-system primitives */

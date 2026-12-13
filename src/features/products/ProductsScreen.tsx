@@ -20,7 +20,6 @@ import { formatMoney, parseIntegerAmount } from '../../domain/money'
 import { db } from '../../data/db'
 import { ChoiceOrCreate } from '../../components/ChoiceOrCreate'
 import { summarizeCatalogStock } from '../inventory/inventorySummary'
-export { summarizeCatalogStock } from '../inventory/inventorySummary'
 
 interface Props {
   store: Store

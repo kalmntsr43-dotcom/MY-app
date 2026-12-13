@@ -13,7 +13,8 @@ function discoveryBuildAudit(): Plugin {
       const graph = Array.from(this.getModuleIds(), id => id.replaceAll('\\', '/'))
       const rendered = Object.values(bundle).flatMap(file => file.type === 'chunk' ? Object.keys(file.modules).map(id => id.replaceAll('\\', '/')) : [])
       const sourcePath = (id: string, path: string) => id.split('?')[0].endsWith('/' + path)
-      const legacy = ['src/DaftarAlMahallMobile.tsx', 'src/App.css'].map(path => ({ path, inGraph: graph.some(id => sourcePath(id, path)), inChunks: rendered.some(id => sourcePath(id, path)) }))
+      const legacy = ['src/DaftarAlMahallMobile.tsx', 'src/App.css', 'src/components/AppShell.tsx'].map(path => ({ path, inGraph: graph.some(id => sourcePath(id, path)), inChunks: rendered.some(id => sourcePath(id, path)) }))
+      if (legacy.some(file => file.inGraph || file.inChunks)) throw new Error('Preserved legacy source entered the live build graph')
       console.log('DESIGN_BUILD_GRAPH ' + JSON.stringify({ graphModules: graph.length, renderedModules: new Set(rendered).size, legacy }))
     },
   }

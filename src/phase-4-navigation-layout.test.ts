@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import navigation from './components/workspaceNavigation?raw'
+import dashboardSummary from './features/home/useDashboardSummary?raw'
 
 const sourceFiles = import.meta.glob([
   './ShopWorkspace.tsx',
   './features/home/HomeDashboard.tsx',
 ], { eager: true, query: '?raw', import: 'default' })
 const workspace = (sourceFiles['./ShopWorkspace.tsx'] as string) + navigation
-const dashboard = (sourceFiles['./features/home/HomeDashboard.tsx'] as string) + navigation
+const dashboard = (sourceFiles['./features/home/HomeDashboard.tsx'] as string) + navigation + dashboardSummary
 
 describe('phase 4 — navigation, home and workspace layout modes', () => {
   it('offers a real phone/computer mode switch with a stable local preference', () => {

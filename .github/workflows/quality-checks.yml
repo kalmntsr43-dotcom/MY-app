@@ -78,6 +78,7 @@ jobs:
           curl -fsS http://127.0.0.1:4173/ >/dev/null
           node tests/browser/design-baseline.mjs
           node tests/browser/stage3.mjs
+          node tests/browser/design-debt.mjs
           node tests/browser/design-entry-discovery.mjs
       - name: Preserve isolated design baseline
         if: always()

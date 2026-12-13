@@ -11,7 +11,7 @@ import { getProductSyncConflict, processStoreSync, resolveProductSyncConflict, t
 import { createStoreRestoreRequestKey, downloadStoreSnapshot } from './data/storeSnapshot'
 import { getSyncQueueSummary } from './data/syncOutbox'
 import { hydrateEmptyStoreFromSnapshot } from './data/storeHydration'
-import { useWorkspaceTheme } from './components/AppShell'
+import { useWorkspaceTheme } from './components/useWorkspaceTheme'
 import { useDialogFocus } from './components/useDialogFocus'
 import { isCompletedWorkspaceCache, getLocalActorScope, assertRunningWorkspaceAccess, assertWorkspaceCacheAccess, getAvailableWorkspaceStores, getOfflineOwnerStores, parseActiveWorkspaceRoles, WorkspaceAccessChangedError } from './data/workspaceStores'
 import { getAppAccess } from './accessGuard'

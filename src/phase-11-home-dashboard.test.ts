@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import navigation from './components/workspaceNavigation?raw'
+import dashboardSummary from './features/home/useDashboardSummary?raw'
 import { activityPresentation } from './components/activityPresentation'
 
 const sourceFiles = import.meta.glob(['./features/home/HomeDashboard.tsx', './features/inventory/InventoryScreen.tsx', './features/restaurant/RestaurantScreen.tsx'], {
@@ -10,7 +11,7 @@ const sourceFiles = import.meta.glob(['./features/home/HomeDashboard.tsx', './fe
   query: '?raw',
   import: 'default',
 })
-const dashboard = (sourceFiles['./features/home/HomeDashboard.tsx'] as string) + navigation
+const dashboard = (sourceFiles['./features/home/HomeDashboard.tsx'] as string) + navigation + dashboardSummary
 const inventory = sourceFiles['./features/inventory/InventoryScreen.tsx'] as string
 const restaurant = sourceFiles['./features/restaurant/RestaurantScreen.tsx'] as string
 

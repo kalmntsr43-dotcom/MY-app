@@ -79,3 +79,16 @@ describe('stage 2 semantic identity', () => {
     expect(source('../features/home/HomeDashboard.tsx')).toContain('data-operation={action.id}')
   })
 })
+
+describe('stage 5 retained source and shared style boundaries', () => {
+  it('excludes preserved legacy sources from utility discovery, without deleting them', () => {
+    const css=source('../index.css')
+    for (const path of ['DaftarAlMahallMobile.tsx','App.css','components/AppShell.tsx']) {
+      expect(css).toContain('@source not "./'+path+'";')
+      expect(readFileSync(resolve(process.cwd(),'src',path),'utf8').length).toBeGreaterThan(0)
+    }
+    expect(source('../ShopWorkspace.tsx')).toContain("from './components/useWorkspaceTheme'")
+    expect(source('../ShopWorkspace.tsx')).not.toContain("from './components/AppShell'")
+    expect(css.match(/\.page-admin > header,\.page-admin > section\[class\*="bg-white"\]/g)).toHaveLength(1)
+  })
+})

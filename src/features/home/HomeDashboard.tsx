@@ -1,107 +1,25 @@
 import { activityPresentation } from '../../components/activityPresentation'
-import { useEffect, useState } from 'react'
-import { liveQuery } from 'dexie'
-import { adenDateKey } from '../../domain/ledger'
+import { useState } from 'react'
+import { useDashboardSummary } from './useDashboardSummary'
 import { useReportDetails } from '../../components/reportDetails'
 import { Link, NavLink } from 'react-router-dom'
 import { ArrowLeft, ChevronDown, CircleDollarSign, ChevronLeft, HandCoins, Package, ShoppingCart, TrendingUp, Wallet, CalendarDays } from 'lucide-react'
 import { DayLedgerArt, OperationArt } from './DayArtwork'
-import { db } from '../../data/db'
-import { buildStoreReport } from '../../domain/reports'
 import { formatMoney } from '../../domain/money'
 import type { Store } from '../../domain/types'
 import { canOpenWorkspaceRoute } from '../../domain/workspacePermissions'
 import { dailyActions } from '../../components/workspaceNavigation'
-import { buildInventorySummary } from '../inventory/inventorySummary'
 import './dailyGateway.css'
 
-const dayLabel = new Intl.DateTimeFormat('ar-YE', {
-  timeZone: 'Asia/Aden', weekday: 'long', day: 'numeric', month: 'long',
-})
-
 interface Props { store: Store }
-interface DashboardData {
-  grossSales: number
-  sales: number
-  profit: number
-  profitAvailable: boolean
-  cash: number
-  customerDebt: number
-  supplierDebt: number
-  productCount: number
-  lowStock: number
-  emptyStock: number
-  topProduct: string
-}
-
-const emptyData: DashboardData = {
-  grossSales: 0, sales: 0, profit: 0, profitAvailable: false, cash: 0, customerDebt: 0, supplierDebt: 0,
-  productCount: 0, lowStock: 0, emptyStock: 0, topProduct: '',
-}
 
 export function HomeDashboard({ store }: Props) {
   const restaurant = store.activity === 'restaurant'
   const actions = dailyActions(store)
   const canViewSummary = canOpenWorkspaceRoute(store.role, '/reports')
-  const [data, setData] = useState<DashboardData>(emptyData)
-  const [isLoading, setLoading] = useState(true)
-  const [loadedScope, setLoadedScope] = useState('')
-  const [error, setError] = useState('')
+  const { data, loading, error, today, retry } = useDashboardSummary(store, canViewSummary)
   const [showHints, setShowHints] = useState(false)
-  const [today, setToday] = useState(() => dayLabel.format(new Date()))
-  const [reloadKey, setReloadKey] = useState(0)
-  const [dayKey, setDayKey] = useState(adenDateKey)
   const [showAdvancedReports, setShowAdvancedReports] = useReportDetails(store.id)
-  const scope = `${store.id}:${store.role}:${dayKey}:${reloadKey}`
-  const loading = isLoading || loadedScope !== scope
-
-  useEffect(() => {
-    const checkDay = () => setDayKey(adenDateKey())
-    const interval = window.setInterval(checkDay, 30_000)
-    document.addEventListener('visibilitychange', checkDay)
-    return () => { window.clearInterval(interval); document.removeEventListener('visibilitychange', checkDay) }
-  }, [])
-
-  useEffect(() => {
-    if (!canViewSummary) return
-    let active = true
-    setLoading(true)
-    setData(emptyData)
-    setError('')
-    const subscription = liveQuery(() => Promise.all([
-      buildStoreReport(store.id, 'today'),
-      db.transaction('r', [db.products, db.productVariants], async () => {
-        const [products, variants] = await Promise.all([
-          db.products.where('storeId').equals(store.id).filter((item) => !item.archived).toArray(),
-          db.productVariants.where('storeId').equals(store.id).toArray(),
-        ])
-        const summary = buildInventorySummary(products, variants)
-        return { productCount: products.length, lowStock: summary.lowStockProductCount, emptyStock: summary.outOfStockProductCount }
-      }),
-    ])).subscribe({ next: ([report, inventory]) => {
-      if (!active) return
-      setToday(dayLabel.format(new Date(report.range.start + 'T12:00:00Z')))
-      setData({
-        grossSales: report.grossSales,
-        sales: report.sales,
-        profit: report.profit,
-        profitAvailable: report.profitAvailable,
-        cash: report.cashBalance,
-        customerDebt: report.currentCustomerDebt,
-        supplierDebt: report.currentSupplierDebt,
-        productCount: inventory.productCount,
-        lowStock: inventory.lowStock,
-        emptyStock: inventory.emptyStock,
-        topProduct: report.productQuantities[0]?.name ?? '',
-      })
-      setError('')
-      setLoadedScope(scope)
-      setLoading(false)
-    }, error: (caught: unknown) => {
-      if (active) { setError(caught instanceof Error ? caught.message : 'تعذر تحميل ملخص المحل'); setLoadedScope(scope); setLoading(false) }
-    } })
-    return () => { active = false; subscription.unsubscribe() }
-  }, [store.id, canViewSummary, scope])
 
   const cards = [
     { label: 'مبيعات اليوم', value: formatMoney(data.grossSales), hint: 'إجمالي المبيعات', icon: ShoppingCart },
@@ -162,7 +80,7 @@ export function HomeDashboard({ store }: Props) {
               <div role="alert">
                 <strong>لم نتمكن من تحميل ملخص المحل</strong>
                 <p>{error}</p>
-                <button type="button" onClick={() => setReloadKey((value) => value + 1)} className="ui-button ui-button-secondary mt-3">إعادة تحميل الملخص</button>
+                <button type="button" onClick={retry} className="ui-button ui-button-secondary mt-3">إعادة تحميل الملخص</button>
               </div>
             ) : (
               <>

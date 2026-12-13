@@ -1,6 +1,6 @@
 import stockSource from '../inventory/inventorySummary?raw'
 import { describe, expect, it } from 'vitest'
-import { summarizeCatalogStock } from './ProductsScreen'
+import { summarizeCatalogStock } from '../inventory/inventorySummary'
 
 const files = import.meta.glob(['./ProductsScreen.tsx'], {
   eager: true,
