@@ -1,7 +1,7 @@
 import { createRoot } from 'react-dom/client'
 import { Printer } from 'lucide-react'
 import type { Receipt } from '../../data/pharmacyCloud'
-import { buildReceiptPrintCss, getPrintPreferences } from '../../domain/printPreferences'
+import { buildReceiptPrintCss, getPrintPreferences, receiptFooter, defaultReceiptFooter } from '../../domain/printPreferences'
 import { formatMoney } from '../../domain/money'
 import { title, type Workspace } from './workspace'
 
@@ -22,7 +22,9 @@ function print(w: Workspace, bill: Printable) {
   win.document.documentElement.lang = 'ar'
   win.document.title = w.store.name
   const css = win.document.createElement('style')
-  css.textContent = buildReceiptPrintCss(getPrintPreferences(w.store.id))
+  const preferences = getPrintPreferences(w.store.id)
+  const footer = receiptFooter(preferences, defaultReceiptFooter(w.store.activity))
+  css.textContent = buildReceiptPrintCss(preferences)
   win.document.head.append(css)
   createRoot(win.document.body).render(
     <>
@@ -52,6 +54,7 @@ function print(w: Workspace, bill: Printable) {
       <p>
         نقداً {formatMoney(bill.cash)} · آجل {formatMoney(bill.total - bill.cash)}
       </p>
+      {footer && <p className="muted receipt-custom-footer">{footer}</p>}
       <div className="actions">
         <button onClick={() => win.print()}>طباعة / حفظ PDF</button>
       </div>
