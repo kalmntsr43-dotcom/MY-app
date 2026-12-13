@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { useDashboardSummary } from './useDashboardSummary'
 import { useReportDetails } from '../../components/reportDetails'
 import { Link, NavLink } from 'react-router-dom'
-import { ArrowLeft, ChevronDown, CircleDollarSign, ChevronLeft, HandCoins, Package, ShoppingCart, TrendingUp, Wallet, CalendarDays } from 'lucide-react'
+import { ArrowLeft, ChevronDown, CircleDollarSign, ChevronLeft, HandCoins, Package, ShoppingCart, TrendingUp, Wallet, CalendarDays, Plus } from 'lucide-react'
 import { DayLedgerArt } from './DayArtwork'
 import { formatMoney } from '../../domain/money'
 import type { Store } from '../../domain/types'
@@ -59,7 +59,7 @@ export function HomeDashboard({ store }: Props) {
               <>
                 <strong className="home-summary-value"><bdi>{salesCard.value}</bdi></strong>
                 <p className="home-summary-hint">{salesCard.hint}</p>
-                {data.sales !== data.grossSales && <p>الصافي بعد المرتجعات <bdi>{formatMoney(data.sales)}</bdi></p>}
+                {data.sales !== data.grossSales && (data.grossSales <= 0 || data.sales < 0 || data.sales > data.grossSales) && <p>الصافي بعد المرتجعات <bdi>{formatMoney(data.sales)}</bdi></p>}
               </>
             )}
           </div>
@@ -89,10 +89,16 @@ export function HomeDashboard({ store }: Props) {
               )
             })}
           </div>
-
         </section>}
         <section className="daily-gateway" data-hints={showHints} aria-labelledby="work-shortcuts-title">
-          <h2 id="work-shortcuts-title" className="daily-gateway-title">{restaurant ? 'عمليات المطعم' : 'العمليات اليومية'}</h2>
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+            <h2 id="work-shortcuts-title" className="daily-gateway-title !mb-0">{restaurant ? 'عمليات المطعم' : 'العمليات اليومية'}</h2>
+            {canOpenWorkspaceRoute(store.role, '/products') && (restaurant || !hasSummary || data.productCount > 0) && (
+              <Link to="/products?create=1" className="ui-button ui-button-secondary text-sm">
+                <Plus size={18} aria-hidden="true" />{restaurant ? 'إضافة مكوّن أو مستلزم' : 'إضافة منتج'}
+              </Link>
+            )}
+          </div>
           <ul className="daily-gateway-list">
             {actions.map(action => {
               const Icon = action.icon
