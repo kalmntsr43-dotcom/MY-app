@@ -2,16 +2,21 @@ import { DepthIcon } from '../../components/ui'
 import { Users, Wallet, ClipboardList, Banknote } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Employee, EmployeeLedgerEntry, EmployeePayTerm, EmployeeWorkEntry, Store } from '../../domain/types'
-import { createEmployee, createPayTerm, getEmployeeBalance, listEmployees, postEmployeeMovement, recordWork, approveWork, reverseEmployeeMovement, setEmployeeStatus, summarizeEmployeeLedger, type EmployeeBalance } from '../../domain/employeeLedger'
-import { db } from '../../data/db'
-import { approveCloudWork, createCloudEmployee, createCloudPayTerm, loadEmployeeCloudBundle, postCloudEmployeeMovement, recordCloudWork, reverseCloudEmployeeMovement, setCloudEmployeeStatus } from '../../data/employeeCloud'
+import { createEmployee, createPayTerm, postEmployeeMovement, recordWork, approveWork, reverseEmployeeMovement, setEmployeeStatus, type EmployeeBalance } from '../../domain/employeeLedger'
+import { LatestRead } from '../../components/latestRead'
+import { loadEmployeeSnapshot } from './loadEmployeeSnapshot'
+import { approveCloudWork, createCloudEmployee, createCloudPayTerm, postCloudEmployeeMovement, recordCloudWork, reverseCloudEmployeeMovement, setCloudEmployeeStatus } from '../../data/employeeCloud'
 
 const money = (value: number) => `${Math.round(value).toLocaleString('en-US')} ر.ي`
 const today = () => { const d = new Date(); return [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')].join('-') }
 const unitLabel = (unit: string) => unit === 'day' ? 'يوم' : unit === 'shift' ? 'وردية' : 'ساعة'
 const movementLabel: Record<string, string> = { wage_accrual: 'راتب عن العمل', bonus_accrual: 'مكافأة', advance_issued: 'سلفة مصروفة', payment: 'صرف راتب', deduction: 'خصم', advance_recovery: 'خصم سلفة من الراتب', advance_repayment: 'إرجاع سلفة', reversal: 'تصحيح تسجيل سابق' }
 
-export function EmployeesScreen({ store }: { store: Store }) {
+export function EmployeesScreen(props: { store: Store }) {
+  return <ScopedEmployeesScreen key={JSON.stringify([props.store.id, props.store.role, props.store.syncStatus])} {...props} />
+}
+
+function ScopedEmployeesScreen({ store }: { store: Store }) {
   const [employees, setEmployees] = useState<Employee[]>([])
   const [selectedId, setSelectedId] = useState('')
   const [terms, setTerms] = useState<EmployeePayTerm[]>([])
@@ -23,7 +28,7 @@ export function EmployeesScreen({ store }: { store: Store }) {
   const [localOnlyCount, setLocalOnlyCount] = useState(0)
   const [busy, setBusy] = useState(false)
   const actionLock = useRef(false)
-  const refreshSequence = useRef(0)
+  const [readGate] = useState(() => new LatestRead())
   const [name, setName] = useState('')
   const [phone, setPhone] = useState('')
   const [jobTitle, setJobTitle] = useState('')
@@ -87,51 +92,27 @@ export function EmployeesScreen({ store }: { store: Store }) {
   const selected = employees.find(item => item.id === selectedId) ?? null
   const canManage = cloudEnabled ? store.role === 'owner' || store.role === 'manager' : store.role === 'owner'
 
-  const refresh = useCallback(async (nextId: string) => {
-    const sequence = ++refreshSequence.current
-    if (cloudEnabled) {
-      const bundle = await loadEmployeeCloudBundle(store.id)
-      const localEmployees = await db.employees.where('storeId').equals(store.id).toArray()
-      if (sequence !== refreshSequence.current) return
-      const remoteIds = new Set(bundle.employees.map((item) => item.id))
-      setLocalOnlyCount(localEmployees.filter((item) => !remoteIds.has(item.id)).length)
-      const all = bundle.employees.sort((a,b) => a.fullName.localeCompare(b.fullName, 'ar'))
-      setEmployees(all)
-      const activeId = all.some(item => item.id === nextId) ? nextId : all[0]?.id ?? ''
-      setSelectedId(activeId)
-      if (!activeId) { setTerms([]); setWork([]); setLedger([]); setBalance(null); return }
-      const nextTerms = bundle.payTerms.filter(item => item.employeeId === activeId).sort((a,b)=>b.effectiveFrom.localeCompare(a.effectiveFrom))
-      const nextWork = bundle.workEntries.filter(item => item.employeeId === activeId).sort((a,b)=>b.workDate.localeCompare(a.workDate))
-      const nextLedger = bundle.ledgerEntries.filter(item => item.employeeId === activeId).sort((a,b)=>b.dateKey.localeCompare(a.dateKey) || b.createdAt.localeCompare(a.createdAt))
-      setTerms(nextTerms); setWork(nextWork); setLedger(nextLedger)
-      setBalance(bundle.balanceByEmployee.get(activeId) ?? summarizeEmployeeLedger([]))
-      setPayTermId(nextTerms.find(t=>!t.effectiveTo)?.id ?? nextTerms[0]?.id ?? '')
-      return
-    }
-    const all = await listEmployees(store.id)
-    if (sequence !== refreshSequence.current) return
-    setEmployees(all.sort((a,b) => a.fullName.localeCompare(b.fullName, 'ar')))
-    const activeId = all.some(item => item.id === nextId) ? nextId : all[0]?.id ?? ''
-    setSelectedId(activeId)
-    if (!activeId) { setTerms([]); setWork([]); setLedger([]); setBalance(null); return }
-    const [nextTerms,nextWork,nextLedger,nextBalance] = await Promise.all([
-      db.employeePayTerms.where('[storeId+employeeId]').equals([store.id,activeId]).toArray(),
-      db.employeeWorkEntries.where('[storeId+employeeId+workDate]').between([store.id,activeId,'0000-01-01'],[store.id,activeId,'\\uffff']).toArray(),
-      db.employeeLedgerEntries.where('[storeId+employeeId+dateKey]').between([store.id,activeId,'0000-01-01'],[store.id,activeId,'\\uffff']).toArray(),
-      getEmployeeBalance(store.id,activeId),
-    ])
-    if (sequence !== refreshSequence.current) return
-    setTerms(nextTerms.sort((a,b)=>b.effectiveFrom.localeCompare(a.effectiveFrom)))
-    setWork(nextWork.sort((a,b)=>b.workDate.localeCompare(a.workDate)))
-    setLedger(nextLedger.sort((a,b)=>b.dateKey.localeCompare(a.dateKey) || b.createdAt.localeCompare(a.createdAt)))
-    setBalance(nextBalance)
-    setPayTermId(nextTerms.find(t=>!t.effectiveTo)?.id ?? nextTerms[0]?.id ?? '')
-  }, [store.id, cloudEnabled])
+  const refresh = useCallback((nextId: string) => readGate.run(
+    () => loadEmployeeSnapshot(store.id, cloudEnabled, nextId),
+    result => {
+      if (!result.ok) throw new Error(result.error)
+      const next = result.data
+      if (next.localOnlyCount !== undefined) setLocalOnlyCount(next.localOnlyCount)
+      setEmployees(next.employees)
+      setSelectedId(next.activeId)
+      setTerms(next.terms)
+      setWork(next.work)
+      setLedger(next.ledger)
+      setBalance(next.balance)
+      setPayTermId(next.terms.find(t=>!t.effectiveTo)?.id ?? next.terms[0]?.id ?? '')
+    },
+    'تعذر تحميل بيانات الموظفين.',
+  ), [store.id, cloudEnabled, readGate])
 
   useEffect(() => {
     void refresh('').catch((caught) => setError(caught instanceof Error ? caught.message : 'تعذر تحميل بيانات الموظفين.'))
-    return () => { refreshSequence.current += 1 }
-  }, [refresh])
+    return () => readGate.invalidate()
+  }, [readGate, refresh])
   useEffect(() => {
     if (!cloudEnabled) return
     const refreshWhenVisible = () => {
@@ -176,7 +157,7 @@ export function EmployeesScreen({ store }: { store: Store }) {
       <section className="ui-surface min-w-0 rounded-2xl p-4 sm:p-5">
         <h2 className="text-lg font-black text-[var(--ds-ink)]">قائمة الموظفين</h2>
         <div className="mt-3 space-y-2">
-          {employees.map(employee=><button type="button" key={employee.id} disabled={busy} aria-pressed={selectedId===employee.id} onClick={()=>{if(employee.id===selectedId)return;refreshSequence.current++;setTerms([]);setWork([]);setLedger([]);setBalance(null);setPayTermId('');setMovementAmount('');setMovementDescription('');setMovementReason('');setSelectedId(employee.id);void refresh(employee.id).catch(caught=>setError(caught instanceof Error?caught.message:'تعذر تحديث بيانات الموظف.'))}} className={`employee-select flex min-h-12 w-full items-center justify-between rounded-xl border px-3 text-start ${selectedId===employee.id?'border-ds-brand-deep bg-ds-brand-deep text-white':'border-slate-200 bg-white text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100'}`}>
+          {employees.map(employee=><button type="button" key={employee.id} disabled={busy} aria-pressed={selectedId===employee.id} onClick={()=>{if(employee.id===selectedId)return;readGate.invalidate();setTerms([]);setWork([]);setLedger([]);setBalance(null);setPayTermId('');setMovementAmount('');setMovementDescription('');setMovementReason('');setSelectedId(employee.id);void refresh(employee.id).catch(caught=>setError(caught instanceof Error?caught.message:'تعذر تحديث بيانات الموظف.'))}} className={`employee-select flex min-h-12 w-full items-center justify-between rounded-xl border px-3 text-start ${selectedId===employee.id?'border-ds-brand-deep bg-ds-brand-deep text-white':'border-slate-200 bg-white text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100'}`}>
             <span className="ui-initial" aria-hidden="true">{Array.from(employee.fullName.trim())[0]}</span>
             <span className="min-w-0 flex-1 font-bold">{employee.fullName}</span>
             <span className="text-xs">{employee.status==='active'?'نشط':'موقوف'}</span></button>)}

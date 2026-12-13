@@ -3,12 +3,12 @@ import { FeatureTitle } from '../../components/ui'
 import { useOperationTarget } from '../../components/useOperationTarget'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ArrowDownLeft, ArrowUpLeft, Banknote, CheckCircle2, Clock3, Wallet, AlertTriangle } from 'lucide-react'
-import { db } from '../../data/db'
+import { LatestRead } from '../../components/latestRead'
+import { loadCashSnapshot } from './loadCashSnapshot'
 import { acknowledgeCompletedOperationIntent, discardPendingOperationIntent, executeWithOperationIntent, listPendingOperationIntents } from '../../data/operationIntents'
 import type { OperationIntentRecord } from '../../data/db'
 import { PendingOperationIntents } from '../../components/PendingOperationIntents'
 import { closeDay } from '../../domain/closing'
-import { adenDateKey } from '../../domain/ledger'
 import { createExpense, createWithdrawal } from '../../domain/operations'
 import { formatMoney, parseIntegerAmount } from '../../domain/money'
 import type { CashAccount, CashMovement, DayClose, Expense, Store } from '../../domain/types'
@@ -38,13 +38,17 @@ function cashMovementLabel(type: CashMovement['type']): string {
   return labels[type]
 }
 
-export function CashScreen({ store }: Props) {
+export function CashScreen(props: Props) {
+  return <ScopedCashScreen key={props.store.id} {...props} />
+}
+
+function ScopedCashScreen({ store }: Props) {
   useOperationTarget('record-expense')
   useOperationTarget('close-day')
   const [cash, setCash] = useState<CashAccount | null>(null)
   const [loading, setLoading] = useScopedFlag(store.id, true)
   const [loadError, setLoadError] = useState('')
-  const loadRevision = useRef(0)
+  const [readGate] = useState(() => new LatestRead())
   const [movements, setMovements] = useState<CashMovement[]>([])
   const [movementFilter, setMovementFilter] = useState<'all' | 'in' | 'out'>('all')
   const [expenses, setExpenses] = useState<Expense[]>([])
@@ -62,31 +66,20 @@ export function CashScreen({ store }: Props) {
   const [pendingCashAction, setPendingCashAction] = useState<'expense' | 'withdrawal' | null>(null)
   const [recoveryRevision, setRecoveryRevision] = useState(0)
 
-  const read = useCallback(async () => {
-    const revision = ++loadRevision.current
-    const dateKey = adenDateKey()
-    try {
-      const [nextCash, nextMovements, nextExpenses, nextClose] = await db.transaction(
-        'r', [db.cashAccounts, db.cashMovements, db.expenses, db.dayCloses],
-        () => Promise.all([
-          db.cashAccounts.where('storeId').equals(store.id).first(),
-          db.cashMovements.where('storeId').equals(store.id).reverse().sortBy('createdAt'),
-          db.expenses.where('storeId').equals(store.id).reverse().sortBy('createdAt'),
-          db.dayCloses.where('storeId').equals(store.id).filter((item) => item.dateKey === dateKey).first(),
-        ]),
-      )
-      if (revision !== loadRevision.current) return
-      setLoadError('')
-      setCash(nextCash ?? null)
-      setMovements(nextMovements)
-      setExpenses(nextExpenses)
-      setClose(nextClose ?? null)
-    } catch (caught) {
-      if (revision === loadRevision.current) setLoadError(caught instanceof Error ? caught.message : 'تعذر تحميل بيانات الصندوق')
-    } finally {
-      if (revision === loadRevision.current) setLoading(false)
-    }
-  }, [store.id, setLoading])
+  const read = useCallback(() => readGate.run(
+    () => loadCashSnapshot(store.id),
+    result => {
+      if (result.ok) {
+        setLoadError('')
+        setCash(result.data.cash)
+        setMovements(result.data.movements)
+        setExpenses(result.data.expenses)
+        setClose(result.data.close)
+      } else setLoadError(result.error)
+      setLoading(false)
+    },
+    'تعذر تحميل بيانات الصندوق',
+  ), [store.id, readGate, setLoading])
 
   async function reload() {
     setLoading(true)
@@ -96,8 +89,8 @@ export function CashScreen({ store }: Props) {
 
   useEffect(() => {
     void read()
-    return () => { loadRevision.current += 1 }
-  }, [read])
+    return () => readGate.invalidate()
+  }, [readGate, read])
 
   const dataReady = !loading && !loadError
   const busy = savingAction !== null

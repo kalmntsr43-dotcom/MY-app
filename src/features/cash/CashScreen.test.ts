@@ -1,11 +1,16 @@
 import { describe, expect, it } from 'vitest'
+import loader from './loadCashSnapshot?raw'
+import gate from '../../components/latestRead?raw'
 const files = import.meta.glob(['./CashScreen.tsx'], { eager: true, query: '?raw', import: 'default' })
 const source = files['./CashScreen.tsx'] as string
 
 describe('cash screen data readiness and operation wiring', () => {
   it('reads the cash snapshot together and ignores superseded loads', () => {
-    expect(source).toContain("'r', [db.cashAccounts, db.cashMovements, db.expenses, db.dayCloses]")
-    expect(source).toContain('if (revision !== loadRevision.current) return')
+    expect(loader).toContain("'r', [db.cashAccounts, db.cashMovements, db.expenses, db.dayCloses]")
+    expect(gate).toContain('if (revision === this.revision) publish(result)')
+    expect(source).toContain('return () => readGate.invalidate()')
+    expect(source).toContain('setClose(result.data.close)')
+    expect(source).toContain('setClose(result)')
     expect(source).toContain('const dataReady = !loading && !loadError')
   })
   it('does not present unread cash or closing status as confirmed', () => {
@@ -22,7 +27,9 @@ describe('cash screen data readiness and operation wiring', () => {
     expect(source).toContain('(Boolean(close) && !pendingCashAction)')
   })
   it('separates load errors from saved operation receipts', () => {
-    expect(source).toContain('setLoadError(caught instanceof Error')
+    expect(gate).toContain('caught instanceof Error ? caught.message : fallback')
+    expect(source).toContain('else setLoadError(result.error)')
+    expect(source).toContain("'تعذر تحميل بيانات الصندوق'")
     expect(source).toContain('لم يؤكد هذا الخطأ فشل أي عملية حفظ سابقة')
     expect(source.indexOf("setSuccess(withdrawal ? 'تم تسجيل السحب الشخصي'")).toBeLessThan(source.indexOf('const remainingIntents'))
   })
