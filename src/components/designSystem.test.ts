@@ -100,3 +100,11 @@ it('uses bounded touch, navigation, dialog and report transitions',()=>{
   expect(css).toContain('transition-duration:var(--motion-touch) !important')
   expect(css).toContain('animation-duration:var(--motion-dialog)')
 })
+
+ it('closes the mobile more menu at a route or layout change before painting', () => {
+  const workspace=source('../ShopWorkspace.tsx')
+  expect(workspace).toContain('useScopedFlag(JSON.stringify([location.pathname, layoutMode]))')
+  expect(workspace).toContain("const moreVisible = moreOpen && layoutMode === 'phone'")
+  expect(workspace).toContain('useDialogFocus(moreVisible')
+  expect(workspace).not.toContain('useEffect(() => { setMoreOpen(false) }')
+})

@@ -1,3 +1,4 @@
+import { useScopedFlag } from './components/useScopedFlag'
 import { activityPresentation } from './components/activityPresentation'
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { Navigate, NavLink, Route, Routes, useLocation } from 'react-router-dom'
@@ -124,7 +125,6 @@ export default function ShopWorkspace({ offlineAccess, onOfflineLock }: {
   const [invitationGate,setInvitationGate] = useState<InvitationGate>('checking')
   const [hasMemberships,setHasMemberships]=useState(false)
   const [error, setError] = useState('')
-  const [moreOpen, setMoreOpen] = useState(false)
   const [layoutMode, setLayoutMode] = useState<WorkspaceLayoutMode>(readLayoutMode)
   const [isAdmin, setIsAdmin] = useState(false)
   const [syncNotice, setSyncNotice] = useState('')
@@ -142,6 +142,7 @@ export default function ShopWorkspace({ offlineAccess, onOfflineLock }: {
   const moreTriggerRef = useRef<HTMLButtonElement>(null)
   const moreDialogRef = useRef<HTMLElement>(null)
   const location = useLocation()
+  const [moreOpen, setMoreOpen] = useScopedFlag(JSON.stringify([location.pathname, layoutMode]))
 
   async function verifyRunningWorkspace(target: StoreType, epoch: number) {
     const expectedUserId = workspaceUserId.current
@@ -425,8 +426,6 @@ export default function ShopWorkspace({ offlineAccess, onOfflineLock }: {
       document.removeEventListener('visibilitychange', handleVisibility)
     }
   }, [store?.id, store?.role, offlineAccess])
-  useEffect(() => { setMoreOpen(false) }, [location.pathname])
-  useEffect(() => { if (layoutMode !== 'phone') setMoreOpen(false) }, [layoutMode])
   const moreVisible = moreOpen && layoutMode === 'phone'
   useDialogFocus(moreVisible && !loading && !error && store ? 'workspace-more' : null, () => moreDialogRef.current, () => setMoreOpen(false), () => moreTriggerRef.current)
 
@@ -665,7 +664,7 @@ export default function ShopWorkspace({ offlineAccess, onOfflineLock }: {
               </NavLink>
             )
           })}
-          <button ref={moreTriggerRef} type="button" onClick={() => setMoreOpen((value) => !value)} aria-haspopup="dialog" aria-expanded={moreVisible} data-section-active={hasMoreActive} aria-controls={moreVisible ? "mobile-more-menu" : undefined} className={`flex min-w-0 min-h-14 flex-col items-center justify-center gap-1 rounded-xl px-1 text-center text-[10px] font-extrabold transition ${moreVisible || hasMoreActive ? 'bg-ds-brand-deep text-white' : 'text-slate-500 hover:bg-slate-50'}`}>
+          <button ref={moreTriggerRef} type="button" onClick={() => setMoreOpen(!moreOpen)} aria-haspopup="dialog" aria-expanded={moreVisible} data-section-active={hasMoreActive} aria-controls={moreVisible ? "mobile-more-menu" : undefined} className={`flex min-w-0 min-h-14 flex-col items-center justify-center gap-1 rounded-xl px-1 text-center text-[10px] font-extrabold transition ${moreVisible || hasMoreActive ? 'bg-ds-brand-deep text-white' : 'text-slate-500 hover:bg-slate-50'}`}>
             <span className="ui-depth-icon ui-depth-icon--nav" data-kind="brand" aria-hidden="true">{moreVisible ? <X /> : <Menu />}</span>
             المزيد
           </button>
