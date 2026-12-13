@@ -4,6 +4,7 @@ import source from './useOnlineRead?raw'
 import overview from '../features/admin/PlatformOverviewPanel?raw'
 import audit from '../features/settings/StaffMembershipAuditPanel?raw'
 import directory from '../features/admin/PlatformStoresPanel?raw'
+import activation from '../features/admin/ActivationManagementPanel?raw'
 
 describe('read-only online view boundary', () => {
   it('never publishes an outstanding response after disconnect or unmount', async () => {
@@ -28,4 +29,23 @@ describe('read-only online view boundary', () => {
     expect(source).toContain('data: empty, loading: false, error: offline')
     expect(source).not.toContain("addEventListener('online'")
   })
+})
+
+it('invalidates action receipts when a read is superseded or connectivity is lost', async () => {
+  const gate=new LatestRead()
+  await gate.run(async()=>1,()=>{},'failed')
+  const receipt=gate.captureCurrent()
+  expect(receipt()).toBe(true)
+  gate.invalidate()
+  expect(receipt()).toBe(false)
+  await gate.run(async()=>2,()=>{},'failed')
+  const next=gate.captureCurrent()
+  expect(receipt()).toBe(false)
+  expect(next()).toBe(true)
+  await gate.run(async()=>3,()=>{},'failed')
+  expect(next()).toBe(false)
+  expect(activation).toContain('loadActivationManagement(userId,offset)')
+  expect(activation).toContain('if(lock.current||!available||!navigator.onLine||!row.active)return')
+  expect(activation).toContain('await disableActivationCode(userId,row.id)')
+  expect(activation).toContain('if(stillCurrent())setRefresh')
 })

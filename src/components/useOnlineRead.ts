@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { LatestRead } from './latestRead'
 
 interface OnlineSnapshot<T> {
@@ -20,6 +20,7 @@ export function useOnlineRead<T>(key: string, empty: T, load: () => Promise<T>, 
   const current = snapshot.key === key ? snapshot : initialSnapshot(key, empty)
   if (snapshot.key !== key) setSnapshot(current)
   const gate = current.gate
+  const captureCurrent = useCallback(() => gate.captureCurrent(), [gate])
 
   useEffect(() => {
     const publishOffline = () => {
@@ -44,5 +45,5 @@ export function useOnlineRead<T>(key: string, empty: T, load: () => Promise<T>, 
     }
   }, [gate, empty, load, failure, offline, preserveError])
 
-  return { data: current.data, loading: current.loading, error: current.error }
+  return { data: current.data, loading: current.loading, error: current.error, captureCurrent }
 }

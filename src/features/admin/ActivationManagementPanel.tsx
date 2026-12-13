@@ -1,39 +1,25 @@
-import {useEffect,useRef,useState} from 'react'
+import {useCallback,useRef,useState} from 'react'
+import {useOnlineRead} from '../../components/useOnlineRead'
 import {activationCodeStatus,disableActivationCode,EVENT_LABELS,loadActivationManagement,type ActivationCodeRow,type SubscriptionEvent} from './subscriptionAdmin'
 import {subscriptionDurationLabel} from '../../domain/subscriptionPlans'
 const STATUS={available:'متاح',disabled:'معطّل',expired:'منتهي',exhausted:'مستنفد'}
+const EMPTY_MANAGEMENT={available:false,codes:[] as ActivationCodeRow[],events:[] as SubscriptionEvent[]}
 export function ActivationManagementPanel({userId,revision}:{userId:string;revision:number}){
- const [codes,setCodes]=useState<ActivationCodeRow[]>([])
- const [events,setEvents]=useState<SubscriptionEvent[]>([])
- const [available,setAvailable]=useState(false)
- const [loading,setLoading]=useState(true)
  const [busy,setBusy]=useState(false)
- const [error,setError]=useState('')
  const [notice,setNotice]=useState('')
  const [offset,setOffset]=useState(0)
  const [refresh,setRefresh]=useState(0)
- const epoch=useRef(0)
  const lock=useRef(false)
- useEffect(()=>{
-  const current=++epoch.current
-  setLoading(true);setError('');setCodes([]);setEvents([]);setAvailable(false)
-  void loadActivationManagement(userId,offset).then(result=>{
-   if(epoch.current!==current)return
-   setAvailable(result.available);setCodes(result.codes);setEvents(result.events)
-  }).catch((caught:unknown)=>{if(epoch.current===current)setError(caught instanceof Error?caught.message:'تعذر تحميل الأكواد.')})
-   .finally(()=>{if(epoch.current===current)setLoading(false)})
-  const offline=()=>{++epoch.current;setCodes([]);setEvents([]);setAvailable(false);setLoading(false);setError('أعد الاتصال ثم حدّث القائمة.')}
-  window.addEventListener('offline',offline)
-  return()=>{++epoch.current;window.removeEventListener('offline',offline)}
- },[userId,revision,offset,refresh])
+ const load=useCallback(()=>loadActivationManagement(userId,offset),[userId,offset])
+ const {data:{available,codes,events},loading,error,captureCurrent}=useOnlineRead(JSON.stringify([userId,revision,offset,refresh]),EMPTY_MANAGEMENT,load,'تعذر تحميل الأكواد.','أعد الاتصال ثم حدّث القائمة.',true)
  async function disable(row:ActivationCodeRow){
   if(lock.current||!available||!navigator.onLine||!row.active)return
   if(!window.confirm('تعطيل الكود يمنع الاستخدامات الجديدة، ولا يلغي اشتراكات سبق تفعيلها. هل تريد المتابعة؟'))return
   lock.current=true;setBusy(true);setNotice('')
-  const current=epoch.current
-  try{await disableActivationCode(userId,row.id);if(epoch.current===current)setNotice('تم تعطيل الكود. الاشتراكات المفعلة باقية.')}
-  catch(caught){if(epoch.current===current)setNotice(caught instanceof Error?caught.message:'تعذر تأكيد التعطيل.')}
-  finally{lock.current=false;setBusy(false);if(epoch.current===current)setRefresh(v=>v+1)}
+  const stillCurrent=captureCurrent()
+  try{await disableActivationCode(userId,row.id);if(stillCurrent())setNotice('تم تعطيل الكود. الاشتراكات المفعلة باقية.')}
+  catch(caught){if(stillCurrent())setNotice(caught instanceof Error?caught.message:'تعذر تأكيد التعطيل.')}
+  finally{lock.current=false;setBusy(false);if(stillCurrent())setRefresh(v=>v+1)}
  }
  return <section className="mt-5 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-ds-surface" aria-label="إدارة أكواد الاشتراك">
   <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="font-bold">الأكواد الصادرة</h2><button type="button" disabled={loading||busy} className="ui-button ui-button-secondary" onClick={()=>{setNotice('');setRefresh(v=>v+1)}}>تحديث الأكواد والسجل</button></div>
