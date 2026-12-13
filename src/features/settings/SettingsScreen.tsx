@@ -369,6 +369,19 @@ export function SettingsScreen({ store, authorizedStores = [store], onStoreChang
   return (
     <main dir="rtl" className={`page-settings mx-auto w-full max-w-6xl px-3 py-5 sm:px-5 md:px-8 ${store.activity !== 'restaurant' ? 'retail-layout-refined' : ''}`}>
       <header className="rounded-[1.6rem] border border-slate-200/80 bg-white p-5 shadow-[0_12px_32px_rgba(16,36,58,0.045)] sm:p-6 dark:border-slate-700 dark:bg-ds-surface"><div className="flex min-w-0 items-start gap-3"><DepthIcon icon={Settings} kind="brand" size="feature" /><div className="min-w-0"><p className="text-xs font-extrabold tracking-wide text-ds-action">مركز التحكم</p><h1 className="mt-1 text-2xl font-black tracking-tight text-ds-ink dark:text-slate-100 sm:text-[1.75rem]">الإعدادات</h1><p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500 dark:text-slate-400">إعدادات المحل اليومية منفصلة عن حسابات الموظفين وإجراءات حماية البيانات الحساسة.</p></div></div></header>
+      <nav aria-label="أقسام الإعدادات" className="settings-directory">
+        {([
+          ['#appearance-settings', 'المظهر', Palette, 'brand'],
+          ['#report-details-settings', 'عرض التقارير', Palette, 'menu'],
+          ['#shop-settings', 'المحل', StoreIcon, 'products'],
+          ['#print-settings', 'الطباعة والأجهزة', Printer, 'purchase'],
+          ['#staff-access', 'الموظفون والصلاحيات', Users, 'menu'],
+          ['#daily-reminders', 'التذكيرات', MessageCircle, 'credit'],
+          ['#backup-center', 'النسخ والاستيراد', HardDriveDownload, 'stock'],
+          ['#data-protection', 'حماية البيانات', ShieldCheck, 'collect'],
+        ] as const).map(([href, label, Icon, kind]) => <button key={href} type="button" onClick={() => { const target = document.getElementById(href.slice(1)); if (!target) return; if (target instanceof HTMLDetailsElement) target.open = true; target.setAttribute('tabindex', '-1'); target.scrollIntoView({ block: 'start' }); target.focus({ preventScroll: true }) }} className="ui-button ui-button-secondary !justify-start text-start text-xs sm:text-sm"><DepthIcon icon={Icon} kind={kind} size="nav" /><span className="min-w-0 break-words">{label}</span></button>)}
+      </nav>
+
       <details id="appearance-settings" className="ui-surface mt-4 p-4 space-y-4">
         <summary className="appearance-heading">
           <DepthIcon icon={Palette} kind="menu" />
@@ -390,17 +403,6 @@ export function SettingsScreen({ store, authorizedStores = [store], onStoreChang
         <div className="appearance-preference mt-3"><label htmlFor="advanced-report-details">إظهار التفاصيل المالية والمخزون المتقدمة</label><input id="advanced-report-details" type="checkbox" checked={showAdvancedReports} onChange={event => setShowAdvancedReports(event.target.checked)} /></div>
         <p className="mt-2 text-xs text-[var(--ds-muted)]">يطبق الاختيار على الرئيسية والتقارير لهذا المحل على هذا الجهاز. تبقى الملخصات الأساسية متاحة.</p>
       </section>
-      <nav aria-label="أقسام الإعدادات" className="settings-directory">
-        {([
-          ['#appearance-settings', 'المظهر', Palette, 'brand'],
-          ['#shop-settings', 'المحل', StoreIcon, 'products'],
-          ['#print-settings', 'الطباعة والأجهزة', Printer, 'purchase'],
-          ['#staff-access', 'الموظفون والصلاحيات', Users, 'menu'],
-          ['#daily-reminders', 'التذكيرات', MessageCircle, 'credit'],
-          ['#backup-center', 'النسخ والاستيراد', HardDriveDownload, 'stock'],
-          ['#data-protection', 'حماية البيانات', ShieldCheck, 'collect'],
-        ] as const).map(([href, label, Icon, kind]) => <button key={href} type="button" onClick={() => { const target = document.getElementById(href.slice(1)); if (!target) return; if (target instanceof HTMLDetailsElement) target.open = true; target.setAttribute('tabindex', '-1'); target.scrollIntoView({ block: 'start' }); target.focus({ preventScroll: true }) }} className="ui-button ui-button-secondary !justify-start text-start text-xs sm:text-sm"><DepthIcon icon={Icon} kind={kind} size="nav" /><span className="min-w-0 break-words">{label}</span></button>)}
-      </nav>
 
       <section id="shop-settings" className="mt-5 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_10px_28px_rgba(16,36,58,0.04)] sm:p-6 dark:border-slate-700 dark:bg-ds-surface">
         <div className="settings-section-heading"><h2 className="font-bold">المحل الحالي</h2><p>راجع المحل المحدد والدور المسجل له.</p></div>

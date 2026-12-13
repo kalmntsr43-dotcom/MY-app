@@ -148,6 +148,7 @@ export function HomeDashboard({ store }: Props) {
         <section className="home-setup ui-surface mt-4 p-4" aria-labelledby="first-steps-title">
           <h2 id="first-steps-title" className="font-extrabold text-[var(--ds-ink)]">محلك جديد؟ ابدأ بتجهيزه</h2>
           <p className="mt-1 text-sm leading-6 text-[var(--ds-muted)]">أضف أصنافك، ثم سجّل شراء البضاعة عند الحاجة لتبدأ البيع.</p>
+          {canOpenWorkspaceRoute(store.role, '/products') && <Link to="/products?create=1" className="ui-button ui-button-primary mt-3 w-full">إضافة أول منتج</Link>}
         </section>
       )}
 

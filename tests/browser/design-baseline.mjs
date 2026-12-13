@@ -23,7 +23,7 @@ try {
   assert.deepEqual(rootErrors,[])
   await root.close()
   for (const [width,height] of merchantViewports) {
-    const context = await browser.newContext({viewport:{width,height},reducedMotion:'reduce'})
+    const context = await browser.newContext({viewport:{width,height},hasTouch:width<1024,isMobile:width<768,reducedMotion:'reduce'})
     const page = await context.newPage()
     const errors = []
     page.on('pageerror',e=>errors.push(e.message))
@@ -41,6 +41,8 @@ try {
       ['cash','الصندوق','الصندوق'],
       ['debt','الديون','العملاء والديون'],
       ['reports','التقارير','التقارير'],
+      ['settings','الإعدادات','الإعدادات'],
+      ['employees','الموظفون','الموظفون'],
     ]
     for (const [id,label,title] of screens) {
       await page.getByRole('link',{name:'اختبار '+label,exact:true}).click()
@@ -170,7 +172,7 @@ try {
   await writeFile(join(output,'measurements.json'),JSON.stringify(observations,null,2))
   await browser.close()
 }
-assert.equal(observations.length,merchantViewports.length * 9,'Every screen and width must be measured')
+assert.equal(observations.length,merchantViewports.length * 11,'Every screen and width must be measured')
 assert.deepEqual(observations.filter(item=>item.direction !== 'rtl'),[],'All tested screens must preserve RTL')
 assert.deepEqual(observations.filter(item=>item.overflow > 0),[],'No document-level horizontal overflow at tested widths')
-console.log('Design discovery baseline captured: 36 RTL and overflow checks; 44 actual home shortcut navigations; no business record mutations.')
+console.log('Design discovery baseline captured: '+merchantViewports.length*11+' RTL and overflow checks; '+merchantViewports.length*11+' actual home shortcut navigations; no business record mutations.')

@@ -177,6 +177,14 @@ export function InventoryScreen({ store }: Props) {
   const busy = savingAction !== null
   const dataReady = !loading && !loadError
   const draftLocked = busy || !dataReady || !recoveryReady || Boolean(pendingInventoryAction)
+  function selectAdjustmentProduct(value: string) {
+    if (draftLocked || value === productId) return
+    setVariantId('')
+    setActualQuantity('0'); setDamageQuantity('1'); setDamageNote(''); setSuccess(''); setError('')
+    setProductId(value)
+    const product = products.find(item => item.id === value)
+    if (product) setActualQuantity(String(product.quantity))
+  }
   const selectedReady = Boolean(selectedStockProduct && (!requiresStockVariant || selectedStockVariant))
   const canCount = dataReady && recoveryReady && !recoveryInvalid && !busy && selectedReady && parsedCount !== null && parsedCount >= 0 && pendingInventoryAction !== 'damage'
   const canDamage = dataReady && recoveryReady && !recoveryInvalid && !busy && selectedReady && parsedDamage !== null && parsedDamage > 0 && (pendingInventoryAction === 'damage' || (currentCountQuantity !== undefined && parsedDamage <= currentCountQuantity)) && pendingInventoryAction !== 'count'
@@ -292,7 +300,7 @@ export function InventoryScreen({ store }: Props) {
         <div className="mt-5 rounded-3xl border border-dashed border-[var(--ds-line)] bg-[var(--ds-surface)] p-7 text-center">
           <p className="font-extrabold text-[var(--ds-ink)]">المخزون فارغ حالياً</p>
           <p className="mt-2 text-sm leading-6 text-[var(--ds-muted)]">ابدأ بإضافة الأصناف، ثم سجّل فاتورة الشراء لتظهر الكميات وقيمة المخزون هنا.</p>
-          <NavLink to="/products" className="ui-button ui-button-primary mt-4">إضافة صنف</NavLink>
+          <NavLink to="/products?create=1" className="ui-button ui-button-primary mt-4">إضافة صنف</NavLink>
         </div>
       )}
       {dataReady && products.length > 0 && (
@@ -343,6 +351,7 @@ export function InventoryScreen({ store }: Props) {
                   {hasVariants && <p className="mt-1 text-xs text-slate-500">{stock?.variantCount} خيار نشط · قيمة المخزون {formatMoney(stock?.stockValue ?? 0)}</p>}
                   {stock?.isOutOfStock && <p className="mt-1 text-sm font-bold text-[var(--danger)]">نفد المخزون</p>}
                   {stock?.isLowStock && <p className="mt-1 text-sm font-bold text-[var(--warning)]">تنبيه نقص المخزون{hasVariants ? ` · ${stock.lowStockVariantCount} خيار يحتاج إعادة طلب` : ''}</p>}
+                  <button type="button" disabled={draftLocked} aria-label={`جرد أو تلف ${product.name}`} className="ui-button ui-button-secondary mt-3 w-full" onClick={() => { selectAdjustmentProduct(product.id); const target = document.getElementById('inventory-adjustment'); target?.focus({ preventScroll: true }); target?.scrollIntoView({ block: 'start', behavior: 'instant' }) }}>جرد أو تلف</button>
                 </article>
               )
             })}
@@ -351,16 +360,9 @@ export function InventoryScreen({ store }: Props) {
       )}
 
       {!recoveryReady && <div role="status" className="ui-surface mt-4 flex flex-wrap items-center gap-2 p-3"><span className="text-sm">تحقق من المسودات المحفوظة قبل تسجيل حركة جديدة.</span><button type="button" disabled={busy} className="ui-button ui-button-secondary" onClick={refreshRecovery}>إعادة تحميل المسودات</button></div>}
-      <section className="inventory-adjustment-panel mt-6 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6 dark:border-slate-700 dark:bg-ds-surface-soft">
+      <section id="inventory-adjustment" tabIndex={-1} style={{ scrollMarginTop: "calc(var(--workspace-header-height, 68px) + 16px)" }} className="inventory-adjustment-panel mt-6 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6 dark:border-slate-700 dark:bg-ds-surface-soft">
         <p className="text-xs font-bold text-ds-action">تحديث الكميات</p><h2 className="mt-1 font-bold text-ds-ink dark:text-slate-100">اختيار صنف للجرد أو التلف</h2>
-        <select aria-label="اختيار صنف للجرد أو التلف" className="ui-field mt-3" disabled={draftLocked} value={productId} onChange={(event) => {
-          const value = event.target.value
-          setVariantId('')
-          setActualQuantity('0'); setDamageQuantity('1'); setDamageNote(''); setSuccess(''); setError('')
-          setProductId(value)
-          const product = products.find((item) => item.id === value)
-          if (product) setActualQuantity(String(product.quantity))
-        }}>
+        <select aria-label="اختيار صنف للجرد أو التلف" className="ui-field mt-3" disabled={draftLocked} value={productId} onChange={(event) => selectAdjustmentProduct(event.target.value)}>
           <option value="">اختر الصنف</option>
           {products.filter(product => product.id === productId || visibleProducts.includes(product)).map((product) => <option key={product.id} value={product.id}>{product.name}{product.quantity > 0 ? ` · ${product.quantity}` : ''}</option>)}
         </select>

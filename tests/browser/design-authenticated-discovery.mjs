@@ -212,6 +212,14 @@ try{
         console.log('PASS mobile restaurant portion label contrast',JSON.stringify(result))
       }
       await page.evaluate(dark=>document.documentElement.classList.toggle('dark',dark),originalDark)
+      for(const [width,height] of [[320,740],[360,800],[390,844],[430,932],[768,1024],[1440,900]]){
+        await page.setViewportSize({width,height})
+        await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))))
+        const geometry=await page.evaluate(()=>({width:document.documentElement.clientWidth,scrollWidth:document.documentElement.scrollWidth,direction:getComputedStyle(document.querySelector('.workspace-shell')).direction}))
+        assert.equal(geometry.scrollWidth,geometry.width,JSON.stringify(geometry))
+        assert.equal(geometry.direction,'rtl')
+      }
+      console.log('PASS restaurant actual workspace: six widths, RTL and no document overflow.')
     }
     assert.deepEqual(errors,[])
     await context.close()

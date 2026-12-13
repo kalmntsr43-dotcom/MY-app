@@ -16,6 +16,7 @@ import { CashScreen } from '../../src/features/cash/CashScreen'
 import { DebtScreen } from '../../src/features/debt/DebtScreen'
 import { ReportsScreen } from '../../src/features/reports/ReportsScreen'
 import { SettingsScreen } from '../../src/features/settings/SettingsScreen'
+import { EmployeesScreen } from '../../src/features/employees/EmployeesScreen'
 import { adenDateKey } from '../../src/domain/ledger'
 import '../../src/index.css'
 
@@ -73,6 +74,7 @@ async function start() {
         <Link to="/debts">اختبار الديون</Link>
         <Link to="/reports">اختبار التقارير</Link>
         <Link to="/settings">اختبار الإعدادات</Link>
+        <Link to="/employees">اختبار الموظفون</Link>
         <Link to="/test-auth">اختبار الدخول</Link>
         <Link to="/test-onboarding">اختبار التهيئة</Link>
       </nav>
@@ -86,6 +88,7 @@ async function start() {
         <Route path="/cash" element={<CashScreen store={store} />} />
         <Route path="/debts" element={<DebtScreen store={store} />} />
         <Route path="/reports" element={<ReportsScreen store={store} />} />
+        <Route path="/employees" element={<EmployeesScreen store={store} />} />
         <Route path="/settings" element={<SettingsScreen store={store} onStoreChange={() => { throw new Error("Isolated test must not change active store") }} />} />
         <Route path="/test-auth" element={<AuthScreen />} />
         <Route path="/test-onboarding" element={<FirstRunWizard onComplete={() => { throw new Error("Unauthenticated discovery must not create a store") }} />} />

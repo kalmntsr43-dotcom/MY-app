@@ -368,12 +368,15 @@ export function ReturnsScreen({ store }: Props) {
         </div>
       )}
       {!recoveryReady && <div role="status" className="mt-4 flex flex-wrap items-center gap-2 rounded-xl border border-[var(--ds-line)] p-3 text-sm text-[var(--ds-muted)]"><span className="flex-1">يلزم التحقق من المسودات المحفوظة قبل تنفيذ العمليات.</span><button type="button" disabled={busy} className="ui-button ui-button-secondary" onClick={() => setRecoveryRevision(value => value + 1)}>إعادة تحميل المسودات</button></div>}
+      <nav aria-label="نوع المرتجع" className="mt-3 grid grid-cols-2 gap-2">
+        {([{ id: 'sale-return-panel', label: 'مرتجع من عميل' }, { id: 'purchase-return-panel', label: 'مرتجع إلى مورد' }]).map(item => <button key={item.id} type="button" className="ui-button ui-button-secondary" onClick={() => { const target = document.getElementById(item.id); target?.focus({ preventScroll: true }); target?.scrollIntoView({ block: 'start', behavior: 'instant' }) }}>{item.label}</button>)}
+      </nav>
       <section id="record-return" tabIndex={-1} aria-labelledby="record-return-title" style={{ scrollMarginTop: 'calc(var(--workspace-header-height, 68px) + 16px)' }} className="ui-surface mt-5 min-w-0 rounded-2xl p-4 sm:p-6">
         <div className="mb-4">
           <div className="flex items-start gap-3 border-b border-slate-100 pb-4 dark:border-slate-700"><span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-teal-50 text-lg text-ds-action dark:bg-teal-300/10 dark:text-teal-200" aria-hidden="true"><RotateCcw size={21} /></span><div><h2 id="record-return-title" className="font-extrabold text-[var(--ds-ink)]">سجّل مرتجعاً</h2><p className="mt-1 text-xs leading-5 text-slate-500 dark:text-slate-400">كل مرتجع مرتبط بسطر محدد من فاتورته الأصلية.</p></div></div>
         </div>
         <div className="return-options grid min-w-0 gap-4">
-          <div className="min-w-0 rounded-2xl border border-[var(--ds-line)] bg-[var(--ds-surface-soft)] p-4" aria-labelledby="sale-return-title">
+          <div id="sale-return-panel" tabIndex={-1} style={{ scrollMarginTop: "calc(var(--workspace-header-height, 68px) + 16px)" }} className="min-w-0 rounded-2xl border border-[var(--ds-line)] bg-[var(--ds-surface-soft)] p-4" aria-labelledby="sale-return-title">
             <h3 id="sale-return-title" className="flex items-center gap-2 font-extrabold text-[var(--ds-ink)]"><Package size={20} className="shrink-0 text-[var(--control-focus)]" aria-hidden="true" />مرتجع من عميل</h3>
             <p className="mt-1 text-xs leading-6 text-[var(--ds-muted)]">اختر فاتورة البيع والصنف والكمية، ثم طريقة رد القيمة.</p>
             <div className="mt-3 grid gap-3">
@@ -406,7 +409,7 @@ export function ReturnsScreen({ store }: Props) {
               <button type="button" className="ui-button ui-button-primary w-full" aria-busy={savingAction === 'sale-return'} disabled={busy || !canSubmit || !saleQuantityValid || (pendingReturnAction !== null && pendingReturnAction !== 'sale-return')} onClick={saleReturn}>{savingAction === 'sale-return' && <span className="ui-button-spinner" aria-hidden="true" />}{savingAction === 'sale-return' ? 'جارٍ التنفيذ...' : 'مرتجع بيع'}</button>
             </div>
           </div>
-          <div className="min-w-0 rounded-2xl border border-[var(--ds-line)] bg-[var(--ds-surface-soft)] p-4" aria-labelledby="purchase-return-title">
+          <div id="purchase-return-panel" tabIndex={-1} style={{ scrollMarginTop: "calc(var(--workspace-header-height, 68px) + 16px)" }} className="min-w-0 rounded-2xl border border-[var(--ds-line)] bg-[var(--ds-surface-soft)] p-4" aria-labelledby="purchase-return-title">
             <h3 id="purchase-return-title" className="flex items-center gap-2 font-extrabold text-[var(--ds-ink)]"><Truck size={20} className="shrink-0 text-[var(--control-focus)]" aria-hidden="true" />مرتجع إلى مورد</h3>
             <p className="mt-1 text-xs leading-6 text-[var(--ds-muted)]">اختر فاتورة الشراء والصنف والكمية المراد إرجاعها.</p>
             <div className="mt-3 grid gap-3">

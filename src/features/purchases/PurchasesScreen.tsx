@@ -420,7 +420,7 @@ export function PurchasesScreen({ store }: Props) {
         <div className="mt-5 rounded-2xl border border-notice-200 bg-notice-50 p-4">
           <p className="font-bold text-notice-950">لا توجد أصناف لإضافتها إلى فاتورة الشراء</p>
           <p className="mt-1 text-sm leading-6 text-notice-900">أنشئ الصنف أولاً من قسم المنتجات، ثم ارجع لتسجيل الكمية وتكلفة الشراء.</p>
-          <NavLink to="/products" className="mt-3 inline-flex min-h-10 items-center rounded-xl bg-notice-900 px-4 text-sm font-bold text-white">إضافة المنتجات</NavLink>
+          <NavLink to="/products?create=1" className="mt-3 inline-flex min-h-10 items-center rounded-xl bg-notice-900 px-4 text-sm font-bold text-white">إضافة المنتجات</NavLink>
         </div>
       )}
       {store.activity !== 'restaurant' && (

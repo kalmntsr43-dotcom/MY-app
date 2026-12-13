@@ -11,7 +11,7 @@ const browser = await chromium.launch({headless:true})
 const observations = []
 try {
   for (const [width,height] of merchantViewports) {
-    const context = await browser.newContext({viewport:{width,height},reducedMotion:'reduce'})
+    const context = await browser.newContext({viewport:{width,height},hasTouch:width<1024,isMobile:width<768,reducedMotion:'reduce'})
     const external = []
     await context.route('**/*',route=>{
       if (new URL(route.request().url()).origin === 'http://127.0.0.1:4173') return route.continue()

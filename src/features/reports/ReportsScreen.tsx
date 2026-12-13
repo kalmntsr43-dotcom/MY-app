@@ -213,11 +213,7 @@ export function ReportsScreen({ store }: Props) {
         <FeatureTitle icon={TrendingUp} kind="menu" eyebrow={<> الصورة المالية للمحل · {store.name} · {activityLabels[store.activity]} </>} title="التقارير">
           افهم حركة البيع والنقد والربح من ملخص واحد، ثم راجع التفاصيل عند الحاجة.
         </FeatureTitle>
-        <div className="report-actions flex flex-wrap gap-2 print:hidden">
-          <button type="button" onClick={exportCsv} disabled={!report || loading} className="ui-button ui-button-secondary"><Download size={17} aria-hidden="true"/> تصدير CSV</button>
-          <button type="button" onClick={printReport} disabled={!report || loading} className="ui-button ui-button-secondary">طباعة التقرير</button>
-          <button type="button" onClick={() => void shareReport()} disabled={!report || loading} className="ui-button ui-button-secondary">مشاركة الملخص</button>
-        </div>
+
         <div className="flex flex-wrap gap-1 rounded-2xl border border-slate-200 bg-white p-1.5 shadow-sm dark:border-slate-700 dark:bg-ds-surface-soft" role="group" aria-label="الفترة الزمنية">
           {periodOptions.map((option) => (
             <button key={option.value} type="button" aria-pressed={period === option.value} onClick={() => setPeriod(option.value)}
@@ -227,6 +223,11 @@ export function ReportsScreen({ store }: Props) {
               {option.label}
             </button>
           ))}
+        </div>
+        <div className="report-actions flex flex-wrap gap-2 print:hidden">
+          <button type="button" onClick={exportCsv} disabled={!report || loading} className="ui-button ui-button-secondary"><Download size={17} aria-hidden="true"/> تصدير CSV</button>
+          <button type="button" onClick={printReport} disabled={!report || loading} className="ui-button ui-button-secondary">طباعة التقرير</button>
+          <button type="button" onClick={() => void shareReport()} disabled={!report || loading} className="ui-button ui-button-secondary">مشاركة الملخص</button>
         </div>
       </header>
 

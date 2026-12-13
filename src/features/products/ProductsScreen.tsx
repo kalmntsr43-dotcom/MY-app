@@ -3,7 +3,7 @@ import { CategoryIcon } from '../../components/CategoryIcon'
 import { DepthIcon } from '../../components/ui'
 import { Package, ScanBarcode, Upload, AlertTriangle, PackageX, ChevronDown } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { NavLink } from 'react-router-dom'
+import { NavLink, useSearchParams } from 'react-router-dom'
 import { BarcodeScanner } from '../barcode/BarcodeScanner'
 import {
   archiveProduct,
@@ -115,7 +115,20 @@ export function ProductsScreen({ store }: Props) {
   const [search, setSearch] = useState('')
   const [showArchived, setShowArchived] = useState(false)
   const [editing, setEditing] = useState<Product | null>(null)
-  const [formOpen, setFormOpen] = useState(false)
+  const [entryParams, setEntryParams] = useSearchParams()
+  const [formOpen, setFormOpen] = useState(() => entryParams.get('create') === '1')
+  useEffect(() => {
+    if (entryParams.get('create') !== '1') return
+    const next = new URLSearchParams(entryParams)
+    next.delete('create')
+    setEntryParams(next, { replace: true })
+  }, [entryParams, setEntryParams])
+  useEffect(() => {
+    if (!formOpen) return
+    const editor = document.getElementById('product-editor')
+    editor?.focus({ preventScroll: true })
+    editor?.scrollIntoView({ block: 'start', behavior: 'instant' })
+  }, [formOpen])
   const [variantProduct, setVariantProduct] = useState<Product | null>(null)
   const [productVariants, setProductVariants] = useState<ProductVariant[]>([])
   const [editingVariant, setEditingVariant] = useState<ProductVariant | null>(null)
@@ -564,7 +577,7 @@ export function ProductsScreen({ store }: Props) {
       </div>
 
       {formOpen ? (
-        <section id="product-editor" aria-labelledby="product-editor-title" className="ui-surface mt-5 min-w-0 rounded-2xl p-4 sm:p-6">
+        <section id="product-editor" tabIndex={-1} style={{ scrollMarginTop: "calc(var(--workspace-header-height, 68px) + 16px)" }} aria-labelledby="product-editor-title" className="ui-surface mt-5 min-w-0 rounded-2xl p-4 sm:p-6">
           <div className="mb-5 flex items-center justify-between gap-3 border-b border-slate-100 pb-4 dark:border-slate-700">
             <div><p className="text-xs font-bold text-ds-action">{editing ? 'تحديث بيانات الصنف' : 'كتالوج الأصناف'}</p><h2 id="product-editor-title" className="mt-1 text-lg font-black text-[var(--ds-ink)]">{editing ? 'تعديل المنتج' : 'إضافة منتج جديد'}</h2></div>
             <button type="button" className="ui-button ui-button-secondary text-sm" onClick={() => { setFormOpen(false); setEditing(null); setDraft(defaultDraft); setError('') }}>إغلاق</button>

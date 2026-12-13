@@ -1,4 +1,5 @@
 import { activityPresentation } from '../../components/activityPresentation'
+import { canOpenWorkspaceRoute } from '../../domain/workspacePermissions'
 import { CategoryIcon } from '../../components/CategoryIcon'
 import { DepthIcon } from '../../components/ui'
 import { Plus, Search, ShoppingBasket, ShoppingCart, Star, Wallet } from 'lucide-react'
@@ -617,9 +618,9 @@ export function QuickSaleScreen({ store }: Props) {
           <div className="mb-3">
             <BarcodeScanner onResult={handleBarcode} onError={(message) => setError(message)} />
             {error && <p className="mt-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800 dark:border-red-800 dark:bg-red-950/40 dark:text-red-200" role="alert">{error}</p>}
-            {error.startsWith('الباركود غير معروف') && (
+            {error.startsWith('الباركود غير معروف') && canOpenWorkspaceRoute(store.role, '/products') && (
               <button type="button" className="mt-2 min-h-11 rounded-xl border border-notice-300 px-3 text-notice-900" onClick={() => navigate('/products')}>
-                إضافة هذا الباركود كمنتج
+                فتح المنتجات لإضافة الباركود
               </button>
             )}
           </div>
@@ -635,7 +636,7 @@ export function QuickSaleScreen({ store }: Props) {
             <div className="rounded-2xl border border-dashed border-[var(--ds-line)] bg-[var(--ds-surface)] p-8 text-center">
               <p className="font-bold text-[var(--ds-ink)]">{search.trim() ? 'لا توجد منتجات مطابقة' : 'لا توجد منتجات في هذا المحل بعد'}</p>
               <p className="mt-2 text-sm text-[var(--ds-muted)]">{search.trim() ? 'جرّب اسماً آخر أو امسح البحث.' : 'أضف منتجاتك أولاً لتظهر هنا وتبدأ البيع.'}</p>
-              {!search.trim() && <button type="button" className="ui-button ui-button-primary mt-3" onClick={() => navigate('/products')}>إضافة منتج</button>}
+              {!search.trim() && canOpenWorkspaceRoute(store.role, '/products') && <button type="button" className="ui-button ui-button-primary mt-3" onClick={() => navigate('/products?create=1')}>إضافة منتج</button>}
             </div>
           ) : (
           <>

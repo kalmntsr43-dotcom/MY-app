@@ -161,6 +161,7 @@ export function EmployeesScreen({ store }: { store: Store }) {
       <div className="flex min-w-0 flex-1 items-start gap-3"><DepthIcon icon={Users} kind="menu" size="feature" /><div className="min-w-0"><p className="text-xs font-bold text-teal-200">إدارة العاملين والأجور</p>
       <h1 className="mt-1 text-2xl font-black">الموظفون</h1>
       <p className="mt-2 text-sm leading-7 text-slate-200">اعرف كم للعامل، وكم استلم، وكم باقي له. سجل أيام العمل والراتب والسلف من هنا.</p></div></div>
+      <button type="button" disabled={busy} onClick={() => { const editor = document.getElementById('employee-create-panel'); if (!(editor instanceof HTMLDetailsElement)) return; editor.open = true; editor.querySelector('summary')?.focus({ preventScroll: true }); editor.scrollIntoView({ block: 'start', behavior: 'instant' }) }} className="min-h-11 rounded-xl border border-white/30 px-4 text-sm font-bold text-white disabled:opacity-50">موظف جديد</button>
       <button type="button" disabled={busy} onClick={()=>void refresh(selectedId).catch((caught)=>setError(caught instanceof Error?caught.message:'تعذر تحديث البيانات.'))} className="min-h-11 rounded-xl border border-white/30 px-4 text-sm font-bold text-white disabled:opacity-50">تحديث البيانات</button>
     </header>
     <div className="employee-notice rounded-xl border border-notice-300 bg-notice-50 p-3 text-sm leading-6 text-notice-950">
@@ -179,7 +180,7 @@ export function EmployeesScreen({ store }: { store: Store }) {
             <span className="text-xs">{employee.status==='active'?'نشط':'موقوف'}</span></button>)}
           {!employees.length && <p className="rounded-xl bg-slate-50 p-3 text-sm text-slate-500">لا يوجد موظفون مسجلون لهذا المحل.</p>}
         </div>
-        <details className="mt-4 rounded-xl border border-slate-200 p-3" open={!employees.length}>
+        <details id="employee-create-panel" style={{ scrollMarginTop: "calc(var(--workspace-header-height, 68px) + 16px)" }} className="mt-4 rounded-xl border border-slate-200 p-3" open={!employees.length}>
           <summary className="min-h-10 cursor-pointer py-2 font-extrabold text-ds-action">إضافة موظف</summary>
           <form className="mt-3 space-y-2" onSubmit={e=>{e.preventDefault();const fingerprint=JSON.stringify([name,phone,jobTitle,startedOn]);const key=getActionKey('create',fingerprint);let createdEmployeeId=selectedId;void run(async()=>{if(cloudEnabled){createdEmployeeId=await createCloudEmployee({storeId:store.id,fullName:name,phone,jobTitle,startedOn,idempotencyKey:key})}else{const item=await createEmployee({storeId:store.id,fullName:name,phone,jobTitle,startedOn});createdEmployeeId=item.id}},'تم تسجيل الموظف.',()=>{clearActionKey('create');setName('');setPhone('');setJobTitle('')},()=>createdEmployeeId)}}>
             <input required value={name} onChange={e=>setName(e.target.value)} placeholder="اسم الموظف *" className="ui-field"/>
