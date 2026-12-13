@@ -76,7 +76,7 @@ export default function LegacyArchiveReviewScreen(){
    <label className="block">المحل المطلوب فحصه<select className="mt-2 block min-h-11 w-full rounded-lg border p-2" value={target} disabled={busy} onChange={event=>{setTarget(event.target.value);resetReview()}}><option value="">اختر المحل</option>{targets.map(item=><option key={item.id} value={item.id}>{item.name} — {item.id}</option>)}</select></label>
    <button type="button" className="ui-button ui-button-primary" disabled={!target||busy} onClick={()=>void compare()}>فحص النسخة دون استيراد</button>
   </section>}
-  {report&&<section className="space-y-3 rounded-xl border border-amber-300 bg-amber-50 p-4 text-slate-900">
+  {report&&<section className="space-y-3 rounded-xl border border-notice-300 bg-notice-50 p-4 text-slate-900">
    <h2 className="font-bold">تقرير الفحص — الربط ما زال متوقفاً</h2>
    <p className="text-sm">مراجعة الخادم: {report.cloudRevision}. عدد نتائج الفحص: {report.totalFindings}. تطابق المعرّفات أو المجاميع لا يثبت تطابق كامل التاريخ المالي.</p>
    <div className="overflow-x-auto"><table className="w-full text-xs"><thead><tr>{['الفئة','محلي','سحابي','معرّفات مطابقة','محلي فقط','ملتبس'].map(x=><th key={x} className="p-2">{x}</th>)}</tr></thead><tbody>{report.families.map(row=><tr key={row.label} className="border-t">{[row.label,row.local,row.cloud,row.matched,row.localOnly,row.ambiguous].map((value,i)=><td key={i} className="p-2">{value}</td>)}</tr>)}</tbody></table></div>

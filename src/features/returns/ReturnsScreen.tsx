@@ -350,13 +350,13 @@ export function ReturnsScreen({ store }: Props) {
   return (
     <main dir="rtl" className="page-returns premium-finance-page mx-auto w-full max-w-6xl px-3 py-5 sm:px-5 md:px-8">
       <PendingOperationIntents intents={pendingIntents} onDiscard={discardPending} onAcknowledge={acknowledgeCompleted} />
-      <header className="premium-page-header flex flex-col gap-4 rounded-[1.6rem] border border-slate-200/80 bg-white p-5 shadow-[0_12px_32px_rgba(16,36,58,0.045)] sm:flex-row sm:items-end sm:justify-between sm:p-6 dark:border-slate-700 dark:bg-[#0b2035]">
+      <header className="premium-page-header flex flex-col gap-4 rounded-[1.6rem] border border-slate-200/80 bg-white p-5 shadow-[0_12px_32px_rgba(16,36,58,0.045)] sm:flex-row sm:items-end sm:justify-between sm:p-6 dark:border-slate-700 dark:bg-ds-surface">
         <FeatureTitle icon={RotateCcw} kind="return" eyebrow="تسويات موثّقة" title="المرتجعات والإلغاء">
           نفّذ المرتجع من الفاتورة الأصلية، أو ألغِ الفاتورة كاملة مع الاحتفاظ بسجلها.
         </FeatureTitle>
         <div className="flex flex-wrap items-center gap-2 text-xs font-bold">
-          <span className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-slate-600 dark:border-slate-700 dark:bg-[#0b2035] dark:text-slate-300">{dataReady ? confirmedSales.length : '—'} فواتير بيع</span>
-          <span className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-slate-600 dark:border-slate-700 dark:bg-[#0b2035] dark:text-slate-300">{dataReady ? confirmedPurchases.length : '—'} فواتير شراء</span>
+          <span className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-slate-600 dark:border-slate-700 dark:bg-ds-surface dark:text-slate-300">{dataReady ? confirmedSales.length : '—'} فواتير بيع</span>
+          <span className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-slate-600 dark:border-slate-700 dark:bg-ds-surface dark:text-slate-300">{dataReady ? confirmedPurchases.length : '—'} فواتير شراء</span>
           <button type="button" disabled={busy || loading} onClick={() => void reload()} className="ui-button ui-button-secondary text-xs">تحديث الفواتير</button>
         </div>
       </header>
@@ -370,7 +370,7 @@ export function ReturnsScreen({ store }: Props) {
       {!recoveryReady && <div role="status" className="mt-4 flex flex-wrap items-center gap-2 rounded-xl border border-[var(--ds-line)] p-3 text-sm text-[var(--ds-muted)]"><span className="flex-1">يلزم التحقق من المسودات المحفوظة قبل تنفيذ العمليات.</span><button type="button" disabled={busy} className="ui-button ui-button-secondary" onClick={() => setRecoveryRevision(value => value + 1)}>إعادة تحميل المسودات</button></div>}
       <section id="record-return" tabIndex={-1} aria-labelledby="record-return-title" style={{ scrollMarginTop: 'calc(var(--workspace-header-height, 68px) + 16px)' }} className="ui-surface mt-5 min-w-0 rounded-2xl p-4 sm:p-6">
         <div className="mb-4">
-          <div className="flex items-start gap-3 border-b border-slate-100 pb-4 dark:border-slate-700"><span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-teal-50 text-lg text-[#0B6B65] dark:bg-teal-300/10 dark:text-teal-200" aria-hidden="true"><RotateCcw size={21} /></span><div><h2 id="record-return-title" className="font-extrabold text-[var(--ds-ink)]">سجّل مرتجعاً</h2><p className="mt-1 text-xs leading-5 text-slate-500 dark:text-slate-400">كل مرتجع مرتبط بسطر محدد من فاتورته الأصلية.</p></div></div>
+          <div className="flex items-start gap-3 border-b border-slate-100 pb-4 dark:border-slate-700"><span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-teal-50 text-lg text-ds-action dark:bg-teal-300/10 dark:text-teal-200" aria-hidden="true"><RotateCcw size={21} /></span><div><h2 id="record-return-title" className="font-extrabold text-[var(--ds-ink)]">سجّل مرتجعاً</h2><p className="mt-1 text-xs leading-5 text-slate-500 dark:text-slate-400">كل مرتجع مرتبط بسطر محدد من فاتورته الأصلية.</p></div></div>
         </div>
         <div className="return-options grid min-w-0 gap-4">
           <div className="min-w-0 rounded-2xl border border-[var(--ds-line)] bg-[var(--ds-surface-soft)] p-4" aria-labelledby="sale-return-title">
@@ -450,10 +450,10 @@ export function ReturnsScreen({ store }: Props) {
         {success && <p className="mt-4 rounded-xl bg-emerald-50 px-3 py-2 text-sm text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-100" role="status">{success}</p>}
       </section>
 
-      <section className="mt-5 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_8px_24px_rgba(16,36,58,0.035)] sm:p-6 dark:border-slate-700 dark:bg-[#0b2035]">
+      <section className="mt-5 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_8px_24px_rgba(16,36,58,0.035)] sm:p-6 dark:border-slate-700 dark:bg-ds-surface">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 className="font-extrabold text-[#16324F] dark:text-slate-100">سجل التدقيق</h2>
+            <h2 className="font-extrabold text-ds-ink dark:text-slate-100">سجل التدقيق</h2>
             <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">سجل محفوظ للمرتجعات والإلغاءات وأسبابها.</p>
           </div>
           <span className="rounded-lg bg-slate-100 px-3 py-1 text-xs font-bold text-slate-600 dark:bg-white/[0.06] dark:text-slate-300">{dataReady ? audits.length : '—'} عملية</span>

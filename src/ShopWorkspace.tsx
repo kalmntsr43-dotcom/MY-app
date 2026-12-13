@@ -60,7 +60,7 @@ function DatabaseLifecycleNoticeBanner() {
   const blocked = notice.type === 'blocked'
   return (
     <div dir="rtl" role="alert" aria-live="assertive" className="mx-auto w-full max-w-[1600px] px-3 pt-3 sm:px-5 lg:px-7">
-      <div className="rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm leading-7 text-amber-950 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-100">
+      <div className="rounded-2xl border border-notice-300 bg-notice-50 p-4 text-sm leading-7 text-notice-950 dark:border-notice-800 dark:bg-notice-950 dark:text-notice-100">
         <p className="font-extrabold">{blocked ? 'هناك تبويب آخر يمنع تحديث قاعدة البيانات' : 'تم إغلاق اتصال قاعدة البيانات القديم بأمان'}</p>
         <p className="mt-1">
           {blocked
@@ -482,9 +482,9 @@ export default function ShopWorkspace({ offlineAccess, onOfflineLock }: {
   if (!store && offlineAccess) return <WorkspaceError message="لا يوجد محل محفوظ ضمن التصريح." retry={() => void loadStore()} />
   if (!store) {
     return (
-      <div dir="rtl" className="min-h-screen bg-[#f3f6f9]">
+      <div dir="rtl" className="min-h-screen bg-ds-canvas">
         <div className="mx-auto max-w-3xl px-4 pt-8 text-center">
-          <div className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-4 py-2 text-sm font-bold text-[#0f2a47] shadow-sm">
+          <div className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-4 py-2 text-sm font-bold text-ds-ink shadow-sm">
             <Store size={17} /> دفتر المحل الذكي
           </div>
           {isAdmin&&<NavLink to="/admin" className="mx-auto mt-4 block w-fit rounded-xl border bg-white px-4 py-2 font-bold">إدارة النظام</NavLink>}
@@ -508,9 +508,9 @@ export default function ShopWorkspace({ offlineAccess, onOfflineLock }: {
   }
 
   return (
-    <div dir="rtl" data-layout-mode={layoutMode} className="workspace-shell min-h-screen bg-[#f3f6f9] text-[#0f2238] dark:bg-[#081a2b] dark:text-slate-100">
+    <div dir="rtl" data-layout-mode={layoutMode} className="workspace-shell min-h-screen bg-ds-canvas text-ds-ink dark:bg-ds-canvas dark:text-slate-100">
       <DatabaseLifecycleNoticeBanner />
-      <header ref={headerRef} className="workspace-header sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur dark:border-slate-700 dark:bg-[#0b2034]/95">
+      <header ref={headerRef} className="workspace-header sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur dark:border-slate-700 dark:bg-ds-surface/95">
         <div className="workspace-header-row mx-auto flex min-h-[68px] max-w-[1600px] items-center justify-between gap-3 px-3 sm:px-5 lg:px-7">
           <div className="flex min-w-0 items-center gap-3">
             <NavLink to={store.role === 'cashier' ? '/pos' : '/'} aria-label={store.role === 'cashier' ? 'العودة إلى البيع والطلبات' : 'العودة إلى الرئيسية'} className="store-mark">
@@ -556,7 +556,7 @@ export default function ShopWorkspace({ offlineAccess, onOfflineLock }: {
               <LogOut size={16} aria-hidden="true" /><span className="hidden sm:inline">{offlineAccess ? 'قفل' : 'خروج'}</span>
             </button>
             {layoutMode === 'desktop' && (
-              <button type="button" onClick={() => setLayoutMode('phone')} aria-label="العودة السريعة إلى وضع الهاتف" className="workspace-mode-return fixed bottom-[max(1rem,env(safe-area-inset-bottom))] left-3 z-[60] hidden min-h-12 items-center gap-2 rounded-full border border-[#0F766E]/20 bg-white px-4 text-sm font-extrabold text-[#0F766E] shadow-[0_8px_24px_rgba(16,36,58,.18)]">
+              <button type="button" onClick={() => setLayoutMode('phone')} aria-label="العودة السريعة إلى وضع الهاتف" className="workspace-mode-return fixed bottom-[max(1rem,env(safe-area-inset-bottom))] left-3 z-[60] hidden min-h-12 items-center gap-2 rounded-full border border-ds-action/20 bg-white px-4 text-sm font-extrabold text-ds-action shadow-[0_8px_24px_rgba(16,36,58,.18)]">
                 <Smartphone size={18} aria-hidden="true" /> وضع الهاتف
               </button>
             )}
@@ -564,13 +564,13 @@ export default function ShopWorkspace({ offlineAccess, onOfflineLock }: {
         </div>
       </header>
 
-      {!online && <div role="status" className="mx-3 mt-2 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-950 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-100">{store.activity === 'restaurant' ? 'لا يوجد اتصال. حفظ طلبات المطعم يحتاج إلى الإنترنت حالياً.' : 'لا يوجد اتصال. العمليات التي تدعم الحفظ المحلي ستبقى على الجهاز حتى عودة الاتصال.'}</div>}
+      {!online && <div role="status" className="mx-3 mt-2 rounded-xl border border-notice-300 bg-notice-50 px-3 py-2 text-sm text-notice-950 dark:border-notice-800 dark:bg-notice-950 dark:text-notice-100">{store.activity === 'restaurant' ? 'لا يوجد اتصال. حفظ طلبات المطعم يحتاج إلى الإنترنت حالياً.' : 'لا يوجد اتصال. العمليات التي تدعم الحفظ المحلي ستبقى على الجهاز حتى عودة الاتصال.'}</div>}
       {(syncNotice || productSyncConflict) && (
         <div role="status" aria-live="polite" className="mx-auto mt-3 max-w-[1600px] px-3 sm:px-5 lg:px-7">
-          <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-semibold leading-6 text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-100">
+          <div className="rounded-xl border border-notice-200 bg-notice-50 px-4 py-3 text-sm font-semibold leading-6 text-notice-900 dark:border-notice-800 dark:bg-notice-950/40 dark:text-notice-100">
             {syncNotice && <p>حالة المزامنة: {syncNotice}</p>}
             {productSyncConflict && (
-              <div className="mt-2 border-t border-amber-200 pt-3 dark:border-amber-800">
+              <div className="mt-2 border-t border-notice-200 pt-3 dark:border-notice-800">
                 <p className="font-extrabold">تعارض في المنتج: {productSyncConflict.name}</p>
                 <p className="mt-1">تم تعديل بيانات هذا المنتج من جهاز آخر. اختر النسخة التي تريد الاحتفاظ بها.</p>
                 <div className="mt-3 flex flex-wrap gap-2">
@@ -597,7 +597,7 @@ export default function ShopWorkspace({ offlineAccess, onOfflineLock }: {
 
       <div className="mx-auto flex max-w-[1600px]">
         <aside className="workspace-sidebar sticky top-[var(--workspace-header-height,68px)] hidden h-[calc(100vh-var(--workspace-header-height,68px))] w-[272px] shrink-0 flex-col overflow-y-auto border-e border-slate-200 bg-white px-3 py-4 lg:flex">
-          <div className="mb-5 rounded-2xl border border-slate-100 bg-gradient-to-br from-[#F5F8FA] to-[#EAF2F4] p-3.5">
+          <div className="mb-5 rounded-2xl border border-slate-100 bg-gradient-to-br from-ds-surface to-ds-surface-soft p-3.5">
             <p className="text-xs font-bold text-[var(--ds-muted)]">المحل الحالي</p>
             <p className="mt-1 break-words text-sm font-black text-[var(--ds-ink)]">{store.name}</p>
           </div>
@@ -609,10 +609,10 @@ export default function ShopWorkspace({ offlineAccess, onOfflineLock }: {
                   {group.items.map((item) => {
                     const Icon = item.icon
                     return (
-                      <NavLink key={item.to} to={item.to} end={item.to === '/'} className={({ isActive }) => `flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-bold transition ${isActive ? 'workspace-nav-link bg-[#0f2a47] text-white shadow-sm' : 'workspace-nav-link text-slate-600 hover:bg-slate-100 hover:text-[#0f2a47]'}`}>
+                      <NavLink key={item.to} to={item.to} end={item.to === '/'} className={({ isActive }) => `flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-bold transition ${isActive ? 'workspace-nav-link bg-ds-brand-deep text-white shadow-sm' : 'workspace-nav-link text-slate-600 hover:bg-slate-100 hover:text-ds-ink'}`}>
                         <span className="ui-depth-icon ui-depth-icon--nav" data-kind={navigationIconKinds[item.to] ?? "brand"} aria-hidden="true"><Icon /></span>
                         <span className="min-w-0 break-words">{item.label}</span>
-                        {'primary' in item && item.primary && <span className="ms-auto shrink-0 rounded-full bg-[#0F766E] px-2 py-0.5 text-[10px] font-extrabold text-white">ابدأ</span>}
+                        {'primary' in item && item.primary && <span className="ms-auto shrink-0 rounded-full bg-ds-action px-2 py-0.5 text-[10px] font-extrabold text-ds-on-action">ابدأ</span>}
                       </NavLink>
                     )
                   })}
@@ -658,13 +658,13 @@ export default function ShopWorkspace({ offlineAccess, onOfflineLock }: {
           {mobileNavigation.map((item) => {
             const Icon = item.icon
             return (
-              <NavLink key={item.to} to={item.to} end={item.to === '/'} className={({ isActive }) => `flex min-w-0 min-h-14 flex-col items-center justify-center gap-1 rounded-xl px-1 text-center text-[10px] font-extrabold transition ${isActive ? 'mobile-nav-link bg-[#0f2a47] text-white' : 'mobile-nav-link text-slate-500 hover:bg-slate-50'}`}>
+              <NavLink key={item.to} to={item.to} end={item.to === '/'} className={({ isActive }) => `flex min-w-0 min-h-14 flex-col items-center justify-center gap-1 rounded-xl px-1 text-center text-[10px] font-extrabold transition ${isActive ? 'mobile-nav-link bg-ds-brand-deep text-white' : 'mobile-nav-link text-slate-500 hover:bg-slate-50'}`}>
                 <span className="ui-depth-icon ui-depth-icon--nav" data-kind={navigationIconKinds[item.to] ?? "brand"} aria-hidden="true"><Icon /></span>
                 <span className="min-w-0 break-words">{item.mobile}</span>
               </NavLink>
             )
           })}
-          <button ref={moreTriggerRef} type="button" onClick={() => setMoreOpen((value) => !value)} aria-haspopup="dialog" aria-expanded={moreVisible} data-section-active={hasMoreActive} aria-controls={moreVisible ? "mobile-more-menu" : undefined} className={`flex min-w-0 min-h-14 flex-col items-center justify-center gap-1 rounded-xl px-1 text-center text-[10px] font-extrabold transition ${moreVisible || hasMoreActive ? 'bg-[#0f2a47] text-white' : 'text-slate-500 hover:bg-slate-50'}`}>
+          <button ref={moreTriggerRef} type="button" onClick={() => setMoreOpen((value) => !value)} aria-haspopup="dialog" aria-expanded={moreVisible} data-section-active={hasMoreActive} aria-controls={moreVisible ? "mobile-more-menu" : undefined} className={`flex min-w-0 min-h-14 flex-col items-center justify-center gap-1 rounded-xl px-1 text-center text-[10px] font-extrabold transition ${moreVisible || hasMoreActive ? 'bg-ds-brand-deep text-white' : 'text-slate-500 hover:bg-slate-50'}`}>
             <span className="ui-depth-icon ui-depth-icon--nav" data-kind="brand" aria-hidden="true">{moreVisible ? <X /> : <Menu />}</span>
             المزيد
           </button>
@@ -696,7 +696,7 @@ export default function ShopWorkspace({ offlineAccess, onOfflineLock }: {
                             key={item.to}
                             to={item.to}
                             end={item.to === '/'}
-                            className={({ isActive }) => `flex min-w-0 min-h-14 items-center gap-2 rounded-xl border px-3 text-sm font-bold transition ${isActive ? 'border-[#0f2a47] bg-[#0f2a47] text-white shadow-sm' : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50'}`}
+                            className={({ isActive }) => `flex min-w-0 min-h-14 items-center gap-2 rounded-xl border px-3 text-sm font-bold transition ${isActive ? 'border-ds-brand-deep bg-ds-brand-deep text-white shadow-sm' : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50'}`}
                           >
                             <span className="ui-depth-icon ui-depth-icon--nav" data-kind={navigationIconKinds[item.to] ?? "brand"} aria-hidden="true"><Icon /></span><span className="min-w-0 break-words">{item.mobile}</span><ChevronLeft size={15} className="ms-auto shrink-0 opacity-50" aria-hidden="true" />
                           </NavLink>

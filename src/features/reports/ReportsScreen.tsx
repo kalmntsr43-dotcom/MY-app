@@ -222,7 +222,7 @@ export function ReportsScreen({ store }: Props) {
           <button type="button" onClick={printReport} disabled={!report || loading} className="ui-button ui-button-secondary">طباعة التقرير</button>
           <button type="button" onClick={() => void shareReport()} disabled={!report || loading} className="ui-button ui-button-secondary">مشاركة الملخص</button>
         </div>
-        <div className="flex flex-wrap gap-1 rounded-2xl border border-slate-200 bg-white p-1.5 shadow-sm dark:border-slate-700 dark:bg-[#10243A]" role="group" aria-label="الفترة الزمنية">
+        <div className="flex flex-wrap gap-1 rounded-2xl border border-slate-200 bg-white p-1.5 shadow-sm dark:border-slate-700 dark:bg-ds-surface-soft" role="group" aria-label="الفترة الزمنية">
           {periodOptions.map((option) => (
             <button key={option.value} type="button" aria-pressed={period === option.value} onClick={() => setPeriod(option.value)}
               className={period === option.value
@@ -235,7 +235,7 @@ export function ReportsScreen({ store }: Props) {
       </header>
 
       {period === 'custom' && (
-        <section className="mt-5 grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:grid-cols-2 dark:border-slate-700 dark:bg-[#10243A]">
+        <section className="mt-5 grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:grid-cols-2 dark:border-slate-700 dark:bg-ds-surface-soft">
           <label className="text-sm font-semibold text-slate-700 dark:text-slate-200">من تاريخ
             <input type="date" className="ui-field mt-2" value={customRange.start} onChange={(event) => setCustomRange((current) => ({ ...current, start: event.target.value }))} />
           </label>
@@ -249,12 +249,12 @@ export function ReportsScreen({ store }: Props) {
 
       {loading ? (
         <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4" role="status" aria-label="جارٍ تحميل التقرير" aria-live="polite">
-          {[1, 2, 3, 4].map((item) => <div key={item} aria-hidden="true" className="h-28 motion-safe:animate-pulse rounded-2xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-[#10243A]"/> )}
+          {[1, 2, 3, 4].map((item) => <div key={item} aria-hidden="true" className="h-28 motion-safe:animate-pulse rounded-2xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-ds-surface-soft"/> )}
         </div>
       ) : report ? (
         <>
           <div className="mt-6 flex items-center gap-2 text-xs font-medium text-slate-500 dark:text-slate-400">
-            <span className="h-1.5 w-1.5 rounded-full bg-[#0B6B65]"/>
+            <span className="h-1.5 w-1.5 rounded-full bg-ds-action"/>
             الفترة من {report.range.start} إلى {report.range.end}
           </div>
 
@@ -266,7 +266,7 @@ export function ReportsScreen({ store }: Props) {
           <section className="mt-4 rounded-2xl border border-teal-200 bg-teal-50/70 p-3 dark:border-teal-900/60 dark:bg-teal-950/20">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <h2 className="text-sm font-extrabold text-[#0f2a47] dark:text-slate-100">طريقة عرض التقرير</h2>
+                <h2 className="text-sm font-extrabold text-ds-ink dark:text-slate-100">طريقة عرض التقرير</h2>
                 <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">ابدأ بالملخص السهل. يمكنك إظهار الحسابات والتفاصيل الإضافية متى احتجت إليها.</p>
               </div>
               <button type="button" aria-expanded={reportOptionsOpen} aria-controls={reportOptionsOpen ? "report-display-options" : undefined} onClick={() => setReportOptionsOpen(value => !value)} className="ui-button ui-button-secondary text-xs">
@@ -282,12 +282,12 @@ export function ReportsScreen({ store }: Props) {
             {!showAdvancedReports && <p className="mt-2 text-[11px] text-slate-500 dark:text-slate-400">الرسم الأساسي والملخص المالي متاحان دائماً. يمكنك إظهار المقارنات وحركة النقد والمخزون من الإعدادات.</p>}
           </section>
 
-          {report.unresolvedCancellationCount > 0 && <p role="alert" className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">تعذر تحديد تاريخ عكس {report.unresolvedCancellationCount} فاتورة ملغاة من السجلات. استُبعدت مؤقتاً من الأرقام؛ التقرير التاريخي يحتاج إلى مراجعة قبل الاعتماد.</p>}
-          {(report.periodClosingCustomerDebt === null || report.periodClosingSupplierDebt === null) && <p role="alert" className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">تعذر مطابقة بعض الديون التاريخية مع سجلاتها؛ الأرصدة غير المتاحة لم تُقدّر أو تستبدل بالرصيد الحالي.</p>}
-          {report.payrollSyncMismatch && <p role="alert" className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">سجل الأجور السحابي لا يطابق النسخة المالية المحلية بعد. زامن المحل وأعد تحميل التقرير؛ الربح بعد الأجور غير متاح مؤقتاً.</p>}
-          {!report.cashLedgerMatchesBalance && <p role="alert" className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">رصيد الصندوق الحالي لا يتطابق مع سجل الحركات. فرق المطابقة: {formatMoney(report.cashLedgerDifference)}. الأرصدة التاريخية محسوبة من الحركات المسجلة وتحتاج إلى مراجعة قبل الاعتماد.</p>}
+          {report.unresolvedCancellationCount > 0 && <p role="alert" className="mt-3 rounded-xl border border-notice-200 bg-notice-50 p-3 text-sm text-notice-800 dark:border-notice-800 dark:bg-notice-950/40 dark:text-notice-200">تعذر تحديد تاريخ عكس {report.unresolvedCancellationCount} فاتورة ملغاة من السجلات. استُبعدت مؤقتاً من الأرقام؛ التقرير التاريخي يحتاج إلى مراجعة قبل الاعتماد.</p>}
+          {(report.periodClosingCustomerDebt === null || report.periodClosingSupplierDebt === null) && <p role="alert" className="mt-3 rounded-xl border border-notice-200 bg-notice-50 p-3 text-sm text-notice-800 dark:border-notice-800 dark:bg-notice-950/40 dark:text-notice-200">تعذر مطابقة بعض الديون التاريخية مع سجلاتها؛ الأرصدة غير المتاحة لم تُقدّر أو تستبدل بالرصيد الحالي.</p>}
+          {report.payrollSyncMismatch && <p role="alert" className="mt-3 rounded-xl border border-notice-200 bg-notice-50 p-3 text-sm text-notice-800 dark:border-notice-800 dark:bg-notice-950/40 dark:text-notice-200">سجل الأجور السحابي لا يطابق النسخة المالية المحلية بعد. زامن المحل وأعد تحميل التقرير؛ الربح بعد الأجور غير متاح مؤقتاً.</p>}
+          {!report.cashLedgerMatchesBalance && <p role="alert" className="mt-3 rounded-xl border border-notice-200 bg-notice-50 p-3 text-sm text-notice-800 dark:border-notice-800 dark:bg-notice-950/40 dark:text-notice-200">رصيد الصندوق الحالي لا يتطابق مع سجل الحركات. فرق المطابقة: {formatMoney(report.cashLedgerDifference)}. الأرصدة التاريخية محسوبة من الحركات المسجلة وتحتاج إلى مراجعة قبل الاعتماد.</p>}
           <section id="report-financial-summary" tabIndex={-1} className="mt-3 grid gap-3 lg:grid-cols-[1.35fr_1fr]">
-            <article className="balance-feature relative min-w-0 overflow-hidden rounded-3xl bg-gradient-to-br from-[#16324F] via-[#1D4564] to-[#0B6B65] p-5 text-white shadow-[0_18px_42px_rgba(22,50,79,.16)] sm:p-7">
+            <article className="balance-feature relative min-w-0 overflow-hidden rounded-3xl bg-gradient-to-br from-ds-brand-deep via-ds-brand-mid to-ds-hero-end p-5 text-white shadow-[0_18px_42px_rgba(22,50,79,.16)] sm:p-7">
               <div aria-hidden="true" className="pointer-events-none absolute -start-12 -top-16 h-48 w-48 rounded-full border border-white/10"/>
               <div aria-hidden="true" className="pointer-events-none absolute -bottom-24 end-1/3 h-56 w-56 rounded-full border border-white/10"/>
               <div className="relative">
@@ -322,7 +322,7 @@ export function ReportsScreen({ store }: Props) {
               <div><p className="text-sm">فلوس لك عند العملاء</p><p className="break-words font-bold tabular-nums text-[var(--ds-ink)]">{formatMoney(report.currentCustomerDebt)}</p></div>
               <div><p className="text-sm">فلوس عليك للموردين</p><p className="break-words font-bold tabular-nums text-[var(--ds-ink)]">{formatMoney(report.currentSupplierDebt)}</p></div>
             </div>
-            {report.currentSupplierDebt > report.cashBalance && <p className="mt-3 text-sm text-amber-700 dark:text-amber-300">النقد الحالي لا يكفي لسداد جميع ديون الموردين دفعة واحدة.</p>}
+            {report.currentSupplierDebt > report.cashBalance && <p className="mt-3 text-sm text-notice-700 dark:text-notice-300">النقد الحالي لا يكفي لسداد جميع ديون الموردين دفعة واحدة.</p>}
             <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">ديون العملاء ليست نقداً متاحاً للصرف. هذا الملخص لا يشمل جميع الالتزامات مثل الأجور المستحقة، ولا يحدد مبلغاً آمناً للسحب.</p>
           </section>
 
@@ -330,7 +330,7 @@ export function ReportsScreen({ store }: Props) {
             <div className="flex flex-wrap items-start justify-between gap-4">
               <div>
                 <p className="text-[11px] font-extrabold tracking-[.14em] text-[var(--ds-brand)]">تحليل الأداء</p>
-                <h2 id="report-trend-title" className="mt-1 text-xl font-black text-[#16324F] dark:text-slate-100">نبض التجارة</h2>
+                <h2 id="report-trend-title" className="mt-1 text-xl font-black text-ds-ink dark:text-slate-100">نبض التجارة</h2>
                 <p className="mt-1 text-xs leading-6 text-slate-500 dark:text-slate-400">قارن حركة المبيعات والمصروفات والربح التقديري ضمن الفترة المختارة.</p>
               </div>
               <div className="min-w-0 rounded-2xl bg-[var(--ds-surface-soft)] px-4 py-2 text-end">
@@ -370,12 +370,12 @@ export function ReportsScreen({ store }: Props) {
 
           {showAdvancedReports && (
             <>
-          <section className="mt-5 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-[#10243A]">
+          <section className="mt-5 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-ds-surface-soft">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div><h2 className="font-bold text-[#16324F] dark:text-slate-100">مقارنة بالفترة السابقة</h2><p className="mt-1 text-xs text-slate-500 dark:text-slate-400">فترة مساوية في عدد الأيام وتنتهي قبل بداية الفترة الحالية مباشرة.</p></div>
+              <div><h2 className="font-bold text-ds-ink dark:text-slate-100">مقارنة بالفترة السابقة</h2><p className="mt-1 text-xs text-slate-500 dark:text-slate-400">فترة مساوية في عدد الأيام وتنتهي قبل بداية الفترة الحالية مباشرة.</p></div>
               {previousReport && <span className="text-xs text-slate-500">{previousReport.range.start} — {previousReport.range.end}</span>}
             </div>
-            {comparisonUnavailable ? <p className="mt-3 text-sm text-amber-700 dark:text-amber-300">تعذر إعداد المقارنة التاريخية؛ بقية التقرير متاحة دون تخمين أرقام سابقة.</p> : (
+            {comparisonUnavailable ? <p className="mt-3 text-sm text-notice-700 dark:text-notice-300">تعذر إعداد المقارنة التاريخية؛ بقية التقرير متاحة دون تخمين أرقام سابقة.</p> : (
               <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
                 {comparisonRows.map((item) => {
                   const difference = item.current - item.previous
@@ -396,8 +396,8 @@ export function ReportsScreen({ store }: Props) {
           <section id="report-cashflow" tabIndex={-1} className="mt-6 grid gap-4 xl:grid-cols-2" aria-label="تحليلات مالية مرئية">
             <article className="ui-surface min-w-0 rounded-2xl p-4 sm:p-5">
               <div className="flex items-start justify-between gap-3">
-                <div><h2 className="font-bold text-[#16324F] dark:text-slate-100">حركة النقد</h2><p className="mt-1 text-xs leading-6 text-slate-500">مقارنة المقبوضات والمدفوعات التشغيلية خلال الفترة، دون رصيد الافتتاح.</p></div>
-                <Wallet aria-hidden="true" size={19} className="shrink-0 text-[#174B43] dark:text-emerald-200"/>
+                <div><h2 className="font-bold text-ds-ink dark:text-slate-100">حركة النقد</h2><p className="mt-1 text-xs leading-6 text-slate-500">مقارنة المقبوضات والمدفوعات التشغيلية خلال الفترة، دون رصيد الافتتاح.</p></div>
+                <Wallet aria-hidden="true" size={19} className="shrink-0 text-ds-action dark:text-emerald-200"/>
               </div>
               <div className="mt-5 space-y-4">
                 <details className="report-bar"><summary>
@@ -416,8 +416,8 @@ export function ReportsScreen({ store }: Props) {
             </article>
             <article className="ui-surface min-w-0 rounded-2xl p-4 sm:p-5">
               <div className="flex items-start justify-between gap-3">
-                <div><h2 className="font-bold text-[#16324F] dark:text-slate-100">ربحية التصنيفات</h2><p className="mt-1 text-xs leading-6 text-slate-500">أعلى ستة تصنيفات حسب مجمل الربح المسجل قبل المصروفات العامة.</p></div>
-                <TrendingUp aria-hidden="true" size={19} className="shrink-0 text-[#174B43] dark:text-emerald-200"/>
+                <div><h2 className="font-bold text-ds-ink dark:text-slate-100">ربحية التصنيفات</h2><p className="mt-1 text-xs leading-6 text-slate-500">أعلى ستة تصنيفات حسب مجمل الربح المسجل قبل المصروفات العامة.</p></div>
+                <TrendingUp aria-hidden="true" size={19} className="shrink-0 text-ds-action dark:text-emerald-200"/>
               </div>
               {categoryChartItems.length === 0 ? <p className="mt-5 rounded-xl border border-dashed border-[var(--ds-line)] p-5 text-center text-xs text-[var(--ds-muted)]">لا توجد بيانات ربحية للتصنيفات في هذه الفترة.</p> : (
                 <div className="mt-5 space-y-4">
@@ -442,9 +442,9 @@ export function ReportsScreen({ store }: Props) {
             </article>
           </section>
 
-          <section className="mt-6 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-[#10243A]">
+          <section className="mt-6 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-ds-surface-soft">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="font-bold text-[#16324F] dark:text-slate-100">مؤشرات وتنبيهات ذكية</h2>
+              <h2 className="font-bold text-ds-ink dark:text-slate-100">مؤشرات وتنبيهات ذكية</h2>
               <span className="text-xs text-slate-500">مبنية على السجلات الفعلية، وليست توقعات</span>
             </div>
             {report.insights.length === 0 ? (
@@ -452,7 +452,7 @@ export function ReportsScreen({ store }: Props) {
             ) : (
               <div className="mt-3 grid gap-2 sm:grid-cols-2">
                 {report.insights.map((item) => (
-                  <article key={item.code} className={'min-w-0 rounded-xl border p-3 ' + (item.level === 'warning' ? 'border-amber-200 bg-amber-50 text-amber-950 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-100' : 'border-sky-200 bg-sky-50 text-sky-950 dark:border-sky-800 dark:bg-sky-950/30 dark:text-sky-100')}>
+                  <article key={item.code} className={'min-w-0 rounded-xl border p-3 ' + (item.level === 'warning' ? 'border-notice-200 bg-notice-50 text-notice-950 dark:border-notice-800 dark:bg-notice-950/30 dark:text-notice-100' : 'border-sky-200 bg-sky-50 text-sky-950 dark:border-sky-800 dark:bg-sky-950/30 dark:text-sky-100')}>
                     <div className="flex items-start gap-2"><AlertTriangle aria-hidden="true" size={17} className="mt-0.5 shrink-0"/><div><h3 className="break-words text-sm font-bold">{item.title}</h3><p className="mt-1 break-words text-xs leading-6">{item.detail}</p></div></div>
                   </article>
                 ))}
@@ -461,20 +461,20 @@ export function ReportsScreen({ store }: Props) {
           </section>
 
           {report.lowStockAnalysis.length > 0 && (
-            <section className="mt-6 overflow-hidden rounded-2xl border border-amber-200 bg-white dark:border-amber-800 dark:bg-[#10243A]">
-              <div className="border-b border-amber-100 px-4 py-3 dark:border-amber-900">
-                <h2 className="font-bold text-[#16324F] dark:text-slate-100">الأصناف والخيارات التي تحتاج إعادة طلب</h2>
+            <section className="mt-6 overflow-hidden rounded-2xl border border-notice-200 bg-white dark:border-notice-800 dark:bg-ds-surface-soft">
+              <div className="border-b border-notice-100 px-4 py-3 dark:border-notice-900">
+                <h2 className="font-bold text-ds-ink dark:text-slate-100">الأصناف والخيارات التي تحتاج إعادة طلب</h2>
                 <p className="mt-1 text-xs text-slate-500">يقارن الرصيد الحالي بحد التنبيه المسجل لكل صنف أو خيار مثل المقاس واللون والموديل.</p>
               </div>
               <div className="report-table-scroll min-w-0 max-w-full overflow-x-auto" tabIndex={0} role="region" aria-label="جدول الأصناف التي تحتاج إعادة طلب، قابل للتمرير أفقياً">
                 <table className="min-w-[620px] w-full text-start text-sm">
-                  <thead><tr className="bg-amber-50 text-xs text-amber-900 dark:bg-amber-950/30 dark:text-amber-100">
+                  <thead><tr className="bg-notice-50 text-xs text-notice-900 dark:bg-notice-950/30 dark:text-notice-100">
                     <th scope="col" className="px-4 py-3 font-semibold">الصنف / الخيار</th><th scope="col" className="px-4 py-3 font-semibold">الرصيد الحالي</th><th scope="col" className="px-4 py-3 font-semibold">حد إعادة الطلب</th><th scope="col" className="px-4 py-3 font-semibold">النقص</th>
                   </tr></thead>
                   <tbody>{report.lowStockAnalysis.map(item => (
                     <tr key={item.key} className="border-t border-[var(--ds-line)]">
                       <td className="px-4 py-3 font-bold">{item.productName}{item.variantLabel && <span className="block text-xs font-normal text-slate-500">{item.variantLabel}</span>}</td>
-                      <td className="px-4 py-3 tabular-nums">{item.quantity}</td><td className="px-4 py-3 tabular-nums">{item.reorderLevel}</td><td className="px-4 py-3 font-bold tabular-nums text-amber-700 dark:text-amber-300">{item.shortage}</td>
+                      <td className="px-4 py-3 tabular-nums">{item.quantity}</td><td className="px-4 py-3 tabular-nums">{item.reorderLevel}</td><td className="px-4 py-3 font-bold tabular-nums text-notice-700 dark:text-notice-300">{item.shortage}</td>
                     </tr>
                   ))}</tbody>
                 </table>
@@ -486,7 +486,7 @@ export function ReportsScreen({ store }: Props) {
           )}
 
           {report.hasUnknownCosts && (
-            <div className="mt-4 flex items-start gap-3 rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm leading-7 text-amber-950 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-100" role="status">
+            <div className="mt-4 flex items-start gap-3 rounded-2xl border border-notice-300 bg-notice-50 px-4 py-3 text-sm leading-7 text-notice-950 dark:border-notice-800 dark:bg-notice-950/30 dark:text-notice-100" role="status">
               <AlertTriangle className="mt-1 shrink-0" size={18}/>
               <p>{report.unknownCostLineCount > 0 ? `توجد ${report.unknownCostLineCount} أسطر بيع لأصناف لم تُسجل لها تكلفة معروفة. ` : ''}{store.activity === 'restaurant' && (report.restaurantSummary.invoiceCount > 0 || report.restaurantSummary.returnCount > 0) ? `توجد حركات مطعم بصافي ${formatMoney(report.unknownCostSalesTotal)} دون تكلفة وصفات موثقة. ` : store.activity !== 'restaurant' && !report.profitAvailable ? 'توجد حركات بيع إضافية دون تكلفة مكتملة. ' : ''}لا تعتمد على الربح التقديري قبل استكمال التكاليف. {store.activity === 'restaurant' ? 'مبيعات المطعم بلا تكلفة وصفات لا تدخل في حساب الربح الكلي.' : 'تأكد من اكتمال تكاليف الأصناف قبل اعتماد التقدير.'}</p>
             </div>
@@ -497,7 +497,7 @@ export function ReportsScreen({ store }: Props) {
           {store.activity === 'restaurant' && (report.restaurantSummary.invoiceCount > 0 || report.restaurantSummary.returnCount > 0) && (
             <section className="ui-surface mt-6 min-w-0 rounded-2xl p-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div><h2 className="font-bold text-[#16324F] dark:text-slate-100">تحليل مبيعات المطعم</h2><p className="mt-1 text-xs text-[var(--ds-muted)]">الفواتير المرتبطة بطلبات المطعم فقط، مع فصل المرتجعات والإلغاءات.</p></div>
+                <div><h2 className="font-bold text-ds-ink dark:text-slate-100">تحليل مبيعات المطعم</h2><p className="mt-1 text-xs text-[var(--ds-muted)]">الفواتير المرتبطة بطلبات المطعم فقط، مع فصل المرتجعات والإلغاءات.</p></div>
                 <span className="text-xs text-[var(--ds-muted)]">{report.restaurantSummary.invoiceCount} فاتورة</span>
               </div>
               <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
@@ -506,21 +506,21 @@ export function ReportsScreen({ store }: Props) {
                 <div className="min-w-0 rounded-xl border border-[var(--ds-line)] bg-[var(--ds-surface-soft)] p-3"><p className="text-xs text-[var(--ds-muted)]">صافي مبيعات المطعم</p><p className="mt-1 break-words font-bold tabular-nums text-[var(--ds-ink)]">{formatMoney(report.restaurantSummary.netSales)}</p></div>
                 <div className="min-w-0 rounded-xl border border-[var(--ds-line)] bg-[var(--ds-surface-soft)] p-3"><p className="text-xs text-[var(--ds-muted)]">عدد حركات الإرجاع</p><p className="mt-1 break-words font-bold tabular-nums text-[var(--ds-ink)]">{report.restaurantSummary.returnCount}</p></div>
               </div>
-              <p className="mt-3 text-xs leading-6 text-amber-700 dark:text-amber-300">صافي مبيعات المطعم لا يدخل في ربح الأصناف؛ يلزم تسجيل تكلفة المكونات أو الوصفات قبل احتساب ربح المطعم.</p>
+              <p className="mt-3 text-xs leading-6 text-notice-700 dark:text-notice-300">صافي مبيعات المطعم لا يدخل في ربح الأصناف؛ يلزم تسجيل تكلفة المكونات أو الوصفات قبل احتساب ربح المطعم.</p>
             </section>
           )}
 
           <section className="mt-6">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-              <h2 className="text-base font-bold text-[#16324F] dark:text-slate-100">تفاصيل الحركة المالية</h2>
+              <h2 className="text-base font-bold text-ds-ink dark:text-slate-100">تفاصيل الحركة المالية</h2>
               <span className="text-xs text-slate-400">حسب الفترة المحددة</span>
             </div>
             <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
               {cards.map(({ label, value, icon: Icon, tone }) => {
                 const toneClasses = tone === 'green' ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-400/10 dark:text-emerald-300'
-                  : tone === 'amber' ? 'bg-amber-50 text-amber-700 dark:bg-amber-400/10 dark:text-amber-300'
+                  : tone === 'amber' ? 'bg-notice-50 text-notice-700 dark:bg-notice-400/10 dark:text-notice-300'
                     : tone === 'red' ? 'bg-red-50 text-red-700 dark:bg-red-400/10 dark:text-red-300'
-                      : tone === 'navy' ? 'bg-[#EAF0F5] text-[#16324F] dark:bg-slate-400/10 dark:text-slate-200'
+                      : tone === 'navy' ? 'bg-ds-surface-soft text-ds-ink dark:bg-slate-400/10 dark:text-slate-200'
                         : 'bg-slate-100 text-slate-600 dark:bg-white/5 dark:text-slate-300'
                 return (
                   <article key={label} className="ui-surface min-w-0 rounded-2xl p-4">
@@ -538,7 +538,7 @@ export function ReportsScreen({ store }: Props) {
           {report.payrollByEmployee !== null && (
             <section className="ui-surface mt-7 min-w-0 overflow-hidden rounded-3xl">
               <div className="border-b border-[var(--ds-line)] px-5 py-4">
-                <h2 className="font-bold text-[#16324F] dark:text-slate-100">تفصيل أجور الموظفين</h2>
+                <h2 className="font-bold text-ds-ink dark:text-slate-100">تفصيل أجور الموظفين</h2>
                 <p className="mt-1 text-xs leading-6 text-slate-500">مصروف الأجور = الاستحقاقات والمكافآت ناقص الخصومات. المدفوعات والسلف تعرض منفصلة ولا تضاف مرة ثانية إلى المصروف.</p>
                 <p className="mt-2 text-sm font-bold">إجمالي مصروف الأجور للفترة: {formatMoney(report.payrollExpense ?? 0)}</p>
               </div>
@@ -570,8 +570,8 @@ export function ReportsScreen({ store }: Props) {
 
           <section className="ui-surface mt-7 min-w-0 overflow-hidden rounded-3xl">
             <div className="flex items-center justify-between gap-3 border-b border-[var(--ds-line)] px-5 py-4">
-              <div><h2 className="font-bold text-[#16324F] dark:text-slate-100">الكمية المباعة لكل صنف</h2><p className="mt-1 text-xs text-slate-500">الكميات المباعة بعد خصم المرتجعات؛ تفاصيل الخيارات تظهر في تحليل المقاسات والألوان والموديلات</p></div>
-              <span className="grid h-10 w-10 place-items-center rounded-xl bg-[#EAF0F5] text-[#16324F] dark:bg-white/5 dark:text-slate-200"><Package size={19} aria-hidden="true"/></span>
+              <div><h2 className="font-bold text-ds-ink dark:text-slate-100">الكمية المباعة لكل صنف</h2><p className="mt-1 text-xs text-slate-500">الكميات المباعة بعد خصم المرتجعات؛ تفاصيل الخيارات تظهر في تحليل المقاسات والألوان والموديلات</p></div>
+              <span className="grid h-10 w-10 place-items-center rounded-xl bg-ds-surface-soft text-ds-ink dark:bg-white/5 dark:text-slate-200"><Package size={19} aria-hidden="true"/></span>
             </div>
             {report.productQuantities.length === 0 ? (
               <p className="m-4 rounded-2xl border border-dashed border-[var(--ds-line)] p-8 text-center text-sm text-[var(--ds-muted)]">لا توجد مبيعات في هذه الفترة</p>
@@ -581,7 +581,7 @@ export function ReportsScreen({ store }: Props) {
                   <thead><tr className="bg-[var(--ds-surface-soft)] text-xs text-[var(--ds-muted)]"><th scope="col" className="px-5 py-3 font-semibold">المنتج</th><th scope="col" className="px-5 py-3 font-semibold">الكمية الصافية</th></tr></thead>
                   <tbody>
                     {report.productQuantities.map((item) => (
-                      <tr key={item.productId} className="border-t border-[var(--ds-line)]"><td className="px-5 py-3.5 font-medium text-slate-700 dark:text-slate-200">{item.name}</td><td className="px-5 py-3.5 font-bold tabular-nums text-[#16324F] dark:text-slate-100">{item.quantity}</td></tr>
+                      <tr key={item.productId} className="border-t border-[var(--ds-line)]"><td className="px-5 py-3.5 font-medium text-slate-700 dark:text-slate-200">{item.name}</td><td className="px-5 py-3.5 font-bold tabular-nums text-ds-ink dark:text-slate-100">{item.quantity}</td></tr>
                     ))}
                   </tbody>
                 </table>
@@ -590,9 +590,9 @@ export function ReportsScreen({ store }: Props) {
           </section>
 
           {report.stockMovementAnalysis.length > 0 && (
-            <section className="mt-7 overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-[#10243A]">
+            <section className="mt-7 overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-ds-surface-soft">
               <div className="border-b border-slate-100 px-5 py-4 dark:border-slate-700">
-                <h2 className="font-bold text-[#16324F] dark:text-slate-100">حركة المخزون حسب الصنف</h2>
+                <h2 className="font-bold text-ds-ink dark:text-slate-100">حركة المخزون حسب الصنف</h2>
                 <p className="mt-1 text-xs leading-6 text-slate-500">صافي تغير الكمية والأثر المسجل في دفتر الحركة خلال الفترة؛ لا يمثل هذا الجدول رصيد المخزون الحالي.</p>
               </div>
               <div className="report-table-scroll min-w-0 max-w-full overflow-x-auto" tabIndex={0} role="region" aria-label="جدول حركة المخزون حسب الصنف، قابل للتمرير أفقياً">
@@ -615,9 +615,9 @@ export function ReportsScreen({ store }: Props) {
           )}
 
           {report.variantStockMovementAnalysis.length > 0 && (
-            <section className="mt-7 overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-[#10243A]">
+            <section className="mt-7 overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-ds-surface-soft">
               <div className="border-b border-slate-100 px-5 py-4 dark:border-slate-700">
-                <h2 className="font-bold text-[#16324F] dark:text-slate-100">حركة المخزون حسب المقاس واللون والموديل</h2>
+                <h2 className="font-bold text-ds-ink dark:text-slate-100">حركة المخزون حسب المقاس واللون والموديل</h2>
                 <p className="mt-1 text-xs leading-6 text-slate-500">تفصيل مستقل لكل خيار مسجل للمنتج؛ الأرقام تمثل الحركات خلال الفترة ولا تمثل الرصيد الحالي.</p>
               </div>
               <div className="report-table-scroll min-w-0 max-w-full overflow-x-auto" tabIndex={0} role="region" aria-label="جدول حركة المخزون حسب الخيارات، قابل للتمرير أفقياً">
@@ -638,9 +638,9 @@ export function ReportsScreen({ store }: Props) {
             </section>
           )}
 
-          <section className="mt-7 overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-[#10243A]">
+          <section className="mt-7 overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-ds-surface-soft">
             <div className="border-b border-slate-100 px-5 py-4 dark:border-slate-700">
-              <h2 className="font-bold text-[#16324F] dark:text-slate-100">الربحية حسب تصنيف المحل</h2>
+              <h2 className="font-bold text-ds-ink dark:text-slate-100">الربحية حسب تصنيف المحل</h2>
               <p className="mt-1 text-xs leading-6 text-slate-500">تُحسب بعد خصم مرتجعات البيع وتكلفة البضاعة المرتجعة. الربح هنا قبل توزيع المصروفات العامة على التصنيفات.</p>
             </div>
             {report.categoryProfitability.length === 0 ? (
@@ -653,7 +653,7 @@ export function ReportsScreen({ store }: Props) {
                   </tr></thead>
                   <tbody>{report.categoryProfitability.map((item) => (
                     <tr key={item.key} className="border-t border-[var(--ds-line)]">
-                      <td className="px-4 py-3.5 font-bold text-slate-800 dark:text-slate-100">{item.name}{item.unknownCostLines > 0 && <span className="mr-2 rounded-full bg-amber-100 px-2 py-1 text-[10px] text-amber-800 dark:bg-amber-400/10 dark:text-amber-200">تكلفة ناقصة</span>}</td>
+                      <td className="px-4 py-3.5 font-bold text-slate-800 dark:text-slate-100">{item.name}{item.unknownCostLines > 0 && <span className="mr-2 rounded-full bg-notice-100 px-2 py-1 text-[10px] text-notice-800 dark:bg-notice-400/10 dark:text-notice-200">تكلفة ناقصة</span>}</td>
                       <td className="px-4 py-3.5 tabular-nums">{item.netQuantity}</td>
                       <td className="px-4 py-3.5 font-semibold tabular-nums">{formatMoney(item.netSales)}</td>
                       <td className="px-4 py-3.5 tabular-nums">{formatMoney(item.netCost)}</td>
@@ -665,9 +665,9 @@ export function ReportsScreen({ store }: Props) {
             )}
           </section>
 
-          <section className="mt-7 overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-[#10243A]">
+          <section className="mt-7 overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-ds-surface-soft">
             <div className="border-b border-slate-100 px-5 py-4 dark:border-slate-700">
-              <h2 className="font-bold text-[#16324F] dark:text-slate-100">ربحية كل خيار / مقاس / لون / موديل</h2>
+              <h2 className="font-bold text-ds-ink dark:text-slate-100">ربحية كل خيار / مقاس / لون / موديل</h2>
               <p className="mt-1 text-xs leading-6 text-slate-500">يعرض كل خيار بصورة مستقلة، ويجمع مبيعاته ومرتجعاته وتكلفته خلال الفترة المحددة. المنتجات التي ليس لها خيارات تظهر كسطر مستقل.</p>
             </div>
             {report.variantProfitability.length === 0 ? (
@@ -680,7 +680,7 @@ export function ReportsScreen({ store }: Props) {
                   </tr></thead>
                   <tbody>{report.variantProfitability.map((item) => (
                     <tr key={item.key} className="border-t border-[var(--ds-line)]">
-                      <td className="px-4 py-3.5 font-semibold text-slate-800 dark:text-slate-100">{item.name}{item.unknownCostLines > 0 && <span className="mr-2 rounded-full bg-amber-100 px-2 py-1 text-[10px] text-amber-800 dark:bg-amber-400/10 dark:text-amber-200">تكلفة ناقصة</span>}</td>
+                      <td className="px-4 py-3.5 font-semibold text-slate-800 dark:text-slate-100">{item.name}{item.unknownCostLines > 0 && <span className="mr-2 rounded-full bg-notice-100 px-2 py-1 text-[10px] text-notice-800 dark:bg-notice-400/10 dark:text-notice-200">تكلفة ناقصة</span>}</td>
                       <td className="px-4 py-3.5 text-slate-500">{item.category}</td>
                       <td className="px-4 py-3.5 tabular-nums">{item.netQuantity}</td>
                       <td className="px-4 py-3.5 font-semibold tabular-nums">{formatMoney(item.netSales)}</td>
@@ -693,9 +693,9 @@ export function ReportsScreen({ store }: Props) {
             )}
           </section>
 
-          <section className="mt-7 overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-[#10243A]">
+          <section className="mt-7 overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-ds-surface-soft">
             <div className="border-b border-slate-100 px-5 py-4 dark:border-slate-700">
-              <h2 className="font-bold text-[#16324F] dark:text-slate-100">تحليل الموردين</h2>
+              <h2 className="font-bold text-ds-ink dark:text-slate-100">تحليل الموردين</h2>
               <p className="mt-1 text-xs leading-6 text-slate-500">قيمة الفواتير والمرتجعات والمدفوع والآجل خلال الفترة المحددة، مرتبة حسب صافي التوريد.</p>
             </div>
             {report.supplierPurchaseAnalysis.length === 0 ? (
@@ -711,7 +711,7 @@ export function ReportsScreen({ store }: Props) {
                       <td className="px-4 py-3.5 font-bold text-slate-800 dark:text-slate-100">{item.name}</td>
                       <td className="px-4 py-3.5 tabular-nums">{item.invoiceCount}</td>
                       <td className="px-4 py-3.5 tabular-nums">{formatMoney(item.purchaseAmount)}</td>
-                      <td className="px-4 py-3.5 tabular-nums text-amber-700">{formatMoney(item.returnedAmount)}</td>
+                      <td className="px-4 py-3.5 tabular-nums text-notice-700">{formatMoney(item.returnedAmount)}</td>
                       <td className="px-4 py-3.5 font-bold tabular-nums">{formatMoney(item.netPurchaseAmount)}</td>
                       <td className="px-4 py-3.5 tabular-nums">{formatMoney(item.cashPaid)}</td>
                       <td className="px-4 py-3.5 tabular-nums">{formatMoney(item.creditPaid)}</td>
@@ -722,9 +722,9 @@ export function ReportsScreen({ store }: Props) {
             )}
           </section>
 
-          <section className="mt-7 overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-[#10243A]">
+          <section className="mt-7 overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-ds-surface-soft">
             <div className="border-b border-slate-100 px-5 py-4 dark:border-slate-700">
-              <h2 className="font-bold text-[#16324F] dark:text-slate-100">تحليل العملاء والمبيعات الآجلة</h2>
+              <h2 className="font-bold text-ds-ink dark:text-slate-100">تحليل العملاء والمبيعات الآجلة</h2>
               <p className="mt-1 text-xs leading-6 text-slate-500">المبيعات والمرتجعات تخص الفترة المحددة؛ الرصيد الحالي يعرض ما تبقى على العميل الآن، وليس رصيده التاريخي في نهاية الفترة.</p>
             </div>
             {report.customerSalesAnalysis.length === 0 ? (
@@ -751,9 +751,9 @@ export function ReportsScreen({ store }: Props) {
             )}
           </section>
 
-          <section className="mt-7 overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-[#10243A]">
+          <section className="mt-7 overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-ds-surface-soft">
             <div className="border-b border-slate-100 px-5 py-4 dark:border-slate-700">
-              <h2 className="font-bold text-[#16324F] dark:text-slate-100">تكلفة شراء الأصناف ومقارنة الموردين</h2>
+              <h2 className="font-bold text-ds-ink dark:text-slate-100">تكلفة شراء الأصناف ومقارنة الموردين</h2>
               <p className="mt-1 text-xs leading-6 text-slate-500">متوسط تكلفة الوحدة محسوب من إجمالي قيمة السطر على الكمية المخزنية، مع فصل كل مقاس أو لون أو موديل. المقارنة مبنية على الموردين الذين سُجلت فواتيرهم في الفترة.</p>
             </div>
             {report.productPurchaseAnalysis.length === 0 ? (
@@ -769,7 +769,7 @@ export function ReportsScreen({ store }: Props) {
                       </div>
                       <div className="text-left">
                         <p className="text-[11px] text-slate-500">صافي قيمة الشراء</p>
-                        <p className="font-bold tabular-nums text-[#16324F] dark:text-slate-100">{formatMoney(item.netAmount)}</p>
+                        <p className="font-bold tabular-nums text-ds-ink dark:text-slate-100">{formatMoney(item.netAmount)}</p>
                       </div>
                     </div>
                     <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
@@ -797,9 +797,9 @@ export function ReportsScreen({ store }: Props) {
             )}
           </section>
 
-          <section className="mt-7 overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-[#10243A]">
+          <section className="mt-7 overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-ds-surface-soft">
             <div className="border-b border-slate-100 px-5 py-4 dark:border-slate-700">
-              <h2 className="font-bold text-[#16324F] dark:text-slate-100">سجل تغيّر تكلفة الشراء</h2>
+              <h2 className="font-bold text-ds-ink dark:text-slate-100">سجل تغيّر تكلفة الشراء</h2>
               <p className="mt-1 text-xs leading-6 text-slate-500">آخر 100 سطر شراء ضمن الفترة، من الأحدث إلى الأقدم، مع المورد والتكلفة الفعلية للوحدة المخزنية.</p>
             </div>
             {report.purchaseCostHistory.length === 0 ? (

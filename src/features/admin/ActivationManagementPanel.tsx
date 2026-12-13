@@ -35,7 +35,7 @@ export function ActivationManagementPanel({userId,revision}:{userId:string;revis
   catch(caught){if(epoch.current===current)setNotice(caught instanceof Error?caught.message:'تعذر تأكيد التعطيل.')}
   finally{lock.current=false;setBusy(false);if(epoch.current===current)setRefresh(v=>v+1)}
  }
- return <section className="mt-5 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-[#0b2035]" aria-label="إدارة أكواد الاشتراك">
+ return <section className="mt-5 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-ds-surface" aria-label="إدارة أكواد الاشتراك">
   <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="font-bold">الأكواد الصادرة</h2><button type="button" disabled={loading||busy} className="ui-button ui-button-secondary" onClick={()=>{setNotice('');setRefresh(v=>v+1)}}>تحديث الأكواد والسجل</button></div>
   <p className="mt-2 text-sm">مدة كل كود وعدد استخداماته وحالته. لا يعرض النظام الكود السري بعد إصداره.</p>
   {loading&&<p role="status" className="mt-3 text-sm">جارٍ تحميل الأكواد...</p>}

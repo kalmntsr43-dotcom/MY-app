@@ -61,15 +61,15 @@ export function AppShell({
   )
 
   return (
-    <div className="workspace-shell min-h-screen bg-[#f3f6f9] pb-24 text-[#0f2238] md:flex md:pb-0 dark:bg-[#081a2b] dark:text-slate-100">
-      <aside className="workspace-sidebar hidden w-[256px] shrink-0 border-l border-slate-200 bg-white px-4 py-5 md:flex md:flex-col dark:border-white/[0.08] dark:bg-[#0b2034]">
+    <div className="workspace-shell min-h-screen bg-ds-canvas pb-24 text-ds-ink md:flex md:pb-0 dark:bg-ds-canvas dark:text-slate-100">
+      <aside className="workspace-sidebar hidden w-[256px] shrink-0 border-l border-slate-200 bg-white px-4 py-5 md:flex md:flex-col dark:border-white/[0.08] dark:bg-ds-surface">
         <div className="mb-6 px-2">
           <div className="flex items-center gap-3">
-            <div className="grid size-11 place-items-center rounded-2xl bg-[#0f2a47] text-lg font-black text-teal-200 shadow-sm">
+            <div className="grid size-11 place-items-center rounded-2xl bg-ds-brand-deep text-lg font-black text-teal-200 shadow-sm">
               د
             </div>
             <div className="min-w-0">
-              <p className="truncate text-sm font-black text-[#0f2a47] dark:text-teal-100">
+              <p className="truncate text-sm font-black text-ds-ink dark:text-teal-100">
                 دفتر المحل الذكي
               </p>
               <p className="mt-0.5 truncate text-xs text-slate-500 dark:text-slate-400">
@@ -89,8 +89,8 @@ export function AppShell({
               className={({ isActive }) =>
                 `workspace-nav-link group flex min-h-12 items-center gap-3 rounded-2xl px-3 text-sm font-bold transition ${
                   isActive
-                    ? 'bg-[#0f2a47] text-white shadow-[0_8px_18px_rgba(15,42,71,0.16)]'
-                    : 'text-slate-600 hover:bg-teal-50 hover:text-[#0f2a47] dark:text-slate-300 dark:hover:bg-white/[0.06] dark:hover:text-teal-100'
+                    ? 'bg-ds-brand-deep text-white shadow-[0_8px_18px_rgba(15,42,71,0.16)]'
+                    : 'text-slate-600 hover:bg-teal-50 hover:text-ds-ink dark:text-slate-300 dark:hover:bg-white/[0.06] dark:hover:text-teal-100'
                 }`
               }
             >
@@ -104,17 +104,17 @@ export function AppShell({
 
         <div className="mt-auto rounded-2xl border border-teal-200 bg-teal-50/70 p-3 dark:border-teal-300/10 dark:bg-teal-300/[0.06]">
           <p className="text-xs font-bold text-teal-800 dark:text-teal-200">نوع النشاط التجاري</p>
-          <p className="mt-1 text-sm font-black text-[#0f2a47] dark:text-white">
+          <p className="mt-1 text-sm font-black text-ds-ink dark:text-white">
             {colorLabels[store.activity]}
           </p>
         </div>
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="workspace-header sticky top-0 z-40 border-b border-slate-200 bg-white/90 backdrop-blur-xl dark:border-white/[0.07] dark:bg-[#0b2034]/90">
+        <header className="workspace-header sticky top-0 z-40 border-b border-slate-200 bg-white/90 backdrop-blur-xl dark:border-white/[0.07] dark:bg-ds-surface/90">
           <div className="mx-auto flex h-16 max-w-[1180px] items-center justify-between px-4 md:h-[72px] md:px-8">
             <div className="min-w-0 md:hidden">
-              <p className="truncate text-sm font-black text-[#0f2a47] dark:text-teal-100">
+              <p className="truncate text-sm font-black text-ds-ink dark:text-teal-100">
                 {store.name}
               </p>
               <p className="mt-0.5 text-[11px] font-bold text-slate-500 dark:text-slate-400">
@@ -130,7 +130,7 @@ export function AppShell({
             <button
               type="button"
               onClick={onToggleDark}
-              className="grid size-12 place-items-center rounded-2xl border border-slate-200 bg-white text-lg text-[#0f2a47] shadow-sm transition hover:border-teal-200 hover:bg-teal-50 active:scale-95 dark:border-white/10 dark:bg-white/[0.06] dark:text-teal-100 dark:hover:bg-white/10"
+              className="grid size-12 place-items-center rounded-2xl border border-slate-200 bg-white text-lg text-ds-ink shadow-sm transition hover:border-teal-200 hover:bg-teal-50 active:scale-95 dark:border-white/10 dark:bg-white/[0.06] dark:text-teal-100 dark:hover:bg-white/10"
               aria-label={dark ? 'تفعيل الوضع النهاري' : 'تفعيل الوضع الليلي'}
               title={dark ? 'الوضع النهاري' : 'الوضع الليلي'}
             >
@@ -156,8 +156,8 @@ export function AppShell({
             className={({ isActive }) =>
               `mobile-nav-link flex min-w-0 flex-col items-center justify-center gap-1 rounded-[18px] text-[10px] font-black transition ${
                 isActive
-                  ? 'bg-[#0f2a47] text-white'
-                  : 'text-slate-500 hover:bg-teal-50 hover:text-[#0f2a47] dark:text-slate-300 dark:hover:bg-white/[0.06]'
+                  ? 'bg-ds-brand-deep text-white'
+                  : 'text-slate-500 hover:bg-teal-50 hover:text-ds-ink dark:text-slate-300 dark:hover:bg-white/[0.06]'
               }`
             }
           >

@@ -31,7 +31,7 @@ export default function DeviceRecoveryScreen(){
   <a className="ui-button ui-button-secondary" href="/review-legacy">مراجعة نسخة نقل من جهاز آخر دون استيراد</a>
   <label className="block rounded-xl border p-4">ملف الاستعادة<input className="mt-2 block w-full" type="file" accept=".json,application/json" disabled={busy} onChange={event=>{const file=event.target.files?.[0];if(file)void read(file)}} /></label>
   {error&&<p role="alert" className="rounded-xl bg-red-50 p-3 text-red-800">{error}</p>}
-  {backup&&<section className="space-y-3 rounded-xl border border-amber-300 bg-amber-50 p-4 text-slate-800">
+  {backup&&<section className="space-y-3 rounded-xl border border-notice-300 bg-notice-50 p-4 text-slate-800">
    <p className="font-bold">معاينة النسخة</p><p>تاريخ التصدير: {backup.exportedAt}</p><p>عدد المحلات: {backup.tables.stores.length} · عدد السجلات: {Object.values(backup.tables).reduce((n,rows)=>n+rows.length,0)}</p>
    <label className="flex gap-2"><input type="checkbox" checked={confirmed} disabled={busy} onChange={event=>setConfirmed(event.target.checked)}/>أؤكد استعادة نسخة الجهاز نفسه، وأفهم أن النسخة المختلفة أو الأقدم من البيانات الباقية ستُرفض.</label>
    <button type="button" className="ui-button ui-button-primary" disabled={!confirmed||busy} onClick={()=>void restore()}>{busy?'جارٍ التحقق والاستعادة...':'تأكيد الاستعادة'}</button>

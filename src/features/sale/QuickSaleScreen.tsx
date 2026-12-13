@@ -571,7 +571,7 @@ export function QuickSaleScreen({ store }: Props) {
     {variantPickerProduct && (
       <div ref={variantDialogRef} tabIndex={-1} className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4" role="dialog" aria-modal="true" aria-labelledby="quick-sale-variant-title" aria-describedby="quick-sale-variant-description">
         <section className="quick-sale-variant-dialog ui-dialog flex !max-w-lg flex-col !overflow-hidden p-4 sm:p-5">
-          <div className="flex items-center justify-between gap-3"><div className="min-w-0"><p id="quick-sale-variant-description" className="text-xs font-bold text-[var(--ds-muted)]">اختر الخيار المطلوب</p><h2 id="quick-sale-variant-title" className="break-words text-lg font-black text-[#0f2a47] dark:text-white">{variantPickerProduct.name}</h2></div><button type="button" className="ui-button ui-button-secondary shrink-0 text-sm" onClick={() => setVariantPickerProduct(null)}>إغلاق</button></div>
+          <div className="flex items-center justify-between gap-3"><div className="min-w-0"><p id="quick-sale-variant-description" className="text-xs font-bold text-[var(--ds-muted)]">اختر الخيار المطلوب</p><h2 id="quick-sale-variant-title" className="break-words text-lg font-black text-ds-ink dark:text-white">{variantPickerProduct.name}</h2></div><button type="button" className="ui-button ui-button-secondary shrink-0 text-sm" onClick={() => setVariantPickerProduct(null)}>إغلاق</button></div>
           <div className="mt-4 grid min-h-0 grid-cols-1 gap-2 overflow-y-auto overscroll-contain p-1 sm:grid-cols-2">
             {pickerVariants.length === 0 && <p role="status" className="col-span-full rounded-xl border border-dashed border-slate-300 p-4 text-sm text-slate-600 dark:border-slate-600 dark:text-slate-300">لا توجد خيارات نشطة لهذا المنتج حالياً. أغلق النافذة واختر منتجاً آخر.</p>}
             {pickerVariants.map((variant) => (
@@ -589,20 +589,20 @@ export function QuickSaleScreen({ store }: Props) {
       {!recoveryReady && <button type="button" disabled={saving} onClick={() => setRecoveryRevision(value => value + 1)} className="ui-button ui-button-secondary">إعادة التحقق من المسودات</button>}
       <header className="premium-page-header flex flex-wrap items-end justify-between gap-3">
         <div className="flex min-w-0 items-start gap-3"><DepthIcon icon={ShoppingCart} kind="sale" size="feature" /><div className="min-w-0">
-          <p className="text-xs font-extrabold text-[#0F766E]">نقطة البيع</p>
-          <h1 className="mt-1 text-2xl font-black text-[#0f2a47] dark:text-slate-100">{creditEntry ? 'تسجيل بيع آجل' : 'البيع السريع'}</h1>
+          <p className="text-xs font-extrabold text-ds-action">نقطة البيع</p>
+          <h1 className="mt-1 text-2xl font-black text-ds-ink dark:text-slate-100">{creditEntry ? 'تسجيل بيع آجل' : 'البيع السريع'}</h1>
           <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{creditEntry ? 'أضف الأصناف، ثم اختر العميل وحدد النقد والآجل في خيارات الدفع.' : 'ابحث عن الصنف أو امسح الباركود، ثم أضفه إلى السلة.'}</p>
           {creditEntry && <button type="button" className="ui-button ui-button-secondary mt-2 text-xs" onClick={() => navigate('/pos', { replace: true })}>الانتقال إلى البيع العادي</button>}
         </div></div>
-        <div className="quick-sale-summary flex items-center gap-3 rounded-2xl border border-slate-200/80 bg-white px-4 py-3 shadow-[0_3px_14px_rgba(15,34,56,0.04)] dark:border-slate-700 dark:bg-[#0b2035]">
+        <div className="quick-sale-summary flex items-center gap-3 rounded-2xl border border-slate-200/80 bg-white px-4 py-3 shadow-[0_3px_14px_rgba(15,34,56,0.04)] dark:border-slate-700 dark:bg-ds-surface">
           <div className="text-start">
             <p className="text-[11px] font-bold text-slate-500">أصناف السلة</p>
-            <p id="quick-sale-header-line-count" className="text-lg font-black tabular-nums text-[#0f2a47] dark:text-white" aria-live="polite" aria-atomic="true">{lines.length.toLocaleString('en-US')}</p>
+            <p id="quick-sale-header-line-count" className="text-lg font-black tabular-nums text-ds-ink dark:text-white" aria-live="polite" aria-atomic="true">{lines.length.toLocaleString('en-US')}</p>
           </div>
           <span className="h-9 w-px bg-slate-200 dark:bg-slate-700" />
           <div className="text-start">
             <p className="text-[11px] font-bold text-slate-500">الإجمالي الحالي</p>
-            <p className="text-lg font-black tabular-nums text-[#0F766E]">{formatMoney(total)}</p>
+            <p className="text-lg font-black tabular-nums text-ds-action">{formatMoney(total)}</p>
           </div>
         </div>
       </header>
@@ -617,7 +617,7 @@ export function QuickSaleScreen({ store }: Props) {
             <BarcodeScanner onResult={handleBarcode} onError={(message) => setError(message)} />
             {error && <p className="mt-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800 dark:border-red-800 dark:bg-red-950/40 dark:text-red-200" role="alert">{error}</p>}
             {error.startsWith('الباركود غير معروف') && (
-              <button type="button" className="mt-2 min-h-11 rounded-xl border border-amber-300 px-3 text-amber-900" onClick={() => navigate('/products')}>
+              <button type="button" className="mt-2 min-h-11 rounded-xl border border-notice-300 px-3 text-notice-900" onClick={() => navigate('/products')}>
                 إضافة هذا الباركود كمنتج
               </button>
             )}
@@ -648,7 +648,7 @@ export function QuickSaleScreen({ store }: Props) {
                   <span className="sale-price">{formatMoney(product.retailPrice)} <Plus size={18} aria-hidden="true" /></span>
                   {product.attributes && Object.keys(product.attributes).length > 0 && <span className="mt-1 block line-clamp-2 text-xs leading-5 text-[var(--ds-muted)]">{formatAttributeEntries(product.attributes).join(' · ')}</span>}
                   <span className="mt-1 block text-xs text-[var(--ds-muted)]">المتاح: {product.quantity.toLocaleString('en-US')} {product.unit === 'gram' ? 'جرام' : 'حبة'}</span>
-                  {product.quantity <= product.reorderLevel && <span className="mt-2 inline-flex rounded-full bg-amber-50 px-2 py-1 text-xs font-bold text-amber-800 dark:bg-amber-950/40 dark:text-amber-200">مخزون منخفض</span>}
+                  {product.quantity <= product.reorderLevel && <span className="mt-2 inline-flex rounded-full bg-notice-50 px-2 py-1 text-xs font-bold text-notice-800 dark:bg-notice-950/40 dark:text-notice-200">مخزون منخفض</span>}
                 </button>
               </article>
             ))}
@@ -769,7 +769,7 @@ export function QuickSaleScreen({ store }: Props) {
           {success && (
             <div className="mt-4 rounded-xl bg-emerald-50 px-3 py-2 text-sm text-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200" role="status">
               تم حفظ الفاتورة
-              {refreshError && <div className="mt-2 text-xs text-amber-800 dark:text-amber-200" role="alert">{refreshError}<button type="button" className="ui-button ui-button-secondary ms-2 text-xs" onClick={() => void reloadAfterSale()}>إعادة تحميل البيانات</button></div>}
+              {refreshError && <div className="mt-2 text-xs text-notice-800 dark:text-notice-200" role="alert">{refreshError}<button type="button" className="ui-button ui-button-secondary ms-2 text-xs" onClick={() => void reloadAfterSale()}>إعادة تحميل البيانات</button></div>}
               <div className="mt-2 flex flex-wrap gap-3">
                 <button type="button" className="ui-button ui-button-secondary text-xs" onClick={() => printReceipt(success)}>طباعة / حفظ PDF</button>
                 <button type="button" className="ui-button ui-button-secondary text-xs" onClick={() => void shareReceiptPdf(success)}>مشاركة PDF</button>

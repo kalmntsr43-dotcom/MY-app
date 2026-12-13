@@ -270,20 +270,20 @@ export function InventoryScreen({ store }: Props) {
   return (
     <main dir="rtl" className={`page-inventory premium-inventory-page mx-auto w-full max-w-6xl px-3 py-5 sm:px-5 md:px-8 ${store.activity !== 'restaurant' ? 'retail-layout-refined' : ''}`}>
       <PendingOperationIntents intents={pendingIntents} onDiscard={discardPending} onAcknowledge={acknowledgeCompleted} />
-      <header className="premium-page-header"><div className="flex min-w-0 items-start gap-3"><DepthIcon icon={Boxes} kind="stock" size="feature" /><div className="min-w-0"><p className="text-xs font-bold text-[#0B6B65]">متابعة الأصناف والكميات</p><h1 className="mt-1 text-3xl font-bold tracking-tight text-[#16324F] dark:text-slate-100">المخزون والجرد</h1><p className="mt-2 max-w-xl text-sm leading-7 text-slate-500 dark:text-slate-400">صورة واضحة لما تملكه في المحل، وما يحتاج إلى إعادة طلب أو مراجعة.</p></div></div></header>
+      <header className="premium-page-header"><div className="flex min-w-0 items-start gap-3"><DepthIcon icon={Boxes} kind="stock" size="feature" /><div className="min-w-0"><p className="text-xs font-bold text-ds-action">متابعة الأصناف والكميات</p><h1 className="mt-1 text-3xl font-bold tracking-tight text-ds-ink dark:text-slate-100">المخزون والجرد</h1><p className="mt-2 max-w-xl text-sm leading-7 text-slate-500 dark:text-slate-400">صورة واضحة لما تملكه في المحل، وما يحتاج إلى إعادة طلب أو مراجعة.</p></div></div></header>
 
       {loading && <p className="mt-4 rounded-xl bg-slate-100 px-4 py-3 text-sm text-slate-600" role="status" aria-live="polite">جارٍ تحميل بيانات المخزون...</p>}
       {!loading && loadError && <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800 dark:border-red-800 dark:bg-red-950/40 dark:text-red-200" role="alert"><span>تعذر تحميل بيانات المخزون: {loadError}. أعد المحاولة لتحديث الكميات والحركات.</span><button type="button" className="ui-button ui-button-secondary" onClick={() => void reload()}>إعادة تحميل المخزون</button></div>}
       <section className="inventory-overview-grid stock-stats mt-4">
-        <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-[#10243A]">
+        <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-ds-surface-soft">
           <div className="flex items-center gap-2"><DepthIcon icon={Package} kind="products" size="metric" /><p className="text-sm text-slate-500">عدد الأصناف النشطة</p></div>
           <p className="mt-1 text-2xl font-bold">{loading || loadError ? '—' : products.length.toLocaleString('en-US')}</p>
         </article>
-        <article className="inventory-overview-card inventory-overview-card--attention rounded-2xl border border-amber-200 bg-amber-50 p-5 dark:border-amber-900 dark:bg-amber-950/30">
-          <div className="flex items-center gap-2"><DepthIcon icon={AlertTriangle} kind="credit" size="metric" /><p className="text-sm text-amber-800 dark:text-amber-200">أصناف تحتاج إعادة طلب</p></div>
-          <p className="mt-1 text-2xl font-bold text-amber-800 dark:text-amber-200">{loading || loadError ? '—' : lowStockCount.toLocaleString('en-US')}</p>
+        <article className="inventory-overview-card inventory-overview-card--attention rounded-2xl border border-notice-200 bg-notice-50 p-5 dark:border-notice-900 dark:bg-notice-950/30">
+          <div className="flex items-center gap-2"><DepthIcon icon={AlertTriangle} kind="credit" size="metric" /><p className="text-sm text-notice-800 dark:text-notice-200">أصناف تحتاج إعادة طلب</p></div>
+          <p className="mt-1 text-2xl font-bold text-notice-800 dark:text-notice-200">{loading || loadError ? '—' : lowStockCount.toLocaleString('en-US')}</p>
         </article>
-        <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-[#10243A]">
+        <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-ds-surface-soft">
           <div className="flex items-center gap-2"><DepthIcon icon={Wallet} kind="stock" size="metric" /><p className="text-sm text-slate-500">قيمة المخزون بالتكلفة</p></div>
           <p className="mt-1 text-xl font-bold">{loading || loadError ? '—' : formatMoney(totalStockValue)}</p>
         </article>
@@ -299,7 +299,7 @@ export function InventoryScreen({ store }: Props) {
       {dataReady && products.length > 0 && (
         <section className="mt-5" aria-label="تصنيفات المخزون">
           <div className="mb-3 flex items-center justify-between gap-3">
-            <div><p className="text-xs font-bold text-[#0B6B65]">تصفح حسب النوع</p><h2 className="mt-1 text-lg font-extrabold text-[#16324F] dark:text-slate-100">تصنيفات المخزون</h2></div>
+            <div><p className="text-xs font-bold text-ds-action">تصفح حسب النوع</p><h2 className="mt-1 text-lg font-extrabold text-ds-ink dark:text-slate-100">تصنيفات المخزون</h2></div>
             <span className="text-xs text-slate-500">{categories.length} تصنيفات نشطة</span>
           </div>
           <div className="stock-categories">
@@ -328,7 +328,7 @@ export function InventoryScreen({ store }: Props) {
               <p className="text-xs text-slate-500">يمكن الجمع بين التصنيف والبحث وحالة المخزون.</p>
           </div>
           <div className="mb-3 mt-6 flex flex-wrap items-center justify-between gap-3">
-            <h2 className="font-bold text-[#16324F] dark:text-slate-100">{selectedCategory === 'الكل' ? 'جميع الأصناف' : `مخزون ${selectedCategory}`}</h2>
+            <h2 className="font-bold text-ds-ink dark:text-slate-100">{selectedCategory === 'الكل' ? 'جميع الأصناف' : `مخزون ${selectedCategory}`}</h2>
             <span className="text-xs text-slate-500">{displayedProducts.length} صنف</span>
           </div>
           {!loading && !loadError && displayedProducts.length === 0 && <p role="status" className="rounded-xl border border-dashed border-[var(--ds-line)] p-4 text-sm text-[var(--ds-muted)]">لا توجد أصناف مطابقة. غيّر البحث أو حالة المخزون.</p>}
@@ -351,8 +351,8 @@ export function InventoryScreen({ store }: Props) {
       )}
 
       {!recoveryReady && <div role="status" className="ui-surface mt-4 flex flex-wrap items-center gap-2 p-3"><span className="text-sm">تحقق من المسودات المحفوظة قبل تسجيل حركة جديدة.</span><button type="button" disabled={busy} className="ui-button ui-button-secondary" onClick={refreshRecovery}>إعادة تحميل المسودات</button></div>}
-      <section className="inventory-adjustment-panel mt-6 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6 dark:border-slate-700 dark:bg-[#10243A]">
-        <p className="text-xs font-bold text-[#0B6B65]">تحديث الكميات</p><h2 className="mt-1 font-bold text-[#16324F] dark:text-slate-100">اختيار صنف للجرد أو التلف</h2>
+      <section className="inventory-adjustment-panel mt-6 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6 dark:border-slate-700 dark:bg-ds-surface-soft">
+        <p className="text-xs font-bold text-ds-action">تحديث الكميات</p><h2 className="mt-1 font-bold text-ds-ink dark:text-slate-100">اختيار صنف للجرد أو التلف</h2>
         <select aria-label="اختيار صنف للجرد أو التلف" className="ui-field mt-3" disabled={draftLocked} value={productId} onChange={(event) => {
           const value = event.target.value
           setVariantId('')
@@ -403,11 +403,11 @@ export function InventoryScreen({ store }: Props) {
       </section>
 
       <section className="mt-6">
-        <p className="text-xs font-bold text-[#0B6B65]">سجل التغييرات</p><h2 className="mb-3 mt-1 font-bold text-[#16324F] dark:text-slate-100">حركة الصنف</h2>
+        <p className="text-xs font-bold text-ds-action">سجل التغييرات</p><h2 className="mb-3 mt-1 font-bold text-ds-ink dark:text-slate-100">حركة الصنف</h2>
         {!dataReady ? <p role="status" className="ui-surface p-4 text-sm text-[var(--ds-muted)]">سجل الحركات غير متاح حتى يكتمل التحميل.</p> : movements.length === 0 ? (
           <p className="rounded-2xl border border-dashed p-6 text-center text-sm leading-6 text-slate-500">ستظهر هنا حركات الشراء والبيع والجرد والتالف بعد تسجيل أول عملية على الصنف.</p>
         ) : movements.map((movement) => (
-          <article key={movement.id} className="inventory-movement-card mb-2 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-700 dark:bg-[#10243A]">
+          <article key={movement.id} className="inventory-movement-card mb-2 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-700 dark:bg-ds-surface-soft">
             <div className="flex flex-wrap justify-between gap-3">
               <span>{movementLabel(movement.type)}{movement.variantId && variants.find((variant) => variant.id === movement.variantId) ? <small className="ms-2 font-semibold text-[var(--control-primary)]">· {[variants.find((variant) => variant.id === movement.variantId)?.size, variants.find((variant) => variant.id === movement.variantId)?.color, variants.find((variant) => variant.id === movement.variantId)?.model].filter(Boolean).join(' / ')}</small> : null}</span>
               <span>{movement.quantityChange > 0 ? '+' : ''}{movement.quantityChange.toLocaleString('en-US')} {products.find((product) => product.id === movement.productId) ? unitLabel(products.find((product) => product.id === movement.productId)!.unit) : ''}</span>

@@ -76,6 +76,54 @@ try {
         assert.ok(home.descriptions.every(size=>size>=14))
         assert.equal(home.summaryHints.length,3)
         assert.ok(home.summaryHints.every(size=>size>=14))
+        // Exercise the rendered theme tokens, not just source strings.
+        const themeChecks = await page.evaluate(() => {
+          const root=document.documentElement
+          const previous={dark:root.classList.contains('dark'),palette:root.dataset.palette}
+          const probe=document.createElement('button')
+          probe.className='bg-ds-action text-ds-on-action'
+          probe.style.cssText='position:fixed;inset:0 auto auto 0;pointer-events:none;opacity:0'
+          document.body.append(probe)
+          const luminance=color=>{
+            const channels=color.match(/[\d.]+/g)?.slice(0,3).map(Number)
+            if(!color.startsWith('rgb')||channels?.length!==3) throw Error('Unexpected theme color '+color)
+            const linear=channels.map(c=>{const x=c/255;return x<=.04045?x/12.92:((x+.055)/1.055)**2.4})
+            return linear[0]*.2126+linear[1]*.7152+linear[2]*.0722
+          }
+          const results=[]
+          for(const dark of [false,true]) for(const palette of ['emerald','ocean','violet','sapphire']){
+            root.classList.toggle('dark',dark); root.dataset.palette=palette
+            const style=getComputedStyle(probe)
+            const a=luminance(style.color), b=luminance(style.backgroundColor)
+            results.push({dark,palette,background:style.backgroundColor,ratio:(Math.max(a,b)+.05)/(Math.min(a,b)+.05)})
+          }
+          probe.remove(); root.classList.toggle('dark',previous.dark)
+          if(previous.palette===undefined) delete root.dataset.palette
+          else root.dataset.palette=previous.palette
+          return results
+        })
+        assert.equal(themeChecks.length,8)
+        assert.ok(themeChecks.every(item=>item.ratio>=4.5),JSON.stringify(themeChecks))
+        assert.equal(new Set(themeChecks.map(item=>item.background)).size,8)
+        const ledger=page.locator('.home-day .day-ledger-art')
+        await ledger.waitFor({state:'visible'})
+        assert.equal(await ledger.getAttribute('aria-hidden'),'true')
+        assert.equal(await page.locator('.home-day .day-wave').count(),0)
+        assert.equal(await ledger.locator('.art-face').evaluate(el=>getComputedStyle(el).animationName),'none')
+        const shapes=await page.locator('.daily-mini .daily-gateway-card').evaluateAll(nodes=>nodes.map(el=>getComputedStyle(el).borderRadius))
+        assert.equal(new Set(shapes).size,4)
+        if(width===390){
+          await page.emulateMedia({reducedMotion:'no-preference'})
+          const art=page.locator('.operation-art').first()
+          await art.scrollIntoViewIfNeeded()
+          await page.waitForFunction(()=>document.querySelector('.operation-art')?.hasAttribute('data-visible'))
+          assert.equal(await art.locator('.art-face').evaluate(el=>getComputedStyle(el).animationDuration),'4s')
+          await page.evaluate(()=>document.documentElement.dataset.motion='off')
+          assert.equal(await art.locator('.art-face').evaluate(el=>getComputedStyle(el).animationName),'none')
+          await page.evaluate(()=>document.documentElement.dataset.motion='on')
+          await page.emulateMedia({reducedMotion:'reduce'})
+        }
+
       }
       observations.push({id,width,...measurement})
       await page.screenshot({path:join(output,id+'-'+width+'.png'),fullPage:true,animations:'disabled'})

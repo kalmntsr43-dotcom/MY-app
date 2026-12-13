@@ -136,22 +136,22 @@ export function AdminScreen({userId}:{userId:string}) {
 
   return (
     <main className="page-admin mx-auto w-full max-w-6xl px-3 py-5 sm:px-5 md:px-8">
-      <header className="flex flex-col gap-4 rounded-[1.6rem] border border-slate-200/80 bg-white p-5 shadow-[0_12px_32px_rgba(16,36,58,0.045)] sm:flex-row sm:items-end sm:justify-between sm:p-6 dark:border-slate-700 dark:bg-[#0b2035]">
+      <header className="flex flex-col gap-4 rounded-[1.6rem] border border-slate-200/80 bg-white p-5 shadow-[0_12px_32px_rgba(16,36,58,0.045)] sm:flex-row sm:items-end sm:justify-between sm:p-6 dark:border-slate-700 dark:bg-ds-surface">
         <div>
-          <p className="text-xs font-extrabold tracking-wide text-[#0B6B65] dark:text-teal-300">إدارة الاشتراكات والصلاحيات</p>
-          <h1 className="mt-1 text-2xl font-black tracking-tight text-[#16324F] dark:text-slate-100 sm:text-[1.75rem]">إدارة حسابات التطبيق</h1>
+          <p className="text-xs font-extrabold tracking-wide text-ds-action dark:text-teal-300">إدارة الاشتراكات والصلاحيات</p>
+          <h1 className="mt-1 text-2xl font-black tracking-tight text-ds-ink dark:text-slate-100 sm:text-[1.75rem]">إدارة حسابات التطبيق</h1>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500 dark:text-slate-400">متابعة حالة الحسابات وإصدار أكواد الاشتراك من لوحة تحكم واضحة.</p>
         </div>
-        <div className="rounded-2xl border border-slate-200 bg-white px-4 py-3 text-xs font-bold text-slate-600 shadow-sm dark:border-slate-700 dark:bg-[#0b2035] dark:text-slate-300">
+        <div className="rounded-2xl border border-slate-200 bg-white px-4 py-3 text-xs font-bold text-slate-600 shadow-sm dark:border-slate-700 dark:bg-ds-surface dark:text-slate-300">
           {loading || listError ? 'عدد الحسابات غير متاح حالياً' : `${accounts.length.toLocaleString('en-US')} حساب في الصفحة`}
         </div>
       </header>
 
       <PlatformOverviewPanel userId={userId} revision={managementRevision} />
       <PlatformStoresPanel userId={userId} revision={managementRevision} />
-      <section className="mt-5 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_10px_28px_rgba(16,36,58,0.04)] sm:p-6 dark:border-slate-700 dark:bg-[#0b2035]">
+      <section className="mt-5 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_10px_28px_rgba(16,36,58,0.04)] sm:p-6 dark:border-slate-700 dark:bg-ds-surface">
         <div className="mb-4">
-          <h2 className="font-extrabold text-[#16324F] dark:text-slate-100">إنشاء كود تفعيل</h2>
+          <h2 className="font-extrabold text-ds-ink dark:text-slate-100">إنشاء كود تفعيل</h2>
           <p className="mt-1 text-xs leading-5 text-slate-500 dark:text-slate-400">حدد مدة الاشتراك وعدد مرات استخدام الكود. يظهر الكود كاملاً مرة واحدة فقط.</p>
         </div>
         <div className="mt-4 grid grid-cols-2 gap-3" aria-label="باقات الاشتراك">
@@ -182,10 +182,10 @@ export function AdminScreen({userId}:{userId:string}) {
         )}
       </section>
 
-      <section className="mt-5 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_10px_28px_rgba(16,36,58,0.04)] sm:p-6 dark:border-slate-700 dark:bg-[#0b2035]">
+      <section className="mt-5 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_10px_28px_rgba(16,36,58,0.04)] sm:p-6 dark:border-slate-700 dark:bg-ds-surface">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="font-extrabold text-[#16324F] dark:text-slate-100">حسابات المستخدمين</h2>
+            <h2 className="font-extrabold text-ds-ink dark:text-slate-100">حسابات المستخدمين</h2>
             <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">حالة التجربة والاشتراك وإمكانية الدخول لكل حساب.</p>
           </div>
           <button type="button" onClick={() => void reload()} disabled={loading || busy} aria-busy={loading} className="ui-button ui-button-secondary">تحديث القائمة</button>
@@ -217,7 +217,7 @@ export function AdminScreen({userId}:{userId:string}) {
               <article key={account.user_id} className="rounded-2xl border border-slate-200/80 bg-slate-50/60 p-4 transition duration-200 hover:border-teal-200 hover:bg-white dark:border-slate-700 dark:bg-white/[0.025] dark:hover:border-teal-800">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="min-w-0">
-                    <p className="break-all font-bold text-[#16324F] dark:text-slate-100">{account.email || 'بدون بريد ظاهر'}</p>
+                    <p className="break-all font-bold text-ds-ink dark:text-slate-100">{account.email || 'بدون بريد ظاهر'}</p>
                     {account.is_test_account && <p className="mt-1 text-xs font-semibold text-slate-600 dark:text-slate-300">حساب تجريبي · مستبعد من إحصائيات العملاء</p>}
                     <p className="mt-1 break-all font-mono text-xs text-slate-500 dark:text-slate-400">{account.user_id}</p>
                     <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">
@@ -226,7 +226,7 @@ export function AdminScreen({userId}:{userId:string}) {
                           : account.access_mode === 'blocked' ? 'حساب موقوف'
                             : 'انتهت التجربة أو الاشتراك'}
                     </p>
-                    {isAccountExpiringSoon(account) && <p className="mt-1 text-xs font-semibold text-amber-700 dark:text-amber-300">قريب الانتهاء — متبقي {account.remaining_days} أيام</p>}
+                    {isAccountExpiringSoon(account) && <p className="mt-1 text-xs font-semibold text-notice-700 dark:text-notice-300">قريب الانتهاء — متبقي {account.remaining_days} أيام</p>}
                   </div>
                   <div className="flex items-center gap-2">
                     <span className={account.status === 'blocked' ? 'rounded-full bg-red-100 px-3 py-1 text-xs font-bold text-red-800' : 'rounded-full bg-emerald-100 px-3 py-1 text-xs font-bold text-emerald-800'}>{account.status === 'blocked' ? 'موقوف' : account.access_mode === 'expired' ? 'غير موقوف · منتهي' : 'نشط'}</span>

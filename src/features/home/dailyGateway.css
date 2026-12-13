@@ -25,8 +25,7 @@
   font-weight:800; font-variant-numeric:tabular-nums;
 }
 .home-day p { font-size:.875rem; }
-.day-wave { width:30%; max-width:120px; color:#51bca6; flex:none; }
-.dark .day-wave { color:#75d9c1; }
+.day-ledger-art { width:30%; max-width:120px; color:var(--control-focus); flex:none; }
 .daily-gateway { container:directory / inline-size; min-width:0; }
 .daily-gateway-title { margin:0 0 12px; color:var(--ds-ink); font-size:1rem; font-weight:700; }
 .daily-gateway-list {
@@ -39,8 +38,9 @@
   min-width:0; height:100%; min-height:56px; touch-action:manipulation;
   padding:10px; background:var(--ds-surface); color:var(--ds-ink);
   border-radius:14px; border:1px solid var(--ds-line);
-  transition:transform 180ms ease,box-shadow 180ms ease,border-color 180ms ease;
+  transition:transform var(--motion-touch) ease,box-shadow var(--motion-transition) ease,border-color var(--motion-transition) ease;
 }
+.daily-gateway-card[data-operation="sale"] { border-color:color-mix(in srgb,var(--control-primary) 50%,var(--ds-line)); }
 .daily-gateway-card:focus-visible,.home-hint-toggle:focus-visible { outline:2px solid var(--control-focus); outline-offset:3px; }
 .daily-gateway-copy { display:grid; min-width:0; gap:4px; }
 .daily-gateway-copy strong { font-size:.96rem; font-weight:650; line-height:1.65; }
@@ -51,15 +51,27 @@
   background:var(--collection-panel);
 }
 .daily-feature .daily-gateway-card--primary { border-radius:24px 40px 24px 24px; background:var(--sale-panel); }
-.operation-art { width:100%; height:clamp(72px,22cqi,100px); }
+.operation-art {
+  width:100%; height:clamp(72px,22cqi,100px);
+  --art-shadow:var(--brand-950); --art-collect-base:color-mix(in srgb,var(--turquoise) 70%,var(--ds-surface));
+  --art-collect-mid:color-mix(in srgb,var(--turquoise) 45%,var(--ds-surface)); --art-collect-top:color-mix(in srgb,var(--turquoise) 25%,var(--ds-surface));
+  --art-collect-light:var(--ds-surface); --art-collect-ink:var(--turquoise);
+  --art-sale-base:color-mix(in srgb,var(--azure) 65%,var(--ds-surface)); --art-sale-top:color-mix(in srgb,var(--azure) 20%,var(--ds-surface));
+  --art-sale-line:var(--azure); --art-sale-ink:var(--brand-900); --art-sale-light:var(--art-on-dark);
+}
 .daily-feature strong { font-family:Alexandria,var(--font-arabic-ui); font-size:clamp(1.02rem,5cqi,1.25rem); font-weight:700; }
 .daily-gateway-list .daily-mini { grid-column:span 3; }
 .daily-gateway-list .daily-close { grid-column:1/-1; }
 .daily-mini .daily-gateway-card { min-height:90px; flex-direction:column; justify-content:center; text-align:center; gap:6px; padding:8px 5px; }
 .daily-mini .daily-gateway-icon {
-  height:28px; width:28px; background:none; color:var(--control-focus); box-shadow:none; border:0;
+  height:28px; width:28px; background:none; color:var(--tone); box-shadow:none; border:0;
 }
-.daily-mini strong { font-weight:550; }
+.daily-mini strong { font-weight:600; }
+.daily-mini .daily-gateway-card[data-operation="debt"] { border-radius:24px 14px 14px 14px; background:color-mix(in srgb,var(--violet) 7%,var(--ds-surface)); }
+.daily-mini .daily-gateway-card[data-operation="expense"] { border-radius:14px 24px 14px 14px; background:color-mix(in srgb,var(--berry) 7%,var(--ds-surface)); }
+.daily-mini .daily-gateway-card[data-operation="purchase"] { border-radius:14px 14px 24px 14px; background:color-mix(in srgb,var(--azure) 7%,var(--ds-surface)); }
+.daily-mini .daily-gateway-card[data-operation="return"] { border-radius:14px 14px 14px 24px; background:color-mix(in srgb,var(--berry) 5%,var(--ds-surface)); }
+
 .daily-gateway-row { border-block-start:1px solid var(--ds-line); }
 .daily-gateway-row .daily-gateway-card { background:none; border:0; padding-inline:3px; }
 .daily-close .daily-gateway-card { background:var(--ds-surface); border:1px solid var(--ds-line); padding-inline:10px; }
@@ -115,8 +127,8 @@
 }
 @media screen and (prefers-reduced-motion:no-preference) {
   :root:not([data-motion="off"]) .daily-gateway-card:active { transform:scale(.97); }
-  :root:not([data-motion="off"]) .operation-art[data-visible] .art-face { animation:operation-float 4s ease-in-out infinite; }
-  :root:not([data-motion="off"]) .day-wave[data-visible] { animation:wave-drift 4s ease-in-out infinite; }
+  :root:not([data-motion="off"]) .operation-art[data-visible] .art-face { animation:operation-float var(--motion-art) ease-in-out infinite; }
+  :root:not([data-motion="off"]) .day-ledger-art[data-visible] .art-face { animation:operation-float var(--motion-art) ease-in-out infinite; }
 }
 @keyframes operation-float { 50% { transform:translateY(-5px); } }
-@keyframes wave-drift { 50% { transform:translateX(4px); } }
+

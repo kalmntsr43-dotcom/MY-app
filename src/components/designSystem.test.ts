@@ -53,3 +53,29 @@ it('matches the Tailwind motion-safe class without parsing it as a pseudo-class'
   expect(css.match(/\[class~="motion-safe:animate-pulse"\]/g)).toHaveLength(2)
   expect(css).not.toContain(String.raw`.motion-safe\\:animate-pulse`)
 })
+
+describe('stage 2 semantic identity', () => {
+  const presentation = import.meta.glob(['../**/*.tsx', '../**/*.css', '!../**/*.test.tsx'], { eager:true, query:'?raw', import:'default' })
+  it('removes legacy warm utility sources instead of recoloring them with overrides', () => {
+    for (const [file, content] of Object.entries(presentation)) {
+      expect(content as string, file).not.toMatch(/(?:orange|amber)-\d{2,3}\b|#(?:e8590c|cf4e0b|d34f0a|f59e0b|b45309)\b/i)
+    }
+  })
+  it('keeps the four palette controls bound to shared semantic tokens', () => {
+    const css=source('../index.css')
+    expect(css).toContain('--color-ds-action:var(--control-primary)')
+    expect(css).toContain('--color-ds-on-action:var(--control-ink)')
+    for (const palette of ['emerald','ocean','violet','sapphire']) expect(css).toContain('--palette-'+palette+':')
+    expect(css).toContain('--motion-touch:160ms; --motion-transition:180ms; --motion-art:4s')
+  })
+  it('distinguishes financial numbers from non-data ledger illustration and keeps visible-only motion', () => {
+    const artwork=readFileSync(resolve(process.cwd(),'src/features/home/DayArtwork.tsx'),'utf8')
+    const css=source('../features/home/dailyGateway.css')
+    expect(artwork).toContain('DayLedgerArt')
+    expect(artwork).not.toContain('DayWave')
+    expect(artwork).toContain('aria-hidden="true"')
+    expect(css).toContain('.day-ledger-art[data-visible] .art-face')
+    expect(css).toContain('var(--motion-art)')
+    expect(source('../features/home/HomeDashboard.tsx')).toContain('data-operation={action.id}')
+  })
+})

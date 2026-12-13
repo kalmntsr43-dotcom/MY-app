@@ -417,22 +417,22 @@ export function PurchasesScreen({ store }: Props) {
       {loading && <p className="mt-4 rounded-xl bg-slate-100 px-4 py-3 text-sm text-slate-600" role="status" aria-live="polite">جارٍ تحميل المنتجات والموردين وفواتير الشراء...</p>}
       {loadError && <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800 dark:border-red-800 dark:bg-red-950/40 dark:text-red-200" role="alert"><span>تعذر تحديث بيانات المشتريات. لم يؤكد هذا الخطأ فشل عملية حفظ سابقة.</span><button type="button" className="ui-button ui-button-secondary" onClick={() => void reload()}>إعادة تحميل البيانات</button></div>}
       {products.length === 0 && !loading && !loadError && (
-        <div className="mt-5 rounded-2xl border border-amber-200 bg-amber-50 p-4">
-          <p className="font-bold text-amber-950">لا توجد أصناف لإضافتها إلى فاتورة الشراء</p>
-          <p className="mt-1 text-sm leading-6 text-amber-900">أنشئ الصنف أولاً من قسم المنتجات، ثم ارجع لتسجيل الكمية وتكلفة الشراء.</p>
-          <NavLink to="/products" className="mt-3 inline-flex min-h-10 items-center rounded-xl bg-amber-900 px-4 text-sm font-bold text-white">إضافة المنتجات</NavLink>
+        <div className="mt-5 rounded-2xl border border-notice-200 bg-notice-50 p-4">
+          <p className="font-bold text-notice-950">لا توجد أصناف لإضافتها إلى فاتورة الشراء</p>
+          <p className="mt-1 text-sm leading-6 text-notice-900">أنشئ الصنف أولاً من قسم المنتجات، ثم ارجع لتسجيل الكمية وتكلفة الشراء.</p>
+          <NavLink to="/products" className="mt-3 inline-flex min-h-10 items-center rounded-xl bg-notice-900 px-4 text-sm font-bold text-white">إضافة المنتجات</NavLink>
         </div>
       )}
       {store.activity !== 'restaurant' && (
-        <nav aria-label="خطوات فاتورة الشراء" className="purchase-steps mt-5 grid grid-cols-3 gap-2 rounded-2xl border border-slate-200 bg-white p-3 dark:border-slate-700 dark:bg-[#10243A]">
+        <nav aria-label="خطوات فاتورة الشراء" className="purchase-steps mt-5 grid grid-cols-3 gap-2 rounded-2xl border border-slate-200 bg-white p-3 dark:border-slate-700 dark:bg-ds-surface-soft">
           <button type="button" onClick={() => { const target = document.getElementById('purchase-items'); target?.scrollIntoView({ block: 'start' }); target?.focus({ preventScroll: true }) }} className="ui-button min-w-0 flex-col gap-1 rounded-xl bg-[var(--control-soft)] p-3 text-xs text-[var(--ds-ink)]"><Package size={22} aria-hidden="true" /><span className="block text-lg tabular-nums">{draftLines.length}</span>١. الأصناف</button>
           <button type="button" onClick={() => { const target = document.getElementById('purchase-supplier'); target?.scrollIntoView({ block: 'start' }); target?.focus({ preventScroll: true }) }} className="ui-button ui-button-secondary min-w-0 flex-col gap-1 p-3 text-xs"><Truck size={22} aria-hidden="true" /><span className="block break-words text-sm">{supplierId ? 'محدد' : preview.requiresSupplier ? 'مطلوب' : 'اختياري'}</span>٢. المورد</button>
           <button type="button" onClick={() => { const target = document.getElementById('purchase-payment'); target?.scrollIntoView({ block: 'start' }); target?.focus({ preventScroll: true }) }} className="ui-button ui-button-secondary min-w-0 flex-col gap-1 p-3 text-xs"><Wallet size={22} aria-hidden="true" /><span className="block break-words text-sm tabular-nums">{draftTotalLabel}</span>٣. التسوية</button>
         </nav>
       )}
-      <section id="purchase-items" tabIndex={-1} style={{ scrollMarginTop: 'calc(var(--workspace-header-height, 68px) + 16px)' }} className="mt-5 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6 dark:border-slate-700 dark:bg-[#10243A]">
+      <section id="purchase-items" tabIndex={-1} style={{ scrollMarginTop: 'calc(var(--workspace-header-height, 68px) + 16px)' }} className="mt-5 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6 dark:border-slate-700 dark:bg-ds-surface-soft">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div><p className="text-xs font-bold text-[#0B6B65]">بنود الفاتورة</p><h2 className="mt-1 font-bold text-[#16324F] dark:text-slate-100">إضافة أصناف للفاتورة</h2></div>
+          <div><p className="text-xs font-bold text-ds-action">بنود الفاتورة</p><h2 className="mt-1 font-bold text-ds-ink dark:text-slate-100">إضافة أصناف للفاتورة</h2></div>
           <span className="text-xs text-slate-500">يمكنك جمع أكثر من صنف في فاتورة واحدة</span>
         </div>
         <div className="mt-3">
@@ -461,7 +461,7 @@ export function PurchasesScreen({ store }: Props) {
           )}
           {selectedVariants.length > 0 && (
             <label className="block min-w-0 text-xs font-bold text-slate-600">المقاس / اللون
-              <select className="mt-2 min-h-12 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm dark:border-slate-600 dark:bg-[#0B1D30] dark:text-slate-100" value={selectedVariantId} onChange={(event) => {
+              <select className="mt-2 min-h-12 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm dark:border-slate-600 dark:bg-ds-surface-soft dark:text-slate-100" value={selectedVariantId} onChange={(event) => {
                 const id = event.target.value
                 setSelectedVariantId(id)
                 const variant = selectedVariants.find((item) => item.id === id)
@@ -499,7 +499,7 @@ export function PurchasesScreen({ store }: Props) {
               const cost = tryParseAmount(line.unitCost)
               const lineTotal = count !== null && cost !== null && count > 0 && cost >= 0 ? (() => { try { return calculatePurchaseLineTotal(count, cost, line.unit) } catch { return Number.NaN } })() : Number.NaN
               return (
-                <article key={`${line.productId}-${line.unit}-${index}`} className="rounded-2xl border border-slate-200 bg-[#F5F7FA] p-4 dark:border-slate-700 dark:bg-[#0B1D30]">
+                <article key={`${line.productId}-${line.unit}-${index}`} className="rounded-2xl border border-slate-200 bg-ds-surface-soft p-4 dark:border-slate-700 dark:bg-ds-surface-soft">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="min-w-0">
                       <p className="break-words font-bold text-[var(--ds-ink)]">{product?.name ?? 'صنف غير موجود'}</p>
@@ -546,8 +546,8 @@ export function PurchasesScreen({ store }: Props) {
       </section>
 
       <section className="mt-5 grid gap-4 lg:grid-cols-[1fr_1fr]">
-        <div id="purchase-supplier" tabIndex={-1} style={{ scrollMarginTop: 'calc(var(--workspace-header-height, 68px) + 16px)' }} className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6 dark:border-slate-700 dark:bg-[#10243A]">
-          <p className="text-xs font-bold text-[#0B6B65]">جهة التوريد</p><h2 className="mt-1 font-bold text-[#16324F] dark:text-slate-100">بيانات المورد</h2>
+        <div id="purchase-supplier" tabIndex={-1} style={{ scrollMarginTop: 'calc(var(--workspace-header-height, 68px) + 16px)' }} className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6 dark:border-slate-700 dark:bg-ds-surface-soft">
+          <p className="text-xs font-bold text-ds-action">جهة التوريد</p><h2 className="mt-1 font-bold text-ds-ink dark:text-slate-100">بيانات المورد</h2>
           <select aria-label="المورد" className="ui-field mt-3 text-sm" disabled={purchaseBusy} value={supplierId} onChange={(event) => setSupplierId(event.target.value)}>
             <option value="">مورد غير مسجل / شراء نقدي</option>
             {suppliers.map((supplier) => <option key={supplier.id} value={supplier.id}>{supplier.name} · رصيده {formatMoney(supplier.balance)}</option>)}
@@ -563,7 +563,7 @@ export function PurchasesScreen({ store }: Props) {
         </div>
 
         <div id="purchase-payment" tabIndex={-1} style={{ scrollMarginTop: 'calc(var(--workspace-header-height, 68px) + 16px)' }} className="ui-surface min-w-0 rounded-3xl p-4 sm:p-5">
-          <p className="text-xs font-bold text-[var(--control-focus)]">مراجعة المبلغ</p><h2 className="mt-1 font-bold text-[#16324F] dark:text-slate-100">تسوية فاتورة الشراء</h2>
+          <p className="text-xs font-bold text-[var(--control-focus)]">مراجعة المبلغ</p><h2 className="mt-1 font-bold text-ds-ink dark:text-slate-100">تسوية فاتورة الشراء</h2>
           {store.activity !== 'restaurant' && (
             <div className="mt-3 rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-slate-600 dark:bg-slate-800">
               <p className="text-xs font-bold text-slate-600 dark:text-slate-300">طريقة الدفع</p>
@@ -575,7 +575,7 @@ export function PurchasesScreen({ store }: Props) {
             </div>
           )}
           <label className="mt-3 block text-sm text-slate-600">المدفوع نقداً
-            <input inputMode="numeric" className="mt-2 min-h-12 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-base transition focus:border-[#0B6B65] focus:outline-none focus:ring-2 focus:ring-[#0B6B65]/10 dark:border-slate-600 dark:bg-[#0B1D30] dark:text-slate-100" placeholder="اتركه فارغاً إذا دفعت كامل الفاتورة" value={cashPaid} disabled={purchaseBusy} aria-invalid={preview.total !== null && preview.settlement === null} onChange={(event) => setCashPaid(event.target.value)} />
+            <input inputMode="numeric" className="mt-2 min-h-12 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-base transition focus:border-ds-action focus:outline-none focus:ring-2 focus:ring-ds-action/10 dark:border-slate-600 dark:bg-ds-surface-soft dark:text-slate-100" placeholder="اتركه فارغاً إذا دفعت كامل الفاتورة" value={cashPaid} disabled={purchaseBusy} aria-invalid={preview.total !== null && preview.settlement === null} onChange={(event) => setCashPaid(event.target.value)} />
           </label>
           <div className="mt-4 rounded-2xl border border-[var(--ds-line)] bg-[var(--ds-surface-soft)] p-3" aria-live="polite">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--ds-line)] pb-3">
@@ -601,7 +601,7 @@ export function PurchasesScreen({ store }: Props) {
 
       {error && <p className="mt-4 rounded-xl border border-red-100 bg-red-50 px-4 py-3 text-sm font-bold text-red-700 dark:border-red-800 dark:bg-red-950/40 dark:text-red-200" role="alert">{error}</p>}
       {error.startsWith('الباركود غير مرتبط') && (
-        <button type="button" onClick={() => navigate('/products')} className="mt-2 min-h-11 rounded-xl border border-amber-300 bg-white px-4 text-sm font-bold text-amber-900">
+        <button type="button" onClick={() => navigate('/products')} className="mt-2 min-h-11 rounded-xl border border-notice-300 bg-white px-4 text-sm font-bold text-notice-900">
           إضافة الصنف والباركود إلى المنتجات
         </button>
       )}
@@ -609,7 +609,7 @@ export function PurchasesScreen({ store }: Props) {
 
       <section className="mt-7">
         <div className="mb-3 flex items-center justify-between gap-3">
-          <h2 className="font-bold text-[#16324F] dark:text-slate-100">سجل فواتير الشراء</h2>
+          <h2 className="font-bold text-ds-ink dark:text-slate-100">سجل فواتير الشراء</h2>
           <div className="flex items-center gap-2"><span className="text-xs text-slate-500">{purchases.length} فاتورة</span><button type="button" onClick={() => void reload()} className="ui-button ui-button-secondary text-xs">تحديث السجل</button></div>
         </div>
         {purchases.length === 0 ? (
@@ -620,7 +620,7 @@ export function PurchasesScreen({ store }: Props) {
         ) : (
           <div className="space-y-2">
             {purchases.slice(0, 20).map((purchase) => (
-              <article key={purchase.id} className="purchase-record rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-[#10243A]">
+              <article key={purchase.id} className="purchase-record rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-ds-surface-soft">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <p className="font-bold text-slate-900">{supplierNames.get(purchase.supplierId ?? '') ?? 'مورد غير مسجل'}</p>

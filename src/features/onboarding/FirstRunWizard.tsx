@@ -108,24 +108,24 @@ export function FirstRunWizard({ onComplete }: Props) {
   }
 
   return (
-    <main dir="rtl" className="page-onboarding relative min-h-screen overflow-hidden bg-[#f3f6f9] px-4 py-8 sm:py-12">
+    <main dir="rtl" className="page-onboarding relative min-h-screen overflow-hidden bg-ds-canvas px-4 py-8 sm:py-12">
       <div aria-hidden="true" className="pointer-events-none absolute -right-24 -top-24 size-72 rounded-full bg-violet-100/50 blur-3xl" />
       <div aria-hidden="true" className="pointer-events-none absolute -bottom-32 -left-24 size-80 rounded-full bg-slate-200/70 blur-3xl" />
       <div className="relative mx-auto max-w-xl">
         <header className="mb-6 text-center">
           <div className="store-mark mx-auto mb-4"><StoreMark /></div>
           <p className="text-sm font-bold text-[var(--control-focus)]">دفتر المحل الذكي</p>
-          <h1 className="mt-2 text-[1.7rem] font-black tracking-tight text-[#0f2a47] sm:text-3xl">{activity === 'restaurant' ? 'لنجهّز مطعمك في خطوات بسيطة' : 'لنجهّز محلك في خطوات بسيطة'}</h1>
+          <h1 className="mt-2 text-[1.7rem] font-black tracking-tight text-ds-ink sm:text-3xl">{activity === 'restaurant' ? 'لنجهّز مطعمك في خطوات بسيطة' : 'لنجهّز محلك في خطوات بسيطة'}</h1>
           <p className="mx-auto mt-2 max-w-lg text-sm leading-7 text-slate-600">{activity === 'restaurant' ? 'اختر نشاط المطعم، ثم جهّز قائمة الطعام والطلبات بعد الدخول.' : 'أدخل المعلومات الأساسية الآن، ويمكنك إكمال بقية تفاصيل المحل لاحقاً.'}</p>
           <div className="mx-auto mt-4 inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-600">
-            <span className={`size-2 rounded-full ${isOnline ? 'bg-emerald-500' : 'bg-amber-500'}`} />
+            <span className={`size-2 rounded-full ${isOnline ? 'bg-emerald-500' : 'bg-notice-500'}`} />
             إعداد المحل · {isOnline ? 'سيُحفظ محلياً ثم ينتظر الربط' : 'غير متصل — الحفظ محلي فقط'}
           </div>
         </header>
 
         <section className="space-y-5 rounded-[24px] border border-slate-200/90 bg-white p-4 shadow-[0_14px_42px_rgba(15,42,71,0.07)] sm:p-6 md:p-7">
           <label className="block">
-            <span className="mb-2 block text-sm font-bold text-[#0f2238]">{activity === 'restaurant' ? 'اسم المطعم' : 'اسم المحل'}</span>
+            <span className="mb-2 block text-sm font-bold text-ds-ink">{activity === 'restaurant' ? 'اسم المطعم' : 'اسم المحل'}</span>
             <input
               autoFocus
               className="min-h-[52px] w-full rounded-xl border border-slate-200 bg-slate-50/70 px-4 text-sm outline-none transition hover:border-slate-300 focus:border-[var(--control-focus)] focus:bg-white focus:ring-4 focus:ring-teal-500/10"
@@ -137,7 +137,7 @@ export function FirstRunWizard({ onComplete }: Props) {
           </label>
 
           <fieldset className="min-w-0">
-            <legend className="mb-2 block text-sm font-bold text-[#0f2238]">اختر نوع النشاط التجاري</legend>
+            <legend className="mb-2 block text-sm font-bold text-ds-ink">اختر نوع النشاط التجاري</legend>
             <p className="mb-3 text-xs leading-6 text-slate-500">{activity === 'restaurant' ? 'سيظهر لك قسم المطعم والطلبات وقائمة الطعام بدلاً من إظهاره للأنشطة الأخرى.' : 'اختر النشاط الأقرب لمحلك. جميع الأنشطة غير المطاعم تحصل على نفس الميزات، ويمكنك بيع أي نوع من البضاعة. للإكسسوارات أو القرطاسية أو أي نشاط غير مذكور، اختر نشاطاً متنوعاً، ثم اختر تصنيفات البضاعة أو أضف تصنيفك الخاص من المنتجات.'}</p>
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
               {([
@@ -172,7 +172,7 @@ export function FirstRunWizard({ onComplete }: Props) {
           </fieldset>
 
           <label className="block">
-            <span className="mb-2 block text-sm font-bold text-[#0f2238]">رصيد الصندوق عند البداية (ر.ي)</span>
+            <span className="mb-2 block text-sm font-bold text-ds-ink">رصيد الصندوق عند البداية (ر.ي)</span>
             <input
               inputMode="numeric"
               className="min-h-12 w-full rounded-xl border border-slate-300 px-4 outline-none focus:border-[var(--control-focus)] focus:ring-2 focus:ring-teal-100"

@@ -54,9 +54,9 @@ export function PendingOperationIntents({ intents, onDiscard, onAcknowledge }: P
   }
   if (intents.length === 0) return null
   return (
-    <section className="mt-4 rounded-2xl border border-amber-300 bg-amber-50 p-4 dark:border-amber-800 dark:bg-amber-950/30" aria-label="حالة العمليات المحفوظة">
-      <h2 className="font-bold text-amber-950 dark:text-amber-100">حالة العمليات المحفوظة</h2>
-      <p className="mt-1 text-sm text-amber-900 dark:text-amber-200">تظهر هنا العمليات التي تحتاج إعادة المحاولة، والعمليات التي حُفظت محلياً وتنتظر إقرار استلام النتيجة. المزامنة السحابية حالة مستقلة.</p>
+    <section className="mt-4 rounded-2xl border border-notice-300 bg-notice-50 p-4 dark:border-notice-800 dark:bg-notice-950/30" aria-label="حالة العمليات المحفوظة">
+      <h2 className="font-bold text-notice-950 dark:text-notice-100">حالة العمليات المحفوظة</h2>
+      <p className="mt-1 text-sm text-notice-900 dark:text-notice-200">تظهر هنا العمليات التي تحتاج إعادة المحاولة، والعمليات التي حُفظت محلياً وتنتظر إقرار استلام النتيجة. المزامنة السحابية حالة مستقلة.</p>
       <ul className="mt-3 space-y-2">
         {intents.map((intent) => (
           <li key={intent.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-white/80 p-3 dark:bg-slate-900/60">

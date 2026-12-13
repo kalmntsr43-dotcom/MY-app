@@ -263,8 +263,8 @@ const THEME_PRESETS: Record<
     primaryBg: "bg-[#142c4c]",
     primaryHover: "hover:bg-[#1c3d69]",
     badgeBg: "bg-[#1e3d66]",
-    accentText: "text-[#f59e0b]",
-    barGradient: "from-[#b45309] via-[#f59e0b] to-[#b45309]",
+    accentText: "text-notice-500",
+    barGradient: "from-notice-700 via-notice-500 to-notice-700",
   },
   crimson_gold: {
     label: "عنابي وذهبي",
@@ -272,7 +272,7 @@ const THEME_PRESETS: Record<
     primaryHover: "hover:bg-[#661e2e]",
     badgeBg: "bg-[#631e2e]",
     accentText: "text-[#fbbf24]",
-    barGradient: "from-[#b45309] via-[#fbbf24] to-[#b45309]",
+    barGradient: "from-notice-700 via-[#fbbf24] to-notice-700",
   },
 };
 
@@ -2440,7 +2440,7 @@ export function DaftarAlMahallMobile() {
             )}
 
             {errorMsg && (
-              <div className="rounded-2xl bg-amber-50 border border-amber-300 p-3 text-xs font-semibold text-[#6f4b08]">
+              <div className="rounded-2xl bg-notice-50 border border-notice-300 p-3 text-xs font-semibold text-[#6f4b08]">
                 {errorMsg}
               </div>
             )}
@@ -2649,7 +2649,7 @@ export function DaftarAlMahallMobile() {
                   className={`min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 whitespace-nowrap transition ${active ? `${currentTheme.primaryBg} text-[#fdfaf0] border border-[#c99b3b]` : "bg-[#f4f7f5] text-[#3a5246] hover:bg-[#e7efe9]"}`}>
                   <Icon className={`w-4 h-4 ${currentTheme.accentText}`} />
                   <span>{label}</span>
-                  {showLowBadge && <span className="px-1.5 py-0.5 text-[10px] rounded-full bg-amber-100 text-amber-900 border border-amber-300">{lowStockItems.length}</span>}
+                  {showLowBadge && <span className="px-1.5 py-0.5 text-[10px] rounded-full bg-notice-100 text-notice-900 border border-notice-300">{lowStockItems.length}</span>}
                 </button>
               );
             })}
@@ -2690,7 +2690,7 @@ export function DaftarAlMahallMobile() {
                 <button key={id} type="button" aria-current={active ? "page" : undefined}
                   onClick={() => { setActiveTab(id as ActiveTab); setMobileMoreOpen(false); }}
                   className={`relative min-h-[54px] min-w-0 rounded-xl px-1 py-1 flex flex-col items-center justify-center gap-1 text-[11px] font-extrabold transition ${active ? "bg-[#edf4ef] text-[#143d29]" : "text-[#64776c]"}`}>
-                  <span className="relative"><Icon className="h-5 w-5" />{showLowBadge && <span className="absolute -top-1.5 -left-2 min-w-4 rounded-full bg-amber-500 px-1 text-[9px] leading-4 text-white">{lowStockItems.length}</span>}</span>
+                  <span className="relative"><Icon className="h-5 w-5" />{showLowBadge && <span className="absolute -top-1.5 -left-2 min-w-4 rounded-full bg-notice-500 px-1 text-[9px] leading-4 text-white">{lowStockItems.length}</span>}</span>
                   <span>{label}</span>
                 </button>
               );
@@ -3703,13 +3703,13 @@ export function DaftarAlMahallMobile() {
           {activeTab === "stock" && (
             <div className="space-y-4">
               <div className="rounded-2xl bg-[#143d29] text-white px-4 py-4 sm:px-5 sm:py-5 shadow-sm"><div className="flex items-center justify-between gap-3"><div className="min-w-0"><p className="text-[11px] font-bold text-[#d9e8df]">إدارة الأصناف والكميات</p><h1 className="mt-1 text-lg sm:text-xl font-extrabold">المخزون</h1><p className="mt-1 text-xs text-[#e2eee7]">أضف الأصناف، راجع الكميات، وتابع النواقص.</p></div><div className="h-11 w-11 shrink-0 rounded-xl bg-white/10 flex items-center justify-center"><PackagePlus className="h-5 w-5 text-[#f1cd73]" /></div></div><div className="mt-3 grid grid-cols-2 gap-2 text-xs"><div className="rounded-xl bg-white/10 p-2.5"><span className="block text-[#d9e8df]">إجمالي الأصناف</span><strong className="mt-1 block text-base">{products.length}</strong></div><div className="rounded-xl bg-white/10 p-2.5"><span className="block text-[#d9e8df]">أصناف منخفضة</span><strong className="mt-1 block text-base">{lowStockItems.length}</strong></div></div></div>
-              <div className="rounded-2xl bg-amber-50 border border-amber-200 p-3 text-xs text-[#704b08]">
+              <div className="rounded-2xl bg-notice-50 border border-notice-200 p-3 text-xs text-[#704b08]">
                 <strong>تنبيه محاسبي:</strong> أوقفنا التوريد السريع مؤقتاً لأنه كان يزيد الكمية دون تسجيل تكلفة الشراء أو حركة الصندوق. لن نسمح بتغيير المخزون بهذه الطريقة حتى تكتمل شاشة التوريد المحاسبية.
               </div>
               {lowStockItems.length > 0 && (
-                <div className="rounded-2xl bg-amber-50 border border-amber-300 p-3.5 text-xs text-[#6f4b08] flex flex-wrap items-center justify-between gap-2">
+                <div className="rounded-2xl bg-notice-50 border border-notice-300 p-3.5 text-xs text-[#6f4b08] flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2 font-bold">
-                    <AlertTriangle className="w-4 h-4 text-amber-700" />
+                    <AlertTriangle className="w-4 h-4 text-notice-700" />
                     <span>
                       تنبيه نواقص المخزون: يوجد {lowStockItems.length} صنف وصل للحد الأدنى.
                     </span>
@@ -3721,7 +3721,7 @@ export function DaftarAlMahallMobile() {
                         prev === "low" ? "all" : "low"
                       )
                     }
-                    className="px-3 py-1 rounded-xl bg-amber-200/80 hover:bg-amber-200 text-[#4d3304] font-extrabold"
+                    className="px-3 py-1 rounded-xl bg-notice-200/80 hover:bg-notice-200 text-[#4d3304] font-extrabold"
                   >
                     {stockFilter === "low"
                       ? "عرض كل الأصناف"
@@ -5169,7 +5169,7 @@ export function DaftarAlMahallMobile() {
                       <div className="rounded-2xl bg-[#fafcfb] border border-[#dce6e0] p-4 space-y-2.5">
                         <div className="font-extrabold text-sm text-[#143d29] flex items-center justify-between">
                           <span>مراقبة نواقص المخزون</span>
-                          <span className="px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900 text-[11px] font-bold">
+                          <span className="px-2.5 py-0.5 rounded-full bg-notice-100 text-notice-900 text-[11px] font-bold">
                             {lowStockItems.length} ناقص
                           </span>
                         </div>

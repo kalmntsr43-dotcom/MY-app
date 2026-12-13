@@ -35,7 +35,7 @@ function getErrorMessage(error: unknown): string {
 
 function LoadingScreen() {
   return (
-    <div dir="rtl" className="flex min-h-screen items-center justify-center bg-[#f3f6f9] p-6 text-center">
+    <div dir="rtl" className="flex min-h-screen items-center justify-center bg-ds-canvas p-6 text-center">
       <div className="w-full max-w-sm rounded-2xl border border-slate-200/80 bg-white p-6 shadow-[0_18px_48px_rgba(15,34,56,0.08)]">
         <p className="text-base font-bold text-gray-800">جاري تجهيز حسابك...</p>
       </div>
@@ -337,11 +337,11 @@ export default function App() {
 
   if (authError) {
     return (
-      <div dir="rtl" className="flex min-h-screen items-center justify-center bg-[#f3f6f9] p-6 text-center">
+      <div dir="rtl" className="flex min-h-screen items-center justify-center bg-ds-canvas p-6 text-center">
         <div className="w-full max-w-sm space-y-4 rounded-2xl border border-slate-200/80 bg-white p-6 shadow-[0_18px_48px_rgba(15,34,56,0.08)]">
           <h2 className="text-lg font-bold text-red-700">تعذر التحقق من الحساب</h2>
           <p className="text-sm text-gray-700">{authError}</p>
-          <button type="button" onClick={() => window.location.reload()} className="min-h-12 w-full rounded-xl bg-[#0f2a47] px-4 py-3 text-sm font-bold text-white transition hover:bg-[#173b60]">
+          <button type="button" onClick={() => window.location.reload()} className="min-h-12 w-full rounded-xl bg-ds-brand-deep px-4 py-3 text-sm font-bold text-white transition hover:bg-ds-brand-mid">
             إعادة المحاولة
           </button>
         </div>
@@ -356,7 +356,7 @@ export default function App() {
       Date.now() >= offlineLease.issuedAt && Date.now() < offlineLease.expiresAt) {
     return (
       <>
-        <div dir="rtl" role="status" className="border-b border-amber-300 bg-amber-50 px-4 py-3 text-center text-sm font-bold text-amber-950">
+        <div dir="rtl" role="status" className="border-b border-notice-300 bg-notice-50 px-4 py-3 text-center text-sm font-bold text-notice-950">
           عمل محلي بتصريح مؤقت حتى {new Date(offlineLease.expiresAt).toLocaleString("ar-YE")}. لا تتوفر إدارة الحساب أو العمليات السحابية حتى عودة الاتصال.
         </div>
         <Suspense fallback={<LoadingScreen />}><ShopWorkspace key={"offline:" + sessionUserId} offlineAccess={offlineLease} onOfflineLock={lockOfflineWorkspace} /></Suspense>
@@ -367,11 +367,11 @@ export default function App() {
 
   if (errorMessage !== null) {
     return (
-      <div dir="rtl" className="flex min-h-screen items-center justify-center bg-[#f3f6f9] p-6 text-center">
+      <div dir="rtl" className="flex min-h-screen items-center justify-center bg-ds-canvas p-6 text-center">
         <div className="w-full max-w-sm space-y-4 rounded-2xl border border-slate-200/80 bg-white p-6 shadow-[0_18px_48px_rgba(15,34,56,0.08)]">
           <h2 className="text-lg font-bold text-red-700">تعذر التحقق من صلاحية الحساب</h2>
           <p className="text-sm text-gray-700">{errorMessage}</p>
-          <button type="button" onClick={refreshAccessStatus} className="min-h-12 w-full rounded-xl bg-[#0f2a47] px-4 py-3 text-sm font-bold text-white transition hover:bg-[#173b60]">
+          <button type="button" onClick={refreshAccessStatus} className="min-h-12 w-full rounded-xl bg-ds-brand-deep px-4 py-3 text-sm font-bold text-white transition hover:bg-ds-brand-mid">
             إعادة المحاولة
           </button>
         </div>
@@ -381,11 +381,11 @@ export default function App() {
 
   if (access === null) {
     return (
-      <div dir="rtl" className="flex min-h-screen items-center justify-center bg-[#f3f6f9] p-6 text-center">
+      <div dir="rtl" className="flex min-h-screen items-center justify-center bg-ds-canvas p-6 text-center">
         <div className="w-full max-w-sm space-y-4 rounded-2xl border border-slate-200/80 bg-white p-6 shadow-[0_18px_48px_rgba(15,34,56,0.08)]">
           <h2 className="text-lg font-bold text-red-700">تعذر قراءة اشتراك الحساب</h2>
           <p className="text-sm text-gray-700">لم تصل حالة التجربة أو الاشتراك من قاعدة البيانات. لا يمكن فتح المحل قبل التحقق منها.</p>
-          <button type="button" onClick={refreshAccessStatus} className="min-h-12 w-full rounded-xl bg-[#0f2a47] px-4 py-3 text-sm font-bold text-white transition hover:bg-[#173b60]">إعادة المحاولة</button>
+          <button type="button" onClick={refreshAccessStatus} className="min-h-12 w-full rounded-xl bg-ds-brand-deep px-4 py-3 text-sm font-bold text-white transition hover:bg-ds-brand-mid">إعادة المحاولة</button>
           <button type="button" onClick={signOut} className="min-h-12 w-full rounded-xl border border-slate-200 px-4 py-3 text-sm font-bold text-slate-600 transition hover:bg-slate-50">تسجيل الخروج</button>
         </div>
       </div>
@@ -407,7 +407,7 @@ export default function App() {
         : "لا يمكن فتح التطبيق حالياً. تواصل مع إدارة التطبيق.";
 
     return (
-      <div dir="rtl" className="flex min-h-screen items-center justify-center bg-[#f3f6f9] p-6 text-center">
+      <div dir="rtl" className="flex min-h-screen items-center justify-center bg-ds-canvas p-6 text-center">
         <div className="w-full max-w-sm space-y-4 rounded-2xl border border-slate-200/80 bg-white p-6 shadow-[0_18px_48px_rgba(15,34,56,0.08)]">
           <h2 className="text-lg font-bold text-gray-900">{title}</h2>
           <p className="text-sm leading-relaxed text-gray-600">{message}</p>
@@ -415,12 +415,12 @@ export default function App() {
           {access.accessMode === "expired" && (
             <div className="space-y-2 text-right">
               <label className="block text-sm font-bold text-slate-700" htmlFor="activation-code">كود التفعيل</label>
-              <input id="activation-code" value={activationCode} onChange={(event) => { setActivationCode(event.target.value); setActivationError(""); }} dir="ltr" autoComplete="off" className="min-h-12 w-full rounded-xl border border-slate-300 bg-slate-50 px-3 text-left font-mono focus:border-[#e8590c] focus:ring-4 focus:ring-orange-500/10" placeholder="أدخل كود التفعيل" />
+              <input id="activation-code" value={activationCode} onChange={(event) => { setActivationCode(event.target.value); setActivationError(""); }} dir="ltr" autoComplete="off" className="min-h-12 w-full rounded-xl border border-slate-300 bg-slate-50 px-3 text-left font-mono focus:border-ds-action focus:ring-4 focus:ring-ds-action/10" placeholder="أدخل كود التفعيل" />
               {activationError && <p role="alert" className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">{activationError}</p>}
-              <button type="button" disabled={activationBusy || !activationCode.trim()} onClick={activateSubscription} className="min-h-12 w-full rounded-xl bg-[#e8590c] px-4 py-3 text-sm font-bold text-white transition hover:bg-[#cf4e0b] disabled:opacity-50">{activationBusy ? "جارٍ تفعيل الاشتراك..." : "تفعيل الاشتراك"}</button>
+              <button type="button" disabled={activationBusy || !activationCode.trim()} onClick={activateSubscription} className="min-h-12 w-full rounded-xl bg-ds-action px-4 py-3 text-sm font-bold text-ds-on-action transition hover:bg-ds-action-hover disabled:opacity-50">{activationBusy ? "جارٍ تفعيل الاشتراك..." : "تفعيل الاشتراك"}</button>
             </div>
           )}
-          <button type="button" onClick={refreshAccessStatus} className="min-h-12 w-full rounded-xl bg-[#0f2a47] px-4 py-3 text-sm font-bold text-white transition hover:bg-[#173b60]">
+          <button type="button" onClick={refreshAccessStatus} className="min-h-12 w-full rounded-xl bg-ds-brand-deep px-4 py-3 text-sm font-bold text-white transition hover:bg-ds-brand-mid">
             تحديث حالة الاشتراك
           </button>
           <button type="button" onClick={signOut} className="min-h-12 w-full rounded-xl border border-slate-200 px-4 py-3 text-sm font-bold text-slate-600 transition hover:bg-slate-50">
@@ -458,12 +458,12 @@ export default function App() {
         </div>
       )}
       {access.remainingDays > 0 && access.remainingDays <= 7 && (access.accessMode === "trial" || access.accessMode === "subscription") && (
-        <div dir="rtl" role="status" className="border-b border-amber-300 bg-amber-50 px-4 py-2.5 text-center text-sm font-semibold text-amber-900">
+        <div dir="rtl" role="status" className="border-b border-notice-300 bg-notice-50 px-4 py-2.5 text-center text-sm font-semibold text-notice-900">
           تنتهي صلاحية حسابك خلال {access.remainingDays} أيام. يمكنك تمديد الاشتراك بكود التفعيل قبل انتهائه.
         </div>
       )}
       <div dir="rtl" className="border-b border-slate-200 bg-white px-4 py-3 text-center shadow-[0_2px_8px_rgba(15,34,56,0.025)]">
-        <button type="button" onClick={() => { setShowActivation((value) => !value); setActivationError(""); }} className="text-sm font-bold text-[#0f2a47] underline underline-offset-4">
+        <button type="button" onClick={() => { setShowActivation((value) => !value); setActivationError(""); }} className="text-sm font-bold text-ds-ink underline underline-offset-4">
           {showActivation ? "إخفاء حقل كود التفعيل" : "لدي كود تفعيل أو أريد تمديد الاشتراك"}
         </button>
         {showActivation && <p className="mt-2 text-sm">اشتراك شهري (30 يومًا) أو سنوي (365 يومًا). مدة الاشتراك يحددها الكود الصادر من الإدارة؛ لا يوجد خصم تلقائي.</p>}
@@ -478,7 +478,7 @@ export default function App() {
               placeholder="أدخل كود التفعيل"
               aria-label="كود التفعيل"
             />
-            <button type="submit" disabled={activationBusy || !activationCode.trim()} className="min-h-11 rounded-xl bg-[#e8590c] px-5 text-sm font-bold text-white disabled:opacity-50">
+            <button type="submit" disabled={activationBusy || !activationCode.trim()} className="min-h-11 rounded-xl bg-ds-action px-5 text-sm font-bold text-ds-on-action disabled:opacity-50">
               {activationBusy ? "جارٍ تفعيل الاشتراك..." : "تفعيل / تمديد"}
             </button>
           </form>

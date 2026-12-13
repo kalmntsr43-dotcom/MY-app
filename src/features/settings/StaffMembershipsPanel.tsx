@@ -97,7 +97,7 @@ export function StaffMembershipsPanel({store}: {store: Store}) {
     }
   }
   return (
-    <section className="mt-5 rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-[#0b2035]" aria-label="عضويات حسابات المحل">
+    <section className="mt-5 rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-ds-surface" aria-label="عضويات حسابات المحل">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="font-bold">حسابات الدخول للمحل</h2>
         <button type="button" disabled={loading||saving} className="ui-button ui-button-secondary" onClick={()=>{setNotice('');setRevision(v=>v+1)}}>تحديث العضويات</button>

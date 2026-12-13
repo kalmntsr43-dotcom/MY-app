@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, NavLink } from 'react-router-dom'
 import { ArrowLeft, ChevronDown, CircleDollarSign, ChevronLeft, HandCoins, Package, ShoppingCart, TrendingUp, Wallet, CalendarDays } from 'lucide-react'
-import { DayWave, OperationArt } from './DayArtwork'
+import { DayLedgerArt, OperationArt } from './DayArtwork'
 import { db } from '../../data/db'
 import { buildStoreReport } from '../../domain/reports'
 import { formatMoney } from '../../domain/money'
@@ -116,9 +116,9 @@ export function HomeDashboard({ store }: Props) {
               const quick = ['debt', 'expense', 'purchase', 'return'].includes(action.id)
               return (
                 <li key={action.id} className={featured ? 'daily-feature' : quick ? 'daily-mini' : action.id === 'close' ? 'daily-gateway-row daily-close' : 'daily-gateway-row'}>
-                  <Link to={action.to} className={`daily-gateway-card ${action.id === 'sale' ? 'daily-gateway-card--primary' : ''}`}>
+                  <Link to={action.to} data-operation={action.id} className={`daily-gateway-card ${action.id === 'sale' ? 'daily-gateway-card--primary' : ''}`}>
                     {featured ? <OperationArt collect={action.id === 'collect'} /> :
-                      <span className="ui-depth-icon daily-gateway-icon" data-kind={action.id} aria-hidden="true"><Icon /></span>}
+                      <span className="ui-depth-icon daily-gateway-icon" data-kind={action.id === 'debt' ? 'credit' : action.id === 'close' ? 'collect' : action.id} aria-hidden="true"><Icon /></span>}
                     <span className="daily-gateway-copy">
                       <strong>{action.title}</strong>
                       <span className="daily-gateway-description">{action.detail}</span>
@@ -153,7 +153,7 @@ export function HomeDashboard({ store }: Props) {
               </>
             )}
           </div>
-          {!error && <DayWave />}
+          {!error && <DayLedgerArt />}
         </section>}
 
         {hasSummary && <section className="home-finances" aria-label="ملخص حركة اليوم">

@@ -409,9 +409,9 @@ export function DebtScreen({ store }: Props) {
       {loading && <p role="status" className="ui-surface p-3 text-sm text-[var(--ds-muted)]">جارٍ تحميل الحسابات...</p>}
       {loadError && <div role="alert" className="ui-surface p-3 text-sm"><p>تعذر تحديث الحسابات. لا يعني ذلك فشل عملية حفظ سابقة.</p><button type="button" disabled={savingAction !== null} onClick={() => void reload()} className="ui-button ui-button-secondary mt-2">إعادة تحميل الحسابات</button></div>}
       {!recoveryReady && <button type="button" disabled={savingAction !== null} onClick={() => setRecoveryRevision(value => value + 1)} className="ui-button ui-button-secondary">إعادة التحقق من مسودات التسديد</button>}
-      {statementError && <p role="alert" className="mb-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">كشف الحساب يحتاج إلى مراجعة: {statementError}. أوقفنا الطباعة والمشاركة حتى تتم المطابقة.</p>}
+      {statementError && <p role="alert" className="mb-3 rounded-xl border border-notice-200 bg-notice-50 p-3 text-sm text-notice-800 dark:border-notice-800 dark:bg-notice-950/40 dark:text-notice-200">كشف الحساب يحتاج إلى مراجعة: {statementError}. أوقفنا الطباعة والمشاركة حتى تتم المطابقة.</p>}
       <PendingOperationIntents intents={pendingIntents} onDiscard={discardPending} onAcknowledge={acknowledgeCompleted} />
-      {hasRecoveredPayment && <p className="mt-3 rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-200" role="status">توجد عملية تسديد معلقة. راجع بياناتها قبل المتابعة؛ تم تعطيل تبديل الحساب واختصارات تعبئة كامل الرصيد مؤقتاً.</p>}
+      {hasRecoveredPayment && <p className="mt-3 rounded-xl border border-notice-300 bg-notice-50 p-3 text-sm text-notice-900 dark:border-notice-800 dark:bg-notice-950/30 dark:text-notice-200" role="status">توجد عملية تسديد معلقة. راجع بياناتها قبل المتابعة؛ تم تعطيل تبديل الحساب واختصارات تعبئة كامل الرصيد مؤقتاً.</p>}
       <header className="premium-page-header flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
         <FeatureTitle icon={HandCoins} kind="credit" eyebrow="إدارة الحسابات والتحصيل" title="العملاء والديون">
           اعرف المستحقات بسرعة، وسجّل التسديد، وتابع التواصل مع العملاء من مساحة واحدة.
@@ -432,7 +432,7 @@ export function DebtScreen({ store }: Props) {
         onSaving={saving => setSavingAction(saving ? 'opening-debt' : null)} onSaved={reload} />}
 
       {store.activity !== 'restaurant' && customers.length > 0 && (
-        <section className="mt-5 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-[#10243A]" aria-label="البحث في حسابات العملاء">
+        <section className="mt-5 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-ds-surface-soft" aria-label="البحث في حسابات العملاء">
           <label className="block text-sm font-bold">البحث عن عميل
             <input type="search" value={customerQuery} onChange={(event) => setCustomerQuery(event.target.value)} placeholder="الاسم أو رقم الهاتف" className="mt-2 min-h-11 w-full rounded-xl border border-slate-300 bg-transparent px-3 dark:border-slate-600" />
           </label>
@@ -440,7 +440,7 @@ export function DebtScreen({ store }: Props) {
         </section>
       )}
       {dataReady && customers.length === 0 && (
-        <div className="mt-5 rounded-2xl border border-dashed border-slate-300 bg-white p-5 dark:border-slate-700 dark:bg-[#0b2035]">
+        <div className="mt-5 rounded-2xl border border-dashed border-slate-300 bg-white p-5 dark:border-slate-700 dark:bg-ds-surface">
           <p className="font-extrabold text-slate-800 dark:text-slate-100">لا يوجد عملاء مسجلون بعد</p>
           <p className="mt-1 text-sm leading-6 text-slate-500 dark:text-slate-400">يمكنك إضافة العميل هنا عند الحاجة للبيع الآجل. البيع النقدي لا يحتاج إلى تسجيل عميل.</p>
         </div>
@@ -448,7 +448,7 @@ export function DebtScreen({ store }: Props) {
       {store.activity !== 'restaurant' && customers.length > 0 && customers.filter((customer) => store.activity === 'restaurant' || ((!outstandingOnly || customer.balance > 0) && (customer.name.toLocaleLowerCase().includes(customerQuery.trim().toLocaleLowerCase()) || (customer.phone || '').includes(customerQuery.trim())))).length === 0 && <p role="status" className="mt-4 rounded-xl border border-dashed p-4 text-sm text-slate-500">لا يوجد عملاء مطابقون للبحث.</p>}
       <section className="debt-accounts mt-5">
         {customers.filter((customer) => store.activity === 'restaurant' || ((!outstandingOnly || customer.balance > 0) && (customer.name.toLocaleLowerCase().includes(customerQuery.trim().toLocaleLowerCase()) || (customer.phone || '').includes(customerQuery.trim())))).map((customer) => (
-          <article key={customer.id} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-[0_4px_18px_rgba(22,50,79,.045)] transition duration-150 hover:-translate-y-0.5 hover:shadow-md dark:border-slate-700 dark:bg-[#10243A]">
+          <article key={customer.id} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-[0_4px_18px_rgba(22,50,79,.045)] transition duration-150 hover:-translate-y-0.5 hover:shadow-md dark:border-slate-700 dark:bg-ds-surface-soft">
             <div className="flex items-center gap-3">
               <span className="ui-initial" aria-hidden="true">{Array.from(customer.name.trim())[0]}</span>
               <div className="min-w-0">
@@ -456,7 +456,7 @@ export function DebtScreen({ store }: Props) {
                 <p className="text-sm text-[var(--ds-muted)]"><bdi>{customer.phone || 'بدون هاتف'}</bdi></p>
               </div>
             </div>
-            <p className="debt-balance mt-3 text-xl font-bold tabular-nums tracking-tight text-[#16324F] dark:text-slate-100">{store.activity === 'restaurant' ? 'الرصيد:' : customer.balance > 0 ? 'مستحق للمحل:' : 'الرصيد:'} {formatMoney(customer.balance)}</p>
+            <p className="debt-balance mt-3 text-xl font-bold tabular-nums tracking-tight text-ds-ink dark:text-slate-100">{store.activity === 'restaurant' ? 'الرصيد:' : customer.balance > 0 ? 'مستحق للمحل:' : 'الرصيد:'} {formatMoney(customer.balance)}</p>
             <p className="text-sm">حد الدين: {customer.creditLimit ? `${formatMoney(customer.creditLimit)}` : 'غير محدود'}</p>
             {supplierAccess && <button type="button" disabled={savingAction !== null} className="ui-button ui-button-primary mt-3 w-full" onClick={() => openDebtFor('customer', customer.id)}>إضافة دين</button>}
           </article>
@@ -464,7 +464,7 @@ export function DebtScreen({ store }: Props) {
       </section>
 
       <section id="new-customer" tabIndex={-1} className="contact-editor ui-surface mt-6 p-5">
-        <div className="mb-5"><p className="text-xs font-bold text-[#0B6B65]">دليل العملاء</p><h2 className="mt-1 text-lg font-bold text-[#16324F] dark:text-slate-100">إضافة عميل</h2></div>
+        <div className="mb-5"><p className="text-xs font-bold text-ds-action">دليل العملاء</p><h2 className="mt-1 text-lg font-bold text-ds-ink dark:text-slate-100">إضافة عميل</h2></div>
         <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">أدخل بيانات العميل عند البيع الآجل أو متابعة رصيده.</p>
         <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <label className="text-xs font-bold text-slate-600 dark:text-slate-300">اسم العميل
@@ -481,7 +481,7 @@ export function DebtScreen({ store }: Props) {
       </section>
 
       {supplierAccess && <><section id="new-supplier" tabIndex={-1} className="contact-editor ui-surface mt-6 p-5">
-        <div className="mb-4"><p className="text-xs font-bold text-[#0B6B65]">دليل الموردين</p><h2 className="mt-1 text-lg font-bold text-[#16324F] dark:text-slate-100">تسجيل مورد جديد</h2><p className="mt-1 text-xs text-slate-500">سجّل المورد مرة واحدة، ثم اربط به فواتير الشراء والتسديدات والمرتجعات.</p></div>
+        <div className="mb-4"><p className="text-xs font-bold text-ds-action">دليل الموردين</p><h2 className="mt-1 text-lg font-bold text-ds-ink dark:text-slate-100">تسجيل مورد جديد</h2><p className="mt-1 text-xs text-slate-500">سجّل المورد مرة واحدة، ثم اربط به فواتير الشراء والتسديدات والمرتجعات.</p></div>
         <div className="grid gap-3 sm:grid-cols-3">
           <label className="text-xs font-bold text-slate-600 dark:text-slate-300">اسم المورد<input className="ui-field mt-1 text-sm" placeholder="اسم المورد أو الشركة" value={supplierName} onChange={(event) => setSupplierName(event.target.value)} /></label>
           <label className="text-xs font-bold text-slate-600 dark:text-slate-300">رقم الهاتف<input type="tel" className="ui-field mt-1 text-sm" placeholder="اختياري" value={supplierPhone} onChange={(event) => setSupplierPhone(event.target.value)} /></label>
@@ -489,9 +489,9 @@ export function DebtScreen({ store }: Props) {
         </div>
       </section>
       <section className="supplier-totals mt-5 grid gap-3 sm:grid-cols-3">
-        <article className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-[#10243A]"><p className="text-xs text-slate-500">عدد الموردين</p><p className="mt-2 text-2xl font-black tabular-nums">{supplierTotals.count}</p></article>
-        <article className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-[#10243A]"><p className="text-xs text-slate-500">موردون لديهم رصيد</p><p className="mt-2 text-2xl font-black tabular-nums">{supplierTotals.withDebt}</p></article>
-        <article className="rounded-2xl border border-amber-200 bg-amber-50 p-4 dark:border-amber-300/20 dark:bg-amber-300/[0.06]"><p className="text-xs text-amber-800 dark:text-amber-200">إجمالي مستحقات الموردين</p><p className="mt-2 text-2xl font-black tabular-nums text-amber-950 dark:text-amber-100">{formatMoney(supplierTotals.balance)}</p></article>
+        <article className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-ds-surface-soft"><p className="text-xs text-slate-500">عدد الموردين</p><p className="mt-2 text-2xl font-black tabular-nums">{supplierTotals.count}</p></article>
+        <article className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-ds-surface-soft"><p className="text-xs text-slate-500">موردون لديهم رصيد</p><p className="mt-2 text-2xl font-black tabular-nums">{supplierTotals.withDebt}</p></article>
+        <article className="rounded-2xl border border-notice-200 bg-notice-50 p-4 dark:border-notice-300/20 dark:bg-notice-300/[0.06]"><p className="text-xs text-notice-800 dark:text-notice-200">إجمالي مستحقات الموردين</p><p className="mt-2 text-2xl font-black tabular-nums text-notice-950 dark:text-notice-100">{formatMoney(supplierTotals.balance)}</p></article>
       </section></>}
 
 
@@ -529,7 +529,7 @@ export function DebtScreen({ store }: Props) {
         </div>
 
         {store.activity !== 'restaurant' && selectedParty && (
-          <div className="mt-4 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-[#10243A]" aria-live="polite">
+          <div className="mt-4 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-ds-surface-soft" aria-live="polite">
             <p className="text-sm font-bold">{partyType === 'customer' ? 'تحصيل من العميل' : 'دفع للمورد'} · {selectedParty.name}</p>
             <div className="mt-3 grid grid-cols-2 gap-3">
               <div><p className="text-xs text-slate-500">الرصيد قبل التسديد</p><p className="mt-1 font-black tabular-nums">{formatMoney(selectedParty.balance)}</p></div>
@@ -539,7 +539,7 @@ export function DebtScreen({ store }: Props) {
           </div>
         )}
         {selectedParty && (
-          <div className="mt-5 rounded-2xl border border-slate-200 bg-[#F5F7FA] p-4 dark:border-slate-700 dark:bg-[#0B1D30]">
+          <div className="mt-5 rounded-2xl border border-slate-200 bg-ds-surface-soft p-4 dark:border-slate-700 dark:bg-ds-surface-soft">
             <p className="mb-2 text-xs font-extrabold text-slate-700 dark:text-slate-200">كشف الحساب والتذكير بالديون</p>
             <div className="flex flex-wrap gap-2">
             <button type="button" className="ui-button ui-button-secondary" onClick={printStatement}>طباعة كشف الحساب</button>
@@ -579,10 +579,10 @@ export function DebtScreen({ store }: Props) {
 
       {supplierAccess && partyType === 'supplier' && (
         <section className="mt-6 space-y-4">
-          <div className="flex flex-wrap items-end justify-between gap-2"><div><p className="text-xs font-bold text-[#0B6B65]">إدارة الحسابات التجارية</p><h2 className="mt-1 text-lg font-bold text-[#16324F] dark:text-slate-100">دليل الموردين وكشوف حساباتهم</h2></div><div className="flex items-center gap-2"><span className="text-xs text-slate-500">اختر مورداً لعرض كشفه التفصيلي</span><button type="button" onClick={() => void reload()} className="ui-button ui-button-secondary text-xs">تحديث الحسابات</button></div></div>
-          {suppliers.length === 0 ? <p className="rounded-2xl border border-dashed p-5 text-sm text-slate-500">ابدأ بإضافة المورد أعلاه، أو سجّل فاتورة شراء باسمه.</p> : <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{suppliers.map((supplier) => <button type="button" key={supplier.id} onClick={() => selectPaymentParty('supplier', supplier.id)} disabled={savingAction !== null || hasRecoveredPayment || !dataReady || !recoveryReady} aria-pressed={partyId === supplier.id} className={'rounded-2xl border p-4 text-start transition ' + (partyId === supplier.id ? 'border-[#0B6B65] bg-[#0B6B65]/5 ring-2 ring-[#0B6B65]/10' : 'border-slate-200 bg-white dark:border-slate-700 dark:bg-[#10243A]')}><span className="block font-extrabold text-slate-900 dark:text-slate-100">{supplier.name}</span><span className="mt-1 block text-xs text-slate-500">{supplier.phone || 'بدون رقم هاتف'}</span><span className="mt-3 block text-lg font-black tabular-nums">{formatMoney(supplier.balance)}</span><span className="text-[11px] text-slate-500">الرصيد المستحق للمورد</span></button>)}</div>}
-          {selectedParty && partyType === 'supplier' && <div className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-[#10243A]">
-            <div className="border-b border-slate-100 p-5 dark:border-slate-700"><div className="flex flex-wrap items-center justify-between gap-3"><div><p className="text-xs font-bold text-[#0B6B65]">كشف حساب المورد</p><h3 className="mt-1 text-xl font-black text-slate-900 dark:text-slate-100">{selectedParty.name}</h3><p className="mt-1 text-xs text-slate-500">{'phone' in selectedParty ? selectedParty.phone || 'بدون رقم هاتف' : ''}</p></div><div className="text-end"><p className="text-xs text-slate-500">الرصيد الحالي</p><p className="text-2xl font-black tabular-nums text-amber-700">{formatMoney(selectedParty.balance)}</p></div></div><div className="mt-4 flex flex-wrap gap-2"><button type="button" onClick={printStatement} className="ui-button ui-button-secondary">طباعة كشف الحساب</button><button type="button" onClick={() => { setAmount(String(selectedParty.balance)); setError('') }} disabled={savingAction !== null || selectedParty.balance <= 0 || hasRecoveredPayment || !dataReady || !recoveryReady} className="ui-button ui-button-primary">تسديد كامل الرصيد</button></div></div>
+          <div className="flex flex-wrap items-end justify-between gap-2"><div><p className="text-xs font-bold text-ds-action">إدارة الحسابات التجارية</p><h2 className="mt-1 text-lg font-bold text-ds-ink dark:text-slate-100">دليل الموردين وكشوف حساباتهم</h2></div><div className="flex items-center gap-2"><span className="text-xs text-slate-500">اختر مورداً لعرض كشفه التفصيلي</span><button type="button" onClick={() => void reload()} className="ui-button ui-button-secondary text-xs">تحديث الحسابات</button></div></div>
+          {suppliers.length === 0 ? <p className="rounded-2xl border border-dashed p-5 text-sm text-slate-500">ابدأ بإضافة المورد أعلاه، أو سجّل فاتورة شراء باسمه.</p> : <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{suppliers.map((supplier) => <button type="button" key={supplier.id} onClick={() => selectPaymentParty('supplier', supplier.id)} disabled={savingAction !== null || hasRecoveredPayment || !dataReady || !recoveryReady} aria-pressed={partyId === supplier.id} className={'rounded-2xl border p-4 text-start transition ' + (partyId === supplier.id ? 'border-ds-action bg-ds-action/5 ring-2 ring-ds-action/10' : 'border-slate-200 bg-white dark:border-slate-700 dark:bg-ds-surface-soft')}><span className="block font-extrabold text-slate-900 dark:text-slate-100">{supplier.name}</span><span className="mt-1 block text-xs text-slate-500">{supplier.phone || 'بدون رقم هاتف'}</span><span className="mt-3 block text-lg font-black tabular-nums">{formatMoney(supplier.balance)}</span><span className="text-[11px] text-slate-500">الرصيد المستحق للمورد</span></button>)}</div>}
+          {selectedParty && partyType === 'supplier' && <div className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-ds-surface-soft">
+            <div className="border-b border-slate-100 p-5 dark:border-slate-700"><div className="flex flex-wrap items-center justify-between gap-3"><div><p className="text-xs font-bold text-ds-action">كشف حساب المورد</p><h3 className="mt-1 text-xl font-black text-slate-900 dark:text-slate-100">{selectedParty.name}</h3><p className="mt-1 text-xs text-slate-500">{'phone' in selectedParty ? selectedParty.phone || 'بدون رقم هاتف' : ''}</p></div><div className="text-end"><p className="text-xs text-slate-500">الرصيد الحالي</p><p className="text-2xl font-black tabular-nums text-notice-700">{formatMoney(selectedParty.balance)}</p></div></div><div className="mt-4 flex flex-wrap gap-2"><button type="button" onClick={printStatement} className="ui-button ui-button-secondary">طباعة كشف الحساب</button><button type="button" onClick={() => { setAmount(String(selectedParty.balance)); setError('') }} disabled={savingAction !== null || selectedParty.balance <= 0 || hasRecoveredPayment || !dataReady || !recoveryReady} className="ui-button ui-button-primary">تسديد كامل الرصيد</button></div></div>
             <div className="grid gap-3 p-5 sm:grid-cols-3"><div className="rounded-xl bg-slate-50 p-3 dark:bg-white/5"><p className="text-xs text-slate-500">فواتير الشراء</p><p className="mt-1 font-bold tabular-nums">{purchases.filter((item) => item.supplierId === selectedParty.id).length}</p></div><div className="rounded-xl bg-slate-50 p-3 dark:bg-white/5"><p className="text-xs text-slate-500">التسديدات</p><p className="mt-1 font-bold tabular-nums">{payments.filter((item) => item.partyType === 'supplier' && item.partyId === selectedParty.id).length}</p></div><div className="rounded-xl bg-slate-50 p-3 dark:bg-white/5"><p className="text-xs text-slate-500">المرتجعات</p><p className="mt-1 font-bold tabular-nums">{purchaseReturns.filter((item) => purchases.some((purchase) => purchase.id === item.purchaseId && purchase.supplierId === selectedParty.id)).length}</p></div></div>
             <div className="overflow-x-auto px-5 pb-5"><h4 className="mb-3 font-bold text-slate-800 dark:text-slate-100">الحركة المالية للمورد</h4>{supplierLedger.length === 0 ? <p className="rounded-xl bg-slate-50 p-5 text-center text-sm text-slate-500 dark:bg-white/5">لا توجد حركات آجلة مسجلة لهذا المورد حتى الآن.</p> : <table className="min-w-[720px] w-full text-start text-sm"><thead><tr className="bg-slate-50 text-xs text-slate-500 dark:bg-white/5"><th className="p-3">التاريخ</th><th className="p-3">البيان</th><th className="p-3">عليه</th><th className="p-3">له</th><th className="p-3">الرصيد الجاري</th></tr></thead><tbody>{supplierLedger.map((item) => <tr key={item.id} className="border-t border-slate-100 dark:border-slate-700"><td className="p-3 tabular-nums">{item.dateKey}</td><td className="p-3"><strong>{item.title}</strong><span className="block text-xs text-slate-500">{item.detail}</span></td><td className="p-3 tabular-nums">{item.increase ? formatMoney(item.increase) : '—'}</td><td className="p-3 tabular-nums">{item.decrease ? formatMoney(item.decrease) : '—'}</td><td className="p-3 font-bold tabular-nums">{formatMoney(item.balance)}</td></tr>)}</tbody></table>}</div>
           </div>}

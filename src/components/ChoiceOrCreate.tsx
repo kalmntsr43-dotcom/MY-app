@@ -169,7 +169,7 @@ export function ChoiceOrCreate({
 
   return (
     <div className="block min-w-0">
-      <label htmlFor={selectId} className="mb-1.5 block text-sm font-bold text-[#172B3A] dark:text-slate-200">{label}</label>
+      <label htmlFor={selectId} className="mb-1.5 block text-sm font-bold text-ds-ink dark:text-slate-200">{label}</label>
       <select
         id={selectId}
         className="ui-field text-sm"
@@ -215,10 +215,10 @@ export function ChoiceOrCreate({
 
       {managing && (
         <div id={manageId} className="mt-2 rounded-xl border border-[var(--ds-line)] bg-[var(--ds-surface-soft)] p-3">
-          <p className="mb-2 text-xs font-bold text-[#0F2A47] dark:text-slate-100">الخيارات المخصصة المحفوظة</p>
+          <p className="mb-2 text-xs font-bold text-ds-ink dark:text-slate-100">الخيارات المخصصة المحفوظة</p>
           <ul className="space-y-2">
             {savedChoices.map((choice) => (
-              <li key={choice} className="flex flex-wrap items-center gap-2 rounded-lg bg-white p-2 dark:bg-[#0b2035]">
+              <li key={choice} className="flex flex-wrap items-center gap-2 rounded-lg bg-white p-2 dark:bg-ds-surface">
                 {editingChoice === choice ? (
                   <>
                     <input aria-label={`تعديل ${choice}`} aria-invalid={renameInvalid} aria-describedby={renameInvalid ? errorId : undefined} className="ui-field min-w-0 flex-1 text-sm" maxLength={80} value={editingValue} onChange={(event) => { setEditingValue(event.target.value); setError('') }} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); renameChoice(choice) } }} />
@@ -227,7 +227,7 @@ export function ChoiceOrCreate({
                   </>
                 ) : (
                   <>
-                    <span className="min-w-0 flex-1 break-words text-sm text-[#172B3A] dark:text-slate-100">{choice}</span>
+                    <span className="min-w-0 flex-1 break-words text-sm text-ds-ink dark:text-slate-100">{choice}</span>
                     <button type="button" onClick={() => { setEditingChoice(choice); setEditingValue(choice); setError('') }} className="ui-button ui-button-secondary text-xs">تعديل</button>
                     <button type="button" onClick={() => deleteChoice(choice)} className="ui-button ui-button-danger text-xs">حذف</button>
                   </>

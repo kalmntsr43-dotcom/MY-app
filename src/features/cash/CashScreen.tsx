@@ -217,7 +217,7 @@ export function CashScreen({ store }: Props) {
         <FeatureTitle icon={Wallet} kind="collect" eyebrow="إدارة النقد اليومي" title="الصندوق">
           تابع الرصيد، سجّل المصروفات والسحوبات، وطابق النقد قبل نهاية اليوم.
         </FeatureTitle>
-        <span role="status" className={dataReady && close ? 'inline-flex w-fit items-center gap-2 rounded-full bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-700 dark:bg-emerald-400/10 dark:text-emerald-300' : 'inline-flex w-fit items-center gap-2 rounded-full bg-amber-50 px-3 py-2 text-xs font-bold text-amber-800 dark:bg-amber-400/10 dark:text-amber-300'}>
+        <span role="status" className={dataReady && close ? 'inline-flex w-fit items-center gap-2 rounded-full bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-700 dark:bg-emerald-400/10 dark:text-emerald-300' : 'inline-flex w-fit items-center gap-2 rounded-full bg-notice-50 px-3 py-2 text-xs font-bold text-notice-800 dark:bg-notice-400/10 dark:text-notice-300'}>
           {dataReady && close ? <CheckCircle2 size={15} aria-hidden="true"/> : <Clock3 size={15} aria-hidden="true"/>}
           {closingStatus}
         </span>
@@ -230,7 +230,7 @@ export function CashScreen({ store }: Props) {
         <button type="button" disabled={busy || loading} onClick={() => void reload()} className="ui-button ui-button-secondary text-sm">إعادة تحميل البيانات</button>
       </div>}
       <section aria-label="ملخص الصندوق" aria-busy={loading} className="cash-overview">
-        <article className="balance-feature relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#16324F] to-[#0B6B65] p-5 text-white shadow-[0_16px_38px_rgba(22,50,79,.14)] sm:p-6">
+        <article className="balance-feature relative overflow-hidden rounded-3xl bg-gradient-to-br from-ds-brand-deep to-ds-hero-end p-5 text-white shadow-[0_16px_38px_rgba(22,50,79,.14)] sm:p-6">
           <div className="absolute -left-10 -top-16 h-44 w-44 rounded-full border border-white/10"/>
           <div className="relative">
             <div className="flex items-center gap-2 text-sm font-semibold text-white/75"><Wallet size={17}/> الرصيد الحالي في الصندوق</div>
@@ -238,17 +238,17 @@ export function CashScreen({ store }: Props) {
             <p className="mt-2 text-xs text-white/65">{dataReady && !cash ? 'لا يوجد حساب صندوق مسجل بعد' : 'الرصيد وفق الحركات المسجلة'}</p>
           </div>
         </article>
-        <article className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-[#10243A]">
-          <div className="grid h-10 w-10 place-items-center rounded-xl bg-[#EAF0F5] text-[#16324F] dark:bg-white/5 dark:text-slate-200"><Banknote size={19}/></div>
+        <article className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-ds-surface-soft">
+          <div className="grid h-10 w-10 place-items-center rounded-xl bg-ds-surface-soft text-ds-ink dark:bg-white/5 dark:text-slate-200"><Banknote size={19}/></div>
           <p className="mt-4 text-xs font-semibold text-slate-500 dark:text-slate-400">الرصيد الافتتاحي</p>
           <p className="mt-2 break-words text-xl font-bold tabular-nums text-[var(--ds-ink)]">{openingLabel}</p>
         </article>
-        <article className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-[#10243A]">
-          <div className={dataReady && close ? 'grid h-10 w-10 place-items-center rounded-xl bg-emerald-50 text-emerald-700 dark:bg-emerald-400/10 dark:text-emerald-300' : 'grid h-10 w-10 place-items-center rounded-xl bg-amber-50 text-amber-700 dark:bg-amber-400/10 dark:text-amber-300'}>
+        <article className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-ds-surface-soft">
+          <div className={dataReady && close ? 'grid h-10 w-10 place-items-center rounded-xl bg-emerald-50 text-emerald-700 dark:bg-emerald-400/10 dark:text-emerald-300' : 'grid h-10 w-10 place-items-center rounded-xl bg-notice-50 text-notice-700 dark:bg-notice-400/10 dark:text-notice-300'}>
             {dataReady && close ? <CheckCircle2 size={19} aria-hidden="true"/> : <Clock3 size={19} aria-hidden="true"/>}
           </div>
           <p className="mt-4 text-xs font-semibold text-slate-500 dark:text-slate-400">إقفال اليوم</p>
-          <p className="mt-2 text-xl font-bold text-[#16324F] dark:text-slate-100">{!dataReady ? '—' : close ? 'مكتمل' : 'بانتظار المطابقة'}</p>
+          <p className="mt-2 text-xl font-bold text-ds-ink dark:text-slate-100">{!dataReady ? '—' : close ? 'مكتمل' : 'بانتظار المطابقة'}</p>
         </article>
       </section>
 
@@ -279,13 +279,13 @@ export function CashScreen({ store }: Props) {
 
       <section id="close-day" tabIndex={-1} style={{ scrollMarginTop: 'calc(var(--workspace-header-height, 68px) + 16px)' }} className="ui-surface mt-5 min-w-0 rounded-3xl p-4 sm:p-6" aria-labelledby="cash-close-title">
         <div className="flex items-start gap-3">
-          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#E8F4F2] text-[#0B6B65] dark:bg-emerald-400/10"><CheckCircle2 size={19}/></span>
+          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-ds-action-soft text-ds-action dark:bg-emerald-400/10"><CheckCircle2 size={19}/></span>
           <div><h2 id="cash-close-title" className="font-bold text-[var(--ds-ink)]">مطابقة وإقفال اليوم</h2><p className="mt-1 text-xs leading-6 text-slate-500 dark:text-slate-400">قارن الرصيد المتوقع بالنقد الموجود فعلياً في الصندوق.</p></div>
         </div>
         {!dataReady ? <p className="mt-4 text-sm text-[var(--ds-muted)]">تظهر تفاصيل الإقفال بعد تحميل البيانات.</p> : close ? (
           <div className="mt-5 grid gap-3 sm:grid-cols-3">
             {[['الرصيد المتوقع', close.expectedCash], ['الرصيد الفعلي', close.actualCash], ['الفرق', close.difference]].map(([label, value]) => (
-              <div key={String(label)} className="rounded-2xl bg-slate-50 p-4 dark:bg-white/5"><p className="text-xs text-slate-500 dark:text-slate-400">{label}</p><p className="mt-2 font-bold tabular-nums text-[#16324F] dark:text-slate-100">{formatMoney(Number(value))}</p></div>
+              <div key={String(label)} className="rounded-2xl bg-slate-50 p-4 dark:bg-white/5"><p className="text-xs text-slate-500 dark:text-slate-400">{label}</p><p className="mt-2 font-bold tabular-nums text-ds-ink dark:text-slate-100">{formatMoney(Number(value))}</p></div>
             ))}
           </div>
         ) : (
@@ -306,7 +306,7 @@ export function CashScreen({ store }: Props) {
 
       <section className="mt-7">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-          <div><h2 className="font-bold text-[#16324F] dark:text-slate-100">حركات الصندوق</h2><p className="mt-1 text-xs text-slate-500 dark:text-slate-400">سجل واضح لكل مبلغ دخل أو خرج</p></div>
+          <div><h2 className="font-bold text-ds-ink dark:text-slate-100">حركات الصندوق</h2><p className="mt-1 text-xs text-slate-500 dark:text-slate-400">سجل واضح لكل مبلغ دخل أو خرج</p></div>
           <div className="flex items-center gap-2"><span className="rounded-full bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-600 dark:bg-white/5 dark:text-slate-300">{dataReady ? `${displayedMovements.length} حركة` : '—'}</span><button type="button" disabled={busy || loading} onClick={() => void reload()} className="ui-button ui-button-secondary text-xs">تحديث الحركات</button></div>
         </div>
         {dataReady && store.activity !== 'restaurant' && movements.length > 0 && (
@@ -315,9 +315,9 @@ export function CashScreen({ store }: Props) {
           </div>
         )}
         {!dataReady ? <p className="rounded-xl border border-[var(--ds-line)] p-4 text-sm text-[var(--ds-muted)]">سجل الحركات غير متاح حتى يكتمل تحميل البيانات.</p> : movements.length > 0 && displayedMovements.length === 0 ? <p role="status" className="rounded-xl border border-dashed p-4 text-sm text-slate-500">لا توجد حركات مطابقة.</p> : movements.length === 0 ? (
-          <p className="rounded-2xl border border-dashed border-slate-300 bg-white p-7 text-center text-sm leading-7 text-slate-500 dark:border-slate-700 dark:bg-[#10243A]">لم تُسجل حركات بعد. ستظهر هنا المبيعات النقدية والمشتريات والمصروفات والتسديدات والسحوبات.</p>
+          <p className="rounded-2xl border border-dashed border-slate-300 bg-white p-7 text-center text-sm leading-7 text-slate-500 dark:border-slate-700 dark:bg-ds-surface-soft">لم تُسجل حركات بعد. ستظهر هنا المبيعات النقدية والمشتريات والمصروفات والتسديدات والسحوبات.</p>
         ) : (
-          <div className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-[#10243A]">
+          <div className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-ds-surface-soft">
             {displayedMovements.map((movement, index) => (
               <article key={movement.id} className={`cash-entry flex items-center justify-between gap-3 px-4 py-4 sm:px-5 ${index ? 'border-t border-slate-100 dark:border-slate-700' : ''}`}>
                 <div className="flex min-w-0 items-center gap-3">
@@ -335,10 +335,10 @@ export function CashScreen({ store }: Props) {
 
       {dataReady && expenses.length > 0 && (
         <section className="mt-7">
-          <div className="mb-3"><h2 className="font-bold text-[#16324F] dark:text-slate-100">المصروفات المسجلة</h2><p className="mt-1 text-xs text-slate-500 dark:text-slate-400">تفاصيل المصروفات التي أُدخلت للمحل</p></div>
+          <div className="mb-3"><h2 className="font-bold text-ds-ink dark:text-slate-100">المصروفات المسجلة</h2><p className="mt-1 text-xs text-slate-500 dark:text-slate-400">تفاصيل المصروفات التي أُدخلت للمحل</p></div>
           <div className="grid gap-2 sm:grid-cols-2">
             {expenses.map((expense) => (
-              <article key={expense.id} className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-[#10243A]"><span className="text-sm font-semibold text-slate-700 dark:text-slate-200">{expense.category}</span><strong className="shrink-0 tabular-nums text-slate-900 dark:text-slate-100">{formatMoney(expense.amount)}</strong></article>
+              <article key={expense.id} className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-ds-surface-soft"><span className="text-sm font-semibold text-slate-700 dark:text-slate-200">{expense.category}</span><strong className="shrink-0 tabular-nums text-slate-900 dark:text-slate-100">{formatMoney(expense.amount)}</strong></article>
             ))}
           </div>
         </section>

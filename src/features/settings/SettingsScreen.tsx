@@ -366,7 +366,7 @@ export function SettingsScreen({ store, authorizedStores = [store], onStoreChang
 
   return (
     <main dir="rtl" className={`page-settings mx-auto w-full max-w-6xl px-3 py-5 sm:px-5 md:px-8 ${store.activity !== 'restaurant' ? 'retail-layout-refined' : ''}`}>
-      <header className="rounded-[1.6rem] border border-slate-200/80 bg-white p-5 shadow-[0_12px_32px_rgba(16,36,58,0.045)] sm:p-6 dark:border-slate-700 dark:bg-[#0b2035]"><div className="flex min-w-0 items-start gap-3"><DepthIcon icon={Settings} kind="brand" size="feature" /><div className="min-w-0"><p className="text-xs font-extrabold tracking-wide text-[#0F766E]">مركز التحكم</p><h1 className="mt-1 text-2xl font-black tracking-tight text-[#0F2A47] dark:text-slate-100 sm:text-[1.75rem]">الإعدادات</h1><p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500 dark:text-slate-400">إعدادات المحل اليومية منفصلة عن حسابات الموظفين وإجراءات حماية البيانات الحساسة.</p></div></div></header>
+      <header className="rounded-[1.6rem] border border-slate-200/80 bg-white p-5 shadow-[0_12px_32px_rgba(16,36,58,0.045)] sm:p-6 dark:border-slate-700 dark:bg-ds-surface"><div className="flex min-w-0 items-start gap-3"><DepthIcon icon={Settings} kind="brand" size="feature" /><div className="min-w-0"><p className="text-xs font-extrabold tracking-wide text-ds-action">مركز التحكم</p><h1 className="mt-1 text-2xl font-black tracking-tight text-ds-ink dark:text-slate-100 sm:text-[1.75rem]">الإعدادات</h1><p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500 dark:text-slate-400">إعدادات المحل اليومية منفصلة عن حسابات الموظفين وإجراءات حماية البيانات الحساسة.</p></div></div></header>
       <details id="appearance-settings" className="ui-surface mt-4 p-4 space-y-4">
         <summary className="appearance-heading">
           <DepthIcon icon={Palette} kind="menu" />
@@ -375,8 +375,8 @@ export function SettingsScreen({ store, authorizedStores = [store], onStoreChang
         {onThemeChange && <fieldset><legend className="mb-2 text-sm font-bold">وضع الألوان</legend><div className="mode-options">{(['light','dark','system'] as const).map(value => <button key={value} type="button" aria-pressed={themeMode === value} onClick={() => onThemeChange(value)} className={`ui-button ${themeMode === value ? 'ui-button-primary' : 'ui-button-secondary'}`}>
           {value === 'light' ? <Sun aria-hidden="true" size={19} /> : value === 'dark' ? <Moon aria-hidden="true" size={19} /> : <Monitor aria-hidden="true" size={19} />}
           {({light:'نهاري',dark:'ليلي',system:'تلقائي'})[value]}</button>)}</div></fieldset>}
-        <fieldset><legend className="mb-2 text-sm font-bold">لون الهوية</legend><div className="palette-options">{[{id:'emerald',label:'زمردي',color:'#176B65'},{id:'ocean',label:'أزرق محيطي',color:'#24578A'},{id:'violet',label:'بنفسجي',color:'#65438A'},{id:'sapphire',label:'ياقوتي',color:'#3B5CCC'}].map(item => <button key={item.id} type="button" aria-pressed={palette === item.id} onClick={() => choosePalette(item.id)} className="ui-button ui-button-secondary">
-          <span className="palette-swatch" style={{backgroundColor:item.color}} aria-hidden="true">
+        <fieldset><legend className="mb-2 text-sm font-bold">لون الهوية</legend><div className="palette-options">{[{id:'emerald',label:'زمردي'},{id:'ocean',label:'أزرق محيطي'},{id:'violet',label:'بنفسجي'},{id:'sapphire',label:'ياقوتي'}].map(item => <button key={item.id} type="button" aria-pressed={palette === item.id} onClick={() => choosePalette(item.id)} className="ui-button ui-button-secondary">
+          <span className="palette-swatch" style={{backgroundColor:`var(--palette-${item.id})`}} aria-hidden="true">
             {palette === item.id && <Check size={17} />}
           </span>{item.label}</button>)}</div></fieldset>
         <div className="appearance-preference"><label htmlFor="appearance-motion">الحركات الفنية</label><input id="appearance-motion" type="checkbox" checked={motion} onChange={event => chooseDisplay('motion', event.target.checked ? 'on' : 'off')} /></div>
@@ -395,9 +395,9 @@ export function SettingsScreen({ store, authorizedStores = [store], onStoreChang
         ] as const).map(([href, label, Icon, kind]) => <button key={href} type="button" onClick={() => { const target = document.getElementById(href.slice(1)); if (!target) return; if (target instanceof HTMLDetailsElement) target.open = true; target.setAttribute('tabindex', '-1'); target.scrollIntoView({ block: 'start' }); target.focus({ preventScroll: true }) }} className="ui-button ui-button-secondary !justify-start text-start text-xs sm:text-sm"><DepthIcon icon={Icon} kind={kind} size="nav" /><span className="min-w-0 break-words">{label}</span></button>)}
       </nav>
 
-      <section id="shop-settings" className="mt-5 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_10px_28px_rgba(16,36,58,0.04)] sm:p-6 dark:border-slate-700 dark:bg-[#0b2035]">
+      <section id="shop-settings" className="mt-5 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_10px_28px_rgba(16,36,58,0.04)] sm:p-6 dark:border-slate-700 dark:bg-ds-surface">
         <div className="settings-section-heading"><h2 className="font-bold">المحل الحالي</h2><p>راجع المحل المحدد والدور المسجل له.</p></div>
-        <p className="mt-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm leading-6 text-amber-900">تنبيه: لا يمكن تغيير دور الحساب من هذه الشاشة. إنشاء محل هنا محلي فقط ولا يمثل إنشاء محل سحابي.</p>
+        <p className="mt-2 rounded-xl border border-notice-200 bg-notice-50 px-3 py-2 text-sm leading-6 text-notice-900">تنبيه: لا يمكن تغيير دور الحساب من هذه الشاشة. إنشاء محل هنا محلي فقط ولا يمثل إنشاء محل سحابي.</p>
         <p className="mt-2 text-lg">{store.name}</p>
         <div className="mt-4 grid gap-3 sm:grid-cols-2">
           <select className="ui-field" value={store.id} onChange={(event) => {
@@ -419,7 +419,7 @@ export function SettingsScreen({ store, authorizedStores = [store], onStoreChang
       </section>
 
 
-      <section id="print-settings" className="mt-5 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_10px_28px_rgba(16,36,58,0.04)] sm:p-6 dark:border-slate-700 dark:bg-[#0b2035]">
+      <section id="print-settings" className="mt-5 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_10px_28px_rgba(16,36,58,0.04)] sm:p-6 dark:border-slate-700 dark:bg-ds-surface">
         <div className="settings-section-heading"><h2 className="font-bold">الطباعة والأجهزة</h2><p>اضبط مقاس ورق الإيصال وحجم الخط للطابعة المستخدمة على هذا الجهاز.</p></div>
         <p className="mt-2 rounded-xl border border-sky-200 bg-sky-50 px-3 py-2 text-sm leading-6 text-sky-900">هذه تفضيلات محلية لهذا الجهاز والمحل؛ لا تُرفع إلى قاعدة بيانات المحل لأن نوع الورق والطابعة قد يختلفان من جهاز لآخر. الطباعة تتم عبر نافذة الطباعة في المتصفح بعد توصيل الطابعة أو إقرانها بنظام الجهاز.</p>
         <div className="mt-4 grid gap-3 sm:grid-cols-2">
@@ -444,11 +444,11 @@ export function SettingsScreen({ store, authorizedStores = [store], onStoreChang
       {store.syncStatus === 'linked' && store.role === 'owner' && <StaffMembershipsPanel key={store.id} store={store} />}
       {onMembershipChanged && (store.cacheAccess?.userId ?? store.ownerUserId) && <StaffInvitationsPanel userId={(store.cacheAccess?.userId ?? store.ownerUserId)!} onChanged={onMembershipChanged} />}
 
-      <section className="mt-5 rounded-2xl border border-sky-200 bg-white p-5 shadow-[0_10px_28px_rgba(16,36,58,0.04)] sm:p-6 dark:border-sky-900 dark:bg-[#0b2035]">
+      <section className="mt-5 rounded-2xl border border-sky-200 bg-white p-5 shadow-[0_10px_28px_rgba(16,36,58,0.04)] sm:p-6 dark:border-sky-900 dark:bg-ds-surface">
         <h2 className="font-bold">نقل البيانات إلى جهاز آخر</h2>
         <a href="/review-legacy" className="mt-2 inline-block text-sm font-bold underline">فحص نسخة قديمة في صفحة مستقلة قبل تنزيل المحل</a>
         <p className="mt-2 text-sm leading-7 text-slate-600 dark:text-slate-300">هذا مسار مختلف عن استعادة الجهاز نفسه. يصدر الجداول التجارية الـ26 فقط، ولا ينقل هوية الجهاز أو أحداث Outbox أو خرائط المعرّفات أو مؤشرات المزامنة أو نوايا العمليات. قبل التصدير، حدّث الجهاز المصدر واتركه يكمل المزامنة والسحب. يفحص التطبيق خلو قائمة الإرسال والعمليات المعلقة محلياً، لكنه لا يستعلم من الخادم عن تغييرات لم تُسحب بعد.</p>
-        <p className="mt-2 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-sm leading-6 text-amber-900">مهم: بعد الاستيراد تبقى بيانات المحل محلية على الجهاز الجديد، وتظل المزامنة متوقفة حتى تنفيذ إجراء ربط سحابي مستقل. لا تستخدم هذا المسار كطريقة لنسخ جهازين متزامنين بالتوازي.</p>
+        <p className="mt-2 rounded-xl border border-notice-300 bg-notice-50 px-3 py-2 text-sm leading-6 text-notice-900">مهم: بعد الاستيراد تبقى بيانات المحل محلية على الجهاز الجديد، وتظل المزامنة متوقفة حتى تنفيذ إجراء ربط سحابي مستقل. لا تستخدم هذا المسار كطريقة لنسخ جهازين متزامنين بالتوازي.</p>
         <div className="mt-4 flex flex-wrap gap-2">
           <button type="button" className="ui-button ui-button-secondary" onClick={() => void exportPortableBackup()}>تصدير نسخة النقل</button>
           <input ref={portableFileRef} type="file" accept=".json,application/json" onChange={(event) => {
@@ -457,7 +457,7 @@ export function SettingsScreen({ store, authorizedStores = [store], onStoreChang
           }} />
         </div>
         {portablePreview && (
-          <div className="mt-4 rounded-2xl border border-amber-300 bg-amber-50 p-4">
+          <div className="mt-4 rounded-2xl border border-notice-300 bg-notice-50 p-4">
             <p className="font-bold">معاينة نسخة النقل</p>
             <p className="mt-1 text-sm">الإصدار: {portablePreview.formatVersion} · تاريخ التصدير: {portablePreview.exportedAt}</p>
             <p className="mt-1 text-sm">المحلات: {portablePreview.tables.stores.map((item) => String((item as { name?: unknown }).name ?? 'محل دون اسم')).join('، ')}</p>
@@ -485,7 +485,7 @@ export function SettingsScreen({ store, authorizedStores = [store], onStoreChang
               </details>
               <p className="mt-2 text-xs font-semibold">سجلات غير مطابقة على مستوى الهوية الفردية:</p>
               {comparison.excluded.map(item=><p key={item.label} className="text-xs">{item.label}: {item.local} محلي / {item.cloud ?? 'غير متاح'} سحابي</p>)}
-              <p className="mt-2 text-sm font-bold text-amber-900">لا يتضمن هذا الفحص دمجاً أو إنشاء مؤشر مزامنة. يجب اعتماد تسوية مستقلة عند وجود اختلاف.</p>
+              <p className="mt-2 text-sm font-bold text-notice-900">لا يتضمن هذا الفحص دمجاً أو إنشاء مؤشر مزامنة. يجب اعتماد تسوية مستقلة عند وجود اختلاف.</p>
               <button type="button" className="ui-button ui-button-secondary mt-2" disabled={registeringReview || comparing} aria-busy={registeringReview} onClick={()=>void saveReviewCase()}>{registeringReview?'جارٍ تسجيل المراجعة...':'تسجيل حالة مراجعة سحابية دون دمج'}</button>
               {reviewReceipt && reviewReceipt.storeId === comparison.storeId && reviewReceipt.archiveChecksum === comparison.checksum && reviewReceipt.snapshotRevision === comparison.cloudRevision && <p role="status" className="mt-2 text-sm">حالة المراجعة: {reviewReceipt.caseId} · {reviewReceipt.stale?'تغيّرت السحابة؛ أعد الفحص':'موقوفة بانتظار التسوية'} · ينتهي الإيصال {new Date(reviewReceipt.expiresAt).toLocaleString('ar-YE')}. لا يسمح هذا الإيصال باستيراد السجلات.</p>}
             </div>}
@@ -494,7 +494,7 @@ export function SettingsScreen({ store, authorizedStores = [store], onStoreChang
           </div>
         )}
       </section>
-      <section id="daily-reminders" className="mt-5 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_10px_28px_rgba(16,36,58,0.04)] sm:p-6 dark:border-slate-700 dark:bg-[#0b2035]">
+      <section id="daily-reminders" className="mt-5 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_10px_28px_rgba(16,36,58,0.04)] sm:p-6 dark:border-slate-700 dark:bg-ds-surface">
         <div className="settings-section-heading"><h2 className="font-bold">رسائل تذكير الديون</h2><p>خصص صياغة التذكير وراجع معاينته قبل الحفظ.</p></div>
         <p className="mt-2 text-sm leading-6 text-slate-500">اكتب أسلوب الرسالة الذي يناسبك. سيستخدم النص نفسه عند تجهيز تذكير واتساب أو SMS، مع إدراج بيانات العميل والمحل والمبلغ تلقائياً.</p>
         <div className="mt-3 rounded-xl border border-slate-200/80 bg-slate-50/80 p-3 text-sm leading-7 text-slate-700">
@@ -531,10 +531,10 @@ export function SettingsScreen({ store, authorizedStores = [store], onStoreChang
         </div>
       </section>
 
-      <section id="backup-center" className="mt-5 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_10px_28px_rgba(16,36,58,0.04)] sm:p-6 dark:border-slate-700 dark:bg-[#0b2035]">
+      <section id="backup-center" className="mt-5 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_10px_28px_rgba(16,36,58,0.04)] sm:p-6 dark:border-slate-700 dark:bg-ds-surface">
         <div className="settings-section-heading"><h2 className="font-bold">النسخ الاحتياطي</h2><p>صدّر نسخة آمنة أو افحص ملفاً قبل استيراده.</p></div>
         {backupReminder && (
-          <p className="mt-3 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+          <p className="mt-3 rounded-xl border border-notice-300 bg-notice-50 px-3 py-2 text-sm text-notice-900">
             تذكير: يُفضل عمل نسخة احتياطية الآن وحفظها خارج المتصفح.
           </p>
         )}
@@ -551,7 +551,7 @@ export function SettingsScreen({ store, authorizedStores = [store], onStoreChang
         </div>
 
         {preview && (
-          <div className="mt-4 rounded-2xl border border-amber-300 bg-amber-50 p-4">
+          <div className="mt-4 rounded-2xl border border-notice-300 bg-notice-50 p-4">
             <p className="font-bold">معاينة النسخة</p>
             <p className="mt-1 text-sm">إصدار الاستعادة: {preview.formatVersion} · تاريخ التصدير: {preview.exportedAt}</p>
             <p className="mt-1 text-sm">المحلات داخل النسخة: {preview.tables.stores.map((item) => String((item as { name?: unknown }).name ?? 'محل دون اسم')).join('، ') || 'لا توجد محلات'}</p>
@@ -563,7 +563,7 @@ export function SettingsScreen({ store, authorizedStores = [store], onStoreChang
         )}
       </section>
 
-      <section id="data-protection" className="mt-5 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_10px_28px_rgba(16,36,58,0.04)] sm:p-6 dark:border-slate-700 dark:bg-[#0b2035]">
+      <section id="data-protection" className="mt-5 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_10px_28px_rgba(16,36,58,0.04)] sm:p-6 dark:border-slate-700 dark:bg-ds-surface">
         <div className="settings-section-heading"><h2 className="font-bold">حماية تخزين البيانات</h2><p>تحقق من دعم المتصفح للتخزين الدائم على هذا الجهاز.</p></div>
         <p className="mt-2 text-sm text-slate-500">
           الحالة: {persistentStorage ? 'التخزين الدائم مفعل' : 'التخزين غير مؤكد كدائم'}
@@ -571,7 +571,7 @@ export function SettingsScreen({ store, authorizedStores = [store], onStoreChang
         <button
           type="button"
           disabled={persistentStorage}
-          className="mt-3 min-h-12 rounded-xl border border-[#0F766E] px-5 disabled:opacity-40"
+          className="mt-3 min-h-12 rounded-xl border border-ds-action px-5 disabled:opacity-40"
           onClick={requestPersistentStorage}
         >
           طلب التخزين الدائم
