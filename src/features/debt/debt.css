@@ -1,0 +1,34 @@
+.debt-jumps,.debt-dialog-actions,.debt-dialog-head { display:flex; align-items:center; gap:8px; }
+.debt-jumps { flex-wrap:wrap; margin-block:12px; }
+.debt-jumps button,.debt-dismiss,.debt-add-contact {
+  display:inline-flex; align-items:center; justify-content:center; gap:8px;
+  min-height:44px; color:var(--control-focus); font-size:.94rem;
+}
+.debt-jumps button { flex:1 1 114px; padding:8px; border:1px solid var(--ds-line); background:var(--ds-surface); }
+.debt-jumps button:first-child { background:var(--collection-panel); color:var(--ds-ink); }
+.debt-jumps svg { flex:none; width:19px; }
+.contact-editor { border-inline-start:4px solid var(--control-focus); }
+.debt-dialog.ui-dialog {
+  width:min(92vw,430px); max-height:92dvh; margin:auto; padding:clamp(16px,5vw,25px);
+  border-radius:24px; text-align:start; color:var(--ds-ink); background:var(--ds-surface);
+}
+.debt-dialog::backdrop { background:#04142194; }
+body:has(.debt-dialog[open]) { overflow:hidden; }
+.debt-dialog-head { margin-block-end:6px; }
+.debt-dialog-head .ui-depth-icon { --depth-icon-size:38px; --depth-glyph-size:21px; }
+.debt-dismiss { min-width:44px; margin-inline-start:auto; color:var(--ds-muted); }
+.debt-dialog > p,.debt-preview { font-size:.88rem; line-height:1.7; color:var(--ds-muted); }
+.debt-fields { display:grid; gap:14px; margin-block:16px; }
+.debt-fields label { min-width:0; font-size:1rem; font-weight:600; }
+.page-debt .debt-dialog .ui-field {
+  display:block; margin-block-start:6px; background:var(--ds-canvas) !important;
+  min-height:52px; color:var(--ds-ink) !important; font-size:1rem; font-weight:400;
+  border:1px solid var(--ds-line) !important; border-radius:11px;
+}
+.debt-add-contact { justify-self:start; margin-block:-12px; padding-inline:2px; text-decoration:underline; text-underline-offset:4px; }
+.debt-preview { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); background:var(--day-panel); padding:12px; border-radius:16px; margin-block:12px; gap:10px; }
+.debt-preview strong { display:block; color:var(--ds-ink); overflow-wrap:anywhere; font-variant-numeric:tabular-nums; }
+.debt-dialog-actions { margin-block-start:14px; flex-wrap:wrap; }
+.debt-dialog-actions .ui-button-primary { flex:auto; }
+.debt-dialog > [role="alert"] { color:var(--danger); }
+.debt-dialog > [role="status"] { color:var(--control-focus); font-weight:650; }

@@ -1,4 +1,5 @@
-import { HandCoins } from 'lucide-react'
+import { useLocation, useNavigate } from 'react-router-dom'
+import { HandCoins, Plus, UserPlus, Truck } from 'lucide-react'
 import { FeatureTitle } from '../../components/ui'
 import { useOperationTarget } from '../../components/useOperationTarget'
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -33,6 +34,11 @@ interface Props { store: Store }
 
 export function DebtScreen({ store }: Props) {
   useOperationTarget('collect-payment')
+  useOperationTarget('new-customer')
+  useOperationTarget('new-supplier')
+  const location = useLocation()
+  const navigate = useNavigate()
+  const debtOpen = location.hash === '#opening-debt'
   const supplierAccess=canManageSuppliers(store.role)
   const [customers, setCustomers] = useState<Customer[]>([])
   const [suppliers, setSuppliers] = useState<Supplier[]>([])
@@ -203,8 +209,12 @@ export function DebtScreen({ store }: Props) {
 
   function openDebtFor(type: 'customer' | 'supplier', id: string) {
     setOpeningTarget(previous => ({ partyType: type, partyId: id, revision: (previous?.revision ?? 0) + 1 }))
-    const target = document.getElementById('opening-debt')
-    target?.scrollIntoView({ block: 'start' }); target?.focus({ preventScroll: true })
+    void navigate('#opening-debt')
+  }
+
+  function closeDebtForm(destination = '') {
+    setOpeningTarget(null)
+    void navigate({ pathname: location.pathname, search: location.search, hash: destination }, { replace: true })
   }
 
   async function addCustomer() {
@@ -406,8 +416,20 @@ export function DebtScreen({ store }: Props) {
         <FeatureTitle icon={HandCoins} kind="credit" eyebrow="إدارة الحسابات والتحصيل" title="العملاء والديون">
           اعرف المستحقات بسرعة، وسجّل التسديد، وتابع التواصل مع العملاء من مساحة واحدة.
         </FeatureTitle>
-        <div className="flex items-center gap-2 rounded-2xl border border-slate-200 bg-white px-4 py-3 text-xs font-semibold text-slate-600 shadow-sm dark:border-slate-700 dark:bg-[#10243A] dark:text-slate-300"><span className="h-2 w-2 rounded-full bg-[#0B6B65]"/> حسابات العملاء والموردين</div>
+        {supplierAccess && <button type="button" className="ui-button ui-button-primary" aria-haspopup="dialog"
+          onClick={() => openDebtFor('customer', '')} disabled={savingAction !== null}>
+          <Plus size={19} aria-hidden="true" /> إضافة دين
+        </button>}
       </header>
+      <nav className="debt-jumps" aria-label="إجراءات الحسابات">
+        <button type="button" onClick={() => void navigate('#collect-payment')}><HandCoins aria-hidden="true" /> تحصيل دين</button>
+        <button type="button" onClick={() => void navigate('#new-customer')}><UserPlus aria-hidden="true" /> عميل جديد</button>
+        {supplierAccess && <button type="button" onClick={() => void navigate('#new-supplier')}><Truck aria-hidden="true" /> مورد جديد</button>}
+      </nav>
+      {supplierAccess && <OpeningDebtForm store={store} customers={customers} suppliers={suppliers} target={openingTarget}
+        open={debtOpen} onOpen={() => void navigate('#opening-debt')} onDismiss={closeDebtForm}
+        busy={savingAction !== null || !dataReady} actionLock={actionLock}
+        onSaving={saving => setSavingAction(saving ? 'opening-debt' : null)} onSaved={reload} />}
 
       {store.activity !== 'restaurant' && customers.length > 0 && (
         <section className="mt-5 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-[#10243A]" aria-label="البحث في حسابات العملاء">
@@ -436,12 +458,12 @@ export function DebtScreen({ store }: Props) {
             </div>
             <p className="debt-balance mt-3 text-xl font-bold tabular-nums tracking-tight text-[#16324F] dark:text-slate-100">{store.activity === 'restaurant' ? 'الرصيد:' : customer.balance > 0 ? 'مستحق للمحل:' : 'الرصيد:'} {formatMoney(customer.balance)}</p>
             <p className="text-sm">حد الدين: {customer.creditLimit ? `${formatMoney(customer.creditLimit)}` : 'غير محدود'}</p>
-            {supplierAccess && <button type="button" disabled={savingAction !== null} className="ui-button ui-button-primary mt-3 w-full" onClick={() => openDebtFor('customer', customer.id)}>إضافة دين سابق</button>}
+            {supplierAccess && <button type="button" disabled={savingAction !== null} className="ui-button ui-button-primary mt-3 w-full" onClick={() => openDebtFor('customer', customer.id)}>إضافة دين</button>}
           </article>
         ))}
       </section>
 
-      <section className="mt-6 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6 dark:border-slate-700 dark:bg-[#10243A]">
+      <section id="new-customer" tabIndex={-1} className="contact-editor ui-surface mt-6 p-5">
         <div className="mb-5"><p className="text-xs font-bold text-[#0B6B65]">دليل العملاء</p><h2 className="mt-1 text-lg font-bold text-[#16324F] dark:text-slate-100">إضافة عميل</h2></div>
         <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">أدخل بيانات العميل عند البيع الآجل أو متابعة رصيده.</p>
         <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -458,7 +480,7 @@ export function DebtScreen({ store }: Props) {
         </div>
       </section>
 
-      {supplierAccess && <><section className="mt-6 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6 dark:border-slate-700 dark:bg-[#10243A]">
+      {supplierAccess && <><section id="new-supplier" tabIndex={-1} className="contact-editor ui-surface mt-6 p-5">
         <div className="mb-4"><p className="text-xs font-bold text-[#0B6B65]">دليل الموردين</p><h2 className="mt-1 text-lg font-bold text-[#16324F] dark:text-slate-100">تسجيل مورد جديد</h2><p className="mt-1 text-xs text-slate-500">سجّل المورد مرة واحدة، ثم اربط به فواتير الشراء والتسديدات والمرتجعات.</p></div>
         <div className="grid gap-3 sm:grid-cols-3">
           <label className="text-xs font-bold text-slate-600 dark:text-slate-300">اسم المورد<input className="ui-field mt-1 text-sm" placeholder="اسم المورد أو الشركة" value={supplierName} onChange={(event) => setSupplierName(event.target.value)} /></label>
@@ -472,7 +494,6 @@ export function DebtScreen({ store }: Props) {
         <article className="rounded-2xl border border-amber-200 bg-amber-50 p-4 dark:border-amber-300/20 dark:bg-amber-300/[0.06]"><p className="text-xs text-amber-800 dark:text-amber-200">إجمالي مستحقات الموردين</p><p className="mt-2 text-2xl font-black tabular-nums text-amber-950 dark:text-amber-100">{formatMoney(supplierTotals.balance)}</p></article>
       </section></>}
 
-      {supplierAccess && <OpeningDebtForm store={store} customers={customers} suppliers={suppliers} target={openingTarget} busy={savingAction !== null || !dataReady} actionLock={actionLock} onSaving={saving => setSavingAction(saving ? 'opening-debt' : null)} onSaved={reload} />}
 
       <section id="collect-payment" tabIndex={-1} aria-labelledby="collect-payment-title" style={{ scrollMarginTop: 'calc(var(--workspace-header-height, 68px) + 16px)' }} className="ui-surface mt-6 min-w-0 rounded-3xl p-4 sm:p-6">
         <div className="mb-5"><p className="text-xs font-bold text-[var(--ds-muted)]">تحصيل المستحقات</p><h2 id="collect-payment-title" className="mt-1 text-lg font-bold text-[var(--ds-ink)]">{partyType === 'customer' ? 'تحصيل دين من عميل' : 'تسديد مستحقات مورد'}</h2></div>

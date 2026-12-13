@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type MutableRefObject } from 'react'
-import { PlusCircle, Wallet } from 'lucide-react'
+import './debt.css'
+import { PlusCircle, Wallet, X } from 'lucide-react'
 import { adenDateKey } from '../../domain/ledger'
 import { formatMoney, parseIntegerAmount, sumSafeIntegers } from '../../domain/money'
 import { createOpeningDebt, type OpeningDebtCommand } from '../../domain/openingDebt'
@@ -13,13 +14,17 @@ interface Props {
   customers: Customer[]
   suppliers: Supplier[]
   target: { partyType: 'customer' | 'supplier'; partyId: string; revision: number } | null
+  open: boolean
+  onOpen: () => void
+  onDismiss: (destination?: string) => void
   busy: boolean
   actionLock: MutableRefObject<boolean>
   onSaving: (saving: boolean) => void
   onSaved: () => Promise<void>
 }
 
-export function OpeningDebtForm({ store, customers, suppliers, target, busy, actionLock, onSaving, onSaved }: Props) {
+export function OpeningDebtForm({ store, customers, suppliers, target, open, onOpen, onDismiss, busy, actionLock, onSaving, onSaved }: Props) {
+  const dialog = useRef<HTMLDialogElement>(null)
   const [partyType, setPartyType] = useState<'customer' | 'supplier'>('customer')
   const [partyId, setPartyId] = useState('')
   const [amount, setAmount] = useState('')
@@ -56,10 +61,26 @@ export function OpeningDebtForm({ store, customers, suppliers, target, busy, act
   }, [store.id, revision])
 
   useEffect(() => {
-    if (!target || blocked || appliedTarget.current === target.revision) return
+    if (!target) { appliedTarget.current = undefined; return }
+    if (blocked || appliedTarget.current === target.revision) return
     appliedTarget.current = target.revision
     setPartyType(target.partyType); setPartyId(target.partyId); setAmount(''); setError(''); setSuccess('')
   }, [target, blocked]) // Apply each explicit selection at most once.
+
+  useEffect(() => {
+    const element = dialog.current
+    if (!open || !element) return
+    element.showModal()
+    return () => element.close()
+  }, [open])
+
+  function dismiss(destination?: string) {
+    if (actionLock.current) return
+    if (!unresolved) {
+      setPartyId(''); setAmount(''); setSuccess(''); setError('')
+    }
+    onDismiss(destination)
+  }
 
   async function refreshPending() {
     setReady(false)
@@ -87,9 +108,9 @@ export function OpeningDebtForm({ store, customers, suppliers, target, busy, act
       if (latest?.id !== unresolved?.id) throw new Error('تغيرت حالة المسودات؛ راجع العملية الأصلية قبل المتابعة')
       const debt = await executeWithOperationIntent({ storeId: store.id, operationType: 'opening-debt', payload: command }, key => createOpeningDebt({ ...command, idempotencyKey: key }), { requireOriginalPending: true })
       setAmount('')
-      setSuccess('تم تسجيل الدين السابق: ' + formatMoney(debt.originalAmount) + ' · حُفظ محلياً وتنتظر المزامنة حسب حالة الاتصال.')
+      setSuccess('تم تسجيل الدين بمبلغ ' + formatMoney(debt.originalAmount) + ' · حُفظ محلياً وتنتظر المزامنة حسب حالة الاتصال.')
       await onSaved().catch(() => setError('تم الحفظ، لكن تعذر تحديث قائمة الحسابات. أعد فتح الشاشة.'))
-    } catch (caught) { setError(caught instanceof Error ? caught.message : 'تعذر تسجيل الدين السابق') }
+    } catch (caught) { setError(caught instanceof Error ? caught.message : 'تعذر تسجيل الدين') }
     finally {
       await refreshPending()
       actionLock.current = false
@@ -97,27 +118,62 @@ export function OpeningDebtForm({ store, customers, suppliers, target, busy, act
     }
   }
 
-  return <section id="opening-debt" tabIndex={-1} aria-labelledby="opening-debt-title" style={{ scrollMarginTop: 'calc(var(--workspace-header-height, 68px) + 16px)' }} className="ui-surface mt-5 rounded-3xl p-4 sm:p-6">
-    <div className="flex items-start gap-3">
-      <span className="ui-depth-icon" data-kind="credit" aria-hidden="true"><PlusCircle /></span>
-      <div><h2 id="opening-debt-title" className="text-lg font-black text-[var(--ds-ink)]">إضافة دين سابق / نقل من الدفتر</h2>
-      <p className="mt-1 text-sm leading-6 text-[var(--ds-muted)]">سجّل المبلغ المتبقي من حساب قديم دون فاتورة بيع أو شراء. لا يتغير الصندوق أو المخزون أو أرباح المبيعات.</p></div>
-    </div>
-    <PendingOperationIntents intents={pending} onDiscard={async intent => { if (actionLock.current) throw new Error('توجد عملية قيد الحفظ'); await discardPendingOperationIntent(intent.id); setAmount(''); await refreshPending() }} onAcknowledge={async intent => { if (actionLock.current) throw new Error('توجد عملية قيد الحفظ'); await acknowledgeCompletedOperationIntent(intent.id); await refreshPending() }} />
+  return <>
+    {!open && (pending.length > 0 || error) &&
+      <button type="button" className="ui-button ui-button-secondary mt-3 w-full" onClick={onOpen} aria-haspopup="dialog">
+        {error || 'مراجعة عمليات إضافة الدين المحفوظة'}
+      </button>}
+    <dialog ref={dialog} id="opening-debt" className="debt-dialog ui-dialog" aria-labelledby="opening-debt-title"
+      aria-describedby="debt-help" onCancel={event => { event.preventDefault(); dismiss() }}>
+      <div className="debt-dialog-head">
+        <span className="ui-depth-icon" data-kind="credit" aria-hidden="true"><PlusCircle /></span>
+        <h2 id="opening-debt-title">إضافة دين مستقل</h2>
+        <button type="button" className="debt-dismiss" aria-label="إغلاق" onClick={() => dismiss()}><X aria-hidden="true" /></button>
+      </div>
+      <p id="debt-help">سجّل رصيدًا مستحقًا بلا فاتورة. لا يتغيّر الصندوق أو المخزون أو ربح المبيعات.</p>
+      <PendingOperationIntents intents={pending} onDiscard={async intent => { if (actionLock.current) throw new Error('توجد عملية قيد الحفظ'); await discardPendingOperationIntent(intent.id); setAmount(''); await refreshPending() }} onAcknowledge={async intent => { if (actionLock.current) throw new Error('توجد عملية قيد الحفظ'); await acknowledgeCompletedOperationIntent(intent.id); await refreshPending() }} />
     {!ready && <button type="button" disabled={busy} onClick={() => setRevision(value => value + 1)} className="ui-button ui-button-secondary mt-3">إعادة تحميل المسودات</button>}
     {unresolved && <p role="status" className="mt-3 text-sm text-[var(--ds-muted)]">توجد مسودة غير مؤكدة. أعد المحاولة بالبيانات الأصلية أو احذفها بعد التحقق.</p>}
-    <div className="mt-4 grid gap-3 sm:grid-cols-3">
-      <label className="text-sm font-bold">نوع الحساب<select className="ui-field mt-1" value={partyType} disabled={blocked} onChange={e => { setPartyType(e.target.value === 'supplier' ? 'supplier' : 'customer'); setPartyId(''); setAmount(''); setSuccess(''); setError('') }}><option value="customer">دين على عميل</option><option value="supplier">دين علينا لمورد</option></select></label>
-      <label className="text-sm font-bold">الحساب<select className="ui-field mt-1" value={partyId} disabled={blocked} onChange={e => { setPartyId(e.target.value); setAmount(''); setSuccess(''); setError('') }}><option value="">اختر الحساب</option>{parties.map(row => <option key={row.id} value={row.id}>{row.name} · {formatMoney(row.balance)}</option>)}</select></label>
-      <label className="text-sm font-bold">مبلغ الدين السابق · ر.ي<input inputMode="numeric" className="ui-field mt-1" value={amount} disabled={blocked} onChange={e => setAmount(e.target.value)} placeholder="مثلاً 10000" /></label>
-    </div>
-    <div className="mt-4 grid gap-3 rounded-2xl border border-[var(--ds-line)] bg-[var(--ds-surface-soft)] p-3 sm:grid-cols-2" aria-live="polite">
-      <div><p className="text-xs text-[var(--ds-muted)]">الرصيد الحالي</p><strong className="break-words tabular-nums">{party ? formatMoney(party.balance) : '—'}</strong></div>
-      <div><p className="text-xs text-[var(--ds-muted)]">الرصيد المتوقع بعد الإضافة</p><strong className="break-words tabular-nums">{!unresolved && nextBalance !== undefined ? formatMoney(nextBalance) : '—'}</strong></div>
-    </div>
-    <p className="mt-2 text-xs leading-6 text-[var(--ds-muted)]">تأكد من أن المبلغ لم يُسجل سابقاً. تاريخ القيد هو يوم التسجيل، وليس تاريخ البيع القديم.</p>
-    <button type="button" className="ui-button ui-button-primary mt-3 w-full" disabled={!ready || busy || (!unresolved && nextBalance === undefined)} onClick={() => void save()}><Wallet size={18} aria-hidden="true" />{busy ? 'انتظر اكتمال الحفظ' : unresolved ? 'إعادة محاولة الدين المحفوظ' : 'حفظ الدين السابق'}</button>
-    {error && <p role="alert" className="mt-3 text-sm font-bold text-red-700 dark:text-red-200">{error}</p>}
-    {success && <p role="status" className="mt-3 text-sm font-bold text-emerald-700 dark:text-emerald-200">{success}</p>}
-  </section>
+      <div className="debt-fields">
+        <label>نوع الدين
+          <select className="ui-field" value={partyType} disabled={blocked} onChange={e => {
+            setPartyType(e.target.value === 'supplier' ? 'supplier' : 'customer')
+            setPartyId(''); setAmount(''); setSuccess(''); setError('')
+          }}>
+            <option value="customer">لي عنده · عميل</option>
+            <option value="supplier">له عندي · مورّد</option>
+          </select>
+        </label>
+        <label>اسم الشخص
+          <select className="ui-field" value={partyId} disabled={blocked} onChange={e => {
+            setPartyId(e.target.value); setAmount(''); setSuccess(''); setError('')
+          }}>
+            <option value="">{partyType === 'customer' ? 'اختر اسم العميل' : 'اختر اسم المورّد'}</option>
+            {parties.map(row => <option key={row.id} value={row.id}>{row.name} · {formatMoney(row.balance)}</option>)}
+          </select>
+        </label>
+        {!blocked && <button className="debt-add-contact" type="button" onClick={() => dismiss(partyType === 'customer' ? '#new-customer' : '#new-supplier')}>
+          {partyType === 'customer' ? 'تسجيل عميل جديد' : 'تسجيل مورّد جديد'}
+        </button>}
+        <label>المبلغ · ر.ي
+          <input className="ui-field" inputMode="numeric" value={amount} disabled={blocked} placeholder="مثلاً 10000"
+            onChange={e => { setAmount(e.target.value); setSuccess(''); setError('') }} />
+        </label>
+      </div>
+      <div className="debt-preview" aria-live="polite">
+        <div>الرصيد الحالي<strong><bdi>{party ? formatMoney(party.balance) : '—'}</bdi></strong></div>
+        <div>بعد الإضافة<strong><bdi>{!unresolved && nextBalance !== undefined ? formatMoney(nextBalance) : '—'}</bdi></strong></div>
+      </div>
+      <p>تاريخ القيد <bdi>{unresolved ? (unresolved.payload as OpeningDebtCommand).dateKey : adenDateKey()}</bdi>. تأكد من أن الدين لم يُسجّل سابقًا.</p>
+      {error && <p role="alert">{error}</p>}
+      {success && <p role="status">{success}</p>}
+      <div className="debt-dialog-actions">
+        <button type="button" className="ui-button ui-button-primary" disabled={!ready || busy || (!unresolved && nextBalance === undefined)}
+          onClick={() => void save()}><Wallet size={18} aria-hidden="true" />
+          {busy ? 'انتظر اكتمال العملية' : unresolved ? 'إعادة محاولة الدين المحفوظ' : 'حفظ الدين'}
+        </button>
+        <button type="button" className="ui-button ui-button-secondary" onClick={() => dismiss()}>{success ? 'تم' : 'إلغاء'}</button>
+      </div>
+    </dialog>
+  </>
 }
