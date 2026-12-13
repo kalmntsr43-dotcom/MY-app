@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { AuthScreen } from "./features/auth/AuthScreen";
+import { StoreMark } from "./components/StoreMark";
 import { TrialIdentityPanel } from "./features/auth/TrialIdentityPanel";
 import { useLocation } from "react-router-dom";
 import { getSupabaseClient } from "./supabaseClient";
@@ -36,8 +37,11 @@ function getErrorMessage(error: unknown): string {
 function LoadingScreen() {
   return (
     <div dir="rtl" className="flex min-h-screen items-center justify-center bg-ds-canvas p-6 text-center">
-      <div className="w-full max-w-sm rounded-2xl border border-slate-200/80 bg-white p-6 shadow-[0_18px_48px_rgba(15,34,56,0.08)]">
-        <p className="text-base font-bold text-gray-800">جاري تجهيز حسابك...</p>
+      <div className="w-full max-w-sm rounded-3xl bg-[#092d2b] p-8 text-white shadow-[0_18px_48px_rgba(15,34,56,0.08)]" role="status">
+        <div className="mx-auto mb-4 grid h-24 w-24 place-items-center overflow-hidden rounded-3xl [&>img]:h-full [&>img]:w-full"><StoreMark /></div>
+        <p className="text-xl font-bold">دفتر المحل الذكي</p>
+        <p className="mt-2 text-sm text-[#64dcc1]">نبض تجارتك، كل يوم</p>
+        <p className="mt-5 text-sm text-[#e4fff6]">جاري تجهيز حسابك...</p>
       </div>
     </div>
   );
