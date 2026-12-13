@@ -9,17 +9,24 @@ const source = files['./PurchasesScreen.tsx'] as string
 
 describe('اعتمادية تحميل شاشة المشتريات', () => {
   it('يعرض حالة تحميل واضحة ويحتفظ بحالة خطأ قابلة لإعادة المحاولة', () => {
-    expect(source).toContain('const [loadError, setLoadError] = useState')
-    expect(source).toContain('const [loading, setLoading] = useScopedFlag(store.id, true)')
+    expect(source).toContain('loading, loadError, reload } = useReadSnapshot(store.id, emptySnapshot, load,')
+    expect(source).toContain('const load = useCallback(() => loadPurchaseSnapshot(store.id), [store.id])')
     expect(source).toContain('جارٍ تحميل المنتجات والموردين وفواتير الشراء')
     expect(source).toContain('onClick={() => void reload()}')
   })
 
   it('يعالج فشل قراءة IndexedDB دون ترك رفض Promise غير معالج', () => {
-    expect(source).toContain("} catch (caught) {\n      if (revision === loadRevision.current) setLoadError(caught instanceof Error ? caught.message : 'تعذر تحميل بيانات المشتريات')")
-    expect(source).toContain('} finally {\n      if (revision === loadRevision.current) setLoading(false)')
-    expect(source).toContain('if (revision !== loadRevision.current) return')
-    expect(source).toContain('async function reload() {\n    setLoading(true)\n    setLoadError(\'\')\n    await read()')
+    const files = import.meta.glob(['./loadPurchaseSnapshot.ts', '../../components/latestRead.ts', '../../components/useReadSnapshot.ts'], { eager: true, query: '?raw', import: 'default' })
+    const loader = files['./loadPurchaseSnapshot.ts'] as string
+    const gate = files['../../components/latestRead.ts'] as string
+    const model = files['../../components/useReadSnapshot.ts'] as string
+    expect(loader).toContain('Promise.all([')
+    expect(gate).toContain('} catch (caught) {')
+    expect(gate).toContain('if (revision === this.revision) publish(result)')
+    expect(model).toContain('loading: true, error:')
+    expect(model).toContain('loading: false, error: result.error')
+    expect(model).toContain('await read()')
+    expect(model).toContain('return () => gate.invalidate()')
   })
 
   it('لا يخلط فشل إعادة تحميل الشاشة مع فشل حفظ فاتورة مكتملة', () => {

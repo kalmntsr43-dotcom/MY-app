@@ -1,3 +1,5 @@
+import { useReadSnapshot } from '../../components/useReadSnapshot'
+import { loadPurchaseSnapshot, emptySnapshot } from './loadPurchaseSnapshot'
 import { useScopedFlag } from '../../components/useScopedFlag'
 import { FeatureTitle } from '../../components/ui'
 import { useOperationTarget } from '../../components/useOperationTarget'
@@ -10,7 +12,7 @@ import { PendingOperationIntents } from '../../components/PendingOperationIntent
 import { createSupplier } from '../../domain/contacts'
 import { createPurchase } from '../../domain/operations'
 import { formatMoney, parseIntegerAmount } from '../../domain/money'
-import type { Product, ProductVariant, Purchase, SaleQuantityUnit, Store, Supplier } from '../../domain/types'
+import type { Product, ProductVariant, Purchase, SaleQuantityUnit, Store } from '../../domain/types'
 import { NavLink } from 'react-router-dom'
 import { BarcodeScanner } from '../barcode/BarcodeScanner'
 import { calculatePurchaseDraftTotal, calculatePurchaseSettlement, calculatePurchaseLineTotal, getPurchaseUnits, previewPurchaseDraft } from './purchaseDraft'
@@ -80,9 +82,8 @@ function unitLabel(unit: SaleQuantityUnit): string {
 export function PurchasesScreen({ store }: Props) {
   useOperationTarget('purchase-items')
   const navigate = useNavigate()
-  const [products, setProducts] = useState<Product[]>([])
-  const [suppliers, setSuppliers] = useState<Supplier[]>([])
-  const [purchases, setPurchases] = useState<Purchase[]>([])
+  const load = useCallback(() => loadPurchaseSnapshot(store.id), [store.id])
+  const { data: { products, suppliers, purchases }, loading, loadError, reload } = useReadSnapshot(store.id, emptySnapshot, load, 'تعذر تحميل بيانات المشتريات')
   const [supplierId, setSupplierId] = useState('')
   const [supplierName, setSupplierName] = useState('')
   const [supplierPhone, setSupplierPhone] = useState('')
@@ -95,9 +96,6 @@ export function PurchasesScreen({ store }: Props) {
   const [unitCost, setUnitCost] = useState('0')
   const [cashPaid, setCashPaid] = useState('')
   const [error, setError] = useState('')
-  const [loadError, setLoadError] = useState('')
-  const [loading, setLoading] = useScopedFlag(store.id, true)
-  const loadRevision = useRef(0)
   const [success, setSuccess] = useState('')
   const [saving, setSaving] = useState(false)
   const actionLock = useRef(false)
@@ -107,33 +105,7 @@ export function PurchasesScreen({ store }: Props) {
   const recoveryScope = JSON.stringify([store.id, recoveryRevision])
   const [recoveryReady, setRecoveryReady] = useScopedFlag(recoveryScope)
 
-  const read = useCallback(async () => {
-    const revision = ++loadRevision.current
-    try {
-      const [nextProducts, nextSuppliers, nextPurchases] = await Promise.all([
-        db.products.where('storeId').equals(store.id).filter((item) => !item.archived).toArray(),
-        db.suppliers.where('storeId').equals(store.id).toArray(),
-        db.purchases.where('storeId').equals(store.id).reverse().sortBy('createdAt'),
-      ])
-      if (revision !== loadRevision.current) return
-      setLoadError('')
-      setProducts(nextProducts)
-      setSuppliers(nextSuppliers)
-      setPurchases(nextPurchases)
-    } catch (caught) {
-      if (revision === loadRevision.current) setLoadError(caught instanceof Error ? caught.message : 'تعذر تحميل بيانات المشتريات')
-    } finally {
-      if (revision === loadRevision.current) setLoading(false)
-    }
-  }, [store.id, setLoading])
 
-  async function reload() {
-    setLoading(true)
-    setLoadError('')
-    await read()
-  }
-
-  useEffect(() => { void read(); return () => { loadRevision.current += 1 } }, [read])
 
   useEffect(() => {
     let active = true

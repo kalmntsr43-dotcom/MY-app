@@ -1,3 +1,5 @@
+import { useReadSnapshot } from '../../components/useReadSnapshot'
+import { loadDebtSnapshot, emptyDebtSnapshot } from './loadDebtSnapshot'
 import { escapeHtml } from '../../components/escapeHtml'
 import { useScopedFlag } from '../../components/useScopedFlag'
 import { debtSourceLabel, debtStatementLabel } from '../../domain/debtPresentation'
@@ -5,7 +7,7 @@ import { useLocation, useNavigate } from 'react-router-dom'
 import { HandCoins, Plus, UserPlus, Truck } from 'lucide-react'
 import { FeatureTitle } from '../../components/ui'
 import { useOperationTarget } from '../../components/useOperationTarget'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { db } from '../../data/db'
 import { canManageSuppliers } from '../../domain/workspacePermissions'
 import { acknowledgeCompletedOperationIntent, discardPendingOperationIntent, executeWithOperationIntent, listPendingOperationIntents } from '../../data/operationIntents'
@@ -16,7 +18,7 @@ import { OpeningDebtForm } from './OpeningDebtForm'
 import { createPayment } from '../../domain/operations'
 import { formatMoney, parseIntegerAmount, sumSafeIntegers } from '../../domain/money'
 import { buildSupplierStatement } from '../../domain/supplierStatement'
-import type { CashMovement, StockMovement, Customer, Debt, Payment, PaymentAllocation, Purchase, PurchaseReturn, Store, Supplier } from '../../domain/types'
+import type { Store } from '../../domain/types'
 import { normalizeYemenPhone } from '../../domain/phone'
 import { buildDebtReminderMessage, getDebtReminderTemplate } from '../../domain/debtReminderTemplate'
 import { createArabicPdf, sharePdfViaSystem, sharePdfViaWhatsApp } from '../../domain/pdfShare'
@@ -32,15 +34,6 @@ export function DebtScreen({ store }: Props) {
   const navigate = useNavigate()
   const debtOpen = location.hash === '#opening-debt'
   const supplierAccess=canManageSuppliers(store.role)
-  const [customers, setCustomers] = useState<Customer[]>([])
-  const [suppliers, setSuppliers] = useState<Supplier[]>([])
-  const [debts, setDebts] = useState<Debt[]>([])
-  const [payments, setPayments] = useState<Payment[]>([])
-  const [paymentAllocations, setPaymentAllocations] = useState<PaymentAllocation[]>([])
-  const [purchases, setPurchases] = useState<Purchase[]>([])
-  const [purchaseReturns, setPurchaseReturns] = useState<PurchaseReturn[]>([])
-  const [cashMovements, setCashMovements] = useState<CashMovement[]>([])
-  const [stockMovements, setStockMovements] = useState<StockMovement[]>([])
   const [supplierName, setSupplierName] = useState('')
   const [supplierPhone, setSupplierPhone] = useState('')
   const [partyType, setPartyType] = useState<'customer' | 'supplier'>('customer')
@@ -62,44 +55,11 @@ export function DebtScreen({ store }: Props) {
   const [recoveryRevision, setRecoveryRevision] = useState(0)
   const recoveryScope = JSON.stringify([store.id, recoveryRevision, supplierAccess])
   const [recoveryReady, setRecoveryReady] = useScopedFlag(recoveryScope)
-  const [loading, setLoading] = useState(true)
-  const [loadError, setLoadError] = useState('')
-  const loadRevision = useRef(0)
+  const load = useCallback(() => loadDebtSnapshot(store.id, supplierAccess), [store.id, supplierAccess])
+  const { data: { customers, suppliers, debts, payments, paymentAllocations, purchases, purchaseReturns, cashMovements, stockMovements }, loading, loadError, reload } = useReadSnapshot(JSON.stringify([store.id, supplierAccess]), emptyDebtSnapshot, load, 'تعذر تحميل حسابات الديون')
   const dataReady = !loading && !loadError
 
-  async function reload() {
-    const revision = ++loadRevision.current
-    setLoading(true); setLoadError('')
-    try {
-    if(!supplierAccess) {
-      const [customerRows,debtRows]=await db.transaction('r',[db.customers,db.debts],async()=>Promise.all([
-        db.customers.where('storeId').equals(store.id).toArray(),
-        db.debts.where('storeId').equals(store.id).filter(row=>row.partyType==='customer').toArray(),
-      ]))
-      if (revision !== loadRevision.current) return
-      setCustomers(customerRows);setDebts(debtRows);setSuppliers([]);setPayments([]);setPaymentAllocations([]);setPurchases([]);setPurchaseReturns([]);setCashMovements([]);setStockMovements([])
-      return
-    }
-    const rows = await db.transaction('r', [db.customers, db.suppliers, db.debts, db.payments, db.paymentAllocations, db.purchases, db.purchaseReturns, db.cashMovements, db.stockMovements], async () => Promise.all([
-      db.customers.where('storeId').equals(store.id).toArray(),
-      db.suppliers.where('storeId').equals(store.id).toArray(),
-      db.debts.where('storeId').equals(store.id).toArray(),
-      db.payments.where('storeId').equals(store.id).toArray(),
-      db.paymentAllocations.where('storeId').equals(store.id).toArray(),
-      db.purchases.where('storeId').equals(store.id).toArray(),
-      db.purchaseReturns.where('storeId').equals(store.id).toArray(),
-      db.cashMovements.where('storeId').equals(store.id).toArray(),
-      db.stockMovements.where('storeId').equals(store.id).toArray(),
-    ]))
-    if (revision !== loadRevision.current) return
-    setCustomers(rows[0]); setSuppliers(rows[1]); setDebts(rows[2]); setPayments(rows[3]); setPaymentAllocations(rows[4])
-    setPurchases(rows[5]); setPurchaseReturns(rows[6]); setCashMovements(rows[7]); setStockMovements(rows[8])
-    } catch (caught) {
-      if (revision === loadRevision.current) setLoadError(caught instanceof Error ? caught.message : 'تعذر تحميل حسابات الديون')
-    } finally { if (revision === loadRevision.current) setLoading(false) }
-  }
 
-  useEffect(() => { void reload(); return () => { loadRevision.current += 1 } }, [store.id, supplierAccess])
 
   useEffect(() => {
     let active = true

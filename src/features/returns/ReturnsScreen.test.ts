@@ -5,24 +5,25 @@ const source = files['./ReturnsScreen.tsx'] as string
 
 describe('اعتمادية شاشة المرتجعات والإلغاءات', () => {
   it('يعزل فشل تحميل البيانات عن نجاح المرتجع أو الإلغاء', () => {
-    expect(source).toContain('const [loadError, setLoadError] = useState')
-    expect(source).toContain('const [loading, setLoading] = useScopedFlag(store.id, true)')
+    expect(source).toContain('loading, loadError, reload } = useReadSnapshot(store.id, emptySnapshot, load,')
+    expect(source).toContain('const load = useCallback(() => loadReturnSnapshot(store.id), [store.id])')
     expect(source).toContain('تعذر تحديث بيانات المرتجعات')
     expect(source).toContain('إذا ظهرت رسالة نجاح للعملية، فهي محفوظة ولم يتكرر تنفيذها')
     expect(source).toContain('onClick={() => void reload()}')
   })
 
   it('يستخدم إعادة تحميل محمية لا ترفع فشل القراءة إلى معالج فشل المعاملة', () => {
-    const start = source.indexOf('const read = useCallback(async () => {')
-    const end = source.indexOf('async function reload()', start)
-    expect(start).toBeGreaterThanOrEqual(0)
-    expect(end).toBeGreaterThan(start)
-    const body = source.slice(start, end)
-    expect(body).toContain('Promise.all([')
-    expect(body).toContain('} catch (caught) {')
-    expect(body).toContain('if (revision !== loadRevision.current) return')
-    expect(source).toContain('async function reload() {\n    setLoading(true)\n    setLoadError(\'\')\n    await read()')
-    expect(body).toContain('} finally {\n      if (revision === loadRevision.current) setLoading(false)')
+    const files = import.meta.glob(['./loadReturnSnapshot.ts', '../../components/latestRead.ts', '../../components/useReadSnapshot.ts'], { eager: true, query: '?raw', import: 'default' })
+    const loader = files['./loadReturnSnapshot.ts'] as string
+    const gate = files['../../components/latestRead.ts'] as string
+    const model = files['../../components/useReadSnapshot.ts'] as string
+    expect(loader).toContain('Promise.all([')
+    expect(gate).toContain('} catch (caught) {')
+    expect(gate).toContain('if (revision === this.revision) publish(result)')
+    expect(model).toContain('loading: true, error:')
+    expect(model).toContain('loading: false, error: result.error')
+    expect(model).toContain('await read()')
+    expect(model).toContain('return () => gate.invalidate()')
     expect(source).toContain('setSuccess(\'تم تنفيذ مرتجع البيع وإعادة المخزون\')')
   })
 })

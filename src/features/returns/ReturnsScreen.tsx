@@ -1,3 +1,5 @@
+import { useReadSnapshot } from '../../components/useReadSnapshot'
+import { loadReturnSnapshot, emptySnapshot } from './loadReturnSnapshot'
 import { useScopedFlag } from '../../components/useScopedFlag'
 import { FeatureTitle } from '../../components/ui'
 import { useOperationTarget } from '../../components/useOperationTarget'
@@ -14,7 +16,7 @@ import {
   createPurchaseReturn,
   createSaleReturn,
 } from '../../domain/operations'
-import type { AuditRecord, Product, Purchase, Sale, Store, SaleQuantityUnit } from '../../domain/types'
+import type { AuditRecord, Store, SaleQuantityUnit } from '../../domain/types'
 
 interface Props { store: Store }
 
@@ -45,9 +47,8 @@ function validReturnQuantity(value: string, originalQuantity: number): boolean {
 
 export function ReturnsScreen({ store }: Props) {
   useOperationTarget('record-return')
-  const [sales, setSales] = useState<Sale[]>([])
-  const [purchases, setPurchases] = useState<Purchase[]>([])
-  const [products, setProducts] = useState<Product[]>([])
+  const load = useCallback(() => loadReturnSnapshot(store.id), [store.id])
+  const { data: { sales, purchases, products, audits }, loading, loadError, reload } = useReadSnapshot(store.id, emptySnapshot, load, 'تعذر تحميل فواتير المرتجعات وسجل التدقيق')
   const [saleId, setSaleId] = useState('')
   const [purchaseId, setPurchaseId] = useState('')
   const [saleProductId, setSaleProductId] = useState('')
@@ -57,48 +58,16 @@ export function ReturnsScreen({ store }: Props) {
   const [refundMode, setRefundMode] = useState<'cash' | 'credit'>('cash')
   const [reason, setReason] = useState('')
   const [error, setError] = useState('')
-  const [loadError, setLoadError] = useState('')
-  const [loading, setLoading] = useScopedFlag(store.id, true)
   const [success, setSuccess] = useState('')
   const actionLock = useRef(false)
-  const loadRevision = useRef(0)
   const [savingAction, setSavingAction] = useState<'sale-return' | 'purchase-return' | 'sale-cancel' | 'purchase-cancel' | null>(null)
-  const [audits, setAudits] = useState<AuditRecord[]>([])
   const [pendingIntents, setPendingIntents] = useState<OperationIntentRecord[]>([])
   const [recoveryRevision, setRecoveryRevision] = useState(0)
   const recoveryScope = JSON.stringify([store.id, recoveryRevision])
   const [recoveryReady, setRecoveryReady] = useScopedFlag(recoveryScope)
   const [pendingReturnAction, setPendingReturnAction] = useState<'sale-return' | 'purchase-return' | 'sale-cancel' | 'purchase-cancel' | null>(null)
 
-  const read = useCallback(async () => {
-    const revision = ++loadRevision.current
-    try {
-      const [nextSales, nextPurchases, nextProducts, nextAudits] = await db.transaction('r', [db.sales, db.purchases, db.products, db.audits], () => Promise.all([
-        db.sales.where('storeId').equals(store.id).toArray(),
-        db.purchases.where('storeId').equals(store.id).toArray(),
-        db.products.where('storeId').equals(store.id).toArray(),
-        db.audits.where('storeId').equals(store.id).reverse().sortBy('createdAt'),
-      ]))
-      if (revision !== loadRevision.current) return
-      setLoadError('')
-      setSales(nextSales)
-      setPurchases(nextPurchases)
-      setProducts(nextProducts)
-      setAudits(nextAudits)
-    } catch (caught) {
-      if (revision === loadRevision.current) setLoadError(caught instanceof Error ? caught.message : 'تعذر تحميل فواتير المرتجعات وسجل التدقيق')
-    } finally {
-      if (revision === loadRevision.current) setLoading(false)
-    }
-  }, [store.id, setLoading])
 
-  async function reload() {
-    setLoading(true)
-    setLoadError('')
-    await read()
-  }
-
-  useEffect(() => { void read(); return () => { loadRevision.current += 1 } }, [read])
 
   useEffect(() => {
     let active = true
