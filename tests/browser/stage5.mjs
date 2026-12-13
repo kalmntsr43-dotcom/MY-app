@@ -442,11 +442,9 @@ try {
   const debtNote='ملاحظة دين E13 <اختبار> & حفظ'
   const beforeDebt=new Map([[a,await state(a)],[b,await state(b)]])
   await a.context.setOffline(true)
-  const noteDebt=await a.page.evaluate(async ({store,partyId,key,note})=>{
-    const {createOpeningDebt}=await import('/src/domain/openingDebt.ts')
-    const {adenDateKey}=await import('/src/domain/ledger.ts')
-    return createOpeningDebt({storeId:store,partyType:'customer',partyId,amount:37,dateKey:adenDateKey(),note,idempotencyKey:key})
-  },{store,partyId:parties.customer,key:debtKey,note:debtNote})
+  const noteDebt=await a.page.evaluate(({store,partyId,key,note})=>
+    window.stage5.openingDebt(store,partyId,key,note),
+    {store,partyId:parties.customer,key:debtKey,note:debtNote})
   assert.equal(noteDebt.note,debtNote)
   assert.equal((await state(a)).outbox.find(row=>row.idempotencyKey===debtKey)?.payload.debt.note,debtNote)
   await a.context.setOffline(false)

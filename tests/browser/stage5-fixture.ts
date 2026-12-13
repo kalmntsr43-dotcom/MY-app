@@ -7,6 +7,8 @@ import { processStoreSync, resolveProductSyncConflict } from '../../src/data/syn
 import { saveProduct } from '../../src/domain/products'
 import { createExpense, createPurchase, createSale, openCash } from '../../src/domain/operations'
 import { createCustomer } from '../../src/domain/contacts'
+import { createOpeningDebt } from '../../src/domain/openingDebt'
+import { adenDateKey } from '../../src/domain/ledger'
 import { createSameDeviceRecoveryBackup, validateSameDeviceRecoveryBackup } from '../../src/data/sameDeviceRecoveryBackup'
 import { getStableDeviceId } from '../../src/data/deviceIdentity'
 import { createPortableOfflineBackup, restorePortableOfflineBackup } from '../../src/data/portableOfflineBackup'
@@ -51,6 +53,9 @@ const api = {
   },
   expense(storeId: string, key: string, amount: number) {
     return createExpense({ storeId, amount, category: 'Stage 5 test', idempotencyKey: key })
+  },
+  openingDebt(storeId: string, partyId: string, key: string, note: string) {
+    return createOpeningDebt({storeId,partyType:'customer',partyId,amount:37,dateKey:adenDateKey(),note,idempotencyKey:key})
   },
   customer(storeId: string, name: string) {
     return createCustomer({ storeId, name })

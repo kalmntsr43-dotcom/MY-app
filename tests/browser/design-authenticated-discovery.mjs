@@ -246,12 +246,22 @@ try{
       await review.waitFor()
       assert.deepEqual(await readAttempt(),original)
       assert.deepEqual(await orderRows(),beforeOrders)
-      page.once('dialog',dialog=>dialog.dismiss())
-      await review.click()
-      await review.waitFor()
+      // Review loads the menu asynchronously; wait for each native dialog
+      // response before registering the next handler (never accept a prior dialog).
+      const respondToReview=async accept=>{
+        const handled=new Promise((resolve,reject)=>{
+          page.once('dialog',dialog=>{
+            const message=dialog.message()
+            ;(accept?dialog.accept():dialog.dismiss()).then(()=>resolve(message),reject)
+          })
+        })
+        const [,message]=await Promise.all([review.click(),handled])
+        assert.match(message,/اعتماد الأسعار الجديدة/)
+        await page.waitForFunction(()=>document.querySelector('[aria-busy="true"]')===null)
+      }
+      await respondToReview(false)
       assert.deepEqual(await readAttempt(),original)
-      page.once('dialog',dialog=>dialog.accept())
-      await review.click()
+      await respondToReview(true)
       await page.getByText('تم اعتماد الأسعار في المسودة فقط.',{exact:false}).waitFor()
       const repriced=await readAttempt()
       assert.equal(repriced.key,original.key)
