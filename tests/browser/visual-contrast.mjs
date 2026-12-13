@@ -26,6 +26,11 @@ export async function measureContrast(page) {
       if(el.closest('button:disabled,input:disabled,select:disabled,textarea:disabled,[aria-disabled="true"]'))return
       if(!el.getClientRects().length||style.visibility!=='visible'||style.display==='none')return
       if(el.closest('nav[aria-label="مسارات الاختبار"]'))return
+      // Closed details descendants can have layout rectangles in Chromium but
+      // are not painted. The open barcode state is audited separately.
+      for(let current=el;current;current=current.parentElement){
+        if(current.matches('details:not([open])')&&!current.querySelector(':scope > summary')?.contains(el))return
+      }
       const bounds=el.getBoundingClientRect()
       if(bounds.width<=1||bounds.height<=1)return
       let bg=[0,0,0,0],hidden=false
@@ -55,7 +60,7 @@ export async function measureContrast(page) {
       const key=JSON.stringify([id,item.text,fgValue,item.bg,size,weight,kind,reason])
       if(seen.has(key))return;seen.add(key)
       const areas=(rects||[bounds]).map(r=>({x:r.x+scrollX,y:r.y+scrollY,w:r.width,h:r.height}))
-      result.push({...item,status,ratio:reason?null:Number(r.toFixed(3)),reason:reason||undefined,foreground:rgba(fgValue),areas:reason==='background-image'?areas:undefined})
+      result.push({...item,status,ratio:reason?null:Number(r.toFixed(3)),reason:reason||undefined,foreground:rgba(fgValue),areas:reason==='background-image'||reason==='svg background'?areas:undefined})
     }
     while(walker.nextNode()){
       const node=walker.currentNode,el=node.parentElement
@@ -75,7 +80,7 @@ export async function measureContrast(page) {
   // Sample the rendered gradient under text, without changing computed color,
   // layout, background, borders, or currentColor-based decoration. Do not
   // assert opacity/filter/blend or SVG overlays from this approximation.
-  const candidates=records.filter(row=>row.reason==='background-image'&&row.kind==='text'&&row.areas?.length)
+  const candidates=records.filter(row=>['background-image','svg background'].includes(row.reason)&&row.kind==='text'&&row.areas?.length)
   if(candidates.length){
     const png=await page.screenshot({fullPage:true,animations:'disabled',scale:'css',style:'* { -webkit-text-fill-color:transparent !important; text-shadow:none !important; } svg text { fill:transparent !important; }'})
     const sampled=await page.evaluate(async ({base64,candidates})=>{
@@ -100,7 +105,8 @@ export async function measureContrast(page) {
     },{base64:png.toString('base64'),candidates:candidates.map(({areas,foreground,required})=>({areas,foreground,required}))})
     candidates.forEach((row,i)=>{if(sampled[i]){Object.assign(row,sampled[i]);row.reason=undefined}})
   }
-  return records.map(({foreground,areas,...row})=>row)
+  for(const row of records){delete row.foreground;delete row.areas}
+  return records
 }
 
 export function reportContrast(cases) {

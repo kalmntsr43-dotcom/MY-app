@@ -22,7 +22,7 @@
 }
 .home-day .home-summary-value {
   display:block; font-size:clamp(1.55rem,8cqi,2.15rem); line-height:1.45; margin-block:8px;
-  font-weight:800; font-variant-numeric:tabular-nums;
+  font-weight:800; font-variant-numeric:tabular-nums; color:var(--ds-ink);
 }
 .home-day p { font-size:.875rem; }
 .day-ledger-art { width:30%; max-width:120px; color:var(--control-focus); flex:none; }
@@ -102,9 +102,9 @@
 .home-summary-panel { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
 .home-summary-row {
   --tone:var(--control-focus); min-width:0; border:1px solid var(--ds-line);
-  border-radius:20px 20px 12px 20px; padding:14px; background:var(--ds-surface);
+  border-radius:20px 20px 12px 20px; padding:14px; background:var(--ds-surface); color:var(--ds-ink);
 }
-.home-summary-label { flex-wrap:wrap; font-weight:650; font-size:.94rem; }
+.home-summary-label { flex-wrap:wrap; font-weight:650; font-size:.94rem; color:var(--ds-ink); }
 .home-summary-row[data-attention="true"] { --tone:var(--violet); }
 .home-summary-label svg { color:var(--tone); }
 .home-summary-row .home-summary-value { display:block; margin-block:8px; color:var(--tone); font-size:1.3rem; font-weight:750; }

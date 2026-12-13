@@ -23,9 +23,9 @@ try{
         ['cash','الصندوق','الصندوق'],['debt','الديون','العملاء والديون'],['reports','التقارير','التقارير'],
         ['settings','الإعدادات','الإعدادات'],['employees','الموظفون','الموظفون'],['auth','الدخول','تسجيل الدخول']
       ]){
+        await page.evaluate(dark=>{document.documentElement.classList.toggle('dark',dark);document.documentElement.dataset.palette='emerald'},dark)
         await page.getByRole('link',{name:'اختبار '+label,exact:true}).click()
         await page.getByRole('heading',{name:title,exact:true}).first().waitFor()
-        await page.evaluate(dark=>{document.documentElement.classList.toggle('dark',dark);document.documentElement.dataset.palette='emerald'},dark)
         await page.waitForFunction(()=>!document.querySelector('[aria-busy="true"]')&&![...document.querySelectorAll('[role="status"]')].some(e=>/جار[ٍي]?\s*(?:تحميل|التحقق)/.test(e.textContent||'')))
         await page.evaluate(async()=>{await document.fonts.ready;await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))})
         const screen=await measureContrast(page)
@@ -35,6 +35,20 @@ try{
         const geometry=await page.evaluate(()=>({rtl:getComputedStyle(document.documentElement).direction,overflow:document.documentElement.scrollWidth-document.documentElement.clientWidth}))
         captures.push({file,...geometry})
         assert.equal(geometry.rtl,'rtl');assert.equal(geometry.overflow,0,file)
+        if(id==='products'){
+          const barcode=page.locator('.products-barcode-panel')
+          await barcode.locator('summary').click()
+          assert.equal(await barcode.getAttribute('open'),'')
+          await page.getByRole('button',{name:'باركود الحبة',exact:true}).waitFor()
+          const expanded=await measureContrast(page)
+          cases.push(...expanded.map(row=>({...row,screen:'products-barcode-open',dark,width})))
+          const expandedFile='barcode-'+width+'-'+(dark?'dark':'light')+'.png'
+          await page.screenshot({path:join(output,expandedFile),fullPage:true,animations:'disabled'})
+          const expandedGeometry=await page.evaluate(()=>({rtl:getComputedStyle(document.documentElement).direction,overflow:document.documentElement.scrollWidth-document.documentElement.clientWidth}))
+          captures.push({file:expandedFile,...expandedGeometry})
+          assert.equal(expandedGeometry.rtl,'rtl');assert.equal(expandedGeometry.overflow,0)
+          await barcode.locator('summary').click()
+        }
       }
     }
     assert.deepEqual(await page.evaluate(()=>window.stage3Snapshot()),initial)
@@ -48,4 +62,4 @@ try{
   for(const failure of report.failures.slice(0,70))console.log('VISUAL-FAIL '+JSON.stringify(failure))
   await browser.close()
 }
-assert.equal(captures.length,48)
+assert.equal(captures.length,52)
