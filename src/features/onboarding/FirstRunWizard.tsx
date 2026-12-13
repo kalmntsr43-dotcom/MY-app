@@ -1,10 +1,14 @@
-import { StoreMark } from '../../components/StoreMark'
-import { useEffect, useState } from 'react'
-import { Boxes, Pill, Check, ChefHat, House, Shirt, ShoppingBasket, Smartphone, Sparkles, Store as StoreIcon } from 'lucide-react'
+import './smartActivity.css'
+import { useEffect, useRef, useState } from 'react'
+import { Boxes, Pill, Check, ChefHat, House, Shirt, ShoppingBasket, Smartphone, Sparkles, Store as StoreIcon, Search, ArrowLeft, ArrowRight } from 'lucide-react'
 import { completeFirstRun } from '../../domain/setup'
 import { getSupabaseClient } from '../../supabaseClient'
 import type { Store } from '../../domain/types'
 import { clearFirstRunDraft, readFirstRunDraft, saveFirstRunDraft } from './onboardingDraft'
+import { activityChoices, matchesActivity } from './activityChoices'
+
+const activityIcons = { pharmacy: Pill, restaurant: ChefHat, grocery: ShoppingBasket, electronics: Smartphone, clothing: Shirt, perfume: Sparkles, household: House, wholesale: Boxes, mixed: StoreIcon }
+const placeholders: Record<Store['activity'], string> = { pharmacy: 'اسم الصيدلية', grocery: 'مثال: أسواق النور', electronics: 'مثال: عالم الجوالات', clothing: 'مثال: أناقة', perfume: 'مثال: عبير للعطور', household: 'مثال: بيت الأدوات', wholesale: 'مثال: النور للجملة', mixed: 'مثال: متجر النور', restaurant: 'مثال: مطعم المذاق' }
 
 interface Props {
   onComplete: (store: Store) => void
@@ -17,6 +21,12 @@ export function FirstRunWizard({ onComplete }: Props) {
   const [identity] = useState(() => ({ storeId: initialDraft?.storeId ?? crypto.randomUUID(), idempotencyKey: initialDraft?.idempotencyKey ?? crypto.randomUUID() }))
   const [storeName, setStoreName] = useState(initialDraft?.storeName ?? '')
   const [activity, setActivity] = useState<Store['activity']>(initialDraft?.activity ?? 'grocery')
+  const [activityChosen, setActivityChosen] = useState(initialDraft?.activityChosen ?? false)
+  const [step, setStep] = useState<1 | 2 | 3>(initialDraft?.activityChosen ? 2 : 1)
+  const [search, setSearch] = useState('')
+  const [draftSaved, setDraftSaved] = useState(false)
+  const savingLock = useRef(false)
+  const stepHeading = useRef<HTMLHeadingElement>(null)
   const [openingCash, setOpeningCash] = useState(initialDraft?.openingCash ?? '0')
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
@@ -25,9 +35,11 @@ export function FirstRunWizard({ onComplete }: Props) {
 
   function persistDraft(): boolean {
     try {
-      saveFirstRunDraft({ ...identity, storeName, activity, openingCash }, window.localStorage)
+      saveFirstRunDraft({ ...identity, storeName, activity, activityChosen, openingCash }, window.localStorage)
+      setDraftSaved(true)
       return true
     } catch {
+      setDraftSaved(false)
       return false
     }
   }
@@ -44,14 +56,30 @@ export function FirstRunWizard({ onComplete }: Props) {
   }, [])
 
   useEffect(() => {
+    // Keep the last valid draft and its identity if the user is editing an invalid amount.
+    if (!/^[0-9٠-٩۰-۹]+$/.test(openingCash.trim())) { setDraftSaved(false); return }
     try {
-      saveFirstRunDraft({ ...identity, storeName, activity, openingCash }, window.localStorage)
+      saveFirstRunDraft({ ...identity, storeName, activity, activityChosen, openingCash }, window.localStorage)
+      setDraftSaved(true)
     } catch {
-      // The setup remains usable online even if this browser blocks local storage.
+      setDraftSaved(false)
     }
-  }, [identity, storeName, activity, openingCash])
+  }, [identity, storeName, activity, activityChosen, openingCash])
+
+  function moveTo(next: 1 | 2 | 3) {
+    if (savingLock.current) return
+    setError('')
+    setNotice('')
+    setStep(next)
+    requestAnimationFrame(() => stepHeading.current?.focus())
+  }
+  const validDetails = storeName.trim().length >= 2 && /^[0-9٠-٩۰-۹]+$/.test(openingCash.trim())
+  const currentChoice = activityChoices.find(choice => choice.value === activity)!
+  const filteredChoices = activityChoices.filter(choice => matchesActivity(choice, search))
+  const nameLabel = activity === 'pharmacy' ? 'اسم الصيدلية' : activity === 'restaurant' ? 'اسم المطعم' : 'اسم المحل'
 
   async function save() {
+    if (savingLock.current || !activityChosen || step !== 3) return
     setError('')
     setNotice('')
     const cleanName = storeName.trim()
@@ -64,6 +92,7 @@ export function FirstRunWizard({ onComplete }: Props) {
       return
     }
 
+    savingLock.current = true
     setSaving(true)
     try {
       const { data: sessionResult, error: sessionError } = await getSupabaseClient().auth.getSession()
@@ -103,107 +132,74 @@ export function FirstRunWizard({ onComplete }: Props) {
           : typeof caught === 'string' ? caught : ''
       setError(message || 'تعذر حفظ بيانات المحل. تحقق من الاتصال ثم أعد المحاولة.')
     } finally {
+      savingLock.current = false
       setSaving(false)
     }
   }
 
   return (
-    <main dir="rtl" className="page-onboarding relative min-h-screen overflow-hidden bg-ds-canvas px-4 py-8 sm:py-12">
-      <div aria-hidden="true" className="pointer-events-none absolute -right-24 -top-24 size-72 rounded-full bg-violet-100/50 blur-3xl" />
-      <div aria-hidden="true" className="pointer-events-none absolute -bottom-32 -left-24 size-80 rounded-full bg-slate-200/70 blur-3xl" />
-      <div className="relative mx-auto max-w-xl">
-        <header className="mb-6 text-center">
-          <div className="store-mark mx-auto mb-4"><StoreMark /></div>
-          <p className="text-sm font-bold text-[var(--control-focus)]">دفتر المحل الذكي</p>
-          <h1 className="mt-2 text-[1.7rem] font-black tracking-tight text-ds-ink sm:text-3xl">{activity === 'restaurant' ? 'لنجهّز مطعمك في خطوات بسيطة' : 'لنجهّز محلك في خطوات بسيطة'}</h1>
-          <p className="mx-auto mt-2 max-w-lg text-sm leading-7 text-slate-600">{activity === 'restaurant' ? 'اختر نشاط المطعم، ثم جهّز قائمة الطعام والطلبات بعد الدخول.' : 'أدخل المعلومات الأساسية الآن، ويمكنك إكمال بقية تفاصيل المحل لاحقاً.'}</p>
-          <div className="mx-auto mt-4 inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-600">
-            <span className={`size-2 rounded-full ${isOnline ? 'bg-emerald-500' : 'bg-notice-500'}`} />
-            إعداد المحل · {isOnline ? 'سيُحفظ محلياً ثم ينتظر الربط' : 'غير متصل — الحفظ محلي فقط'}
-          </div>
+    <main dir="rtl" className="page-onboarding smart-activity">
+      <div className="smart-shell">
+        <header className="smart-brand">
+          <img src="/connected-pulse.svg" alt="" aria-hidden="true" width="64" height="64" />
+          <div><p>دفتر المحل الذكي</p><span>نبض تجارتك، كل يوم</span></div>
         </header>
-
-        <section className="space-y-5 rounded-[24px] border border-slate-200/90 bg-white p-4 shadow-[0_14px_42px_rgba(15,42,71,0.07)] sm:p-6 md:p-7">
-          <label className="block">
-            <span className="mb-2 block text-sm font-bold text-ds-ink">{activity === 'pharmacy' ? 'اسم الصيدلية' : activity === 'restaurant' ? 'اسم المطعم' : 'اسم المحل'}</span>
-            <input
-              autoFocus
-              className="min-h-[52px] w-full rounded-xl border border-slate-200 bg-slate-50/70 px-4 text-sm outline-none transition hover:border-slate-300 focus:border-[var(--control-focus)] focus:bg-white focus:ring-4 focus:ring-teal-500/10"
-              placeholder={({ pharmacy: 'اسم الصيدلية', grocery: 'مثال: أسواق النور', electronics: 'مثال: عالم الجوالات', clothing: 'مثال: أناقة', perfume: 'مثال: عبير للعطور', household: 'مثال: بيت الأدوات', wholesale: 'مثال: النور للجملة', mixed: 'مثال: متجر النور', restaurant: 'مثال: مطعم المذاق' } satisfies Record<Store['activity'], string>)[activity]}
-              value={storeName}
-              maxLength={160}
-              onChange={(event) => setStoreName(event.target.value)}
-            />
-          </label>
-
-          <fieldset className="min-w-0">
-            <legend className="mb-2 block text-sm font-bold text-ds-ink">اختر نوع النشاط التجاري</legend>
-            <p className="mb-3 text-xs leading-6 text-slate-500">{activity === 'restaurant' ? 'سيظهر لك قسم المطعم والطلبات وقائمة الطعام بدلاً من إظهاره للأنشطة الأخرى.' : 'اختر النشاط الأقرب لمحلك. للصيدلية كتالوج متخصص وصرف متصل بالخادم. للإكسسوارات أو القرطاسية أو أي نشاط غير مذكور، اختر نشاطاً متنوعاً، ثم اختر تصنيفات البضاعة أو أضف تصنيفك الخاص من المنتجات.'}</p>
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-              {([
-                { value: 'pharmacy', label: 'صيدلية', hint: 'أدوية وتشغيلات وتتبع الصلاحية', Icon: Pill },
-                { value: 'restaurant', label: 'مطعم', hint: 'قائمة طعام وطلبات وطاولات', Icon: ChefHat },
-                { value: 'grocery', label: 'بقالة وسوبرماركت', hint: 'مواد غذائية وأي بضاعة أخرى', Icon: ShoppingBasket },
-                { value: 'electronics', label: 'إلكترونيات وجوالات', hint: 'أجهزة وملحقات وإكسسوارات الجوال', Icon: Smartphone },
-                { value: 'clothing', label: 'ملابس وأحذية', hint: 'ملابس ومقاسات', Icon: Shirt },
-                { value: 'perfume', label: 'عطور وتجميل', hint: 'عطور وعناية شخصية', Icon: Sparkles },
-                { value: 'household', label: 'أدوات منزلية', hint: 'مستلزمات البيت', Icon: House },
-                { value: 'wholesale', label: 'جملة وتجزئة', hint: 'بيع كميات ومفرق', Icon: Boxes },
-                { value: 'mixed', label: 'نشاط متنوع', hint: 'إكسسوارات، قرطاسية، وأي أنواع أخرى دون قيود', Icon: StoreIcon },
-              ] as const).map(({ value, label, hint, Icon }) => {
-                const selected = activity === value
-                return (
-                  <button
-                    key={value}
-                    type="button"
-                    aria-pressed={selected}
-                    onClick={() => setActivity(value)}
-                    className="onboarding-activity"
-                  >
-                    <span className="onboarding-activity-icons" aria-hidden="true">
-                      <span className="onboarding-activity-icon"><Icon size={18} strokeWidth={2.1} /></span>
-                      {selected && <Check className="onboarding-activity-check" size={20} />}
-                    </span>
-                    <span className="onboarding-activity-title">{label}</span>
-                    <span className="onboarding-activity-hint">{hint}</span>
-                  </button>
-                )
+        <div className="smart-content">
+          <nav className="smart-progress" aria-label="مراحل تجهيز المحل">
+            {(['النشاط','بيانات المحل','المراجعة'] as const).map((label, index) =>
+              <span key={label} aria-current={step === index + 1 ? 'step' : undefined} data-complete={step >= index + 1}>{label}</span>
+            )}
+          </nav>
+          <h1>{activityChosen && activity === 'restaurant' ? 'لنجهّز مطعمك في خطوات بسيطة' : 'لنجهّز محلك في خطوات بسيطة'}</h1>
+          <p className="smart-status" role="status"><span className={isOnline ? 'smart-online' : 'smart-offline'} />{isOnline ? 'سيُحفظ محلياً ثم ينتظر الربط' : 'غير متصل — الحفظ محلي فقط'}</p>
+          <h2 tabIndex={-1} ref={stepHeading} className="smart-step-title">{step === 1 ? 'ما نوع نشاطك التجاري؟' : step === 2 ? 'بيانات محلك' : 'راجع معلوماتك قبل الحفظ'}</h2>
+          {step === 1 && <>
+            <p className="smart-muted">اختر النشاط الأقرب لمحلك. يمكنك بيع بضائع متنوعة في التجارة العامة.</p>
+            <label className="smart-search"><Search size={19} aria-hidden="true" /><input type="search" aria-label="ابحث عن نشاط تجاري" placeholder="ابحث عن نشاط تجاري..." value={search} onChange={event=>setSearch(event.target.value)} /></label>
+            <fieldset className="smart-activities">
+              <legend className="sr-only">اختر نوع النشاط التجاري</legend>
+              {(['التجارة العامة','أنشطة متخصصة','أنشطة متنوعة وأخرى'] as const).map(group=>{
+                const options = filteredChoices.filter(choice=>choice.group===group)
+                if (!options.length) return null
+                return <div className="smart-group" key={group}>
+                  <p className="smart-group-title">{group}</p>
+                  {options.map(({value,label,hint})=>{
+                    const Icon=activityIcons[value]
+                    const selected=activityChosen && activity===value
+                    return <button key={value} type="button" aria-pressed={selected} className="onboarding-activity" onClick={()=>{setActivity(value);setActivityChosen(true)}}>
+                      <span className="onboarding-activity-icon" aria-hidden="true"><Icon size={22} /></span>
+                      <span className="smart-choice-copy"><span className="onboarding-activity-title">{label}</span><span className="onboarding-activity-hint">{hint}</span></span>
+                      <span className="smart-selection" aria-hidden="true">{selected && <Check className="onboarding-activity-check" size={19} />}</span>
+                    </button>
+                  })}
+                </div>
               })}
-            </div>
-          </fieldset>
-
-          <label className="block">
-            <span className="mb-2 block text-sm font-bold text-ds-ink">رصيد الصندوق عند البداية (ر.ي)</span>
-            <input
-              inputMode="numeric"
-              className="min-h-12 w-full rounded-xl border border-slate-300 px-4 outline-none focus:border-[var(--control-focus)] focus:ring-2 focus:ring-teal-100"
-              placeholder="0"
-              value={openingCash}
-              onChange={(event) => setOpeningCash(event.target.value)}
-            />
-            <span className="mt-1.5 block text-xs leading-5 text-slate-500">إذا لم يكن لديك رصيد افتتاحي، اترك القيمة 0. ويمكنك تعديل الرصيد لاحقاً من حسابات الصندوق.</span>
-          </label>
-
-          {notice && (
-            <p className="rounded-xl border border-sky-200 bg-sky-50 px-4 py-3 text-sm font-semibold leading-6 text-sky-800" role="status" aria-live="polite">
-              {notice}
-            </p>
-          )}
-          {error && (
-            <p className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold leading-6 text-red-700" role="alert">
-              {error}
-            </p>
-          )}
-
-          <button
-            type="button"
-            disabled={saving || storeName.trim().length < 2 || !/^[0-9٠-٩۰-۹]+$/.test(openingCash.trim())}
-            className="ui-button ui-button-primary min-h-[54px] w-full px-5 py-3 text-base font-black"
-            onClick={save}
-          >
-            {saving ? 'جارٍ حفظ المحل...' : 'حفظ المحل والدخول'}
-          </button>
-        </section>
+              {!filteredChoices.length && <p className="smart-empty">لم نجد نشاطاً مطابقاً. جرّب كلمة أخرى أو امسح البحث.</p>}
+            </fieldset>
+            <p className="smart-muted">{activityChosen ? 'النشاط المختار: '+currentChoice.label : 'لم تختر النشاط بعد.'}</p>
+            {activityChosen && <p className="smart-note">{currentChoice.detail}</p>}
+            <button type="button" className="smart-primary" disabled={!activityChosen} onClick={()=>moveTo(2)}>متابعة إلى بيانات المحل <ArrowLeft size={18} /></button>
+          </>}
+          {step === 2 && <>
+            <div className="smart-picked"><strong>{currentChoice.label}</strong><button type="button" className="smart-link" onClick={()=>moveTo(1)}>تغيير النشاط</button></div>
+            <label className="smart-field"><span>{nameLabel}</span><input placeholder={placeholders[activity]} value={storeName} maxLength={160} disabled={saving} onChange={event=>setStoreName(event.target.value)} /></label>
+            <label className="smart-field"><span>رصيد الصندوق عند البداية (ر.ي)</span><input inputMode="numeric" placeholder="0" value={openingCash} disabled={saving} onChange={event=>setOpeningCash(event.target.value)} aria-invalid={!/^[0-9٠-٩۰-۹]+$/.test(openingCash.trim())} /><small>إذا لم يكن لديك رصيد افتتاحي، اترك القيمة 0. هذا رصيد الصندوق وليس ربحاً. ويمكنك تعديل الرصيد لاحقاً من حسابات الصندوق.</small></label>
+            <div className="smart-actions"><button type="button" className="smart-back" onClick={()=>moveTo(1)}><ArrowRight size={18}/> رجوع</button><button type="button" className="smart-primary" disabled={!validDetails || !activityChosen} onClick={()=>moveTo(3)}>مراجعة البيانات <ArrowLeft size={18}/></button></div>
+          </>}
+          {step === 3 && <>
+            <dl className="smart-summary">
+              <div><dt>النشاط التجاري</dt><dd>{currentChoice.label}</dd></div>
+              <div><dt>{nameLabel}</dt><dd>{storeName.trim()}</dd></div>
+              <div><dt>رصيد الصندوق الافتتاحي</dt><dd>{openingCash.trim()} ر.ي</dd></div>
+            </dl>
+            <p className="smart-note">{currentChoice.detail}</p>
+            <p className="smart-muted">راجع الرصيد قبل الحفظ. سيُحفظ المحل على هذا الجهاز، ويظل الربط السحابي بانتظار الاتصال وفق النظام الحالي.</p>
+            {notice && <p className="smart-note" role="status" aria-live="polite">{notice}</p>}
+            {error && <p className="smart-error" role="alert">{error}</p>}
+            <div className="smart-actions"><button type="button" className="smart-back" disabled={saving} onClick={()=>moveTo(2)}><ArrowRight size={18}/> رجوع</button><button type="button" disabled={saving || !validDetails || !activityChosen} className="smart-primary ui-button ui-button-primary" onClick={save}>{saving ? 'جارٍ حفظ المحل...' : 'حفظ المحل والدخول'}</button></div>
+          </>}
+          <p className="smart-draft" role="status">{draftSaved ? 'تم حفظ مسودة الإعداد على هذا الجهاز' : 'المسودة الحالية غير محفوظة — تحقق من البيانات أو التخزين المحلي'}</p>
+        </div>
       </div>
     </main>
   )

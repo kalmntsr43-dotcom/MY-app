@@ -21,13 +21,14 @@ function memoryStorage(): Storage {
 describe('مسودة إعداد المحل', () => {
   it('يحفظ ويستعيد بيانات الإعداد محلياً', () => {
     const storage = memoryStorage()
-    saveFirstRunDraft({ storeId: 'local-store-1', idempotencyKey: 'setup-key-1', storeName: 'بقالة النور', activity: 'grocery', openingCash: '١٥٠٠' }, storage)
+    saveFirstRunDraft({ storeId: 'local-store-1', idempotencyKey: 'setup-key-1', storeName: 'بقالة النور', activity: 'grocery', activityChosen: true, openingCash: '١٥٠٠' }, storage)
     expect(readFirstRunDraft(storage)).toMatchObject({
       version: 2,
       storeId: 'local-store-1',
       idempotencyKey: 'setup-key-1',
       storeName: 'بقالة النور',
       activity: 'grocery',
+      activityChosen: true,
       openingCash: '١٥٠٠',
     })
   })
@@ -44,6 +45,16 @@ describe('مسودة إعداد المحل', () => {
       version: 2, storeId: 's1', idempotencyKey: 'k1', storeName: 'محل', activity: 'unknown', openingCash: 'abc', savedAt: 'now',
     }))
     expect(readFirstRunDraft(storage)).toBeNull()
+  })
+
+  it('requires explicit activity confirmation in old and unselected drafts without changing identity', () => {
+    const storage = memoryStorage()
+    saveFirstRunDraft({ storeId: 'same-store', idempotencyKey: 'same-key', storeName: 'محل', activity: 'grocery', openingCash: '0', activityChosen: false }, storage)
+    expect(readFirstRunDraft(storage)).toMatchObject({ activityChosen: false, storeId: 'same-store', idempotencyKey: 'same-key' })
+    const old = JSON.parse(storage.getItem(FIRST_RUN_DRAFT_KEY)!)
+    delete old.activityChosen
+    storage.setItem(FIRST_RUN_DRAFT_KEY, JSON.stringify(old))
+    expect(readFirstRunDraft(storage)).toMatchObject({ activityChosen: false, activity: 'grocery', storeId: 'same-store', idempotencyKey: 'same-key' })
   })
 
   it('يمسح المسودة بعد اكتمال الإعداد', () => {

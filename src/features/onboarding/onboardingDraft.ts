@@ -8,6 +8,7 @@ export interface FirstRunDraft {
   idempotencyKey: string
   storeName: string
   activity: FirstRunActivity
+  activityChosen: boolean
   openingCash: string
   savedAt: string
 }
@@ -40,6 +41,8 @@ export function readFirstRunDraft(storage: DraftStorage): FirstRunDraft | null {
       idempotencyKey: typeof draft.idempotencyKey === 'string' && draft.idempotencyKey ? draft.idempotencyKey : crypto.randomUUID(),
       storeName: draft.storeName.slice(0, 160),
       activity: draft.activity as FirstRunActivity,
+      // Older drafts did not distinguish a default from an explicit choice. Require confirmation.
+      activityChosen: draft.activityChosen === true,
       openingCash: draft.openingCash.slice(0, 24),
       savedAt: draft.savedAt,
     }
@@ -49,7 +52,7 @@ export function readFirstRunDraft(storage: DraftStorage): FirstRunDraft | null {
 }
 
 export function saveFirstRunDraft(
-  value: Pick<FirstRunDraft, 'storeId' | 'idempotencyKey' | 'storeName' | 'activity' | 'openingCash'>,
+  value: Pick<FirstRunDraft, 'storeId' | 'idempotencyKey' | 'storeName' | 'activity' | 'openingCash'> & { activityChosen?: boolean },
   storage: DraftStorage,
 ): void {
   const draft: FirstRunDraft = {
@@ -58,6 +61,7 @@ export function saveFirstRunDraft(
     idempotencyKey: value.idempotencyKey,
     storeName: value.storeName.slice(0, 160),
     activity: value.activity,
+    activityChosen: value.activityChosen ?? false,
     openingCash: value.openingCash.slice(0, 24),
     savedAt: new Date().toISOString(),
   }
