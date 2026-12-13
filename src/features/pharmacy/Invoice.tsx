@@ -16,7 +16,7 @@ import {
 import type { Product } from '../../domain/types'
 import type { Line } from '../../data/pharmacyCloud'
 import { BarcodeScanner } from '../barcode/BarcodeScanner'
-import { Editor } from './Catalog'
+import { Editor } from './PharmacyCatalog'
 import { inventory, title, type Workspace } from './workspace'
 
 export function Invoice({ w, buy }: { w: Workspace; buy: boolean }) {
