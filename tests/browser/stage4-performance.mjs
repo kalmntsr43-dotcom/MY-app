@@ -1,6 +1,6 @@
 // Measure real input-to-render latency, not CSS duration or Playwright wait time.
 import assert from 'node:assert/strict'
-import {writeFile} from 'node:fs/promises'
+import {readFile,writeFile} from 'node:fs/promises'
 import {join} from 'node:path'
 import {pathToFileURL} from 'node:url'
 const {chromium}=await import(pathToFileURL(process.env.STAGE3_PLAYWRIGHT).href)
@@ -225,5 +225,54 @@ async function catalogWorkload(browser, size) {
     await page.waitForFunction(()=>document.querySelector('.quick-sale-line input[type=number]')?.value==='2')
     assert.equal(await line.count(),1)
     console.log('PERF10-SCANNER PASS '+JSON.stringify({size,readyMs}))
+    await movementReport(page,size)
   } finally { await page.close() }
+}
+
+// Separate from the 60 interaction sample. All additions are local synthetic
+// opening rows in a fresh browser context, with a foreign-store negative control.
+async function movementReport(page,size) {
+  await page.evaluate(async size=>{
+    const {db}=await import('/src/data/db.ts')
+    const {adenDateKey}=await import('/src/domain/ledger.ts')
+    const today=adenDateKey()
+    const time=new Date().toISOString()
+    const movements=Array.from({length:size},(_,i)=>({
+      id:'opening-'+i,storeId:'stage3-browser',createdAt:time,updatedAt:time,dateKey:today,
+      productId:i ? 'perf-'+i : 'stage3-product',type:'opening',quantityChange:5,
+      costImpact:500,carryingValueImpact:500,referenceId:'opening-'+i,
+    }))
+    await db.stockMovements.bulkAdd([...movements,{
+      ...movements[0],id:'other-movement',storeId:'foreign-perf10',productId:'foreign-control',
+    }])
+  },size)
+  const reports=page.locator('nav[aria-label="مسارات الاختبار"] a[href="/reports"]')
+  await reports.evaluate(el=>el.addEventListener('click',()=>{
+    window.reportStart=performance.now()
+  },{capture:true,once:true}))
+  await reports.click()
+  const settings=page.locator('button[aria-controls="report-display-options"]')
+  await settings.waitFor()
+  const loadMs=await page.evaluate(()=>Math.round(performance.now()-window.reportStart))
+  await settings.click()
+  await page.locator('#report-display-options input').check()
+  const region=page.getByRole('region',{name:/^جدول حركة المخزون حسب الصنف/})
+  const rows=region.locator('tbody > tr:has(td:nth-child(2))')
+  await rows.first().waitFor()
+  assert.equal(await rows.count(),50)
+  const first=await rows.first().innerText()
+  await region.getByRole('button',{name:'التالي',exact:true}).click()
+  assert.notEqual(await rows.first().innerText(),first)
+  assert.equal(await rows.count(),50)
+  const [download]=await Promise.all([
+    page.waitForEvent('download'),page.getByRole('button',{name:/تصدير CSV/}).click(),
+  ])
+  const csv=await readFile(await download.path(),'utf8')
+  const records=csv.split(/\r?\n/).filter(line=>line.startsWith('"حركة المخزون",'))
+  assert.equal(records.length,size)
+  assert.equal(new Set(records.map(line=>line.split(',')[1])).size,size)
+  assert.ok(records.every(line=>line.includes(',"1","5","500",')))
+  assert.ok(records.some(line=>line.includes('"PERF10-'+(size-1)+'"')))
+  assert.ok(!csv.includes('NOT-VISIBLE-FOREIGN'))
+  console.log('PERF10-REPORT PASS '+JSON.stringify({size,loadMs,visibleRows:50,csvRows:records.length}))
 }
