@@ -83,6 +83,65 @@ try{
  const local=await fresh.evaluate(async id=>{const {db}=await import('/src/data/db.ts');return db.stores.get(id)},store)
  assert.equal(local.id,store)
  console.log('PASS Stage 7: anonymous trial confirmed through real local email, password set, fresh device authenticates original UUID and preserved trial/store.')
+ // SEC02-003: use real local GoTrue recovery links and two distinct users.
+ // The links, passwords and JWTs are never printed or persisted as evidence.
+ phase='SEC02 recovery account switch'
+ const otherEmail='stage7-recovery-other-'+randomUUID()+'@example.test'
+ const otherPassword=randomUUID()+randomUUID()
+ const {user:other}=await must(service.auth.admin.createUser({email:otherEmail,password:otherPassword,email_confirm:true}))
+ const openRecovery=async()=>{
+  const recovery=await page()
+  const link=await must(service.auth.admin.generateLink({type:'recovery',email,options:{redirectTo:base}}))
+  const action=new URL(link.properties.action_link)
+  assert.equal(action.origin,process.env.API_URL,'recovery must use disposable local Auth')
+  assert.equal(action.pathname,'/auth/v1/verify')
+  try{await recovery.goto(action.href);await recovery.waitForURL(url=>url.origin===base)}
+  catch{throw new Error('Local recovery redirect did not complete; URL omitted.')}
+  await recovery.getByRole('heading',{name:'تعيين كلمة مرور جديدة',exact:true}).waitFor()
+  return recovery
+ }
+ const switched=await openRecovery()
+ const discarded=randomUUID()+randomUUID()
+ await switched.getByLabel('كلمة المرور الجديدة',{exact:true}).fill(discarded)
+ await switched.getByLabel('تأكيد كلمة المرور',{exact:true}).fill(discarded)
+ await switched.evaluate(async ({email,password})=>{
+  const {getSupabaseClient}=await import('/src/supabaseClient.ts')
+  const {error}=await getSupabaseClient().auth.signInWithPassword({email,password})
+  if(error)throw Error('Synthetic account switch failed')
+ },{email:otherEmail,password:otherPassword})
+ await switched.getByRole('heading',{name:'تعيين كلمة مرور جديدة',exact:true}).waitFor({state:'detached'})
+ assert.equal(await switched.getByRole('button',{name:'حفظ كلمة المرور',exact:true}).count(),0)
+ const switchedId=await switched.evaluate(async()=>{
+  const {getSupabaseClient}=await import('/src/supabaseClient.ts')
+  const {data,error}=await getSupabaseClient().auth.getUser()
+  if(error)throw Error('Synthetic identity lookup failed')
+  return data.user.id
+ })
+ assert.equal(switchedId,other.id)
+ const verifyPassword=async (address,secret,id)=>{
+  const independent=createClient(process.env.API_URL,process.env.ANON_KEY,{auth:{persistSession:false,autoRefreshToken:false}})
+  const {data,error}=await independent.auth.signInWithPassword({email:address,password:secret})
+  assert.equal(error,null,'synthetic credentials must remain valid')
+  assert.equal(data.user.id,id)
+ }
+ await verifyPassword(email,password,userId)
+ await verifyPassword(otherEmail,otherPassword,other.id)
+ phase='SEC02 real password recovery'
+ const recovery=await openRecovery()
+ const replacement=randomUUID()+randomUUID()
+ await recovery.getByLabel('كلمة المرور الجديدة',{exact:true}).fill(replacement)
+ await recovery.getByLabel('تأكيد كلمة المرور',{exact:true}).fill(replacement)
+ await recovery.getByRole('button',{name:'حفظ كلمة المرور',exact:true}).click()
+ await recovery.getByText('تم حفظ كلمة المرور. سجّل الخروج ثم ادخل بكلمة المرور الجديدة.',{exact:true}).waitFor()
+ assert.equal(await recovery.locator('.workspace-shell').count(),0,'recovery stays locked until explicit sign out')
+ await recovery.getByRole('button',{name:'تسجيل الخروج وإعادة الدخول',exact:true}).click()
+ await recovery.getByRole('button',{name:'دخول إلى حسابي',exact:true}).waitFor()
+ await verifyPassword(email,replacement,userId)
+ await verifyPassword(otherEmail,otherPassword,other.id)
+ assert.deepEqual(await must(service.from('account_access').select('user_id,trial_started_at,trial_days,subscription_until').eq('user_id',userId).single()),before)
+ assert.deepEqual(await must(service.from('stores').select('id,owner_user_id').eq('owner_user_id',userId)),shops)
+ console.log('PASS SEC02-003: real recovery links, account-switch invalidation, original actor password update and unchanged account/store identity.')
+
 }catch(error){
  // Never print email contents, confirmation URLs, or passwords.
  console.error('Stage 7 conversion failed at: '+phase)
