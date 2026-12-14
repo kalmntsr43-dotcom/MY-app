@@ -62,10 +62,11 @@ describe('تحسين كتالوج المتاجر غير المطاعم', () => {
 
   it('counts only active products and distinguishes low stock from zero stock', () => {
     expect(stockSource).toContain('products.filter(product => !product.archived)')
-    expect(stockSource).toContain('product.quantity > 0 && (variantParents.has(product.id) ? lowVariantParents.has(product.id) : product.quantity <= product.reorderLevel)')
+    expect(stockSource).toContain('!outIds.has(product.id) && (variantParents.has(product.id) ? lowVariantParents.has(product.id) : product.quantity <= product.reorderLevel)')
     expect(stockSource).toContain('variant.quantity <= variant.reorderLevel')
     expect(stockSource).toContain('filter(variant => !variant.archived)')
-    expect(stockSource).toContain('active.filter(product => product.quantity <= 0)')
+    expect(stockSource).toContain('variantParents.has(product.id) ? !availableVariantParents.has(product.id) : product.quantity <= 0')
+    expect(source).toContain('stockOverview.outIds.has(product.id) ?')
   })
 
   it('keeps the restaurant barcode scanner section in its original expanded layout', () => {
@@ -105,13 +106,17 @@ describe('ملخص الكتالوج عند عرض الأرشيف', () => {
   const variant = (productId: string, quantity: number, archived = false) => ({ productId, quantity, archived, reorderLevel: 2 })
   it('counts a low variant once without double counting the parent balance', () => {
     const result = summarizeCatalogStock([product('a', 10), product('b', 0), product('c', 1), product('d', 1, true)], [variant('a', 1), variant('a', 1), variant('b', 0), variant('d', 0)])
-    expect(result).toEqual({ active: 3, low: 2, out: 1, archived: 1, lowIds: new Set(['a', 'c']) })
+    expect(result).toEqual({ active: 3, low: 2, out: 1, archived: 1, lowIds: new Set(['a', 'c']), outIds: new Set(['b']) })
   })
   it('ignores archived variants and falls back to the parent threshold', () => {
     const result = summarizeCatalogStock([product('a', 10), product('b', 2)], [variant('a', 0, true), variant('b', 0, true)])
     expect(result.lowIds).toEqual(new Set(['b']))
   })
+  it('keeps sellable stock visible even when another option has a deficit', () => {
+    const result = summarizeCatalogStock([product('a', -2), product('b', -1)], [variant('a', 3), variant('a', -5), variant('b', -1)])
+    expect(result).toEqual({active:2,low:1,out:1,archived:0,lowIds:new Set(['a']),outIds:new Set(['b'])})
+  })
   it('returns empty counts for an empty catalog', () => {
-    expect(summarizeCatalogStock([], [])).toEqual({ active: 0, low: 0, out: 0, archived: 0, lowIds: new Set() })
+    expect(summarizeCatalogStock([], [])).toEqual({ active: 0, low: 0, out: 0, archived: 0, lowIds: new Set(), outIds: new Set() })
   })
 })
