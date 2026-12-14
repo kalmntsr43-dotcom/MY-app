@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { buildStoreReport, getPreviousReportRange, type ReportPeriod, type ReportRange } from '../../domain/reports'
 import { adenDateKey } from '../../domain/ledger'
+import { useBusinessDay } from '../../components/useBusinessDay'
 import { loadEmployeeCloudBundle } from '../../data/employeeCloud'
 import type { Store } from '../../domain/types'
 
@@ -21,9 +22,11 @@ export function useReportSnapshot(store: Store) {
   const [actionErrorState, setActionErrorState] = useState<{ key: string; message: string } | null>(null)
   const [refreshKey, setRefreshKey] = useState(0)
   const [visibleTrend, setVisibleTrend] = useState({ sales: true, expenses: true, profit: false })
+  const dayKey = useBusinessDay()
+  const reportDay = period === 'custom' ? customRange.end : dayKey
   const customStart = customRange.start
   const customEnd = customRange.end
-  const requestKey = [store.id, store.role, store.syncStatus ?? '', period, customStart, customEnd, refreshKey].join('|')
+  const requestKey = [store.id, store.role, store.syncStatus ?? '', period, customStart, customEnd, refreshKey, reportDay].join('|')
   const currentLoad = loadState?.key === requestKey ? loadState : null
   const report = currentLoad?.report ?? null
   const previousReport = currentLoad?.previousReport ?? null
@@ -43,7 +46,7 @@ export function useReportSnapshot(store: Store) {
         const current = await buildStoreReport(
           store.id,
           period,
-          new Date(),
+          period === 'custom' ? new Date() : new Date(reportDay + 'T12:00:00+03:00'),
           period === 'custom' ? { start: customStart, end: customEnd } : undefined,
           payroll,
         )
@@ -81,7 +84,7 @@ export function useReportSnapshot(store: Store) {
     }
     void load()
     return () => { active = false }
-  }, [requestKey, store.id, store.role, store.syncStatus, store.activity, period, customStart, customEnd, refreshKey])
+  }, [requestKey, store.id, store.role, store.syncStatus, store.activity, period, customStart, customEnd, refreshKey, reportDay])
 
   return { period, setPeriod, customRange, setCustomRange, report, previousReport, comparisonUnavailable, loading, error, setError, setRefreshKey, visibleTrend, setVisibleTrend, requestKey }
 }
