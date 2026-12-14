@@ -309,7 +309,32 @@ try {
     await view.getByLabel('إظهار التفاصيل المالية والمخزون المتقدمة').check()
     await view.getByRole('link',{name:'اختبار الرئيسية',exact:true}).click()
     await view.waitForFunction(()=>document.querySelector('.dashboard-advanced-details')?.open===true)
+    // Isolated report-only fixture: all nine signed movement types, with an
+    // unrelated store's movement to verify that neither table leaks its data.
+    await view.evaluate(async()=>{
+      const {db}=await import('/src/data/db.ts')
+      const {adenDateKey}=await import('/src/domain/ledger.ts')
+      const timestamp=new Date().toISOString()
+      const base={storeId:'stage3-browser',createdAt:timestamp,updatedAt:timestamp,dateKey:adenDateKey()}
+      await db.products.put({...base,id:'rep08-product',name:'صنف اختبار التقرير',quantity:10,stockValue:1000,lastKnownCost:100,unit:'piece',unitsPerCarton:1,retailPrice:150,wholesalePrice:130,reorderLevel:0,archived:false})
+      await db.productVariants.put({...base,id:'rep08-variant',productId:'rep08-product',size:'M',color:'أزرق',quantity:10,stockValue:1000,unitCost:100,retailPrice:150,wholesalePrice:130,reorderLevel:0,archived:false})
+      const movements={opening:10,purchase:5,sale:-3,sale_return:2,purchase_return:-1,damage:-2,count:1,sale_cancel:3,purchase_cancel:-5}
+      await db.stockMovements.bulkPut(Object.entries(movements).map(([type,quantityChange])=>({...base,id:'rep08-'+type,productId:'rep08-product',variantId:'rep08-variant',type,quantityChange,costImpact:quantityChange*100,referenceId:'rep08-ref-'+type})))
+      await db.stockMovements.put({...base,storeId:'rep08-foreign-store',id:'rep08-foreign',productId:'rep08-product',variantId:'rep08-variant',type:'purchase',quantityChange:999,costImpact:99900,referenceId:'rep08-foreign-ref'})
+    })
+    const beforeReport=await view.evaluate(()=>window.stage3Snapshot())
     await view.getByRole('link',{name:'اختبار التقارير',exact:true}).click()
+    const variants=view.getByRole('region',{name:'جدول حركة المخزون حسب الخيارات، قابل للتمرير أفقياً'})
+    const products=view.getByRole('region',{name:'جدول حركة المخزون حسب الصنف، قابل للتمرير أفقياً'})
+    for(const table of [products,variants]){
+      await table.waitFor()
+      assert.deepEqual(await table.getByRole('columnheader').allTextContents().then(c=>c.slice(1)),['افتتاحي','شراء','بيع','مرتجع بيع','مرتجع شراء','تالف','جرد','إلغاء بيع','إلغاء شراء','صافي التغير','أثر التكلفة'])
+      const row=table.getByRole('row').filter({hasText:'صنف اختبار التقرير'})
+      assert.deepEqual(await row.getByRole('cell').allTextContents().then(c=>c.slice(1,-1)),['10','5','-3','2','-1','-2','1','3','-5','10'])
+      assert.match(await row.getByRole('cell').last().innerText(),/1,000|1000/)
+    }
+    assert.deepEqual(await view.evaluate(()=>window.stage3Snapshot()),beforeReport,'Reading movement reports must not mutate business records')
+    console.log('PASS REP08: product and variant movement tables reconcile all nine signed types and exclude a foreign store.')
     await view.getByRole('button',{name:'إعدادات التقرير'}).click()
     assert.equal(await view.getByLabel('عرض التفاصيل المالية والمخزون المتقدمة').isChecked(),true)
     await view.getByLabel('عرض التفاصيل المالية والمخزون المتقدمة').uncheck()
