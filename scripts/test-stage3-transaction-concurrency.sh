@@ -190,3 +190,38 @@ grep -q 'inventory_day_closed' "$ERR"
 counts="$(psql -X "$DB_URL" -v ON_ERROR_STOP=1 -qAt -c "select (select balance from public.customers where id='$DEBT_CUSTOMER'),(select count(*) from public.debts where store_id='$DEBT_STORE'),(select count(*) from public.sync_entity_mappings where store_id='$DEBT_STORE' and entity_type='debt'),(select count(*) from public.sync_event_receipts where store_id='$DEBT_STORE' and event_key='db01-late-debt-race');")"
 [[ "$counts" == '0|0|0|0' ]] || { echo "FAIL: late debt partial writes: $counts"; exit 1; }
 echo 'PASS: DB01 concurrent close rejects late opening debt without balance, mapping or receipt changes.'
+
+
+# DB01-006: different device event keys race to post the same supplier reference.
+REF_STORE="$(uuid)"
+REF_SUPPLIER="$(uuid)"
+REF_PRODUCT="$(uuid)"
+REF_PURCHASE_A="$(uuid)"
+REF_PURCHASE_B="$(uuid)"
+REF_DEBT_A="$(uuid)"
+REF_DEBT_B="$(uuid)"
+REF_LINE_A="$(uuid)"
+REF_LINE_B="$(uuid)"
+psql -X "$DB_URL" -v ON_ERROR_STOP=1 -q <<SQL
+insert into public.stores(id,owner_user_id,name,activity) values ('$REF_STORE','$USER_ID','DB01 reference race','mixed');
+insert into public.suppliers(id,store_id,name,balance) values ('$REF_SUPPLIER','$REF_STORE','Supplier',0);
+insert into public.products(id,store_id,name,unit,quantity,stock_value,last_known_cost,retail_price) values ('$REF_PRODUCT','$REF_STORE','Item','piece',0,0,0,150);
+SQL
+reference_sql() {
+  printf "select public.apply_purchase_reference_sync_event('%s','%s','%s',date '2026-12-08',100,0,100,'%s',jsonb_build_array(jsonb_build_object('line_id','%s','product_id','%s','quantity',1,'entered_quantity',1,'entered_unit','piece','unit_cost',100,'line_total',100)),'%s','%s');" "$REF_STORE" "$1" "$2" "$4" "$3" "$REF_PRODUCT" "$REF_SUPPLIER" "$5"
+}
+: >"$OUT"
+hold_sql "$(reference_sql "$REF_PURCHASE_A" "$REF_DEBT_A" "$REF_LINE_A" 'db01-ref-device-a' 'INV-٠٠١')" &
+pid=$!
+wait_marker
+if run_sql "$(reference_sql "$REF_PURCHASE_B" "$REF_DEBT_B" "$REF_LINE_B" 'db01-ref-device-b' 'ＩＮＶ-001')" >"$ERR" 2>&1; then
+  wait "$pid"
+  echo 'FAIL: duplicate supplier invoice accepted by concurrent device' >&2
+  exit 1
+fi
+wait "$pid"
+grep -q 'supplier_invoice_reference_conflict' "$ERR"
+counts="$(psql -X "$DB_URL" -v ON_ERROR_STOP=1 -qAt -c "select (select count(*) from public.purchases where store_id='$REF_STORE'),(select quantity from public.products where id='$REF_PRODUCT'),(select balance from public.suppliers where id='$REF_SUPPLIER'),(select count(*) from public.debts where store_id='$REF_STORE'),(select count(*) from public.sync_entity_mappings where store_id='$REF_STORE' and source_event_key='db01-ref-device-b');")"
+[[ "$counts" == '1|1|100|1|0' ]] || { echo "FAIL: duplicate supplier invoice partial writes: $counts"; exit 1; }
+run_sql "$(reference_sql "$REF_PURCHASE_A" "$REF_DEBT_A" "$REF_LINE_A" 'db01-ref-device-a' 'inv-001')" >/dev/null
+echo 'PASS: DB01 independent device supplier-reference race rejected duplicate and legitimate replay preserved.'

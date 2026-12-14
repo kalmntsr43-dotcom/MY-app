@@ -270,6 +270,15 @@ try {
     },newProduct.id)
     assert.equal(stocked.quantity,3)
     assert.equal(stocked.stockValue,150)
+    const invoiceSearch=importedPage.getByRole('searchbox',{name:'بحث برقم فاتورة المورد'})
+    await invoiceSearch.fill('ＩＭＰ-٠٠١')
+    assert.equal(await importedPage.locator('.purchase-record').count(),1)
+    assert.match(await importedPage.locator('.purchase-record').innerText(),/IMP-001/)
+    await invoiceSearch.fill('missing-invoice')
+    await importedPage.getByText('لا توجد فاتورة مطابقة للرقم',{exact:true}).waitFor()
+    await invoiceSearch.fill('')
+    assert.equal(await importedPage.locator('.purchase-record').count(),newPosted.purchases.length)
+    assert.deepEqual(await snap(),newPosted,'Invoice lookup must not mutate any ledger rows')
     console.log('Imported invoice review, commit, inventory and cash reconciliation, duplicate reference guard and zero-stock inline definition passed.')
   }finally{await importedContext.close()}
 

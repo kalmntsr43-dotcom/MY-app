@@ -88,6 +88,9 @@ export function PurchasesScreen({ store }: Props) {
   const load = useCallback(() => loadPurchaseSnapshot(store.id), [store.id])
   const { data: { products, suppliers, purchases }, loading, loadError, reload } = useReadSnapshot(store.id, emptySnapshot, load, 'تعذر تحميل بيانات المشتريات')
   const [supplierId, setSupplierId] = useState('')
+  const [invoiceSearch,setInvoiceSearch]=useState('')
+  const invoiceQuery=normalizeSupplierInvoiceReference(invoiceSearch)
+  const visiblePurchases=invoiceQuery?purchases.filter(p=>Boolean(p.supplierInvoiceReference)&&normalizeSupplierInvoiceReference(p.supplierInvoiceReference??'').includes(invoiceQuery)):purchases
   const [importReference,setImportReference]=useState('')
   const [importSupplier,setImportSupplier]=useState('')
   const [importTotal,setImportTotal]=useState<number|null>(null)
@@ -638,14 +641,15 @@ export function PurchasesScreen({ store }: Props) {
           <h2 className="font-bold text-ds-ink dark:text-slate-100">سجل فواتير الشراء</h2>
           <div className="flex items-center gap-2"><span className="text-xs text-slate-500">{purchases.length} فاتورة</span><button type="button" onClick={() => void reload()} className="ui-button ui-button-secondary text-xs">تحديث السجل</button></div>
         </div>
-        {purchases.length === 0 ? (
+        <label className="mb-3 block text-sm text-[var(--ds-muted)]">بحث برقم فاتورة المورد<input type="search" aria-label="بحث برقم فاتورة المورد" className="ui-field mt-1 w-full" placeholder="رقم الفاتورة" value={invoiceSearch} onChange={event=>setInvoiceSearch(event.target.value)} /></label>
+        {visiblePurchases.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-6 text-center">
-            <p className="font-bold text-slate-700">لم تسجل أي فاتورة شراء بعد</p>
-            <p className="mt-1 text-sm text-slate-500">بعد إضافة الأصناف أعلاه، اجمعها في فاتورة واحدة لتحديث المخزون وحساب المورد والصندوق.</p>
+            <p className="font-bold text-slate-700">{invoiceQuery?'لا توجد فاتورة مطابقة للرقم':'لم تسجل أي فاتورة شراء بعد'}</p>
+            {!invoiceQuery&&<p className="mt-1 text-sm text-slate-500">بعد إضافة الأصناف أعلاه، اجمعها في فاتورة واحدة لتحديث المخزون وحساب المورد والصندوق.</p>}
           </div>
         ) : (
           <div className="space-y-2">
-            {purchases.slice(0, 20).map((purchase) => (
+            {visiblePurchases.slice(0, 20).map((purchase) => (
               <article key={purchase.id} className="purchase-record rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-ds-surface-soft">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>

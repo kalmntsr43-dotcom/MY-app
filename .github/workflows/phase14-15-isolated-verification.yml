@@ -9,6 +9,7 @@ on:
       - 'supabase/migrations/**'
       - 'scripts/phase14/**'
       - 'scripts/phase15/**'
+      - 'scripts/test-pharmacy-concurrency.sh'
       - '.github/workflows/phase14-15-isolated-verification.yml'
   pull_request:
     branches:
@@ -222,6 +223,21 @@ jobs:
             echo "## Phase 14/15 verification"
             tail -n 80 "$LOG"
           } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Run pharmacy last-pack race in a separate disposable database
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          mapfile -t dbs < <(docker ps --filter 'name=^/supabase_db_' --format '{{.ID}}')
+          test "${#dbs[@]}" -eq 1
+          db="${dbs[0]}"
+          # Use the local container socket, not a production endpoint. The
+          # original pharmacy harness still enforces its reserved DB prefix.
+          docker exec "$db" psql -U postgres -d postgres -X -v ON_ERROR_STOP=1 \
+            -c 'CREATE DATABASE pharmacy_test_ci TEMPLATE phase14_test_ci'
+          docker exec -i -e PGHOST=/var/run/postgresql -e PGUSER=postgres \
+            -e PGDATABASE=pharmacy_test_ci "$db" bash -s \
+            < scripts/test-pharmacy-concurrency.sh | tee "$PHASE14_EVIDENCE_DIR/pharmacy-concurrency.log"
 
       - name: Upload verification evidence
         if: always()
