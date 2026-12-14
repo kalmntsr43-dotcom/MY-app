@@ -40,3 +40,17 @@ export function setMotionEnabled(enabled: boolean) {
   try { localStorage.setItem('daftar-display-motion', value) } catch { /* session only */ }
   window.dispatchEvent(new Event(appearanceChange))
 }
+
+const reducedMotionQuery = '(prefers-reduced-motion: reduce)'
+
+function subscribeReducedMotion(listener: () => void) {
+  const media = window.matchMedia(reducedMotionQuery)
+  media.addEventListener('change', listener)
+  return () => media.removeEventListener('change', listener)
+}
+
+// The system accessibility setting takes precedence over decorative animation.
+// Keep the stored app preference separate so changing the OS never overwrites it.
+export function useSystemReducedMotion() {
+  return useSyncExternalStore(subscribeReducedMotion, () => window.matchMedia(reducedMotionQuery).matches, () => true)
+}
