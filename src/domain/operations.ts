@@ -3,7 +3,7 @@ import { db } from '../data/db'
 import { enqueueSyncEvent } from '../data/syncOutbox'
 import { adenDateKey } from './ledger'
 import { isPostingDateClosed } from './closing'
-import { proportionalAllocation } from './money'
+import { proportionalAllocation, sumSafeIntegers, subtractSafeIntegers } from './money'
 import { buildStoreReport } from './reports'
 import { allocateStockCost, calculateLastKnownCost, calculatePerKilogramLineTotal, normalizeStockQuantity } from './quantity'
 import type {
@@ -589,8 +589,7 @@ export async function createPurchase(input: PurchaseInput): Promise<Purchase> {
   for (const line of input.lines) {
     if (!Number.isSafeInteger(line.quantity) || line.quantity <= 0) throw new Error('كمية الشراء يجب أن تكون عدداً صحيحاً موجباً')
     if (!Number.isSafeInteger(line.unitCost) || line.unitCost < 0) throw new Error('تكلفة الشراء غير صحيحة')
-    const expectedLineTotal = line.unit === 'gram' ? calculatePerKilogramLineTotal(line.quantity, line.unitCost) : line.quantity * line.unitCost
-    if (!Number.isSafeInteger(expectedLineTotal) || (line.lineTotal !== undefined && line.lineTotal !== expectedLineTotal)) throw new Error('إجمالي سطر الشراء غير صحيح')
+    if (line.lineTotal !== undefined && (!Number.isSafeInteger(line.lineTotal) || line.lineTotal < 0)) throw new Error('إجمالي سطر الشراء غير صحيح')
   }
 
   return db.transaction('rw', [db.dayCloses, db.operations, db.products, db.productVariants, db.stores, db.purchases, db.suppliers, db.debts, db.cashAccounts, db.cashMovements, db.stockMovements, db.syncOutbox], async () => {
@@ -601,14 +600,16 @@ export async function createPurchase(input: PurchaseInput): Promise<Purchase> {
       const sameLines = existing.lines.length === input.lines.length && await Promise.all(existing.lines.map(async (stored, index) => {
         const requested = input.lines[index]
         const product = await db.products.get(requested.productId)
-        const requestedLineTotal = requested.lineTotal ?? (requested.unit === 'gram' ? calculatePerKilogramLineTotal(requested.quantity, requested.unitCost) : requested.quantity * requested.unitCost)
+        const resolvedUnit = requested.unit ?? product?.unit
+        const calculatedTotal = resolvedUnit === 'gram' ? calculatePerKilogramLineTotal(requested.quantity, requested.unitCost) : requested.quantity * requested.unitCost
+        const requestedLineTotal = requested.lineTotal ?? calculatedTotal
         return Boolean(product) &&
           stored.productId === requested.productId &&
           stored.variantId === requested.variantId &&
           stored.enteredQuantity === requested.quantity &&
           stored.enteredUnit === (requested.unit ?? product!.unit) &&
           stored.unitCost === requested.unitCost &&
-          stored.lineTotal === requestedLineTotal
+          stored.lineTotal === requestedLineTotal && requestedLineTotal === calculatedTotal
       })).then((matches) => matches.every(Boolean))
       if (!sameLines ||
           existing.supplierId !== input.supplierId ||
@@ -624,7 +625,15 @@ export async function createPurchase(input: PurchaseInput): Promise<Purchase> {
 
     const dateKey = operationDate
     if(normalizedReference && await db.purchases.where('storeId').equals(input.storeId).filter(p=>p.supplierId===input.supplierId&&p.supplierInvoiceReferenceNormalized===normalizedReference).first())throw new Error('رقم فاتورة المورد مسجل بالفعل')
-    const lineTotals = input.lines.map((line) => line.unit === 'gram' ? calculatePerKilogramLineTotal(line.quantity, line.unitCost) : line.quantity * line.unitCost)
+    const lineTotals = await Promise.all(input.lines.map(async (line) => {
+      const product = await db.products.get(line.productId)
+      if (!product) throw new Error('صنف غير موجود')
+      if (product.storeId !== input.storeId) throw new Error('الصنف لا ينتمي لهذا المحل')
+      const unit = line.unit ?? product.unit
+      const total = unit === 'gram' ? calculatePerKilogramLineTotal(line.quantity, line.unitCost) : line.quantity * line.unitCost
+      if (!Number.isSafeInteger(total) || (line.lineTotal !== undefined && line.lineTotal !== total)) throw new Error('إجمالي سطر الشراء غير صحيح')
+      return total
+    }))
     const total = lineTotals.reduce((sum, amount) => sum + amount, 0)
     if (lineTotals.some((amount) => !Number.isSafeInteger(amount)) || !Number.isSafeInteger(total)) throw new Error('إجمالي فاتورة الشراء يتجاوز الحد المالي المسموح')
     const paidTotal = input.cashPaid + input.creditPaid
@@ -634,6 +643,13 @@ export async function createPurchase(input: PurchaseInput): Promise<Purchase> {
       const supplier = await db.suppliers.get(input.supplierId)
       if (!supplier) throw new Error('المورد غير موجود')
       if (supplier.storeId !== input.storeId) throw new Error('المورد لا ينتمي لهذا المحل')
+      if (input.creditPaid > 0) {
+        const debts = await db.debts.where('storeId').equals(input.storeId)
+          .filter(debt => debt.partyType === 'supplier' && debt.partyId === supplier.id).toArray()
+        if (debts.some(debt => !Number.isSafeInteger(debt.remainingAmount) || debt.remainingAmount < 0 || debt.settled !== (debt.remainingAmount === 0))) throw new Error('سجلات دين المورد غير صالحة')
+        const outstanding = sumSafeIntegers(debts.map(debt => debt.remainingAmount))
+        if (supplier.balance !== outstanding) throw new Error('رصيد المورد لا يطابق إجمالي الدين المستحق؛ أوقفنا الشراء الآجل لحماية الحسابات')
+      }
     }
 
     const persistedLines: PurchaseLine[] = []
@@ -1630,7 +1646,7 @@ export async function recordDamage(input: DamageInput): Promise<DamageRecord> {
     if (!Number.isSafeInteger(resultingQuantity)) throw new Error('كمية المخزون تتجاوز الحد المسموح')
     const carryingValueRemoved = Math.min(stockValue, knownCost)
     if (variant) {
-      variant.quantity -= input.quantity
+      variant.quantity = subtractSafeIntegers(variant.quantity, input.quantity, 'كمية مخزون الخيار تتجاوز الحد الحسابي الآمن')
       variant.stockValue = Math.max(0, variant.stockValue - carryingValueRemoved)
       if (variant.quantity <= 0) variant.stockValue = 0
       variant.updatedAt = new Date().toISOString()
@@ -1743,7 +1759,7 @@ export async function recordStockCount(input: StockCountInput): Promise<StockCou
         !Number.isSafeInteger(lastCost) || lastCost < 0 || (systemQuantity <= 0 && currentStockValue !== 0)) {
       throw new Error('بيانات مخزون الصنف أو الخيار غير صالحة للجرد')
     }
-    const difference = input.actualQuantity - systemQuantity
+    const difference = subtractSafeIntegers(input.actualQuantity, systemQuantity, 'فرق كمية الجرد يتجاوز الحد الحسابي الآمن')
     let costImpact = 0
     let nextStockValue = currentStockValue
     if (difference > 0) {
@@ -1774,8 +1790,10 @@ export async function recordStockCount(input: StockCountInput): Promise<StockCou
       variant.unitCost = input.actualQuantity > 0 && nextStockValue > 0 ? Math.floor(nextStockValue / input.actualQuantity) : variant.unitCost
       variant.updatedAt = new Date().toISOString()
       await db.productVariants.put(variant)
-      product.quantity += difference
-      product.stockValue = Math.max(0, product.stockValue + costImpact)
+      product.quantity = sumSafeIntegers([product.quantity, difference], 'كمية المخزون تتجاوز الحد الحسابي الآمن')
+      const parentValue = sumSafeIntegers([product.stockValue, costImpact], 'قيمة المخزون تتجاوز الحد الحسابي الآمن')
+      if (parentValue < 0) throw new Error('قيمة مخزون المنتج لا تطابق الخيار')
+      product.stockValue = parentValue
     } else {
       product.quantity = input.actualQuantity
       product.stockValue = nextStockValue
