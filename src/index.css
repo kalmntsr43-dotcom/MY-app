@@ -1848,6 +1848,14 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
   .ui-depth-icon::before { display:none; }
   .ui-depth-icon svg { filter:none; }
 }
+/* Focused skip target remains below the measured sticky header. */
+#workspace-content[tabindex="-1"] {
+  scroll-margin-block-start:calc(var(--workspace-header-height,68px) + 8px);
+}
+#workspace-content[tabindex="-1"]:focus-visible {
+  outline:2px solid var(--control-focus);
+  outline-offset:-2px;
+}
 #workspace-content :where(section[id][tabindex="-1"],div[id][tabindex="-1"],details[id][tabindex="-1"]) {
   scroll-margin-block-start:calc(var(--workspace-header-height,68px) + 16px);
 }
