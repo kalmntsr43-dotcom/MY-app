@@ -76,6 +76,16 @@ describe('phase 5 — settings center and access boundaries', () => {
     expect(settings).toContain('if (fileRef.current) fileRef.current.value =')
   })
 
+  it('SYNC07 exposes unresolved local operations and distinguishes sync from device recovery', () => {
+    expect(settings).toContain("db.operationIntents.where('storeId').equals(store.id).count()")
+    expect(settings).toContain("إقرار نتائجها")
+    expect(settings).toContain("(summary?.total ?? 0) > 0 || (intentCount ?? 0) > 0")
+    expect(settings).toContain('قد تفقد ما لم يصل إلى الخادم')
+    expect(settings).toContain('المزامنة ليست نسخة احتياطية مستقلة')
+    expect(settings).toContain('نسخة استعادة الجهاز نفسه لا تُستورد على جهاز مختلف')
+    expect(settings).toContain('setIntentCount(null); setFailed(true)')
+  })
+
   it('uses shared theme-aware primary controls in settings', () => {
     expect(settings).not.toContain('teal-')
     expect(settings).not.toContain('#0B6B65')
