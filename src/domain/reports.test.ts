@@ -655,6 +655,18 @@ it('recognizes legacy restaurant orders without sourceType and excludes their me
   expect(report.restaurantSummary).toMatchObject({ invoiceCount: 1, grossSales: 300, netSales: 300 })
   expect(report.profitAvailable).toBe(false)
   expect(report.productQuantities).toEqual([])
+  expect(report.hasUnknownCosts).toBe(true)
+  expect(report.dailyTrend[0]).toMatchObject({restaurantGrossSales:300,inventoryGrossSales:0,restaurantNetSales:300,inventoryNetSales:0,profitAvailable:false,profit:0})
+
+  // FIN03-007: a cancellation in a later period, with only the legacy
+  // restaurantOrderId discriminator, must not fabricate a retail loss.
+  await db.sales.update('legacy-restaurant-sale',{status:'cancelled',restaurantCancelledDateKey:'2026-12-07'})
+  const reversal=await buildStoreReport('s1','custom',new Date(),{start:'2026-12-07',end:'2026-12-07'})
+  expect(reversal).toMatchObject({sales:-300,profit:0,profitAvailable:false,hasUnknownCosts:true,unknownCostSalesTotal:-300,cancelledSalesAmount:300})
+  expect(reversal.dailyTrend[0]).toMatchObject({restaurantReturns:300,inventoryReturns:0,restaurantNetSales:-300,inventoryNetSales:0,profitAvailable:false,profit:0})
+  expect(reversal.productQuantities).toEqual([])
+  const historic=await buildStoreReport('s1','custom',new Date(),{start:'2026-12-06',end:'2026-12-06'})
+  expect(historic.dailyTrend[0]).toEqual(report.dailyTrend[0])
 })
 
 
