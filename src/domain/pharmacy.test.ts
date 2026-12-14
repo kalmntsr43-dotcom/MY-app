@@ -169,6 +169,7 @@ describe('Pharmacy catalog and dispensing', () => {
     expect(() => allocate(product, [first], today, 1, 30, scan)).toThrow(/التسلسلي/)
     expect(() => allocate(product, [earlier, pack], today, 1, 30, scan)).toThrow(/التسلسلي/)
     expect(allocate(product, [first, pack], today, 1, 30, scan)).toEqual([{ lot: pack.id, quantity: 30 }])
+    expect(() => allocate(product, [lot], today, 1, 30, scan)).toThrow('الرقم التسلسلي غير مسجل')
   })
   it('searches comparable products by all pharmacy keys', () => {
     const item = {
