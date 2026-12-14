@@ -1,4 +1,4 @@
-import type { Product, SaleQuantityUnit } from '../../domain/types'
+import type { Product, ProductVariant, SaleQuantityUnit } from '../../domain/types'
 
 export interface ProductBarcodeMatch {
   product: Product
@@ -46,6 +46,20 @@ export function createProductBarcodeLookup(products: readonly Product[]): (rawCo
     if (legacyCode !== unitCode) add(legacyCode, match)
   }
   return rawCode => (index.get(rawCode.trim()) ?? []).map(match => ({ ...match }))
+}
+
+/** Keep variant collisions intact, including variants with a missing parent,
+ * so the existing scanner ambiguity guard can still reject ambiguous codes. */
+export function createVariantBarcodeLookup(variants: readonly ProductVariant[]): (rawCode: string) => readonly ProductVariant[] {
+  const index = new Map<string, ProductVariant[]>()
+  for (const variant of variants) {
+    const code = variant.barcode?.trim()
+    if (variant.archived || !code) continue
+    const matches = index.get(code)
+    if (matches) matches.push(variant)
+    else index.set(code, [variant])
+  }
+  return rawCode => [...(index.get(rawCode.trim()) ?? [])]
 }
 
 export function findProductBarcodeMatch(
