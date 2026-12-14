@@ -42,7 +42,7 @@ export function calculateEmployeeWage(
   return Number(amount);
 }
 
-export function summarizeEmployeeLedger(rows: EmployeeLedgerEntry[]): EmployeeBalance {
+function validateEmployeeLedger(rows: EmployeeLedgerEntry[]): Map<string, EmployeeLedgerEntry> {
   const byId = new Map(rows.map((row) => [row.id, row]));
   if (byId.size !== rows.length || rows.some(row => !validMoney(row.amountYer) ||
       !Number.isSafeInteger(row.payableDelta) || !Number.isSafeInteger(row.advanceBalanceDelta))) {
@@ -63,6 +63,11 @@ export function summarizeEmployeeLedger(rows: EmployeeLedgerEntry[]): EmployeeBa
     }
     reversed.add(original.id);
   }
+  return byId
+}
+
+export function summarizeEmployeeLedger(rows: EmployeeLedgerEntry[]): EmployeeBalance {
+  const byId = validateEmployeeLedger(rows)
 
   // Use exact totals, not order-dependent floating point additions. Historical
   // rows are read as stored; no amounts are rounded or rewritten.
@@ -117,9 +122,9 @@ export function summarizeEmployeeLedger(rows: EmployeeLedgerEntry[]): EmployeeBa
 /** Period payroll expense, using complete ledger history to resolve reversals. */
 export function calculatePeriodPayrollExpense(rows: EmployeeLedgerEntry[], storeId: string, start: string, end: string): number {
   const scoped = rows.filter(row => row.storeId === storeId)
-  if (new Set(scoped.map(row => row.id)).size !== scoped.length || scoped.some(row => !validMoney(row.amountYer) || !Number.isSafeInteger(row.payableDelta) || !Number.isSafeInteger(row.advanceBalanceDelta))) throw new Error('بيانات سجل الأجور غير صالحة أو مكررة.')
-  summarizeEmployeeLedger(scoped)
-  const byId = new Map(scoped.map(row => [row.id, row]))
+  // Validate all reversal references, but do not require unrelated all-time
+  // store-wide totals to fit into the integer domain of the requested period.
+  const byId = validateEmployeeLedger(scoped)
   return sumSafeIntegers(scoped.filter(row => row.dateKey >= start && row.dateKey <= end).map(row => {
     const source = row.movementType === 'reversal' ? byId.get(row.reversalOfId!)! : row
     const sign = row.movementType === 'reversal' ? -1 : 1
