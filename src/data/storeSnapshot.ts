@@ -109,6 +109,7 @@ export async function downloadStoreSnapshot(
   }
 
   const rows: SnapshotRow[] = []
+  const seenEntities = new Map<string, Set<string>>()
   let cursor = 0
   let done = totalRows === 0
 
@@ -135,6 +136,12 @@ export async function downloadStoreSnapshot(
       if (row.ordinal !== cursor + 1) {
         throw new Error('تسلسل صفحات الاستعادة غير مكتمل؛ أوقفنا الاستعادة لحماية البيانات.')
       }
+      const seenIds = seenEntities.get(row.entity_type) ?? new Set<string>()
+      if (seenIds.has(row.entity_id)) {
+        throw new Error('تحتوي لقطة المحل على سجل مكرر؛ أوقفنا الاستعادة لحماية البيانات.')
+      }
+      seenIds.add(row.entity_id)
+      seenEntities.set(row.entity_type, seenIds)
       rows.push(row)
       cursor = row.ordinal
     }
