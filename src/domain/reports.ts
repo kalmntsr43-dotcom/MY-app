@@ -265,7 +265,11 @@ async function buildReportFromSnapshot(storeId: EntityId, range: ReportRange, pa
   const profitBeforeExpenses = subtractSafeIntegers(inventoryNetSales, costOfGoods, 'الربح يتجاوز الحد الحسابي الآمن')
   const profitAfterExpenses = subtractSafeIntegers(profitBeforeExpenses, expenseTotal, 'الربح يتجاوز الحد الحسابي الآمن')
   const profit = subtractSafeIntegers(profitAfterExpenses, damageCost, 'الربح يتجاوز الحد الحسابي الآمن')
-  const profitAvailable = restaurantSummary.invoiceCount === 0 && restaurantSummary.returnCount === 0
+  const allPurchases = await db.purchases.where('storeId').equals(storeId).toArray()
+  // Check both invoice kinds before publishing any profit indicator. An
+  // unknown reversal date makes the affected historical range uncertifiable.
+  for (const purchase of allPurchases) cancellationDate('purchase', purchase)
+  const profitAvailable = unresolvedCancellations.size === 0 && restaurantSummary.invoiceCount === 0 && restaurantSummary.returnCount === 0
   const payrollExpense = payrollLedger === undefined ? null : calculatePeriodPayrollExpense(payrollLedger, storeId, range.start, range.end)
   const profitAfterPayroll = payrollExpense === null || !profitAvailable ? null : subtractSafeIntegers(profit, payrollExpense, 'الربح بعد الأجور يتجاوز الحد الحسابي الآمن')
   const payrollEmployees = payrollLedger === undefined ? [] : await db.employees.where('storeId').equals(storeId).toArray()
@@ -401,6 +405,7 @@ async function buildReportFromSnapshot(storeId: EntityId, range: ReportRange, pa
       .map(variant => ({ key: 'variant:' + variant.id, productId: variant.productId, variantId: variant.id, productName: productById.get(variant.productId)?.name ?? 'صنف محذوف', variantLabel: variantLabel(variant), quantity: variant.quantity, reorderLevel: variant.reorderLevel, shortage: variant.reorderLevel - variant.quantity })),
   ].sort((a, b) => b.shortage - a.shortage || a.productName.localeCompare(b.productName, 'ar') || a.variantLabel.localeCompare(b.variantLabel, 'ar'))
   const insights: Array<{ code: string; level: 'warning' | 'info'; title: string; detail: string }> = []
+  if (unresolvedCancellations.size > 0) insights.push({ code: 'unresolved_cancellations', level: 'warning', title: 'التقرير التاريخي غير مكتمل', detail: 'تعذر تحديد تاريخ عكس بعض الفواتير الملغاة؛ استُبعدت مؤقتاً ولا يمكن اعتماد الربح حتى مراجعة السجلات.' })
   if (profitAvailable && profit < 0) insights.push({ code: 'negative_profit', level: 'warning', title: 'الفترة سجلت خسارة تقديرية', detail: `الخسارة التقديرية قبل الأجور: ${Math.abs(profit).toLocaleString('en-US')} ر.ي.` })
   if (profitAvailable && profitAfterPayroll !== null && profitAfterPayroll < 0 && profit >= 0) insights.push({ code: 'payroll_turns_profit_negative', level: 'warning', title: 'الأجور تحول الربح إلى خسارة', detail: `النتيجة التقديرية بعد الأجور: ${Math.abs(profitAfterPayroll).toLocaleString('en-US')} ر.ي خسارة.` })
   if (cashBalance < 0) insights.push({ code: 'negative_cash_balance', level: 'warning', title: 'رصيد الصندوق الحالي سالب', detail: `الرصيد الحالي: ${cashBalance.toLocaleString('en-US')} ر.ي.` })
@@ -498,7 +503,6 @@ async function buildReportFromSnapshot(storeId: EntityId, range: ReportRange, pa
   const variantProfitability = Array.from(variantBuckets.values()).map(presentProfit)
     .sort((a, b) => b.grossProfit - a.grossProfit)
 
-  const allPurchases = await db.purchases.where('storeId').equals(storeId).toArray()
   const purchaseReversals: PurchaseReturn[] = []
   const purchases = allPurchases.filter(purchase => {
     const day = cancellationDate('purchase', purchase)
@@ -731,7 +735,7 @@ async function buildReportFromSnapshot(storeId: EntityId, range: ReportRange, pa
       netSales,
       restaurantNetSales,
       inventoryNetSales,
-      profitAvailable: bucket.restaurantGrossSales === 0 && bucket.restaurantReturns === 0,
+      profitAvailable: unresolvedCancellations.size === 0 && bucket.restaurantGrossSales === 0 && bucket.restaurantReturns === 0,
       netPurchaseAmount: subtractSafeIntegers(bucket.purchaseAmount, bucket.purchaseReturns, 'صافي المشتريات في المخطط غير صالح'),
       profit,
     }
