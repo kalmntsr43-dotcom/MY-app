@@ -51,7 +51,7 @@ export async function importSheet(file: File) {
 export function saveDefinitions(storeId: string, rows: Definition[]) {
   return db.transaction(
     'rw',
-    [db.stores, db.products, db.productVariants, db.stockMovements, db.syncOutbox],
+    [db.dayCloses, db.stores, db.products, db.productVariants, db.stockMovements, db.syncOutbox],
     async () => {
       const store = await db.stores.get(storeId)
       if (store?.activity !== 'pharmacy' || !['owner', 'manager'].includes(store.role))
