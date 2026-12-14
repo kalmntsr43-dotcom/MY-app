@@ -36,8 +36,15 @@ CREATE TABLE shop (id text PRIMARY KEY);
 CREATE TABLE invoice (id text PRIMARY KEY, shop_id text NOT NULL REFERENCES shop(id), amount integer NOT NULL CHECK(amount >= 0));
 INSERT INTO shop VALUES ('shop-a'), ('shop-b');
 INSERT INTO invoice VALUES ('invoice-a','shop-a',725), ('invoice-b','shop-b',190);
+-- Roles are cluster-global and deliberately provisioned in the isolated test
+-- cluster before restoring database-level grants and RLS policies.
+CREATE ROLE drill_shop_a NOLOGIN NOSUPERUSER NOBYPASSRLS;
+CREATE ROLE drill_shop_b NOLOGIN NOSUPERUSER NOBYPASSRLS;
+GRANT USAGE ON SCHEMA public TO drill_shop_a, drill_shop_b;
+GRANT SELECT ON invoice TO drill_shop_a, drill_shop_b;
 ALTER TABLE invoice ENABLE ROW LEVEL SECURITY;
-CREATE POLICY shop_a_only ON invoice FOR SELECT USING (shop_id='shop-a');
+CREATE POLICY shop_a_only ON invoice FOR SELECT TO drill_shop_a USING (shop_id='shop-a');
+CREATE POLICY shop_b_only ON invoice FOR SELECT TO drill_shop_b USING (shop_id='shop-b');
 SQL
 age-keygen -o "$work/identity.txt" 2>/dev/null
 export BACKUP_AGE_RECIPIENT="$(age-keygen -y "$work/identity.txt")"
@@ -54,4 +61,12 @@ restored_rows="$(PGDATABASE=restored_drill psql -X -At -v ON_ERROR_STOP=1 -c "$q
 [[ "$(PGDATABASE=restored_drill psql -X -At -c "SELECT relrowsecurity FROM pg_class WHERE oid='invoice'::regclass")" == t ]]
 [[ "$(PGDATABASE=restored_drill psql -X -At -c "SELECT count(*) FROM pg_policies WHERE tablename='invoice' AND policyname='shop_a_only'")" == 1 ]]
 [[ "$(PGDATABASE=restored_drill psql -X -At -c "SELECT count(*) FROM pg_constraint WHERE conrelid='invoice'::regclass AND contype='f'")" == 1 ]]
-echo 'PASS: real TLS PostgreSQL dump, age encryption/decryption, checksum, isolated restore, invoice IDs, amounts, foreign key and RLS policy. Synthetic data only.'
+# Validate behavior under actual non-owner roles, not merely policy metadata.
+for database in source_drill restored_drill; do
+  [[ "$(PGDATABASE="$database" psql -X -At -v ON_ERROR_STOP=1 -c "SET ROLE drill_shop_a; SELECT id FROM invoice ORDER BY id" | tail -n 1)" == invoice-a ]]
+  [[ "$(PGDATABASE="$database" psql -X -At -v ON_ERROR_STOP=1 -c "SET ROLE drill_shop_b; SELECT id FROM invoice ORDER BY id" | tail -n 1)" == invoice-b ]]
+  [[ "$(PGDATABASE="$database" psql -X -At -v ON_ERROR_STOP=1 -c "SET ROLE drill_shop_a; SELECT count(*) FROM invoice WHERE shop_id='shop-b'" | tail -n 1)" == 0 ]]
+  [[ "$(PGDATABASE="$database" psql -X -At -v ON_ERROR_STOP=1 -c "SET ROLE drill_shop_b; SELECT count(*) FROM invoice WHERE shop_id='shop-a'" | tail -n 1)" == 0 ]]
+  [[ "$(PGDATABASE="$database" psql -X -At -v ON_ERROR_STOP=1 -c "SELECT has_table_privilege('drill_shop_a','invoice','UPDATE') OR has_table_privilege('drill_shop_b','invoice','UPDATE')")" == f ]]
+done
+echo 'PASS: real TLS PostgreSQL dump, age encryption/decryption, checksum, isolated restore, invoice IDs, amounts, foreign key and RLS policy; two non-owner roles see only their own invoices before and after restore. Synthetic data only.'
