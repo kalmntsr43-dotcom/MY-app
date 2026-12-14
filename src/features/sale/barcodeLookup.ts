@@ -26,6 +26,28 @@ export function findProductBarcodeMatches(
   return matches
 }
 
+/** Index an immutable catalog snapshot once for repeated scanner reads.
+ * Preserve every ambiguous match, its order, and unit/legacy alias deduplication. */
+export function createProductBarcodeLookup(products: readonly Product[]): (rawCode: string) => ProductBarcodeMatch[] {
+  const index = new Map<string, ProductBarcodeMatch[]>()
+  function add(code: string | undefined, match: ProductBarcodeMatch) {
+    if (!code) return
+    const matches = index.get(code)
+    if (matches) matches.push(match)
+    else index.set(code, [match])
+  }
+  for (const product of products) {
+    if (product.archived) continue
+    if (product.unit === 'piece') add(product.cartonBarcode?.trim(), { product, unit: 'carton' })
+    const unitCode = product.unitBarcode?.trim()
+    const legacyCode = product.barcode?.trim()
+    const match: ProductBarcodeMatch = { product, unit: product.unit === 'gram' ? 'kilogram' : 'piece' }
+    add(unitCode, match)
+    if (legacyCode !== unitCode) add(legacyCode, match)
+  }
+  return rawCode => (index.get(rawCode.trim()) ?? []).map(match => ({ ...match }))
+}
+
 export function findProductBarcodeMatch(
   products: readonly Product[],
   rawCode: string,
