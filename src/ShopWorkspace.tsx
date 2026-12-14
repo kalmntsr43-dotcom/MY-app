@@ -643,7 +643,7 @@ export default function ShopWorkspace({ offlineAccess, onOfflineLock, accountAcc
               store.activity === 'pharmacy' && pharmacyPaths.has(location.pathname) && !(store.role === 'cashier' && location.pathname === '/') ?
                 <PharmacyScreen key={store.id + ':' + store.role} store={store} offline={Boolean(offlineAccess)} /> :
               <Routes key={store.id + ':' + store.role}>
-              <Route path="/" element={store.role === 'cashier' ? <Navigate to="/pos" replace /> : <HomeDashboard key={store.id} store={store} />} />
+              <Route path="/" element={store.role === 'cashier' ? <Navigate to="/pos" replace /> : <HomeDashboard key={store.id} store={store} offline={Boolean(offlineAccess)} />} />
               <Route path="/pos" element={store.activity === 'restaurant' ? <RestaurantScreen key={store.id} store={store} /> : <QuickSaleScreen store={store} />} />
               <Route path="/restaurant" element={<Navigate to="/pos" replace />} />
               <Route path="/products" element={<ProductsScreen store={store} />} />

@@ -78,7 +78,8 @@ try{
     }else{
       await dashboard.getByRole('heading',{name,exact:true}).waitFor()
       const hrefs=await dashboard.locator('.daily-gateway a[data-operation]').evaluateAll(nodes=>nodes.map(node=>node.getAttribute('href')))
-      assert.deepEqual(hrefs,activity==='restaurant'?['/pos','/debts#opening-debt','/debts#collect-payment','/purchases#purchase-items','/cash#record-expense','/reports','/returns#record-return','/inventory','/products','/pos?view=kitchen','/pos?view=menu','/cash#close-day']:['/pos','/debts#opening-debt','/debts#collect-payment','/purchases#purchase-items','/cash#record-expense','/reports','/returns#record-return','/inventory','/products','/pos?payment=credit','/cash#close-day'])
+      assert.deepEqual(hrefs,activity==='restaurant'?['/pos','/debts#opening-debt','/debts#collect-payment','/purchases#purchase-items','/cash#record-expense','/returns#record-return','/reports','/products','/inventory','/pos?view=kitchen','/pos?view=menu','/cash#close-day']:['/pos','/debts#opening-debt','/debts#collect-payment','/purchases#purchase-items','/cash#record-expense','/returns#record-return','/reports','/products','/inventory','/pos?payment=credit','/cash#close-day'])
+      assert.deepEqual(await dashboard.locator('.home-management-primary a').evaluateAll(nodes=>nodes.map(n=>n.getAttribute('href'))),['/products','/inventory','/employees','/settings'])
       assert.equal(await dashboard.locator('[data-activity-label]').innerText(),activityLabel)
     }
     if(activity==='grocery'){
@@ -218,6 +219,7 @@ try{
       assert.equal(geometry.mode,width>=1024?'desktop':'phone')
       assert.equal(geometry.overflow,0)
       assert.ok(geometry.minHeight>=44)
+      assert.ok(geometry.visible>=1,'The primary sale shortcut must be visible before scrolling')
       await dashboard.locator('.daily-gateway-list a[href="/pos"]').click()
       await page.getByRole('heading',{level:1,name:activity==='restaurant'?'المطعم والطلبات':'البيع السريع',exact:true}).waitFor()
       if(activity==='grocery') await page.getByText('لا توجد منتجات في هذا المحل بعد',{exact:true}).waitFor()
@@ -232,8 +234,7 @@ try{
     }
     phase='verify activity-specific catalog without restriction'
     const management=dashboard.locator('.home-management')
-    await management.locator('summary').click()
-    assert.equal(await management.evaluate(el=>el.open),true,'The existing management directory must expand')
+    assert.equal(await management.locator('.home-management-primary').isVisible(),true,'Primary management shortcuts are immediately visible')
     const productsLink=management.locator('a[href="/products"]')
     assert.equal(await productsLink.count(),1,'The products directory must have one management link')
     await productsLink.click()
