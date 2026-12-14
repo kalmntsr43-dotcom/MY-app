@@ -2261,6 +2261,12 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
   .settings-section-heading { border-inline-start:3px solid var(--control-focus); padding-inline-start:12px; }
   .page-settings > :is(section,details):focus { outline:2px solid var(--control-focus); outline-offset:3px; }
 }
+/* Reduced motion must settle the switch in the new state immediately,
+   including its generated thumb, rather than briefly showing the old position. */
+:root[data-motion="off"] #appearance-settings .appearance-preference input::after { transition:none !important; }
+@media (prefers-reduced-motion:reduce) {
+  #appearance-settings .appearance-preference input::after { transition:none !important; }
+}
 @media (forced-colors:active) {
   #appearance-settings .appearance-preference input { appearance:auto; }
   .appearance-preference input::before,.appearance-preference input::after { content:none; }
