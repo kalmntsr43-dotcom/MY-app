@@ -259,6 +259,31 @@ describe('استعادة محل إلى جهاز فارغ', () => {
     expect(await db.products.count()).toBe(0)
   })
 
+  it.each([
+    ['saleLine', 'sale_id', 'فاتورة سطر البيع'],
+    ['purchaseLine', 'purchase_id', 'فاتورة سطر الشراء'],
+    ['saleReturnLine', 'sale_return_id', 'فاتورة سطر مرتجع البيع'],
+    ['purchaseReturnLine', 'purchase_return_id', 'فاتورة سطر مرتجع الشراء'],
+  ])('SYNC07 rejects an orphan %s before any local writes', async (entityType, parentField, label) => {
+    const broken = minimalSnapshot()
+    broken.rows.push(row(broken.rows.length + 1, entityType, {
+      id: 'orphan-line-141', store_id: storeId, product_id: productId,
+      [parentField]: 'missing-parent-141',
+      created_at: '2026-12-08T09:04:00.000Z',
+    }))
+    broken.totalRows = broken.rows.length
+
+    await expect(hydrateEmptyStoreFromSnapshot(broken)).rejects.toThrow(label)
+    expect(await db.stores.count()).toBe(0)
+    expect(await db.products.count()).toBe(0)
+    expect(await db.sales.count()).toBe(0)
+    expect(await db.purchases.count()).toBe(0)
+    expect(await db.saleReturns.count()).toBe(0)
+    expect(await db.purchaseReturns.count()).toBe(0)
+    expect(await db.syncEntityMappings.count()).toBe(0)
+    expect(await db.syncCursors.count()).toBe(0)
+  })
+
   it('يرفض مرجع منتج مفقود قبل أي كتابة محلية', async () => {
     const broken = minimalSnapshot()
     broken.rows.push(row(4,'sale',{
