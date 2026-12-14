@@ -744,6 +744,11 @@ input:focus, select:focus, textarea:focus {
 
 
 /* Phase 4 — persistent phone/computer workspace modes */
+/* The document must reflow with the phone shell at narrow viewports.
+   Keep the explicit desktop minimum and pre-workspace screens unchanged. */
+body:has(.workspace-shell[data-layout-mode="phone"]) {
+  min-width:0;
+}
 .workspace-shell[data-layout-mode="phone"] {
   width: min(100%, 640px);
   min-width: 0;
