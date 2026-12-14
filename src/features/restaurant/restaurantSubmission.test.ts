@@ -85,3 +85,18 @@ describe('restaurant failure diagnostics', () => {
     expect(restaurantFailureMessage(null,fallback)).toBe(fallback)
   })
 })
+
+it('REST06 explains financial guard failures without exposing database internals',()=>{
+  for(const [message,expected] of [
+    ['restaurant_settlement_date_invalid','تاريخ التحصيل'],
+    ['party_balance_does_not_match_debt_ledger','غير متطابق'],
+    ['restaurant_invoice_debt_mismatch','غير متطابق'],
+    ['restaurant_cash_balance_out_of_safe_range','غير صالح حسابياً'],
+    ['restaurant_total_out_of_safe_range','غير صالح حسابياً'],
+    ['restaurant_refund_amount_invalid','غير صالح حسابياً'],
+  ]) {
+    const result=restaurantFailureMessage({code:'P0001',message,details:'private'},'fallback')
+    expect(result).toContain(expected)
+    expect(result).not.toContain('private')
+  }
+})
