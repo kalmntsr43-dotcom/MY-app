@@ -210,6 +210,10 @@ jobs:
           node tests/browser/stage7-subscriptions.mjs
           node tests/browser/stage7-trial-conversion.mjs
           node tests/browser/stage7-google.mjs
+      - name: Check pharmacy concurrent sales and lost acknowledgements on a disposable local schema
+        env:
+          STAGE3_PLAYWRIGHT: ${{ runner.temp }}/stage5-browser/node_modules/playwright/index.mjs
+        run: bash scripts/verify-pharmacy-isolated.sh
       - name: Verify signed offline cold-start in production PWA bundle
         env:
           STAGE5_PLAYWRIGHT: ${{ runner.temp }}/stage5-browser/node_modules/playwright/index.mjs

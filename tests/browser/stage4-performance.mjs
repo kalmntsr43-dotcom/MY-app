@@ -152,6 +152,18 @@ async function catalogWorkload(browser, size) {
     await list.getByRole('button',{name:'التالي',exact:true}).click()
     assert.notEqual(await cards.first().innerText(),first)
     assert.equal(await cards.count(),50)
+    if (size === 1000) {
+      const secondPage=await cards.first().innerText()
+      const printed=await page.evaluate(()=>{
+        window.dispatchEvent(new Event('beforeprint'))
+        return document.querySelectorAll('.catalog-item').length
+      })
+      assert.equal(printed,size)
+      await page.evaluate(()=>window.dispatchEvent(new Event('afterprint')))
+      await page.waitForFunction(()=>document.querySelectorAll('.catalog-item').length===50)
+      assert.equal(await cards.first().innerText(),secondPage)
+      console.log('PERF10-PRINT PASS '+printed)
+    }
     await list.getByRole('button',{name:'السابق',exact:true}).click()
     assert.equal(await cards.first().innerText(),first)
     await page.getByLabel('البحث في المنتجات بالاسم أو الباركود أو التصنيف',{exact:true}).fill(target)
