@@ -188,7 +188,14 @@ async function buildReportFromSnapshot(storeId: EntityId, range: ReportRange, pa
   const netSales = subtractSafeIntegers(grossSales, returnedSales, 'صافي المبيعات يتجاوز الحد الحسابي الآمن')
   const saleLines = inventorySales.flatMap((sale) => sale.lines)
   const soldCost = sumMoney(saleLines.map((line) => line.cost), 'تكلفة البضاعة المباعة')
-  const unknownCostLineCount = saleLines.filter(line => !line.costKnown).length + inventoryReturns.flatMap(item => item.lines.map(line => ({line, source: saleById.get(item.saleId)}))).filter(({line,source}) => source?.lines.some(original => (line.saleLineId ? original.lineId === line.saleLineId : original.productId === line.productId) && !original.costKnown)).length
+  // Use the same original-invoice cost evidence in the summary and both
+  // profitability breakdowns, including returns from earlier report periods.
+  const returnHasUnknownCost = (returned: SaleReturn, line: SaleReturn['lines'][number]) =>
+    saleById.get(returned.saleId)?.lines.some(original =>
+      original.productId === line.productId && (!line.saleLineId || original.lineId === line.saleLineId) && !original.costKnown
+    ) ?? false
+  const unknownCostLineCount = saleLines.filter(line => !line.costKnown).length +
+    inventoryReturns.reduce((count, item) => count + item.lines.filter(line => returnHasUnknownCost(item, line)).length, 0)
   const returnedCost = sumMoney(inventoryReturns.flatMap((item) => item.lines).map((line) => line.cost), 'تكلفة المرتجعات والإلغاءات')
   const costOfGoods = subtractSafeIntegers(soldCost, returnedCost, 'صافي تكلفة البضاعة يتجاوز الحد الحسابي الآمن')
   const expenseTotal = sumMoney(expenses.map((item) => item.amount), 'المصروفات')
@@ -481,6 +488,7 @@ async function buildReportFromSnapshot(storeId: EntityId, range: ReportRange, pa
       addMetric(categoryBucket, 'quantityReturned', line.quantity, 'كمية المرتجعات')
       addMetric(categoryBucket, 'returnedSales', line.amount, 'قيمة المرتجعات')
       addMetric(categoryBucket, 'returnedCost', line.cost, 'تكلفة المرتجعات')
+      if (returnHasUnknownCost(returned, line)) addMetric(categoryBucket, 'unknownCostLines', 1, 'الأسطر المرتجعة ذات التكلفة المجهولة')
       const variantName = line.variantLabelSnapshot?.trim() || source?.variantLabelSnapshot?.trim() || (variantId ? 'خيار بدون وصف محفوظ' : 'منتج بدون خيارات')
       const variantKey = variantId ? `variant:${variantId}` : `product:${line.productId}:base`
       const variantBucket = variantBuckets.get(variantKey) ?? makeBucket(
@@ -492,6 +500,7 @@ async function buildReportFromSnapshot(storeId: EntityId, range: ReportRange, pa
       addMetric(variantBucket, 'quantityReturned', line.quantity, 'كمية الخيار المرتجعة')
       addMetric(variantBucket, 'returnedSales', line.amount, 'مرتجعات الخيار')
       addMetric(variantBucket, 'returnedCost', line.cost, 'تكلفة مرتجعات الخيار')
+      if (returnHasUnknownCost(returned, line)) addMetric(variantBucket, 'unknownCostLines', 1, 'أسطر الخيار المرتجعة مجهولة التكلفة')
     }
   }
   const presentProfit = (bucket: ProfitBucket) => ({
