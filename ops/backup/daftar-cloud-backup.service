@@ -1,0 +1,21 @@
+[Unit]
+Description=Daftar encrypted PostgreSQL backup
+Wants=network-online.target
+After=network-online.target
+RequiresMountsFor=/var/lib/daftar-backup
+
+[Service]
+Type=oneshot
+User=daftar-backup
+Group=daftar-backup
+EnvironmentFile=/etc/daftar-backup/backup.env
+Environment=BACKUP_DIR=/var/lib/daftar-backup
+ExecStartPre=/usr/bin/mountpoint -q /var/lib/daftar-backup
+ExecStart=/usr/bin/bash /opt/daftar-backup/scripts/cloud-backup.sh
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/daftar-backup
+TimeoutStartSec=2h
