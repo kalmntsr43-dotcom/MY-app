@@ -8,6 +8,8 @@ export interface OperationIntentInput<TPayload> {
 
 interface OperationIntentOptions {
   requireOriginalPending?: boolean
+  /** Optional stable key reserved for a verified supplier invoice. */
+  purchaseInvoiceKey?: string
   pendingScope?: (intent: OperationIntentRecord) => boolean
 }
 
@@ -23,11 +25,17 @@ async function getOrCreateIntent<TPayload>(
   options: OperationIntentOptions,
 ): Promise<OperationIntentRecord> {
   const fingerprint = stableSerialize(input.payload)
+  if (options.purchaseInvoiceKey && (input.operationType !== 'purchase' || !/^[0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(options.purchaseInvoiceKey))) throw new Error('مرجع فاتورة الشراء غير صالح')
   return db.transaction('rw', db.operationIntents, async () => {
     const existing = await db.operationIntents
       .where('[storeId+operationType+fingerprint]')
       .equals([input.storeId, input.operationType, fingerprint])
       .first()
+    if (options.purchaseInvoiceKey) {
+      const prior = await db.operationIntents.where('storeId').equals(input.storeId).filter(i=>i.idempotencyKey===options.purchaseInvoiceKey).first()
+      if (prior && prior.id!==existing?.id) throw new Error('توجد مسودة مختلفة مرتبطة بفاتورة المورد نفسها')
+      if (existing && existing.idempotencyKey!==options.purchaseInvoiceKey) throw new Error('مرجع الفاتورة لا يطابق المسودة الأصلية')
+    }
     if (options.requireOriginalPending) {
       const pending = await db.operationIntents.where('storeId').equals(input.storeId)
         .filter(intent => intent.operationType === input.operationType && intent.executionState !== 'completed' && (!options.pendingScope || options.pendingScope(intent))).toArray()
@@ -48,7 +56,7 @@ async function getOrCreateIntent<TPayload>(
       storeId: input.storeId,
       operationType: input.operationType,
       fingerprint,
-      idempotencyKey: crypto.randomUUID(),
+      idempotencyKey: options.purchaseInvoiceKey ?? crypto.randomUUID(),
       payload: input.payload,
       executionState: 'executing',
       createdAt: now,

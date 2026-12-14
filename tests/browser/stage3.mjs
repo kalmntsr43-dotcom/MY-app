@@ -21,7 +21,7 @@ try {
   }
   await page.getByLabel('بحث المنتجات بالاسم أو الباركود').fill('987654321')
   await page.getByRole('button', { name: 'إضافة صنف المتصفح إلى السلة' }).click()
-  await page.getByLabel('كمية صنف المتصفح').fill('2')
+  await page.getByRole('spinbutton',{name:'كمية صنف المتصفح',exact:true}).fill('2')
   const beforeCheckout = await snapshot()
   const paymentDialog = page.getByRole('dialog', { name: 'إتمام البيع', exact: true })
   assert.equal(await paymentDialog.count(), 0, 'Payment options must be hidden during item selection')

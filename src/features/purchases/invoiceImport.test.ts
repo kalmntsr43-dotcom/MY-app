@@ -15,7 +15,7 @@ describe('invoice import is a draft, not a stock or financial write',()=>{
     expect(checkInvoiceTotal([{total:2000}],'٢٠٠٠')).toBe(2000)
   })
   it('rejects lost barcode zeros and unidentified columns',()=>{
-    expect(()=>parseInvoiceTable([invoiceColumns,['أرز',1,'2','حبة','100','200']])).toThrow()
+    expect(()=>parseInvoiceTable([[...invoiceColumns],['أرز',1,'2','حبة','100','200']])).toThrow()
     expect(()=>parseInvoiceTable([['الصنف','الكمية'],['أرز','2']])).toThrow()
   })
   it('requires valid pharmaceutical lots and explicit base-unit cost',()=>{

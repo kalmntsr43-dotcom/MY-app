@@ -7,7 +7,7 @@ type Cell={x:number;y:number;text:string}
 /** Recognise only a simple single-line table with explicit headers. No OCR,
  * no guessed values, no silent dropping of unfamiliar rows. */
 export async function readInvoicePdf(file:File) {
-  const task=getDocument({data:new Uint8Array(await file.arrayBuffer()),isEvalSupported:false,stopAtErrors:true,disableFontFace:true})
+  const task=getDocument({data:new Uint8Array(await file.arrayBuffer()),stopAtErrors:true,disableFontFace:true})
   try {
     const doc=await task.promise
     if(doc.numPages>20) throw new Error('الحد الأقصى 20 صفحة')

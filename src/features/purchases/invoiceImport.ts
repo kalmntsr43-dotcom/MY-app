@@ -86,3 +86,15 @@ export function checkInvoiceTotal(lines: {total:number}[], declared: string) {
   if(!lines.length||amount!==sumSafeIntegers(lines.map(l=>l.total))) throw new Error('مجموع البنود لا يطابق إجمالي فاتورة المورد')
   return amount
 }
+
+/** One stable purchase key for a confirmed supplier reference on every device.
+ * Uses the existing purchase idempotency contract; no new ledger operation. */
+export async function importedPurchaseKey(storeId:string,supplierId:string,reference:string):Promise<string>{
+  if(!storeId||!supplierId||!reference.trim())throw new Error('حدد المحل والمورد ورقم الفاتورة')
+  const input=JSON.stringify(['purchase-invoice-v1',storeId,supplierId,reference.trim().normalize('NFKC').toLowerCase()])
+  const bytes=new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(input))).slice(0,16)
+  bytes[6]=(bytes[6]&15)|80
+  bytes[8]=(bytes[8]&63)|128
+  const hex=Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('')
+  return [hex.slice(0,8),hex.slice(8,12),hex.slice(12,16),hex.slice(16,20),hex.slice(20)].join('-')
+}
