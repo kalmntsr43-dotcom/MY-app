@@ -3,7 +3,7 @@ import { activityPresentation } from './components/activityPresentation'
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { Navigate, NavLink, Route, Routes, useLocation } from 'react-router-dom'
 import { ChevronLeft, LogOut, Menu, Monitor, Moon, Pause, Play, Settings, Smartphone, Store, Sun, X } from 'lucide-react'
-import { setMotionEnabled, useMotionEnabled } from './components/appearance'
+import { setMotionEnabled, useMotionEnabled, useSystemReducedMotion } from './components/appearance'
 import { StoreMark } from './components/StoreMark'
 import { db } from './data/db'
 import { getActorBoundSupabaseClient, getSupabaseClient } from './supabaseClient'
@@ -119,6 +119,8 @@ export default function ShopWorkspace({ offlineAccess, onOfflineLock, accountAcc
 } = {}) {
   const { dark, toggleDark, mode, setMode } = useWorkspaceTheme()
   const motionEnabled = useMotionEnabled()
+  const systemReducedMotion = useSystemReducedMotion()
+  const effectiveMotion = motionEnabled && !systemReducedMotion
   const [store, setStore] = useState<StoreType | null>(null)
   const activeStoreKey = useRef(ACTIVE_STORE_KEY)
   const workspaceUserId = useRef<string | null>(null)
@@ -555,9 +557,10 @@ export default function ShopWorkspace({ offlineAccess, onOfflineLock, accountAcc
               </select>
             )}
             <button type="button" className="motion-preference ui-button ui-button-secondary w-12 shrink-0 !px-0"
-              aria-label="تقليل الحركة" aria-pressed={!motionEnabled} title={motionEnabled ? 'تقليل الحركة' : 'تشغيل الحركة'}
+              aria-label="تقليل الحركة" aria-pressed={!effectiveMotion} disabled={systemReducedMotion}
+              title={systemReducedMotion ? 'تقليل الحركة مفعّل من إعدادات الجهاز' : motionEnabled ? 'تقليل الحركة' : 'تشغيل الحركة'}
               onClick={() => setMotionEnabled(!motionEnabled)}>
-              {motionEnabled ? <Pause size={18} aria-hidden="true" /> : <Play size={18} aria-hidden="true" />}
+              {effectiveMotion ? <Pause size={18} aria-hidden="true" /> : <Play size={18} aria-hidden="true" />}
             </button>
             <button type="button" onClick={toggleDark} aria-label={dark ? "تفعيل الوضع النهاري" : "تفعيل الوضع الليلي"} aria-pressed={dark} title={dark ? "الوضع النهاري" : "الوضع الليلي"} className="ui-button ui-button-secondary w-12 shrink-0 !px-0">{dark ? <Sun size={18} aria-hidden="true" /> : <Moon size={18} aria-hidden="true" />}</button>
             {!offlineAccess && canOpenWorkspaceRoute(store.role, '/settings') && <NavLink to="/settings" aria-label="إعدادات المحل" className="ui-button ui-button-secondary !px-3 text-xs">
