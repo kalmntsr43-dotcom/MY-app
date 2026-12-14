@@ -3,12 +3,13 @@ import { Users, Wallet, ClipboardList, Banknote } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Employee, EmployeeLedgerEntry, EmployeePayTerm, EmployeeWorkEntry, Store } from '../../domain/types'
 import { createEmployee, createPayTerm, postEmployeeMovement, recordWork, approveWork, reverseEmployeeMovement, setEmployeeStatus, type EmployeeBalance } from '../../domain/employeeLedger'
+import { adenDateKey } from '../../domain/ledger'
 import { LatestRead } from '../../components/latestRead'
 import { loadEmployeeSnapshot } from './loadEmployeeSnapshot'
 import { approveCloudWork, createCloudEmployee, createCloudPayTerm, postCloudEmployeeMovement, recordCloudWork, reverseCloudEmployeeMovement, setCloudEmployeeStatus } from '../../data/employeeCloud'
 
 const money = (value: number) => `${Math.round(value).toLocaleString('en-US')} ر.ي`
-const today = () => { const d = new Date(); return [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')].join('-') }
+const today = adenDateKey
 const unitLabel = (unit: string) => unit === 'day' ? 'يوم' : unit === 'shift' ? 'وردية' : 'ساعة'
 const movementLabel: Record<string, string> = { wage_accrual: 'راتب عن العمل', bonus_accrual: 'مكافأة', advance_issued: 'سلفة مصروفة', payment: 'صرف راتب', deduction: 'خصم', advance_recovery: 'خصم سلفة من الراتب', advance_repayment: 'إرجاع سلفة', reversal: 'تصحيح تسجيل سابق' }
 
