@@ -61,9 +61,8 @@ function subscribeToConnection(notify: () => void) {
   }
 }
 
-function offlineWindowValid(lease: OfflineLease | null) {
-  const now = Date.now()
-  return !!lease && !navigator.onLine && now >= lease.issuedAt && now < lease.expiresAt
+function offlineWindowValid(offlineLease: OfflineLease | null) {
+  return !!offlineLease && Date.now() >= offlineLease.issuedAt && Date.now() < offlineLease.expiresAt
 }
 
 export default function App() {
@@ -468,7 +467,7 @@ export default function App() {
   if (!authenticated) return <AuthScreen />;
   if (loading) return <LoadingScreen />;
   if ((access !== null || offlineLease !== null) && verifiedUserId !== sessionUserId) return <LoadingScreen />;
-  if (offlineLease && offlineLease.userId === sessionUserId && offlineWindowOpen) {
+  if (offlineLease && offlineLease.userId === sessionUserId && !navigator.onLine && offlineWindowOpen) {
     return (
       <>
         <div dir="rtl" role="status" className="border-b border-notice-300 bg-notice-50 px-4 py-3 text-center text-sm font-bold text-notice-950">

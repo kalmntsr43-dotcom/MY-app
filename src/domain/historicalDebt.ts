@@ -6,6 +6,19 @@ type Invoice = {id:string; partyId?:string; dateKey:string; creditPaid:number; s
 type Refund = {id:string; invoiceId:string; dateKey:string; totalAmount:number}
 const validMoney = (n:number) => Number.isSafeInteger(n) && n>=0
 const validDate = (d:string) => /^\d{4}-\d{2}-\d{2}$/.test(d) && !Number.isNaN(Date.parse(d+'T00:00:00Z')) && new Date(d+'T00:00:00Z').toISOString().slice(0,10)===d
+// Preserve all rows in input order. Duplicate and orphan checks below still
+// operate on the original scoped records, including partial payments.
+function groupRows<T>(rows: readonly T[], key: (item: T) => string) {
+  const groups = new Map<string,T[]>()
+  for (const row of rows) {
+    const id = key(row)
+    const bucket = groups.get(id)
+    if (bucket) bucket.push(row)
+    else groups.set(id,[row])
+  }
+  return groups
+}
+
 export function historicalDebtBalances(input:{
   storeId:string; end:string; debts:Debt[]; payments:Payment[]; allocations:PaymentAllocation[];
   sales:Sale[]; purchases:Purchase[]; saleReturns:SaleReturn[]; purchaseReturns:PurchaseReturn[];
@@ -15,12 +28,18 @@ export function historicalDebtBalances(input:{
   const scope=<T extends {storeId:string}>(rows:T[])=>rows.filter(r=>r.storeId===input.storeId)
   const payments=scope(input.payments), allocations=scope(input.allocations), movements=scope(input.cashMovements)
   const allDebts=scope(input.debts)
+  const allocationsByPayment = groupRows(allocations, row => row.paymentId)
+  const allocationsByDebt = groupRows(allocations, row => row.debtId)
+  const paymentsById = groupRows(payments, row => row.id)
+  const movementsByRefund = groupRows(movements.filter(row => row.type==='sale_return'||row.type==='purchase_return'), row => row.referenceId ?? '')
   const calculate=(side:Side):number|null=>{
     try {
       const debts=allDebts.filter(d=>d.partyType===side)
       const invoices:Invoice[]=side==='customer'?scope(input.sales).map(s=>({...s,partyId:s.customerId})):scope(input.purchases).map(p=>({...p,partyId:p.supplierId}))
       const refunds:Refund[]=side==='customer'?scope(input.saleReturns).map(r=>({...r,invoiceId:r.saleId})):scope(input.purchaseReturns).map(r=>({...r,invoiceId:r.purchaseId}))
       const parties=side==='customer'?scope(input.customers):scope(input.suppliers)
+      const partyIds = new Set(parties.map(p=>p.id))
+      const debtsByParty = groupRows(debts, row=>row.partyId)
       const debtById=new Map(debts.map(d=>[d.id,d])), invoiceById=new Map(invoices.map(i=>[i.id,i]))
       if(debtById.size!==debts.length || invoiceById.size!==invoices.length || new Set(refunds.map(r=>r.id)).size!==refunds.length) return null
       const deltas=new Map<string,Map<string,number>>()
@@ -32,7 +51,7 @@ export function historicalDebtBalances(input:{
       }
       const byInvoice=new Map<string,Debt[]>()
       for(const d of debts){
-        if(!validDate(d.dateKey)||!validMoney(d.originalAmount)||!validMoney(d.remainingAmount)||d.remainingAmount>d.originalAmount||d.settled!==(d.remainingAmount===0)||!parties.some(p=>p.id===d.partyId)) return null
+        if(!validDate(d.dateKey)||!validMoney(d.originalAmount)||!validMoney(d.remainingAmount)||d.remainingAmount>d.originalAmount||d.settled!==(d.remainingAmount===0)||!partyIds.has(d.partyId)) return null
         if(d.isOpeningDebt===true)continue
         const invoice=invoiceById.get(d.referenceId)
         if(!invoice){if(d.referenceId!==input.storeId)return null;continue}
@@ -48,8 +67,8 @@ export function historicalDebtBalances(input:{
           for(const d of linked){
             let reduction=d.originalAmount
             if(i.sourceType==='restaurant'||i.restaurantOrderId){
-              const paid=allocations.filter(a=>a.debtId===d.id)
-              if(paid.some(a=>!payments.some(p=>p.id===a.paymentId&&p.dateKey<=day)))return null
+              const paid=allocationsByDebt.get(d.id)??[]
+              if(paid.some(a=>!paymentsById.get(a.paymentId)?.some(p=>p.dateKey<=day)))return null
               reduction=sumSafeIntegers([reduction,-sumSafeIntegers(paid.map(a=>a.amount))])
             }
             add(d,day,reduction)
@@ -60,14 +79,14 @@ export function historicalDebtBalances(input:{
       const paymentIds=new Set(sidePayments.map(p=>p.id))
       if(paymentIds.size!==sidePayments.length||allocations.some(a=>debtById.has(a.debtId)&&!paymentIds.has(a.paymentId)))return null
       for(const p of sidePayments){
-        const rows=allocations.filter(a=>a.paymentId===p.id)
+        const rows=allocationsByPayment.get(p.id)??[]
         if(!validMoney(p.amount)||p.amount===0||!rows.length||new Set(rows.map(a=>a.debtId)).size!==rows.length||sumSafeIntegers(rows.map(a=>a.amount))!==p.amount)return null
         for(const a of rows){const d=debtById.get(a.debtId);if(!d||d.partyId!==p.partyId||a.amount<=0)return null;add(d,p.dateKey,a.amount)}
       }
       for(const refund of refunds){
         const invoice=invoiceById.get(refund.invoiceId)
         if(!invoice||invoice.status==='cancelled'||!validMoney(refund.totalAmount)||!validDate(refund.dateKey)||refund.dateKey<invoice.dateKey)return null
-        const cash=movements.filter(m=>m.referenceId===refund.id&&m.type===(side==='customer'?'sale_return':'purchase_return'))
+        const cash=(movementsByRefund.get(refund.id)??[]).filter(m=>m.referenceId===refund.id&&m.type===(side==='customer'?'sale_return':'purchase_return'))
         if(cash.some(m=>m.direction!==(side==='customer'?'out':'in')||m.dateKey!==refund.dateKey||!validMoney(m.amount)))return null
         const credit=sumSafeIntegers([refund.totalAmount,-sumSafeIntegers(cash.map(m=>m.amount))])
         if(credit<0)return null
@@ -83,7 +102,7 @@ export function historicalDebtBalances(input:{
         if(running!==d.remainingAmount)return null
         closing.push(atEnd)
       }
-      for(const p of parties){if(!validMoney(p.balance)||sumSafeIntegers(debts.filter(d=>d.partyId===p.id).map(d=>d.remainingAmount))!==p.balance)return null}
+      for(const p of parties){if(!validMoney(p.balance)||sumSafeIntegers((debtsByParty.get(p.id)??[]).map(d=>d.remainingAmount))!==p.balance)return null}
       return sumSafeIntegers(closing)
     }catch{return null}
   }

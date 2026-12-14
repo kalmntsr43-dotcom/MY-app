@@ -1,3 +1,4 @@
+import { PagedItems } from '../../components/PagedItems'
 import { useReadSnapshot } from '../../components/useReadSnapshot'
 import { loadCatalogSnapshot, emptyCatalogSnapshot } from './loadCatalogSnapshot'
 import { activityPresentation, orderedProductCategories } from '../../components/activityPresentation'
@@ -692,7 +693,7 @@ export function ProductsScreen({ store }: Props) {
           )
         ) : (
           <div className="catalog-list">
-            {filtered.map((product) => (
+            <PagedItems key={JSON.stringify([store.id,search])} items={filtered}>{product => (
               <article key={product.id} className="catalog-item group ui-surface min-w-0 rounded-2xl p-4">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
@@ -730,7 +731,7 @@ export function ProductsScreen({ store }: Props) {
                   </div>
                 </div>
               </article>
-            ))}
+            )}</PagedItems>
           </div>
         )}
       </section>

@@ -8,7 +8,7 @@ const ROLE = {owner:'مالك',manager:'مدير',cashier:'كاشير'}
 const STATUS = {active:'نشط',invited:'مدعو',suspended:'موقوف'}
 
 export function StaffMembershipsPanel({store}: {store: Store}) {
-  return <StoreMemberships key={JSON.stringify([store.id, store.ownerUserId, store.role])} store={store} />
+  return <StoreMemberships key={JSON.stringify([store.id, store.ownerUserId, store.role, store.syncStatus, store.cacheAccess?.userId, store.cacheAccess?.role])} store={store} />
 }
 
 function StoreMemberships({store}: {store: Store}) {
@@ -39,7 +39,9 @@ function StoreMemberships({store}: {store: Store}) {
     epoch.invalidate()
     const active = epoch.captureCurrent()
     void (async()=>{
-      const [value, capability] = await Promise.all([readStaffMemberships(store), canManageStaffMemberships(store)])
+      const value = await readStaffMemberships(store)
+      if (!active()) return
+      const capability = await canManageStaffMemberships(store)
       if (active()) { setRows(value); setCanManage(capability) }
     })().catch((caught: unknown) => {
       if (active()) setError(caught instanceof Error ? caught.message : 'تعذر تحميل الحسابات.')

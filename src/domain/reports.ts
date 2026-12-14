@@ -85,9 +85,11 @@ async function buildReportFromSnapshot(storeId: EntityId, range: ReportRange, pa
   const allSales = await db.sales.where('storeId').equals(storeId).toArray()
   const saleById = new Map(allSales.map(sale => [sale.id, sale]))
   // Existing reversal entries carry business dates, unlike updatedAt (a sync timestamp).
-  const allCashMovements = await db.cashMovements.where('storeId').equals(storeId).toArray()
-  const allStockMovements = await db.stockMovements.where('storeId').equals(storeId).toArray()
-  const audits = await db.audits.where('storeId').equals(storeId).toArray()
+  const [allCashMovements, allStockMovements, audits] = await Promise.all([
+    db.cashMovements.where('storeId').equals(storeId).toArray(),
+    db.stockMovements.where('storeId').equals(storeId).toArray(),
+    db.audits.where('storeId').equals(storeId).toArray(),
+  ])
   const cancellationDates = new Map<string, Set<string>>()
   const recordCancellation = (type: string, id: string, dateKey: string) => {
     if (type !== 'sale_cancel' && type !== 'purchase_cancel') return
@@ -342,8 +344,10 @@ async function buildReportFromSnapshot(storeId: EntityId, range: ReportRange, pa
     })).sort((a, b) => b.payrollExpense - a.payrollExpense || a.name.localeCompare(b.name, 'ar'))
   })()
 
-  const products = await db.products.where('storeId').equals(storeId).toArray()
-  const productVariants = await db.productVariants.where('storeId').equals(storeId).toArray()
+  const [products, productVariants] = await Promise.all([
+    db.products.where('storeId').equals(storeId).toArray(),
+    db.productVariants.where('storeId').equals(storeId).toArray(),
+  ])
   const productById = new Map(products.map((product) => [product.id, product]))
   const variantById = new Map(productVariants.map((variant) => [variant.id, variant]))
   const variantLabel = (variant: ProductVariant | undefined) => variant ? [
@@ -762,12 +766,16 @@ async function buildReportFromSnapshot(storeId: EntityId, range: ReportRange, pa
     const productQuantities = Array.from(quantityByProduct.entries())
     .map(([productId, quantity]) => ({
       productId,
-      name: products.find((product) => product.id === productId)?.name ?? 'صنف محذوف',
+      name: productById.get(productId)?.name ?? 'صنف محذوف',
       quantity,
     }))
     .sort((a, b) => b.quantity - a.quantity)
 
-  const historicalDebt = historicalDebtBalances({storeId,end:range.end,debts:allDebts,payments:await db.payments.where('storeId').equals(storeId).toArray(),allocations:await db.paymentAllocations.where('storeId').equals(storeId).toArray(),sales:allSales,purchases:allPurchases,saleReturns:allSaleReturns,purchaseReturns:allPurchaseReturns,customers,suppliers,cashMovements:allCashMovements,cancelDate:cancellationDate})
+  const [payments, allocations] = await Promise.all([
+    db.payments.where('storeId').equals(storeId).toArray(),
+    db.paymentAllocations.where('storeId').equals(storeId).toArray(),
+  ])
+  const historicalDebt = historicalDebtBalances({storeId,end:range.end,debts:allDebts,payments,allocations,sales:allSales,purchases:allPurchases,saleReturns:allSaleReturns,purchaseReturns:allPurchaseReturns,customers,suppliers,cashMovements:allCashMovements,cancelDate:cancellationDate})
   return {
     range,
     ...historicalDebt,

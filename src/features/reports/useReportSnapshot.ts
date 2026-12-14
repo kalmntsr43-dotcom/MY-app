@@ -43,6 +43,7 @@ export function useReportSnapshot(store: Store) {
         const payroll = !canReadPayroll ? undefined : store.syncStatus === 'linked'
           ? await loadEmployeeCloudBundle(store.id).then(bundle => ({ linked: bundle.ledgerEntries })).catch(() => undefined)
           : 'local' as const
+        if (!active) return
         const current = await buildStoreReport(
           store.id,
           period,
@@ -50,6 +51,7 @@ export function useReportSnapshot(store: Store) {
           period === 'custom' ? { start: customStart, end: customEnd } : undefined,
           payroll,
         )
+        if (!active) return
         let previous: ReportSnapshot | null = null
         let nextComparisonUnavailable = false
         try {

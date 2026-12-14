@@ -18,7 +18,7 @@ import { formatMoney, parseIntegerAmount } from '../../domain/money'
 import type { Product, ProductVariant, Purchase, SaleQuantityUnit, Store } from '../../domain/types'
 import { NavLink } from 'react-router-dom'
 import { BarcodeScanner } from '../barcode/BarcodeScanner'
-import { createProductBarcodeLookup } from '../sale/barcodeLookup'
+import { findProductBarcodeMatches } from '../sale/barcodeLookup'
 import { calculatePurchaseDraftTotal, calculatePurchaseSettlement, calculatePurchaseLineTotal, getPurchaseUnits, previewPurchaseDraft } from './purchaseDraft'
 import { Package, Truck, Wallet } from 'lucide-react'
 import { createArabicPdf, sharePdfViaSystem } from '../../domain/pdfShare'
@@ -94,7 +94,6 @@ export function PurchasesScreen({ store }: Props) {
   const visiblePurchases=useMemo(()=>invoiceQuery?purchases.filter(p=>Boolean(p.supplierInvoiceReference)&&normalizeSupplierInvoiceReference(p.supplierInvoiceReference??'').includes(invoiceQuery)):purchases,[purchases,invoiceQuery])
   const productById=useMemo(()=>new Map(products.map(product=>[product.id,product])),[products])
   const productOptions=useMemo(()=>products.map(product=><option key={product.id} value={product.id}>{product.name} · المتوفر {product.quantity}</option>),[products])
-  const lookupBarcode=useMemo(()=>createProductBarcodeLookup(products),[products])
   const [importReference,setImportReference]=useState('')
   const [importSupplier,setImportSupplier]=useState('')
   const [importTotal,setImportTotal]=useState<number|null>(null)
@@ -251,7 +250,7 @@ export function PurchasesScreen({ store }: Props) {
     if (!code || actionLock.current || importReference) return
     const variants = await db.productVariants.where('storeId').equals(store.id)
       .filter(item => !item.archived && item.barcode?.trim() === code).toArray()
-    const matches = lookupBarcode(code)
+    const matches = findProductBarcodeMatches(products, code)
     if (variants.length + matches.length > 1) {
       setError('الباركود مرتبط بأكثر من صنف أو وحدة؛ راجع بيانات المنتج قبل الشراء')
       return
@@ -269,7 +268,7 @@ export function PurchasesScreen({ store }: Props) {
       return
     }
     addProductToDraft(match.product, match.unit, '1', defaultUnitCost(match.product, match.unit))
-  }, [lookupBarcode, productById, store.id, addProductToDraft, importReference])
+  }, [products, productById, store.id, addProductToDraft, importReference])
 
   async function addSupplier() {
     setError('')
