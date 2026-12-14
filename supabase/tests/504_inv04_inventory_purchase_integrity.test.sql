@@ -1,5 +1,5 @@
 begin;
-select plan(16);
+select plan(18);
 insert into auth.users(id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data,created_at,updated_at)
 values('00000000-0000-4000-8000-000000000504','authenticated','authenticated','inv04-504@example.test','',now(),'{}','{}',now(),now());
 insert into public.stores(id,owner_user_id,name,activity)
@@ -47,6 +47,8 @@ set local role authenticated;
 select throws_ok($q$select pg_temp.credit_purchase('505')$q$,'P0001','supplier_balance_does_not_match_debt_ledger','mismatched supplier payable rejects purchase');
 select lives_ok($q$select pg_temp.credit_purchase('504')$q$,'completed receipt replay does not post a new payable');
 reset role;
+select throws_ok($q$update public.product_variants set quantity=1.5 where id='21000000-0000-4000-8000-000000000504'$q$,'P0001','inventory_stock_out_of_safe_range','new fractional option stock cannot be written');
+select throws_ok($q$update public.products set stock_value=9007199254740992 where id='20000000-0000-4000-8000-000000000505'$q$,'P0001','inventory_stock_out_of_safe_range','new unsafe parent value cannot be written');
 select is((select count(*) from public.products where id in ('22000000-0000-4000-8000-000000000505','22000000-0000-4000-8000-000000000507')),0::bigint,'rejected products not persisted');
 select is((select count(*) from public.stock_movements where store_id=pg_temp.shop() and movement_type='opening'),1::bigint,'opening movement exactly once');
 select is((select quantity from public.products where id='20000000-0000-4000-8000-000000000505'),9007199254740991::numeric,'parent quantity unchanged');
