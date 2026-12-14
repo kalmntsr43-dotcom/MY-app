@@ -9,6 +9,7 @@ import type { ReportPeriod } from '../../domain/reports'
 import { formatMoney } from '../../domain/money'
 import type { Store } from '../../domain/types'
 import { buildReportCsv } from './reportCsv'
+import { formatReportComparison } from './reportComparison'
 import { ReportTrendInspector } from './ReportTrendInspector'
 
 interface Props { store: Store }
@@ -322,14 +323,12 @@ export function ReportsScreen({ store }: Props) {
             {comparisonUnavailable ? <p className="mt-3 text-sm text-notice-700 dark:text-notice-300">تعذر إعداد المقارنة التاريخية؛ بقية التقرير متاحة دون تخمين أرقام سابقة.</p> : (
               <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
                 {comparisonRows.map((item) => {
-                  const difference = item.current - item.previous
-                  const percentage = item.previous === 0 ? null : difference / Math.abs(item.previous) * 100
                   return <article key={item.label} className="min-w-0 rounded-xl border border-[var(--ds-line)] bg-[var(--ds-surface-soft)] p-3">
                     <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">{item.label}</p>
                     <p className="mt-2 break-words font-bold tabular-nums text-[var(--ds-ink)]">{formatMoney(item.current)}</p>
                     <p className="mt-1 break-words text-xs text-[var(--ds-muted)]">السابق: {formatMoney(item.previous)}</p>
                     <p className={'mt-2 text-xs font-bold tabular-nums ' + 'text-[var(--ds-ink)]'}>
-                      {difference > 0 ? 'زيادة ' : difference < 0 ? 'انخفاض ' : 'دون تغيير '}{formatMoney(Math.abs(difference))}{percentage === null ? ' · لا توجد نسبة أساس' : ' · ' + (percentage > 0 ? '+' : '') + percentage.toFixed(1) + '%'}
+                      {formatReportComparison(item.current, item.previous)}
                     </p>
                   </article>
                 })}
