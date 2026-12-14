@@ -63,6 +63,36 @@ describe('تنزيل لقطة المحل المقسمة إلى صفحات', () =
       .rejects.toThrow('تغيرت هوية اللقطة')
   })
 
+  it('SYNC07 rejects a repeated entity across pages before finishing the snapshot', async () => {
+    const identity = { snapshot_id: 'duplicate-snapshot', store_id: 'store-1', total_rows: 3, base_revision: 7 }
+    const { client, rpc } = createClient([
+      { data: { ...identity, created_at: '2026-12-08T10:00:00Z', expires_at: '2026-12-09T10:00:00Z' }, error: null },
+      { data: { ...identity, rows: [row(1,'product','p1'),row(2,'customer','c1')], next_ordinal: 2, done: false }, error: null },
+      { data: { ...identity, rows: [row(3,'product','p1')], next_ordinal: 3, done: true }, error: null },
+    ])
+
+    await expect(downloadStoreSnapshot(client, 'store-1', 'restore-duplicate', 2))
+      .rejects.toThrow('تحتوي لقطة المحل على سجل مكرر')
+    expect(rpc.mock.calls.map(([name]) => name)).toEqual([
+      'begin_store_snapshot', 'read_store_snapshot', 'read_store_snapshot',
+    ])
+  })
+
+  it('SYNC07 permits equal IDs in different entity types', async () => {
+    const identity = { snapshot_id: 'distinct-types', store_id: 'store-1', total_rows: 2, base_revision: 7 }
+    const { client, rpc } = createClient([
+      { data: { ...identity, created_at: '2026-12-08T10:00:00Z', expires_at: '2026-12-09T10:00:00Z' }, error: null },
+      { data: { ...identity, rows: [row(1,'product','shared-id'),row(2,'customer','shared-id')], next_ordinal: 2, done: true }, error: null },
+      { data: true, error: null },
+    ])
+
+    const snapshot = await downloadStoreSnapshot(client, 'store-1', 'restore-distinct', 2)
+    expect(snapshot.rows).toHaveLength(2)
+    expect(rpc.mock.calls.map(([name]) => name)).toEqual([
+      'begin_store_snapshot', 'read_store_snapshot', 'finish_store_snapshot',
+    ])
+  })
+
   it('يرفض حجم صفحة غير صالح قبل الاتصال بالخادم', async () => {
     const { client, rpc } = createClient([])
 
