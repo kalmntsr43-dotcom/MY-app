@@ -2746,3 +2746,50 @@ describe('معاملات المرحلة 2A', () => {
   })
 
 })
+describe('INV04 purchase and stock integrity',()=>{
+  it('resolves omitted purchase units before pricing and replays a gram receipt exactly',async()=>{
+    const {store,product,supplier}=await seedStore()
+    await db.products.update(product.id,{unit:'gram'})
+    const input={storeId:store.id,supplierId:supplier.id,lines:[{productId:product.id,quantity:250,unitCost:1200}],cashPaid:0,creditPaid:300,idempotencyKey:'inv04-weight'}
+    await expect(createPurchase({...input,creditPaid:300000})).rejects.toThrow('توزيع قيمة فاتورة الشراء')
+    expect(await db.purchases.count()).toBe(0)
+    const purchase=await createPurchase(input)
+    expect(purchase.lines[0]).toMatchObject({enteredUnit:'gram',quantity:250,unitCost:1200,lineTotal:300})
+    expect((await createPurchase(input)).id).toBe(purchase.id)
+    expect((await createPurchase({...input,lines:[{...input.lines[0],unit:'gram',lineTotal:300}]})).id).toBe(purchase.id)
+    expect(await db.products.get(product.id)).toMatchObject({quantity:250,stockValue:300,lastKnownCost:1200})
+    expect((await db.suppliers.get(supplier.id))?.balance).toBe(300)
+    expect(await db.purchases.count()).toBe(1)
+    expect(await db.stockMovements.count()).toBe(1)
+  })
+  it('rejects unsafe count differences and parent variant totals atomically',async()=>{
+    const {store,product}=await seedStore()
+    const max=Number.MAX_SAFE_INTEGER
+    await db.products.update(product.id,{quantity:-max,stockValue:0})
+    await expect(recordStockCount({storeId:store.id,productId:product.id,actualQuantity:max,idempotencyKey:'inv04-difference'})).rejects.toThrow('الحد الحسابي الآمن')
+    await db.products.update(product.id,{quantity:max,stockValue:0})
+    const variant:ProductVariant={id:'v1',storeId:store.id,productId:product.id,size:'M',attributes:{},quantity:1,stockValue:0,unitCost:0,retailPrice:150,wholesalePrice:130,reorderLevel:0,archived:false,createdAt:now,updatedAt:now}
+    await db.productVariants.bulkPut([variant,{...variant,id:'v2',size:'L',quantity:max-1}])
+    await expect(recordStockCount({storeId:store.id,productId:product.id,variantId:variant.id,actualQuantity:2,idempotencyKey:'inv04-parent'})).rejects.toThrow('الحد الحسابي الآمن')
+    expect((await db.products.get(product.id))?.quantity).toBe(max)
+    expect((await db.productVariants.get(variant.id))?.quantity).toBe(1)
+    expect(await db.stockCounts.count()).toBe(0)
+    expect(await db.stockMovements.count()).toBe(0)
+    expect(await db.syncOutbox.count()).toBe(0)
+  })
+  it('rejects a new credit purchase when supplier balance differs from debts, preserving all prior records',async()=>{
+    const {store,product,supplier}=await seedStore()
+    const input={storeId:store.id,supplierId:supplier.id,lines:[{productId:product.id,quantity:1,unitCost:150}],cashPaid:0,creditPaid:150,idempotencyKey:'inv04-original'}
+    const first=await createPurchase(input)
+    await db.suppliers.update(supplier.id,{balance:50})
+    const before={products:await db.products.toArray(),debts:await db.debts.toArray(),purchases:await db.purchases.toArray(),movements:await db.stockMovements.toArray(),outbox:await db.syncOutbox.toArray()}
+    await expect(createPurchase({...input,idempotencyKey:'inv04-mismatch'})).rejects.toThrow('رصيد المورد لا يطابق')
+    expect((await createPurchase(input)).id).toBe(first.id)
+    expect(await db.products.toArray()).toEqual(before.products)
+    expect(await db.debts.toArray()).toEqual(before.debts)
+    expect(await db.purchases.toArray()).toEqual(before.purchases)
+    expect(await db.stockMovements.toArray()).toEqual(before.movements)
+    expect(await db.syncOutbox.toArray()).toEqual(before.outbox)
+    expect((await db.suppliers.get(supplier.id))?.balance).toBe(50)
+  })
+})
