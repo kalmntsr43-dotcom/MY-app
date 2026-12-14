@@ -10,8 +10,14 @@ const app = appFiles['./App.tsx'] as string
 describe('account recovery and session isolation', () => {
   it('handles the password recovery event and requires a fresh sign-in after update', () => {
     expect(app).toContain('PASSWORD_RECOVERY')
-    expect(app).toContain('auth.updateUser({ password: newPassword })')
+    expect(app).toContain('updateVerifiedRecoveryPassword(actor, newPassword, stillCurrent)')
+    expect(app).not.toContain('auth.updateUser({ password: newPassword })')
+    expect(app).toContain('recoveryActor.current === actor')
+    expect(app).toContain('recoveryGeneration.current === generation')
+    expect(app).toContain('setRecoverySaved(true)')
     expect(app).toContain('auth.signOut()')
+    expect(app).toContain('تسجيل الخروج وإعادة الدخول')
+    expect(app.indexOf('if (recovering && authenticated)')).toBeLessThan(app.indexOf('<ShopWorkspace key={sessionUserId} accountAccess={access}'))
     expect(app).toContain('تعيين كلمة مرور جديدة')
   })
 
