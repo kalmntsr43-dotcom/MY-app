@@ -280,6 +280,15 @@ export async function hydrateEmptyStoreFromSnapshot(
     if (!condition) throw new Error(`تحتوي النسخة السحابية على مرجع مفقود: ${label}.`)
   }
 
+  // Nested invoice rows are not stored independently in Dexie. Reject an
+  // incomplete snapshot instead of silently dropping a line without a parent.
+  const saleReturnIds = new Set(saleReturns.map((item) => item.id))
+  const purchaseReturnIds = new Set(purchaseReturns.map((item) => item.id))
+  for (const line of saleLineRows) requireReference(saleIds.has(String(line.saleId)), 'فاتورة سطر البيع')
+  for (const line of purchaseLineRows) requireReference(purchaseIds.has(String(line.purchaseId)), 'فاتورة سطر الشراء')
+  for (const line of get('saleReturnLine')) requireReference(saleReturnIds.has(String(line.saleReturnId)), 'فاتورة سطر مرتجع البيع')
+  for (const line of get('purchaseReturnLine')) requireReference(purchaseReturnIds.has(String(line.purchaseReturnId)), 'فاتورة سطر مرتجع الشراء')
+
   const employeeIds = new Set(employees.map((item) => item.id))
   const payTermById = new Map(employeePayTerms.map((item) => [item.id, item]))
   const workEntryById = new Map(employeeWorkEntries.map((item) => [item.id, item]))
