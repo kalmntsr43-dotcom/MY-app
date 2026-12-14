@@ -88,6 +88,47 @@ select is((select status from public.sales where store_id=pg_temp.shop() and res
 select lives_ok($q$select public.post_cash_adjustment_with_policy(pg_temp.shop(),pg_temp.today(),'in',12000,'test cash restored','db01-deposit-294',false)$q$,'cash made available');
 select lives_ok($q$select public.cancel_restaurant_order(pg_temp.shop(),current_setting('db01.cash_order')::uuid,'test refund','db01-refund-294')$q$,'funded refund allowed');
 select is((select restaurant_cancelled_date_key from public.sales where store_id=pg_temp.shop() and restaurant_order_id=current_setting('db01.cash_order')::uuid),pg_temp.today(),'authoritative cancellation business date saved');
+-- DB01-002/003/004/005: independent mixed-payment and partial-collection branches.
+savepoint mixed_refund;
+reset role;
+update public.customers set credit_limit=19999 where id=pg_temp.customer();
+set local role authenticated;
+select set_config('db01.mixed_order',pg_temp.order_for('db01-mixed-order-294')::text,true);
+select throws_ok($q$select public.settle_restaurant_order(pg_temp.shop(),current_setting('db01.mixed_order')::uuid,pg_temp.today(),4000,pg_temp.customer())$q$,'P0001','customer_credit_limit_exceeded','existing debt plus new credit one riyal over limit is rejected');
+reset role;
+update public.customers set credit_limit=20000 where id=pg_temp.customer();
+set local role authenticated;
+select lives_ok($q$select public.settle_restaurant_order(pg_temp.shop(),current_setting('db01.mixed_order')::uuid,pg_temp.today(),4000,pg_temp.customer())$q$,'existing debt plus mixed sale may reach exact credit limit');
+select is((select balance from public.customers where id=pg_temp.customer()),20000::bigint,'mixed settlement adds only the credit share');
+select set_config('db01.mixed_debt',(select d.id::text from public.debts d join public.sales s on s.id=d.reference_id and s.store_id=d.store_id where d.store_id=pg_temp.shop() and s.restaurant_order_id=current_setting('db01.mixed_order')::uuid),true);
+select lives_ok($q$select public.post_payment(pg_temp.shop(),pg_temp.today(),'customer',pg_temp.customer(),2000,'db01-mixed-payment-294',
+ jsonb_build_array(jsonb_build_object('allocation_id','66000000-0000-4000-8000-000000000294','allocation_order',1,'debt_id',current_setting('db01.mixed_debt')::uuid,'amount',2000)),null,null)$q$,'collect part of the mixed invoice debt');
+select is((select balance from public.cash_accounts where store_id=pg_temp.shop()),6000::bigint,'cash received includes original cash and subsequent collection');
+select is((select remaining_amount from public.debts where id=current_setting('db01.mixed_debt')::uuid),6000::bigint,'partial payment reduces only the matching debt');
+select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000295',true);
+select throws_ok($q$select public.cancel_restaurant_order(pg_temp.shop(),current_setting('db01.mixed_order')::uuid,'cashier refund attempt','db01-mixed-refund-294')$q$,'P0001','restaurant_refund_role_not_allowed','cashier cannot cancel settled mixed invoice');
+select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000294',true);
+select is((public.cancel_restaurant_order(pg_temp.shop(),current_setting('db01.mixed_order')::uuid,'owner refund','db01-mixed-refund-294')->>'refundAmount')::bigint,6000::bigint,'refund includes collected cash only');
+select is((select balance from public.cash_accounts where store_id=pg_temp.shop()),0::bigint,'mixed refund returns exactly received cash');
+select is((select balance from public.customers where id=pg_temp.customer()),12000::bigint,'mixed refund leaves other invoice debt untouched');
+select is((select remaining_amount from public.debts where id=current_setting('db01.mixed_debt')::uuid),0::bigint,'remaining mixed invoice debt extinguished');
+rollback to mixed_refund;
+
+savepoint closed_mixed_cash;
+reset role;
+update public.customers set credit_limit=20000 where id=pg_temp.customer();
+set local role authenticated;
+select set_config('db01.closed_cash',pg_temp.order_for('db01-closed-cash-294')::text,true);
+select set_config('db01.closed_mixed',pg_temp.order_for('db01-closed-mixed-294')::text,true);
+select lives_ok($q$select public.settle_restaurant_order(pg_temp.shop(),current_setting('db01.closed_cash')::uuid,pg_temp.today(),12000,null)$q$,'fund cash invoice before closing');
+select lives_ok($q$select public.settle_restaurant_order(pg_temp.shop(),current_setting('db01.closed_mixed')::uuid,pg_temp.today(),4000,pg_temp.customer())$q$,'fund mixed invoice before closing');
+select lives_ok($q$select public.apply_day_close_sync_event(pg_temp.shop(),'55000000-0000-4000-8000-000000000295',pg_temp.today(),16000,16000,0,null,'db01-close-mixed-294')$q$,'close with exact cash');
+select throws_ok($q$select public.cancel_restaurant_order(pg_temp.shop(),current_setting('db01.closed_cash')::uuid,'late cash refund','db01-late-cash-294')$q$,'P0001','inventory_day_closed','cash cancellation blocked after close');
+select throws_ok($q$select public.cancel_restaurant_order(pg_temp.shop(),current_setting('db01.closed_mixed')::uuid,'late mixed refund','db01-late-mixed-294')$q$,'P0001','inventory_day_closed','mixed cancellation blocked after close');
+select is((select balance from public.cash_accounts where store_id=pg_temp.shop()),16000::bigint,'rejected closed cancellations retain cash');
+select is((select balance from public.customers where id=pg_temp.customer()),20000::bigint,'rejected closed cancellations retain debt');
+select is((select count(*) from public.sales where store_id=pg_temp.shop() and restaurant_order_id in (current_setting('db01.closed_cash')::uuid,current_setting('db01.closed_mixed')::uuid) and status='confirmed'),2::bigint,'both closed invoices remain confirmed');
+rollback to closed_mixed_cash;
 select lives_ok($q$select public.apply_day_close_sync_event(pg_temp.shop(),'55000000-0000-4000-8000-000000000294',pg_temp.today(),0,0,0,null,'db01-close-294')$q$,'close exact cash after refunded order');
 select throws_ok($q$select public.cancel_restaurant_order(pg_temp.shop(),current_setting('db01.credit_order')::uuid,'test credit cancellation','db01-credit-refund-294')$q$,'P0001','inventory_day_closed','zero-cash credit cancellation rejected on closed day');
 select is((select balance from public.customers where id=pg_temp.customer()),12000::bigint,'closed-day rejection retains full customer balance');
