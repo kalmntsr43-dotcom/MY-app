@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import type { Product } from '../../domain/types'
-import { createProductBarcodeLookup, findProductBarcodeMatch, findProductBarcodeMatches } from './barcodeLookup'
+import type { Product, ProductVariant } from '../../domain/types'
+import { createProductBarcodeLookup, createVariantBarcodeLookup, findProductBarcodeMatch, findProductBarcodeMatches } from './barcodeLookup'
 
 const products: Product[] = [
   {
@@ -61,7 +61,15 @@ describe('PERF10 indexed scanner lookup', () => {
     for (const code of ['', ' ', 'UNIT-1', ' CARTON-1 ', 'COFFEE-1', 'UNKNOWN', ' SPACE ', 'unit-1']) {
       expect(lookup(code)).toEqual(findProductBarcodeMatches(catalog, code))
     }
-    expect(lookup('CARTON-1')).toHaveLength(3)
+    // Both piece clones inherit the carton. The gram product has no carton unit.
+    // The legacy barcode on "ambiguous" also names its piece, so preserve both.
+    const matches = lookup('CARTON-1')
+    expect(matches.map(({ product, unit }) => [product.id, unit])).toEqual([
+      ['p1', 'carton'], ['ambiguous', 'carton'], ['ambiguous', 'piece'], ['trimmed', 'carton'],
+    ])
+    expect(findProductBarcodeMatch(catalog, 'CARTON-1')).toBeUndefined()
+    const withoutInherited = catalog.map(p => p.id === 'trimmed' ? { ...p, cartonBarcode: undefined } : p)
+    expect(createProductBarcodeLookup(withoutInherited)('CARTON-1')).toHaveLength(3)
     const result = lookup('SPACE')
     expect(result).toHaveLength(1)
     result[0].unit = 'carton'
@@ -80,5 +88,47 @@ describe('PERF10 indexed scanner lookup', () => {
     for (let i = 0; i < 100; i++) expect(lookup('CODE-9999')[0].product.id).toBe('9999')
     expect(lookup('unknown')).toEqual([])
     expect(reads).toBe(10000)
+  })
+})
+
+describe('PERF10 indexed variant scanner', () => {
+  const variant: ProductVariant = {
+    id: 'red', storeId: 's1', productId: 'p1', attributes: {}, color: 'أحمر',
+    barcode: ' V-1 ', quantity: 1, stockValue: 10, unitCost: 10,
+    retailPrice: 15, wholesalePrice: 12, reorderLevel: 0, archived: false,
+    createdAt: '2026-12-01', updatedAt: '2026-12-01',
+  }
+
+  it('retains collisions, including a missing parent, without exposing index buckets', () => {
+    const catalog = [
+      variant, { ...variant, id: 'old', archived: true },
+      { ...variant, id: 'other', productId: 'p2', barcode: 'V-1' },
+      { ...variant, id: 'orphan', productId: 'missing' },
+      { ...variant, id: 'empty', barcode: '  ' }, { ...variant, id: 'none', barcode: undefined },
+      { ...variant, id: 'shared', barcode: 'UNIT-1' },
+    ]
+    const lookup = createVariantBarcodeLookup(catalog)
+    for (const code of [' V-1', 'V-1 ', 'v-1', 'missing', '  ', 'UNIT-1']) {
+      expect(lookup(code)).toEqual(catalog.filter(v => !v.archived && code.trim() && v.barcode?.trim() === code.trim()))
+    }
+    const first = lookup('V-1')
+    expect(first.map(v => v.id)).toEqual(['red', 'other', 'orphan'])
+    expect(lookup('V-1')).not.toBe(first)
+    expect(lookup('UNIT-1').length + createProductBarcodeLookup(products)('UNIT-1').length).toBe(2)
+    expect(createVariantBarcodeLookup([])('V-1')).toEqual([])
+  })
+
+  it('reads each code once and rebuilds on a new catalog snapshot', () => {
+    let reads = 0
+    const catalog = Array.from({ length: 10000 }, (_, i) => ({
+      ...variant, id: String(i), get barcode() { reads++; return 'V-' + i },
+    }))
+    const lookup = createVariantBarcodeLookup(catalog)
+    for (let i = 0; i < 100; i++) expect(lookup('V-9999')[0].id).toBe('9999')
+    expect(lookup('unknown')).toEqual([])
+    expect(reads).toBe(10000)
+    const next = createVariantBarcodeLookup([{ ...variant, barcode: 'V-10000' }])
+    expect(next('V-9999')).toEqual([])
+    expect(next('V-10000')[0].id).toBe('red')
   })
 })
