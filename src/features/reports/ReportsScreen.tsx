@@ -54,7 +54,7 @@ export function ReportsScreen({ store }: Props) {
       'تقرير دفتر المحل الذكي',
       `الفترة: ${report.range.start} إلى ${report.range.end}`,
       `صافي المبيعات: ${formatMoney(report.sales)}`,
-      ...(report.profitAvailable ? [`الربح التقديري قبل الأجور: ${formatMoney(report.profit)}`] : ['الربح الكلي غير متاح؛ توجد مبيعات دون تكلفة مكتملة، ولا نعرض رقماً مضللاً.']),
+      ...(report.profitAvailable ? [`الربح التقديري قبل الأجور: ${formatMoney(report.profit)}`] : [report.unresolvedCancellationCount > 0 ? 'الربح الكلي غير متاح؛ تعذر مطابقة تواريخ الإلغاءات، والتقرير يحتاج إلى مراجعة.' : 'الربح الكلي غير متاح؛ توجد مبيعات دون تكلفة مكتملة، ولا نعرض رقماً مضللاً.']),
       `المصروفات: ${formatMoney(report.expenses)}`,
       `صافي المشتريات: ${formatMoney(report.netPurchaseAmount)}`,
       `صافي الحركة النقدية: ${formatMoney(report.netCashFlow)}`,
@@ -62,6 +62,7 @@ export function ReportsScreen({ store }: Props) {
       ...(report.payrollExpense === null ? [] : [`مصروف الأجور للفترة: ${formatMoney(report.payrollExpense)}`]),
       ...(report.profitAfterPayroll === null ? [] : [`الربح التقديري بعد الأجور: ${formatMoney(report.profitAfterPayroll)}`]),
       ...(report.hasUnknownCosts ? ['تنبيه: توجد تكاليف غير مكتملة؛ تعامل مع الربح كتقدير يحتاج إلى مراجعة.'] : []),
+      ...(report.unresolvedCancellationCount > 0 ? [`تنبيه: تعذر تحديد تاريخ عكس ${report.unresolvedCancellationCount} فاتورة ملغاة؛ استُبعدت مؤقتاً من الأرقام.`] : []),
       'الأرقام تقديرية بحسب السجلات والتكاليف المسجلة داخل المحل.',
     ].join('\n')
     try {
@@ -204,7 +205,7 @@ export function ReportsScreen({ store }: Props) {
               <div className="relative">
                 <div className="flex items-center gap-2 text-sm font-semibold text-white/75"><TrendingUp size={17} aria-hidden="true" className="shrink-0"/> {report.profitAvailable ? 'صافي الربح التقديري قبل الأجور' : 'الربح الكلي غير متاح حالياً'}</div>
                 <p className="mt-4 break-words text-3xl font-bold tracking-tight tabular-nums sm:text-4xl">{report.profitAvailable ? formatMoney(report.profit) : 'غير متاح'}</p>
-                <p className="mt-2 text-xs text-white/75">{report.profitAvailable ? 'لا يشمل استحقاقات أجور الموظفين من سجل الأجور المستقل.' : 'توجد مبيعات أو مرتجعات لا تتوفر لها تكلفة موثقة؛ لن نعرض ربحاً أو خسارة كلية غير دقيقة.'}</p>
+                <p className="mt-2 text-xs text-white/75">{report.profitAvailable ? 'لا يشمل استحقاقات أجور الموظفين من سجل الأجور المستقل.' : report.unresolvedCancellationCount > 0 ? 'تعذر مطابقة تواريخ الإلغاءات؛ راجع السجلات قبل اعتماد الربح.' : 'توجد مبيعات أو مرتجعات لا تتوفر لها تكلفة موثقة؛ لن نعرض ربحاً أو خسارة كلية غير دقيقة.'}</p>
                 {report.profitAfterPayroll !== null && report.profitAfterPayroll < 0 && <p role="status" className="mt-2 rounded-lg bg-white/15 p-2 text-sm">بعد احتساب الأجور توجد خسارة تقديرية قدرها {formatMoney(Math.abs(report.profitAfterPayroll))}. هذا الحساب لا يصرف أي مبلغ من الصندوق.</p>}
                 <p className="mt-3 max-w-sm text-xs leading-6 text-white/70">{report.profitAvailable ? 'قيمة تقديرية للفترة المحددة، تعتمد على تكاليف الأصناف والمصروفات المسجلة.' : store.activity === 'restaurant' ? 'أكمل تسجيل تكاليف الوصفات والمكونات حتى يصبح حساب الربح الكلي ممكناً.' : 'راجع تكاليف الأصناف المسجلة حتى يصبح تقدير الربح أكثر دقة.'}</p>
                 <div className="mt-6 flex flex-wrap gap-x-6 gap-y-2 border-t border-white/15 pt-4">
@@ -263,7 +264,7 @@ export function ReportsScreen({ store }: Props) {
               </details>
             )}
             <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3 text-[11px] text-slate-500 dark:border-slate-700">
-              <span>{report.profitAvailable ? 'الربح التقديري بعد تكلفة البضاعة والمصروفات والتالف وقبل الأجور.' : 'الربح الكلي غير متاح لعدم اكتمال تكاليف بعض الحركات؛ لم نعرض قيمة جزئية مضللة.'}</span>
+              <span>{report.profitAvailable ? 'الربح التقديري بعد تكلفة البضاعة والمصروفات والتالف وقبل الأجور.' : report.unresolvedCancellationCount > 0 ? 'الربح الكلي غير متاح لتعذر مطابقة تواريخ الإلغاءات.' : 'الربح الكلي غير متاح لعدم اكتمال تكاليف بعض الحركات؛ لم نعرض قيمة جزئية مضللة.'}</span>
               <span id="report-trend-description">المس الرسم أو استخدم الأسهم لتحديد الفترة. افتح الجدول لقراءة الأرقام الدقيقة · الأرقام لا تمثل رصيد الصندوق</span>
             </div>
           </section>
