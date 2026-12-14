@@ -1,6 +1,19 @@
 import assert from 'node:assert/strict'
 import { pathToFileURL } from 'node:url'
 const { chromium } = await import(pathToFileURL(process.env.STAGE3_PLAYWRIGHT).href)
+// Build an actual text PDF fixture, with separate text cells and a valid xref.
+function purchasePdfFixture(){
+  const labels=['item','barcode','qty','unit','unit cost','total']
+  const values=['Rice','987654321','2','piece','100','200']
+  const textRow=(row,y)=>row.map((value,i)=>`BT /F1 10 Tf 1 0 0 1 ${20+i*90} ${y} Tm (${value}) Tj ET`).join('\n')
+  const stream=textRow(labels,700)+'\n'+textRow(values,680)+'\n'
+  const objects=['<< /Type /Catalog /Pages 2 0 R >>','<< /Type /Pages /Kids [3 0 R] /Count 1 >>','<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>','<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',`<< /Length ${Buffer.byteLength(stream)} >>\nstream\n${stream}endstream`]
+  let pdf='%PDF-1.4\n';const offsets=[0]
+  objects.forEach((body,i)=>{offsets.push(Buffer.byteLength(pdf));pdf+=`${i+1} 0 obj\n${body}\nendobj\n`})
+  const xref=Buffer.byteLength(pdf)
+  pdf+='xref\n0 6\n0000000000 65535 f \n'+offsets.slice(1).map(n=>String(n).padStart(10,'0')+' 00000 n \n').join('')+`trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`
+  return Buffer.from(pdf)
+}
 const browser = await chromium.launch({ headless: true })
 try {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 } })
@@ -43,6 +56,13 @@ try {
   assert.equal(state.sales[0].total, 300)
   assert.equal(state.cash.balance, 1300)
   await page.getByRole('link', { name: 'اختبار الشراء' }).click()
+  const beforeImport=await snapshot()
+  await page.getByRole('button',{name:'استيراد فاتورة',exact:true}).click()
+  await page.getByLabel('ملف الفاتورة',{exact:true}).setInputFiles({name:'purchase.pdf',mimeType:'application/pdf',buffer:purchasePdfFixture()})
+  await page.getByText('1. Rice · 2 piece · 200 ر.ي',{exact:true}).waitFor({timeout:30000})
+  assert.equal(await page.getByLabel('مطابقة الصنف',{exact:true}).inputValue(),'stage3-product')
+  assert.deepEqual(await snapshot(),beforeImport,'Reading and matching PDF never posts an invoice or alters inventory')
+  await page.getByRole('button',{name:'استيراد فاتورة',exact:true}).click()
   await page.locator('select').filter({ has: page.locator('option[value="stage3-product"]') }).selectOption('stage3-product')
   await page.getByLabel('الكمية', { exact: true }).fill('2')
   await page.getByLabel('تكلفة وحدة الشراء').fill('100')

@@ -2,7 +2,7 @@ import { useRef,useState } from 'react'
 import { FileUp } from 'lucide-react'
 import type { Product,ProductVariant,Supplier } from '../../domain/types'
 import type { Line } from '../../data/pharmacyCloud'
-import { formatMoney, parseIntegerAmount } from '../../domain/money'
+import { formatMoney, parseIntegerAmount, sumSafeIntegers } from '../../domain/money'
 import { invoiceColumns, readInvoiceFile, matchedProduct, validateImportRow, checkInvoiceTotal, type ReviewRow,type RetailImportLine } from './invoiceImport'
 
 export type ImportedDraft={retail:RetailImportLine[];pharmacy:Line[];supplierId:string;reference:string;total:number;credit:boolean;cashPaid:string}
@@ -12,7 +12,8 @@ export function InvoiceImport({products,variants=[],suppliers,pharmacy=false,tod
   const generation=useRef(0)
   const locks=useRef(false)
   const checks=rows.map(row=>{try{return {value:validateImportRow(row,products,variants,pharmacy,today),error:''}}catch(e){return {value:null,error:e instanceof Error?e.message:'راجع السطر'}}})
-  const total=checks.every(c=>c.value)?checks.reduce((s,c)=>s+(c.value?.total??0),0):null
+  let total:number|null=null
+  try{if(checks.length&&checks.every(c=>c.value))total=sumSafeIntegers(checks.map(c=>c.value!.total))}catch{/* invalid aggregate cannot be applied */}
   function patch(i:number,change:Partial<ReviewRow>){setReviewed(false);setRows(current=>current.map((r,j)=>i===j?{...r,...change}:r))}
   async function read(file:File){
     if(locks.current||disabled)return
