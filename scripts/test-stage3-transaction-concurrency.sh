@@ -225,3 +225,87 @@ counts="$(psql -X "$DB_URL" -v ON_ERROR_STOP=1 -qAt -c "select (select count(*) 
 [[ "$counts" == '1|1|100|1|0' ]] || { echo "FAIL: duplicate supplier invoice partial writes: $counts"; exit 1; }
 run_sql "$(reference_sql "$REF_PURCHASE_A" "$REF_DEBT_A" "$REF_LINE_A" 'db01-ref-device-a' 'inv-001')" >/dev/null
 echo 'PASS: DB01 independent device supplier-reference race rejected duplicate and legitimate replay preserved.'
+
+
+# DB01 restaurant races: separate committed sessions, one shared balance.
+REST_STORE="$(uuid)"
+REST_CUSTOMER="$(uuid)"
+REST_MENU="$(uuid)"
+REST_PORTION="$(uuid)"
+REST_CLOSE="$(uuid)"
+psql -X "$DB_URL" -v ON_ERROR_STOP=1 -q <<SQL
+insert into public.stores(id,owner_user_id,name,activity) values ('$REST_STORE','$USER_ID','DB01 restaurant races','restaurant');
+insert into public.customers(id,store_id,name,balance,credit_limit) values ('$REST_CUSTOMER','$REST_STORE','Credit customer',0,12000);
+SQL
+rest_today="(now() at time zone 'Asia/Aden')::date"
+run_sql "select public.save_restaurant_menu_item('$REST_STORE','$REST_MENU','Race meal','Meals',jsonb_build_array(jsonb_build_object('id','$REST_PORTION','label','Meal','priceYer',12000,'active',true,'sortOrder',0)),'[]'::jsonb,true);" >/dev/null
+make_rest_order() {
+  local order
+  order="$(run_sql "select public.create_restaurant_order('$REST_STORE','$1',null,null,null,jsonb_build_array(jsonb_build_object('menuItemId','$REST_MENU','portionId','$REST_PORTION','quantity',1,'addons','[]'::jsonb)))->>'orderId';")"
+  [[ "$order" =~ ^[a-f0-9-]{36}$ ]] || { echo "Invalid order identity" >&2; return 1; }
+  run_sql "select public.set_restaurant_order_status('$REST_STORE','$order','preparing');select public.set_restaurant_order_status('$REST_STORE','$order','ready');select public.set_restaurant_order_status('$REST_STORE','$order','delivered');" >/dev/null
+  printf '%s' "$order"
+}
+rest_credit_sql() {
+  printf "select public.settle_restaurant_order('%s','%s',%s,0,'%s');" "$REST_STORE" "$1" "$rest_today" "$REST_CUSTOMER"
+}
+rest_cash_sql() {
+  printf "select public.settle_restaurant_order('%s','%s',%s,12000,null);" "$REST_STORE" "$1" "$rest_today"
+}
+rest_refund_sql() {
+  printf "select public.cancel_restaurant_order('%s','%s','DB01 refund race','%s');" "$REST_STORE" "$1" "$2"
+}
+REST_CREDIT_A="$(make_rest_order db01-rest-credit-a)"
+REST_CREDIT_B="$(make_rest_order db01-rest-credit-b)"
+: >"$OUT"
+hold_sql "$(rest_credit_sql "$REST_CREDIT_A")" &
+pid=$!
+wait_marker
+if run_sql "$(rest_credit_sql "$REST_CREDIT_B")" >"$ERR" 2>&1; then
+  wait "$pid"
+  echo 'FAIL: concurrent restaurant credit exceeded the limit' >&2
+  exit 1
+fi
+wait "$pid"
+grep -q 'customer_credit_limit_exceeded' "$ERR"
+counts="$(psql -X "$DB_URL" -v ON_ERROR_STOP=1 -qAt -c "select (select balance from public.customers where id='$REST_CUSTOMER'),(select count(*) from public.sales where store_id='$REST_STORE'),(select sum(remaining_amount) from public.debts where store_id='$REST_STORE');")"
+[[ "$counts" == '12000|1|12000' ]] || { echo "FAIL: restaurant credit reconciliation: $counts"; exit 1; }
+echo 'PASS: DB01 concurrent restaurant settlements respect the exact shared customer credit limit.'
+
+REST_CASH_A="$(make_rest_order db01-rest-cash-a)"
+REST_CASH_B="$(make_rest_order db01-rest-cash-b)"
+run_sql "$(rest_cash_sql "$REST_CASH_A")" >/dev/null
+run_sql "$(rest_cash_sql "$REST_CASH_B")" >/dev/null
+run_sql "select public.post_cash_adjustment_with_policy('$REST_STORE',$rest_today,'out',12000,'DB01 test withdrawal','db01-rest-withdrawal',false);" >/dev/null
+: >"$OUT"
+hold_sql "$(rest_refund_sql "$REST_CASH_A" db01-rest-refund-a)" &
+pid=$!
+wait_marker
+if run_sql "$(rest_refund_sql "$REST_CASH_B" db01-rest-refund-b)" >"$ERR" 2>&1; then
+  wait "$pid"
+  echo 'FAIL: concurrent restaurant refunds overdrew the cash account' >&2
+  exit 1
+fi
+wait "$pid"
+grep -q 'insufficient_cash_balance_for_refund' "$ERR"
+counts="$(psql -X "$DB_URL" -v ON_ERROR_STOP=1 -qAt -c "select (select balance from public.cash_accounts where store_id='$REST_STORE'),(select count(*) from public.restaurant_order_refunds where store_id='$REST_STORE'),(select status from public.sales where store_id='$REST_STORE' and restaurant_order_id='$REST_CASH_B'),(select count(*) from public.cash_movements where store_id='$REST_STORE' and movement_type='sale_return');")"
+[[ "$counts" == '0|1|confirmed|1' ]] || { echo "FAIL: restaurant refund reconciliation: $counts"; exit 1; }
+echo 'PASS: DB01 concurrent restaurant refunds cannot overdraw cash or partially cancel a rejected invoice.'
+
+# Zero-cash cancellation races a day close. The closing transaction is held
+# open to make the cancellation encounter the lock rather than just precheck.
+: >"$OUT"
+hold_sql "select public.apply_day_close_sync_event('$REST_STORE','$REST_CLOSE',$rest_today,0,0,0,null,'db01-rest-close-first');" &
+pid=$!
+wait_marker
+if run_sql "$(rest_refund_sql "$REST_CREDIT_A" db01-rest-late-credit)" >"$ERR" 2>&1; then
+  wait "$pid"
+  echo 'FAIL: concurrent zero-cash cancellation changed a closed day' >&2
+  exit 1
+fi
+wait "$pid"
+grep -q 'inventory_day_closed' "$ERR"
+counts="$(psql -X "$DB_URL" -v ON_ERROR_STOP=1 -qAt -c "select (select balance from public.customers where id='$REST_CUSTOMER'),(select sum(remaining_amount) from public.debts where store_id='$REST_STORE'),(select status from public.sales where store_id='$REST_STORE' and restaurant_order_id='$REST_CREDIT_A'),(select count(*) from public.restaurant_order_refunds where store_id='$REST_STORE');")"
+[[ "$counts" == '12000|12000|confirmed|1' ]] || { echo "FAIL: restaurant close reconciliation: $counts"; exit 1; }
+run_sql "$(rest_refund_sql "$REST_CASH_A" db01-rest-refund-a)" >/dev/null
+echo 'PASS: DB01 concurrent day close rejects zero-cash cancellation and preserves completed refund replay.'
