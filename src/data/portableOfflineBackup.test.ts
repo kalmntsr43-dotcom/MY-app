@@ -85,6 +85,44 @@ describe('النقل المحمول دون هوية الجهاز المصدر', 
     expect((await validatePortableOfflineBackup(backup)).valid).toBe(true)
   })
 
+  it('SYNC07 strips source cache identity in both portable export paths and preserves the recovery archive', async () => {
+    await seedLinkedStore()
+    const cacheAccess = { userId: 'old-account', role: 'owner' } as const
+    await db.stores.update('store-1', { cacheAccess })
+    const recovery = await createSameDeviceRecoveryBackup('test-device')
+    const direct = await createPortableOfflineBackup()
+    const converted = await createPortableFromRecoverySnapshot(recovery)
+    for (const backup of [direct, converted]) {
+      expect(backup.tables.stores[0]).not.toHaveProperty('cacheAccess')
+      expect((await validatePortableOfflineBackup(backup)).valid).toBe(true)
+    }
+    expect(recovery.tables.stores[0]).toMatchObject({ cacheAccess })
+    expect(await db.stores.get('store-1')).toMatchObject({ cacheAccess })
+    await db.delete()
+    await db.open()
+    await restorePortableOfflineBackup(direct)
+    expect(await db.stores.get('store-1')).not.toHaveProperty('cacheAccess')
+  })
+
+  it('SYNC07 refuses a portable file carrying source cache identity before writing records', async () => {
+    await seedLinkedStore()
+    const backup = await createPortableOfflineBackup()
+    const scoped = {
+      ...backup,
+      tables: { ...backup.tables, stores: [{ ...(backup.tables.stores[0] as Record<string, unknown>),
+        cacheAccess: { userId: 'old-account', role: 'owner' } }] },
+    }
+    const result = await validatePortableOfflineBackup(scoped)
+    expect(result.valid).toBe(false)
+    expect(result.message).toContain('دون مالك حساب')
+    await db.delete()
+    await db.open()
+    await expect(restorePortableOfflineBackup(scoped)).rejects.toThrow('دون مالك حساب')
+    expect(await db.stores.count()).toBe(0)
+    expect(await db.products.count()).toBe(0)
+    expect(await db.syncCursors.count()).toBe(0)
+  })
+
   it('يرفض التصدير إذا بقي أي حدث Outbox حتى لو كان pending', async () => {
     await seedLinkedStore()
     await db.syncOutbox.put({
