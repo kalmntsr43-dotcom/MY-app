@@ -26,7 +26,7 @@ export function useReportSnapshot(store: Store) {
   const reportDay = period === 'custom' ? customRange.end : dayKey
   const customStart = customRange.start
   const customEnd = customRange.end
-  const requestKey = [store.id, store.role, store.syncStatus ?? '', period, customStart, customEnd, refreshKey, reportDay].join('|')
+  const requestKey = JSON.stringify([store.id, store.role, store.syncStatus ?? '', store.activity, period, customStart, customEnd, refreshKey, reportDay])
   const currentLoad = loadState?.key === requestKey ? loadState : null
   const report = currentLoad?.report ?? null
   const previousReport = currentLoad?.previousReport ?? null
@@ -59,7 +59,7 @@ export function useReportSnapshot(store: Store) {
           nextComparisonUnavailable = true
         }
         if (active) {
-          if (store.activity !== 'restaurant' && !current.profitAvailable) {
+          if (!current.profitAvailable) {
             setVisibleTrend(value => value.profit ? { ...value, profit: false, sales: value.sales || !value.expenses } : value)
           }
           setLoadState({
