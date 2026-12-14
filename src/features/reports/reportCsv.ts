@@ -21,7 +21,7 @@ export function buildReportCsv(report: ReportData, activity?: Store['activity'])
     ['صافي المبيعات', report.sales], ['إجمالي المبيعات قبل المرتجعات', report.grossSales],
     ['مرتجعات وإلغاءات المبيعات', report.returnedSales], ['منها إلغاءات المبيعات', report.cancelledSalesAmount], ['تكلفة البضاعة المباعة', report.costOfGoods],
     ['المصروفات', report.expenses], ['تكلفة التالف', report.damageCost],
-    ['صافي الربح التقديري قبل الأجور', report.profitAvailable ? report.profit : 'غير متاح لوجود مبيعات دون تكلفة مكتملة'], ['المقبوضات', report.cashIn],
+    ['صافي الربح التقديري قبل الأجور', report.profitAvailable ? report.profit : report.unresolvedCancellationCount > 0 ? 'غير متاح لتعذر مطابقة تواريخ الإلغاءات' : 'غير متاح لوجود مبيعات دون تكلفة مكتملة'], ['المقبوضات', report.cashIn],
     ['المدفوعات', report.cashOut], ['صافي الحركة النقدية للفترة (دون الافتتاح)', report.netCashFlow], ['رصيد الصندوق الحالي', report.cashBalance],
     ['رصيد قبل بداية الفترة (حسب الحركات)', report.periodOpeningCash], ['الرصيد الافتتاحي المسجل خلال الفترة', report.openingCashInPeriod],
     ['رصيد نهاية الفترة (حسب الحركات)', report.periodClosingCash], ['فرق مطابقة الصندوق', report.cashLedgerDifference],
@@ -62,7 +62,7 @@ export function buildReportCsv(report: ReportData, activity?: Store['activity'])
     rows.push(['تنبيه', 'استحقاقات الموظفين', '', '', '', '', '', 'الربح لا يشمل استحقاقات سجل الأجور المستقل'])
   }
   if (!report.profitAvailable) {
-    rows.push(['تنبيه', 'الربح الكلي', '', '', '', '', '', 'غير متاح لوجود مبيعات أو مرتجعات دون تكلفة مكتملة؛ لا يُعرض رقم جزئي على أنه ربح المحل'])
+    rows.push(['تنبيه', 'الربح الكلي', '', '', '', '', '', report.unresolvedCancellationCount > 0 ? 'غير متاح لتعذر مطابقة تواريخ الإلغاءات؛ راجع السجلات قبل اعتماد التقرير' : 'غير متاح لوجود مبيعات أو مرتجعات دون تكلفة مكتملة؛ لا يُعرض رقم جزئي على أنه ربح المحل'])
   }
   if (report.unresolvedCancellationCount > 0) rows.push(['تنبيه', 'تواريخ الإلغاءات', '', report.unresolvedCancellationCount, '', '', '', 'تعذر تحديد تاريخ العكس؛ التقرير يحتاج إلى مراجعة'])
   if (!report.cashLedgerMatchesBalance) rows.push(['تنبيه', 'مطابقة الصندوق', '', '', '', '', '', 'رصيد الصندوق الحالي لا يطابق سجل الحركات؛ الأرصدة التاريخية تحتاج إلى مراجعة'])
@@ -89,7 +89,7 @@ export function buildReportCsv(report: ReportData, activity?: Store['activity'])
     }
   }
   for (const item of report.dailyTrend) {
-    rows.push(['الاتجاه الزمني', item.label, item.start + ' — ' + item.end, item.invoiceCount, item.netSales, item.costOfGoods, item.profitAvailable ? item.profit : 'غير متاح',
+    rows.push(['الاتجاه الزمني', item.label, item.start + ' — ' + item.end, item.invoiceCount, item.netSales, item.costOfGoods, report.profitAvailable && item.profitAvailable ? item.profit : 'غير متاح',
       (activity === 'restaurant' ? 'صافي مبيعات المطعم: ' + item.restaurantNetSales + '؛ ' : '') + 'مصروفات: ' + item.expenses + '؛ صافي المشتريات: ' + item.netPurchaseAmount])
   }
   for (const item of report.stockMovementAnalysis) {
