@@ -61,6 +61,26 @@ try {
   await motion.setChecked(savedMotion)
   assert.deepEqual(await snapshot(),initial,'Appearance changes must never mutate business records')
   console.log('PASS UX09: system reduced motion reacts live while saved app motion preference remains independent.')
+  const largeText=page.getByRole('checkbox',{name:'تكبير النصوص',exact:true})
+  const originalTextSize=await largeText.isChecked()
+  await largeText.setChecked(false)
+  const measureText=()=>page.evaluate(()=>{
+    // Read the shared CSS on real rendered HTML without touching the database.
+    const probe=document.createElement('div')
+    probe.innerHTML='<input class="ui-field" aria-label="font probe"><table class="ui-table"><thead><tr><th>العنوان</th></tr></thead><tbody><tr><td>100</td></tr></tbody></table>'
+    document.body.append(probe)
+    const result=['input','th','td'].map(selector=>parseFloat(getComputedStyle(probe.querySelector(selector)).fontSize))
+    probe.remove()
+    return result
+  })
+  const normalText=await measureText()
+  await largeText.setChecked(true)
+  const enlargedText=await measureText()
+  assert.deepEqual(enlargedText,normalText.map(value=>value*1.125),'Mobile fields and table text follow the large-text preference')
+  assert.equal(await page.evaluate(()=>localStorage.getItem('daftar-display-textSize')),'large')
+  await largeText.setChecked(originalTextSize)
+  assert.deepEqual(await snapshot(),initial,'Typography preference must not mutate business records')
+  console.log('PASS UX09: large-text preference scales shared mobile fields and table typography.')
   await allSettings()
   const search=page.getByRole('searchbox',{name:'ابحث في الإعدادات'})
   await search.fill('الطباعة')
