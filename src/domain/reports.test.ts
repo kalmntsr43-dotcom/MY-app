@@ -353,7 +353,18 @@ it('posts inventory cancellations on their reversal date without rewriting an ea
   expect(reversal.productPurchaseAnalysis[0]).toMatchObject({netAmount:-100,netQuantity:-1})
   expect(await report('2026-12-05','2026-12-06')).toMatchObject({sales:0,costOfGoods:0,profit:0,netPurchaseAmount:0})
   await db.stockMovements.delete('sr')
-  expect(await report('2026-12-05')).toMatchObject({unresolvedCancellationCount:1,sales:0})
+  const incomplete=await buildStoreReport('s1','custom',new Date(),{start:'2026-12-05',end:'2026-12-05'},'local')
+  expect(incomplete).toMatchObject({unresolvedCancellationCount:1,sales:0,profitAvailable:false,profitAfterPayroll:null})
+  expect(incomplete.dailyTrend.every(bucket=>!bucket.profitAvailable)).toBe(true)
+  expect(incomplete.insights.some(item=>item.code==='unresolved_cancellations')).toBe(true)
+  expect(incomplete.insights.some(item=>item.code==='negative_profit')).toBe(false)
+  // Restore the sale's proof but remove the purchase's proof: the report must
+  // check both kinds before deciding whether profit is safe to publish.
+  await db.stockMovements.put({...b,id:'sr',dateKey:'2026-12-06',type:'sale_cancel',productId:'p1',referenceId:'cancel-sale',quantityChange:1,costImpact:100})
+  await db.stockMovements.delete('pr')
+  expect(await report('2026-12-05')).toMatchObject({unresolvedCancellationCount:1,sales:150,profitAvailable:false,profitAfterPayroll:null})
+  await db.stockMovements.put({...b,id:'pr',dateKey:'2026-12-06',type:'purchase_cancel',productId:'p1',referenceId:'cancel-purchase',quantityChange:-1,costImpact:-100})
+  expect(await report('2026-12-05')).toMatchObject({unresolvedCancellationCount:0,profitAvailable:true,profit:50})
   // FIN03-009: an impossible calendar date must not be treated as an
   // established reversal date or silently normalized into a different month.
   await db.stockMovements.put({...b,id:'sr',dateKey:'2027-02-30',type:'sale_cancel',productId:'p1',referenceId:'cancel-sale',quantityChange:1,costImpact:100})
