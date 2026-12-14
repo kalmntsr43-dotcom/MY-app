@@ -18,6 +18,12 @@ values (
   'متجر اختبار إضافة خيارات بعد المخزون','mixed'
 );
 
+-- Seed pre-existing legacy fractional rows intentionally, before exercising
+-- the RPC against those rows. Only this newly added write guard is bypassed
+-- for fixture setup in the rolled-back test transaction.
+alter table public.products disable trigger inv04_guard_stock_numeric;
+alter table public.product_variants disable trigger inv04_guard_stock_numeric;
+
 insert into public.products(
   id,store_id,name,unit,quantity,stock_value,last_known_cost,retail_price
 ) values
@@ -86,6 +92,9 @@ insert into public.product_variants(
   '20000000-0000-4000-8000-000000000286',
   '46',5,500,100,500,450,0,false
 );
+
+alter table public.products enable trigger inv04_guard_stock_numeric;
+alter table public.product_variants enable trigger inv04_guard_stock_numeric;
 
 set local role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000281',true);
