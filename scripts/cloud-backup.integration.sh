@@ -21,7 +21,13 @@ initdb -D "$work/db" --auth=trust --no-locale >/dev/null
 openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj '/CN=localhost' \
   -addext 'subjectAltName=DNS:localhost' -keyout "$work/server.key" -out "$work/server.crt" >/dev/null 2>&1
 chmod 600 "$work/server.key"
-pg_ctl -D "$work/db" -l "$work/postgres.log" -o "-h 127.0.0.1 -p 55432 -c ssl=on -c ssl_cert_file=$work/server.crt -c ssl_key_file=$work/server.key" -w start >/dev/null
+# Use a private Unix socket directory: the runner user need not have write
+# access to the distribution's default /var/run/postgresql directory.
+if ! pg_ctl -D "$work/db" -l "$work/postgres.log" -o "-h 127.0.0.1 -k $work -p 55432 -c ssl=on -c ssl_cert_file=$work/server.crt -c ssl_key_file=$work/server.key" -w start; then
+  echo 'Isolated PostgreSQL startup failed; synthetic server diagnostics:' >&2
+  if [[ -f "$work/postgres.log" ]]; then cat "$work/postgres.log" >&2; fi
+  exit 1
+fi
 createdb source_drill
 createdb restored_drill
 export PGDATABASE=source_drill
