@@ -127,7 +127,7 @@ export function Invoice({ w, buy }: { w: Workspace; buy: boolean }) {
   }
   function applyImportedDraft(draft:ImportedDraft){
     if(!buy||w.busy||!w.ready||w.pending||cart.length||!draft.pharmacy.length||!w.suppliers.some(s=>s.id===draft.supplierId))throw new Error('أكمل الفاتورة أو الطلب المعلق أولاً')
-    if(lots.some(l=>l.invoice===draft.reference&&l.supplierId===draft.supplierId))throw new Error('رقم فاتورة المورد مسجل بالفعل في التشغيلات')
+    if(lots.some(l=>l.invoice?.trim().toLowerCase()===draft.reference.trim().toLowerCase()&&l.supplierId===draft.supplierId))throw new Error('رقم فاتورة المورد مسجل بالفعل في التشغيلات')
     setCart(draft.pharmacy)
     setInvoice(draft.reference)
     setParty(draft.supplierId)
@@ -157,7 +157,7 @@ export function Invoice({ w, buy }: { w: Workspace; buy: boolean }) {
           <h2>
             <Search size={19} /> {buy ? 'أضف سطر توريد' : 'اختر الصنف'}
           </h2>
-          {buy && w.store.role !== 'cashier' && <InvoiceImport key={w.store.id} products={w.products} suppliers={w.suppliers} pharmacy today={w.today} disabled={w.busy||!w.ready||Boolean(w.pending)||cart.length>0} onApply={applyImportedDraft}/>}
+          {buy && w.store.role !== 'cashier' && <InvoiceImport key={w.store.id} products={w.products} suppliers={w.suppliers} pharmacy today={w.today} disabled={w.busy||!w.ready||Boolean(w.pending)||cart.length>0} onApply={applyImportedDraft} renderDefinition={(row,onSaved,onCancel)=><div className="mt-3"><p>تحقق من تعريف الدواء ووحداته وضابط الصرف. لا يضاف رصيد حتى اعتماد التوريد.</p><Editor w={w} initial={{name:row.name,barcode:row.barcode}} onSaved={onSaved}/><button type="button" disabled={w.busy} className="ph-btn" onClick={onCancel}>رجوع</button></div>}/>}
           <input
             className="ui-field"
             type="search"

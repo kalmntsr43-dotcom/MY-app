@@ -1,4 +1,5 @@
 import { InvoiceImport, type ImportedDraft } from './InvoiceImport'
+import { InlinePurchaseProduct } from './InlinePurchaseProduct'
 import { importedPurchaseKey } from './invoiceImport'
 import { useReadSnapshot } from '../../components/useReadSnapshot'
 import { loadPurchaseSnapshot, emptySnapshot } from './loadPurchaseSnapshot'
@@ -449,7 +450,7 @@ export function PurchasesScreen({ store }: Props) {
           <span className="text-xs text-slate-500">يمكنك جمع أكثر من صنف في فاتورة واحدة</span>
         </div>
         {importReference&&<div className="mt-3 rounded-xl border border-[var(--ds-line)] p-3 text-sm"><strong>مرجع فاتورة المورد: <bdi>{importReference}</bdi></strong><button type="button" className="ui-button ui-button-secondary ms-2 text-xs" disabled={purchaseBusy||pendingIntents.some(i=>i.executionState!=='completed')} onClick={()=>{if(actionLock.current)return;setDraftLines([]);setImportReference('');setImportSupplier('');setCashPaid('')}}>إلغاء المسودة المستوردة</button></div>}
-        {store.role !== 'cashier' && <InvoiceImport key={store.id} products={products} variants={importVariants} suppliers={suppliers} today={''} disabled={Boolean(importReference) || !importReady || purchaseBusy || loading || Boolean(loadError) || !recoveryReady || draftLines.length > 0 || pendingIntents.some(i=>i.executionState!=='completed')} onApply={applyImportedDraft}/>}
+        {store.role !== 'cashier' && <InvoiceImport key={store.id} products={products} variants={importVariants} suppliers={suppliers} today={''} disabled={Boolean(importReference) || !importReady || purchaseBusy || loading || Boolean(loadError) || !recoveryReady || draftLines.length > 0 || pendingIntents.some(i=>i.executionState!=='completed')} onApply={applyImportedDraft} renderDefinition={(row,onSaved,onCancel)=><InlinePurchaseProduct store={store} row={row} disabled={purchaseBusy||!recoveryReady} onSaved={p=>{onSaved(p);void reload()}} onCancel={onCancel}/>}/>}
         <div className="mt-3">
           <BarcodeScanner onResult={handleBarcode} onError={setError} label="مسح باركود الصنف" />
         </div>

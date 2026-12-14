@@ -15,8 +15,8 @@ import { importSheet, preview, saveDefinitions } from './catalog'
 import { title, type Workspace } from './workspace'
 import type { Product } from '../../domain/types'
 
-export function Editor({ w, onSaved }: { w: Workspace; onSaved?: (p: Product) => void }) {
-  const [d, set] = useState<Definition>({ category: categories[0], base: 'عبوة' })
+export function Editor({ w, onSaved, initial }: { w: Workspace; onSaved?: (p: Product) => void; initial?: Pick<Definition,'name'|'barcode'> }) {
+  const [d, set] = useState<Definition>({ category: categories[0], base: 'عبوة', ...initial })
   const field = (key: keyof Definition, numeric = false) => (
     <label key={key}>
       {columns[key]}
