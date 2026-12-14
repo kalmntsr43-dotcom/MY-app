@@ -335,6 +335,33 @@ try {
     }
     assert.deepEqual(await view.evaluate(()=>window.stage3Snapshot()),beforeReport,'Reading movement reports must not mutate business records')
     console.log('PASS REP08: product and variant movement tables reconcile all nine signed types and exclude a foreign store.')
+    // A rejected date range must invalidate the entire old report, including
+    // every export action; selecting another valid period must recover cleanly.
+    const todayKey=await view.evaluate(async()=>{
+      const {adenDateKey}=await import('/src/domain/ledger.ts')
+      return adenDateKey()
+    })
+    const dayOffset=offset=>new Date(Date.parse(todayKey+'T00:00:00Z')+offset*86400000).toISOString().slice(0,10)
+    await view.getByRole('button',{name:'مخصص',exact:true}).click()
+    await view.getByLabel('من تاريخ',{exact:true}).fill(dayOffset(1))
+    await view.getByRole('alert').filter({hasText:'فترة التقرير غير صالحة'}).waitFor()
+    for(const name of ['تصدير CSV','طباعة التقرير','مشاركة الملخص']){
+      assert.equal(await view.getByRole('button',{name,exact:true}).isDisabled(),true,name)
+    }
+    assert.equal(await variants.count(),0,'Invalid dates cannot show previous stock reports')
+    await view.getByLabel('من تاريخ',{exact:true}).fill(dayOffset(-1))
+    await view.getByLabel('إلى تاريخ',{exact:true}).fill(dayOffset(-1))
+    const yesterday=dayOffset(-1)
+    await view.getByText('الفترة من '+yesterday+' إلى '+yesterday,{exact:true}).waitFor()
+    assert.equal(await variants.count(),0,'Previous period must exclude today stock movements')
+    const historicalDownload=view.waitForEvent('download')
+    await view.getByRole('button',{name:'تصدير CSV',exact:true}).click()
+    assert.equal((await historicalDownload).suggestedFilename(),'taqarir-'+yesterday+'-'+yesterday+'.csv')
+    await view.getByRole('button',{name:'اليوم',exact:true}).click()
+    await variants.waitFor()
+    assert.equal(await view.getByRole('alert').filter({hasText:'فترة التقرير غير صالحة'}).count(),0)
+    assert.deepEqual(await view.evaluate(()=>window.stage3Snapshot()),beforeReport,'Report scope changes and export must not mutate records')
+    console.log('PASS REP08: invalid ranges hide old reports and disable export/print/share; historical CSV and today recover with correct scope.')
     await view.getByRole('button',{name:'إعدادات التقرير'}).click()
     assert.equal(await view.getByLabel('عرض التفاصيل المالية والمخزون المتقدمة').isChecked(),true)
     await view.getByLabel('عرض التفاصيل المالية والمخزون المتقدمة').uncheck()
