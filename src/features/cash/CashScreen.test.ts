@@ -22,7 +22,7 @@ describe('cash screen data readiness and operation wiring', () => {
   it('keeps domain operations and their retry paths while disabling unsafe submissions', () => {
     expect(source).toContain('createExpense({ ...command, idempotencyKey })')
     expect(source).toContain('createWithdrawal({ ...command, idempotencyKey })')
-    expect(source).toContain('closeDay(store.id, parseIntegerAmount(actual), closeNote)')
+    expect(source).toContain('closeDay(store.id, parseIntegerAmount(actual), closeNote, dayKey)')
     expect(source).toContain('if (cashActionLock.current || !dataReady || close || pendingCashAction) return')
     expect(source).toContain('(Boolean(close) && !pendingCashAction)')
   })
@@ -33,4 +33,11 @@ describe('cash screen data readiness and operation wiring', () => {
     expect(source).toContain('لم يؤكد هذا الخطأ فشل أي عملية حفظ سابقة')
     expect(source.indexOf("setSuccess(withdrawal ? 'تم تسجيل السحب الشخصي'")).toBeLessThan(source.indexOf('const remainingIntents'))
   })
+})
+
+it('does not use a previous day count or cash snapshot after midnight', () => {
+  expect(source).toContain('snapshotDay === dayKey')
+  expect(source).toContain("closeDraft.dayKey === dayKey ? closeDraft.actual : ''")
+  expect(source).toContain('adenDateKey() !== dayKey')
+  expect(source).toContain('loadCashSnapshot(store.id, dayKey)')
 })

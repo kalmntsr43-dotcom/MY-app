@@ -551,6 +551,10 @@ function ScopedSettingsScreen({ store, authorizedStores = [store], onStoreChange
       <div className="settings-detail" hidden={activeSection !== 'report-details-settings'}>
       <section id="report-details-settings" className="ui-surface mt-4 p-4">
         <h2 className="font-bold">عرض التقارير والملخصات</h2>
+        <div className="mt-3 rounded-xl border border-[var(--ds-line)] bg-[var(--ds-surface-soft)] p-3 text-sm">
+          <p className="font-bold">الفترة التجارية اليومية · 12 منتصف الليل</p>
+          <p className="mt-1 text-[var(--ds-muted)]">تبدأ إحصائيات اليوم الجديد تلقائياً بتوقيت اليمن. لا يُفترض عدّ النقد ولا يُنشأ إقفال مالي تلقائي. مطابقة الصندوق من شاشة الصندوق.</p>
+        </div>
         <div className="appearance-preference mt-3"><label htmlFor="advanced-report-details">إظهار التفاصيل المالية والمخزون المتقدمة</label><input id="advanced-report-details" type="checkbox" checked={showAdvancedReports} onChange={event => setShowAdvancedReports(event.target.checked)} /></div>
         <p className="mt-2 text-xs text-[var(--ds-muted)]">يطبق الاختيار على الرئيسية والتقارير لهذا المحل على هذا الجهاز. تبقى الملخصات الأساسية متاحة.</p>
       </section>

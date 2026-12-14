@@ -112,7 +112,7 @@ export function HomeDashboard({ store }: Props) {
               {balances.slice(0, 2).reverse().map(renderBalance)}
             </div>
             <div className="home-day-footer">
-              <span>{data.dayClosed === null ? 'حالة اليوم غير متاحة' : data.dayClosed ? 'اليوم مغلق في السجل المحلي' : 'اليوم مفتوح في السجل المحلي'}</span>
+              <span>{data.dayClosed === null ? 'حالة اليوم غير متاحة' : data.dayClosed ? 'اليوم مغلق في السجل المحلي' : 'الفترة الحالية تنتهي 12 ليلاً بتوقيت اليمن'}</span>
               <NavLink to="/reports">عرض التفاصيل <ChevronLeft size={16} aria-hidden="true" /></NavLink>
             </div>
           </>}
@@ -150,7 +150,9 @@ export function HomeDashboard({ store }: Props) {
               )}
             </div>
           </details>}
-          {closeAction && <div className="daily-close daily-gateway-row">{renderAction(closeAction)}</div>}
+          {closeAction && <div className="daily-close daily-gateway-row">{renderAction(closeAction)}
+            {hasSummary && data.previousDayReconciled === false && <p className="px-3 pb-2 text-xs text-[var(--ds-muted)]">انتهت فترة أمس تلقائياً؛ لم تُسجّل مطابقة نقدية مستقلة لها.</p>}
+          </div>}
           <button type="button" className="home-hint-toggle" aria-expanded={showHints} onClick={() => setShowHints(value => !value)}>
             {showHints ? 'إخفاء الشرح' : 'عرض الشرح'} <ChevronDown size={16} aria-hidden="true" />
           </button>

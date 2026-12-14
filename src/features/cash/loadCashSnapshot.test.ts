@@ -31,3 +31,18 @@ describe('cash snapshot read boundary', () => {
     expect(await Promise.all([db.cashAccounts.toArray(),db.cashMovements.toArray(),db.expenses.toArray(),db.dayCloses.toArray(),db.syncOutbox.toArray()])).toEqual(before)
   })
 })
+
+it('starts a fresh daily read without synthesizing a close or resetting running cash', async () => {
+  await completeFirstRun({storeName:'midnight',activity:'grocery',openingCash:5000,inventory:[],customerDebts:[],supplierDebts:[],storeId:'midnight',ownerUserId:'owner',idempotencyKey:'setup-midnight'})
+  const { adenDateKey } = await import('../../domain/ledger')
+  const today = adenDateKey()
+  const tomorrow = adenDateKey(new Date(Date.now() + 86_400_000))
+  const closed = await closeDay('midnight',4900,'counted',today)
+  const before = await Promise.all([db.cashAccounts.toArray(),db.dayCloses.toArray(),db.syncOutbox.toArray()])
+  const next = await loadCashSnapshot('midnight',tomorrow)
+  expect(next.dateKey).toBe(tomorrow)
+  expect(next.close).toBeNull()
+  expect(next.cash?.balance).toBe(5000)
+  expect(closed.difference).toBe(-100)
+  expect(await Promise.all([db.cashAccounts.toArray(),db.dayCloses.toArray(),db.syncOutbox.toArray()])).toEqual(before)
+})

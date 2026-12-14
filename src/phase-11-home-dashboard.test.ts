@@ -39,7 +39,7 @@ describe('phase 11 home dashboard experience', () => {
   it('announces loading state accessibly without changing report calculations', () => {
     expect(dashboard).toContain('aria-busy={loading}')
     expect(dashboard).toContain('role="status" aria-label="جارٍ تحميل ملخص المحل"')
-    expect(dashboard).toContain("buildStoreReport(store.id, 'today')")
+    expect(dashboard).toContain("buildStoreReport(store.id, 'today', new Date(dayKey + 'T12:00:00+03:00'))")
   })
 
   it('shows a retry action when the summary cannot be loaded', () => {

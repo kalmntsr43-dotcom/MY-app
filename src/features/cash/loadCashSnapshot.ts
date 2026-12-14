@@ -2,8 +2,7 @@ import { db } from '../../data/db'
 import { adenDateKey } from '../../domain/ledger'
 
 /** A single read transaction, preserving the original day and store filters. */
-export async function loadCashSnapshot(storeId: string) {
-  const dateKey = adenDateKey()
+export async function loadCashSnapshot(storeId: string, dateKey = adenDateKey()) {
   const [cash, movements, expenses, close] = await db.transaction(
         'r', [db.cashAccounts, db.cashMovements, db.expenses, db.dayCloses],
         () => Promise.all([
@@ -13,5 +12,5 @@ export async function loadCashSnapshot(storeId: string) {
           db.dayCloses.where('storeId').equals(storeId).filter((item) => item.dateKey === dateKey).first(),
         ]),
       )
-  return { cash: cash ?? null, movements, expenses, close: close ?? null }
+  return { dateKey, cash: cash ?? null, movements, expenses, close: close ?? null }
 }

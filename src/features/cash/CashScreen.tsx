@@ -9,6 +9,8 @@ import { acknowledgeCompletedOperationIntent, discardPendingOperationIntent, exe
 import type { OperationIntentRecord } from '../../data/db'
 import { PendingOperationIntents } from '../../components/PendingOperationIntents'
 import { closeDay } from '../../domain/closing'
+import { adenDateKey } from '../../domain/ledger'
+import { useBusinessDay } from '../../components/useBusinessDay'
 import { createExpense, createWithdrawal } from '../../domain/operations'
 import { formatMoney, parseIntegerAmount } from '../../domain/money'
 import type { CashAccount, CashMovement, DayClose, Expense, Store } from '../../domain/types'
@@ -55,9 +57,14 @@ function ScopedCashScreen({ store }: Props) {
   const [amount, setAmount] = useState('')
   const [category, setCategory] = useState('')
   const [note, setNote] = useState('')
-  const [actual, setActual] = useState('')
+  const dayKey = useBusinessDay()
+  const [snapshotDay, setSnapshotDay] = useState('')
+  const [closeDraft, setCloseDraft] = useState({ dayKey: '', actual: '', note: '' })
+  const actual = closeDraft.dayKey === dayKey ? closeDraft.actual : ''
+  const closeNote = closeDraft.dayKey === dayKey ? closeDraft.note : ''
+  const setActual = (value: string) => setCloseDraft(draft => ({ dayKey, actual: value, note: draft.dayKey === dayKey ? draft.note : '' }))
+  const setCloseNote = (value: string) => setCloseDraft(draft => ({ dayKey, actual: draft.dayKey === dayKey ? draft.actual : '', note: value }))
   const cashActionLock = useRef(false)
-  const [closeNote, setCloseNote] = useState('')
   const [close, setClose] = useState<DayClose | null>(null)
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
@@ -67,7 +74,7 @@ function ScopedCashScreen({ store }: Props) {
   const [recoveryRevision, setRecoveryRevision] = useState(0)
 
   const read = useCallback(() => readGate.run(
-    () => loadCashSnapshot(store.id),
+    () => loadCashSnapshot(store.id, dayKey),
     result => {
       if (result.ok) {
         setLoadError('')
@@ -75,11 +82,12 @@ function ScopedCashScreen({ store }: Props) {
         setMovements(result.data.movements)
         setExpenses(result.data.expenses)
         setClose(result.data.close)
+        setSnapshotDay(result.data.dateKey)
       } else setLoadError(result.error)
       setLoading(false)
     },
     'تعذر تحميل بيانات الصندوق',
-  ), [store.id, readGate, setLoading])
+  ), [store.id, dayKey, readGate, setLoading])
 
   async function reload() {
     setLoading(true)
@@ -92,7 +100,7 @@ function ScopedCashScreen({ store }: Props) {
     return () => readGate.invalidate()
   }, [readGate, read])
 
-  const dataReady = !loading && !loadError
+  const dataReady = !loading && !loadError && snapshotDay === dayKey
   const busy = savingAction !== null
   const closingStatus = !dataReady ? (loading ? 'جارٍ التحقق' : 'غير متاح') : close ? 'تم إقفال اليوم' : 'اليوم مفتوح'
   const balanceLabel = dataReady && cash ? formatMoney(cash.balance) : '—'
@@ -142,7 +150,7 @@ function ScopedCashScreen({ store }: Props) {
   async function addExpense(withdrawal = false) {
     setError('')
     setSuccess('')
-    if (cashActionLock.current || !dataReady) return
+    if (cashActionLock.current || !dataReady || adenDateKey() !== dayKey) return
     if (close && !pendingCashAction) { setError('اليوم مقفل؛ لا يمكن إضافة حركة جديدة لهذا اليوم'); return }
     if (pendingCashAction && pendingCashAction !== (withdrawal ? 'withdrawal' : 'expense')) {
       setError('أكمل نوع الحركة المحفوظة نفسه أو تجاهل المسودة أولاً')
@@ -186,6 +194,7 @@ function ScopedCashScreen({ store }: Props) {
     setError('')
     setSuccess('')
     if (cashActionLock.current || !dataReady || close || pendingCashAction) return
+    if (adenDateKey() !== dayKey) { setError('بدأ يوم جديد؛ راجع الرصيد وأعد عدّ النقد قبل المطابقة.'); return }
     if (!actual.trim()) {
       setError('أدخل النقد الفعلي بعد العد، حتى لو كان صفراً')
       return
@@ -193,7 +202,7 @@ function ScopedCashScreen({ store }: Props) {
     cashActionLock.current = true
     setSavingAction('close')
     try {
-      const result = await closeDay(store.id, parseIntegerAmount(actual), closeNote)
+      const result = await closeDay(store.id, parseIntegerAmount(actual), closeNote, dayKey)
       setClose(result)
       setActual('')
       setCloseNote('')
@@ -214,7 +223,7 @@ function ScopedCashScreen({ store }: Props) {
       <PendingOperationIntents intents={pendingIntents} onDiscard={discardPending} onAcknowledge={acknowledgeCompleted} />
       <header className="premium-page-header flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
         <FeatureTitle icon={Wallet} kind="collect" eyebrow="إدارة النقد اليومي" title="الصندوق">
-          تابع الرصيد، سجّل المصروفات والسحوبات، وطابق النقد قبل نهاية اليوم.
+          تابع الرصيد وسجّل المصروفات والسحوبات. تنتهي الفترة تلقائياً منتصف الليل بتوقيت اليمن؛ مطابقة النقد تبقى منفصلة.
         </FeatureTitle>
         <span role="status" className={dataReady && close ? 'inline-flex w-fit items-center gap-2 rounded-full bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-700 dark:bg-emerald-400/10 dark:text-emerald-300' : 'inline-flex w-fit items-center gap-2 rounded-full bg-notice-50 px-3 py-2 text-xs font-bold text-notice-800 dark:bg-notice-400/10 dark:text-notice-300'}>
           {dataReady && close ? <CheckCircle2 size={15} aria-hidden="true"/> : <Clock3 size={15} aria-hidden="true"/>}
