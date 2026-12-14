@@ -96,6 +96,9 @@ export function restaurantFailureMessage(caught: unknown, fallback: string): str
   if (code === '42501' || code === 'PGRST301' || code === 'PGRST303') return 'رفض الخادم صلاحية العملية أو جلسة الحساب. تحقق من المحل والحساب المفتوح. (' + code + ')'
   if (code === '23503' || code === '23505' || code === '23514' || code === '23502') return 'رفض الخادم العملية بسبب عدم تطابق البيانات أو وجود تعارض. يلزم مراجعة الطلب وبيانات القائمة. (' + code + ')'
   if (code === '40001' || code === '40P01') return 'حدث تعارض أثناء تنفيذ العملية. راجع الحالة قبل إعادة المحاولة الأصلية. (' + code + ')'
+  if (message === 'restaurant_settlement_date_invalid') return 'تاريخ التحصيل يجب أن يكون بين تاريخ إنشاء الطلب واليوم الحالي.'
+  if (message === 'party_balance_does_not_match_debt_ledger' || message === 'restaurant_invoice_debt_mismatch') return 'رصيد العميل أو سجل تسديد الفاتورة غير متطابق. راجع الحساب قبل التحصيل أو الاسترداد.'
+  if (message === 'restaurant_cash_balance_out_of_safe_range' || message === 'restaurant_total_out_of_safe_range' || message === 'restaurant_refund_amount_invalid') return 'قيمة العملية أو رصيد الصندوق غير صالح حسابياً. لم تُسجّل العملية.'
   if (message === 'restaurant_order_price_conflict_uncommitted') return 'تغيرت أسعار القائمة. لم يُنشأ الطلب؛ راجع الأسعار قبل الإرسال.'
   if (/failed to fetch|networkerror|network request failed|load failed|fetch failed|aborterror/i.test(message) || value.name === 'AbortError') return 'تعذر الاتصال بخادم المطعم أو انقطع الرد. لا يمكن تأكيد نتيجة العملية الآن؛ تحقق من الاتصال وحالة المحاولة الأصلية.'
   if (caught instanceof Error && !code) return caught.message || fallback
