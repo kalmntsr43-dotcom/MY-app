@@ -162,7 +162,7 @@ describe('FIN03-006 exact cash reconciliation', () => {
       {...base,id:'c',dateKey,type:'withdrawal',amount:2,direction:'out',referenceId:'fin03-cash-account',description:'withdrawal'},
       {...base,id:'b',dateKey,type:'sale',amount:2,direction:'in',referenceId:'fin03-sale',description:'sale'},
     ])
-    const close = await closeDay(storeId,max,'exact',dateKey,'fin03-close-exact')
+    const close = await closeDay(storeId,max,'exact',dateKey,'00000000-0000-4000-8000-000000306001')
     expect(close.expectedCash).toBe(max)
     expect(close.difference).toBe(0)
     expect((await db.cashAccounts.get('fin03-cash-account'))?.balance).toBe(max)
@@ -170,23 +170,23 @@ describe('FIN03-006 exact cash reconciliation', () => {
   it('refuses duplicate local cash accounts without creating a close or outbox event',async()=>{
     await seed(0)
     await db.cashAccounts.put({...base,id:'fin03-duplicate',balance:0,openingBalance:0,openedDateKey:dateKey})
-    await expect(closeDay(storeId,0,undefined,dateKey,'fin03-close-duplicate')).rejects.toThrow('حسابات صندوق مكررة')
+    await expect(closeDay(storeId,0,undefined,dateKey,'00000000-0000-4000-8000-000000306002')).rejects.toThrow('حسابات صندوق مكررة')
     expect(await db.dayCloses.count()).toBe(0)
     expect(await db.syncOutbox.count()).toBe(0)
     expect(await db.cashAccounts.count()).toBe(2)
   })
   it('rejects a changed historical note even with a fresh request key',async()=>{
     await seed(0)
-    const original=await closeDay(storeId,0,'original',dateKey,'fin03-close-first')
-    await expect(closeDay(storeId,0,'changed',dateKey,'fin03-close-other')).rejects.toThrow('ملاحظة مختلفة')
-    expect((await closeDay(storeId,0,'original',dateKey,'fin03-close-retry')).id).toBe(original.id)
+    const original=await closeDay(storeId,0,'original',dateKey,'00000000-0000-4000-8000-000000306003')
+    await expect(closeDay(storeId,0,'changed',dateKey,'00000000-0000-4000-8000-000000306004')).rejects.toThrow('ملاحظة مختلفة')
+    expect((await closeDay(storeId,0,'original',dateKey,'00000000-0000-4000-8000-000000306005')).id).toBe(original.id)
     expect(await db.dayCloses.toArray()).toEqual([original])
     expect(await db.syncOutbox.count()).toBe(1)
   })
   it('refuses a corrupt movement date rather than misclassifying the historical balance',async()=>{
     await seed(1)
     await db.cashMovements.put({...base,id:'invalid-date',dateKey:'2026-02-30',type:'opening',amount:1,direction:'in',referenceId:'fin03-cash-account',description:'invalid date'})
-    await expect(closeDay(storeId,1,undefined,dateKey,'fin03-invalid-movement')).rejects.toThrow('تاريخ الإقفال غير صالح')
+    await expect(closeDay(storeId,1,undefined,dateKey,'00000000-0000-4000-8000-000000306006')).rejects.toThrow('تاريخ الإقفال غير صالح')
     expect(await db.dayCloses.count()).toBe(0)
     expect(await db.syncOutbox.count()).toBe(0)
     expect((await db.cashAccounts.get('fin03-cash-account'))?.balance).toBe(1)
@@ -198,8 +198,8 @@ describe('FIN03-006 exact cash reconciliation', () => {
       {...base,id:'a',dateKey,type:'opening',amount:max,direction:'in',referenceId:'fin03-cash-account',description:'opening'},
       {...base,id:'b',dateKey,type:'sale',amount:2,direction:'in',referenceId:'fin03-sale',description:'sale'},
     ])
-    await expect(closeDay(storeId,max,undefined,dateKey,'fin03-close-overflow')).rejects.toThrow('الحد الحسابي الآمن')
-    await expect(closeDay(storeId,0,undefined,'0000-01-01','fin03-close-year-zero')).rejects.toThrow('تاريخ الإقفال غير صالح')
+    await expect(closeDay(storeId,max,undefined,dateKey,'00000000-0000-4000-8000-000000306007')).rejects.toThrow('الحد الحسابي الآمن')
+    await expect(closeDay(storeId,0,undefined,'0000-01-01','00000000-0000-4000-8000-000000306008')).rejects.toThrow('تاريخ الإقفال غير صالح')
     expect(await db.dayCloses.count()).toBe(0)
     expect(await db.syncOutbox.count()).toBe(0)
   })
