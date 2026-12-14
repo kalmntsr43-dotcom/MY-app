@@ -68,8 +68,33 @@ try{
  await merchantPage.getByRole('heading',{name:'إدارة النظام غير متاحة لهذا الحساب',exact:true}).waitFor()
  assert.equal(await merchantPage.getByRole('heading',{name:'إدارة حسابات التطبيق',exact:true}).count(),0)
  step='issue monthly and annual through real admin interface'
- await adminPage.goto(base+'/admin')
+ // SEC02-002: the old RPC must not consume the new connection's verification slot.
+ const adminRpc='**/rest/v1/rpc/is_current_user_app_admin'
+ let releaseStale, firstRequest
+ const staleReply=new Promise(resolve=>{releaseStale=resolve})
+ const started=new Promise(resolve=>{firstRequest=resolve})
+ let checks=0
+ await adminPage.route(adminRpc,async route=>{
+  if(++checks!==1){await route.continue();return}
+  firstRequest()
+  await staleReply
+  await route.fulfill({status:200,contentType:'application/json',body:'false'}).catch(()=>{})
+ })
+ try{
+  await adminPage.goto(base+'/admin')
+  await Promise.race([started,new Promise((_,reject)=>setTimeout(()=>reject(new Error('SEC02 admin check not started')),10000))])
+  await adminPage.evaluate(()=>{Object.defineProperty(navigator,'onLine',{configurable:true,value:false});window.dispatchEvent(new Event('offline'))})
+  await adminPage.getByRole('heading',{name:'إدارة النظام غير متاحة لهذا الحساب',exact:true}).waitFor()
+  await adminPage.evaluate(()=>{Object.defineProperty(navigator,'onLine',{configurable:true,value:true});window.dispatchEvent(new Event('online'))})
+  await adminPage.getByRole('heading',{name:'إدارة حسابات التطبيق',exact:true}).waitFor({timeout:8000})
+  assert.ok(checks>=2,'reconnection immediately starts a new admin check')
+ }finally{
+  releaseStale()
+  await adminPage.evaluate(()=>{delete navigator.onLine})
+  await adminPage.unroute(adminRpc)
+ }
  await adminPage.getByRole('heading',{name:'إدارة حسابات التطبيق',exact:true}).waitFor()
+ console.log('PASS SEC02-002: administrator verification resumes immediately after reconnect.')
  const monthly=await issue(adminPage,30)
  const annual=await issue(adminPage,365)
  const spare=await issue(adminPage,30)
