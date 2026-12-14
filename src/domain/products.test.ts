@@ -336,3 +336,32 @@ describe('إدارة المنتجات', () => {
   })
 
 })
+describe('INV04 opening stock and barcode integrity',()=>{
+  const input={name:'fixture',quantity:3,unit:'piece' as const,unitsPerCarton:12,stockValue:300,lastKnownCost:100,retailPrice:150,wholesalePrice:130,reorderLevel:1,archived:false}
+  it('rejects an opening balance in the closed Aden ledger prefix without any partial writes',async()=>{
+    const stamp='2026-12-10T10:00:00.000Z'
+    const clock=vi.spyOn(Date.prototype,'toISOString').mockReturnValue(stamp)
+    try {
+      await db.dayCloses.put({id:'close',storeId:'store-1',createdAt:stamp,updatedAt:stamp,dateKey:'2026-12-11',expectedCash:0,actualCash:0,difference:0,idempotencyKey:'inv04-close'})
+      await expect(saveProduct('store-1',input)).rejects.toThrow('تم إقفال هذا اليوم')
+      expect(await db.products.count()).toBe(0)
+      expect(await db.stockMovements.count()).toBe(0)
+      expect(await db.syncOutbox.count()).toBe(0)
+      const csv='الاسم,الكمية,التكلفة,سعر التجزئة,سعر الجملة,الباركود,التصنيف\nzero,0,100,150,130,111,food\npositive,2,100,150,130,112,food'
+      await expect(importProductCsv('store-1',csv)).rejects.toThrow('تم إقفال هذا اليوم')
+      expect(await db.products.count()).toBe(0)
+      expect(await db.syncOutbox.count()).toBe(0)
+      expect((await saveProduct('store-1',{...input,quantity:0})).quantity).toBe(0)
+      expect((await saveProduct('store-2',input)).quantity).toBe(3)
+    } finally { clock.mockRestore() }
+  })
+  it('rejects either unit alias as a carton code and trims old stored barcodes before checking uniqueness',async()=>{
+    await expect(saveProduct('store-1',{...input,barcode:' C1 ',unitBarcode:'U1',cartonBarcode:'C1'})).rejects.toThrow('يجب أن يكونا مختلفين')
+    const existing=await saveProduct('store-1',{...input,barcode:'U1',unitBarcode:'U1',cartonBarcode:'C1'})
+    await db.products.update(existing.id,{barcode:' U1 ',unitBarcode:' U1 '})
+    await expect(saveProduct('store-1',{...input,barcode:'U1'})).rejects.toThrow('الباركود مستخدم')
+    expect(await db.products.count()).toBe(1)
+    expect(await db.stockMovements.count()).toBe(1)
+    expect(await db.syncOutbox.count()).toBe(1)
+  })
+})
