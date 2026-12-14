@@ -133,6 +133,26 @@ export async function updateVerifiedTrialIdentity(expectedUserId:string,change:{
   if(error||data.session?.user.id!==expectedUserId)throw new Error("تغير الحساب المفتوح. لم ننقل بياناته.");
 }
 
+/** Password recovery belongs to the account that received PASSWORD_RECOVERY.
+ * Never send a password through the mutable singleton after an async identity check.
+ */
+export async function updateVerifiedRecoveryPassword(expectedUserId:string,password:string,stillCurrent:()=>boolean):Promise<void>{
+  if(password.length<8||!stillCurrent())throw new Error("انتهت صلاحية نموذج الاستعادة.");
+  const {token}=await verifiedSelfSession(expectedUserId);
+  if(!stillCurrent())throw new Error("تغير حساب الاستعادة.");
+  const {supabaseUrl,supabaseKey}=getSupabaseConfig();
+  const url=supabaseUrl.replace(/\/$/,"")+"/auth/v1/user";
+  const response=await fetchWithTimeout(url,{
+    method:"PUT",headers:{apikey:supabaseKey,Authorization:"Bearer "+token,"Content-Type":"application/json"},
+    body:JSON.stringify({password}),
+  });
+  if(!response.ok)throw new Error("لم يؤكد الخادم تغيير كلمة المرور.");
+  const result=await response.json() as {id?:unknown};
+  if(result.id!==expectedUserId||!stillCurrent())throw new Error("تغير حساب الاستعادة.");
+  const {data,error}=await getSupabaseClient().auth.getSession();
+  if(error||data.session?.user.id!==expectedUserId||!stillCurrent())throw new Error("تغير حساب الاستعادة.");
+}
+
 /** Google login is delegated to Supabase OAuth. No provider secrets in the bundle,
  * and no new identity is opened from an existing guest session. */
 export async function startGoogleSignIn():Promise<void>{
