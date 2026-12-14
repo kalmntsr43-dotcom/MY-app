@@ -1,4 +1,4 @@
-import { getSupabaseClient } from '../supabaseClient'
+import { getActorBoundSupabaseClient, getSupabaseClient } from '../supabaseClient'
 
 const LEGACY='daftar-al-mahall-v2'
 const KEY='daftar-workspace-database-scope-v1'
@@ -50,12 +50,16 @@ export function ensureWorkspaceDatabaseName(expected:string,storage:Pick<Storage
   return false
 }
 export async function verifyOnlineWorkspaceDatabase(userId:string,stillCurrent:()=>boolean):Promise<{ready:boolean;legacyOwner:boolean;hasMemberships:boolean}> {
-  const client=getSupabaseClient()
+  const unavailable={ready:false,legacyOwner:false,hasMemberships:false}
+  if(!stillCurrent()||!navigator.onLine)return unavailable
+  const client=await getActorBoundSupabaseClient(userId)
+  if(!stillCurrent()||!navigator.onLine)return unavailable
   const {data,error}=await client.from('store_memberships').select('store_id,role,status').eq('user_id',userId)
   if(error)throw error
+  if(!stillCurrent()||!navigator.onLine)return unavailable
   const expected=await deriveWorkspaceDatabaseName(userId,data??[])
-  const {data:session,error:sessionError}=await client.auth.getSession()
-  if(sessionError||!stillCurrent()||session.session?.user.id!==userId)return {ready:false,legacyOwner:false,hasMemberships:false}
+  const {data:session,error:sessionError}=await getSupabaseClient().auth.getSession()
+  if(sessionError||!stillCurrent()||!navigator.onLine||session.session?.user.id!==userId)return unavailable
   const ready=ensureWorkspaceDatabaseName(expected,sessionStorage,()=>window.location.reload())
   return {ready,legacyOwner:expected===LEGACY,hasMemberships:(data??[]).length>0}
 }
