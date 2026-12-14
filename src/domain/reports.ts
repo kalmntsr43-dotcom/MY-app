@@ -277,12 +277,14 @@ async function buildReportFromSnapshot(storeId: EntityId, range: ReportRange, pa
   const payrollByEmployee = payrollLedger === undefined ? null : (() => {
     type EmployeePayrollBucket = {
       employeeId: string; name: string; jobTitle: string; movementCount: number
-      earned: number; deductions: number; payrollExpense: number; paid: number
-      advancesIssued: number; advanceRepayments: number; advanceRecoveries: number
+      earned: bigint; deductions: bigint; payrollExpense: bigint; paid: bigint
+      advancesIssued: bigint; advanceRepayments: bigint; advanceRecoveries: bigint
     }
     const buckets = new Map<string, EmployeePayrollBucket>()
-    const add = (current: number, value: number, label: string) =>
-      sumSafeIntegers([current, value], `إجمالي ${label} للموظف يتجاوز الحد الحسابي الآمن`)
+    const safe = (value: bigint): number => {
+      if (value > BigInt(Number.MAX_SAFE_INTEGER) || value < BigInt(Number.MIN_SAFE_INTEGER)) throw new Error('إجمالي أجور الموظف للفترة يتجاوز الحد الحسابي الآمن')
+      return Number(value)
+    }
     const ledgerById = new Map(payrollLedger.map(row => [row.id, row]))
     for (const row of payrollLedger) {
       if (row.storeId !== storeId || !inRange(row.dateKey)) continue
@@ -294,38 +296,44 @@ async function buildReportFromSnapshot(storeId: EntityId, range: ReportRange, pa
         name: employee?.fullName ?? 'موظف محذوف أو غير متزامن',
         jobTitle: employee?.jobTitle ?? '',
         movementCount: 0,
-        earned: 0, deductions: 0, payrollExpense: 0, paid: 0,
-        advancesIssued: 0, advanceRepayments: 0, advanceRecoveries: 0,
+        earned: 0n, deductions: 0n, payrollExpense: 0n, paid: 0n,
+        advancesIssued: 0n, advanceRepayments: 0n, advanceRecoveries: 0n,
       }
-      const sign = row.movementType === 'reversal' ? -1 : 1
-      const amount = sign * source.amountYer
+      const sign = row.movementType === 'reversal' ? -1n : 1n
+      const amount = sign * BigInt(source.amountYer)
       bucket.movementCount += 1
       switch (source.movementType) {
         case 'wage_accrual':
         case 'bonus_accrual':
-          bucket.earned = add(bucket.earned, amount, 'استحقاقات الأجور')
-          bucket.payrollExpense = add(bucket.payrollExpense, amount, 'مصروف الأجور')
+          bucket.earned += amount
+          bucket.payrollExpense += amount
           break
         case 'deduction':
-          bucket.deductions = add(bucket.deductions, amount, 'خصومات الأجور')
-          bucket.payrollExpense = add(bucket.payrollExpense, -amount, 'مصروف الأجور')
+          bucket.deductions += amount
+          bucket.payrollExpense += -amount
           break
         case 'payment':
-          bucket.paid = add(bucket.paid, amount, 'المدفوع للموظف')
+          bucket.paid += amount
           break
         case 'advance_issued':
-          bucket.advancesIssued = add(bucket.advancesIssued, amount, 'السلف المصروفة')
+          bucket.advancesIssued += amount
           break
         case 'advance_repayment':
-          bucket.advanceRepayments = add(bucket.advanceRepayments, amount, 'تسويات السلف')
+          bucket.advanceRepayments += amount
           break
         case 'advance_recovery':
-          bucket.advanceRecoveries = add(bucket.advanceRecoveries, amount, 'استرداد السلف')
+          bucket.advanceRecoveries += amount
           break
       }
       buckets.set(row.employeeId, bucket)
     }
-    return Array.from(buckets.values()).sort((a, b) => b.payrollExpense - a.payrollExpense || a.name.localeCompare(b.name, 'ar'))
+    return Array.from(buckets.values(), bucket => ({
+      ...bucket,
+      earned: safe(bucket.earned), deductions: safe(bucket.deductions),
+      payrollExpense: safe(bucket.payrollExpense), paid: safe(bucket.paid),
+      advancesIssued: safe(bucket.advancesIssued), advanceRepayments: safe(bucket.advanceRepayments),
+      advanceRecoveries: safe(bucket.advanceRecoveries),
+    })).sort((a, b) => b.payrollExpense - a.payrollExpense || a.name.localeCompare(b.name, 'ar'))
   })()
 
   const products = await db.products.where('storeId').equals(storeId).toArray()
