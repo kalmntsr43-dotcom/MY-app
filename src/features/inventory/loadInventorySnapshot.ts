@@ -7,7 +7,7 @@ export const emptyInventorySnapshot: InventorySnapshot = { products: [], allVari
 
 export async function loadInventorySnapshot(storeId: string, productId: string): Promise<InventorySnapshot> {
   const [products, allVariants, movements] = await Promise.all([
-    db.products.where('storeId').equals(storeId).filter(item => !item.archived).toArray(),
+    db.products.where('storeId').equals(storeId).toArray().then(rows => rows.filter(item => !item.archived)),
     db.productVariants.where('storeId').equals(storeId).toArray(),
     getStockMovements(storeId, productId || undefined),
   ])

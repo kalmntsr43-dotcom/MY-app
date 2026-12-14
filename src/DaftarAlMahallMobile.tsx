@@ -1,5 +1,6 @@
 import { normalizeCheckoutDraft } from "./features/sale/normalizeCheckoutDraft";
-import React, { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
+import { createPersistenceStatus } from "./components/persistenceStatus";
+import React, { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { BrowserMultiFormatReader } from "@zxing/browser";
 import { calculatePosCheckoutTotals, calculateRequiredStockUnits, createInvoiceId, createSaleSubmissionSignature, filterPosProducts, findInsufficientStockProduct, getCartCheckoutDetails, shouldAcceptCameraBarcode, updateCartCheckoutDetails } from "./features/sale/posSearch";
 import {
@@ -564,7 +565,10 @@ export function DaftarAlMahallMobile() {
   );
   const [settingsNewWalletName, setSettingsNewWalletName] = useState("");
   const [backupImportText, setBackupImportText] = useState("");
-  const [settingsNotice, setSettingsNotice] = useState<string | null>(null);
+  const [persistence] = useState(createPersistenceStatus);
+  const persistenceError = useSyncExternalStore(persistence.subscribe, persistence.read);
+  const [settingsMessage, setSettingsNotice] = useState<string | null>(null);
+  const settingsNotice = persistenceError ?? settingsMessage;
 
   // التبويبات الرئيسية
   const [activeTab, setActiveTab] = useState<ActiveTab>("pos");
@@ -704,7 +708,7 @@ export function DaftarAlMahallMobile() {
   const [supplierExtraTakenAmount, setSupplierExtraTakenAmount] =
     useState<number>(0);
 
-  const storageFailed = useEffectEvent((message: string) => setSettingsNotice(message));
+
   const feedbackTimer = useRef<number | undefined>(undefined);
   const focusTimer = useRef<number | undefined>(undefined);
   const copiedTimer = useRef<number | undefined>(undefined);
@@ -721,10 +725,11 @@ export function DaftarAlMahallMobile() {
   useEffect(() => {
     try {
       localStorage.setItem(SESSION_KEY, JSON.stringify(session));
+      persistence.update("session", null);
     } catch {
-      storageFailed("تعذر حفظ إعدادات الجلسة على هذا الجهاز. لا تغلق التطبيق قبل تصدير نسخة احتياطية.");
+      persistence.update("session", "تعذر حفظ إعدادات الجلسة على هذا الجهاز. لا تغلق التطبيق قبل تصدير نسخة احتياطية.");
     }
-  }, [session]);
+  }, [persistence, session]);
 
   useEffect(() => {
     try {
@@ -738,10 +743,11 @@ export function DaftarAlMahallMobile() {
         debtCollectionsYer,
       };
       localStorage.setItem(DATA_KEY, JSON.stringify(payload));
+      persistence.update("data", null);
     } catch {
-      storageFailed("تعذر حفظ بيانات المحل على هذا الجهاز، وقد تكون مساحة التخزين ممتلئة. صدّر نسخة احتياطية فوراً.");
+      persistence.update("data", "تعذر حفظ بيانات المحل على هذا الجهاز، وقد تكون مساحة التخزين ممتلئة. صدّر نسخة احتياطية فوراً.");
     }
-  }, [products, customers, supplierBills, expenses, invoices, wallets, debtCollectionsYer]);
+  }, [persistence, products, customers, supplierBills, expenses, invoices, wallets, debtCollectionsYer]);
 
   const showCompletionSignal = (title: string, detail: string) => {
     const id = Date.now();

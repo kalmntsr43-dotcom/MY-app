@@ -26,12 +26,21 @@ export function createPosProductSearch<T extends PosSearchableProduct>(products:
   const index = products.map(product => ({
     product,
     fields: [product.name, product.barcode, product.unitBarcode, product.cartonBarcode, product.category, product.extraField]
-      .map(value => value?.toLocaleLowerCase()),
+      .filter((value): value is string => Boolean(value)).map(value => value.toLocaleLowerCase()),
   }))
   return query => {
     const needle = query.trim().toLocaleLowerCase()
     if (!needle) return [...products]
-    return index.filter(entry => entry.fields.some(value => value?.includes(needle))).map(entry => entry.product)
+    const matches: T[] = []
+    for (const { product, fields } of index) {
+      for (const value of fields) {
+        if (value.includes(needle)) {
+          matches.push(product)
+          break
+        }
+      }
+    }
+    return matches
   }
 }
 

@@ -6,7 +6,8 @@ import { canOpenWorkspaceRoute } from '../../domain/workspacePermissions'
 import { DepthIcon } from '../../components/ui'
 import { Plus, Search, ShoppingBasket, ShoppingCart, Star, Wallet } from 'lucide-react'
 import { useDialogFocus } from '../../components/useDialogFocus'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { recentByDate } from './recentByDate'
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { db } from '../../data/db'
 import { acknowledgeCompletedOperationIntent, discardPendingOperationIntent, executeWithOperationIntent, listPendingOperationIntents } from '../../data/operationIntents'
@@ -39,6 +40,27 @@ function variantDisplayLabel(variant: ProductVariant): string {
     ...formatAttributeEntries(variant.attributes),
   ].filter(Boolean).join(' / ')
 }
+
+const ProductCard = memo(function ProductCard({ product, favorite, disabled, toggleFavorite, addProduct }: {
+  product: Product
+  favorite: boolean
+  disabled: boolean
+  toggleFavorite: (productId: string) => void
+  addProduct: (product: Product) => void
+}) {
+  return (
+    <article className="quick-sale-product-card group relative min-w-0 border p-3">
+      <button type="button" className="sale-favorite" aria-label={favorite ? 'إزالة من المفضلة' : 'إضافة إلى المفضلة'} aria-pressed={favorite} onClick={() => toggleFavorite(product.id)}><Star aria-hidden="true" size={20} fill={favorite ? 'currentColor' : 'none'} /></button>
+      <button type="button" aria-label={`إضافة ${product.name} إلى السلة`} className="quick-sale-add-product min-h-24 w-full rounded-xl px-1 pt-2 text-start focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--control-focus)]" disabled={disabled} onClick={() => addProduct(product)}>
+        <span className="mt-3 block text-sm font-extrabold leading-6 text-[var(--ds-ink)]">{product.name}</span>
+        <span className="sale-price">{formatMoney(product.retailPrice)} <Plus size={18} aria-hidden="true" /></span>
+        {product.attributes && Object.keys(product.attributes).length > 0 && <span className="mt-1 block line-clamp-2 text-xs leading-5 text-[var(--ds-muted)]">{formatAttributeEntries(product.attributes).join(' · ')}</span>}
+        <span className="mt-1 block text-xs text-[var(--ds-muted)]">المتاح: {product.quantity.toLocaleString('en-US')} {product.unit === 'gram' ? 'جرام' : 'حبة'}</span>
+        {product.quantity <= product.reorderLevel && <span className="mt-2 inline-flex rounded-full bg-notice-50 px-2 py-1 text-xs font-bold text-notice-800 dark:bg-notice-950/40 dark:text-notice-200">مخزون منخفض</span>}
+      </button>
+    </article>
+  )
+})
 
 interface Props {
   store: Store
@@ -132,10 +154,10 @@ function ScopedQuickSaleScreen({ store }: Props) {
   useEffect(() => {
     let active = true
     Promise.all([
-      db.products.where('storeId').equals(store.id).filter((product) => !product.archived).toArray(),
+      db.products.where('storeId').equals(store.id).toArray().then(rows => rows.filter(item => !item.archived)),
       db.customers.where('storeId').equals(store.id).toArray(),
       db.suspendedCarts.where('storeId').equals(store.id).reverse().sortBy('suspendedAt'),
-      db.productVariants.where('storeId').equals(store.id).filter((variant) => !variant.archived).toArray(),
+      db.productVariants.where('storeId').equals(store.id).toArray().then(rows => rows.filter(item => !item.archived)),
       db.sales.where('storeId').equals(store.id).toArray().catch((): Sale[] => []),
     ]).then(([nextProducts, nextCustomers, nextCarts, nextVariants, nextSales]) => {
       if (!active) return
@@ -143,7 +165,7 @@ function ScopedQuickSaleScreen({ store }: Props) {
       setCustomers(nextCustomers)
       setCarts(nextCarts)
       setProductVariants(nextVariants)
-      setRecentSales(nextSales.filter((item) => item.sourceType !== 'restaurant').sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 20))
+      setRecentSales(recentByDate(nextSales, item => item.sourceType !== 'restaurant'))
     }).catch((caught: unknown) => {
       if (active) setProductsLoadError(caught instanceof Error ? caught.message : 'تعذر تحميل بيانات البيع')
     }).finally(() => {
@@ -246,6 +268,7 @@ function ScopedQuickSaleScreen({ store }: Props) {
     }
   }
 
+  const productById = useMemo(() => new Map(products.map(item => [item.id, item])), [products])
   const lookupBarcode = useMemo(() => createProductBarcodeLookup(products), [products])
   const lookupVariantBarcode = useMemo(() => createVariantBarcodeLookup(productVariants), [productVariants])
   const searchCatalog = useMemo(() => createPosProductSearch(products), [products])
@@ -280,15 +303,18 @@ function ScopedQuickSaleScreen({ store }: Props) {
     } catch (caught) { setError(caught instanceof Error ? caught.message : 'نسبة الخصم غير صالحة') }
   }
 
-  function toggleFavorite(productId: string) {
-    setFavorites((current) => {
-      const next = current.includes(productId)
-        ? current.filter((id) => id !== productId)
-        : [...current, productId]
+  const favoriteIds = useMemo(() => new Set(favorites), [favorites])
+  const toggleFavorite = useCallback((productId: string) => {
+    const next = favoriteIds.has(productId)
+      ? favorites.filter(id => id !== productId)
+      : [...favorites, productId]
+    setFavorites(next)
+    try {
       localStorage.setItem(`favorites-${store.id}`, JSON.stringify(next))
-      return next
-    })
-  }
+    } catch {
+      setError('تعذّر حفظ المفضلة على الجهاز. ستبقى متاحة في هذه الجلسة فقط.')
+    }
+  }, [favoriteIds, favorites, store.id])
 
   const addVariant = useCallback((product: Product, variant: ProductVariant, unit: SaleQuantityUnit = product.unit === 'gram' ? 'kilogram' : 'piece') => {
     const unitPrice = unit === 'carton' ? variant.retailPrice * product.unitsPerCarton : variant.retailPrice
@@ -359,8 +385,8 @@ function ScopedQuickSaleScreen({ store }: Props) {
     }
     if (variantMatches.length === 1) {
       const variant = variantMatches[0]
-      const product = products.find(item => item.id === variant.productId && !item.archived)
-      if (product) { addVariant(product, variant); setError(''); return }
+      const product = productById.get(variant.productId)
+      if (product && !product.archived) { addVariant(product, variant); setError(''); return }
     }
     const match = matches[0]
     if (!match) {
@@ -369,7 +395,7 @@ function ScopedQuickSaleScreen({ store }: Props) {
     }
     addProduct(match.product, match.unit)
     setError('')
-  }, [products, lookupBarcode, lookupVariantBarcode, addProduct, addVariant, paymentOpen, hasPendingSale])
+  }, [productById, lookupBarcode, lookupVariantBarcode, addProduct, addVariant, paymentOpen, hasPendingSale])
 
   async function suspendCart() {
     if (lines.length === 0 || hasPendingSale || checkoutLock.current) return
@@ -469,9 +495,9 @@ function ScopedQuickSaleScreen({ store }: Props) {
     setRefreshError('')
     try {
       const [updatedProducts, updatedCustomers, updatedVariants, remainingIntents, updatedSales] = await Promise.all([
-        db.products.where('storeId').equals(store.id).filter((product) => !product.archived).toArray(),
+        db.products.where('storeId').equals(store.id).toArray().then(rows => rows.filter(item => !item.archived)),
         db.customers.where('storeId').equals(store.id).toArray(),
-        db.productVariants.where('storeId').equals(store.id).filter((variant) => !variant.archived).toArray(),
+        db.productVariants.where('storeId').equals(store.id).toArray().then(rows => rows.filter(item => !item.archived)),
         listPendingOperationIntents(store.id, 'sale'),
         db.sales.where('storeId').equals(store.id).toArray().catch((): Sale[] => []),
       ])
@@ -479,7 +505,7 @@ function ScopedQuickSaleScreen({ store }: Props) {
       setCustomers(updatedCustomers)
       setProductVariants(updatedVariants)
       setPendingIntents(remainingIntents)
-      setRecentSales(updatedSales.filter((item) => item.sourceType !== 'restaurant').sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 20))
+      setRecentSales(recentByDate(updatedSales, item => item.sourceType !== 'restaurant'))
       if (remainingIntents.length > 0) setRecoveryRevision((value) => value + 1)
     } catch {
       setRefreshError('تم حفظ البيع بنجاح، لكن تعذر تحديث بيانات الشاشة. لم يتكرر البيع؛ أعد تحميل البيانات للمراجعة.')
@@ -603,7 +629,7 @@ function ScopedQuickSaleScreen({ store }: Props) {
     const footer = receiptFooter(preferences, defaultReceiptFooter(store.activity))
     const receiptTitle = sale.status === 'cancelled' ? 'فاتورة بيع ملغاة' : 'فاتورة بيع'
     const rows = sale.lines.map((line) => {
-      const product = products.find((item) => item.id === line.productId)
+      const product = productById.get(line.productId)
       return `<tr><td>${escapeHtml(product?.name ?? line.productId)}${line.variantLabelSnapshot ? ` · ${escapeHtml(line.variantLabelSnapshot)}` : ''}</td><td>${line.enteredQuantity} ${saleUnitLabel(line.enteredUnit)}</td><td>${formatMoney(line.lineTotal)}</td></tr>`
     }).join('')
     win.document.write(`<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${receiptTitle}</title><style>${printCss}</style></head><body>
@@ -619,7 +645,7 @@ function ScopedQuickSaleScreen({ store }: Props) {
   function createSaleReceiptPdf(sale: Sale): Promise<File> {
     const preferences = getPrintPreferences(store.id)
     const rows = sale.lines.map((line) => {
-      const product = products.find((item) => item.id === line.productId)
+      const product = productById.get(line.productId)
       return { label: product?.name ?? 'صنف', detail: `${line.enteredQuantity} ${saleUnitLabel(line.enteredUnit)}`, amount: formatMoney(line.lineTotal) }
     })
     return createArabicReceiptPdf({
@@ -669,7 +695,7 @@ function ScopedQuickSaleScreen({ store }: Props) {
       return
     }
     const itemLines = sale.lines.map((line) => {
-      const product = products.find((item) => item.id === line.productId)
+      const product = productById.get(line.productId)
       return `• ${product?.name ?? 'صنف'} — ${line.enteredQuantity} ${saleUnitLabel(line.enteredUnit)} — ${formatMoney(line.lineTotal)}`
     })
     const message = [
@@ -793,16 +819,8 @@ function ScopedQuickSaleScreen({ store }: Props) {
           <>
           <div id="pos-product-results" className="mt-4 grid grid-cols-2 gap-3">
             {filtered.slice(0, visibleProductCount).map((product) => (
-              <article key={product.id} className="quick-sale-product-card group relative min-w-0 border p-3">
-                <button type="button" className="sale-favorite" aria-label={favorites.includes(product.id) ? 'إزالة من المفضلة' : 'إضافة إلى المفضلة'} aria-pressed={favorites.includes(product.id)} onClick={() => toggleFavorite(product.id)}><Star aria-hidden="true" size={20} fill={favorites.includes(product.id) ? 'currentColor' : 'none'} /></button>
-                <button type="button" aria-label={`إضافة ${product.name} إلى السلة`} className="quick-sale-add-product min-h-24 w-full rounded-xl px-1 pt-2 text-start focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--control-focus)]" disabled={hasPendingSale || saving} onClick={() => addProduct(product)}>
-                  <span className="mt-3 block text-sm font-extrabold leading-6 text-[var(--ds-ink)]">{product.name}</span>
-                  <span className="sale-price">{formatMoney(product.retailPrice)} <Plus size={18} aria-hidden="true" /></span>
-                  {product.attributes && Object.keys(product.attributes).length > 0 && <span className="mt-1 block line-clamp-2 text-xs leading-5 text-[var(--ds-muted)]">{formatAttributeEntries(product.attributes).join(' · ')}</span>}
-                  <span className="mt-1 block text-xs text-[var(--ds-muted)]">المتاح: {product.quantity.toLocaleString('en-US')} {product.unit === 'gram' ? 'جرام' : 'حبة'}</span>
-                  {product.quantity <= product.reorderLevel && <span className="mt-2 inline-flex rounded-full bg-notice-50 px-2 py-1 text-xs font-bold text-notice-800 dark:bg-notice-950/40 dark:text-notice-200">مخزون منخفض</span>}
-                </button>
-              </article>
+              <ProductCard key={product.id} product={product} favorite={favoriteIds.has(product.id)}
+                disabled={hasPendingSale || saving} toggleFavorite={toggleFavorite} addProduct={addProduct} />
             ))}
           </div>
           {filtered.length > visibleProductCount && <button type="button" className="ui-button ui-button-secondary mt-3 w-full" onClick={() => setVisiblePages((count) => count + 1)}>عرض المزيد من المنتجات ({filtered.length - visibleProductCount} متبقية)</button>}

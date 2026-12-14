@@ -8,7 +8,7 @@ export const emptyCatalogSnapshot: CatalogSnapshot = { products: [], overviewVar
 export async function loadCatalogSnapshot(storeId: string, showArchived: boolean): Promise<CatalogSnapshot> {
   const [products, overviewVariants] = await Promise.all([
     listProducts(storeId, showArchived),
-    db.productVariants.where('storeId').equals(storeId).filter(variant => !variant.archived).toArray(),
+    db.productVariants.where('storeId').equals(storeId).toArray().then(rows => rows.filter(variant => !variant.archived)),
   ])
   return { products, overviewVariants }
 }
