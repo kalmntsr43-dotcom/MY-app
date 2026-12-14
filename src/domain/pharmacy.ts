@@ -172,6 +172,7 @@ export function allocate(
         a.id.localeCompare(b.id),
     )
   const tracked = scan?.serial && lots.find((l) => l.productId === p.id && l.serial === scan.serial)
+  if (scan?.serial && !tracked) throw new Error('الرقم التسلسلي غير مسجل ضمن تشغيلات هذا الصنف')
   for (const lot of sorted) {
     const take = Math.min(remaining, Math.floor(lot.quantity / factor) * factor)
     if (!take) continue
