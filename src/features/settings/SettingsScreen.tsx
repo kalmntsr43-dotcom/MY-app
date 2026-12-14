@@ -1,7 +1,7 @@
 import { escapeHtml } from '../../components/escapeHtml'
 import { useInventoryPreferences, saveInventoryPreferences, MAX_SUGGESTED_REORDER, type StockFilter, type StockSort } from '../../components/inventoryPreferences'
 import { useReportDetails } from '../../components/reportDetails'
-import { setMotionEnabled, useMotionEnabled } from '../../components/appearance'
+import { setMotionEnabled, useMotionEnabled, useSystemReducedMotion } from '../../components/appearance'
 import { DepthIcon } from '../../components/ui'
 import { Sun, Moon, Monitor, Check, Settings, Printer, ShieldCheck, Palette, Store as StoreIcon, Users, MessageCircle, HardDriveDownload, ChevronLeft, ArrowRight, Search, Smartphone, Cloud, UserRound, BarChart3, ShoppingCart, Boxes } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
@@ -157,6 +157,7 @@ function ScopedSettingsScreen({ store, authorizedStores = [store], onStoreChange
   const [showAdvancedReports, setShowAdvancedReports] = useReportDetails(store.id)
   const [palette, setPalette] = useState(() => document.documentElement.dataset.palette || 'emerald')
   const motion = useMotionEnabled()
+  const systemReducedMotion = useSystemReducedMotion()
   const [largeText, setLargeText] = useState(() => document.documentElement.dataset.textSize === 'large')
   function chooseDisplay(key: 'motion' | 'textSize', value: string) {
     if (key === 'motion') return setMotionEnabled(value !== 'off')
@@ -550,7 +551,8 @@ function ScopedSettingsScreen({ store, authorizedStores = [store], onStoreChange
           <button type="button" aria-pressed={layoutMode==='desktop'} className={'ui-button '+(layoutMode==='desktop'?'ui-button-primary':'ui-button-secondary')} onClick={()=>onLayoutModeChange('desktop')}><Monitor size={18} aria-hidden="true" />كمبيوتر</button>
         </div></fieldset>}
         <p className="text-sm text-[var(--ds-muted)]">تفضيلات المظهر والعرض محفوظة على هذا الجهاز.</p>
-        <div className="appearance-preference"><label htmlFor="appearance-motion">الحركات الفنية</label><input id="appearance-motion" type="checkbox" checked={motion} onChange={event => chooseDisplay('motion', event.target.checked ? 'on' : 'off')} /></div>
+        <div className="appearance-preference"><label htmlFor="appearance-motion">الحركات الفنية</label><input id="appearance-motion" type="checkbox" checked={motion} aria-describedby={systemReducedMotion ? 'appearance-motion-system-note' : undefined} onChange={event => chooseDisplay('motion', event.target.checked ? 'on' : 'off')} /></div>
+        {systemReducedMotion && <p id="appearance-motion-system-note" role="status" className="text-sm leading-6 text-[var(--ds-muted)]">تقليل الحركة مفعّل في إعدادات الجهاز؛ ستبقى الحركات مخفّفة حتى عند تفعيل هذا الخيار. نحفظ اختيارك لوقت تغيير إعداد الجهاز.</p>}
         <div className="appearance-preference"><label htmlFor="appearance-text">تكبير النصوص</label><input id="appearance-text" type="checkbox" checked={largeText} onChange={event => chooseDisplay('textSize', event.target.checked ? 'large' : 'normal')} /></div>
         <button type="button" className="ui-button ui-button-secondary" onClick={() => { choosePalette('emerald'); chooseDisplay('motion','on'); chooseDisplay('textSize','normal'); onThemeChange?.('system') }}>استعادة المظهر الافتراضي</button>
       </details>
