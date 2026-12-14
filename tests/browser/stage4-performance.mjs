@@ -53,6 +53,7 @@ try{
     assert.deepEqual(await page.evaluate(()=>window.stage3Snapshot()),snapshot,'Read-only performance fixture')
     await page.close()
   }
+  for (const size of [1000,10000]) await catalogWorkload(browser,size)
 }finally{
   const times=results.map(r=>r.ms).sort((a,b)=>a-b)
   const stats={count:times.length,within200:times.filter(x=>x<=200).length,median:times[Math.floor(times.length/2)],p95:times[Math.ceil(times.length*.95)-1],max:times.at(-1)}
@@ -62,3 +63,67 @@ try{
 }
 assert.equal(results.length,60)
 assert.ok(results.filter(row=>row.ms<=200).length>=57,'At least 95% of local interactions must render within 200ms')
+
+// PERF10: private contexts use only the isolated Stage 3 IndexedDB fixture.
+// Keep timing separate from the existing 60-interaction acceptance gate.
+async function catalogWorkload(browser, size) {
+  const page = await browser.newPage({ viewport: {width:390, height:844} })
+  try {
+    await page.route('**/*', route => new URL(route.request().url()).origin==='http://127.0.0.1:4173' ? route.continue() : route.abort())
+    await page.goto('http://127.0.0.1:4173/tests/browser/')
+    await page.waitForFunction(()=>typeof window.stage3Snapshot==='function')
+    const samples = await page.evaluate(async size => {
+      const {db} = await import('/src/data/db.ts')
+      const {createPosProductSearch} = await import('/src/features/sale/posSearch.ts')
+      const {createVariantBarcodeLookup} = await import('/src/features/sale/barcodeLookup.ts')
+      const {historicalDebtBalances} = await import('/src/domain/historicalDebt.ts')
+      const seed = await db.products.get('stage3-product')
+      const storeId = seed.storeId
+      const products = Array.from({length:size}, (_,i)=>({...seed, id:'perf-'+i, name:'PERF10-'+i,
+        barcode:'B'+i, unitBarcode:'B'+i, cartonBarcode:undefined, archived:false}))
+      await db.products.bulkAdd(products)
+      const variants = products.map((p,i)=>({productId:p.id, barcode:'V'+i, archived:false}))
+      const lookup = createVariantBarcodeLookup(variants)
+      const search = createPosProductSearch(products)
+      const customers = products.map(p=>({storeId,id:p.id,balance:1}))
+      const debts = customers.map(p=>({storeId,id:p.id,partyId:p.id,partyType:'customer',dateKey:'2026-01-01',
+        originalAmount:1,remainingAmount:1,settled:false,referenceId:storeId}))
+      const ms = (count, action) => {
+        const times=[]
+        for(let i=0;i<count;i++){
+          const start=performance.now()
+          action()
+          times.push(performance.now()-start)
+        }
+        return +times.sort((a,b)=>a-b)[Math.floor(count/2)].toFixed(2)
+      }
+      const reportMs = ms(3,()=>{
+        const result = historicalDebtBalances({storeId,end:'2026-01-01',debts,customers,payments:[],allocations:[],
+          sales:[],purchases:[],suppliers:[],saleReturns:[],purchaseReturns:[],cashMovements:[],cancelDate:()=>undefined})
+        if(result.periodClosingCustomerDebt!==size)throw Error('Incorrect historical total')
+      })
+      const search20Ms = ms(5,()=>{
+        for(let i=0;i<20;i++)if(search('perf10-'+(size-i-1)).length!==1)throw Error('Search mismatch')
+      })
+      const barcode1000Ms = ms(5,()=>{
+        for(let i=0;i<1000;i++)if(lookup('V'+i)[0].productId!=='perf-'+i)throw Error('Scanner mismatch')
+      })
+      return {size,reportMs,search20Ms,barcode1000Ms}
+    },size)
+    const pos=page.locator('nav[aria-label="مسارات الاختبار"] a[href="/pos"]')
+    await pos.evaluate(el=>el.addEventListener('click',()=>{window.perfStart=performance.now()},{once:true,capture:true}))
+    await pos.click()
+    await page.waitForSelector('.quick-sale-product-card')
+    samples.openMs=await page.evaluate(()=>Math.round(performance.now()-window.perfStart))
+    const target='PERF10-'+(size-1)
+    const input=page.locator('#pos-product-search')
+    await input.evaluate(el=>el.addEventListener('input',()=>{window.perfStart=performance.now()},{once:true,capture:true}))
+    await input.fill(target)
+    await page.locator('.quick-sale-product-card').getByText(target,{exact:true}).waitFor()
+    samples.filterMs=await page.evaluate(()=>Math.round(performance.now()-window.perfStart))
+    assert.equal(await page.locator('.quick-sale-product-card').count(),1)
+    await page.locator('.quick-sale-product-card .quick-sale-add-product').click()
+    await page.waitForFunction(name=>document.body.innerText.split(name).length>=3,target)
+    console.log('PERF10-CATALOG '+JSON.stringify(samples))
+  } finally { await page.close() }
+}
