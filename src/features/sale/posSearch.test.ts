@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { calculatePosCheckoutTotals, calculateRequiredStockUnits, createInvoiceId, createSaleSubmissionSignature, filterPosProducts, findInsufficientStockProduct, getCartCheckoutDetails, shouldAcceptCameraBarcode, updateCartCheckoutDetails } from './posSearch'
+import { calculatePosCheckoutTotals, calculateRequiredStockUnits, createInvoiceId, createPosProductSearch, createSaleSubmissionSignature, filterPosProducts, findInsufficientStockProduct, getCartCheckoutDetails, shouldAcceptCameraBarcode, updateCartCheckoutDetails } from './posSearch'
 
 const products = [
   { id: '1', name: 'سكر ناعم', unitBarcode: '62810001', cartonBarcode: 'C-100', extraField: 'مواد غذائية' },
@@ -32,6 +32,33 @@ describe('بحث أصناف نقطة البيع', () => {
 
   it('يعيد قائمة فارغة عند عدم وجود تطابق', () => {
     expect(filterPosProducts(products, 'غير موجود')).toEqual([])
+  })
+})
+
+describe('PERF10 — catalog search index', () => {
+  it('matches the original search exactly, preserving order, identity and individual field boundaries', () => {
+    const catalog = [...products, { id: '4', name: 'USB Cable', barcode: 'ABC-123', category: 'Accessories', extraField: 'Type-C' }]
+    const indexed = createPosProductSearch(catalog)
+    for (const query of ['', '  ', 'سكر', '  c-100 ', '62810003', 'ألبان', 'زيوت', 'USB', 'abc-123', 'TYPE-c', 'Cable ABC', 'غير موجود']) {
+      const result = indexed(query)
+      expect(result).toEqual(filterPosProducts(catalog, query))
+      for (const product of result) expect(product).toBe(catalog.find(item => item.id === product.id))
+    }
+  })
+
+  it('reads searchable fields once per snapshot instead of once per keystroke for a large catalog', () => {
+    let reads = 0
+    const catalog = Array.from({ length: 10000 }, (_, i) => ({
+      id: String(i), get name() { reads++; return 'صنف ' + i }, unitBarcode: 'U-' + i,
+    }))
+    const indexed = createPosProductSearch(catalog)
+    expect(reads).toBe(10000)
+    for (const query of ['ص', 'صن', 'صنف', 'صنف 1234', 'U-9999', 'غير موجود']) indexed(query)
+    expect(reads).toBe(10000)
+    expect(indexed('U-9999').map(item => item.id)).toEqual(['9999'])
+    const refreshed = createPosProductSearch([{ id: 'new', name: 'صنف جديد', unitBarcode: 'NEW' }])
+    expect(refreshed('U-9999')).toEqual([])
+    expect(refreshed('new').map(item => item.id)).toEqual(['new'])
   })
 })
 
