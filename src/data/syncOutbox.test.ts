@@ -529,6 +529,42 @@ describe('durable sync outbox queue', () => {
     )
   })
 
+  it('SYNC07 retains pending intents, cursor and outbox identity across a database restart', async () => {
+    const storeId = 'restart-store'
+    const at = NOW.toISOString()
+    const event = await enqueueSyncEvent({
+      storeId, eventType: 'sale.created', idempotencyKey: 'restart-sale-key',
+      payload: { total: 725, lines: [{ productId: 'p-1', quantity: 2 }] }, now: NOW,
+    })
+    const [claimed] = await claimSyncEvents(storeId, 1, 30_000, NOW)
+    expect(claimed.id).toBe(event.id)
+    const intent = {
+      id: 'restart-intent', storeId, operationType: 'sale',
+      fingerprint: 'restart-fingerprint', idempotencyKey: event.idempotencyKey,
+      payload: event.payload, executionState: 'executing' as const,
+      createdAt: at, updatedAt: at,
+    }
+    const cursor = { storeId, revision: 17, updatedAt: at }
+    await db.operationIntents.add(intent)
+    await db.syncCursors.add(cursor)
+
+    db.close()
+    await db.open()
+    expect(await db.syncOutbox.get(event.id)).toEqual(claimed)
+    expect(await db.operationIntents.get(intent.id)).toEqual(intent)
+    expect(await db.syncCursors.get(storeId)).toEqual(cursor)
+    expect(await claimSyncEvents(storeId, 1, 30_000, new Date(NOW.getTime() + 29_999))).toEqual([])
+
+    const retryAt = new Date(NOW.getTime() + 30_000)
+    const [retried] = await claimSyncEvents(storeId, 1, 30_000, retryAt)
+    expect(retried).toMatchObject({ id: event.id, idempotencyKey: event.idempotencyKey, payload: event.payload })
+    expect(retried.leaseToken).not.toBe(claimed.leaseToken)
+    expect(await acknowledgeSyncEvent(event.id, claimed.leaseToken!, retryAt)).toBe(false)
+    expect(await db.syncOutbox.get(event.id)).toEqual(retried)
+    expect(await db.operationIntents.get(intent.id)).toEqual(intent)
+    expect(await db.syncCursors.get(storeId)).toEqual(cursor)
+  })
+
   it('repairs only processing rows with missing or invalid lease expiry during Dexie v10 upgrade', async () => {
     const name = `f14-37-legacy-${crypto.randomUUID()}`
     const legacy = new Dexie(name)
