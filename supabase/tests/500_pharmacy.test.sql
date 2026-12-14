@@ -65,6 +65,10 @@ select throws_ok($$select pg_temp.run(jsonb_set(pg_temp.serial_sale(),'{lines,0,
 select pg_temp.run(jsonb_set(pg_temp.serial_sale(),'{lines,0,scan}','{"barcode":"fixture-only","serial":"X"}'));
 select is(pg_temp.lot('S')->>'quantity','0','matching pack sold exactly once');
 select throws_ok($$select pg_temp.run(pg_temp.serial_receipt('third','X'))$$,'P0001','pharmacy_serial_used','sold serial cannot reenter stock');
+select pg_temp.receive('untracked',1);
+select throws_ok($q$select pg_temp.run(jsonb_set(jsonb_set(jsonb_set(pg_temp.sell('untracked',3),'{lines,0,factor}','30'),'{lines,0,quantity}','1'),'{lines,0,scan}','{"barcode":"fixture-only","serial":"UNRECEIVED"}'))$q$,
+ 'P0001','pharmacy_scan_mismatch','cannot attach an unreceived serial to untracked stock');
+select is(pg_temp.lot('untracked')->>'quantity','30','unreceived serial rejection leaves stock unchanged');
 rollback to serial_checks;
 select pg_temp.receive('B',100);
 select pg_temp.receive('A',10);
@@ -81,7 +85,7 @@ select set_config('test.receipt',pg_temp.run(pg_temp.sell('A',1),'50000000-0000-
 select is(pg_temp.run(pg_temp.sell('A',1),'50000000-0000-4000-8000-000000000500'),current_setting('test.receipt')::jsonb,'lost response retry');
 select throws_ok($$select pg_temp.run(pg_temp.sell('A',2),'50000000-0000-4000-8000-000000000500')$$,'P0001','pharmacy_key_reused','changed payload refused');
 select is((pg_temp.lot('A')->>'quantity')::int,20,'strip debited once');
-select pg_temp.run(pg_temp.sell('A',1,'credit'));
+select set_config('test.credit_receipt',pg_temp.run(pg_temp.sell('A',1,'credit'))::text,true);
 reset role;
 select is((select balance from public.cash_accounts where store_id=pg_temp.shop()),9600::bigint,'cash agrees');
 select is((select sum(remaining_amount) from public.debts where store_id=pg_temp.shop()),200::numeric,'customer debt agrees');
@@ -90,6 +94,17 @@ set local role authenticated;
 create function pg_temp.adjust(n text,a text,q int) returns jsonb language sql as $$
  select pg_temp.run(jsonb_build_object('kind',a,'lot',pg_temp.lot(n)->>'id','status',pg_temp.lot(n)->>'status','expected',pg_temp.lot(n)->>'quantity',
  'quantity',q,'payment','cash','note','مراجعة اختبار','line',current_setting('test.receipt')::jsonb#>>'{trace,0,line}'))$$;
+savepoint credit_return;
+select lives_ok($q$select pg_temp.run(jsonb_build_object('kind','return','lot',pg_temp.lot('A')->>'id','status',pg_temp.lot('A')->>'status','expected',pg_temp.lot('A')->>'quantity',
+ 'quantity',10,'payment','credit','note','اختبار مرتجع آجل','line',current_setting('test.credit_receipt')::jsonb#>>'{trace,0,line}'))$q$,'credit refund routes to credit return RPC');
+reset role;
+select is((select balance from public.customers where store_id=pg_temp.shop()),0::bigint,'credit refund clears matching customer debt');
+select is((select balance from public.cash_accounts where store_id=pg_temp.shop()),9600::bigint,'credit refund does not withdraw cash');
+select is((select sum(quantity) from public.sale_return_lines where store_id=pg_temp.shop() and jsonb_array_length(lot_allocations)=1),10::numeric,'credit refund restores exact purchase provenance');
+set local role authenticated;
+select is((select sum((x->>'quantity')::int) from jsonb_array_elements(public.pharmacy_snapshot(pg_temp.shop())->'lots') x
+ where x->>'original'=pg_temp.lot('A')->>'id' and x->>'status'='held'),10::bigint,'credit returned medicine quarantined');
+rollback to credit_return;
 select pg_temp.adjust('A','return',10);
 select is((select sum((x->>'quantity')::int) from jsonb_array_elements(public.pharmacy_snapshot(pg_temp.shop())->'lots') x
  where x->>'original'=pg_temp.lot('A')->>'id' and x->>'status'='held'),10::bigint,'original returned lot quarantined');
