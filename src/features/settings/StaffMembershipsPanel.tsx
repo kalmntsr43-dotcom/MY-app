@@ -8,6 +8,10 @@ const ROLE = {owner:'مالك',manager:'مدير',cashier:'كاشير'}
 const STATUS = {active:'نشط',invited:'مدعو',suspended:'موقوف'}
 
 export function StaffMembershipsPanel({store}: {store: Store}) {
+  return <StoreMemberships key={JSON.stringify([store.id, store.ownerUserId, store.role])} store={store} />
+}
+
+function StoreMemberships({store}: {store: Store}) {
   const [rows,setRows] = useState<StaffMembership[]>([])
   const [loading,setLoading] = useState(true)
   const [error,setError] = useState('')
@@ -22,17 +26,20 @@ export function StaffMembershipsPanel({store}: {store: Store}) {
   const [inviteRole,setInviteRole] = useState<StaffEditableRole>('cashier')
   const saveLock = useRef(false)
   const [epoch] = useState(() => new LatestRead())
-  useEffect(() => {
+  function refresh() {
     epoch.invalidate()
-    const active = epoch.captureCurrent()
     setRows([])
     setSelected(null)
     setCanManage(false)
     setLoading(true)
     setError('')
+    setRevision(v=>v+1)
+  }
+  useEffect(() => {
+    epoch.invalidate()
+    const active = epoch.captureCurrent()
     void (async()=>{
-      const value = await readStaffMemberships(store)
-      const capability = await canManageStaffMemberships(store)
+      const [value, capability] = await Promise.all([readStaffMemberships(store), canManageStaffMemberships(store)])
       if (active()) { setRows(value); setCanManage(capability) }
     })().catch((caught: unknown) => {
       if (active()) setError(caught instanceof Error ? caught.message : 'تعذر تحميل الحسابات.')
@@ -42,7 +49,7 @@ export function StaffMembershipsPanel({store}: {store: Store}) {
     const clear = () => { epoch.invalidate(); setRows([]); setSelected(null); setCanManage(false); setLoading(false); setError('اتصل بالإنترنت ثم حدّث العضويات.') }
     window.addEventListener('offline',clear)
     return () => { epoch.invalidate(); window.removeEventListener('offline',clear) }
-  },[store.id, store.ownerUserId, store.role, revision, epoch])
+  },[store, revision, epoch])
 
   function edit(row:StaffMembership) {
     if (!canManage || saving || !isEditableStaffMembership(row)) return
@@ -62,13 +69,13 @@ export function StaffMembershipsPanel({store}: {store: Store}) {
       if (stillCurrent()) {
         setNotice('تم حفظ تغيير العضوية. قد يحتاج الموظف إلى إعادة تسجيل الدخول.')
         setSelected(null)
-        setRevision(v=>v+1)
+        refresh()
       }
     } catch(caught:unknown) {
       if (stillCurrent()) {
         setNotice(caught instanceof Error ? caught.message:'تعذر تأكيد التغيير. حدّث العضويات.')
         setSelected(null)
-        setRevision(v=>v+1)
+        refresh()
       }
     } finally {
       saveLock.current = false
@@ -88,7 +95,7 @@ export function StaffMembershipsPanel({store}: {store: Store}) {
       if(stillCurrent()) {
         setNotice(action==='create'?'تم إرسال الدعوة إلى حساب الموظف. يلزم قبولها من حسابه.':'تم إلغاء الدعوة.')
         setInviteUserId('')
-        setRevision(v=>v+1)
+        refresh()
       }
     } catch(caught:unknown) {
       if(stillCurrent()) setNotice(caught instanceof Error?caught.message:'تعذر تأكيد إجراء الدعوة.')
@@ -101,7 +108,7 @@ export function StaffMembershipsPanel({store}: {store: Store}) {
     <section className="mt-5 rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-ds-surface" aria-label="عضويات حسابات المحل">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="font-bold">حسابات الدخول للمحل</h2>
-        <button type="button" disabled={loading||saving} className="ui-button ui-button-secondary" onClick={()=>{setNotice('');setRevision(v=>v+1)}}>تحديث العضويات</button>
+        <button type="button" disabled={loading||saving} className="ui-button ui-button-secondary" onClick={()=>{setNotice('');refresh()}}>تحديث العضويات</button>
       </div>
       <p className="mt-2 text-sm leading-6 text-slate-600 dark:text-slate-300">هذه الحسابات منفصلة عن دفتر أجور الموظفين. العضوية مرتبطة بهذا المحل فقط. دعوة الموظف تتطلب حساب دخول مسجلاً مسبقاً وقبولاً من حسابه؛ لا تغيّر شروط الاشتراك.</p>
       {!loading && !error && !canManage && <p className="mt-2 text-sm">إدارة الأدوار والحالات غير متاحة على الخادم الحالي؛ القائمة للعرض فقط.</p>}

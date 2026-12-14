@@ -2,8 +2,7 @@ import type { ReactNode } from 'react'
 import { NavLink } from 'react-router-dom'
 import type { Store } from '../domain/types'
 
-// Compatibility export only; live workspace imports the dedicated hook directly.
-export { useWorkspaceTheme } from './useWorkspaceTheme'
+// Runtime hooks live in useWorkspaceTheme.ts so this remains a component boundary.
 export type { ThemeMode } from './appearance'
 
 

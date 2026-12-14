@@ -1,6 +1,6 @@
 import { useScopedFlag } from './components/useScopedFlag'
 import { activityPresentation } from './components/activityPresentation'
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useEffectEvent, useCallback, useMemo, useRef, useState } from 'react'
 import { Navigate, NavLink, Route, Routes, useLocation } from 'react-router-dom'
 import { ChevronLeft, LogOut, Menu, Monitor, Moon, Pause, Play, Settings, Smartphone, Store, Sun, X } from 'lucide-react'
 import { setMotionEnabled, useMotionEnabled, useSystemReducedMotion } from './components/appearance'
@@ -121,9 +121,9 @@ export default function ShopWorkspace({ offlineAccess, onOfflineLock, accountAcc
   const motionEnabled = useMotionEnabled()
   const systemReducedMotion = useSystemReducedMotion()
   const effectiveMotion = motionEnabled && !systemReducedMotion
-  const [store, setStore] = useState<StoreType | null>(null)
+  const [store, setActiveStore] = useState<StoreType | null>(null)
   const activeStoreKey = useRef(ACTIVE_STORE_KEY)
-  const workspaceUserId = useRef<string | null>(null)
+  const [workspaceUserId, setWorkspaceUserId] = useState<string | null>(null)
   const workspaceEpoch = useRef(0)
   const workspaceLoadInFlight = useRef(false)
   const [availableStores, setAvailableStores] = useState<StoreType[]>([])
@@ -145,13 +145,18 @@ export default function ShopWorkspace({ offlineAccess, onOfflineLock, accountAcc
     }
   }, [])
   const [productSyncConflict, setProductSyncConflict] = useState<{ id: string; name: string } | null>(null)
+  function setStore(next: StoreType | null) {
+    setSyncNotice('')
+    setProductSyncConflict(null)
+    setActiveStore(next)
+  }
   const moreTriggerRef = useRef<HTMLButtonElement>(null)
   const moreDialogRef = useRef<HTMLElement>(null)
   const location = useLocation()
   const [moreOpen, setMoreOpen] = useScopedFlag(JSON.stringify([location.pathname, layoutMode]))
 
-  async function verifyRunningWorkspace(target: StoreType, epoch: number) {
-    const expectedUserId = workspaceUserId.current
+  const verifyRunningWorkspace = useCallback(async (target: StoreType, epoch: number) => {
+    const expectedUserId = workspaceUserId
     if (!expectedUserId || workspaceEpoch.current !== epoch || !navigator.onLine) throw new WorkspaceAccessChangedError()
     try {
       const client = getSupabaseClient()
@@ -168,7 +173,7 @@ export default function ShopWorkspace({ offlineAccess, onOfflineLock, accountAcc
     } catch {
       throw new WorkspaceAccessChangedError()
     }
-  }
+  }, [workspaceUserId])
 
   function lockWorkspace() {
     workspaceEpoch.current += 1
@@ -226,10 +231,7 @@ export default function ShopWorkspace({ offlineAccess, onOfflineLock, accountAcc
     // initialization may own the local hydration transaction for this mount.
     if (workspaceLoadInFlight.current) return
     workspaceLoadInFlight.current = true
-    setInvitationGate('checking')
     const loadEpoch = ++workspaceEpoch.current
-    setLoading(true)
-    setError('')
     try {
       if (offlineAccess) {
         if (navigator.onLine || Date.now() >= offlineAccess.expiresAt || Date.now() < offlineAccess.issuedAt) {
@@ -274,7 +276,7 @@ export default function ShopWorkspace({ offlineAccess, onOfflineLock, accountAcc
       const localStoresBeforeRestore = await db.stores.toArray()
       if (membershipError && (navigator.onLine || !localStoresBeforeRestore.some((item) => item.syncStatus === 'pending_link' && item.ownerUserId === userResult.session.user.id))) throw membershipError
       const userId = userResult.session.user.id
-      workspaceUserId.current = userId
+      setWorkspaceUserId(userId)
       const roles = parseActiveWorkspaceRoles(membershipError ? [] : memberships ?? [])
       const allowedStoreIds = new Set(roles.keys())
       const localStoreIds = new Set(localStoresBeforeRestore.map((item) => item.id))
@@ -340,7 +342,18 @@ export default function ShopWorkspace({ offlineAccess, onOfflineLock, accountAcc
     }
   }
 
-  useEffect(() => { void loadStore() }, [])
+  // This mount owns exactly one hydration. Rechecking account state must not
+  // trigger a second load or recreate a store while an outbox is being read.
+  const initializeWorkspace = useEffectEvent(loadStore)
+  useEffect(() => { void initializeWorkspace() }, [])
+
+  function retryLoad() {
+    if (workspaceLoadInFlight.current) return
+    setInvitationGate('checking')
+    setLoading(true)
+    setError('')
+    void loadStore()
+  }
 
   useEffect(() => {
     try {
@@ -351,8 +364,7 @@ export default function ShopWorkspace({ offlineAccess, onOfflineLock, accountAcc
   }, [layoutMode])
 
   useEffect(() => {
-    setSyncNotice('')
-    setProductSyncConflict(null)
+    // Clear notices when selecting the store, before the next paint.
     if (offlineAccess || !store?.id) return
 
     let active = true
@@ -388,7 +400,7 @@ export default function ShopWorkspace({ offlineAccess, onOfflineLock, accountAcc
         if (store.activity === 'pharmacy') {
           window.dispatchEvent(new CustomEvent('daftar:pharmacy-sync', { detail: store.id }))
         }
-        if (refreshedStore && refreshedStore.syncStatus !== store.syncStatus) setStore({ ...refreshedStore, role: store.role })
+        if (refreshedStore && refreshedStore.syncStatus !== store.syncStatus) setActiveStore({ ...refreshedStore, role: store.role })
         setSyncNotice(result.blockedReason === 'legacy_relink_required'
           ? 'هذا المحل محفوظ محلياً بلا نقطة ربط أصلية موثقة؛ لم نرفع أو ننزّل بياناته. يلزم إجراء استعادة وربط آمن مستقل.'
           : queue.conflict ? `توجد ${queue.conflict} عملية محفوظة تحتاج مراجعة قبل إكمال المزامنة.` : '')
@@ -438,7 +450,7 @@ export default function ShopWorkspace({ offlineAccess, onOfflineLock, accountAcc
       window.removeEventListener('offline', handleOffline)
       document.removeEventListener('visibilitychange', handleVisibility)
     }
-  }, [store?.id, store?.role, store?.activity, offlineAccess])
+  }, [store, verifyRunningWorkspace, offlineAccess])
   const moreVisible = moreOpen && layoutMode === 'phone'
   useDialogFocus(moreVisible && !loading && !error && store ? 'workspace-more' : null, () => moreDialogRef.current, () => setMoreOpen(false), () => moreTriggerRef.current)
 
@@ -477,7 +489,7 @@ export default function ShopWorkspace({ offlineAccess, onOfflineLock, accountAcc
   }, [loading, error, store, layoutMode])
 
   if (loading) return <LoadingWorkspace />
-  if (error) return <WorkspaceError message={error} retry={() => void loadStore()} signOut={() => void handleSignOut()} />
+  if (error) return <WorkspaceError message={error} retry={retryLoad} signOut={() => void handleSignOut()} />
   if (!store && availableStores.length > 0) {
     return (
       <main dir="rtl" className="mx-auto max-w-xl space-y-4 p-6">
@@ -492,7 +504,7 @@ export default function ShopWorkspace({ offlineAccess, onOfflineLock, accountAcc
       </main>
     )
   }
-  if (!store && offlineAccess) return <WorkspaceError message="لا يوجد محل محفوظ ضمن التصريح." retry={() => void loadStore()} />
+  if (!store && offlineAccess) return <WorkspaceError message="لا يوجد محل محفوظ ضمن التصريح." retry={retryLoad} />
   if (!store) {
     return (
       <div dir="rtl" className="min-h-screen bg-ds-canvas">
@@ -507,7 +519,7 @@ export default function ShopWorkspace({ offlineAccess, onOfflineLock, accountAcc
             تسجيل الخروج
           </button>
         </div>
-        {workspaceUserId.current && <StaffInvitationsPanel userId={workspaceUserId.current} onGate={setInvitationGate} onChanged={()=>window.location.reload()} />}
+        {workspaceUserId && <StaffInvitationsPanel userId={workspaceUserId} onGate={setInvitationGate} onChanged={()=>window.location.reload()} />}
         {invitationGate==='clear' && hasMemberships && <p role="status" className="mx-auto mt-4 max-w-xl rounded-xl border bg-white p-4 text-center text-sm">لا توجد عضوية نشطة تتيح فتح محل لهذا الحساب. راجع مالك المحل أو حدّث صلاحية العضوية. لم ننشئ محلاً جديداً ولم نحذف أي بيانات.</p>}
         {invitationGate==='clear' && !hasMemberships && <Suspense fallback={<LoadingWorkspace />}>
           <FirstRunWizard onComplete={(created) => {
@@ -665,7 +677,7 @@ export default function ShopWorkspace({ offlineAccess, onOfflineLock, accountAcc
               <Route path="/returns" element={<ReturnsScreen store={store} />} />
               <Route path="/reports" element={<ReportsScreen store={store} />} />
               <Route path="/employees" element={offlineAccess ? <Navigate to="/" replace /> : <EmployeesScreen store={store} />} />
-              <Route path="/staff-invitations" element={offlineAccess || !workspaceUserId.current ? <Navigate to="/" replace /> : <StaffInvitationsPanel userId={workspaceUserId.current} onChanged={()=>window.location.reload()} />} />
+              <Route path="/staff-invitations" element={offlineAccess || !workspaceUserId ? <Navigate to="/" replace /> : <StaffInvitationsPanel userId={workspaceUserId} onChanged={()=>window.location.reload()} />} />
               <Route path="/settings" element={offlineAccess ? <Navigate to="/" replace /> : <SettingsScreen store={store} accountAccess={accountAccess} onOpenActivation={onOpenActivation} authorizedStores={availableStores} themeMode={mode} onThemeChange={setMode} layoutMode={layoutMode} onLayoutModeChange={setLayoutMode} onSignOut={()=>void handleSignOut()} onMembershipChanged={()=>window.location.reload()} onStoreChange={(next) => {
                 const authorized = availableStores.find(item => item.id === next.id)
                 if (!authorized) return

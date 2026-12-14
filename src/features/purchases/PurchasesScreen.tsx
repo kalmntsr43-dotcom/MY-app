@@ -18,7 +18,7 @@ import { formatMoney, parseIntegerAmount } from '../../domain/money'
 import type { Product, ProductVariant, Purchase, SaleQuantityUnit, Store } from '../../domain/types'
 import { NavLink } from 'react-router-dom'
 import { BarcodeScanner } from '../barcode/BarcodeScanner'
-import { findProductBarcodeMatches } from '../sale/barcodeLookup'
+import { createProductBarcodeLookup } from '../sale/barcodeLookup'
 import { calculatePurchaseDraftTotal, calculatePurchaseSettlement, calculatePurchaseLineTotal, getPurchaseUnits, previewPurchaseDraft } from './purchaseDraft'
 import { Package, Truck, Wallet } from 'lucide-react'
 import { createArabicPdf, sharePdfViaSystem } from '../../domain/pdfShare'
@@ -91,18 +91,26 @@ export function PurchasesScreen({ store }: Props) {
   const [supplierId, setSupplierId] = useState('')
   const [invoiceSearch,setInvoiceSearch]=useState('')
   const invoiceQuery=normalizeSupplierInvoiceReference(invoiceSearch)
-  const visiblePurchases=invoiceQuery?purchases.filter(p=>Boolean(p.supplierInvoiceReference)&&normalizeSupplierInvoiceReference(p.supplierInvoiceReference??'').includes(invoiceQuery)):purchases
+  const visiblePurchases=useMemo(()=>invoiceQuery?purchases.filter(p=>Boolean(p.supplierInvoiceReference)&&normalizeSupplierInvoiceReference(p.supplierInvoiceReference??'').includes(invoiceQuery)):purchases,[purchases,invoiceQuery])
+  const productById=useMemo(()=>new Map(products.map(product=>[product.id,product])),[products])
+  const productOptions=useMemo(()=>products.map(product=><option key={product.id} value={product.id}>{product.name} · المتوفر {product.quantity}</option>),[products])
+  const lookupBarcode=useMemo(()=>createProductBarcodeLookup(products),[products])
   const [importReference,setImportReference]=useState('')
   const [importSupplier,setImportSupplier]=useState('')
   const [importTotal,setImportTotal]=useState<number|null>(null)
-  const [importVariants, setImportVariants] = useState<ProductVariant[]>([])
-  const [importReady, setImportReady] = useState(false)
+  // Only expose the variants read for this exact catalog; stale completions
+  // cannot re-enable invoice import after a store change or a reload.
+  const [variantSnapshot,setVariantSnapshot]=useState<{storeId:string;products:Product[];items:ProductVariant[]}|null>(null)
+  const importReady=variantSnapshot?.storeId===store.id && variantSnapshot.products===products
+  const importVariants=importReady ? variantSnapshot.items : []
   useEffect(() => {
+    if (loading || loadError || store.role==='cashier') return
     let active = true
-    setImportReady(false)
-    void db.productVariants.where('storeId').equals(store.id).filter(v=>!v.archived).toArray().then(items=>{if(active){setImportVariants(items);setImportReady(true)}}).catch(()=>{if(active)setImportReady(false)})
+    void db.productVariants.where('storeId').equals(store.id).filter(v=>!v.archived).toArray()
+      .then(items=>{if(active)setVariantSnapshot({storeId:store.id,products,items})})
+      .catch(()=>{if(active)setVariantSnapshot(null)})
     return ()=>{active=false}
-  }, [store.id, products])
+  }, [store.id, store.role, products, loading, loadError])
   const [supplierName, setSupplierName] = useState('')
   const [supplierPhone, setSupplierPhone] = useState('')
   const [selectedId, setSelectedId] = useState('')
@@ -183,7 +191,7 @@ export function PurchasesScreen({ store }: Props) {
     }
   }
 
-  const selectedProduct = products.find((item) => item.id === selectedId) ?? null
+  const selectedProduct = productById.get(selectedId) ?? null
   useEffect(() => {
     let active = true
     if (!selectedId) return () => { active = false }
@@ -243,14 +251,14 @@ export function PurchasesScreen({ store }: Props) {
     if (!code || actionLock.current || importReference) return
     const variants = await db.productVariants.where('storeId').equals(store.id)
       .filter(item => !item.archived && item.barcode?.trim() === code).toArray()
-    const matches = findProductBarcodeMatches(products, code)
+    const matches = lookupBarcode(code)
     if (variants.length + matches.length > 1) {
       setError('الباركود مرتبط بأكثر من صنف أو وحدة؛ راجع بيانات المنتج قبل الشراء')
       return
     }
     if (variants.length === 1) {
       const variant = variants[0]
-      const product = products.find(item => item.id === variant.productId && !item.archived)
+      const product = productById.get(variant.productId)
       if (!product) { setError('المنتج المرتبط بباركود الخيار غير موجود'); return }
       addProductToDraft(product, defaultPurchaseUnit(product), '1', variant.unitCost || defaultUnitCost(product, defaultPurchaseUnit(product)), variant.id, variant)
       return
@@ -261,7 +269,7 @@ export function PurchasesScreen({ store }: Props) {
       return
     }
     addProductToDraft(match.product, match.unit, '1', defaultUnitCost(match.product, match.unit))
-  }, [products, store.id, addProductToDraft, importReference])
+  }, [lookupBarcode, productById, store.id, addProductToDraft, importReference])
 
   async function addSupplier() {
     setError('')
@@ -374,7 +382,7 @@ export function PurchasesScreen({ store }: Props) {
 
   function createPurchasePdfFile(purchase: Purchase): File {
     const rows = purchase.lines.map((line) => {
-      const product = products.find((item) => item.id === line.productId)
+      const product = productById.get(line.productId)
       return { label: `${product?.name ?? 'صنف غير موجود'}${line.variantLabelSnapshot ? ` · ${line.variantLabelSnapshot}` : ''}`, detail: `${line.enteredQuantity} ${unitLabel(line.enteredUnit)} · تكلفة ${formatMoney(line.unitCost)}`, amount: formatMoney(line.lineTotal) }
     })
     const title = purchase.status === 'cancelled' ? 'فاتورة شراء ملغاة' : 'فاتورة شراء'
@@ -396,7 +404,7 @@ export function PurchasesScreen({ store }: Props) {
     const printCss = buildReceiptPrintCss(getPrintPreferences(store.id))
     const supplierName = supplierNames.get(purchase.supplierId ?? '') ?? 'مورد غير مسجل'
     const rows = purchase.lines.map((line) => {
-      const product = products.find((item) => item.id === line.productId)
+      const product = productById.get(line.productId)
       const name = `${product?.name ?? 'صنف غير موجود'}${line.variantLabelSnapshot ? ` · ${line.variantLabelSnapshot}` : ''}`
       return `<tr><td>${escapeHtml(name)}</td><td>${line.enteredQuantity} ${unitLabel(line.enteredUnit)}<br><span class="muted">تكلفة الوحدة: ${formatMoney(line.unitCost)}</span></td><td>${formatMoney(line.lineTotal)}</td></tr>`
     }).join('')
@@ -472,7 +480,7 @@ export function PurchasesScreen({ store }: Props) {
         <div className="purchase-line mt-4">
           <label className="block min-w-0 text-xs font-bold text-slate-600">الصنف
           <select className="ui-field mt-2 text-sm" value={selectedId} onChange={(event) => {
-            const product = products.find((item) => item.id === event.target.value)
+            const product = productById.get(event.target.value)
             setSelectedVariantId('')
             setSelectedVariants([])
             setSelectedId(event.target.value)
@@ -483,7 +491,7 @@ export function PurchasesScreen({ store }: Props) {
             }
           }}>
             <option value="">اختر الصنف</option>
-            {products.map((product) => <option key={product.id} value={product.id}>{product.name} · المتوفر {product.quantity}</option>)}
+            {productOptions}
           </select>
           </label>
           {selectedProduct?.attributes && Object.keys(selectedProduct.attributes).length > 0 && (
@@ -527,7 +535,7 @@ export function PurchasesScreen({ store }: Props) {
         {draftLines.length > 0 ? (
           <div className="mt-5 space-y-2">
             {draftLines.map((line, index) => {
-              const product = products.find((item) => item.id === line.productId)
+              const product = productById.get(line.productId)
               const count = tryParseAmount(line.quantity)
               const cost = tryParseAmount(line.unitCost)
               const lineTotal = count !== null && cost !== null && count > 0 && cost >= 0 ? (() => { try { return calculatePurchaseLineTotal(count, cost, line.unit) } catch { return Number.NaN } })() : Number.NaN
@@ -671,7 +679,7 @@ export function PurchasesScreen({ store }: Props) {
                   <summary className="cursor-pointer text-xs font-bold text-slate-700">تفاصيل الأصناف</summary>
                   <div className="mt-2 space-y-2">
                     {purchase.lines.map((line, lineIndex) => {
-                      const product = products.find((item) => item.id === line.productId)
+                      const product = productById.get(line.productId)
                       return (
                         <div key={`${line.productId}-${lineIndex}`} className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-2 text-xs last:border-0">
                           <span className="font-semibold text-slate-700">{product?.name ?? 'صنف غير موجود'}{line.variantLabelSnapshot ? ` · ${line.variantLabelSnapshot}` : ''} · {line.enteredQuantity} {unitLabel(line.enteredUnit)}</span>

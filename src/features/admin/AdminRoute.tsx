@@ -5,7 +5,10 @@ import {AdminScreen} from './AdminScreen'
 
 /** System administration does not require a merchant store membership.
  * The app-level entitlement gate and server admin RPC remain authoritative. */
-export default function AdminRoute({userId,onSignOut}:{userId:string;onSignOut:()=>void}){
+export default function AdminRoute(props:{userId:string;onSignOut:()=>void}){
+ return <VerifiedAdmin key={props.userId} {...props}/>
+}
+function VerifiedAdmin({userId,onSignOut}:{userId:string;onSignOut:()=>void}){
  const [allowed,setAllowed]=useState(false)
  const [loading,setLoading]=useState(true)
  const [revision,setRevision]=useState(0)
@@ -27,7 +30,7 @@ export default function AdminRoute({userId,onSignOut}:{userId:string;onSignOut:(
    }catch{if(active&&epoch===generation)setAllowed(false)}
    finally{if(epoch===generation){checking=false;if(active)setLoading(false)}}
   }
-  setLoading(true);setAllowed(false)
+
   const visible=()=>{if(document.visibilityState==='visible')void verify()}
   const timer=window.setInterval(()=>void verify(),30000)
   window.addEventListener('online',verify);window.addEventListener('offline',lock);document.addEventListener('visibilitychange',visible)
@@ -39,6 +42,6 @@ export default function AdminRoute({userId,onSignOut}:{userId:string;onSignOut:(
    <strong>إدارة دفتر المحل الذكي</strong>
    <div className="flex flex-wrap gap-3"><Link to="/" className="ui-button ui-button-secondary">العودة للتطبيق</Link><button type="button" onClick={onSignOut} className="ui-button ui-button-secondary">تسجيل الخروج</button></div>
   </header>
-  {loading?<p role="status" className="p-6 text-center">جارٍ التحقق من صلاحية الإدارة...</p>:allowed?<AdminScreen key={userId} userId={userId}/>:<div className="mx-auto mt-8 max-w-md rounded-xl border bg-white p-5 text-center"><h1 className="font-bold">إدارة النظام غير متاحة لهذا الحساب</h1><p className="mt-2 text-sm">تحتاج هذه الصفحة إلى صلاحية مسؤول نظام مؤكدة واتصال بالإنترنت، وليس إلى دور مالك المحل.</p><button type="button" className="ui-button ui-button-secondary mt-3" onClick={()=>setRevision(v=>v+1)}>إعادة التحقق</button></div>}
+  {loading?<p role="status" className="p-6 text-center">جارٍ التحقق من صلاحية الإدارة...</p>:allowed?<AdminScreen key={userId} userId={userId}/>:<div className="mx-auto mt-8 max-w-md rounded-xl border bg-white p-5 text-center"><h1 className="font-bold">إدارة النظام غير متاحة لهذا الحساب</h1><p className="mt-2 text-sm">تحتاج هذه الصفحة إلى صلاحية مسؤول نظام مؤكدة واتصال بالإنترنت، وليس إلى دور مالك المحل.</p><button type="button" className="ui-button ui-button-secondary mt-3" onClick={()=>{setLoading(true);setAllowed(false);setRevision(v=>v+1)}}>إعادة التحقق</button></div>}
  </div>
 }

@@ -72,6 +72,8 @@ async function catalogWorkload(browser, size) {
     await page.route('**/*', route => new URL(route.request().url()).origin==='http://127.0.0.1:4173' ? route.continue() : route.abort())
     await page.goto('http://127.0.0.1:4173/tests/browser/')
     await page.waitForFunction(()=>typeof window.stage3Snapshot==='function')
+    await page.locator('nav[aria-label="مسارات الاختبار"] a[href="/cash"]').click()
+    await page.locator('.page-cash').waitFor()
     const samples = await page.evaluate(async size => {
       const {db} = await import('/src/data/db.ts')
       const {createPosProductSearch} = await import('/src/features/sale/posSearch.ts')
@@ -81,7 +83,7 @@ async function catalogWorkload(browser, size) {
       const storeId = seed.storeId
       const products = Array.from({length:size}, (_,i)=>({...seed, id:'perf-'+i, name:'PERF10-'+i,
         barcode:'B'+i, unitBarcode:'B'+i, cartonBarcode:undefined, archived:false}))
-      await db.products.bulkAdd(products)
+      await db.products.bulkAdd(products.slice(1))
       const variants = products.map((p,i)=>({productId:p.id, barcode:'V'+i, archived:false}))
       const lookup = createVariantBarcodeLookup(variants)
       const search = createPosProductSearch(products)

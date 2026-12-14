@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useEffectEvent, useSyncExternalStore, useRef, useState } from "react";
 import { AuthScreen } from "./features/auth/AuthScreen";
 import { StoreMark } from "./components/StoreMark";
 import { TrialIdentityPanel } from "./features/auth/TrialIdentityPanel";
@@ -49,6 +49,23 @@ function LoadingScreen() {
 }
 
 
+// The existing offline watchdog enforces expiry, rollback and reconnect.
+function subscribeToConnection(notify: () => void) {
+  window.addEventListener('online', notify)
+  window.addEventListener('offline', notify)
+  document.addEventListener('visibilitychange', notify)
+  return () => {
+    window.removeEventListener('online', notify)
+    window.removeEventListener('offline', notify)
+    document.removeEventListener('visibilitychange', notify)
+  }
+}
+
+function offlineWindowValid(lease: OfflineLease | null) {
+  const now = Date.now()
+  return !!lease && !navigator.onLine && now >= lease.issuedAt && now < lease.expiresAt
+}
+
 export default function App() {
   const location = useLocation();
   const [authLoading, setAuthLoading] = useState(true);
@@ -79,6 +96,19 @@ export default function App() {
   const [activationBusy, setActivationBusy] = useState(false);
   const [showActivation, setShowActivation] = useState(false);
   const [activationError, setActivationError] = useState("");
+  const offlineWindowOpen = useSyncExternalStore(subscribeToConnection, () => offlineWindowValid(offlineLease))
+  const authStartupFailed = useEffectEvent((error: unknown) => {
+    setAuthError(getErrorMessage(error));
+    setAuthLoading(false);
+  })
+
+  function startAccessCheck(required: boolean) {
+    setAccess(null);
+    setVerifiedUserId(null);
+    setOfflineLease(null);
+    setErrorMessage(null);
+    setLoading(required);
+  }
 
   useEffect(() => {
     let active = true;
@@ -93,6 +123,7 @@ export default function App() {
           const nextUserId = session?.user.id ?? null;
           const actorChanged = currentUserId.current !== nextUserId;
           if (actorChanged || event === "SIGNED_OUT" || event === "PASSWORD_RECOVERY") {
+            startAccessCheck(Boolean(nextUserId) && event !== "PASSWORD_RECOVERY" && event !== "SIGNED_OUT");
             warmGrant.current=null;
             recoveryGeneration.current += 1;
             recoveryLock.current = false;
@@ -150,6 +181,7 @@ export default function App() {
         // A late startup read may not replace a newer auth callback.
         if (!active || authEventSeen) return;
         if (error) throw error;
+        startAccessCheck(Boolean(data.session));
         currentUserId.current = data.session?.user.id ?? null;
         setSessionUserId(currentUserId.current);
         setAnonymousUser(data.session?.user.is_anonymous===true);
@@ -161,8 +193,7 @@ export default function App() {
         setAuthLoading(false);
       });
     } catch (error) {
-      setAuthError(getErrorMessage(error));
-      setAuthLoading(false);
+      authStartupFailed(error);
     }
 
     return () => {
@@ -172,22 +203,13 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (!authenticated || recovering || !sessionUserId) {
-      setAccess(null);
-      setOfflineLease(null);
-      setLoading(false);
-      setErrorMessage(null);
-      return;
-    }
+    if (!authenticated || recovering || !sessionUserId) return;
     const userId = sessionUserId;
     const generation=++accessGeneration.current;
     warmGrant.current=null;
     let active = true;
     const stillCurrent = () => active && currentUserId.current === userId && accessGeneration.current===generation;
-    setAccess(null);
-    setOfflineLease(null);
-    setLoading(true);
-    setErrorMessage(null);
+
     async function verify() {
       try {
         if (!navigator.onLine) {
@@ -233,8 +255,7 @@ export default function App() {
     const monotonicDeadline = performance.now() + Math.max(0, offlineLease.expiresAt - openedAt);
     const reconnect = () => {
       // The offline workspace is removed before ordinary cloud sync can run.
-      setOfflineLease(null);
-      setLoading(true);
+      startAccessCheck(true);
       setAccessEpoch(value => value + 1);
     };
     const check = () => {
@@ -343,7 +364,7 @@ export default function App() {
 
   function refreshAccessStatus() {
     if (!currentUserId.current || activationLock.current) return;
-    setLoading(true);
+    startAccessCheck(true);
     setAccessEpoch(value => value + 1);
   }
 
@@ -447,8 +468,7 @@ export default function App() {
   if (!authenticated) return <AuthScreen />;
   if (loading) return <LoadingScreen />;
   if ((access !== null || offlineLease !== null) && verifiedUserId !== sessionUserId) return <LoadingScreen />;
-  if (offlineLease && offlineLease.userId === sessionUserId && !navigator.onLine &&
-      Date.now() >= offlineLease.issuedAt && Date.now() < offlineLease.expiresAt) {
+  if (offlineLease && offlineLease.userId === sessionUserId && offlineWindowOpen) {
     return (
       <>
         <div dir="rtl" role="status" className="border-b border-notice-300 bg-notice-50 px-4 py-3 text-center text-sm font-bold text-notice-950">

@@ -24,7 +24,7 @@ export function FirstRunWizard({ onComplete }: Props) {
   const [activityChosen, setActivityChosen] = useState(initialDraft?.activityChosen ?? false)
   const [step, setStep] = useState<1 | 2 | 3>(initialDraft?.activityChosen ? 2 : 1)
   const [search, setSearch] = useState('')
-  const [draftSaved, setDraftSaved] = useState(false)
+  const [draftSaved, setDraftSaved] = useState(Boolean(initialDraft))
   const savingLock = useRef(false)
   const stepHeading = useRef<HTMLHeadingElement>(null)
   const [openingCash, setOpeningCash] = useState(initialDraft?.openingCash ?? '0')
@@ -33,9 +33,15 @@ export function FirstRunWizard({ onComplete }: Props) {
   const [saving, setSaving] = useState(false)
   const [isOnline, setIsOnline] = useState(() => navigator.onLine)
 
-  function persistDraft(): boolean {
+  function persistDraft(changes: Partial<{storeName: string; activity: Store['activity']; activityChosen: boolean; openingCash: string}> = {}): boolean {
+    const draft = { ...identity, storeName, activity, activityChosen, openingCash, ...changes }
+    // A partially typed invalid amount must never overwrite the last valid draft.
+    if (!/^[0-9٠-٩۰-۹]+$/.test(draft.openingCash.trim())) {
+      setDraftSaved(false)
+      return false
+    }
     try {
-      saveFirstRunDraft({ ...identity, storeName, activity, activityChosen, openingCash }, window.localStorage)
+      saveFirstRunDraft(draft, window.localStorage)
       setDraftSaved(true)
       return true
     } catch {
@@ -55,16 +61,6 @@ export function FirstRunWizard({ onComplete }: Props) {
     }
   }, [])
 
-  useEffect(() => {
-    // Keep the last valid draft and its identity if the user is editing an invalid amount.
-    if (!/^[0-9٠-٩۰-۹]+$/.test(openingCash.trim())) { setDraftSaved(false); return }
-    try {
-      saveFirstRunDraft({ ...identity, storeName, activity, activityChosen, openingCash }, window.localStorage)
-      setDraftSaved(true)
-    } catch {
-      setDraftSaved(false)
-    }
-  }, [identity, storeName, activity, activityChosen, openingCash])
 
   function moveTo(next: 1 | 2 | 3) {
     if (savingLock.current) return
@@ -166,7 +162,7 @@ export function FirstRunWizard({ onComplete }: Props) {
                   {options.map(({value,label,hint})=>{
                     const Icon=activityIcons[value]
                     const selected=activityChosen && activity===value
-                    return <button key={value} type="button" aria-pressed={selected} className="onboarding-activity" onClick={()=>{setActivity(value);setActivityChosen(true)}}>
+                    return <button key={value} type="button" aria-pressed={selected} className="onboarding-activity" onClick={()=>{setActivity(value);setActivityChosen(true);persistDraft({activity:value,activityChosen:true})}}>
                       <span className="onboarding-activity-icon" aria-hidden="true"><Icon size={22} /></span>
                       <span className="smart-choice-copy"><span className="onboarding-activity-title">{label}</span><span className="onboarding-activity-hint">{hint}</span></span>
                       <span className="smart-selection" aria-hidden="true">{selected && <Check className="onboarding-activity-check" size={19} />}</span>
@@ -182,8 +178,8 @@ export function FirstRunWizard({ onComplete }: Props) {
           </>}
           {step === 2 && <>
             <div className="smart-picked"><strong>{currentChoice.label}</strong><button type="button" className="smart-link" onClick={()=>moveTo(1)}>تغيير النشاط</button></div>
-            <label className="smart-field"><span>{nameLabel}</span><input placeholder={placeholders[activity]} value={storeName} maxLength={160} disabled={saving} onChange={event=>setStoreName(event.target.value)} /></label>
-            <label className="smart-field"><span>رصيد الصندوق عند البداية (ر.ي)</span><input inputMode="numeric" placeholder="0" value={openingCash} disabled={saving} onChange={event=>setOpeningCash(event.target.value)} aria-invalid={!/^[0-9٠-٩۰-۹]+$/.test(openingCash.trim())} /><small>إذا لم يكن لديك رصيد افتتاحي، اترك القيمة 0. هذا رصيد الصندوق وليس ربحاً. ويمكنك تعديل الرصيد لاحقاً من حسابات الصندوق.</small></label>
+            <label className="smart-field"><span>{nameLabel}</span><input placeholder={placeholders[activity]} value={storeName} maxLength={160} disabled={saving} onChange={event=>{setStoreName(event.target.value);persistDraft({storeName:event.target.value})}} /></label>
+            <label className="smart-field"><span>رصيد الصندوق عند البداية (ر.ي)</span><input inputMode="numeric" placeholder="0" value={openingCash} disabled={saving} onChange={event=>{setOpeningCash(event.target.value);persistDraft({openingCash:event.target.value})}} aria-invalid={!/^[0-9٠-٩۰-۹]+$/.test(openingCash.trim())} /><small>إذا لم يكن لديك رصيد افتتاحي، اترك القيمة 0. هذا رصيد الصندوق وليس ربحاً. ويمكنك تعديل الرصيد لاحقاً من حسابات الصندوق.</small></label>
             <div className="smart-actions"><button type="button" className="smart-back" onClick={()=>moveTo(1)}><ArrowRight size={18}/> رجوع</button><button type="button" className="smart-primary" disabled={!validDetails || !activityChosen} onClick={()=>moveTo(3)}>مراجعة البيانات <ArrowLeft size={18}/></button></div>
           </>}
           {step === 3 && <>
